@@ -212,7 +212,11 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 				return err
 			}
 		}
-		if edge.Address.ClassID == 2620 ||
+		partitionFK := edge.Address.ClassID == 2606 && edge.Relation != nil && edge.Relation.Partition != nil &&
+			slices.ContainsFunc(edge.Relation.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool {
+				return f.OID == edge.Address.ObjectID && f.ParentOID == 0
+			})
+		if partitionFK || edge.Address.ClassID == 2620 ||
 			edge.Address.ClassID == ids.OperatorClassCatalogID ||
 			edge.Address.ClassID == ids.OperatorFamilyClassID ||
 			edge.Address.ClassID == ids.TypeClassID ||

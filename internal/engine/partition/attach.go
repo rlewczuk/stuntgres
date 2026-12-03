@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -93,10 +94,13 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 		}
 	}
 	// Existing FK execution boundaries precede publication.
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
-		for _, foreign := range table.Constraints.ForeignKeys {
-			if table.Address() == child.Address() || foreign.Target == child.Address() {
-				return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")
+	if table.HasPartitionForeignKeys(view, parent) || table.HasPartitionForeignKeys(view, child) {
+		return table.PartitionForeignKeysUnsupported()
+	}
+	for _, owner := range view.Relations() {
+		for _, foreign := range owner.Constraints.ForeignKeys {
+			if owner.Address() == child.Address() || foreign.Target == child.Address() {
+				return table.PartitionForeignKeysUnsupported()
 			}
 		}
 	}

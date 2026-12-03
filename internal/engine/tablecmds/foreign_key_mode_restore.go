@@ -14,7 +14,7 @@ import (
 // real FK, including NOT VALID declarations already installed by ordinary ALTER.
 // Logical names select existing definitions; normal provider validation remains
 // mandatory, independently of whether saved data receives a snapshot waiver.
-func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, records []stored.ForeignKeyModeReplay) (map[ids.OID]bool, error) {
+func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, records []stored.ForeignKeyModeReplay, snapshotValid bool) (map[ids.OID]bool, error) {
 	if len(records) == 0 {
 		return nil, nil
 	}
@@ -28,6 +28,8 @@ func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, reco
 	var changed []*catalog.Relation
 	selected := make(map[ids.OID]bool)
 	masks := make(map[ids.OID]uint8)
+	expected := make(map[ids.OID]uint8)
+	cloneNames := make(map[ids.OID]string)
 	for _, record := range records {
 		if err := record.Validate(); err != nil {
 			return nil, err
@@ -49,10 +51,47 @@ func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, reco
 			owners[name] = owner
 		}
 		index, found := owner.positions[record.Constraint]
-		if !found {
+		var key catalog.ForeignKeyConstraint
+		if record.IsPartitionClone() {
+			ns := read.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: record.CloneSchema})
+			target := read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: record.CloneTable})
+			logical := owner.source
+			if record.Slot >= 2 {
+				if logical.Membership == nil {
+					return nil, fmt.Errorf("stuntgres: missing foreign-key check clone owner")
+				}
+				parent, ok := read.Relation(logical.Membership.Parent)
+				if !ok {
+					return nil, ids.ErrCatalogReplaced
+				}
+				logical = parent
+			}
+			at := slices.IndexFunc(logical.Constraints.ForeignKeys, func(key catalog.ForeignKeyConstraint) bool {
+				return key.ParentOID == 0 && key.Name == record.Constraint
+			})
+			if at < 0 {
+				return nil, fmt.Errorf("stuntgres: missing logical foreign-key constraint")
+			}
+			root := logical.Constraints.ForeignKeys[at].OID
+			index = slices.IndexFunc(owner.source.Constraints.ForeignKeys, func(key catalog.ForeignKeyConstraint) bool {
+				return key.ParentOID == root && key.Target == target && key.TriggerOIDs[record.Slot] != 0
+			})
+			if index < 0 {
+				return nil, fmt.Errorf("stuntgres: missing foreign-key partition clone")
+			}
+			key = owner.source.Constraints.ForeignKeys[index]
+			if name, ok := cloneNames[key.OID]; ok && name != record.CloneName {
+				return nil, fmt.Errorf("stuntgres: inconsistent foreign-key partition clone name")
+			}
+			cloneNames[key.OID] = record.CloneName
+		} else if !found {
 			return nil, fmt.Errorf("stuntgres: missing foreign-key mode constraint")
+		} else {
+			key = owner.source.Constraints.ForeignKeys[index]
+			if key.ParentOID != 0 {
+				return nil, fmt.Errorf("stuntgres: missing logical foreign-key constraint")
+			}
 		}
-		key := owner.source.Constraints.ForeignKeys[index]
 		if key.TriggerOIDs[record.Slot] == 0 {
 			return nil, ids.ErrCatalogReplaced
 		}
@@ -64,8 +103,15 @@ func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, reco
 			return nil, fmt.Errorf("stuntgres: duplicate foreign-key mode slot")
 		}
 		masks[key.OID] |= bit
+		if expected[key.OID] == 0 {
+			for slot, oid := range key.TriggerOIDs {
+				if oid != 0 {
+					expected[key.OID] |= 1 << slot
+				}
+			}
+		}
 		mode := catalog.TriggerMode(record.Mode[0])
-		if key.TriggerMode(record.Slot) == mode {
+		if key.TriggerMode(record.Slot) == mode && (!record.IsPartitionClone() || key.Name == record.CloneName) {
 			continue
 		}
 		if owner.next == nil {
@@ -76,12 +122,26 @@ func applyRestoredForeignKeyModes(e *core.Engine, stage *core.CatalogStage, reco
 			changed = append(changed, owner.next)
 		}
 		owner.next.Constraints.ForeignKeys[index].TriggerModes[record.Slot] = mode
+		if record.IsPartitionClone() {
+			owner.next.Constraints.ForeignKeys[index].Name = record.CloneName
+		}
 	}
 	for oid, mask := range masks {
-		if mask != 15 {
+		if mask != expected[oid] {
 			return nil, fmt.Errorf("stuntgres: incomplete foreign-key mode snapshot")
 		}
 		selected[oid] = true
+	}
+	if snapshotValid {
+		// A complete root group is not sufficient: its waiver covers every
+		// physical leaf, even when a whole clone group was omitted.
+		for _, owner := range read.Relations() {
+			for _, key := range owner.Constraints.ForeignKeys {
+				if (owner.Partition != nil || key.ParentOID != 0) && !selected[key.OID] {
+					return nil, fmt.Errorf("stuntgres: incomplete partition foreign-key mode snapshot")
+				}
+			}
+		}
 	}
 	// Group validation precedes any stage replacement. Default-O snapshots
 	// still select their exact FK identities without replacing any payload.

@@ -95,7 +95,7 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 	}
 	if step == 2 {
 		for _, constraint := range d.Constraints.ForeignKeys {
-			if constraint.NotValid || table.PhysicalSelfForeignKeyDeferred(d, constraint) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, d, &constraint) {
+			if constraint.ParentOID != 0 || constraint.NotValid || table.PhysicalSelfForeignKeyDeferred(d, constraint) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, d, &constraint) {
 				continue
 			}
 			text, err := (stored.Deparser{Catalog: s.Catalog}).ForeignKeyConstraintSQL(d, constraint)

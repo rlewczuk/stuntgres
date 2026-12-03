@@ -2,6 +2,7 @@ package tablecmds
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"stuntgres/internal/engine/analyze"
@@ -53,6 +54,10 @@ func ResolveRestoredForeignKeyTargets(e *core.Engine, pending *table.RestoredFor
 	return nil
 }
 
+type restoredForeignKeyIdentity [3]string // schema, table, constraint
+
+type restoredForeignKeySupport struct{ schema, index string }
+
 func BindRestoredForeignKeys(
 	e *core.Engine,
 	ctx context.Context,
@@ -66,13 +71,24 @@ func BindRestoredForeignKeys(
 	}
 	base := e.CatalogRead()
 	stage := e.BeginCatalogStage(base)
+	var supports map[restoredForeignKeyIdentity]restoredForeignKeySupport
+	if snapshotValid {
+		supports = make(map[restoredForeignKeyIdentity]restoredForeignKeySupport)
+		for _, record := range modes {
+			if record.SupportIndex == "" {
+				continue
+			}
+			identity := restoredForeignKeyIdentity{record.OwnerSchema, record.OwnerTable, record.Constraint}
+			supports[identity] = restoredForeignKeySupport{record.SupportSchema, record.SupportIndex}
+		}
+	}
 	e.Mu.Lock()
-	err := stageRestoredForeignKeysLocked(e, op, pending, base, stage)
+	err := stageRestoredForeignKeysLocked(e, op, pending, base, stage, supports)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
 	}
-	unvalidated, err := applyRestoredForeignKeyModes(e, stage, modes)
+	unvalidated, err := applyRestoredForeignKeyModes(e, stage, modes, snapshotValid)
 	if err != nil {
 		return err
 	}
@@ -149,7 +165,7 @@ func BindRestoredForeignKeys(
 		ownerAuth.Recapture(view)
 		scan := table.ForeignKeyScan{View: ownerAuth.View, Env: ownerAuth, Domain: e.Catalog.Domain, Capture: capture}
 		for slot, key := range child.Constraints.ForeignKeys {
-			if pendingIDs[key.OID] || key.NotValid || snapshotValid && unvalidated[key.OID] {
+			if key.ParentOID != 0 || pendingIDs[key.OID] || key.NotValid || snapshotValid && unvalidated[key.OID] {
 				continue
 			}
 			selected := [1]table.RestoredForeignKey{{BoundOID: key.OID, BoundSlot: slot}}
@@ -174,7 +190,18 @@ func stageRestoredForeignKeysLocked(
 	pending []table.RestoredForeignKeys,
 	base catalog.Read,
 	stage *core.CatalogStage,
+	supports map[restoredForeignKeyIdentity]restoredForeignKeySupport,
 ) error {
+	if len(supports) != 0 {
+		auth, err := e.AuthorizationLocked(op)
+		if err != nil {
+			return err
+		}
+		if !core.PartitionConstraintReplayImport(e, op, auth) {
+			return ids.ErrCatalogReplaced
+		}
+	}
+	h := NewTableHost(e, op, stage)
 	for _, declaration := range pending {
 		if declaration.Child.Domain() != e.Catalog.Domain || declaration.Child.Epoch != base.Epoch() {
 			return ids.ErrCatalogReplaced
@@ -201,14 +228,45 @@ func stageRestoredForeignKeysLocked(
 			if err != nil {
 				return err
 			}
-			if err := table.StageForeignKey(NewTableHost(e, op, stage), declaration.Auth, child, definition.Raw, target, definition.Supporting); err != nil {
+			supporting := definition.Supporting
+			archived := child.Partition != nil && supports != nil
+			if archived {
+				namespace := base.MustNamespace(child.Namespace())
+				identity := restoredForeignKeyIdentity{namespace.Name(), child.Name(), definition.Raw.Name.Text}
+				support, found := supports[identity]
+				if !found {
+					return fmt.Errorf("stuntgres: missing foreign-key snapshot support")
+				}
+				ns := base.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: support.schema})
+				supporting = base.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: support.index})
+				if supporting == (ids.ObjectAddress{}) {
+					return fmt.Errorf("stuntgres: missing foreign-key snapshot support index")
+				}
+				delete(supports, identity)
+			}
+			slot := len(child.Constraints.ForeignKeys)
+			if err := table.StageRestoredForeignKey(h, declaration.Auth, child, definition.Raw, target, supporting, archived); err != nil {
 				return err
 			}
-			definition.BoundSlot = len(child.Constraints.ForeignKeys) - 1
+			definition.BoundSlot = slot
 			bound := &child.Constraints.ForeignKeys[definition.BoundSlot]
 			definition.BoundOID = bound.OID
 			if definition.Inherited != nil && !definition.Inherited.Accepts(bound) {
 				return ids.ErrCatalogReplaced
+			}
+		}
+	}
+	if len(supports) != 0 {
+		return fmt.Errorf("stuntgres: unused foreign-key snapshot support")
+	}
+	for _, declaration := range pending {
+		child := stage.Get(declaration.Child.Address).(*catalog.Relation)
+		if child.Partition == nil {
+			continue
+		}
+		for _, definition := range declaration.Definitions {
+			if err := table.StageExistingForeignKeyPartitions(h, child, child.Constraints.ForeignKeys[definition.BoundSlot]); err != nil {
+				return err
 			}
 		}
 	}

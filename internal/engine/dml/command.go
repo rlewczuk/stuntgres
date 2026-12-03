@@ -73,9 +73,14 @@ type Partition struct {
 }
 
 // TargetRefs is the admitted physical manifest; virtual descriptors have no heap.
-func (c *Command) TargetRefs(ref ids.ObjectRef) []ids.ObjectRef {
-	refs := make([]ids.ObjectRef, 0, len(c.InheritedTargets)+1)
-	if c.PartitionInsert == nil || c.PartitionInsert.Target.Partition == nil {
+func (c *Command) TargetRefs(ref ids.ObjectRef, named *catalog.Relation) []ids.ObjectRef {
+	virtual := named.Partition != nil
+	count := len(c.InheritedTargets)
+	if !virtual {
+		count++
+	}
+	refs := make([]ids.ObjectRef, 0, count)
+	if !virtual {
 		refs = append(refs, ref)
 	}
 	for _, target := range c.InheritedTargets {

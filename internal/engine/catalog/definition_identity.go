@@ -86,7 +86,7 @@ func VisitDefinitionOIDs(descriptor Descriptor, visit func(ids.OID) error) error
 			return err
 		}
 		for _, trigger := range c.TriggerOIDs {
-			if c.NotEnforced {
+			if c.NotEnforced || c.ParentOID != 0 && trigger == 0 {
 				continue
 			}
 			if err := visit(trigger); err != nil {

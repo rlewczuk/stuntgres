@@ -1,6 +1,7 @@
 package partitioncmds
 
 import (
+	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
@@ -23,6 +24,22 @@ func CaptureInheritedOwner(
 	created ids.ObjectRef,
 	owner authorization.PrincipalRef,
 ) (table.RestoredInheritedOwner, error) {
+	return captureRestoredTableOwner(e, op, created, owner, table.CaptureInheritedOwner)
+}
+
+// CapturePartitionForeignKeyOwner applies the same private owner directive
+// boundary to a fresh root with pending inline partition FK declarations.
+func CapturePartitionForeignKeyOwner(e *core.Engine, op *session.Operation, created ids.ObjectRef, owner authorization.PrincipalRef) (table.RestoredInheritedOwner, error) {
+	return captureRestoredTableOwner(e, op, created, owner, table.CapturePartitionForeignKeyOwner)
+}
+
+func captureRestoredTableOwner(
+	e *core.Engine,
+	op *session.Operation,
+	created ids.ObjectRef,
+	owner authorization.PrincipalRef,
+	capture func(access.View, ids.ObjectRef, authorization.PrincipalRef) (table.RestoredInheritedOwner, error),
+) (table.RestoredInheritedOwner, error) {
 	if err := op.Context().Err(); err != nil {
 		return table.RestoredInheritedOwner{}, err
 	}
@@ -40,11 +57,11 @@ func CaptureInheritedOwner(
 	if !trusted || !capturedRole {
 		return table.RestoredInheritedOwner{}, sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary)
 	}
-	return table.CaptureInheritedOwner(auth.View, created, owner)
+	return capture(auth.View, created, owner)
 }
 
-// RestoreInheritedOwner admits the ALTER ... OWNER TO that follows an
-// ordinary table's creation in a private Restore, only for its captured pair.
+// RestoreInheritedOwner admits the ALTER ... OWNER TO that follows table
+// creation in a private Restore, only for its captured pair.
 func RestoreInheritedOwner(e *core.Engine, op *session.Operation, raw *parser.AlterOwner, pair table.RestoredInheritedOwner) error {
 	if err := op.Context().Err(); err != nil {
 		return err

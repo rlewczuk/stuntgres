@@ -39,12 +39,16 @@ func triggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
 
 // TriggerModeCandidate borrows the current statement catalog. All replacements
 // are private envelopes; definitions and executable backing are never mutated.
+// selectedRI, when non-nil, receives recursive RI selections even when their
+// current modes need no replacements. The trigger relation can differ from its
+// descriptor owner for action clones.
 func TriggerModeCandidate(
 	ctx context.Context,
 	read catalog.Read,
 	target *catalog.Relation,
 	action parser.AlterTableAction,
 	recurse, superuser bool,
+	selectedRI func(relation, owner ids.ObjectAddress),
 ) ([]*catalog.Relation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -154,18 +158,34 @@ func TriggerModeCandidate(
 	if action.TriggerSelector != parser.TriggerUser {
 		// Facts are grouped by owner and constraint. Advance through each
 		// borrowed FK slice once, rather than searching it for every slot.
+		targetAddress := target.Address()
+		recurseRI := recurse && superuser && target.Partition != nil && len(target.Partition.Children) != 0
 		var owner *catalog.Relation
 		index := 0
 		for fact := range catalog.ForeignKeyTriggerFacts(read) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			if fact.Relation != target.Address() || action.TriggerSelector == parser.TriggerNamed && fact.Name != action.Trigger.Text {
-				continue
-			}
-			found = true
-			if !superuser {
-				return nil, sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system trigger`, fact.Name))
+			direct := fact.Relation == targetAddress
+			if direct {
+				if action.TriggerSelector == parser.TriggerNamed && fact.Name != action.Trigger.Text {
+					continue
+				}
+				found = true
+				if !superuser {
+					return nil, sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system trigger`, fact.Name))
+				}
+			} else {
+				if !recurseRI || fact.Constraint.ParentOID == 0 {
+					continue
+				}
+				relation, ok := read.Relation(fact.Relation)
+				if !ok {
+					return nil, ids.ErrCatalogReplaced
+				}
+				if relation.Membership == nil || relation.Membership.Parent != targetAddress {
+					continue
+				}
 			}
 			if owner == nil || owner.Address() != fact.Owner {
 				var ok bool
@@ -174,6 +194,21 @@ func TriggerModeCandidate(
 					return nil, ids.ErrCatalogReplaced
 				}
 				index = 0
+			}
+			if !direct {
+				// Supported partition FKs have a single logical parent.
+				// Names are local to each trigger; match a named selection
+				// against the actual parent slot, not the clone's name.
+				parent, ok := fact.Constraint.PartitionParent(read, owner)
+				if !ok || parent.TriggerOIDs[fact.Slot] == 0 {
+					return nil, ids.ErrCatalogReplaced
+				}
+				if action.TriggerSelector == parser.TriggerNamed && catalog.ForeignKeyTriggerName(parent.TriggerOIDs[fact.Slot], fact.Slot) != action.Trigger.Text {
+					continue
+				}
+				if selectedRI != nil {
+					selectedRI(fact.Relation, fact.Owner)
+				}
 			}
 			keys := owner.Constraints.ForeignKeys
 			for index < len(keys) && keys[index].OID != fact.Constraint.OID {

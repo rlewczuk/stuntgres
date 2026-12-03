@@ -514,7 +514,7 @@ func (e *Engine) bindDataStatementRelock(
 		}
 	}
 	if b.Insert.Conflict != nil && b.Insert.Conflict.Update != nil {
-		if boundary := partition.WriteExtensionBoundary(stmt, view.PhysicalBinding(b).Relation); boundary != nil {
+		if boundary := partition.WriteExtensionBoundary(auth.Catalog, stmt, view.PhysicalBinding(b).Relation, false); boundary != nil {
 			// Hierarchies have no conflict-update executor. Complete analysis
 			// and target/source authority before rejecting that capability,
 			// without demanding arbiters, defaults or routed row effects.

@@ -3,9 +3,11 @@ package engine
 import (
 	"context"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/control"
-
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/partitioncmds"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -158,11 +160,35 @@ func afterRestorePhysicalImportIndex(r *restoreRun, _ *session.Operation, stmt p
 	return nil
 }
 
-// afterRestoreForeignKeys resolves the foreign keys admission stripped from
-// a CREATE TABLE; finish binds them.
-func afterRestoreForeignKeys(r *restoreRun, _ *session.Operation, _ parser.Statement, outcome control.Outcome) error {
+// afterRestoreForeignKeys captures inline declarations for binding at finish,
+// retaining the logical declarer of a paired bootstrap CREATE.
+func afterRestoreForeignKeys(r *restoreRun, op *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
+	if owner, ok := stmt.(*parser.AlterOwner); ok && owner.Kind == parser.AlterOwnerKindTable && r.cur.ownerPair.PartitionForeignKey() {
+		// Admission has matched the immediately preceding CREATE's pair,
+		// and that CREATE appended the last pending declaration.
+		pending := &r.physical.pendingForeignKeys[len(r.physical.pendingForeignKeys)-1]
+		auth := core.DDLAuthorityOf(pending.Auth)
+		auth.State.CurrentUser = r.cur.ownerPair.Owner
+		pending.Auth = auth
+		if !r.triggers.foreignKeySnapshotValid {
+			for i := range pending.Definitions {
+				pending.Definitions[i].Target = ids.ObjectAddress{}
+			}
+			return tablecmds.ResolveRestoredForeignKeyTargets(r.stage, pending)
+		}
+		return nil
+	}
 	if outcome.Created == (ids.ObjectRef{}) || len(r.cur.pending.Definitions) == 0 {
 		return nil
+	}
+	if creation, ok := stmt.(*parser.CreateTable); ok && creation.PartitionBy != nil &&
+		creation.PartitionBy.Strategy == parser.PartitionList && creation.PartitionOf == nil &&
+		r.cur.ownerForCreate != (authorization.PrincipalRef{}) {
+		var err error
+		r.owners.paired, err = partitioncmds.CapturePartitionForeignKeyOwner(r.stage, op, outcome.Created, r.cur.ownerForCreate)
+		if err != nil {
+			return err
+		}
 	}
 	r.cur.pending.Child = outcome.Created
 	if err := tablecmds.ResolveRestoredForeignKeyTargets(r.stage, &r.cur.pending); err != nil {

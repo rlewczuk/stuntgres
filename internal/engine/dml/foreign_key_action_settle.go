@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqltype"
 )
 
 // PrepareForeignKeyActions captures the FK jobs the staged rows reach and the
@@ -40,11 +39,9 @@ func PrepareForeignKeyActions(h FinishHost) ([]ForeignKeyJob, Authority, error) 
 		if err = RefreshForeignKeyActionJob(view, job); err != nil {
 			return nil, auth, err
 		}
-		job.Comparisons, err = table.BindForeignKeyComparison(view, job.Child, job.Parent, job.Index, job.Definition)
-		if err != nil {
+		if err = bindForeignKeyJob(view, job); err != nil {
 			return nil, auth, err
 		}
-		job.ChildKey = make([]sqltype.Value, len(job.Comparisons))
 	}
 	return jobs, auth, nil
 }
@@ -103,8 +100,8 @@ func SettleForeignKeyActions(ctx context.Context, h FinishHost) error {
 				}
 				action := job.Definition.DeleteAction
 				actionSlot := 0
-				if event.Next.Row != 0 {
-					if ForeignKeyActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
+				if event.Next.Row != 0 || event.Moved {
+					if !event.Moved && ForeignKeyActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
 						continue
 					}
 					action = job.Definition.UpdateAction
@@ -114,6 +111,11 @@ func SettleForeignKeyActions(ctx context.Context, h FinishHost) error {
 					continue
 				}
 				if action == parser.ForeignKeyNoAction {
+					continue
+				}
+				if job.partition != nil && slices.ContainsFunc(job.Comparisons, func(c table.ForeignKeyComparison) bool {
+					return event.Old.Values[c.Parent].IsNull()
+				}) {
 					continue
 				}
 				if err = applyForeignKeyAction(ctx, h, auth, job, event, action); err != nil {

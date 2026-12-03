@@ -37,6 +37,15 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 	}
 	for _, f := range d.Constraints.ForeignKeys {
 		owner := ids.ObjectAddress{ClassID: 2606, ObjectID: f.OID}
+		if f.ParentOID != 0 {
+			parent := ids.ObjectAddress{ClassID: 2606, ObjectID: f.ParentOID}
+			if f.TriggerOIDs[0] != 0 {
+				r.add(owner, parent, 'i')
+			} else {
+				r.add(owner, parent, 'P')
+				r.add(owner, d.Address(), 'S')
+			}
+		}
 		for _, sub := range f.Attributes {
 			r.add(owner, r.attribute(d.Address(), sub), 'a')
 		}

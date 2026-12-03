@@ -15,7 +15,7 @@ import (
 
 // These mutation forms finish ordinary analysis, ACL and publication admission,
 // but must not demand defaults, capture virtual storage or publish routed effects.
-func WriteExtensionBoundary(statement parser.Statement, d *catalog.Relation) error {
+func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *catalog.Relation, compoundDelete bool) error {
 	if d == nil || !catalog.HierarchyRelation(d) {
 		return nil
 	}
@@ -27,9 +27,36 @@ func WriteExtensionBoundary(statement parser.Statement, d *catalog.Relation) err
 	case *parser.Merge:
 		return sqlstate.New("0A000", "merging partition hierarchies is unsupported")
 	case *parser.Delete:
-		return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
+		if compoundDelete || syntax.Where == nil || syntax.Star || syntax.Using != nil ||
+			syntax.Returning != nil || syntax.CurrentOf != nil || len(syntax.With) != 0 ||
+			!listDeleteTarget(read, d) {
+			return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
+		}
 	}
 	return nil
+}
+
+// DELETE has no FDW or nested-partition executor. A named leaf is admitted
+// only in the same one-level LIST topology as a named root.
+func listDeleteTarget(read catalog.Read, target *catalog.Relation) bool {
+	root := target
+	if target.Membership != nil {
+		if target.RelationKind != catalog.TableRelation {
+			return false
+		}
+		root, _ = read.Relation(target.Membership.Parent)
+	}
+	if root == nil || root.Membership != nil || root.Partition == nil ||
+		root.Partition.Strategy != parser.PartitionList {
+		return false
+	}
+	for _, address := range root.Partition.Children {
+		leaf, ok := read.Relation(address)
+		if !ok || leaf.RelationKind != catalog.TableRelation {
+			return false
+		}
+	}
+	return true
 }
 
 // ConsumerBoundary rejects the statements partition hierarchies do not

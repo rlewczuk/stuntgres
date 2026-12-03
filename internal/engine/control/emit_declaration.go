@@ -258,10 +258,17 @@ func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.Du
 			return err
 		}
 	}
-	privilegedCreation := t.Owner != "postgres" &&
-		t.Descriptor.RelationKind == catalog.TableRelation &&
-		t.Descriptor.Partition == nil &&
-		t.Descriptor.Membership == nil
+	schedule := s.attributes.schedules[t.Descriptor.Address()]
+	ordinary := t.Descriptor.RelationKind == catalog.TableRelation &&
+		t.Descriptor.Partition == nil && t.Descriptor.Membership == nil
+	// A live partition FK can outlast the REFERENCES grant that allowed it.
+	// Stock SQL replay has no access to the native provider seal, so create
+	// the root under restore authority and immediately transfer it.
+	partitionForeignKey := schedule == nil && t.Descriptor.Partition != nil &&
+		slices.ContainsFunc(t.Descriptor.Constraints.ForeignKeys, func(key catalog.ForeignKeyConstraint) bool {
+			return key.ParentOID == 0 && !key.NotValid
+		})
+	privilegedCreation := t.Owner != "postgres" && (ordinary || partitionForeignKey)
 	if privilegedCreation {
 		// Pair the captured owner with this exact fresh table. Ownership does
 		// not imply retained schema CREATE; construct as the authenticated
@@ -286,7 +293,6 @@ func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.Du
 			slices.ContainsFunc(t.Columns, func(column catalog.Column) bool { return column.DeclaredDimensions != 0 }))
 	var text string
 	var err error
-	schedule := s.attributes.schedules[t.Descriptor.Address()]
 	if schedule != nil {
 		text, err = s.stagedTableCreateSQL(ctx, &t, schedule.creates[t.Descriptor.Address()])
 	} else {
@@ -613,7 +619,7 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			line.WriteString("CONSTRAINT " + catalog.QuoteIdentifier(c.Name) + " " + text)
 		}
 		for _, f := range t.Descriptor.Constraints.ForeignKeys {
-			if f.NotValid || table.PhysicalSelfForeignKeyDeferred(t.Descriptor, f) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, t.Descriptor, &f) {
+			if f.ParentOID != 0 || f.NotValid || table.PhysicalSelfForeignKeyDeferred(t.Descriptor, f) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, t.Descriptor, &f) {
 				continue
 			}
 			text, err := (stored.Deparser{Catalog: s.Catalog}).ForeignKeyConstraintSQL(t.Descriptor, f)

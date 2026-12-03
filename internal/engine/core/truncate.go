@@ -201,9 +201,19 @@ func (s *StatementScope) acquireTruncate(stmt *parser.Truncate) error {
 			return nil
 		}
 		if stmt.Mode != parser.DropCascade {
-			return dml.TruncateForeignKeyError(inbound[0].Parent.Name(), inbound[0].Relation.Name())
+			// RESTRICT reports the first selected relation with a missing
+			// referencer. OID order breaks ties between its referencers.
+			first := inbound[0]
+			for _, candidate := range inbound[1:] {
+				if selected[candidate.Parent.Address()] < selected[first.Parent.Address()] {
+					first = candidate
+				}
+			}
+			return dml.TruncateForeignKeyError(first.Parent.Name(), first.Relation.Name())
 		}
 		for _, candidate := range inbound {
+			// A check clone makes its partition an independent CASCADE target,
+			// with its own lock, notice and TRUNCATE privilege check.
 			ref := e.Catalog.Domain.Ref(s.TxRef.Epoch(), candidate.Relation.Address())
 			if err := open(ref, nil, true, false, false, true); err != nil {
 				return err

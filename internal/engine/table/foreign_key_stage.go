@@ -14,6 +14,17 @@ import (
 // StageForeignKey stages one FOREIGN KEY of child; a zero target resolves
 // raw's, a zero supporting index looks one up.
 func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress) error {
+	return stageForeignKey(h, auth, child, raw, target, supporting, false, false)
+}
+
+// StageRestoredForeignKey re-creates an inline declaration after the isolated
+// Restore stage has both provider and referencing partition topologies.
+// archived is admitted only by the importer for an exact, sealed definition.
+func StageRestoredForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress, archived bool) error {
+	return stageForeignKey(h, auth, child, raw, target, supporting, child.Partition != nil, archived)
+}
+
+func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress, partitionedCreate, archived bool) error {
 	view := h.StageRead()
 	auth = h.Recapture(auth, view)
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), target)
@@ -28,14 +39,21 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if !ok {
 		return fmt.Errorf("stuntgres: missing foreign-key parent")
 	}
-	if catalog.HierarchyRelation(child) || catalog.HierarchyRelation(parent) {
-		return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")
+	if partitionedCreate {
+		if !listForeignKeyRoot(child) || !listForeignKeyRoot(parent) || child.Address() == parent.Address() || !ListForeignKeyDeclaration(&raw) {
+			return PartitionForeignKeysUnsupported()
+		}
+	} else if catalog.HierarchyRelation(child) || catalog.HierarchyRelation(parent) {
+		return PartitionForeignKeysUnsupported()
 	}
-	if parent.RelationKind != catalog.TableRelation {
+	if parent.RelationKind != catalog.TableRelation && !partitionedCreate {
 		return sqlstate.New("42809", fmt.Sprintf(`referenced relation "%s" is not a table`, parent.Name()))
 	}
 	childTemp := view.MustNamespace(child.Namespace()).Temporary
 	parentTemp := view.MustNamespace(parent.Namespace()).Temporary
+	if partitionedCreate && (childTemp != (ids.SessionToken{}) || parentTemp != (ids.SessionToken{})) {
+		return PartitionForeignKeysUnsupported()
+	}
 	if childTemp != (ids.SessionToken{}) && parentTemp == (ids.SessionToken{}) {
 		return sqlstate.New("42P16", "constraints on temporary tables may reference only temporary tables")
 	}
@@ -127,8 +145,10 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if err != nil {
 		return err
 	}
-	if err := foreignKeyReferencesAllowed(h.AccessView(auth), auth, parent, referenced); err != nil {
-		return err
+	if !archived {
+		if err := foreignKeyReferencesAllowed(h.AccessView(auth), auth, parent, referenced); err != nil {
+			return err
+		}
 	}
 	name := raw.Name.Text
 	if name == "" {
@@ -170,10 +190,14 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 // assignForeignKeyTriggerOIDs allocates persistent logical implementation
 // identities with the constraint, never during catalog projection or DROP.
 func assignForeignKeyTriggerOIDs(a ddl.Allocator, f *catalog.ForeignKeyConstraint) error {
+	return assignForeignKeyTriggerSlots(a, f, 0, len(f.TriggerOIDs))
+}
+
+func assignForeignKeyTriggerSlots(a ddl.Allocator, f *catalog.ForeignKeyConstraint, first, end int) error {
 	if f.NotEnforced {
 		return nil
 	}
-	for slot := range f.TriggerOIDs {
+	for slot := first; slot < end; slot++ {
 		if f.TriggerOIDs[slot] != 0 {
 			continue
 		}
@@ -187,10 +211,10 @@ func assignForeignKeyTriggerOIDs(a ddl.Allocator, f *catalog.ForeignKeyConstrain
 	return nil
 }
 
-// stageCreateForeignKeys stages the FOREIGN KEYs of CREATE TABLE s;
+// StageCreateForeignKeys stages the FOREIGN KEYs of CREATE TABLE s;
 // targets, when given, are the parents analysis resolved, one per
 // declaration (zero for a self-reference).
-func stageCreateForeignKeys(h Host, auth ddl.Authority, child *catalog.Relation, s *parser.CreateTable, targets []ids.ObjectRef) error {
+func StageCreateForeignKeys(h Host, auth ddl.Authority, child *catalog.Relation, s *parser.CreateTable, targets []ids.ObjectRef) error {
 	declarations := ForeignKeyDeclarations(s)
 	if len(targets) != 0 && len(targets) != len(declarations) {
 		return fmt.Errorf("stuntgres: invalid foreign-key creation authority")
@@ -213,8 +237,14 @@ func stageCreateForeignKeys(h Host, auth ddl.Authority, child *catalog.Relation,
 			}
 			target = current.Address
 		}
-		if err := StageForeignKey(h, auth, child, raw, target, ids.ObjectAddress{}); err != nil {
+		if err := stageForeignKey(h, auth, child, raw, target, ids.ObjectAddress{}, child.Partition != nil, false); err != nil {
 			return err
+		}
+		if child.Partition != nil {
+			keys := child.Constraints.ForeignKeys
+			if err := StageExistingForeignKeyPartitions(h, child, keys[len(keys)-1]); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

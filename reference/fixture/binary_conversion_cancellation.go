@@ -257,6 +257,13 @@ func NativeDeleteRowWait(t *testing.T, ctx context.Context, completed <-chan str
 	nativeOperationRowWait(t, ctx, completed, "(*StatementScope).acquireRow", "fixture.LockOperation.func")
 }
 
+// NativeForeignKeyRowWait observes an RI check waiting on its physical row,
+// not the initiating statement's independent target acquisition.
+func NativeForeignKeyRowWait(t *testing.T, ctx context.Context, completed <-chan struct{}) {
+	t.Helper()
+	nativeOperationRowWait(t, ctx, completed, "(*StatementScope).ForeignKeyGrant", "fixture.LockOperation.func")
+}
+
 // NativeUniqueKeyWait observes the LockOperation worker itself parked in the
 // unique-key claim, not another request or a previously completed timeout probe.
 func NativeUniqueKeyWait(t *testing.T, ctx context.Context, completed <-chan struct{}) {

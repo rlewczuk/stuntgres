@@ -32,21 +32,57 @@ func TruncateOtherTemporary(catalog catalog.Read, relation *catalog.Relation, to
 
 type truncateReferencer struct{ Relation, Parent *catalog.Relation }
 
+type truncateFKTarget struct {
+	address ids.ObjectAddress
+	order   int
+}
+
 // FK definitions alone decide closure, including empty referencing tables.
+// As in PostgreSQL's heap_truncate_find_FKs, follow an action clone back
+// to its declaration's target to discover the referencing check clones.
+// That virtual target is searched for FK edges, not selected for truncate.
 func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) []truncateReferencer {
 	var result []truncateReferencer
-	for address, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
-		if selected[address] != 0 {
-			continue
-		}
-		for _, fk := range d.Constraints.ForeignKeys {
-			if selected[fk.Target] != 0 {
-				parent, _ := view.Relation(fk.Target)
-				if parent != nil {
+	var logicalTargets map[ids.ObjectAddress]truncateFKTarget
+	for discoverLogicalTargets := true; ; discoverLogicalTargets = false {
+		result = result[:0]
+		for address, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+			alreadySelected := selected[address] != 0
+			var first truncateFKTarget
+			for _, fk := range d.Constraints.ForeignKeys {
+				target := truncateFKTarget{fk.Target, selected[fk.Target]}
+				// Even a selected owner can lead from a provider leaf back to
+				// the logical target and thus to unselected FK owners.
+				if discoverLogicalTargets && target.order != 0 && fk.ParentOID != 0 {
+					if parent, ok := fk.PartitionParent(view, d); ok && parent.Target != fk.Target {
+						// Retain the earliest actual input for RESTRICT's diagnostic.
+						order := selected[parent.Target]
+						if earlier := logicalTargets[parent.Target]; earlier.order != 0 {
+							order = earlier.order
+						}
+						if order == 0 || target.order < order {
+							if logicalTargets == nil {
+								logicalTargets = make(map[ids.ObjectAddress]truncateFKTarget)
+							}
+							logicalTargets[parent.Target] = target
+						}
+					}
+				}
+				if logical := logicalTargets[fk.Target]; logical.order != 0 {
+					target = logical
+				}
+				if !alreadySelected && target.order != 0 && (first.order == 0 || target.order < first.order) {
+					first = target
+				}
+			}
+			if first.order != 0 {
+				if parent, ok := view.Relation(first.address); ok {
 					result = append(result, truncateReferencer{d, parent})
 				}
-				break
 			}
+		}
+		if !discoverLogicalTargets || len(logicalTargets) == 0 {
+			break
 		}
 	}
 	slices.SortFunc(result, func(a, b truncateReferencer) int {

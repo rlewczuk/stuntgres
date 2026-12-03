@@ -19,7 +19,8 @@ func MutatingForeignKeyAction(action parser.ForeignKeyAction) bool {
 }
 
 func foreignKeyActionTarget(f ForeignKeyConstraint) bool {
-	return !f.NotEnforced && (MutatingForeignKeyAction(f.DeleteAction) || MutatingForeignKeyAction(f.UpdateAction))
+	return !f.NotEnforced && (f.ParentOID == 0 || f.TriggerOIDs[0] != 0) &&
+		(MutatingForeignKeyAction(f.DeleteAction) || MutatingForeignKeyAction(f.UpdateAction))
 }
 
 func hasForeignKeyActionTarget(r *Relation, target ids.ObjectAddress) bool {

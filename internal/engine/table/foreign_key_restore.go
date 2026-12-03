@@ -73,7 +73,8 @@ func StripRestoreForeignKeys(raw *parser.CreateTable) {
 	raw.Elements = elements
 }
 
-// validateForeignKeyDataInput carries the arguments of ValidateForeignKeyData.
+// validateForeignKeyDataInput carries the authority, rows and lookup for a
+// physical referencing table. Probe searches the actual target index(es).
 type validateForeignKeyDataInput struct {
 	View                 access.View
 	Env                  access.Environment
@@ -82,15 +83,12 @@ type validateForeignKeyDataInput struct {
 	ForeignKeyConstraint catalog.ForeignKeyConstraint
 	Comparisons          []ForeignKeyComparison
 	Children             ForeignKeyRows
-	Parents              ForeignKeyRows
-	Input                sqltype.InputEnvironment
+	Probe                func([]sqltype.Value) (bool, error)
 	Output               sqltype.OutputEnvironment
 }
 
-// validateForeignKeyData checks every row of children against f: each
-// complete key must find a parent through f's index in parents, and a FULL
-// key must be all or nothing NULL. The first violation is reported with the
-// diagnostic view and env allow.
+// validateForeignKeyData checks every row of children against f. The first
+// violation is reported with the diagnostic view and environment.
 func validateForeignKeyData(ctx context.Context, in validateForeignKeyDataInput) error {
 	view := in.View
 	env := in.Env
@@ -98,14 +96,7 @@ func validateForeignKeyData(ctx context.Context, in validateForeignKeyDataInput)
 	parent := in.Parent
 	f := in.ForeignKeyConstraint
 	comparisons := in.Comparisons
-	parents := in.Parents
-	input := in.Input
 	output := in.Output
-	index, ok := view.Catalog.Relation(f.Index)
-	if !ok {
-		return ids.ErrCatalogReplaced
-	}
-	key := make([]sqltype.Value, len(comparisons))
 	return in.Children.Each(func(row storage.RowVersion) (bool, error) {
 		if err := ctx.Err(); err != nil {
 			return false, err
@@ -127,14 +118,10 @@ func validateForeignKeyData(ctx context.Context, in validateForeignKeyDataInput)
 			}
 			return false, nil
 		}
-		if err := PrepareForeignKeyChild(ctx, comparisons, row.Values, key, input); err != nil {
-			return false, err
-		}
-		matching, _, err := FindForeignKeyParent(ctx, index, comparisons, parents, key, input)
+		found, err := in.Probe(row.Values)
 		if err != nil {
 			return false, err
 		}
-		found := matching.Row != 0
 		if !found {
 			return false, ForeignKeyDiagnostic(ctx, ForeignKeyDiagnosticInput{
 				View:                 view,

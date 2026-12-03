@@ -13,20 +13,34 @@ import (
 const RestoreInheritedOwnerBoundary = "restore accepts only immediately paired table declaration ownership"
 
 type RestoredInheritedOwner struct {
-	Ref     ids.ObjectRef
-	Owner   authorization.PrincipalRef
-	Creator authorization.PrincipalRef
+	Ref                 ids.ObjectRef
+	Owner               authorization.PrincipalRef
+	Creator             authorization.PrincipalRef
+	partitionForeignKey bool
 }
+
+// PartitionForeignKey reports whether the pair was captured for an inline FK.
+func (p RestoredInheritedOwner) PartitionForeignKey() bool { return p.partitionForeignKey }
 
 // CaptureInheritedOwner pairs owner, the role a named owner directive
 // captured, with created, a permanent ordinary table (including inheritance
 // members) the current superuser created, for an immediately following transfer.
 func CaptureInheritedOwner(view access.View, created ids.ObjectRef, owner authorization.PrincipalRef) (RestoredInheritedOwner, error) {
+	return captureTableOwner(view, created, owner, false)
+}
+
+// CapturePartitionForeignKeyOwner pairs an empty LIST root created under
+// restore authority with the owner of its pending inline FK declarations.
+func CapturePartitionForeignKeyOwner(view access.View, created ids.ObjectRef, owner authorization.PrincipalRef) (RestoredInheritedOwner, error) {
+	return captureTableOwner(view, created, owner, true)
+}
+
+func captureTableOwner(view access.View, created ids.ObjectRef, owner authorization.PrincipalRef, partitionForeignKey bool) (RestoredInheritedOwner, error) {
 	reject := func() (RestoredInheritedOwner, error) {
 		return RestoredInheritedOwner{}, sqlstate.New("0A000", RestoreInheritedOwnerBoundary)
 	}
 	tbl, ok := view.Catalog.Relation(created.Address)
-	if !ok || tbl.RelationKind != catalog.TableRelation || tbl.Partition != nil || tbl.Membership != nil {
+	if !ok || !ownerReplayTable(tbl, partitionForeignKey) {
 		return reject()
 	}
 	namespace, ok := view.Catalog.Namespace(tbl.Namespace())
@@ -43,7 +57,14 @@ func CaptureInheritedOwner(view access.View, created ids.ObjectRef, owner author
 	if _, err := view.Roles.Descriptor(owner); err != nil {
 		return RestoredInheritedOwner{}, err
 	}
-	return RestoredInheritedOwner{Ref: created, Owner: owner, Creator: actor.Ref}, nil
+	return RestoredInheritedOwner{Ref: created, Owner: owner, Creator: actor.Ref, partitionForeignKey: partitionForeignKey}, nil
+}
+
+func ownerReplayTable(tbl *catalog.Relation, partitionForeignKey bool) bool {
+	if partitionForeignKey {
+		return listForeignKeyRoot(tbl) && len(tbl.Partition.Children) == 0
+	}
+	return tbl.RelationKind == catalog.TableRelation && tbl.Partition == nil && tbl.Membership == nil
 }
 
 // InheritedOwnerShape reports whether raw is the plain ALTER TABLE
@@ -73,15 +94,15 @@ func InheritedOwnerDirective(view access.View, raw *parser.AlterOwner, pair Rest
 	return nil
 }
 
-// InheritedOwnerTarget checks that ref, the relation raw names, is pair's
-// permanent ordinary table, still owned by its creator.
+// InheritedOwnerTarget checks that ref names the exact paired table, still
+// owned by its creator and eligible for the captured type of transfer.
 func InheritedOwnerTarget(view catalog.Read, ref ids.ObjectRef, pair RestoredInheritedOwner) error {
 	reject := func() error { return sqlstate.New("0A000", RestoreInheritedOwnerBoundary) }
 	if ref != pair.Ref {
 		return reject()
 	}
 	tbl, ok := view.Relation(ref.Address)
-	if !ok || tbl.RelationKind != catalog.TableRelation || tbl.Partition != nil || tbl.Membership != nil || tbl.Owner != pair.Creator {
+	if !ok || !ownerReplayTable(tbl, pair.partitionForeignKey) || tbl.Owner != pair.Creator {
 		return reject()
 	}
 	namespace, ok := view.Namespace(tbl.Namespace())

@@ -148,23 +148,9 @@ func (state *InsertState) Route(
 		if err != nil {
 			return nil, err
 		}
-		var selected *catalog.Relation
-		for _, address := range destination.Partition.Children {
-			child := state.Catalog.MustRelation(address)
-			if child.Membership.DefaultBound {
-				continue
-			}
-			contains, err := Contains(evaluation.Context, context.Context.Err, destination.Partition.Keys, child.Membership, key, evaluation.FunctionInput())
-			if err != nil {
-				return nil, err
-			}
-			if contains {
-				selected = child
-				break
-			}
-		}
-		if selected == nil && destination.Partition.DefaultChild != (ids.ObjectAddress{}) {
-			selected = state.Catalog.MustRelation(destination.Partition.DefaultChild)
+		selected, err := SelectChild(evaluation.Context, state.Catalog, destination, key, evaluation.FunctionInput())
+		if err != nil {
+			return nil, err
 		}
 		if selected == nil {
 			return nil, state.MissingPartition(evaluation.Context, destination, key.Values, output)
@@ -172,6 +158,36 @@ func (state *InsertState) Route(
 		destination = selected
 	}
 	return destination, nil
+}
+
+// SelectChild resolves one level against the admitted bounds, including the
+// current DEFAULT complement. A nil child is a route that selects no tuple.
+func SelectChild(ctx context.Context, read catalog.Read, parent *catalog.Relation, key EvaluatedKey, input sqltype.InputEnvironment) (*catalog.Relation, error) {
+	return SelectChildMatching(read, parent, func(bound *catalog.PartitionMembership) (bool, error) {
+		return Contains(ctx, context.Context.Err, parent.Partition.Keys, bound, key, input)
+	})
+}
+
+// SelectChildMatching resolves an equality-compatible search in the saved
+// topology. match tests explicit bounds; DEFAULT is their complement.
+func SelectChildMatching(read catalog.Read, parent *catalog.Relation, match func(*catalog.PartitionMembership) (bool, error)) (*catalog.Relation, error) {
+	for _, address := range parent.Partition.Children {
+		child := read.MustRelation(address)
+		if child.Membership.DefaultBound {
+			continue
+		}
+		contains, err := match(child.Membership)
+		if err != nil {
+			return nil, err
+		}
+		if contains {
+			return child, nil
+		}
+	}
+	if address := parent.Partition.DefaultChild; address != (ids.ObjectAddress{}) {
+		return read.MustRelation(address), nil
+	}
+	return nil, nil
 }
 
 // MissingPartition is the 23514 routing failure under parent. The key values

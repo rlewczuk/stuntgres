@@ -181,7 +181,7 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		if f.InitiallyDeferred && !f.Deferrable {
 			return fmt.Errorf("stuntgres: invalid foreign-key timing")
 		}
-		if child.RelationKind != catalog.TableRelation ||
+		if (child.RelationKind != catalog.TableRelation && !listForeignKeyRoot(child)) ||
 			f.OID == 0 ||
 			f.Name == "" ||
 			len(f.Name) > 63 ||
@@ -196,9 +196,9 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 			return fmt.Errorf("stuntgres: unenforced foreign key is marked valid")
 		}
 		for slot, trigger := range f.TriggerOIDs {
-			if f.NotEnforced {
+			if !f.OwnsTriggerSlot(child, slot) {
 				if trigger != 0 || f.TriggerModes[slot] != 0 {
-					return fmt.Errorf("stuntgres: unenforced foreign key owns trigger state")
+					return fmt.Errorf("stuntgres: unowned foreign-key trigger state")
 				}
 				continue
 			}
@@ -221,8 +221,11 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		}
 		names[f.Name] = true
 		parent, ok := view.Relation(f.Target)
-		if !ok || parent.RelationKind != catalog.TableRelation {
+		if !ok || (parent.RelationKind != catalog.TableRelation && !listForeignKeyRoot(parent)) {
 			return fmt.Errorf("stuntgres: missing foreign-key target")
+		}
+		if err := validatePartitionForeignKey(view, child, parent, f); err != nil {
+			return err
 		}
 		index, ok := view.Relation(f.Index)
 		if !ok {

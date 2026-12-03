@@ -268,7 +268,7 @@ func (s *dumpScript) finishAttributeScheduleGraph() {
 		s.Graph.Add(completion, plan.ready)
 		r := s.OriginalCatalog.MustRelation(address)
 		for _, fk := range r.Constraints.ForeignKeys {
-			if fk.NotValid || table.PhysicalSelfForeignKeyDeferred(r, fk) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, r, &fk) {
+			if fk.ParentOID != 0 || fk.NotValid || table.PhysicalSelfForeignKeyDeferred(r, fk) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, r, &fk) {
 				continue
 			}
 			final := dump.Event{OID: address.ObjectID, Phase: dump.AttributeCompletion, Step: 2}

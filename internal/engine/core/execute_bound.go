@@ -226,12 +226,15 @@ func (e *Engine) admitTargetWriteLocked(
 ) error {
 	op := scope.Op
 	var err error
+	read := auth.Catalog
+	target := b.Relation
 	if actions := publicationActions(stmt); b.Relation != nil && (actions.Update || actions.Delete) {
-		read := partition.CaptureCatalog(auth.Catalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
+		read = partition.CaptureCatalog(read, scope.PartitionRelations, scope.PendingDetachSnapshot())
 		// Locked-relation validation already admitted compatible metadata
 		// revisions. Use this read's descriptor for publication facts without
 		// changing the original binding's row layout or retained authority.
-		target, ok := read.Relation(b.Relation.Address())
+		var ok bool
+		target, ok = read.Relation(b.Relation.Address())
 		if !ok {
 			return ids.ErrCatalogReplaced
 		}
@@ -239,7 +242,9 @@ func (e *Engine) admitTargetWriteLocked(
 			return err
 		}
 	}
-	if err = partition.WriteExtensionBoundary(stmt, b.Relation); err != nil {
+	compoundDelete := b.SubqueryDemand || b.ViewWrite != nil || len(scope.mutations) != 0 ||
+		scope.ruleAction.Auth != nil || scope.triggers.effectCommand != 0
+	if err = partition.WriteExtensionBoundary(read, stmt, target, compoundDelete); err != nil {
 		return err
 	}
 	tag := session.StatementTraits(stmt).ModifyingTag()

@@ -120,7 +120,7 @@ func foreignKeyActionExportRootDemand(read catalog.Read, parent *catalog.Relatio
 	walk = func(parent *catalog.Relation, event stored.TriggerEvent, attributes []int32, slots []int) bool {
 		for _, child := range read.IncomingForeignKeyActionOwners(parent.Address()) {
 			for _, f := range child.Constraints.ForeignKeys {
-				if f.NotEnforced || f.Target != parent.Address() {
+				if !f.OwnsTriggerSlot(child, 0) || f.Target != parent.Address() {
 					continue
 				}
 				for _, kind := range [...]stored.TriggerEvent{stored.TriggerDelete, stored.TriggerUpdate} {
@@ -188,6 +188,14 @@ func foreignKeyActionExportRootDemand(read catalog.Read, parent *catalog.Relatio
 						triggerExportRootDemand(read, child, childEvent, targets) ||
 						walk(child, childEvent, targets, nil) {
 						return true
+					}
+					if childEvent == stored.TriggerDelete && child.Partition != nil {
+						for _, address := range child.Partition.Children {
+							if leaf, ok := read.Relation(address); ok &&
+								(triggerExportRootDemand(read, leaf, childEvent, nil) || walk(leaf, childEvent, nil, nil)) {
+								return true
+							}
+						}
 					}
 				}
 			}

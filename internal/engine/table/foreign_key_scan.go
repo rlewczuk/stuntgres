@@ -144,6 +144,37 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 	if !ok {
 		return ids.ErrCatalogReplaced
 	}
+	if parent.Partition != nil {
+		if child.Partition != nil {
+			for _, address := range child.Partition.Children {
+				leaf, ok := view.Relation(address)
+				if !ok {
+					return ids.ErrCatalogReplaced
+				}
+				slot := slices.IndexFunc(leaf.Constraints.ForeignKeys, func(check catalog.ForeignKeyConstraint) bool {
+					return check.ParentOID == f.OID && check.TriggerOIDs[2] != 0
+				})
+				if slot < 0 {
+					return ids.ErrCatalogReplaced
+				}
+				if err := v.validatePartitionForeignKey(ctx, leaf, parent, child, leaf.Constraints.ForeignKeys[slot], f.OID); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		if child.Membership == nil {
+			return ids.ErrCatalogReplaced
+		}
+		owner, ok := view.Relation(child.Membership.Parent)
+		if !ok {
+			return ids.ErrCatalogReplaced
+		}
+		return v.validatePartitionForeignKey(ctx, child, parent, owner, f, f.ParentOID)
+	}
+	if child.Partition != nil && f.ParentOID != 0 {
+		return nil // Action-side clones own no referencing rows to validate.
+	}
 	index, ok := view.Relation(f.Index)
 	if !ok {
 		return ids.ErrCatalogReplaced
@@ -152,11 +183,22 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 	if err != nil {
 		return err
 	}
-	children, err := v.Capture(v.Domain.Ref(view.Epoch(), child.Address()), ids.ObjectAddress{})
+	parents, err := v.Capture(v.Domain.Ref(view.Epoch(), parent.Address()), f.Index)
 	if err != nil {
 		return err
 	}
-	parents, err := v.Capture(v.Domain.Ref(view.Epoch(), parent.Address()), f.Index)
+	key := make([]sqltype.Value, len(comparisons))
+	return v.validateRows(ctx, child, parent, f, comparisons, func(row []sqltype.Value) (bool, error) {
+		if err := PrepareForeignKeyChild(ctx, comparisons, row, key, v.Input); err != nil {
+			return false, err
+		}
+		match, _, err := FindForeignKeyParent(ctx, index, comparisons, parents, key, v.Input)
+		return match.Row != 0, err
+	})
+}
+
+func (v ForeignKeyScan) validateRows(ctx context.Context, child, parent *catalog.Relation, f catalog.ForeignKeyConstraint, comparisons []ForeignKeyComparison, probe func([]sqltype.Value) (bool, error)) error {
+	children, err := v.Capture(v.Domain.Ref(v.View.Catalog.Epoch(), child.Address()), ids.ObjectAddress{})
 	if err != nil {
 		return err
 	}
@@ -168,8 +210,60 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 		ForeignKeyConstraint: f,
 		Comparisons:          comparisons,
 		Children:             children,
-		Parents:              parents,
-		Input:                v.Input,
+		Probe:                probe,
 		Output:               v.Output,
+	})
+}
+
+// validatePartitionForeignKey probes the union of the action-side providers,
+// binding every provider against the check leaf's actual attribute layout.
+func (v ForeignKeyScan) validatePartitionForeignKey(ctx context.Context, child, parent, owner *catalog.Relation, f catalog.ForeignKeyConstraint, root ids.OID) error {
+	view := v.View.Catalog
+	index, ok := view.Relation(f.Index)
+	if !ok {
+		return ids.ErrCatalogReplaced
+	}
+	comparisons, err := BindForeignKeyComparison(view, child, parent, index, f)
+	if err != nil {
+		return err
+	}
+	type provider struct {
+		index       *catalog.Relation
+		comparisons []ForeignKeyComparison
+		rows        ForeignKeyRows
+	}
+	providers := make([]provider, 0, len(parent.Partition.Children))
+	for _, action := range owner.Constraints.ForeignKeys {
+		if action.ParentOID != root || action.TriggerOIDs[0] == 0 {
+			continue
+		}
+		leaf, ok := view.Relation(action.Target)
+		backing, exists := view.Relation(action.Index)
+		if !ok || !exists {
+			return ids.ErrCatalogReplaced
+		}
+		action.Attributes = f.Attributes
+		physical, err := BindForeignKeyComparison(view, child, leaf, backing, action)
+		if err != nil {
+			return err
+		}
+		rows, err := v.Capture(v.Domain.Ref(view.Epoch(), leaf.Address()), backing.Address())
+		if err != nil {
+			return err
+		}
+		providers = append(providers, provider{index: backing, comparisons: physical, rows: rows})
+	}
+	key := make([]sqltype.Value, len(comparisons))
+	return v.validateRows(ctx, child, parent, f, comparisons, func(row []sqltype.Value) (bool, error) {
+		for _, physical := range providers {
+			if err := PrepareForeignKeyChild(ctx, physical.comparisons, row, key, v.Input); err != nil {
+				return false, err
+			}
+			match, _, err := FindForeignKeyParent(ctx, physical.index, physical.comparisons, physical.rows, key, v.Input)
+			if err != nil || match.Row != 0 {
+				return match.Row != 0, err
+			}
+		}
+		return false, nil
 	})
 }

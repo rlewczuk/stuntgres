@@ -24,12 +24,23 @@ type ForeignKeyModeReplay struct {
 	Slot        int    `json:"slot"`
 	Mode        string `json:"mode"`
 	Seal        string `json:"seal"`
+	// Clones are addressed by their logical parent and physical target.
+	// Replay can reorder LIST leaves and change which clone name gets assigned.
+	CloneSchema string `json:"clone_schema,omitempty"`
+	CloneTable  string `json:"clone_table,omitempty"`
+	CloneName   string `json:"clone_name,omitempty"`
+	// The root's first record names its exact provider, not an equivalent
+	// unique index. Restore resolves this name to the newly imported OID.
+	SupportSchema string `json:"support_schema,omitempty"`
+	SupportIndex  string `json:"support_index,omitempty"`
 }
 
 type PositionedForeignKeyMode struct {
 	Record     ForeignKeyModeReplay
 	Start, End int
 }
+
+func (r ForeignKeyModeReplay) IsPartitionClone() bool { return r.CloneTable != "" }
 
 func (r ForeignKeyModeReplay) Validate() error {
 	if r.OwnerSchema == "" ||
@@ -41,6 +52,16 @@ func (r ForeignKeyModeReplay) Validate() error {
 		!catalog.TriggerMode(r.Mode[0]).Valid() ||
 		len(r.Seal) != sha256.Size*2 {
 		return fmt.Errorf("stuntgres: invalid foreign-key trigger mode record")
+	}
+	if r.CloneSchema != "" || r.CloneTable != "" || r.CloneName != "" {
+		if r.CloneSchema == "" || r.CloneTable == "" || r.CloneName == "" {
+			return fmt.Errorf("stuntgres: invalid foreign-key partition clone mode record")
+		}
+	}
+	if r.SupportSchema != "" || r.SupportIndex != "" {
+		if r.SupportSchema == "" || r.SupportIndex == "" || r.IsPartitionClone() || r.Slot != 0 {
+			return fmt.Errorf("stuntgres: invalid foreign-key snapshot support")
+		}
 	}
 	for _, c := range r.Seal {
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
@@ -100,6 +121,16 @@ func DecodeForeignKeyMode(comment string) (ForeignKeyModeReplay, bool, error) {
 			target = &r.Mode
 		case "seal":
 			target = &r.Seal
+		case "clone_schema":
+			target = &r.CloneSchema
+		case "clone_table":
+			target = &r.CloneTable
+		case "clone_name":
+			target = &r.CloneName
+		case "support_schema":
+			target = &r.SupportSchema
+		case "support_index":
+			target = &r.SupportIndex
 		default:
 			return bad()
 		}
@@ -110,7 +141,19 @@ func DecodeForeignKeyMode(comment string) (ForeignKeyModeReplay, bool, error) {
 	if token, err = decoder.Token(); err != nil || token != json.Delim('}') {
 		return bad()
 	}
-	if _, err = decoder.Token(); err != io.EOF || len(seen) != 6 {
+	if _, err = decoder.Token(); err != io.EOF {
+		return bad()
+	}
+	for _, field := range [...]string{"owner_schema", "owner_table", "constraint", "slot", "mode", "seal"} {
+		if !seen[field] {
+			return bad()
+		}
+	}
+	if (seen["clone_schema"] || seen["clone_table"] || seen["clone_name"]) &&
+		!(r.IsPartitionClone() && seen["clone_schema"] && seen["clone_table"] && seen["clone_name"]) {
+		return bad()
+	}
+	if seen["support_schema"] != seen["support_index"] || seen["support_index"] && (r.SupportSchema == "" || r.SupportIndex == "") {
 		return bad()
 	}
 	if r.Validate() != nil {
@@ -137,7 +180,7 @@ func ValidateForeignKeyModeFooter(script string, records []PositionedForeignKeyM
 	}
 	cursor := 0
 	seal := records[0].Record.Seal
-	masks := make(map[[3]string]uint8)
+	masks := make(map[[5]string]uint8)
 	for _, entry := range records {
 		r := entry.Record
 		if err := r.Validate(); err != nil {
@@ -153,7 +196,7 @@ func ValidateForeignKeyModeFooter(script string, records []PositionedForeignKeyM
 			!strings.HasPrefix(script[entry.Start:entry.End], "-- "+foreignKeyModeMarker+" ") {
 			return false, fmt.Errorf("stuntgres: invalid foreign-key snapshot footer position")
 		}
-		key := [3]string{r.OwnerSchema, r.OwnerTable, r.Constraint}
+		key := [5]string{r.OwnerSchema, r.OwnerTable, r.Constraint, r.CloneSchema, r.CloneTable}
 		bit := uint8(1) << r.Slot
 		if masks[key]&bit != 0 {
 			return false, fmt.Errorf("stuntgres: duplicate foreign-key snapshot slot")
@@ -165,8 +208,8 @@ func ValidateForeignKeyModeFooter(script string, records []PositionedForeignKeyM
 			cursor++
 		}
 	}
-	for _, mask := range masks {
-		if mask != 15 {
+	for key, mask := range masks {
+		if key[3] != "" && mask != 3 && mask != 12 || key[3] == "" && mask != 15 {
 			return false, fmt.Errorf("stuntgres: incomplete foreign-key mode snapshot")
 		}
 	}

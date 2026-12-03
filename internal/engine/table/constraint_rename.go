@@ -147,6 +147,9 @@ func RenameConstraintKind(parent *catalog.Relation, name string) (byte, ids.Obje
 	}
 	for _, c := range parent.Constraints.ForeignKeys {
 		if c.Name == name {
+			if catalog.HierarchyRelation(parent) {
+				return 0, ids.ObjectAddress{}, ids.ObjectAddress{}, PartitionForeignKeysUnsupported()
+			}
 			kind = 'f'
 			constraint.ObjectID = c.OID
 			break

@@ -11,6 +11,7 @@ import (
 // by catalog projection and definition presentation. It grants no execution.
 type ForeignKeyTriggerAttributes struct {
 	Function                      ids.OID
+	Parent                        ids.OID
 	Flags                         int64
 	Opposite                      ids.ObjectAddress
 	Deferrable, InitiallyDeferred bool
@@ -21,19 +22,14 @@ type ForeignKeyTriggerAttributes struct {
 func (fact ForeignKeyTriggerFact) Attributes(view Read, simpleAttribute func(ids.ObjectAddress, IndexKey) (int32, bool)) (ForeignKeyTriggerAttributes, error) {
 	var result ForeignKeyTriggerAttributes
 	constraint := fact.Constraint
-	for _, oid := range constraint.TriggerOIDs {
-		if oid == 0 {
-			return result, fmt.Errorf("stuntgres: incomplete foreign-key trigger identity")
-		}
-	}
 	owner, ownerOK := view.Relation(fact.Owner)
 	parent, parentOK := view.Relation(constraint.Target)
 	index, indexOK := view.Relation(constraint.Index)
 	if !ownerOK ||
 		!parentOK ||
 		!indexOK ||
-		owner.RelationKind != TableRelation ||
-		parent.RelationKind != TableRelation ||
+		(owner.RelationKind != TableRelation && owner.RelationKind != PartitionedRelation) ||
+		(parent.RelationKind != TableRelation && parent.RelationKind != PartitionedRelation) ||
 		constraint.OID == 0 ||
 		len(constraint.Attributes) == 0 ||
 		len(constraint.Attributes) != len(constraint.Referenced) ||
@@ -46,6 +42,11 @@ func (fact ForeignKeyTriggerFact) Attributes(view Read, simpleAttribute func(ids
 		index.SQLIndex.Predicate != nil ||
 		len(index.SQLIndex.Keys) != len(constraint.Referenced) {
 		return result, fmt.Errorf("stuntgres: invalid foreign-key trigger provenance")
+	}
+	for slot, oid := range constraint.TriggerOIDs {
+		if constraint.OwnsTriggerSlot(owner, slot) != (oid != 0) {
+			return result, fmt.Errorf("stuntgres: incomplete foreign-key trigger identity")
+		}
 	}
 	for i, attribute := range constraint.Attributes {
 		matched := false
@@ -63,8 +64,15 @@ func (fact ForeignKeyTriggerFact) Attributes(view Read, simpleAttribute func(ids
 			return result, fmt.Errorf("stuntgres: missing foreign-key trigger attribute")
 		}
 	}
-	if fact.Slot < 0 || fact.Slot >= len(constraint.TriggerOIDs) || fact.OID != constraint.TriggerOIDs[fact.Slot] {
+	if fact.Slot < 0 || fact.Slot >= len(constraint.TriggerOIDs) || fact.OID == 0 || fact.OID != constraint.TriggerOIDs[fact.Slot] {
 		return result, fmt.Errorf("stuntgres: invalid foreign-key trigger identity")
+	}
+	if constraint.ParentOID != 0 {
+		root, ok := constraint.PartitionParent(view, owner)
+		if !ok || root.TriggerOIDs[fact.Slot] == 0 {
+			return result, fmt.Errorf("stuntgres: missing parent foreign-key trigger identity")
+		}
+		result.Parent = root.TriggerOIDs[fact.Slot]
 	}
 	result.Flags, result.Opposite, result.Deferrable = 17, constraint.Target, constraint.Deferrable
 	expected := fact.Owner

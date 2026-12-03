@@ -129,6 +129,9 @@ func resolveDetachChildLocked(
 	if err = partition.DetachMembership(parent, child); err != nil {
 		return ids.ObjectRef{}, err
 	}
+	if err = partition.CheckDetachForeignKeys(auth.Catalog, parent); err != nil {
+		return ids.ObjectRef{}, err
+	}
 	if raw.Mode == parser.DetachFinalize {
 		if err = partition.RequirePending(parent, child); err != nil {
 			return ids.ObjectRef{}, err
@@ -174,6 +177,9 @@ func detachPhaseAuthorityLocked(
 	}
 	if err == nil {
 		err = auth.Check(access.Requirement{Object: s.LockedRef, OwnerOnly: true, OwnerNoun: "table"})
+	}
+	if err == nil {
+		err = partition.CheckDetachForeignKeys(auth.Catalog, parent)
 	}
 	return auth, parent, child, err
 }

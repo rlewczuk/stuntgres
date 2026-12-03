@@ -45,7 +45,7 @@ func TestTriggerModeCandidate(t *testing.T) {
 		{parser.DisableTrigger, catalog.TriggerDisabled}, {parser.EnableReplicaTrigger, catalog.TriggerReplica}, {parser.EnableAlwaysTrigger, catalog.TriggerAlways},
 	} {
 		action := parser.AlterTableAction{Action: tc.kind, Trigger: parser.Identifier{Text: "a"}}
-		candidates, err := table.TriggerModeCandidate(context.Background(), read, old, action, true, true)
+		candidates, err := table.TriggerModeCandidate(context.Background(), read, old, action, true, true, nil)
 		if err != nil || len(candidates) != 1 {
 			t.Fatal(candidates, err)
 		}
@@ -63,7 +63,7 @@ func TestTriggerModeCandidate(t *testing.T) {
 		if &stored.TriggersOf(next)[0] == &stored.TriggersOf(old)[0] || !unchanged.SameExecutable(prior) || unchanged.Mode() != prior.Mode() || &unchanged.Parts().References[0] != &prior.Parts().References[0] {
 			t.Fatal("candidate shared changed list or rebuilt unaffected definition")
 		}
-		same, err := table.TriggerModeCandidate(context.Background(), read, next, action, true, true)
+		same, err := table.TriggerModeCandidate(context.Background(), read, next, action, true, true, nil)
 		if err != nil || len(same) != 0 {
 			t.Fatal("no-op replaced owner", same, err)
 		}
@@ -82,7 +82,7 @@ func TestTriggerModeForeignKeyOwnership(t *testing.T) {
 	child := read.MustRelation(enginetest.RoleTableRef(t, e, "mode_child").Address)
 	before := child.Constraints.ForeignKeys[0]
 	action := parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}
-	changed, err := table.TriggerModeCandidate(context.Background(), read, parent, action, true, true)
+	changed, err := table.TriggerModeCandidate(context.Background(), read, parent, action, true, true, nil)
 	if err != nil || len(changed) != 2 {
 		t.Fatal(changed, err)
 	}
@@ -108,10 +108,10 @@ func TestTriggerModeForeignKeyOwnership(t *testing.T) {
 	if !reflect.DeepEqual(child.Constraints.ForeignKeys[0], before) {
 		t.Fatal("borrowed FK mutated")
 	}
-	if _, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.EnableTrigger, TriggerSelector: parser.TriggerAll}, true, false); err == nil {
+	if _, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.EnableTrigger, TriggerSelector: parser.TriggerAll}, true, false, nil); err == nil {
 		t.Fatal("system no-op bypassed authorization")
 	}
-	onlyUser, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerUser}, true, false)
+	onlyUser, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerUser}, true, false, nil)
 	if err != nil || len(onlyUser) != 1 || onlyUser[0].Address() != parent.Address() {
 		t.Fatal("USER selected FK owner", onlyUser, err)
 	}
@@ -120,7 +120,7 @@ func TestTriggerModeForeignKeyOwnership(t *testing.T) {
 		base := e.CatalogRead()
 		parent := base.MustRelation(enginetest.RoleTableRef(t, e, "mode_parent").Address)
 		child := base.MustRelation(enginetest.RoleTableRef(t, e, "mode_child").Address)
-		candidates, err := table.TriggerModeCandidate(context.Background(), base, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, true, true)
+		candidates, err := table.TriggerModeCandidate(context.Background(), base, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, true, true, nil)
 		if err != nil || len(candidates) != 2 {
 			t.Fatal(candidates, err)
 		}
@@ -139,7 +139,7 @@ func TestTriggerModeForeignKeyOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		competing, err := table.TriggerModeCandidate(context.Background(), base, child, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, false, true)
+		competing, err := table.TriggerModeCandidate(context.Background(), base, child, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, false, true, nil)
 		if err != nil || len(competing) != 1 {
 			t.Fatal(competing, err)
 		}
@@ -192,7 +192,7 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		parentKeys := append([]catalog.ForeignKeyConstraint(nil), parent.Constraints.ForeignKeys...)
 		childKeys := append([]catalog.ForeignKeyConstraint(nil), child.Constraints.ForeignKeys...)
 		action := parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}
-		candidates, err := table.TriggerModeCandidate(context.Background(), read, parent, action, true, true)
+		candidates, err := table.TriggerModeCandidate(context.Background(), read, parent, action, true, true, nil)
 		if err != nil || len(candidates) != 2 {
 			t.Fatal("bulk owner selection", candidates, err)
 		}
@@ -255,7 +255,7 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		if !reflect.DeepEqual(parent.Constraints.ForeignKeys, parentKeys) || !reflect.DeepEqual(child.Constraints.ForeignKeys, childKeys) {
 			t.Fatal("bulk candidate mutated borrowed FK arrays")
 		}
-		onlyUser, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerUser}, false, false)
+		onlyUser, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerUser}, false, false, nil)
 		if err != nil || len(onlyUser) != 1 || &onlyUser[0].Constraints.ForeignKeys[0] != &parent.Constraints.ForeignKeys[0] {
 			t.Fatal("user-only edit copied FK payload", onlyUser, err)
 		}
@@ -271,11 +271,11 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		}
 		current := e.StageRead(stage)
 		stagedParent := current.MustRelation(parent.Address())
-		unchanged, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, true)
+		unchanged, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, true, nil)
 		if err != nil || len(unchanged) != 0 || e.StageRead(stage).MustRelation(parent.Address()) != stagedParent {
 			t.Fatal("bulk no-op replaced staged owner", unchanged, err)
 		}
-		if _, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, false); err == nil {
+		if _, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, false, nil); err == nil {
 			t.Fatal("bulk system no-op bypassed authorization")
 		}
 	})
@@ -293,7 +293,7 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		}
 		read := e.CatalogRead()
 		root := read.MustRelation(enginetest.RoleTableRef(t, e, "mode_bulk_tree").Address)
-		candidates, err := table.TriggerModeCandidate(context.Background(), read, root, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, true, true)
+		candidates, err := table.TriggerModeCandidate(context.Background(), read, root, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, true, true, nil)
 		if err != nil || len(candidates) != 3 {
 			t.Fatal("bulk clone selection", candidates, err)
 		}
@@ -330,7 +330,7 @@ func TestTriggerModeComposition(t *testing.T) {
 	read := e.CatalogRead()
 	original := read.MustRelation(enginetest.RoleTableRef(t, e, "mode_parent").Address)
 	candidates, err := table.TriggerModeCandidate(context.Background(), read, original,
-		parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, false, true)
+		parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, false, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

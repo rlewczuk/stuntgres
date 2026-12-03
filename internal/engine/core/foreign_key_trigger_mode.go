@@ -24,22 +24,26 @@ func (s *StatementScope) foreignKeyTriggerSuppression(ref ids.ObjectRef) []dml.F
 		return cached.suppressed
 	}
 	var suppressed []dml.ForeignKeyTriggerSuppression
+	var partitionRoot ids.ObjectAddress
+	if leaf, ok := read.Relation(ref.Address); ok && leaf.Membership != nil {
+		partitionRoot = leaf.Membership.Parent
+	}
 	for _, child := range read.Relations() {
 		for _, key := range child.Constraints.ForeignKeys {
 			if key.NotEnforced {
 				continue
 			}
 			var mask uint8
-			if key.Target == ref.Address {
+			if key.Target == ref.Address || key.Target == partitionRoot {
 				for slot := range 2 {
-					if !key.TriggerMode(slot).Fires(replica) {
+					if key.OwnsTriggerSlot(child, slot) && !key.TriggerMode(slot).Fires(replica) {
 						mask |= 1 << slot
 					}
 				}
 			}
 			if child.Address() == ref.Address {
 				for slot := 2; slot < 4; slot++ {
-					if !key.TriggerMode(slot).Fires(replica) {
+					if key.OwnsTriggerSlot(child, slot) && !key.TriggerMode(slot).Fires(replica) {
 						mask |= 1 << slot
 					}
 				}

@@ -87,6 +87,7 @@ func DumpEvents(
 	foreignMembershipEdges(view, graph, declarations)
 	attachmentEdges(view, graph, tables)
 	lateIndexMembershipEdges(view, graph, indexes, sets)
+	foreignKeyIndexValidityEdges(view, graph, tables, sets)
 	lateDeclarations := markLateDeclarations(view, graph, declarations, sets)
 	earlyTail := chainEarlyDeclarations(view, graph, declarations, lateDeclarations)
 	if earlyTail == (dump.Event{}) {
@@ -160,6 +161,7 @@ type tableReplay struct {
 	rows, checks, defaults                   []dump.Event
 	lateRows, lateChecks, lateDefaults       bool
 	rowAfterMembership, checkAfterMembership bool
+	partitionFKRows                          bool
 	deferred                                 bool // the table has deferred defaults and the Dump defers them
 }
 
@@ -366,6 +368,50 @@ func lateIndexMembershipEdges(view catalog.Read, graph dump.Graph, indexes []*ca
 	}
 }
 
+// Standalone partitioned indexes replayed with ONLY are not usable by an
+// inline REFERENCES until the explicit attachments make the captured index
+// valid. Constraint indexes and automatic backings need no extra SQL event.
+func foreignKeyIndexValidityEdges(view catalog.Read, graph dump.Graph, tables []table.DumpRelation, sets indexReplaySets) {
+	var consumers map[ids.ObjectAddress][]dump.Event
+	for i := range tables {
+		child := tables[i].Descriptor
+		if child.Partition == nil {
+			continue
+		}
+		for _, key := range child.Constraints.ForeignKeys {
+			if key.ParentOID != 0 {
+				continue
+			}
+			support := view.MustRelation(key.Index)
+			if support.SQLIndex.Constraint != nil {
+				continue
+			}
+			if consumers == nil {
+				consumers = make(map[ids.ObjectAddress][]dump.Event)
+			}
+			consumers[key.Index] = append(consumers[key.Index], dump.Event{OID: child.Address().ObjectID})
+		}
+	}
+	if len(consumers) == 0 {
+		return
+	}
+	for _, backing := range view.Relations() {
+		if backing.SQLIndex == nil {
+			continue
+		}
+		parent := backing.SQLIndex.PartitionParent
+		if events := consumers[parent]; len(events) != 0 {
+			table := view.MustRelation(backing.SQLIndex.Parent)
+			if explicitIndexAttachment(view, backing, view.MustRelation(parent), table, sets) {
+				ready := dump.Event{OID: backing.Address().ObjectID, Phase: dump.IndexAttachment}
+				for _, consumer := range events {
+					graph.Add(consumer, ready)
+				}
+			}
+		}
+	}
+}
+
 // markLateDeclarations returns the declarations that must follow late
 // indexes, delayed memberships or late predecessors.
 func markLateDeclarations(view catalog.Read, graph dump.Graph, declarations []dump.Event, sets indexReplaySets) map[ids.OID]bool {
@@ -396,6 +442,8 @@ func markLateDeclarations(view catalog.Read, graph dump.Graph, declarations []du
 		for _, predecessor := range graph[event] {
 			if predecessor.Phase == dump.Declaration {
 				lateDeclarations[event.OID] = lateDeclarations[event.OID] || lateDeclarations[predecessor.OID]
+			} else if predecessor.Phase == dump.IndexAttachment {
+				lateDeclarations[event.OID] = true
 			}
 		}
 	}
@@ -636,6 +684,27 @@ func collectReplaySources(
 				src.rowAfterMembership = target.Phase == dump.TableAttachment
 			}
 		}
+		for _, key := range t.Descriptor.Constraints.ForeignKeys {
+			if key.ParentOID == 0 || key.TriggerOIDs[2] == 0 {
+				continue
+			}
+			// A referenced leaf can have been created after the referencing
+			// leaf. Keep these row events out of the early declaration-order
+			// chain, then depend on the physical provider rows and membership.
+			parent := view.MustRelation(key.Target)
+			for _, address := range parent.Partition.Children {
+				event := dump.Event{OID: address.ObjectID, Phase: dump.Rows}
+				if !slices.Contains(sources, event) {
+					sources = append(sources, event)
+				}
+				membership := membershipEvent(view, view.MustRelation(address))
+				if membership.Phase == dump.TableAttachment && !slices.Contains(sources, membership) {
+					sources = append(sources, membership)
+				}
+				late = true
+				src.partitionFKRows = true
+			}
+		}
 		src.rows, src.lateRows = sources, late
 		sources, late = nil, src.lateRows
 		for _, check := range t.Descriptor.Constraints.Check {
@@ -733,6 +802,7 @@ func completionEdges(
 	names replayNames,
 ) {
 	view := names.view
+	var precedingFKRows map[ids.ObjectAddress]dump.Event
 	for _, declaration := range declarations {
 		oid := declaration.OID
 		src, ok := sources[oid]
@@ -745,6 +815,18 @@ func completionEdges(
 			graph[event] = append([]dump.Event{invalidTail, declaration}, src.rows...)
 			if src.rowAfterMembership {
 				graph.Add(event, membershipEvent(view, t.Descriptor))
+			}
+			if src.partitionFKRows {
+				// Keep siblings in canonical declaration order rather than
+				// letting their runtime allocation order change a redump.
+				root := t.Descriptor.Membership.Parent
+				if prior, ok := precedingFKRows[root]; ok {
+					graph.Add(event, prior)
+				}
+				if precedingFKRows == nil {
+					precedingFKRows = make(map[ids.ObjectAddress]dump.Event)
+				}
+				precedingFKRows[root] = event
 			}
 		}
 		if t.HasInvalidConstraints() && src.lateChecks {
@@ -850,9 +932,7 @@ func indexAttachmentEdges(graph dump.Graph, indexes []*catalog.Relation, sets in
 		}
 		parent := view.MustRelation(idx.SQLIndex.PartitionParent)
 		table := view.MustRelation(idx.SQLIndex.Parent)
-		explicit := index.PartitionReplayExplicitExclusion(view, idx)
-		if !explicit && (sets.autoBackings[idx.Address().ObjectID] || parent.SQLIndex.Constraint != nil ||
-			DumpNeedsAttach(view, table) && !sets.lateIndexes[parent.Address().ObjectID]) {
+		if !explicitIndexAttachment(view, idx, parent, table, sets) {
 			continue // Ordinary ATTACH links this captured backing itself.
 		}
 		event := dump.Event{OID: idx.Address().ObjectID, Phase: dump.IndexAttachment}
@@ -873,6 +953,12 @@ func indexAttachmentEdges(graph dump.Graph, indexes []*catalog.Relation, sets in
 		graph.Add(dump.Event{OID: parent.SQLIndex.Parent.ObjectID, Phase: dump.TableCompletion}, event)
 	}
 	return nil
+}
+
+func explicitIndexAttachment(view catalog.Read, idx, parent, table *catalog.Relation, sets indexReplaySets) bool {
+	return index.PartitionReplayExplicitExclusion(view, idx) ||
+		!sets.autoBackings[idx.Address().ObjectID] && parent.SQLIndex.Constraint == nil &&
+			(!DumpNeedsAttach(view, table) || sets.lateIndexes[parent.Address().ObjectID])
 }
 
 // foreignBackingEdges reconstructs ordinary backings before foreign

@@ -194,6 +194,15 @@ func (h *statementHost) BeginForeignKeyActionSnapshot(
 		retainedWriteExportRootDemand(read, nil, job.Child, childEvent) ||
 		triggerExportRootDemand(read, job.Child, childEvent, attributes) ||
 		foreignKeyActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
+	if !s.snap.exportRootDemand && childEvent == stored.TriggerDelete && job.Child.Partition != nil {
+		for _, address := range job.Child.Partition.Children {
+			leaf, ok := read.Relation(address)
+			if ok && (triggerExportRootDemand(read, leaf, childEvent, nil) || foreignKeyActionExportRootDemand(read, leaf, childEvent, nil, nil)) {
+				s.snap.exportRootDemand = true
+				break
+			}
+		}
+	}
 	e.Mu.Unlock()
 	restore := func() {
 		if s.View != nil && s.View != parentView {

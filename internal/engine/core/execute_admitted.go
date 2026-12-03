@@ -277,7 +277,7 @@ func (e *Engine) captureUpdateSourcesRelock(
 			collectAuth,
 			auth.State.CurrentUser,
 			b.QuerySources,
-			scope.Command.TargetRefs(b.Ref),
+			scope.Command.TargetRefs(b.Ref, b.Relation),
 			scope.Op.Session.SessionToken,
 			plan.RowMark{},
 		)
@@ -314,14 +314,14 @@ func (e *Engine) captureUpdateSourcesRelock(
 func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value) (Result, error) {
 	var view *visibility.View
 	var viewErr error
-	if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 {
+	if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
 		collectAuth := auth
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 		refs, err := e.QueryTableRefsLocked(
 			collectAuth,
 			auth.State.CurrentUser,
 			b.QuerySources,
-			scope.Command.TargetRefs(b.Ref),
+			scope.Command.TargetRefs(b.Ref, b.Relation),
 			scope.Op.Session.SessionToken,
 			plan.RowMark{},
 		)

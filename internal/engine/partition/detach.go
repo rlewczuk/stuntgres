@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -55,6 +56,9 @@ func DetachKindError(view catalog.Read, d *catalog.Relation, opening bool) error
 // shared. base is the catalog the stage began from. It holds nothing.
 func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Relation) error {
 	if err := DetachMembership(parent, child); err != nil {
+		return err
+	}
+	if err := CheckDetachForeignKeys(base, parent); err != nil {
 		return err
 	}
 	if parent.Revision() == ids.DefinitionRevision(^uint64(0)) || child.Revision() == ids.DefinitionRevision(^uint64(0)) {
@@ -134,5 +138,13 @@ func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Rela
 	}
 	// DETACH never validates/promotes an incomplete ONLY ancestor index merely
 	// because removing a branch makes its coverage complete.
+	return nil
+}
+
+// CheckDetachForeignKeys fences the selected CREATE-only partition FK graph.
+func CheckDetachForeignKeys(view catalog.Read, parent *catalog.Relation) error {
+	if table.HasPartitionForeignKeys(view, parent) {
+		return table.PartitionForeignKeysUnsupported()
+	}
 	return nil
 }

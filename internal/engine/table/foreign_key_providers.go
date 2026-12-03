@@ -20,7 +20,7 @@ func installedForeignKey(base catalog.Read, address ids.ObjectAddress, f catalog
 		if old.Deferrable != f.Deferrable || old.InitiallyDeferred != f.InitiallyDeferred {
 			continue
 		}
-		if old.Name == f.Name &&
+		if old.ParentOID == f.ParentOID && old.Name == f.Name &&
 			old.Target == f.Target &&
 			old.Full == f.Full &&
 			(old.NotValid == f.NotValid && old.NotEnforced == f.NotEnforced ||
@@ -150,8 +150,10 @@ func CheckForeignKeyDefinitionProviders(
 			if _, err := BindForeignKeyComparison(view.Catalog, child, parent, index, f); err != nil {
 				return err
 			}
-			if err := foreignKeyReferencesAllowed(view, env, parent, f.Referenced); err != nil {
-				return err
+			if f.ParentOID == 0 {
+				if err := foreignKeyReferencesAllowed(view, env, parent, f.Referenced); err != nil {
+					return err
+				}
 			}
 		}
 	}

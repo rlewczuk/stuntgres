@@ -145,25 +145,62 @@ func TestConsumerBoundaryLeavesGiSTOptionValidationToBinder(t *testing.T) {
 
 func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	root := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910101}, ObjectRevision: 1, RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
-	leaf := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910102}, ObjectRevision: 1, RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: root.Address()}}
+	leaf := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910102}, ObjectRevision: 1, RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: root.Address(), Strategy: parser.PartitionList}}
 	plain := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910103}, ObjectRevision: 1, RelationKind: catalog.TableRelation}
+	root.Partition.Strategy = parser.PartitionList
+	root.Partition.Children = []ids.ObjectAddress{leaf.Address()}
 	state := catalog.NewState(1)
 	for _, r := range []*catalog.Relation{root, leaf, plain} {
 		state.SetDescriptor(r.Address(), r)
 	}
 	read := catalog.NewRead(&catalog.Owner{Domain: &ids.Domain{}}, state)
-	statement := &parser.Delete{}
-	for _, r := range []*catalog.Relation{root, leaf} {
-		if err := ConsumerBoundary(read, statement, r, nil); err != nil {
+	where := parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}
+	simple := &parser.Delete{Where: where}
+	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "deleting from partition hierarchies is unsupported"}
+	assertBlocked := func(statement *parser.Delete, relation *catalog.Relation, compound bool) {
+		t.Helper()
+		if err := ConsumerBoundary(read, statement, relation, nil); err != nil {
 			t.Fatal("pre-bind boundary preempted normal publication admission", err)
 		}
-		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "deleting from partition hierarchies is unsupported"}
-		diagnostic, ok := WriteExtensionBoundary(statement, r).(*sqlstate.Error)
-		if !ok || *diagnostic != want {
-			t.Fatal("post-bind boundary granted an unsupported delete executor", diagnostic)
+		if diagnostic, ok := WriteExtensionBoundary(read, statement, relation, compound).(*sqlstate.Error); !ok || *diagnostic != want {
+			t.Fatalf("DELETE boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
 		}
 	}
-	if err := WriteExtensionBoundary(statement, plain); err != nil {
+	for _, relation := range []*catalog.Relation{root, leaf} {
+		for _, command := range []*parser.Delete{simple, {Only: true, Where: where}} {
+			if err := WriteExtensionBoundary(read, command, relation, false); err != nil {
+				t.Fatalf("simple LIST DELETE rejected for %d: %v", relation.Address().ObjectID, err)
+			}
+		}
+		for _, statement := range []*parser.Delete{
+			{},
+			{Where: where, Star: true},
+			{Where: where, Using: &parser.TableReference{}},
+			{Where: where, Returning: &parser.Returning{}},
+			{CurrentOf: &parser.Identifier{Text: "cursor"}},
+			{Where: where, With: []parser.CommonTableExpression{{}}},
+		} {
+			assertBlocked(statement, relation, false)
+		}
+		assertBlocked(&parser.Delete{Where: parser.SubqueryExpr{Query: &parser.Select{}}}, relation, true)
+	}
+	root.Partition.Strategy = parser.PartitionRange
+	for _, relation := range []*catalog.Relation{root, leaf} {
+		assertBlocked(simple, relation, false)
+	}
+	root.Partition.Strategy = parser.PartitionList
+	branch := &catalog.Relation{
+		ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910104},
+		RelationKind:  catalog.PartitionedRelation,
+		Partition:     &catalog.PartitionDefinition{Strategy: parser.PartitionList},
+		Membership:    &catalog.PartitionMembership{Parent: root.Address(), Strategy: parser.PartitionList},
+	}
+	root.Partition.Children = append(root.Partition.Children, branch.Address())
+	state.SetDescriptor(branch.Address(), branch)
+	for _, relation := range []*catalog.Relation{root, leaf, branch} {
+		assertBlocked(simple, relation, false)
+	}
+	if err := WriteExtensionBoundary(read, &parser.Delete{}, plain, false); err != nil {
 		t.Fatal("ordinary table delete was changed", err)
 	}
 }

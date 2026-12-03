@@ -321,8 +321,10 @@ func StageCreateTable(
 		tag = "CREATE FOREIGN TABLE"
 	}
 	ddl.RecordCommand(h.Stage(), tag, d.Address())
-	if err := stageCreateForeignKeys(h, auth, d, s, foreignTargets); err != nil {
-		return err
+	if kind != catalog.PartitionedRelation {
+		if err := StageCreateForeignKeys(h, auth, d, s, foreignTargets); err != nil {
+			return err
+		}
 	}
 	// PostgreSQL applies column FDW options after ordinary creation work,
 	// through a queued ALTER FOREIGN TABLE. Preserve the execution-time kind

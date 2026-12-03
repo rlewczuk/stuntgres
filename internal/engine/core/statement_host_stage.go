@@ -292,7 +292,7 @@ func (h *statementHost) StageReplacement(
 				lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(ref, old[i]), Version: old[i].Version}, Mode: mode, Successor: next.Version},
 			)
 			if relevant {
-				s.recordForeignKeyEffect(ref, next.PrivateHistory.Version, next)
+				s.recordForeignKeyEffect(ref, next.PrivateHistory.Version, next, false)
 			}
 			s.captureLogicalRow(ref, old[i], next)
 		}
@@ -434,7 +434,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	}
 	if s.foreignKeyEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
 		for _, next := range versions {
-			s.recordForeignKeyEffect(ref, storage.RowVersion{}, next)
+			s.recordForeignKeyEffect(ref, storage.RowVersion{}, next, false)
 		}
 	}
 	for i, next := range versions {
@@ -535,7 +535,7 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 	}
 	w.Rows[ref.Address] = append(w.Rows[ref.Address], version)
 	if s.foreignKeyEffectRelevant(ref, catalog) {
-		s.recordForeignKeyEffect(ref, storage.RowVersion{}, version)
+		s.recordForeignKeyEffect(ref, storage.RowVersion{}, version, false)
 	}
 	if candidate.Logical != nil {
 		s.commit.LogicalChanges = append(s.commit.LogicalChanges, *candidate.Logical)

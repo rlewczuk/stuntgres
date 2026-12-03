@@ -24,6 +24,9 @@ func CheckAlterConstraint(old *catalog.Relation, a parser.AlterTableAction, only
 		return sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	fk := slices.ContainsFunc(old.Constraints.ForeignKeys, func(c catalog.ForeignKeyConstraint) bool { return c.Name == name })
+	if fk && catalog.HierarchyRelation(old) {
+		return PartitionForeignKeysUnsupported()
+	}
 	if (a.DeferrabilitySet || a.InitiallySet) && !fk {
 		return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a foreign key constraint`, name, old.Name()))
 	}

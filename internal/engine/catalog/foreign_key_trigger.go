@@ -3,6 +3,7 @@ package catalog
 import (
 	"iter"
 	"strconv"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -17,6 +18,15 @@ type ForeignKeyTriggerFact struct {
 	Mode            TriggerMode
 }
 
+// ForeignKeyTriggerName is shared by catalog projection and named mode changes.
+func ForeignKeyTriggerName(oid ids.OID, slot int) string {
+	kind := "c"
+	if slot < 2 {
+		kind = "a"
+	}
+	return "RI_ConstraintTrigger_" + kind + "_" + strconv.FormatUint(uint64(oid), 10)
+}
+
 func ForeignKeyTriggerFacts(view Read) iter.Seq[ForeignKeyTriggerFact] {
 	return func(yield func(ForeignKeyTriggerFact) bool) {
 		for _, owner := range view.Relations() {
@@ -25,13 +35,13 @@ func ForeignKeyTriggerFacts(view Read) iter.Seq[ForeignKeyTriggerFact] {
 					if oid == 0 {
 						continue
 					}
-					relation, kind := owner.Address(), "c"
+					relation := owner.Address()
 					if slot < 2 {
-						relation, kind = constraint.Target, "a"
+						relation = constraint.Target
 					}
 					fact := ForeignKeyTriggerFact{
 						OID:        oid,
-						Name:       "RI_ConstraintTrigger_" + kind + "_" + strconv.FormatUint(uint64(oid), 10),
+						Name:       ForeignKeyTriggerName(oid, slot),
 						Relation:   relation,
 						Owner:      owner.Address(),
 						Constraint: constraint,

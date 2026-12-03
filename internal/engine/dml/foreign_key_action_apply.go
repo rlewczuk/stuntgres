@@ -110,14 +110,16 @@ func applyForeignKeyAction(
 ) (failure error) {
 	view := auth.Access().Catalog
 	ref := view.Domain().Ref(view.Epoch(), job.Child.Address())
-	if err := h.AdmitForeignKeyAction(ref, job, action != parser.ForeignKeyRestrict); err != nil {
-		return err
+	if job.partition == nil {
+		if err := h.AdmitForeignKeyAction(ref, job, action != parser.ForeignKeyRestrict); err != nil {
+			return err
+		}
 	}
 	h.EnterForeignKeyTrigger()
 	defer h.LeaveForeignKeyTrigger()
-	input, output := h.Environments()
-	reportAuth := auth.ActingAs(event.Owner)
 	if action == parser.ForeignKeyRestrict {
+		input, output := h.Environments()
+		reportAuth := auth.ActingAs(event.Owner)
 		children, err := h.ForeignKeyRows(ref, ids.ObjectAddress{})
 		if err != nil {
 			return err
@@ -187,6 +189,20 @@ func applyForeignKeyAction(
 			return foreignKeyActionError(h, err, job, event, action, view)
 		}
 	}
+	var physicalTargets []ForeignKeyJob
+	if job.partition != nil {
+		physicalTargets, err = partitionCascadeTargets(h, view, job, event)
+		if err != nil {
+			return foreignKeyActionError(h, err, job, event, action, view)
+		}
+		for i := range physicalTargets {
+			physical := &physicalTargets[i]
+			ref := view.Domain().Ref(view.Epoch(), physical.Child.Address())
+			if err := h.AdmitForeignKeyAction(ref, physical, true); err != nil {
+				return foreignKeyActionError(h, err, job, event, action, view)
+			}
+		}
+	}
 	// RI commands retain the caller's query depth. Completion qualifies their
 	// statement group; a pending ROW transition consumer can expose that segment
 	// before the next action, while unexposed groups retain supersession.
@@ -210,6 +226,45 @@ func applyForeignKeyAction(
 			}
 		}
 	}()
+	if job.partition == nil {
+		return applyForeignKeyActionRows(ctx, h, auth, ownerAuth, job, ref, event, action, plan, nil)
+	}
+	for i := range physicalTargets {
+		physical := &physicalTargets[i]
+		leafRef := view.Domain().Ref(view.Epoch(), physical.Child.Address())
+		if err := applyForeignKeyActionRows(ctx, h, auth, ownerAuth, physical, leafRef, event, action, plan, &binding); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyForeignKeyActionRows(
+	ctx context.Context,
+	h FinishHost,
+	auth, ownerAuth Authority,
+	job *ForeignKeyJob,
+	ref ids.ObjectRef,
+	event ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+	plan *ForeignKeyActionPlan,
+	logical *analyze.Binding,
+) error {
+	view := ownerAuth.Access().Catalog
+	input, output := h.Environments()
+	deletion := action == parser.ForeignKeyCascade && event.Next.Row == 0
+	var mapping exec.InheritanceQuerySegment
+	capture := logical != nil && needsTransition(logical.Relation, stored.TriggerDelete)
+	if capture {
+		var err error
+		mapping.Layout, err = catalog.InheritanceQueryLayout(logical.Relation, job.Child)
+		if err != nil {
+			return err
+		}
+		if mapping.Layout != nil {
+			mapping.Scratch = make([]sqltype.Value, len(mapping.Layout))
+		}
+	}
 	children, err := h.ForeignKeyRows(ref, ids.ObjectAddress{})
 	if err != nil {
 		return err
@@ -342,6 +397,11 @@ riCandidate:
 					}
 					return foreignKeyActionError(h, err, job, event, action, view)
 				}
+				if capture {
+					if err := captureTransition(h, *logical, stored.TriggerDelete, mapping.MapValues(old.Values), nil); err != nil {
+						return err
+					}
+				}
 				continue riCandidate
 			}
 			row := initialRow
@@ -417,6 +477,7 @@ riCandidate:
 		if err != nil {
 			return err
 		}
+		reportAuth := auth.ActingAs(event.Owner)
 		return final.Each(func(child storage.RowVersion) (bool, error) {
 			match, err := table.ForeignKeyRowsMatch(h.Context(), job.Comparisons, child.Values, event.Old.Values, input)
 			if err != nil || !match {

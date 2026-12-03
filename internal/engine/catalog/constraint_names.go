@@ -99,7 +99,11 @@ func RelationConstraintNameExists(d *Relation, name string) bool {
 }
 
 func GeneratedConstraintName(table, column, base string, used map[string]bool) string {
-	for suffix := 0; ; suffix++ {
+	suffix := 0
+	if base == "" { // A collision on an already-complete name starts at _1.
+		suffix = 1
+	}
+	for ; ; suffix++ {
 		label := base
 		if suffix != 0 {
 			label += strconv.Itoa(suffix)

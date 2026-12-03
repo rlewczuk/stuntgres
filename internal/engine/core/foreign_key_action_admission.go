@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/publication"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
@@ -99,6 +100,11 @@ func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.Forei
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	if err := dml.RefreshForeignKeyActionJob(view, job); err != nil {
 		return err
+	}
+	if writable && job.Definition.ParentOID != 0 {
+		if err := publication.CheckReplicaIdentity(view, current, publication.Actions{Delete: true}); err != nil {
+			return err
+		}
 	}
 	if s.foreignKeyActionsOrZero().Admissions == nil {
 		s.foreignKeyActions().Admissions = make(map[ids.ObjectAddress]*dml.ForeignKeyActionAdmission)
@@ -263,7 +269,7 @@ func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalo
 	return false
 }
 
-func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next storage.RowVersion) {
+func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next storage.RowVersion, moved bool) {
 	owner := s.RoutineAuth.State.CurrentUser
 	if s.ruleAction.Auth != nil {
 		owner = s.ruleAction.Auth.State.CurrentUser
@@ -275,7 +281,6 @@ func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next sto
 		admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]
 		if admission != nil {
 			admission.Mutated = true
-			owner = admission.Relation.Owner
 		}
 	}
 	s.foreignKeyActions().Transitions = append(
@@ -284,6 +289,7 @@ func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next sto
 			Relation:   ref.Address,
 			Old:        old,
 			Next:       next,
+			Moved:      moved,
 			Owner:      owner,
 			Command:    s.triggers.effectCommand,
 			Suppressed: s.foreignKeyTriggerSuppression(ref),

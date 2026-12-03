@@ -441,6 +441,28 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 	if err != nil {
 		return tableDumpEdges{}, err
 	}
+	for _, key := range r.Constraints.ForeignKeys {
+		if r.Partition != nil && key.ParentOID == 0 {
+			// A root declaration requires the actual referenced unique
+			// index, which need not have been created inline.
+			provider, err := (Resolver{}).Predecessor(c.Catalog, key.Index, r.Address())
+			if err != nil {
+				return tableDumpEdges{}, err
+			}
+			if provider != 0 && !slices.Contains(predecessors, provider) {
+				predecessors = append(predecessors, provider)
+			}
+		} else if key.ParentOID != 0 && key.TriggerOIDs[2] != 0 {
+			// The row scheduler visits declarations in dependency order.
+			// Classify every provider leaf before the referencing leaf.
+			parent := c.Catalog.MustRelation(key.Target)
+			for _, address := range parent.Partition.Children {
+				if !slices.Contains(predecessors, address.ObjectID) {
+					predecessors = append(predecessors, address.ObjectID)
+				}
+			}
+		}
+	}
 	for _, check := range r.Constraints.Check {
 		if check.NotValid && r.Foreign == nil ||
 			replay != nil && replay.DeferredChecks[check.Name] ||

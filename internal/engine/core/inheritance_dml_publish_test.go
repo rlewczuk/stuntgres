@@ -31,7 +31,7 @@ func TestInheritanceDMLAtomicPublication(t *testing.T) {
 			if err := core.ScopeAcquireInheritedMutationTargets(s, &parser.Update{}); err != nil {
 				t.Fatal(err)
 			}
-			refs := s.Command.TargetRefs(s.LockedRef)
+			refs := s.Command.TargetRefs(s.LockedRef, p)
 			e.Mu.Lock()
 			view, err := s.AcquireDataViewsLocked(e, refs)
 			e.Mu.Unlock()
@@ -128,7 +128,7 @@ func TestInheritanceDMLCommittedSuccessorAuthority(t *testing.T) {
 				t.Fatal(err)
 			}
 			child := scope.InheritedTargets[0]
-			refs := scope.Command.TargetRefs(scope.LockedRef)
+			refs := scope.Command.TargetRefs(scope.LockedRef, p)
 			e.Mu.Lock()
 			view, err := scope.AcquireDataViewsLocked(e, refs)
 			e.Mu.Unlock()

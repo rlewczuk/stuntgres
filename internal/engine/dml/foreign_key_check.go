@@ -65,9 +65,11 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				return nil
 			}
 			var err error
-			parentRows, err = h.ForeignKeyRows(parentRef, f.Index)
-			if err != nil {
-				return err
+			if job.partition == nil {
+				parentRows, err = h.ForeignKeyRows(parentRef, f.Index)
+				if err != nil {
+					return err
+				}
 			}
 			children, err = h.ForeignKeyRows(childRef, ids.ObjectAddress{})
 			if err != nil {
@@ -166,10 +168,18 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				continue
 			}
 			actionSlot := 0
-			if event.Next.Row != 0 {
+			if event.Next.Row != 0 || event.Moved {
 				actionSlot = 1
 			}
-			if !event.TriggerFires(f.OID, actionSlot) {
+			actionOID := f.OID
+			if event.Moved && job.partition != nil {
+				root, ok := f.PartitionParent(view, job.Child)
+				if !ok {
+					return ids.ErrCatalogReplaced
+				}
+				actionOID = root.OID
+			}
+			if !event.TriggerFires(actionOID, actionSlot) {
 				continue
 			}
 			null := false
@@ -186,11 +196,21 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				continue
 			}
 			action := f.DeleteAction
-			if event.Next.Row != 0 {
+			if event.Next.Row != 0 || event.Moved {
 				action = f.UpdateAction
 			}
 			if f.Deferrable && action == parser.ForeignKeyNoAction {
 				enlistForeignKeyEvent(h, auth, *job, event, true)
+				continue
+			}
+			if job.partition != nil {
+				// The cascade has already run once over the referencing
+				// hierarchy; NO ACTION is the remaining supported parent check.
+				if action == parser.ForeignKeyNoAction {
+					if err := checkPartitionForeignKeyParent(h, auth.ActingAs(event.Owner), job, parentRef, event); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if err := captureRows(); err != nil {
@@ -215,7 +235,25 @@ func checkForeignKeyChild(
 ) error {
 	h.EnterForeignKeyTrigger()
 	defer h.LeaveForeignKeyTrigger()
-	found, err := foreignKeyParentExists(h, parentRef, *job, parents, row.Values, true)
+	var found bool
+	var err error
+	if job.partition == nil {
+		found, err = foreignKeyParentExists(h, parentRef, *job, parents, row.Values, true)
+	} else {
+		view := auth.Access().Catalog
+		for i := range job.partition.leaves {
+			physical := &job.partition.leaves[i]
+			ref := view.Domain().Ref(view.Epoch(), physical.Parent.Address())
+			rows, captureErr := h.ForeignKeyRows(ref, physical.Index.Address())
+			if captureErr != nil {
+				return captureErr
+			}
+			found, err = foreignKeyParentExists(h, ref, *physical, &rows, row.Values, true)
+			if found || err != nil {
+				break
+			}
+		}
+	}
 	if err != nil {
 		return err
 	}

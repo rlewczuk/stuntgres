@@ -207,7 +207,7 @@ func foreignKeyTriggerRow(in Input, fact catalog.ForeignKeyTriggerFact) ([]sqlty
 	}{
 		{0, fact.OID},
 		{1, fact.Relation.ObjectID},
-		{2, 0},
+		{2, attributes.Parent},
 		{4, attributes.Function},
 		{8, attributes.Opposite.ObjectID},
 		{9, constraint.Index.ObjectID},

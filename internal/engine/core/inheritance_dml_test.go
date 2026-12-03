@@ -63,7 +63,7 @@ func TestInheritanceDMLAdmission(t *testing.T) {
 	if err := core.ScopeAcquireInheritedMutationTargets(s, &parser.Update{}); err != nil {
 		t.Fatal(err)
 	}
-	refs := s.Command.TargetRefs(s.LockedRef)
+	refs := s.Command.TargetRefs(s.LockedRef, p)
 	if len(refs) != 4 {
 		t.Fatal("diamond was not deduplicated", refs)
 	}

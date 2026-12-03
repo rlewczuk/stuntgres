@@ -193,8 +193,13 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			builder.boolean(row, 5, c.InitiallyDeferred)
 			builder.boolean(row, 6, !c.NotEnforced)
 			builder.boolean(row, 7, !c.NotValid)
-			builder.boolean(row, 18, true)
+			builder.boolean(row, 16, c.ParentOID == 0)
+			builder.boolean(row, 18, c.ParentOID == 0 && table.Partition == nil)
+			if c.ParentOID != 0 {
+				builder.integer(row, 17, 1)
+			}
 			builder.oid(row, 10, c.Index.ObjectID)
+			builder.oid(row, 11, c.ParentOID)
 			builder.oid(row, 12, c.Target.ObjectID)
 			row[13], err = constraintAction(types[13], c.UpdateAction)
 			if err != nil {

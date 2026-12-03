@@ -23,6 +23,8 @@ type ForeignKeyJob struct {
 	Comparisons            []table.ForeignKeyComparison
 	ChildKey               []sqltype.Value // Reused across final rows and waited probes.
 	DeletePlan, UpdatePlan *ForeignKeyActionPlan
+	partition              *partitionForeignKeyJob
+	projection             *foreignKeyProjection
 }
 
 func SameForeignKeyDefinition(a, b catalog.ForeignKeyConstraint) bool {
@@ -30,6 +32,7 @@ func SameForeignKeyDefinition(a, b catalog.ForeignKeyConstraint) bool {
 		a.InitiallyDeferred == b.InitiallyDeferred &&
 		a.NotEnforced == b.NotEnforced &&
 		a.OID == b.OID &&
+		a.ParentOID == b.ParentOID &&
 		a.TriggerOIDs == b.TriggerOIDs &&
 		a.Target == b.Target &&
 		a.Index == b.Index &&
@@ -54,22 +57,43 @@ func RefreshForeignKeyActionJob(view catalog.Read, job *ForeignKeyJob) error {
 		!index.SameIndexKeySemantics(idx, job.Index) {
 		return ids.ErrCatalogReplaced
 	}
-	found := false
-	for _, current := range child.Constraints.ForeignKeys {
-		if current.OID == job.Definition.OID {
-			if !SameForeignKeyDefinition(current, job.Definition) {
-				return ids.ErrCatalogReplaced
-			}
-			job.Definition = current
-			found = true
-			break
+	if job.projection != nil {
+		p := job.projection
+		owner, ok := view.Relation(p.owner.Address())
+		if !ok || owner.Partition != p.owner.Partition ||
+			!slices.Contains(owner.Partition.Children, child.Address()) ||
+			child.Membership != job.Child.Membership || parent.Membership != job.Parent.Membership ||
+			idx.SQLIndex.PartitionParent != job.Index.SQLIndex.PartitionParent ||
+			!sameCapturedForeignKey(owner, p.definition) ||
+			!sameCapturedForeignKey(child, p.local) {
+			return ids.ErrCatalogReplaced
 		}
+	} else {
+		current := foreignKeyDefinition(child, job.Definition.OID)
+		if current == nil || !SameForeignKeyDefinition(*current, job.Definition) {
+			return ids.ErrCatalogReplaced
+		}
+		job.Definition = *current
 	}
-	if !found {
-		return ids.ErrCatalogReplaced
+	if p := job.partition; p != nil {
+		childRoot, cok := view.Relation(p.child.Address())
+		parentRoot, pok := view.Relation(p.parent.Address())
+		if !cok || !pok || childRoot.Partition != p.child.Partition || parentRoot.Partition != p.parent.Partition {
+			return ids.ErrCatalogReplaced
+		}
+		for i := range p.leaves {
+			if err := RefreshForeignKeyActionJob(view, &p.leaves[i]); err != nil {
+				return err
+			}
+		}
 	}
 	job.Child, job.Parent, job.Index = child, parent, idx
 	return nil
+}
+
+func sameCapturedForeignKey(owner *catalog.Relation, captured *catalog.ForeignKeyConstraint) bool {
+	current := foreignKeyDefinition(owner, captured.OID)
+	return current == captured || current != nil && SameForeignKeyDefinition(*current, *captured)
 }
 
 // This authority is private to one statement and one captured physical child.
@@ -86,6 +110,7 @@ type ForeignKeyActionAdmission struct {
 type ForeignKeyActionTransition struct {
 	Relation             ids.ObjectAddress
 	Old, Next            storage.RowVersion
+	Moved                bool                       // a partition UPDATE ended the old physical version
 	Owner                authorization.PrincipalRef // zero means the initiating statement's actor
 	Command              uint64                     // zero is the root statement; child SQL commands are distinct
 	ActionsDone, Checked bool
@@ -139,15 +164,22 @@ type ForeignKeyActionPlan struct {
 
 func ForeignKeyActionQuery(job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction, view catalog.Read) string {
 	var q strings.Builder
+	target := job.Child
+	if job.projection != nil {
+		target = job.projection.owner
+	}
 	deletion := action == parser.ForeignKeyCascade && event.Next.Row == 0
 	if deletion {
-		q.WriteString("DELETE FROM ONLY ")
+		q.WriteString("DELETE FROM ")
 	} else {
-		q.WriteString("UPDATE ONLY ")
+		q.WriteString("UPDATE ")
 	}
-	q.WriteString(catalog.QuoteIdentifier(view.Get(job.Child.Namespace()).Name()))
+	if target.Partition == nil {
+		q.WriteString("ONLY ")
+	}
+	q.WriteString(catalog.QuoteIdentifier(view.Get(target.Namespace()).Name()))
 	q.WriteByte('.')
-	q.WriteString(catalog.QuoteIdentifier(job.Child.Name()))
+	q.WriteString(catalog.QuoteIdentifier(target.Name()))
 	offset := 0
 	if !deletion {
 		q.WriteString(" SET ")

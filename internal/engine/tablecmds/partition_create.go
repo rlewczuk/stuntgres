@@ -1,13 +1,17 @@
 package tablecmds
 
 import (
+	"slices"
+
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 )
@@ -31,7 +35,7 @@ func SchemaPartitionTableLocked(
 	kind ...catalog.RelationKind,
 ) (*PendingPartitionDefinition, error) {
 	op := scope.Op
-	if err := partition.RejectForeignKeys(syntax); err != nil {
+	if err := partition.CheckCreateForeignKeys(syntax); err != nil {
 		return nil, err
 	}
 	for _, observed := range scope.PartitionRelations {
@@ -128,8 +132,37 @@ func (p *PendingPartitionDefinition) Finish(scope *core.StatementScope) error {
 	if err := p.Stage.Replace(parent); err != nil {
 		return err
 	}
+	// Action clones for this new leaf replace existing FK owner definitions.
+	// The DDL already holds the referenced parent; acquire those owners on
+	// the same ticket before staging the clones, without requiring owner ACLs.
+	var scratch [8]*catalog.Relation
+	owners := scratch[:0]
+	for _, owner := range p.Stage.Base.IncomingForeignKeyActionOwners(p.Parent.Address()) {
+		owners = append(owners, owner)
+	}
+	slices.SortFunc(owners, func(a, b *catalog.Relation) int {
+		return ids.CompareObjectID(a.Address(), b.Address())
+	})
+	for _, owner := range owners {
+		ref := p.Stage.Base.Domain().Ref(p.Stage.Base.Epoch(), owner.Address())
+		if err := scope.AcquirePartitionLock(ref, lock.ShareRowExclusive); err != nil {
+			return err
+		}
+	}
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return partition.StageIndexChildren(NewTableHost(e, scope.Op, p.Stage), p.Auth, p.Parent, p.Child.Address(), false)
+	if len(owners) != 0 {
+		current := e.PrivateCatalogLocked(scope.PendingCatalog())
+		for _, owner := range owners {
+			if current.Get(owner.Address()) != owner {
+				return ids.ErrCatalogReplaced
+			}
+		}
+	}
+	h := NewTableHost(e, scope.Op, p.Stage)
+	if err := partition.StageIndexChildren(h, p.Auth, p.Parent, p.Child.Address(), false); err != nil {
+		return err
+	}
+	return table.StagePartitionForeignKeyChild(h, p.Parent, p.Child.Address())
 }

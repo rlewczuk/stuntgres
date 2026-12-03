@@ -102,7 +102,7 @@ func partitionRoutingUnitScope(t *testing.T, e *core.Engine, target *catalog.Rel
 	var source *exec.Source
 	b := analyze.Binding{Ref: ref, Relation: target, Storage: scope.LockedStorage}
 	if err == nil {
-		view, captureErr := scope.AcquireDataViewsLocked(e, scope.Command.TargetRefs(ref))
+		view, captureErr := scope.AcquireDataViewsLocked(e, scope.Command.TargetRefs(ref, target))
 		err = captureErr
 		if err == nil {
 			source, err = scope.Command.CaptureSource(op.Context(), view, b)

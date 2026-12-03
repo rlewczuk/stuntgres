@@ -21,7 +21,7 @@ func ForeignKeyReach(
 	relevant := false
 	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, f := range child.Constraints.ForeignKeys {
-			if f.NotEnforced {
+			if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 				continue
 			}
 			if len(rows[child.Address()]) != 0 || deletes[child.Address()] != nil || len(rows[f.Target]) != 0 || deletes[f.Target] != nil {
@@ -39,16 +39,13 @@ func ForeignKeyReach(
 	// Reachability is by actual transition direction, not an executable global
 	// registry. Only the existing catalog is consulted while capturing authority.
 	directions := make(map[ids.ObjectAddress]uint8)
-	changed := make(map[ids.ObjectAddress]bool)
 	for a, staged := range rows {
 		if len(staged) != 0 {
-			changed[a] = true
 			directions[a] |= 2
 		}
 	}
 	for a, root := range deletes {
 		if root != nil {
-			changed[a] = true
 			directions[a] |= 1
 		}
 	}
@@ -57,10 +54,24 @@ func ForeignKeyReach(
 		again = false
 		for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 			for _, f := range child.Constraints.ForeignKeys {
-				if f.NotEnforced {
+				if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 					continue
 				}
 				parentDirections := directions[f.Target]
+				if child.Partition != nil {
+					if parentDirections&1 != 0 && f.DeleteAction == parser.ForeignKeyCascade {
+						for _, leaf := range child.Partition.Children {
+							if directions[leaf]&1 == 0 {
+								directions[leaf] |= 1
+								again = true
+							}
+						}
+					}
+					continue
+				}
+				if f.ParentOID != 0 {
+					continue
+				}
 				next := directions[child.Address()]
 				if parentDirections&1 != 0 && f.DeleteAction >= parser.ForeignKeyCascade {
 					if f.DeleteAction == parser.ForeignKeyCascade {
@@ -74,7 +85,6 @@ func ForeignKeyReach(
 				}
 				if next != directions[child.Address()] {
 					directions[child.Address()] = next
-					changed[child.Address()] = true
 					again = true
 				}
 			}
@@ -84,10 +94,13 @@ func ForeignKeyReach(
 	modes := make(map[ids.ObjectRef]lock.Mode)
 	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, f := range child.Constraints.ForeignKeys {
-			if f.NotEnforced {
+			if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 				continue
 			}
-			if !changed[child.Address()] && !changed[f.Target] {
+			if directions[child.Address()] == 0 && directions[f.Target] == 0 {
+				continue
+			}
+			if f.ParentOID != 0 && child.Partition == nil && directions[child.Address()]&2 == 0 {
 				continue
 			}
 			parent, pok := view.Relation(f.Target)
@@ -95,17 +108,21 @@ func ForeignKeyReach(
 			if !pok || !iok {
 				return nil, nil, ids.ErrCatalogReplaced
 			}
-			jobs = append(jobs, ForeignKeyJob{Child: child, Parent: parent, Index: index, Definition: f})
-			for _, a := range []ids.ObjectAddress{child.Address(), parent.Address()} {
-				ref := view.Domain().Ref(view.Epoch(), a)
-				if modes[ref] == 0 {
-					modes[ref] = lock.RowShare
+			job := ForeignKeyJob{Child: child, Parent: parent, Index: index, Definition: f}
+			d := directions[f.Target]
+			writable := foreignKeyWrites(f, d)
+			if f.ParentOID != 0 {
+				if err := partitionForeignKeyProjection(view, &job, modes, writable); err != nil {
+					return nil, nil, err
 				}
 			}
-			d := directions[f.Target]
-			if d&1 != 0 && f.DeleteAction >= parser.ForeignKeyCascade || d&2 != 0 && f.UpdateAction >= parser.ForeignKeyCascade {
-				modes[view.Domain().Ref(view.Epoch(), child.Address())] = lock.RowExclusive
+			jobs = append(jobs, job)
+			mode := lock.RowShare
+			if writable {
+				mode = lock.RowExclusive
 			}
+			lockForeignKeyRelation(view, modes, child.Address(), mode)
+			lockForeignKeyRelation(view, modes, parent.Address(), lock.RowShare)
 		}
 	}
 	return jobs, modes, nil

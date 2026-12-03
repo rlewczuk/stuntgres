@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
+	"stuntgres/internal/parser"
 
 	"stuntgres/internal/sqlstate"
 )
@@ -215,20 +216,20 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	}
 	auth.State.CurrentUser = command.auth.State.CurrentUser
 	auth.Recapture(s.inheritanceRead(e.PrivateCatalogLocked(s.PendingCatalog())))
-	if binding.Relation != nil && binding.Relation.RelationKind.Stored() {
+	_, deleting := command.syntax.(*parser.Delete)
+	if binding.Relation != nil && (binding.Relation.RelationKind.Stored() || deleting && binding.Relation.Partition != nil) {
 		s.rlsDataRefs, err = e.QueryTableRefsLocked(
 			auth,
 			auth.State.CurrentUser,
 			nil,
-			append(s.rlsDataRefs, s.Command.TargetRefs(bRef)...),
+			append(s.rlsDataRefs, s.Command.TargetRefs(bRef, binding.Relation)...),
 			s.Op.Session.SessionToken,
 			plan.RowMark{},
 		)
 		if err != nil {
 			return err
 		}
-	}
-	if binding.Relation != nil && binding.Relation.RelationKind == catalog.PartitionedRelation {
+	} else if binding.Relation != nil && binding.Relation.RelationKind == catalog.PartitionedRelation {
 		target := [1]exec.Leaf{{Ref: binding.Ref, Relation: binding.Relation}}
 		s.rlsDataRefs, err = e.QueryTableRefsLocked(auth, auth.State.CurrentUser, target[:], s.rlsDataRefs, s.Op.Session.SessionToken, plan.RowMark{})
 		if err != nil {

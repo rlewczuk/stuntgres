@@ -36,6 +36,11 @@ func CheckPublicationAdmission(v catalog.Read, target *catalog.Relation, stmt pa
 	if target == nil || !actions.Update && !actions.Delete {
 		return nil
 	}
+	if command, ok := stmt.(*parser.Delete); ok && command.Only &&
+		target.Partition != nil && target.Partition.Strategy == parser.PartitionList {
+		// ONLY on the virtual LIST table admits no physical write targets.
+		return nil
+	}
 	return partition.PhysicalDescendants(v, target, func(leaf *catalog.Relation) error {
 		return publication.CheckReplicaIdentity(v, leaf, actions)
 	})

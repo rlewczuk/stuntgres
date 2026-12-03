@@ -126,7 +126,7 @@ func partitionRoutingCaptureTopologyGrowth(t *testing.T) {
 			binding := analyze.Binding{Ref: parentRef, Relation: current}
 			e.Mu.Lock()
 			err = core.ScopeCapturePartitionInsertLocked(reader, e, auth, current)
-			refs := reader.Command.TargetRefs(parentRef)
+			refs := reader.Command.TargetRefs(parentRef, current)
 			var source *exec.Source
 			if err == nil {
 				data, captureErr := reader.AcquireDataViewsLocked(e, refs)

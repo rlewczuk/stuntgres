@@ -365,6 +365,19 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		automatic := target.ClassID == d.Address().ClassID &&
 			target.ObjectID == d.Address().ObjectID &&
 			(target.SubID == 0 || slices.Contains(f.Attributes, target.SubID))
+		if f.ParentOID != 0 {
+			automatic = automatic || target == (ids.ObjectAddress{ClassID: 2606, ObjectID: f.ParentOID})
+			if f.TriggerOIDs[0] == 0 {
+				// Check-side dependency on the target belongs to the logical FK.
+				depends = false
+			} else if depends {
+				// A referenced-side clone is internal to the logical FK. A
+				// drop reaching it through the referenced leaf reaches its owner.
+				if parent, ok := f.PartitionParent(dc.base, d); ok {
+					f = parent
+				}
+			}
+		}
 		if depends || automatic {
 			*direct = append(
 				*direct,

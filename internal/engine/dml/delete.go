@@ -55,8 +55,12 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 		return Outcome{}, err
 	}
 	defer CompleteAfterStatement(h, b, stored.TriggerDelete, &outcome, &err)
-	_, lockedStorage := h.Target()
-	if b.Storage == nil || b.Storage != lockedStorage || b.Storage != source.View.Data().GenerationAt(b.Ref.Address) {
+	lockedRef, lockedStorage := h.Target()
+	// A partition root has command authority but no heap. Each admitted leaf
+	// still supplies its own captured generation and tuple lock authority.
+	if b.Ref != lockedRef || b.Ref != source.Ref || b.Storage != lockedStorage ||
+		b.Storage != source.View.Data().GenerationAt(b.Ref.Address) ||
+		b.Storage == nil && b.Relation.Partition == nil {
 		if inputs != nil {
 			inputs.Close()
 		}

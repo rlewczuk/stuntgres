@@ -53,18 +53,20 @@ type Boundary struct {
 	Lower    bool
 }
 
-// RejectForeignKeys rejects FOREIGN KEY declarations in a CREATE TABLE with
-// a PARTITION clause; it is the statement's first diagnostic.
-func RejectForeignKeys(s *parser.CreateTable) error {
+// CheckCreateForeignKeys preserves the early boundary diagnostic for CREATE
+// forms outside the supported LIST parent declaration.
+func CheckCreateForeignKeys(s *parser.CreateTable) error {
 	for _, element := range s.Elements {
-		foreign := element.ForeignKey != nil
+		if foreign := element.ForeignKey; foreign != nil &&
+			(s.PartitionOf != nil || s.PartitionBy == nil || s.PartitionBy.Strategy != parser.PartitionList || !table.ListForeignKeyDeclaration(foreign)) {
+			return table.PartitionForeignKeysUnsupported()
+		}
 		if element.Column != nil {
 			for _, constraint := range element.Column.Constraints {
-				foreign = foreign || constraint.ForeignKey != nil
+				if constraint.ForeignKey != nil {
+					return table.PartitionForeignKeysUnsupported()
+				}
 			}
-		}
-		if foreign {
-			return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")
 		}
 	}
 	return nil
@@ -125,6 +127,13 @@ func StageCreate(
 		}
 		child.Partition = part
 		child.RelationKind = catalog.PartitionedRelation
+	}
+	if parent == nil {
+		if err := table.StageCreateForeignKeys(h, auth, child, s, foreignTargets); err != nil {
+			return nil, err
+		}
+	} else if (part != nil || kind != catalog.TableRelation) && table.HasPartitionForeignKeys(h.StageRead(), parent) {
+		return nil, table.PartitionForeignKeysUnsupported()
 	}
 	d := &Definition{Parent: parent, Child: child}
 	if parent != nil {

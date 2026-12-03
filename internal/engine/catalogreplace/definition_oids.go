@@ -77,6 +77,9 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 					continue // This definition has no internal trigger identities.
 				}
 				for _, trigger := range definition.TriggerOIDs {
+					if trigger == 0 {
+						continue
+					}
 					claimed[trigger] = true
 				}
 			}
@@ -324,6 +327,9 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 			triggers := def.TriggerOIDs
 			if !def.NotEnforced {
 				for slot, trigger := range triggers {
+					if def.ParentOID != 0 && trigger == 0 {
+						continue
+					}
 					triggers[slot], err = remint(trigger)
 					if err != nil {
 						return err
@@ -413,7 +419,7 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 		}
 	}
 	for _, table := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
-		if len(table.Constraints.Unique) == 0 && len(table.Constraints.Exclusion) == 0 {
+		if len(table.Constraints.Unique) == 0 && len(table.Constraints.Exclusion) == 0 && len(table.Constraints.ForeignKeys) == 0 {
 			continue
 		}
 		var changed *catalog.Relation
@@ -442,6 +448,20 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 				changed.Constraints.Exclusion = append([]catalog.ExclusionConstraint(nil), table.Constraints.Exclusion...)
 			}
 			changed.Constraints.Exclusion[i].Parent = parent.ObjectID
+		}
+		for i, constraint := range table.Constraints.ForeignKeys {
+			parent, exists := constraintMapping[ids.ObjectAddress{ClassID: 2606, ObjectID: constraint.ParentOID}]
+			if !exists {
+				continue
+			}
+			if changed == nil {
+				copy := *table
+				changed = &copy
+			}
+			if &changed.Constraints.ForeignKeys[0] == &table.Constraints.ForeignKeys[0] {
+				changed.Constraints.ForeignKeys = append([]catalog.ForeignKeyConstraint(nil), table.Constraints.ForeignKeys...)
+			}
+			changed.Constraints.ForeignKeys[i].ParentOID = parent.ObjectID
 		}
 		if changed != nil {
 			next.SetDescriptor(changed.Address(), changed)
