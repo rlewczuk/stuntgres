@@ -26,30 +26,7 @@ func evaluation(c expr.Context) *exec.Context {
 	return e
 }
 
-var (
-	_ functions.StatisticsRuntime      = (*functionHost)(nil)
-	_ functions.ReplicationRuntime     = (*functionHost)(nil)
-	_ functions.BackendRuntime         = (*functionHost)(nil)
-	_ functions.TriggerRuntime         = (*functionHost)(nil)
-	_ functions.SettingRuntime         = (*functionHost)(nil)
-	_ functions.NotificationRuntime    = (*functionHost)(nil)
-	_ functions.AdvisoryRuntime        = (*functionHost)(nil)
-	_ functions.LargeObjectRuntime     = (*functionHost)(nil)
-	_ functions.GinMaintenanceRuntime  = (*functionHost)(nil)
-	_ functions.InputValidityRuntime   = (*functionHost)(nil)
-	_ functions.XMLMappingRuntime      = (*functionHost)(nil)
-	_ functions.ACLRuntime             = (*functionHost)(nil)
-	_ functions.TextSearchHost         = (*functionHost)(nil)
-	_ functions.FTSInspectionRuntime   = (*functionHost)(nil)
-	_ functions.CatalogInquiryHost     = (*functionHost)(nil)
-	_ functions.BlockingRuntime        = (*functionHost)(nil)
-	_ functions.TransactionInquiryHost = (*functionHost)(nil)
-	_ functions.SessionInquiryHost     = (*functionHost)(nil)
-	_ functions.ContribHost            = (*functionHost)(nil)
-	_ functions.XML2XPathTableRuntime  = (*functionHost)(nil)
-	_ functions.IsnRuntime             = (*functionHost)(nil)
-	_ functions.PgTrgmRuntime          = (*functionHost)(nil)
-)
+var _ functions.FunctionHost = (*functionHost)(nil)
 
 // QueueNotification and LargeObject are shared with nativetrig.Host.
 func (h *functionHost) QueueNotification(channel, payload string) error {

@@ -48,20 +48,9 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
-- `functionHost`: host-backed function Runtime entry points, including
-  `functions.StatisticsRuntime`, `functions.BackendRuntime`,
-  `functions.ReplicationRuntime`, `functions.TriggerRuntime`,
-  `functions.BlockingRuntime`,
-  `functions.ACLRuntime`, `functions.FTSInspectionRuntime`,
-  `functions.SettingRuntime`, `functions.NotificationRuntime`,
-  `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,
-  `functions.GinMaintenanceRuntime`, `functions.InputValidityRuntime`,
-  `functions.XMLMappingRuntime`, `functions.XML2XPathTableRuntime`,
-  `functions.IsnRuntime`, `functions.PgTrgmRuntime`, and the capability
-  accessors that hand out leaf runtimes: `functions.CatalogInquiryHost` and
-  `functions.SessionInquiryHost`/`TransactionInquiryHost` (`inquiry`),
-  `functions.ContribHost` (`contrib.Runtime`), `functions.TextSearchHost`
-  (`tsearch.Runtime`).
+- `functionHost`: `functions.FunctionHost`, the host-backed function Runtimes
+  and the capability accessors that hand out leaf runtimes (`inquiry`,
+  `contrib.Runtime`, `tsearch.Runtime`).
 - `contribRuntime`: `exec.ContribRuntime`; it embeds `contrib.Runtime` over the
   statement host and adds the contrib bodies that stay in core.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.

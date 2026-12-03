@@ -57,7 +57,8 @@ argument evaluation order. Recipes retain typed operands, selected identities an
 immutable metadata, never Engine, Session, StatementScope, manager, callback,
 resource or cached authorization. Missing runtime is an error, not a fake value.
 
-A new builtin using this statement-state seam declares its Runtime in `functions`
+A new builtin using this statement-state seam declares its Runtime in `functions`,
+embeds it in `FunctionHost` (the compile-time contract of core's function host)
 and implements it on core's `functionHost`; it adds no forwarding method to
 `exec.Host` or `exec.Context`. A Runtime whose bodies live in one core leaf is a
 capability: the node calls the capability's helper (`contribRuntime(c)`), which

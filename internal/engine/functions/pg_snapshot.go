@@ -148,12 +148,18 @@ func bindSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	return snapshotExpression{Info: info, kind: kind, legacy: legacy, args: args}, nil
 }
+
+// SnapshotExportRuntime exports the statement's snapshot for pg_export_snapshot.
+type SnapshotExportRuntime interface {
+	ExportSnapshot() (string, error)
+}
+
 func (n snapshotExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if n.kind == snapshotExport {
 		if err := ctx.FunctionPrologue(); err != nil {
 			return sqltype.Value{}, err
 		}
-		runtime, ok := ctx.FunctionHost().(interface{ ExportSnapshot() (string, error) })
+		runtime, ok := ctx.FunctionHost().(SnapshotExportRuntime)
 		if !ok {
 			return sqltype.Value{}, errors.New("stuntgres: snapshot export lacks statement scope")
 		}
