@@ -16,9 +16,9 @@ import (
 
 // backendRuntime is the part of the function host the backend inquiry tests call.
 type backendRuntime interface {
-	functions.BackendCurrentRuntime
-	functions.BackendIdentityRuntime
-	functions.BackendStateRuntime
+	functions.BackendRuntime
+	functions.BackendRuntime
+	functions.BackendRuntime
 }
 
 func backendCurrentShape(t *testing.T, e *core.Engine, oid ids.OID) *sqltype.Descriptor {

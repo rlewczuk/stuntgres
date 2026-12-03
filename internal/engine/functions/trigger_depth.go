@@ -9,11 +9,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// TriggerDepthRuntime borrows the current invocation owner, never a bound value.
-type TriggerDepthRuntime interface {
-	TriggerDepthValue(*sqltype.Descriptor) (sqltype.Value, error)
-}
-
 // TriggerDepth is a zero-child live int4 inquiry with immutable provenance.
 type TriggerDepth struct{ expr.Info }
 
@@ -81,7 +76,7 @@ func (n TriggerDepth) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(TriggerDepthRuntime)
+	runtime, ok := ctx.FunctionHost().(TriggerRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: trigger depth lacks statement authority")
 	}

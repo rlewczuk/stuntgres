@@ -52,7 +52,7 @@ func originSessionConfigurePublication(t *testing.T, e *core.Engine, s *session.
 		t.Fatal(err)
 	}
 	values := [2]sqltype.Value{position, stamp}
-	if _, err := h.FunctionHost().(functions.ReplicationOriginRuntime).ReplicationOrigin(functions.ReplicationOriginXactSetup, values, e.CatalogRead().MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 2278}).SQLType); err != nil {
+	if _, err := h.FunctionHost().(functions.ReplicationRuntime).ReplicationOrigin(functions.ReplicationOriginXactSetup, values, e.CatalogRead().MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 2278}).SQLType); err != nil {
 		scope.Finish(err)
 		t.Fatal(err)
 	}

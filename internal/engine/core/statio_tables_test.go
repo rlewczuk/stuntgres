@@ -128,7 +128,7 @@ func TestStatioAllTablesReader(t *testing.T) {
 						}
 					}
 					ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-					if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+					if _, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 						t.Fatal(err)
 					}
 					if got := runtime.TableBlockStatistics(ref.Address); got != (pgcatalog.IndexBlockFact{Hit: 3}) {

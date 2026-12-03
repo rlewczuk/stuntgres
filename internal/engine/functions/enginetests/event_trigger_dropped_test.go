@@ -143,6 +143,7 @@ func (c *droppedWrappingContext) Err() error {
 
 type droppedWrappingEvaluation struct {
 	*exec.Context
+	functions.TriggerRuntime
 	active   *droppedWrappingContext
 	returned bool
 }
@@ -150,7 +151,7 @@ type droppedWrappingEvaluation struct {
 func (c *droppedWrappingEvaluation) FunctionHost() any { return c }
 
 func (c *droppedWrappingEvaluation) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
-	runtime, ok := c.Context.FunctionHost().(functions.EventTriggerDroppedRuntime)
+	runtime, ok := c.Context.FunctionHost().(functions.TriggerRuntime)
 	if !ok {
 		return nil, functions.EventTriggerDroppedContextError()
 	}
@@ -188,7 +189,7 @@ func TestEventTriggerDroppedWrappingCancellation(t *testing.T) {
 			defer cancel()
 			active := &droppedWrappingContext{Context: base, cancel: cancel}
 			evaluation.Context = active
-			probe := &droppedWrappingEvaluation{Context: &evaluation, active: active}
+			probe := &droppedWrappingEvaluation{Context: &evaluation, TriggerRuntime: evaluation.FunctionHost().(functions.TriggerRuntime), active: active}
 			if !inProgress {
 				cancel()
 			}

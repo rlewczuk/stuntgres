@@ -29,9 +29,3 @@ func sessionInquiryRuntime(c expr.Context) (SessionInquiryRuntime, bool) {
 	}
 	return host.SessionInquiry(), true
 }
-
-// BackendMemoryRuntime captures the statement session's memory contexts for
-// pg_backend_memory_contexts.
-type BackendMemoryRuntime interface {
-	BackendMemoryContexts(*sqltype.Descriptor) ([]sqltype.Value, error)
-}

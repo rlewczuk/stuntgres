@@ -22,7 +22,7 @@ func blocksUnitScope(t *testing.T, e *core.Engine, scope *core.StatementScope, r
 	t.Helper()
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 	for _, kind := range []functions.StatsXactBlocksKind{functions.XactBlocksFetched, functions.XactBlocksHit} {
-		value, err := ctx.FunctionHost().(functions.StatsXactBlocksRuntime).StatsXactBlocksValue(kind, uint32(ref.Address.ObjectID), enginetest.Usage(e, sqltype.Int8).Type)
+		value, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsXactBlocksValue(kind, uint32(ref.Address.ObjectID), enginetest.Usage(e, sqltype.Int8).Type)
 		if err != nil {
 			t.Fatal(err)
 		}

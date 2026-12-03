@@ -16,9 +16,6 @@ type relationStatistics struct {
 	Slots           [2]uint8
 	Labels          [2]string
 }
-type RelationStatisticsRuntime interface {
-	RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
-}
 
 func (n relationStatistics) name() string {
 	if n.Clear {
@@ -44,7 +41,7 @@ func (n relationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.FunctionHost().(RelationStatisticsRuntime)
+	runtime, ok := c.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing relation statistics host")
 	}

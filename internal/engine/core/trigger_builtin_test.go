@@ -165,7 +165,7 @@ func TestTriggerBuiltinsInvocation(t *testing.T) {
 			if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message {
 				t.Fatal("protocol diagnostic", err)
 			}
-			depth, err := h.FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+			depth, err := h.FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 			if n, _ := depth.Integer(); err != nil || n != 1 {
 				t.Fatal("body did not unwind to surrounding RI", n, err)
 			}
@@ -191,7 +191,7 @@ func TestTriggerBuiltinsCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation admitted suppression", err)
 	}
-	depth, err := s.WriteHost().FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+	depth, err := s.WriteHost().FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 	if n, _ := depth.Integer(); err != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
 		t.Fatal("canceled entry leaked depth", n, err)
 	}

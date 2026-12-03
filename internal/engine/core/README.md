@@ -49,8 +49,9 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
 - `functionHost`: host-backed function Runtime entry points, including
-  `functions.BlockingRuntime`, `functions.BackendCurrentRuntime`,
-  `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`,
+  `functions.StatisticsRuntime`, `functions.BackendRuntime`,
+  `functions.ReplicationRuntime`, `functions.TriggerRuntime`,
+  `functions.BlockingRuntime`,
   `functions.ACLRuntime`, `functions.FTSInspectionRuntime`,
   `functions.SettingRuntime`, `functions.NotificationRuntime`,
   `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,

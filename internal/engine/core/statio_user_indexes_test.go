@@ -63,7 +63,7 @@ func statioUserReader(t *testing.T, mode string, system bool) (*core.Engine, *st
 		if clear {
 			typeID = sqltype.Void
 		}
-		v, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(clear, enginetest.Usage(e, typeID).Type)
+		v, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(clear, enginetest.Usage(e, typeID).Type)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +261,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 		stampType := enginetest.Usage(e, sqltype.Timestamptz).Type
 		ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context(), Host: core.HostOf(scope)}}
 		stamp := func() sqltype.Value {
-			v, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType)
+			v, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, stampType)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -320,7 +320,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context(), Host: core.HostOf(scope)}}
-			if v, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType); err != nil || !v.IsNull() {
+			if v, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, stampType); err != nil || !v.IsNull() {
 				t.Fatal("terminal/peer inherited USER Reader", v, err)
 			}
 			statioUserWantPair(t, capture(scope), "user_capture_i", 1, 3)

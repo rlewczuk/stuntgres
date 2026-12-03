@@ -26,7 +26,7 @@ type transitionActionHost struct {
 
 func (h *transitionActionHost) depth(want int64) {
 	h.t.Helper()
-	value, err := h.FinishHost.FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(h.integer)
+	value, err := h.FinishHost.FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(h.integer)
 	got, numberErr := value.Integer()
 	if err != nil || numberErr != nil || got != want {
 		h.t.Fatal("unpaired RI trigger depth", got, want, err, numberErr)

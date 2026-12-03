@@ -25,12 +25,6 @@ type EventTriggerDDLCommands struct {
 	expr.Info
 }
 
-// EventTriggerDDLCommandsRuntime returns detached typed fields, not catalog or
-// command authority. Repeated invocations do not consume the command's records.
-type EventTriggerDDLCommandsRuntime interface {
-	EventTriggerDDLCommands() ([][]sqltype.Value, error)
-}
-
 func EventTriggerDDLCommandsContextError() error {
 	return sqlstate.New("39P03", "pg_event_trigger_ddl_commands() can only be called in an event trigger function")
 }
@@ -97,7 +91,7 @@ func (n EventTriggerDDLCommands) OpenSource(ctx expr.Context) (expr.SourceCursor
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(EventTriggerDDLCommandsRuntime)
+	runtime, ok := ctx.FunctionHost().(TriggerRuntime)
 	if !ok {
 		return expr.SourceCursor{}, EventTriggerDDLCommandsContextError()
 	}

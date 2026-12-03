@@ -70,7 +70,7 @@ func TestEventTriggerDroppedConversionCancellation(t *testing.T) {
 				cancel()
 			}
 			op.Ctx = active
-			runtime := core.HostOf(scope).FunctionHost().(functions.EventTriggerDroppedRuntime)
+			runtime := core.HostOf(scope).FunctionHost().(functions.TriggerRuntime)
 			rows, err := runtime.EventTriggerDroppedObjects()
 			if err != context.Canceled || rows != nil {
 				t.Errorf("interrupted conversion = %v, %v; want nil rows and ordinary context.Canceled", rows, err)

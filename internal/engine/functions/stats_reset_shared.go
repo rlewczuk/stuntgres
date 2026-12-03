@@ -37,9 +37,6 @@ type StatsResetShared struct {
 	Kind     StatsResetSharedKind
 	Argument expr.Expr
 }
-type StatsResetSharedRuntime interface {
-	StatsResetShared(StatsResetSharedKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
 
 func bindStatsResetShared(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
@@ -152,7 +149,7 @@ func (n StatsResetShared) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(StatsResetSharedRuntime)
+	runtime, ok := ctx.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: shared statistics reset lacks statement authority")
 	}

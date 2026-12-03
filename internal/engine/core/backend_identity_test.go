@@ -233,7 +233,7 @@ func TestBackendIdentityConcurrentCapture(t *testing.T) {
 			t.Fatal(ctx.Err())
 		}
 		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime backendRuntime) {
-			if _, err := core.HostOf(scope).FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+			if _, err := core.HostOf(scope).FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}
 			values, err := runtime.BackendIdentityIDs(intType)
@@ -261,7 +261,7 @@ func TestBackendIdentityConcurrentCapture(t *testing.T) {
 	cancel()
 	<-done
 	backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime backendRuntime) {
-		if _, err := core.HostOf(scope).FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+		if _, err := core.HostOf(scope).FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 			t.Fatal(err)
 		}
 		values, err := runtime.BackendIdentityIDs(intType)

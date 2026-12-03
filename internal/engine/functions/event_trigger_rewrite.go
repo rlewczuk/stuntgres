@@ -11,12 +11,6 @@ import (
 
 var eventTriggerRewriteNames = []string{"pg_event_trigger_table_rewrite_oid", "pg_event_trigger_table_rewrite_reason"}
 
-// EventTriggerRewriteRuntime supplies execution-time lexical values, never
-// command authority or state retained by a prepared expression.
-type EventTriggerRewriteRuntime interface {
-	EventTriggerRewriteValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 type EventTriggerRewrite struct {
 	expr.Info
 	OID bool
@@ -103,7 +97,7 @@ func (n EventTriggerRewrite) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(EventTriggerRewriteRuntime)
+	runtime, ok := ctx.FunctionHost().(TriggerRuntime)
 	if !ok {
 		return sqltype.Value{}, EventTriggerRewriteContextError(n.OID)
 	}

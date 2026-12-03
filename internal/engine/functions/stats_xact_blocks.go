@@ -33,10 +33,6 @@ type StatsXactBlocks struct {
 	Argument expr.Expr
 }
 
-type StatsXactBlocksRuntime interface {
-	StatsXactBlocksValue(StatsXactBlocksKind, uint32, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func bindStatsXactBlocks(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	var inline [1]string
@@ -147,7 +143,7 @@ func (n StatsXactBlocks) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(StatsXactBlocksRuntime)
+	runtime, ok := ctx.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: transaction block inquiry lacks statement authority")
 	}

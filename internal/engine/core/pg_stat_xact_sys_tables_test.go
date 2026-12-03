@@ -174,7 +174,7 @@ func TestPGStatXactSysTablesSourceSelection(t *testing.T) {
 		t.Fatal("NULL lost INT8 carrier")
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
+	stamp, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || !stamp.IsNull() {
 		t.Fatal("SYS initialized cumulative Reader", stamp, err)
 	}

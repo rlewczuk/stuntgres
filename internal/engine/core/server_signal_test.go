@@ -33,7 +33,7 @@ func TestServerSignalLiveSessions(t *testing.T) {
 	evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 	result := enginetest.Usage(e, sqltype.Bool).Type
 	classify := func(pid int64) (bool, error) {
-		v, err := evaluation.FunctionHost().(functions.ServerSignalRuntime).ServerSignalValue(functions.SignalMemory, pid, result)
+		v, err := evaluation.FunctionHost().(functions.BackendRuntime).ServerSignalValue(functions.SignalMemory, pid, result)
 		if err != nil {
 			var d *sqlstate.Error
 			if errors.As(err, &d) && d.Code == "0A000" && d.Message == "pg_log_backend_memory_contexts backend memory-context logging is unsupported in embedded mode" {

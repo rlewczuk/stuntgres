@@ -40,7 +40,7 @@ func autoincUnitFixture(t *testing.T, args string) (*core.Engine, *session.Opera
 
 func autoincUnitUnwound(t *testing.T, s *core.StatementScope, integer *sqltype.Descriptor) {
 	t.Helper()
-	v, err := s.WriteHost().FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+	v, err := s.WriteHost().FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 	n, numberErr := v.Integer()
 	if err != nil || numberErr != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
 		t.Fatal("native trigger frame leaked", n, err, numberErr)

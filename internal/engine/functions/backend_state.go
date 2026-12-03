@@ -43,10 +43,6 @@ func (k BackendStateKind) ResultType() sqltype.ID {
 	return backendStateTypes[k]
 }
 
-type BackendStateRuntime interface {
-	BackendStateValue(BackendStateKind, int64, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func bindBackendState(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	var inline [1]string
@@ -188,7 +184,7 @@ func (n BackendState) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(BackendStateRuntime)
+	runtime, ok := ctx.FunctionHost().(BackendRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: backend state lacks statement authority")
 	}

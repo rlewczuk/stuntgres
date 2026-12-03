@@ -54,13 +54,6 @@ func (k backendCurrentKind) volatility() expr.Volatility {
 	return expr.Volatile
 }
 
-// The three operations preserve SRF versus scalar cardinality in their types.
-type BackendCurrentRuntime interface {
-	BackendActivity(sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)
-	BackendIO(int64, *sqltype.Descriptor) ([]sqltype.Value, error)
-	BackendWAL(int64, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func bindBackendCurrent(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	names := make([]string, min(len(raw.Args), 100))
@@ -187,7 +180,7 @@ func (n BackendCurrent) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if value.IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, _ := ctx.FunctionHost().(BackendCurrentRuntime)
+	runtime, _ := ctx.FunctionHost().(BackendRuntime)
 	pid, err := value.Integer()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -221,7 +214,7 @@ func (n BackendCurrent) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 	if n.Kind == backendIO && value.IsNull() {
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
-	runtime, _ := ctx.FunctionHost().(BackendCurrentRuntime)
+	runtime, _ := ctx.FunctionHost().(BackendRuntime)
 	var values []sqltype.Value
 	if n.Kind == backendActivity {
 		if err := ctx.FunctionPrologue(); err != nil {

@@ -13,7 +13,7 @@ func TestEventTriggerRewriteContext(t *testing.T) {
 	e, scope := plExceptionUnitScope(t)
 	outer := &core.EventCommand{Tag: "ALTER TABLE", Phase: "table_rewrite", RewriteOID: 50001, RewriteReason: 6}
 	scope.EventCommand = outer
-	host := core.HostOf(scope).FunctionHost().(functions.EventTriggerRewriteRuntime)
+	host := core.HostOf(scope).FunctionHost().(functions.TriggerRuntime)
 	oid, _ := e.CatalogRead().LookupType(sqltype.Oid)
 	integer, _ := e.CatalogRead().LookupType(sqltype.Int4)
 	check := func(target uint32, reason int64) {

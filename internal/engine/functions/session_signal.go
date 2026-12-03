@@ -157,11 +157,6 @@ func (n SessionSignal) Validate() error {
 	return nil
 }
 
-// SessionSignalRuntime borrows the executing statement, never prepared authority.
-type SessionSignalRuntime interface {
-	SessionSignalValue(expr.Context, SessionSignalKind, int64, int64, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func (n SessionSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return sqltype.Value{}, err
@@ -191,7 +186,7 @@ func (n SessionSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(SessionSignalRuntime)
+	runtime, ok := ctx.FunctionHost().(BackendRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: session signal lacks statement authority")
 	}

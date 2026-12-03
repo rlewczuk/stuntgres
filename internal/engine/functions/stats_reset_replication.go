@@ -39,9 +39,6 @@ type StatsResetReplication struct {
 	Kind     StatsResetReplicationKind
 	Argument expr.Expr
 }
-type StatsResetReplicationRuntime interface {
-	StatsResetReplication(StatsResetReplicationKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
 
 func bindStatsResetReplication(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
@@ -143,7 +140,7 @@ func (n StatsResetReplication) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(StatsResetReplicationRuntime)
+	runtime, ok := ctx.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: replication statistics reset lacks statement authority")
 	}

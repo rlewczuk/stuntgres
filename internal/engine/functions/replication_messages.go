@@ -180,8 +180,6 @@ func (n ReplicationMessages) Validate() error {
 	return nil
 }
 
-type SyncReplicationSlotsRuntime interface{ SyncReplicationSlots() error }
-
 func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return sqltype.Value{}, err
@@ -201,7 +199,7 @@ func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Null(n.Usage.Type), nil
 	}
 	if n.Kind == ReplicationSyncSlots {
-		runtime, ok := ctx.FunctionHost().(SyncReplicationSlotsRuntime)
+		runtime, ok := ctx.FunctionHost().(ReplicationRuntime)
 		if !ok {
 			return sqltype.Value{}, errors.New("stuntgres: missing replication synchronization host")
 		}

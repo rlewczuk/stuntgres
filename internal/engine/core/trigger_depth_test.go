@@ -32,7 +32,7 @@ func TestTriggerDepthRuntime(t *testing.T) {
 			h := s.WriteHost()
 			check := func(want int64) {
 				t.Helper()
-				value, err := h.FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+				value, err := h.FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 				if err != nil {
 					t.Fatal(err)
 				}

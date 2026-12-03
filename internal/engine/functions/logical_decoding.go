@@ -249,12 +249,6 @@ type LogicalDecodingRow struct {
 	Data []byte
 }
 
-// LogicalDecodingRuntime decodes from live slot state. Every demanded call
-// reaches it after evaluating operands; the rows are materialized.
-type LogicalDecodingRuntime interface {
-	LogicalDecoding(LogicalDecodingRequest) ([]LogicalDecodingRow, error)
-}
-
 func (n LogicalDecoding) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return expr.SourceCursor{}, err
@@ -295,7 +289,7 @@ func (n LogicalDecoding) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 		}
 	}
 	request.Options = options
-	runtime, ok := ctx.FunctionHost().(LogicalDecodingRuntime)
+	runtime, ok := ctx.FunctionHost().(ReplicationRuntime)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: missing logical decoding host")
 	}

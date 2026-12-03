@@ -54,7 +54,7 @@ func TestModdatetimeTriggerBoundary(t *testing.T) {
 				inputZone, inputStyle := s.Input.Zone, s.Input.DateStyle
 				callerDemand := core.ScopeSQLRoutine(s)
 				balanced := func() {
-					depth, err := h.FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+					depth, err := h.FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 					n, _ := depth.Integer()
 					if err != nil || n != 1 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
 						t.Fatal("unbalanced installed native invocation", n, err)

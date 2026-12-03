@@ -71,7 +71,7 @@ func TestPGStatioUserTablesSourceSelection(t *testing.T) {
 				ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 				inspect := func() {
 					t.Helper()
-					stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+					stamp, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 					if err != nil || !stamp.IsNull() {
 						t.Fatal("rejected source initialized reader", stamp, err)
 					}
@@ -107,7 +107,7 @@ func TestPGStatioUserTablesSourceSelection(t *testing.T) {
 				if fresh := statioSysUnitRows(t, input); !reflect.DeepEqual(fresh, next) || !reflect.DeepEqual(retained, want) {
 					t.Fatal("shared Reader modes/retained scalars", fresh, next, retained)
 				}
-				if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+				if _, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
 				if fresh := statioSysUnitRows(t, input); !reflect.DeepEqual(fresh, [][]sqltype.Value{statioSysTableUnitRow(t, input, d, schema, 3, 8, 8, 9)}) {

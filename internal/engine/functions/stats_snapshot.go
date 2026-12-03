@@ -16,12 +16,6 @@ type StatsSnapshot struct {
 	expr.Info
 	Clear, Force bool
 }
-type StatsSnapshotRuntime interface {
-	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
-	// StatsForceNextFlush makes the session's next idle report bypass the
-	// flush throttle, as PostgreSQL's pgStatForceNextFlush does.
-	StatsForceNextFlush() error
-}
 
 func bindStatsSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var names []string
@@ -100,7 +94,7 @@ func (n StatsSnapshot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(StatsSnapshotRuntime)
+	runtime, ok := ctx.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: statistics snapshot lacks statement authority")
 	}

@@ -44,11 +44,6 @@ func (k BackendIdentityKind) ResultType() sqltype.ID {
 	return backendIdentityTypes[k]
 }
 
-type BackendIdentityRuntime interface {
-	BackendIdentityIDs(*sqltype.Descriptor) ([]sqltype.Value, error)
-	BackendIdentityValue(BackendIdentityKind, int64, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func bindBackendIdentity(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	var inline [1]string
@@ -176,7 +171,7 @@ func (n BackendIdentity) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(BackendIdentityRuntime)
+	runtime, ok := ctx.FunctionHost().(BackendRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: backend identity lacks statement authority")
 	}
@@ -199,7 +194,7 @@ func (n BackendIdentity) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(BackendIdentityRuntime)
+	runtime, ok := ctx.FunctionHost().(BackendRuntime)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: backend identity lacks statement authority")
 	}

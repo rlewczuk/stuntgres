@@ -35,7 +35,7 @@ func gssapiUnitCapture(t *testing.T, e *core.Engine, s *session.Session, oid ids
 	}
 	runtime := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 	if clear {
-		if _, err := runtime.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+		if _, err := runtime.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -52,7 +52,7 @@ func gssapiUnitCapture(t *testing.T, e *core.Engine, s *session.Session, oid ids
 	if source == nil || source.Ref != ref || source.Anonymous == nil {
 		t.Fatal("common catalog source ownership", source)
 	}
-	if stamp, err := runtime.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type); err != nil || !stamp.IsNull() {
+	if stamp, err := runtime.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type); err != nil || !stamp.IsNull() {
 		t.Fatal("activity changed cumulative timestamp", stamp, err)
 	}
 	if err := scope.Finish(nil); err != nil {

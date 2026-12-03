@@ -16,9 +16,6 @@ type attributeStatistics struct {
 	Slots           [4]uint8
 	Labels          [4]string
 }
-type AttributeStatisticsRuntime interface {
-	AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
-}
 
 func (n attributeStatistics) name() string {
 	if n.Clear {
@@ -42,7 +39,7 @@ func (n attributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.FunctionHost().(AttributeStatisticsRuntime)
+	runtime, ok := c.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing attribute statistics host")
 	}

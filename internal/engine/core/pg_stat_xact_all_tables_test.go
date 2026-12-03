@@ -193,7 +193,7 @@ func TestPGStatXactAllTablesSourceSelection(t *testing.T) {
 				t.Fatal("retained values recomputed", n)
 			}
 			ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-			timestamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
+			timestamp, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, timestampType)
 			if err != nil || !timestamp.IsNull() {
 				t.Fatal("xact projection created cumulative snapshot", timestamp, err)
 			}
@@ -201,14 +201,14 @@ func TestPGStatXactAllTablesSourceSelection(t *testing.T) {
 			e.Mu.Unlock()
 			runtime.TableStatistics(x.Address)
 			e.Mu.Lock()
-			cut, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
+			cut, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, timestampType)
 			if err != nil || cut.IsNull() {
 				t.Fatal("missing established cumulative cut", cut, err)
 			}
 			if _, err := produce(in); err != nil {
 				t.Fatal(err)
 			}
-			still, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
+			still, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, timestampType)
 			if err != nil || !reflect.DeepEqual(cut, still) {
 				t.Fatal("xact inquiry changed established cumulative cut", cut, still, err)
 			}

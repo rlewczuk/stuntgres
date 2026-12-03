@@ -165,10 +165,6 @@ func (n ReplicationOrigin) Validate() error {
 	return nil
 }
 
-type ReplicationOriginRuntime interface {
-	ReplicationOrigin(ReplicationOriginKind, [2]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func (n ReplicationOrigin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return sqltype.Value{}, err
@@ -189,7 +185,7 @@ func (n ReplicationOrigin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.FunctionHost().(ReplicationOriginRuntime)
+	runtime, ok := ctx.FunctionHost().(ReplicationRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing replication origin host")
 	}

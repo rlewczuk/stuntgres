@@ -35,7 +35,7 @@ func statsOwnerTimestamp(t *testing.T, e *core.Engine, s *session.Session, ref i
 		runtime.TableStatistics(ref.Address)
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	value, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+	value, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 	if err != nil {
 		t.Fatal(err)
 	}

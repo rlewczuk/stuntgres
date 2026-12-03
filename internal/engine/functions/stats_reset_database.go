@@ -31,10 +31,6 @@ type StatsResetDatabase struct {
 	Argument expr.Expr
 }
 
-type StatsResetDatabaseRuntime interface {
-	StatsResetDatabase(StatsResetDatabaseKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func bindStatsResetDatabase(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	var inline [1]string
@@ -148,7 +144,7 @@ func (n StatsResetDatabase) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(StatsResetDatabaseRuntime)
+	runtime, ok := ctx.FunctionHost().(StatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: database statistics reset lacks statement authority")
 	}

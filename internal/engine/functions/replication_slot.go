@@ -235,12 +235,6 @@ func (n ReplicationSlot) Validate() error {
 	return nil
 }
 
-// ReplicationSlotRuntime performs the operation on live slot state and returns
-// the result value of descriptor result.
-type ReplicationSlotRuntime interface {
-	ReplicationSlot(ReplicationSlotKind, uint8, [5]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 func (n ReplicationSlot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return sqltype.Value{}, err
@@ -258,7 +252,7 @@ func (n ReplicationSlot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.FunctionHost().(ReplicationSlotRuntime)
+	runtime, ok := ctx.FunctionHost().(ReplicationRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing replication slot host")
 	}

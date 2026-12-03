@@ -38,7 +38,7 @@ func TestEventTriggerDDLCommandsConversionCancellation(t *testing.T) {
 				cancel()
 			}
 			op.Ctx = active
-			runtime := core.HostOf(scope).FunctionHost().(functions.EventTriggerDDLCommandsRuntime)
+			runtime := core.HostOf(scope).FunctionHost().(functions.TriggerRuntime)
 			rows, err := runtime.EventTriggerDDLCommands()
 			if err != context.Canceled || rows != nil {
 				t.Fatal("interrupted runtime published rows", rows, err)

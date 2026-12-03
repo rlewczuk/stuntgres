@@ -150,7 +150,7 @@ func TestInsertUsernameInvocation(t *testing.T) {
 			if (tc.cancel || tc.code != "") && !next[1].IsNull() {
 				t.Fatal("failed body changed producer row")
 			}
-			depth, err := s.WriteHost().FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+			depth, err := s.WriteHost().FunctionHost().(functions.TriggerRuntime).TriggerDepthValue(integer)
 			if n, _ := depth.Integer(); err != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
 				t.Fatal("invocation leaked depth", n, err)
 			}

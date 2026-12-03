@@ -113,13 +113,14 @@ func TestEventTriggerDDLCommandsRebuildOwnership(t *testing.T) {
 
 type ddlCommandsWrappingEvaluation struct {
 	*exec.Context
+	functions.TriggerRuntime
 	active *droppedWrappingContext
 }
 
 func (c *ddlCommandsWrappingEvaluation) FunctionHost() any { return c }
 
 func (c *ddlCommandsWrappingEvaluation) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
-	runtime, ok := c.Context.FunctionHost().(functions.EventTriggerDDLCommandsRuntime)
+	runtime, ok := c.Context.FunctionHost().(functions.TriggerRuntime)
 	if !ok {
 		return nil, functions.EventTriggerDDLCommandsContextError()
 	}
@@ -149,7 +150,7 @@ func TestEventTriggerDDLCommandsWrappingCancellation(t *testing.T) {
 			if !during {
 				cancel()
 			}
-			source, err := n.OpenSource(&ddlCommandsWrappingEvaluation{Context: &evaluation, active: active})
+			source, err := n.OpenSource(&ddlCommandsWrappingEvaluation{Context: &evaluation, TriggerRuntime: evaluation.FunctionHost().(functions.TriggerRuntime), active: active})
 			if err != context.Canceled || source.Type != nil || source.Values != nil || source.Advance != nil || source.State != nil {
 				t.Fatal("cancellation returned source prefix", source, err)
 			}

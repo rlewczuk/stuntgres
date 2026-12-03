@@ -368,7 +368,7 @@ func TestStatsResetReplicationReaders(t *testing.T) {
 	runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings})
 	runtime.TableStatistics(table.Address)
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	timestamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+	timestamp, err := ctx.FunctionHost().(functions.StatisticsRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 	if err != nil || timestamp.IsNull() {
 		t.Fatal("missing real session snapshot", err)
 	}

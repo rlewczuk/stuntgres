@@ -27,12 +27,6 @@ type EventTriggerDroppedObjects struct {
 	expr.Info
 }
 
-// EventTriggerDroppedRuntime returns detached typed fields, not catalog or
-// command authority. Repeated invocations do not consume the command's records.
-type EventTriggerDroppedRuntime interface {
-	EventTriggerDroppedObjects() ([][]sqltype.Value, error)
-}
-
 func EventTriggerDroppedContextError() error {
 	return sqlstate.New("39P03", "pg_event_trigger_dropped_objects() can only be called in a sql_drop event trigger function")
 }
@@ -99,7 +93,7 @@ func (n EventTriggerDroppedObjects) OpenSource(ctx expr.Context) (expr.SourceCur
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(EventTriggerDroppedRuntime)
+	runtime, ok := ctx.FunctionHost().(TriggerRuntime)
 	if !ok {
 		return expr.SourceCursor{}, EventTriggerDroppedContextError()
 	}
