@@ -32,12 +32,7 @@ func (n EventTriggerDDLCommands) Substitute(info expr.Info, children []expr.Expr
 	return n, nil
 }
 func (n EventTriggerDDLCommands) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(EventTriggerDDLCommands)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n EventTriggerDDLCommands) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

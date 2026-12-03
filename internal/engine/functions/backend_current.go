@@ -264,12 +264,7 @@ func (n BackendCurrent) Substitute(info expr.Info, children []expr.Expr) (expr.E
 	return n, nil
 }
 func (n BackendCurrent) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	v, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := v.(BackendCurrent)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n BackendCurrent) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

@@ -171,12 +171,7 @@ func (n StatsResetReplication) Substitute(info expr.Info, children []expr.Expr) 
 	return n, nil
 }
 func (n StatsResetReplication) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	v, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := v.(StatsResetReplication)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n StatsResetReplication) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

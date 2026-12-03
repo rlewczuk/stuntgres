@@ -24,12 +24,7 @@ func (n RecoveryInfo) Substitute(info expr.Info, children []expr.Expr) (expr.Exp
 	return n, nil
 }
 func (n RecoveryInfo) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(RecoveryInfo)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n RecoveryInfo) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
@@ -65,12 +60,7 @@ func (n WALResourceManagers) Substitute(info expr.Info, children []expr.Expr) (e
 	return n, nil
 }
 func (n WALResourceManagers) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(WALResourceManagers)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n WALResourceManagers) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

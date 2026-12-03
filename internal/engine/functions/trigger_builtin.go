@@ -136,12 +136,7 @@ func (n TriggerBuiltin) Substitute(info expr.Info, children []expr.Expr) (expr.E
 	return n, nil
 }
 func (n TriggerBuiltin) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	v := next.(TriggerBuiltin)
-	return v, v.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n TriggerBuiltin) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

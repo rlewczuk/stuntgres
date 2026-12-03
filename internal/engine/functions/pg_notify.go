@@ -169,12 +169,7 @@ func (n PgNotify) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, e
 }
 
 func (n PgNotify) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	v, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := v.(PgNotify)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 
 func (n PgNotify) Render() (expr.Rendering, error) {

@@ -75,28 +75,13 @@ func (n PartitionRoot) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	return n, nil
 }
 func (n partitionTree) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(partitionTree)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n partitionAncestors) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(partitionAncestors)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n PartitionRoot) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(PartitionRoot)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func partitionInfoRendering(tree, name string, arg expr.Expr) expr.Rendering {
 	return expr.Rendering{

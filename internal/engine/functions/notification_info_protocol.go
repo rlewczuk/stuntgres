@@ -46,20 +46,10 @@ func (n NotificationQueueUsage) Substitute(info expr.Info, children []expr.Expr)
 	return n, nil
 }
 func (n ListeningChannels) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(ListeningChannels)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n NotificationQueueUsage) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(NotificationQueueUsage)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n ListeningChannels) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

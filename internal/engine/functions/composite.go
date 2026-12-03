@@ -20,6 +20,18 @@ func rebuilt[T expr.Expr](node T, err error) (expr.Expr, error) {
 	return node, nil
 }
 
+// validator is a node that checks its own provider and children.
+type validator interface{ Validate() error }
+
+// revalidated finishes a Rebuild that substitutes the children and validates
+// the node again: it returns the substituted node with its Validate error.
+func revalidated(node expr.Expr, err error) (expr.Expr, error) {
+	if err != nil {
+		return nil, err
+	}
+	return node, node.(validator).Validate()
+}
+
 func checkChildren(name string, children []expr.Expr, want int) error {
 	if len(children) != want {
 		return fmt.Errorf("stuntgres: invalid rebuilt %s arity", name)

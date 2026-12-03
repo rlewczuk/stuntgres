@@ -239,12 +239,7 @@ func (n publicationInfo) Substitute(info expr.Info, children []expr.Expr) (expr.
 	return n, nil
 }
 func (n publicationInfo) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := next.(publicationInfo)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n publicationInfo) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

@@ -186,12 +186,7 @@ func (n StatsResetShared) Substitute(info expr.Info, children []expr.Expr) (expr
 	return n, nil
 }
 func (n StatsResetShared) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	v, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := v.(StatsResetShared)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n StatsResetShared) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

@@ -193,12 +193,7 @@ func (n StatsResetDatabase) Substitute(info expr.Info, children []expr.Expr) (ex
 	return n, nil
 }
 func (n StatsResetDatabase) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	v, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	rebuilt := v.(StatsResetDatabase)
-	return rebuilt, rebuilt.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n StatsResetDatabase) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

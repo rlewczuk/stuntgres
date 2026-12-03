@@ -25,12 +25,7 @@ func (n SessionEndpoint) Substitute(info expr.Info, children []expr.Expr) (expr.
 	return n, nil
 }
 func (n SessionEndpoint) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	next, err := n.Substitute(info, children)
-	if err != nil {
-		return nil, err
-	}
-	v := next.(SessionEndpoint)
-	return v, v.Validate()
+	return revalidated(n.Substitute(info, children))
 }
 func (n SessionEndpoint) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
