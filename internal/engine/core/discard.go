@@ -58,7 +58,7 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 		history := state != nil && state.History
 		e.Mu.Unlock()
 		if history {
-			s.notificationActions = append(s.notificationActions, session.NotificationAction{All: true})
+			s.commit.NotificationActions = append(s.commit.NotificationActions, session.NotificationAction{All: true})
 		}
 		s.Op.DiscardRoleReset = reset
 		defer func() { s.Op.DiscardRoleReset = authorization.RoleState{} }()

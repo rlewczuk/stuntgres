@@ -537,7 +537,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 				if notifications != nil {
 					e.installNotificationPublishLocked(notifications)
 					phaseOwner.NotificationActions, phaseOwner.NotificationEvents = nil, nil
-					scope.notificationActions, scope.notificationEvents = nil, nil
+					scope.commit.NotificationActions, scope.commit.NotificationEvents = nil, nil
 				}
 				e.retireConcurrentDropSnapshotLocked(scope)
 			}

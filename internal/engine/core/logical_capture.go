@@ -52,7 +52,7 @@ func (s *StatementScope) captureLogicalRow(ref ids.ObjectRef, old, next storage.
 	}
 	owned := ownLogicalChange(change)
 	s.appendLogicalEventLocked(logical.RowEvent, owned)
-	s.logicalChanges = append(s.logicalChanges, *owned)
+	s.commit.LogicalChanges = append(s.commit.LogicalChanges, *owned)
 }
 
 // captureLogicalTruncate records one TRUNCATE of the statement's logged
@@ -77,7 +77,7 @@ func (s *StatementScope) captureLogicalTruncate() {
 	change.LSN = e.Cluster.logical.lsn.Allocate()
 	owned := ownLogicalChange(change)
 	s.appendLogicalEventLocked(logical.RowEvent, owned)
-	s.logicalChanges = append(s.logicalChanges, *owned)
+	s.commit.LogicalChanges = append(s.commit.LogicalChanges, *owned)
 }
 
 // logicalRelationLocked returns the capture-time snapshot of a logically

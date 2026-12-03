@@ -439,7 +439,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	}
 	for i, next := range versions {
 		if captured := batch.Candidate(i).Logical; captured != nil {
-			s.logicalChanges = append(s.logicalChanges, *captured)
+			s.commit.LogicalChanges = append(s.commit.LogicalChanges, *captured)
 		} else {
 			s.captureLogicalRow(ref, storage.RowVersion{}, next)
 		}
@@ -538,7 +538,7 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 		s.recordForeignKeyEffect(ref, storage.RowVersion{}, version)
 	}
 	if candidate.Logical != nil {
-		s.logicalChanges = append(s.logicalChanges, *candidate.Logical)
+		s.commit.LogicalChanges = append(s.commit.LogicalChanges, *candidate.Logical)
 	} else {
 		s.captureLogicalRow(ref, storage.RowVersion{}, version)
 	}

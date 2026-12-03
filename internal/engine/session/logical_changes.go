@@ -11,3 +11,10 @@ func (t *TransactionOwner) MergeLogicalChanges(changes []logical.Change) []logic
 	}
 	return append(t.LogicalChanges, changes...)
 }
+
+// MergeCommitEffects returns t's commit effects followed by e's, merged as
+// MergeNotifications and MergeLogicalChanges merge them.
+func (t *TransactionOwner) MergeCommitEffects(e CommitEffects) CommitEffects {
+	actions, events := t.MergeNotifications(e.NotificationActions, e.NotificationEvents)
+	return CommitEffects{NotificationActions: actions, NotificationEvents: events, LogicalChanges: t.MergeLogicalChanges(e.LogicalChanges)}
+}

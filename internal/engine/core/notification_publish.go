@@ -15,7 +15,12 @@ func notificationEffects(
 ) ([]session.NotificationAction, []session.Notification, error) {
 	var statement *session.NotificationStatement
 	if scope != nil {
-		statement = &session.NotificationStatement{Op: scope.Op, Owner: scope.Owner, Actions: scope.notificationActions, Events: scope.notificationEvents}
+		statement = &session.NotificationStatement{
+			Op:      scope.Op,
+			Owner:   scope.Owner,
+			Actions: scope.commit.NotificationActions,
+			Events:  scope.commit.NotificationEvents,
+		}
 	}
 	return session.NotificationEffects(op, ref, phase != nil && !phase.Preparing, statement)
 }

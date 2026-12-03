@@ -70,8 +70,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
 		s.Stage.DiscardedHeaps = nil
 		s.OwnWrites, s.OwnDeletes = nil, nil
-		s.notificationActions, s.notificationEvents = nil, nil
-		s.logicalChanges = nil
+		s.commit = session.CommitEffects{}
 		s.snap.current = nil
 		s.snap.frontier = 0
 		s.snap.exportCapture = nil
@@ -287,9 +286,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	s.Stage.Rows = nil
 	s.Stage.Deletes = nil
 	s.Stage.Stats = nil
-	s.notificationActions = nil
-	s.notificationEvents = nil
-	s.logicalChanges = nil
+	s.commit = session.CommitEffects{}
 	s.multiEvents = nil
 	s.tupleAdmissions = nil
 	s.OwnDeletes = nil
@@ -438,12 +435,11 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 		if !s.ProjectedRoots {
 			writes = visibility.PrepareOwnWrites(t.Writes, s.Stage.Rows, s.Stage.Replacing)
 		}
-		notificationActions, notificationEvents := t.MergeNotifications(s.notificationActions, s.notificationEvents)
-		logicalChanges := t.MergeLogicalChanges(s.logicalChanges)
-		session := s.Op.Session
+		commit := t.MergeCommitEffects(s.commit)
+		sess := s.Op.Session
 		e.Mu.Lock()
 		err = s.validateInheritanceRelationshipsLocked(e)
-		session.Mu.Lock()
+		sess.Mu.Lock()
 		if err == nil {
 			err = PublishOperationLocked(e, s.Op)
 		}
@@ -457,7 +453,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			err = e.catalogAuthorityPreflightLocked(s.CatalogAuthority, catalog)
 		}
 		if err == nil && len(s.foreignTablesOrZero().statements) != 0 {
-			session.Mu.Unlock()
+			sess.Mu.Unlock()
 			e.Mu.Unlock()
 			t.Mu.Unlock()
 			settleErr := s.finishForeignStatements(nil)
@@ -467,7 +463,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			}
 			err = settleErr
 			e.Mu.Lock()
-			session.Mu.Lock()
+			sess.Mu.Lock()
 		}
 		if err == nil {
 			for a, rows := range s.Stage.Rows {
@@ -483,9 +479,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			t.Deletes = deletes
 			t.Catalog = catalog
 			t.Stats.Take(&s.Stage.Stats)
-			t.NotificationActions = notificationActions
-			t.NotificationEvents = notificationEvents
-			t.LogicalChanges = logicalChanges
+			t.CommitEffects = commit
 			if s.IndexesOrZero().ConstraintsStarted {
 				ownerExtensionOf(t).constraintModes = s.IndexesOrZero().ConstraintModes
 			}
@@ -496,10 +490,9 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			s.Stage.DiscardedHeaps = nil
 			s.Stage.Replacing, s.ProjectedRoots = false, false
 			s.OwnWrites, s.OwnDeletes = t.Writes, t.Deletes
-			s.notificationActions, s.notificationEvents = nil, nil
-			s.logicalChanges = nil
+			s.commit = session.CommitEffects{}
 		}
-		session.Mu.Unlock()
+		sess.Mu.Unlock()
 		e.Mu.Unlock()
 	}
 	return err

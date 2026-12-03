@@ -31,7 +31,7 @@ func TestOwnerChainModes(t *testing.T) {
 
 func TestOwnerPrepareRefusalOrder(t *testing.T) {
 	long := strings.Repeat("x", 200)
-	owner := &TransactionOwner{AccessedTemporary: true, TransactionEffects: TransactionEffects{NotificationEvents: []Notification{{}}}}
+	owner := &TransactionOwner{AccessedTemporary: true, TransactionEffects: TransactionEffects{CommitEffects: CommitEffects{NotificationEvents: []Notification{{}}}}}
 	for _, tc := range []struct {
 		gid             string
 		hold            bool

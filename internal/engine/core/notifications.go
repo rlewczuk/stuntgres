@@ -137,7 +137,7 @@ func (s *StatementScope) queueNotification(channel, payload string) error {
 	if len(payload) >= 8000 {
 		return sqlstate.New("22023", "payload string too long")
 	}
-	s.notificationEvents = append(s.notificationEvents, session.Notification{
+	s.commit.NotificationEvents = append(s.commit.NotificationEvents, session.Notification{
 		PID: uint64(s.Op.Session.SessionToken.ID()), Channel: channel, Payload: payload})
 	return nil
 }
@@ -150,15 +150,15 @@ func (s *StatementScope) executeNotification(stmt parser.Statement, count int) (
 	case *parser.Notify:
 		return Result{}, s.queueNotification(raw.Channel.Text, raw.Payload)
 	case *parser.Listen:
-		s.notificationActions = append(s.notificationActions, session.NotificationAction{Channel: raw.Channel.Text, Listen: true})
+		s.commit.NotificationActions = append(s.commit.NotificationActions, session.NotificationAction{Channel: raw.Channel.Text, Listen: true})
 	case *parser.Unlisten:
 		e := s.Engine()
 		e.Mu.Lock()
 		state := PayloadOf(s.Op.Session).notifications.State
 		history := state != nil && state.History
 		e.Mu.Unlock()
-		if history || len(s.Owner.NotificationActions) != 0 || len(s.notificationActions) != 0 {
-			s.notificationActions = append(s.notificationActions, session.NotificationAction{Channel: raw.Channel.Text, All: raw.All})
+		if history || len(s.Owner.NotificationActions) != 0 || len(s.commit.NotificationActions) != 0 {
+			s.commit.NotificationActions = append(s.commit.NotificationActions, session.NotificationAction{Channel: raw.Channel.Text, All: raw.All})
 		}
 	}
 	return Result{}, nil

@@ -64,8 +64,10 @@ func ScopeMultiEvents(x *StatementScope) []lock.MultiEvent { return x.multiEvent
 // ScopeMutations returns x.mutations.
 func ScopeMutations(x *StatementScope) []StatementMutation { return x.mutations }
 
-// ScopeNotificationEvents returns x.notificationEvents.
-func ScopeNotificationEvents(x *StatementScope) []session.Notification { return x.notificationEvents }
+// ScopeNotificationEvents returns the statement's pending notification events.
+func ScopeNotificationEvents(x *StatementScope) []session.Notification {
+	return x.commit.NotificationEvents
+}
 
 // ScopeRoutinePrograms returns x.receipts.routinePrograms.
 func ScopeRoutinePrograms(x *StatementScope) []commandRoutineProgram {
@@ -116,9 +118,9 @@ func SetScopeLargeObjectRead(x *StatementScope, v catalog.Read) { x.largeObjectR
 // SetScopeMultiEvents sets x.multiEvents.
 func SetScopeMultiEvents(x *StatementScope, v []lock.MultiEvent) { x.multiEvents = v }
 
-// SetScopeNotificationEvents sets x.notificationEvents.
+// SetScopeNotificationEvents sets the statement's pending notification events.
 func SetScopeNotificationEvents(x *StatementScope, v []session.Notification) {
-	x.notificationEvents = v
+	x.commit.NotificationEvents = v
 }
 
 // SetScopeSelf sets x.self.
@@ -141,7 +143,7 @@ type ScopeFields struct {
 
 // NewScope builds a StatementScope from f.
 func NewScope(f ScopeFields) *StatementScope {
-	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{notificationActions: f.NotificationActions, notificationEvents: f.NotificationEvents, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
+	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{commit: session.CommitEffects{NotificationActions: f.NotificationActions, NotificationEvents: f.NotificationEvents}, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
 }
 
 // ScopeLargeObjectRead returns x.largeObjectRead.

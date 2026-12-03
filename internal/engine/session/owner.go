@@ -90,10 +90,16 @@ type TransactionOwner struct {
 // and logical changes. A savepoint mark saves them and RollbackToLocked
 // restores them; Clear and Abort drop them.
 type TransactionEffects struct {
-	Writes              map[ids.ObjectAddress][]storage.RowVersion
-	Deletes             map[ids.ObjectAddress]*visibility.PrivateDeletes
-	Stats               statistics.Ledger
-	Catalog             *Journal
+	Writes  map[ids.ObjectAddress][]storage.RowVersion
+	Deletes map[ids.ObjectAddress]*visibility.PrivateDeletes
+	Stats   statistics.Ledger
+	Catalog *Journal
+	CommitEffects
+}
+
+// CommitEffects are the notifications and logical changes a transaction
+// delivers when it commits, in order.
+type CommitEffects struct {
 	NotificationActions []NotificationAction
 	NotificationEvents  []Notification
 	// LogicalChanges are the successful statements' captured changes, in order.

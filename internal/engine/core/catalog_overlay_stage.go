@@ -128,7 +128,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			changes.Fences[i] = truncate
 		}
 		scope.appendLogicalEventLocked(logical.CatalogEvent, nil)
-		scope.logicalChanges = append(scope.logicalChanges, stage.logicalChanges...)
+		scope.commit.LogicalChanges = append(scope.commit.LogicalChanges, stage.logicalChanges...)
 		for _, batch := range scope.Stage.DiscardedHeaps {
 			changes.DiscardedHeaps = appendHeapDiscard(changes.DiscardedHeaps, batch)
 		}

@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
@@ -145,9 +144,7 @@ type pendingState struct {
 	ProjectedRoots        bool                          // Stage owns complete private roots, not append-only suffixes.
 	alterNames            map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
 	multiEvents           []lock.MultiEvent
-	notificationActions   []session.NotificationAction
-	notificationEvents    []session.Notification
-	logicalChanges        []logical.Change // Captured in write order; follows notificationEvents.
+	commit                session.CommitEffects
 	afterTriggers         *afterTriggerState
 	DropsSlot             StatementSlot
 	ForeignKeysSlot       *table.ForeignKeyCreation

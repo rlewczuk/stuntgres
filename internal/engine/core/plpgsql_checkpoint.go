@@ -110,9 +110,9 @@ func checkpointPending(c, p *pendingState) {
 	c.foreignKeyActionsSlot = exceptionForeignKeyActions(p.foreignKeyActionsSlot)
 	c.indexesSlot = exceptionIndexes(p.indexesSlot)
 	c.multiEvents = slices.Clone(p.multiEvents)
-	c.notificationActions = slices.Clone(p.notificationActions)
-	c.notificationEvents = slices.Clone(p.notificationEvents)
-	c.logicalChanges = p.logicalChanges[:len(p.logicalChanges):len(p.logicalChanges)]
+	c.commit.NotificationActions = slices.Clone(p.commit.NotificationActions)
+	c.commit.NotificationEvents = slices.Clone(p.commit.NotificationEvents)
+	c.commit.LogicalChanges = p.commit.LogicalChanges[:len(p.commit.LogicalChanges):len(p.commit.LogicalChanges)]
 	c.afterTriggers = cloneAfterState(p.afterTriggers)
 	c.alterNames = maps.Clone(p.alterNames)
 	c.CatalogAuthority = p.CatalogAuthority.Clone()
@@ -274,8 +274,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 			s.foreignTablesSlot.holdPromotions = c.holdPromotions
 		}
 		s.multiEvents = c.pending.multiEvents
-		s.notificationActions, s.notificationEvents = c.pending.notificationActions, c.pending.notificationEvents
-		s.logicalChanges = c.pending.logicalChanges
+		s.commit = c.pending.commit
 		s.Completed, s.sessionCompleted, s.ProjectedRoots = c.completed, c.sessionCompleted, c.pending.ProjectedRoots
 	}
 	if !rollback && cleanup == nil {

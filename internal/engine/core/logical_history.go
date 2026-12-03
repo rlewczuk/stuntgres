@@ -24,7 +24,7 @@ func logicalEffects(op *session.Operation, phase *session.TwoPhasePublish, scope
 	if scope == nil || scope.Owner != owner {
 		return owner.LogicalChanges
 	}
-	return owner.MergeLogicalChanges(scope.logicalChanges)
+	return owner.MergeLogicalChanges(scope.commit.LogicalChanges)
 }
 
 // journalChangesCatalog reports catalog writes, which PostgreSQL logs with the
