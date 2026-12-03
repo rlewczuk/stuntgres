@@ -24,8 +24,7 @@ func (t *TransactionOwner) BeginLocked(settings *SettingsStore, state TxState, s
 	t.Isolation = IsolationFromText(settings.Value("default_transaction_isolation"))
 	t.ReadOnly = settings.Value("default_transaction_read_only") == "on"
 	t.Deferrable = settings.Value("default_transaction_deferrable") == "on"
-	t.Entry.Isolation, t.Entry.ReadOnly = t.Isolation, t.ReadOnly
-	t.Entry.Deferrable = t.Deferrable
+	t.Entry = t.TransactionModes
 	settings.CurrentIsolation = IsolationText(t.Isolation)
 	settings.CurrentReadOnly = t.ReadOnly
 	settings.CurrentDeferrable = t.Deferrable
@@ -45,19 +44,13 @@ func (t *TransactionOwner) Clear() {
 	t.Ref = ids.TxRef{}
 	t.TempTablespaces = TempTablespaceSelector{}
 	t.Command = 0
-	t.Writes = nil
-	t.Deletes = nil
-	t.Stats = nil
+	t.TransactionEffects = TransactionEffects{}
 	t.Start = time.Time{}
 	t.SnapshotSet = false
 	t.CurrentSnapshot = nil
 	t.Frontier = 0
 	t.Roots = nil
 	t.SequenceCatalog = nil
-	t.Catalog = nil
-	t.NotificationActions = nil
-	t.NotificationEvents = nil
-	t.LogicalChanges = nil
 	clear(t.Savepoints)
 	t.Savepoints = nil
 	t.AccessedTemporary = false
@@ -68,21 +61,14 @@ func (t *TransactionOwner) Clear() {
 // entry modes, drops the private effects and detaches the ticket, which it
 // returns. The block keeps its Ref until ROLLBACK.
 func (t *TransactionOwner) Abort() *lock.Ticket {
-	t.Isolation, t.ReadOnly = t.Entry.Isolation, t.Entry.ReadOnly
-	t.Deferrable = t.Entry.Deferrable
+	t.TransactionModes = t.Entry
 	t.State = TxAborted
 	t.TempTablespaces = TempTablespaceSelector{}
-	t.Writes = nil
-	t.Deletes = nil
-	t.Stats = nil
+	t.TransactionEffects = TransactionEffects{}
 	t.Roots = nil
 	t.SequenceCatalog = nil
 	t.CurrentSnapshot = nil
 	t.Frontier = 0
-	t.Catalog = nil
-	t.NotificationActions = nil
-	t.NotificationEvents = nil
-	t.LogicalChanges = nil
 	ticket := t.Ticket
 	t.Ticket = nil
 	return ticket
@@ -106,10 +92,8 @@ func (t *TransactionOwner) ChainModes(commit bool) TxOptions {
 func (t *TransactionOwner) InstallChain(next ids.TxRef, modes TxOptions, start time.Time, ticket *lock.Ticket) {
 	t.Ref = next
 	t.State = TxActive
-	t.Isolation, t.ReadOnly = modes.Isolation, modes.ReadOnly
-	t.Deferrable = modes.Deferrable
-	t.Entry.Isolation, t.Entry.ReadOnly = modes.Isolation, modes.ReadOnly
-	t.Entry.Deferrable = modes.Deferrable
+	t.TransactionModes = TransactionModes{Isolation: modes.Isolation, ReadOnly: modes.ReadOnly, Deferrable: modes.Deferrable}
+	t.Entry = t.TransactionModes
 	t.Start = start
 	t.Ticket = ticket
 }
