@@ -1,4 +1,4 @@
-package stats
+package plannerstats
 
 import (
 	"stuntgres/internal/engine/analyze"

@@ -1,4 +1,4 @@
-# internal/engine/core/stats
+# internal/engine/core/plannerstats
 
 Statistics imports, catalog visitors, expression recipes and snapshot codecs
 below core. Core supplies statement and bootstrap adapters; this leaf never

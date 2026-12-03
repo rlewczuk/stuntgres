@@ -117,7 +117,7 @@ atomically.
 
 | Term | Meaning |
 |---|---|
-| **binder** | The component that resolves names and types for one statement (`analyze.Binder`). |
+| **binder** | The component that resolves names and types for one statement (`analyze.Binder`). Package `analyze` is binding; it is unrelated to the SQL `ANALYZE` command, which collects planner statistics. |
 | **binding** | The binder's output for one statement: typed trees plus what the statement depends on. Immutable once produced. |
 | **describe** | Bind a statement without running anything, to learn parameter and result types. |
 | **node** | One element of a bound expression or query tree. Nodes are immutable. |
@@ -158,6 +158,13 @@ atomically.
 | **restore stage** | The isolated private engine on which Restore replays a script before replacing the destination. |
 | **replay** | Execute a dump script's statements on the restore stage. A statement runs "under replay" when Restore, not a client, issued it. |
 | **directive** | A statement in a dump script that sets context for the statements after it (such as the owner of the next created object) instead of creating anything. |
+
+## Statistics
+
+| Term | Meaning |
+|---|---|
+| **planner statistics** | Facts about the contents of a relation that planning reads: `pg_statistic` and `pg_statistic_ext_data` rows and relation sizes. `ANALYZE` collects them, `pg_restore_relation_stats` and `pg_restore_attribute_stats` import them. Package `core/plannerstats`; record `storage.ColumnStatistics`. |
+| **cumulative statistics** | The monitoring counters of the `pg_stat_*` views and functions. Package `statistics` and core's `stats_*.go` files. Planning never reads them. |
 
 ## Words with a reserved sense
 

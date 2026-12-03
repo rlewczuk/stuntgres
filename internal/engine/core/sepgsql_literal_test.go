@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/core/stats"
+	"stuntgres/internal/engine/core/plannerstats"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -40,13 +40,13 @@ func sepgsqlLiteralEngine(t *testing.T) *core.Engine {
 	return e
 }
 
-func sepgsqlLiteralBinding(t *testing.T, e *core.Engine) (expr.Expr, *exec.Context, stats.SnapshotHost, sqltype.Usage) {
+func sepgsqlLiteralBinding(t *testing.T, e *core.Engine) (expr.Expr, *exec.Context, plannerstats.SnapshotHost, sqltype.Usage) {
 	t.Helper()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	read := e.Catalog.Current()
 	codec := core.StatisticsSnapshotCodec(context.Background(), e, read)
-	host, ok := codec.(stats.SnapshotHost)
+	host, ok := codec.(plannerstats.SnapshotHost)
 	if !ok {
 		t.Fatal("missing genuine codec host")
 	}

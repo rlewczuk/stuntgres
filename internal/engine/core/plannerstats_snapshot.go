@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core/stats"
+	"stuntgres/internal/engine/core/plannerstats"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
@@ -34,22 +34,22 @@ func StatisticsSnapshotCodec(ctx context.Context, e *Engine, read catalog.Read) 
 	acl := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: roles, Lossless: true}
 	ctx = regobj.ACLItemOutputContext(regobj.Float4DumpContext(ctx), acl)
 	host := &statisticsSnapshotHost{engine: e, auth: auth, literal: exec.NewControlLiteralAuthority(auth.View)}
-	host.SnapshotCodec = stats.NewSnapshotCodec(ctx, read, host)
+	host.SnapshotCodec = plannerstats.NewSnapshotCodec(ctx, read, host)
 	return host
 }
 
 // statisticsSnapshotHost is a snapshot codec's captured bootstrap authority.
 // It embeds the codec it serves, so a codec is one allocation.
 type statisticsSnapshotHost struct {
-	stats.SnapshotCodec
+	plannerstats.SnapshotCodec
 	engine  *Engine
 	auth    AuthorizationView
 	literal exec.ControlLiteralAuthority
 }
 
-var _ stats.SnapshotHost = (*statisticsSnapshotHost)(nil)
+var _ plannerstats.SnapshotHost = (*statisticsSnapshotHost)(nil)
 
-func (h *statisticsSnapshotHost) Authority() stats.SnapshotAuthority {
+func (h *statisticsSnapshotHost) Authority() plannerstats.SnapshotAuthority {
 	auth := h.auth
 	return &auth
 }

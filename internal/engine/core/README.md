@@ -46,14 +46,14 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `index.WriteHost`, `partition.RecipeHost`, `table.CheckRecipeHost`,
   `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `index.UtilitySnapshotHost`, `analyze.AcceptedDefaultHost`, `inquiry.CatalogHost`,
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
-  `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
+  `nativetrig.Host[AuthorizationView]`, `plannerstats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
 - `functionHost`: `functions.FunctionHost`, the host-backed function Runtimes
   and the capability accessors that hand out leaf runtimes (`inquiry`,
   `contrib.Runtime`, `tsearch.Runtime`).
 - `contribRuntime`: `exec.ContribRuntime`; it embeds `contrib.Runtime` over the
   statement host and adds the contrib bodies that stay in core.
-- `statisticsSnapshotHost`: `stats.SnapshotHost`.
+- `statisticsSnapshotHost`: `plannerstats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 
 `catalogRuntime` implements `catalogrt.Host` for a `catalogrt.Runtime` capture.

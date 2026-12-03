@@ -1,30 +1,31 @@
-package stats
+package plannerstats
 
 import (
 	"fmt"
+	"strings"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
-var relationStatsKeys = [...]string{"schemaname", "relname", "relpages", "reltuples", "relallvisible", "relallfrozen"}
-var relationStatsTypes = [...]sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Int4, sqltype.Float4, sqltype.Int4, sqltype.Int4}
+var attributeStatsKeys = [...]string{"schemaname", "relname", "attname", "attnum", "inherited", "null_frac", "avg_width", "n_distinct", "most_common_vals", "most_common_freqs", "histogram_bounds", "correlation", "most_common_elems", "most_common_elem_freqs", "elem_count_histogram", "range_length_histogram", "range_empty_frac", "range_bounds_histogram"}
+var attributeStatsTypes = [...]sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Text, sqltype.Int2, sqltype.Bool, sqltype.Float4, sqltype.Int4, sqltype.Float4, sqltype.Text, 1021, sqltype.Text, sqltype.Float4, sqltype.Text, 1021, 1021, sqltype.Text, sqltype.Float4, sqltype.Text}
 
-type relationStatsArguments [6]sqltype.Value
+type attributeStatsArguments [18]sqltype.Value
 
-func (a relationStatsArguments) has(i int) bool { return a[i].Type() != nil && !a[i].IsNull() }
-func (a relationStatsArguments) required(i int) error {
+func (a attributeStatsArguments) has(i int) bool { return a[i].Type() != nil && !a[i].IsNull() }
+func (a attributeStatsArguments) required(i int) error {
 	if !a.has(i) {
-		return sqlstate.New("22023", fmt.Sprintf(`argument "%s" must not be null`, relationStatsKeys[i]))
+		return sqlstate.New("22023", fmt.Sprintf(`argument "%s" must not be null`, attributeStatsKeys[i]))
 	}
 	return nil
 }
-func relationStatsWarning(op *session.Operation, d sqlstate.Error) {
+func attributeStatsWarning(op *session.Operation, d sqlstate.Error) {
 	d.Severity, d.SeverityUnlocalized = "WARNING", "WARNING"
 	op.EmitNotice(session.LevelWarning, d)
 }
-func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic bool) (relationStatsArguments, bool, error) {
-	var args relationStatsArguments
+func decodeAttributeStats(op *session.Operation, values []sqltype.Value, variadic bool) (attributeStatsArguments, bool, error) {
+	var args attributeStatsArguments
 	count := len(values)
 	if variadic {
 		if values[0].IsNull() {
@@ -64,24 +65,24 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 		if err != nil {
 			return args, false, err
 		}
-		if relationStatsNameEqual(name, "version") {
+		if strings.EqualFold(name, "version") {
 			continue
 		}
 		slot := -1
-		for j, k := range relationStatsKeys {
-			if relationStatsNameEqual(name, k) {
+		for j, k := range attributeStatsKeys {
+			if strings.EqualFold(k, name) {
 				slot = j
 				break
 			}
 		}
 		if slot < 0 {
-			relationStatsWarning(op, sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`unrecognized argument name: "%s"`, name)})
+			attributeStatsWarning(op, sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`unrecognized argument name: "%s"`, name)})
 			result = false
 			continue
 		}
-		if value.Type().ID() != relationStatsTypes[slot] {
+		if value.Type().ID() != attributeStatsTypes[slot] {
 			expected := "real[]"
-			switch relationStatsTypes[slot] {
+			switch attributeStatsTypes[slot] {
 			case sqltype.Text:
 				expected = "text"
 			case sqltype.Int2:
@@ -93,7 +94,7 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 			case sqltype.Int4:
 				expected = "integer"
 			}
-			relationStatsWarning(
+			attributeStatsWarning(
 				op,
 				sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`argument "%s" has type %s, expected type %s`, name, value.Type().DiagnosticName(), expected)},
 			)
@@ -103,22 +104,4 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 		args[slot] = value
 	}
 	return args, result, nil
-}
-
-// Released pg_strcasecmp under C/UTF8 folds ASCII bytes, not Unicode runes.
-// All declared keys are lowercase ASCII.
-func relationStatsNameEqual(input, key string) bool {
-	if len(input) != len(key) {
-		return false
-	}
-	for i := range len(input) {
-		c := input[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		if c != key[i] {
-			return false
-		}
-	}
-	return true
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core/stats"
+	"stuntgres/internal/engine/core/plannerstats"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
@@ -18,32 +18,32 @@ import (
 // is its authority. Operation, Context, Environments, PendingCatalog,
 // EngineStorageLocked and the Engine.Mu pair are shared with exec.Host and the
 // EXPLAIN renderer, RoutineAuthorizationLocked with the contrib runtimes.
-var _ stats.Host[AuthorizationView] = (*statementHost)(nil)
+var _ plannerstats.Host[AuthorizationView] = (*statementHost)(nil)
 
 // AttributeStatistics and RelationStatistics implement the function statistics
 // import runtimes.
 func (h *functionHost) AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
-	return stats.ImportAttribute(h.host(), clear, variadic, values)
+	return plannerstats.ImportAttribute(h.host(), clear, variadic, values)
 }
 
 func (h *functionHost) RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
-	return stats.ImportRelation(h.host(), clear, variadic, values)
+	return plannerstats.ImportRelation(h.host(), clear, variadic, values)
 }
 
 // Statistics visitors share the catalog capture frontier and immutable facts.
 func (r *catalogRuntime) VisitAttributeStatistics(ctx context.Context, source *catalog.Relation, visit func([]sqltype.Value) error) error {
-	return stats.VisitAttributes(ctx, r.auth, &r.engine.Storage, source, visit)
+	return plannerstats.VisitAttributes(ctx, r.auth, &r.engine.Storage, source, visit)
 }
 
 func (r *catalogRuntime) VisitExtendedStatistics(
 	ctx context.Context,
 	visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error,
 ) error {
-	return stats.VisitExtended(ctx, r.auth, &r.engine.Storage, visit)
+	return plannerstats.VisitExtended(ctx, r.auth, &r.engine.Storage, visit)
 }
 
 func (r *catalogRuntime) VisitExtendedStatisticsView(ctx context.Context, source *catalog.Relation, visit func([]sqltype.Value) error) error {
-	return stats.VisitExtendedView(ctx, r.auth, &r.engine.Storage, source, r.rt.Presentation, r.rt.Temporary, visit)
+	return plannerstats.VisitExtendedView(ctx, r.auth, &r.engine.Storage, source, r.rt.Presentation, r.rt.Temporary, visit)
 }
 
 // BindStatisticsExpression binds with the index expression binder over parent.
@@ -54,11 +54,11 @@ func (h DDLHost) BindStatisticsExpression(
 	input sqltype.InputEnvironment,
 ) (catalog.StatisticsExpression, error) {
 	auth := DDLAuthorityOf(a)
-	return stats.BindExpression(h.Op, h.E.IndexExpressionBinder(h.Op, input, auth, parent), &auth, parent, raw)
+	return plannerstats.BindExpression(h.Op, h.E.IndexExpressionBinder(h.Op, input, auth, parent), &auth, parent, raw)
 }
 
 func (h DDLHost) SameStatisticsExpression(a, b catalog.StatisticsExpression) bool {
-	return stats.SameExpression(a, b)
+	return plannerstats.SameExpression(a, b)
 }
 
 func (h *statementHost) ResolveRelationLocked(auth AuthorizationView, schema, name string) (ids.ObjectRef, error) {
