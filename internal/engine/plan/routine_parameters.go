@@ -5,7 +5,9 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 // RoutineInput maps one declared input slot to a child or a contiguous expanded
@@ -41,15 +43,15 @@ func (n SQLRoutineExpr) AssembleArguments() (SQLRoutineExpr, error) {
 }
 
 func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
-	if n.Procedure == nil ||
-		n.Procedure.RoutineDefinition() == nil ||
+	definition := n.Procedure.RoutineDefinition()
+	if definition == nil ||
 		n.WrittenCount < 0 ||
 		n.WrittenCount > len(children) ||
-		len(n.InputMap) != len(n.Procedure.RoutineDefinition().Inputs) ||
+		len(n.InputMap) != len(definition.Inputs) ||
 		len(n.ArgNames) != 0 && len(n.ArgNames) != n.WrittenCount {
 		return fmt.Errorf("invalid SQL routine input assembly")
 	}
-	if !n.Signature.ValidFor(n.Procedure.RoutineDefinition()) {
+	if !n.Signature.ValidFor(definition) {
 		return fmt.Errorf("invalid SQL routine invocation signature")
 	}
 	if len(n.ChildSlots) != len(children) {
@@ -64,8 +66,8 @@ func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
 			if slot != len(n.InputMap)-1 || !usage.Type.IsArray() || source.Start+source.Count > n.WrittenCount || n.Variadic {
 				return fmt.Errorf("invalid SQL routine variadic source")
 			}
-			if len(n.Procedure.RoutineDefinition().InputFormals) != len(n.InputMap) ||
-				n.Procedure.RoutineDefinition().Formals[n.Procedure.RoutineDefinition().InputFormals[slot]].Mode != "v" {
+			if len(definition.InputFormals) != len(n.InputMap) ||
+				definition.Formals[definition.InputFormals[slot]].Mode != "v" {
 				return fmt.Errorf("invalid SQL routine variadic formal")
 			}
 			usage = usage.Type.Element().Usage()
@@ -89,6 +91,15 @@ func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
 			expected := usage
 			if usage.Collation.ID != 0 && actual.Collation.ID != 0 && actual.Collation.Valid() {
 				expected.Collation = actual.Collation
+			}
+			// A fixed BIT cast or column owns its width. The unmodified SQL
+			// formal selects the type, but does not resize the written operand.
+			if actual.Typmod != expected.Typmod && expected.Typmod == -1 &&
+				actual.Type == expected.Type && expected.Type.ID() == sqltype.Bit &&
+				index < n.WrittenCount && !source.Expanded &&
+				definition.Kind == proc.SQLBody && definition.Invocation == proc.OrdinaryInvocation &&
+				!definition.Procedure && !definition.ReturnsSet && actual.Valid() {
+				expected.Typmod = actual.Typmod
 			}
 			if actual != expected {
 				return fmt.Errorf("invalid SQL routine argument usage")
