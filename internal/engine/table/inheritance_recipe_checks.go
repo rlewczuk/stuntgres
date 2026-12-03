@@ -289,8 +289,8 @@ func InheritedRecipeConnected(view catalog.Read, target, start ids.ObjectAddress
 
 func CapturedGenerationReplayPlan(view catalog.Read) (map[ids.ObjectAddress]*DumpRelation, error) {
 	hasGeneratedInheritance := false
-	for _, descriptor := range view.Descriptors() {
-		if table, ok := descriptor.(*catalog.Relation); ok && table.Inheritance != nil && len(table.ColumnMeta.Generations) != 0 {
+	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if table.Inheritance != nil && len(table.ColumnMeta.Generations) != 0 {
 			if namespace, ok := view.Namespace(table.Namespace()); ok && namespace.Temporary == (ids.SessionToken{}) {
 				hasGeneratedInheritance = true
 				break
@@ -301,9 +301,8 @@ func CapturedGenerationReplayPlan(view catalog.Read) (map[ids.ObjectAddress]*Dum
 		return nil, nil
 	}
 	var tables []DumpRelation
-	for _, descriptor := range view.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok || table.RelationKind != catalog.TableRelation || table.Partition != nil || table.Membership != nil {
+	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if table.RelationKind != catalog.TableRelation || table.Partition != nil || table.Membership != nil {
 			continue
 		}
 		if namespace, ok := view.Namespace(table.Namespace()); !ok || namespace.Temporary != (ids.SessionToken{}) {

@@ -37,9 +37,8 @@ func seedDictionaryOptionDelta(d *catalog.TSDictionary) string {
 func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 	var out []providerReplay
 	originalNS := s.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
-	for _, descriptor := range s.Catalog.Descriptors() {
-		d, ok := descriptor.(*catalog.TSConfiguration)
-		if !ok || !d.Seeded() {
+	for _, d := range catalog.OfKind[*catalog.TSConfiguration](s.Catalog.Descriptors()) {
+		if !d.Seeded() {
 			continue
 		}
 		if err := (catalog.TSConfigurationProvider{}).Validate(s.Catalog, d); err != nil {

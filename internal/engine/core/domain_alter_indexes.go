@@ -30,9 +30,8 @@ func (e *Engine) stageIndexGenerationsLocked(
 	if private != nil {
 		privateIndexes = index.JournalIndexesOrZero(private)
 	}
-	for address, descriptor := range stage.Base.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || stores[idx.SQLIndex.Parent] == nil {
+	for address, idx := range catalog.OfKind[*catalog.Relation](stage.Base.Descriptors()) {
+		if idx.SQLIndex == nil || stores[idx.SQLIndex.Parent] == nil {
 			continue
 		}
 		root, present := privateIndexes.UniqueRoots[address]
@@ -55,8 +54,8 @@ func (e *Engine) stageIndexGenerationsLocked(
 		sources[address] = e.StageStorageLocked(stage, address)
 	}
 	sourceRoots := make(map[ids.ObjectAddress]*storage.IndexRoot)
-	for address, descriptor := range stage.Base.Descriptors() {
-		if index, ok := descriptor.(*catalog.Relation); ok && index.SQLIndex != nil && sources[index.SQLIndex.Parent] != nil {
+	for address, index := range catalog.OfKind[*catalog.Relation](stage.Base.Descriptors()) {
+		if index.SQLIndex != nil && sources[index.SQLIndex.Parent] != nil {
 			sourceRoots[address] = e.domainStageIndexRootLocked(stage, address)
 		}
 	}

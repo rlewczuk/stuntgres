@@ -64,8 +64,8 @@ func (e *Engine) dropRestrictionsLocked(force bool) error {
 		return dropDatabaseError(fmt.Sprintf(`database "%s" is used by an active logical replication slot`, e.DatabaseName), detail)
 	}
 	subscriptions := 0
-	for _, descriptor := range e.Catalog.State.Descriptors() {
-		if subscription, ok := descriptor.(*catalog.Subscription); ok && subscription.Database == e.Catalog.DatabaseAddress() {
+	for _, subscription := range catalog.OfKind[*catalog.Subscription](e.Catalog.State.Descriptors()) {
+		if subscription.Database == e.Catalog.DatabaseAddress() {
 			subscriptions++
 		}
 	}

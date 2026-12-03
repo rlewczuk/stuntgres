@@ -56,8 +56,8 @@ func finishRestoreSepgsql(r *restoreRun, ctx context.Context, op *session.Operat
 		return err
 	}
 	used := r.stage.Catalog.State.SecurityLabelCount() != 0
-	for _, d := range r.stage.Catalog.State.Descriptors() {
-		if p, ok := d.(*catalog.Procedure); ok && p.Sepgsql != nil {
+	for _, p := range catalog.OfKind[*catalog.Procedure](r.stage.Catalog.State.Descriptors()) {
+		if p.Sepgsql != nil {
 			used = true
 		}
 	}

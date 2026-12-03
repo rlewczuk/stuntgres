@@ -23,11 +23,7 @@ func ReownScalarTypes(next *catalog.State, relations map[ids.ObjectAddress]*stor
 		}
 		return nil
 	}
-	for address, descriptor := range next.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for address, d := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
 		if destination, ok := mapping[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.RowType)}]; ok {
 			copy := *d
 			copy.RowType = sqltype.ID(destination.ObjectID)

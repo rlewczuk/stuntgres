@@ -226,8 +226,8 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		c.RolesBase = e.RoleStore.Published
 	}
 	c.DomainChanged = c.DomainChanged || len(s.DomainTargets) != 0
-	for _, d := range s.Descriptors() {
-		if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsUserDefined() {
+	for _, typ := range catalog.OfKind[*catalog.Type](s.Descriptors()) {
+		if typ.SQLType.IsUserDefined() {
 			c.DomainChanged = true
 			break
 		}

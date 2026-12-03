@@ -83,8 +83,8 @@ func (r CandidateDefinitions) HasDynamicProcedureName(name string) bool {
 		count = index.DynamicNames[name]
 	}
 	if count == 0 {
-		for address, descriptor := range r.candidate.Descriptors() {
-			if d, ok := descriptor.(*Procedure); ok && d.DynamicCallable() && d.Name() == name {
+		for address, d := range OfKind[*Procedure](r.candidate.Descriptors()) {
+			if d.DynamicCallable() && d.Name() == name {
 				if _, removed := r.candidate.Removal(address); !removed {
 					return true
 				}

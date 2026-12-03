@@ -20,11 +20,7 @@ func VisitExtended[A CatalogAuthority](
 	visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error,
 ) error {
 	read := auth.Access().Catalog
-	for _, raw := range read.Descriptors() {
-		relation, ok := raw.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

@@ -115,9 +115,8 @@ func ValidateAlterIndexBuilds(
 	}
 	var indexes []*catalog.Relation
 	if physicalRewrite || len(transformations) != 0 || len(generations) != 0 {
-		for _, descriptor := range candidate.Descriptors() {
-			index, ok := descriptor.(*catalog.Relation)
-			if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != parent.Address() || !index.SQLIndex.Ready || !index.SQLIndex.Live || !index.SQLIndex.Valid {
+		for _, index := range catalog.OfKind[*catalog.Relation](candidate.Descriptors()) {
+			if index.SQLIndex == nil || index.SQLIndex.Parent != parent.Address() || !index.SQLIndex.Ready || !index.SQLIndex.Live || !index.SQLIndex.Valid {
 				continue
 			}
 			if !slices.Contains(added, index.Address()) && (physicalRewrite || uniqueIndexValuesAffected(index.SQLIndex, transformations, generations)) {

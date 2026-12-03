@@ -24,9 +24,8 @@ func RebindReplacementProviders(view catalog.Read, registry Registry, next *cata
 		signature catalog.ProcedureSignature
 	}
 	var installed map[key]*catalog.ForeignProcedure
-	for _, descriptor := range next.Descriptors() {
-		imported, ok := descriptor.(*catalog.Procedure)
-		if !ok || imported.Foreign == nil {
+	for _, imported := range catalog.OfKind[*catalog.Procedure](next.Descriptors()) {
+		if imported.Foreign == nil {
 			continue
 		}
 		if imported.Implementation == extension.StockFileFDW {

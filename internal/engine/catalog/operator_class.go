@@ -35,10 +35,8 @@ func (r Read) OperatorClass(oid ids.OID) (*OperatorClass, bool) {
 }
 func (r Read) OperatorClasses() []*OperatorClass {
 	var classes []*OperatorClass
-	for _, d := range r.Descriptors() {
-		if c, ok := d.(*OperatorClass); ok {
-			classes = append(classes, c)
-		}
+	for _, c := range OfKind[*OperatorClass](r.Descriptors()) {
+		classes = append(classes, c)
 	}
 	sort.Slice(classes, func(i, j int) bool { return classes[i].Address().ObjectID < classes[j].Address().ObjectID })
 	return classes

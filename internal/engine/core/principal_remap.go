@@ -37,8 +37,8 @@ func (e *Engine) remapPreparedCatalog(
 	// memoizes private declarations. A later provider COW copy would otherwise
 	// look like a foreign-source declaration to that same strict source policy.
 	var foreignOriginals []*catalog.Procedure
-	for _, descriptor := range state.Descriptors() {
-		if procedure, ok := descriptor.(*catalog.Procedure); ok && procedure.Foreign != nil {
+	for _, procedure := range catalog.OfKind[*catalog.Procedure](state.Descriptors()) {
+		if procedure.Foreign != nil {
 			foreignOriginals = append(foreignOriginals, procedure)
 		}
 	}

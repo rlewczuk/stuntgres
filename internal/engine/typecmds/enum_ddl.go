@@ -67,8 +67,8 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 			if journal.Created == nil {
 				journal.Created = make(map[ids.ObjectAddress]bool)
 			}
-			for a, d := range stage.Descriptors() {
-				if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsEnum() {
+			for a, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
+				if typ.SQLType.IsEnum() {
 					journal.Created[a] = true
 				}
 			}
@@ -80,8 +80,8 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 		// Retain the constructor's actual fresh range identity for the same
 		// bounded owner-pair protocol used by CREATE DOMAIN. Never resolve
 		// a later object by name or substitute the companion/array identity.
-		for address, descriptor := range stage.Descriptors() {
-			if typ, ok := descriptor.(*catalog.Type); ok && typ.SQLType.IsRange() && stage.Base.Get(address) == nil {
+		for address, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
+			if typ.SQLType.IsRange() && stage.Base.Get(address) == nil {
 				created = e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 				break
 			}

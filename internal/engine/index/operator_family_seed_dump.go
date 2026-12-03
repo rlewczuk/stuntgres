@@ -37,12 +37,10 @@ func OperatorFamilySeedDumpStatements(
 	// Reserve all current names plus canonical seed names under their actual
 	// method/namespace identity. Temporary names are bootstrap-namespace objects.
 	occupied := make(map[ids.NameKey]bool)
-	for _, d := range view.Descriptors() {
-		if f, ok := d.(*catalog.OperatorFamily); ok {
-			occupied[catalog.DescriptorNameKey(f)] = true
-			if fixed, seeded := catalog.OperatorFamilySeedName(f.Address().ObjectID); seeded {
-				occupied[catalog.FamilyNameKey(namespace.Address(), f.Method, fixed)] = true
-			}
+	for _, f := range catalog.OfKind[*catalog.OperatorFamily](view.Descriptors()) {
+		occupied[catalog.DescriptorNameKey(f)] = true
+		if fixed, seeded := catalog.OperatorFamilySeedName(f.Address().ObjectID); seeded {
+			occupied[catalog.FamilyNameKey(namespace.Address(), f.Method, fixed)] = true
 		}
 	}
 	for _, f := range families {

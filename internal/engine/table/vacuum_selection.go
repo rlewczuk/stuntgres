@@ -53,8 +53,8 @@ type VacuumSelection struct {
 // physical heaps. A relation the current user may not vacuum becomes a
 // warning instead, in catalog order.
 func (s *VacuumSelection) AddDatabase(ctx context.Context, view access.View, env access.Environment) error {
-	for _, descriptor := range view.Catalog.Descriptors() {
-		if d, ok := descriptor.(*catalog.Relation); ok && (VacuumHeap(d) || d.Partition != nil) {
+	for _, d := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
+		if VacuumHeap(d) || d.Partition != nil {
 			if err := s.addRoot(ctx, view, env, d, ""); err != nil {
 				return err
 			}
@@ -190,8 +190,8 @@ func VacuumWork(
 func vacuumChildren(view catalog.Read, parent ids.ObjectAddress) []*catalog.Relation {
 	children := catalog.InheritanceChildren(view, parent)
 	partitionChildren := false
-	for _, descriptor := range view.Descriptors() {
-		if child, ok := descriptor.(*catalog.Relation); ok && child.Membership != nil && child.Membership.Parent == parent {
+	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if child.Membership != nil && child.Membership.Parent == parent {
 			children = append(children, child)
 			partitionChildren = true
 		}

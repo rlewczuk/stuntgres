@@ -41,9 +41,8 @@ func CaptureStagedIndexStores(
 	staged *catalog.Candidate,
 ) map[ids.ObjectAddress]*storage.Relation {
 	captured := CaptureIndexStores(relations, current)
-	for _, d := range staged.Descriptors() {
-		idx, ok := d.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil {
+	for _, idx := range catalog.OfKind[*catalog.Relation](staged.Descriptors()) {
+		if idx.SQLIndex == nil {
 			continue
 		}
 		if captured == nil {
@@ -102,9 +101,8 @@ func PublishBuildStores(
 			out.Rebuild[p.Refreshed] = true
 		}
 	}
-	for _, d := range staged.Descriptors() {
-		idx, ok := d.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil {
+	for _, idx := range catalog.OfKind[*catalog.Relation](staged.Descriptors()) {
+		if idx.SQLIndex == nil {
 			continue
 		}
 		a := idx.SQLIndex.Parent

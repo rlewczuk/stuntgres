@@ -73,9 +73,8 @@ type routineTypeDependent struct {
 // Support-only handles must refresh even though an aggregate has no SQL body.
 func routineTypeDependents(state *catalog.State) map[ids.ObjectAddress][]routineTypeDependent {
 	reverse := make(map[ids.ObjectAddress][]routineTypeDependent)
-	for _, descriptor := range state.Descriptors() {
-		d, ok := descriptor.(*catalog.Procedure)
-		if !ok || d.RoutineDefinition() == nil {
+	for _, d := range catalog.OfKind[*catalog.Procedure](state.Descriptors()) {
+		if d.RoutineDefinition() == nil {
 			continue
 		}
 		add := func(dependencies []catalog.ExpressionDependency, defaults bool) {

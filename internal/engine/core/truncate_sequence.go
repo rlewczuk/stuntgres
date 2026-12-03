@@ -18,9 +18,8 @@ func (s *StatementScope) acquireTruncateSequences(stmt *parser.Truncate) error {
 	e.Mu.Lock()
 	auth, err := e.StatementAuthorizationLocked(s.Op, stmt)
 	if err == nil {
-		for a, descriptor := range auth.Catalog.Descriptors() {
-			d, ok := descriptor.(*catalog.Relation)
-			if !ok || !dml.TruncateOwnsSequence(d, s.truncateOrZero().Selected) {
+		for a, d := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+			if !dml.TruncateOwnsSequence(d, s.truncateOrZero().Selected) {
 				continue
 			}
 			s.truncate().Sequences = append(s.truncateOrZero().Sequences, dml.TruncateSequence{
@@ -79,8 +78,8 @@ func (s *StatementScope) stageTruncateSequences(auth AuthorizationView, stage *C
 	}
 	// Host publication need not honor SQL locks. Do not silently omit an owned
 	// sequence added between closure capture and staging, even for an empty set.
-	for a, descriptor := range auth.Catalog.Descriptors() {
-		if d, ok := descriptor.(*catalog.Relation); ok && dml.TruncateOwnsSequence(d, s.truncateOrZero().Selected) {
+	for a, d := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+		if dml.TruncateOwnsSequence(d, s.truncateOrZero().Selected) {
 			if _, captured := observed[a]; !captured {
 				return nil, catalog.Conflict{}
 			}

@@ -61,9 +61,8 @@ func (e *Engine) PublishAlterMetadata(
 	}
 	phase := AlterMetadataPhase{Catalog: auth.Catalog, Targets: parents, final: make(map[ids.ObjectAddress]catalog.Descriptor), sources: sources}
 	phase.Record(stage)
-	for _, d := range phase.Catalog.Descriptors() {
-		idx, ok := d.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || !parents[idx.SQLIndex.Parent] {
+	for _, idx := range catalog.OfKind[*catalog.Relation](phase.Catalog.Descriptors()) {
+		if idx.SQLIndex == nil || !parents[idx.SQLIndex.Parent] {
 			continue
 		}
 		if phase.indexes == nil {
@@ -72,9 +71,8 @@ func (e *Engine) PublishAlterMetadata(
 		phase.indexes[idx.SQLIndex.Parent] = append(phase.indexes[idx.SQLIndex.Parent], idx)
 	}
 	copiedTargets := false
-	for a, d := range stage.Descriptors() {
-		relation, ok := d.(*catalog.Relation)
-		if !ok || relation.SQLIndex != nil || phase.Targets[a] {
+	for a, relation := range catalog.OfKind[*catalog.Relation](stage.Descriptors()) {
+		if relation.SQLIndex != nil || phase.Targets[a] {
 			continue
 		}
 		if !copiedTargets {
@@ -129,9 +127,8 @@ func AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, pa
 		}
 	}
 	count := 0
-	for _, d := range current.Descriptors() {
-		idx, ok := d.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != parent {
+	for _, idx := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parent {
 			continue
 		}
 		if phase.Catalog.Get(idx.Address()) != idx {

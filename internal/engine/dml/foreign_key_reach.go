@@ -19,11 +19,7 @@ func ForeignKeyReach(
 	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
 ) ([]ForeignKeyJob, map[ids.ObjectRef]lock.Mode, error) {
 	relevant := false
-	for _, descriptor := range view.Descriptors() {
-		child, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, f := range child.Constraints.ForeignKeys {
 			if f.NotEnforced {
 				continue
@@ -59,11 +55,7 @@ func ForeignKeyReach(
 	again := true
 	for again {
 		again = false
-		for _, descriptor := range view.Descriptors() {
-			child, ok := descriptor.(*catalog.Relation)
-			if !ok {
-				continue
-			}
+		for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 			for _, f := range child.Constraints.ForeignKeys {
 				if f.NotEnforced {
 					continue
@@ -90,11 +82,7 @@ func ForeignKeyReach(
 	}
 	var jobs []ForeignKeyJob
 	modes := make(map[ids.ObjectRef]lock.Mode)
-	for _, descriptor := range view.Descriptors() {
-		child, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, f := range child.Constraints.ForeignKeys {
 			if f.NotEnforced {
 				continue

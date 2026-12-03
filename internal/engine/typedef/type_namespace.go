@@ -129,9 +129,8 @@ func stageRangeIdentity(h StageHost, old *catalog.Type, destination ids.ObjectAd
 			return err
 		}
 	}
-	for _, d := range view.Descriptors() {
-		p, ok := d.(*catalog.Procedure)
-		if !ok || p.RangeConstructor == nil {
+	for _, p := range catalog.OfKind[*catalog.Procedure](view.Descriptors()) {
+		if p.RangeConstructor == nil {
 			continue
 		}
 		var typ *sqltype.Descriptor

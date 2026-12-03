@@ -76,8 +76,8 @@ func publishExtensionStage(e *core.Engine, scope *core.StatementScope, stage *co
 // Engine.Mu is held on entry and on every return.
 func captureExtensionDictionaryLocked(e *core.Engine, stage *core.CatalogStage) (*catalog.TSDictionary, error) {
 	var dictionary *catalog.TSDictionary
-	for address, definition := range stage.Descriptors() {
-		if d, ok := definition.(*catalog.TSDictionary); ok && d.Implementation == extension.StockUnaccent && stage.Base.Get(address) == nil {
+	for address, d := range catalog.OfKind[*catalog.TSDictionary](stage.Descriptors()) {
+		if d.Implementation == extension.StockUnaccent && stage.Base.Get(address) == nil {
 			if dictionary != nil {
 				return nil, fmt.Errorf("stuntgres: multiple new unaccent script dictionaries")
 			}
@@ -107,13 +107,11 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 	if err := capture.FenceNames(nil); err != nil {
 		return nil, err
 	}
-	for a, d := range stage.Descriptors() {
-		if _, extension := d.(*catalog.Extension); extension {
-			if old, exists := stage.Base.Extension(a); exists {
-				for _, member := range old.Members {
-					if err := capture.ObserveBase(member); err != nil {
-						return nil, err
-					}
+	for a := range catalog.OfKind[*catalog.Extension](stage.Descriptors()) {
+		if old, exists := stage.Base.Extension(a); exists {
+			for _, member := range old.Members {
+				if err := capture.ObserveBase(member); err != nil {
+					return nil, err
 				}
 			}
 		}

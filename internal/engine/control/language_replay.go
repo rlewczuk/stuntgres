@@ -18,11 +18,9 @@ func (s *dumpScript) prepareLanguageReplay() error {
 	s.providers.languageReplayNames = make(map[ids.ObjectAddress]string)
 	reserved := map[string]bool{"internal": true, "c": true, "sql": true, "plpgsql": true}
 	var languages []*catalog.Language
-	for _, descriptor := range s.Catalog.Descriptors() {
-		if d, ok := descriptor.(*catalog.Language); ok {
-			languages = append(languages, d)
-			reserved[d.Name()] = true
-		}
+	for _, d := range catalog.OfKind[*catalog.Language](s.Catalog.Descriptors()) {
+		languages = append(languages, d)
+		reserved[d.Name()] = true
 	}
 	slices.SortFunc(languages, func(a, b *catalog.Language) int {
 		return strings.Compare(a.Name(), b.Name())

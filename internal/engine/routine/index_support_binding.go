@@ -622,10 +622,8 @@ func bindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 			}
 			return sqltype.ExclusionOperator{}, exclusionNonmember(exclusionOperatorSignature(view, selected, t), class.Family)
 		}
-		for _, descriptor := range view.Descriptors() {
-			row, ok := descriptor.(*catalog.OperatorFamilyOperator)
-			if !ok ||
-				row.Family != fact.Family ||
+		for _, row := range catalog.OfKind[*catalog.OperatorFamilyOperator](view.Descriptors()) {
+			if row.Family != fact.Family ||
 				row.Method != fact.Method ||
 				row.Left != selected.Left ||
 				row.Right != selected.Right ||

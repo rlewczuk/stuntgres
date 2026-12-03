@@ -65,9 +65,8 @@ func PhysicalOrdinaryNotNull(table *catalog.Relation) map[int32]bool {
 // neither this helper nor the certificate allocates a constraint or index.
 func RemapPhysicalNotNull(view catalog.Read, previous map[ids.ObjectAddress]catalog.Descriptor) error {
 	next := view.State()
-	for address, descriptor := range next.Descriptors() {
-		tbl, ok := descriptor.(*catalog.Relation)
-		if !ok || len(tbl.Constraints.PhysicalNotNull) == 0 {
+	for address, tbl := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+		if len(tbl.Constraints.PhysicalNotNull) == 0 {
 			continue
 		}
 		namespace, ok := next.Namespace(tbl.Namespace())

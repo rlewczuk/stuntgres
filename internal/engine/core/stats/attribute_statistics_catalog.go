@@ -16,11 +16,7 @@ import (
 // The catalog runtime calls it under its capture lock with the engine's store.
 func VisitAttributes[A CatalogAuthority](ctx context.Context, auth A, store *storage.Store, source *catalog.Relation, visit func([]sqltype.Value) error) error {
 	view := auth.Access()
-	for _, raw := range view.Catalog.Descriptors() {
-		relation, ok := raw.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
 		active, err := access.RowSecurityApplies(view.Roles, relation, view.State.CurrentUser)
 		if err != nil {
 			return err

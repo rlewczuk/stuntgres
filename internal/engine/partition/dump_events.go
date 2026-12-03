@@ -19,9 +19,8 @@ import (
 // roots also stay absent while ATTACH could consume the wrong physical backing.
 func dumpLateIndexTables(view catalog.Read) map[ids.ObjectAddress]bool {
 	late := make(map[ids.ObjectAddress]bool)
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Constraint != nil {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.Constraint != nil {
 			continue
 		}
 		table := view.MustRelation(idx.SQLIndex.Parent)
@@ -148,9 +147,8 @@ func DumpEvents(
 			}
 			// Actual replay OIDs follow these declarations, not source OIDs:
 			// each parent consumes its captured backing before detached rivals.
-			for _, descriptor := range view.Descriptors() {
-				candidate, ok := descriptor.(*catalog.Relation)
-				if !ok || !dumpOrdinaryIndexReplay(candidate) || candidate.SQLIndex.Parent != child.Address() ||
+			for _, candidate := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+				if !dumpOrdinaryIndexReplay(candidate) || candidate.SQLIndex.Parent != child.Address() ||
 					!candidate.SQLIndex.Ready || !candidate.SQLIndex.Live || autoBackings[candidate.Address().ObjectID] {
 					continue
 				}
@@ -645,9 +643,8 @@ func DumpEvents(
 		graph.Add(dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion}, dump.Event{OID: indexOID})
 	}
 	explicitAttachments := make(map[ids.OID]bool)
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) {
 			continue
 		}
 		parent := view.MustRelation(idx.SQLIndex.PartitionParent)

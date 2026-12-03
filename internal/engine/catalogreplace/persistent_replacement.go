@@ -29,15 +29,13 @@ func DatabaseTemplateCatalog(view catalog.Read, retainTemporary bool) (catalog.R
 }
 
 func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExtension bool) (catalog.Read, error) {
-	for _, descriptor := range view.Descriptors() {
-		if extension, ok := descriptor.(*catalog.Extension); ok {
-			namespace, ok := view.Namespace(extension.TargetNamespace)
-			if !ok {
-				return catalog.Read{}, fmt.Errorf("stuntgres: extension namespace is missing")
-			}
-			if rejectTemporaryExtension && namespace.Temporary != (ids.SessionToken{}) {
-				return catalog.Read{}, fmt.Errorf("stuntgres: temporary extension installation is not portable")
-			}
+	for _, extension := range catalog.OfKind[*catalog.Extension](view.Descriptors()) {
+		namespace, ok := view.Namespace(extension.TargetNamespace)
+		if !ok {
+			return catalog.Read{}, fmt.Errorf("stuntgres: extension namespace is missing")
+		}
+		if rejectTemporaryExtension && namespace.Temporary != (ids.SessionToken{}) {
+			return catalog.Read{}, fmt.Errorf("stuntgres: temporary extension installation is not portable")
 		}
 	}
 	next := catalog.CloneState(view.State())

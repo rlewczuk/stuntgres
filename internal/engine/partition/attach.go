@@ -93,11 +93,7 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 		}
 	}
 	// Existing FK execution boundaries precede publication.
-	for _, descriptor := range view.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, foreign := range table.Constraints.ForeignKeys {
 			if table.Address() == child.Address() || foreign.Target == child.Address() {
 				return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")

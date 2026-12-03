@@ -54,9 +54,8 @@ func captureIndexLayouts(
 // Preserve exact committed descriptor predecessors while empty roots are built
 // unlocked; the normal catalog preflight owns the publication veto.
 func (e *Engine) fenceEmptyIndexStorageLocked(snapshot *catalog.State, changes *session.Journal, address ids.ObjectAddress) {
-	for _, descriptor := range snapshot.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != address {
+	for _, index := range catalog.OfKind[*catalog.Relation](snapshot.Descriptors()) {
+		if index.SQLIndex == nil || index.SQLIndex.Parent != address {
 			continue
 		}
 		if _, captured := changes.Originals[index.Address()]; !captured {

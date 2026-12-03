@@ -133,11 +133,7 @@ func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement pa
 			err = fmt.Errorf("stuntgres: incompatible host pair absence generation")
 			break
 		}
-		for _, descriptor := range read.Descriptors() {
-			procedure, ok := descriptor.(*catalog.Procedure)
-			if !ok {
-				continue
-			}
+		for _, procedure := range catalog.OfKind[*catalog.Procedure](read.Descriptors()) {
 			found, complete := catalog.ProcedureDefinitionDependsOn(read, read, procedure, pair.Address())
 			if found {
 				err = fmt.Errorf("stuntgres: host pair absence follows a dependent declaration")

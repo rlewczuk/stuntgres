@@ -385,9 +385,8 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 			next.SetDescriptor(d.Address(), &replacement)
 		}
 	}
-	for address, descriptor := range next.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || !d.HasTriggers() {
+	for address, d := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+		if !d.HasTriggers() {
 			continue
 		}
 		var triggers []stored.Trigger
@@ -413,9 +412,8 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 			next.SetDescriptor(address, &copy)
 		}
 	}
-	for _, descriptor := range next.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok || len(table.Constraints.Unique) == 0 && len(table.Constraints.Exclusion) == 0 {
+	for _, table := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+		if len(table.Constraints.Unique) == 0 && len(table.Constraints.Exclusion) == 0 {
 			continue
 		}
 		var changed *catalog.Relation
@@ -450,9 +448,8 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 		}
 	}
 	if len(constraintMapping) != 0 {
-		for address, descriptor := range next.Descriptors() {
-			parent, ok := descriptor.(*catalog.Relation)
-			if !ok || len(stored.RulesOf(parent)) == 0 {
+		for address, parent := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+			if len(stored.RulesOf(parent)) == 0 {
 				continue
 			}
 			if namespace, ok := next.Namespace(parent.Namespace()); ok && namespace.Temporary != (ids.SessionToken{}) {

@@ -43,8 +43,8 @@ func ConstraintParent(view catalog.Read, address ids.ObjectAddress) *catalog.Rel
 	if address.ClassID != 2606 || address.ObjectID == 0 || address.SubID != 0 {
 		return nil
 	}
-	for _, descriptor := range view.Descriptors() {
-		if parent, ok := descriptor.(*catalog.Relation); ok && constraintName(parent, address) != "" {
+	for _, parent := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if constraintName(parent, address) != "" {
 			return parent
 		}
 	}

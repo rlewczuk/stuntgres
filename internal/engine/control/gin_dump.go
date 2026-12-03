@@ -9,9 +9,8 @@ import (
 )
 
 func (c *dumpCollection) captureGin(ctx context.Context) error {
-	for _, descriptor := range c.OriginalCatalog.Descriptors() {
-		target, ok := descriptor.(*catalog.Relation)
-		if !ok || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
+	for _, target := range catalog.OfKind[*catalog.Relation](c.OriginalCatalog.Descriptors()) {
+		if target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
 			continue
 		}
 		record, err := index.CaptureGinSplit(

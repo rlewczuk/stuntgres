@@ -35,9 +35,8 @@ type truncateReferencer struct{ Relation, Parent *catalog.Relation }
 // FK definitions alone decide closure, including empty referencing tables.
 func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) []truncateReferencer {
 	var result []truncateReferencer
-	for address, descriptor := range view.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || selected[address] != 0 {
+	for address, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if selected[address] != 0 {
 			continue
 		}
 		for _, fk := range d.Constraints.ForeignKeys {

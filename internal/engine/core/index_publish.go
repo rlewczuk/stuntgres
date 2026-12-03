@@ -176,10 +176,8 @@ func (s *StatementScope) captureIndexExpressionInputLocked(changes *session.Jour
 		}
 		programmeAuth.Recapture(view)
 	}
-	for _, descriptor := range view.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok ||
-			index.SQLIndex == nil ||
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if index.SQLIndex == nil ||
 			!index.SQLIndex.Ready ||
 			!index.SQLIndex.Live ||
 			!index.SQLIndex.HasRuntimeDomainConversion() ||

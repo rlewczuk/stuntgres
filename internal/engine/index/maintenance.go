@@ -91,9 +91,8 @@ func ValidateMaintenance(st Stage, base catalog.Read, current *catalog.State, re
 	}
 	for parent, count := range st.Sets {
 		actual := 0
-		for address, descriptor := range current.Descriptors() {
-			d, ok := descriptor.(*catalog.Relation)
-			if !ok || d.SQLIndex == nil || d.SQLIndex.Parent != parent {
+		for address, d := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+			if d.SQLIndex == nil || d.SQLIndex.Parent != parent {
 				continue
 			}
 			// Replacement observes the existing complete index set; it does

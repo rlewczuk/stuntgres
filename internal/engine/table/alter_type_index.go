@@ -37,9 +37,8 @@ func CaptureAlterTypeIndexes(
 		return nil, nil
 	}
 	var queue []AlterTypeIndex
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != original.Address() {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.Parent != original.Address() {
 			continue
 		}
 		pending := AlterTypeIndex{Index: idx}

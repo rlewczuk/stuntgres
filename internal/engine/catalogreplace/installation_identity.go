@@ -22,9 +22,8 @@ func CompatibleInstallationIdentities(current, imported catalog.Read) (map[ids.O
 		}
 		fixed[source] = target
 	}
-	for _, descriptor := range imported.Descriptors() {
-		source, ok := descriptor.(*catalog.Extension)
-		if !ok || !source.Installation.Valid() {
+	for _, source := range catalog.OfKind[*catalog.Extension](imported.Descriptors()) {
+		if !source.Installation.Valid() {
 			continue
 		}
 		native := false

@@ -33,8 +33,8 @@ func (p PublishCandidate) CandidateRelations(committed map[ids.ObjectAddress]*Re
 	for a := range staged.Removals() {
 		delete(relations, a)
 	}
-	for a, d := range staged.Descriptors() {
-		if relation, ok := d.(*catalog.Relation); ok && relation.RelationKind.Stored() && relations[a] == nil {
+	for a, relation := range catalog.OfKind[*catalog.Relation](staged.Descriptors()) {
+		if relation.RelationKind.Stored() && relations[a] == nil {
 			if initial := p.Initial[a]; initial != nil {
 				relations[a] = initial
 			} else {

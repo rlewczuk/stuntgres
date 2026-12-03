@@ -14,9 +14,8 @@ import (
 // generator scalars must not be shared.
 func CopyGenerators(view catalog.Read, generators map[ids.ObjectAddress]*storage.SequenceGenerator) (map[ids.ObjectAddress]*storage.SequenceGenerator, error) {
 	result := make(map[ids.ObjectAddress]*storage.SequenceGenerator)
-	for a, d := range view.Descriptors() {
-		r, ok := d.(*catalog.Relation)
-		if !ok || r.RelationKind != catalog.SequenceRelation {
+	for a, r := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if r.RelationKind != catalog.SequenceRelation {
 			continue
 		}
 		g := generators[a]

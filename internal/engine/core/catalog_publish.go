@@ -473,8 +473,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 				}
 				e.Visibility.AdvanceCommitSeqLocked()
 			}
-			for address, descriptor := range s.Descriptors() {
-				if relation, ok := descriptor.(*catalog.Relation); ok && relation.RelationKind.Stored() {
+			for address, relation := range catalog.OfKind[*catalog.Relation](s.Descriptors()) {
+				if relation.RelationKind.Stored() {
 					e.Visibility.InitializeMaintenanceLocked(relations[address])
 				}
 			}

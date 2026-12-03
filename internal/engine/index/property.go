@@ -53,11 +53,7 @@ func ColumnCapability(view catalog.Read, index *catalog.IndexDefinition, ordinal
 			}
 			_, distance := view.FamilySupport(family, input, input, 8)
 			if distance || index.Method == catalog.SpgistMethod {
-				for _, descriptor := range view.Descriptors() {
-					member, ok := descriptor.(*catalog.OperatorFamilyOperator)
-					if !ok {
-						continue
-					}
+				for _, member := range catalog.OfKind[*catalog.OperatorFamilyOperator](view.Descriptors()) {
 					inputMember := member.Left == input || index.Method == catalog.SpgistMethod && member.Right == input
 					if member.Family == family && inputMember && member.Method == ids.OID(class.MethodOID()) && member.Purpose == 'o' && member.SortFamily != 0 {
 						operator, exists := view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: member.Operator})

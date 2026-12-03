@@ -172,9 +172,8 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 				return false, invalidComparisonContext()
 			}
 			authenticated := false
-			for _, descriptor := range current.Descriptors() {
-				operator, ok := descriptor.(*catalog.Operator)
-				if !ok || operator.Namespace() != ns.Address() {
+			for _, operator := range catalog.OfKind[*catalog.Operator](current.Descriptors()) {
+				if operator.Namespace() != ns.Address() {
 					continue
 				}
 				procedure, ok := current.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})

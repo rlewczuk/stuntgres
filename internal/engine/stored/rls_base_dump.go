@@ -14,9 +14,8 @@ import (
 // insert exported data. Disabled+forced is a distinct nondefault state.
 func RowSecurityDumpGroups(ctx context.Context, view catalog.Read, roles authorization.Read) ([]dump.Group, error) {
 	var groups []dump.Group
-	for _, descriptor := range view.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || !d.Security.RLSEnabled && !d.Security.RLSForced {
+	for _, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if !d.Security.RLSEnabled && !d.Security.RLSForced {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

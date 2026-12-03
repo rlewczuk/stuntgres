@@ -14,9 +14,8 @@ const TemporaryTypedReplacementError = "stuntgres: catalog replacement with live
 // replacement cannot retarget the attachment by name or OID. The caller holds
 // Engine.mu, at the preallocation and final TEMP-retention admission points.
 func CheckTemporaryTypedReplacementLocked(state *catalog.State) error {
-	for _, descriptor := range state.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok || table.OfType == (ids.ObjectAddress{}) {
+	for _, table := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+		if table.OfType == (ids.ObjectAddress{}) {
 			continue
 		}
 		namespace := state.MustNamespace(table.Namespace())

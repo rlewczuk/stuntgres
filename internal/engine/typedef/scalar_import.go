@@ -15,26 +15,24 @@ import (
 // engine's enum member allocator; the caller holds Engine.mu for the whole
 // call.
 func ImportScalarTypesLocked(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, allocateEnumMember func() (int64, error)) error {
-	for address, descriptor := range next.Descriptors() {
-		d, ok := descriptor.(*catalog.Type)
-		if !ok ||
-			!d.SQLType.IsEnum() &&
-				!d.SQLType.IsHstore() &&
-				!d.SQLType.IsSeg() &&
-				!d.SQLType.IsQueryInt() &&
-				!d.SQLType.IsIntbigGkey() &&
-				!d.SQLType.IsGiSTStorageKey() &&
-				(!d.SQLType.IsLquery() && !d.SQLType.IsLtree() && !d.SQLType.IsLtxtquery()) &&
-				!d.SQLType.IsCube() &&
-				!d.SQLType.IsCitext() &&
-				!d.SQLType.IsEan13() &&
-				!d.SQLType.IsIsbn() &&
-				!d.SQLType.IsIsbn13() &&
-				!d.SQLType.IsIsmn() &&
-				!d.SQLType.IsIsmn13() &&
-				!d.SQLType.IsIssn() &&
-				!d.SQLType.IsIssn13() &&
-				!d.SQLType.IsUpc() {
+	for address, d := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+		if !d.SQLType.IsEnum() &&
+			!d.SQLType.IsHstore() &&
+			!d.SQLType.IsSeg() &&
+			!d.SQLType.IsQueryInt() &&
+			!d.SQLType.IsIntbigGkey() &&
+			!d.SQLType.IsGiSTStorageKey() &&
+			(!d.SQLType.IsLquery() && !d.SQLType.IsLtree() && !d.SQLType.IsLtxtquery()) &&
+			!d.SQLType.IsCube() &&
+			!d.SQLType.IsCitext() &&
+			!d.SQLType.IsEan13() &&
+			!d.SQLType.IsIsbn() &&
+			!d.SQLType.IsIsbn13() &&
+			!d.SQLType.IsIsmn() &&
+			!d.SQLType.IsIsmn13() &&
+			!d.SQLType.IsIssn() &&
+			!d.SQLType.IsIssn13() &&
+			!d.SQLType.IsUpc() {
 			continue
 		}
 		source := d.SQLType

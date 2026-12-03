@@ -28,8 +28,8 @@ func validateAlterSequenceOriginalsLocked(e *core.Engine, stage *core.CatalogSta
 		}
 		return e.Catalog.State.Get(address) == original
 	}
-	for address, descriptor := range stage.Descriptors() {
-		if sequence, ok := descriptor.(*catalog.Relation); ok && sequence.RelationKind == catalog.SequenceRelation && !unchanged(address) {
+	for address, sequence := range catalog.OfKind[*catalog.Relation](stage.Descriptors()) {
+		if sequence.RelationKind == catalog.SequenceRelation && !unchanged(address) {
 			return catalog.Conflict{}
 		}
 	}

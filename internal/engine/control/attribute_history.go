@@ -40,11 +40,9 @@ func (s *dumpScript) prepareAttributeHistory() error {
 	s.attributes.history = h
 	relations := make([]*catalog.Relation, 0, len(s.Tables)+len(s.ForeignTables))
 	usedNames := make(map[string]bool)
-	for _, d := range s.OriginalCatalog.Descriptors() {
-		if r, ok := d.(*catalog.Relation); ok {
-			for _, c := range r.Columns {
-				usedNames[c.Name] = true
-			}
+	for _, r := range catalog.OfKind[*catalog.Relation](s.OriginalCatalog.Descriptors()) {
+		for _, c := range r.Columns {
+			usedNames[c.Name] = true
 		}
 	}
 	for i := range s.Tables {

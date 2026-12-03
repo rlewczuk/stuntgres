@@ -24,9 +24,8 @@ func ValidatePrivateExpressions(
 	staged map[ids.ObjectAddress][]storage.RowVersion,
 	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
 ) error {
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
 			continue
 		}
 		rows := staged[idx.SQLIndex.Parent]

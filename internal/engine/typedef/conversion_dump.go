@@ -31,8 +31,8 @@ func ConversionDumpStatements(
 		source, destination int
 	}
 	occupiedPairs := make(map[pair]bool)
-	for _, descriptor := range view.Descriptors() {
-		if d, ok := descriptor.(*catalog.Conversion); ok && d.Seeded() && d.DefaultConversion {
+	for _, d := range catalog.OfKind[*catalog.Conversion](view.Descriptors()) {
+		if d.Seeded() && d.DefaultConversion {
 			occupiedPairs[pair{d.Namespace(), d.Source, d.Destination}] = true
 		}
 	}

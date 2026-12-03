@@ -92,9 +92,8 @@ func RebindRoutineDefinitions(state *catalog.State, remap *catalog.RoutineRemap)
 	// All declaration/type handles must be stable before mapping cross-routine
 	// captures. These descriptor copies are private to this replacement state;
 	// attaching payloads in place preserves the already-remapped call handles.
-	for _, descriptor := range state.Descriptors() {
-		d, ok := descriptor.(*catalog.Procedure)
-		if !ok || d.RoutineDefinition() == nil {
+	for _, d := range catalog.OfKind[*catalog.Procedure](state.Descriptors()) {
+		if d.RoutineDefinition() == nil {
 			continue
 		}
 		if d.SQLDefaults != nil {

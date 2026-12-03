@@ -66,9 +66,8 @@ func RemapInheritance(
 // each parent's captured identity, never a global old-OID map (TEMP and imported
 // constraints can have the same old number).
 func RemapInheritanceConstraintOrigins(next *catalog.State, previous map[ids.ObjectAddress]catalog.Descriptor) error {
-	for address, descriptor := range next.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok || table.Inheritance == nil && !hasPartitionConstraintOrigins(table) {
+	for address, table := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+		if table.Inheritance == nil && !hasPartitionConstraintOrigins(table) {
 			continue
 		}
 		if namespace, ok := next.Namespace(table.Namespace()); ok && namespace.Temporary != (ids.SessionToken{}) {

@@ -57,11 +57,7 @@ func RefreshStoredScalarRoutine(
 	}
 	op := scalarRoutineRefresh{source: source, target: target, before: before, after: after, xml2Configuration: xml2Configuration}
 	var changed []catalog.Descriptor
-	for _, descriptor := range source.State().Descriptors() {
-		relation, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](source.State().Descriptors()) {
 		next, err := op.relation(relation)
 		if err != nil {
 			return nil, err

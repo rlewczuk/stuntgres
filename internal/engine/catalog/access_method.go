@@ -81,8 +81,8 @@ func (r Read) LookupAccessMethod(name string) (*AccessMethod, bool) {
 }
 func (r Read) AccessMethods() iter.Seq[*AccessMethod] {
 	return func(yield func(*AccessMethod) bool) {
-		for _, d := range r.Descriptors() {
-			if m, ok := d.(*AccessMethod); ok && !yield(m) {
+		for _, m := range OfKind[*AccessMethod](r.Descriptors()) {
+			if !yield(m) {
 				return
 			}
 		}

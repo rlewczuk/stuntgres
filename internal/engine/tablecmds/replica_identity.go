@@ -33,9 +33,8 @@ func stageReplicaIdentity(e *core.Engine, stage *core.CatalogStage, old *catalog
 	}
 	next := *old
 	next.ReplicaIdentity = action.ReplicaIdentity
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != old.Address() {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.Parent != old.Address() {
 			continue
 		}
 		flag := idx.Address() == selected

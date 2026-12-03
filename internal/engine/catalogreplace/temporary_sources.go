@@ -22,9 +22,8 @@ const TemporaryInheritanceReplacementError = "stuntgres: catalog replacement wit
 // substitute that source. The root runs it at preallocation and at final
 // replacement admission, together with the typed-table check.
 func CheckTemporaryRelationSourcesLocked(current *catalog.State) error {
-	for _, descriptor := range current.Descriptors() {
-		table, ok := descriptor.(*catalog.Relation)
-		if !ok || table.Inheritance == nil {
+	for _, table := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+		if table.Inheritance == nil {
 			continue
 		}
 		namespace := current.MustNamespace(table.Namespace())
@@ -50,9 +49,8 @@ func CheckTemporaryRelationSourcesLocked(current *catalog.State) error {
 // unless the provider is a pinned builtin or a registered base catalog table
 // reinstalled in the candidate.
 func CheckTemporaryRuleSourcesLocked(current, candidate catalog.Read) error {
-	for _, descriptor := range current.State().Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || len(stored.RulesOf(d)) == 0 && !d.HasTriggers() {
+	for _, d := range catalog.OfKind[*catalog.Relation](current.State().Descriptors()) {
+		if len(stored.RulesOf(d)) == 0 && !d.HasTriggers() {
 			continue
 		}
 		ns, ok := current.State().Namespace(d.Namespace())

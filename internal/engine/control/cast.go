@@ -16,9 +16,8 @@ func collectCastDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, 
 	return (catalog.CastProvider{}).Validate(c.Catalog, d)
 }
 func (s *dumpScript) castEvents() error {
-	for _, descriptor := range s.Catalog.Descriptors() {
-		d, ok := descriptor.(*catalog.Cast)
-		if !ok || d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
+	for _, d := range catalog.OfKind[*catalog.Cast](s.Catalog.Descriptors()) {
+		if d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
 			continue
 		}
 		event := dump.Event{OID: d.OID}
@@ -36,9 +35,8 @@ func (s *dumpScript) castEvents() error {
 	return nil
 }
 func (s *dumpScript) castDeclarations() error {
-	for _, descriptor := range s.Catalog.Descriptors() {
-		d, ok := descriptor.(*catalog.Cast)
-		if !ok || d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
+	for _, d := range catalog.OfKind[*catalog.Cast](s.Catalog.Descriptors()) {
+		if d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
 			continue
 		}
 		statement, err := castDumpStatement(s.Catalog, d)

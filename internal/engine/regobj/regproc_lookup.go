@@ -68,8 +68,8 @@ func SelectRoutine(view catalog.Read, path analyze.NamespaceSelection, name stri
 		if path.Qualified == (ids.ObjectAddress{}) && !routineNamespaceVisible(view, namespace) {
 			continue
 		}
-		for _, d := range view.Descriptors() {
-			if p, ok := d.(*catalog.Procedure); ok && p.Namespace() == namespace {
+		for _, p := range catalog.OfKind[*catalog.Procedure](view.Descriptors()) {
+			if p.Namespace() == namespace {
 				if p.Name() == name && accept(catalog.RoutineIdentity{p.Address().ObjectID, p.Namespace().ObjectID, p.Name(), p.Signature}) {
 					return selected, count
 				}

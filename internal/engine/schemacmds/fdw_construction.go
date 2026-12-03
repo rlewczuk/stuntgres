@@ -14,8 +14,8 @@ import (
 func finishForeignTableCreation(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, jobs []fdw.Validation) (ids.ObjectRef, error) {
 	var address ids.ObjectAddress
 	var creation *catalog.Relation
-	for a, d := range stage.Descriptors() {
-		if relation, ok := d.(*catalog.Relation); ok && relation.RelationKind == catalog.ForeignRelation && stage.Base.Get(a) == nil {
+	for a, relation := range catalog.OfKind[*catalog.Relation](stage.Descriptors()) {
+		if relation.RelationKind == catalog.ForeignRelation && stage.Base.Get(a) == nil {
 			if address != (ids.ObjectAddress{}) {
 				return ids.ObjectRef{}, fmt.Errorf("stuntgres: multiple foreign creations in one stage")
 			}

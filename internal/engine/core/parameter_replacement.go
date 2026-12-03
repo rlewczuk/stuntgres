@@ -11,11 +11,9 @@ import (
 func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDReservation) error {
 	floor := oids.Next
 	hasParameters := false
-	for _, descriptor := range next.Descriptors() {
-		if _, ok := descriptor.(*catalog.Parameter); ok {
-			hasParameters = true
-			break
-		}
+	for range catalog.OfKind[*catalog.Parameter](next.Descriptors()) {
+		hasParameters = true
+		break
 	}
 	if !hasParameters {
 		return nil
@@ -38,11 +36,7 @@ func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDRe
 			}
 		}
 	}
-	for _, descriptor := range next.Descriptors() {
-		parameter, ok := descriptor.(*catalog.Parameter)
-		if !ok {
-			continue
-		}
+	for _, parameter := range catalog.OfKind[*catalog.Parameter](next.Descriptors()) {
 		oid, err := catalog.DatabaseOIDLocked(floor, &e.Catalog, e.Cluster.Catalogs)
 		if err != nil {
 			return err

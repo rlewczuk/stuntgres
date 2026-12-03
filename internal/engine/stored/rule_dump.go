@@ -695,9 +695,8 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 
 func RuleDumpGroups(ctx context.Context, view catalog.Read, roles authorization.Read) ([]dump.Group, error) {
 	var groups []dump.Group
-	for _, descriptor := range view.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || len(RulesOf(d)) == 0 {
+	for _, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if len(RulesOf(d)) == 0 {
 			continue
 		}
 		ns := view.MustNamespace(d.Namespace())

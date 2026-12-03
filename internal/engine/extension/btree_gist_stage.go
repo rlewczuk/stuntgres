@@ -171,8 +171,8 @@ func stageBtreeGiSTClass(stage Stage, e *catalog.Extension, owner authorization.
 		// Like CREATE OPERATOR CLASS without FAMILY, keep the existing family's
 		// ownership and membership. Only the new declarations belong to us.
 		existingOperators = make(map[operatorIdentity]bool)
-		for _, d := range view.Descriptors() {
-			if m, ok := d.(*catalog.OperatorFamilyOperator); ok && m.Family == familyAddress.ObjectID && m.Left == spec.input && m.Right == spec.input {
+		for _, m := range catalog.OfKind[*catalog.OperatorFamilyOperator](view.Descriptors()) {
+			if m.Family == familyAddress.ObjectID && m.Left == spec.input && m.Right == spec.input {
 				existingOperators[operatorIdentity{m.Operator, m.Purpose}] = true
 			}
 		}

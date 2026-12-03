@@ -47,26 +47,24 @@ func PrepareOwnedCleanup(
 			plan.addsDeletionRoot = true
 		}
 	}
-	for _, descriptor := range plan.source.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			if relation.RelationKind == catalog.SequenceRelation &&
-				relation.Sequence != nil &&
-				relation.Sequence.Owned != (ids.ObjectAddress{}) &&
-				sources[relation.Owner] {
-				plan.addsDeletionRoot = true
+	for _, relation := range catalog.OfKind[*catalog.Relation](plan.source.Descriptors()) {
+		if relation.RelationKind == catalog.SequenceRelation &&
+			relation.Sequence != nil &&
+			relation.Sequence.Owned != (ids.ObjectAddress{}) &&
+			sources[relation.Owner] {
+			plan.addsDeletionRoot = true
+		}
+		for _, policy := range relation.Security.Policies {
+			selected := len(policy.Roles) > 0
+			for _, role := range policy.Roles {
+				if role.Public || !sources[role.Ref] {
+					selected = false
+					break
+				}
 			}
-			for _, policy := range relation.Security.Policies {
-				selected := len(policy.Roles) > 0
-				for _, role := range policy.Roles {
-					if role.Public || !sources[role.Ref] {
-						selected = false
-						break
-					}
-				}
-				if selected {
-					plan.addsDeletionRoot = true
-					plan.deletionRoots = append(plan.deletionRoots, ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID})
-				}
+			if selected {
+				plan.addsDeletionRoot = true
+				plan.deletionRoots = append(plan.deletionRoots, ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID})
 			}
 		}
 	}

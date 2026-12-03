@@ -172,9 +172,8 @@ func emitDumpTypeStatements(_ context.Context, s *dumpScript, w *dumpWriter) err
 // Replay options separately so canonical CREATE stays within its own capability.
 func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var indexes []*catalog.Relation
-	for _, descriptor := range s.OriginalCatalog.Descriptors() {
-		r, ok := descriptor.(*catalog.Relation)
-		if !ok || r.SQLIndex == nil || len(r.StorageOptions.Base) == 0 {
+	for _, r := range catalog.OfKind[*catalog.Relation](s.OriginalCatalog.Descriptors()) {
+		if r.SQLIndex == nil || len(r.StorageOptions.Base) == 0 {
 			continue
 		}
 		ns, ok := s.OriginalCatalog.Namespace(r.Namespace())

@@ -22,11 +22,7 @@ import (
 func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Read, alloc ddl.Allocator, replacement TriggerReplacement) error {
 	read := stageRead()
 	relevant := false
-	for address, descriptor := range c.Descriptors() {
-		relation, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for address, relation := range catalog.OfKind[*catalog.Relation](c.Descriptors()) {
 		old, _ := c.Base.Relation(address)
 		if relation.HasTriggers() || old != nil && old.HasTriggers() {
 			relevant = true
@@ -253,11 +249,9 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 		visited[address] = true
 		return nil
 	}
-	for _, descriptor := range read.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			if err := sync(relation); err != nil {
-				return err
-			}
+	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
+		if err := sync(relation); err != nil {
+			return err
 		}
 	}
 	return nil

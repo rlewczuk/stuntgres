@@ -102,9 +102,8 @@ func ReownInstalledDomainChecks(
 	remap *catalog.RoutineRemap,
 ) error {
 	var procedure catalog.ProcedureRemapper
-	for address, descriptor := range next.Descriptors() {
-		d, ok := descriptor.(*catalog.Type)
-		if !ok || !installedDomainCheckRecipes(d) {
+	for address, d := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+		if !installedDomainCheckRecipes(d) {
 			continue
 		}
 		// External callers bootstrap before declaration rebinding, then enter

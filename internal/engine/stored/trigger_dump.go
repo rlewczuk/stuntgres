@@ -28,9 +28,8 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 	if err != nil {
 		return nil, err
 	}
-	for _, descriptor := range read.Descriptors() {
-		relation, ok := descriptor.(*catalog.Relation)
-		if !ok || !relation.HasTriggers() {
+	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
+		if !relation.HasTriggers() {
 			continue
 		}
 		if read.MustNamespace(relation.Namespace()).Temporary != (ids.SessionToken{}) {

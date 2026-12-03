@@ -151,9 +151,8 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 		}
 	}
 	if previous != nil && previous.Host != d.Host {
-		for _, descriptor := range h.StageRead().Descriptors() {
-			procedure, ok := descriptor.(*catalog.Procedure)
-			if !ok || procedure.Host == nil {
+		for _, procedure := range catalog.OfKind[*catalog.Procedure](h.StageRead().Descriptors()) {
+			if procedure.Host == nil {
 				continue
 			}
 			found, complete := catalog.ProcedureDefinitionDependsOn(h.StageRead(), h.StageRead(), procedure, previous.Address())

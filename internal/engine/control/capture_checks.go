@@ -19,9 +19,8 @@ func CheckPortable(state *catalog.State) error {
 	}
 	var invalid *catalog.Relation
 	var invalidSchema string
-	for _, descriptor := range state.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil {
+	for _, index := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+		if index.SQLIndex == nil {
 			continue
 		}
 		namespace := state.MustNamespace(index.Namespace())

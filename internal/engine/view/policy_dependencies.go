@@ -19,10 +19,8 @@ func policyDepends(p catalog.PolicyDefinition, target ids.ObjectAddress) bool {
 
 func PolicyTypeChangeError(view catalog.Read, target ids.ObjectAddress) error {
 	var owners []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if d, ok := descriptor.(*catalog.Relation); ok {
-			owners = append(owners, d)
-		}
+	for _, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		owners = append(owners, d)
 	}
 	slices.SortFunc(owners, func(a, b *catalog.Relation) int {
 		if a.Address().ObjectID < b.Address().ObjectID {

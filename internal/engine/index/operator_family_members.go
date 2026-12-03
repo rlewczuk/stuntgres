@@ -374,8 +374,8 @@ func stageOperatorMembers(
 	var operatorMembers map[operatorIdentity]bool
 	if s.Action == parser.AlterOperatorFamilyActionAdd && len(operators) != 0 {
 		operatorMembers = make(map[operatorIdentity]bool)
-		for _, descriptor := range view.Descriptors() {
-			if member, ok := descriptor.(*catalog.OperatorFamilyOperator); ok && member.Family == family.Address().ObjectID {
+		for _, member := range catalog.OfKind[*catalog.OperatorFamilyOperator](view.Descriptors()) {
+			if member.Family == family.Address().ObjectID {
 				operatorMembers[operatorIdentity{member.Operator, member.Purpose}] = true
 			}
 		}

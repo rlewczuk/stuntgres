@@ -252,10 +252,8 @@ func completeReplayCaptureLocked(e *core.Engine, view catalog.Read, record *part
 
 func replayIndexesMatch(e *core.Engine, view catalog.Read, record *partition.ReplayTeardown) bool {
 	count := 0
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok ||
-			idx.SQLIndex == nil ||
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil ||
 			idx.SQLIndex.Parent != record.Target.Address &&
 				(record.Gap.Domain() == nil || idx.SQLIndex.Parent != record.Gap.Address) &&
 				(record.Kind != partition.ReplayPromotionGap || idx.SQLIndex.Parent != record.Peer.Address) {
@@ -322,11 +320,7 @@ func validateSeedParentLocked(e *core.Engine, view catalog.Read, target, peer *c
 			return false
 		}
 		// No remaining constraint or physical backing may cross the removed edge.
-		for _, descriptor := range view.Descriptors() {
-			rel, ok := descriptor.(*catalog.Relation)
-			if !ok {
-				continue
-			}
+		for _, rel := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 			if rel.SQLIndex != nil && rel.SQLIndex.PartitionParent == idx.Address() {
 				return false
 			}

@@ -45,10 +45,8 @@ func StatisticsUnitStage(t testing.TB, e *core.Engine, op *session.Operation, s 
 
 func StatisticsUnitDescriptor(t testing.TB, stage *core.CatalogStage) *catalog.Statistics {
 	t.Helper()
-	for _, d := range stage.Descriptors() {
-		if d, ok := d.(*catalog.Statistics); ok {
-			return d
-		}
+	for _, d := range catalog.OfKind[*catalog.Statistics](stage.Descriptors()) {
+		return d
 	}
 	t.Fatal("missing staged statistics")
 	return nil

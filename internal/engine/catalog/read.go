@@ -30,6 +30,18 @@ func descriptorAs[T Descriptor](s *State, a ids.ObjectAddress) (T, bool) {
 	return d, ok
 }
 
+// OfKind yields the entries of all whose descriptor is a T, in all's order.
+// It filters any descriptor iterator (a Read, a State, a Candidate or a stage).
+func OfKind[T Descriptor](all iter.Seq2[ids.ObjectAddress, Descriptor]) iter.Seq2[ids.ObjectAddress, T] {
+	return func(yield func(ids.ObjectAddress, T) bool) {
+		for a, d := range all {
+			if t, ok := d.(T); ok && !yield(a, t) {
+				return
+			}
+		}
+	}
+}
+
 // Get returns the descriptor at a, or nil when it is absent.
 func (s *State) Get(a ids.ObjectAddress) Descriptor {
 	d, _ := s.findDescriptor(a)

@@ -46,8 +46,8 @@ func (g *MaintenanceGrant) CollectPartitionIndexes(view access.View, stmt parser
 		return nil
 	}
 	indexes := make([]*catalog.Relation, 0, len(g.Indexes))
-	for _, descriptor := range view.Catalog.Descriptors() {
-		if index, ok := descriptor.(*catalog.Relation); ok && index.SQLIndex != nil {
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
+		if index.SQLIndex != nil {
 			indexes = append(indexes, index)
 		}
 	}

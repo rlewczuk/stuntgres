@@ -310,9 +310,8 @@ func CaptureInheritedForeignKey(
 	for i, column := range receipt.Referenced {
 		attributes[i] = column.Attribute
 	}
-	for address, descriptor := range view.Catalog.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
+	for address, index := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
+		if index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
 			continue
 		}
 		eligible, err := foreignKeyIndexEligible(target, index, attributes)
@@ -345,9 +344,8 @@ func (receipt *RestoredInheritedForeignKey) Unchanged(view catalog.Read) bool {
 		return false
 	}
 	seen := 0
-	for address, descriptor := range view.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
+	for address, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
 			continue
 		}
 		observed, exists := receipt.Providers[address]

@@ -81,9 +81,8 @@ func StageCreateConversionLocked(h ddl.Host, auth ddl.Authority, s *parser.Creat
 		return sqlstate.New("42710", fmt.Sprintf(`conversion "%s" already exists`, object))
 	}
 	if s.Default {
-		for _, descriptor := range h.StageRead().Descriptors() {
-			if d, ok := descriptor.(*catalog.Conversion); ok &&
-				d.Namespace() == namespace.Address &&
+		for _, d := range catalog.OfKind[*catalog.Conversion](h.StageRead().Descriptors()) {
+			if d.Namespace() == namespace.Address &&
 				d.Source == source &&
 				d.Destination == destination &&
 				d.DefaultConversion {

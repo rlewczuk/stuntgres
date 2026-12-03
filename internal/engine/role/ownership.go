@@ -92,11 +92,7 @@ func StageOwnership(stage OwnerStage, d catalog.Descriptor, target authorization
 			return err
 		}
 		if old.RelationKind == catalog.TableRelation || old.RelationKind == catalog.PartitionedRelation || old.RelationKind == catalog.MaterializedViewRelation {
-			for _, associated := range stage.BaseCatalog().Descriptors() {
-				r, ok := associated.(*catalog.Relation)
-				if !ok {
-					continue
-				}
+			for _, r := range catalog.OfKind[*catalog.Relation](stage.BaseCatalog().Descriptors()) {
 				linked := r.SQLIndex != nil && r.SQLIndex.Parent == old.Address()
 				if r.Sequence != nil {
 					parent := r.Sequence.Owned

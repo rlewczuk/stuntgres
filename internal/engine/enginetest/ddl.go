@@ -174,9 +174,8 @@ func AssertTemporaryNamespacePair(t testing.TB, e *core.Engine, token ids.Sessio
 	}
 	var toast ids.ObjectAddress
 	count := 0
-	for a, d := range e.Catalog.State.Descriptors() {
-		other, ok := d.(*catalog.Namespace)
-		if !ok || other.Temporary != token {
+	for a, other := range catalog.OfKind[*catalog.Namespace](e.Catalog.State.Descriptors()) {
+		if other.Temporary != token {
 			continue
 		}
 		count++

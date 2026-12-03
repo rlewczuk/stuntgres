@@ -16,11 +16,7 @@ import (
 // admitted changed route. They never recreate retired directional procedures.
 func (h DDLHost) MaterializeHostConversions() error {
 	var languages []ids.ObjectAddress
-	for address, descriptor := range h.CatalogStage.Descriptors() {
-		language, ok := descriptor.(*catalog.Language)
-		if !ok {
-			continue
-		}
+	for address, language := range catalog.OfKind[*catalog.Language](h.CatalogStage.Descriptors()) {
 		old, _ := h.CatalogStage.Base.Get(address).(*catalog.Language)
 		if old == nil || old.Host != language.Host {
 			languages = append(languages, address)
@@ -53,9 +49,8 @@ func hostMaterializationTypes(read catalog.Read, hstoreOnly bool) (map[hostrouti
 			}
 		}
 	}
-	for _, descriptor := range read.Descriptors() {
-		typ, ok := descriptor.(*catalog.Type)
-		if !ok || !typ.SQLType.IsHstore() {
+	for _, typ := range catalog.OfKind[*catalog.Type](read.Descriptors()) {
+		if !typ.SQLType.IsHstore() {
 			continue
 		}
 		// Installation provenance authenticates the type independently of its
@@ -87,9 +82,8 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 		}
 		return false
 	}
-	for _, descriptor := range read.Descriptors() {
-		pair, ok := descriptor.(*catalog.Transform)
-		if !ok || !selected(pair.Language) {
+	for _, pair := range catalog.OfKind[*catalog.Transform](read.Descriptors()) {
+		if !selected(pair.Language) {
 			continue
 		}
 		language, ok := read.Get(pair.Language).(*catalog.Language)
@@ -108,8 +102,8 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
 	for _, runtime := range e.Catalog.HostRuntimes {
 		var handler ids.ObjectAddress
-		for _, descriptor := range read.Descriptors() {
-			if p, ok := descriptor.(*catalog.Procedure); ok && p.HostHandler == runtime {
+		for _, p := range catalog.OfKind[*catalog.Procedure](read.Descriptors()) {
+			if p.HostHandler == runtime {
 				handler = p.Address()
 				break
 			}
@@ -132,9 +126,8 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 					continue
 				}
 				var existing *catalog.Procedure
-				for _, descriptor := range read.Descriptors() {
-					if p, ok := descriptor.(*catalog.Procedure); ok &&
-						p.HostConversion != nil &&
+				for _, p := range catalog.OfKind[*catalog.Procedure](read.Descriptors()) {
+					if p.HostConversion != nil &&
 						p.HostConversion.Token == token &&
 						p.HostConversion.Type == typ &&
 						p.HostConversion.From == direction.from {
@@ -206,9 +199,8 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 			if !definition.Bootstrap || from.ObjectID == 0 && to.ObjectID == 0 {
 				continue
 			}
-			for _, descriptor := range read.Descriptors() {
-				language, ok := descriptor.(*catalog.Language)
-				if !ok || language.Host != runtime || !selected(language.Address()) {
+			for _, language := range catalog.OfKind[*catalog.Language](read.Descriptors()) {
+				if language.Host != runtime || !selected(language.Address()) {
 					continue
 				}
 				key := ids.NameKey{ClassID: ids.TransformClassID, Name: fmt.Sprintf("%d,%d", typ.ID(), language.Address().ObjectID)}

@@ -12,8 +12,8 @@ import (
 )
 
 func HasAliasRangeTypes(next *catalog.State) bool {
-	for _, descriptor := range next.Descriptors() {
-		if typ, ok := descriptor.(*catalog.Type); ok && typ.SQLType.RequiresRangeRemapValidation() {
+	for _, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+		if typ.SQLType.RequiresRangeRemapValidation() {
 			return true
 		}
 	}

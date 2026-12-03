@@ -240,9 +240,8 @@ func FinalizePartitionIndexReplay(ctx context.Context, source catalog.Read) (cat
 			return source, err
 		}
 		incomplete, changed := false, false
-		for _, descriptor := range candidate.Descriptors() {
-			index, ok := descriptor.(*catalog.Relation)
-			if !ok || index.SQLIndex == nil || index.SQLIndex.Unique || index.SQLIndex.Constraint != nil ||
+		for _, index := range catalog.OfKind[*catalog.Relation](candidate.Descriptors()) {
+			if index.SQLIndex == nil || index.SQLIndex.Unique || index.SQLIndex.Constraint != nil ||
 				index.SQLIndex.IsExclusion() || (index.SQLIndex.Method != catalog.BtreeMethod && index.SQLIndex.Method != catalog.HashMethod) {
 				continue
 			}

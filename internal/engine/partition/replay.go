@@ -109,9 +109,8 @@ func CaptureUniqueReplay(view catalog.Read, raw *parser.AlterTable, table *catal
 		return nil, nil
 	}
 	var selected *catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		idx, ok := descriptor.(*catalog.Relation)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != parent.Address() || !index.PartitionIndexPreservedInvalid(view, idx) {
+	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parent.Address() || !index.PartitionIndexPreservedInvalid(view, idx) {
 			continue
 		}
 		child := index.PartitionDumpIndexBacking(view, idx.Address(), table.Address())

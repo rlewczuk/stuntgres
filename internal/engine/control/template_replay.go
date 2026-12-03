@@ -38,9 +38,8 @@ func (s *dumpScript) templateProviderReplays() ([]providerReplay, error) {
 			return nil, err
 		}
 	}
-	for _, descriptor := range s.Catalog.Descriptors() {
-		d, ok := descriptor.(*catalog.TSTemplate)
-		if !ok || !d.Snowball() {
+	for _, d := range catalog.OfKind[*catalog.TSTemplate](s.Catalog.Descriptors()) {
+		if !d.Snowball() {
 			continue
 		}
 		if err := add(d, providerKey{ns.Name(), "snowball", ""}); err != nil {

@@ -337,9 +337,8 @@ func appendPartitionInlineIndexes(view catalog.Read, table *catalog.Relation, in
 func PartitionIndexDeclarationOrder(view catalog.Read, table *catalog.Relation) []*catalog.Relation {
 	indexes := appendPartitionInlineIndexes(view, table, nil)
 	inline := len(indexes)
-	for _, descriptor := range view.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != table.Address() {
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if index.SQLIndex == nil || index.SQLIndex.Parent != table.Address() {
 			continue
 		}
 		if backing := index.SQLIndex.Constraint; backing != nil &&

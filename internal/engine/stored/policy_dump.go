@@ -13,9 +13,8 @@ import (
 
 func PolicyDumpGroups(ctx context.Context, view catalog.Read, roles authorization.Read) ([]dump.Group, error) {
 	var groups []dump.Group
-	for _, descriptor := range view.Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || len(d.Security.Policies) == 0 {
+	for _, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if len(d.Security.Policies) == 0 {
 			continue
 		}
 		ns := view.MustNamespace(d.Namespace())

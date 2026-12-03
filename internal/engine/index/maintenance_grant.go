@@ -135,9 +135,8 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 	}
 	for parent, count := range g.IndexSets {
 		actual := 0
-		for address, descriptor := range view.Catalog.Descriptors() {
-			d, ok := descriptor.(*catalog.Relation)
-			if !ok || d.SQLIndex == nil || d.SQLIndex.Parent != parent {
+		for address, d := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
+			if d.SQLIndex == nil || d.SQLIndex.Parent != parent {
 				continue
 			}
 			if g.Descriptors[address] == nil {

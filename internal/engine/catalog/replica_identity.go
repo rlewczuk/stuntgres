@@ -17,9 +17,8 @@ func (r *Relation) EffectiveReplicaIdentity() parser.ReplicaIdentityMode {
 
 // ReplicaIdentityKey uses stable key attributes, never INCLUDE attributes.
 func ReplicaIdentityKey(view Read, parent *Relation, attribute int32) bool {
-	for _, descriptor := range view.Descriptors() {
-		r, ok := descriptor.(*Relation)
-		if !ok || r.SQLIndex == nil || r.SQLIndex.Parent != parent.Address() || !r.SQLIndex.ReplicaIdentity {
+	for _, r := range OfKind[*Relation](view.Descriptors()) {
+		if r.SQLIndex == nil || r.SQLIndex.Parent != parent.Address() || !r.SQLIndex.ReplicaIdentity {
 			continue
 		}
 		if backing := r.SQLIndex.Constraint; backing != nil {

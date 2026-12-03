@@ -48,9 +48,8 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 	if !ok {
 		return nil, extension.InvalidProviderDescriptor()
 	}
-	for _, descriptor := range s.Catalog.Descriptors() {
-		dictionary, ok := descriptor.(*catalog.TSDictionary)
-		if !ok || !dictionary.Seeded() {
+	for _, dictionary := range catalog.OfKind[*catalog.TSDictionary](s.Catalog.Descriptors()) {
+		if !dictionary.Seeded() {
 			continue
 		}
 		if err := add(

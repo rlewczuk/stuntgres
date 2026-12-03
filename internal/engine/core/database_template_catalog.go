@@ -58,9 +58,8 @@ func (e *Engine) prepareDatabaseTemplateMetadataLocked(
 	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
 ) error {
 	var owners map[ids.SessionToken]ids.SessionToken
-	for address, descriptor := range next.Descriptors() {
-		namespace, ok := descriptor.(*catalog.Namespace)
-		if !ok || namespace.Temporary == (ids.SessionToken{}) {
+	for address, namespace := range catalog.OfKind[*catalog.Namespace](next.Descriptors()) {
+		if namespace.Temporary == (ids.SessionToken{}) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

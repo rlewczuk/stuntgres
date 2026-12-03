@@ -99,11 +99,7 @@ func NormalizeReplacementIndexHistory(ctx context.Context, view Read) error {
 // its allocator and CatalogStage.Replace, which also synchronizes the row
 // type, and calls it under Engine.mu.
 func (c *Candidate) MarkSubclassHistoryLocked(revision func() (ids.DefinitionRevision, error), replace func(Descriptor) error) error {
-	for _, descriptor := range c.Descriptors() {
-		child, ok := descriptor.(*Relation)
-		if !ok {
-			continue
-		}
+	for _, child := range OfKind[*Relation](c.Descriptors()) {
 		if err := visitSubclassParents(child, func(address ids.ObjectAddress) error {
 			descriptor, staged := c.Find(address)
 			if !staged {
@@ -141,9 +137,8 @@ func (c *Candidate) MarkSubclassHistoryLocked(revision func() (ids.DefinitionRev
 // Index publication and parent history are one immutable catalog candidate.
 // DROP deliberately never clears this flag (PostgreSQL18 pg_class lazy flags).
 func (c *Candidate) MarkIndexHistoryLocked(revision func() (ids.DefinitionRevision, error), replace func(Descriptor) error) error {
-	for _, descriptor := range c.Descriptors() {
-		index, ok := descriptor.(*Relation)
-		if !ok || index.SQLIndex == nil {
+	for _, index := range OfKind[*Relation](c.Descriptors()) {
+		if index.SQLIndex == nil {
 			continue
 		}
 		address := index.SQLIndex.Parent

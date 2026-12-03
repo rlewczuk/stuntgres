@@ -71,11 +71,7 @@ func AlterForeignKeyIndex(view catalog.Read, target ids.ObjectAddress, raw parse
 // epoch, ordered by OID. A column type change locks them before it rebinds.
 func ForeignKeyTypeProviders(view catalog.Read, domain *ids.Domain, address ids.ObjectAddress) []ids.ObjectRef {
 	var refs []ids.ObjectRef
-	for _, descriptor := range view.Descriptors() {
-		child, ok := descriptor.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		for _, f := range child.Constraints.ForeignKeys {
 			if child.Address() != address && f.Target != address {
 				continue

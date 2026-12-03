@@ -29,9 +29,8 @@ func (e *Engine) replaceStatsLocked(next *catalog.State, relations map[ids.Objec
 	// Sequences and indexes have no heap stores. Preserve published facts for
 	// destination-attached TEMP objects, never imported persistent history or
 	// pending old-generation work.
-	for _, descriptor := range e.Catalog.Read(next).Descriptors() {
-		d, ok := descriptor.(*catalog.Relation)
-		if !ok || d.RelationKind != catalog.SequenceRelation && d.SQLIndex == nil {
+	for _, d := range catalog.OfKind[*catalog.Relation](e.Catalog.Read(next).Descriptors()) {
+		if d.RelationKind != catalog.SequenceRelation && d.SQLIndex == nil {
 			continue
 		}
 		ns, ok := e.Catalog.Read(next).Namespace(d.Namespace())

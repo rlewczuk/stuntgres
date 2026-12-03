@@ -251,9 +251,8 @@ rows:
 			}
 		}
 	}
-	for _, descriptor := range s.Catalog.Descriptors() {
-		final, ok := descriptor.(*catalog.Cast)
-		if !ok || final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.casts.lateForeign[final.OID] {
+	for _, final := range catalog.OfKind[*catalog.Cast](s.Catalog.Descriptors()) {
+		if final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.casts.lateForeign[final.OID] {
 			continue
 		}
 		for oid := range s.casts.lateForeign {

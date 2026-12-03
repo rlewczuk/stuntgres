@@ -5,9 +5,8 @@ import (
 )
 
 func (p *DropProvider) clearOperatorLinks(d *catalog.Operator) error {
-	for address, descriptor := range p.Base.Descriptors() {
-		peer, ok := descriptor.(*catalog.Operator)
-		if !ok || address == d.Address() || p.Removed(address) {
+	for address, peer := range catalog.OfKind[*catalog.Operator](p.Base.Descriptors()) {
+		if address == d.Address() || p.Removed(address) {
 			continue
 		}
 		if current, ok := p.Replacement(address).(*catalog.Operator); ok {

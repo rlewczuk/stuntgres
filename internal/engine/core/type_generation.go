@@ -20,9 +20,8 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 	// Only a genuine catalog-owned same-identity enum successor enters the
 	// enum transport path; ordinary layout capture keeps exact Usage equality.
 	enumGeneration := false
-	for address, descriptor := range next.Descriptors() {
-		typ, ok := descriptor.(*catalog.Type)
-		if !ok || !typ.SQLType.IsEnum() {
+	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+		if !typ.SQLType.IsEnum() {
 			continue
 		}
 		old, exists := stage.Base.Type(address)
@@ -38,22 +37,20 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 	// using the existing transient scalar-import seam for nested values/recipes.
 	imports := next.ScalarImports()
 	authorized := false
-	for address, descriptor := range next.Descriptors() {
-		typ, ok := descriptor.(*catalog.Type)
-		if !ok ||
-			!typ.SQLType.IsHstore() &&
-				!typ.SQLType.IsLquery() &&
-				!typ.SQLType.IsLtree() &&
-				!typ.SQLType.IsLtxtquery() &&
-				!typ.SQLType.IsCitext() &&
-				!typ.SQLType.IsEan13() &&
-				!typ.SQLType.IsIsbn() &&
-				!typ.SQLType.IsIsbn13() &&
-				!typ.SQLType.IsIsmn() &&
-				!typ.SQLType.IsIsmn13() &&
-				!typ.SQLType.IsIssn() &&
-				!typ.SQLType.IsIssn13() &&
-				!typ.SQLType.IsUpc() {
+	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+		if !typ.SQLType.IsHstore() &&
+			!typ.SQLType.IsLquery() &&
+			!typ.SQLType.IsLtree() &&
+			!typ.SQLType.IsLtxtquery() &&
+			!typ.SQLType.IsCitext() &&
+			!typ.SQLType.IsEan13() &&
+			!typ.SQLType.IsIsbn() &&
+			!typ.SQLType.IsIsbn13() &&
+			!typ.SQLType.IsIsmn() &&
+			!typ.SQLType.IsIsmn13() &&
+			!typ.SQLType.IsIssn() &&
+			!typ.SQLType.IsIssn13() &&
+			!typ.SQLType.IsUpc() {
 			continue
 		}
 		old, exists := stage.Base.Type(address)

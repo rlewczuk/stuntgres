@@ -360,9 +360,8 @@ func TransportEmptyIndexStorage(
 	if !ok || store == nil || len(store.Versions) != 0 {
 		return ids.ErrCatalogReplaced
 	}
-	for _, descriptor := range snapshot.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != address {
+	for _, index := range catalog.OfKind[*catalog.Relation](snapshot.Descriptors()) {
+		if index.SQLIndex == nil || index.SQLIndex.Parent != address {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

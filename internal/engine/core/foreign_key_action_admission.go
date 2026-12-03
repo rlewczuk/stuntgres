@@ -252,13 +252,11 @@ func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalo
 	}
 	// Incoming FKs can use standalone unique indexes; constraint validity does
 	// not disable enforcement on new writes. Use current catalog authority.
-	for _, descriptor := range view.Descriptors() {
-		if child, ok := descriptor.(*catalog.Relation); ok {
-			for _, constraint := range child.Constraints.ForeignKeys {
-				if !constraint.NotEnforced && constraint.Target == ref.Address {
-					cached.relevant = true
-					return true
-				}
+	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for _, constraint := range child.Constraints.ForeignKeys {
+			if !constraint.NotEnforced && constraint.Target == ref.Address {
+				cached.relevant = true
+				return true
 			}
 		}
 	}

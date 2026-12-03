@@ -190,9 +190,8 @@ func PhysicalSelfForeignKeyColumns(view catalog.Read, raw *parser.AlterTable, pr
 	for i, key := range provider.Primary.Keys {
 		attributes[i] = key.Attribute
 	}
-	for _, descriptor := range view.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.Address() == provider.Primary.Index {
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if index.Address() == provider.Primary.Index {
 			continue
 		}
 		eligible, eligibilityErr := foreignKeyIndexEligible(old, index, attributes)

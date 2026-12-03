@@ -114,16 +114,16 @@ func ExecuteSchema(
 	// ownership pairing; never resolve an arbitrary later object by name.
 	var created ids.ObjectRef
 	if _, domain := stmt.(*parser.CreateDomain); domain {
-		for address, descriptor := range stage.Descriptors() {
-			if typ, ok := descriptor.(*catalog.Type); ok && typ.SQLType.IsDomain() && stage.Base.Get(address) == nil {
+		for address, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
+			if typ.SQLType.IsDomain() && stage.Base.Get(address) == nil {
 				created = e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 				break
 			}
 		}
 	}
 	if _, statistics := stmt.(*parser.CreateStatistics); statistics {
-		for address, descriptor := range stage.Descriptors() {
-			if _, ok := descriptor.(*catalog.Statistics); ok && stage.Base.Get(address) == nil {
+		for address := range catalog.OfKind[*catalog.Statistics](stage.Descriptors()) {
+			if stage.Base.Get(address) == nil {
 				created = e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 				break
 			}
@@ -293,8 +293,8 @@ func ExecuteSchema(
 		err = failure
 	}
 	if err == nil {
-		for _, descriptor := range stage.Descriptors() {
-			if ns, ok := descriptor.(*catalog.Namespace); ok && !ns.TemporaryToast && ns.Temporary == op.Session.SessionToken {
+		for _, ns := range catalog.OfKind[*catalog.Namespace](stage.Descriptors()) {
+			if !ns.TemporaryToast && ns.Temporary == op.Session.SessionToken {
 				op.Session.TemporaryNamespace = ns.Address()
 			}
 		}

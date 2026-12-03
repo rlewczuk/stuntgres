@@ -46,8 +46,8 @@ func MaterializedConcurrentAdmission(view catalog.Read, parent *catalog.Relation
 	if noData {
 		return sqlstate.New("42601", "CONCURRENTLY and WITH NO DATA options cannot be used together")
 	}
-	for _, descriptor := range view.Descriptors() {
-		if index, ok := descriptor.(*catalog.Relation); ok && MaterializedIndexEligible(parent, index) {
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if MaterializedIndexEligible(parent, index) {
 			return nil
 		}
 	}
@@ -67,8 +67,8 @@ func MaterializedConcurrentAdmission(view catalog.Read, parent *catalog.Relation
 
 func MaterializedEligibleIndexes(view catalog.Read, parent *catalog.Relation) []*catalog.Relation {
 	var indices []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if index, ok := descriptor.(*catalog.Relation); ok && MaterializedIndexEligible(parent, index) {
+	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		if MaterializedIndexEligible(parent, index) {
 			indices = append(indices, index)
 		}
 	}
