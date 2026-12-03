@@ -31,7 +31,7 @@ func TransparentUnknownTarget(target *sqltype.Descriptor) bool {
 		return false
 	}
 	switch target.ID() {
-	case sqltype.Unknown, 2276, 2283, 2776, 5077, 5079:
+	case sqltype.Unknown, sqltype.Any, sqltype.AnyElement, sqltype.AnyNonArray, sqltype.AnyCompatible, sqltype.AnyCompatibleNonArray:
 		return true
 	}
 	return false

@@ -292,8 +292,8 @@ func (v Value) ArrayDimension(i int) ArrayDimension { return v.array.dimensions[
 // unchanged, otherwise owns one new element buffer. The callback is internal
 // typed transformation, never a driver/user callback.
 func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value, error)) (Value, error) {
-	if v.typ != nil && v.typ.ID() == 10028 && v.typ.Usage().CatalogNullUsage() {
-		if d == nil || d.ID() != 10028 || !d.Usage().CatalogNullUsage() || !v.validStatisticResult() {
+	if v.typ != nil && v.typ.ID() == PgStatisticArray && v.typ.Usage().CatalogNullUsage() {
+		if d == nil || d.ID() != PgStatisticArray || !d.Usage().CatalogNullUsage() || !v.validStatisticResult() {
 			return Value{}, fmt.Errorf("invalid statistic array mapping")
 		}
 		if v.null {

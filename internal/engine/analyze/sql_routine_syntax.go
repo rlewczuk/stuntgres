@@ -161,7 +161,9 @@ func (b *Binder) retainedTypeNameCast(raw parser.FunctionExpr) (expr.Expr, bool,
 		return nil, true, fmt.Errorf("stuntgres: incompatible retained typename occurrence")
 	}
 	actual, ok := view.LookupType(captured.Base.Type.ID())
-	compatible := ok && (actual == captured.Base.Type || captured.Base.Type.Concrete() && (captured.Base.Type.ID() == 2249 || captured.Base.Type.ID() == 2287)) ||
+	compatible := ok &&
+		(actual == captured.Base.Type ||
+			captured.Base.Type.Concrete() && (captured.Base.Type.ID() == sqltype.Record || captured.Base.Type.ID() == sqltype.RecordArray)) ||
 		captured.Base.Type.IsDeferredRecord()
 	annotation := parser.TypeName{Name: raw.Name.Parts[len(raw.Name.Parts)-1].Text, Quoted: true, Pos: raw.Pos}
 	if len(raw.Name.Parts) == 2 {

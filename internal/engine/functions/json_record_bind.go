@@ -179,7 +179,7 @@ func bindJSONBRecord(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr
 	unresolved := false
 	if populate {
 		result = operands[0].Usage
-		unresolved = result.Type.ID() == 2249
+		unresolved = result.Type.ID() == sqltype.Record
 	} else {
 		shape, err := sqltype.RecordShape(nil)
 		if err != nil {

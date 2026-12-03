@@ -53,7 +53,7 @@ func (e FTSInspection) Validate() error {
 	}
 	names, ids := inspectionOutputs(e.Stat)
 	d := e.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != len(names) {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != len(names) {
 		return fmt.Errorf("stuntgres: invalid inspection record")
 	}
 	for i, name := range names {

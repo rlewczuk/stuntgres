@@ -69,9 +69,9 @@ func StringNode(
 		case textual[0] && textual[1]:
 			routineName, formal[0], formal[1] = "textcat", sqltype.Text, sqltype.Text
 		case textual[0]:
-			routineName, formal[0], formal[1] = "textanycat", sqltype.Text, sqltype.ID(2776)
+			routineName, formal[0], formal[1] = "textanycat", sqltype.Text, sqltype.AnyNonArray
 		default:
-			routineName, formal[0], formal[1] = "anytextcat", sqltype.ID(2776), sqltype.Text
+			routineName, formal[0], formal[1] = "anytextcat", sqltype.AnyNonArray, sqltype.Text
 		}
 	}
 	info, err = b.BuiltinRoutineInfo(info, provider, routineName, formal[:count]...)

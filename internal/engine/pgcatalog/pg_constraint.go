@@ -394,7 +394,7 @@ func ConstraintOperator(catalog catalog.Read, name string, left, right sqltype.I
 			return 0, fmt.Errorf("stuntgres: missing constraint operator input")
 		}
 		if typ.IsEnum() {
-			*operand = 3500
+			*operand = sqltype.AnyEnum
 		}
 	}
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}

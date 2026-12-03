@@ -431,7 +431,7 @@ func (e *Engine) executeSelectAndUnlock(
 	}
 	if scope.sqlRoutine.scalar || scope.sqlRoutine.plArgumentRow {
 		scalar := !scope.sqlRoutine.plArgumentRow &&
-			(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != 2249 && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
+			(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != sqltype.Record && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
 		rows, count, err := finalizeSQLRoutineQuery(ctx, queryRoot, source, canonical, scalar)
 		return Result{Count: int64(count), Rows: rows}, err
 	}

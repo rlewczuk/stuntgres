@@ -35,7 +35,7 @@ func BindJSONEach(name string, input, result Usage) (JSONEachPlan, error) {
 		input.Type.ID() != inputID ||
 		!result.Valid() ||
 		result.Typmod != -1 ||
-		result.Type.ID() != 2249 ||
+		result.Type.ID() != Record ||
 		result.Type.CompositeLen() != 2 {
 		return JSONEachPlan{}, fmt.Errorf("invalid JSON each usage")
 	}

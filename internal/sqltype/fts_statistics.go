@@ -20,7 +20,7 @@ func (v Value) AccumulateFTSStatistics(ctx context.Context, mask byte, into fts.
 	return v.ftsVector.AccumulateStatistics(ctx, mask, into)
 }
 func FTSStatisticsRows(ctx context.Context, counts fts.Statistics, result *Descriptor) ([]Value, error) {
-	if result == nil || !result.IsComposite() || result.ID() != 2249 || result.CompositeLen() != 3 {
+	if result == nil || !result.IsComposite() || result.ID() != Record || result.CompositeLen() != 3 {
 		return nil, fmt.Errorf("invalid statistics result authority")
 	}
 	ids := [3]ID{Text, Int4, Int4}

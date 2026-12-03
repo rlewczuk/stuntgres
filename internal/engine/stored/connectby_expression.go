@@ -5,10 +5,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/sqltype"
 )
 
 func ValidateInstalledConnectby(n plan.InstalledConnectbyExpr, v catalog.Read) error {
-	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Usage.Type == nil || n.Usage.Type.ID() != 2249 {
+	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Record {
 		return fmt.Errorf("stuntgres: invalid connectby expression")
 	}
 	if _, err := n.Connectby.Rebuild(n.Info, n.Args); err != nil {

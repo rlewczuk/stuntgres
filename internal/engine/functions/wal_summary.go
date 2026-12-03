@@ -190,7 +190,7 @@ func (n WALSummary) Validate() error {
 	}
 	labels, types := n.Kind.members()
 	d := n.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != len(labels) || n.Usage != d.Usage() {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != len(labels) || n.Usage != d.Usage() {
 		return fmt.Errorf("stuntgres: invalid WAL summary record")
 	}
 	for i, label := range labels {

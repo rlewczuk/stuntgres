@@ -427,7 +427,7 @@ func (b *Binder) comparisonOperandPolicy(raw parser.Expr, policy ExpressionPolic
 				return ComparisonOperand{}, err
 			}
 			switch target.Type.ID() {
-			case sqltype.Unknown, 2276, 2283, 2776, 5077, 5079:
+			case sqltype.Unknown, sqltype.Any, sqltype.AnyElement, sqltype.AnyNonArray, sqltype.AnyCompatible, sqltype.AnyCompatibleNonArray:
 				return ComparisonOperand{
 					raw:                annotation.Child,
 					typeInquiryUnknown: functions.TypeInquiryUnknownArgument{Literal: literal, CastType: target.Type, Raw: annotation},

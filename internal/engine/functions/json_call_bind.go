@@ -205,15 +205,15 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	count := len(args)
 	switch name {
 	case "to_json", "to_jsonb":
-		formal[0] = sqltype.ID(2283)
+		formal[0] = sqltype.AnyElement
 	case "array_to_json":
-		formal = [2]sqltype.ID{sqltype.ID(2277), sqltype.Bool}
+		formal = [2]sqltype.ID{sqltype.AnyArray, sqltype.Bool}
 	case "row_to_json":
-		formal = [2]sqltype.ID{sqltype.ID(2249), sqltype.Bool}
+		formal = [2]sqltype.ID{sqltype.Record, sqltype.Bool}
 	default:
 		count = 0
 		if raw.Variadic || len(args) != 0 {
-			formal[0], count = sqltype.ID(2276), 1
+			formal[0], count = sqltype.Any, 1
 		}
 	}
 	info, err = b.BuiltinRoutineInfo(info, JSONRoutineProvider, name, formal[:count]...)

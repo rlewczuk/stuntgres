@@ -19,7 +19,7 @@ var builtins = sync.OnceValue(func() builtinTemplate {
 	t := builtinTemplate{types: buildBuiltins()}
 	t.position = make(map[*Descriptor]int, len(t.types))
 	for i, d := range t.types {
-		if d.enum != nil || d.composite != nil && d.id != 10029 || d.customRange != nil {
+		if d.enum != nil || d.composite != nil && d.id != PgStatistic || d.customRange != nil {
 			panic("stuntgres: builtin type template holds a definition it cannot copy")
 		}
 		t.position[d] = i

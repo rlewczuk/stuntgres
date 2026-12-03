@@ -91,7 +91,7 @@ func SQLCallableShape(view catalog.Read, reader catalog.DefinitionReader, d *cat
 		variadic = sqltype.ID(d.Builtin.Variadic)
 	}
 	if d.Aggregate != nil && d.Aggregate.Variadic {
-		variadic = 2276
+		variadic = sqltype.Any
 	}
 	if d.RangeConstructor != nil {
 		variadic = sqltype.ID(d.RangeConstructor.Variadic())
@@ -177,14 +177,14 @@ func (b *Binder) ProbeSQLCallable(raw parser.FunctionExpr, operands []functions.
 		return b.probeRoutineSignature(operands, candidate)
 	}
 	for _, input := range candidate.Inputs {
-		if input.Type.ID() == 2281 {
+		if input.Type.ID() == sqltype.Internal {
 			return b.probeRoutineSignature(operands, candidate)
 		}
 	}
 	if candidate.Procedure.Aggregate != nil && candidate.Procedure.Aggregate.Variadic {
 		candidate.Targets = append([]sqltype.Usage(nil), candidate.Inputs...)
 		for i, operand := range operands {
-			if candidate.Inputs[i].Type.ID() == 2276 {
+			if candidate.Inputs[i].Type.ID() == sqltype.Any {
 				candidate.Targets[i] = operand.Usage
 				if candidate.Targets[i].Type == nil {
 					candidate.Targets[i] = b.Type(sqltype.Text).Usage()
@@ -321,7 +321,7 @@ func probeLegacySQLCallable(raw parser.FunctionExpr, operands []functions.Argume
 			return true
 		}
 		input, result := plan.UnnestInputTypes(operands[0].Usage)
-		if result == nil || input.IsArray() != (declared[0].Type.ID() == 2277) {
+		if result == nil || input.IsArray() != (declared[0].Type.ID() == sqltype.AnyArray) {
 			return false
 		}
 		targets[0] = input.Usage()

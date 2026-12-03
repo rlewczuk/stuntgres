@@ -23,9 +23,9 @@ func captureInfoCheckConstraints(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid check_constraints source")
 	}
 	for i, column := range in.Source.Columns {
-		domain, base := sqltype.ID(13248), sqltype.Name
+		domain, base := sqltype.InfoSQLIdentifier, sqltype.Name
 		if i == 3 {
-			domain, base = 13246, sqltype.VarChar
+			domain, base = sqltype.InfoCharacterData, sqltype.VarChar
 		}
 		typ, ok := in.Catalog.LookupType(domain)
 		physical, present := in.Catalog.LookupType(base)

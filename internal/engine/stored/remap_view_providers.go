@@ -142,7 +142,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 		len(p.Inputs) == 0 ||
 		p.Inputs[0] != p.StateUsage ||
 		p.StateUsage.Type == nil ||
-		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) ||
+		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == sqltype.Internal && p.StateUsage == p.StateUsage.Type.Usage())) ||
 		p.StateUsage.Type.ID() != sqltype.ID(stateID) ||
 		p.Result.Type == nil ||
 		!p.Result.Valid() ||
@@ -172,7 +172,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 		declaredRows = inputs[len(inputs)-1:]
 	}
 	matches := func(declared, actual []sqltype.Usage) bool {
-		variadic := len(declared) > 0 && declared[len(declared)-1].Type.ID() == 2276
+		variadic := len(declared) > 0 && declared[len(declared)-1].Type.ID() == sqltype.Any
 		fixed := len(declared)
 		if variadic {
 			fixed--
@@ -490,7 +490,7 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 func (m *ViewQueryRemapper) search(old *plan.SearchRecipe) (*plan.SearchRecipe, error) {
 	copy := *old
 	copy.Record, copy.Result, copy.Depth = m.Type(old.Record), m.Type(old.Result), m.Type(old.Depth)
-	if copy.Record == nil || copy.Record.ID() != 2249 || !copy.Record.IsComposite() ||
+	if copy.Record == nil || copy.Record.ID() != sqltype.Record || !copy.Record.IsComposite() ||
 		old.Syntax.Breadth && copy.Result != copy.Record ||
 		!old.Syntax.Breadth && (!sqltype.OccurrenceRecordArray(copy.Result) || copy.Result.Element() != copy.Record) {
 		return nil, ids.ErrCatalogReplaced

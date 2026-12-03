@@ -167,7 +167,7 @@ func (n CatalogUserName) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 func (n CatalogForeignKeys) Validate() error {
 	d := n.Usage.Type
-	if d == nil || !d.IsComposite() || d.ID() != 2249 || d.CompositeLen() != 6 || n.metadata == nil {
+	if d == nil || !d.IsComposite() || d.ID() != sqltype.Record || d.CompositeLen() != 6 || n.metadata == nil {
 		return fmt.Errorf("stuntgres: invalid catalog foreign-key shape")
 	}
 	names := [6]string{"fktable", "fkcols", "pktable", "pkcols", "is_array", "is_opt"}

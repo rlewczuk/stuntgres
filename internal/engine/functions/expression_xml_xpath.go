@@ -102,7 +102,7 @@ func (e XMLXPath) ValidateStoredProvider() error {
 		}
 	}
 	expected := uint32(2932)
-	result := sqltype.ID(143)
+	result := sqltype.XMLArray
 	if e.Name == "xpath_exists" {
 		expected, result = 3050, sqltype.Bool
 	}
@@ -118,7 +118,7 @@ func (e XMLXPath) ValidateStoredProvider() error {
 	if len(e.Args) == 3 && !xmlPredicateOperand(e.Args[2], 1009) {
 		return fmt.Errorf("invalid XPath namespaces")
 	}
-	if result == 143 && (!e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.XML) {
+	if result == sqltype.XMLArray && (!e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.XML) {
 		return fmt.Errorf("invalid XPath result")
 	}
 	return nil
@@ -181,7 +181,7 @@ func bindXMLXPathCall(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	result := sqltype.ID(143)
+	result := sqltype.XMLArray
 	if name == "xpath_exists" {
 		result = sqltype.Bool
 	}

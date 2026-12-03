@@ -18,7 +18,7 @@ func (op IntarrayQueryOperation) Validate(left, right, result *Descriptor) error
 	if op == IntarrayQueryReverse {
 		left, right = right, left
 	}
-	if op >= IntarrayQueryOperationCount || left == nil || left.ID() != 1007 ||
+	if op >= IntarrayQueryOperationCount || left == nil || left.ID() != Int4Array ||
 		!left.Concrete() || !left.IsArray() || left.Element().ID() != Int4 ||
 		!right.IsQueryInt() || result == nil || result.ID() != Bool || !result.Concrete() {
 		return fmt.Errorf("invalid intarray query signature")

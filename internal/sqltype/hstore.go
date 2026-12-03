@@ -292,7 +292,7 @@ func (v Value) HstoreArray(ctx context.Context, source, result *Descriptor, matr
 	if !source.IsHstore() ||
 		v.Type() != source ||
 		result == nil ||
-		result.ID() != 1009 ||
+		result.ID() != TextArray ||
 		!result.Concrete() ||
 		!result.IsArray() ||
 		result.Element().ID() != Text {

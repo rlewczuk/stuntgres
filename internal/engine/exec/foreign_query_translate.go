@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 type foreignTranslation struct {
@@ -302,7 +303,7 @@ func (t *foreignTranslator) translate(root plan.Node) (foreignTranslation, bool,
 			}
 			for _, arg := range call.Arguments {
 				id := arg.ResultUsage().Type.ID()
-				if id != 21 && id != 23 && id != 20 {
+				if id != sqltype.Int2 && id != sqltype.Int4 && id != sqltype.Int8 {
 					return out, false, nil
 				}
 				v, ok := t.expression(arg, input.width)

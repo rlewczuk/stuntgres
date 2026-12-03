@@ -793,7 +793,7 @@ func (p *TransitionAggregate) ValidateSelection() error {
 		p.Aggregate.Aggregate == nil ||
 		p.Support == nil ||
 		p.StateUsage.Type == nil ||
-		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) ||
+		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == sqltype.Internal && p.StateUsage == p.StateUsage.Type.Usage())) ||
 		p.Result.Type == nil ||
 		!p.Result.Valid() ||
 		!p.Combining && p.Result.Type.ID() != sqltype.ID(p.Aggregate.Result) {
@@ -833,7 +833,7 @@ func (p *TransitionAggregate) ValidateSelection() error {
 			p.ContextSupport.ResultUsage() != p.Result ||
 			p.ContextSupport.FinalExtra() != d.FinalExtra ||
 			p.ContextSupport.Hypothetical() != (d.Kind == "h") ||
-			p.StateUsage.Type.ID() != 2281 ||
+			p.StateUsage.Type.ID() != sqltype.Internal ||
 			len(p.Conversions) != 0 ||
 			p.Call != nil ||
 			p.FinalCall != nil {

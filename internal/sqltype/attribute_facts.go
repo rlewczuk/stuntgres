@@ -61,27 +61,73 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 	switch d.id {
 	case Bool, Char:
 		f.ByValue, f.Alignment = true, "c"
-	case Name, UUID, Unknown, 2275:
+	case Name, UUID, Unknown, CString:
 		f.Alignment = "c"
 	case Int2:
 		f.ByValue, f.Alignment = true, "s"
-	case 27:
+	case Tid:
 		f.Alignment = "s"
-	case Int4, Oid, Xid, Cid, Date, Float4, Regproc, Regclass, Regtype, Regrole, Regoper, Regoperator, Void,
-		269, 325, 2202, 2276, 2279, 2280, 2283, 2776, 3115, 3310, 3500, 3734, 3769, 3838, 4089, 4191, 5077, 5079:
+	case Int4,
+		Oid,
+		Xid,
+		Cid,
+		Date,
+		Float4,
+		Regproc,
+		Regclass,
+		Regtype,
+		Regrole,
+		Regoper,
+		Regoperator,
+		Void,
+		TableAMHandler,
+		IndexAMHandler,
+		Regprocedure,
+		Any,
+		Trigger,
+		LanguageHandler,
+		AnyElement,
+		AnyNonArray,
+		FDWHandler,
+		TSMHandler,
+		AnyEnum,
+		Regconfig,
+		Regdictionary,
+		EventTrigger,
+		Regnamespace,
+		Regcollation,
+		AnyCompatible,
+		AnyCompatibleNonArray:
 		f.ByValue = true
-	case Int8, Float8, Money, Time, Timestamp, Timestamptz, Xid8, PgLSN, 32, 2281:
+	case Int8, Float8, Money, Time, Timestamp, Timestamptz, Xid8, PgLSN, PgDDLCommand, Internal:
 		f.ByValue, f.Alignment = true, "d"
-	case Interval, Timetz, ACLItem, 600, 601, 603, 628, 718:
+	case Interval, Timetz, ACLItem, Point, Lseg, Box, Line, Circle:
 		f.Alignment = "d"
 	case Numeric, Inet, Cidr:
 		f.Storage = "m"
-	case Bytea, Text, BPChar, VarChar, Bit, VarBit, JSON, JSONB, JSONPath, PgNodeTree, 142, 1790, 3361, 3402, 5017, 3614, 4600, 4601:
+	case Bytea,
+		Text,
+		BPChar,
+		VarChar,
+		Bit,
+		VarBit,
+		JSON,
+		JSONB,
+		JSONPath,
+		PgNodeTree,
+		XML,
+		Refcursor,
+		PgNDistinct,
+		PgDependencies,
+		PgMCVList,
+		TSVector,
+		PgBrinBloomSummary,
+		PgBrinMinmaxMultiSummary:
 		f.Storage = "x"
-	case 4535:
+	case DateMultirange:
 		f.Storage = "x"
-	case 4533, 4534, 602, 604, 2970, 5038,
-		71, 75, 81, 83, 2249, 2277, 3831, 5078, 5080, 4537, 4538:
+	case TimestampMultirange, TimestamptzMultirange, Path, Polygon, TxidSnapshot, PgSnapshot,
+		PgType, PgAttribute, PgProc, PgClass, Record, AnyArray, AnyRange, AnyCompatibleArray, AnyCompatibleRange, AnyMultirange, AnyCompatibleMultirange:
 		f.Alignment, f.Storage = "d", "x"
 	}
 	return f
@@ -101,12 +147,12 @@ func (u Usage) CatalogNullUsage() bool {
 		return false
 	}
 	switch d.id {
-	case 2277:
+	case AnyArray:
 		return d.name == "anyarray" && d.element == nil
-	case 10029:
+	case PgStatistic:
 		return d.name == "pg_statistic" && d.element == nil && d.composite != nil && len(d.composite.members) == 31
-	case 10028:
-		return d.name == "_pg_statistic" && d.element != nil && d.element.id == 10029 && d.element.catalogNullOwner == d.element
+	case PgStatisticArray:
+		return d.name == "_pg_statistic" && d.element != nil && d.element.id == PgStatistic && d.element.catalogNullOwner == d.element
 	}
 	return false
 }
@@ -133,7 +179,7 @@ func (v Value) ValidResult(u Usage) bool {
 	if v.typ == u.Type && u.CatalogNullUsage() {
 		return v.validStatisticResult()
 	}
-	if v.typ == u.Type && u.QueryNullUsage() && v.typ.ID() == 32 && v.ddlCommand != nil && !v.null {
+	if v.typ == u.Type && u.QueryNullUsage() && v.typ.ID() == PgDDLCommand && v.ddlCommand != nil && !v.null {
 		return true
 	}
 	if v.typ == u.Type && v.null && u.QueryNullUsage() {

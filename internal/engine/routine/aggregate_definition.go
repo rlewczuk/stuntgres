@@ -50,7 +50,7 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 		return invalid()
 	}
 	for i, input := range inputs {
-		if !input.Type.Concrete() && input.Type.ID() != 2281 && !(d.Aggregate.Variadic && i == len(inputs)-1 && input.Type.ID() == 2276) {
+		if !input.Type.Concrete() && input.Type.ID() != sqltype.Internal && !(d.Aggregate.Variadic && i == len(inputs)-1 && input.Type.ID() == sqltype.Any) {
 			return invalid()
 		}
 	}
@@ -60,7 +60,7 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 	}
 	rows := inputs[direct:]
 	if d.Aggregate.Variadic {
-		if a.Kind == "n" || len(inputs) == 0 || inputs[len(inputs)-1].Type.ID() != 2276 || a.Kind == "h" && direct != len(inputs) {
+		if a.Kind == "n" || len(inputs) == 0 || inputs[len(inputs)-1].Type.ID() != sqltype.Any || a.Kind == "h" && direct != len(inputs) {
 			return invalid()
 		}
 		if direct == len(inputs) {
@@ -78,7 +78,7 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 		}
 	}
 	result, ok := v.LookupType(sqltype.ID(d.Result))
-	if !ok || !result.Concrete() && result.ID() != 2281 {
+	if !ok || !result.Concrete() && result.ID() != sqltype.Internal {
 		return invalid()
 	}
 	var edges []catalog.Cast
@@ -90,7 +90,7 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 	}
 	used := make([]bool, len(edges))
 	conversion := func(source, target sqltype.Usage) bool {
-		if source.Type == target.Type && (source.Type.ID() == 2276 || source.Type.ID() == 2281) {
+		if source.Type == target.Type && (source.Type.ID() == sqltype.Any || source.Type.ID() == sqltype.Internal) {
 			return true
 		}
 		if _, err := catalog.AggregateConversion(d.Aggregate.BinaryRecipe, source, target); err != nil {
@@ -145,7 +145,8 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 		forwardDeclaration, _ := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: forwardID})
 		if !found ||
 			!state.Concrete() &&
-				!(state.ID() == 2281 && (functions.IsAggregateContextSupport(uint32(forwardID)) || !moving && aggregateInternalSupport(forwardDeclaration, 0))) {
+				!(state.ID() == sqltype.Internal &&
+					(functions.IsAggregateContextSupport(uint32(forwardID)) || !moving && aggregateInternalSupport(forwardDeclaration, 0))) {
 			return invalid()
 		}
 		arguments := make([]sqltype.Usage, len(rows)+1)
@@ -269,7 +270,7 @@ func AggregateSupportTypes(
 			support.Signature != "2281,2276" ||
 			len(inputs) == 0 ||
 			inputs[0].Type == nil ||
-			inputs[0].Type.ID() != 2281 ||
+			inputs[0].Type.ID() != sqltype.Internal ||
 			sqltype.ID(support.Result) != functions.AggregateContextSupportResult(uint32(support.Address().ObjectID)) {
 			return invalid()
 		}
@@ -279,7 +280,7 @@ func AggregateSupportTypes(
 				return invalid()
 			}
 			if !input.Type.Concrete() {
-				if input.Type.ID() != 2276 {
+				if input.Type.ID() != sqltype.Any {
 					return invalid()
 				}
 				declaration = true
@@ -303,9 +304,9 @@ func AggregateSupportTypes(
 		return invalid()
 	}
 	result := resultType.Usage()
-	polymorphic := !resultType.Concrete() && resultType.ID() != 2281
+	polymorphic := !resultType.Concrete() && resultType.ID() != sqltype.Internal
 	for _, formal := range declared {
-		polymorphic = polymorphic || !formal.Type.Concrete() && formal.Type.ID() != 2281
+		polymorphic = polymorphic || !formal.Type.Concrete() && formal.Type.ID() != sqltype.Internal
 	}
 	if !polymorphic {
 		result = aggregateSupportCollations(declared, result, inputs)

@@ -255,7 +255,7 @@ func (r *PLRun) returnValue(instruction PLInstruction) (sqltype.Value, error) {
 	value, _, err := r.Host.Evaluate(r.Frame, instruction.Query, at)
 	expressionError := err != nil
 	if err == nil {
-		if r.Definition.Invocation == DMLTriggerInvocation || r.Definition.Result.Type.ID() == 2249 {
+		if r.Definition.Invocation == DMLTriggerInvocation || r.Definition.Result.Type.ID() == sqltype.Record {
 			if !value.IsNull() && (value.Type() == nil || !value.Type().BaseType().IsComposite()) {
 				err = plError("42804", "cannot return non-composite value from function returning composite type")
 			}

@@ -99,6 +99,80 @@ const (
 	Int8Multirange   ID = 4536
 )
 
+// Pseudo-types: their OIDs, used where a signature or a catalog row names them.
+const (
+	Record                   ID = 2249
+	CString                  ID = 2275
+	Any                      ID = 2276
+	AnyArray                 ID = 2277
+	AnyElement               ID = 2283
+	AnyNonArray              ID = 2776
+	AnyEnum                  ID = 3500
+	AnyRange                 ID = 3831
+	AnyMultirange            ID = 4537
+	AnyCompatible            ID = 5077
+	AnyCompatibleArray       ID = 5078
+	AnyCompatibleNonArray    ID = 5079
+	AnyCompatibleRange       ID = 5080
+	AnyCompatibleMultirange  ID = 4538
+	Internal                 ID = 2281
+	Trigger                  ID = 2279
+	EventTrigger             ID = 3838
+	LanguageHandler          ID = 2280
+	FDWHandler               ID = 3115
+	IndexAMHandler           ID = 325
+	TSMHandler               ID = 3310
+	TableAMHandler           ID = 269
+	PgDDLCommand             ID = 32
+	PgBrinBloomSummary       ID = 4600
+	PgBrinMinmaxMultiSummary ID = 4601
+)
+
+// Array types: <element>Array is the OID of the array type _<element>.
+const (
+	XMLArray                     ID = 143
+	CharArray                    ID = 1002
+	Int2Array                    ID = 1005
+	Int2VectorArray              ID = 1006
+	Int4Array                    ID = 1007
+	TextArray                    ID = 1009
+	TidArray                     ID = 1010
+	OidVectorArray               ID = 1013
+	Float4Array                  ID = 1021
+	Float8Array                  ID = 1022
+	OidArray                     ID = 1028
+	RefcursorArray               ID = 2201
+	RegtypeArray                 ID = 2211
+	RecordArray                  ID = 2287
+	TSVectorArray                ID = 3643
+	Int4RangeArray               ID = 3905
+	PgStatisticArray             ID = 10028
+	PgBackendMemoryContextsArray ID = 12143
+)
+
+// Row types of system catalogs and views, and other builtin types.
+const (
+	PgType                  ID = 71
+	PgAttribute             ID = 75
+	PgProc                  ID = 81
+	PgClass                 ID = 83
+	PgStatistic             ID = 10029
+	PgBackendMemoryContexts ID = 12144
+	GTSVector               ID = 3642
+	TimestampMultirange     ID = 4533
+	TimestamptzMultirange   ID = 4534
+	DateMultirange          ID = 4535
+)
+
+// information_schema domains (OIDs assigned by initdb).
+const (
+	InfoCardinalNumber ID = 13243
+	InfoCharacterData  ID = 13246
+	InfoSQLIdentifier  ID = 13248
+	InfoTimeStamp      ID = 13254
+	InfoYesOrNo        ID = 13256
+)
+
 type CollationDerivation uint8
 
 const (
@@ -227,32 +301,32 @@ func (d *Descriptor) PostgreSQLTypeLength() int16 {
 	case Int2:
 		return 2
 	case Int4, Oid, Xid, Cid, Regclass, Regtype, Regproc, Regprocedure, Regrole, Date, Float4, Void,
-		269, 325, // table_am_handler, index_am_handler
-		2203, 2204, // regoper, regoperator
-		2276, 2279, 2280, 2283, // any, trigger, language_handler, anyelement
-		2776, 3115, 3310, 3500, // anynonarray, fdw_handler, tsm_handler, anyenum
-		3734, 3769, 3838, // regconfig, regdictionary, event_trigger
+		TableAMHandler, IndexAMHandler,
+		Regoper, Regoperator,
+		Any, Trigger, LanguageHandler, AnyElement,
+		AnyNonArray, FDWHandler, TSMHandler, AnyEnum,
+		Regconfig, Regdictionary, EventTrigger,
 		Regnamespace, Regcollation,
-		5077, 5079: // anycompatible, anycompatiblenonarray
+		AnyCompatible, AnyCompatibleNonArray:
 		return 4
 	case Tid, Macaddr:
 		return 6
 	case Int8, Float8, Money, Time, Timestamp, Timestamptz, Xid8,
 		Macaddr8, PgLSN:
 		return 8
-	case 32, 2281: // pg_ddl_command, internal: SIZEOF_POINTER
+	case PgDDLCommand, Internal: // pg_ddl_command, internal: SIZEOF_POINTER
 		return int16(strconv.IntSize / 8)
 	case Timetz:
 		return 12
-	case Interval, UUID, 600, 1033: // point, aclitem
+	case Interval, UUID, Point, ACLItem:
 		return 16
-	case 628, 718: // line, circle
+	case Line, Circle:
 		return 24
-	case 601, 603: // lseg, box
+	case Lseg, Box:
 		return 32
 	case Name:
 		return 64
-	case Unknown, 2275: // cstring
+	case Unknown, CString:
 		return -2
 	default:
 		return -1
@@ -261,7 +335,7 @@ func (d *Descriptor) PostgreSQLTypeLength() int16 {
 
 func (d *Descriptor) DiagnosticName() string {
 	if IsPseudo(d.id) {
-		if d.id == 2276 {
+		if d.id == Any {
 			return `"any"`
 		}
 		return d.name
@@ -499,10 +573,10 @@ func buildBuiltins() []*Descriptor {
 			vector.fts.char = d
 		case Text:
 			vector.fts.text = d
-		case 1009:
+		case TextArray:
 			vector.fts.textArray = d
 			d.fts.vector, d.fts.text = vector, ftsText
-		case 1002:
+		case CharArray:
 			vector.fts.charArray = d
 		}
 	}
@@ -516,7 +590,7 @@ func buildBuiltins() []*Descriptor {
 		switch d.id {
 		case Float4:
 			vector.fts.real = d
-		case 1021:
+		case Float4Array:
 			vector.fts.realArray = d
 			d.fts.vector = vector
 		case Regconfig:
@@ -579,7 +653,7 @@ func (v Value) IsNull() bool      { return v.null }
 // Retag remints descriptor ownership without changing a concrete scalar datum.
 // It preserves logical identity and physical base constraints, not just payload shape.
 func (v Value) Retag(d *Descriptor) (Value, error) {
-	if v.typ != nil && v.typ.ID() == 32 && v.ValidResult(v.typ.Usage()) && d != nil && d.ID() == 32 && d.Usage().QueryNullUsage() {
+	if v.typ != nil && v.typ.ID() == PgDDLCommand && v.ValidResult(v.typ.Usage()) && d != nil && d.ID() == PgDDLCommand && d.Usage().QueryNullUsage() {
 		v.typ = d
 		return v, nil
 	}
@@ -732,7 +806,7 @@ func Boolean(d *Descriptor, b bool) Value {
 }
 func String(d *Descriptor, s string) Value {
 	if d == nil ||
-		(!IsCharacter(d.id) && !d.IsCitext() && d.id != 2275 && d.id != Refcursor && d.id != Name && d.id != Regclass && d.id != Regtype && d.id != Char) {
+		(!IsCharacter(d.id) && !d.IsCitext() && d.id != CString && d.id != Refcursor && d.id != Name && d.id != Regclass && d.id != Regtype && d.id != Char) {
 		panic("invalid string descriptor")
 	}
 	v := Value{typ: d, text: s}
@@ -874,7 +948,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	}
 	// Dummy pseudo input routines report their SQL diagnostic without granting
 	// the lookup-only identity ordinary datum or codec authority.
-	if IsPseudo(d.id) && d.id != Void && d.id != Unknown && d.id != 2275 && d.id != 2249 {
+	if IsPseudo(d.id) && d.id != Void && d.id != Unknown && d.id != CString && d.id != Record {
 		return Value{}, sqlstate.New("0A000", "cannot accept a value of type "+d.DiagnosticName())
 	}
 	if !d.Concrete() || !d.validTypmod(typmod) {
@@ -928,7 +1002,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		// A negative typmod carries no anonymous record declaration. JSON's
 		// fixed RECORD formal may transport NULL on an occurrence-owned shape,
 		// but record_in cannot decode text without a named/registered layout.
-		if d.id == 2249 && typmod < 0 {
+		if d.id == Record && typmod < 0 {
 			return Value{}, sqlstate.New("0A000", "input of anonymous composite types is not implemented")
 		}
 		return d.compositeInput(ctx, text, env)
@@ -1084,7 +1158,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		return d.numericInput(text, typmod)
 	case Timestamp, Timestamptz:
 		return d.civilInput(text, typmod, env)
-	case Refcursor, 2275:
+	case Refcursor, CString:
 		return String(d, text), nil
 	case Text, BPChar, VarChar:
 		return sizeCharacter(String(d, text), typmod, false)
@@ -1310,10 +1384,10 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 		}
 		defer body.Leave()
 	}
-	if d.id == 2277 && d.Usage().CatalogNullUsage() {
+	if d.id == AnyArray && d.Usage().CatalogNullUsage() {
 		return v.statisticArrayOutput(ctx, env)
 	}
-	if d.id == 32 {
+	if d.id == PgDDLCommand {
 		return "", sqlstate.New("0A000", "cannot display a value of type pg_ddl_command")
 	}
 	if d.IsIntbigGkey() {
@@ -1533,7 +1607,7 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 			return env.Regclass.FormatRegclass(uint32(n))
 		}
 		return v.Text()
-	case Refcursor, Text, BPChar, VarChar, Name, JSON, 2275:
+	case Refcursor, Text, BPChar, VarChar, Name, JSON, CString:
 		return v.text, nil
 	case JSONB:
 		if v.jsonb == nil {
@@ -1834,7 +1908,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 			return "", err
 		}
 		return QuoteLiteral(text), nil
-	case Refcursor, Text, BPChar, VarChar, Name, JSON, 2275:
+	case Refcursor, Text, BPChar, VarChar, Name, JSON, CString:
 		return QuoteLiteral(v.text), nil
 	case JSONB, JSONPath:
 		text, err := d.Output(ctx, v)
@@ -2677,8 +2751,8 @@ func BindOrdering(u Usage) (Comparison, error) {
 		return Comparison{}, fmt.Errorf("invalid ordering collation")
 	}
 	if u.Type.BaseType().IsCatalogVector() ||
-		u.Type.id == 2249 && u.Type.IsComposite() ||
-		u.Type.id == 2287 && u.Type.IsArray() && u.Type.Element().id == 2249 && u.Type.Element().IsComposite() {
+		u.Type.id == Record && u.Type.IsComposite() ||
+		u.Type.id == RecordArray && u.Type.IsArray() && u.Type.Element().id == Record && u.Type.Element().IsComposite() {
 		p, err := BindComparison(u.Type, u.Type, u.Collation, false)
 		if err != nil {
 			return Comparison{}, err

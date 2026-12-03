@@ -12,7 +12,7 @@ import (
 func sqlRoutineParameterShape(view catalog.Read, reader catalog.DefinitionReader, d *catalog.Procedure, raw parser.FunctionExpr) (SQLCallable, bool) {
 	candidate := SQLCallable{Procedure: d, Inputs: make([]sqltype.Usage, len(raw.Args)), InputMap: make([]plan.RoutineInput, len(d.RoutineDefinition().Inputs))}
 	for _, input := range d.RoutineDefinition().Inputs {
-		candidate.polymorphic = candidate.polymorphic || sqltype.PolymorphicFamily(input.Type.ID()) != 0 || input.Type.ID() == 2249
+		candidate.polymorphic = candidate.polymorphic || sqltype.PolymorphicFamily(input.Type.ID()) != 0 || input.Type.ID() == sqltype.Record
 	}
 	for i := range candidate.InputMap {
 		candidate.InputMap[i].Start = -1
@@ -43,10 +43,10 @@ func sqlRoutineParameterShape(view catalog.Read, reader catalog.DefinitionReader
 		if formal.Mode == "v" {
 			variadic = position
 			switch formal.Usage.Type.ID() {
-			case 2277, 5078:
-				id := sqltype.ID(2283)
-				if formal.Usage.Type.ID() == 5078 {
-					id = 5077
+			case sqltype.AnyArray, sqltype.AnyCompatibleArray:
+				id := sqltype.AnyElement
+				if formal.Usage.Type.ID() == sqltype.AnyCompatibleArray {
+					id = sqltype.AnyCompatible
 				}
 				element, ok := catalog.DefinitionTypeAt(view, reader, id)
 				if !ok {

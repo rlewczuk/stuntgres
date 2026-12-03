@@ -52,7 +52,8 @@ func (e JSONBRecord) Reconstruct(info expr.Info, args []expr.Expr) (JSONBRecord,
 			if e.Definitions || info.Usage.Type.ID() != sqltype.Bool {
 				return JSONBRecord{}, fmt.Errorf("invalid JSONB validity result")
 			}
-		} else if info.Usage != args[0].ResultUsage() && !(e.Definitions && info.Usage.Type.ID() == 2249 && args[0].ResultUsage().Type.ID() == 2249) {
+		} else if info.Usage != args[0].ResultUsage() &&
+			!(e.Definitions && info.Usage.Type.ID() == sqltype.Record && args[0].ResultUsage().Type.ID() == sqltype.Record) {
 			return JSONBRecord{}, fmt.Errorf("foreign JSONB record result generation")
 		}
 	}
@@ -113,7 +114,7 @@ func (e JSONBRecord) inputs(c expr.Context) (sqltype.Value, sqltype.Value, sqlty
 		if base.Type() != declared.Type {
 			return sqltype.Value{}, sqltype.Value{}, sqltype.Usage{}, fmt.Errorf("foreign JSONB record base generation")
 		}
-		if declared.Type.ID() == 2249 {
+		if declared.Type.ID() == sqltype.Record {
 			if base.IsNull() {
 				if !e.Definitions {
 					return missing()

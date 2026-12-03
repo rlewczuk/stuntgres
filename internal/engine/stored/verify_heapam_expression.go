@@ -27,7 +27,7 @@ func ValidateInstalledVerifyHeapam(n plan.InstalledVerifyHeapamExpr, v catalog.R
 		return err
 	}
 	shape := n.Usage.Type
-	if shape == nil || shape.ID() != 2249 || !shape.IsComposite() || shape.CompositeLen() != 4 {
+	if shape == nil || shape.ID() != sqltype.Record || !shape.IsComposite() || shape.CompositeLen() != 4 {
 		return fmt.Errorf("stuntgres: invalid verify_heapam OUT shape")
 	}
 	for i, name := range [...]string{"blkno", "offnum", "attnum", "msg"} {

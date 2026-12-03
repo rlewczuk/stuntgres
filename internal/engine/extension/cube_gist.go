@@ -13,10 +13,9 @@ import (
 )
 
 const (
-	cubeGiSTMethodOID   ids.OID    = 783
-	cubeGiSTFloatFamily ids.OID    = 1970 // pg_catalog.float_ops USING btree
-	cubeGiSTInternal    sqltype.ID = 2281
-	cubeGiSTClassName              = "gist_cube_ops"
+	cubeGiSTMethodOID   ids.OID = 783
+	cubeGiSTFloatFamily ids.OID = 1970 // pg_catalog.float_ops USING btree
+	cubeGiSTClassName           = "gist_cube_ops"
 )
 
 // Formal signatures are independent of the (cube,cube) pg_amproc keys.
@@ -33,12 +32,12 @@ type cubeGiSTSupportSpec struct {
 const cubeGiSTSignatureSize = 5*11 - 1
 
 var cubeGiSTSupports = [...]cubeGiSTSupportSpec{
-	{1, "g_cube_consistent", [5]sqltype.ID{cubeGiSTInternal, 0, sqltype.Int2, sqltype.Oid, cubeGiSTInternal}, 5, sqltype.Bool},
-	{2, "g_cube_union", [5]sqltype.ID{cubeGiSTInternal, cubeGiSTInternal}, 2, 0},
-	{5, "g_cube_penalty", [5]sqltype.ID{cubeGiSTInternal, cubeGiSTInternal, cubeGiSTInternal}, 3, cubeGiSTInternal},
-	{6, "g_cube_picksplit", [5]sqltype.ID{cubeGiSTInternal, cubeGiSTInternal}, 2, cubeGiSTInternal},
-	{7, "g_cube_same", [5]sqltype.ID{0, 0, cubeGiSTInternal}, 3, cubeGiSTInternal},
-	{8, "g_cube_distance", [5]sqltype.ID{cubeGiSTInternal, 0, sqltype.Int2, sqltype.Oid, cubeGiSTInternal}, 5, sqltype.Float8},
+	{1, "g_cube_consistent", [5]sqltype.ID{sqltype.Internal, 0, sqltype.Int2, sqltype.Oid, sqltype.Internal}, 5, sqltype.Bool},
+	{2, "g_cube_union", [5]sqltype.ID{sqltype.Internal, sqltype.Internal}, 2, 0},
+	{5, "g_cube_penalty", [5]sqltype.ID{sqltype.Internal, sqltype.Internal, sqltype.Internal}, 3, sqltype.Internal},
+	{6, "g_cube_picksplit", [5]sqltype.ID{sqltype.Internal, sqltype.Internal}, 2, sqltype.Internal},
+	{7, "g_cube_same", [5]sqltype.ID{0, 0, sqltype.Internal}, 3, sqltype.Internal},
+	{8, "g_cube_distance", [5]sqltype.ID{sqltype.Internal, 0, sqltype.Int2, sqltype.Oid, sqltype.Internal}, 5, sqltype.Float8},
 }
 
 var cubeGiSTStrategies = [...]struct {

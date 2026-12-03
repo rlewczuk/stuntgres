@@ -88,17 +88,17 @@ func compositeDescriptor(
 	}
 	definition := &compositeDefinition{members: slices.Clone(members), attributes: make(map[int32]int, len(members))}
 	var names map[string]bool
-	if id != 2249 {
+	if id != Record {
 		names = make(map[string]bool, len(members))
 	}
 	generations := make(map[ID]*Descriptor)
 	var coherent func(*Descriptor) bool
 	coherent = func(d *Descriptor) bool {
-		if d.id == id && id != 2249 {
+		if d.id == id && id != Record {
 			return false
 		}
 		// Anonymous shapes share a SQL OID, not a catalog generation.
-		if d.id != 2249 {
+		if d.id != Record {
 			if old, found := generations[d.id]; found {
 				return old == d
 			}
@@ -214,8 +214,8 @@ func (v Value) validCompositePayload() bool {
 // cast. Retained fields are mapped by stable attribute, missing fields become
 // exact typed NULLs, and dropped fields disappear. Unchanged payloads are shared.
 func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descriptor) (Value, error)) (Value, error) {
-	if v.typ != nil && v.typ.ID() == 10029 && v.typ.Usage().CatalogNullUsage() {
-		if target == nil || target.ID() != 10029 || !target.Usage().CatalogNullUsage() || !v.validStatisticResult() {
+	if v.typ != nil && v.typ.ID() == PgStatistic && v.typ.Usage().CatalogNullUsage() {
+		if target == nil || target.ID() != PgStatistic || !target.Usage().CatalogNullUsage() || !v.validStatisticResult() {
 			return Value{}, fmt.Errorf("invalid statistic row mapping")
 		}
 		if v.null {

@@ -85,7 +85,7 @@ func (n StatisticsMCVItems) ValidateStoredProvider() error {
 		n.Arg.ResultUsage().Type == nil ||
 		n.Arg.ResultUsage().Type.ID() != sqltype.PgMCVList ||
 		d == nil ||
-		d.ID() != 2249 ||
+		d.ID() != sqltype.Record ||
 		!d.IsComposite() ||
 		d.CompositeLen() != len(statisticsMCVItemNames) {
 		return fmt.Errorf("stuntgres: invalid MCV item signature")

@@ -86,10 +86,10 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: missing columns domain")
 		}
 		baseID := sqltype.VarChar
-		if spec.Type == 13248 {
+		if spec.Type == sqltype.InfoSQLIdentifier {
 			baseID = sqltype.Name
 		}
-		if spec.Type == 13243 {
+		if spec.Type == sqltype.InfoCardinalNumber {
 			baseID = sqltype.Int4
 		}
 		base, ok := in.Catalog.LookupType(baseID)

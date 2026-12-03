@@ -202,7 +202,7 @@ func PLReturnPolicy(result sqltype.Usage, outputs int, procedure bool) parser.PL
 		return parser.PLReturnPolicy{Code: "42601", Message: "RETURN cannot have a parameter in a procedure"}
 	case outputs != 0:
 		return parser.PLReturnPolicy{Code: "42804", Message: "RETURN cannot have a parameter in function with OUT parameters"}
-	case result.Type != nil && (result.Type.ID() == sqltype.Void || result.Type.ID() == 3838):
+	case result.Type != nil && (result.Type.ID() == sqltype.Void || result.Type.ID() == sqltype.EventTrigger):
 		return parser.PLReturnPolicy{Code: "42804", Message: "RETURN cannot have a parameter in function returning void"}
 	default:
 		return parser.PLReturnPolicy{}
@@ -250,12 +250,12 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 		var err error
 		switch definition.Invocation {
 		case DMLTriggerInvocation:
-			if definition.Result.Type.ID() != 2279 {
+			if definition.Result.Type.ID() != sqltype.Trigger {
 				return nil, fmt.Errorf("stuntgres: invalid DML trigger result")
 			}
 			variables, err = triggerVariables(resolve)
 		case EventTriggerInvocation:
-			if definition.Result.Type.ID() != 3838 {
+			if definition.Result.Type.ID() != sqltype.EventTrigger {
 				return nil, fmt.Errorf("stuntgres: invalid event trigger result")
 			}
 			variables, err = eventTriggerVariables(resolve)
@@ -277,7 +277,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 			PLVariable{
 				Name:                  f.Name,
 				Usage:                 f.Usage,
-				Record:                f.Usage.Type.ID() == 2249,
+				Record:                f.Usage.Type.ID() == sqltype.Record,
 				InheritInputCollation: f.Usage.Collation.ID != 0 || sqltype.PolymorphicFamily(f.Usage.Type.ID()) != 0,
 			},
 		)

@@ -148,7 +148,7 @@ func (b *Binder) assignCompositeMember(node expr.Expr, target sqltype.Usage, mod
 	}
 	// Structural conversion is an anonymous RECORD authority, not permission
 	// to reinterpret a named constructor or a domain's underlying members.
-	if row, ok := node.(plan.RowExpr); ok && row.Usage.Type.ID() == 2249 && target.Type.BaseType().IsComposite() {
+	if row, ok := node.(plan.RowExpr); ok && row.Usage.Type.ID() == sqltype.Record && target.Type.BaseType().IsComposite() {
 		if row.Raw != nil {
 			return b.BindRow(*row.Raw, target, mode, pos)
 		}
@@ -220,7 +220,7 @@ func (b *Binder) SelectCompositeField(base expr.Expr, name string, pos parser.Po
 	}
 	message := fmt.Sprintf("column %q not found in data type %s", name, b.DiagnosticTypeName(typ))
 	errorPos := pos
-	if shape.ID() == 2249 {
+	if shape.ID() == sqltype.Record {
 		message = fmt.Sprintf("could not identify column %q in record data type", name)
 		// PostgreSQL locates an anonymous-record field failure at the
 		// record expression, not the following attribute token.
@@ -235,7 +235,7 @@ func (b *Binder) SelectCompositeField(base expr.Expr, name string, pos parser.Po
 func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position) (expr.Expr, error) {
 	shape := base.ResultUsage().Type.BaseType()
 	member := shape.CompositeMember(index)
-	if shape.ID() == 10029 && shape.Usage().CatalogNullUsage() {
+	if shape.ID() == sqltype.PgStatistic && shape.Usage().CatalogNullUsage() {
 		descriptor, _ := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
 		typ, ok := descriptor.(*catalog.Type)
 		if !ok || typ.SQLType != shape {
@@ -243,7 +243,7 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 		}
 		read := b.BindingCatalog()
 		b.dependency(read.CatalogOwner().Domain.Ref(read.Epoch(), typ.Address()), typ.Revision())
-	} else if shape.ID() != 2249 {
+	} else if shape.ID() != sqltype.Record {
 		descriptor, _ := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
 		typ, ok := descriptor.(*catalog.Type)
 		if !ok || typ.SQLType != shape || typ.OwningRelation == (ids.ObjectAddress{}) {

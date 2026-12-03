@@ -146,7 +146,7 @@ func BindExclusionOperator(u Usage, class IndexClass, name string, member uint32
 	}
 	input := class.input
 	if class.enum {
-		input = 3500 // Released polymorphic anyenum operator input.
+		input = AnyEnum // Released polymorphic anyenum operator input.
 	}
 	if input == 0 {
 		return ExclusionOperator{}, fmt.Errorf("missing exclusion class input")

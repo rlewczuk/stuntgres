@@ -48,8 +48,8 @@ func installStatisticDescriptors(types map[ID]*Descriptor) {
 // RebindStatisticDescriptors preserves the authentic fixed catalog shape when
 // replacement retains selected destination builtin member generations.
 func RebindStatisticDescriptors(row, array *Descriptor, usages []Usage) (*Descriptor, *Descriptor, error) {
-	if row == nil || row.id != 10029 || !row.Usage().CatalogNullUsage() ||
-		array == nil || array.id != 10028 || !array.Usage().CatalogNullUsage() || array.element != row ||
+	if row == nil || row.id != PgStatistic || !row.Usage().CatalogNullUsage() ||
+		array == nil || array.id != PgStatisticArray || !array.Usage().CatalogNullUsage() || array.element != row ||
 		len(usages) != row.CompositeLen() {
 		return nil, nil, fmt.Errorf("invalid catalog statistic description rebind")
 	}

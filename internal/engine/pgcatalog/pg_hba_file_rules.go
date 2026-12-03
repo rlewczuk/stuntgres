@@ -13,12 +13,12 @@ var hbaFileRulesColumns = []ColumnSpec{
 	{"file_name", sqltype.Text, true, 0, 0, -1},
 	{"line_number", sqltype.Int4, true, 0, 0, -1},
 	{"type", sqltype.Text, true, 0, 0, -1},
-	{"database", sqltype.ID(1009), true, 0, 0, -1},
-	{"user_name", sqltype.ID(1009), true, 0, 0, -1},
+	{"database", sqltype.TextArray, true, 0, 0, -1},
+	{"user_name", sqltype.TextArray, true, 0, 0, -1},
 	{"address", sqltype.Text, true, 0, 0, -1},
 	{"netmask", sqltype.Text, true, 0, 0, -1},
 	{"auth_method", sqltype.Text, true, 0, 0, -1},
-	{"options", sqltype.ID(1009), true, 0, 0, -1},
+	{"options", sqltype.TextArray, true, 0, 0, -1},
 	{"error", sqltype.Text, true, 0, 0, -1},
 }
 
@@ -38,7 +38,7 @@ func capturePGHBAFileRules(in Input) ([][]sqltype.Value, error) {
 		if actual.Usage.Typmod != -1 || actual.Usage.Collation.ID != collation || actual.DeclaredDimensions != 0 || !actual.Nullable || !actual.NullabilityKnown {
 			return nil, fmt.Errorf("stuntgres: invalid HBA rules source attribute")
 		}
-		if expected.Type == 1009 && (actual.Usage.Type.Element() == nil || actual.Usage.Type.Element().ID() != sqltype.Text) {
+		if expected.Type == sqltype.TextArray && (actual.Usage.Type.Element() == nil || actual.Usage.Type.Element().ID() != sqltype.Text) {
 			return nil, fmt.Errorf("stuntgres: invalid HBA rules array element")
 		}
 	}

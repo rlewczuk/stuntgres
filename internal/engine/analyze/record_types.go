@@ -18,7 +18,7 @@ func RecordTypeMapper(
 		if old.IsDeferredRecord() {
 			return old
 		}
-		if old == nil || !sqltype.OccurrenceRecordArray(old) && (old.ID() != 2249 || !old.IsComposite()) {
+		if old == nil || !sqltype.OccurrenceRecordArray(old) && (old.ID() != sqltype.Record || !old.IsComposite()) {
 			return leaf(old)
 		}
 		if mapped, ok := records[old]; ok {

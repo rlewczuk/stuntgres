@@ -30,7 +30,7 @@ func BindHstoreRows(kind HstoreRowsKind, input, result Usage) (HstoreRowsPlan, e
 			return invalid()
 		}
 	} else {
-		if result.Type.ID() != 2249 || !result.Type.IsComposite() || result.Type.CompositeLen() != 2 {
+		if result.Type.ID() != Record || !result.Type.IsComposite() || result.Type.CompositeLen() != 2 {
 			return invalid()
 		}
 		for i, name := range []string{"key", "value"} {

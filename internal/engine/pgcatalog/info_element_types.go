@@ -76,9 +76,9 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 		domain, ok := in.Catalog.LookupType(expected.Type)
 		baseID := sqltype.VarChar
 		switch expected.Type {
-		case 13248:
+		case sqltype.InfoSQLIdentifier:
 			baseID = sqltype.Name
-		case 13243:
+		case sqltype.InfoCardinalNumber:
 			baseID = sqltype.Int4
 		}
 		base, exists := in.Catalog.LookupType(baseID)

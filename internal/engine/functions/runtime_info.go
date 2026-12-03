@@ -155,7 +155,7 @@ func (n RuntimeCapability) Validate() error {
 }
 func (n LoadedModules) Validate() error {
 	d := n.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 3 {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid loaded modules record")
 	}
 	for i, name := range [...]string{"module_name", "version", "file_name"} {

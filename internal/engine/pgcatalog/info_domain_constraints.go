@@ -27,9 +27,9 @@ func captureInfoDomainConstraints(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid domain_constraints source")
 	}
 	for i, column := range in.Source.Columns {
-		domain, base := sqltype.ID(13248), sqltype.Name
+		domain, base := sqltype.InfoSQLIdentifier, sqltype.Name
 		if i >= 6 {
-			domain, base = 13256, sqltype.VarChar
+			domain, base = sqltype.InfoYesOrNo, sqltype.VarChar
 		}
 		typ, ok := in.Catalog.LookupType(domain)
 		physical, present := in.Catalog.LookupType(base)

@@ -208,7 +208,7 @@ func NewIntaggArrayAggregateProvider(
 	if !p.valid() ||
 		argument.ID() != sqltype.Int4 ||
 		internal == nil ||
-		internal.ID() != sqltype.ID(2281) ||
+		internal.ID() != sqltype.Internal ||
 		aggregate == nil ||
 		supports[0] == nil ||
 		supports[1] == nil {

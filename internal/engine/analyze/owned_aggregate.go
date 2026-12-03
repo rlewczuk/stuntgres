@@ -146,7 +146,7 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 	ref := b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), d.Address())
 	b.dependency(ref, d.Revision())
 	call.Provider, call.Routine, call.Ref = provider, ref, ref
-	if ordered && provider.StateUsage.Type.ID() == 2281 {
+	if ordered && provider.StateUsage.Type.ID() == sqltype.Internal {
 		provider.ContextOrder = call.Order
 		keys := make([]functions.AggregateSortKey, len(call.Order))
 		for i, key := range call.Order {

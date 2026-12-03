@@ -173,7 +173,7 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 	case regexpLike:
 		id = Bool
 	case regexpMatch, RegexpMatches, regexpSplitArray:
-		id = 1009
+		id = TextArray
 	}
 	if result.Type.ID() != id {
 		return p, fmt.Errorf("invalid regexp result")

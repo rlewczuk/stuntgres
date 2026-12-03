@@ -82,7 +82,7 @@ func bindComparisonLeaf(left, right *Descriptor, collation CollationRef, conflic
 	// or array provider to its container. Direct record operations do not
 	// perform this preflight, and anonymous RECORD deliberately assumes both
 	// capabilities because its occurrence shape is not a catalog type.
-	if bound.composite != nil && baseLeft.ID() != 2249 {
+	if bound.composite != nil && baseLeft.ID() != Record {
 		bound.missingEquality = bound.missingEquality || !bound.composite.equality
 		bound.missingOrdering = bound.missingOrdering || !bound.composite.ordering
 	}

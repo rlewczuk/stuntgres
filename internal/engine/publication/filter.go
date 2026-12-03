@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype"
 )
 
 // ValidateFilter inspects the normal bound tree, including expanded virtual
@@ -61,7 +62,7 @@ func ValidateFilter(ctx context.Context, v catalog.Read, p *stored.Policy, posit
 				// A normal ROW constructor has an occurrence-owned RECORD shape,
 				// not builtin inventory provenance or a user-defined catalog type.
 				// Its executable members are inspected by the same tree walk.
-				if usage.Type.IsUserDefined() && !(usage.Type.ID() == 2249 && usage.Type.IsComposite()) {
+				if usage.Type.IsUserDefined() && !(usage.Type.ID() == sqltype.Record && usage.Type.IsComposite()) {
 					failureDetail = "User-defined types are not allowed."
 					return
 				}

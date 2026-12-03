@@ -115,7 +115,7 @@ func (b *Binder) cast(
 			return boundChild, nil
 		}
 	}
-	if target.Type.ID() == 2281 {
+	if target.Type.ID() == sqltype.Internal {
 		source := "unknown"
 		if !isNull || rawNull.Value.Kind != parser.NullValue && rawNull.Value.Kind != parser.StringValue {
 			child := boundChild
@@ -132,7 +132,7 @@ func (b *Binder) cast(
 	}
 	if literal, ok := raw.Child.(parser.LiteralExpr); ok && (literal.Value.Kind == parser.NullValue || literal.Value.Kind == parser.StringValue) {
 		switch target.Type.ID() {
-		case 2276, 2283, 2776, 5077, 5079:
+		case sqltype.Any, sqltype.AnyElement, sqltype.AnyNonArray, sqltype.AnyCompatible, sqltype.AnyCompatibleNonArray:
 			node, err := b.Bind(raw.Child, outerPolicy)
 			if err == nil && witness != nil {
 				address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(target.Type.ID())}
@@ -144,9 +144,9 @@ func (b *Binder) cast(
 				*witness = &functions.TypeInquiryUnknownArgument{Literal: literal, CastType: target.Type, Raw: raw}
 			}
 			return node, err
-		case 3500:
+		case sqltype.AnyEnum:
 			return nil, expr.ErrorAt("42846", "cannot cast type unknown to anyenum", raw.Pos)
-		case 269, 325, 2280, 3115, 3310, 2279, 3838:
+		case sqltype.TableAMHandler, sqltype.IndexAMHandler, sqltype.LanguageHandler, sqltype.FDWHandler, sqltype.TSMHandler, sqltype.Trigger, sqltype.EventTrigger:
 			return nil, expr.ErrorAt("0A000", "cannot accept a value of type "+target.Type.Name(), literal.Value.Pos)
 		}
 		if literal.Value.Kind == parser.NullValue && target.QueryNullUsage() {
@@ -158,8 +158,8 @@ func (b *Binder) cast(
 		sqltype.IsPseudo(target.Type.ID()) &&
 		target.Type.ID() != sqltype.Void &&
 		target.Type.ID() != sqltype.Unknown &&
-		target.Type.ID() != 2275 &&
-		target.Type.ID() != 2249 {
+		target.Type.ID() != sqltype.CString &&
+		target.Type.ID() != sqltype.Record {
 		return nil, expr.ErrorAt("0A000", "cannot accept a value of type "+target.Type.Name(), literal.Value.Pos)
 	}
 	if b.Clause.JSONBRecordBase && raw.Syntax != parser.FunctionCast && target.Type.IsUserDefined() && target.Type.BaseType().IsComposite() {
@@ -238,7 +238,7 @@ func (b *Binder) cast(
 		}
 		return node, err
 	}
-	if row, ok := raw.Child.(parser.RowExpr); ok && target.Type.BaseType().IsComposite() && target.Type.ID() != 2249 {
+	if row, ok := raw.Child.(parser.RowExpr); ok && target.Type.BaseType().IsComposite() && target.Type.ID() != sqltype.Record {
 		return b.BindRow(row, target, sqltype.Explicit, raw.Pos)
 	}
 	if literal, ok := raw.Child.(parser.LiteralExpr); ok && target.Type.ID() == sqltype.Regclass && literal.Value.Kind == parser.StringValue {

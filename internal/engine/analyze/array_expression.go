@@ -80,7 +80,7 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 			target = selected
 		} else {
 			array, ok := b.definitionArray(selected.Type)
-			if selected.Type.ID() == 2249 && selected.Type.IsComposite() {
+			if selected.Type.ID() == sqltype.Record && selected.Type.IsComposite() {
 				var err error
 				array, err = sqltype.Array(2287, "_record", selected.Type)
 				if err != nil {
@@ -148,13 +148,13 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 					}
 				}
 			}
-		} else if childUsage.Type.ID() == 2249 &&
+		} else if childUsage.Type.ID() == sqltype.Record &&
 			childUsage.Type.IsComposite() &&
 			o.Node != nil &&
 			o.Node.ResultUsage().Type.IsDeferredRecord() &&
 			plan.StructuralNull(o.Node) {
 			node = plan.LiteralExpr{Info: b.Info(childUsage, o.Node.SourcePosition(), o.Node.Properties()), Value: sqltype.Null(childUsage.Type)}
-		} else if childUsage.Type.ID() == 2249 && childUsage.Type.IsComposite() && o.Node != nil && o.Node.ResultUsage().Type.IsComposite() {
+		} else if childUsage.Type.ID() == sqltype.Record && childUsage.Type.IsComposite() && o.Node != nil && o.Node.ResultUsage().Type.IsComposite() {
 			node, err = b.assignCompositeMember(o.Node, childUsage, sqltype.Implicit, o.Node.SourcePosition())
 		} else {
 			node, err = b.CoerceConditional(o, childUsage, "ARRAY")

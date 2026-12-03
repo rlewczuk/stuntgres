@@ -18,7 +18,7 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		return v.null == other.null, nil
 	}
 	if v.ddlCommand != nil || other.ddlCommand != nil {
-		return v.typ != nil && other.typ != nil && v.typ.ID() == 32 && other.typ.ID() == 32 &&
+		return v.typ != nil && other.typ != nil && v.typ.ID() == PgDDLCommand && other.typ.ID() == PgDDLCommand &&
 			v.ValidResult(v.typ.Usage()) && other.ValidResult(other.typ.Usage()) &&
 			v.ddlCommand != nil && other.ddlCommand != nil &&
 			v.ddlCommand.command == other.ddlCommand.command, nil

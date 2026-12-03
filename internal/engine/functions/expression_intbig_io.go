@@ -34,8 +34,8 @@ func (e IntbigIO) Validate() error {
 		e.Name == "" {
 		return fmt.Errorf("stuntgres: invalid installed intbig I/O call")
 	}
-	if e.Member == 4 && e.Formal.ID() == 2275 && e.Usage.Type == e.Datum ||
-		e.Member == 5 && e.Formal == e.Datum && e.Usage.Type != nil && e.Usage.Type.ID() == 2275 {
+	if e.Member == 4 && e.Formal.ID() == sqltype.CString && e.Usage.Type == e.Datum ||
+		e.Member == 5 && e.Formal == e.Datum && e.Usage.Type != nil && e.Usage.Type.ID() == sqltype.CString {
 		return nil
 	}
 	return fmt.Errorf("stuntgres: invalid installed intbig I/O signature")

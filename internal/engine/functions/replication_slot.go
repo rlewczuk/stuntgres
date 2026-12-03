@@ -216,7 +216,7 @@ func (n ReplicationSlot) Validate() error {
 		}
 		return nil
 	}
-	if d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 2 {
+	if d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid slot record")
 	}
 	for i, label := range []string{"slot_name", "lsn"} {

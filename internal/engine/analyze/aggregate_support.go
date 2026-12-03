@@ -34,7 +34,7 @@ func (b *Binder) SelectAggregateSupport(
 		operands[i] = ComparisonOperand{Node: plan.ParameterExpr{Info: expr.Info{Usage: u, Property: expr.Properties{ParameterDependent: true}}, Number: i + 1}}
 		familyArgs[i] = functions.Argument{Expression: operands[i].Node, Usage: u}
 		names[i] = u.Type.DiagnosticName()
-		if u.Type.ID() == 2276 {
+		if u.Type.ID() == sqltype.Any {
 			names[i] = `"any"`
 		}
 	}
@@ -54,7 +54,7 @@ func (b *Binder) SelectAggregateSupport(
 				continue
 			}
 			if functions.IsAggregateContextSupport(uint32(d.Address().ObjectID)) && d.Builtin != nil && d.Builtin.Variadic == 2276 {
-				if len(inputs) > 0 && inputs[0].Type.ID() == 2281 {
+				if len(inputs) > 0 && inputs[0].Type.ID() == sqltype.Internal {
 					candidates = append(candidates, SQLCallable{Procedure: d, Inputs: append([]sqltype.Usage(nil), inputs...), Path: i})
 				}
 				continue
@@ -70,7 +70,7 @@ func (b *Binder) SelectAggregateSupport(
 			raw.Variadic = false
 			polymorphic := false
 			for _, formal := range candidate.Inputs {
-				polymorphic = polymorphic || !formal.Type.Concrete() && formal.Type.ID() != 2281
+				polymorphic = polymorphic || !formal.Type.Concrete() && formal.Type.ID() != sqltype.Internal
 			}
 			if candidate.polymorphic && polymorphic {
 				candidate.Targets = append([]sqltype.Usage(nil), candidate.Inputs...)
@@ -99,7 +99,7 @@ func (b *Binder) SelectAggregateSupport(
 		candidates = SelectSQLCallables(view, candidates, operands, nil)
 	}
 	if len(candidates) != 1 {
-		if len(candidates) == 0 && len(inputs) == 2 && inputs[0].Type.ID() == 2281 && inputs[1].Type.ID() == 2276 {
+		if len(candidates) == 0 && len(inputs) == 2 && inputs[0].Type.ID() == sqltype.Internal && inputs[1].Type.ID() == sqltype.Any {
 			for i := range path.Count() {
 				if path.At(i).ObjectID != ids.PGCatalogNamespaceOID {
 					continue

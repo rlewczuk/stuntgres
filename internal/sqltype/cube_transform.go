@@ -27,7 +27,7 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 	for i, arg := range args {
 		valid := arg.typ == d && (arg.null || arg.validCube())
 		if operation == CubeSubset && i == 1 {
-			valid = arg.typ != nil && arg.typ.ID() == 1007 && arg.typ.IsArray() && arg.typ.Element().ID() == Int4 && (arg.null || arg.array != nil)
+			valid = arg.typ != nil && arg.typ.ID() == Int4Array && arg.typ.IsArray() && arg.typ.Element().ID() == Int4 && (arg.null || arg.array != nil)
 		} else if operation == CubeEnlarge && i > 0 {
 			id := Float8
 			if i == 2 {

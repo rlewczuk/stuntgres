@@ -26,9 +26,9 @@ func captureKeyColumnUsage(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid key_column_usage source")
 	}
 	for i, column := range in.Source.Columns {
-		domain, base := sqltype.ID(13248), sqltype.Name
+		domain, base := sqltype.InfoSQLIdentifier, sqltype.Name
 		if i >= 7 {
-			domain, base = 13243, sqltype.Int4
+			domain, base = sqltype.InfoCardinalNumber, sqltype.Int4
 		}
 		typ := column.Usage.Type
 		if typ == nil || !typ.IsDomain() || typ.ID() != domain || typ.BaseType().ID() != base {

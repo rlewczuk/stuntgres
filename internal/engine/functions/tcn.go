@@ -50,7 +50,7 @@ func bindTcn(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return routine.Attach(Tcn{Info: b.Info(b.Type(2279).Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile})})
 }
 func (n Tcn) Validate() error {
-	if n.Usage.Type == nil || n.Usage.Type.ID() != 2279 || n.RoutineReference == nil {
+	if n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Trigger || n.RoutineReference == nil {
 		return fmt.Errorf("stuntgres: invalid tcn call")
 	}
 	return nil

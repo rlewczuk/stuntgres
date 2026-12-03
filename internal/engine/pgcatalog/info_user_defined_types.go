@@ -34,11 +34,11 @@ func captureInfoUserDefinedTypes(in Input) ([][]sqltype.Value, error) {
 		current, ok := in.Catalog.LookupType(base.Type.ID())
 		expected, mod, collation := sqltype.Name, int32(-1), uint32(950)
 		switch id {
-		case 13246:
+		case sqltype.InfoCharacterData:
 			expected = sqltype.VarChar
-		case 13256:
+		case sqltype.InfoYesOrNo:
 			expected, mod = sqltype.VarChar, 7
-		case 13243:
+		case sqltype.InfoCardinalNumber:
 			expected, collation = sqltype.Int4, 0
 		}
 		if !ok || base.Type != current || base.Type.ID() != expected || base.Typmod != mod || base.Collation.ID != collation {

@@ -15,7 +15,7 @@ type JSONBRecordResultPlan struct {
 }
 
 func PlanJSONBRecordResult(source, target *Descriptor, env InputEnvironment) (JSONBRecordResultPlan, error) {
-	if !source.Concrete() || !source.BaseType().IsComposite() || !target.Concrete() || target.ID() != 2249 || !target.IsComposite() {
+	if !source.Concrete() || !source.BaseType().IsComposite() || !target.Concrete() || target.ID() != Record || !target.IsComposite() {
 		return JSONBRecordResultPlan{}, fmt.Errorf("invalid JSONB record result descriptors")
 	}
 	plan := JSONBRecordResultPlan{source: source, target: target}

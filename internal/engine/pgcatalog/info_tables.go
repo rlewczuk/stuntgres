@@ -54,7 +54,7 @@ func captureInfoTables(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: missing tables domain")
 		}
 		baseID := sqltype.VarChar
-		if spec.Type == 13248 {
+		if spec.Type == sqltype.InfoSQLIdentifier {
 			baseID = sqltype.Name
 		}
 		base, ok := in.Catalog.LookupType(baseID)

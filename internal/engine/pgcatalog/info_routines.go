@@ -50,11 +50,11 @@ func captureInfoRoutines(in Input) ([][]sqltype.Value, error) {
 		}
 		baseID := sqltype.VarChar
 		switch expected.Type {
-		case 13248:
+		case sqltype.InfoSQLIdentifier:
 			baseID = sqltype.Name
-		case 13243:
+		case sqltype.InfoCardinalNumber:
 			baseID = sqltype.Int4
-		case 13254:
+		case sqltype.InfoTimeStamp:
 			baseID = sqltype.Timestamptz
 		}
 		base, ok := in.Catalog.LookupType(baseID)

@@ -52,7 +52,7 @@ func BindPartitionHash(u Usage, c IndexClass) (PartitionHash, error) {
 		return PartitionHash{}, fmt.Errorf("partition hash has no registered native support")
 	}
 	input := ID(n.Left)
-	if input == 3500 {
+	if input == AnyEnum {
 		input = u.Type.BaseType().id
 	}
 	return PartitionHash{usage: u, class: c, input: input, routine: n.OID}, nil

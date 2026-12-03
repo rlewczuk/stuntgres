@@ -32,12 +32,12 @@ func BindGistStoredColumn(input Usage, c IndexClass, lookup func(ID) (*Descripto
 	switch storage {
 	case 0:
 		return GistIncludeColumn(input)
-	case 3642:
+	case GTSVector:
 		if input.Type.BaseType().ID() != TSVector {
 			return GistStoredColumn{}, fmt.Errorf("stuntgres: invalid gtsvector storage")
 		}
 		return GistStoredColumn{vector: true}, nil
-	case 3831:
+	case AnyRange:
 		base := input.Type.BaseType()
 		if !base.IsMultirange() {
 			return GistStoredColumn{}, fmt.Errorf("stuntgres: invalid GiST polymorphic range storage")

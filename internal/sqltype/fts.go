@@ -26,7 +26,7 @@ func TSQueryValue(d *Descriptor, query *fts.Query) (Value, error) {
 
 // LexicalArray projects internal dictionary metadata at the SQL boundary only.
 func LexicalArray(d *Descriptor, result fts.LexicalResult) (Value, error) {
-	if d == nil || d.ID() != 1009 || !d.IsArray() || d.Element().ID() != Text {
+	if d == nil || d.ID() != TextArray || !d.IsArray() || d.Element().ID() != Text {
 		return Value{}, fmt.Errorf("invalid dictionary result descriptor")
 	}
 	if !result.Recognized {

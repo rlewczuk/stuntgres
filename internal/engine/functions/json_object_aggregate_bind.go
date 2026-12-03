@@ -87,7 +87,7 @@ func buildJSONObjectAggregateCall(b AggregateBinder, raw parser.AggregateExpr, b
 	if strict {
 		operation = AggregateJSONObjectStrict
 	}
-	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2276), sqltype.ID(2276))
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.Any, sqltype.Any)
 	if err != nil {
 		return AggregateCall{}, expr.Info{}, err
 	}

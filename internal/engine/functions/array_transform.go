@@ -134,7 +134,7 @@ func (e ArrayTransform) Validate() error {
 	if array == nil {
 		return bad()
 	}
-	pseudo := first.CatalogNullUsage() && (first.Type.ID() == 2277 || first.Type.IsArray())
+	pseudo := first.CatalogNullUsage() && (first.Type.ID() == sqltype.AnyArray || first.Type.IsArray())
 	if pseudo {
 		if e.Kind != arrayReverse && e.Kind != ArraySort && e.Kind != arrayTrim && e.Kind != ArrayToString {
 			return bad()

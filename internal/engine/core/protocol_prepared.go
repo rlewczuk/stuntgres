@@ -81,7 +81,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 				err = sqlstate.New("42704", fmt.Sprintf("type with OID %d does not exist", oid))
 				break
 			}
-			if typ.ID() == 2249 {
+			if typ.ID() == sqltype.Record {
 				// RECORD has an existing occurrence-owned NULL/input-boundary
 				// provider; the catalog identity alone is lookup-only.
 				typ = sqltype.DeferredRecord()

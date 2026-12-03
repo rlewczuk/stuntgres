@@ -29,7 +29,7 @@ func (op IntarraySetOperation) Validate(left, right, result *Descriptor) error {
 		left == nil ||
 		right == nil ||
 		result == nil ||
-		left.ID() != 1007 ||
+		left.ID() != Int4Array ||
 		!left.Concrete() ||
 		!left.IsArray() ||
 		left.Element().ID() != Int4 {

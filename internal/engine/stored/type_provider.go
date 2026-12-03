@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 // TypeProvider validates the type class: identity, ACL baseline, installed
@@ -59,7 +60,10 @@ func (TypeProvider) Validate(view catalog.Read, descriptor catalog.Descriptor) e
 		}
 	}
 	if t.SQLType.IsComposite() && t.SQLType.Usage().CatalogNullUsage() {
-		if t.SQLType.ID() != 10029 || t.Namespace().ObjectID != ids.PGCatalogNamespaceOID || t.Name() != "pg_statistic" || t.OwningRelation != (ids.ObjectAddress{}) {
+		if t.SQLType.ID() != sqltype.PgStatistic ||
+			t.Namespace().ObjectID != ids.PGCatalogNamespaceOID ||
+			t.Name() != "pg_statistic" ||
+			t.OwningRelation != (ids.ObjectAddress{}) {
 			return fmt.Errorf("stuntgres: invalid catalog NULL row authority")
 		}
 		for i := range t.SQLType.CompositeLen() {

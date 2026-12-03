@@ -41,7 +41,7 @@ func IsAggregateContextSupport(oid uint32) bool {
 func AggregateContextSupportResult(oid uint32) sqltype.ID {
 	switch oid {
 	case 3971:
-		return sqltype.ID(2281) // internal
+		return sqltype.Internal
 	case 3987, 3993:
 		return sqltype.Int8
 	case 3989, 3991:

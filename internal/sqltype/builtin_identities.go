@@ -669,21 +669,21 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			}
 			byID[fact.id] = d
 		}
-		if fact.id == 2275 {
+		if fact.id == CString {
 			d.lookupOnly = false
 		}
 		d.associatedArray, d.namespace = fact.array, fact.namespace
-		if fact.id == 2277 {
+		if fact.id == AnyArray {
 			d.catalogNullOwner = d
 		}
 		switch fact.id {
-		case 2277, 5078, 3831, 5080, 4537, 4538, 32:
+		case AnyArray, AnyCompatibleArray, AnyRange, AnyCompatibleRange, AnyMultirange, AnyCompatibleMultirange, PgDDLCommand:
 			d.queryNullOwner = d
 		}
 		if PolymorphicFamily(fact.id) != 0 {
 			d.polymorphicOwner = d
 		}
-		if fact.id == 603 {
+		if fact.id == Box {
 			d.delimiter = ';'
 		}
 		result = append(result, d)
@@ -744,19 +744,19 @@ func (d *Descriptor) IsBuiltinGeometryCompanion() bool {
 
 // IsBuiltinRefcursorCompanion reports whether d is the reciprocal builtin refcursor array.
 func (d *Descriptor) IsBuiltinRefcursorCompanion() bool {
-	return d.IsArray() && d.id == 2201 && d.namespace == "pg_catalog" &&
+	return d.IsArray() && d.id == RefcursorArray && d.namespace == "pg_catalog" &&
 		d.element.id == Refcursor && d.element.namespace == d.namespace && d.element.associatedArray == d.id
 }
 
 // IsBuiltinTSVectorCompanion reports whether d is the reciprocal builtin tsvector array.
 func (d *Descriptor) IsBuiltinTSVectorCompanion() bool {
-	return d.IsArray() && d.id == 3643 && d.name == "_tsvector" && d.namespace == "pg_catalog" &&
+	return d.IsArray() && d.id == TSVectorArray && d.name == "_tsvector" && d.namespace == "pg_catalog" &&
 		d.element.id == TSVector && d.element.namespace == d.namespace && d.element.associatedArray == d.id
 }
 
 // IsBuiltinInt4RangeCompanion reports whether d is the reciprocal builtin int4range array.
 func (d *Descriptor) IsBuiltinInt4RangeCompanion() bool {
-	return d.IsArray() && d.id == 3905 && d.name == "_int4range" && d.namespace == "pg_catalog" &&
+	return d.IsArray() && d.id == Int4RangeArray && d.name == "_int4range" && d.namespace == "pg_catalog" &&
 		d.element.id == Int4Range && d.element.namespace == d.namespace && d.element.associatedArray == d.id
 }
 

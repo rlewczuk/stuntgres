@@ -84,11 +84,11 @@ func (b *Binder) resolveComparisonCandidates(
 
 // Specialize selected catalog formals without choosing another overload.
 func (b *Binder) comparisonInputType(id sqltype.ID, own, other *sqltype.Descriptor) *sqltype.Descriptor {
-	polymorphic := !b.Type(id).Concrete() && id != 2249
-	if own == nil && id == 2249 {
+	polymorphic := !b.Type(id).Concrete() && id != sqltype.Record
+	if own == nil && id == sqltype.Record {
 		return sqltype.DeferredRecord()
 	}
-	if id == 2249 && own != nil && own.BaseType().IsComposite() {
+	if id == sqltype.Record && own != nil && own.BaseType().IsComposite() {
 		return own.BaseType()
 	}
 	// Occurrence-owned RECORD shapes and polymorphic arrays retain the actual
@@ -98,7 +98,7 @@ func (b *Binder) comparisonInputType(id sqltype.ID, own, other *sqltype.Descript
 			return source.BaseType()
 		}
 	}
-	if id == 2249 {
+	if id == sqltype.Record {
 		return sqltype.DeferredRecord()
 	}
 	return b.Type(id)
@@ -315,7 +315,7 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		feasible := common.Type != nil && common.Type.ID() != 2249
+		feasible := common.Type != nil && common.Type.ID() != sqltype.Record
 		if feasible {
 			_, feasible = b.definitionArray(common.Type)
 		}

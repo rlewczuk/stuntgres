@@ -58,10 +58,10 @@ func (n OptionsToTable) Validate() error {
 	d := n.Usage.Type
 	if n.Arg == nil ||
 		n.Arg.ResultUsage().Type == nil ||
-		n.Arg.ResultUsage().Type.ID() != 1009 ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.TextArray ||
 		d == nil ||
 		!d.IsComposite() ||
-		d.ID() != 2249 ||
+		d.ID() != sqltype.Record ||
 		d.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid options-to-table signature")
 	}

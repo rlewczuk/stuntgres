@@ -101,7 +101,7 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 		}
 	}
 	for _, column := range schema {
-		if sqltype.OccurrenceRecordArray(column.Usage.Type) || column.Usage.Type.ID() == 2249 && column.Usage.Type.IsComposite() {
+		if sqltype.OccurrenceRecordArray(column.Usage.Type) || column.Usage.Type.ID() == sqltype.Record && column.Usage.Type.IsComposite() {
 			typeName := "record"
 			if sqltype.OccurrenceRecordArray(column.Usage.Type) {
 				typeName = "record[]"

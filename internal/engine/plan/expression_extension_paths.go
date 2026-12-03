@@ -19,7 +19,7 @@ func (n ExtensionPathsExpr) Validate() error {
 		n.Arg.ResultUsage().Type == nil ||
 		n.Arg.ResultUsage().Type.ID() != sqltype.Name ||
 		n.Usage.Type == nil ||
-		n.Usage.Type.ID() != 2249 ||
+		n.Usage.Type.ID() != sqltype.Record ||
 		!n.Usage.Type.IsComposite() ||
 		n.Usage.Type.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid extension path signature")

@@ -666,7 +666,7 @@ func (b *Binder) bindParameterExpr(r parser.ParameterExpr, policy ExpressionPoli
 			return nil, sqlstate.New("0A000", "cached plan must not change parameter type")
 		}
 		current, _ := catalog.LookupType(u.Type.ID())
-		if u.Type.IsDeferredRecord() || u.Type.ID() == 2249 && u.Type.IsComposite() {
+		if u.Type.IsDeferredRecord() || u.Type.ID() == sqltype.Record && u.Type.IsComposite() {
 			// Anonymous shapes and deferred RECORD are formal occurrence
 			// authorities, never catalog's lookup-only RECORD identity.
 			current = b.Params.Parameters[r.Number].Type

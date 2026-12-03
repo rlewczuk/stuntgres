@@ -239,7 +239,7 @@ func (n ACLValue) Validate() error {
 	shape := n.Usage.Type
 	labels := [4]string{"grantor", "grantee", "privilege_type", "is_grantable"}
 	types := [4]sqltype.ID{sqltype.Oid, sqltype.Oid, sqltype.Text, sqltype.Bool}
-	if shape.ID() != 2249 || !shape.IsComposite() || shape.CompositeLen() != 4 {
+	if shape.ID() != sqltype.Record || !shape.IsComposite() || shape.CompositeLen() != 4 {
 		return fmt.Errorf("stuntgres: invalid stored ACL record")
 	}
 	for i, label := range labels {

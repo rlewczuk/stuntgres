@@ -291,7 +291,7 @@ func validateColumnTypes(v catalog.Read, r *catalog.Relation) error {
 			r.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) &&
 			r.Name() == "pg_stats" &&
 			r.VirtualView &&
-			c.Usage.Type.ID() == 2277 {
+			c.Usage.Type.ID() == sqltype.AnyArray {
 			switch r.Attributes[i] {
 			case 8:
 				statsArray = c.Name == "most_common_vals"
@@ -309,7 +309,7 @@ func validateColumnTypes(v catalog.Read, r *catalog.Relation) error {
 			r.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) &&
 			r.Name() == "pg_stats_ext_exprs" &&
 			r.VirtualView &&
-			c.Usage.Type.ID() == 2277 {
+			c.Usage.Type.ID() == sqltype.AnyArray {
 			switch r.Attributes[i] {
 			case 11:
 				statsArray = c.Name == "most_common_vals"

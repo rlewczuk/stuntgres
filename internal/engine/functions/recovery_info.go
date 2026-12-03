@@ -131,7 +131,7 @@ func (n RecoveryInfo) Validate() error {
 
 func (n WALResourceManagers) Validate() error {
 	d := n.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 3 {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid WAL resource manager record")
 	}
 	names := [...]string{"rm_id", "rm_name", "rm_builtin"}

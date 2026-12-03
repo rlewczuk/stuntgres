@@ -139,7 +139,7 @@ func (n InputValidity) Validate() error {
 		}
 		return nil
 	}
-	if d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 4 {
+	if d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 4 {
 		return fmt.Errorf("stuntgres: invalid input-validity record")
 	}
 	for i, label := range []string{"message", "detail", "hint", "sql_error_code"} {

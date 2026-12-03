@@ -429,7 +429,7 @@ func validateAttributeSnapshotSlot(read catalog.Read, fact *ColumnStatistics, ki
 		}
 	}
 	if n.Type() != nil {
-		if n.IsNull() || n.Type().ID() != 1021 || n.ArrayRank() != 1 {
+		if n.IsNull() || n.Type().ID() != sqltype.Float4Array || n.ArrayRank() != 1 {
 			return invalid()
 		}
 		for i := range n.ArrayLen() {

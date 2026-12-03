@@ -68,7 +68,7 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 	if class.IsSPGiST() {
 		supported := false
 		switch sqltype.ID(class.InputOID()) {
-		case sqltype.Inet, sqltype.Point, sqltype.Box, sqltype.Polygon, sqltype.Text, 3831:
+		case sqltype.Inet, sqltype.Point, sqltype.Box, sqltype.Polygon, sqltype.Text, sqltype.AnyRange:
 			supported = true
 		default:
 			if input, exists := view.LookupType(sqltype.ID(class.InputOID())); exists {
@@ -547,21 +547,21 @@ func binaryExclusionInput(view catalog.Read, input *sqltype.Descriptor, target s
 	base := input.BaseType()
 	// Polymorphic relabels don't execute a cast or change the datum type.
 	switch target {
-	case 2276, 2283, 5077: // any, anyelement, anycompatible
+	case sqltype.Any, sqltype.AnyElement, sqltype.AnyCompatible:
 		return true
-	case 2277, 5078: // anyarray, anycompatiblearray
+	case sqltype.AnyArray, sqltype.AnyCompatibleArray:
 		return base.IsArray()
-	case 2776, 5079: // anynonarray, anycompatiblenonarray
+	case sqltype.AnyNonArray, sqltype.AnyCompatibleNonArray:
 		return !base.IsArray()
-	case 3500: // anyenum
+	case sqltype.AnyEnum:
 		return base.IsEnum()
-	case 3831, 5080: // anyrange, anycompatiblerange
+	case sqltype.AnyRange, sqltype.AnyCompatibleRange:
 		return base.IsRange()
-	case 4537, 4538: // anymultirange, anycompatiblemultirange
+	case sqltype.AnyMultirange, sqltype.AnyCompatibleMultirange:
 		return base.IsMultirange()
-	case 2249: // record
+	case sqltype.Record:
 		return base.IsComposite()
-	case 2287: // record[]
+	case sqltype.RecordArray: // record[]
 		return base.IsArray() && base.Element().IsComposite()
 	default:
 		_, ok := catalog.ImplicitBinaryCast(view, input.ID(), target)
@@ -652,16 +652,16 @@ func bindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 		input = sqltype.Inet
 	}
 	if t.IsRange() {
-		input = 3831
+		input = sqltype.AnyRange
 	}
 	if t.IsMultirange() {
-		input = 4537
+		input = sqltype.AnyMultirange
 	}
 	if sqltype.IsRegObjectAlias(input) || sqltype.IsRoutineAlias(input) || sqltype.IsOperatorAlias(input) || sqltype.IsRegTS(input) {
 		input = sqltype.Oid
 	}
 	if t.IsEnum() {
-		input = 3500 // Released polymorphic anyenum operator input.
+		input = sqltype.AnyEnum // Released polymorphic anyenum operator input.
 	}
 	strategy := int16(0)
 	if name == "=" {

@@ -295,10 +295,10 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 			syntax, err = parser.ParsePLpgSQL(s.Body, proc.PLReturnPolicy(result, len(layout.OutputFormals), s.Procedure))
 		}
 		invocation := proc.OrdinaryInvocation
-		if result.Type.ID() == 2279 {
+		if result.Type.ID() == sqltype.Trigger {
 			invocation = proc.DMLTriggerInvocation
 		}
-		if result.Type.ID() == 3838 {
+		if result.Type.ID() == sqltype.EventTrigger {
 			invocation = proc.EventTriggerInvocation
 		}
 		definition = &proc.Definition{

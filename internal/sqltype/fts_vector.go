@@ -100,9 +100,9 @@ func vectorCompanion(source *Descriptor, id ID) *Descriptor {
 		return source.fts.char
 	case Text:
 		return source.fts.text
-	case 1009:
+	case TextArray:
 		return source.fts.textArray
-	case 1002:
+	case CharArray:
 		return source.fts.charArray
 	}
 	return nil
@@ -143,7 +143,7 @@ func BindFTSVector(op FTSVectorFunction, result Usage, args [3]Usage) (FTSVector
 		}
 		if expected.IsArray() {
 			element := source.fts.text
-			if op.Formal(i) == 1002 {
+			if op.Formal(i) == CharArray {
 				element = source.fts.char
 			}
 			if expected.element != element {

@@ -34,7 +34,7 @@ func (d *Definition) DerivedResult() bool {
 
 // MatchesOutputTuple checks exact formal provenance, including child generations.
 func (d *Definition) MatchesOutputTuple(t *sqltype.Descriptor) bool {
-	if t == nil || t.ID() != 2249 || !t.IsComposite() || t.CompositeLen() != len(d.OutputFormals) {
+	if t == nil || t.ID() != sqltype.Record || !t.IsComposite() || t.CompositeLen() != len(d.OutputFormals) {
 		return false
 	}
 	for i, index := range d.OutputFormals {
@@ -212,7 +212,7 @@ func (p ResultPlan) Apply(ctx context.Context, row []sqltype.Value, input sqltyp
 // ResultDiagnosticName uses the admitted search-path snapshot when available.
 // Anonymous shapes keep their SQL identity instead of acquiring a catalog name.
 func ResultDiagnosticName(typ *sqltype.Descriptor, name func(sqltype.ID) string) string {
-	if typ.ID() != 2249 && typ.IsUserDefined() && name != nil {
+	if typ.ID() != sqltype.Record && typ.IsUserDefined() && name != nil {
 		if visible := name(typ.ID()); visible != "" {
 			return visible
 		}

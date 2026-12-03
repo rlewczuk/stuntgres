@@ -144,7 +144,7 @@ func demandStrictNullArithmetic(c *Context, node expr.Expr) error {
 		}
 	case expr.Composite:
 		if planningFold(node) != expr.FoldConstant || node.ResultUsage().Type == nil ||
-			node.ResultUsage().Type.ID() == 2249 {
+			node.ResultUsage().Type.ID() == sqltype.Record {
 			return nil
 		}
 	default:

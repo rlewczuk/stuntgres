@@ -80,7 +80,7 @@ func (w *domainReowner) visit(address ids.ObjectAddress) error {
 	if !ok {
 		return fmt.Errorf("stuntgres: missing domain base")
 	}
-	if d.SQLType.Usage().CatalogNullUsage() && (d.SQLType.ID() == 10029 || d.SQLType.ID() == 10028) {
+	if d.SQLType.Usage().CatalogNullUsage() && (d.SQLType.ID() == sqltype.PgStatistic || d.SQLType.ID() == sqltype.PgStatisticArray) {
 		return w.reownStatisticPair(address, d)
 	}
 	if d.SQLType.IsMultirange() && d.SQLType.IsUserDefined() {
@@ -646,7 +646,7 @@ func ReownDomainDatum(
 	imports map[*sqltype.Descriptor]*sqltype.Descriptor,
 	aclImport func(sqltype.Value) (sqltype.Value, error),
 ) (sqltype.Value, error) {
-	if value.Type().ID() == 2277 && value.Type().Usage().CatalogNullUsage() {
+	if value.Type().ID() == sqltype.AnyArray && value.Type().Usage().CatalogNullUsage() {
 		return value.MapStatisticArray(target, func(element sqltype.Value, usage sqltype.Usage) (sqltype.Value, sqltype.Usage, error) {
 			destination := element.Type()
 			if imported, ok := imports[destination]; ok {

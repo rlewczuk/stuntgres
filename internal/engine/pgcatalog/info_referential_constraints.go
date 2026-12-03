@@ -26,9 +26,9 @@ func captureInfoReferentialConstraints(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid referential_constraints source")
 	}
 	for i, column := range in.Source.Columns {
-		domainID, baseID := sqltype.ID(13248), sqltype.Name
+		domainID, baseID := sqltype.InfoSQLIdentifier, sqltype.Name
 		if i >= 6 {
-			domainID, baseID = 13246, sqltype.VarChar
+			domainID, baseID = sqltype.InfoCharacterData, sqltype.VarChar
 		}
 		domain, ok := in.Catalog.LookupType(domainID)
 		base, baseOK := in.Catalog.LookupType(baseID)

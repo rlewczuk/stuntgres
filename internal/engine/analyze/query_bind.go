@@ -144,7 +144,7 @@ func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr
 	if raw, ok := bound.(plan.UnknownOutput); ok {
 		return b.Bind(raw.Raw, ExpressionPolicy{Context: AssignmentContext, Expected: target.Usage, Mode: sqltype.Assignment})
 	}
-	if source := bound.ResultUsage().Type; source != nil && source.ID() == 2249 && target.Usage.Type.BaseType().IsComposite() {
+	if source := bound.ResultUsage().Type; source != nil && source.ID() == sqltype.Record && target.Usage.Type.BaseType().IsComposite() {
 		// A projected RECORD output no longer has direct constructor or
 		// whole-source conversion authority at the destination boundary.
 		return nil, b.rowCoercionError(target.Usage, bound.SourcePosition(), "")

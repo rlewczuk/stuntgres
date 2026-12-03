@@ -26,7 +26,7 @@ func captureInfoViewTableUsage(in Input) ([][]sqltype.Value, error) {
 	}
 	for _, column := range in.Source.Columns {
 		typ := column.Usage.Type
-		if typ == nil || !typ.IsDomain() || typ.ID() != 13248 || typ.BaseType().ID() != sqltype.Name {
+		if typ == nil || !typ.IsDomain() || typ.ID() != sqltype.InfoSQLIdentifier || typ.BaseType().ID() != sqltype.Name {
 			return nil, fmt.Errorf("stuntgres: invalid view_table_usage identifier domain")
 		}
 	}

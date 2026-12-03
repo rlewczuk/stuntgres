@@ -76,7 +76,7 @@ func bindPgsurgery(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	for i, operand := range operands {
 		typ := sqltype.Regclass
 		if slots[i] == 1 {
-			typ = 1010
+			typ = sqltype.TidArray
 		}
 		target := b.Type(typ).Usage()
 		if operand.Usage.Type != nil {
@@ -126,7 +126,7 @@ func (n Pgsurgery) ValidateArguments(children []expr.Expr) error {
 		}
 		typ := sqltype.Regclass
 		if slot == 1 {
-			typ = 1010
+			typ = sqltype.TidArray
 		}
 		if child.ResultUsage().Type.BaseType().ID() != typ {
 			return fmt.Errorf("stuntgres: invalid pg_surgery argument type")

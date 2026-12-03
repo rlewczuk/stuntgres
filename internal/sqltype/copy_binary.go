@@ -25,7 +25,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 	if err = ctx.Err(); err != nil {
 		return
 	}
-	if d != nil && d.id == 32 {
+	if d != nil && d.id == PgDDLCommand {
 		return v, 0, sqlstate.New("0A000", "cannot accept a value of type pg_ddl_command")
 	}
 	if d == nil || !d.Concrete() || !d.validTypmod(typmod) {
@@ -255,7 +255,7 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 	if err := ctx.Err(); err != nil {
 		return dst, err
 	}
-	if d != nil && d.id == 32 && v.typ == d && !v.null {
+	if d != nil && d.id == PgDDLCommand && v.typ == d && !v.null {
 		return dst, sqlstate.New("0A000", "cannot display a value of type pg_ddl_command")
 	}
 	if d == nil || !d.Concrete() || v.typ != d || v.null {

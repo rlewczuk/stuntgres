@@ -116,14 +116,14 @@ func ArraySearchNode(b Binder, name string, rawName parser.ObjectName, pos parse
 		}
 	}
 	routineName, provider := name, ArrayRoutineProvider
-	formal := [3]sqltype.ID{sqltype.ID(5078), sqltype.ID(5077)}
+	formal := [3]sqltype.ID{sqltype.AnyCompatibleArray, sqltype.AnyCompatible}
 	if name == "array_position" && len(args) == 3 {
 		formal[2] = sqltype.Int4
 	} else if name == "array_replace" {
-		formal[2] = sqltype.ID(5077)
+		formal[2] = sqltype.AnyCompatible
 	} else if plan.Membership() {
 		provider = OperatorRoutineProvider
-		formal[0], formal[1] = sqltype.ID(2277), sqltype.ID(2277)
+		formal[0], formal[1] = sqltype.AnyArray, sqltype.AnyArray
 		switch name {
 		case "&&":
 			routineName = "arrayoverlap"

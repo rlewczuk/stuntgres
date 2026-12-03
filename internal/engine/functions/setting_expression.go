@@ -43,7 +43,7 @@ func bindSetting(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	result := sqltype.Text
 	if name == "pg_settings_get_flags" {
-		result = 1009
+		result = sqltype.TextArray
 	}
 	info := b.Info(b.Type(result).Usage(), raw.Pos, properties)
 	formals := []sqltype.ID{sqltype.Text}
@@ -132,7 +132,7 @@ func (n Setting) Render() (expr.Rendering, error) {
 				n.Name == "pg_settings_get_flags" && len(n.Args) == 1
 			result := sqltype.Text
 			if n.Name == "pg_settings_get_flags" {
-				result = 1009
+				result = sqltype.TextArray
 			}
 			if !valid || n.Usage.Type == nil || n.Usage.Type.ID() != result {
 				return fmt.Errorf("stuntgres: invalid stored setting signature")

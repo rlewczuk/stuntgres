@@ -4,9 +4,9 @@ package sqltype
 // Zero includes the unconstrained builtin "any", which is not polymorphic.
 func PolymorphicFamily(id ID) int {
 	switch id {
-	case 2283, 2277, 2776, 3500, 3831, 4537:
+	case AnyElement, AnyArray, AnyNonArray, AnyEnum, AnyRange, AnyMultirange:
 		return 1
-	case 5077, 5078, 5079, 5080, 4538:
+	case AnyCompatible, AnyCompatibleArray, AnyCompatibleNonArray, AnyCompatibleRange, AnyCompatibleMultirange:
 		return 2
 	}
 	return 0
@@ -19,7 +19,20 @@ func IsPseudo(id ID) bool {
 		return true
 	}
 	switch id {
-	case 2276, 2275, 2281, 2280, 3115, 269, 325, 3310, 2249, 2279, 3838, 32, Void, Unknown:
+	case Any,
+		CString,
+		Internal,
+		LanguageHandler,
+		FDWHandler,
+		TableAMHandler,
+		IndexAMHandler,
+		TSMHandler,
+		Record,
+		Trigger,
+		EventTrigger,
+		PgDDLCommand,
+		Void,
+		Unknown:
 		return true
 	}
 	return false
@@ -28,47 +41,47 @@ func IsPseudo(id ID) bool {
 func pseudoPGTypeMetadata(d *Descriptor) (PGTypeMetadata, bool) {
 	f := PGTypeMetadata{Kind: "p", Category: "P", Modifier: -1}
 	switch d.id {
-	case 2275:
+	case CString:
 		f.Input, f.Output, f.Receive, f.Send = 2292, 2293, 2500, 2501
-	case 2276:
+	case Any:
 		f.Input, f.Output = 2294, 2295
-	case 2283:
+	case AnyElement:
 		f.Input, f.Output = 2312, 2313
-	case 2776:
+	case AnyNonArray:
 		f.Input, f.Output = 2777, 2778
-	case 3500:
+	case AnyEnum:
 		f.Input, f.Output = 3504, 3505
-	case 3831:
+	case AnyRange:
 		f.Input, f.Output = 3832, 3833
-	case 4537:
+	case AnyMultirange:
 		f.Input, f.Output = 4229, 4230
-	case 5077:
+	case AnyCompatible:
 		f.Input, f.Output = 5086, 5087
-	case 5078:
+	case AnyCompatibleArray:
 		f.Input, f.Output, f.Receive, f.Send = 5088, 5089, 5090, 5091
-	case 5079:
+	case AnyCompatibleNonArray:
 		f.Input, f.Output = 5092, 5093
-	case 5080:
+	case AnyCompatibleRange:
 		f.Input, f.Output = 5094, 5095
-	case 4538:
+	case AnyCompatibleMultirange:
 		f.Input, f.Output = 4226, 4227
-	case 2281:
+	case Internal:
 		f.Input, f.Output = 2304, 2305
-	case 2280:
+	case LanguageHandler:
 		f.Input, f.Output = 2302, 2303
-	case 3115:
+	case FDWHandler:
 		f.Input, f.Output = 3116, 3117
-	case 269:
+	case TableAMHandler:
 		f.Input, f.Output = 267, 268
-	case 325:
+	case IndexAMHandler:
 		f.Input, f.Output = 326, 327
-	case 3310:
+	case TSMHandler:
 		f.Input, f.Output = 3311, 3312
-	case 2279:
+	case Trigger:
 		f.Input, f.Output = 2300, 2301
-	case 3838:
+	case EventTrigger:
 		f.Input, f.Output = 3594, 3595
-	case 32:
+	case PgDDLCommand:
 		f.Input, f.Output, f.Receive, f.Send = 86, 87, 88, 90
 	default:
 		return PGTypeMetadata{}, false

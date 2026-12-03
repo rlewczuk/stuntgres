@@ -25,9 +25,9 @@ func LookupGiSTIndexClass(name string) (IndexClass, bool) {
 	case "tsquery_ops":
 		c.input, c.oid = TSQuery, 10075
 	case "range_ops":
-		c.input, c.oid = 3831, 10078
+		c.input, c.oid = AnyRange, 10078
 	case "multirange_ops":
-		c.input, c.oid = 4537, 10082
+		c.input, c.oid = AnyMultirange, 10082
 	default:
 		return IndexClass{}, false
 	}
@@ -75,7 +75,7 @@ func defaultGiSTIndexClassID(id ID) (IndexClass, bool) {
 }
 
 func isMultirange(id ID) bool {
-	return id == Int4Multirange || id == Int8Multirange || id == NumMultirange || id == 4533 || id == 4534 || id == 4535
+	return id == Int4Multirange || id == Int8Multirange || id == NumMultirange || id == TimestampMultirange || id == TimestamptzMultirange || id == DateMultirange
 }
 
 // BindBtreeGiSTExclusion binds a predicate for an authenticated stock search

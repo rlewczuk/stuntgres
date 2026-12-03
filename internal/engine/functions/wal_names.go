@@ -132,7 +132,7 @@ func (n WALName) Validate() error {
 		return nil
 	}
 	t := n.Usage.Type
-	if t.ID() != 2249 || !t.IsComposite() || t.CompositeLen() != 2 {
+	if t.ID() != sqltype.Record || !t.IsComposite() || t.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid WAL name record")
 	}
 	labels, types := n.Kind.fields()

@@ -214,7 +214,7 @@ func LookupIndexClass(name string) (IndexClass, bool) {
 	case "array_ops":
 		// Released btree array_ops takes polymorphic anyarray 2277, not the
 		// diagnostic name[] identity; family 397 arrives from the seed table.
-		c.input, c.oid = 2277, 10000
+		c.input, c.oid = AnyArray, 10000
 	case "tid_ops":
 		c.input, c.oid = Tid, 10050
 	case "macaddr_ops":
@@ -313,7 +313,7 @@ func defaultIndexClassID(id ID) (IndexClass, bool) {
 		name = "pg_lsn_ops"
 	case NameArray:
 		name = "array_ops"
-	case 27:
+	case Tid:
 		name = "tid_ops"
 	case Macaddr:
 		name = "macaddr_ops"
@@ -333,16 +333,16 @@ func (c IndexClass) Accepts(t *Descriptor) bool {
 	// anyarray is the released input of btree, hash and GIN array_ops alike.
 	// Domains flatten; execution authority still comes from the method's own
 	// provider, so a catalog-only identity never implies a native hash.
-	if c.input == 2277 {
+	if c.input == AnyArray {
 		return t.BaseType().IsArray()
 	}
 	if c.enum {
 		return t.BaseType().IsEnum()
 	}
-	if (c.gist || c.spgist) && c.input == 3831 {
+	if (c.gist || c.spgist) && c.input == AnyRange {
 		return t.BaseType().IsRange()
 	}
-	if c.gist && c.input == 4537 {
+	if c.gist && c.input == AnyMultirange {
 		return t.BaseType().IsMultirange()
 	}
 	return c.AcceptsID(t.BaseType().id)
@@ -350,10 +350,10 @@ func (c IndexClass) Accepts(t *Descriptor) bool {
 
 // AcceptsID checks released input identity only; it grants no runtime provider.
 func (c IndexClass) AcceptsID(id ID) bool {
-	if (c.gist || c.spgist) && c.input == 3831 {
+	if (c.gist || c.spgist) && c.input == AnyRange {
 		return isRange(id)
 	}
-	if c.gist && c.input == 4537 {
+	if c.gist && c.input == AnyMultirange {
 		return isMultirange(id)
 	}
 	if c.input == 0 {
@@ -555,7 +555,7 @@ func BindIndexOrdering(u Usage, c IndexClass) (IndexComparison, error) {
 	if !u.validCollation() {
 		return IndexComparison{}, fmt.Errorf("invalid ordering collation")
 	}
-	if c.input == 2277 {
+	if c.input == AnyArray {
 		// The array kernel is the element type's default btree comparison
 		// (btarraycmp 382), with NULL elements, length, rank, dimensions and
 		// lower bounds handled by compareArrays. A missing element comparator

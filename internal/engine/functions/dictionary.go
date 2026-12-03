@@ -85,7 +85,7 @@ func newDictionaryLexize(info expr.Info, args [2]expr.Expr) (dictionaryLexize, e
 	return e, e.Validate()
 }
 func (e dictionaryLexize) Validate() error {
-	if e.Usage.Type == nil || e.Usage.Type.ID() != 1009 {
+	if e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.TextArray {
 		return fmt.Errorf("invalid lexize result")
 	}
 	for i, id := range [2]sqltype.ID{sqltype.Regdictionary, sqltype.Text} {

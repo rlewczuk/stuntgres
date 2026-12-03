@@ -566,7 +566,7 @@ func ValidateSetNode(n *plan.SetNode, cycle *plan.CycleRecipe, search *plan.Sear
 		}
 		if search.Slot < 0 || width != expected || cycle != nil && cycle.MarkSlot != search.Slot+1 ||
 			n.Schema()[search.Slot].Usage != search.Result.Usage() ||
-			search.Record == nil || !search.Record.IsComposite() || search.Record.ID() != 2249 ||
+			search.Record == nil || !search.Record.IsComposite() || search.Record.ID() != sqltype.Record ||
 			(search.Syntax.Breadth && search.Result != search.Record) ||
 			(!search.Syntax.Breadth && (!sqltype.OccurrenceRecordArray(search.Result) || search.Result.Element() != search.Record)) {
 			return fmt.Errorf("stuntgres: invalid stored search layout")

@@ -223,15 +223,15 @@ func (b *Binder) bindWindowCall(
 		if raw.Name == "ntile" {
 			formal[0], formalCount = sqltype.Int4, 1
 		} else if functions.WindowOffsetName(raw.Name) {
-			formal[0], formalCount = 2283, 1 // Released ANYELEMENT for arity one/two.
+			formal[0], formalCount = sqltype.AnyElement, 1 // Released ANYELEMENT for arity one/two.
 			if len(raw.Args) >= 2 {
 				formal[1], formalCount = sqltype.Int4, 2
 			}
 			if len(raw.Args) == 3 {
-				formal[0], formal[2], formalCount = 5077, 5077, 3 // ANYCOMPATIBLE value/default.
+				formal[0], formal[2], formalCount = sqltype.AnyCompatible, sqltype.AnyCompatible, 3 // ANYCOMPATIBLE value/default.
 			}
 		} else if functions.WindowValueName(raw.Name) {
-			formal[0], formalCount = 2283, 1 // Released ANYELEMENT, not the physical selected value type.
+			formal[0], formalCount = sqltype.AnyElement, 1 // Released ANYELEMENT, not the physical selected value type.
 			if raw.Name == "nth_value" {
 				formal[1], formalCount = sqltype.Int4, 2
 			}

@@ -91,7 +91,7 @@ func bindFormat(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	formal, count := [2]sqltype.ID{sqltype.Text, sqltype.ID(2276)}, 1
+	formal, count := [2]sqltype.ID{sqltype.Text, sqltype.Any}, 1
 	if raw.Variadic || len(args) > 1 {
 		count = 2
 	}

@@ -189,7 +189,7 @@ func (n BackupControl) Validate() error {
 		}
 		return nil
 	}
-	if t.ID() != 2249 || !t.IsComposite() || t.CompositeLen() != 3 {
+	if t.ID() != sqltype.Record || !t.IsComposite() || t.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid backup stop record")
 	}
 	for i := range 3 {

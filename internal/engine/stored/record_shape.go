@@ -22,7 +22,7 @@ func validExpressionUsageAt(view catalog.Read, reader catalog.DefinitionReader, 
 	if sqltype.OccurrenceRecordArray(typ) {
 		return validExpressionUsageAt(view, reader, typ.Element().Usage())
 	}
-	if typ.ID() == 2249 && typ.IsComposite() {
+	if typ.ID() == sqltype.Record && typ.IsComposite() {
 		for i := range typ.CompositeLen() {
 			if !validExpressionUsageAt(view, reader, typ.CompositeMember(i).Usage) {
 				return false

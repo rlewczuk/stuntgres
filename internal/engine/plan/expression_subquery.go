@@ -140,7 +140,7 @@ func (n SQLRoutineExpr) ValidateStoredProvider() error {
 	// outputs and unshaped RECORD instead retain the checked call's concrete
 	// signature; ValidFor above proves the original declaration's constraints.
 	declared := n.Procedure.RoutineDefinition().Result.Type
-	unshapedRecord := declared.ID() == 2249 && !declared.IsComposite()
+	unshapedRecord := declared.ID() == sqltype.Record && !declared.IsComposite()
 	if !unshapedRecord && (!n.Procedure.RoutineDefinition().Polymorphic() || declared.Concrete()) && n.Usage.Type != declared {
 		return fmt.Errorf("SQL routine call has a foreign result generation")
 	}

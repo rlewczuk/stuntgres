@@ -39,7 +39,7 @@ func (n InsertUsernameExpr) ValidateStoredProvider() error {
 		n.Ref == (ids.ObjectRef{}) ||
 		n.Ref.Address != p.Address() ||
 		n.Usage.Type == nil ||
-		n.Usage.Type.ID() != 2279 ||
+		n.Usage.Type.ID() != sqltype.Trigger ||
 		n.Properties().Volatility != expr.Volatile ||
 		n.Namespace == "" {
 		return fmt.Errorf("stuntgres: invalid insert_username call recipe")

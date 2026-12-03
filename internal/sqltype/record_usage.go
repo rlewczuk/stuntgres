@@ -15,8 +15,8 @@ func SameRecordUsage(left, right Usage) bool {
 	}
 	if left.Type == nil ||
 		right.Type == nil ||
-		left.Type.ID() != 2249 ||
-		right.Type.ID() != 2249 ||
+		left.Type.ID() != Record ||
+		right.Type.ID() != Record ||
 		!left.Type.IsComposite() ||
 		!right.Type.IsComposite() ||
 		left.Typmod != right.Typmod ||
@@ -36,5 +36,5 @@ func SameRecordUsage(left, right Usage) bool {
 // OccurrenceRecordArray reports whether t is a record[] over an anonymous
 // composite record.
 func OccurrenceRecordArray(t *Descriptor) bool {
-	return t != nil && t.ID() == 2287 && t.IsArray() && t.Element().ID() == 2249 && t.Element().IsComposite()
+	return t != nil && t.ID() == RecordArray && t.IsArray() && t.Element().ID() == Record && t.Element().IsComposite()
 }

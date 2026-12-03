@@ -357,7 +357,7 @@ func (r ScalarRenderer) rowExprSQL(
 		parts[slot] = text
 	}
 	text := "ROW(" + strings.Join(parts, ", ") + ")"
-	if u.Type.ID() != 2249 {
+	if u.Type.ID() != sqltype.Record {
 		declaration, err := regobj.TypeDeclarationAt(view, r.Definition, u)
 		if err != nil {
 			return "", err
@@ -378,7 +378,7 @@ func (r ScalarRenderer) fieldExprSQL(ctx context.Context, view catalog.Read, n p
 	if !ok {
 		return "", fmt.Errorf("stuntgres: retired field in stored expression")
 	}
-	if composite.ID() != 2249 {
+	if composite.ID() != sqltype.Record {
 		descriptor, _ := catalog.DescriptorAt(view, r.Definition, ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(composite.ID())})
 		typ, valid := descriptor.(*catalog.Type)
 		if !valid || typ.SQLType != composite || typ.OwningRelation == (ids.ObjectAddress{}) {

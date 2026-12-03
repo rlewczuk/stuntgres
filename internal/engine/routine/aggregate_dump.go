@@ -57,7 +57,7 @@ func aggregateDumpStatement(p dump.Presenter, view catalog.Read, roles authoriza
 		}
 		name := `pg_catalog."any"`
 		var err error
-		if input.Type.ID() != 2276 {
+		if input.Type.ID() != sqltype.Any {
 			name, err = p.ColumnDeclaration(view, catalog.Column{Usage: input})
 		}
 		if err != nil {

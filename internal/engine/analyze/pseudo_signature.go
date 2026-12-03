@@ -38,10 +38,10 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 		id := formal.Type.ID()
 		family := sqltype.PolymorphicFamily(id)
 		if family == 0 {
-			if id == 2281 {
+			if id == sqltype.Internal {
 				return actual.Type != nil && actual.Type == formal.Type
 			}
-			if id == 2249 {
+			if id == sqltype.Record {
 				return actual.Type == nil || actual.Type.BaseType().IsComposite() || actual.Type.IsDeferredRecord()
 			}
 			return actual.Type == nil || b.CanCoerce(actual, formal, sqltype.Implicit)
@@ -53,7 +53,7 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 		d := actual.Type
 		leaf := actual
 		switch id {
-		case 2277, 5078:
+		case sqltype.AnyArray, sqltype.AnyCompatibleArray:
 			d = d.BaseType()
 			if !d.IsArray() {
 				return false
@@ -62,9 +62,10 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 				return false
 			}
 			f.array, leaf = d, d.Element().Usage()
-		case 3831, 5080, 4537, 4538:
+		case sqltype.AnyRange, sqltype.AnyCompatibleRange, sqltype.AnyMultirange, sqltype.AnyCompatibleMultirange:
 			d = d.BaseType()
-			if (id == 3831 || id == 5080) && !d.IsRange() || (id == 4537 || id == 4538) && !d.IsMultirange() {
+			if (id == sqltype.AnyRange || id == sqltype.AnyCompatibleRange) && !d.IsRange() ||
+				(id == sqltype.AnyMultirange || id == sqltype.AnyCompatibleMultirange) && !d.IsMultirange() {
 				return false
 			}
 			r := d.RangeType()
@@ -77,11 +78,11 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 				return false
 			}
 			leaf = b.Type(sqltype.ID(facts.Subtype)).Usage()
-		case 2776, 5079:
+		case sqltype.AnyNonArray, sqltype.AnyCompatibleNonArray:
 			if d.BaseType().IsArray() {
 				return false
 			}
-		case 3500:
+		case sqltype.AnyEnum:
 			if !d.BaseType().IsEnum() {
 				return false
 			}
@@ -138,7 +139,7 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 		id := formal.Type.ID()
 		family := sqltype.PolymorphicFamily(id)
 		if family == 0 {
-			if id == 2249 {
+			if id == sqltype.Record {
 				if formal.Type.IsComposite() {
 					return formal
 				}
@@ -154,18 +155,18 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 			return sqltype.Usage{}
 		}
 		switch id {
-		case 2277, 5078:
+		case sqltype.AnyArray, sqltype.AnyCompatibleArray:
 			array, ok := b.definitionArray(f.leaf.Type)
 			if !ok {
 				return sqltype.Usage{}
 			}
 			return array.Usage()
-		case 3831, 5080:
+		case sqltype.AnyRange, sqltype.AnyCompatibleRange:
 			if f.ranged == nil {
 				return sqltype.Usage{}
 			}
 			return f.ranged.Usage()
-		case 4537, 4538:
+		case sqltype.AnyMultirange, sqltype.AnyCompatibleMultirange:
 			if f.multi == nil {
 				return sqltype.Usage{}
 			}

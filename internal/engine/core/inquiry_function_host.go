@@ -32,7 +32,7 @@ func (h *functionHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqlt
 	if err != nil {
 		return nil, err
 	}
-	if result == nil || !result.IsComposite() || result.ID() != 2249 || result.CompositeLen() != 10 {
+	if result == nil || !result.IsComposite() || result.ID() != sqltype.Record || result.CompositeLen() != 10 {
 		return nil, fmt.Errorf("stuntgres: invalid backend memory result record")
 	}
 	var types [10]*sqltype.Descriptor

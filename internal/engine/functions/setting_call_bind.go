@@ -24,7 +24,7 @@ func bindSettingArguments(b Binder, function string, call parser.FunctionExpr) (
 		formals[1] = sqltype.Bool
 	}
 	if function == "pg_options_to_table" {
-		formals[0] = 1009
+		formals[0] = sqltype.TextArray
 	}
 	var operands [3]Argument
 	var targets [3]sqltype.Usage

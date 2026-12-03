@@ -33,7 +33,7 @@ func (d *Descriptor) RebindCatalogVector(element *Descriptor) (*Descriptor, erro
 // while replacing only its captured vector element generation.
 func (d *Descriptor) RebindCatalogVectorArray(element *Descriptor) (*Descriptor, error) {
 	if !d.Concrete() || !d.IsBuiltin() || d.element == nil ||
-		!(d.id == 1006 && d.element.id == Int2Vector || d.id == 1013 && d.element.id == OidVector) ||
+		!(d.id == Int2VectorArray && d.element.id == Int2Vector || d.id == OidVectorArray && d.element.id == OidVector) ||
 		!d.element.IsCatalogVector() || !element.IsCatalogVector() ||
 		!element.Concrete() || element.id != d.element.id {
 		return nil, fmt.Errorf("invalid catalog vector companion element authority")

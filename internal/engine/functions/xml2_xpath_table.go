@@ -69,7 +69,7 @@ func bindXML2XPathTable(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n XML2XPathTable) Validate() error {
-	if !n.Usage.Valid() || n.Usage.Type.ID() != 2249 || len(n.Args) != 5 {
+	if !n.Usage.Valid() || n.Usage.Type.ID() != sqltype.Record || len(n.Args) != 5 {
 		return fmt.Errorf("invalid xpath_table expression")
 	}
 	for _, arg := range n.Args {

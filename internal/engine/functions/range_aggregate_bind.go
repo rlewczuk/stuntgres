@@ -49,9 +49,9 @@ func buildRangeAggregateCall(b AggregateBinder, raw parser.AggregateExpr, bindin
 	}
 	usage := bound.ResultUsage()
 	provider := NewRangeAggregateProvider(input.Usage(), usage, kind, bound)
-	formal := sqltype.ID(3831)
+	formal := sqltype.AnyRange
 	if input.IsMultirange() {
-		formal = 4537
+		formal = sqltype.AnyMultirange
 	}
 	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formal)
 	if err != nil {

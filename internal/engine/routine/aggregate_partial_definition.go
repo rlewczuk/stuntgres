@@ -44,7 +44,7 @@ func validateAggregatePartialDefinition(v catalog.Read, d *catalog.Procedure, in
 	if d.Result == 2281 {
 		safe := false
 		for _, u := range inputs {
-			safe = safe || u.Type.ID() == 2281
+			safe = safe || u.Type.ID() == sqltype.Internal
 		}
 		if !safe {
 			return invalid()
@@ -69,18 +69,18 @@ func validateAggregatePartialDefinition(v catalog.Read, d *catalog.Procedure, in
 			args[0] = bytea.Usage()
 		}
 		formals, returned, err := AggregateSupportTypes(v, nil, support, d.Aggregate, args)
-		if err != nil || returned.Type != result || slot == 2 && state.ID() == 2281 && support.Strict {
+		if err != nil || returned.Type != result || slot == 2 && state.ID() == sqltype.Internal && support.Strict {
 			return invalid()
 		}
 		for i, arg := range args {
-			if arg.Type.ID() == 2281 && arg.Type == formals[i].Type {
+			if arg.Type.ID() == sqltype.Internal && arg.Type == formals[i].Type {
 				continue
 			}
 			if _, err := catalog.AggregateConversion(d.Aggregate.BinaryRecipe, arg, formals[i]); err != nil {
 				return invalid()
 			}
 		}
-		if state.ID() == 2281 && !aggregateInternalSupport(support, slot) {
+		if state.ID() == sqltype.Internal && !aggregateInternalSupport(support, slot) {
 			return invalid()
 		}
 	}

@@ -40,7 +40,7 @@ func (p IndexForeignKeyComparison) EqualityInputs() ([3][2]ID, error) {
 		if !p.operatorChild.IsEnum() {
 			return [3][2]ID{}, fmt.Errorf("invalid enum foreign-key operator inputs")
 		}
-		parent, child = 3500, 3500
+		parent, child = AnyEnum, AnyEnum
 	}
 	return [3][2]ID{{parent, child}, {parent, parent}, {child, child}}, nil
 }

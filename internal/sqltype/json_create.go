@@ -92,7 +92,7 @@ func BindJSONCreate(kind JSONCreateKind, result Usage, inputs ...Usage) (JSONCre
 			return JSONCreatePlan{}, fmt.Errorf("mismatched JSON result owner")
 		}
 		for j := range i {
-			if inputs[j].Type != nil && u.Type.ID() != 2249 && inputs[j].Type.ID() == u.Type.ID() && inputs[j].Type != u.Type {
+			if inputs[j].Type != nil && u.Type.ID() != Record && inputs[j].Type.ID() == u.Type.ID() && inputs[j].Type != u.Type {
 				return JSONCreatePlan{}, fmt.Errorf("mismatched JSON argument owner")
 			}
 		}

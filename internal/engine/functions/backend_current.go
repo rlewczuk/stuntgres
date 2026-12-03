@@ -158,7 +158,7 @@ func (n BackendCurrent) Validate() error {
 		n.Argument.ResultUsage().Type == nil ||
 		n.Argument.ResultUsage().Type.ID() != sqltype.Int4 ||
 		n.Usage.Type == nil ||
-		n.Usage.Type.ID() != 2249 ||
+		n.Usage.Type.ID() != sqltype.Record ||
 		n.Usage.Type.CompositeLen() != len(backendCurrentFields[n.Kind]) {
 		return fmt.Errorf("stuntgres: invalid backend inquiry signature")
 	}

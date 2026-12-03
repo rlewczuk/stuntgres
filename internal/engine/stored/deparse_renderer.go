@@ -656,7 +656,7 @@ func (r Deparser) rowExprSQL(n plan.RowExpr, child func(n expr.Expr) (string, er
 		parts[i] = text
 	}
 	text := "ROW(" + strings.Join(parts, ", ") + ")"
-	if n.Usage.Type.ID() != 2249 {
+	if n.Usage.Type.ID() != sqltype.Record {
 		typ, err := r.typeSQL(n.Usage)
 		if err != nil {
 			return "", err

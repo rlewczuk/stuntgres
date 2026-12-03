@@ -114,7 +114,7 @@ func RegexpSignature(name string, n int, replaceFlags bool) (labels [7]string, t
 			result = sqltype.Bool
 		}
 		if name == "regexp_match" || name == "regexp_matches" || name == "regexp_split_to_array" {
-			result = 1009
+			result = sqltype.TextArray
 		}
 	case "regexp_replace":
 		valid = valid && n >= 3 && n <= 6

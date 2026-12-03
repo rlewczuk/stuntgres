@@ -40,7 +40,7 @@ func bindInstalledText(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	result, volatility := sqltype.Text, expr.Stable
 	if daitch {
 		extension, function = FuzzystrmatchExtension, "daitch_mokotoff"
-		result, volatility = sqltype.ID(1009), expr.Immutable
+		result, volatility = sqltype.TextArray, expr.Immutable
 	} else if binary {
 		signature = "3769,25"
 	}

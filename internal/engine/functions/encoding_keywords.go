@@ -149,7 +149,7 @@ func (n EncodingNameCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 func (n Keywords) Validate() error {
 	d := n.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 5 {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 5 {
 		return fmt.Errorf("stuntgres: invalid keyword result shape")
 	}
 	names := [5]string{"word", "catcode", "barelabel", "catdesc", "baredesc"}

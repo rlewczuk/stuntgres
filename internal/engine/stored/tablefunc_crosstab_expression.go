@@ -51,7 +51,7 @@ func ValidateInstalledTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr, v
 		if !ok || shape != typ {
 			return fmt.Errorf("stuntgres: invalid crosstab named result generation")
 		}
-	} else if shape.ID() != 2249 {
+	} else if shape.ID() != sqltype.Record {
 		return fmt.Errorf("stuntgres: invalid crosstab record result")
 	}
 	return nil

@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype"
 	"unicode/utf8"
 )
 
@@ -200,7 +201,7 @@ func SearchNameError(d *plan.CTEDefinition) error {
 func FunctionColumnDefinitionMessage(call expr.Expr) string {
 	typ := call.ResultUsage().Type.BaseType()
 	if typ.IsComposite() {
-		if typ.ID() == 2249 {
+		if typ.ID() == sqltype.Record {
 			return "a column definition list is redundant for a function with OUT parameters"
 		}
 		return "a column definition list is redundant for a function returning a named composite type"

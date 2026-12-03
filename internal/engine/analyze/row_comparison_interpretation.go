@@ -35,11 +35,11 @@ func rowBTreeFormalPair(left, right sqltype.ID) bool {
 		sqltype.BPChar, sqltype.Numeric, sqltype.Money, sqltype.Oid, sqltype.Tid,
 		sqltype.Xid8, sqltype.Time, sqltype.Timetz, sqltype.Interval, sqltype.Bit,
 		sqltype.VarBit, sqltype.UUID, sqltype.Inet, sqltype.JSONB,
-		2277, // ANYARRAY: array_ops
-		2249, // RECORD: record_ops, not physical record_image_ops
-		3500, // ANYENUM: enum_ops
-		3831, // ANYRANGE: range_ops
-		4537: // ANYMULTIRANGE: multirange_ops
+		sqltype.AnyArray,      // ANYARRAY: array_ops
+		sqltype.Record,        // RECORD: record_ops, not physical record_image_ops
+		sqltype.AnyEnum,       // ANYENUM: enum_ops
+		sqltype.AnyRange,      // ANYRANGE: range_ops
+		sqltype.AnyMultirange: // ANYMULTIRANGE: multirange_ops
 		return true
 	}
 	return false

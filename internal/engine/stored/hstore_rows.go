@@ -103,7 +103,7 @@ func validateHstoreRowsDeclaration(
 	}
 	result := types(call.Usage.Type)
 	if call.Plan.Kind() == sqltype.HstoreRowPairs {
-		if result == nil || result.ID() != 2249 || result.CompositeLen() != 2 {
+		if result == nil || result.ID() != sqltype.Record || result.CompositeLen() != 2 {
 			return invalid()
 		}
 		for i, name := range []string{"key", "value"} {

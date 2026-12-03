@@ -215,7 +215,7 @@ func (n GenericFileList) Validate() error {
 		return nil
 	}
 	d := n.Usage.Type
-	if !d.IsComposite() || d.ID() != 2249 || d.CompositeLen() != 3 {
+	if !d.IsComposite() || d.ID() != sqltype.Record || d.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid file listing record")
 	}
 	names := [3]string{"name", "size", "modification"}

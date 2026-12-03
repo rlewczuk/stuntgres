@@ -201,7 +201,7 @@ func (n GenericFileRead) Validate() error {
 	}
 	if n.Kind == GenericFileStat {
 		d := n.Usage.Type
-		if d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 6 {
+		if d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 6 {
 			return fmt.Errorf("stuntgres: invalid file stat record")
 		}
 		for i, name := range []string{"size", "access", "modification", "change", "creation", "isdir"} {

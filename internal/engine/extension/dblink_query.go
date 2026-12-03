@@ -59,7 +59,7 @@ func ValidateDblinkQueryCall(v catalog.Read, p *catalog.Procedure, call function
 		}
 	}
 	shape := call.Usage.Type
-	if shape == nil || shape.ID() != 2249 || shape.Name() != "record" || shape.AssociatedArray() != 2287 || call.Usage != shape.Usage() {
+	if shape == nil || shape.ID() != sqltype.Record || shape.Name() != "record" || shape.AssociatedArray() != sqltype.RecordArray || call.Usage != shape.Usage() {
 		return fmt.Errorf("stuntgres: invalid dblink query result")
 	}
 	if shape.IsDeferredRecord() {

@@ -27,7 +27,7 @@ func BindBinary(name string, result Usage, args ...Usage) (BinaryPlan, error) {
 	case "->", "->>", "#>", "#>>":
 		right := Text
 		if name == "#>" || name == "#>>" {
-			right = 1009
+			right = TextArray
 		} else if len(args) == 2 && args[1].Type != nil && args[1].Type.ID() == Int4 {
 			right = Int4
 		}

@@ -63,7 +63,7 @@ func bindTriggerBuiltin(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n TriggerBuiltin) Validate() error {
-	if n.Usage.Type == nil || n.Usage.Type.ID() != 2279 {
+	if n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Trigger {
 		return fmt.Errorf("stuntgres: invalid builtin trigger result")
 	}
 	switch n.Name {

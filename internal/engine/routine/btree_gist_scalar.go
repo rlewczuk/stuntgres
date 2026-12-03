@@ -62,7 +62,7 @@ func ResolveBtreeGiSTScalar(view catalog.Read, p *catalog.Procedure) (BtreeGiSTS
 		return BtreeGiSTScalarSignature{}, err
 	}
 	if symbol == "gbtreekey_in" || symbol == "gbtreekey_out" {
-		const cstring sqltype.ID = 2275
+		const cstring sqltype.ID = sqltype.CString
 		keyID := sqltype.ID(p.Result)
 		if symbol == "gbtreekey_out" {
 			oid, err := strconv.ParseUint(string(p.Signature), 10, 32)

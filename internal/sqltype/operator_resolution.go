@@ -12,19 +12,19 @@ func operatorImplicitInputWithCoercion(source *Descriptor, target ID, can func(*
 	original := source
 	source = source.BaseType()
 	switch target {
-	case 2277, 5078:
+	case AnyArray, AnyCompatibleArray:
 		return source.IsArray()
-	case 2283, 5077:
+	case AnyElement, AnyCompatible:
 		return true
-	case 2776, 5079:
+	case AnyNonArray, AnyCompatibleNonArray:
 		return !source.IsArray()
-	case 3500:
+	case AnyEnum:
 		return source.IsEnum()
-	case 3831, 5080:
+	case AnyRange, AnyCompatibleRange:
 		return source.IsRange()
-	case 4537, 4538:
+	case AnyMultirange, AnyCompatibleMultirange:
 		return source.IsMultirange()
-	case 2249:
+	case Record:
 		return source.IsComposite() || source.IsDeferredRecord()
 	}
 	if can != nil {
@@ -57,15 +57,15 @@ func operatorImplicitInputsWithCoercion(left, right *Descriptor, declared Operat
 		base := source.BaseType()
 		var leaf *Descriptor
 		switch target {
-		case 2283, 2776:
+		case AnyElement, AnyNonArray:
 			leaf = source
-		case 3500:
+		case AnyEnum:
 			// A domain over an enum is not itself an enum.
 			if !source.IsEnum() {
 				return false
 			}
 			leaf = source
-		case 2277:
+		case AnyArray:
 			if !operatorSameType(&array, base) {
 				return false
 			}
@@ -73,21 +73,21 @@ func operatorImplicitInputsWithCoercion(left, right *Descriptor, declared Operat
 			if leaf == nil {
 				return false
 			}
-		case 3831:
+		case AnyRange:
 			if !operatorSameType(&rangeType, base) || base.rangeSubtype == nil {
 				return false
 			}
 			leaf = base.rangeSubtype
-		case 4537:
+		case AnyMultirange:
 			member := base.multirangeRange
 			if member == nil || member.rangeSubtype == nil ||
 				!operatorSameType(&multirange, base) || !operatorSameType(&rangeType, member) {
 				return false
 			}
 			leaf = member.rangeSubtype
-		case 5077, 5078:
+		case AnyCompatible, AnyCompatibleArray:
 			leaf = source
-			if target == 5078 {
+			if target == AnyCompatibleArray {
 				leaf = base.Element()
 				if leaf == nil {
 					return false

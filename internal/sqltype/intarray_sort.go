@@ -38,7 +38,7 @@ func (op IntarraySortOperation) Validate(formals []*Descriptor, result *Descript
 	array := formals[0]
 	if array == nil ||
 		!array.Concrete() ||
-		array.ID() != 1007 ||
+		array.ID() != Int4Array ||
 		!array.IsArray() ||
 		array.Element() == nil ||
 		!array.Element().Concrete() ||

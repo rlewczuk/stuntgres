@@ -261,8 +261,8 @@ func validateSQLProcedure(v catalog.Read, d *catalog.Procedure) error {
 			return invalid()
 		}
 	}
-	if (d.SQL.Invocation == proc.DMLTriggerInvocation) != (result.ID() == 2279) ||
-		(d.SQL.Invocation == proc.EventTriggerInvocation) != (result.ID() == 3838) ||
+	if (d.SQL.Invocation == proc.DMLTriggerInvocation) != (result.ID() == sqltype.Trigger) ||
+		(d.SQL.Invocation == proc.EventTriggerInvocation) != (result.ID() == sqltype.EventTrigger) ||
 		d.SQL.Invocation != proc.OrdinaryInvocation &&
 			(d.SQL.Kind != proc.PLpgSQLBody || d.SQL.PL != nil && len(d.SQL.Formals) != 0 || d.RoutineKind != catalog.FunctionRoutine) {
 		return invalid()

@@ -45,7 +45,7 @@ func (op IntarraySliceOperation) Validate(formals []*Descriptor, result *Descrip
 	} else if len(formals) > 1 {
 		integer = formals[1]
 	}
-	if !array.Concrete() || array.ID() != 1007 || !array.IsArray() || integer.ID() != Int4 || !integer.Concrete() || array.Element() != integer {
+	if !array.Concrete() || array.ID() != Int4Array || !array.IsArray() || integer.ID() != Int4 || !integer.Concrete() || array.Element() != integer {
 		return invalid()
 	}
 	for _, formal := range formals[1:] {

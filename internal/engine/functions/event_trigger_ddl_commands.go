@@ -128,7 +128,10 @@ func (n EventTriggerDDLCommands) Validate() error {
 	if n.RoutineReference == nil || n.RoutineReference.RoutineOID() != 4568 {
 		return fmt.Errorf("stuntgres: invalid DDL commands routine declaration")
 	}
-	if n.Usage.Type == nil || n.Usage.Type.ID() != 2249 || !n.Usage.Type.IsComposite() || n.Usage.Type.CompositeLen() != len(eventTriggerDDLCommandsNames) {
+	if n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.Record ||
+		!n.Usage.Type.IsComposite() ||
+		n.Usage.Type.CompositeLen() != len(eventTriggerDDLCommandsNames) {
 		return fmt.Errorf("stuntgres: invalid DDL commands result shape")
 	}
 	for i, name := range eventTriggerDDLCommandsNames {

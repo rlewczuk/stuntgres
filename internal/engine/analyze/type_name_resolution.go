@@ -91,7 +91,7 @@ func ResolveTypeName(
 	if in.UnknownNull && d.ID() == sqltype.Unknown && len(raw.Modifiers) == 0 {
 		return d.Usage(), nil
 	}
-	if d.ID() == 2249 && len(raw.Modifiers) == 0 && len(raw.ArrayBounds) == 0 {
+	if d.ID() == sqltype.Record && len(raw.Modifiers) == 0 && len(raw.ArrayBounds) == 0 {
 		return sqltype.DeferredRecord().Usage(), nil
 	}
 	if sqltype.IsPseudo(d.ID()) && len(raw.Modifiers) == 0 && len(raw.ArrayBounds) == 0 {

@@ -113,7 +113,7 @@ func ValidatePgBuffercacheAggregateCall(v catalog.Read, proc *catalog.Procedure,
 		return err
 	}
 	d, outputs := call.ResultUsage().Type, proc.OutputDeclaration()
-	if d == nil || d.ID() != 2249 || call.ResultUsage() != d.Usage() || outputs == nil || d.CompositeLen() != outputs.Len() {
+	if d == nil || d.ID() != sqltype.Record || call.ResultUsage() != d.Usage() || outputs == nil || d.CompositeLen() != outputs.Len() {
 		return fmt.Errorf("stuntgres: invalid pg_buffercache aggregate record")
 	}
 	for i := range outputs.Len() {

@@ -68,7 +68,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		return invalidPLProgram()
 	}
 	if d.Invocation == EventTriggerInvocation {
-		if d.Result.Type.ID() != 3838 || len(p.Variables) < len(eventTriggerNames) {
+		if d.Result.Type.ID() != sqltype.EventTrigger || len(p.Variables) < len(eventTriggerNames) {
 			return invalidPLProgram()
 		}
 		bindings = len(eventTriggerNames)
@@ -82,7 +82,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				v.Role != PLOrdinarySlot ||
 				v.Cursor != nil ||
 				v.Usage.Type == nil ||
-				v.Usage.Type.ID() != 25 ||
+				v.Usage.Type.ID() != sqltype.Text ||
 				v.Usage != v.Usage.Type.Usage() {
 				return invalidPLProgram()
 			}
@@ -90,7 +90,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		}
 	}
 	if d.Invocation == DMLTriggerInvocation {
-		if d.Result.Type.ID() != 2279 || len(p.Variables) < TriggerSlotCount {
+		if d.Result.Type.ID() != sqltype.Trigger || len(p.Variables) < TriggerSlotCount {
 			return invalidPLProgram()
 		}
 		bindings = TriggerSlotCount
@@ -125,7 +125,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		v := p.Variables[i]
 		if v.Name != formal.Name ||
 			v.Usage != formal.Usage ||
-			v.Record != (formal.Usage.Type.ID() == 2249) ||
+			v.Record != (formal.Usage.Type.ID() == sqltype.Record) ||
 			v.Constant ||
 			v.NotNull ||
 			v.Role != PLOrdinarySlot ||
@@ -953,7 +953,7 @@ func (c *plValidator) checkBlock(block *PLBlock, raw *parser.PLBlock, scopes []*
 				return err
 			}
 		} else {
-			if v.Cursor != nil || v.Record && v.Usage != (sqltype.Usage{}) && (v.Usage.Type == nil || v.Usage.Type.ID() != 2249) {
+			if v.Cursor != nil || v.Record && v.Usage != (sqltype.Usage{}) && (v.Usage.Type == nil || v.Usage.Type.ID() != sqltype.Record) {
 				return invalidPLProgram()
 			}
 			inherit := !v.Record && v.Usage.Collation.ID != 0 && len(decl.Type.Copy.Parts) == 0

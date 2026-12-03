@@ -61,7 +61,7 @@ func (b *Binder) bindEnumFunction(raw parser.FunctionExpr, visible bool) (expr.E
 	if err != nil {
 		return nil, err
 	}
-	formal := [2]sqltype.ID{sqltype.ID(3500), sqltype.ID(3500)}
+	formal := [2]sqltype.ID{sqltype.AnyEnum, sqltype.AnyEnum}
 	info, err = b.builtinRoutineInfo(info, functions.EnumRoutineProvider, name, formal[:len(args)]...)
 	if err != nil {
 		return nil, err

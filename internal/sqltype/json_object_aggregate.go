@@ -22,11 +22,11 @@ func BindJSONObjectAggregate(key, input, result Usage, strict, unique bool) (JSO
 	usages := [3]Usage{key, input, result}
 	for i, u := range usages {
 		for _, other := range usages[:i] {
-			if u.Type.ID() != 2249 && u.Type.ID() == other.Type.ID() && u.Type != other.Type {
+			if u.Type.ID() != Record && u.Type.ID() == other.Type.ID() && u.Type != other.Type {
 				return JSONObjectAggregatePlan{}, fmt.Errorf("mismatched JSON object aggregate owner")
 			}
 			base, prior := u.Type.BaseType(), other.Type.BaseType()
-			if base.ID() != 2249 && base.ID() == prior.ID() && base != prior {
+			if base.ID() != Record && base.ID() == prior.ID() && base != prior {
 				return JSONObjectAggregatePlan{}, fmt.Errorf("mismatched JSON object aggregate base owner")
 			}
 		}

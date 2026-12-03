@@ -40,10 +40,10 @@ func captureInfoDomains(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign domains source base")
 		}
 		expectedBase := sqltype.Name
-		if id == 13246 {
+		if id == sqltype.InfoCharacterData {
 			expectedBase = sqltype.VarChar
 		}
-		if id == 13243 {
+		if id == sqltype.InfoCardinalNumber {
 			expectedBase = sqltype.Int4
 		}
 		if typ.DomainBase().Type.ID() != expectedBase {

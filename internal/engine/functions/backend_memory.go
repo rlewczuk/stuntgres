@@ -79,7 +79,7 @@ func bindBackendMemory(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 func (n BackendMemoryContexts) Validate() error {
 	d := n.Usage.Type
-	if d == nil || !d.IsComposite() || d.ID() != 2249 || d.CompositeLen() != len(backendMemoryNames) {
+	if d == nil || !d.IsComposite() || d.ID() != sqltype.Record || d.CompositeLen() != len(backendMemoryNames) {
 		return fmt.Errorf("stuntgres: invalid backend memory record")
 	}
 	for i, name := range backendMemoryNames {

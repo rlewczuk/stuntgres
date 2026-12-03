@@ -25,14 +25,14 @@ func (p *TransitionAggregate) remapContextSupport(r functions.ProviderRemap) (fu
 		return d, nil
 	}
 	mapUsage := func(source sqltype.Usage) (sqltype.Usage, error) {
-		if source.Type.ID() != 2281 {
+		if source.Type.ID() != sqltype.Internal {
 			return r.Usage(source)
 		}
 		if source != source.Type.Usage() || r.Type == nil {
 			return sqltype.Usage{}, fmt.Errorf("stuntgres: invalid internal aggregate-state remap")
 		}
 		mapped := r.Type(source.Type)
-		if mapped == nil || mapped.ID() != 2281 {
+		if mapped == nil || mapped.ID() != sqltype.Internal {
 			return sqltype.Usage{}, fmt.Errorf("stuntgres: missing internal aggregate-state type")
 		}
 		return mapped.Usage(), nil

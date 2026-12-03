@@ -28,11 +28,11 @@ func captureInfoViews(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid views source")
 	}
 	for i, column := range in.Source.Columns {
-		domain, base := sqltype.ID(13246), sqltype.VarChar
+		domain, base := sqltype.InfoCharacterData, sqltype.VarChar
 		if i < 3 {
-			domain, base = 13248, sqltype.Name
+			domain, base = sqltype.InfoSQLIdentifier, sqltype.Name
 		} else if i >= 5 {
-			domain = 13256
+			domain = sqltype.InfoYesOrNo
 		}
 		typ := column.Usage.Type
 		if typ == nil || !typ.IsDomain() || typ.ID() != domain || typ.BaseType().ID() != base {

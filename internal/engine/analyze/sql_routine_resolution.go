@@ -49,7 +49,7 @@ type sqlCallableSelection struct {
 // Lookup-only signatures cannot reach provider dispatch through this boundary.
 func (candidate SQLCallable) internalCallError(pos parser.Position) error {
 	for _, input := range candidate.Inputs {
-		if input.Type.ID() == 2281 {
+		if input.Type.ID() == sqltype.Internal {
 			return expr.ErrorAt("0A000", `functions accepting type "internal" cannot be called explicitly`, pos)
 		}
 	}
@@ -1195,17 +1195,17 @@ func (b *Binder) finishSQLRoutineCall(
 	if !d.RoutineDefinition().DerivedResult() && selected.Signature.Result.Type != nil {
 		id := d.RoutineDefinition().Result.Type.ID()
 		typ := resultUsage.Type
-		if id == 3500 && !typ.BaseType().IsEnum() {
+		if id == sqltype.AnyEnum && !typ.BaseType().IsEnum() {
 			return nil, sqlstate.New("42804", "type matched to anyenum is not an enum type: "+typ.DiagnosticName())
 		}
-		if (id == 2776 || id == 5079) && typ.BaseType().IsArray() {
+		if (id == sqltype.AnyNonArray || id == sqltype.AnyCompatibleNonArray) && typ.BaseType().IsArray() {
 			return nil, sqlstate.New("42804", "type matched to "+d.RoutineDefinition().Result.Type.Name()+" is an array type: "+typ.DiagnosticName())
 		}
 	}
 	// The catalog RECORD identity is declaration-only. Give this call its
 	// own deferred transport, without inventing a result tuple or changing
 	// the published declaration. Same-OID foreign descriptors are not grants.
-	if resultUsage.Type.ID() == 2249 && !resultUsage.Type.IsComposite() {
+	if resultUsage.Type.ID() == sqltype.Record && !resultUsage.Type.IsComposite() {
 		if !resultUsage.Type.IsDeferredRecord() {
 			owned, ok := selected.auth.ReadCatalog().LookupType(2249)
 			if !ok || owned != resultUsage.Type {

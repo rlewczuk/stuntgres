@@ -3,6 +3,7 @@ package pgcatalog
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 // Condensed projections keep their established result order. Their attribute
@@ -47,7 +48,7 @@ func InitializeAttributes(d *catalog.Relation) {
 				fact.Dimensions = 1
 			}
 			// Bootstrap textual catalog fields use C, not the database default.
-			if fact.Collation != 0 || column.Usage.Type.ID() == 194 {
+			if fact.Collation != 0 || column.Usage.Type.ID() == sqltype.PgNodeTree {
 				fact.Collation = 950
 			}
 			switch d.Address().ObjectID {

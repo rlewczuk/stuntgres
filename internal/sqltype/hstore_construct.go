@@ -9,7 +9,7 @@ import (
 
 func hstoreText(v Value) bool { return v.typ != nil && v.typ.ID() == Text && !v.typ.IsDomain() }
 func hstoreTexts(v Value) bool {
-	return v.typ != nil && v.typ.ID() == 1009 && v.typ.Concrete() && v.typ.IsArray() && v.typ.Element().ID() == Text && (v.null || v.array != nil)
+	return v.typ != nil && v.typ.ID() == TextArray && v.typ.Concrete() && v.typ.IsArray() && v.typ.Element().ID() == Text && (v.null || v.array != nil)
 }
 
 // HstoreFromText shares immutable text strings, never an encoded hstore input.

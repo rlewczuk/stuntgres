@@ -73,9 +73,9 @@ func LookupHashIndexClass(name string) (IndexClass, bool) {
 	case "tid_ops":
 		c.oid = 10055
 	case "xid_ops":
-		c.input, c.oid, c.Family = 28, 10051, name
+		c.input, c.oid, c.Family = Xid, 10051, name
 	case "cid_ops":
-		c.input, c.oid, c.Family = 29, 10054, name
+		c.input, c.oid, c.Family = Cid, 10054, name
 	case "xid8_ops":
 		c.input, c.oid, c.Family = Xid8, 10052, name
 	case "pg_lsn_ops":
@@ -103,10 +103,10 @@ func DefaultHashIndexClass(t *Descriptor) (IndexClass, bool) {
 }
 
 func defaultHashIndexClassID(id ID) (IndexClass, bool) {
-	if id == 28 {
+	if id == Xid {
 		return LookupHashIndexClass("xid_ops")
 	}
-	if id == 29 {
+	if id == Cid {
 		return LookupHashIndexClass("cid_ops")
 	}
 	c, ok := defaultIndexClassID(id)

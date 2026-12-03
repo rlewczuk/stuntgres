@@ -89,7 +89,7 @@ func (b *Binder) buildIntaggAggregate(raw parser.AggregateExpr, signature intagg
 		supports[i] = helper
 		b.captureDependency(b.Host.CatalogOwner().Domain.Ref(view.Epoch(), helper.Address()), helper.Revision(), catalog.AggregateSupportDependency)
 	}
-	provider, err := functions.NewIntaggArrayAggregateProvider(arg.ResultUsage().Type, signature.usage, b.Type(sqltype.ID(2281)), proc, supports)
+	provider, err := functions.NewIntaggArrayAggregateProvider(arg.ResultUsage().Type, signature.usage, b.Type(sqltype.Internal), proc, supports)
 	if err != nil {
 		return plan.AggregateCall{}, expr.Info{}, err
 	}

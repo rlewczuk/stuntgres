@@ -72,7 +72,7 @@ func (v Value) HstoreKeyValues(ctx context.Context, source, result *Descriptor, 
 	if err := v.checkHstore(source); err != nil {
 		return Value{}, err
 	}
-	if result == nil || !result.IsArray() || result.ID() != 1009 || !result.Concrete() || result.Element().ID() != Text {
+	if result == nil || !result.IsArray() || result.ID() != TextArray || !result.Concrete() || result.Element().ID() != Text {
 		return Value{}, fmt.Errorf("invalid hstore projection result")
 	}
 	if v.null {

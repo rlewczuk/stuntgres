@@ -67,7 +67,7 @@ func rankCompanion(vector *Descriptor, id ID) *Descriptor {
 		return vector.fts.distance
 	case Float4:
 		return vector.fts.real
-	case 1021:
+	case Float4Array:
 		return vector.fts.realArray
 	case Text:
 		return vector.fts.text
@@ -96,7 +96,7 @@ func BindFTSRank(op FTSRankFunction, result Usage, args [4]Usage) (FTSRankPlan, 
 		if expected == nil || arg.Type != expected || arg.Typmod != expected.Usage().Typmod || !arg.Valid() {
 			return FTSRankPlan{}, fmt.Errorf("foreign rank operand authority")
 		}
-		if expected.id == 1021 && expected.element != vector.fts.real {
+		if expected.id == Float4Array && expected.element != vector.fts.real {
 			return FTSRankPlan{}, fmt.Errorf("foreign rank array element authority")
 		}
 		p.inputs[i] = expected
@@ -117,7 +117,7 @@ func (p FTSRankPlan) ValidateValues(ctx context.Context, values [4]Value) error 
 			if IsFTS(v.typ.id) && !v.validFTS() {
 				return fmt.Errorf("invalid rank FTS payload")
 			}
-			if v.typ.id == 1021 {
+			if v.typ.id == Float4Array {
 				if v.array == nil {
 					return fmt.Errorf("invalid rank array payload")
 				}

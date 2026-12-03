@@ -62,7 +62,7 @@ func (b *Binder) CoerceConditional(o ComparisonOperand, target sqltype.Usage, la
 	if node.ResultUsage().Type == target.Type {
 		return node, nil
 	}
-	if row, ok := node.(plan.RowExpr); ok && row.Usage.Type.ID() == 2249 && target.Type.BaseType().IsComposite() {
+	if row, ok := node.(plan.RowExpr); ok && row.Usage.Type.ID() == sqltype.Record && target.Type.BaseType().IsComposite() {
 		return b.assignCompositeMember(row, target.Type.Usage(), sqltype.Implicit, commonOperandStart(o))
 	}
 	input, annotations := DomainCoercionInput(node, target.Type.Usage())

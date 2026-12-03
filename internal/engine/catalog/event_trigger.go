@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/sqltype"
 )
 
 // EventTrigger is database-local. Tags is immutable; nil means no filter.
@@ -77,7 +78,7 @@ func (EventTriggerProvider) Validate(v Read, descriptor Descriptor) error {
 		f.SQL.Kind != proc.PLpgSQLBody ||
 		f.SQL.Invocation != proc.EventTriggerInvocation ||
 		f.SQL.Result.Type == nil ||
-		f.SQL.Result.Type.ID() != 3838 ||
+		f.SQL.Result.Type.ID() != sqltype.EventTrigger ||
 		len(f.SQL.Formals) != 0 ||
 		len(f.SQL.Inputs) != 0 ||
 		f.SQL.PL != nil && f.SQL.PL.Invocation != proc.EventTriggerInvocation {

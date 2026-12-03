@@ -64,7 +64,7 @@ func buildCountCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowA
 	var formal [1]sqltype.ID
 	count := 0
 	if !raw.Star {
-		formal[0], count = sqltype.ID(2276), 1
+		formal[0], count = sqltype.Any, 1
 	}
 	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "count", formal[:count]...)
 	if err != nil {

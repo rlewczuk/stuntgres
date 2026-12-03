@@ -216,7 +216,7 @@ func ValidatePgstattupleCall(v catalog.Read, p *catalog.Procedure, call function
 		return nil
 	}
 	outputs := p.OutputDeclaration()
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || outputs == nil || d.CompositeLen() != outputs.Len() {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || outputs == nil || d.CompositeLen() != outputs.Len() {
 		return fmt.Errorf("stuntgres: invalid pgstattuple record")
 	}
 	for i := range outputs.Len() {

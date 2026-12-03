@@ -26,15 +26,15 @@ func captureInfoSequences(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid sequences source")
 	}
 	for i, column := range in.Source.Columns {
-		domain, base := sqltype.ID(13246), sqltype.VarChar
+		domain, base := sqltype.InfoCharacterData, sqltype.VarChar
 		if i < 3 {
-			domain, base = 13248, sqltype.Name
+			domain, base = sqltype.InfoSQLIdentifier, sqltype.Name
 		}
 		if i >= 4 && i <= 6 {
-			domain, base = 13243, sqltype.Int4
+			domain, base = sqltype.InfoCardinalNumber, sqltype.Int4
 		}
 		if i == 11 {
-			domain = 13256
+			domain = sqltype.InfoYesOrNo
 		}
 		typ := column.Usage.Type
 		if typ == nil || !typ.IsDomain() || typ.ID() != domain || typ.BaseType().ID() != base {

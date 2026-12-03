@@ -105,7 +105,7 @@ func validateExpandArrayBody(b Binder, leaf sqltype.Usage, shape *sqltype.Descri
 func (n PGExpandArray) Validate() error {
 	d := n.Usage.Type
 	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || !n.Arg.ResultUsage().Type.IsArray() ||
-		d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 2 {
+		d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid expandarray signature")
 	}
 	leaf, _ := arraySearchLeafUsage(n.Arg.ResultUsage())

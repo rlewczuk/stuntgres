@@ -54,7 +54,7 @@ func (d *Definition) SetFormals(formals []Formal) error {
 				return fail("VARIADIC parameter must be the last input parameter")
 			}
 			if f.Mode == "v" {
-				if !f.Usage.Type.IsArray() && f.Usage.Type.ID() != 2277 && f.Usage.Type.ID() != 5078 {
+				if !f.Usage.Type.IsArray() && f.Usage.Type.ID() != sqltype.AnyArray && f.Usage.Type.ID() != sqltype.AnyCompatibleArray {
 					return fail("VARIADIC parameter must be an array")
 				}
 				variadic = true

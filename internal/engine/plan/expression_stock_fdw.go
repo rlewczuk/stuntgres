@@ -40,7 +40,7 @@ func (n StockFDWExpr) ValidateStoredProvider() error {
 	if len(n.Args) != count {
 		return fmt.Errorf("stuntgres: invalid stock FDW call operands")
 	}
-	if count == 2 && (n.Args[0].ResultUsage().Type.ID() != 1009 || n.Args[1].ResultUsage().Type.ID() != 26) {
+	if count == 2 && (n.Args[0].ResultUsage().Type.ID() != sqltype.TextArray || n.Args[1].ResultUsage().Type.ID() != sqltype.Oid) {
 		return fmt.Errorf("stuntgres: invalid stock FDW operand types")
 	}
 	return nil

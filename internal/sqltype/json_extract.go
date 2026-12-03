@@ -31,7 +31,7 @@ func BindJSONExtract(name string, result, document, path Usage, variadic bool) (
 	}
 	pathID := Text
 	if variadic {
-		pathID = 1009
+		pathID = TextArray
 	}
 	if !result.Valid() ||
 		!document.Valid() ||

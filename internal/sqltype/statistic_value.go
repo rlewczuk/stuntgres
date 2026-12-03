@@ -20,7 +20,7 @@ func OwnedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []Arra
 	return ownedStatisticArrayValue(slot, element, dimensions, elements)
 }
 func ownedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value, error) {
-	if slot == nil || slot.ID() != 2277 || !slot.Usage().CatalogNullUsage() || !element.Valid() || !element.Type.Concrete() {
+	if slot == nil || slot.ID() != AnyArray || !slot.Usage().CatalogNullUsage() || !element.Valid() || !element.Type.Concrete() {
 		return Value{}, fmt.Errorf("invalid statistic anyarray payload")
 	}
 	size, err := arrayShapeSize(dimensions)
@@ -54,7 +54,7 @@ func ParseStatisticArray(ctx context.Context, slot *Descriptor, element Usage, t
 // StatisticArrayUsage exposes element authority; shape and elements use the
 // ordinary immutable ArrayRank/ArrayDimension/ArrayElement accessors.
 func (v Value) StatisticArrayUsage() (Usage, bool) {
-	if v.null || v.typ == nil || v.typ.ID() != 2277 || !v.typ.Usage().CatalogNullUsage() || v.statisticArray == nil {
+	if v.null || v.typ == nil || v.typ.ID() != AnyArray || !v.typ.Usage().CatalogNullUsage() || v.statisticArray == nil {
 		return Usage{}, false
 	}
 	return v.statisticArray.element, true
@@ -63,7 +63,12 @@ func (v Value) StatisticArrayUsage() (Usage, bool) {
 // MapStatisticArray translates every retained typed element and its usage.
 // The null witness translates usage even for an empty array.
 func (v Value) MapStatisticArray(target *Descriptor, transform func(Value, Usage) (Value, Usage, error)) (Value, error) {
-	if v.typ == nil || v.typ.ID() != 2277 || !v.typ.Usage().CatalogNullUsage() || target == nil || target.ID() != 2277 || !target.Usage().CatalogNullUsage() {
+	if v.typ == nil ||
+		v.typ.ID() != AnyArray ||
+		!v.typ.Usage().CatalogNullUsage() ||
+		target == nil ||
+		target.ID() != AnyArray ||
+		!target.Usage().CatalogNullUsage() {
 		return Value{}, fmt.Errorf("invalid statistic anyarray mapping")
 	}
 	if v.null {
@@ -111,7 +116,7 @@ func StatisticRowValue(d *Descriptor, fields []Value) (Value, error) {
 
 // OwnedStatisticRowValue transfers an exclusively owned field buffer.
 func OwnedStatisticRowValue(d *Descriptor, fields []Value) (Value, error) {
-	if d == nil || d.ID() != 10029 || !d.Usage().CatalogNullUsage() || len(fields) != d.CompositeLen() {
+	if d == nil || d.ID() != PgStatistic || !d.Usage().CatalogNullUsage() || len(fields) != d.CompositeLen() {
 		return Value{}, fmt.Errorf("invalid statistic row")
 	}
 	for i, field := range fields {
@@ -137,7 +142,7 @@ func StatisticRowsValue(d *Descriptor, rows []Value) (Value, error) {
 
 // OwnedStatisticRowsValue transfers an exclusively owned row buffer.
 func OwnedStatisticRowsValue(d *Descriptor, rows []Value) (Value, error) {
-	if d == nil || d.ID() != 10028 || !d.Usage().CatalogNullUsage() {
+	if d == nil || d.ID() != PgStatisticArray || !d.Usage().CatalogNullUsage() {
 		return Value{}, fmt.Errorf("invalid statistic row array")
 	}
 	for _, row := range rows {
@@ -160,7 +165,7 @@ func (v Value) validStatisticResult() bool {
 		return true
 	}
 	switch v.typ.ID() {
-	case 2277:
+	case AnyArray:
 		p := v.statisticArray
 		if p == nil || v.array == nil || !p.element.Valid() {
 			return false
@@ -171,7 +176,7 @@ func (v Value) validStatisticResult() bool {
 			}
 		}
 		return true
-	case 10029:
+	case PgStatistic:
 		if !v.validCompositePayload() {
 			return false
 		}
@@ -181,7 +186,7 @@ func (v Value) validStatisticResult() bool {
 			}
 		}
 		return validStatisticRowFields(v.composite.fields)
-	case 10028:
+	case PgStatisticArray:
 		if v.array == nil || len(v.array.dimensions) > 1 {
 			return false
 		}
@@ -212,11 +217,11 @@ func (v Value) retagStatistic(d *Descriptor) (Value, error) {
 		return v, nil
 	}
 	switch d.ID() {
-	case 2277:
+	case AnyArray:
 		return v.MapStatisticArray(d, nil)
-	case 10029:
+	case PgStatistic:
 		return v.MapComposite(d, func(field Value, target *Descriptor) (Value, error) { return field.Retag(target) })
-	case 10028:
+	case PgStatisticArray:
 		return v.MapArray(d, func(row Value, target *Descriptor) (Value, error) { return row.Retag(target) })
 	}
 	return Value{}, fmt.Errorf("invalid statistic retag")

@@ -127,7 +127,7 @@ func (n EventTriggerDroppedObjects) OpenSource(ctx expr.Context) (expr.SourceCur
 }
 
 func (n EventTriggerDroppedObjects) Validate() error {
-	if n.Usage.Type == nil || n.Usage.Type.ID() != 2249 || !n.Usage.Type.IsComposite() || n.Usage.Type.CompositeLen() != len(eventTriggerDroppedNames) {
+	if n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Record || !n.Usage.Type.IsComposite() || n.Usage.Type.CompositeLen() != len(eventTriggerDroppedNames) {
 		return fmt.Errorf("stuntgres: invalid dropped objects result shape")
 	}
 	for i, name := range eventTriggerDroppedNames {

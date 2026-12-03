@@ -88,7 +88,7 @@ func (PgpArmorHeaders) PreflightFold() expr.Preflight        { return expr.Prefl
 
 func ValidatePgpArmorShape(usage sqltype.Usage) error {
 	shape := usage.Type
-	if shape == nil || shape.ID() != 2249 || !shape.IsComposite() || shape.CompositeLen() != 2 {
+	if shape == nil || shape.ID() != sqltype.Record || !shape.IsComposite() || shape.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid pgp_armor_headers OUT shape")
 	}
 	for i, name := range [...]string{"key", "value"} {

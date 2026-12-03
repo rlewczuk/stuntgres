@@ -22,7 +22,8 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	buffercache, isBuffercache := call.(plan.InstalledPgBuffercacheExpr)
 	// Formal-derived tuples already own their shape, despite prorettype RECORD.
 	isRoutine = isRoutine && routine.Procedure.Result == 2249 && !routine.Procedure.RoutineDefinition().DerivedResult()
-	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isBuffercache) && call.ResultUsage().Type.ID() == 2249
+	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isBuffercache) &&
+		call.ResultUsage().Type.ID() == sqltype.Record
 	if len(definitions) == 0 {
 		if isRecord && anonymous ||
 			JSONBRecordUnresolved(call) ||
@@ -134,7 +135,7 @@ func (b *Binder) completeDblinkQueryDefinitions(call plan.InstalledDblinkQueryEx
 	}
 	for i, member := range members {
 		t := member.Usage.Type
-		if sqltype.IsPseudo(t.ID()) && t.ID() != 2249 {
+		if sqltype.IsPseudo(t.ID()) && t.ID() != sqltype.Record {
 			return nil, sqlstate.New("42P16", `column "`+member.Name+`" has pseudo-type `+t.DiagnosticName())
 		}
 		// Declared inputs are dependencies even if the surrounding query does
@@ -208,5 +209,5 @@ func (b *Binder) BindJSONBRecordDefinition(raw []parser.FunctionColumnDefinition
 
 func JSONBRecordUnresolved(expr expr.Expr) bool {
 	call, ok := expr.(functions.JSONBRecord)
-	return ok && call.Unresolved && call.ResultUsage().Type.ID() == 2249
+	return ok && call.Unresolved && call.ResultUsage().Type.ID() == sqltype.Record
 }

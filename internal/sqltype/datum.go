@@ -11,7 +11,7 @@ import (
 // NUMERIC display scale, BPCHAR bytes and floating signed-zero/NaN bits.
 // Usage (including typmod/collation) belongs to the bound expression caller.
 func SameDatum(a, b Value) bool {
-	if a.typ != nil && a.typ == b.typ && a.typ.ID() == 32 && a.typ.Usage().QueryNullUsage() {
+	if a.typ != nil && a.typ == b.typ && a.typ.ID() == PgDDLCommand && a.typ.Usage().QueryNullUsage() {
 		if !a.ValidResult(a.typ.Usage()) || !b.ValidResult(b.typ.Usage()) {
 			return false
 		}
@@ -234,7 +234,7 @@ func SameDatum(a, b Value) bool {
 			return a.integer == 1 && b.integer == 1 && a.oid == b.oid
 		}
 		return a.text == b.text
-	case Refcursor, Bit, VarBit, Text, VarChar, BPChar, Name, Bytea, Char, JSON, 2275:
+	case Refcursor, Bit, VarBit, Text, VarChar, BPChar, Name, Bytea, Char, JSON, CString:
 		return a.text == b.text
 	case UUID:
 		return a.uuid == b.uuid

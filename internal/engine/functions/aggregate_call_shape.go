@@ -57,7 +57,7 @@ func probeAnyAggregate(b callTypeContext, raw parser.FunctionExpr, operands []Ar
 		if analyzeCountSignature(true, raw.Star, len(operands)) != countCallable {
 			return false
 		}
-	} else if len(declared) == 1 && declared[0].Type.ID() == 2283 {
+	} else if len(declared) == 1 && declared[0].Type.ID() == sqltype.AnyElement {
 		if resolveAnyValue(true, raw.Star, len(operands), operands[0].Usage) == Missing {
 			return false
 		}

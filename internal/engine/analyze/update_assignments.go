@@ -95,7 +95,7 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 			if err := binder.CaptureTypeDiagnosticInput(dest.Usage.Type); err != nil {
 				return err
 			}
-			if row, ok := source.(plan.RowExpr); ok && row.Usage.Type.ID() == 2249 && dest.Usage.Type.BaseType().IsComposite() {
+			if row, ok := source.(plan.RowExpr); ok && row.Usage.Type.ID() == sqltype.Record && dest.Usage.Type.BaseType().IsComposite() {
 				source, err = binder.assignCompositeMember(row, dest.Usage, sqltype.Assignment, sourcePos)
 				if err != nil {
 					return err

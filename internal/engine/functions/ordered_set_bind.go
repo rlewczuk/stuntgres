@@ -179,13 +179,13 @@ func bindOrderedSet(b AggregateBinder, raw parser.AggregateExpr, name parser.Obj
 	var formal [2]sqltype.ID
 	formalCount := 2
 	if operation == AggregateMode {
-		formal[0], formalCount = sqltype.ID(2283), 1
+		formal[0], formalCount = sqltype.AnyElement, 1
 	} else {
 		formal[0] = sqltype.Float8
 		if array {
-			formal[0] = sqltype.ID(1022)
+			formal[0] = sqltype.Float8Array
 		}
-		formal[1] = sqltype.ID(2283)
+		formal[1] = sqltype.AnyElement
 		if operation == AggregatePercentileCont {
 			formal[1] = inputType.ID()
 		}
@@ -325,7 +325,7 @@ func bindHypotheticalSet(b AggregateBinder, raw parser.AggregateExpr, name parse
 	call.Provider = NewHypotheticalSet(usage, op)
 	// The released variadic ANY formal owns the whole direct/order list;
 	// neither its expanded arity nor the coerced pair types change identity.
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.ID(2276))
+	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.Any)
 	if err != nil {
 		return nil, err
 	}

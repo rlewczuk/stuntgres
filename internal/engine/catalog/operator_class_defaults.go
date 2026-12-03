@@ -130,21 +130,21 @@ func (r Read) UniqueDefaultIndexClass(method ids.OID, t *sqltype.Descriptor) (sq
 	t = t.BaseType()
 	input := t.ID()
 	if t.IsEnum() && r.defaultClassCount(method, ids.OID(input)) == 0 {
-		input = 3500
+		input = sqltype.AnyEnum
 	}
 	if m, ok := r.AccessMethod(method); ok &&
 		(m.Native == BtreeAccessMethod || m.Native == HashAccessMethod || m.Native == GinAccessMethod) &&
 		t.IsArray() &&
 		r.defaultClassCount(method, ids.OID(input)) == 0 {
-		input = 2277
+		input = sqltype.AnyArray
 	}
 	if m, ok := r.AccessMethod(method); ok &&
 		(m.Native == GistAccessMethod || m.Native == SpgistAccessMethod) &&
 		r.defaultClassCount(method, ids.OID(input)) == 0 {
 		if t.IsRange() {
-			input = 3831
+			input = sqltype.AnyRange
 		} else if t.IsMultirange() && m.Native == GistAccessMethod {
-			input = 4537
+			input = sqltype.AnyMultirange
 		}
 	}
 	return r.uniqueDefaultIndexClassID(method, input)

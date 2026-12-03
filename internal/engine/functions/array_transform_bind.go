@@ -164,21 +164,21 @@ func FinishArrayTransform(
 	var inputs [3]sqltype.ID
 	switch kind {
 	case ArrayAppend:
-		inputs[0], inputs[1] = 5078, 5077
+		inputs[0], inputs[1] = sqltype.AnyCompatibleArray, sqltype.AnyCompatible
 	case ArrayPrepend:
-		inputs[0], inputs[1] = 5077, 5078
+		inputs[0], inputs[1] = sqltype.AnyCompatible, sqltype.AnyCompatibleArray
 	case ArrayConcatenate:
-		inputs[0], inputs[1] = 5078, 5078
+		inputs[0], inputs[1] = sqltype.AnyCompatibleArray, sqltype.AnyCompatibleArray
 	case ArrayFill:
-		inputs[0], inputs[1], inputs[2] = 2283, 1007, 1007
+		inputs[0], inputs[1], inputs[2] = sqltype.AnyElement, sqltype.Int4Array, sqltype.Int4Array
 	case arrayReverse:
-		inputs[0] = 2277
+		inputs[0] = sqltype.AnyArray
 	case ArraySort:
-		inputs[0], inputs[1], inputs[2] = 2277, sqltype.Bool, sqltype.Bool
+		inputs[0], inputs[1], inputs[2] = sqltype.AnyArray, sqltype.Bool, sqltype.Bool
 	case arrayTrim:
-		inputs[0], inputs[1] = 2277, sqltype.Int4
+		inputs[0], inputs[1] = sqltype.AnyArray, sqltype.Int4
 	case ArrayToString:
-		inputs[0], inputs[1], inputs[2] = 2277, sqltype.Text, sqltype.Text
+		inputs[0], inputs[1], inputs[2] = sqltype.AnyArray, sqltype.Text, sqltype.Text
 	}
 	var err error
 	if operator {

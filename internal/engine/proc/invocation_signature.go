@@ -62,7 +62,7 @@ func (s InvocationSignature) ValidFor(d *Definition) bool {
 		id := formal.Type.ID()
 		family := sqltype.PolymorphicFamily(id)
 		if family == 0 {
-			if id == 2249 && !formal.Type.IsComposite() {
+			if id == sqltype.Record && !formal.Type.IsComposite() {
 				return actual.Type.BaseType().IsComposite() || actual.Type.IsDeferredRecord()
 			}
 			expected := formal
@@ -74,14 +74,15 @@ func (s InvocationSignature) ValidFor(d *Definition) bool {
 		typ := actual.Type
 		identity := typ
 		switch id {
-		case 2277, 5078:
+		case sqltype.AnyArray, sqltype.AnyCompatibleArray:
 			if !typ.IsArray() || array[family] != nil && array[family] != typ {
 				return false
 			}
 			array[family] = typ
 			identity = typ.Element()
-		case 3831, 5080, 4537, 4538:
-			if (id == 3831 || id == 5080) && !typ.IsRange() || (id == 4537 || id == 4538) && !typ.IsMultirange() {
+		case sqltype.AnyRange, sqltype.AnyCompatibleRange, sqltype.AnyMultirange, sqltype.AnyCompatibleMultirange:
+			if (id == sqltype.AnyRange || id == sqltype.AnyCompatibleRange) && !typ.IsRange() ||
+				(id == sqltype.AnyMultirange || id == sqltype.AnyCompatibleMultirange) && !typ.IsMultirange() {
 				return false
 			}
 			r := typ.RangeType()
@@ -96,7 +97,8 @@ func (s InvocationSignature) ValidFor(d *Definition) bool {
 		default:
 			// Derived OUT members project the input family solution; they do
 			// not impose scalar-result or actual-input category restrictions.
-			if !outputMember && ((id == 2776 || id == 5079) && typ.BaseType().IsArray() || id == 3500 && !typ.BaseType().IsEnum()) {
+			if !outputMember &&
+				((id == sqltype.AnyNonArray || id == sqltype.AnyCompatibleNonArray) && typ.BaseType().IsArray() || id == sqltype.AnyEnum && !typ.BaseType().IsEnum()) {
 				return false
 			}
 		}
@@ -116,7 +118,7 @@ func (s InvocationSignature) ValidFor(d *Definition) bool {
 	}
 	if !d.MatchesOutputTuple(d.Result.Type) ||
 		s.Result.Type == nil ||
-		s.Result.Type.ID() != 2249 ||
+		s.Result.Type.ID() != sqltype.Record ||
 		!s.Result.Type.IsComposite() ||
 		s.Result.Type.CompositeLen() != len(d.OutputFormals) ||
 		!s.Result.Valid() {

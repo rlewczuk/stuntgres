@@ -441,7 +441,7 @@ func bindJSONExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr
 		return nil, err
 	}
 	// The full released path formal is TEXT[], not expanded TEXT children.
-	info, err = b.BuiltinRoutineInfo(info, JSONRoutineProvider, name, document.Type.ID(), sqltype.ID(1009))
+	info, err = b.BuiltinRoutineInfo(info, JSONRoutineProvider, name, document.Type.ID(), sqltype.TextArray)
 	if err != nil {
 		return nil, err
 	}

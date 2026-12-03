@@ -88,9 +88,9 @@ func (b *Binder) BindUnnest(raw parser.FunctionExpr) (expr.Expr, error) {
 			return nil, err
 		}
 	}
-	provider, formal := functions.RangeRoutineProvider, sqltype.ID(4537)
+	provider, formal := functions.RangeRoutineProvider, sqltype.AnyMultirange
 	if input.IsArray() {
-		provider, formal = functions.ArrayRoutineProvider, sqltype.ID(2277)
+		provider, formal = functions.ArrayRoutineProvider, sqltype.AnyArray
 	}
 	info, err = b.builtinRoutineInfo(info, provider, "unnest", formal)
 	if err != nil {

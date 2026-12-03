@@ -86,17 +86,17 @@ func (e HstoreConstruct) Validate() error {
 	case 33:
 		inputs = [2]sqltype.ID{1009, 0}
 	case 34:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 25}, 25
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 25}, sqltype.Text
 	case 35:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 1009}, 1009
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 1009}, sqltype.TextArray
 	case 36, 37:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 25}, 16
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 25}, sqltype.Bool
 	case 40, 41:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 1009}, 16
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 1009}, sqltype.Bool
 	case 42, 43:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), e.Hstore.ID()}, 16
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), e.Hstore.ID()}, sqltype.Bool
 	case 44, 45:
-		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 0}, 1009
+		inputs, result = [2]sqltype.ID{e.Hstore.ID(), 0}, sqltype.TextArray
 	case 57, 60:
 		inputs = [2]sqltype.ID{e.Hstore.ID(), e.Hstore.ID()}
 	case 58:
@@ -115,7 +115,7 @@ func (e HstoreConstruct) Validate() error {
 		if inputs[i] == e.Hstore.ID() && formal != e.Hstore {
 			return invalid()
 		}
-		if inputs[i] == 1009 && (!formal.IsArray() || formal.Element().ID() != sqltype.Text) {
+		if inputs[i] == sqltype.TextArray && (!formal.IsArray() || formal.Element().ID() != sqltype.Text) {
 			return invalid()
 		}
 	}
@@ -132,10 +132,10 @@ func (e HstoreConstruct) Validate() error {
 			return invalid()
 		}
 	}
-	if result == 16 && !e.Usage.Type.Concrete() {
+	if result == sqltype.Bool && !e.Usage.Type.Concrete() {
 		return invalid()
 	}
-	if result == 1009 && (!e.Usage.Type.Concrete() || !e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.Text) {
+	if result == sqltype.TextArray && (!e.Usage.Type.Concrete() || !e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.Text) {
 		return invalid()
 	}
 	return nil

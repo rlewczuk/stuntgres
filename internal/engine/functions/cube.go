@@ -134,7 +134,7 @@ func (e Cube) Validate() error {
 		}
 		if formals[i] == nil {
 			if e.Operation == sqltype.CubeSubset {
-				if t.ID() != 1007 || !t.IsArray() || t.Element().ID() != sqltype.Int4 {
+				if t.ID() != sqltype.Int4Array || !t.IsArray() || t.Element().ID() != sqltype.Int4 {
 					return fmt.Errorf("stuntgres: invalid cube integer array formal")
 				}
 				continue

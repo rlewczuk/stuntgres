@@ -18,7 +18,7 @@ type ddlCommandPayload struct{ command DDLCommand }
 // DDLCommandValue grants non-NULL query-result authority only to the canonical
 // pg_ddl_command pseudo identity. It grants no storage or codec capability.
 func DDLCommandValue(d *Descriptor, command DDLCommand) (Value, error) {
-	if d == nil || d.ID() != 32 || !d.Usage().QueryNullUsage() || command.Tag == "" {
+	if d == nil || d.ID() != PgDDLCommand || !d.Usage().QueryNullUsage() || command.Tag == "" {
 		return Value{}, fmt.Errorf("invalid DDL command datum")
 	}
 	if command.SpecialKind == "" && (command.ClassID == 0 || command.ObjectID == 0 || command.SubID < 0) ||

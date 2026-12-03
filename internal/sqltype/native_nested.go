@@ -70,7 +70,7 @@ func nativeComposite(ctx context.Context, d *Descriptor, view nativeDatumView, s
 		return Value{}, nativeLayoutError()
 	}
 	id := ID(native32(p[8:]))
-	if id == 2249 {
+	if id == Record {
 		return Value{}, sqlstate.New("42809", "record type has not been registered")
 	}
 	actual, err := nativeLookupType(state, d, id, false)

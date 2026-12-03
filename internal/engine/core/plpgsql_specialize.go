@@ -18,9 +18,9 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 	result sqltype.Usage,
 	values *[]sqltype.Value,
 ) (sqltype.Value, error) {
-	needs := d.SQL.Polymorphic() || d.SQL.Result.Type.ID() == 2249
+	needs := d.SQL.Polymorphic() || d.SQL.Result.Type.ID() == sqltype.Record
 	for _, usage := range d.SQL.Inputs {
-		needs = needs || usage.Type.ID() == 2249
+		needs = needs || usage.Type.ID() == sqltype.Record
 	}
 	if !needs {
 		return s.invokePLRoutine(d, input, read, collation, values)
@@ -31,7 +31,7 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 	// Compile %TYPE copies against that invocation's actual shape, without
 	// changing the caller's checked signature or the published declaration.
 	for i, usage := range d.SQL.Inputs {
-		if usage.Type.ID() != 2249 {
+		if usage.Type.ID() != sqltype.Record {
 			continue
 		}
 		actual := input.Parameters[i].ActualRecord()
@@ -83,7 +83,7 @@ func (s *StatementScope) specializePLRoutineLocked(
 		definition.PolymorphicResult = sqltype.PolymorphicFamily(d.SQL.Result.Type.ID()) != 0
 		for index := range definition.Formals {
 			usage := definition.Formals[index].Usage
-			if definition.FormalInputs[index] < 0 && usage.Type.ID() == 2249 && !usage.Type.IsComposite() {
+			if definition.FormalInputs[index] < 0 && usage.Type.ID() == sqltype.Record && !usage.Type.IsComposite() {
 				definition.Formals[index].Usage = sqltype.DeferredRecord().Usage()
 			}
 		}

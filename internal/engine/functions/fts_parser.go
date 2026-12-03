@@ -42,7 +42,7 @@ func (e FTSParser) Validate() error {
 	if e.Parse {
 		width = 2
 	}
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != width {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != width {
 		return fmt.Errorf("stuntgres: invalid text parser result shape")
 	}
 	seen := [2]bool{}

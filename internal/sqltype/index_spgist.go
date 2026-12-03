@@ -8,7 +8,7 @@ func lookupSPGiSTIndexClass(name string) (IndexClass, bool) {
 	case "inet_ops":
 		c.input, c.oid, c.Family = Inet, 10018, "network_ops"
 	case "range_ops":
-		c.input, c.oid = 3831, 10079
+		c.input, c.oid = AnyRange, 10079
 	case "box_ops":
 		c.input, c.oid = Box, 10083
 	case "quad_point_ops":

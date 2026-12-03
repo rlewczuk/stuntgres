@@ -101,7 +101,7 @@ func ValidateSQLRoutineTerminal(
 	// CREATE/Restore may supply the catalog's declaration-only RECORD.
 	// Only that admitted identity becomes a private executable result usage;
 	// shaped records and foreign same-OID descriptors retain their own checks.
-	if result.Type != nil && result.Type.ID() == 2249 && !result.Type.IsComposite() && !result.Type.IsDeferredRecord() {
+	if result.Type != nil && result.Type.ID() == sqltype.Record && !result.Type.IsComposite() && !result.Type.IsDeferredRecord() {
 		if declared, ok := auth.Catalog.LookupType(2249); ok && declared == result.Type {
 			result.Type = sqltype.DeferredRecord()
 		}

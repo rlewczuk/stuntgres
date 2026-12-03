@@ -44,7 +44,7 @@ func (v *View) ValidateCompositeSource(captured analyze.TypeOccurrence) error {
 		if column.Slot < 0 || column.Slot >= len(root.Schema()) || !sqltype.SameRecordUsage(member.Usage, root.Schema()[column.Slot].Usage) {
 			return fmt.Errorf("stuntgres: incompatible frozen whole-row member")
 		}
-		if shape.ID() != 2249 && column.Leaf >= 0 && member.Attribute != column.Attribute {
+		if shape.ID() != sqltype.Record && column.Leaf >= 0 && member.Attribute != column.Attribute {
 			return fmt.Errorf("stuntgres: incompatible frozen whole-row attribute")
 		}
 	}

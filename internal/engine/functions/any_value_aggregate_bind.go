@@ -45,7 +45,7 @@ func buildAnyValueCall(b AggregateBinder, raw parser.AggregateExpr, binding Wind
 	arg := binding.Arguments[0]
 	usage := binding.Usage
 	call := AggregateCall{Provider: NewAnyValue(usage), Arguments: []expr.Expr{arg}, Operation: aggregateAnyValue}
-	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "any_value", sqltype.ID(2283))
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "any_value", sqltype.AnyElement)
 	if err != nil {
 		return AggregateCall{}, expr.Info{}, err
 	}

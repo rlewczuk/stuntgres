@@ -153,7 +153,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			return sqltype.Usage{}, err
 		}
 		typ, ok := h.DefinitionType(auth, sqltype.ID(id))
-		if !ok || !typ.Concrete() && typ.ID() != 2281 && !(s.Ordered && typ.ID() == 2276) {
+		if !ok || !typ.Concrete() && typ.ID() != sqltype.Internal && !(s.Ordered && typ.ID() == sqltype.Any) {
 			return sqltype.Usage{}, expr.ErrorAt("0A000", "aggregate types must be concrete", raw.Pos)
 		}
 		return typ.Usage(), nil
@@ -164,10 +164,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	if err != nil {
 		return err
 	}
-	if !inputs[0].Type.Concrete() && inputs[0].Type.ID() != 2281 {
+	if !inputs[0].Type.Concrete() && inputs[0].Type.ID() != sqltype.Internal {
 		return sqlstate.New("0A000", "aggregate state type must be concrete")
 	}
-	if inputs[0].Type.ID() == 2281 {
+	if inputs[0].Type.ID() == sqltype.Internal {
 		av := h.AccessView(auth)
 		actor, e := av.Roles.Descriptor(av.State.CurrentUser)
 		if e != nil {
@@ -180,7 +180,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	if (len(additional[3].Parts) == 0) != (len(additional[4].Parts) == 0) {
 		return sqlstate.New("42P13", "must specify both or neither of serialization and deserialization functions")
 	}
-	if len(additional[3].Parts) != 0 && inputs[0].Type.ID() != 2281 {
+	if len(additional[3].Parts) != 0 && inputs[0].Type.ID() != sqltype.Internal {
 		return sqlstate.New("42P13", "serialization functions may be specified only when the aggregate transition data type is internal")
 	}
 	signature := make([]string, len(s.Arguments))
@@ -213,10 +213,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 		if arg.Mode == parser.GrantRoutineArgumentModeVariadic {
 			variadic = true
-			if declarations[i].Type.ID() != 2276 && !declarations[i].Type.IsArray() {
+			if declarations[i].Type.ID() != sqltype.Any && !declarations[i].Type.IsArray() {
 				return expr.ErrorAt("42P13", "VARIADIC parameter must be an array", arg.Pos)
 			}
-		} else if !declarations[i].Type.Concrete() && declarations[i].Type.ID() != 2281 {
+		} else if !declarations[i].Type.Concrete() && declarations[i].Type.ID() != sqltype.Internal {
 			return expr.ErrorAt("0A000", "aggregate types must be concrete", arg.Pos)
 		}
 		signature[i] = strconv.FormatUint(uint64(declarations[i].Type.ID()), 10)
@@ -224,7 +224,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	// INTERNAL state is available only to a superuser creating the aggregate.
 	// This is not a requirement on its eventual owner or on execution.
 	checkCreatorState := func(state sqltype.Usage) error {
-		if state.Type.ID() != 2281 {
+		if state.Type.ID() != sqltype.Internal {
 			return nil
 		}
 		view := h.AccessView(auth)
@@ -248,7 +248,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 	}
 	// Function parameter rules precede aggregate-specific variadic restrictions.
-	if s.Ordered && variadic && declarations[len(declarations)-1].Type.ID() != 2276 {
+	if s.Ordered && variadic && declarations[len(declarations)-1].Type.ID() != sqltype.Any {
 		return sqlstate.New("0A000", "a variadic ordered-set aggregate must use VARIADIC type ANY")
 	}
 	if len(declarations) > 99 {
@@ -291,7 +291,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	view := h.AccessView(auth).Catalog
 	var recipe *catalog.AggregateBinaryRecipe
 	capture := func(source, target sqltype.Usage) bool {
-		if source.Type == target.Type && (source.Type.ID() == 2276 || source.Type.ID() == 2281) {
+		if source.Type == target.Type && (source.Type.ID() == sqltype.Any || source.Type.ID() == sqltype.Internal) {
 			return true
 		}
 		address, ok := catalog.ImplicitBinaryCast(view, source.Type.ID(), target.Type.ID())
@@ -354,7 +354,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		if result.Type != expected {
 			return sqlstate.New("42804", "return type of "+label+" function "+catalog.ObjectNameText(name)+" is not "+expected.DiagnosticName())
 		}
-		if slot == 2 && inputs[0].Type.ID() == 2281 && selected.Strict {
+		if slot == 2 && inputs[0].Type.ID() == sqltype.Internal && selected.Strict {
 			return sqlstate.New("42P13", "combine function with transition type internal must not be declared STRICT")
 		}
 		for i, u := range arguments {
@@ -423,10 +423,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		definition.Functions[1] = final.Address().ObjectID
 		aggregateResult = finalResult
 	}
-	if aggregateResult.Type.ID() == 2281 {
+	if aggregateResult.Type.ID() == sqltype.Internal {
 		safe := false
 		for _, u := range declarations {
-			safe = safe || u.Type.ID() == 2281
+			safe = safe || u.Type.ID() == sqltype.Internal
 		}
 		if !safe {
 			return &sqlstate.Error{
@@ -438,7 +438,9 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			}
 		}
 	}
-	if inputs[0].Type.ID() == 2281 && !functions.IsAggregateContextSupport(uint32(function.Address().ObjectID)) && !aggregateInternalSupport(function, 0) {
+	if inputs[0].Type.ID() == sqltype.Internal &&
+		!functions.IsAggregateContextSupport(uint32(function.Address().ObjectID)) &&
+		!aggregateInternalSupport(function, 0) {
 		return sqlstate.New("0A000", "aggregate transition function has no aggregate-context implementation")
 	}
 	if function.RoutineDefinition() == nil &&
@@ -673,7 +675,7 @@ func aggregateSpace(option parser.OperatorOption) (int32, error) {
 }
 
 func checkAggregateCreatorState(state sqltype.Usage, superuser bool) error {
-	if state.Type.ID() == 2281 && !superuser {
+	if state.Type.ID() == sqltype.Internal && !superuser {
 		return sqlstate.New("42P13", "aggregate transition data type cannot be internal")
 	}
 	return nil

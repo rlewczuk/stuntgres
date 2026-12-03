@@ -24,59 +24,59 @@ func NamespaceCommentBaseline(oid ids.OID) string {
 // builtinTypeComment is the seeded comment of a built-in type.
 func builtinTypeComment(id sqltype.ID) string {
 	switch id {
-	case 16:
+	case sqltype.Bool:
 		return "boolean, format 't'/'f'"
-	case 17:
+	case sqltype.Bytea:
 		return "variable-length string, binary values escaped"
-	case 18:
+	case sqltype.Char:
 		return "single character"
-	case 19:
+	case sqltype.Name:
 		return "63-byte type for storing system identifiers"
-	case 20:
+	case sqltype.Int8:
 		return "~18 digit integer, 8-byte storage"
-	case 21:
+	case sqltype.Int2:
 		return "-32 thousand to 32 thousand, 2-byte storage"
-	case 23:
+	case sqltype.Int4:
 		return "-2 billion to 2 billion integer, 4-byte storage"
-	case 25:
+	case sqltype.Text:
 		return "variable-length string, no limit specified"
-	case 26:
+	case sqltype.Oid:
 		return "object identifier(oid), maximum 4 billion"
-	case 114:
+	case sqltype.JSON:
 		return "JSON stored as text"
-	case 194:
+	case sqltype.PgNodeTree:
 		return "string representing an internal node tree"
-	case 700:
+	case sqltype.Float4:
 		return "single-precision floating point number, 4-byte storage"
-	case 701:
+	case sqltype.Float8:
 		return "double-precision floating point number, 8-byte storage"
-	case 705:
+	case sqltype.Unknown:
 		return "pseudo-type representing an undetermined type"
 	case sqltype.Money:
 		return "monetary amounts, $d,ddd.cc"
-	case 1042:
+	case sqltype.BPChar:
 		return "'char(length)' blank-padded string, fixed storage length"
-	case 1043:
+	case sqltype.VarChar:
 		return "'varchar(length)' non-blank-padded string, variable storage length"
-	case 1082:
+	case sqltype.Date:
 		return "date"
-	case 1083:
+	case sqltype.Time:
 		return "time of day"
-	case 1114:
+	case sqltype.Timestamp:
 		return "date and time"
-	case 1184:
+	case sqltype.Timestamptz:
 		return "date and time with time zone"
-	case 1186:
+	case sqltype.Interval:
 		return "time interval, format 'number units ...'"
-	case 1266:
+	case sqltype.Timetz:
 		return "time of day with time zone"
-	case 1700:
+	case sqltype.Numeric:
 		return "'numeric(precision, scale)' arbitrary precision number"
-	case 2205:
+	case sqltype.Regclass:
 		return "registered class"
-	case 2278:
+	case sqltype.Void:
 		return "pseudo-type for the result of a function with no real result"
-	case 2950:
+	case sqltype.UUID:
 		return "UUID"
 	case sqltype.JSONB:
 		return "Binary JSON"

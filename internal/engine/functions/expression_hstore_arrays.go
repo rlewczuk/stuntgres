@@ -35,7 +35,7 @@ func (e HstoreArray) Validate() error {
 		!e.Formal.IsHstore() ||
 		e.Arg.ResultUsage().Type != e.Formal ||
 		e.Usage.Type == nil ||
-		e.Usage.Type.ID() != 1009 ||
+		e.Usage.Type.ID() != sqltype.TextArray ||
 		!e.Usage.Type.IsArray() ||
 		e.Usage.Type.Element().ID() != sqltype.Text ||
 		e.RoutineReference == nil ||

@@ -441,7 +441,7 @@ func sqlRoutineInitializationError(err error, d *catalog.Procedure, statements [
 		!d.SecurityDefiner &&
 		d.Configuration == nil &&
 		!d.SQL.ReturnsSet &&
-		d.SQL.Result.Type.ID() != 2249 &&
+		d.SQL.Result.Type.ID() != sqltype.Record &&
 		!d.SQL.Result.Type.BaseType().IsComposite() &&
 		(ordinal == 0 || len(statements) == 1) {
 		phase = "during inlining"

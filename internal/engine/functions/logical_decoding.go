@@ -208,13 +208,13 @@ func (n LogicalDecoding) Validate() error {
 		!supplied[1] ||
 		!supplied[2] ||
 		n.EmptyOptions.Type() == nil ||
-		n.EmptyOptions.Type().ID() != 1009 ||
+		n.EmptyOptions.Type().ID() != sqltype.TextArray ||
 		n.EmptyOptions.IsNull() ||
 		n.EmptyOptions.ArrayLen() != 0 {
 		return fmt.Errorf("stuntgres: invalid logical decoding defaults")
 	}
 	d := n.Usage.Type
-	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != 3 {
+	if d == nil || d.ID() != sqltype.Record || !d.IsComposite() || d.CompositeLen() != 3 {
 		return fmt.Errorf("stuntgres: invalid logical decoding record")
 	}
 	types := [3]sqltype.ID{sqltype.PgLSN, sqltype.Xid, sqltype.Text}

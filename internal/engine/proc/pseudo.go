@@ -25,11 +25,12 @@ func ValidatePseudoResultSafety(inputs, outputs []sqltype.Usage) error {
 		id := out.Type.ID()
 		family := sqltype.PolymorphicFamily(id)
 		if family != 0 {
-			ranged := id == 3831 || id == 4537 || id == 5080 || id == 4538
+			ranged := id == sqltype.AnyRange || id == sqltype.AnyMultirange || id == sqltype.AnyCompatibleRange || id == sqltype.AnyCompatibleMultirange
 			found := false
 			for _, in := range inputs {
 				i := in.Type.ID()
-				if sqltype.PolymorphicFamily(i) == family && (!ranged || i == 3831 || i == 4537 || i == 5080 || i == 4538) {
+				if sqltype.PolymorphicFamily(i) == family &&
+					(!ranged || i == sqltype.AnyRange || i == sqltype.AnyMultirange || i == sqltype.AnyCompatibleRange || i == sqltype.AnyCompatibleMultirange) {
 					found = true
 				}
 			}
@@ -51,10 +52,10 @@ func ValidatePseudoResultSafety(inputs, outputs []sqltype.Usage) error {
 				)
 			}
 		}
-		if id == 2281 {
+		if id == sqltype.Internal {
 			found := false
 			for _, in := range inputs {
-				found = found || in.Type.ID() == 2281
+				found = found || in.Type.ID() == sqltype.Internal
 			}
 			if !found {
 				return fail("42P13", `unsafe use of pseudo-type "internal"`, "A result of type internal requires at least one input of type internal.")
@@ -73,7 +74,11 @@ func ValidatePseudoLanguageSignature(inputs, outputs []sqltype.Usage, formals []
 	pl := kind == PLpgSQLBody
 	for _, out := range outputs {
 		id := out.Type.ID()
-		if !sqltype.IsPseudo(id) || sqltype.PolymorphicFamily(id) != 0 || id == 2249 || id == sqltype.Void || pl && (id == 2279 || id == 3838) {
+		if !sqltype.IsPseudo(id) ||
+			sqltype.PolymorphicFamily(id) != 0 ||
+			id == sqltype.Record ||
+			id == sqltype.Void ||
+			pl && (id == sqltype.Trigger || id == sqltype.EventTrigger) {
 			continue
 		}
 		if pl {
@@ -96,7 +101,7 @@ func ValidatePseudoLanguageSignature(inputs, outputs []sqltype.Usage, formals []
 		if standard && sqltype.PolymorphicFamily(id) != 0 {
 			return fail("42P13", "SQL function with unquoted function body cannot have polymorphic arguments", "")
 		}
-		if !sqltype.IsPseudo(id) || sqltype.PolymorphicFamily(id) != 0 || pl && id == 2249 {
+		if !sqltype.IsPseudo(id) || sqltype.PolymorphicFamily(id) != 0 || pl && id == sqltype.Record {
 			continue
 		}
 		if pl {
@@ -114,7 +119,7 @@ func ValidatePLSignature(inputs, outputs []sqltype.Usage, formals []Formal, name
 		return err
 	}
 	for _, formal := range formals {
-		if formal.Usage.Type.ID() == 4538 {
+		if formal.Usage.Type.ID() == sqltype.AnyCompatibleMultirange {
 			return &sqlstate.Error{
 				Severity:            "ERROR",
 				SeverityUnlocalized: "ERROR",
@@ -126,7 +131,7 @@ func ValidatePLSignature(inputs, outputs []sqltype.Usage, formals []Formal, name
 	}
 	if !procedure && len(formals) != 0 {
 		switch outputs[0].Type.ID() {
-		case 3838:
+		case sqltype.EventTrigger:
 			return &sqlstate.Error{
 				Severity:            "ERROR",
 				SeverityUnlocalized: "ERROR",
@@ -134,7 +139,7 @@ func ValidatePLSignature(inputs, outputs []sqltype.Usage, formals []Formal, name
 				Message:             "event trigger functions cannot have declared arguments",
 				Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name),
 			}
-		case 2279:
+		case sqltype.Trigger:
 			return &sqlstate.Error{
 				Severity:            "ERROR",
 				SeverityUnlocalized: "ERROR",

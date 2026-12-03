@@ -144,7 +144,7 @@ func namedPublicationInfo(b callTypeContext, raw parser.FunctionExpr, args []Arg
 func (n publicationInfo) Validate() error {
 	id := sqltype.Regclass
 	if n.Tables {
-		id = 1009
+		id = sqltype.TextArray
 	}
 	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != id || n.Usage.Type == nil {
 		return fmt.Errorf("stuntgres: invalid publication inquiry signature")

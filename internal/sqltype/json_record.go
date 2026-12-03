@@ -16,7 +16,7 @@ func DeferredRecord() *Descriptor {
 	return &Descriptor{id: 2249, name: "record", sql: "RECORD", database: "RECORD", associatedArray: 2287}
 }
 func (d *Descriptor) IsDeferredRecord() bool {
-	return d != nil && d.id == 2249 && !d.lookupOnly && d.composite == nil
+	return d != nil && d.id == Record && !d.lookupOnly && d.composite == nil
 }
 
 // JSONRecordPlan contains occurrence-owned type authority, never document,
@@ -51,10 +51,10 @@ func BindJSONRecord(name string, result Usage, baseIndex int, args ...Usage) (JS
 	if args[p.jsonIndex].Type.ID() != JSON {
 		return p, fmt.Errorf("invalid JSON record input usage")
 	}
-	if populate && args[baseIndex].Type.ID() != 2249 && result.Type != args[baseIndex].Type {
+	if populate && args[baseIndex].Type.ID() != Record && result.Type != args[baseIndex].Type {
 		return p, fmt.Errorf("foreign JSON record result generation")
 	}
-	if !populate && (result.Type.ID() != 2249 || !result.Type.IsComposite() && !result.Type.IsDeferredRecord()) {
+	if !populate && (result.Type.ID() != Record || !result.Type.IsComposite() && !result.Type.IsDeferredRecord()) {
 		return p, fmt.Errorf("invalid JSON record result usage")
 	}
 	return p, nil

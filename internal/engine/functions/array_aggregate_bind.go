@@ -50,7 +50,7 @@ func buildArrayAggregateCall(b AggregateBinder, raw parser.AggregateExpr, bindin
 	info.CollationConflict, info.CollationExplicit = arg.CollationIndeterminate(), arg.ExplicitCollation()
 	input := arg.ResultUsage().Type
 	formal := arrayAggregateFormal(input)
-	arrays := formal == 2277
+	arrays := formal == sqltype.AnyArray
 	operation := AggregateArrayScalar
 	if arrays {
 		operation = AggregateArrayArray
@@ -92,7 +92,7 @@ func resolveArrayAggregateSignature(
 	arg := operand.Expression
 	usage := arg.ResultUsage()
 	usage.Typmod = -1
-	if arrayAggregateFormal(usage.Type) == 2277 {
+	if arrayAggregateFormal(usage.Type) == sqltype.AnyArray {
 		usage.Type = usage.Type.BaseType()
 		arg, err = coerceConditional(b, operand, usage, raw.Name)
 		if err != nil {

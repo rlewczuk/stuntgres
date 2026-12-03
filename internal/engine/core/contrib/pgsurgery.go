@@ -72,7 +72,7 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 	if err := h.Active(); err != nil {
 		return err
 	}
-	if input.IsNull() || input.Type() == nil || input.Type().BaseType().ID() != sqltype.ID(1010) {
+	if input.IsNull() || input.Type() == nil || input.Type().BaseType().ID() != sqltype.TidArray {
 		return fmt.Errorf("stuntgres: invalid surgery tid array")
 	}
 	for i := range input.ArrayLen() {

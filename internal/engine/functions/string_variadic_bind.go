@@ -149,13 +149,13 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 	case "pg_client_encoding":
 		count = 0
 	case "concat":
-		formal[0] = sqltype.ID(2276)
+		formal[0] = sqltype.Any
 	case "concat_ws":
-		formal, count = [2]sqltype.ID{sqltype.Text, sqltype.ID(2276)}, 2
+		formal, count = [2]sqltype.ID{sqltype.Text, sqltype.Any}, 2
 	default:
 		formal[0] = sqltype.Text
 		if node.AnyElement {
-			formal[0] = sqltype.ID(2283)
+			formal[0] = sqltype.AnyElement
 		}
 	}
 	info, err = b.BuiltinRoutineInfo(info, VariadicRoutineProvider, name, formal[:count]...)

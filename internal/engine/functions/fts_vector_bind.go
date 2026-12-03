@@ -41,7 +41,7 @@ func finishFTSVector(b Binder, raw parser.FunctionExpr, operands []Argument) (ex
 		op = sqltype.FTSStrip
 	case "ts_delete":
 		op = sqltype.FTSDelete
-		if len(operands) == 2 && operands[1].Usage.Type != nil && operands[1].Usage.Type.BaseType().ID() == 1009 {
+		if len(operands) == 2 && operands[1].Usage.Type != nil && operands[1].Usage.Type.BaseType().ID() == sqltype.TextArray {
 			op = sqltype.FTSDeleteArray
 		}
 	case "ts_filter":

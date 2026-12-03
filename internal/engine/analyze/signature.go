@@ -22,7 +22,7 @@ func SameStatementUsage(a, b sqltype.Usage) bool {
 			a.Collation == b.Collation &&
 			SameStatementUsage(a.Type.Element().Usage(), b.Type.Element().Usage())
 	}
-	if a.Type.ID() == 2249 && a.Type.IsComposite() || b.Type.ID() == 2249 && b.Type.IsComposite() {
+	if a.Type.ID() == sqltype.Record && a.Type.IsComposite() || b.Type.ID() == sqltype.Record && b.Type.IsComposite() {
 		if !a.Type.IsComposite() || !b.Type.IsComposite() || a.Type.ID() != b.Type.ID() || a.Type.CompositeLen() != b.Type.CompositeLen() {
 			return false
 		}
@@ -42,7 +42,7 @@ func StatementCatalogType(t *sqltype.Descriptor) bool {
 	if t == nil {
 		return false
 	}
-	if t.ID() == 2249 && t.IsComposite() {
+	if t.ID() == sqltype.Record && t.IsComposite() {
 		for i := range t.CompositeLen() {
 			if StatementCatalogType(t.CompositeMember(i).Usage.Type) {
 				return true
@@ -108,7 +108,7 @@ func CheckSignature(expected, actual Signature) error {
 // SameStatementResultUsage compares result Usages; public anonymous records
 // compare by kind only.
 func SameStatementResultUsage(a, b sqltype.Usage) bool {
-	record := func(t *sqltype.Descriptor) bool { return t != nil && t.ID() == 2249 && t.IsComposite() }
+	record := func(t *sqltype.Descriptor) bool { return t != nil && t.ID() == sqltype.Record && t.IsComposite() }
 	if record(a.Type) || record(b.Type) {
 		return record(a.Type) && record(b.Type) && a.Typmod == b.Typmod && a.Collation == b.Collation
 	}

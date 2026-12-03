@@ -64,12 +64,12 @@ func bindSQLJSONQuery(
 			return SQLJSONQueryPlan{}, fmt.Errorf("invalid PASSING usage")
 		}
 		for _, owner := range []Usage{document, path, result} {
-			if u.Type.ID() != 2249 && u.Type.ID() == owner.Type.ID() && u.Type != owner.Type {
+			if u.Type.ID() != Record && u.Type.ID() == owner.Type.ID() && u.Type != owner.Type {
 				return SQLJSONQueryPlan{}, fmt.Errorf("mismatched PASSING owner")
 			}
 		}
 		for _, previous := range passing[:i] {
-			if u.Type.ID() != 2249 && u.Type.ID() == previous.Type.ID() && u.Type != previous.Type {
+			if u.Type.ID() != Record && u.Type.ID() == previous.Type.ID() && u.Type != previous.Type {
 				return SQLJSONQueryPlan{}, fmt.Errorf("mismatched PASSING owner")
 			}
 		}

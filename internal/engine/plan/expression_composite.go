@@ -89,7 +89,7 @@ func (n RowExpr) FieldSourceIndex(live int) int {
 
 func (n RowExpr) RetagFieldProjection(shape *sqltype.Descriptor) (RowExpr, bool, error) {
 	old := n.Usage.Type.BaseType()
-	if n.Raw == nil || old.ID() == 2249 || !old.IsComposite() || !shape.IsComposite() {
+	if n.Raw == nil || old.ID() == sqltype.Record || !old.IsComposite() || !shape.IsComposite() {
 		return n, false, nil
 	}
 	if n.FieldProjection == nil && shape.CompositeLen() >= old.CompositeLen() {

@@ -70,7 +70,7 @@ func QueryTableColumns(
 		if err := sqltype.CheckStoredColumn(column.Name, column.Usage); err != nil {
 			return nil, nil, nil, err
 		}
-		if sqltype.OccurrenceRecordArray(typ) || typ != nil && typ.ID() == 2249 && typ.IsComposite() {
+		if sqltype.OccurrenceRecordArray(typ) || typ != nil && typ.ID() == sqltype.Record && typ.IsComposite() {
 			typeName := "record"
 			if sqltype.OccurrenceRecordArray(typ) {
 				typeName = "record[]"

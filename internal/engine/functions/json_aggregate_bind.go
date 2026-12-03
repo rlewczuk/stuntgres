@@ -101,7 +101,7 @@ func buildJSONArrayAggregateCall(b AggregateBinder, raw parser.AggregateExpr, bi
 	case absent:
 		routineName = "json_agg_strict"
 	}
-	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2283))
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.AnyElement)
 	if err != nil {
 		return AggregateCall{}, expr.Info{}, err
 	}
