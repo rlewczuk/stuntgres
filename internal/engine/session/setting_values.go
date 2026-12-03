@@ -23,9 +23,8 @@ func (s *SettingsStore) EffectiveDefinitionLocked(registry settings.Registry, na
 		return IsnDefinition(), true
 	}
 	if key == settings.PgcryptoBuiltinCrypto {
-		m := s.pgcryptoAuthority()
-		if m.loaded.Load() {
-			return m.definition, true
+		if physical := s.pgcryptoAuthority(); physical.pgcrypto.loaded.Load() {
+			return physical.pgcryptoReplay.definition, true
 		}
 	}
 	if d, ok := registry.Definitions()[key]; ok {
@@ -53,7 +52,7 @@ func (s *SettingsStore) VisitDefinitionsLocked(registry settings.Registry, visit
 	if s.IsnLoaded() {
 		names = append(names, IsnDefinition().Name)
 	}
-	if s.pgcryptoAuthority().loaded.Load() {
+	if s.pgcryptoAuthority().pgcrypto.loaded.Load() {
 		names = append(names, settings.PgcryptoBuiltinCrypto)
 	}
 	if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
@@ -130,7 +129,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 			Detail:              `"auto_explain" is a reserved prefix.`,
 		}
 	}
-	if create && s.pgcryptoAuthority().loaded.Load() && strings.HasPrefix(key, "pgcrypto.") {
+	if create && s.pgcryptoAuthority().pgcrypto.loaded.Load() && strings.HasPrefix(key, "pgcrypto.") {
 		return settings.Definition{}, &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",

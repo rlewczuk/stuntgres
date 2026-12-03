@@ -32,7 +32,7 @@ func (s *SettingsStore) EffectiveSettingNamesLocked(registry settings.Registry) 
 	s.reconcilePgTrgmLocked()
 	s.reconcileAutoExplainLocked()
 	isnLoaded, pgTrgmLoaded := s.IsnLoaded(), s.pgTrgmAuthority().pgTrgm.loaded.Load()
-	pgcryptoLoaded := s.pgcryptoAuthority().loaded.Load()
+	pgcryptoLoaded := s.pgcryptoAuthority().pgcrypto.loaded.Load()
 	if !isnLoaded && !pgTrgmLoaded && !pgcryptoLoaded && !s.AutoExplainLoaded() {
 		return registry.Order()
 	}

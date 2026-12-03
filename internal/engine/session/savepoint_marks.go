@@ -87,7 +87,7 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	defer s.Mu.Unlock()
 	m := SettingsMark{Values: s.Values, Typed: s.Typed, Actions: s.Actions, RoleAction: s.RoleAction, NestLevel: s.NestLevel}
 	m.pgcryptoSetter, m.pgcryptoAssignment = s.pgcryptoSetter, s.pgcryptoAssignment
-	m.pgcrypto = moduleMark{owner: s.pgcryptoPhysicalOwner(), promoted: s.pgcryptoPromoted}
+	m.pgcrypto = moduleMark{owner: s.pgcryptoAuthority(), promoted: s.pgcrypto.promoted}
 	m.TempTablespaces = s.TempTablespaces
 	m.pgTrgm = s.captureModuleMark(s.pgTrgmAuthority(), s.pgTrgm.promoted, settings.PgTrgmDefinitions(), "pg_trgm.")
 	m.autoExplain = s.captureModuleMark(s.autoExplainAuthority(), s.autoExplainModule.promoted, settings.AutoExplainDefinitions(), "auto_explain.")
@@ -137,7 +137,7 @@ func (s *SettingsStore) RestoreSavepointLocked(candidate SettingsMark, identity 
 	beforeRole := s.TypedValue("session_replication_role").Text
 	beforeStats := s.Value("stats_fetch_consistency")
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
-	s.pgcryptoSetter, s.pgcryptoPromoted = candidate.pgcryptoSetter, candidate.pgcrypto.promoted
+	s.pgcryptoSetter, s.pgcrypto.promoted = candidate.pgcryptoSetter, candidate.pgcrypto.promoted
 	s.autoExplainSetters = candidate.autoExplainSetters
 	s.pgcryptoAssignment = candidate.pgcryptoAssignment
 	s.restoreTempTablespaces(candidate.TempTablespaces)

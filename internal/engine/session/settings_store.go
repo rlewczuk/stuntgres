@@ -57,9 +57,8 @@ type SettingsStore struct {
 	autoExplainModule  moduleState
 	autoExplainReplay  autoExplainReplay
 	autoExplainSetters map[string]autoExplainSetter
-	pgcrypto           pgcryptoModule
-	pgcryptoOwner      *SettingsStore
-	pgcryptoPromoted   bool
+	pgcrypto           moduleState
+	pgcryptoReplay     pgcryptoReplay
 	pgcryptoSetter     authorization.PrincipalRef
 	pgcryptoAssignment uint64
 	TempTablespaces    *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
@@ -440,15 +439,15 @@ func (s *SettingsStore) EndSession(_ ids.SessionToken, _ EndReason) error {
 	s.Actions = nil
 	s.pgcryptoSetter = authorization.PrincipalRef{}
 	s.pgcryptoAssignment = 0
-	s.pgcrypto.mu.Lock()
-	s.pgcrypto.setters, s.pgcrypto.permissions = nil, nil
-	s.pgcrypto.registeredPrefix = nil
-	s.pgcrypto.definition = settings.Definition{}
-	s.pgcrypto.assignment = 0
+	s.pgcryptoReplay.mu.Lock()
+	s.pgcryptoReplay.setters, s.pgcryptoReplay.permissions = nil, nil
+	s.pgcryptoReplay.registeredPrefix = nil
+	s.pgcryptoReplay.definition = settings.Definition{}
+	s.pgcryptoReplay.assignment = 0
 	s.pgcrypto.loaded.Store(false)
-	s.pgcrypto.mu.Unlock()
-	s.pgcryptoOwner = nil
-	s.pgcryptoPromoted = false
+	s.pgcryptoReplay.mu.Unlock()
+	s.pgcrypto.owner = nil
+	s.pgcrypto.promoted = false
 	s.RoleAction = roleSettingAction{}
 	s.NestLevel = 0
 	s.isn.loaded.Store(false)
