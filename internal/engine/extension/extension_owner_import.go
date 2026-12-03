@@ -296,40 +296,18 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 }
 
 func importMemberAuthority(d catalog.Descriptor, owner authorization.PrincipalRef, acl authorization.ACLValue, synthetic bool) (catalog.Descriptor, error) {
-	switch d := d.(type) {
-	case *catalog.Procedure:
-		n := *d
-		n.Owner, n.ACL = owner, acl
-		return &n, nil
-	case *catalog.ForeignObject:
-		n := *d
-		n.Owner, n.ACL = owner, acl
-		return &n, nil
-	case *catalog.Type:
-		n := *d
-		n.Owner, n.ACL = owner, acl
-		n.ACLSyntheticDefault = synthetic
-		return &n, nil
-	case *catalog.Language:
-		n := *d
-		n.Owner, n.ACL = owner, acl
-		return &n, nil
-	case *catalog.Operator:
-		n := *d
-		n.Owner = owner
-		return &n, nil
-	case *catalog.OperatorClass:
-		n := *d
-		n.Owner = owner
-		return &n, nil
-	case *catalog.OperatorFamily:
-		n := *d
-		n.Owner = owner
-		return &n, nil
-	case *catalog.TSDictionary:
-		n := *d
-		n.Owner = owner
-		return &n, nil
+	switch d.(type) {
+	case *catalog.Procedure, *catalog.ForeignObject, *catalog.Type, *catalog.Language,
+		*catalog.Operator, *catalog.OperatorClass, *catalog.OperatorFamily, *catalog.TSDictionary:
+	default:
+		return nil, fmt.Errorf("stuntgres: unsupported installed member authority")
 	}
-	return nil, fmt.Errorf("stuntgres: unsupported installed member authority")
+	next, objectACL, _, _ := catalog.WithOwner(d, owner)
+	if objectACL != nil {
+		*objectACL = acl
+	}
+	if typ, ok := next.(*catalog.Type); ok {
+		typ.ACLSyntheticDefault = synthetic
+	}
+	return next, nil
 }

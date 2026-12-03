@@ -16,62 +16,85 @@ type ownedRefs struct {
 	revision *ids.DefinitionRevision
 }
 
-// ownedFields returns pointers to the ownership fields of d, or false for an
-// ownerless kind. Write through them only on a private copy.
-func ownedFields(d Descriptor) (ownedRefs, bool) {
+// ownedFields returns d, or a private shallow copy of it when private is set,
+// with pointers to that value's ownership fields; false for an ownerless kind.
+// Write through the pointers only on a private copy.
+func ownedFields(d Descriptor, private bool) (Descriptor, ownedRefs, bool) {
 	switch d := d.(type) {
 	case *Namespace:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Relation:
-		return ownedRefs{&d.Owner, &d.Security.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.Security.ACL, &d.ObjectRevision}, true
 	case *Type:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Procedure:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Operator:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *OperatorClass:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *OperatorFamily:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Collation:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Conversion:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Statistics:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Database:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Tablespace:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Parameter:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Language:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *LargeObject:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *ForeignObject:
-		return ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, &d.ACL, &d.ObjectRevision}, true
 	case *Extension:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *EventTrigger:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Publication:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *Subscription:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *TSConfiguration:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	case *TSDictionary:
-		return ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
+		d = privateCopy(d, private)
+		return d, ownedRefs{&d.Owner, nil, &d.ObjectRevision}, true
 	}
-	return ownedRefs{}, false
+	return nil, ownedRefs{}, false
 }
 
 // OwnerOf returns the owner of d and its object ACL (the zero ACL for kinds
 // without one), or false for an ownerless kind. It reads d in place.
 func OwnerOf(d Descriptor) (authorization.PrincipalRef, authorization.ACLValue, bool) {
-	f, ok := ownedFields(d)
+	_, f, ok := ownedFields(d, false)
 	if !ok {
 		return authorization.PrincipalRef{}, authorization.ACLValue{}, false
 	}
@@ -79,4 +102,25 @@ func OwnerOf(d Descriptor) (authorization.PrincipalRef, authorization.ACLValue, 
 		return *f.owner, authorization.ACLValue{}, true
 	}
 	return *f.owner, *f.acl, true
+}
+
+// WithOwner returns a private shallow copy of d owned by owner, with pointers to
+// the copy's object ACL (nil for kinds without one) and revision so the caller
+// can carry them over; false for an ownerless kind.
+func WithOwner(d Descriptor, owner authorization.PrincipalRef) (Descriptor, *authorization.ACLValue, *ids.DefinitionRevision, bool) {
+	next, f, ok := ownedFields(d, true)
+	if !ok {
+		return nil, nil, nil, false
+	}
+	*f.owner = owner
+	return next, f.acl, f.revision, true
+}
+
+// privateCopy returns a shallow copy of *d when private is set, else d.
+func privateCopy[T any](d *T, private bool) *T {
+	if !private {
+		return d
+	}
+	c := *d
+	return &c
 }

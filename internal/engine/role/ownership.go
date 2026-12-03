@@ -36,91 +36,6 @@ func StageOwnership(stage OwnerStage, d catalog.Descriptor, target authorization
 		return err
 	}
 	switch old := d.(type) {
-	case *catalog.Tablespace:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.Publication:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Subscription:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Database:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.LargeObject:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.ForeignObject:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.Extension:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.EventTrigger:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Procedure:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.Language:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.TSConfiguration:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.TSDictionary:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Namespace:
-		next := *old
-		next.Owner = target
-		next.ObjectRevision = revision
-		next.ACL = authorization.SchemaACLOwner(old.ACL, old.Owner, target)
-		return stage.Replace(&next)
-	case *catalog.Collation:
-		next := *old
-		next.Owner = target
-		next.ObjectRevision = revision
-		return stage.Replace(&next)
-	case *catalog.Statistics:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Conversion:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.OperatorFamily:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.OperatorClass:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
-	case *catalog.Operator:
-		next := *old
-		next.Owner, next.ObjectRevision = target, revision
-		return stage.Replace(&next)
 	case *catalog.Type:
 		next := *old
 		next.Owner = target
@@ -196,8 +111,19 @@ func StageOwnership(stage OwnerStage, d catalog.Descriptor, target authorization
 			}
 		}
 		return stage.SepgsqlPostAlter(&next, next.Address(), false)
-	default:
+	case *catalog.Parameter:
 		return fmt.Errorf("stuntgres: object has no ownership handler")
+	default:
+		previous, _, _ := catalog.OwnerOf(d)
+		next, acl, nextRevision, ok := catalog.WithOwner(d, target)
+		if !ok {
+			return fmt.Errorf("stuntgres: object has no ownership handler")
+		}
+		*nextRevision = revision
+		if acl != nil {
+			*acl = authorization.SchemaACLOwner(*acl, previous, target)
+		}
+		return stage.Replace(next)
 	}
 	return nil
 }
