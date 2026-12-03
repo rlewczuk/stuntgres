@@ -33,8 +33,11 @@ func captureInfoSQLParts(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLPartsOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 5 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() {
 		return nil, fmt.Errorf("stuntgres: invalid sql_parts source")
+	}
+	if err := checkSourceColumns(in, InfoSQLPartsOID, "sql_parts"); err != nil {
+		return nil, err
 	}
 	character, characterOK := in.Catalog.LookupType(13246)
 	support, supportOK := in.Catalog.LookupType(13256)
@@ -47,15 +50,6 @@ func captureInfoSQLParts(in Input) ([][]sqltype.Value, error) {
 		character.BaseType() != varchar ||
 		support.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid sql_parts domains")
-	}
-	for i, column := range in.Source.Columns {
-		want := character
-		if i == 2 {
-			want = support
-		}
-		if column.Usage.Type != want {
-			return nil, fmt.Errorf("stuntgres: foreign sql_parts domain")
-		}
 	}
 	rows := make([][]sqltype.Value, len(sqlParts))
 	cells := make([]sqltype.Value, len(sqlParts)*5)

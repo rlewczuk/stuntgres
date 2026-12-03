@@ -42,8 +42,11 @@ func captureInfoSQLImplementationInfo(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLImplementationInfoOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 5 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() {
 		return nil, fmt.Errorf("stuntgres: invalid sql_implementation_info source")
+	}
+	if err := checkSourceColumns(in, InfoSQLImplementationInfoOID, "sql_implementation_info"); err != nil {
+		return nil, err
 	}
 	character, characterOK := in.Catalog.LookupType(13246)
 	cardinal, cardinalOK := in.Catalog.LookupType(13243)
@@ -58,15 +61,6 @@ func captureInfoSQLImplementationInfo(in Input) ([][]sqltype.Value, error) {
 		character.BaseType() != varchar ||
 		cardinal.BaseType() != integer {
 		return nil, fmt.Errorf("stuntgres: invalid sql_implementation_info domains")
-	}
-	for i, column := range in.Source.Columns {
-		want := character
-		if i == 2 {
-			want = cardinal
-		}
-		if column.Usage.Type != want {
-			return nil, fmt.Errorf("stuntgres: foreign sql_implementation_info domain")
-		}
 	}
 	rows := make([][]sqltype.Value, len(sqlImplementationInfo))
 	cells := make([]sqltype.Value, len(sqlImplementationInfo)*5)

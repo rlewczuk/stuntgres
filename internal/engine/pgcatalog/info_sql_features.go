@@ -17,23 +17,17 @@ func captureInfoSQLFeatures(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLFeaturesOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 7 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() {
 		return nil, fmt.Errorf("stuntgres: invalid sql_features source")
+	}
+	if err := checkSourceColumns(in, InfoSQLFeaturesOID, "sql_features"); err != nil {
+		return nil, err
 	}
 	characterData, characterOK := in.Catalog.LookupType(13246)
 	yesOrNo, yesOK := in.Catalog.LookupType(13256)
 	base, baseOK := in.Catalog.LookupType(sqltype.VarChar)
 	if !characterOK || !yesOK || !baseOK || !characterData.IsDomain() || !yesOrNo.IsDomain() || characterData.BaseType() != base || yesOrNo.BaseType() != base {
 		return nil, fmt.Errorf("stuntgres: invalid sql_features domains")
-	}
-	for i, column := range in.Source.Columns {
-		want := characterData
-		if i == 4 {
-			want = yesOrNo
-		}
-		if column.Usage.Type != want {
-			return nil, fmt.Errorf("stuntgres: foreign sql_features domain")
-		}
 	}
 	rows := make([][]sqltype.Value, len(sqlFeaturesRelease))
 	cells := make([]sqltype.Value, len(sqlFeaturesRelease)*7)

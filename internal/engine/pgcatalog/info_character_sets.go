@@ -20,18 +20,16 @@ func captureInfoCharacterSets(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoCharacterSetsOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 8 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() {
 		return nil, fmt.Errorf("stuntgres: invalid character_sets source")
+	}
+	if err := checkSourceColumns(in, InfoCharacterSetsOID, "character_sets"); err != nil {
+		return nil, err
 	}
 	domain, ok := in.Catalog.LookupType(13248)
 	base, baseOK := in.Catalog.LookupType(sqltype.Name)
 	if !ok || !baseOK || !domain.IsDomain() || domain.BaseType() != base {
 		return nil, fmt.Errorf("stuntgres: invalid character_sets identifier domain")
-	}
-	for _, column := range in.Source.Columns {
-		if column.Usage.Type != domain {
-			return nil, fmt.Errorf("stuntgres: foreign character_sets identifier domain")
-		}
 	}
 	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok {

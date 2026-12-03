@@ -50,8 +50,11 @@ func captureInfoSQLSizing(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLSizingOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 4 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() {
 		return nil, fmt.Errorf("stuntgres: invalid sql_sizing source")
+	}
+	if err := checkSourceColumns(in, InfoSQLSizingOID, "sql_sizing"); err != nil {
+		return nil, err
 	}
 	cardinal, cardinalOK := in.Catalog.LookupType(13243)
 	character, characterOK := in.Catalog.LookupType(13246)
@@ -66,15 +69,6 @@ func captureInfoSQLSizing(in Input) ([][]sqltype.Value, error) {
 		cardinal.BaseType() != integer ||
 		character.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid sql_sizing domains")
-	}
-	for i, column := range in.Source.Columns {
-		want := cardinal
-		if i%2 != 0 {
-			want = character
-		}
-		if column.Usage.Type != want {
-			return nil, fmt.Errorf("stuntgres: foreign sql_sizing domain")
-		}
 	}
 	rows := make([][]sqltype.Value, len(sqlSizingItems))
 	cells := make([]sqltype.Value, len(sqlSizingItems)*4)
