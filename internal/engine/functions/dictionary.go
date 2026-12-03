@@ -8,10 +8,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type DictionaryRuntime interface {
-	LexizeDictionary(sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 type dictionaryLexize struct {
 	expr.Info
 	Args [2]expr.Expr

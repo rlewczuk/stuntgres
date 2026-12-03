@@ -88,11 +88,6 @@ func (n Pgrowlocks) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 }
 func (Pgrowlocks) SourceAllowed() (bool, bool) { return true, true }
 
-// PgrowlocksRuntime is implemented by the existing statement evaluation host.
-type PgrowlocksRuntime interface {
-	Pgrowlocks(string, *sqltype.Descriptor) ([]sqltype.Value, error)
-}
-
 func (n Pgrowlocks) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Arg.Eval(ctx)
 	if err != nil {

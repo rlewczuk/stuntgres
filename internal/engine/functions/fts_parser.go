@@ -10,10 +10,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type FTSParserRuntime interface {
-	ResolveFTSParser(sqltype.Value) (fts.ParserRuntime, error)
-}
-
 // Args stay in written order; Order maps each operand to its formal slot.
 // The analyzed node owns no invocation cursor or document tokens.
 type FTSParser struct {

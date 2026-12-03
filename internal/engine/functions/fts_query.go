@@ -8,10 +8,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type FTSQueryRuntime interface {
-	RewriteQuerySQL(sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
 type ftsQuery struct {
 	expr.Info
 	Plan sqltype.FTSQueryPlan

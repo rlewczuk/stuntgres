@@ -1,7 +1,6 @@
 package functions
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
@@ -9,12 +8,6 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
-
-type FTSConversionRuntime interface {
-	ConvertTextSearch(context.Context, fts.ConversionKind, bool, sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
-	ConvertJSONTextSearch(context.Context, bool, sqltype.Value, sqltype.Value, sqltype.Value, bool, *sqltype.Descriptor) (sqltype.Value, error)
-	CurrentTextSearchConfig(context.Context, *sqltype.Descriptor) (sqltype.Value, error)
-}
 
 // ftsConversion owns checked SQL operands, never configuration or dictionary state.
 type ftsConversion struct {

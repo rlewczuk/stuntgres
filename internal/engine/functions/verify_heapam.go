@@ -129,10 +129,6 @@ func (n VerifyHeapam) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 }
 func (VerifyHeapam) SourceAllowed() (bool, bool) { return true, true }
 
-type VerifyHeapamRuntime interface {
-	VerifyHeapam([6]sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)
-}
-
 func (n VerifyHeapam) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	var values [6]sqltype.Value
 	for i, arg := range n.Args {

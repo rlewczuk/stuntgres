@@ -229,12 +229,6 @@ func (n GenericFileRead) Validate() error {
 	return nil
 }
 
-// GenericFileReadRuntime borrows current statement authority without host I/O.
-type GenericFileReadRuntime interface {
-	GenericFileRead(GenericFileReadKind, string, int64, bool) error
-}
-type GenericFileTmpdirRuntime interface{ GenericFileTmpdir(uint32) error }
-
 func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
 		return sqltype.Value{}, err

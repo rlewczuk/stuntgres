@@ -7,12 +7,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// GenericFileListRuntime borrows statement-local role and settings authority.
-// It must never inspect the host filesystem.
-type GenericFileListRuntime interface {
-	GenericFileList(GenericFileListKind, string) error
-}
-
 func canonicalFileListPath(value string) string {
 	if value == "" {
 		return ""

@@ -1,19 +1,24 @@
 package functions
 
-import "stuntgres/internal/engine/expr"
+import (
+	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/sqltype"
+)
 
 // ContribRuntime is what the contrib and generic file function nodes of this
 // package call on the statement: pg_ls_dir and the other directory lists,
 // pg_read_file, pg_ls_tmpdir, pgrowlocks, connectby, crosstab and
 // verify_heapam.
 type ContribRuntime interface {
-	GenericFileListRuntime
-	GenericFileReadRuntime
-	GenericFileTmpdirRuntime
-	PgrowlocksRuntime
-	ConnectbyRuntime
-	TablefuncCrosstabRuntime
-	VerifyHeapamRuntime
+	// The generic file calls borrow statement-local role and settings
+	// authority; they never inspect the host filesystem.
+	GenericFileList(GenericFileListKind, string) error
+	GenericFileRead(GenericFileReadKind, string, int64, bool) error
+	GenericFileTmpdir(uint32) error
+	Pgrowlocks(string, *sqltype.Descriptor) ([]sqltype.Value, error)
+	Connectby(ConnectbyRequest) ([]sqltype.Value, error)
+	TablefuncCrosstab(string, string, bool, *sqltype.Descriptor) ([]sqltype.Value, error)
+	VerifyHeapam([6]sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
 // ContribHost is a function host that hands out its ContribRuntime without

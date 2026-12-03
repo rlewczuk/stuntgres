@@ -1,16 +1,12 @@
 package functions
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 )
 
-type FTSHeadlineRuntime interface {
-	HeadlineTextSearch(context.Context, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
 type FTSHeadline struct {
 	expr.Info
 	Plan sqltype.FTSHeadlinePlan

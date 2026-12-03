@@ -135,9 +135,6 @@ type ConnectbyRequest struct {
 	Input                                          sqltype.InputEnvironment
 	Output                                         sqltype.OutputEnvironment
 }
-type ConnectbyRuntime interface {
-	Connectby(ConnectbyRequest) ([]sqltype.Value, error)
-}
 
 func (n Connectby) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if _, err := evaluationContext(ctx); err != nil {

@@ -49,22 +49,18 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
 - `functionHost`: host-backed function Runtime entry points, including
-  `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`,
-  `functions.SessionInquiryRuntime`, `functions.BackendCurrentRuntime`,
+  `functions.BlockingRuntime`, `functions.BackendCurrentRuntime`,
   `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`,
-  `functions.CatalogInquiryRuntime`, `functions.ACLRuntime`,
-  `functions.FTSConversionRuntime`, `functions.FTSHeadlineRuntime`,
-  `functions.FTSQueryRuntime`, `functions.DictionaryRuntime`,
-  `functions.FTSInspectionRuntime`, `functions.FTSParserRuntime`,
+  `functions.ACLRuntime`, `functions.FTSInspectionRuntime`,
   `functions.SettingRuntime`, `functions.NotificationRuntime`,
   `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,
   `functions.GinMaintenanceRuntime`, `functions.InputValidityRuntime`,
-  `functions.XMLMappingRuntime`, `functions.GenericFileListRuntime`,
-  `functions.GenericFileReadRuntime`, `functions.GenericFileTmpdirRuntime`,
-  `functions.PgrowlocksRuntime`, `functions.ConnectbyRuntime`,
-  `functions.TablefuncCrosstabRuntime`, `functions.VerifyHeapamRuntime`,
-  `functions.XML2XPathTableRuntime`, `functions.IsnRuntime`,
-  `functions.PgTrgmRuntime`.
+  `functions.XMLMappingRuntime`, `functions.XML2XPathTableRuntime`,
+  `functions.IsnRuntime`, `functions.PgTrgmRuntime`, and the capability
+  accessors that hand out leaf runtimes: `functions.CatalogInquiryHost` and
+  `functions.SessionInquiryHost`/`TransactionInquiryHost` (`inquiry`),
+  `functions.ContribHost` (`contrib.Runtime`), `functions.TextSearchHost`
+  (`tsearch.Runtime`).
 - `contribRuntime`: `exec.ContribRuntime`; it embeds `contrib.Runtime` over the
   statement host and adds the contrib bodies that stay in core.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.

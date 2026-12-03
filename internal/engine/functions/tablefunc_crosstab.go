@@ -100,10 +100,6 @@ func (n TablefuncCrosstab) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 }
 func (TablefuncCrosstab) SourceAllowed() (bool, bool) { return true, true }
 
-type TablefuncCrosstabRuntime interface {
-	TablefuncCrosstab(string, string, bool, *sqltype.Descriptor) ([]sqltype.Value, error)
-}
-
 func (n TablefuncCrosstab) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	var source, categories string
 	null := false
