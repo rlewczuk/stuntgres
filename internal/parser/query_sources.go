@@ -122,26 +122,6 @@ func visitQuerySources(
 			}
 		}
 		switch e := raw.(type) {
-		case XMLConstructExpr:
-			return expressions(e.Children())
-		case XMLDocumentPredicateExpr:
-			return expression(e.Child)
-		case XMLParseExpr:
-			return expression(e.Child)
-		case XMLSerializeExpr:
-			return expression(e.Child)
-		case GroupingExpr:
-			return expressions(e.Args)
-		case InListExpr:
-			if err := expression(e.Left); err != nil {
-				return err
-			}
-			return expressions(e.Items)
-		case ArrayComparisonExpr:
-			if err := expression(e.Left); err != nil {
-				return err
-			}
-			return expression(e.Right)
 		case SubqueryExpr:
 			if recursiveLegality {
 				old := context
@@ -162,14 +142,6 @@ func visitQuerySources(
 			}
 			defer func() { context = old }()
 			return query(e.Query)
-		case FieldExpr:
-			return expression(e.Base)
-		case RowExpr:
-			return expressions(e.Fields)
-		case OperatorExpr:
-			return expressions(e.Args)
-		case SQLJSONQueryExpr:
-			return expressions(e.Children())
 		case SQLJSONExpr:
 			if err := expressions(e.Args); err != nil {
 				return err
@@ -178,75 +150,8 @@ func visitQuerySources(
 				return expression(SubqueryExpr{Query: e.Query, Pos: e.Pos})
 			}
 			return nil
-		case JSONPredicateExpr:
-			return expression(e.Child)
-		case FunctionExpr:
-			if err := expressions(e.Args); err != nil {
-				return err
-			}
-			if err := orderKeys(e.Order); err != nil {
-				return err
-			}
-			if err := expression(e.Filter); err != nil {
-				return err
-			}
-			return window(e.Window)
-		case AggregateExpr:
-			if err := expressions(e.Args); err != nil {
-				return err
-			}
-			if err := orderKeys(e.Order); err != nil {
-				return err
-			}
-			if err := expression(e.Filter); err != nil {
-				return err
-			}
-			return window(e.Window)
-		case ConditionalExpr:
-			return expressions(e.Args)
-		case CallExpr:
-			return expressions(e.Args)
-		case ArrayExpr:
-			return expressions(e.Elements)
-		case SubscriptExpr:
-			var storage [13]Expr
-			return expressions(e.Children(&storage))
-		case CastExpr:
-			return expression(e.Child)
-		case RegclassExpr:
-			return expression(e.Child)
-		case CollateExpr:
-			return expression(e.Child)
-		case TimeZoneExpr:
-			if err := expression(e.Value); err != nil {
-				return err
-			}
-			return expression(e.Zone)
-		case LogicalExpr:
-			if err := expression(e.Left); err != nil {
-				return err
-			}
-			return expression(e.Right)
-		case PredicateExpr:
-			if err := expression(e.Left); err != nil {
-				return err
-			}
-			return expression(e.Right)
-		case CaseExpr:
-			if err := expression(e.Test); err != nil {
-				return err
-			}
-			for _, arm := range e.Arms {
-				if err := expression(arm.Condition); err != nil {
-					return err
-				}
-				if err := expression(arm.Result); err != nil {
-					return err
-				}
-			}
-			return expression(e.Else)
 		}
-		return nil
+		return VisitExprChildren(raw, expression)
 	}
 	from = func(item FromItem, s *Select) error {
 		switch n := item.(type) {

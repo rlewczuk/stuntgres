@@ -13,6 +13,8 @@ The SQL lexer, goyacc grammar and AST. It imports only the standard library and
   Procedural statement and operand spans refer to the original definition source.
 - `ParseRoutineDeclarationBody` captures syntax only; it grants no executable
   admission or provider authority.
+- `VisitExprChildren` enumerates immediate scalar children in AST order, excluding
+  query bodies. Grammar-normalized operands need not follow SQL text order.
 - `Expressions` and `WithExpressions` provide shared expression traversal and
   copy-on-change reconstruction. Structural serialization is not SQL rendering,
   binding or evaluation. Statement normalization reuses scanner token boundaries,
