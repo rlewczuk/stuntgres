@@ -109,19 +109,3 @@ func (r Read) EventTriggers() iter.Seq2[ids.ObjectAddress, *EventTrigger] {
 	}
 	return r.state.derived.eventTriggers.All()
 }
-
-func (s *State) updateEventTriggers(old, next Descriptor) {
-	a, was := old.(*EventTrigger)
-	b, is := next.(*EventTrigger)
-	if !was && !is {
-		return
-	}
-	if was && (!is || a.Address() != b.Address()) {
-		s.derived.eventTriggers = s.derived.eventTriggers.Delete(a.Address())
-	}
-	if is {
-		if current, found := s.derived.eventTriggers.Get(b.Address()); !found || current != b {
-			s.derived.eventTriggers = s.derived.eventTriggers.Set(b.Address(), b)
-		}
-	}
-}

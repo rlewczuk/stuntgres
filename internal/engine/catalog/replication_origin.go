@@ -62,16 +62,6 @@ func (r Read) ReplicationOrigins() iter.Seq2[ids.ObjectAddress, *ReplicationOrig
 	}
 	return r.state.derived.replicationOrigins.All()
 }
-func (s *State) updateReplicationOrigins(old, next Descriptor) {
-	a, was := old.(*ReplicationOrigin)
-	b, is := next.(*ReplicationOrigin)
-	if was && (!is || a.Address() != b.Address()) {
-		s.derived.replicationOrigins = s.derived.replicationOrigins.Delete(a.Address())
-	}
-	if is {
-		s.derived.replicationOrigins = s.derived.replicationOrigins.Set(b.Address(), b)
-	}
-}
 
 // ValidateReplicationOrigins validates the complete live index, independently of
 // subscription creation correlations that may outlive a public origin drop.

@@ -228,23 +228,3 @@ func (v Read) PublicationNamespaces() iter.Seq2[ids.ObjectAddress, *PublicationN
 	}
 	return v.state.derived.publicationNamespaces.All()
 }
-func (s *State) updatePublications(old, next Descriptor) {
-	if d, ok := old.(*Publication); ok {
-		s.derived.publications = s.derived.publications.Delete(d.Address())
-	}
-	if d, ok := old.(*PublicationRelation); ok {
-		s.derived.publicationRelations = s.derived.publicationRelations.Delete(d.Address())
-	}
-	if d, ok := old.(*PublicationNamespace); ok {
-		s.derived.publicationNamespaces = s.derived.publicationNamespaces.Delete(d.Address())
-	}
-	if d, ok := next.(*Publication); ok {
-		s.derived.publications = s.derived.publications.Set(d.Address(), d)
-	}
-	if d, ok := next.(*PublicationRelation); ok {
-		s.derived.publicationRelations = s.derived.publicationRelations.Set(d.Address(), d)
-	}
-	if d, ok := next.(*PublicationNamespace); ok {
-		s.derived.publicationNamespaces = s.derived.publicationNamespaces.Set(d.Address(), d)
-	}
-}

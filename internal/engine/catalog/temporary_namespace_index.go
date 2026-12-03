@@ -17,23 +17,6 @@ func temporaryNamespace(d Descriptor) (*Namespace, bool) {
 	return n, ok && n.Temporary != (ids.SessionToken{})
 }
 
-// updateTemporaryNamespaces records that an entry changes from old to next.
-func (s *State) updateTemporaryNamespaces(old, next Descriptor) {
-	a, was := temporaryNamespace(old)
-	b, is := temporaryNamespace(next)
-	if !was && !is {
-		return
-	}
-	if was && (!is || a.Address() != b.Address()) {
-		s.derived.temporaryNamespaces = s.derived.temporaryNamespaces.Delete(a.Address())
-	}
-	if is {
-		if current, found := s.derived.temporaryNamespaces.Get(b.Address()); !found || current != b {
-			s.derived.temporaryNamespaces = s.derived.temporaryNamespaces.Set(b.Address(), b)
-		}
-	}
-}
-
 // TemporaryNamespaces iterates, in unspecified order, the namespaces that
 // belong to a session.
 func (r Read) TemporaryNamespaces() iter.Seq2[ids.ObjectAddress, *Namespace] {
