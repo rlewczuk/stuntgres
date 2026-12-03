@@ -1,6 +1,10 @@
 package xml
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/xml/xsltcollation"
+)
 
 type xsltSortValue struct {
 	text   string
@@ -88,7 +92,7 @@ func (r *xsltRuntime) sortNodes(i *xsltInstruction, nodes []*xpathNode, c xsltCo
 				}
 			} else {
 				var err error
-				cmp, err = compareXSLTText(f.p.ctx, d.lang, d.caseOrder, x.text, y.text)
+				cmp, err = xsltcollation.Compare(f.p.ctx, d.lang, d.caseOrder, x.text, y.text)
 				if err != nil {
 					f.p.err = err
 					return 0

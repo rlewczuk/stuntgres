@@ -1,11 +1,11 @@
-package xml
+package xsltcollation
 
 import (
 	"context"
 	"errors"
 )
 
-// compareXSLTText compares ascending keys, as libxslt 1.1.35's POSIX
+// Compare compares ascending keys, as libxslt 1.1.35's POSIX
 // xsltStrxfrm/strcmp path does. Only en_US.utf8 is a linguistic locale in the
 // pinned image. Missing, malformed and unavailable languages select xmlStrcmp,
 // not the process locale. The caller alone handles descending/stable ties.
@@ -13,7 +13,7 @@ import (
 // Although preproc.c records lower_first, the released POSIX sorter never reads
 // it: case-order does not alter these keys. In particular, upper-first must not
 // be implemented by changing case weights or swapping only case-only ties.
-func compareXSLTText(ctx context.Context, lang, caseOrder, a, b string) (int, error) {
+func Compare(ctx context.Context, lang, caseOrder, a, b string) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}

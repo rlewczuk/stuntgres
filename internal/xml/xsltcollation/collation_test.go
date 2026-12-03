@@ -1,4 +1,4 @@
-package xml
+package xsltcollation
 
 import (
 	"context"
@@ -218,7 +218,7 @@ func TestXSLTCollationPositions(t *testing.T) {
 func TestXSLTCollationCancellation(t *testing.T) {
 	pre, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got, err := compareXSLTText(pre, "en", "", "a", "b"); got != 0 || !errors.Is(err, context.Canceled) {
+	if got, err := Compare(pre, "en", "", "a", "b"); got != 0 || !errors.Is(err, context.Canceled) {
 		t.Fatal("entry cancellation", got, err)
 	}
 	for _, tc := range []struct{ lang, text string }{
@@ -229,7 +229,7 @@ func TestXSLTCollationCancellation(t *testing.T) {
 	} {
 		base, stop := context.WithCancel(context.Background())
 		ctx := &xsltCollationCancelContext{Context: base, cancel: stop, remaining: 12}
-		got, err := compareXSLTText(ctx, tc.lang, "", tc.text, tc.text)
+		got, err := Compare(ctx, tc.lang, "", tc.text, tc.text)
 		stop()
 		if got != 0 || !errors.Is(err, context.Canceled) || ctx.remaining != 0 {
 			t.Fatal("in-flight cancellation was replaced or work was not entered", tc.lang, got, err, ctx.remaining)
@@ -256,7 +256,7 @@ func (ctx *xsltCollationCancelContext) Err() error {
 
 func xsltAssertCollation(t *testing.T, lang, caseOrder, a, b string, want int) {
 	t.Helper()
-	got, err := compareXSLTText(context.Background(), lang, caseOrder, a, b)
+	got, err := Compare(context.Background(), lang, caseOrder, a, b)
 	if err != nil || got != want {
 		t.Fatalf("lang=%q case-order=%q compare(%q,%q) = %d,%v; want %d", lang, caseOrder, a, b, got, err, want)
 	}
@@ -270,7 +270,7 @@ func xsltAssertCollationSort(t *testing.T, lang, caseOrder string, input []xsltC
 	t.Helper()
 	keys := append([]xsltCollationSortKey(nil), input...)
 	sort.SliceStable(keys, func(i, j int) bool {
-		result, err := compareXSLTText(context.Background(), lang, caseOrder, keys[i].value, keys[j].value)
+		result, err := Compare(context.Background(), lang, caseOrder, keys[i].value, keys[j].value)
 		if err != nil {
 			t.Fatal(err)
 		}

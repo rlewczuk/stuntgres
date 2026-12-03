@@ -1,7 +1,8 @@
 # XSLT POSIX collation data
 
-This directory owns only the offline inputs and generator for
-`../xslt_collation_table.go`. It does not change SQL collation or process locale.
+This package contains the runtime comparator and its generated `table.go`,
+alongside the offline inputs and generator. It does not change SQL collation
+or process locale.
 The production comparator consumes immutable constant strings; it opens no files,
 loads no locales, starts no processes, initializes no maps, and imports only the
 standard library. Scratch belongs to one comparison, including storage needed to
@@ -78,7 +79,7 @@ locale invocation, or PostgreSQL oracle to generate these assets.
 Run from the worktree root:
 
 ```sh
-python3 internal/xml/xsltcollationdata/generate.py
+python3 internal/xml/xsltcollation/generate.py
 ```
 
 Python's standard library is sufficient; no network, installed locale, compiler,
