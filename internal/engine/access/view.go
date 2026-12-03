@@ -102,55 +102,15 @@ func (v *View) Recapture(catalog catalog.Read) {
 // DescriptorACL returns the owner, ACL and column ACLs that decide access to d.
 func DescriptorACL(d catalog.Descriptor) (authorization.PrincipalRef, authorization.ACLValue, map[int32]authorization.ACLValue) {
 	switch d := d.(type) {
-	case *catalog.Database:
-		return d.Owner, d.ACL, nil
 	case *catalog.ForeignObject:
 		if d.Address().ClassID == ids.ForeignMappingClassID {
 			return d.MappedRole, authorization.ACLValue{}, nil
 		}
-		return d.Owner, d.ACL, nil
-	case *catalog.Extension:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Procedure:
-		return d.Owner, d.ACL, nil
-	case *catalog.Language:
-		return d.Owner, d.ACL, nil
-	case *catalog.EventTrigger:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Subscription:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Publication:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Parameter:
-		return d.Owner, d.ACL, nil
-	case *catalog.Tablespace:
-		return d.Owner, d.ACL, nil
-	case *catalog.LargeObject:
-		return d.Owner, d.ACL, nil
-	case *catalog.TSConfiguration:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.TSDictionary:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Namespace:
-		return d.Owner, d.ACL, nil
 	case *catalog.Relation:
 		return d.Owner, d.Security.ACL, d.Security.ColumnACL
-	case *catalog.Type:
-		return d.Owner, d.ACL, nil
-	case *catalog.Collation:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Conversion:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Statistics:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.OperatorFamily:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.OperatorClass:
-		return d.Owner, authorization.ACLValue{}, nil
-	case *catalog.Operator:
-		return d.Owner, authorization.ACLValue{}, nil
 	}
-	return authorization.PrincipalRef{}, authorization.ACLValue{}, nil
+	owner, acl, _ := catalog.OwnerOf(d)
+	return owner, acl, nil
 }
 
 // ClassPrivileges returns the privileges that can be granted on d.
