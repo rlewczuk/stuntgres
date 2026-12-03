@@ -6,8 +6,9 @@ import (
 )
 
 func TestReferenceUpdateRowBoundaries(t *testing.T) {
+	const mergePrefix = "MERGE INTO t USING (VALUES(1)) s(id) ON t.id=s.id WHEN MATCHED THEN UPDATE SET "
 	for _, prefix := range []string{
-		"MERGE INTO t USING (VALUES(1)) s(id) ON t.id=s.id WHEN MATCHED THEN UPDATE SET ",
+		mergePrefix,
 		"INSERT INTO t VALUES(1,90,91) ON CONFLICT(id) DO UPDATE SET ",
 	} {
 		for _, set := range []string{"(a,b)=(t.b,t.a)", "id=t.id,(a,b)=(t.b,t.a)"} {
@@ -18,11 +19,11 @@ func TestReferenceUpdateRowBoundaries(t *testing.T) {
 						run(fixture.Exec("CREATE TABLE t(id INT PRIMARY KEY,a INT,b INT)", 0))
 						run(fixture.Exec("INSERT INTO t VALUES(1,10,20)", 1))
 						q := prefix + set
-						if b.PG {
+						if b.PG || prefix != mergePrefix {
 							// lib/pq does not decode the MERGE command tag's affected count;
 							// assert its exposed count and independently assert actual effects.
 							count := int64(1)
-							if prefix == "MERGE INTO t USING (VALUES(1)) s(id) ON t.id=s.id WHEN MATCHED THEN UPDATE SET " {
+							if prefix == mergePrefix {
 								count = 0
 							}
 							s := fixture.Exec(q, count)

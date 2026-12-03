@@ -2,9 +2,11 @@ package parser
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"stuntgres/internal/sqlstate"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestInsertConflictUpdateParser(t *testing.T) {
@@ -26,6 +28,36 @@ func TestInsertConflictUpdateParser(t *testing.T) {
 			t.Fatal("action discriminator leaked", following)
 		}
 	}
+	const rowPrefix = "/*é*/ INSERT INTO t VALUES(1,7,8) ON CONFLICT(id) DO UPDATE SET id=t.id,"
+	const lhs, rhs = "(a,b)", "(t.b,excluded.a)"
+	statements, err := Parse(rowPrefix + lhs + "=" + rhs)
+	if err != nil || len(statements) != 1 {
+		t.Fatal(statements, err)
+	}
+	assignments := statements[0].(*Insert).Conflict.Assignments
+	if len(assignments) != 2 || assignments[0].Target.Text != "id" {
+		t.Fatal("mixed scalar and row assignments", assignments)
+	}
+	group := assignments[1]
+	row, ok := group.Value.(RowExpr)
+	if len(group.Targets) != 2 || group.Targets[0].Name != "a" || group.Targets[1].Name != "b" || !ok || len(row.Fields) != 2 {
+		t.Fatal("grouped assignment", group)
+	}
+	lhsPos := Position{Offset: len(rowPrefix), Character: utf8.RuneCountInString(rowPrefix) + 1}
+	rhsPos := Position{Offset: lhsPos.Offset + len(lhs) + 1, Character: lhsPos.Character + len(lhs) + 1}
+	if group.Pos != lhsPos || row.Pos != rhsPos {
+		t.Fatal("lost grouped assignment origins", group)
+	}
+	for _, excluded := range []string{
+		"(a,b)=(SELECT 9,8)",
+		"(a,b)=ROW(9,8)::pair",
+		"(a,b)=t",
+		"(a[1],b)=ROW(9,8)",
+		"(a.x,b)=ROW(9,8)",
+	} {
+		keywordDiagnostic(t, rowPrefix+excluded, "0A000", "row assignments are unsupported", strconv.Itoa(lhsPos.Character))
+	}
+
 	// Admission must enumerate the very same source occurrences as binding:
 	// producer, all SET RHS, all destination bounds, action WHERE, then output.
 	queries, err := Parse("INSERT INTO t SELECT k,a FROM input_rows ON CONFLICT(k) DO UPDATE SET a[(SELECT k FROM limits)]=(SELECT v FROM rhs),k=(SELECT k FROM rhs2) WHERE (SELECT enabled FROM conditions) RETURNING (SELECT v FROM output_rows)")
@@ -52,7 +84,7 @@ func TestInsertConflictUpdateParser(t *testing.T) {
 			t.Fatal("bounded action grammar", q, statements, err)
 		}
 	}
-	statements, err := Parse("INSERT INTO t VALUES(1) ON CONFLICT(k) DO UPDATE SET k=2 RETURNING k")
+	statements, err = Parse("INSERT INTO t VALUES(1) ON CONFLICT(k) DO UPDATE SET k=2 RETURNING k")
 	if err != nil || len(statements) != 1 || statements[0].(*Insert).Returning == nil || len(statements[0].(*Insert).Returning.Targets) != 1 {
 		t.Fatal("RETURNING AST", statements, err)
 	}

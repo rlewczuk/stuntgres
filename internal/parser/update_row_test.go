@@ -29,7 +29,7 @@ func TestUpdateRowParser(t *testing.T) {
 			t.Fatal(last)
 		}
 	}
-	for _, q := range []string{"UPDATE t SET (a,b)=", "UPDATE t SET (a,)=ROW(1,2)", "UPDATE t SET ()=ROW()", "UPDATE t SET (a,b)=(1,2) garbage", "UPDATE t SET (a,b)=(1,2); garbage", "MERGE INTO t USING s ON TRUE WHEN MATCHED THEN UPDATE SET a=1,(a,b)=(1,2)", "INSERT INTO t VALUES(1) ON CONFLICT(id) DO UPDATE SET a=1,(a,b)=(1,2)"} {
+	for _, q := range []string{"UPDATE t SET (a,b)=", "UPDATE t SET (a,)=ROW(1,2)", "UPDATE t SET ()=ROW()", "UPDATE t SET (a,b)=(1,2) garbage", "UPDATE t SET (a,b)=(1,2); garbage", "MERGE INTO t USING s ON TRUE WHEN MATCHED THEN UPDATE SET a=1,(a,b)=(1,2)"} {
 		if statements, err := Parse(q); err == nil || len(statements) != 0 {
 			t.Fatal("accepted malformed/excluded input", q, statements, err)
 		}

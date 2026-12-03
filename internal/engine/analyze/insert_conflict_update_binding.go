@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 )
 
@@ -39,7 +38,7 @@ func bindInsertConflictUpdate(b *Binding, binder *Binder, s *parser.Insert) erro
 	}
 	binder.Query.Namespace = &namespace
 	binder.Clause.AggregateClause = "UPDATE"
-	action := &UpdateBinding{Assignments: make([]expr.Expr, len(s.Conflict.Assignments))}
+	action := &UpdateBinding{}
 	actionBinding := *b
 	actionBinding.Targets = nil
 	if err := bindUpdateAssignments(&actionBinding, binder, s.Conflict.Assignments, action); err != nil {

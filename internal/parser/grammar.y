@@ -3148,7 +3148,17 @@ insert_base: insert_head relation_name insert_alias insert_input { $$=insertStat
  | insert_head relation_name insert_alias DEFAULT VALUES { $$=&Insert{Name:$2,Alias:Identifier{Text:$3.text,Pos:$3.pos},Rows:[][]Expr{nil},Pos:$1.pos,DefaultValues:true} } ;
 insert_conflict: /* empty */ {$$=nil}
  | ON_CONFLICT_LA CONFLICT conflict_target DO NOTHING {$3.OnPos=$1.pos;$$=$3}
- | ON_CONFLICT_LA CONFLICT conflict_target DO UPDATE SET update_assignments where {$3.OnPos=$1.pos;$3.Update=true;$3.Assignments=$7;$3.Where=$8;$$=$3} ;
+ | ON_CONFLICT_LA CONFLICT conflict_target DO UPDATE SET update_row_assignments where {
+   for _, assignment := range $7 {
+      if len(assignment.Targets) == 0 { continue }
+      _, supported := assignment.Value.(RowExpr)
+      for i := 0; supported && i < len(assignment.Targets); i++ {
+         supported = len(assignment.Targets[i].Steps) == 0
+      }
+      if !supported { sqllex.(*lexer).failAt("0A000","row assignments are unsupported",assignment.Pos.Offset); return 1 }
+   }
+   $3.OnPos=$1.pos;$3.Update=true;$3.Assignments=$7;$3.Where=$8;$$=$3
+ } ;
 conflict_target: /* empty */ {$$=&InsertConflict{}}
  | conflict_open index_keys ')' conflict_predicate {sqllex.(*lexer).indexExpression=false;$$=&InsertConflict{Keys:insertConflictKeys($2),Predicate:$4,Pos:$1.pos}}
  | ON CONSTRAINT name {$$=&InsertConflict{Constraint:Identifier{Text:$3.text,Pos:$3.pos},Pos:$1.pos}} ;

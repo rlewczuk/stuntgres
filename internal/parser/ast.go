@@ -1602,8 +1602,8 @@ type Update struct {
 type UpdateAssignment struct {
 	Target Identifier
 	Steps  []TargetStep
-	// Targets is nonempty only for an ordinary UPDATE assignment group.
-	// Value remains its single, positioned constructor or subquery source.
+	// Targets is nonempty for grouped assignments in UPDATE and ON CONFLICT DO UPDATE.
+	// Value is the positioned RHS expression for the whole group.
 	Targets []InsertTarget
 	Pos     Position
 	Value   Expr
