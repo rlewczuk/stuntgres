@@ -100,14 +100,14 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		correlationRow = make([]sqltype.Value, n.CorrelationPrefix+n.LeftWidth)
 		correlation.Frame = n.Frame
 		correlation.Row = correlationRow
-		correlation.PresenceSlots = left.Source.PresenceSlots
+		correlation.PresenceSlots = left.Source.Presence.Slots
 		if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
 			// Prefix and local-left slots share the bound query frame but
 			// may have different packed indices. Compile their union once.
-			prefix := Source{PresenceSlots: state.Invocation.PresenceSlots}
+			prefix := Source{Presence: SourcePresence{Slots: state.Invocation.PresenceSlots}}
 			layout := Source{}
 			correlationMoves, correlationPresence = joinPresence(&layout, &prefix, left.Source, 0)
-			correlation.PresenceSlots = layout.PresenceSlots
+			correlation.PresenceSlots = layout.Presence.Slots
 			correlation.Presence = correlationPresence
 		}
 	}
@@ -126,11 +126,11 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	locking := queryLocking(state)
 	identity := retainsQueryIdentity(state)
 	if identity {
-		source.Occurrences = AppendQueryOccurrences(source.Occurrences, left.Source)
-		source.Occurrences = AppendQueryOccurrences(source.Occurrences, right.Source)
+		source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, left.Source)
+		source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, right.Source)
 	}
 	if locking && state.Source.Locks != nil && !n.CorrelatedRight {
-		source.JoinLeft, source.JoinRight = left.Source, right.Source
+		source.Join.Left, source.Join.Right = left.Source, right.Source
 	}
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
 	if len(left.Pending)+len(right.Pending) > 0 {
@@ -142,8 +142,8 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	evaluation.Context = nil
 	evaluation.Row = frame
 	if identity {
-		evaluation.QueryOccurrences = source.Occurrences
-		evaluation.QueryProvenance = make([]int, 0, len(source.Occurrences))
+		evaluation.QueryOccurrences = source.Identity.Occurrences
+		evaluation.QueryProvenance = make([]int, 0, len(source.Identity.Occurrences))
 	}
 	bindIdentity := func(li, ri int) {
 		if identity {
@@ -151,7 +151,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			evaluation.QueryProvenance = AppendQueryProvenance(evaluation.QueryProvenance, right.Source, ri)
 		}
 	}
-	evaluation.PresenceSlots, evaluation.Presence = source.PresenceSlots, presence
+	evaluation.PresenceSlots, evaluation.Presence = source.Presence.Slots, presence
 	predicate := n.Predicate
 	var hash *joinHash
 	var memoKeys []expr.Expr
@@ -208,7 +208,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			frame[n.LeftWidth+n.RightWidth+k] = value
 		}
 		maxInt := int(^uint(0) >> 1)
-		if source.Flat.Count == maxInt || len(source.Flat.Values) > maxInt-width || len(source.presenceFlat) > maxInt-len(presence) {
+		if source.Flat.Count == maxInt || len(source.Flat.Values) > maxInt-width || len(source.Presence.flat) > maxInt-len(presence) {
 			return false, fmt.Errorf("stuntgres: join result is too large")
 		}
 		if n.OutputSlots == nil {
@@ -220,19 +220,19 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 				source.Flat.Values[base+i] = frame[slot]
 			}
 		}
-		source.presenceFlat = append(source.presenceFlat, presence...)
+		source.Presence.flat = append(source.Presence.flat, presence...)
 		if identity {
-			source.Provenance = append(source.Provenance, evaluation.QueryProvenance...)
+			source.Identity.Provenance = append(source.Identity.Provenance, evaluation.QueryProvenance...)
 		}
 		if locking && state.Source.Locks != nil {
-			source.Versions = AppendQueryVersions(source.Versions, left.Source, li, state.Source.Locks)
-			source.Versions = AppendQueryVersions(source.Versions, right.Source, ri, state.Source.Locks)
+			source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, left.Source, li, state.Source.Locks)
+			source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, right.Source, ri, state.Source.Locks)
 			if !n.CorrelatedRight {
-				source.JoinPairs = append(source.JoinPairs, QueryPair{Left: li, Right: ri})
+				source.Join.Pairs = append(source.Join.Pairs, QueryPair{Left: li, Right: ri})
 			}
 		}
 		if identity && n.CorrelatedRight {
-			source.invocationLineage = append(source.invocationLineage, queryInvocationLineage{left.Source, right.Source, li, ri})
+			source.Join.invocationLineage = append(source.Join.invocationLineage, queryInvocationLineage{left.Source, right.Source, li, ri})
 		}
 		out.Selection = append(out.Selection, source.Flat.Count)
 		source.Flat.Count++
@@ -307,8 +307,8 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 							right = settled
 						}
 						if identity && !rightIdentity {
-							source.Occurrences = AppendQueryOccurrences(source.Occurrences, right.Source)
-							evaluation.QueryOccurrences = source.Occurrences
+							source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, right.Source)
+							evaluation.QueryOccurrences = source.Identity.Occurrences
 							rightIdentity = true
 						}
 					}
@@ -499,14 +499,14 @@ type queryInvocationLineage struct {
 
 func setQueryInvocationLineage(source *Source, index int) {
 	if index == AbsentQueryIndex {
-		if len(source.invocationLineage) != 0 {
-			lineage := source.invocationLineage[0]
+		if len(source.Join.invocationLineage) != 0 {
+			lineage := source.Join.invocationLineage[0]
 			SetQueryLineage(lineage.left, index)
 			SetQueryLineage(lineage.right, index)
 		}
 		return
 	}
-	lineage := source.invocationLineage[index]
+	lineage := source.Join.invocationLineage[index]
 	SetQueryLineage(lineage.left, lineage.leftIndex)
 	SetQueryLineage(lineage.right, lineage.rightIndex)
 }

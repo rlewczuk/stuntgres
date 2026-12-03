@@ -141,7 +141,7 @@ func lateralInvocationRows(t *testing.T) {
 				if err != nil || id != n {
 					t.Fatal(row, err)
 				}
-				presence := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 7, PresenceSlots: stage.Source.PresenceSlots, Presence: stage.Source.PresenceRow(stage.Index(i))}}
+				presence := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 7, PresenceSlots: stage.Source.Presence.Slots, Presence: stage.Source.PresenceRow(stage.Index(i))}}
 				absent, err := presence.RowAbsent(plan.RowExpr{PresenceFrame: 7, PresenceSlot: 1})
 				if err != nil || absent != (n == 2) {
 					t.Fatal("null extension lost occurrence presence", n, absent, err)
@@ -182,8 +182,8 @@ func lateralInvocationIdentity(t *testing.T) {
 	domain := new(ids.Domain)
 	ancestorRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23000})
 	localRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23001})
-	ancestor := &exec.Source{Kind: exec.SourceAnonymous, Ref: ancestorRef, Occurrence: 7, Anonymous: [][]sqltype.Value{{}}}
-	local := &exec.Source{Kind: exec.SourceAnonymous, Ref: localRef, Occurrence: 8, Anonymous: [][]sqltype.Value{{}}}
+	ancestor := &exec.Source{Kind: exec.SourceAnonymous, Ref: ancestorRef, Identity: exec.SourceIdentity{Occurrence: 7}, Anonymous: [][]sqltype.Value{{}}}
+	local := &exec.Source{Kind: exec.SourceAnonymous, Ref: localRef, Identity: exec.SourceIdentity{Occurrence: 8}, Anonymous: [][]sqltype.Value{{}}}
 	state := exec.State{Source: &exec.Source{Sources: []*exec.Source{ancestor, local}}, Frame: 1, IdentityReads: true}
 	state.Invocation = &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	first := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: ancestorRef, Scope: 1, Frame: 1, QueryOccurrence: 1}

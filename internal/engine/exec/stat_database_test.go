@@ -14,7 +14,7 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 		rows[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1)}
 	}
 	physical := func(enabled bool) (*Source, Stage) {
-		source := &Source{Heap: HeapRows{Committed: rows}, statsInitialized: true, statsCounts: enabled}
+		source := &Source{Heap: HeapRows{Committed: rows}, stats: sourceStatistics{initialized: true, counts: enabled}}
 		return source, Stage{Source: source, physicalScan: true}
 	}
 	t.Run("incremental_drain_rescan", func(t *testing.T) {
@@ -25,8 +25,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 				t.Fatal(present, err)
 			}
 		}
-		if source.databaseStatistics.Returned != 2 {
-			t.Fatal(source.databaseStatistics)
+		if source.stats.database.Returned != 2 {
+			t.Fatal(source.stats.database)
 		}
 		if err := stage.Drain(ctx); err != nil {
 			t.Fatal(err)
@@ -34,8 +34,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 		if err := stage.Drain(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if source.databaseStatistics.Returned != 6 {
-			t.Fatal("drain recounted demanded prefix", source.databaseStatistics)
+		if source.stats.database.Returned != 6 {
+			t.Fatal("drain recounted demanded prefix", source.stats.database)
 		}
 		// Replaying an already admitted occurrence is not a physical restart.
 		for range 2 {
@@ -43,8 +43,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 				t.Fatal(present, err)
 			}
 		}
-		if source.databaseStatistics.Returned != 6 {
-			t.Fatal("materialized occurrence replay", source.databaseStatistics)
+		if source.stats.database.Returned != 6 {
+			t.Fatal("materialized occurrence replay", source.stats.database)
 		}
 		if _, err := stage.Rewind(ctx); err != nil {
 			t.Fatal(err)
@@ -52,8 +52,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 		if err := stage.Drain(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if source.databaseStatistics.Returned != 12 || source.databaseStatistics.Fetched != 0 {
-			t.Fatal("real physical restart", source.databaseStatistics)
+		if source.stats.database.Returned != 12 || source.stats.database.Fetched != 0 {
+			t.Fatal("real physical restart", source.stats.database)
 		}
 	})
 	t.Run("canceled_prefix", func(t *testing.T) {
@@ -69,8 +69,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 		if _, _, err := stage.NextOccurrence(ctx); err != context.Canceled {
 			t.Fatal(err)
 		}
-		if source.databaseStatistics.Returned != 3 {
-			t.Fatal("canceled executed prefix lost", source.databaseStatistics)
+		if source.stats.database.Returned != 3 {
+			t.Fatal("canceled executed prefix lost", source.stats.database)
 		}
 	})
 	t.Run("disabled_no_allocation", func(t *testing.T) {
@@ -82,8 +82,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 				_, _, _ = stage.NextOccurrence(ctx)
 			}
 		})
-		if allocations != 0 || source.databaseStatistics != (statistics.DatabaseFact{}) {
-			t.Fatal("disabled per-row instrumentation", allocations, source.databaseStatistics)
+		if allocations != 0 || source.stats.database != (statistics.DatabaseFact{}) {
+			t.Fatal("disabled per-row instrumentation", allocations, source.stats.database)
 		}
 	})
 }

@@ -800,7 +800,7 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 		},
 		Scratch: make([]sqltype.Value, len(n.Schema())),
 	}
-	source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
+	source.Presence.Slots, source.Presence.Count = child.Source.Presence.Slots, child.Source.Presence.Count
 	if state.Source != child.Source {
 		source.Sources = []*Source{state.Source}
 	}

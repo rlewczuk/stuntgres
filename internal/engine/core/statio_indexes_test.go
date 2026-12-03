@@ -39,8 +39,8 @@ func statioOpen(t *testing.T, c *bufferCapture, method plan.ScanMethod) *exec.St
 		t.Fatal(err)
 	}
 	exec.AdmitScan(c.root, c.source)
-	if c.source.ScanDecision.Method != method {
-		t.Fatal("actual method", c.source.ScanDecision)
+	if c.source.Planner.ScanDecision.Method != method {
+		t.Fatal("actual method", c.source.Planner.ScanDecision)
 	}
 	state := exec.State{Source: c.source, HashFilter: exec.HashQueryFilter(c.root), Retain: true}
 	stage, err := exec.OpenNode(c.op.Ctx, &state, c.root)

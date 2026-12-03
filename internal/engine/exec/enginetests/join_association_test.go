@@ -96,7 +96,9 @@ func TestJoinAssociationExecution(t *testing.T) {
 				schema[j].Usage = typ.Usage()
 			}
 			leaves[i] = &plan.SourceNode{QuerySchema: schema, Occurrence: i}
-			capture := &exec.Source{Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(schema)}, Occurrence: i, Anonymous: [][]sqltype.Value{}}
+			capture := &exec.Source{Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(schema)}, Identity: exec.SourceIdentity{
+				Occurrence: i,
+			}, Anonymous: [][]sqltype.Value{}}
 			for _, row := range rows {
 				values := make([]sqltype.Value, len(row))
 				for j, raw := range row {
@@ -207,7 +209,9 @@ func associationCaptures(binding *core.PreparedBinding, leaves map[int]*plan.Sou
 		fact.bundle = sources.Index(0).Pointer() == root.Pointer() && source.FieldByName("Authority").Pointer() != 0 && source.FieldByName("Authority").Pointer() == root.Elem().FieldByName("Authority").Pointer()
 		if leaf != nil {
 			fact.width = len(leaf.Schema())
-			fact.exact = source.FieldByName("Ref").Equal(reflect.ValueOf(leaf.Ref)) && int(source.FieldByName("Occurrence").Int()) == leaf.Occurrence && leaf.Occurrence == i && int(source.FieldByName("PlannerColumns").Int()) == fact.width
+			fact.exact = source.FieldByName("Ref").Equal(reflect.ValueOf(leaf.Ref)) &&
+				int(source.FieldByName("Identity").FieldByName("Occurrence").Int()) == leaf.Occurrence &&
+				leaf.Occurrence == i && int(source.FieldByName("Planner").FieldByName("Columns").Int()) == fact.width
 		}
 		fact.data = (fact.kind == uint64(exec.SourceAnonymous) || fact.kind == uint64(exec.SourceMaterialized)) && !anonymous.IsNil() && fact.exact
 		if fact.kind == uint64(exec.SourceMaterialized) {
@@ -216,12 +220,12 @@ func associationCaptures(binding *core.PreparedBinding, leaves map[int]*plan.Sou
 		}
 		for _, path := range []string{
 			"Foreign", "PGSequences", "Input", "Nested.Root", "Nested.Inputs", "Nested.Stage", "Inheritance.Segments",
-			"Inheritance.Pruner", "RLS", "RlsDenied", "Heap.ReadLease", "Heap.PartialMask", "Heap.HashIndexes",
-			"Heap.BloomIndexes", "Locks", "Lineage", "Nested.Inherited", "StoredRef", "RoutineRecipe", "RoutineChecks",
-			"Provenance", "Versions", "VersionValid", "JoinLeft", "JoinRight", "JoinPairs", "invocationLineage",
-			"PhysicalRefs", "PresenceSlots", "Occurrences", "Heap.Committed", "Heap.Own", "Heap.Repaired",
-			"Heap.Headers", "RawXmax", "Heap.Visible", "Heap.NeedsBirthFilter", "Flat.Values", "Layout", "Scratch",
-			"Inheritance.Ends", "Window.Values", "Window.Indices", "PresenceCount", "PresenceConstant", "presenceFlat",
+			"Inheritance.Pruner", "RowSecurity.Program", "RowSecurity.Denied", "Heap.ReadLease", "Heap.PartialMask", "Heap.HashIndexes",
+			"Heap.BloomIndexes", "Locks", "Lineage", "Nested.Inherited", "Manifest.Ref", "Manifest.Recipe", "Manifest.Checks",
+			"Identity.Provenance", "Identity.Versions", "Identity.VersionValid", "Join.Left", "Join.Right", "Join.Pairs", "Join.invocationLineage",
+			"Identity.PhysicalRefs", "Presence.Slots", "Identity.Occurrences", "Heap.Committed", "Heap.Own", "Heap.Repaired",
+			"Heap.Headers", "Identity.RawXmax", "Heap.Visible", "Heap.NeedsBirthFilter", "Flat.Values", "Layout", "Scratch",
+			"Inheritance.Ends", "Window.Values", "Window.Indices", "Presence.Count", "Presence.Constant", "Presence.flat",
 			"Flat.projectionPending",
 		} {
 			group, field, nested := strings.Cut(path, ".")
@@ -303,7 +307,7 @@ func TestJoinAssociationAdmission(t *testing.T) {
 		{name: "heap", target: "n0.oid", from: "association_heap n0,pg_namespace n1,pg_namespace n2", alternate: "heap"},
 		{name: "hierarchy", target: "n0.oid", from: "association_parent n0,pg_namespace n1,pg_namespace n2", alternate: "Inheritance.Segments"},
 		{name: "stored recipe", target: "n0.oid", from: "association_view n0,pg_namespace n1,pg_namespace n2", alternate: "Nested.Root"},
-		{name: "RLS", target: "n0.oid", from: "association_rls n0,pg_namespace n1,pg_namespace n2", alternate: "RLS", reader: true},
+		{name: "RLS", target: "n0.oid", from: "association_rls n0,pg_namespace n1,pg_namespace n2", alternate: "RowSecurity.Program", reader: true},
 		{name: "locking", target: "n0.oid", from: "association_heap n0,pg_namespace n1,pg_namespace n2", tail: " FOR UPDATE OF n0", alternate: "Locks"},
 		{name: "registered Foreign provider", target: "n0.oid", from: "association_foreign n0,pg_namespace n1,pg_namespace n2", alternate: "Foreign"},
 		{name: "sequence capture", target: "n0.last_value", from: "association_sequence n0,pg_namespace n1,pg_namespace n2", key: "n0.last_value::oid"},
@@ -542,7 +546,7 @@ func TestJoinAssociationUnattachedAndDirectFilter(t *testing.T) {
 	})
 	// This is deliberately inert catalog metadata, never a positive authority.
 	for _, target := range []expr.Expr{plan.ColumnExpr{Info: expr.Info{Usage: capturedSchema[0].Usage}, Scope: 1, Frame: 1}, plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: value}, opaque, plan.RowExpr{Info: expr.Info{Usage: integer.Usage()}}} {
-		capture := &exec.Source{Ref: ref, Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(capturedSchema)}, PlannerColumns: len(capturedSchema), Anonymous: [][]sqltype.Value{}, Authority: &exec.Authority{RoutineCatalog: read}}
+		capture := &exec.Source{Ref: ref, Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(capturedSchema)}, Planner: exec.SourcePlanner{Columns: len(capturedSchema)}, Anonymous: [][]sqltype.Value{}, Authority: &exec.Authority{RoutineCatalog: read}}
 		capture.Sources = []*exec.Source{capture}
 		root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: target.ResultUsage()}}, Child: &plan.SourceNode{QuerySchema: capturedSchema, Ref: ref}, Expressions: []expr.Expr{target}, Frame: 1}
 		backing := &root.Expressions[0]

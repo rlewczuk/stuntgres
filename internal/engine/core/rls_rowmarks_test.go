@@ -59,7 +59,7 @@ func TestRLSPolicyRowMarks(t *testing.T) {
 		t.Fatal("missing four policy-helper and one target physical occurrences", len(locks.Leaves))
 	}
 	for i, leaf := range locks.Leaves {
-		if leaf.Source == nil || leaf.Source.Locks != locks || leaf.Source.Occurrence != i || leaf.Mark.Mode == 0 {
+		if leaf.Source == nil || leaf.Source.Locks != locks || leaf.Source.Identity.Occurrence != i || leaf.Mark.Mode == 0 {
 			t.Fatal("physical occurrence lost its shared identity", i, leaf)
 		}
 	}
@@ -70,7 +70,7 @@ func TestRLSPolicyRowMarks(t *testing.T) {
 	for _, group := range core.CursorRLSPrograms(producer)[0].Groups {
 		for _, clauses := range [][]exec.RLSRuntimeClause{group.Permissive, group.Restrictive} {
 			for _, clause := range clauses {
-				if clause.State.Source == nil || !clause.State.Locking || clause.State.Source.Locks != locks || clause.State.Source.Occurrence != physical {
+				if clause.State.Source == nil || !clause.State.Locking || clause.State.Source.Locks != locks || clause.State.Source.Identity.Occurrence != physical {
 					t.Fatal("clause lost its physical occurrence", physical)
 				}
 				slots := 0
@@ -161,7 +161,7 @@ func TestRLSFirstPolicyMark(t *testing.T) {
 		t.Fatal("later policy source did not establish the shared physical manifest")
 	}
 	for i, leaf := range locks.Leaves {
-		if leaf.Source == nil || leaf.Source.Locks != locks || leaf.Source.Occurrence != i {
+		if leaf.Source == nil || leaf.Source.Locks != locks || leaf.Source.Identity.Occurrence != i {
 			t.Fatal("first policy mark left an earlier outer source without its physical identity", i)
 		}
 	}
@@ -169,7 +169,7 @@ func TestRLSFirstPolicyMark(t *testing.T) {
 		t.Fatal("unexpected outer local source manifest")
 	}
 	for i, source := range producer.Source.Sources {
-		if source.Occurrence != i+1 || source.Locks != locks {
+		if source.Identity.Occurrence != i+1 || source.Locks != locks {
 			t.Fatal("outer source confused private and shared occurrence slots", i)
 		}
 	}

@@ -89,13 +89,13 @@ func changedQueryLockSource(source *Source, locks *LockContext) bool {
 	if source.Kind == SourceSingleton {
 		return false
 	}
-	if source.Kind == SourceMaterialized || source.Occurrences != nil {
-		for _, occurrence := range source.Occurrences {
+	if source.Kind == SourceMaterialized || source.Identity.Occurrences != nil {
+		for _, occurrence := range source.Identity.Occurrences {
 			if locks.Leaves[occurrence].Changed {
 				return true
 			}
 		}
 		return false
 	}
-	return locks.Leaves[source.Occurrence].Changed
+	return locks.Leaves[source.Identity.Occurrence].Changed
 }

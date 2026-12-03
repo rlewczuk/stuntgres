@@ -79,9 +79,9 @@ func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode
 	if state.Methods.NoIndexScan ||
 		state.HashFilter != n ||
 		source == nil ||
-		source.ScanDecision.Method != plan.BloomCandidates ||
-		source.RLS != nil ||
-		source.RlsDenied ||
+		source.Planner.ScanDecision.Method != plan.BloomCandidates ||
+		source.RowSecurity.Program != nil ||
+		source.RowSecurity.Denied ||
 		source.Input != nil ||
 		source.Kind == SourceMaterialized ||
 		source.Nested.Root != nil ||
@@ -95,7 +95,7 @@ func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode
 	evaluation := state.Evaluation(ctx)
 	probes := plan.BloomFilterProbes(n, source.Ref, evaluation.Scope, evaluation.Frame)
 	for _, capture := range source.Heap.BloomIndexes {
-		if capture.Address != source.ScanDecision.Index {
+		if capture.Address != source.Planner.ScanDecision.Index {
 			continue
 		}
 		root := capture.Root.Bloom

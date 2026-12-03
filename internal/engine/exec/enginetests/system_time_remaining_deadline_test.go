@@ -176,7 +176,7 @@ func (f *timeLoopFixture) install(policy expr.Expr, prefix bool) {
 			return sqltype.Boolean(boolean, false), nil
 		}),
 	}}}}}
-	f.raw.RLS = f.program
+	f.raw.RowSecurity.Program = f.program
 }
 
 func (f *timeLoopFixture) assertRetained(t *testing.T, stage *exec.Stage, prefix bool) {

@@ -230,8 +230,8 @@ func TestBloomVisibleCapture(t *testing.T) {
 	enginetest.Run(t, e, "UPDATE bloom_rows SET i=9 WHERE i=7")
 	enginetest.Run(t, e, "DELETE FROM bloom_rows WHERE i=8")
 	stage := hashFilterStage(t, query, source, nil)
-	if source.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || stage.HashCandidates.Bloom != old.Bloom {
-		t.Fatal("retained source reread latest root or fell back", source.ScanDecision)
+	if source.Planner.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || stage.HashCandidates.Bloom != old.Bloom {
+		t.Fatal("retained source reread latest root or fell back", source.Planner.ScanDecision)
 	}
 	if err := stage.Drain(context.Background()); err != nil || stage.Count() != 2 {
 		t.Fatal("old visibility/recheck", stage.Count(), err)
@@ -251,7 +251,7 @@ func TestBloomVisibleCapture(t *testing.T) {
 	for _, q := range []string{"SELECT i FROM bloom_rows WHERE i=9 OR s='a'", "SELECT i FROM bloom_rows WHERE i>7", "SELECT i FROM bloom_rows WHERE i IS NULL"} {
 		query, source, release := bloomCapture(t, e, q)
 		stage := hashFilterStage(t, query, source, nil)
-		if source.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
+		if source.Planner.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
 			t.Fatal("unsupported query pruning admitted", q)
 		}
 		stage.Close()

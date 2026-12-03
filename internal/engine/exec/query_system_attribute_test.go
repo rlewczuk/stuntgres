@@ -18,7 +18,7 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 	// Equal logical RowID does not make these two genuine versions interchangeable.
 	versions := []storage.RowVersion{{Row: 7, Version: 9, InsertFullXID: 41}, {Row: 7, Version: 65536, InsertFullXID: 1<<32 | 42, DeleteFullXID: 2<<32 | 43}}
 	prefix := &Source{Ref: child, Heap: HeapRows{Committed: versions, Visible: []int{1}}}
-	source := &Source{Kind: SourceInheritance, Ref: parent, Occurrence: 7, Inheritance: InheritanceRows{Segments: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: prefix}}, Ends: []int{1}}}
+	source := &Source{Kind: SourceInheritance, Ref: parent, Identity: SourceIdentity{Occurrence: 7}, Inheritance: InheritanceRows{Segments: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: prefix}}, Ends: []int{1}}}
 	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}
 	for _, name := range []string{"ctid", "xmin", "xmax", "tableoid"} {
@@ -67,14 +67,16 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 	// A completed rowmark frontier projects its actual cached version, while
 	// each frame keeps a detached immutable raw-header publication.
 	current := storage.RowVersion{Row: 7, Version: 131072, InsertFullXID: 45}
-	captured := &Source{Ref: child, Heap: HeapRows{Committed: []storage.RowVersion{versions[0]}}, RawXmax: map[ids.VersionID]uint32{current.Version: 77}}
-	projection := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, Flat: FlatRows{Count: 1}, Occurrences: []int{0}, Provenance: []int{0}, Versions: []storage.RowVersion{current}}
+	captured := &Source{Ref: child, Heap: HeapRows{Committed: []storage.RowVersion{versions[0]}}, Identity: SourceIdentity{
+		RawXmax: map[ids.VersionID]uint32{current.Version: 77},
+	}}
+	projection := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, Flat: FlatRows{Count: 1}, Identity: SourceIdentity{Occurrences: []int{0}, Provenance: []int{0}, Versions: []storage.RowVersion{current}}}
 	frame := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &State{Source: captured, IdentityReads: true}}}
 	frame.BindQueryIdentity(projection, 0)
 	xid := asyncUnitType(t, sqltype.Xid)
 	rawExpr := plan.SystemAttributeExpr{Info: expr.Info{Usage: xid.Usage()}, Owner: child, SubID: -4, Scope: 1, Frame: 1, QueryOccurrence: 1}
 	freshFrame := frame
-	captured.RawXmax = map[ids.VersionID]uint32{current.Version: 88}
+	captured.Identity.RawXmax = map[ids.VersionID]uint32{current.Version: 88}
 	freshFrame.BindQueryIdentity(projection, 0)
 	for _, capture := range []struct {
 		frame *Context
@@ -86,7 +88,7 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 			t.Fatal("rowmark projection lost immutable raw scalar", got, capture.xmax, err, xidErr)
 		}
 	}
-	if current.DeleteFullXID != 0 || projection.Versions[0].DeleteFullXID != 0 {
+	if current.DeleteFullXID != 0 || projection.Identity.Versions[0].DeleteFullXID != 0 {
 		t.Fatal("raw projection contaminated full-XID provenance")
 	}
 }
@@ -95,7 +97,7 @@ func TestQuerySystemAttributeCapturedRepair(t *testing.T) {
 	domain := new(ids.Domain)
 	ref := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 24000})
 	row := storage.RowVersion{Row: 7, Version: 9, InsertFullXID: 41, DeleteFullXID: 42}
-	oldSource := &Source{Ref: ref, Occurrence: 0, Heap: HeapRows{Committed: []storage.RowVersion{row}}}
+	oldSource := &Source{Ref: ref, Identity: SourceIdentity{Occurrence: 0}, Heap: HeapRows{Committed: []storage.RowVersion{row}}}
 	headers, err := storage.RepairHeapHeaders(nil, []storage.RowVersion{row})
 	if err != nil {
 		t.Fatal(err)

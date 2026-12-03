@@ -59,7 +59,7 @@ func (s *StatementScope) positionedMutationRow(b analyze.Binding) (dml.MutationR
 				fmt.Sprintf("cursor \"%s\" is not a simply updatable scan of table \"%s\"", b.CurrentOf, b.Relation.Name()),
 			)
 		}
-		occurrence = scan.Occurrence
+		occurrence = scan.Identity.Occurrence
 	}
 	if c.Place != exec.CursorOn {
 		return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" is not positioned on a row", b.CurrentOf))

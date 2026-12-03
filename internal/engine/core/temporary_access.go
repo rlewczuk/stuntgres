@@ -55,7 +55,7 @@ func (e *Engine) initializeTemporaryBuffersLocked(scope *StatementScope, ref ids
 // A captured physical source has actually opened table data. Merely retaining a
 // visibility root (for CTE/rule/routine admission) does not initialize buffers.
 func (e *Engine) initializeTemporarySourceLocked(scope *StatementScope, source *exec.Source) {
-	if source == nil || source.RlsDenied {
+	if source == nil || source.RowSecurity.Denied {
 		return
 	}
 	if source.Inheritance.Segments != nil {

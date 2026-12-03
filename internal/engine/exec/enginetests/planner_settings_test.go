@@ -188,7 +188,7 @@ func TestPlannerSettingsJoinSelection(t *testing.T) {
 	}
 	for _, disabled := range []bool{false, true} {
 		rows := plannerValues(t, integer)
-		source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: rows, Occurrence: 0}, {Kind: exec.SourceAnonymous, Anonymous: rows, Occurrence: 1}}}
+		source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: rows, Identity: exec.SourceIdentity{Occurrence: 0}}, {Kind: exec.SourceAnonymous, Anonymous: rows, Identity: exec.SourceIdentity{Occurrence: 1}}}}
 		ctx := &plannerExecutionContext{Context: context.Background()}
 		stage, err := exec.OpenNode(ctx, &exec.State{Source: source, Methods: settings.PlannerMethods{NoHashJoin: disabled}}, join)
 		if err != nil {
@@ -245,7 +245,7 @@ func TestPlannerSettingsIndexSelection(t *testing.T) {
 	}
 	root := &storage.HashRoot{Binding: storage.HashBinding{Slot: 0, Usage: usage, Class: class, Provider: provider}, Buckets: map[uint64][]storage.HashEntry{hash: {{Key: value, Row: 1, Version: 1, Position: 0}, {Key: value, Row: 2, Version: 2, Position: 1}}}}
 	for _, disabled := range []bool{false, true} {
-		source := &exec.Source{Ref: ref, PlannerCosts: settings.DefaultPlannerCosts(), PlannerRows: 1000, Heap: exec.HeapRows{Committed: []storage.RowVersion{{Row: 1, Version: 1, Values: []sqltype.Value{value}}, {Row: 2, Version: 2, Values: []sqltype.Value{value}}}, HashIndexes: []exec.CapturedHashIndex{{Name: "pm_idx", Definition: &catalog.IndexDefinition{Keys: []catalog.IndexKey{{Attribute: 1}}}, Root: root, Usage: usage}}}}
+		source := &exec.Source{Ref: ref, Planner: exec.SourcePlanner{Costs: settings.DefaultPlannerCosts(), Rows: 1000}, Heap: exec.HeapRows{Committed: []storage.RowVersion{{Row: 1, Version: 1, Values: []sqltype.Value{value}}, {Row: 2, Version: 2, Values: []sqltype.Value{value}}}, HashIndexes: []exec.CapturedHashIndex{{Name: "pm_idx", Definition: &catalog.IndexDefinition{Keys: []catalog.IndexKey{{Attribute: 1}}}, Root: root, Usage: usage}}}}
 		source.View = visibility.NewView(&visibility.Data{Catalog: view})
 		defer source.Close()
 		leaf := &plan.SourceNode{QuerySchema: plan.QuerySchema{{Usage: usage}}, Ref: ref}
@@ -310,7 +310,7 @@ func TestPlannerSettingsGatherSelection(t *testing.T) {
 			for i, row := range rows {
 				committed[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1), Values: row}
 			}
-			source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Heap: exec.HeapRows{Committed: committed}, Host: core.HostOf(scope), PlannerCosts: settings.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
+			source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Heap: exec.HeapRows{Committed: committed}, Host: core.HostOf(scope), Planner: exec.SourcePlanner{Costs: settings.PlannerCosts{Tuple: 1}, Rows: float64(len(rows)), Columns: 1}}
 			var child plan.Node = leaf
 			if sorted {
 				child = ordered
@@ -357,7 +357,7 @@ func TestPlannerSettingsGatherSelection(t *testing.T) {
 		for i, row := range rows {
 			committed[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1), Values: row}
 		}
-		source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Heap: exec.HeapRows{Committed: committed}, Host: core.HostOf(scope), PlannerCosts: settings.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
+		source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Heap: exec.HeapRows{Committed: committed}, Host: core.HostOf(scope), Planner: exec.SourcePlanner{Costs: settings.PlannerCosts{Tuple: 1}, Rows: float64(len(rows)), Columns: 1}}
 		out := append(append(plan.QuerySchema(nil), schema...), catalog.Column{Name: "count", Usage: bigint.Usage()})
 		aggregate := &plan.AggregateNode{QuerySchema: out, Child: leaf, Keys: []expr.Expr{column}, Grouping: []plan.Grouping{{Grouping: grouping}}, Calls: []plan.AggregateCall{{Provider: functions.NewCountProvider(bigint.Usage())}}}
 		project := &plan.ProjectNode{QuerySchema: out, Child: aggregate, Frame: 1, Expressions: []expr.Expr{column, plannerColumn(bigint, 1)}}

@@ -53,7 +53,7 @@ func (c *Context) BindQueryIdentity(source *Source, index int) {
 	if c.Query == nil || !c.Query.IdentityReads {
 		return
 	}
-	c.QueryRawXmax = c.Query.Source.RawXmax
+	c.QueryRawXmax = c.Query.Source.Identity.RawXmax
 	if locks := c.Query.Source.Locks; locks != nil && locks.RawXmax != nil {
 		c.QueryRawXmax = locks.RawXmax
 	}
@@ -111,12 +111,12 @@ func (c *Context) queryOperandSource(local int) (*Source, int, error) {
 // A logical hierarchy source has alternative physical members. Absence is the
 // absence of every member, not the first sibling or the visible tuple's cells.
 func (source *Source) queryMember(occurrences, provenance []int) (int, int, error) {
-	found, physical := false, source.Occurrence
+	found, physical := false, source.Identity.Occurrence
 	for i, occurrence := range occurrences {
-		member := occurrence == source.Occurrence
-		if source.Occurrences != nil {
+		member := occurrence == source.Identity.Occurrence
+		if source.Identity.Occurrences != nil {
 			member = false
-			for _, candidate := range source.Occurrences {
+			for _, candidate := range source.Identity.Occurrences {
 				if occurrence == candidate {
 					member = true
 					break

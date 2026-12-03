@@ -186,8 +186,8 @@ func aggregateCombineConcurrent(t *testing.T, mutate bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fresh.PlannerCosts = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
-		fresh.PlannerRows, fresh.PlannerColumns = 1000, 3
+		fresh.Planner.Costs = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
+		fresh.Planner.Rows, fresh.Planner.Columns = 1000, 3
 		probe.advance = nil
 		rows, _, err := exec.FinalizeSelect(context.Background(), query.Root, fresh, nil, 2)
 		if err != nil {

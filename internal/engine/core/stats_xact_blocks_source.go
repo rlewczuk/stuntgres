@@ -308,7 +308,7 @@ func (e *Engine) captureReadLeaseLocked(scope *StatementScope, source *exec.Sour
 }
 
 func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.Source) {
-	if source == nil || source.RlsDenied || source.View == nil {
+	if source == nil || source.RowSecurity.Denied || source.View == nil {
 		return
 	}
 	if scope.authority == nil {

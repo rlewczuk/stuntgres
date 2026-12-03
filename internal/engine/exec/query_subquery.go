@@ -39,14 +39,14 @@ func EstablishSourcePresence(source *Source, slot int) {
 	if slot == 0 {
 		return
 	}
-	source.PresenceSlots = make([]int, slot)
-	source.PresenceSlots[slot-1] = 1
-	source.PresenceConstant = []bool{true}
-	source.PresenceCount = 1
+	source.Presence.Slots = make([]int, slot)
+	source.Presence.Slots[slot-1] = 1
+	source.Presence.Constant = []bool{true}
+	source.Presence.Count = 1
 }
 
 func (source *Source) PresenceRow(index int) []bool {
-	if index == AbsentQueryIndex || source.PresenceCount == 0 {
+	if index == AbsentQueryIndex || source.Presence.Count == 0 {
 		return nil
 	}
 	if source.Kind == SourceWindow {
@@ -55,11 +55,11 @@ func (source *Source) PresenceRow(index int) []bool {
 		}
 		return source.Input.PresenceRow(index)
 	}
-	if len(source.PresenceConstant) != 0 {
-		return source.PresenceConstant
+	if len(source.Presence.Constant) != 0 {
+		return source.Presence.Constant
 	}
-	start := index * source.PresenceCount
-	return source.presenceFlat[start : start+source.PresenceCount]
+	start := index * source.Presence.Count
+	return source.Presence.flat[start : start+source.Presence.Count]
 }
 
 // Child slots map once into a join's packed flag vector. There are no maps or
@@ -77,9 +77,9 @@ func establishDeferredPresence(source *Source, root plan.Node) {
 	if width == 0 {
 		return
 	}
-	source.PresenceSlots = make([]int, width)
-	markPresenceTopology(root, source.PresenceSlots)
-	source.PresenceCount = packPresenceSlots(source.PresenceSlots)
+	source.Presence.Slots = make([]int, width)
+	markPresenceTopology(root, source.Presence.Slots)
+	source.Presence.Count = packPresenceSlots(source.Presence.Slots)
 }
 
 func markPresenceTopology(root plan.Node, slots []int) int {
@@ -133,39 +133,39 @@ func packPresenceSlots(slots []int) int {
 }
 
 func joinPresence(source, left, right *Source, own int) ([]presenceCopy, []bool) {
-	width := max(len(left.PresenceSlots), len(right.PresenceSlots), own)
+	width := max(len(left.Presence.Slots), len(right.Presence.Slots), own)
 	if width == 0 {
 		return nil, nil
 	}
-	source.PresenceSlots = make([]int, width)
+	source.Presence.Slots = make([]int, width)
 	for i := range width {
 		l, r := 0, 0
-		if i < len(left.PresenceSlots) {
-			l = left.PresenceSlots[i]
+		if i < len(left.Presence.Slots) {
+			l = left.Presence.Slots[i]
 		}
-		if i < len(right.PresenceSlots) {
-			r = right.PresenceSlots[i]
+		if i < len(right.Presence.Slots) {
+			r = right.Presence.Slots[i]
 		}
 		if l != 0 || r != 0 || own == i+1 {
-			source.PresenceSlots[i] = 1
+			source.Presence.Slots[i] = 1
 		}
 	}
-	source.PresenceCount = packPresenceSlots(source.PresenceSlots)
-	moves := make([]presenceCopy, source.PresenceCount)
-	for i, slot := range source.PresenceSlots {
+	source.Presence.Count = packPresenceSlots(source.Presence.Slots)
+	moves := make([]presenceCopy, source.Presence.Count)
+	for i, slot := range source.Presence.Slots {
 		if slot == 0 {
 			continue
 		}
 		move := presenceCopy{left: -1, right: -1, own: own == i+1}
-		if i < len(left.PresenceSlots) {
-			move.left = left.PresenceSlots[i] - 1
+		if i < len(left.Presence.Slots) {
+			move.left = left.Presence.Slots[i] - 1
 		}
-		if i < len(right.PresenceSlots) {
-			move.right = right.PresenceSlots[i] - 1
+		if i < len(right.Presence.Slots) {
+			move.right = right.Presence.Slots[i] - 1
 		}
 		moves[slot-1] = move
 	}
-	return moves, make([]bool, source.PresenceCount)
+	return moves, make([]bool, source.Presence.Count)
 }
 
 func fillJoinPresence(flags []bool, moves []presenceCopy, left, right []bool) {
@@ -175,7 +175,7 @@ func fillJoinPresence(flags []bool, moves []presenceCopy, left, right []bool) {
 }
 
 func (c *Context) setQueryPresence(source *Source, index int) {
-	c.PresenceSlots = source.PresenceSlots
+	c.PresenceSlots = source.Presence.Slots
 	c.Presence = source.PresenceRow(index)
 }
 

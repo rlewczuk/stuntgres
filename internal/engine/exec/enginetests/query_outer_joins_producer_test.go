@@ -138,8 +138,8 @@ func TestQueryOuterJoinsNullRowsAreNotAbsentOccurrences(t *testing.T) {
 	integer, _ := e.CatalogRead().LookupType(sqltype.Int4)
 	boolean, _ := e.CatalogRead().LookupType(sqltype.Bool)
 	schema := plan.QuerySchema{{Usage: integer.Usage()}}
-	left := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 0}
-	right := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 1}
+	left := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Identity: exec.SourceIdentity{Occurrence: 0}}
+	right := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Identity: exec.SourceIdentity{Occurrence: 1}}
 	locks := &exec.LockContext{Leaves: []exec.QueryLockLeaf{{Source: left}, {Source: right}}}
 	inputs := &exec.Source{Sources: []*exec.Source{left, right}, Locks: locks}
 	join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema(nil), schema...), schema...), Kind: parser.JoinFull, Left: &plan.SourceNode{QuerySchema: schema, Occurrence: 0}, Right: &plan.SourceNode{QuerySchema: schema, Occurrence: 1}, LeftWidth: 1, RightWidth: 1, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}
@@ -151,15 +151,15 @@ func TestQueryOuterJoinsNullRowsAreNotAbsentOccurrences(t *testing.T) {
 	if err := stage.Drain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if stage.Count() != 2 || len(stage.Source.Provenance) != 4 || len(stage.Source.Versions) != 4 || len(stage.Source.JoinPairs) != 2 {
+	if stage.Count() != 2 || len(stage.Source.Identity.Provenance) != 4 || len(stage.Source.Identity.Versions) != 4 || len(stage.Source.Join.Pairs) != 2 {
 		t.Fatal(stage.Source)
 	}
 	for i, pair := range []exec.QueryPair{{Left: 0, Right: -1}, {Left: -1, Right: 0}} {
-		if stage.Source.JoinPairs[i] != pair || stage.Source.Provenance[2*i] != pair.Left || stage.Source.Provenance[2*i+1] != pair.Right {
-			t.Fatal(stage.Source.Provenance, stage.Source.JoinPairs)
+		if stage.Source.Join.Pairs[i] != pair || stage.Source.Identity.Provenance[2*i] != pair.Left || stage.Source.Identity.Provenance[2*i+1] != pair.Right {
+			t.Fatal(stage.Source.Identity.Provenance, stage.Source.Join.Pairs)
 		}
 		for side, index := range []int{pair.Left, pair.Right} {
-			version := stage.Source.Versions[2*i+side]
+			version := stage.Source.Identity.Versions[2*i+side]
 			if (version.Values == nil) != (index == exec.AbsentQueryIndex) {
 				t.Fatal("real NULL cells confused with absent version", i, side, version)
 			}

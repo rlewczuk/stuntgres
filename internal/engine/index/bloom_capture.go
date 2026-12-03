@@ -60,8 +60,8 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 		source.View == nil ||
 		source.Inheritance.Segments != nil ||
 		len(source.Heap.Own) != 0 ||
-		source.RLS != nil ||
-		source.RlsDenied {
+		source.RowSecurity.Program != nil ||
+		source.RowSecurity.Denied {
 		return nil
 	}
 	data := source.View.Data()

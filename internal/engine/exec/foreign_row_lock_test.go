@@ -453,7 +453,10 @@ func TestForeignRowMarkNeverUsesLocalAuthority(t *testing.T) {
 	if present, err := out.Produce(ctx, &out); err != nil || !present || p.refetches != 1 || p.seen.Transaction != tx {
 		t.Fatal("foreign arbitration did not retain provider authority", present, p.refetches, err)
 	}
-	absent := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, Occurrences: []int{0}, Provenance: []int{AbsentQueryIndex}, Host: source.Host}
+	absent := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, Identity: SourceIdentity{
+		Occurrences: []int{0},
+		Provenance:  []int{AbsentQueryIndex},
+	}, Host: source.Host}
 	child = Stage{Source: absent, Selection: []int{0}, Pending: []queryPendingMark{{Occurrences: []int{0}, Mark: mark}}}
 	out, err = ArbitrateViewQuery(ctx, state, &plan.SourceNode{}, child)
 	if err != nil {

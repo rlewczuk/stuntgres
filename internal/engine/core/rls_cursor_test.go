@@ -126,7 +126,7 @@ func TestRLSCursorPublication(t *testing.T) {
 	if nested == nil {
 		t.Fatal("missing admitted nested source")
 	}
-	source := &exec.Source{RLS: program, Authority: core.ScopeAuthority(scope)}
+	source := &exec.Source{RowSecurity: exec.SourceRowSecurity{Program: program}, Authority: core.ScopeAuthority(scope)}
 	previous := op.Ctx
 	cancelled, cancel := context.WithCancel(previous)
 	cancel()
@@ -171,7 +171,7 @@ func TestRLSEagerDetach(t *testing.T) {
 	if !ok || rows.Source == nil {
 		t.Fatal("unexpected eager row representation")
 	}
-	if rows.Source.RLS != nil || rows.Source.Authority != nil || rows.Source.Host != nil {
+	if rows.Source.RowSecurity.Program != nil || rows.Source.Authority != nil || rows.Source.Host != nil {
 		t.Fatal("eager data retained borrowed admission")
 	}
 	if len(core.ScopeRLSPrograms(scope)) != 1 {
@@ -218,14 +218,14 @@ func TestRLSCursorSourceAuthority(t *testing.T) {
 	root := &exec.Source{Kind: exec.SourceLayout, Host: opening, Input: fallback, Nested: exec.NestedQuery{Inputs: nested}}
 	root.Sources = []*exec.Source{root, joined}
 	root.Inheritance.Segments = []exec.InheritanceQuerySegment{{Prefix: prefix}}
-	root.JoinLeft, root.JoinRight = joined, fallback
+	root.Join.Left, root.Join.Right = joined, fallback
 	child := &exec.State{Source: nested, Input: input, Output: output, Invocation: borrowed, Outer: borrowed}
 	closes := 0
 	stage := &exec.Stage{Source: stageSource, Evaluation: exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: opening, Input: input, Output: output}, EvalFrame: exec.EvalFrame{Query: child, Outer: borrowed}}, Finish: func() error { closes++; return nil }}
 	root.Nested.Stage = stage
 	root.Lineage = &exec.QueryLockLineage{Stage: stageSource, Inputs: nested}
 	program := core.NewRowSecurityProgram(core.RowSecurityProgramFields{RLSProgram: exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Evaluation: exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: opening, Input: input, Output: output}}, State: exec.State{Source: root, Input: input, Output: output, Invocation: borrowed}}}}}}})
-	root.RLS = &program.RLSProgram // Borrowed edge is not a second ownership traversal.
+	root.RowSecurity.Program = &program.RLSProgram // Borrowed edge is not a second ownership traversal.
 	core.SetScopeRLSPrograms(scope, []*core.RowSecurityProgram{program})
 	producer := core.NewCursor(core.CursorFields{Authority: &exec.Authority{}})
 	defer core.CursorDispose(producer, context.Background())

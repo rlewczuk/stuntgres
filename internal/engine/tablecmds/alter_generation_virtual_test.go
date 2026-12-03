@@ -55,7 +55,7 @@ func TestAlterGeneratedExpressionCapturedVirtual(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		source.Occurrence = 0
+		source.Identity.Occurrence = 0
 		if err := scope.Finish(nil); err != nil {
 			source.Close()
 			t.Fatal(err)
@@ -76,7 +76,9 @@ func TestAlterGeneratedExpressionCapturedVirtual(t *testing.T) {
 	defer current.Close()
 	// The persisted view exposes its original two slots even though the current
 	// recipe needs the third physical input. Its captured raw source owns that input.
-	bridge := &exec.Source{Kind: exec.SourceLayout, Input: current, Layout: []int{0, 1}, Scratch: make([]sqltype.Value, 2), Occurrence: 0}
+	bridge := &exec.Source{Kind: exec.SourceLayout, Input: current, Layout: []int{0, 1}, Scratch: make([]sqltype.Value, 2), Identity: exec.SourceIdentity{
+		Occurrence: 0,
+	}}
 	evaluate := func(source *exec.Source, want int64, latest [][]sqltype.Value) {
 		t.Helper()
 		state := &exec.State{Source: source, IdentityReads: true}

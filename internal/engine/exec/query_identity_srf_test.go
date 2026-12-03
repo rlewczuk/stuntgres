@@ -56,7 +56,9 @@ func queryIdentityView(root *plan.ProjectNode, inputs *Source, locks *LockContex
 			Inputs: inputs,
 		},
 		Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{
-			Kind: SourceMaterialized, Occurrences: QueryTreeOccurrences(root, inputs, nil),
+			Kind: SourceMaterialized, Identity: SourceIdentity{
+				Occurrences: QueryTreeOccurrences(root, inputs, nil),
+			},
 		}},
 	}
 }
@@ -150,8 +152,8 @@ func TestQueryIdentityStoredFunctionLineage(t *testing.T) {
 	if got := AppendQueryOccurrences(nil, stage.Source); !reflect.DeepEqual(got, []int{0, 1, 2}) {
 		t.Fatal("nested manifest changed", got)
 	}
-	if !reflect.DeepEqual(AppendQueryOccurrences(nil, view), []int{2}) || len(stage.Source.Provenance) != 9 || len(stage.Source.Versions) != 0 || locks.RowMarked() {
-		t.Fatal("identity-only capture became rowmark authority or lost lineage", stage.Source.Provenance, stage.Source.Versions)
+	if !reflect.DeepEqual(AppendQueryOccurrences(nil, view), []int{2}) || len(stage.Source.Identity.Provenance) != 9 || len(stage.Source.Identity.Versions) != 0 || locks.RowMarked() {
+		t.Fatal("identity-only capture became rowmark authority or lost lineage", stage.Source.Identity.Provenance, stage.Source.Identity.Versions)
 	}
 	if QueryHasIdentityReads(scalarRoot) || QueryHasIdentityReads(storedFunctionRoot) {
 		t.Fatal("fixture introduced inner identity expressions instead of inherited demand")
@@ -241,10 +243,10 @@ func TestQueryIdentitySetProjectAdapters(t *testing.T) {
 			if got := AppendQueryOccurrences(nil, stage.Source); !reflect.DeepEqual(got, wantOccurrences) {
 				t.Fatal("SRF copied adapter fields instead of resolved occurrences", got, wantOccurrences)
 			}
-			if len(stage.Source.Versions) != 0 || stage.Source.VersionValid != nil || stage.Source.JoinPairs != nil || stage.Source.JoinLeft != nil || stage.Source.JoinRight != nil {
+			if len(stage.Source.Identity.Versions) != 0 || stage.Source.Identity.VersionValid != nil || stage.Source.Join.Pairs != nil || stage.Source.Join.Left != nil || stage.Source.Join.Right != nil {
 				t.Fatal("identity-only expansion allocated rowmark recheck caches")
 			}
-			if !state.IdentityReads && len(stage.Source.Provenance) != 0 {
+			if !state.IdentityReads && len(stage.Source.Identity.Provenance) != 0 {
 				t.Fatal("unlocked or locator-only expansion acquired physical lineage")
 			}
 		})

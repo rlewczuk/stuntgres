@@ -185,7 +185,7 @@ func TestBtreeGiSTScalarCandidates(t *testing.T) {
 		} {
 			q, source, end := bloomCapture(t, e, sql)
 			exec.AdmitScan(q.Root, source)
-			if source.ScanDecision.Method == plan.BtreeGiSTCandidates {
+			if source.Planner.ScanDecision.Method == plan.BtreeGiSTCandidates {
 				t.Fatal("unsafe query shape admitted", sql)
 			}
 			end()
@@ -202,7 +202,7 @@ func TestBtreeGiSTScalarCandidates(t *testing.T) {
 		defer end()
 		stage := hashFilterStage(t, q, source, nil)
 		defer stage.Close()
-		if stage.HashCandidates != nil || source.ScanDecision.Method != plan.FullScan {
+		if stage.HashCandidates != nil || source.Planner.ScanDecision.Method != plan.FullScan {
 			t.Fatal("indexscan setting did not disable GiST membership")
 		}
 		assertBtreeGiSTFilterRows(t, &stage, []int64{2, 3})
@@ -302,7 +302,7 @@ func testBtreeGiSTEagerAndPortal(t *testing.T) {
 		before := statDatabaseRuntimeFact(e)
 		result := enginetest.PlannerCostCommand(t, s, query)
 		rows := result.Rows.(*exec.FinalRows)
-		if rows.Source == nil || rows.Source.ScanDecision.Method != method {
+		if rows.Source == nil || rows.Source.Planner.ScanDecision.Method != method {
 			t.Fatal("eager projection did not retain heap data for the admitted scan", rows.Source)
 		}
 		if rows.Source.BtreeGiSTIndexes != nil || !reflect.ValueOf(rows.Source).Elem().FieldByName("btreeGiSTFilter").IsNil() {
@@ -357,7 +357,7 @@ func testBtreeGiSTEagerAndPortal(t *testing.T) {
 		portal, command := pgssCounterPortal(t, e, s, matching)
 		producer := core.PortalProducer(portal)
 		source := producer.Source
-		if source == nil || source.ScanDecision.Method != plan.BtreeGiSTCandidates || len(source.BtreeGiSTIndexes) != 1 {
+		if source == nil || source.Planner.ScanDecision.Method != plan.BtreeGiSTCandidates || len(source.BtreeGiSTIndexes) != 1 {
 			t.Fatal("portal did not retain its admitted GiST source")
 		}
 		capture := &source.BtreeGiSTIndexes[0]
@@ -440,8 +440,8 @@ func testBtreeGiSTMemberAvailability(t *testing.T, e *core.Engine, indexAddress 
 			if tc.candidate {
 				assertBtreeGiSTCandidates(t, &stage, source, root, tc.want)
 			} else {
-				if source.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
-					t.Fatal("admitted a missing search strategy", source.ScanDecision)
+				if source.Planner.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
+					t.Fatal("admitted a missing search strategy", source.Planner.ScanDecision)
 				}
 				assertBtreeGiSTFilterRows(t, &stage, tc.want)
 			}
@@ -467,8 +467,12 @@ func assertBtreeGiSTExplain(t *testing.T, s *session.Session, query string) {
 func assertBtreeGiSTCandidates(t *testing.T, stage *exec.Stage, source *exec.Source, root *storage.IndexRoot, want []int64) {
 	t.Helper()
 	selection := stage.HashCandidates
-	if source.ScanDecision.Method != plan.BtreeGiSTCandidates || selection == nil || selection.GiST != root || selection.Root != nil || selection.Bloom != nil {
-		t.Fatal("actual filter did not open from exact GiST membership", source.ScanDecision, selection)
+	if source.Planner.ScanDecision.Method != plan.BtreeGiSTCandidates ||
+		selection == nil ||
+		selection.GiST != root ||
+		selection.Root != nil ||
+		selection.Bloom != nil {
+		t.Fatal("actual filter did not open from exact GiST membership", source.Planner.ScanDecision, selection)
 	}
 	var got []int64
 	for _, ordinal := range selection.Occurrences {

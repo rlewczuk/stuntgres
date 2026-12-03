@@ -332,14 +332,14 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 			logical = logical.Input
 		}
 		var mapped []sqltype.Value
-		if logical.Inheritance.Segments != nil && logical.Occurrences != nil {
+		if logical.Inheritance.Segments != nil && logical.Identity.Occurrences != nil {
 			// The bound window already carries this candidate's effective
 			// logical tuple. Only EPQ substitutes a physical replacement.
 			mapped = local.Row
 			if row.QueryCurrentRows != nil {
-				current := row.QueryCurrentRows[source.Occurrence]
-				for i, occurrence := range logical.Occurrences {
-					if occurrence == source.Occurrence {
+				current := row.QueryCurrentRows[source.Identity.Occurrence]
+				for i, occurrence := range logical.Identity.Occurrences {
+					if occurrence == source.Identity.Occurrence {
 						mapped = logical.Inheritance.Segments[i].MapValues(current)
 						break
 					}
@@ -350,10 +350,10 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 		if source.View != nil && e.Origin.Address.SubID != 0 {
 			current := mapped
 			if row.QueryCurrentRows != nil && mapped == nil {
-				if source.Occurrence < 0 || source.Occurrence >= len(row.QueryCurrentRows) || row.QueryCurrentRows[source.Occurrence] == nil {
+				if source.Identity.Occurrence < 0 || source.Identity.Occurrence >= len(row.QueryCurrentRows) || row.QueryCurrentRows[source.Identity.Occurrence] == nil {
 					return sqltype.Value{}, fmt.Errorf("stuntgres: missing virtual recheck occurrence")
 				}
-				current = row.QueryCurrentRows[source.Occurrence]
+				current = row.QueryCurrentRows[source.Identity.Occurrence]
 			}
 			recipe, local.Row, err = local.ColumnCapturedGeneration(e, source, index, current)
 			if err != nil {

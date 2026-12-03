@@ -73,7 +73,7 @@ func installHierarchyPolicy(f *hierarchyFixture, calls *int) {
 			break
 		}
 	}
-	f.source.RLS = &RLSProgram{Groups: []RLSRuntimeGroup{{Permissive: []RLSRuntimeClause{{Expression: hierarchyPolicy{Info: expr.Info{Usage: boolean.Usage()}, calls: calls}}}}}}
+	f.source.RowSecurity.Program = &RLSProgram{Groups: []RLSRuntimeGroup{{Permissive: []RLSRuntimeClause{{Expression: hierarchyPolicy{Info: expr.Info{Usage: boolean.Usage()}, calls: calls}}}}}}
 }
 
 type hierarchyScan struct {
@@ -240,7 +240,7 @@ func TestForeignHierarchyLineage(t *testing.T) {
 			installHierarchyPolicy(f, &policyCalls)
 			if locks != nil {
 				if len(locks.Leaves) != 2 || !reflect.DeepEqual(AppendQueryOccurrences(nil, f.source), []int{0, 1}) {
-					t.Fatal("capture did not expand physical manifest before opening", locks, f.source.Occurrences)
+					t.Fatal("capture did not expand physical manifest before opening", locks, f.source.Identity.Occurrences)
 				}
 				for i, segment := range f.source.Inheritance.Segments {
 					entry := locks.Leaves[i]
@@ -295,7 +295,7 @@ func TestForeignHierarchyLineage(t *testing.T) {
 			if policyCalls != 3 {
 				t.Fatal("logical RLS not applied once per emitted row", policyCalls)
 			}
-			if mode != "marked" && (len(f.source.Versions) != 0 || f.source.VersionValid != nil) {
+			if mode != "marked" && (len(f.source.Identity.Versions) != 0 || f.source.Identity.VersionValid != nil) {
 				t.Fatal("unneeded version cache")
 			}
 			if mode == "marked" {
@@ -344,7 +344,7 @@ func TestForeignHierarchyLineage(t *testing.T) {
 			if present, err := stage.Next(context.Background(), row); err != nil || present {
 				t.Fatal("projected hierarchy multiplicity", present, err)
 			}
-			if identityOnly && (len(f.host.acquired) != 0 || len(f.source.Versions) != 0 || len(f.foreign.Foreign.captured) != 0) {
+			if identityOnly && (len(f.host.acquired) != 0 || len(f.source.Identity.Versions) != 0 || len(f.foreign.Foreign.captured) != 0) {
 				t.Fatal("identity-only projection requested row locking")
 			}
 		})
@@ -367,8 +367,8 @@ func TestForeignHierarchyRewindOwnership(t *testing.T) {
 	index := hierarchyNext(t, &stage)
 	old := f.foreign.Foreign.captured[0].request
 	identity := f.foreign.Foreign.captured[0].identity
-	version := f.source.Versions[index*2+1]
-	manifest := &f.source.Occurrences[0]
+	version := f.source.Identity.Versions[index*2+1]
+	manifest := &f.source.Identity.Occurrences[0]
 	pin := f.local.View.Data()
 	parameter[0], f.provider.scan.identity[0] = 'X', 'X'
 	f.provider.begin.Parameters.Values[0].([]byte)[1] = 'X'
@@ -376,10 +376,10 @@ func TestForeignHierarchyRewindOwnership(t *testing.T) {
 	if changed, err := stage.Rewind(context.Background()); err != nil || !changed {
 		t.Fatal(changed, err)
 	}
-	if f.source.Flat.Count != 0 || len(f.source.Flat.Values) != 0 || len(f.source.Provenance) != 0 || len(f.source.Versions) != 0 || f.source.VersionValid != nil || len(f.source.PhysicalRefs) != 0 || len(stage.Selection) != 0 || stage.Done {
+	if f.source.Flat.Count != 0 || len(f.source.Flat.Values) != 0 || len(f.source.Identity.Provenance) != 0 || len(f.source.Identity.Versions) != 0 || f.source.Identity.VersionValid != nil || len(f.source.Identity.PhysicalRefs) != 0 || len(stage.Selection) != 0 || stage.Done {
 		t.Fatal("output generations reset out of step")
 	}
-	if manifest != &f.source.Occurrences[0] || pin != f.local.View.Data() || f.foreign.Foreign.Executions[0].active {
+	if manifest != &f.source.Identity.Occurrences[0] || pin != f.local.View.Data() || f.foreign.Foreign.Executions[0].active {
 		t.Fatal("rewind destroyed manifest/pin or kept borrowed stage active")
 	}
 	hierarchyNext(t, &stage)
@@ -478,7 +478,7 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		// EPQ supplies physical tuples while the expression still belongs to
 		// the logical parent. Use the actual effective candidate version.
 		evaluation.QueryCurrentRows = make([][]sqltype.Value, 2)
-		evaluation.QueryCurrentRows[physical.Occurrence] = CursorOccurrenceVersion(f.source, index, physical.Occurrence, f.source.Locks).Values
+		evaluation.QueryCurrentRows[physical.Identity.Occurrence] = CursorOccurrenceVersion(f.source, index, physical.Identity.Occurrence, f.source.Locks).Values
 		generated, err = evaluation.EvalColumn(virtual)
 		if err != nil || hierarchyInteger(t, generated) != 70 {
 			t.Fatal("virtual EPQ used child layout or absent sibling", generated, err)
@@ -504,7 +504,7 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		}
 		if i > 0 {
 			captured := &f.foreign.Foreign.captured[visible]
-			if f.provider.seen.Transaction != captured.request.Transaction || f.provider.seen.Transaction != f.host.tx || !reflect.DeepEqual(f.provider.identity, captured.identity) || &captured.latest[0] != &f.source.Versions[index*2+1].Values[0] {
+			if f.provider.seen.Transaction != captured.request.Transaction || f.provider.seen.Transaction != f.host.tx || !reflect.DeepEqual(f.provider.identity, captured.identity) || &captured.latest[0] != &f.source.Identity.Versions[index*2+1].Values[0] {
 				t.Fatal("recheck reconstructed foreign authority or lost effective backing")
 			}
 		}
@@ -531,7 +531,7 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		t.Fatal("retained candidate aliases mapping scratch")
 	}
 	evaluation := f.state.Evaluation(context.Background())
-	evaluation.QueryOccurrences, evaluation.QueryProvenance = f.source.Occurrences, []int{-1, -1}
+	evaluation.QueryOccurrences, evaluation.QueryProvenance = f.source.Identity.Occurrences, []int{-1, -1}
 	if absent, err := evaluation.queryOperandAbsent(0); err != nil || !absent {
 		t.Fatal("NULL extension inferred from visible cells", absent, err)
 	}

@@ -271,9 +271,9 @@ func (s *State) Evaluation(ctx context.Context) Context {
 	if s.Source != nil && s.Source.View != nil {
 		evaluation.Catalog = s.Source.View.Catalog()
 	}
-	if s.Source != nil && (s.Source.RoutineRecipe != nil || s.Source.RoutineChecks != nil) {
+	if s.Source != nil && (s.Source.Manifest.Recipe != nil || s.Source.Manifest.Checks != nil) {
 		evaluation.RoutineRecipe = true
-		evaluation.RoutineChecks, evaluation.RoutineConsumer = s.Source.RoutineChecks, s.Source.RoutineRecipe
+		evaluation.RoutineChecks, evaluation.RoutineConsumer = s.Source.Manifest.Checks, s.Source.Manifest.Recipe
 	}
 	evaluation.routineSourceError = sourceErr
 	if evaluation.routineSourceError == nil {

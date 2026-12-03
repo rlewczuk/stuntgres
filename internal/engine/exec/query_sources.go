@@ -30,7 +30,7 @@ func SelectQuerySource(
 		source.Close()
 		return nil, err
 	}
-	if source.RlsDenied {
+	if source.RowSecurity.Denied {
 		return source, ctx.Err()
 	}
 	if len(source.Heap.Repaired) != 0 {
@@ -272,8 +272,8 @@ func (row QueryPhysicalRow) Values(version storage.RowVersion) []sqltype.Value {
 }
 
 func (s *Source) PhysicalRef(index int) ids.ObjectRef {
-	if s.PhysicalRefs != nil {
-		return s.PhysicalRefs[index]
+	if s.Identity.PhysicalRefs != nil {
+		return s.Identity.PhysicalRefs[index]
 	}
 	if s.Inheritance.Segments != nil {
 		segment, _ := s.inheritanceSegment(index)
@@ -400,14 +400,14 @@ func queryCandidateFilter(root plan.Node, allowLimit bool) *plan.FilterNode {
 
 func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, source *Source) (*candidateSelection, error) {
 	state.CapturePlannerAdmission()
-	if state.Methods.NoIndexScan || state.HashFilter != n || source == nil || source.ScanDecision.Method != plan.HashCandidates {
+	if state.Methods.NoIndexScan || state.HashFilter != n || source == nil || source.Planner.ScanDecision.Method != plan.HashCandidates {
 		return nil, nil
 	}
 	if _, ok := n.Child.(*plan.SourceNode); !ok {
 		return nil, nil
 	}
 	if source == nil ||
-		source.RLS != nil ||
+		source.RowSecurity.Program != nil ||
 		len(source.Heap.HashIndexes) == 0 ||
 		source.Count() == 0 ||
 		source.Input != nil ||
@@ -431,7 +431,7 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 			!capture.Root.Binding.Provider.OrdinaryEquality() {
 			continue
 		}
-		if source.ScanDecision.Method != plan.HashCandidates || source.ScanDecision.Index != capture.Address {
+		if source.Planner.ScanDecision.Method != plan.HashCandidates || source.Planner.ScanDecision.Index != capture.Address {
 			continue
 		}
 		value, err := probe.Eval(&evaluation)
@@ -517,7 +517,7 @@ func SelectQuerySources(ctx context.Context, source *Source) error {
 		if source.Inheritance.Segments != nil {
 			return source.selectInheritancePrefixes(ctx)
 		}
-		if source.View == nil || source.RlsDenied {
+		if source.View == nil || source.RowSecurity.Denied {
 			return ctx.Err()
 		}
 		data := source.View.Data()

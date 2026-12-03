@@ -26,7 +26,7 @@ func CaptureDeniedQuerySource(view *visibility.View, ref ids.ObjectRef) (*exec.S
 		pin.Release()
 		return nil, fmt.Errorf("stuntgres: invalid visibility target")
 	}
-	return &exec.Source{View: pin, Ref: ref, RlsDenied: true}, nil
+	return &exec.Source{View: pin, Ref: ref, RowSecurity: exec.SourceRowSecurity{Denied: true}}, nil
 }
 
 // RowSecurityLayers collects the owner and security_invoker flag of each

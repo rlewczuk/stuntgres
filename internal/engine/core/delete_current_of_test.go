@@ -51,10 +51,14 @@ func TestDeleteCurrentOfIdentity(t *testing.T) {
 func TestDeleteCurrentOfOccurrenceVersions(t *testing.T) {
 	old := storage.RowVersion{Row: 3, Version: 4}
 	effective := storage.RowVersion{Row: 3, Version: 9}
-	leaf := &exec.Source{Occurrence: 2, Heap: exec.HeapRows{Committed: []storage.RowVersion{old}}}
+	leaf := &exec.Source{Identity: exec.SourceIdentity{Occurrence: 2}, Heap: exec.HeapRows{Committed: []storage.RowVersion{old}}}
 	locks := &exec.LockContext{Leaves: make([]exec.QueryLockLeaf, 3)}
 	locks.Leaves[2].Source = leaf
-	materialized := &exec.Source{Kind: exec.SourceMaterialized, Occurrences: []int{1, 2}, Provenance: []int{-1, 0}, Versions: []storage.RowVersion{{}, effective}}
+	materialized := &exec.Source{Kind: exec.SourceMaterialized, Identity: exec.SourceIdentity{
+		Occurrences: []int{1, 2},
+		Provenance:  []int{-1, 0},
+		Versions:    []storage.RowVersion{{}, effective},
+	}}
 	if got := exec.CursorOccurrenceVersion(materialized, 0, 2, locks); got.Row != effective.Row || got.Version != effective.Version {
 		t.Fatal("effective rowmark version lost", got)
 	}
@@ -62,7 +66,7 @@ func TestDeleteCurrentOfOccurrenceVersions(t *testing.T) {
 	if got := exec.CursorOccurrenceVersion(bridge, 0, 2, locks); got.Version != effective.Version {
 		t.Fatal("lineage version lost", got)
 	}
-	materialized.VersionValid = []bool{false}
+	materialized.Identity.VersionValid = []bool{false}
 	if got := exec.CursorOccurrenceVersion(bridge, 0, 2, locks); got.Version != old.Version {
 		t.Fatal("sparse cache did not use physical provenance", got)
 	}
@@ -83,7 +87,7 @@ func TestDeleteCurrentOfEligibility(t *testing.T) {
 		t.Fatal("transparent derived query loses physical scan")
 	}
 	cursorUnitBatch(t, s, "FETCH FORWARD 1 FROM c", [][]driver.Value{{int64(1)}})
-	if got := exec.CursorOccurrenceVersion(c.CurrentSource, c.CurrentIndex, scan.Occurrence, core.CursorLocks(c)); got.Row == 0 {
+	if got := exec.CursorOccurrenceVersion(c.CurrentSource, c.CurrentIndex, scan.Identity.Occurrence, core.CursorLocks(c)); got.Row == 0 {
 		t.Fatal("unlocked derived lineage lost identity")
 	}
 	for _, node := range []plan.Node{&plan.SortNode{Child: core.CursorRoot(c)}, &plan.AggregateNode{Child: core.CursorRoot(c)}, &plan.JoinNode{}, &plan.SetNode{}, &plan.DistinctNode{}, &plan.SingletonNode{}} {
@@ -263,13 +267,13 @@ func TestDeleteCurrentOfJoinIdentityRetention(t *testing.T) {
 					t.Fatal("bounded FETCH did not retain the actual two-row join frontier")
 				}
 				if tc.marked {
-					if len(source.Occurrences) != 2 || len(source.Provenance) != 4 || len(source.Versions) != 4 ||
-						len(source.JoinPairs) != 2 || source.JoinLeft == nil || source.JoinRight == nil {
+					if len(source.Identity.Occurrences) != 2 || len(source.Identity.Provenance) != 4 || len(source.Identity.Versions) != 4 ||
+						len(source.Join.Pairs) != 2 || source.Join.Left == nil || source.Join.Right == nil {
 						t.Fatal("actual rowmarks lost effective-version/recheck provenance")
 					}
 				} else {
-					if source.Occurrences != nil || source.Provenance != nil || source.Versions != nil ||
-						source.VersionValid != nil || source.JoinPairs != nil || source.JoinLeft != nil || source.JoinRight != nil {
+					if source.Identity.Occurrences != nil || source.Identity.Provenance != nil || source.Identity.Versions != nil ||
+						source.Identity.VersionValid != nil || source.Join.Pairs != nil || source.Join.Left != nil || source.Join.Right != nil {
 						t.Fatal("identity-only cursor allocated ineligible join caches")
 					}
 					cursorUnitBatch(t, s, "FETCH ALL FROM c", [][]driver.Value{{int64(3)}})
@@ -293,7 +297,7 @@ func TestDeleteCurrentOfJoinIdentityRetention(t *testing.T) {
 				if scan == nil {
 					t.Fatal("identity-only transparent scan lost eligibility")
 				}
-				occurrence = scan.Occurrence
+				occurrence = scan.Identity.Occurrence
 			}
 			if occurrence < 0 {
 				t.Fatal("physical target occurrence missing")

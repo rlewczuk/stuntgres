@@ -139,7 +139,9 @@ func (e *Engine) openViewSourceAndUnlock(scope *StatementScope, in openRelationS
 	borrowQueryAuthority(bridge, scope)
 	if in.Locks != nil {
 		occurrences := exec.QueryTreeOccurrences(root, source, nil)
-		bridge.Lineage = &exec.QueryLockLineage{Root: root, Inputs: source, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
+		bridge.Lineage = &exec.QueryLockLineage{Root: root, Inputs: source, Stage: &exec.Source{Kind: exec.SourceMaterialized, Identity: exec.SourceIdentity{
+			Occurrences: occurrences,
+		}}}
 	}
 	return bridge, nil
 }

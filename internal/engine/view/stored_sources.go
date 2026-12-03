@@ -11,7 +11,7 @@ import (
 // source of definition, in order. A source whose frozen attributes differ from
 // its relation's live attributes reads through a bridge that maps each frozen
 // slot to its live position (or -1); a leaf whose stored reference differs
-// from its occurrence keeps the stored one as StoredRef. Bundle ownership is
+// from its occurrence keeps the stored one as Manifest.Ref. Bundle ownership is
 // detached while occurrences are replaced; the returned head owns every input
 // and each bridge's private scratch.
 //
@@ -48,19 +48,21 @@ func FreezeStoredSources(source *exec.Source, definition *stored.View, leaves []
 				}
 			}
 			child = &exec.Source{
-				Kind:       exec.SourceLayout,
-				Ref:        leaves[i].Ref,
-				Input:      child,
-				Layout:     layout,
-				Scratch:    make([]sqltype.Value, len(layout)),
-				Authority:  auth,
-				Locks:      child.Locks,
-				Occurrence: child.Occurrence,
+				Kind:      exec.SourceLayout,
+				Ref:       leaves[i].Ref,
+				Input:     child,
+				Layout:    layout,
+				Scratch:   make([]sqltype.Value, len(layout)),
+				Authority: auth,
+				Locks:     child.Locks,
+				Identity: exec.SourceIdentity{
+					Occurrence: child.Identity.Occurrence,
+				},
 			}
 			borrowAuthority(child, auth, host)
 		}
 		if leaf.Ref != leaves[i].Ref {
-			child.StoredRef = leaf.Ref
+			child.Manifest.Ref = leaf.Ref
 		}
 		if sources != nil {
 			sources[i] = child

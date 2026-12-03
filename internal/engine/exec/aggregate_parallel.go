@@ -386,7 +386,7 @@ func runAggregatePartition(ctx context.Context, in runAggregatePartitionInput) (
 	}
 	defer worker.Close()
 	worker.Heap.ReadLease = in.ReadLease
-	defer func() { *facts = worker.databaseStatistics }()
+	defer func() { *facts = worker.stats.database }()
 	var groups []QueryGroup
 	state := &State{
 		Methods:            in.Methods,

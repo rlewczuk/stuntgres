@@ -143,7 +143,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			if projected != nil {
 				projected = append(projected, versions)
 			}
-			capture := state.Source.RawXmax
+			capture := state.Source.Identity.RawXmax
 			if locks := state.Source.Locks; locks != nil && locks.RawXmax != nil {
 				capture = locks.RawXmax
 			}
@@ -154,8 +154,8 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 				raw = append(raw, capture)
 			}
 		}
-		if stage, ok := cursor.(*exec.Stage); ok && stage.Source.PresenceCount != 0 {
-			presenceSlots, presenceCount = stage.Source.PresenceSlots, stage.Source.PresenceCount
+		if stage, ok := cursor.(*exec.Stage); ok && stage.Source.Presence.Count != 0 {
+			presenceSlots, presenceCount = stage.Source.Presence.Slots, stage.Source.Presence.Count
 			presence = append(presence, stage.Source.PresenceRow(stage.Index(stage.Position-1))...)
 		}
 		sourceCount++
@@ -168,8 +168,8 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 	}
 	frame := make([]sqltype.Value, len(b.Relation.Columns)+width)
 	evaluation := state.Evaluation(ctx)
-	evaluation.PhysicalRawXmax = target.RawXmax
-	evaluation.QueryRawXmax = state.Source.RawXmax
+	evaluation.PhysicalRawXmax = target.Identity.RawXmax
+	evaluation.QueryRawXmax = state.Source.Identity.RawXmax
 	evaluation.Row = frame
 	evaluation.PresenceSlots = presenceSlots
 	evaluation.QueryOccurrences = occurrences
@@ -289,7 +289,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 	}
 	result.producer = mergeProducer{
 		owner: result, binding: b, catalog: in.Catalog, schema: in.Schema,
-		targetRaw: target.RawXmax, state: state, pairs: pairs,
+		targetRaw: target.Identity.RawXmax, state: state, pairs: pairs,
 		projected: projected, raw: raw,
 		sources: sources, nullSource: nullSource, frame: frame, width: width,
 		occurrences: occurrences, provenance: provenance, presenceSlots: presenceSlots,

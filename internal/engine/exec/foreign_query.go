@@ -221,16 +221,16 @@ func tryOpenForeignQuery(ctx context.Context, state *State, node plan.Node) (Sta
 		Host:      state.Source.Host,
 	}
 	for _, slot := range request.Stage.Slots {
-		if slot.Presence > len(source.PresenceSlots) {
-			source.PresenceSlots = append(source.PresenceSlots, make([]int, slot.Presence-len(source.PresenceSlots))...)
+		if slot.Presence > len(source.Presence.Slots) {
+			source.Presence.Slots = append(source.Presence.Slots, make([]int, slot.Presence-len(source.Presence.Slots))...)
 		}
 	}
 	for _, slot := range request.Stage.Slots {
 		if slot.Presence != 0 {
-			source.PresenceSlots[slot.Presence-1] = 1
+			source.Presence.Slots[slot.Presence-1] = 1
 		}
 	}
-	source.PresenceCount = packPresenceSlots(source.PresenceSlots)
+	source.Presence.Count = packPresenceSlots(source.Presence.Slots)
 	out, err := openForeignStage(ctx, state, source, nil, node.Schema())
 	return out, true, err
 }

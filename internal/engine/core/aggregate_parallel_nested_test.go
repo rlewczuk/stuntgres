@@ -20,15 +20,15 @@ func aggregateParallelNestedAdmission(t *testing.T) {
 	for _, phase := range []string{"serial", "leader", "worker"} {
 		t.Run(phase, func(t *testing.T) {
 			_, query, source, _, probe := aggregateCombineParallelFixture(t)
-			source.PlannerCosts = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
-			source.PlannerRows, source.PlannerColumns = 1000, 3
+			source.Planner.Costs = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
+			source.Planner.Rows, source.Planner.Columns = 1000, 3
 			fresh, err := exec.CaptureSource(context.Background(), source.View, source.Ref)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer fresh.Close()
-			fresh.PlannerCosts, fresh.PlannerRows, fresh.PlannerColumns = source.PlannerCosts, source.PlannerRows, source.PlannerColumns
-			if _, ok := exec.ParallelAggregatePlan(query.Root, source); !ok || exec.QueryParallelWorkers(2, source.Count()) != 2 || !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, 2) {
+			fresh.Planner.Costs, fresh.Planner.Rows, fresh.Planner.Columns = source.Planner.Costs, source.Planner.Rows, source.Planner.Columns
+			if _, ok := exec.ParallelAggregatePlan(query.Root, source); !ok || exec.QueryParallelWorkers(2, source.Count()) != 2 || !plan.LocalParallelCheaper(source.Planner.Costs, source.Planner.Rows, source.Planner.Columns, 2) {
 				t.Fatal("nested fixture would not otherwise admit real partial work")
 			}
 			ctx := context.Background()

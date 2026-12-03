@@ -102,7 +102,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	defer outcome.finishSources(&state, &err)
 	eval := state.Evaluation(ctx)
 	eval.DefaultOccurrence = in.DefaultOccurrence
-	eval.PhysicalRawXmax = source.RawXmax
+	eval.PhysicalRawXmax = source.Identity.RawXmax
 	var smallUpdateOutputs [4]sqltype.Value
 	if b.Update.OutputWidth != 0 {
 		if b.Update.OutputWidth <= len(smallUpdateOutputs) {

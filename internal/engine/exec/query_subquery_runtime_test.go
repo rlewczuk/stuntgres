@@ -76,12 +76,12 @@ func TestNamedRelationDeferredPresence(t *testing.T) {
 	}
 	var deferred Source
 	establishDeferredPresence(&deferred, &plan.ProjectNode{Child: &plan.FilterNode{Child: root}})
-	if deferred.PresenceCount != 3 || len(deferred.PresenceSlots) != 5 {
-		t.Fatal("missing deferred named leaf", deferred.PresenceSlots, deferred.PresenceCount)
+	if deferred.Presence.Count != 3 || len(deferred.Presence.Slots) != 5 {
+		t.Fatal("missing deferred named leaf", deferred.Presence.Slots, deferred.Presence.Count)
 	}
 	for i, want := range []int{1, 0, 2, 0, 3} {
-		if deferred.PresenceSlots[i] != want {
-			t.Fatal("incorrect packed topology", deferred.PresenceSlots)
+		if deferred.Presence.Slots[i] != want {
+			t.Fatal("incorrect packed topology", deferred.Presence.Slots)
 		}
 	}
 	var left, named, function, right, actual Source
@@ -90,15 +90,15 @@ func TestNamedRelationDeferredPresence(t *testing.T) {
 	EstablishSourcePresence(&function, 5)
 	joinPresence(&right, &named, &function, 0)
 	joinPresence(&actual, &left, &right, 0)
-	if actual.PresenceCount != deferred.PresenceCount {
-		t.Fatal("actual opening disagrees with deferred topology", actual.PresenceCount)
+	if actual.Presence.Count != deferred.Presence.Count {
+		t.Fatal("actual opening disagrees with deferred topology", actual.Presence.Count)
 	}
-	for i, slot := range actual.PresenceSlots {
-		if slot != deferred.PresenceSlots[i] {
-			t.Fatal("actual and borrowed deferred layouts disagree", actual.PresenceSlots, deferred.PresenceSlots)
+	for i, slot := range actual.Presence.Slots {
+		if slot != deferred.Presence.Slots[i] {
+			t.Fatal("actual and borrowed deferred layouts disagree", actual.Presence.Slots, deferred.Presence.Slots)
 		}
 	}
-	frame := Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1, PresenceSlots: deferred.PresenceSlots, Presence: []bool{true, false, false}}}
+	frame := Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1, PresenceSlots: deferred.Presence.Slots, Presence: []bool{true, false, false}}}
 	row := plan.RowExpr{PresenceFrame: 1, PresenceSlot: 3}
 	if absent, err := frame.RowAbsent(row); err != nil || !absent {
 		t.Fatal("null-extended named whole row was present", absent, err)
@@ -109,7 +109,7 @@ func TestNamedRelationDeferredPresence(t *testing.T) {
 	}
 	var undemanded Source
 	establishDeferredPresence(&undemanded, &plan.NamedRelationScanNode{})
-	if undemanded.PresenceCount != 0 || undemanded.PresenceSlots != nil {
+	if undemanded.Presence.Count != 0 || undemanded.Presence.Slots != nil {
 		t.Fatal("undemanded named scan allocated presence slots")
 	}
 }

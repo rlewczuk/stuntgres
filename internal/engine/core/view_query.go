@@ -161,9 +161,9 @@ func (e *Engine) captureStoredSourceRelock(scope *StatementScope, prepared *stor
 	source = view.FreezeStoredSources(source, definition, leaves, scope.authority, HostOf(scope))
 	// Only this opaque stored tree borrows its defining recipe. User/grafted
 	// replacements retain their existing per-node ancestry rules.
-	source.RoutineRecipe = consumer
+	source.Manifest.Recipe = consumer
 	if recipe := stored.ViewOf(consumer); recipe != nil {
-		source.RoutineChecks = recipe.Dependencies()
+		source.Manifest.Checks = recipe.Dependencies()
 	}
 	return source, nil
 }

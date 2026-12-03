@@ -103,7 +103,7 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	core.SetScopeAuthority(cs, &exec.Authority{Host: core.HostOf(cs)})
 	cs.Inquiry.CommentCatalog = ce.CatalogRead()
 	cs.PlannerMethods = allOff
-	source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}, Host: core.HostOf(cs), PlannerCosts: cs.Op.PlannerCosts}
+	source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}, Host: core.HostOf(cs), Planner: exec.SourcePlanner{Costs: cs.Op.PlannerCosts}}
 	declaration := &parser.DeclareCursor{Name: parser.Identifier{Text: "pm_owned"}}
 	cursor, _, err := core.ScopeInstallCursor(cs, declaration, &declaration.Name.Text, root, source, nil, true)
 	if err != nil {
@@ -116,12 +116,12 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 		t.Fatal("cursor reread declaration owner after detachment", retained.Methods)
 	}
 	assertPlannerAdmissionSentinels(t, cs.Op)
-	if retained.Source != source || source.PlannerCosts.Tuple != 1.25 || source.ScanFraction != .75 {
+	if retained.Source != source || source.Planner.Costs.Tuple != 1.25 || source.Planner.ScanFraction != .75 {
 		t.Fatal("cursor replaced independent admitted costs/fraction", source)
 	}
 	cs.Op.PlannerCosts.Tuple, cs.Op.CursorTupleFraction = 9, .25
 	retained.CapturePlannerAdmission()
-	if source.PlannerCosts.Tuple != 1.25 || source.ScanFraction != .75 || retained.Methods != allOff {
+	if source.Planner.Costs.Tuple != 1.25 || source.Planner.ScanFraction != .75 || retained.Methods != allOff {
 		t.Fatal("cursor recaptured rebound operation authority")
 	}
 }
@@ -138,7 +138,7 @@ func TestPlannerSettingsPortalSnapshots(t *testing.T) {
 	s.FoldCaptures = &exec.FoldCaptureCandidate{Sealed: true}
 	portal := core.NewProtocolPortal(core.PreparedDefinition{}, s.TxRef)
 	core.SetProtocolScopeBind(core.ScopeProtocol(s), portal)
-	source := &exec.Source{Kind: exec.SourceSingleton, Host: core.HostOf(s), PlannerCosts: s.Op.PlannerCosts}
+	source := &exec.Source{Kind: exec.SourceSingleton, Host: core.HostOf(s), Planner: exec.SourcePlanner{Costs: s.Op.PlannerCosts}}
 	if _, err := core.ScopeInstallProtocolProducer(s, root, source, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -157,12 +157,12 @@ func TestPlannerSettingsPortalSnapshots(t *testing.T) {
 		t.Fatal("portal retained scope authority")
 	}
 	assertPlannerAdmissionSentinels(t, s.Op)
-	if state.Source != source || source.PlannerCosts.Tuple != 1.25 {
+	if state.Source != source || source.Planner.Costs.Tuple != 1.25 {
 		t.Fatal("portal replaced independent admitted costs", source)
 	}
 	s.Op.PlannerCosts.Tuple, s.Op.CursorTupleFraction = 9, .25
 	state.CapturePlannerAdmission()
-	if source.PlannerCosts.Tuple != 1.25 || state.Methods != methods {
+	if source.Planner.Costs.Tuple != 1.25 || state.Methods != methods {
 		t.Fatal("portal recaptured rebound operation authority")
 	}
 }
@@ -257,12 +257,12 @@ func TestPlannerSettingsRoutineAdmission(t *testing.T) {
 				}
 			}()
 			outer := scope.PlannerMethods
-			parent := &exec.State{Source: &exec.Source{Host: core.HostOf(scope), PlannerCosts: op.PlannerCosts}}
+			parent := &exec.State{Source: &exec.Source{Host: core.HostOf(scope), Planner: exec.SourcePlanner{Costs: op.PlannerCosts}}}
 			parent.CapturePlannerAdmission()
 			equalitySeen, changedHashSeen := false, false
 			ctx.observe = func(hash, equality bool) {
 				assertPlannerAdmissionSentinels(t, op)
-				if parent.Methods != outer || parent.Source.PlannerCosts != op.PlannerCosts {
+				if parent.Methods != outer || parent.Source.Planner.Costs != op.PlannerCosts {
 					t.Fatal("nested admission changed retained outer execution")
 				}
 				if equality {

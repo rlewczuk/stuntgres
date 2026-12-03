@@ -31,7 +31,7 @@ func queryReadsXmax(root plan.Node) bool {
 // Each published map is immutable. Frames retain that map even when a later
 // genuine row event publishes a new projection for the same physical version.
 func captureQueryXmax(root plan.Node, source *Source) error {
-	if source == nil || source.RawXmax != nil || !queryReadsXmax(root) {
+	if source == nil || source.Identity.RawXmax != nil || !queryReadsXmax(root) {
 		return nil
 	}
 	return CaptureSourceXmax(source)
@@ -40,7 +40,7 @@ func captureQueryXmax(root plan.Node, source *Source) error {
 // CaptureSourceXmax is called only after an executable consumer demands xmax.
 // Capture and publication precede evaluation; the published maps never mutate.
 func CaptureSourceXmax(source *Source) error {
-	if source == nil || source.RawXmax != nil {
+	if source == nil || source.Identity.RawXmax != nil {
 		return nil
 	}
 	values := make(map[ids.VersionID]uint32)
@@ -96,7 +96,7 @@ func CaptureSourceXmax(source *Source) error {
 				}
 			}
 		}
-		prefix.RawXmax = values
+		prefix.Identity.RawXmax = values
 		return nil
 	}
 	if err := capture(source); err != nil {

@@ -233,8 +233,8 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 					t.Fatal("missing real indexed predicate")
 				}
 				exec.AdmitScan(query.Root, source)
-				if source.ScanDecision.Method != plan.HashCandidates {
-					t.Fatal("indexed execution not admitted", source.ScanDecision)
+				if source.Planner.ScanDecision.Method != plan.HashCandidates {
+					t.Fatal("indexed execution not admitted", source.Planner.ScanDecision)
 				}
 				scope := core.ScopeOf(source.LiveHost())
 				state := &exec.State{Source: source, HashFilter: filter, Frame: query.Root.(*plan.ProjectNode).Frame, Input: scope.Input, Output: scope.Output}

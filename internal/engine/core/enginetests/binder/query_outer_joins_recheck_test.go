@@ -115,7 +115,7 @@ func TestQueryOuterJoinsAbsentRecheck(t *testing.T) {
 				schema[0] = catalog.Column{Usage: intType.Usage()}
 				row[0] = sqltype.Null(intType)
 			}
-			inputs := &exec.Source{Sources: []*exec.Source{{Occurrence: 0}, {Occurrence: 1}}}
+			inputs := &exec.Source{Sources: []*exec.Source{{Identity: exec.SourceIdentity{Occurrence: 0}}, {Identity: exec.SourceIdentity{Occurrence: 1}}}}
 			locks := &exec.LockContext{Leaves: []exec.QueryLockLeaf{{Changed: true}, {Changed: true}}}
 			calls := 0
 			join := &plan.JoinNode{QuerySchema: schema, Left: &plan.SourceNode{QuerySchema: schema, Occurrence: 0}, Right: &plan.SourceNode{Occurrence: 1}, LeftWidth: width, Kind: parser.JoinLeft, Predicate: enginetest.QueryProbe(boolType.Usage(), func(*exec.Context) (sqltype.Value, error) {

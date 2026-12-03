@@ -38,17 +38,17 @@ func detachQuerySource(source *Source) {
 		source.Nested.Inputs = nil
 	}
 	source.Host, source.Locks = nil, nil
-	source.RLS = nil // Programs belong to the statement/retained producer, not detached data.
+	source.RowSecurity.Program = nil // Programs belong to the statement/retained producer, not detached data.
 	source.PGSequences = nil
 	source.BtreeGiSTIndexes, source.btreeGiSTFilter = nil, nil
 	source.Authority = nil
-	source.RoutineRecipe, source.RoutineChecks = nil, nil
-	source.Versions = nil
-	source.JoinLeft, source.JoinRight, source.JoinPairs = nil, nil, nil
+	source.Manifest.Recipe, source.Manifest.Checks = nil, nil
+	source.Identity.Versions = nil
+	source.Join.Left, source.Join.Right, source.Join.Pairs = nil, nil, nil
 	// Dependent outputs share the left source and consecutive right invocation
 	// sources; detach each once rather than traversing a graph per padded row.
 	var left, right *Source
-	for _, lineage := range source.invocationLineage {
+	for _, lineage := range source.Join.invocationLineage {
 		if lineage.left != left {
 			detachQuerySource(lineage.left)
 			left = lineage.left
@@ -58,5 +58,5 @@ func detachQuerySource(source *Source) {
 			right = lineage.right
 		}
 	}
-	source.invocationLineage = nil
+	source.Join.invocationLineage = nil
 }

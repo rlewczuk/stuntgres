@@ -99,7 +99,7 @@ func TestCompositeExprFieldAndNull(t *testing.T) {
 	}
 	source := &exec.Source{}
 	exec.EstablishSourcePresence(source, 0)
-	if source.PresenceCount != 0 || source.PresenceSlots != nil || source.PresenceConstant != nil {
+	if source.Presence.Count != 0 || source.Presence.Slots != nil || source.Presence.Constant != nil {
 		t.Fatal("undemanded source allocated presence")
 	}
 	t.Run("discarded immutable preflight", func(t *testing.T) {

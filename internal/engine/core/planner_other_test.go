@@ -38,11 +38,11 @@ func TestPlannerOtherCursorAdmissionCapture(t *testing.T) {
 			t.Fatal(err)
 		}
 		cursor := core.PayloadOf(s).Cursors.Entries["other_choice"]
-		if cursor == nil || cursor.Source == nil || len(cursor.Source.Heap.HashIndexes) != 1 || cursor.Source.ScanDecision.Method != tc.method || cursor.Source.ScanDecision.FullCost != 12.5 {
+		if cursor == nil || cursor.Source == nil || len(cursor.Source.Heap.HashIndexes) != 1 || cursor.Source.Planner.ScanDecision.Method != tc.method || cursor.Source.Planner.ScanDecision.FullCost != 12.5 {
 			t.Fatal("declaration missed actual eligible decision", tc, cursor)
 		}
-		if tc.fraction == "0" && cursor.Source.ScanFraction != 1e-10 {
-			t.Fatal(cursor.Source.ScanFraction)
+		if tc.fraction == "0" && cursor.Source.Planner.ScanFraction != 1e-10 {
+			t.Fatal(cursor.Source.Planner.ScanFraction)
 		}
 		if err = scope.Finish(nil); err != nil {
 			t.Fatal(err)
@@ -58,10 +58,10 @@ func TestPlannerOtherCursorAdmissionCapture(t *testing.T) {
 	enginetest.PlannerCostCommand(t, s, "SET LOCAL cursor_tuple_fraction='0.0001'")
 	enginetest.PlannerCostCommand(t, s, "DECLARE other_live SCROLL CURSOR FOR SELECT n FROM other_cursor_rows WHERE n=2")
 	cursor := core.PayloadOf(s).Cursors.Entries["other_live"]
-	source, decision := cursor.Source, cursor.Source.ScanDecision
+	source, decision := cursor.Source, cursor.Source.Planner.ScanDecision
 	enginetest.PlannerCostCommand(t, s, "SET LOCAL cursor_tuple_fraction=1")
 	enginetest.PlannerCostCommand(t, s, "FETCH 1 FROM other_live")
-	if cursor.Source != source || source.ScanDecision != decision || source.ScanFraction != .0001 {
+	if cursor.Source != source || source.Planner.ScanDecision != decision || source.Planner.ScanFraction != .0001 {
 		t.Fatal("FETCH replaced declaration admission")
 	}
 	enginetest.PlannerCostCommand(t, s, "CLOSE other_live")

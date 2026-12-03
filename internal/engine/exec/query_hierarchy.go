@@ -14,9 +14,9 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 	source.Kind, source.Flat.Width = SourceMaterialized, len(node.Schema())
 	resetOutput := func(out *Stage) {
 		source.resetFlat()
-		source.PhysicalRefs = source.PhysicalRefs[:0]
-		source.Provenance, source.Versions = source.Provenance[:0], source.Versions[:0]
-		source.VersionValid = nil
+		source.Identity.PhysicalRefs = source.Identity.PhysicalRefs[:0]
+		source.Identity.Provenance, source.Identity.Versions = source.Identity.Provenance[:0], source.Identity.Versions[:0]
+		source.Identity.VersionValid = nil
 		out.Selection, out.Done = out.Selection[:0], false
 	}
 	out := Stage{Source: source, Columns: node.Schema(), Selection: []int{}}
@@ -85,18 +85,18 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 			}
 			index := child.Index(ordinal)
 			source.Flat.Values = appendFlat(source.Flat.Values, segment.MapValues(row)...)
-			source.PhysicalRefs = append(source.PhysicalRefs, segment.Leaf.Ref)
-			for i := range source.Occurrences {
+			source.Identity.PhysicalRefs = append(source.Identity.PhysicalRefs, segment.Leaf.Ref)
+			for i := range source.Identity.Occurrences {
 				visible := AbsentQueryIndex
 				if i == position {
 					visible = index
 				}
-				source.Provenance = append(source.Provenance, visible)
+				source.Identity.Provenance = append(source.Identity.Provenance, visible)
 				if source.Locks.RowMarked() {
 					if i == position {
-						source.Versions = AppendQueryVersions(source.Versions, segment.Prefix, index, source.Locks)
+						source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, segment.Prefix, index, source.Locks)
 					} else {
-						source.Versions = append(source.Versions, storage.RowVersion{})
+						source.Identity.Versions = append(source.Identity.Versions, storage.RowVersion{})
 					}
 				}
 			}
@@ -106,7 +106,7 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 		}
 		return false, ctx.Err()
 	}
-	if source.RLS != nil {
+	if source.RowSecurity.Program != nil {
 		return openRowSecurityStage(ctx, state, out), nil
 	}
 	return out, nil

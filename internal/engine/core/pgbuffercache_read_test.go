@@ -293,8 +293,8 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 			t.Fatal(err)
 		}
 		exec.AdmitScan(capture.root, capture.source)
-		if capture.source.ScanDecision.Method != plan.HashCandidates {
-			t.Fatal("fixture did not choose genuine hash consumer", capture.source.ScanDecision)
+		if capture.source.Planner.ScanDecision.Method != plan.HashCandidates {
+			t.Fatal("fixture did not choose genuine hash consumer", capture.source.Planner.ScanDecision)
 		}
 		state = exec.State{Source: capture.source, HashFilter: exec.HashQueryFilter(capture.root), Retain: true}
 		stage, err = exec.OpenNode(capture.op.Ctx, &state, capture.root)

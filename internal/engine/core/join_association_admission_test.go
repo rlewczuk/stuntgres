@@ -91,7 +91,11 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 				t.Fatal(err)
 			}
 			header := state.Source.Authority
-			if state.Source.LiveHost() != core.HostOf(scope) || header.Host != core.HostOf(scope) || state.RoutineInitialization != header.RoutineInitialization || header.RoutineCatalog.CatalogOwner() == nil || state.RoutineInitialization.Active() != (mode == "active") {
+			if state.Source.LiveHost() != core.HostOf(scope) ||
+				header.Host != core.HostOf(scope) ||
+				state.RoutineInitialization != header.RoutineInitialization ||
+				header.RoutineCatalog.CatalogOwner() == nil ||
+				state.RoutineInitialization.Active() != (mode == "active") {
 				t.Fatal("fixture lacks exact genuine current carrier")
 			}
 			recipeReferences := func() []uintptr {
@@ -112,7 +116,11 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 				t.Fatal(err)
 			}
 			stage := core.CursorQueryStage(cursor)
-			if stage == nil || stage.Evaluation.Query.Source != state.Source || stage.Evaluation.LiveHost() != core.HostOf(scope) || stage.Evaluation.Catalog != header.RoutineCatalog || stage.Evaluation.RoutineInitialization != header.RoutineInitialization {
+			if stage == nil ||
+				stage.Evaluation.Query.Source != state.Source ||
+				stage.Evaluation.LiveHost() != core.HostOf(scope) ||
+				stage.Evaluation.Catalog != header.RoutineCatalog ||
+				stage.Evaluation.RoutineInitialization != header.RoutineInitialization {
 				t.Fatal("normal opening lost the current host")
 			}
 			if mode == "stored_recipe" {
@@ -122,9 +130,16 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 					if source == nil {
 						return
 					}
-					if source.Nested.Root != nil && source.Nested.Inputs != nil && source.Nested.Inputs.RoutineRecipe != nil && len(source.Nested.Inputs.RoutineChecks) != 0 {
-						definition := stored.ViewOf(source.Nested.Inputs.RoutineRecipe)
-						found = definition != nil && source.Ref.Address == source.Nested.Inputs.RoutineRecipe.Address() && source.Ref.Domain() == header.RoutineCatalog.Domain() && reflect.DeepEqual(source.Nested.Inputs.RoutineChecks, definition.Dependencies()) && reflect.ValueOf(source.Nested.Inputs.RoutineChecks).Pointer() == reflect.ValueOf(definition.Dependencies()).Pointer()
+					if source.Nested.Root != nil &&
+						source.Nested.Inputs != nil &&
+						source.Nested.Inputs.Manifest.Recipe != nil &&
+						len(source.Nested.Inputs.Manifest.Checks) != 0 {
+						definition := stored.ViewOf(source.Nested.Inputs.Manifest.Recipe)
+						found = definition != nil &&
+							source.Ref.Address == source.Nested.Inputs.Manifest.Recipe.Address() &&
+							source.Ref.Domain() == header.RoutineCatalog.Domain() &&
+							reflect.DeepEqual(source.Nested.Inputs.Manifest.Checks, definition.Dependencies()) &&
+							reflect.ValueOf(source.Nested.Inputs.Manifest.Checks).Pointer() == reflect.ValueOf(definition.Dependencies()).Pointer()
 					}
 					visit(source.Nested.Inputs)
 					for _, nested := range source.Sources {
@@ -164,14 +179,22 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 			}
 			core.ScopeLeaveProtocolProducer(scope, cursor)
 			attached = false
-			if state.Source.LiveHost() != nil || state.RoutineInitialization != (exec.RoutineInitialization{}) || header.RoutineInitialization != (exec.RoutineInitialization{}) || header.RoutineCatalog != (catalog.Read{}) || !reflect.ValueOf(state).Elem().FieldByName("routineSource").IsZero() {
+			if state.Source.LiveHost() != nil ||
+				state.RoutineInitialization != (exec.RoutineInitialization{}) ||
+				header.RoutineInitialization != (exec.RoutineInitialization{}) ||
+				header.RoutineCatalog != (catalog.Read{}) ||
+				!reflect.ValueOf(state).Elem().FieldByName("routineSource").IsZero() {
 				t.Fatal("genuine leave retained a live host, catalog or initialized borrow")
 			}
 			if err := binding.Close(op.Context()); err != nil {
 				t.Fatal(err)
 			}
 			current := owner.Current()
-			if binding.Folds != nil || definition.Description.Folds != owner || current.Generation != accepted.Generation || reflect.ValueOf(current.Entries).Pointer() != reflect.ValueOf(accepted.Entries).Pointer() || root.Child != child {
+			if binding.Folds != nil ||
+				definition.Description.Folds != owner ||
+				current.Generation != accepted.Generation ||
+				reflect.ValueOf(current.Entries).Pointer() != reflect.ValueOf(accepted.Entries).Pointer() ||
+				root.Child != child {
 				t.Fatal("normal owner observation changed accepted backing/generation")
 			}
 		})

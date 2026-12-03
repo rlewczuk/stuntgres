@@ -40,8 +40,8 @@ func parallelTransactionOccurrences(t *testing.T) {
 				t.Fatal(err)
 			}
 			captured.Close()
-			input.PlannerCosts = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
-			input.PlannerRows, input.PlannerColumns = 1000, 3
+			input.Planner.Costs = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
+			input.Planner.Rows, input.Planner.Columns = 1000, 3
 			if _, _, ok := exec.ParallelQueryPlan(query.Root, input); !ok {
 				t.Fatal("selected own-write physical scan not eligible")
 			}
@@ -104,7 +104,7 @@ func parallelAdmissionAndTemporary(t *testing.T) {
 	captured := enginetest.SessionSQL(t, s, "SELECT id FROM parallel_temp").Rows.(*exec.FinalRows)
 	defer captured.Close()
 	project := *query.Root.(*plan.ProjectNode)
-	project.Child = &plan.SourceNode{QuerySchema: captured.Schema(), Ref: captured.Source.Ref, Occurrence: captured.Source.Occurrence}
+	project.Child = &plan.SourceNode{QuerySchema: captured.Schema(), Ref: captured.Source.Ref, Occurrence: captured.Source.Identity.Occurrence}
 	if _, _, ok := exec.ParallelQueryPlan(&project, captured.Source); ok {
 		t.Fatal("temporary physical source admitted")
 	}

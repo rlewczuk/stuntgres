@@ -31,66 +31,38 @@ const (
 // the occurrence bundle. Joined stages instead own flat admitted frames.
 // A nil visible mapping preserves the allocation-free all-occurrences path.
 type Source struct {
-	Kind SourceKind
-	View *visibility.View
-	Ref  ids.ObjectRef
-	// A frozen-view occurrence may carry an older immutable manifest ref.
-	// Set only after contextual owner/provider proof at source capture.
-	StoredRef        ids.ObjectRef
-	PhysicalRefs     []ids.ObjectRef          // Materialized mixed-hierarchy row identities.
-	RawXmax          map[ids.VersionID]uint32 // Immutable demand-only presentation capture.
-	RlsDenied        bool
-	RLS              *RLSProgram // Borrowed statement-owned per-occurrence USING program.
+	Kind             SourceKind
+	View             *visibility.View
+	Ref              ids.ObjectRef
 	Anonymous        [][]sqltype.Value
 	PGSequences      *PGSequencesSource
 	Foreign          *ForeignQuerySource
 	BtreeGiSTIndexes []CapturedBtreeGiSTIndex
 	btreeGiSTFilter  *plan.FilterNode // Exact filter chosen at top-level scan admission.
-	PlannerCosts     settings.PlannerCosts
-	PlannerRows      float64 // Detached maintenance estimate, or the logical default.
-	PlannerColumns   int
-	ScanFraction     float64 // Declaration-captured cursor fraction; ordinary sources use 1.
-	ScanDecision     plan.ScanDecision
 	CatalogKeys      *CatalogKeyIndex // Indexes Anonymous of a shared catalog capture.
 	Host             Host
 	Authority        *Authority
-	// Borrowed only by an opaque stored-source execution root after original
-	// view lifetime/provider validation. This immutable definition supplies its
-	// original manifest, never current rights or relation-owner substitution.
-	RoutineRecipe *catalog.Relation
-	// RoutineChecks borrows a stored view or validated frozen SQL action's
-	// original manifest; a nil consumer does not turn an action into fresh SQL.
-	RoutineChecks []catalog.ExpressionDependency
-	Sources       []*Source
-	Input         *Source
-	Layout        []int
-	Scratch       []sqltype.Value
-	Locks         *LockContext
-	Lineage       *QueryLockLineage
-	Barrier       bool                // A security_barrier view projects before outer qualification.
-	deferred      *deferredProjection // Follows NestedStage.
-	lent          bool                // Unevaluated fields of readers borrow rows of Flat.
-	// Locking and lazy virtual reads retain physical SQL occurrence identity.
-	Occurrence          int
-	Occurrences         []int
-	Provenance          []int
-	Versions            []storage.RowVersion
-	VersionValid        []bool // Nil: complete sequential cache; nonnil: sparse frontier.
-	JoinLeft, JoinRight *Source
-	JoinPairs           []QueryPair
-	invocationLineage   []queryInvocationLineage
-	// Presence uses packed flags only for demanded null-extended namespaces.
-	// Slot lookup is immutable per source; emitted join rows own flat flags.
-	PresenceSlots                                           []int
-	PresenceCount                                           int
-	PresenceConstant, presenceFlat                          []bool
-	databaseStatistics                                      statistics.DatabaseFact
-	statsInitialized, statsCounts, statsTiming, statsWorker bool
-	Heap                                                    HeapRows
-	Inheritance                                             InheritanceRows
-	Flat                                                    FlatRows
-	Window                                                  WindowRows
-	Nested                                                  NestedQuery
+	Sources          []*Source
+	Input            *Source
+	Layout           []int
+	Scratch          []sqltype.Value
+	Locks            *LockContext
+	Lineage          *QueryLockLineage
+	Barrier          bool                // A security_barrier view projects before outer qualification.
+	deferred         *deferredProjection // Follows NestedStage.
+	lent             bool                // Unevaluated fields of readers borrow rows of Flat.
+	Heap             HeapRows
+	Inheritance      InheritanceRows
+	Flat             FlatRows
+	Window           WindowRows
+	Nested           NestedQuery
+	Identity         SourceIdentity
+	Planner          SourcePlanner
+	stats            sourceStatistics
+	RowSecurity      SourceRowSecurity
+	Join             SourceJoin
+	Presence         SourcePresence
+	Manifest         SourceManifest
 }
 
 // HeapRows holds the rows of a heap source (the zero Kind): the captured
@@ -153,6 +125,87 @@ type NestedQuery struct {
 	Inputs    *Source
 	Stage     *Stage
 	Inherited plan.RowMark // Execution-only mark crossing this view boundary.
+}
+
+// SourceIdentity is the row identity a source presents to locking, cursors and
+// system columns: the occurrence of a leaf, the occurrence bundle, provenance
+// and versions of materialized rows, the physical refs of a mixed hierarchy
+// and the raw xmax capture.
+type SourceIdentity struct {
+	PhysicalRefs []ids.ObjectRef          // Materialized mixed-hierarchy row identities.
+	RawXmax      map[ids.VersionID]uint32 // Immutable demand-only presentation capture.
+	// Locking and lazy virtual reads retain physical SQL occurrence identity.
+	Occurrence   int
+	Occurrences  []int
+	Provenance   []int
+	Versions     []storage.RowVersion
+	VersionValid []bool // Nil: complete sequential cache; nonnil: sparse frontier.
+}
+
+// SourcePlanner holds the planner inputs of a scan: the cost settings, the
+// estimated rows and columns, the cursor fraction and the scan decision that
+// AdmitScan takes.
+type SourcePlanner struct {
+	Costs        settings.PlannerCosts
+	Rows         float64 // Detached maintenance estimate, or the logical default.
+	Columns      int
+	ScanFraction float64 // Declaration-captured cursor fraction; ordinary sources use 1.
+	ScanDecision plan.ScanDecision
+}
+
+// sourceStatistics holds the database statistics a source accumulates while
+// its rows are read and reports when it closes.
+type sourceStatistics struct {
+	database    statistics.DatabaseFact
+	initialized bool
+	counts      bool
+	timing      bool
+	worker      bool
+}
+
+// SourceRowSecurity is the row security of one occurrence: the borrowed USING
+// program, or the denial of every row.
+type SourceRowSecurity struct {
+	Denied  bool
+	Program *RLSProgram // Borrowed statement-owned per-occurrence USING program.
+}
+
+// SourceJoin holds the inputs of a joined source: the left and right sources,
+// the pair of input rows behind each row and the invocation lineage of each
+// pair.
+type SourceJoin struct {
+	Left              *Source
+	Right             *Source
+	Pairs             []QueryPair
+	invocationLineage []queryInvocationLineage
+}
+
+// SourcePresence holds the presence flags of the null-extended namespaces in
+// the rows of a source: the slot of each demanded namespace, the number of
+// flags per row, constant flags and the flat flags of emitted rows.
+type SourcePresence struct {
+	// Presence uses packed flags only for demanded null-extended namespaces.
+	// Slot lookup is immutable per source; emitted join rows own flat flags.
+	Slots    []int
+	Count    int
+	Constant []bool
+	flat     []bool
+}
+
+// SourceManifest holds the original stored manifest a source borrows: the
+// older manifest ref of a frozen view occurrence, and the recipe and checks of
+// a stored source execution root.
+type SourceManifest struct {
+	// A frozen-view occurrence may carry an older immutable manifest ref.
+	// Set only after contextual owner/provider proof at source capture.
+	Ref ids.ObjectRef
+	// Borrowed only by an opaque stored-source execution root after original
+	// view lifetime/provider validation. This immutable definition supplies its
+	// original manifest, never current rights or relation-owner substitution.
+	Recipe *catalog.Relation
+	// Checks borrows a stored view or validated frozen SQL action's
+	// original manifest; a nil consumer does not turn an action into fresh SQL.
+	Checks []catalog.ExpressionDependency
 }
 
 func (s *Source) Count() int {
@@ -250,7 +303,7 @@ func (s *Source) Close() {
 	s.finishReadLeases()
 	s.Heap.ReadLease = nil
 	s.reportDatabaseStatistics()
-	s.RLS = nil // The statement, not this borrowed occurrence, owns the program.
+	s.RowSecurity.Program = nil // The statement, not this borrowed occurrence, owns the program.
 	s.PGSequences = nil
 	sources := s.Sources
 	s.Sources = nil
@@ -278,18 +331,18 @@ func (s *Source) Close() {
 		segment.Prefix.Close()
 	}
 	s.Inheritance.Segments, s.Inheritance.Ends = nil, nil
-	s.PhysicalRefs = nil
+	s.Identity.PhysicalRefs = nil
 	s.Flat.Values = nil
 	s.Window.Values, s.Window.Indices = nil, nil
-	s.PresenceSlots, s.PresenceConstant, s.presenceFlat = nil, nil, nil
-	s.PresenceCount = 0
+	s.Presence.Slots, s.Presence.Constant, s.Presence.flat = nil, nil, nil
+	s.Presence.Count = 0
 	s.Window.Count, s.Window.width = 0, 0
-	s.Occurrences = nil
-	s.Provenance = nil
-	s.Versions = nil
-	s.VersionValid = nil
-	s.JoinLeft, s.JoinRight, s.JoinPairs = nil, nil, nil
-	s.invocationLineage = nil
+	s.Identity.Occurrences = nil
+	s.Identity.Provenance = nil
+	s.Identity.Versions = nil
+	s.Identity.VersionValid = nil
+	s.Join.Left, s.Join.Right, s.Join.Pairs = nil, nil, nil
+	s.Join.invocationLineage = nil
 	s.Flat.Count = 0
 	s.Flat.Width = 0
 	// A closed singleton source still counts one row.
@@ -316,12 +369,12 @@ func (s *Source) Close() {
 	s.View = nil
 	s.Heap.Committed, s.Heap.Own = nil, nil
 	s.Heap.Headers, s.Heap.Repaired = nil, nil
-	s.RawXmax = nil
+	s.Identity.RawXmax = nil
 	s.Authority, s.Host = nil, nil
 	s.Heap.PartialMask = nil
 	s.Anonymous = nil
 	s.Heap.Visible = nil
-	s.RoutineRecipe, s.RoutineChecks = nil, nil
+	s.Manifest.Recipe, s.Manifest.Checks = nil, nil
 }
 
 // SourceMode separates one-shot owners, rowstream capture owners whose scalar

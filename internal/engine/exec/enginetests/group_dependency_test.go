@@ -179,9 +179,9 @@ func TestGroupDependencyParallelPayload(t *testing.T) {
 	}
 	groupDependencyAssertPayloadRows(t, groupDependencyExecutionRows(t, serialRows))
 	query, source, aggregate := groupDependencyExecutionFixture(t, e, "gd_parallel", sql, true)
-	source.PlannerCosts = settings.DefaultPlannerCosts()
-	source.PlannerCosts.ParallelSetup, source.PlannerCosts.ParallelTuple, source.PlannerCosts.MinParallelTableBlocks = 0, 0, 0
-	source.PlannerRows, source.PlannerColumns = 1000, 3
+	source.Planner.Costs = settings.DefaultPlannerCosts()
+	source.Planner.Costs.ParallelSetup, source.Planner.Costs.ParallelTuple, source.Planner.Costs.MinParallelTableBlocks = 0, 0, 0
+	source.Planner.Rows, source.Planner.Columns = 1000, 3
 	admitted, eligible := exec.ParallelAggregatePlan(query.Root, source)
 	if !eligible || admitted != aggregate {
 		t.Fatal("real partial-capable provider/payload was denied worker admission")

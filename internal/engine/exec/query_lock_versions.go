@@ -9,9 +9,11 @@ func ProjectedQueryVersions(source *Source, index int) []storage.RowVersion {
 	if source == nil || index == AbsentQueryIndex {
 		return nil
 	}
-	width := len(source.Occurrences)
-	if width > 0 && (index+1)*width <= len(source.Versions) && (source.VersionValid == nil || index < len(source.VersionValid) && source.VersionValid[index]) {
-		return source.Versions[index*width : (index+1)*width]
+	width := len(source.Identity.Occurrences)
+	if width > 0 &&
+		(index+1)*width <= len(source.Identity.Versions) &&
+		(source.Identity.VersionValid == nil || index < len(source.Identity.VersionValid) && source.Identity.VersionValid[index]) {
+		return source.Identity.Versions[index*width : (index+1)*width]
 	}
 	if source.Input != nil {
 		return ProjectedQueryVersions(source.Input, source.InputIndex(index))
@@ -36,10 +38,10 @@ func AppendQueryVersions(dst []storage.RowVersion, source *Source, index int, lo
 		}
 		return dst
 	}
-	if width := len(source.Occurrences); width > 0 &&
-		(index+1)*width <= len(source.Versions) &&
-		(source.VersionValid == nil || index < len(source.VersionValid) && source.VersionValid[index]) {
-		return append(dst, source.Versions[index*width:(index+1)*width]...)
+	if width := len(source.Identity.Occurrences); width > 0 &&
+		(index+1)*width <= len(source.Identity.Versions) &&
+		(source.Identity.VersionValid == nil || index < len(source.Identity.VersionValid) && source.Identity.VersionValid[index]) {
+		return append(dst, source.Identity.Versions[index*width:(index+1)*width]...)
 	}
 	if source.Input != nil {
 		return AppendQueryVersions(dst, source.Input, source.InputIndex(index), locks)
@@ -54,10 +56,10 @@ func AppendQueryVersions(dst []storage.RowVersion, source *Source, index int, lo
 		return dst
 	}
 	if source.Kind == SourceMaterialized {
-		width := len(source.Occurrences)
-		for j, occurrence := range source.Occurrences {
+		width := len(source.Identity.Occurrences)
+		for j, occurrence := range source.Identity.Occurrences {
 			leaf := locks.Leaves[occurrence].Source
-			visible := source.Provenance[index*width+j]
+			visible := source.Identity.Provenance[index*width+j]
 			if visible == AbsentQueryIndex {
 				dst = append(dst, storage.RowVersion{})
 				continue
@@ -105,18 +107,18 @@ func SetQueryLineage(source *Source, index int) {
 		SetQueryLineage(lineage.Stage, index)
 		return
 	}
-	if len(source.invocationLineage) != 0 {
+	if len(source.Join.invocationLineage) != 0 {
 		setQueryInvocationLineage(source, index)
 		return
 	}
-	if source.JoinPairs != nil {
+	if source.Join.Pairs != nil {
 		if index == AbsentQueryIndex {
-			SetQueryLineage(source.JoinLeft, index)
-			SetQueryLineage(source.JoinRight, index)
+			SetQueryLineage(source.Join.Left, index)
+			SetQueryLineage(source.Join.Right, index)
 			return
 		}
-		pair := source.JoinPairs[index]
-		SetQueryLineage(source.JoinLeft, pair.Left)
-		SetQueryLineage(source.JoinRight, pair.Right)
+		pair := source.Join.Pairs[index]
+		SetQueryLineage(source.Join.Left, pair.Left)
+		SetQueryLineage(source.Join.Right, pair.Right)
 	}
 }

@@ -315,7 +315,7 @@ func (s *StatementScope) installCursor(
 	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
 	c.statement, c.created = declaration.Source, created
 	c.scroll = scroll
-	source.ScanFraction = max(s.Op.CursorTupleFraction, 1e-10)
+	source.Planner.ScanFraction = max(s.Op.CursorTupleFraction, 1e-10)
 	exec.AdmitScan(root, source)
 	c.state = exec.State{
 		Methods:    s.PlannerMethods,

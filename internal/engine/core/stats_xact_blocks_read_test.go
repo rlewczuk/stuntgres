@@ -231,7 +231,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 			statsFunctionExec(t, s, "SET enable_seqscan=off")
 			capture := bufferUnitCapture(t, e, s, "SELECT k FROM block_index WHERE k=1")
 			_, stage := blocksUnitOpen(t, capture)
-			if capture.source.ScanDecision.Method == plan.FullScan {
+			if capture.source.Planner.ScanDecision.Method == plan.FullScan {
 				t.Fatal("index fixture selected full scan")
 			}
 			if err := stage.Drain(capture.op.Ctx); err != nil {
@@ -251,7 +251,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 		s := enginetest.StartSession(t, e, nil)
 		statsFunctionExec(t, s, "SET ROLE block_rls_reader", "BEGIN")
 		capture := bufferUnitCapture(t, e, s, "SELECT k FROM block_rls")
-		if !capture.source.RlsDenied || capture.source.Heap.ReadLease != nil {
+		if !capture.source.RowSecurity.Denied || capture.source.Heap.ReadLease != nil {
 			t.Fatal("denied source acquired read eligibility")
 		}
 		_, stage := blocksUnitOpen(t, capture)

@@ -127,7 +127,7 @@ func TestRLSBaseDecision(t *testing.T) {
 		core.BorrowQueryAuthority(source, scope)
 		defer source.Close()
 		if source.View == nil ||
-			!source.RlsDenied ||
+			!source.RowSecurity.Denied ||
 			len(source.Heap.Committed) != 0 ||
 			len(source.Heap.Own) != 0 ||
 			source.Heap.HashIndexes != nil ||

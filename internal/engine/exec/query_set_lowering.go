@@ -262,7 +262,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 	}
 	source := &Source{Flat: FlatRows{Width: width}, Kind: SourceMaterialized, Authority: child.Source.Authority, Host: child.Source.Host}
 	if retainsQueryIdentity(state) {
-		source.Occurrences = AppendQueryOccurrences(nil, child.Source)
+		source.Identity.Occurrences = AppendQueryOccurrences(nil, child.Source)
 	}
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}, Pending: child.Pending, CacheWidth: child.CacheWidth}
 	var invocation FunctionSetInvocation
@@ -336,10 +336,10 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 			if out.CacheWidth != 0 {
 				out.OrderValues = append(out.OrderValues, child.OrderRow(input)...)
 			}
-			if len(source.Occurrences) != 0 {
-				source.Provenance = AppendQueryProvenance(source.Provenance, child.Source, child.Index(input))
+			if len(source.Identity.Occurrences) != 0 {
+				source.Identity.Provenance = AppendQueryProvenance(source.Identity.Provenance, child.Source, child.Index(input))
 				if queryLocking(state) && state.Source.Locks != nil {
-					source.Versions = AppendQueryVersions(source.Versions, child.Source, child.Index(input), state.Source.Locks)
+					source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, child.Source, child.Index(input), state.Source.Locks)
 				}
 			}
 			if len(n.Calls) == 0 {

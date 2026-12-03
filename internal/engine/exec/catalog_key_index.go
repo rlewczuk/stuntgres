@@ -132,8 +132,8 @@ func catalogKeyCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 		return nil
 	}
 	if source.Heap.Visible != nil ||
-		source.RLS != nil ||
-		source.RlsDenied ||
+		source.RowSecurity.Program != nil ||
+		source.RowSecurity.Denied ||
 		source.Heap.PartialMask != nil ||
 		source.Kind == SourceWindow ||
 		source.Kind == SourceMaterialized ||

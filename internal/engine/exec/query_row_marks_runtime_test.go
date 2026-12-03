@@ -11,7 +11,7 @@ import (
 )
 
 func TestQueryLockPendingTargetsRemainOccurrenceOwned(t *testing.T) {
-	inputs := &Source{Sources: []*Source{{Occurrence: 0}, {Occurrence: 1}}}
+	inputs := &Source{Sources: []*Source{{Identity: SourceIdentity{Occurrence: 0}}, {Identity: SourceIdentity{Occurrence: 1}}}}
 	inputs.Locks = &LockContext{Leaves: []QueryLockLeaf{
 		{Leaf: Leaf{Relation: &catalog.Relation{RelationKind: catalog.TableRelation}}},
 		{Leaf: Leaf{Relation: &catalog.Relation{RelationKind: catalog.TableRelation}}},
@@ -22,7 +22,7 @@ func TestQueryLockPendingTargetsRemainOccurrenceOwned(t *testing.T) {
 		t.Fatal(pending)
 	}
 	pending[0].Occurrences[0] = 99
-	if inputs.Sources[0].Occurrence != 0 || marks[0].Mode != lock.ForUpdate {
+	if inputs.Sources[0].Identity.Occurrence != 0 || marks[0].Mode != lock.ForUpdate {
 		t.Fatal("execution pending state mutated bound/source identity")
 	}
 }

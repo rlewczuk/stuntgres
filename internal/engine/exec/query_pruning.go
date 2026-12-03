@@ -35,8 +35,8 @@ func selectQueryBranches(ctx context.Context, state *State, filter *plan.FilterN
 	if _, ok := filter.Child.(*plan.SourceNode); !ok ||
 		child.Produce != nil ||
 		child.Source.Inheritance.Pruner == nil ||
-		child.Source.RlsDenied ||
-		child.Source.RLS != nil ||
+		child.Source.RowSecurity.Denied ||
+		child.Source.RowSecurity.Program != nil ||
 		queryHasMandatoryPhysicalFrontier(filter.Child, state.Source) {
 		return queryBranchCursor{}, nil
 	}

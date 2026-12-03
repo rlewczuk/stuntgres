@@ -24,7 +24,7 @@ type CapturedPruner struct {
 }
 
 func CapturePruner(view catalog.Read, named *catalog.Relation, source *exec.Source, mode string) {
-	if source == nil || source.RlsDenied {
+	if source == nil || source.RowSecurity.Denied {
 		return
 	}
 	if captured, ok := view.Relation(source.Ref.Address); ok {

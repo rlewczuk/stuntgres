@@ -131,8 +131,8 @@ func TestPGStatAllIndexesActualPaths(t *testing.T) {
 			stage := hashFilterStage(t, query, source, args)
 			actual := kind != "empty" && kind != "residual_fallback" && kind != "sequential" && kind != "private" && kind != "historical"
 			if actual {
-				if source.ScanDecision.Method != plan.HashCandidates || stage.HashCandidates == nil || stage.HashCandidates.Index != key.Object || !stage.HashCandidates.Simple {
-					t.Fatal("not exact chosen simple hash", source.ScanDecision, stage.HashCandidates)
+				if source.Planner.ScanDecision.Method != plan.HashCandidates || stage.HashCandidates == nil || stage.HashCandidates.Index != key.Object || !stage.HashCandidates.Simple {
+					t.Fatal("not exact chosen simple hash", source.Planner.ScanDecision, stage.HashCandidates)
 				}
 			} else if stage.HashCandidates != nil {
 				t.Fatal("fallback performed index search", kind)
@@ -231,8 +231,8 @@ func TestPGStatAllIndexesBloomAccess(t *testing.T) {
 	e, s, key, a := indexStatsBloomSetup(t)
 	query, source, release := indexStatsCapture(t, e, s, fmt.Sprintf("SELECT n FROM stat_bloom WHERE n=%d", a))
 	stage := hashFilterStage(t, query, source, nil)
-	if source.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || stage.HashCandidates.Simple || len(stage.HashCandidates.Occurrences) != 3 {
-		t.Fatal("not real lossy candidate stream", source.ScanDecision, stage.HashCandidates)
+	if source.Planner.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || stage.HashCandidates.Simple || len(stage.HashCandidates.Occurrences) != 3 {
+		t.Fatal("not real lossy candidate stream", source.Planner.ScanDecision, stage.HashCandidates)
 	}
 	if err := stage.Drain(context.Background()); err != nil || stage.Count() != 2 {
 		t.Fatal("original exact recheck", stage.Count(), err)
@@ -245,7 +245,7 @@ func TestPGStatAllIndexesBloomAccess(t *testing.T) {
 	statsFunctionExec(t, fallback, "SET enable_seqscan=off", "SET enable_indexscan=off")
 	fallbackQuery, fallbackSource, closeFallback := indexStatsCapture(t, e, fallback, fmt.Sprintf("SELECT n FROM stat_bloom WHERE n=%d", a))
 	fallbackStage := hashFilterStage(t, fallbackQuery, fallbackSource, nil)
-	if fallbackSource.ScanDecision.Method != plan.FullScan || fallbackStage.HashCandidates != nil {
+	if fallbackSource.Planner.ScanDecision.Method != plan.FullScan || fallbackStage.HashCandidates != nil {
 		t.Fatal("disabled bulk path searched")
 	}
 	if err := fallbackStage.Drain(context.Background()); err != nil || fallbackStage.Count() != 2 {
@@ -259,8 +259,8 @@ func TestPGStatAllIndexesBloomAccess(t *testing.T) {
 	statsFunctionExec(t, empty, "TRUNCATE stat_bloom", "SET enable_seqscan=off")
 	emptyQuery, emptySource, closeEmpty := indexStatsCapture(t, e, empty, fmt.Sprintf("SELECT n FROM stat_bloom WHERE n=%d", a))
 	emptyStage := hashFilterStage(t, emptyQuery, emptySource, nil)
-	if emptySource.ScanDecision.Method != plan.BloomCandidates || emptyStage.HashCandidates == nil || emptyStage.HashCandidates.Bloom == nil {
-		t.Fatal("empty real signature traversal not selected", emptySource.ScanDecision)
+	if emptySource.Planner.ScanDecision.Method != plan.BloomCandidates || emptyStage.HashCandidates == nil || emptyStage.HashCandidates.Bloom == nil {
+		t.Fatal("empty real signature traversal not selected", emptySource.Planner.ScanDecision)
 	}
 	if err := emptyStage.Drain(context.Background()); err != nil || emptyStage.Count() != 0 {
 		t.Fatal("empty signature traversal", err)
@@ -427,8 +427,8 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 				if kind == "bloom_enumeration_error" {
 					method = plan.BloomCandidates
 				}
-				if held.source.ScanDecision.Method != method || held.source.ScanDecision.Index != key.Object.Address {
-					t.Fatal("interrupted search lacks actual selected identity", held.source.ScanDecision, key)
+				if held.source.Planner.ScanDecision.Method != method || held.source.Planner.ScanDecision.Index != key.Object.Address {
+					t.Fatal("interrupted search lacks actual selected identity", held.source.Planner.ScanDecision, key)
 				}
 				var originalEntries, originalSnapshot any
 				switch kind {

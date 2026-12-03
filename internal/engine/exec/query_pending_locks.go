@@ -54,15 +54,15 @@ func sourceHasPhysicalFrontier(source *Source, consuming bool) bool {
 	if source.Nested.Inherited.Mode != 0 {
 		return true
 	}
-	if source.Kind == SourceMaterialized || source.Occurrences != nil {
-		for _, occurrence := range source.Occurrences {
+	if source.Kind == SourceMaterialized || source.Identity.Occurrences != nil {
+		for _, occurrence := range source.Identity.Occurrences {
 			if source.Locks.Leaves[occurrence].Mark.Mode != 0 {
 				return true
 			}
 		}
 		return false
 	}
-	return source.Locks.Leaves[source.Occurrence].Mark.Mode != 0
+	return source.Locks.Leaves[source.Identity.Occurrence].Mark.Mode != 0
 }
 
 func pendingQueryMarks(node plan.Node, inputs *Source, dst []queryPendingMark) []queryPendingMark {

@@ -285,7 +285,7 @@ func TestSystemTimeNestedDeadline(t *testing.T) {
 				}
 				return sqltype.Boolean(boolean, false), nil
 			})
-			raw.RLS = &exec.RLSProgram{Volatile: true, Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
+			raw.RowSecurity.Program = &exec.RLSProgram{Volatile: true, Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			stage, err := exec.OpenNode(ctx, &exec.State{Source: raw}, leaf)
@@ -401,7 +401,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 				Expression: policy, State: exec.State{Source: input, SourceMode: exec.SourceBorrowed},
 			}}}}}
 			defer program.Close()
-			raw.RLS = program
+			raw.RowSecurity.Program = program
 			plainLeaf := *leaf
 			plainLeaf.Sample = nil
 			innerProject := *project
@@ -564,7 +564,7 @@ func timeNestedSampleOwners(t *testing.T) {
 			return sqltype.Boolean(boolean, false), nil
 		})
 		program := &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
-		raw.RLS = program
+		raw.RowSecurity.Program = program
 		bridge := &exec.Source{View: raw.View, Ref: raw.Ref, Nested: exec.NestedQuery{Root: &innerProject, Inputs: raw}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(project.Schema())}}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		stage, err := exec.OpenNode(ctx, &exec.State{Source: bridge}, timeArgument(t, leaf, outerMillis))
@@ -615,7 +615,7 @@ func timePhysicalDeadline(t *testing.T) {
 			}
 			return sqltype.Boolean(boolean, false), nil
 		})
-		source.RLS = &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
+		source.RowSecurity.Program = &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 		input := source
 		if nested {
 			input = &exec.Source{Kind: exec.SourceLayout, View: source.View, Ref: source.Ref, Input: source, Layout: []int{0, 1, 2}, Scratch: make([]sqltype.Value, 3)}
@@ -691,7 +691,7 @@ func TestSystemTimeScanCancellation(t *testing.T) {
 				}
 				return sqltype.Boolean(boolean, false), nil
 			})
-			raw.RLS = &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
+			raw.RowSecurity.Program = &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 			stage, err := exec.OpenNode(ctx, &exec.State{Source: raw}, leaf)
 			want := error(context.Canceled)
 			if mode == "policy_failure" {
@@ -701,7 +701,7 @@ func TestSystemTimeScanCancellation(t *testing.T) {
 				t.Fatal("cancellation/failure became sample EOF", err, calls)
 			}
 			// A fresh invocation receives no expired/canceled state from its peer.
-			raw.RLS = nil
+			raw.RowSecurity.Program = nil
 			recovered, err := exec.OpenNode(context.Background(), &exec.State{Source: raw}, timeArgument(t, leaf, 1))
 			if err != nil {
 				t.Fatal("failed scan poisoned independent invocation", err)

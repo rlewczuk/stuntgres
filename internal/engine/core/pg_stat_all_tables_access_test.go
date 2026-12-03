@@ -142,7 +142,7 @@ func TestPGStatAllTablesScanDemand(t *testing.T) {
 		key := statistics.Key{Object: enginetest.RoleTableRef(t, e, "stat_bloom")}
 		query, source, release := indexStatsCapture(t, e, s, fmt.Sprintf("SELECT n FROM stat_bloom WHERE n=%d", a))
 		stage := hashFilterStage(t, query, source, nil)
-		if source.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || len(stage.HashCandidates.Occurrences) != 3 {
+		if source.Planner.ScanDecision.Method != plan.BloomCandidates || stage.HashCandidates == nil || len(stage.HashCandidates.Occurrences) != 3 {
 			t.Fatal("real lossy source not selected")
 		}
 		if err := stage.Drain(context.Background()); err != nil || stage.Count() != 2 {
@@ -163,7 +163,7 @@ func TestPGStatAllTablesScanDemand(t *testing.T) {
 		statsFunctionExec(t, s, "CREATE TABLE sat_rls(n integer)", "INSERT INTO sat_rls VALUES(1),(2),(3)", "CREATE ROLE sat_rls_reader", "GRANT USAGE ON SCHEMA public TO sat_rls_reader", "GRANT SELECT ON sat_rls TO sat_rls_reader", "CREATE POLICY sat_policy ON sat_rls USING(n=99)", "ALTER TABLE sat_rls ENABLE ROW LEVEL SECURITY", "SET ROLE sat_rls_reader")
 		key := statistics.Key{Object: enginetest.RoleTableRef(t, e, "sat_rls")}
 		query, source, release := indexStatsCapture(t, e, s, "SELECT n FROM sat_rls")
-		if source.RLS == nil {
+		if source.RowSecurity.Program == nil {
 			t.Fatal("actual RLS source was not admitted")
 		}
 		stage := tablesOpen(t, query, source)

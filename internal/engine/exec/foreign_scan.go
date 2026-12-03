@@ -467,9 +467,9 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 					return nil, fmt.Errorf("stuntgres: foreign query returned NULL for a nonnullable output slot")
 				}
 			}
-			presenceStart := len(source.presenceFlat)
-			for range source.PresenceCount {
-				source.presenceFlat = append(source.presenceFlat, false)
+			presenceStart := len(source.Presence.flat)
+			for range source.Presence.Count {
+				source.Presence.flat = append(source.Presence.flat, false)
 			}
 			for i, slot := range f.Query.path.Plan.Slots {
 				if slot.Presence == 0 {
@@ -479,7 +479,7 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 				if !ok {
 					return nil, fmt.Errorf("stuntgres: foreign query presence cell must be a nonnull boolean")
 				}
-				source.presenceFlat[presenceStart+source.PresenceSlots[slot.Presence-1]-1] = value
+				source.Presence.flat[presenceStart+source.Presence.Slots[slot.Presence-1]-1] = value
 			}
 			return values, nil
 		}

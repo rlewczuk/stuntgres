@@ -61,8 +61,8 @@ func admitScan(root plan.Node, source *Source, topLevel bool) {
 	indexes := source.Heap.HashIndexes
 	bloom := source.Heap.BloomIndexes
 	gist := source.BtreeGiSTIndexes
-	if source.RLS != nil ||
-		source.RlsDenied ||
+	if source.RowSecurity.Program != nil ||
+		source.RowSecurity.Denied ||
 		source.Input != nil ||
 		source.Kind == SourceMaterialized ||
 		source.Nested.Root != nil ||
@@ -72,35 +72,35 @@ func admitScan(root plan.Node, source *Source, topLevel bool) {
 		bloom = nil
 		gist = nil
 	}
-	fraction := source.ScanFraction
+	fraction := source.Planner.ScanFraction
 	if fraction == 0 {
 		fraction = 1
 	} // Sources constructed without cursor admission are ordinary.
 	methods := sourcePlannerMethods(source)
-	source.ScanDecision = ChooseScan(filter, source.Ref, 1, frame, methods, source.PlannerCosts, source.PlannerRows, fraction, indexes)
-	source.ScanDecision = ChooseBloomScan(
-		source.ScanDecision,
+	source.Planner.ScanDecision = ChooseScan(filter, source.Ref, 1, frame, methods, source.Planner.Costs, source.Planner.Rows, fraction, indexes)
+	source.Planner.ScanDecision = ChooseBloomScan(
+		source.Planner.ScanDecision,
 		filter,
 		source.Ref,
 		1,
 		frame,
 		methods,
-		source.PlannerCosts,
-		source.PlannerRows,
+		source.Planner.Costs,
+		source.Planner.Rows,
 		fraction,
 		bloom,
 	)
 	if topLevel &&
 		len(gist) != 0 &&
-		source.StoredRef == (ids.ObjectRef{}) &&
-		source.RoutineChecks == nil &&
+		source.Manifest.Ref == (ids.ObjectRef{}) &&
+		source.Manifest.Checks == nil &&
 		source.Locks == nil &&
 		source.Heap.PartialMask == nil {
 		if filter == nil {
 			filter = BtreeGiSTQueryFilter(root)
 		}
-		source.ScanDecision = ChooseBtreeGiSTScan(source.ScanDecision, filter, source.Ref, 1, frame, methods, gist)
-		if source.ScanDecision.Method == plan.BtreeGiSTCandidates {
+		source.Planner.ScanDecision = ChooseBtreeGiSTScan(source.Planner.ScanDecision, filter, source.Ref, 1, frame, methods, gist)
+		if source.Planner.ScanDecision.Method == plan.BtreeGiSTCandidates {
 			source.btreeGiSTFilter = filter
 		}
 	}

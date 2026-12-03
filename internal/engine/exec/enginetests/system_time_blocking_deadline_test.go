@@ -129,7 +129,9 @@ func TestSystemTimeNestedBlockingDeadline(t *testing.T) {
 				Expression: policy, State: exec.State{Source: input, SourceMode: exec.SourceBorrowed},
 			}}}}}
 			defer program.Close()
-			raw := &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: rows, RLS: program}
+			raw := &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: rows, RowSecurity: exec.SourceRowSecurity{
+				Program: program,
+			}}
 			stage, err := exec.OpenNode(ctx, &exec.State{Source: raw}, leaf)
 			defer stage.Close()
 			if err != nil || firstCalls != 1 || secondCalls != 0 || policyCalls != 2 {

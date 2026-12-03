@@ -102,7 +102,7 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	evaluation.PhysicalRawXmax = source.RawXmax
+	evaluation.PhysicalRawXmax = source.Identity.RawXmax
 	if b.Delete.Using != nil {
 		return deleteUsingSource(h, b, source, &evaluation, positioned)
 	}

@@ -360,7 +360,7 @@ func TestQueryParallelEligibility(t *testing.T) {
 			s.Inheritance.Segments, s.Kind = []exec.InheritanceQuerySegment{}, exec.SourceInheritance
 		}, func(s *exec.Source) { s.Anonymous, s.Kind = [][]sqltype.Value{}, exec.SourceAnonymous }, func(s *exec.Source) { s.Kind = exec.SourceSingleton },
 		func(s *exec.Source) { s.Kind = exec.SourceMaterialized }, func(s *exec.Source) { s.Input, s.Kind = &exec.Source{}, exec.SourceLayout }, func(s *exec.Source) { s.Nested.Root = &plan.SingletonNode{} },
-		func(s *exec.Source) { s.Kind = exec.SourceWindow }, func(s *exec.Source) { s.Scratch = []sqltype.Value{} }, func(s *exec.Source) { s.RlsDenied = true }, func(s *exec.Source) { s.StoredRef = s.Ref },
+		func(s *exec.Source) { s.Kind = exec.SourceWindow }, func(s *exec.Source) { s.Scratch = []sqltype.Value{} }, func(s *exec.Source) { s.RowSecurity.Denied = true }, func(s *exec.Source) { s.Manifest.Ref = s.Ref },
 	} {
 		copy := *source
 		mutate(&copy)

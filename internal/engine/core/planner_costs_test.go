@@ -23,7 +23,12 @@ import (
 func TestPlannerCostsHashExecution(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
-	for _, q := range []string{"CREATE TABLE t(n INT,s TEXT)", "INSERT INTO t VALUES(2,'b'),(1,'a'),(2,'b'),(NULL,NULL),(3,'c')", "CREATE INDEX planner_cost_hash_z ON t USING hash(n)", "CREATE INDEX planner_cost_hash_a ON t USING hash(n)"} {
+	for _, q := range []string{
+		"CREATE TABLE t(n INT,s TEXT)",
+		"INSERT INTO t VALUES(2,'b'),(1,'a'),(2,'b'),(NULL,NULL),(3,'c')",
+		"CREATE INDEX planner_cost_hash_z ON t USING hash(n)",
+		"CREATE INDEX planner_cost_hash_a ON t USING hash(n)",
+	} {
 		enginetest.PlannerCostCommand(t, s, q)
 	}
 	selected, root := hashRoot(t, e, "planner_cost_hash_z")
@@ -101,26 +106,34 @@ func TestPlannerCostsHashExecution(t *testing.T) {
 				t.Fatal(err)
 			}
 			query, source, release := enginetest.HashCaptureQuery(t, e, op, "SELECT n FROM t WHERE n=2")
-			if len(source.Heap.HashIndexes) != 2 || source.Heap.HashIndexes[0].Address != selected.Address() || source.Heap.HashIndexes[0].Name != "planner_cost_hash_z" || source.Heap.HashIndexes[0].Root != root || source.Heap.HashIndexes[1].Address != alternative.Address() || source.Heap.HashIndexes[1].Name != "planner_cost_hash_a" || source.Heap.HashIndexes[1].Root != otherRoot {
+			if len(source.Heap.HashIndexes) != 2 ||
+				source.Heap.HashIndexes[0].Address != selected.Address() ||
+				source.Heap.HashIndexes[0].Name != "planner_cost_hash_z" ||
+				source.Heap.HashIndexes[0].Root != root ||
+				source.Heap.HashIndexes[1].Address != alternative.Address() ||
+				source.Heap.HashIndexes[1].Name != "planner_cost_hash_a" ||
+				source.Heap.HashIndexes[1].Root != otherRoot {
 				t.Fatal("admitted competing indexes lost identity order", source.Heap.HashIndexes)
 			}
 			stage := hashFilterStage(t, query, source, nil)
 			if tc.hash {
-				if source.ScanDecision.Method != plan.HashCandidates || source.ScanDecision.Index != selected.Address() || source.ScanDecision.IndexName != "planner_cost_hash_z" {
-					t.Fatal("selected decision disagrees with EXPLAIN/captured root", source.ScanDecision)
+				if source.Planner.ScanDecision.Method != plan.HashCandidates ||
+					source.Planner.ScanDecision.Index != selected.Address() ||
+					source.Planner.ScanDecision.IndexName != "planner_cost_hash_z" {
+					t.Fatal("selected decision disagrees with EXPLAIN/captured root", source.Planner.ScanDecision)
 				}
-			} else if source.ScanDecision.Method != plan.FullScan {
-				t.Fatal("costly profile retained hash decision", source.ScanDecision)
+			} else if source.Planner.ScanDecision.Method != plan.FullScan {
+				t.Fatal("costly profile retained hash decision", source.Planner.ScanDecision)
 			}
-			expected := plan.DecideScan(source.PlannerCosts, source.PlannerRows, 1, selected.Address(), "planner_cost_hash_z")
+			expected := plan.DecideScan(source.Planner.Costs, source.Planner.Rows, 1, selected.Address(), "planner_cost_hash_z")
 			if tc.seq == "off" && tc.index == "on" {
 				expected.Method = plan.HashCandidates
 			}
 			if tc.index == "off" {
-				expected = plan.DecideScan(source.PlannerCosts, source.PlannerRows, 1, ids.ObjectAddress{}, "")
+				expected = plan.DecideScan(source.Planner.Costs, source.Planner.Rows, 1, ids.ObjectAddress{}, "")
 			}
-			if source.ScanDecision != expected {
-				t.Fatal("method preference changed cost fields/index identity", source.ScanDecision, expected)
+			if source.Planner.ScanDecision != expected {
+				t.Fatal("method preference changed cost fields/index identity", source.Planner.ScanDecision, expected)
 			}
 			if tc.hash {
 				if stage.HashCandidates == nil || stage.HashCandidates.Root != root || len(stage.HashCandidates.Occurrences) != 2 {
@@ -135,8 +148,8 @@ func TestPlannerCostsHashExecution(t *testing.T) {
 			if tc.hash && stage.HashCandidates.Position != 2 {
 				t.Fatal("candidate producer not consumed")
 			}
-			if analyzed && source.PlannerRows != 5 || !analyzed && source.PlannerRows != 1000 {
-				t.Fatal("execution did not use detached maintenance estimate", source.PlannerRows)
+			if analyzed && source.Planner.Rows != 5 || !analyzed && source.Planner.Rows != 1000 {
+				t.Fatal("execution did not use detached maintenance estimate", source.Planner.Rows)
 			}
 			stage.Close()
 			release()
@@ -169,8 +182,13 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 	state.Input, state.Output = scope.Input, scope.Output
 	state.CapturePlannerAdmission()
 	_, root := hashRoot(t, e, "seqscan_retained_hash")
-	decision, costs, methods := source.ScanDecision, source.PlannerCosts, state.Methods
-	if decision.Method != plan.HashCandidates || decision.HashCost <= decision.FullCost || len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != root || !methods.NoSeqScan || methods.NoIndexScan {
+	decision, costs, methods := source.Planner.ScanDecision, source.Planner.Costs, state.Methods
+	if decision.Method != plan.HashCandidates ||
+		decision.HashCost <= decision.FullCost ||
+		len(source.Heap.HashIndexes) != 1 ||
+		source.Heap.HashIndexes[0].Root != root ||
+		!methods.NoSeqScan ||
+		methods.NoIndexScan {
 		t.Fatal("implicit source missed admitted high-cost preference", decision, methods, source.Heap.HashIndexes)
 	}
 	// A live implicit statement owns the session lease. Advance effective
@@ -185,8 +203,12 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 	s.Settings.Typed["cpu_index_tuple_cost"] = settings.Value{Number: .005}
 	s.Settings.Mu.Unlock()
 	state.CapturePlannerAdmission()
-	if source.ScanDecision != decision || source.PlannerCosts != costs || costs.IndexTuple != 1000000 || state.Methods != methods || op.PlannerMethods != methods {
-		t.Fatal("retained admission borrowed effective settings", source.ScanDecision, state.Methods)
+	if source.Planner.ScanDecision != decision ||
+		source.Planner.Costs != costs ||
+		costs.IndexTuple != 1000000 ||
+		state.Methods != methods ||
+		op.PlannerMethods != methods {
+		t.Fatal("retained admission borrowed effective settings", source.Planner.ScanDecision, state.Methods)
 	}
 	stage, err := exec.OpenNode(context.Background(), state, state.HashFilter)
 	if err != nil {
@@ -199,7 +221,7 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 		t.Fatal(stage.Count(), err)
 	}
 	stage.Close()
-	if source.ScanDecision != decision || source.Heap.HashIndexes[0].Root != root {
+	if source.Planner.ScanDecision != decision || source.Heap.HashIndexes[0].Root != root {
 		t.Fatal("opening changed retained decision/root")
 	}
 	release()
@@ -211,8 +233,14 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 	defer next.Done()
 	nextQuery, nextSource, nextRelease := enginetest.HashCaptureQuery(t, e, next, "SELECT n FROM t WHERE n=2")
 	nextStage := hashFilterStage(t, nextQuery, nextSource, nil)
-	if nextSource.ScanDecision.Method != plan.FullScan || nextStage.HashCandidates != nil || !next.PlannerMethods.NoIndexScan || next.PlannerMethods.NoSeqScan || nextSource.PlannerCosts.IndexTuple != .005 || len(nextSource.Heap.HashIndexes) != 1 || nextSource.Heap.HashIndexes[0].Root != root {
-		t.Fatal("new implicit admission missed changed policy or lost safe root", nextSource.ScanDecision, next.PlannerMethods)
+	if nextSource.Planner.ScanDecision.Method != plan.FullScan ||
+		nextStage.HashCandidates != nil ||
+		!next.PlannerMethods.NoIndexScan ||
+		next.PlannerMethods.NoSeqScan ||
+		nextSource.Planner.Costs.IndexTuple != .005 ||
+		len(nextSource.Heap.HashIndexes) != 1 ||
+		nextSource.Heap.HashIndexes[0].Root != root {
+		t.Fatal("new implicit admission missed changed policy or lost safe root", nextSource.Planner.ScanDecision, next.PlannerMethods)
 	}
 	if err := nextStage.Drain(context.Background()); err != nil || nextStage.Count() != 2 {
 		t.Fatal(nextStage.Count(), err)
@@ -224,7 +252,13 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 func TestPlannerSeqscanRequiredFallback(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
-	for _, q := range []string{"CREATE TABLE t(n INT,s TEXT)", "INSERT INTO t VALUES(2,'b'),(2,'b'),(NULL,NULL)", "CREATE INDEX seqscan_safe_hash ON t USING hash(n)", "SET enable_seqscan=off", "SET cpu_index_tuple_cost=1000000"} {
+	for _, q := range []string{
+		"CREATE TABLE t(n INT,s TEXT)",
+		"INSERT INTO t VALUES(2,'b'),(2,'b'),(NULL,NULL)",
+		"CREATE INDEX seqscan_safe_hash ON t USING hash(n)",
+		"SET enable_seqscan=off",
+		"SET cpu_index_tuple_cost=1000000",
+	} {
 		enginetest.PlannerCostCommand(t, s, q)
 	}
 	for _, q := range []string{"SELECT n FROM t WHERE s='b'", "SELECT n FROM t WHERE n IS NULL"} {
@@ -234,8 +268,8 @@ func TestPlannerSeqscanRequiredFallback(t *testing.T) {
 		}
 		query, source, release := enginetest.HashCaptureQuery(t, e, op, q)
 		stage := hashFilterStage(t, query, source, nil)
-		if len(source.Heap.HashIndexes) != 1 || source.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
-			t.Fatal("seqscan off fabricated an eligible index", source.ScanDecision, stage.HashCandidates)
+		if len(source.Heap.HashIndexes) != 1 || source.Planner.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
+			t.Fatal("seqscan off fabricated an eligible index", source.Planner.ScanDecision, stage.HashCandidates)
 		}
 		if err := stage.Drain(context.Background()); err != nil {
 			t.Fatal(err)
@@ -293,7 +327,7 @@ func TestPlannerCostsAdmission(t *testing.T) {
 		}
 		defer r.Rows.Close()
 		rows := r.Rows.(*exec.FinalRows)
-		if rows.Source == nil || rows.Source.PlannerCosts.Tuple != want {
+		if rows.Source == nil || rows.Source.Planner.Costs.Tuple != want {
 			t.Fatal("prepared retained old admission", rows.Source, want)
 		}
 	}
@@ -306,9 +340,9 @@ func TestPlannerCostsAdmission(t *testing.T) {
 	execute(3)
 	enginetest.PlannerCostCommand(t, s, "DECLARE costs_cursor NO SCROLL CURSOR FOR SELECT n FROM t")
 	cursor := core.PayloadOf(s).Cursors.Entries["costs_cursor"]
-	costs, decision := cursor.Source.PlannerCosts, cursor.Source.ScanDecision
+	costs, decision := cursor.Source.Planner.Costs, cursor.Source.Planner.ScanDecision
 	enginetest.PlannerCostCommand(t, s, "SET LOCAL cpu_tuple_cost=4")
-	if cursor.Source.PlannerCosts != costs || cursor.Source.ScanDecision != decision || costs.Tuple != 3 {
+	if cursor.Source.Planner.Costs != costs || cursor.Source.Planner.ScanDecision != decision || costs.Tuple != 3 {
 		t.Fatal("retained cursor borrowed settings")
 	}
 	enginetest.PlannerCostCommand(t, s, "CLOSE costs_cursor")
@@ -329,17 +363,17 @@ func TestPlannerCostsAdmission(t *testing.T) {
 	})
 	portal := core.ProtocolPortalOf(core.PayloadOf(s).PreparedSQL.Binding("cost_portal"))
 	producer := core.PortalProducer(portal)
-	if producer == nil || producer.Source.PlannerCosts.Tuple != 5 {
+	if producer == nil || producer.Source.Planner.Costs.Tuple != 5 {
 		t.Fatal("portal missed opening admission")
 	}
 	portalSource := producer.Source
-	portalDecision := portalSource.ScanDecision
+	portalDecision := portalSource.Planner.ScanDecision
 	enginetest.PlannerCostCommand(t, s, "SET LOCAL cpu_tuple_cost=6")
 	command(func(scope *core.StatementScope) error {
 		_, err := scope.ExecuteProtocolPortal("cost_portal", 1, func([]session.ProtocolField) error { return nil }, nil, nil, core.CopyProtocolHooks{})
 		return err
 	})
-	if producer.Source != portalSource || portalSource.PlannerCosts.Tuple != 5 || portalSource.ScanDecision != portalDecision {
+	if producer.Source != portalSource || portalSource.Planner.Costs.Tuple != 5 || portalSource.Planner.ScanDecision != portalDecision {
 		t.Fatal("portal resume recaptured settings/source")
 	}
 	command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal("cost_portal") })
@@ -360,11 +394,11 @@ func TestPlannerCostsParallelExecution(t *testing.T) {
 			_, query, source, _, probe := aggregateCombineParallelFixture(t)
 			switch profile {
 			case "setup":
-				source.PlannerCosts.ParallelSetup = 1000000
+				source.Planner.Costs.ParallelSetup = 1000000
 			case "delivery":
-				source.PlannerCosts.ParallelTuple = 1000000
+				source.Planner.Costs.ParallelTuple = 1000000
 			case "size":
-				source.PlannerCosts.MinParallelTableBlocks = 715827882
+				source.Planner.Costs.MinParallelTableBlocks = 715827882
 			}
 			entered := make(chan *exec.State, 2)
 			release := make(chan struct{})
@@ -446,11 +480,11 @@ func TestPlannerCostsParallelExecution(t *testing.T) {
 			query, source := enginetest.QueryFixture(t, engine.New(), "SELECT id FROM t")
 			switch profile {
 			case "setup":
-				source.PlannerCosts.ParallelSetup = 1000000
+				source.Planner.Costs.ParallelSetup = 1000000
 			case "delivery":
-				source.PlannerCosts.ParallelTuple = 1000000
+				source.Planner.Costs.ParallelTuple = 1000000
 			case "size":
-				source.PlannerCosts.MinParallelTableBlocks = 715827882
+				source.Planner.Costs.MinParallelTableBlocks = 715827882
 			}
 			rows, n, err := exec.FinalizeSelect(context.Background(), query.Root, source, nil, 2)
 			if err != nil || n != 4 {

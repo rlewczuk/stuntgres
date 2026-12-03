@@ -50,7 +50,14 @@ func btreeGiSTProbeKey(capture *CapturedBtreeGiSTIndex, probe *plan.BtreeGiSTPro
 			if procedure == nil || procedure != probe.Comparison.RoutineReference {
 				continue
 			}
-			expected, err := sqltype.BindComparisonPredicate(btreeGiSTComparison[strategy], key.Usage.Type, key.Usage.Type, probe.Comparison.ResultUsage().Type, key.Usage.Collation, false)
+			expected, err := sqltype.BindComparisonPredicate(
+				btreeGiSTComparison[strategy],
+				key.Usage.Type,
+				key.Usage.Type,
+				probe.Comparison.ResultUsage().Type,
+				key.Usage.Collation,
+				false,
+			)
 			if err == nil && probe.Comparison.Predicate.Equal(expected) {
 				return i
 			}
@@ -62,7 +69,14 @@ func btreeGiSTProbeKey(capture *CapturedBtreeGiSTIndex, probe *plan.BtreeGiSTPro
 // ChooseBtreeGiSTScan treats flat membership as an explicit alternative only;
 // it has no estimate of tree selectivity or ordering and never displaces a
 // selected hash/bloom path.
-func ChooseBtreeGiSTScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods settings.PlannerMethods, indexes []CapturedBtreeGiSTIndex) plan.ScanDecision {
+func ChooseBtreeGiSTScan(
+	current plan.ScanDecision,
+	filter *plan.FilterNode,
+	ref ids.ObjectRef,
+	scope, frame uint32,
+	methods settings.PlannerMethods,
+	indexes []CapturedBtreeGiSTIndex,
+) plan.ScanDecision {
 	if current.Method != plan.FullScan || methods.NoIndexScan || !methods.NoSeqScan || len(indexes) == 0 {
 		return current
 	}
@@ -83,11 +97,28 @@ func ChooseBtreeGiSTScan(current plan.ScanDecision, filter *plan.FilterNode, ref
 func btreeGiSTFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, child *Stage) (*candidateSelection, error) {
 	state.CapturePlannerAdmission()
 	source := child.Source
-	if state.Methods.NoIndexScan || !state.Methods.NoSeqScan || state.Locking || state.Outer != nil || state.Invocation != nil ||
-		source == nil || source != state.Source || source.btreeGiSTFilter != n || source.ScanDecision.Method != plan.BtreeGiSTCandidates ||
-		source.Kind != sourceHeap || source.View == nil || source.Sources != nil || source.RLS != nil || source.RlsDenied || source.Heap.PartialMask != nil ||
-		source.Input != nil || source.Nested.Root != nil || len(source.Heap.Own) != 0 || len(source.Heap.Repaired) != 0 ||
-		child.scanRange || child.Selection != nil || child.Produce != nil {
+	if state.Methods.NoIndexScan ||
+		!state.Methods.NoSeqScan ||
+		state.Locking ||
+		state.Outer != nil ||
+		state.Invocation != nil ||
+		source == nil ||
+		source != state.Source ||
+		source.btreeGiSTFilter != n ||
+		source.Planner.ScanDecision.Method != plan.BtreeGiSTCandidates ||
+		source.Kind != sourceHeap ||
+		source.View == nil ||
+		source.Sources != nil ||
+		source.RowSecurity.Program != nil ||
+		source.RowSecurity.Denied ||
+		source.Heap.PartialMask != nil ||
+		source.Input != nil ||
+		source.Nested.Root != nil ||
+		len(source.Heap.Own) != 0 ||
+		len(source.Heap.Repaired) != 0 ||
+		child.scanRange ||
+		child.Selection != nil ||
+		child.Produce != nil {
 		return nil, nil
 	}
 	evaluation := state.Evaluation(ctx)
@@ -100,7 +131,7 @@ func btreeGiSTFilterCandidates(ctx context.Context, state *State, n *plan.Filter
 	}
 	for i := range source.BtreeGiSTIndexes {
 		capture := &source.BtreeGiSTIndexes[i]
-		if capture.Address != source.ScanDecision.Index || capture.Root == nil {
+		if capture.Address != source.Planner.ScanDecision.Index || capture.Root == nil {
 			continue
 		}
 		key := btreeGiSTProbeKey(capture, &probe)
@@ -138,7 +169,14 @@ func btreeGiSTFilterCandidates(ctx context.Context, state *State, n *plan.Filter
 // exact row/version/position and require one entry per visible occurrence
 // even if its key would not match. Neither a corrupt nor a partial root may
 // silently suppress rows. Old entries at valid but invisible slots are fine.
-func btreeGiSTOccurrences(ctx context.Context, source *Source, root *storage.IndexRoot, key *BtreeGiSTSearchKey, probe *plan.BtreeGiSTProbe, value sqltype.Value) ([]int, bool, error) {
+func btreeGiSTOccurrences(
+	ctx context.Context,
+	source *Source,
+	root *storage.IndexRoot,
+	key *BtreeGiSTSearchKey,
+	probe *plan.BtreeGiSTProbe,
+	value sqltype.Value,
+) ([]int, bool, error) {
 	count := source.Count()
 	var visible map[int]int
 	var seen []uint64

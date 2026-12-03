@@ -50,9 +50,9 @@ func sepgsqlInitializationSource(t *testing.T, scope *core.StatementScope, evalu
 	t.Cleanup(source.Close)
 	source.Host = core.HostOf(scope)
 	source.Authority = &exec.Authority{Host: core.HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog}
-	source.PlannerCosts = settings.DefaultPlannerCosts()
-	source.PlannerCosts.ParallelSetup, source.PlannerCosts.ParallelTuple, source.PlannerCosts.MinParallelTableBlocks = 0, 0, 0
-	source.PlannerRows, source.PlannerColumns = 1000, len(evaluation.Catalog.MustRelation(ref.Address).Columns)
+	source.Planner.Costs = settings.DefaultPlannerCosts()
+	source.Planner.Costs.ParallelSetup, source.Planner.Costs.ParallelTuple, source.Planner.Costs.MinParallelTableBlocks = 0, 0, 0
+	source.Planner.Rows, source.Planner.Columns = 1000, len(evaluation.Catalog.MustRelation(ref.Address).Columns)
 	return source
 }
 

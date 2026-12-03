@@ -43,7 +43,7 @@ func TestJoinAssociationCapturedData(t *testing.T) {
 	for _, kind := range []SourceKind{SourceAnonymous, SourceMaterialized} {
 		candidate := func() (*plan.SourceNode, *Source) {
 			node := &plan.SourceNode{Ref: ref, Occurrence: 1, QuerySchema: append(plan.QuerySchema(nil), relation.Columns...)}
-			data := &Source{Kind: kind, Ref: ref, Occurrence: 1, PlannerColumns: 1, Anonymous: [][]sqltype.Value{{value}}}
+			data := &Source{Kind: kind, Ref: ref, Identity: SourceIdentity{Occurrence: 1}, Planner: SourcePlanner{Columns: 1}, Anonymous: [][]sqltype.Value{{value}}}
 			if kind == SourceMaterialized {
 				data.Flat.Width, data.Flat.Count = 1, 1
 			}
@@ -67,8 +67,8 @@ func TestJoinAssociationCapturedData(t *testing.T) {
 			{"wrong reference", func(_ *plan.SourceNode, c *Source) { c.Ref.Address.ObjectID++ }},
 			{"stale epoch", func(_ *plan.SourceNode, c *Source) { c.Ref.Epoch++ }},
 			{"foreign domain", func(_ *plan.SourceNode, c *Source) { c.Ref = foreignRef }},
-			{"occurrence", func(_ *plan.SourceNode, c *Source) { c.Occurrence++ }},
-			{"planner width", func(_ *plan.SourceNode, c *Source) { c.PlannerColumns++ }},
+			{"occurrence", func(_ *plan.SourceNode, c *Source) { c.Identity.Occurrence++ }},
+			{"planner width", func(_ *plan.SourceNode, c *Source) { c.Planner.Columns++ }},
 			{"missing backing", func(_ *plan.SourceNode, c *Source) { c.Anonymous = nil }},
 			{"unknown kind", func(_ *plan.SourceNode, c *Source) { c.Kind = SourceKind(255) }},
 			{"schema width", func(n *plan.SourceNode, _ *Source) { n.QuerySchema = append(n.QuerySchema, catalog.Column{}) }},

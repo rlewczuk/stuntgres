@@ -46,7 +46,7 @@ func (s *RelationScan) start(source *Source, p *relationScanProgress) {
 		source.Input != nil ||
 		source.Kind == SourceSingleton ||
 		source.Nested.Root != nil ||
-		source.RlsDenied {
+		source.RowSecurity.Denied {
 		return
 	}
 	if s.readSource {

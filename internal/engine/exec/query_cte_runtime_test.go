@@ -35,8 +35,8 @@ func TestQueryCTESuccessfulCloseFailureVeto(t *testing.T) {
 }
 
 func TestQueryCTEMandatoryPhysicalFrontier(t *testing.T) {
-	marked := &Source{Occurrence: 0}
-	unmarked := &Source{Occurrence: 1}
+	marked := &Source{Identity: SourceIdentity{Occurrence: 0}}
+	unmarked := &Source{Identity: SourceIdentity{Occurrence: 1}}
 	locks := &LockContext{Leaves: []QueryLockLeaf{
 		{Source: marked, Mark: plan.RowMark{Mode: lock.ForUpdate}},
 		{Source: unmarked},

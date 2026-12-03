@@ -101,7 +101,7 @@ func TestRLSBaseDeniedTargetHistory(t *testing.T) {
 		func() {
 			defer source.Close()
 			core.BorrowQueryAuthority(source, scope)
-			if !source.RlsDenied || source.Ref != leaf.Ref || source.View == nil || source.View.Data() != data || source.View.Data().GenerationAt(address) != generation {
+			if !source.RowSecurity.Denied || source.Ref != leaf.Ref || source.View == nil || source.View.Data() != data || source.View.Data().GenerationAt(address) != generation {
 				t.Fatal("denied target lost retained identity/ownership/generation")
 			}
 			if source.Heap.Committed != nil || source.Heap.Own != nil || source.Heap.Visible != nil || source.Heap.HashIndexes != nil || source.Heap.PartialMask != nil {
@@ -130,7 +130,7 @@ func TestRLSBaseDeniedTargetHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ordinary.Close()
-	if len(ordinary.Heap.Committed) < 4 || len(ordinary.Heap.Own) < 2 || len(ordinary.Heap.Visible) != 2 || ordinary.RlsDenied {
+	if len(ordinary.Heap.Committed) < 4 || len(ordinary.Heap.Own) < 2 || len(ordinary.Heap.Visible) != 2 || ordinary.RowSecurity.Denied {
 		t.Fatal("denied captures corrupted ordinary selection of actual history")
 	}
 }

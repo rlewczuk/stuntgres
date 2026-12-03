@@ -222,11 +222,11 @@ func (s *State) associationPlain(n *plan.SourceNode) bool {
 
 // This validates candidate data only; current owner admission stays with State.
 func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) bool {
-	if c.Ref != n.Ref || c.Occurrence != n.Occurrence || c.Ref.Domain() != read.Domain() || c.Ref.Epoch != read.Epoch() {
+	if c.Ref != n.Ref || c.Identity.Occurrence != n.Occurrence || c.Ref.Domain() != read.Domain() || c.Ref.Epoch != read.Epoch() {
 		return false
 	}
 	relation, exists := read.Relation(n.Ref.Address)
-	if !exists || relation.RelationKind != catalog.CatalogRelation || len(relation.Columns) != len(n.Schema()) || c.PlannerColumns != len(n.Schema()) {
+	if !exists || relation.RelationKind != catalog.CatalogRelation || len(relation.Columns) != len(n.Schema()) || c.Planner.Columns != len(n.Schema()) {
 		return false
 	}
 	if c.View != nil && c.View.Catalog() != read {
@@ -249,8 +249,8 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		c.Nested.Stage == nil &&
 		c.Inheritance.Segments == nil &&
 		c.Inheritance.Pruner == nil &&
-		c.RLS == nil &&
-		!c.RlsDenied &&
+		c.RowSecurity.Program == nil &&
+		!c.RowSecurity.Denied &&
 		c.Heap.ReadLease == nil &&
 		c.Heap.PartialMask == nil &&
 		len(c.Heap.HashIndexes) == 0 &&
@@ -258,24 +258,24 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		c.Locks == nil &&
 		c.Lineage == nil &&
 		c.Nested.Inherited.Mode == 0 &&
-		c.StoredRef == (ids.ObjectRef{}) &&
-		c.RoutineRecipe == nil &&
-		len(c.RoutineChecks) == 0 &&
-		len(c.Provenance) == 0 &&
-		len(c.Versions) == 0 &&
-		c.VersionValid == nil &&
-		c.JoinLeft == nil &&
-		c.JoinRight == nil &&
-		c.JoinPairs == nil &&
-		c.invocationLineage == nil &&
-		len(c.PhysicalRefs) == 0 &&
-		len(c.PresenceSlots) == 0 &&
-		len(c.Occurrences) == 0 &&
+		c.Manifest.Ref == (ids.ObjectRef{}) &&
+		c.Manifest.Recipe == nil &&
+		len(c.Manifest.Checks) == 0 &&
+		len(c.Identity.Provenance) == 0 &&
+		len(c.Identity.Versions) == 0 &&
+		c.Identity.VersionValid == nil &&
+		c.Join.Left == nil &&
+		c.Join.Right == nil &&
+		c.Join.Pairs == nil &&
+		c.Join.invocationLineage == nil &&
+		len(c.Identity.PhysicalRefs) == 0 &&
+		len(c.Presence.Slots) == 0 &&
+		len(c.Identity.Occurrences) == 0 &&
 		c.Heap.Committed == nil &&
 		c.Heap.Own == nil &&
 		c.Heap.Repaired == nil &&
 		c.Heap.Headers == nil &&
-		c.RawXmax == nil &&
+		c.Identity.RawXmax == nil &&
 		c.Heap.Visible == nil &&
 		!c.Heap.NeedsBirthFilter &&
 		c.Flat.Values == nil &&
@@ -284,9 +284,9 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		c.Inheritance.Ends == nil &&
 		c.Window.Values == nil &&
 		c.Window.Indices == nil &&
-		c.PresenceCount == 0 &&
-		c.PresenceConstant == nil &&
-		c.presenceFlat == nil &&
+		c.Presence.Count == 0 &&
+		c.Presence.Constant == nil &&
+		c.Presence.flat == nil &&
 		!c.Flat.projectionPending
 }
 

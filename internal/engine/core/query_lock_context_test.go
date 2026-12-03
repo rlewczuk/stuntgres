@@ -160,8 +160,8 @@ func TestQueryLockContextsAndReferenceKinds(t *testing.T) {
 		if present, err := stage.Next(op.Context(), row); err != nil || present {
 			t.Fatal("empty foreign sibling changed multiplicity", present, err)
 		}
-		if source.Locks == nil || !source.Locks.IdentityOnly || len(source.Locks.Leaves) != 2 || len(source.Occurrences) != 2 || len(source.Provenance) != 2 || source.Provenance[0] != 0 || source.Provenance[1] != exec.AbsentQueryIndex {
-			t.Fatal("actual identity capture lost alternative lineage", source.Locks, source.Occurrences, source.Provenance)
+		if source.Locks == nil || !source.Locks.IdentityOnly || len(source.Locks.Leaves) != 2 || len(source.Identity.Occurrences) != 2 || len(source.Identity.Provenance) != 2 || source.Identity.Provenance[0] != 0 || source.Identity.Provenance[1] != exec.AbsentQueryIndex {
+			t.Fatal("actual identity capture lost alternative lineage", source.Locks, source.Identity.Occurrences, source.Identity.Provenance)
 		}
 		for resource := range e.Locks.Inspect().Resources {
 			if resource.Row != 0 {

@@ -137,16 +137,16 @@ func TestPGSequencesEffectiveRowMarks(t *testing.T) {
 	}}
 	// A transparent stored/derived expansion may contain both the SQL-only
 	// catalog occurrence and a genuinely marked table. Preserve its identities.
-	expanded := &exec.Source{Kind: exec.SourceMaterialized, Occurrences: []int{0, 1}}
+	expanded := &exec.Source{Kind: exec.SourceMaterialized, Identity: exec.SourceIdentity{Occurrences: []int{0, 1}}}
 	inputs := &exec.Source{Sources: []*exec.Source{expanded}, Locks: locks}
 	pending := exec.AppendPendingRowMarks(nil, []plan.RowMark{requested}, inputs)
 	if len(pending) != 1 || !reflect.DeepEqual(pending[0].Occurrences, []int{1}) || pending[0].Mark != requested {
 		t.Fatal("effective expansion changed ordinary physical mark", pending)
 	}
-	if !reflect.DeepEqual(expanded.Occurrences, []int{0, 1}) || locks.Leaves[0].Leaf.Mark != requested || locks.Leaves[0].Mark != (plan.RowMark{}) {
+	if !reflect.DeepEqual(expanded.Identity.Occurrences, []int{0, 1}) || locks.Leaves[0].Leaf.Mark != requested || locks.Leaves[0].Mark != (plan.RowMark{}) {
 		t.Fatal("effective decision mutated SQL marks or source identities")
 	}
-	inputs.Sources[0] = &exec.Source{Occurrence: 0}
+	inputs.Sources[0] = &exec.Source{Identity: exec.SourceIdentity{Occurrence: 0}}
 	if pending := exec.AppendPendingRowMarks(nil, []plan.RowMark{requested}, inputs); len(pending) != 0 {
 		t.Fatal("SQL-only catalog mark reached physical arbitration", pending)
 	}
@@ -165,17 +165,17 @@ func TestDataTypePrivilegesEffectiveRowMarks(t *testing.T) {
 		{Leaf: exec.Leaf{Relation: view, Mark: requested}, Mark: exec.EffectiveQueryRowMark(view, requested)},
 		{Leaf: exec.Leaf{Relation: table, Mark: requested}, Mark: exec.EffectiveQueryRowMark(table, requested)},
 	}}
-	expanded := &exec.Source{Kind: exec.SourceMaterialized, Occurrences: []int{0, 1}}
+	expanded := &exec.Source{Kind: exec.SourceMaterialized, Identity: exec.SourceIdentity{Occurrences: []int{0, 1}}}
 	inputs := &exec.Source{Sources: []*exec.Source{expanded}, Locks: locks}
 	pending := exec.AppendPendingRowMarks(nil, []plan.RowMark{requested}, inputs)
 	if len(pending) != 1 || !reflect.DeepEqual(pending[0].Occurrences, []int{1}) || pending[0].Mark != requested {
 		t.Fatal("metadata expansion changed real tuple marks", pending)
 	}
-	inputs.Sources[0] = &exec.Source{Occurrence: 0}
+	inputs.Sources[0] = &exec.Source{Identity: exec.SourceIdentity{Occurrence: 0}}
 	if pending := exec.AppendPendingRowMarks(nil, []plan.RowMark{requested}, inputs); len(pending) != 0 {
 		t.Fatal("metadata tuple mark reached arbitration", pending)
 	}
-	if locks.Leaves[0].Leaf.Mark != requested || locks.Leaves[0].Mark != (plan.RowMark{}) || !reflect.DeepEqual(expanded.Occurrences, []int{0, 1}) {
+	if locks.Leaves[0].Leaf.Mark != requested || locks.Leaves[0].Mark != (plan.RowMark{}) || !reflect.DeepEqual(expanded.Identity.Occurrences, []int{0, 1}) {
 		t.Fatal("physical suppression mutated SQL demand or expansion")
 	}
 }

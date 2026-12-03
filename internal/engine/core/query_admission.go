@@ -457,7 +457,13 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					}
 					if locks != nil {
 						occurrences := exec.QueryTreeOccurrences(admitted.root, inputs, nil)
-						source.Lineage = &exec.QueryLockLineage{Root: admitted.root, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
+						source.Lineage = &exec.QueryLockLineage{
+							Root:   admitted.root,
+							Inputs: inputs,
+							Stage: &exec.Source{Kind: exec.SourceMaterialized, Identity: exec.SourceIdentity{
+								Occurrences: occurrences,
+							}},
+						}
 					}
 				}
 			default:
@@ -518,15 +524,15 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 		if !denied {
 			e.captureReadSourcesLocked(scope, source)
 		}
-		source.RLS = program
+		source.RowSecurity.Program = program
 		plannerStore := e.Storage.Relations[leaf.Ref.Address]
 		if plannerStore == nil {
 			plannerStore = e.PrivateStorageLocked(scope.PendingCatalog(), leaf.Ref.Address)
 		}
-		source.PlannerRows = explain.PlannerSourceRows(plannerStore)
-		source.PlannerColumns = len(leaf.Relation.Columns)
+		source.Planner.Rows = explain.PlannerSourceRows(plannerStore)
+		source.Planner.Columns = len(leaf.Relation.Columns)
 		borrowQueryAuthority(source, scope)
-		source.Occurrence = i
+		source.Identity.Occurrence = i
 		source.Locks = locks
 		if locks != nil && source.Lineage == nil {
 			exec.CaptureQueryLockLeaves(locks, leaf, source, mark)
@@ -616,13 +622,13 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 }
 
 func borrowQueryAuthority(s *exec.Source, scope *StatementScope) {
-	s.PlannerCosts = scope.Op.PlannerCosts
-	s.ScanFraction = 1
+	s.Planner.Costs = scope.Op.PlannerCosts
+	s.Planner.ScanFraction = 1
 	s.Authority = scope.authority
-	if scope.sqlRoutine.binding != nil && s.RoutineRecipe == nil {
+	if scope.sqlRoutine.binding != nil && s.Manifest.Recipe == nil {
 		// Borrow the same original frozen action manifest for runtime demand.
 		// Nested stored views install their own consumer/manifest separately.
-		s.RoutineChecks = scope.sqlRoutine.binding.Dependencies
+		s.Manifest.Checks = scope.sqlRoutine.binding.Dependencies
 	}
 	s.Host = nil
 	if s.Authority == nil {

@@ -81,7 +81,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 			if projected != nil {
 				found := false
 				for i, occurrence := range c.QueryOccurrences {
-					if occurrence == source.Occurrence && i < len(projected) {
+					if occurrence == source.Identity.Occurrence && i < len(projected) {
 						version, found = projected[i], true
 						break
 					}

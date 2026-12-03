@@ -54,8 +54,8 @@ func TestBloomCollisionRecheck(t *testing.T) {
 	stage := hashFilterStage(t, query, source, nil)
 	defer stage.Close()
 	selection := stage.HashCandidates
-	if source.ScanDecision.Method != plan.BloomCandidates || selection == nil || selection.Bloom != root.Bloom || selection.Root != nil || len(selection.Occurrences) < 3 {
-		t.Fatal("real lossy candidate path was not admitted", source.ScanDecision, selection)
+	if source.Planner.ScanDecision.Method != plan.BloomCandidates || selection == nil || selection.Bloom != root.Bloom || selection.Root != nil || len(selection.Occurrences) < 3 {
+		t.Fatal("real lossy candidate path was not admitted", source.Planner.ScanDecision, selection)
 	}
 	falseCandidate := false
 	for _, ordinal := range selection.Occurrences {

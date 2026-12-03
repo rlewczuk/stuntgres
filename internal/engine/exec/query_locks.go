@@ -45,18 +45,18 @@ func CaptureQueryLockLeaves(locks *LockContext, leaf Leaf, source *Source, mark 
 		mixed = mixed || segment.Prefix.Foreign != nil
 	}
 	if mixed {
-		source.Occurrences = make([]int, len(source.Inheritance.Segments))
+		source.Identity.Occurrences = make([]int, len(source.Inheritance.Segments))
 		for i := range source.Inheritance.Segments {
 			segment := &source.Inheritance.Segments[i]
 			prefix := segment.Prefix
 			prefix.Authority, prefix.Host, prefix.Locks = source.Authority, source.Host, locks
-			prefix.Occurrence = len(locks.Leaves)
-			source.Occurrences[i] = prefix.Occurrence
+			prefix.Identity.Occurrence = len(locks.Leaves)
+			source.Identity.Occurrences[i] = prefix.Identity.Occurrence
 			locks.Leaves = append(locks.Leaves, QueryLockLeaf{Leaf: segment.Leaf, Source: prefix, Mark: mark})
 		}
 		return
 	}
-	source.Occurrence = len(locks.Leaves)
+	source.Identity.Occurrence = len(locks.Leaves)
 	locks.Leaves = append(locks.Leaves, QueryLockLeaf{Leaf: leaf, Source: source, Mark: mark})
 }
 
@@ -124,7 +124,7 @@ func queryLockSourceWidth(source *Source) int {
 	if source.Lineage != nil {
 		return QueryLockRecheckWidth(source.Lineage.Root, source.Lineage.Inputs)
 	}
-	if source.Inheritance.Segments != nil && source.Occurrences != nil {
+	if source.Inheritance.Segments != nil && source.Identity.Occurrences != nil {
 		return source.Flat.Width
 	}
 	return 0
@@ -174,8 +174,8 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		}
 		return RecheckLockedQuery(lineage.Root, lineage.Inputs, rows, &child, scratch, offset, frozen)
 	}
-	occurrence := source.Occurrence
-	if source.Inheritance.Segments != nil && source.Occurrences != nil {
+	occurrence := source.Identity.Occurrence
+	if source.Inheritance.Segments != nil && source.Identity.Occurrences != nil {
 		var index int
 		var err error
 		occurrence, index, err = source.queryMember(evaluation.QueryOccurrences, evaluation.QueryProvenance)
@@ -187,8 +187,8 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		}
 	}
 	row := rows[occurrence]
-	if source.Inheritance.Segments != nil && source.Occurrences != nil && row != nil {
-		for i, member := range source.Occurrences {
+	if source.Inheritance.Segments != nil && source.Identity.Occurrences != nil && row != nil {
+		for i, member := range source.Identity.Occurrences {
 			if member == occurrence {
 				mapped := source.Inheritance.Segments[i].MapValues(row)
 				frame := scratch[*offset : *offset+source.Flat.Width]
@@ -199,8 +199,8 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 			}
 		}
 	}
-	if source.RLS != nil && row != nil {
-		pass, _, err := EvaluateRowSecurity(source.RLS, evaluation, row)
+	if source.RowSecurity.Program != nil && row != nil {
+		pass, _, err := EvaluateRowSecurity(source.RowSecurity.Program, evaluation, row)
 		if err != nil || !pass {
 			return nil, false, err
 		}
@@ -357,16 +357,18 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 	source := child.Source
 	if !joined {
 		source = &Source{
-			Anonymous:   [][]sqltype.Value{},
-			Kind:        SourceMaterialized,
-			Occurrences: occurrences,
-			Authority:   state.Source.Authority,
-			Host:        state.Source.Host,
+			Anonymous: [][]sqltype.Value{},
+			Kind:      SourceMaterialized,
+			Identity: SourceIdentity{
+				Occurrences: occurrences,
+			},
+			Authority: state.Source.Authority,
+			Host:      state.Source.Host,
 		}
-		source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
-		source.PresenceConstant = child.Source.PresenceConstant
+		source.Presence.Slots, source.Presence.Count = child.Source.Presence.Slots, child.Source.Presence.Count
+		source.Presence.Constant = child.Source.Presence.Constant
 	}
-	source.Occurrences = occurrences
+	source.Identity.Occurrences = occurrences
 	out := ProducingStage(&child, child.Columns)
 	out.Source, out.Expressions, out.Evaluation = source, child.Expressions, child.Evaluation
 	out.Pending = nil
@@ -515,19 +517,19 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 				}
 				width := len(occurrences)
 				if width > 0 {
-					if missing := (index+1)*width - len(source.Versions); missing > 0 {
-						if source.VersionValid == nil {
-							source.VersionValid = make([]bool, len(source.Versions)/width)
-							for i := range source.VersionValid {
-								source.VersionValid[i] = true
+					if missing := (index+1)*width - len(source.Identity.Versions); missing > 0 {
+						if source.Identity.VersionValid == nil {
+							source.Identity.VersionValid = make([]bool, len(source.Identity.Versions)/width)
+							for i := range source.Identity.VersionValid {
+								source.Identity.VersionValid[i] = true
 							}
 						}
-						source.VersionValid = append(source.VersionValid, make([]bool, index+1-len(source.VersionValid))...)
-						source.Versions = append(source.Versions, make([]storage.RowVersion, missing)...)
+						source.Identity.VersionValid = append(source.Identity.VersionValid, make([]bool, index+1-len(source.Identity.VersionValid))...)
+						source.Identity.Versions = append(source.Identity.Versions, make([]storage.RowVersion, missing)...)
 					}
-					copy(source.Versions[index*width:(index+1)*width], versions)
-					if source.VersionValid != nil {
-						source.VersionValid[index] = true
+					copy(source.Identity.Versions[index*width:(index+1)*width], versions)
+					if source.Identity.VersionValid != nil {
+						source.Identity.VersionValid[index] = true
 					}
 				}
 				out.Selection = append(out.Selection, index)
@@ -542,11 +544,11 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 				}
 				out.Selection = append(out.Selection, len(source.Anonymous))
 				source.Anonymous = append(source.Anonymous, row)
-				if source.PresenceCount != 0 && len(source.PresenceConstant) == 0 {
-					source.presenceFlat = append(source.presenceFlat, child.Source.PresenceRow(index)...)
+				if source.Presence.Count != 0 && len(source.Presence.Constant) == 0 {
+					source.Presence.flat = append(source.Presence.flat, child.Source.PresenceRow(index)...)
 				}
-				source.Provenance = append(source.Provenance, provenance...)
-				source.Versions = append(source.Versions, versions...)
+				source.Identity.Provenance = append(source.Identity.Provenance, provenance...)
+				source.Identity.Versions = append(source.Identity.Versions, versions...)
 				source.Flat.Count++
 			}
 			out.CacheWidth, out.OrderValues = child.CacheWidth, child.OrderValues
@@ -591,8 +593,8 @@ func queryOccurrenceWidth(source *Source) int {
 	if source.Kind == SourceSingleton {
 		return 0
 	}
-	if source.Kind == SourceMaterialized || source.Occurrences != nil {
-		return len(source.Occurrences)
+	if source.Kind == SourceMaterialized || source.Identity.Occurrences != nil {
+		return len(source.Identity.Occurrences)
 	}
 	return 1
 }
@@ -607,10 +609,10 @@ func AppendQueryOccurrences(dst []int, source *Source) []int {
 	if source.Kind == SourceSingleton {
 		return dst
 	}
-	if source.Kind == SourceMaterialized || source.Occurrences != nil {
-		return append(dst, source.Occurrences...)
+	if source.Kind == SourceMaterialized || source.Identity.Occurrences != nil {
+		return append(dst, source.Identity.Occurrences...)
 	}
-	return append(dst, source.Occurrence)
+	return append(dst, source.Identity.Occurrence)
 }
 
 func AppendQueryProvenance(dst []int, source *Source, index int) []int {
@@ -643,8 +645,8 @@ func AppendQueryProvenance(dst []int, source *Source, index int) []int {
 		return dst
 	}
 	if source.Kind == SourceMaterialized {
-		width := len(source.Occurrences)
-		return append(dst, source.Provenance[index*width:(index+1)*width]...)
+		width := len(source.Identity.Occurrences)
+		return append(dst, source.Identity.Provenance[index*width:(index+1)*width]...)
 	}
 	return append(dst, index)
 }

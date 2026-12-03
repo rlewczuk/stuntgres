@@ -244,7 +244,7 @@ func TestFDWQueryAdmissionBarriers(t *testing.T) {
 		{"mapping", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[1].Foreign.Request.MappingOID++ }},
 		{"handler", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[1].Foreign.Request.HandlerOID++ }},
 		{"role", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[1].Foreign.Request.RoleOID++ }},
-		{"rls_denied", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[0].RlsDenied = true }},
+		{"rls_denied", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[0].RowSecurity.Denied = true }},
 		{"stored_boundary", func(s *exec.State, _ *plan.JoinNode) {
 			s.Source.Sources[0].Input, s.Source.Sources[0].Kind = &exec.Source{}, exec.SourceLayout
 		}},

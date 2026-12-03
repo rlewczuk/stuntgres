@@ -45,11 +45,13 @@ func CursorOccurrenceVersion(source *Source, index, occurrence int, locks *LockC
 	if source == nil || index == AbsentQueryIndex {
 		return storage.RowVersion{}
 	}
-	width := len(source.Occurrences)
-	if width > 0 && (index+1)*width <= len(source.Versions) && (source.VersionValid == nil || index < len(source.VersionValid) && source.VersionValid[index]) {
-		for j, id := range source.Occurrences {
+	width := len(source.Identity.Occurrences)
+	if width > 0 &&
+		(index+1)*width <= len(source.Identity.Versions) &&
+		(source.Identity.VersionValid == nil || index < len(source.Identity.VersionValid) && source.Identity.VersionValid[index]) {
+		for j, id := range source.Identity.Occurrences {
 			if id == occurrence {
-				return source.Versions[index*width+j]
+				return source.Identity.Versions[index*width+j]
 			}
 		}
 		return storage.RowVersion{}
@@ -64,11 +66,11 @@ func CursorOccurrenceVersion(source *Source, index, occurrence int, locks *LockC
 		return CursorOccurrenceVersion(source.Lineage.Stage, index, occurrence, locks)
 	}
 	if source.Kind == SourceMaterialized {
-		for j, id := range source.Occurrences {
+		for j, id := range source.Identity.Occurrences {
 			if id != occurrence {
 				continue
 			}
-			visible := source.Provenance[index*width+j]
+			visible := source.Identity.Provenance[index*width+j]
 			if visible == AbsentQueryIndex {
 				return storage.RowVersion{}
 			}
@@ -80,7 +82,7 @@ func CursorOccurrenceVersion(source *Source, index, occurrence int, locks *LockC
 		}
 		return storage.RowVersion{}
 	}
-	if source.Kind == SourceSingleton || source.Anonymous != nil || source.Occurrence != occurrence {
+	if source.Kind == SourceSingleton || source.Anonymous != nil || source.Identity.Occurrence != occurrence {
 		return storage.RowVersion{}
 	}
 	return source.VersionAt(source.RawIndex(index))
@@ -102,13 +104,13 @@ func CursorOccurrencePhysicalRow(source *Source, index, occurrence int, locks *L
 	visible := index
 	if source.Kind == SourceMaterialized {
 		visible = AbsentQueryIndex
-		for j, id := range source.Occurrences {
+		for j, id := range source.Identity.Occurrences {
 			if id == occurrence {
-				visible = source.Provenance[index*len(source.Occurrences)+j]
+				visible = source.Identity.Provenance[index*len(source.Identity.Occurrences)+j]
 				break
 			}
 		}
-	} else if source.Occurrence != occurrence {
+	} else if source.Identity.Occurrence != occurrence {
 		return QueryPhysicalRow{}
 	}
 	if visible == AbsentQueryIndex || occurrence < 0 || occurrence >= len(locks.Leaves) {

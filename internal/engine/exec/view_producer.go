@@ -134,7 +134,7 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 	}
 	if source.Nested.Root == nil {
 		child := Stage{Source: source, Columns: schema}
-		if source.RLS != nil {
+		if source.RowSecurity.Program != nil {
 			return openRowSecurityStage(ctx, state, child), nil
 		}
 		return child, nil

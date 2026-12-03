@@ -121,7 +121,7 @@ func btreeGiSTSearchProcedure(view catalog.Read, input, oid ids.OID, name string
 func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
 	if !in.Eligible || mark.Mode != 0 || source == nil || source.View == nil || source.Ref != leaf.Ref ||
 		source.Inheritance.Segments != nil || source.Heap.NeedsBirthFilter || len(source.Heap.Own) != 0 ||
-		len(source.Heap.Repaired) != 0 || source.RLS != nil || source.RlsDenied || leaf.Relation.Partition != nil ||
+		len(source.Heap.Repaired) != 0 || source.RowSecurity.Program != nil || source.RowSecurity.Denied || leaf.Relation.Partition != nil ||
 		leaf.Relation.Membership != nil || leaf.Relation.Inheritance != nil {
 		return nil
 	}

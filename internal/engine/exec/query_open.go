@@ -592,7 +592,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 		}
 		source = source.Sources[n.Occurrence]
 	}
-	if source == nil || source.Ref != n.Ref && (source.StoredRef == (ids.ObjectRef{}) || source.StoredRef != n.Ref) {
+	if source == nil || source.Ref != n.Ref && (source.Manifest.Ref == (ids.ObjectRef{}) || source.Manifest.Ref != n.Ref) {
 		return Stage{}, fmt.Errorf("stuntgres: invalid query source target")
 	}
 	EstablishSourcePresence(source, n.PresenceSlot)
@@ -630,7 +630,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 		child.scan = &scan
 	}
 	child.physicalScan = source.View != nil && source.Kind != SourceMaterialized && source.Anonymous == nil
-	if source.RLS != nil {
+	if source.RowSecurity.Program != nil {
 		child = openRowSecurityStage(ctx, state, child)
 		// The wrapper retains the same physical source. Hierarchy activation
 		// stays with its inner stage's reached-segment flags.

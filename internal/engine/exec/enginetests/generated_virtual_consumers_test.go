@@ -21,13 +21,15 @@ func TestGeneratedVirtualMissingIdentity(t *testing.T) {
 	one, _ := sqltype.Integer(typ, 1)
 	calls := 0
 	column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 0, RowWidth: 1, QueryOccurrence: 1, Virtual: generatedOccurrenceProbe{Info: expr.Info{Usage: typ.Usage()}, calls: &calls, value: one}}
-	for _, state := range []*exec.State{nil, {}, {Source: &exec.Source{Occurrence: 4}}, {Source: &exec.Source{Sources: []*exec.Source{nil}}}} {
+	for _, state := range []*exec.State{nil, {}, {Source: &exec.Source{Identity: exec.SourceIdentity{
+		Occurrence: 4,
+	}}}, {Source: &exec.Source{Sources: []*exec.Source{nil}}}} {
 		c := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: []sqltype.Value{sqltype.Null(typ)}, Query: state}}
 		if _, err := column.Eval(&c); err == nil || calls != 0 {
 			t.Fatal("missing authority succeeded or demanded recipe", err, calls)
 		}
 	}
-	c := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: []sqltype.Value{sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Occurrence: 4}}, QueryOccurrences: []int{4}, QueryProvenance: []int{0}}}
+	c := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: []sqltype.Value{sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Identity: exec.SourceIdentity{Occurrence: 4}}}, QueryOccurrences: []int{4}, QueryProvenance: []int{0}}}
 	column.QueryOccurrence = 2
 	if _, err := column.Eval(&c); err == nil || calls != 0 {
 		t.Fatal("invalid local occurrence did not fail", err, calls)
@@ -63,7 +65,7 @@ func TestGeneratedVirtualWindowInputIdentityAdapter(t *testing.T) {
 	typ := d.Columns[0].Usage.Type
 	one, _ := sqltype.Integer(typ, 1)
 	two, _ := sqltype.Integer(typ, 2)
-	leaf := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Occurrence: 7}
+	leaf := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Identity: exec.SourceIdentity{Occurrence: 7}}
 	lineage := &exec.QueryLockLineage{Stage: leaf, Selection: []int{0, 1}}
 	input := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Lineage: lineage}
 	window := &exec.Source{Input: input, Kind: exec.SourceWindow, Window: exec.WindowRows{Count: 2, Indices: []int{1, 0}}, Scratch: make([]sqltype.Value, 1)}
@@ -101,7 +103,7 @@ func TestGeneratedVirtualScheduledProjectionIdentity(t *testing.T) {
 			index = 0
 			wantCalls = 1
 		}
-		joined := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
+		joined := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Identity: exec.SourceIdentity{Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}}
 		state := &exec.State{Source: joined, IdentityReads: true}
 		node := &plan.EvaluationNode{QuerySchema: d.Columns, Child: &plan.SourceNode{QuerySchema: d.Columns, Occurrence: 0}, Expressions: []expr.Expr{plan.CaseExpr{Info: expr.Info{Usage: typ.Usage()}, Otherwise: column}}}
 		stage, err := exec.OpenEvaluationNode(context.Background(), state, node)
@@ -130,7 +132,7 @@ func TestGeneratedVirtualRetainedViewProjectionIdentity(t *testing.T) {
 		if present {
 			index, wantCalls = 0, 1
 		}
-		input := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
+		input := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Identity: exec.SourceIdentity{Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}}
 		probe := generatedOccurrenceProbe{Info: expr.Info{Usage: typ.Usage()}, calls: &calls, value: one}
 		column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 1, RowWidth: 2, QueryOccurrence: 1, Virtual: probe}
 		schema := plan.QuerySchema{d.Columns[1]}
@@ -165,13 +167,16 @@ func TestGeneratedVirtualSelectedOrdinalIdentity(t *testing.T) {
 		Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
 			Width: 2,
 			Count: 3,
-		}, Occurrence: 4,
+		}, Identity: exec.SourceIdentity{
+			Occurrence:  4,
+			Occurrences: []int{4},
+			Provenance:  []int{0, exec.AbsentQueryIndex, 1},
+		},
 		Anonymous: [][]sqltype.Value{
 			{sqltype.Null(typ), sqltype.Null(typ)},
 			{sqltype.Null(typ), sqltype.Null(typ)},
 			{sqltype.Null(typ), sqltype.Null(typ)},
 		},
-		Occurrences: []int{4}, Provenance: []int{0, exec.AbsentQueryIndex, 1},
 	}
 	state := &exec.State{Source: source, IdentityReads: true}
 	stage := exec.Stage{

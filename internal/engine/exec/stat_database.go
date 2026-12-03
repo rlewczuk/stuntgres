@@ -14,28 +14,28 @@ type statisticsHost interface {
 }
 
 func (s *Source) prepareDatabaseStatistics() {
-	if s.statsInitialized {
+	if s.stats.initialized {
 		return
 	}
-	s.statsInitialized = true
+	s.stats.initialized = true
 	if h, ok := s.LiveHost().(statisticsHost); ok {
 		policy := h.DatabaseStatisticsPolicy()
-		s.statsCounts, s.statsTiming = policy.Counts, policy.IOTiming
+		s.stats.counts, s.stats.timing = policy.Counts, policy.IOTiming
 	}
 	for _, leaf := range s.Inheritance.Segments {
-		leaf.Prefix.statsInitialized = true
-		leaf.Prefix.statsCounts, leaf.Prefix.statsTiming = s.statsCounts, s.statsTiming
+		leaf.Prefix.stats.initialized = true
+		leaf.Prefix.stats.counts, leaf.Prefix.stats.timing = s.stats.counts, s.stats.timing
 	}
 }
 func (s *Source) reportDatabaseStatistics() {
-	if !s.statsWorker && s.databaseStatistics != (statistics.DatabaseFact{}) {
+	if !s.stats.worker && s.stats.database != (statistics.DatabaseFact{}) {
 		if h, ok := s.LiveHost().(statisticsHost); ok {
-			h.RecordDatabaseStatistics(s.databaseStatistics)
+			h.RecordDatabaseStatistics(s.stats.database)
 		}
-		s.databaseStatistics = statistics.DatabaseFact{}
+		s.stats.database = statistics.DatabaseFact{}
 	}
-	s.statsInitialized = false
-	s.statsCounts, s.statsTiming = false, false
+	s.stats.initialized = false
+	s.stats.counts, s.stats.timing = false, false
 }
 
 // FlushDatabaseStatistics consumes only real executed demand, including retained
@@ -62,13 +62,13 @@ func (s *Stage) databaseFetched(count int, indexed bool) {
 	}
 	source := s.Source
 	source.prepareDatabaseStatistics()
-	if !source.statsCounts {
+	if !source.stats.counts {
 		return
 	}
-	source.databaseStatistics.Returned += int64(count)
-	source.databaseStatistics.BlocksHit += int64(count)
+	source.stats.database.Returned += int64(count)
+	source.stats.database.BlocksHit += int64(count)
 	if indexed {
-		source.databaseStatistics.Fetched += int64(count)
+		source.stats.database.Fetched += int64(count)
 	}
 }
 func (s *Stage) databaseOutput(ordinal int) {
@@ -91,14 +91,14 @@ func mergeDatabaseWorker(source *Source, fact statistics.DatabaseFact) {
 // Real local cell access timing, in contrast to tuple demand counts, includes
 // repeated accesses made by expression evaluation. Clocks are never read off.
 func (s *Source) startDatabaseRead() time.Time {
-	if !s.statsCounts || !s.statsTiming {
+	if !s.stats.counts || !s.stats.timing {
 		return time.Time{}
 	}
 	return time.Now()
 }
 func (s *Source) finishDatabaseRead(start time.Time) {
 	if !start.IsZero() {
-		s.databaseStatistics.ReadTime += time.Since(start)
+		s.stats.database.ReadTime += time.Since(start)
 	}
 }
 
@@ -118,9 +118,9 @@ func (s *Source) ReadSequentialVersion(index int) storage.RowVersion {
 	start := s.startDatabaseRead()
 	version := physical.VersionAt(physical.RawIndex(index))
 	s.finishDatabaseRead(start)
-	if s.statsCounts {
-		s.databaseStatistics.Returned++
-		s.databaseStatistics.BlocksHit++
+	if s.stats.counts {
+		s.stats.database.Returned++
+		s.stats.database.BlocksHit++
 	}
 	return version
 }

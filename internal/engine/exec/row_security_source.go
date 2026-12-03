@@ -8,7 +8,7 @@ import (
 // A lazy producer preserves physical occurrence/version identity and evaluates
 // only demanded rows, before any parent predicate, projection or NULL extension.
 func openRowSecurityStage(ctx context.Context, state *State, child Stage) Stage {
-	program := child.Source.RLS
+	program := child.Source.RowSecurity.Program
 	evaluation := state.Evaluation(ctx)
 	out := ProducingStage(&child, child.Columns)
 	reset := out.Reset
@@ -100,14 +100,14 @@ func detachRowSecuritySourceAuthority(source *Source, authority *Authority, deta
 			detachRowSecuritySourceAuthority(segment.Prefix, authority, detach)
 		}
 	}
-	if source.JoinLeft != source {
-		detachRowSecuritySourceAuthority(source.JoinLeft, authority, detach)
+	if source.Join.Left != source {
+		detachRowSecuritySourceAuthority(source.Join.Left, authority, detach)
 	}
-	if source.JoinRight != source && source.JoinRight != source.JoinLeft {
-		detachRowSecuritySourceAuthority(source.JoinRight, authority, detach)
+	if source.Join.Right != source && source.Join.Right != source.Join.Left {
+		detachRowSecuritySourceAuthority(source.Join.Right, authority, detach)
 	}
 	var left, right *Source
-	for _, lineage := range source.invocationLineage {
+	for _, lineage := range source.Join.invocationLineage {
 		if lineage.left != left && lineage.left != source {
 			detachRowSecuritySourceAuthority(lineage.left, authority, detach)
 			left = lineage.left

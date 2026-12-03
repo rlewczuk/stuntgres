@@ -52,7 +52,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg &&
 		eligible &&
 		workers >= 2 &&
-		plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
+		plan.LocalParallelCheaper(source.Planner.Costs, source.Planner.Rows, source.Planner.Columns, workers) {
 		return FinalizeParallelAggregate(ctx, root, aggregate, source, parameters, workers)
 	}
 	if source != nil && source.Foreign != nil && source.Anonymous != nil && len(source.Anonymous) == 0 {
@@ -66,7 +66,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	if !eligible ||
 		workers < 2 ||
 		ordered != nil && methods.NoGatherMerge ||
-		source.Foreign == nil && !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
+		source.Foreign == nil && !plan.LocalParallelCheaper(source.Planner.Costs, source.Planner.Rows, source.Planner.Columns, workers) {
 		return finalizeAdmittedQuery(ctx, root, source, parameters, 0)
 	}
 	return FinalizeParallelQuery(ctx, project, ordered, source, parameters, workers)
@@ -104,18 +104,18 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		project.HasTargetSet ||
 		project.FrozenValues ||
 		source.Sources != nil ||
-		source.StoredRef != (ids.ObjectRef{}) ||
+		source.Manifest.Ref != (ids.ObjectRef{}) ||
 		source.Locks != nil ||
 		source.Lineage != nil ||
 		source.Nested.Inherited.Mode != 0 ||
 		source.Heap.HashIndexes != nil ||
 		source.Heap.BloomIndexes != nil ||
-		source.ScanDecision.Method == plan.BtreeGiSTCandidates ||
+		source.Planner.ScanDecision.Method == plan.BtreeGiSTCandidates ||
 		source.Heap.PartialMask != nil ||
 		source.Inheritance.Segments != nil ||
 		source.Kind == SourceSingleton ||
-		source.RlsDenied ||
-		source.RLS != nil ||
+		source.RowSecurity.Denied ||
+		source.RowSecurity.Program != nil ||
 		source.PGSequences != nil ||
 		source.Kind == SourceMaterialized ||
 		source.Input != nil ||
@@ -123,12 +123,12 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		source.Nested.Inputs != nil ||
 		source.Nested.Stage != nil ||
 		source.Kind == SourceWindow ||
-		source.JoinLeft != nil ||
-		source.JoinRight != nil ||
+		source.Join.Left != nil ||
+		source.Join.Right != nil ||
 		source.Scratch != nil ||
 		source.Layout != nil ||
-		source.Versions != nil ||
-		source.invocationLineage != nil ||
+		source.Identity.Versions != nil ||
+		source.Join.invocationLineage != nil ||
 		(source.Anonymous != nil && (source.Foreign == nil || len(source.Anonymous) != 0)) {
 		return nil, nil, false
 	}
@@ -172,7 +172,7 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		node = filter.Child
 	}
 	leaf, ok := node.(*plan.SourceNode)
-	if !ok || leaf.Sample != nil || leaf.Ref != source.Ref || leaf.Occurrence != source.Occurrence {
+	if !ok || leaf.Sample != nil || leaf.Ref != source.Ref || leaf.Occurrence != source.Identity.Occurrence {
 		return nil, nil, false
 	}
 	return project, ordered, true
@@ -258,10 +258,23 @@ func ParallelQuerySource(source *Source) (*Source, error) {
 		Headers:          source.Heap.Headers,
 		Repaired:         source.Heap.Repaired,
 		NeedsBirthFilter: source.Heap.NeedsBirthFilter,
-	}, RawXmax: source.RawXmax,
-		PlannerCosts: source.PlannerCosts, PlannerRows: source.PlannerRows, PlannerColumns: source.PlannerColumns, ScanFraction: source.ScanFraction,
-		Occurrence: source.Occurrence, Authority: authority, Host: host,
-		statsWorker: true, statsInitialized: true, statsCounts: source.statsCounts, statsTiming: source.statsTiming}, nil
+	}, Identity: SourceIdentity{
+		RawXmax:    source.Identity.RawXmax,
+		Occurrence: source.Identity.Occurrence,
+	},
+		Planner: SourcePlanner{
+			Costs:        source.Planner.Costs,
+			Rows:         source.Planner.Rows,
+			Columns:      source.Planner.Columns,
+			ScanFraction: source.Planner.ScanFraction,
+		},
+		Authority: authority, Host: host,
+		stats: sourceStatistics{
+			worker:      true,
+			initialized: true,
+			counts:      source.stats.counts,
+			timing:      source.stats.timing,
+		}}, nil
 }
 
 type QueryParallelRun struct {
@@ -333,7 +346,7 @@ func RunParallelQuery(
 	defer worker.Close()
 	worker.Heap.ReadLease = readLease
 	run.readLease = readLease
-	defer func() { run.statistics = worker.databaseStatistics }()
+	defer func() { run.statistics = worker.stats.database }()
 	state := &State{
 		Methods:          methods,
 		methodsCaptured:  true,
