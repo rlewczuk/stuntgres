@@ -38,5 +38,5 @@ func (r installedExtensionRoutine) attachTablefuncCrosstab(call functions.Tablef
 	}
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledTablefuncCrosstabExpr{TablefuncCrosstab: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledTablefuncCrosstabExpr{TablefuncCrosstab: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

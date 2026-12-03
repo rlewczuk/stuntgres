@@ -206,7 +206,7 @@ func earthExpressionOperations(t *testing.T, operations []sqltype.EarthOperation
 		if err != nil {
 			t.Fatal(err)
 		}
-		node := plan.InstalledEarthExpr{EarthCoordinate: kernel, Procedure: proc, Ref: source.Catalog.Domain.Ref(before.Epoch(), proc.Address())}
+		node := plan.InstalledEarthExpr{EarthCoordinate: kernel, RoutineCapture: plan.RoutineCapture{Procedure: proc, Ref: source.Catalog.Domain.Ref(before.Epoch(), proc.Address())}}
 		if err := stored.ValidateInstalledEarth(node, before); err != nil {
 			t.Fatal(err)
 		}

@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -13,11 +12,8 @@ import (
 // InstalledPgsurgeryExpr retains symbolic declaration identity, never authority.
 type InstalledPgsurgeryExpr struct {
 	functions.Pgsurgery
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgsurgeryExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgsurgeryExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

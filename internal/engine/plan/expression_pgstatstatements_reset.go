@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -14,11 +13,8 @@ import (
 // current statement host alone borrows the cluster accumulator at body demand.
 type InstalledPgStatStatementsResetExpr struct {
 	functions.PgStatStatementsReset
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgStatStatementsResetExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgStatStatementsResetExpr) ReferenceOperands() expr.ReferenceOperands {
 	operands := expr.ReferenceOperands{Count: len(n.Args)}

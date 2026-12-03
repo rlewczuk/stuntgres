@@ -3,7 +3,6 @@ package plan
 import (
 	"context"
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 
 type InstalledPageinspectExpr struct {
 	functions.Pageinspect
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPageinspectExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPageinspectExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

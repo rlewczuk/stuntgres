@@ -26,5 +26,5 @@ func (r installedExtensionRoutine) attachPgpArmorHeaders(call functions.PgpArmor
 	}
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledPgpArmorHeadersExpr{PgpArmorHeaders: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledPgpArmorHeadersExpr{PgpArmorHeaders: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

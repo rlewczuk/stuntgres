@@ -82,7 +82,7 @@ func TestEarthQueryDiagnosticPresentation(t *testing.T) {
 		if err != nil || nullCall.BoxContext != tc.mode || nullCall.BoxConversionDemand != tc.demand {
 			t.Fatal("NULL changed captured demand/presentation", err)
 		}
-		wrapper := plan.InstalledEarthExpr{EarthCoordinate: nullCall, Procedure: query, Ref: e.Catalog.Domain.Ref(view.Epoch(), query.Address())}
+		wrapper := plan.InstalledEarthExpr{EarthCoordinate: nullCall, RoutineCapture: plan.RoutineCapture{Procedure: query, Ref: e.Catalog.Domain.Ref(view.Epoch(), query.Address())}}
 		c := evaluation(view)
 		if _, changed, err := exec.FoldStrictParameterNull(c, wrapper); err != nil || tc.demand && changed {
 			t.Fatal("outer strict proof erased independent helper demand", changed, err)

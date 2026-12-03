@@ -15,14 +15,11 @@ type InstalledXML2Expr struct {
 	functions.XML2
 	// Kernel retains the actual bind-time inner declaration of a SQL wrapper.
 	// Current lookup selects invocation metadata, never its original lifetime.
-	Kernel    *catalog.Procedure
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	Kernel *catalog.Procedure
+	RoutineCapture
 	// Inline is an invocation-private preflight route, never retained authority.
 	Inline bool
 }
-
-func (n InstalledXML2Expr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledXML2Expr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

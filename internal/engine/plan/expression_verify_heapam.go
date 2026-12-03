@@ -3,7 +3,6 @@ package plan
 import (
 	"errors"
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 
 type InstalledVerifyHeapamExpr struct {
 	functions.VerifyHeapam
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledVerifyHeapamExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledVerifyHeapamExpr) ReferenceOperands() expr.ReferenceOperands {
 	operands := expr.ReferenceOperands{Count: len(n.Args)}

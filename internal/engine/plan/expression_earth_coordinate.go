@@ -2,7 +2,6 @@ package plan
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -10,11 +9,8 @@ import (
 
 type InstalledEarthExpr struct {
 	functions.EarthCoordinate
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledEarthExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledEarthExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

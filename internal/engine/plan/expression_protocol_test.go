@@ -35,7 +35,7 @@ func TestInstalledFunctionRebuildKeepsWrapper(t *testing.T) {
 	}
 	procedure := &catalog.Procedure{}
 	ref := ids.ObjectRef{Address: ids.ObjectAddress{ObjectID: 7}}
-	node := InstalledSoundexExpr{Soundex: call, Procedure: procedure, Ref: ref}
+	node := InstalledSoundexExpr{Soundex: call, RoutineCapture: RoutineCapture{Procedure: procedure, Ref: ref}}
 	rebuilt, err := node.Rebuild(info, []expr.Expr{literal("b")})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestInstalledUUIDOsspRebuildKeepsWrapper(t *testing.T) {
 	}
 	procedure := &catalog.Procedure{}
 	ref := ids.ObjectRef{Address: ids.ObjectAddress{ObjectID: 7}}
-	node := InstalledUUIDOsspExpr{UUIDGeneration: call, Procedure: procedure, Ref: ref}
+	node := InstalledUUIDOsspExpr{UUIDGeneration: call, RoutineCapture: RoutineCapture{Procedure: procedure, Ref: ref}}
 	next := info
 	next.Pos.Offset = 3
 	rebuilt, err := node.Rebuild(next, nil)

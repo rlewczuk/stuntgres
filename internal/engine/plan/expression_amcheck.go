@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -14,11 +13,8 @@ import (
 // transports. No relation data or elevated authority is retained by analysis.
 type InstalledAmcheckExpr struct {
 	functions.Amcheck
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledAmcheckExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledAmcheckExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

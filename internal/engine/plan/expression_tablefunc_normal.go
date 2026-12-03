@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -13,11 +12,8 @@ import (
 // InstalledTablefuncNormalExpr keeps executable authority separate from labels.
 type InstalledTablefuncNormalExpr struct {
 	functions.TablefuncNormal
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledTablefuncNormalExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledTablefuncNormalExpr) ReferenceOperands() expr.ReferenceOperands {
 	operands := expr.ReferenceOperands{Count: len(n.Args)}

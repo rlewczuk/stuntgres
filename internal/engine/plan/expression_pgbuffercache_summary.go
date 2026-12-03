@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -13,11 +12,8 @@ import (
 
 type InstalledPgBuffercacheAggregateExpr struct {
 	functions.PgBuffercacheAggregate
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgBuffercacheAggregateExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgBuffercacheAggregateExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{}

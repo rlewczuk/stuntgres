@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -14,11 +13,8 @@ import (
 // InstalledDblinkGetPkeyExpr retains immutable declaration identity, not approval.
 type InstalledDblinkGetPkeyExpr struct {
 	functions.DblinkGetPkey
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledDblinkGetPkeyExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledDblinkGetPkeyExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}

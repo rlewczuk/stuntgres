@@ -28,5 +28,5 @@ func (r installedExtensionRoutine) attachXML2XPathTable(call functions.XML2XPath
 	call.Usage = sqltype.DeferredRecord().Usage()
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledXML2XPathTableExpr{XML2XPathTable: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledXML2XPathTableExpr{XML2XPathTable: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

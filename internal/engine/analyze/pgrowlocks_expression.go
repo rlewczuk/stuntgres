@@ -26,5 +26,5 @@ func (r installedExtensionRoutine) attachPgrowlocks(call functions.Pgrowlocks, r
 	}
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledPgrowlocksExpr{Pgrowlocks: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledPgrowlocksExpr{Pgrowlocks: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

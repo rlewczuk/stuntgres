@@ -18,8 +18,7 @@ import (
 // mutable default dictionary selection.
 type InstalledTextExpr struct {
 	functions.InstalledText
-	Procedure                            *catalog.Procedure
-	Ref                                  ids.ObjectRef
+	RoutineCapture
 	textType, dictionaryType, resultType *sqltype.Descriptor
 }
 
@@ -56,11 +55,8 @@ func (n InstalledTextExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 // InstalledCryptoExpr is an installed pgcrypto routine.
 type InstalledCryptoExpr struct {
 	functions.Pgcrypto
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledCryptoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledCryptoExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
@@ -105,11 +101,8 @@ func (e InstalledCryptoExpr) Rebuild(info expr.Info, children []expr.Expr) (expr
 // selector shares the UUID kernels.
 type InstalledUUIDOsspExpr struct {
 	functions.UUIDGeneration
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledUUIDOsspExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledUUIDOsspExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
@@ -162,11 +155,8 @@ func (e InstalledUUIDOsspExpr) SameGroup(other expr.Expr, same func(a, b expr.Ex
 // routine.
 type InstalledMetaphoneExpr struct {
 	functions.Metaphone
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledMetaphoneExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledMetaphoneExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
@@ -195,11 +185,8 @@ func (e InstalledMetaphoneExpr) Rebuild(info expr.Info, children []expr.Expr) (e
 // InstalledLevenshteinExpr is an installed fuzzystrmatch levenshtein routine.
 type InstalledLevenshteinExpr struct {
 	functions.Levenshtein
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledLevenshteinExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledLevenshteinExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
@@ -228,11 +215,8 @@ func (e InstalledLevenshteinExpr) Rebuild(info expr.Info, children []expr.Expr) 
 // InstalledSoundexExpr is an installed fuzzystrmatch soundex-family routine.
 type InstalledSoundexExpr struct {
 	functions.Soundex
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledSoundexExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledSoundexExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

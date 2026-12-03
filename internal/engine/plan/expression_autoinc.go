@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -14,11 +13,8 @@ import (
 // trigger frame. Ordinary scalar invocation always uses the outside-trigger path.
 type InstalledAutoincExpr struct {
 	functions.TriggerBuiltin
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledAutoincExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledAutoincExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{}

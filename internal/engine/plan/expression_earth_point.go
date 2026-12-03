@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 // SelectedOperatorExpr additionally retains the actual operator identity.
 type InstalledEarthPointExpr struct {
 	functions.EarthPoint
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledEarthPointExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledEarthPointExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}

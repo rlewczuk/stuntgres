@@ -3,7 +3,6 @@ package plan
 import (
 	"context"
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 
 type InstalledPgBuffercacheExpr struct {
 	functions.PgBuffercache
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgBuffercacheExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgBuffercacheExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{}

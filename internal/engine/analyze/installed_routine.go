@@ -368,7 +368,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkQueryExpr{DblinkQuery: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledDblinkQueryExpr{DblinkQuery: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.DblinkConnection:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -378,7 +378,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkConnectionExpr{DblinkConnection: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledDblinkConnectionExpr{DblinkConnection: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.DblinkBuildSQLDelete:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -388,7 +388,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLDeleteExpr{DblinkBuildSQLDelete: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledDblinkBuildSQLDeleteExpr{DblinkBuildSQLDelete: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.DblinkBuildSQLInsert:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -398,7 +398,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLInsertExpr{DblinkBuildSQLInsert: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledDblinkBuildSQLInsertExpr{DblinkBuildSQLInsert: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.DblinkBuildSQLUpdate:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -408,7 +408,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLUpdateExpr{DblinkBuildSQLUpdate: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledDblinkBuildSQLUpdateExpr{DblinkBuildSQLUpdate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Tcn:
 		if extension.TcnProviderOf(p) != extension.StockTcn {
 			break
@@ -425,7 +425,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledAutoincExpr{TriggerBuiltin: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledAutoincExpr{TriggerBuiltin: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgstattupleStats:
 		if err := extension.ValidatePgstattupleIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -435,7 +435,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgstattupleStatsExpr{PgstattupleStats: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgstattupleStatsExpr{PgstattupleStats: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pgstattuple:
 		if err := extension.ValidatePgstattupleIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -445,7 +445,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgstattupleExpr{Pgstattuple: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgstattupleExpr{Pgstattuple: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgPrewarm:
 		if err := extension.ValidatePgPrewarmIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -455,7 +455,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgPrewarmExpr{PgPrewarm: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgPrewarmExpr{PgPrewarm: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgFreespace:
 		if err := extension.ValidatePgFreespaceIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -476,7 +476,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgFreespaceExpr{PgFreespace: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgFreespaceExpr{PgFreespace: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgBuffercacheEviction:
 		if err := extension.ValidatePgBuffercacheIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -486,7 +486,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgBuffercacheEvictionExpr{PgBuffercacheEviction: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgBuffercacheEvictionExpr{PgBuffercacheEviction: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgBuffercacheAggregate:
 		if err := extension.ValidatePgBuffercacheIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -507,7 +507,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgBuffercacheAggregateExpr{PgBuffercacheAggregate: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgBuffercacheAggregateExpr{PgBuffercacheAggregate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pgvisibility:
 		if err := extension.ValidatePgvisibilityIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -528,7 +528,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgvisibilityExpr{Pgvisibility: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgvisibilityExpr{Pgvisibility: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pgsurgery:
 		if err := extension.ValidatePgsurgeryIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -550,7 +550,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgsurgeryExpr{Pgsurgery: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgsurgeryExpr{Pgsurgery: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pageinspect:
 		if err := extension.ValidatePageinspectIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -578,14 +578,14 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPageinspectExpr{Pageinspect: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPageinspectExpr{Pageinspect: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Cube:
 		if extension.CubeProviderOf(p) != extension.StockCube {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledCubeExpr{Cube: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledCubeExpr{Cube: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.EarthCoordinate:
 		if extension.EarthdistanceProviderOf(p) != extension.StockEarthdistance {
 			break
@@ -599,20 +599,20 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledEarthExpr{EarthCoordinate: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledEarthExpr{EarthCoordinate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.EarthPoint:
 		if extension.EarthdistanceProviderOf(p) != extension.StockEarthdistance {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledEarthPointExpr{EarthPoint: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledEarthPointExpr{EarthPoint: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.XML2:
 		if extension.XML2ProviderOf(p) != extension.StockXML2 {
 			break
 		}
 		c.RoutineReference = p
-		node := plan.InstalledXML2Expr{XML2: c, Procedure: p, Ref: ref}
+		node := plan.InstalledXML2Expr{XML2: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}
 		if p.DeclarationBody != nil {
 			inner, err := extension.XML2Kernel(r.catalog, p)
 			if err != nil {
@@ -644,56 +644,56 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledSSLInfoExpr{SSLInfo: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledSSLInfoExpr{SSLInfo: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.UUIDGeneration:
 		if extension.UUIDOsspProviderOf(p) != extension.StockUUIDOssp {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledUUIDOsspExpr{UUIDGeneration: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledUUIDOsspExpr{UUIDGeneration: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pgcrypto:
 		if extension.PgcryptoProviderOf(p) != extension.StockPgcrypto {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledCryptoExpr{Pgcrypto: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledCryptoExpr{Pgcrypto: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.SegInterval:
 		if extension.SegProviderOf(p) != extension.StockSeg {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledSegIntervalExpr{SegInterval: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledSegIntervalExpr{SegInterval: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.CubeSpatial:
 		if extension.CubeProviderOf(p) != extension.StockCube {
 			break
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledCubeSpatialExpr{CubeSpatial: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledCubeSpatialExpr{CubeSpatial: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Levenshtein:
 		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
 			break
 		}
 		c.RoutineReference = p
 		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledLevenshteinExpr{Levenshtein: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledLevenshteinExpr{Levenshtein: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Metaphone:
 		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
 			break
 		}
 		c.RoutineReference = p
 		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledMetaphoneExpr{Metaphone: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledMetaphoneExpr{Metaphone: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Soundex:
 		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
 			break
 		}
 		c.RoutineReference = p
 		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledSoundexExpr{Soundex: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledSoundexExpr{Soundex: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.InstalledText:
 		return r.attachText(c, ref)
 	case functions.IntaggEnumeration:
@@ -710,7 +710,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledAmcheckExpr{Amcheck: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledAmcheckExpr{Amcheck: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.Pgrowlocks:
 		return r.attachPgrowlocks(c, ref)
 	case functions.DblinkGetPkey:
@@ -732,7 +732,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgStatStatementsExpr{PgStatStatements: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgStatStatementsExpr{PgStatStatements: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgStatStatementsReset:
 		if err := extension.StockPgStatStatements.ValidateProcedure(r.catalog, p); err != nil {
 			return nil, err
@@ -742,7 +742,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgStatStatementsResetExpr{PgStatStatementsReset: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledPgStatStatementsResetExpr{PgStatStatementsReset: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.PgpArmorHeaders:
 		return r.attachPgpArmorHeaders(c, ref)
 	case functions.TablefuncNormal:
@@ -762,7 +762,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledConnectbyExpr{Connectby: c, Procedure: p, Ref: ref}, nil
+		return plan.InstalledConnectbyExpr{Connectby: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
 	case functions.TablefuncCrosstab:
 		return r.attachTablefuncCrosstab(c, ref)
 	case functions.XML2XPathTable:
@@ -781,7 +781,7 @@ func (r installedExtensionRoutine) attachText(call functions.InstalledText, ref 
 	p := r.procedure
 	r.binder.dependency(ref, p.Revision())
 	call.RoutineReference = p
-	node := (plan.InstalledTextExpr{InstalledText: call, Procedure: p, Ref: ref}).CaptureTypes(r.catalog)
+	node := (plan.InstalledTextExpr{InstalledText: call, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}).CaptureTypes(r.catalog)
 	if !ValidInstalledText(node) {
 		return nil, fmt.Errorf("stuntgres: invalid installed function binding")
 	}

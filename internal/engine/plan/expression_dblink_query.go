@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 
 type InstalledDblinkQueryExpr struct {
 	functions.DblinkQuery
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledDblinkQueryExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledDblinkQueryExpr) ReferenceOperands() expr.ReferenceOperands {
 	var operands expr.ReferenceOperands

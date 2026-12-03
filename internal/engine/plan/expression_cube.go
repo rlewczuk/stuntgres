@@ -166,11 +166,8 @@ func (e CubeComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands
 // InstalledCubeExpr retains procedure authority independently of type identity.
 type InstalledCubeExpr struct {
 	functions.Cube
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledCubeExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledCubeExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

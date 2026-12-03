@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 // reconstruction; the selected-operator wrapper separately owns operator syntax.
 type InstalledCubeSpatialExpr struct {
 	functions.CubeSpatial
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledCubeSpatialExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledCubeSpatialExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}

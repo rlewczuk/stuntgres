@@ -102,7 +102,7 @@ func TestEarthCoordinateDiagnosticPresentation(t *testing.T) {
 			}
 			source, evaluation := earthDiagnosticSource(t, e, before, tc.op)
 			kernel.Occurrence, kernel.Source = source.Occurrence, source.Source
-			node := plan.InstalledEarthExpr{EarthCoordinate: kernel, Procedure: captured, Ref: e.Catalog.Domain.Ref(before.Epoch(), captured.Address())}
+			node := plan.InstalledEarthExpr{EarthCoordinate: kernel, RoutineCapture: plan.RoutineCapture{Procedure: captured, Ref: e.Catalog.Domain.Ref(before.Epoch(), captured.Address())}}
 			assertBody := func(view catalog.Read, name string) {
 				t.Helper()
 				_, err := node.Eval(evaluation(view))

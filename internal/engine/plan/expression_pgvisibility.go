@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -13,11 +12,8 @@ import (
 
 type InstalledPgvisibilityExpr struct {
 	functions.Pgvisibility
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgvisibilityExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgvisibilityExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

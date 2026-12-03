@@ -26,5 +26,5 @@ func (r installedExtensionRoutine) attachTablefuncNormal(call functions.Tablefun
 	}
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledTablefuncNormalExpr{TablefuncNormal: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledTablefuncNormalExpr{TablefuncNormal: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

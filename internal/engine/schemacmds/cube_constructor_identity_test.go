@@ -125,7 +125,7 @@ func cubeCallableIdentity(t *testing.T, first, last sqltype.CubeOperation) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		node := plan.InstalledCubeExpr{Cube: kernel, Procedure: procedure, Ref: source.Catalog.Domain.Ref(before.Epoch(), procedure.Address())}
+		node := plan.InstalledCubeExpr{Cube: kernel, RoutineCapture: plan.RoutineCapture{Procedure: procedure, Ref: source.Catalog.Domain.Ref(before.Epoch(), procedure.Address())}}
 		if err := stored.ValidateInstalledCube(node, before); err != nil {
 			t.Fatal(err)
 		}

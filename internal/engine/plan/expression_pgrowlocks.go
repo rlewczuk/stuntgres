@@ -3,7 +3,6 @@ package plan
 import (
 	"errors"
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -14,11 +13,8 @@ import (
 // rewrites. Admission validates it against the current catalog and ACL.
 type InstalledPgrowlocksExpr struct {
 	functions.Pgrowlocks
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledPgrowlocksExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledPgrowlocksExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}

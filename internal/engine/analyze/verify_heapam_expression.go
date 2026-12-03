@@ -26,5 +26,5 @@ func (r installedExtensionRoutine) attachVerifyHeapam(call functions.VerifyHeapa
 	}
 	b.dependency(ref, r.procedure.Revision())
 	call.RoutineReference = r.procedure
-	return plan.InstalledVerifyHeapamExpr{VerifyHeapam: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledVerifyHeapamExpr{VerifyHeapam: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

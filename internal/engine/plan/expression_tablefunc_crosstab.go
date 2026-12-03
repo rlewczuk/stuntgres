@@ -3,7 +3,6 @@ package plan
 import (
 	"errors"
 	"fmt"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,11 +11,8 @@ import (
 
 type InstalledTablefuncCrosstabExpr struct {
 	functions.TablefuncCrosstab
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledTablefuncCrosstabExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledTablefuncCrosstabExpr) ReferenceOperands() expr.ReferenceOperands {
 	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}

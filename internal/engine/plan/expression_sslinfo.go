@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -11,11 +10,8 @@ import (
 // InstalledSSLInfoExpr retains installed authority despite fixed non-TLS values.
 type InstalledSSLInfoExpr struct {
 	functions.SSLInfo
-	Procedure *catalog.Procedure
-	Ref       ids.ObjectRef
+	RoutineCapture
 }
-
-func (n InstalledSSLInfoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (n InstalledSSLInfoExpr) ReferenceOperands() expr.ReferenceOperands {
 	if n.Arg != nil {

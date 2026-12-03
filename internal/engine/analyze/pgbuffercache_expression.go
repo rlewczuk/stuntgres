@@ -33,5 +33,5 @@ func (r installedExtensionRoutine) attachPgBuffercache(call functions.PgBufferca
 	call.Usage = sqltype.DeferredRecord().Usage()
 	call.RoutineReference = r.procedure
 	b.dependency(ref, r.procedure.Revision())
-	return plan.InstalledPgBuffercacheExpr{PgBuffercache: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledPgBuffercacheExpr{PgBuffercache: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }

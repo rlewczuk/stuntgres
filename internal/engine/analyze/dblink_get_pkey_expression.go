@@ -50,5 +50,5 @@ func (r installedExtensionRoutine) attachDblinkGetPkey(call functions.DblinkGetP
 		return nil, err
 	}
 	b.dependency(ref, r.procedure.Revision())
-	return plan.InstalledDblinkGetPkeyExpr{DblinkGetPkey: call, Procedure: r.procedure, Ref: ref}, nil
+	return plan.InstalledDblinkGetPkeyExpr{DblinkGetPkey: call, RoutineCapture: plan.RoutineCapture{Procedure: r.procedure, Ref: ref}}, nil
 }
