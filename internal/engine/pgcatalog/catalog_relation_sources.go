@@ -50,10 +50,8 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	var relations []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			relations = append(relations, relation)
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))
@@ -121,10 +119,8 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			relations = append(relations, relation)
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))
@@ -172,10 +168,8 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 func capturePGClass(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	var relations []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			relations = append(relations, relation)
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))
@@ -215,10 +209,8 @@ func capturePGRewrite(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok {
-			relations = append(relations, relation)
-		}
+	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))

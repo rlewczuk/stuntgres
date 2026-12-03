@@ -12,11 +12,7 @@ const LargeObjectOID ids.OID = 2613
 
 func capturePGLargeObjectMetadata(in Input) ([][]sqltype.Value, error) {
 	rows := make([][]sqltype.Value, 0)
-	for _, descriptor := range in.Catalog.Descriptors() {
-		d, ok := descriptor.(*catalog.LargeObject)
-		if !ok {
-			continue
-		}
+	for _, d := range catalog.OfKind[*catalog.LargeObject](in.Catalog.Descriptors()) {
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}

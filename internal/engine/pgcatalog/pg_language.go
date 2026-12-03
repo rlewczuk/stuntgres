@@ -36,10 +36,8 @@ func capturePGLanguage(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	var languages []*catalog.Language
-	for _, descriptor := range view.Descriptors() {
-		if language, ok := descriptor.(*catalog.Language); ok {
-			languages = append(languages, language)
-		}
+	for _, language := range catalog.OfKind[*catalog.Language](view.Descriptors()) {
+		languages = append(languages, language)
 	}
 	sort.Slice(languages, func(i, j int) bool { return languages[i].Address().ObjectID < languages[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(languages))

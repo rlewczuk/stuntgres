@@ -136,11 +136,9 @@ func captureDatabaseStatistics(in Input) ([][]sqltype.Value, error) {
 	if err := appendDatabase(0, ""); err != nil {
 		return nil, err
 	}
-	for _, descriptor := range in.Catalog.Descriptors() {
-		if database, ok := descriptor.(*catalog.Database); ok {
-			if err := appendDatabase(database.Address().ObjectID, database.Name()); err != nil {
-				return nil, err
-			}
+	for _, database := range catalog.OfKind[*catalog.Database](in.Catalog.Descriptors()) {
+		if err := appendDatabase(database.Address().ObjectID, database.Name()); err != nil {
+			return nil, err
 		}
 	}
 	return rows, in.Context.Err()

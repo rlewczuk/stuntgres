@@ -27,11 +27,7 @@ func capturePGTransform(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	rows := make([][]sqltype.Value, 0)
-	for _, descriptor := range in.Catalog.Descriptors() {
-		pair, ok := descriptor.(*catalog.Transform)
-		if !ok {
-			continue
-		}
+	for _, pair := range catalog.OfKind[*catalog.Transform](in.Catalog.Descriptors()) {
 		if err := (catalog.TransformProvider{}).Validate(in.Catalog, pair); err != nil {
 			return nil, err
 		}

@@ -32,11 +32,7 @@ func captureTSConfiguration(in Input, mappings bool) ([][]sqltype.Value, error) 
 		}
 	}
 	rows := [][]sqltype.Value{}
-	for _, raw := range in.Catalog.Descriptors() {
-		d, ok := raw.(*catalog.TSConfiguration)
-		if !ok {
-			continue
-		}
+	for _, d := range catalog.OfKind[*catalog.TSConfiguration](in.Catalog.Descriptors()) {
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}

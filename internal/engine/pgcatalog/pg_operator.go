@@ -35,11 +35,7 @@ func capturePGOperator(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	var definitions []*catalog.Operator
-	for _, descriptor := range view.Descriptors() {
-		d, ok := descriptor.(*catalog.Operator)
-		if !ok {
-			continue
-		}
+	for _, d := range catalog.OfKind[*catalog.Operator](view.Descriptors()) {
 		if in.Runtime.OperatorSeeded(d) && d.Function == 0 {
 			continue
 		}

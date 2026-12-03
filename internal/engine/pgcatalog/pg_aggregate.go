@@ -42,8 +42,8 @@ func capturePGAggregate(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	count := len(AggregateDefinitions)
-	for _, d := range view.Descriptors() {
-		if p, ok := d.(*catalog.Procedure); ok && p.Aggregate != nil {
+	for _, p := range catalog.OfKind[*catalog.Procedure](view.Descriptors()) {
+		if p.Aggregate != nil {
 			count++
 		}
 	}
@@ -109,8 +109,8 @@ func capturePGAggregate(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 	}
-	for _, d := range view.Descriptors() {
-		if p, ok := d.(*catalog.Procedure); ok && p.Aggregate != nil {
+	for _, p := range catalog.OfKind[*catalog.Procedure](view.Descriptors()) {
+		if p.Aggregate != nil {
 			if err := put(&p.Aggregate.Definition); err != nil {
 				return nil, err
 			}

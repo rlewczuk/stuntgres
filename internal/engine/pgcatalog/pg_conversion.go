@@ -12,10 +12,8 @@ func capturePGConversion(in Input) ([][]sqltype.Value, error) {
 	view := in.Catalog
 	source := in.Source
 	var definitions []*catalog.Conversion
-	for _, descriptor := range view.Descriptors() {
-		if d, ok := descriptor.(*catalog.Conversion); ok {
-			definitions = append(definitions, d)
-		}
+	for _, d := range catalog.OfKind[*catalog.Conversion](view.Descriptors()) {
+		definitions = append(definitions, d)
 	}
 	sort.Slice(definitions, func(i, j int) bool { return definitions[i].OID < definitions[j].OID })
 	rows := make([][]sqltype.Value, 0, len(definitions))

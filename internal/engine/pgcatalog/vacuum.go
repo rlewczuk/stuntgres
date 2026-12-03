@@ -136,15 +136,13 @@ func captureTableStatistics(in Input) ([][]sqltype.Value, error) {
 	rows := make([][]sqltype.Value, 0)
 	var descriptors []*catalog.Relation
 	indexes := make(map[ids.ObjectAddress][]ids.ObjectAddress)
-	for _, descriptor := range in.Catalog.Descriptors() {
-		if d, ok := descriptor.(*catalog.Relation); ok {
-			if d.SQLIndex != nil {
-				indexes[d.SQLIndex.Parent] = append(indexes[d.SQLIndex.Parent], d.Address())
-			}
-			kind := ClassKind(in.Catalog, d)
-			if kind == "r" || kind == "t" || kind == "m" || kind == "p" {
-				descriptors = append(descriptors, d)
-			}
+	for _, d := range catalog.OfKind[*catalog.Relation](in.Catalog.Descriptors()) {
+		if d.SQLIndex != nil {
+			indexes[d.SQLIndex.Parent] = append(indexes[d.SQLIndex.Parent], d.Address())
+		}
+		kind := ClassKind(in.Catalog, d)
+		if kind == "r" || kind == "t" || kind == "m" || kind == "p" {
+			descriptors = append(descriptors, d)
 		}
 	}
 	sort.Slice(descriptors, func(i, j int) bool { return descriptors[i].Address().ObjectID < descriptors[j].Address().ObjectID })

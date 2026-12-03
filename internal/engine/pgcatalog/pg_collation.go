@@ -11,10 +11,8 @@ func capturePGCollation(in Input) ([][]sqltype.Value, error) {
 	view := in.Catalog
 	source := in.Source
 	var definitions []*catalog.Collation
-	for _, d := range view.Descriptors() {
-		if c, ok := d.(*catalog.Collation); ok {
-			definitions = append(definitions, c)
-		}
+	for _, c := range catalog.OfKind[*catalog.Collation](view.Descriptors()) {
+		definitions = append(definitions, c)
 	}
 	sort.Slice(definitions, func(i, j int) bool { return definitions[i].OID < definitions[j].OID })
 	rows := make([][]sqltype.Value, 0, len(definitions))
