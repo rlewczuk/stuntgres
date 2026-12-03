@@ -2,6 +2,7 @@ package session
 
 import (
 	"maps"
+	"strings"
 	"time"
 
 	"stuntgres/internal/engine/authorization"
@@ -34,37 +35,40 @@ type SavepointMark struct {
 }
 
 type SettingsMark struct {
-	Values                  map[string]string
-	Typed                   map[string]settings.Value
-	Actions                 map[string]settingAction
-	RoleAction              roleSettingAction
-	CurrentRole             roleSetting
-	NestLevel               int
-	TempTablespaces         *TempTablespaceAssignment
-	pgTrgmOwner             *SettingsStore
-	pgTrgmPromoted          bool
-	pgTrgmDefaults          map[string]string // Immutable bounded pre-load reset capture.
-	pgTrgmPlaceholders      map[string]bool
-	pgcryptoSetter          authorization.PrincipalRef
-	pgcryptoAssignment      uint64
-	pgcryptoOwner           *SettingsStore
-	pgcryptoPromoted        bool
-	autoExplainOwner        *SettingsStore
-	autoExplainPromoted     bool
-	autoExplainDefaults     map[string]string
-	autoExplainPlaceholders map[string]bool
-	autoExplainSetters      map[string]autoExplainSetter
+	Values             map[string]string
+	Typed              map[string]settings.Value
+	Actions            map[string]settingAction
+	RoleAction         roleSettingAction
+	CurrentRole        roleSetting
+	NestLevel          int
+	TempTablespaces    *TempTablespaceAssignment
+	pgTrgm             moduleMark
+	pgcryptoSetter     authorization.PrincipalRef
+	pgcryptoAssignment uint64
+	pgcrypto           moduleMark
+	autoExplain        moduleMark
+	autoExplainSetters map[string]autoExplainSetter
+}
+
+// moduleMark is a savepoint's image of one loadable module: its physical
+// owner, whether the image was promoted and, while it was not, the module's
+// reset defaults and placeholders at capture.
+type moduleMark struct {
+	owner        *SettingsStore
+	promoted     bool
+	defaults     map[string]string // Immutable bounded pre-load reset capture.
+	placeholders map[string]bool
 }
 
 func (m SettingsMark) Clone() SettingsMark {
-	if m.pgTrgmOwner != nil && !m.pgTrgmPromoted && m.pgTrgmOwner.pgTrgm.loaded.Load() {
+	if m.pgTrgm.owner != nil && !m.pgTrgm.promoted && m.pgTrgm.owner.pgTrgm.loaded.Load() {
 		candidate, _ := preparePgTrgmSettings(&SettingsStore{
-			Defaults: m.pgTrgmDefaults,
+			Defaults: m.pgTrgm.defaults,
 			Values:   m.Values, Typed: m.Typed, Actions: m.Actions,
-			Placeholders: m.pgTrgmPlaceholders,
+			Placeholders: m.pgTrgm.placeholders,
 		}, false)
 		m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
-		m.pgTrgmPromoted = true
+		m.pgTrgm.promoted = true
 	} else {
 		m = m.cloneRaw()
 	}
@@ -82,48 +86,12 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	m := SettingsMark{Values: s.Values, Typed: s.Typed, Actions: s.Actions, RoleAction: s.RoleAction, NestLevel: s.NestLevel}
-	m.pgcryptoSetter, m.pgcryptoOwner, m.pgcryptoPromoted = s.pgcryptoSetter, s.pgcryptoPhysicalOwner(), s.pgcryptoPromoted
-	m.pgcryptoAssignment = s.pgcryptoAssignment
+	m.pgcryptoSetter, m.pgcryptoAssignment = s.pgcryptoSetter, s.pgcryptoAssignment
+	m.pgcrypto = moduleMark{owner: s.pgcryptoPhysicalOwner(), promoted: s.pgcryptoPromoted}
 	m.TempTablespaces = s.TempTablespaces
-	m.pgTrgmOwner, m.pgTrgmPromoted = s.pgTrgmAuthority(), s.pgTrgm.promoted
-	if !s.pgTrgm.promoted {
-		for _, d := range settings.PgTrgmDefinitions() {
-			if text, exists := s.Defaults[d.Name]; exists {
-				if m.pgTrgmDefaults == nil {
-					m.pgTrgmDefaults = make(map[string]string, 3)
-				}
-				m.pgTrgmDefaults[d.Name] = text
-			}
-		}
-		for name := range s.Placeholders {
-			if len(name) >= len("pg_trgm.") && name[:len("pg_trgm.")] == "pg_trgm." {
-				if m.pgTrgmPlaceholders == nil {
-					m.pgTrgmPlaceholders = make(map[string]bool)
-				}
-				m.pgTrgmPlaceholders[name] = true
-			}
-		}
-	}
-	m.autoExplainOwner, m.autoExplainPromoted = s.autoExplainAuthority(), s.autoExplainModule.promoted
+	m.pgTrgm = s.captureModuleMark(s.pgTrgmAuthority(), s.pgTrgm.promoted, settings.PgTrgmDefinitions(), "pg_trgm.")
+	m.autoExplain = s.captureModuleMark(s.autoExplainAuthority(), s.autoExplainModule.promoted, settings.AutoExplainDefinitions(), "auto_explain.")
 	m.autoExplainSetters = s.autoExplainSetters
-	if !s.autoExplainModule.promoted {
-		for _, d := range settings.AutoExplainDefinitions() {
-			if text, ok := s.Defaults[d.Name]; ok {
-				if m.autoExplainDefaults == nil {
-					m.autoExplainDefaults = make(map[string]string)
-				}
-				m.autoExplainDefaults[d.Name] = text
-			}
-		}
-		for name := range s.Placeholders {
-			if len(name) >= len("auto_explain.") && name[:len("auto_explain.")] == "auto_explain." {
-				if m.autoExplainPlaceholders == nil {
-					m.autoExplainPlaceholders = make(map[string]bool)
-				}
-				m.autoExplainPlaceholders[name] = true
-			}
-		}
-	}
 	if s.Session != nil {
 		s.Session.Mu.Lock()
 		if s.Session.Authorization != nil {
@@ -134,6 +102,33 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	return m.Clone()
 }
 
+// captureModuleMark is the savepoint image of one loadable module with physical
+// owner owner: while the module is not promoted in s, it also keeps s's reset
+// defaults of definitions and s's placeholders under prefix.
+func (s *SettingsStore) captureModuleMark(owner *SettingsStore, promoted bool, definitions []settings.Definition, prefix string) moduleMark {
+	m := moduleMark{owner: owner, promoted: promoted}
+	if promoted {
+		return m
+	}
+	for _, d := range definitions {
+		if text, exists := s.Defaults[d.Name]; exists {
+			if m.defaults == nil {
+				m.defaults = make(map[string]string)
+			}
+			m.defaults[d.Name] = text
+		}
+	}
+	for name := range s.Placeholders {
+		if strings.HasPrefix(name, prefix) {
+			if m.placeholders == nil {
+				m.placeholders = make(map[string]bool)
+			}
+			m.placeholders[name] = true
+		}
+	}
+	return m
+}
+
 // RestoreSavepointLocked installs candidate, which is already independent of
 // the retained mark, and identity with candidate's current role. Settings.Mu
 // and Session.Mu are held; no callbacks or allocation are allowed between
@@ -142,7 +137,7 @@ func (s *SettingsStore) RestoreSavepointLocked(candidate SettingsMark, identity 
 	beforeRole := s.TypedValue("session_replication_role").Text
 	beforeStats := s.Value("stats_fetch_consistency")
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
-	s.pgcryptoSetter, s.pgcryptoPromoted = candidate.pgcryptoSetter, candidate.pgcryptoPromoted
+	s.pgcryptoSetter, s.pgcryptoPromoted = candidate.pgcryptoSetter, candidate.pgcrypto.promoted
 	s.autoExplainSetters = candidate.autoExplainSetters
 	s.pgcryptoAssignment = candidate.pgcryptoAssignment
 	s.restoreTempTablespaces(candidate.TempTablespaces)

@@ -97,7 +97,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 		if len(warnings) != 1 || warnings[0].Code != "42602" || child.Value("auto_explain.log_analyze") != "on" || s.Value("auto_explain.log_analyze") != "on" {
 			t.Fatal("original superuser context lost or duplicate image warning", warnings)
 		}
-		if !reflect.DeepEqual(before.Values, retained) || before.autoExplainPromoted {
+		if !reflect.DeepEqual(before.Values, retained) || before.autoExplain.promoted {
 			t.Fatal("load mutated retained mark")
 		}
 		promoted := before.Clone()
@@ -134,7 +134,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 			t.Fatal("distinct assignments collapsed or candidate parsed before authority", warnings)
 		}
 		promoted := mark.Clone()
-		if promoted.Values[name] != "" || !promoted.autoExplainPromoted || mark.Values[name] != "bogus" {
+		if promoted.Values[name] != "" || !promoted.autoExplain.promoted || mark.Values[name] != "bogus" {
 			t.Fatal("late mark reconciliation changed frozen replay permission or retained backing")
 		}
 		if mark.autoExplainSetters[name] != second || mark.Actions[name].previous != action.previous ||

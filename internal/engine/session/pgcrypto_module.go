@@ -210,7 +210,7 @@ type pgcryptoReplayKey struct {
 // Initialization supplies the raw reset entry so its diagnostic precedes every
 // historical/current replay; ordinary later Clone needs only overrides/actions.
 func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKey), reset *SettingsStore) SettingsMark {
-	if m.pgcryptoOwner == nil || m.pgcryptoPromoted || !m.pgcryptoOwner.pgcryptoAuthority().loaded.Load() {
+	if m.pgcrypto.owner == nil || m.pgcrypto.promoted || !m.pgcrypto.owner.pgcryptoAuthority().loaded.Load() {
 		return m
 	}
 	image := &SettingsStore{
@@ -219,7 +219,7 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 		Actions:            m.Actions,
 		pgcryptoSetter:     m.pgcryptoSetter,
 		pgcryptoAssignment: m.pgcryptoAssignment,
-		pgcryptoOwner:      m.pgcryptoOwner,
+		pgcryptoOwner:      m.pgcrypto.owner,
 	}
 	if reset != nil {
 		name := settings.PgcryptoBuiltinCrypto
@@ -231,7 +231,7 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 	image.syncPgcryptoLocked(emit)
 	m.Values, m.Typed, m.Actions = image.Values, image.Typed, image.Actions
 	m.pgcryptoSetter, m.pgcryptoAssignment = image.pgcryptoSetter, image.pgcryptoAssignment
-	m.pgcryptoPromoted = true
+	m.pgcrypto.promoted = true
 	return m
 }
 

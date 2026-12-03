@@ -150,25 +150,25 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 }
 
 func (m SettingsMark) promoteAutoExplain(emit autoExplainWarning) SettingsMark {
-	if m.autoExplainOwner == nil || m.autoExplainPromoted || !m.autoExplainOwner.autoExplainModule.loaded.Load() {
+	if m.autoExplain.owner == nil || m.autoExplain.promoted || !m.autoExplain.owner.autoExplainModule.loaded.Load() {
 		return m
 	}
 	candidate := prepareAutoExplain(
 		&SettingsStore{
-			Defaults:           m.autoExplainDefaults,
+			Defaults:           m.autoExplain.defaults,
 			Values:             m.Values,
 			Typed:              m.Typed,
 			Actions:            m.Actions,
-			Placeholders:       m.autoExplainPlaceholders,
+			Placeholders:       m.autoExplain.placeholders,
 			autoExplainSetters: m.autoExplainSetters,
-			autoExplainModule:  moduleState{owner: m.autoExplainOwner},
+			autoExplainModule:  moduleState{owner: m.autoExplain.owner},
 			NestLevel:          m.NestLevel,
 		},
 		emit,
 	)
 	m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
 	m.autoExplainSetters = nil
-	m.autoExplainPromoted = true
+	m.autoExplain.promoted = true
 	return m
 }
 
