@@ -17,7 +17,10 @@ func TestPrivateDeletionProjectionCollisions(t *testing.T) {
 	second := visibility.DeleteCandidate{Row: 1, Version: 12, Base: 2, Storage: original, RepairStamp: 5, BaseRepairStamp: 4, EndFullXID: 100, Moved: true}
 	root.Set(first)
 	root.Set(second)
-	owner := &session.TransactionOwner{Session: &session.Session{}, Deletes: map[ids.ObjectAddress]*visibility.PrivateDeletes{address: root}}
+	owner := &session.TransactionOwner{
+		Session:            &session.Session{},
+		TransactionEffects: session.TransactionEffects{Deletes: map[ids.ObjectAddress]*visibility.PrivateDeletes{address: root}},
+	}
 	mark := owner.CaptureSavepoint(session.SavepointMark{Name: "physical_siblings"})
 	projected := session.ProjectDeletions(root, replacement)
 	if projected == root || projected.Len() != 2 || mark.Deletes[address] != root {
@@ -25,7 +28,14 @@ func TestPrivateDeletionProjectionCollisions(t *testing.T) {
 	}
 	for _, expected := range []visibility.DeleteCandidate{first, second} {
 		actual, ok := projected.Lookup(expected.Row, expected.Version)
-		if !ok || actual.Storage != replacement || actual.Version != expected.Version || actual.Base != expected.Base || actual.RepairStamp != expected.RepairStamp || actual.BaseRepairStamp != expected.BaseRepairStamp || actual.EndFullXID != expected.EndFullXID || actual.Moved != expected.Moved {
+		if !ok ||
+			actual.Storage != replacement ||
+			actual.Version != expected.Version ||
+			actual.Base != expected.Base ||
+			actual.RepairStamp != expected.RepairStamp ||
+			actual.BaseRepairStamp != expected.BaseRepairStamp ||
+			actual.EndFullXID != expected.EndFullXID ||
+			actual.Moved != expected.Moved {
 			t.Fatal("projection omitted/rebound exact sibling or admission facts", actual, expected)
 		}
 		retained, ok := mark.Deletes[address].Lookup(expected.Row, expected.Version)

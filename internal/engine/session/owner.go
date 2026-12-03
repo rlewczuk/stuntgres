@@ -50,50 +50,62 @@ type TxOptions struct {
 
 type TransactionOwner struct {
 	ids.TxOwnerMarker
-	Admission       sync.Mutex
-	CopyLease       *StatementLease // the statement holding the COPY reservation
-	CopyDone        chan struct{}
-	Ticket          *lock.Ticket
-	Mu              sync.Mutex
-	Session         *Session
-	State           TxState
-	Ref             ids.TxRef
-	Next            ids.TxID
-	Command         ids.CommandID
-	Writes          map[ids.ObjectAddress][]storage.RowVersion
-	GinRevision     uint64 // Physical placement fence; SQL savepoints never rewind it.
-	Deletes         map[ids.ObjectAddress]*visibility.PrivateDeletes
-	Stats           statistics.Ledger
-	Start           time.Time
-	Isolation       Isolation
-	ReadOnly        bool
-	Deferrable      bool
-	EntryIsolation  Isolation
-	EntryReadOnly   bool
-	EntryDeferrable bool
+	Admission sync.Mutex
+	CopyLease *StatementLease // the statement holding the COPY reservation
+	CopyDone  chan struct{}
+	Ticket    *lock.Ticket
+	Mu        sync.Mutex
+	Session   *Session
+	State     TxState
+	Ref       ids.TxRef
+	Next      ids.TxID
+	Command   ids.CommandID
+	TransactionEffects
+	GinRevision uint64 // Physical placement fence; SQL savepoints never rewind it.
+	Start       time.Time
+	TransactionModes
+	Entry           TransactionModes
 	SnapshotSet     bool
 	CurrentSnapshot *sqltype.Snapshot
 	Frontier        ids.CommitSeq
 	Roots           map[ids.ObjectAddress]visibility.Root
 	// Retained with the existing snapshot: sequence metadata and pending-edge
 	// eligibility only, never general name-resolution or permission authority.
-	SequenceCatalog     *catalog.State
+	SequenceCatalog   *catalog.State
+	Savepoints        []SavepointMark
+	AccessedTemporary bool
+	ExportedSnapshots bool // Sticky for the whole top-level incarnation, not savepoint state.
+	TempTablespaces   TempTablespaceSelector
+	RetainedMessage   bool           // Admission spans a direct multi-command message.
+	ProtocolCycle     *ProtocolCycle // Retention only; never owns admission.
+	IdentityEntry     authorization.RoleState
+	IdentityCaptured  bool
+	MessageBorn       bool
+	Extension         OwnerSlot // Root extension; see ownerExtensionOf.
+	SavepointSerial   uint64    // Advanced by every SAVEPOINT, never reset; names foreign savepoints.
+}
+
+// TransactionEffects are a transaction owner's private effects: its row
+// versions and deletions, statistics, catalog journal, queued notifications
+// and logical changes. A savepoint mark saves them and RollbackToLocked
+// restores them; Clear and Abort drop them.
+type TransactionEffects struct {
+	Writes              map[ids.ObjectAddress][]storage.RowVersion
+	Deletes             map[ids.ObjectAddress]*visibility.PrivateDeletes
+	Stats               statistics.Ledger
 	Catalog             *Journal
-	Savepoints          []SavepointMark
-	AccessedTemporary   bool
-	ExportedSnapshots   bool // Sticky for the whole top-level incarnation, not savepoint state.
-	TempTablespaces     TempTablespaceSelector
-	RetainedMessage     bool           // Admission spans a direct multi-command message.
-	ProtocolCycle       *ProtocolCycle // Retention only; never owns admission.
-	IdentityEntry       authorization.RoleState
-	IdentityCaptured    bool
-	MessageBorn         bool
 	NotificationActions []NotificationAction
 	NotificationEvents  []Notification
-	Extension           OwnerSlot // Root extension; see ownerExtensionOf.
-	SavepointSerial     uint64    // Advanced by every SAVEPOINT, never reset; names foreign savepoints.
 	// LogicalChanges are the successful statements' captured changes, in order.
 	LogicalChanges []logical.Change
+}
+
+// TransactionModes are the isolation level, access mode and deferrable mode of
+// a transaction.
+type TransactionModes struct {
+	Isolation  Isolation
+	ReadOnly   bool
+	Deferrable bool
 }
 
 func (s *Session) TransactionState() TxState {

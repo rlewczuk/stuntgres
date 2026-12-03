@@ -44,11 +44,11 @@ func TestAssignModesValidation(t *testing.T) {
 
 	// The current isolation may be repeated after the first query; every
 	// valid mode applies in order.
-	owner := &TransactionOwner{SnapshotSet: true, Isolation: Isolation(parser.IsolationSerializable)}
+	owner := &TransactionOwner{SnapshotSet: true, TransactionModes: TransactionModes{Isolation: Isolation(parser.IsolationSerializable)}}
 	if err := owner.AssignModes([]parser.TransactionMode{serializable, readOnly}); err != nil || !owner.ReadOnly {
 		t.Fatal("repeated isolation rejected or later mode lost", err)
 	}
-	owner = &TransactionOwner{ReadOnly: true}
+	owner = &TransactionOwner{TransactionModes: TransactionModes{ReadOnly: true}}
 	if err := owner.AssignModes([]parser.TransactionMode{serializable, readWrite, deferrable, readOnly}); err != nil ||
 		owner.Isolation != Isolation(parser.IsolationSerializable) || !owner.ReadOnly || !owner.Deferrable {
 		t.Fatal("valid modes not applied in order", err, owner.Isolation, owner.ReadOnly, owner.Deferrable)
@@ -70,7 +70,7 @@ func TestCharacteristicModeMapping(t *testing.T) {
 			t.Errorf("CharacteristicMode(%q, %q) = %+v, want %+v", tc.name, tc.value, got, tc.want)
 		}
 	}
-	owner := &TransactionOwner{Isolation: Isolation(parser.IsolationRepeatableRead), Deferrable: true}
+	owner := &TransactionOwner{TransactionModes: TransactionModes{Isolation: Isolation(parser.IsolationRepeatableRead), Deferrable: true}}
 	for name, want := range map[string]string{"transaction_isolation": "repeatable read", "transaction_deferrable": "on", "transaction_read_only": "off"} {
 		if got := owner.Characteristic(name); got != want {
 			t.Errorf("Characteristic(%q) = %q, want %q", name, got, want)

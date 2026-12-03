@@ -24,8 +24,8 @@ func (t *TransactionOwner) BeginLocked(settings *SettingsStore, state TxState, s
 	t.Isolation = IsolationFromText(settings.Value("default_transaction_isolation"))
 	t.ReadOnly = settings.Value("default_transaction_read_only") == "on"
 	t.Deferrable = settings.Value("default_transaction_deferrable") == "on"
-	t.EntryIsolation, t.EntryReadOnly = t.Isolation, t.ReadOnly
-	t.EntryDeferrable = t.Deferrable
+	t.Entry.Isolation, t.Entry.ReadOnly = t.Isolation, t.ReadOnly
+	t.Entry.Deferrable = t.Deferrable
 	settings.CurrentIsolation = IsolationText(t.Isolation)
 	settings.CurrentReadOnly = t.ReadOnly
 	settings.CurrentDeferrable = t.Deferrable
@@ -68,8 +68,8 @@ func (t *TransactionOwner) Clear() {
 // entry modes, drops the private effects and detaches the ticket, which it
 // returns. The block keeps its Ref until ROLLBACK.
 func (t *TransactionOwner) Abort() *lock.Ticket {
-	t.Isolation, t.ReadOnly = t.EntryIsolation, t.EntryReadOnly
-	t.Deferrable = t.EntryDeferrable
+	t.Isolation, t.ReadOnly = t.Entry.Isolation, t.Entry.ReadOnly
+	t.Deferrable = t.Entry.Deferrable
 	t.State = TxAborted
 	t.TempTablespaces = TempTablespaceSelector{}
 	t.Writes = nil
@@ -108,8 +108,8 @@ func (t *TransactionOwner) InstallChain(next ids.TxRef, modes TxOptions, start t
 	t.State = TxActive
 	t.Isolation, t.ReadOnly = modes.Isolation, modes.ReadOnly
 	t.Deferrable = modes.Deferrable
-	t.EntryIsolation, t.EntryReadOnly = modes.Isolation, modes.ReadOnly
-	t.EntryDeferrable = modes.Deferrable
+	t.Entry.Isolation, t.Entry.ReadOnly = modes.Isolation, modes.ReadOnly
+	t.Entry.Deferrable = modes.Deferrable
 	t.Start = start
 	t.Ticket = ticket
 }

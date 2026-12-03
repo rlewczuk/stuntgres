@@ -373,7 +373,7 @@ func TestPartialIndexImplication(t *testing.T) {
 
 func partialMaskFixture(t *testing.T) (partialIndexFixture, *core.StatementScope, exec.Leaf, *visibility.View) {
 	f := newPartialIndexFixture(t)
-	scope := &core.StatementScope{Owner: &session.TransactionOwner{Isolation: session.ReadCommitted}}
+	scope := &core.StatementScope{Owner: &session.TransactionOwner{TransactionModes: session.TransactionModes{Isolation: session.ReadCommitted}}}
 	leaf := exec.Leaf{Ref: f.e.Catalog.Domain.Ref(f.e.Catalog.State.Epoch(), f.parent.Address()), Relation: f.parent, Storage: f.store, PartialCandidate: f.index}
 	data := &visibility.Data{Catalog: f.e.CatalogRead(), Frontier: f.e.Visibility.CommitSeq(), Committed: map[ids.ObjectAddress][]storage.RowVersion{f.parent.Address(): f.store.Versions}, SingleGeneration: f.store}
 	view := visibility.NewView(data)

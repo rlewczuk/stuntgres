@@ -8,7 +8,11 @@ import (
 )
 
 func TestOwnerChainModes(t *testing.T) {
-	owner := &TransactionOwner{State: TxActive, Isolation: Serializable, ReadOnly: true, Deferrable: true, Savepoints: []SavepointMark{{ReadOnly: false}, {ReadOnly: true}}}
+	owner := &TransactionOwner{
+		State:            TxActive,
+		TransactionModes: TransactionModes{Isolation: Serializable, ReadOnly: true, Deferrable: true},
+		Savepoints:       []SavepointMark{{TransactionModes: TransactionModes{ReadOnly: false}}, {TransactionModes: TransactionModes{ReadOnly: true}}},
+	}
 	if modes := owner.ChainModes(true); modes != (TxOptions{Isolation: Serializable, ReadOnly: true, Deferrable: true}) {
 		t.Fatal("healthy commit carries the current child mode", modes)
 	}
@@ -27,7 +31,7 @@ func TestOwnerChainModes(t *testing.T) {
 
 func TestOwnerPrepareRefusalOrder(t *testing.T) {
 	long := strings.Repeat("x", 200)
-	owner := &TransactionOwner{AccessedTemporary: true, NotificationEvents: []Notification{{}}}
+	owner := &TransactionOwner{AccessedTemporary: true, TransactionEffects: TransactionEffects{NotificationEvents: []Notification{{}}}}
 	for _, tc := range []struct {
 		gid             string
 		hold            bool
@@ -47,10 +51,12 @@ func TestOwnerPrepareRefusalOrder(t *testing.T) {
 	}
 	owner.AccessedTemporary = false
 	owner.ExportedSnapshots = true
-	if err := owner.PrepareRefusal("g", false, GenericForeignParticipation); preparedRegistryCode(err) != "0A000" || !strings.Contains(err.Error(), "exported snapshots") {
+	if err := owner.PrepareRefusal("g", false, GenericForeignParticipation); preparedRegistryCode(err) != "0A000" ||
+		!strings.Contains(err.Error(), "exported snapshots") {
 		t.Fatal("exported snapshots", err)
 	}
-	if err := owner.PrepareRefusal("g", false, PostgresFDWParticipation); preparedRegistryCode(err) != "0A000" || !strings.Contains(err.Error(), "postgres_fdw foreign tables") {
+	if err := owner.PrepareRefusal("g", false, PostgresFDWParticipation); preparedRegistryCode(err) != "0A000" ||
+		!strings.Contains(err.Error(), "postgres_fdw foreign tables") {
 		t.Fatal("stock refusal after export", err)
 	}
 	owner.ExportedSnapshots = false

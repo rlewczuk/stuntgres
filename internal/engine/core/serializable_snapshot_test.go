@@ -427,7 +427,7 @@ func TestSerializableGoBirthDeferrableOverridePresence(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if sess.Transactions.Deferrable == override || !sess.Transactions.EntryDeferrable {
+		if sess.Transactions.Deferrable == override || !sess.Transactions.Entry.Deferrable {
 			t.Fatal("Go birth confused omitted and explicit deferrability overrides")
 		}
 		scope := &core.StatementScope{Owner: sess.Transactions, Op: op, TxRef: ref}

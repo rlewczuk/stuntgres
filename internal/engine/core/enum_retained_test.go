@@ -160,7 +160,7 @@ func TestEnumOperationSafetyCapture(t *testing.T) {
 	if d, ok := failure.(*sqlstate.Error); !ok || d.Code != "55P04" {
 		t.Fatal("CREATE candidate binder lost admitted safety transport", failure)
 	}
-	mark := session.SavepointMark{Catalog: root}
+	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: root}}
 	candidate := root.Clone()
 	typedef.EnumJournalOf(candidate.Enum).UnsafeMembers()[members[0].ID] = true
 	scope.Owner.Catalog = candidate

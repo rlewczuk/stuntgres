@@ -32,8 +32,8 @@ func TestEnumProvenanceSavepoints(t *testing.T) {
 	if typedef.EnumJournalOf(outer.Enum).UnsafeMembers()[10] || !typedef.EnumJournalOf(outer.Enum).CreatedTypes()[address] {
 		t.Fatal("provenance clone mutated mark")
 	}
-	owner := &session.TransactionOwner{Catalog: outer}
-	mark := session.SavepointMark{Catalog: owner.Catalog}
+	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: outer}}
+	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: owner.Catalog}}
 	owner.Catalog = child
 	// RELEASE retains child roots; ROLLBACK restores the exact marked root.
 	if typedef.EnumSafety(typedef.EnumJournalOf(owner.Catalog.Enum).UnsafeMembers())(45000, 10) {

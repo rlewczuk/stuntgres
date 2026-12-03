@@ -145,7 +145,7 @@ func TestJournalDescriptorEditHistory(t *testing.T) {
 
 	// Exercise the actual savepoint journal capture/restore seam without a
 	// composed engine import (which would cycle through session).
-	owner := &TransactionOwner{Session: &Session{Settings: &SettingsStore{}}, Catalog: journal}
+	owner := &TransactionOwner{Session: &Session{Settings: &SettingsStore{}}, TransactionEffects: TransactionEffects{Catalog: journal}}
 	mark := owner.CaptureSavepoint(SavepointMark{Name: "descriptor_history"})
 	owner.Catalog = child
 	owner.Session.Settings.Mu.Lock()

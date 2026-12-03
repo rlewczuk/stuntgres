@@ -126,7 +126,10 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 	latest.SetDescriptor(a, &peer)
 	e := &Engine{Catalog: catalog.NewStore(catalog.Owner{}, 16384, 2)}
 	e.Catalog.State = latest
-	owner := &session.TransactionOwner{Isolation: session.RepeatableRead, Catalog: session.NewJournal()}
+	owner := &session.TransactionOwner{
+		TransactionModes:   session.TransactionModes{Isolation: session.RepeatableRead},
+		TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()},
+	}
 	ownerExtensionOf(owner).largeObjectBase = base
 	scope := &StatementScope{Owner: owner}
 	scope.captureLargeObjectOpeningLocked(e)
@@ -186,7 +189,10 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			journal := session.NewJournal()
-			owner := &session.TransactionOwner{Isolation: isolation, Catalog: journal}
+			owner := &session.TransactionOwner{
+				TransactionModes:   session.TransactionModes{Isolation: isolation},
+				TransactionEffects: session.TransactionEffects{Catalog: journal},
+			}
 			ownerExtensionOf(owner).largeObjectBase = base
 			outer := catalog.NewRead(&e.Catalog.Owner, base)
 			scope := &StatementScope{Owner: owner, lexicalState: lexicalState{largeObjectRead: outer}}
@@ -260,7 +266,7 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	e.Catalog.State.SetDescriptor(a, old)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	owner := &session.TransactionOwner{Catalog: session.NewJournal()}
+	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
 	backend := &session.Session{Transactions: owner}
 	op := &session.Operation{Session: backend}
 	scope := &StatementScope{Op: op, Owner: owner}
@@ -285,7 +291,11 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		if !errors.As(err, &d) || d.Code != code || d.Message != message {
 			t.Fatal("truncate diagnostic", err)
 		}
-		if out != (functions.LargeObjectResult{}) || scope.Catalog != candidate || e.Catalog.NextRevision() != revision || table.slots[write].offset != cursor || e.Catalog.State.Get(a) != old {
+		if out != (functions.LargeObjectResult{}) ||
+			scope.Catalog != candidate ||
+			e.Catalog.NextRevision() != revision ||
+			table.slots[write].offset != cursor ||
+			e.Catalog.State.Get(a) != old {
 			t.Fatal("failure published or moved cursor")
 		}
 	}
@@ -310,7 +320,9 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		if got, err := changed.Content.Read(0, -1); err != nil || got != "ab" {
 			t.Fatal("candidate bytes", got, err)
 		}
-		if got, err := table.slots[read].content.Read(0, -1); err != nil || got != "abcdef" || descriptorTestPage(table.slots[read].content) != descriptorTestPage(old.Content) {
+		if got, err := table.slots[read].content.Read(0, -1); err != nil ||
+			got != "abcdef" ||
+			descriptorTestPage(table.slots[read].content) != descriptorTestPage(old.Content) {
 			t.Fatal("frozen opening backing changed", got, err)
 		}
 		if table.slots[write].offset != 1<<33 {
@@ -348,7 +360,11 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		t.Fatal("failed statement retained private bytes")
 	}
 	e.Catalog.InstallRevisionFrontierLocked(ids.DefinitionRevision(math.MaxUint64))
-	if _, err := call("lo_truncate64", write, 1); err == nil || err.Error() != "stuntgres: catalog definition revision exhausted" || scope.Catalog != nil || table.slots[write].offset != 1<<33 || len(mark.Descriptors) != 0 {
+	if _, err := call("lo_truncate64", write, 1); err == nil ||
+		err.Error() != "stuntgres: catalog definition revision exhausted" ||
+		scope.Catalog != nil ||
+		table.slots[write].offset != 1<<33 ||
+		len(mark.Descriptors) != 0 {
 		t.Fatal("failed revision reservation published", err)
 	}
 	// Reject a foreign transaction owner before changing any resource.
@@ -366,7 +382,7 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	e.Catalog.State.SetDescriptor(a, old)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	owner := &session.TransactionOwner{Catalog: session.NewJournal()}
+	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
 	backend := &session.Session{Transactions: owner}
 	scope := &StatementScope{Op: &session.Operation{Session: backend}, Owner: owner}
 	table := &ownerExtensionOf(owner).largeObjects
@@ -384,7 +400,12 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	}
 	assertUnpublished := func() {
 		t.Helper()
-		if scope.Catalog != nil || owner.Catalog != journal || len(journal.Descriptors) != 0 || e.Catalog.NextRevision() != revision || descriptorTestPage(old.Content) != page || old.Content.Size() != 6 {
+		if scope.Catalog != nil ||
+			owner.Catalog != journal ||
+			len(journal.Descriptors) != 0 ||
+			e.Catalog.NextRevision() != revision ||
+			descriptorTestPage(old.Content) != page ||
+			old.Content.Size() != 6 {
 			t.Fatal("cursor operation published or changed content")
 		}
 	}

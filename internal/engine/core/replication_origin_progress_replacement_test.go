@@ -56,7 +56,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		if e.originProgressPredecessorLocked() != predecessor || e.Cluster.origins.progressGeneration[peer.DatabaseAddress()] != 1 {
 			t.Fatal("pending peer classified standalone")
 		}
-		owner.Savepoints = []session.SavepointMark{{Catalog: journal}}
+		owner.Savepoints = []session.SavepointMark{{TransactionEffects: session.TransactionEffects{Catalog: journal}}}
 		owner.Catalog = journal.Clone()
 		owner.Catalog.Descriptors[address] = nil
 		owner.Catalog.InvalidatePrivateRead()

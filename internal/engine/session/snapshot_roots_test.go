@@ -67,7 +67,7 @@ func TestNeedsSnapshotProjection(t *testing.T) {
 		{"projected", Serializable, &Journal{Storage: map[ids.ObjectAddress]StorageChange{a: {Relation: next, HasSnapshot: true}}}, roots, false},
 		{"same_shape", RepeatableRead, &Journal{Storage: map[ids.ObjectAddress]StorageChange{a: {Relation: old}}}, roots, false},
 	} {
-		owner := &TransactionOwner{Isolation: tc.isolation, Catalog: tc.journal}
+		owner := &TransactionOwner{TransactionModes: TransactionModes{Isolation: tc.isolation}, TransactionEffects: TransactionEffects{Catalog: tc.journal}}
 		if got := owner.NeedsSnapshotProjection(tc.roots); got != tc.want {
 			t.Errorf("%s: NeedsSnapshotProjection = %v, want %v", tc.name, got, tc.want)
 		}

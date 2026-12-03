@@ -24,9 +24,11 @@ func (op *Operation) AssignInvocationModes(modes []parser.TransactionMode) error
 	store.Mu.Lock()
 	defer store.Mu.Unlock()
 	candidate := TransactionOwner{
-		Isolation:   IsolationFromText(store.CurrentIsolation),
-		ReadOnly:    store.CurrentReadOnly,
-		Deferrable:  store.CurrentDeferrable,
+		TransactionModes: TransactionModes{
+			Isolation:  IsolationFromText(store.CurrentIsolation),
+			ReadOnly:   store.CurrentReadOnly,
+			Deferrable: store.CurrentDeferrable,
+		},
 		SnapshotSet: t.SnapshotSet,
 		Savepoints:  t.Savepoints,
 	}

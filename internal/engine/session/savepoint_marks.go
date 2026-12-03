@@ -5,13 +5,8 @@ import (
 	"time"
 
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/settings"
-	"stuntgres/internal/engine/statistics"
-	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/visibility"
 )
 
 // Marks retain immutable logical roots and held lock contributions, not
@@ -23,27 +18,19 @@ type SavepointMark struct {
 	Assigned     bool   // A current-child assignment since this actual subtransaction began.
 	LargeObjects uint64 // Opening ordinal; cursor motion and explicit closes never roll back.
 	FullXID      uint64 // Lazy canonical identity of this child generation.
-	Writes       map[ids.ObjectAddress][]storage.RowVersion
-	Deletes      map[ids.ObjectAddress]*visibility.PrivateDeletes
-	Stats        statistics.Ledger
-	StatsLevel   int // actual child nesting, including internal exception marks
-	Catalog      *Journal
+	TransactionEffects
+	StatsLevel int // actual child nesting, including internal exception marks
 	// Internal exception marks also retain the enclosing statement's COW
 	// journal; it is not the transaction journal restored by RollbackToLocked.
-	StatementCatalog    *Journal
-	Settings            SettingsMark
-	Invocation          *InvocationMark // Internal local environment, nil for ordinary savepoints.
-	Isolation           Isolation
-	ReadOnly            bool
-	Deferrable          bool
-	Locks               lock.Checkpoint
-	Cursors             uint64
-	Exclusion           ExclusionMarkSlot // nil when zero; see index.ExclusionMarkSlotOf
-	Identity            authorization.RoleState
-	Sepgsql             SepgsqlMark
-	NotificationActions []NotificationAction
-	NotificationEvents  []Notification
-	LogicalChanges      []logical.Change
+	StatementCatalog *Journal
+	Settings         SettingsMark
+	Invocation       *InvocationMark // Internal local environment, nil for ordinary savepoints.
+	TransactionModes
+	Locks     lock.Checkpoint
+	Cursors   uint64
+	Exclusion ExclusionMarkSlot // nil when zero; see index.ExclusionMarkSlotOf
+	Identity  authorization.RoleState
+	Sepgsql   SepgsqlMark
 }
 
 type SettingsMark struct {
@@ -174,25 +161,33 @@ func (s *SettingsStore) RestoreSavepointLocked(candidate SettingsMark, identity 
 // identity, lock checkpoint, cursor ordinal and exclusion slot) the root
 // already set, with the owner's private state, and advances the serial.
 func (t *TransactionOwner) CaptureSavepoint(mark SavepointMark) SavepointMark {
-	writes := maps.Clone(t.Writes)
-	for a, rows := range t.Writes {
-		// A later append after rollback must not overwrite a discarded suffix
-		// still retained by a result opened before rollback.
-		writes[a] = rows[:len(rows):len(rows)]
-	}
 	t.SavepointSerial++
 	if t.Session.Sepgsql != nil {
 		mark.Sepgsql = t.Session.Sepgsql.Mark()
 	}
 	mark.Serial = t.SavepointSerial
-	mark.Writes, mark.Deletes, mark.Catalog = writes, t.Deletes, t.Catalog
-	mark.Stats = t.Stats.Clone()
+	mark.TransactionEffects = t.TransactionEffects.savepointCopy()
 	mark.StatsLevel = len(t.Savepoints) + 1
-	mark.Isolation, mark.ReadOnly, mark.Deferrable = t.Isolation, t.ReadOnly, t.Deferrable
-	mark.NotificationActions = t.NotificationActions[:len(t.NotificationActions):len(t.NotificationActions)]
-	mark.NotificationEvents = t.NotificationEvents[:len(t.NotificationEvents):len(t.NotificationEvents)]
-	mark.LogicalChanges = t.LogicalChanges[:len(t.LogicalChanges):len(t.LogicalChanges)]
+	mark.TransactionModes = t.TransactionModes
 	return mark
+}
+
+// savepointCopy returns e as a savepoint mark keeps it. The deletions and the
+// journal are shared; the row-version map and the statistics are copied, and
+// every slice is capped at its length.
+func (e TransactionEffects) savepointCopy() TransactionEffects {
+	writes := maps.Clone(e.Writes)
+	for a, rows := range e.Writes {
+		// A later append after rollback must not overwrite a discarded suffix
+		// still retained by a result opened before rollback.
+		writes[a] = rows[:len(rows):len(rows)]
+	}
+	e.Writes = writes
+	e.Stats = e.Stats.Clone()
+	e.NotificationActions = e.NotificationActions[:len(e.NotificationActions):len(e.NotificationActions)]
+	e.NotificationEvents = e.NotificationEvents[:len(e.NotificationEvents):len(e.NotificationEvents)]
+	e.LogicalChanges = e.LogicalChanges[:len(e.LogicalChanges):len(e.LogicalChanges)]
+	return e
 }
 
 // FindSavepoint returns the position of the innermost SQL savepoint named
@@ -211,21 +206,18 @@ func (t *TransactionOwner) FindSavepoint(name string) int {
 // candidate. Settings.Mu and Session.Mu are held; the root restores cursors,
 // portals, exclusions and SSI around it.
 func (t *TransactionOwner) RollbackToLocked(mark SavepointMark, settings SettingsMark) {
-	t.Writes, t.Deletes, t.Catalog = mark.Writes, mark.Deletes, mark.Catalog
+	t.TransactionEffects = mark.TransactionEffects
+	t.Stats = mark.Stats.Clone() // the mark keeps its own statistics for a later rollback
 	if t.Session.Sepgsql != nil {
 		t.Session.Sepgsql.Restore(mark.Sepgsql)
 	}
-	t.Stats = mark.Stats.Clone()
-	t.NotificationActions, t.NotificationEvents = mark.NotificationActions, mark.NotificationEvents
-	t.LogicalChanges = mark.LogicalChanges
 	if mark.Invocation != nil {
 		mark.Invocation.Restore()
 		return
 	}
 	store := t.Session.Settings
 	store.RestoreSavepointLocked(settings, mark.Identity)
-	t.Isolation, t.ReadOnly = mark.Isolation, mark.ReadOnly
-	t.Deferrable = mark.Deferrable
+	t.TransactionModes = mark.TransactionModes
 	store.CurrentIsolation = IsolationText(t.Isolation)
 	store.CurrentReadOnly = t.ReadOnly
 	store.CurrentDeferrable = t.Deferrable

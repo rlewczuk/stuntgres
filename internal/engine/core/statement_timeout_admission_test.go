@@ -194,7 +194,7 @@ func statementTimeoutAdmissionOutcome(t *testing.T, e *core.Engine, sess *sessio
 	owner.Mu.Lock()
 	state, current := owner.State, owner.Ref
 	clean := owner.Writes == nil && owner.Deletes == nil && owner.Roots == nil && owner.SequenceCatalog == nil && owner.Frontier == 0 && owner.Catalog == nil && owner.NotificationActions == nil && owner.NotificationEvents == nil && owner.Ticket == nil
-	characteristics := owner.Isolation == owner.EntryIsolation && owner.ReadOnly == owner.EntryReadOnly && owner.Deferrable == owner.EntryDeferrable
+	characteristics := owner.Isolation == owner.Entry.Isolation && owner.ReadOnly == owner.Entry.ReadOnly && owner.Deferrable == owner.Entry.Deferrable
 	owner.Mu.Unlock()
 	if state != session.TxAborted || current != ref {
 		t.Fatalf("own pre-scope timeout returned with state=%v ref=%v; want immediate TxAborted=%v and originating ref=%v", state, current, session.TxAborted, ref)

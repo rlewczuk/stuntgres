@@ -63,7 +63,7 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 		t.Fatal("current journal lost exclusion")
 	}
 	// Keep the actual ancestor journal, not a reconstruction after rollback.
-	mark := session.SavepointMark{Catalog: journal}
+	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: journal}}
 	owner.Savepoints = []session.SavepointMark{mark}
 	owner.Catalog = journal.Clone()
 	owner.Catalog.Descriptors[address] = nil

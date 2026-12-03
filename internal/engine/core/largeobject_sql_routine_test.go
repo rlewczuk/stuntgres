@@ -42,7 +42,7 @@ func TestLargeObjectSQLRoutineScratch(t *testing.T) {
 		return got
 	}
 	for _, primary := range []error{nil, errors.New("body failure"), context.Canceled} {
-		owner := &session.TransactionOwner{Catalog: session.NewJournal()}
+		owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
 		ownerJournal := owner.Catalog
 		candidate := ownerJournal.Clone()
 		bodyObject := *object
