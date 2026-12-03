@@ -331,7 +331,7 @@ func (e *Engine) startSessionCleanup(
 			!private &&
 			!roleDescriptor.Superuser &&
 			roleDescriptor.ConnectionLimit >= 0 &&
-			e.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
+			e.Cluster.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
 			err = role.ConnectionLimitError(roleDescriptor.Name)
 		}
 		if err == nil {

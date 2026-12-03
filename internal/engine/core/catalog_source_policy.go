@@ -80,7 +80,7 @@ func (c *catalogCapture) captureStatDatabaseLocked() (captureFinish, error) {
 		}
 	}
 	if c.oid == pgcatalog.StatReplicationSlotsOID {
-		c.in.ReplicationSlots = c.engine.replicationSlotsLocked()
+		c.in.ReplicationSlots = c.engine.Cluster.replicationSlotsLocked()
 	}
 	if c.oid == pgcatalog.StatXactUserFunctionsOID && !c.suppressScalarStatsRead {
 		if err := admitScalarStatsGetters(auth, c.oid, nil); err != nil {

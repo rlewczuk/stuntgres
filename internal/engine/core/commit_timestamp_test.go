@@ -239,7 +239,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				observed := make(chan [4]bool, 1)
 				go func() {
 					e.Mu.Lock()
-					snapshot := [4]bool{e.Catalog.State != old, rowStore != nil && len(rowStore.Versions) != 0, e.Visibility.LastCommittedXID() == xid && e.Visibility.CommitTimestamps[uint64(xid)].Present, originAware && e.CopyReplicationOriginProgressLocked()[42] == 0x10}
+					snapshot := [4]bool{e.Catalog.State != old, rowStore != nil && len(rowStore.Versions) != 0, e.Visibility.LastCommittedXID() == xid && e.Visibility.CommitTimestamps[uint64(xid)].Present, originAware && e.Cluster.CopyReplicationOriginProgressLocked()[42] == 0x10}
 					e.Mu.Unlock()
 					observed <- snapshot
 				}()

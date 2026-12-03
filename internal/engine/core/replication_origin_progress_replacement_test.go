@@ -45,11 +45,11 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 			}
 		}
 		check(true)
-		e.transferReplicationOriginsLocked(stage, owner.Ref)
+		e.Cluster.transferReplicationOriginsLocked(stage, owner.Ref)
 		journal := session.NewJournal()
 		journal.Descriptors[address] = d
 		owner.Catalog = journal
-		e.reconcileReplicationOriginsLocked(owner)
+		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(true)
 		predecessor := e.originProgressPredecessorLocked()
 		e.bumpOriginProgressLocked(peer.Current(), d)
@@ -60,27 +60,27 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		owner.Catalog = journal.Clone()
 		owner.Catalog.Descriptors[address] = nil
 		owner.Catalog.InvalidatePrivateRead()
-		e.reconcileReplicationOriginsLocked(owner)
+		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(true)
 		// Immediate DROP clears even while the descriptor is revivable.
 		delete(e.Cluster.origins.progress, 1)
 		check(false)
 		owner.Catalog, owner.Savepoints = journal, nil
-		e.reconcileReplicationOriginsLocked(owner)
+		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(false)
 		owner.Catalog = nil
 		owner.Savepoints = []session.SavepointMark{{StatementCatalog: journal}}
-		e.reconcileReplicationOriginsLocked(owner)
+		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(false)
 		owner.Savepoints = nil
-		e.reconcileStatementReplicationOriginsLocked(owner, journal)
+		e.Cluster.reconcileStatementReplicationOriginsLocked(owner, journal)
 		check(false)
 		e.Cluster.origins.progress[1] = position
-		e.prepareReplicationOriginsLocked(owner.Ref, true)
-		e.releaseReplicationOriginsLocked(owner.Ref)
+		e.Cluster.prepareReplicationOriginsLocked(owner.Ref, true)
+		e.Cluster.releaseReplicationOriginsLocked(owner.Ref)
 		check(true)
-		e.prepareReplicationOriginsLocked(owner.Ref, false)
-		e.releaseReplicationOriginsLocked(owner.Ref)
+		e.Cluster.prepareReplicationOriginsLocked(owner.Ref, false)
+		e.Cluster.releaseReplicationOriginsLocked(owner.Ref)
 		if len(e.Cluster.origins.reservations) != 0 {
 			t.Fatal("settlement leaked reservation")
 		}

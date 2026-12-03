@@ -46,7 +46,7 @@ func TestDatabaseDropConcurrent(t *testing.T) {
 			if err := holder.AcquireDatabase(target.Catalog.DatabaseAddress()); err != nil {
 				t.Fatal(err)
 			}
-			resource := e.DatabaseResource(target.Catalog.DatabaseAddress())
+			resource := e.Cluster.DatabaseResource(target.Catalog.DatabaseAddress())
 			first := &databaseDropScopeWorker{session: firstSession, statement: statement, finished: make(chan struct{})}
 			secondStatement := *statement
 			secondStatement.IfExists = missingOK

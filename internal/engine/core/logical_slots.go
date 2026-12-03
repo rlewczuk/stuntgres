@@ -95,8 +95,8 @@ func logicalWALRequired() error {
 // The live cluster slot entry, not target admission, owns acquisition. PostgreSQL
 // permits a peer database to acquire an existing slot during database removal;
 // the remover must recheck held slots before its atomic retirement boundary.
-func (e *Engine) acquireSlotLocked(name string, token ids.SessionToken) (*logicalSlot, error) {
-	slot := e.Cluster.logical.slots[name]
+func (cluster *DatabaseCluster) acquireSlotLocked(name string, token ids.SessionToken) (*logicalSlot, error) {
+	slot := cluster.logical.slots[name]
 	if slot == nil {
 		return nil, slotMissing(name)
 	}
@@ -110,8 +110,8 @@ func (e *Engine) acquireSlotLocked(name string, token ids.SessionToken) (*logica
 
 // releaseSlotLocked ends one operation's use. Temporary slots stay held by
 // their creating session.
-func (e *Engine) releaseSlotLocked(slot *logicalSlot) {
-	if slot.temporary || e.Cluster.logical.slots[slot.name] != slot {
+func (cluster *DatabaseCluster) releaseSlotLocked(slot *logicalSlot) {
+	if slot.temporary || cluster.logical.slots[slot.name] != slot {
 		return
 	}
 	slot.held, slot.holder = false, ids.SessionToken{}
@@ -119,8 +119,8 @@ func (e *Engine) releaseSlotLocked(slot *logicalSlot) {
 }
 
 // registerSlotLocked publishes a slot and starts capture for its database.
-func (e *Engine) registerSlotLocked(slot *logicalSlot) {
-	c := &e.Cluster.logical
+func (cluster *DatabaseCluster) registerSlotLocked(slot *logicalSlot) {
+	c := &cluster.logical
 	if c.slots == nil {
 		c.slots = make(map[string]*logicalSlot)
 	}
@@ -132,32 +132,32 @@ func (e *Engine) registerSlotLocked(slot *logicalSlot) {
 // logicalCaptureLocked reports whether changes are captured: while any slot of
 // the cluster exists, as WAL is cluster-wide, so a slot copied into another
 // database finds that database's history from its source's position.
-func (e *Engine) logicalCaptureLocked() bool {
-	return e.Cluster != nil && len(e.Cluster.logical.slots) != 0
+func (cluster *DatabaseCluster) logicalCaptureLocked() bool {
+	return cluster != nil && len(cluster.logical.slots) != 0
 }
 
 // dropSlotLocked removes a slot and releases history no remaining slot of its
 // database needs.
-func (e *Engine) dropSlotLocked(slot *logicalSlot) {
-	c := &e.Cluster.logical
+func (cluster *DatabaseCluster) dropSlotLocked(slot *logicalSlot) {
+	c := &cluster.logical
 	if c.slots[slot.name] != slot {
 		return
 	}
 	delete(c.slots, slot.name)
 	slot.held = false
-	e.trimLogicalHistoryLocked()
+	cluster.trimLogicalHistoryLocked()
 }
 
 // trimLogicalHistoryLocked keeps, in every database, the records some slot of
 // the cluster may still need, including open and prepared transaction anchors.
-func (e *Engine) trimLogicalHistoryLocked() {
+func (cluster *DatabaseCluster) trimLogicalHistoryLocked() {
 	keep := ^uint64(0)
-	for _, slot := range e.Cluster.logical.slots {
+	for _, slot := range cluster.logical.slots {
 		slot.restart = logical.RestartLSN(slot.target.logicalHistory.Snapshot(), slot.confirmed)
 		keep = min(keep, slot.restart)
 	}
-	for _, target := range e.Cluster.Targets {
-		if len(e.Cluster.logical.slots) == 0 {
+	for _, target := range cluster.Targets {
+		if len(cluster.logical.slots) == 0 {
 			target.logicalHistory.Reset()
 		} else {
 			target.logicalHistory.Trim(logical.RestartLSN(target.logicalHistory.Snapshot(), keep))
@@ -168,18 +168,18 @@ func (e *Engine) trimLogicalHistoryLocked() {
 // releaseSessionSlotsLocked drops token's temporary slots and releases any
 // slot it still holds, as ReplicationSlotRelease and ReplicationSlotCleanup do
 // at top-level error recovery and at backend exit.
-func (e *Engine) releaseSessionSlotsLocked(token ids.SessionToken) {
-	if e.Cluster == nil {
+func (cluster *DatabaseCluster) releaseSessionSlotsLocked(token ids.SessionToken) {
+	if cluster == nil {
 		return
 	}
-	for _, slot := range e.Cluster.logical.slots {
+	for _, slot := range cluster.logical.slots {
 		if !slot.held || slot.holder != token {
 			continue
 		}
 		if slot.temporary || slot.creating {
-			e.dropSlotLocked(slot)
+			cluster.dropSlotLocked(slot)
 		} else {
-			e.releaseSlotLocked(slot)
+			cluster.releaseSlotLocked(slot)
 		}
 	}
 }
@@ -204,7 +204,7 @@ func (e *Engine) dropReplacedSlotsLocked() {
 	if e.Cluster != nil {
 		for _, slot := range e.Cluster.logical.slots {
 			if slot.target == e {
-				e.dropSlotLocked(slot)
+				e.Cluster.dropSlotLocked(slot)
 			}
 		}
 	}
@@ -226,11 +226,11 @@ func (e *Engine) LogicalSlotCountLocked() (slots, active int) {
 }
 
 // replicationSlotsLocked snapshots every slot of the cluster in creation order.
-func (e *Engine) replicationSlotsLocked() []pgcatalog.ReplicationSlot {
-	if e.Cluster == nil || len(e.Cluster.logical.slots) == 0 {
+func (cluster *DatabaseCluster) replicationSlotsLocked() []pgcatalog.ReplicationSlot {
+	if cluster == nil || len(cluster.logical.slots) == 0 {
 		return nil
 	}
-	slots := slices.SortedFunc(maps.Values(e.Cluster.logical.slots), func(a, b *logicalSlot) int { return int(a.serial) - int(b.serial) })
+	slots := slices.SortedFunc(maps.Values(cluster.logical.slots), func(a, b *logicalSlot) int { return int(a.serial) - int(b.serial) })
 	rows := make([]pgcatalog.ReplicationSlot, len(slots))
 	for i, slot := range slots {
 		rows[i] = pgcatalog.ReplicationSlot{
@@ -262,5 +262,5 @@ func (s *StatementScope) releaseSlotsAfterError() {
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	e.releaseSessionSlotsLocked(s.Op.Session.Token())
+	e.Cluster.releaseSessionSlotsLocked(s.Op.Session.Token())
 }

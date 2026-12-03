@@ -28,7 +28,7 @@ func (h *functionHost) SessionSignalValue(
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	target := e.sessionSignalTargetLocked(pid)
+	target := e.Cluster.sessionSignalTargetLocked(pid)
 	if target == nil {
 		e.Mu.Unlock()
 		s.Op.EmitNotice(session.LevelWarning, sqlstate.Error{
@@ -136,11 +136,11 @@ func sessionSignalPermission(roles authorization.Read, actor, victim authorizati
 // Engine.Mu protects the cluster frontier. Release each registry mutex before
 // Session.Mu (startup and unregister publish in the opposite direction).
 // Ending remains addressable until actual cleanup unregisters it.
-func (e *Engine) sessionSignalTargetLocked(pid int64) *session.Session {
+func (cluster *DatabaseCluster) sessionSignalTargetLocked(pid int64) *session.Session {
 	if pid <= 0 {
 		return nil
 	}
-	for _, runtime := range e.Cluster.Targets {
+	for _, runtime := range cluster.Targets {
 		runtime.sess.mu.Lock()
 		var target *session.Session
 		for token, candidate := range runtime.sess.byToken {

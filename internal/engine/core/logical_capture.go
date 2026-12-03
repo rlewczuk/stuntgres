@@ -32,7 +32,7 @@ type logicalRelationCache struct {
 // next is zero for a delete. Engine.Mu is held.
 func (s *StatementScope) captureLogicalRow(ref ids.ObjectRef, old, next storage.RowVersion) {
 	e := s.Engine()
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return
 	}
 	relation := s.logicalRelationLocked(e, ref)
@@ -61,7 +61,7 @@ func (s *StatementScope) captureLogicalTruncate() {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return
 	}
 	scope := s.truncateOrZero()

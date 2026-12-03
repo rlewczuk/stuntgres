@@ -191,7 +191,7 @@ func TestDatabaseAlterRenameAdmissionRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Locks.End(ticket)
-	resource := e.DatabaseResource(e.Catalog.DatabaseAddress())
+	resource := e.Cluster.DatabaseResource(e.Catalog.DatabaseAddress())
 	if err := e.Locks.Acquire(ctx, ticket, resource, lock.AccessExclusive); err != nil {
 		t.Fatal(err)
 	}

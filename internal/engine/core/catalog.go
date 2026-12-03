@@ -633,7 +633,7 @@ func (e *Engine) DiscardCatalogStage(s *CatalogStage) {
 		s.Lifecycle = catalogDiscarded
 		if len(s.replicationOrigins) != 0 || len(s.subscriptionStats) != 0 {
 			e.Mu.Lock()
-			e.releaseStageReplicationOriginsLocked(s)
+			e.Cluster.releaseStageReplicationOriginsLocked(s)
 			for _, key := range s.subscriptionStats {
 				e.Statistics.Retire(key)
 			}

@@ -73,7 +73,7 @@ func TestDatabaseDropTemplateInterlocks(t *testing.T) {
 			dropJoined = false
 			go func() { _, err := e.Execute(dropOp, drop, 0, nil); dropResult <- err }()
 			enginetest.LockPending(t, e, 1)
-			resource := e.DatabaseResource(source.Catalog.DatabaseAddress())
+			resource := e.Cluster.DatabaseResource(source.Catalog.DatabaseAddress())
 			state := e.Locks.Inspect().Resources[resource]
 			if state == nil || len(state.Holders) != 1 || len(state.Pending) != 1 || state.Pending[0].Mode != lock.AccessExclusive || state.Pending[0].Ticket.Session() != dropOp.Session.SessionToken {
 				t.Fatal("DROP did not queue its own AX behind genuine CREATE Share", state)

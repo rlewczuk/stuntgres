@@ -83,28 +83,28 @@ func (e *Engine) prepareNotificationPublish(sender *session.Session, actions []s
 	return p
 }
 
-func (e *Engine) notificationPublishUnchangedLocked(p *notificationPublish) bool {
+func (cluster *DatabaseCluster) notificationPublishUnchangedLocked(p *notificationPublish) bool {
 	if p == nil {
 		return true
 	}
-	if e.Cluster.notificationHead != p.head || len(e.Cluster.Targets) != len(p.targets) {
+	if cluster.notificationHead != p.head || len(cluster.Targets) != len(p.targets) {
 		return false
 	}
 	for i := range p.targets {
 		target := &p.targets[i]
-		if e.Cluster.Targets[target.name] != target.engine || !target.engine.notifications.UnchangedLocked(&target.publish) {
+		if cluster.Targets[target.name] != target.engine || !target.engine.notifications.UnchangedLocked(&target.publish) {
 			return false
 		}
 	}
 	return true
 }
 
-func (e *Engine) installNotificationPublishLocked(p *notificationPublish) {
+func (cluster *DatabaseCluster) installNotificationPublishLocked(p *notificationPublish) {
 	if p == nil {
 		return
 	}
 	if p.next != nil {
-		e.Cluster.notificationHead = p.next
+		cluster.notificationHead = p.next
 	}
 	for i := range p.targets {
 		target := &p.targets[i]
@@ -121,13 +121,13 @@ func notificationPublishError(p *notificationPublish) error {
 
 // notificationQueueUsageLocked eagerly accounts idle processing at publication
 // and outer boundaries; only registered busy unread cursors retain pages.
-func (e *Engine) notificationQueueUsageLocked() float64 {
-	if e.Cluster.notificationHead == nil {
+func (cluster *DatabaseCluster) notificationQueueUsageLocked() float64 {
+	if cluster.notificationHead == nil {
 		return 0
 	}
-	head := *e.Cluster.notificationHead
+	head := *cluster.notificationHead
 	tail := head
-	for _, runtime := range e.Cluster.Targets {
+	for _, runtime := range cluster.Targets {
 		for _, listener := range runtime.notifications {
 			state := listener.State
 			if !listener.Ended && state != nil && state.Unread && state.Position.Before(tail) {

@@ -53,6 +53,7 @@ atomically.
 
 | Term | Meaning |
 |---|---|
+| **cluster** | The databases one driver connector or server holds and the state they share: roles, locks, replication origins and slots, notifications (`core.DatabaseCluster`). Each database is one `Engine`; all of them run under the cluster's one mutex. Not the SQL `CLUSTER` statement. |
 | **session** | One client connection's state: settings, temporary objects, prepared statements, transaction attachment. |
 | **operation** | One client command as the session sees it, with its effective settings and output environment. A command that contains several statements is still one operation. |
 | **statement scope** | The engine-side state of one executing statement (`StatementScope`): its transaction, authority, stage and results. Created at statement start and finished exactly once. |

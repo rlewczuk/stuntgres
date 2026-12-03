@@ -58,7 +58,7 @@ func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *
 // appendLogicalCommitLocked records a committed transaction with captured
 // changes, catalog writes or an existing journal anchor.
 func (e *Engine) appendLogicalCommitLocked(commit logicalCommitIdentity, changes []logical.Change, catalogWrites bool) {
-	if !e.logicalCaptureLocked() || commit.xid == 0 || len(changes) == 0 && !catalogWrites && e.logicalHistory.Active(commit.xid) == nil {
+	if !e.Cluster.logicalCaptureLocked() || commit.xid == 0 || len(changes) == 0 && !catalogWrites && e.logicalHistory.Active(commit.xid) == nil {
 		return
 	}
 	txn := e.logicalTransactionLocked(commit.xid, changes)
@@ -69,7 +69,7 @@ func (e *Engine) appendLogicalCommitLocked(commit logicalCommitIdentity, changes
 // descriptor on the entry for its later COMMIT or ROLLBACK PREPARED. A genuine
 // journal anchor still needs both boundaries when rollback removed every effect.
 func (e *Engine) appendLogicalPrepareLocked(entry *session.TwoPhaseTransaction, prepare logicalCommitIdentity) {
-	if !e.logicalCaptureLocked() ||
+	if !e.Cluster.logicalCaptureLocked() ||
 		prepare.xid == 0 ||
 		len(entry.LogicalChanges) == 0 && !journalChangesCatalog(entry.Catalog) && e.logicalHistory.Active(prepare.xid) == nil {
 		return
@@ -84,7 +84,7 @@ func (e *Engine) appendLogicalPrepareLocked(entry *session.TwoPhaseTransaction, 
 // appendLogicalFinishLocked records COMMIT PREPARED or ROLLBACK PREPARED of a
 // prepared transaction whose PREPARE was recorded.
 func (e *Engine) appendLogicalFinishLocked(entry *session.TwoPhaseTransaction, commit bool, finish logicalCommitIdentity) {
-	if !e.logicalCaptureLocked() || entry == nil || entry.LogicalTxn == nil {
+	if !e.Cluster.logicalCaptureLocked() || entry == nil || entry.LogicalTxn == nil {
 		return
 	}
 	kind := logical.RollbackPrepared
@@ -112,7 +112,7 @@ func (e *Engine) logicalTransactionLocked(xid uint32, changes []logical.Change) 
 // captureLogicalInitialRowsLocked records CREATE TABLE AS rows as inserts into
 // the new table. view includes the staged relation.
 func (e *Engine) captureLogicalInitialRowsLocked(view catalog.Read, d *catalog.Relation, versions []storage.RowVersion, ref ids.TxRef) []logical.Change {
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return nil
 	}
 	relation := logicalRelationOf(view, d)

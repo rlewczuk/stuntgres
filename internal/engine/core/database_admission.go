@@ -103,7 +103,7 @@ func (e *Engine) AdmitDatabase(
 		return nil, databaseAdmissionError("3D000", fmt.Sprintf(`database "%s" does not exist`, name))
 	}
 	token := target.Catalog.Domain.Session(id)
-	resource := e.DatabaseResource(target.Catalog.DatabaseAddress())
+	resource := e.Cluster.DatabaseResource(target.Catalog.DatabaseAddress())
 	e.Mu.Unlock()
 	ticket, err := e.Locks.RegisterSession(token)
 	if err != nil {
@@ -326,15 +326,15 @@ func (a *DatabaseAdmission) defaults() map[string]session.CapturedDefault {
 	return capturedRoleDefaults(a.record, a.database, a.principal)
 }
 
-func (e *Engine) DatabaseResource(address ids.ObjectAddress) lock.Resource {
-	return lock.Resource{ObjectRef: e.Cluster.RoleDomain.Ref(1, address)}
+func (cluster *DatabaseCluster) DatabaseResource(address ids.ObjectAddress) lock.Resource {
+	return lock.Resource{ObjectRef: cluster.RoleDomain.Ref(1, address)}
 }
 
 func (s *StatementScope) AcquireDatabase(address ids.ObjectAddress) error {
 	if address.ClassID != ids.DatabaseClassID || address.ObjectID == 0 || address.SubID != 0 {
 		return errors.New("stuntgres: invalid database utility identity")
 	}
-	return s.AcquireRoleResource(s.Engine().DatabaseResource(address), lock.AccessExclusive)
+	return s.AcquireRoleResource(s.Engine().Cluster.DatabaseResource(address), lock.AccessExclusive)
 }
 
 // ACL writers exclude rename without hiding committed rights from startup.
@@ -343,7 +343,7 @@ func (s *StatementScope) AcquireDatabaseACL(address ids.ObjectAddress) error {
 	if address.ClassID != ids.DatabaseClassID || address.ObjectID == 0 || address.SubID != 0 {
 		return errors.New("stuntgres: invalid database ACL identity")
 	}
-	return s.AcquireRoleResource(s.Engine().DatabaseResource(address), lock.AccessShare)
+	return s.AcquireRoleResource(s.Engine().Cluster.DatabaseResource(address), lock.AccessShare)
 }
 
 func (s *StatementScope) AcquireDatabaseName(name string) error {

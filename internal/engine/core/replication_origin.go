@@ -96,23 +96,23 @@ func (h DDLHost) AllocateReplicationOrigin() (ids.OID, error) {
 }
 
 func (h DDLHost) AbandonReplicationOrigin() {
-	h.E.releaseStageReplicationOriginsLocked(h.CatalogStage)
+	h.E.Cluster.releaseStageReplicationOriginsLocked(h.CatalogStage)
 }
 
-func (e *Engine) releaseStageReplicationOriginsLocked(stage *CatalogStage) {
+func (cluster *DatabaseCluster) releaseStageReplicationOriginsLocked(stage *CatalogStage) {
 	for _, id := range stage.replicationOrigins {
-		if reservation, ok := e.Cluster.origins.reservations[id]; ok && reservation.Stage == stage {
-			delete(e.Cluster.origins.reservations, id)
+		if reservation, ok := cluster.origins.reservations[id]; ok && reservation.Stage == stage {
+			delete(cluster.origins.reservations, id)
 		}
 	}
 	stage.replicationOrigins = nil
 }
 
-func (e *Engine) transferReplicationOriginsLocked(stage *CatalogStage, ref ids.TxRef) {
+func (cluster *DatabaseCluster) transferReplicationOriginsLocked(stage *CatalogStage, ref ids.TxRef) {
 	for _, id := range stage.replicationOrigins {
-		if reservation, ok := e.Cluster.origins.reservations[id]; ok && reservation.Stage == stage {
+		if reservation, ok := cluster.origins.reservations[id]; ok && reservation.Stage == stage {
 			reservation.Stage, reservation.Ref = nil, ref
-			e.Cluster.origins.reservations[id] = reservation
+			cluster.origins.reservations[id] = reservation
 		}
 	}
 	stage.replicationOrigins = nil
@@ -127,12 +127,12 @@ func journalOwnsReplicationOrigin(journal *session.Journal, id ids.OID, address 
 }
 
 // The caller owns t.Mu/admission; never inspect another transaction's journal.
-func (e *Engine) reconcileReplicationOriginsLocked(t *session.TransactionOwner) {
-	e.reconcileStatementReplicationOriginsLocked(t, nil)
+func (cluster *DatabaseCluster) reconcileReplicationOriginsLocked(t *session.TransactionOwner) {
+	cluster.reconcileStatementReplicationOriginsLocked(t, nil)
 }
 
-func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.TransactionOwner, statement *session.Journal) {
-	for id, reservation := range e.Cluster.origins.reservations {
+func (cluster *DatabaseCluster) reconcileStatementReplicationOriginsLocked(t *session.TransactionOwner, statement *session.Journal) {
+	for id, reservation := range cluster.origins.reservations {
 		if reservation.Ref != t.Ref || reservation.TwoPhase || reservation.Stage != nil {
 			continue
 		}
@@ -143,15 +143,15 @@ func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.Transacti
 				journalOwnsReplicationOrigin(mark.StatementCatalog, id, reservation.Address)
 		}
 		if !retained {
-			delete(e.Cluster.origins.reservations, id)
+			delete(cluster.origins.reservations, id)
 		}
 	}
 }
 
-func (e *Engine) releaseReplicationOriginsLocked(ref ids.TxRef) {
-	for id, reservation := range e.Cluster.origins.reservations {
+func (cluster *DatabaseCluster) releaseReplicationOriginsLocked(ref ids.TxRef) {
+	for id, reservation := range cluster.origins.reservations {
 		if reservation.Ref == ref && !reservation.TwoPhase {
-			delete(e.Cluster.origins.reservations, id)
+			delete(cluster.origins.reservations, id)
 		}
 	}
 }
@@ -160,14 +160,14 @@ func releaseReplicationOrigins(t *session.TransactionOwner) {
 	e := EngineOf(t.Session)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	e.releaseReplicationOriginsLocked(t.Ref)
+	e.Cluster.releaseReplicationOriginsLocked(t.Ref)
 }
 
-func (e *Engine) prepareReplicationOriginsLocked(ref ids.TxRef, prepared bool) {
-	for id, reservation := range e.Cluster.origins.reservations {
+func (cluster *DatabaseCluster) prepareReplicationOriginsLocked(ref ids.TxRef, prepared bool) {
+	for id, reservation := range cluster.origins.reservations {
 		if reservation.Ref == ref {
 			reservation.TwoPhase = prepared
-			e.Cluster.origins.reservations[id] = reservation
+			cluster.origins.reservations[id] = reservation
 		}
 	}
 }

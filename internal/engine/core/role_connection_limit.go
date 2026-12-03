@@ -7,8 +7,8 @@ import (
 // The caller holds cluster metadata. Canonical admission accounting includes
 // reserved, initializing, live and ending physical connections across targets.
 // Session publication and SET ROLE never change the retained login principal.
-func (e *Engine) roleSessionCountLocked(ref authorization.PrincipalRef) int {
-	e.Cluster.Admission.Mu.Lock()
-	defer e.Cluster.Admission.Mu.Unlock()
-	return e.Cluster.Admission.principals[ref]
+func (cluster *DatabaseCluster) roleSessionCountLocked(ref authorization.PrincipalRef) int {
+	cluster.Admission.Mu.Lock()
+	defer cluster.Admission.Mu.Unlock()
+	return cluster.Admission.principals[ref]
 }

@@ -179,7 +179,7 @@ func (s *StatementScope) importSnapshot(token string) error {
 // A failed explicit block has left the running-transaction array, but its
 // exported identifiers remain until block cleanup. Retain only diagnostic
 // identity, not committed roots or a live snapshot advertisement.
-func (e *Engine) abortSnapshotsLocked(ref ids.TxRef) {
+func (cluster *DatabaseCluster) abortSnapshotsLocked(ref ids.TxRef) {
 	owner := session.TxOwnerOf(ref)
 	if owner == nil {
 		return
@@ -189,7 +189,7 @@ func (e *Engine) abortSnapshotsLocked(ref ids.TxRef) {
 		return
 	}
 	for _, token := range extension.snapshotTokens {
-		if record := e.Cluster.exported.byName[token]; record != nil {
+		if record := cluster.exported.byName[token]; record != nil {
 			record.aborted = true
 			record.roots, record.catalog, record.snapshot = nil, nil, nil
 		}

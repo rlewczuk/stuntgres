@@ -64,7 +64,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 		Frontier:         e.Visibility.CommitSeq(),
 		Bootstrap:        e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID),
 		Foreign:          e.Foreign,
-		OriginProgress:   e.CopyReplicationOriginProgressLocked(),
+		OriginProgress:   e.Cluster.CopyReplicationOriginProgressLocked(),
 		RelationMetadata: e.Storage.RelationMetadata,
 		StatisticsCodec: func() storage.StatisticsSnapshotCodec {
 			return core.StatisticsSnapshotCodec(ctx, e, originalCatalog)

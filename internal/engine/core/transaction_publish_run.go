@@ -490,7 +490,7 @@ func (r *publishRun) fenceLocked(sess *session.Session) (publishVerdict, error) 
 	}
 	changed := publishGinRevision(r.ref, r.phase) != r.ginRevision ||
 		r.e.RoleStore.Published != r.currentRoles ||
-		!r.e.notificationPublishUnchangedLocked(r.notifications) ||
+		!r.e.Cluster.notificationPublishUnchangedLocked(r.notifications) ||
 		r.e.Catalog.State != r.current ||
 		r.c != nil && r.e.Visibility.CommitSeq() != r.frontier ||
 		!index.StoresUnchanged(r.e.Storage.Relations, r.indexStores, r.current, r.indexCatalog, r.indexRoots, r.indexPredecessors)
@@ -623,7 +623,7 @@ func (r *publishRun) installLocked(
 	relationMetadata map[ids.ObjectAddress]*storage.RelationMetadata,
 ) {
 	// No callback, allocation or failure remains after this point.
-	r.e.installNotificationPublishLocked(r.notifications)
+	r.e.Cluster.installNotificationPublishLocked(r.notifications)
 	if r.c != nil {
 		for _, shape := range r.c.Storage {
 			if shape.Original != nil {

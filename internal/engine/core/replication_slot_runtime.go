@@ -226,7 +226,7 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 	}
 	err := h.admitSlotLocked(slot, capacity)
 	if err == nil {
-		e.registerSlotLocked(slot)
+		e.Cluster.registerSlotLocked(slot)
 		slot.restart = e.Cluster.logical.lsn.End()
 		slot.catalogXmin = uint32(e.Visibility.LastAssignedXID() + 1)
 	}
@@ -238,7 +238,7 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 	defer func() {
 		if !published {
 			e.Mu.Lock()
-			e.dropSlotLocked(slot)
+			e.Cluster.dropSlotLocked(slot)
 			e.Mu.Unlock()
 		}
 	}()
@@ -288,7 +288,7 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 		}
 	}
 	slot.creating = false
-	e.releaseSlotLocked(slot)
+	e.Cluster.releaseSlotLocked(slot)
 	published = true
 	return slot.confirmed, nil
 }
@@ -390,11 +390,11 @@ func (h *statementHost) advanceSlot(name string, target sqltype.Value, result *s
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	moveto = min(moveto, e.Cluster.logical.lsn.End())
-	slot, err := e.acquireSlotLocked(name, s.Op.Session.Token())
+	slot, err := e.Cluster.acquireSlotLocked(name, s.Op.Session.Token())
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	defer e.releaseSlotLocked(slot)
+	defer e.Cluster.releaseSlotLocked(slot)
 	if moveto < slot.confirmed {
 		return sqltype.Value{}, sqlstate.New(
 			"55000",
@@ -413,7 +413,7 @@ func (e *Engine) confirmSlotLocked(slot *logicalSlot, lsn uint64) {
 	}
 	slot.confirmed = lsn
 	slot.restart = logical.RestartLSN(slot.target.logicalHistory.Snapshot(), lsn)
-	e.trimLogicalHistoryLocked()
+	e.Cluster.trimLogicalHistoryLocked()
 }
 
 func (h *statementHost) dropSlot(name string) error {
@@ -421,10 +421,10 @@ func (h *statementHost) dropSlot(name string) error {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	slot, err := e.acquireSlotLocked(name, s.Op.Session.Token())
+	slot, err := e.Cluster.acquireSlotLocked(name, s.Op.Session.Token())
 	if err != nil {
 		return err
 	}
-	e.dropSlotLocked(slot)
+	e.Cluster.dropSlotLocked(slot)
 	return nil
 }

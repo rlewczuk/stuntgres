@@ -71,7 +71,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		return core.Result{}, err
 	}
 	if source != nil {
-		if err := scope.AcquireRoleResource(e.DatabaseResource(sourceDatabase.Address()), lock.Share); err != nil {
+		if err := scope.AcquireRoleResource(e.Cluster.DatabaseResource(sourceDatabase.Address()), lock.Share); err != nil {
 			return core.Result{}, err
 		}
 		// A current-source statement already owns this read reservation. Taking

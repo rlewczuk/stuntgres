@@ -423,7 +423,7 @@ func (h *statementHost) NotificationQueueUsageLocked() (float64, error) {
 	if err := session.ValidateOperation(DomainOf(e), s.Op); err != nil {
 		return 0, err
 	}
-	return e.notificationQueueUsageLocked(), nil
+	return e.Cluster.notificationQueueUsageLocked(), nil
 }
 
 func (h *statementHost) VisibilityLocked() *visibility.Registry {

@@ -13,7 +13,7 @@ import (
 func (s *StatementScope) LogicalRewriteCapture(stage *CatalogStage) table.RewriteCapture {
 	e := s.Engine()
 	e.Mu.Lock()
-	capture := e.logicalCaptureLocked()
+	capture := e.Cluster.logicalCaptureLocked()
 	e.Mu.Unlock()
 	if !capture {
 		return nil
@@ -37,7 +37,7 @@ func (c *logicalRewriteCapture) CaptureRewriteRow(d *catalog.Relation, row stora
 	defer s.Owner.Mu.Unlock()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return nil
 	}
 	if err := s.Op.Context().Err(); err != nil {

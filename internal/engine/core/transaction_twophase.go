@@ -36,7 +36,7 @@ func (e *Engine) installTwoPhaseLocked(p *session.TwoPhasePublish) {
 	e.Visibility.DropSnapshotLocked(p.Entry.Ref)
 	e.twoPhase.InstallLocked(p.Entry)
 	p.Origin.Ticket = nil
-	e.prepareReplicationOriginsLocked(p.Entry.Ref, true)
+	e.Cluster.prepareReplicationOriginsLocked(p.Entry.Ref, true)
 	statsTransactionStopped(p.Origin)
 	clearTransactionContents(p.Origin)
 	p.Origin.Session.RetireTransactionTimeoutLocked()
@@ -50,8 +50,8 @@ func (e *Engine) finishTwoPhaseLocked(p *session.TwoPhasePublish) {
 		e.settleHeapDiscardsLocked(p.Entry.Ref, p.Entry.Catalog.DiscardedHeaps, nil, nil)
 	}
 	e.twoPhase.RemoveLocked(p.Entry.GID)
-	e.prepareReplicationOriginsLocked(p.Entry.Ref, false)
-	e.releaseReplicationOriginsLocked(p.Entry.Ref)
+	e.Cluster.prepareReplicationOriginsLocked(p.Entry.Ref, false)
+	e.Cluster.releaseReplicationOriginsLocked(p.Entry.Ref)
 	e.endSerializableLocked(p.Entry.Ref, true)
 }
 
@@ -172,8 +172,8 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 			settleStatsLedger(e, op.Session, &entry.Stats, false)
 			retireStatsObjects(e, op.Session, entry.Ref.Epoch(), false, entry.Catalog)
 			e.twoPhase.RemoveLocked(gid)
-			e.prepareReplicationOriginsLocked(entry.Ref, false)
-			e.releaseReplicationOriginsLocked(entry.Ref)
+			e.Cluster.prepareReplicationOriginsLocked(entry.Ref, false)
+			e.Cluster.releaseReplicationOriginsLocked(entry.Ref)
 			e.endSerializableLocked(entry.Ref, false)
 		}
 		op.Session.Mu.Unlock()

@@ -108,27 +108,27 @@ type DatabaseCluster struct {
 
 // Catalogs yields shared-authority holders: registered runtimes and the distinct
 // retained default tombstone. It does not confer public database selection.
-func (c *DatabaseCluster) Catalogs(yield func(*catalog.Store) bool) {
-	if c == nil {
+func (cluster *DatabaseCluster) Catalogs(yield func(*catalog.Store) bool) {
+	if cluster == nil {
 		return
 	}
-	for _, runtime := range c.Targets {
+	for _, runtime := range cluster.Targets {
 		if !yield(&runtime.Catalog) {
 			return
 		}
 	}
-	if c.DefaultTarget != nil && c.Targets[c.DefaultTarget.DatabaseName] != c.DefaultTarget {
-		yield(&c.DefaultTarget.Catalog)
+	if cluster.DefaultTarget != nil && cluster.Targets[cluster.DefaultTarget.DatabaseName] != cluster.DefaultTarget {
+		yield(&cluster.DefaultTarget.Catalog)
 	}
 }
 
 // selectDatabaseLocked resolves only the selection mode, under cluster metadata.
 // An empty opaque host key may own the original attachment, but an explicit
 // empty database name never selects it. Default selection retains its identity.
-func (c *DatabaseCluster) selectDatabaseLocked(selector DatabaseSelector) *Engine {
+func (cluster *DatabaseCluster) selectDatabaseLocked(selector DatabaseSelector) *Engine {
 	if !selector.Explicit {
-		target := c.DefaultTarget
-		if target == nil || target.retired || c.Targets[target.DatabaseName] != target {
+		target := cluster.DefaultTarget
+		if target == nil || target.retired || cluster.Targets[target.DatabaseName] != target {
 			return nil
 		}
 		return target
@@ -136,7 +136,7 @@ func (c *DatabaseCluster) selectDatabaseLocked(selector DatabaseSelector) *Engin
 	if selector.Name == "" {
 		return nil
 	}
-	return c.Targets[selector.Name]
+	return cluster.Targets[selector.Name]
 }
 
 // SelectDatabase resolves an exact decoded NAME, never an opaque host key.

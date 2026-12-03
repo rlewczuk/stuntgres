@@ -17,7 +17,7 @@ func (s *StatementScope) appendLogicalEventLocked(kind logical.RecordKind, c *lo
 	s.Engine().appendLogicalEventLocked(s.TxRef, kind, c)
 }
 func (e *Engine) appendLogicalEventLocked(ref ids.TxRef, kind logical.RecordKind, c *logical.Change) {
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return
 	}
 	xid := e.Visibility.AssignedXIDLocked(ref)
@@ -77,7 +77,7 @@ func (h *statementHost) StageInsertAttempt(ref ids.ObjectRef, c *index.WriteCand
 	defer s.Owner.Mu.Unlock()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return nil
 	}
 	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
@@ -110,7 +110,7 @@ func (h *statementHost) StageInsertAttempt(ref ids.ObjectRef, c *index.WriteCand
 // abortLogicalTransactionLocked runs before canonical completion consumes the
 // top assignment. Already-committed/prepared/aborted owners have no open anchor.
 func (e *Engine) abortLogicalTransactionLocked(ref ids.TxRef) {
-	if !e.logicalCaptureLocked() {
+	if !e.Cluster.logicalCaptureLocked() {
 		return
 	}
 	xid := e.Visibility.AssignedXIDLocked(ref)

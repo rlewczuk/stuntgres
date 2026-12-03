@@ -245,7 +245,7 @@ func (e *Engine) publishEmptyTransaction(
 			e.Mu.Unlock()
 			return err
 		}
-		if !e.notificationPublishUnchangedLocked(notifications) {
+		if !e.Cluster.notificationPublishUnchangedLocked(notifications) {
 			op.Session.Mu.Unlock()
 			e.Mu.Unlock()
 			if remoteSettled {
@@ -276,7 +276,7 @@ func (e *Engine) publishEmptyTransaction(
 		if phase != nil && phase.Preparing {
 			e.installTwoPhaseLocked(phase)
 		} else {
-			e.installNotificationPublishLocked(notifications)
+			e.Cluster.installNotificationPublishLocked(notifications)
 			e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
 			commit, _ := e.recordOriginCommitLocked(ref, op.Session)
 			e.recordLogicalCommitLocked(commit, phase, changes, nil)

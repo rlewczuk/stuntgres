@@ -31,7 +31,7 @@ func originSessionDropAssignmentWindows(t *testing.T) {
 					lastXID, history := e.Visibility.LastCommittedXID(), e.Visibility.LastCommitTimestamp()
 					beforeRef := s.Transactions.Ref
 					beforeEntry := e.Visibility.Entries[beforeRef]
-					position, present := e.CopyReplicationOriginProgressLocked()[42]
+					position, present := e.Cluster.CopyReplicationOriginProgressLocked()[42]
 					e.Mu.Unlock()
 					if !present || position != 0x10 {
 						t.Fatal("fixture did not establish accumulated progress", position, present)
@@ -76,7 +76,7 @@ func originSessionDropAssignmentWindows(t *testing.T) {
 					}
 					enginetest.WaitDiagnostic(t, err, "55006", fmt.Sprintf("could not drop replication origin with ID 42, in use by PID %d", s.Token().ID()))
 					e.Mu.Lock()
-					position, present = e.CopyReplicationOriginProgressLocked()[42]
+					position, present = e.Cluster.CopyReplicationOriginProgressLocked()[42]
 					want := uint64(0x10)
 					if assigned {
 						want = 0x90
@@ -104,7 +104,7 @@ func originSessionDropAssignmentWindows(t *testing.T) {
 					} else {
 						enginetest.SessionSQL(t, s, "INSERT INTO public.origin_drop_private VALUES(90)")
 						e.Mu.Lock()
-						missingWrite := e.CopyReplicationOriginProgressLocked()[42] != 0x90 || e.Visibility.LastAssignedXID() <= frontier || e.Visibility.LastCommitTimestamp() != history
+						missingWrite := e.Cluster.CopyReplicationOriginProgressLocked()[42] != 0x90 || e.Visibility.LastAssignedXID() <= frontier || e.Visibility.LastCommitTimestamp() != history
 						e.Mu.Unlock()
 						if missingWrite {
 							t.Fatal("rejected DROP erased the pending context or next-write assignment")

@@ -49,10 +49,10 @@ func (h *functionHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([]
 		return nil, err
 	}
 	e.Mu.Lock()
-	slot, err := e.acquireSlotLocked(name, s.Op.Session.Token())
+	slot, err := e.Cluster.acquireSlotLocked(name, s.Op.Session.Token())
 	if err == nil && slot.target != e {
 		err = sqlstate.New("55000", fmt.Sprintf(`replication slot "%s" was not created in this database`, name))
-		e.releaseSlotLocked(slot)
+		e.Cluster.releaseSlotLocked(slot)
 	}
 	e.Mu.Unlock()
 	if err != nil {
@@ -60,7 +60,7 @@ func (h *functionHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([]
 	}
 	defer func() {
 		e.Mu.Lock()
-		e.releaseSlotLocked(slot)
+		e.Cluster.releaseSlotLocked(slot)
 		e.Mu.Unlock()
 	}()
 	plugin, opts, err := h.host().startPlugin(slot, options, false)

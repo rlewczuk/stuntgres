@@ -547,8 +547,8 @@ func (e *Engine) installReplacementLocked(in installReplacementLockedInput) {
 	e.retireReplacedReplicationOriginsLocked()
 	if e.Cluster != nil {
 		e.Cluster.origins.progress = in.Progress
-		e.bumpOriginProgressScopeLocked(ids.ObjectAddress{})
-		e.bumpOriginProgressScopeLocked(e.Catalog.DatabaseAddress())
+		e.Cluster.bumpOriginProgressScopeLocked(ids.ObjectAddress{})
+		e.Cluster.bumpOriginProgressScopeLocked(e.Catalog.DatabaseAddress())
 	}
 	e.Catalog.InstallOIDFrontierLocked(in.NextOID)
 	for store := range e.Cluster.Catalogs {

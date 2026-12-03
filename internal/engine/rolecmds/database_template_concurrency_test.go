@@ -111,7 +111,7 @@ func TestDatabaseTemplateConcurrentPublication(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("source exclusion wait not reached", ctx.Err())
 			}
-			sourceLock := e.DatabaseResource(source.Catalog.DatabaseAddress())
+			sourceLock := e.Cluster.DatabaseResource(source.Catalog.DatabaseAddress())
 			state := e.Locks.Inspect().Resources[sourceLock]
 			if state == nil || len(state.Holders) != 1 || len(state.Pending) != 0 {
 				t.Fatal("established copy lease let startup enter the source lock queue", state)

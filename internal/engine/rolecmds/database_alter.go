@@ -28,7 +28,7 @@ func databaseAlterAuthorityLocked(e *core.Engine, scope *core.StatementScope, na
 	if err := auth.Check(access.Requirement{Object: auth.View.Ref(address), OwnerOnly: true}); err != nil {
 		return auth, nil, nil, err
 	}
-	target := e.DatabaseTargetLocked(address)
+	target := e.Cluster.DatabaseTargetLocked(address)
 	if target == nil {
 		return auth, nil, nil, catalog.Conflict{}
 	}

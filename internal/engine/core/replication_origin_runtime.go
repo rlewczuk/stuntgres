@@ -76,7 +76,7 @@ func (s *StatementScope) preflightOriginDrop(key ids.NameKey) error {
 		return err
 	}
 	if d, ok := auth.Catalog.Get(auth.Catalog.NameAddress(key)).(*catalog.ReplicationOrigin); ok {
-		return e.originActiveErrorLocked(d.Address().ObjectID, true)
+		return e.Cluster.originActiveErrorLocked(d.Address().ObjectID, true)
 	}
 	return nil
 }
@@ -194,7 +194,7 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 		}
 		return sqltype.VoidValue(result), nil
 	case functions.ReplicationOriginDrop:
-		if err := e.originActiveErrorLocked(id, true); err != nil {
+		if err := e.Cluster.originActiveErrorLocked(id, true); err != nil {
 			return sqltype.Value{}, err
 		}
 		changes := s.Catalog
@@ -210,7 +210,7 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 		s.Catalog = changes
 		return sqltype.VoidValue(result), nil
 	case functions.ReplicationOriginAdvance:
-		if err := e.originActiveErrorLocked(id, false); err != nil {
+		if err := e.Cluster.originActiveErrorLocked(id, false); err != nil {
 			return sqltype.Value{}, err
 		}
 		position, err := values[1].PGLSN()

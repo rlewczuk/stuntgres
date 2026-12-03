@@ -285,7 +285,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	}
 	t.TruncateSavepoints(n)
 	s.Engine().Mu.Lock()
-	s.Engine().reconcileStatementReplicationOriginsLocked(t, s.Catalog)
+	s.Engine().Cluster.reconcileStatementReplicationOriginsLocked(t, s.Catalog)
 	s.Engine().Mu.Unlock()
 	t.Mu.Unlock()
 	if rollback {

@@ -133,7 +133,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			changes.DiscardedHeaps = appendHeapDiscard(changes.DiscardedHeaps, batch)
 		}
 		scope.Stage.DiscardedHeaps = nil
-		e.transferReplicationOriginsLocked(stage, scope.TxRef)
+		e.Cluster.transferReplicationOriginsLocked(stage, scope.TxRef)
 		scope.absorbStatsPopulation()
 		scope.Catalog = changes
 		e.commitCatalogStageGrantsLocked(scope, stage, installed, changes)

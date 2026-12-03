@@ -66,12 +66,12 @@ func TestReplicationOriginSessionOwnership(t *testing.T) {
 	if *c != before || len(e.Cluster.origins.owners) != 1 {
 		t.Fatal("failed setup changed owner")
 	}
-	e.releaseOriginSessionLocked(s, peer.Token())
+	e.Cluster.releaseOriginSessionLocked(s, peer.Token())
 	if *c != before {
 		t.Fatal("foreign token released ownership")
 	}
-	e.releaseOriginSessionLocked(s, s.Token())
-	e.releaseOriginSessionLocked(s, s.Token())
+	e.Cluster.releaseOriginSessionLocked(s, s.Token())
+	e.Cluster.releaseOriginSessionLocked(s, s.Token())
 	if *c != (replicationOriginSession{}) || len(e.Cluster.origins.owners) != 0 || len(e.Cluster.origins.progress) != 1 {
 		t.Fatal("release deleted slot or retained context")
 	}
@@ -238,7 +238,7 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 	}
 	// Ordinary rollback releases allocation claims, not the selected numeric
 	// physical slot. All replacement classifiers must agree for that active orphan.
-	e.releaseReplicationOriginsLocked(owner.Ref)
+	e.Cluster.releaseReplicationOriginsLocked(owner.Ref)
 	if _, reserved := e.Cluster.origins.reservations[3]; reserved {
 		t.Fatal("orphan still has a reservation")
 	}
@@ -334,7 +334,7 @@ func originSessionUnitUnselectedFallback(t *testing.T, track bool) {
 	if c.stamp != fallback {
 		t.Fatal("selection cleared the preceding non-origin fallback")
 	}
-	e.releaseOriginSessionLocked(s, s.Token())
+	e.Cluster.releaseOriginSessionLocked(s, s.Token())
 	if *c != (replicationOriginSession{}) {
 		t.Fatal("session reset failed to clear the saved fallback", *c)
 	}

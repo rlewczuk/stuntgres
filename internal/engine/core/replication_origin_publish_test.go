@@ -88,7 +88,7 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 			root, peerRoot := target.Catalog.State, peer.Catalog.State
 			oid, row, version, commit := target.Catalog.NextOID(), target.Storage.RowFrontier(), target.Storage.VersionFrontier(), target.Visibility.CommitSeq()
 			journal := s.Transactions.Catalog
-			before := target.CopyReplicationOriginProgressLocked()
+			before := target.Cluster.CopyReplicationOriginProgressLocked()
 			_, err := target.ReplaceCatalog(t.Context(), source, source.CatalogRead())
 			if retained == 9 {
 				var diagnostic *sqlstate.Error
@@ -96,11 +96,11 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 				if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 					t.Fatal(err)
 				}
-				if target.Catalog.State != root || peer.Catalog.State != peerRoot || oid != target.Catalog.NextOID() || row != target.Storage.RowFrontier() || version != target.Storage.VersionFrontier() || commit != target.Visibility.CommitSeq() || !maps.Equal(before, target.CopyReplicationOriginProgressLocked()) {
+				if target.Catalog.State != root || peer.Catalog.State != peerRoot || oid != target.Catalog.NextOID() || row != target.Storage.RowFrontier() || version != target.Storage.VersionFrontier() || commit != target.Visibility.CommitSeq() || !maps.Equal(before, target.Cluster.CopyReplicationOriginProgressLocked()) {
 					t.Fatal("rejection changed roots/storage/frontiers/progress")
 				}
 			} else {
-				if err != nil || target.Catalog.State == root || len(target.CopyReplicationOriginProgressLocked()) != 10 {
+				if err != nil || target.Catalog.State == root || len(target.Cluster.CopyReplicationOriginProgressLocked()) != 10 {
 					t.Fatal("exact capacity publication", err)
 				}
 			}
@@ -108,13 +108,13 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 				t.Fatal("replacement changed foreign journal backing")
 			}
 			for id, position := range positions {
-				if value, ok := target.CopyReplicationOriginProgressLocked()[id]; !ok || value != position {
+				if value, ok := target.Cluster.CopyReplicationOriginProgressLocked()[id]; !ok || value != position {
 					t.Fatal("pending slot lost", id, value, ok)
 				}
 			}
 			enginetest.TransactionEnd(t, s, ref, true)
 			for id, position := range positions {
-				if value, ok := target.CopyReplicationOriginProgressLocked()[id]; !ok || value != position {
+				if value, ok := target.Cluster.CopyReplicationOriginProgressLocked()[id]; !ok || value != position {
 					t.Fatal("commit changed pending slot", id)
 				}
 			}
@@ -138,10 +138,10 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 			finish(nil)
 			target.Settings = settings.NewRegistry([]settings.Definition{{Name: "max_active_replication_origins", Type: settings.Integer, BootDefault: "0"}}, false)
 			root, oid, commit := target.Catalog.State, target.Catalog.NextOID(), target.Visibility.CommitSeq()
-			before := target.CopyReplicationOriginProgressLocked()
+			before := target.Cluster.CopyReplicationOriginProgressLocked()
 			_, err := target.ReplaceCatalog(t.Context(), source, source.CatalogRead())
 			var diagnostic *sqlstate.Error
-			if !errors.As(err, &diagnostic) || diagnostic.Code != "53400" || diagnostic.Message != `could not replace replication origin progress: replacement requires 1 active replication state slots, but "max_active_replication_origins" is 0` || root != target.Catalog.State || oid != target.Catalog.NextOID() || commit != target.Visibility.CommitSeq() || !maps.Equal(before, target.CopyReplicationOriginProgressLocked()) {
+			if !errors.As(err, &diagnostic) || diagnostic.Code != "53400" || diagnostic.Message != `could not replace replication origin progress: replacement requires 1 active replication state slots, but "max_active_replication_origins" is 0` || root != target.Catalog.State || oid != target.Catalog.NextOID() || commit != target.Visibility.CommitSeq() || !maps.Equal(before, target.Cluster.CopyReplicationOriginProgressLocked()) {
 				t.Fatal("capacity zero crossed publication", err)
 			}
 			h, finish = originStateUnitHost(t, source)
@@ -149,7 +149,7 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			finish(nil)
-			if _, err := target.ReplaceCatalog(t.Context(), source, source.CatalogRead()); err != nil || len(target.CopyReplicationOriginProgressLocked()) != 0 {
+			if _, err := target.ReplaceCatalog(t.Context(), source, source.CatalogRead()); err != nil || len(target.Cluster.CopyReplicationOriginProgressLocked()) != 0 {
 				t.Fatal("empty replacement at zero capacity rejected", err)
 			}
 		})
@@ -225,13 +225,13 @@ func originPublicationLatestPending(t *testing.T) {
 	}
 	target.Mu.Lock()
 	err = core.EngineInstallForeignCatalogLocked(target, t.Context(), next, relations, sequences, catalog.RevisionFrontier(target.Catalog.NextRevision(), next.Descriptors()), prepared, oids)
-	value, active := target.CopyReplicationOriginProgressLocked()[sub.ReplicationOriginID]
+	value, active := target.Cluster.CopyReplicationOriginProgressLocked()[sub.ReplicationOriginID]
 	target.Mu.Unlock()
 	if err != nil || !active || value != 0x8000000000000008 {
 		t.Fatal("final merge used stale pending progress", value, active, err)
 	}
 	enginetest.TransactionEnd(t, s, ref, true)
-	if value, active := target.CopyReplicationOriginProgressLocked()[sub.ReplicationOriginID]; !active || value != 0x8000000000000008 {
+	if value, active := target.Cluster.CopyReplicationOriginProgressLocked()[sub.ReplicationOriginID]; !active || value != 0x8000000000000008 {
 		t.Fatal("commit changed final pending progress", value, active)
 	}
 }

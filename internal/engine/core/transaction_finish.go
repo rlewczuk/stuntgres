@@ -275,7 +275,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), true, s.Catalog)
 	}
 	e.Mu.Lock()
-	e.reconcileReplicationOriginsLocked(t)
+	e.Cluster.reconcileReplicationOriginsLocked(t)
 	e.Mu.Unlock()
 	e.endStatementVisibility(s.TxRef, t.State != session.TxIdle && t.Isolation.Stable())
 	if s.View != nil {
@@ -340,7 +340,7 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	}
 	defer func() {
 		e.Mu.Lock()
-		e.reconcileReplicationOriginsLocked(t)
+		e.Cluster.reconcileReplicationOriginsLocked(t)
 		e.Mu.Unlock()
 	}()
 	if errors.Is(err, ids.ErrCatalogReplaced) {
@@ -374,7 +374,7 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	e.advanceOriginSessionLocked(t.Ref, t.Session)
 	e.abortLogicalTransactionLocked(t.Ref)
 	e.discardWritesLocked(t.Ref, t.Catalog, t.Writes, nil, nil, nil)
-	e.abortSnapshotsLocked(t.Ref)
+	e.Cluster.abortSnapshotsLocked(t.Ref)
 	e.Visibility.EndTransactionLocked(t.Ref, false)
 	e.IndexWaits.EndOwnerLocked(t.Ref)
 	e.Mu.Unlock()

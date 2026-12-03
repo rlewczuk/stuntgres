@@ -68,7 +68,7 @@ func (e *Engine) restoreSavepointLocked(t *session.TransactionOwner, mark sessio
 	ownerExtensionOf(t).largeObjects.rollback(mark.LargeObjects)
 	retireProtocolPortalsAfter(t, mark.Cursors)
 	t.RollbackToLocked(mark, settings)
-	e.reconcileReplicationOriginsLocked(t)
+	e.Cluster.reconcileReplicationOriginsLocked(t)
 	exclusion := index.ExclusionMarkOrZero(mark.Exclusion)
 	ownerExtensionOf(t).constraintModes = exclusion.Modes
 	e.Exclusions.RestoreLocked(t.Ticket, exclusion.Projection)
@@ -208,7 +208,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 			t.Session.Settings.CurrentReadOnly = t.ReadOnly
 			t.TruncateSavepoints(position)
 		}
-		e.reconcileReplicationOriginsLocked(t)
+		e.Cluster.reconcileReplicationOriginsLocked(t)
 		s.outcome.control = controlExecuted
 		return Result{}, nil
 	}()

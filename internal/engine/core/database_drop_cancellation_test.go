@@ -72,7 +72,7 @@ func TestDatabaseDropCancellation(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("FORCE did not reach real victim termination", ctx.Err())
 			}
-			resource := e.DatabaseResource(target.Catalog.DatabaseAddress())
+			resource := e.Cluster.DatabaseResource(target.Catalog.DatabaseAddress())
 			grant := e.Locks.Inspect().Resources[resource]
 			if grant == nil || len(grant.Holders) != 1 || len(grant.Pending) != 0 {
 				t.Fatal("draining DROP does not own its actual AX grant", grant)

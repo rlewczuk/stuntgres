@@ -10,12 +10,12 @@ import (
 
 // CopyReplicationOriginProgressLocked detaches logical slot values inside the
 // same capture window as the immutable live registrations. Presence includes 0.
-func (e *Engine) CopyReplicationOriginProgressLocked() map[ids.OID]uint64 {
-	if e.Cluster == nil || len(e.Cluster.origins.progress) == 0 {
+func (cluster *DatabaseCluster) CopyReplicationOriginProgressLocked() map[ids.OID]uint64 {
+	if cluster == nil || len(cluster.origins.progress) == 0 {
 		return nil
 	}
-	values := make(map[ids.OID]uint64, len(e.Cluster.origins.progress))
-	for id, value := range e.Cluster.origins.progress {
+	values := make(map[ids.OID]uint64, len(cluster.origins.progress))
+	for id, value := range cluster.origins.progress {
 		values[id] = value
 	}
 	return values
@@ -132,14 +132,14 @@ func (e *Engine) originProgressPredecessorLocked() originProgressPredecessor {
 	generation := e.Cluster.origins.progressGeneration
 	return originProgressPredecessor{Standalone: generation[ids.ObjectAddress{}], Selected: generation[e.Catalog.DatabaseAddress()]}
 }
-func (e *Engine) bumpOriginProgressScopeLocked(scope ids.ObjectAddress) {
-	if e.Cluster == nil {
+func (cluster *DatabaseCluster) bumpOriginProgressScopeLocked(scope ids.ObjectAddress) {
+	if cluster == nil {
 		return
 	}
-	if e.Cluster.origins.progressGeneration == nil {
-		e.Cluster.origins.progressGeneration = make(map[ids.ObjectAddress]uint64)
+	if cluster.origins.progressGeneration == nil {
+		cluster.origins.progressGeneration = make(map[ids.ObjectAddress]uint64)
 	}
-	e.Cluster.origins.progressGeneration[scope]++
+	cluster.origins.progressGeneration[scope]++
 }
 func (e *Engine) bumpOriginProgressLocked(read catalog.Read, d *catalog.ReplicationOrigin) {
 	scope := ids.ObjectAddress{}
@@ -150,5 +150,5 @@ func (e *Engine) bumpOriginProgressLocked(read catalog.Read, d *catalog.Replicat
 			scope = subscription.Database
 		}
 	}
-	e.bumpOriginProgressScopeLocked(scope)
+	e.Cluster.bumpOriginProgressScopeLocked(scope)
 }

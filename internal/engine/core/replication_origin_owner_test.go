@@ -51,14 +51,14 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	d := &catalog.ReplicationOrigin{ObjectAddress: address, ObjectRevision: 1, ObjectName: "owner"}
 	stage := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
 	e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: owner.Ref, Address: address, Stage: stage}
-	e.transferReplicationOriginsLocked(stage, owner.Ref)
+	e.Cluster.transferReplicationOriginsLocked(stage, owner.Ref)
 	if stage.replicationOrigins != nil || e.Cluster.origins.reservations[1].Stage != nil {
 		t.Fatal("stage did not transfer")
 	}
 	journal := session.NewJournal()
 	journal.Descriptors[address] = d
 	owner.Catalog = journal
-	e.reconcileReplicationOriginsLocked(owner)
+	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("current journal lost exclusion")
 	}
@@ -68,13 +68,13 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	owner.Catalog = journal.Clone()
 	owner.Catalog.Descriptors[address] = nil
 	owner.Catalog.InvalidatePrivateRead()
-	e.reconcileReplicationOriginsLocked(owner)
+	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("revivable create/drop lost exclusion")
 	}
 	owner.Catalog = mark.Catalog
 	owner.Savepoints = nil
-	e.reconcileReplicationOriginsLocked(owner)
+	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 || journal.Descriptors[address] != d {
 		t.Fatal("ancestor journal changed")
 	}
@@ -83,16 +83,16 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	owner.Catalog.InvalidatePrivateRead()
 	// A procedural mark retains the actual outer statement journal separately.
 	owner.Savepoints = []session.SavepointMark{{StatementCatalog: journal}}
-	e.reconcileReplicationOriginsLocked(owner)
+	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("exception mark lost enclosing statement")
 	}
 	owner.Savepoints = nil
-	e.reconcileStatementReplicationOriginsLocked(owner, journal)
+	e.Cluster.reconcileStatementReplicationOriginsLocked(owner, journal)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("exception release lost live statement")
 	}
-	e.reconcileReplicationOriginsLocked(owner)
+	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 0 {
 		t.Fatal("unreachable registration retained")
 	}
@@ -101,18 +101,18 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	fresh := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
 	nextRef := domain.Tx(domain.Session(2), 1, 1, nil, 2)
 	e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: nextRef, Address: address, Stage: fresh}
-	e.releaseStageReplicationOriginsLocked(stage)
+	e.Cluster.releaseStageReplicationOriginsLocked(stage)
 	if e.Cluster.origins.reservations[1].Stage != fresh {
 		t.Fatal("stale cleanup removed new owner")
 	}
-	e.transferReplicationOriginsLocked(fresh, nextRef)
-	e.prepareReplicationOriginsLocked(nextRef, true)
-	e.releaseReplicationOriginsLocked(nextRef)
+	e.Cluster.transferReplicationOriginsLocked(fresh, nextRef)
+	e.Cluster.prepareReplicationOriginsLocked(nextRef, true)
+	e.Cluster.releaseReplicationOriginsLocked(nextRef)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("session disposal lost prepared exclusion")
 	}
-	e.prepareReplicationOriginsLocked(nextRef, false)
-	e.releaseReplicationOriginsLocked(nextRef)
+	e.Cluster.prepareReplicationOriginsLocked(nextRef, false)
+	e.Cluster.releaseReplicationOriginsLocked(nextRef)
 	if len(e.Cluster.origins.reservations) != 0 {
 		t.Fatal("prepared settlement leaked exclusion")
 	}

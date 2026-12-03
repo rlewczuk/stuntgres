@@ -81,7 +81,7 @@ func EnginePublicationRolesLocked(x *Engine, ctx context.Context, c *session.Jou
 
 // EngineRoleSessionCountLocked calls x.roleSessionCountLocked.
 func EngineRoleSessionCountLocked(x *Engine, ref authorization.PrincipalRef) int {
-	return x.roleSessionCountLocked(ref)
+	return x.Cluster.roleSessionCountLocked(ref)
 }
 
 // AuthorizationCanReadRestrictedSettings calls x.canReadRestrictedSettings.

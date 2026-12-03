@@ -45,7 +45,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 	// are selected before releasing cluster publication authority.
 	e.Mu.Lock()
 	view := e.Catalog.Current()
-	progress := e.CopyReplicationOriginProgressLocked()
+	progress := e.Cluster.CopyReplicationOriginProgressLocked()
 	roles := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
 	e.Mu.Unlock()
 	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: roles, CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: view.Get(address).(*catalog.Relation), ReplicationOriginProgress: progress}
@@ -71,7 +71,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 		}
 	}
 	e.Mu.Lock()
-	fresh := e.CopyReplicationOriginProgressLocked()
+	fresh := e.Cluster.CopyReplicationOriginProgressLocked()
 	e.Mu.Unlock()
 	if len(fresh) != 0 {
 		t.Fatal("drop did not clear live slot", fresh)
@@ -85,7 +85,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 	// cluster. The producer itself never mutates either map.
 	progress[ids.OID(id)] = 9
 	e.Mu.Lock()
-	live := e.CopyReplicationOriginProgressLocked()
+	live := e.Cluster.CopyReplicationOriginProgressLocked()
 	e.Mu.Unlock()
 	if len(live) != 0 {
 		t.Fatal("detached copy became live")
@@ -109,7 +109,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 		}
 		empty.Mu.Lock()
 		emptyView := empty.Catalog.Current()
-		absent := empty.CopyReplicationOriginProgressLocked()
+		absent := empty.Cluster.CopyReplicationOriginProgressLocked()
 		emptyRoles := empty.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
 		empty.Mu.Unlock()
 		if absent != nil {
@@ -158,7 +158,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 		op.Done()
 		t.Fatal(err)
 	}
-	private := pgcatalog.Input{Context: t.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: auth.Ref(address), Source: auth.Catalog.Get(address).(*catalog.Relation), ReplicationOriginProgress: e.CopyReplicationOriginProgressLocked()}
+	private := pgcatalog.Input{Context: t.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: auth.Ref(address), Source: auth.Catalog.Get(address).(*catalog.Relation), ReplicationOriginProgress: e.Cluster.CopyReplicationOriginProgressLocked()}
 	committed := e.Catalog.Current()
 	e.Mu.Unlock()
 	op.Done()
@@ -212,7 +212,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 				enginetest.Diagnostic(t, err, sqlstate.Error{Code: "42501", Message: "permission denied for function pg_show_replication_origin_status"})
 			}
 			host.Mu.Lock()
-			progress := host.CopyReplicationOriginProgressLocked()
+			progress := host.Cluster.CopyReplicationOriginProgressLocked()
 			host.Mu.Unlock()
 			if progress != nil {
 				t.Fatal("LIMIT initialization allocated replication progress", progress)

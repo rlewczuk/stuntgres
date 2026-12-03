@@ -304,7 +304,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			op.Session.Mu.Lock()
 		}
 		retry, err := e.catalogPublishFenceLocked(s, current, next, indexStores, indexRoots, indexPredecessors)
-		if retry || err == nil && !e.notificationPublishUnchangedLocked(notifications) {
+		if retry || err == nil && !e.Cluster.notificationPublishUnchangedLocked(notifications) {
 			if op != nil {
 				op.Session.Mu.Unlock()
 			}
@@ -500,7 +500,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			if scope != nil {
 				scope.advanceSepgsqlPublish(current, next)
 			}
-			e.releaseStageReplicationOriginsLocked(s)
+			e.Cluster.releaseStageReplicationOriginsLocked(s)
 			index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
 			e.Storage.ReplaceIndexRootsLocked(indexRoots)
 			e.commitCatalogStageGrantsLocked(scope, s, e.Catalog.Read(next), nil)
@@ -535,7 +535,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			}
 			if phaseOwner != nil {
 				if notifications != nil {
-					e.installNotificationPublishLocked(notifications)
+					e.Cluster.installNotificationPublishLocked(notifications)
 					phaseOwner.NotificationActions, phaseOwner.NotificationEvents = nil, nil
 					scope.commit.NotificationActions, scope.commit.NotificationEvents = nil, nil
 				}

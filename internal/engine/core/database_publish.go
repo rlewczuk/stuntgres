@@ -63,8 +63,8 @@ func (p DatabasePublish) InstallLocked(e *Engine) {
 
 // DatabaseTargetLocked resolves a projected database identity to its stable
 // runtime, including a transaction-private name which is not registered yet.
-func (e *Engine) DatabaseTargetLocked(address ids.ObjectAddress) *Engine {
-	for _, target := range e.Cluster.Targets {
+func (cluster *DatabaseCluster) DatabaseTargetLocked(address ids.ObjectAddress) *Engine {
+	for _, target := range cluster.Targets {
 		if target.Catalog.DatabaseAddress() == address {
 			return target
 		}

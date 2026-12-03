@@ -15,7 +15,7 @@ type NotificationSessionEnd = notificationSessionEnd
 
 // EngineNotificationPublicationUnchangedLocked calls x.notificationPublicationUnchangedLocked.
 func EngineNotificationPublicationUnchangedLocked(x *Engine, p *notificationPublish) bool {
-	return x.notificationPublishUnchangedLocked(p)
+	return x.Cluster.notificationPublishUnchangedLocked(p)
 }
 
 // EnginePrepareNotificationPublication calls x.prepareNotificationPublication.
@@ -35,12 +35,12 @@ func NotificationPublicationError(p *notificationPublish) error {
 
 // EngineInstallNotificationPublicationLocked calls x.installNotificationPublicationLocked.
 func EngineInstallNotificationPublicationLocked(x *Engine, p *notificationPublish) {
-	x.installNotificationPublishLocked(p)
+	x.Cluster.installNotificationPublishLocked(p)
 }
 
 // EngineNotificationQueueUsageLocked calls x.notificationQueueUsageLocked.
 func EngineNotificationQueueUsageLocked(x *Engine) float64 {
-	return x.notificationQueueUsageLocked()
+	return x.Cluster.notificationQueueUsageLocked()
 }
 
 // EnginePollNotification calls x.pollNotification.

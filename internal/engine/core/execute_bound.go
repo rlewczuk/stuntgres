@@ -78,7 +78,7 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		// earlier, and only this execution's imported frame is materialized.
 		e.Mu.Unlock()
 		evaluation.Context = scope.ActivateRuntime(ctx)
-		b, queryRoot, expressions, err = e.preflightBoundCommand(scope, stmt, b, auth, routineAuth, &evaluation)
+		b, queryRoot, expressions, err = preflightBoundCommand(scope, stmt, b, auth, routineAuth, &evaluation)
 		if err != nil {
 			return Result{}, err
 		}
@@ -438,7 +438,7 @@ func needsPlanningPreflight(stmt parser.Statement, b *analyze.Binding) bool {
 // preflights the call, conflict, insert values, MERGE, UPDATE, query, DELETE,
 // RETURNING, view-write checks and defaults. It returns the binding with its
 // private preflighted copies, the preflighted query root and the expressions.
-func (e *Engine) preflightBoundCommand(
+func preflightBoundCommand(
 	scope *StatementScope,
 	stmt parser.Statement,
 	b analyze.Binding,

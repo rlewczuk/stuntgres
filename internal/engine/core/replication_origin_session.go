@@ -34,11 +34,11 @@ func originSlotFull(id ids.OID) error {
 	}
 }
 
-func (e *Engine) originActiveErrorLocked(id ids.OID, drop bool) error {
-	if e.Cluster == nil {
+func (cluster *DatabaseCluster) originActiveErrorLocked(id ids.OID, drop bool) error {
+	if cluster == nil {
 		return nil
 	}
-	if owner := e.Cluster.origins.owners[id]; owner != nil {
+	if owner := cluster.origins.owners[id]; owner != nil {
 		if drop {
 			return sqlstate.New("55006", fmt.Sprintf("could not drop replication origin with ID %d, in use by PID %d", id, owner.token.ID()))
 		}
@@ -47,14 +47,14 @@ func (e *Engine) originActiveErrorLocked(id ids.OID, drop bool) error {
 	return nil
 }
 
-func (e *Engine) releaseOriginSessionLocked(s *session.Session, token ids.SessionToken) {
+func (cluster *DatabaseCluster) releaseOriginSessionLocked(s *session.Session, token ids.SessionToken) {
 	p := PayloadOf(s)
 	if p == nil || p.origin.token != token {
 		return
 	}
 	c := &p.origin
-	if e.Cluster.origins.owners[c.id] == c {
-		delete(e.Cluster.origins.owners, c.id)
+	if cluster.origins.owners[c.id] == c {
+		delete(cluster.origins.owners, c.id)
 	}
 	c.clearLocked()
 }
@@ -65,7 +65,7 @@ func (e *Engine) setupOriginSessionLocked(s *session.Session, read catalog.Read,
 		return sqlstate.New("55000", "cannot setup replication origin when one is already setup")
 	}
 	id := d.Address().ObjectID
-	if err := e.originActiveErrorLocked(id, false); err != nil {
+	if err := e.Cluster.originActiveErrorLocked(id, false); err != nil {
 		return err
 	}
 	if _, present := e.Cluster.origins.progress[id]; !present && len(e.Cluster.origins.progress) >= capacity {
@@ -95,7 +95,7 @@ func (e *Engine) setupOriginSessionLocked(s *session.Session, read catalog.Read,
 	e.Cluster.origins.owners[id] = c
 	if _, present := e.Cluster.origins.progress[id]; !present {
 		e.Cluster.origins.progress[id] = 0
-		e.bumpOriginProgressScopeLocked(scope)
+		e.Cluster.bumpOriginProgressScopeLocked(scope)
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (h *statementHost) replicationOriginSessionCall(
 	}
 	switch kind {
 	case functions.ReplicationOriginSessionReset:
-		e.releaseOriginSessionLocked(s.Op.Session, s.Op.Session.Token())
+		e.Cluster.releaseOriginSessionLocked(s.Op.Session, s.Op.Session.Token())
 		return sqltype.VoidValue(result), nil
 	case functions.ReplicationOriginXactSetup:
 		position, err := values[0].PGLSN()
@@ -179,7 +179,7 @@ func (e *Engine) advanceOriginSessionLocked(ref ids.TxRef, actor *session.Sessio
 	if old := e.Cluster.origins.progress[c.id]; c.position > old {
 		e.Cluster.origins.progress[c.id] = c.position
 	}
-	e.bumpOriginProgressScopeLocked(c.scope)
+	e.Cluster.bumpOriginProgressScopeLocked(c.scope)
 	return c
 }
 

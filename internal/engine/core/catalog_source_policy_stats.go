@@ -87,9 +87,9 @@ func (c *catalogCapture) captureReplicationOriginStatusLocked() (captureFinish, 
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	if c.oid == pgcatalog.ReplicationOriginStatusOID {
-		c.in.ReplicationOriginProgress = c.engine.CopyReplicationOriginProgressLocked()
+		c.in.ReplicationOriginProgress = c.engine.Cluster.CopyReplicationOriginProgressLocked()
 	} else {
-		c.in.ReplicationSlots = c.engine.replicationSlotsLocked()
+		c.in.ReplicationSlots = c.engine.Cluster.replicationSlotsLocked()
 	}
 	return captureUnlocked, nil
 }

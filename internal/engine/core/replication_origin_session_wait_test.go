@@ -113,7 +113,7 @@ func TestReplicationOriginSessionDropWait(t *testing.T) {
 			}
 			// The observer can acquire the engine while the waiter is suspended.
 			e.Mu.Lock()
-			position, present := e.CopyReplicationOriginProgressLocked()[42]
+			position, present := e.Cluster.CopyReplicationOriginProgressLocked()[42]
 			e.Mu.Unlock()
 			if !present || position != 0 {
 				t.Fatal("waiting clear removed its still-owned zero slot")
@@ -166,7 +166,7 @@ func TestReplicationOriginSessionDropWait(t *testing.T) {
 					t.Fatal("canceled clear changed physical selection", value, err)
 				}
 				e.Mu.Lock()
-				_, present = e.CopyReplicationOriginProgressLocked()[42]
+				_, present = e.Cluster.CopyReplicationOriginProgressLocked()[42]
 				e.Mu.Unlock()
 				if !present {
 					t.Fatal("canceled clear lost slot presence")
