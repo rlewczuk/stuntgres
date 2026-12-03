@@ -180,9 +180,9 @@ func TestTriggerDDLStageAtomicity(t *testing.T) {
 			stage := e.BeginCatalogStage(e.CatalogRead())
 			defer e.DiscardCatalogStage(stage)
 			stage.QuerySources = []catalog.Descriptor{ext}
-			stage.AuthSession = s.Op.Session
-			stage.AuthRevision = s.Op.Session.Authorization.Revision
-			stage.RoleRevision = e.RoleStore.Published.Revision
+			stage.Authorization.Session = s.Op.Session
+			stage.Authorization.Revision = s.Op.Session.Authorization.Revision
+			stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 			if err := stage.Replace(&copy); err != nil {
 				t.Fatal(err)
 			}

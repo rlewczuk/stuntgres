@@ -69,7 +69,7 @@ func TestRoleOwnershipDatabaseStagePredecessor(t *testing.T) {
 			if err := core.EngineCaptureCatalogStageLocked(e, stage, session.NewJournal(), auth.Catalog.State(), nil); !errors.Is(err, ids.ErrCatalogReplaced) {
 				t.Fatal("Finish accepted changed committed predecessor", err)
 			}
-			if auth.Catalog.Get(catalog.CurrentDatabaseAddress) != stage.DatabaseAuthority || auth.RoleRecord.Revision != e.RoleStore.Published.Revision {
+			if auth.Catalog.Get(catalog.CurrentDatabaseAddress) != stage.Database.Authority || auth.RoleRecord.Revision != e.RoleStore.Published.Revision {
 				t.Fatal("retained authority mutated or artificial role revision")
 			}
 			implicit := auth.Roles.LookupRef("pg_database_owner")

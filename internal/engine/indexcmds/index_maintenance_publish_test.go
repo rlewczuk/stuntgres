@@ -188,10 +188,10 @@ func TestIndexMaintenanceFinalAuthorizationFence(t *testing.T) {
 			defer done()
 			stage := indexMaintenanceStage(t, e, "t", "a")
 			op.Session.Mu.Lock()
-			stage.AuthSession, stage.AuthRevision = op.Session, op.Session.Authorization.Revision
+			stage.Authorization.Session, stage.Authorization.Revision = op.Session, op.Session.Authorization.Revision
 			op.Session.Mu.Unlock()
 			e.Mu.Lock()
-			stage.RoleRevision = e.RoleStore.Published.Revision
+			stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 			e.Mu.Unlock()
 			prepared, err := e.ValidateCatalogStage(context.Background(), stage)
 			if err != nil {

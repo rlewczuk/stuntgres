@@ -21,7 +21,8 @@ func TestMaterializedRefreshConcurrentRetainedProvenance(t *testing.T) {
 		previous := original
 		for i, concurrent := range sequence {
 			replacement := &storage.Relation{Generation: previous.Generation + 1}
-			stage := &core.CatalogStage{MaterializedSlot: &view.MaterializedStage{Replacement: &view.MaterializedReplacement{Original: d, Descriptor: d, Predecessor: previous, Storage: replacement, Generation: previous.Generation, Ends: previous.Ends, Concurrent: concurrent}}}
+			stage := &core.CatalogStage{}
+			stage.Slots.Materialized = &view.MaterializedStage{Replacement: &view.MaterializedReplacement{Original: d, Descriptor: d, Predecessor: previous, Storage: replacement, Generation: previous.Generation, Ends: previous.Ends, Concurrent: concurrent}}
 			e.Mu.Lock()
 			core.EngineStageCatalogChangesLocked(e, stage, changes)
 			e.Mu.Unlock()
@@ -44,7 +45,8 @@ func TestMaterializedRefreshConcurrentRetainedProvenance(t *testing.T) {
 	private := &storage.Relation{}
 	changes := session.NewJournal()
 	changes.Storage[d.Address()] = session.StorageChange{Replacement: private, Relation: d}
-	stage := &core.CatalogStage{MaterializedSlot: &view.MaterializedStage{Replacement: &view.MaterializedReplacement{Original: d, Descriptor: d, Predecessor: private, Storage: &storage.Relation{}, Concurrent: true}}}
+	stage := &core.CatalogStage{}
+	stage.Slots.Materialized = &view.MaterializedStage{Replacement: &view.MaterializedReplacement{Original: d, Descriptor: d, Predecessor: private, Storage: &storage.Relation{}, Concurrent: true}}
 	e.Mu.Lock()
 	core.EngineStageCatalogChangesLocked(e, stage, changes)
 	e.Mu.Unlock()

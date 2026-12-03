@@ -415,10 +415,10 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 			Frontier:            frontier,
 			Fills:               fills,
 		}
-		if stage.AlterRowSources == nil {
-			stage.AlterRowSources = make(map[ids.ObjectAddress]*catalog.Relation)
+		if stage.Alter.RowSources == nil {
+			stage.Alter.RowSources = make(map[ids.ObjectAddress]*catalog.Relation)
 		}
-		stage.AlterRowSources[old.Address()] = old
+		stage.Alter.RowSources[old.Address()] = old
 	}
 	if !rewrite && len(stage.IndexesOrZero().Layouts) != 0 {
 		evaluation := exec.Context{

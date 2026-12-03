@@ -26,7 +26,7 @@ func (s *CatalogStage) sepgsqlView() (access.View, error) {
 		scope.Op == nil ||
 		scope.Finished ||
 		scope.Engine() != s.Owner ||
-		s.AuthSession != scope.Op.Session ||
+		s.Authorization.Session != scope.Op.Session ||
 		ActiveScopeOfLease(scope.Op.Lease) != scope ||
 		auth.CatalogOwner != s.Base.CatalogOwner() ||
 		auth.Catalog.Domain() != s.Base.Domain() ||
@@ -189,7 +189,7 @@ func (s *CatalogStage) sepgsqlCreate(d catalog.Descriptor) error {
 	auditName := catalog.SepgsqlObjectKey(auth.Catalog, d, 0)
 	if ns, ok := d.(*catalog.Namespace); ok && ns.Temporary.ID() != 0 && !ns.Temporary.IsDetached() &&
 		ns.Temporary.Private() == nil && ns.Temporary.Domain() == s.Base.Domain() &&
-		s.AuthSession != nil && ns.Temporary == s.AuthSession.SessionToken {
+		s.Authorization.Session != nil && ns.Temporary == s.Authorization.Session.SessionToken {
 		name = "pg_temp"
 		if ns.TemporaryToast {
 			name = "pg_toast_temp"

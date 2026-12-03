@@ -26,7 +26,7 @@ func (e *Engine) definitionCreationNamespaceLocked(auth *AuthorizationView, stag
 	// invocation under a potentially later subject or map iteration order.
 	if len(changes.SecurityLabels.Current) != 0 {
 		database := e.Catalog.Owner.DatabaseAddress()
-		if stage.DatabaseAuthority != auth.Catalog.Get(database) || stage.DatabasePredecessor != changes.Originals[database] {
+		if stage.Database.Authority != auth.Catalog.Get(database) || stage.Database.Predecessor != changes.Originals[database] {
 			return ids.ObjectRef{}, catalog.Conflict{}
 		}
 	}

@@ -32,7 +32,7 @@ func acquireRoutineRetirementRoots(s *core.StatementScope, stage *core.CatalogSt
 	if auth.Catalog.Epoch() != stage.Base.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if auth.Revision != stage.AuthRevision || auth.RoleRecord.Revision != stage.RoleRevision {
+	if auth.Revision != stage.Authorization.Revision || auth.RoleRecord.Revision != stage.Authorization.RoleRevision {
 		return catalog.Conflict{}
 	}
 	for _, address := range addresses {

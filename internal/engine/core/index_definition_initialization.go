@@ -30,7 +30,7 @@ func (h DDLHost) PreflightIndexDefinitionRelock(
 	}
 	stage := h.CatalogStage
 	if h.Op == nil || parent == nil || evaluation == nil || stage == nil || stage.Owner != h.E || stage.Lifecycle != CatalogOpen ||
-		stage.statement == nil || stage.statement != auth.Statement || stage.AuthSession != h.Op.Session ||
+		stage.statement == nil || stage.statement != auth.Statement || stage.Authorization.Session != h.Op.Session ||
 		stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -67,7 +67,7 @@ func (h DDLHost) PreflightIndexDefinitionRelock(
 	if admissionErr != nil {
 		return nil, admissionErr
 	}
-	if scope.Active() != nil || stage.statement != scope || scope.Op != h.Op || stage.AuthSession != h.Op.Session ||
+	if scope.Active() != nil || stage.statement != scope || scope.Op != h.Op || stage.Authorization.Session != h.Op.Session ||
 		ActiveScopeOfLease(h.Op.Lease) != scope || h.Op.EffectiveSettings() != store ||
 		stage.Lifecycle != CatalogOpen || stage.Base != base {
 		return nil, ids.ErrCatalogReplaced

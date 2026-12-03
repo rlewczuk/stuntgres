@@ -30,16 +30,16 @@ func (s *CatalogStage) Replacement(address ids.ObjectAddress) catalog.Descriptor
 
 // Indexes returns the indexes slot, allocating it on first use.
 func (s *CatalogStage) Indexes() *index.Stage {
-	if s.indexesSlot == nil {
-		s.indexesSlot = new(index.Stage)
+	if s.Slots.indexes == nil {
+		s.Slots.indexes = new(index.Stage)
 	}
-	return s.indexesSlot
+	return s.Slots.indexes
 }
 
 // IndexesOrZero reads the indexes slot; a nil slot reads as zero.
 func (s *CatalogStage) IndexesOrZero() index.Stage {
-	if s.indexesSlot == nil {
+	if s.Slots.indexes == nil {
 		return index.Stage{}
 	}
-	return *s.indexesSlot
+	return *s.Slots.indexes
 }

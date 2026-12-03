@@ -37,7 +37,7 @@ func ownershipCleanupStage(t *testing.T) (*core.Engine, *core.CatalogStage, *cat
 	}
 	ownershipUnitPublish(t, e, setup)
 	stage := e.BeginCatalogStage(e.CatalogRead())
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	cleanup, err := role.PrepareOwnedCleanup(context.Background(), stage, e.RoleStore.PublishedRead(&e.Catalog.Owner, stage.Base), e.RoleStore.Published, map[authorization.PrincipalRef]bool{source: true}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -123,9 +123,9 @@ func TestRoleOwnershipPublicationFences(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "session":
-				stage.AuthSession.Mu.Lock()
-				stage.AuthSession.Authorization.Revision++
-				stage.AuthSession.Mu.Unlock()
+				stage.Authorization.Session.Mu.Lock()
+				stage.Authorization.Session.Authorization.Revision++
+				stage.Authorization.Session.Mu.Unlock()
 			case "namespace-headroom":
 				next := catalog.CloneState(e.Catalog.State)
 				next.SetNamespaceGeneration(^uint64(0))

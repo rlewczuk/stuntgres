@@ -167,7 +167,9 @@ func admitDefinitionMutation(
 	if auth.Catalog.Domain() != stage.Base.Domain() || auth.Catalog.Epoch() != stage.Base.Epoch() {
 		return stage, ids.ErrCatalogReplaced
 	}
-	if auth.Catalog.State() == stage.Base.State() && auth.Revision == stage.AuthRevision && auth.RoleRecord.Revision == stage.RoleRevision {
+	if auth.Catalog.State() == stage.Base.State() &&
+		auth.Revision == stage.Authorization.Revision &&
+		auth.RoleRecord.Revision == stage.Authorization.RoleRevision {
 		return stage, nil
 	}
 	if stage.RoutineSettingNormalized {

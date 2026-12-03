@@ -155,7 +155,7 @@ func TestRoleOwnershipTransactionalRoleOverlay(t *testing.T) {
 	}
 	exhausted := *auth.RoleRecord
 	exhausted.Revision = ^uint64(0)
-	second.RoleRevision = exhausted.Revision
+	second.Authorization.RoleRevision = exhausted.Revision
 	if err := core.StageValidateRoleCandidate(second, &exhausted); err == nil {
 		t.Fatal("revision exhaustion accepted")
 	}

@@ -225,11 +225,11 @@ func (s *StatementScope) postgresFDWImportCapability(authority *postgresFDWImpor
 
 func (s *StatementScope) currentPostgresFDWImportLocked(auth AuthorizationView, authority *postgresFDWImportAuthority) error {
 	stage, plan := authority.stage, authority.plan
-	if stage == nil || plan == nil || stage.Owner != s.Engine() || stage.AuthSession != s.Op.Session ||
+	if stage == nil || plan == nil || stage.Owner != s.Engine() || stage.Authorization.Session != s.Op.Session ||
 		stage.statement != s || stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if stage.AuthRevision != auth.Revision || stage.RoleRevision != auth.RoleRecord.Revision ||
+	if stage.Authorization.Revision != auth.Revision || stage.Authorization.RoleRevision != auth.RoleRecord.Revision ||
 		plan.Role != auth.State.CurrentUser || !stage.DomainBasesCurrent(auth.Catalog.State(), stage.DomainBases, false) {
 		return catalog.Conflict{}
 	}

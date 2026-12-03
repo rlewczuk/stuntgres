@@ -70,7 +70,7 @@ func TestTypeLifecycleDatabaseMaintenanceAuthority(t *testing.T) {
 				}
 				stage := domainUnitStage(t, e, op, q)
 				defer e.DiscardCatalogStage(stage)
-				if stage.DatabasePredecessor != oldDatabase || stage.DatabaseAuthority != oldDatabase {
+				if stage.Database.Predecessor != oldDatabase || stage.Database.Authority != oldDatabase {
 					t.Fatal("identity stage did not capture genuine database authority")
 				}
 				prepared, err := e.ValidateCatalogStage(context.Background(), stage)

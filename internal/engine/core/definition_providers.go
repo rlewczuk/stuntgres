@@ -22,7 +22,7 @@ func (s *StatementScope) AcquireDefinitionProviders(stage *CatalogStage) error {
 	if err := s.acquireForeignKeyDefinitionProviders(stage); err != nil {
 		return err
 	}
-	requests, retained, err := stage.TableSlot.DefinitionProviders(stage.Base, stage, stage.Descriptors(), stage.Owner.Catalog.Domain)
+	requests, retained, err := stage.Slots.Table.DefinitionProviders(stage.Base, stage, stage.Descriptors(), stage.Owner.Catalog.Domain)
 	if err != nil {
 		return err
 	}
@@ -182,7 +182,7 @@ func (s *StatementScope) AcquireRoutineDefinitionProviders(stage *CatalogStage) 
 			err = catalog.Conflict{}
 		}
 	}
-	if err == nil && (auth.Revision != stage.AuthRevision || auth.RoleRecord.Revision != stage.RoleRevision) {
+	if err == nil && (auth.Revision != stage.Authorization.Revision || auth.RoleRecord.Revision != stage.Authorization.RoleRevision) {
 		err = catalog.Conflict{}
 	}
 	e.Mu.Unlock()

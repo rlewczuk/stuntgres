@@ -164,8 +164,8 @@ func TestMaterializedRefreshPublicationFences(t *testing.T) {
 			case "role", "authorization":
 				op, done := enginetest.RoleOperation(t, e, "postgres")
 				defer done()
-				stage.AuthSession = op.Session
-				stage.AuthRevision, stage.RoleRevision = op.Session.Authorization.Revision, e.RoleStore.Published.Revision
+				stage.Authorization.Session = op.Session
+				stage.Authorization.Revision, stage.Authorization.RoleRevision = op.Session.Authorization.Revision, e.RoleStore.Published.Revision
 				if phase == "role" {
 					e.RoleStore.Published.Revision++
 				} else {

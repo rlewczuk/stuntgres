@@ -35,7 +35,7 @@ func TestDropOwnedDefaultCanonicalCleanup(t *testing.T) {
 	oldACL := append([]authorization.ACLEntry(nil), before.DefaultACL(baseline).ACL.Entries...)
 	stage := f.e.BeginCatalogStage(f.e.CatalogRead())
 	defer f.e.DiscardCatalogStage(stage)
-	stage.RoleRevision = f.e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = f.e.RoleStore.Published.Revision
 	// Namespace AUTO tombstones precede cleanup and must not be resurrected.
 	stage.RemoveSchemaDefaults(f.schema)
 	cleanup, err := role.PrepareOwnedCleanup(context.Background(), stage, f.e.RoleStore.PublishedRead(&f.e.Catalog.Owner, stage.Base), f.e.RoleStore.Published, map[authorization.PrincipalRef]bool{f.owner: true}, nil)

@@ -105,7 +105,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 				defer e.DiscardCatalogStage(stage)
 				read := e.StageRead(stage)
 				namespace := read.MustNamespace(d.Namespace())
-				if scope.Catalog == nil || scope.Catalog.Descriptors[d.Namespace()] != namespace || namespace.Temporary != s.SessionToken || namespace.TemporaryToast || d.Persistence != "temporary" || d.OnCommit != action.value || stage.AuthSession != s || stage.Base.Get(namespace.Address()) != namespace {
+				if scope.Catalog == nil || scope.Catalog.Descriptors[d.Namespace()] != namespace || namespace.Temporary != s.SessionToken || namespace.TemporaryToast || d.Persistence != "temporary" || d.OnCommit != action.value || stage.Authorization.Session != s || stage.Base.Get(namespace.Address()) != namespace {
 					t.Fatal("destination did not retain its coherent private namespace/authority", d, namespace)
 				}
 				if len(d.Columns) != 1 || d.Columns[0].Usage != enginetest.Usage(e, sqltype.Int4) || d.Columns[0].OriginTable != uint32(d.Address().ObjectID) || d.Columns[0].OriginAttribute != 1 {
@@ -128,10 +128,10 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 					if err := e.StageQueryTableRows(op.Context(), stage, d, rows, scope.TxRef); err != nil {
 						t.Fatal(err)
 					}
-					if stage.InitialTx != scope.TxRef || stage.InitialTx == (ids.TxRef{}) {
-						t.Fatal("demanded producer lost its real owner", stage.InitialTx)
+					if stage.Initial.Tx != scope.TxRef || stage.Initial.Tx == (ids.TxRef{}) {
+						t.Fatal("demanded producer lost its real owner", stage.Initial.Tx)
 					}
-				} else if stage.InitialTx != (ids.TxRef{}) || core.StageInitialTables(stage) != nil {
+				} else if stage.Initial.Tx != (ids.TxRef{}) || core.StageInitialTables(stage) != nil {
 					t.Fatal("NO DATA demanded a producer")
 				}
 				if demand == "data" && &core.StageInitialTables(stage)[d.Address()].Versions[0].Values[0] != &rows[0][0] {

@@ -150,7 +150,7 @@ func TestTypedPublicationFinalAuthorizationFence(t *testing.T) {
 			}
 			stage := typedRenameStage(t, e, source, table)
 			defer e.DiscardCatalogStage(stage)
-			stage.AuthSession, stage.AuthRevision, stage.RoleRevision = op.Session, auth.Revision, auth.RoleRecord.Revision
+			stage.Authorization.Session, stage.Authorization.Revision, stage.Authorization.RoleRevision = op.Session, auth.Revision, auth.RoleRecord.Revision
 			prepared, err := e.ValidateCatalogStage(context.Background(), stage)
 			if err != nil {
 				t.Fatal(err)

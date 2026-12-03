@@ -202,7 +202,7 @@ func TestDropOwnedTypeACLAndCancellation(t *testing.T) {
 	base = e.CatalogRead()
 	roles := e.RoleStore.Published
 	stage := e.BeginCatalogStage(base)
-	stage.RoleRevision = roles.Revision
+	stage.Authorization.RoleRevision = roles.Revision
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := role.PrepareOwnedCleanup(ctx, stage, e.RoleStore.Read(&e.Catalog.Owner, base, roles), roles, map[authorization.PrincipalRef]bool{source: true}, nil); !errors.Is(err, context.Canceled) {
@@ -212,7 +212,7 @@ func TestDropOwnedTypeACLAndCancellation(t *testing.T) {
 		t.Fatal("canceled cleanup mutated state")
 	}
 	stage = e.BeginCatalogStage(base)
-	stage.RoleRevision = roles.Revision
+	stage.Authorization.RoleRevision = roles.Revision
 	cleanup, err := role.PrepareOwnedCleanup(context.Background(), stage, e.RoleStore.Read(&e.Catalog.Owner, base, roles), roles, map[authorization.PrincipalRef]bool{source: true}, nil)
 	if err != nil {
 		t.Fatal(err)

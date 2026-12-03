@@ -29,7 +29,7 @@ func (s *StatementScope) stagedDictionaryInitLocked(
 		stage.Lifecycle != CatalogOpen ||
 		stage.Invalid != nil ||
 		stage.statement != s ||
-		stage.AuthSession != s.Op.Session ||
+		stage.Authorization.Session != s.Op.Session ||
 		ActiveScopeOfLease(s.Op.Lease) != s ||
 		d == nil ||
 		t == nil ||
@@ -181,9 +181,9 @@ func (s *StatementScope) InitializeStagedDictionary(stage *CatalogStage, d *cata
 	if err = s.validateSepgsqlObservations(e.Catalog.State); err != nil {
 		return err
 	}
-	if e.Sepgsql != nil && !stage.dictionaryInitializationOwned {
-		stage.dictionaryInitializationMark = mark
-		stage.dictionaryInitializationOwned = true
+	if e.Sepgsql != nil && !stage.dictionaryInitialization.owned {
+		stage.dictionaryInitialization.mark = mark
+		stage.dictionaryInitialization.owned = true
 	}
 	return nil
 }

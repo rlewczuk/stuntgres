@@ -42,7 +42,7 @@ func TestOwnedCleanupRawPrefix(t *testing.T) {
 	retained := base.State()
 	stage := e.BeginCatalogStage(base)
 	defer e.DiscardCatalogStage(stage)
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	// Genuine earlier private history is the initial input, not Base alone.
 	privateACL := authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{objectACLUnitEntry(owner, source, authorization.SelectPrivilege, 0)}}
 	stage.RecordInitialPrivilege(survivor.Address(), 'i', privateACL)
@@ -148,7 +148,7 @@ func ownedCleanupRawNamespace(t *testing.T) {
 	}
 	stage := e.BeginCatalogStage(base)
 	defer e.DiscardCatalogStage(stage)
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	e.Mu.Lock()
 	err := stage.SelectDropRoot(stage.BaseRef(namespace), true)
 	e.Mu.Unlock()
@@ -214,7 +214,7 @@ func ownedCleanupRawSubID(t *testing.T) {
 	}
 	stage := e.BeginCatalogStage(base)
 	defer e.DiscardCatalogStage(stage)
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	cleanup, err := role.PrepareOwnedCleanup(context.Background(), stage, e.RoleStore.PublishedRead(&e.Catalog.Owner, base), e.RoleStore.Published, map[authorization.PrincipalRef]bool{source: true}, raw)
 	if err != nil {
 		t.Fatal(err)

@@ -118,8 +118,12 @@ func CreateTableAndUnlock(
 			// The validated stage no longer mutates these observations. Retain
 			// them through Finish without copying them into the outer transaction.
 			scope.CatalogAuthority = &session.CatalogAuthority{
-				Session: stage.AuthSession, Authorization: stage.AuthRevision,
-				Roles: stage.RoleRevision, Observations: stage.DomainBases, DatabaseAuthority: stage.DatabaseAuthority, DatabasePredecessor: stage.DatabasePredecessor,
+				Session:             stage.Authorization.Session,
+				Authorization:       stage.Authorization.Revision,
+				Roles:               stage.Authorization.RoleRevision,
+				Observations:        stage.DomainBases,
+				DatabaseAuthority:   stage.Database.Authority,
+				DatabasePredecessor: stage.Database.Predecessor,
 			}
 		}
 		if err := e.StageCatalogOverlay(scope, stage, changes); err != nil {

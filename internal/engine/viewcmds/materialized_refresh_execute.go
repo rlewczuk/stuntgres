@@ -275,14 +275,14 @@ func stageMaterializedRows(
 		s.Indexes().Sets = make(map[ids.ObjectAddress]int)
 	}
 	s.Indexes().Sets[d.Address()] = s.MaterializedOrZero().Replacement.IndexCount
-	s.InitialTx = tx
+	s.Initial.Tx = tx
 	return nil
 }
 
 // materializedStage returns the materialized slot, allocating it on first use.
 func materializedStage(s *core.CatalogStage) *view.MaterializedStage {
-	if s.MaterializedSlot == nil {
-		s.MaterializedSlot = new(view.MaterializedStage)
+	if s.Slots.Materialized == nil {
+		s.Slots.Materialized = new(view.MaterializedStage)
 	}
-	return s.MaterializedSlot
+	return s.Slots.Materialized
 }

@@ -35,7 +35,12 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 	e.Mu.Lock()
 	stage := h.CatalogStage
 	var err error
-	if stage == nil || stage.Owner != e || stage.Lifecycle != CatalogOpen || stage.Invalid != nil || stage.statement != s || stage.AuthSession != h.Op.Session {
+	if stage == nil ||
+		stage.Owner != e ||
+		stage.Lifecycle != CatalogOpen ||
+		stage.Invalid != nil ||
+		stage.statement != s ||
+		stage.Authorization.Session != h.Op.Session {
 		err = invalid()
 	}
 	if err == nil {
@@ -76,9 +81,9 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 		target, transition, err = s.sepgsqlBodyDecision(auth, helper, false, nil)
 	}
 	e.Mu.Unlock()
-	if err == nil && !stage.dictionaryInitializationOwned {
-		stage.dictionaryInitializationMark = mark
-		stage.dictionaryInitializationOwned = true
+	if err == nil && !stage.dictionaryInitialization.owned {
+		stage.dictionaryInitialization.mark = mark
+		stage.dictionaryInitialization.owned = true
 	}
 	if err != nil {
 		s.RestoreSepgsqlObservations(mark)
@@ -100,7 +105,7 @@ func (h DDLHost) AbortDictionaryInitialization(mark access.SepgsqlObservationMar
 		scope.Engine() != h.E ||
 		h.CatalogStage == nil ||
 		h.CatalogStage.statement != scope ||
-		h.CatalogStage.AuthSession != h.Op.Session {
+		h.CatalogStage.Authorization.Session != h.Op.Session {
 		panic("stuntgres: foreign dictionary initialization cleanup")
 	}
 	scope.RestoreSepgsqlObservations(mark)

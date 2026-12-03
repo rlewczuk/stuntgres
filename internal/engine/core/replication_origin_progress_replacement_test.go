@@ -30,7 +30,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		e, peer, owner := originReplacementOwnerFixture()
 		address := ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: 1}
 		d := &catalog.ReplicationOrigin{ObjectAddress: address, ObjectRevision: 1, ObjectName: "pg_pending"}
-		stage := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
+		stage := &CatalogStage{Owner: e, replication: replicationStage{origins: []ids.OID{1}}}
 		e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: owner.Ref, Address: address, Stage: stage, SubscriptionDatabase: peer.DatabaseAddress()}
 		e.Cluster.origins.progress[1] = position
 		check := func(active bool) {

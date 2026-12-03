@@ -89,7 +89,7 @@ func (e *Engine) FinishAlterValidation(scope *StatementScope, phase AlterMetadat
 			return catalog.Conflict{}
 		}
 		if descriptor != nil {
-			stage.alterFinal = append(stage.alterFinal, descriptor)
+			stage.Alter.final = append(stage.Alter.final, descriptor)
 			stage.definitionSources = append(stage.definitionSources, descriptor)
 		}
 	}

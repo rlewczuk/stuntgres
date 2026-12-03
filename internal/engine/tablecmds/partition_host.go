@@ -73,7 +73,7 @@ func (b PartitionBoundBinder) BindBound(datum parser.PartitionDatum, key catalog
 	if auth.Catalog.Epoch() != p.Auth.Catalog.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if auth.Revision != p.Stage.AuthRevision || auth.RoleRecord.Revision != p.Stage.RoleRevision {
+	if auth.Revision != p.Stage.Authorization.Revision || auth.RoleRecord.Revision != p.Stage.Authorization.RoleRevision {
 		return nil, fmt.Errorf("stuntgres: authorization changed before publication")
 	}
 	binder := core.NewExpressionBinder(scope.Op.Context(), e, scope.Input, scope.Op, nil)

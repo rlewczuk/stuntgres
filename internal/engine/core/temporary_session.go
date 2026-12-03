@@ -169,7 +169,7 @@ func (e *Engine) temporaryNamespaceStagedLocked(auth AuthorizationView, c *sessi
 	if stage != nil {
 		target = c.Clone()
 		capture := session.JournalCapture{Journal: target, Candidate: &stage.Candidate, Committed: e.Catalog.State, Current: auth.Catalog.State()}
-		if err := capture.ObserveDatabase(e.Catalog.Owner.DatabaseAddress(), stage.DatabaseAuthority, stage.DatabasePredecessor); err != nil {
+		if err := capture.ObserveDatabase(e.Catalog.Owner.DatabaseAddress(), stage.Database.Authority, stage.Database.Predecessor); err != nil {
 			return ids.ObjectRef{}, err
 		}
 		if err := capture.ObserveCandidate(); err != nil {

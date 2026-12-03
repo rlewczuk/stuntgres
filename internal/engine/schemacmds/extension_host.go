@@ -16,7 +16,7 @@ import (
 
 // extensionHost is the engine side of the extension handlers and their
 // staging: the engine, the statement's operation and captured authorization
-// view and statement-owned catalog stage. ExtensionSlot retains the host's
+// view and statement-owned catalog stage. Slots.Extension retains the host's
 // captured namespace and incumbent-prerequisite observations for publication.
 // Every method runs with Engine.Mu held; the wrapped CatalogStage retains its
 // lifecycle checks for writes.
@@ -60,12 +60,12 @@ func stageOf(s extension.Stage) (*core.CatalogStage, error) {
 // extensionNamespacesOf returns the captured schemas, including committed
 // absence for a transaction-private schema. A foreign stage has no host inputs.
 func extensionNamespacesOf(stage *core.CatalogStage) []extensionNamespace {
-	if stage.ExtensionSlot == nil {
+	if stage.Slots.Extension == nil {
 		return nil
 	}
-	h, ok := stage.ExtensionSlot.(*extensionHost)
+	h, ok := stage.Slots.Extension.(*extensionHost)
 	if !ok {
-		panic(fmt.Sprintf("stuntgres: unexpected extension slot %T", stage.ExtensionSlot))
+		panic(fmt.Sprintf("stuntgres: unexpected extension slot %T", stage.Slots.Extension))
 	}
 	return h.namespaces
 }
@@ -101,7 +101,7 @@ func (h *extensionHost) BeginStage(namespace ids.ObjectAddress) extension.Stage 
 	stage := h.Engine.BeginCatalogStage(h.Auth.Catalog)
 	stage.AuthorizeLocked(h.Auth, h.Op.Session)
 	h.Stage = stage
-	stage.ExtensionSlot = h
+	stage.Slots.Extension = h
 	h.ObserveNamespace(namespace)
 	return h
 }

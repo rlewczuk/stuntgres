@@ -239,7 +239,7 @@ func captureColumnShapeStorageLocked(in stagePrivateColumnShapeMetadataInput, e 
 func (scope *StatementScope) projectCatalogOverlayShapes(stage *CatalogStage, changes *session.Journal) error {
 	for address, rowShape := range stage.RowShapes {
 		old, oldOK := stage.Base.Relation(address)
-		if source := stage.AlterRowSources[address]; source != nil {
+		if source := stage.Alter.RowSources[address]; source != nil {
 			old, oldOK = source, true
 		}
 		next, nextOK := stage.Get(address).(*catalog.Relation)

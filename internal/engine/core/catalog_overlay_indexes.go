@@ -25,7 +25,7 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 	for i := range captures {
 		capture := &captures[i]
 		idx, parent := capture.Index, capture.Parent
-		if stage.deferredAlterRows[parent.Address()] {
+		if stage.Alter.deferredRows[parent.Address()] {
 			continue
 		}
 		if capture.PresentationSource != nil {
@@ -74,7 +74,7 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 			}
 		}
 		writes, deletes := scope.ColumnProjectionRoots(parent.Address())
-		if stage.initialTables[parent.Address()] != nil {
+		if stage.Initial.tables[parent.Address()] != nil {
 			writes = scope.Stage.Rows[parent.Address()]
 		}
 		visible, err := index.BuildVisibleStore(scope.Op.Context(), &capture.Store, writes, deletes)
@@ -145,7 +145,7 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 			return err
 		}
 		if changed {
-			if stage.initialTables[parent.Address()] != nil {
+			if stage.Initial.tables[parent.Address()] != nil {
 				// These rows were produced by this CREATE statement, not an
 				// earlier transaction prefix owned by the projection helper.
 				scope.Stage.Rows[parent.Address()] = updated

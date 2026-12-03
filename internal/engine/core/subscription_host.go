@@ -32,7 +32,7 @@ func (h DDLHost) InitializeSubscriptionStatistics(d *catalog.Subscription) {
 	}
 	key := statistics.Key{Object: h.E.Catalog.Domain.Ref(h.StageRead().Epoch(), d.Address()), Category: statistics.Subscription}
 	h.E.Statistics.EnsureSubscription(key)
-	h.CatalogStage.subscriptionStats = append(h.CatalogStage.subscriptionStats, key)
+	h.CatalogStage.replication.subscriptionStats = append(h.CatalogStage.replication.subscriptionStats, key)
 }
 
 // Portable replay creates registrations; replacement remints both the catalog

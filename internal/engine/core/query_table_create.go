@@ -203,7 +203,7 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 		stage.Lifecycle != CatalogOpen ||
 		stage.Get(d.Address()) != d ||
 		stage.Base.Get(d.Address()) != nil ||
-		stage.initialTables != nil {
+		stage.Initial.tables != nil {
 		return errors.New("stuntgres: invalid initial table stage")
 	}
 	if stage.Base.Epoch() != e.Catalog.State.Epoch() {
@@ -212,7 +212,7 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 	// A demanded producer can enroll reads even when every row is filtered out.
 	// NO DATA and existing-target skips never attach a producer transaction.
 	if len(rows) == 0 {
-		stage.InitialTx = ref
+		stage.Initial.Tx = ref
 		return nil
 	}
 	for _, row := range rows {
@@ -236,9 +236,9 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 	for i := range versions {
 		versions[i].InsertFullXID = e.Visibility.FullXIDLocked(ref)
 	}
-	stage.initialTables = map[ids.ObjectAddress]*storage.Relation{d.Address(): {Versions: versions}}
-	stage.logicalChanges = e.captureLogicalInitialRowsLocked(stage.StageRead(), d, versions, ref)
-	stage.InitialTx = ref
+	stage.Initial.tables = map[ids.ObjectAddress]*storage.Relation{d.Address(): {Versions: versions}}
+	stage.Initial.logicalChanges = e.captureLogicalInitialRowsLocked(stage.StageRead(), d, versions, ref)
+	stage.Initial.Tx = ref
 	return nil
 }
 

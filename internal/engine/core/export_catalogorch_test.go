@@ -17,9 +17,9 @@ type CatalogRoleReadFence = catalogRoleReadFence
 // FenceCatalogRoleRead is fenceCatalogRoleRead.
 const FenceCatalogRoleRead = fenceCatalogRoleRead
 
-// SetStageInitialTables sets x.initialTables.
+// SetStageInitialTables sets x.Initial.tables.
 func SetStageInitialTables(x *CatalogStage, v map[ids.ObjectAddress]*storage.Relation) {
-	x.initialTables = v
+	x.Initial.tables = v
 }
 
 // SetStageTerminalCleanup sets x.Drop.terminalCleanup.
@@ -56,9 +56,9 @@ func EnginePrepareCatalogOverlayIndexes(x *Engine, scope *StatementScope, stage 
 // CatalogRoleReadFenceRoles returns x.roles.
 func CatalogRoleReadFenceRoles(x *catalogRoleReadFence) *access.RoleRecord { return x.roles }
 
-// StageInitialTables returns x.initialTables.
+// StageInitialTables returns x.Initial.tables.
 func StageInitialTables(x *CatalogStage) map[ids.ObjectAddress]*storage.Relation {
-	return x.initialTables
+	return x.Initial.tables
 }
 
 // ValidatePublishedCatalog runs the pre-publication checks of next, the stage

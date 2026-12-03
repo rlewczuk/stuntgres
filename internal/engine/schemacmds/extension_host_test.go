@@ -63,7 +63,7 @@ func TestExtensionHostBeginStageHandsBackRootStage(t *testing.T) {
 	}
 	defer e.DiscardCatalogStage(stage)
 	namespaces := schemacmds.ExtensionNamespacesOf(stage)
-	if stage.Base.State() != auth.Catalog.State() || len(namespaces) != 1 || namespaces[0].Address != namespace || namespaces[0].Predecessor != auth.Catalog.Get(namespace) || stage.AuthSession != op.Session || stage.RoleRevision != auth.RoleRecord.Revision {
+	if stage.Base.State() != auth.Catalog.State() || len(namespaces) != 1 || namespaces[0].Address != namespace || namespaces[0].Predecessor != auth.Catalog.Get(namespace) || stage.Authorization.Session != op.Session || stage.Authorization.RoleRevision != auth.RoleRecord.Revision {
 		t.Fatal("begun stage does not carry the statement's catalog, authority and namespace")
 	}
 }

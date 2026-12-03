@@ -61,6 +61,6 @@ func (c *logicalRewriteCapture) CaptureRewriteRow(d *catalog.Relation, row stora
 		Rewrite:  true,
 	})
 	s.appendLogicalEventLocked(logical.RowEvent, change)
-	c.stage.logicalChanges = append(c.stage.logicalChanges, *change)
+	c.stage.Initial.logicalChanges = append(c.stage.Initial.logicalChanges, *change)
 	return nil
 }

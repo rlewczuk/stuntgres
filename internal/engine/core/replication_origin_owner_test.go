@@ -49,10 +49,10 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	owner.Ref = domain.Tx(domain.Session(1), 1, 1, owner, 1)
 	address := ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: 1}
 	d := &catalog.ReplicationOrigin{ObjectAddress: address, ObjectRevision: 1, ObjectName: "owner"}
-	stage := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
+	stage := &CatalogStage{Owner: e, replication: replicationStage{origins: []ids.OID{1}}}
 	e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: owner.Ref, Address: address, Stage: stage}
 	e.Cluster.transferReplicationOriginsLocked(stage, owner.Ref)
-	if stage.replicationOrigins != nil || e.Cluster.origins.reservations[1].Stage != nil {
+	if stage.replication.origins != nil || e.Cluster.origins.reservations[1].Stage != nil {
 		t.Fatal("stage did not transfer")
 	}
 	journal := session.NewJournal()
@@ -97,8 +97,8 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 		t.Fatal("unreachable registration retained")
 	}
 	// Stale stage cleanup cannot remove a newer entry reusing its ID.
-	stage.replicationOrigins = []ids.OID{1}
-	fresh := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
+	stage.replication.origins = []ids.OID{1}
+	fresh := &CatalogStage{Owner: e, replication: replicationStage{origins: []ids.OID{1}}}
 	nextRef := domain.Tx(domain.Session(2), 1, 1, nil, 2)
 	e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: nextRef, Address: address, Stage: fresh}
 	e.Cluster.releaseStageReplicationOriginsLocked(stage)

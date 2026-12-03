@@ -216,8 +216,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 		}
 		notificationActions, notificationEvents = actions, events
 	}
-	if len(s.logicalChanges) != 0 {
-		logicalChanges = append(logicalChanges[:len(logicalChanges):len(logicalChanges)], s.logicalChanges...)
+	if len(s.Initial.logicalChanges) != 0 {
+		logicalChanges = append(logicalChanges[:len(logicalChanges):len(logicalChanges)], s.Initial.logicalChanges...)
 	}
 	var postgresCleanup []remote.PostgresCleanup
 	for {
@@ -327,8 +327,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			err = catalog.Conflict{}
 		}
 		if err == nil &&
-			s.DatabasePredecessor != nil &&
-			!catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.DatabasePredecessor) {
+			s.Database.Predecessor != nil &&
+			!catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.Database.Predecessor) {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil {
@@ -353,23 +353,23 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 				}
 			}
 		}
-		if err == nil && s.AuthSession != nil {
+		if err == nil && s.Authorization.Session != nil {
 			// SQL stages use the operation's session, already locked above.
-			if op == nil || s.AuthSession != op.Session {
-				s.AuthSession.Mu.Lock()
+			if op == nil || s.Authorization.Session != op.Session {
+				s.Authorization.Session.Mu.Lock()
 			}
-			auth := s.AuthSession.Authorization
-			valid := auth != nil && auth.Revision == s.AuthRevision && e.RoleStore.Published.Revision == s.RoleRevision
-			if op == nil || s.AuthSession != op.Session {
-				s.AuthSession.Mu.Unlock()
+			auth := s.Authorization.Session.Authorization
+			valid := auth != nil && auth.Revision == s.Authorization.Revision && e.RoleStore.Published.Revision == s.Authorization.RoleRevision
+			if op == nil || s.Authorization.Session != op.Session {
+				s.Authorization.Session.Mu.Unlock()
 			}
 			if !valid {
 				err = fmt.Errorf("stuntgres: authorization changed before publication")
 			}
 		}
-		if err == nil && s.MaterializedOrZero().Replacement != nil && s.AuthSession != nil {
-			if op == nil || s.AuthSession != op.Session {
-				s.AuthSession.Mu.Lock()
+		if err == nil && s.MaterializedOrZero().Replacement != nil && s.Authorization.Session != nil {
+			if op == nil || s.Authorization.Session != op.Session {
+				s.Authorization.Session.Mu.Lock()
 			}
 			auth := e.AuthorityView(
 				access.View{
@@ -378,7 +378,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 					RoleRecord:    e.RoleStore.Published,
 					Catalog:       e.Catalog.Current(),
 					Roles:         e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()),
-					State:         s.AuthSession.Authorization.State,
+					State:         s.Authorization.Session.Authorization.State,
 				},
 			)
 			err = auth.Check(
@@ -387,8 +387,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 					Privileges: authorization.MaintainPrivilege,
 				},
 			)
-			if op == nil || s.AuthSession != op.Session {
-				s.AuthSession.Mu.Unlock()
+			if op == nil || s.Authorization.Session != op.Session {
+				s.Authorization.Session.Mu.Unlock()
 			}
 		}
 		if err == nil {
@@ -402,13 +402,13 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 				err = next.AdvanceNamespaceGeneration()
 			}
 		}
-		if err == nil && (len(s.initialTables) != 0 || s.MaterializedOrZero().Replacement != nil) && e.Visibility.CommitSeq() == ids.CommitSeq(math.MaxUint64) {
+		if err == nil && (len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil) && e.Visibility.CommitSeq() == ids.CommitSeq(math.MaxUint64) {
 			err = fmt.Errorf("stuntgres: commit sequence exhausted")
 		}
-		if err == nil && s.InitialTx != (ids.TxRef{}) {
-			err = e.Visibility.SerializablePrecommitLocked(s.InitialTx)
+		if err == nil && s.Initial.Tx != (ids.TxRef{}) {
+			err = e.Visibility.SerializablePrecommitLocked(s.Initial.Tx)
 		}
-		commitRef := s.InitialTx
+		commitRef := s.Initial.Tx
 		if scope != nil {
 			commitRef = scope.TxRef
 		}
@@ -439,9 +439,9 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			// Staged replacements may advance revisions without reserving from
 			// the allocator. Commit its frontier with the successful publication.
 			nextRevision := catalog.RevisionFrontier(e.Catalog.NextRevision(), s.Descriptors())
-			if len(s.initialTables) != 0 || s.MaterializedOrZero().Replacement != nil {
+			if len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil {
 				frontier, fullXID := e.Visibility.CommitSeq()+1, e.Visibility.FullXIDLocked(commitRef)
-				for _, initial := range s.initialTables {
+				for _, initial := range s.Initial.tables {
 					initial.StampPublishedBirth(frontier, fullXID)
 					initial.Generation = 1
 					e.Visibility.InitializeMaintenanceLocked(initial)
@@ -478,8 +478,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 					e.Visibility.InitializeMaintenanceLocked(relations[address])
 				}
 			}
-			if s.InitialTx != (ids.TxRef{}) {
-				e.Visibility.SerializableCommittedLocked(s.InitialTx, e.Visibility.CommitSeq())
+			if s.Initial.Tx != (ids.TxRef{}) {
+				e.Visibility.SerializableCommittedLocked(s.Initial.Tx, e.Visibility.CommitSeq())
 			}
 			var locked *session.Session
 			if op != nil {
@@ -542,7 +542,7 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 				e.retireConcurrentDropSnapshotLocked(scope)
 			}
 			s.Lifecycle = catalogPublished
-			s.dictionaryInitializationOwned = false
+			s.dictionaryInitialization.owned = false
 		}
 		if op != nil {
 			op.Session.Mu.Unlock()
@@ -694,7 +694,7 @@ func (e *Engine) capturePublishInputsLocked(
 		if shape, changed := s.RowShapes[parent]; changed {
 			return shape.Replacement
 		}
-		if initial := s.initialTables[parent]; initial != nil {
+		if initial := s.Initial.tables[parent]; initial != nil {
 			return initial
 		}
 		return currentStorage[parent]

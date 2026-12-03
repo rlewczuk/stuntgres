@@ -131,7 +131,7 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 		}
 		changes.Originals[observed.Address] = observed.Predecessor
 	}
-	if h, ok := stage.ExtensionSlot.(*extensionHost); ok {
+	if h, ok := stage.Slots.Extension.(*extensionHost); ok {
 		for _, observed := range h.prerequisites {
 			address := observed.descriptor.Address()
 			if e.Catalog.State.Get(address) != observed.predecessor {
@@ -151,14 +151,14 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 			}
 		}
 	}
-	if h, ok := stage.ExtensionSlot.(*extensionHost); ok && h.predecessor != nil {
+	if h, ok := stage.Slots.Extension.(*extensionHost); ok && h.predecessor != nil {
 		if err := capture.ObserveBase(h.predecessor.Address()); err != nil {
 			return nil, err
 		}
 	}
 	// Candidate observations use the private predecessor; journal fences
 	// retain committed roots, including names already changed by this TX.
-	roleRevision := stage.RoleRevision
+	roleRevision := stage.Authorization.RoleRevision
 	if changes.RolesBase != nil {
 		roleRevision = changes.RolesBase.Revision
 	}
@@ -169,19 +169,19 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 					Roles:            roleRevision,
 					NamespaceAddress: observed.Address,
 					Namespace:        observed.Predecessor,
-					Database:         stage.DatabasePredecessor,
+					Database:         stage.Database.Predecessor,
 				},
 			},
 		)
 	}
 	stage.FinishAuthority = &session.CatalogAuthority{
 		Session:             scope.Op.Session,
-		Authorization:       stage.AuthRevision,
-		Roles:               stage.RoleRevision,
+		Authorization:       stage.Authorization.Revision,
+		Roles:               stage.Authorization.RoleRevision,
 		Ref:                 ids.ObjectRef{Address: e.Catalog.Owner.DatabaseAddress()},
-		Descriptor:          stage.DatabasePredecessor,
-		DatabaseAuthority:   stage.DatabaseAuthority,
-		DatabasePredecessor: stage.DatabasePredecessor,
+		Descriptor:          stage.Database.Predecessor,
+		DatabaseAuthority:   stage.Database.Authority,
+		DatabasePredecessor: stage.Database.Predecessor,
 	}
 	return changes, nil
 }

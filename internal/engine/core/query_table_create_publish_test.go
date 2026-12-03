@@ -106,7 +106,7 @@ func TestQueryTableCreateInitialPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			sourceXID := e.Visibility.FullXIDLocked(stage.InitialTx)
+			sourceXID := e.Visibility.FullXIDLocked(stage.Initial.Tx)
 			e.Mu.Unlock()
 			if tc.count != 0 && sourceXID == 0 {
 				t.Fatal("created rows lack an admitted source owner")
@@ -251,18 +251,18 @@ func TestQueryTableCreateInitialPublicationFailures(t *testing.T) {
 				e.Mu.Lock()
 				auth, authErr := e.AuthorizationLocked(op)
 				if authErr == nil {
-					stage.AuthSession = op.Session
-					stage.AuthRevision = auth.Revision
-					stage.RoleRevision = e.RoleStore.Published.Revision
+					stage.Authorization.Session = op.Session
+					stage.Authorization.Revision = auth.Revision
+					stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 				}
 				e.Mu.Unlock()
 				if authErr != nil {
 					t.Fatal(authErr)
 				}
 				if phase == "authorization" {
-					stage.AuthRevision++
+					stage.Authorization.Revision++
 				} else {
-					stage.RoleRevision++
+					stage.Authorization.RoleRevision++
 				}
 			case "source_definition":
 				original := e.CatalogRead().Get(d.Namespace())

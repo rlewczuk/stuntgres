@@ -673,10 +673,10 @@ func partitionConstraintAttachStage(t *testing.T, e *core.Engine, op *session.Op
 	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.SQLIndex.Parent: base.MustRelation(parent.SQLIndex.Parent), child.SQLIndex.Parent: base.MustRelation(child.SQLIndex.Parent)}
 	stage.DomainBases = []catalog.Descriptor{parent, child}
 	op.Session.Mu.Lock()
-	stage.AuthSession, stage.AuthRevision = op.Session, op.Session.Authorization.Revision
+	stage.Authorization.Session, stage.Authorization.Revision = op.Session, op.Session.Authorization.Revision
 	op.Session.Mu.Unlock()
 	e.Mu.Lock()
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	err := index.StagePartitionIndexAttach(tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, parent, child)
 	e.Mu.Unlock()
 	if err != nil {
@@ -1013,10 +1013,10 @@ func partitionConstraintDropPublicationStage(t *testing.T, key bool) (*core.Engi
 		stage.Indexes().Parents[index.SQLIndex.Parent] = base.MustRelation(index.SQLIndex.Parent)
 	}
 	op.Session.Mu.Lock()
-	stage.AuthSession, stage.AuthRevision = op.Session, op.Session.Authorization.Revision
+	stage.Authorization.Session, stage.Authorization.Revision = op.Session, op.Session.Authorization.Revision
 	op.Session.Mu.Unlock()
 	e.Mu.Lock()
-	stage.RoleRevision = e.RoleStore.Published.Revision
+	stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 	e.Mu.Unlock()
 	if key {
 		root := base.MustRelation(roleTableRef(t, e, "root_key").Address)

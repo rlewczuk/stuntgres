@@ -173,9 +173,9 @@ func fenceReplayDDLAttempt(t *testing.T, e *Engine, s *session.Session, name str
 	stage := e.BeginCatalogStage(base)
 	oid, err := e.Catalog.AllocateOIDLocked()
 	if invalidAuthority {
-		stage.AuthSession = s
-		stage.AuthRevision = s.Authorization.Revision + 1
-		stage.RoleRevision = e.OperationRolesLocked(op).Revision
+		stage.Authorization.Session = s
+		stage.Authorization.Revision = s.Authorization.Revision + 1
+		stage.Authorization.RoleRevision = e.OperationRolesLocked(op).Revision
 	}
 	e.Mu.Unlock()
 	if err != nil {

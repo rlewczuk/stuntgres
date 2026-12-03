@@ -56,11 +56,11 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			delete(scope.Stage.Deletes, a)
 		}
 	}
-	if len(stage.initialTables) > 0 {
+	if len(stage.Initial.tables) > 0 {
 		if scope.Stage.Rows == nil {
-			scope.Stage.Rows = make(map[ids.ObjectAddress][]storage.RowVersion, len(stage.initialTables))
+			scope.Stage.Rows = make(map[ids.ObjectAddress][]storage.RowVersion, len(stage.Initial.tables))
 		}
-		for a, store := range stage.initialTables {
+		for a, store := range stage.Initial.tables {
 			scope.Stage.Rows[a] = store.Versions
 		}
 	}
@@ -92,10 +92,10 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 		}
 	}
 	if err == nil &&
-		stage.AuthSession != nil &&
-		(stage.AuthSession != scope.Op.Session ||
-			scope.Op.Session.Authorization.Revision != stage.AuthRevision ||
-			e.OperationRolesLocked(scope.Op).Revision != stage.RoleRevision) {
+		stage.Authorization.Session != nil &&
+		(stage.Authorization.Session != scope.Op.Session ||
+			scope.Op.Session.Authorization.Revision != stage.Authorization.Revision ||
+			e.OperationRolesLocked(scope.Op).Revision != stage.Authorization.RoleRevision) {
 		err = fmt.Errorf("stuntgres: authorization changed before publication")
 	}
 	if err == nil {
@@ -128,7 +128,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			changes.Fences[i] = truncate
 		}
 		scope.appendLogicalEventLocked(logical.CatalogEvent, nil)
-		scope.commit.LogicalChanges = append(scope.commit.LogicalChanges, stage.logicalChanges...)
+		scope.commit.LogicalChanges = append(scope.commit.LogicalChanges, stage.Initial.logicalChanges...)
 		for _, batch := range scope.Stage.DiscardedHeaps {
 			changes.DiscardedHeaps = appendHeapDiscard(changes.DiscardedHeaps, batch)
 		}
@@ -150,7 +150,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			scope.EventCommand.Commands = append(scope.EventCommand.Commands, stage.DDLCommands...)
 		}
 		stage.Lifecycle = catalogPublished
-		stage.dictionaryInitializationOwned = false
+		stage.dictionaryInitialization.owned = false
 	}
 	scope.Op.Session.Mu.Unlock()
 	e.Mu.Unlock()
@@ -163,7 +163,7 @@ func (e *Engine) captureCatalogOverlayLocked(scope *StatementScope, stage *Catal
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if stage.InitialTx != (ids.TxRef{}) && stage.InitialTx != scope.TxRef {
+	if stage.Initial.Tx != (ids.TxRef{}) && stage.Initial.Tx != scope.TxRef {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if err := scope.CheckPendingRelationDrops(stage); err != nil {

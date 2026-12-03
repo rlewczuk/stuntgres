@@ -14,7 +14,7 @@ func (s *CatalogStage) validateRoleCandidate(current *access.RoleRecord) error {
 	if s.RoleCandidateRecord == nil {
 		return nil
 	}
-	if current.Revision != s.RoleRevision {
+	if current.Revision != s.Authorization.RoleRevision {
 		return fmt.Errorf("stuntgres: authorization changed before publication")
 	}
 	if current.Revision == ^uint64(0) {

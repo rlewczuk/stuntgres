@@ -96,22 +96,11 @@ type CatalogStage struct {
 	catalog.Candidate
 	RowShapes    map[ids.ObjectAddress]storage.RowShape
 	StorageReads []session.StorageReadFence
-	// Metadata of these ALTER work items precedes their separately owned heap
-	// and index work. This consumed stage must not build roots from old tuples.
-	deferredAlterRows map[ids.ObjectAddress]bool
-	// Fresh physical successors have a new catalog base but still read tuples
-	// with the genuinely captured pre-ALTER physical column layout.
-	AlterRowSources    map[ids.ObjectAddress]*catalog.Relation
-	Sequence           *sequence.Stage
-	Typed              *typedef.TypedStage
-	Lifecycle          catalogLifecycle
-	Invalid            error
-	AuthSession        *session.Session
-	statement          *StatementScope
-	replicationOrigins []ids.OID
-	subscriptionStats  []statistics.Key // Provisional creations until stage adoption.
-	AuthRevision       uint64
-	RoleRevision       uint64
+	Sequence     *sequence.Stage
+	Typed        *typedef.TypedStage
+	Lifecycle    catalogLifecycle
+	Invalid      error
+	statement    *StatementScope
 	// Selected lifecycle stages retain their original admission only until the
 	// owning statement finishes, never in the completed transaction journal.
 	FinishAuthority *session.CatalogAuthority
@@ -119,37 +108,90 @@ type CatalogStage struct {
 	// A declaration callback has external effects and cannot be replayed by
 	// definition-lock admission if its captured authority becomes stale.
 	RoutineSettingNormalized bool
-	ExtensionSlot            any // Opaque; owned by the extension host that began the stage.
 	TriggerReplacement       view.TriggerReplacement
 	CreationName             parser.ObjectName // Original destination position across namespace waits.
 	namesAdmitted            bool
-	DatabasePredecessor      catalog.Descriptor
-	DatabaseAuthority        catalog.Descriptor
 	// Optional DROP OWNED membership deletions join this publication, not a
 	// separate role installation. Every other catalog caller leaves it nil.
-	RoleCandidateRecord *access.RoleRecord
-	DomainTargets       []ids.ObjectAddress
-	DomainBases         []catalog.Descriptor
-	domainAlter         *typedef.DomainAlterStage
+	RoleCandidateRecord      *access.RoleRecord
+	DomainTargets            []ids.ObjectAddress
+	DomainBases              []catalog.Descriptor
+	domainAlter              *typedef.DomainAlterStage
+	QuerySources             []catalog.Descriptor
+	definitionSources        []catalog.Descriptor // Checked routine/operator definition inputs.
+	DDLCommands              []sqltype.DDLCommand
+	sepgsqlAuth              access.View // Borrowed only until this stage publishes/discards.
+	Initial                  initialStorage
+	Alter                    phasedAlter
+	Database                 databaseStage
+	Slots                    stageSlots
+	Authorization            stageAuthorization
+	dictionaryInitialization dictionaryInitialization
+	replication              replicationStage
+}
+
+// initialStorage is the private initial storage of the tables a CREATE TABLE
+// AS or a REFRESH stages, and the transaction it belongs to.
+type initialStorage struct {
 	// New query-derived tables carry private initial storage, never replacements
 	// of live storage. Publication installs the definition and data together.
-	initialTables     map[ids.ObjectAddress]*storage.Relation
-	logicalChanges    []logical.Change // CREATE TABLE AS rows captured with initialTables.
-	InitialTx         ids.TxRef
-	QuerySources      []catalog.Descriptor
-	definitionSources []catalog.Descriptor // Checked routine/operator definition inputs.
+	tables         map[ids.ObjectAddress]*storage.Relation
+	logicalChanges []logical.Change // CREATE TABLE AS rows captured with tables.
+	Tx             ids.TxRef
+}
+
+// phasedAlter is the state a phased ALTER TABLE keeps on its stages.
+type phasedAlter struct {
+	// Metadata of these ALTER work items precedes their separately owned heap
+	// and index work. This consumed stage must not build roots from old tuples.
+	deferredRows map[ids.ObjectAddress]bool
+	// Fresh physical successors have a new catalog base but still read tuples
+	// with the genuinely captured pre-ALTER physical column layout.
+	RowSources map[ids.ObjectAddress]*catalog.Relation
 	// Phased ALTER's final stage validates these exact, already privately
 	// installed descriptors without restaging them or minting another revision.
-	alterFinal       []catalog.Descriptor
-	TableSlot        *table.Stage
-	indexesSlot      *index.Stage
-	MaterializedSlot *view.MaterializedStage
-	DDLCommands      []sqltype.DDLCommand
-	sepgsqlAuth      access.View // Borrowed only until this stage publishes/discards.
+	final []catalog.Descriptor
+}
+
+// databaseStage holds the database descriptors a database statement stages
+// against.
+type databaseStage struct {
+	Predecessor catalog.Descriptor
+	Authority   catalog.Descriptor
+}
+
+// stageSlots holds the stage state of the families that keep their own:
+// extension, table, index and materialized view.
+type stageSlots struct {
+	Extension    any // Opaque; owned by the extension host that began the stage.
+	Table        *table.Stage
+	indexes      *index.Stage
+	Materialized *view.MaterializedStage
+}
+
+// stageAuthorization is the session and the revisions of the authorization
+// view the stage began under; a catalog authority serves the stage only if it
+// carries the same three.
+type stageAuthorization struct {
+	Session      *session.Session
+	Revision     uint64
+	RoleRevision uint64
+}
+
+// dictionaryInitialization is the detached dictionary compilation a stage owns
+// until it publishes.
+type dictionaryInitialization struct {
 	// Detached dictionary compilation owns effects until this candidate
 	// publishes. Discard rolls back only its newer completion receipts.
-	dictionaryInitializationMark  access.SepgsqlObservationMark
-	dictionaryInitializationOwned bool
+	mark  access.SepgsqlObservationMark
+	owned bool
+}
+
+// replicationStage holds the replication origins and subscription statistics a
+// stage reserves until it publishes or is discarded.
+type replicationStage struct {
+	origins           []ids.OID
+	subscriptionStats []statistics.Key // Provisional creations until stage adoption.
 }
 
 // RecordDDLCommand retains explicit successful producer annotations until the
@@ -209,12 +251,12 @@ func (e *Engine) BeginCatalogStage(base catalog.Read) *CatalogStage {
 // Retain selected private authority separately from the committed predecessor
 // already captured by authorizationLocked; building a stage needs no live read.
 func (s *CatalogStage) AuthorizeLocked(auth AuthorizationView, session *session.Session) {
-	s.AuthSession, s.AuthRevision, s.RoleRevision = session, auth.Revision, auth.RoleRecord.Revision
+	s.Authorization.Session, s.Authorization.Revision, s.Authorization.RoleRevision = session, auth.Revision, auth.RoleRecord.Revision
 	s.sepgsqlAuth = auth.View
 	s.statement = auth.Statement
 	s.Drop.Roles = auth.Roles
-	s.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
-	s.DatabasePredecessor = auth.DatabasePredecessor
+	s.Database.Authority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
+	s.Database.Predecessor = auth.DatabasePredecessor
 }
 
 func (s *CatalogStage) Create(d catalog.Descriptor) error {
@@ -450,7 +492,7 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := table.ValidateInitialTables(s.initialTables, s.Get, s.Base); err != nil {
+	if err := table.ValidateInitialTables(s.Initial.tables, s.Get, s.Base); err != nil {
 		return err
 	}
 	if err := s.validateMaterializedReplacement(); err != nil {
@@ -502,7 +544,7 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	if err := view.SynchronizeTriggersLocked(&s.Candidate, func() catalog.Read { return e.StageRead(s) }, &e.Catalog, s.TriggerReplacement); err != nil {
 		return err
 	}
-	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.AuthSession)); err != nil {
+	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.Authorization.Session)); err != nil {
 		return err
 	}
 	// Only a replaced generation can leave consumers on its old descriptor.
@@ -551,10 +593,10 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 
 func (e *Engine) catalogStageValidationRead(s *CatalogStage) (catalog.Read, error) {
 	var read catalog.Read
-	if s.DescriptorCount() != 0 || len(s.alterFinal) != 0 || s.InitialPrivilegeCount() != 0 || s.SecurityLabelChangeCount() != 0 {
+	if s.DescriptorCount() != 0 || len(s.Alter.final) != 0 || s.InitialPrivilegeCount() != 0 || s.SecurityLabelChangeCount() != 0 {
 		read = e.StageRead(s)
 		validate := s.Candidate.ValidateStagedDefinitionOIDs
-		if len(s.alterFinal) != 0 {
+		if len(s.Alter.final) != 0 {
 			validate = catalog.ValidateDefinitionOIDs
 		}
 		if err := validate(read); err != nil {
@@ -576,7 +618,7 @@ func (e *Engine) validateCatalogDescriptor(s *CatalogStage, read catalog.Read, d
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	roles := e.sessionRolesLocked(s.AuthSession)
+	roles := e.sessionRolesLocked(s.Authorization.Session)
 	err := access.ValidateACL(s.roleRead(roles, read), d)
 	return err
 }
@@ -596,7 +638,7 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 	}
 	if s.InitialPrivilegeCount() != 0 {
 		e.Mu.Lock()
-		err = catalog.ValidateInitialPrivileges(s.roleRead(e.sessionRolesLocked(s.AuthSession), read), read)
+		err = catalog.ValidateInitialPrivileges(s.roleRead(e.sessionRolesLocked(s.Authorization.Session), read), read)
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err
@@ -607,7 +649,7 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 			return nil, err
 		}
 	}
-	for _, d := range s.alterFinal {
+	for _, d := range s.Alter.final {
 		if read.Get(d.Address()) != d {
 			return nil, catalog.Conflict{}
 		}
@@ -624,20 +666,20 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 
 func (e *Engine) DiscardCatalogStage(s *CatalogStage) {
 	if s != nil && s.Owner == e && s.Lifecycle != catalogPublished {
-		if s.dictionaryInitializationOwned {
-			s.dictionaryInitializationOwned = false
+		if s.dictionaryInitialization.owned {
+			s.dictionaryInitialization.owned = false
 			if s.statement != nil && !s.statement.Finished {
-				s.statement.RestoreSepgsqlObservations(s.dictionaryInitializationMark)
+				s.statement.RestoreSepgsqlObservations(s.dictionaryInitialization.mark)
 			}
 		}
 		s.Lifecycle = catalogDiscarded
-		if len(s.replicationOrigins) != 0 || len(s.subscriptionStats) != 0 {
+		if len(s.replication.origins) != 0 || len(s.replication.subscriptionStats) != 0 {
 			e.Mu.Lock()
 			e.Cluster.releaseStageReplicationOriginsLocked(s)
-			for _, key := range s.subscriptionStats {
+			for _, key := range s.replication.subscriptionStats {
 				e.Statistics.Retire(key)
 			}
-			s.subscriptionStats = nil
+			s.replication.subscriptionStats = nil
 			e.Mu.Unlock()
 		}
 	}

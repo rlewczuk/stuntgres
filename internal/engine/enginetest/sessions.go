@@ -113,17 +113,17 @@ func CatalogTransaction(t testing.TB, e *core.Engine) ids.TxRef {
 // leave their owners to session cleanup.
 func CommitCatalogTransaction(t testing.TB, stage *core.CatalogStage) {
 	t.Helper()
-	if stage.InitialTx == (ids.TxRef{}) {
+	if stage.Initial.Tx == (ids.TxRef{}) {
 		return
 	}
-	owner := session.TxOwnerOf(stage.InitialTx)
-	if owner == nil || owner.Ref != stage.InitialTx {
+	owner := session.TxOwnerOf(stage.Initial.Tx)
+	if owner == nil || owner.Ref != stage.Initial.Tx {
 		t.Fatal("catalog fixture lost its source owner")
 	}
 	if len(owner.Writes) != 0 || len(owner.Deletes) != 0 || owner.Catalog != nil {
 		t.Fatal("catalog fixture source still owns unpublished effects")
 	}
-	TransactionEnd(t, owner.Session, stage.InitialTx, true)
+	TransactionEnd(t, owner.Session, stage.Initial.Tx, true)
 	owner.Session.RequestEnd(session.CleanClose)
 	if err := owner.Session.WaitEnd(context.Background()); err != nil {
 		t.Fatal(err)

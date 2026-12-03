@@ -18,8 +18,9 @@ func stageJournalLocked(s *CatalogStage) *session.Journal {
 	if s.statement != nil && !s.statement.Finished && s.statement.Catalog != nil {
 		return s.statement.Catalog
 	}
-	if s.AuthSession != nil && (s.AuthSession.Transactions.State == session.TxActive || s.AuthSession.Transactions.RetainsTransaction()) {
-		return s.AuthSession.Transactions.Catalog
+	if s.Authorization.Session != nil &&
+		(s.Authorization.Session.Transactions.State == session.TxActive || s.Authorization.Session.Transactions.RetainsTransaction()) {
+		return s.Authorization.Session.Transactions.Catalog
 	}
 	return nil
 }
@@ -91,12 +92,12 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 	}
 	// Cleanup candidates derive from the operation's exact private predecessor,
 	// while the journal keeps the original committed root as its commit fence.
-	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.AuthSession)); err != nil {
+	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.Authorization.Session)); err != nil {
 		return err
 	}
 	capture := session.JournalCapture{Journal: c, Candidate: &s.Candidate, Committed: e.Catalog.State, Current: current}
-	if s.AuthSession != nil {
-		capture.SourceSession = s.AuthSession.SessionToken
+	if s.Authorization.Session != nil {
+		capture.SourceSession = s.Authorization.Session.SessionToken
 	}
 	if err := capture.DefaultPreflight(); err != nil {
 		return err
@@ -109,13 +110,13 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 			return err
 		}
 	}
-	if s.DatabasePredecessor != nil {
-		if err := capture.ObserveDatabase(e.Catalog.Owner.DatabaseAddress(), s.DatabaseAuthority, s.DatabasePredecessor); err != nil {
+	if s.Database.Predecessor != nil {
+		if err := capture.ObserveDatabase(e.Catalog.Owner.DatabaseAddress(), s.Database.Authority, s.Database.Predecessor); err != nil {
 			return err
 		}
 		if authority != nil {
-			authority.DatabaseAuthority = s.DatabaseAuthority
-			authority.DatabasePredecessor = s.DatabasePredecessor
+			authority.DatabaseAuthority = s.Database.Authority
+			authority.DatabasePredecessor = s.Database.Predecessor
 		}
 	}
 	if err := capture.ObserveCandidate(); err != nil {
@@ -127,8 +128,13 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		}
 	}
 	domainBases := s.DomainBases
-	if authority != nil && authority.Session == s.AuthSession && authority.Authorization == s.AuthRevision && authority.Roles == s.RoleRevision &&
-		len(domainBases) != 0 && len(authority.Observations) == len(domainBases) && &authority.Observations[0] == &domainBases[0] {
+	if authority != nil &&
+		authority.Session == s.Authorization.Session &&
+		authority.Authorization == s.Authorization.Revision &&
+		authority.Roles == s.Authorization.RoleRevision &&
+		len(domainBases) != 0 &&
+		len(authority.Observations) == len(domainBases) &&
+		&authority.Observations[0] == &domainBases[0] {
 		// These exact validated providers belong to this statement's Finish
 		// authority, not to the outer transaction's predecessor fences.
 		domainBases = nil
@@ -213,7 +219,7 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 	c.Dependencies = append(c.Dependencies, s.Sequence.IdentityDependencyList()...)
 	// Detached producer rows are still pending publication after statement
 	// Finish. Keep their role read separate from actual private role writes.
-	if s.InitialTx != (ids.TxRef{}) || s.MaterializedOrZero().Replacement != nil {
+	if s.Initial.Tx != (ids.TxRef{}) || s.MaterializedOrZero().Replacement != nil {
 		c.AddFence(catalogRoleReadFence{roles: e.RoleStore.Published})
 	}
 	if s.RoleCandidateRecord != nil && c.RolesBase == nil {

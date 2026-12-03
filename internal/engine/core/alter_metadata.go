@@ -26,7 +26,7 @@ func (e *Engine) PublishAlterMetadata(
 	stage *CatalogStage,
 	parents, validityOnly map[ids.ObjectAddress]bool,
 ) (AlterMetadataPhase, error) {
-	stage.deferredAlterRows = parents
+	stage.Alter.deferredRows = parents
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return AlterMetadataPhase{}, err
 	}

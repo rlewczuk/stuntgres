@@ -367,7 +367,7 @@ func finishAlterPhysical(
 				Fills:               shape.Fills,
 			},
 		}
-		stage.AlterRowSources = map[ids.ObjectAddress]*catalog.Relation{ref.Address: storageOwner}
+		stage.Alter.RowSources = map[ids.ObjectAddress]*catalog.Relation{ref.Address: storageOwner}
 	}
 	// Root preparation is pure over produced entries. Its detached collector is
 	// never restored as the command journal; only this parent's physical outputs

@@ -23,7 +23,8 @@ func TestTransactionalTypesPrivateRootSelection(t *testing.T) {
 	changes := session.NewJournal()
 	index.JournalIndexes(changes).UniqueRoots = map[ids.ObjectAddress]*storage.IndexRoot{address: private}
 	s.Transactions.Catalog = changes
-	stage := &core.CatalogStage{AuthSession: s}
+	stage := &core.CatalogStage{}
+	stage.Authorization.Session = s
 	if got := core.EngineDomainStageIndexRootLocked(e, stage, address); got != private {
 		t.Fatal("explicit domain stage selected committed rather than private logical root")
 	}

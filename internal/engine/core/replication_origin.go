@@ -78,7 +78,7 @@ func (h DDLHost) AllocateReplicationOrigin() (ids.OID, error) {
 		return 0, err
 	}
 	stage := h.CatalogStage
-	ref := stage.InitialTx
+	ref := stage.Initial.Tx
 	if stage.statement != nil {
 		ref = stage.statement.TxRef
 	}
@@ -91,7 +91,7 @@ func (h DDLHost) AllocateReplicationOrigin() (ids.OID, error) {
 		Stage:                stage,
 		SubscriptionDatabase: h.E.Catalog.DatabaseAddress(),
 	}
-	stage.replicationOrigins = append(stage.replicationOrigins, id)
+	stage.replication.origins = append(stage.replication.origins, id)
 	return id, nil
 }
 
@@ -100,22 +100,22 @@ func (h DDLHost) AbandonReplicationOrigin() {
 }
 
 func (cluster *DatabaseCluster) releaseStageReplicationOriginsLocked(stage *CatalogStage) {
-	for _, id := range stage.replicationOrigins {
+	for _, id := range stage.replication.origins {
 		if reservation, ok := cluster.origins.reservations[id]; ok && reservation.Stage == stage {
 			delete(cluster.origins.reservations, id)
 		}
 	}
-	stage.replicationOrigins = nil
+	stage.replication.origins = nil
 }
 
 func (cluster *DatabaseCluster) transferReplicationOriginsLocked(stage *CatalogStage, ref ids.TxRef) {
-	for _, id := range stage.replicationOrigins {
+	for _, id := range stage.replication.origins {
 		if reservation, ok := cluster.origins.reservations[id]; ok && reservation.Stage == stage {
 			reservation.Stage, reservation.Ref = nil, ref
 			cluster.origins.reservations[id] = reservation
 		}
 	}
-	stage.replicationOrigins = nil
+	stage.replication.origins = nil
 }
 
 func journalOwnsReplicationOrigin(journal *session.Journal, id ids.OID, address ids.ObjectAddress) bool {

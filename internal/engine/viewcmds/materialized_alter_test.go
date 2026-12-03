@@ -318,9 +318,9 @@ func TestMaterializedAlterPublication(t *testing.T) {
 			stage := e.BeginCatalogStage(e.CatalogRead())
 			defer e.DiscardCatalogStage(stage)
 			stage.QuerySources = []catalog.Descriptor{ext}
-			stage.AuthSession = op.Session
-			stage.AuthRevision = op.Session.Authorization.Revision
-			stage.RoleRevision = e.RoleStore.Published.Revision
+			stage.Authorization.Session = op.Session
+			stage.Authorization.Revision = op.Session.Authorization.Revision
+			stage.Authorization.RoleRevision = e.RoleStore.Published.Revision
 			if err := stage.Replace(&next); err != nil {
 				t.Fatal(err)
 			}

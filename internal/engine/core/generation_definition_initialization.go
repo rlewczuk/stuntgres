@@ -46,7 +46,7 @@ func (h DDLHost) SimplifyGenerationDefinitionRelock(auth AuthorizationView, eval
 			return counts, true
 		}
 		if stage.Owner != h.E || stage.Lifecycle != CatalogOpen || stage.Invalid != nil ||
-			stage.statement != scope || stage.AuthSession != h.Op.Session ||
+			stage.statement != scope || stage.Authorization.Session != h.Op.Session ||
 			stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 			return counts, false
 		}
