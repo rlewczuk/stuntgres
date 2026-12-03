@@ -12,6 +12,8 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	switch name {
 	case "btint4cmp":
 		oid = 351
+	case "hashtext":
+		oid = 400
 	case "hashint4":
 		oid = 450
 	case "hashint4extended":
@@ -20,7 +22,7 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 		oid = 4119
 	}
 	arity := 2
-	if oid == 450 {
+	if oid == 400 || oid == 450 {
 		arity = 1
 	}
 	var operands [2]Argument
@@ -40,7 +42,7 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	if err != nil {
 		return nil, err
 	}
-	if !visible || len(raw.Args) != arity || len(raw.ArgNames) != 0 || raw.Variadic {
+	if !visible || len(raw.Args) != arity || len(raw.ArgNames) != 0 || raw.Variadic && oid != 400 {
 		return nil, b.CallSignatureError(raw)
 	}
 	var formals [2]sqltype.ID
@@ -49,6 +51,9 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 		formals[i] = sqltype.Int4
 		if oid == 4119 {
 			formals[i] = sqltype.Macaddr8
+		}
+		if oid == 400 {
+			formals[i] = sqltype.Text
 		}
 		if oid == 425 && i == 1 {
 			formals[i] = sqltype.Int8
@@ -82,6 +87,9 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	}
 	if oid == 4119 {
 		return newMacaddr8Compare(info, args)
+	}
+	if oid == 400 {
+		return newTextIndexHash(info, args[0])
 	}
 	return integerIndexSupport{Info: info, OID: oid, Args: args}, nil
 }

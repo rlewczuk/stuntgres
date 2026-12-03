@@ -93,6 +93,7 @@ var definitions = [...]Definition{
 	{Names: []string{"poly_same", "poly_contain_pt", "pt_contained_poly"}, ExactSpelling: true, SharedGates: true, Bind: bindPolygon},
 	{Names: []string{"network_sub", "network_subeq", "network_sup", "network_supeq", "network_overlap"}, ExactSpelling: true, SharedGates: true, Bind: bindNetworkSubnet},
 	{Names: []string{"btint4cmp", "hashint4", "hashint4extended", "macaddr8_cmp"}, ExactSpelling: true, SharedGates: true, Bind: bindScalarIndexSupport},
+	{Names: []string{"hashtext"}, ExactSpelling: true, SharedGates: true, CatalogSelect: true, Bind: bindScalarIndexSupport},
 	{Names: []string{"lo_create", "lo_creat", "lo_from_bytea", "lo_get", "lo_put", "lo_unlink", "lo_open", "lo_close", "loread", "lowrite", "lo_truncate", "lo_truncate64", "lo_lseek", "lo_lseek64", "lo_tell", "lo_tell64"}, ExactSpelling: true, SharedGates: true, Bind: bindLargeObject},
 	{Names: []string{"gin_clean_pending_list"}, ExactSpelling: true, SharedGates: true, Bind: bindGinMaintenance},
 	{Names: []string{"mxid_age", "pg_current_xact_id", "pg_current_xact_id_if_assigned", "pg_xact_status", "pg_get_multixact_members", "txid_current", "txid_current_if_assigned", "txid_status"}, Claims: parser.TransactionIdentityFunctionName, Bind: bindTransactionIdentity, NamedCall: namedTransactionIdentity},

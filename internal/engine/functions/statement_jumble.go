@@ -362,6 +362,9 @@ func (integerIndexSupport) JumbleFields(s expr.StatementFields) {
 func (macaddr8Compare) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.Macaddr8Compare")
 }
+func (textIndexHash) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("functions.TextIndexHash")
+}
 func (InputValidity) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.InputValidity") }
 func (InstalledText) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.InstalledText") }
 func (IntaggEnumeration) JumbleFields(s expr.StatementFields) {

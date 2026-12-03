@@ -234,6 +234,16 @@ func (g Grouping) EqualWithBoundary(ctx context.Context, a, b Value, boundary Gr
 	}
 	return n == 0, ctx.Err()
 }
+func indeterminateHashCollation() error {
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42P22",
+		Message:             "could not determine which collation to use for string hashing",
+		Hint:                "Use the COLLATE clause to set the collation explicitly.",
+	}
+}
+
 func (g Grouping) Hash(ctx context.Context, value Value) (uint64, error) {
 	return g.HashWithBoundary(ctx, value, nil)
 }
@@ -269,13 +279,7 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 	}
 	defer body.Leave()
 	if g.comparison.collationIndeterminate {
-		return 0, &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42P22",
-			Message:             "could not determine which collation to use for string hashing",
-			Hint:                "Use the COLLATE clause to set the collation explicitly.",
-		}
+		return 0, indeterminateHashCollation()
 	}
 	byteHash(1)
 	if v.typ.IsLtree() {

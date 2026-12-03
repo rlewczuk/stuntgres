@@ -105,12 +105,14 @@ func SQLCallableShape(view catalog.Read, reader catalog.DefinitionReader, d *cat
 				fixedInquiry = true
 			}
 		}
-		if variadic == 0 && !fixedInquiry || n != len(declared) {
+		// PostgreSQL ignores the marker on this nonvariadic scalar once selected.
+		fixedHashtext := variadic == 0 && d.Builtin != nil &&
+			d.Builtin.Identity.ID == 400 && d.Builtin.Providers&functions.IndexSupportRoutineProvider != 0
+		if variadic == 0 && !fixedInquiry && !fixedHashtext || n != len(declared) {
 			return candidate, false
 		}
 		candidate.Inputs = declared
-		// The genuine selected family's pure probe, not this shape gate, owns
-		// the exact fixed formals and matching VARIADIC decoration.
+		// The catalog inquiries still require the winning family's pure probe.
 		candidate.polymorphic = candidate.polymorphic || fixedInquiry
 		return candidate, true
 	}
