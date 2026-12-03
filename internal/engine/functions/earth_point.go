@@ -117,7 +117,6 @@ func (e EarthPoint) Validate() error {
 	return nil
 }
 func (e EarthPoint) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e EarthPoint) ValidateStoredProvider() error        { return e.Validate() }
 func (e EarthPoint) Render() (expr.Rendering, error) {
 	spec := callRendering("EarthPoint geo_distance", e.Children(), "geo_distance", e.Children())
 	spec.Replay.Validate = e.Validate

@@ -126,7 +126,7 @@ func TestPlanningHooks(t *testing.T) {
 		}
 		return expr.StrictNone
 	}
-	stored := func(node expr.Expr) bool { _, ok := node.(expr.StoredProvider); return ok }
+	stored := func(node expr.Expr) bool { ok, _ := expr.ValidateStoredProvider(node); return ok }
 	for _, tc := range []struct {
 		node   expr.Expr
 		fold   expr.Fold

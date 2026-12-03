@@ -109,7 +109,6 @@ func (e LtreePath) SourceAllowed() (bool, bool) { return true, false }
 func (e LtreePath) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(e.Eval(c))
 }
-func (e LtreePath) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreePath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreePath) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreePath) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }

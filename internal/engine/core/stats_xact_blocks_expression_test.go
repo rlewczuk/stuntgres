@@ -66,7 +66,7 @@ func TestStatsXactBlocksExpression(t *testing.T) {
 			if _, err := node.WrittenOperand(1); err == nil {
 				t.Fatal("invalid capture index admitted")
 			}
-			if node.ValidateStoredProvider() != nil {
+			if node.Validate() != nil {
 				t.Fatal("stored provider rejected")
 			}
 			nullChild := plan.LiteralExpr{Info: expr.Info{Usage: node.Argument.ResultUsage()}, Value: sqltype.Null(node.Argument.ResultUsage().Type)}
@@ -184,7 +184,7 @@ func TestStatsXactBlocksExpression(t *testing.T) {
 		root := definition.Query().Root.(*plan.ProjectNode)
 		backing, revision := &root.Expressions[0], definition.DefinitionRevision()
 		node, ok := root.Expressions[0].(functions.StatsXactBlocks)
-		if !ok || node.ValidateStoredProvider() != nil || node.RoutineReference == nil || node.RoutineReference.RoutineOID() != 3044 {
+		if !ok || node.Validate() != nil || node.RoutineReference == nil || node.RoutineReference.RoutineOID() != 3044 {
 			t.Fatal("stored immutable provider", root.Expressions[0])
 		}
 		ast, description := enginetest.PreparedDescription(t, e, s, query)

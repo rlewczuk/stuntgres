@@ -114,6 +114,8 @@ func (n BlockingInquiry) Validate() error {
 	return nil
 }
 
+func (BlockingInquiry) StoredExcluded() {}
+
 func (n BlockingInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if ctx == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing expression context")

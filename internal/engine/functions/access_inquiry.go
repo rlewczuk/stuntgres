@@ -221,6 +221,8 @@ func (n AccessInquiry) Validate() error {
 	return nil
 }
 
+func (AccessInquiry) StoredExcluded() {}
+
 func (n AccessInquiry) relationInquiry() bool {
 	switch n.Kind {
 	case AccessTable, AccessSequence, AccessColumnPrivilege, AccessAnyColumn:

@@ -154,7 +154,7 @@ func TestPGNotifyNodeProtocol(t *testing.T) {
 	if n.SameSourceOccurrence(otherInfo) {
 		t.Fatal("result type ignored")
 	}
-	if err := n.ValidateStoredProvider(); err != nil {
+	if err := n.Validate(); err != nil {
 		t.Fatal(err)
 	}
 }

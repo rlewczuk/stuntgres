@@ -245,7 +245,7 @@ func TestWALNamesProtocols(t *testing.T) {
 					bad.Usage = shape.Usage()
 				}
 			}
-			if bad.Validate() == nil || bad.ValidateStoredProvider() == nil {
+			if bad.Validate() == nil || bad.Validate() == nil {
 				t.Fatal("invalid provider accepted", change)
 			}
 		}

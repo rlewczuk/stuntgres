@@ -155,4 +155,3 @@ func (n StatsSnapshot) Render() (expr.Rendering, error) {
 func (StatsSnapshot) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n StatsSnapshot) ValidateStoredProvider() error { return n.Validate() }

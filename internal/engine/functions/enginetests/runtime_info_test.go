@@ -87,7 +87,7 @@ func TestRuntimeInfoProtocol(t *testing.T) {
 		}
 		switch n := node.(type) {
 		case functions.RuntimeCapability:
-			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.ValidateStoredProvider() != nil {
+			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.Validate() != nil {
 				t.Fatal(n)
 			}
 			info := n.Info
@@ -114,7 +114,7 @@ func TestRuntimeInfoProtocol(t *testing.T) {
 			if err != nil || next.(functions.LoadedModules).Info != info || next.ResultUsage().Type != n.Usage.Type {
 				t.Fatal(next, err)
 			}
-			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.ValidateStoredProvider() != nil {
+			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.Validate() != nil {
 				t.Fatal(n)
 			}
 			r, err := n.Render()
@@ -133,7 +133,7 @@ func TestRuntimeInfoProtocol(t *testing.T) {
 			if rebuilt.Info != info || rebuilt.Format != n.Format || rebuilt.RoutineReference != n.RoutineReference || !reflect.DeepEqual(n, before) {
 				t.Fatal("retained child/provenance changed", next)
 			}
-			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.ValidateStoredProvider() != nil {
+			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.Validate() != nil {
 				t.Fatal(n)
 			}
 			r, err := n.Render()

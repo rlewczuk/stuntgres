@@ -147,6 +147,3 @@ func (n CurrentLogfile) Written(kind expr.WrittenKind) (expr.WrittenOperands, bo
 	}
 	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Format}}, true, nil
 }
-func (n RuntimeCapability) ValidateStoredProvider() error { return n.Validate() }
-func (n LoadedModules) ValidateStoredProvider() error     { return n.Validate() }
-func (n CurrentLogfile) ValidateStoredProvider() error    { return n.Validate() }

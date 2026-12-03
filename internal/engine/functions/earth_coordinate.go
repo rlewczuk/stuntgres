@@ -180,7 +180,6 @@ func (e EarthCoordinate) Validate() error {
 	}
 	return nil
 }
-func (e EarthCoordinate) ValidateStoredProvider() error        { return e.Validate() }
 func (e EarthCoordinate) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e EarthCoordinate) Children() []expr.Expr                { return e.Args }
 func (EarthCoordinate) LooksLikeFunction() bool                { return false }

@@ -164,7 +164,6 @@ func (e Cube) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return rebuilt(NewCube(info, e.Operation, e.CubeType, children))
 }
 
-func (e Cube) ValidateStoredProvider() error        { return e.Validate() }
 func (e Cube) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 
 func (e Cube) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {

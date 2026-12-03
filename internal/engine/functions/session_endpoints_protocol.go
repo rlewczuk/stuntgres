@@ -41,4 +41,3 @@ func (n SessionEndpoint) Render() (expr.Rendering, error) {
 func (SessionEndpoint) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n SessionEndpoint) ValidateStoredProvider() error { return n.Validate() }

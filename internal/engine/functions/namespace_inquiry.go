@@ -177,6 +177,8 @@ func (n NamespaceInquiry) Validate() error {
 	return nil
 }
 
+func (NamespaceInquiry) StoredExcluded() {}
+
 func (n NamespaceInquiry) Children() []expr.Expr { return n.arguments() }
 func (n NamespaceInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	count := 0

@@ -158,7 +158,7 @@ func TestTypeDescribePreparedOwnership(t *testing.T) {
 				if len(children) != 1 || children[0].ResultUsage().Type.ID() != sqltype.Text {
 					t.Fatal("accepted TEXT exit lost concrete operand", i)
 				}
-				if err := node.(interface{ ValidateStoredProvider() error }).ValidateStoredProvider(); err != nil {
+				if ok, err := expr.ValidateStoredProvider(node); !ok || err != nil {
 					t.Fatal("accepted TEXT exit lost logical/provider generation", i, err)
 				}
 				evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}

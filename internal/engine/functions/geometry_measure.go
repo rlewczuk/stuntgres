@@ -69,7 +69,6 @@ func (e geometryMeasure) Validate() error {
 	}
 	return nil
 }
-func (e geometryMeasure) ValidateStoredProvider() error        { return e.Validate() }
 func (e geometryMeasure) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e geometryMeasure) ClosureTransparent()                  {}
 func (e geometryMeasure) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

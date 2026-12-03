@@ -120,4 +120,3 @@ func (n TriggerDepth) Render() (expr.Rendering, error) {
 func (TriggerDepth) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n TriggerDepth) ValidateStoredProvider() error { return n.Validate() }

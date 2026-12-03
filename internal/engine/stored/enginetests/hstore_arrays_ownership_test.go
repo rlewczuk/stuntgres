@@ -81,7 +81,7 @@ func TestHstoreArraysStoredReconstruction(t *testing.T) {
 			if call.Matrix != (i%2 == 1) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 				t.Fatal("binding lost genuine shape/provenance")
 			}
-			if err := call.ValidateStoredProvider(); err != nil {
+			if err := call.Validate(); err != nil {
 				t.Fatal(err)
 			}
 			children := call.Children()

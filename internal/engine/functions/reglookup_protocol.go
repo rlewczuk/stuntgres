@@ -78,5 +78,3 @@ func (n RegLookup) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, e
 	}
 	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
-
-func (n RegLookup) ValidateStoredProvider() error { return n.Validate() }

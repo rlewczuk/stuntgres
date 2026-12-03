@@ -64,7 +64,7 @@ func TestRegLookupCallableBinding(t *testing.T) {
 				} {
 					bad := n
 					mutate(&bad)
-					if bad.Validate() == nil || bad.ValidateStoredProvider() == nil {
+					if bad.Validate() == nil || bad.Validate() == nil {
 						t.Fatal("malformed callable recipe admitted", bad)
 					}
 					if _, err := bad.Render(); err == nil {
@@ -252,7 +252,7 @@ func TestRegLookupCallableProtocol(t *testing.T) {
 				t.Fatal("typed TEXT capture", capture, err)
 			}
 			rendering, err := n.Render()
-			if err != nil || rendering.Tree != "RegLookup" || rendering.Name != regLookupCallableCases[i].name || rendering.Form != expr.FormCall || len(rendering.Args) != 1 || !reflect.DeepEqual(rendering.Args[0].Expr, n.Arg) || rendering.Replay.Validate() != nil || n.ValidateStoredProvider() != nil {
+			if err != nil || rendering.Tree != "RegLookup" || rendering.Name != regLookupCallableCases[i].name || rendering.Form != expr.FormCall || len(rendering.Args) != 1 || !reflect.DeepEqual(rendering.Args[0].Expr, n.Arg) || rendering.Replay.Validate() != nil || n.Validate() != nil {
 				t.Fatal("runtime-call rendering/replay", rendering, err)
 			}
 			if !n.ClosedDefault(func(expr.Expr) bool { return true }) || n.ClosedDefault(func(expr.Expr) bool { return false }) {

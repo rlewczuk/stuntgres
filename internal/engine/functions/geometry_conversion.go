@@ -75,7 +75,6 @@ func (e geometryConversion) Validate() error {
 	}
 	return nil
 }
-func (e geometryConversion) ValidateStoredProvider() error        { return e.Validate() }
 func (e geometryConversion) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e geometryConversion) ClosureTransparent()                  {}
 func (e geometryConversion) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

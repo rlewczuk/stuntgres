@@ -49,7 +49,7 @@ func TestGeometryRelationProviderLifecycle(t *testing.T) {
 	} {
 		n, c, order := relationProviderUnit(t, tc.name, tc.left, tc.right, tc.a, tc.b)
 		fresh, _, _ := relationProviderUnit(t, tc.name, tc.left, tc.right, tc.a, tc.b)
-		if err := n.ValidateStoredProvider(); err != nil {
+		if err := n.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		if v, err := n.Eval(c); err != nil || v.IsNull() || v.Type() != n.Usage.Type || !reflect.DeepEqual(*order, []int{0, 1}) {
@@ -67,7 +67,7 @@ func TestGeometryRelationProviderLifecycle(t *testing.T) {
 		}
 		bad := n
 		bad.Args[0] = nil
-		if bad.ValidateStoredProvider() == nil {
+		if bad.Validate() == nil {
 			t.Fatal("missing stored operand admitted")
 		}
 		substituted, err := n.Substitute(n.Info, n.Children())
@@ -144,7 +144,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 			n, c, _ := relationProviderUnit(t, tc.name, tc.id, tc.id, tc.a, tc.b)
 			check := func(node geometryRelation) {
 				t.Helper()
-				if err := node.ValidateStoredProvider(); err != nil {
+				if err := node.Validate(); err != nil {
 					t.Fatal(err)
 				}
 				v, err := node.Eval(c)
@@ -192,7 +192,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 			check(sub.(geometryRelation))
 			bad := n
 			bad.Args[1] = fresh.Args[1]
-			if bad.ValidateStoredProvider() == nil {
+			if bad.Validate() == nil {
 				t.Fatal("foreign stored operand admitted")
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

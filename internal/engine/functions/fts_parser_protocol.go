@@ -11,7 +11,6 @@ func (e FTSParser) IntrinsicVolatility() expr.Volatility {
 func (FTSParser) PlanningFold() expr.Fold                                  { return expr.FoldNever }
 func (FTSParser) PreflightFold() expr.Preflight                            { return expr.PreflightChildren }
 func (FTSParser) ClosedDefault(func(expr.Expr) bool) bool                  { return false }
-func (e FTSParser) ValidateStoredProvider() error                          { return e.Validate() }
 func (FTSParser) ClosureTransparent()                                      {}
 func (e FTSParser) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) { return true, true, false }
 func (e FTSParser) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {

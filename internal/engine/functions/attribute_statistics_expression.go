@@ -98,7 +98,6 @@ func (n attributeStatistics) Substitute(info expr.Info, children []expr.Expr) (e
 func (n attributeStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (n attributeStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (n attributeStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (n attributeStatistics) ValidateStoredProvider() error        { return n.Validate() }
 func (n attributeStatistics) ClosureTransparent()                  {}
 func (n attributeStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	n.Info, n.Args = info, children

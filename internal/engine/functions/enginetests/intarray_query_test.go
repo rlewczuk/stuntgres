@@ -149,7 +149,7 @@ func TestIntarrayQueryExpression(t *testing.T) {
 			}
 			bad := node
 			bad.Member = 46
-			if bad.ValidateStoredProvider() == nil {
+			if bad.Validate() == nil {
 				t.Fatal("estimator slot admitted as a predicate")
 			}
 			if node.IntrinsicVolatility() != expr.Immutable || expr.StrictNull(node) != expr.StrictAfter || expr.PreflightFold(node) != expr.PreflightNullOrEvaluate {

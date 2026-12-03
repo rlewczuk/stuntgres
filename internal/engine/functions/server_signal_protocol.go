@@ -59,4 +59,3 @@ func (n ServerSignal) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[0], nil
 }
-func (n ServerSignal) ValidateStoredProvider() error { return n.Validate() }

@@ -50,7 +50,7 @@ func TestSnapshotBinding(t *testing.T) {
 		if ref == nil || ref.RoutineOID() != tc.oid {
 			t.Fatal(tc.name, ref)
 		}
-		if err := node.(expr.StoredProvider).ValidateStoredProvider(); err != nil {
+		if ok, err := expr.ValidateStoredProvider(node); !ok || err != nil {
 			t.Fatal(err)
 		}
 		_, set := expr.SourceTraits(node)

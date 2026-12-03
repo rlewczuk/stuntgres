@@ -197,5 +197,3 @@ func (n PgNotify) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, er
 func (n PgNotify) WrittenOperand(written int) (expr.Expr, error) {
 	return writtenAt(n.Args[:], 2, written)
 }
-
-func (n PgNotify) ValidateStoredProvider() error { return n.Validate() }

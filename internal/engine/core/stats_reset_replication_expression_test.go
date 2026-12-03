@@ -66,7 +66,7 @@ func TestStatsResetReplicationExpressionAuthority(t *testing.T) {
 	if _, err := node.WrittenOperand(1); err == nil {
 		t.Fatal("invalid capture admitted")
 	}
-	if err := node.ValidateStoredProvider(); err != nil {
+	if err := node.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	op.Done()
@@ -127,7 +127,7 @@ func TestStatsResetReplicationExpressionAuthority(t *testing.T) {
 			typed = true
 		}
 	})
-	if !typed || storedNode.ValidateStoredProvider() != nil || storedNode.RoutineReference == nil || storedNode.RoutineReference.RoutineOID() != 6232 {
+	if !typed || storedNode.Validate() != nil || storedNode.RoutineReference == nil || storedNode.RoutineReference.RoutineOID() != 6232 {
 		t.Fatal("stored provider authority", storedExpression)
 	}
 	storedCapture, accepted, err := storedNode.Written(expr.WrittenFunction)

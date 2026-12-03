@@ -76,5 +76,3 @@ func (n SessionSignal) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-
-func (n SessionSignal) ValidateStoredProvider() error { return n.Validate() }

@@ -152,4 +152,3 @@ func (n TriggerBuiltin) Render() (expr.Rendering, error) {
 func (TriggerBuiltin) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n TriggerBuiltin) ValidateStoredProvider() error { return n.Validate() }

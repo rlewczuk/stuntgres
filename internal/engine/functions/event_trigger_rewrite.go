@@ -147,4 +147,3 @@ func (n EventTriggerRewrite) Render() (expr.Rendering, error) {
 func (EventTriggerRewrite) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n EventTriggerRewrite) ValidateStoredProvider() error { return n.Validate() }

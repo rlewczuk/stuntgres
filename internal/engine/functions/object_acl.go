@@ -95,6 +95,8 @@ func (n ObjectACL) Validate() error {
 	return nil
 }
 
+func (ObjectACL) StoredExcluded() {}
+
 func (n ObjectACL) Children() []expr.Expr { return n.Args[:] }
 
 func (n ObjectACL) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

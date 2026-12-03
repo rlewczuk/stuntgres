@@ -95,7 +95,7 @@ func TestControlDataShapeValidation(t *testing.T) {
 				}
 				bad.Usage = shape.Usage()
 			}
-			if bad.Validate() == nil || bad.ValidateStoredProvider() == nil {
+			if bad.Validate() == nil || bad.Validate() == nil {
 				t.Fatal("accepted", fault)
 			}
 			if _, err := bad.Render(); err == nil {

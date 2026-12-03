@@ -191,4 +191,3 @@ func (n StatsXactBlocks) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n StatsXactBlocks) ValidateStoredProvider() error { return n.Validate() }

@@ -254,8 +254,6 @@ func (n TypeInquiry) Validate() error {
 	return nil
 }
 
-func (n TypeInquiry) ValidateStoredProvider() error { return n.Validate() }
-
 func (n TypeInquiry) unknownSQL() string {
 	literal := "NULL"
 	if n.unknown.raw.Value.Kind != parser.NullValue {

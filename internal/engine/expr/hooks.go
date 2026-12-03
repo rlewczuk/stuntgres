@@ -129,11 +129,34 @@ func StrictNull(node Expr) Strict {
 	return StrictNone
 }
 
-// StoredProvider marks a node that a stored generation plan may contain.
-// Catalog validation calls ValidateStoredProvider before validating the
-// children, and rejects protocol nodes without the hook.
+// StoredProvider is a node's explicit validation hook for the generic stored
+// generation plan path; see ValidateStoredProvider.
 type StoredProvider interface {
 	ValidateStoredProvider() error
+}
+
+// StoredExcluded disables Validate fallback for nodes without a StoredProvider
+// hook. It does not affect concrete generation-plan validation.
+type StoredExcluded interface{ StoredExcluded() }
+
+// validated is a node that checks its own provider and children.
+type validated interface{ Validate() error }
+
+// ValidateStoredProvider validates node for the generic stored generation plan
+// path. An explicit StoredProvider hook takes precedence. Otherwise a matching
+// Validate method is used unless node is StoredExcluded. If neither applies,
+// ok is false and err is nil. The caller validates children after success.
+func ValidateStoredProvider(node Expr) (ok bool, err error) {
+	if hook, isHook := node.(StoredProvider); isHook {
+		return true, hook.ValidateStoredProvider()
+	}
+	if _, excluded := node.(StoredExcluded); excluded {
+		return false, nil
+	}
+	if v, isValidated := node.(validated); isValidated {
+		return true, v.Validate()
+	}
+	return false, nil
 }
 
 // Referencing nodes hold one catalog object reference besides their metadata

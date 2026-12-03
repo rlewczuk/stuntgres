@@ -20,7 +20,7 @@ func TestDictionaryLexizeLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := node.ValidateStoredProvider(); err != nil {
+	if err := node.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	if node.IntrinsicVolatility() != expr.Immutable || node.PreflightFold() != expr.PreflightNullOrEvaluate {

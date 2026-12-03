@@ -57,7 +57,6 @@ func (e SegInterval) Validate() error {
 	return nil
 }
 func (e SegInterval) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e SegInterval) ValidateStoredProvider() error        { return e.Validate() }
 func (e SegInterval) Render() (expr.Rendering, error) {
 	spec := callRendering("SegInterval "+e.Plan.Operation().Routine(), e.Children(), e.Plan.Operation().Routine(), e.Children())
 	spec.Replay.Validate = e.Validate

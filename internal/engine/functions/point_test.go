@@ -34,7 +34,7 @@ func TestPointProviderLifecycle(t *testing.T) {
 		for _, function := range []bool{false, true} {
 			n, c, order := pointProviderUnit(t, op, function)
 			fresh, _, _ := pointProviderUnit(t, op, function)
-			if err := n.ValidateStoredProvider(); err != nil {
+			if err := n.Validate(); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := n.Eval(c); err != nil || !reflect.DeepEqual(*order, []int{0, 1}) {

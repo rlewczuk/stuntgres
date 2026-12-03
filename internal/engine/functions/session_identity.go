@@ -144,6 +144,8 @@ func (n Identity) Validate() error {
 	}
 	return nil
 }
+
+func (Identity) StoredExcluded()         {}
 func (n Identity) Children() []expr.Expr { return nil }
 func (n Identity) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("identity", children, 0); err != nil {

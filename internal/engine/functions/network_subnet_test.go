@@ -31,7 +31,7 @@ func TestNetworkSubnetProviderLifecycle(t *testing.T) {
 	for _, op := range []sqltype.NetworkSubnetOperator{sqltype.NetworkSubnetSub, sqltype.NetworkSubnetSubeq, sqltype.NetworkSubnetSup, sqltype.NetworkSubnetSupeq, sqltype.NetworkSubnetOverlap} {
 		n, c, order := subnetUnit(t, op)
 		fresh, _, _ := subnetUnit(t, op)
-		if n.ValidateStoredProvider() != nil {
+		if n.Validate() != nil {
 			t.Fatal("invalid provider")
 		}
 		if _, err := n.Eval(c); err != nil || !reflect.DeepEqual(*order, []int{0, 1}) {

@@ -71,4 +71,3 @@ func (n RecoveryControl) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n RecoveryControl) ValidateStoredProvider() error { return n.Validate() }

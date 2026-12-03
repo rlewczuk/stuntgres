@@ -95,7 +95,6 @@ func (e IntarrayQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Operation.Eval(ctx, left, right, e.Formals[0], e.Formals[1], e.Usage.Type)
 }
 
-func (e IntarrayQuery) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntarrayQuery) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntarrayQuery) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarrayQuery) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }

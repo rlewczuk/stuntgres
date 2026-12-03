@@ -117,6 +117,8 @@ func (n PGExpandArray) Validate() error {
 	}
 	return nil
 }
+
+func (PGExpandArray) StoredExcluded() {}
 func (PGExpandArray) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: expandarray set used as scalar")
 }

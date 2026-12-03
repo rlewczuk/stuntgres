@@ -87,7 +87,6 @@ func (e FTSHeadline) Validate() error {
 	}
 	return nil
 }
-func (e FTSHeadline) ValidateStoredProvider() error { return e.Validate() }
 func (e FTSHeadline) IntrinsicVolatility() expr.Volatility {
 	if e.Plan.Operation().Explicit {
 		return expr.Immutable

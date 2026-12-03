@@ -164,13 +164,18 @@ func TestACLNodesProtocol(t *testing.T) {
 		t.Fatal("slot order is part of the object ACL grouping identity")
 	}
 	if _, ok := any(object).(expr.StoredProvider); ok {
-		t.Fatal("pg_get_acl must not be a stored generation provider")
+		t.Fatal("pg_get_acl must not implement the explicit stored provider hook")
 	}
 	if _, ok := any(inquiry).(expr.StoredProvider); ok {
-		t.Fatal("access inquiries must not be stored generation providers")
+		t.Fatal("access inquiries must not implement the explicit stored provider hook")
 	}
-	if err := acl.ValidateStoredProvider(); err != nil {
-		t.Fatal("stored acldefault", err)
+	for _, node := range []expr.Expr{object, inquiry} {
+		if ok, err := expr.ValidateStoredProvider(node); ok || err != nil {
+			t.Fatalf("stored validation for %T = (%t, %v), want (false, nil)", node, ok, err)
+		}
+	}
+	if ok, err := expr.ValidateStoredProvider(acl); !ok || err != nil {
+		t.Fatalf("stored validation for acldefault = (%t, %v), want (true, nil)", ok, err)
 	}
 }
 

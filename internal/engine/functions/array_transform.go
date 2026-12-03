@@ -362,8 +362,6 @@ func (e ArrayTransform) PlanningFold() expr.Fold {
 	return expr.FoldConstant
 }
 
-func (e ArrayTransform) ValidateStoredProvider() error { return e.Validate() }
-
 // Retag remaps the bound sort collation.
 func (e ArrayTransform) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	ref, conflict := e.Sort.InputCollation()

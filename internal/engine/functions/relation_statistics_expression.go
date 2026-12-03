@@ -100,7 +100,6 @@ func (n relationStatistics) Substitute(info expr.Info, children []expr.Expr) (ex
 func (n relationStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (n relationStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (n relationStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (n relationStatistics) ValidateStoredProvider() error        { return n.Validate() }
 func (n relationStatistics) ClosureTransparent()                  {}
 func (n relationStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	n.Info, n.Args = info, children

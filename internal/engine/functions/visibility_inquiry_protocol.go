@@ -42,6 +42,8 @@ func (n VisibilityInquiry) Validate() error {
 	}
 	return nil
 }
+
+func (VisibilityInquiry) StoredExcluded() {}
 func (n VisibilityInquiry) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err

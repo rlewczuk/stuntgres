@@ -228,6 +228,13 @@ func TestTransactionIdentityCompletion(t *testing.T) {
 	})
 }
 
+// storedProviderValid reports whether a stored generation plan may contain node
+// and node validates there.
+func storedProviderValid(node expr.Expr) bool {
+	ok, err := expr.ValidateStoredProvider(node)
+	return ok && err == nil
+}
+
 func TestTransactionIdentityBinding(t *testing.T) {
 	ctx := context.Background()
 	e := engine.New()
@@ -253,7 +260,7 @@ func TestTransactionIdentityBinding(t *testing.T) {
 			t.Fatal(tc.name, err)
 		}
 		n := bound
-		if err := n.(expr.StoredProvider).ValidateStoredProvider(); err != nil {
+		if ok, err := expr.ValidateStoredProvider(n); !ok || err != nil {
 			t.Fatal(err)
 		}
 		reference := expr.InfoOf(n).CallRoutineReference()
@@ -316,7 +323,7 @@ func TestTransactionIdentityBinding(t *testing.T) {
 			}
 			return fb.Type(d.ID())
 		})
-		if err != nil || mapped.(expr.StoredProvider).ValidateStoredProvider() != nil {
+		if err != nil || !storedProviderValid(mapped) {
 			t.Fatal("retag provider", err)
 		}
 		if !reflect.DeepEqual(expr.Expr(n).(expr.Composite).Children(), expr.Expr(persisted).(expr.Composite).Children()) {

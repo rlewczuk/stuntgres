@@ -68,4 +68,3 @@ func (n ReplicationMessages) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n ReplicationMessages) ValidateStoredProvider() error { return n.Validate() }

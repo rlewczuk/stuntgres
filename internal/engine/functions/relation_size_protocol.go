@@ -74,5 +74,4 @@ func (n SizeInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool,
 	}
 	return expr.WrittenOperands{Count: count, Inline: [2]expr.Expr{n.Arg, n.Fork}}, true, nil
 }
-func (n SizeInquiry) ValidateStoredProvider() error                        { return n.Validate() }
 func (SizeInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) { return true, true, false }

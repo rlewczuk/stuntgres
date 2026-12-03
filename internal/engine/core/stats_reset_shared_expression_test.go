@@ -67,7 +67,7 @@ func TestStatsResetSharedExpressionOwnership(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(child, original) {
 			t.Fatal("capture operand", err)
 		}
-		if node.ValidateStoredProvider() != nil {
+		if node.Validate() != nil {
 			t.Fatal("stored validation")
 		}
 		op.Done()
@@ -101,7 +101,7 @@ func TestStatsResetSharedExpressionOwnership(t *testing.T) {
 	plan.WalkExpression(expression, func(child expr.Expr) {
 		if node, ok := child.(functions.StatsResetShared); ok {
 			typed = true
-			if node.ValidateStoredProvider() != nil || node.RoutineReference == nil || node.RoutineReference.RoutineOID() != 3775 {
+			if node.Validate() != nil || node.RoutineReference == nil || node.RoutineReference.RoutineOID() != 3775 {
 				t.Fatal("stored provider ownership")
 			}
 		}

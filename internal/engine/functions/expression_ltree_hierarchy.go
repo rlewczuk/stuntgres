@@ -88,7 +88,6 @@ func (e LtreeHierarchy) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	return e.Operation.Eval(ctx, left, right, e.Formals[0], e.Formals[1], e.Usage.Type)
 }
-func (e LtreeHierarchy) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreeHierarchy) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreeHierarchy) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreeHierarchy) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }

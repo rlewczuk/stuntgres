@@ -38,7 +38,7 @@ func TestRegLookupRelTypeStoredInputCapture(t *testing.T) {
 	for attribute := int32(1); attribute <= 3; attribute++ {
 		node := relation.ColumnMeta.Defaults[attribute].Expression
 		lookup, ok := node.(functions.RegLookup)
-		if !ok || lookup.Kind != functions.RegLookupTypemod || lookup.ResultUsage().Type.ID() != sqltype.Int4 || lookup.ValidateStoredProvider() != nil {
+		if !ok || lookup.Kind != functions.RegLookupTypemod || lookup.ResultUsage().Type.ID() != sqltype.Int4 || lookup.Validate() != nil {
 			t.Fatal("catalog did not retain the genuine INT4 declaration recipe", node)
 		}
 		provider, err := routine.ExpressionRoutineDescriptor(lookup)
@@ -170,7 +170,7 @@ func TestRegLookupRelTypePreparedOwnership(t *testing.T) {
 		}
 		for i, oid := range []uint32{3495, 4086, 3493, 6317} {
 			node, ok := binding.Resource.Root.Expressions[i].(functions.RegLookup)
-			if !ok || node.ValidateStoredProvider() != nil || node.RoutineReference.RoutineOID() != oid || node.Properties().Volatility != expr.Stable || node.PlanningFold() != expr.FoldNever {
+			if !ok || node.Validate() != nil || node.RoutineReference.RoutineOID() != oid || node.Properties().Volatility != expr.Stable || node.PlanningFold() != expr.FoldNever {
 				t.Fatal("stable lookup was cached or lost routine provenance", i)
 			}
 			if node.ResultUsage().Type.ID() != []sqltype.ID{sqltype.Regclass, sqltype.Regnamespace, sqltype.Regtype, sqltype.Int4}[i] {

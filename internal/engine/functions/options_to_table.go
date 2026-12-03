@@ -73,6 +73,8 @@ func (n OptionsToTable) Validate() error {
 	}
 	return nil
 }
+
+func (OptionsToTable) StoredExcluded() {}
 func (OptionsToTable) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: options-to-table set used as scalar")
 }

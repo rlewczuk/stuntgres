@@ -79,6 +79,8 @@ func (n XML2XPathTable) Validate() error {
 	}
 	return nil
 }
+
+func (XML2XPathTable) StoredExcluded() {}
 func (n XML2XPathTable) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("xpath_table requires a source invocation")
 }

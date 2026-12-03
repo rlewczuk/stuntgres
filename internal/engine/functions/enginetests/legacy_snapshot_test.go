@@ -18,7 +18,7 @@ func legacySnapshotProtocols(t *testing.T, node expr.Expr, name string, oid uint
 	if err != nil || declaration == nil || declaration.Builtin == nil || uint32(declaration.Address().ObjectID) != oid || !declaration.Strict || declaration.Volatility != volatility || declaration.Builtin.Parallel != parallel || declaration.ReturnsSet() != set || node.ResultUsage().Type.ID() != result {
 		t.Fatal("released declaration", name, declaration, err)
 	}
-	if err := node.(expr.StoredProvider).ValidateStoredProvider(); err != nil {
+	if ok, err := expr.ValidateStoredProvider(node); !ok || err != nil {
 		t.Fatal(name, err)
 	}
 	composite := node.(expr.Composite)

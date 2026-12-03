@@ -63,7 +63,6 @@ func (e circle) Validate() error {
 	return nil
 }
 func (e circle) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e circle) ValidateStoredProvider() error        { return e.Validate() }
 func (e circle) Render() (expr.Rendering, error) {
 	name := e.Plan.Name()
 	if e.Function {

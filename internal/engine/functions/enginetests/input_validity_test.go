@@ -99,7 +99,7 @@ func TestInputValidityProtocols(t *testing.T) {
 		if err != nil || len(rendering.Args) != 2 || rendering.Args[0].Expr != n.Args[0] {
 			t.Fatal("render lost operands", err)
 		}
-		if n.ValidateStoredProvider() != nil || !n.ClosedDefault(func(expr.Expr) bool { return true }) || n.ClosedDefault(func(expr.Expr) bool { return false }) {
+		if n.Validate() != nil || !n.ClosedDefault(func(expr.Expr) bool { return true }) || n.ClosedDefault(func(expr.Expr) bool { return false }) {
 			t.Fatal("stored/default protocol")
 		}
 		if !n.SameGroup(rebuilt, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, true) {

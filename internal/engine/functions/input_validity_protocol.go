@@ -37,8 +37,7 @@ func (n InputValidity) Written(kind expr.WrittenKind) (expr.WrittenOperands, boo
 	}
 	return expr.WrittenOperands{Count: 2, Inline: n.Args}, true, nil
 }
-func (n InputValidity) ValidateStoredProvider() error { return n.Validate() }
-func (n InputValidity) Children() []expr.Expr         { return n.Args[:] }
+func (n InputValidity) Children() []expr.Expr { return n.Args[:] }
 func (n InputValidity) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 2 || children[0] == nil || children[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid input-validity children")

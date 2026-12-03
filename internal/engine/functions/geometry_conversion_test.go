@@ -56,7 +56,7 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 	for op := sqltype.BoxCircle; op <= sqltype.PolygonPath; op++ {
 		n, c, order := conversionProviderUnit(t, op)
 		fresh, _, _ := conversionProviderUnit(t, op)
-		if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !expr.LooksLikeFunction(n) {
+		if n.Validate() != nil || n.IntrinsicVolatility() != expr.Immutable || !expr.LooksLikeFunction(n) {
 			t.Fatal("provider contract", op)
 		}
 		if _, err := n.Eval(c); err != nil {
@@ -100,7 +100,7 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 			t.Fatal("namespace lost from group identity")
 		}
 		foreign, err := n.Substitute(n.Info, fresh.Children())
-		if err != nil || foreign.(geometryConversion).ValidateStoredProvider() == nil {
+		if err != nil || foreign.(geometryConversion).Validate() == nil {
 			t.Fatal("substituted foreign operands passed stored validation", err)
 		}
 		for _, arg := range spec.Args {

@@ -103,8 +103,6 @@ func (e NetworkFormat) PreflightFold() expr.Preflight {
 	}
 }
 
-func (e NetworkFormat) ValidateStoredProvider() error { return e.Validate() }
-
 var _ expr.Renderable = NetworkFormat{}
 
 // Render implements expr.Renderable.

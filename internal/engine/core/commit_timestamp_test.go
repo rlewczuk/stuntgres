@@ -333,7 +333,7 @@ func TestCommitTimeExpression(t *testing.T) {
 			t.Fatal(err)
 		}
 		n := bound
-		if err := n.(expr.StoredProvider).ValidateStoredProvider(); err != nil {
+		if ok, err := expr.ValidateStoredProvider(n); !ok || err != nil {
 			t.Fatal(err)
 		}
 		if n.Properties().Volatility != expr.Volatile || exec.PlannedVolatility(n) != expr.Volatile || plan.GenerationImmutable(n) || exec.ConditionalConstantInputs(n) || !analyze.SameGroupExpression(n, n) {
@@ -355,7 +355,7 @@ func TestCommitTimeExpression(t *testing.T) {
 			t.Fatal(recipe, err)
 		}
 		persisted, err := stored.RemapExpression(n, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, nil)
-		if err != nil || !analyze.SameGroupExpression(n, persisted) || persisted.(expr.StoredProvider).ValidateStoredProvider() != nil {
+		if err != nil || !analyze.SameGroupExpression(n, persisted) || !storedProviderValid(persisted) {
 			t.Fatal("symbolic persistence lost the inquiry signature or argument", err)
 		}
 		if len(n.(expr.Composite).Children()) != 0 {
@@ -378,7 +378,7 @@ func TestCommitTimeExpression(t *testing.T) {
 			}
 			next := persisted
 			mappedColumn := next.(expr.Composite).Children()[0].(plan.ColumnExpr)
-			if next.(expr.StoredProvider).ValidateStoredProvider() != nil || expr.InfoOf(next).CallRoutineReference() != expr.InfoOf(n).CallRoutineReference() || next.Properties() != withColumn.Properties() || next.ResultUsage() != n.ResultUsage() || mappedColumn.Origin.Address.SubID != 2 || mappedColumn.Slot != 3 {
+			if !storedProviderValid(next) || expr.InfoOf(next).CallRoutineReference() != expr.InfoOf(n).CallRoutineReference() || next.Properties() != withColumn.Properties() || next.ResultUsage() != n.ResultUsage() || mappedColumn.Origin.Address.SubID != 2 || mappedColumn.Slot != 3 {
 				t.Fatal("persistence failed to remap the inquiry's child")
 			}
 			originalColumn := withColumn.(expr.Composite).Children()[0].(plan.ColumnExpr)
@@ -394,7 +394,7 @@ func TestCommitTimeExpression(t *testing.T) {
 			}
 			return fb.Type(d.ID())
 		})
-		if err != nil || mapped.(expr.StoredProvider).ValidateStoredProvider() != nil {
+		if err != nil || !storedProviderValid(mapped) {
 			t.Fatal("retagged provider", err)
 		}
 	}

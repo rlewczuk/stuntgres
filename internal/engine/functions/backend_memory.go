@@ -152,7 +152,6 @@ func (n BackendMemoryContexts) Render() (expr.Rendering, error) {
 func (BackendMemoryContexts) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n BackendMemoryContexts) ValidateStoredProvider() error { return n.Validate() }
 func (BackendMemoryContexts) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.BackendMemoryContexts")
 }

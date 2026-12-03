@@ -109,7 +109,6 @@ func (e HstoreJSON) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return value.HstoreJSON(ctx, e.Formal, e.Usage.Type, e.Loose)
 }
-func (e HstoreJSON) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreJSON) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreJSON) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e HstoreJSON) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }

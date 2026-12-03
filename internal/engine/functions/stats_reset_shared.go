@@ -214,7 +214,6 @@ func (n StatsResetShared) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n StatsResetShared) ValidateStoredProvider() error { return n.Validate() }
 func (StatsResetShared) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.StatsResetShared")
 }

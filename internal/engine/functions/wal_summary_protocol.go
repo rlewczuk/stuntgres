@@ -75,4 +75,3 @@ func (n WALSummary) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n WALSummary) ValidateStoredProvider() error { return n.Validate() }

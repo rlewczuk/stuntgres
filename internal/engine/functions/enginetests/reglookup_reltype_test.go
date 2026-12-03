@@ -67,7 +67,7 @@ func TestRegLookupRelTypeBinding(t *testing.T) {
 				} {
 					bad := n
 					mutate(&bad)
-					if bad.Validate() == nil || bad.ValidateStoredProvider() == nil {
+					if bad.Validate() == nil || bad.Validate() == nil {
 						t.Fatal("invalid immutable recipe admitted", bad)
 					}
 				}
@@ -239,7 +239,7 @@ func TestRegLookupRelTypeProtocol(t *testing.T) {
 				t.Fatal("one typed child capture", capture, err)
 			}
 			rendering, err := n.Render()
-			if err != nil || rendering.Name != regLookupRelTypeCases[i].name || rendering.Form != expr.FormCall || rendering.Replay.Validate() != nil || n.ValidateStoredProvider() != nil {
+			if err != nil || rendering.Name != regLookupRelTypeCases[i].name || rendering.Form != expr.FormCall || rendering.Replay.Validate() != nil || n.Validate() != nil {
 				t.Fatal("stored runtime rendering", rendering, err)
 			}
 			if !n.ClosedDefault(func(expr.Expr) bool { return true }) || n.ClosedDefault(func(expr.Expr) bool { return false }) {

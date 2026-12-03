@@ -74,7 +74,6 @@ func (n DatabaseFilesInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperan
 	}
 	return expr.WrittenOperands{Count: count, Inline: [2]expr.Expr{n.Arg, n.Second}}, true, nil
 }
-func (n DatabaseFilesInquiry) ValidateStoredProvider() error { return n.Validate() }
 func (DatabaseFilesInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }

@@ -131,8 +131,10 @@ functions instead of asserting the interface.
   distinct from `FoldNever`: relational providers still preflight their inputs.
   **`StrictFolding`** (`StrictNull`): when a literal NULL child replaces
   the call with a typed NULL.
-- **`StoredProvider`** (`ValidateStoredProvider`): stored generation plans
-  reject protocol nodes without it.
+- **`ValidateStoredProvider`** checks a node on the generic stored generation
+  plan path. An explicit `StoredProvider` hook takes precedence. Otherwise
+  `Validate() error` supplies the answer unless the node is `StoredExcluded`.
+  Concrete plan validation remains separate.
 - **`Referencing`** (`ObjectReference`): the one catalog object reference a call
   node holds besides its children; stored dependency collection records it.
   The owned `ReferenceOperands` accessor supplies by-value fixed storage or

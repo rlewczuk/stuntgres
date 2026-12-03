@@ -48,4 +48,3 @@ func (n EventTriggerDDLCommands) Render() (expr.Rendering, error) {
 func (EventTriggerDDLCommands) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n EventTriggerDDLCommands) ValidateStoredProvider() error { return n.Validate() }

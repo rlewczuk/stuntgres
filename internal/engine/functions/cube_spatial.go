@@ -62,7 +62,6 @@ func (e CubeSpatial) Validate() error {
 	return nil
 }
 func (e CubeSpatial) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e CubeSpatial) ValidateStoredProvider() error        { return e.Validate() }
 func (e CubeSpatial) Render() (expr.Rendering, error) {
 	spec := callRendering("CubeSpatial "+e.Plan.Operation().Routine(), e.Children(), e.Plan.Operation().Routine(), e.Children())
 	spec.Replay.Validate = e.Validate

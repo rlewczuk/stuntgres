@@ -199,7 +199,6 @@ func (n StatsResetReplication) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n StatsResetReplication) ValidateStoredProvider() error { return n.Validate() }
 func (StatsResetReplication) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.StatsResetReplication")
 }

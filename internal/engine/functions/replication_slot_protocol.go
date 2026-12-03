@@ -76,4 +76,3 @@ func (n ReplicationSlot) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Args[i], nil
 }
-func (n ReplicationSlot) ValidateStoredProvider() error { return n.Validate() }

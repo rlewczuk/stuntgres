@@ -67,7 +67,6 @@ func (n WALName) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Arg, nil
 }
-func (n WALName) ValidateStoredProvider() error { return n.Validate() }
 func (n WALName) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.WALName")
 	s.JumbleText(n.Kind.Name())

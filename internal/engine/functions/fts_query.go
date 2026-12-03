@@ -93,7 +93,6 @@ func (e ftsQuery) Validate() error {
 	}
 	return nil
 }
-func (e ftsQuery) ValidateStoredProvider() error { return e.Validate() }
 func (e ftsQuery) IntrinsicVolatility() expr.Volatility {
 	if e.Plan.Operation() == sqltype.FTSRewriteSQL {
 		return expr.Volatile

@@ -89,4 +89,3 @@ func (n LogicalDecoding) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n LogicalDecoding) ValidateStoredProvider() error { return n.Validate() }

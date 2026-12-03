@@ -147,7 +147,7 @@ func TestBackupControlRebuildValidation(t *testing.T) {
 			bad.Args = [2]expr.Expr{}
 			bad.Slots = [2]uint8{}
 		}
-		if bad.Validate() == nil || bad.ValidateStoredProvider() == nil {
+		if bad.Validate() == nil || bad.Validate() == nil {
 			t.Fatal("accepted malformed recipe", change)
 		}
 	}

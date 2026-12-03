@@ -104,6 +104,8 @@ func (e Levenshtein) Validate() error {
 	return nil
 }
 
+func (Levenshtein) StoredExcluded() {}
+
 func (e Levenshtein) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

@@ -114,7 +114,6 @@ func (e FTS) Validate() error {
 	}
 	return nil
 }
-func (e FTS) ValidateStoredProvider() error { return e.Validate() }
 func (e FTS) IntrinsicVolatility() expr.Volatility {
 	if e.Plan.Operation() == sqltype.FTSMatchTT || e.Plan.Operation() == sqltype.FTSMatchTQ {
 		return expr.Stable

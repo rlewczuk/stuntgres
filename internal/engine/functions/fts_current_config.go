@@ -100,7 +100,6 @@ func (n FTSCurrentConfig) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	n.Info = info
 	return n, n.Validate()
 }
-func (n FTSCurrentConfig) ValidateStoredProvider() error      { return n.Validate() }
 func (FTSCurrentConfig) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (FTSCurrentConfig) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (FTSCurrentConfig) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

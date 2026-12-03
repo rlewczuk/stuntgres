@@ -453,11 +453,11 @@ func ValidateGenerationPlan(view catalog.Read, d *catalog.Relation, node expr.Ex
 		return pair(n.Dictionary, n.Arg)
 	case expr.Composite:
 		// Last, so the explicit engine wrappers above keep precedence.
-		stored, ok := n.(expr.StoredProvider)
+		ok, err := expr.ValidateStoredProvider(n)
 		if !ok {
 			return fmt.Errorf("stuntgres: unsupported generation plan provider %T", node)
 		}
-		if err := stored.ValidateStoredProvider(); err != nil {
+		if err != nil {
 			return err
 		}
 		return args(n.Children())

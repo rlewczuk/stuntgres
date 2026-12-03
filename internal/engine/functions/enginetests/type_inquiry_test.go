@@ -57,7 +57,7 @@ func TestTypeDescribeProtocol(t *testing.T) {
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			n := bind(t, tc.source)
-			if err := n.ValidateStoredProvider(); err != nil {
+			if err := n.Validate(); err != nil {
 				t.Fatal(err)
 			}
 			if n.RoutineReference == nil || n.RoutineReference.RoutineOID() != tc.routine || n.ResultUsage().Type.ID() != tc.result || n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren {
@@ -168,7 +168,7 @@ func TestTypeDescribeProtocol(t *testing.T) {
 					t.Fatal("malformed IO authority acquired logical705")
 				}
 			}
-			if err := n.ValidateStoredProvider(); err != nil {
+			if err := n.Validate(); err != nil {
 				t.Fatal("rejected transport changed original", err)
 			}
 		}

@@ -102,7 +102,6 @@ func (e IntbigIO) SourceAllowed() (bool, bool) { return true, false }
 func (e IntbigIO) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(e.Eval(c))
 }
-func (e IntbigIO) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntbigIO) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntbigIO) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntbigIO) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }

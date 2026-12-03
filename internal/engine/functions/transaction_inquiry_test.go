@@ -14,7 +14,7 @@ func TestTransactionInquiryImmutableProtocols(t *testing.T) {
 	timestamp := commitTimestampExpression{Info: expr.Info{Usage: d[sqltype.Timestamptz].Usage(), Property: expr.Properties{Volatility: expr.Volatile}, RoutineReference: jsonpathArrayUnitReference(3581)}, kind: commitTimestampScalar, arg: original}
 	for _, node := range []expr.Composite{identity, timestamp} {
 		info := expr.InfoOf(node)
-		if err := node.(expr.StoredProvider).ValidateStoredProvider(); err != nil {
+		if ok, err := expr.ValidateStoredProvider(node); !ok || err != nil {
 			t.Fatal(err)
 		}
 		if _, err := node.Rebuild(info, []expr.Expr{other}); err == nil {

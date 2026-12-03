@@ -107,4 +107,3 @@ func (n Tcn) Render() (expr.Rendering, error) {
 func (Tcn) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n Tcn) ValidateStoredProvider() error { return n.Validate() }

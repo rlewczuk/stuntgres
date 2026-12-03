@@ -247,7 +247,7 @@ func TestRegLookupCollRoleProtocol(t *testing.T) {
 		if n.Kind == functions.RegLookupRole {
 			name = "to_regrole"
 		}
-		if err != nil || rendering.Form != expr.FormCall || rendering.Name != name || len(rendering.Args) != 1 || !reflect.DeepEqual(rendering.Args[0].Expr, n.Arg) || rendering.Replay.Validate() != nil || n.ValidateStoredProvider() != nil {
+		if err != nil || rendering.Form != expr.FormCall || rendering.Name != name || len(rendering.Args) != 1 || !reflect.DeepEqual(rendering.Args[0].Expr, n.Arg) || rendering.Replay.Validate() != nil || n.Validate() != nil {
 			t.Fatal("callable stored rendering", rendering, err)
 		}
 		if !n.ClosedDefault(func(expr.Expr) bool { return true }) || n.ClosedDefault(func(expr.Expr) bool { return false }) {

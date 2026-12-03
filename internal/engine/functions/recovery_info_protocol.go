@@ -40,7 +40,6 @@ func (n RecoveryInfo) Render() (expr.Rendering, error) {
 func (RecoveryInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n RecoveryInfo) ValidateStoredProvider() error { return n.Validate() }
 
 func (WALResourceManagers) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (WALResourceManagers) PlanningFold() expr.Fold                 { return expr.FoldNever }
@@ -82,4 +81,3 @@ func (n WALResourceManagers) Render() (expr.Rendering, error) {
 func (WALResourceManagers) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n WALResourceManagers) ValidateStoredProvider() error { return n.Validate() }

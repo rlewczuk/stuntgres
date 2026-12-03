@@ -20,7 +20,7 @@ func TestFTSMatchProviderLifecycle(t *testing.T) {
 			if text {
 				wantVol = expr.Stable
 			}
-			if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != wantVol || n.PreflightFold() != expr.PreflightNullOrEvaluate || n.LooksLikeFunction() != function {
+			if n.Validate() != nil || n.IntrinsicVolatility() != wantVol || n.PreflightFold() != expr.PreflightNullOrEvaluate || n.LooksLikeFunction() != function {
 				t.Fatal("provider contract", op)
 			}
 			_, err := n.Eval(c)

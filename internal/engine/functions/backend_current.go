@@ -286,5 +286,4 @@ func (n BackendCurrent) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n BackendCurrent) ValidateStoredProvider() error     { return n.Validate() }
 func (BackendCurrent) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.BackendCurrent") }

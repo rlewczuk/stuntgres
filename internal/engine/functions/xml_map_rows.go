@@ -173,7 +173,6 @@ func (e XMLMapping) Validate() error {
 	}
 	return nil
 }
-func (e XMLMapping) ValidateStoredProvider() error { return e.Validate() }
 func (e XMLMapping) IntrinsicVolatility() expr.Volatility {
 	if e.Operation.Relation() || e.Operation.Scope() {
 		return expr.Stable

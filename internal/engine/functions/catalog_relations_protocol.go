@@ -64,8 +64,6 @@ func (n CatalogForeignKeys) Retag(info expr.Info, children []expr.Expr, changed 
 	}
 	return n, true, nil
 }
-func (n CatalogUserName) ValidateStoredProvider() error    { return n.Validate() }
-func (n CatalogForeignKeys) ValidateStoredProvider() error { return n.Validate() }
 func (CatalogUserName) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }

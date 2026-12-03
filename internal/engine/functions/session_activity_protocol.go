@@ -45,4 +45,3 @@ func (n SessionActivity) Render() (expr.Rendering, error) {
 func (SessionActivity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n SessionActivity) ValidateStoredProvider() error { return n.Validate() }

@@ -28,7 +28,7 @@ func TestFTSHeadlineProviderLifecycle(t *testing.T) {
 	}
 	retain := func(t *testing.T, node functions.FTSHeadline) {
 		t.Helper()
-		if err := node.ValidateStoredProvider(); err != nil {
+		if err := node.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		for _, change := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(node, i, c) }} {

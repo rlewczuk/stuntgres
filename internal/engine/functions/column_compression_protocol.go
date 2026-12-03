@@ -42,7 +42,6 @@ func (n ColumnCompression) Validate() error {
 	return nil
 }
 
-func (n ColumnCompression) ValidateStoredProvider() error { return n.Validate() }
 func (n ColumnCompression) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err

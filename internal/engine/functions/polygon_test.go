@@ -38,7 +38,7 @@ func TestPolygonProviderLifecycle(t *testing.T) {
 		for _, function := range []bool{false, true} {
 			n, c, order := polygonProviderUnit(t, op, function)
 			fresh, _, _ := polygonProviderUnit(t, op, function)
-			if err := n.ValidateStoredProvider(); err != nil {
+			if err := n.Validate(); err != nil {
 				t.Fatal(err)
 			}
 			if v, err := n.Eval(c); err != nil || v.IsNull() || !reflect.DeepEqual(*order, []int{0, 1}) {

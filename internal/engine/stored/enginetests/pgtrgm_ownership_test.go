@@ -73,7 +73,7 @@ func TestPgTrgmExpressionOwnership(t *testing.T) {
 		if call.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 			t.Fatal("missing source occurrence or actual catalog provenance")
 		}
-		if err := call.ValidateStoredProvider(); err != nil {
+		if err := call.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		member := functions.PgTrgmMembers[call.Member]

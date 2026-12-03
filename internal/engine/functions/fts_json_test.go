@@ -47,7 +47,7 @@ func TestFTSJSONLifecycle(t *testing.T) {
 						t.Fatal(rebuilt, err)
 					}
 				}
-				if err := node.ValidateStoredProvider(); err != nil {
+				if err := node.Validate(); err != nil {
 					t.Fatal(err)
 				}
 				spec, err := node.Render()

@@ -36,7 +36,7 @@ func TestFTSRankProviderLifecycle(t *testing.T) {
 					args[i] = stringUnitArgument{Info: expr.Info{Usage: types[id].Usage()}, value: value, order: &order, index: i}
 				}
 				node, err := newFTSRank(expr.Info{Usage: types[sqltype.Float4].Usage()}, op, args)
-				if err != nil || node.ValidateStoredProvider() != nil {
+				if err != nil || node.Validate() != nil {
 					t.Fatal(op, err)
 				}
 				if node.IntrinsicVolatility() != expr.Immutable || node.PreflightFold() != expr.PreflightNullOrEvaluate {

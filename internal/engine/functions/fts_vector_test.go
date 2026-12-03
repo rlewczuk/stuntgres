@@ -39,7 +39,7 @@ func TestFTSVectorFunctionsProviderLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := node.ValidateStoredProvider(); err != nil {
+		if err := node.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		volatility, preflight := expr.Immutable, expr.PreflightNullOrEvaluate

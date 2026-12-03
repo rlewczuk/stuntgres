@@ -223,7 +223,6 @@ func (n StatsResetDatabase) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n StatsResetDatabase) ValidateStoredProvider() error { return n.Validate() }
 func (StatsResetDatabase) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.StatsResetDatabase")
 }

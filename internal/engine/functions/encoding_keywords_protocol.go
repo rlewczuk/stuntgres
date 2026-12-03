@@ -47,10 +47,8 @@ func (n EncodingNameCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, 
 func (Keywords) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n EncodingNameCall) ValidateStoredProvider() error { return n.Validate() }
-func (n Keywords) ValidateStoredProvider() error         { return n.Validate() }
-func (n EncodingNameCall) Children() []expr.Expr         { return []expr.Expr{n.Arg} }
-func (Keywords) Children() []expr.Expr                   { return nil }
+func (n EncodingNameCall) Children() []expr.Expr { return []expr.Expr{n.Arg} }
+func (Keywords) Children() []expr.Expr           { return nil }
 func (n EncodingNameCall) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 1 || children[0] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid encoding-name children")

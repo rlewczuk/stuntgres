@@ -34,7 +34,7 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 		if symbol != "triggered_change_notification" {
 			return spec, fmt.Errorf("stuntgres: invalid tcn rendering symbol")
 		}
-		if err := call.ValidateStoredProvider(); err != nil {
+		if err := call.Validate(); err != nil {
 			return spec, err
 		}
 		namespace, ok := view.Namespace(current.Namespace())

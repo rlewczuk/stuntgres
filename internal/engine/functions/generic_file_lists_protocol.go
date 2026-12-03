@@ -82,5 +82,3 @@ func (n GenericFileList) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-
-func (n GenericFileList) ValidateStoredProvider() error { return n.Validate() }

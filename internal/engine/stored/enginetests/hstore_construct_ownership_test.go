@@ -111,7 +111,7 @@ func testHstoreSelectedStoredReconstruction(t *testing.T, family string) {
 			if call.Member != members[i] || call.Info.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 				t.Fatal("binding lost genuine shape/provenance")
 			}
-			if err := call.ValidateStoredProvider(); err != nil {
+			if err := call.Validate(); err != nil {
 				t.Fatal(err)
 			}
 			children := call.Children()

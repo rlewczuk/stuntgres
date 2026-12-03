@@ -88,7 +88,6 @@ func (e LtreeLtxtquery) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	return e.Operation.Eval(ctx, left, right, e.Formals[0], e.Formals[1], e.Usage.Type)
 }
-func (e LtreeLtxtquery) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreeLtxtquery) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreeLtxtquery) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreeLtxtquery) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }

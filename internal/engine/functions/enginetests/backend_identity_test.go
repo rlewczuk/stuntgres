@@ -43,7 +43,7 @@ func TestBackendIdentityBinding(t *testing.T) {
 		if err != nil || d == nil || uint32(d.Address().ObjectID) != tc.oid || !d.Strict || d.Volatility != expr.Stable || d.ReturnsSet() != set || sqltype.ID(d.Result) != tc.typ || string(d.Signature) != signature || d.Builtin.Parallel != 'r' || d.RowEstimate() != rows || d.CostEstimate() != 1 || d.OutputDeclaration() != nil || d.InputNames != nil {
 			t.Fatal("released scalar/set declaration", tc.kind, d, err)
 		}
-		if n.Validate() != nil || n.ValidateStoredProvider() != nil || n.ResultUsage().Type.ID() != tc.typ || !expr.AllowsSource(n) || expr.IsSetSource(n) != set || n.PlanningFold() != expr.FoldNever {
+		if n.Validate() != nil || n.Validate() != nil || n.ResultUsage().Type.ID() != tc.typ || !expr.AllowsSource(n) || expr.IsSetSource(n) != set || n.PlanningFold() != expr.FoldNever {
 			t.Fatal("typed immutable recipe properties", n)
 		}
 		before := n

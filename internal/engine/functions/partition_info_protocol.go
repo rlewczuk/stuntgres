@@ -141,9 +141,6 @@ func (n partitionAncestors) Written(kind expr.WrittenKind) (expr.WrittenOperands
 func (n PartitionRoot) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return partitionInfoWritten(kind, n.Arg)
 }
-func (n partitionTree) ValidateStoredProvider() error      { return n.Validate() }
-func (n partitionAncestors) ValidateStoredProvider() error { return n.Validate() }
-func (n PartitionRoot) ValidateStoredProvider() error      { return n.Validate() }
 func (partitionTree) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }

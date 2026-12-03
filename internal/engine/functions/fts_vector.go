@@ -71,7 +71,6 @@ func (e FTSVector) Validate() error {
 	}
 	return nil
 }
-func (e FTSVector) ValidateStoredProvider() error        { return e.Validate() }
 func (e FTSVector) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e FTSVector) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e FTSVector) Render() (expr.Rendering, error) {

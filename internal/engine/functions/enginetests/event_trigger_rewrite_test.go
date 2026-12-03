@@ -72,7 +72,7 @@ func TestEventTriggerRewriteHelperRuntime(t *testing.T) {
 			if err != nil || !ok || capture.Count != 0 {
 				t.Fatal(capture, ok, err)
 			}
-			if !n.SameGroup(n, nil, false) || n.ValidateStoredProvider() != nil {
+			if !n.SameGroup(n, nil, false) || n.Validate() != nil {
 				t.Fatal("stored/group protocol")
 			}
 			retagged, changed, err := stored.RetagTypes(e.CatalogRead(), n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d })

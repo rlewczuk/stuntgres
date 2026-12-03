@@ -248,7 +248,6 @@ func (e PgTrgm) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(e.Eval(c))
 }
 
-func (e PgTrgm) ValidateStoredProvider() error { return e.Validate() }
 func (e PgTrgm) IntrinsicVolatility() expr.Volatility {
 	if int(e.Member) >= len(PgTrgmMembers) {
 		return expr.Volatile

@@ -19,7 +19,6 @@ func (n ObjectAddress) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightChildren
 }
-func (n ObjectAddress) ValidateStoredProvider() error { return n.Validate() }
 func (ObjectAddress) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, false, false
 }

@@ -33,6 +33,8 @@ func (n ExtensionPathsExpr) Validate() error {
 	return nil
 }
 
+func (ExtensionPathsExpr) StoredExcluded() {}
+
 func (n ExtensionPathsExpr) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: extension path set used as scalar")
 }

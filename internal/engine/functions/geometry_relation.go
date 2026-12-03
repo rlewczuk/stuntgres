@@ -70,7 +70,6 @@ func (e geometryRelation) Validate() error {
 	}
 	return nil
 }
-func (e geometryRelation) ValidateStoredProvider() error        { return e.Validate() }
 func (e geometryRelation) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e geometryRelation) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {

@@ -105,7 +105,6 @@ func (e IntarraySlice) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	return e.Operation.Eval(ctx, arguments[:n], e.Formals[:n], e.Usage.Type)
 }
-func (e IntarraySlice) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntarraySlice) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntarraySlice) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySlice) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }

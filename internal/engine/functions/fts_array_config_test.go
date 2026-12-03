@@ -21,7 +21,7 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || n.PreflightFold() != expr.PreflightNullOrEvaluate {
+	if n.Validate() != nil || n.IntrinsicVolatility() != expr.Immutable || n.PreflightFold() != expr.PreflightNullOrEvaluate {
 		t.Fatal("constructor declaration")
 	}
 	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
@@ -58,7 +58,7 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 	}
 
 	current := FTSCurrentConfig{Info: expr.Info{Usage: types[sqltype.Regconfig].Usage()}}
-	if current.ValidateStoredProvider() != nil || current.IntrinsicVolatility() != expr.Stable || current.PlanningFold() != expr.FoldNever || current.PreflightFold() != expr.PreflightChildren {
+	if current.Validate() != nil || current.IntrinsicVolatility() != expr.Stable || current.PlanningFold() != expr.FoldNever || current.PreflightFold() != expr.PreflightChildren {
 		t.Fatal("stable current configuration folded")
 	}
 	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){current.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(current, i, c) }} {

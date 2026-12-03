@@ -308,6 +308,8 @@ func (e Deparse) Validate() error {
 	return nil
 }
 
+func (Deparse) StoredExcluded() {}
+
 // PrettyIndex names the optional BOOL slot without duplicating signature tables
 // in the renderer runtime. It is used only after the node's signature validates.
 func (s DeparseSignature) PrettyIndex() int {

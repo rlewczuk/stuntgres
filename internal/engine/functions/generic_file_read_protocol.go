@@ -90,4 +90,3 @@ func (n GenericFileRead) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n GenericFileRead) ValidateStoredProvider() error { return n.Validate() }

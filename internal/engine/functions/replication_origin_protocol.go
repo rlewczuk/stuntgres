@@ -66,4 +66,3 @@ func (n ReplicationOrigin) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n ReplicationOrigin) ValidateStoredProvider() error { return n.Validate() }

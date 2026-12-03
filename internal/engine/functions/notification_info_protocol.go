@@ -79,5 +79,3 @@ func (ListeningChannels) Written(kind expr.WrittenKind) (expr.WrittenOperands, b
 func (NotificationQueueUsage) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n ListeningChannels) ValidateStoredProvider() error      { return n.Validate() }
-func (n NotificationQueueUsage) ValidateStoredProvider() error { return n.Validate() }

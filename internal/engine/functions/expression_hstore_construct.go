@@ -231,7 +231,6 @@ func (e HstoreConstruct) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: invalid hstore operation")
 }
-func (e HstoreConstruct) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreConstruct) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreConstruct) StrictNull() expr.Strict {
 	if e.Strict() {

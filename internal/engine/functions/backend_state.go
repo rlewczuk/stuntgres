@@ -241,5 +241,4 @@ func (n BackendState) WrittenOperand(i int) (expr.Expr, error) {
 	}
 	return n.Argument, nil
 }
-func (n BackendState) ValidateStoredProvider() error     { return n.Validate() }
 func (BackendState) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.BackendState") }

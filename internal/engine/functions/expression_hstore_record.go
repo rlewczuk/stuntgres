@@ -125,7 +125,6 @@ func (e HstoreRecord) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.HstorePopulateRecord(ctx, values[0], e.Hstore, values[1], c.FunctionJSONBRecordInput())
 }
-func (e HstoreRecord) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreRecord) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreRecord) PreflightFold() expr.Preflight        { return expr.PreflightEvaluate }
 func (e HstoreRecord) ClosureTransparent()                  {}

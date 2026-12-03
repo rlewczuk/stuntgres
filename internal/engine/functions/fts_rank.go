@@ -64,7 +64,6 @@ func (e FTSRank) Validate() error {
 	}
 	return nil
 }
-func (e FTSRank) ValidateStoredProvider() error        { return e.Validate() }
 func (e FTSRank) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e FTSRank) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (FTSRank) ClosureTransparent()                    {}

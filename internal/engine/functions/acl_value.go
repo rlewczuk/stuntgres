@@ -288,8 +288,6 @@ func (n ACLValue) IntrinsicVolatility() expr.Volatility { return stableIf(n.Kind
 // statement authority, and stored definitions retain their child dependencies.
 func (n ACLValue) PlanningFold() expr.Fold { return expr.FoldNever }
 
-func (n ACLValue) ValidateStoredProvider() error { return n.Validate() }
-
 // LooksLikeFunction: the calls display as function calls in index keys; the
 // @> operator does not.
 func (n ACLValue) LooksLikeFunction() bool { return n.Kind != ACLContains }

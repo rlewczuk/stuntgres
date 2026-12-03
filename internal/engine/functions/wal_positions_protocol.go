@@ -71,4 +71,3 @@ func (n WALPosition) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Arg, nil
 }
-func (n WALPosition) ValidateStoredProvider() error { return n.Validate() }

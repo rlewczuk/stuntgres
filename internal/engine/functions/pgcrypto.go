@@ -223,3 +223,5 @@ func (e Pgcrypto) Validate() error {
 	}
 	return nil
 }
+
+func (Pgcrypto) StoredExcluded() {}

@@ -38,7 +38,7 @@ func TestGeometryAlignmentProviderLifecycle(t *testing.T) {
 		if err != nil || !got || v.Type() != n.Usage.Type || !reflect.DeepEqual(*order, wantOrder) {
 			t.Fatal("evaluation", tc, v, err, *order)
 		}
-		if len(n.Children()) != count || n.ValidateStoredProvider() != nil {
+		if len(n.Children()) != count || n.Validate() != nil {
 			t.Fatal("active children", tc)
 		}
 		capture, ok, err := n.Written(expr.WrittenOperator)

@@ -19,7 +19,7 @@ func TestBackendStateBinding(t *testing.T) {
 		kind := functions.BackendStateKind(i)
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, kind.Name()+"(NULL::integer)")
 		n, ok := node.(functions.BackendState)
-		if !ok || n.Kind != kind || n.Validate() != nil || n.ValidateStoredProvider() != nil {
+		if !ok || n.Kind != kind || n.Validate() != nil || n.Validate() != nil {
 			t.Fatal("typed recipe", node)
 		}
 		d, err := routine.ExpressionRoutineDescriptor(n)

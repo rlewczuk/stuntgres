@@ -44,7 +44,7 @@ func TestFTSOpsProviderLifecycle(t *testing.T) {
 			}
 			n, c, order := ftsProviderUnit(t, op, function)
 			fresh, _, _ := ftsProviderUnit(t, op, function)
-			if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || n.PreflightFold() != expr.PreflightNullOrEvaluate || n.LooksLikeFunction() != function {
+			if n.Validate() != nil || n.IntrinsicVolatility() != expr.Immutable || n.PreflightFold() != expr.PreflightNullOrEvaluate || n.LooksLikeFunction() != function {
 				t.Fatal("provider contracts", op)
 			}
 			if _, err := n.Eval(c); err != nil {

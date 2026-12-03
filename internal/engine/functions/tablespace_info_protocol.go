@@ -107,8 +107,6 @@ func (n TablespaceDatabases) Written(kind expr.WrittenKind) (expr.WrittenOperand
 	}
 	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
-func (n TablespaceLocation) ValidateStoredProvider() error  { return n.Validate() }
-func (n TablespaceDatabases) ValidateStoredProvider() error { return n.Validate() }
 func (TablespaceLocation) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }

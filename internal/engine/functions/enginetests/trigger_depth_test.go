@@ -56,7 +56,7 @@ func TestTriggerDepthExpression(t *testing.T) {
 	if err != nil || !ok || capture.Count != 0 {
 		t.Fatal(capture, ok, err)
 	}
-	if !n.SameGroup(n, nil, false) || n.ValidateStoredProvider() != nil {
+	if !n.SameGroup(n, nil, false) || n.Validate() != nil {
 		t.Fatal("stored/group protocol")
 	}
 	// The same accepted leaf borrows a changing real invocation owner.

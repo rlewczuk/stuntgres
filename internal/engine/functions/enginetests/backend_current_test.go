@@ -46,7 +46,7 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 				t.Fatal("exact output declaration", i, m)
 			}
 		}
-		if n.Validate() != nil || n.ValidateStoredProvider() != nil || n.PlanningFold() != expr.FoldNever {
+		if n.Validate() != nil || n.Validate() != nil || n.PlanningFold() != expr.FoldNever {
 			t.Fatal("invalid typed recipe")
 		}
 		before := n

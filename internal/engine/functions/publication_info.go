@@ -261,7 +261,6 @@ func (n publicationInfo) Render() (expr.Rendering, error) {
 func (n publicationInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return partitionInfoWritten(kind, n.Arg)
 }
-func (n publicationInfo) ValidateStoredProvider() error { return n.Validate() }
 func (publicationInfo) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }

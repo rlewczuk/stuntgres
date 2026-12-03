@@ -68,6 +68,8 @@ func (n CommentInquiry) Validate() error {
 	}
 	return nil
 }
+
+func (CommentInquiry) StoredExcluded() {}
 func (n CommentInquiry) Render() (expr.Rendering, error) {
 	args := make([]expr.RenderArg, len(n.Args))
 	for i, arg := range n.Args {

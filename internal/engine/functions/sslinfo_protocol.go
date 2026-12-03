@@ -64,4 +64,3 @@ func (n SSLInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, err
 	}
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n SSLInfo) ValidateStoredProvider() error { return n.Validate() }

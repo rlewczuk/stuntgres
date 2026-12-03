@@ -72,7 +72,6 @@ func (n BackupControl) WrittenOperand(written int) (expr.Expr, error) {
 	}
 	return n.Args[written], nil
 }
-func (n BackupControl) ValidateStoredProvider() error { return n.Validate() }
 
 func (BackupControl) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.BackupControl")

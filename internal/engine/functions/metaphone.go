@@ -91,6 +91,8 @@ func (e Metaphone) Validate() error {
 	}
 	return nil
 }
+
+func (Metaphone) StoredExcluded() {}
 func (e Metaphone) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

@@ -168,10 +168,9 @@ func (n XML2) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightSimplify
 }
-func (XML2) StrictNull() expr.Strict         { return expr.StrictAfter }
-func (XML2) ClosureTransparent()             {}
-func (XML2) SourceAllowed() (bool, bool)     { return true, false }
-func (n XML2) ValidateStoredProvider() error { return n.Validate() }
+func (XML2) StrictNull() expr.Strict     { return expr.StrictAfter }
+func (XML2) ClosureTransparent()         {}
+func (XML2) SourceAllowed() (bool, bool) { return true, false }
 func (n XML2) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, n.Validate()
 }

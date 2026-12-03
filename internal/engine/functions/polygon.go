@@ -56,7 +56,6 @@ func (e polygon) Validate() error {
 	return nil
 }
 func (e polygon) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e polygon) ValidateStoredProvider() error        { return e.Validate() }
 func (e polygon) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err

@@ -34,7 +34,7 @@ func TestCircleProviderLifecycle(t *testing.T) {
 	for op := sqltype.CircleEqual; op <= sqltype.CircleRadius; op++ {
 		n, c, order := circleProviderUnit(t, op)
 		fresh, _, _ := circleProviderUnit(t, op)
-		if err := n.ValidateStoredProvider(); err != nil {
+		if err := n.Validate(); err != nil {
 			t.Fatal(err)
 		}
 		wantOrder := []int{0}

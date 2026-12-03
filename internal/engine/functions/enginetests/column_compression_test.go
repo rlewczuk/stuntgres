@@ -33,7 +33,7 @@ func TestColumnCompressionProtocol(t *testing.T) {
 			if declaration.Display.Language != catalog.InternalRoutineLanguage || declaration.Display.Source != "pg_column_compression" || declaration.Cost != 1 {
 				t.Fatal("released display and cost", declaration.Display, declaration.Cost)
 			}
-			if n.Validate() != nil || n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.ResultUsage().Type.ID() != sqltype.Text {
+			if n.Validate() != nil || n.Validate() != nil || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.ResultUsage().Type.ID() != sqltype.Text {
 				t.Fatal("immutable typed protocol", n)
 			}
 			if len(n.Children()) != 1 || !reflect.DeepEqual(n.Children()[0], n.Arg) {

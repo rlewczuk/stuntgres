@@ -157,7 +157,6 @@ func (n GinMaintenanceCall) Validate() error {
 	}
 	return nil
 }
-func (n GinMaintenanceCall) ValidateStoredProvider() error { return n.Validate() }
 func (n GinMaintenanceCall) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))
 }

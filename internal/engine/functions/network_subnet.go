@@ -67,8 +67,6 @@ func (e NetworkSubnet) Validate() error {
 
 func (e NetworkSubnet) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 
-func (e NetworkSubnet) ValidateStoredProvider() error { return e.Validate() }
-
 var _ expr.Renderable = NetworkSubnet{}
 
 // Render implements expr.Renderable.

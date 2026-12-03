@@ -62,7 +62,7 @@ func TestStatsResetDatabaseExpressionOwnership(t *testing.T) {
 			t.Fatal("render", err)
 		}
 		capture, accepted, err := node.Written(expr.WrittenFunction)
-		if err != nil || !accepted || capture.Count != tc.count || !capture.Indexed || node.ValidateStoredProvider() != nil {
+		if err != nil || !accepted || capture.Count != tc.count || !capture.Indexed || node.Validate() != nil {
 			t.Fatal("capture/stored validation", err)
 		}
 		op.Done()
@@ -78,7 +78,7 @@ func TestStatsResetDatabaseExpressionOwnership(t *testing.T) {
 		plan.WalkExpression(expression, func(child expr.Expr) {
 			if n, ok := child.(functions.StatsResetDatabase); ok {
 				storedTyped = true
-				if n.ValidateStoredProvider() != nil || n.RoutineReference == nil || n.RoutineReference.RoutineOID() != 3776 {
+				if n.Validate() != nil || n.RoutineReference == nil || n.RoutineReference.RoutineOID() != 3776 {
 					t.Fatal("stored routine authority")
 				}
 			}
