@@ -82,6 +82,8 @@ type lexer struct {
 	plAssignmentHead           lexeme
 	plCapture                  *PLIntoStatement
 	plSQL                      *PLSQLStatement
+	plReturnQueryDepth         int
+	plReturnQueryEnd           bool // Raw SQL delimiter, EOF or scanner failure reached.
 	plTargetsEntry             bool
 	plTargetsResult            []Expr
 	plStatementBoundaryPending bool
@@ -796,9 +798,17 @@ func (l *lexer) nextRaw() rawToken {
 		l.temporalPendingIndex++
 		return token
 	}
+	returnQuery := l.inPLReturnQuery()
+	if returnQuery && l.plReturnQueryEnd {
+		return rawToken{lexeme: lexeme{pos: l.current.pos}, end: l.offset}
+	}
 	var v sqlSymType
 	code := l.scan(&v)
-	return rawToken{code: code, lexeme: l.current, unicode: l.rawUnicode, end: l.offset}
+	token := rawToken{code: code, lexeme: l.current, unicode: l.rawUnicode, end: l.offset}
+	if returnQuery {
+		l.trackPLReturnQueryRaw(token)
+	}
+	return token
 }
 
 // Only a complete precision-literal continuation changes numeric tokenization.
@@ -900,7 +910,15 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if l.insertScalarEnd != 0 && !l.hasLookahead && l.temporalPendingIndex == l.temporalPendingCount && l.offset >= l.insertScalarEnd {
 		return 0
 	}
+	returnAt := l.current.pos
 	token := l.nextRaw()
+	if l.previousToken == PL_RETURN_QUERY && !plWord(token, "execute") && !l.plBeginReturnQuery(token, returnAt) {
+		return 0
+	}
+	returnQuery := l.inPLReturnQuery()
+	if returnQuery && l.err != nil {
+		return 0
+	}
 	l.plStatementToken(&token)
 	if !l.plKeywordToken(&token) {
 		return 0
@@ -921,7 +939,13 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if !l.expressionContextToken(&token, extractFieldIdentifier) {
 		return 0
 	}
+	if returnQuery && l.err != nil {
+		return 0
+	}
 	l.trackStatementContext(&token)
+	if l.plMode && token.code == ';' {
+		token.lexeme.plOperandEnd = l.plLastTokenEnd
+	}
 	l.current = token.lexeme
 	v.tok = token.lexeme
 	if l.plMode {
@@ -945,6 +969,11 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	l.plClosingLoop = token.code == PL_LOOP && l.previousToken == END
 	l.beforePreviousToken = l.previousToken
 	l.previousToken = token.code
+	if returnQuery && token.code == ';' {
+		// Keep ordinary semicolon cleanup and the PL statement-head history.
+		// Only the procedural grammar may shift this delimiter.
+		return PL_RETURN_QUERY_END
+	}
 	return token.code
 }
 
@@ -1078,7 +1107,7 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 							returnNext = false
 						}
 					}
-					if !quotedIdentifierLexeme(next.lexeme) && next.lexeme.text == "query" {
+					if plWord(next, "query") {
 						token.code = PL_RETURN_QUERY
 					} else if returnNext {
 						token.code = PL_RETURN_NEXT
@@ -1172,6 +1201,11 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 		}
 	}
 	return true
+}
+
+func plWord(token rawToken, word string) bool {
+	return (token.code == IDENT || token.lexeme.keyword != nil) &&
+		!quotedIdentifierLexeme(token.lexeme) && token.lexeme.text == word
 }
 
 // lookaheadToken checks cancellation and applies the one-token lookahead rules (WITH CHECK OPTION, ON CONFLICT, AT,

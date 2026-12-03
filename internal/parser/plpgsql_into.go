@@ -148,6 +148,74 @@ func (l *lexer) plSQLStatement(query Statement) PLStatement {
 	return PLStatement{SQL: raw, Pos: raw.Start}
 }
 
+// RETURN QUERY starts ordinary SQL without PL INTO capture or CALL copyback.
+func (l *lexer) plBeginReturnQuery(first rawToken, at Position) bool {
+	if l.plReturnPolicy.ForbidStaticReturnQuery {
+		// Looking for EXECUTE can encounter a malformed first SQL token.
+		// Non-set admission takes priority over that SQL scanner error.
+		l.err = nil
+		l.failAt("42804", "cannot use RETURN QUERY in a non-SETOF function", at.Offset)
+		return false
+	}
+	if l.err != nil {
+		return false
+	}
+	if first.code == ';' {
+		l.failAt("42601", `missing SQL statement at or near ";"`, first.lexeme.pos.Offset)
+		return false
+	}
+	// RETURN QUERY is not the head of the embedded SQL statement.
+	l.roleHead = 0
+	l.plExpression = true
+	l.plSQL = &PLSQLStatement{Kind: PLReturnQuerySQL, Start: first.lexeme.pos}
+	l.plReturnQueryDepth, l.plReturnQueryEnd = 0, false
+	l.trackPLReturnQueryRaw(first)
+	return l.err == nil
+}
+
+func (l *lexer) inPLReturnQuery() bool {
+	return l.plSQL != nil && l.plSQL.Kind == PLReturnQuerySQL
+}
+
+// Count each scanner token once, before SQL lookahead can reinterpret it.
+// PostgreSQL uses one depth for both kinds of grouping punctuation.
+func (l *lexer) trackPLReturnQueryRaw(token rawToken) {
+	if l.err != nil {
+		l.plReturnQueryEnd = true
+		return
+	}
+	switch token.code {
+	case '(', '[':
+		l.plReturnQueryDepth++
+	case ')', ']':
+		l.plReturnQueryDepth--
+	case ';', 0:
+		l.plReturnQueryEnd = true
+	}
+	if l.plReturnQueryDepth < 0 || l.plReturnQueryEnd && l.plReturnQueryDepth != 0 {
+		l.plReturnQueryEnd = true
+		l.scannerError("mismatched parentheses", token.lexeme.pos.Offset, token.end)
+	} else if token.code == 0 {
+		l.failAt("42601", `missing ";" at end of SQL statement`, token.lexeme.pos.Offset)
+	}
+}
+
+// A SQL syntax error can occur before the scanner reaches the PL boundary.
+// Finish scanning only the unread operand so a capture error takes precedence.
+func (l *lexer) plReturnQueryError() error {
+	sqlErr := l.err
+	if !l.plReturnQueryEnd {
+		l.err = nil
+		for !l.plReturnQueryEnd {
+			l.nextRaw()
+		}
+		if l.err != nil {
+			return l.err
+		}
+	}
+	return sqlErr
+}
+
 // The same structural datum reader owns static and dynamic INTO admission.
 // It stops at the first non-target token, without classifying the SQL suffix.
 func (l *lexer) plReadIntoTargets(probe *lexer, t rawToken, head, into Position) (*PLIntoStatement, rawToken) {

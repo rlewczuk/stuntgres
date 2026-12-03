@@ -28,7 +28,7 @@ func DrainPLSQL(ctx context.Context, rows exec.RowResult) (int64, error) {
 
 func DrainPLDynamic(ctx context.Context, rows exec.RowResult) ([]sqltype.Value, int, int64, error) {
 	var out plDynamicResult
-	err := drainPLDynamic(ctx, rows, true, func([]sqltype.Value) error { return nil }, &out)
+	err := drainPLDynamic(ctx, rows, true, &out)
 	return out.first, out.count, out.processed, err
 }
 

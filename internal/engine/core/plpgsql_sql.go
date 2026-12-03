@@ -3,8 +3,11 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/proc"
@@ -20,6 +23,7 @@ import (
 func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	s := h.s
 	raw, checked := in.Syntax.SQL, in.SQL
+	set := checked.Kind == parser.PLReturnQuerySQL
 	identity := s.sqlRoutine.plDiagnostic
 	restore := s.ActivateSQLRoutine(nil, h.read)
 	s.sqlRoutine.scalar, s.sqlRoutine.rows = false, true
@@ -40,6 +44,9 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	}
 	if checked.Kind == parser.PLCallSQL {
 		action = "at CALL"
+	}
+	if set {
+		action = "at RETURN QUERY"
 	}
 	previousOrigin := h.setOrigin(proc.PLOrigin{Position: in.Syntax.Pos, Action: action})
 	defer func() { h.live.origin = previousOrigin }()
@@ -70,6 +77,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}()
 	var result Result
+	sinkStart := 0
 	var finishCommand func(error) error
 	defer func() {
 		err = closePLCapture(result, err, failure)
@@ -80,9 +88,32 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 		s.appendPLNoticeContext(noticeStart, origin)
 		err = restore(err)
+		if set && err == nil {
+			publishPLSetStatus(run, f, sinkStart)
+		}
 	}()
 	s.sqlRoutine.plPlanning = true
-	if err = s.parallelExecutionEligibility(statement); err != nil {
+	traits := session.StatementTraits(statement)
+	noTuples := func() error {
+		tag, _, _, _ := traits.Completion(session.TxIdle)
+		if _, ok := statement.(*parser.CreateQueryTable); ok {
+			// Query-table creation can complete with SELECT, but is a utility.
+			tag = traits.ModifyingTag()
+		}
+		return failure(sqlstate.New("42601", tag+" query does not return tuples"))
+	}
+	if set {
+		// Syntax-only utilities need no binding. Execution-mode admission can
+		// already have effects (for example LOCK TABLE), so reject them here.
+		if traits.EmptyDescription || traits.Describe == session.DescribeEmpty {
+			return noTuples()
+		}
+		switch statement.(type) {
+		case *parser.TransactionControl, *parser.SavepointControl:
+			// The root owns the empty descriptions of transaction controls.
+			return noTuples()
+		}
+	} else if err = s.parallelExecutionEligibility(statement); err != nil {
 		return failure(err)
 	}
 	var e error
@@ -90,8 +121,10 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if e != nil {
 		return e
 	}
-	if err = s.routineUtilityEligibility(statement); err != nil {
-		return runtimeFailure(err)
+	if !set {
+		if err = s.routineUtilityEligibility(statement); err != nil {
+			return runtimeFailure(err)
+		}
 	}
 	var finishEvent func(error) error
 	defer func() {
@@ -99,25 +132,69 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			err = finishEvent(err)
 		}
 	}()
-	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
-		if err = s.readOnlyUtilityEligibility(statement); err != nil {
-			return failure(err)
+	beginEvent := func() error {
+		tag, eligible := traits.EventCommand()
+		if !eligible {
+			return nil
 		}
-		if err = s.executionEligibility(statement); err != nil {
-			return failure(err)
+		if e := s.readOnlyUtilityEligibility(statement); e != nil {
+			return e
+		}
+		if e := s.executionEligibility(statement); e != nil {
+			return e
 		}
 		previous, e := s.BeginEventCommand(tag)
 		if e != nil {
-			return failure(e)
+			return e
 		}
 		finishEvent = func(primary error) error { return s.FinishEventCommand(previous, primary) }
+		return nil
 	}
-	if err = s.AcquireRelation(statement, true); err != nil {
+	describeOnly := false
+	if set {
+		switch query := statement.(type) {
+		case *parser.Select:
+			// Bind SELECT INTO as query-derived creation, not as a nested INTO.
+			if source, target := plSetSelectIntoSource(query); target != nil {
+				statement = &parser.CreateQueryTable{Name: *target, Query: source, Pos: query.Pos, Form: parser.SelectInto}
+				traits = session.StatementTraits(statement)
+				describeOnly = true
+			}
+		case *parser.CreateQueryTable, *parser.DeclareCursor:
+			// Their sources need analysis but cannot supply a result descriptor.
+			describeOnly = true
+		case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
+			// Bind DML even when it cannot supply a result descriptor.
+			describeOnly = !session.ProtocolHasRows(statement, nil)
+		}
+	} else if e = beginEvent(); e != nil {
+		return failure(e)
+	}
+	if err = s.AcquireRelation(statement, !describeOnly); err != nil {
 		return failure(err)
 	}
+	s.sqlRoutine.plDescribeOnly = describeOnly
 	description, e := s.Engine().describeOperation(s, statement)
+	s.sqlRoutine.plDescribeOnly = false
 	if e != nil {
 		return failure(e)
+	}
+	if set {
+		if describeOnly || !session.ProtocolHasRows(statement, description.Results) {
+			return noTuples()
+		}
+		if e = s.routineUtilityEligibility(statement); e != nil {
+			return runtimeFailure(e)
+		}
+		// DML RETURNING may evaluate projections eagerly, and opening an event
+		// command can run DDL triggers. Reject an incompatible descriptor first.
+		if e = h.checkPLSetShape(run, description.Results); e != nil {
+			return failure(e)
+		}
+		sinkStart = len(*run.Values)
+		if e = beginEvent(); e != nil {
+			return failure(e)
+		}
 	}
 	s.Expected = &description
 	var outputs []analyze.PLCallOutput
@@ -154,9 +231,12 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	var processed int64
 	var returned []sqltype.Value
 	if result.Rows != nil {
-		if checked.Kind == parser.PLCallSQL {
+		switch checked.Kind {
+		case parser.PLReturnQuerySQL:
+			_, e = h.consumePLSetRows(run, result.Rows)
+		case parser.PLCallSQL:
 			returned, present, e = consumePLCall(h.Context(), result.Rows)
-		} else {
+		default:
 			processed, e = drainPLSQL(h.Context(), result.Rows)
 			present = processed != 0
 		}
@@ -165,7 +245,11 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}
 	for _, rows := range result.RowSets {
-		_, e := drainPLSQL(h.Context(), rows)
+		if set {
+			_, e = h.consumePLSetRows(run, rows)
+		} else {
+			_, e = drainPLSQL(h.Context(), rows)
+		}
 		if e != nil {
 			return failure(e)
 		}
@@ -192,6 +276,9 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	live = routineLive{}
 	liveActive = false
 	switch checked.Kind {
+	case parser.PLReturnQuerySQL:
+		// Publish only after the activation and all its cleanup succeed.
+		return nil
 	case parser.PLPerformSQL:
 		f.SetRowCount(processed)
 		f.SetFound(present)
@@ -229,6 +316,26 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	return nil
 }
 
+// plSetSelectIntoSource strips the destination only on the leftmost set leaf.
+// The checked AST remains immutable; copy just the path to the changed leaf.
+func plSetSelectIntoSource(query *parser.Select) (*parser.Select, *parser.ObjectName) {
+	if query.Set == nil {
+		if query.Into == nil {
+			return query, nil
+		}
+		copy := *query
+		copy.Into = nil
+		return &copy, query.Into
+	}
+	left, target := plSetSelectIntoSource(query.Set.Left)
+	if target == nil {
+		return query, nil
+	}
+	arms, copy := *query.Set, *query
+	arms.Left, copy.Set = left, &arms
+	return &copy, target
+}
+
 func plFoundSQL(statement parser.Statement) bool {
 	switch dml.StatementCTERoot(statement).(type) {
 	case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
@@ -257,6 +364,10 @@ func validatePLCallOutputs(f *proc.PLFrame, outputs []analyze.PLCallOutput) erro
 // One reusable row buffer drains every projection, including late failures.
 // No scalar/capture demand and no history of discarded rows is retained.
 func drainPLSQL(ctx context.Context, rows exec.RowResult) (int64, error) {
+	return drainPLRows(ctx, rows, nil)
+}
+
+func drainPLRows(ctx context.Context, rows exec.RowResult, receive func([]sqltype.Value) error) (int64, error) {
 	row := make([]sqltype.Value, len(rows.Schema()))
 	var processed int64
 	for {
@@ -270,8 +381,84 @@ func drainPLSQL(ctx context.Context, rows exec.RowResult) (int64, error) {
 		if !present {
 			return processed, ctx.Err()
 		}
+		if receive != nil {
+			if err := receive(row); err != nil {
+				return 0, err
+			}
+		}
 		processed++
 	}
+}
+
+func publishPLSetStatus(run *proc.PLRun, f *proc.PLFrame, start int) {
+	processed := int64(len(*run.Values) - start)
+	f.SetRowCount(processed)
+	f.SetFound(processed != 0)
+}
+
+func (h *plHost) consumePLSetRows(run *proc.PLRun, rows exec.RowResult) (int64, error) {
+	if err := h.checkPLSetShape(run, rows.Schema()); err != nil {
+		return 0, err
+	}
+	result := run.Definition.Result.Type
+	composite := result.BaseType().IsComposite()
+	return drainPLRows(h.Context(), rows, func(row []sqltype.Value) error {
+		var value sqltype.Value
+		if composite {
+			var err error
+			value, err = sqltype.OwnedCompositeValue(result, slices.Clone(row))
+			if err != nil {
+				return err
+			}
+		} else {
+			value = row[0]
+		}
+		*run.Values = append(*run.Values, value)
+		return nil
+	})
+}
+
+func (h *plHost) checkPLSetShape(run *proc.PLRun, columns []catalog.Column) error {
+	if run.Values == nil {
+		return fmt.Errorf("stuntgres: missing PL set result sink")
+	}
+	result := run.Definition.Result
+	shape := result.Type.BaseType()
+	width := 1
+	if shape.IsComposite() {
+		width = shape.CompositeLen()
+	}
+	mismatch := func(detail string) error {
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42804",
+			Message:             "structure of query does not match function result type",
+			Detail:              detail,
+		}
+	}
+	if len(columns) != width {
+		return mismatch(fmt.Sprintf("Number of returned columns (%d) does not match expected column count (%d).", len(columns), width))
+	}
+	for i, column := range columns {
+		usage, name := result, ""
+		if shape.IsComposite() {
+			member := shape.CompositeMember(i)
+			usage, name = member.Usage, member.Name
+		}
+		if column.Usage.Type.ID() != usage.Type.ID() || usage.Typmod >= 0 && column.Usage.Typmod != usage.Typmod {
+			return mismatch(
+				fmt.Sprintf(
+					"Returned type %s does not match expected type %s in column %q (position %d).",
+					exec.ResultUsageName(column.Usage, h.TypeName),
+					exec.ResultUsageName(usage, h.TypeName),
+					name,
+					i+1,
+				),
+			)
+		}
+	}
+	return nil
 }
 
 func consumePLCall(ctx context.Context, rows exec.RowResult) ([]sqltype.Value, bool, error) {

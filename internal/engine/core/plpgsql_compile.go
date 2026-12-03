@@ -41,7 +41,9 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 	raw := d.SQL.PLSyntax
 	if raw == nil {
 		var err error
-		raw, err = parser.ParsePLpgSQL(d.SQL.Source, proc.PLReturnPolicy(d.SQL.Result, len(d.SQL.OutputFormals), d.RoutineKind == catalog.ProcedureRoutine))
+		policy := proc.PLReturnPolicy(d.SQL.Result, len(d.SQL.OutputFormals), d.RoutineKind == catalog.ProcedureRoutine)
+		policy.ForbidStaticReturnQuery = !d.SQL.ReturnsSet
+		raw, err = parser.ParsePLpgSQL(d.SQL.Source, policy)
 		if err != nil {
 			return parser.PLBodyError(err, d.SQL.Position)
 		}

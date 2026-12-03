@@ -211,6 +211,7 @@ type sqlRoutineDemand struct {
 	lexical              *proc.PLFrame
 	plDiagnostic         string                // Invocation-private cached PL signature; balanced with lexical scratch.
 	plPlanning           bool                  // PL diagnostic provenance; cleared at the real executor handoff.
+	plDescribeOnly       bool                  // Descriptorless static RETURN QUERY analysis has no execution phase.
 	closedParameters     bool                  // Reached dynamic USING frame, including an empty frame.
 	plSimpleExpression   bool                  // Actual admitted scalar provenance at executor handoff.
 	plExpressionFallback bool                  // Same checked expression site already active in this operation.

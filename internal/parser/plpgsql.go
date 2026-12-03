@@ -167,6 +167,7 @@ const (
 	PLCommandSQL PLSQLKind = iota
 	PLPerformSQL
 	PLCallSQL
+	PLReturnQuerySQL
 )
 
 // PLSQLStatement retains ordinary SQL syntax, never an executable plan.
@@ -178,30 +179,42 @@ type PLSQLStatement struct {
 	admitted              plSQLAdmission
 }
 
-// plSQLAdmission records the association established by pl_static_statement,
+// plSQLAdmission records the association established by the procedural grammar,
 // not a second list of executable statement types. It contains immutable syntax
 // references and source values only, with no separate allocation or parser state.
 type plSQLAdmission struct {
-	kind       PLSQLKind
-	query      Statement
-	start, end Position
-	text       string
+	kind                            PLSQLKind
+	query                           Statement
+	position, start, end, delimiter Position
+	source                          string
 }
 
 // ValidPLSQLStatement reports whether the payload retains the statement category,
 // AST and source boundary admitted by the procedural static-statement grammar.
 // Checked-program consumers use this even when raw and checked AST pointers agree.
-func ValidPLSQLStatement(q *PLSQLStatement) bool {
-	return q != nil && q.Query != nil && q.Query == q.admitted.query &&
-		q.Kind == q.admitted.kind && q.Start == q.admitted.start &&
-		q.End == q.admitted.end && q.Delimiter == q.admitted.end &&
-		q.Text == q.admitted.text
+func ValidPLSQLStatement(q *PLSQLStatement, position Position, source string) bool {
+	if q == nil || q.Query == nil {
+		return false
+	}
+	a := q.admitted
+	return q.Query == a.query && q.Kind == a.kind && position == a.position &&
+		q.Start == a.start && q.End == a.end && q.Delimiter == a.delimiter &&
+		q.Delimiter.Offset <= len(source) &&
+		source[position.Offset:q.Delimiter.Offset] == a.source &&
+		q.Text == a.source[q.Start.Offset-position.Offset:q.End.Offset-position.Offset]
 }
 
-func (q *PLSQLStatement) finishSQL(source string, delimiter Position) {
-	q.End, q.Delimiter = delimiter, delimiter
-	q.Text = source[q.Start.Offset:delimiter.Offset]
-	q.admitted = plSQLAdmission{kind: q.Kind, query: q.Query, start: q.Start, end: delimiter, text: q.Text}
+func (q *PLSQLStatement) finishSQL(source string, position Position, delimiter lexeme) {
+	q.End, q.Delimiter = delimiter.pos, delimiter.pos
+	if q.Kind == PLReturnQuerySQL {
+		q.End = delimiter.plOperandEnd
+	}
+	q.Text = source[q.Start.Offset:q.End.Offset]
+	q.admitted = plSQLAdmission{
+		kind: q.Kind, query: q.Query, position: position,
+		start: q.Start, end: q.End, delimiter: q.Delimiter,
+		source: source[position.Offset:q.Delimiter.Offset],
+	}
 }
 
 type PLBlock struct {
@@ -326,9 +339,12 @@ func (l *lexer) plExpressionToken(token rawToken) rawToken {
 	return token
 }
 
-// PLReturnPolicy applies legality before the scalar grammar reads a RETURN
-// argument. A zero policy permits arguments; checked compilation still validates.
-type PLReturnPolicy struct{ Code, Message string }
+// PLReturnPolicy applies legality before reading RETURN operands. A zero
+// policy is syntax-only; checked compilation still validates the result mode.
+type PLReturnPolicy struct {
+	Code, Message           string
+	ForbidStaticReturnQuery bool
+}
 
 func PLBodyError(err error, origin Position) error {
 	var diagnostic *sqlstate.Error
@@ -427,6 +443,9 @@ func ParsePLpgSQL(source string, returns PLReturnPolicy) (*PLBlock, error) {
 	}
 	l := &lexer{input: source, options: Options{StandardConformingStrings: true}, plEntry: true, plMode: true, plReturnPolicy: returns}
 	if parseLexer(l) != 0 || l.err != nil {
+		if l.inPLReturnQuery() {
+			return nil, l.plReturnQueryError()
+		}
 		if diagnostic, ok := l.err.(*sqlstate.Error); ok && diagnostic.Code == "42601" {
 			copy := *diagnostic
 			if l.plBoundaryHit != 0 && l.previousToken == l.plBoundaryHit {

@@ -33,7 +33,7 @@ func TestPLpgSQLSQLExecutionParser(t *testing.T) {
 			t.Fatal(tc.text, err)
 		}
 		raw := block.Statements[0].SQL
-		if raw == nil || !ValidPLSQLStatement(raw) || raw.Kind != tc.kind || reflect.TypeOf(raw.Query) != tc.typ || raw.Text != tc.text || raw.End != raw.Delimiter || source[raw.End.Offset] != ';' || raw.Start != block.Statements[0].Pos {
+		if raw == nil || !ValidPLSQLStatement(raw, block.Statements[0].Pos, source) || raw.Kind != tc.kind || reflect.TypeOf(raw.Query) != tc.typ || raw.Text != tc.text || raw.End != raw.Delimiter || source[raw.End.Offset] != ';' || raw.Start != block.Statements[0].Pos {
 			t.Fatalf("ordinary AST/boundaries lost: %#v", raw)
 		}
 		for _, pos := range []Position{raw.Start, raw.End} {

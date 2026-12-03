@@ -547,6 +547,7 @@ func (c *plValidator) checkSQL(scopes []*PLBlock, instruction PLInstruction, raw
 	if checked == nil ||
 		checked.Query != q.Query ||
 		checked.Kind != q.Kind ||
+		q.Kind == parser.PLReturnQuerySQL && !c.d.ReturnsSet ||
 		instruction.Block != nil ||
 		raw.Expression != nil ||
 		!emptyPLInstructionPayload(empty) ||

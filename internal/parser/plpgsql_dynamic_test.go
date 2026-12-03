@@ -36,7 +36,7 @@ func TestPLpgSQLDynamicSQLParser(t *testing.T) {
 			t.Fatal("accepted coordinated mode forgery")
 		}
 	}
-	for _, statement := range []string{"EXECUTE", "EXECUTE 'SELECT 1' INTO", "EXECUTE 'SELECT 1' USING", "EXECUTE 'SELECT 1' INTO x INTO x", "EXECUTE 'SELECT 1' USING 1,", "EXECUTE 'SELECT 1' INTO x[1]", "RETURN QUERY SELECT 1"} {
+	for _, statement := range []string{"EXECUTE", "EXECUTE 'SELECT 1' INTO", "EXECUTE 'SELECT 1' USING", "EXECUTE 'SELECT 1' INTO x INTO x", "EXECUTE 'SELECT 1' USING 1,", "EXECUTE 'SELECT 1' INTO x[1]"} {
 		if _, err := ParsePLpgSQL("DECLARE x integer; BEGIN "+statement+"; END", PLReturnPolicy{}); err == nil {
 			t.Fatal("accepted malformed dynamic statement", statement)
 		}

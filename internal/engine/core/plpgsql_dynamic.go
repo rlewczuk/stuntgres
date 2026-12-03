@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -94,9 +93,7 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		if len(statements) == 0 {
 			return failure(sqlstate.New("42601", "empty query does not return tuples"))
 		}
-		processed := int64(len(*run.Values) - sinkStart)
-		f.SetRowCount(processed)
-		f.SetFound(processed != 0)
+		publishPLSetStatus(run, f, sinkStart)
 		return nil
 	}
 	// SPI callbacks end with SQL execution, not cardinality/target publication.
@@ -223,27 +220,11 @@ func (h *plHost) dynamicCommand(
 			out.columns = slices.Clone(out.columns)
 		}
 		if set {
-			if run.Values == nil {
-				return fmt.Errorf("stuntgres: missing PL set result sink")
-			}
-			if e := h.checkDynamicSetShape(run.Definition, out.columns); e != nil {
-				return e
-			}
+			processed, e := h.consumePLSetRows(run, rows)
+			out.processed += processed
+			return e
 		}
-		return drainPLDynamic(h.Context(), rows, capture, func(row []sqltype.Value) error {
-			if set {
-				value := row[0]
-				if run.Definition.Result.Type.BaseType().IsComposite() {
-					var e error
-					value, e = sqltype.OwnedCompositeValue(run.Definition.Result.Type, slices.Clone(row))
-					if e != nil {
-						return e
-					}
-				}
-				*run.Values = append(*run.Values, value)
-			}
-			return nil
-		}, &out)
+		return drainPLDynamic(h.Context(), rows, capture, &out)
 	}
 	if result.Rows != nil {
 		if err = consume(result.Rows); err != nil {
@@ -269,7 +250,7 @@ func (h *plHost) dynamicCommand(
 
 // Complete all projections before STRICT or target assignment. Retain the full
 // count separately from the detached first tuple and saturated INTO cardinality.
-func drainPLDynamic(ctx context.Context, rows exec.RowResult, capture bool, appendRow func([]sqltype.Value) error, out *plDynamicResult) error {
+func drainPLDynamic(ctx context.Context, rows exec.RowResult, capture bool, out *plDynamicResult) error {
 	scratch := make([]sqltype.Value, len(rows.Schema()))
 	if capture {
 		out.first = make([]sqltype.Value, len(scratch))
@@ -295,47 +276,5 @@ func drainPLDynamic(ctx context.Context, rows exec.RowResult, capture bool, appe
 			out.count++
 		}
 		out.processed++
-		if err := appendRow(scratch); err != nil {
-			return err
-		}
 	}
-}
-
-func (h *plHost) checkDynamicSetShape(d *proc.Definition, columns []catalog.Column) error {
-	shape := d.Result.Type.BaseType()
-	width := 1
-	if shape.IsComposite() {
-		width = shape.CompositeLen()
-	}
-	mismatch := func(detail string) error {
-		return &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42804",
-			Message:             "structure of query does not match function result type",
-			Detail:              detail,
-		}
-	}
-	if len(columns) != width {
-		return mismatch(fmt.Sprintf("Number of returned columns (%d) does not match expected column count (%d).", len(columns), width))
-	}
-	for i, column := range columns {
-		usage, name := d.Result, ""
-		if shape.IsComposite() {
-			member := shape.CompositeMember(i)
-			usage, name = member.Usage, member.Name
-		}
-		if column.Usage.Type.ID() != usage.Type.ID() || usage.Typmod >= 0 && column.Usage.Typmod != usage.Typmod {
-			return mismatch(
-				fmt.Sprintf(
-					"Returned type %s does not match expected type %s in column %q (position %d).",
-					exec.ResultUsageName(column.Usage, h.TypeName),
-					exec.ResultUsageName(usage, h.TypeName),
-					name,
-					i+1,
-				),
-			)
-		}
-	}
-	return nil
 }

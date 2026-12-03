@@ -18,7 +18,7 @@ func TestPLpgSQLInsertExpressionBoundary(t *testing.T) {
 		t.Fatal("embedded INSERT consumed following procedural statements")
 	}
 	raw := block.Statements[0].SQL
-	if raw == nil || !ValidPLSQLStatement(raw) || raw.Text != command || raw.End != raw.Delimiter || source[raw.End.Offset] != ';' {
+	if raw == nil || !ValidPLSQLStatement(raw, block.Statements[0].Pos, source) || raw.Text != command || raw.End != raw.Delimiter || source[raw.End.Offset] != ';' {
 		t.Fatal("lost admitted SQL source boundary", raw)
 	}
 	for _, pos := range []Position{raw.Start, raw.End} {

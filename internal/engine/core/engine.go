@@ -758,11 +758,13 @@ func (e *Engine) describeScoped(
 	auth AuthorizationView,
 	expected *Description,
 ) (binding analyze.Binding, err error) {
-	defer func() {
-		if err == nil {
-			err = scope.routineReadOnlyEligibility(stmt, auth.Catalog, binding.QuerySources, binding.Query)
-		}
-	}()
+	if !scope.sqlRoutine.plDescribeOnly {
+		defer func() {
+			if err == nil {
+				err = scope.routineReadOnlyEligibility(stmt, auth.Catalog, binding.QuerySources, binding.Query)
+			}
+		}()
+	}
 	if scope.sqlRoutine.plCallBinding != nil {
 		return *scope.sqlRoutine.plCallBinding, nil
 	}

@@ -490,6 +490,9 @@ func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, 
 				err = c.diagnostics.diagnostics(c.p, c.definition.Source, statement.Diagnostics, scopes)
 			}
 		case statement.SQL != nil:
+			if statement.SQL.Kind == parser.PLReturnQuerySQL && !c.definition.ReturnsSet {
+				return nil, parser.PLPositionError("42804", "cannot use RETURN QUERY in a non-SETOF function", statement.Pos)
+			}
 			instruction.SQL = &plsql{Kind: statement.SQL.Kind, Query: statement.SQL.Query}
 			err = c.diagnostics.expression(c.p, c.definition.Source, statement.SQL.Start, statement.SQL.End, scopes)
 		case statement.Into != nil:

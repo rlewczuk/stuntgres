@@ -5,6 +5,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -60,11 +61,25 @@ func (s *sqlCommandCleanupScan) IterateForeignScan(context.Context) (catalog.For
 }
 
 func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
-	for _, command := range []string{"SELECT 1 FROM command_cleanup_target", "PERFORM 1 FROM command_cleanup_target", "EXECUTE 'SELECT 1 FROM command_cleanup_target'", "EXECUTE 'SELECT 1 FROM command_cleanup_target' INTO STRICT x"} {
+	for _, command := range []string{
+		"SELECT 1 FROM command_cleanup_target",
+		"PERFORM 1 FROM command_cleanup_target",
+		"EXECUTE 'SELECT 1 FROM command_cleanup_target'",
+		"EXECUTE 'SELECT 1 FROM command_cleanup_target' INTO STRICT x",
+		"RETURN QUERY SELECT 1 FROM command_cleanup_target",
+		"RETURN QUERY SELECT 1::bigint FROM command_cleanup_target",
+	} {
+		set := strings.HasPrefix(command, "RETURN QUERY ")
+		shapeFailure := strings.Contains(command, "::bigint")
 		for _, lateFailure := range []bool{false, true} {
+			if shapeFailure && lateFailure {
+				continue
+			}
 			name := command + "/close_only"
 			if lateFailure {
 				name = command + "/late_primary_and_close"
+			} else if shapeFailure {
+				name = command + "/descriptor_only"
 			}
 			t.Run(name, func(t *testing.T) {
 				e := engine.New()
@@ -147,12 +162,19 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 				}
 				// Both real exception owners must reject the fatal cleanup, rather
 				// than turn either the primary or End failure into a handled SQL error.
-				source := "DECLARE x integer; BEGIN BEGIN " + command + "; EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'inner handler ran'; END; RETURN 7; EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'outer handler ran'; END"
+				tail := "RETURN 7"
+				if set {
+					tail = "RETURN"
+				}
+				source := "DECLARE x integer; BEGIN BEGIN " + command + "; EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'inner handler ran'; END; " + tail + "; EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'outer handler ran'; END"
+				if shapeFailure {
+					source = "BEGIN " + command + "; END"
+				}
 				raw, err := parser.ParsePLpgSQL(source, parser.PLReturnPolicy{})
 				if err != nil {
 					t.Fatal(err)
 				}
-				d := &catalog.Procedure{ObjectName: "command_cleanup", Language: language.Address(), SQL: &proc.Definition{Kind: proc.PLpgSQLBody, Name: "command_cleanup", Source: source, Result: integer.Usage(), PLSyntax: raw}}
+				d := &catalog.Procedure{ObjectName: "command_cleanup", Language: language.Address(), SQL: &proc.Definition{Kind: proc.PLpgSQLBody, Name: "command_cleanup", Source: source, Result: integer.Usage(), PLSyntax: raw, ReturnsSet: set}}
 				e.Mu.Lock()
 				auth, err := e.AuthorizationLocked(op)
 				if err == nil {
@@ -218,7 +240,30 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 
 				// Dispatch the real checked instruction through its host, retaining
 				// actual cleanup ownership rather than manually draining a result.
-				_, flow, err := core.ScopeNewPLRun(s, d, frame, read).Block(d.SQL.PL.Root)
+				run := core.ScopeNewPLRun(s, d, frame, read)
+				var values []sqltype.Value
+				if set {
+					run.Values = &values
+					frame.SetRowCount(19)
+					frame.SetFound(shapeFailure)
+				}
+				_, flow, err := run.Block(d.SQL.PL.Root)
+				if !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), demand) || core.ScopeAuthority(s) != outerAuthority || outerAuthority.Host == nil || activeAuthority != nil && activeAuthority.Host != nil || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != expected || !s.Completed || core.ScopeSessionCompleted(s) != sessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != depth || core.ScopeEffectCommand(s) != 71 || !reflect.DeepEqual(s.RoutineAuth, auth) || s.Identity != identity || len(frame.Scopes) != 0 || frame.HandledError() != nil {
+					t.Fatal("failed command did not restore actual enclosing scratch/authority/resource/completion state")
+				}
+				if set {
+					found, foundErr := frame.Values[frame.Program.FoundSlot].Boolean()
+					if foundErr != nil || found != shapeFailure || frame.RowCount() != 19 {
+						t.Fatal("failed RETURN QUERY published status", found, frame.RowCount(), foundErr)
+					}
+				}
+				if shapeFailure {
+					var diagnostic *sqlstate.Error
+					if !errors.As(err, &diagnostic) || diagnostic.Code != "42804" || diagnostic.Message != "structure of query does not match function result type" || len(events) != 0 || provider.begins != 0 || len(values) != 0 {
+						t.Fatal("descriptor mismatch reached execution", err, events, values)
+					}
+					return
+				}
 				var fatal *proc.PLExceptionCleanupError
 				if !errors.As(err, &fatal) || !errors.Is(err, secondary) || lateFailure && !errors.Is(err, primary) || flow.Kind != proc.PLNormal {
 					t.Fatal("command lost fatal cleanup/primary/secondary identity or entered an exception handler", flow, err)
@@ -239,6 +284,10 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 						action = "at EXECUTE"
 						query = "SELECT 1 FROM command_cleanup_target"
 					}
+					if set {
+						action = "at RETURN QUERY"
+						query = strings.TrimPrefix(command, "RETURN QUERY ")
+					}
 					want.Context = "SQL statement \"" + query + "\"\nPL/pgSQL function " + identityText + " line 1 " + action
 					if !errors.As(err, &diagnostic) || *diagnostic != want {
 						t.Fatalf("command cleanup changed complete primary diagnostic: got %#v want %#v", diagnostic, want)
@@ -251,10 +300,30 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 				if provider.begins != 1 || scan.ends != 1 || scan.rescans != 0 || scan.cleanupCanceled || !reflect.DeepEqual(events, wantEvents) {
 					t.Fatal("command did not fully drain/close each admitted producer exactly once in order", provider.begins, scan.ends, scan.rescans, events)
 				}
-				if !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), demand) || core.ScopeAuthority(s) != outerAuthority || outerAuthority.Host == nil || activeAuthority.Host != nil || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != expected || !s.Completed || core.ScopeSessionCompleted(s) != sessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != depth || core.ScopeEffectCommand(s) != 71 || !reflect.DeepEqual(s.RoutineAuth, auth) || s.Identity != identity || len(frame.Scopes) != 0 || frame.HandledError() != nil {
-					t.Fatal("fatal command did not restore actual enclosing scratch/authority/resource/completion state")
-				}
 			})
 		}
 	}
+	t.Run("descriptor_before_ddl_event", func(t *testing.T) {
+		e := engine.New()
+		sess := enginetest.StartSession(t, e, nil)
+		for _, sql := range []string{
+			"CREATE FUNCTION command_cleanup_ddl_start() RETURNS event_trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'DDL start ran'; END$$",
+			"CREATE EVENT TRIGGER command_cleanup_ddl ON ddl_command_start WHEN TAG IN ('CREATE TABLE') EXECUTE FUNCTION command_cleanup_ddl_start()",
+			"CREATE FUNCTION command_cleanup_ddl_query() RETURNS SETOF integer LANGUAGE plpgsql AS $$BEGIN RETURN QUERY CREATE TABLE command_cleanup_no_table(i integer); END$$",
+			"CREATE FUNCTION command_cleanup_commit_query() RETURNS SETOF integer LANGUAGE plpgsql AS $$BEGIN RETURN QUERY COMMIT; END$$",
+		} {
+			enginetest.SessionSQL(t, sess, sql)
+		}
+		for _, tc := range []struct{ sql, code, message string }{
+			{"CREATE TABLE command_cleanup_no_table(i integer)", "P0001", "DDL start ran"},
+			{"SELECT * FROM command_cleanup_ddl_query()", "42601", "CREATE TABLE query does not return tuples"},
+			{"SELECT * FROM command_cleanup_commit_query()", "42601", "COMMIT query does not return tuples"},
+		} {
+			_, err := enginetest.Execute(e, context.Background(), enginetest.Statement(t, tc.sql), nil)
+			var diagnostic *sqlstate.Error
+			if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message {
+				t.Fatalf("%s: expected %s %q, got %v", tc.sql, tc.code, tc.message, err)
+			}
+		}
+	})
 }

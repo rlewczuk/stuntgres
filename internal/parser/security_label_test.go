@@ -293,7 +293,7 @@ func TestSecurityLabelEmbeddedParser(t *testing.T) {
 		}
 		command := block.Statements[1]
 		raw := command.SQL
-		if raw == nil || !ValidPLSQLStatement(raw) || raw.Kind != PLCommandSQL || raw.Text != tc.command || command.Target != nil || command.Expression != nil || command.Into != nil {
+		if raw == nil || !ValidPLSQLStatement(raw, command.Pos, source) || raw.Kind != PLCommandSQL || raw.Text != tc.command || command.Target != nil || command.Expression != nil || command.Into != nil {
 			t.Fatal("security label not captured as ordinary utility", command)
 		}
 		label, ok := raw.Query.(*SecurityLabel)

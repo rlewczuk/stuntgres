@@ -434,6 +434,14 @@ func (l *lexer) syntax(tok lexeme) {
 
 func (l *lexer) Error(_ string) {
 	if l.err == nil && l.plMode {
+		if l.inPLReturnQuery() {
+			tok := l.current
+			if l.previousToken == ';' {
+				tok = lexeme{pos: tok.plOperandEnd}
+			}
+			l.syntax(tok)
+			return
+		}
 		if l.plUnknownStatementDiagnostic() {
 			return
 		}

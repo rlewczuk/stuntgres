@@ -8,14 +8,10 @@ import (
 )
 
 func validPLSQLSource(source string, position parser.Position, q *parser.PLSQLStatement) bool {
-	if !parser.ValidPLSQLStatement(q) ||
-		position != q.Start ||
-		q.Start.Offset < 0 ||
-		q.Start.Offset >= q.End.Offset ||
-		q.End != q.Delimiter ||
-		q.End.Offset >= len(source) ||
-		source[q.End.Offset] != ';' ||
-		q.Text != source[q.Start.Offset:q.End.Offset] {
+	if q == nil || position.Offset < 0 || q.Start.Offset < position.Offset ||
+		q.Start.Offset >= q.End.Offset || q.End.Offset > q.Delimiter.Offset ||
+		q.Delimiter.Offset >= len(source) || source[q.Delimiter.Offset] != ';' ||
+		!parser.ValidPLSQLStatement(q, position, source) {
 		return false
 	}
 	syntax := reflect.ValueOf(q.Query)
@@ -29,7 +25,7 @@ func validPLSQLSource(source string, position parser.Position, q *parser.PLSQLSt
 	if call, ok := q.Query.(*parser.Call); ok && call.Pos != q.Start {
 		return false
 	}
-	for _, at := range []parser.Position{q.Start, q.End} {
+	for _, at := range [...]parser.Position{position, q.Start, q.End, q.Delimiter} {
 		if at.Character != utf8.RuneCountInString(source[:at.Offset])+1 {
 			return false
 		}
@@ -37,6 +33,8 @@ func validPLSQLSource(source string, position parser.Position, q *parser.PLSQLSt
 	perform := len(q.Text) >= 7 && strings.EqualFold(q.Text[:7], "perform")
 	_, call := q.Query.(*parser.Call)
 	switch q.Kind {
+	case parser.PLReturnQuerySQL:
+		return position.Offset < q.Start.Offset
 	case parser.PLCallSQL:
 		return call && len(q.Text) >= 4 && strings.EqualFold(q.Text[:4], "call")
 	case parser.PLPerformSQL:

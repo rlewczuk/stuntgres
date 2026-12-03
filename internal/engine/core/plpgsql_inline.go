@@ -54,7 +54,9 @@ func (e *Engine) compileInlineCodeLocked(s *StatementScope, raw *parser.Do) (*ca
 		return nil, catalog.Read{}, err
 	}
 	void, _ := auth.Catalog.LookupType(sqltype.Void)
-	syntax, err := parser.ParsePLpgSQL(raw.Body, proc.PLReturnPolicy(void.Usage(), 0, false))
+	policy := proc.PLReturnPolicy(void.Usage(), 0, false)
+	policy.ForbidStaticReturnQuery = true
+	syntax, err := parser.ParsePLpgSQL(raw.Body, policy)
 	if err != nil {
 		return nil, catalog.Read{}, parser.PLBodyError(err, raw.BodyPos)
 	}

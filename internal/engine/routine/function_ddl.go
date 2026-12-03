@@ -292,7 +292,9 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 	if bodyKind == proc.PLpgSQLBody {
 		var syntax *parser.PLBlock
 		if validateBody && language.Validator != (ids.ObjectAddress{}) {
-			syntax, err = parser.ParsePLpgSQL(s.Body, proc.PLReturnPolicy(result, len(layout.OutputFormals), s.Procedure))
+			policy := proc.PLReturnPolicy(result, len(layout.OutputFormals), s.Procedure)
+			policy.ForbidStaticReturnQuery = !layout.ReturnsSet
+			syntax, err = parser.ParsePLpgSQL(s.Body, policy)
 		}
 		invocation := proc.OrdinaryInvocation
 		if result.Type.ID() == sqltype.Trigger {
