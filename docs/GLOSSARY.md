@@ -168,7 +168,7 @@ form for anything else.
 |---|---|---|
 | **host** | An adapter interface (see Host). | *host routine* for application-provided routines; *client address* for `pg_hba` hosts. |
 | **publication** | The SQL `PUBLICATION` object of logical replication. | *publish* (verb and `Publish…` identifiers) for installing committed roots. |
-| **prepared** | A SQL prepared statement (`PREPARE`, protocol Parse). | *two-phase* for `PREPARE TRANSACTION`; *validated* for a catalog stage that passed validation and waits for publish (`ValidatedCatalogPublish`). The verb *prepare* (do the fallible work before a publish) is not reserved. |
+| **prepared** | A SQL prepared statement (`PREPARE`, protocol Parse). | *two-phase* for `PREPARE TRANSACTION`; *validated* for a catalog stage that passed validation and waits for publish (`ValidatedCatalogPublish`); *admitted* for a command that passed admission and waits for execution (`admittedCommand`). The verb *prepare* (do the fallible work before a publish) is not reserved. |
 | **stage** | A statement's private unpublished changes, and the verb for adding to them (`StageCreateTable`). | *restore stage* for the Restore engine; *query stage* for a step of query execution (see above). An extension provider's `Stage` method stages catalog changes and is the reserved sense. |
 | **view** | The SQL view object. | *authorization view*, *data view*; *catalog read* for a `catalog.Read`. |
 | **owner** | The role that owns a catalog object. | *holder* for lifetime responsibility; *transaction owner* and *catalog owner* are fixed compounds. |

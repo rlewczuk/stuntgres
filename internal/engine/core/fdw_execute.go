@@ -15,7 +15,7 @@ import (
 func (e *Engine) executeForeignCommandAndUnlock(
 	s *StatementScope,
 	stmt parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	parameters []sqltype.Value,
 ) (Result, error) {
 	b := view.PhysicalBinding(execution.binding)

@@ -82,7 +82,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 			}
 		}
 	}()
-	prepared := make([]preparedCTEProgram, len(program.Commands))
+	admitted := make([]admittedCTEProgram, len(program.Commands))
 	captures := &exec.FoldCaptureCandidate{}
 	if candidate.FoldPlanning != nil {
 		captures = candidate.FoldPlanning.Group
@@ -122,7 +122,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 			},
 		}
 		e.Mu.Lock()
-		if _, err := e.PrepareCTECommandsAndUnlock(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &prepared[i]); err != nil {
+		if _, err := e.admitCTECommandsAndUnlock(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &admitted[i]); err != nil {
 			return Result{}, err
 		}
 	}
@@ -151,8 +151,8 @@ func (e *Engine) executeRuleProgramAndUnlock(
 		if err := scope.Op.Context().Err(); err != nil {
 			return Result{}, err
 		}
-		scope.ActiveMutation = prepared[i].MainMutation
-		scope.installRuleScratch(prepared[i].MainScratch)
+		scope.ActiveMutation = admitted[i].MainMutation
+		scope.installRuleScratch(admitted[i].MainScratch)
 		// Immutable prefix roots are visible to this program only. No owner merge
 		// or newer committed frontier is introduced between actions.
 		if originalView != nil {
@@ -172,7 +172,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 			scope.OwnWrites, scope.OwnDeletes = data.Own, data.Deleted
 		}
 		e.Mu.Lock()
-		output, err := e.ExecutePreparedCTECommandsLocked(scope, command.Syntax, &prepared[i], parameters, nil, nil)
+		output, err := e.executeAdmittedCTECommandsAndUnlock(scope, command.Syntax, &admitted[i], parameters, nil, nil)
 		if err != nil {
 			if output.Rows != nil {
 				output.Rows.Close()

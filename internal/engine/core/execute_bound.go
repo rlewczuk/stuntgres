@@ -24,7 +24,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-type preparedCommandExecution struct {
+type admittedCommand struct {
 	binding     analyze.Binding // Original logical authority; physical consumers lower local copies.
 	auth        AuthorizationView
 	evaluation  exec.Context
@@ -49,7 +49,7 @@ func (e *Engine) executeBoundCommandAndUnlock(
 	evaluation exec.Context,
 	creationStage *CatalogStage,
 	creationDescriptor *catalog.Relation,
-	prepared *preparedCommandExecution,
+	into *admittedCommand,
 ) (Result, error) {
 	op := scope.Op
 	ctx := scope.executionContext()
@@ -92,28 +92,28 @@ func (e *Engine) executeBoundCommandAndUnlock(
 			return Result{}, err
 		}
 	}
-	if err = e.admitLogicalBindingLocked(scope, stmt, b, auth, creationDescriptor, prepared); err != nil {
+	if err = e.admitLogicalBindingLocked(scope, stmt, b, auth, creationDescriptor, into); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
 	// Preserve the already-checked logical authority before physical lowering.
 	// Nested command activation restores this pointer, not historical ACLs.
-	execution := preparedCommandExecution{binding: b, auth: auth, syntax: stmt, policyWaits: scope.rls.importWaits, authority: scope.authority}
+	execution := admittedCommand{binding: b, auth: auth, syntax: stmt, policyWaits: scope.rls.importWaits, authority: scope.authority}
 	previousRLSCommand := scope.rlsCommand
 	scope.rlsCommand = &execution
 	defer func() { scope.rlsCommand = previousRLSCommand }()
-	if prepared == nil {
+	if into == nil {
 		if err := e.publishFoldAttemptLocked(scope, auth, foldCaptures); err != nil {
 			e.Mu.Unlock()
 			return Result{}, err
 		}
 	}
-	if prepared == nil && scope.protocolOrZero().bind == nil {
+	if into == nil && scope.protocolOrZero().bind == nil {
 		scope.stmtStats.statementStatsPlanAccepted()
 	}
 	scope.FoldCaptures = foldCaptures
 	b = view.PhysicalBinding(b)
-	err = e.admitTargetWriteLocked(scope, stmt, b, auth, prepared)
+	err = e.admitTargetWriteLocked(scope, stmt, b, auth, into)
 	if err == nil {
 		err = e.captureCommandSnapshotsLocked(scope, stmt, &b, queryRoot)
 	}
@@ -145,13 +145,13 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		scope.authority.RoutineCatalog = evaluation.Catalog
 	}
 	execution.evaluation, execution.queryRoot, execution.expressions = evaluation, queryRoot, expressions
-	if prepared != nil {
-		execution.primaryTag = prepared.primaryTag
-		*prepared = execution
+	if into != nil {
+		execution.primaryTag = into.primaryTag
+		*into = execution
 		e.Mu.Unlock()
 		return Result{}, nil
 	}
-	return e.executePreparedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
+	return e.executeAdmittedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
 }
 
 // admitLogicalBindingLocked runs the checks of the original logical binding
@@ -164,7 +164,7 @@ func (e *Engine) admitLogicalBindingLocked(
 	b analyze.Binding,
 	auth AuthorizationView,
 	creationDescriptor *catalog.Relation,
-	prepared *preparedCommandExecution,
+	into *admittedCommand,
 ) error {
 	var err error
 	if creation, ok := stmt.(*parser.CreateQueryTable); ok {
@@ -172,7 +172,7 @@ func (e *Engine) admitLogicalBindingLocked(
 			return err
 		}
 	}
-	if prepared == nil {
+	if into == nil {
 		scope.stmtStats.statementStatsPlanBuilt()
 	}
 	// Preserve effect-free planning errors before catalog mutation admission,
@@ -196,8 +196,8 @@ func (e *Engine) admitLogicalBindingLocked(
 	// before executor column/source ACLs. Other statements keep their ordering.
 	if b.Merge != nil && scope.Op.EffectiveReadOnly() && !temporaryDataTarget(auth, &b, stmt) {
 		tag := "MERGE"
-		if prepared != nil && prepared.primaryTag != "" {
-			tag = prepared.primaryTag
+		if into != nil && into.primaryTag != "" {
+			tag = into.primaryTag
 		}
 		return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
@@ -222,7 +222,7 @@ func (e *Engine) admitTargetWriteLocked(
 	stmt parser.Statement,
 	b analyze.Binding,
 	auth AuthorizationView,
-	prepared *preparedCommandExecution,
+	into *admittedCommand,
 ) error {
 	op := scope.Op
 	var err error
@@ -243,8 +243,8 @@ func (e *Engine) admitTargetWriteLocked(
 		return err
 	}
 	tag := session.StatementTraits(stmt).ModifyingTag()
-	if prepared != nil && prepared.primaryTag != "" {
-		tag = prepared.primaryTag
+	if into != nil && into.primaryTag != "" {
+		tag = into.primaryTag
 	}
 	selection, selecting := stmt.(*parser.Select)
 	if declaration, ok := stmt.(*parser.DeclareCursor); ok {

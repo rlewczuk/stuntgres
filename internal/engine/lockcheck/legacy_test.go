@@ -4,8 +4,6 @@ package lockcheck
 // contract. Each entry gives the contract the function really has. The table
 // may only shrink: a rename or a conversion deletes its entries.
 var legacy = map[string]contract{
-	// Held on entry, released on every return: to be renamed …AndUnlock.
-	"core.Engine.ExecutePreparedCTECommandsLocked": cConsume,
 	// Held on entry, released only when the bool result is true.
 	"core.Statements.ExecuteLocked":         cConsumeIfTrue,
 	"engine.familyStatements.ExecuteLocked": cConsumeIfTrue,

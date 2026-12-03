@@ -28,7 +28,7 @@ func (p *beforeStatementCTEProbe) Err() error {
 	for {
 		frame, more := frames.Next()
 		before = before || strings.HasSuffix(frame.Function, ".(*statementHost).BeforeStatement")
-		cte = cte || strings.Contains(frame.Function, ".ExecutePreparedCTECommandsLocked.func")
+		cte = cte || strings.Contains(frame.Function, ".executeAdmittedCTECommandsAndUnlock.func")
 		if !more {
 			break
 		}

@@ -7403,7 +7403,7 @@ when its plan can scan backward ("The default is to allow scrolling in some case
 `sql-declare.html`). The engine treats the default of an SQL `DECLARE` as `NO SCROLL`:
 `internal/engine/core/sql_cursor.go`, `installSQLCursor`, passes `declaration.Scroll ==
 parser.CursorScrollEnabled`. The PL/pgSQL `OPEN` path already applies PostgreSQL's rule
-(`internal/engine/core/execute_prepared_bound.go`: `scroll =
+(`internal/engine/core/execute_admitted.go`: `scroll =
 exec.SupportsBackwardCursor(queryRoot, source)` for `parser.CursorScrollDefault`;
 `internal/engine/exec/cursor_backward.go`).
 

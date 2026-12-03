@@ -159,10 +159,10 @@ func ScopeRLSAdmissionDepth(x *StatementScope) int { return x.rls.depth }
 func ScopeRLSAdmissionDepthRef(x *StatementScope) *int { return &x.rls.depth }
 
 // ScopeRLSCommand returns x.rlsCommand.
-func ScopeRLSCommand(x *StatementScope) *preparedCommandExecution { return x.rlsCommand }
+func ScopeRLSCommand(x *StatementScope) *admittedCommand { return x.rlsCommand }
 
 // ScopeRLSCommandRef returns &x.rlsCommand.
-func ScopeRLSCommandRef(x *StatementScope) **preparedCommandExecution { return &x.rlsCommand }
+func ScopeRLSCommandRef(x *StatementScope) **admittedCommand { return &x.rlsCommand }
 
 // ScopeRLSDataRefs returns x.rlsDataRefs.
 func ScopeRLSDataRefs(x *StatementScope) []ids.ObjectRef { return x.rlsDataRefs }
@@ -180,7 +180,7 @@ func ScopeRLSPrograms(x *StatementScope) []*rowSecurityProgram { return x.rls.pr
 func SetScopeActiveSQLRoutineDepth(x *StatementScope, v int) { x.invocation.depth = v }
 
 // SetScopeRLSCommand sets x.rlsCommand.
-func SetScopeRLSCommand(x *StatementScope, v *preparedCommandExecution) { x.rlsCommand = v }
+func SetScopeRLSCommand(x *StatementScope, v *admittedCommand) { x.rlsCommand = v }
 
 // SetScopeRLSDataRefs sets x.rlsDataRefs.
 func SetScopeRLSDataRefs(x *StatementScope, v []ids.ObjectRef) { x.rlsDataRefs = v }

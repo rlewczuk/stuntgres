@@ -36,7 +36,7 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 	observation.SetLogicalMetrics(f.buffers, f.wal, f.triggers)
 	observation.SetForeignOptions(catalog.ForeignExplainOptions{Costs: true, Verbose: f.options.Verbose}, f.options.Structured())
 	f.observation = observation
-	execution := preparedCommandExecution{
+	execution := admittedCommand{
 		binding:     p.autoExplainBinding,
 		queryRoot:   p.producer.Root,
 		expressions: p.autoExplainBinding.Expressions,

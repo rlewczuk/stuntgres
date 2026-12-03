@@ -67,7 +67,7 @@ type commandState struct {
 	QueryLockContext   *exec.LockContext
 	ruleAction         RuleActionScope
 	FoldCaptures       *exec.FoldCaptureCandidate // sealed before executor/source publication
-	rlsCommand         *preparedCommandExecution  // Active original logical command, lexical scratch.
+	rlsCommand         *admittedCommand           // Active original logical command, lexical scratch.
 }
 
 // newCommandState is the command scratch of a freshly bound command: the

@@ -60,18 +60,18 @@ func ScopePresentationOrZero(x *StatementScope) presentationCaches {
 	return x.presentationOrZero()
 }
 
-// PreparedCommandExecutionFields holds the preparedCommandExecution fields tests set.
-type PreparedCommandExecutionFields struct {
+// AdmittedCommandFields holds the admittedCommand fields tests set.
+type AdmittedCommandFields struct {
 	PolicyWaits uint64
 }
 
-// NewPreparedCommandExecution builds a preparedCommandExecution from f.
-func NewPreparedCommandExecution(f PreparedCommandExecutionFields) *preparedCommandExecution {
-	return &preparedCommandExecution{policyWaits: f.PolicyWaits}
+// NewAdmittedCommand builds an admittedCommand from f.
+func NewAdmittedCommand(f AdmittedCommandFields) *admittedCommand {
+	return &admittedCommand{policyWaits: f.PolicyWaits}
 }
 
-// PreparedCommandExecutionPolicyWaits returns x.policyWaits.
-func PreparedCommandExecutionPolicyWaits(x *preparedCommandExecution) uint64 { return x.policyWaits }
+// AdmittedCommandPolicyWaits returns x.policyWaits.
+func AdmittedCommandPolicyWaits(x *admittedCommand) uint64 { return x.policyWaits }
 
 // PresentationCachesConversionDefaults returns x.conversionDefaults.
 func PresentationCachesConversionDefaults(x presentationCaches) map[[2]int]conversionDefault {

@@ -463,14 +463,14 @@ func TestRLSAuthorityFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer scope.Finish(nil)
-	outer := core.NewPreparedCommandExecution(core.PreparedCommandExecutionFields{PolicyWaits: 1})
-	inner := core.NewPreparedCommandExecution(core.PreparedCommandExecutionFields{PolicyWaits: 2})
+	outer := core.NewAdmittedCommand(core.AdmittedCommandFields{PolicyWaits: 1})
+	inner := core.NewAdmittedCommand(core.AdmittedCommandFields{PolicyWaits: 2})
 	*core.ScopeRLSCommandRef(scope), *core.ScopeRLSImportWaitsRef(scope) = outer, 1
 	rule := core.ScopeRuleScratch(scope)
 	core.SetScopeRLSCommand(scope, inner)
 	*core.ScopeRLSImportWaitsRef(scope)++
 	core.ScopeInstallRuleScratch(scope, rule)
-	if core.ScopeRLSCommand(scope) != outer || core.ScopeRLSImportWaits(scope) != 2 || core.PreparedCommandExecutionPolicyWaits(outer) != 1 {
+	if core.ScopeRLSCommand(scope) != outer || core.ScopeRLSImportWaits(scope) != 2 || core.AdmittedCommandPolicyWaits(outer) != 1 {
 		t.Fatal("rule frame lost pending original authority")
 	}
 	targetRef := roleTableRef(t, e, "t")
@@ -480,7 +480,7 @@ func TestRLSAuthorityFrame(t *testing.T) {
 	*core.ScopeRLSImportWaitsRef(scope)++
 	core.SetScopeRLSDataRefs(scope, nil)
 	core.ScopeInstallSQLRoutineScratch(scope, routine)
-	if core.ScopeRLSCommand(scope) != outer || core.ScopeRLSImportWaits(scope) != 3 || core.PreparedCommandExecutionPolicyWaits(outer) != 1 || len(core.ScopeRLSDataRefs(scope)) != 1 || core.ScopeRLSDataRefs(scope)[0] != targetRef {
+	if core.ScopeRLSCommand(scope) != outer || core.ScopeRLSImportWaits(scope) != 3 || core.AdmittedCommandPolicyWaits(outer) != 1 || len(core.ScopeRLSDataRefs(scope)) != 1 || core.ScopeRLSDataRefs(scope)[0] != targetRef {
 		t.Fatal("routine frame lost pending original authority")
 	}
 	core.SetScopeRLSCommand(scope, nil)

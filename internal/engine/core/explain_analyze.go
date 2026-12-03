@@ -36,7 +36,7 @@ type explainExecution struct {
 func captureExplainCommandLocked(
 	scope *StatementScope,
 	statement parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	observation *exec.Observation,
 	cteOwner *exec.CTEInvocation,
 	cteDefinition *plan.CTEDefinition,
@@ -67,7 +67,7 @@ func captureExplainCommandLocked(
 func captureExecutedPlanLocked(
 	scope *StatementScope,
 	statement parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	observation *exec.Observation,
 	options explain.Options,
 	cteOwner *exec.CTEInvocation,

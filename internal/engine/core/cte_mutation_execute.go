@@ -18,18 +18,18 @@ import (
 
 type cteCommandExecution struct {
 	definition *plan.CTEDefinition
-	execution  preparedCommandExecution
+	execution  admittedCommand
 	mutation   int
 	statement  parser.Statement
 	ruleOwner  bool
 	scratch    commandState
 }
 
-type preparedCTEProgram struct {
+type admittedCTEProgram struct {
 	binding        analyze.Binding
 	auth           AuthorizationView
 	commands       []cteCommandExecution
-	main           preparedCommandExecution
+	main           admittedCommand
 	MainScratch    commandState
 	MainMutation   int
 	normalizedRefs []ids.ObjectRef
@@ -54,13 +54,13 @@ func (e *Engine) executeCTECommandsAndUnlock(
 	if len(b.CTEs) == 0 && !planningBind {
 		return e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, nil)
 	}
-	var prepared preparedCTEProgram
-	if _, err := e.PrepareCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared); err != nil {
+	var admitted admittedCTEProgram
+	if _, err := e.admitCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &admitted); err != nil {
 		return Result{}, err
 	}
 	scope.stmtStats.statementStatsPlanBuilt()
 	e.Mu.Lock()
-	if err := e.publishFoldAttemptLocked(scope, prepared.auth, evaluation.FoldCaptures); err != nil {
+	if err := e.publishFoldAttemptLocked(scope, admitted.auth, evaluation.FoldCaptures); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
@@ -76,12 +76,12 @@ func (e *Engine) executeCTECommandsAndUnlock(
 	if bind == nil {
 		scope.stmtStats.statementStatsPlanAccepted()
 	}
-	return e.ExecutePreparedCTECommandsLocked(scope, statement, &prepared, parameters, creationStage, creationDescriptor)
+	return e.executeAdmittedCTECommandsAndUnlock(scope, statement, &admitted, parameters, creationStage, creationDescriptor)
 }
 
 // Prepare the complete auxiliary/primary tree without executing any command.
 // Enter held; all outcomes release Engine.mu.
-func (e *Engine) PrepareCTECommandsAndUnlock(
+func (e *Engine) admitCTECommandsAndUnlock(
 	scope *StatementScope,
 	statement parser.Statement,
 	b analyze.Binding,
@@ -90,7 +90,7 @@ func (e *Engine) PrepareCTECommandsAndUnlock(
 	evaluation exec.Context,
 	creationStage *CatalogStage,
 	creationDescriptor *catalog.Relation,
-	prepared *preparedCTEProgram,
+	admitted *admittedCTEProgram,
 ) (Result, error) {
 	if scope.ruleAction.Auth == nil {
 		scope.RoutineAuth = auth
@@ -105,12 +105,12 @@ func (e *Engine) PrepareCTECommandsAndUnlock(
 			evaluation,
 			creationStage,
 			creationDescriptor,
-			&prepared.main,
+			&admitted.main,
 		); err != nil {
 			return Result{}, err
 		}
-		prepared.binding, prepared.auth = b, auth
-		prepared.MainScratch, prepared.MainMutation = scope.ruleScratch(), scope.ActiveMutation
+		admitted.binding, admitted.auth = b, auth
+		admitted.MainScratch, admitted.MainMutation = scope.ruleScratch(), scope.ActiveMutation
 		return Result{}, nil
 	}
 	if err := view.NormalizeRuleCTEsLocked(&e.Catalog.Owner, auth, statement, &b); err != nil {
@@ -184,7 +184,7 @@ func (e *Engine) PrepareCTECommandsAndUnlock(
 			statement:  syntax,
 			ruleOwner:  rewrite != nil,
 			mutation:   index,
-			execution:  preparedCommandExecution{primaryTag: primaryTag},
+			execution:  admittedCommand{primaryTag: primaryTag},
 		}
 		if _, err := e.executeBoundCommandAndUnlock(scope, syntax, commandBinding, commandAuth, parameters, evaluation, nil, nil, &command.execution); err != nil {
 			return Result{}, err
@@ -195,40 +195,40 @@ func (e *Engine) PrepareCTECommandsAndUnlock(
 	}
 	scope.activateMutation(main)
 	scope.ruleAction = originalRuleAction
-	preparedMain := preparedCommandExecution{primaryTag: primaryTag}
-	if _, err := e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &preparedMain); err != nil {
+	admittedMain := admittedCommand{primaryTag: primaryTag}
+	if _, err := e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &admittedMain); err != nil {
 		return Result{}, err
 	}
-	prepared.binding, prepared.auth, prepared.commands = b, auth, commands
-	prepared.main, prepared.MainScratch, prepared.MainMutation = preparedMain, scope.ruleScratch(), main
-	prepared.normalizedRefs = normalizedRefs
+	admitted.binding, admitted.auth, admitted.commands = b, auth, commands
+	admitted.main, admitted.MainScratch, admitted.MainMutation = admittedMain, scope.ruleScratch(), main
+	admitted.normalizedRefs = normalizedRefs
 	return Result{}, nil
 }
 
-// Enter held; execute only already prepared commands with the original stage.
-func (e *Engine) ExecutePreparedCTECommandsLocked(
+// Enter held; execute only already admitted commands with the original stage.
+func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 	scope *StatementScope,
 	statement parser.Statement,
-	prepared *preparedCTEProgram,
+	admitted *admittedCTEProgram,
 	parameters []sqltype.Value,
 	creationStage *CatalogStage,
 	creationDescriptor *catalog.Relation,
 ) (result Result, failure error) {
-	b, auth, commands := prepared.binding, prepared.auth, prepared.commands
+	b, auth, commands := admitted.binding, admitted.auth, admitted.commands
 	previousAutoStatement := scope.autoExp.statement
 	scope.autoExp.statement = statement
 	defer func() { scope.autoExp.statement = previousAutoStatement }()
-	scope.ActiveMutation = prepared.MainMutation
-	scope.installRuleScratch(prepared.MainScratch)
-	if prepared.main.authority != nil {
-		scope.authority = prepared.main.authority
+	scope.ActiveMutation = admitted.MainMutation
+	scope.installRuleScratch(admitted.MainScratch)
+	if admitted.main.authority != nil {
+		scope.authority = admitted.main.authority
 	}
 	if len(b.CTEs) == 0 {
-		return e.executePreparedCommandAndUnlock(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
+		return e.executeAdmittedCommandAndUnlock(scope, statement, &admitted.main, parameters, creationStage, creationDescriptor, nil, nil)
 	}
 	originalRuleAction := scope.ruleAction
-	main := prepared.MainMutation
-	normalizedRefs := prepared.normalizedRefs
+	main := admitted.MainMutation
+	normalizedRefs := admitted.normalizedRefs
 	defer func() {
 		scope.activateMutation(main)
 		scope.ruleAction = originalRuleAction
@@ -317,7 +317,7 @@ targets:
 		// Completed modifiers need only a lifetime/authority header, not a
 		// second physical capture of every command's own input sources.
 		if scope.authority == nil {
-			scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: prepared.main.evaluation.Catalog}
+			scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: admitted.main.evaluation.Catalog}
 		}
 		source = &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Count: 1}, Authority: scope.authority, Locks: scope.QueryLockContext}
 	}
@@ -348,7 +348,7 @@ targets:
 					Locking:    source.Locks != nil,
 				},
 			}
-			current.State.RoutineInitialization = prepared.main.evaluation.RoutineInitialization
+			current.State.RoutineInitialization = admitted.main.evaluation.RoutineInitialization
 			current.State.CapturePlannerAdmission()
 			current.State.Ctes = current
 			owner = current
@@ -387,7 +387,7 @@ targets:
 	defer func() {
 		scope.triggers.deferProducers, scope.triggers.deferredCommand = previousDeferred, previousDeferredCommand
 	}()
-	consumerEffects := dml.HasStatementTriggers(prepared.main.binding.Relation, dml.StatementEvents(prepared.main.binding, statement), stored.TriggerBefore)
+	consumerEffects := dml.HasStatementTriggers(admitted.main.binding.Relation, dml.StatementEvents(admitted.main.binding, statement), stored.TriggerBefore)
 	for i := range commands {
 		binding := commands[i].execution.binding
 		if dml.HasStatementTriggers(binding.Relation, dml.StatementEvents(binding, commands[i].statement), stored.TriggerBefore) ||
@@ -448,7 +448,7 @@ targets:
 					start = len(scope.afterTriggers.frames[scope.triggers.effectCommand].producers)
 				}
 				e.Mu.Lock()
-				output, err := e.executePreparedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
+				output, err := e.executeAdmittedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
 				if err != nil {
 					return err
 				}
@@ -493,7 +493,7 @@ targets:
 				e.Mu.Unlock()
 				return Result{}, fmt.Errorf("stuntgres: missing admitted CTE owner")
 			}
-			output, err := e.executePreparedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
+			output, err := e.executeAdmittedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
 			if err != nil {
 				return Result{}, err
 			}
@@ -512,10 +512,10 @@ targets:
 		}
 	}
 	scope.activateMutation(main)
-	scope.installRuleScratch(prepared.MainScratch)
+	scope.installRuleScratch(admitted.MainScratch)
 	scope.ruleAction = originalRuleAction
 	scope.triggers.deferProducers = false
-	result, failure = e.executePreparedCommandAndUnlock(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
+	result, failure = e.executeAdmittedCommandAndUnlock(scope, statement, &admitted.main, parameters, creationStage, creationDescriptor, nil, nil)
 	var finishModifiers func() error
 	if consumerEffects {
 		finishModifiers = func() error {

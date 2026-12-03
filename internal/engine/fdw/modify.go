@@ -53,7 +53,7 @@ func OperationSupported(wrapper catalog.ForeignDataWrapper, op catalog.ForeignMo
 	return nil
 }
 
-// Metadata-only admission also runs for prepared CTE auxiliaries, before any
+// Metadata-only admission also runs for admitted CTE auxiliaries, before any
 // auxiliary executor can open a source or enter a provider transaction.
 func ModifyAdmission(
 	view catalog.Read,

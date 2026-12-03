@@ -19,10 +19,10 @@ import (
 	"time"
 )
 
-func (e *Engine) executePreparedCommandAndUnlock(
+func (e *Engine) executeAdmittedCommandAndUnlock(
 	scope *StatementScope,
 	stmt parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	canonical []sqltype.Value,
 	creationStage *CatalogStage,
 	creationDescriptor *catalog.Relation,
@@ -33,7 +33,7 @@ func (e *Engine) executePreparedCommandAndUnlock(
 		scope.authority = execution.authority
 		scope.authority.Host = HostOf(scope)
 	}
-	var explained preparedExplain // restoration is armed before a plan capture can panic
+	var explained commandExplain // restoration is armed before a plan capture can panic
 	defer explained.restoreContexts(scope, execution)
 	err := e.beginPreparedExplainRelock(&explained, scope, stmt, execution, canonical, cteOwner, cteDefinition)
 	if err != nil {
@@ -131,7 +131,7 @@ func (e *Engine) executePreparedCommandAndUnlock(
 
 // executeCallAndUnlock releases Engine.Mu and runs CALL: it evaluates the
 // procedure call and returns its output arguments as one row.
-func (e *Engine) executeCallAndUnlock(scope *StatementScope, execution *preparedCommandExecution, b analyze.Binding, ctx context.Context) (Result, error) {
+func (e *Engine) executeCallAndUnlock(scope *StatementScope, execution *admittedCommand, b analyze.Binding, ctx context.Context) (Result, error) {
 	e.Mu.Unlock()
 	evaluationContext := scope.ActivateRuntime(ctx)
 	evaluation := execution.evaluation
@@ -229,7 +229,7 @@ func (e *Engine) captureMergeSourcesRelock(
 // runs it.
 func (e *Engine) executeUpdateAndUnlock(
 	scope *StatementScope,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	b analyze.Binding,
 	auth AuthorizationView,
 	canonical []sqltype.Value,
@@ -381,7 +381,7 @@ func (e *Engine) executeDeclareCursorAndUnlock(
 func (e *Engine) executeSelectAndUnlock(
 	scope *StatementScope,
 	s *parser.Select,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	b analyze.Binding,
 	canonical []sqltype.Value,
 	ctx context.Context,
@@ -448,10 +448,10 @@ func (e *Engine) executeSelectAndUnlock(
 	return Result{Count: int64(count), Rows: rows}, nil
 }
 
-// preparedExplain is what EXPLAIN ANALYZE and auto_explain observe of one
-// prepared command: the observation, the actual and auto_explain plan trees
+// commandExplain is what EXPLAIN ANALYZE and auto_explain observe of one
+// admitted command: the observation, the actual and auto_explain plan trees
 // with their start times, and the contexts the observation replaced.
-type preparedExplain struct {
+type commandExplain struct {
 	auto        *autoExplainFrame
 	observation *exec.Observation
 	actualTree  *explain.Tree
@@ -472,10 +472,10 @@ type preparedExplain struct {
 // parameters. x.restores is set as soon as the observation replaces a context,
 // before a plan capture can fail.
 func (e *Engine) beginPreparedExplainRelock(
-	x *preparedExplain,
+	x *commandExplain,
 	scope *StatementScope,
 	stmt parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	canonical []sqltype.Value,
 	cteOwner *exec.CTEInvocation,
 	cteDefinition *plan.CTEDefinition,
@@ -531,10 +531,10 @@ func (e *Engine) beginPreparedExplainRelock(
 // observe installs the observation of EXPLAIN ANALYZE and auto_explain as the
 // invocation and evaluation context, or hides an outer observation from a
 // nested command, and records the contexts it replaced.
-func (x *preparedExplain) observe(
+func (x *commandExplain) observe(
 	scope *StatementScope,
 	stmt parser.Statement,
-	execution *preparedCommandExecution,
+	execution *admittedCommand,
 	cteOwner *exec.CTEInvocation,
 	cteDefinition *plan.CTEDefinition,
 ) {
@@ -589,7 +589,7 @@ func (x *preparedExplain) observe(
 
 // restoreContexts puts back the invocation and evaluation contexts that the
 // observation replaced, if it replaced them.
-func (x *preparedExplain) restoreContexts(scope *StatementScope, execution *preparedCommandExecution) {
+func (x *commandExplain) restoreContexts(scope *StatementScope, execution *admittedCommand) {
 	if x.restores {
 		scope.run.invocation, execution.evaluation.Context = x.invocation, x.evaluationContext
 	}
@@ -597,7 +597,7 @@ func (x *preparedExplain) restoreContexts(scope *StatementScope, execution *prep
 
 // finishAutoExplain pauses auto_explain when the command returns and records
 // the rows and the elapsed time of a successful command in its plan tree.
-func (x *preparedExplain) finishAutoExplain(stmt parser.Statement, result Result, failure error) {
+func (x *commandExplain) finishAutoExplain(stmt parser.Statement, result Result, failure error) {
 	auto, autoTree, autoStarted, sharedRoot := x.auto, x.autoTree, x.autoStarted, x.sharedRoot
 	auto.pause()
 	auto.failed = auto.failed || failure != nil
@@ -615,7 +615,7 @@ func (x *preparedExplain) finishAutoExplain(stmt parser.Statement, result Result
 
 // finishActual records the rows and the elapsed time of a successful command
 // in the actual plan tree of EXPLAIN ANALYZE.
-func (x *preparedExplain) finishActual(stmt parser.Statement, result Result, failure error) {
+func (x *commandExplain) finishActual(stmt parser.Statement, result Result, failure error) {
 	actualTree, actualStart := x.actualTree, x.actualStart
 	if failure == nil {
 		actual := actualTree.Actual
