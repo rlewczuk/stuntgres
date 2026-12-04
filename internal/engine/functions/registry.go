@@ -25,6 +25,10 @@ type Definition struct {
 	// CatalogSelect requests ordinary catalog competition, not identity,
 	// namespace visibility or execution authority.
 	CatalogSelect bool
+	// ResolutionOnlyCatalogProvider opts exact names into catalog competition
+	// for diagnostic-only syntax. Only a selected builtin declaring this
+	// provider may reenter Bind as an executable call.
+	ResolutionOnlyCatalogProvider RoutineProvider
 	// SharedGates asks the engine to apply its shared call gates before Bind:
 	// argument labels are rejected, then ResolutionOnly calls get the
 	// missing-signature diagnostics. Other spellings of a case-insensitively
@@ -65,7 +69,7 @@ var definitions = [...]Definition{
 	{Names: sessionActivityNames[:], ExactSpelling: true, SharedGates: true, Bind: bindSessionActivity},
 	{Names: statsSnapshotNames[:], ExactSpelling: true, SharedGates: true, Bind: bindStatsSnapshot},
 	{Names: statsXactBlocksNames[:], ExactSpelling: true, SharedGates: true, OwnsLabels: true, Bind: bindStatsXactBlocks},
-	{Names: sessionEndpointNames[:], ExactSpelling: true, SharedGates: true, Bind: bindSessionEndpoint},
+	{Names: sessionEndpointNames[:], ExactSpelling: true, ResolutionOnlyCatalogProvider: CatalogRoutineProvider, SharedGates: true, Bind: bindSessionEndpoint},
 	{Names: statisticsIONames, ExactSpelling: true, SharedGates: true, Bind: bindStatisticsIO},
 	{Names: []string{"pg_mcv_list_items"}, ExactSpelling: true, SharedGates: true, OwnsLabels: true, Bind: bindStatisticsMCVItems, NamedCall: namedStatisticsMCVItems},
 	{Names: []string{"ordered_set_transition_multi", "rank_final", "dense_rank_final", "percent_rank_final", "cume_dist_final"}, ExactSpelling: true, SharedGates: true, Bind: bindAggregateContextSupport},
@@ -212,7 +216,8 @@ var definitions = [...]Definition{
 	{Names: []string{"acldefault", "makeaclitem", "aclexplode"}, Bind: bindACLValue, NamedCall: namedACLValue},
 	{Names: []string{"pg_get_acl"}, Bind: bindObjectACL, NamedCall: namedObjectACL},
 	{Names: []string{"pg_has_role", "row_security_active", "has_function_privilege", "has_language_privilege", "has_foreign_data_wrapper_privilege", "has_server_privilege", "has_database_privilege", "has_schema_privilege", "has_type_privilege", "has_tablespace_privilege", "has_table_privilege", "has_sequence_privilege", "has_column_privilege", "has_any_column_privilege", "has_largeobject_privilege", "has_parameter_privilege"}, Bind: bindAccessInquiry},
-	{Names: []string{"current_setting", "set_config", "pg_settings_get_flags"}, SharedGates: true, Bind: bindSetting},
+	{Names: []string{"current_setting"}, ResolutionOnlyCatalogProvider: SettingRoutineProvider, SharedGates: true, Bind: bindSetting},
+	{Names: []string{"set_config", "pg_settings_get_flags"}, SharedGates: true, Bind: bindSetting},
 	{Names: []string{"pg_options_to_table"}, ExactSpelling: true, SharedGates: true, OwnsLabels: true, Bind: bindOptionsToTable, NamedCall: namedOptionsToTable},
 	{Names: []string{"_pg_expandarray"}, ExactSpelling: true, CatalogSelect: true, ProbeCall: probeArrayInput, Bind: bindPGExpandArray},
 	{Names: []string{"current_catalog", "current_database", "current_role", "current_user", "session_user", "user", "system_user", "current_schema"}, Claims: parser.IdentityFunctionName, SharedGates: true, Bind: bindIdentityFunction},

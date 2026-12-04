@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -43,6 +44,8 @@ type sqlCallableSelection struct {
 	typeNameTarget  sqltype.Usage
 	typeNamePlan    sqltype.CoercionPlan
 	typeNameOperand ComparisonOperand
+	// A diagnostic-only call may reenter only this authenticated builtin recipe.
+	resolutionOnlyBinding string
 }
 
 // internalCallError runs only after lawful applicability and winner selection.
@@ -105,6 +108,15 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 	r := sqlCallableSelect{b: b, raw: raw}
 	if !r.nameCanSelect(cast) {
 		return r.selection, false, nil
+	}
+	if r.resolutionOnlyCatalogSelect && len(raw.Args) > 100 {
+		if err := b.bindOverLimitFunctionArguments(raw.Args); err != nil {
+			return r.selection, true, err
+		}
+		if _, err := b.BindAggregateFilter(parser.AggregateExpr{Filter: raw.Filter}); err != nil {
+			return r.selection, true, err
+		}
+		return r.selection, true, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
 	if err := r.lookupCandidates(); err != nil {
 		return r.selection, true, err
@@ -420,10 +432,14 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 	previousAggregate := b.Clause.selectedAggregate
 	previousProcedure := b.Clause.selectedProcedure
 	b.Clause.selectedProcedure = d
-	binding, err := callableProviderBindingName(selected.auth.ReadCatalog(), d)
-	if err != nil {
-		b.Clause.selectedProcedure = previousProcedure
-		return nil, err
+	binding := selected.resolutionOnlyBinding
+	if binding == "" {
+		var err error
+		binding, err = callableProviderBindingName(selected.auth.ReadCatalog(), d)
+		if err != nil {
+			b.Clause.selectedProcedure = previousProcedure
+			return nil, err
+		}
 	}
 	if d != nil && d.Aggregate != nil && d.DynamicCallable() {
 		b.Clause.selectedAggregate = d
@@ -500,7 +516,24 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 	namespace, _ := b.authorityNamespace(selected.auth, d.Namespace())
 	raw.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: binding}}}
 	raw.Args = args
-	return b.BindFunctionProvider(raw)
+	if selected.resolutionOnlyBinding == "" {
+		return b.BindFunctionProvider(raw)
+	}
+	// Only this provider reentry copy becomes executable. The provider must
+	// capture the same declaration it won, not merely a recipe of that name.
+	raw.ResolutionOnly = false
+	node, err := b.BindFunctionProvider(raw)
+	if err != nil {
+		return nil, err
+	}
+	captured, err := routine.ExpressionRoutineDescriptor(node)
+	if err != nil {
+		return nil, err
+	}
+	if captured != d {
+		return nil, fmt.Errorf("stuntgres: builtin provider %s did not bind the selected routine declaration", binding)
+	}
+	return node, nil
 }
 
 // finishTypeNameCall coerces the analyzed operand of a call written as a type name, such as

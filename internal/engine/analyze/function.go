@@ -185,14 +185,23 @@ func (b *Binder) sharedCallGates(raw parser.FunctionExpr, definition functions.D
 	return nil
 }
 
+// Calls over the argument limit still transform each argument without
+// retaining it for selection.
+func (b *Binder) bindOverLimitFunctionArguments(args []parser.Expr) error {
+	for _, arg := range args {
+		if _, err := b.Bind(arg, ExpressionPolicy{Context: ProjectionContext}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // The admitted format failure paths follow argument transformation, global
 // syntax limit, namespace resolution, then missing-signature diagnostics.
 func (b *Binder) formatDiagnosticSignatureError(raw parser.FunctionExpr) error {
 	if len(raw.Args) > 100 {
-		for _, arg := range raw.Args {
-			if _, err := b.Bind(arg, ExpressionPolicy{Context: ProjectionContext}); err != nil {
-				return err
-			}
+		if err := b.bindOverLimitFunctionArguments(raw.Args); err != nil {
+			return err
 		}
 		return expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}

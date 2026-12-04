@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
@@ -38,6 +39,15 @@ type sqlCallableSelect struct {
 		input        bool
 	}
 	familyArgs []functions.Argument
+
+	resolutionOnlyCatalogSelect bool
+}
+
+func resolutionOnlyCatalogProvider(definition functions.Definition, name string) functions.RoutineProvider {
+	if definition.ResolutionOnlyCatalogProvider != 0 && slices.Contains(definition.Names, name) {
+		return definition.ResolutionOnlyCatalogProvider
+	}
+	return 0
 }
 
 // nameCanSelect classifies the written name (the extension families it
@@ -77,8 +87,9 @@ func (r *sqlCallableSelect) nameCanSelect(cast *parser.CastExpr) bool {
 		r.name == "is_valid" ||
 		r.name == "make_valid" ||
 		r.name == "isn_weak"
-	if definition, ok := functions.Lookup(r.name); ok && definition.CatalogSelect {
-		r.providerOverride = true
+	if definition, ok := functions.Lookup(r.name); ok {
+		r.resolutionOnlyCatalogSelect = r.raw.ResolutionOnly && resolutionOnlyCatalogProvider(definition, r.name) != 0
+		r.providerOverride = r.providerOverride || definition.CatalogSelect || r.resolutionOnlyCatalogSelect
 	}
 	switch r.name {
 	case "file_fdw_handler", "file_fdw_validator", "postgres_fdw_handler", "postgres_fdw_validator",
@@ -273,11 +284,7 @@ func (r *sqlCallableSelect) lookupCandidates() error {
 	return nil
 }
 
-// analyzeOperands checks the argument labels, analyzes every written
-// argument and FILTER, and keeps the candidates whose probe accepts the
-// analyzed arguments.
-func (r *sqlCallableSelect) analyzeOperands() error {
-	var err error
+func (r *sqlCallableSelect) checkOperandLabels() error {
 	issue := functions.FunctionLabels(r.raw)
 	switch {
 	case issue.Malformed:
@@ -287,6 +294,18 @@ func (r *sqlCallableSelect) analyzeOperands() error {
 	case issue.Duplicate != "":
 		return expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", issue.Duplicate), issue.Position)
 	}
+	return nil
+}
+
+// analyzeOperands checks labels, analyzes every written argument and FILTER,
+// and keeps the candidates whose probe accepts the analyzed arguments.
+func (r *sqlCallableSelect) analyzeOperands() error {
+	if !r.resolutionOnlyCatalogSelect {
+		if err := r.checkOperandLabels(); err != nil {
+			return err
+		}
+	}
+	var err error
 	r.operands = make([]ComparisonOperand, len(r.raw.Args))
 	r.names = make([]string, len(r.raw.Args))
 	// Applicability must analyze OUT, but its dependency purpose is known only
@@ -327,6 +346,13 @@ func (r *sqlCallableSelect) analyzeOperands() error {
 	r.selection.filter, err = r.b.BindAggregateFilter(parser.AggregateExpr{Filter: r.raw.Filter})
 	if err != nil {
 		return err
+	}
+	// On the diagnostic-only route, written argument and FILTER errors take
+	// precedence over label errors. Candidate probes still require valid labels.
+	if r.resolutionOnlyCatalogSelect {
+		if err := r.checkOperandLabels(); err != nil {
+			return err
+		}
 	}
 	var familyStorage [4]functions.Argument
 	r.familyArgs = familyStorage[:min(len(r.operands), len(familyStorage))]
@@ -449,6 +475,11 @@ func (r *sqlCallableSelect) checkWinner() error {
 	if err := r.selection.internalCallError(r.raw.Pos); err != nil {
 		return err
 	}
+	if r.resolutionOnlyCatalogSelect && r.selection.Procedure.Builtin != nil {
+		if err := r.selectResolutionOnlyBinding(); err != nil {
+			return err
+		}
+	}
 	// The actual winner's kind determines whether decorations are legal,
 	// before an unknown literal is converted to its selected formal type.
 	if r.selection.Procedure.RoutineKind == catalog.FunctionRoutine {
@@ -505,6 +536,25 @@ func (r *sqlCallableSelect) checkWinner() error {
 			}
 		}
 	}
+	return nil
+}
+
+// An exact written claim admits discovery, not execution through that name.
+// The winner must have its own opted-in builtin recipe to leave ResolutionOnly.
+func (r *sqlCallableSelect) selectResolutionOnlyBinding() error {
+	d := r.selection.Procedure
+	binding, err := callableProviderBindingName(r.selection.auth.ReadCatalog(), d)
+	if err != nil {
+		return err
+	}
+	definition, _ := functions.Lookup(binding)
+	if d.Builtin.Providers&resolutionOnlyCatalogProvider(definition, binding) == 0 {
+		return nil
+	}
+	if len(r.raw.ArgNames) != 0 && definition.SharedGates && !definition.OwnsLabels {
+		return r.b.functionSignatureErrorForTypes(r.raw.Name, r.raw.Pos, r.names)
+	}
+	r.selection.resolutionOnlyBinding = binding
 	return nil
 }
 
@@ -568,6 +618,7 @@ func (r *sqlCallableSelect) coerceArguments() error {
 				r.selection.Procedure.Builtin != nil && r.selection.Procedure.Builtin.Providers&functions.CastRoutineProvider != 0 ||
 				extension.CubeProviderOf(r.selection.Procedure) == extension.StockCube ||
 				extension.EarthdistanceProviderOf(r.selection.Procedure) == extension.StockEarthdistance ||
+				r.selection.resolutionOnlyBinding != "" && o.Node != nil ||
 				o.descriptor() != nil) {
 			previousDependencies := r.b.Dependencies
 			if r.raw.ProcedureCall {
