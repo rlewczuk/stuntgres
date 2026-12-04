@@ -106,9 +106,10 @@ type plWhile struct {
 	Body      *PLBlock
 }
 type plQueryLoop struct {
-	Target PLTarget
-	Query  parser.Statement
-	Body   *PLBlock
+	Targets  []PLTarget
+	WholeRow bool
+	Query    parser.Statement
+	Body     *PLBlock
 }
 type plForeach struct {
 	Targets        []PLTarget
@@ -528,7 +529,7 @@ func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, 
 		case statement.Foreach != nil:
 			instruction.Foreach, err = c.compileForeach(r, statement.Foreach, scopes)
 		case statement.QueryLoop != nil:
-			instruction.QueryLoop, err = c.compileQueryLoop(r, statement.QueryLoop, scopes)
+			instruction.QueryLoop, err = c.compileQueryLoop(r, statement.Pos, statement.QueryLoop, scopes)
 		case statement.Cursor != nil:
 			instruction.Cursor, err = c.compileCursorStatement(r, statement, scopes)
 		case statement.Loop != nil:
@@ -642,22 +643,16 @@ func (c *plCompiler) compileForeach(r plResolvers, rawLoop *parser.PLForeach, sc
 }
 
 // compileQueryLoop compiles a FOR-over-query loop: its target, query and body.
-func (c *plCompiler) compileQueryLoop(r plResolvers, rawLoop *parser.PLQueryLoop, scopes []*PLBlock) (*plQueryLoop, error) {
-	target, targetErr := c.p.queryLoopTarget(rawLoop.Target, scopes)
-	if targetErr != nil {
-		return nil, targetErr
-	}
-	if err := c.diagnostics.expression(c.p, c.definition.Source, rawLoop.Target.SourcePosition(), rawLoop.Start, scopes); err != nil {
+func (c *plCompiler) compileQueryLoop(r plResolvers, start parser.Position, rawLoop *parser.PLQueryLoop, scopes []*PLBlock) (*plQueryLoop, error) {
+	checked, err := c.diagnostics.queryLoop(c.p, start, rawLoop, scopes)
+	if err != nil {
 		return nil, err
 	}
-	if err := c.diagnostics.expression(c.p, c.definition.Source, rawLoop.Start, rawLoop.End, scopes); err != nil {
+	checked.Body, err = c.compileBlock(r, rawLoop.Body, scopes)
+	if err != nil {
 		return nil, err
 	}
-	body, bodyErr := c.compileBlock(r, rawLoop.Body, scopes)
-	if bodyErr != nil {
-		return nil, bodyErr
-	}
-	return &plQueryLoop{Target: target, Query: rawLoop.Query, Body: body}, nil
+	return checked, nil
 }
 
 // compileCursorStatement compiles a cursor statement and, for a cursor FOR loop, its record

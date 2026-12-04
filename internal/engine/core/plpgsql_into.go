@@ -194,7 +194,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}
 	for i, target := range checked.Targets {
-		value := sqltype.Null(f.Program.Variables[f.Program.FoundSlot].Usage.Type)
+		var value sqltype.Value
 		if i < len(fields) {
 			value = fields[i]
 		}
@@ -226,10 +226,7 @@ func demandPLCapture(ctx context.Context, rows plCaptureRows, columns plColumns,
 		return nil, false, false, err
 	}
 	if !present {
-		for i := range fields {
-			fields[i] = sqltype.Null(columns[i].Usage.Type)
-		}
-		return fields, false, false, nil
+		return nil, false, false, nil
 	}
 	if !exact {
 		return fields, true, false, nil

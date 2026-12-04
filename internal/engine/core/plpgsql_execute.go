@@ -183,40 +183,50 @@ func (s *StatementScope) convertPLValue(value sqltype.Value, target sqltype.Usag
 	if !value.IsNull() && value.Type() == target.Type && target.Typmod < 0 && !target.Type.IsDomain() {
 		return value, nil
 	}
-	if target.Type.BaseType().IsComposite() && (value.IsNull() || value.Type().BaseType().IsComposite()) {
-		shape := target.Type.BaseType()
-		if value.IsNull() {
+	if shape := target.Type.BaseType(); shape.IsComposite() {
+		if value.Type() == nil || value.IsNull() {
 			return s.finishPLComposite(sqltype.Null(shape), target.Type)
 		}
-		fields := make([]sqltype.Value, shape.CompositeLen())
-		for i := range fields {
-			source := sqltype.Null(shape.CompositeMember(i).Usage.Type.BaseType())
-			if i < value.CompositeLen() {
-				source = value.CompositeField(i)
-			}
-			converted, err := s.convertPLTargetValue(source, shape.CompositeMember(i).Usage)
-			if err != nil {
-				return sqltype.Value{}, err
-			}
-			fields[i] = converted
+		if value.Type().BaseType().IsComposite() {
+			return s.convertPLRow(value.CompositeLen(), value.CompositeField, target)
 		}
-		candidate, err := sqltype.OwnedCompositeValue(shape, fields)
-		if err != nil {
-			return sqltype.Value{}, err
-		}
-		return s.finishPLComposite(candidate, target.Type)
 	}
 	return s.convertPLTargetValue(value, target)
 }
 
-// Partial targets and destination row members use selected assignment casts
-// and absent-path textual conversion, including composite-valued leaves.
-func (s *StatementScope) convertPLTargetValue(value sqltype.Value, target sqltype.Usage) (sqltype.Value, error) {
-	if !value.IsNull() && value.Type() == target.Type && target.Typmod < 0 && !target.Type.IsDomain() {
-		return value, nil
+// Named rows take the available fields by ordinal, not by cast of the
+// source tuple as a whole. Missing fields have no source type.
+func (s *StatementScope) convertPLRow(width int, field func(int) sqltype.Value, target sqltype.Usage) (sqltype.Value, error) {
+	shape := target.Type.BaseType()
+	fields := make([]sqltype.Value, shape.CompositeLen())
+	for i := range fields {
+		var source sqltype.Value
+		if i < width {
+			source = field(i)
+		}
+		converted, err := s.convertPLTargetValue(source, shape.CompositeMember(i).Usage)
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		fields[i] = converted
 	}
-	if value.IsNull() {
-		value = sqltype.Null(target.Type.BaseType())
+	candidate, err := sqltype.OwnedCompositeValue(shape, fields)
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return s.finishPLComposite(candidate, target.Type)
+}
+
+// Scalar slots and row members use assignment casts and absent-path
+// textual conversion, including composite-valued members.
+func (s *StatementScope) convertPLTargetValue(value sqltype.Value, target sqltype.Usage) (sqltype.Value, error) {
+	if target.Typmod < 0 && !target.Type.IsDomain() {
+		switch value.Type() {
+		case nil:
+			return sqltype.Null(target.Type), nil
+		case target.Type:
+			return value, nil
+		}
 	}
 	e := s.Engine()
 	e.Mu.Lock()
@@ -227,25 +237,14 @@ func (s *StatementScope) convertPLTargetValue(value sqltype.Value, target sqltyp
 	}
 	binder := NewExpressionBinder(s.executionContext(), e, s.Input, s.Op, nil)
 	binder.Query.Auth = &auth
-	node, selected, err := binder.PLAssignment(value, target)
+	node, err := binder.PLAssignment(value, target)
 	e.Mu.Unlock()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	ctx := s.ActivateRuntime(s.executionContext())
-	evaluation := exec.Context{
-		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output},
-		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
-	}
-	evaluation.Input.DomainChecks = &evaluation
-	if selected {
-		return node.Eval(&evaluation)
-	}
-	text, err := value.Type().OutputWithEnvironment(ctx, value, evaluation.FunctionOutput())
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	return target.Type.InputWithEnvironment(ctx, text, target.Typmod, evaluation.FunctionInput())
+	var evaluation exec.Context
+	s.initPLAssignmentEvaluation(&evaluation, binder, &auth)
+	return evalPLAssignmentValue(&evaluation, node)
 }
 
 // The candidate has the physical base descriptor. Validate fresh reconstructed

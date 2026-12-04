@@ -16,14 +16,15 @@ import (
 // diagnostic datums replayed in compile order, the next variable slot, CASE search slot and
 // control number the walk expects, and the queries and controls already matched.
 type plValidator struct {
-	p           *PLProgram
-	d           *Definition
-	diagnostics *plDiagnosticDatums
-	slot        int
-	searches    int
-	queries     map[*parser.Select]bool
-	controls    map[*plControl]bool
-	nextControl int
+	p              *PLProgram
+	d              *Definition
+	diagnostics    *plDiagnosticDatums
+	slot           int
+	searches       int
+	queries        map[*parser.Select]bool
+	controls       map[*plControl]bool
+	nextControl    int
+	queryLoopStart parser.Position
 }
 
 // ValidateDefinition validates the complete immutable checked layout. Typed
@@ -164,13 +165,14 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	slot := bindings + 1
 	queries := make(map[*parser.Select]bool)
 	c := plValidator{
-		p:           p,
-		d:           d,
-		diagnostics: &diagnostics,
-		slot:        slot,
-		queries:     queries,
-		controls:    controls,
-		nextControl: nextControl,
+		p:              p,
+		d:              d,
+		diagnostics:    &diagnostics,
+		slot:           slot,
+		queries:        queries,
+		controls:       controls,
+		queryLoopStart: parser.Position{Character: 1},
+		nextControl:    nextControl,
 	}
 	if err := c.checkBlock(p.Root.Statements[0].Block, p.Syntax, []*PLBlock{p.Root}); err != nil {
 		return err
@@ -703,40 +705,51 @@ func (c *plValidator) checkForeach(scopes []*PLBlock, instruction PLInstruction,
 	return nil
 }
 
-// checkQueryLoop checks a FOR-over-query loop, its target and its body.
+// checkQueryLoop checks a FOR-over-query loop, its destinations and its body.
 func (c *plValidator) checkQueryLoop(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	q := raw.QueryLoop
 	checked := instruction.QueryLoop
+	empty := instruction
+	empty.QueryLoop = nil
 	position, supported := plQueryLoopPosition(q.Query)
-	if q.Target == nil ||
-		checked == nil ||
+	if checked == nil ||
 		!supported ||
+		q.TrailingComma != (parser.Position{}) ||
 		!plSourceRange(c.d.Source, position, q.Start, q.End, q.Delimiter) ||
 		q.Delimiter.Offset+4 > len(c.d.Source) ||
 		!strings.EqualFold(c.d.Source[q.Delimiter.Offset:q.Delimiter.Offset+4], "loop") ||
 		q.Body == nil ||
 		!q.Body.IsLoop ||
+		q.Body.Pos != q.Delimiter ||
 		checked.Query != q.Query ||
-		instruction.Query != nil ||
 		instruction.Block != nil ||
-		instruction.Cursor != nil ||
-		instruction.If != nil ||
-		instruction.Case != nil ||
-		instruction.Target.Slot != 0 ||
-		len(instruction.Target.Steps) != 0 ||
-		raw.Expression != nil {
+		raw.Expression != nil ||
+		!emptyPLInstructionPayload(empty) ||
+		!c.advanceQueryLoopStart(raw.Pos) {
 		return invalidPLProgram()
 	}
-	target, err := c.p.queryLoopTarget(q.Target, scopes)
-	if err != nil || checked.Target.Slot != target.Slot || len(checked.Target.Steps) != 0 {
-		return invalidPLProgram()
-	}
-	if c.diagnostics.expression(c.p, c.d.Source, q.Target.SourcePosition(), q.Start, scopes) != nil ||
-		c.diagnostics.expression(c.p, c.d.Source, q.Start, q.End, scopes) != nil ||
+	expected, err := c.diagnostics.queryLoop(c.p, raw.Pos, q, scopes)
+	if err != nil || expected.WholeRow != checked.WholeRow ||
+		!slices.EqualFunc(expected.Targets, checked.Targets, func(a, b PLTarget) bool {
+			return a.Slot == b.Slot && slices.EqualFunc(a.Steps, b.Steps, samePLTargetStep)
+		}) ||
 		c.checkBlock(checked.Body, q.Body, scopes) != nil {
 		return invalidPLProgram()
 	}
 	return nil
+}
+
+// Statement lists, nested bodies, conditional arms and exception handlers
+// are visited in source order. Count only the gap from the last FOR anchor.
+func (c *plValidator) advanceQueryLoopStart(pos parser.Position) bool {
+	prev := c.queryLoopStart
+	source := c.d.Source
+	if pos.Offset <= prev.Offset || !utf8.RuneStart(source[pos.Offset]) ||
+		pos.Character != prev.Character+utf8.RuneCountInString(source[prev.Offset:pos.Offset]) {
+		return false
+	}
+	c.queryLoopStart = pos
+	return true
 }
 
 // checkWhile checks a WHILE loop and its body.

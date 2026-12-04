@@ -121,7 +121,7 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}
 	for i, target := range checked.Targets {
-		value := sqltype.Null(f.Program.Variables[f.Program.FoundSlot].Usage.Type)
+		var value sqltype.Value
 		if i < len(final.first) {
 			value = final.first[i]
 		}
@@ -252,12 +252,6 @@ func (h *plHost) dynamicCommand(
 // count separately from the detached first tuple and saturated INTO cardinality.
 func drainPLDynamic(ctx context.Context, rows exec.RowResult, capture bool, out *plDynamicResult) error {
 	scratch := make([]sqltype.Value, len(rows.Schema()))
-	if capture {
-		out.first = make([]sqltype.Value, len(scratch))
-		for i, column := range rows.Schema() {
-			out.first[i] = sqltype.Null(column.Usage.Type)
-		}
-	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -270,7 +264,7 @@ func drainPLDynamic(ctx context.Context, rows exec.RowResult, capture bool, out 
 			return ctx.Err()
 		}
 		if capture && out.count == 0 {
-			copy(out.first, scratch)
+			out.first = slices.Clone(scratch)
 		}
 		if out.count < 2 {
 			out.count++

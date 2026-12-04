@@ -61,7 +61,7 @@ func TestPLpgSQLQueryLoopLifetime(t *testing.T) {
 			var retained sqltype.Value
 			// Column evaluation uses the real Stage's bound source/index path.
 			projection := enginetest.QueryProbe(integer.Usage(), func(c *exec.Context) (sqltype.Value, error) {
-				current := f.Values[in.QueryLoop.Target.Slot]
+				current := f.Values[in.QueryLoop.Targets[0].Slot]
 				if retained.Type() != nil {
 					if got, _ := retained.CompositeField(0).Integer(); got != 1 {
 						t.Fatal("published record backing reused", got)
@@ -90,7 +90,7 @@ func TestPLpgSQLQueryLoopLifetime(t *testing.T) {
 				t.Fatal(err)
 			}
 			found, _ := f.Values[f.Program.FoundSlot].Boolean()
-			if found != (body != "r.i:=1/0;") || f.Values[in.QueryLoop.Target.Slot].Type() == nil || !owner.Closed || !rows.closed || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != nil {
+			if found != (body != "r.i:=1/0;") || f.Values[in.QueryLoop.Targets[0].Slot].Type() == nil || !owner.Closed || !rows.closed || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != nil {
 				t.Fatal("producer/lexical lifetime", found, flow, err)
 			}
 			if err := owned.Close(); err != nil {
@@ -123,7 +123,7 @@ func TestPLpgSQLQueryLoopLifetime(t *testing.T) {
 		if found, _ := f.Values[f.Program.FoundSlot].Boolean(); err != nil || found || !rows.closed {
 			t.Fatal("empty demand", found, err)
 		}
-		target := f.Values[in.QueryLoop.Target.Slot]
+		target := f.Values[in.QueryLoop.Targets[0].Slot]
 		if target.Type() == nil || target.CompositeLen() != 1 || target.Type().CompositeMember(0).Name != "i" || !target.CompositeField(0).IsNull() {
 			t.Fatal("empty lost descriptor-shaped NULL", target)
 		}
@@ -156,13 +156,13 @@ func TestPLpgSQLQueryLoopCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(s.Op.Context())
 	defer cancel()
 	originalContext := s.Op.Ctx
-	s.Op.Ctx = queryLoopAssignedCancel{Context: ctx, cancel: cancel, assigned: func() bool { return f.Values[in.QueryLoop.Target.Slot].Type() != nil }}
+	s.Op.Ctx = queryLoopAssignedCancel{Context: ctx, cancel: cancel, assigned: func() bool { return f.Values[in.QueryLoop.Targets[0].Slot].Type() != nil }}
 	rows, source := queryLoopUnitRows(t, []catalog.Column{{Name: "i", Usage: integer.Usage()}}, [][]sqltype.Value{{value}, {value}}, plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0})
 	owner := &exec.CTEInvocation{Frame: 1}
 	owned := &exec.CTEOwnedRows{RowResult: rows, Owner: owner, Source: source}
 	_, flow, err := plQueryLoopTestRun(s, d, f, read, owned).Statements(outer.Statements[:1])
 	s.Op.Ctx = originalContext
-	if f.Values[in.QueryLoop.Target.Slot].Type() == nil || !errors.Is(err, context.Canceled) || flow.Kind != proc.PLNormal || !owner.Closed || !rows.closed || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != nil {
+	if f.Values[in.QueryLoop.Targets[0].Slot].Type() == nil || !errors.Is(err, context.Canceled) || flow.Kind != proc.PLNormal || !owner.Closed || !rows.closed || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != nil {
 		t.Fatal("empty-body cancellation retained producer authority", flow, err)
 	}
 	// The same scope/frame can acquire fresh lexical demand after cancellation.

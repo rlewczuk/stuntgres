@@ -148,13 +148,29 @@ func (h *walkHost) slot(f *PLFrame, name string) int {
 
 func (h *walkHost) Convert(v sqltype.Value, target sqltype.Usage, at PLOrigin) (sqltype.Value, error) {
 	h.calls = append(h.calls, "convert "+at.Action)
-	if v.IsNull() {
+	if v.Type() == nil || v.IsNull() {
 		return sqltype.Null(target.Type), nil
 	}
 	if v.Type().ID() != target.Type.ID() {
 		return sqltype.Value{}, plError("42804", fmt.Sprintf("cannot convert %s", v.Type().Name()))
 	}
 	return v, nil
+}
+
+func (h *walkHost) ConvertRow(fields []sqltype.Value, target sqltype.Usage, at PLOrigin) (sqltype.Value, error) {
+	row := make([]sqltype.Value, target.Type.CompositeLen())
+	for i := range row {
+		var value sqltype.Value
+		if i < len(fields) {
+			value = fields[i]
+		}
+		converted, err := h.Convert(value, target.Type.CompositeMember(i).Usage, at)
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		row[i] = converted
+	}
+	return sqltype.OwnedCompositeValue(target.Type, row)
 }
 
 func (h *walkHost) AssignTarget(*PLFrame, PLTarget, parser.Expr, *parser.Select, PLOrigin) error {
@@ -167,9 +183,13 @@ func (h *walkHost) TargetUsage(*PLFrame, PLTarget) (sqltype.Usage, error) {
 	return sqltype.Usage{}, nil
 }
 
-func (h *walkHost) AssignValue(*PLFrame, PLTarget, sqltype.Value, PLOrigin) error {
-	h.t.Fatal("walk unit has no partial value targets")
-	return nil
+func (h *walkHost) AssignValue(f *PLFrame, target PLTarget, value sqltype.Value, at PLOrigin) error {
+	if len(target.Steps) != 0 {
+		h.t.Fatal("walk unit has no partial value targets")
+	}
+	r := PLRun{Host: h, Frame: f}
+	_, err := r.AssignVariable(target.Slot, value, at)
+	return err
 }
 
 type walkCheckpoint struct{ id int }

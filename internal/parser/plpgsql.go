@@ -95,12 +95,134 @@ type PLWhile struct {
 }
 
 // PLQueryLoop retains the ordinary SQL syntax and its original source boundary.
-// Unlike a cursor FOR, its target belongs to the enclosing lexical namespace.
+// Unlike a cursor FOR, its targets belong to the enclosing lexical namespace.
 type PLQueryLoop struct {
-	Target                Expr
+	Targets               []Expr
+	TargetCommas          []Position
+	TrailingComma         Position // Recovery only: a missing target before IN.
+	In                    Position
 	Query                 Statement
 	Start, End, Delimiter Position
 	Body                  *PLBlock
+}
+
+type plForTargets struct {
+	Targets      []Expr
+	TargetCommas []Position
+}
+
+func (l *lexer) plQueryLoopHeader(loop *PLQueryLoop, targets plForTargets, in lexeme) *PLQueryLoop {
+	loop.Targets, loop.TargetCommas, loop.In = targets.Targets, targets.TargetCommas, in.pos
+	loop.Start = l.plSourceStart(loop.End, loop.Delimiter, in)
+	return loop
+}
+
+var errPLQueryLoopTargetSource = errors.New("stuntgres: invalid query FOR target source")
+
+// VisitPLQueryLoopTargets replays the procedural datums in a static FOR header
+// at the caller's anchored FOR position. The admitted SQL AST supplies the
+// target count and positions, but the original tokens supply the PL names.
+// The visitor borrows parts and receives the single bare word as written (empty
+// for quoted, compound and positional targets) and the punctuation after the
+// datum (zero for IN). On dot or bracket suffixes it can report a scope-dependent
+// error before the scan stops. The visitor must not retain parts or reenter with
+// the same scratch.
+func VisitPLQueryLoopTargets(source string, start Position, loop *PLQueryLoop, parts *[3]Identifier, visit func(int, []Identifier, string, byte, Position) error) error {
+	if len(loop.Targets) == 0 || len(loop.TargetCommas) != len(loop.Targets)-1 ||
+		start.Character <= 0 || start.Offset < 0 || start.Offset >= loop.In.Offset ||
+		loop.In.Offset >= loop.Start.Offset || loop.Start.Offset >= loop.End.Offset || loop.End.Offset > len(source) {
+		return errPLQueryLoopTargetSource
+	}
+	s := plCompoundScanner{lexer: lexer{
+		input: source[:loop.End.Offset], offset: start.Offset,
+		positionOffset: start.Offset, positionCharacters: start.Character - 1,
+		options: Options{StandardConformingStrings: true}, plMode: true,
+	}}
+	if token := s.next(); token.code != FOR || token.lexeme.pos != start {
+		return errPLQueryLoopTargetSource
+	}
+	for i, target := range loop.Targets {
+		root := s.next()
+		part, ok := plCompoundIdentifier(root, true)
+		if !ok {
+			return errPLQueryLoopTargetSource
+		}
+		parts[0] = part
+		count := 1
+		next := s.next()
+		for count < len(parts) && next.code == '.' {
+			part, ok := plCompoundIdentifier(s.next(), false)
+			if !ok {
+				break // The procedural datum stops before this dot.
+			}
+			parts[count] = part
+			count++
+			next = s.next()
+		}
+		if s.lexer.err != nil {
+			return s.lexer.err
+		}
+		bareWord := ""
+		if count == 1 && root.code != PARAM && !quotedIdentifierLexeme(root.lexeme) {
+			bareWord = root.lexeme.raw
+		}
+		var separator byte
+		switch next.code {
+		case '.', '[':
+			if err := visit(i, parts[:count], bareWord, byte(next.code), next.lexeme.pos); err != nil {
+				return err
+			}
+			return errPLQueryLoopTargetSource
+		case ',':
+			comma := loop.TrailingComma
+			if i < len(loop.TargetCommas) {
+				comma = loop.TargetCommas[i]
+			}
+			if next.lexeme.pos != comma {
+				return errPLQueryLoopTargetSource
+			}
+			separator = ','
+		case IN:
+			if i != len(loop.Targets)-1 || loop.TrailingComma != (Position{}) || next.lexeme.pos != loop.In {
+				return errPLQueryLoopTargetSource
+			}
+		default:
+			return errPLQueryLoopTargetSource
+		}
+		if !s.matchPLQueryLoopTarget(target, root, parts[:count]) {
+			return errPLQueryLoopTargetSource
+		}
+		if err := visit(i, parts[:count], bareWord, separator, next.lexeme.pos); err != nil {
+			return err
+		}
+	}
+	if loop.TrailingComma != (Position{}) {
+		in := s.next()
+		if in.code != IN || in.lexeme.pos != loop.In {
+			return errPLQueryLoopTargetSource
+		}
+		return PLPositionError("42601", fmt.Sprintf(`syntax error at or near "%s"`, in.lexeme.raw), in.lexeme.pos)
+	}
+	if query := s.next(); s.lexer.err != nil || query.code == 0 || query.lexeme.pos != loop.Start {
+		return errPLQueryLoopTargetSource
+	}
+	return nil
+}
+
+func (s *plCompoundScanner) matchPLQueryLoopTarget(target Expr, root rawToken, parts []Identifier) bool {
+	for i := len(parts) - 1; i > 0; i-- {
+		field, ok := target.(FieldExpr)
+		if !ok || field.Expansion || field.Pos != parts[0].Pos || field.Field != parts[i] {
+			return false
+		}
+		target = field.Base
+	}
+	if root.code == PARAM {
+		param, ok := target.(ParameterExpr)
+		return ok && param.Pos == parts[0].Pos && param.Number == s.lexer.parameter(root.lexeme.text)
+	}
+	column, ok := target.(ColumnExpr)
+	return ok && column.Pos == parts[0].Pos && len(column.Name.Parts) == 1 && column.Name.Parts[0] == parts[0]
 }
 
 // PLForeach retains the ordered enclosing targets and one scalar array source.

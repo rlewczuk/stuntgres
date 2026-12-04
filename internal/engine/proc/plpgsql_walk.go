@@ -140,8 +140,6 @@ func (r *PLRun) Block(block *PLBlock) (value sqltype.Value, flow PLFlow, err err
 				PLOrigin{Position: initializer.Start, Action: plInitializerAction, Start: initializer.Start, End: initializer.End},
 			)
 			f.Scopes[len(f.Scopes)-1] = block
-		} else {
-			value = sqltype.Null(variable.Usage.Type.BaseType())
 		}
 		if err == nil {
 			_, err = r.AssignVariable(initializer.Slot, value, PLOrigin{Position: origin, Action: plInitializerAction})
@@ -322,20 +320,20 @@ func (r *PLRun) AssignVariable(slot int, value sqltype.Value, at PLOrigin) (sqlt
 	return value, err
 }
 
-// PrepareVariable converts a whole-slot value without publishing it; its caller
-// owns atomic publication.
+// PrepareVariable converts a whole-slot value without publishing it. A zero
+// Value means no source; the caller owns atomic publication.
 func (r *PLRun) PrepareVariable(slot int, value sqltype.Value, at PLOrigin) (sqltype.Value, error) {
 	f := r.Frame
 	variable := f.Program.Variables[slot]
 	var err error
 	if variable.Record {
-		if value.IsNull() {
+		if value.Type() == nil || value.IsNull() {
 			if f.Program.Invocation == DMLTriggerInvocation && slot < 2 {
 				value = sqltype.Null(f.Values[slot].Type())
 			} else {
 				value = sqltype.Value{}
 			}
-		} else if value.Type() == nil || !value.Type().BaseType().IsComposite() {
+		} else if !value.Type().BaseType().IsComposite() {
 			return sqltype.Value{}, plError("0A000", "input of anonymous composite types is not implemented")
 		}
 	} else {

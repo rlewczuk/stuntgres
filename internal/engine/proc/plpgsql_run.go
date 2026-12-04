@@ -58,14 +58,17 @@ type PLHost interface {
 	// Evaluate runs a single-target expression query and returns its value and
 	// usage; no row yields a typed NULL.
 	Evaluate(f *PLFrame, q *parser.Select, at PLOrigin) (sqltype.Value, sqltype.Usage, error)
-	// Convert applies PL assignment conversion to target.
+	// Convert applies PL assignment conversion. A zero Value means no source.
 	Convert(v sqltype.Value, target sqltype.Usage, at PLOrigin) (sqltype.Value, error)
+	// ConvertRow assigns available ordinal fields to a named row. Missing
+	// fields have no source type; the resulting row has the declared shape.
+	ConvertRow(fields []sqltype.Value, target sqltype.Usage, at PLOrigin) (sqltype.Value, error)
 	// AssignTarget evaluates and publishes a field or subscript assignment.
 	AssignTarget(f *PLFrame, t PLTarget, raw parser.Expr, q *parser.Select, at PLOrigin) error
 	// TargetUsage resolves a reached partial destination without evaluating bounds.
 	TargetUsage(f *PLFrame, t PLTarget) (sqltype.Usage, error)
-	// AssignValue publishes one already-evaluated partial destination. Whole
-	// slots use AssignVariable directly; lists call this sequentially.
+	// AssignValue publishes one already-evaluated whole or partial target.
+	// A zero Value means no source; a typed NULL is a received SQL value.
 	AssignValue(f *PLFrame, t PLTarget, value sqltype.Value, at PLOrigin) error
 	BeginException() (PLCheckpoint, error)
 	// EndException releases (rollback false) or rolls back the boundary.

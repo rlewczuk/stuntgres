@@ -21,18 +21,26 @@ type PLAssignment struct {
 	Raw     parser.Expr
 }
 
-// PLAssignment distinguishes absent assignment conversion from a selected
-// catalog cast's error. Only the former permits the PL Output/Input rule.
-func (b *Binder) PLAssignment(value sqltype.Value, target sqltype.Usage) (expr.Expr, bool, error) {
-	node := plan.PLLocalExpr{Info: b.Info(value.Type().Usage(), parser.Position{}, expr.Properties{}), Value: value}
-	return b.plAssignment(node, target)
+// PLAssignment binds a detached value to a scalar destination. An absent
+// value has no source type and only undergoes target enforcement.
+func (b *Binder) PLAssignment(value sqltype.Value, target sqltype.Usage) (expr.Expr, error) {
+	var node expr.Expr
+	if value.Type() != nil {
+		node = plan.PLLocalExpr{Info: b.Info(value.Type().Usage(), parser.Position{}, expr.Properties{ParameterDependent: true}), Value: value}
+	}
+	return b.plAssignmentConversion(node, target)
 }
 
 func (b *Binder) plAssignment(node expr.Expr, target sqltype.Usage) (expr.Expr, bool, error) {
 	if err := b.CaptureTypeDiagnosticInput(target.Type); err != nil {
 		return nil, false, err
 	}
-	if selected, handled, err := b.declaredCoercion(node, target, sqltype.Assignment, parser.Position{}, nil); handled {
+	if node == nil {
+		// Lower absence at the reached destination. Do not select a catalog
+		// cast for the synthesized base NULL, even for target typmod sizing.
+		base := target.BaseUsage()
+		node = plan.PLLocalExpr{Info: b.Info(base, parser.Position{}, expr.Properties{}), Value: sqltype.Null(base.Type)}
+	} else if selected, handled, err := b.declaredCoercion(node, target, sqltype.Assignment, parser.Position{}, nil); handled {
 		return selected, true, err
 	}
 	conversion, err := sqltype.PlanCoercion(node.ResultUsage(), target, sqltype.Assignment)
@@ -91,8 +99,8 @@ func (b *Binder) bindPLAssignmentProjection(child expr.Expr) (expr.Expr, error) 
 	return b.PLAssignmentTargetExpression(child, b.plAssignmentDatum)
 }
 
-// PLAssignmentTargetExpression binds one reached semantic datum without publishing
-// activation state. Query projections and detached FETCH values share this owner.
+// PLAssignmentTargetExpression binds one reached semantic datum without
+// publishing activation state. A nil child denotes a missing detached input.
 func (b *Binder) PLAssignmentTargetExpression(child expr.Expr, assignment *PLAssignment) (expr.Expr, error) {
 	if len(assignment.Steps) == 0 {
 		return b.PLAssignmentExpression(child, assignment.Usage)

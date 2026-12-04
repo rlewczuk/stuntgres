@@ -73,10 +73,7 @@ func (s *StatementScope) preparePLTargetValue(
 	if err != nil {
 		return candidate, err
 	}
-	if err = exec.AdmitExpression(&prepared.evaluation, prepared.expression, prepared.evaluation.Catalog); err != nil {
-		return candidate, err
-	}
-	candidate, err = prepared.expression.Eval(&prepared.evaluation)
+	candidate, err = evalPLAssignmentValue(&prepared.evaluation, prepared.expression)
 	if err == nil {
 		candidate, err = finishPLTarget(f, checked.Slot, prepared, candidate)
 	}
@@ -140,7 +137,10 @@ func (s *StatementScope) preparePLTargetDatum(
 		}
 	}
 	if err == nil && rhs != nil {
-		child := plan.PLLocalExpr{Info: binder.Info(rhs.Type().Usage(), pos, expr.Properties{ParameterDependent: true}), Value: *rhs}
+		var child expr.Expr
+		if rhs.Type() != nil {
+			child = plan.PLLocalExpr{Info: binder.Info(rhs.Type().Usage(), pos, expr.Properties{ParameterDependent: true}), Value: *rhs}
+		}
 		prepared.expression, err = binder.PLAssignmentTargetExpression(child, &prepared.assignment)
 	}
 	e.Mu.Unlock()
@@ -148,7 +148,12 @@ func (s *StatementScope) preparePLTargetDatum(
 		return nil, &plan.PLAssignmentPlanningError{Err: err}
 	}
 	s.RoutineAuth = auth
-	prepared.evaluation = exec.Context{
+	s.initPLAssignmentEvaluation(&prepared.evaluation, binder, &auth)
+	return prepared, nil
+}
+
+func (s *StatementScope) initPLAssignmentEvaluation(evaluation *exec.Context, binder *analyze.Binder, auth *AuthorizationView) {
+	*evaluation = exec.Context{
 		EvalStatement: exec.EvalStatement{
 			Context: s.ActivateRuntime(s.executionContext()),
 			Host:    HostOf(s),
@@ -156,10 +161,16 @@ func (s *StatementScope) preparePLTargetDatum(
 			Input:   binder.Input,
 			Output:  s.Output,
 		},
-		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth, RoutineRecipe: true, RoutineChecks: binder.Dependencies},
 	}
-	prepared.evaluation.Input.DomainChecks = &prepared.evaluation
-	return prepared, nil
+	evaluation.Input.DomainChecks = evaluation
+}
+
+func evalPLAssignmentValue(evaluation *exec.Context, node expr.Expr) (sqltype.Value, error) {
+	if err := exec.AdmitExpression(evaluation, node, evaluation.Catalog); err != nil {
+		return sqltype.Value{}, err
+	}
+	return node.Eval(evaluation)
 }
 
 func finishPLTarget(f *proc.PLFrame, slot int, prepared *plTargetDatum, value sqltype.Value) (sqltype.Value, error) {

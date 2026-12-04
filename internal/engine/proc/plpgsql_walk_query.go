@@ -26,11 +26,9 @@ func (r *PLRun) forQuery(in PLInstruction) (value sqltype.Value, flow PLFlow, er
 // consumeQuery uses one width-sized demand buffer. Only published anonymous
 // record values need detached backing; no result history or second result buffer.
 func (r *PLRun) consumeQuery(in PLInstruction, rows PLRows, iterated *bool) (value sqltype.Value, flow PLFlow, err error) {
-	f := r.Frame
 	fields := make([]sqltype.Value, rows.Width())
 	var shape *sqltype.Descriptor
 	owner := in.QueryLoop.Body.Control
-	slot := in.QueryLoop.Target.Slot
 	at := PLOrigin{Position: in.Syntax.Pos, Action: PLQueryLoopAction}
 	failure := func(cause error) error {
 		return PLRuntimeQueryError(cause, r.Definition, r.Host.Identity, in.Syntax.Pos, PLQueryLoopAction, PLDiagnosticQuery{})
@@ -44,20 +42,18 @@ func (r *PLRun) consumeQuery(in PLInstruction, rows PLRows, iterated *bool) (val
 		if fetchErr != nil {
 			return value, PLFlow{}, failure(fetchErr)
 		}
-		if !present {
-			if !*iterated {
-				if err = r.AssignRow(slot, &shape, rows, nil, at); err != nil {
-					return value, PLFlow{}, failure(err)
-				}
-			}
+		if !present && *iterated {
 			break
 		}
-		owned := fields
-		if f.Program.Variables[slot].Record {
-			owned = slices.Clone(fields)
+		assigned := fields
+		if !present {
+			assigned = nil
 		}
-		if err = r.AssignRow(slot, &shape, rows, owned, at); err != nil {
+		if err = r.assignQueryLoopTargets(in.QueryLoop, &shape, rows, assigned, at); err != nil {
 			return value, PLFlow{}, failure(err)
+		}
+		if !present {
+			break
 		}
 		*iterated = true
 		value, flow, err = r.Block(in.QueryLoop.Body)
@@ -75,11 +71,38 @@ func (r *PLRun) consumeQuery(in PLInstruction, rows PLRows, iterated *bool) (val
 	return value, PLFlow{}, nil
 }
 
+func (r *PLRun) assignQueryLoopTargets(loop *plQueryLoop, shape **sqltype.Descriptor, columns plColumns, fields []sqltype.Value, at PLOrigin) error {
+	f := r.Frame
+	if loop.WholeRow {
+		slot := loop.Targets[0].Slot
+		if f.Program.Variables[slot].Record {
+			fields = slices.Clone(fields)
+		}
+		return r.AssignRow(slot, shape, columns, fields, at)
+	}
+	for i, target := range loop.Targets {
+		var value sqltype.Value
+		if i < len(fields) {
+			value = fields[i]
+		}
+		if err := r.Host.AssignValue(f, target, value, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // AssignRow takes ownership of fields when publishing an anonymous record.
-// Named rows use the ordinal assignment conversion and keep their declared
-// descriptor. *shape caches the producer's record descriptor across rows; nil
-// fields assign a row of typed NULLs.
+// Only an anonymous record needs the producer shape; a named row converts
+// fields by ordinal into its declared shape. Nil fields mean no source row.
 func (r *PLRun) AssignRow(slot int, shape **sqltype.Descriptor, columns plColumns, fields []sqltype.Value, at PLOrigin) error {
+	if !r.Frame.Program.Variables[slot].Record {
+		row, err := r.Host.ConvertRow(fields, r.Frame.Usage(slot), at)
+		if err == nil {
+			r.Frame.Values[slot] = row
+		}
+		return err
+	}
 	width := columns.Width()
 	if *shape == nil {
 		members := make([]sqltype.CompositeMember, width)

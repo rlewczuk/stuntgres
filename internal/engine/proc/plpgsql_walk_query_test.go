@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -47,7 +48,7 @@ func TestPLRunQueryLoop(t *testing.T) {
 		h, run := walkQueryRun(t, "s:=s+r.i;")
 		in := run.Definition.PL.Root.Statements[0].Block.Statements[0]
 		var row sqltype.Value
-		h.onEvaluate = func(f *PLFrame) { row = f.Values[in.QueryLoop.Target.Slot] }
+		h.onEvaluate = func(f *PLFrame) { row = f.Values[in.QueryLoop.Targets[0].Slot] }
 		if _, _, err := run.Block(run.Definition.PL.Root); err != nil || h.rows.closed != 1 {
 			t.Fatal("empty loop", err, h.rows.closed)
 		}
@@ -104,7 +105,7 @@ func TestPLRunQueryLoop(t *testing.T) {
 		h.rows.nextErr = errors.New("fetch failure")
 		in := run.Definition.PL.Root.Statements[0].Block.Statements[0]
 		assigned := true
-		h.rows.atClose = func() { assigned = run.Frame.Values[in.QueryLoop.Target.Slot].Type() != nil }
+		h.rows.atClose = func() { assigned = run.Frame.Values[in.QueryLoop.Targets[0].Slot].Type() != nil }
 		_, _, err := run.Block(run.Definition.PL.Root)
 		if !errors.Is(err, h.rows.nextErr) || !errors.Is(h.rows.primary, h.rows.nextErr) || assigned {
 			t.Fatal("fetch failure", err)
@@ -124,10 +125,65 @@ func TestPLRunQueryLoop(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		in := run.Definition.PL.Root.Statements[0].Block.Statements[0]
-		h.ctx = &assignedCancelContext{Context: ctx, cancel: cancel, assigned: func() bool { return run.Frame.Values[in.QueryLoop.Target.Slot].Type() != nil }}
+		h.ctx = &assignedCancelContext{Context: ctx, cancel: cancel, assigned: func() bool { return run.Frame.Values[in.QueryLoop.Targets[0].Slot].Type() != nil }}
 		_, _, err := run.Block(run.Definition.PL.Root)
 		if !errors.Is(err, context.Canceled) || h.rows.next != 1 || h.rows.closed != 1 {
 			t.Fatal("empty-body loop not cancelled per iteration", err, h.rows.next)
+		}
+	})
+	for _, tc := range []struct {
+		name, transfer string
+		values         []int64
+		want, visits   int64
+	}{
+		{name: "scalar_empty"},
+		{name: "scalar_eof_retains_assignment", values: []int64{7, 8}, want: 8, visits: 2},
+		{name: "scalar_exit_stops_demand", transfer: "EXIT;", values: []int64{7, 8}, want: 7, visits: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newWalkHost(t)
+			h.rows = &walkRows{host: h, values: tc.values}
+			run := walkUnitRun(t, h, "DECLARE x integer:=90; y integer:=91; visits integer:=0; BEGIN FOR x,y IN SELECT 1 LOOP visits:=visits+1; "+tc.transfer+" END LOOP; RETURN visits; END")
+			iterated := tc.visits != 0
+			run.Frame.SetFound(!iterated)
+			before := walkFound(t, run)
+			h.rows.atClose = func() {
+				f := run.Frame
+				xSlot, ySlot := h.slot(f, "x"), h.slot(f, "y")
+				x, y := f.Values[xSlot], f.Values[ySlot]
+				got, _ := x.Integer()
+				if !iterated && (!x.IsNull() || x.Type() != f.Usage(xSlot).Type) || iterated && (x.IsNull() || got != tc.want) ||
+					!y.IsNull() || y.Type() != f.Usage(ySlot).Type || walkFound(t, run) != before {
+					t.Fatal("wrong scalar destinations or premature FOUND", x, y, walkFound(t, run))
+				}
+			}
+			value, flow, err := run.Block(run.Definition.PL.Root)
+			got, _ := value.Integer()
+			found, _ := walkFound(t, run).Boolean()
+			if err != nil || flow.Kind != PLReturn || got != tc.visits || h.rows.next != int(tc.visits) ||
+				h.rows.closed != 1 || found != iterated {
+				t.Fatal("query demand, body or FOUND", got, flow, err, h.rows.next, h.rows.closed, found)
+			}
+		})
+	}
+	t.Run("scalar_assignment_failure_preserves_primary", func(t *testing.T) {
+		h := newWalkHost(t)
+		h.rows = &walkRows{host: h, values: []int64{7}, closeErr: errors.New("secondary close failure")}
+		run := walkUnitRun(t, h, "DECLARE x integer:=90; y integer NOT NULL:=91; visits integer:=0; BEGIN FOR x,y IN SELECT 1 LOOP visits:=visits+1; END LOOP; RETURN visits; END")
+		before := walkFound(t, run)
+		h.rows.atClose = func() {
+			for name, want := range map[string]int64{"x": 7, "y": 91, "visits": 0} {
+				if got, err := run.Frame.Values[h.slot(run.Frame, name)].Integer(); err != nil || got != want {
+					t.Fatal("unexpected partial assignment/body state", name, got, err)
+				}
+			}
+		}
+		_, flow, err := run.Block(run.Definition.PL.Root)
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "22004" ||
+			diagnostic.Context != "PL/pgSQL function walk_unit() line 1 at FOR over SELECT rows" ||
+			err != h.rows.primary || h.rows.closed != 1 || flow.Kind != PLNormal || walkFound(t, run) != before {
+			t.Fatal("conversion failure lost its context/primary or published FOUND", flow, err, h.rows.primary)
 		}
 	})
 }

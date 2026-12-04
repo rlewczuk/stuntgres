@@ -89,7 +89,7 @@ func (s *StatementScope) openPLCursor(
 			}
 			f.SetFound(present)
 			for i, arg := range in.Arguments {
-				value := sqltype.Null(f.Program.Variables[arg.Slot].Usage.Type)
+				var value sqltype.Value
 				if i < len(values) {
 					value = values[i]
 				}
@@ -351,7 +351,7 @@ func (s *StatementScope) assignPLCursorTargets(
 		if len(targets[0].Steps) == 0 && (v.Record || v.Usage.Type.BaseType().IsComposite()) {
 			return run.AssignRow(targets[0].Slot, &cursor.recordShape, (*plColumns)(&cursor.schema), fields, proc.PLOrigin{})
 		}
-		value := sqltype.Null(f.Program.Variables[f.Program.FoundSlot].Usage.Type)
+		var value sqltype.Value
 		if len(fields) != 0 {
 			value = fields[0]
 		}
@@ -370,7 +370,7 @@ func (s *StatementScope) assignPLCursorTargets(
 				break
 			}
 		}
-		value := sqltype.Null(f.Program.Variables[f.Program.FoundSlot].Usage.Type)
+		var value sqltype.Value
 		if i < len(fields) {
 			value = fields[i]
 		}
@@ -545,12 +545,5 @@ func (s *StatementScope) evaluatePLArgumentRow(
 	// Transfer that slice directly; Close releases its header, not the datums.
 	present, values = rows.Count != 0, rows.Values
 	f.SetRowCount(int64(rows.Count))
-	if !present {
-		schema := rows.Schema()
-		values = make([]sqltype.Value, len(schema))
-		for i, column := range schema {
-			values[i] = sqltype.Null(column.Usage.Type)
-		}
-	}
 	return values, present, nil
 }

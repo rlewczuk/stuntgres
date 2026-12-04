@@ -78,8 +78,8 @@ func TestPLpgSQLDynamicSQLRuntime(t *testing.T) {
 		}
 		producer, _ := queryLoopUnitRows(t, schema, nil, nil)
 		first, count, processed, err := core.DrainPLDynamic(context.Background(), producer)
-		if err != nil || count != 0 || processed != 0 || len(first) != 1 || first[0].Type() != integer || !first[0].IsNull() {
-			t.Fatal("unshaped empty result", first, count, processed, err)
+		if err != nil || count != 0 || processed != 0 || first != nil {
+			t.Fatal("empty result retained a first row", first, count, processed, err)
 		}
 		producer.Close()
 		ctx, cancel := context.WithCancel(context.Background())

@@ -74,8 +74,8 @@ func TestPLpgSQLSelectIntoRuntime(t *testing.T) {
 			if err != nil || present != (count > 0) || many != (exact && count > 1) {
 				t.Fatal("cardinality", count, exact, present, many, err)
 			}
-			if count == 0 && fields[0] != sqltype.Null(integer) || count > 0 && fields[0] != one {
-				t.Fatal("first row/null shape", fields)
+			if count == 0 && fields != nil || count > 0 && (len(fields) != 1 || fields[0] != one) {
+				t.Fatal("first row", fields)
 			}
 			want := 1
 			if exact && count > 0 {

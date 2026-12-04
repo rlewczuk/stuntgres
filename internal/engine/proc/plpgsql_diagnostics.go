@@ -6,8 +6,8 @@ import (
 )
 
 // PostgreSQL's diagnostic datum namespace includes FOUND, completed CASE
-// temporaries and syntactically referenced record fields. These are not native
-// executable slots. This ledger is compilation/validation scratch only.
+// temporaries, parser-private ROWs and syntactically referenced record fields.
+// These are not native executable slots. This ledger is scratch only.
 type plDiagnosticDatums struct {
 	extra  int
 	fields map[plDiagnosticField]struct{}
@@ -61,20 +61,23 @@ func (d *plDiagnosticDatums) name(program *PLProgram, parts []parser.Identifier,
 	if !found || used == len(parts) {
 		return nil
 	}
-	field := parts[used].Text
+	d.field(parent, parts[used].Text)
+	return nil
+}
+
+func (d *plDiagnosticDatums) field(parent int, field string) {
 	key := plDiagnosticField{parent: parent, name: field}
 	if _, exists := d.fields[key]; exists {
-		return nil
+		return
 	}
 	if d.fields == nil {
 		d.fields = make(map[plDiagnosticField]struct{})
 	}
 	d.fields[key] = struct{}{}
 	d.extra++
-	return nil
 }
 
-// plDiagnosticParent mirrors plpgsql_ns_lookup, not ordinary runtime Lookup.
+// plDiagnosticParent mirrors the procedural scanner's plpgsql_ns_lookup.
 // Eligibility is component-sensitive and applied within each lexical level:
 // unqualified before label-qualified, then the next outer level.
 func plDiagnosticParent(program *PLProgram, parts []parser.Identifier, scopes []*PLBlock) (slot, used int, found bool, err error) {
@@ -116,8 +119,11 @@ func plDiagnosticEligible(program *PLProgram, slot int, hasField bool) (bool, er
 	if !hasField {
 		return true, nil
 	}
-	variable := program.Variables[slot]
-	return variable.Record || variable.Usage.Type != nil && variable.Usage.Type.BaseType().IsComposite(), nil
+	return plRowVariable(program.Variables[slot]), nil
+}
+
+func plRowVariable(variable PLVariable) bool {
+	return variable.Record || variable.Usage.Type != nil && variable.Usage.Type.BaseType().IsComposite()
 }
 
 func (d *plDiagnosticDatums) finishCase(realVariables int) string {

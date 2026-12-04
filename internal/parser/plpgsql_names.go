@@ -146,3 +146,24 @@ func plCompoundIdentifier(token rawToken, first bool) (Identifier, bool) {
 	}
 	return Identifier{Text: token.lexeme.text, Pos: token.lexeme.pos}, true
 }
+
+// IsPLUnreservedKeyword reports whether a folded bare word that did not bind
+// to a datum is a procedural keyword (REL_18_6 pl_unreserved_kwlist.h).
+func IsPLUnreservedKeyword(word string) bool {
+	switch word {
+	case "absolute", "alias", "and", "array", "assert", "backward", "call", "chain",
+		"close", "collate", "column", "column_name", "commit", "constant", "constraint",
+		"constraint_name", "continue", "current", "cursor", "datatype", "debug", "default",
+		"detail", "diagnostics", "do", "dump", "elseif", "elsif", "errcode", "error",
+		"exception", "exit", "fetch", "first", "forward", "get", "hint", "import", "info",
+		"insert", "is", "last", "log", "merge", "message", "message_text", "move", "next",
+		"no", "notice", "open", "option", "perform", "pg_context", "pg_datatype_name",
+		"pg_exception_context", "pg_exception_detail", "pg_exception_hint", "pg_routine_oid",
+		"print_strict_params", "prior", "query", "raise", "relative", "return",
+		"returned_sqlstate", "reverse", "rollback", "row_count", "rowtype", "schema",
+		"schema_name", "scroll", "slice", "sqlstate", "stacked", "table", "table_name",
+		"type", "use_column", "use_variable", "variable_conflict", "warning":
+		return true
+	}
+	return false
+}

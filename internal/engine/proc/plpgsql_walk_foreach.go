@@ -99,13 +99,9 @@ func (r *PLRun) assignForeach(targets []PLTarget, item sqltype.Value, at PLOrigi
 		return plError("42804", "cannot assign non-composite value to a row variable")
 	}
 	for i, target := range targets {
-		// Absent columns and NULL composite elements still deliver NULLs.
-		field := sqltype.Null(item.Type())
-		if i < shape.CompositeLen() {
-			field = sqltype.Null(shape.CompositeMember(i).Usage.Type)
-			if !item.IsNull() {
-				field = item.CompositeField(i)
-			}
+		var field sqltype.Value
+		if i < item.CompositeLen() {
+			field = item.CompositeField(i)
 		}
 		if err := r.assignForeachTarget(target, field, at); err != nil {
 			return err

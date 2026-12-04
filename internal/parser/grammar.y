@@ -104,6 +104,7 @@ package parser
  plCursor *PLCursorStatement
  plQuery plCursorQuery
  plQueryLoop *PLQueryLoop
+ plForTargets plForTargets
  plForeach *PLForeach
  plIntegerFor *PLIntegerFor
  plDynamic *PLDynamicStatement
@@ -658,10 +659,11 @@ package parser
 %type <plDeclarations> pl_cursor_arguments pl_cursor_argument_list
 %type <plDeclaration> pl_cursor_argument
 %type <plQuery> pl_cursor_query
-%type <plQueryLoop> pl_query_loop_source
+%type <plQueryLoop> pl_query_loop_header pl_query_loop_source
 %type <plForeach> pl_foreach_slice
 %type <plForeach> pl_foreach_targets
-%type <plIntegerFor> pl_integer_targets pl_integer_lower pl_integer_upper pl_integer_step pl_integer_range
+%type <plForTargets> pl_for_target_list pl_integer_targets
+%type <plIntegerFor> pl_integer_lower pl_integer_upper pl_integer_step pl_integer_range
 %type <plExpression> pl_integer_operand
 %type <tok> pl_integer_in pl_integer_reverse
 %type <expr> pl_foreach_target
@@ -2351,7 +2353,7 @@ pl_statement: pl_block {$$=&PLStatement{Block:$1,Pos:$1.Pos}}
  | CLOSE pl_target {$$=&PLStatement{Cursor:&PLCursorStatement{Action:PLCloseCursor,Variable:$2},Pos:$1.pos}}
  | pl_label PL_INTEGER_FOR pl_integer_targets pl_integer_range pl_statements END PL_LOOP pl_end_label {$4.Targets=$3.Targets;$4.TargetCommas=$3.TargetCommas;at:=$4.Upper.Delimiter;if $4.Step.Expression!=nil{at=$4.Step.Delimiter};$4.Body=&PLBlock{Label:$1,EndLabel:$8,IsLoop:true,Statements:$5,Pos:at};$$=&PLStatement{IntegerFor:$4,Pos:$2.pos}}
  | pl_label FOR pl_target IN pl_target pl_cursor_actuals PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);name,ok:=$3.(ColumnExpr);if !ok||len(name.Name.Parts)!=1{l.failAt("42601","invalid cursor FOR loop variable",$3.SourcePosition().Offset);return 1};$6.Action=PLForCursor;$6.Variable=$5;$6.LoopName=name.Name.Parts[0];$6.Loop=l.plLoop($1,$8,$11,$7.pos);$$=&PLStatement{Cursor:$6,Pos:$2.pos};if l.err!=nil{return 1}}
- | pl_label FOR pl_target IN pl_query_loop_source PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);$5.Target=$3;$5.Start=l.plSourceStart($5.End,$5.Delimiter,$4);$5.Body=l.plLoop($1,$7,$10,$6.pos);$$=&PLStatement{QueryLoop:$5,Pos:$2.pos};if l.err!=nil{return 1}}
+ | pl_label FOR pl_query_loop_header PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);$3.Body=l.plLoop($1,$5,$8,$4.pos);$$=&PLStatement{QueryLoop:$3,Pos:$2.pos};if l.err!=nil{return 1}}
  | pl_label PL_FOREACH pl_foreach_targets pl_foreach_slice IN pl_foreach_array pl_expression PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);loop:=$4;loop.Targets=$3.Targets;loop.TargetCommas=$3.TargetCommas;loop.Source=l.plBoundExpression($7,$6);loop.Body=l.plLoop($1,$9,$12,$8.pos);l.plAfterForeach=true;$$=&PLStatement{Foreach:loop,Pos:$2.pos};if l.err!=nil{return 1}}
  | pl_label PL_LOOP pl_statements END PL_LOOP pl_end_label {$$=&PLStatement{Loop:sqllex.(*lexer).plLoop($1,$3,$6,$2.pos),Pos:$2.pos};if sqllex.(*lexer).err!=nil{return 1}}
  | pl_label pl_while_head pl_integer_operand PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);condition:=l.plDelimitedExpression($3,$2,$4);$$=&PLStatement{While:&PLWhile{Condition:condition,Body:l.plLoop($1,$5,$8,$4.pos)},Pos:$2.pos};if l.err!=nil{return 1}}
@@ -2441,14 +2443,20 @@ pl_cursor_argument_list: pl_cursor_argument {$$=[]PLDeclaration{*$1}}
 pl_cursor_argument: pl_name pl_type {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:*$2}} ;
 pl_cursor_for: FOR | IS ;
 pl_cursor_query: pl_expression_start query_select {l:=sqllex.(*lexer);l.plExpression=false;$$=plCursorQuery{Query:$2,End:l.plPriorTokenEnd,Delimiter:l.current.pos}} ;
+pl_query_loop_header: pl_target IN pl_query_loop_source {$$=sqllex.(*lexer).plQueryLoopHeader($3,plForTargets{Targets:[]Expr{$1}},$2)}
+ | pl_for_target_list IN pl_query_loop_source {$$=sqllex.(*lexer).plQueryLoopHeader($3,$1,$2)}
+ | pl_target ',' IN pl_query_loop_source {$4.TrailingComma=$2.pos;$$=sqllex.(*lexer).plQueryLoopHeader($4,plForTargets{Targets:[]Expr{$1}},$3)}
+ | pl_for_target_list ',' IN pl_query_loop_source {$4.TrailingComma=$2.pos;$$=sqllex.(*lexer).plQueryLoopHeader($4,$1,$3)} ;
 pl_query_loop_source: pl_query_loop_start pl_query_loop_statement {l:=sqllex.(*lexer);l.plExpression=false;$$=&PLQueryLoop{Query:$2,End:l.plPriorTokenEnd,Delimiter:l.current.pos}} ;
 pl_query_loop_statement: query_select {$$=$1} | insert {$$=$1} | update {$$=$1} | delete {$$=$1} | merge {$$=$1} | with_mutation {$$=$1} ;
 pl_static_statement: embedded_sql_statement {$$=$1} | query_select {$$=$1}
  | SET TRANSACTION transaction_modes {$$=&TransactionCharacteristics{Pos:$1.pos,Modes:$3}}
  | SET TRANSACTION KW_U STRING {if $3.text!="snapshot"{sqllex.(*lexer).syntax($3);return 1};value:=$4.text;$$=&TransactionCharacteristics{Pos:$1.pos,Snapshot:&value,SnapshotPos:$4.pos}} ;
 pl_query_loop_start: /* empty */ {sqllex.(*lexer).plBeginExpression(plLoopBoundary)} ;
-pl_integer_targets: pl_target {$$=&PLIntegerFor{Targets:[]Expr{$1}}}
- | pl_integer_targets ',' pl_target {$$=$1;$$.Targets=append($$.Targets,$3);$$.TargetCommas=append($$.TargetCommas,$2.pos)} ;
+pl_for_target_list: pl_target ',' pl_target {$$=plForTargets{Targets:[]Expr{$1,$3},TargetCommas:[]Position{$2.pos}}}
+ | pl_for_target_list ',' pl_target {$$=$1;$$.Targets=append($$.Targets,$3);$$.TargetCommas=append($$.TargetCommas,$2.pos)} ;
+pl_integer_targets: pl_target {$$=plForTargets{Targets:[]Expr{$1}}}
+ | pl_for_target_list {$$=$1} ;
 pl_integer_in: IN {sqllex.(*lexer).plBeginExpression(plRangeLowerBoundary);$$=$1} ;
 pl_integer_reverse: /* empty */ {$$=lexeme{}} | PL_REVERSE {$$=$1} ;
 pl_integer_operand: pl_expression_start projection_item {sqllex.(*lexer).plExpression=false;$$=PLExpression{Expression:$2.Targets[0],Alias:$2.Labels[0]}} ;

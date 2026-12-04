@@ -90,10 +90,22 @@ func (h *plHost) Evaluate(f *proc.PLFrame, q *parser.Select, at proc.PLOrigin) (
 }
 
 func (h *plHost) Convert(v sqltype.Value, target sqltype.Usage, at proc.PLOrigin) (sqltype.Value, error) {
+	return h.convert(at, func() (sqltype.Value, error) {
+		return h.s.convertPLValue(v, target)
+	})
+}
+
+func (h *plHost) ConvertRow(fields []sqltype.Value, target sqltype.Usage, at proc.PLOrigin) (sqltype.Value, error) {
+	return h.convert(at, func() (sqltype.Value, error) {
+		return h.s.convertPLRow(len(fields), func(i int) sqltype.Value { return fields[i] }, target)
+	})
+}
+
+func (h *plHost) convert(at proc.PLOrigin, apply func() (sqltype.Value, error)) (sqltype.Value, error) {
 	previous := h.setOrigin(at)
 	defer func() { h.live.origin = previous }()
 	noticeStart := len(h.s.Op.Notices)
-	v, err := h.s.convertPLValue(v, target)
+	v, err := apply()
 	if at.Action != "" && noticeStart != len(h.s.Op.Notices) {
 		h.s.appendPLNoticeContext(noticeStart, h.s.plNoticeOrigin(h.run.Frame, at.Position, at.Action))
 	}

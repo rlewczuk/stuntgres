@@ -25,6 +25,7 @@ func queryLoopDemandFailure(t *testing.T) {
 			f.Enter(outer)
 			defer f.Leave(outer)
 			in := outer.Statements[0]
+			slot := in.QueryLoop.Targets[0].Slot
 			integer, _ := read.LookupType(sqltype.Int4)
 			text, _ := read.LookupType(sqltype.Text)
 			value, _ := sqltype.Integer(integer, 1)
@@ -41,14 +42,14 @@ func queryLoopDemandFailure(t *testing.T) {
 				private := *f.Program
 				private.Variables = slices.Clone(f.Program.Variables)
 				f.Program = &private
-				f.Program.Variables[in.QueryLoop.Target.Slot].Record = false
-				f.Program.Variables[in.QueryLoop.Target.Slot].Usage = shape.Usage()
-				f.Values[in.QueryLoop.Target.Slot] = sqltype.Null(shape)
+				f.Program.Variables[slot].Record = false
+				f.Program.Variables[slot].Usage = shape.Usage()
+				f.Values[slot] = sqltype.Null(shape)
 				schema[0].Usage = text.Usage()
 				value = sqltype.String(text, "bad")
 				projection = plan.ColumnExpr{Info: expr.Info{Usage: text.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}
 			}
-			previous := f.Values[in.QueryLoop.Target.Slot]
+			previous := f.Values[slot]
 			found := f.Values[f.Program.FoundSlot]
 			rows, source := queryLoopUnitRows(t, schema, [][]sqltype.Value{{value}}, projection)
 			owner := &exec.CTEInvocation{Frame: 1}
@@ -62,7 +63,7 @@ func queryLoopDemandFailure(t *testing.T) {
 			} else if !errors.Is(err, cause) {
 				t.Fatal("fetch failure lost cause", err)
 			}
-			if flow.Kind != proc.PLNormal || f.Values[in.QueryLoop.Target.Slot] != previous || f.Values[f.Program.FoundSlot] != found {
+			if flow.Kind != proc.PLNormal || f.Values[slot] != previous || f.Values[f.Program.FoundSlot] != found {
 				t.Fatal("failed demand published target/FOUND/control", flow)
 			}
 			if err := owned.Close(); err != nil || !owner.Closed || !rows.closed || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != nil {
