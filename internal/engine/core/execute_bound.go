@@ -242,9 +242,9 @@ func (e *Engine) admitTargetWriteLocked(
 			return err
 		}
 	}
-	compoundDelete := b.SubqueryDemand || b.ViewWrite != nil || len(scope.mutations) != 0 ||
+	nonordinaryDelete := b.ViewWrite != nil || len(scope.mutations) != 0 ||
 		scope.ruleAction.Auth != nil || scope.triggers.effectCommand != 0
-	if err = partition.WriteExtensionBoundary(read, stmt, target, compoundDelete); err != nil {
+	if err = partition.WriteExtensionBoundary(read, stmt, target, nonordinaryDelete); err != nil {
 		return err
 	}
 	tag := session.StatementTraits(stmt).ModifyingTag()

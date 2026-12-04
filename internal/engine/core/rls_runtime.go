@@ -227,7 +227,7 @@ func (e *Engine) importPolicyClauseRelock(
 			return sqlstate.New("25006", "cannot execute SELECT "+analyze.RowLockClause(mode)+" in a read-only transaction")
 		}
 	}
-	prepared, err := e.prepareQuerySourcesRelock(s, binding.QuerySources, true, auth.State.CurrentUser, plan.RowMark{})
+	prepared, err := e.prepareQuerySourcesRelock(s, binding.QuerySources, true, auth.State.CurrentUser, plan.RowMark{}, querySourceTopology{})
 	if err != nil {
 		return err
 	}

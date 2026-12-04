@@ -15,7 +15,7 @@ import (
 
 // These mutation forms finish ordinary analysis, ACL and publication admission,
 // but must not demand defaults, capture virtual storage or publish routed effects.
-func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *catalog.Relation, compoundDelete bool) error {
+func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *catalog.Relation, nonordinaryDelete bool) error {
 	if d == nil || !catalog.HierarchyRelation(d) {
 		return nil
 	}
@@ -27,13 +27,27 @@ func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *ca
 	case *parser.Merge:
 		return sqlstate.New("0A000", "merging partition hierarchies is unsupported")
 	case *parser.Delete:
-		if compoundDelete || syntax.Where == nil || syntax.Star || syntax.Using != nil ||
+		if nonordinaryDelete || syntax.Where == nil || syntax.Star ||
 			syntax.Returning != nil || syntax.CurrentOf != nil || len(syntax.With) != 0 ||
 			!listDeleteTarget(read, d) {
-			return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
+			return deleteHierarchyUnsupported()
 		}
 	}
 	return nil
+}
+
+// ListDeleteSourceBoundary restricts reads of a compound LIST DELETE to local
+// sources and the same one-level LIST topology admitted for mutation.
+func ListDeleteSourceBoundary(read catalog.Read, source *catalog.Relation) error {
+	if source.RelationKind == catalog.ForeignRelation ||
+		catalog.HierarchyRelation(source) && !listDeleteTarget(read, source) {
+		return deleteHierarchyUnsupported()
+	}
+	return nil
+}
+
+func deleteHierarchyUnsupported() error {
+	return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
 }
 
 // DELETE has no FDW or nested-partition executor. A named leaf is admitted

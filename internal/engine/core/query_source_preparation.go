@@ -24,6 +24,7 @@ import (
 type querySourcePreparation struct {
 	leaves      []exec.Leaf
 	refs        []ids.ObjectRef
+	topology    catalog.Read
 	singleton   bool
 	invoker     authorization.PrincipalRef
 	inherited   plan.RowMark
@@ -47,12 +48,20 @@ type policySourcePreparation struct {
 	sources *querySourcePreparation
 }
 
+// Only compound LIST DELETEs restrict source topology. The checked catalog
+// travels to stored bases and physical capture, not to independent policy reads.
+type querySourceTopology struct {
+	read  catalog.Read
+	check func(catalog.Read, *catalog.Relation) error
+}
+
 func (e *Engine) prepareQuerySourcesRelock(
 	s *StatementScope,
 	leaves []exec.Leaf,
 	singleton bool,
 	invoker authorization.PrincipalRef,
 	inherited plan.RowMark,
+	topology querySourceTopology,
 ) (*querySourcePreparation, error) {
 	if err := s.executionContext().Err(); err != nil {
 		return nil, err
@@ -77,7 +86,11 @@ func (e *Engine) prepareQuerySourcesRelock(
 	if s.authority.RoutineCatalog.CatalogOwner() == nil {
 		s.authority.RoutineCatalog = auth.Catalog
 	}
-	p.refs, err = e.QueryTableRefsLocked(auth, invoker, leaves, nil, s.Op.Session.SessionToken, inherited)
+	if topology.check != nil {
+		topology.read = auth.Catalog
+	}
+	p.topology = topology.read
+	p.refs, err = e.queryTableRefsLocked(auth, invoker, leaves, nil, s.Op.Session.SessionToken, inherited, topology)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +191,7 @@ func (e *Engine) prepareQuerySourcesRelock(
 		if s.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
 			sourceInvoker = leaf.Principal
 		}
-		p.occurrences[i].view, err = e.prepareStoredSourceRelock(s, leaf.Ref, stored.ViewOf(leaf.Relation), sourceInvoker, mark, uses)
+		p.occurrences[i].view, err = e.prepareStoredSourceRelock(s, leaf.Ref, stored.ViewOf(leaf.Relation), sourceInvoker, mark, uses, p.topology)
 		active.Active = active.Active[:len(active.Active)-1]
 		if err != nil {
 			return nil, err
@@ -216,7 +229,7 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	}
 	auth.State.CurrentUser = command.auth.State.CurrentUser
 	auth.Recapture(s.inheritanceRead(e.PrivateCatalogLocked(s.PendingCatalog())))
-	_, deleting := command.syntax.(*parser.Delete)
+	deletion, deleting := command.syntax.(*parser.Delete)
 	if binding.Relation != nil && (binding.Relation.RelationKind.Stored() || deleting && binding.Relation.Partition != nil) {
 		s.rlsDataRefs, err = e.QueryTableRefsLocked(
 			auth,
@@ -241,7 +254,7 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 		for i := range uses {
 			uses[i] = i
 		}
-		command.viewTarget, err = e.prepareStoredSourceRelock(s, binding.Ref, stored.ViewOf(binding.Relation), auth.State.CurrentUser, plan.RowMark{}, uses)
+		command.viewTarget, err = e.prepareStoredSourceRelock(s, binding.Ref, stored.ViewOf(binding.Relation), auth.State.CurrentUser, plan.RowMark{}, uses, catalog.Read{})
 		if err != nil {
 			return err
 		}
@@ -249,7 +262,11 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	if len(binding.QuerySources) == 0 && !binding.SubqueryDemand && binding.Query == nil {
 		return nil
 	}
-	command.sources, err = e.prepareQuerySourcesRelock(s, binding.QuerySources, false, auth.State.CurrentUser, plan.RowMark{})
+	var topology querySourceTopology
+	if deleting && (deletion.Using != nil || binding.SubqueryDemand) && catalog.HierarchyRelation(binding.Relation) {
+		topology.check = partition.ListDeleteSourceBoundary
+	}
+	command.sources, err = e.prepareQuerySourcesRelock(s, binding.QuerySources, false, auth.State.CurrentUser, plan.RowMark{}, topology)
 	return err
 }
 

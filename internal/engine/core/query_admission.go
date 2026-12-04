@@ -265,7 +265,7 @@ func (e *Engine) CaptureQuerySourcesForInvokerRelock(
 	locks *exec.LockContext,
 ) (result *exec.Source, err error) {
 	scope.rls.depth++
-	prepared, err := e.prepareQuerySourcesRelock(scope, leaves, singleton, invoker, inherited)
+	prepared, err := e.prepareQuerySourcesRelock(scope, leaves, singleton, invoker, inherited, querySourceTopology{})
 	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err != nil {
 		return nil, err
@@ -388,8 +388,12 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 						}}
 					}
 				} else {
+					read := prepared.topology
+					if read.State() == nil {
+						read = partition.CaptureCatalog(scope.Inquiry.CommentCatalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
+					}
 					source, err = partition.CaptureQueryPrefix(
-						partition.CaptureCatalog(scope.Inquiry.CommentCatalog, scope.PartitionRelations, scope.PendingDetachSnapshot()),
+						read,
 						catalogView,
 						leaf.Ref,
 						leaf.Relation,
@@ -413,8 +417,12 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					)
 				}
 			case catalog.TableRelation:
+				read := prepared.topology
+				if read.State() == nil {
+					read = scope.inheritanceRead(scope.Inquiry.CommentCatalog)
+				}
 				source, err = table.CaptureInheritanceQueryPrefix(
-					scope.inheritanceRead(scope.Inquiry.CommentCatalog),
+					read,
 					catalogView,
 					leaf,
 					scope.Op.Session.SessionToken,

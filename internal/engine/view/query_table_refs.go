@@ -18,6 +18,9 @@ import (
 // already-required target refs, preserving a single statement frontier. The
 // caller has checked that a's catalog belongs to the engine; a reference of
 // another domain or epoch is replaced.
+// Physical collection can use a retained source topology rather than the
+// authorization catalog. A source check admitting a partition occurrence
+// admits its whole topology; stored views and ordinary inheritance recurse.
 func QueryTableRefs(
 	a access.View,
 	env RelationAdmission,
@@ -27,6 +30,8 @@ func QueryTableRefs(
 	token ids.SessionToken,
 	inherited plan.RowMark,
 	restricted settings.RestrictedRelationKinds,
+	sourceTopology catalog.Read,
+	checkSource func(catalog.Read, *catalog.Relation) error,
 ) ([]ids.ObjectRef, error) {
 	read := a.Catalog
 	domain := read.CatalogOwner().Domain
@@ -90,12 +95,20 @@ func QueryTableRefs(
 			return nil, err
 		}
 	}
+	if sourceTopology.State() != nil {
+		read = sourceTopology
+	}
 	var visited map[ids.ObjectRef]bool
-	var collect func(ids.ObjectRef, bool) error
-	collect = func(ref ids.ObjectRef, only bool) error {
+	var collect func(ref ids.ObjectRef, only, check bool) error
+	collect = func(ref ids.ObjectRef, only, check bool) error {
 		relation, ok := read.Relation(ref.Address)
 		if !ok || ref.Domain() != domain || ref.Epoch != read.Epoch() {
 			return ids.ErrCatalogReplaced
+		}
+		if check {
+			if err := checkSource(read, relation); err != nil {
+				return err
+			}
 		}
 		if relation.RelationKind == catalog.ViewRelation {
 			if visited[ref] {
@@ -113,7 +126,7 @@ func QueryTableRefs(
 				if err != nil {
 					return err
 				}
-				if err := collect(use, child.Only); err != nil {
+				if err := collect(use, child.Only, check); err != nil {
 					return err
 				}
 			}
@@ -124,7 +137,7 @@ func QueryTableRefs(
 				if !ok {
 					return ids.ErrCatalogReplaced
 				}
-				if err := collect(ref.Domain().Ref(ref.Epoch, address), child.Partition == nil); err != nil {
+				if err := collect(ref.Domain().Ref(ref.Epoch, address), child.Partition == nil, false); err != nil {
 					return err
 				}
 			}
@@ -133,7 +146,7 @@ func QueryTableRefs(
 			return table.InheritanceQueryClosure(read, relation, token, func(physical *catalog.Relation) error {
 				child := ref
 				child.Address = physical.Address()
-				return collect(child, true)
+				return collect(child, true, check && child != ref)
 			})
 		}
 		if relation.RelationKind.Stored() {
@@ -153,7 +166,7 @@ func QueryTableRefs(
 		if leaf.AnalysisOnly {
 			continue
 		}
-		if err := collect(leaf.Ref, leaf.Only); err != nil {
+		if err := collect(leaf.Ref, leaf.Only, checkSource != nil); err != nil {
 			return nil, err
 		}
 	}

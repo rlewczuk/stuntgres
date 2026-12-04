@@ -156,37 +156,46 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	read := catalog.NewRead(&catalog.Owner{Domain: &ids.Domain{}}, state)
 	where := parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}
 	simple := &parser.Delete{Where: where}
+	using := &parser.Delete{Where: where, Using: &parser.TableReference{}}
+	subquery := &parser.Delete{Where: parser.SubqueryExpr{Query: &parser.Select{}}}
 	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "deleting from partition hierarchies is unsupported"}
-	assertBlocked := func(statement *parser.Delete, relation *catalog.Relation, compound bool) {
+	assertBlocked := func(statement *parser.Delete, relation *catalog.Relation, nonordinary bool) {
 		t.Helper()
 		if err := ConsumerBoundary(read, statement, relation, nil); err != nil {
 			t.Fatal("pre-bind boundary preempted normal publication admission", err)
 		}
-		if diagnostic, ok := WriteExtensionBoundary(read, statement, relation, compound).(*sqlstate.Error); !ok || *diagnostic != want {
+		if diagnostic, ok := WriteExtensionBoundary(read, statement, relation, nonordinary).(*sqlstate.Error); !ok || *diagnostic != want {
 			t.Fatalf("DELETE boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
 		}
 	}
 	for _, relation := range []*catalog.Relation{root, leaf} {
-		for _, command := range []*parser.Delete{simple, {Only: true, Where: where}} {
+		for _, command := range []*parser.Delete{
+			simple, using, subquery,
+			{Only: true, Where: where, Using: using.Using},
+			{Only: true, Where: subquery.Where},
+		} {
 			if err := WriteExtensionBoundary(read, command, relation, false); err != nil {
-				t.Fatalf("simple LIST DELETE rejected for %d: %v", relation.Address().ObjectID, err)
+				t.Fatalf("LIST DELETE rejected for %d: %v", relation.Address().ObjectID, err)
 			}
 		}
 		for _, statement := range []*parser.Delete{
 			{},
 			{Where: where, Star: true},
-			{Where: where, Using: &parser.TableReference{}},
+			{Using: using.Using},
 			{Where: where, Returning: &parser.Returning{}},
 			{CurrentOf: &parser.Identifier{Text: "cursor"}},
 			{Where: where, With: []parser.CommonTableExpression{{}}},
 		} {
 			assertBlocked(statement, relation, false)
 		}
-		assertBlocked(&parser.Delete{Where: parser.SubqueryExpr{Query: &parser.Select{}}}, relation, true)
+		assertBlocked(subquery, relation, true)
 	}
-	root.Partition.Strategy = parser.PartitionRange
-	for _, relation := range []*catalog.Relation{root, leaf} {
-		assertBlocked(simple, relation, false)
+	for _, strategy := range []parser.PartitionStrategy{parser.PartitionRange, parser.PartitionHash} {
+		root.Partition.Strategy = strategy
+		for _, relation := range []*catalog.Relation{root, leaf} {
+			assertBlocked(simple, relation, false)
+			assertBlocked(using, relation, false)
+		}
 	}
 	root.Partition.Strategy = parser.PartitionList
 	branch := &catalog.Relation{
@@ -199,6 +208,14 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	state.SetDescriptor(branch.Address(), branch)
 	for _, relation := range []*catalog.Relation{root, leaf, branch} {
 		assertBlocked(simple, relation, false)
+		assertBlocked(subquery, relation, false)
+	}
+	branch.RelationKind, branch.Partition = catalog.ForeignRelation, nil
+	for _, relation := range []*catalog.Relation{root, leaf, branch} {
+		assertBlocked(using, relation, false)
+		if diagnostic, ok := ListDeleteSourceBoundary(read, relation).(*sqlstate.Error); !ok || *diagnostic != want {
+			t.Fatalf("DELETE source boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
+		}
 	}
 	if err := WriteExtensionBoundary(read, &parser.Delete{}, plain, false); err != nil {
 		t.Fatal("ordinary table delete was changed", err)

@@ -1,6 +1,7 @@
 package reference_test
 
 import (
+	"fmt"
 	"testing"
 
 	"stuntgres/reference/fixture"
@@ -61,6 +62,8 @@ func TestReferenceListPartitionForeignKeyDeleteOnlyPublication(t *testing.T) {
 			run(fixture.Exec("CREATE TABLE fk_pub_root(id int) PARTITION BY LIST(id)", 0))
 			run(fixture.Exec("CREATE TABLE fk_pub_leaf PARTITION OF fk_pub_root DEFAULT", 0))
 			run(fixture.Exec("INSERT INTO fk_pub_root VALUES (1)", 1))
+			run(fixture.Exec("CREATE TABLE fk_pub_pick(id int)", 0))
+			run(fixture.Exec("INSERT INTO fk_pub_pick VALUES (1)", 1))
 			t.Cleanup(func() {
 				if _, err := b.DB.ExecContext(p.Ctx, "DROP PUBLICATION IF EXISTS fk_delete_pub"); err != nil {
 					t.Error(err)
@@ -71,14 +74,31 @@ func TestReferenceListPartitionForeignKeyDeleteOnlyPublication(t *testing.T) {
 			only := fixture.Exec("DELETE FROM ONLY fk_pub_root WHERE id=1", 0)
 			run(only)
 			run(fixture.Prepared(only))
-			for _, table := range []string{"fk_pub_root", "ONLY fk_pub_leaf"} {
-				run(fixture.ImplicitError("DELETE FROM "+table+" WHERE id=1", fixture.Diagnostic{
+			rejected := func(q string) fixture.Step {
+				s := fixture.ImplicitError(q, fixture.Diagnostic{
 					Code:    "55000",
 					Message: `cannot delete from table "fk_pub_leaf" because it does not have a replica identity and publishes deletes`,
 					Hint:    "To enable deleting from the table, set REPLICA IDENTITY using ALTER TABLE.",
-				}))
+				})
+				s.ErrorStage = "execute"
+				return s
 			}
-			run(fixture.Select("SELECT id FROM fk_pub_leaf", []string{"id"}, []string{"INT4"}, [][]any{{int64(1)}}))
+			for _, table := range []string{"fk_pub_root", "ONLY fk_pub_leaf"} {
+				run(rejected("DELETE FROM " + table + " WHERE id=1"))
+			}
+			for _, form := range listPartitionMatchingDeletes {
+				q := fmt.Sprintf(form.query, "ONLY fk_pub_root", "fk_pub_pick", "d.id=s.id")
+				run(fixture.Exec(q, 0))
+				run(fixture.Prepared(fixture.Exec(q, 0)))
+				for _, table := range []string{"fk_pub_root", "fk_pub_leaf"} {
+					q := fmt.Sprintf(form.query, table, "fk_pub_pick", "d.id=s.id")
+					run(rejected(q))
+					run(fixture.Prepared(rejected(q)))
+				}
+				for _, table := range []string{"fk_pub_leaf", "fk_pub_pick"} {
+					run(fixture.Select("SELECT id FROM "+table, []string{"id"}, []string{"INT4"}, [][]any{{int64(1)}}))
+				}
+			}
 		})
 	}
 }

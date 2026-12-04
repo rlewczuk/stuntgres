@@ -51,7 +51,7 @@ func EngineMaterializePolicySourcesLocked(x *Engine, s *StatementScope) error {
 
 // EnginePrepareQuerySourcesRelock calls x.prepareQuerySourcesRelock.
 func EnginePrepareQuerySourcesRelock(x *Engine, s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
-	return x.prepareQuerySourcesRelock(s, leaves, singleton, invoker, inherited)
+	return x.prepareQuerySourcesRelock(s, leaves, singleton, invoker, inherited, querySourceTopology{})
 }
 
 // InquiryDeparseAuthRef returns &x.deparseAuth.

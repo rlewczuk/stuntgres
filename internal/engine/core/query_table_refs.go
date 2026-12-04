@@ -19,9 +19,21 @@ func (e *Engine) QueryTableRefsLocked(
 	token ids.SessionToken,
 	inherited plan.RowMark,
 ) ([]ids.ObjectRef, error) {
+	return e.queryTableRefsLocked(auth, invoker, leaves, refs, token, inherited, querySourceTopology{})
+}
+
+func (e *Engine) queryTableRefsLocked(
+	auth AuthorizationView,
+	invoker authorization.PrincipalRef,
+	leaves []exec.Leaf,
+	refs []ids.ObjectRef,
+	token ids.SessionToken,
+	inherited plan.RowMark,
+	topology querySourceTopology,
+) ([]ids.ObjectRef, error) {
 	read := auth.Catalog
 	if auth.CatalogOwner != &e.Catalog.Owner || read.CatalogOwner() != &e.Catalog.Owner || read.State() == nil {
 		return nil, ids.ErrCatalogReplaced
 	}
-	return view.QueryTableRefs(auth.View, auth, invoker, leaves, refs, token, inherited, auth.RestrictedRelations())
+	return view.QueryTableRefs(auth.View, auth, invoker, leaves, refs, token, inherited, auth.RestrictedRelations(), topology.read, topology.check)
 }

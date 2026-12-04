@@ -314,7 +314,12 @@ func (e *Engine) captureUpdateSourcesRelock(
 func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value) (Result, error) {
 	var view *visibility.View
 	var viewErr error
-	if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
+	if prepared := scope.rlsCommand.sources; prepared != nil && prepared.topology.State() != nil {
+		// The command's source check and policy materialization have already
+		// chosen these roots. Recollecting can reopen a pending or newer edge.
+		refs := scope.Command.TargetRefs(b.Ref, b.Relation)
+		view, viewErr = scope.AcquireDataViewsLocked(e, append(refs, prepared.refs...))
+	} else if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
 		collectAuth := auth
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 		refs, err := e.QueryTableRefsLocked(

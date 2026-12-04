@@ -3,6 +3,7 @@ package core
 import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -22,7 +23,7 @@ func (e *Engine) PrepareStoredQueryAndUnlock(
 	outputUses []int,
 ) (plan.Node, *exec.Source, error) {
 	scope.rls.depth++
-	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses)
+	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses, catalog.Read{})
 	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err == nil {
 		err = e.materializePolicySourcesLocked(scope)
@@ -55,6 +56,7 @@ func (e *Engine) prepareStoredSourceRelock(
 	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 	outputUses []int,
+	topology catalog.Read,
 ) (*storedSourcePreparation, error) {
 	ctx := scope.Op.Context()
 	if scope.authority == nil {
@@ -137,7 +139,7 @@ func (e *Engine) prepareStoredSourceRelock(
 		scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || definition.Query().VisibilitySnapshot
 		scope.snap.exportRootDemand = scope.snap.exportRootDemand || definition.Query().ExportRoots
 	}
-	sources, err := e.prepareQuerySourcesRelock(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{})
+	sources, err := e.prepareQuerySourcesRelock(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{}, querySourceTopology{read: topology})
 	if err != nil {
 		return nil, err
 	}
