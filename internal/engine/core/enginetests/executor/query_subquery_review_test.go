@@ -83,7 +83,7 @@ func TestQuerySubquerySecondProjectedTuple(t *testing.T) {
 	}
 }
 
-func TestQuerySubqueryLiteralDemandBoundary(t *testing.T) {
+func TestQuerySubqueryLogicalDemandBoundary(t *testing.T) {
 	e, query, source := queryJoinsFixture(t, "SELECT TRUE FROM a")
 	child := subqueryTestExpression(t, e, query, parser.SubqueryScalar)
 	typ := child.Usage.Type
@@ -96,26 +96,28 @@ func TestQuerySubqueryLiteralDemandBoundary(t *testing.T) {
 		name        string
 		op          parser.LogicalOperator
 		left, right expr.Expr
+		parameter   bool
 		want        bool
 		state       string
 	}{
-		{"false-left", parser.LogicalAnd, falseLiteral, child, false, ""},
-		{"true-left", parser.LogicalOr, trueLiteral, child, true, ""},
-		{"null-left", parser.LogicalAnd, nullLiteral, child, false, "21000"},
-		{"parameter-left", parser.LogicalAnd, parameter, child, false, "21000"},
-		{"false-right", parser.LogicalAnd, child, falseLiteral, false, "21000"},
-		{"not", parser.LogicalNot, child, nil, false, "21000"},
+		{"false-left", parser.LogicalAnd, falseLiteral, child, false, false, ""},
+		{"true-left", parser.LogicalOr, trueLiteral, child, false, true, ""},
+		{"null-left", parser.LogicalAnd, nullLiteral, child, false, false, "21000"},
+		{"false-parameter-left", parser.LogicalAnd, parameter, child, false, false, ""},
+		{"true-parameter-left", parser.LogicalAnd, parameter, child, true, false, "21000"},
+		{"false-right", parser.LogicalAnd, child, falseLiteral, false, false, "21000"},
+		{"not", parser.LogicalNot, child, nil, false, false, "21000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			parent := exec.State{Source: source}
 			c := parent.Evaluation(context.Background())
-			c.Parameters = []sqltype.Value{sqltype.Boolean(typ, false)}
+			c.Parameters = []sqltype.Value{sqltype.Boolean(typ, tc.parameter)}
 			expression := plan.LogicalExpr{Info: info, Op: tc.op, Left: tc.left, Right: tc.right, QueryRight: tc.right != nil}
 			value, err := expression.Eval(&c)
 			if tc.state != "" {
 				var diagnostic *sqlstate.Error
 				if !errors.As(err, &diagnostic) || diagnostic.Code != tc.state {
-					t.Fatal("nondecisive operand lost child cardinality", err)
+					t.Fatal("reached operand lost child cardinality", err)
 				}
 				return
 			}
@@ -127,12 +129,12 @@ func TestQuerySubqueryLiteralDemandBoundary(t *testing.T) {
 			cancel()
 			c.Context = ctx
 			if _, err := expression.Eval(&c); !errors.Is(err, context.Canceled) {
-				t.Fatal("decisive literal bypassed cancellation", err)
+				t.Fatal("decisive operand bypassed cancellation", err)
 			}
 			c.Context = context.Background()
 			expression.Right = nil
 			if _, err := expression.Eval(&c); err == nil {
-				t.Fatal("decisive literal bypassed logical shape validation")
+				t.Fatal("decisive operand bypassed logical shape validation")
 			}
 		})
 	}

@@ -26,8 +26,12 @@ func preflightComposite(c *Context, node expr.Composite, decisiveDefaults bool) 
 		if sqlCall {
 			local := *c
 			local.defaultCall = nil
-			if childIndex >= call.WrittenCount {
+			hidden := childIndex >= call.WrittenCount
+			if hidden {
 				local.SelectRoutineDefault(call.Ref, call.ChildSlots[childIndex], call.Procedure.SQLDefaults.Dependencies(), call.Info)
+			}
+			if hidden || c.defaultCall != nil {
+				local.logicalArithmetic = local.logicalArithmetic.withoutBarrierProof()
 			}
 			next, changed, err := PreflightCoercionsWithPolicy(&local, child, decisiveDefaults)
 			c.PreparedDomainChecks = local.PreparedDomainChecks

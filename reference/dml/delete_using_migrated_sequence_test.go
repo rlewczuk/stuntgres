@@ -82,34 +82,21 @@ func TestReferenceDeleteUsingMigratedSequenceBoundary(t *testing.T) {
 		}
 		unchanged()
 		run(fixture.Exec("CREATE SEQUENCE decisive START 101 CACHE 1", 0))
-		for i, prepared := range []bool{false, true} {
+		for _, prepared := range []bool{false, true} {
 			run(fixture.Exec("BEGIN", 0))
 			step := fixture.Exec("DELETE FROM t WHERE false AND nextval('decisive')>0", 0)
 			if prepared {
 				step = fixture.Prepared(step)
 			}
 			run(step)
-			want := int64(103 + i*3)
-			if b.PG {
-				// PostgreSQL's decisive FALSE avoids demand; native deliberately
-				// retains its documented eager logical-child boundary.
-				state("decisive", 101, false)
-				run(fixture.Exec("SAVEPOINT recovered_currval", 0))
-				run(fixture.ErrorDiagnostic("SELECT currval('decisive')", fixture.ControlsReferenceDiagnostic("55000", `currval of sequence "decisive" is not yet defined in this session`)))
-				run(fixture.Exec("ROLLBACK TO SAVEPOINT recovered_currval", 0))
-				run(fixture.ErrorDiagnostic("SELECT lastval()", fixture.ControlsReferenceDiagnostic("55000", "lastval is not yet defined in this session")))
-			} else {
-				state("decisive", want, true)
-				value("SELECT currval('decisive')", want)
-				value("SELECT lastval()", want)
-			}
+			state("decisive", 101, false)
+			run(fixture.Exec("SAVEPOINT recovered_currval", 0))
+			run(fixture.ErrorDiagnostic("SELECT currval('decisive')", fixture.ControlsReferenceDiagnostic("55000", `currval of sequence "decisive" is not yet defined in this session`)))
+			run(fixture.Exec("ROLLBACK TO SAVEPOINT recovered_currval", 0))
+			run(fixture.ErrorDiagnostic("SELECT lastval()", fixture.ControlsReferenceDiagnostic("55000", "lastval is not yet defined in this session")))
 			run(fixture.Exec("ROLLBACK", 0))
 			unchanged()
-			if b.PG {
-				state("decisive", 101, false)
-			} else {
-				state("decisive", want, true)
-			}
+			state("decisive", 101, false)
 		}
 		for _, prepared := range []bool{false, true} {
 			run(fixture.Exec("CREATE SEQUENCE bounded MINVALUE 1 MAXVALUE 2 CACHE 1", 0))

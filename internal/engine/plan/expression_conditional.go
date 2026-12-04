@@ -206,7 +206,7 @@ type LogicalExpr struct {
 	Op          parser.LogicalOperator
 	Left, Right expr.Expr
 	// A newly allocated child frame identifies a query-containing right operand.
-	// This does not enable ordinary native Boolean/cast branch optimization.
+	// This classification is used for non-runtime literal demand policies.
 	QueryRight bool
 }
 
@@ -217,17 +217,6 @@ func (e LogicalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.Bool || e.Left == nil ||
 		(e.Op == parser.LogicalNot) != (e.Right == nil) || e.Op > parser.LogicalNot {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid logical expression")
-	}
-	if e.QueryRight {
-		// Match planning demand for a query-owned decisive left literal.
-		// Both children retain analysis, capture and ordinary coercion preflight.
-		_, decisive, err := DecisiveLogicalValue(&e)
-		if err != nil {
-			return sqltype.Value{}, err
-		}
-		if decisive {
-			return sqltype.Boolean(e.Usage.Type, e.Op == parser.LogicalOr), nil
-		}
 	}
 	v, err := e.Left.Eval(ctx)
 	if err != nil {
@@ -243,7 +232,13 @@ func (e LogicalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		return sqltype.Boolean(e.Usage.Type, a == False), nil
 	}
-	// Evaluation order for nondecisive operands remains private.
+	decisive := True
+	if e.Op == parser.LogicalAnd {
+		decisive = False
+	}
+	if a == decisive {
+		return sqltype.Boolean(e.Usage.Type, a == True), nil
+	}
 	v, err = e.Right.Eval(ctx)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -252,15 +247,11 @@ func (e LogicalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if e.Op == parser.LogicalAnd {
-		if a == False || b == False {
-			return sqltype.Boolean(e.Usage.Type, false), nil
-		}
-	} else if a == True || b == True {
-		return sqltype.Boolean(e.Usage.Type, true), nil
+	if b == decisive {
+		return sqltype.Boolean(e.Usage.Type, b == True), nil
 	}
 	if a == Unknown || b == Unknown {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	return sqltype.Boolean(e.Usage.Type, e.Op == parser.LogicalAnd), nil
+	return sqltype.Boolean(e.Usage.Type, decisive == False), nil
 }

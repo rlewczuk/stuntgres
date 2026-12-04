@@ -81,16 +81,9 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 	}
 	index := -1
 	if persistent {
-		for i, saved := range group.Entries {
-			if saved.Offset != key.Offset ||
-				saved.Occurrence != key.Occurrence ||
-				saved.Source != key.Source ||
-				saved.Origin != key.Origin ||
-				saved.Frame != key.Frame ||
-				saved.Provider != key.Provider {
-				continue
-			}
-			index = i
+		index = group.findFoldEntry(key.occurrenceKey())
+		if index >= 0 {
+			saved := &group.Entries[index]
 			if sameFoldCallable(saved.Callable, key.Callable) &&
 				saved.Operator == key.Operator &&
 				saved.Result == key.Result &&
@@ -98,7 +91,6 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 				sameFoldInputs(saved.Inputs, node) {
 				return saved.Value, nil
 			}
-			break
 		}
 	}
 	if persistent && group.Fixed && !group.Sealed {
@@ -126,17 +118,93 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 				recordFoldUsage(group, c, child.ResultUsage())
 			}
 		})
-		if !group.Private {
-			group.Entries = append([]FoldConstant(nil), group.Entries...)
-			group.Private = true
-		}
-		if index >= 0 {
-			group.Entries[index] = key
-		} else {
-			group.Entries = append(group.Entries, key)
-		}
+		group.storeFoldEntry(index, &key)
 	}
 	return value, nil
+}
+
+// An occurrence finds a candidate entry; it does not prove that the argument,
+// provider, usage, or current admission agrees with the previous capture.
+type foldOccurrenceKey struct {
+	offset     int
+	occurrence uint32
+	source     expr.FoldSourceOccurrence
+	origin     FoldOrigin
+	frame      uint32
+	provider   string
+}
+
+func (entry *FoldConstant) occurrenceKey() foldOccurrenceKey {
+	return foldOccurrenceKey{
+		offset: entry.Offset, occurrence: entry.Occurrence, source: entry.Source,
+		origin: entry.Origin, frame: entry.Frame, provider: entry.Provider,
+	}
+}
+
+type foldEntryIndex struct {
+	first *FoldConstant
+	count int
+	slots map[foldOccurrenceKey]int
+}
+
+func (index *foldEntryIndex) matches(entries []FoldConstant) bool {
+	return index.slots != nil && len(entries) != 0 && index.count == len(entries) && index.first == &entries[0]
+}
+
+func (group *FoldCaptureCandidate) findFoldEntry(key foldOccurrenceKey) int {
+	entries := group.Entries
+	const nonIndexedSize = 8
+	if len(entries) > nonIndexedSize {
+		index := &group.index
+		if !index.matches(entries) && !group.Sealed {
+			// A candidate can be pruned before lookup. Build against the
+			// surviving layout; sealed execution groups are read-only.
+			slots := make(map[foldOccurrenceKey]int, len(entries))
+			for i := range entries {
+				id := entries[i].occurrenceKey()
+				if _, found := slots[id]; !found {
+					slots[id] = i
+				}
+			}
+			*index = foldEntryIndex{first: &entries[0], count: len(entries), slots: slots}
+		}
+		if index.matches(entries) {
+			if slot, ok := index.slots[key]; ok {
+				return slot
+			}
+			return -1
+		}
+	}
+	for i := range entries {
+		if entries[i].occurrenceKey() == key {
+			return i
+		}
+	}
+	return -1
+}
+
+func (group *FoldCaptureCandidate) storeFoldEntry(slot int, entry *FoldConstant) {
+	if !group.index.matches(group.Entries) {
+		group.index = foldEntryIndex{}
+	}
+	if !group.Private {
+		group.Entries = append([]FoldConstant(nil), group.Entries...)
+		group.Private = true
+	}
+	if slot >= 0 {
+		group.Entries[slot] = *entry
+	} else {
+		if group.index.slots != nil {
+			id := entry.occurrenceKey()
+			if _, found := group.index.slots[id]; !found {
+				group.index.slots[id] = len(group.Entries)
+			}
+		}
+		group.Entries = append(group.Entries, *entry)
+	}
+	if group.index.slots != nil {
+		group.index.first, group.index.count = &group.Entries[0], len(group.Entries)
+	}
 }
 
 // Selected operators wrap the actual constant-input provider. Include its

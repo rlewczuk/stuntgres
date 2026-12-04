@@ -67,48 +67,75 @@ func TestSequenceDeleteUndemandedLocks(t *testing.T) {
 	}
 }
 
-func TestSequenceDeleteDecisiveFalseDemand(t *testing.T) {
-	e := engine.New()
-	a := enginetest.StartSession(t, e, nil)
-	for _, q := range []string{"CREATE TABLE t(id INT)", "INSERT INTO t VALUES(1),(1),(2)", "CREATE SEQUENCE s START 101 CACHE 1"} {
-		enginetest.SessionSQL(t, a, q)
+func TestSequenceDeletePredicateDemand(t *testing.T) {
+	for _, tc := range []struct {
+		name, predicate string
+		demanded        bool
+		last, next      int64
+	}{
+		{"decisive_false", "false AND nextval('s') > 0", false, 101, 101},
+		{"reached", "nextval('s') < 0", true, 103, 104},
+	} {
+		for _, prepared := range []bool{false, true} {
+			t.Run(tc.name+map[bool]string{false: "/direct", true: "/prepared"}[prepared], func(t *testing.T) {
+				e := engine.New()
+				a := enginetest.StartSession(t, e, nil)
+				for _, q := range []string{"CREATE TABLE t(id INT)", "INSERT INTO t VALUES(1),(1),(2)", "CREATE SEQUENCE s START 101 CACHE 1"} {
+					enginetest.SessionSQL(t, a, q)
+				}
+				ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "s")
+				tx := enginetest.TransactionBegin(t, a)
+				q := "DELETE FROM t WHERE " + tc.predicate
+				if prepared {
+					ast, description := sequencePreparedDescription(t, e, a, q)
+					r, err := sequencePreparedExecute(e, a, ast, &description)
+					if err != nil || r.Count != 0 || r.Rows != nil {
+						t.Fatal(r, err)
+					}
+				} else {
+					deleteCount(t, a, q, 0)
+				}
+				ticket := a.Transactions.Ticket
+				lockState := e.Locks.Inspect(ticket)
+				resource := lock.Resource{ObjectRef: ref}
+				entry := lockState.Resources[resource]
+				_, journaled := lockState.Journals[ticket][resource]
+				var mode lock.Mode
+				if entry != nil {
+					mode = entry.Holders[ticket].Mode
+				}
+				var wantMode lock.Mode
+				if tc.demanded {
+					wantMode = lock.RowExclusive
+				}
+				if mode != wantMode || journaled != tc.demanded {
+					t.Fatal("wrong sequence grant or journal for DELETE", mode, journaled)
+				}
+				e.Mu.Lock()
+				generator := *e.Storage.Sequences[ref.Address]
+				e.Mu.Unlock()
+				if generator.Last != tc.last || generator.Called != tc.demanded {
+					t.Fatal("wrong sequence state after DELETE", generator)
+				}
+				enginetest.TransactionEnd(t, a, tx, false)
+				enginetest.LockEmpty(t, e)
+				enginetest.TransactionRows(t, a, "SELECT id FROM t ORDER BY id", 1, 1, 2)
+				for _, q := range []string{"SELECT currval('s')", "SELECT lastval()"} {
+					if tc.demanded {
+						enginetest.TransactionRows(t, a, q, tc.last)
+					} else {
+						func() {
+							op := enginetest.TransactionOperation(t, a)
+							defer op.Done()
+							_, err := e.Execute(op, enginetest.Statement(t, q), 0, nil)
+							enginetest.State(t, err, "55000")
+						}()
+					}
+				}
+				enginetest.TransactionRows(t, a, "SELECT nextval('s')", tc.next)
+			})
+		}
 	}
-	ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "s")
-	for i, prepared := range []bool{false, true} {
-		tx := enginetest.TransactionBegin(t, a)
-		q := "DELETE FROM t WHERE false AND nextval('s')>0"
-		if prepared {
-			ast, description := sequencePreparedDescription(t, e, a, q)
-			r, err := sequencePreparedExecute(e, a, ast, &description)
-			if err != nil || r.Count != 0 || r.Rows != nil {
-				t.Fatal(r, err)
-			}
-		} else {
-			deleteCount(t, a, q, 0)
-		}
-		ticket := a.Transactions.Ticket
-		lockState := e.Locks.Inspect(ticket)
-		entry := lockState.Resources[lock.Resource{ObjectRef: ref}]
-		held := entry != nil && entry.Holders[ticket].Mode == lock.RowExclusive
-		_, journaled := lockState.Journals[ticket][lock.Resource{ObjectRef: ref}]
-		if !held || !journaled {
-			t.Fatal("demanded per-row nextval lacks sequence RX", held, journaled)
-		}
-		want := int64(103 + i*3)
-		e.Mu.Lock()
-		generator := *e.Storage.Sequences[ref.Address]
-		e.Mu.Unlock()
-		if generator.Last != want || !generator.Called {
-			t.Fatal("per-row allocation count", generator, want)
-		}
-		enginetest.TransactionRows(t, a, "SELECT currval('s')", want)
-		enginetest.TransactionRows(t, a, "SELECT lastval()", want)
-		enginetest.TransactionEnd(t, a, tx, false)
-		enginetest.LockEmpty(t, e)
-		enginetest.TransactionRows(t, a, "SELECT id FROM t ORDER BY id", 1, 1, 2)
-		enginetest.TransactionRows(t, a, "SELECT currval('s')", want)
-	}
-	enginetest.TransactionRows(t, a, "SELECT nextval('s')", 107)
 }
 
 func deleteCount(t *testing.T, s *session.Session, query string, want int64) {

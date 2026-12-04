@@ -26,6 +26,9 @@ type Context struct {
 	EvalAdmission
 	castElement sqltype.Value
 	caseTest    sqltype.Value
+	// Scoped to coercion preflight of an ordinary logical right operand.
+	logicalArithmetic logicalArithmeticScope
+
 	// Selected only on the actual native adapter's invocation-local value copy.
 	declarationDemand      nativeDeclarationDemand
 	nativeBody             nativeBodyLineage

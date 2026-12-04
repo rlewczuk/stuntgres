@@ -192,6 +192,13 @@ func TestPreparedFoldOccurrenceProvenanceInputs(t *testing.T) {
 		if _, err := exec.FoldPlanningExpression(local, node); err != nil {
 			t.Fatal(err)
 		}
+		for i := range 16 {
+			sibling := node
+			sibling.Occurrence = uint32(i + 1)
+			if _, err := exec.FoldPlanningExpression(local, sibling); err != nil {
+				t.Fatal(err)
+			}
+		}
 		before := group.Entries[0]
 		changed, err := sqltype.Integer(usage.Type, 9)
 		if err != nil {
@@ -218,6 +225,19 @@ func TestPreparedFoldOccurrenceProvenanceInputs(t *testing.T) {
 			}
 			// Each case begins with the same accepted original input.
 			group.Entries[0] = before
+		}
+		// After pruning to a small group, appending must not reuse indices
+		// from the old layout. The surviving match must not copy the backing.
+		group.Entries = group.Entries[9:]
+		node.Child = original
+		if _, err := exec.FoldPlanningExpression(local, node); err != nil {
+			t.Fatal(err)
+		}
+		group.Private = false
+		node.Occurrence = 16
+		got, err := exec.FoldPlanningExpression(local, node)
+		if err != nil || got != before.Value || group.Private {
+			t.Fatal("pruning lost a retained occurrence", got, err)
 		}
 	})
 }

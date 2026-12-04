@@ -8,6 +8,50 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+type logicalArithmeticMode uint8
+
+const (
+	logicalArithmeticNeutral  logicalArithmeticMode = iota
+	logicalArithmeticEligible                       // The original lexical subtree has no barrier in this authority scope.
+	logicalArithmeticUnproven                       // Arithmetic remains eligible, but a new RHS must check its barrier.
+	logicalArithmeticExcluded
+)
+
+type logicalArithmeticScope struct {
+	mode    logicalArithmeticMode
+	blocked blockedLogicalRights
+}
+
+func (scope logicalArithmeticScope) withoutBarrierProof() logicalArithmeticScope {
+	if scope.mode == logicalArithmeticEligible {
+		scope.mode = logicalArithmeticUnproven
+	}
+	scope.blocked = nil
+	return scope
+}
+
+func (scope logicalArithmeticScope) forRight(c *Context, right expr.Expr, leftDecisive bool) logicalArithmeticScope {
+	if leftDecisive {
+		return logicalArithmeticScope{mode: logicalArithmeticExcluded}
+	}
+	if _, literal := right.(plan.LiteralExpr); literal || !expr.PropertiesMatch(right.Properties(), expr.ExactImmutable) {
+		scope.mode = logicalArithmeticNeutral
+		return scope
+	}
+	if scope.mode == logicalArithmeticEligible {
+		return scope
+	}
+	if scope.blocked.contains(right) {
+		scope.mode = logicalArithmeticNeutral
+		return scope
+	}
+	var blocked blockedLogicalRights
+	if blocked.scan(newPlanningBarrierCheck(c), right) {
+		return logicalArithmeticScope{blocked: blocked}
+	}
+	return logicalArithmeticScope{mode: logicalArithmeticEligible}
+}
+
 // A folded value retains conservative type/dependence metadata and the original
 // binding retains its lifetime manifest, but the value is not a callable node.
 func foldedExpressionInfo(node expr.Expr) expr.Info {
@@ -27,10 +71,14 @@ func PreflightCoercions(c *Context, expression expr.Expr) (expr.Expr, bool, erro
 // constant planning. Ordinary source, DELETE and supplied-value preflight
 // retain their existing traversal demand.
 func PreflightCoercionsWithPolicy(c *Context, expression expr.Expr, decisiveDefaults bool) (expr.Expr, bool, error) {
+	return preflightCoercionsWithTruth(c, expression, decisiveDefaults, nil)
+}
+
+func preflightCoercionsWithTruth(c *Context, expression expr.Expr, decisiveDefaults bool, truth *plan.Truth) (expr.Expr, bool, error) {
 	if err := BeginRoutineInitialization(c); err != nil {
 		return nil, false, err
 	}
-	node, changed, err := preflightCoercionNode(c, expression, decisiveDefaults)
+	node, changed, err := preflightCoercionNodeWithTruth(c, expression, decisiveDefaults, truth)
 	if err != nil {
 		return nil, false, err
 	}
@@ -49,6 +97,15 @@ func preflightStrictParameterNull(c *Context, node expr.Expr, decisiveDefaults b
 }
 
 func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bool) (expr.Expr, bool, error) {
+	return preflightCoercionNodeWithTruth(c, expression, decisiveDefaults, nil)
+}
+
+// A truth witness describes the original node if its evaluation succeeds.
+// Preflighted replacements never contribute to it.
+func preflightCoercionNodeWithTruth(c *Context, expression expr.Expr, decisiveDefaults bool, truth *plan.Truth) (expr.Expr, bool, error) {
+	if truth != nil {
+		*truth = plan.Unknown
+	}
 	if err := EvaluationContext(c); err != nil {
 		return nil, false, err
 	}
@@ -64,6 +121,7 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		if _, err := local.acceptedDefaultInvocation(call); err != nil {
 			return nil, false, err
 		}
+		local.logicalArithmetic = local.logicalArithmetic.withoutBarrierProof()
 		if _, _, err := preflightCoercionNode(&local, call.original, decisiveDefaults); err != nil {
 			return nil, false, err
 		}
@@ -80,6 +138,7 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		if err := SelectExpressionRecipe(&local, recipe); err != nil {
 			return nil, false, err
 		}
+		local.logicalArithmetic = local.logicalArithmetic.withoutBarrierProof()
 		c = &local
 		defer func() { parent.PreparedDomainChecks = c.PreparedDomainChecks }()
 	}
@@ -115,6 +174,15 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		}
 	}
 	switch e := expression.(type) {
+	case plan.LiteralExpr:
+		if truth != nil {
+			typ := e.Value.Type()
+			if typ != nil && typ.Concrete() && typ.ID() == sqltype.Bool {
+				if *truth, err = plan.TruthOf(e.Value); err != nil {
+					return nil, false, err
+				}
+			}
+		}
 	case plan.SubqueryExpr:
 		return preflightSubqueryExpr(c, e)
 	case plan.EarthCheckExpr:
@@ -213,7 +281,7 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 	case plan.DistinctExpr:
 		return preflightDistinctExpr(c, e, expression, decisiveDefaults)
 	case plan.LogicalExpr:
-		return preflightLogicalExpr(c, e, expression, decisiveDefaults)
+		return preflightLogicalExpr(c, e, expression, decisiveDefaults, truth)
 	case expr.Composite:
 		// Function nodes name their fold; installed-routine wrappers keep
 		// their cases above.
@@ -746,7 +814,8 @@ func preflightArithmeticExpr(
 		value, err := FoldPlanningExpression(c, e)
 		return preflightValue(c, e.Info, value, err)
 	}
-	if decisiveDefaults || c.PlanStaticOperators {
+	if decisiveDefaults || c.PlanStaticOperators ||
+		c.logicalArithmetic.mode == logicalArithmeticEligible || c.logicalArithmetic.mode == logicalArithmeticUnproven {
 		// Dependence belongs to the original analyzed recipe: an imported
 		// cast may now be a literal without making its parameter static.
 		p := expression.Properties()
@@ -856,8 +925,16 @@ func preflightLogicalExpr(
 	e plan.LogicalExpr,
 	expression expr.Expr,
 	decisiveDefaults bool,
+	truth *plan.Truth,
 ) (expr.Expr, bool, error) {
-	left, leftChanged, err := PreflightCoercionsWithPolicy(c, e.Left, decisiveDefaults)
+	planRight := e.Right != nil && !decisiveDefaults && !c.PlanStaticOperators &&
+		!c.SpecializeRuleParameters && c.logicalArithmetic.mode != logicalArithmeticExcluded
+	leftTruth, rightTruth := plan.Unknown, plan.Unknown
+	var leftWitness *plan.Truth
+	if planRight || truth != nil {
+		leftWitness = &leftTruth
+	}
+	left, leftChanged, err := preflightCoercionsWithTruth(c, e.Left, decisiveDefaults, leftWitness)
 	if err != nil {
 		return nil, false, err
 	}
@@ -873,10 +950,20 @@ func preflightLogicalExpr(
 			return preflightValue(c, e.Info, value, nil)
 		}
 	}
+	leftDecisive := logicalTruthDecides(e.Op, leftTruth)
 	var right expr.Expr
 	var rightChanged bool
 	if e.Right != nil {
-		right, rightChanged, err = PreflightCoercionsWithPolicy(c, e.Right, decisiveDefaults)
+		previous := c.logicalArithmetic
+		if planRight {
+			c.logicalArithmetic = previous.forRight(c, e.Right, leftDecisive)
+		}
+		var rightWitness *plan.Truth
+		if truth != nil && !leftDecisive {
+			rightWitness = &rightTruth
+		}
+		right, rightChanged, err = preflightCoercionsWithTruth(c, e.Right, decisiveDefaults, rightWitness)
+		c.logicalArithmetic = previous
 		if err != nil {
 			return nil, false, err
 		}
@@ -889,11 +976,38 @@ func preflightLogicalExpr(
 			return preflightValue(c, e.Info, value, err)
 		}
 	}
+	if truth != nil {
+		*truth = structuralLogicalTruth(e.Op, leftTruth, rightTruth)
+	}
 	if leftChanged || rightChanged {
 		e.Left, e.Right = left, right
 		return e, true, nil
 	}
 	return expression, false, nil
+}
+
+func logicalTruthDecides(op parser.LogicalOperator, truth plan.Truth) bool {
+	return op == parser.LogicalAnd && truth == plan.False || op == parser.LogicalOr && truth == plan.True
+}
+
+func structuralLogicalTruth(op parser.LogicalOperator, left, right plan.Truth) plan.Truth {
+	switch op {
+	case parser.LogicalAnd, parser.LogicalOr:
+		if logicalTruthDecides(op, left) {
+			return left
+		}
+		if logicalTruthDecides(op, right) || left == right {
+			return right
+		}
+	case parser.LogicalNot:
+		switch left {
+		case plan.False:
+			return plan.True
+		case plan.True:
+			return plan.False
+		}
+	}
+	return plan.Unknown
 }
 
 func preflightValue(c *Context, info expr.Info, value sqltype.Value, err error) (expr.Expr, bool, error) {

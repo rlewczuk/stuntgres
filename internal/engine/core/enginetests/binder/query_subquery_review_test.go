@@ -203,37 +203,41 @@ func TestQuerySubqueryLogicalDemandFrames(t *testing.T) {
 		sql        string
 		queryRight bool
 		want       bool
+		rows       int
 		state      string
 	}{
-		{"SELECT FALSE AND (SELECT k FROM a)=1", true, false, ""},
-		{"SELECT TRUE OR (SELECT k FROM a)=1", true, true, ""},
-		{"SELECT (SELECT TRUE FROM a) AND FALSE", false, false, "21000"},
-		{"SELECT FALSE AND CAST(l AS INTEGER)=1 FROM a", false, false, "22P02"},
-		{"SELECT TRUE OR CAST(l AS INTEGER)=1 FROM a", false, false, "22P02"},
+		{"SELECT FALSE AND (SELECT k FROM a)=1", true, false, 1, ""},
+		{"SELECT TRUE OR (SELECT k FROM a)=1", true, true, 1, ""},
+		{"SELECT (SELECT TRUE FROM a) AND FALSE", false, false, 0, "21000"},
+		{"SELECT FALSE AND CAST(l AS INTEGER)=1 FROM a", false, false, 4, ""},
+		{"SELECT TRUE OR CAST(l AS INTEGER)=1 FROM a", false, true, 4, ""},
+		{"SELECT TRUE AND CAST(l AS INTEGER)=1 FROM a", false, false, 0, "22P02"},
 	} {
 		t.Run(tc.sql, func(t *testing.T) {
 			_, query, source := queryJoinsFixture(t, tc.sql)
 			expression := query.Root.(*plan.ProjectNode).Expressions[0].(plan.LogicalExpr)
 			if expression.QueryRight != tc.queryRight {
-				t.Fatal("logical demand does not match allocated child frames", expression.QueryRight)
+				t.Fatal("logical right operand frame classification mismatch", expression.QueryRight)
 			}
 			rows, count, err := exec.Finalize(context.Background(), query.Root, source, nil)
 			if tc.state != "" {
 				var diagnostic *sqlstate.Error
 				if !errors.As(err, &diagnostic) || diagnostic.Code != tc.state {
-					t.Fatal("query-only demand rule changed an eager operand", err)
+					t.Fatalf("reached operand: got %v, want SQLSTATE %s", err, tc.state)
 				}
 				return
 			}
-			if err != nil || count != 1 {
-				t.Fatal(count, err)
+			if err != nil || count != tc.rows {
+				t.Fatalf("got %d rows, want %d: %v", count, tc.rows, err)
 			}
 			defer rows.Close()
 			scratch := make([]sqltype.Value, 1)
-			present, err := rows.Next(context.Background(), scratch)
-			actual, valueErr := scratch[0].Boolean()
-			if !present || err != nil || valueErr != nil || actual != tc.want {
-				t.Fatal(scratch, present, err, valueErr)
+			for i := range tc.rows {
+				present, err := rows.Next(context.Background(), scratch)
+				actual, valueErr := scratch[0].Boolean()
+				if !present || err != nil || valueErr != nil || scratch[0].Type() != expression.Usage.Type || actual != tc.want {
+					t.Fatalf("row %d: got %v (present %t, errors %v, %v), want BOOL %t", i, scratch[0], present, err, valueErr, tc.want)
+				}
 			}
 			if present, err := rows.Next(context.Background(), scratch); present || err != nil {
 				t.Fatal("logical unit did not end", present, err)

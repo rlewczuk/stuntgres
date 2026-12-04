@@ -413,6 +413,7 @@ func preflightAcceptedDefault(c *Context, root *acceptedDefaultRoot, decisive bo
 	}
 	defer func() { activation.active = false }()
 	local.defaultActivation = activation
+	local.logicalArithmetic = local.logicalArithmetic.withoutBarrierProof()
 	if _, _, err := PreflightCoercionsWithPolicy(&local, root.children[0], decisive); err != nil {
 		return nil, false, err
 	}

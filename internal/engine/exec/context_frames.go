@@ -426,6 +426,9 @@ type FoldCaptureCandidate struct {
 	Private bool
 	Sealed  bool
 	Fixed   bool // Accepted portal planning may borrow, never recompute a different generation.
+
+	// Operation-local; accepted definitions retain only entries and dependencies.
+	index foldEntryIndex
 }
 
 func (c *Context) EvalUpdateOutput(e plan.UpdateOutputExpr) (sqltype.Value, error) {
