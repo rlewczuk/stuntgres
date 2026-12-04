@@ -14,6 +14,9 @@ func TestCommonTypeCandidate(t *testing.T) {
 	}{
 		{1007, 'A', false}, {Bool, 'B', true}, {Int4, 'N', false},
 		{Oid, 'N', true}, {Regconfig, 'N', false}, {Regdictionary, 'N', false},
+		{Regproc, 'N', false}, {Regprocedure, 'N', false}, {Regoper, 'N', false},
+		{Regoperator, 'N', false}, {Regclass, 'N', false}, {Regcollation, 'N', false},
+		{Regtype, 'N', false}, {Regrole, 'N', false}, {Regnamespace, 'N', false},
 		{Text, 'S', true}, {VarChar, 'S', false}, {Name, 'S', false},
 		{Float8, 'N', true}, {Inet, 'I', true}, {Cidr, 'I', false},
 		{Timestamp, 'D', false}, {Timestamptz, 'D', false}, {Time, 'D', false},
@@ -31,6 +34,9 @@ func TestCommonTypeCandidate(t *testing.T) {
 		compatible          bool
 	}{
 		{Int4, Int8, Int8, true}, {Int8, Int4, Int8, true},
+		{Regclass, Int4, Regclass, true}, {Int4, Regclass, Regclass, true},
+		{Regprocedure, Int4, Regprocedure, true}, {Int4, Regprocedure, Regprocedure, true},
+		{Oid, Regclass, Oid, true}, {Regclass, Oid, Regclass, true},
 		{Numeric, Float8, Float8, true}, {Float8, Numeric, Float8, true},
 		{Cidr, Inet, Inet, true}, {Inet, Cidr, Inet, true},
 		{Text, VarChar, Text, true}, {VarChar, Text, VarChar, true},

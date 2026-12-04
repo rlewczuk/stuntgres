@@ -814,9 +814,21 @@ func (b *Binder) bindJoinReferenceFrom(n *parser.JoinReference, ordinal int) (pl
 				}
 			}
 			operands := []ComparisonOperand{{Node: le}, {Node: re}}
-			usage, err := CommonExpressionUsage(b.BindingCatalog(), operands, b.Type(sqltype.Text).Usage(), "JOIN/USING")
+			view := b.BindingCatalog()
+			usage, err := CommonExpressionUsage(view, operands, b.Type(sqltype.Text).Usage(), "JOIN/USING")
 			if err != nil {
 				return nil, QueryNamespace{}, err
+			}
+			// Equality can compare the keys at a different type. Both inputs
+			// must convert to the merged type even if only one is retained.
+			for _, operand := range operands {
+				source := operand.Node.ResultUsage()
+				if source.Type != usage.Type && catalog.CanCoerce(view, source, usage, sqltype.Implicit) != nil {
+					return nil, QueryNamespace{}, sqlstate.New("XX000", fmt.Sprintf(
+						"failed to find conversion function from %s to %s",
+						b.DiagnosticTypeName(source.Type), b.DiagnosticTypeName(usage.Type),
+					))
+				}
 			}
 			column := l
 			if n.Kind == parser.JoinRight || n.Kind == parser.JoinInner && l.Descriptor.Usage != usage && r.Descriptor.Usage == usage {

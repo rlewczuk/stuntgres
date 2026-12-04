@@ -77,6 +77,37 @@ func TestReferenceQueryJoinsRegression(t *testing.T) {
 	queryJoinsReferenceCases(t, p, steps)
 }
 
+func TestReferenceQueryJoinsOIDAliasMergedKey(t *testing.T) {
+	p := fixture.NewScenario(t)
+	for _, backend := range p.Backends() {
+		t.Run(backend.Name, func(t *testing.T) {
+			incompatible := fixture.ImplicitError(
+				"SELECT k FROM (VALUES (1::regclass)) AS l(k) LEFT JOIN (VALUES (1::regconfig)) AS r(k) USING (k)",
+				fixture.Diagnostic{Code: "XX000", Message: "failed to find conversion function from regconfig to regclass"})
+			incompatible.SelectRows = true
+			incompatible.ErrorStage = "execute"
+			t.Run("incompatible_direct", func(t *testing.T) {
+				fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, incompatible)
+			})
+			incompatible.ErrorStage = "prepare"
+			t.Run("incompatible_prepared", func(t *testing.T) {
+				fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Prepared(incompatible))
+			})
+
+			t.Run("compatible", func(t *testing.T) {
+				step := fixture.Select(`SELECT pg_typeof(k)::text AS kind, k::int AS value, r.k::int AS right_value
+FROM (VALUES (1::integer), (2::integer)) AS l(k)
+LEFT JOIN (VALUES (2::regclass)) AS r(k) USING (k)
+ORDER BY value`,
+					[]string{"kind", "value", "right_value"}, []string{"TEXT", "INT4", "INT4"},
+					[][]any{{"regclass", int64(1), nil}, {"regclass", int64(2), int64(2)}})
+				fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, step)
+				fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Prepared(step))
+			})
+		})
+	}
+}
+
 func queryJoinsReferenceCases(t *testing.T, p *fixture.Pair, steps []fixture.Step) {
 	t.Helper()
 	for _, backend := range p.Backends() {

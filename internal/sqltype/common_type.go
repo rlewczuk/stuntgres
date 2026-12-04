@@ -11,7 +11,9 @@ func CommonTypeCategory(t *Descriptor) byte {
 		return 'I'
 	case Bool:
 		return 'B'
-	case Oid, Int2, Int4, Int8, Numeric, Float4, Float8, Regconfig, Regdictionary:
+	case Oid, Int2, Int4, Int8, Numeric, Float4, Float8,
+		Regproc, Regprocedure, Regoper, Regoperator, Regclass, Regcollation,
+		Regtype, Regrole, Regnamespace, Regconfig, Regdictionary:
 		return 'N'
 	case Text, BPChar, VarChar, Name:
 		return 'S'
