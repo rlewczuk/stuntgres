@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -16,16 +15,14 @@ import (
 type OperatorInput struct {
 	types     TypeInput
 	path      []ids.ObjectAddress
-	groups    exec.OperatorGroups
 	qualified *[]ids.ObjectAddress
 	operands  *[]catalog.ExpressionDependency
 }
 
-// NewOperatorInput returns the regoper and regoperator resolver: operand
-// types resolve through types, operator names on path over the operator
-// groups of the types' catalog.
+// NewOperatorInput captures the operand type resolver and operator path.
+// Operator membership is consulted only when a name is requested.
 func NewOperatorInput(types TypeInput, path []ids.ObjectAddress) OperatorInput {
-	return OperatorInput{types: types, path: path, groups: CollectOperatorGroups(types.capture.Authority.View.Catalog)}
+	return OperatorInput{types: types, path: path}
 }
 
 func (r OperatorInput) OperatorParameter(slot int, empty bool) sqltype.OperatorResolver {
@@ -49,10 +46,13 @@ func (r OperatorInput) numeric(ctx context.Context, text string) (uint32, bool, 
 	n, err := v.OID()
 	return n, true, err
 }
-func (r OperatorInput) candidates(text string) ([]*catalog.Operator, error) {
+
+// lookup returns the first exact ordered signature, or the sole visible
+// signature when operands is nil. A second distinct signature is ambiguous.
+func (r OperatorInput) lookup(text string, operands *[2]ids.OID) (operator *catalog.Operator, ambiguous bool, err error) {
 	raw, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return nil, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
+		return nil, false, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	parts := raw.Parts
 	names := make([]string, len(parts))
@@ -61,33 +61,54 @@ func (r OperatorInput) candidates(text string) ([]*catalog.Operator, error) {
 	}
 	spelling := strings.Join(names, ".")
 	if len(parts) > 3 {
-		return nil, sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling)
+		return nil, false, sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling)
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.types.capture.Database {
-			return nil, sqlstate.New("0A000", "cross-database references are not implemented: "+spelling)
+			return nil, false, sqlstate.New("0A000", "cross-database references are not implemented: "+spelling)
 		}
 		parts = parts[1:]
 	}
+	a := r.types.capture.Authority
+	view := a.View.Catalog
 	path := r.path
 	if len(parts) == 2 {
-		a := r.types.capture.Authority
-		ns := a.View.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: parts[0].Text})
+		ns := view.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: parts[0].Text})
 		if parts[0].Text == "pg_temp" {
 			ns = r.types.capture.Temporary
 		}
 		if ns == (ids.ObjectAddress{}) {
-			return nil, nil
+			return nil, false, nil
 		}
 		if err := a.View.CanUse(a.Environment, a.View.Ref(ns)); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if r.qualified != nil && !slices.Contains(*r.qualified, ns) {
 			*r.qualified = append(*r.qualified, ns)
 		}
 		path = []ids.ObjectAddress{ns}
 	}
-	return VisibleOperators(r.groups, path, parts[len(parts)-1].Text), nil
+	buckets := view.State().OperatorNames().Buckets
+	key := catalog.OperatorNameKey{Name: parts[len(parts)-1].Text}
+	var first *catalog.Operator
+	for _, ns := range path {
+		key.Namespace = ns
+		for _, address := range buckets[key] {
+			d := view.MustOperator(address)
+			if operands != nil {
+				if d.Left == operands[0] && d.Right == operands[1] {
+					return d, false, nil
+				}
+				continue
+			}
+			if first == nil {
+				first = d
+			} else if d.Left != first.Left || d.Right != first.Right {
+				return nil, true, nil
+			}
+		}
+	}
+	return first, false, nil
 }
 func (r OperatorInput) ResolveRegoper(ctx context.Context, text string) (uint32, error) {
 	if err := ctx.Err(); err != nil {
@@ -96,17 +117,17 @@ func (r OperatorInput) ResolveRegoper(ctx context.Context, text string) (uint32,
 	if n, ok, err := r.numeric(ctx, text); ok {
 		return n, err
 	}
-	candidates, err := r.candidates(text)
+	operator, ambiguous, err := r.lookup(text, nil)
 	if err != nil {
 		return 0, err
 	}
-	if len(candidates) == 0 {
-		return 0, sqlstate.SoftInputError(sqlstate.New("42883", "operator does not exist: "+text))
-	}
-	if len(candidates) > 1 {
+	if ambiguous {
 		return 0, sqlstate.SoftInputError(sqlstate.New("42725", "more than one operator named "+text))
 	}
-	return uint32(candidates[0].Address().ObjectID), nil
+	if operator == nil {
+		return 0, sqlstate.SoftInputError(sqlstate.New("42883", "operator does not exist: "+text))
+	}
+	return uint32(operator.Address().ObjectID), nil
 }
 func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uint32, error) {
 	if err := ctx.Err(); err != nil {
@@ -167,14 +188,12 @@ func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uin
 		}
 		return 0, sqlstate.SoftInputError(d)
 	}
-	candidates, err := r.candidates(name)
+	operator, _, err := r.lookup(name, &oids)
 	if err != nil {
 		return 0, err
 	}
-	for _, d := range candidates {
-		if d.Left == oids[0] && d.Right == oids[1] {
-			return uint32(d.Address().ObjectID), nil
-		}
+	if operator != nil {
+		return uint32(operator.Address().ObjectID), nil
 	}
 	return 0, sqlstate.SoftInputError(sqlstate.New("42883", "operator does not exist: "+text))
 }
