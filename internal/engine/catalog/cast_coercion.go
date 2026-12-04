@@ -9,20 +9,20 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// SelectCoercion is effect-free. A declared pair that disallows the context
-// blocks generic fallback. There is deliberately no transitive graph search.
-func SelectCoercion(view Read, source, target sqltype.Usage, mode sqltype.CoercionContext) (*Cast, error) {
+// LookupCoercion returns the declaration even if its context is ineligible.
+// Validation errors are separate from context refusal and from an absent row.
+func LookupCoercion(view Read, source, target sqltype.Usage, mode sqltype.CoercionContext) (declared *Cast, eligible bool, err error) {
 	if source.Type == nil || target.Type == nil {
-		return nil, fmt.Errorf("invalid coercion usage")
+		return nil, false, fmt.Errorf("invalid coercion usage")
 	}
 	if source.Type.IsDomain() || target.Type.IsDomain() || source == target {
-		return nil, nil
+		return nil, false, nil
 	}
 	if source.Type.IsISN() && target.Type.IsISN() {
 		from, fromOK := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.Type.ID())})
 		to, toOK := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(target.Type.ID())})
 		if !fromOK || !toOK || from.SQLType != source.Type || to.SQLType != target.Type || view.catalogOwner == nil {
-			return nil, fmt.Errorf("stuntgres: foreign ISN conversion endpoints")
+			return nil, false, fmt.Errorf("stuntgres: foreign ISN conversion endpoints")
 		}
 		// The registered provider owns released endpoint roles. Current e-links
 		// and the lifetime of the original extension header are not capability.
@@ -30,23 +30,24 @@ func SelectCoercion(view Read, source, target sqltype.Usage, mode sqltype.Coerci
 			ValidateISNConversion(Read, *Type, *Type) error
 		})
 		if !ok {
-			return nil, fmt.Errorf("stuntgres: missing ISN conversion provider")
+			return nil, false, fmt.Errorf("stuntgres: missing ISN conversion provider")
 		}
 		if err := provider.ValidateISNConversion(view, from, to); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	if d, ok := view.Cast(source.Type.ID(), target.Type.ID()); ok {
-		if d.Context == "i" || d.Context == "a" && mode != sqltype.Implicit || mode == sqltype.Explicit {
-			return d, nil
-		}
-		code := "42804"
-		if mode == sqltype.Explicit {
-			code = "42846"
-		}
-		return nil, sqlstate.New(code, fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
+	d, ok := view.Cast(source.Type.ID(), target.Type.ID())
+	return d, ok && (d.Context == "i" || d.Context == "a" && mode != sqltype.Implicit || mode == sqltype.Explicit), nil
+}
+
+// SelectCoercion is effect-free. A declared pair that disallows the context
+// blocks generic fallback. There is deliberately no transitive graph search.
+func SelectCoercion(view Read, source, target sqltype.Usage, mode sqltype.CoercionContext) (*Cast, error) {
+	d, eligible, err := LookupCoercion(view, source, target, mode)
+	if err != nil || d == nil || eligible {
+		return d, err
 	}
-	return nil, nil
+	return nil, sqlstate.New("42804", fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
 }
 
 func CanCoerce(view Read, source, target sqltype.Usage, mode sqltype.CoercionContext) error {

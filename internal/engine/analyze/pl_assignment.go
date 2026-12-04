@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"fmt"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
@@ -40,14 +42,11 @@ func (b *Binder) plAssignment(node expr.Expr, target sqltype.Usage) (expr.Expr, 
 		// cast for the synthesized base NULL, even for target typmod sizing.
 		base := target.BaseUsage()
 		node = plan.PLLocalExpr{Info: b.Info(base, parser.Position{}, expr.Properties{}), Value: sqltype.Null(base.Type)}
-	} else if selected, handled, err := b.declaredCoercion(node, target, sqltype.Assignment, parser.Position{}, nil); handled {
+	} else if selected, handled, err := b.declaredCoercionFor(node, target, sqltype.Assignment, parser.Position{}, nil, true); handled {
 		return selected, true, err
 	}
-	conversion, err := sqltype.PlanCoercion(node.ResultUsage(), target, sqltype.Assignment)
-	if err != nil {
-		if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" {
-			return nil, false, nil
-		}
+	conversion, selected, err := planPLAssignmentCoercion(node.ResultUsage(), target)
+	if !selected {
 		return nil, false, err
 	}
 	return plan.CoercionExpr{
@@ -56,6 +55,54 @@ func (b *Binder) plAssignment(node expr.Expr, target sqltype.Usage) (expr.Expr, 
 		Plan:  conversion,
 		Mode:  sqltype.Assignment,
 	}, true, nil
+}
+
+// Only the pure planner's incompatible-path result denotes absence. Errors
+// from catalog lookup, cast binding or executing a plan are not misses.
+func planPLAssignmentCoercion(source, target sqltype.Usage) (sqltype.CoercionPlan, bool, error) {
+	conversion, err := sqltype.PlanCoercion(source, target, sqltype.Assignment)
+	if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" {
+		return conversion, false, nil
+	}
+	return conversion, err == nil, err
+}
+
+func (b *Binder) plArrayCoercion(view catalog.Read, child expr.Expr, target, from, to sqltype.Usage, pos parser.Position) (expr.Expr, bool, error) {
+	const mode = sqltype.Assignment
+	if !from.Valid() || !to.Valid() {
+		return nil, true, fmt.Errorf("invalid coercion usage")
+	}
+	baseFrom, baseTo := from.BaseUsage(), to.BaseUsage()
+	declared, eligible, err := catalog.LookupCoercion(view, baseFrom, baseTo, mode)
+	b.observeCoercion(view, baseFrom, baseTo, declared, err)
+	if err != nil {
+		return nil, true, err
+	}
+	if declared == nil {
+		// If generic coercion is viable, retain the ordinary array plan.
+		// An ineligible declaration skips this probe and permits PL I/O.
+		if _, viable, err := planPLAssignmentCoercion(from, to); viable || err != nil {
+			return nil, err != nil, err
+		}
+	}
+
+	leaf := plan.ArrayCastElementExpr{Info: b.Info(from, pos, expr.Properties{})}
+	var element expr.Expr
+	var context string
+	if eligible {
+		element, err = b.CoerceSelected(leaf, to, mode, pos, nil)
+		context = declared.Context
+	} else {
+		if err := b.CaptureTypeDiagnosticInput(to.Type); err != nil {
+			return nil, true, err
+		}
+		element, err = b.plIOCoercion(leaf, to)
+	}
+	if err != nil {
+		return nil, true, err
+	}
+	info := b.Info(target, pos, expr.MergeProperties(child.Properties(), element.Properties()))
+	return plan.ArrayCastExpr{Info: info, Child: child, Element: element, Mode: mode, Context: context}, true, nil
 }
 
 // PLAssignmentExpression retains the bound child's dependence and coercion
@@ -75,22 +122,24 @@ func (b *Binder) plAssignmentConversion(child expr.Expr, target sqltype.Usage) (
 		return nil, err
 	}
 	if !selected {
-		base := target.BaseUsage()
-		info, err := b.coercionInfo(b.Info(base, child.SourcePosition(), child.Properties()), child)
-		if err != nil {
-			return nil, err
-		}
-		conversion, err := plan.NewDatumCast(info, child, "i", sqltype.Assignment)
-		if err != nil {
-			return nil, err
-		}
-		node = plan.PLIOCoercionExpr{DatumCastExpr: conversion}
-		if base != target {
-			node, err = b.CoerceSelected(node, target, sqltype.Assignment, child.SourcePosition(), nil)
-			if err != nil {
-				return nil, err
-			}
-		}
+		return b.plIOCoercion(child, target)
+	}
+	return node, nil
+}
+
+func (b *Binder) plIOCoercion(child expr.Expr, target sqltype.Usage) (expr.Expr, error) {
+	base := target.BaseUsage()
+	info, err := b.coercionInfo(b.Info(base, child.SourcePosition(), child.Properties()), child)
+	if err != nil {
+		return nil, err
+	}
+	conversion, err := plan.NewDatumCast(info, child, "i", sqltype.Assignment)
+	if err != nil {
+		return nil, err
+	}
+	node := plan.PLIOCoercionExpr{DatumCastExpr: conversion}
+	if base != target {
+		return b.CoerceSelected(node, target, sqltype.Assignment, child.SourcePosition(), nil)
 	}
 	return node, nil
 }

@@ -13,23 +13,26 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Capture only consulted scalar pairs, including absence. Domain declarations
-// are ignored by selection; their underlying pair owns reanalysis authority.
 func (b *Binder) selectCoercion(source, target sqltype.Usage, mode sqltype.CoercionContext) (*catalog.Cast, error) {
 	view := b.BindingCatalog()
 	selected, err := catalog.SelectCoercion(view, source, target, mode)
+	b.observeCoercion(view, source, target, selected, err)
+	return selected, err
+}
+
+// Capture only consulted pairs, including absence. Domain declarations are
+// ignored by selection; their underlying pair owns reanalysis authority.
+func (b *Binder) observeCoercion(view catalog.Read, source, target sqltype.Usage, observed *catalog.Cast, err error) {
 	if source != target && !source.Type.IsDomain() && !target.Type.IsDomain() && !b.Params.NoParameters && !b.Consumer.frozenDefinition {
 		if b.Prepared.Casts == nil {
 			b.Prepared.Casts = make(map[catalog.CastPair]*catalog.Cast)
 		}
 		pair := catalog.CastPair{Source: source.Type.ID(), Target: target.Type.ID()}
-		observed := selected
 		if err != nil {
 			observed, _ = view.Cast(pair.Source, pair.Target)
 		}
 		b.Prepared.Casts[pair] = observed
 	}
-	return selected, err
 }
 
 // declaredCoercion constructs only the winning declaration. No routine is bound,
@@ -40,6 +43,17 @@ func (b *Binder) declaredCoercion(
 	mode sqltype.CoercionContext,
 	pos parser.Position,
 	raw parser.Expr,
+) (expr.Expr, bool, error) {
+	return b.declaredCoercionFor(child, target, mode, pos, raw, false)
+}
+
+func (b *Binder) declaredCoercionFor(
+	child expr.Expr,
+	target sqltype.Usage,
+	mode sqltype.CoercionContext,
+	pos parser.Position,
+	raw parser.Expr,
+	plArrayIO bool,
 ) (expr.Expr, bool, error) {
 	// Exact identity never selects a declared edge, even if a same-type
 	// typmod cast exists. It needs neither a catalog read nor an absence stamp.
@@ -75,6 +89,12 @@ func (b *Binder) declaredCoercion(
 			from, to := source.Type.Element().Usage(), target.Type.Element().Usage()
 			from.Typmod, to.Typmod = source.Typmod, target.Typmod
 			from.Collation, to.Collation = source.Collation, target.Collation
+			// Leave catalog vectors and dependent array-to-array conversions
+			// through domains on the ordinary path.
+			if plArrayIO && !target.Type.IsCatalogVector() &&
+				!(from.Type.BaseType().IsArray() && to.Type.BaseType().IsArray()) {
+				return b.plArrayCoercion(view, child, target, from, to, pos)
+			}
 			if err := catalog.CanCoerce(view, from, to, mode); err != nil {
 				if mode == sqltype.Explicit {
 					return nil, true, expr.ErrorAt(
