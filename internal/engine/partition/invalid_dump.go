@@ -449,7 +449,7 @@ func emptyInvalidScratchNames(view catalog.Read, table *catalog.Relation, scratc
 
 // CompleteEmptyInvalidDumpEvents places empty scratch windows in the complete
 // canonical graph. Nonempty, fresh and no-ordinary recipes keep their old path.
-func CompleteEmptyInvalidDumpEvents(ctx context.Context, view catalog.Read, graph dump.Graph, priorities map[ids.OID]ids.OID, indexIndices map[ids.OID]int, replay map[ids.OID]InvalidReplay) error {
+func CompleteEmptyInvalidDumpEvents(ctx context.Context, view catalog.Read, graph dump.Graph, priorities map[ids.OID]ids.OID, lateRows []ids.OID, indexIndices map[ids.OID]int, replay map[ids.OID]InvalidReplay) error {
 	pending := false
 	for _, item := range replay {
 		if item.empty != nil {
@@ -460,7 +460,7 @@ func CompleteEmptyInvalidDumpEvents(ctx context.Context, view catalog.Read, grap
 	if !pending {
 		return nil
 	}
-	canonical, err := dump.Order(ctx, graph, priorities)
+	canonical, err := dump.OrderWithLateRows(ctx, graph, priorities, lateRows)
 	if err != nil {
 		return err
 	}

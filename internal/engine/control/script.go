@@ -546,10 +546,11 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 		return nil, err
 	}
 	routine.NormalizeOperatorDumpPredecessors(s.Catalog, s.Graph)
-	if err := partition.CompleteEmptyInvalidDumpEvents(ctx, s.OriginalCatalog, s.Graph, priorities, s.IndexIndices, s.events.invalidReplay); err != nil {
+	lateRows := partition.ForeignKeyReplayRows(s.OriginalCatalog, s.Tables)
+	if err := partition.CompleteEmptyInvalidDumpEvents(ctx, s.OriginalCatalog, s.Graph, priorities, lateRows, s.IndexIndices, s.events.invalidReplay); err != nil {
 		return nil, err
 	}
-	if s.events.order, err = dump.Order(ctx, s.Graph, priorities); err != nil {
+	if s.events.order, err = dump.OrderWithLateRows(ctx, s.Graph, priorities, lateRows); err != nil {
 		return nil, err
 	}
 	return viewOrder, nil

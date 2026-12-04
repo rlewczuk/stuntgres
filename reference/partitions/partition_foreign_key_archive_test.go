@@ -12,7 +12,59 @@ import (
 
 func TestReferenceListPartitionForeignKeyArchive(t *testing.T) {
 	t.Run("late_index_attachment", partitionForeignKeyLateIndexArchive)
+	t.Run("independent_roots", partitionForeignKeyIndependentArchive)
 	t.Run("support_and_revoked_references", partitionForeignKeySupportArchive)
+}
+
+func partitionForeignKeyIndependentArchive(t *testing.T) {
+	p := fixture.NewScenario(t)
+	for _, b := range p.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
+			for _, q := range []string{
+				"CREATE TABLE fk_order_p(b text,id int, PRIMARY KEY(b,id)) PARTITION BY LIST(b)",
+				"CREATE TABLE fk_order_q(b text,id int, PRIMARY KEY(b,id)) PARTITION BY LIST(b)",
+				"CREATE TABLE fk_order_c(b text,id int, FOREIGN KEY(b,id) REFERENCES fk_order_p(b,id) ON DELETE CASCADE) PARTITION BY LIST(b)",
+				"CREATE TABLE fk_order_d(b text,id int, FOREIGN KEY(b,id) REFERENCES fk_order_q(b,id) ON DELETE CASCADE) PARTITION BY LIST(b)",
+				"CREATE TABLE fk_order_q_leaf PARTITION OF fk_order_q DEFAULT",
+				"CREATE TABLE fk_order_c_leaf PARTITION OF fk_order_c DEFAULT",
+				"CREATE TABLE fk_order_d_leaf PARTITION OF fk_order_d DEFAULT",
+				"CREATE TABLE fk_order_p_leaf PARTITION OF fk_order_p DEFAULT",
+			} {
+				run(fixture.Exec(q, 0))
+			}
+			run(fixture.Exec("INSERT INTO fk_order_q VALUES ('q',2)", 1))
+			run(fixture.Exec("INSERT INTO fk_order_p VALUES ('p',1)", 1))
+			run(fixture.Exec("INSERT INTO fk_order_c VALUES ('p',1)", 1))
+			run(fixture.Exec("INSERT INTO fk_order_d VALUES ('q',2)", 1))
+			rows := fixture.Select(`SELECT b,id FROM fk_order_c_leaf
+UNION ALL SELECT b,id FROM fk_order_d_leaf ORDER BY b`,
+				[]string{"b", "id"}, []string{"TEXT", "INT4"}, [][]any{{"p", int64(1)}, {"q", int64(2)}})
+			run(rows)
+			if b.PG {
+				return
+			}
+			archive := fixture.CheckDump(t, p)
+			if p.Postgres != nil {
+				tx, err := p.Postgres.BeginTx(p.Ctx, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer tx.Rollback()
+				if _, err := tx.ExecContext(p.Ctx, string(archive)); err != nil {
+					t.Fatal("stock PostgreSQL partition FK replay:", err)
+				}
+				fixture.RunStep(t, p.Ctx, tx, p.PostgresRecord, rows)
+			}
+			if err := stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(archive)); err != nil {
+				t.Fatal(err)
+			}
+			run(rows)
+			if redump := fixture.CheckDump(t, p); !bytes.Equal(archive, redump) {
+				t.Fatal("replaying independent partition foreign keys changed the archive")
+			}
+		})
+	}
 }
 
 func partitionForeignKeyLateIndexArchive(t *testing.T) {
@@ -56,6 +108,9 @@ func partitionForeignKeyLateIndexArchive(t *testing.T) {
 				t.Fatal(err)
 			}
 			run(rows)
+			if redump := fixture.CheckDump(t, p); !bytes.Equal(archive, redump) {
+				t.Fatal("replaying the late partition FK chain changed the archive")
+			}
 			var incomplete strings.Builder
 			for line := range strings.SplitAfterSeq(string(archive), "\n") {
 				if comment, ok := strings.CutPrefix(line, "--"); ok {

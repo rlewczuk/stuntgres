@@ -145,8 +145,8 @@ func bindForeignKeyJob(view catalog.Read, job *ForeignKeyJob) (err error) {
 	return nil
 }
 
-// A cascade query can prune a simple LIST key only when its FK equality
-// belongs to the partition operator family and uses its collation.
+// Prune a simple LIST key only when FK equality shares its operator family
+// and collation and can match at most one class of partition-key values.
 // Otherwise the same logical query visits all admitted referencing leaves.
 func partitionCascadeTargets(h FinishHost, view catalog.Read, job *ForeignKeyJob, event ForeignKeyActionTransition) ([]ForeignKeyJob, error) {
 	leaves := job.partition.leaves
@@ -166,6 +166,15 @@ func partitionCascadeTargets(h FinishHost, view catalog.Read, job *ForeignKeyJob
 		parent := index.KeyCollation(job.Parent.Columns[comparison.Parent].Usage, backing)
 		if parent.Collation != key.Usage.Collation || backing.Class.FamilyOID() != key.Class.FamilyOID() {
 			break
+		}
+		if parent.Type != key.Usage.Type || backing.Class.InputOID() != key.Class.InputOID() {
+			// Mixed-width integers compare exactly without collapsing
+			// distinct bounds. Other cross-type comparisons need not:
+			// timestamp bounds can coincide after a DST conversion.
+			if !partitionCascadeIntegerInput(parent.Type.ID(), backing.Class) ||
+				!partitionCascadeIntegerInput(key.Usage.Type.ID(), key.Class) {
+				break
+			}
 		}
 		ctx := h.Context()
 		value := event.Old.Values[comparison.Parent]
@@ -198,6 +207,14 @@ func partitionCascadeTargets(h FinishHost, view catalog.Read, job *ForeignKeyJob
 		return nil, ids.ErrCatalogReplaced
 	}
 	return leaves, nil
+}
+
+func partitionCascadeIntegerInput(typ sqltype.ID, class sqltype.IndexClass) bool {
+	switch typ {
+	case sqltype.Int2, sqltype.Int4, sqltype.Int8:
+		return class.InputOID() == uint32(typ)
+	}
+	return false
 }
 
 func checkPartitionForeignKeyParent(h FinishHost, auth Authority, job *ForeignKeyJob, parentRef ids.ObjectRef, event ForeignKeyActionTransition) error {

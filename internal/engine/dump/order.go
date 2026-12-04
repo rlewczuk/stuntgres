@@ -13,11 +13,17 @@ import (
 type ready struct {
 	ids        []Event
 	priorities map[ids.OID]ids.OID
+	rowRanks   map[ids.OID]int
 }
 
 func (h ready) Len() int { return len(h.ids) }
 func (h ready) Less(i, j int) bool {
 	left, right := h.ids[i], h.ids[j]
+	if h.rowRanks != nil {
+		if a, b := h.rowRank(left), h.rowRank(right); a != b {
+			return a == 0 || b != 0 && a < b
+		}
+	}
 	a, b := left.OID, right.OID
 	if priority := h.priorities[a]; priority != 0 {
 		a = priority
@@ -36,6 +42,14 @@ func (h ready) Less(i, j int) bool {
 	}
 	return left.Step < right.Step
 }
+
+func (h ready) rowRank(event Event) int {
+	if event.Phase == Rows {
+		return h.rowRanks[event.OID]
+	}
+	return 0
+}
+
 func (h ready) Swap(i, j int)   { h.ids[i], h.ids[j] = h.ids[j], h.ids[i] }
 func (h *ready) Push(value any) { h.ids = append(h.ids, value.(Event)) }
 func (h *ready) Pop() any {
@@ -50,9 +64,24 @@ func (h *ready) Pop() any {
 // captured), then the lower OID, then the earlier phase. Cyclic replacement
 // graphs, including self edges, fail.
 func Order(ctx context.Context, predecessors Graph, priorities map[ids.OID]ids.OID) ([]Event, error) {
+	return OrderWithLateRows(ctx, predecessors, priorities, nil)
+}
+
+// OrderWithLateRows drains ordinary ready work before choosing among the
+// specified late row events. Those rows already depend on their declarations;
+// use the order in which the declarations actually replay, not source OIDs.
+// The ready queue never overrules real prerequisites, including provider rows.
+func OrderWithLateRows(ctx context.Context, predecessors Graph, priorities map[ids.OID]ids.OID, lateRows []ids.OID) ([]Event, error) {
+	var rowRanks map[ids.OID]int
+	if len(lateRows) != 0 {
+		rowRanks = make(map[ids.OID]int, len(lateRows))
+		for _, oid := range lateRows {
+			rowRanks[oid] = 0
+		}
+	}
 	indegree := make(map[Event]int, len(predecessors))
 	dependents := make(map[Event][]Event, len(predecessors))
-	queue := ready{ids: make([]Event, 0, len(predecessors)), priorities: priorities}
+	queue := ready{ids: make([]Event, 0, len(predecessors)), priorities: priorities, rowRanks: rowRanks}
 	for oid, sources := range predecessors {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -76,6 +105,11 @@ func Order(ctx context.Context, predecessors Graph, priorities map[ids.OID]ids.O
 		}
 		oid := heap.Pop(&queue).(Event)
 		order = append(order, oid)
+		if oid.Phase == Declaration {
+			if _, late := rowRanks[oid.OID]; late {
+				rowRanks[oid.OID] = len(order)
+			}
+		}
 		for _, dependent := range dependents[oid] {
 			indegree[dependent]--
 			if indegree[dependent] == 0 {

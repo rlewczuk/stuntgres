@@ -161,7 +161,6 @@ type tableReplay struct {
 	rows, checks, defaults                   []dump.Event
 	lateRows, lateChecks, lateDefaults       bool
 	rowAfterMembership, checkAfterMembership bool
-	partitionFKRows                          bool
 	deferred                                 bool // the table has deferred defaults and the Dump defers them
 }
 
@@ -598,6 +597,29 @@ func localNameEdges(graph dump.Graph, indexes []*catalog.Relation, renameOrder [
 	}
 }
 
+// ForeignKeyReplayRows returns the late row events whose providers' physical
+// rows and memberships must be available before replaying a check-side leaf.
+func ForeignKeyReplayRows(view catalog.Read, tables []table.DumpRelation) []ids.OID {
+	var rows []ids.OID
+	for i := range tables {
+		d := tables[i].Descriptor
+		for _, key := range d.Constraints.ForeignKeys {
+			if len(partitionForeignKeyRowProviders(view, key)) != 0 {
+				rows = append(rows, d.Address().ObjectID)
+				break
+			}
+		}
+	}
+	return rows
+}
+
+func partitionForeignKeyRowProviders(view catalog.Read, key catalog.ForeignKeyConstraint) []ids.ObjectAddress {
+	if key.ParentOID == 0 || key.TriggerOIDs[2] == 0 {
+		return nil
+	}
+	return view.MustRelation(key.Target).Partition.Children
+}
+
 // collectReplaySources returns, per table OID, the name-ready events the
 // table's rows, NOT VALID checks and deferred defaults need, and whether each
 // must wait for the table's membership.
@@ -685,14 +707,10 @@ func collectReplaySources(
 			}
 		}
 		for _, key := range t.Descriptor.Constraints.ForeignKeys {
-			if key.ParentOID == 0 || key.TriggerOIDs[2] == 0 {
-				continue
-			}
 			// A referenced leaf can have been created after the referencing
 			// leaf. Keep these row events out of the early declaration-order
 			// chain, then depend on the physical provider rows and membership.
-			parent := view.MustRelation(key.Target)
-			for _, address := range parent.Partition.Children {
+			for _, address := range partitionForeignKeyRowProviders(view, key) {
 				event := dump.Event{OID: address.ObjectID, Phase: dump.Rows}
 				if !slices.Contains(sources, event) {
 					sources = append(sources, event)
@@ -702,7 +720,6 @@ func collectReplaySources(
 					sources = append(sources, membership)
 				}
 				late = true
-				src.partitionFKRows = true
 			}
 		}
 		src.rows, src.lateRows = sources, late
@@ -802,7 +819,6 @@ func completionEdges(
 	names replayNames,
 ) {
 	view := names.view
-	var precedingFKRows map[ids.ObjectAddress]dump.Event
 	for _, declaration := range declarations {
 		oid := declaration.OID
 		src, ok := sources[oid]
@@ -815,18 +831,6 @@ func completionEdges(
 			graph[event] = append([]dump.Event{invalidTail, declaration}, src.rows...)
 			if src.rowAfterMembership {
 				graph.Add(event, membershipEvent(view, t.Descriptor))
-			}
-			if src.partitionFKRows {
-				// Keep siblings in canonical declaration order rather than
-				// letting their runtime allocation order change a redump.
-				root := t.Descriptor.Membership.Parent
-				if prior, ok := precedingFKRows[root]; ok {
-					graph.Add(event, prior)
-				}
-				if precedingFKRows == nil {
-					precedingFKRows = make(map[ids.ObjectAddress]dump.Event)
-				}
-				precedingFKRows[root] = event
 			}
 		}
 		if t.HasInvalidConstraints() && src.lateChecks {

@@ -116,44 +116,123 @@ func TestReferenceListPartitionForeignKeyTriggerModeWait(t *testing.T) {
 			} {
 				fixture.LockExec(t, p.Ctx, holder, q, 0)
 			}
-			modes := func(mode string) fixture.Step {
-				return fixture.Select(`SELECT tgtype,tgenabled
-FROM pg_trigger WHERE tgrelid='fk_mode_wait_c_default'::regclass ORDER BY tgtype`,
-					[]string{"tgtype", "tgenabled"}, []string{"INT2", "CHAR"}, [][]any{{int64(5), mode}, {int64(17), mode}})
+			for _, tc := range []struct {
+				parent, leaf     string
+				firstTriggerType int64
+			}{
+				{"fk_mode_wait_c", "fk_mode_wait_c_default", 5},
+				{"fk_mode_wait_p", "fk_mode_wait_p_default", 9},
+			} {
+				t.Run(tc.parent, func(t *testing.T) {
+					modes := func(mode string) fixture.Step {
+						return fixture.Select(`SELECT tgtype,tgenabled
+FROM pg_trigger WHERE tgrelid=$1::regclass ORDER BY tgtype`,
+							[]string{"tgtype", "tgenabled"}, []string{"INT2", "CHAR"},
+							[][]any{{tc.firstTriggerType, mode}, {int64(17), mode}}, tc.leaf)
+					}
+					var holderPID, waiterPID int
+					var oid int64
+					if b.PG {
+						holderPID = fixture.LockPID(t, p.Ctx, holder)
+						waiterPID = fixture.LockPID(t, p.Ctx, waiter)
+						oid = fixture.LockOID(t, p.Ctx, tc.leaf)
+					}
+					tx, err := holder.BeginTx(p.Ctx, nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer tx.Rollback()
+					fixture.LockExec(t, p.Ctx, tx, "ALTER TABLE ONLY "+tc.leaf+" DISABLE TRIGGER ALL", 0)
+					finished := make(chan struct{})
+					join := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome {
+						defer close(finished)
+						return fixture.RowExecute(ctx, waiter, "ALTER TABLE "+tc.parent+" ENABLE TRIGGER ALL", false)
+					})
+					fixture.RunStep(t, p.Ctx, tx, b.Recorder, modes("D"))
+					// The committed modes still read as origin-enabled. The ALTER must
+					// nevertheless queue on the leaf and use the modes after the grant.
+					fixture.RelationLockPending(t, p, b, waiterPID, holderPID, oid, "ShareRowExclusiveLock", finished)
+					if err := tx.Commit(); err != nil {
+						t.Fatal(err)
+					}
+					out := join()
+					if out.Err != nil {
+						t.Fatal(out.Err)
+					}
+					fixture.LockAffected(t, out.Result, 0)
+					fixture.RunStep(t, p.Ctx, waiter, b.Recorder, modes("O"))
+				})
 			}
-			var holderPID, waiterPID int
-			var oid int64
-			if b.PG {
-				holderPID = fixture.LockPID(t, p.Ctx, holder)
-				waiterPID = fixture.LockPID(t, p.Ctx, waiter)
-				oid = fixture.LockOID(t, p.Ctx, "fk_mode_wait_c_default")
+			fixture.RunStep(t, p.Ctx, waiter, b.Recorder, fixture.ImplicitError("INSERT INTO fk_mode_wait_c VALUES (3,1)",
+				fixture.ForeignKeyChild("fk_mode_wait_c_default", "fk_mode_wait", `Key (bucket, pid)=(3, 1) is not present in table "fk_mode_wait_p".`)))
+		})
+	}
+}
+
+func TestReferenceListPartitionForeignKeyTriggerModeNoOp(t *testing.T) {
+	p := fixture.NewScenario(t)
+	for _, b := range p.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			holder, waiter := fixture.LockConnections(t, p.Ctx, b.DB)
+			for _, q := range []string{
+				"CREATE TABLE fk_mode_noop_p(bucket int, id int, PRIMARY KEY(bucket,id)) PARTITION BY LIST(bucket)",
+				"CREATE TABLE fk_mode_noop_p_default PARTITION OF fk_mode_noop_p DEFAULT",
+				"CREATE TABLE fk_mode_noop_c(bucket int, pid int, FOREIGN KEY(bucket,pid) REFERENCES fk_mode_noop_p(bucket,id) ON DELETE CASCADE) PARTITION BY LIST(bucket)",
+				"CREATE TABLE fk_mode_noop_c_default PARTITION OF fk_mode_noop_c DEFAULT",
+				"INSERT INTO fk_mode_noop_p VALUES (2,1)",
+				"INSERT INTO fk_mode_noop_c VALUES (2,1)",
+			} {
+				if _, err := holder.ExecContext(p.Ctx, q); err != nil {
+					t.Fatal(err)
+				}
 			}
 			tx, err := holder.BeginTx(p.Ctx, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			fixture.LockExec(t, p.Ctx, tx, "ALTER TABLE ONLY fk_mode_wait_c_default DISABLE TRIGGER ALL", 0)
-			finished := make(chan struct{})
-			join := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome {
-				defer close(finished)
-				return fixture.RowExecute(ctx, waiter, "ALTER TABLE fk_mode_wait_c ENABLE TRIGGER ALL", false)
-			})
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, modes("D"))
-			// The committed modes still read as origin-enabled. The ALTER must
-			// nevertheless queue on the leaf and use the modes after the grant.
-			fixture.RelationLockPending(t, p, b, waiterPID, holderPID, oid, "ShareRowExclusiveLock", finished)
-			if err := tx.Commit(); err != nil {
-				t.Fatal(err)
+			fixture.LockExec(t, p.Ctx, tx, "ALTER TABLE ONLY fk_mode_noop_c DISABLE TRIGGER ALL", 0)
+			fixture.LockExec(t, p.Ctx, waiter, "SET lock_timeout='50ms'", 0)
+			// Action clones belong to the referenced hierarchy even when
+			// their catalog records live on the locked referencing root.
+			fixture.LockExec(t, p.Ctx, waiter, "ALTER TABLE fk_mode_noop_p ENABLE TRIGGER ALL", 0)
+			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, waiter, b.Recorder, s) }
+			modes := func(relation string, firstType int64, mode string) fixture.Step {
+				return fixture.Select(`SELECT tgtype,tgenabled FROM pg_trigger WHERE tgrelid=$1::regclass ORDER BY tgtype`,
+					[]string{"tgtype", "tgenabled"}, []string{"INT2", "CHAR"},
+					[][]any{{firstType, mode}, {int64(17), mode}}, relation)
 			}
-			out := join()
-			if out.Err != nil {
-				t.Fatal(out.Err)
+			run(modes("fk_mode_noop_p_default", 9, "O"))
+			const disableLeaf = "ALTER TABLE ONLY fk_mode_noop_p_default DISABLE TRIGGER ALL"
+			if b.PG {
+				fixture.LockExec(t, p.Ctx, waiter, disableLeaf, 0)
+				if err := tx.Commit(); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// A real edit needs the native descriptor owner. Its
+				// predecessor can change even after the leaf is locked.
+				fixture.LockExec(t, p.Ctx, waiter, "RESET lock_timeout", 0)
+				finished := make(chan struct{})
+				join := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome {
+					defer close(finished)
+					return fixture.RowExecute(ctx, waiter, disableLeaf, false)
+				})
+				fixture.RelationLockPending(t, p, b, 0, 0, 0, "ShareRowExclusiveLock", finished)
+				if err := tx.Commit(); err != nil {
+					t.Fatal(err)
+				}
+				out := join()
+				if out.Err != nil {
+					t.Fatal(out.Err)
+				}
+				fixture.LockAffected(t, out.Result, 0)
 			}
-			fixture.LockAffected(t, out.Result, 0)
-			fixture.RunStep(t, p.Ctx, waiter, b.Recorder, modes("O"))
-			fixture.RunStep(t, p.Ctx, waiter, b.Recorder, fixture.ImplicitError("INSERT INTO fk_mode_wait_c VALUES (3,1)",
-				fixture.ForeignKeyChild("fk_mode_wait_c_default", "fk_mode_wait", `Key (bucket, pid)=(3, 1) is not present in table "fk_mode_wait_p".`)))
+			run(modes("fk_mode_noop_c", 5, "D"))
+			run(modes("fk_mode_noop_p_default", 9, "D"))
+			fixture.LockExec(t, p.Ctx, waiter, "DELETE FROM fk_mode_noop_p WHERE bucket=2 AND id=1", 1)
+			run(fixture.Select("SELECT bucket,pid FROM fk_mode_noop_c",
+				[]string{"bucket", "pid"}, []string{"INT4", "INT4"}, [][]any{{int64(2), int64(1)}}))
 		})
 	}
 }

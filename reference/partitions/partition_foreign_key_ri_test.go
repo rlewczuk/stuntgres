@@ -129,3 +129,40 @@ func TestReferenceListPartitionForeignKeyCascadePublication(t *testing.T) {
 		})
 	}
 }
+
+func TestReferenceListPartitionForeignKeyCascadeTemporalBounds(t *testing.T) {
+	p := fixture.NewScenario(t)
+	for _, b := range p.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			conn, err := b.DB.Conn(p.Ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			tx, err := conn.BeginTx(p.Ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, tx, b.Recorder, s) }
+			for _, q := range []string{
+				"SET LOCAL TIME ZONE 'America/New_York'",
+				// PostgreSQL 18.6's own pruning can leave an orphan for
+				// these bounds. Exercise its unpruned RI semantics.
+				"SET LOCAL enable_partition_pruning=off",
+				"CREATE TABLE fk_dst_p(bucket timestamptz,id int,PRIMARY KEY(bucket,id)) PARTITION BY LIST(bucket)",
+				"CREATE TABLE fk_dst_p_default PARTITION OF fk_dst_p DEFAULT",
+				"CREATE TABLE fk_dst_c(bucket timestamp,pid int, FOREIGN KEY(bucket,pid) REFERENCES fk_dst_p(bucket,id) ON DELETE CASCADE) PARTITION BY LIST(bucket)",
+				"CREATE TABLE fk_dst_c_after PARTITION OF fk_dst_c FOR VALUES IN ('2018-03-11 03:30')",
+				"CREATE TABLE fk_dst_c_gap PARTITION OF fk_dst_c FOR VALUES IN ('2018-03-11 02:30')",
+				"CREATE TABLE fk_dst_c_default PARTITION OF fk_dst_c DEFAULT",
+			} {
+				run(fixture.Exec(q, 0))
+			}
+			run(fixture.Exec("INSERT INTO fk_dst_p VALUES ('2018-03-11 07:30+00',1),('2018-03-11 08:30+00',2)", 2))
+			run(fixture.Exec("INSERT INTO fk_dst_c VALUES ('2018-03-11 02:30',1),('2018-03-11 03:30',1),('2018-03-11 04:30',2)", 3))
+			run(fixture.Exec("DELETE FROM fk_dst_p WHERE bucket='2018-03-11 07:30+00' AND id=1", 1))
+			run(fixture.Select("SELECT pid FROM fk_dst_c", []string{"pid"}, []string{"INT4"}, [][]any{{int64(2)}}))
+		})
+	}
+}

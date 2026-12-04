@@ -39,9 +39,9 @@ func triggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
 
 // TriggerModeCandidate borrows the current statement catalog. All replacements
 // are private envelopes; definitions and executable backing are never mutated.
-// selectedRI, when non-nil, receives recursive RI selections even when their
-// current modes need no replacements. The trigger relation can differ from its
-// descriptor owner for action clones.
+// selectedRI, when non-nil, receives recursive RI selections and direct RI
+// action clones even when their modes need no replacements. An action
+// clone's trigger relation differs from its descriptor owner.
 func TriggerModeCandidate(
 	ctx context.Context,
 	read catalog.Read,
@@ -206,9 +206,9 @@ func TriggerModeCandidate(
 				if action.TriggerSelector == parser.TriggerNamed && catalog.ForeignKeyTriggerName(parent.TriggerOIDs[fact.Slot], fact.Slot) != action.Trigger.Text {
 					continue
 				}
-				if selectedRI != nil {
-					selectedRI(fact.Relation, fact.Owner)
-				}
+			}
+			if selectedRI != nil && (!direct || fact.Owner != fact.Relation && fact.Constraint.ParentOID != 0) {
+				selectedRI(fact.Relation, fact.Owner)
 			}
 			keys := owner.Constraints.ForeignKeys
 			for index < len(keys) && keys[index].OID != fact.Constraint.OID {
