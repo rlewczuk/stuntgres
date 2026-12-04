@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"reflect"
 	"sync"
 	"time"
@@ -72,6 +73,8 @@ type SessionStart struct {
 	Defaults       settings.SessionDefaultProvider
 	NoticeHandler  func(sqlstate.Error) // Startup delivery, outside all runtime locks.
 	SepgsqlContext string
+	ClientEndpoint netip.AddrPort
+	ServerEndpoint netip.AddrPort
 }
 type State uint8
 
@@ -122,6 +125,10 @@ type Session struct {
 	DatabaseName           string
 	Timeouts               sessionTimeouts
 	Payload                PayloadSlot // Root payload; set before publication, never changed. See payloadOf.
+
+	// Physical TCP endpoints are immutable after construction; zero means absent.
+	ClientEndpoint netip.AddrPort
+	ServerEndpoint netip.AddrPort
 }
 
 // CommandSettings is the snapshot of settings taken when a command is admitted. It is immutable for the command.

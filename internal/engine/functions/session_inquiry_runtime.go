@@ -1,6 +1,8 @@
 package functions
 
 import (
+	"net/netip"
+
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 )
@@ -9,6 +11,7 @@ import (
 // session authority. Immutable expressions never retain that authority.
 type SessionInquiryRuntime interface {
 	IdentityValue(expr.Context, IdentityKind, *sqltype.Descriptor) (sqltype.Value, error)
+	PhysicalEndpoint(client bool) (netip.AddrPort, error)
 	MyTempNamespace() (uint32, error)
 	OtherTempNamespace(uint32) (bool, error)
 	CurrentSchemas(bool, *sqltype.Descriptor) (sqltype.Value, error)

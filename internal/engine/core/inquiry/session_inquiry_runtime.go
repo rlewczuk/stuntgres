@@ -1,6 +1,8 @@
 package inquiry
 
 import (
+	"net/netip"
+
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
@@ -36,6 +38,10 @@ func (rt SessionRuntime[H]) IdentityValue(ctx expr.Context, kind functions.Ident
 		*cache = resultValue
 	}
 	return resultValue, nil
+}
+
+func (rt SessionRuntime[H]) PhysicalEndpoint(client bool) (netip.AddrPort, error) {
+	return rt.Host.PhysicalEndpoint(client)
 }
 
 func (rt SessionRuntime[H]) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {

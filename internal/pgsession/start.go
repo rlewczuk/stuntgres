@@ -3,6 +3,7 @@ package pgsession
 import (
 	"context"
 	"fmt"
+	"net/netip"
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
@@ -47,6 +48,10 @@ type StartConfig struct {
 	Database core.DatabaseSelector // zero selects the engine's default database
 	Defaults map[string]string     // startup settings, names already lower-cased
 	Known    map[string]struct{}   // definition names; an unknown default is FATAL 42704
+
+	// The zero value means no TCP endpoint on that side.
+	ClientEndpoint netip.AddrPort
+	ServerEndpoint netip.AddrPort
 }
 
 // Start admits and starts one engine session without protocol output. The
@@ -76,6 +81,11 @@ func Start(ctx context.Context, cfg StartConfig) (*session.Session, *sqlstate.Er
 		}
 		values.applicationSet = true
 	}
-	s, err := admission.Target().StartSession(ctx, admission, session.SessionStart{ID: cfg.ID, Defaults: values})
+	s, err := admission.Target().StartSession(ctx, admission, session.SessionStart{
+		ID:             cfg.ID,
+		Defaults:       values,
+		ClientEndpoint: cfg.ClientEndpoint,
+		ServerEndpoint: cfg.ServerEndpoint,
+	})
 	return s, notice, err
 }

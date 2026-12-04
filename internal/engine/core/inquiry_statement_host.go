@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"net/netip"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/analyze"
@@ -357,6 +358,17 @@ func (h *statementHost) ExpressionIdentity(c *exec.Context) (exec.IdentitySnapsh
 		identity.Current, identity.CurrentMissing = sqltype.String(name, role.Name), authorization.PrincipalRef{}
 	}
 	return identity, nil
+}
+
+func (h *statementHost) PhysicalEndpoint(client bool) (netip.AddrPort, error) {
+	s := h.scope()
+	if s == nil || s.Op == nil || s.Op.Session == nil {
+		return netip.AddrPort{}, fmt.Errorf("stuntgres: endpoint inquiry lacks a physical session")
+	}
+	if client {
+		return s.Op.Session.ClientEndpoint, nil
+	}
+	return s.Op.Session.ServerEndpoint, nil
 }
 
 func (h *statementHost) InquiryCacheable() bool {

@@ -102,8 +102,21 @@ func (n SessionEndpoint) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	// In-process sessions have no transport endpoints.
-	return sqltype.Null(n.Usage.Type), nil
+	runtime, ok := sessionInquiryRuntime(ctx)
+	if !ok {
+		return sqltype.Value{}, fmt.Errorf("stuntgres: endpoint inquiry lacks statement authority")
+	}
+	endpoint, err := runtime.PhysicalEndpoint(n.Kind == endpointClientAddr || n.Kind == endpointClientPort)
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	if !endpoint.IsValid() {
+		return sqltype.Null(n.Usage.Type), nil
+	}
+	if n.Kind.resultType() == sqltype.Int4 {
+		return sqltype.Integer(n.Usage.Type, int64(endpoint.Port()))
+	}
+	return sqltype.InetAddress(n.Usage.Type, endpoint.Addr())
 }
 
 func (n SessionEndpoint) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

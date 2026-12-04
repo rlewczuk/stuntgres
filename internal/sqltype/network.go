@@ -3,6 +3,7 @@ package sqltype
 import (
 	"cmp"
 	"fmt"
+	"net/netip"
 	"strconv"
 	"strings"
 	"stuntgres/internal/sqlstate"
@@ -14,6 +15,25 @@ type networkDatum struct {
 	address [16]byte
 	family  uint8
 	prefix  uint8
+}
+
+// InetAddress constructs a full-mask INET value in the address's given family.
+func InetAddress(d *Descriptor, addr netip.Addr) (Value, error) {
+	if d == nil || d.id != Inet {
+		return Value{}, fmt.Errorf("invalid inet descriptor")
+	}
+	var n networkDatum
+	switch {
+	case addr.Is4():
+		n.family, n.prefix = 4, 32
+		v4 := addr.As4()
+		copy(n.address[:4], v4[:])
+	case addr.Is6():
+		n.family, n.prefix, n.address = 6, 128, addr.As16()
+	default:
+		return Value{}, fmt.Errorf("invalid inet address")
+	}
+	return Value{typ: d, network: n}, nil
 }
 
 func IsNetwork(id ID) bool { return id == Inet || id == Cidr }

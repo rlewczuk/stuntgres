@@ -116,6 +116,8 @@ func (e *Engine) startSessionCleanup(
 			Completed:            make(chan struct{}),
 			Leases:               1,
 			Removed:              make(map[session.ResourceHandle]bool),
+			ClientEndpoint:       start.ClientEndpoint,
+			ServerEndpoint:       start.ServerEndpoint,
 		},
 	}
 	s, payload := &allocation.session, &allocation.payload

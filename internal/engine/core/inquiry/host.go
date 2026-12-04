@@ -2,6 +2,7 @@ package inquiry
 
 import (
 	"context"
+	"net/netip"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
@@ -87,6 +88,9 @@ type SessionHost interface {
 	// statement's, the admitted query expression's, or the acting
 	// foreign-key action user's as current user.
 	ExpressionIdentity(c *exec.Context) (exec.IdentitySnapshot, error)
+	// PhysicalEndpoint reads the operation's immutable TCP endpoint, or zero
+	// when that side has no TCP address.
+	PhysicalEndpoint(client bool) (netip.AddrPort, error)
 	// InquiryCacheable reports that no foreign-key or rule action authority
 	// acts, so schema results may be cached on the statement.
 	InquiryCacheable() bool

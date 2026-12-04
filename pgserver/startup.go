@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/netip"
 	"strings"
 	"stuntgres/internal/serverauth"
 	"stuntgres/internal/serverref"
@@ -26,6 +28,16 @@ const (
 
 func startupError(code, message string) error {
 	return &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: code, Message: message}
+}
+
+func acceptedTCPEndpoint(addr net.Addr) netip.AddrPort {
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return netip.AddrPort{}
+	}
+	endpoint := tcp.AddrPort()
+	// Dual-stack Go listeners can report IPv4 peers as mapped IPv6.
+	return netip.AddrPortFrom(endpoint.Addr().Unmap().WithZone(""), endpoint.Port())
 }
 
 // Startup errors are returned to the connection owner, which sends the fatal
@@ -171,7 +183,11 @@ func (c *client) startup() (bool, error) {
 	}
 	c.db = db
 	var applicationNotice *sqlstate.Error
-	c.session, applicationNotice, err = pgsession.Start(c.ctx, pgsession.StartConfig{Engine: db.engine, ID: ids.SessionID(c.id), Role: c.user, Defaults: defaults, Known: db.settings})
+	c.session, applicationNotice, err = pgsession.Start(c.ctx, pgsession.StartConfig{
+		Engine: db.engine, ID: ids.SessionID(c.id), Role: c.user, Defaults: defaults, Known: db.settings,
+		ClientEndpoint: acceptedTCPEndpoint(c.socket.RemoteAddr()),
+		ServerEndpoint: acceptedTCPEndpoint(c.socket.LocalAddr()),
+	})
 	if applicationNotice != nil {
 		if writeErr := c.wire.notice(*applicationNotice); writeErr != nil {
 			return false, writeErr
