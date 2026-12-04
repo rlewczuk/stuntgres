@@ -117,6 +117,7 @@ type CatalogStage struct {
 	DomainTargets            []ids.ObjectAddress
 	DomainBases              []catalog.Descriptor
 	domainAlter              *typedef.DomainAlterStage
+	routineDomainRecipes     map[*catalog.Type]routineDomainRecipeUpdate
 	QuerySources             []catalog.Descriptor
 	definitionSources        []catalog.Descriptor // Checked routine/operator definition inputs.
 	DDLCommands              []sqltype.DDLCommand

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"slices"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -15,6 +17,103 @@ import (
 type RoutineInput struct {
 	Start, Count int
 	Expanded     bool
+}
+
+// RoutineDefaultCaptures stores only hidden formals for which an inserted
+// coercion needs executable captures beyond the declaration manifest.
+type RoutineDefaultCaptures struct {
+	head *routineDefaultCapture
+}
+
+type routineDefaultCapture struct {
+	next         *routineDefaultCapture
+	dependencies []catalog.ExpressionDependency
+	slot         int
+}
+
+// Add adds one formal's independently selected executable captures. It never
+// borrows the collector's backing or changes a previously published projection.
+func (p *RoutineDefaultCaptures) Add(slot int, declared, selected []catalog.ExpressionDependency) {
+	var dependencies []catalog.ExpressionDependency
+	for _, dep := range selected {
+		if dep.Ref.Address.ClassID != ids.ProcedureClassID || slices.Contains(declared, dep) || slices.Contains(dependencies, dep) {
+			continue
+		}
+		if dependencies == nil {
+			dependencies = make([]catalog.ExpressionDependency, len(declared), len(declared)+1)
+			copy(dependencies, declared)
+		}
+		dependencies = append(dependencies, dep)
+	}
+	if dependencies != nil {
+		p.head = &routineDefaultCapture{p.head, dependencies, slot}
+	}
+}
+
+// DefaultDependencies returns the immutable execution manifest for a validated
+// hidden formal. Unaugmented slots continue to borrow the declaration manifest.
+func (n SQLRoutineExpr) DefaultDependencies(slot int) []catalog.ExpressionDependency {
+	if captured := n.DefaultCaptures.find(slot); captured != nil {
+		return captured.dependencies
+	}
+	return n.Procedure.SQLDefaults.Dependencies()
+}
+
+func (p RoutineDefaultCaptures) find(slot int) *routineDefaultCapture {
+	for capture := p.head; capture != nil; capture = capture.next {
+		if capture.slot == slot {
+			return capture
+		}
+	}
+	return nil
+}
+
+func (p RoutineDefaultCaptures) equal(other RoutineDefaultCaptures) bool {
+	if p == other {
+		return true
+	}
+	n := 0
+	for slot := p.head; slot != nil; slot = slot.next {
+		match := other.find(slot.slot)
+		if match == nil || !slices.Equal(slot.dependencies, match.dependencies) {
+			return false
+		}
+		n++
+	}
+	for slot := other.head; slot != nil; slot = slot.next {
+		n--
+	}
+	return n == 0
+}
+
+// RemapReferences reowns capture references alongside their lexical child
+// references. Descriptor revisions are still paired with the old carriers
+// until the separate stored descriptor-retagging pass.
+func (p RoutineDefaultCaptures) RemapReferences(ref func(ids.ObjectRef) ids.ObjectRef) RoutineDefaultCaptures {
+	return RoutineDefaultCaptures{head: p.head.remapReferences(ref)}
+}
+
+func (p *routineDefaultCapture) remapReferences(ref func(ids.ObjectRef) ids.ObjectRef) *routineDefaultCapture {
+	if p == nil {
+		return nil
+	}
+	next := p.next.remapReferences(ref)
+	var dependencies []catalog.ExpressionDependency
+	for i, old := range p.dependencies {
+		if mapped := ref(old.Ref); mapped != old.Ref {
+			if dependencies == nil {
+				dependencies = slices.Clone(p.dependencies)
+			}
+			dependencies[i].Ref = mapped
+		}
+	}
+	if next == p.next && dependencies == nil {
+		return p
+	}
+	if dependencies == nil {
+		dependencies = p.dependencies
+	}
+	return &routineDefaultCapture{next, dependencies, p.slot}
 }
 
 // AssembleArguments closes a selected call shape once, before publication.
@@ -106,6 +205,13 @@ func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
 			}
 		}
 	}
+	for capture := n.DefaultCaptures.head; capture != nil; capture = capture.next {
+		slot := capture.slot
+		if slot < 0 || slot >= len(n.InputMap) || n.InputMap[slot].Start < n.WrittenCount ||
+			capture.next != nil && (RoutineDefaultCaptures{head: capture.next}).find(slot) != nil {
+			return fmt.Errorf("invalid SQL routine default capture slot")
+		}
+	}
 	for child := range children {
 		if n.ChildSlots[child] < 0 || n.ChildSlots[child] >= len(n.InputMap) {
 			return fmt.Errorf("invalid SQL routine child slot")
@@ -152,5 +258,6 @@ func (n SQLRoutineExpr) SameArguments(o SQLRoutineExpr) bool {
 		n.Variadic == o.Variadic &&
 		slices.Equal(n.InputMap, o.InputMap) &&
 		slices.Equal(n.ChildSlots, o.ChildSlots) &&
+		n.DefaultCaptures.equal(o.DefaultCaptures) &&
 		slices.EqualFunc(n.ArgNames, o.ArgNames, func(a, b parser.Identifier) bool { return a.Text == b.Text })
 }

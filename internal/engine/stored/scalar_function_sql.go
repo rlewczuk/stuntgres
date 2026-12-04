@@ -67,7 +67,7 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			n,
 			catalog.QuoteIdentifier(namespace.Name())+"."+catalog.QuoteIdentifier(procedure.Name()),
 			catalog.QuoteIdentifier,
-			func(arg expr.Expr) (string, error) { return r.SQL(ctx, view, arg) },
+			func(i int, arg expr.Expr) (string, error) { return r.routineArgumentSQL(ctx, view, n, i, arg) },
 		)
 	case plan.InstalledXML2Expr:
 		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !r.sameRoutineDescriptor(view, n.Ref.Address, n.Procedure) {

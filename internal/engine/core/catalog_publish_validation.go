@@ -17,8 +17,9 @@ import (
 // Type providers: every descriptor names the current generation of the types
 // it uses. current was valid when published, so only staged descriptors can
 // name a stale generation, unless the stage replaces a type that already
-// exists (or alters a domain): then every descriptor is checked. A type the
-// stage adds has no users outside the stage.
+// exists or alters a domain: then every descriptor is checked. An authenticated
+// domain recipe update preserves the type generation and only needs local
+// validation. A type the stage adds has no users outside the stage.
 //
 // Stored definitions (inheritance, policies, rules, triggers, views, CHECK,
 // defaults, generated columns) belong to relations and are checked for every
@@ -31,7 +32,8 @@ func validatePublishedCatalog(read catalog.Read, current, next *catalog.State, s
 			continue
 		}
 		staged = append(staged, address)
-		if t, ok := d.(*catalog.Type); ok && t.SQLType.IsUserDefined() && current.Get(address) != nil {
+		if t, ok := d.(*catalog.Type); ok && t.SQLType.IsUserDefined() && current.Get(address) != nil &&
+			!s.isStoredDomainRecipeUpdate(current, next.Get, t) {
 			typeReplaced = true
 		}
 	}

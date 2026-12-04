@@ -536,6 +536,12 @@ func (w *retagWalker) sqlRoutineExpr(ch retagChildren, n plan.SQLRoutineExpr, no
 		return nil, false, w.err
 	}
 	rebound, w.err = n.Rebuild(w.info, n.Args)
+	if w.err == nil {
+		call := rebound.(plan.SQLRoutineExpr)
+		call.DefaultCaptures, w.err = retagRoutineDefaultCaptures(node.(plan.SQLRoutineExpr), call)
+		w.changed = w.changed || call.DefaultCaptures != n.DefaultCaptures
+		rebound = call
+	}
 	return w.result(node, rebound)
 }
 

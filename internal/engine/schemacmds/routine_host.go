@@ -41,16 +41,32 @@ func (h RoutineHost) RefreshTransformConsumers(source catalog.Read, pair *catalo
 }
 
 func (h RoutineHost) RefreshStoredRoutineConsumers(source catalog.Read, before, after *catalog.Procedure) error {
-	changed, err := stored.RefreshStoredScalarRoutine(source, h.StageRead(), before, after, h.Revision)
+	target := h.StageRead()
+	var binder *analyze.Binder
+	coerce := func(node expr.Expr, usage sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error) {
+		previous := h.Op.Definition
+		h.Op.Definition = core.StageDefinitions(h.CatalogStage)
+		defer func() { h.Op.Definition = previous }()
+		if binder == nil {
+			auth, err := h.E.AuthorizationLocked(h.Op)
+			if err != nil {
+				return nil, nil, err
+			}
+			auth.Recapture(target)
+			auth.Definition = h.Op.Definition
+			// Selected coercion takes an already-bound expression: there is
+			// no literal input or evaluation environment to prepare.
+			binder = core.NewExpressionBinder(h.Op.Context(), h.E, sqltype.InputEnvironment{}, h.Op, nil)
+			binder.Query.Auth = &auth
+			binder.Params.NoParameters = true
+		}
+		return binder.CoerceRoutineDefault(node, usage)
+	}
+	changed, err := stored.RefreshStoredScalarRoutine(source, target, before, after, h.Revision, coerce)
 	if err != nil {
 		return err
 	}
-	for _, descriptor := range changed.Descriptors() {
-		if err := h.Stage().Replace(descriptor); err != nil {
-			return err
-		}
-	}
-	return h.StageStoredRoutineIndexes(changed)
+	return h.StageStoredRoutineConsumers(changed)
 }
 
 func (h RoutineHost) DefinitionType(a ddl.Authority, id sqltype.ID) (*sqltype.Descriptor, bool) {

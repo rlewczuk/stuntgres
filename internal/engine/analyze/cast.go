@@ -304,6 +304,24 @@ func (b *Binder) CoerceSelected(node expr.Expr, target sqltype.Usage, mode sqlty
 	return plan.CoercionExpr{Info: info, Child: node, Plan: p, Mode: mode}, nil
 }
 
+// CoerceRoutineDefault captures this inserted coercion independently of any
+// occurrence already collected by the caller. The returned captures are owned
+// by this coercion; the ordinary binder still records them in its own manifest.
+func (b *Binder) CoerceRoutineDefault(node expr.Expr, target sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error) {
+	outer, purpose := b.Dependencies, b.dependencyPurpose
+	b.Dependencies, b.dependencyPurpose = nil, catalog.DefinitionDependency
+	next, err := b.CoerceSelected(node, target, sqltype.Implicit, node.SourcePosition(), nil)
+	selected := b.Dependencies
+	b.Dependencies, b.dependencyPurpose = outer, purpose
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, dependency := range selected {
+		b.captureDependency(dependency.Ref, dependency.Revision, dependency.Purpose)
+	}
+	return next, selected, nil
+}
+
 func (b *Binder) CanCoerce(source, target sqltype.Usage, mode sqltype.CoercionContext) bool {
 	return catalog.CanCoerce(b.BindingCatalog(), source, target, mode) == nil
 }

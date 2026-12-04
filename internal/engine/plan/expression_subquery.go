@@ -58,16 +58,17 @@ func (n SubqueryExpr) RebindArrayProvider(usage sqltype.Usage) (SubqueryExpr, er
 
 type SQLRoutineExpr struct {
 	expr.Info
-	Procedure      *catalog.Procedure
-	Ref            ids.ObjectRef
-	Args           []expr.Expr
-	WrittenCount   int
-	ArgNames       []parser.Identifier
-	Variadic       bool
-	InputMap       []RoutineInput
-	ChildSlots     []int // Validated inverse of InputMap, built once during binding.
-	InputCollation sqltype.CollationRef
-	Signature      proc.InvocationSignature
+	Procedure       *catalog.Procedure
+	Ref             ids.ObjectRef
+	Args            []expr.Expr
+	WrittenCount    int
+	ArgNames        []parser.Identifier
+	Variadic        bool
+	InputMap        []RoutineInput
+	ChildSlots      []int // Validated inverse of InputMap, built once during binding.
+	InputCollation  sqltype.CollationRef
+	Signature       proc.InvocationSignature
+	DefaultCaptures RoutineDefaultCaptures
 }
 
 func (n SQLRoutineExpr) ObjectReference() ids.ObjectRef { return n.Ref }

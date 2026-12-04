@@ -23,7 +23,8 @@ func simplifyCompositeNode(c *Context, node expr.Composite, decisiveDefaults boo
 			local := *c
 			local.defaultCall = nil
 			if childIndex >= call.WrittenCount {
-				local.SelectRoutineDefault(call.Ref, call.ChildSlots[childIndex], call.Procedure.SQLDefaults.Dependencies(), call.Info)
+				slot := call.ChildSlots[childIndex]
+				local.SelectRoutineDefault(call.Ref, slot, call.DefaultDependencies(slot), call.Info)
 			}
 			next, changed, err := SimplifyConditional(&local, child, decisiveDefaults)
 			c.PreparedDomainChecks = local.PreparedDomainChecks

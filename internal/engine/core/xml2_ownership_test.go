@@ -862,7 +862,7 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 					destination := catalog.CloneState(state)
 					destination.SetDescriptor(after.Address(), after)
 					e.Mu.Lock()
-					publication, err := stored.RefreshStoredScalarRoutine(badSource, source.WithState(destination), before, after, e.Catalog.RevisionLocked)
+					publication, err := stored.RefreshStoredScalarRoutine(badSource, source.WithState(destination), before, after, e.Catalog.RevisionLocked, nil)
 					e.Mu.Unlock()
 					if err == nil || publication != nil || e.CatalogRead().State() != target.State() || e.Storage.IndexRoots[oldIndex.Address()] != physical ||
 						!slices.Equal(stored.ViewOf(oldAggregate).Dependencies(), aggregateDependencies) || stored.ViewOf(oldAggregate).Query().Root != aggregateRoot ||
@@ -916,7 +916,7 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 						successor, candidate = destination.WithState(state), &copy
 					}
 					e.Mu.Lock()
-					publication, err := stored.RefreshStoredScalarRoutine(origin, successor, predecessor, candidate, e.Catalog.RevisionLocked)
+					publication, err := stored.RefreshStoredScalarRoutine(origin, successor, predecessor, candidate, e.Catalog.RevisionLocked, nil)
 					e.Mu.Unlock()
 					if err == nil || publication != nil || e.CatalogRead().State() != target.State() || e.Storage.IndexRoots[oldIndex.Address()] != physical ||
 						!reflect.DeepEqual(defaults, oldTable.ColumnMeta.Defaults) || !slices.Equal(checkDependencies, oldTable.Constraints.Check[0].Dependencies) {

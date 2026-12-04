@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -16,14 +17,19 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+type scalarRoutineDefaultCoercion = func(expr.Expr, sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error)
+
 // RefreshStoredScalarRoutine is a publication operation, not historical remapping.
 // The DDL owner supplies its immutable pre-mutation read and checked private
 // successor. Returned descriptors must join that same stage or all be discarded.
 // No executable value, row, physical index entry or retained source is changed.
+// coerce selects an implicit conversion for a successor default whose Usage
+// differs from the frozen invocation's selected input Usage.
 func RefreshStoredScalarRoutine(
 	source, target catalog.Read,
 	before, after *catalog.Procedure,
 	revision func() (ids.DefinitionRevision, error),
+	coerce scalarRoutineDefaultCoercion,
 ) (*ScalarRoutinePublish, error) {
 	if source.State() == nil || target.State() == nil || source.CatalogOwner() == nil || source.CatalogOwner() != target.CatalogOwner() ||
 		source.CatalogOwner().Domain == nil || source.CatalogOwner().Principals == nil || source.Epoch() != target.Epoch() ||
@@ -55,22 +61,41 @@ func RefreshStoredScalarRoutine(
 	if err := (ProcedureProvider{}).Validate(target, after); err != nil {
 		return nil, err
 	}
-	op := scalarRoutineRefresh{source: source, target: target, before: before, after: after, xml2Configuration: xml2Configuration}
+	op := scalarRoutineRefresh{source: source, target: target, before: before, after: after, xml2Configuration: xml2Configuration, coerce: coerce}
 	var changed []catalog.Descriptor
-	for _, relation := range catalog.OfKind[*catalog.Relation](source.State().Descriptors()) {
-		next, err := op.relation(relation)
-		if err != nil {
-			return nil, err
-		}
-		if next == relation {
+	for _, original := range source.Descriptors() {
+		var next catalog.Descriptor
+		var err error
+		switch old := original.(type) {
+		case *catalog.Relation:
+			next, err = op.relation(old)
+		case *catalog.Type:
+			if len(old.DomainChecks) == 0 || !old.SQLType.IsDomain() {
+				continue
+			}
+			next, err = op.domain(old)
+		default:
 			continue
 		}
-		if target.Get(relation.Address()) != relation {
-			return nil, ids.ErrCatalogReplaced
-		}
-		next.ObjectRevision, err = revision()
 		if err != nil {
 			return nil, err
+		}
+		if next == original {
+			continue
+		}
+		if target.Get(original.Address()) != original {
+			return nil, ids.ErrCatalogReplaced
+		}
+		rev, err := revision()
+		if err != nil {
+			return nil, err
+		}
+		switch edited := next.(type) {
+		case *catalog.Relation:
+			edited.ObjectRevision = rev
+		case *catalog.Type:
+			edited.ObjectRevision = rev
+			edited.DomainPlanStamp = 0
 		}
 		changed = append(changed, next)
 	}
@@ -84,28 +109,41 @@ func RefreshStoredScalarRoutine(
 		}
 		view := target.WithState(state)
 		completed = view
-		for _, descriptor := range changed {
-			provider := view.CatalogOwner().Provider(descriptor.Address().ClassID)
-			if provider == nil {
-				return nil, ids.ErrCatalogReplaced
+		for _, projection := range op.domainProjections {
+			if err := op.projectDomainRecipe(view, projection); err != nil {
+				return nil, err
 			}
-			if err := provider.Validate(view, descriptor); err != nil {
+		}
+		for _, descriptor := range changed {
+			if err := validateScalarRoutineConsumer(view, descriptor); err != nil {
 				return nil, err
 			}
 		}
 	}
 	publication := &ScalarRoutinePublish{source: source, completed: completed, descriptors: changed, before: before, after: after}
 	for _, descriptor := range changed {
-		relation := descriptor.(*catalog.Relation)
-		relation.ScalarPublish = publication
+		if relation, ok := descriptor.(*catalog.Relation); ok {
+			relation.ScalarPublish = publication
+		}
 	}
 	return publication, nil
+}
+
+func validateScalarRoutineConsumer(view catalog.Read, descriptor catalog.Descriptor) error {
+	provider := view.CatalogOwner().Provider(descriptor.Address().ClassID)
+	if provider == nil {
+		return ids.ErrCatalogReplaced
+	}
+	return provider.Validate(view, descriptor)
 }
 
 type scalarRoutineRefresh struct {
 	source, target    catalog.Read
 	before, after     *catalog.Procedure
 	xml2Configuration bool
+
+	coerce            scalarRoutineDefaultCoercion
+	domainProjections []scalarRoutineDomainProjection
 }
 
 func (r *scalarRoutineRefresh) expression(
@@ -113,6 +151,7 @@ func (r *scalarRoutineRefresh) expression(
 	refs []ids.ObjectRef,
 	dependencies []catalog.ExpressionDependency,
 	indexDefinition expr.Expr,
+	domain *scalarRoutineDomainRecipe,
 ) (expr.Expr, bool, error) {
 	indexExecution := indexDefinition != nil
 	// Only an actual index execution recipe may contain a cooked inline call.
@@ -133,6 +172,8 @@ func (r *scalarRoutineRefresh) expression(
 	needed := false
 	executionXML2 := false
 	var invalid error
+	var capturedRevisions [1]ids.DefinitionRevision
+	matchedDomainRevisions := capturedRevisions[:0]
 	plan.WalkExpression(node, func(node expr.Expr) {
 		if invalid != nil {
 			return
@@ -189,7 +230,14 @@ func (r *scalarRoutineRefresh) expression(
 		for _, dep := range dependencies {
 			if dep.Ref == ref {
 				if dep.Revision != captured.Revision() || dep.Purpose != catalog.DefinitionDependency {
-					invalid = fmt.Errorf("stuntgres: mismatched routine replacement dependency")
+					if domain == nil {
+						invalid = fmt.Errorf("stuntgres: mismatched routine replacement dependency")
+						return
+					}
+					continue
+				}
+				if domain != nil && !slices.Contains(matchedDomainRevisions, dep.Revision) {
+					matchedDomainRevisions = append(matchedDomainRevisions, dep.Revision)
 				}
 				found = true
 			}
@@ -200,6 +248,14 @@ func (r *scalarRoutineRefresh) expression(
 	})
 	if invalid != nil {
 		return nil, false, invalid
+	}
+	if domain != nil && needed {
+		selected := r.source.Domain().Ref(r.source.Epoch(), r.before.Address())
+		for _, dep := range dependencies {
+			if dep.Ref.Address == selected.Address && (dep.Ref != selected || dep.Purpose != catalog.DefinitionDependency || !slices.Contains(matchedDomainRevisions, dep.Revision)) {
+				return nil, false, fmt.Errorf("stuntgres: mismatched routine replacement dependency")
+			}
+		}
 	}
 	validatePair := indexExecution && r.xml2Configuration && executionXML2
 	if validatePair && !needed {
@@ -346,8 +402,12 @@ func (r *scalarRoutineRefresh) expression(
 		if !routine.SameRoutineDeclaration(r.before, call.Procedure) || !call.Signature.ValidFor(r.after.RoutineDefinition()) {
 			return nil, false, ids.ErrCatalogReplaced
 		}
+		written := call.Args
+		if domain != nil {
+			written = written[:call.WrittenCount]
+		}
 		var args []expr.Expr
-		for i, arg := range call.Args {
+		for i, arg := range written {
 			next, changed, err := mapNode(arg)
 			if err != nil {
 				return nil, false, err
@@ -359,12 +419,37 @@ func (r *scalarRoutineRefresh) expression(
 				args[i] = next
 			}
 		}
-		if args == nil {
-			args = call.Args
+		if len(written) != len(call.Args) {
+			var err error
+			args, err = r.domainDefaultArguments(&call, args, domain)
+			if err != nil {
+				return nil, false, err
+			}
+		}
+		changedInputs := args != nil
+		if changedInputs {
+			call.Args = args
 		}
 		call.Procedure, call.RoutineReference = r.after, r.after
-		call.Property = call.GroupProperties(args)
-		next, err := call.Rebuild(call.Info, args)
+		if domain != nil {
+			shapeChanged, err := r.projectDomainVariadic(&call)
+			if err != nil {
+				return nil, false, err
+			}
+			domain.shapeChanged = domain.shapeChanged || shapeChanged
+			changedInputs = changedInputs || shapeChanged
+		}
+		call.Property = call.GroupProperties(call.Args)
+		if domain != nil && changedInputs {
+			var err error
+			call, err = call.Collate(func(info expr.Info, inputs ...expr.Expr) (expr.Info, error) {
+				return analyze.CollatedInfo(r.target, info, inputs...)
+			})
+			if err != nil {
+				return nil, false, err
+			}
+		}
+		next, err := call.Rebuild(call.Info, call.Args)
 		if err != nil {
 			return nil, false, err
 		}
@@ -496,17 +581,101 @@ func (r *scalarRoutineRefresh) xml2ViewUses(original *View) bool {
 	return needed
 }
 
+func (r *scalarRoutineRefresh) check(node expr.Expr, dependencies []catalog.ExpressionDependency, domain *scalarRoutineDomainRecipe) (expr.Expr, []catalog.ExpressionDependency, bool, error) {
+	next, changed, err := r.expression(node, nil, dependencies, nil, domain)
+	if err != nil || !changed {
+		return next, dependencies, changed, err
+	}
+	selected := r.source.Domain().Ref(r.source.Epoch(), r.before.Address())
+	dependencies = slices.Clone(dependencies)
+	reminted := false
+	updated := dependencies[:0]
+	for _, dep := range dependencies {
+		if dep.Ref == selected {
+			if domain != nil && reminted {
+				continue
+			}
+			dep.Revision = r.after.Revision()
+			reminted = true
+		}
+		updated = append(updated, dep)
+	}
+	return next, updated, true, nil
+}
+
+func (r *scalarRoutineRefresh) domain(old *catalog.Type) (*catalog.Type, error) {
+	var next *catalog.Type
+	copyOwner := func() error {
+		if next != nil {
+			return nil
+		}
+		if err := validateScalarRoutineConsumer(r.source, old); err != nil {
+			return err
+		}
+		copy := *old
+		next = &copy
+		return nil
+	}
+	base := old.SQLType.DomainBase()
+	checksCopied := false
+	for i, check := range old.DomainChecks {
+		var recipe scalarRoutineDomainRecipe
+		node, dependencies, changed, err := r.check(check.Expression, check.Dependencies, &recipe)
+		if err != nil {
+			return nil, err
+		}
+		if !changed {
+			continue
+		}
+		if err := copyOwner(); err != nil {
+			return nil, err
+		}
+		if !checksCopied {
+			next.DomainChecks = slices.Clone(old.DomainChecks)
+			checksCopied = true
+		}
+		if recipe.hiddenChanged || recipe.shapeChanged {
+			// Authenticate the original executable captures even for children
+			// that will be discarded, before projecting the successor recipe.
+			if err := validateDomainRoutineCaptures(r.source, base, check); err != nil {
+				return nil, err
+			}
+			r.domainProjections = append(r.domainProjections, scalarRoutineDomainProjection{base: base, check: &next.DomainChecks[i]})
+		}
+		check.Expression, check.Dependencies = node, dependencies
+		next.DomainChecks[i] = check
+	}
+	if definition := old.DomainDefault; definition != nil {
+		var recipe scalarRoutineDomainRecipe
+		node, changed, err := r.expression(definition.Expression, definition.Dependencies, nil, nil, &recipe)
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			if err := copyOwner(); err != nil {
+				return nil, err
+			}
+			copy := *definition
+			copy.Expression = node
+			next.DomainDefault = &copy
+			if recipe.hiddenChanged || recipe.shapeChanged {
+				r.domainProjections = append(r.domainProjections, scalarRoutineDomainProjection{definition: &copy})
+			}
+		}
+	}
+	if next == nil {
+		return old, nil
+	}
+	return next, nil
+}
+
 func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relation, error) {
 	var next *catalog.Relation
 	copyRelation := func() error {
 		if next != nil {
 			return nil
 		}
-		provider := r.source.CatalogOwner().Provider(old.Address().ClassID)
-		if provider == nil {
-			return ids.ErrCatalogReplaced
-		}
-		if err := provider.Validate(r.source, old); err != nil {
+		if err := validateScalarRoutineConsumer(r.source, old); err != nil {
 			return err
 		}
 		copy := *old
@@ -515,7 +684,7 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 	}
 	defaultsCopied := false
 	for attribute, definition := range old.ColumnMeta.Defaults {
-		node, changed, err := r.expression(definition.Expression, definition.Dependencies, nil, nil)
+		node, changed, err := r.expression(definition.Expression, definition.Dependencies, nil, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -538,7 +707,7 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 	}
 	checksCopied := false
 	for i, check := range old.Constraints.Check {
-		node, changed, err := r.expression(check.Expression, nil, check.Dependencies, nil)
+		node, dependencies, changed, err := r.check(check.Expression, check.Dependencies, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -552,13 +721,7 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 			next.Constraints.Check = slices.Clone(old.Constraints.Check)
 			checksCopied = true
 		}
-		check.Expression = node
-		check.Dependencies = slices.Clone(check.Dependencies)
-		for j := range check.Dependencies {
-			if check.Dependencies[j].Ref.Address == r.before.Address() {
-				check.Dependencies[j].Revision = r.after.Revision()
-			}
-		}
+		check.Expression, check.Dependencies = node, dependencies
 		next.Constraints.Check[i] = check
 	}
 	if old.SQLIndex != nil {
@@ -580,11 +743,11 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 			if key.Derived == nil {
 				continue
 			}
-			definition, a, err := r.expression(key.Derived.Definition, key.Derived.Dependencies, nil, nil)
+			definition, a, err := r.expression(key.Derived.Definition, key.Derived.Dependencies, nil, nil, nil)
 			if err != nil {
 				return nil, err
 			}
-			execution, b, err := r.expression(key.Derived.Execution, key.Derived.Dependencies, nil, key.Derived.Definition)
+			execution, b, err := r.expression(key.Derived.Execution, key.Derived.Dependencies, nil, key.Derived.Definition, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -612,11 +775,11 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 			index.Keys[i].Derived = &derived
 		}
 		if predicate := old.SQLIndex.Predicate; predicate != nil {
-			definition, a, err := r.expression(predicate.Definition, predicate.Dependencies, nil, nil)
+			definition, a, err := r.expression(predicate.Definition, predicate.Dependencies, nil, nil, nil)
 			if err != nil {
 				return nil, err
 			}
-			execution, b, err := r.expression(predicate.Execution, predicate.Dependencies, nil, predicate.Definition)
+			execution, b, err := r.expression(predicate.Execution, predicate.Dependencies, nil, predicate.Definition, nil)
 			if err != nil {
 				return nil, err
 			}

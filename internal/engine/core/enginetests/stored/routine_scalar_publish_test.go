@@ -78,7 +78,7 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 	state.SetDescriptor(after.Address(), after)
 	target := source.WithState(state)
 	e.Mu.Lock()
-	publication, err := stored.RefreshStoredScalarRoutine(source, target, before, after, e.Catalog.RevisionLocked)
+	publication, err := stored.RefreshStoredScalarRoutine(source, target, before, after, e.Catalog.RevisionLocked, nil)
 	e.Mu.Unlock()
 	changed := publication.Descriptors()
 	if err != nil || len(changed) != 3 {
@@ -260,7 +260,7 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 				s, dest = source.WithState(sourceState), target.WithState(targetState)
 			}
 			e.Mu.Lock()
-			result, failure := stored.RefreshStoredScalarRoutine(s, dest, predecessor, successor, revision)
+			result, failure := stored.RefreshStoredScalarRoutine(s, dest, predecessor, successor, revision, nil)
 			e.Mu.Unlock()
 			if failure == nil || result != nil {
 				t.Fatal("invalid publication returned an installable result", kind)

@@ -972,7 +972,7 @@ func (r Deparser) sqlRoutineExprSQL(ctx context.Context, n plan.SQLRoutineExpr) 
 	if err != nil {
 		return "", err
 	}
-	return routineCallSQL(n, name, r.Identifier, func(arg expr.Expr) (string, error) {
+	return routineCallSQL(n, name, r.Identifier, func(_ int, arg expr.Expr) (string, error) {
 		argRenderer := r
 		argRenderer.ShowImplicit = true
 		return argRenderer.SQL(ctx, arg, DeparseParent{})

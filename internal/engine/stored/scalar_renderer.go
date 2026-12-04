@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,10 @@ type ScalarRenderer struct {
 	Provenance             *catalog.Relation
 	CapturedManifest       []ids.ObjectRef
 	CapturedChecks         []catalog.ExpressionDependency
+	routineCaptures        *[]catalog.ExpressionDependency
+	defaultScope           *routineDefaultScope
+	projectedDefaults      *[]catalog.ExpressionDependency
+	checkDefaultScopes     bool
 	// TYPE reparsing transports concrete literals privately, without reinferring
 	// unknown input or changing ordinary DEFAULT/CHECK serialization.
 	CheckLiterals *[]plan.LiteralExpr
@@ -992,6 +997,17 @@ func (r ScalarRenderer) recordPurpose(ref ids.ObjectRef, purpose catalog.Depende
 	if r.DependencyPurposes != nil {
 		if old, exists := r.DependencyPurposes[ref]; !exists || old == catalog.OperandDependency {
 			r.DependencyPurposes[ref] = purpose
+		}
+	}
+	if r.projectedDefaults != nil && r.defaultScope != nil {
+		// Executable routines are recorded only with their exact carrier by
+		// recordStoredRoutineDescriptor, never by ref alone.
+		for _, dep := range r.defaultScope.dependencies {
+			if dep.Ref == ref && dep.Purpose == purpose &&
+				(dep.Ref.Address.ClassID != ids.ProcedureClassID || purpose != catalog.DefinitionDependency) &&
+				!slices.Contains(*r.projectedDefaults, dep) {
+				*r.projectedDefaults = append(*r.projectedDefaults, dep)
+			}
 		}
 	}
 	if r.Dependencies == nil {

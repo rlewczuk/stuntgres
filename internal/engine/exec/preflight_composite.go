@@ -28,7 +28,8 @@ func preflightComposite(c *Context, node expr.Composite, decisiveDefaults bool) 
 			local.defaultCall = nil
 			hidden := childIndex >= call.WrittenCount
 			if hidden {
-				local.SelectRoutineDefault(call.Ref, call.ChildSlots[childIndex], call.Procedure.SQLDefaults.Dependencies(), call.Info)
+				slot := call.ChildSlots[childIndex]
+				local.SelectRoutineDefault(call.Ref, slot, call.DefaultDependencies(slot), call.Info)
 			}
 			if hidden || c.defaultCall != nil {
 				local.logicalArithmetic = local.logicalArithmetic.withoutBarrierProof()

@@ -307,7 +307,7 @@ func xml2MixedIndexPublication(t *testing.T) {
 					destination := catalog.CloneState(state)
 					destination.SetDescriptor(after.Address(), after)
 					e.Mu.Lock()
-					publication, err := stored.RefreshStoredScalarRoutine(badSource, source.WithState(destination), before, after, e.Catalog.RevisionLocked)
+					publication, err := stored.RefreshStoredScalarRoutine(badSource, source.WithState(destination), before, after, e.Catalog.RevisionLocked, nil)
 					e.Mu.Unlock()
 					if err == nil || publication != nil || e.CatalogRead().State() != target.State() || e.Storage.IndexRoots[oldIndex.Address()] != root ||
 						e.Storage.Relations[oldTable.Address()] != rows {

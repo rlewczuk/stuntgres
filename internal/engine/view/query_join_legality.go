@@ -188,7 +188,8 @@ func ValidateExpressionJoinExecution(c *exec.Context, expression expr.Expr, cata
 				continue
 			}
 			local := *c
-			local.SelectRoutineDefault(call.Ref, call.ChildSlots[i], call.Procedure.SQLDefaults.Dependencies(), call.Info)
+			slot := call.ChildSlots[i]
+			local.SelectRoutineDefault(call.Ref, slot, call.DefaultDependencies(slot), call.Info)
 			if err := ValidateExpressionJoinExecution(&local, child, catalog); err != nil {
 				return err
 			}

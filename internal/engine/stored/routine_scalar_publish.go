@@ -21,6 +21,30 @@ func (p *ScalarRoutinePublish) Descriptors() []catalog.Descriptor {
 	return p.descriptors
 }
 
+// VisitDomainRecipeUpdates reports only exact mapped domain wrappers installed
+// in the same owner's stage with the checked routine successor. The caller must
+// still fence the actual entry and published descriptors.
+func (p *ScalarRoutinePublish) VisitDomainRecipeUpdates(stage *catalog.Candidate, visit func(before, after *catalog.Type, routine *catalog.Procedure)) {
+	if p == nil || p.after == nil || p.source.CatalogOwner() != stage.Base.CatalogOwner() || p.source.Epoch() != stage.Base.Epoch() ||
+		stage.Base.Get(p.before.Address()) != p.before || stage.Get(p.after.Address()) != p.after {
+		return
+	}
+	for _, descriptor := range p.descriptors {
+		next, ok := descriptor.(*catalog.Type)
+		if !ok || !next.SQLType.IsDomain() {
+			continue
+		}
+		address := next.Address()
+		if p.completed.Get(address) != next || stage.Get(address) != next {
+			continue
+		}
+		old, ok := p.source.Type(address)
+		if ok && old.SQLType == next.SQLType && old.Revision() < next.Revision() {
+			visit(old, next, p.after)
+		}
+	}
+}
+
 // IndexSource authenticates an exact mapper output, never a same-address copy.
 // Physical-root retention is separately owned by index and must authenticate
 // the actual source root and row storage before consuming this proof.

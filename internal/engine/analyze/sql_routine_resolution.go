@@ -1330,6 +1330,7 @@ func (b *Binder) finishSQLRoutineCall(
 			info.Property = expr.MergeProperties(info.Property, arg.Properties())
 		}
 	}
+	var defaults plan.RoutineDefaultCaptures
 	for slot, source := range assembly {
 		if source.Start >= 0 {
 			continue
@@ -1341,16 +1342,19 @@ func (b *Binder) finishSQLRoutineCall(
 		if !ok {
 			return nil, fmt.Errorf("missing selected routine default slot")
 		}
+		declared := d.SQLDefaults.Dependencies()
 		if selected.Signature.Inputs != nil && node.ResultUsage() != selected.Signature.Inputs[slot] {
-			var failure error
-			node, failure = b.CoerceSelected(node, selected.Signature.Inputs[slot], sqltype.Implicit, node.SourcePosition(), nil)
-			if failure != nil {
-				return nil, failure
+			var captures []catalog.ExpressionDependency
+			var err error
+			node, captures, err = b.CoerceRoutineDefault(node, selected.Signature.Inputs[slot])
+			if err != nil {
+				return nil, err
 			}
+			defaults.Add(slot, declared, captures)
 		}
 		assembly[slot] = plan.RoutineInput{Start: len(args), Count: 1}
 		args = append(args, node)
-		for _, dependency := range d.SQLDefaults.Dependencies() {
+		for _, dependency := range declared {
 			b.captureDependency(dependency.Ref, dependency.Revision, dependency.Purpose)
 		}
 		info.Property = expr.MergeProperties(info.Property, node.Properties())
@@ -1365,15 +1369,16 @@ func (b *Binder) finishSQLRoutineCall(
 		signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs, Result: resultUsage}
 	}
 	node := plan.SQLRoutineExpr{
-		Info:         info,
-		Procedure:    d,
-		Ref:          ref,
-		Args:         args,
-		WrittenCount: writtenCount,
-		ArgNames:     argNames,
-		Variadic:     raw.Variadic,
-		InputMap:     assembly,
-		Signature:    signature,
+		Info:            info,
+		Procedure:       d,
+		Ref:             ref,
+		Args:            args,
+		WrittenCount:    writtenCount,
+		ArgNames:        argNames,
+		Variadic:        raw.Variadic,
+		InputMap:        assembly,
+		Signature:       signature,
+		DefaultCaptures: defaults,
 	}
 	node, err := node.Collate(b.CollatedInfo)
 	if err != nil {

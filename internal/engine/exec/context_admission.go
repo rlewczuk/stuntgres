@@ -95,7 +95,7 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 	}
 	// Argument expressions do not borrow the parent's exact selected call.
 	// Written nested wrappers establish their own occurrence; hidden defaults
-	// additionally enter their independent declaration-owned manifest below.
+	// additionally enter their independent formal manifest below.
 	selected := c.defaultCall
 	c.defaultCall = nil
 	defer func() { c.defaultCall = selected }()
@@ -115,7 +115,7 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 		var v sqltype.Value
 		var failure error
 		if child >= n.WrittenCount {
-			v, failure = c.evalRoutineDefault(n.Ref, slot, n.Procedure.SQLDefaults.Dependencies(), arg, n.Info)
+			v, failure = c.evalRoutineDefault(n.Ref, slot, n.DefaultDependencies(slot), arg, n.Info)
 		} else {
 			v, failure = arg.Eval(c)
 		}
@@ -185,7 +185,8 @@ func (c *Context) sqlRoutineInvocationHost() Host {
 	return nil
 }
 
-// The declaration recipe, not the caller/table manifest, owns hidden defaults.
+// A hidden formal owns its declaration captures and any selected coercion,
+// never the caller or table manifest.
 func (c *Context) evalRoutineDefault(
 	owner ids.ObjectRef,
 	slot int,
@@ -205,9 +206,9 @@ func (c *Context) evalRoutineDefault(
 	return node.Eval(c)
 }
 
-// SelectRoutineDefault selects the declaration's original hidden-argument
-// recipe. Written arguments stay with their caller; this boundary is shared by
-// planning traversal, scalar admission and actual default evaluation.
+// SelectRoutineDefault selects one hidden formal's manifest with the original
+// declaration origin. Written arguments stay with their caller; planning,
+// scalar admission and evaluation share this boundary.
 func (c *Context) SelectRoutineDefault(owner ids.ObjectRef, slot int, dependencies []catalog.ExpressionDependency, site expr.Info) {
 	c.AcceptedDefault, c.defaultActivation, c.defaultCall = nil, nil, nil
 	c.FoldOrigin = FoldOrigin{Owner: owner, Attribute: int32(slot + 1), Expansion: site.Source, Site: site.Occurrence}

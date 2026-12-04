@@ -2,6 +2,7 @@ package stored
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -78,6 +79,22 @@ func (r ScalarRenderer) recordStoredRoutineDescriptor(view catalog.Read, capture
 		return err
 	}
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
+	dependency := catalog.ExpressionDependency{Ref: ref, Revision: captured.Revision(), Purpose: catalog.DefinitionDependency}
+	if r.defaultScope != nil {
+		scope := r.defaultScope
+		if !slices.Contains(scope.dependencies, dependency) {
+			return fmt.Errorf("stuntgres: missing stored routine default dependency")
+		}
+		if slices.Contains(scope.added, dependency) && !slices.Contains(scope.seen, dependency) {
+			scope.seen = append(scope.seen, dependency)
+		}
+	}
+	if r.routineCaptures != nil {
+		*r.routineCaptures = append(*r.routineCaptures, dependency)
+		if r.defaultScope != nil && r.projectedDefaults != nil && !slices.Contains(*r.projectedDefaults, dependency) {
+			*r.projectedDefaults = append(*r.projectedDefaults, dependency)
+		}
+	}
 	for _, old := range r.CapturedManifest {
 		if old.Address == ref.Address {
 			if !ReferenceEpochValid(view, r.retainedConsumer(), old) {

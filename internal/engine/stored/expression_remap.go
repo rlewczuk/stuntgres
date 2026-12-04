@@ -542,6 +542,10 @@ func (w *scalarRemapWalker) referencingNode(ch scalarRemapChildren, n expr.Refer
 			reference = w.ref(reference)
 		}
 	}
+	if call, ok := n.(plan.SQLRoutineExpr); ok && w.ref != nil {
+		call.DefaultCaptures = call.DefaultCaptures.RemapReferences(w.ref)
+		n = call
+	}
 	next, w.err = n.Rereference(operands, reference, w.err)
 	return next, w.err
 }

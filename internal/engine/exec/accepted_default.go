@@ -375,6 +375,7 @@ func (n *acceptedDefaultCall) matchesPrepared(call plan.SQLRoutineExpr) bool {
 		call.Ref == original.Ref && call.InputCollation == original.InputCollation &&
 		call.WrittenCount == original.WrittenCount && call.Variadic == original.Variadic &&
 		call.Signature.Result == original.Signature.Result &&
+		call.DefaultCaptures == original.DefaultCaptures &&
 		sameDefaultBacking(call.Args, original.Args) &&
 		sameDefaultBacking(call.ArgNames, original.ArgNames) &&
 		sameDefaultBacking(call.InputMap, original.InputMap) &&

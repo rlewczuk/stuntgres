@@ -47,6 +47,7 @@ func ValidateDomainDefault(view catalog.Read, d *catalog.Type) error {
 		Dependencies:           &refs,
 		CommentSnapshot:        &snapshot,
 		CatalogAliasReferences: &aliases,
+		checkDefaultScopes:     true,
 	}).SQL(
 		context.Background(),
 		view,
