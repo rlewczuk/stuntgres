@@ -44,8 +44,10 @@ func TestReferenceDatetimeAgeFiniteMetadataPrepared(t *testing.T) {
 			rows [][]any
 		}{
 			{"SELECT age(TIMESTAMP(0) '2004-06-01',TIMESTAMP(6) '2004-04-30'),isfinite(INTERVAL(2) '0')", [][]any{{"1 mon 1 day", true}}},
+			{"SELECT age(TIMESTAMPTZ(0) '2004-06-01+00',TIMESTAMPTZ(6) '2004-04-30+00'),isfinite(INTERVAL(2) '0')", [][]any{{"1 mon 1 day", true}}},
 			{"SELECT age(NULL::timestamp),isfinite(NULL::date)", [][]any{{nil, nil}}},
 			{"SELECT age(NULL::timestamp),isfinite(NULL::interval) WHERE false", nil},
+			{"SELECT age(NULL::timestamptz),isfinite(NULL::interval) WHERE false", nil},
 		} {
 			t.Run(tc.q, func(t *testing.T) {
 				datetimeAgeFiniteBoth(t, p, b, c, fixture.Select(tc.q, []string{"age", "isfinite"}, []string{"INTERVAL", "BOOL"}, tc.rows))
@@ -88,7 +90,7 @@ func TestReferenceDatetimeAgeFiniteMetadataPrepared(t *testing.T) {
 
 func TestReferenceDatetimeAgeFiniteUnaryTransaction(t *testing.T) {
 	datetimeAgeFiniteScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
-		q := "SELECT age($1::timestamp) AS supplied,age(CURRENT_DATE::timestamp) AS midnight"
+		q := "SELECT age($1::timestamp) AS supplied,age(CURRENT_DATE::timestamp) AS midnight,age($2::timestamptz) AS zoned,age(CURRENT_DATE::timestamptz) AS zoned_midnight"
 		stmt, err := c.PrepareContext(p.Ctx, q)
 		if err != nil {
 			t.Fatal(err)
@@ -99,15 +101,17 @@ func TestReferenceDatetimeAgeFiniteUnaryTransaction(t *testing.T) {
 			t.Run(fmt.Sprintf("transaction=%d", round), func(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("BEGIN", 0))
 				defer c.ExecContext(p.Ctx, "ROLLBACK")
-				for _, zone := range []string{"Pacific/Kiritimati", "Pacific/Pago_Pago", "UTC"} {
-					fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("SET TIME ZONE '"+zone+"'", 0))
+				for _, session := range []struct{ zone, offset string }{
+					{"Pacific/Kiritimati", "+14"}, {"Pacific/Pago_Pago", "-11"}, {"UTC", "+00"},
+				} {
+					fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("SET TIME ZONE '"+session.zone+"'", 0))
 					var current string
-					if err := c.QueryRowContext(p.Ctx, "SELECT CURRENT_DATE::text").Scan(&current); err != nil {
+					if err := c.QueryRowContext(p.Ctx, "SELECT (transaction_timestamp() AT TIME ZONE '"+session.zone+"')::date::text").Scan(&current); err != nil {
 						t.Fatal(err)
 					}
-					// The independently acquired transaction-local date is supplied as midnight;
-					// no age result or external wall clock participates in the expectation.
-					s := fixture.Select(q, []string{"supplied", "midnight"}, []string{"INTERVAL", "INTERVAL"}, [][]any{{"00:00:00", "00:00:00"}}, current)
+					// Supply the local date and an explicit offset rather than deriving
+					// the zoned input from the SQL cast whose midnight is under test.
+					s := fixture.Select(q, []string{"supplied", "midnight", "zoned", "zoned_midnight"}, []string{"INTERVAL", "INTERVAL", "INTERVAL", "INTERVAL"}, [][]any{{"00:00:00", "00:00:00", "-12:00:00", "00:00:00"}}, current, current+" 12:00:00"+session.offset)
 					s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
 						meta, err := rows.ColumnTypes()
 						if err != nil {
@@ -128,5 +132,34 @@ func TestReferenceDatetimeAgeFiniteUnaryTransaction(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("COMMIT", 0))
 			})
 		}
+	})
+}
+
+func TestReferenceDatetimeAgeFiniteZonedPlans(t *testing.T) {
+	datetimeAgeFiniteScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
+		const left, right = "2024-03-10 03:00:00-04", "2024-03-10 01:00:00-05"
+		const literal = "age(TIMESTAMPTZ '" + left + "',TIMESTAMPTZ '" + right + "')"
+		run(fixture.Exec("SET TIME ZONE 'America/New_York'", 0))
+		run(fixture.Exec("SET plan_cache_mode = force_generic_plan", 0))
+		run(fixture.Exec("PREPARE af_age_param(timestamptz,timestamptz) AS SELECT age($1,$2) AS result", 0))
+		run(fixture.Exec("PREPARE af_age_folded AS SELECT "+literal+" AS result", 0))
+		for _, session := range []struct{ zone, want string }{
+			{"America/New_York", "02:00:00"}, {"UTC", "01:00:00"},
+		} {
+			run(fixture.Exec("SET TIME ZONE '"+session.zone+"'", 0))
+			run(fixture.Select("EXECUTE af_age_param('"+left+"','"+right+"')", []string{"result"}, []string{"INTERVAL"}, [][]any{{session.want}}))
+			run(fixture.Select("EXECUTE af_age_folded", []string{"result"}, []string{"INTERVAL"}, [][]any{{"02:00:00"}}))
+			datetimeAgeFiniteValue(t, p, b, c, literal, "INTERVAL", session.want)
+		}
+		run(fixture.Exec("SET TIME ZONE 'America/New_York'", 0))
+		datetimeAgeFiniteBoth(t, p, b, c, fixture.Select("SELECT pg_catalog.age(TIMESTAMPTZ '"+left+"',$1) AS result", []string{"result"}, []string{"INTERVAL"}, [][]any{{"02:00:00"}}, "2024-03-10 06:00:00+00"))
+		datetimeAgeFiniteValue(t, p, b, c, "\"age\"(TIMESTAMPTZ '"+left+"',TIMESTAMP '2024-03-10 01:00:00')", "INTERVAL", "02:00:00")
+		// In the repeated hour the later instant has the earlier civil clock.
+		// Compare exact interval fields, not just interval equality.
+		datetimeAgeFiniteValue(t, p, b, c, "age(TIMESTAMPTZ '2024-11-03 01:15:00-05',TIMESTAMPTZ '2024-11-03 01:45:00-04')", "INTERVAL", "-1 mons +29 days 23:30:00")
+		datetimeAgeFiniteValue(t, p, b, c, "age(TIMESTAMPTZ '2024-11-03 01:45:00-04',TIMESTAMPTZ '2024-11-03 01:15:00-05')", "INTERVAL", "1 mon -29 days -23:30:00")
+		run(fixture.Exec("DEALLOCATE af_age_param", 0))
+		run(fixture.Exec("DEALLOCATE af_age_folded", 0))
 	})
 }

@@ -300,8 +300,8 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// pg_stat_clear_snapshot's non-strict VOLATILE/restricted metadata.
 	// oidvectortypes adds the released strict STABLE/parallel-safe
 	// OIDVECTOR-to-TEXT declaration1349 with an unnamed input.
-	if len(facts) != 2320 {
-		t.Fatalf("released represented overloads: got %d, want 2320", len(facts))
+	if len(facts) != 2322 {
+		t.Fatalf("released represented overloads: got %d, want 2322", len(facts))
 	}
 	return facts
 }

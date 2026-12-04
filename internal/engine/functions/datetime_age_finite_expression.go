@@ -172,8 +172,8 @@ func resolveDatetimeAgeFinite(prepared datetimeAgeFinitePreparation, name string
 	if matches > 1 {
 		return temporalSelection{Resolution: Ambiguous}
 	}
-	if selected == sqltype.Timestamptz {
-		return temporalSelection{Unsupported: name + " with time zone is unsupported"}
+	if name == "isfinite" && selected == sqltype.Timestamptz {
+		return temporalSelection{Unsupported: "isfinite with time zone is unsupported"}
 	}
 	if selected == sqltype.Interval && operands[0].Usage.Type != nil && operands[0].Usage.Type.BaseType().ID() == sqltype.Time {
 		return temporalSelection{Unsupported: "time to interval conversion is unsupported"}

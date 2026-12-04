@@ -45,6 +45,8 @@ func TestReferenceDatetimeAgeFiniteResolutionDiagnostics(t *testing.T) {
 			"age(TIMESTAMP '2004-06-01','2004-04-30')", "age('2004-06-01',TIMESTAMP '2004-04-30')",
 			"age(TIMESTAMP '2004-06-01',DATE '2004-04-30')", "age(DATE '2004-06-01',TIMESTAMP '2004-04-30')",
 			"pg_catalog.age(TIMESTAMP '2004-06-01',TIMESTAMP '2004-04-30')", "\"age\"(TIMESTAMP '2004-06-01',TIMESTAMP '2004-04-30')",
+			"age('2004-06-01','2004-04-30')", "age(DATE '2004-06-01',DATE '2004-04-30')", "age(DATE '2004-06-01','2004-04-30')",
+			"age(TIMESTAMPTZ '2004-06-01+00',TIMESTAMP '2004-04-30')", "age(TIMESTAMP '2004-06-01',TIMESTAMPTZ '2004-04-30+00')",
 		} {
 			t.Run(expression, func(t *testing.T) { datetimeAgeFiniteValue(t, p, b, c, expression, "INTERVAL", "1 mon 1 day") })
 		}
@@ -52,19 +54,13 @@ func TestReferenceDatetimeAgeFiniteResolutionDiagnostics(t *testing.T) {
 		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("CREATE DOMAIN af_interval AS interval", 0))
 		datetimeAgeFiniteValue(t, p, b, c, "age('2004-06-01'::af_timestamp,TIMESTAMP '2004-04-30')", "INTERVAL", "1 mon 1 day")
 		datetimeAgeFiniteValue(t, p, b, c, "isfinite('0'::af_interval)", "BOOL", true)
+		datetimeAgeFiniteValue(t, p, b, c, "age(NULL,NULL)", "INTERVAL", nil)
+		datetimeAgeFiniteValue(t, p, b, c, "age(CURRENT_DATE)", "INTERVAL", "00:00:00")
 		for _, tc := range []struct {
 			expression, boundary string
 			want                 any
 			typ                  string
 		}{
-			{"age(NULL,NULL)", "age with time zone is unsupported", nil, "INTERVAL"},
-			{"age('2004-06-01','2004-04-30')", "age with time zone is unsupported", "1 mon 1 day", "INTERVAL"},
-			{"age(DATE '2004-06-01',DATE '2004-04-30')", "age with time zone is unsupported", "1 mon 1 day", "INTERVAL"},
-			{"age(DATE '2004-06-01','2004-04-30')", "age with time zone is unsupported", "1 mon 1 day", "INTERVAL"},
-			{"age(TIMESTAMPTZ '2004-06-01+00',TIMESTAMP '2004-04-30')", "age with time zone is unsupported", "1 mon 1 day", "INTERVAL"},
-			{"age(TIMESTAMP '2004-06-01',TIMESTAMPTZ '2004-04-30+00')", "age with time zone is unsupported", "1 mon 1 day", "INTERVAL"},
-			{"age(CURRENT_DATE)", "age with time zone is unsupported", "00:00:00", "INTERVAL"},
-			{"age(CURRENT_DATE::timestamptz)", "age with time zone is unsupported", "00:00:00", "INTERVAL"},
 			{"isfinite(TIMESTAMPTZ 'infinity')", "isfinite with time zone is unsupported", false, "BOOL"},
 			{"isfinite(TIME '12:00')", "time to interval conversion is unsupported", true, "BOOL"},
 		} {
@@ -78,5 +74,14 @@ func TestReferenceDatetimeAgeFiniteResolutionDiagnostics(t *testing.T) {
 		}
 		datetimeAgeFiniteValue(t, p, b, c, "age('0'::xid)", "INT4", int64(2147483647))
 		datetimeAgeFiniteValue(t, p, b, c, "age(NULL::xid)", "INT4", nil)
+
+		t.Run("zoned_range", func(t *testing.T) {
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("SET TIME ZONE INTERVAL '+01:00' HOUR TO MINUTE", 0))
+			datetimeAgeFiniteFailure(t, p, b, c, "SELECT age(DATE '4714-11-24 BC',TIMESTAMPTZ '2000-01-01+00')", "22008", "date out of range for timestamp", "", 0)
+			datetimeAgeFiniteFailure(t, p, b, c, "SELECT age(TIMESTAMP '4714-11-24 BC',TIMESTAMPTZ '2000-01-01+00')", "22008", "timestamp out of range", "", 0)
+			// Civil projection can cross the unzoned upper limit without
+			// invalidating either of the two original instants.
+			datetimeAgeFiniteValue(t, p, b, c, "age(TIMESTAMPTZ '294276-12-31 23:59:59.999999+00',TIMESTAMPTZ '294276-12-31 23:59:59.999998+00')", "INTERVAL", "00:00:00.000001")
+		})
 	})
 }

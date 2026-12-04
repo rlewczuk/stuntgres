@@ -36,6 +36,7 @@ func TestRoutineDeclarationBuiltinInventory(t *testing.T) {
 		1311: "RETURN (($1, ($1 + $2)) OVERLAPS ($3, $4))\n",
 		1348: "BEGIN ATOMIC\n SELECT pg_description.description\n    FROM pg_description\n   WHERE ((pg_description.objoid = $1) AND (pg_description.objsubid = 0));\nEND\n",
 		1384: "RETURN date_part($1, ($2)::timestamp without time zone)\n",
+		1386: "RETURN age((CURRENT_DATE)::timestamp with time zone, $1)\n",
 		1426: "RETURN on_ppath($2, $1)\n",
 		1481: "RETURN log((10)::numeric, $1)\n",
 		1544: "RETURN polygon(12, $1)\n",

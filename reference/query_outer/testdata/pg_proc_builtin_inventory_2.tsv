@@ -11,6 +11,7 @@
 1192	generate_subscripts	11	12	1	1000	0	0	f	false	false	true	true	i	s	2	0	23	2277 23	\N	\N	\N	false	\N	generate_subscripts_nodir	\N	false	\N
 1193	array_fill	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	2277	2283 1007	\N	\N	\N	false	\N	array_fill	\N	false	\N
 1194	log10	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	701	701	\N	\N	\N	false	\N	dlog10	\N	false	\N
+1199	age	11	12	1	0	0	0	f	false	false	true	false	i	s	2	0	1186	1184 1184	\N	\N	\N	false	\N	timestamptz_age	\N	false	\N
 1200	interval	11	12	1	0	0	3918	f	false	false	true	false	i	s	2	0	1186	1186 23	\N	\N	\N	false	\N	interval_scale	\N	false	\N
 1215	obj_description	11	14	100	0	0	0	f	false	false	true	false	s	s	2	0	25	26 19	\N	\N	\N	false	\N		\N	true	\N
 1216	col_description	11	14	100	0	0	0	f	false	false	true	false	s	s	2	0	25	26 23	\N	\N	\N	false	\N		\N	true	\N
@@ -99,6 +100,7 @@
 1381	char_length	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	23	25	\N	\N	\N	false	\N	textlen	\N	false	\N
 1384	date_part	11	14	1	0	0	0	f	false	false	true	false	i	s	2	0	701	25 1082	\N	\N	\N	false	\N		\N	true	\N
 1385	date_part	11	12	1	0	0	0	f	false	false	true	false	i	s	2	0	701	25 1083	\N	\N	\N	false	\N	time_part	\N	false	\N
+1386	age	11	14	1	0	0	0	f	false	false	true	false	s	s	1	0	1186	1184	\N	\N	\N	false	\N		\N	true	\N
 1387	pg_get_constraintdef	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	25	26	\N	\N	\N	false	\N	pg_get_constraintdef	\N	false	\N
 1388	timetz	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	1266	1184	\N	\N	\N	false	\N	timestamptz_timetz	\N	false	\N
 1390	isfinite	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	16	1186	\N	\N	\N	false	\N	interval_finite	\N	false	\N

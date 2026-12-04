@@ -460,6 +460,7 @@ var irBuiltinFacts1 = []irBuiltinFact{
 	{1192, "generate_subscripts", "generate_subscripts_nodir", "INTERNAL", "INVOKER"},
 	{1193, "array_fill", "array_fill", "INTERNAL", "INVOKER"},
 	{1194, "log10", "dlog10", "INTERNAL", "INVOKER"},
+	{1199, "age", "timestamptz_age", "INTERNAL", "INVOKER"},
 	{1215, "obj_description", "", "SQL", "INVOKER"},
 	{1216, "col_description", "", "SQL", "INVOKER"},
 	{1217, "date_trunc", "timestamptz_trunc", "INTERNAL", "INVOKER"},

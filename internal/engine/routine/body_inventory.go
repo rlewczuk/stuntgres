@@ -119,6 +119,7 @@ var builtinRoutineDeclarationBodies = func() map[ids.OID]sqltype.StructuralTree 
 		1309: overlaps(1083, true, true), 1310: overlaps(1083, false, true), 1311: overlaps(1083, true, false),
 		1348: description(2609, "pg_description", false, false),
 		1384: ret(f("date_part", "25,1114"), t("("), a(0), t(", ("), a(1), t(")::"), typ(1114, "timestamp without time zone"), t(")")),
+		1386: ret(f("age", "1184,1184"), t("((CURRENT_DATE)::"), typ(1184, "timestamp with time zone"), t(", "), a(0), t(")")),
 		1426: ret(f("on_ppath", "600,602"), t("("), a(1), t(", "), a(0), t(")")),
 		1481: log(), 1544: ret(f("polygon", "23,718"), t("(12, "), a(0), t(")")),
 		1708: ret(f("round", "1700,23"), t("("), a(0), t(", 0)")), 1710: ret(f("trunc", "1700,23"), t("("), a(0), t(", 0)")), 1741: log(),

@@ -17,6 +17,7 @@ var builtinRoutineBodyEdges = [...]struct {
 	{1810, 141, catalog.BodyAlways}, {1810, 720, catalog.BodyAlways}, {1812, 1681, catalog.BodyAlways},
 	{1708, 1707, catalog.BodyAlways}, {1710, 1709, catalog.BodyAlways},
 	{1384, 2021, catalog.BodyAlways}, {1384, 2024, catalog.BodyAlways},
+	{1386, 1199, catalog.BodyAlways}, {1386, 1174, catalog.BodyAlways},
 	{2059, 2058, catalog.BodyAlways}, {2059, 2024, catalog.BodyAlways},
 	{1296, 1272, catalog.BodyAlways}, {1298, 1297, catalog.BodyAlways},
 	{1848, 1747, catalog.BodyAlways}, {2546, 2071, catalog.BodyAlways}, {2547, 1749, catalog.BodyAlways},

@@ -124,6 +124,7 @@ func TestRoutineBodyEveryProviderOriginalLifetime(t *testing.T) {
 		{879, "lpad(t,i)", []ids.OID{873}}, {880, "rpad(t,i)", []ids.OID{874}},
 		{1811, "bit_length(t)", []ids.OID{1374, 141}}, {1810, "bit_length(b)", []ids.OID{720, 141}}, {1812, "bit_length(bs)", []ids.OID{1681}},
 		{1708, "round(n)", []ids.OID{1707}}, {1710, "trunc(n)", []ids.OID{1709}}, {1384, "date_part('year',d)", []ids.OID{2024, 2021}}, {2059, "age(ts)", []ids.OID{2024, 2058}},
+		{1386, "age(zt)", []ids.OID{1174, 1199}},
 		{1741, "log(n)", []ids.OID{1736}}, {1481, "log10(n)", []ids.OID{1736}},
 		{1296, "tm+d", []ids.OID{1272}}, {1298, "tz+d", []ids.OID{1297}}, {1848, "iv+tm", []ids.OID{1747}}, {2546, "iv+d", []ids.OID{2071}}, {2547, "iv+tz", []ids.OID{1749}},
 		{2548, "iv+ts", []ids.OID{2032}}, {2549, "iv+zt", []ids.OID{1189}}, {2550, "i+d", []ids.OID{1141}},

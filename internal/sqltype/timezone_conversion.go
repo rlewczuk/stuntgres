@@ -51,6 +51,9 @@ func temporalConversion(v Value, target Usage, env InputEnvironment) (Value, err
 			east = env.Zone.CivilOffset(floorDiv(n, 1000000) + 946684800)
 			n -= int64(east) * 1000000
 			if n < timestampMinimum || n >= timestampEnd {
+				if source == Date {
+					return Value{}, sqlstate.New("22008", "date out of range for timestamp")
+				}
 				return Value{}, sqlstate.New("22008", "timestamp out of range")
 			}
 		}

@@ -54,26 +54,30 @@ func TestReferenceDatetimeAgeFiniteFiniteMatrix(t *testing.T) {
 
 func TestReferenceDatetimeAgeFiniteInfinityNullDiagnostics(t *testing.T) {
 	datetimeAgeFiniteScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
-		for _, tc := range []struct {
-			expression string
-			want       any
-		}{
-			{"age(TIMESTAMP 'infinity')", "-infinity"}, {"age(TIMESTAMP '-infinity')", "infinity"},
-			{"age(TIMESTAMP 'infinity',TIMESTAMP '2000-01-01')", "infinity"},
-			{"age(TIMESTAMP '-infinity',TIMESTAMP '2000-01-01')", "-infinity"},
-			{"age(TIMESTAMP '2000-01-01',TIMESTAMP 'infinity')", "-infinity"},
-			{"age(TIMESTAMP '2000-01-01',TIMESTAMP '-infinity')", "infinity"},
-			{"age(TIMESTAMP 'infinity',TIMESTAMP '-infinity')", "infinity"},
-			{"age(TIMESTAMP '-infinity',TIMESTAMP 'infinity')", "-infinity"},
-			{"age(NULL::timestamp)", nil}, {"age(NULL::timestamp,TIMESTAMP 'infinity')", nil},
-			{"age(TIMESTAMP '-infinity',NULL::timestamp)", nil},
-		} {
-			t.Run(tc.expression, func(t *testing.T) { datetimeAgeFiniteValue(t, p, b, c, tc.expression, "INTERVAL", tc.want) })
-		}
-		for _, sign := range []string{"infinity", "-infinity"} {
-			t.Run(sign, func(t *testing.T) {
-				datetimeAgeFiniteFailure(t, p, b, c, "SELECT age(TIMESTAMP '"+sign+"',TIMESTAMP '"+sign+"')", "22008", "interval out of range", "", 0)
-				datetimeAgeFiniteValue(t, p, b, c, "age(TIMESTAMP '2000-01-01',TIMESTAMP '2000-01-01')", "INTERVAL", "00:00:00")
+		for _, typ := range []string{"TIMESTAMP", "TIMESTAMPTZ"} {
+			t.Run(typ, func(t *testing.T) {
+				literal := func(value string) string { return typ + " '" + value + "'" }
+				call := func(left, right string) string { return "age(" + left + "," + right + ")" }
+				finite, positive, negative := literal("2000-01-01"), literal("infinity"), literal("-infinity")
+				null := "NULL::" + typ
+				for _, tc := range []struct {
+					expression string
+					want       any
+				}{
+					{"age(" + positive + ")", "-infinity"}, {"age(" + negative + ")", "infinity"},
+					{call(positive, finite), "infinity"}, {call(negative, finite), "-infinity"},
+					{call(finite, positive), "-infinity"}, {call(finite, negative), "infinity"},
+					{call(positive, negative), "infinity"}, {call(negative, positive), "-infinity"},
+					{"age(" + null + ")", nil}, {call(null, positive), nil}, {call(negative, null), nil},
+				} {
+					t.Run(tc.expression, func(t *testing.T) { datetimeAgeFiniteValue(t, p, b, c, tc.expression, "INTERVAL", tc.want) })
+				}
+				for _, sign := range []string{positive, negative} {
+					t.Run(sign, func(t *testing.T) {
+						datetimeAgeFiniteFailure(t, p, b, c, "SELECT "+call(sign, sign), "22008", "interval out of range", "", 0)
+						datetimeAgeFiniteValue(t, p, b, c, call(finite, finite), "INTERVAL", "00:00:00")
+					})
+				}
 			})
 		}
 	})
@@ -98,10 +102,8 @@ func TestReferenceDatetimeAgeFiniteFeatureSmoke(t *testing.T) {
 				datetimeAgeFiniteValue(t, p, b, c, "isfinite(INTERVAL '0')", "BOOL", true)
 			})
 		}
-		if b.PG {
-			datetimeAgeFiniteValue(t, p, b, c, "age(CURRENT_DATE::timestamptz)", "INTERVAL", "00:00:00")
-		} else {
-			datetimeAgeFiniteFailure(t, p, b, c, "SELECT age(TIMESTAMPTZ '2000-01-01+00')", "0A000", "age with time zone is unsupported", "", 8)
-		}
+		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("SET TIME ZONE 'America/New_York'", 0))
+		datetimeAgeFiniteValue(t, p, b, c, "age(TIMESTAMPTZ '2024-03-10 03:00:00-04',TIMESTAMPTZ '2024-03-10 01:00:00-05')", "INTERVAL", "02:00:00")
+		datetimeAgeFiniteValue(t, p, b, c, "age(CURRENT_DATE::timestamptz)", "INTERVAL", "00:00:00")
 	})
 }

@@ -143,6 +143,7 @@ func TestReferenceRoutineDeparseBuiltins(t *testing.T) {
 			}
 		}
 		routineDeparseText(t, p, b, c, "SELECT pg_get_functiondef(1708::oid) AS definition", "CREATE OR REPLACE FUNCTION pg_catalog.round(numeric)\n RETURNS numeric\n LANGUAGE sql\n IMMUTABLE PARALLEL SAFE STRICT COST 1\nRETURN round($1, 0)\n")
+		routineDeparseText(t, p, b, c, "SELECT pg_get_functiondef(1386::oid) AS definition", "CREATE OR REPLACE FUNCTION pg_catalog.age(timestamp with time zone)\n RETURNS interval\n LANGUAGE sql\n STABLE PARALLEL SAFE STRICT COST 1\nRETURN age((CURRENT_DATE)::timestamp with time zone, $1)\n")
 		// Identity includes output formals, unlike regprocedure's input signature.
 		routineDeparseText(t, p, b, c, "SELECT pg_get_function_identity_arguments('jsonb_each(jsonb)'::regprocedure) AS definition", "from_json jsonb, OUT key text, OUT value jsonb")
 		routineDeparseText(t, p, b, c, "SELECT pg_get_function_result('jsonb_each(jsonb)'::regprocedure) AS definition", "SETOF record")

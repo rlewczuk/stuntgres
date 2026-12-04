@@ -29,22 +29,27 @@ func TestDatetimeAgeFiniteBindingPropertiesAndRemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name       string
-		args       []parser.Expr
-		result     sqltype.ID
-		volatility expr.Volatility
+		name          string
+		args          []parser.Expr
+		input, result sqltype.ID
+		volatility    expr.Volatility
 	}{
-		{"age", []parser.Expr{ageFiniteTyped("timestamp", "2000-01-01")}, sqltype.Interval, expr.Stable},
-		{"age", []parser.Expr{ageFiniteTyped("timestamp", "2004-06-01"), ageFiniteTyped("date", "2004-04-30")}, sqltype.Interval, expr.Immutable},
-		{"isfinite", []parser.Expr{ageFiniteTyped("date", "infinity")}, sqltype.Bool, expr.Immutable},
-		{"isfinite", []parser.Expr{ageFiniteTyped("timestamp", "infinity")}, sqltype.Bool, expr.Immutable},
-		{"isfinite", []parser.Expr{ageFiniteTyped("interval", "infinity")}, sqltype.Bool, expr.Immutable},
+		{"age", []parser.Expr{ageFiniteTyped("timestamp", "2000-01-01")}, sqltype.Timestamp, sqltype.Interval, expr.Stable},
+		{"age", []parser.Expr{ageFiniteTyped("date", "2000-01-01")}, sqltype.Timestamptz, sqltype.Interval, expr.Stable},
+		{"age", []parser.Expr{ageFiniteTyped("timestamp", "2004-06-01"), ageFiniteTyped("date", "2004-04-30")}, sqltype.Timestamp, sqltype.Interval, expr.Immutable},
+		{"age", []parser.Expr{datetimeMakeString("2004-06-01"), datetimeMakeString("2004-04-30")}, sqltype.Timestamptz, sqltype.Interval, expr.Immutable},
+		{"isfinite", []parser.Expr{ageFiniteTyped("date", "infinity")}, sqltype.Date, sqltype.Bool, expr.Immutable},
+		{"isfinite", []parser.Expr{ageFiniteTyped("timestamp", "infinity")}, sqltype.Timestamp, sqltype.Bool, expr.Immutable},
+		{"isfinite", []parser.Expr{ageFiniteTyped("interval", "infinity")}, sqltype.Interval, sqltype.Bool, expr.Immutable},
 	} {
 		node, err := b.BindFunctionProvider(datetimeMakeRaw(tc.name, tc.args...))
 		if err != nil {
 			t.Fatal(tc, err)
 		}
 		e := node.(functions.DatetimeAgeFinite)
+		if e.Plan.InputID() != tc.input {
+			t.Fatal(tc, e.Plan.InputID())
+		}
 		if e.ResultUsage().Type.ID() != tc.result || e.ResultUsage().Typmod != -1 || e.Properties().Volatility != tc.volatility || exec.PlannedVolatility(e) != tc.volatility || plan.GenerationImmutable(e) != (tc.volatility == expr.Immutable) {
 			t.Fatal(tc, e.Properties())
 		}
@@ -107,8 +112,6 @@ func TestDatetimeAgeFiniteResolutionFailures(t *testing.T) {
 		{datetimeMakeRaw("isfinite", parser.ParameterExpr{Number: 1}), "42725", "function isfinite(unknown) is not unique", "Could not choose a best candidate function. You might need to add explicit type casts."},
 		{datetimeMakeRaw("age", datetimeMakeInteger(1)), "42883", "function age(integer) does not exist", "No function matches the given name and argument types. You might need to add explicit type casts."},
 		{datetimeMakeRaw("isfinite", ageFiniteTyped("text", "infinity")), "42883", "function isfinite(text) does not exist", "No function matches the given name and argument types. You might need to add explicit type casts."},
-		{datetimeMakeRaw("age", ageFiniteTyped("date", "2000-01-01")), "0A000", "age with time zone is unsupported", ""},
-		{datetimeMakeRaw("age", datetimeMakeString("2004-06-01"), datetimeMakeString("2004-04-30")), "0A000", "age with time zone is unsupported", ""},
 		{datetimeMakeRaw("isfinite", ageFiniteTyped("timestamptz", "infinity")), "0A000", "isfinite with time zone is unsupported", ""},
 		{datetimeMakeRaw("isfinite", ageFiniteTyped("time", "12:00")), "0A000", "time to interval conversion is unsupported", ""},
 	} {
@@ -122,8 +125,7 @@ func TestDatetimeAgeFiniteResolutionFailures(t *testing.T) {
 }
 
 func TestDatetimeAgeUnaryRetagsHiddenDateAuthority(t *testing.T) {
-	b := enginetest.ExpressionBinder(t, context.Background(), engine.New(), sqltype.InputEnvironment{}, nil)
-	node, err := b.BindFunctionProvider(datetimeMakeRaw("age", ageFiniteTyped("timestamp", "2000-01-01")))
+	zone, err := sqltype.ResolveZone("UTC")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,25 +135,30 @@ func TestDatetimeAgeUnaryRetagsHiddenDateAuthority(t *testing.T) {
 			date = d
 		}
 	}
-	next, changed, err := stored.RetagTypes(engine.New().CatalogRead(), node, func(d *sqltype.Descriptor) *sqltype.Descriptor {
-		if d.ID() == sqltype.Date {
-			return date
-		}
-		return d
-	})
-	if err != nil || !changed || next.ResultUsage() != node.ResultUsage() {
-		t.Fatal("hidden current-date authority was not remapped", next, changed, err)
-	}
-	zone, err := sqltype.ResolveZone("UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := next.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Input: sqltype.InputEnvironment{Zone: zone, TransactionStart: time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	months, days, micros, err := value.Interval()
-	if err != nil || months != 0 || days != 0 || micros != 0 {
-		t.Fatal(value, err)
+	for _, typ := range []string{"timestamp", "timestamptz"} {
+		t.Run(typ, func(t *testing.T) {
+			b := enginetest.ExpressionBinder(t, context.Background(), engine.New(), sqltype.InputEnvironment{}, nil)
+			node, err := b.BindFunctionProvider(datetimeMakeRaw("age", ageFiniteTyped(typ, "2000-01-01")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, changed, err := stored.RetagTypes(engine.New().CatalogRead(), node, func(d *sqltype.Descriptor) *sqltype.Descriptor {
+				if d.ID() == sqltype.Date {
+					return date
+				}
+				return d
+			})
+			if err != nil || !changed || next.ResultUsage() != node.ResultUsage() {
+				t.Fatal("hidden current-date authority was not remapped", next, changed, err)
+			}
+			value, err := next.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Input: sqltype.InputEnvironment{Zone: zone, TransactionStart: time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			months, days, micros, err := value.Interval()
+			if err != nil || months != 0 || days != 0 || micros != 0 {
+				t.Fatal(value, err)
+			}
+		})
 	}
 }

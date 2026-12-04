@@ -12,6 +12,7 @@ var irBuiltinFacts2 = []irBuiltinFact{
 	{1381, "char_length", "textlen", "INTERNAL", "INVOKER"},
 	{1384, "date_part", "", "SQL", "INVOKER"},
 	{1385, "date_part", "time_part", "INTERNAL", "INVOKER"},
+	{1386, "age", "", "SQL", "INVOKER"},
 	{1387, "pg_get_constraintdef", "pg_get_constraintdef", "INTERNAL", "INVOKER"},
 	{1390, "isfinite", "interval_finite", "INTERNAL", "INVOKER"},
 	{1394, "abs", "float4abs", "INTERNAL", "INVOKER"},

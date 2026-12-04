@@ -16,6 +16,8 @@ func TestReferenceDatetimeAgeFiniteChildDiagnostics(t *testing.T) {
 		for _, tc := range []struct{ name, query, code, message string }{
 			{"age_malformed", "SELECT age(TIMESTAMP 'nonsense')", "22007", `invalid input syntax for type timestamp: "nonsense"`},
 			{"age_range", "SELECT age(TIMESTAMP '294277-01-01',TIMESTAMP '2000-01-01')", "22008", `timestamp out of range: "294277-01-01"`},
+			{"zoned_literal_before_null", "SELECT age(TIMESTAMPTZ 'nonsense',NULL::timestamptz)", "22007", `invalid input syntax for type timestamp with time zone: "nonsense"`},
+			{"zoned_age_range", "SELECT age(TIMESTAMPTZ '294277-01-01+00',TIMESTAMPTZ '2000-01-01+00')", "22008", `timestamp out of range: "294277-01-01+00"`},
 			{"date_malformed", "SELECT isfinite(DATE 'bad')", "22007", `invalid input syntax for type date: "bad"`},
 			{"date_range", "SELECT isfinite(DATE '5874898-01-01')", "22008", `date out of range: "5874898-01-01"`},
 			{"timestamp_malformed", "SELECT isfinite(TIMESTAMP 'nonsense')", "22007", `invalid input syntax for type timestamp: "nonsense"`},
@@ -63,6 +65,14 @@ func TestReferenceDatetimeAgeFiniteChildDiagnostics(t *testing.T) {
 				{[]any{nil, "nonsense"}, "22007", `invalid input syntax for type timestamp: "nonsense"`, 2},
 				{[]any{nil, "294277-01-01"}, "22008", `timestamp out of range: "294277-01-01"`, 2},
 			}, []any{"2004-06-01", "2004-04-30"}, "1 mon 1 day"},
+			{"zoned_age", "SELECT age($1::timestamptz,$2::timestamptz) AS result", "INTERVAL", []struct {
+				args          []any
+				code, message string
+				parameter     int
+			}{
+				{[]any{"nonsense", nil}, "22007", `invalid input syntax for type timestamp with time zone: "nonsense"`, 1},
+				{[]any{nil, "294277-01-01+00"}, "22008", `timestamp out of range: "294277-01-01+00"`, 2},
+			}, []any{"2004-06-01+00", "2004-04-30+00"}, "1 mon 1 day"},
 			{"date", "SELECT isfinite($1::date) AS result", "BOOL", []struct {
 				args          []any
 				code, message string

@@ -146,8 +146,8 @@ func TestReferenceInfoRoutinesBuiltinInventory(t *testing.T) {
 		irBuiltinFact{3171, "lo_tell64", "be_lo_tell64", "INTERNAL", "INVOKER"},
 		irBuiltinFact{2282, "pg_get_backend_memory_contexts", "pg_get_backend_memory_contexts", "INTERNAL", "INVOKER"},
 	)
-	if len(facts) != 1827 {
-		t.Fatalf("released represented inventory: got %d, want 1827", len(facts))
+	if len(facts) != 1829 {
+		t.Fatalf("released represented inventory: got %d, want 1829", len(facts))
 	}
 	seen := make(map[uint32]bool, len(facts))
 	for _, fact := range facts {

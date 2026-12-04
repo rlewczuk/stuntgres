@@ -44,12 +44,110 @@ func TestDatetimeAgeComponents(t *testing.T) {
 				if reverse {
 					l, r, m, day, clock = r, l, -m, -day, -clock
 				}
-				v, err := symbolicTimestampAge(d[Interval], l, r)
+				v, err := symbolicTimestampAge(d[Interval], l, r, nil)
 				if err != nil || v.months != m || v.days != day || v.integer != clock || v.Type() != d[Interval] {
 					t.Fatal(v, err, m, day, clock)
 				}
 			}
 		})
+	}
+}
+
+func TestDatetimeAgeTimestamptzComponents(t *testing.T) {
+	d := datetimeMakeDescriptors()
+	p, err := BindDatetimeAgeFinite("age", d[Timestamptz], d[Interval], nil, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newYork, err := ResolveZone("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const (
+		springLeft  = "2024-03-10 03:00:00-04"
+		springRight = "2024-03-10 01:00:00-05"
+		fallLeft    = "2024-11-03 01:15:00-05"
+		fallRight   = "2024-11-03 01:45:00-04"
+	)
+	for _, tc := range []struct {
+		name, left, right string
+		zone              *Zone
+		months, days      int32
+		micros            int64
+	}{
+		{"spring NY", springLeft, springRight, newYork, 0, 0, 7200000000},
+		{"spring UTC", springLeft, springRight, nil, 0, 0, 3600000000},
+		{"fall equal wall clocks", "2024-11-03 01:30:00-05", "2024-11-03 01:30:00-04", newYork, 0, 0, 0},
+		{"fall NY wall clock inversion", fallLeft, fallRight, newYork, -1, 29, 84600000000},
+		{"fall UTC", fallLeft, fallRight, nil, 0, 0, 1800000000},
+		{"rollover", "2024-03-31 23:00:00+00", "2024-02-29 00:00:00+00", FixedZone("+02", 2*60*60), 1, 0, 82800000000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			left, err := d[Timestamptz].Input(ctx, tc.left, -1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			right, err := d[Timestamptz].Input(ctx, tc.right, -1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env := InputEnvironment{Zone: tc.zone}
+			for _, reverse := range []bool{false, true} {
+				l, r, m, day, clock := left, right, tc.months, tc.days, tc.micros
+				if reverse {
+					l, r, m, day, clock = r, l, -m, -day, -clock
+				}
+				v, err := p.Evaluate(ctx, []Value{l, r}, env)
+				if err != nil || v.Type() != d[Interval] || v.months != m || v.days != day || v.integer != clock {
+					t.Fatal(v, err, m, day, clock)
+				}
+			}
+		})
+	}
+}
+
+func TestDatetimeAgeTimestamptzEndpoint(t *testing.T) {
+	d := datetimeMakeDescriptors()
+	p, err := BindDatetimeAgeFinite("age", d[Timestamptz], d[Interval], nil, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, _ := TimestampValue(d[Timestamptz], timestampEnd-1)
+	right, _ := TimestampValue(d[Timestamptz], timestampEnd-1-microsPerDay)
+	// Force overflow only for the later instant if the offset is added to
+	// the whole timestamp instead of to its clock.
+	env := InputEnvironment{Zone: FixedZone("test +9d", 9*24*60*60)}
+	v, err := p.Evaluate(context.Background(), []Value{left, right}, env)
+	if err != nil || v.months != 0 || v.days != 1 || v.integer != 0 {
+		t.Fatal(v, err)
+	}
+}
+
+func TestDatetimeAgeTimestamptzUnaryTransactionMidnight(t *testing.T) {
+	d := datetimeMakeDescriptors()
+	p, err := BindDatetimeAgeFinite("age", d[Timestamptz], d[Interval], d[Date], 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	arg, err := d[Timestamptz].Input(ctx, "2024-03-10 07:00:00+00", -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Date(2024, 3, 10, 7, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		zone   string
+		micros int64
+	}{{"America/New_York", -10800000000}, {"UTC", -25200000000}} {
+		zone, err := ResolveZone(tc.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := p.Evaluate(ctx, []Value{arg}, InputEnvironment{TransactionStart: stamp, Zone: zone})
+		if err != nil || v.months != 0 || v.days != 0 || v.integer != tc.micros {
+			t.Fatal(tc, v, err)
+		}
 	}
 }
 

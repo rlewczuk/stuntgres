@@ -18,7 +18,7 @@ type DatetimeAgeFinitePlan struct {
 func BindDatetimeAgeFinite(name string, input, result, date *Descriptor, count int) (DatetimeAgeFinitePlan, error) {
 	valid := input != nil && result != nil
 	if name == "age" {
-		valid = valid && input.ID() == Timestamp && result.ID() == Interval && (count == 1 || count == 2) && (count == 2 || date != nil && date.ID() == Date)
+		valid = valid && (input.ID() == Timestamp || input.ID() == Timestamptz) && result.ID() == Interval && (count == 1 || count == 2) && (count == 2 || date != nil && date.ID() == Date)
 	} else if name == "isfinite" {
 		valid = valid && result.ID() == Bool && count == 1 && (input.ID() == Date || input.ID() == Timestamp || input.ID() == Interval)
 	} else {
@@ -30,8 +30,10 @@ func BindDatetimeAgeFinite(name string, input, result, date *Descriptor, count i
 	return DatetimeAgeFinitePlan{name, input, result, date, count}, nil
 }
 
-func (p DatetimeAgeFinitePlan) Name() string           { return p.name }
-func (p DatetimeAgeFinitePlan) InputID() ID            { return p.input.ID() }
+func (p DatetimeAgeFinitePlan) Name() string { return p.name }
+func (p DatetimeAgeFinitePlan) InputID() ID  { return p.input.ID() }
+
+// Binary age is immutable in PostgreSQL even when it reads the evaluation zone.
 func (p DatetimeAgeFinitePlan) SessionDependent() bool { return p.name == "age" && p.count == 1 }
 func (p DatetimeAgeFinitePlan) Retag(retained func(*Descriptor) *Descriptor) (DatetimeAgeFinitePlan, error) {
 	date := p.date
@@ -70,6 +72,7 @@ func (p DatetimeAgeFinitePlan) Evaluate(ctx context.Context, args []Value, env I
 		}
 		return Boolean(p.result, finite), nil
 	}
+	zoned := p.input.ID() == Timestamptz
 	left, right := args[0].integer, int64(0)
 	if p.count == 2 {
 		right = args[1].integer
@@ -78,12 +81,25 @@ func (p DatetimeAgeFinitePlan) Evaluate(ctx context.Context, args []Value, env I
 		if err != nil {
 			return Value{}, err
 		}
-		left, right = date.integer*microsPerDay, left
+		right = left
+		if zoned {
+			midnight, err := temporalConversion(date, p.input.Usage(), env)
+			if err != nil {
+				return Value{}, err
+			}
+			left = midnight.integer
+		} else {
+			left = date.integer * microsPerDay
+		}
 	}
-	return symbolicTimestampAge(p.result, left, right)
+	var zone *Zone
+	if zoned {
+		zone = env.Zone
+	}
+	return symbolicTimestampAge(p.result, left, right, zone)
 }
 
-func symbolicTimestampAge(result *Descriptor, left, right int64) (Value, error) {
+func symbolicTimestampAge(result *Descriptor, left, right int64, zone *Zone) (Value, error) {
 	li, ri := timestampInfinity(left), timestampInfinity(right)
 	if li != 0 || ri != 0 {
 		if li == ri {
@@ -94,13 +110,16 @@ func symbolicTimestampAge(result *Descriptor, left, right int64) (Value, error) 
 		}
 		return arithmeticIntervalInfinity(result, -ri)
 	}
-	ld, rd := floorDiv(left, microsPerDay), floorDiv(right, microsPerDay)
+	ld, lc := timestampAgeDayClock(left, zone)
+	rd, rc := timestampAgeDayClock(right, zone)
 	ly, lm, lday := dayCivil(ld)
 	ry, rm, rday := dayCivil(rd)
 	year, month, day := ly-ry, lm-rm, lday-rday
 	// Subtract only within-day microseconds: equivalent to borrowing through
 	// fractional seconds/minutes/hours, without overflowing whole timestamps.
-	clock := (left - ld*microsPerDay) - (right - rd*microsPerDay)
+	clock := lc - rc
+	// The earlier instant determines the orientation and month to borrow
+	// from even when its local clock appears later during a DST fold.
 	negative := left < right
 	borrowYear, borrowMonth := ry, rm
 	if negative {
@@ -124,4 +143,21 @@ func symbolicTimestampAge(result *Descriptor, left, right int64) (Value, error) 
 		months, day, clock = -months, -day, -clock
 	}
 	return IntervalValue(result, months, int32(day), clock)
+}
+
+func timestampAgeDayClock(raw int64, zone *Zone) (day, clock int64) {
+	day, clock = raw/microsPerDay, raw%microsPerDay
+	if clock < 0 {
+		day--
+		clock += microsPerDay
+	}
+	if zone != nil {
+		east, _ := zone.OffsetAt(floorDiv(raw, 1000000) + 946684800)
+		// Shift the bounded clock rather than the whole microsecond instant.
+		clock += int64(east) * 1000000
+		carry := floorDiv(clock, microsPerDay)
+		day += carry
+		clock -= carry * microsPerDay
+	}
+	return day, clock
 }
