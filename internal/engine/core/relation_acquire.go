@@ -249,9 +249,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 	if err != nil || !ok {
 		return err
 	}
-	name, mode, ownerOnly := target.Name, target.Mode, target.OwnerOnly
-	rename, ifExists, tableRename := target.Rename, target.IfExists, target.TableRename
-	viewReplacement := target.ViewReplacement
+	name, mode, ownerOnly, rename := target.Name, target.Mode, target.OwnerOnly, target.Rename
 	if !source && parser.ModifyingStatement(stmt) && len(name.Parts) == 1 {
 		if _, named := s.Engine().AnalysisHost(s.Op).LookupNamedRelation(name.Parts[0].Text); named {
 			return sqlstate.New("0A000", fmt.Sprintf(`relation "%s" cannot be the target of a modifying statement`, name.Parts[0].Text))
@@ -264,141 +262,9 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		e.Mu.Unlock()
 		return ids.ErrCatalogReplaced
 	}
-	auth, err := s.statementAuthorizationLocked(authorityStmt)
-	parentAuth := auth
-	if err == nil {
-		err = view.PolicyPreflight(s.Op, auth.View, stmt, true)
-	}
-	if _, attaching := stmt.(*parser.AlterTableAttachPartition); attaching && err == nil {
-		parentAuth, err = e.PartitionAttachAuthorization(s.Op, auth)
-	}
-	if creation, ok := stmt.(*parser.CreateTable); ok && err == nil {
-		parentAuth, err = e.PartitionParentAuthorization(s.Op, auth, creation)
-		if err == nil {
-			err = s.checkPartitionCreationNamespaceLocked(auth, creation)
-		}
-	}
-	var ref ids.ObjectRef
-	retained := false
-	if err == nil {
-		if selection, ok := stmt.(*parser.Select); source && ok {
-			if table, ok := selection.From.(*parser.TableReference); ok {
-				ref = s.QueryLockAdmission.TableQueries[table].Ref
-			}
-		} else if s.prepared.reuse != nil {
-			switch stmt.(type) {
-			case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-				if s.prepared.reuse.Targets != nil {
-					ref = s.prepared.reuse.Targets[stmt]
-				} else {
-					ref = s.prepared.reuse.Target
-				}
-			}
-		}
-		if ref.Domain() != nil {
-			retained = true
-			ref, err = e.admittedReference(auth, name, ref)
-		} else if viewReplacement {
-			// CREATE targets only its creation namespace, not a same-named
-			// relation later in the lookup path. Qualified creation needs
-			// CREATE, not USAGE; body lookup retains its independent authority.
-			ns := s.ViewCreationOrZero().Namespace
-			if s.ViewCreationOrZero().Changes != nil {
-				auth.Catalog = e.PrivateCatalogLocked(s.ViewCreationOrZero().Changes)
-				auth.Recapture(auth.Catalog)
-			}
-			err = auth.CheckCreate(ns)
-			if err == nil {
-				s.viewCreation().Namespace = ns
-				address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns.Address, Name: name.Parts[len(name.Parts)-1].Text})
-				if address != (ids.ObjectAddress{}) {
-					ref = e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address)
-				}
-			}
-		} else if !rename && (mode == lock.AccessShare || mode == lock.RowShare || mode == lock.RowExclusive) {
-			if _, copyTarget := stmt.(*parser.Copy); copyTarget {
-				ref, err = e.ResolveRelationReference(auth, name, true)
-			} else {
-				ref, err = e.ResolveReference(auth, name)
-			}
-		} else {
-			_, indexBuild := stmt.(*parser.CreateIndex)
-			_, partitionCreate := stmt.(*parser.CreateTable)
-			ref, err = e.ResolveRelationReference(parentAuth, name, mode == lock.ShareUpdateExclusive || rename || indexBuild || partitionCreate)
-		}
-	}
-	if rename && ifExists && table.RenameMissing(err) {
-		err = nil
-	}
-	if err == nil {
-		switch utility := stmt.(type) {
-		case *parser.CreateView:
-			if ref.Domain() != nil {
-				err = auth.Check(access.Requirement{Object: ref, OwnerOnly: true})
-				if err == nil {
-					d := auth.Catalog.MustRelation(ref.Address)
-					if d.RelationKind != catalog.ViewRelation {
-						err = sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, d.Name()))
-					}
-				}
-			}
-		case *parser.AlterView:
-			if ref.Domain() != nil {
-				err = view.AlterViewAuthority(parentAuth.View, parentAuth, ref, utility)
-			}
-		}
-		if ownerOnly && !viewReplacement && err == nil {
-			if ref.Domain() != nil {
-				err = parentAuth.Check(access.Requirement{Object: ref, OwnerOnly: true, OwnerNoun: view.PolicyOwnerNoun(stmt)})
-				if _, altering := stmt.(*parser.AlterTable); altering && err == nil {
-					err = table.AlterTableLookupKind(parentAuth.Catalog.MustRelation(ref.Address))
-				}
-			}
-			if tableRename && ref.Domain() != nil && err == nil {
-				err = auth.CheckCreate(e.Catalog.Domain.Ref(ref.Epoch, auth.Catalog.Get(ref.Address).Namespace()))
-			}
-		}
-		if err == nil && ref.Domain() != nil {
-			err = partition.ConsumerBoundary(auth.Catalog, stmt, auth.Catalog.MustRelation(ref.Address), partitionReplayAllowed(s.Op, auth))
-		}
-	}
-	var definitionStamp ids.DefinitionRevision
-	var materializedAlterAuthority *catalog.Relation
-	if err == nil && ref.Domain() != nil {
-		definitionStamp = DefinitionStamp(auth.Catalog.Get(ref.Address), PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences})
-		if utility, ok := stmt.(*parser.AlterView); ok && utility.Materialized {
-			materializedAlterAuthority = auth.Catalog.MustRelation(ref.Address)
-		}
-		_, attaching := stmt.(*parser.AlterTableAttachPartition)
-		_, detaching := stmt.(*parser.AlterTableDetachPartition)
-		alter, altering := stmt.(*parser.AlterTable)
-		if source || session.StatementTraits(stmt).PreparableBody || attaching || detaching || altering && table.HasRelationshipActions(alter.Actions) {
-			lexical := ref
-			if retained {
-				lexical, err = e.AdmissionNameReference(auth, name)
-			}
-			if source {
-				table := stmt.(*parser.Select).From.(*parser.TableReference)
-				entry := s.QueryLockAdmission.TableQueries[table]
-				entry.Lexical = lexical
-				s.QueryLockAdmission.TableQueries[table] = entry
-			} else {
-				s.AdmittedTargetName, s.AdmittedTargetLexical = name, lexical
-			}
-		}
-	}
-	var typedSourceRef ids.ObjectRef
-	if attachment, ok := stmt.(*parser.AlterTableOf); ok && attachment.Type != nil && err == nil {
-		var source *catalog.Relation
-		_, source, err = table.ResolveTypedSource(DDLHost{E: e, Op: s.Op}, auth, *attachment.Type)
-		if err == nil {
-			typedSourceRef = e.Catalog.Domain.Ref(auth.Catalog.Epoch(), source.Address())
-		}
-	}
-	if raw, ok := stmt.(*parser.AlterTable); ok && err == nil {
-		err = s.captureInheritanceRelationshipsLocked(e, auth, raw, ref)
-	}
+	admitted, err := s.admitRelationTargetLocked(stmt, authorityStmt, target, source)
 	e.Mu.Unlock()
+	ref := admitted.ref
 	// Catalog provider validation may call Reset; ALTER must not retain a
 	// replacement read admission across validation or publication.
 	if ownerOnly && s.ReplacementRead {
@@ -411,8 +277,8 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 	if rename && ref.Domain() == nil {
 		return nil
 	}
-	if typedSourceRef.Domain() != nil {
-		if err := s.AcquireSequence(typedSourceRef, lock.AccessShare, false); err != nil {
+	if admitted.typedSourceRef.Domain() != nil {
+		if err := s.AcquireSequence(admitted.typedSourceRef, lock.AccessShare, false); err != nil {
 			return err
 		}
 	}
@@ -438,25 +304,276 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		err = request.Wait()
 	}
 	if err != nil {
-		// Parse analysis opens SELECT/INSERT/UPDATE/DELETE with a positioned
-		// error callback. CREATE VIEW analyzes its body during utility execution,
-		// even for a held handle; its quiet Describe has no cached source analysis.
-		// Cached query execution, COPY targets and other utility locks do not.
-		// Query cancellation (57014) deliberately bypasses that callback.
-		_, copyTarget := stmt.(*parser.Copy)
-		_, viewDefinition := authorityStmt.(*parser.CreateView)
-		if !copyTarget && (mode == lock.AccessShare || mode == lock.RowShare || mode == lock.RowExclusive) && (!execute || s.Expected == nil || viewDefinition) {
-			var diagnostic *sqlstate.Error
-			if errors.As(err, &diagnostic) &&
-				(diagnostic.Code == "55P03" || diagnostic.Code == "40P01" || diagnostic.Code == "25P04" || diagnostic.Code == "57P01") &&
-				name.Parts[0].Pos.Character > 0 {
-				copy := *diagnostic
-				copy.Position = strconv.Itoa(name.Parts[0].Pos.Character)
-				return &copy
-			}
-		}
+		return s.relationLockWaitError(err, stmt, authorityStmt, mode, execute, name)
+	}
+	if err = s.acquireTargetDescendants(stmt, ref); err != nil {
 		return err
 	}
+	s.Owner.Mu.Lock()
+	implicit := s.Owner.State == session.TxImplicit
+	txref := s.Owner.Ref
+	s.Owner.Mu.Unlock()
+	if implicit && !ownerOnly && !s.ReplacementRead {
+		e.ReplacementMu.RLock()
+		s.ReplacementRead = true
+	}
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	descriptor, err := s.installRelationTargetLocked(stmt, authorityStmt, target, admitted, txref, source)
+	if err != nil {
+		return err
+	}
+	return s.recheckRelationTargetAuthorityLocked(stmt, authorityStmt, target, ref, descriptor)
+}
+
+// relationTargetAdmission is what the admission window decides about a
+// relation target before its lock is requested.
+type relationTargetAdmission struct {
+	ref                        ids.ObjectRef
+	definitionStamp            ids.DefinitionRevision
+	materializedAlterAuthority *catalog.Relation
+	typedSourceRef             ids.ObjectRef
+}
+
+// admitRelationTargetLocked authorizes the statement, resolves its target
+// relation by name and checks the target's authority, recording what the
+// install after the lock wait revalidates.
+func (s *StatementScope) admitRelationTargetLocked(
+	stmt, authorityStmt parser.Statement,
+	target table.Target,
+	source bool,
+) (relationTargetAdmission, error) {
+	e := s.Engine()
+	var admitted relationTargetAdmission
+	auth, parentAuth, err := s.authorizeRelationTargetLocked(stmt, authorityStmt)
+	retained := false
+	if err == nil {
+		admitted.ref, auth, retained, err = s.resolveRelationTargetLocked(stmt, target, auth, parentAuth, source)
+	}
+	if target.Rename && target.IfExists && table.RenameMissing(err) {
+		err = nil
+	}
+	if err == nil {
+		err = s.checkRelationTargetAuthorityLocked(stmt, target, admitted.ref, auth, parentAuth)
+	}
+	if err == nil && admitted.ref.Domain() != nil {
+		admitted.definitionStamp, admitted.materializedAlterAuthority, err = s.captureRelationTargetDefinitionLocked(
+			stmt, target.Name, admitted.ref, retained, auth, source)
+	}
+	if attachment, ok := stmt.(*parser.AlterTableOf); ok && attachment.Type != nil && err == nil {
+		var source *catalog.Relation
+		_, source, err = table.ResolveTypedSource(DDLHost{E: e, Op: s.Op}, auth, *attachment.Type)
+		if err == nil {
+			admitted.typedSourceRef = e.Catalog.Domain.Ref(auth.Catalog.Epoch(), source.Address())
+		}
+	}
+	if raw, ok := stmt.(*parser.AlterTable); ok && err == nil {
+		err = s.captureInheritanceRelationshipsLocked(e, auth, raw, admitted.ref)
+	}
+	return admitted, err
+}
+
+// authorizeRelationTargetLocked returns the statement's authorization and the
+// authorization a partition parent is checked with.
+func (s *StatementScope) authorizeRelationTargetLocked(stmt, authorityStmt parser.Statement) (AuthorizationView, AuthorizationView, error) {
+	e := s.Engine()
+	auth, err := s.statementAuthorizationLocked(authorityStmt)
+	parentAuth := auth
+	if err == nil {
+		err = view.PolicyPreflight(s.Op, auth.View, stmt, true)
+	}
+	if _, attaching := stmt.(*parser.AlterTableAttachPartition); attaching && err == nil {
+		parentAuth, err = e.PartitionAttachAuthorization(s.Op, auth)
+	}
+	if creation, ok := stmt.(*parser.CreateTable); ok && err == nil {
+		parentAuth, err = e.PartitionParentAuthorization(s.Op, auth, creation)
+		if err == nil {
+			err = s.checkPartitionCreationNamespaceLocked(auth, creation)
+		}
+	}
+	return auth, parentAuth, err
+}
+
+// resolveRelationTargetLocked resolves the target relation: a retained
+// reference, the relation CREATE OR REPLACE VIEW replaces, or a name lookup.
+// It returns the authorization recaptured for a view creation's private catalog.
+func (s *StatementScope) resolveRelationTargetLocked(
+	stmt parser.Statement,
+	target table.Target,
+	auth, parentAuth AuthorizationView,
+	source bool,
+) (ids.ObjectRef, AuthorizationView, bool, error) {
+	e := s.Engine()
+	name, mode, rename, viewReplacement := target.Name, target.Mode, target.Rename, target.ViewReplacement
+	var ref ids.ObjectRef
+	var err error
+	retained := false
+	if selection, ok := stmt.(*parser.Select); source && ok {
+		if table, ok := selection.From.(*parser.TableReference); ok {
+			ref = s.QueryLockAdmission.TableQueries[table].Ref
+		}
+	} else if s.prepared.reuse != nil {
+		switch stmt.(type) {
+		case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
+			if s.prepared.reuse.Targets != nil {
+				ref = s.prepared.reuse.Targets[stmt]
+			} else {
+				ref = s.prepared.reuse.Target
+			}
+		}
+	}
+	if ref.Domain() != nil {
+		retained = true
+		ref, err = e.admittedReference(auth, name, ref)
+	} else if viewReplacement {
+		// CREATE targets only its creation namespace, not a same-named
+		// relation later in the lookup path. Qualified creation needs
+		// CREATE, not USAGE; body lookup retains its independent authority.
+		ns := s.ViewCreationOrZero().Namespace
+		if s.ViewCreationOrZero().Changes != nil {
+			auth.Catalog = e.PrivateCatalogLocked(s.ViewCreationOrZero().Changes)
+			auth.Recapture(auth.Catalog)
+		}
+		err = auth.CheckCreate(ns)
+		if err == nil {
+			s.viewCreation().Namespace = ns
+			address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns.Address, Name: name.Parts[len(name.Parts)-1].Text})
+			if address != (ids.ObjectAddress{}) {
+				ref = e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address)
+			}
+		}
+	} else if !rename && (mode == lock.AccessShare || mode == lock.RowShare || mode == lock.RowExclusive) {
+		if _, copyTarget := stmt.(*parser.Copy); copyTarget {
+			ref, err = e.ResolveRelationReference(auth, name, true)
+		} else {
+			ref, err = e.ResolveReference(auth, name)
+		}
+	} else {
+		_, indexBuild := stmt.(*parser.CreateIndex)
+		_, partitionCreate := stmt.(*parser.CreateTable)
+		ref, err = e.ResolveRelationReference(parentAuth, name, mode == lock.ShareUpdateExclusive || rename || indexBuild || partitionCreate)
+	}
+	return ref, auth, retained, err
+}
+
+// checkRelationTargetAuthorityLocked checks the authority the statement needs
+// over its resolved target: view replacement, owner-only and rename rules,
+// and the partition consumer boundary.
+func (s *StatementScope) checkRelationTargetAuthorityLocked(
+	stmt parser.Statement,
+	target table.Target,
+	ref ids.ObjectRef,
+	auth, parentAuth AuthorizationView,
+) error {
+	e := s.Engine()
+	ownerOnly, viewReplacement, tableRename := target.OwnerOnly, target.ViewReplacement, target.TableRename
+	var err error
+	switch utility := stmt.(type) {
+	case *parser.CreateView:
+		if ref.Domain() != nil {
+			err = auth.Check(access.Requirement{Object: ref, OwnerOnly: true})
+			if err == nil {
+				d := auth.Catalog.MustRelation(ref.Address)
+				if d.RelationKind != catalog.ViewRelation {
+					err = sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, d.Name()))
+				}
+			}
+		}
+	case *parser.AlterView:
+		if ref.Domain() != nil {
+			err = view.AlterViewAuthority(parentAuth.View, parentAuth, ref, utility)
+		}
+	}
+	if ownerOnly && !viewReplacement && err == nil {
+		if ref.Domain() != nil {
+			err = parentAuth.Check(access.Requirement{Object: ref, OwnerOnly: true, OwnerNoun: view.PolicyOwnerNoun(stmt)})
+			if _, altering := stmt.(*parser.AlterTable); altering && err == nil {
+				err = table.AlterTableLookupKind(parentAuth.Catalog.MustRelation(ref.Address))
+			}
+		}
+		if tableRename && ref.Domain() != nil && err == nil {
+			err = auth.CheckCreate(e.Catalog.Domain.Ref(ref.Epoch, auth.Catalog.Get(ref.Address).Namespace()))
+		}
+	}
+	if err == nil && ref.Domain() != nil {
+		err = partition.ConsumerBoundary(auth.Catalog, stmt, auth.Catalog.MustRelation(ref.Address), partitionReplayAllowed(s.Op, auth))
+	}
+	return err
+}
+
+// captureRelationTargetDefinitionLocked captures the target's definition
+// stamp, a materialized view's defining authority, and the lexical target
+// name of statements whose body is analyzed again.
+func (s *StatementScope) captureRelationTargetDefinitionLocked(
+	stmt parser.Statement,
+	name parser.ObjectName,
+	ref ids.ObjectRef,
+	retained bool,
+	auth AuthorizationView,
+	source bool,
+) (ids.DefinitionRevision, *catalog.Relation, error) {
+	e := s.Engine()
+	var definitionStamp ids.DefinitionRevision
+	var materializedAlterAuthority *catalog.Relation
+	var err error
+	definitionStamp = DefinitionStamp(auth.Catalog.Get(ref.Address), PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences})
+	if utility, ok := stmt.(*parser.AlterView); ok && utility.Materialized {
+		materializedAlterAuthority = auth.Catalog.MustRelation(ref.Address)
+	}
+	_, attaching := stmt.(*parser.AlterTableAttachPartition)
+	_, detaching := stmt.(*parser.AlterTableDetachPartition)
+	alter, altering := stmt.(*parser.AlterTable)
+	if source || session.StatementTraits(stmt).PreparableBody || attaching || detaching || altering && table.HasRelationshipActions(alter.Actions) {
+		lexical := ref
+		if retained {
+			lexical, err = e.AdmissionNameReference(auth, name)
+		}
+		if source {
+			table := stmt.(*parser.Select).From.(*parser.TableReference)
+			entry := s.QueryLockAdmission.TableQueries[table]
+			entry.Lexical = lexical
+			s.QueryLockAdmission.TableQueries[table] = entry
+		} else {
+			s.AdmittedTargetName, s.AdmittedTargetLexical = name, lexical
+		}
+	}
+	return definitionStamp, materializedAlterAuthority, err
+}
+
+// relationLockWaitError positions a failed relation lock wait at the target
+// name where parse analysis reports it.
+func (s *StatementScope) relationLockWaitError(
+	err error,
+	stmt, authorityStmt parser.Statement,
+	mode lock.Mode,
+	execute bool,
+	name parser.ObjectName,
+) error {
+	// Parse analysis opens SELECT/INSERT/UPDATE/DELETE with a positioned
+	// error callback. CREATE VIEW analyzes its body during utility execution,
+	// even for a held handle; its quiet Describe has no cached source analysis.
+	// Cached query execution, COPY targets and other utility locks do not.
+	// Query cancellation (57014) deliberately bypasses that callback.
+	_, copyTarget := stmt.(*parser.Copy)
+	_, viewDefinition := authorityStmt.(*parser.CreateView)
+	if !copyTarget && (mode == lock.AccessShare || mode == lock.RowShare || mode == lock.RowExclusive) && (!execute || s.Expected == nil || viewDefinition) {
+		var diagnostic *sqlstate.Error
+		if errors.As(err, &diagnostic) &&
+			(diagnostic.Code == "55P03" || diagnostic.Code == "40P01" || diagnostic.Code == "25P04" || diagnostic.Code == "57P01") &&
+			name.Parts[0].Pos.Character > 0 {
+			copy := *diagnostic
+			copy.Position = strconv.Itoa(name.Parts[0].Pos.Character)
+			return &copy
+		}
+	}
+	return err
+}
+
+// acquireTargetDescendants locks the partitions a statement on a partitioned
+// target reaches.
+func (s *StatementScope) acquireTargetDescendants(stmt parser.Statement, ref ids.ObjectRef) error {
+	e := s.Engine()
+	var err error
 	partitionDrop := false
 	e.Mu.Lock()
 	if ref.Domain() != nil {
@@ -510,19 +627,24 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 			}
 		}
 	}
-	s.Owner.Mu.Lock()
-	implicit := s.Owner.State == session.TxImplicit
-	txref := s.Owner.Ref
-	s.Owner.Mu.Unlock()
-	if implicit && !ownerOnly && !s.ReplacementRead {
-		e.ReplacementMu.RLock()
-		s.ReplacementRead = true
-	}
-	e.Mu.Lock()
-	defer e.Mu.Unlock()
+	return nil
+}
+
+// installRelationTargetLocked revalidates the admitted target after its lock
+// wait and installs it as the statement's locked target or query source.
+func (s *StatementScope) installRelationTargetLocked(
+	stmt, authorityStmt parser.Statement,
+	target table.Target,
+	admitted relationTargetAdmission,
+	txref ids.TxRef,
+	source bool,
+) (*catalog.Relation, error) {
+	e := s.Engine()
+	ref, mode := admitted.ref, target.Mode
+	materializedAlterAuthority := admitted.materializedAlterAuthority
 	descriptor, live := e.PrivateCatalogLocked(s.PendingCatalog()).Relation(ref.Address)
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || txref.Epoch() != e.Catalog.State.Epoch() || !live {
-		return ids.ErrCatalogReplaced
+		return nil, ids.ErrCatalogReplaced
 	}
 	if materializedAlterAuthority != nil &&
 		(descriptor.RelationKind != materializedAlterAuthority.RelationKind ||
@@ -532,14 +654,14 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		// A still-authorized actor cannot adopt a changed defining predecessor.
 		currentAuth, authorityErr := s.statementAuthorizationLocked(authorityStmt)
 		if authorityErr != nil {
-			return authorityErr
+			return nil, authorityErr
 		}
 		if authorityErr = view.AlterViewAuthority(currentAuth.View, currentAuth, ref, stmt.(*parser.AlterView)); authorityErr != nil {
-			return authorityErr
+			return nil, authorityErr
 		}
-		return ids.ErrCatalogReplaced
+		return nil, ids.ErrCatalogReplaced
 	}
-	if DefinitionStamp(descriptor, PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences}) != definitionStamp {
+	if DefinitionStamp(descriptor, PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences}) != admitted.definitionStamp {
 		s.prepared.changedDuringAdmission = true
 	}
 	if source {
@@ -562,14 +684,28 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		if storageTarget {
 			s.LockedStorage = e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)
 			if s.LockedStorage == nil {
-				return errors.New("stuntgres: relation storage is missing")
+				return nil, errors.New("stuntgres: relation storage is missing")
 			}
 		}
 		s.lockedIdentityOnly = mode == lock.ShareUpdateExclusive || mode == lock.Share
 	}
+	return descriptor, nil
+}
+
+// recheckRelationTargetAuthorityLocked revalidates current role authority over
+// the locked target: definition evolution while waiting is valid for this
+// exact relation, a changed authority is not.
+func (s *StatementScope) recheckRelationTargetAuthorityLocked(
+	stmt, authorityStmt parser.Statement,
+	target table.Target,
+	ref ids.ObjectRef,
+	descriptor *catalog.Relation,
+) error {
+	e := s.Engine()
+	name, ownerOnly, viewReplacement, tableRename := target.Name, target.OwnerOnly, target.ViewReplacement, target.TableRename
 	// Definition evolution while waiting is valid for this exact relation.
 	// Pin the grant-time descriptor and revalidate current role authority.
-	auth, err = s.statementAuthorizationLocked(authorityStmt)
+	auth, err := s.statementAuthorizationLocked(authorityStmt)
 	if err != nil {
 		return err
 	}
@@ -594,7 +730,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		return nil
 	}
 	if ownerOnly {
-		parentAuth = auth
+		parentAuth := auth
 		if creation, ok := stmt.(*parser.CreateTable); ok {
 			parentAuth, err = e.PartitionParentAuthorization(s.Op, auth, creation)
 			if err != nil {
