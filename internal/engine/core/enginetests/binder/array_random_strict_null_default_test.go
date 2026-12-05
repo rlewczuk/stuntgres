@@ -570,15 +570,13 @@ func arrayStrictNullSnapshot(t *testing.T, node expr.Expr) expr.Expr {
 	// Force COW at genuine leaves through the existing structural mapper,
 	// which also visits non-Composite plan wrappers. No types, references or
 	// providers are substituted, and no catalog authority is manufactured.
-	copied, _, err := stored.MapExpression(catalog.Read{}, node,
-		func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ },
-		nil, nil, func(child expr.Expr) (expr.Expr, bool, error) {
-			switch child.(type) {
-			case plan.LiteralExpr, plan.ParameterExpr, plan.ColumnExpr:
-				return child, true, nil
-			}
-			return child, false, nil
-		})
+	copied, _, err := stored.MapExpression(catalog.Read{}, node, stored.ScalarRetag{}, nil, func(child expr.Expr) (expr.Expr, bool, error) {
+		switch child.(type) {
+		case plan.LiteralExpr, plan.ParameterExpr, plan.ColumnExpr:
+			return child, true, nil
+		}
+		return child, false, nil
+	})
 	if err != nil {
 		t.Fatal("copying original provider graph", err)
 	}

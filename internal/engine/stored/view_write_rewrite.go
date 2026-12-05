@@ -4,7 +4,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/sqltype"
 )
 
 func RewriteViewExpression(
@@ -16,7 +15,7 @@ func RewriteViewExpression(
 ) (expr.Expr, bool, error) {
 	var mapper func(expr.Expr) (expr.Expr, bool, error)
 	mapper = func(n expr.Expr) (expr.Expr, bool, error) {
-		return MapExpression(view, n, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, func(root plan.Node) (plan.Node, error) {
+		return MapExpression(view, n, ScalarRetag{Recipe: recipe}, func(root plan.Node) (plan.Node, error) {
 			if len(queries) != 0 {
 				return queries[0](root, mapper)
 			}
@@ -27,7 +26,7 @@ func RewriteViewExpression(
 				return NewRuleTreeMapper(view, nil, 0, nil, RuleTreeMapping{Recipe: recipe, Leaf: leaf}).Query(root)
 			}
 			return plan.RewriteQueryExpressions(root, mapper)
-		}, recipe, leaf)
+		}, leaf)
 	}
 	return mapper(bound)
 }

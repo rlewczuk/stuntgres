@@ -135,7 +135,7 @@ func ReownInstalledDomainChecks(
 			return reownExpressionReference(view, next, mapping, typesOnly, old)
 		}
 		retag := func(node expr.Expr) (expr.Expr, bool, error) {
-			return mapExpressionWithProcedure(view, nil, node, remap.Type, nil, nil, false, nil, procedure, nil, remap.Collation)
+			return MapExpression(view, node, ScalarRetag{Type: remap.Type, Procedure: procedure, Collation: remap.Collation}, nil, nil)
 		}
 		checks, err := reownDomainCheckDefinitions(view, d.DomainChecks, ref, retag, dependencyRefresh(remap.RefreshDependency))
 		if err != nil {

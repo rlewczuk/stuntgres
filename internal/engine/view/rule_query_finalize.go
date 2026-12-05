@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/sqltype"
 )
 
 func ruleQueryFinalizer(view catalog.Read) func(plan.Node) (plan.Node, error) {
@@ -56,7 +55,7 @@ func FinalizeRuleQuery(view catalog.Read, root plan.Node, alreadyFinalized ...ma
 	var query func(plan.Node) (plan.Node, error)
 	var expression func(expr.Expr) (expr.Expr, bool, error)
 	expression = func(expr expr.Expr) (expr.Expr, bool, error) {
-		return stored.MapExpression(view, expr, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, query, nil, nil)
+		return stored.MapExpression(view, expr, stored.ScalarRetag{}, query, nil)
 	}
 	query = func(root plan.Node) (plan.Node, error) {
 		if providers[root] || finalized[root] {
@@ -132,20 +131,13 @@ func FinalizeRuleQuery(view catalog.Read, root plan.Node, alreadyFinalized ...ma
 				return nil, fmt.Errorf("stuntgres: invalid retained rule query cache")
 			}
 			recover := func(bound expr.Expr) (expr.Expr, bool, error) {
-				return stored.MapExpression(
-					view,
-					bound,
-					func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
-					query,
-					nil,
-					func(expr expr.Expr) (expr.Expr, bool, error) {
-						if cached, ok := expr.(plan.CachedOrderExpr); ok {
-							next, err := recipe(cached.Slot)
-							return next, true, err
-						}
-						return expr, false, nil
-					},
-				)
+				return stored.MapExpression(view, bound, stored.ScalarRetag{}, query, func(expr expr.Expr) (expr.Expr, bool, error) {
+					if cached, ok := expr.(plan.CachedOrderExpr); ok {
+						next, err := recipe(cached.Slot)
+						return next, true, err
+					}
+					return expr, false, nil
+				})
 			}
 			projection := slices.Clone(project.Expressions)
 			for i, expr := range projection {

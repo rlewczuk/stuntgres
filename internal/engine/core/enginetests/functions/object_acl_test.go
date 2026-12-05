@@ -82,7 +82,7 @@ func TestObjectACLExpressionProperties(t *testing.T) {
 	if err != nil || remapped.(functions.ObjectACL).Validate() != nil {
 		t.Fatal("stored remap", err)
 	}
-	rewritten, changed, err := stored.MapExpression(view, n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, func(child expr.Expr) (expr.Expr, bool, error) {
+	rewritten, changed, err := stored.MapExpression(view, n, stored.ScalarRetag{}, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 		if literal, ok := child.(plan.LiteralExpr); ok && literal.Value.Type().ID() == sqltype.Oid {
 			literal.Value, _ = sqltype.OIDValue(oid, 42)
 			return literal, true, nil

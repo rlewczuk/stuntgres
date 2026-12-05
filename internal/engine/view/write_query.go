@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/sqltype"
 )
 
 type viewWriteOccurrence struct {
@@ -194,11 +193,11 @@ func graftStoredQuery(
 	translateExpression = func(n expr.Expr) (expr.Expr, bool, error) {
 		// Cross scalar boundaries only for this graft's frames. Leave local
 		// sources and lowering to rewrite's normal recursive query callback.
-		return stored.MapExpression(view, n, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, func(root plan.Node) (plan.Node, error) {
+		return stored.MapExpression(view, n, stored.ScalarRetag{}, func(root plan.Node) (plan.Node, error) {
 			return plan.RewriteQueryExpressions(root, translateExpression, func(node plan.Node) (plan.Node, error) {
 				return mapNode(node, false)
 			})
-		}, nil, translate)
+		}, translate)
 	}
 	mapExpression := func(n expr.Expr) (expr.Expr, bool, error) {
 		next, translated, err := translateExpression(n)

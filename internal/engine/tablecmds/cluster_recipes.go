@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
-	"stuntgres/internal/sqltype"
 )
 
 // A maintenance rebuild follows an existing stored call's identity, not its
@@ -104,7 +103,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 		args := call.Args
 		copied := false
 		for i, arg := range call.Args {
-			next, changed, err := stored.MapExpression(r.evaluation.Catalog, arg, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil, refresh)
+			next, changed, err := stored.MapExpression(r.evaluation.Catalog, arg, stored.ScalarRetag{}, nil, refresh)
 			if err != nil {
 				return nil, false, err
 			}
@@ -133,7 +132,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 		}
 		return rebuilt, true, nil
 	}
-	return stored.MapExpression(r.evaluation.Catalog, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil, refresh)
+	return stored.MapExpression(r.evaluation.Catalog, node, stored.ScalarRetag{}, nil, refresh)
 }
 
 func (r *clusterRecipeRefresh) expression(node expr.Expr, dependencies []ids.ObjectRef, physicalChanged bool) (expr.Expr, expr.Expr, bool, error) {

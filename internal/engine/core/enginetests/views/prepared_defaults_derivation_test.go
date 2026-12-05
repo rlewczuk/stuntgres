@@ -12,7 +12,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/sqltype"
 )
 
 // The constructor obtains its own canonical input and runs real typed
@@ -53,7 +52,7 @@ func TestPreparedAcceptedDefaultSourceDerivation(t *testing.T) {
 			}
 			otherArgument := siblings[1].Args[0]
 			mapRoot := func(node expr.Expr, leaf func(expr.Expr) (expr.Expr, bool, error)) expr.Expr {
-				next, _, err := stored.MapExpression(read, node, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, leaf)
+				next, _, err := stored.MapExpression(read, node, stored.ScalarRetag{}, nil, leaf)
 				if err != nil {
 					t.Fatal(err)
 				}

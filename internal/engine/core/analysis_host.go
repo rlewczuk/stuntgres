@@ -66,14 +66,11 @@ func (h *BindingHost) MapBoundExpression(
 	substituteSources bool,
 	leaf func(expr.Expr) (expr.Expr, bool, error),
 ) (expr.Expr, error) {
-	next, _, err := stored.MapExpressionReader(
+	next, _, err := stored.MapExpression(
 		view,
-		reader,
 		node,
-		func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
+		stored.ScalarRetag{Reader: reader, SubstituteSources: substituteSources},
 		func(root plan.Node) (plan.Node, error) { return root, nil },
-		nil,
-		substituteSources,
 		leaf,
 	)
 	return next, err
@@ -87,7 +84,7 @@ func (h *BindingHost) MapBoundQueryExpression(
 	queryMapper func(plan.Node) (plan.Node, error),
 	leaf func(expr.Expr) (expr.Expr, bool, error),
 ) (expr.Expr, bool, error) {
-	return stored.MapExpression(view, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, queryMapper, nil, leaf)
+	return stored.MapExpression(view, node, stored.ScalarRetag{}, queryMapper, leaf)
 }
 
 // ValidateViewReadGraph checks the stored views leaves read against view.

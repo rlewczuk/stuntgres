@@ -67,7 +67,7 @@ func TestTablefuncCrosstabExpressionIdentity(t *testing.T) {
 	if err := stored.ValidateInstalledTablefuncCrosstab(n, foreign.CatalogRead()); err == nil {
 		t.Fatal("foreign same-number provider accepted")
 	}
-	mapped, changed, err := stored.MapExpression(e.CatalogRead(), n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, nil)
+	mapped, changed, err := stored.MapExpression(e.CatalogRead(), n, stored.ScalarRetag{}, nil, nil)
 	if err != nil || changed || !reflect.DeepEqual(mapped, n) {
 		t.Fatal("unchanged map lost sharing", changed, err)
 	}
@@ -318,7 +318,7 @@ func TestTablefuncCrosstabMutableMembershipIdentity(t *testing.T) {
 				if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) || current.Origin.Installation != installation {
 					t.Fatal("membership changed released declaration authority")
 				}
-				mapped, changed, err := stored.MapExpression(view, n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, nil)
+				mapped, changed, err := stored.MapExpression(view, n, stored.ScalarRetag{}, nil, nil)
 				if err != nil || changed || !reflect.DeepEqual(mapped, n) {
 					t.Fatal("membership changed structural capture", changed, err)
 				}

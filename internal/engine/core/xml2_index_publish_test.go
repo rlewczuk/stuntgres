@@ -12,7 +12,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/sqltype"
 )
 
 // Supplement TestXML2ConfigurationPublication with actual composed index owners.
@@ -273,7 +272,7 @@ func xml2MixedIndexPublication(t *testing.T) {
 								}
 								return call, true, nil
 							}
-							return stored.MapExpression(source, node, func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, nil, nil, func(child expr.Expr) (expr.Expr, bool, error) {
+							return stored.MapExpression(source, node, stored.ScalarRetag{}, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 								if _, ok := child.(plan.InstalledXML2Expr); ok {
 									return rewrite(child)
 								}

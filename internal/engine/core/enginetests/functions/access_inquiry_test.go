@@ -102,7 +102,7 @@ func TestAccessInquiryLifecycle(t *testing.T) {
 	if n.Args[0].ResultUsage().Type != name {
 		t.Fatal("mutated original children")
 	}
-	rewritten, changed, err := stored.MapExpression(view, n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, func(child expr.Expr) (expr.Expr, bool, error) {
+	rewritten, changed, err := stored.MapExpression(view, n, stored.ScalarRetag{}, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 		if literal, ok := child.(plan.LiteralExpr); ok && literal.Value.Type().ID() == sqltype.Name {
 			literal.Value = sqltype.String(name, "replacement")
 			return literal, true, nil

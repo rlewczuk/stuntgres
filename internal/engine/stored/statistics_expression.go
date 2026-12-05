@@ -24,7 +24,7 @@ func RemapStatisticsExpressions(
 		mapper.Collation = collations[0]
 	}
 	retag := func(node expr.Expr) (expr.Expr, bool, error) {
-		return mapExpressionWithProcedure(view, nil, node, typ, mapper.Nested, nil, false, nil, procedure, nil, collations...)
+		return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: procedure, Collation: mapper.Collation}, mapper.Nested, nil)
 	}
 	return reownStatisticsExpressions(d, ref, retag)
 }

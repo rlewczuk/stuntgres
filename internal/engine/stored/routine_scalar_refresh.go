@@ -463,7 +463,7 @@ func (r *scalarRoutineRefresh) expression(
 		return call, true, nil
 	}
 	mapNode = func(node expr.Expr) (expr.Expr, bool, error) {
-		return mapExpressionWithProcedure(r.target, nil, node, identity, nil, nil, false, leaf, original, nil)
+		return MapExpression(r.target, node, ScalarRetag{Type: identity, Procedure: original}, nil, leaf)
 	}
 	return mapNode(node)
 }

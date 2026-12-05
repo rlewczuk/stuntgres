@@ -73,7 +73,7 @@ func reownExpressions(
 		refreshDependency: refresh,
 	}
 	retag := func(node expr.Expr) (expr.Expr, bool, error) {
-		return mapExpressionWithProcedure(view, nil, node, typ, mapper.Nested, nil, false, nil, procedure, nil, collation)
+		return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: procedure, Collation: collation}, mapper.Nested, nil)
 	}
 	statisticsRetag := func(node expr.Expr) (expr.Expr, bool, error) {
 		if typesOnly && !routineExpressionChanged(view, node, typ) {
@@ -82,7 +82,7 @@ func reownExpressions(
 			// preflight proves it unchanged; the full mapper still checks hidden
 			// type/collation/provider fields and reports actual retag changes.
 			identity := func(p *catalog.Procedure) (*catalog.Procedure, error) { return p, nil }
-			return mapExpressionWithProcedure(view, nil, node, typ, mapper.Nested, nil, false, nil, identity, nil, collation)
+			return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: identity, Collation: collation}, mapper.Nested, nil)
 		}
 		return retag(node)
 	}

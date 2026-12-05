@@ -180,27 +180,23 @@ func TestStringSplitExpansion(t *testing.T) {
 					}
 					var observed []int
 					instrument := func(expression expr.Expr) (expr.Expr, error) {
-						next, _, err := stored.MapExpression(binder.BindingCatalog(), expression,
-							func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ },
-							func(query plan.Node) (plan.Node, error) { return query, nil },
-							nil,
-							func(expression expr.Expr) (expr.Expr, bool, error) {
-								literal, ok := expression.(plan.LiteralExpr)
-								if !ok || literal.Value.IsNull() {
-									return expression, false, nil
-								}
-								value, err := literal.Value.Text()
-								if err != nil || value != "p" && value != ":" {
-									return expression, false, nil
-								}
-								index, failure := 0, scenario.scalarError
-								if value == ":" {
-									index, failure = 1, scenario.sourceError
-								}
-								info := expr.InfoOf(expression)
-								info.Property.Volatility = expr.Volatile
-								return mathObservedArgument{Info: info, value: literal.Value, order: &observed, index: index, err: failure}, true, nil
-							})
+						next, _, err := stored.MapExpression(binder.BindingCatalog(), expression, stored.ScalarRetag{}, func(query plan.Node) (plan.Node, error) { return query, nil }, func(expression expr.Expr) (expr.Expr, bool, error) {
+							literal, ok := expression.(plan.LiteralExpr)
+							if !ok || literal.Value.IsNull() {
+								return expression, false, nil
+							}
+							value, err := literal.Value.Text()
+							if err != nil || value != "p" && value != ":" {
+								return expression, false, nil
+							}
+							index, failure := 0, scenario.scalarError
+							if value == ":" {
+								index, failure = 1, scenario.sourceError
+							}
+							info := expr.InfoOf(expression)
+							info.Property.Volatility = expr.Volatile
+							return mathObservedArgument{Info: info, value: literal.Value, order: &observed, index: index, err: failure}, true, nil
+						})
 						return next, err
 					}
 					for i, expression := range project.Expressions {

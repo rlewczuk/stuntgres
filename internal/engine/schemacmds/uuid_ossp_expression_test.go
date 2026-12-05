@@ -324,7 +324,7 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 			t.Fatal("incompatible current provider/kind admitted")
 		}
 	}
-	grafted, _, err := stored.MapExpression(evaluation.Catalog, node, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, recipe, nil)
+	grafted, _, err := stored.MapExpression(evaluation.Catalog, node, stored.ScalarRetag{Recipe: recipe}, nil, nil)
 	if err != nil {
 		t.Fatal("graft genuine recipe", err)
 	}

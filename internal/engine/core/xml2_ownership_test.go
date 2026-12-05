@@ -747,15 +747,14 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 				// Replay the real checked predecessor/successor boundary with
 				// corrupted private source manifests. No failure may publish.
 				inlineExpression := func(node expr.Expr) expr.Expr {
-					next, changed, err := stored.MapExpression(source, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil,
-						func(node expr.Expr) (expr.Expr, bool, error) {
-							call, ok := node.(plan.InstalledXML2Expr)
-							if !ok || call.Ref.Address != before.Address() {
-								return node, false, nil
-							}
-							call.Inline = true
-							return call, true, nil
-						})
+					next, changed, err := stored.MapExpression(source, node, stored.ScalarRetag{}, nil, func(node expr.Expr) (expr.Expr, bool, error) {
+						call, ok := node.(plan.InstalledXML2Expr)
+						if !ok || call.Ref.Address != before.Address() {
+							return node, false, nil
+						}
+						call.Inline = true
+						return call, true, nil
+					})
 					if err != nil || !changed {
 						t.Fatal("construct actual injected inline occurrence", err)
 					}

@@ -97,13 +97,13 @@ func TestACLValuesStoredRecipe(t *testing.T) {
 		t.Fatal("original empty recipe", err)
 	}
 	target := engine.New().CatalogRead()
-	mapped, _, err := stored.MapExpression(view, n, func(d *sqltype.Descriptor) *sqltype.Descriptor {
+	mapped, _, err := stored.MapExpression(view, n, stored.ScalarRetag{Type: func(d *sqltype.Descriptor) *sqltype.Descriptor {
 		fresh, ok := target.LookupType(d.ID())
 		if !ok {
 			return d
 		}
 		return fresh
-	}, nil, nil, nil)
+	}}, nil, nil)
 	if err != nil || mapped.(functions.ACLValue).Validate() != nil {
 		t.Fatal("typed recipe retag", err)
 	}

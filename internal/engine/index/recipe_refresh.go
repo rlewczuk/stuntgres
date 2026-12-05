@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/sqltype"
 )
 
 // refreshIndexRecipe binds executable calls to current declarations through the
@@ -51,69 +50,62 @@ func refreshIndexRecipe(evaluation *exec.Context, parent *catalog.Relation, depe
 	}
 	var refresh func(expr.Expr) (expr.Expr, bool, error)
 	refresh = func(node expr.Expr) (expr.Expr, bool, error) {
-		return stored.MapExpression(
-			view,
-			node,
-			func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
-			nil,
-			nil,
-			func(node expr.Expr) (expr.Expr, bool, error) {
-				call, ok := node.(plan.SQLRoutineExpr)
-				if !ok {
-					return node, false, nil
-				}
-				if err := call.ValidateStoredProvider(); err != nil {
-					return nil, false, err
-				}
-				if !slices.Contains(dependencies, call.Ref) ||
-					!stored.ReferenceEpochValid(view, parent, call.Ref) ||
-					call.Procedure.Owner.ID() == 0 ||
-					call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
-					return nil, false, ids.ErrCatalogReplaced
-				}
-				current, ok := view.Procedure(call.Ref.Address)
-				if !ok ||
-					call.Procedure.SQL == nil ||
-					current.SQL == nil ||
-					current.RoutineDefinition() == nil ||
-					current.Signature != call.Procedure.Signature ||
-					current.RoutineKind != call.Procedure.RoutineKind ||
-					!call.Signature.ValidFor(current.RoutineDefinition()) {
-					return nil, false, fmt.Errorf("stuntgres: incompatible current index routine declaration")
-				}
-				var args []expr.Expr
-				for i, arg := range call.Args {
-					next, changed, err := refresh(arg)
-					if err != nil {
-						return nil, false, err
-					}
-					if changed {
-						if args == nil {
-							args = slices.Clone(call.Args)
-						}
-						args[i] = next
-					}
-				}
-				if args == nil && routine.SameRoutineDeclaration(current, call.Procedure) {
-					return node, false, nil
-				}
-				if args == nil {
-					args = call.Args
-				}
-				call.Procedure = current
-				call.Ref.Epoch = view.Epoch()
-				call.Info.RoutineReference = current
-				call.Info.Property = call.GroupProperties(args)
-				rebuilt, err := call.Rebuild(call.Info, args)
+		return stored.MapExpression(view, node, stored.ScalarRetag{}, nil, func(node expr.Expr) (expr.Expr, bool, error) {
+			call, ok := node.(plan.SQLRoutineExpr)
+			if !ok {
+				return node, false, nil
+			}
+			if err := call.ValidateStoredProvider(); err != nil {
+				return nil, false, err
+			}
+			if !slices.Contains(dependencies, call.Ref) ||
+				!stored.ReferenceEpochValid(view, parent, call.Ref) ||
+				call.Procedure.Owner.ID() == 0 ||
+				call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
+				return nil, false, ids.ErrCatalogReplaced
+			}
+			current, ok := view.Procedure(call.Ref.Address)
+			if !ok ||
+				call.Procedure.SQL == nil ||
+				current.SQL == nil ||
+				current.RoutineDefinition() == nil ||
+				current.Signature != call.Procedure.Signature ||
+				current.RoutineKind != call.Procedure.RoutineKind ||
+				!call.Signature.ValidFor(current.RoutineDefinition()) {
+				return nil, false, fmt.Errorf("stuntgres: incompatible current index routine declaration")
+			}
+			var args []expr.Expr
+			for i, arg := range call.Args {
+				next, changed, err := refresh(arg)
 				if err != nil {
 					return nil, false, err
 				}
-				if err := rebuilt.(plan.SQLRoutineExpr).ValidateStoredProvider(); err != nil {
-					return nil, false, err
+				if changed {
+					if args == nil {
+						args = slices.Clone(call.Args)
+					}
+					args[i] = next
 				}
-				return rebuilt, true, nil
-			},
-		)
+			}
+			if args == nil && routine.SameRoutineDeclaration(current, call.Procedure) {
+				return node, false, nil
+			}
+			if args == nil {
+				args = call.Args
+			}
+			call.Procedure = current
+			call.Ref.Epoch = view.Epoch()
+			call.Info.RoutineReference = current
+			call.Info.Property = call.GroupProperties(args)
+			rebuilt, err := call.Rebuild(call.Info, args)
+			if err != nil {
+				return nil, false, err
+			}
+			if err := rebuilt.(plan.SQLRoutineExpr).ValidateStoredProvider(); err != nil {
+				return nil, false, err
+			}
+			return rebuilt, true, nil
+		})
 	}
 	next, _, err := refresh(expression)
 	return next, err

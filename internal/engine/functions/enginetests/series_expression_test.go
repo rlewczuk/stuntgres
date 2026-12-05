@@ -267,7 +267,7 @@ func TestSeriesExpressionHooks(t *testing.T) {
 	}
 	root := &plan.SetProjectNode{QuerySchema: plan.QuerySchema{{Usage: d.Usage()}}, Child: &plan.SingletonNode{}, Calls: []expr.Expr{original}}
 	rewritten, err := plan.RewriteQueryExpressions(root, func(n expr.Expr) (expr.Expr, bool, error) {
-		return stored.MapExpression(read, n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, func(n expr.Expr) (expr.Expr, bool, error) {
+		return stored.MapExpression(read, n, stored.ScalarRetag{}, nil, func(n expr.Expr) (expr.Expr, bool, error) {
 			if n == original.Args[0] {
 				return seriesUnit(t, d, 2, 3).Args[0], true, nil
 			}

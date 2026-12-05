@@ -305,7 +305,7 @@ func TestJSONBRecordRoutineStoredRecipe(t *testing.T) {
 	}
 	owner, revision := captured.Owner, captured.Revision()
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
-	grafted, _, err := stored.MapExpression(view, call, identity, nil, recipe, nil)
+	grafted, _, err := stored.MapExpression(view, call, stored.ScalarRetag{Type: identity, Recipe: recipe}, nil, nil)
 	if err != nil {
 		t.Fatal("graft actual stored recipe", err)
 	}

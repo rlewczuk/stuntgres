@@ -27,7 +27,11 @@ func RetagTypes(
 	collations ...typedef.CollationRemapper,
 ) (expr.Expr, bool, error) {
 	retainedType = analyze.RecordTypeMapper(retainedType, collations...)
-	return RetagTypesWithQuery(view, node, retainedType, func(root plan.Node) (plan.Node, error) {
+	m := ScalarRetag{Type: retainedType}
+	if len(collations) != 0 {
+		m.Collation = collations[0]
+	}
+	return MapExpression(view, node, m, func(root plan.Node) (plan.Node, error) {
 		if (view.State() == nil || view.State().ACLItemImport() == nil) &&
 			(len(collations) == 0 || collations[0] == nil) &&
 			!analyze.QueryDescriptorsChanged(root, retainedType) &&
@@ -35,59 +39,63 @@ func RetagTypes(
 			return root, nil
 		}
 		return remapViewQueryMapped(view, root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, retainedType, collations...)
-	}, collations...)
+	}, nil)
 }
 
-func RetagTypesWithQuery(
-	view catalog.Read,
-	node expr.Expr,
-	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
-	queryMapper func(plan.Node) (plan.Node, error),
-	collations ...typedef.CollationRemapper,
-) (expr.Expr, bool, error) {
-	return MapExpression(view, node, retainedType, queryMapper, nil, nil, collations...)
+// ScalarRetag is one retag of a persisted scalar tree: the definition reader, the type, routine
+// and collation maps and the recipe it applies. The subquery mapper and the leaf rewrite stay
+// parameters of MapExpression of their own: these maps escape, the borrowed callbacks do not.
+// A nil map keeps what it would map.
+type ScalarRetag struct {
+	// Reader reads routine definitions; nil reads none.
+	Reader catalog.DefinitionReader
+	// Type maps descriptors; nil keeps every type.
+	Type func(*sqltype.Descriptor) *sqltype.Descriptor
+	// Recipe, when set, becomes the routine recipe reference of every node.
+	Recipe expr.RoutineRecipeReference
+	// SubstituteSources rebuilds source call nodes by substitution. It is only for
+	// equivalent-child query-stage rewrites; catalog generation remapping keeps
+	// Rebuild/Retag and their provider validation.
+	SubstituteSources bool
+	// Procedure maps captured routines; nil keeps them, for a structural type rewrite
+	// that is not catalog reprovenance.
+	Procedure catalog.ProcedureRemapper
+	// Collation maps collations; nil keeps them.
+	Collation typedef.CollationRemapper
 }
 
 // MapExpression shares the complete copy-on-change traversal with catalog
-// retagging. A leaf rewrite runs before children, without evaluating expressions.
+// retagging. query maps subquery roots (nil keeps them); leaf rewrites a node
+// before its children, without evaluating expressions, and a reported change
+// replaces the node.
 func MapExpression(
 	view catalog.Read,
 	node expr.Expr,
-	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
-	queryMapper func(plan.Node) (plan.Node, error),
-	recipe expr.RoutineRecipeReference,
+	m ScalarRetag,
+	query func(plan.Node) (plan.Node, error),
 	leaf func(expr.Expr) (expr.Expr, bool, error),
-	collations ...typedef.CollationRemapper,
 ) (expr.Expr, bool, error) {
-	return MapExpressionReader(view, nil, node, retainedType, queryMapper, recipe, false, leaf, collations...)
+	if m.Type == nil {
+		m.Type = keepType
+	}
+	if m.Procedure == nil {
+		m.Procedure = keepProcedure
+	}
+	return mapExpressionWithProcedure(view, node, &m, query, leaf, nil)
 }
 
 // MapExpressionChildren uses the same stored mapper's direct-child slots,
 // including nil slots, without descending into a child handled by the caller.
 // The callback is borrowed only for this synchronous structural operation.
 func MapExpressionChildren(view catalog.Read, node expr.Expr, child func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error) {
-	retain := func(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
-	return mapExpressionWithProcedure(view, nil, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil, false, nil, retain, child)
+	return mapExpressionWithProcedure(view, node, &ScalarRetag{Type: keepType, Procedure: keepProcedure}, nil, nil, child)
 }
 
-// substituteSources is only for equivalent-child query-stage rewrites. Catalog
-// generation remapping keeps Rebuild/Retag and their provider validation.
-func MapExpressionReader(
-	view catalog.Read,
-	reader catalog.DefinitionReader,
-	node expr.Expr,
-	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
-	queryMapper func(plan.Node) (plan.Node, error),
-	recipe expr.RoutineRecipeReference,
-	substituteSources bool,
-	leaf func(expr.Expr) (expr.Expr, bool, error),
-	collations ...typedef.CollationRemapper,
-) (expr.Expr, bool, error) {
-	// This entry is a structural type rewrite, not catalog reprovenance.
-	// Replacement callers supply their actual original-source policy below.
-	retain := func(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
-	return mapExpressionWithProcedure(view, reader, node, retainedType, queryMapper, recipe, substituteSources, leaf, retain, nil, collations...)
-}
+// keepType is the type map of a retag that keeps every type.
+func keepType(t *sqltype.Descriptor) *sqltype.Descriptor { return t }
+
+// keepProcedure is the routine map of a retag that keeps every captured routine.
+func keepProcedure(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
 
 // retagWalker is one mapExpressionWithProcedure call: the catalog read and type and procedure maps
 // it applies, the node's info being rebuilt, and the sticky err and changed flag its children
@@ -118,17 +126,17 @@ type retagChildren struct {
 
 func mapExpressionWithProcedure(
 	view catalog.Read,
-	reader catalog.DefinitionReader,
 	node expr.Expr,
-	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	m *ScalarRetag,
 	queryMapper func(plan.Node) (plan.Node, error),
-	recipe expr.RoutineRecipeReference,
-	substituteSources bool,
 	leaf func(expr.Expr) (expr.Expr, bool, error),
-	procedure catalog.ProcedureRemapper,
 	directChild func(expr.Expr) (expr.Expr, bool, error),
-	collations ...typedef.CollationRemapper,
 ) (expr.Expr, bool, error) {
+	reader, retainedType, recipe, substituteSources, procedure := m.Reader, m.Type, m.Recipe, m.SubstituteSources, m.Procedure
+	var collations []typedef.CollationRemapper
+	if m.Collation != nil {
+		collations = []typedef.CollationRemapper{m.Collation}
+	}
 	if node == nil {
 		return nil, false, nil
 	}
@@ -206,19 +214,7 @@ func mapExpressionWithProcedure(
 		if directChild != nil {
 			next, replaced, failure = directChild(old)
 		} else {
-			next, replaced, failure = mapExpressionWithProcedure(
-				view,
-				reader,
-				old,
-				retainedType,
-				queryMapper,
-				recipe,
-				substituteSources,
-				leaf,
-				procedure,
-				nil,
-				collations...,
-			)
+			next, replaced, failure = mapExpressionWithProcedure(view, old, m, queryMapper, leaf, nil)
 		}
 		w.changed = w.changed || replaced
 		if next != nil && (leaf != nil || directChild != nil || replaced) {

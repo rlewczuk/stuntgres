@@ -275,7 +275,7 @@ func TestJSONRecordRoutineOriginalAuthority(t *testing.T) {
 		original := append([]catalog.ExpressionDependency(nil), binder.Dependencies...)
 		call := node.(functions.JSONRecord)
 		identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
-		grafted, _, err := stored.MapExpression(view, call, identity, nil, recipe, nil)
+		grafted, _, err := stored.MapExpression(view, call, stored.ScalarRetag{Type: identity, Recipe: recipe}, nil, nil)
 		if err != nil {
 			t.Fatal("graft actual stored recipe", err)
 		}

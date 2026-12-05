@@ -231,7 +231,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 				}
 			}
 			if !aggregate {
-				grafted, _, err := stored.MapExpression(evaluation.Catalog, node, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, recipe, nil)
+				grafted, _, err := stored.MapExpression(evaluation.Catalog, node, stored.ScalarRetag{Recipe: recipe}, nil, nil)
 				if err != nil {
 					t.Fatal("graft real selected enum", err)
 				}
@@ -247,7 +247,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 					if _, err := stored.RemapExpression(node, func(r ids.ObjectRef) ids.ObjectRef { return r }, nil); err == nil || !strings.Contains(err.Error(), "unpersistable scalar expression plan.ParameterExpr") {
 						t.Fatal("parameter persistence boundary changed", err)
 					}
-					rewritten, _, err := stored.MapExpression(evaluation.Catalog, node, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, nil)
+					rewritten, _, err := stored.MapExpression(evaluation.Catalog, node, stored.ScalarRetag{}, nil, nil)
 					if err != nil || !reflect.DeepEqual(rewritten, node) {
 						t.Fatal("structural parameter rewrite lost original carrier", err)
 					}

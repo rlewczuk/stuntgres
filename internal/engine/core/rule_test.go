@@ -223,7 +223,7 @@ func TestRuleTemplateSubstitution(t *testing.T) {
 			t.Fatal("rewrite erased runtime domain authority")
 		}
 		properties.ParameterDependent = true
-		mapped, _, err := stored.MapExpression(auth.Catalog, leaf, func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, nil, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
+		mapped, _, err := stored.MapExpression(auth.Catalog, leaf, stored.ScalarRetag{}, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
 			copy := expr.(plan.DomainValueExpr)
 			copy.Property = properties
 			return copy, true, nil
@@ -258,7 +258,7 @@ func TestRuleTemplateSubstitution(t *testing.T) {
 		}
 		identityType := func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }
 		for _, parent := range []expr.Expr{absolute, format} {
-			mapped, _, err := stored.MapExpression(auth.Catalog, parent, identityType, nil, nil, replaceFormal)
+			mapped, _, err := stored.MapExpression(auth.Catalog, parent, stored.ScalarRetag{Type: identityType}, nil, replaceFormal)
 			if err != nil || mapped.Properties().Volatility != expr.Volatile || mapped.Properties().RowDependent {
 				t.Fatalf("generic parent lost fresh child demand: %v %v", mapped, err)
 			}
@@ -266,7 +266,7 @@ func TestRuleTemplateSubstitution(t *testing.T) {
 				t.Fatal("mutated original formal-dependent function")
 			}
 			if _, formatting := mapped.(functions.Format); formatting {
-				stable, _, err := stored.MapExpression(auth.Catalog, mapped, identityType, nil, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
+				stable, _, err := stored.MapExpression(auth.Catalog, mapped, stored.ScalarRetag{Type: identityType}, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
 					if _, random := expr.(functions.Random); random {
 						return enginetest.RuleUnitInt(src, 11), true, nil
 					}
