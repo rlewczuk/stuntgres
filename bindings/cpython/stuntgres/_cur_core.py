@@ -90,11 +90,13 @@ class CurCore:
         if result is None or result.status != ExecStatus.TUPLES_OK:
             return None
         if self._description is None:
-            encoding = self._tx.encoding if self._tx is not None else "utf-8"
-            self._description = [
-                Column(result, index, encoding) for index in range(result.nfields)
-            ]
+            self._description = self._describe(result)
         return self._description
+
+    def _describe(self, result: PGresult) -> list[Column]:
+        """The Column objects of the fields of a result."""
+        encoding = self._tx.encoding if self._tx is not None else "utf-8"
+        return [Column(result, index, encoding) for index in range(result.nfields)]
 
     @property
     def rowcount(self) -> int:

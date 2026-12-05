@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 from ._conn_cancel import CancelMixin
-from ._conn_core import ConnCore, IsolationLevel, Notify
 from ._conn_exec import ExecMixin
 from ._conn_notices import NoticesMixin
 from ._conn_notify import NotifyMixin
 from ._conn_tpc import TpcBaseMixin
 from ._conn_txnopts import TxnOptionsMixin
 
-__all__ = ["BaseConnection", "ConnCore", "IsolationLevel", "Notify"]
+__all__ = ["BaseConnection"]
 
 
 class BaseConnection(

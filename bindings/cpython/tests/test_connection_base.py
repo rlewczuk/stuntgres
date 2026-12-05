@@ -7,7 +7,7 @@ import warnings
 
 from stuntgres import pq, waiting
 from stuntgres._conn_core import ConnCore
-from stuntgres._connection_base import BaseConnection, IsolationLevel, Notify
+from stuntgres._connection_base import BaseConnection
 from tests import support
 
 
@@ -24,14 +24,9 @@ class CompositionTest(unittest.TestCase):
         )
 
     def test_exports(self) -> None:
-        from stuntgres import _conn_core, _connection_base
+        from stuntgres import _connection_base
 
-        self.assertEqual(
-            _connection_base.__all__,
-            ["BaseConnection", "ConnCore", "IsolationLevel", "Notify"],
-        )
-        self.assertIs(IsolationLevel, _conn_core.IsolationLevel)
-        self.assertIs(Notify, _conn_core.Notify)
+        self.assertEqual(_connection_base.__all__, ["BaseConnection"])
 
 
 class BaseConnectionTest(support.DatabaseTestCase):

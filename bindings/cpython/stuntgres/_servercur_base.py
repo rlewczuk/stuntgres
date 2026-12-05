@@ -77,11 +77,7 @@ class ServerCursorBase(OptionalMixin):
         if described is None:
             return None
         if self._columns is None:
-            encoding = self._tx.encoding if self._tx is not None else "utf-8"
-            self._columns = [
-                Column(described, index, encoding)
-                for index in range(described.nfields)
-            ]
+            self._columns = self._describe(described)
         return self._columns
 
     @property
