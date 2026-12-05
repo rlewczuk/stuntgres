@@ -62,7 +62,7 @@ func RemapPartitionDescriptor(
 			}
 			if key.Derived != nil {
 				derived := *key.Derived
-				derived.Definition, err = RemapExpressionWithQuery(derived.Definition, ref, nil, mapper.Nested, nil)
+				derived.Definition, err = RemapScalar(derived.Definition, ref, ScalarRemap{Query: mapper.Nested})
 				if err != nil {
 					return nil, err
 				}
@@ -70,7 +70,7 @@ func RemapPartitionDescriptor(
 				if err != nil {
 					return nil, err
 				}
-				derived.Execution, err = RemapExpressionWithQuery(derived.Execution, ref, nil, mapper.Nested, nil)
+				derived.Execution, err = RemapScalar(derived.Execution, ref, ScalarRemap{Query: mapper.Nested})
 				if err != nil {
 					return nil, err
 				}

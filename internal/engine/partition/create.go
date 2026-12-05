@@ -365,7 +365,8 @@ func stageChild(
 			definition := original
 			definition.OID = 0
 			definition.PartitionOrigin = &catalog.InheritedConstraint{Origins: []catalog.InheritanceOrigin{{Parent: parent.Address(), Constraint: original.OID}}}
-			definition.Expression, err = stored.RemapExpressionWithQuery(original.Expression, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, slots, nil, rowRef)
+			definition.Expression, err = stored.RemapScalar(original.Expression, func(ref ids.ObjectRef) ids.ObjectRef { return ref },
+				stored.ScalarRemap{RowRef: rowRef, Slots: slots})
 			if err != nil {
 				return nil, err
 			}

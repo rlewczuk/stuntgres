@@ -109,7 +109,7 @@ func (m *ViewQueryRemapper) transitionExpression(old expr.Expr, source, destinat
 	if err := validateRoutineScalar(old, source, catalog.Read{}); err != nil {
 		return nil, err
 	}
-	next, err := remapScalar(old, m.Ref, m.Ref, nil, m.Nested, len(source), m.addressMapper)
+	next, err := RemapScalar(old, m.Ref, ScalarRemap{Query: m.Nested, RoutineFormals: len(source), Address: m.addressMapper})
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +427,7 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 		return nil, ids.ErrCatalogReplaced
 	}
 	expression := func(old expr.Expr) (expr.Expr, error) {
-		next, err := remapScalar(old, m.Ref, m.Ref, nil, m.Nested, m.routineFormals, m.addressMapper)
+		next, err := RemapScalar(old, m.Ref, ScalarRemap{Query: m.Nested, RoutineFormals: m.routineFormals, Address: m.addressMapper})
 		if err != nil {
 			return nil, err
 		}
@@ -525,5 +525,5 @@ func RemapLikeExpression(in *analyze.LikeInput, node expr.Expr, destination *cat
 	if in.RowRef == nil {
 		in.RowRef, in.Slots = in.RowMapper(destination, authority)
 	}
-	return RemapScalar(node, nil, in.RowRef, in.Slots, nil)
+	return RemapScalar(node, nil, ScalarRemap{RowRef: in.RowRef, Slots: in.Slots})
 }

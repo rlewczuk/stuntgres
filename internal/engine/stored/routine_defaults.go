@@ -175,7 +175,7 @@ func (p *RoutineDefaults) Rebind(
 		}
 		// Regclass datum OIDs are address projections, not lifetime-bearing
 		// references. Only real captured ObjectRefs enter the checked mapper.
-		node, err := remapScalar(old, ref, ref, nil, mapper.Nested, 0, addressMapper)
+		node, err := RemapScalar(old, ref, ScalarRemap{Query: mapper.Nested, Address: addressMapper})
 		if err != nil {
 			return nil, err
 		}

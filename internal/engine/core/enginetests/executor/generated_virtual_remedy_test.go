@@ -101,7 +101,7 @@ func TestGeneratedVirtualDestinationCheckAttachment(t *testing.T) {
 	wide.Attributes = []int32{3, 4, 1, 2}
 	base := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 2}
 	wide.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{2: {Kind: catalog.GenerationVirtual, Expression: base, Planned: base}}
-	copied, err := stored.RemapScalar(old, nil, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, map[int32]int{1: 2, 2: 3}, nil)
+	copied, err := stored.RemapScalar(old, nil, stored.ScalarRemap{RowRef: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Slots: map[int32]int{1: 2, 2: 3}})
 	if err != nil {
 		t.Fatal(err)
 	}

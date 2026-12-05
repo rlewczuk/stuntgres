@@ -619,7 +619,7 @@ func (w *queryRemapWalker) expression(old expr.Expr) expr.Expr {
 	if w.err != nil {
 		return old
 	}
-	next, failure := remapScalar(old, w.ref, w.ref, nil, w.m.Nested, w.m.routineFormals, w.m.addressMapper)
+	next, failure := RemapScalar(old, w.ref, ScalarRemap{Query: w.m.Nested, RoutineFormals: w.m.routineFormals, Address: w.m.addressMapper})
 	if failure != nil {
 		w.err = failure
 		return old

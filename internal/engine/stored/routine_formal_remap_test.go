@@ -27,14 +27,14 @@ func TestRoutineFormalRemapBoundary(t *testing.T) {
 		if _, err := RemapExpression(node, nil, nil); err == nil {
 			t.Fatal("generic expression admitted runtime parameter")
 		}
-		if _, err := RemapScalar(node, nil, nil, nil, nil); err == nil {
+		if _, err := RemapScalar(node, nil, ScalarRemap{}); err == nil {
 			t.Fatal("generic scalar admitted runtime parameter")
 		}
-		if _, err := remapScalar(node, nil, nil, nil, nil, 1, nil); err != nil {
+		if _, err := RemapScalar(node, nil, ScalarRemap{RoutineFormals: 1}); err != nil {
 			t.Fatal("closed routine formal rejected", err)
 		}
 	}
-	mapped, err := remapScalar(nested, nil, nil, nil, nil, 1, nil)
+	mapped, err := RemapScalar(nested, nil, ScalarRemap{RoutineFormals: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,16 +45,16 @@ func TestRoutineFormalRemapBoundary(t *testing.T) {
 	for _, number := range []int{0, 2} {
 		invalid := formal
 		invalid.Number = number
-		if _, err := remapScalar(invalid, nil, nil, nil, nil, 1, nil); err == nil {
+		if _, err := RemapScalar(invalid, nil, ScalarRemap{RoutineFormals: 1}); err == nil {
 			t.Fatal("out-of-frame formal admitted", number)
 		}
 	}
-	if _, err := remapScalar(formal, nil, nil, nil, nil, 0, nil); err == nil {
+	if _, err := RemapScalar(formal, nil, ScalarRemap{RoutineFormals: 0}); err == nil {
 		t.Fatal("empty formal namespace admitted parameter")
 	}
 	untyped := formal
 	untyped.Usage = sqltype.Usage{}
-	if _, err := remapScalar(untyped, nil, nil, nil, nil, 1, nil); err == nil {
+	if _, err := RemapScalar(untyped, nil, ScalarRemap{RoutineFormals: 1}); err == nil {
 		t.Fatal("untyped formal admitted")
 	}
 }

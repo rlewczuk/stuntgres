@@ -134,7 +134,7 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 			if err != nil {
 				return nil, err
 			}
-			node, err = remapScalar(node, in.Ref, in.Ref, nil, nil, 0, in.AddressMapper)
+			node, err = RemapScalar(node, in.Ref, ScalarRemap{Address: in.AddressMapper})
 			if err != nil {
 				return nil, err
 			}

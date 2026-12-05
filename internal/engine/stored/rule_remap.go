@@ -67,7 +67,7 @@ func remapRuleBindingMapped(
 		if expr == nil {
 			return nil, nil
 		}
-		node, err := remapScalar(expr, ref, ref, nil, mapper.Nested, mapper.routineFormals, mapper.addressMapper)
+		node, err := RemapScalar(expr, ref, ScalarRemap{Query: mapper.Nested, RoutineFormals: mapper.routineFormals, Address: mapper.addressMapper})
 		if err != nil {
 			return nil, err
 		}
@@ -391,7 +391,7 @@ func remapRules(
 		var err error
 		if r.condition != nil {
 			mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure}
-			r.condition, err = RemapExpressionWithQuery(r.condition, ref, nil, mapper.Nested, nil)
+			r.condition, err = RemapScalar(r.condition, ref, ScalarRemap{Query: mapper.Nested})
 			if err != nil {
 				return nil, err
 			}
