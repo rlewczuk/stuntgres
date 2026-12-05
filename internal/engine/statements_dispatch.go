@@ -119,7 +119,9 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(schemacmds.ExecuteExtensionUpdate(e, scope, s, count))
 	case *parser.AlterExtension:
 		return dispatched(schemacmds.ExecuteExtensionAlter(e, scope, s, count))
-	case *parser.CreateRule, *parser.AlterRule, *parser.DropRule:
+	case *parser.CreateRule:
+		return dispatched(viewcmds.ExecuteCreateRule(e, scope, s, count))
+	case *parser.AlterRule, *parser.DropRule:
 		return dispatched(viewcmds.ExecuteRule(e, scope, stmt, count))
 	case *parser.CreatePolicy, *parser.AlterPolicy, *parser.DropPolicy:
 		return dispatched(viewcmds.ExecutePolicy(e, scope, stmt, count))
