@@ -147,11 +147,8 @@ func mapExpressionWithProcedure(
 		}
 	}
 	if unresolved, ok := node.(plan.UnknownOutput); ok {
-		// Retained contextual literal analysis owns no descriptor or value.
-		// Executable query validation still rejects unresolved output nodes.
-		literal, ok := unresolved.Raw.(parser.LiteralExpr)
-		if !ok || unresolved.ResultUsage() != (sqltype.Usage{}) || literal.Value.Kind != parser.StringValue && literal.Value.Kind != parser.NullValue {
-			return nil, false, fmt.Errorf("stuntgres: invalid contextual view output")
+		if err := checkContextualOutput(unresolved); err != nil {
+			return nil, false, err
 		}
 		return node, false, nil
 	}
@@ -1729,25 +1726,8 @@ func (w *retagWalker) earthCheckExpr(ch retagChildren, n plan.EarthCheckExpr, no
 	if !n.Valid() {
 		return nil, false, fmt.Errorf("stuntgres: invalid retagged earth CHECK")
 	}
-	mapped := ch.child(n.Value)
-	if w.err != nil {
+	if n, w.err = mapEarthCheckChildren(n, ch.mapChild); w.err != nil {
 		return nil, false, w.err
-	}
-	value, ok := mapped.(plan.DomainValueExpr)
-	if !ok {
-		return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK child")
-	}
-	n.Value = value
-	if n.Kind == sqltype.EarthOnSurface {
-		mapped := ch.child(n.Origin)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		origin, ok := mapped.(plan.LiteralExpr)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK origin")
-		}
-		n.Origin = origin
 	}
 	if !w.changed {
 		return node, false, nil
@@ -1975,32 +1955,11 @@ func (w *retagWalker) rowComparisonExpr(
 	node expr.Expr,
 ) (expr.Expr, bool, error) {
 	var rebound expr.Expr
-	var pairs []plan.ComparisonExpr
-	for i, pair := range n.Comparisons {
-		next := ch.child(pair)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if w.changed && pairs == nil {
-			pairs = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-		}
-		if pairs != nil {
-			pairs[i] = next.(plan.ComparisonExpr)
-		}
-	}
-	for side, expansions := range n.Expansions {
-		var replaced bool
-		n.Expansions[side], replaced, w.err = plan.MapRowComparisonExpansions(expansions, ch.mapChild)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || replaced
+	if n, _, w.err = mapRowComparisonChildren(n, ch.mapChild); w.err != nil {
+		return nil, false, w.err
 	}
 	if !w.changed {
 		return node, false, nil
-	}
-	if pairs != nil {
-		n.Comparisons = pairs
 	}
 	if len(n.Ordering) != 0 {
 		n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))

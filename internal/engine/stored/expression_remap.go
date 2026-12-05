@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
-	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
@@ -131,11 +130,8 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		n.Target = targets[0]
 		next = n
 	case plan.UnknownOutput:
-		// Captured contextual analysis carries immutable literal syntax only;
-		// it is not a persisted scalar value or a remappable object reference.
-		literal, ok := n.Raw.(parser.LiteralExpr)
-		if !ok || n.ResultUsage() != (sqltype.Usage{}) || literal.Value.Kind != parser.StringValue && literal.Value.Kind != parser.NullValue {
-			return nil, fmt.Errorf("stuntgres: invalid contextual view output")
+		if err := checkContextualOutput(n); err != nil {
+			return nil, err
 		}
 		next = n
 	case plan.RowExpr:
@@ -153,7 +149,13 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		// Leaves without references. A cache slot belongs to this immutable query plan.
 		next = node
 	case plan.EarthCheckExpr:
-		return w.earthCheckExpr(ch, n)
+		if !n.Valid() {
+			return nil, fmt.Errorf("stuntgres: invalid remapped earth CHECK")
+		}
+		if n, w.err = mapEarthCheckChildren(n, mapChild); w.err != nil {
+			return nil, w.err
+		}
+		next = n
 	case plan.LiteralExpr:
 		return w.literalExpr(ch, n)
 	case plan.SystemAttributeExpr:
@@ -208,7 +210,10 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		}
 		next = n
 	case plan.RowComparisonExpr:
-		return w.rowComparisonExpr(ch, n)
+		if n, _, w.err = mapRowComparisonChildren(n, mapChild); w.err != nil {
+			return nil, w.err
+		}
+		next = n
 	case plan.ScalarArrayComparisonExpr:
 		n.Left = child(n.Left)
 		if ref != nil && n.RoutineRef != (ids.ObjectRef{}) {
@@ -331,36 +336,6 @@ func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.Subquery
 	return next, w.err
 }
 
-// earthCheckExpr is the plan.EarthCheckExpr case of remapScalar.
-func (w *scalarRemapWalker) earthCheckExpr(ch scalarRemapChildren, n plan.EarthCheckExpr) (expr.Expr, error) {
-	var next expr.Expr
-	if !n.Valid() {
-		return nil, fmt.Errorf("stuntgres: invalid remapped earth CHECK")
-	}
-	mapped := ch.child(n.Value)
-	if w.err != nil {
-		return nil, w.err
-	}
-	value, ok := mapped.(plan.DomainValueExpr)
-	if !ok {
-		return nil, fmt.Errorf("stuntgres: foreign earth CHECK child")
-	}
-	n.Value = value
-	if n.Kind == sqltype.EarthOnSurface {
-		mapped := ch.child(n.Origin)
-		if w.err != nil {
-			return nil, w.err
-		}
-		origin, ok := mapped.(plan.LiteralExpr)
-		if !ok {
-			return nil, fmt.Errorf("stuntgres: foreign earth CHECK origin")
-		}
-		n.Origin = origin
-	}
-	next = n
-	return next, w.err
-}
-
 // literalExpr is the plan.LiteralExpr case of remapScalar.
 func (w *scalarRemapWalker) literalExpr(ch scalarRemapChildren, n plan.LiteralExpr) (expr.Expr, error) {
 	var next expr.Expr
@@ -441,29 +416,6 @@ func (w *scalarRemapWalker) columnExpr(ch scalarRemapChildren, n plan.ColumnExpr
 		if n.Virtual != nil {
 			n.RowStart = 0
 			n.RowWidth = len(ch.m.Slots)
-		}
-	}
-	next = n
-	return next, w.err
-}
-
-// rowComparisonExpr is the plan.RowComparisonExpr case of remapScalar.
-func (w *scalarRemapWalker) rowComparisonExpr(ch scalarRemapChildren, n plan.RowComparisonExpr) (expr.Expr, error) {
-	var next expr.Expr
-	n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-	for i, pair := range n.Comparisons {
-		n.Comparisons[i] = ch.child(pair).(plan.ComparisonExpr)
-	}
-	if w.err != nil {
-		return nil, w.err
-	}
-	for side, expansions := range n.Expansions {
-		n.Expansions[side], _, w.err = plan.MapRowComparisonExpansions(expansions, func(old expr.Expr) (expr.Expr, bool, error) {
-			next := ch.child(old)
-			return next, true, w.err
-		})
-		if w.err != nil {
-			return nil, w.err
 		}
 	}
 	next = n
