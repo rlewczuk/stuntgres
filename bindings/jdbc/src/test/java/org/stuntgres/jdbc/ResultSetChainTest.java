@@ -68,10 +68,8 @@ class ResultSetChainTest {
                 RsObjectGetters.class, RsReadOnlyUpdates.class);
 
         Class<?>[] metadata = {PgConnection.class, ResultData.class};
-        assertLeaf(PgResultSetMetaData.class, RsmdCatalog.class, metadata,
+        assertLeaf(PgResultSetMetaData.class, Object.class, metadata,
                 ResultSetMetaData.class, PGResultSetMetaData.class);
-        assertRoot(RsmdBasic.class, metadata, ResultSetMetaData.class, PGResultSetMetaData.class);
-        assertStubs(RsmdBasic.class, metadata, RsmdCatalog.class);
     }
 
     private static void assertLeaf(Class<?> leaf, Class<?> parent, Class<?>[] parameters,

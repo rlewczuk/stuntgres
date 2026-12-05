@@ -193,10 +193,9 @@ ResultSet (java.sql)               declared by RsCore
                   │               updatable result sets               → JDBC-DESIGN-FEATURES
                   └ PgResultSet (public final; implements ResultSet)
 
-ResultSetMetaData (java.sql)       declared by RsmdBasic
-└ RsmdBasic       answers from the column descriptors and the type table              RSMD-01
-  └ RsmdCatalog   answers that need the catalog; PGResultSetMetaData                  RSMD-02
-    └ PgResultSetMetaData (public final; implements ResultSetMetaData, PGResultSetMetaData)
+PgResultSetMetaData (public final, no chain; implements ResultSetMetaData, PGResultSetMetaData)
+                  answers from the column descriptors and the type table (11.1) and
+                  answers that need the catalog (11.2)                          RSMD-01, RSMD-02
 
 ds.common: DsStore (DRIVER-04A) └ DsHonoured (04B) └ DsIgnoredTransport (04C)
            └ DsIgnoredTuning (04D) └ BaseDataSource (public abstract, 04A);
@@ -255,8 +254,8 @@ prefix are below `src/main/java/org/stuntgres/`, those starting with `test:` bel
    implemented.` with SQLState `0A000`. A rejected `Statement` or `PreparedStatement`
    method is written in `PgStatement` or `PgPreparedStatement`; `PgPreparedStatement` and
    `PgCallableStatement` inherit it and the message keeps naming the class that declares
-   it. The first class of each chain (`ConnCore`, `StmtCore`, `PsCore`, `RsCore`,
-   `RsmdBasic`) declares the interface, so every chain class can `@Override` its methods.
+   it. The first class of each chain (`ConnCore`, `StmtCore`, `PsCore`, `RsCore`)
+   declares the interface, so every chain class can `@Override` its methods.
    A method of the interface that is deprecated (`getUnicodeStream`,
    `getBigDecimal(int, int)`, `setUnicodeStream`) is declared with `@Deprecated` in the
    class that overrides it: javac reports `[deprecation]` for an override without it
@@ -1883,8 +1882,8 @@ abstract class RsReadOnlyUpdates extends RsObjectGetters
 
 ### 11.1 `ResultSetMetaData`
 
-`jdbc/RsmdBasic.java` (RSMD-01). Constructor of the chain: `(PgConnection connection,
-ResultData data)`. pgjdbc: `jdbc/PgResultSetMetaData.java`, `jdbc/TypeInfoCache.java`.
+`jdbc/PgResultSetMetaData.java` (RSMD-01). Constructor: `(PgConnection connection,
+ResultData data)`, package-private. pgjdbc: `jdbc/PgResultSetMetaData.java`, `jdbc/TypeInfoCache.java`.
 Column indexes are 1-based; one outside 1..n raises `Errors.columnIndex`. `type` below is
 `TypeTable.find(data.typeOid(c), connection.typeLookup())`.
 
@@ -1905,7 +1904,7 @@ Column indexes are 1-based; one outside 1..n raises `Errors.columnIndex`. `type`
 
 ### 11.2 Answers that need the catalog
 
-`jdbc/RsmdCatalog.java` and `org/stuntgres/PGResultSetMetaData.java` (an empty interface
+`jdbc/PgResultSetMetaData.java` and `org/stuntgres/PGResultSetMetaData.java` (an empty interface
 from RS-00A, completed by RSMD-02 with `getBaseColumnName(int)`, `getBaseTableName(int)`,
 `getBaseSchemaName(int)`, `getFormat(int)`, each `throws SQLException`).
 
