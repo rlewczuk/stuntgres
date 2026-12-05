@@ -10,7 +10,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -215,13 +214,11 @@ func TestAlterGeneratedExpressionCancellation(t *testing.T) {
 	}}
 	next.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{2: {Kind: catalog.GenerationStored, Planned: expression}}
 	store := &storage.Relation{Generation: 7, Versions: []storage.RowVersion{{Row: 1, Version: 1, Born: 1, Values: []sqltype.Value{value, value}}, {Row: 2, Version: 2, Born: 1, Values: []sqltype.Value{value, value}}}}
-	op, cleanup, err := enginetest.Operation(e, ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cleanup()
+	statementCtx := scope.Op.Ctx
+	scope.Op.Ctx = ctx
+	defer func() { scope.Op.Ctx = statementCtx }()
 	ownWrites, ownDeletes := scope.ColumnProjectionRoots(old.Address())
-	replacement, writes, deletes, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+	replacement, writes, deletes, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
 		Old:         &old,
 		Next:        &next,
 		Store:       store,

@@ -267,7 +267,7 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
-	backend := &session.Session{Transactions: owner}
+	backend := &session.Session{Transactions: owner, Host: (*sessionHost)(e)}
 	op := &session.Operation{Session: backend}
 	scope := &StatementScope{Op: op, Owner: owner}
 	table := &ownerExtensionOf(owner).largeObjects
@@ -383,7 +383,7 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
-	backend := &session.Session{Transactions: owner}
+	backend := &session.Session{Transactions: owner, Host: (*sessionHost)(e)}
 	scope := &StatementScope{Op: &session.Operation{Session: backend}, Owner: owner}
 	table := &ownerExtensionOf(owner).largeObjects
 	read, err := table.open(largeObjectDescriptor{oid: 42, content: old.Content})
