@@ -42,7 +42,7 @@ func TestIdentityAddCandidatePrivateBeforeGuards(t *testing.T) {
 			stage := e.BeginCatalogStage(base)
 			defer e.DiscardCatalogStage(stage)
 			action := parser.AlterTableAction{Action: parser.AddIdentity, Column: parser.Identifier{Text: "id"}, Identity: &parser.IdentityDefinition{Mode: parser.IdentityAlways, Options: []parser.SequenceOption{{Name: "cache", Value: tc.cache}}}}
-			next, err := tablecmds.IdentityCandidate(e, &core.StatementScope{Op: op}, core.AuthorizationView{}, stage, old, action)
+			next, err := tablecmds.IdentityCandidate(&core.StatementScope{Op: op}, core.AuthorizationView{}, stage, old, action)
 			if tc.code != "" {
 				var d *sqlstate.Error
 				if !errors.As(err, &d) || d.Code != tc.code || d.Message != tc.message {
@@ -123,7 +123,7 @@ func TestIdentityModeConflictCandidateUnchanged(t *testing.T) {
 	identity := old.ColumnMeta.Identities[1]
 	stage := e.BeginCatalogStage(base)
 	defer e.DiscardCatalogStage(stage)
-	next, err := tablecmds.IdentityCandidate(e, &core.StatementScope{Op: op}, core.AuthorizationView{}, stage, old, parser.AlterTableAction{
+	next, err := tablecmds.IdentityCandidate(&core.StatementScope{Op: op}, core.AuthorizationView{}, stage, old, parser.AlterTableAction{
 		Action: parser.SetIdentity, Column: parser.Identifier{Text: "id"},
 		Identity: &parser.IdentityDefinition{Mode: parser.IdentityByDefault, ConflictingModes: true},
 	})

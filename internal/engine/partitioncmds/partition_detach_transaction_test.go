@@ -185,7 +185,7 @@ func TestPartitionDetachLockFences(t *testing.T) {
 						f.e.Mu.Unlock()
 						return err
 					}
-					_, err = partitioncmds.DetachPartitionAndUnlock(f.e, worker, op, auth, raw, 0)
+					_, err = partitioncmds.DetachPartitionAndUnlock(worker, auth, raw, 0)
 					return err
 				})
 				partitionAttachUnitQueued(t, f.e, ref, worker.LockTicket, lock.AccessExclusive)

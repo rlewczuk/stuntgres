@@ -44,12 +44,12 @@ type AlterTablePhysical struct {
 }
 
 func finishAlterPhysical(
-	e *core.Engine,
 	scope *core.StatementScope,
 	phase core.AlterMetadataPhase,
 	work *AlterTablePhysical,
 	layouts map[ids.ObjectAddress]index.LayoutLineage,
 ) (result core.Result, err error) {
+	e := scope.Engine()
 	originalMutation := scope.StatementMutation
 	scope.StatementMutation = work.mutation
 	scope.LockedDescriptor = phase.Catalog.MustRelation(work.ref.Address)
@@ -70,7 +70,7 @@ func finishAlterPhysical(
 	if work.old.RelationKind == catalog.ForeignRelation {
 		// Foreign assumptions and descriptor changes never validate or rewrite
 		// remote rows, and must not synthesize a local physical relation.
-		return core.Result{}, validateAlterPhysical(e, scope, phase, work)
+		return core.Result{}, validateAlterPhysical(scope, phase, work)
 	}
 	op := scope.Op
 	ref, old, next := work.ref, work.old, phase.Catalog.MustRelation(work.ref.Address)
@@ -153,12 +153,12 @@ func finishAlterPhysical(
 				versions = storage.VisibleHeapVersions(&captured, frontier)
 			}
 			if scanValidator.Checks != nil {
-				if err := CaptureCheckSnapshots(e, scope, scanValidator.Checks); err != nil {
+				if err := CaptureCheckSnapshots(scope, scanValidator.Checks); err != nil {
 					return core.Result{}, err
 				}
 			}
 			if err := table.ValidateAddedConstraintRows(
-				AlterRowEvaluation(scope, op, catalog.Read{}),
+				AlterRowEvaluation(scope, catalog.Read{}),
 				scanValidator,
 				versions,
 				ends,
@@ -172,7 +172,7 @@ func finishAlterPhysical(
 		// Metadata is already private. Validity-only history never installs a
 		// heap shape or freezes tuple/index roots through transaction end.
 		if scope.Inheritance.Alter == nil {
-			if err := validateAlterPhysical(e, scope, phase, work); err != nil {
+			if err := validateAlterPhysical(scope, phase, work); err != nil {
 				return core.Result{}, err
 			}
 		}
@@ -186,7 +186,7 @@ func finishAlterPhysical(
 		traversal := *next
 		traversal.Constraints.Check = typeChecks
 		validator.Checks = &traversal
-		if err := CaptureCheckSnapshots(e, scope, &traversal); err != nil {
+		if err := CaptureCheckSnapshots(scope, &traversal); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -197,7 +197,7 @@ func finishAlterPhysical(
 		}
 		writes, deletes := scope.ColumnProjectionRoots(storageOwner.Address())
 		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(
-			AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog),
+			AlterRowEvaluation(scope, scope.RoutineAuth.Catalog),
 			table.RewriteTypeRowsInput{
 				Old:         storageOwner,
 				Next:        next,
@@ -320,12 +320,12 @@ func finishAlterPhysical(
 			projectedWrites = storage.EffectiveHeapRows(projectedWrites, replacement.Headers)
 		}
 		if scanValidator.Checks != nil {
-			if err := CaptureCheckSnapshots(e, scope, scanValidator.Checks); err != nil {
+			if err := CaptureCheckSnapshots(scope, scanValidator.Checks); err != nil {
 				return core.Result{}, err
 			}
 		}
 		if err := table.ValidateAddedConstraintRows(
-			AlterRowEvaluation(scope, scope.Op, catalog.Read{}),
+			AlterRowEvaluation(scope, catalog.Read{}),
 			scanValidator,
 			versions,
 			ends,
@@ -424,7 +424,7 @@ func finishAlterPhysical(
 	}
 	phase.Record(stage)
 	if scope.Inheritance.Alter == nil {
-		if err = validateAlterPhysical(e, scope, phase, work); err != nil {
+		if err = validateAlterPhysical(scope, phase, work); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -433,7 +433,8 @@ func finishAlterPhysical(
 
 // Cross-relation checks follow every physical replacement, just as the catalog
 // phase precedes every rewrite. They read the genuine latest private heaps.
-func validateAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.AlterMetadataPhase, work *AlterTablePhysical) (err error) {
+func validateAlterPhysical(scope *core.StatementScope, phase core.AlterMetadataPhase, work *AlterTablePhysical) (err error) {
+	e := scope.Engine()
 	original := scope.StatementMutation
 	scope.StatementMutation = work.mutation
 	defer func() {

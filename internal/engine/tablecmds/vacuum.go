@@ -75,7 +75,8 @@ func resolveVacuumReference(e *core.Engine, auth core.AuthorizationView, name pa
 	return e.ResolveRelationReference(auth, name, true)
 }
 
-func vacuumTargets(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, skipLocked bool) ([]table.VacuumTarget, error) {
+func vacuumTargets(s *core.StatementScope, raw *parser.Vacuum, skipLocked bool) ([]table.VacuumTarget, error) {
+	e := s.Engine()
 	var selection table.VacuumSelection
 	// All expansions finish before work. Deliver only genuine selection notices,
 	// in encounter order and outside every checkpoint/metadata mutex region.
@@ -147,7 +148,8 @@ func vacuumTargets(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, s
 // ExecuteVacuum runs VACUUM in the statement scope: target selection, then
 // each target under its own lock checkpoint, then the database horizon. It
 // takes Engine.Mu only in short windows and holds nothing across lock waits.
-func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, count int) (core.Result, error) {
+func ExecuteVacuum(s *core.StatementScope, raw *parser.Vacuum, count int) (core.Result, error) {
+	e := s.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -161,14 +163,14 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 	if options.OnlyDatabase {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
-		if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+		if err := vacuumDatabasePreflightLocked(s); err != nil {
 			return core.Result{}, err
 		}
 		e.UpdateDatabaseMaintenanceLocked()
 		s.CompleteUtility()
 		return core.Result{}, nil
 	}
-	targets, err := vacuumTargets(e, s, raw, options.SkipLocked)
+	targets, err := vacuumTargets(s, raw, options.SkipLocked)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -192,10 +194,10 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 			}
 			if options.Full {
 				var workErr error
-				analyze, workErr = vacuumFullRelation(e, s, target, options)
+				analyze, workErr = vacuumFullRelation(s, target, options)
 				return workErr
 			}
-			return vacuumRelation(e, s, target, options)
+			return vacuumRelation(s, target, options)
 		}()
 		if err != nil {
 			return core.Result{}, err
@@ -214,7 +216,6 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 					return err
 				}
 				return analyzeRelation(
-					e,
 					s,
 					analyzeTarget{ref: target.Ref, columns: target.Columns, named: target.Name != "", name: target.Name},
 					table.AnalyzeOptions{Verbose: options.Verbose, SkipLocked: options.SkipLocked, Buffer: options.Buffer},
@@ -227,7 +228,7 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 	}
 	if !options.SkipDatabase {
 		e.Mu.Lock()
-		err = vacuumDatabasePreflightLocked(e, s)
+		err = vacuumDatabasePreflightLocked(s)
 		if err == nil {
 			e.UpdateDatabaseMaintenanceLocked()
 		}

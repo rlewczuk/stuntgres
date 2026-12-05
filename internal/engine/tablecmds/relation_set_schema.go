@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 
@@ -17,13 +16,13 @@ import (
 // Engine.mu is held on entry and released on every return. Dependency waits
 // and provider callbacks run without it; one stage publishes the entire closure.
 func AlterSchemaAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.AlterTableSetSchema,
 	count int,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
@@ -33,7 +32,7 @@ func AlterSchemaAndUnlock(
 		return fail(ids.ErrCatalogReplaced)
 	}
 	if s.IfExists && table.RenameMissing(err) {
-		return SkipMissingRelationAndUnlock(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(scope, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)

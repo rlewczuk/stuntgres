@@ -22,13 +22,13 @@ import (
 // Caller holds Engine.mu. Drop it for manager admission and restore it on every
 // return; the dependency lock belongs to the statement's transaction ticket.
 func ownedSequenceRelock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth *core.AuthorizationView,
 	changes *session.Journal,
 	d *catalog.Relation,
 	raw parser.ObjectName,
 ) (ids.ObjectAddress, error) {
+	e := scope.Engine()
 	table, column, none, err := sequence.ParseOwnedBy(raw)
 	if err != nil || none {
 		return ids.ObjectAddress{}, err
@@ -60,7 +60,8 @@ func ownedSequenceRelock(
 
 // ExecuteSequenceDDL runs CREATE, ALTER and DROP SEQUENCE in the statement
 // scope; it takes Engine.Mu itself and releases it around lock waits.
-func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteSequenceDDL(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -200,7 +201,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		}
 		for _, option := range s.Options {
 			if option.Name == "owned" {
-				d.Sequence.Owned, err = ownedSequenceRelock(e, scope, &auth, changes, d, option.Owned)
+				d.Sequence.Owned, err = ownedSequenceRelock(scope, &auth, changes, d, option.Owned)
 				if err != nil {
 					e.Mu.Unlock()
 					return core.Result{}, err
@@ -301,7 +302,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 					a.SubID = 0
 					return core.Result{}, sequence.IdentityOwnershipError(old, auth.Catalog.MustRelation(a))
 				}
-				options.Owned, err = ownedSequenceRelock(e, scope, &auth, changes, &d, option.Owned)
+				options.Owned, err = ownedSequenceRelock(scope, &auth, changes, &d, option.Owned)
 				if err != nil {
 					return core.Result{}, err
 				}
@@ -419,11 +420,12 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		scope.RecordDDLCommand("ALTER SEQUENCE", d.Address())
 		return core.Result{}, nil
 	case *parser.DropSequence:
-		return dropSequences(e, scope, s)
+		return dropSequences(scope, s)
 	}
 	return core.Result{}, sqlstate.New("0A000", "unsupported sequence statement")
 }
-func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSequence) (core.Result, error) {
+func dropSequences(scope *core.StatementScope, s *parser.DropSequence) (core.Result, error) {
+	e := scope.Engine()
 	refs := make([]ids.ObjectRef, 0, len(s.Names))
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -474,7 +476,7 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 		}
 	}
 	e.Mu.Lock()
-	changes, targets, checkStage, auth, err := stageSequenceDropLocked(e, scope, refs)
+	changes, targets, checkStage, auth, err := stageSequenceDropLocked(scope, refs)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(checkStage)
 	if err != nil {
@@ -552,13 +554,14 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 
 // stageSequenceDropLocked is the lock window of dropSequences.
 // Engine.Mu is held on entry and on every return.
-func stageSequenceDropLocked(e *core.Engine, scope *core.StatementScope, refs []ids.ObjectRef) (
+func stageSequenceDropLocked(scope *core.StatementScope, refs []ids.ObjectRef) (
 	*session.Journal,
 	[]ids.ObjectAddress,
 	*core.CatalogStage,
 	core.AuthorizationView,
 	error,
 ) {
+	e := scope.Engine()
 	var auth core.AuthorizationView
 	var err error
 	auth, err = e.AuthorizationLocked(scope.Op)

@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -14,14 +13,14 @@ import (
 // Sequence AS uses admitted target usages, including the prefix retained when
 // transformation completion fails. It never visits an unadmitted later TYPE.
 func stageAlterIdentityTypes(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	original *catalog.Relation,
 	actions []parser.AlterTableAction,
 	prepared []table.AlterTypePreparation,
 ) (*core.CatalogStage, error) {
+	e := scope.Engine()
+	op := scope.Op
 	var stage *core.CatalogStage
 	index := 0
 	for _, action := range actions {
@@ -41,7 +40,7 @@ func stageAlterIdentityTypes(
 					stage = e.BeginAuthorizedCatalogStage(auth, op.Session)
 				}
 			}
-			if err := alterIdentityTypeSequence(e, scope, stage, original, attribute, identity.Sequence, prepared[index].Usage); err != nil {
+			if err := alterIdentityTypeSequence(scope, stage, original, attribute, identity.Sequence, prepared[index].Usage); err != nil {
 				return stage, err
 			}
 		}
@@ -63,12 +62,12 @@ type AlterTypeCandidateInput struct {
 // AlterTypeCandidate runs the TYPE candidate under Engine.mu; stage, when
 // begun, supplies the staged dependent views.
 func AlterTypeCandidate(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	in AlterTypeCandidateInput,
 ) (*catalog.Relation, index.ColumnTransformation, error) {
+	e := scope.Engine()
+	op := scope.Op
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.AlterTypeCandidate(NewAlterHost(e, op, in.Stage, scope), auth, in.Original, in.Next, in.Ref, in.AlterTableAction, in.Prepared)
@@ -76,7 +75,8 @@ func AlterTypeCandidate(
 
 // AlterRowEvaluation is the statement's evaluation template for ALTER row
 // fills, rewrites and scans; read is the catalog local lowering admits against.
-func AlterRowEvaluation(scope *core.StatementScope, op *session.Operation, read catalog.Read) exec.Context {
+func AlterRowEvaluation(scope *core.StatementScope, read catalog.Read) exec.Context {
+	op := scope.Op
 	return exec.Context{
 		EvalStatement: exec.EvalStatement{
 			Context: scope.ActivateRuntime(op.Context()),

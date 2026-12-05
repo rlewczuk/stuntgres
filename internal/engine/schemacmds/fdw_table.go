@@ -21,7 +21,7 @@ func AlterTableColumnOptionsAndUnlock(
 	count int,
 ) (core.Result, error) {
 	if count != 0 {
-		return tablecmds.AlterTableAndUnlock(e, scope, scope.Op, auth, s, count, nil, nil)
+		return tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, nil)
 	}
 	hasOptions := false
 	for _, action := range s.Actions {
@@ -31,10 +31,10 @@ func AlterTableColumnOptionsAndUnlock(
 		}
 	}
 	if !hasOptions {
-		return tablecmds.AlterTableAndUnlock(e, scope, scope.Op, auth, s, count, nil, nil)
+		return tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, nil)
 	}
 	var admittedAdds []int
-	result, err := tablecmds.AlterTableAndUnlock(e, scope, scope.Op, auth, s, count, nil, &admittedAdds)
+	result, err := tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, &admittedAdds)
 	if err != nil {
 		return result, err
 	}
@@ -86,13 +86,13 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 	if s.Inner != nil {
 		switch inner := s.Inner.(type) {
 		case *parser.AlterTableRenameTable:
-			return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+			return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 				Name:        inner.Name,
 				Destination: inner.NewName.Text,
 				IfExists:    inner.IfExists,
 			})
 		case *parser.AlterTableRenameColumn:
-			return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+			return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 				Name:         inner.Name,
 				Column:       inner.Column.Text,
 				Destination:  inner.NewName.Text,
@@ -100,7 +100,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 				ColumnRename: true,
 			})
 		case *parser.AlterTableSetSchema:
-			return tablecmds.AlterSchemaAndUnlock(e, scope, scope.Op, auth, inner, 0)
+			return tablecmds.AlterSchemaAndUnlock(scope, auth, inner, 0)
 		}
 	}
 	var ordinary []parser.AlterTableAction
@@ -118,7 +118,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		if hasColumnOptions {
 			admittedSink = &admittedAdds
 		}
-		result, err := tablecmds.AlterTableAndUnlock(e, scope, scope.Op, auth, command, 0, nil, admittedSink)
+		result, err := tablecmds.AlterTableAndUnlock(scope, auth, command, 0, nil, admittedSink)
 		if err != nil {
 			return result, err
 		}
@@ -150,7 +150,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		}
 		command := *action.Default
 		command.Name = s.Name
-		result, err := tablecmds.AlterDefaultAndUnlock(e, scope, scope.Op, auth, &command, 0)
+		result, err := tablecmds.AlterDefaultAndUnlock(scope, auth, &command, 0)
 		if err != nil || len(s.TableActions) == 1 {
 			return result, err
 		}

@@ -6,25 +6,24 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
 func executePartitionExclusionAddAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTable,
 	table *catalog.Relation,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), table.Address())
 	e.Mu.Unlock()
 	if err := scope.AcquirePartitionDescendants(ref, lock.AccessExclusive); err != nil {
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	stage, err := stagePartitionExclusionsLocked(e, scope, op, raw, table)
+	stage, err := stagePartitionExclusionsLocked(scope, raw, table)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -39,12 +38,12 @@ func executePartitionExclusionAddAndUnlock(
 // stagePartitionExclusionsLocked is the lock window of executePartitionExclusionAddAndUnlock.
 // Engine.Mu is held on entry and on every return.
 func stagePartitionExclusionsLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	raw *parser.AlterTable,
 	table *catalog.Relation,
 ) (*core.CatalogStage, error) {
+	e := scope.Engine()
+	op := scope.Op
 	auth, err := e.StatementAuthorizationLocked(op, raw)
 	if err != nil {
 		return nil, err

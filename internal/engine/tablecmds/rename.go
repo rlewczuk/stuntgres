@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -29,12 +28,12 @@ type RenameRelationAndUnlockInput struct {
 // Engine.mu and the owner-authorized AX grant are held on entry. Every
 // return releases Engine.mu; relabeling never copies or scans row storage.
 func RenameRelationAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	in RenameRelationAndUnlockInput,
 ) (outcome core.Result, failure error) {
+	e := scope.Engine()
+	op := scope.Op
 	column := in.Column
 	columnRename := in.ColumnRename
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
@@ -46,7 +45,7 @@ func RenameRelationAndUnlock(
 		return fail(ids.ErrCatalogReplaced)
 	}
 	if in.IfExists && table.RenameMissing(err) {
-		return SkipMissingRelationAndUnlock(e, scope, op, in.Name.Parts[len(in.Name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(scope, in.Name.Parts[len(in.Name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)
@@ -87,13 +86,13 @@ func RenameRelationAndUnlock(
 			return fail(sqlstate.New("42809", "cannot rename column of typed table"))
 		}
 		if catalog.HierarchyRelation(old) {
-			return renamePartitionColumnAndUnlock(e, scope, op, auth, old, column, in.Destination, in.Only)
+			return renamePartitionColumnAndUnlock(scope, auth, old, column, in.Destination, in.Only)
 		}
 		if err := table.InheritanceColumnGuard(old, column, "rename", parser.Position{}); err != nil {
 			return fail(err)
 		}
 		if catalog.InheritanceParticipant(auth.Catalog, old) {
-			return renameInheritanceColumnAndUnlock(e, scope, op, auth, old, column, in.Destination, in.Only)
+			return renameInheritanceColumnAndUnlock(scope, auth, old, column, in.Destination, in.Only)
 		}
 		if old.RelationKind == catalog.SequenceRelation {
 			return fail(&sqlstate.Error{

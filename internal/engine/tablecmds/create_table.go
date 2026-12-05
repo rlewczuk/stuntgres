@@ -19,13 +19,13 @@ import (
 
 // Called under Engine.mu. Every return releases it, like the existing DDL path.
 func CreateTableAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.CreateTable,
 	count int,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

@@ -9,20 +9,19 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
 // Consume Engine.mu like the canonical ALTER executor. The existing binder,
 // recursive virtual-index producer, validator and Finish overlay own all effects.
 func executePartitionUniqueReplayAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTable,
 	table *catalog.Relation,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), table.Address())
 	origin := core.OperationReplayOrZero(op).Execution.PartitionUnique
 	e.Mu.Unlock()
@@ -30,7 +29,7 @@ func executePartitionUniqueReplayAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	stage, auth, err := stagePartitionUniqueReplayLocked(e, scope, op, raw, table, origin)
+	stage, auth, err := stagePartitionUniqueReplayLocked(scope, raw, table, origin)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -66,13 +65,13 @@ func executePartitionUniqueReplayAndUnlock(
 // stagePartitionUniqueReplayLocked is the lock window of executePartitionUniqueReplayAndUnlock.
 // Engine.Mu is held on entry and on every return.
 func stagePartitionUniqueReplayLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	raw *parser.AlterTable,
 	table *catalog.Relation,
 	origin *partition.UniqueReplay,
 ) (*core.CatalogStage, core.AuthorizationView, error) {
+	e := scope.Engine()
+	op := scope.Op
 	var auth core.AuthorizationView
 	auth, err := e.StatementAuthorizationLocked(op, raw)
 	if err == nil && !core.PartitionUniqueReplayAllowed(op, auth, raw, table) {

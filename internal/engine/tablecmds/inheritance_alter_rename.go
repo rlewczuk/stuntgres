@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -14,14 +13,14 @@ import (
 // Metadata-only graph evolution shares the same one-stage atomic publication
 // contract as shape ALTER, without running a physical row rewrite.
 func renameInheritanceColumnAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	root *catalog.Relation,
 	column, destination string,
 	only bool,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	candidate, err := table.RenameInheritanceColumnPrecheck(auth.Catalog, root, column, destination, only)
 	if err != nil {
 		e.Mu.Unlock()
@@ -72,14 +71,14 @@ func renameInheritanceColumnAndUnlock(
 }
 
 func renameInheritanceConstraintAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTableRenameConstraint,
 	root *catalog.Relation,
 	kind byte,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	name := raw.Constraint.Text
 	recurse, err := table.RenameInheritanceConstraintPrecheck(auth.Catalog, root, name, kind, raw.Only)
 	if err != nil {

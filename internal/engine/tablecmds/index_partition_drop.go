@@ -10,12 +10,12 @@ import (
 
 // The caller owns Engine.mu; all exits release it before candidate validation.
 func executePartitionConstraintDropAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	tbl *catalog.Relation,
 	syntax *parser.AlterTable,
 ) (core.Result, error) {
+	e := scope.Engine()
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.Indexes().Output = scope.Output
 	for _, observed := range scope.PartitionRelations {

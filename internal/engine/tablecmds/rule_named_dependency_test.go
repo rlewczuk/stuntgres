@@ -143,7 +143,7 @@ func TestRuleNamedConstraintRetirement(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					_, stage, err := tablecmds.StageDroppedConstraintIndexes(e, scope, auth, nil, parent, next, actions, nil)
+					_, stage, err := tablecmds.StageDroppedConstraintIndexes(scope, auth, nil, parent, next, actions, nil)
 					defer e.DiscardCatalogStage(stage)
 					if !inferred && !cascade {
 						var diagnostic *sqlstate.Error

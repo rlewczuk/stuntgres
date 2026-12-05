@@ -36,7 +36,7 @@ func vacuumLeaseCheckpoint(t *testing.T) {
 		scope.Finish(err)
 		t.Fatal(err)
 	}
-	_, err = tablecmds.ExecuteVacuum(e, scope, raw, 0)
+	_, err = tablecmds.ExecuteVacuum(scope, raw, 0)
 	if err != nil {
 		scope.Finish(err)
 		t.Fatal(err)

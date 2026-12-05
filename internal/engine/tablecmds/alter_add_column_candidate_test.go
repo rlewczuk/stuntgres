@@ -73,7 +73,7 @@ func TestAlterAddColumnOwnedCandidateAndHighWater(t *testing.T) {
 		t.Fatal("candidate shares index")
 	}
 	delete(next.Index, "sentinel")
-	fills, volatile, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), []table.AddedColumn{added})
+	fills, volatile, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), []table.AddedColumn{added})
 	if err != nil || volatile {
 		t.Fatal(fills, volatile, err)
 	}
@@ -140,7 +140,7 @@ func TestAlterAddColumnNonvolatileDemandOnce(t *testing.T) {
 				return value, nil
 			}}
 			additions := []table.AddedColumn{{Attribute: 4, Column: &parser.Column{Name: "b"}, Expression: expression, Dependencies: references, Consumer: old, Value: sqltype.Null(u.Type)}}
-			evaluation := tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog)
+			evaluation := tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog)
 			evaluation.RoutineGraft = true
 			evaluation.PreparedDomainChecks = programs
 			fills, volatile, err := table.PlanAddedColumns(evaluation, additions)
@@ -211,7 +211,7 @@ func TestAlterAddColumnConstrainedDestinationKeepsRowDemand(t *testing.T) {
 			return sqltype.Null(domain), nil
 		}}
 		additions := []table.AddedColumn{{Attribute: 4, Expression: expression, Value: sqltype.Null(domain)}}
-		fills, perRow, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), additions)
+		fills, perRow, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), additions)
 		if err != nil || !perRow || calls != 0 || len(fills) != 0 {
 			t.Fatal("destination constraints lost row demand", fills, perRow, calls, err)
 		}
@@ -236,7 +236,7 @@ func TestAlterAddColumnVolatileEffectiveLiveRewrite(t *testing.T) {
 	calls := 0
 	expression := queryProbeExpression{Info: expr.Info{Usage: u, Property: expr.Properties{Volatility: expr.Volatile}}, eval: func(*exec.Context) (sqltype.Value, error) { calls++; return sqltype.Integer(u.Type, int64(calls)) }}
 	additions := []table.AddedColumn{{Attribute: 4, Column: &parser.Column{Name: "b"}, Expression: expression, Value: sqltype.Null(u.Type)}}
-	fills, volatile, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), additions)
+	fills, volatile, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), additions)
 	if err != nil || !volatile || calls != 0 || len(fills) != 0 {
 		t.Fatal(fills, volatile, calls, err)
 	}
@@ -262,7 +262,7 @@ func TestAlterAddColumnVolatileEffectiveLiveRewrite(t *testing.T) {
 	}}
 	transforms := []index.ColumnTransformation{{Attribute: 1, Expression: transform, Rewrite: true}}
 	ownWrites, ownDeletes := scope.ColumnProjectionRoots(old.Address())
-	replacement, own, deleted, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+	replacement, own, deleted, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
 		Old:         old,
 		Next:        &next,
 		Store:       store,

@@ -10,8 +10,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func runConcurrentDropIndexPhases(e *core.Engine, scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, auth core.AuthorizationView) error {
-	if err := preflightConcurrentDropIndex(e, scope, g, drop, auth); err != nil {
+func runConcurrentDropIndexPhases(scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, auth core.AuthorizationView) error {
+	e := scope.Engine()
+	if err := preflightConcurrentDropIndex(scope, g, drop, auth); err != nil {
 		return err
 	}
 	heap := g.Parents[0]
@@ -22,14 +23,14 @@ func runConcurrentDropIndexPhases(e *core.Engine, scope *core.StatementScope, g 
 		{ObjectRef: heap}: {Mode: lock.ShareUpdateExclusive},
 		target:            {Mode: lock.ShareUpdateExclusive},
 	}
-	if err := publishConcurrentDropIndexFlags(e, scope, g, drop, false); err != nil {
+	if err := publishConcurrentDropIndexFlags(scope, g, drop, false); err != nil {
 		return err
 	}
 	e.Locks.Restore(scope.LockTicket, keep)
 	if err := waitConcurrentDropIndexHolders(scope, heap); err != nil {
 		return err
 	}
-	if err := publishConcurrentDropIndexFlags(e, scope, g, drop, true); err != nil {
+	if err := publishConcurrentDropIndexFlags(scope, g, drop, true); err != nil {
 		return err
 	}
 	e.Locks.Restore(scope.LockTicket, keep)
@@ -44,8 +45,9 @@ func runConcurrentDropIndexPhases(e *core.Engine, scope *core.StatementScope, g 
 	return e.Locks.ReleaseConcurrentDropIndexSUE(scope.LockTicket, target.ObjectRef)
 }
 
-func preflightConcurrentDropIndex(e *core.Engine, scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, auth core.AuthorizationView) error {
-	stage, err := beginIndexDropStage(e, scope, auth)
+func preflightConcurrentDropIndex(scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, auth core.AuthorizationView) error {
+	e := scope.Engine()
+	stage, err := beginIndexDropStage(scope, auth)
 	if err != nil {
 		return err
 	}
@@ -56,9 +58,10 @@ func preflightConcurrentDropIndex(e *core.Engine, scope *core.StatementScope, g 
 	return err
 }
 
-func publishConcurrentDropIndexFlags(e *core.Engine, scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, dead bool) error {
+func publishConcurrentDropIndexFlags(scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, dead bool) error {
+	e := scope.Engine()
 	e.Mu.Lock()
-	auth, err := checkIndexMaintenanceLocked(e, scope, g, drop)
+	auth, err := checkIndexMaintenanceLocked(scope, g, drop)
 	if err != nil {
 		e.Mu.Unlock()
 		return err

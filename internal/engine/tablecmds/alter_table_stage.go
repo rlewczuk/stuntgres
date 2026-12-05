@@ -43,7 +43,8 @@ func validateAlterSequenceOriginalsLocked(e *core.Engine, stage *core.CatalogSta
 
 // CaptureCheckSnapshots captures the comment and visibility snapshots that
 // relation's CHECKs demand, under Engine.mu, which it takes.
-func CaptureCheckSnapshots(e *core.Engine, scope *core.StatementScope, relation *catalog.Relation) error {
+func CaptureCheckSnapshots(scope *core.StatementScope, relation *catalog.Relation) error {
+	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if err := e.CaptureCheckCommentSnapshotLocked(scope, relation); err != nil {

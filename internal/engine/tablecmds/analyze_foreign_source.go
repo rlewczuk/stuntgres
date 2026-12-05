@@ -29,9 +29,10 @@ type analyzeForeignSource struct {
 	qualified string
 }
 
-func captureAnalyzeForeign(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView, relation *catalog.Relation) (*analyzeForeignSource, error) {
+func captureAnalyzeForeign(s *core.StatementScope, auth core.AuthorizationView, relation *catalog.Relation) (*analyzeForeignSource, error) {
+	e := s.Engine()
 	e.Mu.Lock()
-	current, selection, request, err := captureAnalyzeForeignLocked(e, s, auth, relation)
+	current, selection, request, err := captureAnalyzeForeignLocked(s, auth, relation)
 	e.Mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -73,11 +74,11 @@ func captureAnalyzeForeign(e *core.Engine, s *core.StatementScope, auth core.Aut
 // captureAnalyzeForeignLocked is the lock window of captureAnalyzeForeign.
 // Engine.Mu is held on entry and on every return.
 func captureAnalyzeForeignLocked(
-	e *core.Engine,
 	s *core.StatementScope,
 	auth core.AuthorizationView,
 	relation *catalog.Relation,
 ) (core.AuthorizationView, exec.ForeignHandlerSelection, catalog.ForeignRequest, error) {
+	e := s.Engine()
 	current, err := e.AuthorizationLocked(s.Op)
 	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
 		err = ids.ErrCatalogReplaced

@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -18,7 +17,6 @@ import (
 // Additional grants are acquired on the statement ticket outside Engine.Mu:
 // physical partitions first, then other descriptor owners, each in OID order.
 func stageTriggerMode(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
@@ -26,6 +24,7 @@ func stageTriggerMode(
 	action parser.AlterTableAction,
 	only bool,
 ) (*catalog.Relation, error) {
+	e := scope.Engine()
 	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
 	if err != nil {
 		return nil, err
@@ -201,13 +200,13 @@ func fenceTriggerModePredecessors(
 // Called with Engine.Mu held. Only metadata enters the statement journal;
 // Finish owns the one atomic publication and all descriptor fences.
 func triggerModesAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	old *catalog.Relation,
 	raw *parser.AlterTable,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(scope.LockedRef, e.Catalog.State.Get(old.Address()))
 	changes := scope.PendingCatalog().Clone()
 	stage := authorizedStage(e, nil, auth, op.Session)
@@ -216,7 +215,7 @@ func triggerModesAndUnlock(
 	next := old
 	for _, action := range raw.Actions {
 		var err error
-		next, err = stageTriggerMode(e, scope, auth, stage, next, action, raw.Only)
+		next, err = stageTriggerMode(scope, auth, stage, next, action, raw.Only)
 		if err != nil {
 			return core.Result{}, err
 		}

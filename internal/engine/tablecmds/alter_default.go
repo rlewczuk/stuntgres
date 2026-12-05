@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
@@ -18,13 +17,13 @@ import (
 // immutable descriptor and never evaluates a default or rewrites row storage.
 // Every return releases core.Engine.mu.
 func AlterDefaultAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.AlterTableDefault,
 	count int,
 ) (outcome core.Result, failure error) {
+	e := scope.Engine()
+	op := scope.Op
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
@@ -36,7 +35,7 @@ func AlterDefaultAndUnlock(
 	}
 	ref, err := e.ResolveReference(auth, s.Name)
 	if s.IfExists && table.RenameMissing(err) {
-		return SkipMissingRelationAndUnlock(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(scope, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err == nil && ref != scope.LockedRef {
 		err = ids.ErrCatalogReplaced
@@ -65,11 +64,11 @@ func AlterDefaultAndUnlock(
 		}
 	}()
 	if catalog.InheritanceParticipant(auth.Catalog, old) {
-		return alterInheritanceDefaultAndUnlock(e, scope, op, auth, s, old)
+		return alterInheritanceDefaultAndUnlock(scope, auth, s, old)
 	}
 	var definition catalog.ColumnDefault
 	if s.Action == parser.SetDefault {
-		definition, err = cookAlterDefaultLocked(e, scope, op, auth, old, slot, s.Expression)
+		definition, err = cookAlterDefaultLocked(scope, auth, old, slot, s.Expression)
 		if err != nil {
 			return fail(err)
 		}
@@ -130,13 +129,13 @@ func AlterDefaultAndUnlock(
 
 // cookAlterDefaultLocked cooks SET DEFAULT; the caller holds core.Engine.mu.
 func cookAlterDefaultLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	old *catalog.Relation,
 	slot int,
 	expression parser.Expr,
 ) (catalog.ColumnDefault, error) {
+	e := scope.Engine()
+	op := scope.Op
 	return table.CookAlterDefault(NewAlterHost(e, op, nil, scope), auth, old, slot, expression)
 }

@@ -5,7 +5,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -14,13 +13,13 @@ import (
 // against its own column Usage, but publish the complete hierarchy only once.
 // The caller holds core.Engine.mu; every return releases it.
 func alterInheritanceDefaultAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTableDefault,
 	root *catalog.Relation,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	targets, auth, err := acquireInheritanceDefinitionsRelock(scope, root, !raw.Only)
 	if err != nil {
 		e.Mu.Unlock()
@@ -55,7 +54,7 @@ func alterInheritanceDefaultAndUnlock(
 		}
 		var definition catalog.ColumnDefault
 		if err == nil && raw.Action == parser.SetDefault {
-			definition, err = cookAlterDefaultLocked(e, scope, op, auth, old, childSlot, raw.Expression)
+			definition, err = cookAlterDefaultLocked(scope, auth, old, childSlot, raw.Expression)
 		}
 		if err != nil {
 			e.Mu.Unlock()

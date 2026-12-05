@@ -15,13 +15,13 @@ import (
 // identityCandidate applies ADD, SET or DROP identity. SET acquires the
 // identity sequence between the table decisions; ADD stages under Engine.mu.
 func identityCandidate(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	old *catalog.Relation,
 	action parser.AlterTableAction,
 ) (*catalog.Relation, error) {
+	e := scope.Engine()
 	switch action.Action {
 	case parser.DropIdentity:
 		return table.DropIdentity(core.StageDropProvider(scope.Op.Context(), stage, scope, nil, nil), old, action)
@@ -44,7 +44,7 @@ func identityCandidate(
 			return old, err
 		}
 		e.Mu.Lock()
-		err := stageIdentitySequenceOptionsLocked(e, scope, stage, old, attribute, identity.Sequence, options)
+		err := stageIdentitySequenceOptionsLocked(scope, stage, old, attribute, identity.Sequence, options)
 		e.Mu.Unlock()
 		if err != nil {
 			return old, err
@@ -56,7 +56,6 @@ func identityCandidate(
 // Both identity SET and TYPE AS use the sequence owner's migration/state rules.
 // Caller holds Engine.mu after the exact linked sequence's operation lock grant.
 func stageIdentitySequenceOptionsLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stage *core.CatalogStage,
 	table *catalog.Relation,
@@ -64,6 +63,7 @@ func stageIdentitySequenceOptionsLocked(
 	address ids.ObjectAddress,
 	raw []parser.SequenceOption,
 ) error {
+	e := scope.Engine()
 	if err := e.RefreshIdentitySequenceLocked(scope, stage, table, attribute, address); err != nil {
 		return err
 	}
@@ -113,7 +113,6 @@ func stageIdentitySequenceOptionsLocked(
 }
 
 func alterIdentityTypeSequence(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stage *core.CatalogStage,
 	table *catalog.Relation,
@@ -121,6 +120,7 @@ func alterIdentityTypeSequence(
 	address ids.ObjectAddress,
 	usage sqltype.Usage,
 ) error {
+	e := scope.Engine()
 	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 	if err := scope.AcquireSequence(ref, lock.ShareRowExclusive, false); err != nil {
 		return err
@@ -131,7 +131,7 @@ func alterIdentityTypeSequence(
 	if err != nil {
 		return err
 	}
-	if err := stageIdentitySequenceOptionsLocked(e, scope, stage, table, attribute, address, []parser.SequenceOption{as}); err != nil {
+	if err := stageIdentitySequenceOptionsLocked(scope, stage, table, attribute, address, []parser.SequenceOption{as}); err != nil {
 		return err
 	}
 	stage.RecordDDLCommand("ALTER SEQUENCE", address)

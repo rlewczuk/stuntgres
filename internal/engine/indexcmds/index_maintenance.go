@@ -15,14 +15,15 @@ import (
 // ExecuteIndexMaintenance runs ALTER INDEX, DROP INDEX and REINDEX over the
 // targets the statement scope admitted; ALTER INDEX RENAME goes to
 // tablecmds.RenameRelationAndUnlock. It takes Engine.Mu itself.
-func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	g := scope.IndexesOrZero().Maintenance
-	auth, err := checkIndexMaintenanceLocked(e, scope, g, stmt)
+	auth, err := checkIndexMaintenanceLocked(scope, g, stmt)
 	if err != nil {
 		return fail(err)
 	}
@@ -58,7 +59,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 		return core.Result{}, nil
 	}
 	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
-		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+		return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 			Name:        s.Name,
 			Destination: s.Target.Text,
 			IfExists:    s.IfExists,
@@ -67,18 +68,18 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	}
 	if g.ConcurrentDrop {
 		e.Mu.Unlock()
-		if err := runConcurrentDropIndexPhases(e, scope, g, drop, auth); err != nil {
+		if err := runConcurrentDropIndexPhases(scope, g, drop, auth); err != nil {
 			return core.Result{}, err
 		}
 		e.Mu.Lock()
-		auth, err = checkIndexMaintenanceLocked(e, scope, g, stmt)
+		auth, err = checkIndexMaintenanceLocked(scope, g, stmt)
 		if err != nil {
 			return fail(err)
 		}
 	}
 	var stage *core.CatalogStage
 	if drop != nil {
-		stage, err = beginIndexDropStage(e, scope, auth)
+		stage, err = beginIndexDropStage(scope, auth)
 		if err != nil {
 			return fail(err)
 		}
@@ -105,7 +106,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if drop != nil {
-		if err := stageIndexDrop(e, scope, stage, g, drop.Mode); err != nil {
+		if err := stageIndexDrop(scope, stage, g, drop.Mode); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -133,7 +134,8 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	return core.Result{}, nil
 }
 
-func checkIndexMaintenanceLocked(e *core.Engine, scope *core.StatementScope, g *index.MaintenanceGrant, stmt parser.Statement) (core.AuthorizationView, error) {
+func checkIndexMaintenanceLocked(scope *core.StatementScope, g *index.MaintenanceGrant, stmt parser.Statement) (core.AuthorizationView, error) {
+	e := scope.Engine()
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return core.AuthorizationView{}, ids.ErrCatalogReplaced
 	}
@@ -152,7 +154,8 @@ func checkIndexMaintenanceLocked(e *core.Engine, scope *core.StatementScope, g *
 	return auth, scope.CaptureIdentityLocked(auth)
 }
 
-func beginIndexDropStage(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView) (*core.CatalogStage, error) {
+func beginIndexDropStage(scope *core.StatementScope, auth core.AuthorizationView) (*core.CatalogStage, error) {
+	e := scope.Engine()
 	path, err := core.ReferencePath(auth)
 	if err != nil {
 		return nil, err
@@ -172,7 +175,8 @@ func prepareIndexDropDependencies(scope *core.StatementScope, stage *core.Catalo
 	return provider, dependencies, err
 }
 
-func stageIndexDrop(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, g *index.MaintenanceGrant, mode parser.DropMode) error {
+func stageIndexDrop(scope *core.StatementScope, stage *core.CatalogStage, g *index.MaintenanceGrant, mode parser.DropMode) error {
+	e := scope.Engine()
 	for _, ref := range g.Targets {
 		stage.MarkDrop(ref.Address, catalog.DropProvenance{Original: true})
 	}

@@ -6,7 +6,8 @@ import (
 	"stuntgres/internal/engine/table"
 )
 
-func vacuumDatabasePreflightLocked(e *core.Engine, s *core.StatementScope) error {
+func vacuumDatabasePreflightLocked(s *core.StatementScope) error {
+	e := s.Engine()
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
 	if err := core.PublishOperationLocked(e, s.Op); err != nil {
@@ -30,7 +31,8 @@ func vacuumProgressBlocks(completed, extent int) int64 {
 	return int64(completed / 128)
 }
 
-func vacuumProgressLocked(e *core.Engine, s *core.StatementScope, progress table.VacuumProgress, extent int, cycles int64) {
+func vacuumProgressLocked(s *core.StatementScope, progress table.VacuumProgress, extent int, cycles int64) {
+	e := s.Engine()
 	p, ok := e.Progress.VacuumByTx[s.TxRef]
 	if !ok {
 		return

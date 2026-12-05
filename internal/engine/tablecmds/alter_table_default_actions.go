@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -57,9 +56,7 @@ func dropColumnDefaultCandidate(scope *core.StatementScope, next *catalog.Relati
 // setColumnDefaultCandidate cooks action's expression against next and replaces
 // the default there. The caller holds core.Engine.mu.
 func setColumnDefaultCandidate(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	next *catalog.Relation,
 	action parser.AlterTableAction,
@@ -68,7 +65,7 @@ func setColumnDefaultCandidate(
 	if err != nil {
 		return nil, err
 	}
-	definition, err := cookAlterDefaultLocked(e, scope, op, auth, next, slot, action.Expression)
+	definition, err := cookAlterDefaultLocked(scope, auth, next, slot, action.Expression)
 	if err != nil {
 		return nil, err
 	}

@@ -15,12 +15,12 @@ import (
 // each existing sequence additionally gets its own AX grant before generator
 // capture. No physical-session cache is changed until actual sequence demand.
 func stageTablePersistence(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stage *core.CatalogStage,
 	next *catalog.Relation,
 	destination string,
 ) (*catalog.Relation, error) {
+	e := scope.Engine()
 	owned := []*catalog.Relation{next}
 	if next.Sequence == nil {
 		owned = nil

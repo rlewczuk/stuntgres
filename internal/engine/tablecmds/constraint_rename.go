@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -15,20 +14,20 @@ import (
 // metadata-only: the existing overlay and Finish own publication of the group.
 // Engine.mu is held on entry and released on every return.
 func RenameConstraintAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTableRenameConstraint,
 	count int,
 ) (outcome core.Result, failure error) {
+	e := scope.Engine()
+	op := scope.Op
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, true)
 	if raw.IfExists && table.RenameMissing(err) {
-		return RenameRelationAndUnlock(e, scope, op, auth, RenameRelationAndUnlockInput{
+		return RenameRelationAndUnlock(scope, auth, RenameRelationAndUnlockInput{
 			Name:        raw.Name,
 			Destination: raw.NewName.Text,
 			IfExists:    true,
@@ -55,7 +54,7 @@ func RenameConstraintAndUnlock(
 		}
 	}()
 	if (kind == 'n' || kind == 'c') && catalog.InheritanceParticipant(auth.Catalog, parent) {
-		return renameInheritanceConstraintAndUnlock(e, scope, op, auth, raw, parent, kind)
+		return renameInheritanceConstraintAndUnlock(scope, auth, raw, parent, kind)
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	err = table.StageRenameConstraint(stage, auth.Catalog, parent, raw, kind, backing)

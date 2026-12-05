@@ -18,9 +18,9 @@ import (
 // Caller holds Engine.mu; neither lookup nor this comparison waits for grants.
 func currentInheritanceRelationshipLocked(
 	s *core.StatementScope,
-	e *core.Engine,
 	capture *core.InheritanceRelationshipAdmission,
 ) (core.AuthorizationView, *catalog.Relation, error) {
+	e := s.Engine()
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		return auth, nil, err
@@ -68,7 +68,7 @@ func admitInheritanceRelationship(s *core.StatementScope, capture *core.Inherita
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	_, _, err := currentInheritanceRelationshipLocked(s, e, capture)
+	_, _, err := currentInheritanceRelationshipLocked(s, capture)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -81,7 +81,7 @@ func admitInheritanceRelationship(s *core.StatementScope, capture *core.Inherita
 		return err
 	}
 	e.Mu.Lock()
-	auth, actual, err := currentInheritanceRelationshipLocked(s, e, capture)
+	auth, actual, err := currentInheritanceRelationshipLocked(s, capture)
 	if err == nil && capture.Action.Action == parser.InheritTable {
 		err = auth.Check(access.Requirement{Object: capture.Ref, OwnerOnly: true})
 	}

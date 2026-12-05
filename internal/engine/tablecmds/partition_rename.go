@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 )
 
@@ -15,14 +14,14 @@ import (
 // All returns release Engine.Mu. The complete AX closure precedes descendant
 // authority/column checks; no candidate reaches the catalog until all succeed.
 func renamePartitionColumnAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	root *catalog.Relation,
 	column, destination string,
 	only bool,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	snapshot := scope.PendingDetachSnapshot()
 	selectChildren := func(parent *catalog.Relation) []ids.ObjectAddress {
 		return partition.EffectiveChildren(auth.Catalog, parent, snapshot)

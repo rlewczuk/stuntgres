@@ -37,9 +37,10 @@ func clusterRemembered(view catalog.Read, parent *catalog.Relation) *catalog.Rel
 	return nil
 }
 
-func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, error) {
+func clusterTargets(s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, error) {
+	e := s.Engine()
 	e.Mu.Lock()
-	targets, warnings, err := captureClusterTargetsLocked(e, s, raw)
+	targets, warnings, err := captureClusterTargetsLocked(s, raw)
 	e.Mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -58,7 +59,8 @@ func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster)
 // selects every clustered table the current user may maintain and returns the
 // names of the others for the skip warnings.
 // Engine.Mu is held on entry and on every return.
-func captureClusterTargetsLocked(e *core.Engine, s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, []string, error) {
+func captureClusterTargetsLocked(s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, []string, error) {
+	e := s.Engine()
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		return nil, nil, err
@@ -106,7 +108,8 @@ func captureClusterTargetsLocked(e *core.Engine, s *core.StatementScope, raw *pa
 
 // Heap AX uses the ordinary captured operation policy. Index recipes are only
 // rebuilt by the ordinary overlay path when their current declarations change.
-func ExecuteCluster(e *core.Engine, s *core.StatementScope, raw *parser.Cluster, count int) (core.Result, error) {
+func ExecuteCluster(s *core.StatementScope, raw *parser.Cluster, count int) (core.Result, error) {
+	e := s.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -114,7 +117,7 @@ func ExecuteCluster(e *core.Engine, s *core.StatementScope, raw *parser.Cluster,
 	if bare && s.InOutsideBlockUtilityBlock() {
 		return core.Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 	}
-	targets, err := clusterTargets(e, s, raw)
+	targets, err := clusterTargets(s, raw)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -125,7 +128,7 @@ func ExecuteCluster(e *core.Engine, s *core.StatementScope, raw *parser.Cluster,
 			}
 		}
 		checkpoint := e.Locks.Checkpoint(s.LockTicket)
-		worked, err := clusterRelation(e, s, raw, target, checkpoint)
+		worked, err := clusterRelation(s, raw, target, checkpoint)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -143,7 +146,8 @@ func ExecuteCluster(e *core.Engine, s *core.StatementScope, raw *parser.Cluster,
 	return core.Result{}, nil
 }
 
-func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster, target clusterTarget, checkpoint lock.Checkpoint) (bool, error) {
+func clusterRelation(s *core.StatementScope, raw *parser.Cluster, target clusterTarget, checkpoint lock.Checkpoint) (bool, error) {
+	e := s.Engine()
 	if err := vacuumAcquire(s, target.ref, lock.AccessExclusive, false); err != nil {
 		return false, err
 	}

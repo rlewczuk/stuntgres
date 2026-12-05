@@ -4,7 +4,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -14,14 +13,14 @@ import (
 // Engine.mu. suppliedUsage is used only by typed propagation of an already
 // resolved type.
 func PrepareAlterTypeLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	original *catalog.Relation,
 	ref ids.ObjectRef,
 	a parser.AlterTableAction,
 	suppliedUsage *sqltype.Usage,
 ) (table.AlterTypePreparation, error) {
+	e := scope.Engine()
+	op := scope.Op
 	return table.PrepareAlterType(NewAlterHost(e, op, nil, scope), auth, original, ref, a, suppliedUsage)
 }

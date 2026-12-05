@@ -4,7 +4,6 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 )
 
@@ -13,14 +12,14 @@ import (
 // copy the default their immediate parent staged instead of creating a second
 // sequence, so the hierarchy shares one generator.
 func stageAddedSerials(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	old, next *catalog.Relation,
 	additions []table.AddedColumn,
 ) error {
+	e := scope.Engine()
+	op := scope.Op
 	stage = authorizedStage(e, stage, auth, op.Session)
 	descendant := scope.Inheritance.Alter != nil && scope.Inheritance.Alter.Descendant
 	for i := range additions {

@@ -10,7 +10,7 @@ import (
 func waitOlderIndexSnapshots(s *core.StatementScope, xmin uint64, idx ids.ObjectAddress) error {
 	e := s.Engine()
 	e.Mu.Lock()
-	refs, err := beginOlderIndexSnapshotWaitLocked(s, xmin, idx, e)
+	refs, err := beginOlderIndexSnapshotWaitLocked(s, xmin, idx)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -52,7 +52,8 @@ func waitOlderIndexSnapshots(s *core.StatementScope, xmin uint64, idx ids.Object
 
 // beginOlderIndexSnapshotWaitLocked is the lock window of waitOlderIndexSnapshots.
 // Engine.Mu is held on entry and on every return.
-func beginOlderIndexSnapshotWaitLocked(s *core.StatementScope, xmin uint64, idx ids.ObjectAddress, e *core.Engine) ([]ids.TxRef, error) {
+func beginOlderIndexSnapshotWaitLocked(s *core.StatementScope, xmin uint64, idx ids.ObjectAddress) ([]ids.TxRef, error) {
+	e := s.Engine()
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}

@@ -35,7 +35,7 @@ func (r *analyzeRun) inheritedSegments() ([]*analyzeSegment, bool, error) {
 			continue
 		}
 		if relation.Foreign != nil {
-			foreign, err := captureAnalyzeForeign(r.e, r.s, r.auth, relation)
+			foreign, err := captureAnalyzeForeign(r.s, r.auth, relation)
 			if err != nil {
 				return nil, false, err
 			}

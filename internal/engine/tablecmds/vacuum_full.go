@@ -18,9 +18,10 @@ import (
 // vacuumFullRelation owns the granted AX contribution. All recipe callbacks and
 // heap copying run detached; one callback-free Engine.mu window swaps the entire
 // incarnation, catalog locator set, index roots and maintenance facts.
-func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (bool, error) {
+func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (bool, error) {
+	e := s.Engine()
 	e.Mu.Lock()
-	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+	if err := vacuumDatabasePreflightLocked(s); err != nil {
 		e.Mu.Unlock()
 		return false, err
 	}
@@ -64,7 +65,7 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 		return false, fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
 	}
 	target := vacuumHeapTarget{selected.Ref, d, store}
-	capture, allowed, err := captureVacuumLocked(e, s, target)
+	capture, allowed, err := captureVacuumLocked(s, target)
 	if err != nil || !allowed {
 		e.Mu.Unlock()
 		return false, err
@@ -84,7 +85,7 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 		origin, truncateBoundary := store.RetainedOrigin, store.TruncateBoundary
 		materializedLineage, truncateLineage := store.MaterializedLineage, store.TruncateLineage
 		e.Mu.Unlock()
-		nextCatalog, err := prepareFullRewriteCatalog(e, s, capture)
+		nextCatalog, err := prepareFullRewriteCatalog(s, capture)
 		if err != nil {
 			return false, err
 		}
@@ -191,7 +192,7 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 			return false, err
 		}
 		e.Mu.Lock()
-		current, allowed, err := captureVacuumLocked(e, s, target)
+		current, allowed, err := captureVacuumLocked(s, target)
 		if err != nil || !allowed {
 			e.Mu.Unlock()
 			if err == nil {
@@ -274,7 +275,8 @@ type rewriteReplacement struct {
 
 // Catalog candidates and descriptor copies are built detached. Only reservation
 // of new identities uses Engine.mu; allocator gaps on rejected work are harmless.
-func prepareFullRewriteCatalog(e *core.Engine, s *core.StatementScope, c table.VacuumCapture) (*catalog.State, error) {
+func prepareFullRewriteCatalog(s *core.StatementScope, c table.VacuumCapture) (*catalog.State, error) {
+	e := s.Engine()
 	replacements := make([]rewriteReplacement, 0, c.Attached+1)
 	for address, d := range c.Catalog.Relations() {
 		if address == c.Relation.Address() || d.SQLIndex != nil && d.SQLIndex.Parent == c.Relation.Address() {
@@ -282,7 +284,7 @@ func prepareFullRewriteCatalog(e *core.Engine, s *core.StatementScope, c table.V
 		}
 	}
 	e.Mu.Lock()
-	err := allocateRewriteLocatorsLocked(e, s, replacements)
+	err := allocateRewriteLocatorsLocked(s, replacements)
 	e.Mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -301,8 +303,9 @@ func prepareFullRewriteCatalog(e *core.Engine, s *core.StatementScope, c table.V
 
 // allocateRewriteLocatorsLocked is the lock window of prepareFullRewriteCatalog.
 // Engine.Mu is held on entry and on every return.
-func allocateRewriteLocatorsLocked(e *core.Engine, s *core.StatementScope, replacements []rewriteReplacement) error {
-	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+func allocateRewriteLocatorsLocked(s *core.StatementScope, replacements []rewriteReplacement) error {
+	e := s.Engine()
+	if err := vacuumDatabasePreflightLocked(s); err != nil {
 		return err
 	}
 	for i := range replacements {

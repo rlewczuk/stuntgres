@@ -83,14 +83,14 @@ func inheritanceAlterAdmissionScope(t *testing.T, e *core.Engine, role, sql stri
 }
 func (c *inheritanceAlterAdmissionCase) run() error {
 	c.e.Mu.Lock()
-	prepared, err := tablecmds.PrepareAlterTableActions(c.e, c.scope, c.op, c.auth, c.scope.LockedDescriptor.(*catalog.Relation), c.scope.LockedRef, c.raw.Actions)
+	prepared, err := tablecmds.PrepareAlterTableActions(c.scope, c.auth, c.scope.LockedDescriptor.(*catalog.Relation), c.scope.LockedRef, c.raw.Actions)
 	if err != nil {
 		c.e.Mu.Unlock()
 		return err
 	}
 	command := *c.raw
 	command.Actions = prepared.Actions
-	_, err = tablecmds.AlterInheritanceAndUnlock(c.e, c.scope, c.op, c.auth, &command, 0, prepared.Destination, prepared.Types, prepared.AccessMethod, nil)
+	_, err = tablecmds.AlterInheritanceAndUnlock(c.scope, c.auth, &command, 0, prepared.Destination, prepared.Types, prepared.AccessMethod, nil)
 	return err
 }
 func inheritanceAlterAXHolder(t *testing.T, e *core.Engine, table *catalog.Relation) *core.StatementScope {

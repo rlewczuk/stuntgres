@@ -92,7 +92,7 @@ func TypedMutation(
 					continue
 				}
 				e.Mu.Lock()
-				prepared, prepareErr := tablecmds.PrepareAlterTypeLocked(e, scope, op, auth, old, ref, planned.Action, planned.Usage)
+				prepared, prepareErr := tablecmds.PrepareAlterTypeLocked(scope, auth, old, ref, planned.Action, planned.Usage)
 				e.Mu.Unlock()
 				if prepareErr != nil {
 					return mutation, prepareErr
@@ -101,7 +101,7 @@ func TypedMutation(
 					prepared.DeclaredDimensions = planned.DeclaredDimensions
 				}
 				var transform index.ColumnTransformation
-				mutation.Next, transform, err = tablecmds.AlterTypeCandidate(e, scope, op, auth, tablecmds.AlterTypeCandidateInput{
+				mutation.Next, transform, err = tablecmds.AlterTypeCandidate(scope, auth, tablecmds.AlterTypeCandidateInput{
 					Stage:            stage,
 					Original:         old,
 					Next:             mutation.Next,
@@ -121,9 +121,9 @@ func TypedMutation(
 					mutation.Transforms = append(mutation.Transforms, transform)
 				}
 			}
-			mutation.Next, mutation.Checks, err = tablecmds.RebindAlterTypeChecks(e, scope, op, auth, ref, mutation.Next, checks)
+			mutation.Next, mutation.Checks, err = tablecmds.RebindAlterTypeChecks(scope, auth, ref, mutation.Next, checks)
 			if err == nil {
-				err = tablecmds.RebindAlterTypeIndexes(e, scope, auth, mutation.Next, stage, indexes)
+				err = tablecmds.RebindAlterTypeIndexes(scope, auth, mutation.Next, stage, indexes)
 			}
 			if err != nil {
 				return mutation, err
@@ -214,7 +214,7 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 		return fmt.Errorf("stuntgres: relation storage is missing")
 	}
 	ctx := scope.ActivateRuntime(scope.Op.Context())
-	fills, perRowAdd, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), mutation.Additions)
+	fills, perRowAdd, err := table.PlanAddedColumns(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), mutation.Additions)
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 		traversal := *next
 		traversal.Constraints.Check = checks
 		validator.Checks = table.ValidCheckTraversal(&traversal)
-		if err := tablecmds.CaptureCheckSnapshots(e, scope, &traversal); err != nil {
+		if err := tablecmds.CaptureCheckSnapshots(scope, &traversal); err != nil {
 			return err
 		}
 	}
@@ -259,7 +259,7 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 	projectedWrites := sourceWrites
 	if rewrite {
 		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(
-			tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog),
+			tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog),
 			table.RewriteTypeRowsInput{
 				Old:         old,
 				Next:        next,

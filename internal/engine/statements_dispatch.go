@@ -106,11 +106,11 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	case *parser.Checkpoint:
 		return dispatched(schemacmds.ExecuteCheckpoint(e, op, s, count))
 	case *parser.Vacuum:
-		return dispatched(tablecmds.ExecuteVacuum(e, scope, s, count))
+		return dispatched(tablecmds.ExecuteVacuum(scope, s, count))
 	case *parser.Cluster:
-		return dispatched(tablecmds.ExecuteCluster(e, scope, s, count))
+		return dispatched(tablecmds.ExecuteCluster(scope, s, count))
 	case *parser.Analyze:
-		return dispatched(tablecmds.ExecuteAnalyze(e, scope, s, count))
+		return dispatched(tablecmds.ExecuteAnalyze(scope, s, count))
 	case *parser.CreateExtension:
 		return dispatched(schemacmds.ExecuteExtension(e, scope, s, count))
 	case *parser.DropExtension:
@@ -126,9 +126,9 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	case *parser.CreatePolicy, *parser.AlterPolicy, *parser.DropPolicy:
 		return dispatched(viewcmds.ExecutePolicy(e, scope, stmt, count))
 	case *parser.CreateIndex:
-		return dispatched(indexcmds.ExecuteCreateIndex(e, scope, s, count))
+		return dispatched(indexcmds.ExecuteCreateIndex(scope, s, count))
 	case *parser.DropIndex, *parser.AlterIndex, *parser.Reindex:
-		return dispatched(indexcmds.ExecuteIndexMaintenance(e, scope, stmt, count))
+		return dispatched(indexcmds.ExecuteIndexMaintenance(scope, stmt, count))
 	case *parser.CreateView:
 		return dispatched(viewcmds.ExecuteCreateView(e, scope, s, count))
 	case *parser.AlterOwner:
@@ -147,7 +147,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	case *parser.DropView:
 		return dispatched(viewcmds.ExecuteDropView(e, scope, s, count))
 	case *parser.CreateSequence, *parser.AlterSequence, *parser.DropSequence:
-		return dispatched(tablecmds.ExecuteSequenceDDL(e, scope, stmt, count))
+		return dispatched(tablecmds.ExecuteSequenceDDL(scope, stmt, count))
 	case *parser.CreateRange:
 		return dispatched(typecmds.ExecuteCreateRange(e, scope, s, count))
 	case *parser.CreateEnum:
@@ -167,7 +167,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(typecmds.ExecuteAlterComposite(e, scope, op, s, count))
 	case *parser.Comment:
 		if s.Kind == parser.CommentSequence {
-			return dispatched(tablecmds.ExecuteSequenceComment(e, scope, s, count))
+			return dispatched(tablecmds.ExecuteSequenceComment(scope, s, count))
 		}
 		result, err := schemacmds.ExecuteComment(e, scope, s, count)
 		return completed(scope, result, err)
@@ -224,7 +224,7 @@ func (familyStatements) ExecuteLocked(
 	case *parser.AlterTable:
 		return dispatched(schemacmds.AlterTableColumnOptionsAndUnlock(e, scope, auth, s, count))
 	case *parser.AlterTableDefault:
-		return dispatched(tablecmds.AlterDefaultAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.AlterDefaultAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableAllInTablespace:
 		return dispatched(schemacmds.AlterAllTablespaceAndUnlock(e, scope, auth, s, count))
 	case *parser.RefreshMaterializedView:
@@ -232,15 +232,15 @@ func (familyStatements) ExecuteLocked(
 	case *parser.AlterTableOf:
 		return dispatched(typecmds.AlterTableOfAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableAttachPartition:
-		return dispatched(partitioncmds.AttachPartitionAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(partitioncmds.AttachPartitionAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableDetachPartition:
-		return dispatched(partitioncmds.DetachPartitionAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(partitioncmds.DetachPartitionAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableRenameConstraint:
-		return dispatched(tablecmds.RenameConstraintAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.RenameConstraintAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableSetSchema:
-		return dispatched(tablecmds.AlterSchemaAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.AlterSchemaAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableRenameColumn:
-		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, tablecmds.RenameRelationAndUnlockInput{
+		return dispatched(tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 			Name:         s.Name,
 			Column:       s.Column.Text,
 			Destination:  s.NewName.Text,
@@ -250,16 +250,16 @@ func (familyStatements) ExecuteLocked(
 			Count:        count,
 		}))
 	case *parser.AlterTableRenameTable:
-		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, tablecmds.RenameRelationAndUnlockInput{
+		return dispatched(tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 			Name:        s.Name,
 			Destination: s.NewName.Text,
 			IfExists:    s.IfExists,
 			Count:       count,
 		}))
 	case *parser.DropTable:
-		return dispatched(tablecmds.DropTableAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.DropTableAndUnlock(scope, auth, s, count))
 	case *parser.CreateTable:
-		return dispatched(tablecmds.CreateTableAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.CreateTableAndUnlock(scope, auth, s, count))
 	}
 	return core.Result{}, false, nil
 }

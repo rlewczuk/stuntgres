@@ -45,7 +45,7 @@ func TestAlterAddConstraintBackingRetirement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, stage, err := tablecmds.StageDroppedConstraintIndexes(e, scope, auth, nil, old, next, actions, nil)
+	next, stage, err := tablecmds.StageDroppedConstraintIndexes(scope, auth, nil, old, next, actions, nil)
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestAlterAddConstraintDropModeIsolation(t *testing.T) {
 					}
 				}
 			}
-			_, stage, err := tablecmds.StageDroppedConstraintIndexes(e, scope, auth, nil, old, next, actions, nil)
+			_, stage, err := tablecmds.StageDroppedConstraintIndexes(scope, auth, nil, old, next, actions, nil)
 			defer e.DiscardCatalogStage(stage)
 			if succeeds {
 				if err != nil {

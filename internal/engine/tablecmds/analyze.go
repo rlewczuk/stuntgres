@@ -27,7 +27,8 @@ func analyzeWarning(s *core.StatementScope, code, message string) {
 
 // Resolve every relation name before starting work, but validate column names
 // only at each target: PostgreSQL preserves earlier standalone target progress.
-func analyzeTargets(e *core.Engine, s *core.StatementScope, raw *parser.Analyze) ([]analyzeTarget, error) {
+func analyzeTargets(s *core.StatementScope, raw *parser.Analyze) ([]analyzeTarget, error) {
+	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	auth, err := e.AuthorizationLocked(s.Op)
@@ -112,7 +113,8 @@ func analyzeClosure(read catalog.Read, root *catalog.Relation, token ids.Session
 	return result, err
 }
 
-func ExecuteAnalyze(e *core.Engine, s *core.StatementScope, raw *parser.Analyze, count int) (core.Result, error) {
+func ExecuteAnalyze(s *core.StatementScope, raw *parser.Analyze, count int) (core.Result, error) {
+	e := s.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -120,7 +122,7 @@ func ExecuteAnalyze(e *core.Engine, s *core.StatementScope, raw *parser.Analyze,
 	if err != nil {
 		return core.Result{}, err
 	}
-	targets, err := analyzeTargets(e, s, raw)
+	targets, err := analyzeTargets(s, raw)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -143,7 +145,7 @@ func ExecuteAnalyze(e *core.Engine, s *core.StatementScope, raw *parser.Analyze,
 				}
 				return err
 			}
-			err := analyzeRelation(e, s, target, options)
+			err := analyzeRelation(s, target, options)
 			if err == lock.ErrUnavailable && options.SkipLocked {
 				skipped = true
 				if target.named {

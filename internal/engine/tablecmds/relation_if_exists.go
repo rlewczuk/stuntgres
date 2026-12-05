@@ -9,7 +9,9 @@ import "stuntgres/internal/engine/session"
 // the skip NOTICE. Engine.mu is held on entry and released on every return.
 // The partition forms unlock before checking the publication error and do not
 // check the context.
-func SkipMissingRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, name string, partition bool) (core.Result, error) {
+func SkipMissingRelationAndUnlock(scope *core.StatementScope, name string, partition bool) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	op.Session.Mu.Lock()
 	err := core.PublishOperationLocked(e, op)
 	op.Session.Mu.Unlock()

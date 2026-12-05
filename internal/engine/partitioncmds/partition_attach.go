@@ -20,19 +20,19 @@ import (
 // Engine.mu is held on entry and consumed on every return. The parent SUE grant
 // is already admitted. All bound/provider work and manager waits run unlocked.
 func AttachPartitionAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTableAttachPartition,
 	count int,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
 	if scope.LockedRef.Domain() == nil {
-		return tablecmds.SkipMissingRelationAndUnlock(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
+		return tablecmds.SkipMissingRelationAndUnlock(scope, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
 	}
 	parent := scope.LockedDescriptor.(*catalog.Relation)
 	if err := partition.CheckAttachTarget(parent, core.OperationReplayOrZero(op).Execution.PartitionAttach); err != nil {
@@ -69,7 +69,7 @@ func AttachPartitionAndUnlock(
 		if err = scope.AcquirePartitionLock(ref, lock.AccessExclusive); err != nil {
 			return core.Result{}, err
 		}
-		catalog, root, err := partitionAttachRelation(e, scope, ref)
+		catalog, root, err := partitionAttachRelation(scope, ref)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -87,7 +87,7 @@ func AttachPartitionAndUnlock(
 	if err = scope.AcquirePartitionLock(candidate, lock.AccessExclusive); err != nil {
 		return core.Result{}, err
 	}
-	catalog, child, err := partitionAttachRelation(e, scope, candidate)
+	catalog, child, err := partitionAttachRelation(scope, candidate)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -101,7 +101,7 @@ func AttachPartitionAndUnlock(
 	// Capture the actual grant-time catalog, not the pre-wait index/provider set.
 	// Evaluated datums survive this refresh and are never transformed twice.
 	e.Mu.Lock()
-	auth, stage, child, err = restageAttachLocked(e, scope, op, raw, parent, candidate, pending)
+	auth, stage, child, err = restageAttachLocked(scope, raw, parent, candidate, pending)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -130,7 +130,7 @@ func AttachPartitionAndUnlock(
 		return core.Result{}, err
 	}
 	jobs := append(defaultScans, candidateScans...)
-	if err = partitionAttachCapture(e, scope, stage, auth.Catalog, child, jobs); err != nil {
+	if err = partitionAttachCapture(scope, stage, auth.Catalog, child, jobs); err != nil {
 		return core.Result{}, err
 	}
 	scanContext := scope.ActivateRuntime(scope.Op.Context())
@@ -190,14 +190,14 @@ func resolveAttachCandidateLocked(e *core.Engine, op *session.Operation, raw *pa
 // stage with one begun on the current catalog, which it returns.
 // Engine.Mu is held on entry and on every return.
 func restageAttachLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	raw *parser.AlterTableAttachPartition,
 	parent *catalog.Relation,
 	candidate ids.ObjectRef,
 	pending *tablecmds.PendingPartitionDefinition,
 ) (core.AuthorizationView, *core.CatalogStage, *catalog.Relation, error) {
+	e := scope.Engine()
+	op := scope.Op
 	auth, err := e.StatementAuthorizationLocked(op, raw)
 	var lookupAuth core.AuthorizationView
 	if err == nil {
@@ -244,7 +244,8 @@ func partitionAttachName(e *core.Engine, auth core.AuthorizationView, name parse
 	return nil
 }
 
-func partitionAttachRelation(e *core.Engine, scope *core.StatementScope, ref ids.ObjectRef) (catalog.Read, *catalog.Relation, error) {
+func partitionAttachRelation(scope *core.StatementScope, ref ids.ObjectRef) (catalog.Read, *catalog.Relation, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	view := e.PrivateCatalogLocked(scope.PendingCatalog())

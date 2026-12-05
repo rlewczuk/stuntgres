@@ -87,7 +87,7 @@ func TestAlterAddColumnGeneratedCompletedRows(t *testing.T) {
 	}}
 	additions := []table.AddedColumn{{Attribute: 4, Column: &parser.Column{Name: "operand"}, Value: integer(5)}, {Attribute: 5, Column: &parser.Column{Name: "b"}, Value: sqltype.Null(u.Type)}, {Attribute: 6, Column: &parser.Column{Name: "v"}, Value: sqltype.Null(u.Type)}}
 	writes, deletes := scope.ColumnProjectionRoots(old.Address())
-	replacement, rewritten, remaining, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+	replacement, rewritten, remaining, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
 		Old:         old,
 		Next:        &next,
 		Store:       store,

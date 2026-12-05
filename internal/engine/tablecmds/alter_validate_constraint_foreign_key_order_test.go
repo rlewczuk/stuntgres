@@ -64,7 +64,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			preparation, err := tablecmds.PrepareAlterTableActions(e, scope, op, auth, old, scope.LockedRef, raw.Actions)
+			preparation, err := tablecmds.PrepareAlterTableActions(scope, auth, old, scope.LockedRef, raw.Actions)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)
@@ -87,7 +87,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 			t.Cleanup(func() { scope.Inheritance.Alter = nil; e.DiscardCatalogStage(stage) })
 			var physical []tablecmds.AlterTablePhysical
 			e.Mu.Lock()
-			_, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, &physical, nil)
+			_, err = tablecmds.AlterTableAndUnlock(scope, auth, raw, 0, &physical, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

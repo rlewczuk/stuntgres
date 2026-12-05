@@ -12,7 +12,8 @@ import (
 
 // ExecuteSequenceComment runs COMMENT ON SEQUENCE: it checks ownership, waits
 // for the sequence lock, rechecks and stages the new comment.
-func ExecuteSequenceComment(e *core.Engine, scope *core.StatementScope, s *parser.Comment, count int) (core.Result, error) {
+func ExecuteSequenceComment(scope *core.StatementScope, s *parser.Comment, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: COMMENT takes no arguments")
 	}

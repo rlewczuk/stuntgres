@@ -32,12 +32,12 @@ func TestCompositeAlterDescriptorCandidate(t *testing.T) {
 	action := parser.AlterTableAction{Action: parser.AlterColumnType, Column: parser.Identifier{Text: "note"}}
 	usage := enginetest.Usage(e, sqltype.Int4)
 	e.Mu.Lock()
-	prepared, err := tablecmds.PrepareAlterTypeLocked(e, &core.StatementScope{Op: op}, op, auth, source, ref, action, &usage)
+	prepared, err := tablecmds.PrepareAlterTypeLocked(&core.StatementScope{Op: op}, auth, source, ref, action, &usage)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, transform, err := tablecmds.AlterTypeCandidate(e, &core.StatementScope{Op: op}, op, auth, tablecmds.AlterTypeCandidateInput{
+	next, transform, err := tablecmds.AlterTypeCandidate(&core.StatementScope{Op: op}, auth, tablecmds.AlterTypeCandidateInput{
 		Stage:            stage,
 		Original:         source,
 		Next:             source,

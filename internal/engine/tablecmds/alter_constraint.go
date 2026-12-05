@@ -27,15 +27,15 @@ func prepareAddedChecks(
 }
 
 func stageAddedChecks(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	parent *catalog.Relation,
 	raw []*parser.CheckConstraint,
 	scans *[]catalog.CheckConstraint,
 ) (*catalog.Relation, error) {
+	e := scope.Engine()
+	op := scope.Op
 	var prepared table.PreparedAddedChecks
 	var err error
 	if definition := inheritancePreparedNode(scope); definition != nil && !definition.PhaseZeroOnly {
@@ -83,7 +83,6 @@ func stageAddedUnique(
 }
 
 func stageAddedForeignKey(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
@@ -92,6 +91,7 @@ func stageAddedForeignKey(
 	target, supporting ids.ObjectAddress,
 	name string,
 ) (*catalog.Relation, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.StageAddedForeignKey(NewTableHost(e, scope.Op, stage), auth, parent, raw, target, supporting, name)

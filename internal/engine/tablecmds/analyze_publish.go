@@ -36,9 +36,10 @@ type analyzeRun struct {
 	progress         *core.AnalyzeProgress
 }
 
-func analyzeRelation(e *core.Engine, s *core.StatementScope, target analyzeTarget, options table.AnalyzeOptions) error {
+func analyzeRelation(s *core.StatementScope, target analyzeTarget, options table.AnalyzeOptions) error {
+	e := s.Engine()
 	e.Mu.Lock()
-	auth, relation, closure, skip, err := captureAnalyzeTargetLocked(e, s, target)
+	auth, relation, closure, skip, err := captureAnalyzeTargetLocked(s, target)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -66,7 +67,7 @@ func analyzeRelation(e *core.Engine, s *core.StatementScope, target analyzeTarge
 	defer r.close()
 	var foreign *analyzeForeignSource
 	if relation.Foreign != nil {
-		foreign, err = captureAnalyzeForeign(e, s, auth, relation)
+		foreign, err = captureAnalyzeForeign(s, auth, relation)
 		if err != nil {
 			return err
 		}
@@ -210,10 +211,10 @@ const (
 // the relation is skipped and captures its inheritance closure.
 // Engine.Mu is held on entry and on every return.
 func captureAnalyzeTargetLocked(
-	e *core.Engine,
 	s *core.StatementScope,
 	target analyzeTarget,
 ) (core.AuthorizationView, *catalog.Relation, []*catalog.Relation, analyzeSkip, error) {
+	e := s.Engine()
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, err

@@ -10,19 +10,19 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func executeConcurrentIndex(e *core.Engine, scope *core.StatementScope, syntax *parser.CreateIndex, initial *catalog.Relation) (core.Result, error) {
+func executeConcurrentIndex(scope *core.StatementScope, syntax *parser.CreateIndex, initial *catalog.Relation) (core.Result, error) {
 	scope.IndexProgressPhase("waiting for writers before build")
 	if err := waitIndexWriters(scope, initial.Address()); err != nil {
 		return core.Result{}, err
 	}
-	if _, err := publishConcurrentIndexRoot(e, scope, syntax, initial.Address(), true); err != nil {
+	if _, err := publishConcurrentIndexRoot(scope, syntax, initial.Address(), true); err != nil {
 		return core.Result{}, err
 	}
 	scope.IndexProgressPhase("waiting for writers before validation")
 	if err := waitIndexWriters(scope, initial.Address()); err != nil {
 		return core.Result{}, err
 	}
-	xmin, err := publishConcurrentIndexRoot(e, scope, syntax, initial.Address(), false)
+	xmin, err := publishConcurrentIndexRoot(scope, syntax, initial.Address(), false)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -30,7 +30,7 @@ func executeConcurrentIndex(e *core.Engine, scope *core.StatementScope, syntax *
 	if err := waitOlderIndexSnapshots(scope, xmin, initial.Address()); err != nil {
 		return core.Result{}, err
 	}
-	if err := publishConcurrentIndexValid(e, scope, syntax, initial.Address()); err != nil {
+	if err := publishConcurrentIndexValid(scope, syntax, initial.Address()); err != nil {
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
@@ -38,11 +38,11 @@ func executeConcurrentIndex(e *core.Engine, scope *core.StatementScope, syntax *
 }
 
 func concurrentIndexAuthorityLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	syntax *parser.CreateIndex,
 	address ids.ObjectAddress,
 ) (*catalog.Relation, *catalog.Relation, core.AuthorizationView, error) {
+	e := scope.Engine()
 	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
 		return nil, nil, core.AuthorizationView{}, err
 	}
@@ -67,10 +67,11 @@ func concurrentIndexAuthorityLocked(
 	return index, parent, auth, nil
 }
 
-func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress, first bool) (uint64, error) {
+func publishConcurrentIndexRoot(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress, first bool) (uint64, error) {
+	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		idx, parent, auth, err := concurrentIndexAuthorityLocked(e, scope, syntax, address)
+		idx, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
 		if err != nil {
 			e.Mu.Unlock()
 			return 0, err
@@ -180,10 +181,11 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 	}
 }
 
-func publishConcurrentIndexValid(e *core.Engine, scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) error {
+func publishConcurrentIndexValid(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) error {
+	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		index, parent, auth, err := concurrentIndexAuthorityLocked(e, scope, syntax, address)
+		index, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
 		if err != nil {
 			e.Mu.Unlock()
 			return err

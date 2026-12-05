@@ -124,7 +124,7 @@ func (r *alterTableRun) miscTriggerMode(action parser.AlterTableAction, statemen
 	if state := inheritancePlan(r.scope); state != nil && !state.Descendant {
 		only = state.Only
 	}
-	r.next, err = stageTriggerMode(r.e, r.scope, r.auth, r.stage, r.next, action, only)
+	r.next, err = stageTriggerMode(r.scope, r.auth, r.stage, r.next, action, only)
 	if err != nil {
 		return err
 	}

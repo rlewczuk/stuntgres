@@ -36,7 +36,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	}
 	ref, err := e.ResolveRelationReference(auth, s.Name, true)
 	if s.IfExists && table.RenameMissing(err) {
-		return tablecmds.SkipMissingRelationAndUnlock(e, scope, scope.Op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return tablecmds.SkipMissingRelationAndUnlock(scope, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)
@@ -51,7 +51,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	scope.ReleaseReplacementRead()
 	switch s.Action {
 	case parser.AlterViewActionRename, parser.AlterViewActionColumn:
-		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+		return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
 			Name:             s.Name,
 			Column:           s.Column.Text,
 			Destination:      s.Target.Text,
@@ -62,9 +62,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		})
 	case parser.AlterViewActionSchema:
 		return tablecmds.AlterSchemaAndUnlock(
-			e,
 			scope,
-			scope.Op,
 			auth,
 			&parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos},
 			count,

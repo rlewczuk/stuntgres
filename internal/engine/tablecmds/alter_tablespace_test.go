@@ -25,7 +25,7 @@ func TestAlterTablespacePreparation(t *testing.T) {
 	prepare := func(actions []parser.AlterTableAction) (table.AlterTablePreparation, error) {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
-		return tablecmds.PrepareAlterTableActions(e, scope, scope.Op, auth, old, ref, actions)
+		return tablecmds.PrepareAlterTableActions(scope, auth, old, ref, actions)
 	}
 	action := func(name string) parser.AlterTableAction {
 		return parser.AlterTableAction{Action: parser.SetTablespace, Tablespace: parser.Identifier{Text: name}}
@@ -82,7 +82,7 @@ func TestAlterTablespaceNoop(t *testing.T) {
 	before, roles, store, revision, epoch := e.Catalog.State, e.RoleStore.Published, e.Storage.Relations[old.Address()], old.Revision(), e.Catalog.State.Epoch()
 	actions := []parser.AlterTableAction{{Action: parser.SetTablespace, Tablespace: parser.Identifier{Text: "pg_default"}}}
 	e.Mu.Lock()
-	prepared, err := tablecmds.PrepareAlterTableActions(e, candidateScope, candidateScope.Op, auth, old, e.Catalog.Domain.Ref(auth.Catalog.Epoch(), old.Address()), actions)
+	prepared, err := tablecmds.PrepareAlterTableActions(candidateScope, auth, old, e.Catalog.Domain.Ref(auth.Catalog.Epoch(), old.Address()), actions)
 	e.Mu.Unlock()
 	work, destination := prepared.Actions, prepared.Destination
 	if err != nil || len(work) != 0 || e.Catalog.State != before || e.RoleStore.Published != roles || e.Storage.Relations[old.Address()] != store || old.Revision() != revision || e.Catalog.State.Epoch() != epoch {
@@ -124,7 +124,7 @@ func TestAlterTablespaceTypeCapture(t *testing.T) {
 		}
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
-		return tablecmds.PrepareAlterTableActions(e, scope, scope.Op, auth, old, ref, statements[0].(*parser.AlterTable).Actions)
+		return tablecmds.PrepareAlterTableActions(scope, auth, old, ref, statements[0].(*parser.AlterTable).Actions)
 	}
 	for _, tc := range []struct {
 		clause, code string
@@ -168,7 +168,7 @@ func TestAlterTablespaceTypeCapture(t *testing.T) {
 	// second raw USING graph. This is the actual mutation seam, not a binder mock.
 	action := prepared.Actions[0]
 	action.Using = alterAddUnitAction(t, "ALTER TABLE t ALTER a TYPE BIGINT USING absent").Using
-	next, consumed, err := tablecmds.AlterTypeCandidate(e, scope, scope.Op, auth, tablecmds.AlterTypeCandidateInput{
+	next, consumed, err := tablecmds.AlterTypeCandidate(scope, auth, tablecmds.AlterTypeCandidateInput{
 		Stage:            nil,
 		Original:         old,
 		Next:             old,

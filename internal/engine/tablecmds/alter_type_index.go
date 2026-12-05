@@ -20,13 +20,13 @@ func CaptureAlterTypeIndexes(
 
 // RebindAlterTypeIndexes rebinds the queued indexes under Engine.mu.
 func RebindAlterTypeIndexes(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	parent *catalog.Relation,
 	stage *core.CatalogStage,
 	queue []table.AlterTypeIndex,
 ) error {
+	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.RebindAlterTypeIndexes(NewAlterHost(e, scope.Op, stage, scope), auth, parent, queue)

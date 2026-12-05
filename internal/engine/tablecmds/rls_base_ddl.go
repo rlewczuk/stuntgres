@@ -15,14 +15,14 @@ import (
 // relation-option lists stage only metadata: no storage clone, row scan, policy
 // copy or definition OID reminting. StatementScope owns merge/publication.
 func stageRowSecurityFlagsAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	old, next *catalog.Relation,
 	actions []parser.AlterTableAction,
 ) (core.Result, error) {
-	changes, err := captureRowSecurityFlagsLocked(e, scope, auth, old, next, actions)
+	e := scope.Engine()
+	op := scope.Op
+	changes, err := captureRowSecurityFlagsLocked(scope, auth, old, next, actions)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -57,12 +57,12 @@ func stageRowSecurityFlagsAndUnlock(
 // statement's pending catalog. It captures nothing when next is old.
 // Engine.Mu is held on entry and on every return.
 func captureRowSecurityFlagsLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	old, next *catalog.Relation,
 	actions []parser.AlterTableAction,
 ) (*session.Journal, error) {
+	e := scope.Engine()
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(scope.LockedRef, e.Catalog.State.Get(old.Address()))
 	for _, action := range actions {
 		if table.RelationOptionsAction(action.Action) && len(action.Options) == 0 {

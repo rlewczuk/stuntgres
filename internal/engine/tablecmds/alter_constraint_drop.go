@@ -14,7 +14,6 @@ import (
 // neither retirement nor dependency traversal publishes the private candidate.
 // Each action classifies its own dependencies before any later backing removal.
 func stageDroppedConstraintIndexes(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
@@ -22,6 +21,7 @@ func stageDroppedConstraintIndexes(
 	actions []parser.AlterTableAction,
 	changes *session.Journal,
 ) (*catalog.Relation, *core.CatalogStage, error) {
+	e := scope.Engine()
 	if !table.HasDroppedConstraintIndexes(old, actions) {
 		return next, stage, nil
 	}

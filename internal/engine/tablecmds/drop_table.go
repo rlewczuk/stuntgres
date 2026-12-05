@@ -18,13 +18,13 @@ import (
 // Called with e.mu held; every return releases it. Preflight the whole group
 // and its stable-column AUTO sequence dependencies before publication.
 func DropTableAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.DropTable,
 	count int,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -65,7 +65,7 @@ func DropTableAndUnlock(
 		}
 	}
 	e.Mu.Lock()
-	stage, base, changes, notices, err := restageTableDropLocked(e, scope, op, s, refs, temporary)
+	stage, base, changes, notices, err := restageTableDropLocked(scope, s, refs, temporary)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -134,13 +134,13 @@ func DropTableAndUnlock(
 // failed check is returned with the error, so that the caller discards it.
 // Engine.Mu is held on entry and on every return.
 func restageTableDropLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	s *parser.DropTable,
 	refs []ids.ObjectRef,
 	temporary bool,
 ) (*core.CatalogStage, catalog.Read, *session.Journal, []sqlstate.Error, error) {
+	e := scope.Engine()
+	op := scope.Op
 	auth, err := e.AuthorizationLocked(op)
 	if err != nil {
 		return nil, catalog.Read{}, nil, nil, err

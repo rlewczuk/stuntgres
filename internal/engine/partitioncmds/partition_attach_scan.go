@@ -19,7 +19,7 @@ func lockPartitionAttachChild(s *core.StatementScope) func(catalog.Read, ids.Obj
 		if err := s.AcquirePartitionLock(ref, lock.AccessExclusive); err != nil {
 			return catalog.Read{}, nil, err
 		}
-		return partitionAttachRelation(s.Engine(), s, ref)
+		return partitionAttachRelation(s, ref)
 	}
 }
 
@@ -27,13 +27,13 @@ func lockPartitionAttachChild(s *core.StatementScope) func(catalog.Read, ids.Obj
 // Scanned DEFAULT stores have their own predecessors. Normal query snapshots
 // are untouched; the dedicated view uses the same owner/command and own rows.
 func partitionAttachCapture(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stage *core.CatalogStage,
 	view catalog.Read,
 	candidate *catalog.Relation,
 	jobs []partition.AttachScan,
 ) error {
+	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {

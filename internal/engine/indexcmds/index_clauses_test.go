@@ -585,7 +585,7 @@ func TestIndexClausesBoundDerivedEvolution(t *testing.T) {
 			}
 			auth.Catalog = compactedView
 			auth.Recapture(auth.Catalog)
-			if err := tablecmds.RebindAlterTypeIndexes(e, scope, auth, &final, stage, queue); err != nil {
+			if err := tablecmds.RebindAlterTypeIndexes(scope, auth, &final, stage, queue); err != nil {
 				t.Fatal(err)
 			}
 			if err := core.EvolveStageIndexesLocked(stage, parent.Address(), []index.ColumnTransformation{{Attribute: attribute}}); err != nil {

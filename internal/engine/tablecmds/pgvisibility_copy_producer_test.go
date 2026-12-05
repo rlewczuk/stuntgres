@@ -96,7 +96,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			preparation, err := tablecmds.PrepareAlterTableActions(e, scope, op, auth, old, scope.LockedRef, raw.Actions)
+			preparation, err := tablecmds.PrepareAlterTableActions(scope, auth, old, scope.LockedRef, raw.Actions)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)
@@ -116,7 +116,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			defer func() { scope.Inheritance.Alter = nil; e.DiscardCatalogStage(stage) }()
 			var physical []tablecmds.AlterTablePhysical
 			e.Mu.Lock()
-			_, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, &physical, nil)
+			_, err = tablecmds.AlterTableAndUnlock(scope, auth, raw, 0, &physical, nil)
 			if err != nil || len(physical) != 1 {
 				t.Fatal("actual physical collector", len(physical), err)
 			}
@@ -130,7 +130,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			if !rewrite && phase.Catalog.MustRelation(ref.Address).Columns[0].Usage.Type != codec {
 				t.Fatal("fresh descriptor generation was not consumed")
 			}
-			_, err = tablecmds.FinishAlterPhysical(e, scope, phase, &physical[0], stage.IndexesOrZero().Layouts)
+			_, err = tablecmds.FinishAlterPhysical(scope, phase, &physical[0], stage.IndexesOrZero().Layouts)
 			if err != nil {
 				t.Fatal(err)
 			}

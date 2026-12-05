@@ -15,9 +15,10 @@ import (
 	"time"
 )
 
-func captureVacuumLocked(e *core.Engine, s *core.StatementScope, target vacuumHeapTarget) (table.VacuumCapture, bool, error) {
+func captureVacuumLocked(s *core.StatementScope, target vacuumHeapTarget) (table.VacuumCapture, bool, error) {
+	e := s.Engine()
 	var c table.VacuumCapture
-	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+	if err := vacuumDatabasePreflightLocked(s); err != nil {
 		return c, false, err
 	}
 	auth, err := e.AuthorizationLocked(s.Op)
@@ -62,10 +63,11 @@ func captureVacuumLocked(e *core.Engine, s *core.StatementScope, target vacuumHe
 	return c, true, nil
 }
 
-func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) error {
+func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) error {
+	e := s.Engine()
 	started := time.Now()
 	e.Mu.Lock()
-	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+	if err := vacuumDatabasePreflightLocked(s); err != nil {
 		e.Mu.Unlock()
 		return err
 	}
@@ -155,7 +157,7 @@ func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.Vacuu
 		pass, err := table.PrepareVacuumPass(ctx, capture, target.store, func(progress table.VacuumProgress) {
 			cycles = baseCycles + progress.IndexCycles
 			e.Mu.Lock()
-			vacuumProgressLocked(e, s, progress, len(first.Rows), cycles)
+			vacuumProgressLocked(s, progress, len(first.Rows), cycles)
 			e.Mu.Unlock()
 		})
 		if err != nil {
@@ -166,7 +168,7 @@ func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.Vacuu
 			return err
 		}
 		e.Mu.Lock()
-		current, allowed, err := captureVacuumLocked(e, s, target)
+		current, allowed, err := captureVacuumLocked(s, target)
 		if err != nil || !allowed {
 			e.Mu.Unlock()
 			if err == nil {

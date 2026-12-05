@@ -92,13 +92,13 @@ func (r *alterTableRun) candidateRelationship(actionIndex int, action parser.Alt
 
 func (r *alterTableRun) candidateIdentity(actionIndex int, action parser.AlterTableAction) (added table.AddedColumn, err error) {
 	r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-	r.next, err = identityCandidate(r.e, r.scope, r.auth, r.stage, r.next, action)
+	r.next, err = identityCandidate(r.scope, r.auth, r.stage, r.next, action)
 	return added, err
 }
 
 func (r *alterTableRun) candidateExpression(actionIndex int, action parser.AlterTableAction) (added table.AddedColumn, err error) {
 	var attribute int32
-	r.next, attribute, err = GenerationCandidate(r.e, r.scope, r.op, r.auth, r.next, action)
+	r.next, attribute, err = GenerationCandidate(r.scope, r.auth, r.next, action)
 	if err == nil && attribute != 0 && !slices.Contains(r.replacements, attribute) {
 		r.replacements = append(r.replacements, attribute)
 	}
@@ -123,7 +123,7 @@ func (r *alterTableRun) candidateColumnType(actionIndex int, action parser.Alter
 	var transformation index.ColumnTransformation
 	captured := r.prepared[r.typeIndex]
 	r.typeIndex++
-	r.next, transformation, err = AlterTypeCandidate(r.e, r.scope, r.op, r.auth, AlterTypeCandidateInput{
+	r.next, transformation, err = AlterTypeCandidate(r.scope, r.auth, AlterTypeCandidateInput{
 		Stage:            r.stage,
 		Original:         r.old,
 		Next:             r.next,
@@ -272,7 +272,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 				r.next, err = consumePreparedDrop(r.scope, r.stage, preparedDropOf(r.definition.AfterDrop), r.next, r.ref, r.changes)
 			}
 		} else {
-			r.next, r.stage, err = stageDroppedConstraintIndexes(r.e, r.scope, r.auth, r.stage, r.old, r.next, actions, r.changes)
+			r.next, r.stage, err = stageDroppedConstraintIndexes(r.scope, r.auth, r.stage, r.old, r.next, actions, r.changes)
 		}
 		if err == nil {
 			cleanupView := r.auth.Catalog
@@ -289,10 +289,10 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 			r.pendingIndexes, err = CaptureAlterTypeIndexes(r.scope, r.auth.Catalog, r.old, r.next, actions)
 		}
 	} else if pass == 1 {
-		r.next, r.typeChecks, err = RebindAlterTypeChecks(r.e, r.scope, r.op, r.auth, r.ref, r.next, r.pendingChecks)
+		r.next, r.typeChecks, err = RebindAlterTypeChecks(r.scope, r.auth, r.ref, r.next, r.pendingChecks)
 		if err == nil && len(r.pendingIndexes) > 0 {
 			r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-			err = RebindAlterTypeIndexes(r.e, r.scope, r.auth, r.next, r.stage, r.pendingIndexes)
+			err = RebindAlterTypeIndexes(r.scope, r.auth, r.next, r.stage, r.pendingIndexes)
 		}
 	}
 	if err == nil && pass == 1 && r.hasAttachments {
@@ -348,7 +348,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 			r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
 			r.stage.AuthorizeLocked(r.auth, r.op.Session)
 		}
-		r.next, err = stageAddedChecks(r.e, r.scope, r.op, r.auth, r.stage, r.next, raw, &r.addedChecks)
+		r.next, err = stageAddedChecks(r.scope, r.auth, r.stage, r.next, raw, &r.addedChecks)
 	}
 	if err != nil {
 		return index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)

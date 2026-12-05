@@ -4,7 +4,6 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -19,11 +18,11 @@ type Engine core.Engine
 // No stage, statement view, row evaluation or publication exists in this phase.
 func (r *Engine) admitInheritanceAlter(
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTable,
 	preparatory bool,
 ) error {
+	op := scope.Op
 	e := (*core.Engine)(r)
 	state := scope.Inheritance.Alter
 	if !preparatory && len(state.Targets) == 1 {

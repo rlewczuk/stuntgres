@@ -5,16 +5,13 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 )
 
 func alterInheritanceAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	raw *parser.AlterTable,
 	count int,
@@ -23,6 +20,8 @@ func alterInheritanceAndUnlock(
 	method table.AccessMethodPreparation,
 	admittedAdds *[]int,
 ) (result core.Result, err error) {
+	e := scope.Engine()
+	op := scope.Op
 	root := scope.LockedDescriptor.(*catalog.Relation)
 	plan, preparatory, err := table.PlanInheritanceAlter(auth.Catalog, root, raw)
 	if err != nil {
@@ -51,11 +50,11 @@ func alterInheritanceAndUnlock(
 	}()
 	// Definition preparation and every required physical grant precede the sole
 	// stage. Preparatory grants remain distinct from actually visited owners.
-	if err := (*Engine)(e).admitInheritanceAlter(scope, op, auth, raw, preparatory); err != nil {
+	if err := (*Engine)(e).admitInheritanceAlter(scope, auth, raw, preparatory); err != nil {
 		return core.Result{}, err
 	}
 	if preparatory && table.InheritancePureDefinitionPreparation(actions) {
-		if err := (*Engine)(e).admitInheritanceAlter(scope, op, auth, raw, false); err != nil {
+		if err := (*Engine)(e).admitInheritanceAlter(scope, auth, raw, false); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -154,7 +153,7 @@ func alterInheritanceAndUnlock(
 			}
 		}
 		e.Mu.Lock()
-		if _, err := AlterTableAndUnlock(e, scope, op, childAuth, &command, count, &physicalWork, admittedSink); err != nil {
+		if _, err := AlterTableAndUnlock(scope, childAuth, &command, count, &physicalWork, admittedSink); err != nil {
 			return core.Result{}, err
 		}
 		if admittedSink != nil && len(planned) != len(raw.Actions) {
@@ -177,12 +176,12 @@ func alterInheritanceAndUnlock(
 	}
 	successors = phase.Targets
 	for i := range physicalWork {
-		if _, err := finishAlterPhysical(e, scope, phase, &physicalWork[i], layouts); err != nil {
+		if _, err := finishAlterPhysical(scope, phase, &physicalWork[i], layouts); err != nil {
 			return core.Result{}, err
 		}
 	}
 	for i := range physicalWork {
-		if err := validateAlterPhysical(e, scope, phase, &physicalWork[i]); err != nil {
+		if err := validateAlterPhysical(scope, phase, &physicalWork[i]); err != nil {
 			return core.Result{}, err
 		}
 	}

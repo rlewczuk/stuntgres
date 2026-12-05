@@ -127,7 +127,7 @@ func TestPartitionDetachUniqueReplayPublication(t *testing.T) {
 					e.Mu.Unlock()
 					t.Fatal(err)
 				}
-				_, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, nil, nil)
+				_, err = tablecmds.AlterTableAndUnlock(scope, auth, raw, 0, nil, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -184,7 +184,7 @@ func TestPartitionDetachUniqueReplayEvents(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	if _, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, nil, nil); err != nil {
+	if _, err = tablecmds.AlterTableAndUnlock(scope, auth, raw, 0, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = scope.Finish(nil); err != nil {

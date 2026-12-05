@@ -10,12 +10,12 @@ import (
 )
 
 func stageDetachBound(
-	e *core.Engine,
 	s *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	parent, child *catalog.Relation,
 ) (*catalog.Relation, error) {
+	e := s.Engine()
 	if child.Membership.Strategy == parser.PartitionHash {
 		return child, nil
 	}

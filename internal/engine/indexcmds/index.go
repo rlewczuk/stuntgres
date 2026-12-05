@@ -17,7 +17,8 @@ import (
 // publishes the index in one catalog stage, retrying a generated name after a
 // publication conflict, then runs the CONCURRENTLY phases.
 // It takes Engine.Mu itself and releases it around lock waits.
-func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.CreateIndex, count int) (core.Result, error) {
+func ExecuteCreateIndex(scope *core.StatementScope, s *parser.CreateIndex, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -161,7 +162,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 			e.Mu.Lock()
 			e.Visibility.ResetPhaseLocked(scope.TxRef)
 			e.Mu.Unlock()
-			return executeConcurrentIndex(e, scope, s, d)
+			return executeConcurrentIndex(scope, s, d)
 		}
 		if err == nil {
 			scope.CompleteUtility()

@@ -21,7 +21,7 @@ func (r *alterTableRun) stageSerialsAndDefaults(actions []parser.AlterTableActio
 	// SET DEFAULT pass below still observes the completed ADD definitions.
 	if slices.ContainsFunc(r.additions, func(added table.AddedColumn) bool { return added.Declaration.Serial }) {
 		r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-		if err := stageAddedSerials(r.e, r.scope, r.op, r.auth, r.stage, r.old, r.next, r.additions); err != nil {
+		if err := stageAddedSerials(r.scope, r.auth, r.stage, r.old, r.next, r.additions); err != nil {
 			return index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)
 		}
 	}
@@ -37,7 +37,7 @@ func (r *alterTableRun) stageSerialsAndDefaults(actions []parser.AlterTableActio
 		}
 		before := r.next
 		r.e.Mu.Lock()
-		r.next, err = setColumnDefaultCandidate(r.e, r.scope, r.op, r.auth, r.next, action)
+		r.next, err = setColumnDefaultCandidate(r.scope, r.auth, r.next, action)
 		r.e.Mu.Unlock()
 		if err != nil {
 			return index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)
@@ -191,7 +191,7 @@ func (r *alterTableRun) stageForeignKeys(actions []parser.AlterTableAction) erro
 	}
 	for i := range keys {
 		capture := &keys[i]
-		r.next, err = stageAddedForeignKey(r.e, r.scope, r.auth, r.stage, r.next, &capture.Definition, capture.Target.Address, capture.Index, capture.Name)
+		r.next, err = stageAddedForeignKey(r.scope, r.auth, r.stage, r.next, &capture.Definition, capture.Target.Address, capture.Index, capture.Name)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ func (r *alterTableRun) settleCandidate(actions []parser.AlterTableAction) (done
 		}
 	}
 	if r.preparation.Persistence.Changed {
-		r.next, err = stageTablePersistence(r.e, r.scope, r.stage, r.next, r.preparation.Persistence.Destination)
+		r.next, err = stageTablePersistence(r.scope, r.stage, r.next, r.preparation.Persistence.Destination)
 		if err != nil {
 			return false, err
 		}
@@ -274,7 +274,7 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 		}
 	}
 	if len(r.replacements) != 0 {
-		if err := CaptureCheckSnapshots(r.e, r.scope, r.next); err != nil {
+		if err := CaptureCheckSnapshots(r.scope, r.next); err != nil {
 			return AlterTablePhysical{}, err
 		}
 	}
@@ -314,7 +314,7 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	var fills map[int32]sqltype.Value
 	var perRowAdd bool
 	if r.old.RelationKind != catalog.ForeignRelation {
-		fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(r.scope, r.scope.Op, r.scope.RoutineAuth.Catalog), r.additions)
+		fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(r.scope, r.scope.RoutineAuth.Catalog), r.additions)
 		if err != nil {
 			return AlterTablePhysical{}, err
 		}
