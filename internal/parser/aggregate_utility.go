@@ -1,6 +1,9 @@
 package parser
 
-import "reflect"
+import (
+	"reflect"
+	"slices"
+)
 
 // aggregateUtilityArguments normalizes the shared declaration/utility identity.
 func (l *lexer) aggregateUtilityArguments(direct, ordered []GrantRoutineArgument) ([]GrantRoutineArgument, bool) {
@@ -28,38 +31,35 @@ func (l *lexer) aggregateUtilityArguments(direct, ordered []GrantRoutineArgument
 }
 
 func aggregateUtilitySameType(a, b TypeName) bool {
-	return aggregateUtilitySameRawType(reflect.ValueOf(a), reflect.ValueOf(b), true)
+	return aggregateUtilitySameRawType(a, b, true)
 }
 
-// A read-only view of PostgreSQL's raw names list. Reflection accessors also
-// work beneath private TypeModifier.syntax; Interface would panic there.
+// A read-only view of PostgreSQL's raw names list.
 type aggregateUtilityTypeNames struct {
-	parts                            reflect.Value
+	parts                            []Identifier
 	name, schema                     string
 	system, defaultLength, hasSchema bool
 }
 
-func aggregateUtilityNames(raw reflect.Value) aggregateUtilityTypeNames {
-	v := aggregateUtilityTypeNames{parts: raw.FieldByName("Parts"), name: raw.FieldByName("Name").String(), system: raw.FieldByName("System").Bool()}
-	schema := raw.FieldByName("Schema")
-	v.hasSchema = !schema.IsNil()
+func aggregateUtilityNames(raw TypeName) aggregateUtilityTypeNames {
+	v := aggregateUtilityTypeNames{parts: raw.Parts, name: raw.Name, system: raw.System, hasSchema: raw.Schema != nil}
 	if v.hasSchema {
-		v.schema = schema.Elem().FieldByName("Text").String()
+		v.schema = raw.Schema.Text
 	}
-	if raw.FieldByName("PctType").Bool() {
+	if raw.PctType {
 		v.system = false
 		return v
 	}
 	if v.system {
 		return v
 	}
-	if v.parts.Len() > 1 || !schema.IsNil() {
+	if len(v.parts) > 1 || v.hasSchema {
 		return v
 	}
-	if v.parts.Len() == 1 {
-		v.name = v.parts.Index(0).FieldByName("Text").String()
+	if len(v.parts) == 1 {
+		v.name = v.parts[0].Text
 	}
-	if raw.FieldByName("Quoted").Bool() {
+	if raw.Quoted {
 		return v
 	}
 	v.defaultLength = v.name == "bit" || v.name == "char" || v.name == "character"
@@ -72,8 +72,8 @@ func (v aggregateUtilityTypeNames) count() int {
 	if v.system {
 		return 2
 	}
-	if v.parts.Len() != 0 {
-		return v.parts.Len()
+	if len(v.parts) != 0 {
+		return len(v.parts)
 	}
 	if v.hasSchema {
 		return 2
@@ -88,8 +88,8 @@ func (v aggregateUtilityTypeNames) part(i int) string {
 		}
 		return v.name
 	}
-	if v.parts.Len() != 0 {
-		return v.parts.Index(i).FieldByName("Text").String()
+	if len(v.parts) != 0 {
+		return v.parts[i].Text
 	}
 	if v.hasSchema && i == 0 {
 		return v.schema
@@ -97,7 +97,7 @@ func (v aggregateUtilityTypeNames) part(i int) string {
 	return v.name
 }
 
-func aggregateUtilitySameRawType(a, b reflect.Value, typename bool) bool {
+func aggregateUtilitySameRawType(a, b TypeName, typename bool) bool {
 	an, bn := aggregateUtilityNames(a), aggregateUtilityNames(b)
 	if an.count() != bn.count() {
 		return false
@@ -107,13 +107,10 @@ func aggregateUtilitySameRawType(a, b reflect.Value, typename bool) bool {
 			return false
 		}
 	}
-	for _, field := range [...]string{"Setof", "PctType", "ArrayBounds"} {
-		if !aggregateUtilitySameSyntax(a.FieldByName(field), b.FieldByName(field)) {
-			return false
-		}
+	if a.Setof != b.Setof || a.PctType != b.PctType || !slices.Equal(a.ArrayBounds, b.ArrayBounds) {
+		return false
 	}
-	am, bm := a.FieldByName("Modifiers"), b.FieldByName("Modifiers")
-	ac, bc := am.Len(), bm.Len()
+	ac, bc := len(a.Modifiers), len(b.Modifiers)
 	ad, bd := typename && an.defaultLength && ac == 0, typename && bn.defaultLength && bc == 0
 	if ad {
 		ac = 1
@@ -125,60 +122,52 @@ func aggregateUtilitySameRawType(a, b reflect.Value, typename bool) bool {
 		return false
 	}
 	for i := range ac {
-		var av, bv reflect.Value
+		var am, bm *TypeModifier
 		if !ad {
-			av = am.Index(i)
+			am = &a.Modifiers[i]
 		}
 		if !bd {
-			bv = bm.Index(i)
+			bm = &b.Modifiers[i]
 		}
-		if !aggregateUtilitySameModifier(av, bv) {
+		if !aggregateUtilitySameModifier(am, bm) {
 			return false
 		}
 	}
 	return true
 }
 
-// An invalid modifier is the SQL BIT/CHAR Typename default, the raw integer 1.
-func aggregateUtilityModifierInteger(m reflect.Value) (int64, bool) {
-	if !m.IsValid() {
+// A nil modifier is the SQL BIT/CHAR Typename default, the raw integer 1.
+func aggregateUtilityModifierInteger(m *TypeModifier) (int64, bool) {
+	if m == nil {
 		return 1, true
 	}
-	syntax := m.FieldByName("syntax")
-	if !syntax.IsNil() {
-		v := syntax.Elem()
-		if v.Type() != reflect.TypeFor[LiteralExpr]() {
+	if m.syntax != nil {
+		literal, ok := m.syntax.(LiteralExpr)
+		if !ok {
 			return 0, false
 		}
-		value := v.FieldByName("Value")
-		return value.FieldByName("Integer").Int(), ValueKind(value.FieldByName("Kind").Uint()) == IntegerValue
+		return literal.Value.Integer, literal.Value.Kind == IntegerValue
 	}
-	integer := m.FieldByName("Integer")
-	if integer.IsNil() || m.FieldByName("UnaryPlus").Bool() || m.FieldByName("NonSimple").Bool() {
+	if m.Integer == nil || m.UnaryPlus || m.NonSimple {
 		return 0, false
 	}
-	return integer.Elem().Int(), true
+	return int64(*m.Integer), true
 }
 
-func aggregateUtilitySameModifier(a, b reflect.Value) bool {
+func aggregateUtilitySameModifier(a, b *TypeModifier) bool {
 	ai, aok := aggregateUtilityModifierInteger(a)
 	bi, bok := aggregateUtilityModifierInteger(b)
 	if aok || bok {
 		return aok && bok && ai == bi
 	}
-	if !a.IsValid() || !b.IsValid() {
+	if a == nil || b == nil {
 		return false
 	}
-	as, bs := a.FieldByName("syntax"), b.FieldByName("syntax")
-	if !as.IsNil() || !bs.IsNil() {
-		return aggregateUtilitySameSyntax(as, bs)
+	if a.syntax != nil || b.syntax != nil {
+		return aggregateUtilitySameSyntax(reflect.ValueOf(a.syntax), reflect.ValueOf(b.syntax))
 	}
-	for _, field := range [...]string{"Integer", "Raw", "UnaryPlus", "NonSimple"} {
-		if !aggregateUtilitySameSyntax(a.FieldByName(field), b.FieldByName(field)) {
-			return false
-		}
-	}
-	return true
+	return (a.Integer == nil) == (b.Integer == nil) && (a.Integer == nil || *a.Integer == *b.Integer) &&
+		a.Raw == b.Raw && a.UnaryPlus == b.UnaryPlus && a.NonSimple == b.NonSimple
 }
 
 // Compare PostgreSQL parsed syntax, not native parser/executor provenance.
@@ -202,7 +191,7 @@ func aggregateUtilitySameSyntax(a, b reflect.Value) bool {
 		return (CastSyntax(a.Uint()) == FunctionCast) == (CastSyntax(b.Uint()) == FunctionCast)
 	}
 	if a.Type() == reflect.TypeFor[TypeName]() {
-		return aggregateUtilitySameRawType(a, b, true)
+		return aggregateUtilitySameRawType(a.Interface().(TypeName), b.Interface().(TypeName), true)
 	}
 	switch a.Kind() {
 	case reflect.Interface, reflect.Pointer:
@@ -216,7 +205,7 @@ func aggregateUtilitySameSyntax(a, b reflect.Value) bool {
 				continue
 			}
 			if a.Type() == reflect.TypeFor[TypedLiteralExpr]() && a.Type().Field(i).Name == "TypeName" {
-				if !aggregateUtilitySameRawType(a.Field(i), b.Field(i), false) {
+				if !aggregateUtilitySameRawType(a.Field(i).Interface().(TypeName), b.Field(i).Interface().(TypeName), false) {
 					return false
 				}
 				continue
