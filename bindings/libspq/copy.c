@@ -24,19 +24,15 @@ SPQputCopyEnd(SPGconn *conn, const char *errormsg)
 int
 SPQgetCopyData(SPGconn *conn, char **buffer, int async)
 {
+	int			rc;
+
 	if (buffer == NULL)
 		return -2;
 	*buffer = NULL;
 	if (!spq_conn_usable(conn))
 		return -2;
-	for (;;)
-	{
-		int			rc = spqgo_get_copy_data(conn->handle, conn, buffer);
-
-		spq_deliver_notices(conn);
-		if (rc != 0 || async)
-			return rc;
-		if (!spq_wait_readable(conn))
-			return -2;
-	}
+	do
+		rc = spqgo_get_copy_data(conn->handle, conn, buffer);
+	while (spq_wait_again(conn, rc == 0 && !async));
+	return rc == 0 && !async ? -2 : rc;
 }

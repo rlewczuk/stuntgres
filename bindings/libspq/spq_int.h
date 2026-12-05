@@ -1,8 +1,7 @@
 /*
  * spq_int.h
  *	  Private declarations shared by the C files and the cgo preambles of
- *	  bindings/libspq. Not installed. Written once (LIBSPQ-CABI-01-CONNECT);
- *	  later parts implement what it declares and do not edit it.
+ *	  bindings/libspq. Not installed.
  */
 #ifndef SPQ_INT_H
 #define SPQ_INT_H
@@ -62,7 +61,7 @@ struct spg_conn
 	uintptr_t	handle;			/* runtime/cgo.Handle of the *spq.Conn; 0 when
 								 * the object was built without entering Go */
 	struct spq_hooks hooks;
-	int			notice_queue;	/* 1: notices stay queued (LIBSPQ-EXT-02) */
+	int			notice_queue;	/* 1: notices stay queued (SPQXsetNoticeQueue) */
 	SPGresult  *notices_head;	/* notices handed over by Go, oldest first */
 	SPGresult  *notices_tail;
 	char	   *str[SPQ_STR_COUNT];	/* strings returned by accessors */
@@ -100,7 +99,7 @@ struct spg_result
 	int			nparams;
 	int			binary;
 	int			client_encoding;
-	int			suspended;		/* LIBSPQ-EXT-01; 0 otherwise */
+	int			suspended;		/* SPQXresultSuspended; 0 otherwise */
 	struct spq_field *fields;	/* nfields entries */
 	SPQOid	   *paramTypes;		/* nparams entries */
 	struct spq_cell *cells;		/* ntups * nfields entries, row-major */
@@ -156,6 +155,7 @@ extern int	spq_result_load_rows(SPGresult *res, const char *data, size_t len, in
 
 /* query.c */
 extern int	spq_wait_readable(SPGconn *conn);
+extern int	spq_wait_again(SPGconn *conn, int would_block);
 
 /* exec.c */
 extern int	spq_exec_start(SPGconn *conn);

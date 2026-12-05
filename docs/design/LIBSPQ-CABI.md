@@ -66,8 +66,8 @@ package bindings/libspq/spq                all libpq behavior
   compiler **(measured)**. C files carry no build constraint; they are only compiled
   when the Go files are **(measured)**.
 - **F10 One C file, one Go file and one doctest file per function family**, each owned
-  by one part (section 10). The private header `spq_int.h` is written once, completely
-  (section 4.1); later parts implement what it declares and never edit it.
+  by one part (section 10). The private header `spq_int.h` declares what the C files
+  and the cgo preambles share (section 4.1).
 
 ### 1.2 Files
 
@@ -549,8 +549,7 @@ as long as nothing calls it.
 /*
  * spq_int.h
  *	  Private declarations shared by the C files and the cgo preambles of
- *	  bindings/libspq. Not installed. Written once (LIBSPQ-CABI-01-CONNECT);
- *	  later parts implement what it declares and do not edit it.
+ *	  bindings/libspq. Not installed.
  */
 #ifndef SPQ_INT_H
 #define SPQ_INT_H
@@ -610,7 +609,7 @@ struct spg_conn
 	uintptr_t	handle;			/* runtime/cgo.Handle of the *spq.Conn; 0 when
 								 * the object was built without entering Go */
 	struct spq_hooks hooks;
-	int			notice_queue;	/* 1: notices stay queued (LIBSPQ-EXT-02) */
+	int			notice_queue;	/* 1: notices stay queued (SPQXsetNoticeQueue) */
 	SPGresult  *notices_head;	/* notices handed over by Go, oldest first */
 	SPGresult  *notices_tail;
 	char	   *str[SPQ_STR_COUNT];	/* strings returned by accessors */
@@ -648,7 +647,7 @@ struct spg_result
 	int			nparams;
 	int			binary;
 	int			client_encoding;
-	int			suspended;		/* LIBSPQ-EXT-01; 0 otherwise */
+	int			suspended;		/* SPQXresultSuspended; 0 otherwise */
 	struct spq_field *fields;	/* nfields entries */
 	SPQOid	   *paramTypes;		/* nparams entries */
 	struct spq_cell *cells;		/* ntups * nfields entries, row-major */
@@ -704,6 +703,7 @@ extern int	spq_result_load_rows(SPGresult *res, const char *data, size_t len, in
 
 /* query.c */
 extern int	spq_wait_readable(SPGconn *conn);
+extern int	spq_wait_again(SPGconn *conn, int would_block);
 
 /* exec.c */
 extern int	spq_exec_start(SPGconn *conn);
@@ -1201,7 +1201,7 @@ forked child, or any call made in a forked child. The column "Unusable / NULL" g
 the result in that case; it is libpq's result for a NULL argument. After a call marked
 ◆ the C function calls `spq_deliver_notices(conn)` before it returns.
 
-### 6.1 The wait helper and the three loop shapes
+### 6.1 The wait helpers and the would-block loop
 
 ```c
 /* query.c */
@@ -1234,55 +1234,56 @@ forever on a dead connection.
 
 ```c
 /* query.c */
+/*
+ * Delivers the notices of the Go call that just returned; then, when that call
+ * would block, waits until the connection is readable. Returns 1 when the call
+ * should be made again, 0 when its value is final (also when the wait fails: a
+ * call that would block returned its failure value).
+ */
+int
+spq_wait_again(SPGconn *conn, int would_block)
+{
+	spq_deliver_notices(conn);
+	return would_block && spq_wait_readable(conn);
+}
+
 SPGresult *
 SPQgetResult(SPGconn *conn)
 {
+	int			would_block = 0;
+	SPGresult  *res;
+
 	if (!spq_conn_usable(conn))
 		return NULL;
-	for (;;)
-	{
-		int			would_block = 0;
-		SPGresult  *res = spqgo_get_result(conn->handle, conn, &would_block);
-
-		spq_deliver_notices(conn);
-		if (!would_block)
-			return res;
-		if (!spq_wait_readable(conn))
-			return NULL;
-	}
+	do
+		res = spqgo_get_result(conn->handle, conn, &would_block);
+	while (spq_wait_again(conn, would_block));
+	return res;
 }
 
 /* exec.c */
 int
 spq_exec_start(SPGconn *conn)
 {
-	for (;;)
-	{
-		int			would_block = 0;
-		int			ready = spqgo_exec_start(conn->handle, conn, &would_block);
+	int			would_block = 0;
+	int			ready;
 
-		spq_deliver_notices(conn);
-		if (!would_block)
-			return ready;
-		if (!spq_wait_readable(conn))
-			return 0;
-	}
+	do
+		ready = spqgo_exec_start(conn->handle, conn, &would_block);
+	while (spq_wait_again(conn, would_block));
+	return ready;
 }
 
 SPGresult *
 spq_exec_finish(SPGconn *conn)
 {
-	for (;;)
-	{
-		int			would_block = 0;
-		SPGresult  *res = spqgo_exec_finish(conn->handle, conn, &would_block);
+	int			would_block = 0;
+	SPGresult  *res;
 
-		spq_deliver_notices(conn);
-		if (!would_block)
-			return res;
-		if (!spq_wait_readable(conn))
-			return NULL;
-	}
+	do
+		res = spqgo_exec_finish(conn->handle, conn, &would_block);
+	while (spq_wait_again(conn, would_block));
+	return res;
 }
 
 SPGresult *
@@ -1507,21 +1508,17 @@ nothing. Free closes only the duplicate and releases its allocation; NULL is saf
 int
 SPQgetCopyData(SPGconn *conn, char **buffer, int async)
 {
+	int			rc;
+
 	if (buffer == NULL)
 		return -2;
 	*buffer = NULL;
 	if (!spq_conn_usable(conn))
 		return -2;
-	for (;;)
-	{
-		int			rc = spqgo_get_copy_data(conn->handle, conn, buffer);
-
-		spq_deliver_notices(conn);
-		if (rc != 0 || async)
-			return rc;
-		if (!spq_wait_readable(conn))
-			return -2;
-	}
+	do
+		rc = spqgo_get_copy_data(conn->handle, conn, buffer);
+	while (spq_wait_again(conn, rc == 0 && !async));
+	return rc == 0 && !async ? -2 : rc;
 }
 ```
 

@@ -33,20 +33,29 @@ spq_wait_readable(SPGconn *conn)
 	}
 }
 
+/*
+ * Delivers the notices of the Go call that just returned; then, when that call
+ * would block, waits until the connection is readable. Returns 1 when the call
+ * should be made again, 0 when its value is final (also when the wait fails: a
+ * call that would block returned its failure value).
+ */
+int
+spq_wait_again(SPGconn *conn, int would_block)
+{
+	spq_deliver_notices(conn);
+	return would_block && spq_wait_readable(conn);
+}
+
 SPGresult *
 SPQgetResult(SPGconn *conn)
 {
+	int			would_block = 0;
+	SPGresult  *res;
+
 	if (!spq_conn_usable(conn))
 		return NULL;
-	for (;;)
-	{
-		int			would_block = 0;
-		SPGresult  *res = spqgo_get_result(conn->handle, conn, &would_block);
-
-		spq_deliver_notices(conn);
-		if (!would_block)
-			return res;
-		if (!spq_wait_readable(conn))
-			return NULL;
-	}
+	do
+		res = spqgo_get_result(conn->handle, conn, &would_block);
+	while (spq_wait_again(conn, would_block));
+	return res;
 }
