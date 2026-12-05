@@ -9,7 +9,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalInstalledEarthPoint(n plan.InstalledEarthPointExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalInstalledEarthPoint(n plan.InstalledEarthPointExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

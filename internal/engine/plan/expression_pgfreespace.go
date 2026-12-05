@@ -26,14 +26,14 @@ func (n InstalledPgFreespaceExpr) Rereference(operands expr.ReferenceOperands, r
 }
 
 func (n InstalledPgFreespaceExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pg_freespace runtime")
 	}
 	return runtime.EvalPgFreespace(n)
 }
 func (n InstalledPgFreespaceExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pg_freespace source runtime")
 	}
@@ -43,7 +43,7 @@ func (n InstalledPgFreespaceExpr) AdvanceSource(ctx context.Context, evaluation 
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || !n.Kind.Set() {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(evaluation)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pg_freespace source authority")

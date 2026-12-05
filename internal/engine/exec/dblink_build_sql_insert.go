@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalDblinkBuildSQLInsert(n plan.InstalledDblinkBuildSQLInsertExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalDblinkBuildSQLInsert(n plan.InstalledDblinkBuildSQLInsertExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

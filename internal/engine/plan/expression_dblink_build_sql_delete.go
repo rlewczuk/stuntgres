@@ -31,7 +31,7 @@ func (n InstalledDblinkBuildSQLDeleteExpr) Rereference(operands expr.ReferenceOp
 }
 
 func (n InstalledDblinkBuildSQLDeleteExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime")
 	}

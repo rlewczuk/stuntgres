@@ -44,7 +44,7 @@ func (n InstalledPgStatStatementsResetExpr) Rebuild(info expr.Info, children []e
 	return n, nil
 }
 func (n InstalledPgStatStatementsResetExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed statement statistics reset runtime")
 	}

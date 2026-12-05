@@ -39,7 +39,18 @@ func pgcryptoProviderUnitContext(view catalog.Read) *pgcryptoProviderEvaluation 
 	return &pgcryptoProviderEvaluation{Context: &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, view: view}
 }
 
-func (c *pgcryptoProviderEvaluation) InitializePgcrypto(captured *catalog.Procedure, ref ids.ObjectRef) error {
+// pgcryptoProviderRuntime answers the installed node's initialization with the
+// unit check and leaves every other installed method to the evaluation context.
+type pgcryptoProviderRuntime struct {
+	plan.InstalledRuntime
+	view catalog.Read
+}
+
+func (c *pgcryptoProviderEvaluation) Installed() plan.InstalledRuntime {
+	return pgcryptoProviderRuntime{c.Context.Installed(), c.view}
+}
+
+func (c pgcryptoProviderRuntime) InitializePgcrypto(captured *catalog.Procedure, ref ids.ObjectRef) error {
 	if captured == nil || c.view.CatalogOwner() == nil || ref.Address != captured.Address() || ref.Domain() != c.view.CatalogOwner().Domain || ref.Epoch != c.view.Epoch() || captured.Implementation != extension.StockPgcrypto {
 		return extension.InvalidProviderDescriptor()
 	}

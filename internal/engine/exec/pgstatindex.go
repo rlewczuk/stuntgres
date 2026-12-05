@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsExpr) (sqltype.Value, error) {
+	c := r.c
 	original := n.Info
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err

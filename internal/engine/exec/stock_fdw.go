@@ -13,7 +13,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

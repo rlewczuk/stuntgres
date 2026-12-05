@@ -25,14 +25,14 @@ func (n InstalledPgBuffercacheAggregateExpr) Rereference(operands expr.Reference
 }
 
 func (n InstalledPgBuffercacheAggregateExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_buffercache aggregate runtime")
 	}
 	return runtime.EvalPgBuffercacheAggregate(n)
 }
 func (n InstalledPgBuffercacheAggregateExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing pg_buffercache aggregate source runtime")
 	}
@@ -46,7 +46,7 @@ func (n InstalledPgBuffercacheAggregateExpr) AdvanceSource(
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(evaluation)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pg_buffercache aggregate source authority")

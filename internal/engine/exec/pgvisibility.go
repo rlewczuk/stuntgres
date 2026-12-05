@@ -17,7 +17,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (values [2]sqltype.Value, null bool, err error) {
+func (r installedRuntime) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (values [2]sqltype.Value, null bool, err error) {
+	c := r.c
 	if err = EvaluationContext(c); err != nil {
 		return
 	}
@@ -50,7 +51,8 @@ func (c *Context) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (value
 	return
 }
 
-func (c *Context) pgvisibilityInvocation(n *plan.InstalledPgvisibilityExpr, values [2]sqltype.Value) (uint32, int64, error) {
+func (r installedRuntime) pgvisibilityInvocation(n *plan.InstalledPgvisibilityExpr, values [2]sqltype.Value) (uint32, int64, error) {
+	c := r.c
 	auth, dependencies, err := RoutineInvocationAuthority(c)
 	if err != nil {
 		return 0, 0, err
@@ -120,29 +122,30 @@ func pgvisibilityRecord(
 	}
 	return sqltype.OwnedCompositeValue(d, fields)
 }
-func (c *Context) EvalPgvisibility(n plan.InstalledPgvisibilityExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgvisibility(n plan.InstalledPgvisibilityExpr) (sqltype.Value, error) {
 	if n.Kind.Set() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: pg_visibility set requires source invocation")
 	}
-	values, null, err := c.pgvisibilityArguments(n)
+	values, null, err := r.pgvisibilityArguments(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return c.evalPgvisibilityValues(n, values, null)
+	return r.evalPgvisibilityValues(n, values, null)
 }
 
 // The scalar expression and scalar FROM routes share the same kernel. The
 // latter borrows its evaluator only on demand, without evaluating inputs twice.
-func (c *Context) evalPgvisibilityValues(n plan.InstalledPgvisibilityExpr, values [2]sqltype.Value, null bool) (sqltype.Value, error) {
+func (r installedRuntime) evalPgvisibilityValues(n plan.InstalledPgvisibilityExpr, values [2]sqltype.Value, null bool) (sqltype.Value, error) {
+	c := r.c
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	body, err := c.enterPgvisibility(n)
+	body, err := r.enterPgvisibility(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	oid, block, err := c.pgvisibilityInvocation(&n, values)
+	oid, block, err := r.pgvisibilityInvocation(&n, values)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -167,7 +170,8 @@ func (c *Context) evalPgvisibilityValues(n plan.InstalledPgvisibilityExpr, value
 	return pgvisibilityRecord(n.Usage.Type, n.Kind, [2]int64{result.AllVisible, result.AllFrozen}, block, bits, pd)
 }
 
-func (c *Context) enterPgvisibility(n plan.InstalledPgvisibilityExpr) (sqltype.RoutineBodyToken, error) {
+func (r installedRuntime) enterPgvisibility(n plan.InstalledPgvisibilityExpr) (sqltype.RoutineBodyToken, error) {
+	c := r.c
 	facts := expr.RoutineBodyInputs{Count: len(n.Args), Occurrence: n.Occurrence, Source: n.Source}
 	if len(n.Args) > 0 {
 		facts.First = n.Args[0].ResultUsage().Type
@@ -187,8 +191,8 @@ type visibilitySource struct {
 	run, pageRun int
 }
 
-func (c *Context) OpenPgvisibility(n plan.InstalledPgvisibilityExpr) (expr.SourceCursor, error) {
-	values, null, err := c.pgvisibilityArguments(n)
+func (r installedRuntime) OpenPgvisibility(n plan.InstalledPgvisibilityExpr) (expr.SourceCursor, error) {
+	values, null, err := r.pgvisibilityArguments(n)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -201,7 +205,8 @@ func (c *Context) OpenPgvisibility(n plan.InstalledPgvisibilityExpr) (expr.Sourc
 	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, State: &visibilitySource{values: values, kind: n.Kind}, Advance: nextVisibilitySource}), nil
 }
 
-func (c *Context) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (r installedRuntime) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+	c := r.c
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
@@ -211,7 +216,7 @@ func (c *Context) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, ctx cont
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: invalid visibility source state")
 	}
 	if !n.Kind.Set() {
-		value, err := c.evalPgvisibilityValues(n, state.values, false)
+		value, err := r.evalPgvisibilityValues(n, state.values, false)
 		if err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err
@@ -219,14 +224,14 @@ func (c *Context) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, ctx cont
 		*cursor = expr.ScalarSource(value)
 		return cursor.Next(ctx)
 	}
-	body, err := c.enterPgvisibility(n)
+	body, err := r.enterPgvisibility(n)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err
 	}
 	defer body.Leave()
 	if !state.initialized {
-		oid, block, err := c.pgvisibilityInvocation(&n, state.values)
+		oid, block, err := r.pgvisibilityInvocation(&n, state.values)
 		if err == nil {
 			if n.Kind.Check() {
 				state.findings, err = c.LiveHost().Contrib().PgvisibilityCheck(n, oid)

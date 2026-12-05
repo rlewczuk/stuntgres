@@ -11,7 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalInstalledSegInterval(n plan.InstalledSegIntervalExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalInstalledSegInterval(n plan.InstalledSegIntervalExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

@@ -59,9 +59,10 @@ type Runtime interface {
 	EvalArrayCast(ArrayCastExpr) (sqltype.Value, error)
 	CastArrayElement(sqltype.Usage) (sqltype.Value, error)
 
-	// Installed extension nodes: each checks its captured identity against the
-	// engine's extension providers or catalog (InstalledRuntime).
-	InstalledRuntime
+	// Installed returns the runtime of the installed extension nodes: each
+	// checks its captured identity against the engine's extension providers
+	// or catalog.
+	Installed() InstalledRuntime
 }
 
 // nodeRuntimeOf recovers the node runtime. A nil or foreign context yields the
@@ -72,6 +73,16 @@ func nodeRuntimeOf(ctx expr.Context) (Runtime, error) {
 		return nil, fmt.Errorf("stuntgres: missing expression context")
 	}
 	return runtime, nil
+}
+
+// installedRuntimeOf recovers the runtime of the installed extension nodes. A
+// nil or foreign context yields false; each node reports its own error.
+func installedRuntimeOf(ctx expr.Context) (InstalledRuntime, bool) {
+	runtime, ok := ctx.(Runtime)
+	if !ok {
+		return nil, false
+	}
+	return runtime.Installed(), true
 }
 
 // BeginEvaluation recovers the node runtime and runs the node prologue.

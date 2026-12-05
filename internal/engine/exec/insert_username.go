@@ -14,7 +14,8 @@ import (
 
 // EvalInsertUsername authenticates the selected installed body independently of
 // structural native-trigger classification. Scalar calls never borrow a frame.
-func (c *Context) EvalInsertUsername(n plan.InsertUsernameExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalInsertUsername(n plan.InsertUsernameExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

@@ -49,7 +49,7 @@ func (n InstalledTextExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.EvalInstalledText(n)
+	return runtime.Installed().EvalInstalledText(n)
 }
 
 // InstalledCryptoExpr is an installed pgcrypto routine.
@@ -74,7 +74,7 @@ func (n InstalledCryptoExpr) Rereference(operands expr.ReferenceOperands, refere
 // Eval initializes only this authenticated installed provider occurrence. A
 // pruned literal-NULL/CASE node never reaches this runtime path.
 func (e InstalledCryptoExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pgcrypto initialization context")
 	}

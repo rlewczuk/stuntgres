@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

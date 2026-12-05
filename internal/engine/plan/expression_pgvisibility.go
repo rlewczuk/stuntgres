@@ -26,14 +26,14 @@ func (n InstalledPgvisibilityExpr) Rereference(operands expr.ReferenceOperands, 
 }
 
 func (n InstalledPgvisibilityExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pg_visibility runtime")
 	}
 	return runtime.EvalPgvisibility(n)
 }
 func (n InstalledPgvisibilityExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pg_visibility source runtime")
 	}
@@ -50,7 +50,7 @@ func (n InstalledPgvisibilityExpr) AdvanceSource(ctx context.Context, evaluation
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(evaluation)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing visibility source authority")

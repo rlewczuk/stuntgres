@@ -80,7 +80,7 @@ func (n PostgresFDWConnectionExpr) Rereference(operands expr.ReferenceOperands, 
 }
 
 func (n PostgresFDWConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing postgres_fdw connection runtime")
 	}
@@ -90,7 +90,7 @@ func (n PostgresFDWConnectionExpr) OpenSource(ctx expr.Context) (expr.SourceCurs
 	if n.Operation != catalog.PostgresFDWList {
 		return expr.EvaluatedSource(n.Eval(ctx))
 	}
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing postgres_fdw connection source runtime")
 	}

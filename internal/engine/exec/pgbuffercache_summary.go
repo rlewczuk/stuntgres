@@ -14,7 +14,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) admitPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) error {
+func (r installedRuntime) admitPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) error {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return err
 	}
@@ -46,7 +47,8 @@ func (c *Context) admitPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggre
 	}
 	return auth.Check(access.Requirement{Object: auth.Ref(current.Address()), Privileges: authorization.ExecutePrivilege, RoutineACLOnly: true})
 }
-func (c *Context) capturePgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (functions.PgBuffercacheCounts, error) {
+func (r installedRuntime) capturePgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (functions.PgBuffercacheCounts, error) {
+	c := r.c
 	body, err := c.FunctionEnterRoutine(n.RoutineReference, n.RoutineRecipeReference, expr.RoutineBodyInputs{Occurrence: n.Occurrence, Source: n.Source})
 	if err != nil {
 		return functions.PgBuffercacheCounts{}, err
@@ -66,11 +68,11 @@ func (c *Context) capturePgBuffercacheAggregate(n plan.InstalledPgBuffercacheAgg
 	}
 	return c.LiveHost().Contrib().PgBuffercacheAggregate(n)
 }
-func (c *Context) EvalPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (sqltype.Value, error) {
-	if err := c.admitPgBuffercacheAggregate(n); err != nil {
+func (r installedRuntime) EvalPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (sqltype.Value, error) {
+	if err := r.admitPgBuffercacheAggregate(n); err != nil {
 		return sqltype.Value{}, err
 	}
-	counts, err := c.capturePgBuffercacheAggregate(n)
+	counts, err := r.capturePgBuffercacheAggregate(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -85,15 +87,15 @@ type pgBuffercacheAggregateSource struct {
 	captured bool
 }
 
-func (c *Context) OpenPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (expr.SourceCursor, error) {
-	if err := c.admitPgBuffercacheAggregate(n); err != nil {
+func (r installedRuntime) OpenPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (expr.SourceCursor, error) {
+	if err := r.admitPgBuffercacheAggregate(n); err != nil {
 		return expr.SourceCursor{}, err
 	}
 	return expr.NewSourceCursor(
 		expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheAggregateSource{kind: n.Kind}, Advance: nextPgBuffercacheAggregate},
 	), nil
 }
-func (c *Context) AdvancePgBuffercacheAggregate(
+func (r installedRuntime) AdvancePgBuffercacheAggregate(
 	n plan.InstalledPgBuffercacheAggregateExpr,
 	ctx context.Context,
 	cursor *expr.SourceCursor,
@@ -107,7 +109,7 @@ func (c *Context) AdvancePgBuffercacheAggregate(
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: invalid pg_buffercache aggregate source state")
 	}
 	if !state.captured {
-		counts, err := c.capturePgBuffercacheAggregate(n)
+		counts, err := r.capturePgBuffercacheAggregate(n)
 		if err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err

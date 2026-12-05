@@ -68,7 +68,8 @@ func preflightXML2(c *Context, original expr.Composite, call plan.InstalledXML2E
 
 // EvalXML2 invokes the actual selected structural SQL body or its authenticated
 // expanded route. Both retain the original outer source and genuine inner call.
-func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err error) {
+func (r installedRuntime) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err error) {
+	c := r.c
 	if err = EvaluationContext(c); err != nil {
 		return value, err
 	}

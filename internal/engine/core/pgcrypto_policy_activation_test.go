@@ -242,7 +242,7 @@ func TestPgcryptoPolicyClosedEvaluation(t *testing.T) {
 	closed.ClosedEvaluation = &exec.EvaluationCapture{}
 	requireClosed := func() {
 		t.Helper()
-		if err := closed.InitializePgcrypto(call.Procedure, call.Ref); err == nil || err.Error() != "stuntgres: pgcrypto initialization is unavailable in closed evaluation" {
+		if err := closed.Installed().InitializePgcrypto(call.Procedure, call.Ref); err == nil || err.Error() != "stuntgres: pgcrypto initialization is unavailable in closed evaluation" {
 			t.Fatal("closed initializer borrowed lexical authority", err)
 		}
 		if err := closed.CheckPgcryptoBuiltinCrypto(); err == nil || err.Error() != "stuntgres: pgcrypto policy is unavailable in closed evaluation" {
@@ -253,7 +253,7 @@ func TestPgcryptoPolicyClosedEvaluation(t *testing.T) {
 	if peer.Settings.PgcryptoInitialized() {
 		t.Fatal("closed evaluation initialized physical module")
 	}
-	if err := live.InitializePgcrypto(call.Procedure, call.Ref); err != nil {
+	if err := live.Installed().InitializePgcrypto(call.Procedure, call.Ref); err != nil {
 		t.Fatal(err)
 	}
 	if err := live.CheckPgcryptoBuiltinCrypto(); err != nil {

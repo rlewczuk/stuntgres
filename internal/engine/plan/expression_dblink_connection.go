@@ -31,7 +31,7 @@ func (n InstalledDblinkConnectionExpr) Rereference(operands expr.ReferenceOperan
 }
 
 func (n InstalledDblinkConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime")
 	}

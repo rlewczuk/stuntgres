@@ -10,8 +10,8 @@ import (
 )
 
 // InstalledRuntime is what extension nodes ask of the executor: per node, the Eval, Open and
-// Advance it cannot do from its kernel alone. One group per node, in node-name order. The
-// engine's evaluation context is its only implementation (through Runtime).
+// Advance it cannot do from its kernel alone. One group per node, in node-name order.
+// Runtime.Installed returns it; the engine's evaluation context is its only implementation.
 type InstalledRuntime interface {
 	OpenExtensionPaths(ExtensionPathsExpr) ([]sqltype.Value, error)
 

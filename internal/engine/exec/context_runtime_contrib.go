@@ -11,7 +11,8 @@ import (
 
 // OpenExtensionPaths lists every ordered version pair of the named extension
 // with its update path (NULL when no path exists).
-func (c *Context) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value, error) {
+func (r installedRuntime) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return nil, err
 	}
@@ -45,7 +46,8 @@ func (c *Context) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value
 	return host.OpenExtensionPaths(c, n, name)
 }
 
-func (c *Context) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
 	}

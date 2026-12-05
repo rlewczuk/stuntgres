@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalPgsurgery(n plan.InstalledPgsurgeryExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgsurgery(n plan.InstalledPgsurgeryExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

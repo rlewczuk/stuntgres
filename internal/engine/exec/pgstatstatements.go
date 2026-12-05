@@ -29,7 +29,8 @@ func (c *Context) PgStatStatements(show, info bool, result *sqltype.Descriptor) 
 	}
 	return runtime.PgStatStatements(show, info, result)
 }
-func (c *Context) OpenPgStatStatements(n plan.InstalledPgStatStatementsExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenPgStatStatements(n plan.InstalledPgStatStatementsExpr) (expr.SourceCursor, error) {
+	c := r.c
 	runtime, err := c.statementStatisticsRuntime()
 	if err != nil {
 		return expr.SourceCursor{}, err
@@ -39,7 +40,8 @@ func (c *Context) OpenPgStatStatements(n plan.InstalledPgStatStatementsExpr) (ex
 	}
 	return n.PgStatStatements.OpenSource(c)
 }
-func (c *Context) EvalPgStatStatements(n plan.InstalledPgStatStatementsExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgStatStatements(n plan.InstalledPgStatStatementsExpr) (sqltype.Value, error) {
+	c := r.c
 	runtime, err := c.statementStatisticsRuntime()
 	if err != nil {
 		return sqltype.Value{}, err

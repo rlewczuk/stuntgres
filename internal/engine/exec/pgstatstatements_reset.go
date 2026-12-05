@@ -29,7 +29,8 @@ func (c *Context) PgStatStatementsReset(user, database uint32, query int64, minm
 	}
 	return runtime.PgStatStatementsReset(user, database, query, minmax, result)
 }
-func (c *Context) EvalPgStatStatementsReset(n plan.InstalledPgStatStatementsResetExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgStatStatementsReset(n plan.InstalledPgStatStatementsResetExpr) (sqltype.Value, error) {
+	c := r.c
 	runtime, err := c.statementStatisticsResetRuntime()
 	if err != nil {
 		return sqltype.Value{}, err

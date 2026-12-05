@@ -40,7 +40,7 @@ func (n InstalledDblinkGetPkeyExpr) Rebuild(info expr.Info, children []expr.Expr
 	return n, nil
 }
 func (n InstalledDblinkGetPkeyExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink_get_pkey runtime")
 	}
@@ -50,7 +50,7 @@ func (n InstalledDblinkGetPkeyExpr) AdvanceSource(ctx context.Context, evaluatio
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(evaluation)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing dblink source authority")

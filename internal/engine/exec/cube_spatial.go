@@ -9,7 +9,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalInstalledCubeSpatial(n plan.InstalledCubeSpatialExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalInstalledCubeSpatial(n plan.InstalledCubeSpatialExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

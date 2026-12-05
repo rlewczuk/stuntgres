@@ -155,7 +155,7 @@ func TestPageinspectHeapAttrsHelperIdentity(t *testing.T) {
 	call := bound.(plan.InstalledPageinspectExpr)
 	evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Catalog: auth.Catalog, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output}}
 	// NULL page returns zero rows only after genuine helper startup admission.
-	cursor, err := evaluation.OpenPageinspect(call)
+	cursor, err := evaluation.Installed().OpenPageinspect(call)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,14 +187,14 @@ func TestPageinspectHeapAttrsHelperIdentity(t *testing.T) {
 			changed.Catalog = auth.Catalog.WithState(state)
 			scope.RoutineAuth = changed
 			evaluation.Catalog = changed.Catalog
-			if _, err := evaluation.OpenPageinspect(call); err == nil {
+			if _, err := evaluation.Installed().OpenPageinspect(call); err == nil {
 				t.Fatal("NULL wrapper bypassed missing/forged helper identity", slot)
 			}
 		}
 	}
 	scope.RoutineAuth = auth
 	evaluation.Catalog = auth.Catalog
-	cursor, err = evaluation.OpenPageinspect(call)
+	cursor, err = evaluation.Installed().OpenPageinspect(call)
 	if err != nil {
 		t.Fatal("helper rejection contaminated original authority", err)
 	}

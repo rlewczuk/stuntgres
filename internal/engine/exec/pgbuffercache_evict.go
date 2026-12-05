@@ -14,7 +14,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) pgBuffercacheEvictionArguments(n plan.InstalledPgBuffercacheEvictionExpr) (sqltype.Value, bool, error) {
+func (r installedRuntime) pgBuffercacheEvictionArguments(n plan.InstalledPgBuffercacheEvictionExpr) (sqltype.Value, bool, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, false, err
 	}
@@ -47,14 +48,15 @@ func (c *Context) pgBuffercacheEvictionArguments(n plan.InstalledPgBuffercacheEv
 	value, err := n.Args[0].Eval(c)
 	return value, value.IsNull(), err
 }
-func (c *Context) EvalPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr) (sqltype.Value, error) {
-	value, null, err := c.pgBuffercacheEvictionArguments(n)
+func (r installedRuntime) EvalPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr) (sqltype.Value, error) {
+	value, null, err := r.pgBuffercacheEvictionArguments(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return c.evalPgBuffercacheEviction(n, value, null)
+	return r.evalPgBuffercacheEviction(n, value, null)
 }
-func (c *Context) evalPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, value sqltype.Value, null bool) (sqltype.Value, error) {
+func (r installedRuntime) evalPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, value sqltype.Value, null bool) (sqltype.Value, error) {
+	c := r.c
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
@@ -116,8 +118,8 @@ type pgBuffercacheEvictionSource struct {
 	null  bool
 }
 
-func (c *Context) OpenPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr) (expr.SourceCursor, error) {
-	value, null, err := c.pgBuffercacheEvictionArguments(n)
+func (r installedRuntime) OpenPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr) (expr.SourceCursor, error) {
+	value, null, err := r.pgBuffercacheEvictionArguments(n)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -125,7 +127,7 @@ func (c *Context) OpenPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 		expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheEvictionSource{value: value, null: null}, Advance: nextPgBuffercacheEviction},
 	), nil
 }
-func (c *Context) AdvancePgBuffercacheEviction(
+func (r installedRuntime) AdvancePgBuffercacheEviction(
 	n plan.InstalledPgBuffercacheEvictionExpr,
 	ctx context.Context,
 	cursor *expr.SourceCursor,
@@ -138,7 +140,7 @@ func (c *Context) AdvancePgBuffercacheEviction(
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: invalid pg_buffercache eviction source state")
 	}
-	value, err := c.evalPgBuffercacheEviction(n, state.value, state.null)
+	value, err := r.evalPgBuffercacheEviction(n, state.value, state.null)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err

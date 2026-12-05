@@ -26,14 +26,14 @@ func (n InstalledPgBuffercacheEvictionExpr) Rereference(operands expr.ReferenceO
 }
 
 func (n InstalledPgBuffercacheEvictionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_buffercache eviction runtime")
 	}
 	return runtime.EvalPgBuffercacheEviction(n)
 }
 func (n InstalledPgBuffercacheEvictionExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing pg_buffercache eviction source runtime")
 	}
@@ -47,7 +47,7 @@ func (n InstalledPgBuffercacheEvictionExpr) AdvanceSource(
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(evaluation)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pg_buffercache eviction source authority")

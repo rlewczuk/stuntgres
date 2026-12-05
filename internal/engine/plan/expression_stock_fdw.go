@@ -46,7 +46,7 @@ func (n StockFDWExpr) ValidateStoredProvider() error {
 	return nil
 }
 func (n StockFDWExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing stock FDW runtime")
 	}

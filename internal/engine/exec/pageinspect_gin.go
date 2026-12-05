@@ -5,8 +5,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) evalGinPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
-	input, err := c.pageinspectInput(n)
+func (r installedRuntime) evalGinPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
+	input, err := r.pageinspectInput(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

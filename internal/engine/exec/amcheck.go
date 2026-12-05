@@ -9,7 +9,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

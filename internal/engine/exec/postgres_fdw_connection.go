@@ -13,7 +13,8 @@ import (
 
 // Argument evaluation is shared by scalar and set calls. A strict NULL leaves
 // the typed invocation intact for admission but never enters a provider body.
-func (c *Context) postgresFDWConnectionArgument(n *plan.PostgresFDWConnectionExpr) (sqltype.Value, error) {
+func (r installedRuntime) postgresFDWConnectionArgument(n *plan.PostgresFDWConnectionExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -53,12 +54,13 @@ func (c *Context) postgresFDWConnectionArgument(n *plan.PostgresFDWConnectionExp
 	return value, nil
 }
 
-func (c *Context) EvalPostgresFDWConnection(n plan.PostgresFDWConnectionExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPostgresFDWConnection(n plan.PostgresFDWConnectionExpr) (sqltype.Value, error) {
+	c := r.c
 	if n.Operation == catalog.PostgresFDWList {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: postgres_fdw connection list requires source invocation")
 	}
 	bound := n.Info
-	value, err := c.postgresFDWConnectionArgument(&n)
+	value, err := r.postgresFDWConnectionArgument(&n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -90,12 +92,13 @@ func (c *Context) EvalPostgresFDWConnection(n plan.PostgresFDWConnectionExpr) (s
 	return sqltype.Boolean(n.Usage.Type, closed), nil
 }
 
-func (c *Context) OpenPostgresFDWConnections(n plan.PostgresFDWConnectionExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenPostgresFDWConnections(n plan.PostgresFDWConnectionExpr) (expr.SourceCursor, error) {
+	c := r.c
 	if n.Operation != catalog.PostgresFDWList {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid postgres_fdw connection list operation")
 	}
 	bound := n.Info
-	value, err := c.postgresFDWConnectionArgument(&n)
+	value, err := r.postgresFDWConnectionArgument(&n)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

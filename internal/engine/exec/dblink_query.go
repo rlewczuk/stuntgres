@@ -11,7 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) OpenDblinkQuery(n plan.InstalledDblinkQueryExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenDblinkQuery(n plan.InstalledDblinkQueryExpr) (expr.SourceCursor, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
 	}

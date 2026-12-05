@@ -10,10 +10,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) evalGistPageinspect(n plan.InstalledPageinspectExpr) (_ sqltype.Value, err error) {
+func (r installedRuntime) evalGistPageinspect(n plan.InstalledPageinspectExpr) (_ sqltype.Value, err error) {
 	var input pageinspectValues
 	var stats FunctionStats
-	err = c.preparePageinspectInput(n, &input, &stats)
+	err = r.preparePageinspectInput(n, &input, &stats)
 	defer input.token.Leave()
 	if stats != nil {
 		defer func() { stats.End(err == nil) }()
@@ -62,10 +62,11 @@ func (c *Context) evalGistPageinspect(n plan.InstalledPageinspectExpr) (_ sqltyp
 	return sqltype.OwnedCompositeValue(d, fields)
 }
 
-func (c *Context) openGistPageinspect(n plan.InstalledPageinspectExpr) (_ expr.SourceCursor, err error) {
+func (r installedRuntime) openGistPageinspect(n plan.InstalledPageinspectExpr) (_ expr.SourceCursor, err error) {
+	c := r.c
 	var input pageinspectValues
 	var stats FunctionStats
-	err = c.preparePageinspectInput(n, &input, &stats)
+	err = r.preparePageinspectInput(n, &input, &stats)
 	defer input.token.Leave()
 	if stats != nil {
 		defer func() { stats.End(err == nil) }()

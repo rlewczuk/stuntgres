@@ -8,7 +8,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) AdvanceDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (r installedRuntime) AdvanceDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+	c := r.c
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || (cursor.State == nil && cursor.Position >= 0) {
 		return cursor.Next(ctx)
 	}

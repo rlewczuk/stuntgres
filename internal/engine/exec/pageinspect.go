@@ -20,7 +20,8 @@ type pageinspectValues struct {
 	token      sqltype.RoutineBodyToken
 }
 
-func (c *Context) pageinspectArguments(n plan.InstalledPageinspectExpr) (input pageinspectValues, err error) {
+func (r installedRuntime) pageinspectArguments(n plan.InstalledPageinspectExpr) (input pageinspectValues, err error) {
+	c := r.c
 	if err = EvaluationContext(c); err != nil {
 		return input, err
 	}
@@ -55,8 +56,8 @@ func (c *Context) pageinspectArguments(n plan.InstalledPageinspectExpr) (input p
 	return input, nil
 }
 
-func (c *Context) pageinspectInput(n plan.InstalledPageinspectExpr) (input pageinspectValues, err error) {
-	err = c.preparePageinspectInput(n, &input, nil)
+func (r installedRuntime) pageinspectInput(n plan.InstalledPageinspectExpr) (input pageinspectValues, err error) {
+	err = r.preparePageinspectInput(n, &input, nil)
 	if err != nil {
 		input.token.Leave()
 		input.token = sqltype.RoutineBodyToken{}
@@ -64,19 +65,20 @@ func (c *Context) pageinspectInput(n plan.InstalledPageinspectExpr) (input pagei
 	return input, err
 }
 
-func (c *Context) preparePageinspectInput(n plan.InstalledPageinspectExpr, input *pageinspectValues, stats *FunctionStats) (err error) {
-	*input, err = c.pageinspectArguments(n)
+func (r installedRuntime) preparePageinspectInput(n plan.InstalledPageinspectExpr, input *pageinspectValues, stats *FunctionStats) (err error) {
+	*input, err = r.pageinspectArguments(n)
 	if err != nil || input.null && n.Procedure.Strict {
 		return err
 	}
-	input.token, err = c.enterPageinspect(n, input.null)
+	input.token, err = r.enterPageinspect(n, input.null)
 	if err != nil {
 		return err
 	}
-	return c.finishPageinspectInput(n, input, stats)
+	return r.finishPageinspectInput(n, input, stats)
 }
 
-func (c *Context) finishPageinspectInput(n plan.InstalledPageinspectExpr, input *pageinspectValues, stats *FunctionStats) (err error) {
+func (r installedRuntime) finishPageinspectInput(n plan.InstalledPageinspectExpr, input *pageinspectValues, stats *FunctionStats) (err error) {
+	c := r.c
 	values := &input.values
 	auth, dependencies, err := RoutineAdmissionAuthority(c)
 	if err != nil {
@@ -122,7 +124,8 @@ func (c *Context) finishPageinspectInput(n plan.InstalledPageinspectExpr, input 
 	input.raw, err = values[0].Binary()
 	return err
 }
-func (c *Context) enterPageinspect(n plan.InstalledPageinspectExpr, null bool) (sqltype.RoutineBodyToken, error) {
+func (r installedRuntime) enterPageinspect(n plan.InstalledPageinspectExpr, null bool) (sqltype.RoutineBodyToken, error) {
+	c := r.c
 	facts := expr.RoutineBodyInputs{Count: len(n.Args), HasNull: null, Occurrence: n.Occurrence, Source: n.Source}
 	if len(n.Args) > 0 {
 		facts.First = n.Args[0].ResultUsage().Type
@@ -132,31 +135,31 @@ func (c *Context) enterPageinspect(n plan.InstalledPageinspectExpr, null bool) (
 	}
 	return c.FunctionEnterRoutine(n.RoutineReference, n.RoutineRecipeReference, facts)
 }
-func (c *Context) EvalPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
 	if n.Member == "tuple_data_split" {
-		return c.evalHeapTupleSplit(n)
+		return r.evalHeapTupleSplit(n)
 	}
 	if n.Member == "hash_page_type" || n.Member == "hash_page_stats" || n.Member == "hash_metapage_info" {
-		return c.evalHashPageinspect(n)
+		return r.evalHashPageinspect(n)
 	}
 	if n.Member == "heap_tuple_infomask_flags" {
-		return c.evalHeapFlagsPageinspect(n)
+		return r.evalHeapFlagsPageinspect(n)
 	}
 	if n.Member == "gist_page_opaque_info" {
-		return c.evalGistPageinspect(n)
+		return r.evalGistPageinspect(n)
 	}
 	if n.Member == "heap_page_items" || n.Member == "heap_page_item_attrs" ||
 		n.Member == "gist_page_items_bytea" || n.Member == "gist_page_items" {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: pageinspect set requires source invocation")
 	}
 	if n.Member == "page_header" || n.Member == "page_checksum" {
-		return c.evalHeaderPageinspect(n)
+		return r.evalHeaderPageinspect(n)
 	}
 	if n.Member == "gin_metapage_info" || n.Member == "gin_page_opaque_info" {
-		return c.evalGinPageinspect(n)
+		return r.evalGinPageinspect(n)
 	}
 	if n.Member == "fsm_page_contents" {
-		input, err := c.pageinspectInput(n)
+		input, err := r.pageinspectInput(n)
 		defer input.token.Leave()
 		if err != nil {
 			return sqltype.Value{}, err
@@ -174,7 +177,7 @@ func (c *Context) EvalPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Valu
 		}
 		return sqltype.String(d, contents), nil
 	}
-	input, err := c.pageinspectInput(n)
+	input, err := r.pageinspectInput(n)
 	defer input.token.Leave()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -211,32 +214,33 @@ func (c *Context) EvalPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Valu
 	}
 	return sqltype.OwnedCompositeValue(d, fields)
 }
-func (c *Context) OpenPageinspect(n plan.InstalledPageinspectExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenPageinspect(n plan.InstalledPageinspectExpr) (expr.SourceCursor, error) {
+	c := r.c
 	if pageinspectVPC(n.Member) {
-		return c.openPageinspectVPC(n)
+		return r.openPageinspectVPC(n)
 	}
 	if n.Member == "gist_page_items_bytea" || n.Member == "gist_page_items" {
-		return c.openGistPageinspect(n)
+		return r.openGistPageinspect(n)
 	}
 	if n.Member == "heap_page_item_attrs" {
-		return c.openHeapAttrs(n)
+		return r.openHeapAttrs(n)
 	}
 	if n.Member == "tuple_data_split" {
-		value, err := c.evalHeapTupleSplit(n)
+		value, err := r.evalHeapTupleSplit(n)
 		if err != nil {
 			return expr.SourceCursor{}, err
 		}
 		return expr.ScalarSource(value), nil
 	}
 	if n.Member == "hash_page_type" || n.Member == "hash_page_stats" || n.Member == "hash_metapage_info" {
-		v, err := c.EvalPageinspect(n)
+		v, err := r.EvalPageinspect(n)
 		if err != nil {
 			return expr.SourceCursor{}, err
 		}
 		return expr.ScalarSource(v), nil
 	}
 	if n.Member == "heap_tuple_infomask_flags" {
-		v, err := c.EvalPageinspect(n)
+		v, err := r.EvalPageinspect(n)
 		if err != nil {
 			return expr.SourceCursor{}, err
 		}
@@ -250,13 +254,13 @@ func (c *Context) OpenPageinspect(n plan.InstalledPageinspectExpr) (expr.SourceC
 		n.Member == "gist_page_opaque_info" ||
 		n.Member == "page_header" ||
 		n.Member == "page_checksum" {
-		v, err := c.EvalPageinspect(n)
+		v, err := r.EvalPageinspect(n)
 		if err != nil {
 			return expr.SourceCursor{}, err
 		}
 		return expr.ScalarSource(v), nil
 	}
-	input, err := c.pageinspectInput(n)
+	input, err := r.pageinspectInput(n)
 	defer input.token.Leave()
 	if err != nil {
 		return expr.SourceCursor{}, err

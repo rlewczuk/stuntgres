@@ -11,8 +11,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) evalHeapTupleSplit(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
-	input, err := c.pageinspectInput(n)
+func (r installedRuntime) evalHeapTupleSplit(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
+	c := r.c
+	input, err := r.pageinspectInput(n)
 	defer input.token.Leave()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -65,10 +66,10 @@ func (c *Context) evalHeapTupleSplit(n plan.InstalledPageinspectExpr) (sqltype.V
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return c.splitHeapLayout(n, layout, raw, detoast, columns, n.Usage.Type)
+	return r.splitHeapLayout(n, layout, raw, detoast, columns, n.Usage.Type)
 }
 
-func (c *Context) splitHeapLayout(
+func (r installedRuntime) splitHeapLayout(
 	n plan.InstalledPageinspectExpr,
 	layout sqltype.HeapTupleLayout,
 	raw string,
@@ -76,6 +77,7 @@ func (c *Context) splitHeapLayout(
 	columns []sqltype.HeapStoredColumn,
 	array *sqltype.Descriptor,
 ) (sqltype.Value, error) {
+	c := r.c
 	value, err := layout.Split(c.Context, raw, detoast, columns, array)
 	var reference *sqltype.HeapToastReference
 	if errors.As(err, &reference) {
@@ -88,8 +90,9 @@ func (c *Context) splitHeapLayout(
 	return value, err
 }
 
-func (c *Context) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor expr.SourceCursor, err error) {
-	input, err := c.pageinspectArguments(n)
+func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor expr.SourceCursor, err error) {
+	c := r.c
+	input, err := r.pageinspectArguments(n)
 	if err != nil {
 		return cursor, err
 	}
@@ -103,7 +106,7 @@ func (c *Context) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor expr.So
 	if n.Procedure.Strict && input.null {
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
-	outer, err := c.enterPageinspect(n, input.null)
+	outer, err := r.enterPageinspect(n, input.null)
 	if err != nil {
 		return cursor, err
 	}
@@ -113,7 +116,7 @@ func (c *Context) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor expr.So
 			err = nativeDeclarationStatementContext(c, n.Procedure, err)
 		}
 	}()
-	body, err := c.heapAttrsBody(n, input.null)
+	body, err := r.heapAttrsBody(n, input.null)
 	if err != nil {
 		return cursor, err
 	}
@@ -226,7 +229,7 @@ func (c *Context) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor expr.So
 				columns, decodeErr = host.Contrib().PageinspectHeap(splitCall, oid)
 			}
 			if decodeErr == nil {
-				fields[13], decodeErr = body.splitHeapLayout(splitCall, layout, item.Data, detoast, columns, d.CompositeMember(13).Usage.Type)
+				fields[13], decodeErr = installedRuntime{&body.Context}.splitHeapLayout(splitCall, layout, item.Data, detoast, columns, d.CompositeMember(13).Usage.Type)
 			}
 			failure = decodeErr
 		}
@@ -352,7 +355,8 @@ func (b *heapAttrsNativeBody) splitFormal(index int) *sqltype.Descriptor {
 	return typ
 }
 
-func (c *Context) heapAttrsBody(n plan.InstalledPageinspectExpr, hasNull bool) (body heapAttrsNativeBody, err error) {
+func (r installedRuntime) heapAttrsBody(n plan.InstalledPageinspectExpr, hasNull bool) (body heapAttrsNativeBody, err error) {
+	c := r.c
 	body.Context, err = BeginNativeBody(c, n.Procedure, n.Info)
 	if err != nil {
 		return body, err

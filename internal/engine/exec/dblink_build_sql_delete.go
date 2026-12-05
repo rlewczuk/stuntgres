@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalDblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalDblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

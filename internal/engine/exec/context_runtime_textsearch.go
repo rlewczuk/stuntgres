@@ -10,7 +10,8 @@ import (
 )
 
 // EvalInstalledText checks the captured provider, then runs the kernel.
-func (c *Context) EvalInstalledText(n plan.InstalledTextExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalInstalledText(n plan.InstalledTextExpr) (sqltype.Value, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

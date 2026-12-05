@@ -31,8 +31,10 @@ resolves it through `LiveHost` and returns nil when detached. Host-backed functi
 nodes, including contrib function nodes, assert that value to their declared
 Runtime and report their own detached error. Installed plan wrappers assert
 their declared validation interfaces on the function host before opening their
-function kernels. Executor-owned runtimes, including Sequence and contrib
-evaluators, retain executor forwarding. `Context.FunctionPrologue` performs statement-entry work separately;
+function kernels. Executor-owned runtimes, including Sequence, retain executor
+forwarding. The installed extension evaluators are methods of `installedRuntime`
+(a one-pointer view of `Context`), which `Context.Installed` returns as
+`plan.InstalledRuntime`; they are not methods of `Context`. `Context.FunctionPrologue` performs statement-entry work separately;
 host lookup does not run it. `NestedSQL` lends the caller's
 admitted statement and balanced lexical scope to SQL-executing functions.
 

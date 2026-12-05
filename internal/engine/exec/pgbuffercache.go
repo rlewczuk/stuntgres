@@ -15,7 +15,8 @@ import (
 var pgBuffercachePageTypes = [...]sqltype.ID{sqltype.Int4, sqltype.Oid, sqltype.Oid, sqltype.Oid, sqltype.Int2, sqltype.Int8, sqltype.Bool, sqltype.Int2, sqltype.Int4}
 var pgBuffercacheNUMATypes = [...]sqltype.ID{sqltype.Int4, sqltype.Int8, sqltype.Int4}
 
-func (c *Context) OpenPgBuffercache(n plan.InstalledPgBuffercacheExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenPgBuffercache(n plan.InstalledPgBuffercacheExpr) (expr.SourceCursor, error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -47,7 +48,8 @@ func unopenedPgBuffercache(context.Context, *expr.SourceCursor) (sqltype.Value, 
 	return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pg_buffercache first-call authority")
 }
 
-func (c *Context) AdvancePgBuffercache(n plan.InstalledPgBuffercacheExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (r installedRuntime) AdvancePgBuffercache(n plan.InstalledPgBuffercacheExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+	c := r.c
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
 		return cursor.Next(ctx)
 	}
@@ -58,7 +60,7 @@ func (c *Context) AdvancePgBuffercache(n plan.InstalledPgBuffercacheExpr, ctx co
 	}
 	defer body.Leave()
 	if cursor.Position < 0 {
-		first, err := c.pgBuffercacheRows(n)
+		first, err := r.pgBuffercacheRows(n)
 		if err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err
@@ -68,7 +70,8 @@ func (c *Context) AdvancePgBuffercache(n plan.InstalledPgBuffercacheExpr, ctx co
 	return cursor.Next(ctx)
 }
 
-func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.SourceCursor, error) {
+	c := r.c
 	view := preparation.DomainCatalog(c)
 	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {

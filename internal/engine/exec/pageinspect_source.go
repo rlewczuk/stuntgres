@@ -31,8 +31,8 @@ func pageinspectVPC(member string) bool {
 	}
 	return false
 }
-func (c *Context) openPageinspectVPC(n plan.InstalledPageinspectExpr) (expr.SourceCursor, error) {
-	input, err := c.pageinspectArguments(n)
+func (r installedRuntime) openPageinspectVPC(n plan.InstalledPageinspectExpr) (expr.SourceCursor, error) {
+	input, err := r.pageinspectArguments(n)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -43,7 +43,8 @@ func (c *Context) openPageinspectVPC(n plan.InstalledPageinspectExpr) (expr.Sour
 		expr.SourceCursor{Type: n.Usage.Type, State: &pageinspectSource{input: input, member: n.Member}, Advance: nextPageinspectSource},
 	), nil
 }
-func (c *Context) AdvancePageinspect(n plan.InstalledPageinspectExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (r installedRuntime) AdvancePageinspect(n plan.InstalledPageinspectExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+	c := r.c
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil || !pageinspectVPC(n.Member) {
 		return cursor.Next(ctx)
 	}
@@ -52,14 +53,14 @@ func (c *Context) AdvancePageinspect(n plan.InstalledPageinspectExpr, ctx contex
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: invalid pageinspect value-per-call state")
 	}
-	body, err := c.enterPageinspect(n, state.input.null)
+	body, err := r.enterPageinspect(n, state.input.null)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err
 	}
 	defer body.Leave()
 	if !state.initialized {
-		if err = c.finishPageinspectInput(n, &state.input, nil); err != nil {
+		if err = r.finishPageinspectInput(n, &state.input, nil); err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err
 		}

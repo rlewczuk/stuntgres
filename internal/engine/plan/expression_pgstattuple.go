@@ -24,7 +24,7 @@ func (n InstalledPgstattupleExpr) Rereference(operands expr.ReferenceOperands, r
 }
 
 func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pgstattuple runtime")
 	}

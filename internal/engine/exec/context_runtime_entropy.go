@@ -21,7 +21,8 @@ func (c *Context) FunctionPgcryptoEntropy(bytes []byte) error {
 
 func (c *Context) FunctionPgcryptoFIPSMode() bool { return fips140.Enabled() }
 
-func (c *Context) InitializePgcrypto(procedure *catalog.Procedure, ref ids.ObjectRef) error {
+func (r installedRuntime) InitializePgcrypto(procedure *catalog.Procedure, ref ids.ObjectRef) error {
+	c := r.c
 	if c != nil && c.ClosedEvaluation != nil {
 		return fmt.Errorf("stuntgres: pgcrypto initialization is unavailable in closed evaluation")
 	}

@@ -36,7 +36,7 @@ func (n InstalledXML2Expr) Eval(c expr.Context) (sqltype.Value, error) {
 	if !ok || member.Kernel < 0 {
 		return n.XML2.Eval(c)
 	}
-	runtime, ok := c.(InstalledRuntime)
+	runtime, ok := installedRuntimeOf(c)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed xml2 runtime")
 	}

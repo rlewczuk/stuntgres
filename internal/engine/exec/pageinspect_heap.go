@@ -5,8 +5,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) evalHeapFlagsPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
-	input, err := c.pageinspectInput(n)
+func (r installedRuntime) evalHeapFlagsPageinspect(n plan.InstalledPageinspectExpr) (sqltype.Value, error) {
+	input, err := r.pageinspectInput(n)
 	defer input.token.Leave()
 	if err != nil {
 		return sqltype.Value{}, err

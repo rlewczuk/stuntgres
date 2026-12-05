@@ -9,7 +9,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (c *Context) EvalInstalledBtreeGiST(n plan.InstalledBtreeGiSTExpr) (result sqltype.Value, err error) {
+func (r installedRuntime) EvalInstalledBtreeGiST(n plan.InstalledBtreeGiSTExpr) (result sqltype.Value, err error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}

@@ -20,7 +20,8 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (c *Context) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values [2]sqltype.Value, err error) {
+func (r installedRuntime) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values [2]sqltype.Value, err error) {
+	c := r.c
 	if err := EvaluationContext(c); err != nil {
 		return values, err
 	}
@@ -55,11 +56,12 @@ func (c *Context) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values 
 	return values, nil
 }
 
-func (c *Context) EvalPgFreespace(n plan.InstalledPgFreespaceExpr) (sqltype.Value, error) {
+func (r installedRuntime) EvalPgFreespace(n plan.InstalledPgFreespaceExpr) (sqltype.Value, error) {
+	c := r.c
 	if n.Kind.Set() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: pg_freespace set requires source invocation")
 	}
-	values, err := c.pgFreespaceArguments(n)
+	values, err := r.pgFreespaceArguments(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -71,12 +73,13 @@ func (c *Context) EvalPgFreespace(n plan.InstalledPgFreespaceExpr) (sqltype.Valu
 		return sqltype.Value{}, err
 	}
 	defer token.Leave()
-	return c.pgFreespaceBlock(n, values[0], values[1], n.Usage.Type)
+	return r.pgFreespaceBlock(n, values[0], values[1], n.Usage.Type)
 }
 
 // pgFreespaceBlock is the actual C2 kernel, shared by explicit calls and the
 // entered SQL wrapper's selected per-row child. Its caller owns the body token.
-func (c *Context) pgFreespaceBlock(n plan.InstalledPgFreespaceExpr, relation, number sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (r installedRuntime) pgFreespaceBlock(n plan.InstalledPgFreespaceExpr, relation, number sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	c := r.c
 	oid, err := relation.ClassOID()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -127,15 +130,15 @@ type pgFreespaceSource struct {
 	operands [2]expr.Expr
 }
 
-func (c *Context) OpenPgFreespace(n plan.InstalledPgFreespaceExpr) (expr.SourceCursor, error) {
+func (r installedRuntime) OpenPgFreespace(n plan.InstalledPgFreespaceExpr) (expr.SourceCursor, error) {
 	if !n.Kind.Set() {
-		value, err := c.EvalPgFreespace(n)
+		value, err := r.EvalPgFreespace(n)
 		if err != nil {
 			return expr.SourceCursor{}, err
 		}
 		return expr.ScalarSource(value), nil
 	}
-	values, err := c.pgFreespaceArguments(n)
+	values, err := r.pgFreespaceArguments(n)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -170,7 +173,8 @@ func freespaceCall(c *Context, outer *catalog.Procedure, source expr.Info, name,
 
 // Called only within the authentic entered size wrapper after its selected
 // two-argument body descriptor has been validated by that same child evaluator.
-func (c *Context) pgFreespaceExtent(n plan.InstalledPgFreespaceExpr, relation sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (r installedRuntime) pgFreespaceExtent(n plan.InstalledPgFreespaceExpr, relation sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	c := r.c
 	auth, _, err := RoutineInvocationAuthority(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -202,7 +206,8 @@ func (c *Context) pgFreespaceExtent(n plan.InstalledPgFreespaceExpr, relation sq
 	return sqltype.Integer(result, layout.Blocks*8192)
 }
 
-func (c *Context) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation sqltype.Value) (int64, bool, error) {
+func (r installedRuntime) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation sqltype.Value) (int64, bool, error) {
+	c := r.c
 	size, info, err := freespaceCall(c, n.Procedure, n.Info, "pg_relation_size", "2205")
 	if err != nil {
 		return 0, false, err
@@ -228,7 +233,7 @@ func (c *Context) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation 
 					// snapshot-visible freespace layout, not the unrelated
 					// global logical allocation counter. The real selected
 					// INTERNAL child remains fmgrtab-exempt.
-					bytes, failure = child.pgFreespaceExtent(n, relation, n.Usage.Type.CompositeMember(0).Usage.Type)
+					bytes, failure = installedRuntime{&child}.pgFreespaceExtent(n, relation, n.Usage.Type.CompositeMember(0).Usage.Type)
 				}
 			}
 			if failure != nil {
@@ -301,11 +306,12 @@ func (c *Context) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation 
 	return end, false, err
 }
 
-func (c *Context) AdvancePgFreespace(
+func (r installedRuntime) AdvancePgFreespace(
 	n plan.InstalledPgFreespaceExpr,
 	ctx context.Context,
 	cursor *expr.SourceCursor,
 ) (value sqltype.Value, present bool, err error) {
+	c := r.c
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || !n.Kind.Set() || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
@@ -343,7 +349,7 @@ func (c *Context) AdvancePgFreespace(
 		return value, false, err
 	}
 	if !state.initialized {
-		cursor.Stop, state.empty, err = body.freespaceSeriesStop(n, state.relation)
+		cursor.Stop, state.empty, err = installedRuntime{&body}.freespaceSeriesStop(n, state.relation)
 		if err != nil {
 			return value, false, err
 		}
@@ -402,7 +408,7 @@ func (c *Context) AdvancePgFreespace(
 	state.formals[1].Value = block
 	call.Args = state.operands[:]
 	call.Slots = [2]uint8{0, 1}
-	avail, err := body.pgFreespaceBlock(call, state.relation, block, cursor.Type.CompositeMember(1).Usage.Type)
+	avail, err := installedRuntime{&body}.pgFreespaceBlock(call, state.relation, block, cursor.Type.CompositeMember(1).Usage.Type)
 	scalarToken.Leave()
 	if err != nil {
 		return value, false, err
