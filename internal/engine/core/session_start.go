@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/sqltype"
 )
@@ -86,27 +87,157 @@ func (e *Engine) startSessionCleanup(
 	if start.ID == 0 && !private {
 		return nil, errors.New("stuntgres: zero session identity")
 	}
+	startRoles, captured, err := e.sessionStartRoles(admission, authenticated)
+	if err != nil {
+		return nil, err
+	}
+	allocation := e.newSessionAllocation(start, authenticated, admission, cleanup, private)
+	s, payload := &allocation.session, &allocation.payload
+	op := s.Operation(ctx, true)
+	// Publish every initializing owner before running any host default callback.
+	// Mu -> Admission.Mu; no session lock or callback is nested under Admission.Mu.
+	e.Mu.Lock()
+	err = e.claimSessionStartLocked(s, admission, cleanup, private)
+	e.Mu.Unlock()
+	if err != nil {
+		op.Done()
+		return nil, err
+	}
+	owned = false
+	if admission != nil {
+		s.DatabaseName = admission.name
+	} else {
+		e.Mu.Lock()
+		s.DatabaseName = e.DatabaseName
+		e.Mu.Unlock()
+	}
+	var admissionErr error
+	if !private {
+		_, admissionErr = op.Attach(session.AdvisorySession, &s.Advisory)
+		if admissionErr != nil {
+			e.EndLockOwner(s.Advisory.Ticket)
+			s.Advisory.Ticket = nil
+		}
+	}
+	auth := &session.AuthorizationState{
+		Session:  s,
+		State:    authorization.RoleState{Authenticated: authenticated, SessionUser: authenticated, CurrentUser: authenticated},
+		Revision: 1,
+	}
+	_, authErr := op.Attach(session.Authorization, auth)
+	if authErr == nil {
+		s.Authorization = auth
+	}
+	owner, err := e.attachSessionSettings(op, s, start.Defaults, captured)
+	if err == nil {
+		err = errors.Join(authErr, admissionErr)
+	}
+	if err == nil && e.Sepgsql != nil {
+		err = e.attachSessionSepgsql(op, s, start.SepgsqlContext)
+	}
+	var resetRole authorization.PrincipalRef
+	var resetRoleText string
+	if err == nil {
+		op.SnapshotNoticeThreshold()
+		resetRole, resetRoleText, err = initialRole(op, authenticated, start.Defaults, startRoles, captured["role"])
+	}
+	if err == nil {
+		err = e.attachSessionRegistries(op, allocation, private)
+	}
+	e.Mu.Lock()
+	if e.sessionStartRetiredLocked(cleanup) {
+		err = errDatabaseRetired
+	}
+	var roleDescriptor authorization.RoleDescriptor
+	if err == nil {
+		roleDescriptor, err = e.revalidateSessionStartLocked(op, owner, authenticated, resetRole, private)
+	}
+	s.Mu.Lock()
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil && s.State != session.Initializing {
+		err = errors.New("stuntgres: session initialization ended")
+	}
+	if s.Timeouts.Fatal != nil {
+		fatal := *s.Timeouts.Fatal
+		err = &fatal
+	}
+	if err == nil {
+		e.sess.mu.Lock()
+		err = e.admitLiveSessionLocked(ctx, s, roleDescriptor, authenticated, private)
+		if err == nil {
+			if resetRole != (authorization.PrincipalRef{}) {
+				auth.State.CurrentUser, auth.State.ResetRole = resetRole, resetRole
+				auth.State.ActiveRole = true
+				auth.State.RoleText, auth.State.ResetRoleText = resetRoleText, resetRoleText
+			}
+			s.State = session.Live
+			// Lifecycle ownership includes private pointer-token sessions.
+			// Public admission, role occupancy and activity remain separate.
+			e.sess.byToken[s.SessionToken] = s
+			delete(e.sess.privateStarts, s)
+			if !private {
+				e.beginSessionActivityLocked(s, payload, owner, authenticated)
+			}
+		}
+		e.sess.mu.Unlock()
+	}
+	s.Mu.Unlock()
+	e.Mu.Unlock()
+	if err != nil {
+		s.RequestEnd(session.InitFailure)
+	}
+	op.Done()
+	if err != nil {
+		return nil, errors.Join(err, s.WaitEnd(context.Background()))
+	}
+	if start.NoticeHandler != nil {
+		for _, notice := range op.DetachNotices() {
+			start.NoticeHandler(notice)
+		}
+	}
+	return s, nil
+}
+
+// sessionStartRoles reads the role graph a starting session authenticates
+// against (the admission's, or the published one) and checks LOGIN.
+func (e *Engine) sessionStartRoles(
+	admission *DatabaseAdmission,
+	authenticated authorization.PrincipalRef,
+) (authorization.Read, map[string]session.CapturedDefault, error) {
 	var startRoles authorization.Read
 	var roleDescriptor authorization.RoleDescriptor
-	var authErr error
+	var err error
 	var captured map[string]session.CapturedDefault
 	if admission != nil {
 		startRoles = admission.roles
-		roleDescriptor, authErr = startRoles.Descriptor(authenticated)
+		roleDescriptor, err = startRoles.Descriptor(authenticated)
 		captured = admission.defaults()
 	} else {
 		e.Mu.Lock()
 		startRoles = e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current())
-		roleDescriptor, authErr = startRoles.Descriptor(authenticated)
+		roleDescriptor, err = startRoles.Descriptor(authenticated)
 		e.Mu.Unlock()
 	}
-	if authErr != nil {
-		return nil, authErr
+	if err != nil {
+		return startRoles, captured, err
 	}
 	if !roleDescriptor.Login {
-		return nil, role.LoginError(roleDescriptor.Name)
+		return startRoles, captured, role.LoginError(roleDescriptor.Name)
 	}
-	// One allocation holds the session, its root payload and the owner extension.
+	return startRoles, captured, nil
+}
+
+// newSessionAllocation builds an initializing session. One allocation holds
+// the session, its root payload and the owner extension.
+func (e *Engine) newSessionAllocation(
+	start session.SessionStart,
+	authenticated authorization.PrincipalRef,
+	admission *DatabaseAdmission,
+	cleanup *session.Session,
+	private bool,
+) *sessionAllocation {
 	allocation := &sessionAllocation{
 		session: session.Session{
 			Host:                 (*sessionHost)(e),
@@ -129,12 +260,20 @@ func (e *Engine) startSessionCleanup(
 	if private {
 		s.SessionToken = e.Catalog.Domain.PrivateSession(s)
 	}
-	op := s.Operation(ctx, true)
-	// Publish every initializing owner before running any host default callback.
-	// Mu -> Admission.Mu; no session lock or callback is nested under Admission.Mu.
-	e.Mu.Lock()
+	return allocation
+}
+
+// sessionStartRetiredLocked reports that the database retired, or that a drop
+// attempt owns it and cleanup is not that attempt's cleanup session.
+func (e *Engine) sessionStartRetiredLocked(cleanup *session.Session) bool {
+	return e.retired || e.dropAttempt != nil && !e.dropCleanupOwnerLocked(cleanup)
+}
+
+// claimSessionStartLocked makes s the owner of its database admission and
+// registers a private start, or reports why the database refuses it.
+func (e *Engine) claimSessionStartLocked(s *session.Session, admission *DatabaseAdmission, cleanup *session.Session, private bool) error {
 	var lifecycleErr error
-	if e.retired || e.dropAttempt != nil && !e.dropCleanupOwnerLocked(cleanup) {
+	if e.sessionStartRetiredLocked(cleanup) {
 		lifecycleErr = errDatabaseRetired
 	}
 	if admission != nil {
@@ -153,9 +292,7 @@ func (e *Engine) startSessionCleanup(
 		admission.cluster.Admission.Mu.Unlock()
 	}
 	if lifecycleErr != nil {
-		e.Mu.Unlock()
-		op.Done()
-		return nil, lifecycleErr
+		return lifecycleErr
 	}
 	if private {
 		e.sess.mu.Lock()
@@ -165,84 +302,69 @@ func (e *Engine) startSessionCleanup(
 		e.sess.privateStarts[s] = struct{}{}
 		e.sess.mu.Unlock()
 	}
-	e.Mu.Unlock()
-	owned = false
-	if admission != nil {
-		s.DatabaseName = admission.name
-	} else {
-		e.Mu.Lock()
-		s.DatabaseName = e.DatabaseName
-		e.Mu.Unlock()
-	}
-	var admissionErr error
-	if !private {
-		_, admissionErr = op.Attach(session.AdvisorySession, &s.Advisory)
-		if admissionErr != nil {
-			e.EndLockOwner(s.Advisory.Ticket)
-			s.Advisory.Ticket = nil
-		}
-	}
-	auth := &session.AuthorizationState{
-		Session:  s,
-		State:    authorization.RoleState{Authenticated: authenticated, SessionUser: authenticated, CurrentUser: authenticated},
-		Revision: 1,
-	}
-	_, authErr = op.Attach(session.Authorization, auth)
-	if authErr == nil {
-		s.Authorization = auth
-	}
+	return nil
+}
+
+// attachSessionSettings attaches the session's settings store and fills it
+// from the session defaults and the persisted role/database defaults.
+func (e *Engine) attachSessionSettings(
+	op *session.Operation,
+	s *session.Session,
+	defaults settings.SessionDefaultProvider,
+	captured map[string]session.CapturedDefault,
+) (*session.SettingsStore, error) {
 	owner := &session.SettingsStore{Session: s, Values: make(map[string]string)}
 	_, err := op.Attach(session.Settings, owner)
-	if err == nil {
-		s.Settings = owner
-		if start.Defaults == nil {
-			// Provider-less sessions share their registry's defaults.
-			if err = op.Context().Err(); err == nil {
-				owner.InitializeShared(e.Settings.SessionDefaults())
-			}
-		} else {
-			err = owner.Initialize(op.Context(), e.Settings.Definitions(), e.Settings.Order(), start.Defaults)
+	if err != nil {
+		return owner, err
+	}
+	s.Settings = owner
+	if defaults == nil {
+		// Provider-less sessions share their registry's defaults.
+		if err = op.Context().Err(); err == nil {
+			owner.InitializeShared(e.Settings.SessionDefaults())
 		}
-		if err == nil {
-			err = owner.CapturePersistedDefaults(op.Context(), e.Settings, captured)
-		}
-		if err == nil {
-			owner.Mu.Lock()
-			s.Mu.Lock()
-			s.PublishTimeoutSettingsLocked(owner, false, time.Now())
-			s.Mu.Unlock()
-			owner.Mu.Unlock()
-		}
+	} else {
+		err = owner.Initialize(op.Context(), e.Settings.Definitions(), e.Settings.Order(), defaults)
 	}
 	if err == nil {
-		err = errors.Join(authErr, admissionErr)
-	}
-	var resetRole authorization.PrincipalRef
-	if err == nil && e.Sepgsql != nil {
-		context := start.SepgsqlContext
-		if context == "" {
-			context = e.Sepgsql.Initial()
-		}
-		var subject *session.SepgsqlSubject
-		subject, err = session.NewSepgsqlSubject(s.SessionToken, e.Sepgsql, context)
-		if err == nil {
-			_, err = op.Attach(session.SepgsqlSecurity, subject)
-		}
-		if err == nil {
-			s.Sepgsql = subject
-		}
-	}
-	var resetRoleText string
-	if err == nil {
-		op.SnapshotNoticeThreshold()
-		resetRole, resetRoleText, err = initialRole(op, authenticated, start.Defaults, startRoles, captured["role"])
+		err = owner.CapturePersistedDefaults(op.Context(), e.Settings, captured)
 	}
 	if err == nil {
-		transactions := &session.TransactionOwner{Session: s, Extension: &allocation.owner}
-		_, err = op.Attach(session.Transaction, (*transactionSessionEnd)(transactions))
-		if err == nil {
-			s.Transactions = transactions
-		}
+		owner.Mu.Lock()
+		s.Mu.Lock()
+		s.PublishTimeoutSettingsLocked(owner, false, time.Now())
+		s.Mu.Unlock()
+		owner.Mu.Unlock()
+	}
+	return owner, err
+}
+
+// attachSessionSepgsql attaches the session's sepgsql subject.
+func (e *Engine) attachSessionSepgsql(op *session.Operation, s *session.Session, sepgsqlContext string) error {
+	context := sepgsqlContext
+	if context == "" {
+		context = e.Sepgsql.Initial()
+	}
+	subject, err := session.NewSepgsqlSubject(s.SessionToken, e.Sepgsql, context)
+	if err == nil {
+		_, err = op.Attach(session.SepgsqlSecurity, subject)
+	}
+	if err == nil {
+		s.Sepgsql = subject
+	}
+	return err
+}
+
+// attachSessionRegistries attaches the transaction owner, the notification
+// queue, a private session's advisory owner, and the cursor and prepared
+// statement registries.
+func (e *Engine) attachSessionRegistries(op *session.Operation, allocation *sessionAllocation, private bool) error {
+	s, payload := &allocation.session, &allocation.payload
+	transactions := &session.TransactionOwner{Session: s, Extension: &allocation.owner}
+	_, err := op.Attach(session.Transaction, (*transactionSessionEnd)(transactions))
+	if err == nil {
+		s.Transactions = transactions
 	}
 	if err == nil {
 		payload.notifications.Session = s
@@ -278,18 +400,24 @@ func (e *Engine) startSessionCleanup(
 			payload.PreparedSQL = prepared
 		}
 	}
-	e.Mu.Lock()
-	if e.retired || e.dropAttempt != nil && !e.dropCleanupOwnerLocked(cleanup) {
-		err = errDatabaseRetired
+	return err
+}
+
+// revalidateSessionStartLocked rechecks, against the published roles, what
+// the start read before its unlocked attach steps: LOGIN, the initial role,
+// the client encoding and sepgsql database access.
+func (e *Engine) revalidateSessionStartLocked(
+	op *session.Operation,
+	owner *session.SettingsStore,
+	authenticated, resetRole authorization.PrincipalRef,
+	private bool,
+) (authorization.RoleDescriptor, error) {
+	roleDescriptor, err := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()).Descriptor(authenticated)
+	if err == nil && !roleDescriptor.Login {
+		err = role.LoginError(roleDescriptor.Name)
 	}
-	if err == nil {
-		roleDescriptor, err = e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()).Descriptor(authenticated)
-		if err == nil && !roleDescriptor.Login {
-			err = role.LoginError(roleDescriptor.Name)
-		}
-		if err == nil && resetRole != (authorization.PrincipalRef{}) {
-			err = authorization.ValidateInitialRole(e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), authenticated, resetRole)
-		}
+	if err == nil && resetRole != (authorization.PrincipalRef{}) {
+		err = authorization.ValidateInitialRole(e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), authenticated, resetRole)
 	}
 	if err == nil {
 		owner.Mu.Lock()
@@ -310,89 +438,65 @@ func (e *Engine) startSessionCleanup(
 			err = authority.View.SepgsqlCheck(e.Catalog.DatabaseAddress(), sepgsql.Permission("db_database", "access"))
 		}
 	}
-	s.Mu.Lock()
-	if err == nil {
-		err = ctx.Err()
+	return roleDescriptor, err
+}
+
+// admitLiveSessionLocked checks that s may go live: a unique session identity,
+// the role's connection limit and the start's context. Session.Mu and
+// Engine.sess.mu are held.
+func (e *Engine) admitLiveSessionLocked(
+	ctx context.Context,
+	s *session.Session,
+	roleDescriptor authorization.RoleDescriptor,
+	authenticated authorization.PrincipalRef,
+	private bool,
+) error {
+	if e.sess.byToken == nil {
+		e.sess.byToken = make(map[ids.SessionToken]*session.Session)
 	}
-	if err == nil && s.State != session.Initializing {
-		err = errors.New("stuntgres: session initialization ended")
+	if e.sess.byToken[s.SessionToken] != nil {
+		return errors.New("stuntgres: duplicate session identity")
 	}
-	if s.Timeouts.Fatal != nil {
-		fatal := *s.Timeouts.Fatal
-		err = &fatal
+	if !private &&
+		!roleDescriptor.Superuser &&
+		roleDescriptor.ConnectionLimit >= 0 &&
+		e.Cluster.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
+		return role.ConnectionLimitError(roleDescriptor.Name)
 	}
-	if err == nil {
-		e.sess.mu.Lock()
-		if e.sess.byToken == nil {
-			e.sess.byToken = make(map[ids.SessionToken]*session.Session)
-		}
-		if e.sess.byToken[s.SessionToken] != nil {
-			err = errors.New("stuntgres: duplicate session identity")
-		}
-		if err == nil &&
-			!private &&
-			!roleDescriptor.Superuser &&
-			roleDescriptor.ConnectionLimit >= 0 &&
-			e.Cluster.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
-			err = role.ConnectionLimitError(roleDescriptor.Name)
-		}
-		if err == nil {
-			err = ctx.Err()
-		}
-		if err == nil {
-			if resetRole != (authorization.PrincipalRef{}) {
-				auth.State.CurrentUser, auth.State.ResetRole = resetRole, resetRole
-				auth.State.ActiveRole = true
-				auth.State.RoleText, auth.State.ResetRoleText = resetRoleText, resetRoleText
-			}
-			s.State = session.Live
-			// Lifecycle ownership includes private pointer-token sessions.
-			// Public admission, role occupancy and activity remain separate.
-			e.sess.byToken[s.SessionToken] = s
-			delete(e.sess.privateStarts, s)
-			if !private {
-				born := activityTime()
-				owner.Mu.Lock()
-				application := owner.Value("application_name")
-				owner.Mu.Unlock()
-				incarnation := e.activityProvider().RegisterActivity(s.SessionToken, statistics.Activity{
-					Database: e.Catalog.Owner.DatabaseAddress().ObjectID, DatabaseName: s.DatabaseName,
-					Principal: authenticated, Application: application,
-					BackendType: "client backend", BackendStart: born, State: "idle", StateChange: born,
-				})
-				e.Statistics.BeginBackend(s.SessionToken, incarnation)
-				if e.Cluster != nil {
-					for _, target := range e.Cluster.Targets {
-						if target != e {
-							target.Statistics.BeginBackend(s.SessionToken, incarnation)
-						}
-					}
-					if retained := e.Cluster.DefaultTarget; retained != e && e.Cluster.Targets[retained.DatabaseName] != retained {
-						retained.Statistics.BeginBackend(s.SessionToken, incarnation)
-					}
-				}
-				payload.statsPublic = true
-				payload.statsSession.Begin(time.Now())
-				addDatabaseStats(e, s, statistics.DatabaseFact{Sessions: 1})
+	return ctx.Err()
+}
+
+// beginSessionActivityLocked registers a live public session's activity row
+// and starts its backend statistics in every database of the cluster.
+func (e *Engine) beginSessionActivityLocked(
+	s *session.Session,
+	payload *sessionPayload,
+	owner *session.SettingsStore,
+	authenticated authorization.PrincipalRef,
+) {
+	born := activityTime()
+	owner.Mu.Lock()
+	application := owner.Value("application_name")
+	owner.Mu.Unlock()
+	incarnation := e.activityProvider().RegisterActivity(s.SessionToken, statistics.Activity{
+		Database: e.Catalog.Owner.DatabaseAddress().ObjectID, DatabaseName: s.DatabaseName,
+		Principal: authenticated, Application: application,
+		BackendType: "client backend", BackendStart: born, State: "idle", StateChange: born,
+	})
+	e.Statistics.BeginBackend(s.SessionToken, incarnation)
+	if e.Cluster != nil {
+		for _, target := range e.Cluster.Targets {
+			if target != e {
+				target.Statistics.BeginBackend(s.SessionToken, incarnation)
 			}
 		}
-		e.sess.mu.Unlock()
-	}
-	s.Mu.Unlock()
-	e.Mu.Unlock()
-	if err != nil {
-		s.RequestEnd(session.InitFailure)
-	}
-	op.Done()
-	if err != nil {
-		return nil, errors.Join(err, s.WaitEnd(context.Background()))
-	}
-	if start.NoticeHandler != nil {
-		for _, notice := range op.DetachNotices() {
-			start.NoticeHandler(notice)
+		if retained := e.Cluster.DefaultTarget; retained != e && e.Cluster.Targets[retained.DatabaseName] != retained {
+			retained.Statistics.BeginBackend(s.SessionToken, incarnation)
 		}
 	}
-	return s, nil
+	payload.statsPublic = true
+	payload.statsSession.Begin(time.Now())
+	addDatabaseStats(e, s, statistics.DatabaseFact{Sessions: 1})
 }
 
 func (e *Engine) validateOperation(op *session.Operation) error {
