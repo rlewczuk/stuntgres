@@ -112,13 +112,13 @@ func TestSepgsqlSimulationLabels(t *testing.T) {
 	if next.SecurityLabel(key).Label != "new" || base.SecurityLabel(key) != original || retained.SecurityLabel(key) != original {
 		t.Fatal("candidate borrowed label record or mutated retained state")
 	}
-	if !candidate.SecurityLabelsUnchanged(base) {
+	if !candidate.securityLabelsUnchanged(base, nil) {
 		t.Fatal("unchanged predecessor rejected")
 	}
 	conflict := CloneState(base)
 	copy := *original
 	conflict.SetSecurityLabel(key, &copy)
-	if candidate.SecurityLabelsUnchanged(conflict) {
+	if candidate.securityLabelsUnchanged(conflict, nil) {
 		t.Fatal("equal-text replacement supplied predecessor authority")
 	}
 	removed := NewCandidate(NewRead(nil, next))

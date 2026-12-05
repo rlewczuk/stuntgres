@@ -214,7 +214,7 @@ func (e *Engine) StartStatement(op *session.Operation) (*StatementScope, error) 
 	if err := e.transactionAdmission(op); err != nil {
 		return nil, e.finishStatementAdmissionError(op, err, true)
 	}
-	s := e.newStatementScope(op, t, start)
+	s := newAdmittedStatementScope(op, t, start)
 	s.outcome.topLevel = true
 	return s, nil
 }

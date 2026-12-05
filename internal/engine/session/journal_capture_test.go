@@ -177,7 +177,13 @@ func TestJournalCaptureObserve(t *testing.T) {
 					}
 					peer := catalog.CloneState(committed)
 					peer.SetSecurityLabel(key, &catalog.SecurityLabelRecord{Label: "P"})
-					if catalog.SecurityLabelsUnchanged(peer, journal.SecurityLabels.Reads) {
+					unchanged := true
+					for key, record := range journal.SecurityLabels.Reads {
+						if peer.SecurityLabel(key) != record {
+							unchanged = false
+						}
+					}
+					if unchanged {
 						t.Fatal("peer label appearance passed the retained final read fence")
 					}
 					if change == "pending" {

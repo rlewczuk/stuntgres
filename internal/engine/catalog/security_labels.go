@@ -90,18 +90,6 @@ func (c *Candidate) SecurityLabelChangeCount() int { return len(c.securityLabels
 func (c *Candidate) ApplySecurityLabels(source, next *State) {
 	next.OverlaySecurityLabels(source, c.securityLabels)
 }
-func SecurityLabelsUnchanged(current *State, reads map[SecurityLabelKey]*SecurityLabelRecord) bool {
-	for key, record := range reads {
-		if current.SecurityLabel(key) != record {
-			return false
-		}
-	}
-	return true
-}
-func (c *Candidate) SecurityLabelsUnchanged(current *State) bool {
-	return c.securityLabelsUnchanged(current, nil)
-}
-
 func (c *Candidate) securityLabelsUnchanged(current *State, namespaces []*Namespace) bool {
 	for key, record := range c.labelReads {
 		object := key.Object

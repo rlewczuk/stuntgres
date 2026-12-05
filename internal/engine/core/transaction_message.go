@@ -6,7 +6,9 @@ import (
 	"time"
 )
 
-func (e *Engine) newStatementScope(op *session.Operation, t *session.TransactionOwner, start time.Time) *StatementScope {
+// newAdmittedStatementScope starts the scope of an admitted statement: it
+// records the transaction start and arms the provisional statement timeout.
+func newAdmittedStatementScope(op *session.Operation, t *session.TransactionOwner, start time.Time) *StatementScope {
 	s := newStatementScope(op, t, start)
 	s.transactionStart, s.outcome.message = start, t.RetainedMessage
 	s.invocation.atomic = t.State == session.TxActive || t.State == session.TxAborted || t.RetainedMessage || t.ProtocolCycle != nil && t.ProtocolCycle.Executed
@@ -65,7 +67,7 @@ func (s *StatementScope) NextStatement() (*StatementScope, error) {
 	if err := s.Op.RefreshStatementBudget(); err != nil {
 		return nil, err
 	}
-	next := s.Engine().newStatementScope(s.Op, s.Owner, s.statementStart)
+	next := newAdmittedStatementScope(s.Op, s.Owner, s.statementStart)
 	next.outcome.topLevel = true
 	next.outcome.message = true
 	if s.protocolOrZero().simple {
@@ -91,7 +93,7 @@ func (s *StatementScope) FinishMessage(err error) error {
 	state, ref := t.State, t.Ref
 	t.Mu.Unlock()
 	if err != nil && (state == session.TxImplicit || state == session.TxActive) && s.Finished {
-		failed := s.Engine().newStatementScope(s.Op, t, s.statementStart)
+		failed := newAdmittedStatementScope(s.Op, t, s.statementStart)
 		failed.outcome.message = true
 		_ = failed.Finish(err)
 		t.Mu.Lock()
