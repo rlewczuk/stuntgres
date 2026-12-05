@@ -134,7 +134,7 @@ func TestLoProviderConflicts(t *testing.T) {
 		stage := e.BeginCatalogStage(auth.Catalog)
 		stage.AuthorizeLocked(auth, op.Session)
 		copy := *ext
-		err = extension.StockLo.Stage(&schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth, Stage: stage}, &copy, ext.Owner)
+		err = extension.StockLo.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}, Auth: auth}, &copy, ext.Owner)
 		e.Mu.Unlock()
 		e.DiscardCatalogStage(stage)
 		var diagnostic *sqlstate.Error

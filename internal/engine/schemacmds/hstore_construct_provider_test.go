@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -66,7 +67,7 @@ func TestHstoreConstructProviderCollision(t *testing.T) {
 		if err := stage.Create(installation); err != nil {
 			return err
 		}
-		host := &hstoreConstructCollisionStage{ExtensionHost: &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}}
+		host := &hstoreConstructCollisionStage{ExtensionHost: &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}}
 		err = extension.StockHstore.Stage(host, installation, installation.Owner)
 		injected = host.injected
 		if host.err != nil {

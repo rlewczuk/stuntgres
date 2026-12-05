@@ -100,7 +100,7 @@ func TestEarthProviderConflicts(t *testing.T) {
 	s := e.BeginCatalogStage(auth.Catalog)
 	s.AuthorizeLocked(auth, op2.Session)
 	copy := *ext
-	err = extension.StockEarthdistance.Stage(&schemacmds.ExtensionHost{Engine: e, Op: op2, Auth: auth, Stage: s}, &copy, ext.Owner)
+	err = extension.StockEarthdistance.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op2, CatalogStage: s}, Auth: auth}, &copy, ext.Owner)
 	e.Mu.Unlock()
 	e.DiscardCatalogStage(s)
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "42710" || diagnostic.Context == "" {

@@ -43,7 +43,7 @@ func TestPGInitPrivsProviderDefaults(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+	host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 	stage, err := schemacmds.StageOf(host.BeginStage(namespace))
 	if err != nil {
 		e.Mu.Unlock()
@@ -193,7 +193,7 @@ func TestPGInitPrivsProviderDefaultEdges(t *testing.T) {
 			e.Mu.Unlock()
 			t.Fatal(err)
 		}
-		host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+		host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 		stage, err := schemacmds.StageOf(host.BeginStage(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}))
 		if err != nil {
 			e.Mu.Unlock()

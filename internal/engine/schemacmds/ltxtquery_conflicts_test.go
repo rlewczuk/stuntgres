@@ -76,7 +76,7 @@ func ltxtqueryProviderConflicts(t *testing.T) {
 				if err := stage.Create(ext); err != nil {
 					return err
 				}
-				host := &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}
+				host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}
 				return extension.StockLtree.Stage(ltxtqueryConflictStage{Stage: host, name: name, owner: auth.State.CurrentUser}, ext, ext.Owner)
 			}()
 			e.Mu.Unlock()

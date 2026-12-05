@@ -8,13 +8,13 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/sqlstate"
 )
-
 
 type ltreeConflictStage struct {
 	extension.Stage
@@ -71,7 +71,7 @@ func TestLtreeComparisonProvider(t *testing.T) {
 				if err := stage.Create(ext); err != nil {
 					return err
 				}
-				host := &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}
+				host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}
 				return extension.StockLtree.Stage(ltreeConflictStage{Stage: host, name: name, owner: auth.State.CurrentUser}, ext, ext.Owner)
 			}()
 			e.Mu.Unlock()

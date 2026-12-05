@@ -192,10 +192,10 @@ func stageExtensionLocked(e *core.Engine, scope *core.StatementScope, s *parser.
 	if err != nil {
 		return nil, err
 	}
-	host := &extensionHost{Engine: e, Op: scope.Op, Auth: auth}
+	host := &extensionHost{DDLHost: core.DDLHost{E: e, Op: scope.Op}, Auth: auth}
 	staged, err := extension.StageCreate(host, auth, auth.View, s)
 	if err != nil {
-		return host.Stage, err
+		return host.CatalogStage, err
 	}
 	if staged == nil {
 		return nil, nil

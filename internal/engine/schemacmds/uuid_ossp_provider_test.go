@@ -187,7 +187,7 @@ func TestUUIDOsspProviderCollision(t *testing.T) {
 	stage := e.BeginCatalogStage(e.CatalogRead())
 	copy := *ext
 	e.Mu.Lock()
-	err := extension.StockUUIDOssp.Stage(&schemacmds.ExtensionHost{Engine: e, Stage: stage}, &copy, ext.Owner)
+	err := extension.StockUUIDOssp.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}, &copy, ext.Owner)
 	e.Mu.Unlock()
 	// CatalogStage is a sparse private overlay, not a copy of its base.
 	// Atomicity concerns the published root and its existing identities.

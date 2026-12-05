@@ -37,13 +37,13 @@ func (h *extensionHost) Composite(
 		return nil, nil, err
 	}
 	relation.RelationKind = catalog.CompositeRelation
-	if err := h.Engine.StageRowTypeLocked(h.Stage, relation); err != nil {
+	if err := h.E.StageRowTypeLocked(h.CatalogStage, relation); err != nil {
 		return nil, nil, err
 	}
 	if err := h.Create(relation); err != nil {
 		return nil, nil, err
 	}
-	view := h.Engine.StageRead(h.Stage)
+	view := h.E.StageRead(h.CatalogStage)
 	typ := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
 	array := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.Array)})
 	// These descriptors were allocated in this private stage, not borrowed from

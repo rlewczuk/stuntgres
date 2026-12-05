@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
@@ -17,7 +18,7 @@ func TestExtensionHostRefusesDiscardedStage(t *testing.T) {
 	e := engine.New()
 	before := e.CatalogRead()
 	stage := e.BeginCatalogStage(before)
-	host := &schemacmds.ExtensionHost{Engine: e, Stage: stage}
+	host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}
 	ext := &catalog.Extension{ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: 200000}, ObjectName: "probe", Version: "1.0", TargetNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Owner: e.RoleStore.Domain.Principal(10)}
 	if host.Read().State() != before.State() {
 		t.Fatal("host does not read the stage base")
@@ -49,7 +50,7 @@ func TestExtensionHostBeginStageHandsBackRootStage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+	host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 	if _, err := schemacmds.StageOf(host); err == nil {
 		t.Fatal("stageOf accepted a host without a begun stage")
 	}
@@ -74,7 +75,7 @@ func TestExtensionHostRevisesOnlyOpenStagedIdentity(t *testing.T) {
 	e := engine.New()
 	base := e.CatalogRead()
 	stage := e.BeginCatalogStage(base)
-	host := &schemacmds.ExtensionHost{Engine: e, Stage: stage}
+	host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}
 	ext := &catalog.Extension{ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: 200000}, ObjectRevision: 1, ObjectName: "probe", Version: "1.0", TargetNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Owner: e.RoleStore.Domain.Principal(10)}
 	if err := host.Create(ext); err != nil {
 		t.Fatal(err)

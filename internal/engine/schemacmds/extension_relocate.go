@@ -19,7 +19,7 @@ import (
 
 func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target parser.Identifier) error {
 	auth := h.Auth
-	base := core.DDLHost{E: h.Engine, Op: h.Op, CatalogStage: h.Stage}
+	base := core.DDLHost{E: h.E, Op: h.Op, CatalogStage: h.CatalogStage}
 	// PostgreSQL LookupCreationNamespace includes CREATE admission. Our captured
 	// resolver separates it, so perform that gate before extension ownership.
 	destination, nextAuth, err := base.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{target, {Text: old.Name()}}})
@@ -117,7 +117,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	if err != nil {
 		return err
 	}
-	if err := ddl.ReplaceCommand(h.Stage, "ALTER EXTENSION", &next); err != nil {
+	if err := ddl.ReplaceCommand(h.CatalogStage, "ALTER EXTENSION", &next); err != nil {
 		return err
 	}
 	return base.RecordDependencyPath(auth)
@@ -152,7 +152,7 @@ func stageExtensionRelationNamespace(
 		if next[i].RowType != 0 {
 			row := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(next[i].RowType)})
 			array := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(row.Array)})
-			if a := h.Stage.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: array.Name()}); a != (ids.ObjectAddress{}) &&
+			if a := h.CatalogStage.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: array.Name()}); a != (ids.ObjectAddress{}) &&
 				a != array.Address() {
 				return ids.ObjectAddress{}, extensionAlterError(
 					"42710",

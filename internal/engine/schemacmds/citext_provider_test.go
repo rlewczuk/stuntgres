@@ -202,7 +202,7 @@ func TestCitextProviderConflicts(t *testing.T) {
 			if err := stage.Create(conflict); err != nil {
 				return err
 			}
-			return extension.StockCitext.Stage(&schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}, ext, owner)
+			return extension.StockCitext.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}, ext, owner)
 		}()
 		e.Mu.Unlock()
 		var diagnostic *sqlstate.Error

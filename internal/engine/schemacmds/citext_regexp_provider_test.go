@@ -7,13 +7,13 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/sqlstate"
 )
-
 
 // The collision is a real descriptor in the private catalog stage, created
 // immediately before the last signature lookup. No provider lookup is forged.
@@ -37,7 +37,7 @@ func (h *citextRegexpCollisionStage) LookupName(key ids.NameKey) ids.ObjectAddre
 			return ids.ObjectAddress{}
 		}
 		h.err = h.Create(&catalog.Procedure{
-			ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
 			ObjectNamespace: key.Namespace, ObjectRevision: revision,
 			ObjectName: key.Name, Signature: catalog.ProcedureSignature(key.Signature),
 			Owner: h.Auth.State.CurrentUser,
@@ -72,14 +72,14 @@ func citextRegexpLateConflict(t *testing.T) {
 			return err
 		}
 		installation := &catalog.Extension{
-			ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: oid},
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: oid},
 			ObjectRevision: revision, ObjectName: "citext", Version: "1.8",
 			TargetNamespace: namespace, Owner: auth.State.CurrentUser,
 		}
 		if err := stage.Create(installation); err != nil {
 			return err
 		}
-		host := &citextRegexpCollisionStage{ExtensionHost: &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}}
+		host := &citextRegexpCollisionStage{ExtensionHost: &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}}
 		err = extension.StockCitext.Stage(host, installation, installation.Owner)
 		injected = host.injected
 		if host.err != nil {

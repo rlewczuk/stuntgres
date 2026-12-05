@@ -96,7 +96,7 @@ func TestIsnProviderStageCollisions(t *testing.T) {
 					if err != nil {
 						return err
 					}
-					host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+					host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 					var reserved [24]ids.OID
 					for i := range reserved {
 						reserved[i], err = host.AllocateOID()
@@ -167,7 +167,7 @@ func TestIsnProviderStageCollisions(t *testing.T) {
 					if err := stage.Create(ext); err != nil {
 						return err
 					}
-					host.Stage = stage
+					host.CatalogStage = stage
 					return extension.StockIsn.Stage(&isnReservedStage{Stage: host, reserved: reserved[:]}, ext, original.Owner)
 				}()
 				if original == nil {
@@ -266,10 +266,10 @@ func TestIsnGeneratedArrayDisplacement(t *testing.T) {
 					return err
 				}
 				auth.Recapture(e.StageRead(seed))
-				host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+				host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 				staged, err := extension.StageCreate(host, auth, auth.View, &parser.CreateExtension{Name: parser.Identifier{Text: "isn"}})
 				// BeginStage may have allocated a private stage even on failure.
-				stage = host.Stage
+				stage = host.CatalogStage
 				if err != nil {
 					return err
 				}

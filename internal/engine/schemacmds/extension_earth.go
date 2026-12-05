@@ -18,7 +18,7 @@ import (
 // Recipes use normal CHECK records and the same renderer/dependency authority
 // as SQL-created domains; execution remains EvaluateDomainChecks.
 func (h *extensionHost) EarthChecks(d *catalog.Type) error {
-	view := h.Engine.StageRead(h.Stage)
+	view := h.E.StageRead(h.CatalogStage)
 	base := d.SQLType.DomainBase()
 	boolean, ok := view.LookupType(sqltype.Bool)
 	if !ok || !base.Type.IsCube() || len(d.DomainChecks) != 0 {
@@ -29,7 +29,7 @@ func (h *extensionHost) EarthChecks(d *catalog.Type) error {
 		return fmt.Errorf("stuntgres: missing earth CHECK cube")
 	}
 	property := expr.Properties{DomainDependent: true}
-	binder := core.NewExpressionBinder(h.Context(), h.Engine, sqltype.InputEnvironment{}, h.Op, nil)
+	binder := core.NewExpressionBinder(h.Context(), h.E, sqltype.InputEnvironment{}, h.Op, nil)
 	auth := h.Auth
 	auth.Catalog = view
 	binder.Query.Auth = &auth
@@ -71,7 +71,7 @@ func (h *extensionHost) EarthChecks(d *catalog.Type) error {
 				return fmt.Errorf("stuntgres: missing earth CHECK provider")
 			}
 			check.Dependencies = append(check.Dependencies, catalog.ExpressionDependency{Ref: ref, Revision: provider.Revision()})
-			h.Stage.DomainBases = append(h.Stage.DomainBases, provider)
+			h.CatalogStage.DomainBases = append(h.CatalogStage.DomainBases, provider)
 		}
 		d.DomainChecks = append(d.DomainChecks, check)
 	}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -149,7 +150,7 @@ func TestUUIDOsspNamespaceCollision(t *testing.T) {
 			stage := e.BeginCatalogStage(e.CatalogRead())
 			parent := *ext
 			e.Mu.Lock()
-			err := extension.StockUUIDOssp.Stage(&schemacmds.ExtensionHost{Engine: e, Stage: stage}, &parent, ext.Owner)
+			err := extension.StockUUIDOssp.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}, &parent, ext.Owner)
 			e.Mu.Unlock()
 			state, ok := err.(interface{ SQLState() string })
 			if !ok || state.SQLState() != "42723" || e.Catalog.State != before || before.DescriptorCount() != descriptors || before.NameCount() != names || before.Get(address) != proc || before.NameAddress(key) != address {

@@ -14,9 +14,9 @@ import (
 // ScriptView holds Engine.Mu and uses the installer's existing unpublished
 // candidate. It neither executes SQL recursively nor publishes an interim view.
 func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace ids.ObjectAddress, declaration *parser.CreateView) (*catalog.Relation, error) {
-	e := h.Engine
+	e := h.E
 	auth := h.Auth
-	auth.Catalog = e.StageRead(h.Stage)
+	auth.Catalog = e.StageRead(h.CatalogStage)
 	auth.Recapture(auth.Catalog)
 	auth.State.CurrentUser = owner
 	auth = auth.WithScriptNamespace(namespace)
@@ -44,19 +44,19 @@ func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace i
 	if err != nil {
 		return nil, err
 	}
-	host := tablecmds.NewTableHost(e, h.Op, h.Stage)
+	host := tablecmds.NewTableHost(e, h.Op, h.CatalogStage)
 	if err := view.StageCreate(host, auth, declaration, old, ns, b, options, false); err != nil {
 		return nil, err
 	}
 	// The installer reowns after every new script view. TableHost has done so
 	// when the stage vacated a name; this is the remaining case.
-	if old == nil && h.Stage.OldNameCount() == 0 {
-		if err := e.ReownStagedTypeGenerationsLocked(h.Stage); err != nil {
+	if old == nil && h.CatalogStage.OldNameCount() == 0 {
+		if err := e.ReownStagedTypeGenerationsLocked(h.CatalogStage); err != nil {
 			return nil, err
 		}
 	}
-	address := h.Stage.LookupName(
+	address := h.CatalogStage.LookupName(
 		ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: declaration.Name.Parts[len(declaration.Name.Parts)-1].Text},
 	)
-	return e.StageRead(h.Stage).MustRelation(address), nil
+	return e.StageRead(h.CatalogStage).MustRelation(address), nil
 }

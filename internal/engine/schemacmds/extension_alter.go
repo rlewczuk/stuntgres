@@ -50,35 +50,35 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if !ok {
 		return nil, extensionAlterError("42704", fmt.Sprintf("extension %q does not exist", s.Name.Text))
 	}
-	h := &extensionHost{Engine: e, Op: scope.Op, Auth: auth}
+	h := &extensionHost{DDLHost: core.DDLHost{E: e, Op: scope.Op}, Auth: auth}
 	h.BeginStage(old.TargetNamespace)
 	h.predecessor = old
 	if s.Action == parser.AlterExtensionActionSchema {
-		return h.Stage, stageExtensionSchemaLocked(h, old, s.Schema)
+		return h.CatalogStage, stageExtensionSchemaLocked(h, old, s.Schema)
 	}
 	if err := auth.View.Check(
 		auth,
 		access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"},
 	); err != nil {
-		return h.Stage, err
+		return h.CatalogStage, err
 	}
-	host := newRoutineHost(e, scope.Op, h.Stage)
+	host := newRoutineHost(e, scope.Op, h.CatalogStage)
 	root, err := regobj.ResolveExtensionMember(host, auth, s.Member, scope.Op.Session.DatabaseName)
 	if err != nil {
-		return h.Stage, err
+		return h.CatalogStage, err
 	}
 	if err := extensionMemberAuthority(host, auth, root, s.Member); err != nil {
-		return h.Stage, err
+		return h.CatalogStage, err
 	}
 	if s.Action == parser.AlterExtensionActionAdd && root.Address() == old.TargetNamespace {
-		return h.Stage, extensionAlterError(
+		return h.CatalogStage, extensionAlterError(
 			"55000",
 			fmt.Sprintf("cannot add schema %q to extension %q because the schema contains the extension", root.Name(), old.Name()),
 		)
 	}
 	closure, err := catalog.ExtensionMemberClosure(auth.Catalog, root)
 	if err != nil {
-		return h.Stage, err
+		return h.CatalogStage, err
 	}
 	for _, d := range closure {
 		parent := catalog.ExtensionMembership(d)
@@ -87,16 +87,16 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 		}
 		description, err := host.DependencyObject(auth, d.Address())
 		if err != nil {
-			return h.Stage, err
+			return h.CatalogStage, err
 		}
 		if s.Action == parser.AlterExtensionActionAdd {
 			incumbent, ok := auth.Catalog.Extension(parent)
 			if !ok {
-				return h.Stage, fmt.Errorf("stuntgres: missing incumbent extension")
+				return h.CatalogStage, fmt.Errorf("stuntgres: missing incumbent extension")
 			}
-			return h.Stage, extensionAlterError("55000", fmt.Sprintf("%s is already a member of extension %q", description, incumbent.Name()))
+			return h.CatalogStage, extensionAlterError("55000", fmt.Sprintf("%s is already a member of extension %q", description, incumbent.Name()))
 		}
-		return h.Stage, extensionAlterError("55000", fmt.Sprintf("%s is not a member of extension %q", description, old.Name()))
+		return h.CatalogStage, extensionAlterError("55000", fmt.Sprintf("%s is not a member of extension %q", description, old.Name()))
 	}
 	// Native provenance repair replays an already-proven owners-v3 membership,
 	// not a new user ADD/DROP event. Only its exact statement-local identities
@@ -115,25 +115,25 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	for _, d := range closure {
 		revision, err := h.Revision()
 		if err != nil {
-			return h.Stage, err
+			return h.CatalogStage, err
 		}
 		replacement, err := catalog.WithExtensionMembership(d, parent, revision)
 		if err != nil {
-			return h.Stage, err
+			return h.CatalogStage, err
 		}
 		if err := h.Replace(replacement); err != nil {
-			return h.Stage, err
+			return h.CatalogStage, err
 		}
 		if s.Action == parser.AlterExtensionActionAdd {
 			next.Members = append(next.Members, d.Address())
 			if !preserveHistory {
-				if err := recordExtensionMemberPrivileges(h.Stage, auth.Catalog, d); err != nil {
-					return h.Stage, err
+				if err := recordExtensionMemberPrivileges(h.CatalogStage, auth.Catalog, d); err != nil {
+					return h.CatalogStage, err
 				}
 			}
 		} else {
 			if !preserveHistory {
-				h.Stage.RemoveInitialPrivileges(d.Address())
+				h.CatalogStage.RemoveInitialPrivileges(d.Address())
 			}
 			for i, a := range next.Members {
 				if a == d.Address() {
@@ -145,12 +145,12 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	}
 	next.ObjectRevision, err = h.Revision()
 	if err != nil {
-		return h.Stage, err
+		return h.CatalogStage, err
 	}
-	if err := ddl.ReplaceCommand(h.Stage, "ALTER EXTENSION", &next); err != nil {
-		return h.Stage, err
+	if err := ddl.ReplaceCommand(h.CatalogStage, "ALTER EXTENSION", &next); err != nil {
+		return h.CatalogStage, err
 	}
-	return h.Stage, host.RecordDependencyPath(auth)
+	return h.CatalogStage, host.RecordDependencyPath(auth)
 }
 
 func extensionMemberAuthority(host RoutineHost, auth core.AuthorizationView, d catalog.Descriptor, target parser.ExtensionMemberTarget) error {

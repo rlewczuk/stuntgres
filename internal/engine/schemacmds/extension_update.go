@@ -32,7 +32,7 @@ func stageExtensionUpdateLocked(e *core.Engine, scope *core.StatementScope, s *p
 	if err != nil {
 		return nil, err
 	}
-	staged, err := extension.StageUpdate(&extensionHost{Engine: e, Op: scope.Op, Auth: auth}, auth, auth.View, s)
+	staged, err := extension.StageUpdate(&extensionHost{DDLHost: core.DDLHost{E: e, Op: scope.Op}, Auth: auth}, auth, auth.View, s)
 	if err != nil || staged == nil {
 		return nil, err
 	}

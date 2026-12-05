@@ -279,7 +279,7 @@ func TestPGAggregateIntaggAllocationFailure(t *testing.T) {
 	stage := e.BeginCatalogStage(before)
 	ext := &catalog.Extension{ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: 200000}, ObjectName: "intagg", Version: "1.1", TargetNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Owner: e.RoleStore.Domain.Principal(10)}
 	e.Catalog.InstallOIDFrontierLocked(^ids.OID(0) - 1) // state and final allocate; aggregate cannot.
-	if err := extension.StockIntagg.Stage(&schemacmds.ExtensionHost{Engine: e, Stage: stage}, ext, ext.Owner); err == nil {
+	if err := extension.StockIntagg.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}, ext, ext.Owner); err == nil {
 		t.Fatal("helper allocation exhaustion accepted")
 	}
 	if e.Catalog.State != before.State() {

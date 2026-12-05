@@ -110,10 +110,10 @@ func dependencyUnitStage(t *testing.T, e *core.Engine, op *session.Operation, cr
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	host := &schemacmds.ExtensionHost{Engine: e, Op: op, Auth: auth}
+	host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, Op: op}, Auth: auth}
 	_, err = extension.StageCreate(host, auth, auth.View, creation)
 	e.Mu.Unlock()
-	t.Cleanup(func() { e.DiscardCatalogStage(host.Stage) })
+	t.Cleanup(func() { e.DiscardCatalogStage(host.CatalogStage) })
 	return host, err
 }
 
@@ -172,7 +172,7 @@ func TestExtensionDependencyClosure(t *testing.T) {
 				}
 			}
 			counts := make(map[string]int)
-			for _, d := range host.Stage.Descriptors() {
+			for _, d := range host.CatalogStage.Descriptors() {
 				if ext, ok := d.(*catalog.Extension); ok {
 					counts[ext.Name()]++
 				}
@@ -199,7 +199,7 @@ func TestExtensionDependencyClosure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.Catalog.PublishLocked(oldHost.Stage.Candidate.State())
+		e.Catalog.PublishLocked(oldHost.CatalogStage.Candidate.State())
 		read := e.CatalogRead()
 		incumbent := read.MustExtension(read.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "d"}))
 		member := read.Get(incumbent.Members[0])
@@ -209,7 +209,7 @@ func TestExtensionDependencyClosure(t *testing.T) {
 			t.Fatal(err)
 		}
 		candidate := host.CurrentRead()
-		if host.Stage.Get(incumbent.Address()) != nil || host.Read().Get(incumbent.Address()) != incumbent {
+		if host.CatalogStage.Get(incumbent.Address()) != nil || host.Read().Get(incumbent.Address()) != incumbent {
 			t.Fatal("incumbent reuse changed staged-only Get or immutable base semantics")
 		}
 		if candidate.Get(incumbent.Address()) != incumbent || candidate.Get(member.Address()) != member || incumbent.TargetNamespace != schemas["graph_old"] || incumbent.Version != "9" {
@@ -235,7 +235,7 @@ func TestExtensionDependencyClosure(t *testing.T) {
 		if !errors.As(err, &diagnostic) || diagnostic.Code != "42P19" || diagnostic.Message != `cyclic dependency detected between extensions "a" and "b"` {
 			t.Fatal("cycle diagnostic", err)
 		}
-		if host.Stage == nil || host.Stage.DescriptorCount() != 0 || e.Catalog.State != before {
+		if host.CatalogStage == nil || host.CatalogStage.DescriptorCount() != 0 || e.Catalog.State != before {
 			t.Fatal("cycle left a completed or published prefix")
 		}
 	})

@@ -1,7 +1,6 @@
 package schemacmds
 
 import (
-	"context"
 	"fmt"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
@@ -14,17 +13,16 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// extensionHost is the engine side of the extension handlers and their
-// staging: the engine, the statement's operation and captured authorization
-// view and statement-owned catalog stage. Slots.Extension retains the host's
-// captured namespace and incumbent-prerequisite observations for publication.
-// Every method runs with Engine.Mu held; the wrapped CatalogStage retains its
-// lifecycle checks for writes.
+// extensionHost is the family host of the extension handlers and their
+// staging: core.DDLHost (the engine, the statement's operation and the
+// statement-owned catalog stage) plus the captured authorization view.
+// Slots.Extension retains the host's captured namespace and
+// incumbent-prerequisite observations for publication. Every method runs with
+// Engine.Mu held; the wrapped CatalogStage retains its lifecycle checks for
+// writes.
 type extensionHost struct {
-	Engine        *core.Engine
-	Op            *session.Operation
+	core.DDLHost
 	Auth          core.AuthorizationView
-	Stage         *core.CatalogStage
 	namespaces    []extensionNamespace
 	prerequisites []extensionPrerequisite
 	// Membership and relocation, including same-target admission, retain the
@@ -51,10 +49,10 @@ var (
 // stageOf returns the root stage behind a Stage that BeginStage returned.
 func stageOf(s extension.Stage) (*core.CatalogStage, error) {
 	h, ok := s.(*extensionHost)
-	if !ok || h == nil || h.Stage == nil {
+	if !ok || h == nil || h.CatalogStage == nil {
 		return nil, fmt.Errorf("stuntgres: foreign extension stage")
 	}
-	return h.Stage, nil
+	return h.CatalogStage, nil
 }
 
 // extensionNamespacesOf returns the captured schemas, including committed
@@ -70,14 +68,13 @@ func extensionNamespacesOf(stage *core.CatalogStage) []extensionNamespace {
 	return h.namespaces
 }
 
-func (h *extensionHost) Context() context.Context { return h.Op.Context() }
-func (h *extensionHost) Notice(n sqlstate.Error)  { h.Op.EmitNotice(session.LevelNotice, n) }
+func (h *extensionHost) Notice(n sqlstate.Error) { h.Op.EmitNotice(session.LevelNotice, n) }
 
 // ActivatePgTrgm runs after the first setter's duplicate check, at its C validator.
 // Engine.Mu is held; the core helper releases settings/session locks before
 // these owned warnings enter the ordinary operation queue (no user callback).
 func (h *extensionHost) ActivatePgTrgm() error {
-	warnings, err := h.Engine.ActivatePgTrgmLocked(h.Op)
+	warnings, err := h.E.ActivatePgTrgmLocked(h.Op)
 	for _, warning := range warnings {
 		h.Op.EmitNotice(session.LevelWarning, *warning)
 	}
@@ -85,7 +82,7 @@ func (h *extensionHost) ActivatePgTrgm() error {
 }
 
 func (h *extensionHost) InitializePgcrypto(scriptContext string) error {
-	return h.Engine.InitializePgcryptoLocked(h.Op, scriptContext)
+	return h.E.InitializePgcryptoLocked(h.Op, scriptContext)
 }
 func (h *extensionHost) CreationPath() ([]ids.ObjectAddress, error) {
 	path, _, err := core.ExplicitPath(h.Auth)
@@ -95,12 +92,12 @@ func (h *extensionHost) ReplayingTableDestination() bool {
 	return core.OperationReplayOrZero(h.Op).Ambient.TableDestination
 }
 func (h *extensionHost) BootstrapSuperuser() authorization.PrincipalRef {
-	return h.Engine.RoleStore.Domain.Principal(10)
+	return h.E.RoleStore.Domain.Principal(10)
 }
 func (h *extensionHost) BeginStage(namespace ids.ObjectAddress) extension.Stage {
-	stage := h.Engine.BeginCatalogStage(h.Auth.Catalog)
+	stage := h.E.BeginCatalogStage(h.Auth.Catalog)
 	stage.AuthorizeLocked(h.Auth, h.Op.Session)
-	h.Stage = stage
+	h.CatalogStage = stage
 	stage.Slots.Extension = h
 	h.ObserveNamespace(namespace)
 	return h
@@ -114,7 +111,7 @@ func (h *extensionHost) committedPredecessor(address ids.ObjectAddress) catalog.
 			}
 		}
 	}
-	return h.Engine.Catalog.State.Get(address)
+	return h.E.Catalog.State.Get(address)
 }
 
 func (h *extensionHost) ObserveNamespace(address ids.ObjectAddress) {
@@ -127,7 +124,7 @@ func (h *extensionHost) ObserveNamespace(address ids.ObjectAddress) {
 }
 
 func (h *extensionHost) ObservePrerequisite(address ids.ObjectAddress) {
-	descriptor, ok := h.Stage.Base.Extension(address)
+	descriptor, ok := h.CatalogStage.Base.Extension(address)
 	if !ok {
 		return
 	} // A new closure member is already fenced by CREATE.
@@ -139,40 +136,41 @@ func (h *extensionHost) ObservePrerequisite(address ids.ObjectAddress) {
 	h.prerequisites = append(h.prerequisites, extensionPrerequisite{descriptor: descriptor, predecessor: h.committedPredecessor(address)})
 }
 
-func (h *extensionHost) Read() catalog.Read                         { return h.Stage.Base }
-func (h *extensionHost) CurrentRead() catalog.Read                  { return h.Engine.StageRead(h.Stage) }
-func (h *extensionHost) Get(a ids.ObjectAddress) catalog.Descriptor { return h.Stage.Get(a) }
+func (h *extensionHost) Read() catalog.Read                         { return h.CatalogStage.Base }
+func (h *extensionHost) CurrentRead() catalog.Read                  { return h.E.StageRead(h.CatalogStage) }
+func (h *extensionHost) Get(a ids.ObjectAddress) catalog.Descriptor { return h.CatalogStage.Get(a) }
 func (h *extensionHost) LookupName(key ids.NameKey) ids.ObjectAddress {
-	return h.Stage.LookupName(key)
+	return h.CatalogStage.LookupName(key)
 }
-func (h *extensionHost) Create(d catalog.Descriptor) error { return h.Stage.Create(d) }
+func (h *extensionHost) Create(d catalog.Descriptor) error { return h.CatalogStage.Create(d) }
 func (h *extensionHost) Replace(d catalog.Descriptor) error {
 	// Sealing a script and admitting its generated companions revise objects
 	// already created in this candidate, not predecessors in the base catalog.
 	// Keep their CREATE name/absence observations and canonical snapshots intact.
-	if d != nil && h.Stage != nil && h.Stage.Lifecycle == core.CatalogOpen && h.Stage.Invalid == nil && h.Stage.Base.Get(d.Address()) == nil {
-		if previous := h.Stage.Get(d.Address()); previous != nil && catalog.DescriptorNameKey(previous) == catalog.DescriptorNameKey(d) {
-			h.Stage.UpdateDescriptor(d)
+	if d != nil && h.CatalogStage != nil && h.CatalogStage.Lifecycle == core.CatalogOpen && h.CatalogStage.Invalid == nil &&
+		h.CatalogStage.Base.Get(d.Address()) == nil {
+		if previous := h.CatalogStage.Get(d.Address()); previous != nil && catalog.DescriptorNameKey(previous) == catalog.DescriptorNameKey(d) {
+			h.CatalogStage.UpdateDescriptor(d)
 			return nil
 		}
 	}
-	return h.Stage.Replace(d)
+	return h.CatalogStage.Replace(d)
 }
 func (h *extensionHost) RecordInitialPrivilege(address ids.ObjectAddress, kind byte, acl authorization.ACLValue) {
-	h.Stage.RecordInitialPrivilege(address, kind, acl)
+	h.CatalogStage.RecordInitialPrivilege(address, kind, acl)
 }
 
 func (h *extensionHost) Roles() authorization.Read { return h.Auth.Roles }
 
 func (h *extensionHost) CreationRoutineACL(owner authorization.PrincipalRef, namespace ids.ObjectAddress) authorization.ACLValue {
-	return h.Stage.CreationACL(owner, namespace, authorization.DefaultRoutines)
+	return h.CreationACL(owner, namespace, authorization.DefaultRoutines)
 }
 
 func (h *extensionHost) RoutineCreationACLWithoutPublic(owner authorization.PrincipalRef, namespace ids.ObjectAddress) (authorization.ACLValue, error) {
-	if h.Stage == nil || h.Stage.Lifecycle != core.CatalogOpen || h.Stage.Invalid != nil {
+	if h.CatalogStage == nil || h.CatalogStage.Lifecycle != core.CatalogOpen || h.CatalogStage.Invalid != nil {
 		return authorization.ACLValue{}, fmt.Errorf("stuntgres: invalid catalog stage")
 	}
-	acl := h.Stage.CreationACL(owner, namespace, authorization.DefaultRoutines)
+	acl := h.CatalogStage.CreationACL(owner, namespace, authorization.DefaultRoutines)
 	if !acl.Explicit {
 		acl = authorization.DefaultBaseline(owner, authorization.DefaultRoutines, false)
 	}
@@ -180,18 +178,14 @@ func (h *extensionHost) RoutineCreationACLWithoutPublic(owner authorization.Prin
 		[]authorization.ACLGrantee{{Public: true}}, authorization.ExecutePrivilege, false, true, false, false)
 	return acl, err
 }
-func (h *extensionHost) AllocateOID() (ids.OID, error) { return h.Engine.Catalog.AllocateOIDLocked() }
-func (h *extensionHost) Revision() (ids.DefinitionRevision, error) {
-	return h.Engine.Catalog.RevisionLocked()
-}
 func (h *extensionHost) DisplaceAssociatedArray(namespace ids.ObjectAddress, name string) (bool, error) {
-	return h.Engine.DisplaceAssociatedArrayLocked(h.Stage, namespace, name)
+	return h.E.DisplaceAssociatedArrayLocked(h.CatalogStage, namespace, name)
 }
 func (h *extensionHost) AssociatedArrayName(namespace ids.ObjectAddress, name string) string {
-	return core.AssociatedArrayName(h.Stage, namespace, name)
+	return core.AssociatedArrayName(h.CatalogStage, namespace, name)
 }
 func (h *extensionHost) CreationTypeACL(owner authorization.PrincipalRef, namespace ids.ObjectAddress) (authorization.ACLValue, bool) {
-	return h.Stage.CreationTypeACL(owner, namespace)
+	return h.CatalogStage.CreationTypeACL(owner, namespace)
 }
 
 // ScriptFunctions resolves helper names against the coherent staged search
@@ -202,8 +196,8 @@ func (h *extensionHost) ScriptFunctions(
 	ext *catalog.Extension,
 	helpers []extension.ScriptFunction,
 ) ([]*catalog.Procedure, error) {
-	e, auth := h.Engine, h.Auth
-	auth.Catalog = e.StageRead(h.Stage)
+	e, auth := h.E, h.Auth
+	auth.Catalog = e.StageRead(h.CatalogStage)
 	auth.Recapture(auth.Catalog)
 	auth.State.CurrentUser = owner
 	required, err := catalog.ExtensionPrerequisites(auth.Catalog, ext)

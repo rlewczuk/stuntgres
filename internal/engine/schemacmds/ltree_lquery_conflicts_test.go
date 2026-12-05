@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -15,24 +16,40 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-
 type ltreeLqueryConflictStage struct {
 	extension.Stage
-	name string
+	name  string
 	owner authorization.PrincipalRef
 	query ids.OID
 }
 
 func (s *ltreeLqueryConflictStage) Create(d catalog.Descriptor) error {
-	if err := s.Stage.Create(d); err != nil { return err }
+	if err := s.Stage.Create(d); err != nil {
+		return err
+	}
 	typ, ok := d.(*catalog.Type)
-	if !ok { return nil }
-	if typ.SQLType.IsLquery() { s.query = ids.OID(typ.SQLType.ID()); return nil }
-	if !typ.SQLType.IsLtree() { return nil }
+	if !ok {
+		return nil
+	}
+	if typ.SQLType.IsLquery() {
+		s.query = ids.OID(typ.SQLType.ID())
+		return nil
+	}
+	if !typ.SQLType.IsLtree() {
+		return nil
+	}
 	left, right := ids.OID(typ.SQLType.ID()), s.query
-	if s.name == "ltq_rregex" { left, right = right, left }
-	oid, err := s.AllocateOID(); if err != nil { return err }
-	revision, err := s.Revision(); if err != nil { return err }
+	if s.name == "ltq_rregex" {
+		left, right = right, left
+	}
+	oid, err := s.AllocateOID()
+	if err != nil {
+		return err
+	}
+	revision, err := s.Revision()
+	if err != nil {
+		return err
+	}
 	return s.Stage.Create(&catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: typ.Namespace(), ObjectRevision: revision, ObjectName: s.name, Signature: catalog.ProcedureSignature(fmt.Sprintf("%d,%d", left, right)), Owner: s.owner})
 }
 
@@ -66,7 +83,7 @@ func TestLtreeLqueryProviderConflicts(t *testing.T) {
 				if err := stage.Create(ext); err != nil {
 					return err
 				}
-				host := &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}
+				host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}
 				return extension.StockLtree.Stage(&ltreeLqueryConflictStage{Stage: host, name: name, owner: auth.State.CurrentUser}, ext, ext.Owner)
 			}()
 			e.Mu.Unlock()

@@ -290,7 +290,7 @@ func TestXML2ProviderIdentity(t *testing.T) {
 		stage := e.BeginCatalogStage(v.WithState(base))
 		copy := *ext
 		e.Mu.Lock()
-		err := extension.StockXML2.Stage(&schemacmds.ExtensionHost{Engine: e, Stage: stage}, &copy, ext.Owner)
+		err := extension.StockXML2.Stage(&schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}}, &copy, ext.Owner)
 		e.Mu.Unlock()
 		e.DiscardCatalogStage(stage)
 		var diagnostic *sqlstate.Error

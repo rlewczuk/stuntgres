@@ -87,7 +87,7 @@ func segIntervalLateConflicts(t *testing.T) {
 					if err := stage.Create(ext); err != nil {
 						return err
 					}
-					host := &schemacmds.ExtensionHost{Engine: e, Auth: auth, Stage: stage}
+					host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}
 					return extension.StockSeg.Stage(segIntervalConflictStage{Stage: host, name: name, operator: operator, owner: ext.Owner}, ext, ext.Owner)
 				}()
 				e.Mu.Unlock()
