@@ -5,14 +5,14 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, Iterable
 
 from ._cursor_base import BaseCursor
-from ._features import AsyncCursorFeatures
 from ._queries import Params, Query
+from .copy_async import AsyncCopy
 
 if TYPE_CHECKING:
     from .connection_async import AsyncConnection
 
 
-class AsyncCursor(AsyncCursorFeatures, BaseCursor):
+class AsyncCursor(BaseCursor):
     """A cursor for asyncio: the twin of Cursor."""
 
     __module__ = "stuntgres"
@@ -54,6 +54,14 @@ class AsyncCursor(AsyncCursorFeatures, BaseCursor):
         """
         async with self._conn.lock:
             await self._conn.wait(self._executemany_gen(query, params_seq, returning))
+
+    def copy(self, statement: Query, params: Params | None = None) -> AsyncCopy:
+        """Return the async context manager of a COPY FROM STDIN or TO STDOUT.
+
+        Use it in an 'async with' statement; the connection can do nothing
+        else until the block is left.
+        """
+        return AsyncCopy(self, statement, params)
 
     async def fetchone(self) -> Any:
         """Return the next row, or None when there is none left."""

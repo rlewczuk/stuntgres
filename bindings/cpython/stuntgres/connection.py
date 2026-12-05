@@ -8,13 +8,15 @@ from typing import TYPE_CHECKING, Any, Iterator
 from . import errors as e
 from . import waiting
 from ._conn_core import CANCEL_TIMEOUT, IsolationLevel, Notify, NotifyWindow
+from ._conn_control import Buffer, _call, _check_idle
 from ._conn_core import logger
 from ._connection_base import BaseConnection
-from ._features import ConnectionFeatures
 from ._gentypes import RV, PQGen
 from ._queries import Params, Query
 from .conninfo import conninfo_to_dict, connect_timeout, make_conninfo
+from ._xid import Xid
 from .rows import RowFactory
+from .server_cursor import ServerCursor
 
 if TYPE_CHECKING:
     from .cursor import Cursor
@@ -22,10 +24,13 @@ if TYPE_CHECKING:
     from .transaction import Transaction
 
 
-class Connection(ConnectionFeatures, BaseConnection):
+class Connection(BaseConnection):
     """A connection to a database: PEP 249, blocking."""
 
     __module__ = "stuntgres"
+
+    # What cursor(name) calls; assign another callable to change it.
+    server_cursor_factory: Any = ServerCursor
 
     def __init__(self, pgconn: PGconn) -> None:
         super().__init__(pgconn)
@@ -218,3 +223,51 @@ class Connection(ConnectionFeatures, BaseConnection):
     def cancel_safe(self, *, timeout: float = 30.0) -> None:
         """Cancel the running statement; the same as cancel()."""
         self.cancel()
+
+    def tpc_begin(self, xid: Xid | str) -> None:
+        """Begin a two-phase transaction with the given identifier."""
+        with self.lock:
+            self.wait(self._tpc_begin_gen(xid))
+
+    def tpc_prepare(self) -> None:
+        """First phase: prepare the transaction begun with tpc_begin()."""
+        with self.lock:
+            self.wait(self._tpc_prepare_gen())
+
+    def tpc_commit(self, xid: Xid | str | None = None) -> None:
+        """Commit the two-phase transaction, or a recovered one given by xid."""
+        with self.lock:
+            self.wait(self._tpc_finish_gen("COMMIT", xid))
+
+    def tpc_rollback(self, xid: Xid | str | None = None) -> None:
+        """Roll back the two-phase transaction, or a recovered one given by xid."""
+        with self.lock:
+            self.wait(self._tpc_finish_gen("ROLLBACK", xid))
+
+    def tpc_recover(self) -> list[Xid]:
+        """Return the prepared transactions the server holds, in every database."""
+        with self.lock:
+            found: list[Xid] = self.wait(self._tpc_recover_gen())
+        return found
+
+    def reset_database(self) -> None:
+        """Remove every persistent object and all data of the database.
+
+        The cluster, its roles, its other databases and this connection stay.
+        """
+        with self.lock:
+            _check_idle(self, "reset_database")
+            _call(self, "reset")
+
+    def dump(self) -> bytes:
+        """Return the content of the database as bytes for restore()."""
+        with self.lock:
+            _check_idle(self, "dump")
+            data: bytes = _call(self, "dump")
+        return data
+
+    def restore(self, data: Buffer) -> None:
+        """Replace the content of the database with a dump."""
+        with self.lock:
+            _check_idle(self, "restore")
+            _call(self, "restore", bytes(data))

@@ -5,7 +5,7 @@ import gc
 import unittest
 import warnings
 
-from stuntgres import _features, pq, waiting
+from stuntgres import pq, waiting
 from stuntgres._conn_core import ConnCore
 from stuntgres._connection_base import BaseConnection, IsolationLevel, Notify
 from tests import support
@@ -17,7 +17,7 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(
             names,
             [
-                "BaseConnection", "BaseConnectionFeatures", "CancelMixin",
+                "BaseConnection", "TpcBaseMixin", "CancelMixin",
                 "NotifyMixin", "NoticesMixin", "TxnOptionsMixin", "ExecMixin",
                 "ConnCore", "object",
             ],
@@ -32,14 +32,6 @@ class CompositionTest(unittest.TestCase):
         )
         self.assertIs(IsolationLevel, _conn_core.IsolationLevel)
         self.assertIs(Notify, _conn_core.Notify)
-
-    def test_feature_classes(self) -> None:
-        for name in (
-            "BaseConnectionFeatures", "ConnectionFeatures", "AsyncConnectionFeatures",
-            "BaseCursorFeatures", "CursorFeatures", "AsyncCursorFeatures",
-        ):
-            cls = getattr(_features, name)
-            self.assertEqual(cls.__bases__, (object,), name)
 
 
 class BaseConnectionTest(support.DatabaseTestCase):

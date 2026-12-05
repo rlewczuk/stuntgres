@@ -21,8 +21,8 @@ class AsyncCursorTest(AsyncConnTestCase):
         self.assertIsInstance(cur, BaseCursor)
         self.assertEqual(AsyncCursor.__module__, "stuntgres")
         self.assertEqual(
-            [cls.__name__ for cls in AsyncCursor.__mro__[:4]],
-            ["AsyncCursor", "AsyncCursorFeatures", "BaseCursor", "BaseCursorFeatures"],
+            [cls.__name__ for cls in AsyncCursor.__mro__[:3]],
+            ["AsyncCursor", "BaseCursor", "OptionalMixin"],
         )
         self.assertIs(await cur.execute(SIX), cur)
         self.assertEqual(await astatus(conn), "INTRANS")

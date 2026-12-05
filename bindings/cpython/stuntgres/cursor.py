@@ -5,14 +5,14 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, Iterable
 
 from ._cursor_base import BaseCursor
-from ._features import CursorFeatures
 from ._queries import Params, Query
+from .copy import Copy
 
 if TYPE_CHECKING:
     from .connection import Connection
 
 
-class Cursor(CursorFeatures, BaseCursor):
+class Cursor(BaseCursor):
     """A cursor: runs statements and reads their results (PEP 249, blocking)."""
 
     __module__ = "stuntgres"
@@ -54,6 +54,14 @@ class Cursor(CursorFeatures, BaseCursor):
         """
         with self._conn.lock:
             self._conn.wait(self._executemany_gen(query, params_seq, returning))
+
+    def copy(self, statement: Query, params: Params | None = None) -> Copy:
+        """Return the context manager of a COPY FROM STDIN or COPY TO STDOUT.
+
+        Use it in a 'with' statement; the connection can do nothing else
+        until the block is left.
+        """
+        return Copy(self, statement, params)
 
     def fetchone(self) -> Any:
         """Return the next row, or None when there is none left."""

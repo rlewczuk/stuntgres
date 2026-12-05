@@ -4,12 +4,16 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-from . import _features, _sqlstates, errors, pq, rows
+from . import _sqlstates, errors, pq, rows
 from ._column import Column
+from ._conn_control import drop_cluster, libspq_version
 from ._conn_core import IsolationLevel, Notify
 from ._connection_info import ConnectionInfo
 from ._version import __version__
+from ._xid import Xid
 from .connection import Connection
+from .copy import Copy
+from .copy_async import AsyncCopy
 from .cursor import Cursor
 from .dbapi20 import BINARY, DATETIME, NUMBER, ROWID, STRING, Binary, Date
 from .dbapi20 import DateFromTicks, Time, TimeFromTicks, Timestamp
@@ -17,6 +21,8 @@ from .dbapi20 import TimestampFromTicks
 from .errors import DatabaseError, DataError, Error, IntegrityError
 from .errors import InterfaceError, InternalError, NotSupportedError
 from .errors import OperationalError, ProgrammingError, Warning
+from .server_cursor import ServerCursor
+from .server_cursor_async import AsyncServerCursor
 from .transaction import Rollback, Transaction
 
 if TYPE_CHECKING:
@@ -48,12 +54,9 @@ __all__ = [
     "ROWID", "Rollback", "STRING", "Time", "TimeFromTicks", "Timestamp",
     "TimestampFromTicks", "Transaction", "Warning", "__version__", "adapters",
     "apilevel", "connect", "errors", "paramstyle", "pq", "rows", "threadsafety",
+    "Copy", "AsyncCopy", "ServerCursor", "AsyncServerCursor", "Xid", "drop_cluster",
+    "libspq_version",
 ]
-
-# The names CPYTHON-DESIGN-FEATURES adds (COPY, named cursors, two-phase commit,
-# cluster control) arrive through stuntgres/_features.py.
-globals().update({name: getattr(_features, name) for name in _features.__all__})
-__all__ += _features.__all__
 
 
 def __getattr__(name: str) -> Any:

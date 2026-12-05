@@ -8,7 +8,6 @@ import sys
 import unittest
 
 import stuntgres
-from stuntgres import _features
 from stuntgres import errors as e
 from tests import support
 
@@ -22,6 +21,10 @@ EXPECTED = [
     "ROWID", "Rollback", "STRING", "Time", "TimeFromTicks", "Timestamp",
     "TimestampFromTicks", "Transaction", "Warning", "__version__", "adapters",
     "apilevel", "connect", "errors", "paramstyle", "pq", "rows", "threadsafety",
+]
+FEATURES = [
+    "Copy", "AsyncCopy", "ServerCursor", "AsyncServerCursor", "Xid", "drop_cluster",
+    "libspq_version",
 ]
 
 
@@ -44,10 +47,8 @@ class ModuleTest(unittest.TestCase):
         self.assertEqual(stuntgres.__version__, "0.1.0")
 
     def test_all(self) -> None:
-        # The names of COPY, named cursors, two-phase commit and cluster control
-        # follow the 42 names of this module (tests/test_features.py).
-        self.assertEqual(stuntgres.__all__, EXPECTED + _features.__all__)
-        for name in EXPECTED:
+        self.assertEqual(stuntgres.__all__, EXPECTED + FEATURES)
+        for name in EXPECTED + FEATURES:
             self.assertTrue(hasattr(stuntgres, name), name)
         with self.assertRaises(AttributeError) as caught:
             stuntgres.nosuch
@@ -58,7 +59,8 @@ class ModuleTest(unittest.TestCase):
     def test_names_are_the_objects_of_their_modules(self) -> None:
         from stuntgres import _column, _conn_core, _connection_info, _defaults
         from stuntgres import connection, connection_async, cursor, cursor_async
-        from stuntgres import dbapi20, transaction, transaction_async
+        from stuntgres import _conn_control, _xid, copy, copy_async, server_cursor
+        from stuntgres import dbapi20, server_cursor_async, transaction, transaction_async
 
         pairs = [
             (stuntgres.Connection, connection.Connection),
@@ -76,6 +78,13 @@ class ModuleTest(unittest.TestCase):
             (stuntgres.STRING, dbapi20.STRING),
             (stuntgres.Binary, dbapi20.Binary),
             (stuntgres.TimestampFromTicks, dbapi20.TimestampFromTicks),
+            (stuntgres.Copy, copy.Copy),
+            (stuntgres.AsyncCopy, copy_async.AsyncCopy),
+            (stuntgres.ServerCursor, server_cursor.ServerCursor),
+            (stuntgres.AsyncServerCursor, server_cursor_async.AsyncServerCursor),
+            (stuntgres.Xid, _xid.Xid),
+            (stuntgres.drop_cluster, _conn_control.drop_cluster),
+            (stuntgres.libspq_version, _conn_control.libspq_version),
         ]
         for exported, original in pairs:
             self.assertIs(exported, original)

@@ -12,8 +12,6 @@ from .pq import TransactionStatus
 
 Buffer = Union[bytes, bytearray, memoryview]
 
-EXPORTS: tuple[str, ...] = ("drop_cluster", "libspq_version")
-
 
 def libspq_version() -> str:
     """Return the version of the libspq library in use, for example '0.1.0'."""
@@ -76,67 +74,3 @@ async def _await_control(future: Any) -> Any:
             pass
         raise cancelled
 
-
-class ControlMixin:
-    """Members of Connection: reset, dump and restore of its database."""
-
-    def reset_database(self: Any) -> None:
-        """Remove every persistent object and all data of the database.
-
-        The cluster, its roles, its other databases and this connection stay.
-        """
-        with self.lock:
-            _check_idle(self, "reset_database")
-            _call(self, "reset")
-
-    def dump(self: Any) -> bytes:
-        """Return the content of the database as bytes for restore()."""
-        with self.lock:
-            _check_idle(self, "dump")
-            data: bytes = _call(self, "dump")
-        return data
-
-    def restore(self: Any, data: Buffer) -> None:
-        """Replace the content of the database with a dump."""
-        with self.lock:
-            _check_idle(self, "restore")
-            _call(self, "restore", bytes(data))
-
-
-class AsyncControlMixin:
-    """Members of AsyncConnection: reset, dump and restore of its database."""
-
-    async def reset_database(self: Any) -> None:
-        """Remove every persistent object and all data of the database.
-
-        The cluster, its roles, its other databases and this connection stay.
-        """
-        import asyncio
-
-        async with self.lock:
-            _check_idle(self, "reset_database")
-            loop = asyncio.get_running_loop()
-            await _await_control(loop.run_in_executor(None, _call, self, "reset"))
-
-    async def dump(self: Any) -> bytes:
-        """Return the content of the database as bytes for restore()."""
-        import asyncio
-
-        async with self.lock:
-            _check_idle(self, "dump")
-            loop = asyncio.get_running_loop()
-            data: bytes = await _await_control(
-                loop.run_in_executor(None, _call, self, "dump")
-            )
-        return data
-
-    async def restore(self: Any, data: Buffer) -> None:
-        """Replace the content of the database with a dump."""
-        import asyncio
-
-        async with self.lock:
-            _check_idle(self, "restore")
-            loop = asyncio.get_running_loop()
-            await _await_control(
-                loop.run_in_executor(None, _call, self, "restore", bytes(data))
-            )
