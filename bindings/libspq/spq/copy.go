@@ -1,10 +1,6 @@
 package spq
 
-import (
-	"fmt"
-
-	"stuntgres/internal/pgsession"
-)
+import "stuntgres/internal/pgsession"
 
 func (c *Conn) PutCopyData(data []byte) int {
 	defer c.recoverCall()
@@ -71,52 +67,26 @@ func (c *Conn) GetCopyData() (row []byte, rc int) {
 		var err error
 		switch m.tag {
 		case 'A':
-			var notification Notification
-			notification, err = DecodeNotification(m.body)
-			if err == nil {
-				c.notificationArrived(notification)
-			}
+			err = c.takeNotification(m.body)
 		case 'N':
-			var fields []ErrorField
-			fields, err = DecodeErrorFields(m.body)
-			if err == nil {
-				c.noticeArrived(fields)
-			}
+			err = c.takeNotice(m.body)
 		case 'S':
-			var name, value string
-			name, value, err = DecodeParameterStatus(m.body)
-			if err == nil {
-				c.parameterStatus(name, value)
-			}
-		case 'd':
-			c.rbuf = c.rbuf[1:]
-			if len(c.rbuf) == 0 {
-				c.rbuf = nil
-			}
-			if len(m.body) == 0 {
-				continue
-			}
-			return m.body, len(m.body)
-		case 'c':
-			c.rbuf = c.rbuf[1:]
-			if len(c.rbuf) == 0 {
-				c.rbuf = nil
-			}
-			c.async = asyncBusy
-			return nil, -1
+			err = c.takeParameterStatus(m.body)
+		case 'd', 'c':
 		default:
 			c.async = asyncBusy
 			return nil, -1
 		}
-		c.rbuf = c.rbuf[1:]
-		if len(c.rbuf) == 0 {
-			c.rbuf = nil
-		}
-		if err != nil {
-			c.appendError(fmt.Sprintf("message contents do not agree with length in message type \"%c\"", m.tag))
-			c.saveErrorResult()
-			c.async = asyncReady
+		c.consume(1)
+		switch {
+		case err != nil:
+			c.malformedMessage(m.tag)
 			return nil, -2
+		case m.tag == 'c':
+			c.async = asyncBusy
+			return nil, -1
+		case m.tag == 'd' && len(m.body) > 0:
+			return m.body, len(m.body)
 		}
 	}
 }
