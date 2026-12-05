@@ -57,8 +57,8 @@ package bindings/libspq/spq                all libpq behavior
   consumed the notices has returned: Go hands them over as result blocks queued on the
   connection object; C pops, calls the receiver and frees. No Go frame is on the stack
   and no lock is held during a callback.
-- **F8 No panic crosses the boundary.** Every `spqgo_*` function has a deferred
-  `recover()` that turns a panic into the function's failure value. (`spq` already
+- **F8 No panic crosses the boundary.** Every `spqgo_*` function defers a recover
+  helper of `recover.go` that turns a panic into the function's failure value. (`spq` already
   recovers internally, CLIENT R5; this is the second line.)
 - **F9 Build tag.** Every Go file of package `main` starts with
   `//go:build libspq && cgo && linux`. Without the tag the directory has no Go files,
@@ -76,6 +76,7 @@ bindings/libspq/
   README.md                 contract of the directory (build, layout, rules)
   exports.map               linker version script (section 8.2)
   main.go                   package clause, #cgo flags, func main
+  recover.go                recover helpers deferred by every spqgo_* export (F8)
   version.c                 SPQlibVersion, SPQisthreadsafe, SPQXversion
   include/libspq-fe.h       the libpq subset (section 3.1)
   include/libspq-ext.h      SPQX extensions (section 3.2)
@@ -978,15 +979,18 @@ definitions in the preamble of a file that uses `//export`.
 - **Type mapping**: `C.uintptr_t` handle; `*C.SPGconn`, `*C.SPGresult`,
   `*C.SPQconninfoOption`, `*C.SPGnotify`; `*C.char` strings; `C.int`; `C.size_t`;
   `C.SPQOid`; `*C.uchar` for `unsigned char *`.
-- **Panics (F8)**: every export has named results and starts with
+- **Panics (F8)**: every export has named results and starts by deferring one helper
+  of `recover.go` directly (recover works only in the deferred call itself):
 
   ```go
-  defer func() {
-  	if recover() != nil {
-  		rc = 0 // the failure value of this export, listed in 5.3
-  	}
-  }()
+  defer recoverAs(&rc, 0) // the failure value of this export, listed in 5.3
   ```
+
+  `recoverAsBlocking(&res, wouldBlock)` is the form for the exports that report
+  would-block, `recoverQuietly()` for the exports without a result, and
+  `recoverAsEscapeFailure(&rc, to, errorOut)` for the escape exports that write into the
+  caller's buffer. `spqgo_cluster_drop` keeps its own deferred closure: its failure
+  value is a `malloc` string made only after a panic.
 
 - **Notices (F7)**: an export marked ◆ in 5.3 has `defer queueNotices(conn, c)` right
   after the handle lookup (so it runs before the recover handler). The C caller then
@@ -1003,6 +1007,11 @@ definitions in the preamble of a file that uses `//export`.
 | `goString(s *C.char) string` | `conn.go` | `""` for NULL, else `C.GoString(s)` |
 | `optString(s *C.char) *string` | `conn.go` | nil for NULL, else pointer to `C.GoString(s)` |
 | `boolInt(b bool) C.int` | `conn.go` | 1 or 0 |
+| `recoverAs[T any](result *T, failure T)` | `recover.go` | deferred; after a panic `*result = failure` |
+| `recoverAsBlocking[T any](result *T, wouldBlock *C.int)` | `recover.go` | deferred; after a panic the zero result and `*wouldBlock = 0` |
+| `recoverQuietly()` | `recover.go` | deferred; drops a panic |
+| `recoverAsEscapeFailure(result *C.size_t, to *C.char, errorOut *C.int)` | `recover.go` | deferred; after a panic 0, `*to = 0`, and `*errorOut = 1` when not NULL |
+| `connIntFailure(which C.int) C.int` | `conn.go` | the failure value of `spqgo_conn_int` per selector (5.3) |
 | `queueNotices(conn *C.SPGconn, c *spq.Conn)` | `notices.go` | for each of `c.TakeNotices()`: `res := newCResult(&conn.hooks, n)`; if not nil, `C.spq_conn_queue_notice(conn, res)` |
 | `newCResult(hooks *C.struct_spq_hooks, r *spq.Result) *C.SPGresult` | `result.go` | below |
 | `goParams(n C.int, values **C.char, lengths, formats *C.int) []spq.Param` | `extended.go` | below |

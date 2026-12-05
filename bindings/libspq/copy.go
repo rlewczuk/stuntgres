@@ -13,11 +13,7 @@ import "unsafe"
 
 //export spqgo_put_copy_data
 func spqgo_put_copy_data(h C.uintptr_t, conn *C.SPGconn, buffer *C.char, nbytes C.int) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = -1
-		}
-	}()
+	defer recoverAs(&rc, -1)
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	var data []byte
@@ -30,21 +26,13 @@ func spqgo_put_copy_data(h C.uintptr_t, conn *C.SPGconn, buffer *C.char, nbytes 
 
 //export spqgo_put_copy_end
 func spqgo_put_copy_end(h C.uintptr_t, errormsg *C.char) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = -1
-		}
-	}()
+	defer recoverAs(&rc, -1)
 	return C.int(lookup(h).PutCopyEnd(optString(errormsg)))
 }
 
 //export spqgo_get_copy_data
 func spqgo_get_copy_data(h C.uintptr_t, conn *C.SPGconn, buffer **C.char) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = -2
-		}
-	}()
+	defer recoverAs(&rc, -2)
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	row, n := c.GetCopyData()

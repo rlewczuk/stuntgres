@@ -32,15 +32,7 @@ func escapeAlloc(data []byte) unsafe.Pointer {
 
 //export spqgo_escape_string_conn
 func spqgo_escape_string_conn(h C.uintptr_t, to *C.char, from *C.char, n C.size_t, errorOut *C.int) (rc C.size_t) {
-	defer func() {
-		if recover() != nil {
-			rc = 0
-			*to = 0
-			if errorOut != nil {
-				*errorOut = 1
-			}
-		}
-	}()
+	defer recoverAsEscapeFailure(&rc, to, errorOut)
 	data, ok := lookup(h).EscapeStringConn(escapeInput(unsafe.Pointer(from), n))
 	out := unsafe.Slice((*byte)(unsafe.Pointer(to)), len(data)+1)
 	copy(out, data)
@@ -53,12 +45,7 @@ func spqgo_escape_string_conn(h C.uintptr_t, to *C.char, from *C.char, n C.size_
 
 //export spqgo_escape_string
 func spqgo_escape_string(to *C.char, from *C.char, n C.size_t) (rc C.size_t) {
-	defer func() {
-		if recover() != nil {
-			rc = 0
-			*to = 0
-		}
-	}()
+	defer recoverAsEscapeFailure(&rc, to, nil)
 	data := spq.EscapeStringStatic(escapeInput(unsafe.Pointer(from), n))
 	out := unsafe.Slice((*byte)(unsafe.Pointer(to)), len(data)+1)
 	copy(out, data)
@@ -68,11 +55,7 @@ func spqgo_escape_string(to *C.char, from *C.char, n C.size_t) (rc C.size_t) {
 
 //export spqgo_escape_literal
 func spqgo_escape_literal(h C.uintptr_t, from *C.char, n C.size_t, identifier C.int) (rc *C.char) {
-	defer func() {
-		if recover() != nil {
-			rc = nil
-		}
-	}()
+	defer recoverAs(&rc, nil)
 	c := lookup(h)
 	input := escapeInput(unsafe.Pointer(from), n)
 	var data []byte
@@ -90,11 +73,7 @@ func spqgo_escape_literal(h C.uintptr_t, from *C.char, n C.size_t, identifier C.
 
 //export spqgo_escape_bytea
 func spqgo_escape_bytea(h C.uintptr_t, from *C.uchar, n C.size_t, toLength *C.size_t) (rc *C.uchar) {
-	defer func() {
-		if recover() != nil {
-			rc = nil
-		}
-	}()
+	defer recoverAs(&rc, nil)
 	input := escapeInput(unsafe.Pointer(from), n)
 	var data []byte
 	if h == 0 {
@@ -111,11 +90,7 @@ func spqgo_escape_bytea(h C.uintptr_t, from *C.uchar, n C.size_t, toLength *C.si
 
 //export spqgo_unescape_bytea
 func spqgo_unescape_bytea(from *C.uchar, n C.size_t, retbuflen *C.size_t) (rc *C.uchar) {
-	defer func() {
-		if recover() != nil {
-			rc = nil
-		}
-	}()
+	defer recoverAs(&rc, nil)
 	data := spq.UnescapeBytea(escapeInput(unsafe.Pointer(from), n))
 	result := (*C.uchar)(escapeAlloc(data))
 	if retbuflen != nil {

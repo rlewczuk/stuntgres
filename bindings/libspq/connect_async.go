@@ -42,7 +42,7 @@ func goPairs(keywords, values **C.char) (k, v []string) {
 
 //export spqgo_connect_start
 func spqgo_connect_start(conn *C.SPGconn, conninfo *C.char) {
-	defer func() { _ = recover() }()
+	defer recoverQuietly()
 	c := spq.ConnectStart(goString(conninfo))
 	defer queueNotices(conn, c)
 	attach(conn, c)
@@ -50,7 +50,7 @@ func spqgo_connect_start(conn *C.SPGconn, conninfo *C.char) {
 
 //export spqgo_connect_params
 func spqgo_connect_params(conn *C.SPGconn, keywords, values **C.char, expand, start C.int) {
-	defer func() { _ = recover() }()
+	defer recoverQuietly()
 	k, v := goPairs(keywords, values)
 	var c *spq.Conn
 	if start != 0 {
@@ -64,17 +64,13 @@ func spqgo_connect_params(conn *C.SPGconn, keywords, values **C.char, expand, st
 
 //export spqgo_connect_poll
 func spqgo_connect_poll(h C.uintptr_t) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = C.int(C.SPGRES_POLLING_FAILED)
-		}
-	}()
+	defer recoverAs(&rc, C.int(C.SPGRES_POLLING_FAILED))
 	return C.int(lookup(h).ConnectPoll())
 }
 
 //export spqgo_reset
 func spqgo_reset(h C.uintptr_t, conn *C.SPGconn) {
-	defer func() { _ = recover() }()
+	defer recoverQuietly()
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	c.Reset()
@@ -82,21 +78,13 @@ func spqgo_reset(h C.uintptr_t, conn *C.SPGconn) {
 
 //export spqgo_ping
 func spqgo_ping(conninfo *C.char) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = C.int(C.SPQPING_NO_ATTEMPT)
-		}
-	}()
+	defer recoverAs(&rc, C.int(C.SPQPING_NO_ATTEMPT))
 	return C.int(spq.Ping(goString(conninfo)))
 }
 
 //export spqgo_ping_params
 func spqgo_ping_params(keywords, values **C.char, expand C.int) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = C.int(C.SPQPING_NO_ATTEMPT)
-		}
-	}()
+	defer recoverAs(&rc, C.int(C.SPQPING_NO_ATTEMPT))
 	k, v := goPairs(keywords, values)
 	return C.int(spq.PingParams(k, v, expand != 0))
 }

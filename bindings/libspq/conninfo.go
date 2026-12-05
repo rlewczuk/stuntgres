@@ -35,11 +35,7 @@ func cOptions(options []spq.Option) *C.SPQconninfoOption {
 
 //export spqgo_conninfo_parse
 func spqgo_conninfo_parse(conninfo *C.char, errmsg **C.char) (o *C.SPQconninfoOption) {
-	defer func() {
-		if recover() != nil {
-			o = nil
-		}
-	}()
+	defer recoverAs(&o, nil)
 	options, err := spq.ParseConninfo(goString(conninfo))
 	if err != nil {
 		if errmsg != nil {
@@ -52,20 +48,12 @@ func spqgo_conninfo_parse(conninfo *C.char, errmsg **C.char) (o *C.SPQconninfoOp
 
 //export spqgo_conndefaults
 func spqgo_conndefaults() (o *C.SPQconninfoOption) {
-	defer func() {
-		if recover() != nil {
-			o = nil
-		}
-	}()
+	defer recoverAs(&o, nil)
 	return cOptions(spq.DefaultOptions())
 }
 
 //export spqgo_conninfo
 func spqgo_conninfo(h C.uintptr_t) (o *C.SPQconninfoOption) {
-	defer func() {
-		if recover() != nil {
-			o = nil
-		}
-	}()
+	defer recoverAs(&o, nil)
 	return cOptions(lookup(h).Conninfo())
 }

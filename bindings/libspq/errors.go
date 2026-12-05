@@ -17,11 +17,7 @@ import (
 
 //export spqgo_format_error
 func spqgo_format_error(res *C.SPGresult, verbosity, showContext C.int) (s *C.char) {
-	defer func() {
-		if recover() != nil {
-			s = nil
-		}
-	}()
+	defer recoverAs(&s, nil)
 	stored := unsafe.Slice(res.errFields, int(res.nerrFields))
 	fields := make([]spq.ErrorField, len(stored))
 	for i, f := range stored {
@@ -35,20 +31,12 @@ func spqgo_format_error(res *C.SPGresult, verbosity, showContext C.int) (s *C.ch
 
 //export spqgo_set_error_verbosity
 func spqgo_set_error_verbosity(h C.uintptr_t, v C.int) (old C.int) {
-	defer func() {
-		if recover() != nil {
-			old = C.SPQERRORS_DEFAULT
-		}
-	}()
+	defer recoverAs(&old, C.SPQERRORS_DEFAULT)
 	return C.int(lookup(h).SetErrorVerbosity(spq.Verbosity(v)))
 }
 
 //export spqgo_set_error_context_visibility
 func spqgo_set_error_context_visibility(h C.uintptr_t, v C.int) (old C.int) {
-	defer func() {
-		if recover() != nil {
-			old = C.SPQSHOW_CONTEXT_ERRORS
-		}
-	}()
+	defer recoverAs(&old, C.SPQSHOW_CONTEXT_ERRORS)
 	return C.int(lookup(h).SetErrorContextVisibility(spq.ContextVisibility(v)))
 }

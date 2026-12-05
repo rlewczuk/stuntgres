@@ -11,12 +11,7 @@ import "C"
 
 //export spqgo_exec_start
 func spqgo_exec_start(h C.uintptr_t, conn *C.SPGconn, wouldBlock *C.int) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = 0
-			*wouldBlock = 0
-		}
-	}()
+	defer recoverAsBlocking(&rc, wouldBlock)
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	ready, wb := c.ExecStart()
@@ -26,12 +21,7 @@ func spqgo_exec_start(h C.uintptr_t, conn *C.SPGconn, wouldBlock *C.int) (rc C.i
 
 //export spqgo_exec_finish
 func spqgo_exec_finish(h C.uintptr_t, conn *C.SPGconn, wouldBlock *C.int) (res *C.SPGresult) {
-	defer func() {
-		if recover() != nil {
-			res = nil
-			*wouldBlock = 0
-		}
-	}()
+	defer recoverAsBlocking(&res, wouldBlock)
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	r, wb := c.ExecFinish()

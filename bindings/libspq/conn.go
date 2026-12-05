@@ -54,9 +54,7 @@ func boolInt(b bool) C.int {
 
 //export spqgo_connect
 func spqgo_connect(conn *C.SPGconn, conninfo *C.char) {
-	defer func() {
-		_ = recover()
-	}()
+	defer recoverQuietly()
 	c := spq.Connect(goString(conninfo))
 	defer queueNotices(conn, c)
 	attach(conn, c)
@@ -64,29 +62,14 @@ func spqgo_connect(conn *C.SPGconn, conninfo *C.char) {
 
 //export spqgo_finish
 func spqgo_finish(h C.uintptr_t) {
-	defer func() {
-		_ = recover()
-	}()
+	defer recoverQuietly()
 	lookup(h).Close()
 	cgo.Handle(h).Delete()
 }
 
 //export spqgo_conn_int
 func spqgo_conn_int(h C.uintptr_t, which C.int) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			switch which {
-			case C.SPQ_INT_STATUS:
-				rc = C.SPQ_CONNECTION_BAD
-			case C.SPQ_INT_TRANSACTION_STATUS:
-				rc = C.SPQTRANS_UNKNOWN
-			case C.SPQ_INT_SOCKET, C.SPQ_INT_CANCEL_FD:
-				rc = -1
-			default:
-				rc = 0
-			}
-		}
-	}()
+	defer recoverAs(&rc, connIntFailure(which))
 	c := lookup(h)
 	switch which {
 	case C.SPQ_INT_STATUS:
@@ -108,13 +91,23 @@ func spqgo_conn_int(h C.uintptr_t, which C.int) (rc C.int) {
 	}
 }
 
+// connIntFailure is the value spqgo_conn_int returns for which after a panic.
+func connIntFailure(which C.int) C.int {
+	switch which {
+	case C.SPQ_INT_STATUS:
+		return C.SPQ_CONNECTION_BAD
+	case C.SPQ_INT_TRANSACTION_STATUS:
+		return C.SPQTRANS_UNKNOWN
+	case C.SPQ_INT_SOCKET, C.SPQ_INT_CANCEL_FD:
+		return -1
+	default:
+		return 0
+	}
+}
+
 //export spqgo_conn_string
 func spqgo_conn_string(h C.uintptr_t, which C.int) (s *C.char) {
-	defer func() {
-		if recover() != nil {
-			s = nil
-		}
-	}()
+	defer recoverAs(&s, nil)
 	c := lookup(h)
 	switch which {
 	case C.SPQ_STR_ERROR:
@@ -138,11 +131,7 @@ func spqgo_conn_string(h C.uintptr_t, which C.int) (s *C.char) {
 
 //export spqgo_parameter_status
 func spqgo_parameter_status(h C.uintptr_t, name *C.char) (s *C.char) {
-	defer func() {
-		if recover() != nil {
-			s = nil
-		}
-	}()
+	defer recoverAs(&s, nil)
 	c := lookup(h)
 	value, ok := c.ParameterStatus(goString(name))
 	if !ok {

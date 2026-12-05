@@ -26,10 +26,6 @@ func spqgo_cluster_drop(host, port *C.char) (errmsg *C.char) {
 
 //export spqgo_reset_database
 func spqgo_reset_database(h C.uintptr_t) (rc C.int) {
-	defer func() {
-		if recover() != nil {
-			rc = 0
-		}
-	}()
+	defer recoverAs(&rc, 0)
 	return boolInt(lookup(h).ResetDatabase())
 }

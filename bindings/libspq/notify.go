@@ -13,11 +13,7 @@ import "unsafe"
 
 //export spqgo_notifies
 func spqgo_notifies(h C.uintptr_t, conn *C.SPGconn) (n *C.SPGnotify) {
-	defer func() {
-		if recover() != nil {
-			n = nil
-		}
-	}()
+	defer recoverAs(&n, nil)
 	c := lookup(h)
 	defer queueNotices(conn, c)
 	notification := c.Notifies()
