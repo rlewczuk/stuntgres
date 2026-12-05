@@ -15,7 +15,7 @@ import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
 @Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
-class ConnFeatureRootTest {
+class ConnFeatureTest {
     @Test
     void transactionStatus(TestDatabase db) throws Exception {
         PgConnection connection = (PgConnection) db.connect();

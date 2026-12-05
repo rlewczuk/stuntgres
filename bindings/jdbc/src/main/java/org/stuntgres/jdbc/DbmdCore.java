@@ -3,6 +3,7 @@ package org.stuntgres.jdbc;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,7 +20,7 @@ import org.stuntgres.util.PSQLState;
  * the internal methods hold the connection lock, except {@link #hideUnprivileged()},
  * which reads a final field; literal and final-field answers take no lock.
  */
-abstract class DbmdCore extends DatabaseMetaDataRoot {
+abstract class DbmdCore implements DatabaseMetaData {
     private static final String VERSION_RESOURCE = "/org/stuntgres/version.properties";
 
     private static final String MAX_NAME_LENGTH_SQL =

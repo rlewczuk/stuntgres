@@ -4,12 +4,13 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import org.stuntgres.pq.PqResult;
 
 /** Statement state, including shared result membership. */
-abstract class StmtCore extends StatementRoot {
+abstract class StmtCore implements Statement {
     final PgConnection connection;
     final int resultSetType;
     final int resultSetConcurrency;

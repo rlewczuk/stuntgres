@@ -1,5 +1,6 @@
 package org.stuntgres.jdbc;
 
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
@@ -24,7 +25,7 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** Owns one pq session and the lock shared by its JDBC objects. */
-abstract class ConnCore extends ConnectionRoot {
+abstract class ConnCore implements Connection {
     private static final String DATATYPE_PREFIX = "datatype.";
 
     final ReentrantLock lock = new ReentrantLock();

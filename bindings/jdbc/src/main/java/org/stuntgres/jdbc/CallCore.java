@@ -1,5 +1,6 @@
 package org.stuntgres.jdbc;
 
+import java.sql.CallableStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -14,7 +15,9 @@ import org.stuntgres.util.PSQLState;
  * Registers OUT parameters, executes a call and keeps the single OUT row for the
  * getters, following the registration and execution rules of design sections 3.2 to 3.5.
  */
-abstract class CallCore extends CallableRoot {
+abstract class CallCore extends PgPreparedStatement implements CallableStatement {
+    private static final String[] NO_RETURNING_COLUMNS = new String[0];
+
     final boolean isFunction;
     private final int[] registered;
     private final int[] checked;
@@ -24,7 +27,7 @@ abstract class CallCore extends CallableRoot {
 
     CallCore(PgConnection connection, CallEscape call, int type, int concurrency,
             int holdability) throws SQLException {
-        super(connection, call, type, concurrency, holdability);
+        super(connection, call.sql(), type, concurrency, holdability, NO_RETURNING_COLUMNS);
         this.isFunction = call.isFunction();
         this.registered = new int[parameters.length];
         this.checked = new int[parameters.length];

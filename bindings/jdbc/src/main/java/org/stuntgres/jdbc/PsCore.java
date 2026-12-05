@@ -1,5 +1,6 @@
 package org.stuntgres.jdbc;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -11,7 +12,7 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** Stores prepared SQL and its bindings, and executes through the statement result chain. */
-abstract class PsCore extends PreparedRoot {
+abstract class PsCore extends PgStatement implements PreparedStatement {
     private static final int MAX_PARAMETERS = 65535;
     private static final ParamValue[] NO_PARAMETERS = new ParamValue[0];
     private static final String[] NO_COLUMNS = {};
@@ -24,7 +25,7 @@ abstract class PsCore extends PreparedRoot {
     // The connection factory holds connection.lock.
     PsCore(PgConnection connection, String sql, int type, int concurrency,
             int holdability, String[] returningColumns) throws SQLException {
-        super(connection, sql, type, concurrency, holdability, returningColumns);
+        super(connection, type, concurrency, holdability);
         this.sql = sql;
         // A null column array requests no generated keys, like an empty one.
         statements = parse(sql, true,

@@ -9,7 +9,7 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** Shared result ownership, lifetime and forward cursor state. */
-abstract class RsCore extends ResultSetRoot {
+abstract class RsCore implements ResultSet {
     final StmtCore statement;
     final PgConnection connection;
     final int type;

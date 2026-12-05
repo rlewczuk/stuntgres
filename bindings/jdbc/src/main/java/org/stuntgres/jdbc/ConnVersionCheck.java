@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import org.stuntgres.core.BaseConnection;
 import org.stuntgres.pq.Feature;
 import org.stuntgres.pq.PqCancel;
 import org.stuntgres.pq.PqCluster;
@@ -20,7 +21,7 @@ import org.stuntgres.util.PSQLState;
  * (JDBC-FEATURES 13.2). A real libpq is skipped: oracle and server mode connect with
  * {@code stuntgres.test.native.prefix=PQ}, so every connection there proves the skip.
  */
-abstract class ConnVersionCheck extends ConnFeatureRoot {
+abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
     private static final String VERSION_RESOURCE = "/org/stuntgres/version.properties";
 
     // Set only after a successful check; a skip and a mismatch leave it false.

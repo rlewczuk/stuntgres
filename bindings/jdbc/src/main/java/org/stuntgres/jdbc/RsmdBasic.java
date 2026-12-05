@@ -1,12 +1,14 @@
 package org.stuntgres.jdbc;
 
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import org.stuntgres.PGResultSetMetaData;
 import org.stuntgres.core.Oid;
 import org.stuntgres.core.PgType;
 import org.stuntgres.core.TypeTable;
 
 /** Answers result-set metadata from detached descriptors and the shared type table. */
-abstract class RsmdBasic extends ResultSetMetaDataRoot {
+abstract class RsmdBasic implements ResultSetMetaData, PGResultSetMetaData {
     final PgConnection connection;
     final ResultData data;
 
