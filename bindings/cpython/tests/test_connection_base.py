@@ -17,9 +17,7 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(
             names,
             [
-                "BaseConnection", "TpcBaseMixin", "CancelMixin",
-                "NotifyMixin", "NoticesMixin", "TxnOptionsMixin", "ExecMixin",
-                "ConnCore", "object",
+                "BaseConnection", "ConnCore", "object",
             ],
         )
 

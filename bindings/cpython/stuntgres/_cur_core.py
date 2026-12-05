@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class CurCore:
-    """Everything a cursor remembers, and execute(); the mixins add the rest."""
+    """Everything a cursor remembers, and execute(); BaseCursor adds the rest."""
 
     def __init__(
         self, connection: Any, *, row_factory: RowFactory | None = None
@@ -183,3 +183,14 @@ class CurCore:
     def _set_row_maker(self) -> None:
         maker = self._row_factory(self)
         self._make_row = None if maker is tuple else maker
+
+    def setinputsizes(self, sizes: Sequence[Any]) -> None:
+        """Do nothing: parameters need no size declaration (PEP 249)."""
+
+    def setoutputsize(self, size: int, column: int | None = None) -> None:
+        """Do nothing: columns need no size declaration (PEP 249)."""
+
+    @property
+    def lastrowid(self) -> None:
+        """Always None: PostgreSQL tables have no row IDs (PEP 249 extension)."""
+        return None

@@ -12,7 +12,7 @@ from stuntgres.pq import ConnStatus, DiagnosticField, ExecStatus, PGconn, PGresu
 from stuntgres.pq._params import (
     prepare_params, prepared_params, query_params, types_array, values_arrays,
 )
-from stuntgres.pq._pgconn_exec import check_sent, make_result
+from stuntgres.pq._pgconn import check_sent, make_result
 from tests import support
 
 

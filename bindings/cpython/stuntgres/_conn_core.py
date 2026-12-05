@@ -1,4 +1,4 @@
-"""State and life cycle shared by Connection and AsyncConnection."""
+"""State, checks and the command path shared by Connection and AsyncConnection."""
 from __future__ import annotations
 
 import enum
@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 from . import errors as e
 from . import generators
 from ._connection_info import ConnectionInfo
-from ._gentypes import PQGenConn
+from ._diagnostic import error_from_result
+from ._gentypes import PQGen, PQGenConn
 from .adapt import AdaptersMap, context_adapters
-from .pq import ConnStatus, TransactionStatus
+from .pq import ConnStatus, ExecStatus, TransactionStatus
 from .rows import RowFactory, tuple_row
 
 if TYPE_CHECKING:
@@ -84,8 +85,21 @@ def _route_notify(wself: Callable[[], Any], pgn: PGnotify) -> None:
         self._on_notify(pgn)
 
 
+_LEVELS = {
+    IsolationLevel.READ_UNCOMMITTED: b"READ UNCOMMITTED",
+    IsolationLevel.READ_COMMITTED: b"READ COMMITTED",
+    IsolationLevel.REPEATABLE_READ: b"REPEATABLE READ",
+    IsolationLevel.SERIALIZABLE: b"SERIALIZABLE",
+}
+
+_OK = (ExecStatus.COMMAND_OK, ExecStatus.TUPLES_OK)
+_FAILED = (
+    ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE,
+)
+
+
 class ConnCore:
-    """Everything a connection remembers; the mixins add behavior only."""
+    """Everything a connection remembers, its checks and its command path."""
 
     # PEP 249 optional extension: the exceptions as connection attributes.
     Warning = e.Warning
@@ -224,10 +238,6 @@ class ConnCore:
                 f" (transaction status {name})"
             )
 
-    def _begin_statement(self) -> bytes:
-        """The statement that starts a transaction; see the options mixin."""
-        return b"BEGIN"
-
     def _finish(self) -> None:
         """Close the native connection; never waits for a running statement."""
         self._closed = True
@@ -238,7 +248,123 @@ class ConnCore:
         raise NotImplementedError
 
     def _on_notice(self, result: PGresult) -> None:
-        """Called inside the library for every notice; see the notices mixin."""
+        """Called inside the library for every notice; BaseConnection routes it."""
 
     def _on_notify(self, pgn: PGnotify) -> None:
-        """Called for every notification; see the notify mixin."""
+        """Called for every notification; BaseConnection routes it."""
+
+    @property
+    def isolation_level(self) -> IsolationLevel | None:
+        """Isolation level of new transactions; None: the session default."""
+        return self._isolation_level
+
+    @isolation_level.setter
+    def isolation_level(self, value: IsolationLevel | None) -> None:
+        self._assign("isolation_level", value)
+
+    @property
+    def read_only(self) -> bool | None:
+        """Whether new transactions are read-only; None: the session default."""
+        return self._read_only
+
+    @read_only.setter
+    def read_only(self, value: bool | None) -> None:
+        self._assign("read_only", value)
+
+    @property
+    def deferrable(self) -> bool | None:
+        """Whether new transactions are deferrable; None: the session default."""
+        return self._deferrable
+
+    @deferrable.setter
+    def deferrable(self, value: bool | None) -> None:
+        self._assign("deferrable", value)
+
+    def _set_isolation_level(self, value: IsolationLevel | None) -> None:
+        self._check_intrans("isolation_level")
+        self._isolation_level = None if value is None else IsolationLevel(value)
+
+    def _set_read_only(self, value: bool | None) -> None:
+        self._check_intrans("read_only")
+        self._read_only = None if value is None else bool(value)
+
+    def _set_deferrable(self, value: bool | None) -> None:
+        self._check_intrans("deferrable")
+        self._deferrable = None if value is None else bool(value)
+
+    def _begin_statement(self) -> bytes:
+        """BEGIN with the options the three attributes ask for."""
+        parts = [b"BEGIN"]
+        if self._isolation_level is not None:
+            parts.append(b"ISOLATION LEVEL " + _LEVELS[self._isolation_level])
+        if self._read_only is not None:
+            parts.append(b"READ ONLY" if self._read_only else b"READ WRITE")
+        if self._deferrable is not None:
+            parts.append(b"DEFERRABLE" if self._deferrable else b"NOT DEFERRABLE")
+        return b" ".join(parts)
+
+    @property
+    def autocommit(self) -> bool:
+        """False (the default): a transaction is begun before a statement."""
+        return self._autocommit
+
+    @autocommit.setter
+    def autocommit(self, value: bool) -> None:
+        self._assign("autocommit", value)
+
+    def _set_autocommit(self, value: bool) -> None:
+        self._check_intrans("autocommit")
+        self._autocommit = bool(value)
+
+    def _exec_command(self, command: bytes) -> PQGen[PGresult]:
+        """Run a statement of the connection's own; return its last result."""
+        self._check_open()
+        self.pgconn.send_query(command)
+        results = yield from generators.execute(self.pgconn)
+        if not results:
+            raise e.InternalError(f"no result for {command.decode('ascii', 'replace')}")
+        for result in results:
+            if result.status in _FAILED:
+                raise error_from_result(result, self.pgconn._encoding)
+        result = results[-1]
+        if result.status not in _OK:
+            name = ExecStatus(result.status).name
+            raise e.InternalError(
+                f"unexpected result {name} for {command.decode('ascii', 'replace')}"
+            )
+        return result
+
+    def _start_query(self) -> PQGen[None]:
+        """Before a statement: BEGIN when autocommit is off and none is open."""
+        self._check_open()
+        if self._autocommit:
+            return
+        if self.pgconn.transaction_status != TransactionStatus.IDLE:
+            return
+        yield from self._exec_command(self._begin_statement())
+
+    def _check_not_managed(self, method: str) -> None:
+        if self._num_transactions:
+            raise e.ProgrammingError(
+                f"{method}() cannot be used inside a transaction() block"
+            )
+        if self._tpc is not None:
+            raise e.ProgrammingError(
+                f"{method}() cannot be used during a two-phase transaction"
+            )
+
+    def _commit_gen(self) -> PQGen[None]:
+        """COMMIT, unless the session is idle."""
+        self._check_open()
+        self._check_not_managed("commit")
+        if self.pgconn.transaction_status == TransactionStatus.IDLE:
+            return
+        yield from self._exec_command(b"COMMIT")
+
+    def _rollback_gen(self) -> PQGen[None]:
+        """ROLLBACK, unless the session is idle."""
+        self._check_open()
+        self._check_not_managed("rollback")
+        if self.pgconn.transaction_status == TransactionStatus.IDLE:
+            return
+        yield from self._exec_command(b"ROLLBACK")

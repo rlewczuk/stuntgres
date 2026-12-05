@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import importlib
 import os
 import types
 import unittest
 
 from stuntgres.errors import OperationalError
-from stuntgres.pq._pgconn_base import PGconnBase
+from stuntgres.pq._pgconn import PGconn
 
 
 class BaseTest(unittest.TestCase):
@@ -20,7 +19,7 @@ class BaseTest(unittest.TestCase):
             PQfinish=self.finished.append,
             PQsetNoticeReceiver=lambda *args: None,
         )
-        self.conn = PGconnBase(self.lib, 123)
+        self.conn = PGconn(self.lib, 123)
         self.addCleanup(self.conn.finish)
 
     def test_init(self) -> None:
@@ -66,45 +65,3 @@ class BaseTest(unittest.TestCase):
     def test_repr(self) -> None:
         """The representation identifies a pq connection and its address."""
         self.assertTrue(repr(self.conn).startswith("<stuntgres.pq.PGconn at 0x"))
-
-    def test_stubs(self) -> None:
-        """Every mixin imports and shares the base without adding storage."""
-        pairs = (
-            ("_pgconn_exec", "ExecMixin"),
-            ("_pgconn_prepared", "PreparedMixin"),
-            ("_pgconn_notify", "NotifyMixin"),
-            ("_pgconn_cancel", "CancelMixin"),
-            ("_pgconn_copy", "CopyMixin"),
-            ("_pgconn_rowmodes", "RowModesMixin"),
-        )
-        for module_name, class_name in pairs:
-            with self.subTest(module=module_name):
-                module = importlib.import_module(f"stuntgres.pq.{module_name}")
-                mixin = getattr(module, class_name)
-                self.assertTrue(issubclass(mixin, PGconnBase))
-                self.assertEqual(mixin.__slots__, ())
-
-    def test_composition(self) -> None:
-        """The six mixins compose into one instantiable connection layout."""
-        from stuntgres.pq._pgconn_cancel import CancelMixin
-        from stuntgres.pq._pgconn_copy import CopyMixin
-        from stuntgres.pq._pgconn_exec import ExecMixin
-        from stuntgres.pq._pgconn_notify import NotifyMixin
-        from stuntgres.pq._pgconn_prepared import PreparedMixin
-        from stuntgres.pq._pgconn_rowmodes import RowModesMixin
-
-        class Composed(
-            PreparedMixin,
-            RowModesMixin,
-            CancelMixin,
-            NotifyMixin,
-            CopyMixin,
-            ExecMixin,
-        ):
-            """Combine all connection behaviors with no additional storage."""
-
-            __slots__ = ()
-
-        conn = Composed(self.lib, 123)
-        self.addCleanup(conn.finish)
-        self.assertIs(Composed.__mro__[-2], PGconnBase)

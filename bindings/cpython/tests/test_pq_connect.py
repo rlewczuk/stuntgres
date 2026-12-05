@@ -270,17 +270,9 @@ class ConnectTest(support.DatabaseTestCase):
             [cls.__name__ for cls in PGconn.__mro__],
             [
                 "PGconn",
-                "PreparedMixin",
-                "RowModesMixin",
-                "CancelMixin",
-                "NotifyMixin",
-                "CopyMixin",
-                "ExecMixin",
-                "PGconnBase",
                 "object",
             ],
         )
-        self.assertEqual(PGconn.__slots__, ())
         self.assertFalse(hasattr(self.connect(), "__dict__"))
 
     def test_not_defined(self) -> None:

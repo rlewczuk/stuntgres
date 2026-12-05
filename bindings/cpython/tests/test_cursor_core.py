@@ -22,8 +22,7 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(
             [cls.__name__ for cls in Cursor.__mro__],
             [
-                "Cursor", "BaseCursor", "OptionalMixin", "NextsetMixin", "ManyMixin",
-                "FetchMixin", "CurCore", "object",
+                "Cursor", "BaseCursor", "CurCore", "object",
             ],
         )
         self.assertEqual(Cursor.__module__, "stuntgres")

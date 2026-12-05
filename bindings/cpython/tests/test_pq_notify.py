@@ -143,7 +143,7 @@ class NotifyUnitTest(unittest.TestCase):
 
     def test_constructor_failure_frees(self) -> None:
         """Failure while building the Python value still releases ownership."""
-        with mock.patch("stuntgres.pq._pgconn_notify.PGnotify",
+        with mock.patch("stuntgres.pq._pgconn.PGnotify",
                         side_effect=ValueError("construction failed")):
             with self.assertRaisesRegex(ValueError, r"\Aconstruction failed\Z"):
                 self.conn.notifies()

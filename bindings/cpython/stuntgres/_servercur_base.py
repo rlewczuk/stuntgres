@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from . import errors as e
 from . import generators
 from ._column import Column
-from ._cur_optional import OptionalMixin
+from ._cur_core import CurCore
 from ._cur_results import check_results
 from ._gentypes import PQGen
 from ._queries import Params, Query
@@ -23,7 +23,7 @@ _OUTSIDE = "the position is outside the result"
 _EXISTS = b"SELECT 1 FROM pg_catalog.pg_cursors WHERE name = $1"
 
 
-class ServerCursorBase(OptionalMixin):
+class ServerCursorBase(CurCore):
     """A cursor whose rows stay on the server until they are fetched."""
 
     def __init__(
