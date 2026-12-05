@@ -77,6 +77,11 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		next, w.err = remapScalar(old, ref, m)
 		return next
 	}
+	// Remap copies the whole tree, so every child counts as replaced, nil slots included.
+	mapChild := func(old expr.Expr) (expr.Expr, bool, error) {
+		next, err := remapScalar(old, ref, m)
+		return next, true, err
+	}
 	args := func(old []expr.Expr) []expr.Expr {
 		next := make([]expr.Expr, len(old))
 		for i, n := range old {
@@ -134,22 +139,13 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		}
 		next = n
 	case plan.RowExpr:
-		n, _, w.err = plan.MapRowAnalysis(n, func(old expr.Expr) (expr.Expr, bool, error) { next := child(old); return next, true, w.err })
+		n, _, w.err = plan.MapRowAnalysis(n, mapChild)
 		next = n
-	case plan.FieldExpr:
-		n.Base = child(n.Base)
-		next = n
+	case plan.FieldExpr, plan.SubscriptExpr, plan.CollationExpr, plan.BitwiseExpr, plan.ArithmeticExpr, plan.LikeExpr,
+		plan.NullTestExpr, plan.TruthTestExpr, plan.LogicalExpr, plan.ExtensionPathsExpr:
+		next, _, w.err = plan.MapLexicalChildren(node, nil, mapChild)
 	case plan.ArrayExpr:
 		n.Elements = args(n.Elements)
-		next = n
-	case plan.SubscriptExpr:
-		n, _, w.err = plan.MapSubscript(n, func(old expr.Expr) (expr.Expr, bool, error) {
-			if old == nil {
-				return nil, false, nil
-			}
-			next := child(old)
-			return next, true, w.err
-		})
 		next = n
 	case plan.SubqueryExpr:
 		return w.subqueryExpr(ch, n)
@@ -186,9 +182,6 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 	case *plan.WindowExpr:
 		copy := *n
 		next = &copy
-	case plan.CollationExpr:
-		n.Child = child(n.Child)
-		next = n
 	case plan.CoercionExpr:
 		if n.XMLSerializeResult {
 			if _, _, failure := plan.XMLSerialization(n); failure != nil {
@@ -202,26 +195,17 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 			}
 		}
 		next = n
-	case plan.BitwiseExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		next = n
 	case plan.SelectedOperatorExpr:
 		n.Provider = child(n.Provider)
 		if ref != nil {
 			n.Ref = ref(n.Ref)
 		}
 		next = n
-	case plan.ArithmeticExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		next = n
 	case plan.UnnestExpr:
 		n.Args = args(n.Args)
 		if ref != nil && n.Procedure != nil {
 			n.Ref = ref(n.Ref)
 		}
-		next = n
-	case plan.LikeExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
 		next = n
 	case plan.RowComparisonExpr:
 		return w.rowComparisonExpr(ch, n)
@@ -252,29 +236,17 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 			n.RoutineRef = ref(n.RoutineRef)
 		}
 		next = n
-	case plan.NullTestExpr:
-		n.Child = child(n.Child)
-		next = n
-	case plan.TruthTestExpr:
-		n.Child = child(n.Child)
-		next = n
 	case plan.DistinctExpr:
 		n.Left, n.Right = child(n.Left), child(n.Right)
 		if ref != nil && n.RoutineRef != (ids.ObjectRef{}) {
 			n.RoutineRef = ref(n.RoutineRef)
 		}
 		next = n
-	case plan.LogicalExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		next = n
 	case plan.ConditionalExpr:
 		n.Args = args(n.Args)
 		if ref != nil && n.RoutineRef != (ids.ObjectRef{}) {
 			n.RoutineRef = ref(n.RoutineRef)
 		}
-		next = n
-	case plan.ExtensionPathsExpr:
-		n.Arg = child(n.Arg)
 		next = n
 	case plan.InstalledTextExpr:
 		if n.Dictionary != nil {
@@ -299,12 +271,8 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 	case expr.Referencing:
 		return w.referencingNode(ch, n)
 	case expr.Composite:
-		// Last, so the explicit engine wrappers above keep precedence. Remap
-		// copies the whole tree, so every child counts as replaced.
-		next, _, w.err = expr.Map(n, func(old expr.Expr) (expr.Expr, bool, error) {
-			next, failure := remapScalar(old, ref, m)
-			return next, true, failure
-		})
+		// Last, so the explicit engine wrappers above keep precedence.
+		next, _, w.err = expr.Map(n, mapChild)
 		if w.err == nil && ref != nil {
 			next = remapFoldOwner(next, ref)
 		}
