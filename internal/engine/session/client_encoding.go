@@ -19,13 +19,6 @@ type clientEncodingState struct {
 	cache *clientEncodingCache
 }
 
-func (s *SettingsStore) clientEncodingAuthority() *SettingsStore {
-	if s.clientEncodingOwner != nil {
-		return s.clientEncodingOwner
-	}
-	return s
-}
-
 // AcceptClientEncodingLocked follows successful publication under the effective
 // store's mutex and Session.Mu. Failed/canceled candidates never enter this cache.
 func (s *SettingsStore) AcceptClientEncodingLocked(policy sqltype.ClientEncodingPolicy) {
@@ -33,7 +26,7 @@ func (s *SettingsStore) AcceptClientEncodingLocked(policy sqltype.ClientEncoding
 	if id == 0 || id == 6 {
 		return
 	}
-	owner := s.clientEncodingAuthority()
+	owner := s.physicalStore()
 	owner.clientEncoding.mu.Lock()
 	defer owner.clientEncoding.mu.Unlock()
 	if owner.clientEncoding.cache == nil {
@@ -47,7 +40,7 @@ func (s *SettingsStore) clientEncodingLocked() sqltype.ClientEncodingPolicy {
 		p, _ := sqltype.NewClientEncodingPolicy(id, sqltype.EncodingConversionHandler{}, sqltype.EncodingConversionHandler{})
 		return p
 	}
-	owner := s.clientEncodingAuthority()
+	owner := s.physicalStore()
 	owner.clientEncoding.mu.Lock()
 	defer owner.clientEncoding.mu.Unlock()
 	if owner.clientEncoding.cache == nil {

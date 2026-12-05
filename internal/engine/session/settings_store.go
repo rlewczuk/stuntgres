@@ -40,17 +40,17 @@ type SettingsStore struct {
 	DefaultSources      map[string]DefaultSource // Captured non-registry reset provenance.
 	Actions             map[string]settingAction
 	RoleAction          roleSettingAction
-	NestLevel           int            // Zero outside explicit SAVE frames; transaction base is level one.
-	StatsGeneration     atomic.Uint64  // Physical-session effective consistency authority.
-	statsOwner          *SettingsStore // Detached images share the physical generation.
+	NestLevel           int           // Zero outside explicit SAVE frames; transaction base is level one.
+	StatsGeneration     atomic.Uint64 // Physical-session effective consistency authority.
+	// physical is the physical session's store that detached invocation images
+	// share for StatsGeneration, temporaryBuffers and clientEncoding; nil means
+	// this store. Set once when an image is cloned, never cleared.
+	physical *SettingsStore
 	// Physical-session sticky simulated TEMP initialization; not journaled.
-	// Detached images share the original authority rather than snapshotting it.
 	// Atomic access avoids taking the live store mutex under a detached store's
 	// publication locks.
-	temporaryBuffers     int64
-	temporaryBufferOwner *SettingsStore
-	clientEncoding       clientEncodingState
-	clientEncodingOwner  *SettingsStore
+	temporaryBuffers int64
+	clientEncoding   clientEncodingState
 	// Physical recognition is sticky until terminal cleanup; logical images
 	// reconcile their values under their own mutex before use.
 	pgTrgm             moduleState
@@ -511,9 +511,10 @@ func (s *SettingsStore) TypedValue(name string) settings.Value {
 	return s.DefaultTyped[name]
 }
 
-func (s *SettingsStore) temporaryBufferAuthority() *SettingsStore {
-	if s.temporaryBufferOwner != nil {
-		return s.temporaryBufferOwner
+// physicalStore returns the store that owns the physical-session state.
+func (s *SettingsStore) physicalStore() *SettingsStore {
+	if s.physical != nil {
+		return s.physical
 	}
 	return s
 }
@@ -525,6 +526,6 @@ func (s *SettingsStore) InitializeTemporaryBuffers() {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	if !s.Ended {
-		atomic.CompareAndSwapInt64(&s.temporaryBufferAuthority().temporaryBuffers, 0, int64(s.TypedValue("temp_buffers").Number))
+		atomic.CompareAndSwapInt64(&s.physicalStore().temporaryBuffers, 0, int64(s.TypedValue("temp_buffers").Number))
 	}
 }
