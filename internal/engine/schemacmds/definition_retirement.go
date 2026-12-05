@@ -14,17 +14,13 @@ import (
 // creator which already owns the provider's AccessShare lock can publish new
 // AUTO members while DROP waits. Once granted, capture a fresh closure of the
 // same object; never retry a lookup against a replacement or renamed object.
+// ExecuteSchema calls it for the statements classified retirementProviders.
 func admitDefinitionRetirement(
 	s *core.StatementScope,
 	stage *core.CatalogStage,
 	stmt parser.Statement,
 	input sqltype.InputEnvironment,
 ) (*core.CatalogStage, error) {
-	switch stmt.(type) {
-	case *parser.DropAccessMethod, *parser.DropOperatorFamily, *parser.DropOperatorClass:
-	default:
-		return stage, nil
-	}
 	if len(stage.DomainTargets) == 0 {
 		return stage, nil
 	}

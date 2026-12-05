@@ -102,8 +102,9 @@ func ExecuteSchema(
 	if err != nil || stage == nil {
 		return core.Result{}, err
 	}
+	kind := schemaStatementOf(stmt)
 	stage, err = admitDefinitionMutation(scope, stage, stmt, input, noticeMark)
-	if err == nil {
+	if err == nil && kind.retirement == retirementProviders {
 		stage, err = admitDefinitionRetirement(scope, stage, stmt, input)
 	}
 	if err != nil {
@@ -130,14 +131,12 @@ func ExecuteSchema(
 		}
 	}
 	defer e.DiscardCatalogStage(stage)
-	switch stmt.(type) {
-	case *parser.DropRoutine, *parser.DropLanguage, *parser.DropTransform:
+	if kind.retirement == retirementRoots {
 		if err := acquireRoutineRetirementRoots(scope, stage); err != nil {
 			return core.Result{}, err
 		}
 	}
-	switch stmt.(type) {
-	case *parser.AlterDomain, *parser.AlterType:
+	if kind.identity {
 		// The identity stager records its exact source before companion
 		// displacement. Identity authority has no scalar heap resource.
 		source := stage.DomainBases[0]
@@ -173,62 +172,8 @@ func ExecuteSchema(
 			return core.Result{}, admissionErr
 		}
 	}
-	droppingTypedSource := false
-	switch stmt.(type) {
-	case *parser.DropType, *parser.DropDomain:
-		droppingTypedSource = true
-	}
-	if err := tablecmds.AcquireTypedSources(scope, stage, droppingTypedSource); err != nil {
+	if err := tablecmds.AcquireTypedSources(scope, stage, kind.typedSource); err != nil {
 		return core.Result{}, err
-	}
-	domainMode := parser.DropCascade
-	cascade := false
-	switch s := stmt.(type) {
-	case *parser.DropLanguage:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropTransform:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropAccessMethod:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropTemplate:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropDictionary:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropConfiguration:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropParser:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropType:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropDomain:
-		domainMode = s.Mode
-		cascade = s.Mode == parser.DropCascade
-	case *parser.DropCollation:
-		domainMode = s.Mode
-		cascade = s.Mode == parser.DropCascade
-	case *parser.DropConversion:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropStatistics:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropOperator:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropRoutine:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropCast:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropOperatorFamily:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.DropOperatorClass:
-		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
-	case *parser.AlterOperatorFamily:
-		if s.Action == parser.AlterOperatorFamilyActionDrop {
-			domainMode = parser.DropRestrict
-		}
-	case *parser.DropSchema:
-		cascade = s.Cascade
-		if !s.Cascade {
-			domainMode = parser.DropRestrict
-		}
 	}
 	var removedRelations []ids.ObjectAddress
 	for address, removal := range stage.Removals() {
@@ -253,7 +198,7 @@ func ExecuteSchema(
 		roots = append(slices.Clone(roots), removedRelations...)
 	}
 	drop := core.StageDropProvider(op.Context(), stage, scope, nil, nil)
-	dependencies, err := drop.PrepareExpressionDependencies(roots, domainMode, ids.ObjectAddress{})
+	dependencies, err := drop.PrepareExpressionDependencies(roots, kind.dropMode(), ids.ObjectAddress{})
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -298,7 +243,7 @@ func ExecuteSchema(
 				op.Session.TemporaryNamespace = ns.Address()
 			}
 		}
-		if cascade {
+		if kind.drop == dropCascade {
 			details := stage.Drop.SchemaCascadeNames
 			if len(details) > 0 {
 				message := details[0]
