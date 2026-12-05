@@ -5,7 +5,7 @@ It builds on `docs/design/JDBC-NATIVE.md` (build, `org.stuntgres.pq`, test harne
 `docs/design/JDBC-TYPES.md` (type table) and `docs/design/JDBC-CORE.md` (connection,
 statements, result sets). Part: `JDBC-DESIGN-METADATA`.
 
-This document is a specification, not source code. It gives files, the class chain,
+This document is a specification, not source code. It gives files, the classes,
 signatures, behavior rules, and for every method the JDBC columns, the argument rules, the
 row order, the catalogs an implementation reads and the place in pgjdbc where the
 behavior can be studied. It gives **no SQL text**: every implementer writes the
@@ -48,12 +48,12 @@ It adds no native code, no dependency and no edit of `pom.xml` or `Makefile`.
    statements, the recorded rows and all experiments of the part record. Expected values
    are established by each implementing part in reference mode and written into its test
    or its expectation file (4.3).
-3. **Class chain** as JDBC-CORE 1.3: `DbmdCore` declares the interface, stub classes
-   created by one skeleton part, one chain class per method group and part (1.3). Five
-   methods stay rejected with `0A000` for good because pgjdbc rejects
+3. **A facade over query families** (1.3): `PgDatabaseMetaData` declares the interface and
+   every answer, and forwards each result-set answer to the family class that owns its
+   statements. Five methods stay rejected with `0A000` for good because pgjdbc rejects
    them **(observed)**: `getSuperTypes`, `getSuperTables`, `getAttributes`,
    `getPseudoColumns`, `getRowIdLifetime`.
-4. **Catalog queries run as ordinary prepared statements** (`DbmdCore.query`, 1.5), never
+4. **Catalog queries run as ordinary prepared statements** (`DbmdQueries.query`, 1.5), never
    through `ConnOwnSql.queryOwn`: pgjdbc's metadata statements take part in the
    connection's transaction, and so do these.
 5. **Patterns are bound as parameters**, never pasted into the statement text, also where
@@ -83,34 +83,30 @@ It adds no native code, no dependency and no edit of `pom.xml` or `Makefile`.
 13. **Memory cap on every test run of this family** (8.2): a catalog statement once made
     the stuntgres server grow without bound.
 
-### 1.3 Class chain
+### 1.3 Classes
 
 ```
-DatabaseMetaData (java.sql)        declared by DbmdCore
-└ DbmdCore        connection, query and memory helpers, identification, wrapper     DBMD-01
-  └ DbmdSqlFeatures     SQL grammar answers                                         DBMD-02A
-    └ DbmdTxnFeatures     transactions, cursors, result sets, statements            DBMD-02B
-      └ DbmdLimits          limits, default isolation level                         DBMD-03
-        └ DbmdIdentifiers     identifier rules, terms, schema and catalog use       DBMD-04
-          └ DbmdKeywords        keywords, function lists                            DBMD-05
-            └ DbmdSchemas         getSchemas, getCatalogs, getTableTypes            DBMD-11
-              └ DbmdTables          getTables                                       DBMD-12
-                └ DbmdColumns         getColumns                                    DBMD-13
-                  └ DbmdKeys            getPrimaryKeys, getBestRowIdentifier,
-                    │                   getVersionColumns                           DBMD-14
-                    └ DbmdForeignKeys   getImportedKeys, getExportedKeys,
-                      │                 getCrossReference                           DBMD-15
-                      └ DbmdIndexes       getIndexInfo                              DBMD-16
-                        └ DbmdTypeInfo      getTypeInfo                             DBMD-17
-                          └ DbmdProcedures    getProcedures                         DBMD-18A
-                            └ DbmdProcedureColumns   getProcedureColumns            DBMD-18B
-                              └ DbmdFunctions      getFunctions                     DBMD-19A
-                                └ DbmdFunctionColumns    getFunctionColumns         DBMD-19B
-                                  └ DbmdTablePrivileges    getTablePrivileges       DBMD-20A
-                                    └ DbmdColumnPrivileges   getColumnPrivileges    DBMD-20B
-                                      └ DbmdUdt      getUDTs, getClientInfoProperties   DBMD-21
-                                        └ PgDatabaseMetaData (public final;
-                                          implements DatabaseMetaData)              DBMD-00
+PgDatabaseMetaData (public final; implements DatabaseMetaData)
+│   the identification, feature, limit, identifier and keyword answers (section 3), the
+│   five rejections, and one forwarder per result-set answer
+├ DbmdQueries          query, memory and catalog helpers, hideUnprivilegedObjects, the two
+│                      server limits read on first use
+└ the query families (final, no superclass; each built with the connection and the
+  DbmdQueries of its metadata object):
+  DbmdSchemas          getSchemas, getCatalogs, getTableTypes
+  DbmdTables           getTables
+  DbmdColumns          getColumns
+  DbmdKeys             getPrimaryKeys, getBestRowIdentifier, getVersionColumns
+  DbmdForeignKeys      getImportedKeys, getExportedKeys, getCrossReference
+  DbmdIndexes          getIndexInfo
+  DbmdTypeInfo         getTypeInfo
+  DbmdProcedures       getProcedures
+  DbmdProcedureColumns getProcedureColumns
+  DbmdFunctions        getFunctions
+  DbmdFunctionColumns  getFunctionColumns
+  DbmdTablePrivileges  getTablePrivileges
+  DbmdColumnPrivileges getColumnPrivileges
+  DbmdUdt              getUDTs, getClientInfoProperties
 ```
 
 `jdbc/ConnMetaData.java` (the extension stub of JDBC-CORE 1.3) is replaced by DBMD-00:
@@ -124,11 +120,17 @@ abstract class ConnMetaData extends ConnExtensions
 `getMetaData()` runs under the connection's lock: `checkOpen()` (`08003` when closed),
 then returns the connection's `PgDatabaseMetaData`, creating it on the first call with
 `new PgDatabaseMetaData((PgConnection) this)` (the cast is the one `ConnFactories` uses to
-hand the connection to a statement).
+hand the connection to a statement). The constructor creates the `DbmdQueries` and then
+the fourteen families.
 
-The chain order is fixed. A chain class calls only the members of `DbmdCore` listed in 1.5
-and, where a later section says so, a member of a class above it; all other parts are
-independent of each other, which is why most parts need only DBMD-00 or DBMD-01.
+A family calls only the members of `DbmdQueries` listed in 1.5; the families are
+independent of each other.
+
+**Where a class is cut.** A class is cut where state becomes private to a named role; no
+class and no `extends` exists only to shorten a file; a class implementing a `java.sql`
+interface declares its one-line answers itself. This replaces the 500-line limit of the
+design rules (R6) for this layer: what is measured is the number of classes in an
+`extends` chain, the fields one chain class shares with another, and the hooks, not lines.
 
 ### 1.4 Files and owner parts
 
@@ -140,7 +142,7 @@ below `src/test/java/org/stuntgres/`, those starting with `res:` below
 
 | Where | Files |
 |---|---|
-| `org.stuntgres.jdbc` | the 20 chain classes of 1.3, `PgDatabaseMetaData`, `ConnMetaData` |
+| `org.stuntgres.jdbc` | `PgDatabaseMetaData`, `DbmdQueries`, the 14 query families of 1.3, `ConnMetaData` |
 | test support (`org.stuntgres.testing`) | `MetaFixture`, `MetaRows` (section 4) |
 | test resources | `testing/dbmd-fixture.sql` (4.1); one expectation file per result-set test class under `jdbc/dbmd/` (4.3) |
 | tests (`org.stuntgres.jdbc`) | one or two test classes per part, named in 8.1 |
@@ -154,23 +156,24 @@ below `src/test/java/org/stuntgres/`, those starting with `res:` below
 2. **Rejected methods.** The five permanent rejections of decision 3 are written in
    `PgDatabaseMetaData` (JDBC-CORE 1.5 rule 2):
    `throw Errors.notImplemented(PgDatabaseMetaData.class, "<signature>");`
-   (`SQLFeatureNotSupportedException`, `0A000`). `DbmdCore` answers the two
-   driver-version getters (3.2); `DbmdTxnFeatures` answers `supportsRefCursors()`.
-3. **Constructors** of the chain classes: `(PgConnection connection)`, passed up;
-   `PgDatabaseMetaData`'s is package-private. A stub is the class declaration, the
-   constructor and a one-line comment naming the owner part.
-4. **`DbmdCore`** (DBMD-01) is the only class that other chain classes call into:
+   (`SQLFeatureNotSupportedException`, `0A000`). `PgDatabaseMetaData` also answers the two
+   driver-version getters (3.2) and `supportsRefCursors()`.
+3. **Constructors**: `PgDatabaseMetaData(PgConnection connection)` and
+   `DbmdQueries(PgConnection connection)` are package-private; a family's is
+   `(PgConnection connection, DbmdQueries queries)`. Every field is private and final except
+   the lazily read caches (`DbmdQueries`' two limits, the keyword list of
+   `PgDatabaseMetaData`) and `PgDatabaseMetaData.queries` (package-private, read by tests).
+4. **`DbmdQueries`** is the only class the families call into:
 
 ```java
-abstract class DbmdCore implements DatabaseMetaData           // jdbc/DbmdCore.java
-    DbmdCore(PgConnection connection);
-    final PgConnection connection;
-    final ResultSet query(String sql, String... parameters) throws SQLException;
-    final ResultSet memory(String[] names, int[] typeOids, List<String[]> rows) throws SQLException;
-    final boolean otherCatalog(String catalog) throws SQLException;
-    final boolean hideUnprivileged();
-    final int maxNameLength() throws SQLException;
-    final int maxIndexKeys() throws SQLException;
+final class DbmdQueries                                        // jdbc/DbmdQueries.java
+    DbmdQueries(PgConnection connection);
+    ResultSet query(String sql, String... parameters) throws SQLException;
+    ResultSet memory(String[] names, int[] typeOids, List<String[]> rows) throws SQLException;
+    boolean otherCatalog(String catalog) throws SQLException;
+    boolean hideUnprivileged();
+    int maxNameLength() throws SQLException;
+    int maxIndexKeys() throws SQLException;
 ```
 
    - `query`: `connection.prepareStatement(sql, ResultSet.TYPE_SCROLL_INSENSITIVE,
@@ -188,8 +191,9 @@ abstract class DbmdCore implements DatabaseMetaData           // jdbc/DbmdCore.j
      once in the constructor.
    - `maxNameLength()`, `maxIndexKeys()`: computed from the server on first use and kept
      for the life of the metadata object (3.4).
-5. **SQL of a group lives in that group's file** as `private static final String`
-   constants or is assembled there; no statement text is shared between files.
+5. **SQL of a family lives in that family's file** as `private static final String`
+   constants or is assembled there; no statement text is shared between files. The SQL of
+   the answers of section 3 lives in `PgDatabaseMetaData`.
 6. **A method that pgjdbc builds in memory** (5.1 rule 11 names them) may be built either
    way here, as long as labels, type codes, rows and order are pgjdbc's.
 
@@ -201,7 +205,7 @@ from `.cswd/tmp/JDBC-DESIGN-METADATA/inv/methods.txt` by `parts/inv.py`; the aud
 that every method has exactly one row and every owner is a part. Owners are part IDs
 without the `JDBC-` prefix. Kinds:
 
-- **constant**: a literal in the chain class, pgjdbc's value (3.1);
+- **constant**: a literal in `PgDatabaseMetaData`, pgjdbc's value (3.1);
 - **computed**: read from the server or the connection (section 3 says how);
 - **own**: this driver's own answer, not pgjdbc's (3.2);
 - **result set**: section 5;
@@ -305,7 +309,7 @@ without the `JDBC-` prefix. Kinds:
   the value depends on the server instance, the test compares with a value it obtains
   independently through a statement of its own (named below).
 
-### 3.2 Identification (`DbmdCore`, DBMD-01)
+### 3.2 Identification (DBMD-01)
 
 | Method | Kind | Answer |
 |---|---|---|
@@ -326,7 +330,7 @@ The five "own" answers and `getURL` are tested by a class tagged `@DatabaseTest
 @Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})` with literals of this driver; everything
 else of this group is tested in a `@ReferenceToo` class.
 
-### 3.3 Features (`DbmdSqlFeatures` DBMD-02A, `DbmdTxnFeatures` DBMD-02B)
+### 3.3 Features (DBMD-02A, DBMD-02B)
 
 All constant. Starting values **(map)**; pgjdbc: `PgDMD` 136 to 1170.
 
@@ -344,7 +348,7 @@ All constant. Starting values **(map)**; pgjdbc: `PgDMD` 136 to 1170.
 updatable result sets arrive only with JDBC-DESIGN-FEATURES: the answer describes the
 driver family, and FEATURES implements them before the binding is released.
 
-### 3.4 Limits (`DbmdLimits`, DBMD-03)
+### 3.4 Limits (DBMD-03)
 
 | Method | Kind | Answer |
 |---|---|---|
@@ -357,7 +361,7 @@ driver family, and FEATURES implements them before the binding is released.
 The probe showed the same `typlen`, `max_index_keys` and
 `default_transaction_isolation` on both servers (probe block B21).
 
-### 3.5 Identifier rules and terms (`DbmdIdentifiers`, DBMD-04)
+### 3.5 Identifier rules and terms (DBMD-04)
 
 All constant **(map)**: identifiers are stored in lower case
 (`storesLowerCaseIdentifiers` true, the other `stores...` answers as pgjdbc shows);
@@ -367,7 +371,7 @@ All constant **(map)**: identifiers are stored in lower case
 in the five statement kinds, catalogs in none; `getSQLStateType()` 2 (`sqlStateSQL`)
 **(observed)**.
 
-### 3.6 Keywords and function lists (`DbmdKeywords`, DBMD-05)
+### 3.6 Keywords and function lists (DBMD-05)
 
 - `getSQLKeywords()` (computed; pgjdbc 288): the words of `pg_catalog.pg_get_keywords()`
   that are not SQL:2003 keywords, in lower case, ascending, joined by commas; computed on
@@ -522,7 +526,7 @@ decision 1 completely: columns, rows and order.
    query; in a failed transaction it raises the server's `25P02`. Each part has one case
    for the second fact.
 6. **Result sets from a query** are `TYPE_SCROLL_INSENSITIVE`, `CONCUR_READ_ONLY`, and
-   their statement closes with them (`DbmdCore.query`). Result sets built in memory:
+   their statement closes with them (`DbmdQueries.query`). Result sets built in memory:
    section 6.
 7. **Columns.** Labels, their order and the JDBC type code of every column are pgjdbc's
    (4.3 asserts them). The entries below list them as observed, with pgjdbc's server
@@ -973,7 +977,7 @@ Columns of `getClientInfoProperties` **(observed, 4)**: `NAME` varchar, `MAX_LEN
 
 ## 6. In-memory result sets
 
-`DbmdCore.memory(names, typeOids, rows)` returns
+`DbmdQueries.memory(names, typeOids, rows)` returns
 
 ```java
 new PgResultSet(null, connection, new MemoryResultData(names, typeOids, rows),

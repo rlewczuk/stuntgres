@@ -9,7 +9,6 @@ import static org.stuntgres.testing.JdbcAsserts.assertSqlState;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.DatabaseTest;
 import org.stuntgres.testing.Mode;
@@ -48,21 +47,5 @@ class DbmdSkeletonTest {
                 PgDatabaseMetaData.class.getMethod("getMaxLogicalLobSize").getDeclaringClass());
         assertEquals(DatabaseMetaData.class,
                 PgDatabaseMetaData.class.getMethod("supportsSharding").getDeclaringClass());
-    }
-
-    @Test
-    void chainOrder() {
-        List<Class<?>> parents = List.of(DbmdUdt.class, DbmdColumnPrivileges.class,
-                DbmdTablePrivileges.class, DbmdFunctionColumns.class, DbmdFunctions.class,
-                DbmdProcedureColumns.class, DbmdProcedures.class, DbmdTypeInfo.class,
-                DbmdIndexes.class, DbmdForeignKeys.class, DbmdKeys.class, DbmdColumns.class,
-                DbmdTables.class, DbmdSchemas.class, DbmdKeywords.class, DbmdIdentifiers.class,
-                DbmdLimits.class, DbmdTxnFeatures.class, DbmdSqlFeatures.class, DbmdCore.class,
-                Object.class);
-        Class<?> current = PgDatabaseMetaData.class;
-        for (Class<?> parent : parents) {
-            assertSame(parent, current.getSuperclass());
-            current = parent;
-        }
     }
 }

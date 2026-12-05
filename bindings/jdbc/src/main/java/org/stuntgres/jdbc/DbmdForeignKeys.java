@@ -7,13 +7,13 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's foreign-key answers: the keys importing into a table, the keys
+ * The metadata object's foreign-key answers: the keys importing into a table, the keys
  * exported by a table and the keys between one primary and one foreign table, with the
  * referenced and referencing column names, the action and deferrability codes and both
  * index names. The query runs under the connection lock; a catalog other than the
  * connection's answers with the same columns and no rows.
  */
-abstract class DbmdForeignKeys extends DbmdKeys {
+final class DbmdForeignKeys {
     // Multi-array unnest must stay unqualified: the server rewrites only that name.
     private static final String FOREIGN_KEYS_SQL =
             "SELECT pg_catalog.current_database() AS \"PKTABLE_CAT\","
@@ -71,24 +71,25 @@ abstract class DbmdForeignKeys extends DbmdKeys {
         Oid.INT2, Oid.INT2, Oid.INT2, Oid.VARCHAR, Oid.VARCHAR, Oid.INT2
     };
 
-    DbmdForeignKeys(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdForeignKeys(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
-    @Override
-    public ResultSet getImportedKeys(String catalog, String schema, String table)
+    ResultSet getImportedKeys(String catalog, String schema, String table)
             throws SQLException {
         return foreignKeys(null, null, null, catalog, schema, table);
     }
 
-    @Override
-    public ResultSet getExportedKeys(String catalog, String schema, String table)
+    ResultSet getExportedKeys(String catalog, String schema, String table)
             throws SQLException {
         return foreignKeys(catalog, schema, table, null, null, null);
     }
 
-    @Override
-    public ResultSet getCrossReference(String primaryCatalog, String primarySchema,
+    ResultSet getCrossReference(String primaryCatalog, String primarySchema,
             String primaryTable, String foreignCatalog, String foreignSchema,
             String foreignTable) throws SQLException {
         return foreignKeys(primaryCatalog, primarySchema, primaryTable, foreignCatalog,
@@ -117,8 +118,8 @@ abstract class DbmdForeignKeys extends DbmdKeys {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(primaryCatalog) || otherCatalog(foreignCatalog)) {
-                return memory(FOREIGN_KEY_NAMES, EMPTY_FOREIGN_KEY_OIDS, List.of());
+            if (queries.otherCatalog(primaryCatalog) || queries.otherCatalog(foreignCatalog)) {
+                return queries.memory(FOREIGN_KEY_NAMES, EMPTY_FOREIGN_KEY_OIDS, List.of());
             }
             StringBuilder sql = new StringBuilder(FOREIGN_KEYS_SQL);
             List<String> parameters = new ArrayList<>(4);
@@ -139,7 +140,7 @@ abstract class DbmdForeignKeys extends DbmdKeys {
                 parameters.add(foreignTable);
             }
             sql.append(primaryTable == null ? PRIMARY_ORDER : FOREIGN_ORDER);
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }

@@ -11,12 +11,12 @@ import org.stuntgres.core.PgType;
 import org.stuntgres.core.TypeTable;
 
 /**
- * The metadata chain's primary-key, best-row and version-column answers: one row per key
+ * The metadata object's primary-key, best-row and version-column answers: one row per key
  * column from {@code pg_constraint}, the primary index's columns with their type sizes,
  * and PostgreSQL's fixed {@code ctid} version column. Every statement runs under the
  * connection lock; results that no statement supplies are built in memory.
  */
-abstract class DbmdKeys extends DbmdColumns {
+final class DbmdKeys {
     private static final String PRIMARY_KEYS_SQL =
             "SELECT pg_catalog.current_database() AS \"TABLE_CAT\","
                     + " n.nspname AS \"TABLE_SCHEM\","
@@ -64,18 +64,21 @@ abstract class DbmdKeys extends DbmdColumns {
         Oid.INT2, Oid.VARCHAR, Oid.INT2, Oid.VARCHAR, Oid.INT4, Oid.INT4, Oid.INT2,
         Oid.INT2};
 
-    DbmdKeys(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdKeys(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
-    @Override
-    public ResultSet getPrimaryKeys(String catalog, String schema, String table)
+    ResultSet getPrimaryKeys(String catalog, String schema, String table)
             throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(KEY_NAMES, KEY_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(KEY_NAMES, KEY_OIDS, List.of());
             }
             StringBuilder sql = new StringBuilder(PRIMARY_KEYS_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -88,20 +91,19 @@ abstract class DbmdKeys extends DbmdColumns {
                 parameters.add(table);
             }
             sql.append(PRIMARY_KEYS_ORDER);
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }
     }
 
-    @Override
-    public ResultSet getBestRowIdentifier(String catalog, String schema, String table,
+    ResultSet getBestRowIdentifier(String catalog, String schema, String table,
             int scope, boolean nullable) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(ROW_NAMES, ROW_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(ROW_NAMES, ROW_OIDS, List.of());
             }
             StringBuilder sql = new StringBuilder(BEST_ROW_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -113,25 +115,24 @@ abstract class DbmdKeys extends DbmdColumns {
             parameters.add(table);
             sql.append(BEST_ROW_ORDER);
             List<String[]> rows = new ArrayList<>();
-            try (ResultSet key = query(sql.toString(), parameters.toArray(new String[0]))) {
+            try (ResultSet key = queries.query(sql.toString(), parameters.toArray(new String[0]))) {
                 while (key.next()) {
                     rows.add(bestRowRow(scope, key));
                 }
             }
-            return memory(ROW_NAMES, ROW_OIDS, rows);
+            return queries.memory(ROW_NAMES, ROW_OIDS, rows);
         } finally {
             connection.lock.unlock();
         }
     }
 
-    @Override
-    public ResultSet getVersionColumns(String catalog, String schema, String table)
+    ResultSet getVersionColumns(String catalog, String schema, String table)
             throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(ROW_NAMES, ROW_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(ROW_NAMES, ROW_OIDS, List.of());
             }
             PgType tid = TypeTable.byOid(Oid.TID);
             List<String[]> rows = new ArrayList<>(1);
@@ -145,7 +146,7 @@ abstract class DbmdKeys extends DbmdColumns {
                 null,
                 Integer.toString(DatabaseMetaData.versionColumnPseudo),
             });
-            return memory(ROW_NAMES, ROW_OIDS, rows);
+            return queries.memory(ROW_NAMES, ROW_OIDS, rows);
         } finally {
             connection.lock.unlock();
         }

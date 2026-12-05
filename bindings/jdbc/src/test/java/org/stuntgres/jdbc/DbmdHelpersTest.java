@@ -29,7 +29,7 @@ class DbmdHelpersTest {
     @Test
     void queryBindsStrings(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             try (ResultSet rows = core.query("SELECT ?::text AS a, ?::text AS b", "x", null)) {
                 assertTrue(rows.next());
                 assertEquals("x", rows.getString(1));
@@ -47,7 +47,7 @@ class DbmdHelpersTest {
     @Test
     void queryClosesStatement(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             ResultSet rows = core.query("SELECT 1 AS one");
             Statement statement = rows.getStatement();
             assertNotNull(statement);
@@ -66,7 +66,7 @@ class DbmdHelpersTest {
     @Test
     void queryFailureClosesStatement(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             // The failed statement object never becomes reachable: query throws instead
             // of returning a result set, so its closure is enforced by query's catch
             // path and is observable only through the intact connection and the next
@@ -82,7 +82,7 @@ class DbmdHelpersTest {
     @Test
     void memory(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             List<String[]> data = List.of(
                     new String[] {"a", "7"},
                     new String[] {null, null});
@@ -113,7 +113,7 @@ class DbmdHelpersTest {
     @Test
     void otherCatalog(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             String database = queryString(connection, "SELECT pg_catalog.current_database()");
             assertNotNull(database);
             assertFalse(core.otherCatalog(null));
@@ -127,13 +127,13 @@ class DbmdHelpersTest {
     void hideUnprivileged(TestDatabase db) throws SQLException {
         // No lock: the answer is a final field read once by the constructor.
         try (PgConnection connection = (PgConnection) db.connect()) {
-            DbmdCore metadata = (DbmdCore) connection.getMetaData();
+            DbmdQueries metadata = ((PgDatabaseMetaData) connection.getMetaData()).queries;
             assertFalse(metadata.hideUnprivileged());
         }
         Properties extra = new Properties();
         extra.setProperty(PGProperty.HIDE_UNPRIVILEGED_OBJECTS.getName(), "true");
         try (PgConnection connection = (PgConnection) db.connect(extra)) {
-            DbmdCore metadata = (DbmdCore) connection.getMetaData();
+            DbmdQueries metadata = ((PgDatabaseMetaData) connection.getMetaData()).queries;
             assertTrue(metadata.hideUnprivileged());
         }
     }
@@ -141,7 +141,7 @@ class DbmdHelpersTest {
     @Test
     void limitsKeptInFailedTransaction(TestDatabase db) throws SQLException {
         withMetadata(db, (connection, metadata) -> {
-            DbmdCore core = metadata;
+            DbmdQueries core = metadata.queries;
             assertEquals(63, core.maxNameLength());
             assertEquals(32, core.maxIndexKeys());
             connection.setAutoCommit(false);

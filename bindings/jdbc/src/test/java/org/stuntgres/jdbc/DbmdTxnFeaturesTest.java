@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.DatabaseTest;
 import org.stuntgres.testing.Mode;
@@ -29,6 +30,28 @@ import org.stuntgres.testing.TestDatabase;
 @DatabaseTest
 @ReferenceToo
 class DbmdTxnFeaturesTest {
+    private static final Set<String> TXN_FEATURES = Set.of(
+            "allProceduresAreCallable()", "allTablesAreSelectable()", "usesLocalFiles()",
+            "usesLocalFilePerTable()", "supportsMultipleResultSets()",
+            "supportsMultipleTransactions()", "supportsPositionedDelete()",
+            "supportsPositionedUpdate()", "supportsSelectForUpdate()", "supportsStoredProcedures()",
+            "supportsOpenCursorsAcrossCommit()", "supportsOpenCursorsAcrossRollback()",
+            "supportsOpenStatementsAcrossCommit()", "supportsOpenStatementsAcrossRollback()",
+            "supportsTransactions()", "supportsTransactionIsolationLevel(int)",
+            "supportsDataDefinitionAndDataManipulationTransactions()",
+            "supportsDataManipulationTransactionsOnly()", "dataDefinitionCausesTransactionCommit()",
+            "dataDefinitionIgnoredInTransactions()", "supportsResultSetType(int)",
+            "supportsResultSetConcurrency(int, int)", "ownUpdatesAreVisible(int)",
+            "ownDeletesAreVisible(int)", "ownInsertsAreVisible(int)",
+            "othersUpdatesAreVisible(int)", "othersDeletesAreVisible(int)",
+            "othersInsertsAreVisible(int)", "updatesAreDetected(int)", "deletesAreDetected(int)",
+            "insertsAreDetected(int)", "supportsBatchUpdates()", "supportsSavepoints()",
+            "supportsNamedParameters()", "supportsMultipleOpenResults()",
+            "supportsGetGeneratedKeys()", "supportsResultSetHoldability(int)",
+            "getResultSetHoldability()", "locatorsUpdateCopy()", "supportsStatementPooling()",
+            "supportsStoredFunctionsUsingCallSyntax()", "autoCommitFailureClosesAllResultSets()",
+            "generatedKeyAlwaysReturned()", "supportsRefCursors()");
+
     private static final int[] RESULT_SET_TYPES = {
         ResultSet.TYPE_FORWARD_ONLY, ResultSet.TYPE_SCROLL_INSENSITIVE,
         ResultSet.TYPE_SCROLL_SENSITIVE, -1
@@ -91,10 +114,11 @@ class DbmdTxnFeaturesTest {
 
     @Test
     void complete(TestDatabase db) throws SQLException, ReflectiveOperationException {
-        List<Method> declared = Arrays.stream(DbmdTxnFeatures.class.getDeclaredMethods())
+        List<Method> declared = Arrays.stream(PgDatabaseMetaData.class.getDeclaredMethods())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .filter(method -> TXN_FEATURES.contains(signature(method)))
                 .toList();
-        assertEquals(44, declared.size(), "public methods declared by DbmdTxnFeatures");
+        assertEquals(44, declared.size(), "transaction answers declared by PgDatabaseMetaData");
         Set<Method> expected = new HashSet<>();
         for (Method method : declared) {
             expected.add(DatabaseMetaData.class.getMethod(
@@ -248,5 +272,10 @@ class DbmdTxnFeaturesTest {
     }
 
     private record Answer(Method method, Object expected, Object... arguments) {
+    }
+
+    private static String signature(Method method) {
+        return method.getName() + Arrays.stream(method.getParameterTypes())
+                .map(Class::getTypeName).collect(Collectors.joining(", ", "(", ")"));
     }
 }

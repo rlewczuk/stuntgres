@@ -15,13 +15,13 @@ import org.stuntgres.core.TypeLookup;
 import org.stuntgres.core.TypeTable;
 
 /**
- * The metadata chain's procedure-column answers: for each routine the patterns select, a
+ * The metadata object's procedure-column answers: for each routine the patterns select, a
  * row for the return value, a row for each argument in position order and a row for each
  * attribute of a composite return type, ordered by schema and routine name. Four catalog
  * queries run under the connection lock and are merged here; a catalog other than the
  * connection's answers with the same columns and no rows.
  */
-abstract class DbmdProcedureColumns extends DbmdProcedures {
+final class DbmdProcedureColumns {
     private static final String ROUTINES_SQL =
             "SELECT n.nspname, p.proname, p.prorettype, rt.typtype,"
             + " (p.proargmodes IS NOT NULL), p.oid::bigint"
@@ -80,8 +80,12 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
 
     private record Attribute(String name, int typeOid) { }
 
-    DbmdProcedureColumns(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdProcedureColumns(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -100,14 +104,13 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
      * @return the rows described by the JDBC getProcedureColumns contract
      * @throws SQLException when the connection is closed or a query fails
      */
-    @Override
-    public ResultSet getProcedureColumns(String catalog, String schemaPattern,
+    ResultSet getProcedureColumns(String catalog, String schemaPattern,
             String procedureNamePattern, String columnNamePattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
             }
             String currentCatalog = connection.getCatalog();
             TypeLookup lookup = connection.typeLookup();
@@ -116,7 +119,7 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
                     readArguments(schemaPattern, procedureNamePattern);
             Map<Long, List<Attribute>> attributes =
                     readAttributes(schemaPattern, procedureNamePattern);
-            return memory(COLUMN_NAMES, COLUMN_TYPES,
+            return queries.memory(COLUMN_NAMES, COLUMN_TYPES,
                     rows(currentCatalog, routines, arguments, attributes, lookup));
         } finally {
             connection.lock.unlock();
@@ -130,7 +133,7 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
         appendFilters(sql, parameters, false, schemaPattern, procedureNamePattern);
         sql.append(ROUTINES_ORDER);
         List<Routine> routines = new ArrayList<>();
-        try (ResultSet results = query(sql.toString(), parameters.toArray(new String[0]))) {
+        try (ResultSet results = queries.query(sql.toString(), parameters.toArray(new String[0]))) {
             while (results.next()) {
                 routines.add(new Routine(results.getLong(6), results.getString(1),
                         results.getString(2), results.getInt(3),
@@ -157,7 +160,7 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
         StringBuilder sql = new StringBuilder(statement);
         List<String> parameters = new ArrayList<>(2);
         appendFilters(sql, parameters, true, schemaPattern, procedureNamePattern);
-        try (ResultSet results = query(sql.toString(), parameters.toArray(new String[0]))) {
+        try (ResultSet results = queries.query(sql.toString(), parameters.toArray(new String[0]))) {
             while (results.next()) {
                 arguments.computeIfAbsent(results.getLong(1), key -> new ArrayList<>())
                         .add(new Argument(results.getInt(2), results.getInt(3),
@@ -173,7 +176,7 @@ abstract class DbmdProcedureColumns extends DbmdProcedures {
         appendFilters(sql, parameters, true, schemaPattern, procedureNamePattern);
         sql.append(ATTRIBUTES_ORDER);
         Map<Long, List<Attribute>> attributes = new HashMap<>();
-        try (ResultSet results = query(sql.toString(), parameters.toArray(new String[0]))) {
+        try (ResultSet results = queries.query(sql.toString(), parameters.toArray(new String[0]))) {
             while (results.next()) {
                 attributes.computeIfAbsent(results.getLong(1), key -> new ArrayList<>())
                         .add(new Attribute(results.getString(2), results.getInt(3)));

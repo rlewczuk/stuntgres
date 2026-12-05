@@ -13,13 +13,13 @@ import org.stuntgres.core.TypeLookup;
 import org.stuntgres.core.TypeTable;
 
 /**
- * The metadata chain's type answers: one row per type of {@code pg_catalog.pg_type} the
+ * The metadata object's type answers: one row per type of {@code pg_catalog.pg_type} the
  * session may use, with the JDBC type, precision, quoting, nullability, case sensitivity,
  * searchability, signedness, scales and radix PostgreSQL and pgjdbc report, plus the three
  * synthetic serial names. Rows are built in memory; the query runs under the connection
  * lock.
  */
-abstract class DbmdTypeInfo extends DbmdIndexes {
+final class DbmdTypeInfo {
     private static final String TYPES_SQL =
             "SELECT t.typname, t.oid"
             + " FROM pg_catalog.pg_type AS t"
@@ -59,8 +59,12 @@ abstract class DbmdTypeInfo extends DbmdIndexes {
     private record Row(int dataType, int sortKey, String[] cells) {
     }
 
-    DbmdTypeInfo(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdTypeInfo(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -73,15 +77,14 @@ abstract class DbmdTypeInfo extends DbmdIndexes {
      * @return the rows described by the JDBC getTypeInfo contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getTypeInfo() throws SQLException {
+    ResultSet getTypeInfo() throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            String sql = hideUnprivileged() ? TYPES_SQL + UNPRIVILEGED_FILTER : TYPES_SQL;
+            String sql = queries.hideUnprivileged() ? TYPES_SQL + UNPRIVILEGED_FILTER : TYPES_SQL;
             TypeLookup lookup = connection.typeLookup();
             List<Row> rows = new ArrayList<>();
-            try (ResultSet results = query(sql)) {
+            try (ResultSet results = queries.query(sql)) {
                 while (results.next()) {
                     String name = results.getString("typname");
                     int typeOid = (int) results.getLong("oid");
@@ -103,7 +106,7 @@ abstract class DbmdTypeInfo extends DbmdIndexes {
             for (Row row : rows) {
                 cells.add(row.cells());
             }
-            return memory(TYPE_COLUMNS, TYPE_TYPES, cells);
+            return queries.memory(TYPE_COLUMNS, TYPE_TYPES, cells);
         } finally {
             connection.lock.unlock();
         }

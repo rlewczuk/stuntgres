@@ -7,13 +7,13 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's function answers: one row per function that the patterns select, with
+ * The metadata object's function answers: one row per function that the patterns select, with
  * the comment, result kind and specific-name facts PostgreSQL records. Procedures and
  * aggregates are not rows. The query runs under the connection lock; the foreign and empty
  * catalog answers take the same lock and return the reference's seven-position column shape
  * with no rows.
  */
-abstract class DbmdFunctions extends DbmdProcedureColumns {
+final class DbmdFunctions {
     private static final String FUNCTIONS_SQL =
             "SELECT pg_catalog.current_database() AS \"FUNCTION_CAT\","
                     + " n.nspname AS \"FUNCTION_SCHEM\","
@@ -42,8 +42,12 @@ abstract class DbmdFunctions extends DbmdProcedureColumns {
         Oid.VARCHAR
     };
 
-    DbmdFunctions(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdFunctions(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -60,14 +64,13 @@ abstract class DbmdFunctions extends DbmdProcedureColumns {
      * @return the rows described by the JDBC getFunctions contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getFunctions(String catalog, String schemaPattern,
+    ResultSet getFunctions(String catalog, String schemaPattern,
             String functionNamePattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(EMPTY_COLUMNS, EMPTY_TYPES, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(EMPTY_COLUMNS, EMPTY_TYPES, List.of());
             }
             StringBuilder sql = new StringBuilder(FUNCTIONS_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -79,11 +82,11 @@ abstract class DbmdFunctions extends DbmdProcedureColumns {
                 sql.append(NAME_FILTER);
                 parameters.add(functionNamePattern);
             }
-            if (hideUnprivileged()) {
+            if (queries.hideUnprivileged()) {
                 sql.append(PRIVILEGE_FILTER);
             }
             sql.append(FUNCTIONS_ORDER);
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }

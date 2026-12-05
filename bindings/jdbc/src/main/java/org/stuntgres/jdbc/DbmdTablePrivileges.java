@@ -11,14 +11,14 @@ import org.stuntgres.core.ArrayText;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's table privilege answers: one row per relation, grantee and privilege
+ * The metadata object's table privilege answers: one row per relation, grantee and privilege
  * that the catalog records, with the grantor, the grantee and whether the privilege is
  * grantable. The ACL is read as text and expanded in this class, so a relation without a
  * stored ACL shows its owner's implicit privileges. The query runs under the connection
  * lock; the foreign and empty catalog answers take the same lock and return the same seven
  * columns with no rows.
  */
-abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
+final class DbmdTablePrivileges {
     private static final String TABLE_PRIVILEGES_SQL =
             "SELECT n.nspname, c.relname, r.rolname, c.relacl"
                     + " FROM pg_catalog.pg_namespace AS n"
@@ -45,8 +45,12 @@ abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
     private record Grant(String grantor, String grantable) {
     }
 
-    DbmdTablePrivileges(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdTablePrivileges(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -65,14 +69,13 @@ abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
      * @return the rows described by the JDBC getTablePrivileges contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getTablePrivileges(String catalog, String schemaPattern,
+    ResultSet getTablePrivileges(String catalog, String schemaPattern,
             String tableNamePattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
             }
             StringBuilder sql = new StringBuilder(TABLE_PRIVILEGES_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -87,14 +90,14 @@ abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
             sql.append(TABLE_PRIVILEGES_ORDER);
             String currentCatalog = connection.getCatalog();
             List<String[]> rows = new ArrayList<>();
-            try (ResultSet results = query(sql.toString(),
+            try (ResultSet results = queries.query(sql.toString(),
                     parameters.toArray(new String[0]))) {
                 while (results.next()) {
                     appendRows(rows, currentCatalog, results.getString(1), results.getString(2),
                             results.getString(3), results.getString(4));
                 }
             }
-            return memory(COLUMN_NAMES, COLUMN_TYPES, rows);
+            return queries.memory(COLUMN_NAMES, COLUMN_TYPES, rows);
         } finally {
             connection.lock.unlock();
         }

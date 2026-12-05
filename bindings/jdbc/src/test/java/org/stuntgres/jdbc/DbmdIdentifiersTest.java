@@ -12,9 +12,12 @@ import java.lang.reflect.Modifier;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.DatabaseTest;
 import org.stuntgres.testing.Mode;
@@ -25,6 +28,20 @@ import org.stuntgres.testing.TestDatabase;
 @DatabaseTest
 @ReferenceToo
 class DbmdIdentifiersTest {
+    private static final Set<String> IDENTIFIERS = Set.of(
+            "supportsMixedCaseIdentifiers()", "storesUpperCaseIdentifiers()",
+            "storesLowerCaseIdentifiers()", "storesMixedCaseIdentifiers()",
+            "supportsMixedCaseQuotedIdentifiers()", "storesUpperCaseQuotedIdentifiers()",
+            "storesLowerCaseQuotedIdentifiers()", "storesMixedCaseQuotedIdentifiers()",
+            "getIdentifierQuoteString()", "getSearchStringEscape()", "getExtraNameCharacters()",
+            "getSchemaTerm()", "getProcedureTerm()", "getCatalogTerm()", "isCatalogAtStart()",
+            "getCatalogSeparator()", "supportsSchemasInDataManipulation()",
+            "supportsSchemasInProcedureCalls()", "supportsSchemasInTableDefinitions()",
+            "supportsSchemasInIndexDefinitions()", "supportsSchemasInPrivilegeDefinitions()",
+            "supportsCatalogsInDataManipulation()", "supportsCatalogsInProcedureCalls()",
+            "supportsCatalogsInTableDefinitions()", "supportsCatalogsInIndexDefinitions()",
+            "supportsCatalogsInPrivilegeDefinitions()", "getSQLStateType()");
+
     private static final List<Answer> ANSWERS = List.of(
             new Answer("supportsMixedCaseIdentifiers", false),
             new Answer("storesUpperCaseIdentifiers", false),
@@ -72,8 +89,9 @@ class DbmdIdentifiersTest {
         assertEquals(27, expected.size(), "distinct JDBC signatures");
 
         Map<String, Class<?>> declared = new HashMap<>();
-        for (Method method : DbmdIdentifiers.class.getDeclaredMethods()) {
-            if (Modifier.isPublic(method.getModifiers())) {
+        for (Method method : PgDatabaseMetaData.class.getDeclaredMethods()) {
+            if (Modifier.isPublic(method.getModifiers())
+                    && IDENTIFIERS.contains(signature(method))) {
                 assertFalse(Modifier.isStatic(method.getModifiers()), method::toString);
                 assertEquals(0, method.getParameterCount(), method::toString);
                 assertNull(declared.put(method.getName(), method.getReturnType()), method::toString);
@@ -126,5 +144,10 @@ class DbmdIdentifiersTest {
         private Method method() throws NoSuchMethodException {
             return DatabaseMetaData.class.getMethod(name);
         }
+    }
+
+    private static String signature(Method method) {
+        return method.getName() + Arrays.stream(method.getParameterTypes())
+                .map(Class::getTypeName).collect(Collectors.joining(", ", "(", ")"));
     }
 }

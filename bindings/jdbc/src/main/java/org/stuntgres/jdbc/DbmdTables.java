@@ -7,12 +7,12 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's relation answer: every row of {@code pg_class} with its schema and
+ * The metadata object's relation answer: every row of {@code pg_class} with its schema and
  * relation kind as a table type, the relation comment and the five empty trailing columns.
  * The statement is assembled under the connection lock from constant fragments chosen by
  * the caller's arguments.
  */
-abstract class DbmdTables extends DbmdSchemas {
+final class DbmdTables {
     private static final String[] EMPTY_NAMES = {
         "TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "TABLE_TYPE", "REMARKS", "TYPE_CAT",
         "TYPE_SCHEM", "TYPE_NAME", "SELF_REFERENCING_COL_NAME", "REF_GENERATION",
@@ -86,18 +86,21 @@ abstract class DbmdTables extends DbmdSchemas {
                     + " JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace"
                     + " WHERE true";
 
-    DbmdTables(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdTables(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
-    @Override
-    public ResultSet getTables(String catalog, String schemaPattern, String tableNamePattern,
+    ResultSet getTables(String catalog, String schemaPattern, String tableNamePattern,
             String[] types) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(EMPTY_NAMES, EMPTY_TYPE_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(EMPTY_NAMES, EMPTY_TYPE_OIDS, List.of());
             }
             List<String> parameters = new ArrayList<>(4);
             StringBuilder sql = new StringBuilder(TABLES_SQL);
@@ -105,7 +108,7 @@ abstract class DbmdTables extends DbmdSchemas {
                 sql.append(" AND n.nspname::text LIKE ?");
                 parameters.add(schemaPattern);
             }
-            if (hideUnprivileged()) {
+            if (queries.hideUnprivileged()) {
                 sql.append(" AND pg_catalog.has_table_privilege(c.oid, ?)");
                 parameters.add(PRIVILEGES);
             }
@@ -124,7 +127,7 @@ abstract class DbmdTables extends DbmdSchemas {
                 sql.append(")");
             }
             sql.append(" ORDER BY \"TABLE_TYPE\", \"TABLE_SCHEM\", \"TABLE_NAME\"");
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }

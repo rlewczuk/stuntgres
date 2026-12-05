@@ -7,13 +7,13 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's procedure answers: one row per procedure the catalog describes, with
+ * The metadata object's procedure answers: one row per procedure the catalog describes, with
  * the schema, name, comment, JDBC procedure type 2 and the {@code name_oid} specific name
  * PostgreSQL records. Functions and aggregates are not listed. The query runs under the
  * connection lock; the foreign and empty catalog answers take the same lock and return the
  * same column shape with no rows.
  */
-abstract class DbmdProcedures extends DbmdTypeInfo {
+final class DbmdProcedures {
     private static final String PROCEDURES_SQL =
             "SELECT pg_catalog.current_database() AS \"PROCEDURE_CAT\","
             + " n.nspname AS \"PROCEDURE_SCHEM\","
@@ -49,8 +49,12 @@ abstract class DbmdProcedures extends DbmdTypeInfo {
         Oid.VARCHAR, Oid.VARCHAR, Oid.VARCHAR, Oid.VARCHAR
     };
 
-    DbmdProcedures(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdProcedures(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -68,14 +72,13 @@ abstract class DbmdProcedures extends DbmdTypeInfo {
      * @return the rows described by the JDBC getProcedures contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getProcedures(String catalog, String schemaPattern,
+    ResultSet getProcedures(String catalog, String schemaPattern,
             String procedureNamePattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(PROCEDURE_NAMES, EMPTY_PROCEDURE_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(PROCEDURE_NAMES, EMPTY_PROCEDURE_OIDS, List.of());
             }
             StringBuilder sql = new StringBuilder(PROCEDURES_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -87,11 +90,11 @@ abstract class DbmdProcedures extends DbmdTypeInfo {
                 sql.append(NAME_FILTER);
                 parameters.add(procedureNamePattern);
             }
-            if (hideUnprivileged()) {
+            if (queries.hideUnprivileged()) {
                 sql.append(PRIVILEGE_FILTER);
             }
             sql.append(PROCEDURES_ORDER);
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }

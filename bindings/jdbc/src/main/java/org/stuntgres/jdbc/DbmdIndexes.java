@@ -7,13 +7,13 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's index answers: one row per column of every index on the named table,
+ * The metadata object's index answers: one row per column of every index on the named table,
  * with the uniqueness, access method, position, sort direction, predicate and comment facts
  * PostgreSQL records. There is no statistic row. The query runs under the connection lock;
  * the foreign and empty catalog answers take the same lock and return the same column shape
  * with no rows.
  */
-abstract class DbmdIndexes extends DbmdForeignKeys {
+final class DbmdIndexes {
     private static final String INDEXES_SQL =
             "SELECT pg_catalog.current_database() AS \"TABLE_CAT\","
             + " n.nspname AS \"TABLE_SCHEM\","
@@ -61,8 +61,12 @@ abstract class DbmdIndexes extends DbmdForeignKeys {
         Oid.INT8, Oid.INT8, Oid.VARCHAR, Oid.VARCHAR
     };
 
-    DbmdIndexes(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdIndexes(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -80,14 +84,13 @@ abstract class DbmdIndexes extends DbmdForeignKeys {
      * @return the rows described by the JDBC getIndexInfo contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getIndexInfo(String catalog, String schema, String tableName,
+    ResultSet getIndexInfo(String catalog, String schema, String tableName,
             boolean unique, boolean approximate) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(INDEX_COLUMNS, INDEX_TYPES, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(INDEX_COLUMNS, INDEX_TYPES, List.of());
             }
             StringBuilder sql = new StringBuilder(INDEXES_SQL);
             List<String> parameters = new ArrayList<>(2);
@@ -100,7 +103,7 @@ abstract class DbmdIndexes extends DbmdForeignKeys {
                 sql.append(UNIQUE_FILTER);
             }
             sql.append(INDEXES_ORDER);
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }

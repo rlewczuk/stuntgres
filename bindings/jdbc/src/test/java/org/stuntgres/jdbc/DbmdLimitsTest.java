@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.stuntgres.testing.DatabaseTest;
@@ -29,6 +30,16 @@ import org.stuntgres.testing.TestDatabase;
 @ReferenceToo
 @Modes({Mode.REFERENCE, Mode.ORACLE, Mode.SERVER})
 class DbmdLimitsTest {
+    private static final Set<String> LIMITS = Set.of(
+            "getMaxBinaryLiteralLength()", "getMaxCharLiteralLength()", "getMaxColumnsInGroupBy()",
+            "getMaxColumnsInOrderBy()", "getMaxColumnsInSelect()", "getMaxColumnsInTable()",
+            "getMaxConnections()", "getMaxIndexLength()", "getMaxRowSize()",
+            "doesMaxRowSizeIncludeBlobs()", "getMaxStatementLength()", "getMaxStatements()",
+            "getMaxTablesInSelect()", "getMaxColumnNameLength()", "getMaxCursorNameLength()",
+            "getMaxSchemaNameLength()", "getMaxProcedureNameLength()", "getMaxCatalogNameLength()",
+            "getMaxTableNameLength()", "getMaxUserNameLength()", "getMaxColumnsInIndex()",
+            "getDefaultTransactionIsolation()");
+
     private static final String[] ISOLATION_NAMES = {
         "read uncommitted", "read committed", "repeatable read", "serializable",
     };
@@ -158,10 +169,11 @@ class DbmdLimitsTest {
 
     @Test
     void complete(TestDatabase db) throws SQLException, ReflectiveOperationException {
-        List<Method> declared = Arrays.stream(DbmdLimits.class.getDeclaredMethods())
+        List<Method> declared = Arrays.stream(PgDatabaseMetaData.class.getDeclaredMethods())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .filter(method -> LIMITS.contains(signature(method)))
                 .toList();
-        assertEquals(22, declared.size(), "public methods declared by DbmdLimits");
+        assertEquals(22, declared.size(), "limit answers declared by PgDatabaseMetaData");
         Set<Method> expected = new HashSet<>();
         for (Method method : declared) {
             expected.add(DatabaseMetaData.class.getMethod(method.getName(),
@@ -198,5 +210,10 @@ class DbmdLimitsTest {
         String detail = cause instanceof SQLException sql
                 ? " (SQLState " + sql.getSQLState() + ")" : "";
         return new AssertionError(call + detail, cause);
+    }
+
+    private static String signature(Method method) {
+        return method.getName() + Arrays.stream(method.getParameterTypes())
+                .map(Class::getTypeName).collect(Collectors.joining(", ", "(", ")"));
     }
 }

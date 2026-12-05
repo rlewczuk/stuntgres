@@ -11,13 +11,13 @@ import org.stuntgres.core.TypeLookup;
 import org.stuntgres.core.TypeTable;
 
 /**
- * The metadata chain's column answers: one row per live column of every table, partitioned
+ * The metadata object's column answers: one row per live column of every table, partitioned
  * table, view, foreign table and materialized view that the patterns select, with the type,
  * size, nullability, default, comment and identity facts PostgreSQL records. The query runs
  * under the connection lock; the empty and foreign catalog answers take the same lock and
  * return the same column shape with no rows.
  */
-abstract class DbmdColumns extends DbmdTables {
+final class DbmdColumns {
     private static final String COLUMNS_SQL =
             "SELECT t.nspname, t.relname, t.attname, t.atttypid, t.atttypmod, t.attnotnull,"
             + " t.attnum, t.attidentity, t.attgenerated, t.adsrc, t.description,"
@@ -64,8 +64,12 @@ abstract class DbmdColumns extends DbmdTables {
         Oid.VARCHAR, Oid.INT2, Oid.VARCHAR, Oid.VARCHAR
     };
 
-    DbmdColumns(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdColumns(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -81,14 +85,13 @@ abstract class DbmdColumns extends DbmdTables {
      * @return the rows described by the JDBC getColumns contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getColumns(String catalog, String schemaPattern, String tableNamePattern,
+    ResultSet getColumns(String catalog, String schemaPattern, String tableNamePattern,
             String columnNamePattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(COLUMN_NAMES, COLUMN_TYPES, List.of());
             }
             String currentCatalog = connection.getCatalog();
             StringBuilder sql = new StringBuilder(COLUMNS_SQL);
@@ -109,12 +112,12 @@ abstract class DbmdColumns extends DbmdTables {
             sql.append(COLUMNS_ORDER);
             TypeLookup lookup = connection.typeLookup();
             List<String[]> rows = new ArrayList<>();
-            try (ResultSet results = query(sql.toString(), parameters.toArray(new String[0]))) {
+            try (ResultSet results = queries.query(sql.toString(), parameters.toArray(new String[0]))) {
                 while (results.next()) {
                     rows.add(columnRow(results, currentCatalog, lookup));
                 }
             }
-            return memory(COLUMN_NAMES, COLUMN_TYPES, rows);
+            return queries.memory(COLUMN_NAMES, COLUMN_TYPES, rows);
         } finally {
             connection.lock.unlock();
         }

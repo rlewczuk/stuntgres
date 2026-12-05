@@ -12,11 +12,11 @@ import org.stuntgres.core.TypeLookup;
 import org.stuntgres.core.TypeTable;
 
 /**
- * The metadata chain's user-defined type and client information answers: the UDT statement
+ * The metadata object's user-defined type and client information answers: the UDT statement
  * is assembled under the connection lock and its rows completed and sorted in memory,
  * while the client info answer is the literal application name row.
  */
-abstract class DbmdUdt extends DbmdColumnPrivileges {
+final class DbmdUdt {
     private static final String UDTS_SQL =
             "SELECT pg_catalog.current_database()::text AS \"TYPE_CAT\","
                     + " ns.nspname::text AS \"TYPE_SCHEM\","
@@ -62,8 +62,12 @@ abstract class DbmdUdt extends DbmdColumnPrivileges {
     private static final String APPLICATION_NAME_DESCRIPTION =
             "Name of the application that uses this connection.";
 
-    DbmdUdt(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdUdt(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
     /**
@@ -79,14 +83,13 @@ abstract class DbmdUdt extends DbmdColumnPrivileges {
      * @return the rows described by the JDBC getUDTs contract
      * @throws SQLException when the connection is closed or the query fails
      */
-    @Override
-    public ResultSet getUDTs(String catalog, String schemaPattern, String typeNamePattern,
+    ResultSet getUDTs(String catalog, String schemaPattern, String typeNamePattern,
             int[] types) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(UDT_NAMES, EMPTY_TYPE_OIDS, List.of());
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(UDT_NAMES, EMPTY_TYPE_OIDS, List.of());
             }
             String schema = schemaPattern;
             String name = typeNamePattern;
@@ -108,12 +111,12 @@ abstract class DbmdUdt extends DbmdColumnPrivileges {
                 sql.append(SCHEMA_FILTER);
                 parameters.add(schema);
             }
-            if (hideUnprivileged()) {
+            if (queries.hideUnprivileged()) {
                 sql.append(UNPRIVILEGED_FILTER);
             }
             TypeLookup lookup = connection.typeLookup();
             List<String[]> rows = new ArrayList<>();
-            try (ResultSet results = query(sql.toString(),
+            try (ResultSet results = queries.query(sql.toString(),
                     parameters.toArray(new String[0]))) {
                 while (results.next()) {
                     rows.add(cells(results, lookup));
@@ -122,7 +125,7 @@ abstract class DbmdUdt extends DbmdColumnPrivileges {
             rows.sort(Comparator.comparing((String[] row) -> row[4])
                     .thenComparing(row -> row[1])
                     .thenComparing(row -> row[2]));
-            return memory(UDT_NAMES, UDT_TYPE_OIDS, rows);
+            return queries.memory(UDT_NAMES, UDT_TYPE_OIDS, rows);
         } finally {
             connection.lock.unlock();
         }
@@ -136,15 +139,14 @@ abstract class DbmdUdt extends DbmdColumnPrivileges {
      * @return the row described by the JDBC getClientInfoProperties contract
      * @throws SQLException when the connection is closed or the name length query fails
      */
-    @Override
-    public ResultSet getClientInfoProperties() throws SQLException {
+    ResultSet getClientInfoProperties() throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
             List<String[]> rows = new ArrayList<>(1);
-            rows.add(new String[] {APPLICATION_NAME, Integer.toString(maxNameLength()), "",
+            rows.add(new String[] {APPLICATION_NAME, Integer.toString(queries.maxNameLength()), "",
                     APPLICATION_NAME_DESCRIPTION});
-            return memory(CLIENT_NAMES, CLIENT_TYPE_OIDS, rows);
+            return queries.memory(CLIENT_NAMES, CLIENT_TYPE_OIDS, rows);
         } finally {
             connection.lock.unlock();
         }

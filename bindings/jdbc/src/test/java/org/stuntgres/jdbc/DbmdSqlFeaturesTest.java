@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -23,6 +24,24 @@ import org.stuntgres.testing.TestDatabase;
 @DatabaseTest
 @ReferenceToo
 class DbmdSqlFeaturesTest {
+    private static final Set<String> SQL_FEATURES = Set.of(
+            "nullsAreSortedHigh()", "nullsAreSortedLow()", "nullsAreSortedAtStart()",
+            "nullsAreSortedAtEnd()", "supportsAlterTableWithAddColumn()",
+            "supportsAlterTableWithDropColumn()", "supportsColumnAliasing()",
+            "nullPlusNonNullIsNull()", "supportsConvert()", "supportsConvert(int, int)",
+            "supportsTableCorrelationNames()", "supportsDifferentTableCorrelationNames()",
+            "supportsExpressionsInOrderBy()", "supportsOrderByUnrelated()", "supportsGroupBy()",
+            "supportsGroupByUnrelated()", "supportsGroupByBeyondSelect()",
+            "supportsLikeEscapeClause()", "supportsNonNullableColumns()",
+            "supportsMinimumSQLGrammar()", "supportsCoreSQLGrammar()",
+            "supportsExtendedSQLGrammar()", "supportsANSI92EntryLevelSQL()",
+            "supportsANSI92IntermediateSQL()", "supportsANSI92FullSQL()",
+            "supportsIntegrityEnhancementFacility()",
+            "supportsOuterJoins()", "supportsFullOuterJoins()", "supportsLimitedOuterJoins()",
+            "supportsSubqueriesInComparisons()", "supportsSubqueriesInExists()",
+            "supportsSubqueriesInIns()", "supportsSubqueriesInQuantifieds()",
+            "supportsCorrelatedSubqueries()", "supportsUnion()", "supportsUnionAll()");
+
     @Test
     void everyMethod(TestDatabase db) throws SQLException {
         try (Connection connection = db.connect()) {
@@ -122,11 +141,16 @@ class DbmdSqlFeaturesTest {
                 "supportsSubqueriesInComparisons()", "supportsSubqueriesInExists()",
                 "supportsSubqueriesInIns()", "supportsSubqueriesInQuantifieds()",
                 "supportsCorrelatedSubqueries()", "supportsUnion()", "supportsUnionAll()");
-        Set<String> declared = Arrays.stream(DbmdSqlFeatures.class.getDeclaredMethods())
+        Set<String> declared = Arrays.stream(PgDatabaseMetaData.class.getDeclaredMethods())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
-                .map(method -> method.getName() + Arrays.stream(method.getParameterTypes())
-                        .map(Class::getTypeName).collect(Collectors.joining(", ", "(", ")")))
+                .map(DbmdSqlFeaturesTest::signature)
+                .filter(SQL_FEATURES::contains)
                 .collect(Collectors.toSet());
         assertEquals(expected, declared);
+    }
+
+    private static String signature(Method method) {
+        return method.getName() + Arrays.stream(method.getParameterTypes())
+                .map(Class::getTypeName).collect(Collectors.joining(", ", "(", ")"));
     }
 }

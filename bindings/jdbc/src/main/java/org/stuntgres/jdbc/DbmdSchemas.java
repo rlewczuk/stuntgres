@@ -7,11 +7,11 @@ import java.util.List;
 import org.stuntgres.core.Oid;
 
 /**
- * The metadata chain's schema, catalog and table-type answers: the namespaces visible to
+ * The metadata object's schema, catalog and table-type answers: the namespaces visible to
  * the session, the databases that accept connections and the fixed set of table types.
  * Every statement runs under the connection lock.
  */
-abstract class DbmdSchemas extends DbmdKeywords {
+final class DbmdSchemas {
     private static final String SCHEMAS_SQL =
             "SELECT n.nspname AS \"TABLE_SCHEM\","
                     + " pg_catalog.current_database() AS \"TABLE_CATALOG\""
@@ -37,22 +37,24 @@ abstract class DbmdSchemas extends DbmdKeywords {
         "TYPE", "VIEW",
     };
 
-    DbmdSchemas(PgConnection connection) {
-        super(connection);
+    private final PgConnection connection;
+    private final DbmdQueries queries;
+
+    DbmdSchemas(PgConnection connection, DbmdQueries queries) {
+        this.connection = connection;
+        this.queries = queries;
     }
 
-    @Override
-    public ResultSet getSchemas() throws SQLException {
+    ResultSet getSchemas() throws SQLException {
         return getSchemas(null, null);
     }
 
-    @Override
-    public ResultSet getSchemas(String catalog, String schemaPattern) throws SQLException {
+    ResultSet getSchemas(String catalog, String schemaPattern) throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            if (otherCatalog(catalog)) {
-                return memory(new String[] {"TABLE_CAT", "TABLE_SCHEM"},
+            if (queries.otherCatalog(catalog)) {
+                return queries.memory(new String[] {"TABLE_CAT", "TABLE_SCHEM"},
                         new int[] {Oid.VARCHAR, Oid.VARCHAR}, List.of());
             }
             List<String> parameters = new ArrayList<>(6);
@@ -66,30 +68,28 @@ abstract class DbmdSchemas extends DbmdKeywords {
                 sql.append(" AND n.nspname::text LIKE ?");
                 parameters.add(schemaPattern);
             }
-            if (hideUnprivileged()) {
+            if (queries.hideUnprivileged()) {
                 sql.append(" AND pg_catalog.has_schema_privilege(n.nspname::text, ?)");
                 parameters.add("USAGE, CREATE");
             }
             sql.append(" ORDER BY n.nspname");
-            return query(sql.toString(), parameters.toArray(new String[0]));
+            return queries.query(sql.toString(), parameters.toArray(new String[0]));
         } finally {
             connection.lock.unlock();
         }
     }
 
-    @Override
-    public ResultSet getCatalogs() throws SQLException {
+    ResultSet getCatalogs() throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
-            return query(CATALOGS_SQL);
+            return queries.query(CATALOGS_SQL);
         } finally {
             connection.lock.unlock();
         }
     }
 
-    @Override
-    public ResultSet getTableTypes() throws SQLException {
+    ResultSet getTableTypes() throws SQLException {
         connection.lock.lock();
         try {
             connection.checkOpen();
@@ -97,7 +97,7 @@ abstract class DbmdSchemas extends DbmdKeywords {
             for (String type : TABLE_TYPES) {
                 rows.add(new String[] {type});
             }
-            return memory(new String[] {"TABLE_TYPE"}, new int[] {Oid.VARCHAR}, rows);
+            return queries.memory(new String[] {"TABLE_TYPE"}, new int[] {Oid.VARCHAR}, rows);
         } finally {
             connection.lock.unlock();
         }
