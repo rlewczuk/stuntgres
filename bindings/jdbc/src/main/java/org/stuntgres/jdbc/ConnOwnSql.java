@@ -72,24 +72,9 @@ abstract class ConnOwnSql extends ConnCore {
                     ? current.exec(sql)
                     : current.execParams(sql, null, values, null);
         } catch (PqException e) {
-            throw ownFailure(e);
+            throw failureWithNotices(e, null);
         }
         return ownResult(result);
-    }
-
-    private SQLException ownFailure(PqException executionFailure) {
-        // Drain while still attached, before mapping can retire a BAD session.
-        Throwable drainFailure = null;
-        try {
-            drainNotices(this::addWarning);
-        } catch (Throwable secondary) {
-            drainFailure = secondary;
-        }
-        SQLException primary = failure(executionFailure);
-        if (drainFailure != null) {
-            suppress(primary, drainFailure);
-        }
-        return primary;
     }
 
     private PqResult ownResult(PqResult result) throws SQLException {

@@ -192,7 +192,7 @@ final class PortalRows implements ResultData, SliceRows {
             try {
                 result = owner.connection.pq().executePortal(portalName, size);
             } catch (PqException failure) {
-                throw owner.pqFailure(failure);
+                throw owner.connection.failureWithNotices(failure, owner);
             }
             try {
                 owner.drainNotices();

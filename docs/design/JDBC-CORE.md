@@ -911,7 +911,7 @@ is `e`:
 |---|---|---|
 | `NOT_LOADED`, `LOAD_FAILED`, `UNSUPPORTED_PLATFORM` | `08001` | `PSQLException` |
 | `OUT_OF_MEMORY`, `TOO_LARGE` | `53200` | `PSQLException` |
-| `CLOSED` | `08003` | `PSQLException` (`Errors.closedConnection()`) |
+| `CLOSED` | `08003` | `PSQLException` |
 | `BAD_ARGUMENT` | `22023` | `PSQLException` |
 | `CALL_FAILED` | `08006` | `PSQLException` |
 | `CONNECT_FAILED` | `connectFailure(text)` | `PSQLException` |
@@ -1010,6 +1010,7 @@ abstract class ConnCore implements Connection
     final void addWarning(SQLWarning warning);          // appends to the connection's chain
     final void drainNotices(Consumer<SQLWarning> sink) throws SQLException;   // takeNotices -> Errors.warning -> sink
     final SQLException failure(PqException e);          // Errors.pq; closes the connection when the library reports it BAD
+    final SQLException failureWithNotices(PqException e, StmtCore statement);  // null routes to the connection
     final boolean logServerErrorDetail();               // free; the property
     public boolean isClosed();                          // free; a volatile flag
     public void close() throws SQLException;
@@ -1029,13 +1030,15 @@ abstract class ConnOwnSql extends ConnCore
 ```
 
 - `execOwn(sql)` runs a statement of the driver itself with `pq().exec(sql)`: no implicit
-  `BEGIN`, no autosave, no timer. Notices go to the connection's chain. An error result
-  raises `Errors.server(result, logServerErrorDetail())`; a `PqException` raises
-  `failure(e)`. It returns the result.
-- `queryOwn(sql, parameters)` is the same through `pq().execParams(sql, null, values,
-  null)` with the parameters as UTF-8 text (a null parameter is SQL NULL); for catalog
-  lookups. Inside a failed transaction such a lookup fails with the server's `25P02`, as
-  in pgjdbc.
+  `BEGIN`, no autosave, no timer. `queryOwn(sql, parameters)` uses `pq().execParams(sql,
+  null, values, null)` with the parameters as UTF-8 text (a null parameter is SQL NULL).
+  Both share `executeOwn`. Notices go to the connection's chain; an error result is
+  mapped by `serverError(result)` (a catalog lookup in a failed transaction receives
+  `25P02`). A `PqException` is handled by `failureWithNotices(e, null)`.
+- `failureWithNotices` captures the selected warning sink and drains into it under one
+  guard and the caller's lock, while the admitted session is still attached. It then
+  uses `failure(e)` to map the original native error and retire a BAD session before
+  appending any sink-capture or drain failure to the mapped exception's suppressed list.
 - `conversionContext()` is `new ConversionContext(TimeZone.getDefault(), typeLookup(),
   stringtype is "unspecified", convertBooleanToNumeric)` (TYPES 5.3), built per call.
 - The hooks in `ConnOwnSql`: `beginSql()` returns `BEGIN`; `beginExecute` returns 0;
@@ -1389,9 +1392,13 @@ and classifies the result by `PqResult.status()`:
 | `COPY_IN`, `COPY_BOTH` | `pq.putCopyEnd(<the text of the 0A000 row of 4.4>)`, read `pq.getResult()` until null and raise the server's error result (`57014`) **(probe A6)**. |
 | `FATAL_ERROR`, `NONFATAL_ERROR`, `BAD_RESPONSE` | `Errors.server(result, detail)`. |
 
-A `PqException` becomes `connection.failure(e)`. The connection stays usable after every
-row of this table **(probe A6)**. Whether a statement produced rows is decided by the
-server's answer, never by `NativeStatement.kind()` (TYPES 3.3 K7).
+A `PqException` in execution, COPY refusal, portal setup, fetch or cleanup uses
+`connection.failureWithNotices(e, statement)` (§5.1), with notices routed to the
+owning statement even on follow-on fetches. COPY preserves any already selected
+server rejection; portal cleanup preserves its first failure and suppresses later
+ones. The connection stays usable after every row of this table **(probe A6)**.
+Whether a statement produced rows is decided by the server's answer, never by
+`NativeStatement.kind()` (TYPES 3.3 K7).
 
 `execute(String sql)`: lock; `runText(sql, new String[0])`; true when the first result
 is a result set.

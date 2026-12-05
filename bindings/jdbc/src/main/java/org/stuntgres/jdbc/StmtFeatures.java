@@ -74,7 +74,7 @@ abstract class StmtFeatures extends StmtExtensions {
             }
             first = pq.executePortal(portalName, firstLimit());
         } catch (PqException failure) {
-            SQLException mapped = pqFailure(failure);
+            SQLException mapped = connection.failureWithNotices(failure, this);
             record(mapped, closePortal(portalName, statementName));
             throw mapped;
         }
@@ -151,7 +151,7 @@ abstract class StmtFeatures extends StmtExtensions {
         try {
             return refuseCopy(pq, out);
         } catch (PqException failure) {
-            return pqFailure(failure);
+            return connection.failureWithNotices(failure, this);
         }
     }
 

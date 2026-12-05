@@ -189,7 +189,7 @@ abstract class StmtRun extends StmtCore {
                 default -> throw new AssertionError("Unexpected result: " + ExecStatus.name(status));
             };
         } catch (PqException failure) {
-            throw pqFailure(failure);
+            throw connection.failureWithNotices(failure, this);
         }
     }
 
@@ -223,7 +223,8 @@ abstract class StmtRun extends StmtCore {
             }
             SQLException primary = drained ? serverError(error)
                     : Errors.server(error, connection.logServerErrorDetail());
-            suppress(primary, failure instanceof PqException e ? pqFailure(e) : failure);
+            suppress(primary, failure instanceof PqException e
+                    ? connection.failureWithNotices(e, this) : failure);
             return primary;
         }
         if (out) {
@@ -237,21 +238,6 @@ abstract class StmtRun extends StmtCore {
 
     final void drainNotices() throws SQLException {
         connection.drainNotices(this::addWarning);
-    }
-
-    final SQLException pqFailure(PqException failure) {
-        // Collect admitted notices before mapping can retire a bad connection.
-        Throwable noticeFailure = null;
-        try {
-            drainNotices();
-        } catch (Throwable secondary) {
-            noticeFailure = secondary;
-        }
-        SQLException primary = connection.failure(failure);
-        if (noticeFailure != null) {
-            suppress(primary, noticeFailure);
-        }
-        return primary;
     }
 
     final SQLException serverError(PqResult result) {
@@ -289,7 +275,7 @@ abstract class StmtRun extends StmtCore {
         try {
             portalExists = pq.transactionStatus() != TransactionStatus.IDLE;
         } catch (PqException e) {
-            failure = pqFailure(e);
+            failure = connection.failureWithNotices(e, this);
             portalExists = false;
         }
         if (portalExists) {
@@ -300,7 +286,7 @@ abstract class StmtRun extends StmtCore {
                             Errors.server(result, connection.logServerErrorDetail()));
                 }
             } catch (PqException e) {
-                failure = recordFailure(failure, pqFailure(e));
+                failure = recordFailure(failure, connection.failureWithNotices(e, this));
             }
         }
         try {
@@ -310,7 +296,7 @@ abstract class StmtRun extends StmtCore {
                         Errors.server(result, connection.logServerErrorDetail()));
             }
         } catch (PqException e) {
-            failure = recordFailure(failure, pqFailure(e));
+            failure = recordFailure(failure, connection.failureWithNotices(e, this));
         }
         return failure;
     }

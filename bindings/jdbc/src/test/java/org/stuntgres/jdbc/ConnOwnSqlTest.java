@@ -1,5 +1,6 @@
 package org.stuntgres.jdbc;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -116,6 +117,37 @@ class ConnOwnSqlTest {
                 SQLWarning warning = connection.getWarnings();
                 assertNotNull(warning);
                 assertEquals("pending notice", warning.getMessage());
+            } finally {
+                connection.lock.unlock();
+            }
+        }
+    }
+
+    @Test
+    void failedWarningDeliveryDoesNotReplaceOwnSqlDiagnostic(TestDatabase db)
+            throws SQLException, PqException {
+        try (PgConnection connection = (PgConnection) db.connect()) {
+            connection.lock.lock();
+            try {
+                AssertionError deliveryFailure = new AssertionError("warning delivery failed");
+                connection.addWarning(new SQLWarning() {
+                    @Override
+                    public void setNextWarning(SQLWarning warning) {
+                        throw deliveryFailure;
+                    }
+                });
+                connection.pq().exec("DO $$ BEGIN RAISE NOTICE 'queued notice'; END $$");
+
+                PSQLException failure = assertSqlState(PSQLException.class, "22023",
+                    () -> connection.execOwn("SELECT '\0'"));
+                PqException cause = assertInstanceOf(PqException.class, failure.getCause());
+                assertEquals(PqException.BAD_ARGUMENT, cause.kind());
+                assertEquals("the statement contains a NUL character", failure.getMessage());
+                assertEquals(failure.getMessage(), cause.getMessage());
+                assertArrayEquals(new Throwable[] {deliveryFailure}, failure.getSuppressed());
+
+                connection.clearWarnings();
+                assertEquals("42", connection.execOwn("SELECT 42").string(0, 0));
             } finally {
                 connection.lock.unlock();
             }

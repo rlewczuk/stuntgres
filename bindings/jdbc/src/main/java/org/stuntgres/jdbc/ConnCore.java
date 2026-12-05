@@ -220,6 +220,22 @@ abstract class ConnCore implements Connection {
         return mapped;
     }
 
+    // The caller holds lock; a null statement selects the connection warning chain.
+    final SQLException failureWithNotices(PqException e, StmtCore statement) {
+        Throwable noticeFailure = null;
+        try {
+            // Capture the sink and drain before mapping can retire a bad session.
+            drainNotices(statement == null ? this::addWarning : statement::addWarning);
+        } catch (Throwable secondary) {
+            noticeFailure = secondary;
+        }
+        SQLException primary = failure(e);
+        if (noticeFailure != null) {
+            suppress(primary, noticeFailure);
+        }
+        return primary;
+    }
+
     @Override
     public boolean isClosed() {
         return closed;
