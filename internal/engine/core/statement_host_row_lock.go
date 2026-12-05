@@ -76,7 +76,7 @@ func (h *statementHost) LatestQueryRow(leaf exec.Leaf, candidate storage.RowVers
 		_, err := CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), leaf)
 		var latest dml.LatestRow
 		if err == nil {
-			src := s.latestRowSourceLocked(e, leaf.Ref.Address)
+			src := s.latestRowSourceLocked(leaf.Ref.Address)
 			src.Stable = false
 			latest, err = dml.LatestUpdateRow(src, dml.RowRequest{Ref: leaf.Ref, Row: candidate.Row, Physical: candidate.Version, Hint: hint})
 		}

@@ -73,7 +73,7 @@ func (h *statementHost) LatestRow(r dml.RowRequest) (dml.LatestRow, error) {
 func (h *statementHost) latestRowLocked(r dml.RowRequest) (dml.LatestRow, error) {
 	s := h.scope()
 	e := s.Engine()
-	if err := s.ValidateLockedRelation(e); err != nil {
+	if err := s.ValidateLockedRelation(); err != nil {
 		return dml.LatestRow{}, err
 	}
 	if r.Storage != nil && r.Storage != e.PrivateStorageLocked(s.PendingCatalog(), r.Ref.Address) {
@@ -81,26 +81,27 @@ func (h *statementHost) latestRowLocked(r dml.RowRequest) (dml.LatestRow, error)
 	}
 	switch r.Kind {
 	case dml.RowUpdate:
-		if !s.latestEpochsCurrentLocked(e, r) {
+		if !s.latestEpochsCurrentLocked(r) {
 			return dml.LatestRow{}, ids.ErrCatalogReplaced
 		}
-		return dml.LatestUpdateRow(s.latestRowSourceLocked(e, r.Ref.Address), r)
+		return dml.LatestUpdateRow(s.latestRowSourceLocked(r.Ref.Address), r)
 	case dml.RowDelete:
-		return dml.LatestDeleteRow(s.latestRowSourceLocked(e, r.Ref.Address), r)
+		return dml.LatestDeleteRow(s.latestRowSourceLocked(r.Ref.Address), r)
 	case dml.RowMerge:
-		if !s.latestEpochsCurrentLocked(e, r) {
+		if !s.latestEpochsCurrentLocked(r) {
 			return dml.LatestRow{}, ids.ErrCatalogReplaced
 		}
-		return dml.LatestMergeRow(s.latestRowSourceLocked(e, r.Ref.Address), r)
+		return dml.LatestMergeRow(s.latestRowSourceLocked(r.Ref.Address), r)
 	case dml.RowConflictUpdate:
-		return s.latestConflictUpdateRowLocked(e, r)
+		return s.latestConflictUpdateRowLocked(r)
 	}
 	return dml.LatestRow{}, errors.New("stuntgres: invalid latest row kind")
 }
 
 // latestRowSourceLocked captures the latest-row inputs of address for the
 // dml readers. Caller holds Engine.mu.
-func (s *StatementScope) latestRowSourceLocked(e *Engine, address ids.ObjectAddress) dml.LatestRowSource {
+func (s *StatementScope) latestRowSourceLocked(address ids.ObjectAddress) dml.LatestRowSource {
+	e := s.Engine()
 	return dml.LatestRowSource{
 		Store:         e.PrivateStorageLocked(s.PendingCatalog(), address),
 		OwnWrites:     s.OwnWrites[address],
@@ -115,13 +116,15 @@ func (s *StatementScope) latestRowSourceLocked(e *Engine, address ids.ObjectAddr
 
 // latestEpochsCurrentLocked reports whether both the request's and the
 // transaction's catalog epochs are current, as UPDATE and MERGE need.
-func (s *StatementScope) latestEpochsCurrentLocked(e *Engine, r dml.RowRequest) bool {
+func (s *StatementScope) latestEpochsCurrentLocked(r dml.RowRequest) bool {
+	e := s.Engine()
 	return r.Ref.Epoch == e.Catalog.State.Epoch() && s.TxRef.Epoch() == e.Catalog.State.Epoch()
 }
 
 // Committed and private hits retain exact physical identity; current-command
 // replacements precede prior writes through the common successor reader.
-func (s *StatementScope) latestConflictUpdateRowLocked(e *Engine, r dml.RowRequest) (dml.LatestRow, error) {
+func (s *StatementScope) latestConflictUpdateRowLocked(r dml.RowRequest) (dml.LatestRow, error) {
+	e := s.Engine()
 	ref := r.Ref
 	if ref.Epoch != e.Catalog.State.Epoch() {
 		return dml.LatestRow{}, ids.ErrCatalogReplaced

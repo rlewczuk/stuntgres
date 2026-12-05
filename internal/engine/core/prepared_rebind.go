@@ -338,7 +338,8 @@ func (e *Engine) AdmissionNameReference(auth AuthorizationView, name parser.Obje
 // Recheck names only after an admission wait. Stable preexisting shadows are
 // allowed, but changed resolution during that wait preserves the native conflict
 // fence for every route. This observation never replaces the granted identity.
-func (s *StatementScope) ValidateAdmissionNamesLocked(e *Engine, auth AuthorizationView) error {
+func (s *StatementScope) ValidateAdmissionNamesLocked(auth AuthorizationView) error {
+	e := s.Engine()
 	if !s.admissionWaited {
 		return nil
 	}

@@ -253,7 +253,7 @@ func (e *Engine) captureUpdateSourcesRelock(
 	auth AuthorizationView,
 	ctx context.Context,
 ) (source, from *exec.Source, schema string, err error) {
-	if err = scope.capturePartitionInsertLocked(e, auth, b.Relation); err != nil {
+	if err = scope.capturePartitionInsertLocked(auth, b.Relation); err != nil {
 		return nil, nil, "", err
 	}
 	err = e.CaptureCheckCommentSnapshotLocked(scope, b.Relation)

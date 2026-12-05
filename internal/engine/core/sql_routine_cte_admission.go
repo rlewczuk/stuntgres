@@ -51,7 +51,7 @@ func (s *StatementScope) admitSQLRoutineCTETargetsRelock(program *view.RuleProgr
 	}
 	s.activateMutation(0)
 	e.Mu.Lock()
-	if err := s.RefreshRelationGrantsLocked(e); err != nil {
+	if err := s.RefreshRelationGrantsLocked(); err != nil {
 		return nil, err
 	}
 	if err := s.Op.Context().Err(); err != nil {

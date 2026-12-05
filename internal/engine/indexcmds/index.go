@@ -50,7 +50,7 @@ func ExecuteCreateIndex(scope *core.StatementScope, s *parser.CreateIndex, count
 		}
 		e.Mu.Lock()
 		fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-		if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+		if err := scope.RefreshRelationGrantsLocked(); err != nil {
 			return fail(err)
 		}
 		auth, err := e.StatementAuthorizationLocked(scope.Op, s)

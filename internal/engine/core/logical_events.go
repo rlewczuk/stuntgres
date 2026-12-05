@@ -92,7 +92,7 @@ func (h *statementHost) StageInsertAttempt(ref ids.ObjectRef, c *index.WriteCand
 	if ref.Epoch != e.Catalog.State.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	relation := s.logicalRelationLocked(e, ref)
+	relation := s.logicalRelationLocked(ref)
 	if relation == nil {
 		return nil
 	}

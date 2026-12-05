@@ -117,7 +117,7 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 		}
 		return result, err
 	default:
-		if result, handled, err := e.Statements.Execute(e, scope, stmt, count); handled {
+		if result, handled, err := e.Statements.Execute(scope, stmt, count); handled {
 			return result, err
 		}
 	}
@@ -127,18 +127,17 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 // Utilities that execute an admitted child reuse the canonical binding, typed
 // input and dispatch boundary without opening another statement or transaction.
 func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Statement, count int, importFrame FrameImporter) (Result, error) {
-	op := scope.Op
 	ctx := scope.executionContext()
 	e.Mu.Lock()
-	auth, err := e.admitDataStatementLocked(scope, op, ctx, stmt)
+	auth, err := e.admitDataStatementLocked(scope, ctx, stmt)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	if result, handled, err := e.Statements.ExecuteLocked(e, scope, auth, stmt, count); handled {
+	if result, handled, err := e.Statements.ExecuteLocked(scope, auth, stmt, count); handled {
 		return result, err
 	}
-	bound, err := e.bindDataStatementRelock(scope, op, ctx, stmt, count, importFrame, auth)
+	bound, err := e.bindDataStatementRelock(scope, ctx, stmt, count, importFrame, auth)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
@@ -160,8 +159,9 @@ type boundDataStatement struct {
 
 // admitDataStatementLocked refreshes the statement's relation grants and
 // captures its authorization and identity.
-func (e *Engine) admitDataStatementLocked(scope *StatementScope, op *session.Operation, ctx context.Context, stmt parser.Statement) (AuthorizationView, error) {
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+func (e *Engine) admitDataStatementLocked(scope *StatementScope, ctx context.Context, stmt parser.Statement) (AuthorizationView, error) {
+	op := scope.Op
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		return AuthorizationView{}, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -195,13 +195,13 @@ func (e *Engine) admitDataStatementLocked(scope *StatementScope, op *session.Ope
 // view-write target and while parameters are imported.
 func (e *Engine) bindDataStatementRelock(
 	scope *StatementScope,
-	op *session.Operation,
 	ctx context.Context,
 	stmt parser.Statement,
 	count int,
 	importFrame FrameImporter,
 	auth AuthorizationView,
 ) (boundDataStatement, error) {
+	op := scope.Op
 	expected := scope.Expected
 	var candidate Description
 	foldDescription := scope.Expected
@@ -319,7 +319,7 @@ func (e *Engine) bindDataStatementRelock(
 			return boundDataStatement{}, err
 		}
 		scope.RoutineAuth = auth
-		if err := scope.ValidateAdmissionNamesLocked(e, auth); err != nil {
+		if err := scope.ValidateAdmissionNamesLocked(auth); err != nil {
 			return boundDataStatement{}, err
 		}
 		b.Storage = scope.LockedStorage
@@ -484,7 +484,7 @@ func (e *Engine) bindDataStatementRelock(
 		if err != nil {
 			return boundDataStatement{}, err
 		}
-		if err = scope.ValidateLockedRelation(e); err != nil {
+		if err = scope.ValidateLockedRelation(); err != nil {
 			return boundDataStatement{}, err
 		}
 		auth, err = scope.statementAuthorizationLocked(stmt)

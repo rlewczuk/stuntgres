@@ -336,7 +336,7 @@ func infoViewTableUsageCapture(t *testing.T) {
 	next.SetDescriptor(renamed.Address(), &renamed)
 	f.e.Catalog.PublishLocked(next)
 	f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || captured == nil {
 		t.Fatal("coherent captured usage source", err)
 	}
@@ -373,7 +373,7 @@ func infoViewTableUsageCapture(t *testing.T) {
 	}
 	freshView := scope.Inquiry.CommentCatalog
 	f.e.Mu.Lock()
-	fresh, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	fresh, err := core.EngineOpenRelationSourceAndUnlock(scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || fresh == nil {
 		t.Fatal("fresh captured usage source", err)
 	}

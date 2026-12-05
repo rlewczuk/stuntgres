@@ -51,7 +51,7 @@ func TestMaterializedViewDefinitionCapture(t *testing.T) {
 				e.Mu.Unlock()
 				t.Fatal(err)
 			}
-			stage, d, skipped, err := core.EnginePrepareQueryTableLocked(e, scope, auth, s, b)
+			stage, d, skipped, err := core.EnginePrepareQueryTableLocked(scope, auth, s, b)
 			e.Mu.Unlock()
 			if err != nil || skipped {
 				t.Fatalf("freeze stage: %v skipped=%v", err, skipped)

@@ -233,7 +233,7 @@ func TestPGSequenceSnapshotsAndCancellation(t *testing.T) {
 	owner.Catalog = own
 	scope := &core.StatementScope{Op: op, Owner: owner}
 	e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 	if err != nil || !reflect.DeepEqual(pgSequenceUnitBag(t, captured), want) {
 		t.Fatal("retained base plus own overlay", err)
 	}

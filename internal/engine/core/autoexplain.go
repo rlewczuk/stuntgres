@@ -150,7 +150,7 @@ func (e *Engine) captureAutoExplainParametersRelock(s *StatementScope, f *autoEx
 	if err := e.validateOperation(s.Op); err != nil {
 		return err
 	}
-	if err := s.ValidateLockedRelation(e); err != nil {
+	if err := s.ValidateLockedRelation(); err != nil {
 		return err
 	}
 	f.parameters = text

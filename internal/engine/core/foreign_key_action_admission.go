@@ -15,8 +15,9 @@ import (
 	"stuntgres/internal/engine/visibility"
 )
 
-func (s *StatementScope) validateForeignKeyActionLocked(e *Engine, ref ids.ObjectRef) error {
-	if err := s.ValidateLockedRelation(e); err != nil {
+func (s *StatementScope) validateForeignKeyActionLocked(ref ids.ObjectRef) error {
+	e := s.Engine()
+	if err := s.ValidateLockedRelation(); err != nil {
 		return err
 	}
 	admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]
@@ -83,7 +84,7 @@ func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.Forei
 	held := e.Locks.Holds(s.LockTicket, lock.Resource{ObjectRef: ref}, required)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if err := s.ValidateLockedRelation(e); err != nil {
+	if err := s.ValidateLockedRelation(); err != nil {
 		return err
 	}
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() || ref.Address != job.Child.Address() {
@@ -110,7 +111,7 @@ func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.Forei
 		s.foreignKeyActions().Admissions = make(map[ids.ObjectAddress]*dml.ForeignKeyActionAdmission)
 	}
 	if previous := s.foreignKeyActionsOrZero().Admissions[ref.Address]; previous != nil {
-		if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
+		if err := s.validateForeignKeyActionLocked(ref); err != nil {
 			return err
 		}
 		present := false
@@ -139,7 +140,7 @@ func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.Forei
 func (s *StatementScope) foreignKeyActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error) {
 	e := s.Engine()
 	e.Mu.Lock()
-	err := s.validateForeignKeyActionLocked(e, ref)
+	err := s.validateForeignKeyActionLocked(ref)
 	var stored *storage.Relation
 	if err == nil {
 		stored = s.foreignKeyActionsOrZero().Admissions[ref.Address].Storage
@@ -155,7 +156,7 @@ func (s *StatementScope) foreignKeyActionRow(ref ids.ObjectRef, candidate storag
 		return storage.RowVersion{}, false, err
 	}
 	e.Mu.Lock()
-	err = s.validateForeignKeyActionLocked(e, ref)
+	err = s.validateForeignKeyActionLocked(ref)
 	e.Mu.Unlock()
 	return latest.Version, latest.Live, err
 }
@@ -184,7 +185,7 @@ func (w *WriteStage) deleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVe
 	}
 	defer s.Owner.Mu.Unlock()
 	defer e.Mu.Unlock()
-	if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
+	if err := s.validateForeignKeyActionLocked(ref); err != nil {
 		return err
 	}
 	if !s.foreignKeyActionsOrZero().Admissions[ref.Address].Writable {

@@ -79,7 +79,8 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 
 // PublishConcurrentDetachPending commits the pending edge before the first
 // phase retires its locks, even when the protocol cycle is retained.
-func (e *Engine) PublishConcurrentDetachPending(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
+func (e *Engine) PublishConcurrentDetachPending(scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
+	op := scope.Op
 	return e.publishCatalogOperation(op, scope, p, token, catalogPublishStandalonePhase)
 }
 

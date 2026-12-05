@@ -252,7 +252,7 @@ func (s *StatementScope) tupleStageAndLock(ref ids.ObjectRef, expected *storage.
 // Stable crosschecks and movement failures retain their canonical SQL errors.
 func (s *StatementScope) checkTupleProposalLocked(ref ids.ObjectRef, expected storage.RowVersion, hint int) error {
 	latest, err := dml.LatestUpdateRow(
-		s.latestRowSourceLocked(s.Engine(), ref.Address),
+		s.latestRowSourceLocked(ref.Address),
 		dml.RowRequest{Ref: ref, Row: expected.Row, Physical: expected.Version, Own: expected.Born == 0 && !expected.ForcedFrozen, Hint: hint},
 	)
 	if err != nil {
@@ -284,7 +284,7 @@ func (s *StatementScope) deletionStageAndLock(candidate visibility.DeleteCandida
 			return storage.RowVersion{}, -1, errors.New("stuntgres: duplicate staged deletion")
 		}
 	}
-	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(e, candidate.Ref.Address), dml.DeleteRowRequest(candidate))
+	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(candidate.Ref.Address), dml.DeleteRowRequest(candidate))
 	if err == nil && (!latest.Live || latest.Version.Version != expected.Version) {
 		err = dml.ErrTupleRecheck
 	}

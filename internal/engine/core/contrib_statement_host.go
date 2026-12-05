@@ -147,7 +147,7 @@ func (h *statementHost) PgrowlocksReadmitLocked(
 	stored *storage.Relation,
 ) error {
 	s := h.scope()
-	return s.pgrowlocksReadmitLocked(s.Engine(), auth, name, ref, descriptor, stored)
+	return s.pgrowlocksReadmitLocked(auth, name, ref, descriptor, stored)
 }
 
 func (h *statementHost) VerifyHeapamReadmitLocked(
@@ -158,7 +158,7 @@ func (h *statementHost) VerifyHeapamReadmitLocked(
 	sequence *storage.SequenceGenerator,
 ) error {
 	s := h.scope()
-	return s.verifyHeapamReadmitLocked(s.Engine(), auth, ref, descriptor, stored, sequence)
+	return s.verifyHeapamReadmitLocked(auth, ref, descriptor, stored, sequence)
 }
 
 func (h *statementHost) LockHeapStatisticsCohort() ([]*session.TransactionOwner, error) {

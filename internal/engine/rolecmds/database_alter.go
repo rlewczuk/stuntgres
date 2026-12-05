@@ -182,7 +182,7 @@ func ExecuteAlterDatabase(scope *core.StatementScope, statement *parser.AlterDat
 		return core.Result{}, err
 	}
 	scope.ReleaseReplacementRead()
-	result, err := core.PublishOwnership(e, scope, stage)
+	result, err := core.PublishOwnership(scope, stage)
 	if err == nil && notice != nil {
 		scope.Op.EmitNotice(session.LevelNotice, *notice)
 	}

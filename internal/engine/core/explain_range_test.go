@@ -44,7 +44,7 @@ func explainRangeOwner(t *testing.T, e *core.Engine, s *session.Session, query s
 	}
 	defer e.RetirePreparedDescription(&description)
 	e.Mu.Lock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}

@@ -26,7 +26,7 @@ var _ nativetrig.Host[AuthorizationView] = (*statementHost)(nil)
 // the callable authority over the statement's private catalog.
 func (h *statementHost) NamespaceAuthorizationLocked() (AuthorizationView, error) {
 	s := h.scope()
-	return s.namespaceAuthorizationLocked(s.Engine())
+	return s.namespaceAuthorizationLocked()
 }
 
 // TextSearchInput resolves regconfig text in auth.
@@ -42,7 +42,7 @@ func (h *statementHost) NextvalText(text string) (int64, error) {
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()
-	auth, err := s.namespaceAuthorizationLocked(e)
+	auth, err := s.namespaceAuthorizationLocked()
 	var path []ids.ObjectAddress
 	if err == nil {
 		path, err = ReferencePath(auth)

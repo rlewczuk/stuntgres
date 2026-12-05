@@ -108,7 +108,7 @@ func (s *StatementScope) authorizeSQLCursor(c *sqlCursor) error {
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err == nil {
-		err = s.ValidateLockedRelation(e)
+		err = s.ValidateLockedRelation()
 	}
 	if err == nil && !s.protocolOrZero().resume {
 		err = analyze.CheckQuerySources(auth, c.leaves)

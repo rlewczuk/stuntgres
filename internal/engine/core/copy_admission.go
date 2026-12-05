@@ -59,7 +59,7 @@ func (s *StatementScope) copyIO(call func() (int, error)) (n int, err error) {
 			if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 				resume = ids.ErrCatalogReplaced
 			} else {
-				resume = s.ValidateLockedRelation(e)
+				resume = s.ValidateLockedRelation()
 			}
 			e.Mu.Unlock()
 		}

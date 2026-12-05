@@ -10,13 +10,13 @@ import (
 // Engine.mu is held; an admission wait never rebinds the lexical name to a
 // replacement incarnation, even if the original descriptor was dropped.
 func (s *StatementScope) pgrowlocksReadmitLocked(
-	e *Engine,
 	auth AuthorizationView,
 	name parser.ObjectName,
 	ref ids.ObjectRef,
 	descriptor *catalog.Relation,
 	stored *storage.Relation,
 ) error {
+	e := s.Engine()
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() ||
 		auth.Catalog.Get(ref.Address) != descriptor || e.PrivateStorageLocked(s.PendingCatalog(), ref.Address) != stored {
 		return ids.ErrCatalogReplaced
@@ -33,13 +33,13 @@ func (s *StatementScope) pgrowlocksReadmitLocked(
 
 // Engine.mu is held. Waiting never rebinds a captured OID to a new incarnation.
 func (s *StatementScope) verifyHeapamReadmitLocked(
-	e *Engine,
 	auth AuthorizationView,
 	ref ids.ObjectRef,
 	descriptor *catalog.Relation,
 	stored *storage.Relation,
 	sequence *storage.SequenceGenerator,
 ) error {
+	e := s.Engine()
 	if ref.Domain() != e.Catalog.Domain ||
 		ref.Epoch != auth.Catalog.Epoch() ||
 		auth.Catalog.Get(ref.Address) != descriptor ||

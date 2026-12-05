@@ -99,7 +99,7 @@ func (s *StatementScope) acquireInheritedMutationTargets(statement parser.Statem
 			e.Mu.Lock()
 			_, err = CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), target)
 			if err == nil {
-				err = s.ObservePartitionRelationLocked(e, target.Ref)
+				err = s.ObservePartitionRelationLocked(target.Ref)
 			}
 			if err == nil {
 				s.InheritedTargets = append(s.InheritedTargets, target)

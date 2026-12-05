@@ -23,7 +23,8 @@ type InheritanceRelationshipAdmission struct {
 	Admitted bool
 }
 
-func (s *StatementScope) captureInheritanceRelationshipsLocked(e *Engine, auth AuthorizationView, raw *parser.AlterTable, child ids.ObjectRef) error {
+func (s *StatementScope) captureInheritanceRelationshipsLocked(auth AuthorizationView, raw *parser.AlterTable, child ids.ObjectRef) error {
+	e := s.Engine()
 	if !table.HasRelationshipActions(raw.Actions) || child.Domain() == nil {
 		return nil
 	}

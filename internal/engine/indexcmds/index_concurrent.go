@@ -43,7 +43,7 @@ func concurrentIndexAuthorityLocked(
 	address ids.ObjectAddress,
 ) (*catalog.Relation, *catalog.Relation, core.AuthorizationView, error) {
 	e := scope.Engine()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		return nil, nil, core.AuthorizationView{}, err
 	}
 	auth, err := e.StatementAuthorizationLocked(scope.Op, syntax)

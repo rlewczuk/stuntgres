@@ -26,7 +26,7 @@ func ExecuteOwnership(scope *core.StatementScope, s *parser.AlterOwner, count in
 		return executeUnqualifiedOwnership(scope, s, name, identity, count)
 	}
 	if s.Kind != parser.AlterOwnerKindType && s.Kind != parser.AlterOwnerKindDomain {
-		return core.ExecuteRelationOwnership(e, scope, s.Name, name, identity, string(s.Kind), s.IfExists, count)
+		return core.ExecuteRelationOwnership(scope, s.Name, name, identity, string(s.Kind), s.IfExists, count)
 	}
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -63,7 +63,7 @@ func ExecuteOwnership(scope *core.StatementScope, s *parser.AlterOwner, count in
 		return core.Result{}, err
 	}
 	stage.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Object.Address())
-	return core.PublishOwnership(e, scope, stage)
+	return core.PublishOwnership(scope, stage)
 }
 
 // These families have no namespace or relation identity to lock.
@@ -127,5 +127,5 @@ func executeUnqualifiedOwnership(scope *core.StatementScope, s *parser.AlterOwne
 	if s.Kind != parser.AlterOwnerKindDatabase {
 		stage.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Object.Address())
 	}
-	return core.PublishOwnership(e, scope, stage)
+	return core.PublishOwnership(scope, stage)
 }

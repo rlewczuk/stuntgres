@@ -32,7 +32,7 @@ func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (c
 func stageCommentLocked(scope *core.StatementScope, s *parser.Comment) (*core.CatalogStage, error) {
 	e := scope.Engine()
 	op := scope.Op
-	if err := scope.ValidateLockedRelation(e); err != nil {
+	if err := scope.ValidateLockedRelation(); err != nil {
 		return nil, err
 	}
 	auth, err := e.StatementAuthorizationLocked(op, s)

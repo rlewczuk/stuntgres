@@ -34,7 +34,7 @@ func TestMaterializedRefreshConcurrentReaderAdmission(t *testing.T) {
 	d = concurrentUnitReplace(t, e, d, refreshUnitRows(t, d, 4), true, true)
 	current := e.Storage.Relations[d.Address()]
 	e.Mu.Lock()
-	err := scope.RefreshRelationGrantsLocked(e)
+	err := scope.RefreshRelationGrantsLocked()
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal("admission-to-publication recapture", err)
@@ -57,9 +57,9 @@ func TestMaterializedRefreshConcurrentReaderAdmission(t *testing.T) {
 	}
 	next := concurrentUnitReplace(t, e, d, refreshUnitRows(t, d, 2), true, true)
 	e.Mu.Lock()
-	err = scope.RefreshRelationGrantsLocked(e)
+	err = scope.RefreshRelationGrantsLocked()
 	if err == nil {
-		err = scope.ValidateLockedRelation(e)
+		err = scope.ValidateLockedRelation()
 	}
 	e.Mu.Unlock()
 	if err != nil {
@@ -82,7 +82,7 @@ func TestMaterializedRefreshConcurrentReaderAdmission(t *testing.T) {
 	incompatible.ObjectName = "renamed"
 	e.Mu.Lock()
 	e.Catalog.State.SetDescriptor(next.Address(), &incompatible)
-	err = scope.ValidateLockedRelation(e)
+	err = scope.ValidateLockedRelation()
 	e.Mu.Unlock()
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("defining authority fence weakened", err)

@@ -60,7 +60,7 @@ func explainDebugCommandOwnership(t *testing.T) {
 			}
 			defer e.RetirePreparedDescription(&description)
 			e.Mu.Lock()
-			if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+			if err := scope.RefreshRelationGrantsLocked(); err != nil {
 				e.Mu.Unlock()
 				t.Fatal(err)
 			}

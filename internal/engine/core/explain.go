@@ -60,7 +60,7 @@ func (e *Engine) describeExplain(scope *StatementScope, statement *parser.Explai
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		return Description{}, err
 	}
 	auth, err := scope.statementAuthorizationLocked(child)
@@ -99,7 +99,7 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		planningStart = time.Now()
 	}
 	e.Mu.Lock()
-	err := scope.RefreshRelationGrantsLocked(e)
+	err := scope.RefreshRelationGrantsLocked()
 	var auth AuthorizationView
 	if err == nil {
 		auth, err = scope.statementAuthorizationLocked(child)
@@ -161,7 +161,7 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		err = renderer.ForeignFence(captured)
 	}
 	if err == nil {
-		err = scope.RefreshRelationGrantsLocked(e)
+		err = scope.RefreshRelationGrantsLocked()
 	}
 	if err == nil {
 		current, authorityErr := scope.statementAuthorizationLocked(child)

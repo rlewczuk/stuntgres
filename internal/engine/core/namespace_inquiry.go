@@ -8,7 +8,8 @@ import (
 
 // Engine.mu is held. Every inquiry sees the statement's private candidate before
 // its transaction overlay; neither lookup nor evaluation publishes shared state.
-func (s *StatementScope) namespaceAuthorizationLocked(e *Engine) (AuthorizationView, error) {
+func (s *StatementScope) namespaceAuthorizationLocked() (AuthorizationView, error) {
+	e := s.Engine()
 	auth, err := s.callableAuthorizationLocked(e)
 	if err != nil {
 		return auth, err
@@ -30,8 +31,9 @@ func (s *StatementScope) namespaceAuthorizationLocked(e *Engine) (AuthorizationV
 // Resolve pending pg_temp only when a non-NULL schema inquiry is demanded.
 // Pair creation joins the existing statement candidate and ordinary Finish owns
 // publication or abort. Prepare and no-pending paths create no catalog stage.
-func (s *StatementScope) schemaInquiryPathLocked(e *Engine) (AuthorizationView, []ids.ObjectAddress, error) {
-	auth, err := s.namespaceAuthorizationLocked(e)
+func (s *StatementScope) schemaInquiryPathLocked() (AuthorizationView, []ids.ObjectAddress, error) {
+	e := s.Engine()
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return auth, nil, err
 	}

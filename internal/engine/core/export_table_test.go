@@ -85,7 +85,7 @@ func ScopeAdmitForeignAction(x *StatementScope, ref ids.ObjectRef, job *dml.Fore
 
 // ScopeValidateForeignActionLocked calls x.validateForeignKeyActionLocked.
 func ScopeValidateForeignActionLocked(x *StatementScope, e *Engine, ref ids.ObjectRef) error {
-	return x.validateForeignKeyActionLocked(e, ref)
+	return x.validateForeignKeyActionLocked(ref)
 }
 
 // ScopeWriteAuthorizationLocked calls x.writeAuthorizationLocked.

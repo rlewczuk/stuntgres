@@ -34,7 +34,7 @@ func EngineLookupNamespaces(x *Engine, auth AuthorizationView, name parser.Objec
 
 // ScopeSchemaInquiryPathLocked calls x.schemaInquiryPathLocked.
 func ScopeSchemaInquiryPathLocked(x *StatementScope, e *Engine) (AuthorizationView, []ids.ObjectAddress, error) {
-	return x.schemaInquiryPathLocked(e)
+	return x.schemaInquiryPathLocked()
 }
 
 // StageDefinitionReaderStage returns x.stage.

@@ -30,7 +30,7 @@ func (h *functionHost) ObjectACL(ctx expr.Context, address ids.ObjectAddress, re
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := aclInquiryAuthorizationLocked(c, scope, e)
+	auth, err := aclInquiryAuthorizationLocked(c, scope)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -47,7 +47,7 @@ func (h *functionHost) RoleMembership(ctx expr.Context, actor *functions.AccessR
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := aclInquiryAuthorizationLocked(c, scope, e)
+	auth, err := aclInquiryAuthorizationLocked(c, scope)
 	if err != nil {
 		return false, err
 	}
@@ -74,7 +74,7 @@ func (h *functionHost) RowSecurityActive(ctx expr.Context, relation functions.Ac
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := aclInquiryAuthorizationLocked(c, scope, e)
+	auth, err := aclInquiryAuthorizationLocked(c, scope)
 	if err != nil {
 		return false, err
 	}
@@ -118,7 +118,7 @@ func (h *functionHost) ObjectPrivilege(
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := aclInquiryAuthorizationLocked(c, scope, e)
+	auth, err := aclInquiryAuthorizationLocked(c, scope)
 	if err != nil {
 		return false, false, err
 	}
@@ -259,7 +259,8 @@ func (h *functionHost) ObjectPrivilege(
 
 // aclInquiryAuthorizationLocked is the statement's write authorization over
 // its private catalog, if any. The caller holds e.mu.
-func aclInquiryAuthorizationLocked(c *exec.Context, scope *StatementScope, e *Engine) (AuthorizationView, error) {
+func aclInquiryAuthorizationLocked(c *exec.Context, scope *StatementScope) (AuthorizationView, error) {
+	e := scope.Engine()
 	auth, err := scope.writeAuthorizationLocked(e)
 	if err != nil {
 		return AuthorizationView{}, err

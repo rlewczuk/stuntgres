@@ -80,7 +80,7 @@ func TestPgsurgeryFreezePublication(t *testing.T) {
 	store := e.Storage.Relations[ref.Address]
 	before := store.Versions[0]
 	generation := store.Generation
-	view, err := scope.CaptureMaintenanceDataViewsLocked(e, []ids.ObjectRef{ref})
+	view, err := scope.CaptureMaintenanceDataViewsLocked([]ids.ObjectRef{ref})
 	e.Mu.Unlock()
 	scope.Owner.Mu.Unlock()
 	if err != nil {

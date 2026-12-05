@@ -412,7 +412,7 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		return Description{}, err
 	}
 	auth, err := scope.statementAuthorizationLocked(stmt)

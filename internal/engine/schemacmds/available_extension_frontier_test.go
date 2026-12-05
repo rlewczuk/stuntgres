@@ -46,7 +46,7 @@ func TestAvailableExtensionsStatementFrontier(t *testing.T) {
 				t.Helper()
 				d, ref := availableUnitSource(e, oid)
 				e.Mu.Lock()
-				source, err := core.EngineOpenRelationSourceAndUnlock(e, s, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+				source, err := core.EngineOpenRelationSourceAndUnlock(s, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -262,7 +262,7 @@ func extensionVersionAvailableFrontier(t *testing.T) {
 			open := func(s *core.StatementScope, oid ids.OID) *exec.Source {
 				_, ref := availableUnitSource(e, oid)
 				e.Mu.Lock()
-				source, err := core.EngineOpenRelationSourceAndUnlock(e, s, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+				source, err := core.EngineOpenRelationSourceAndUnlock(s, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -152,12 +152,12 @@ func StageValidateIndexMaintenance(x *CatalogStage, current *catalog.State) erro
 
 // EnginePrepareQueryTableLocked calls x.prepareQueryTableLocked.
 func EnginePrepareQueryTableLocked(
-	x *Engine,
 	scope *StatementScope,
 	auth AuthorizationView,
 	s *parser.CreateQueryTable,
 	b analyze.Binding,
 ) (*CatalogStage, *catalog.Relation, bool, error) {
+	x := scope.Engine()
 	return x.prepareQueryTableLocked(scope, auth, s, b)
 }
 
@@ -196,7 +196,6 @@ func ScopeExecuteSavepoint(x *StatementScope, control *parser.SavepointControl, 
 
 // EngineOpenRelationSourceAndUnlock calls x.openRelationSourceAndUnlock.
 func EngineOpenRelationSourceAndUnlock(
-	x *Engine,
 	scope *StatementScope,
 	ref ids.ObjectRef,
 	invoker authorization.PrincipalRef,
@@ -204,6 +203,7 @@ func EngineOpenRelationSourceAndUnlock(
 	locks *exec.LockContext,
 	outputUses []int,
 ) (*exec.Source, error) {
+	x := scope.Engine()
 	return x.openRelationSourceAndUnlock(scope, openRelationSourceAndUnlockInput{
 		Ref:                     ref,
 		Invoker:                 invoker,

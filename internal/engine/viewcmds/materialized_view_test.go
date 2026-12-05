@@ -50,7 +50,7 @@ func materializedUnitStage(t *testing.T, e *core.Engine) (*session.Operation, fu
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	stage, descriptor, skipped, err := core.EnginePrepareQueryTableLocked(e, scope, auth, s, b)
+	stage, descriptor, skipped, err := core.EnginePrepareQueryTableLocked(scope, auth, s, b)
 	e.Mu.Unlock()
 	if err != nil || skipped {
 		t.Fatalf("private stage: %v, skipped %v", err, skipped)

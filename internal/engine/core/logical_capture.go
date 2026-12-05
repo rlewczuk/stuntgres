@@ -35,7 +35,7 @@ func (s *StatementScope) captureLogicalRow(ref ids.ObjectRef, old, next storage.
 	if !e.Cluster.logicalCaptureLocked() {
 		return
 	}
-	relation := s.logicalRelationLocked(e, ref)
+	relation := s.logicalRelationLocked(ref)
 	if relation == nil {
 		return
 	}
@@ -67,7 +67,7 @@ func (s *StatementScope) captureLogicalTruncate() {
 	scope := s.truncateOrZero()
 	change := logical.Change{Kind: logical.Truncate, Cascade: scope.ForeignCascade, RestartIdentity: scope.Restart}
 	for _, selected := range scope.Relations {
-		if relation := s.logicalRelationLocked(e, selected.Ref); relation != nil {
+		if relation := s.logicalRelationLocked(selected.Ref); relation != nil {
 			change.Truncated = append(change.Truncated, relation)
 		}
 	}
@@ -82,7 +82,8 @@ func (s *StatementScope) captureLogicalTruncate() {
 
 // logicalRelationLocked returns the capture-time snapshot of a logically
 // logged relation: a permanent, non-catalog, non-foreign table.
-func (s *StatementScope) logicalRelationLocked(e *Engine, ref ids.ObjectRef) *logical.Relation {
+func (s *StatementScope) logicalRelationLocked(ref ids.ObjectRef) *logical.Relation {
+	e := s.Engine()
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	cached := &s.logicalRelations
 	if cached.ref == ref && cached.catalog == view.State() {

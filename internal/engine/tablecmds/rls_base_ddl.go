@@ -43,7 +43,7 @@ func stageRowSecurityFlagsAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	err = scope.ValidateLockedRelation(e)
+	err = scope.ValidateLockedRelation()
 	if err == nil {
 		e.CatalogChangeLocked(changes, old.Address(), next)
 		scope.Catalog = changes

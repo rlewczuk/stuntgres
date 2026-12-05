@@ -6,7 +6,8 @@ import (
 	"stuntgres/internal/engine/publication"
 )
 
-func (s *StatementScope) capturePartitionInsertLocked(e *Engine, auth AuthorizationView, target *catalog.Relation) error {
+func (s *StatementScope) capturePartitionInsertLocked(auth AuthorizationView, target *catalog.Relation) error {
+	e := s.Engine()
 	if !catalog.HierarchyRelation(target) {
 		return nil
 	}

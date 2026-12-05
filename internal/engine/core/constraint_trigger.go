@@ -80,7 +80,7 @@ func (s *StatementScope) drainConstraintTriggers(all bool, selected map[ids.OID]
 func (s *StatementScope) fireConstraintTrigger(event afterTriggerEvent) error {
 	e := s.Engine()
 	e.Mu.Lock()
-	live, err := s.captureLiveConstraintTriggerLocked(event, e)
+	live, err := s.captureLiveConstraintTriggerLocked(event)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -103,7 +103,8 @@ func (s *StatementScope) fireConstraintTrigger(event afterTriggerEvent) error {
 
 // captureLiveConstraintTriggerLocked is the lock window of fireConstraintTrigger.
 // Engine.Mu is held on entry and on every return.
-func (s *StatementScope) captureLiveConstraintTriggerLocked(event afterTriggerEvent, e *Engine) (stored.Trigger, error) {
+func (s *StatementScope) captureLiveConstraintTriggerLocked(event afterTriggerEvent) (stored.Trigger, error) {
+	e := s.Engine()
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	parent, exists := view.Relation(event.definition.Parts().Relation.Address)
 	var live stored.Trigger

@@ -60,7 +60,7 @@ func TestInsertConflictUpdateTargetFence(t *testing.T) {
 					e.Mu.Unlock()
 				}()
 				mutate()
-				if err := scope.ValidateLockedRelation(e); !errors.Is(err, want) {
+				if err := scope.ValidateLockedRelation(); !errors.Is(err, want) {
 					t.Fatalf("%s: got %v, want %v", name, err, want)
 				}
 			}

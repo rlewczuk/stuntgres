@@ -42,7 +42,7 @@ func statisticsViewsCaptured(t *testing.T, e *core.Engine, oid ids.OID) *exec.So
 	read := e.CatalogRead()
 	source := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 	e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(e, scope, read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

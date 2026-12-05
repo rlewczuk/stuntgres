@@ -108,13 +108,13 @@ func ExecuteCreateRule(scope *core.StatementScope, creation *parser.CreateRule, 
 		}()
 		for _, target := range targets {
 			scope.MutationTarget = target
-			if err := scope.ValidateAdmissionNamesLocked(e, auth); err != nil {
+			if err := scope.ValidateAdmissionNamesLocked(auth); err != nil {
 				return err
 			}
 		}
 		for _, admission := range admissions {
 			scope.QueryLockAdmission = admission
-			if err := scope.ValidateAdmissionNamesLocked(e, auth); err != nil {
+			if err := scope.ValidateAdmissionNamesLocked(auth); err != nil {
 				return err
 			}
 		}

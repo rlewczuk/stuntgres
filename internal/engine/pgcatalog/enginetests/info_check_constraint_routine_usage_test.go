@@ -273,7 +273,7 @@ func ccruUnitPairedCapture(t *testing.T) {
 	next.SetDescriptor(routine.Address(), &routine)
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ func (s *StatementScope) readmitProgramsAfterWait() error {
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	err := s.ValidateLockedRelation(e)
+	err := s.ValidateLockedRelation()
 	var auth AuthorizationView
 	if err == nil {
 		auth, err = s.writeAuthorizationLocked(e)

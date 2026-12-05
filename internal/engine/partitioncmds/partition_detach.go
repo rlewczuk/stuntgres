@@ -44,7 +44,7 @@ func DetachPartitionAndUnlock(
 	defaultAddress := parent.Partition.DefaultChild
 	if defaultAddress != (ids.ObjectAddress{}) {
 		ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), defaultAddress)
-		if err := scope.ObservePartitionRelationLocked(e, ref); err != nil {
+		if err := scope.ObservePartitionRelationLocked(ref); err != nil {
 			return fail(err)
 		}
 	}
@@ -67,7 +67,7 @@ func DetachPartitionAndUnlock(
 			err = partition.DetachKindError(auth.Catalog, child, true)
 		}
 		if err == nil {
-			err = scope.ObservePartitionRelationLocked(e, candidate)
+			err = scope.ObservePartitionRelationLocked(candidate)
 		}
 	}
 	e.Mu.Unlock()
@@ -130,7 +130,7 @@ func restageDetachLocked(
 		err = auth.Check(access.Requirement{Object: scope.LockedRef, OwnerOnly: true, OwnerNoun: "table"})
 	}
 	if err == nil {
-		err = scope.ValidateLockedRelation(e)
+		err = scope.ValidateLockedRelation()
 	}
 	if err == nil && auth.Catalog.Get(parent.Address()) != parent {
 		err = ids.ErrCatalogReplaced

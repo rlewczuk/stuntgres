@@ -43,7 +43,7 @@ func TestPGTriggerCaptureRuntime(t *testing.T) {
 			d := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.TriggerClassID})
 			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address())
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {
 				t.Fatal("admitted trigger capture", err)
 			}

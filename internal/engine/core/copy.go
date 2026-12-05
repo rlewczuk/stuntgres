@@ -233,7 +233,7 @@ func (s *StatementScope) copyTableFrom(
 		}
 	}
 	e.Mu.Lock()
-	if err = s.ValidateLockedRelation(e); err == nil {
+	if err = s.ValidateLockedRelation(); err == nil {
 		err = e.initCopyInputLocked(s, &b, auth)
 	}
 	e.Mu.Unlock()
@@ -408,7 +408,7 @@ func (s *StatementScope) planCopyDefaults(evaluation *exec.Context, b *analyze.B
 func (s *StatementScope) authorizeCopyInsertLocked(syntax *parser.Copy, b *analyze.Binding, foreign bool) (AuthorizationView, string, error) {
 	e := s.Engine()
 	var auth AuthorizationView
-	err := s.ValidateLockedRelation(e)
+	err := s.ValidateLockedRelation()
 	if err == nil {
 		auth, err = e.StatementAuthorizationLocked(s.Op, syntax)
 	}
@@ -437,7 +437,7 @@ func (s *StatementScope) authorizeCopyInsertLocked(syntax *parser.Copy, b *analy
 		err = e.CaptureCheckCommentSnapshotLocked(s, b.Relation)
 	}
 	if err == nil && !foreign {
-		err = s.capturePartitionInsertLocked(e, auth, b.Relation)
+		err = s.capturePartitionInsertLocked(auth, b.Relation)
 	}
 	if err != nil {
 		return auth, "", err
@@ -508,7 +508,7 @@ func (s *StatementScope) insertCopyForeignRows(
 }
 
 func (e *Engine) bindCopyLocked(s *StatementScope, syntax *parser.Copy) (b analyze.Binding, auth AuthorizationView, err error) {
-	if err = s.RefreshRelationGrantsLocked(e); err != nil {
+	if err = s.RefreshRelationGrantsLocked(); err != nil {
 		return
 	}
 	auth, err = e.StatementAuthorizationLocked(s.Op, syntax)

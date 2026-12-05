@@ -167,7 +167,7 @@ func ExecuteOwned(scope *core.StatementScope, stmt parser.Statement, count int) 
 		}
 	}
 	scope.ReleaseReplacementRead()
-	result, err := core.PublishOwnership(e, scope, stage)
+	result, err := core.PublishOwnership(scope, stage)
 	if err == nil && !reassign && mode == parser.DropCascade && len(stage.Drop.CascadeNames) > 0 {
 		message, detail := stage.Drop.CascadeNames[0], ""
 		if len(stage.Drop.CascadeNames) > 1 {

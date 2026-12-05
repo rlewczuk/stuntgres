@@ -233,7 +233,7 @@ func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 		scope.activateMutation(main)
 		scope.ruleAction = originalRuleAction
 	}()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
@@ -305,7 +305,7 @@ targets:
 			return Result{}, err
 		}
 		e.Mu.Lock()
-		if err = scope.RefreshRelationGrantsLocked(e); err == nil {
+		if err = scope.RefreshRelationGrantsLocked(); err == nil {
 			err = scope.Op.Context().Err()
 		}
 		if err != nil {
@@ -470,7 +470,7 @@ targets:
 					}
 				}
 				e.Mu.Lock()
-				err = scope.RefreshRelationGrantsLocked(e)
+				err = scope.RefreshRelationGrantsLocked()
 				e.Mu.Unlock()
 				if err != nil {
 					return err
@@ -501,7 +501,7 @@ targets:
 				return Result{}, err
 			}
 			e.Mu.Lock()
-			if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+			if err := scope.RefreshRelationGrantsLocked(); err != nil {
 				e.Mu.Unlock()
 				return Result{}, err
 			}

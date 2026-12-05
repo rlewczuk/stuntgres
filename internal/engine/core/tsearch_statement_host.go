@@ -34,7 +34,7 @@ func (h *statementHost) AuthorizationLocked() (AuthorizationView, error) {
 
 func (h *statementHost) TextSearchInputLocked() (catalog.Read, regobj.TextSearchInput, error) {
 	s := h.scope()
-	auth, err := s.namespaceAuthorizationLocked(s.Engine())
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return catalog.Read{}, regobj.TextSearchInput{}, err
 	}

@@ -135,7 +135,7 @@ func resolveDetachChildLocked(
 			return ids.ObjectRef{}, err
 		}
 	}
-	if err = s.ObservePartitionRelationLocked(e, childRef); err != nil {
+	if err = s.ObservePartitionRelationLocked(childRef); err != nil {
 		return ids.ObjectRef{}, err
 	}
 	return childRef, nil
@@ -171,7 +171,7 @@ func detachPhaseAuthorityLocked(
 		}
 	}
 	if err == nil {
-		err = s.ValidateLockedRelation(e)
+		err = s.ValidateLockedRelation()
 	}
 	if err == nil {
 		err = auth.Check(access.Requirement{Object: s.LockedRef, OwnerOnly: true, OwnerNoun: "table"})
@@ -223,7 +223,7 @@ func publishDetachPhase(
 	}
 	token := core.PublishToken{Epoch: stage.Base.Epoch()}
 	if pending {
-		_, err = e.PublishConcurrentDetachPending(s.Op, s, prepared, token)
+		_, err = e.PublishConcurrentDetachPending(s, prepared, token)
 	} else {
 		_, err = e.PublishCatalogOperation(s.Op, s, prepared, token)
 	}

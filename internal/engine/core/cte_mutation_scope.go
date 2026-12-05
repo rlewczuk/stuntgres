@@ -121,7 +121,7 @@ func (s *StatementScope) acquireCTEMutations(statement parser.Statement, execute
 	defer e.Mu.Unlock()
 	auth, err := e.StatementAuthorizationLocked(s.Op, statement)
 	if err == nil {
-		err = s.ValidateAdmissionNamesLocked(e, auth)
+		err = s.ValidateAdmissionNamesLocked(auth)
 	}
 	return err
 }
@@ -159,7 +159,7 @@ func (e *Engine) attachCTEViewTargetsRelock(scope *StatementScope, b *analyze.Bi
 	}
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err == nil {
-		err = scope.ValidateAdmissionNamesLocked(e, auth)
+		err = scope.ValidateAdmissionNamesLocked(auth)
 	}
 	return err
 }

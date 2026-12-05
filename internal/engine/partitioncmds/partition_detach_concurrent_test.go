@@ -200,7 +200,7 @@ func TestPartitionDetachConcurrentFences(t *testing.T) {
 	scope, _ := partitionAttachUnitScope(t, f.e, owner)
 	ref := f.e.Catalog.Domain.Ref(f.e.Catalog.State.Epoch()+1, f.child.Address())
 	f.e.Mu.Lock()
-	err := scope.ObservePartitionRelationLocked(f.e, ref)
+	err := scope.ObservePartitionRelationLocked(ref)
 	f.e.Mu.Unlock()
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("epoch fence", err)

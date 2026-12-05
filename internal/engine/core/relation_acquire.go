@@ -131,7 +131,7 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 			auth, authErr := s.statementAuthorizationLocked(stmt)
 			err = authErr
 			if err == nil {
-				err = s.ValidateAdmissionNamesLocked(e, auth)
+				err = s.ValidateAdmissionNamesLocked(auth)
 			}
 			e.Mu.Unlock()
 		}
@@ -368,7 +368,7 @@ func (s *StatementScope) admitRelationTargetLocked(
 		}
 	}
 	if raw, ok := stmt.(*parser.AlterTable); ok && err == nil {
-		err = s.captureInheritanceRelationshipsLocked(e, auth, raw, admitted.ref)
+		err = s.captureInheritanceRelationshipsLocked(auth, raw, admitted.ref)
 	}
 	return admitted, err
 }
@@ -577,7 +577,7 @@ func (s *StatementScope) acquireTargetDescendants(stmt parser.Statement, ref ids
 	partitionDrop := false
 	e.Mu.Lock()
 	if ref.Domain() != nil {
-		err = s.ObservePartitionRelationLocked(e, ref)
+		err = s.ObservePartitionRelationLocked(ref)
 		if action, ok := stmt.(*parser.AlterTable); ok && err == nil {
 			d, exists := e.PrivateCatalogLocked(s.PendingCatalog()).Relation(ref.Address)
 			partitionDrop = exists && catalog.HierarchyRelation(d) && index.PartitionConstraintDropActions(d, action.Actions)
@@ -762,17 +762,18 @@ func (s *StatementScope) recheckRelationTargetAuthorityLocked(
 	return nil
 }
 
-func (s *StatementScope) ValidateLockedRelation(e *Engine) error {
-	return s.validateRelationGrantsLocked(e, false)
+func (s *StatementScope) ValidateLockedRelation() error {
+	return s.validateRelationGrantsLocked(false)
 }
 
 // Final analysis refreshes compatible source metadata in the same critical
 // section as authorization/binding. Later validation never rewrites layouts.
-func (s *StatementScope) RefreshRelationGrantsLocked(e *Engine) error {
-	return s.validateRelationGrantsLocked(e, true)
+func (s *StatementScope) RefreshRelationGrantsLocked() error {
+	return s.validateRelationGrantsLocked(true)
 }
 
-func (s *StatementScope) validateRelationGrantsLocked(e *Engine, refreshSources bool) error {
+func (s *StatementScope) validateRelationGrantsLocked(refreshSources bool) error {
+	e := s.Engine()
 	if err := s.validateInheritanceRelationshipsLocked(e); err != nil {
 		return err
 	}
@@ -781,7 +782,7 @@ func (s *StatementScope) validateRelationGrantsLocked(e *Engine, refreshSources 
 		defer s.activateMutation(active)
 		for i := range s.mutations {
 			s.activateMutation(i)
-			if err := s.validateActiveMutationLocked(e); err != nil {
+			if err := s.validateActiveMutationLocked(); err != nil {
 				return err
 			}
 		}
@@ -811,10 +812,11 @@ func (s *StatementScope) validateRelationGrantsLocked(e *Engine, refreshSources 
 	if len(s.mutations) != 0 {
 		return nil
 	}
-	return s.validateActiveMutationLocked(e)
+	return s.validateActiveMutationLocked()
 }
 
-func (s *StatementScope) validateActiveMutationLocked(e *Engine) error {
+func (s *StatementScope) validateActiveMutationLocked() error {
+	e := s.Engine()
 	if s.LockedRef.Domain() == nil {
 		return nil
 	}

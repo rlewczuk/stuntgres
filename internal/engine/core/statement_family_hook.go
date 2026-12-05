@@ -8,9 +8,9 @@ import "stuntgres/internal/parser"
 // and executeStatement continues.
 type Statements interface {
 	// Execute runs a family statement with nothing held.
-	Execute(e *Engine, scope *StatementScope, stmt parser.Statement, count int) (result Result, handled bool, err error)
+	Execute(scope *StatementScope, stmt parser.Statement, count int) (result Result, handled bool, err error)
 	// ExecuteLocked is a lock-domain continuation: it is entered with
 	// Engine.mu held and, when handled, has released it on every return.
 	// When not handled, Engine.mu is still held.
-	ExecuteLocked(e *Engine, scope *StatementScope, auth AuthorizationView, stmt parser.Statement, count int) (result Result, handled bool, err error)
+	ExecuteLocked(scope *StatementScope, auth AuthorizationView, stmt parser.Statement, count int) (result Result, handled bool, err error)
 }

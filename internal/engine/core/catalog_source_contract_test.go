@@ -94,7 +94,7 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		}
 		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 		e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
 			t.Fatal(d.Name(), err)
 		}
@@ -234,7 +234,7 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		e.Mu.Lock()
 		e.Catalog.State.SetDescriptor(unknown.Address(), &unknown)
 		ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), unknown.Address())
-		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, unknown.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, unknown.Owner, plan.RowMark{}, nil, nil)
 		want := "stuntgres: unknown catalog source"
 		if virtual {
 			want = "stuntgres: unknown virtual catalog view"
@@ -371,7 +371,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		}
 		ref := captured.CatalogOwner().Domain.Ref(captured.Epoch(), address)
 		e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, live.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, live.Owner, plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -409,7 +409,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		view := scope.Inquiry.CommentCatalog
 		d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUserMappingsOID})
 		f.e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
 			t.Fatal("coherent mapping source", err)
 		}
@@ -444,7 +444,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		for _, oid := range []ids.OID{pgcatalog.CursorsOID, pgcatalog.SettingsOID} {
 			d := e.CatalogRead().MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -684,7 +684,7 @@ func policyAdmittedRuntimeCapture(t *testing.T) {
 			d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.PolicyClassID})
 			ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {
 				t.Fatal("admitted policy capture", err)
 			}

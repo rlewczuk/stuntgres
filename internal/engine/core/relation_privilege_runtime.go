@@ -29,7 +29,7 @@ func (h *functionHost) RelationPrivilege(
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := aclInquiryAuthorizationLocked(c, scope, e)
+	auth, err := aclInquiryAuthorizationLocked(c, scope)
 	if err != nil {
 		return false, false, err
 	}

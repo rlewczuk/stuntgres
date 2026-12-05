@@ -200,7 +200,7 @@ func partitionRoutingCaptureTopologyGrowth(t *testing.T) {
 func partitionRoutingGrowthFences(s *core.StatementScope, e *core.Engine, old *catalog.Relation, physical exec.QueryPhysicalRow, fence string) error {
 	if fence == "append" {
 		e.Mu.Lock()
-		err := s.ValidateLockedRelation(e)
+		err := s.ValidateLockedRelation()
 		e.Mu.Unlock()
 		return err
 	}
@@ -228,7 +228,7 @@ func partitionRoutingGrowthFences(s *core.StatementScope, e *core.Engine, old *c
 		e.Mu.Unlock()
 	}
 	e.Mu.Lock()
-	err := s.ValidateLockedRelation(e)
+	err := s.ValidateLockedRelation()
 	e.Mu.Unlock()
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		return errors.New("UPDATE admission accepted a genuine descriptor/storage replacement")

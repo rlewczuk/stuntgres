@@ -45,7 +45,7 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	current, err := s.specializePLRoutineLocked(d, collation, signature, e)
+	current, err := s.specializePLRoutineLocked(d, collation, signature)
 	e.Mu.Unlock()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -59,8 +59,8 @@ func (s *StatementScope) specializePLRoutineLocked(
 	d *catalog.Procedure,
 	collation sqltype.CollationRef,
 	signature proc.InvocationSignature,
-	e *Engine,
 ) (*catalog.Procedure, error) {
+	e := s.Engine()
 	payload := PayloadOf(s.Op.Session)
 	retained := payload.sqlRoutines[d.Address()]
 	current := retained.plSpecialized

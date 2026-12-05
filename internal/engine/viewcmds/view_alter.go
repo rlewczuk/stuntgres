@@ -28,7 +28,7 @@ func ExecuteAlterView(scope *core.StatementScope, s *parser.AlterView, count int
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
-	if err := scope.ValidateLockedRelation(e); err != nil {
+	if err := scope.ValidateLockedRelation(); err != nil {
 		return fail(err)
 	}
 	auth, err := e.StatementAuthorizationLocked(scope.Op, s)

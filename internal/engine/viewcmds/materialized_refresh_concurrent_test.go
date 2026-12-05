@@ -52,7 +52,7 @@ func concurrentUnitRelation(t *testing.T, e *core.Engine) *catalog.Relation {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	stage, d, skipped, err := core.EnginePrepareQueryTableLocked(e, scope, auth, stmt, b)
+	stage, d, skipped, err := core.EnginePrepareQueryTableLocked(scope, auth, stmt, b)
 	e.Mu.Unlock()
 	if err != nil || skipped {
 		t.Fatal("materialized stage", err, skipped)

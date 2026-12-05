@@ -240,7 +240,7 @@ func triggerModesAndUnlock(
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if err := scope.ValidateLockedRelation(e); err != nil {
+	if err := scope.ValidateLockedRelation(); err != nil {
 		return core.Result{}, err
 	}
 	for _, descriptor := range stage.Descriptors() {

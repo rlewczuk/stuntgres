@@ -184,7 +184,7 @@ func TestPGDescriptionStableKeysAndSnapshots(t *testing.T) {
 	scope := &core.StatementScope{Op: op, Owner: op.Session.Transactions}
 	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: old})
 	e.Mu.Lock()
-	frozen, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+	frozen, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 	if err != nil || pgDescriptionUnitBag(t, frozen)[relation] != "whole" {
 		t.Fatal("nested frontier", err)
 	}

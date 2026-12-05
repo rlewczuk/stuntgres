@@ -113,7 +113,8 @@ func (s *StatementScope) captureLargeObjectOpeningLocked(e *Engine) {
 
 // Caller holds Engine.Mu and the admitted transaction owner. ACL checks belong
 // exclusively to open; reads/writes borrow that admitted mode, not live roles.
-func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.LargeObjectRequest) (functions.LargeObjectResult, error) {
+func (s *StatementScope) largeObjectDescriptorLocked(r functions.LargeObjectRequest) (functions.LargeObjectResult, error) {
+	e := s.Engine()
 	out := functions.LargeObjectResult{}
 	if s.Owner.Ref != s.TxRef {
 		return out, ids.ErrCatalogReplaced

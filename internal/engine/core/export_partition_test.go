@@ -6,5 +6,5 @@ import (
 
 // ScopeCapturePartitionInsertLocked calls x.capturePartitionInsertLocked.
 func ScopeCapturePartitionInsertLocked(x *StatementScope, e *Engine, auth AuthorizationView, target *catalog.Relation) error {
-	return x.capturePartitionInsertLocked(e, auth, target)
+	return x.capturePartitionInsertLocked(auth, target)
 }

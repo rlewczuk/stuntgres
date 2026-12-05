@@ -19,7 +19,8 @@ type familyStatements struct{}
 
 var _ core.Statements = familyStatements{}
 
-func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, bool, error) {
+func (familyStatements) Execute(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, bool, error) {
+	e := scope.Engine()
 	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.CreateTrigger, *parser.AlterTrigger, *parser.DropTrigger:
@@ -141,7 +142,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 			if s.Materialized {
 				kind = "materialized view"
 			}
-			return dispatched(core.ExecuteRelationOwnership(e, scope, s.Name, s.Target.Text, s.OwnerIdentity, kind, s.IfExists, count))
+			return dispatched(core.ExecuteRelationOwnership(scope, s.Name, s.Target.Text, s.OwnerIdentity, kind, s.IfExists, count))
 		}
 		return dispatched(viewcmds.ExecuteAlterView(scope, s, count))
 	case *parser.DropView:
@@ -213,7 +214,6 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 }
 
 func (familyStatements) ExecuteLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stmt parser.Statement,

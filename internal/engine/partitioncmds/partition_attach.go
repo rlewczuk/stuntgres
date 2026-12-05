@@ -216,7 +216,7 @@ func restageAttachLocked(
 		err = lookupAuth.Check(access.Requirement{Object: candidate, OwnerOnly: true, OwnerNoun: "table"})
 	}
 	if err == nil {
-		err = scope.ValidateLockedRelation(e)
+		err = scope.ValidateLockedRelation()
 	}
 	if err != nil {
 		return core.AuthorizationView{}, nil, nil, err

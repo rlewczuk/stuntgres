@@ -149,11 +149,11 @@ func (h *statementHost) StageReplacement(
 	if ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() {
 		return result, ids.ErrCatalogReplaced
 	}
-	if err := s.ValidateLockedRelation(e); err != nil {
+	if err := s.ValidateLockedRelation(); err != nil {
 		return result, err
 	}
 	if s.ForeignKeyActionAuth != nil || !conflictDistinct && s.mutationStorage(ref) == nil && s.PartitionRelations[ref.Address] == nil {
-		if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
+		if err := s.validateForeignKeyActionLocked(ref); err != nil {
 			return result, err
 		}
 	}
@@ -346,7 +346,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 		return false, ids.ErrCatalogReplaced
 	}
 	if _, update := s.Statement.(*parser.Update); update && s.PartitionInsert != nil {
-		if err := s.ValidateLockedRelation(e); err != nil {
+		if err := s.ValidateLockedRelation(); err != nil {
 			return false, err
 		}
 		store := s.mutationStorage(ref)

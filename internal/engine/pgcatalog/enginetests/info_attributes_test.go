@@ -266,7 +266,7 @@ func attrUnitPairedCapture(t *testing.T) {
 	f.actor(f.reader)
 	f.op.Session.DatabaseName = "new db"
 	f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func attrUnitPairedCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.e.Mu.Lock()
-	current, err := core.EngineOpenRelationSourceAndUnlock(f.e, fresh, view.CatalogOwner().Domain.Ref(view.Epoch(), newSource.Address()), newSource.Owner, plan.RowMark{}, nil, nil)
+	current, err := core.EngineOpenRelationSourceAndUnlock(fresh, view.CatalogOwner().Domain.Ref(view.Epoch(), newSource.Address()), newSource.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

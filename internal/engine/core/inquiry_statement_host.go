@@ -325,7 +325,7 @@ func (h *statementHost) AggregateAllocationsLocked(
 
 func (h *statementHost) ImportSystemCollationsLocked(oid uint32) error {
 	s := h.scope()
-	auth, err := s.namespaceAuthorizationLocked(s.Engine())
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return err
 	}
@@ -380,7 +380,7 @@ func (h *statementHost) SearchPathResults() *[2]sqltype.Value { return &h.Inquir
 
 func (h *statementHost) CurrentSchemaPathLocked() (catalog.Read, []ids.ObjectAddress, error) {
 	s := h.scope()
-	auth, path, err := s.schemaInquiryPathLocked(s.Engine())
+	auth, path, err := s.schemaInquiryPathLocked()
 	if err != nil {
 		return catalog.Read{}, nil, err
 	}
@@ -389,7 +389,7 @@ func (h *statementHost) CurrentSchemaPathLocked() (catalog.Read, []ids.ObjectAdd
 
 func (h *statementHost) SearchPathsLocked() (catalog.Read, [2][]ids.ObjectAddress, error) {
 	s := h.scope()
-	auth, explicit, err := s.schemaInquiryPathLocked(s.Engine())
+	auth, explicit, err := s.schemaInquiryPathLocked()
 	if err != nil {
 		return catalog.Read{}, [2][]ids.ObjectAddress{}, err
 	}
@@ -402,7 +402,7 @@ func (h *statementHost) SearchPathsLocked() (catalog.Read, [2][]ids.ObjectAddres
 
 func (h *statementHost) TemporaryNamespaceLocked() (ids.ObjectAddress, error) {
 	s := h.scope()
-	auth, err := s.namespaceAuthorizationLocked(s.Engine())
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return ids.ObjectAddress{}, err
 	}
@@ -411,7 +411,7 @@ func (h *statementHost) TemporaryNamespaceLocked() (ids.ObjectAddress, error) {
 
 func (h *statementHost) NamespaceSessionLocked() (catalog.Read, *session.Session, error) {
 	s := h.scope()
-	auth, err := s.namespaceAuthorizationLocked(s.Engine())
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return catalog.Read{}, nil, err
 	}

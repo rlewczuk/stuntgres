@@ -315,7 +315,7 @@ func TestInfoSequencesCapture(t *testing.T) {
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || captured == nil {
 		t.Fatal("paired statement capture", err)
 	}
@@ -344,7 +344,7 @@ func TestInfoSequencesCapture(t *testing.T) {
 		}
 		freshView := scope.Inquiry.CommentCatalog
 		f.f.e.Mu.Lock()
-		fresh, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		fresh, err := core.EngineOpenRelationSourceAndUnlock(scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || fresh == nil {
 			t.Fatal("fresh statement capture", err)
 		}

@@ -466,7 +466,7 @@ func (s *StatementScope) sessionPublishPreflight() error {
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if err := s.ValidateLockedRelation(e); err != nil {
+	if err := s.ValidateLockedRelation(); err != nil {
 		return err
 	}
 	if s.QueryLockContext != nil {

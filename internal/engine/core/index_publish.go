@@ -137,7 +137,7 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	view, input, programmeAuth, err := s.captureIndexExpressionInputLocked(changes, e)
+	view, input, programmeAuth, err := s.captureIndexExpressionInputLocked(changes)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -156,12 +156,13 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 
 // captureIndexExpressionInputLocked is the lock window of validatePrivateIndexExpressions.
 // Engine.Mu is held on entry and on every return.
-func (s *StatementScope) captureIndexExpressionInputLocked(changes *session.Journal, e *Engine) (
+func (s *StatementScope) captureIndexExpressionInputLocked(changes *session.Journal) (
 	catalog.Read,
 	sqltype.InputEnvironment,
 	AuthorizationView,
 	error,
 ) {
+	e := s.Engine()
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return catalog.Read{}, sqltype.InputEnvironment{}, AuthorizationView{}, ids.ErrCatalogReplaced
 	}

@@ -54,7 +54,7 @@ func ExecuteRenameTablespace(scope *core.StatementScope, stmt *parser.AlterTable
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	return core.PublishOwnership(e, scope, stage)
+	return core.PublishOwnership(scope, stage)
 }
 
 // checkTablespaceRenameLocked resolves the tablespace of ALTER TABLESPACE

@@ -61,7 +61,7 @@ func stageCreateViewLocked(
 ) (analyze.Binding, catalog.Read, *core.CatalogStage, error) {
 	e := scope.Engine()
 	op := scope.Op
-	if err := scope.ValidateLockedRelation(e); err != nil {
+	if err := scope.ValidateLockedRelation(); err != nil {
 		return analyze.Binding{}, catalog.Read{}, nil, err
 	}
 	auth, err := e.AuthorizationLocked(op)

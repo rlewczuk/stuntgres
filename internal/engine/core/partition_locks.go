@@ -111,12 +111,13 @@ func (s *StatementScope) AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode)
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return s.ObservePartitionRelationLocked(e, ref)
+	return s.ObservePartitionRelationLocked(ref)
 }
 
 // A SELECT's admitted topology is immutable even though AS permits ATTACH SUE.
 // Accept only same-authority append growth; all replacement/decrease fences stay.
-func (s *StatementScope) ObservePartitionRelationLocked(e *Engine, ref ids.ObjectRef) error {
+func (s *StatementScope) ObservePartitionRelationLocked(ref ids.ObjectRef) error {
+	e := s.Engine()
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	d, ok := view.Relation(ref.Address)
 	if !ok || ref.Domain() != e.Catalog.Domain || ref.Epoch != view.Epoch() {
@@ -158,7 +159,7 @@ func (s *StatementScope) acquirePartitionAncestors(ref ids.ObjectRef) error {
 func (s *StatementScope) AcquirePartitionDescendants(ref ids.ObjectRef, mode lock.Mode) error {
 	e := s.Engine()
 	e.Mu.Lock()
-	children, err := s.observePartitionChildrenLocked(ref, mode, e)
+	children, err := s.observePartitionChildrenLocked(ref, mode)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -177,13 +178,14 @@ func (s *StatementScope) AcquirePartitionDescendants(ref ids.ObjectRef, mode loc
 
 // observePartitionChildrenLocked is the lock window of AcquirePartitionDescendants.
 // Engine.Mu is held on entry and on every return.
-func (s *StatementScope) observePartitionChildrenLocked(ref ids.ObjectRef, mode lock.Mode, e *Engine) ([]ids.ObjectAddress, error) {
+func (s *StatementScope) observePartitionChildrenLocked(ref ids.ObjectRef, mode lock.Mode) ([]ids.ObjectAddress, error) {
+	e := s.Engine()
 	catalog := e.PrivateCatalogLocked(s.PendingCatalog())
 	d, ok := catalog.Relation(ref.Address)
 	if !ok || ref.Epoch != catalog.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if err := s.ObservePartitionRelationLocked(e, ref); err != nil {
+	if err := s.ObservePartitionRelationLocked(ref); err != nil {
 		return nil, err
 	}
 	var children []ids.ObjectAddress
@@ -202,7 +204,7 @@ func (s *StatementScope) observePartitionChildrenLocked(ref ids.ObjectRef, mode 
 func (s *StatementScope) acquirePartitionDefinitionDefault(parent ids.ObjectRef) error {
 	e := s.Engine()
 	e.Mu.Lock()
-	child, err := s.observeDefaultPartitionLocked(parent, e)
+	child, err := s.observeDefaultPartitionLocked(parent)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -218,13 +220,14 @@ func (s *StatementScope) acquirePartitionDefinitionDefault(parent ids.ObjectRef)
 
 // observeDefaultPartitionLocked is the lock window of acquirePartitionDefinitionDefault.
 // Engine.Mu is held on entry and on every return.
-func (s *StatementScope) observeDefaultPartitionLocked(parent ids.ObjectRef, e *Engine) (ids.ObjectRef, error) {
+func (s *StatementScope) observeDefaultPartitionLocked(parent ids.ObjectRef) (ids.ObjectRef, error) {
+	e := s.Engine()
 	catalog := e.PrivateCatalogLocked(s.PendingCatalog())
 	d, ok := catalog.Relation(parent.Address)
 	if !ok || parent.Epoch != catalog.Epoch() {
 		return ids.ObjectRef{}, ids.ErrCatalogReplaced
 	}
-	if err := s.ObservePartitionRelationLocked(e, parent); err != nil {
+	if err := s.ObservePartitionRelationLocked(parent); err != nil {
 		return ids.ObjectRef{}, err
 	}
 	var child ids.ObjectRef

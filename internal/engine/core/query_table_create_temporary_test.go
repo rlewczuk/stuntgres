@@ -92,7 +92,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 					err = bindErr
 					if err == nil {
 						var skipped bool
-						stage, d, skipped, err = core.EnginePrepareQueryTableLocked(e, scope, auth, syntax, binding)
+						stage, d, skipped, err = core.EnginePrepareQueryTableLocked(scope, auth, syntax, binding)
 						if skipped {
 							err = errors.New("new private destination skipped")
 						}

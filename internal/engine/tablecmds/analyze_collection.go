@@ -83,7 +83,7 @@ func (r *analyzeRun) captureNative(relations []*catalog.Relation) error {
 		refs[i] = r.auth.Ref(relation.Address())
 		segments[i] = &analyzeSegment{relation: relation, store: store, layout: layout, dead: store.Maintenance.Dead}
 	}
-	view, err := r.s.CaptureMaintenanceDataViewsLocked(r.e, refs)
+	view, err := r.s.CaptureMaintenanceDataViewsLocked(refs)
 	r.e.Mu.Unlock()
 	if err != nil {
 		return err

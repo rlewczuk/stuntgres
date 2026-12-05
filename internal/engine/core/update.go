@@ -22,7 +22,7 @@ func (s *StatementScope) acquireUpdateRowMode(ref ids.ObjectRef, row storage.Row
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return s.ValidateLockedRelation(e)
+	return s.ValidateLockedRelation()
 }
 
 // executeUpdate runs the dml UPDATE executor over the scope's host.
@@ -56,9 +56,9 @@ func (e *Engine) rowConstraintDetail(s *StatementScope, b *analyze.Binding, row 
 
 func (e *Engine) rowDiagnosticDetail(s *StatementScope, b *analyze.Binding, row []sqltype.Value, suppressEmpty bool) (string, error) {
 	e.Mu.Lock()
-	err := s.ValidateLockedRelation(e)
+	err := s.ValidateLockedRelation()
 	if err == nil && s.ForeignKeyActionAuth != nil {
-		err = s.validateForeignKeyActionLocked(e, b.Ref)
+		err = s.validateForeignKeyActionLocked(b.Ref)
 	}
 	var auth AuthorizationView
 	riOwner := false

@@ -717,7 +717,7 @@ func (e *Engine) reauthorizePreflightedCommandRelock(
 	if err = ctx.Err(); err != nil {
 		return AuthorizationView{}, err
 	}
-	if err = scope.ValidateLockedRelation(e); err != nil {
+	if err = scope.ValidateLockedRelation(); err != nil {
 		return AuthorizationView{}, err
 	}
 	// Do not authorize source capture with the pre-unlock authority view.

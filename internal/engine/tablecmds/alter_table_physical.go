@@ -251,7 +251,7 @@ func finishAlterPhysical(
 	// Recapture effective authority after provider waits and row rewriting.
 	// The immutable snapshot is used outside metadata locks for disclosure.
 	e.Mu.Lock()
-	err = scope.ValidateLockedRelation(e)
+	err = scope.ValidateLockedRelation()
 	var disclosure core.AuthorizationView
 	if err == nil {
 		disclosure, err = e.AuthorizationLocked(op)
@@ -392,7 +392,7 @@ func finishAlterPhysical(
 	if rewrite {
 		scope.Owner.Mu.Lock()
 		e.Mu.Lock()
-		err = scope.ValidateLockedRelation(e)
+		err = scope.ValidateLockedRelation()
 		if err == nil {
 			event := [1]visibility.SerializableWrite{{Rewrite: true}}
 			err = e.SerializableWriteLocked(scope, ref, event[:])

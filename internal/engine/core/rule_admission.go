@@ -137,7 +137,7 @@ func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser
 		}
 	}
 	e.Mu.Lock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
 		return nil, err
 	}
 	fresh, err := e.StatementAuthorizationLocked(scope.Op, statement)

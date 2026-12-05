@@ -19,7 +19,7 @@ func (e *Engine) executeInsertAndUnlock(scope *StatementScope, execution *admitt
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	if err := scope.capturePartitionInsertLocked(e, auth, b.Relation); err != nil {
+	if err := scope.capturePartitionInsertLocked(auth, b.Relation); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}

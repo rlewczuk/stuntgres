@@ -253,7 +253,8 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 // CaptureMaintenanceDataViewsLocked owns an independent per-target capture at
 // the statement frontier. Unlike the query cache, releasing it cannot poison a
 // later maintenance target or substitute that target's membership set.
-func (s *StatementScope) CaptureMaintenanceDataViewsLocked(e *Engine, refs []ids.ObjectRef) (*visibility.View, error) {
+func (s *StatementScope) CaptureMaintenanceDataViewsLocked(refs []ids.ObjectRef) (*visibility.View, error) {
+	e := s.Engine()
 	captured, err := s.captureDataRootsAtLocked(e, refs, false, nil, true)
 	if err != nil {
 		return nil, err

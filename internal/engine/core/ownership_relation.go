@@ -20,7 +20,8 @@ func OwnershipStage(e *Engine, auth AuthorizationView, op *session.Operation) *C
 	return stage
 }
 
-func PublishOwnership(e *Engine, scope *StatementScope, stage *CatalogStage) (Result, error) {
+func PublishOwnership(scope *StatementScope, stage *CatalogStage) (Result, error) {
+	e := scope.Engine()
 	defer e.DiscardCatalogStage(stage)
 	if stage.DescriptorCount() == 0 &&
 		stage.RemovalCount() == 0 &&
@@ -44,7 +45,6 @@ func PublishOwnership(e *Engine, scope *StatementScope, stage *CatalogStage) (Re
 }
 
 func ExecuteRelationOwnership(
-	e *Engine,
 	scope *StatementScope,
 	name parser.ObjectName,
 	targetName string,
@@ -53,12 +53,13 @@ func ExecuteRelationOwnership(
 	ifExists bool,
 	count int,
 ) (Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
 	fail := func(err error) (Result, error) { e.Mu.Unlock(); return Result{}, err }
-	if err := scope.ValidateLockedRelation(e); err != nil {
+	if err := scope.ValidateLockedRelation(); err != nil {
 		return fail(err)
 	}
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -119,5 +120,5 @@ func ExecuteRelationOwnership(
 		return Result{}, err
 	}
 	stage.RecordDDLCommand("ALTER "+strings.ToUpper(kind), ref.Address)
-	return PublishOwnership(e, scope, stage)
+	return PublishOwnership(scope, stage)
 }

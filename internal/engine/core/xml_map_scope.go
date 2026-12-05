@@ -26,7 +26,7 @@ func (h *statementHost) xmlMappingScopeAuthority(c *exec.Context) (Authorization
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, err := s.namespaceAuthorizationLocked(e)
+	auth, err := s.namespaceAuthorizationLocked()
 	if err != nil {
 		return auth, err
 	}

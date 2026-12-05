@@ -45,7 +45,7 @@ func concurrentSourceOuter(t *testing.T, e *core.Engine) *catalog.Relation {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	stage, d, skipped, err := core.EnginePrepareQueryTableLocked(e, scope, auth, stmt, bound)
+	stage, d, skipped, err := core.EnginePrepareQueryTableLocked(scope, auth, stmt, bound)
 	e.Mu.Unlock()
 	if err != nil || skipped {
 		t.Fatal("source outer stage", skipped, err)

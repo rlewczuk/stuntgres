@@ -436,7 +436,7 @@ func TestViewWriteReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.e.Mu.Lock()
-	err := scope.ValidateLockedRelation(f.e)
+	err := scope.ValidateLockedRelation()
 	f.e.Mu.Unlock()
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("old write grant survived replacement", err)

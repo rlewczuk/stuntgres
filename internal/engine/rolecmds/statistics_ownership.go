@@ -90,5 +90,5 @@ func executeStatisticsOwnership(scope *core.StatementScope, s *parser.AlterOwner
 		return core.Result{}, err
 	}
 	stage.RecordDDLCommand("ALTER STATISTICS", address)
-	return core.PublishOwnership(e, scope, stage)
+	return core.PublishOwnership(scope, stage)
 }

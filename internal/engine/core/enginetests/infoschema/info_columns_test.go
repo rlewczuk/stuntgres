@@ -345,7 +345,7 @@ func columnsUnitPairedCapture(t *testing.T) {
 	e.Catalog.PublishLocked(next)
 	e.RoleStore.PublishLocked(roles)
 	e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(e, scope, old.CatalogOwner().Domain.Ref(old.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, old.CatalogOwner().Domain.Ref(old.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || captured == nil {
 		t.Fatal("paired columns source", err)
 	}

@@ -281,7 +281,7 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	}
 	mark, ordinal := owner.Catalog, table.ordinal
 	call := func(name string, fd int32, length int64) (functions.LargeObjectResult, error) {
-		return scope.largeObjectDescriptorLocked(e, functions.LargeObjectRequest{Name: name, Descriptor: fd, Length: length})
+		return scope.largeObjectDescriptorLocked(functions.LargeObjectRequest{Name: name, Descriptor: fd, Length: length})
 	}
 	assertFailure := func(name string, fd int32, length int64, code, message string) {
 		t.Helper()
@@ -396,7 +396,7 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	}
 	journal, revision, page := owner.Catalog, e.Catalog.NextRevision(), descriptorTestPage(old.Content)
 	call := func(name string, fd int32, offset int64, whence int32) (functions.LargeObjectResult, error) {
-		return scope.largeObjectDescriptorLocked(e, functions.LargeObjectRequest{Name: name, Descriptor: fd, Offset: offset, Whence: whence})
+		return scope.largeObjectDescriptorLocked(functions.LargeObjectRequest{Name: name, Descriptor: fd, Offset: offset, Whence: whence})
 	}
 	assertUnpublished := func() {
 		t.Helper()
