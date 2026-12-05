@@ -58,7 +58,6 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 			IfExists:         s.IfExists,
 			ColumnRename:     s.Action == parser.AlterViewActionColumn,
 			AllowIndexColumn: s.Materialized && s.Action == parser.AlterViewActionColumn,
-			Only:             false,
 			Count:            count,
 		})
 	case parser.AlterViewActionSchema:

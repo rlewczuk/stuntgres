@@ -16,16 +16,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ExecuteSQLRoutineDDL runs CREATE FUNCTION, CREATE PROCEDURE and CREATE
-// AGGREGATE through ExecuteSchema.
-func ExecuteSQLRoutineDDL(e *core.Engine, scope *core.StatementScope, s parser.Statement, count int) (core.Result, error) {
-	result, err := ExecuteSchema(e, scope, scope.Op, s, count, scope.Input)
-	if err == nil {
-		scope.CompleteUtility()
-	}
-	return result, err
-}
-
 // CREATE and Restore inspect the complete body without opening any producer.
 // Standard analysis/freezing is unconditional; validateBody controls only the
 // validator's terminal-result checks. Runtime binds only the reached command.

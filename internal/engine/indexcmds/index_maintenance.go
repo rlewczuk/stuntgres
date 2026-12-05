@@ -59,14 +59,10 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	}
 	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
 		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
-			Name:             s.Name,
-			Column:           "",
-			Destination:      s.Target.Text,
-			IfExists:         s.IfExists,
-			ColumnRename:     false,
-			AllowIndexColumn: false,
-			Only:             false,
-			Count:            count,
+			Name:        s.Name,
+			Destination: s.Target.Text,
+			IfExists:    s.IfExists,
+			Count:       count,
 		})
 	}
 	if g.ConcurrentDrop {

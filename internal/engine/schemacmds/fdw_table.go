@@ -87,25 +87,17 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		switch inner := s.Inner.(type) {
 		case *parser.AlterTableRenameTable:
 			return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
-				Name:             inner.Name,
-				Column:           "",
-				Destination:      inner.NewName.Text,
-				IfExists:         inner.IfExists,
-				ColumnRename:     false,
-				AllowIndexColumn: false,
-				Only:             false,
-				Count:            0,
+				Name:        inner.Name,
+				Destination: inner.NewName.Text,
+				IfExists:    inner.IfExists,
 			})
 		case *parser.AlterTableRenameColumn:
 			return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
-				Name:             inner.Name,
-				Column:           inner.Column.Text,
-				Destination:      inner.NewName.Text,
-				IfExists:         inner.IfExists,
-				ColumnRename:     true,
-				AllowIndexColumn: false,
-				Only:             false,
-				Count:            0,
+				Name:         inner.Name,
+				Column:       inner.Column.Text,
+				Destination:  inner.NewName.Text,
+				IfExists:     inner.IfExists,
+				ColumnRename: true,
 			})
 		case *parser.AlterTableSetSchema:
 			return tablecmds.AlterSchemaAndUnlock(e, scope, scope.Op, auth, inner, 0)
