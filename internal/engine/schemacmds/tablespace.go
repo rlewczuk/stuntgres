@@ -30,12 +30,13 @@ func ExecuteCreateTablespace(e *core.Engine, op *session.Operation, stmt *parser
 }
 
 // ExecuteRenameTablespace publishes an immutable shared descriptor replacement.
-func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *parser.AlterTablespaceRename, count int) (core.Result, error) {
+func ExecuteRenameTablespace(scope *core.StatementScope, stmt *parser.AlterTablespaceRename, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	auth, old, err := checkTablespaceRenameLocked(e, scope, stmt)
+	auth, old, err := checkTablespaceRenameLocked(scope, stmt)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err
@@ -61,10 +62,10 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 // and returns its descriptor.
 // Engine.Mu is held on entry and on every return.
 func checkTablespaceRenameLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stmt *parser.AlterTablespaceRename,
 ) (core.AuthorizationView, *catalog.Tablespace, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return core.AuthorizationView{}, nil, err
@@ -92,7 +93,8 @@ func checkTablespaceRenameLocked(
 // ExecuteDropTablespace handles the reachable native identities. Both fixed
 // builtin OIDs remain pinned even after rename or transfer; physical ordinary
 // tablespaces cannot be registered in embedded mode.
-func ExecuteDropTablespace(e *core.Engine, scope *core.StatementScope, stmt *parser.DropTablespace, count int) (core.Result, error) {
+func ExecuteDropTablespace(scope *core.StatementScope, stmt *parser.DropTablespace, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

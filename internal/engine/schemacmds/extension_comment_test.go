@@ -54,7 +54,7 @@ func TestExtensionCommentInitialMetadata(t *testing.T) {
 			e.Catalog.Extensions["unaccent"] = metadata
 			defer func() { e.Catalog.Extensions["unaccent"] = original }()
 			e.Mu.Lock()
-			stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
+			stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
 			e.Mu.Unlock()
 			defer e.DiscardCatalogStage(stage)
 			if err != nil {

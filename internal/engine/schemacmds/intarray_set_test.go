@@ -112,7 +112,7 @@ func TestIntarraySetProviderIdentity(t *testing.T) {
 		enginetest.RoleExecute(t, target, op, "CREATE FUNCTION _int_inter(integer[],integer[]) RETURNS integer[] LANGUAGE SQL IMMUTABLE STRICT AS 'SELECT $1'")
 		before := target.Catalog.State
 		target.Mu.Lock()
-		stage, err := schemacmds.StageExtensionLocked(target, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
+		stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
 		target.Mu.Unlock()
 		extensionUnitDiscardFailed(t, target, stage)
 		var diagnostic *sqlstate.Error

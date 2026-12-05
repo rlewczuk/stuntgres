@@ -18,12 +18,13 @@ import (
 )
 
 // ExecuteOwned runs REASSIGN OWNED and DROP OWNED in one ownership stage.
-func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteOwned(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	auth, plan, stage, err := stageOwnedLocked(e, scope, stmt)
+	auth, plan, stage, err := stageOwnedLocked(scope, stmt)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -65,7 +66,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		}
 	}
 	e.Mu.Lock()
-	auth, stage, err = stageOwnedObjectsLocked(e, scope, stmt, auth, plan, stage, objectLocked)
+	auth, stage, err = stageOwnedObjectsLocked(scope, stmt, auth, plan, stage, objectLocked)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -183,10 +184,10 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 // nothing.
 // Engine.Mu is held on entry and on every return.
 func stageOwnedLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stmt parser.Statement,
 ) (core.AuthorizationView, role.OwnedPlan, *core.CatalogStage, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return core.AuthorizationView{}, role.OwnedPlan{}, nil, err
@@ -218,7 +219,6 @@ func stageOwnedLocked(
 // so that the caller still discards it.
 // Engine.Mu is held on entry and on every return.
 func stageOwnedObjectsLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stmt parser.Statement,
 	auth core.AuthorizationView,
@@ -226,6 +226,7 @@ func stageOwnedObjectsLocked(
 	stage *core.CatalogStage,
 	objectLocked bool,
 ) (core.AuthorizationView, *core.CatalogStage, error) {
+	e := scope.Engine()
 	if objectLocked {
 		// Admission may have waited for a peer ALTER. Reauthorize the same
 		// root set before staging; language definitions retain their captured

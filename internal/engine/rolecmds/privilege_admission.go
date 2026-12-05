@@ -108,7 +108,7 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 	var scratch [8]privilegeClaim
 	claims := scratch[:0]
 	e.Mu.Lock()
-	claims, err := captureObjectGrantClaimsLocked(s, e, targets, claims)
+	claims, err := captureObjectGrantClaimsLocked(s, targets, claims)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -142,7 +142,8 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 
 // captureObjectGrantClaimsLocked is the lock window of admitObjectGrant.
 // Engine.Mu is held on entry and on every return.
-func captureObjectGrantClaimsLocked(s *core.StatementScope, e *core.Engine, targets []catalog.Descriptor, claims []privilegeClaim) ([]privilegeClaim, error) {
+func captureObjectGrantClaimsLocked(s *core.StatementScope, targets []catalog.Descriptor, claims []privilegeClaim) ([]privilegeClaim, error) {
+	e := s.Engine()
 	current := e.PrivateCatalogLocked(s.PendingCatalog())
 	for i, descriptor := range targets {
 		address := descriptor.Address()

@@ -13,7 +13,8 @@ import (
 	"stuntgres/internal/engine/typedef"
 )
 
-func adoptEnumGenerationsLocked(e *core.Engine, scope *core.StatementScope, changes *session.Journal, stage *core.CatalogStage) error {
+func adoptEnumGenerationsLocked(scope *core.StatementScope, changes *session.Journal, stage *core.CatalogStage) error {
+	e := scope.Engine()
 	next := e.StageRead(stage).State()
 	for a, rebound := range stage.RowShapes {
 		consumer, ok := stage.Get(a).(*catalog.Relation)

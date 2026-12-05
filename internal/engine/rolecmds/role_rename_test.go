@@ -54,7 +54,7 @@ func TestRoleRenamePublication(t *testing.T) {
 			version := e.RoleStore.NextRevision()
 			e.Mu.Unlock()
 			op.DetachNotices()
-			if _, err := rolecmds.ExecuteRoleRename(e, &core.StatementScope{Op: op}, renameStatement(d.Name, "rename_result"), 0); err != nil {
+			if _, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement(d.Name, "rename_result"), 0); err != nil {
 				t.Fatal(err)
 			}
 			published := e.RoleStore.Published
@@ -111,7 +111,7 @@ func TestRoleRenamePrivateRollback(t *testing.T) {
 	ref := enginetest.TransactionBegin(t, s)
 	op := enginetest.TransactionOperation(t, s)
 	base := e.RoleStore.Published
-	if _, err := rolecmds.ExecuteRoleRename(e, &core.StatementScope{Op: op}, renameStatement(d.Name, "rename_private_next"), 0); err != nil {
+	if _, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement(d.Name, "rename_private_next"), 0); err != nil {
 		t.Fatal(err)
 	}
 	journal := s.Transactions.Catalog
@@ -123,7 +123,7 @@ func TestRoleRenamePrivateRollback(t *testing.T) {
 		t.Fatal(got)
 	}
 	mark := core.CaptureSavepoint(s.Transactions, "rename_mark")
-	if _, err := rolecmds.ExecuteRoleRename(e, &core.StatementScope{Op: op}, renameStatement("rename_private_next", "rename_private_later"), 0); err != nil {
+	if _, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement("rename_private_next", "rename_private_later"), 0); err != nil {
 		t.Fatal(err)
 	}
 	later := s.Transactions.Catalog.Roles
@@ -160,7 +160,7 @@ func TestRoleRenameCanceledPublication(t *testing.T) {
 	ctx, cancel := context.WithCancel(op.Context())
 	cancel()
 	op.Ctx = ctx
-	_, err := rolecmds.ExecuteRoleRename(e, &core.StatementScope{Op: op}, renameStatement(d.Name, "rename_cancel_next"), 0)
+	_, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement(d.Name, "rename_cancel_next"), 0)
 	if !errors.Is(err, context.Canceled) || e.RoleStore.Published != base || e.RoleStore.NextPrincipal() != frontier || e.RoleStore.NextRevision() != revision || len(op.DetachNotices()) != 0 {
 		t.Fatal("canceled rename changed publication/allocator/notices", err)
 	}

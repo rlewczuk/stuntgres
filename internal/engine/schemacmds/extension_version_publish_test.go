@@ -227,7 +227,7 @@ func TestExtensionVersionPublication(t *testing.T) {
 		e, op, ext := extensionVersionUnitInstalled(t, "1.1")
 		members := extensionVersionUnitMembers(t, e.CatalogRead(), ext)
 		e.Mu.Lock()
-		stage, err := schemacmds.StageExtensionUpdateLocked(e, &core.StatementScope{Op: op}, extensionVersionUnitUpdate())
+		stage, err := schemacmds.StageExtensionUpdateLocked(&core.StatementScope{Op: op}, extensionVersionUnitUpdate())
 		e.Mu.Unlock()
 		if err != nil {
 			t.Fatal(err)

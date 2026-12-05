@@ -21,7 +21,8 @@ import (
 //
 // Utility admission pins the target identity before waiting. Shared rename and
 // namespace operations retain their ordinary descriptor publication path.
-func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.AlterView, count int) (core.Result, error) {
+func ExecuteAlterView(scope *core.StatementScope, s *parser.AlterView, count int) (core.Result, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
@@ -103,12 +104,13 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 //
 // Resolve the complete group before locking; names are never replayed after a
 // wait. The dependency closure and all removals publish as one catalog stage.
-func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropView, count int) (core.Result, error) {
+func ExecuteDropView(scope *core.StatementScope, s *parser.DropView, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	refs, notices, epoch, err := resolveDropViewTargetsLocked(e, scope, s)
+	refs, notices, epoch, err := resolveDropViewTargetsLocked(scope, s)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -136,7 +138,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	}
 	scope.ReleaseReplacementRead()
 	e.Mu.Lock()
-	stage, err := stageDropViewLocked(e, scope, s, refs, epoch)
+	stage, err := stageDropViewLocked(scope, s, refs, epoch)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -196,10 +198,10 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 // and the notices for missing ones in the current catalog epoch.
 // Engine.Mu is held on entry and on every return.
 func resolveDropViewTargetsLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	s *parser.DropView,
 ) ([]ids.ObjectRef, []sqlstate.Error, ids.CatalogEpoch, error) {
+	e := scope.Engine()
 	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
 	if err != nil {
 		return nil, nil, 0, err
@@ -216,12 +218,12 @@ func resolveDropViewTargetsLocked(
 // is nil when a check fails before it begins.
 // Engine.Mu is held on entry and on every return.
 func stageDropViewLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	s *parser.DropView,
 	refs []ids.ObjectRef,
 	epoch ids.CatalogEpoch,
 ) (*core.CatalogStage, error) {
+	e := scope.Engine()
 	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
 	if err != nil {
 		return nil, err

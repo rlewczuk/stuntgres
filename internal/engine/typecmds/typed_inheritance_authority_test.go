@@ -136,7 +136,7 @@ func TestTypedSameUsageTypePreservesPhysicalRoot(t *testing.T) {
 	ref.Address.SubID = 1
 	node := plan.ColumnExpr{Info: expr.Info{Usage: table.Columns[0].Usage}, Origin: ref, Scope: 1, Frame: 1, Slot: 0}
 	mutation := typecmds.TypedRelationMutation{Old: table, Next: &next, Transforms: []index.ColumnTransformation{{Attribute: 1, Expression: node}}}
-	if err := typecmds.StageTypedRows(e, scope, auth, stage, mutation); err != nil {
+	if err := typecmds.StageTypedRows(scope, auth, stage, mutation); err != nil {
 		t.Fatal(err)
 	}
 	if len(stage.RowShapes) != 0 || e.Storage.Relations[table.Address()] != store {

@@ -170,7 +170,7 @@ func TestDictionaryStagingSepgsqlUnaccent(t *testing.T) {
 			}
 			before := e.CatalogRead()
 			e.Mu.Lock()
-			stage, err := schemacmds.StageExtensionLocked(e, scope, creation)
+			stage, err := schemacmds.StageExtensionLocked(scope, creation)
 			e.Mu.Unlock()
 			defer e.DiscardCatalogStage(stage)
 			if err != nil {
@@ -231,7 +231,7 @@ func TestDictionaryStagingSepgsqlUnaccent(t *testing.T) {
 				t.Fatal("DDL compilation published, warmed, or changed source labels")
 			}
 			if change == "publish" {
-				if _, err := schemacmds.PublishExtensionStage(e, scope, stage); err != nil {
+				if _, err := schemacmds.PublishExtensionStage(scope, stage); err != nil {
 					t.Fatal("genuine script publication", err)
 				}
 				if err := scope.Finish(nil); err != nil {
@@ -256,7 +256,7 @@ func TestDictionaryStagingSepgsqlUnaccent(t *testing.T) {
 				unblock := func() { release.Do(func() { close(gate.release) }) }
 				finished := make(chan error, 1)
 				go func() {
-					_, err := schemacmds.PublishExtensionStage(e, scope, stage)
+					_, err := schemacmds.PublishExtensionStage(scope, stage)
 					finished <- scope.Finish(err)
 				}()
 				joined := false

@@ -19,12 +19,13 @@ func extensionAlterError(code, message string) error {
 
 // ExecuteExtensionAlter keeps membership and relocation in the existing
 // statement-owned candidate/publication path, including its unlocked validators.
-func ExecuteExtensionAlter(e *core.Engine, scope *core.StatementScope, s *parser.AlterExtension, count int) (core.Result, error) {
+func ExecuteExtensionAlter(scope *core.StatementScope, s *parser.AlterExtension, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	stage, err := stageExtensionAlterLocked(e, scope, s)
+	stage, err := stageExtensionAlterLocked(scope, s)
 	e.Mu.Unlock()
 	if err != nil || stage == nil {
 		if stage != nil {
@@ -32,10 +33,11 @@ func ExecuteExtensionAlter(e *core.Engine, scope *core.StatementScope, s *parser
 		}
 		return core.Result{}, err
 	}
-	return publishExtensionStage(e, scope, stage)
+	return publishExtensionStage(scope, stage)
 }
 
-func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *parser.AlterExtension) (*core.CatalogStage, error) {
+func stageExtensionAlterLocked(scope *core.StatementScope, s *parser.AlterExtension) (*core.CatalogStage, error) {
+	e := scope.Engine()
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}

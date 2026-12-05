@@ -70,7 +70,7 @@ func TestStatisticsAlterOwnershipAdmission(t *testing.T) {
 			result := make(chan error, 1)
 			joined := false
 			go func() {
-				_, err := rolecmds.ExecuteOwnership(e, scope, statement, 0)
+				_, err := rolecmds.ExecuteOwnership(scope, statement, 0)
 				result <- err
 			}()
 			defer func() {

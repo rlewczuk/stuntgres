@@ -20,7 +20,7 @@ import (
 func hstoreArraysStage(t *testing.T, e *core.Engine, op *session.Operation) *core.CatalogStage {
 	t.Helper()
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "hstore"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "hstore"}})
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {

@@ -24,7 +24,7 @@ func TestSSLInfoNestedDefaultClosure(t *testing.T) {
 	t.Cleanup(done)
 	op.Session.Transactions.Mu.Lock()
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "pgcrypto"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "pgcrypto"}})
 	e.Mu.Unlock()
 	op.Session.Transactions.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })

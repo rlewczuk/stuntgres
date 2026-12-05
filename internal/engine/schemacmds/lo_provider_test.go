@@ -150,7 +150,7 @@ func TestLoProviderConflicts(t *testing.T) {
 			before := e.Catalog.State
 			e.Mu.Lock()
 			e.Catalog.InstallOIDFrontierLocked(frontier)
-			stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "lo"}})
+			stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "lo"}})
 			e.Mu.Unlock()
 			extensionUnitDiscardFailed(t, e, stage)
 			if !errors.Is(err, catalog.ErrObjectIdentityExhausted) || stage == nil || e.Catalog.State != before {

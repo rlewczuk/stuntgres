@@ -156,7 +156,7 @@ func TestIntarrayQueryProviderIdentity(t *testing.T) {
 		enginetest.RoleExecute(t, target, owner, "DROP EXTENSION intarray CASCADE")
 		before := target.Catalog.State
 		target.Mu.Lock()
-		stage, err := schemacmds.StageExtensionLocked(target, &core.StatementScope{Op: owner}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
+		stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: owner}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
 		target.Mu.Unlock()
 		extensionUnitDiscardFailed(t, target, stage)
 		var diagnostic *sqlstate.Error

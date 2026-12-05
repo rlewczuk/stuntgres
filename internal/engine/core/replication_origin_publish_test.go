@@ -35,7 +35,7 @@ func originPublicationPeer(t *testing.T, e *core.Engine) *core.Engine {
 		scope.Finish(err)
 		t.Fatal(err)
 	}
-	_, err = rolecmds.ExecuteCreateDatabase(e, scope, command, 0)
+	_, err = rolecmds.ExecuteCreateDatabase(scope, command, 0)
 	if finishErr := scope.Finish(err); err == nil {
 		err = finishErr
 	}

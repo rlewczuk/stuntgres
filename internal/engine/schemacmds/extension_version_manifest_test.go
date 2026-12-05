@@ -83,7 +83,7 @@ func TestExtensionVersionManifest(t *testing.T) {
 		}
 	}
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionUpdateLocked(e, &core.StatementScope{Op: op}, extensionVersionUnitUpdate())
+	stage, err := schemacmds.StageExtensionUpdateLocked(&core.StatementScope{Op: op}, extensionVersionUnitUpdate())
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

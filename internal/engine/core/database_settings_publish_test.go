@@ -31,7 +31,7 @@ func TestDatabaseSettingsPublication(t *testing.T) {
 			op := enginetest.TransactionOperation(t, own)
 			key := access.RoleSettingKey{Database: e.Catalog.DatabaseAddress()}
 			before := e.RoleStore.Published
-			_, err := rolecmds.ExecuteDatabaseSettings(e, databaseSettingsScope(op, own.Transactions), databaseSettingsStatement(e, "private"), 0)
+			_, err := rolecmds.ExecuteDatabaseSettings(databaseSettingsScope(op, own.Transactions), databaseSettingsStatement(e, "private"), 0)
 			op.Done()
 			if err != nil {
 				t.Fatal(err)

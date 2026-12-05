@@ -32,7 +32,7 @@ func isnUnitStage(t *testing.T, e *core.Engine, op *session.Operation, name, sch
 		op.Session.Transactions.Mu.Lock()
 	}
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, creation)
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, creation)
 	e.Mu.Unlock()
 	if initializingPgcrypto {
 		op.Session.Transactions.Mu.Unlock()

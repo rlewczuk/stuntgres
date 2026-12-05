@@ -11,7 +11,8 @@ import (
 
 // Both direct CREATE and imported CREATE use the same private construction
 // phases. ALTER never enters this shell path. The caller owns stage cleanup.
-func finishForeignTableCreation(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, jobs []fdw.Validation) (ids.ObjectRef, error) {
+func finishForeignTableCreation(scope *core.StatementScope, stage *core.CatalogStage, jobs []fdw.Validation) (ids.ObjectRef, error) {
+	e := scope.Engine()
 	var address ids.ObjectAddress
 	var creation *catalog.Relation
 	for a, relation := range catalog.OfKind[*catalog.Relation](stage.Descriptors()) {

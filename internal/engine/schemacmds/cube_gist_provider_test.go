@@ -500,7 +500,7 @@ func cubeGiSTAtomicClassCollision(t *testing.T) {
 	before := enginetest.AccessMethodPublish(t, e, incumbent)
 	creation := &parser.CreateExtension{Name: parser.Identifier{Text: "cube"}, Options: []parser.ExtensionOption{{Name: "schema", Value: parser.Identifier{Text: "public"}}}}
 	e.Mu.Lock()
-	failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, creation)
+	failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, creation)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(failed)
 	classKey := catalog.DescriptorNameKey(incumbent)

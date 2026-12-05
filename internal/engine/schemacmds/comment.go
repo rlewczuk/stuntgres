@@ -13,12 +13,13 @@ import (
 
 // ExecuteComment runs COMMENT ON for every object kind except sequences,
 // whose comments are tablecmds.ExecuteSequenceComment's.
-func ExecuteComment(e *core.Engine, scope *core.StatementScope, s *parser.Comment, count int) (core.Result, error) {
+func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	stage, err := stageCommentLocked(e, scope, s)
+	stage, err := stageCommentLocked(scope, s)
 	e.Mu.Unlock()
 	if err != nil || stage == nil {
 		return core.Result{}, err
@@ -28,7 +29,8 @@ func ExecuteComment(e *core.Engine, scope *core.StatementScope, s *parser.Commen
 	return core.Result{}, err
 }
 
-func stageCommentLocked(e *core.Engine, scope *core.StatementScope, s *parser.Comment) (*core.CatalogStage, error) {
+func stageCommentLocked(scope *core.StatementScope, s *parser.Comment) (*core.CatalogStage, error) {
+	e := scope.Engine()
 	op := scope.Op
 	if err := scope.ValidateLockedRelation(e); err != nil {
 		return nil, err

@@ -34,7 +34,7 @@ func citextUnitStage(t *testing.T, e *core.Engine, op *session.Operation, name, 
 		creation.Options = []parser.ExtensionOption{{Name: "schema", Value: parser.Identifier{Text: schema}}}
 	}
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, creation)
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, creation)
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {
@@ -258,7 +258,7 @@ func TestCitextProviderConflicts(t *testing.T) {
 		extensionUnitPublish(t, e, op, stage)
 		before := e.Catalog.State
 		e.Mu.Lock()
-		failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "citext"}})
+		failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "citext"}})
 		e.Mu.Unlock()
 		extensionUnitDiscardFailed(t, e, failed)
 		var diagnostic *sqlstate.Error

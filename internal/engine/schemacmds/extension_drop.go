@@ -18,12 +18,13 @@ import (
 // ExecuteDropExtension runs DROP EXTENSION: it removes the selected
 // extensions and their dependents in one ownership stage, after taking the
 // relation locks with Engine.Mu released.
-func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.DropExtension, count int) (core.Result, error) {
+func ExecuteDropExtension(scope *core.StatementScope, s *parser.DropExtension, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	selected, roots, stage, err := stageDropExtensionLocked(e, scope, s)
+	selected, roots, stage, err := stageDropExtensionLocked(scope, s)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -81,10 +82,10 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 // stageDropExtensionLocked is the lock window of ExecuteDropExtension.
 // Engine.Mu is held on entry and on every return.
 func stageDropExtensionLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	s *parser.DropExtension,
 ) ([]ids.ObjectAddress, []ids.ObjectAddress, *core.CatalogStage, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return nil, nil, nil, err

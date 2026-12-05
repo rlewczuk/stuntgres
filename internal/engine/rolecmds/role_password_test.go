@@ -240,7 +240,7 @@ func TestRoleAttributesValidityInput(t *testing.T) {
 	} {
 		scope := &core.StatementScope{Op: op}
 		scope.Input = captured
-		if _, err := rolecmds.ExecuteRoleAttributes(e, scope, roleAttributeAlter("expiry", parser.RoleOptions{Present: parser.RoleValidUntil, ValidUntil: tc.text}), 0); err != nil {
+		if _, err := rolecmds.ExecuteRoleAttributes(scope, roleAttributeAlter("expiry", parser.RoleOptions{Present: parser.RoleValidUntil, ValidUntil: tc.text}), 0); err != nil {
 			t.Fatal(tc, err)
 		}
 		got, _ := e.Roles().Lookup("expiry")

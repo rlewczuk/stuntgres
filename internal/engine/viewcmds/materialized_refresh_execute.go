@@ -23,12 +23,12 @@ import (
 //
 // Engine.mu is held on entry, and is consumed on every return.
 func RefreshMaterializedAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	caller core.AuthorizationView,
 	stmt *parser.RefreshMaterializedView,
 	count int,
 ) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: REFRESH MATERIALIZED VIEW takes no arguments")
@@ -74,7 +74,7 @@ func RefreshMaterializedAndUnlock(
 		e.Mu.Unlock()
 	} else {
 		var err error
-		rows, err = materializedRefreshRowsAndUnlock(e, scope, ref, d)
+		rows, err = materializedRefreshRowsAndUnlock(scope, ref, d)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -147,7 +147,8 @@ func RefreshMaterializedAndUnlock(
 
 // Population's effective principal and expression identity are restored before
 // any stage validation/publication. No session settings or session_user change.
-func materializedRefreshRowsAndUnlock(e *core.Engine, scope *core.StatementScope, ref ids.ObjectRef, d *catalog.Relation) ([][]sqltype.Value, error) {
+func materializedRefreshRowsAndUnlock(scope *core.StatementScope, ref ids.ObjectRef, d *catalog.Relation) ([][]sqltype.Value, error) {
+	e := scope.Engine()
 	op := scope.Op
 	population, owner := core.OperationReplayOrZero(op).MaterializedPopulation, core.OperationReplayOrZero(op).MaterializedOwner
 	identity, schema := scope.Identity, scope.Inquiry.CurrentSchemaResult

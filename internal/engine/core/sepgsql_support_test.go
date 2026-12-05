@@ -395,7 +395,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			if err := scope.Gate(statement); err != nil {
 				t.Fatal(err)
 			}
-			created, err := typecmds.ExecuteCreateRange(e, scope, statement.(*parser.CreateRange), 0)
+			created, err := typecmds.ExecuteCreateRange(scope, statement.(*parser.CreateRange), 0)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -28,7 +28,7 @@ func TestIntarrayProviderLateHelperCollision(t *testing.T) {
 	key := ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "_intbig_in", Signature: "2275"}
 	collider := before.MustProcedure(before.NameAddress(key))
 	e.Mu.Lock()
-	failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
+	failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "intarray"}})
 	e.Mu.Unlock()
 	extensionUnitDiscardFailed(t, e, failed)
 	var diagnostic *sqlstate.Error

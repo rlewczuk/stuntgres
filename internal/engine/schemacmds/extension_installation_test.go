@@ -27,7 +27,7 @@ func TestExtensionInstallationStagedAuthority(t *testing.T) {
 			}
 			before := e.CatalogRead()
 			e.Mu.Lock()
-			stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: name}})
+			stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: name}})
 			e.Mu.Unlock()
 			defer e.DiscardCatalogStage(stage)
 			if err != nil {

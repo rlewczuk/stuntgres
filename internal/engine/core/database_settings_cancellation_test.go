@@ -52,7 +52,7 @@ func TestDatabaseSettingsCancellation(t *testing.T) {
 			statement := databaseSettingsStatement(e, "waiter")
 			key := access.RoleSettingKey{Database: e.Catalog.DatabaseAddress()}
 			// The alternate spelling owns the same resource and private row.
-			_, err = rolecmds.ExecuteRoleSettings(e, databaseSettingsScope(holder, holder.Session.Transactions), &parser.AlterRoleSettings{All: true, Database: &statement.Database, Set: &parser.Set{Name: statement.Set.Name, Values: []string{"holder"}}}, 0)
+			_, err = rolecmds.ExecuteRoleSettings(databaseSettingsScope(holder, holder.Session.Transactions), &parser.AlterRoleSettings{All: true, Database: &statement.Database, Set: &parser.Set{Name: statement.Set.Name, Values: []string{"holder"}}}, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -101,7 +101,7 @@ func TestDatabaseSettingsCancellation(t *testing.T) {
 				}
 			}()
 			go func() {
-				_, err := rolecmds.ExecuteDatabaseSettings(e, databaseSettingsScope(waiter, waiter.Session.Transactions), statement, 0)
+				_, err := rolecmds.ExecuteDatabaseSettings(databaseSettingsScope(waiter, waiter.Session.Transactions), statement, 0)
 				result <- err
 			}()
 			enginetest.LockPending(t, e, 1)
@@ -197,7 +197,7 @@ func TestDatabaseSettingsCancellation(t *testing.T) {
 		statement.Set.Name.Text = "database_probe.value"
 		before, frontier := e.RoleStore.Published, e.RoleStore.NextRevision()
 		interrupt = cancel
-		_, err = rolecmds.ExecuteDatabaseSettings(e, &core.StatementScope{Op: op}, statement, 0)
+		_, err = rolecmds.ExecuteDatabaseSettings(&core.StatementScope{Op: op}, statement, 0)
 		if !errors.Is(err, context.Canceled) || e.RoleStore.Published != before || e.RoleStore.NextRevision() != frontier {
 			t.Fatal("cancellation after validation published metadata", err)
 		}
@@ -209,7 +209,7 @@ func TestDatabaseSettingsCancellation(t *testing.T) {
 		lateCtx, lateCancel := context.WithCancel(next.Context())
 		defer lateCancel()
 		next.Ctx = lateCtx
-		_, err = rolecmds.ExecuteDatabaseSettings(e, &core.StatementScope{Op: next}, statement, 0)
+		_, err = rolecmds.ExecuteDatabaseSettings(&core.StatementScope{Op: next}, statement, 0)
 		published := e.RoleStore.Published
 		lateCancel()
 		key := access.RoleSettingKey{Database: e.Catalog.DatabaseAddress()}

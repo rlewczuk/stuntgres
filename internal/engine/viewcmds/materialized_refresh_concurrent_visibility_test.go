@@ -402,7 +402,7 @@ func TestMaterializedRefreshConcurrentLateCancellation(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	_, err = viewcmds.RefreshMaterializedAndUnlock(e, scope, auth, stmt, 0)
+	_, err = viewcmds.RefreshMaterializedAndUnlock(scope, auth, stmt, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

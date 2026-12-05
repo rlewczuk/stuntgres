@@ -15,7 +15,8 @@ import (
 //
 // The class-specific target adapter uses the same role closure, grant-source,
 // ACL transformation and transactional publication authorities as other GRANTs.
-func ExecuteForeignGrant(e *core.Engine, scope *core.StatementScope, s *parser.ObjectGrant, count int) (core.Result, error) {
+func ExecuteForeignGrant(scope *core.StatementScope, s *parser.ObjectGrant, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

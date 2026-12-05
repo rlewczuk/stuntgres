@@ -15,13 +15,14 @@ import (
 )
 
 // ExecuteCreateEnum runs CREATE TYPE ... AS ENUM.
-func ExecuteCreateEnum(e *core.Engine, scope *core.StatementScope, create *parser.CreateEnum, count int) (core.Result, error) {
+func ExecuteCreateEnum(scope *core.StatementScope, create *parser.CreateEnum, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, changes, stage, err := beginTypeStageLocked(e, scope)
+	auth, changes, stage, err := beginTypeStageLocked(scope)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -41,18 +42,19 @@ func ExecuteCreateEnum(e *core.Engine, scope *core.StatementScope, create *parse
 			}
 		}
 	}
-	recordTypeStageLocked(e, scope, changes, stage)
+	recordTypeStageLocked(scope, changes, stage)
 	return core.Result{}, nil
 }
 
 // ExecuteCreateRange runs CREATE TYPE ... AS RANGE.
-func ExecuteCreateRange(e *core.Engine, scope *core.StatementScope, create *parser.CreateRange, count int) (core.Result, error) {
+func ExecuteCreateRange(scope *core.StatementScope, create *parser.CreateRange, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, changes, stage, err := beginTypeStageLocked(e, scope)
+	auth, changes, stage, err := beginTypeStageLocked(scope)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -71,13 +73,14 @@ func ExecuteCreateRange(e *core.Engine, scope *core.StatementScope, create *pars
 		}
 	}
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
-	recordTypeStageLocked(e, scope, changes, stage)
+	recordTypeStageLocked(scope, changes, stage)
 	return core.Result{Created: created}, nil
 }
 
 // ExecuteAlterEnum runs ALTER TYPE on an enum: the type is resolved and
 // locked first, then the label edit is staged under Engine.Mu.
-func ExecuteAlterEnum(e *core.Engine, scope *core.StatementScope, alter *parser.AlterEnum, count int) (core.Result, error) {
+func ExecuteAlterEnum(scope *core.StatementScope, alter *parser.AlterEnum, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -106,7 +109,7 @@ func ExecuteAlterEnum(e *core.Engine, scope *core.StatementScope, alter *parser.
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, changes, stage, err := beginTypeStageLocked(e, scope)
+	auth, changes, stage, err := beginTypeStageLocked(scope)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -158,17 +161,18 @@ func ExecuteAlterEnum(e *core.Engine, scope *core.StatementScope, alter *parser.
 	if err := e.ReownStagedTypeGenerationsLocked(stage); err != nil {
 		return core.Result{}, err
 	}
-	if err := adoptEnumGenerationsLocked(e, scope, changes, stage); err != nil {
+	if err := adoptEnumGenerationsLocked(scope, changes, stage); err != nil {
 		return core.Result{}, err
 	}
-	recordTypeStageLocked(e, scope, changes, stage)
+	recordTypeStageLocked(scope, changes, stage)
 	return core.Result{}, nil
 }
 
 // beginTypeStageLocked authorizes the statement, clones its pending catalog
 // journal and begins an authorized catalog stage. Engine.Mu is held on entry
 // and on every return; the caller discards the stage.
-func beginTypeStageLocked(e *core.Engine, scope *core.StatementScope) (core.AuthorizationView, *session.Journal, *core.CatalogStage, error) {
+func beginTypeStageLocked(scope *core.StatementScope) (core.AuthorizationView, *session.Journal, *core.CatalogStage, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return core.AuthorizationView{}, nil, nil, err
@@ -179,7 +183,8 @@ func beginTypeStageLocked(e *core.Engine, scope *core.StatementScope) (core.Auth
 
 // recordTypeStageLocked records the staged descriptors in the statement's
 // catalog journal and its event trigger commands. Engine.Mu is held.
-func recordTypeStageLocked(e *core.Engine, scope *core.StatementScope, changes *session.Journal, stage *core.CatalogStage) {
+func recordTypeStageLocked(scope *core.StatementScope, changes *session.Journal, stage *core.CatalogStage) {
+	e := scope.Engine()
 	changes.RecordCandidateDefaults(e.Catalog.State, &stage.Candidate)
 	for a, d := range stage.Descriptors() {
 		e.CatalogChangeLocked(changes, a, d)

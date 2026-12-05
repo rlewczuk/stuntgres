@@ -16,13 +16,14 @@ import (
 
 // ExecuteOwnership runs ALTER ... OWNER TO for types, domains, statistics, databases and large objects,
 // and hands the relation kinds to core.ExecuteRelationOwnership.
-func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.AlterOwner, count int) (core.Result, error) {
+func ExecuteOwnership(scope *core.StatementScope, s *parser.AlterOwner, count int) (core.Result, error) {
+	e := scope.Engine()
 	name, identity := access.OwnershipRoleOperand(s.Target)
 	if s.Kind == parser.AlterOwnerKindStatistics {
-		return executeStatisticsOwnership(e, scope, s, name, identity, count)
+		return executeStatisticsOwnership(scope, s, name, identity, count)
 	}
 	if s.Kind == parser.AlterOwnerKindDatabase || s.Kind == parser.AlterOwnerKindLargeObject || s.Kind == parser.AlterOwnerKindTablespace {
-		return executeUnqualifiedOwnership(e, scope, s, name, identity, count)
+		return executeUnqualifiedOwnership(scope, s, name, identity, count)
 	}
 	if s.Kind != parser.AlterOwnerKindType && s.Kind != parser.AlterOwnerKindDomain {
 		return core.ExecuteRelationOwnership(e, scope, s.Name, name, identity, string(s.Kind), s.IfExists, count)
@@ -66,7 +67,8 @@ func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 }
 
 // These families have no namespace or relation identity to lock.
-func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *parser.AlterOwner, name string, identity bool, count int) (core.Result, error) {
+func executeUnqualifiedOwnership(scope *core.StatementScope, s *parser.AlterOwner, name string, identity bool, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

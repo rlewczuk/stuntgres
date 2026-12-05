@@ -15,10 +15,11 @@ import (
 
 // ExecuteRule runs ALTER RULE and DROP RULE: view.BeginRule decides the change
 // under Engine.Mu and publishRelationChangeAndUnlock stages and publishes it.
-func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteRule(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	host := newViewHost(e, scope.Op, nil)
-	auth, definition, err := beginRuleLocked(e, scope, host, stmt, count)
+	auth, definition, err := beginRuleLocked(scope, host, stmt, count)
 	var change view.RelationChange
 	if err == nil {
 		change, err = definition.Finish(host, auth)
@@ -27,16 +28,17 @@ func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Stateme
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(scope, auth, change)
 }
 
 // beginRuleLocked checks the argument count, authorizes the statement and
 // resolves the rule's relation. Engine.Mu is held on entry and on every return.
-func beginRuleLocked(e *core.Engine, scope *core.StatementScope, host ViewHost, stmt parser.Statement, count int) (
+func beginRuleLocked(scope *core.StatementScope, host ViewHost, stmt parser.Statement, count int) (
 	core.AuthorizationView,
 	*view.RulePlan,
 	error,
 ) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.AuthorizationView{}, nil, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -52,11 +54,12 @@ func beginRuleLocked(e *core.Engine, scope *core.StatementScope, host ViewHost, 
 // locked definition phases with unlocked lock admission. The partial definition
 // and lexical manifests are statement-local; neither held handles nor the Host
 // cache authority or wait under core.Engine.mu.
-func ExecuteCreateRule(e *core.Engine, scope *core.StatementScope, creation *parser.CreateRule, count int) (core.Result, error) {
+func ExecuteCreateRule(scope *core.StatementScope, creation *parser.CreateRule, count int) (core.Result, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	host := newViewHost(e, scope.Op, nil)
-	auth, definition, err := beginRuleLocked(e, scope, host, creation, count)
+	auth, definition, err := beginRuleLocked(scope, host, creation, count)
 	if err != nil {
 		return fail(err)
 	}
@@ -280,7 +283,7 @@ func ExecuteCreateRule(e *core.Engine, scope *core.StatementScope, creation *par
 			change.Sources = append(change.Sources, source.Relation)
 		}
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(scope, auth, change)
 }
 
 // publishRelationChangeAndUnlock finishes a planned RULE, POLICY or TRIGGER change.
@@ -288,9 +291,10 @@ func ExecuteCreateRule(e *core.Engine, scope *core.StatementScope, creation *par
 // fenced NOTICE; otherwise the change is staged with its query sources and,
 // after the unlock, replaced, validated and published against the epoch of
 // the relation reference.
-func publishRelationChangeAndUnlock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, change view.RelationChange) (core.Result, error) {
+func publishRelationChangeAndUnlock(scope *core.StatementScope, auth core.AuthorizationView, change view.RelationChange) (core.Result, error) {
+	e := scope.Engine()
 	if change.Skip != "" {
-		return finishPolicyNoticeAndUnlock(e, scope, change.Skip)
+		return finishPolicyNoticeAndUnlock(scope, change.Skip)
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.TriggerReplacement = change.Replacement

@@ -12,7 +12,8 @@ import (
 
 // Capture under Mu, wait without Mu, then recheck live authority against the
 // original generation/name/namespace and recipient. Never adopt a successor.
-func executeStatisticsOwnership(e *core.Engine, scope *core.StatementScope, s *parser.AlterOwner, name string, identity bool, count int) (core.Result, error) {
+func executeStatisticsOwnership(scope *core.StatementScope, s *parser.AlterOwner, name string, identity bool, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

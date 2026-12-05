@@ -23,7 +23,7 @@ import (
 func lqueryProviderStage(t *testing.T, e *core.Engine, op *session.Operation) *core.CatalogStage {
 	t.Helper()
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "ltree"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "ltree"}})
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {
@@ -337,7 +337,7 @@ func TestLqueryProviderPublication(t *testing.T) {
 	// A genuinely staged second installation fails its occupied type check and
 	// never publishes a prefix over the already installed descriptors.
 	e.Mu.Lock()
-	failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "ltree"}})
+	failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "ltree"}})
 	e.Mu.Unlock()
 	extensionUnitDiscardFailed(t, e, failed)
 	if err == nil || e.CatalogRead().State() != before.State() || e.CatalogRead().MustType(base.Address()) != base {

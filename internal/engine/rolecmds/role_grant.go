@@ -17,7 +17,8 @@ import (
 //
 // Object grants own only their statement candidate. Finish decides whether to
 // retain it privately or publish it with the transaction's other effects.
-func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *parser.ObjectGrant, count int) (outcome core.Result, failure error) {
+func ExecuteObjectGrant(scope *core.StatementScope, statement *parser.ObjectGrant, count int) (outcome core.Result, failure error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -77,7 +78,7 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 			return core.Result{}, catalog.Conflict{}
 		}
 	}
-	result, err := stageObjectGrantRelock(e, scope, fresh, statement, request, publishedRoles)
+	result, err := stageObjectGrantRelock(scope, fresh, statement, request, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
 		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
@@ -86,13 +87,13 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 }
 
 func stageObjectGrantRelock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	statement *parser.ObjectGrant,
 	request role.GrantRequest,
 	publishedRoles *access.RoleRecord,
 ) (core.Result, error) {
+	e := scope.Engine()
 	plan, warnings, err := role.ObjectGrantPlan(scope.Op.Context(), auth.View, statement, request, e.Catalog.RevisionLocked)
 	for _, warning := range warnings {
 		scope.Op.EmitNotice(session.LevelWarning, warning)

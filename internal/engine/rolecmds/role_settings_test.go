@@ -25,7 +25,7 @@ func TestRoleSettingsExecutorAtomicity(t *testing.T) {
 	key := access.RoleSettingKey{Role: boot.Ref}
 	execute := func(s *parser.AlterRoleSettings) error {
 		t.Helper()
-		_, err := rolecmds.ExecuteRoleSettings(e, &core.StatementScope{Op: op}, s, 0)
+		_, err := rolecmds.ExecuteRoleSettings(&core.StatementScope{Op: op}, s, 0)
 		return err
 	}
 	issuer := op.EffectiveSettings()
@@ -140,7 +140,7 @@ func TestRoleSettingsTargetCurrentAuthority(t *testing.T) {
 	admitted := e.RoleStore.Published
 	roleAttributeApply(t, e, op, roleAttributeAlter("settings_actor", parser.RoleOptions{Present: parser.RoleCreateRole, CreateRole: false}))
 	before := e.RoleStore.Published
-	_, err = rolecmds.ExecuteRoleSettings(e, &core.StatementScope{Op: actorOp}, held, 0)
+	_, err = rolecmds.ExecuteRoleSettings(&core.StatementScope{Op: actorOp}, held, 0)
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "42501" {
 		t.Fatalf("held authority was reused: %v", err)
 	}

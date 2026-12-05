@@ -23,7 +23,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.CreateTrigger, *parser.AlterTrigger, *parser.DropTrigger:
-		return dispatched(viewcmds.ExecuteTrigger(e, scope, stmt, count))
+		return dispatched(viewcmds.ExecuteTrigger(scope, stmt, count))
 	case *parser.CreateFunction,
 		*parser.CreateAggregate,
 		*parser.Subscription,
@@ -82,23 +82,23 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		*parser.CreateOperatorClass,
 		*parser.AlterOperatorClass,
 		*parser.DropOperatorClass:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
+		result, err := schemacmds.ExecuteSchema(scope, stmt, count, scope.Input)
 		return completed(scope, result, err)
 	case *parser.ForeignDDL:
-		result, err := schemacmds.ExecuteForeignDDL(e, scope, s, count)
+		result, err := schemacmds.ExecuteForeignDDL(scope, s, count)
 		return completed(scope, result, err)
 	case *parser.CreateDatabaseStmt:
-		return dispatched(rolecmds.ExecuteCreateDatabase(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteCreateDatabase(scope, s, count))
 	case *parser.DropDatabaseStmt:
-		return dispatched(rolecmds.ExecuteDropDatabase(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteDropDatabase(scope, s, count))
 	case *parser.AlterDatabaseStmt:
-		return dispatched(rolecmds.ExecuteAlterDatabase(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteAlterDatabase(scope, s, count))
 	case *parser.CreateTablespace:
 		return dispatched(schemacmds.ExecuteCreateTablespace(e, op, s, count))
 	case *parser.AlterTablespaceRename:
-		return dispatched(schemacmds.ExecuteRenameTablespace(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteRenameTablespace(scope, s, count))
 	case *parser.DropTablespace:
-		return dispatched(schemacmds.ExecuteDropTablespace(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteDropTablespace(scope, s, count))
 	case *parser.Load:
 		return dispatched(schemacmds.ExecuteLoad(e, op, s, count))
 	case *parser.SecurityLabel:
@@ -112,29 +112,29 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	case *parser.Analyze:
 		return dispatched(tablecmds.ExecuteAnalyze(scope, s, count))
 	case *parser.CreateExtension:
-		return dispatched(schemacmds.ExecuteExtension(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteExtension(scope, s, count))
 	case *parser.DropExtension:
-		return dispatched(schemacmds.ExecuteDropExtension(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteDropExtension(scope, s, count))
 	case *parser.AlterExtensionUpdate:
-		return dispatched(schemacmds.ExecuteExtensionUpdate(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteExtensionUpdate(scope, s, count))
 	case *parser.AlterExtension:
-		return dispatched(schemacmds.ExecuteExtensionAlter(e, scope, s, count))
+		return dispatched(schemacmds.ExecuteExtensionAlter(scope, s, count))
 	case *parser.CreateRule:
-		return dispatched(viewcmds.ExecuteCreateRule(e, scope, s, count))
+		return dispatched(viewcmds.ExecuteCreateRule(scope, s, count))
 	case *parser.AlterRule, *parser.DropRule:
-		return dispatched(viewcmds.ExecuteRule(e, scope, stmt, count))
+		return dispatched(viewcmds.ExecuteRule(scope, stmt, count))
 	case *parser.CreatePolicy, *parser.AlterPolicy, *parser.DropPolicy:
-		return dispatched(viewcmds.ExecutePolicy(e, scope, stmt, count))
+		return dispatched(viewcmds.ExecutePolicy(scope, stmt, count))
 	case *parser.CreateIndex:
 		return dispatched(indexcmds.ExecuteCreateIndex(scope, s, count))
 	case *parser.DropIndex, *parser.AlterIndex, *parser.Reindex:
 		return dispatched(indexcmds.ExecuteIndexMaintenance(scope, stmt, count))
 	case *parser.CreateView:
-		return dispatched(viewcmds.ExecuteCreateView(e, scope, s, count))
+		return dispatched(viewcmds.ExecuteCreateView(scope, s, count))
 	case *parser.AlterOwner:
-		return dispatched(rolecmds.ExecuteOwnership(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteOwnership(scope, s, count))
 	case *parser.ReassignOwned, *parser.DropOwned:
-		return dispatched(rolecmds.ExecuteOwned(e, scope, stmt, count))
+		return dispatched(rolecmds.ExecuteOwned(scope, stmt, count))
 	case *parser.AlterView:
 		if s.Action == parser.AlterViewActionOwner {
 			kind := "view"
@@ -143,56 +143,56 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 			}
 			return dispatched(core.ExecuteRelationOwnership(e, scope, s.Name, s.Target.Text, s.OwnerIdentity, kind, s.IfExists, count))
 		}
-		return dispatched(viewcmds.ExecuteAlterView(e, scope, s, count))
+		return dispatched(viewcmds.ExecuteAlterView(scope, s, count))
 	case *parser.DropView:
-		return dispatched(viewcmds.ExecuteDropView(e, scope, s, count))
+		return dispatched(viewcmds.ExecuteDropView(scope, s, count))
 	case *parser.CreateSequence, *parser.AlterSequence, *parser.DropSequence:
 		return dispatched(tablecmds.ExecuteSequenceDDL(scope, stmt, count))
 	case *parser.CreateRange:
-		return dispatched(typecmds.ExecuteCreateRange(e, scope, s, count))
+		return dispatched(typecmds.ExecuteCreateRange(scope, s, count))
 	case *parser.CreateEnum:
-		return dispatched(typecmds.ExecuteCreateEnum(e, scope, s, count))
+		return dispatched(typecmds.ExecuteCreateEnum(scope, s, count))
 	case *parser.AlterEnum:
-		return dispatched(typecmds.ExecuteAlterEnum(e, scope, s, count))
+		return dispatched(typecmds.ExecuteAlterEnum(scope, s, count))
 	case *parser.AlterDomain:
 		var result core.Result
 		var err error
 		if s.Action == parser.DomainRename || s.Action == parser.DomainSetSchema {
-			result, err = schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
+			result, err = schemacmds.ExecuteSchema(scope, stmt, count, scope.Input)
 		} else {
-			result, err = typecmds.ExecuteAlterDomain(e, scope, s, count)
+			result, err = typecmds.ExecuteAlterDomain(scope, s, count)
 		}
 		return completed(scope, result, err)
 	case *parser.AlterComposite:
-		return dispatched(typecmds.ExecuteAlterComposite(e, scope, op, s, count))
+		return dispatched(typecmds.ExecuteAlterComposite(scope, s, count))
 	case *parser.Comment:
 		if s.Kind == parser.CommentSequence {
 			return dispatched(tablecmds.ExecuteSequenceComment(scope, s, count))
 		}
-		result, err := schemacmds.ExecuteComment(e, scope, s, count)
+		result, err := schemacmds.ExecuteComment(scope, s, count)
 		return completed(scope, result, err)
 	case *parser.RenameRole:
-		result, err := rolecmds.ExecuteRoleRename(e, scope, s, count)
+		result, err := rolecmds.ExecuteRoleRename(scope, s, count)
 		return completed(scope, result, err)
 	case *parser.AlterRoleSettings:
-		result, err := rolecmds.ExecuteRoleSettings(e, scope, s, count)
+		result, err := rolecmds.ExecuteRoleSettings(scope, s, count)
 		return completed(scope, result, err)
 	case *parser.AlterDatabaseSettings:
-		result, err := rolecmds.ExecuteDatabaseSettings(e, scope, s, count)
+		result, err := rolecmds.ExecuteDatabaseSettings(scope, s, count)
 		return completed(scope, result, err)
 	case *parser.CreateRole, *parser.AlterRole:
-		result, err := rolecmds.ExecuteRoleAttributes(e, scope, stmt, count)
+		result, err := rolecmds.ExecuteRoleAttributes(scope, stmt, count)
 		return completed(scope, result, err)
 	case *parser.ObjectGrant:
 		if session.ForeignGrantKind(s.Kind) {
-			return dispatched(schemacmds.ExecuteForeignGrant(e, scope, s, count))
+			return dispatched(schemacmds.ExecuteForeignGrant(scope, s, count))
 		}
 		if s.Kind == parser.ObjectGrantKindDatabase {
-			return dispatched(rolecmds.ExecuteDatabaseGrant(e, scope, s, count))
+			return dispatched(rolecmds.ExecuteDatabaseGrant(scope, s, count))
 		}
-		return dispatched(rolecmds.ExecuteObjectGrant(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteObjectGrant(scope, s, count))
 	case *parser.AlterDefaultPrivileges:
-		return dispatched(rolecmds.ExecuteDefaultPrivileges(e, scope, s, count))
+		return dispatched(rolecmds.ExecuteDefaultPrivileges(scope, s, count))
 	case *parser.DropRole:
 		if count == 0 {
 			names, err := rolecmds.AcquireRoleRetirementLocks(scope, s)
@@ -219,18 +219,17 @@ func (familyStatements) ExecuteLocked(
 	stmt parser.Statement,
 	count int,
 ) (core.Result, bool, error) {
-	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.AlterTable:
-		return dispatched(schemacmds.AlterTableColumnOptionsAndUnlock(e, scope, auth, s, count))
+		return dispatched(schemacmds.AlterTableColumnOptionsAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableDefault:
 		return dispatched(tablecmds.AlterDefaultAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableAllInTablespace:
-		return dispatched(schemacmds.AlterAllTablespaceAndUnlock(e, scope, auth, s, count))
+		return dispatched(schemacmds.AlterAllTablespaceAndUnlock(scope, auth, s, count))
 	case *parser.RefreshMaterializedView:
-		return dispatched(viewcmds.RefreshMaterializedAndUnlock(e, scope, auth, s, count))
+		return dispatched(viewcmds.RefreshMaterializedAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableOf:
-		return dispatched(typecmds.AlterTableOfAndUnlock(e, scope, op, auth, s, count))
+		return dispatched(typecmds.AlterTableOfAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableAttachPartition:
 		return dispatched(partitioncmds.AttachPartitionAndUnlock(scope, auth, s, count))
 	case *parser.AlterTableDetachPartition:

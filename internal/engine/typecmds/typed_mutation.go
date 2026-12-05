@@ -35,14 +35,14 @@ type TypedRelationMutation struct {
 // their checks and indexes rebound, then additions; a changed descriptor gets
 // the next revision.
 func TypedMutation(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	old *catalog.Relation,
 	actions []typedef.TypedColumnAction,
 ) (TypedRelationMutation, error) {
+	e := scope.Engine()
+	op := scope.Op
 	mutation := TypedRelationMutation{Old: old, Next: old}
 	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), old.Address())
 	raw := make([]parser.AlterTableAction, len(actions))
@@ -151,12 +151,12 @@ func TypedMutation(
 // Rebuild the checked metadata graph for every typed target before any heap
 // callback or copy. Root production remains in the fresh physical stage.
 func finishTypedMetadata(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	mutation *TypedRelationMutation,
 ) error {
+	e := scope.Engine()
 	old, next := mutation.Old, mutation.Next
 	e.Mu.Lock()
 	h := tablecmds.NewTableHost(e, scope.Op, stage)
@@ -181,7 +181,8 @@ func finishTypedMetadata(
 	return nil
 }
 
-func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, mutation TypedRelationMutation) error {
+func stageTypedRows(scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, mutation TypedRelationMutation) error {
+	e := scope.Engine()
 	old, next := mutation.Old, mutation.Next
 	if old.RelationKind != catalog.TableRelation {
 		return nil

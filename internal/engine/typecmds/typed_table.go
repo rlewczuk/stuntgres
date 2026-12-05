@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
@@ -14,14 +13,13 @@ import (
 
 // AlterTableOfAndUnlock runs ALTER TABLE ... OF and NOT OF.
 func AlterTableOfAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.AlterTableOf,
 	count int,
 ) (core.Result, error) {
-	next, stage, err := stageAlterTableOfLocked(e, scope, op, auth, s, count)
+	e := scope.Engine()
+	next, stage, err := stageAlterTableOfLocked(scope, auth, s, count)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -58,13 +56,13 @@ func AlterTableOfAndUnlock(
 // stageAlterTableOfLocked is the lock window of AlterTableOfAndUnlock.
 // Engine.Mu is held on entry and on every return.
 func stageAlterTableOfLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	auth core.AuthorizationView,
 	s *parser.AlterTableOf,
 	count int,
 ) (*catalog.Relation, *core.CatalogStage, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		return nil, nil, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

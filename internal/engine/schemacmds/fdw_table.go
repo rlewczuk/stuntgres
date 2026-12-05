@@ -14,7 +14,6 @@ import (
 // failure cannot publish the ordinary prefix. Called with Engine.Mu held;
 // every path releases it through AlterTableAndUnlock before foreign callbacks.
 func AlterTableColumnOptionsAndUnlock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	s *parser.AlterTable,
@@ -50,7 +49,7 @@ func AlterTableColumnOptionsAndUnlock(
 	if len(options) == 0 {
 		return result, nil
 	}
-	result, err = executeForeignTableAlter(e, scope, &parser.ForeignDDL{
+	result, err = executeForeignTableAlter(scope, &parser.ForeignDDL{
 		Action: "alter", Kind: "table", Name: s.Name, IfExists: s.IfExists,
 		TableActions: options, Pos: s.Pos,
 	})
@@ -60,7 +59,8 @@ func AlterTableColumnOptionsAndUnlock(
 	return result, err
 }
 
-func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
+func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
@@ -142,7 +142,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		}
 		tail := *s
 		tail.TableActions = remaining
-		return executeForeignTableAlter(e, scope, &tail)
+		return executeForeignTableAlter(scope, &tail)
 	}
 	for i, action := range s.TableActions {
 		if action.Default == nil {
@@ -158,7 +158,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		tail.TableActions = make([]parser.ForeignTableAction, 0, len(s.TableActions)-1)
 		tail.TableActions = append(tail.TableActions, s.TableActions[:i]...)
 		tail.TableActions = append(tail.TableActions, s.TableActions[i+1:]...)
-		return executeForeignTableAlter(e, scope, &tail)
+		return executeForeignTableAlter(scope, &tail)
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	h.CatalogStage = stage

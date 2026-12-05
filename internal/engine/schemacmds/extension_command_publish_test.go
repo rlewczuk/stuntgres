@@ -75,7 +75,7 @@ func TestExtensionCommandPublication(t *testing.T) {
 				}
 				command := &core.EventCommand{Tag: "ALTER EXTENSION", CollectDDL: true}
 				scope.EventCommand = command
-				_, executeErr := schemacmds.ExecuteExtensionAlter(e, scope, stmt, 0)
+				_, executeErr := schemacmds.ExecuteExtensionAlter(scope, stmt, 0)
 				if executeErr == nil {
 					scope.CompleteUtility()
 				}

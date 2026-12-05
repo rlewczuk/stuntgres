@@ -24,7 +24,7 @@ func TestDatabaseSettingsExecutor(t *testing.T) {
 	key := access.RoleSettingKey{Database: e.Catalog.DatabaseAddress()}
 	s := &parser.AlterDatabaseSettings{Database: parser.Identifier{Text: db.Name()}, Set: &parser.Set{Name: parser.Identifier{Text: "application_name"}, Values: []string{"first"}}}
 	execute := func() error {
-		_, err := rolecmds.ExecuteDatabaseSettings(e, &core.StatementScope{Op: op}, s, 0)
+		_, err := rolecmds.ExecuteDatabaseSettings(&core.StatementScope{Op: op}, s, 0)
 		return err
 	}
 	preflight := e.RoleStore.Published
@@ -32,7 +32,7 @@ func TestDatabaseSettingsExecutor(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(description, core.Description{}) || e.RoleStore.Published != preflight || len(op.Notices) != 0 {
 		t.Fatal("Describe resolved authority/value or published effects", description, err)
 	}
-	if _, err := rolecmds.ExecuteDatabaseSettings(e, &core.StatementScope{Op: op}, s, 1); err == nil || e.RoleStore.Published != preflight {
+	if _, err := rolecmds.ExecuteDatabaseSettings(&core.StatementScope{Op: op}, s, 1); err == nil || e.RoleStore.Published != preflight {
 		t.Fatal("argument count accepted or published", err)
 	}
 	issuer := op.EffectiveSettings()
@@ -53,7 +53,7 @@ func TestDatabaseSettingsExecutor(t *testing.T) {
 		t.Fatal("database-only immutable publication", row)
 	}
 	// The older SQL spelling must replace precisely the same owned row.
-	_, err = rolecmds.ExecuteRoleSettings(e, &core.StatementScope{Op: op}, &parser.AlterRoleSettings{All: true, Database: &s.Database, Set: &parser.Set{Name: s.Set.Name, Values: []string{"second"}}}, 0)
+	_, err = rolecmds.ExecuteRoleSettings(&core.StatementScope{Op: op}, &parser.AlterRoleSettings{All: true, Database: &s.Database, Set: &parser.Set{Name: s.Set.Name, Values: []string{"second"}}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

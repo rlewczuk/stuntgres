@@ -81,7 +81,7 @@ func TestEarthProviderConflicts(t *testing.T) {
 	defer done()
 	before := e.Catalog.State
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "earthdistance"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "earthdistance"}})
 	e.Mu.Unlock()
 	extensionUnitDiscardFailed(t, e, stage)
 	var diagnostic *sqlstate.Error

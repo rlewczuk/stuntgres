@@ -227,7 +227,7 @@ func TestPGInitPrivsProviderDefaultPublication(t *testing.T) {
 				enginetest.Run(t, e, "ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO ip_default_reader")
 			}
 			e.Mu.Lock()
-			stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "amcheck"}})
+			stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "amcheck"}})
 			e.Mu.Unlock()
 			defer e.DiscardCatalogStage(stage)
 			if err != nil {
@@ -305,7 +305,7 @@ func pgInitPrivsProviderDefaultExplicitEmpty(t *testing.T) {
 		t.Fatal("empty global policy did not normalize to raw NULL", creation)
 	}
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "amcheck"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "amcheck"}})
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {

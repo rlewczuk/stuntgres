@@ -42,7 +42,7 @@ func TestExtensionCommandNoopPredecessor(t *testing.T) {
 	}
 	command := &core.EventCommand{Tag: "ALTER EXTENSION", CollectDDL: true}
 	scope.EventCommand = command
-	if _, err := schemacmds.ExecuteExtensionAlter(e, scope, stmt, 0); err != nil {
+	if _, err := schemacmds.ExecuteExtensionAlter(scope, stmt, 0); err != nil {
 		t.Fatal(err)
 	}
 	scope.CompleteUtility()

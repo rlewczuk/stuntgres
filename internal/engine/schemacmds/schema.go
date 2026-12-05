@@ -31,13 +31,13 @@ import (
 // admits the definition mutation and retirement with it released, and
 // publishes one catalog stage.
 func ExecuteSchema(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	stmt parser.Statement,
 	count int,
 	input sqltype.InputEnvironment,
 ) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -52,7 +52,7 @@ func ExecuteSchema(
 		}
 	}
 	noticeMark := len(op.Notices)
-	stage, err := stageSchemaStatement(e, scope, op, stmt, input, noticeMark)
+	stage, err := stageSchemaStatement(scope, stmt, input, noticeMark)
 	if err != nil || stage == nil {
 		return core.Result{}, err
 	}
@@ -73,7 +73,7 @@ func ExecuteSchema(
 		}
 	}
 	if kind.identity {
-		if err := admitTypeIdentity(e, scope, op, stage, stmt); err != nil {
+		if err := admitTypeIdentity(scope, stage, stmt); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -164,13 +164,13 @@ func ExecuteSchema(
 // between its two locked phases. A nil stage without error means there is
 // nothing to publish.
 func stageSchemaStatement(
-	e *core.Engine,
 	scope *core.StatementScope,
-	op *session.Operation,
 	stmt parser.Statement,
 	input sqltype.InputEnvironment,
 	noticeMark int,
 ) (*core.CatalogStage, error) {
+	e := scope.Engine()
+	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.CreateDictionary, *parser.AlterDictionary:
 		return StageDictionaryDetached(e, op, stmt)
@@ -239,7 +239,9 @@ func createdSchemaObject(e *core.Engine, stage *core.CatalogStage, stmt parser.S
 // current authority that both are unchanged and that the actor owns the type.
 // The identity stager records its exact source before companion displacement.
 // Identity authority has no scalar heap resource.
-func admitTypeIdentity(e *core.Engine, scope *core.StatementScope, op *session.Operation, stage *core.CatalogStage, stmt parser.Statement) error {
+func admitTypeIdentity(scope *core.StatementScope, stage *core.CatalogStage, stmt parser.Statement) error {
+	e := scope.Engine()
+	op := scope.Op
 	source := stage.DomainBases[0]
 	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), source.Address())
 	if err := scope.AcquireSequence(ref, lock.TypeExclusive, true); err != nil {

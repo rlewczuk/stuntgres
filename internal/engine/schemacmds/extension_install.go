@@ -14,7 +14,8 @@ import (
 // ExecuteExtension runs CREATE EXTENSION: it stages the bundled provider
 // under Engine.Mu and publishes the stage after its provider validation,
 // which runs with the mutex released.
-func ExecuteExtension(e *core.Engine, scope *core.StatementScope, s *parser.CreateExtension, count int) (core.Result, error) {
+func ExecuteExtension(scope *core.StatementScope, s *parser.CreateExtension, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -23,7 +24,7 @@ func ExecuteExtension(e *core.Engine, scope *core.StatementScope, s *parser.Crea
 		scope.Owner.Mu.Lock()
 	}
 	e.Mu.Lock()
-	stage, err := stageExtensionLocked(e, scope, s)
+	stage, err := stageExtensionLocked(scope, s)
 	e.Mu.Unlock()
 	if initializingPgcrypto {
 		scope.Owner.Mu.Unlock()
@@ -37,12 +38,13 @@ func ExecuteExtension(e *core.Engine, scope *core.StatementScope, s *parser.Crea
 	if stage == nil {
 		return core.Result{}, nil
 	}
-	return publishExtensionStage(e, scope, stage)
+	return publishExtensionStage(scope, stage)
 }
 
 // Extension commands publish through the same validated statement-owned changes.
 // Provider callbacks run in ValidateCatalogStage outside the engine mutex.
-func publishExtensionStage(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage) (core.Result, error) {
+func publishExtensionStage(scope *core.StatementScope, stage *core.CatalogStage) (core.Result, error) {
+	e := scope.Engine()
 	defer e.DiscardCatalogStage(stage)
 	// The native unaccent script creates its dictionary before installation
 	// validation. Run the real initializer against only that new, sealed member.
@@ -61,7 +63,7 @@ func publishExtensionStage(e *core.Engine, scope *core.StatementScope, stage *co
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	changes, err := prepareExtensionStageChangesLocked(e, scope, stage)
+	changes, err := prepareExtensionStageChangesLocked(scope, stage)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -90,7 +92,8 @@ func captureExtensionDictionaryLocked(e *core.Engine, stage *core.CatalogStage) 
 // Extension-specific observations supplement the ordinary validated catalog
 // overlay. Physical index preparation and final publication remain owned by
 // StageCatalogOverlay, outside this observation lock.
-func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage) (*session.Journal, error) {
+func prepareExtensionStageChangesLocked(scope *core.StatementScope, stage *core.CatalogStage) (*session.Journal, error) {
+	e := scope.Engine()
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
@@ -187,7 +190,8 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 // stageExtensionLocked stages CREATE EXTENSION under Engine.Mu. Any nonnil
 // stage is transferred to the caller even on error: publish it on success or
 // discard it after unlocking on failure. Pre-stage failures may return nil.
-func stageExtensionLocked(e *core.Engine, scope *core.StatementScope, s *parser.CreateExtension) (*core.CatalogStage, error) {
+func stageExtensionLocked(scope *core.StatementScope, s *parser.CreateExtension) (*core.CatalogStage, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return nil, err

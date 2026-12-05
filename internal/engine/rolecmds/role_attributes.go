@@ -42,7 +42,8 @@ func validateRoleAttributesLocked(e *core.Engine, op *session.Operation, stmt pa
 // ExecuteRoleAttributes runs CREATE ROLE and ALTER ROLE. The password and
 // VALID UNTIL inputs are prepared with no lifecycle lock held; the
 // attributes are then revalidated and installed under Engine.Mu.
-func ExecuteRoleAttributes(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteRoleAttributes(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

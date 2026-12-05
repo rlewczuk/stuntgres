@@ -79,7 +79,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			stage, err := schemacmds.StageExtensionLocked(e, scope, creation)
+			stage, err := schemacmds.StageExtensionLocked(scope, creation)
 			e.Mu.Unlock()
 			defer e.DiscardCatalogStage(stage)
 			if err != nil {
@@ -108,7 +108,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 			unblock := func() { release.Do(func() { close(gate.release) }) }
 			finished := make(chan error, 1)
 			go func() {
-				_, failure := schemacmds.PublishExtensionStage(e, scope, stage)
+				_, failure := schemacmds.PublishExtensionStage(scope, stage)
 				finished <- scope.Finish(failure)
 			}()
 			joined := false
@@ -249,7 +249,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		stage, err := schemacmds.StageExtensionLocked(e, scope, creation)
+		stage, err := schemacmds.StageExtensionLocked(scope, creation)
 		e.Mu.Unlock()
 		defer e.DiscardCatalogStage(stage)
 		if err != nil {
@@ -265,7 +265,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 		// assertions compare its logical identity, not descriptor clone pointers.
 		cubeAddress := stage.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "cube"})
 		incumbent := *e.StageRead(stage).MustExtension(cubeAddress)
-		_, err = schemacmds.PublishExtensionStage(e, scope, stage)
+		_, err = schemacmds.PublishExtensionStage(scope, stage)
 		if err = scope.Finish(err); err != nil {
 			t.Fatal(err)
 		}
@@ -282,7 +282,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		dependent, err := schemacmds.StageExtensionLocked(e, dependentScope, creation)
+		dependent, err := schemacmds.StageExtensionLocked(dependentScope, creation)
 		e.Mu.Unlock()
 		defer e.DiscardCatalogStage(dependent)
 		if err != nil {
@@ -302,7 +302,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 			dependentScope.Finish(err)
 			t.Fatal("reused private prerequisite lost genuine declaration authority", err)
 		}
-		_, err = schemacmds.PublishExtensionStage(e, dependentScope, dependent)
+		_, err = schemacmds.PublishExtensionStage(dependentScope, dependent)
 		if err == nil {
 			original, observed := dependentScope.Catalog.Originals[cubeAddress]
 			if !observed || original != nil {
@@ -351,7 +351,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := e.Catalog.State
-			_, err = schemacmds.ExecuteExtension(e, scope, creation, 0)
+			_, err = schemacmds.ExecuteExtension(scope, creation, 0)
 			scope.Finish(err)
 			want := sentinel
 			if cancelStage {

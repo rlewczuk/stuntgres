@@ -13,7 +13,8 @@ import (
 // acquired before Engine.mu: the statement admission, and for a rename the
 // partition descendants in AccessExclusive. view.PlanTrigger decides the change
 // under Engine.mu, and publishRelationChangeAndUnlock stages and publishes it.
-func ExecuteTrigger(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+func ExecuteTrigger(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -23,17 +24,18 @@ func ExecuteTrigger(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 		}
 	}
 	e.Mu.Lock()
-	auth, change, err := planTriggerLocked(e, scope, stmt)
+	auth, change, err := planTriggerLocked(scope, stmt)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(scope, auth, change)
 }
 
 // planTriggerLocked is the lock window of ExecuteTrigger.
 // Engine.Mu is held on entry and on every return.
-func planTriggerLocked(e *core.Engine, scope *core.StatementScope, stmt parser.Statement) (core.AuthorizationView, view.RelationChange, error) {
+func planTriggerLocked(scope *core.StatementScope, stmt parser.Statement) (core.AuthorizationView, view.RelationChange, error) {
+	e := scope.Engine()
 	auth, err := e.StatementAuthorizationLocked(scope.Op, stmt)
 	if err != nil {
 		return core.AuthorizationView{}, view.RelationChange{}, err

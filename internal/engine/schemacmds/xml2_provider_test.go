@@ -25,7 +25,7 @@ func xml2UnitInstalled(t *testing.T) (*core.Engine, *catalog.Extension) {
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	t.Cleanup(done)
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "xml2"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "xml2"}})
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {

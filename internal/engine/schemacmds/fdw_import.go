@@ -16,12 +16,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
+func executeForeignImport(scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
+	e := scope.Engine()
 	if err := core.CheckRestoreEffect(scope.Op); err != nil {
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	stage, plan, err := planForeignImportLocked(e, scope, s)
+	stage, plan, err := planForeignImportLocked(scope, s)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -69,7 +70,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 		if err != nil {
 			return core.Result{}, fdw.ImportError(err, definition.Name)
 		}
-		if err := executeImportedDefinition(e, scope, table, stage.Base.Epoch()); err != nil {
+		if err := executeImportedDefinition(scope, table, stage.Base.Epoch()); err != nil {
 			return core.Result{}, fdw.ImportError(err, definition.Name)
 		}
 	}
@@ -77,7 +78,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 		standard, _ := scope.Op.Setting("standard_conforming_strings")
 		options := parser.Options{Context: scope.Op.Context(), StandardConformingStrings: standard == "on", Notice: scope.Op.ParseNotice}
 		for _, command := range commands {
-			if err := executePostgresImportedCommand(e, scope, s, options, command, plan.Server.Name(), stage.Base.Epoch()); err != nil {
+			if err := executePostgresImportedCommand(scope, s, options, command, plan.Server.Name(), stage.Base.Epoch()); err != nil {
 				return core.Result{}, err
 			}
 		}
@@ -91,7 +92,8 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 
 // planForeignImportLocked is the lock window of executeForeignImport.
 // Engine.Mu is held on entry and on every return.
-func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (*core.CatalogStage, fdw.ImportPlan, error) {
+func planForeignImportLocked(scope *core.StatementScope, s *parser.ForeignDDL) (*core.CatalogStage, fdw.ImportPlan, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return nil, fdw.ImportPlan{}, err
@@ -101,7 +103,13 @@ func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *pars
 	return stage, plan, err
 }
 
-func executePostgresImportedCommand(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL, options parser.Options, command, server string, epoch ids.CatalogEpoch) error {
+func executePostgresImportedCommand(
+	scope *core.StatementScope,
+	s *parser.ForeignDDL,
+	options parser.Options,
+	command, server string,
+	epoch ids.CatalogEpoch,
+) error {
 	statements, err := parser.ParseWithOptions(command, options)
 	if err != nil {
 		return postgresImportError(err, command, "")
@@ -123,7 +131,7 @@ func executePostgresImportedCommand(e *core.Engine, scope *core.StatementScope, 
 	namespace := parser.Identifier{Text: s.LocalSchema.Text, Pos: name.Pos}
 	table.Name = parser.ObjectName{Parts: []parser.Identifier{namespace, name}}
 	table.Table.Name = table.Name
-	err = executeImportedDefinition(e, scope, table, epoch)
+	err = executeImportedDefinition(scope, table, epoch)
 	return postgresImportError(err, command, name.Text)
 }
 
@@ -143,15 +151,16 @@ func postgresImportError(err error, command, table string) error {
 // Each definition consumes a fresh stage over the newest private predecessor.
 // The initial IMPORT stage separately retains discovery dependencies, including
 // when the provider returns no selected definitions.
-func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table *parser.ForeignDDL, epoch ids.CatalogEpoch) error {
+func executeImportedDefinition(scope *core.StatementScope, table *parser.ForeignDDL, epoch ids.CatalogEpoch) error {
+	e := scope.Engine()
 	e.Mu.Lock()
-	stage, validations, err := stageImportedTableLocked(e, scope, table, epoch)
+	stage, validations, err := stageImportedTableLocked(scope, table, epoch)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
 		return err
 	}
-	_, err = finishForeignTableCreation(e, scope, stage, validations)
+	_, err = finishForeignTableCreation(scope, stage, validations)
 	return err
 }
 
@@ -160,11 +169,11 @@ func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table
 // nil only when that check fails.
 // Engine.Mu is held on entry and on every return.
 func stageImportedTableLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	table *parser.ForeignDDL,
 	epoch ids.CatalogEpoch,
 ) (*core.CatalogStage, []fdw.Validation, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err == nil && e.Catalog.State.Epoch() != epoch {
 		err = ids.ErrCatalogReplaced

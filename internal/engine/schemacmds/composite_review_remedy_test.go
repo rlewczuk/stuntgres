@@ -178,7 +178,7 @@ func TestCompositeAlterInheritedCheckStageAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mutation, err := typecmds.TypedMutation(e, &core.StatementScope{Op: op}, op, auth, stage, current, actions)
+	mutation, err := typecmds.TypedMutation(&core.StatementScope{Op: op}, auth, stage, current, actions)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -31,18 +31,19 @@ func (s settingsRequest) plan(view access.View) (role.RoleSettingsTarget, error)
 }
 
 // ExecuteRoleSettings changes persisted defaults, not the issuing session.
-func ExecuteRoleSettings(e *core.Engine, scope *core.StatementScope, s *parser.AlterRoleSettings, count int) (core.Result, error) {
-	return executeSettings(e, scope, settingsRequest{role: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
+func ExecuteRoleSettings(scope *core.StatementScope, s *parser.AlterRoleSettings, count int) (core.Result, error) {
+	return executeSettings(scope, settingsRequest{role: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
 }
 
 // ExecuteDatabaseSettings uses the same database-only row as ALTER ROLE ALL
 // IN DATABASE. Both spellings share writer admission and publication fences.
-func ExecuteDatabaseSettings(e *core.Engine, scope *core.StatementScope, s *parser.AlterDatabaseSettings, count int) (core.Result, error) {
-	return executeSettings(e, scope, settingsRequest{database: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
+func ExecuteDatabaseSettings(scope *core.StatementScope, s *parser.AlterDatabaseSettings, count int) (core.Result, error) {
+	return executeSettings(scope, settingsRequest{database: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
 }
 
 // Scope writers wait without Engine.Mu and reauthorize after admission.
-func executeSettings(e *core.Engine, scope *core.StatementScope, s settingsRequest, count int) (core.Result, error) {
+func executeSettings(scope *core.StatementScope, s settingsRequest, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

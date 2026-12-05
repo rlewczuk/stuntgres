@@ -30,7 +30,7 @@ import (
 func extensionUnitStage(t *testing.T, e *core.Engine, op *session.Operation) *core.CatalogStage {
 	t.Helper()
 	e.Mu.Lock()
-	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
+	stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {
@@ -237,7 +237,7 @@ func TestExtensionProviderConflicts(t *testing.T) {
 			}
 			before := e.Catalog.State
 			e.Mu.Lock()
-			failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
+			failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: "unaccent"}})
 			e.Mu.Unlock()
 			extensionUnitDiscardFailed(t, e, failed)
 			var diagnostic *sqlstate.Error
@@ -380,7 +380,7 @@ func TestExtensionMembersHoldBareProviders(t *testing.T) {
 			t.Fatal("registered implementation is not the stock installer", tc.name)
 		}
 		e.Mu.Lock()
-		stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: tc.name}})
+		stage, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: op}, &parser.CreateExtension{Name: parser.Identifier{Text: tc.name}})
 		e.Mu.Unlock()
 		defer e.DiscardCatalogStage(stage)
 		if err != nil {

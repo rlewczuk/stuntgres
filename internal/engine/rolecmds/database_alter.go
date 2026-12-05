@@ -15,7 +15,8 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func databaseAlterAuthorityLocked(e *core.Engine, scope *core.StatementScope, name string) (core.AuthorizationView, *catalog.Database, *core.Engine, error) {
+func databaseAlterAuthorityLocked(scope *core.StatementScope, name string) (core.AuthorizationView, *catalog.Database, *core.Engine, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return auth, nil, nil, err
@@ -37,7 +38,8 @@ func databaseAlterAuthorityLocked(e *core.Engine, scope *core.StatementScope, na
 
 // ExecuteAlterDatabase stages logical database authority on the ordinary utility
 // journal. The core publisher alone installs registry names and projections.
-func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement *parser.AlterDatabaseStmt, count int) (core.Result, error) {
+func ExecuteAlterDatabase(scope *core.StatementScope, statement *parser.AlterDatabaseStmt, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -58,7 +60,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		}
 	}
 	e.Mu.Lock()
-	_, old, _, err := databaseAlterAuthorityLocked(e, scope, statement.Name)
+	_, old, _, err := databaseAlterAuthorityLocked(scope, statement.Name)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -72,7 +74,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		}
 	}
 	e.Mu.Lock()
-	auth, current, target, err := databaseAlterAuthorityLocked(e, scope, statement.Name)
+	auth, current, target, err := databaseAlterAuthorityLocked(scope, statement.Name)
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if err != nil {
 		return fail(err)

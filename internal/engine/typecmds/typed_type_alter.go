@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/engine/view"
@@ -18,7 +17,9 @@ import (
 
 // ExecuteAlterComposite runs ALTER TYPE on a composite type and carries the
 // attribute changes to the typed tables built on it.
-func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *session.Operation, s *parser.AlterComposite, count int) (core.Result, error) {
+func ExecuteAlterComposite(scope *core.StatementScope, s *parser.AlterComposite, count int) (core.Result, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -153,7 +154,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 		for i, action := range s.Actions {
 			actions[i].Action = action
 		}
-		sourceMutation, err = TypedMutation(e, scope, op, auth, stage, source, actions)
+		sourceMutation, err = TypedMutation(scope, auth, stage, source, actions)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -229,7 +230,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 				return core.Result{}, err
 			}
 		}
-		mutation, err := TypedMutation(e, scope, op, auth, stage, tbl, actions)
+		mutation, err := TypedMutation(scope, auth, stage, tbl, actions)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -272,7 +273,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 		if err := stage.Replace(mutation.Next); err != nil {
 			return core.Result{}, err
 		}
-		if err := finishTypedMetadata(e, scope, auth, stage, &mutation); err != nil {
+		if err := finishTypedMetadata(scope, auth, stage, &mutation); err != nil {
 			return core.Result{}, err
 		}
 		if mutation.Old.RelationKind == catalog.TableRelation {
@@ -306,7 +307,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 			return core.Result{}, physicalErr
 		}
 		core.CarryAlterLayouts(physical, layouts, mutation.Old.Address())
-		physicalErr = stageTypedRows(e, scope, auth, physical, mutation)
+		physicalErr = stageTypedRows(scope, auth, physical, mutation)
 		if physicalErr == nil {
 			physicalErr = e.TransferAlterStage(scope, physical)
 			if physicalErr == nil {

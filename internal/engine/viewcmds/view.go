@@ -3,7 +3,6 @@ package viewcmds
 import (
 	"fmt"
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/session"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
@@ -14,10 +13,11 @@ import (
 
 // ExecuteCreateView runs CREATE [OR REPLACE] VIEW, including TEMP views,
 // which publish through the session's catalog overlay.
-func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *parser.CreateView, count int) (core.Result, error) {
+func ExecuteCreateView(scope *core.StatementScope, createView *parser.CreateView, count int) (core.Result, error) {
+	e := scope.Engine()
 	op := scope.Op
 	e.Mu.Lock()
-	b, base, stage, err := stageCreateViewLocked(e, scope, createView, count, op)
+	b, base, stage, err := stageCreateViewLocked(scope, createView, count)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -55,12 +55,12 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 // stageCreateViewLocked is the lock window of ExecuteCreateView.
 // Engine.Mu is held on entry and on every return.
 func stageCreateViewLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	createView *parser.CreateView,
 	count int,
-	op *session.Operation,
 ) (analyze.Binding, catalog.Read, *core.CatalogStage, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if err := scope.ValidateLockedRelation(e); err != nil {
 		return analyze.Binding{}, catalog.Read{}, nil, err
 	}

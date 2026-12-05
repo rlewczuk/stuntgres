@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 )
@@ -16,19 +15,20 @@ import (
 // and USER MAPPING statements, CREATE, ALTER and DROP FOREIGN TABLE, and
 // IMPORT FOREIGN SCHEMA. Wrapper validations run with Engine.Mu released,
 // before one publication.
-func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL, count int) (core.Result, error) {
+func ExecuteForeignDDL(scope *core.StatementScope, s *parser.ForeignDDL, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	if s.Kind == "table" && s.Action == "alter" {
-		return executeForeignTableAlter(e, scope, s)
+		return executeForeignTableAlter(scope, s)
 	}
 	if s.Action == "import" {
-		return executeForeignImport(e, scope, s)
+		return executeForeignImport(scope, s)
 	}
 	op := scope.Op
 	e.Mu.Lock()
-	stage, pending, jobs, roots, err := stageForeignDDLLocked(e, scope, s, op)
+	stage, pending, jobs, roots, err := stageForeignDDLLocked(scope, s)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -58,7 +58,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	}
 	scope.ReleaseReplacementRead()
 	if s.Kind == "table" && s.Action == "create" {
-		created, err := finishForeignTableCreation(e, scope, stage, jobs)
+		created, err := finishForeignTableCreation(scope, stage, jobs)
 		return core.Result{Created: created}, err
 	}
 	if err := fdw.RunValidations(op.Context(), scope, jobs); err != nil {
@@ -70,13 +70,15 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 
 // stageForeignDDLLocked is the lock window of ExecuteForeignDDL.
 // Engine.Mu is held on entry and on every return.
-func stageForeignDDLLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL, op *session.Operation) (
+func stageForeignDDLLocked(scope *core.StatementScope, s *parser.ForeignDDL) (
 	*core.CatalogStage,
 	*tablecmds.PendingPartitionDefinition,
 	[]fdw.Validation,
 	[]ids.ObjectAddress,
 	error,
 ) {
+	e := scope.Engine()
+	op := scope.Op
 	auth, err := e.AuthorizationLocked(op)
 	if err != nil {
 		return nil, nil, nil, nil, err
@@ -93,7 +95,7 @@ func stageForeignDDLLocked(e *core.Engine, scope *core.StatementScope, s *parser
 			return createErr
 		})
 	} else {
-		jobs, roots, err = stageForeignLocked(e, scope, auth, stage, s)
+		jobs, roots, err = stageForeignLocked(scope, auth, stage, s)
 	}
 	return stage, pending, jobs, roots, err
 }
@@ -101,12 +103,12 @@ func stageForeignDDLLocked(e *core.Engine, scope *core.StatementScope, s *parser
 // stageForeignLocked stages WRAPPER, SERVER, USER MAPPING and CREATE or
 // DROP FOREIGN TABLE through fdw.StageDDL on the statement's ddlHost.
 func stageForeignLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	stage *core.CatalogStage,
 	s *parser.ForeignDDL,
 ) ([]fdw.Validation, []ids.ObjectAddress, error) {
+	e := scope.Engine()
 	host := tablecmds.NewTableHost(e, scope.Op, stage)
 	if s.Action == "drop" {
 		if err := host.RecordDependencyPath(auth); err != nil {

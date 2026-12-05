@@ -14,11 +14,11 @@ import (
 
 // ExecuteDefaultPrivileges runs ALTER DEFAULT PRIVILEGES.
 func ExecuteDefaultPrivileges(
-	e *core.Engine,
 	scope *core.StatementScope,
 	statement *parser.AlterDefaultPrivileges,
 	count int,
 ) (outcome core.Result, failure error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -67,7 +67,7 @@ func ExecuteDefaultPrivileges(
 			return core.Result{}, catalog.Conflict{}
 		}
 	}
-	result, err := stageDefaultPrivilegesRelock(e, scope, fresh, updates, publishedRoles)
+	result, err := stageDefaultPrivilegesRelock(scope, fresh, updates, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
 		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
@@ -76,12 +76,12 @@ func ExecuteDefaultPrivileges(
 }
 
 func stageDefaultPrivilegesRelock(
-	e *core.Engine,
 	scope *core.StatementScope,
 	auth core.AuthorizationView,
 	updates map[catalog.DefaultACLKey]*catalog.DefaultACLRecord,
 	publishedRoles *access.RoleRecord,
 ) (core.Result, error) {
+	e := scope.Engine()
 	// Reserve identities only after logical actions and ACL writer admissions.
 	// Existing private/default records keep their actual row identity.
 	for key, record := range updates {

@@ -12,26 +12,26 @@ import (
 
 // ExecutePolicy runs CREATE, ALTER and DROP POLICY: the preflight, then
 // view.PlanPolicy under Engine.mu, then publishRelationChangeAndUnlock.
-func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
-	op := scope.Op
+func ExecutePolicy(scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
+	e := scope.Engine()
 	e.Mu.Lock()
-	auth, change, err := planPolicyLocked(e, scope, stmt, count, op)
+	auth, change, err := planPolicyLocked(scope, stmt, count)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(scope, auth, change)
 }
 
 // planPolicyLocked is the lock window of ExecutePolicy.
 // Engine.Mu is held on entry and on every return.
 func planPolicyLocked(
-	e *core.Engine,
 	scope *core.StatementScope,
 	stmt parser.Statement,
 	count int,
-	op *session.Operation,
 ) (core.AuthorizationView, view.RelationChange, error) {
+	e := scope.Engine()
+	op := scope.Op
 	if count != 0 {
 		return core.AuthorizationView{}, view.RelationChange{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -51,7 +51,8 @@ func planPolicyLocked(
 
 // Engine.mu is held on entry and released on every return. Even a missing-object
 // success observes final cancellation/session/epoch fences before its notice.
-func finishPolicyNoticeAndUnlock(e *core.Engine, scope *core.StatementScope, message string) (core.Result, error) {
+func finishPolicyNoticeAndUnlock(scope *core.StatementScope, message string) (core.Result, error) {
+	e := scope.Engine()
 	op := scope.Op
 	op.Session.Mu.Lock()
 	err := core.PublishOperationLocked(e, op)

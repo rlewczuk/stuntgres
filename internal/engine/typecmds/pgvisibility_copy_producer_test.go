@@ -126,7 +126,7 @@ func TestPgvisibilityCheckTypedMutationProducer(t *testing.T) {
 				transformation = plan.LiteralExpr{Info: expr.Info{Usage: codec.Usage()}, Value: value}
 			}
 			mutation := typecmds.TypedRelationMutation{Old: old, Next: next, Transforms: []index.ColumnTransformation{{Attribute: old.Attributes[0], Expression: transformation, Rewrite: rewrite}}}
-			if err := typecmds.StageTypedRows(e, scope, auth, stage, mutation); err != nil {
+			if err := typecmds.StageTypedRows(scope, auth, stage, mutation); err != nil {
 				t.Fatal(err)
 			}
 			shape, ok := stage.RowShapes[ref.Address]

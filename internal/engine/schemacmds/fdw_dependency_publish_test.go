@@ -95,7 +95,7 @@ func fdwPrepareLateUnitDrop(t *testing.T, e *core.Engine, scope *core.StatementS
 		if err == nil {
 			stage = e.BeginCatalogStage(auth.Catalog)
 			stage.AuthorizeLocked(auth, scope.Op.Session)
-			_, roots, err = schemacmds.StageForeignLocked(e, scope, auth, stage, foreign)
+			_, roots, err = schemacmds.StageForeignLocked(scope, auth, stage, foreign)
 		}
 	} else {
 		stage, err = schemacmds.StageSchemaLocked(e, scope.Op, stmt, sqltype.InputEnvironment{}, scope.Output)

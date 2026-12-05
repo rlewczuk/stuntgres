@@ -6,7 +6,8 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func ExecuteDropDatabase(e *core.Engine, scope *core.StatementScope, statement *parser.DropDatabaseStmt, count int) (core.Result, error) {
+func ExecuteDropDatabase(scope *core.StatementScope, statement *parser.DropDatabaseStmt, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

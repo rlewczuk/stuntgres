@@ -24,7 +24,8 @@ type databaseCreateAdmission struct {
 	epoch           ids.CatalogEpoch
 }
 
-func databaseCreateOwnerLocked(e *core.Engine, scope *core.StatementScope, name string) (authorization.PrincipalRef, authorization.PrincipalRef, error) {
+func databaseCreateOwnerLocked(scope *core.StatementScope, name string) (authorization.PrincipalRef, authorization.PrincipalRef, error) {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return authorization.PrincipalRef{}, authorization.PrincipalRef{}, err
@@ -35,7 +36,8 @@ func databaseCreateOwnerLocked(e *core.Engine, scope *core.StatementScope, name 
 
 // ExecuteCreateDatabase privately copies an admitted committed source and
 // registers the completed target in one publication.
-func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement *parser.CreateDatabaseStmt, count int) (core.Result, error) {
+func ExecuteCreateDatabase(scope *core.StatementScope, statement *parser.CreateDatabaseStmt, count int) (core.Result, error) {
+	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -45,14 +47,14 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	owner, executor, err := databaseCreateOwnerLocked(e, scope, options.Owner)
+	owner, executor, err := databaseCreateOwnerLocked(scope, options.Owner)
 	source := e.Cluster.Targets[options.Template]
 	var sourceDatabase *catalog.Database
 	var sourceEpoch ids.CatalogEpoch
 	if err == nil && source != nil {
 		sourceDatabase = source.Catalog.State.MustDatabase(source.Catalog.DatabaseAddress())
 		sourceEpoch = source.Catalog.State.Epoch()
-		err = databaseTemplatePermissionLocked(e, scope, sourceDatabase)
+		err = databaseTemplatePermissionLocked(scope, sourceDatabase)
 	}
 	if err == nil {
 		err = schemadef.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
@@ -81,7 +83,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 			defer source.ReplacementMu.RUnlock()
 		}
 		e.Mu.Lock()
-		err = databaseTemplateCurrentLocked(e, scope, source, sourceDatabase, sourceEpoch)
+		err = databaseTemplateCurrentLocked(scope, source, sourceDatabase, sourceEpoch)
 		if err == nil {
 			err = schemadef.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
 		}
@@ -96,19 +98,19 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		defer lease.Release()
 	}
 	admitted := databaseCreateAdmission{owner: owner, executor: executor, source: source, database: sourceDatabase, epoch: sourceEpoch}
-	return createDatabaseTarget(e, ctx, scope, statement.Name, options, admitted)
+	return createDatabaseTarget(ctx, scope, statement.Name, options, admitted)
 }
 
 // createDatabaseTarget constructs storage privately. Only the final no-failure
 // installation below can expose a name, descriptor, target or allocator advance.
 func createDatabaseTarget(
-	e *core.Engine,
 	ctx context.Context,
 	scope *core.StatementScope,
 	name string,
 	options schemadef.CreateDatabaseOptions,
 	admitted databaseCreateAdmission,
 ) (core.Result, error) {
+	e := scope.Engine()
 	owner, source := admitted.owner, admitted.source
 	if source == nil {
 		e.Cluster.TemplateSeed.Once.Do(func() {
@@ -146,7 +148,7 @@ func createDatabaseTarget(
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	currentOwner, executor, err := databaseCreateOwnerLocked(e, scope, options.Owner)
+	currentOwner, executor, err := databaseCreateOwnerLocked(scope, options.Owner)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -154,7 +156,7 @@ func createDatabaseTarget(
 		return core.Result{}, catalog.Conflict{}
 	}
 	if admitted.database != nil {
-		if err := databaseTemplateCurrentLocked(e, scope, source, admitted.database, admitted.epoch); err != nil {
+		if err := databaseTemplateCurrentLocked(scope, source, admitted.database, admitted.epoch); err != nil {
 			return core.Result{}, err
 		}
 	} else if e.Cluster.Targets[options.Template] != nil {
@@ -287,7 +289,8 @@ func publishDatabaseTargetLocked(
 	return core.Result{CommandTag: "CREATE DATABASE"}, nil
 }
 
-func databaseTemplatePermissionLocked(e *core.Engine, scope *core.StatementScope, database *catalog.Database) error {
+func databaseTemplatePermissionLocked(scope *core.StatementScope, database *catalog.Database) error {
+	e := scope.Engine()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return err
@@ -305,7 +308,8 @@ func databaseTemplatePermissionLocked(e *core.Engine, scope *core.StatementScope
 	return nil
 }
 
-func databaseTemplateCurrentLocked(e *core.Engine, scope *core.StatementScope, source *core.Engine, observed *catalog.Database, epoch ids.CatalogEpoch) error {
+func databaseTemplateCurrentLocked(scope *core.StatementScope, source *core.Engine, observed *catalog.Database, epoch ids.CatalogEpoch) error {
+	e := scope.Engine()
 	if e.Cluster.Targets[observed.Name()] != source || source.Cluster != e.Cluster || source.Catalog.State.Epoch() != epoch {
 		return catalog.Conflict{}
 	}
@@ -313,5 +317,5 @@ func databaseTemplateCurrentLocked(e *core.Engine, scope *core.StatementScope, s
 	if !catalog.DatabaseAuthorityCompatible(current, observed) {
 		return catalog.Conflict{}
 	}
-	return databaseTemplatePermissionLocked(e, scope, current)
+	return databaseTemplatePermissionLocked(scope, current)
 }

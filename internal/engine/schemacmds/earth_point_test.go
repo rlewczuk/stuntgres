@@ -121,7 +121,7 @@ func TestEarthPointLateOperatorConflict(t *testing.T) {
 	}
 	originalValue := *original
 	e.Mu.Lock()
-	failed, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: installer}, &parser.CreateExtension{Name: parser.Identifier{Text: "earthdistance"}})
+	failed, err := schemacmds.StageExtensionLocked(&core.StatementScope{Op: installer}, &parser.CreateExtension{Name: parser.Identifier{Text: "earthdistance"}})
 	e.Mu.Unlock()
 	extensionUnitDiscardFailed(t, e, failed)
 	var diagnostic *sqlstate.Error
