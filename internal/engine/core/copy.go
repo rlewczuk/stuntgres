@@ -68,129 +68,166 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		return
 	}
 	if syntax.Query != nil {
-		// COPY analyzes and executes a genuine nested SELECT. Only statistics
-		// ownership changes here: protocol, source, snapshot and execution
-		// scratch retain their existing stream lifetime.
-		parent, depth, utilityBody := s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody
-		ancestor := s.stmtStats.parent
-		if parent != nil {
-			s.stmtStats.parent = parent
-		}
-		s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = nil, depth+1, false
-		var rows exec.RowResult
-		completed := false
-		defer func() {
-			defer func() {
-				s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = parent, depth, utilityBody
-				s.stmtStats.parent = ancestor
-			}()
-			if rows != nil {
-				closeErr := rows.Close()
-				if err == nil {
-					err = closeErr
-				}
-			}
-			s.captureStatementStatsTerminal(s.stmtStats.frame)
-			s.stmtStats.frame.finish(completed && err == nil)
-		}()
-		rows, err = s.prepareCopyQueryRows(syntax.Query)
-		if err != nil {
-			return 0, err
-		}
-		if rows == nil {
-			return 0, errors.New("stuntgres: COPY query has no row result")
-		}
-		if err = options.BindForces(nil, nil, rows.Schema()); err != nil {
-			return 0, err
-		}
-		if err = s.prepareCopyEncoding(&options, false); err != nil {
-			return 0, err
-		}
-		if err = s.reserveCopy(); err != nil {
-			return 0, err
-		}
-		s.beginCopyProgress(0, false)
-		if err = s.startProtocolCopy(hooks, false, options, len(rows.Schema())); err != nil {
-			return 0, err
-		}
-		count, err = s.copyOutput(rows, options, destination)
-		completed = err == nil
-		return count, err
+		return s.copyQueryTo(syntax, options, hooks, destination)
 	}
+	b, auth, options, err := s.bindCopyTable(syntax)
+	if err != nil {
+		return 0, err
+	}
+	if !syntax.From {
+		return s.copyTableTo(b, auth, options, hooks, destination)
+	}
+	return s.copyTableFrom(syntax, b, auth, options, hooks, source)
+}
+
+// copyQueryTo runs COPY (query) TO: the nested SELECT owns its own statement
+// statistics frame for the stream's lifetime.
+func (s *StatementScope) copyQueryTo(syntax *parser.Copy, options copyfmt.Options, hooks CopyProtocolHooks, destination io.Writer) (count int64, err error) {
+	// COPY analyzes and executes a genuine nested SELECT. Only statistics
+	// ownership changes here: protocol, source, snapshot and execution
+	// scratch retain their existing stream lifetime.
+	parent, depth, utilityBody := s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody
+	ancestor := s.stmtStats.parent
+	if parent != nil {
+		s.stmtStats.parent = parent
+	}
+	s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = nil, depth+1, false
+	var rows exec.RowResult
+	completed := false
+	defer func() {
+		defer func() {
+			s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = parent, depth, utilityBody
+			s.stmtStats.parent = ancestor
+		}()
+		if rows != nil {
+			closeErr := rows.Close()
+			if err == nil {
+				err = closeErr
+			}
+		}
+		s.captureStatementStatsTerminal(s.stmtStats.frame)
+		s.stmtStats.frame.finish(completed && err == nil)
+	}()
+	rows, err = s.prepareCopyQueryRows(syntax.Query)
+	if err != nil {
+		return 0, err
+	}
+	if rows == nil {
+		return 0, errors.New("stuntgres: COPY query has no row result")
+	}
+	if err = options.BindForces(nil, nil, rows.Schema()); err != nil {
+		return 0, err
+	}
+	if err = s.prepareCopyEncoding(&options, false); err != nil {
+		return 0, err
+	}
+	if err = s.reserveCopy(); err != nil {
+		return 0, err
+	}
+	s.beginCopyProgress(0, false)
+	if err = s.startProtocolCopy(hooks, false, options, len(rows.Schema())); err != nil {
+		return 0, err
+	}
+	count, err = s.copyOutput(rows, options, destination)
+	completed = err == nil
+	return count, err
+}
+
+// bindCopyTable binds a table COPY in one Engine.Mu window, then checks the
+// snapshot, read-only state, relation kind and temporary storage, and processes
+// the options. Table COPY validates its target before options; query COPY does not.
+func (s *StatementScope) bindCopyTable(syntax *parser.Copy) (analyze.Binding, AuthorizationView, copyfmt.Options, error) {
+	var options copyfmt.Options
 	e := s.Engine()
 	s.Input.LockedDomainInput = s
 	e.Mu.Lock()
-	b, auth, bindErr := e.bindCopyLocked(s, syntax)
-	if bindErr == nil && syntax.From {
+	b, auth, err := e.bindCopyLocked(s, syntax)
+	if err == nil && syntax.From {
 		s.installCopyExportDemand(auth.Catalog, &b)
 	}
 	e.Mu.Unlock()
 	s.Input.DomainChecks = s
 	s.Domains.InputCatalog = auth.Catalog
-	if bindErr != nil {
-		return 0, bindErr
+	if err != nil {
+		return b, auth, options, err
 	}
 	if err = s.snapshotPhase(syntax); err != nil {
-		return 0, err
+		return b, auth, options, err
 	}
-	// Table COPY opens the target, validates columns and checks privileges
-	// before BeginCopy processes options. Query COPY processes options first.
 	if syntax.From {
 		s.Owner.Mu.Lock()
 		readOnly := s.Op.EffectiveReadOnly()
 		s.Owner.Mu.Unlock()
 		if readOnly && !temporaryDataTarget(auth, &b, syntax) {
-			return 0, sqlstate.New("25006", "cannot execute COPY FROM in a read-only transaction")
+			return b, auth, options, sqlstate.New("25006", "cannot execute COPY FROM in a read-only transaction")
 		}
 	} else if err = dml.CopyRelationKind(b.Relation, false); err != nil {
-		return 0, err
+		return b, auth, options, err
 	}
 	if err := access.CheckTemporaryStorageAccess(auth.Catalog, b.Relation, s.Op.Session.SessionToken); err != nil {
-		return 0, err
+		return b, auth, options, err
 	}
 	options, err = copyfmt.ParseOptions(syntax)
 	if err != nil {
-		return 0, err
+		return b, auth, options, err
 	}
 	if err = options.BindForces(b.Relation, b.Targets, nil); err != nil {
-		return 0, err
+		return b, auth, options, err
 	}
 	if err = s.prepareCopyEncoding(&options, syntax.From); err != nil {
+		return b, auth, options, err
+	}
+	return b, auth, options, nil
+}
+
+// copyTableTo runs COPY table TO.
+func (s *StatementScope) copyTableTo(
+	b analyze.Binding,
+	auth AuthorizationView,
+	options copyfmt.Options,
+	hooks CopyProtocolHooks,
+	destination io.Writer,
+) (count int64, err error) {
+	rows, rowErr := s.copyTableRows(b, auth)
+	if rowErr != nil {
+		return 0, rowErr
+	}
+	defer func() {
+		closeErr := rows.Close()
+		if err == nil {
+			err = closeErr
+		}
+	}()
+	if err = s.reserveCopy(); err != nil {
 		return 0, err
 	}
-	if !syntax.From {
-		rows, rowErr := s.copyTableRows(b, auth)
-		if rowErr != nil {
-			return 0, rowErr
-		}
-		defer func() {
-			closeErr := rows.Close()
-			if err == nil {
-				err = closeErr
-			}
-		}()
-		if err = s.reserveCopy(); err != nil {
-			return 0, err
-		}
-		s.beginCopyProgress(b.Ref.Address.ObjectID, false)
-		if err = s.startProtocolCopy(hooks, false, options, len(rows.Schema())); err != nil {
-			return 0, err
-		}
-		return s.copyOutput(rows, options, destination)
+	s.beginCopyProgress(b.Ref.Address.ObjectID, false)
+	if err = s.startProtocolCopy(hooks, false, options, len(rows.Schema())); err != nil {
+		return 0, err
 	}
+	return s.copyOutput(rows, options, destination)
+}
+
+// copyRowCursor reads COPY FROM input rows and positions their diagnostics.
+type copyRowCursor interface {
+	exec.RowCursor
+	Diagnostic(error) error
+}
+
+// copyTableFrom runs COPY table FROM: plan the target, authorize the insert,
+// then read, assemble and apply the input rows.
+func (s *StatementScope) copyTableFrom(
+	syntax *parser.Copy,
+	b analyze.Binding,
+	auth AuthorizationView,
+	options copyfmt.Options,
+	hooks CopyProtocolHooks,
+	source io.Reader,
+) (count int64, err error) {
+	e := s.Engine()
 	var foreign *fdw.Modification
 	if b.Relation.RelationKind == catalog.ForeignRelation {
-		e.Mu.Lock()
-		target, captureErr := e.captureForeignSourceLocked(s, b.Ref, b.Relation, authorization.PrincipalRef{}, nil, plan.RowMark{})
-		e.Mu.Unlock()
-		if captureErr != nil {
-			return 0, captureErr
-		}
-		s.ReleaseReplacementRead()
-		if err := target.Foreign.InitializeHandler(HostOf(s)); err != nil {
-			return 0, err
-		}
-		foreign, err = fdw.PlanModification(s.Op.Context(), target.Foreign, catalog.ForeignInsert, true)
+		foreign, err = s.planCopyForeignInsert(&b)
 		if err != nil {
 			return 0, err
 		}
@@ -206,93 +243,15 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 	evaluation := exec.Context{
 		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Input: s.Input, Output: s.Output, Host: HostOf(s), Catalog: auth.Catalog},
 	}
-	if b.Predicate != nil {
-		b.Predicate, _, err = exec.PreflightCoercionsWithPolicy(&evaluation, b.Predicate, true)
-		if err == nil {
-			err = view.ValidateExpressionJoinExecution(&evaluation, b.Predicate, auth.Catalog)
-		}
-		if err != nil {
-			return 0, err
-		}
-	}
-	selected := make([]bool, len(b.Relation.Columns))
-	for _, target := range b.Targets {
-		selected[target] = true
-	}
-	binaryInput := options.Format == copyfmt.Binary && (s.protocolOrZero().command || s.protocolOrZero().simple)
-	inputColumns := len(b.Insert.Defaults)
-	if binaryInput {
-		inputColumns = len(b.Relation.Columns)
-	}
-	for i := range inputColumns {
-		if binaryInput {
-			// The live descriptor excludes dropped attributes, but includes
-			// omitted COPY targets. Resolve each receive provider before that
-			// attribute's default planning and before CopyInResponse.
-			if err = b.Relation.Columns[i].Usage.Type.CheckBinaryInputDeclaration(); err != nil {
-				return 0, err
-			}
-		}
-		if i >= len(b.Insert.Defaults) {
-			continue
-		}
-		expression := b.Insert.Defaults[i]
-		if expression == nil {
-			continue
-		}
-		if selected[i] && !options.HasDefault {
-			b.Insert.Defaults[i] = nil
-			continue
-		}
-		folded, planErr := dml.FoldDefault(&evaluation, &b, i, expression, auth.Catalog, view.ValidateExpressionJoinExecution)
-		if planErr != nil {
-			return 0, planErr
-		}
-		b.Insert.Defaults[i] = folded
-		if constant, ok := folded.(plan.LiteralExpr); ok && constant.Value.IsNull() && view.BindingDefaultOrigin(&b, i).Definition.Expression == nil {
-			b.Insert.Defaults[i] = nil
-		}
+	if err = s.planCopyDefaults(&evaluation, &b, auth, options); err != nil {
+		return 0, err
 	}
 	if err = dml.CopyRelationKind(b.Relation, true); err != nil {
 		return 0, err
 	}
+	var schema string
 	e.Mu.Lock()
-	if err = s.ValidateLockedRelation(e); err == nil {
-		auth, err = e.StatementAuthorizationLocked(s.Op, syntax)
-	}
-	if err == nil {
-		err = auth.CheckColumns(b.Ref, b.Relation, authorization.InsertPrivilege, b.Targets)
-		if err == nil && b.SystemAttributeRead {
-			err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege})
-		}
-		if err == nil && (len(b.UsedColumns) != 0 || b.SystemAttributeRead || b.WholeRowRead) {
-			err = auth.Check(
-				access.Requirement{
-					Object:        b.Ref,
-					Privileges:    authorization.SelectPrivilege,
-					Columns:       b.UsedColumns,
-					SystemColumns: b.SystemColumns,
-					ColumnDemand:  true,
-					WholeRow:      b.WholeRowRead,
-				},
-			)
-		}
-	}
-	if err == nil {
-		err = e.VisibilityWriteLocked(s.TxRef)
-	}
-	if err == nil {
-		err = e.CaptureCheckCommentSnapshotLocked(s, b.Relation)
-	}
-	if err == nil && foreign == nil {
-		err = s.capturePartitionInsertLocked(e, auth, b.Relation)
-	}
-	schema := ""
-	if err == nil {
-		schema = auth.Catalog.Get(b.Relation.Namespace()).Name()
-		s.RoutineAuth = auth
-		e.markTemporaryAccessLocked(s, b.Ref, temporaryOwnAccess)
-	}
+	auth, schema, err = s.authorizeCopyInsertLocked(syntax, &b, foreign != nil)
 	e.Mu.Unlock()
 	if err != nil {
 		return
@@ -341,10 +300,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		state.InputChecks = exec.InputDomainChecks(s.Input.DomainChecks, s.Domains.InputCatalog)
 	}
 	s.CopyFrom = state
-	var cursor interface {
-		exec.RowCursor
-		Diagnostic(error) error
-	}
+	var cursor copyRowCursor
 	input := &copyReader{scope: s, source: source, start: protocolCopyStart(hooks, true, options, len(b.Targets))}
 	if options.Format == copyfmt.Binary {
 		cursor = dml.NewCopyBinaryCursor(h, b, copyfmt.NewBinaryReader(bufio.NewReader(input)))
@@ -352,35 +308,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		converted := sqltype.NewEncodingReader(input, options.Conversion, s.Op.Context, evaluation.FunctionInput().Conversion)
 		cursor = dml.NewCopyCursor(h, b, copyfmt.NewLineReader(options, bufio.NewReader(converted), dml.CopyLineTargets(b)), state)
 	}
-	rows, err := func() (index.WriteBatch, error) {
-		if s.protocolOrZero().command || s.protocolOrZero().simple {
-			s.Op.CopyInput.Active.Store(true)
-			// CopyInResponse permits immediate frontend cancellation. Install
-			// the first-record hold before the first input read sends it.
-			s.Op.CopyInput.Decoding.Store(true)
-			defer s.Op.StopCopyInput()
-		}
-		rows, err := dml.AssembleInsertRows(s.Op.Context(), dml.AssembleInsertRowsInput{
-			Binding:    b,
-			Cursor:     cursor,
-			Count:      -1,
-			Schema:     schema,
-			Input:      s.Input,
-			Output:     s.Output,
-			Host:       h,
-			Unique:     len(unique.Keys) != 0 || unique.Checked,
-			Parameters: nil,
-			Query:      nil,
-			Occurrence: exec.DefaultOccurrence{},
-		})
-		if err == nil {
-			err = s.Op.PendingCopyInputError()
-		}
-		if err != nil {
-			err = cursor.Diagnostic(err)
-		}
-		return rows, err
-	}()
+	rows, err := s.assembleCopyRows(h, b, cursor, schema, len(unique.Keys) != 0 || unique.Checked)
 	if err != nil {
 		return 0, err
 	}
@@ -392,22 +320,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 	}
 	if foreign != nil {
 		// Terminal input/FinishInput acceptance precedes all provider mutation.
-		if err := foreign.Begin(s.Op.Context(), s.foreignWrites()); err != nil {
-			return 0, err
-		}
-		rowByRow := s.needsAfterRow(b.Ref, b.Relation, stored.TriggerInsert)
-		accept := func(actual []sqltype.Value) error {
-			s.progress.copying.tuples.Processed.Add(1)
-			if rowByRow {
-				return h.AfterRow(dml.BeforeRow{Relation: b.Ref, Event: dml.BeforeInsert, New: actual})
-			}
-			return nil
-		}
-		n, err := foreign.InsertRows(s.Op.Context(), s.foreignWrites(), rows.Values, rowByRow, accept)
-		if err != nil {
-			return 0, cursor.Diagnostic(err)
-		}
-		return n, nil
+		return s.insertCopyForeignRows(foreign, h, &b, rows, cursor)
 	}
 	if s.InsertReturning != nil {
 		return int64(s.InsertReturning.Rows.Count), nil
@@ -417,6 +330,181 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		return 0, cursor.Diagnostic(err)
 	}
 	return int64(n), nil
+}
+
+// planCopyForeignInsert captures a foreign COPY target and plans its insert.
+func (s *StatementScope) planCopyForeignInsert(b *analyze.Binding) (*fdw.Modification, error) {
+	e := s.Engine()
+	e.Mu.Lock()
+	target, err := e.captureForeignSourceLocked(s, b.Ref, b.Relation, authorization.PrincipalRef{}, nil, plan.RowMark{})
+	e.Mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	s.ReleaseReplacementRead()
+	if err := target.Foreign.InitializeHandler(HostOf(s)); err != nil {
+		return nil, err
+	}
+	return fdw.PlanModification(s.Op.Context(), target.Foreign, catalog.ForeignInsert, true)
+}
+
+// planCopyDefaults preflights the WHERE predicate and folds the default of
+// every input column that COPY does not supply.
+func (s *StatementScope) planCopyDefaults(evaluation *exec.Context, b *analyze.Binding, auth AuthorizationView, options copyfmt.Options) error {
+	if b.Predicate != nil {
+		var err error
+		b.Predicate, _, err = exec.PreflightCoercionsWithPolicy(evaluation, b.Predicate, true)
+		if err == nil {
+			err = view.ValidateExpressionJoinExecution(evaluation, b.Predicate, auth.Catalog)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	selected := make([]bool, len(b.Relation.Columns))
+	for _, target := range b.Targets {
+		selected[target] = true
+	}
+	binaryInput := options.Format == copyfmt.Binary && (s.protocolOrZero().command || s.protocolOrZero().simple)
+	inputColumns := len(b.Insert.Defaults)
+	if binaryInput {
+		inputColumns = len(b.Relation.Columns)
+	}
+	for i := range inputColumns {
+		if binaryInput {
+			// The live descriptor excludes dropped attributes, but includes
+			// omitted COPY targets. Resolve each receive provider before that
+			// attribute's default planning and before CopyInResponse.
+			if err := b.Relation.Columns[i].Usage.Type.CheckBinaryInputDeclaration(); err != nil {
+				return err
+			}
+		}
+		if i >= len(b.Insert.Defaults) {
+			continue
+		}
+		expression := b.Insert.Defaults[i]
+		if expression == nil {
+			continue
+		}
+		if selected[i] && !options.HasDefault {
+			b.Insert.Defaults[i] = nil
+			continue
+		}
+		folded, planErr := dml.FoldDefault(evaluation, b, i, expression, auth.Catalog, view.ValidateExpressionJoinExecution)
+		if planErr != nil {
+			return planErr
+		}
+		b.Insert.Defaults[i] = folded
+		if constant, ok := folded.(plan.LiteralExpr); ok && constant.Value.IsNull() && view.BindingDefaultOrigin(b, i).Definition.Expression == nil {
+			b.Insert.Defaults[i] = nil
+		}
+	}
+	return nil
+}
+
+// authorizeCopyInsertLocked revalidates the COPY FROM target and its insert
+// privileges, then records the routine authority. It returns the current
+// authorization and the target's schema name.
+func (s *StatementScope) authorizeCopyInsertLocked(syntax *parser.Copy, b *analyze.Binding, foreign bool) (AuthorizationView, string, error) {
+	e := s.Engine()
+	var auth AuthorizationView
+	err := s.ValidateLockedRelation(e)
+	if err == nil {
+		auth, err = e.StatementAuthorizationLocked(s.Op, syntax)
+	}
+	if err == nil {
+		err = auth.CheckColumns(b.Ref, b.Relation, authorization.InsertPrivilege, b.Targets)
+		if err == nil && b.SystemAttributeRead {
+			err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege})
+		}
+		if err == nil && (len(b.UsedColumns) != 0 || b.SystemAttributeRead || b.WholeRowRead) {
+			err = auth.Check(
+				access.Requirement{
+					Object:        b.Ref,
+					Privileges:    authorization.SelectPrivilege,
+					Columns:       b.UsedColumns,
+					SystemColumns: b.SystemColumns,
+					ColumnDemand:  true,
+					WholeRow:      b.WholeRowRead,
+				},
+			)
+		}
+	}
+	if err == nil {
+		err = e.VisibilityWriteLocked(s.TxRef)
+	}
+	if err == nil {
+		err = e.CaptureCheckCommentSnapshotLocked(s, b.Relation)
+	}
+	if err == nil && !foreign {
+		err = s.capturePartitionInsertLocked(e, auth, b.Relation)
+	}
+	if err != nil {
+		return auth, "", err
+	}
+	schema := auth.Catalog.Get(b.Relation.Namespace()).Name()
+	s.RoutineAuth = auth
+	e.markTemporaryAccessLocked(s, b.Ref, temporaryOwnAccess)
+	return auth, schema, nil
+}
+
+// assembleCopyRows reads every input row through cursor. Protocol COPY holds
+// the CopyInResponse state while it reads.
+func (s *StatementScope) assembleCopyRows(h *statementHost, b analyze.Binding, cursor copyRowCursor, schema string, unique bool) (index.WriteBatch, error) {
+	if s.protocolOrZero().command || s.protocolOrZero().simple {
+		s.Op.CopyInput.Active.Store(true)
+		// CopyInResponse permits immediate frontend cancellation. Install
+		// the first-record hold before the first input read sends it.
+		s.Op.CopyInput.Decoding.Store(true)
+		defer s.Op.StopCopyInput()
+	}
+	rows, err := dml.AssembleInsertRows(s.Op.Context(), dml.AssembleInsertRowsInput{
+		Binding:    b,
+		Cursor:     cursor,
+		Count:      -1,
+		Schema:     schema,
+		Input:      s.Input,
+		Output:     s.Output,
+		Host:       h,
+		Unique:     unique,
+		Parameters: nil,
+		Query:      nil,
+		Occurrence: exec.DefaultOccurrence{},
+	})
+	if err == nil {
+		err = s.Op.PendingCopyInputError()
+	}
+	if err != nil {
+		err = cursor.Diagnostic(err)
+	}
+	return rows, err
+}
+
+// insertCopyForeignRows hands the assembled rows to the foreign table's
+// provider, firing row AFTER triggers per accepted row where needed.
+func (s *StatementScope) insertCopyForeignRows(
+	foreign *fdw.Modification,
+	h *statementHost,
+	b *analyze.Binding,
+	rows index.WriteBatch,
+	cursor copyRowCursor,
+) (int64, error) {
+	if err := foreign.Begin(s.Op.Context(), s.foreignWrites()); err != nil {
+		return 0, err
+	}
+	rowByRow := s.needsAfterRow(b.Ref, b.Relation, stored.TriggerInsert)
+	accept := func(actual []sqltype.Value) error {
+		s.progress.copying.tuples.Processed.Add(1)
+		if rowByRow {
+			return h.AfterRow(dml.BeforeRow{Relation: b.Ref, Event: dml.BeforeInsert, New: actual})
+		}
+		return nil
+	}
+	n, err := foreign.InsertRows(s.Op.Context(), s.foreignWrites(), rows.Values, rowByRow, accept)
+	if err != nil {
+		return 0, cursor.Diagnostic(err)
+	}
+	return n, nil
 }
 
 func (e *Engine) bindCopyLocked(s *StatementScope, syntax *parser.Copy) (b analyze.Binding, auth AuthorizationView, err error) {
