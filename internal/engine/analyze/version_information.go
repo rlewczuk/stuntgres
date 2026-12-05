@@ -41,7 +41,7 @@ func (b *Binder) bindVersionInformation(raw parser.FunctionExpr) (expr.Expr, err
 		return nil, err
 	}
 	if !visible || kind == 0 || len(raw.Args) != 0 || raw.Variadic || len(raw.ArgNames) != 0 {
-		return nil, b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	name := kind.Name()
 	if decoration := functions.TransactionTimeDecoration(raw); decoration != "" {
@@ -55,7 +55,7 @@ func (b *Binder) bindVersionInformation(raw parser.FunctionExpr) (expr.Expr, err
 		return nil, expr.ErrorAt("42809", decoration+" specified, but "+name+" is not "+owner, raw.Pos)
 	}
 	info := b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, expr.IntrinsicProperties(kind.IntrinsicRule()))
-	info, err = b.builtinRoutineInfo(info, functions.CatalogRoutineProvider, name)
+	info, err = b.BuiltinRoutineInfo(info, functions.CatalogRoutineProvider, name)
 	if err != nil {
 		return nil, err
 	}

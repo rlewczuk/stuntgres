@@ -105,7 +105,7 @@ func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Exp
 		b.Clause.QueryHasTargetSet = true
 	}
 	formal := [3]sqltype.ID{sqltype.AnyArray, sqltype.Int4, sqltype.Bool}
-	info, err := b.builtinRoutineInfo(
+	info, err := b.BuiltinRoutineInfo(
 		b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties),
 		functions.SubscriptRoutineProvider,
 		"generate_subscripts",

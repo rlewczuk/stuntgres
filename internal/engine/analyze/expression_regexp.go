@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (b *Binder) regexpPlacement(call functions.RegexpCall) error {
+func (b *Binder) RegexpSetPlacement(call functions.RegexpCall) error {
 	context := b.Clause.RegexpClause
 	hint := context == "CASE" || context == "COALESCE"
 	if context == "" && b.Grouping.ArgumentOwner.Active {

@@ -26,7 +26,7 @@ func (b *Binder) bindSelectedIntarraySlice(
 	}
 	n := operation.Arity()
 	if n == 0 || len(raw.Args) != n || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	var args [3]expr.Expr
 	var formals [3]*sqltype.Descriptor

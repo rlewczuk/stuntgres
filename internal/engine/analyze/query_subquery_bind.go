@@ -82,7 +82,7 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 			usage = element
 			arrays = true
 		} else {
-			array, ok := b.definitionArray(element.Type)
+			array, ok := b.ArrayType(element.Type)
 			if element.Type.ID() == sqltype.Record && element.Type.IsComposite() {
 				var failure error
 				array, failure = sqltype.Array(2287, "_record", element.Type)

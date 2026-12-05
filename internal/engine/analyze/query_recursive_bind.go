@@ -87,7 +87,7 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 				if indeterminate || id == 0 {
 					return "(null)"
 				}
-				return b.collationName(id)
+				return b.CollationName(id)
 			}
 			failure := expr.ErrorAt(
 				"42P21",

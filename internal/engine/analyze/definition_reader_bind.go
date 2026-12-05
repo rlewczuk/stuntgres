@@ -35,7 +35,7 @@ func (b *Binder) definitionType(id sqltype.ID) (*sqltype.Descriptor, bool) {
 	return catalog.DefinitionTypeAt(b.BindingCatalog(), b.DefinitionReader(), id)
 }
 
-func (b *Binder) definitionArray(element *sqltype.Descriptor) (*sqltype.Descriptor, bool) {
+func (b *Binder) ArrayType(element *sqltype.Descriptor) (*sqltype.Descriptor, bool) {
 	return catalog.DefinitionArrayAt(b.BindingCatalog(), b.DefinitionReader(), element)
 }
 

@@ -20,7 +20,7 @@ func (b *Binder) circleOperator(raw parser.OperatorExpr, args [2]expr.Expr) (exp
 		return nil, fmt.Errorf("stuntgres: invalid circle operator")
 	}
 	properties := expr.MergeProperties(args[0].Properties(), args[1].Properties())
-	info, err := b.builtinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, sqltype.Circle, sqltype.Circle)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, sqltype.Circle, sqltype.Circle)
 	if err != nil {
 		return nil, err
 	}

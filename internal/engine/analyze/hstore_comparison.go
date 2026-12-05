@@ -37,7 +37,7 @@ func (b *Binder) bindSelectedHstoreComparison(raw parser.FunctionExpr, selected 
 		count = 1
 	}
 	if len(raw.Args) != count || len(selected.Inputs) != count || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	args := make([]expr.Expr, count)
 	properties := expr.Properties{Volatility: expr.Immutable}

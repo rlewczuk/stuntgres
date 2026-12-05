@@ -98,7 +98,7 @@ func (b *Binder) conditionalEquality(left, right ComparisonOperand, pos parser.P
 	if err != nil {
 		return nil, nil, sqltype.Comparison{}, nil, err
 	}
-	input, err := b.comparisonInfo(l, r)
+	input, err := b.ComparisonInfo(l, r)
 	if err != nil {
 		return nil, nil, sqltype.Comparison{}, nil, err
 	}

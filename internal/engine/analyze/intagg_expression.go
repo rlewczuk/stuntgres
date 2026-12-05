@@ -29,7 +29,7 @@ func (b *Binder) resolveIntaggAggregate(raw parser.AggregateExpr, name parser.Ob
 	if err != nil {
 		return intaggAggregateBinding{}, nil, err
 	}
-	filter, err := b.BindAggregateFilter(raw)
+	filter, err := b.AnalyzeAggregateFilter(raw)
 	if err != nil {
 		return intaggAggregateBinding{}, nil, err
 	}
@@ -45,7 +45,7 @@ func (b *Binder) resolveIntaggAggregate(raw parser.AggregateExpr, name parser.Ob
 	if err != nil {
 		return intaggAggregateBinding{}, nil, err
 	}
-	array, ok := b.definitionArray(b.Type(sqltype.Int4))
+	array, ok := b.ArrayType(b.Type(sqltype.Int4))
 	if !ok {
 		return intaggAggregateBinding{}, nil, fmt.Errorf("stuntgres: missing integer array descriptor")
 	}

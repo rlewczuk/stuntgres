@@ -35,7 +35,7 @@ func (b *Binder) bindSelectedIntbigIO(raw parser.FunctionExpr, selected sqlCalla
 		return nil, err
 	}
 	if len(raw.Args) != 1 || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != 1 {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	arg := selected.args[0]
 	if arg == nil {

@@ -58,11 +58,11 @@ func comparisonInfo(view catalog.Read, left, right expr.Expr) (expr.Info, error)
 	return CollatedInfo(view, expr.Info{Usage: usage}, left, right)
 }
 
-func (b *Binder) comparisonInfo(left, right expr.Expr) (expr.Info, error) {
-	if err := b.captureComparisonDiagnosticInput(left.ResultUsage().Type); err != nil {
+func (b *Binder) ComparisonInfo(left, right expr.Expr) (expr.Info, error) {
+	if err := b.CaptureComparisonInput(left.ResultUsage().Type); err != nil {
 		return expr.Info{}, err
 	}
-	if err := b.captureComparisonDiagnosticInput(right.ResultUsage().Type); err != nil {
+	if err := b.CaptureComparisonInput(right.ResultUsage().Type); err != nil {
 		return expr.Info{}, err
 	}
 	info, err := comparisonInfo(b.BindingCatalog(), left, right)

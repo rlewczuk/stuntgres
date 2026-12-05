@@ -117,7 +117,7 @@ func (b *Binder) bindRangeShared(raw parser.OperatorExpr) (expr.Expr, error) {
 			formal[i] = sqltype.AnyElement // ANYELEMENT, only after genuine range-plan selection.
 		}
 	}
-	info, err = b.builtinOperatorRoutineInfo(info, name, formal[0], formal[1])
+	info, err = b.BuiltinOperatorRoutineInfo(info, name, formal[0], formal[1])
 	if err != nil {
 		return nil, err
 	}

@@ -53,7 +53,7 @@ func (b *Binder) CaptureTypeDiagnosticInput(typ *sqltype.Descriptor) error {
 
 // Comparisons need names, not input codecs or role-name resolution. Capture the
 // existing naming authority once without acquiring unrelated ACL input state.
-func (b *Binder) captureComparisonDiagnosticInput(typ *sqltype.Descriptor) error {
+func (b *Binder) CaptureComparisonInput(typ *sqltype.Descriptor) error {
 	if b.Input.TypeDiagnosticName != nil || !NeedsTypeDiagnosticInput(typ) {
 		return nil
 	}

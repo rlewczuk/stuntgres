@@ -113,7 +113,7 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 		if err := b.bindOverLimitFunctionArguments(raw.Args); err != nil {
 			return r.selection, true, err
 		}
-		if _, err := b.BindAggregateFilter(parser.AggregateExpr{Filter: raw.Filter}); err != nil {
+		if _, err := b.AnalyzeAggregateFilter(parser.AggregateExpr{Filter: raw.Filter}); err != nil {
 			return r.selection, true, err
 		}
 		return r.selection, true, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)

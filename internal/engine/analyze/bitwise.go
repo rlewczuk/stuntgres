@@ -266,7 +266,7 @@ func (b *Binder) finishBitwise(raw parser.OperatorExpr, left, right ComparisonOp
 	} else {
 		formalRight = rightTarget.ID()
 	}
-	selectedInfo, err := b.builtinOperatorRoutineInfo(b.Info(target.Usage(), parser.ExpressionStart(raw), p), name, formalLeft, formalRight)
+	selectedInfo, err := b.BuiltinOperatorRoutineInfo(b.Info(target.Usage(), parser.ExpressionStart(raw), p), name, formalLeft, formalRight)
 	if err != nil {
 		return nil, err
 	}

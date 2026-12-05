@@ -168,7 +168,7 @@ func (r *sqlCallableSelect) lookupCandidates() error {
 					return argumentErr
 				}
 			}
-			if _, filterErr := r.b.BindAggregateFilter(parser.AggregateExpr{Filter: r.raw.Filter}); filterErr != nil {
+			if _, filterErr := r.b.AnalyzeAggregateFilter(parser.AggregateExpr{Filter: r.raw.Filter}); filterErr != nil {
 				return filterErr
 			}
 		}
@@ -343,7 +343,7 @@ func (r *sqlCallableSelect) analyzeOperands() error {
 	}
 	// PostgreSQL transforms FILTER after ordinary operands, before resolving
 	// the signature or rejecting scalar-only call decorations.
-	r.selection.filter, err = r.b.BindAggregateFilter(parser.AggregateExpr{Filter: r.raw.Filter})
+	r.selection.filter, err = r.b.AnalyzeAggregateFilter(parser.AggregateExpr{Filter: r.raw.Filter})
 	if err != nil {
 		return err
 	}
@@ -552,7 +552,7 @@ func (r *sqlCallableSelect) selectResolutionOnlyBinding() error {
 		return nil
 	}
 	if len(r.raw.ArgNames) != 0 && definition.SharedGates && !definition.OwnsLabels {
-		return r.b.functionSignatureErrorForTypes(r.raw.Name, r.raw.Pos, r.names)
+		return r.b.SignatureError(r.raw.Name, r.raw.Pos, r.names)
 	}
 	r.selection.resolutionOnlyBinding = binding
 	return nil

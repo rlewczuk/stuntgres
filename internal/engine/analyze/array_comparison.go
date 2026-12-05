@@ -171,7 +171,7 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 		// an array-valued element need not have an array-of-array provider.
 		target = right.Node.ResultUsage()
 	} else {
-		arrayType, found := b.definitionArray(rt)
+		arrayType, found := b.ArrayType(rt)
 		if !found || !arrayType.Concrete() {
 			return nil, expr.ErrorAt("0A000", "unsupported array element type", raw.Pos)
 		}
@@ -181,7 +181,7 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 	if err != nil {
 		return nil, err
 	}
-	input, err := b.comparisonInfo(l, r)
+	input, err := b.ComparisonInfo(l, r)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +317,7 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 		}
 		feasible := common.Type != nil && common.Type.ID() != sqltype.Record
 		if feasible {
-			_, feasible = b.definitionArray(common.Type)
+			_, feasible = b.ArrayType(common.Type)
 		}
 		if feasible {
 			for _, item := range nonvar {

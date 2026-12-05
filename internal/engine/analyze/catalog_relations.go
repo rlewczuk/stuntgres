@@ -47,7 +47,7 @@ func (b *Binder) bindExtensionUpdatePaths(raw parser.FunctionExpr) (expr.Expr, e
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if !visible || name != "pg_extension_update_paths" || len(raw.Args) != 1 || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
-		return nil, b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	var arg expr.Expr
 	target := b.Type(sqltype.Name).Usage()
@@ -59,7 +59,7 @@ func (b *Binder) bindExtensionUpdatePaths(raw parser.FunctionExpr) (expr.Expr, e
 		converted, failure := b.CoerceSelected(arg, target, sqltype.Implicit, raw.Args[0].SourcePosition(), raw.Args[0])
 		if failure != nil {
 			if diagnostic, ok := failure.(*sqlstate.Error); ok && (diagnostic.Code == "42804" || diagnostic.Code == "42846") {
-				return nil, b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+				return nil, b.SignatureError(raw.Name, raw.Pos, names)
 			}
 			return nil, failure
 		}

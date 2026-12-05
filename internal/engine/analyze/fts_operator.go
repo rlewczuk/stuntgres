@@ -54,7 +54,7 @@ func (b *Binder) ftsOperator(raw parser.OperatorExpr, args []expr.Expr) (expr.Ex
 	if len(args) == 2 {
 		left, right = op.Formal(0), op.Formal(1)
 	}
-	info, err := b.builtinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, left, right)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, left, right)
 	if err != nil {
 		return nil, true, err
 	}

@@ -83,7 +83,7 @@ func (b *Binder) bindNetworkFormat(raw parser.FunctionExpr) (expr.Expr, error) {
 		formals[i] = argumentType
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.builtinRoutineInfo(
+	info, err := b.BuiltinRoutineInfo(
 		b.Info(b.Type(kind.ResultFor(formal)).Usage(), raw.Pos, properties),
 		functions.NetworkRoutineProvider,
 		name,

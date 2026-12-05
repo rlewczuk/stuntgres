@@ -26,7 +26,7 @@ func (b *Binder) bindSelectedCitextRegexp(raw parser.FunctionExpr, selected sqlC
 	copy(names[:], procedure.Installed.ArgumentNames[:])
 	written, labels, valid := functions.RegexpSlots(raw, names, len(raw.Args))
 	if !valid || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	args := make([]expr.Expr, len(raw.Args))
 	properties := expr.Properties{Volatility: expr.Immutable}
@@ -76,7 +76,7 @@ func (b *Binder) bindSelectedCitextRegexp(raw parser.FunctionExpr, selected sqlC
 		return nil, err
 	}
 	if call.Plan.ReturnsSet() {
-		if err := b.regexpPlacement(call); err != nil {
+		if err := b.RegexpSetPlacement(call); err != nil {
 			return nil, err
 		}
 		return functions.RegexpSet{RegexpCall: call}, nil

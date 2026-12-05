@@ -31,7 +31,7 @@ func (b *Binder) bindSelectedPgTrgm(raw parser.FunctionExpr, selected sqlCallabl
 	member := functions.PgTrgmMembers[slot]
 	count := member.Arity
 	if member.Name != symbol || installation.Members[slot] != procedure.Address() || len(raw.Args) != count || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	args := make([]expr.Expr, count)
 	properties := expr.Properties{Volatility: procedure.Volatility}

@@ -79,7 +79,7 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 			}
 			target = selected
 		} else {
-			array, ok := b.definitionArray(selected.Type)
+			array, ok := b.ArrayType(selected.Type)
 			if selected.Type.ID() == sqltype.Record && selected.Type.IsComposite() {
 				var err error
 				array, err = sqltype.Array(2287, "_record", selected.Type)

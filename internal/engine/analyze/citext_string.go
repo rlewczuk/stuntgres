@@ -21,7 +21,7 @@ func (b *Binder) bindSelectedCitextString(raw parser.FunctionExpr, selected sqlC
 		return nil, err
 	}
 	if len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	args := make([]expr.Expr, len(raw.Args))
 	properties := expr.Properties{Volatility: expr.Immutable}

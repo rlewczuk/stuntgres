@@ -92,7 +92,7 @@ func (b *Binder) BindUnnest(raw parser.FunctionExpr) (expr.Expr, error) {
 	if input.IsArray() {
 		provider, formal = functions.ArrayRoutineProvider, sqltype.AnyArray
 	}
-	info, err = b.builtinRoutineInfo(info, provider, "unnest", formal)
+	info, err = b.BuiltinRoutineInfo(info, provider, "unnest", formal)
 	if err != nil {
 		return nil, err
 	}

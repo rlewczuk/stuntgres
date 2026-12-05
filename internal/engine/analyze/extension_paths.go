@@ -19,7 +19,7 @@ func (b *Binder) bindExtensionPaths(raw parser.FunctionExpr, arg expr.Expr) (exp
 	}
 	properties := arg.Properties()
 	properties.Volatility = max(expr.Stable, properties.Volatility)
-	info, err := b.builtinRoutineInfo(b.Info(shape.Usage(), raw.Pos, properties), functions.CatalogRoutineProvider, "pg_extension_update_paths", sqltype.Name)
+	info, err := b.BuiltinRoutineInfo(b.Info(shape.Usage(), raw.Pos, properties), functions.CatalogRoutineProvider, "pg_extension_update_paths", sqltype.Name)
 	if err != nil {
 		return nil, err
 	}

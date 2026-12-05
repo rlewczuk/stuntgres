@@ -156,7 +156,7 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 		}
 		switch id {
 		case sqltype.AnyArray, sqltype.AnyCompatibleArray:
-			array, ok := b.definitionArray(f.leaf.Type)
+			array, ok := b.ArrayType(f.leaf.Type)
 			if !ok {
 				return sqltype.Usage{}
 			}

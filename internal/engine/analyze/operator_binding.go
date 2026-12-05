@@ -403,7 +403,7 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 			if len(args) != 2 {
 				return nil, fmt.Errorf("stuntgres: invalid ltree operator arity")
 			}
-			input, err := b.comparisonInfo(args[0], args[1])
+			input, err := b.ComparisonInfo(args[0], args[1])
 			if err != nil {
 				return nil, err
 			}

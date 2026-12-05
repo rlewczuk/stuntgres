@@ -21,7 +21,7 @@ func (b *Binder) bindSelectedHstoreRows(raw parser.FunctionExpr, selected sqlCal
 		return nil, err
 	}
 	if len(raw.Args) != 1 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	if err := b.AdmitSetReturning(raw.Pos); err != nil {
 		return nil, err

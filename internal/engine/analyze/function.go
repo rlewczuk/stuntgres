@@ -66,7 +66,7 @@ func (b *Binder) BindFunctionProvider(raw parser.FunctionExpr) (expr.Expr, error
 	}
 	// Shared syntax must never silently discard labels in adjacent providers.
 	if len(raw.ArgNames) != 0 {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	if raw.ResolutionOnly {
 		return nil, b.formatDiagnosticSignatureError(raw)
@@ -165,7 +165,7 @@ func (b *Binder) BindFunctionProvider(raw parser.FunctionExpr) (expr.Expr, error
 		}
 		return nil, expr.ErrorAt("42804", "VARIADIC argument must be an array", raw.Args[len(raw.Args)-1].SourcePosition())
 	}
-	info, err := b.builtinRoutineInfo(b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties), functions.VariadicRoutineProvider, name, sqltype.Any)
+	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties), functions.VariadicRoutineProvider, name, sqltype.Any)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (b *Binder) BindFunctionProvider(raw parser.FunctionExpr) (expr.Expr, error
 // Other spellings resolve only unless the family owns that diagnostic boundary.
 func (b *Binder) sharedCallGates(raw parser.FunctionExpr, definition functions.Definition) error {
 	if len(raw.ArgNames) != 0 && !definition.OwnsLabels {
-		return b.functionSignatureError(raw)
+		return b.CallSignatureError(raw)
 	}
 	if raw.ResolutionOnly || !definition.OwnsSpelling && !slices.Contains(definition.Names, raw.Name.Parts[len(raw.Name.Parts)-1].Text) {
 		return b.formatDiagnosticSignatureError(raw)
@@ -212,11 +212,11 @@ func (b *Binder) formatDiagnosticSignatureError(raw parser.FunctionExpr) error {
 	if _, err := b.builtinVisible(raw.Name, FunctionLookup); err != nil {
 		return err
 	}
-	return b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+	return b.SignatureError(raw.Name, raw.Pos, names)
 }
 
-// functionSignatureError binds diagnostic operands once, only on a failure path.
-func (b *Binder) functionSignatureError(raw parser.FunctionExpr) error {
+// CallSignatureError binds diagnostic operands once, only on a failure path.
+func (b *Binder) CallSignatureError(raw parser.FunctionExpr) error {
 	// Syntactic admission preserves quoted spelling. On this failure route
 	// only, the argument limit still precedes exact-name signature resolution.
 	if len(raw.Args) > 100 && len(raw.Name.Parts) > 0 {
@@ -267,7 +267,7 @@ func (b *Binder) functionSignatureError(raw parser.FunctionExpr) error {
 	if err != nil {
 		return err
 	}
-	return b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+	return b.SignatureError(raw.Name, raw.Pos, names)
 }
 
 // Diagnostic operands are transformed before selected identity namespace lookup.
@@ -299,7 +299,7 @@ func functionArgumentTypeName(raw parser.Expr, arg expr.Expr) string {
 	return "unknown"
 }
 
-func (b *Binder) functionSignatureErrorForTypes(name parser.ObjectName, pos parser.Position, names []string) error {
+func (b *Binder) SignatureError(name parser.ObjectName, pos parser.Position, names []string) error {
 	return b.functionResolutionErrorForTypes(name, pos, names, false)
 }
 

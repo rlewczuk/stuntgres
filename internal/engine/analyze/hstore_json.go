@@ -19,7 +19,7 @@ func (b *Binder) bindSelectedHstoreJSON(raw parser.FunctionExpr, selected sqlCal
 		return nil, err
 	}
 	if len(raw.Args) != 1 || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	arg := selected.args[0]
 	if arg == nil {

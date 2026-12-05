@@ -25,7 +25,7 @@ func (b *Binder) geometryRelationOperator(raw parser.OperatorExpr, args []expr.E
 	if len(args) == 2 {
 		properties = expr.MergeProperties(properties, args[1].Properties())
 	}
-	info, err := b.builtinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, left, right)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(op.ResultID()).Usage(), raw.Pos, properties), name, left, right)
 	if err != nil {
 		return nil, true, err
 	}

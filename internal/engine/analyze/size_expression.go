@@ -78,7 +78,7 @@ func (b *Binder) bindSize(raw parser.FunctionExpr, visible bool) (expr.Expr, err
 	if err != nil {
 		return nil, err
 	}
-	info, err = b.builtinRoutineInfo(info, functions.BinaryRoutineProvider, name, target.ID())
+	info, err = b.BuiltinRoutineInfo(info, functions.BinaryRoutineProvider, name, target.ID())
 	if err != nil {
 		return nil, err
 	}

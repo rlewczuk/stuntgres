@@ -21,7 +21,7 @@ func (b *Binder) polygonOperator(raw parser.OperatorExpr, args [2]expr.Expr) (ex
 	}
 	left, right := op.Signature()
 	properties := expr.MergeProperties(args[0].Properties(), args[1].Properties())
-	info, err := b.builtinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), name, left, right)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), name, left, right)
 	if err != nil {
 		return nil, err
 	}

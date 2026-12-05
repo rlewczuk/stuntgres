@@ -87,7 +87,7 @@ func (b *Binder) bindComparisonOperandCandidates(
 	if err != nil {
 		return nil, err
 	}
-	input, err := b.comparisonInfo(l, r)
+	input, err := b.ComparisonInfo(l, r)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +294,7 @@ func (b *Binder) finishArithmetic(raw parser.OperatorExpr, left, right Compariso
 	if len(raw.Args) == 1 {
 		formalLeft, formalRight = 0, signature.Left
 	}
-	info, err := b.builtinOperatorRoutineInfo(b.Info(typ.Usage(), pos, p), name, formalLeft, formalRight)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(typ.Usage(), pos, p), name, formalLeft, formalRight)
 	if err != nil {
 		return nil, err
 	}

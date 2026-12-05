@@ -33,7 +33,7 @@ func (b *Binder) bindSelectedGinEnumComparison(raw parser.FunctionExpr, selected
 		return nil, err
 	}
 	if len(raw.Args) != 2 || len(selected.Inputs) != 2 || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	var args [2]expr.Expr
 	properties := selected.properties
@@ -60,7 +60,7 @@ func (b *Binder) bindSelectedGinEnumComparison(raw parser.FunctionExpr, selected
 	}
 	left, right := args[0].ResultUsage().Type, args[1].ResultUsage().Type
 	if left == nil || !left.BaseType().IsEnum() || left != right {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	comparison, err := sqltype.BindComparison(left, right, sqltype.CollationRef{}, false)
 	if err != nil {

@@ -16,7 +16,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) builtinRoutineInfo(info expr.Info, provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (expr.Info, error) {
+func (b *Binder) BuiltinRoutineInfo(info expr.Info, provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (expr.Info, error) {
 	declaration, err := routine.LookupBuiltinRoutineDeclaration(provider, name, inputs)
 	if err != nil {
 		return expr.Info{}, err
@@ -24,7 +24,7 @@ func (b *Binder) builtinRoutineInfo(info expr.Info, provider functions.RoutinePr
 	return b.selectedBuiltinRoutineInfo(info, declaration)
 }
 
-func (b *Binder) builtinRoutineReference(provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (ids.ObjectRef, error) {
+func (b *Binder) BuiltinRoutineReference(provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (ids.ObjectRef, error) {
 	declaration, err := routine.LookupBuiltinRoutineDeclaration(provider, name, inputs)
 	if err != nil {
 		return ids.ObjectRef{}, err
@@ -61,7 +61,7 @@ func (b *Binder) captureBuiltinRoutineDeclaration(declaration *catalog.BuiltinRo
 // Capture at binding, before descriptors can be remapped or published with a new
 // ACL. Optional polymorphic casts are selected from the real argument, not all
 // possible casts and not ordinary I/O helper identities.
-func (b *Binder) capturePolymorphicBody(node expr.Expr) error {
+func (b *Binder) CapturePolymorphicBody(node expr.Expr) error {
 	outer, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || outer == nil {
 		return err

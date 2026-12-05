@@ -30,7 +30,7 @@ func (b *Binder) StringNode(
 			b.Prepared.RegclassConcat = true
 		}
 	}
-	if err := b.capturePolymorphicBody(node); err != nil {
+	if err := b.CapturePolymorphicBody(node); err != nil {
 		return nil, err
 	}
 	return node, nil

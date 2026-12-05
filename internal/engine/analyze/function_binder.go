@@ -35,28 +35,12 @@ func (b *Binder) BuiltinVisible(name parser.ObjectName) (bool, error) {
 	return b.builtinVisible(name, FunctionLookup)
 }
 
-func (b *Binder) BuiltinRoutineInfo(info expr.Info, provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (expr.Info, error) {
-	return b.builtinRoutineInfo(info, provider, name, inputs...)
-}
-
-func (b *Binder) BuiltinRoutineReference(provider functions.RoutineProvider, name string, inputs ...sqltype.ID) (ids.ObjectRef, error) {
-	return b.builtinRoutineReference(provider, name, inputs...)
-}
-
-func (b *Binder) SignatureError(name parser.ObjectName, pos parser.Position, types []string) error {
-	return b.functionSignatureErrorForTypes(name, pos, types)
-}
-
 func (b *Binder) AnalyzeFilter(filter parser.Expr) error {
-	_, err := b.BindAggregateFilter(parser.AggregateExpr{Filter: filter})
+	_, err := b.AnalyzeAggregateFilter(parser.AggregateExpr{Filter: filter})
 	return err
 }
 
 func (b *Binder) DefaultConsumer() bool { return b.Consumer.DefaultConsumer }
-
-func (b *Binder) ArrayType(element *sqltype.Descriptor) (*sqltype.Descriptor, bool) {
-	return b.definitionArray(element)
-}
 
 // The probe passes no label, so selectCommonUsage never fails; operands only
 // contribute their usages.
@@ -66,10 +50,6 @@ func (b *Binder) CommonUsage(usages []sqltype.Usage) sqltype.Usage {
 	}
 	common, _ := selectCommonUsage(b.BindingCatalog(), len(usages), operand, b.Type(sqltype.Text).Usage(), "", b.DiagnosticTypeName)
 	return common
-}
-
-func (b *Binder) ComparisonInfo(left, right expr.Expr) (expr.Info, error) {
-	return b.comparisonInfo(left, right)
 }
 
 func (b *Binder) Literal(value sqltype.Value, pos parser.Position) expr.Expr {
@@ -101,14 +81,6 @@ func (b *Binder) RetainUntypedParameter(arg expr.Expr) bool {
 func (b *Binder) NoteCatalogText()     { b.Prepared.RegclassConcat = true }
 func (b *Binder) NoteCatalogSnapshot() { b.Consumer.CatalogSnapshot = true }
 
-func (b *Binder) BuiltinOperatorRoutineInfo(info expr.Info, operator string, left, right sqltype.ID) (expr.Info, error) {
-	return b.builtinOperatorRoutineInfo(info, operator, left, right)
-}
-
-func (b *Binder) CaptureComparisonInput(typ *sqltype.Descriptor) error {
-	return b.captureComparisonDiagnosticInput(typ)
-}
-
 func (b *Binder) CaptureTypeInput(typ *sqltype.Descriptor) error {
 	if err := b.CaptureTypeDiagnosticInput(typ); err != nil {
 		return err
@@ -128,33 +100,17 @@ func (b *Binder) BuiltinOperatorVisible(name parser.ObjectName) (bool, error) {
 	return b.builtinVisible(name, OperatorLookup)
 }
 
-func (b *Binder) CallSignatureError(raw parser.FunctionExpr) error {
-	return b.functionSignatureError(raw)
-}
-
 func (b *Binder) LiteralNull(arg expr.Expr) bool { return exec.RandomLiteralNull(arg) }
 
 func (b *Binder) NoteVisibilitySnapshot() { b.Consumer.VisibilitySnapshot = true }
 
 func (b *Binder) Frame() uint32 { return b.Query.FrameID() }
 
-func (b *Binder) CapturePolymorphicBody(node expr.Expr) error {
-	return b.capturePolymorphicBody(node)
-}
-
 func (b *Binder) TargetSet() {
 	switch b.Clause.AggregateClause {
 	case "SELECT", "GROUP BY", "ORDER BY", "DISTINCT ON", "window definitions":
 		b.Clause.QueryHasTargetSet = true
 	}
-}
-
-func (b *Binder) RegexpSetPlacement(call functions.RegexpCall) error {
-	return b.regexpPlacement(call)
-}
-
-func (b *Binder) AnalyzeAggregateFilter(raw parser.AggregateExpr) (expr.Expr, error) {
-	return b.BindAggregateFilter(raw)
 }
 
 func (b *Binder) captureBuiltinAggregate(call functions.AggregateCall, stringSupportCount int) (plan.AggregateCall, error) {
@@ -214,10 +170,6 @@ func (b *Binder) FinishAggregate(raw parser.AggregateExpr, call functions.Aggreg
 }
 
 func (b *Binder) DomainTypeName(typ *sqltype.Descriptor) (string, error) {
-	return b.domainTypeName(typ)
-}
-
-func (b *Binder) domainTypeName(typ *sqltype.Descriptor) (string, error) {
 	if typ == nil {
 		return "unknown", nil
 	}
@@ -296,8 +248,6 @@ func withinGroupOrder(keys []functions.AggregateSortKey) []plan.SortKey {
 	}
 	return order
 }
-
-func (b *Binder) CollationName(id uint32) string { return b.collationName(id) }
 
 func (b *Binder) CommonArgumentUsage(operands []functions.Argument, label string) (sqltype.Usage, error) {
 	return selectCommonUsage(b.BindingCatalog(), len(operands), func(i int) ComparisonOperand {

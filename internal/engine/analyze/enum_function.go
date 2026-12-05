@@ -26,7 +26,7 @@ func (b *Binder) bindEnumFunction(raw parser.FunctionExpr, visible bool) (expr.E
 	}
 	selection, resolution := functions.ResolveEnum(name, visible, operands)
 	if resolution != functions.Resolved {
-		return nil, b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	switch {
 	case raw.Star:
@@ -62,7 +62,7 @@ func (b *Binder) bindEnumFunction(raw parser.FunctionExpr, visible bool) (expr.E
 		return nil, err
 	}
 	formal := [2]sqltype.ID{sqltype.AnyEnum, sqltype.AnyEnum}
-	info, err = b.builtinRoutineInfo(info, functions.EnumRoutineProvider, name, formal[:len(args)]...)
+	info, err = b.BuiltinRoutineInfo(info, functions.EnumRoutineProvider, name, formal[:len(args)]...)
 	if err != nil {
 		return nil, err
 	}

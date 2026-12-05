@@ -21,7 +21,7 @@ func (b *Binder) pointOperator(raw parser.OperatorExpr, args [2]expr.Expr) (expr
 		return nil, fmt.Errorf("stuntgres: invalid point operator")
 	}
 	properties := expr.MergeProperties(args[0].Properties(), args[1].Properties())
-	info, err := b.builtinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), name, sqltype.Point, sqltype.Point)
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), name, sqltype.Point, sqltype.Point)
 	if err != nil {
 		return nil, err
 	}

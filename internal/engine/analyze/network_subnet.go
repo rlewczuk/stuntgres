@@ -47,7 +47,7 @@ func (b *Binder) finishNetworkSubnet(raw parser.OperatorExpr, operands [2]Compar
 		namespace = raw.Name.Parts[0].Text
 	}
 	info := b.Info(b.Type(sqltype.Bool).Usage(), parser.ExpressionStart(raw), expr.MergeProperties(args[0].Properties(), args[1].Properties()))
-	info, err = b.builtinOperatorRoutineInfo(info, name, 869, 869)
+	info, err = b.BuiltinOperatorRoutineInfo(info, name, 869, 869)
 	if err != nil {
 		return nil, err
 	}

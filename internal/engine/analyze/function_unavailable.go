@@ -17,7 +17,7 @@ import (
 func (b *Binder) unavailableFunctionError(raw parser.FunctionExpr, visible bool) error {
 	identities := catalog.BuiltinRoutineIdentitiesNamed(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	if !visible || len(identities) == 0 || len(raw.ArgNames) != 0 || raw.Variadic || len(raw.Args) > 100 {
-		return b.functionSignatureError(raw)
+		return b.CallSignatureError(raw)
 	}
 	operands := make([]ComparisonOperand, len(raw.Args))
 	names := make([]string, len(raw.Args))
@@ -37,7 +37,7 @@ func (b *Binder) unavailableFunctionError(raw parser.FunctionExpr, visible bool)
 			return expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 		}
 	}
-	return b.functionSignatureErrorForTypes(raw.Name, raw.Pos, names)
+	return b.SignatureError(raw.Name, raw.Pos, names)
 }
 
 func (b *Binder) unavailableSignatureMatches(signature catalog.ProcedureSignature, defaults uint8, operands []ComparisonOperand) bool {

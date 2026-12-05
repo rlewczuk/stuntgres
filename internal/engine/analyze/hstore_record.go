@@ -45,7 +45,7 @@ func (b *Binder) bindSelectedHstoreRecord(raw parser.FunctionExpr, selected sqlC
 		Name:      procedure.Name(),
 	}
 	if len(raw.Args) != node.Arity() || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != node.Arity() {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	usage := base.SQLType.Usage()
 	for i := range node.Arity() {

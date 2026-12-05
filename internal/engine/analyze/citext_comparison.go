@@ -24,7 +24,7 @@ func (b *Binder) bindSelectedCitextComparison(raw parser.FunctionExpr, selected 
 		return nil, err
 	}
 	if len(raw.Args) != 2 || len(selected.Inputs) != 2 || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	var args [2]expr.Expr
 	properties := expr.Properties{Volatility: expr.Immutable}
@@ -52,7 +52,7 @@ func (b *Binder) bindSelectedCitextComparison(raw parser.FunctionExpr, selected 
 	if kind >= 6 {
 		return nil, fmt.Errorf("stuntgres: invalid citext comparison operation")
 	}
-	input, err := b.comparisonInfo(args[0], args[1])
+	input, err := b.ComparisonInfo(args[0], args[1])
 	if err != nil {
 		return nil, err
 	}

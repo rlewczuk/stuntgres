@@ -220,7 +220,7 @@ func (b *Binder) bindSeries(raw parser.FunctionExpr, visible bool) (expr.Expr, e
 	case "SELECT", "GROUP BY", "ORDER BY", "DISTINCT ON", "window definitions":
 		b.Clause.QueryHasTargetSet = true
 	}
-	info, err := b.builtinRoutineInfo(
+	info, err := b.BuiltinRoutineInfo(
 		b.Info(b.Type(s.result).Usage(), raw.Pos, properties),
 		functions.SeriesRoutineProvider,
 		"generate_series",

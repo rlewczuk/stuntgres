@@ -24,7 +24,7 @@ func (b *Binder) bindSelectedLtreeHierarchy(
 		return nil, err
 	}
 	if len(raw.Args) != 2 || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	var args [2]expr.Expr
 	var formals [2]*sqltype.Descriptor

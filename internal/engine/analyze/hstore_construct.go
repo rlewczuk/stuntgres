@@ -69,7 +69,7 @@ func (b *Binder) bindSelectedHstoreConstruct(raw parser.FunctionExpr, selected s
 		Name:      procedure.Name(),
 	}
 	if len(raw.Args) != node.Arity() || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != node.Arity() {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	for i := range node.Arity() {
 		arg := selected.args[i]

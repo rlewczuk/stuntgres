@@ -197,7 +197,7 @@ func TestRegexpScalarFilterPlacement(t *testing.T) {
 	}
 	set := nullCountRaw("regexp_split_to_table", literal("a b"), literal(" "))
 	filter := nullCountRaw("regexp_like", set, literal("a"))
-	_, err := b.BindAggregateFilter(parser.AggregateExpr{Name: "count", Filter: filter})
+	_, err := b.AnalyzeAggregateFilter(parser.AggregateExpr{Name: "count", Filter: filter})
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != "set-returning functions are not allowed in FILTER" || diagnostic.Hint != "" {
 		t.Fatal("FILTER lost its expression owner to aggregate arguments", err)

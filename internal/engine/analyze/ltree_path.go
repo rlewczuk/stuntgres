@@ -20,7 +20,7 @@ func (b *Binder) bindSelectedLtreePath(raw parser.FunctionExpr, selected sqlCall
 	}
 	count := operation.Arity()
 	if len(raw.Args) != count || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	var args [8]expr.Expr
 	var formals [8]*sqltype.Descriptor

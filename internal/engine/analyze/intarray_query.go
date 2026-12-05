@@ -19,7 +19,7 @@ func (b *Binder) bindSelectedIntarrayQuery(
 		return nil, err
 	}
 	if len(raw.Args) != 2 || len(raw.ArgNames) != 0 || raw.Variadic {
-		return nil, b.functionSignatureError(raw)
+		return nil, b.CallSignatureError(raw)
 	}
 	procedure := selected.Procedure
 	result, ok := b.authorityType(selected.auth, sqltype.ID(procedure.Result))

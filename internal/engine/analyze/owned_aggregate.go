@@ -45,7 +45,7 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 	if !ordered && len(args) == 0 && !raw.Star {
 		return nil, expr.ErrorAt("42809", catalog.ObjectNameText(name)+"(*) must be used to call a parameterless aggregate function", raw.Pos)
 	}
-	filter, err := b.BindAggregateFilter(raw)
+	filter, err := b.AnalyzeAggregateFilter(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +90,8 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 						"42P21",
 						fmt.Sprintf(
 							`collation mismatch between implicit collations "%s" and "%s"`,
-							b.collationName(pairInfo.CollationLeft.ID),
-							b.collationName(pairInfo.CollationRight.ID),
+							b.CollationName(pairInfo.CollationLeft.ID),
+							b.CollationName(pairInfo.CollationRight.ID),
 						),
 						pairInfo.CollationConflictPos,
 					).(*sqlstate.Error)
