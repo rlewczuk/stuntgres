@@ -3,7 +3,6 @@ package schemacmds
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
@@ -20,8 +19,8 @@ import (
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -52,53 +51,8 @@ func ExecuteSchema(
 			}
 		}
 	}
-	var stage *core.CatalogStage
-	var err error
 	noticeMark := len(op.Notices)
-	if _, create := stmt.(*parser.CreateDictionary); create {
-		stage, err = StageDictionaryDetached(e, op, stmt)
-	} else if _, alter := stmt.(*parser.AlterDictionary); alter {
-		stage, err = StageDictionaryDetached(e, op, stmt)
-	} else if drop, ok := stmt.(*parser.DropSchema); ok {
-		var manifest schemadef.SchemaDropManifest
-		manifest, err = acquireSchemaDrop(scope, drop)
-		if err != nil {
-			return core.Result{}, err
-		}
-		e.Mu.Lock()
-		stage, err = stageSchemaDropLocked(e, op, drop, manifest)
-		e.Mu.Unlock()
-	} else if create, ok := stmt.(*parser.CreateCollation); ok {
-		var plan typedef.CollationCreatePlan
-		e.Mu.Lock()
-		stage, plan, err = prepareCollationCreateLocked(e, op, create)
-		e.Mu.Unlock()
-		if err != nil || !plan.NeedsCatalogLock() {
-			e.DiscardCatalogStage(stage)
-			return core.Result{}, err
-		}
-		// Only the protected cross-encoding/insertion phase waits. Preparation
-		// retains the original exact-key absence for concurrent index errors.
-		if err = acquireCollationCatalog(scope, stage.Base); err != nil {
-			op.Notices = op.Notices[:noticeMark]
-			e.DiscardCatalogStage(stage)
-			return core.Result{}, err
-		}
-		e.Mu.Lock()
-		stage, err = completeCollationCreateLocked(e, op, stage, &plan)
-		e.Mu.Unlock()
-		if err != nil {
-			op.Notices = op.Notices[:noticeMark]
-			e.DiscardCatalogStage(stage)
-			return core.Result{}, err
-		}
-	} else {
-		func() {
-			e.Mu.Lock()
-			defer e.Mu.Unlock()
-			stage, err = stageSchemaLocked(e, op, stmt, input, scope.Output)
-		}()
-	}
+	stage, err := stageSchemaStatement(e, scope, op, stmt, input, noticeMark)
 	if err != nil || stage == nil {
 		return core.Result{}, err
 	}
@@ -111,25 +65,7 @@ func ExecuteSchema(
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	// Retain the constructor's actual fresh domain identity for bounded Restore
-	// ownership pairing; never resolve an arbitrary later object by name.
-	var created ids.ObjectRef
-	if _, domain := stmt.(*parser.CreateDomain); domain {
-		for address, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
-			if typ.SQLType.IsDomain() && stage.Base.Get(address) == nil {
-				created = e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
-				break
-			}
-		}
-	}
-	if _, statistics := stmt.(*parser.CreateStatistics); statistics {
-		for address := range catalog.OfKind[*catalog.Statistics](stage.Descriptors()) {
-			if stage.Base.Get(address) == nil {
-				created = e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
-				break
-			}
-		}
-	}
+	created := createdSchemaObject(e, stage, stmt)
 	defer e.DiscardCatalogStage(stage)
 	if kind.retirement == retirementRoots {
 		if err := acquireRoutineRetirementRoots(scope, stage); err != nil {
@@ -137,39 +73,8 @@ func ExecuteSchema(
 		}
 	}
 	if kind.identity {
-		// The identity stager records its exact source before companion
-		// displacement. Identity authority has no scalar heap resource.
-		source := stage.DomainBases[0]
-		ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), source.Address())
-		if err := scope.AcquireSequence(ref, lock.TypeExclusive, true); err != nil {
+		if err := admitTypeIdentity(e, scope, op, stage, stmt); err != nil {
 			return core.Result{}, err
-		}
-		// Composite RENAME owns its actual backing relation, just as the
-		// relation rename owner does. SET SCHEMA only mutates tuple metadata.
-		backing := ids.ObjectAddress{}
-		if identity, ok := stmt.(*parser.AlterType); ok && !identity.SetSchema {
-			typ := source.(*catalog.Type)
-			if typ.SQLType.IsComposite() {
-				backing = typ.OwningRelation
-				if err := scope.AcquireSequence(e.Catalog.Domain.Ref(ref.Epoch, backing), lock.AccessExclusive, true); err != nil {
-					return core.Result{}, err
-				}
-			}
-		}
-		e.Mu.Lock()
-		current, admissionErr := e.AuthorizationLocked(op)
-		if admissionErr == nil && (current.Catalog.Epoch() != ref.Epoch || current.Catalog.Get(ref.Address) != source) {
-			admissionErr = ids.ErrCatalogReplaced
-		}
-		if admissionErr == nil && backing != (ids.ObjectAddress{}) && current.Catalog.Get(backing) != stage.Base.Get(backing) {
-			admissionErr = ids.ErrCatalogReplaced
-		}
-		if admissionErr == nil {
-			admissionErr = current.Check(access.Requirement{Object: ref, OwnerOnly: true})
-		}
-		e.Mu.Unlock()
-		if admissionErr != nil {
-			return core.Result{}, admissionErr
 		}
 	}
 	if err := tablecmds.AcquireTypedSources(scope, stage, kind.typedSource); err != nil {
@@ -244,22 +149,127 @@ func ExecuteSchema(
 			}
 		}
 		if kind.drop == dropCascade {
-			details := stage.Drop.SchemaCascadeNames
-			if len(details) > 0 {
-				message := details[0]
-				detail := ""
-				if len(details) > 1 {
-					message = fmt.Sprintf("drop cascades to %d other objects", len(details))
-					detail = strings.Join(details, "\n")
-				}
-				op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Detail: detail})
-			}
+			view.EmitCascade(op, stage.Drop.SchemaCascadeNames)
 		}
 	}
 	if err != nil {
 		return core.Result{}, err
 	}
 	return core.Result{Created: created}, nil
+}
+
+// stageSchemaStatement builds the first catalog stage of stmt. Dictionaries
+// compile their shipped resources with Engine.Mu released, DROP SCHEMA admits
+// its manifest first, and CREATE COLLATION takes the collation catalog lock
+// between its two locked phases. A nil stage without error means there is
+// nothing to publish.
+func stageSchemaStatement(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	stmt parser.Statement,
+	input sqltype.InputEnvironment,
+	noticeMark int,
+) (*core.CatalogStage, error) {
+	switch s := stmt.(type) {
+	case *parser.CreateDictionary, *parser.AlterDictionary:
+		return StageDictionaryDetached(e, op, stmt)
+	case *parser.DropSchema:
+		manifest, err := acquireSchemaDrop(scope, s)
+		if err != nil {
+			return nil, err
+		}
+		e.Mu.Lock()
+		stage, err := stageSchemaDropLocked(e, op, s, manifest)
+		e.Mu.Unlock()
+		return stage, err
+	case *parser.CreateCollation:
+		e.Mu.Lock()
+		stage, plan, err := prepareCollationCreateLocked(e, op, s)
+		e.Mu.Unlock()
+		if err != nil || !plan.NeedsCatalogLock() {
+			e.DiscardCatalogStage(stage)
+			return nil, err
+		}
+		// Only the protected cross-encoding/insertion phase waits. Preparation
+		// retains the original exact-key absence for concurrent index errors.
+		if err = acquireCollationCatalog(scope, stage.Base); err != nil {
+			op.Notices = op.Notices[:noticeMark]
+			e.DiscardCatalogStage(stage)
+			return nil, err
+		}
+		e.Mu.Lock()
+		stage, err = completeCollationCreateLocked(e, op, stage, &plan)
+		e.Mu.Unlock()
+		if err != nil {
+			op.Notices = op.Notices[:noticeMark]
+			e.DiscardCatalogStage(stage)
+			return nil, err
+		}
+		return stage, nil
+	}
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	return stageSchemaLocked(e, op, stmt, input, scope.Output)
+}
+
+// createdSchemaObject is the fresh domain or statistics object stmt created.
+// Restore pairs ownership with this actual identity; it never resolves an
+// arbitrary later object by name.
+func createdSchemaObject(e *core.Engine, stage *core.CatalogStage, stmt parser.Statement) ids.ObjectRef {
+	switch stmt.(type) {
+	case *parser.CreateDomain:
+		for address, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
+			if typ.SQLType.IsDomain() && stage.Base.Get(address) == nil {
+				return e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
+			}
+		}
+	case *parser.CreateStatistics:
+		for address := range catalog.OfKind[*catalog.Statistics](stage.Descriptors()) {
+			if stage.Base.Get(address) == nil {
+				return e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
+			}
+		}
+	}
+	return ids.ObjectRef{}
+}
+
+// admitTypeIdentity locks the type that ALTER DOMAIN or ALTER TYPE renames or
+// moves, and a composite's backing relation for RENAME, then rechecks under
+// current authority that both are unchanged and that the actor owns the type.
+// The identity stager records its exact source before companion displacement.
+// Identity authority has no scalar heap resource.
+func admitTypeIdentity(e *core.Engine, scope *core.StatementScope, op *session.Operation, stage *core.CatalogStage, stmt parser.Statement) error {
+	source := stage.DomainBases[0]
+	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), source.Address())
+	if err := scope.AcquireSequence(ref, lock.TypeExclusive, true); err != nil {
+		return err
+	}
+	// Composite RENAME owns its actual backing relation, just as the
+	// relation rename owner does. SET SCHEMA only mutates tuple metadata.
+	backing := ids.ObjectAddress{}
+	if identity, ok := stmt.(*parser.AlterType); ok && !identity.SetSchema {
+		typ := source.(*catalog.Type)
+		if typ.SQLType.IsComposite() {
+			backing = typ.OwningRelation
+			if err := scope.AcquireSequence(e.Catalog.Domain.Ref(ref.Epoch, backing), lock.AccessExclusive, true); err != nil {
+				return err
+			}
+		}
+	}
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	current, err := e.AuthorizationLocked(op)
+	if err == nil && (current.Catalog.Epoch() != ref.Epoch || current.Catalog.Get(ref.Address) != source) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil && backing != (ids.ObjectAddress{}) && current.Catalog.Get(backing) != stage.Base.Get(backing) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil {
+		err = current.Check(access.Requirement{Object: ref, OwnerOnly: true})
+	}
+	return err
 }
 
 // Preparation owns the normal candidate, including any newly materialized TEMP
