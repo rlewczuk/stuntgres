@@ -178,7 +178,8 @@ func (t Traits) EventCommand() (tag string, eligible bool) {
 // StatementTraits returns the statement traits of stmt. It describes only
 // admitted AST kinds, never SQL source text. Each parser statement type has
 // exactly one clause; the clause starts with the facts that hold for every
-// statement of the type and then refines the ones that depend on its fields.
+// statement of the type, usually one of the presets below, and then refines
+// the ones that depend on its fields.
 // A type without a clause has the zero Traits and is refused by Execute.
 func StatementTraits(stmt parser.Statement) (t Traits) {
 	switch s := stmt.(type) {
@@ -187,13 +188,14 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.Call:
 		t = Traits{tag: "CALL", ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Insert:
-		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
+		t = dataStatement("INSERT")
+		t.InsertTag = true
 	case *parser.Update:
-		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
+		t = dataStatement("UPDATE")
 	case *parser.Delete:
-		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
+		t = dataStatement("DELETE")
 	case *parser.Merge:
-		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
+		t = dataStatement("MERGE")
 	case *parser.Select:
 		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 		if s.Locking != nil {
@@ -205,54 +207,36 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = Traits{tag: "SHOW"}
 	case *parser.Copy:
 		// Protocol stream execution shares this count; embedded Execute retains CopyBoundary.
-		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
+		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: s.From, ReplacementRead: true}
 		if s.From {
 			t.modifyingTag = "COPY FROM"
 		}
-		t.SnapshotTargetAdmission = s.From
 	case *parser.CreateQueryTable:
 		t = Traits{EventEligible: true, ExplicitUtility: true, SnapshotStatement: true, ProtocolPlanned: true}
-		switch s.Form {
-		case parser.CreateTableAs, parser.SelectInto:
-			if s.NoData {
-				t.tag = QueryCreationUtilityTag(s.Form)
-			} else {
-				t.tag, t.Counted = "SELECT", true
-			}
-		case parser.CreateMaterializedView:
-			if s.NoData {
-				t.tag = QueryCreationUtilityTag(s.Form)
-			} else {
-				t.tag, t.Counted = "SELECT", true
-			}
-		default:
-			t.tag = ""
-		}
-		switch s.Form {
-		case parser.CreateMaterializedView:
-			t.modifyingTag = "CREATE MATERIALIZED VIEW"
-		case parser.SelectInto:
-			t.modifyingTag = "SELECT INTO"
-		default:
-			t.modifyingTag = "CREATE TABLE AS"
-		}
+		t.modifyingTag = QueryCreationUtilityTag(s.Form)
 		if s.Form == parser.SelectInto {
-			t.eventTag = "SELECT INTO"
-		} else {
-			t.eventTag = QueryCreationUtilityTag(s.Form)
+			t.modifyingTag = "SELECT INTO"
 		}
-		t.TransactionalSchemaUtility = s.Form == parser.CreateTableAs || s.Form == parser.SelectInto || s.Form == parser.CreateMaterializedView
+		t.eventTag = t.modifyingTag
+		switch s.Form {
+		case parser.CreateTableAs, parser.SelectInto, parser.CreateMaterializedView:
+			t.TransactionalSchemaUtility = true
+			t.tag, t.Counted = "SELECT", true
+			if s.NoData {
+				t.tag, t.Counted = QueryCreationUtilityTag(s.Form), false
+			}
+		}
 	case *parser.ForeignDDL:
 		t = Traits{EventEligible: true, Describe: DescribeOperation, EmptyDescription: true}
 		t.tag, t.foreignAction, t.foreignSuffix = foreignDDLTagParts(s)
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
+		t.modifyingTag, t.eventTag = t.tag, t.tag
 	case *parser.CreateDatabaseStmt:
-		t = Traits{tag: "CREATE DATABASE", modifyingTag: "CREATE DATABASE", ExplicitUtility: true, OutsideBlock: "CREATE DATABASE", Describe: DescribeOperation, EmptyDescription: true}
+		t = outsideBlockUtility("CREATE DATABASE")
 	case *parser.DropDatabaseStmt:
-		t = Traits{tag: "DROP DATABASE", modifyingTag: "DROP DATABASE", ExplicitUtility: true, OutsideBlock: "DROP DATABASE", Describe: DescribeOperation, EmptyDescription: true}
+		t = outsideBlockUtility("DROP DATABASE")
 	case *parser.AlterDatabaseStmt:
-		t = Traits{tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE", ExplicitUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = explicitUtility("ALTER DATABASE")
+		t.Describe = DescribeOperation
 		// The executor reaches the block refusal only after effect-free option
 		// validation: duplicate, unknown and mixed TABLESPACE errors precede it.
 		if s.SetsTablespace() {
@@ -261,11 +245,12 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.TransactionalSchemaUtility = true
 		}
 	case *parser.CreateTablespace:
-		t = Traits{tag: "CREATE TABLESPACE", modifyingTag: "CREATE TABLESPACE", ExplicitUtility: true, OutsideBlock: "CREATE TABLESPACE", Describe: DescribeOperation, EmptyDescription: true}
+		t = outsideBlockUtility("CREATE TABLESPACE")
 	case *parser.AlterTablespaceRename:
-		t = Traits{tag: "ALTER TABLESPACE", modifyingTag: "ALTER TABLESPACE", ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = explicitUtility("ALTER TABLESPACE")
+		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 	case *parser.DropTablespace:
-		t = Traits{tag: "DROP TABLESPACE", modifyingTag: "DROP TABLESPACE", ExplicitUtility: true, OutsideBlock: "DROP TABLESPACE", Describe: DescribeOperation, EmptyDescription: true}
+		t = outsideBlockUtility("DROP TABLESPACE")
 	case *parser.Load:
 		t = Traits{tag: "LOAD", Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.SecurityLabel:
@@ -286,390 +271,314 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.AlterSystem:
 		t = Traits{tag: "ALTER SYSTEM", ExplicitUtility: true, OutsideBlock: "ALTER SYSTEM", Describe: DescribeEmpty, EmptyDescription: true}
 	case *parser.CreateTable:
-		t = Traits{tag: "CREATE TABLE", modifyingTag: "CREATE TABLE", eventTag: "CREATE TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("CREATE TABLE")
 	case *parser.DropTable:
-		t = Traits{tag: "DROP TABLE", modifyingTag: "DROP TABLE", eventTag: "DROP TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("DROP TABLE")
 	case *parser.AlterTable:
-		t = Traits{EventEligible: true, TransactionalSchemaUtility: true, EmptyDescription: true}
-		t.tag = "ALTER TABLE"
+		t = eventDefinition("ALTER TABLE")
 		if s.Materialized {
-			t.tag = "ALTER MATERIALIZED VIEW"
+			t = eventDefinition("ALTER MATERIALIZED VIEW")
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
+		t.TransactionalSchemaUtility = true
 	case *parser.AlterTableAllInTablespace:
-		t = Traits{EventEligible: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-		t.tag = "ALTER TABLE"
+		t = eventDefinition("ALTER TABLE")
 		if s.Materialized {
-			t.tag = "ALTER MATERIALIZED VIEW"
+			t = eventDefinition("ALTER MATERIALIZED VIEW")
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
-	case *parser.AlterTableDefault:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
-	case *parser.AlterTableOf:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
-	case *parser.AlterTableAttachPartition:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
+	case *parser.AlterTableDefault, *parser.AlterTableRenameColumn, *parser.AlterTableRenameTable, *parser.AlterTableSetSchema:
+		t = schemaDefinition("ALTER TABLE")
+	case *parser.AlterTableOf, *parser.AlterTableAttachPartition:
+		t = schemaAfterSnapshot("ALTER TABLE")
 	case *parser.AlterTableDetachPartition:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
 		// Concurrent detach, like concurrent index creation, owns independently
 		// committed phases rather than the lexical event utility's one journal.
+		t = schemaAfterSnapshot("ALTER TABLE")
 		t.EventEligible = s.Mode != parser.DetachConcurrent
 		t.EarlyStandaloneUtility = s.Mode == parser.DetachConcurrent
-	case *parser.AlterTableRenameColumn:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
-	case *parser.AlterTableRenameTable:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
-	case *parser.AlterTableSetSchema:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
 	case *parser.AlterTableRenameConstraint:
-		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeEmpty}
-	case *parser.CreateRange:
-		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true, EmptyDescription: true}
-	case *parser.CreateEnum:
-		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true, EmptyDescription: true}
+		t = schemaDefinition("ALTER TABLE")
+		t.Describe, t.EmptyDescription = DescribeEmpty, false
+	case *parser.CreateRange, *parser.CreateEnum:
+		t = eventDefinition("CREATE TYPE")
 	case *parser.CreateComposite:
-		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("CREATE TYPE")
 	case *parser.AlterEnum:
-		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true, EmptyDescription: true}
-	case *parser.AlterComposite:
-		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
-	case *parser.AlterType:
-		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = eventDefinition("ALTER TYPE")
+	case *parser.AlterComposite, *parser.AlterType:
+		t = schemaAfterSnapshot("ALTER TYPE")
 	case *parser.DropType:
-		t = Traits{tag: "DROP TYPE", modifyingTag: "DROP TYPE", eventTag: "DROP TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("DROP TYPE")
 	case *parser.CreateDomain:
-		t = Traits{tag: "CREATE DOMAIN", modifyingTag: "CREATE DOMAIN", eventTag: "CREATE DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("CREATE DOMAIN")
 	case *parser.DropDomain:
-		t = Traits{tag: "DROP DOMAIN", modifyingTag: "DROP DOMAIN", eventTag: "DROP DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP DOMAIN")
 	case *parser.AlterDomain:
-		t = Traits{tag: "ALTER DOMAIN", modifyingTag: "ALTER DOMAIN", eventTag: "ALTER DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER DOMAIN")
 	case *parser.CreateIndex:
-		t = Traits{tag: "CREATE INDEX", modifyingTag: "CREATE INDEX", eventTag: "CREATE INDEX", ExplicitUtility: true, EarlyStandaloneUtility: true, EmptyDescription: true}
 		// Incumbent CONCURRENTLY CREATE owns independent publication phases,
 		// not this transactional utility's one Finish boundary.
+		t = indexUtility("CREATE INDEX")
 		t.EventEligible = s.Concurrent.Character == 0
 		if s.Concurrent.Character != 0 {
 			t.OutsideBlock = "CREATE INDEX CONCURRENTLY"
 		}
 	case *parser.AlterIndex:
-		t = Traits{tag: "ALTER INDEX", modifyingTag: "ALTER INDEX", eventTag: "ALTER INDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true, EmptyDescription: true}
+		t = indexUtility("ALTER INDEX")
 	case *parser.DropIndex:
-		t = Traits{tag: "DROP INDEX", modifyingTag: "DROP INDEX", eventTag: "DROP INDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true, EmptyDescription: true}
+		t = indexUtility("DROP INDEX")
 		if s.Concurrent.Character != 0 {
 			t.OutsideBlock = "DROP INDEX CONCURRENTLY"
 		}
 	case *parser.Reindex:
-		t = Traits{tag: "REINDEX", modifyingTag: "REINDEX", eventTag: "REINDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true, EmptyDescription: true}
+		t = indexUtility("REINDEX")
 	case *parser.Vacuum:
 		t = Traits{tag: "VACUUM", Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.Cluster:
-		t = Traits{tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true, Describe: DescribeOperation, EmptyDescription: true}
-		t.TransactionalSchemaUtility = len(s.Table.Parts) != 0
+		t = Traits{tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true, TransactionalSchemaUtility: len(s.Table.Parts) != 0,
+			Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.Analyze:
 		t = Traits{tag: "ANALYZE", SnapshotStatement: true, ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.CreateView:
-		t = Traits{tag: "CREATE VIEW", modifyingTag: "CREATE VIEW", eventTag: "CREATE VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("CREATE VIEW")
 	case *parser.AlterView:
-		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("ALTER VIEW")
 		if s.Materialized {
-			t.tag = "ALTER MATERIALIZED VIEW"
-		} else {
-			t.tag = "ALTER VIEW"
+			t = schemaDefinition("ALTER MATERIALIZED VIEW")
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
 	case *parser.DropView:
-		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("DROP VIEW")
 		if s.Materialized {
-			t.tag = "DROP MATERIALIZED VIEW"
-		} else {
-			t.tag = "DROP VIEW"
+			t = schemaDefinition("DROP MATERIALIZED VIEW")
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
 	case *parser.RefreshMaterializedView:
-		t = Traits{tag: "REFRESH MATERIALIZED VIEW", modifyingTag: "REFRESH MATERIALIZED VIEW", eventTag: "REFRESH MATERIALIZED VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, SnapshotStatement: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("REFRESH MATERIALIZED VIEW")
+		t.SnapshotStatement = true
 	case *parser.CreateSequence:
-		t = Traits{tag: "CREATE SEQUENCE", modifyingTag: "CREATE SEQUENCE", eventTag: "CREATE SEQUENCE", EventEligible: true, EmptyDescription: true}
+		t = eventDefinition("CREATE SEQUENCE")
 	case *parser.AlterSequence:
-		t = Traits{tag: "ALTER SEQUENCE", modifyingTag: "ALTER SEQUENCE", eventTag: "ALTER SEQUENCE", EventEligible: true, EmptyDescription: true}
+		t = eventDefinition("ALTER SEQUENCE")
 	case *parser.DropSequence:
-		t = Traits{tag: "DROP SEQUENCE", modifyingTag: "DROP SEQUENCE", eventTag: "DROP SEQUENCE", EventEligible: true, EmptyDescription: true}
+		t = eventDefinition("DROP SEQUENCE")
 	case *parser.CreateSchema:
-		t = Traits{tag: "CREATE SCHEMA", modifyingTag: "CREATE SCHEMA", eventTag: "CREATE SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("CREATE SCHEMA")
 	case *parser.AlterSchema:
-		t = Traits{tag: "ALTER SCHEMA", modifyingTag: "ALTER SCHEMA", eventTag: "ALTER SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("ALTER SCHEMA")
 	case *parser.DropSchema:
-		t = Traits{tag: "DROP SCHEMA", modifyingTag: "DROP SCHEMA", eventTag: "DROP SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("DROP SCHEMA")
 	case *parser.CreateParser:
-		t = Traits{tag: "CREATE TEXT SEARCH PARSER", modifyingTag: "CREATE TEXT SEARCH PARSER", eventTag: "CREATE TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE TEXT SEARCH PARSER")
 	case *parser.AlterParser:
-		t = Traits{tag: "ALTER TEXT SEARCH PARSER", modifyingTag: "ALTER TEXT SEARCH PARSER", eventTag: "ALTER TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER TEXT SEARCH PARSER")
 	case *parser.DropParser:
-		t = Traits{tag: "DROP TEXT SEARCH PARSER", modifyingTag: "DROP TEXT SEARCH PARSER", eventTag: "DROP TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP TEXT SEARCH PARSER")
 	case *parser.CreateConfiguration:
-		t = Traits{tag: "CREATE TEXT SEARCH CONFIGURATION", modifyingTag: "CREATE TEXT SEARCH CONFIGURATION", eventTag: "CREATE TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE TEXT SEARCH CONFIGURATION")
 	case *parser.AlterConfiguration:
-		t = Traits{tag: "ALTER TEXT SEARCH CONFIGURATION", modifyingTag: "ALTER TEXT SEARCH CONFIGURATION", eventTag: "ALTER TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER TEXT SEARCH CONFIGURATION")
 	case *parser.DropConfiguration:
-		t = Traits{tag: "DROP TEXT SEARCH CONFIGURATION", modifyingTag: "DROP TEXT SEARCH CONFIGURATION", eventTag: "DROP TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP TEXT SEARCH CONFIGURATION")
 	case *parser.CreateDictionary:
-		t = Traits{tag: "CREATE TEXT SEARCH DICTIONARY", modifyingTag: "CREATE TEXT SEARCH DICTIONARY", eventTag: "CREATE TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE TEXT SEARCH DICTIONARY")
 	case *parser.AlterDictionary:
-		t = Traits{tag: "ALTER TEXT SEARCH DICTIONARY", modifyingTag: "ALTER TEXT SEARCH DICTIONARY", eventTag: "ALTER TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER TEXT SEARCH DICTIONARY")
 	case *parser.DropDictionary:
-		t = Traits{tag: "DROP TEXT SEARCH DICTIONARY", modifyingTag: "DROP TEXT SEARCH DICTIONARY", eventTag: "DROP TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP TEXT SEARCH DICTIONARY")
 	case *parser.CreateTemplate:
-		t = Traits{tag: "CREATE TEXT SEARCH TEMPLATE", modifyingTag: "CREATE TEXT SEARCH TEMPLATE", eventTag: "CREATE TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE TEXT SEARCH TEMPLATE")
 	case *parser.AlterTemplate:
-		t = Traits{tag: "ALTER TEXT SEARCH TEMPLATE", modifyingTag: "ALTER TEXT SEARCH TEMPLATE", eventTag: "ALTER TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER TEXT SEARCH TEMPLATE")
 	case *parser.DropTemplate:
-		t = Traits{tag: "DROP TEXT SEARCH TEMPLATE", modifyingTag: "DROP TEXT SEARCH TEMPLATE", eventTag: "DROP TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP TEXT SEARCH TEMPLATE")
 	case *parser.CreateCollation:
-		t = Traits{tag: "CREATE COLLATION", modifyingTag: "CREATE COLLATION", eventTag: "CREATE COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE COLLATION")
 	case *parser.AlterCollation:
-		t = Traits{tag: "ALTER COLLATION", modifyingTag: "ALTER COLLATION", eventTag: "ALTER COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER COLLATION")
 	case *parser.DropCollation:
-		t = Traits{tag: "DROP COLLATION", modifyingTag: "DROP COLLATION", eventTag: "DROP COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP COLLATION")
 	case *parser.CreateStatistics:
-		t = Traits{tag: "CREATE STATISTICS", modifyingTag: "CREATE STATISTICS", eventTag: "CREATE STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE STATISTICS")
 	case *parser.DropStatistics:
-		t = Traits{tag: "DROP STATISTICS", modifyingTag: "DROP STATISTICS", eventTag: "DROP STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-	case *parser.AlterStatisticsTarget:
-		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-	case *parser.AlterStatisticsRename:
-		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-	case *parser.AlterStatisticsSchema:
-		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP STATISTICS")
+	case *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema:
+		t = schemaOperation("ALTER STATISTICS")
 	case *parser.CreateConversion:
-		t = Traits{tag: "CREATE CONVERSION", modifyingTag: "CREATE CONVERSION", eventTag: "CREATE CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE CONVERSION")
 	case *parser.AlterConversion:
-		t = Traits{tag: "ALTER CONVERSION", modifyingTag: "ALTER CONVERSION", eventTag: "ALTER CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER CONVERSION")
 	case *parser.DropConversion:
-		t = Traits{tag: "DROP CONVERSION", modifyingTag: "DROP CONVERSION", eventTag: "DROP CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP CONVERSION")
 	case *parser.CreateAggregate:
-		t = Traits{tag: "CREATE AGGREGATE", modifyingTag: "CREATE AGGREGATE", eventTag: "CREATE AGGREGATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE AGGREGATE")
 	case *parser.CreateTransform:
-		t = Traits{tag: "CREATE TRANSFORM", modifyingTag: "CREATE TRANSFORM", eventTag: "CREATE TRANSFORM", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE TRANSFORM")
 	case *parser.DropTransform:
-		t = Traits{tag: "DROP TRANSFORM", modifyingTag: "DROP TRANSFORM", eventTag: "DROP TRANSFORM", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP TRANSFORM")
 	case *parser.CreateCast:
-		t = Traits{tag: "CREATE CAST", modifyingTag: "CREATE CAST", eventTag: "CREATE CAST", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE CAST")
 	case *parser.DropCast:
-		t = Traits{tag: "DROP CAST", modifyingTag: "DROP CAST", eventTag: "DROP CAST", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP CAST")
 	case *parser.CreateFunction:
-		t = Traits{ExplicitUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-		t.tag = "CREATE FUNCTION"
+		t = schemaOperation("CREATE FUNCTION")
 		if s.Procedure {
-			t.tag = "CREATE PROCEDURE"
+			t = Traits{tag: "CREATE PROCEDURE", modifyingTag: "CREATE PROCEDURE", eventTag: "CREATE PROCEDURE", ExplicitUtility: true,
+				Describe: DescribeOperation, EmptyDescription: true}
 		}
-		t.modifyingTag = t.tag
-		t.eventTag, t.EventEligible = t.tag, !s.Procedure
-		t.TransactionalSchemaUtility = !s.Procedure
 	case *parser.CreateLanguage:
-		t = Traits{tag: "CREATE LANGUAGE", modifyingTag: "CREATE LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = explicitUtility("CREATE LANGUAGE")
+		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 	case *parser.AlterLanguage:
-		t = Traits{tag: "ALTER LANGUAGE", modifyingTag: "ALTER LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = explicitUtility("ALTER LANGUAGE")
+		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 	case *parser.DropLanguage:
-		t = Traits{tag: "DROP LANGUAGE", modifyingTag: "DROP LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = explicitUtility("DROP LANGUAGE")
+		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 	case *parser.Do:
 		t = Traits{tag: "DO", Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.AlterRoutine:
-		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-		t.tag = routineAlterCommandTag(s.Kind)
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
+		t = schemaOperation(routineAlterCommandTag(s.Kind))
 	case *parser.DropRoutine:
-		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
-		t.tag = routineDropCommandTag(s.Kind)
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
+		t = schemaOperation(routineDropCommandTag(s.Kind))
 	case *parser.CreateOperator:
-		t = Traits{tag: "CREATE OPERATOR", modifyingTag: "CREATE OPERATOR", eventTag: "CREATE OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE OPERATOR")
 	case *parser.AlterOperator:
-		t = Traits{tag: "ALTER OPERATOR", modifyingTag: "ALTER OPERATOR", eventTag: "ALTER OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER OPERATOR")
 	case *parser.DropOperator:
-		t = Traits{tag: "DROP OPERATOR", modifyingTag: "DROP OPERATOR", eventTag: "DROP OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP OPERATOR")
 	case *parser.CreateOperatorFamily:
-		t = Traits{tag: "CREATE OPERATOR FAMILY", modifyingTag: "CREATE OPERATOR FAMILY", eventTag: "CREATE OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE OPERATOR FAMILY")
 	case *parser.AlterOperatorFamily:
-		t = Traits{tag: "ALTER OPERATOR FAMILY", modifyingTag: "ALTER OPERATOR FAMILY", eventTag: "ALTER OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER OPERATOR FAMILY")
 	case *parser.DropOperatorFamily:
-		t = Traits{tag: "DROP OPERATOR FAMILY", modifyingTag: "DROP OPERATOR FAMILY", eventTag: "DROP OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP OPERATOR FAMILY")
 	case *parser.CreateAccessMethod:
-		t = Traits{tag: "CREATE ACCESS METHOD", modifyingTag: "CREATE ACCESS METHOD", eventTag: "CREATE ACCESS METHOD", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE ACCESS METHOD")
 	case *parser.DropAccessMethod:
-		t = Traits{tag: "DROP ACCESS METHOD", modifyingTag: "DROP ACCESS METHOD", eventTag: "DROP ACCESS METHOD", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP ACCESS METHOD")
 	case *parser.CreateOperatorClass:
-		t = Traits{tag: "CREATE OPERATOR CLASS", modifyingTag: "CREATE OPERATOR CLASS", eventTag: "CREATE OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("CREATE OPERATOR CLASS")
 	case *parser.AlterOperatorClass:
-		t = Traits{tag: "ALTER OPERATOR CLASS", modifyingTag: "ALTER OPERATOR CLASS", eventTag: "ALTER OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("ALTER OPERATOR CLASS")
 	case *parser.DropOperatorClass:
-		t = Traits{tag: "DROP OPERATOR CLASS", modifyingTag: "DROP OPERATOR CLASS", eventTag: "DROP OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = schemaOperation("DROP OPERATOR CLASS")
 	case *parser.CreateRole:
-		t = Traits{tag: "CREATE ROLE", modifyingTag: "CREATE ROLE", ExplicitUtility: true, EmptyDescription: true}
-	case *parser.AlterRole:
-		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true, EmptyDescription: true}
-	case *parser.RenameRole:
-		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true, EmptyDescription: true}
-	case *parser.AlterRoleSettings:
-		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true, EmptyDescription: true}
+		t = explicitUtility("CREATE ROLE")
+	case *parser.AlterRole, *parser.RenameRole, *parser.AlterRoleSettings:
+		t = explicitUtility("ALTER ROLE")
 	case *parser.AlterDatabaseSettings:
-		t = Traits{tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE", ExplicitUtility: true, EmptyDescription: true}
+		t = explicitUtility("ALTER DATABASE")
 	case *parser.DropRole:
-		t = Traits{tag: "DROP ROLE", modifyingTag: "DROP ROLE", ExplicitUtility: true, EmptyDescription: true}
+		t = explicitUtility("DROP ROLE")
 	case *parser.Subscription:
-		t = Traits{ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
 		switch s.Action {
 		case "create":
-			t.tag = "CREATE SUBSCRIPTION"
+			t = explicitUtility("CREATE SUBSCRIPTION")
 		case "drop":
-			t.tag = "DROP SUBSCRIPTION"
+			t = explicitUtility("DROP SUBSCRIPTION")
 		default:
-			t.tag = "ALTER SUBSCRIPTION"
+			t = explicitUtility("ALTER SUBSCRIPTION")
 		}
-		t.modifyingTag = t.tag
+		t.TransactionalSchemaUtility, t.DescribeAfterSnapshot = true, true
 	case *parser.Publication:
-		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
 		switch s.Action {
 		case parser.PublicationActionCreate:
-			t.tag = "CREATE PUBLICATION"
+			t = schemaAfterSnapshot("CREATE PUBLICATION")
 		case parser.PublicationActionDrop:
-			t.tag = "DROP PUBLICATION"
+			t = schemaAfterSnapshot("DROP PUBLICATION")
 		default:
-			t.tag = "ALTER PUBLICATION"
+			t = schemaAfterSnapshot("ALTER PUBLICATION")
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
 	case *parser.CreateEventTrigger:
-		t = Traits{tag: "CREATE EVENT TRIGGER", modifyingTag: "CREATE EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = explicitUtility("CREATE EVENT TRIGGER")
+		t.TransactionalSchemaUtility, t.DescribeAfterSnapshot = true, true
 	case *parser.AlterEventTrigger:
-		t = Traits{tag: "ALTER EVENT TRIGGER", modifyingTag: "ALTER EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = explicitUtility("ALTER EVENT TRIGGER")
+		t.TransactionalSchemaUtility, t.DescribeAfterSnapshot = true, true
 	case *parser.DropEventTrigger:
-		t = Traits{tag: "DROP EVENT TRIGGER", modifyingTag: "DROP EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = explicitUtility("DROP EVENT TRIGGER")
+		t.TransactionalSchemaUtility, t.DescribeAfterSnapshot = true, true
 	case *parser.CreateTrigger:
-		t = Traits{tag: "CREATE TRIGGER", modifyingTag: "CREATE TRIGGER", eventTag: "CREATE TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("CREATE TRIGGER")
 	case *parser.AlterTrigger:
-		t = Traits{tag: "ALTER TRIGGER", modifyingTag: "ALTER TRIGGER", eventTag: "ALTER TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("ALTER TRIGGER")
 	case *parser.DropTrigger:
-		t = Traits{tag: "DROP TRIGGER", modifyingTag: "DROP TRIGGER", eventTag: "DROP TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("DROP TRIGGER")
 	case *parser.CreateRule:
-		t = Traits{tag: "CREATE RULE", modifyingTag: "CREATE RULE", eventTag: "CREATE RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("CREATE RULE")
 	case *parser.AlterRule:
-		t = Traits{tag: "ALTER RULE", modifyingTag: "ALTER RULE", eventTag: "ALTER RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("ALTER RULE")
 	case *parser.DropRule:
-		t = Traits{tag: "DROP RULE", modifyingTag: "DROP RULE", eventTag: "DROP RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("DROP RULE")
 	case *parser.CreatePolicy:
-		t = Traits{tag: "CREATE POLICY", modifyingTag: "CREATE POLICY", eventTag: "CREATE POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("CREATE POLICY")
 	case *parser.AlterPolicy:
-		t = Traits{tag: "ALTER POLICY", modifyingTag: "ALTER POLICY", eventTag: "ALTER POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("ALTER POLICY")
 	case *parser.DropPolicy:
-		t = Traits{tag: "DROP POLICY", modifyingTag: "DROP POLICY", eventTag: "DROP POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, DescribeAfterSnapshot: true, EmptyDescription: true}
+		t = schemaAfterSnapshot("DROP POLICY")
 	case *parser.CreateExtension:
-		t = Traits{tag: "CREATE EXTENSION", modifyingTag: "CREATE EXTENSION", eventTag: "CREATE EXTENSION", EventEligible: true, EmptyDescription: true}
+		t = eventDefinition("CREATE EXTENSION")
 	case *parser.DropExtension:
-		t = Traits{tag: "DROP EXTENSION", modifyingTag: "DROP EXTENSION", eventTag: "DROP EXTENSION", EventEligible: true, EmptyDescription: true}
-	case *parser.AlterExtensionUpdate:
-		t = Traits{tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", eventTag: "ALTER EXTENSION", EventEligible: true, EmptyDescription: true}
-	case *parser.AlterExtension:
-		t = Traits{tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", eventTag: "ALTER EXTENSION", EventEligible: true, EmptyDescription: true}
+		t = eventDefinition("DROP EXTENSION")
+	case *parser.AlterExtensionUpdate, *parser.AlterExtension:
+		t = eventDefinition("ALTER EXTENSION")
 	case *parser.AlterOwner:
 		// Keep the ownership family closed rather than uppercasing arbitrary AST text.
-		t = Traits{ExplicitUtility: true, EmptyDescription: true}
 		switch s.Kind {
 		case parser.AlterOwnerKindStatistics:
-			t.tag = "ALTER STATISTICS"
+			t = schemaOperation("ALTER STATISTICS")
 		case parser.AlterOwnerKindTable:
-			t.tag = "ALTER TABLE"
+			t = schemaDefinition("ALTER TABLE")
 		case parser.AlterOwnerKindType:
-			t.tag = "ALTER TYPE"
+			t = schemaDefinition("ALTER TYPE")
 		case parser.AlterOwnerKindDomain:
-			t.tag = "ALTER DOMAIN"
+			t = schemaOperation("ALTER DOMAIN")
+		case parser.AlterOwnerKindLargeObject:
+			t = schemaDefinition("ALTER LARGE OBJECT")
 		case parser.AlterOwnerKindDatabase:
-			t.tag = "ALTER DATABASE"
+			t = explicitUtility("ALTER DATABASE")
+			t.TransactionalSchemaUtility = true
 		case parser.AlterOwnerKindTablespace:
-			t.tag = "ALTER TABLESPACE"
-		case parser.AlterOwnerKindLargeObject:
-			t.tag = "ALTER LARGE OBJECT"
-		default:
-			t.tag = ""
-		}
-		switch s.Kind {
-		case parser.AlterOwnerKindStatistics:
-			t.modifyingTag = "ALTER STATISTICS"
-		case parser.AlterOwnerKindDatabase:
-			t.modifyingTag = "ALTER DATABASE"
-		case parser.AlterOwnerKindTablespace:
-			t.modifyingTag = "ALTER TABLESPACE"
-		case parser.AlterOwnerKindLargeObject:
-			t.modifyingTag = "ALTER LARGE OBJECT"
-		case parser.AlterOwnerKindType:
-			t.modifyingTag = "ALTER TYPE"
-		case parser.AlterOwnerKindDomain:
-			t.modifyingTag = "ALTER DOMAIN"
+			t = explicitUtility("ALTER TABLESPACE")
+			t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 		case parser.AlterOwnerKindMaterializedView:
-			t.modifyingTag = "ALTER MATERIALIZED VIEW"
+			t = Traits{modifyingTag: "ALTER MATERIALIZED VIEW", eventTag: "ALTER MATERIALIZED VIEW", EventEligible: true, ExplicitUtility: true, EmptyDescription: true}
 		default:
-			t.modifyingTag = "ALTER TABLE"
-		}
-		switch s.Kind {
-		case parser.AlterOwnerKindStatistics:
-			t.eventTag, t.EventEligible = "ALTER STATISTICS", true
-		case parser.AlterOwnerKindTable:
-			t.eventTag, t.EventEligible = "ALTER TABLE", true
-		case parser.AlterOwnerKindType:
-			t.eventTag, t.EventEligible = "ALTER TYPE", true
-		case parser.AlterOwnerKindDomain:
-			t.eventTag, t.EventEligible = "ALTER DOMAIN", true
-		case parser.AlterOwnerKindLargeObject:
-			t.eventTag, t.EventEligible = "ALTER LARGE OBJECT", true
-		case parser.AlterOwnerKindMaterializedView:
-			t.eventTag, t.EventEligible = "ALTER MATERIALIZED VIEW", true
-		}
-		t.TransactionalSchemaUtility = s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTable || s.Kind == parser.AlterOwnerKindType || s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindDatabase || s.Kind == parser.AlterOwnerKindLargeObject || s.Kind == parser.AlterOwnerKindTablespace
-		if s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTablespace {
-			t.Describe = DescribeOperation
+			t = Traits{modifyingTag: "ALTER TABLE", ExplicitUtility: true, EmptyDescription: true}
 		}
 	case *parser.ReassignOwned:
-		t = Traits{tag: "REASSIGN OWNED", modifyingTag: "REASSIGN OWNED", ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = explicitUtility("REASSIGN OWNED")
+		t.TransactionalSchemaUtility = true
 	case *parser.DropOwned:
-		t = Traits{tag: "DROP OWNED", modifyingTag: "DROP OWNED", eventTag: "DROP OWNED", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+		t = schemaDefinition("DROP OWNED")
 	case *parser.AlterDefaultPrivileges:
-		t = Traits{tag: "ALTER DEFAULT PRIVILEGES", modifyingTag: "ALTER DEFAULT PRIVILEGES", eventTag: "ALTER DEFAULT PRIVILEGES", EventEligible: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = eventDefinition("ALTER DEFAULT PRIVILEGES")
+		t.Describe = DescribeOperation
 	case *parser.ObjectGrant:
-		t = Traits{Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "GRANT", Describe: DescribeOperation, EmptyDescription: true}
 		if s.Revoke {
 			t.tag = "REVOKE"
-		} else {
-			t.tag = "GRANT"
 		}
-		t.modifyingTag = t.tag
-		t.eventTag = t.tag
+		t.modifyingTag, t.eventTag = t.tag, t.tag
 		switch s.Kind {
 		case parser.ObjectGrantKindDefault, parser.ObjectGrantKindSequence, parser.ObjectGrantKindForeignServer, parser.ObjectGrantKindForeignDataWrapper, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindLargeObject:
 			t.EventEligible = true
 		}
 	case *parser.RoleMembership:
-		t = Traits{ExplicitUtility: true, EmptyDescription: true}
-		if s.Alias {
-			t.tag = "ALTER ROLE"
-		} else if s.Revoke {
-			t.tag = "REVOKE ROLE"
-		} else {
-			t.tag = "GRANT ROLE"
+		switch {
+		case s.Alias:
+			t = explicitUtility("ALTER ROLE")
+		case s.Revoke:
+			t = explicitUtility("REVOKE ROLE")
+		default:
+			t = explicitUtility("GRANT ROLE")
 		}
-		t.modifyingTag = t.tag
 	case *parser.RoleSelection:
-		t = Traits{EmptyDescription: true}
-		t.tag = "SET"
+		t = Traits{tag: "SET", EmptyDescription: true}
 		if s.ResetCommand {
 			t.tag = "RESET"
 		}
 	case *parser.SessionAuthorization:
-		t = Traits{ExplicitUtility: true, EmptyDescription: true}
-		t.tag = "SET"
+		t = Traits{tag: "SET", ExplicitUtility: true, EmptyDescription: true}
 		if s.ResetCommand {
 			t.tag = "RESET"
 		}
@@ -682,7 +591,6 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.Reset:
 		t = Traits{tag: "RESET", EmptyDescription: true}
 	case *parser.TransactionControl:
-		t = Traits{}
 		switch s.Kind {
 		case parser.KindStart:
 			t.tag = "BEGIN"
@@ -699,11 +607,8 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "COMMIT PREPARED"
 		case parser.KindRollbackPrepared:
 			t.tag = "ROLLBACK PREPARED"
-		default:
-			t.tag = ""
 		}
 	case *parser.SavepointControl:
-		t = Traits{}
 		switch s.Kind {
 		case parser.CreateSavepoint:
 			t.tag = "SAVEPOINT"
@@ -711,8 +616,6 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "ROLLBACK"
 		case parser.ReleaseSavepoint:
 			t.tag = "RELEASE"
-		default:
-			t.tag = ""
 		}
 	case *parser.PrepareSQL:
 		t = Traits{tag: "PREPARE", Describe: DescribeOperation, EmptyDescription: true}
@@ -721,26 +624,21 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		// The outer utility needs its own tag for pre-lookup admission errors.
 		t = Traits{tag: "EXECUTE", Describe: DescribeOperation}
 	case *parser.DeallocateSQL:
-		t = Traits{Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "DEALLOCATE", Describe: DescribeOperation, EmptyDescription: true}
 		if s.All {
 			t.tag = "DEALLOCATE ALL"
-		} else {
-			t.tag = "DEALLOCATE"
 		}
 	case *parser.DeclareCursor:
 		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true, SnapshotStatement: true, ProtocolPlanned: true}
 	case *parser.FetchCursor:
-		t = Traits{ReadOnlyExempt: true, Describe: DescribeOperation}
-		t.tag, t.Counted = "FETCH", true
+		t = Traits{tag: "FETCH", Counted: true, ReadOnlyExempt: true, Describe: DescribeOperation}
 		if s.Move {
-			t.tag, t.Counted = "MOVE", true
+			t.tag = "MOVE"
 		}
 	case *parser.CloseCursor:
-		t = Traits{ReadOnlyExempt: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "CLOSE CURSOR", ReadOnlyExempt: true, Describe: DescribeOperation, EmptyDescription: true}
 		if s.All {
 			t.tag = "CLOSE CURSOR ALL"
-		} else {
-			t.tag = "CLOSE CURSOR"
 		}
 	case *parser.Listen:
 		t = Traits{tag: "LISTEN", Describe: DescribeEmpty}
@@ -759,8 +657,6 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "DISCARD SEQUENCES"
 		case parser.DiscardTemp:
 			t.tag = "DISCARD TEMP"
-		default:
-			t.tag = ""
 		}
 	case *parser.Truncate:
 		t = Traits{tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE", ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
@@ -773,15 +669,59 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
 			t.EventEligible = true
 		}
-		t.ExplicitUtility = true
-		switch s.Kind {
-		case parser.CommentTable, parser.CommentView, parser.CommentColumn, parser.CommentForeignTable, parser.CommentSchema, parser.CommentRole, parser.CommentSequence, parser.CommentExtension, parser.CommentTextSearchDictionary,
-			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
-			t.ExplicitUtility = false
-		}
+		t.ExplicitUtility = !t.EventEligible && s.Kind != parser.CommentRole
 		t.ReplacementRead = s.Kind == parser.CommentTable || s.Kind == parser.CommentView || s.Kind == parser.CommentForeignTable || s.Kind == parser.CommentColumn || s.Kind == parser.CommentIndex || s.Kind == parser.CommentTrigger
 	}
 	return t
+}
+
+// The presets below name the completion tag once; the read-only refusal and
+// the event-trigger tag repeat it.
+
+// eventDefinition: a definition that fires ddl_command_start and ddl_command_end.
+func eventDefinition(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, eventTag: tag, EventEligible: true, EmptyDescription: true}
+}
+
+// schemaDefinition: an event definition that runs on the transaction journal
+// and is gated in explicit transactions.
+func schemaDefinition(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, eventTag: tag, EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, EmptyDescription: true}
+}
+
+// schemaOperation: a schema definition that Describe answers with its
+// operation description before any snapshot.
+func schemaOperation(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, eventTag: tag, EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true,
+		Describe: DescribeOperation, EmptyDescription: true}
+}
+
+// schemaAfterSnapshot: a schema definition that Describe answers with its
+// operation description after the analysis snapshot.
+func schemaAfterSnapshot(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, eventTag: tag, EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true,
+		DescribeAfterSnapshot: true, EmptyDescription: true}
+}
+
+// indexUtility: an index command whose transaction refusal precedes relation waits.
+func indexUtility(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, eventTag: tag, EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true, EmptyDescription: true}
+}
+
+// explicitUtility: a modifying utility without command events, gated in explicit transactions.
+func explicitUtility(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, ExplicitUtility: true, EmptyDescription: true}
+}
+
+// outsideBlockUtility: a utility that cannot run inside a transaction block.
+func outsideBlockUtility(tag string) Traits {
+	return Traits{tag: tag, modifyingTag: tag, ExplicitUtility: true, OutsideBlock: tag, Describe: DescribeOperation, EmptyDescription: true}
+}
+
+// dataStatement: DML that counts its rows and admits its write targets with its snapshot.
+func dataStatement(tag string) Traits {
+	return Traits{tag: tag, Counted: true, modifyingTag: tag, ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true,
+		PreparableBody: true, ProtocolPlanned: true}
 }
 
 // A skipped destination or WITH NO DATA completes as a utility, not a SELECT
