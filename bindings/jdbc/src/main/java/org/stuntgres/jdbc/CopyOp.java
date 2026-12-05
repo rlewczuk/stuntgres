@@ -113,7 +113,7 @@ abstract class CopyOp implements CopyOperation {
         try {
             connection.copyFinished(this, true);
         } catch (Throwable secondary) {
-            suppress(primary, secondary);
+            Errors.suppress(primary, secondary);
         }
         return primary;
     }
@@ -121,15 +121,5 @@ abstract class CopyOp implements CopyOperation {
     static boolean isError(int status) {
         return status == ExecStatus.FATAL_ERROR || status == ExecStatus.NONFATAL_ERROR
                 || status == ExecStatus.BAD_RESPONSE;
-    }
-
-    static void suppress(Throwable primary, Throwable secondary) {
-        if (primary != secondary) {
-            try {
-                primary.addSuppressed(secondary);
-            } catch (Throwable ignored) {
-                // Recording a secondary failure must not replace the primary.
-            }
-        }
     }
 }

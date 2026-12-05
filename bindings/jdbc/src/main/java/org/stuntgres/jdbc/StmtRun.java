@@ -113,7 +113,7 @@ abstract class StmtRun extends StmtCore {
                 primary = failure;
                 throw failure;
             }
-            suppress(primary, failure);
+            Errors.suppress(primary, failure);
         } finally {
             executing = false;
             try {
@@ -127,11 +127,11 @@ abstract class StmtRun extends StmtCore {
                     try {
                         first.setNextException(last);
                     } catch (Throwable recordingFailure) {
-                        suppress(first, last);
-                        suppress(first, recordingFailure);
+                        Errors.suppress(first, last);
+                        Errors.suppress(first, recordingFailure);
                     }
                 } else {
-                    suppress(primary, failure);
+                    Errors.suppress(primary, failure);
                 }
             }
         }
@@ -167,7 +167,7 @@ abstract class StmtRun extends StmtCore {
             } catch (Throwable failure) {
                 if (isErrorStatus(status)) {
                     SQLException primary = serverError(result);
-                    suppress(primary, failure);
+                    Errors.suppress(primary, failure);
                     throw primary;
                 }
                 throw failure;
@@ -223,7 +223,7 @@ abstract class StmtRun extends StmtCore {
             }
             SQLException primary = drained ? serverError(error)
                     : Errors.server(error, connection.logServerErrorDetail());
-            suppress(primary, failure instanceof PqException e
+            Errors.suppress(primary, failure instanceof PqException e
                     ? connection.failureWithNotices(e, this) : failure);
             return primary;
         }
@@ -247,16 +247,6 @@ abstract class StmtRun extends StmtCore {
     static final boolean isErrorStatus(int status) {
         return status == ExecStatus.FATAL_ERROR || status == ExecStatus.NONFATAL_ERROR
                 || status == ExecStatus.BAD_RESPONSE;
-    }
-
-    static final void suppress(Throwable primary, Throwable secondary) {
-        if (primary != secondary) {
-            try {
-                primary.addSuppressed(secondary);
-            } catch (Throwable ignored) {
-                // Recording a secondary failure must not replace the primary.
-            }
-        }
     }
 
     // The caller holds connection.lock. Closes a portal and its prepared statement,
@@ -305,7 +295,7 @@ abstract class StmtRun extends StmtCore {
         if (primary == null) {
             return secondary;
         }
-        suppress(primary, secondary);
+        Errors.suppress(primary, secondary);
         return primary;
     }
 

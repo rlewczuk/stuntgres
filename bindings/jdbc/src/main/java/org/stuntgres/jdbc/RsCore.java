@@ -70,7 +70,7 @@ abstract class RsCore implements ResultSet {
                 if (failure == null) {
                     failure = notifyFailure;
                 } else {
-                    StmtRun.suppress(failure, notifyFailure);
+                    Errors.suppress(failure, notifyFailure);
                 }
             }
             if (failure != null) {

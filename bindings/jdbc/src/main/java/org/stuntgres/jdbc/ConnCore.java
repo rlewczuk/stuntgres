@@ -215,7 +215,7 @@ abstract class ConnCore implements Connection {
                 retireSession(mapped);
             }
         } catch (Throwable secondary) {
-            suppress(mapped, secondary);
+            Errors.suppress(mapped, secondary);
         }
         return mapped;
     }
@@ -231,7 +231,7 @@ abstract class ConnCore implements Connection {
         }
         SQLException primary = failure(e);
         if (noticeFailure != null) {
-            suppress(primary, noticeFailure);
+            Errors.suppress(primary, noticeFailure);
         }
         return primary;
     }
@@ -275,7 +275,7 @@ abstract class ConnCore implements Connection {
                 earlier = failure;
                 throw failure;
             }
-            suppress(earlier, failure);
+            Errors.suppress(earlier, failure);
         } finally {
             try {
                 current.close();
@@ -283,17 +283,7 @@ abstract class ConnCore implements Connection {
                 if (earlier == null) {
                     throw failure;
                 }
-                suppress(earlier, failure);
-            }
-        }
-    }
-
-    private static void suppress(Throwable primary, Throwable secondary) {
-        if (primary != secondary) {
-            try {
-                primary.addSuppressed(secondary);
-            } catch (Throwable ignored) {
-                // Even recording a secondary failure must not replace the primary.
+                Errors.suppress(earlier, failure);
             }
         }
     }

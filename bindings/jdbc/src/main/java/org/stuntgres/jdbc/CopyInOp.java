@@ -112,12 +112,12 @@ final class CopyInOp extends CopyOp implements CopyIn {
             if (error != null) {
                 PSQLException primary = connection.serverError(error);
                 if (noticeFailure != null) {
-                    suppress(primary, noticeFailure);
+                    Errors.suppress(primary, noticeFailure);
                 }
                 try {
                     connection.copyFinished(this, true);
                 } catch (SQLException | RuntimeException | Error failure) {
-                    suppress(primary, failure);
+                    Errors.suppress(primary, failure);
                 }
                 throw primary;
             }
@@ -126,7 +126,7 @@ final class CopyInOp extends CopyOp implements CopyIn {
                 connection.copyFinished(this, false);
             } catch (SQLException | RuntimeException | Error failure) {
                 if (noticeFailure != null) {
-                    suppress(failure, noticeFailure);
+                    Errors.suppress(failure, noticeFailure);
                 }
                 throw failure;
             }
@@ -173,7 +173,7 @@ final class CopyInOp extends CopyOp implements CopyIn {
                 connection.copyFinished(this, true);
             } catch (SQLException | RuntimeException | Error failure) {
                 if (noticeFailure != null) {
-                    suppress(failure, noticeFailure);
+                    Errors.suppress(failure, noticeFailure);
                 }
                 throw failure;
             }

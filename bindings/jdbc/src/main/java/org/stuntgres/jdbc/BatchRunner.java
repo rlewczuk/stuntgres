@@ -129,19 +129,11 @@ final class BatchRunner {
                 first.setNextException(last);
                 return;
             } catch (Throwable recordingFailure) {
-                suppress(first, last);
-                suppress(first, recordingFailure);
+                Errors.suppress(first, last);
+                Errors.suppress(first, recordingFailure);
                 return;
             }
         }
-        suppress(primary, secondary);
-    }
-
-    private static void suppress(Throwable primary, Throwable secondary) {
-        try {
-            primary.addSuppressed(secondary);
-        } catch (Throwable ignored) {
-            // Recording a secondary failure must not replace the primary.
-        }
+        Errors.suppress(primary, secondary);
     }
 }

@@ -105,4 +105,14 @@ final class Errors {
     static SQLException cannotUnwrap(Class<?> iface) {
         return new SQLException("Cannot unwrap to " + iface.getName());
     }
+
+    static void suppress(Throwable primary, Throwable secondary) {
+        if (primary != secondary) {
+            try {
+                primary.addSuppressed(secondary);
+            } catch (Throwable ignored) {
+                // Recording a secondary failure must not replace the primary.
+            }
+        }
+    }
 }

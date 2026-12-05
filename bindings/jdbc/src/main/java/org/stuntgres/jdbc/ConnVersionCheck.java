@@ -92,7 +92,7 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
             List<Throwable> closings = closePq();
             SQLException mapped = failure(e);
             for (Throwable closing : closings) {
-                suppress(mapped, closing);
+                Errors.suppress(mapped, closing);
             }
             throw mapped;
         }
@@ -178,23 +178,7 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
      */
     private void closeSession(Throwable primary) {
         for (Throwable closing : closePq()) {
-            suppress(primary, closing);
-        }
-    }
-
-    /**
-     * Records a secondary failure on a primary one, never replacing the primary.
-     *
-     * @param primary the failure that will be thrown
-     * @param secondary the failure to suppress
-     */
-    private static void suppress(Throwable primary, Throwable secondary) {
-        if (primary != secondary) {
-            try {
-                primary.addSuppressed(secondary);
-            } catch (Throwable ignored) {
-                // Recording a secondary failure must not replace the primary.
-            }
+            Errors.suppress(primary, closing);
         }
     }
 

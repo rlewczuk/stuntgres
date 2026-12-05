@@ -156,7 +156,7 @@ abstract class ConnCopyState extends ConnXml {
                 // Discard the rows of a copy to the client.
             }
         } catch (PqException e) {
-            CopyOp.suppress(primary, failure(e));
+            Errors.suppress(primary, failure(e));
         }
         drainResults(pq, NOT_A_COPY, primary);
     }
@@ -178,12 +178,12 @@ abstract class ConnCopyState extends ConnXml {
             }
             clearTransactionFailureIfRecovered();
         } catch (PqException e) {
-            CopyOp.suppress(primary, failure(e));
+            Errors.suppress(primary, failure(e));
         }
         try {
             drainNotices(this::addWarning);
         } catch (Throwable failure) {
-            CopyOp.suppress(primary, failure);
+            Errors.suppress(primary, failure);
         }
     }
 
@@ -191,7 +191,7 @@ abstract class ConnCopyState extends ConnXml {
         try {
             endExecute(token, failed);
         } catch (Throwable failure) {
-            CopyOp.suppress(primary, failure);
+            Errors.suppress(primary, failure);
         }
     }
 }

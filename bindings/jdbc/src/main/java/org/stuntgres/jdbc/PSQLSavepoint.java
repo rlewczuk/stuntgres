@@ -71,7 +71,7 @@ public class PSQLSavepoint implements Savepoint {
     public String getPGName() throws SQLException {
         checkValid();
         if (named) {
-            return quote(name);
+            return Identifiers.quote(name);
         }
         return UNNAMED_PREFIX + id;
     }
@@ -82,9 +82,5 @@ public class PSQLSavepoint implements Savepoint {
             throw new PSQLException("The savepoint has been released.",
                     PSQLState.INVALID_SAVEPOINT_SPECIFICATION);
         }
-    }
-
-    private static String quote(String name) {
-        return '"' + name.replace("\"", "\"\"") + '"';
     }
 }

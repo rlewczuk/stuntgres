@@ -110,10 +110,6 @@ abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
         return items;
     }
 
-    private static String quote(String name) {
-        return '"' + name.replace("\"", "\"\"") + '"';
-    }
-
     private static String unquote(String name) {
         if (name.length() < 2 || name.charAt(0) != '"'
                 || name.charAt(name.length() - 1) != '"') {
@@ -190,7 +186,7 @@ abstract class DbmdTablePrivileges extends DbmdFunctionColumns {
             String table, String owner, String acl) throws SQLException {
         Map<String, Map<String, List<Grant>>> privileges = new TreeMap<>();
         if (acl == null) {
-            String name = quote(owner);
+            String name = Identifiers.quote(owner);
             addAclItem(name + "=" + DEFAULT_ACL_PRIVILEGES + "/" + name, privileges);
         } else {
             for (String item : aclItems(acl)) {

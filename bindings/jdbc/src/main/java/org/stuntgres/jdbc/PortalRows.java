@@ -74,7 +74,7 @@ final class PortalRows implements ResultData, SliceRows {
                 complete = true;
                 SQLException closeFailure = release();
                 if (closeFailure != null) {
-                    StmtRun.suppress(failure, closeFailure);
+                    Errors.suppress(failure, closeFailure);
                 }
                 throw failure;
             }
@@ -199,7 +199,7 @@ final class PortalRows implements ResultData, SliceRows {
             } catch (Throwable failure) {
                 if (StmtRun.isErrorStatus(result.status())) {
                     SQLException mapped = owner.serverError(result);
-                    StmtRun.suppress(mapped, failure);
+                    Errors.suppress(mapped, failure);
                     throw mapped;
                 }
                 throw failure;
@@ -223,7 +223,7 @@ final class PortalRows implements ResultData, SliceRows {
             if (primary == null) {
                 throw failure;
             }
-            StmtRun.suppress(primary, failure);
+            Errors.suppress(primary, failure);
         } finally {
             owner.executing = false;
         }

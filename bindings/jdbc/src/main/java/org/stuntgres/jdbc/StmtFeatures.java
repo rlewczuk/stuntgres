@@ -87,7 +87,7 @@ abstract class StmtFeatures extends StmtExtensions {
         } catch (Throwable failure) {
             if (StmtRun.isErrorStatus(status)) {
                 SQLException primary = serverError(first);
-                StmtRun.suppress(primary, failure);
+                Errors.suppress(primary, failure);
                 record(primary, closePortal(portalName, statementName));
                 throw primary;
             }
@@ -157,7 +157,7 @@ abstract class StmtFeatures extends StmtExtensions {
 
     private static void record(Throwable primary, SQLException secondary) {
         if (secondary != null) {
-            StmtRun.suppress(primary, secondary);
+            Errors.suppress(primary, secondary);
         }
     }
 }

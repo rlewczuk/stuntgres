@@ -99,7 +99,7 @@ final class CatalogTypeLookup implements TypeLookup {
         String rawName = row.string(0, 0);
         String name = rawName;
         if (!"t".equals(row.string(0, 7)) || !rawName.equals(rawName.toLowerCase(Locale.ROOT))) {
-            name = quote(row.string(0, 1)) + "." + quote(rawName);
+            name = Identifiers.quote(row.string(0, 1)) + "." + Identifiers.quote(rawName);
         }
         String objectName = "t".equals(row.string(0, 7)) ? rawName : name;
         int arrayOid = readOid(row, 5);
@@ -121,10 +121,6 @@ final class CatalogTypeLookup implements TypeLookup {
 
     private static int readOid(PqResult row, int column) {
         return Integer.parseUnsignedInt(row.string(0, column));
-    }
-
-    private static String quote(String name) {
-        return '"' + name.replace("\"", "\"\"") + '"';
     }
 
     private Oids findByName(String input, boolean array) throws SQLException {

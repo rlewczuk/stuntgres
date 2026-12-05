@@ -114,11 +114,11 @@ abstract class StmtCore implements Statement {
                 closeUnhanded(result);
             } catch (SQLException closeFailure) {
                 if (primary != null) {
-                    StmtRun.suppress(primary, closeFailure);
+                    Errors.suppress(primary, closeFailure);
                 } else if (failure == null) {
                     failure = closeFailure;
                 } else {
-                    StmtRun.suppress(failure, closeFailure);
+                    Errors.suppress(failure, closeFailure);
                 }
             }
         }

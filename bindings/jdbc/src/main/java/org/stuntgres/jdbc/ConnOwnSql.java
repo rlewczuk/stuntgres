@@ -130,17 +130,7 @@ abstract class ConnOwnSql extends ConnCore {
         try {
             super.close();
         } catch (Throwable cleanup) {
-            suppress(primary, cleanup);
-        }
-    }
-
-    private static void suppress(Throwable primary, Throwable secondary) {
-        if (primary != secondary) {
-            try {
-                primary.addSuppressed(secondary);
-            } catch (Throwable ignored) {
-                // Recording a secondary failure must not replace the primary.
-            }
+            Errors.suppress(primary, cleanup);
         }
     }
 
