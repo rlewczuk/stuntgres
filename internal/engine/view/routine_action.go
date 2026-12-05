@@ -43,16 +43,7 @@ func FreezeRoutineAction(read catalog.Read, owner ids.SessionToken, syntax parse
 			if owners == nil {
 				return
 			}
-			p.Capture.Literals = routinePresentationOccurrences(p.Capture.Literals, roots, owners)
-			p.Capture.CastUsages = routinePresentationOccurrences(p.Capture.CastUsages, roots, owners)
-			p.Capture.RoutineRefs = routinePresentationOccurrences(p.Capture.RoutineRefs, roots, owners)
-			p.Capture.OperatorRefs = routinePresentationOccurrences(p.Capture.OperatorRefs, roots, owners)
-			p.Capture.Composites = routinePresentationOccurrences(p.Capture.Composites, roots, owners)
-			p.Capture.SimilarSubstrings = routinePresentationOccurrences(p.Capture.SimilarSubstrings, roots, owners)
-			p.Capture.PosixSubstrings = routinePresentationOccurrences(p.Capture.PosixSubstrings, roots, owners)
-			p.Capture.Collations = routinePresentationOccurrences(p.Capture.Collations, roots, owners)
-			p.Capture.Columns = routinePresentationOccurrences(p.Capture.Columns, roots, owners)
-			p.Capture.Stars = routinePresentationOccurrences(p.Capture.Stars, roots, owners)
+			p.Capture = p.Capture.Project(roots, owners)
 		}), nil
 	}
 	presentation, err = prepare(presentation, syntax)
@@ -65,7 +56,7 @@ func FreezeRoutineAction(read catalog.Read, owner ids.SessionToken, syntax parse
 			return stored.RuleAction{}, err
 		}
 	}
-	if owners != nil && !routineCaptureHasOwners(binding.Capture, owners) {
+	if owners != nil && !binding.Capture.CoveredBy(owners) {
 		return stored.RuleAction{}, fmt.Errorf("stuntgres: invalid view literal occurrence path")
 	}
 	binding = freezeRoutineSources(binding)
@@ -95,55 +86,4 @@ func freezeRoutineSources(binding analyze.Binding) analyze.Binding {
 		binding.QuerySources[i].FrozenAttributes = slices.Clone(binding.QuerySources[i].Relation.Attributes)
 	}
 	return binding
-}
-
-// Root membership retains original Node/Argument identities. Strict recursive
-// validation still rejects malformed or missing occurrences within those roots.
-func routinePresentationOccurrences[T any](values map[analyze.ViewLiteralPath]T, roots, owners map[analyze.ViewLiteralPath]bool) map[analyze.ViewLiteralPath]T {
-	belongs := func(path analyze.ViewLiteralPath) bool {
-		path.Node, path.Argument = 0, 0
-		return roots[path]
-	}
-	count := 0
-	for path := range values {
-		if belongs(path) {
-			owners[path] = true
-			count++
-		}
-	}
-	if count == len(values) {
-		return values
-	}
-	if count == 0 {
-		return nil
-	}
-	projected := make(map[analyze.ViewLiteralPath]T, count)
-	for path, value := range values {
-		if belongs(path) {
-			projected[path] = value
-		}
-	}
-	return projected
-}
-
-func routineCaptureHasOwners(capture analyze.ViewCapture, frames map[analyze.ViewLiteralPath]bool) bool {
-	return routineOccurrencesHaveOwners(capture.Literals, frames) &&
-		routineOccurrencesHaveOwners(capture.CastUsages, frames) &&
-		routineOccurrencesHaveOwners(capture.RoutineRefs, frames) &&
-		routineOccurrencesHaveOwners(capture.OperatorRefs, frames) &&
-		routineOccurrencesHaveOwners(capture.Composites, frames) &&
-		routineOccurrencesHaveOwners(capture.SimilarSubstrings, frames) &&
-		routineOccurrencesHaveOwners(capture.PosixSubstrings, frames) &&
-		routineOccurrencesHaveOwners(capture.Collations, frames) &&
-		routineOccurrencesHaveOwners(capture.Columns, frames) &&
-		routineOccurrencesHaveOwners(capture.Stars, frames)
-}
-
-func routineOccurrencesHaveOwners[T any](values map[analyze.ViewLiteralPath]T, frames map[analyze.ViewLiteralPath]bool) bool {
-	for path := range values {
-		if !frames[path] {
-			return false
-		}
-	}
-	return true
 }

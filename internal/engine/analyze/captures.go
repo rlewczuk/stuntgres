@@ -188,3 +188,71 @@ type ViewLiteralPath struct {
 	// coercions of a selected parent's arguments without consuming raw ordinals.
 	Argument int
 }
+
+// Project returns the captures whose path has its root in roots: the path
+// with Node and Argument zero, so a kept capture retains its original Node and
+// Argument identity. It marks every kept path in kept. A map whose paths all
+// belong is shared, not copied; Namespaces stay as they are.
+func (c ViewCapture) Project(roots, kept map[ViewLiteralPath]bool) ViewCapture {
+	c.Literals = projectCaptures(c.Literals, roots, kept)
+	c.CastUsages = projectCaptures(c.CastUsages, roots, kept)
+	c.RoutineRefs = projectCaptures(c.RoutineRefs, roots, kept)
+	c.OperatorRefs = projectCaptures(c.OperatorRefs, roots, kept)
+	c.Composites = projectCaptures(c.Composites, roots, kept)
+	c.SimilarSubstrings = projectCaptures(c.SimilarSubstrings, roots, kept)
+	c.PosixSubstrings = projectCaptures(c.PosixSubstrings, roots, kept)
+	c.Collations = projectCaptures(c.Collations, roots, kept)
+	c.Columns = projectCaptures(c.Columns, roots, kept)
+	c.Stars = projectCaptures(c.Stars, roots, kept)
+	return c
+}
+
+// CoveredBy reports whether every captured path is in paths.
+func (c ViewCapture) CoveredBy(paths map[ViewLiteralPath]bool) bool {
+	return capturesCovered(c.Literals, paths) &&
+		capturesCovered(c.CastUsages, paths) &&
+		capturesCovered(c.RoutineRefs, paths) &&
+		capturesCovered(c.OperatorRefs, paths) &&
+		capturesCovered(c.Composites, paths) &&
+		capturesCovered(c.SimilarSubstrings, paths) &&
+		capturesCovered(c.PosixSubstrings, paths) &&
+		capturesCovered(c.Collations, paths) &&
+		capturesCovered(c.Columns, paths) &&
+		capturesCovered(c.Stars, paths)
+}
+
+func projectCaptures[T any](values map[ViewLiteralPath]T, roots, kept map[ViewLiteralPath]bool) map[ViewLiteralPath]T {
+	belongs := func(path ViewLiteralPath) bool {
+		path.Node, path.Argument = 0, 0
+		return roots[path]
+	}
+	count := 0
+	for path := range values {
+		if belongs(path) {
+			kept[path] = true
+			count++
+		}
+	}
+	if count == len(values) {
+		return values
+	}
+	if count == 0 {
+		return nil
+	}
+	projected := make(map[ViewLiteralPath]T, count)
+	for path, value := range values {
+		if belongs(path) {
+			projected[path] = value
+		}
+	}
+	return projected
+}
+
+func capturesCovered[T any](values map[ViewLiteralPath]T, paths map[ViewLiteralPath]bool) bool {
+	for path := range values {
+		if !paths[path] {
+			return false
+		}
+	}
+	return true
+}
