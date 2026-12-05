@@ -357,57 +357,31 @@ func stageSchemaLocked(
 	typeHost, routineHost, schemaHost := typecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
 	switch s := stmt.(type) {
 	case *parser.AlterStatisticsRename:
-		if err = schemadef.StageRenameStatistics(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageRenameStatistics(schemaHost, auth, s)
 	case *parser.AlterStatisticsSchema:
-		if err = schemadef.StageStatisticsNamespace(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageStatisticsNamespace(schemaHost, auth, s)
 	case *parser.AlterStatisticsTarget:
-		if err = schemadef.StageAlterStatisticsTarget(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageAlterStatisticsTarget(schemaHost, auth, s)
 	case *parser.CreateStatistics:
-		if err = schemadef.StageCreateStatistics(schemaHost, auth, s, input); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageCreateStatistics(schemaHost, auth, s, input)
 	case *parser.DropStatistics:
-		if err = schemadef.StageDropStatistics(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageDropStatistics(schemaHost, auth, s)
 	case *parser.CreateParser:
-		if err = schemadef.StageCreateParser(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageCreateParser(schemaHost, auth, s)
 	case *parser.AlterParser:
-		if err = schemadef.StageAlterParser(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageAlterParser(schemaHost, auth, s)
 	case *parser.DropParser:
-		if err = schemadef.StageDropParser(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageDropParser(schemaHost, auth, s)
 	case *parser.CreateConfiguration:
-		if err = schemadef.StageCreateConfiguration(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageCreateConfiguration(schemaHost, auth, s)
 	case *parser.AlterConfiguration:
-		if err = schemadef.StageAlterConfiguration(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageAlterConfiguration(schemaHost, auth, s)
 	case *parser.DropConfiguration:
-		if err = schemadef.StageDropConfiguration(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = schemadef.StageDropConfiguration(schemaHost, auth, s)
 	case *parser.Subscription:
-		if err = subscription.Stage(host, auth, s); err != nil {
-			return nil, err
-		}
+		err = subscription.Stage(host, auth, s)
 	case *parser.Publication:
-		if err = publication.Stage(publicationHost{host}, auth, s, input); err != nil {
-			return nil, err
-		}
+		err = publication.Stage(publicationHost{host}, auth, s, input)
 	case *parser.CreateEventTrigger, *parser.AlterEventTrigger, *parser.DropEventTrigger:
 		if err = routine.StageEventTrigger(host, auth, stmt); err != nil {
 			return nil, err
@@ -418,165 +392,85 @@ func stageSchemaLocked(
 			}
 		}
 	case *parser.CreateTemplate:
-		if err = extension.StageCreateTemplate(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageCreateTemplate(schemaHost, auth, s)
 	case *parser.AlterTemplate:
-		if err = extension.StageAlterTemplate(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageAlterTemplate(schemaHost, auth, s)
 	case *parser.DropTemplate:
-		if err = extension.StageDropTemplate(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageDropTemplate(schemaHost, auth, s)
 	case *parser.CreateDictionary:
-		if err = extension.StageCreateDictionary(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageCreateDictionary(schemaHost, auth, s)
 	case *parser.AlterDictionary:
-		if err = extension.StageAlterDictionary(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageAlterDictionary(schemaHost, auth, s)
 	case *parser.DropDictionary:
-		if err = extension.StageDropDictionary(schemaHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = extension.StageDropDictionary(schemaHost, auth, s)
 	case *parser.CreateAccessMethod:
-		if err = index.StageCreateAccessMethod(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageCreateAccessMethod(routineHost, auth, s)
 	case *parser.DropAccessMethod:
-		if err = index.StageDropAccessMethod(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageDropAccessMethod(routineHost, auth, s)
 	case *parser.CreateTransform:
-		if err = routine.StageCreateTransform(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateTransform(routineHost, auth, s)
 	case *parser.DropTransform:
-		if err = routine.StageDropTransform(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageDropTransform(routineHost, auth, s)
 	case *parser.CreateCast:
-		if err = routine.StageCreateCast(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateCast(routineHost, auth, s)
 	case *parser.DropCast:
-		if err = routine.StageDropCast(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageDropCast(routineHost, auth, s)
 	case *parser.CreateComposite:
-		if err = typedef.StageCreateCompositeLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageCreateCompositeLocked(typeHost, auth, s)
 	case *parser.CreateCollation:
-		if err = typedef.StageCreateCollationLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageCreateCollationLocked(typeHost, auth, s)
 	case *parser.AlterCollation:
-		if err = typedef.StageAlterCollationLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageAlterCollationLocked(typeHost, auth, s)
 	case *parser.DropCollation:
-		if err = typedef.StageDropCollationLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageDropCollationLocked(typeHost, auth, s)
 	case *parser.CreateConversion:
-		if err = typedef.StageCreateConversionLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageCreateConversionLocked(typeHost, auth, s)
 	case *parser.AlterConversion:
-		if err = typedef.StageAlterConversionLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageAlterConversionLocked(typeHost, auth, s)
 	case *parser.DropConversion:
-		if err = typedef.StageDropConversionLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageDropConversionLocked(typeHost, auth, s)
 	case *parser.CreateAggregate:
-		if err = routine.StageCreateAggregate(routineHost, auth, s, input); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateAggregate(routineHost, auth, s, input)
 	case *parser.CreateFunction:
-		if err = routine.StageCreateFunction(routineHost, auth, s, input); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateFunction(routineHost, auth, s, input)
 	case *parser.CreateLanguage:
-		if err = routine.StageCreateLanguage(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateLanguage(routineHost, auth, s)
 	case *parser.AlterLanguage:
-		if err = routine.StageAlterLanguage(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageAlterLanguage(routineHost, auth, s)
 	case *parser.DropLanguage:
-		if err = routine.StageDropLanguage(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageDropLanguage(routineHost, auth, s)
 	case *parser.AlterRoutine:
-		if err = routine.StageAlterRoutine(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageAlterRoutine(routineHost, auth, s)
 	case *parser.DropRoutine:
-		if err = routine.StageDropRoutine(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageDropRoutine(routineHost, auth, s)
 	case *parser.CreateOperatorFamily:
-		if err = index.StageCreateOperatorFamily(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageCreateOperatorFamily(routineHost, auth, s)
 	case *parser.AlterOperatorFamily:
-		if err = index.StageAlterOperatorFamily(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageAlterOperatorFamily(routineHost, auth, s)
 	case *parser.DropOperatorFamily:
-		if err = index.StageDropOperatorFamily(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageDropOperatorFamily(routineHost, auth, s)
 	case *parser.CreateOperatorClass:
-		if err = index.StageCreateOperatorClass(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageCreateOperatorClass(routineHost, auth, s)
 	case *parser.AlterOperatorClass:
-		if err = index.StageAlterOperatorClass(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageAlterOperatorClass(routineHost, auth, s)
 	case *parser.DropOperatorClass:
-		if err = index.StageDropOperatorClass(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = index.StageDropOperatorClass(routineHost, auth, s)
 	case *parser.CreateOperator:
-		if err = routine.StageCreateOperator(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageCreateOperator(routineHost, auth, s)
 	case *parser.AlterOperator:
-		if err = routine.StageAlterOperator(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageAlterOperator(routineHost, auth, s)
 	case *parser.DropOperator:
-		if err = routine.StageDropOperator(routineHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = routine.StageDropOperator(routineHost, auth, s)
 	case *parser.CreateDomain:
-		if err = typedef.StageCreateDomainLocked(typeHost, auth, s, input, output); err != nil {
-			return nil, err
-		}
+		err = typedef.StageCreateDomainLocked(typeHost, auth, s, input, output)
 	case *parser.AlterDomain:
-		if err = typedef.StageAlterDomainIdentityLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageAlterDomainIdentityLocked(typeHost, auth, s)
 	case *parser.DropDomain:
-		if err = typedef.StageDropDomainLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageDropDomainLocked(typeHost, auth, s)
 	case *parser.AlterType:
-		if err = typedef.StageAlterTypeIdentityLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageAlterTypeIdentityLocked(typeHost, auth, s)
 	case *parser.DropType:
-		if err = typedef.StageDropTypeLocked(typeHost, auth, s); err != nil {
-			return nil, err
-		}
+		err = typedef.StageDropTypeLocked(typeHost, auth, s)
 	case *parser.CreateSchema:
 		if staged, err := schemadef.StageCreateSchema(schemaHost, auth, s, input); err != nil || !staged {
 			return nil, err
@@ -595,6 +489,9 @@ func stageSchemaLocked(
 		}
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid schema statement")
+	}
+	if err != nil {
+		return nil, err
 	}
 	return stage, nil
 }
