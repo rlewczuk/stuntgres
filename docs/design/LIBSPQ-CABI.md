@@ -110,6 +110,7 @@ bindings/libspq/
     syntax/*.c              C11 compile-only checks of the headers
     coexist/pqstub.c, coexist/coexist.c   libpq-named symbols next to libspq
     check_symbols.sh        export-list check
+    abiparity/              ordinary Go tests for compat header and binding declaration parity
 ```
 
 Artifacts of `make libspq`, all under the git-ignored `build/libspq/`:

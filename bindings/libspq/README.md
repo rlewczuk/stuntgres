@@ -52,3 +52,10 @@ build/libspq/spq_tests --test-case='build:*'
 ```
 
 Package `spq` has ordinary Go tests: `make check RUN='^TestSPQ'`.
+
+The pure-Go tests in `tests/abiparity/` compare `libspq-compat.h`, the CPython
+`pq/_ffi.py` and `pq/_enums.py` declarations, and the JDBC `sjni.h` shim
+against `libspq-fe.h` and `libspq-ext.h`. The guard checks ABI values and types
+as well as binding symbol lookup, optionality, and owned escaping results.
+Run `go test ./bindings/libspq/tests/abiparity` to select the guard.
+`go test ./bindings/libspq/...` and `make quickcheck` discover it without cgo.
