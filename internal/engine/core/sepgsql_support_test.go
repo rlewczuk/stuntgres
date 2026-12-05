@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/typecmds"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
@@ -394,7 +395,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			if err := scope.Gate(statement); err != nil {
 				t.Fatal(err)
 			}
-			created, err := typecmds.ExecuteEnumDDL(e, scope, statement, 0)
+			created, err := typecmds.ExecuteCreateRange(e, scope, statement.(*parser.CreateRange), 0)
 			if err != nil {
 				t.Fatal(err)
 			}

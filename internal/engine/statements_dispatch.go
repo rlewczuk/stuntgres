@@ -148,8 +148,12 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(viewcmds.ExecuteDropView(e, scope, s, count))
 	case *parser.CreateSequence, *parser.AlterSequence, *parser.DropSequence:
 		return dispatched(tablecmds.ExecuteSequenceDDL(e, scope, stmt, count))
-	case *parser.CreateRange, *parser.CreateEnum, *parser.AlterEnum:
-		return dispatched(typecmds.ExecuteEnumDDL(e, scope, stmt, count))
+	case *parser.CreateRange:
+		return dispatched(typecmds.ExecuteCreateRange(e, scope, s, count))
+	case *parser.CreateEnum:
+		return dispatched(typecmds.ExecuteCreateEnum(e, scope, s, count))
+	case *parser.AlterEnum:
+		return dispatched(typecmds.ExecuteAlterEnum(e, scope, s, count))
 	case *parser.AlterDomain:
 		var result core.Result
 		var err error

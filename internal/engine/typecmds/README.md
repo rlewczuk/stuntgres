@@ -11,8 +11,8 @@ identity utilities dispatched through schemacmds stay with that family.
 
 ## Entry points
 
-`ExecuteAlterDomain`, `ExecuteAlterComposite` and `ExecuteEnumDDL` enter with
-nothing held. Resolve under Engine.Mu, wait unlocked, recheck exact original
+`ExecuteAlterDomain`, `ExecuteAlterComposite`, `ExecuteCreateEnum`,
+`ExecuteCreateRange` and `ExecuteAlterEnum` enter with nothing held. Resolve under Engine.Mu, wait unlocked, recheck exact original
 type/table identities and authority, then stage/validate one candidate.
 `AlterTableOfAndUnlock` is an admitted lock-domain continuation that releases
 Engine.Mu on return.
