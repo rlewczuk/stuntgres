@@ -195,6 +195,20 @@ func RegisterAfterStatement(h Host, b analyze.Binding, event stored.TriggerEvent
 	return nil
 }
 
+// enterMutationStatement fires the BEFORE statement triggers and registers
+// the AFTER statement triggers of event. On failure it closes inputs, the
+// query sources the executor was given (nil without them).
+func enterMutationStatement(h Host, b analyze.Binding, event stored.TriggerEvent, inputs *exec.Source) error {
+	err := BeforeStatement(h, b, event)
+	if err == nil {
+		err = RegisterAfterStatement(h, b, event)
+	}
+	if err != nil && inputs != nil {
+		inputs.Close()
+	}
+	return err
+}
+
 // CompleteAfterStatement qualifies statement conditions at producer exhaustion,
 // without draining the shared query's row or statement bodies.
 func CompleteAfterStatement(h Host, b analyze.Binding, event stored.TriggerEvent, outcome *Outcome, failure *error) {

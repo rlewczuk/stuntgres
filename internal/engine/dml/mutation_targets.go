@@ -19,6 +19,24 @@ type MutationRowIdentity struct {
 	Version ids.VersionID
 }
 
+// positionedMutationRow is the row WHERE CURRENT OF names; without
+// CURRENT OF it is the zero identity.
+func positionedMutationRow(h Host, b analyze.Binding, roles *exec.DMLObservation) (MutationRowIdentity, error) {
+	if b.CurrentOf == "" {
+		return MutationRowIdentity{}, nil
+	}
+	locator := roles.Role(exec.DMLCursorLocator)
+	locator.BeginLoop()
+	locator.StartWork()
+	positioned, err := h.PositionedRow(b)
+	locator.EndWork()
+	if err != nil {
+		return MutationRowIdentity{}, err
+	}
+	locator.Emit()
+	return positioned, nil
+}
+
 func mutationPositionMatches(positioned MutationRowIdentity, physical exec.QueryPhysicalRow, source *exec.Source) bool {
 	if positioned.Ref != physical.Leaf.Ref || positioned.Row != physical.Version.Row {
 		return false

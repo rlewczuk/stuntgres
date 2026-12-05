@@ -42,16 +42,7 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 	roles := exec.DMLObservationOf(in.Context)
 	targetActual := roles.Role(exec.DMLTargetScan)
 	predicateActual := roles.Role(exec.DMLPredicate)
-	if err := BeforeStatement(h, b, stored.TriggerDelete); err != nil {
-		if inputs != nil {
-			inputs.Close()
-		}
-		return Outcome{}, err
-	}
-	if err := RegisterAfterStatement(h, b, stored.TriggerDelete); err != nil {
-		if inputs != nil {
-			inputs.Close()
-		}
+	if err := enterMutationStatement(h, b, stored.TriggerDelete, inputs); err != nil {
 		return Outcome{}, err
 	}
 	defer CompleteAfterStatement(h, b, stored.TriggerDelete, &outcome, &err)
@@ -66,21 +57,12 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 		}
 		return Outcome{}, ids.ErrCatalogReplaced
 	}
-	var positioned MutationRowIdentity
-	if b.CurrentOf != "" {
-		var err error
-		locator := roles.Role(exec.DMLCursorLocator)
-		locator.BeginLoop()
-		locator.StartWork()
-		positioned, err = h.PositionedRow(b)
-		locator.EndWork()
-		if err != nil {
-			if inputs != nil {
-				inputs.Close()
-			}
-			return Outcome{}, err
+	positioned, err := positionedMutationRow(h, b, roles)
+	if err != nil {
+		if inputs != nil {
+			inputs.Close()
 		}
-		locator.Emit()
+		return Outcome{}, err
 	}
 	ctx := in.Context
 	input, output := h.Environments()
