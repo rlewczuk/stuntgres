@@ -57,7 +57,7 @@ func GraftRuleRoutineRecipes(view catalog.Read, owner *catalog.Relation, rule Ru
 	return NewRule(parts), nil
 }
 
-func MapRuleBindingRecipes(b analyze.Binding, mapper ruleTreeMapper) (analyze.Binding, error) {
+func MapRuleBindingRecipes(b analyze.Binding, mapper *RuleTreeMapper) (analyze.Binding, error) {
 	originalReturning := b.Returning
 	expression := func(value expr.Expr) (expr.Expr, error) { next, _, err := mapper.Expression(value); return next, err }
 	list := func(values []expr.Expr) ([]expr.Expr, bool, error) {

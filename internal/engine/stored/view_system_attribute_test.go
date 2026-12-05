@@ -76,7 +76,7 @@ func TestStoredSystemAttributeRemap(t *testing.T) {
 				program.actions[0].presentation.parts.Capture.Columns[path].Owner != original.Owner {
 				t.Fatal("remap mutated retained source")
 			}
-			mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil)
+			mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil, RuleTreeMapping{})
 			mappedExpr, _, err := mapper.Expression(original)
 			if err != nil {
 				t.Fatal(err)

@@ -21,7 +21,7 @@ func rewriteRuleFrames(
 	if len(retainedCTEs) != 0 {
 		retained = retainedCTEs[0]
 	}
-	mapper := stored.NewRuleTreeMapper(view, frame, 0, retained)
+	mapper := stored.NewRuleTreeMapper(view, frame, 0, retained, stored.RuleTreeMapping{})
 	mapped, err := mapper.Query(root)
 	if err != nil {
 		return nil, nil, err
@@ -101,5 +101,5 @@ func OffsetRuleSources(view catalog.Read, b analyze.Binding, offset int, retaine
 	if len(retainedCTEs) != 0 {
 		retained = retainedCTEs[0]
 	}
-	return stored.MapRuleBindingRecipes(b, stored.NewRuleTreeMapper(view, nil, offset, retained))
+	return stored.MapRuleBindingRecipes(b, stored.NewRuleTreeMapper(view, nil, offset, retained, stored.RuleTreeMapping{}))
 }

@@ -74,7 +74,7 @@ func TestRuleCTECommandNormalization(t *testing.T) {
 		selection := &plan.CTEDefinition{Query: provider, Owner: 1}
 		for _, protected := range []*plan.CTEDefinition{definition, selection} {
 			scan := &plan.DerivedNode{QuerySchema: plan.QuerySchema(src.Columns), Query: protected.Query, CTE: protected, ScanFrame: 1}
-			mapped, err := stored.NewRuleTreeMapper(auth.Catalog, func(frame uint32) uint32 { return frame + 7 }, 4, []*plan.CTEDefinition{protected}).Query(scan)
+			mapped, err := stored.NewRuleTreeMapper(auth.Catalog, func(frame uint32) uint32 { return frame + 7 }, 4, []*plan.CTEDefinition{protected}, stored.RuleTreeMapping{}).Query(scan)
 			if err != nil {
 				t.Fatal(err)
 			}

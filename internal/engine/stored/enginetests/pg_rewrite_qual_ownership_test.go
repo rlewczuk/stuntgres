@@ -75,7 +75,7 @@ func TestPGRewriteQualNamespaceOwnership(t *testing.T) {
 			if len(rows) != 0 {
 				original := append([]plan.RowExpr(nil), rows...)
 				frame := func(value uint32) uint32 { return value + 10 }
-				mapped, changed, err := stored.NewRuleTreeMapper(read, frame, 0, nil).Expression(condition)
+				mapped, changed, err := stored.NewRuleTreeMapper(read, frame, 0, nil, stored.RuleTreeMapping{}).Expression(condition)
 				if err != nil || !changed {
 					t.Fatal("whole-row query frame mapping failed", changed, err)
 				}

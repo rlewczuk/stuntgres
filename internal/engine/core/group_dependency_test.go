@@ -214,7 +214,7 @@ func TestGroupDependencyQueryTransforms(t *testing.T) {
 	} {
 		query := groupDependencyBinding(t, e, sql).Query.Root
 		originals := groupDependencyAggregates(query)
-		mapping := stored.NewRuleTreeMapper(e.CatalogRead(), func(frame uint32) uint32 { return frame + 10 }, 7, nil)
+		mapping := stored.NewRuleTreeMapper(e.CatalogRead(), func(frame uint32) uint32 { return frame + 10 }, 7, nil, stored.RuleTreeMapping{})
 		mapped, err := mapping.Query(query)
 		if err != nil {
 			t.Fatal(err)

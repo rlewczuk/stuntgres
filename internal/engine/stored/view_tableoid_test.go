@@ -185,7 +185,7 @@ func TestStoredTableOIDRemap(t *testing.T) {
 		capture := plan.FunctionCorrelation{Frame: 1, QueryOccurrence: 1, Pos: system.Pos}
 		function := &plan.FunctionFromNode{Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Correlations: []plan.FunctionCorrelation{capture}}
 		join := &plan.JoinNode{Left: project.Child, Right: function, Frame: 1, CorrelatedRight: true, CorrelationIdentityPrefix: true, Correlations: []plan.FunctionCorrelation{capture}}
-		mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil)
+		mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil, RuleTreeMapping{})
 		node, err := mapper.Query(join)
 		if err != nil {
 			t.Fatal(err)

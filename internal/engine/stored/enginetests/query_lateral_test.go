@@ -83,7 +83,7 @@ func lateralStoredRemap(t *testing.T) {
 	captures := []plan.FunctionCorrelation{{Frame: 1, Slot: 0, Name: "prefix", Pos: column.Pos}, {Frame: 1, QueryOccurrence: 1, Name: "zero_width", Pos: identity.Pos}, {Frame: 1, Slot: 0, Name: "nested", Pos: nestedColumn.Pos}, {Frame: 1, PresenceSlot: 4, Name: "outer_presence", Pos: presence.Pos}}
 	derived := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: project}, ScanFrame: 1, Lateral: true, Correlations: captures, RangeName: "retained", ColumnAliases: []string{"kept"}}
 	join := &plan.JoinNode{Frame: 1, Left: &plan.SourceNode{Occurrence: 0}, Right: derived, CorrelatedRight: true, CorrelationIdentityPrefix: true, Correlations: captures}
-	mapper := stored.NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 10 }, 7, nil)
+	mapper := stored.NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 10 }, 7, nil, stored.RuleTreeMapping{})
 	root, err := mapper.Query(join)
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func lateralStoredRemap(t *testing.T) {
 	if derived.Correlations[3].PresenceSlot != 4 || presence.PresenceFrame != 1 || localPresence.PresenceFrame != 2 {
 		t.Fatal("remap mutated original presence ownership")
 	}
-	unchanged, err := stored.NewRuleTreeMapper(read, nil, 0, nil).Query(derived)
+	unchanged, err := stored.NewRuleTreeMapper(read, nil, 0, nil, stored.RuleTreeMapping{}).Query(derived)
 	if err != nil {
 		t.Fatal(err)
 	}
