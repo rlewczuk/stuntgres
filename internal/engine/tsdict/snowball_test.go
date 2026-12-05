@@ -3,6 +3,7 @@ package tsdict
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"stuntgres/internal/sqltype"
 	"sync"
@@ -123,4 +124,18 @@ func TestSnowballLanguageProvider(t *testing.T) {
 			t.Fatal(language, d, err)
 		}
 	}
+}
+
+// seedSnowballDictionary returns the shared seed dictionary of language.
+func seedSnowballDictionary(language string) (*SnowballDictionary, error) {
+	seeds, err := SeedSnowballDictionaries()
+	if err != nil {
+		return nil, err
+	}
+	for _, seed := range seeds {
+		if seed.Language == language {
+			return seed.Dictionary, nil
+		}
+	}
+	return nil, fmt.Errorf("no seed Snowball dictionary %q", language)
 }

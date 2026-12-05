@@ -130,11 +130,11 @@ func TestSnowballYiddishResources(t *testing.T) {
 	if a.provider != b.provider || !a.Configured("yiddish", "") || !b.Configured("YiDdIsH", "") || b.Configured("yiddish", "") || len(a.words) != 0 || a.Filtering() {
 		t.Fatal("provider/spelling/no-list authority")
 	}
-	stock, err := DefaultYiddishSnowballDictionary()
+	stock, err := seedSnowballDictionary("yiddish")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultYiddishSnowballDictionary()
+	again, err := seedSnowballDictionary("yiddish")
 	if err != nil || stock != again || stock.provider != a.provider || !stock.Configured("yiddish", "") || len(stock.words) != 0 {
 		t.Fatal(stock, again, err)
 	}

@@ -58,15 +58,15 @@ func TestSnowballDutchRules(t *testing.T) {
 
 func TestSnowballDutchResources(t *testing.T) {
 	ctx := t.Context()
-	dutch, err := DefaultDutchSnowballDictionary()
+	dutch, err := seedSnowballDictionary("dutch")
 	if err != nil {
 		t.Fatal(err)
 	}
-	english, err := DefaultSnowballDictionary()
+	english, err := seedSnowballDictionary("english")
 	if err != nil {
 		t.Fatal(err)
 	}
-	danish, err := DefaultDanishSnowballDictionary()
+	danish, err := seedSnowballDictionary("danish")
 	if err != nil {
 		t.Fatal(err)
 	}

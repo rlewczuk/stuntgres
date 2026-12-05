@@ -29,7 +29,7 @@ func (d *TSConfiguration) Revision() ids.DefinitionRevision { return d.ObjectRev
 func (d *TSConfiguration) Name() string                     { return d.ObjectName }
 func (*TSConfiguration) Kind() ids.ObjectKind               { return ids.TSConfigurationObject }
 func (d *TSConfiguration) Seeded() bool {
-	return d.seed != noSnowballSeed || d.Pinned()
+	return d.seed.language != "" || d.Pinned()
 }
 func (d *TSConfiguration) Pinned() bool {
 	return d.Address() == (ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})

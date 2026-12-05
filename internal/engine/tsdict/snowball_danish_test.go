@@ -45,7 +45,7 @@ func TestSnowballDanishResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	danish, err := DefaultDanishSnowballDictionary()
+	danish, err := seedSnowballDictionary("danish")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,11 +21,11 @@ func TestSnowballEstonianProvider(t *testing.T) {
 	if a.provider != b.provider || !a.Configured("estonian", "") || !b.Configured("EsToNiAn", "") || b.Configured("estonian", "") || len(a.words) != 0 || a.Filtering() {
 		t.Fatal("Estonian provider/configured spelling/resource authority")
 	}
-	stock, err := DefaultEstonianSnowballDictionary()
+	stock, err := seedSnowballDictionary("estonian")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultEstonianSnowballDictionary()
+	again, err := seedSnowballDictionary("estonian")
 	if err != nil || stock != again || stock.provider != a.provider || !stock.Configured("estonian", "") || len(stock.words) != 0 {
 		t.Fatal("shared language-only bootstrap runtime", stock, again, err)
 	}

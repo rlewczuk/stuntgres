@@ -180,101 +180,7 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 		return nil, err
 	}
 	cluster.Resets.ConfigLoadedAt = time.Now().UnixMicro() - activityEpochUnixMicros
-	for _, p := range providers {
-		if err := e.RegisterCatalogProvider(p); err != nil {
-			return nil, err
-		}
-	}
-	if err := e.RegisterCatalogProvider(catalog.NamespaceProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(RelationProvider); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(stored.TypeProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.CollationProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.ConversionProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.StatisticsProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.AccessMethodProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.CastProvider{}); err != nil {
-		return nil, err
-	}
-	for _, class := range []ids.OID{ids.ForeignWrapperClassID, ids.ForeignServerClassID, ids.ForeignMappingClassID} {
-		if err := e.RegisterCatalogProvider(catalog.ForeignCatalogProvider{class}); err != nil {
-			return nil, err
-		}
-	}
-	for _, p := range []catalog.Provider{
-		extension.CatalogProvider{ids.ExtensionClassID},
-		stored.ProcedureProvider{},
-		extension.CatalogProvider{ids.TSTemplateClassID},
-		extension.CatalogProvider{ids.TSDictionaryClassID},
-	} {
-		if err := e.RegisterCatalogProvider(p); err != nil {
-			return nil, err
-		}
-	}
-	if err := e.RegisterCatalogProvider(catalog.DatabaseProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(routine.OperatorProvider{}); err != nil {
-		return nil, err
-	}
-	for _, class := range []ids.OID{ids.OperatorFamilyClassID, ids.AccessMethodOperatorClassID, ids.AccessMethodProcedureClassID} {
-		if err := e.RegisterCatalogProvider(catalog.OperatorFamilyProvider{Class: class}); err != nil {
-			return nil, err
-		}
-	}
-	if err := e.RegisterCatalogProvider(catalog.OperatorClassProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(role.ParameterProvider{Settings: &e.Settings}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.TablespaceProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.LanguageProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.TransformProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.EventTriggerProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.SubscriptionProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.ReplicationOriginProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.PublicationProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.PublicationRelationProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.PublicationNamespaceProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.TSParserProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.TSConfigurationProvider{}); err != nil {
-		return nil, err
-	}
-	if err := e.RegisterCatalogProvider(catalog.LargeObjectProvider{}); err != nil {
+	if err := e.registerCatalogProviders(providers); err != nil {
 		return nil, err
 	}
 	for _, stock := range extension.Stock() {
@@ -313,154 +219,7 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.Catalog.InstallBuiltinLanguagesLocked(bootstrap); err != nil {
 		return nil, err
 	}
-	snowball, err := tsdict.DefaultSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	arabic, err := tsdict.DefaultArabicSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	armenian, err := tsdict.DefaultArmenianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	basque, err := tsdict.DefaultBasqueSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	catalan, err := tsdict.DefaultCatalanSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	danish, err := tsdict.DefaultDanishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	dutch, err := tsdict.DefaultDutchSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	estonian, err := tsdict.DefaultEstonianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	finnish, err := tsdict.DefaultFinnishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	german, err := tsdict.DefaultGermanSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	greek, err := tsdict.DefaultGreekSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	hindi, err := tsdict.DefaultHindiSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	hungarian, err := tsdict.DefaultHungarianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	irish, err := tsdict.DefaultIrishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	italian, err := tsdict.DefaultItalianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	lithuanian, err := tsdict.DefaultLithuanianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	norwegian, err := tsdict.DefaultNorwegianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	portuguese, err := tsdict.DefaultPortugueseSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	russian, err := tsdict.DefaultRussianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	serbian, err := tsdict.DefaultSerbianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	turkish, err := tsdict.DefaultTurkishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	tamil, err := tsdict.DefaultTamilSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	yiddish, err := tsdict.DefaultYiddishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	indonesian, err := tsdict.DefaultIndonesianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	nepali, err := tsdict.DefaultNepaliSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	romanian, err := tsdict.DefaultRomanianSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	spanish, err := tsdict.DefaultSpanishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	swedish, err := tsdict.DefaultSwedishSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	french, err := tsdict.DefaultFrenchSnowballDictionary()
-	if err != nil {
-		return nil, err
-	}
-	if err := e.Catalog.InstallSnowballLocked(catalog.InstallSnowballLockedInput{
-		Owner:             bootstrap,
-		EnglishRuntime:    snowball,
-		ArabicRuntime:     arabic,
-		ArmenianRuntime:   armenian,
-		BasqueRuntime:     basque,
-		DanishRuntime:     danish,
-		DutchRuntime:      dutch,
-		EstonianRuntime:   estonian,
-		GermanRuntime:     german,
-		GreekRuntime:      greek,
-		HindiRuntime:      hindi,
-		HungarianRuntime:  hungarian,
-		IrishRuntime:      irish,
-		ItalianRuntime:    italian,
-		LithuanianRuntime: lithuanian,
-		NorwegianRuntime:  norwegian,
-		PortugueseRuntime: portuguese,
-		YiddishRuntime:    yiddish,
-		IndonesianRuntime: indonesian,
-		NepaliRuntime:     nepali,
-		RomanianRuntime:   romanian,
-		SpanishRuntime:    spanish,
-		SwedishRuntime:    swedish,
-		TamilRuntime:      tamil,
-		TurkishRuntime:    turkish,
-		SerbianRuntime:    serbian,
-		FinnishRuntime:    finnish,
-		CatalanRuntime:    catalan,
-		FrenchRuntime:     french,
-		RussianRuntime:    russian,
-	}); err != nil {
+	if err := e.installSnowballSeed(bootstrap); err != nil {
 		return nil, err
 	}
 	catalog.InstallBuiltinTablespaces(e.Catalog.State, bootstrap)
@@ -501,6 +260,71 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	e.Statistics.ResetShared(statistics.SharedWAL, cluster.Resets.WALResetAt)
 	cluster.DefaultTarget, cluster.Targets, cluster.NextOID = e, map[string]*Engine{e.DatabaseName: e}, 16384
 	return e, nil
+}
+
+// registerCatalogProviders registers the feature-owned kind providers first,
+// then the engine's own, in this order.
+func (e *Engine) registerCatalogProviders(providers []catalog.Provider) error {
+	for _, p := range providers {
+		if err := e.RegisterCatalogProvider(p); err != nil {
+			return err
+		}
+	}
+	for _, p := range []catalog.Provider{
+		catalog.NamespaceProvider{},
+		RelationProvider,
+		stored.TypeProvider{},
+		catalog.CollationProvider{},
+		catalog.ConversionProvider{},
+		catalog.StatisticsProvider{},
+		catalog.AccessMethodProvider{},
+		catalog.CastProvider{},
+		catalog.ForeignCatalogProvider{ids.ForeignWrapperClassID},
+		catalog.ForeignCatalogProvider{ids.ForeignServerClassID},
+		catalog.ForeignCatalogProvider{ids.ForeignMappingClassID},
+		extension.CatalogProvider{ids.ExtensionClassID},
+		stored.ProcedureProvider{},
+		extension.CatalogProvider{ids.TSTemplateClassID},
+		extension.CatalogProvider{ids.TSDictionaryClassID},
+		catalog.DatabaseProvider{},
+		routine.OperatorProvider{},
+		catalog.OperatorFamilyProvider{Class: ids.OperatorFamilyClassID},
+		catalog.OperatorFamilyProvider{Class: ids.AccessMethodOperatorClassID},
+		catalog.OperatorFamilyProvider{Class: ids.AccessMethodProcedureClassID},
+		catalog.OperatorClassProvider{},
+		role.ParameterProvider{Settings: &e.Settings},
+		catalog.TablespaceProvider{},
+		catalog.LanguageProvider{},
+		catalog.TransformProvider{},
+		catalog.EventTriggerProvider{},
+		catalog.SubscriptionProvider{},
+		catalog.ReplicationOriginProvider{},
+		catalog.PublicationProvider{},
+		catalog.PublicationRelationProvider{},
+		catalog.PublicationNamespaceProvider{},
+		catalog.TSParserProvider{},
+		catalog.TSConfigurationProvider{},
+		catalog.LargeObjectProvider{},
+	} {
+		if err := e.RegisterCatalogProvider(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// installSnowballSeed installs the seed Snowball dictionaries and
+// configurations in the language order of tsdict, sharing their compiled runtimes.
+func (e *Engine) installSnowballSeed(owner authorization.PrincipalRef) error {
+	dictionaries, err := tsdict.SeedSnowballDictionaries()
+	if err != nil {
+		return err
+	}
+	seeds := make([]catalog.SeedSnowball, len(dictionaries))
+	for i, d := range dictionaries {
+		seeds[i] = catalog.SeedSnowball{Language: d.Language, Stopwords: d.Stopwords, Runtime: d.Dictionary}
+	}
+	return e.Catalog.InstallSnowballLocked(owner, seeds)
 }
 func (e *Engine) CatalogRead() catalog.Read {
 	e.Mu.Lock()

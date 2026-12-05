@@ -39,11 +39,11 @@ func TestSnowballHungarianResources(t *testing.T) {
 			t.Fatal("canceled scan published backing")
 		}
 	})
-	stock, err := DefaultHungarianSnowballDictionary()
+	stock, err := seedSnowballDictionary("hungarian")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultHungarianSnowballDictionary()
+	again, err := seedSnowballDictionary("hungarian")
 	if err != nil || stock != again || !stock.Configured("hungarian", "hungarian") || stock.Filtering() {
 		t.Fatal("shared stock runtime authority", again, err)
 	}

@@ -21,11 +21,11 @@ func TestSnowballHindiDictionary(t *testing.T) {
 	if a.provider != b.provider || !a.Configured("hindi", "") || !b.Configured("HiNdI", "") || b.Configured("hindi", "") || len(a.words) != 0 || a.Filtering() {
 		t.Fatal("Hindi provider/configured spelling/resource authority")
 	}
-	stock, err := DefaultHindiSnowballDictionary()
+	stock, err := seedSnowballDictionary("hindi")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultHindiSnowballDictionary()
+	again, err := seedSnowballDictionary("hindi")
 	if err != nil || stock != again || stock.provider != a.provider || !stock.Configured("hindi", "") || len(stock.words) != 0 {
 		t.Fatal("shared language-only bootstrap runtime", stock, again, err)
 	}

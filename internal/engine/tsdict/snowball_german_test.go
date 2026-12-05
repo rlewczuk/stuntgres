@@ -190,7 +190,7 @@ func TestSnowballGermanResources(t *testing.T) {
 			t.Fatal("canceled resource scan published cache backing")
 		}
 	})
-	german, err := DefaultGermanSnowballDictionary()
+	german, err := seedSnowballDictionary("german")
 	if err != nil {
 		t.Fatal(err)
 	}

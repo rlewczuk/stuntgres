@@ -11,11 +11,11 @@ import (
 
 func TestSnowballTamilResources(t *testing.T) {
 	ctx := t.Context()
-	stock, err := DefaultTamilSnowballDictionary()
+	stock, err := seedSnowballDictionary("tamil")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultTamilSnowballDictionary()
+	again, err := seedSnowballDictionary("tamil")
 	if err != nil || stock != again || !stock.Configured("tamil", "") || stock.Filtering() || stock.words != nil {
 		t.Fatal("shared resource-free Tamil authority", again, err)
 	}
@@ -60,7 +60,7 @@ func TestSnowballTamilResources(t *testing.T) {
 	for range 3 {
 		d, err := CompileSnowballDictionary(ctx, "tamil", "english")
 		simple, se := CompileSimpleDictionary(ctx, true, "english")
-		english, ee := DefaultSnowballDictionary()
+		english, ee := seedSnowballDictionary("english")
 		if err != nil || se != nil || ee != nil {
 			t.Fatal(err, se, ee)
 		}

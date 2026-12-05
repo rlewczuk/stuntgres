@@ -86,7 +86,7 @@ func TestSnowballIndonesianRules(t *testing.T) {
 
 func TestSnowballIndonesianDictionary(t *testing.T) {
 	ctx := t.Context()
-	stock, err := DefaultIndonesianSnowballDictionary()
+	stock, err := seedSnowballDictionary("indonesian")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestSnowballIndonesianDictionary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	english, err := DefaultSnowballDictionary()
+	english, err := seedSnowballDictionary("english")
 	if err != nil || len(stopped.words) != 127 || &stopped.words[0] != &english.words[0] || stopped.provider == english.provider {
 		t.Fatal("explicit stoplist backing/provider separation", err)
 	}
@@ -156,11 +156,11 @@ func TestSnowballIndonesianDictionary(t *testing.T) {
 }
 
 func TestSnowballIndonesianLanguageProvider(t *testing.T) {
-	stock, err := DefaultIndonesianSnowballDictionary()
+	stock, err := seedSnowballDictionary("indonesian")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultIndonesianSnowballDictionary()
+	again, err := seedSnowballDictionary("indonesian")
 	if err != nil || again != stock || !stock.Configured("indonesian", "") || stock.words != nil || stock.Filtering() {
 		t.Fatal("shared language-only bootstrap provider", err)
 	}

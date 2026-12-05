@@ -76,10 +76,11 @@ func TestSnowballYiddishSeedAuthority(t *testing.T) {
 	if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(v, d); err != nil {
 		t.Fatal(err)
 	}
-	english, err := tsdict.DefaultSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
+	seeds, err := tsdict.SeedSnowballDictionaries()
+	if err != nil || seeds[0].Language != "english" {
+		t.Fatal("english seed dictionary", err)
 	}
+	english := seeds[0].Dictionary
 	for _, mutate := range []func(*catalog.TSDictionary){
 		func(d *catalog.TSDictionary) { d.Runtime = nil }, func(d *catalog.TSDictionary) { d.Runtime = english },
 		func(d *catalog.TSDictionary) { d.Options = nil },

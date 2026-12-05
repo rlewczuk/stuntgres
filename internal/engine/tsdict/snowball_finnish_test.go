@@ -168,7 +168,7 @@ func TestSnowballFinnishRegions(t *testing.T) {
 
 func TestSnowballFinnishResources(t *testing.T) {
 	ctx := t.Context()
-	d, err := DefaultFinnishSnowballDictionary()
+	d, err := seedSnowballDictionary("finnish")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,11 +200,11 @@ func TestSnowballFinnishResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	english, err := DefaultSnowballDictionary()
+	english, err := seedSnowballDictionary("english")
 	if err != nil {
 		t.Fatal(err)
 	}
-	danish, err := DefaultDanishSnowballDictionary()
+	danish, err := seedSnowballDictionary("danish")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -94,7 +94,7 @@ func TestSnowballGreekRules(t *testing.T) {
 
 func TestSnowballGreekResources(t *testing.T) {
 	ctx := t.Context()
-	stock, err := DefaultGreekSnowballDictionary()
+	stock, err := seedSnowballDictionary("greek")
 	if err != nil {
 		t.Fatal(err)
 	}

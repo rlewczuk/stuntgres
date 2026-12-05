@@ -39,11 +39,11 @@ func TestSnowballSwedishResources(t *testing.T) {
 			t.Fatal("canceled scan published resource backing")
 		}
 	})
-	d, err := DefaultSwedishSnowballDictionary()
+	d, err := seedSnowballDictionary("swedish")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultSwedishSnowballDictionary()
+	again, err := seedSnowballDictionary("swedish")
 	if err != nil || again != d || !d.Configured("swedish", "swedish") || d.Filtering() {
 		t.Fatal("immutable default singleton/provider authority", again, err)
 	}

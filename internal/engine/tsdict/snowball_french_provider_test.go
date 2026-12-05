@@ -92,11 +92,11 @@ func TestSnowballFrenchLanguageProvider(t *testing.T) {
 	if a.provider != b.provider || !a.Configured("french", "") || !b.Configured("FrEnCh", "") || b.Configured("french", "") || b.Configured("FrEnCh", "french") || a.Filtering() || len(a.words) != 0 {
 		t.Fatal("immutable provider identity/configured spelling/resource")
 	}
-	stock, err := DefaultFrenchSnowballDictionary()
+	stock, err := seedSnowballDictionary("french")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := DefaultFrenchSnowballDictionary()
+	again, err := seedSnowballDictionary("french")
 	if err != nil || again != stock || stock.provider != a.provider || !stock.Configured("french", "french") || len(stock.words) != 155 {
 		t.Fatal("shared French bootstrap runtime", stock, again, err)
 	}

@@ -47,11 +47,11 @@ func TestSnowballNepaliDictionaryResources(t *testing.T) {
 	if err != nil || stock.provider != again.provider || !stock.Configured("nepali", "nepali") || stock.Filtering() {
 		t.Fatal("shared stock runtime authority", again, err)
 	}
-	defaultFirst, err := DefaultNepaliSnowballDictionary()
+	defaultFirst, err := seedSnowballDictionary("nepali")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaultAgain, err := DefaultNepaliSnowballDictionary()
+	defaultAgain, err := seedSnowballDictionary("nepali")
 	if err != nil || defaultFirst != defaultAgain || defaultFirst.provider != stock.provider || &defaultFirst.words[0] != &stock.words[0] {
 		t.Fatal("default singleton/provider/resource backing", defaultFirst, defaultAgain, err)
 	}

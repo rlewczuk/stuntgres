@@ -57,7 +57,7 @@ func TestSnowballNorwegianRules(t *testing.T) {
 
 func TestSnowballNorwegianResources(t *testing.T) {
 	ctx := t.Context()
-	d, err := DefaultNorwegianSnowballDictionary()
+	d, err := seedSnowballDictionary("norwegian")
 	if err != nil {
 		t.Fatal(err)
 	}

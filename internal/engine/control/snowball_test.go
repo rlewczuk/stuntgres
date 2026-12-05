@@ -22,154 +22,15 @@ func snowballUnitSource(t *testing.T) Source {
 	database := &catalog.Database{ObjectAddress: store.DatabaseAddress(), ObjectRevision: 1, ObjectName: "snowball_unit", Owner: source.Bootstrap, AllowConnections: true, ConnectionLimit: -1, DefaultTablespace: catalog.DefaultTablespaceOID}
 	source.State.SetDescriptor(database.Address(), database)
 	source.State.BindName(catalog.DescriptorNameKey(database), database.Address())
-	runtime, err := tsdict.DefaultSnowballDictionary()
+	dictionaries, err := tsdict.SeedSnowballDictionaries()
 	if err != nil {
 		t.Fatal(err)
 	}
-	arabicRuntime, err := tsdict.DefaultArabicSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
+	seeds := make([]catalog.SeedSnowball, len(dictionaries))
+	for i, d := range dictionaries {
+		seeds[i] = catalog.SeedSnowball{Language: d.Language, Stopwords: d.Stopwords, Runtime: d.Dictionary}
 	}
-	armenianRuntime, err := tsdict.DefaultArmenianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	basqueRuntime, err := tsdict.DefaultBasqueSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	catalanRuntime, err := tsdict.DefaultCatalanSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	danishRuntime, err := tsdict.DefaultDanishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dutchRuntime, err := tsdict.DefaultDutchSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	estonianRuntime, err := tsdict.DefaultEstonianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	frenchRuntime, err := tsdict.DefaultFrenchSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	finnishRuntime, err := tsdict.DefaultFinnishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	germanRuntime, err := tsdict.DefaultGermanSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	greekRuntime, err := tsdict.DefaultGreekSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	hindiRuntime, err := tsdict.DefaultHindiSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	hungarianRuntime, err := tsdict.DefaultHungarianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	irishRuntime, err := tsdict.DefaultIrishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	italianRuntime, err := tsdict.DefaultItalianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	lithuanianRuntime, err := tsdict.DefaultLithuanianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	norwegianRuntime, err := tsdict.DefaultNorwegianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	portugueseRuntime, err := tsdict.DefaultPortugueseSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	russianRuntime, err := tsdict.DefaultRussianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	serbianRuntime, err := tsdict.DefaultSerbianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	turkishRuntime, err := tsdict.DefaultTurkishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tamilRuntime, err := tsdict.DefaultTamilSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	swedishRuntime, err := tsdict.DefaultSwedishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	yiddishRuntime, err := tsdict.DefaultYiddishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	indonesianRuntime, err := tsdict.DefaultIndonesianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	nepaliRuntime, err := tsdict.DefaultNepaliSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	romanianRuntime, err := tsdict.DefaultRomanianSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	spanishRuntime, err := tsdict.DefaultSpanishSnowballDictionary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.InstallSnowballLocked(catalog.InstallSnowballLockedInput{
-		Owner:             source.Bootstrap,
-		EnglishRuntime:    runtime,
-		ArabicRuntime:     arabicRuntime,
-		ArmenianRuntime:   armenianRuntime,
-		BasqueRuntime:     basqueRuntime,
-		DanishRuntime:     danishRuntime,
-		DutchRuntime:      dutchRuntime,
-		EstonianRuntime:   estonianRuntime,
-		GermanRuntime:     germanRuntime,
-		GreekRuntime:      greekRuntime,
-		HindiRuntime:      hindiRuntime,
-		HungarianRuntime:  hungarianRuntime,
-		IrishRuntime:      irishRuntime,
-		ItalianRuntime:    italianRuntime,
-		LithuanianRuntime: lithuanianRuntime,
-		NorwegianRuntime:  norwegianRuntime,
-		PortugueseRuntime: portugueseRuntime,
-		YiddishRuntime:    yiddishRuntime,
-		IndonesianRuntime: indonesianRuntime,
-		NepaliRuntime:     nepaliRuntime,
-		RomanianRuntime:   romanianRuntime,
-		SpanishRuntime:    spanishRuntime,
-		SwedishRuntime:    swedishRuntime,
-		TamilRuntime:      tamilRuntime,
-		TurkishRuntime:    turkishRuntime,
-		SerbianRuntime:    serbianRuntime,
-		FinnishRuntime:    finnishRuntime,
-		CatalanRuntime:    catalanRuntime,
-		FrenchRuntime:     frenchRuntime,
-		RussianRuntime:    russianRuntime,
-	}); err != nil {
+	if err := store.InstallSnowballLocked(source.Bootstrap, seeds); err != nil {
 		t.Fatal(err)
 	}
 	// The FDW fixture already owns ACL and integer types, including their arrays.
