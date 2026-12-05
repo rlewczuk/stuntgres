@@ -48,11 +48,9 @@ It adds no native code, no dependency and no edit of `pom.xml` or `Makefile`.
    statements, the recorded rows and all experiments of the part record. Expected values
    are established by each implementing part in reference mode and written into its test
    or its expectation file (4.3).
-3. **Class chain** as JDBC-CORE 1.3: a generated root, stub classes created by one
-   skeleton part, one chain class per method group and part (1.3). The generated root
-   ordinarily rejects with `0A000`; only the two driver-version getters, whose
-   declarations have no `throws` clause, use the interim unchecked rejection in
-   1.5 rule 2. Five methods stay rejected with `0A000` for good because pgjdbc rejects
+3. **Class chain** as JDBC-CORE 1.3: `DbmdCore` declares the interface, stub classes
+   created by one skeleton part, one chain class per method group and part (1.3). Five
+   methods stay rejected with `0A000` for good because pgjdbc rejects
    them **(observed)**: `getSuperTypes`, `getSuperTables`, `getAttributes`,
    `getPseudoColumns`, `getRowIdLifetime`.
 4. **Catalog queries run as ordinary prepared statements** (`DbmdCore.query`, 1.5), never
@@ -88,7 +86,7 @@ It adds no native code, no dependency and no edit of `pom.xml` or `Makefile`.
 ### 1.3 Class chain
 
 ```
-DatabaseMetaDataRoot               generated                                        DBMD-00
+DatabaseMetaData (java.sql)        declared by DbmdCore
 └ DbmdCore        connection, query and memory helpers, identification, wrapper     DBMD-01
   └ DbmdSqlFeatures     SQL grammar answers                                         DBMD-02A
     └ DbmdTxnFeatures     transactions, cursors, result sets, statements            DBMD-02B
@@ -142,7 +140,7 @@ below `src/test/java/org/stuntgres/`, those starting with `res:` below
 
 | Where | Files |
 |---|---|
-| `org.stuntgres.jdbc` | `DatabaseMetaDataRoot` (generated), the 20 chain classes of 1.3, `PgDatabaseMetaData`, `ConnMetaData` |
+| `org.stuntgres.jdbc` | the 20 chain classes of 1.3, `PgDatabaseMetaData`, `ConnMetaData` |
 | test support (`org.stuntgres.testing`) | `MetaFixture`, `MetaRows` (section 4) |
 | test resources | `testing/dbmd-fixture.sql` (4.1); one expectation file per result-set test class under `jdbc/dbmd/` (4.3) |
 | tests (`org.stuntgres.jdbc`) | one or two test classes per part, named in 8.1 |
@@ -152,66 +150,19 @@ below `src/test/java/org/stuntgres/`, those starting with `res:` below
 1. **JDBC-CORE 1.5 applies** to this layer: lock (every public method of the metadata
    object that reaches the connection runs under `connection.lock`; a method that
    returns a literal needs no lock), generation and source conventions, constructors,
-   visibility, errors, and JDK modules. The only metadata-specific exception to the
-   generated-body convention is the pair of overrides in rule 2 below.
-2. **Root.** JDBC-CORE 1.5 rule 2 names five other roots, not `DatabaseMetaDataRoot`.
-   DBMD-00 uses its generation conventions for `org.stuntgres.jdbc.DatabaseMetaDataRoot`,
-   including the generation comment and a throwaway script kept uncommitted under
-   `.cswd/tmp/JDBC-DBMD-00-SKELETON/`. The input is `javap` output of
-   `java.sql.DatabaseMetaData` on JDK 17 (`.cswd/tmp/JDBC-DESIGN-METADATA/inv/javap.txt`).
-   Generate 177 overrides: the 174 abstract methods, `unwrap` and `isWrapperFor` from
-   `Wrapper`, and `supportsRefCursors()`. Leave `getMaxLogicalLobSize()` and
-   `supportsSharding()` inherited throughout the chain; their JDK defaults return `0`
-   and `false`, respectively. The root constructor is `DatabaseMetaDataRoot()`.
-
-   Of the 177 overrides, 175 directly use
+   visibility, errors, and JDK modules.
+2. **Rejected methods.** The five permanent rejections of decision 3 are written in
+   `PgDatabaseMetaData` (JDBC-CORE 1.5 rule 2):
    `throw Errors.notImplemented(PgDatabaseMetaData.class, "<signature>");`
-   (`SQLFeatureNotSupportedException`, `0A000`), including `supportsRefCursors()` and
-   the five permanent rejections in decision 3. Those five are never overridden
-   further down the chain.
-
-   This local rule qualifies the generic rejection summary in JDBC-CORE 1.3: exactly
-   the two driver-version getters have no `throws` clause and cannot directly throw
-   the checked factory exception. Generate these exact concrete, public, non-final,
-   zero-argument instance overrides in `DatabaseMetaDataRoot`, not in
-   `PgDatabaseMetaData` or an intermediate stub:
-
-   ```java
-   @Override
-   public int getDriverMajorVersion() {
-       throw new java.lang.UnsupportedOperationException(
-               "Method org.stuntgres.jdbc.PgDatabaseMetaData.getDriverMajorVersion()"
-                       + " is not yet implemented.");
-   }
-
-   @Override
-   public int getDriverMinorVersion() {
-       throw new java.lang.UnsupportedOperationException(
-               "Method org.stuntgres.jdbc.PgDatabaseMetaData.getDriverMinorVersion()"
-                       + " is not yet implemented.");
-   }
-   ```
-
-   The generator accepts the missing `throws` clause and selects these bodies only
-   for the two exact declarations, not for no-throws methods in general. Each
-   direct `java.lang.UnsupportedOperationException(String)` has a null cause and
-   no SQLState. The split literal is a compile-time constant to fit the 100-column
-   source limit. Neither body calls the factory, wraps or bypasses a checked exception,
-   suppresses warnings, returns a fabricated version, takes a lock, or does any
-   other work.
-
-   These are interim rejections, not permanent ones. DBMD-01-BASE overrides both on
-   `DbmdCore` with the real answers (3.2): the first and second numbers of `version`
-   in `/org/stuntgres/version.properties`. Its `DbmdOwnIdentityTest.driverVersion`
-   checks the public metadata answers against `org.stuntgres.Driver`'s major and
-   minor versions.
+   (`SQLFeatureNotSupportedException`, `0A000`). `DbmdCore` answers the two
+   driver-version getters (3.2); `DbmdTxnFeatures` answers `supportsRefCursors()`.
 3. **Constructors** of the chain classes: `(PgConnection connection)`, passed up;
    `PgDatabaseMetaData`'s is package-private. A stub is the class declaration, the
    constructor and a one-line comment naming the owner part.
 4. **`DbmdCore`** (DBMD-01) is the only class that other chain classes call into:
 
 ```java
-abstract class DbmdCore extends DatabaseMetaDataRoot           // jdbc/DbmdCore.java
+abstract class DbmdCore implements DatabaseMetaData           // jdbc/DbmdCore.java
     DbmdCore(PgConnection connection);
     final PgConnection connection;
     final ResultSet query(String sql, String... parameters) throws SQLException;
@@ -254,7 +205,7 @@ without the `JDBC-` prefix. Kinds:
 - **computed**: read from the server or the connection (section 3 says how);
 - **own**: this driver's own answer, not pgjdbc's (3.2);
 - **result set**: section 5;
-- **rejected**: stays in the generated root and raises `SQLFeatureNotSupportedException`
+- **rejected**: written in `PgDatabaseMetaData` and raises `SQLFeatureNotSupportedException`
   `0A000`, as pgjdbc does **(observed)**;
 - **JDK default**: the interface's default body is kept; it gives pgjdbc's answer
   **(observed: `getMaxLogicalLobSize()` 0, `supportsSharding()` false)**.
@@ -1016,7 +967,7 @@ Columns of `getClientInfoProperties` **(observed, 4)**: `NAME` varchar, `MAX_LEN
 ### 5.19 Rejected methods
 
 `getSuperTypes`, `getSuperTables`, `getAttributes`, `getPseudoColumns` and
-`getRowIdLifetime` are not overridden: the generated root raises
+`getRowIdLifetime` are written in `PgDatabaseMetaData` (1.5 rule 2) and raise
 `SQLFeatureNotSupportedException` `0A000` (`Errors.notImplemented`), as pgjdbc does
 **(observed; `PgDMD` 3547 to 3610)**. DBMD-00 tests the five in a `@ReferenceToo` class.
 

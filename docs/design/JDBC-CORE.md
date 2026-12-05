@@ -121,22 +121,20 @@ design points of the part record.
 Plan B14: a class too large for one part is a chain of abstract classes, one file per
 part. Every chain has the same shape:
 
-- A **root** class, generated once from the interface (1.5 rule 2): it implements every
-  method by raising `SQLFeatureNotSupportedException` `0A000` (`Errors.notImplemented`).
-  A method that pgjdbc rejects stays there for good; every other method is overridden
-  further down the chain.
+- The **first chain class** declares the interface (`implements`); the classes above it
+  implement its methods group by group.
 - **Chain classes**: package-private abstract classes, each `extends` the one above. The
   skeleton part of a chain creates all of them as *stubs* (the class with its constructor
   and nothing else). Later parts replace their own stub unless the chain below marks a
   staged handoff: extend that class without replacing the members another part owns.
-- The **concrete class** at the end: public, constructor only, created by the skeleton
-  part and never edited again.
+- The **concrete class** at the end: public; its constructor and the methods the driver
+  rejects (1.5 rule 2), nothing else.
 - **Extension stubs** for later designs sit directly above the concrete class. A later
   design owns such a stub: it replaces that one file, and when it needs several files it
   lets the stub extend new classes of its own. It edits nothing else.
 
 ```
-ConnectionRoot                     generated                                          CONN-00
+Connection (java.sql)              declared by ConnCore
 └ ConnCore        open, close, isClosed, lock, pq access, warnings                    CONN-01A
   └ ConnOwnSql      own statements, execution hooks, session checks, context            CONN-01B
     └ ConnTxn     autocommit, implicit BEGIN, commit, rollback                        CONN-02
@@ -153,7 +151,7 @@ ConnectionRoot                     generated                                    
                           │              PGConnection methods         → JDBC-DESIGN-FEATURES
                           └ PgConnection (public final; implements Connection, PGConnection)
 
-StatementRoot                      generated                                          STMT-00
+Statement (java.sql)               declared by StmtCore
 └ StmtCore        state, checks, close, warnings                                      STMT-01A
                   result-set membership and removal                 STMT-01A-RESULT-CLOSE-STAGING
   └ StmtRun       the execution path, execute(String)                                 STMT-01B
@@ -168,20 +166,20 @@ StatementRoot                      generated                                    
                 └ StmtExtensions   PGStatement, unwrap                                STMT-05
                   └ StmtFeatures   stub                               → JDBC-DESIGN-FEATURES
                     └ PgStatement (public; implements Statement, PGStatement)
-                      └ PreparedRoot           generated                              PSTMT-00
-                        └ PsCore     parameter store, execution, forbidden methods    PSTMT-01
-                          └ PsBasicSetters                                            PSTMT-02
-                            └ PsDateTimeSetters                                       PSTMT-03
-                              └ PsStreamSetters                                       PSTMT-04
-                                └ PsObjectSetters                                     PSTMT-05
-                                  └ PsBatch      addBatch()                           BATCH-02
-                                    └ PsMetaData     getMetaData, getParameterMetaData   PSTMT-90
-                                      └ PsFeatures   stub: setBlob, setClob(Clob),
-                                        │            setSQLXML        → JDBC-DESIGN-FEATURES
-                                        └ PgPreparedStatement (public; implements PreparedStatement)
-                                          (JDBC-DESIGN-FEATURES extends it for CallableStatement)
+                      └ PsCore     parameter store, execution, forbidden methods;
+                        │          declares PreparedStatement                          PSTMT-01
+                        └ PsBasicSetters                                            PSTMT-02
+                          └ PsDateTimeSetters                                       PSTMT-03
+                            └ PsStreamSetters                                       PSTMT-04
+                              └ PsObjectSetters                                     PSTMT-05
+                                └ PsBatch      addBatch()                           BATCH-02
+                                  └ PsMetaData     getMetaData, getParameterMetaData   PSTMT-90
+                                    └ PsFeatures   stub: setBlob, setClob(Clob),
+                                      │            setSQLXML        → JDBC-DESIGN-FEATURES
+                                      └ PgPreparedStatement (public; implements PreparedStatement)
+                                        (JDBC-DESIGN-FEATURES extends it for CallableStatement)
 
-ResultSetRoot                      generated                                          RS-00A
+ResultSet (java.sql)               declared by RsCore
 └ RsCore          data ownership, close, isClosed                    STMT-01A-RESULT-CLOSE-STAGING
                   position, next, remaining lifetime                                 RS-01A
   └ RsScroll      scrolling, fetch hints                                              RS-01B
@@ -195,7 +193,7 @@ ResultSetRoot                      generated                                    
                   │               updatable result sets               → JDBC-DESIGN-FEATURES
                   └ PgResultSet (public final; implements ResultSet)
 
-ResultSetMetaDataRoot              generated                                          RS-00A
+ResultSetMetaData (java.sql)       declared by RsmdBasic
 └ RsmdBasic       answers from the column descriptors and the type table              RSMD-01
   └ RsmdCatalog   answers that need the catalog; PGResultSetMetaData                  RSMD-02
     └ PgResultSetMetaData (public final; implements ResultSetMetaData, PGResultSetMetaData)
@@ -242,55 +240,32 @@ prefix are below `src/main/java/org/stuntgres/`, those starting with `test:` bel
    the lock by design: `Connection.isClosed`, `Statement.cancel`, `PGConnection.cancelQuery`,
    the first half of `Connection.abort`, the timer thread (7.6). Package-private methods
    documented as "lock held" take no lock and are called only from inside it.
-2. **Generated roots.** `ConnectionRoot`, `StatementRoot`, `PreparedRoot`, `ResultSetRoot`
-   and `ResultSetMetaDataRoot` are written once by the skeleton part with a throwaway
-   script (kept under `.cswd/tmp/<PART-ID>/`, never committed) from the output of `javap`
-   for the interface on JDK 17: one method per abstract method of the interface, the two
-   it inherits from `java.sql.Wrapper` included (the concrete class must compile from the
-   skeleton part on; the part named in section 2 overrides them), and per default method
-   that section 2 does not mark "JDK default", ordinarily with the body
-   `throw Errors.notImplemented(<concrete class>.class, "<name>(<parameter types>)");`.
-   The only exceptions are these two `ConnectionRoot` methods, whose JDK declarations
-   require `SQLClientInfoException`; their diagnostic owner remains `PgConnection.class`:
+2. **Rejected methods.** A method that the chain does not implement (section 2 marks it
+   "rejected": pgjdbc rejects it too) is written in the concrete class whose name its
+   message carries, after the constructor:
 
    ```java
    @Override
-   public void setClientInfo(String name, String value) throws SQLClientInfoException {
-       SQLFeatureNotSupportedException failure =
-               Errors.notImplemented(PgConnection.class, "setClientInfo(String, String)");
-       throw new SQLClientInfoException(
-               failure.getMessage(), failure.getSQLState(), null, failure);
-   }
-
-   @Override
-   public void setClientInfo(Properties properties) throws SQLClientInfoException {
-       SQLFeatureNotSupportedException failure =
-               Errors.notImplemented(PgConnection.class, "setClientInfo(Properties)");
-       throw new SQLClientInfoException(
-               failure.getMessage(), failure.getSQLState(), null, failure);
+   public Struct createStruct(String arg0, Object[] arg1) throws SQLException {
+       throw Errors.notImplemented(PgConnection.class, "createStruct(String, Object[])");
    }
    ```
 
-   Each wrapper retains the actual factory-returned `SQLFeatureNotSupportedException`
-   object as its cause and copies that object's message and SQLState (`0A000`) unchanged.
-   Exactly the remaining 52 `ConnectionRoot` methods throw the original factory exception
-   directly; all other roots retain their existing rules. These two JDK-required outer
-   types refine the generic unsupported-root summary in 1.3: the same unsupported factory
-   exception remains the cause, not the directly thrown outer exception. The `null`
-   constructor argument adds no failed-property classification, map-content behavior or
-   map assertion requirement; the future real client-info behavior in 5.4 is unchanged.
-
-   These files are data tables in the sense of rule R6 and are exempt from the 500-line
-   limit; they carry a class comment that says how they were generated and are never
-   edited by hand afterwards. A method of the interface that is deprecated (`getUnicodeStream`,
-   `getBigDecimal(int, int)`, `setUnicodeStream`) is declared with `@Deprecated`, in the
-   root and in the class that overrides it: javac reports `[deprecation]` for an override
-   without it **(probe C)**.
+   The message is `Method <concrete class>.<name>(<parameter types>) is not yet
+   implemented.` with SQLState `0A000`. A rejected `Statement` or `PreparedStatement`
+   method is written in `PgStatement` or `PgPreparedStatement`; `PgPreparedStatement` and
+   `PgCallableStatement` inherit it and the message keeps naming the class that declares
+   it. The first class of each chain (`ConnCore`, `StmtCore`, `PsCore`, `RsCore`,
+   `RsmdBasic`) declares the interface, so every chain class can `@Override` its methods.
+   A method of the interface that is deprecated (`getUnicodeStream`,
+   `getBigDecimal(int, int)`, `setUnicodeStream`) is declared with `@Deprecated` in the
+   class that overrides it: javac reports `[deprecation]` for an override without it
+   **(probe C)**.
 3. **Constructors** of chain classes take the arguments this document gives, pass them
    up, initialize their own fields and call no overridable method (TYPES decision 5;
    `final` and `static` methods are fine). A stub is the class declaration, the
    constructor and a one-line class comment naming the owner part.
-4. **Visibility.** Roots and chain classes are package-private and abstract; the concrete
+4. **Visibility.** Chain classes are package-private and abstract; the concrete
    classes are public. javac generates bridge methods, so the public methods inherited
    from package-private classes can be called through the public class, also by
    reflection **(probe C)**. Fields that other chains read are package-private and are
@@ -312,12 +287,12 @@ that every method appears once):
 
 - a part ID: implemented by that part, in the section this document gives for it;
 - **METADATA**, **FEATURES**: left to JDBC-DESIGN-METADATA or JDBC-DESIGN-FEATURES; until
-  then the root answers `0A000`;
+  then the concrete class answers `0A000`;
 - **rejected**: pgjdbc does not implement the method (`Driver.notImplemented`,
-  **(map 5)**); the root's `SQLFeatureNotSupportedException` `0A000` (`Method
+  **(map 5)**); the concrete class's `SQLFeatureNotSupportedException` `0A000` (`Method
   <class>.<method> is not yet implemented.`) is the final answer, for every argument;
-- **JDK default**: a default method of the interface that pgjdbc does not override; the
-  root does not declare it.
+- **JDK default**: a default method of the interface that pgjdbc does not override; no
+  class declares it.
 
 Default methods that are overridden, as in pgjdbc: `Statement.getLargeUpdateCount`,
 `executeLargeBatch`, `executeLargeUpdate` (four forms), `setLargeMaxRows`, `getLargeMaxRows`
@@ -1024,7 +999,7 @@ is public. `info` is the result of `DriverUrl.parse` and is not modified afterwa
 Internal interface (package-private; "lock held" unless marked *free*):
 
 ```java
-abstract class ConnCore extends ConnectionRoot
+abstract class ConnCore implements Connection
     final ReentrantLock lock;                           // free; the lock of 1.5 rule 1
     final Properties info;    final String url;         // free; immutable
     final Map<String, Class<? extends PGobject>> customTypes;   // the addDataType registry (5.6)
@@ -1314,7 +1289,7 @@ pgjdbc: `jdbc/PgStatement.java`, `core/v3/QueryExecutorImpl.java`,
 `(PgConnection connection, int type, int concurrency, int holdability)`.
 
 ```java
-abstract class StmtCore extends StatementRoot
+abstract class StmtCore implements Statement
     final PgConnection connection;
     final int resultSetType, resultSetConcurrency, resultSetHoldability;
     // state, lock held
@@ -1637,7 +1612,7 @@ parameter array (`ParamValue[]`, one slot per `?` of all statements, null = not 
 More than 65535 parameters raise `22023` (4.4).
 
 ```java
-abstract class PsCore extends PreparedRoot
+abstract class PsCore extends PgStatement implements PreparedStatement
     final String sql;                                   // the text as given
     final List<NativeStatement> statements;
     final ParamValue[] parameters;
@@ -1682,7 +1657,7 @@ class is the specification of the mapping; the groups follow the function classe
 `setArray(i, array)`: null binds `BasicSetters.setNull(Types.ARRAY, context())`; else
 `ObjectSetters.setArray(array.getBaseTypeName(), array.toString(), context())`. A setter
 whose function raises leaves the parameter as it was. The setters section 2 marks
-"rejected" stay in the root; `setBlob`, `setClob(int, Clob)` and `setSQLXML` belong to
+"rejected" are written in `PgPreparedStatement` (1.5 rule 2); `setBlob`, `setClob(int, Clob)` and `setSQLXML` belong to
 JDBC-DESIGN-FEATURES.
 
 ### 9.3 Metadata before execution, `ParameterMetaData`
@@ -1751,7 +1726,7 @@ STMT-01A-RESULT-CLOSE-STAGING retains the original statement, connection and liv
 RS-01A-FORWARD adds the remaining state and constructor assignments without replacing them.
 
 ```java
-abstract class RsCore extends ResultSetRoot
+abstract class RsCore implements ResultSet
     final StmtCore statement;     final PgConnection connection;
     final int type, concurrency, holdability, maxFieldSize;
     ResultData data;              // null after close
@@ -1895,7 +1870,7 @@ abstract class RsReadOnlyUpdates extends RsObjectGetters
 - In this design `checkUpdateable()` always raises, also for a result set requested with
   `CONCUR_UPDATABLE` (5.5); the implementer confirms class and SQLState for a read-only
   result set in reference mode. The update methods marked "rejected" answer `0A000` from
-  the root.
+  `PgResultSet` (1.5 rule 2).
 
 ## 11. Metadata, type lookup, arrays
 
