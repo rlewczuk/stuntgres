@@ -119,7 +119,7 @@ PSQLException(text, PSQLState.X)` (`Errors` is package-private in `jdbc`).
 
 Stubs and final classes follow CORE 1.3 and 1.5. New classes in **bold** are
 created as stubs by the skeleton part named first and replaced by the owner in the right
-column; `ConnFeatures`, `PsFeatures` and `RsFeatures` are written once in final form;
+column; `ConnFeatures` and `RsFeatures` are written once in final form;
 `PgCallableStatement` holds the rejected `CallableStatement` methods (CORE 1.5 rule 2).
 
 ```
@@ -134,16 +134,15 @@ ConnMetaData                                   (CORE, METADATA)
               └ ConnFeatures  (final form; constructor only)              FEAT-00A
                 └ PgConnection
 
+PsCore (CORE) also holds setBlob, setClob(int, Clob), setObject with LOB
+values (LOB-03C) and setSQLXML, setObject with a SQLXML (XML-03)
 PsMetaData                                     (CORE)
-└ PsLobs      setBlob, setClob(int, Clob), setObject with LOB values        LOB-03C
-  └ PsXml     setSQLXML, setObject with a SQLXML                            XML-03
-    └ PsFeatures  (final form)                                              FEAT-00B
-      └ PgPreparedStatement
-        └ CallCore        registration, execution, result row, wasNull;
-          │               declares CallableStatement                     CALL-02A
-          └ CallBasicGetters                                              CALL-03
-            └ CallObjectGetters                                           CALL-04
-              └ PgCallableStatement (public; implements CallableStatement) CALL-00
+└ PgPreparedStatement
+  └ CallCore        registration, execution, result row, wasNull;
+    │               declares CallableStatement                     CALL-02A
+    └ CallBasicGetters                                              CALL-03
+      └ CallObjectGetters                                           CALL-04
+        └ PgCallableStatement (public; implements CallableStatement) CALL-00
 
 RsReadOnlyUpdates                              (CORE)
 └ RsLobs        getBlob, getClob, getObject(int, Class) for LOB classes     LOB-03C
@@ -675,7 +674,7 @@ the connection and the OID; nothing is opened until first use **(pgjdbc source,
 
 ### 5.5 JDBC entry points
 
-`jdbc/RsLobs.java`, `PsLobs.java` (LOB-03C); pgjdbc `PgResultSet.getBlob`,
+`jdbc/RsLobs.java`, `PsCore.java` (LOB-03C); pgjdbc `PgResultSet.getBlob`,
 `PgPreparedStatement.setBlob`, `createBlob`.
 
 - `getBlob(i)`, `getClob(i)`: the column is read with `getLong(i)` (TYPES 7.10: `22003`
@@ -730,7 +729,7 @@ real public `PreparedStatement.setBlob(1, InputStream)` with UTF-8 `abc` once in
 each of the four combinations. Observe rejection **at the setter, before execute**:
 simple exception class `PSQLException` and exact SQLState `25P01` compared to the
 unchanged row, not this driver's message text or a provider package name.
-This-driver modes must reach production PreparedStatement -> PsLobs -> real
+This-driver modes must reach production PreparedStatement -> PsCore -> real
 LargeObjectManager autocommit guard; reference mode must exercise actual pgjdbc
 through the existing harness. Restore the global JVM zone and close harness
 resources. No connection URL, `org.postgresql` import, mock, injected guard

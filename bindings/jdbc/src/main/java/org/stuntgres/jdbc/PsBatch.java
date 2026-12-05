@@ -14,7 +14,7 @@ import org.stuntgres.util.PSQLState;
  * hooks run only for the ordinary Statement String forms; the capture is retired before
  * every prepared execution and on close.
  */
-abstract class PsBatch extends PsObjectSetters {
+abstract class PsBatch extends PsCore {
     private static final ResultData EMPTY_KEYS =
             new MemoryResultData(new String[0], new int[0], List.of());
 

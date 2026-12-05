@@ -7,7 +7,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.UnitTest;
@@ -16,21 +15,8 @@ import org.stuntgres.testing.UnitTest;
 class PreparedChainTest {
     @Test
     void chainOrder() throws NoSuchMethodException {
-        List<Class<?>> chain = new ArrayList<>(List.of(PgPreparedStatement.class, PsFeatures.class));
-        List<String> features = new ArrayList<>();
-        Class<?> parent = PsFeatures.class.getSuperclass();
-        while (parent != null && parent != PsMetaData.class) {
-            chain.add(parent);
-            features.add(parent.getName());
-            parent = parent.getSuperclass();
-        }
-        assertEquals(PsMetaData.class, parent, "PsFeatures must extend the CORE chain");
-        if (!features.isEmpty()) {
-            assertEquals(List.of("org.stuntgres.jdbc.PsXml", "org.stuntgres.jdbc.PsLobs"), features);
-        }
-        chain.addAll(List.of(PsMetaData.class, PsBatch.class, PsObjectSetters.class,
-                PsStreamSetters.class, PsDateTimeSetters.class, PsBasicSetters.class,
-                PsCore.class, PgStatement.class));
+        List<Class<?>> chain = List.of(PgPreparedStatement.class, PsMetaData.class, PsBatch.class,
+                PsCore.class, PgStatement.class);
         int visibility = Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE;
         int kind = visibility | Modifier.ABSTRACT | Modifier.FINAL;
         for (int i = 0; i < chain.size() - 1; i++) {

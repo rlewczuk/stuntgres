@@ -166,18 +166,13 @@ Statement (java.sql)               declared by StmtCore
                 └ StmtExtensions   PGStatement, unwrap                                STMT-05
                   └ StmtFeatures   stub                               → JDBC-DESIGN-FEATURES
                     └ PgStatement (public; implements Statement, PGStatement)
-                      └ PsCore     parameter store, execution, forbidden methods;
-                        │          declares PreparedStatement                          PSTMT-01
-                        └ PsBasicSetters                                            PSTMT-02
-                          └ PsDateTimeSetters                                       PSTMT-03
-                            └ PsStreamSetters                                       PSTMT-04
-                              └ PsObjectSetters                                     PSTMT-05
-                                └ PsBatch      addBatch()                           BATCH-02
-                                  └ PsMetaData     getMetaData, getParameterMetaData   PSTMT-90
-                                    └ PsFeatures   stub: setBlob, setClob(Clob),
-                                      │            setSQLXML        → JDBC-DESIGN-FEATURES
-                                      └ PgPreparedStatement (public; implements PreparedStatement)
-                                        (JDBC-DESIGN-FEATURES extends it for CallableStatement)
+                      └ PsCore     parameter store, execution, forbidden methods, every
+                        │          setter (9.2; Blob, Clob and SQLXML of JDBC-DESIGN-FEATURES);
+                        │          declares PreparedStatement                 PSTMT-01 to PSTMT-05
+                        └ PsBatch      addBatch()                           BATCH-02
+                          └ PsMetaData     getMetaData, getParameterMetaData   PSTMT-90
+                            └ PgPreparedStatement (public; implements PreparedStatement)
+                              (JDBC-DESIGN-FEATURES extends it for CallableStatement)
 
 ResultSet (java.sql)               declared by RsCore
 └ RsCore          data ownership, close, isClosed                    STMT-01A-RESULT-CLOSE-STAGING
@@ -210,7 +205,7 @@ What the later designs get:
 | Design | Extension point | Notes |
 |---|---|---|
 | JDBC-DESIGN-METADATA | stub `jdbc/ConnMetaData.java` (`getMetaData()`) | Synthetic result sets are built with `MemoryResultData` (10.1); catalog queries run through ordinary statements or `ConnOwnSql.queryOwn`. |
-| JDBC-DESIGN-FEATURES | stubs `jdbc/ConnFeatures.java`, `StmtFeatures.java`, `PsFeatures.java`, `RsFeatures.java` | `RsFeatures` overrides the hooks `checkUpdateable`, `updateValue` and `featureObject` (10.4, 10.5); `PgCallableStatement` extends `PgPreparedStatement`. |
+| JDBC-DESIGN-FEATURES | stubs `jdbc/ConnFeatures.java`, `StmtFeatures.java`, `RsFeatures.java`; the Blob, Clob and SQLXML setters in `PsCore.java` | `RsFeatures` overrides the hooks `checkUpdateable`, `updateValue` and `featureObject` (10.4, 10.5); `PgCallableStatement` extends `PgPreparedStatement`. |
 | JDBC-DESIGN-FEATURES | two files it may edit, each by one part with an ordering edge to the owner named: `org/stuntgres/PGConnection.java` (CONN-08; to add `getCopyAPI`, `getLargeObjectAPI`, `getNotifications`, `getFastpathAPI`, `getReplicationAPI`, `alterUserPassword`) and `core/DriverUrl.java` (DRIVER-02; the `jdbc:postgresql:` opt-in of plan J12 changes the constant list of accepted prefixes) | Everything else is added as new files. |
 | JDBC-DESIGN-FEATURES | `BaseDataSource` does not implement `javax.naming.Referenceable` (module `java.naming` is not used by this design) | To be decided there together with the pooled and XA data sources. |
 
@@ -1655,10 +1650,10 @@ class is the specification of the mapping; the groups follow the function classe
 
 | File (part) | Setters | Function class (TYPES) |
 |---|---|---|
-| `jdbc/PsBasicSetters.java` (PSTMT-02) | `setNull` (two forms), `setBoolean`, `setByte`, `setShort`, `setInt`, `setLong`, `setFloat`, `setDouble`, `setBigDecimal`, `setString`, `setBytes` | `BasicSetters` (8.2, 8.3) |
-| `jdbc/PsDateTimeSetters.java` (PSTMT-03) | `setDate`, `setTime`, `setTimestamp`, each without and with a `Calendar` | `DateTimeSetters` (8.4) |
-| `jdbc/PsStreamSetters.java` (PSTMT-04) | `setAsciiStream(int, InputStream, int)`, `setUnicodeStream`, `setBinaryStream` (three forms), `setCharacterStream(int, Reader, int)`, `setCharacterStream(int, Reader)` | `StreamSetters` (8.6) |
-| `jdbc/PsObjectSetters.java` (PSTMT-05) | `setObject` (three forms), `setArray` | `ObjectSetters` (8.7, 8.8) |
+| `jdbc/PsCore.java` (PSTMT-02) | `setNull` (two forms), `setBoolean`, `setByte`, `setShort`, `setInt`, `setLong`, `setFloat`, `setDouble`, `setBigDecimal`, `setString`, `setBytes` | `BasicSetters` (8.2, 8.3) |
+| `jdbc/PsCore.java` (PSTMT-03) | `setDate`, `setTime`, `setTimestamp`, each without and with a `Calendar` | `DateTimeSetters` (8.4) |
+| `jdbc/PsCore.java` (PSTMT-04) | `setAsciiStream(int, InputStream, int)`, `setUnicodeStream`, `setBinaryStream` (three forms), `setCharacterStream(int, Reader, int)`, `setCharacterStream(int, Reader)` | `StreamSetters` (8.6) |
+| `jdbc/PsCore.java` (PSTMT-05) | `setObject` (three forms), `setArray` | `ObjectSetters` (8.7, 8.8) |
 
 `setArray(i, array)`: null binds `BasicSetters.setNull(Types.ARRAY, context())`; else
 `ObjectSetters.setArray(array.getBaseTypeName(), array.toString(), context())`. A setter

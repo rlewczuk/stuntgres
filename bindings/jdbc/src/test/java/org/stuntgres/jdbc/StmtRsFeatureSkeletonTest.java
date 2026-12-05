@@ -12,10 +12,7 @@ import org.stuntgres.testing.UnitTest;
 class StmtRsFeatureSkeletonTest {
     @Test
     void preparedChain() {
-        assertChain(PgPreparedStatement.class, List.of(
-                "org.stuntgres.jdbc.PsFeatures",
-                "org.stuntgres.jdbc.PsXml",
-                "org.stuntgres.jdbc.PsLobs"), PsMetaData.class);
+        assertChain(PgPreparedStatement.class, List.of(), PsMetaData.class);
     }
 
     @Test

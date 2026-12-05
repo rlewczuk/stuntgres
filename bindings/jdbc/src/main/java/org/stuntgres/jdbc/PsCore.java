@@ -1,21 +1,49 @@
 package org.stuntgres.jdbc;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.Array;
+import java.sql.Blob;
+import java.sql.Clob;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLXML;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.List;
+import org.stuntgres.core.BasicSetters;
 import org.stuntgres.core.ConversionContext;
+import org.stuntgres.core.DateTimeSetters;
 import org.stuntgres.core.NativeStatement;
+import org.stuntgres.core.ObjectSetters;
+import org.stuntgres.core.Oid;
 import org.stuntgres.core.ParamValue;
+import org.stuntgres.core.StreamSetters;
+import org.stuntgres.largeobject.LargeObject;
+import org.stuntgres.largeobject.LargeObjectManager;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
-/** Stores prepared SQL and its bindings, and executes through the statement result chain. */
+/**
+ * Stores prepared SQL and its bindings, converts every setter's value (CORE 9.2; Blob and Clob
+ * over large objects, SQLXML) and executes through the statement result chain.
+ */
 abstract class PsCore extends PgStatement implements PreparedStatement {
     private static final int MAX_PARAMETERS = 65535;
     private static final ParamValue[] NO_PARAMETERS = new ParamValue[0];
     private static final String[] NO_COLUMNS = {};
+    private static final int COPY_CHUNK = 8192;
 
     final String sql;
     final List<NativeStatement> statements;
@@ -225,5 +253,320 @@ abstract class PsCore extends PgStatement implements PreparedStatement {
     @Override
     public void addBatch(String sql) throws SQLException {
         throw refusesSqlText();
+    }
+
+    @Override
+    public void setNull(int parameterIndex, int sqlType) throws SQLException {
+        bind(parameterIndex, BasicSetters.setNull(sqlType, context()));
+    }
+
+    @Override
+    public void setNull(int parameterIndex, int sqlType, String typeName) throws SQLException {
+        bind(parameterIndex, BasicSetters.setNull(sqlType, typeName, context()));
+    }
+
+    @Override
+    public void setBoolean(int parameterIndex, boolean x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setBoolean(x));
+    }
+
+    @Override
+    public void setByte(int parameterIndex, byte x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setShort(x));
+    }
+
+    @Override
+    public void setShort(int parameterIndex, short x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setShort(x));
+    }
+
+    @Override
+    public void setInt(int parameterIndex, int x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setInt(x));
+    }
+
+    @Override
+    public void setLong(int parameterIndex, long x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setLong(x));
+    }
+
+    @Override
+    public void setFloat(int parameterIndex, float x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setFloat(x));
+    }
+
+    @Override
+    public void setDouble(int parameterIndex, double x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setDouble(x));
+    }
+
+    @Override
+    public void setBigDecimal(int parameterIndex, BigDecimal x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setBigDecimal(x));
+    }
+
+    @Override
+    public void setString(int parameterIndex, String x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setString(x, context()));
+    }
+
+    @Override
+    public void setBytes(int parameterIndex, byte[] x) throws SQLException {
+        bind(parameterIndex, BasicSetters.setBytes(x));
+    }
+
+    @Override
+    public void setDate(int parameterIndex, Date x) throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setDate(x, null, context()));
+    }
+
+    @Override
+    public void setDate(int parameterIndex, Date x, Calendar cal) throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setDate(x, cal, context()));
+    }
+
+    @Override
+    public void setTime(int parameterIndex, Time x) throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setTime(x, null, context()));
+    }
+
+    @Override
+    public void setTime(int parameterIndex, Time x, Calendar cal) throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setTime(x, cal, context()));
+    }
+
+    @Override
+    public void setTimestamp(int parameterIndex, Timestamp x) throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setTimestamp(x, null, context()));
+    }
+
+    @Override
+    public void setTimestamp(int parameterIndex, Timestamp x, Calendar cal)
+            throws SQLException {
+        bind(parameterIndex, DateTimeSetters.setTimestamp(x, cal, context()));
+    }
+
+    @Override
+    public void setAsciiStream(int parameterIndex, InputStream x, int length)
+            throws SQLException {
+        bind(parameterIndex, StreamSetters.setAsciiStream(x, length, context()));
+    }
+
+    @Override
+    @Deprecated
+    public void setUnicodeStream(int parameterIndex, InputStream x, int length)
+            throws SQLException {
+        bind(parameterIndex, StreamSetters.setUnicodeStream(x, length, context()));
+    }
+
+    @Override
+    public void setBinaryStream(int parameterIndex, InputStream x, int length)
+            throws SQLException {
+        bind(parameterIndex, StreamSetters.setBinaryStream(x, length < 0 ? -2 : length));
+    }
+
+    @Override
+    public void setBinaryStream(int parameterIndex, InputStream x, long length)
+            throws SQLException {
+        bind(parameterIndex, StreamSetters.setBinaryStream(x, length < 0 ? -2 : length));
+    }
+
+    @Override
+    public void setBinaryStream(int parameterIndex, InputStream x) throws SQLException {
+        bind(parameterIndex, StreamSetters.setBinaryStream(x, -1));
+    }
+
+    @Override
+    public void setCharacterStream(int parameterIndex, Reader x, int length)
+            throws SQLException {
+        bind(parameterIndex, StreamSetters.setCharacterStream(x, length, context()));
+    }
+
+    @Override
+    public void setCharacterStream(int parameterIndex, Reader x) throws SQLException {
+        bind(parameterIndex, StreamSetters.setCharacterStream(x, context()));
+    }
+
+    @Override
+    public void setObject(int parameterIndex, Object x) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x instanceof PgSQLXML xml) {
+                bind(parameterIndex, sqlXml(xml));
+            } else if (x instanceof Blob) {
+                setBlob(parameterIndex, (Blob) x);
+            } else if (x instanceof Clob) {
+                setClob(parameterIndex, (Clob) x);
+            } else {
+                bind(parameterIndex, ObjectSetters.setObject(x, context()));
+            }
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public void setObject(int parameterIndex, Object x, int targetSqlType) throws SQLException {
+        setObject(parameterIndex, x, targetSqlType, -1);
+    }
+
+    @Override
+    public void setObject(int parameterIndex, Object x, int targetSqlType, int scale)
+            throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x instanceof PgSQLXML xml) {
+                bind(parameterIndex, sqlXml(xml));
+            } else if (x instanceof Blob) {
+                setBlob(parameterIndex, (Blob) x);
+            } else if (x instanceof Clob) {
+                setClob(parameterIndex, (Clob) x);
+            } else if (x instanceof InputStream && targetSqlType == Types.BLOB) {
+                setBlob(parameterIndex, (InputStream) x);
+            } else {
+                bind(parameterIndex, ObjectSetters.setObject(x, targetSqlType, scale, context()));
+            }
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public void setArray(int parameterIndex, Array x) throws SQLException {
+        bind(parameterIndex, x == null ? BasicSetters.setNull(Types.ARRAY, context())
+                : ObjectSetters.setObject(x, context()));
+    }
+
+    @Override
+    public void setBlob(int parameterIndex, Blob x) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x == null) {
+                bind(parameterIndex, BasicSetters.setNull(Types.BLOB, context()));
+                return;
+            }
+            long length = x.length();
+            if (length < 0) {
+                length = Long.MAX_VALUE;
+            }
+            try (InputStream in = x.getBinaryStream()) {
+                bind(parameterIndex, BasicSetters.setLong(createBlob(in, length)));
+            } catch (IOException failure) {
+                throw new PSQLException("Unexpected error writing large object to database.",
+                        PSQLState.UNEXPECTED_ERROR, failure);
+            }
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public void setBlob(int parameterIndex, InputStream x, long length) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x == null) {
+                bind(parameterIndex, BasicSetters.setNull(Types.BLOB, context()));
+                return;
+            }
+            if (length < 0) {
+                throw new PSQLException("Invalid stream length " + length + ".",
+                        PSQLState.INVALID_PARAMETER_VALUE);
+            }
+            bind(parameterIndex, BasicSetters.setLong(createBlob(x, length)));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public void setBlob(int parameterIndex, InputStream x) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x == null) {
+                bind(parameterIndex, BasicSetters.setNull(Types.BLOB, context()));
+                return;
+            }
+            bind(parameterIndex, BasicSetters.setLong(createBlob(x, Long.MAX_VALUE)));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public void setClob(int parameterIndex, Clob x) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (x == null) {
+                bind(parameterIndex, BasicSetters.setNull(Types.CLOB, context()));
+                return;
+            }
+            bind(parameterIndex, BasicSetters.setLong(createClob(x.getCharacterStream())));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    private long createBlob(InputStream in, long length) throws SQLException {
+        LargeObjectManager manager = connection.getLargeObjectAPI();
+        long oid = manager.createLO();
+        try (LargeObject object = manager.open(oid);
+                OutputStream out = object.getOutputStream()) {
+            byte[] buffer = new byte[(int) Math.min(length, COPY_CHUNK)];
+            while (length > 0) {
+                int count = in.read(buffer, 0, (int) Math.min(buffer.length, length));
+                if (count < 0) {
+                    break;
+                }
+                out.write(buffer, 0, count);
+                length -= count;
+            }
+        } catch (IOException failure) {
+            throw new PSQLException("Unexpected error writing large object to database.",
+                    PSQLState.UNEXPECTED_ERROR, failure);
+        }
+        return oid;
+    }
+
+    private long createClob(Reader reader) throws SQLException {
+        LargeObjectManager manager = connection.getLargeObjectAPI();
+        long oid = manager.createLO();
+        try (LargeObject object = manager.open(oid);
+                Writer out = new OutputStreamWriter(object.getOutputStream(),
+                        StandardCharsets.UTF_8)) {
+            reader.transferTo(out);
+        } catch (IOException failure) {
+            throw new PSQLException("Unexpected error writing large object to database.",
+                    PSQLState.UNEXPECTED_ERROR, failure);
+        }
+        return oid;
+    }
+
+    @Override
+    public void setSQLXML(int parameterIndex, SQLXML xmlObject) throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            bind(parameterIndex, sqlXml(xmlObject));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    // The caller holds connection.lock.
+    private ParamValue sqlXml(SQLXML xmlObject) throws SQLException {
+        if (xmlObject == null) {
+            return BasicSetters.setNull(Types.SQLXML, context());
+        }
+        String text = xmlObject instanceof PgSQLXML xml ? xml.text() : xmlObject.getString();
+        if (text == null) {
+            return BasicSetters.setNull(Types.SQLXML, context());
+        }
+        return new ParamValue(Oid.XML, text);
     }
 }
