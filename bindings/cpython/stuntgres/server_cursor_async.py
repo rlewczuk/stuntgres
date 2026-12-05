@@ -1,4 +1,4 @@
-"""The asyncio server-side cursor."""
+"""The server-side cursor (asyncio)."""
 from __future__ import annotations
 
 from types import TracebackType
@@ -10,7 +10,7 @@ from ._servercur_base import ServerCursorBase
 
 
 class AsyncServerCursor(ServerCursorBase):
-    """A named cursor for asyncio: the twin of ServerCursor."""
+    """A named cursor: DECLARE, FETCH, MOVE and CLOSE on the server (asyncio)."""
 
     __module__ = "stuntgres"
 
@@ -81,11 +81,20 @@ class AsyncServerCursor(ServerCursorBase):
         """Return None: a server-side cursor has one result."""
         return None
 
-    async def __aiter__(self) -> AsyncIterator[Any]:
-        while True:
-            size = self.itersize
-            rows = await self._fetch(size)
-            for row in rows:
-                yield row
-            if len(rows) < size:
-                break
+    if True:  # ASYNC
+        async def __aiter__(self) -> AsyncIterator[Any]:
+            while True:
+                size = self.itersize
+                rows = await self._fetch(size)
+                for row in rows:
+                    yield row
+                if len(rows) < size:
+                    break
+    else:
+        def __iter__(self) -> Iterator[Any]:
+            while True:
+                size = self.itersize
+                rows = self._fetch(size)
+                yield from rows
+                if len(rows) < size:
+                    break

@@ -8,7 +8,7 @@ from unittest import mock
 
 import stuntgres
 from stuntgres import errors as e
-from stuntgres.copy import BaseCopy
+from stuntgres._copy_base import BaseCopy
 from stuntgres.copy_async import AsyncCopy
 from tests.dbapi_util_async import AsyncConnTestCase, astatus
 

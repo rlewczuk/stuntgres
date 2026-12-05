@@ -1,14 +1,22 @@
-"""The asyncio connection."""
+"""Database connection lifecycle and operations (asyncio)."""
 from __future__ import annotations
 
-import asyncio
+if True:  # ASYNC
+    import asyncio
+
+    _INTERRUPTED = (asyncio.CancelledError, KeyboardInterrupt)
+else:
+    import threading
+
+    _INTERRUPTED = (KeyboardInterrupt,)
+
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, AsyncIterator
 
 from . import errors as e
 from . import waiting_async
 from ._conn_core import CANCEL_TIMEOUT, IsolationLevel, Notify, NotifyWindow
-from ._conn_control import Buffer, _await_control, _call, _check_idle
+from ._conn_control import Buffer, _call_async, _check_idle
 from ._conn_core import logger
 from ._connection_base import BaseConnection
 from ._gentypes import RV, PQGen
@@ -25,7 +33,7 @@ if TYPE_CHECKING:
 
 
 class AsyncConnection(BaseConnection):
-    """A connection to a database for asyncio: the twin of Connection."""
+    """A PEP 249 connection to a database (asyncio)."""
 
     __module__ = "stuntgres"
 
@@ -94,24 +102,33 @@ class AsyncConnection(BaseConnection):
         if self._closed:
             return
         self._closed = True
-        if self.lock.locked():
-            # Another task is inside an operation: end its statement first.
-            self._cancel_handle.cancel()
-        async with self.lock:
-            self._finish()
+        if True:  # ASYNC
+            if self.lock.locked():
+                # Another task is inside an operation: end its statement first.
+                self._cancel_handle.cancel()
+            async with self.lock:
+                self._finish()
+        else:
+            if not self.lock.acquire(blocking=False):
+                # Another thread is inside an operation: end its statement first.
+                self._cancel_handle.cancel()
+                self.lock.acquire()
+            try:
+                self._finish()
+            finally:
+                self.lock.release()
 
     async def wait(self, gen: PQGen[RV], interval: float | None = None) -> RV:
-        """Drive a generator to its end without blocking the event loop.
+        """Drive a generator to its end, waiting on the connection's descriptor.
 
-        When the task is cancelled the running statement is cancelled and its
-        outcome collected, so the connection stays usable; then the
-        cancellation is raised again.
+        If the wait is interrupted, cancel the running statement and collect its
+        outcome so the connection stays usable, then re-raise the interruption.
         """
         try:
             return await waiting_async.wait_async(
                 gen, self._wait_fileno(), interval=interval
             )
-        except (asyncio.CancelledError, KeyboardInterrupt):
+        except _INTERRUPTED:
             try:
                 await waiting_async.wait_async(
                     self._cancel_gen(), self._wait_fileno(), timeout=CANCEL_TIMEOUT
@@ -169,10 +186,13 @@ class AsyncConnection(BaseConnection):
             await self.wait(self._rollback_gen())
 
     def _assign(self, name: str, value: Any) -> None:
-        raise AttributeError(
-            f"'{name}' cannot be assigned on an async connection:"
-            f" use 'await connection.set_{name}(value)'"
-        )
+        if True:  # ASYNC
+            raise AttributeError(
+                f"'{name}' cannot be assigned on an async connection:"
+                f" use 'await connection.set_{name}(value)'"
+            )
+        else:
+            getattr(self, "set_" + name)(value)
 
     async def set_autocommit(self, value: bool) -> None:
         """Set autocommit; ProgrammingError inside a transaction."""
@@ -197,7 +217,7 @@ class AsyncConnection(BaseConnection):
     def transaction(
         self, savepoint_name: str | None = None, force_rollback: bool = False
     ) -> AsyncTransaction:
-        """Return an async context manager for a transaction or savepoint."""
+        """Return the async context manager for a transaction or nested savepoint."""
         from .transaction_async import AsyncTransaction
 
         return AsyncTransaction(self, savepoint_name, force_rollback)
@@ -210,7 +230,7 @@ class AsyncConnection(BaseConnection):
         Stops after `timeout` seconds (None: never) or after `stop_after`
         notifications (None: no limit). The connection is locked only while
         waiting, a tenth of a second at a time, so the loop body may use it
-        and close() from another task is not kept waiting.
+        and a concurrent close() is not kept waiting.
         """
         window = NotifyWindow(timeout, stop_after)
         backlog = self._notify_backlog
@@ -262,24 +282,17 @@ class AsyncConnection(BaseConnection):
         """
         async with self.lock:
             _check_idle(self, "reset_database")
-            loop = asyncio.get_running_loop()
-            await _await_control(loop.run_in_executor(None, _call, self, "reset"))
+            await _call_async(self, "reset")
 
     async def dump(self) -> bytes:
         """Return the content of the database as bytes for restore()."""
         async with self.lock:
             _check_idle(self, "dump")
-            loop = asyncio.get_running_loop()
-            data: bytes = await _await_control(
-                loop.run_in_executor(None, _call, self, "dump")
-            )
+            data: bytes = await _call_async(self, "dump")
         return data
 
     async def restore(self, data: Buffer) -> None:
         """Replace the content of the database with a dump."""
         async with self.lock:
             _check_idle(self, "restore")
-            loop = asyncio.get_running_loop()
-            await _await_control(
-                loop.run_in_executor(None, _call, self, "restore", bytes(data))
-            )
+            await _call_async(self, "restore", bytes(data))

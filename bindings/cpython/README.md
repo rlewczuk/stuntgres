@@ -53,6 +53,29 @@ remove event-loop registrations before the owning connection closes. Keep native
 connections and results under their owning `pq` wrappers; borrowed native data
 must not outlive its owner. Close connections before cluster cleanup.
 
+## Maintaining the blocking wrappers
+
+Edit `connection_async.py`, `cursor_async.py`, `server_cursor_async.py`, and
+`copy_async.py` in `stuntgres/`, not their generated counterparts
+`connection.py`, `cursor.py`, `server_cursor.py`, and `copy.py`. Both transaction
+modules are maintained by hand.
+
+Write shared code in the asyncio form. For a difference the generator cannot
+translate, use `if True:  # ASYNC` with an indented body and a matching
+indented `else:` body. The checked-in blocking module gets the `else:` body
+without further translation. Marked blocks cannot nest. Runtime string and
+bytes literals, including the text outside f-string fields, are not rewritten.
+
+Regenerate and check from the repository root:
+
+```sh
+python3 -I bindings/cpython/tools/gen_sync.py
+python3 -I bindings/cpython/tools/gen_sync.py --check
+```
+
+Commit the regenerated files with their sources. Builds do not regenerate
+them; `--check` compares the exact bytes without writing.
+
 ## Build
 
 From the repository root:

@@ -1,4 +1,4 @@
-"""The asyncio cursor."""
+"""The client-side cursor (asyncio)."""
 from __future__ import annotations
 
 from types import TracebackType
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class AsyncCursor(BaseCursor):
-    """A cursor for asyncio: the twin of Cursor."""
+    """A PEP 249 cursor that runs statements and reads their results (asyncio)."""
 
     __module__ = "stuntgres"
 
@@ -58,8 +58,7 @@ class AsyncCursor(BaseCursor):
     def copy(self, statement: Query, params: Params | None = None) -> AsyncCopy:
         """Return the async context manager of a COPY FROM STDIN or TO STDOUT.
 
-        Use it in an 'async with' statement; the connection can do nothing
-        else until the block is left.
+        The connection can do nothing else until the 'async with' block ends.
         """
         return AsyncCopy(self, statement, params)
 

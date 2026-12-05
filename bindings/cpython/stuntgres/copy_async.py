@@ -1,4 +1,4 @@
-"""COPY for asyncio: the twin of stuntgres.copy.Copy."""
+"""COPY FROM STDIN and COPY TO STDOUT (asyncio)."""
 from __future__ import annotations
 
 from types import TracebackType
@@ -6,11 +6,11 @@ from typing import Any, AsyncIterator, Sequence
 
 from . import errors as e
 from ._conn_core import logger
-from .copy import BaseCopy, Buffer, _DONE, _NEW, _OUT
+from ._copy_base import BaseCopy, Buffer, _DONE, _NEW, _OUT
 
 
 class AsyncCopy(BaseCopy):
-    """The async context manager AsyncCursor.copy() returns."""
+    """The async context manager returned by cursor.copy()."""
 
     __module__ = "stuntgres"
 

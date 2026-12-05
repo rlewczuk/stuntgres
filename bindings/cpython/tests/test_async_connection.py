@@ -165,3 +165,62 @@ class AsyncConnectionTest(AsyncConnTestCase):
         made = conn.cursor("big")
         self.assertIs(type(made), factory)
         self.assertEqual(made.name, "big")  # type: ignore[attr-defined]
+
+    async def test_named_cursor_factory_unavailable(self) -> None:
+        class DescriptorUnavailable(AsyncConnection):
+            @property
+            def server_cursor_factory(self) -> Any:
+                raise AttributeError("factory disabled")
+
+        class NoneFactory(AsyncConnection):
+            server_cursor_factory = None
+
+        for cls in (DescriptorUnavailable, NoneFactory):
+            with self.subTest(factory=cls.__name__):
+                conn = await cls.connect(self.conninfo)
+                self.addAsyncCleanup(conn.close)
+                with self.assertRaises(e.NotSupportedError) as caught:
+                    conn.cursor("portal")
+                self.assertEqual(str(caught.exception), "named cursors are not available")
+                self.assertFalse(conn.lock.locked())
+                cursor = await conn.execute("select 1")
+                self.assertEqual(await cursor.fetchone(), (1,))
+
+        result = object()
+
+        class CustomFactory(AsyncConnection):
+            @staticmethod
+            def server_cursor_factory(
+                connection: AsyncConnection,
+                name: str,
+                *,
+                row_factory: rows.RowFactory,
+                scrollable: bool,
+                withhold: bool,
+            ) -> object:
+                self.assertIs(connection, conn)
+                self.assertEqual(name, "portal")
+                self.assertIs(row_factory, rows.dict_row)
+                self.assertIs(scrollable, True)
+                self.assertIs(withhold, True)
+                return result
+
+        conn = await CustomFactory.connect(self.conninfo)
+        self.addAsyncCleanup(conn.close)
+        self.assertIs(
+            conn.cursor("portal", row_factory=rows.dict_row, scrollable=True, withhold=True),
+            result,
+        )
+
+        failure = AttributeError("factory invocation failed")
+
+        def fail(*args: Any, **kwargs: Any) -> object:
+            raise failure
+
+        conn.server_cursor_factory = fail
+        with self.assertRaises(AttributeError) as caught:
+            conn.cursor("portal")
+        self.assertIs(caught.exception, failure)
+        self.assertFalse(conn.lock.locked())
+        cursor = await conn.execute("select 1")
+        self.assertEqual(await cursor.fetchone(), (1,))

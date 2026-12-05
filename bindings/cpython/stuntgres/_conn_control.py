@@ -53,9 +53,11 @@ def _call(conn: Any, name: str, *args: Any) -> Any:
         conn._note_status()
 
 
-async def _await_control(future: Any) -> Any:
+async def _call_async(conn: Any, name: str, *args: Any) -> Any:
     """Keep the caller's lock until its worker and status publication finish."""
     import asyncio
+
+    future = asyncio.get_running_loop().run_in_executor(None, _call, conn, name, *args)
 
     try:
         return await asyncio.shield(future)

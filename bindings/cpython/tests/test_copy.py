@@ -10,7 +10,8 @@ from unittest import mock
 import stuntgres
 from stuntgres import _copygen
 from stuntgres import errors as e
-from stuntgres.copy import FLUSH_SIZE, BaseCopy, Copy
+from stuntgres._copy_base import FLUSH_SIZE, BaseCopy
+from stuntgres.copy import Copy
 from tests.dbapi_util import ConnTestCase, status
 
 ROWS = [(1, "one"), (2, "two"), (3, None)]
