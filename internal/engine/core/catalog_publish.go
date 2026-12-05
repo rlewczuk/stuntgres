@@ -227,74 +227,12 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 		if failure != nil {
 			return ChangeSet{}, failure
 		}
-		current, currentStorage, stageIndexes, indexStores, indexPredecessors := in.current, in.currentStorage, in.stageIndexes, in.indexStores, in.indexPredecessors
-		var disclosure *AuthorizationView
-		if op != nil {
-			disclosure = &in.disclosure
-		}
-		next := s.ApplyTo(current)
-		published := s.storagePublish()
-		relations := published.CandidateRelations(currentStorage, &s.Candidate)
-		if err := catalogDependencyPreflight(
-			e.Catalog.Read(current),
-			e.Catalog.Read(next),
-			s.Sequence.IdentityDependencyList(),
-			s.Sequence.IdentityOriginalMap(),
-		); err != nil {
+		roots, err := e.prepareCatalogPublish(op, scope, p, &in)
+		if err != nil {
 			return ChangeSet{}, err
 		}
-		build := index.PublishBuildStores(indexStores, published, &s.Candidate, current, relations, indexPredecessors, stageIndexes.Candidates)
-		var runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef
-		if r := s.MaterializedOrZero().Replacement; r != nil && r.Concurrent {
-			runtimeOwners = map[ids.ObjectAddress]authorization.PrincipalRef{r.Original.Address(): r.Original.Owner}
-		}
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: p.ctx, Host: HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-		if scope != nil {
-			evaluation.Input, evaluation.Output = scope.Input, scope.Output
-			evaluation.Context = scope.ActivateRuntime(p.ctx)
-		} else if op != nil {
-			evaluation.Input, evaluation.Output = op.EffectiveSettings().Presentation()
-		}
-		if scope == nil {
-			// Direct publication has no statement reservation to hand off.
-			evaluation.Context = util.ActivateExecutionPause(p.ctx)
-		}
-		indexRoots, indexErr := e.prepareIndexCatalog(
-			&evaluation,
-			current,
-			next,
-			build.Build,
-			build.Sources,
-			build.Rebuild,
-			stageIndexes.Rebuilds,
-			stageIndexes.Output,
-			disclosure,
-			runtimeOwners,
-			stageIndexes.Candidates,
-			stageIndexes.Progress,
-		)
-		if indexErr != nil {
-			return ChangeSet{}, indexErr
-		}
-		if r := s.MaterializedOrZero().Replacement; r != nil && r.Concurrent {
-			for address, root := range indexRoots {
-				target, ok := next.Relation(address)
-				if !ok || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || target.SQLIndex.Parent != r.Original.Address() {
-					continue
-				}
-				root, indexErr = index.TransportConcurrentGin(p.ctx, target, r.Predecessor, indexPredecessors[address], root, r.Storage, nil, nil)
-				if indexErr != nil {
-					return ChangeSet{}, indexErr
-				}
-				indexRoots[address] = root
-			}
-		}
-		if err := validatePublishedCatalog(e.Catalog.Read(next), current, next, s); err != nil {
-			return ChangeSet{}, err
-		}
-		var notifications *notificationPublish
 		if len(notificationActions) != 0 || len(notificationEvents) != 0 {
-			notifications = e.prepareNotificationPublish(op.Session, notificationActions, notificationEvents)
+			roots.notifications = e.prepareNotificationPublish(op.Session, notificationActions, notificationEvents)
 		}
 		if phaseOwner != nil {
 			phaseOwner.Mu.Lock()
@@ -303,8 +241,8 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 		if op != nil {
 			op.Session.Mu.Lock()
 		}
-		retry, err := e.catalogPublishFenceLocked(s, current, next, indexStores, indexRoots, indexPredecessors)
-		if retry || err == nil && !e.Cluster.notificationPublishUnchangedLocked(notifications) {
+		retry, err := e.catalogPublishFenceLocked(s, roots.current, roots.next, in.indexStores, roots.indexRoots, roots.indexPredecessors)
+		if retry || err == nil && !e.Cluster.notificationPublishUnchangedLocked(roots.notifications) {
 			if op != nil {
 				op.Session.Mu.Unlock()
 			}
@@ -315,234 +253,13 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 			continue
 		}
 		if err == nil {
-			err = p.ctx.Err()
-		}
-		if err == nil && !index.RoutineSourcesMatch(stageIndexes.Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
-			err = catalog.Conflict{}
-		}
-		if err == nil && !e.Storage.IndexRootsCurrent(s.domainAlter.AlteredIndexRoots()) {
-			err = catalog.Conflict{}
-		}
-		if fence := s.domainAlter.ValidationFence(); err == nil && fence != nil && !fence.Current(e.Catalog.Current(), e.Storage.Relations) {
-			err = catalog.Conflict{}
-		}
-		if err == nil &&
-			s.Database.Predecessor != nil &&
-			!catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.Database.Predecessor) {
-			err = ids.ErrCatalogReplaced
+			err = e.validateCatalogPublishLocked(op, scope, p, &in, &roots)
 		}
 		if err == nil {
-			err = catalogDependencyPreflight(e.Catalog.Current(), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap())
+			err = e.reserveCatalogPublishLocked(scope, s, &in, &roots)
 		}
 		if err == nil {
-			err = s.validateRoleCandidate(e.RoleStore.Published)
-		}
-		if err == nil && op != nil {
-			err = PublishOperationLocked(e, op)
-		}
-		if err == nil {
-			err = catalog.ValidateDefaultACLs(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
-		}
-		if err == nil {
-			err = catalog.ValidateInitialPrivileges(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
-		}
-		if err == nil {
-			for _, d := range s.Descriptors() {
-				if err = access.ValidateACL(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), d); err != nil {
-					break
-				}
-			}
-		}
-		if err == nil && s.Authorization.Session != nil {
-			// SQL stages use the operation's session, already locked above.
-			if op == nil || s.Authorization.Session != op.Session {
-				s.Authorization.Session.Mu.Lock()
-			}
-			auth := s.Authorization.Session.Authorization
-			valid := auth != nil && auth.Revision == s.Authorization.Revision && e.RoleStore.Published.Revision == s.Authorization.RoleRevision
-			if op == nil || s.Authorization.Session != op.Session {
-				s.Authorization.Session.Mu.Unlock()
-			}
-			if !valid {
-				err = fmt.Errorf("stuntgres: authorization changed before publication")
-			}
-		}
-		if err == nil && s.MaterializedOrZero().Replacement != nil && s.Authorization.Session != nil {
-			if op == nil || s.Authorization.Session != op.Session {
-				s.Authorization.Session.Mu.Lock()
-			}
-			auth := e.AuthorityView(
-				access.View{
-					CatalogOwner:  &e.Catalog.Owner,
-					PairedCatalog: e.Catalog.Current(),
-					RoleRecord:    e.RoleStore.Published,
-					Catalog:       e.Catalog.Current(),
-					Roles:         e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()),
-					State:         s.Authorization.Session.Authorization.State,
-				},
-			)
-			err = auth.Check(
-				access.Requirement{
-					Object:     e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), s.MaterializedOrZero().Replacement.Original.Address()),
-					Privileges: authorization.MaintainPrivilege,
-				},
-			)
-			if op == nil || s.Authorization.Session != op.Session {
-				s.Authorization.Session.Mu.Unlock()
-			}
-		}
-		if err == nil {
-			err = p.ctx.Err()
-		}
-		if err == nil {
-			err = notificationPublishError(notifications)
-		}
-		if err == nil {
-			if s.NamespaceChanged() {
-				err = next.AdvanceNamespaceGeneration()
-			}
-		}
-		if err == nil && (len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil) && e.Visibility.CommitSeq() == ids.CommitSeq(math.MaxUint64) {
-			err = fmt.Errorf("stuntgres: commit sequence exhausted")
-		}
-		if err == nil && s.Initial.Tx != (ids.TxRef{}) {
-			err = e.Visibility.SerializablePrecommitLocked(s.Initial.Tx)
-		}
-		commitRef := s.Initial.Tx
-		if scope != nil {
-			commitRef = scope.TxRef
-		}
-		if err == nil && commitRef != (ids.TxRef{}) {
-			err = e.AssignTransactionXIDLocked(commitRef)
-		}
-		var roleRevision uint64
-		if err == nil && s.RoleCandidateRecord != nil {
-			roleRevision, err = e.RoleStore.RevisionCandidateLocked()
-		}
-		if err == nil {
-			storage.PreserveUnchangedRelations(relations, currentStorage, e.Storage.Relations)
-		}
-		if err == nil {
-			next, err = e.prepareReplacementLocatorsLocked(next, relations, func(address ids.ObjectAddress) bool {
-				return s.RowShapes[address].Rewritten || published.Refresh != nil && published.Refreshed == address
-			})
-		}
-		var databasePublication DatabasePublish
-		if err == nil {
-			databasePublication, err = e.PrepareDatabasePublishLocked(next)
-		}
-		if err == nil {
-			err = e.validateCatalogStageGrantsLocked(scope, s, e.Catalog.Read(current), e.Catalog.Read(next))
-		}
-		if err == nil {
-			relationMetadata := e.prepareRelationMetadataLocked(next, nil)
-			// Staged replacements may advance revisions without reserving from
-			// the allocator. Commit its frontier with the successful publication.
-			nextRevision := catalog.RevisionFrontier(e.Catalog.NextRevision(), s.Descriptors())
-			if len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil {
-				frontier, fullXID := e.Visibility.CommitSeq()+1, e.Visibility.FullXIDLocked(commitRef)
-				for _, initial := range s.Initial.tables {
-					initial.StampPublishedBirth(frontier, fullXID)
-					initial.Generation = 1
-					e.Visibility.InitializeMaintenanceLocked(initial)
-					initial.CountPublishedInserts()
-				}
-				if replacement := s.MaterializedOrZero().Replacement; replacement != nil {
-					// Refresh retains this object's cumulative facts, captured from
-					// the validated current predecessor only inside publication.
-					replacement.Storage.Maintenance = replacement.Predecessor.Maintenance
-					replacement.Storage.Maintenance.FrozenXID = 0
-					replacement.Storage.Maintenance.Live = 0
-					replacement.Storage.Maintenance.Dead = 0
-					replacement.Storage.StampPublishedBirth(frontier, fullXID)
-					if replacement.Concurrent {
-						replacement.Storage.RetainedOrigin = replacement.Predecessor.RetainedOrigin
-						if replacement.Storage.RetainedOrigin == 0 {
-							replacement.Storage.RetainedOrigin = replacement.Original.EffectiveStorageLocator(e.Catalog.Current())
-						}
-						replacement.Storage.TruncateBoundary = replacement.Predecessor.TruncateBoundary
-						lineage := replacement.Predecessor.MaterializedLineage
-						if lineage == nil {
-							lineage = &storage.MaterializedLineage{}
-						}
-						replacement.Predecessor.MaterializedLineage = lineage
-						replacement.Storage.MaterializedLineage = lineage
-					}
-					e.Visibility.InitializeMaintenanceLocked(replacement.Storage)
-					replacement.Storage.CountPublishedInserts()
-				}
-				e.Visibility.AdvanceCommitSeqLocked()
-			}
-			for address, relation := range catalog.OfKind[*catalog.Relation](s.Descriptors()) {
-				if relation.RelationKind.Stored() {
-					e.Visibility.InitializeMaintenanceLocked(relations[address])
-				}
-			}
-			if s.Initial.Tx != (ids.TxRef{}) {
-				e.Visibility.SerializableCommittedLocked(s.Initial.Tx, e.Visibility.CommitSeq())
-			}
-			var locked *session.Session
-			if op != nil {
-				locked = op.Session
-			}
-			if cleanup := e.installCatalogLocked(
-				catalogInstall{
-					next:      next,
-					relations: relations,
-					metadata:  relationMetadata,
-					database:  databasePublication,
-					postgres:  postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s),
-					locked:    locked,
-				},
-			); cleanup != nil {
-				postgresCleanup = cleanup
-			}
-			if scope != nil {
-				scope.advanceSepgsqlPublish(current, next)
-			}
-			e.Cluster.releaseStageReplicationOriginsLocked(s)
-			index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
-			e.Storage.ReplaceIndexRootsLocked(indexRoots)
-			e.commitCatalogStageGrantsLocked(scope, s, e.Catalog.Read(next), nil)
-			for a := range s.Removals() {
-				e.Storage.RemoveSequenceLocked(a)
-				if category, tracked := statsObjectCategory(a); tracked {
-					key := statistics.Key{Object: e.Catalog.Domain.Ref(next.Epoch(), a), Category: category}
-					if op != nil {
-						PayloadOf(op.Session).statsWriter.Retire(&e.Statistics, key)
-					} else {
-						e.Statistics.Retire(key)
-					}
-				}
-			}
-			for a, generator := range s.Sequence.StagedGenerators() {
-				e.Storage.InstallSequenceLocked(a, generator)
-			}
-			e.Catalog.InstallRevisionFrontierLocked(nextRevision)
-			if s.RoleCandidateRecord != nil {
-				s.RoleCandidateRecord.Revision = roleRevision
-				e.RoleStore.PublishLocked(s.RoleCandidateRecord)
-				e.RoleStore.InstallRevisionFrontierLocked(roleRevision + 1)
-			}
-			if commitRef != (ids.TxRef{}) {
-				e.appendLogicalEventLocked(commitRef, logical.CatalogEvent, nil)
-				var actor *session.Session
-				if op != nil {
-					actor = op.Session
-				}
-				commit, _ := e.recordOriginCommitLocked(commitRef, actor)
-				e.appendLogicalCommitLocked(commit, logicalChanges, true)
-			}
-			if phaseOwner != nil {
-				if notifications != nil {
-					e.Cluster.installNotificationPublishLocked(notifications)
-					phaseOwner.NotificationActions, phaseOwner.NotificationEvents = nil, nil
-					scope.commit.NotificationActions, scope.commit.NotificationEvents = nil, nil
-				}
-				e.retireConcurrentDropSnapshotLocked(scope)
-			}
-			s.Lifecycle = catalogPublished
-			s.dictionaryInitialization.owned = false
+			postgresCleanup = e.installCatalogPublishLocked(op, scope, s, &roots, logicalChanges, phaseOwner)
 		}
 		if op != nil {
 			op.Session.Mu.Unlock()
@@ -562,6 +279,379 @@ func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *Statement
 		}
 		return changes, nil
 	}
+}
+
+// catalogPublishRoots is what one publish attempt prepares without the lock
+// and completes under it: the next catalog, the storage and index roots to
+// install, the notifications of a concurrent drop phase, and the commit
+// reservation.
+type catalogPublishRoots struct {
+	current, next     *catalog.State
+	published         storage.PublishCandidate
+	relations         map[ids.ObjectAddress]*storage.Relation
+	indexRoots        map[ids.ObjectAddress]*storage.IndexRoot
+	indexPredecessors map[ids.ObjectAddress]*storage.IndexRoot
+	notifications     *notificationPublish
+	commitRef         ids.TxRef
+	roleRevision      uint64
+	database          DatabasePublish
+}
+
+// prepareCatalogPublish applies the stage to the captured catalog and builds
+// the storage and index roots of the next catalog without the lock.
+func (e *Engine) prepareCatalogPublish(
+	op *session.Operation,
+	scope *StatementScope,
+	p *ValidatedCatalogPublish,
+	in *catalogPublishInputs,
+) (catalogPublishRoots, error) {
+	s := p.stage
+	current, currentStorage, stageIndexes, indexStores, indexPredecessors := in.current, in.currentStorage, in.stageIndexes, in.indexStores, in.indexPredecessors
+	var disclosure *AuthorizationView
+	if op != nil {
+		disclosure = &in.disclosure
+	}
+	next := s.ApplyTo(current)
+	published := s.storagePublish()
+	relations := published.CandidateRelations(currentStorage, &s.Candidate)
+	if err := catalogDependencyPreflight(
+		e.Catalog.Read(current),
+		e.Catalog.Read(next),
+		s.Sequence.IdentityDependencyList(),
+		s.Sequence.IdentityOriginalMap(),
+	); err != nil {
+		return catalogPublishRoots{}, err
+	}
+	build := index.PublishBuildStores(indexStores, published, &s.Candidate, current, relations, indexPredecessors, stageIndexes.Candidates)
+	var runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef
+	if r := s.MaterializedOrZero().Replacement; r != nil && r.Concurrent {
+		runtimeOwners = map[ids.ObjectAddress]authorization.PrincipalRef{r.Original.Address(): r.Original.Owner}
+	}
+	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: p.ctx, Host: HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	if scope != nil {
+		evaluation.Input, evaluation.Output = scope.Input, scope.Output
+		evaluation.Context = scope.ActivateRuntime(p.ctx)
+	} else if op != nil {
+		evaluation.Input, evaluation.Output = op.EffectiveSettings().Presentation()
+	}
+	if scope == nil {
+		// Direct publication has no statement reservation to hand off.
+		evaluation.Context = util.ActivateExecutionPause(p.ctx)
+	}
+	indexRoots, indexErr := e.prepareIndexCatalog(
+		&evaluation,
+		current,
+		next,
+		build.Build,
+		build.Sources,
+		build.Rebuild,
+		stageIndexes.Rebuilds,
+		stageIndexes.Output,
+		disclosure,
+		runtimeOwners,
+		stageIndexes.Candidates,
+		stageIndexes.Progress,
+	)
+	if indexErr != nil {
+		return catalogPublishRoots{}, indexErr
+	}
+	if r := s.MaterializedOrZero().Replacement; r != nil && r.Concurrent {
+		for address, root := range indexRoots {
+			target, ok := next.Relation(address)
+			if !ok || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || target.SQLIndex.Parent != r.Original.Address() {
+				continue
+			}
+			root, indexErr = index.TransportConcurrentGin(p.ctx, target, r.Predecessor, indexPredecessors[address], root, r.Storage, nil, nil)
+			if indexErr != nil {
+				return catalogPublishRoots{}, indexErr
+			}
+			indexRoots[address] = root
+		}
+	}
+	if err := validatePublishedCatalog(e.Catalog.Read(next), current, next, s); err != nil {
+		return catalogPublishRoots{}, err
+	}
+	return catalogPublishRoots{
+		current:           current,
+		next:              next,
+		published:         published,
+		relations:         relations,
+		indexRoots:        indexRoots,
+		indexPredecessors: indexPredecessors,
+	}, nil
+}
+
+// validateCatalogPublishLocked rechecks, after the fence, everything the
+// publish depends on beyond the catalog and index roots: routine sources,
+// altered index roots, the database, role grants and ACLs, the stage's
+// authorization, notifications and the commit sequence.
+func (e *Engine) validateCatalogPublishLocked(
+	op *session.Operation,
+	scope *StatementScope,
+	p *ValidatedCatalogPublish,
+	in *catalogPublishInputs,
+	roots *catalogPublishRoots,
+) error {
+	s := p.stage
+	next, stageIndexes, notifications := roots.next, in.stageIndexes, roots.notifications
+	var err error
+	if err == nil {
+		err = p.ctx.Err()
+	}
+	if err == nil && !index.RoutineSourcesMatch(stageIndexes.Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
+		err = catalog.Conflict{}
+	}
+	if err == nil && !e.Storage.IndexRootsCurrent(s.domainAlter.AlteredIndexRoots()) {
+		err = catalog.Conflict{}
+	}
+	if fence := s.domainAlter.ValidationFence(); err == nil && fence != nil && !fence.Current(e.Catalog.Current(), e.Storage.Relations) {
+		err = catalog.Conflict{}
+	}
+	if err == nil &&
+		s.Database.Predecessor != nil &&
+		!catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.Database.Predecessor) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil {
+		err = catalogDependencyPreflight(e.Catalog.Current(), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap())
+	}
+	if err == nil {
+		err = s.validateRoleCandidate(e.RoleStore.Published)
+	}
+	if err == nil && op != nil {
+		err = PublishOperationLocked(e, op)
+	}
+	if err == nil {
+		err = catalog.ValidateDefaultACLs(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
+	}
+	if err == nil {
+		err = catalog.ValidateInitialPrivileges(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
+	}
+	if err == nil {
+		for _, d := range s.Descriptors() {
+			if err = access.ValidateACL(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), d); err != nil {
+				break
+			}
+		}
+	}
+	if err == nil && s.Authorization.Session != nil {
+		// SQL stages use the operation's session, already locked above.
+		if op == nil || s.Authorization.Session != op.Session {
+			s.Authorization.Session.Mu.Lock()
+		}
+		auth := s.Authorization.Session.Authorization
+		valid := auth != nil && auth.Revision == s.Authorization.Revision && e.RoleStore.Published.Revision == s.Authorization.RoleRevision
+		if op == nil || s.Authorization.Session != op.Session {
+			s.Authorization.Session.Mu.Unlock()
+		}
+		if !valid {
+			err = fmt.Errorf("stuntgres: authorization changed before publication")
+		}
+	}
+	if err == nil && s.MaterializedOrZero().Replacement != nil && s.Authorization.Session != nil {
+		if op == nil || s.Authorization.Session != op.Session {
+			s.Authorization.Session.Mu.Lock()
+		}
+		auth := e.AuthorityView(
+			access.View{
+				CatalogOwner:  &e.Catalog.Owner,
+				PairedCatalog: e.Catalog.Current(),
+				RoleRecord:    e.RoleStore.Published,
+				Catalog:       e.Catalog.Current(),
+				Roles:         e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()),
+				State:         s.Authorization.Session.Authorization.State,
+			},
+		)
+		err = auth.Check(
+			access.Requirement{
+				Object:     e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), s.MaterializedOrZero().Replacement.Original.Address()),
+				Privileges: authorization.MaintainPrivilege,
+			},
+		)
+		if op == nil || s.Authorization.Session != op.Session {
+			s.Authorization.Session.Mu.Unlock()
+		}
+	}
+	if err == nil {
+		err = p.ctx.Err()
+	}
+	if err == nil {
+		err = notificationPublishError(notifications)
+	}
+	if err == nil {
+		if s.NamespaceChanged() {
+			err = next.AdvanceNamespaceGeneration()
+		}
+	}
+	if err == nil && (len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil) && e.Visibility.CommitSeq() == ids.CommitSeq(math.MaxUint64) {
+		err = fmt.Errorf("stuntgres: commit sequence exhausted")
+	}
+	if err == nil && s.Initial.Tx != (ids.TxRef{}) {
+		err = e.Visibility.SerializablePrecommitLocked(s.Initial.Tx)
+	}
+	return err
+}
+
+// reserveCatalogPublishLocked reserves what installing the publish commits:
+// the transaction ID, the role revision, replacement storage locators and the
+// database publish, and checks the stage's grants.
+func (e *Engine) reserveCatalogPublishLocked(scope *StatementScope, s *CatalogStage, in *catalogPublishInputs, roots *catalogPublishRoots) error {
+	current, next, relations, currentStorage, published := roots.current, roots.next, roots.relations, in.currentStorage, roots.published
+	var err error
+	commitRef := s.Initial.Tx
+	if scope != nil {
+		commitRef = scope.TxRef
+	}
+	if err == nil && commitRef != (ids.TxRef{}) {
+		err = e.AssignTransactionXIDLocked(commitRef)
+	}
+	var roleRevision uint64
+	if err == nil && s.RoleCandidateRecord != nil {
+		roleRevision, err = e.RoleStore.RevisionCandidateLocked()
+	}
+	if err == nil {
+		storage.PreserveUnchangedRelations(relations, currentStorage, e.Storage.Relations)
+	}
+	if err == nil {
+		next, err = e.prepareReplacementLocatorsLocked(next, relations, func(address ids.ObjectAddress) bool {
+			return s.RowShapes[address].Rewritten || published.Refresh != nil && published.Refreshed == address
+		})
+	}
+	var databasePublication DatabasePublish
+	if err == nil {
+		databasePublication, err = e.PrepareDatabasePublishLocked(next)
+	}
+	if err == nil {
+		err = e.validateCatalogStageGrantsLocked(scope, s, e.Catalog.Read(current), e.Catalog.Read(next))
+	}
+	roots.next, roots.commitRef, roots.roleRevision, roots.database = next, commitRef, roleRevision, databasePublication
+	return err
+}
+
+// installCatalogPublishLocked installs a validated and reserved publish: the
+// next catalog, its storage, index roots, sequences, role record and logical
+// commit. It returns the PostgreSQL FDW cleanups to close after the unlock.
+func (e *Engine) installCatalogPublishLocked(
+	op *session.Operation,
+	scope *StatementScope,
+	s *CatalogStage,
+	roots *catalogPublishRoots,
+	logicalChanges []logical.Change,
+	phaseOwner *session.TransactionOwner,
+) []remote.PostgresCleanup {
+	current, next, relations := roots.current, roots.next, roots.relations
+	indexRoots, indexPredecessors, notifications := roots.indexRoots, roots.indexPredecessors, roots.notifications
+	commitRef, roleRevision, databasePublication := roots.commitRef, roots.roleRevision, roots.database
+	var postgresCleanup []remote.PostgresCleanup
+	relationMetadata := e.prepareRelationMetadataLocked(next, nil)
+	// Staged replacements may advance revisions without reserving from
+	// the allocator. Commit its frontier with the successful publication.
+	nextRevision := catalog.RevisionFrontier(e.Catalog.NextRevision(), s.Descriptors())
+	if len(s.Initial.tables) != 0 || s.MaterializedOrZero().Replacement != nil {
+		frontier, fullXID := e.Visibility.CommitSeq()+1, e.Visibility.FullXIDLocked(commitRef)
+		for _, initial := range s.Initial.tables {
+			initial.StampPublishedBirth(frontier, fullXID)
+			initial.Generation = 1
+			e.Visibility.InitializeMaintenanceLocked(initial)
+			initial.CountPublishedInserts()
+		}
+		if replacement := s.MaterializedOrZero().Replacement; replacement != nil {
+			// Refresh retains this object's cumulative facts, captured from
+			// the validated current predecessor only inside publication.
+			replacement.Storage.Maintenance = replacement.Predecessor.Maintenance
+			replacement.Storage.Maintenance.FrozenXID = 0
+			replacement.Storage.Maintenance.Live = 0
+			replacement.Storage.Maintenance.Dead = 0
+			replacement.Storage.StampPublishedBirth(frontier, fullXID)
+			if replacement.Concurrent {
+				replacement.Storage.RetainedOrigin = replacement.Predecessor.RetainedOrigin
+				if replacement.Storage.RetainedOrigin == 0 {
+					replacement.Storage.RetainedOrigin = replacement.Original.EffectiveStorageLocator(e.Catalog.Current())
+				}
+				replacement.Storage.TruncateBoundary = replacement.Predecessor.TruncateBoundary
+				lineage := replacement.Predecessor.MaterializedLineage
+				if lineage == nil {
+					lineage = &storage.MaterializedLineage{}
+				}
+				replacement.Predecessor.MaterializedLineage = lineage
+				replacement.Storage.MaterializedLineage = lineage
+			}
+			e.Visibility.InitializeMaintenanceLocked(replacement.Storage)
+			replacement.Storage.CountPublishedInserts()
+		}
+		e.Visibility.AdvanceCommitSeqLocked()
+	}
+	for address, relation := range catalog.OfKind[*catalog.Relation](s.Descriptors()) {
+		if relation.RelationKind.Stored() {
+			e.Visibility.InitializeMaintenanceLocked(relations[address])
+		}
+	}
+	if s.Initial.Tx != (ids.TxRef{}) {
+		e.Visibility.SerializableCommittedLocked(s.Initial.Tx, e.Visibility.CommitSeq())
+	}
+	var locked *session.Session
+	if op != nil {
+		locked = op.Session
+	}
+	if cleanup := e.installCatalogLocked(
+		catalogInstall{
+			next:      next,
+			relations: relations,
+			metadata:  relationMetadata,
+			database:  databasePublication,
+			postgres:  postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s),
+			locked:    locked,
+		},
+	); cleanup != nil {
+		postgresCleanup = cleanup
+	}
+	if scope != nil {
+		scope.advanceSepgsqlPublish(current, next)
+	}
+	e.Cluster.releaseStageReplicationOriginsLocked(s)
+	index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
+	e.Storage.ReplaceIndexRootsLocked(indexRoots)
+	e.commitCatalogStageGrantsLocked(scope, s, e.Catalog.Read(next), nil)
+	for a := range s.Removals() {
+		e.Storage.RemoveSequenceLocked(a)
+		if category, tracked := statsObjectCategory(a); tracked {
+			key := statistics.Key{Object: e.Catalog.Domain.Ref(next.Epoch(), a), Category: category}
+			if op != nil {
+				PayloadOf(op.Session).statsWriter.Retire(&e.Statistics, key)
+			} else {
+				e.Statistics.Retire(key)
+			}
+		}
+	}
+	for a, generator := range s.Sequence.StagedGenerators() {
+		e.Storage.InstallSequenceLocked(a, generator)
+	}
+	e.Catalog.InstallRevisionFrontierLocked(nextRevision)
+	if s.RoleCandidateRecord != nil {
+		s.RoleCandidateRecord.Revision = roleRevision
+		e.RoleStore.PublishLocked(s.RoleCandidateRecord)
+		e.RoleStore.InstallRevisionFrontierLocked(roleRevision + 1)
+	}
+	if commitRef != (ids.TxRef{}) {
+		e.appendLogicalEventLocked(commitRef, logical.CatalogEvent, nil)
+		var actor *session.Session
+		if op != nil {
+			actor = op.Session
+		}
+		commit, _ := e.recordOriginCommitLocked(commitRef, actor)
+		e.appendLogicalCommitLocked(commit, logicalChanges, true)
+	}
+	if phaseOwner != nil {
+		if notifications != nil {
+			e.Cluster.installNotificationPublishLocked(notifications)
+			phaseOwner.NotificationActions, phaseOwner.NotificationEvents = nil, nil
+			scope.commit.NotificationActions, scope.commit.NotificationEvents = nil, nil
+		}
+		e.retireConcurrentDropSnapshotLocked(scope)
+	}
+	s.Lifecycle = catalogPublished
+	s.dictionaryInitialization.owned = false
+	return postgresCleanup
 }
 
 // catalogPublishFenceLocked rechecks what the publication was prepared
