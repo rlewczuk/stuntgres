@@ -264,62 +264,7 @@ func (w *domainReowner) reownExtensionScalar(address ids.ObjectAddress, d *catal
 		associated = sqltype.ID(to.ObjectID)
 	}
 	if target != address || namespace != d.Namespace() || extension != d.Extension || associated != d.Array || declaration != d.SQLType.SQLName() {
-		constructor := sqltype.QueryInt
-		if d.SQLType.IsIntbigGkey() {
-			constructor = sqltype.IntbigGkey
-		}
-		if d.SQLType.IsSeg() {
-			constructor = sqltype.Seg
-		}
-		if d.SQLType.IsLquery() {
-			constructor = sqltype.Lquery
-		}
-		if d.SQLType.IsLtxtquery() {
-			constructor = sqltype.Ltxtquery
-		}
-		if d.SQLType.IsLtree() {
-			constructor = sqltype.Ltree
-		}
-		if d.SQLType.IsHstore() {
-			constructor = sqltype.Hstore
-		}
-		if d.SQLType.IsCube() {
-			constructor = sqltype.Cube
-		}
-		if d.SQLType.IsCitext() {
-			constructor = sqltype.Citext
-		}
-		if d.SQLType.IsEan13() {
-			constructor = sqltype.Ean13
-		}
-		if d.SQLType.IsIsbn() {
-			constructor = sqltype.Isbn
-		}
-		if d.SQLType.IsIsbn13() {
-			constructor = sqltype.Isbn13
-		}
-		if d.SQLType.IsIsmn() {
-			constructor = sqltype.Ismn
-		}
-		if d.SQLType.IsIsmn13() {
-			constructor = sqltype.Ismn13
-		}
-		if d.SQLType.IsIssn() {
-			constructor = sqltype.Issn
-		}
-		if d.SQLType.IsIssn13() {
-			constructor = sqltype.Issn13
-		}
-		if d.SQLType.IsUpc() {
-			constructor = sqltype.Upc
-		}
-		var typ *sqltype.Descriptor
-		var err error
-		if d.SQLType.IsGiSTStorageKey() {
-			typ, err = sqltype.GiSTStorageKey(sqltype.ID(target.ObjectID), d.Name(), declaration, d.SQLType.PostgreSQLTypeLength())
-		} else {
-			typ, err = constructor(sqltype.ID(target.ObjectID), d.Name(), declaration)
-		}
+		typ, err := d.SQLType.WithIdentity(sqltype.ID(target.ObjectID), d.Name(), declaration)
 		if err != nil {
 			return err
 		}

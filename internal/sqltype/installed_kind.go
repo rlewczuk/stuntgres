@@ -41,6 +41,50 @@ func (d *Descriptor) installedKind() installedKind {
 // authenticates the exact descriptor and original helper association.
 func (d *Descriptor) IsInstalledScalar() bool { return d.installedKind() != notInstalled }
 
+// WithIdentity returns a fresh descriptor of d's installed scalar kind under the
+// given identity, name and declaration. A GiST storage key keeps its length.
+func (d *Descriptor) WithIdentity(id ID, name, declaration string) (*Descriptor, error) {
+	switch d.installedKind() {
+	case installedQueryInt:
+		return QueryInt(id, name, declaration)
+	case installedIntbigGkey:
+		return IntbigGkey(id, name, declaration)
+	case installedGiSTStorageKey:
+		return GiSTStorageKey(id, name, declaration, d.gistKeyLength)
+	case installedSeg:
+		return Seg(id, name, declaration)
+	case installedLquery:
+		return Lquery(id, name, declaration)
+	case installedLtree:
+		return Ltree(id, name, declaration)
+	case installedLtxtquery:
+		return Ltxtquery(id, name, declaration)
+	case installedHstore:
+		return Hstore(id, name, declaration)
+	case installedCube:
+		return Cube(id, name, declaration)
+	case installedCitext:
+		return Citext(id, name, declaration)
+	case installedEAN13:
+		return Ean13(id, name, declaration)
+	case installedISBN:
+		return Isbn(id, name, declaration)
+	case installedISBN13:
+		return Isbn13(id, name, declaration)
+	case installedISMN:
+		return Ismn(id, name, declaration)
+	case installedISMN13:
+		return Ismn13(id, name, declaration)
+	case installedISSN:
+		return Issn(id, name, declaration)
+	case installedISSN13:
+		return Issn13(id, name, declaration)
+	case installedUPC:
+		return Upc(id, name, declaration)
+	}
+	return nil, fmt.Errorf("stuntgres: not an installed scalar type")
+}
+
 // Value.Retag checks the installed kinds in these two orders, before and after its
 // enum check.
 var (

@@ -218,42 +218,8 @@ func stageTypeIdentityReplacement(
 		}
 	case old.SQLType.IsEnum():
 		next.SQLType, err = sqltype.EnumWithMembers(old.SQLType.ID(), name, declaration, old.SQLType.EnumMembers())
-	case old.SQLType.IsCube():
-		next.SQLType, err = sqltype.Cube(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsCitext():
-		next.SQLType, err = sqltype.Citext(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsHstore():
-		next.SQLType, err = sqltype.Hstore(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsSeg():
-		next.SQLType, err = sqltype.Seg(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsQueryInt():
-		next.SQLType, err = sqltype.QueryInt(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIntbigGkey():
-		next.SQLType, err = sqltype.IntbigGkey(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsGiSTStorageKey():
-		next.SQLType, err = sqltype.GiSTStorageKey(old.SQLType.ID(), name, declaration, old.SQLType.PostgreSQLTypeLength())
-	case old.SQLType.IsLquery():
-		next.SQLType, err = sqltype.Lquery(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsLtxtquery():
-		next.SQLType, err = sqltype.Ltxtquery(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsLtree():
-		next.SQLType, err = sqltype.Ltree(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsEan13():
-		next.SQLType, err = sqltype.Ean13(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIsbn():
-		next.SQLType, err = sqltype.Isbn(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIsbn13():
-		next.SQLType, err = sqltype.Isbn13(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIsmn():
-		next.SQLType, err = sqltype.Ismn(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIsmn13():
-		next.SQLType, err = sqltype.Ismn13(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIssn():
-		next.SQLType, err = sqltype.Issn(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsIssn13():
-		next.SQLType, err = sqltype.Issn13(old.SQLType.ID(), name, declaration)
-	case old.SQLType.IsUpc():
-		next.SQLType, err = sqltype.Upc(old.SQLType.ID(), name, declaration)
+	case old.SQLType.IsInstalledScalar():
+		next.SQLType, err = old.SQLType.WithIdentity(old.SQLType.ID(), name, declaration)
 	default:
 		return fmt.Errorf("stuntgres: missing user type identity provider")
 	}
