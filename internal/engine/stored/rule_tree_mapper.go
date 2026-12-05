@@ -258,51 +258,13 @@ func (m *RuleTreeMapper) node(original plan.Node) (plan.Node, error) {
 	mapped := original
 	switch node := original.(type) {
 	case *plan.AggregateNode:
-		copyProofs := *node
-		for i, proof := range node.Dependencies {
-			next := m.frame(proof.Frame)
-			if next != proof.Frame || m.offset != 0 {
-				if &copyProofs.Dependencies[0] == &node.Dependencies[0] {
-					copyProofs.Dependencies = slices.Clone(node.Dependencies)
-				}
-				copyProofs.Dependencies[i].Frame = next
-				copyProofs.Dependencies[i].Occurrence += m.offset
-				mapped = &copyProofs
-			}
-		}
-		if m.mapping.Recipe != nil {
-			copy := copyProofs
-			copy.Grouping = m.groupings(node.Grouping)
-			copy.Calls = slices.Clone(node.Calls)
-			for i, call := range copy.Calls {
-				call.RoutineRecipe = m.mapping.Recipe
-				call.Distinct = m.groupings(call.Distinct)
-				call.Order = m.order(call.Order)
-				copy.Calls[i] = call
-			}
-			mapped = &copy
-		}
+		mapped = m.aggregateNode(node)
 	case *plan.WindowNode:
 		if m.mapping.Recipe != nil {
-			copy := *node
-			copy.Specs = slices.Clone(node.Specs)
-			for i, spec := range copy.Specs {
-				spec.Grouping = m.groupings(spec.Grouping)
-				spec.Order = m.order(spec.Order)
-				copy.Specs[i] = spec
+			var err error
+			if mapped, err = m.windowNode(node); err != nil {
+				return nil, err
 			}
-			copy.Calls = slices.Clone(node.Calls)
-			for i, call := range copy.Calls {
-				if call.Expression == nil {
-					return nil, fmt.Errorf("stuntgres: missing stored window occurrence")
-				}
-				occurrence, _, err := m.Expression(call.Expression)
-				if err != nil {
-					return nil, err
-				}
-				copy.Calls[i].Expression = occurrence.(*plan.WindowExpr)
-			}
-			mapped = &copy
 		}
 	case *plan.DistinctNode:
 		if m.mapping.Recipe != nil {
@@ -333,14 +295,10 @@ func (m *RuleTreeMapper) node(original plan.Node) (plan.Node, error) {
 		copy.Occurrence += m.offset
 		if node.Sample != nil {
 			sample := *node.Sample
-			if len(sample.Correlations) != 0 {
-				sample.Correlations = slices.Clone(sample.Correlations)
-				for i := range sample.Correlations {
-					sample.Correlations[i].Frame = m.frame(sample.Correlations[i].Frame)
-					if sample.Correlations[i].QueryOccurrence != 0 {
-						sample.Correlations[i].QueryOccurrence += m.offset
-					}
-				}
+			if correlations, changed := m.correlations(node.Sample.Correlations); changed {
+				sample.Correlations = correlations
+			} else if len(correlations) != 0 {
+				sample.Correlations = slices.Clone(correlations)
 			}
 			copy.Sample = &sample
 		}
@@ -358,76 +316,21 @@ func (m *RuleTreeMapper) node(original plan.Node) (plan.Node, error) {
 			mapped = &copy
 		}
 	case *plan.JoinNode:
-		copy := *node
-		changed := false
-		if next := m.frame(node.Frame); next != node.Frame {
-			copy.Frame = next
-			changed = true
-		}
-		for i, capture := range node.Correlations {
-			next, occurrence := m.frame(capture.Frame), capture.QueryOccurrence
-			if occurrence != 0 {
-				occurrence += m.offset
-			}
-			if next != capture.Frame || occurrence != capture.QueryOccurrence {
-				if len(copy.Correlations) != 0 && &copy.Correlations[0] == &node.Correlations[0] {
-					copy.Correlations = slices.Clone(node.Correlations)
-				}
-				copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
-				changed = true
-			}
-		}
-		if changed {
+		frame := m.frame(node.Frame)
+		correlations, changed := m.correlations(node.Correlations)
+		if changed || frame != node.Frame {
+			copy := *node
+			copy.Frame, copy.Correlations = frame, correlations
 			mapped = &copy
 		}
 	case *plan.FunctionFromNode:
 		copy := *node
-		changed := false
-		if next := m.frame(node.Frame); next != node.Frame {
-			copy.Frame = next
-			changed = true
-		}
-		for i, capture := range node.Correlations {
-			next, occurrence := m.frame(capture.Frame), capture.QueryOccurrence
-			if occurrence != 0 {
-				occurrence += m.offset
-			}
-			if next != capture.Frame || occurrence != capture.QueryOccurrence {
-				if len(copy.Correlations) != 0 && &copy.Correlations[0] == &node.Correlations[0] {
-					copy.Correlations = slices.Clone(node.Correlations)
-				}
-				copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
-				changed = true
-			}
-		}
+		var changed bool
+		copy.Frame = m.frame(node.Frame)
+		copy.Correlations, changed = m.correlations(node.Correlations)
+		changed = changed || copy.Frame != node.Frame
 		if m.mapping.Recipe != nil {
-			// Generic query rewrites only substitute source arguments, so
-			// attach the stored rule recipe to the actual source call here.
-			var calls []expr.Expr
-			for i, call := range node.Calls {
-				next, different, err := m.Expression(call)
-				if err != nil {
-					return nil, err
-				}
-				if different {
-					if calls == nil {
-						calls = slices.Clone(node.Calls)
-					}
-					calls[i] = next
-				}
-			}
-			if calls != nil {
-				copy.Calls = calls
-				changed = true
-			}
-			if changed {
-				if m.nodes == nil {
-					m.nodes = make(map[plan.Node]plan.Node)
-				}
-				m.nodes[original] = &copy
-				return &copy, nil
-			}
-			return original, nil
+			return m.recipeSourceCalls(original, &copy, changed)
 		}
 		if changed {
 			mapped = &copy
@@ -439,57 +342,7 @@ func (m *RuleTreeMapper) node(original plan.Node) (plan.Node, error) {
 			mapped = &copy
 		}
 	case *plan.DerivedNode:
-		copy := *node
-		copy.ScanFrame = m.frame(node.ScanFrame)
-		capturesChanged := false
-		for i, capture := range node.Correlations {
-			next, occurrence := m.frame(capture.Frame), capture.QueryOccurrence
-			if occurrence != 0 {
-				occurrence += m.offset
-			}
-			if next != capture.Frame || occurrence != capture.QueryOccurrence {
-				if !capturesChanged {
-					copy.Correlations = slices.Clone(node.Correlations)
-					capturesChanged = true
-				}
-				copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
-			}
-		}
-		if m.protected(node.CTE) {
-			if copy.ScanFrame == node.ScanFrame && !capturesChanged && node.Query == nil {
-				return node, nil
-			}
-			return &copy, nil
-		}
-		if node.CTE != nil {
-			var err error
-			copy.CTE, err = m.Definition(node.CTE)
-			if err != nil {
-				return nil, err
-			}
-			if node.Query == node.CTE.Query {
-				copy.Query = copy.CTE.Query
-			}
-		}
-		if node.Query != nil && (node.CTE == nil || node.Query != node.CTE.Query) {
-			root, err := m.Query(node.Query.Root)
-			if err != nil {
-				return nil, err
-			}
-			if root != node.Query.Root {
-				query := *node.Query
-				query.Root = root
-				copy.Query = &query
-			}
-		}
-		if copy.ScanFrame == node.ScanFrame && !capturesChanged && copy.CTE == node.CTE && copy.Query == node.Query && node.Query == nil {
-			return node, nil
-		}
-		if m.nodes == nil {
-			m.nodes = make(map[plan.Node]plan.Node)
-		}
-		m.nodes[original] = &copy
-		return &copy, nil
+		return m.derivedNode(node)
 	case *plan.WorktableScanNode:
 		copy := *node
 		copy.ScanFrame = m.frame(node.ScanFrame)
@@ -521,11 +374,159 @@ func (m *RuleTreeMapper) node(original plan.Node) (plan.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	return m.remember(original, result), nil
+}
+
+// aggregateNode renumbers the group dependencies of node and, with a recipe, attaches the recipe to
+// its grouping and to every aggregate call. It returns node itself when nothing changes.
+func (m *RuleTreeMapper) aggregateNode(node *plan.AggregateNode) plan.Node {
+	var mapped plan.Node = node
+	copyProofs := *node
+	for i, proof := range node.Dependencies {
+		next := m.frame(proof.Frame)
+		if next != proof.Frame || m.offset != 0 {
+			if &copyProofs.Dependencies[0] == &node.Dependencies[0] {
+				copyProofs.Dependencies = slices.Clone(node.Dependencies)
+			}
+			copyProofs.Dependencies[i].Frame = next
+			copyProofs.Dependencies[i].Occurrence += m.offset
+			mapped = &copyProofs
+		}
+	}
+	if m.mapping.Recipe != nil {
+		copy := copyProofs
+		copy.Grouping = m.groupings(node.Grouping)
+		copy.Calls = slices.Clone(node.Calls)
+		for i, call := range copy.Calls {
+			call.RoutineRecipe = m.mapping.Recipe
+			call.Distinct = m.groupings(call.Distinct)
+			call.Order = m.order(call.Order)
+			copy.Calls[i] = call
+		}
+		mapped = &copy
+	}
+	return mapped
+}
+
+// windowNode attaches the recipe to every window specification and maps each call's window
+// occurrence, which the generic query rewrite does not visit.
+func (m *RuleTreeMapper) windowNode(node *plan.WindowNode) (plan.Node, error) {
+	copy := *node
+	copy.Specs = slices.Clone(node.Specs)
+	for i, spec := range copy.Specs {
+		spec.Grouping = m.groupings(spec.Grouping)
+		spec.Order = m.order(spec.Order)
+		copy.Specs[i] = spec
+	}
+	copy.Calls = slices.Clone(node.Calls)
+	for i, call := range copy.Calls {
+		if call.Expression == nil {
+			return nil, fmt.Errorf("stuntgres: missing stored window occurrence")
+		}
+		occurrence, _, err := m.Expression(call.Expression)
+		if err != nil {
+			return nil, err
+		}
+		copy.Calls[i].Expression = occurrence.(*plan.WindowExpr)
+	}
+	return &copy, nil
+}
+
+// recipeSourceCalls finishes a function scan under a recipe. Generic query rewrites only substitute
+// source arguments, so every source call is mapped whole into copy, which is then complete.
+func (m *RuleTreeMapper) recipeSourceCalls(original plan.Node, copy *plan.FunctionFromNode, changed bool) (plan.Node, error) {
+	var calls []expr.Expr
+	for i, call := range copy.Calls {
+		next, different, err := m.Expression(call)
+		if err != nil {
+			return nil, err
+		}
+		if different {
+			if calls == nil {
+				calls = slices.Clone(copy.Calls)
+			}
+			calls[i] = next
+		}
+	}
+	if calls != nil {
+		copy.Calls = calls
+		changed = true
+	}
+	if !changed {
+		return original, nil
+	}
+	return m.remember(original, copy), nil
+}
+
+// derivedNode maps a derived scan completely: its frame and correlations, its CTE definition and
+// its own query, which shares the definition's mapped query when the scan reads the CTE.
+func (m *RuleTreeMapper) derivedNode(node *plan.DerivedNode) (plan.Node, error) {
+	copy := *node
+	copy.ScanFrame = m.frame(node.ScanFrame)
+	var capturesChanged bool
+	copy.Correlations, capturesChanged = m.correlations(node.Correlations)
+	if m.protected(node.CTE) {
+		if copy.ScanFrame == node.ScanFrame && !capturesChanged && node.Query == nil {
+			return node, nil
+		}
+		return &copy, nil
+	}
+	if node.CTE != nil {
+		var err error
+		copy.CTE, err = m.Definition(node.CTE)
+		if err != nil {
+			return nil, err
+		}
+		if node.Query == node.CTE.Query {
+			copy.Query = copy.CTE.Query
+		}
+	}
+	if node.Query != nil && (node.CTE == nil || node.Query != node.CTE.Query) {
+		root, err := m.Query(node.Query.Root)
+		if err != nil {
+			return nil, err
+		}
+		if root != node.Query.Root {
+			query := *node.Query
+			query.Root = root
+			copy.Query = &query
+		}
+	}
+	if copy.ScanFrame == node.ScanFrame && !capturesChanged && copy.CTE == node.CTE && copy.Query == node.Query && node.Query == nil {
+		return node, nil
+	}
+	return m.remember(node, &copy), nil
+}
+
+// correlations renumbers the frames and occurrences of lateral correlations. It copies the slice on
+// the first change and reports whether one happened.
+func (m *RuleTreeMapper) correlations(captures []plan.FunctionCorrelation) ([]plan.FunctionCorrelation, bool) {
+	var mapped []plan.FunctionCorrelation
+	for i, capture := range captures {
+		next, occurrence := m.frame(capture.Frame), capture.QueryOccurrence
+		if occurrence != 0 {
+			occurrence += m.offset
+		}
+		if next != capture.Frame || occurrence != capture.QueryOccurrence {
+			if mapped == nil {
+				mapped = slices.Clone(captures)
+			}
+			mapped[i].Frame, mapped[i].QueryOccurrence = next, occurrence
+		}
+	}
+	if mapped == nil {
+		return captures, false
+	}
+	return mapped, true
+}
+
+// remember records mapped as the one copy of original and returns it.
+func (m *RuleTreeMapper) remember(original, mapped plan.Node) plan.Node {
 	if m.nodes == nil {
 		m.nodes = make(map[plan.Node]plan.Node)
 	}
-	m.nodes[original] = result
-	return result, nil
+	m.nodes[original] = mapped
+	return mapped
 }
 
 // Query maps one query tree once; later calls return the same copy.
@@ -546,13 +547,10 @@ func (m *RuleTreeMapper) Query(root plan.Node) (plan.Node, error) {
 			return nil, err
 		}
 	}
-	if m.nodes == nil {
-		m.nodes = make(map[plan.Node]plan.Node)
-	}
-	m.nodes[root] = mapped
+	m.remember(root, mapped)
 	if m.mapping.Finish != nil {
 		if _, project := mapped.(*plan.ProjectNode); project {
-			m.nodes[mapped] = mapped
+			m.remember(mapped, mapped)
 		}
 	}
 	return mapped, nil
