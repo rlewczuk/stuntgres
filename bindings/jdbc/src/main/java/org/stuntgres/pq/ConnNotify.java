@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Notifications of LISTEN and NOTIFY. */
-public abstract class ConnNotify extends ConnPrepared {
+abstract class ConnNotify extends ConnPrepared {
     ConnNotify(long handle) {
         super(handle);
     }

@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * A connection handle with its life cycle and status accessors. One thread at a time
  * may use a connection; the methods take no lock.
  */
-public abstract class ConnBase implements AutoCloseable {
+abstract class ConnBase implements AutoCloseable {
     /** Owns the native handle; shared with the release action, never with the owner. */
     private static final class State implements Runnable {
         private final AtomicLong handle;

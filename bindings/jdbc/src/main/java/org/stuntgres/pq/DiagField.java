@@ -3,7 +3,7 @@ package org.stuntgres.pq;
 import java.lang.annotation.Native;
 
 /** Error and notice field codes ({@code SPG_DIAG_*}). */
-public final class DiagField {
+final class DiagField {
     /** Severity, possibly localized. */
     @Native public static final int SEVERITY = 'S';
     /** Severity, never localized. */

@@ -5682,7 +5682,7 @@ package org.stuntgres.pq;
 import java.lang.annotation.Native;
 
 /** Error and notice field codes ({@code SPG_DIAG_*}). */
-public final class DiagField {
+final class DiagField {
     /** Severity, possibly localized. */
     @Native public static final int SEVERITY = 'S';
     /** Severity, never localized. */
@@ -6363,7 +6363,7 @@ public final class PqLibrary {
 
 ### 9.5 The connection: a chain of abstract classes
 
-`PqConnection` is the public, final class. Its methods are declared in a chain of public
+`PqConnection` is the public, final class. Its methods are declared in a chain of package-private
 abstract classes with package-private constructors, one file and one C file per family,
 so that parts that work in parallel never share a file:
 
@@ -6451,7 +6451,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * A connection handle with its life cycle and status accessors. One thread at a time
  * may use a connection; the methods take no lock.
  */
-public abstract class ConnBase implements AutoCloseable {
+abstract class ConnBase implements AutoCloseable {
     /** Owns the native handle; shared with the release action, never with the owner. */
     private static final class State implements Runnable {
         private final AtomicLong handle;
@@ -6609,7 +6609,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Facts about the session behind a connection. */
-public abstract class ConnSession extends ConnBase {
+abstract class ConnSession extends ConnBase {
     ConnSession(long handle) {
         super(handle);
     }
@@ -6693,7 +6693,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Notices the server sent while this connection ran commands. */
-public abstract class ConnNotices extends ConnSession {
+abstract class ConnNotices extends ConnSession {
     ConnNotices(long handle) {
         super(handle);
     }
@@ -6734,7 +6734,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Simple and parameterized execution. */
-public abstract class ConnExec extends ConnNotices {
+abstract class ConnExec extends ConnNotices {
     ConnExec(long handle) {
         super(handle);
     }
@@ -6826,7 +6826,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Execution of one statement with parameters. */
-public abstract class ConnParams extends ConnExec {
+abstract class ConnParams extends ConnExec {
     ConnParams(long handle) {
         super(handle);
     }
@@ -6896,7 +6896,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Prepared statements of the session. */
-public abstract class ConnPrepared extends ConnParams {
+abstract class ConnPrepared extends ConnParams {
     ConnPrepared(long handle) {
         super(handle);
     }
@@ -7000,7 +7000,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Notifications of LISTEN and NOTIFY. */
-public abstract class ConnNotify extends ConnPrepared {
+abstract class ConnNotify extends ConnPrepared {
     ConnNotify(long handle) {
         super(handle);
     }
@@ -7040,7 +7040,7 @@ import java.lang.ref.Reference;
 import java.util.Objects;
 
 /** The COPY sub-protocol. */
-public abstract class ConnCopy extends ConnNotify {
+abstract class ConnCopy extends ConnNotify {
     ConnCopy(long handle) {
         super(handle);
     }
@@ -7115,7 +7115,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Escaping and the client encoding. */
-public abstract class ConnEscape extends ConnCopy {
+abstract class ConnEscape extends ConnCopy {
     ConnEscape(long handle) {
         super(handle);
     }
@@ -10585,7 +10585,7 @@ Created by PQ-04B, each replaced by the part named in its comment
 package org.stuntgres.pq;
 
 /** Notices the server sent; implemented by JDBC-PQ-08-NOTICES. */
-public abstract class ConnNotices extends ConnSession {
+abstract class ConnNotices extends ConnSession {
     ConnNotices(long handle) {
         super(handle);
     }
@@ -10596,7 +10596,7 @@ public abstract class ConnNotices extends ConnSession {
 package org.stuntgres.pq;
 
 /** Simple execution; implemented by JDBC-PQ-06A-EXEC. */
-public abstract class ConnExec extends ConnNotices {
+abstract class ConnExec extends ConnNotices {
     ConnExec(long handle) {
         super(handle);
     }
@@ -10607,7 +10607,7 @@ public abstract class ConnExec extends ConnNotices {
 package org.stuntgres.pq;
 
 /** Parameterized execution; implemented by JDBC-PQ-06B-PARAMS. */
-public abstract class ConnParams extends ConnExec {
+abstract class ConnParams extends ConnExec {
     ConnParams(long handle) {
         super(handle);
     }
@@ -10618,7 +10618,7 @@ public abstract class ConnParams extends ConnExec {
 package org.stuntgres.pq;
 
 /** Prepared statements; implemented by JDBC-PQ-07-PREPARED. */
-public abstract class ConnPrepared extends ConnParams {
+abstract class ConnPrepared extends ConnParams {
     ConnPrepared(long handle) {
         super(handle);
     }
@@ -10629,7 +10629,7 @@ public abstract class ConnPrepared extends ConnParams {
 package org.stuntgres.pq;
 
 /** Notifications; implemented by JDBC-PQ-10-NOTIFY. */
-public abstract class ConnNotify extends ConnPrepared {
+abstract class ConnNotify extends ConnPrepared {
     ConnNotify(long handle) {
         super(handle);
     }
@@ -10640,7 +10640,7 @@ public abstract class ConnNotify extends ConnPrepared {
 package org.stuntgres.pq;
 
 /** The COPY sub-protocol; implemented by JDBC-PQ-11-COPY. */
-public abstract class ConnCopy extends ConnNotify {
+abstract class ConnCopy extends ConnNotify {
     ConnCopy(long handle) {
         super(handle);
     }
@@ -10651,7 +10651,7 @@ public abstract class ConnCopy extends ConnNotify {
 package org.stuntgres.pq;
 
 /** Escaping and the client encoding; implemented by JDBC-PQ-12-ESCAPE. */
-public abstract class ConnEscape extends ConnCopy {
+abstract class ConnEscape extends ConnCopy {
     ConnEscape(long handle) {
         super(handle);
     }

@@ -7,7 +7,7 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** The text forms of the type bytea (design section 6.4). */
-public final class ByteaText {
+final class ByteaText {
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     private ByteaText() {

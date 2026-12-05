@@ -16,7 +16,7 @@ import java.time.temporal.ChronoField;
  * (design section 7.6). Each method accepts only the column types named in its
  * description; the value is the column text and is never null.
  */
-public final class JavaTimeGetters {
+final class JavaTimeGetters {
     private JavaTimeGetters() {
     }
 

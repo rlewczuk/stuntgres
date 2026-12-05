@@ -3,7 +3,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Prepared statements of the session. */
-public abstract class ConnPrepared extends ConnParams {
+abstract class ConnPrepared extends ConnParams {
     ConnPrepared(long handle) {
         super(handle);
     }

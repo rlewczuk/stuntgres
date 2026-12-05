@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** The text form of the extension type hstore (design section 6.9). */
-public final class HstoreText {
+final class HstoreText {
     private HstoreText() {
     }
 

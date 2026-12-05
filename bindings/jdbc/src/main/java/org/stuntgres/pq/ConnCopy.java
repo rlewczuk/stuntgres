@@ -4,7 +4,7 @@ import java.lang.ref.Reference;
 import java.util.Objects;
 
 /** The COPY sub-protocol. */
-public abstract class ConnCopy extends ConnNotify {
+abstract class ConnCopy extends ConnNotify {
     ConnCopy(long handle) {
         super(handle);
     }

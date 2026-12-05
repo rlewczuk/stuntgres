@@ -3,7 +3,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Facts about the session behind a connection. */
-public abstract class ConnSession extends ConnBase {
+abstract class ConnSession extends ConnBase {
     ConnSession(long handle) {
         super(handle);
     }

@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Notices the server sent while this connection ran commands. */
-public abstract class ConnNotices extends ConnSession {
+abstract class ConnNotices extends ConnSession {
     ConnNotices(long handle) {
         super(handle);
     }

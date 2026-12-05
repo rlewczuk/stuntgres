@@ -3,7 +3,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Escaping and the client encoding. */
-public abstract class ConnEscape extends ConnCopy {
+abstract class ConnEscape extends ConnCopy {
     ConnEscape(long handle) {
         super(handle);
     }

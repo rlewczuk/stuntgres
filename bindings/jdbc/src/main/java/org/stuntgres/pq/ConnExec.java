@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Simple and parameterized execution. */
-public abstract class ConnExec extends ConnNotices {
+abstract class ConnExec extends ConnNotices {
     ConnExec(long handle) {
         super(handle);
     }

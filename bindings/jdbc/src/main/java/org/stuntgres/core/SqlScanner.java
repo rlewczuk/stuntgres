@@ -7,7 +7,7 @@ package org.stuntgres.core;
  * false. The rules are those of design section 2 (they reproduce what the PostgreSQL JDBC
  * driver recognizes, not the server's grammar).
  */
-public final class SqlScanner {
+final class SqlScanner {
     /** One character that belongs to no other kind (operators, digits, white space). */
     public static final int OTHER = 0;
     /** A run of word characters: a keyword or an unquoted identifier. */

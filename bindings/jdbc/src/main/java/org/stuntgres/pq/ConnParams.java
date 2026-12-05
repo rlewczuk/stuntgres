@@ -3,7 +3,7 @@ package org.stuntgres.pq;
 import java.lang.ref.Reference;
 
 /** Execution of one statement with parameters. */
-public abstract class ConnParams extends ConnExec {
+abstract class ConnParams extends ConnExec {
     ConnParams(long handle) {
         super(handle);
     }

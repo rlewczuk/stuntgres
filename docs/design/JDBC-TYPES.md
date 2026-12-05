@@ -251,7 +251,7 @@ text and `terminated()` is false. pgjdbc source for behavior: `core/Parser.java`
 `parseBlockComment`, the character class helpers).
 
 ```java
-public final class SqlScanner
+final class SqlScanner
     public static final int OTHER;
     public static final int WORD;
     public static final int STRING;
@@ -325,7 +325,7 @@ public final class NativeStatement
     public boolean returnsRows();
 ```
 ```java
-public enum CommandKind
+enum CommandKind
 ```
 
 `returnsRows()` is true for a RETURNING flag and for the kinds SELECT and WITH. A
@@ -772,7 +772,7 @@ Number equal to 1.0 true and to 0.0 false; anything else `42846`. The server pri
 as `t` and `f`; the setters write `TRUE` and `FALSE` (8.3).
 
 ```java
-public final class BooleanText
+final class BooleanText
     public static boolean parse(String text) throws SQLException;
     public static boolean of(Object value) throws SQLException;
 ```
@@ -826,7 +826,7 @@ backslash, `\ooo` (three octal digits) a byte, any other character its UTF-8 byt
 `encode(bytes)` writes `\x` and lower-case hex.
 
 ```java
-public final class ByteaText
+final class ByteaText
     public static byte[] decode(String text) throws SQLException;
     public static String encode(byte[] bytes);
 ```
@@ -900,7 +900,7 @@ as `NULL` **(recorded: `setObject(Map hstore)` in `set.tsv`, `hstore-*` in
 `get-object.tsv`)**.
 
 ```java
-public final class HstoreText
+final class HstoreText
     public static Map<String, String> parse(String text);
     public static String format(Map<?, ?> map);
 ```
@@ -1053,7 +1053,7 @@ public final class DateTimeGetters
 type first and raises `PSQLException` `42821` for another type.
 
 ```java
-public final class JavaTimeGetters
+final class JavaTimeGetters
     public static LocalDate getLocalDate(String value, PgType type) throws SQLException;
     public static LocalTime getLocalTime(String value, PgType type) throws SQLException;
     public static LocalDateTime getLocalDateTime(String value, PgType type) throws SQLException;

@@ -4,7 +4,7 @@ import java.sql.SQLException;
 import java.util.Locale;
 
 /** Conversion of text, characters and numbers to boolean (design section 6.1). */
-public final class BooleanText {
+final class BooleanText {
     private BooleanText() {
     }
 
