@@ -36,19 +36,10 @@ type ViewParts struct {
 	Sources            []ViewLeaf
 	Dependencies       []catalog.ExpressionDependency
 	SequenceRefs       map[int]ids.ObjectRef
-	Literals           map[analyze.ViewLiteralPath]plan.LiteralExpr
-	CastUsages         map[analyze.ViewLiteralPath]sqltype.Usage
-	RoutineInputs      []sqltype.Usage // Non-nil only for a routine command presentation.
-	RoutineRefs        map[analyze.ViewLiteralPath]ids.ObjectRef
-	OperatorRefs       map[analyze.ViewLiteralPath]ids.ObjectRef
-	Composites         map[analyze.ViewLiteralPath]analyze.TypeOccurrence
-	SimilarSubstrings  map[analyze.ViewLiteralPath]bool
-	PosixSubstrings    map[analyze.ViewLiteralPath]bool
-	Columns            map[analyze.ViewLiteralPath]analyze.ViewColumn
-	Stars              map[analyze.ViewLiteralPath][]analyze.ViewColumn
+	RoutineInputs      []sqltype.Usage     // Non-nil only for a routine command presentation.
+	Capture            analyze.ViewCapture // The binder's rendering captures by view literal path.
 	Frames             map[uint32]*plan.ProjectNode
 	Queries            map[*parser.Select]*plan.ProjectNode
-	Namespaces         []analyze.ViewNamespace
 	Barrier            bool
 	Invoker            bool
 	CheckOption        CheckMode
@@ -57,7 +48,6 @@ type ViewParts struct {
 	Consumer           ids.ObjectAddress
 	Temporary          ids.SessionToken
 	References         map[ids.ObjectRef]catalog.Descriptor
-	Collations         map[analyze.ViewLiteralPath]uint32
 	DefinitionRevision ids.DefinitionRevision // frozen defining revision, not later relation renames
 }
 
@@ -107,7 +97,9 @@ func (v *View) Options() []string { return v.parts.Options }
 func (v *View) References() map[ids.ObjectRef]catalog.Descriptor { return v.parts.References }
 
 // Literals returns the captured literals by view literal path.
-func (v *View) Literals() map[analyze.ViewLiteralPath]plan.LiteralExpr { return v.parts.Literals }
+func (v *View) Literals() map[analyze.ViewLiteralPath]plan.LiteralExpr {
+	return v.parts.Capture.Literals
+}
 
 // Query returns the analyzed query.
 func (v *View) Query() *plan.Query { return v.parts.Query }
@@ -116,15 +108,19 @@ func (v *View) Query() *plan.Query { return v.parts.Query }
 func (v *View) Syntax() *parser.Select { return v.parts.Syntax }
 
 // CastUsages returns the captured cast usages by view literal path.
-func (v *View) CastUsages() map[analyze.ViewLiteralPath]sqltype.Usage { return v.parts.CastUsages }
+func (v *View) CastUsages() map[analyze.ViewLiteralPath]sqltype.Usage {
+	return v.parts.Capture.CastUsages
+}
 
 // RoutineRefs returns the captured routine references by view literal path.
 func (v *View) RoutineRefs() map[analyze.ViewLiteralPath]ids.ObjectRef {
-	return v.parts.RoutineRefs
+	return v.parts.Capture.RoutineRefs
 }
 
 // Columns returns the captured column occurrences by view literal path.
-func (v *View) Columns() map[analyze.ViewLiteralPath]analyze.ViewColumn { return v.parts.Columns }
+func (v *View) Columns() map[analyze.ViewLiteralPath]analyze.ViewColumn {
+	return v.parts.Capture.Columns
+}
 
 // Frames returns the analyzed projection of each lexical frame.
 func (v *View) Frames() map[uint32]*plan.ProjectNode { return v.parts.Frames }
@@ -133,7 +129,7 @@ func (v *View) Frames() map[uint32]*plan.ProjectNode { return v.parts.Frames }
 func (v *View) Queries() map[*parser.Select]*plan.ProjectNode { return v.parts.Queries }
 
 // Namespaces returns the captured namespaces.
-func (v *View) Namespaces() []analyze.ViewNamespace { return v.parts.Namespaces }
+func (v *View) Namespaces() []analyze.ViewNamespace { return v.parts.Capture.Namespaces }
 
 // Barrier returns whether the view is a security barrier.
 func (v *View) Barrier() bool { return v.parts.Barrier }

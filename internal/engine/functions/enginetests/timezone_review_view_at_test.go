@@ -119,21 +119,21 @@ func TestTimezoneReviewViewAtValidation(t *testing.T) {
 	for _, column := range []bool{false, true} {
 		bad := definition.Parts()
 		if column {
-			bad.Columns = make(map[analyze.ViewLiteralPath]analyze.ViewColumn, len(definition.Columns()))
+			bad.Capture.Columns = make(map[analyze.ViewLiteralPath]analyze.ViewColumn, len(definition.Columns()))
 			for path, slot := range definition.Columns() {
-				bad.Columns[path] = slot
+				bad.Capture.Columns[path] = slot
 			}
-			for path := range bad.Columns {
-				delete(bad.Columns, path)
+			for path := range bad.Capture.Columns {
+				delete(bad.Capture.Columns, path)
 				break
 			}
 		} else {
-			bad.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(definition.Literals()))
+			bad.Capture.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(definition.Literals()))
 			for path, literal := range definition.Literals() {
-				bad.Literals[path] = literal
+				bad.Capture.Literals[path] = literal
 			}
-			for path := range bad.Literals {
-				delete(bad.Literals, path)
+			for path := range bad.Capture.Literals {
+				delete(bad.Capture.Literals, path)
 				break
 			}
 		}

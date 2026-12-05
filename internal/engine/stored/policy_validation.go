@@ -49,7 +49,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 	if err := frozen.validateNamespaces(); err != nil {
 		return err
 	}
-	for path, usage := range frozen.parts.CastUsages {
+	for path, usage := range frozen.parts.Capture.CastUsages {
 		if !frozen.validCapturedCastUsage(view, path, usage) {
 			return fmt.Errorf("stuntgres: invalid policy cast authority")
 		}

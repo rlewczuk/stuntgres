@@ -33,7 +33,7 @@ func storedSystemAttributeFixture(t *testing.T, name string) (catalog.Read, *Rou
 	attribute := ref
 	attribute.Address.SubID = subID
 	dependencies := []catalog.ExpressionDependency{{Ref: attribute, Revision: relation.Revision()}}
-	v := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Sources: []ViewLeaf{{Ref: ref, Attributes: relation.Attributes, SystemAttributeRead: true, SystemColumns: []int32{subID}}}, Dependencies: dependencies, Columns: map[analyze.ViewLiteralPath]analyze.ViewColumn{path: {SystemAttribute: subID, Owner: ref, Scope: 1, Frame: 1, Occurrence: 1}}})
+	v := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Sources: []ViewLeaf{{Ref: ref, Attributes: relation.Attributes, SystemAttributeRead: true, SystemColumns: []int32{subID}}}, Dependencies: dependencies, Capture: analyze.ViewCapture{Columns: map[analyze.ViewLiteralPath]analyze.ViewColumn{path: {SystemAttribute: subID, Owner: ref, Scope: 1, Frame: 1, Occurrence: 1}}}})
 	binding := analyze.Binding{Query: query, QuerySources: []exec.Leaf{{Ref: ref, Relation: relation, SystemAttributeRead: true, SystemColumns: []int32{subID}}}, Dependencies: dependencies}
 	return read, NewRoutineProgram([]RuleAction{NewRuleAction(RuleActionParts{Syntax: syntax, Binding: binding, Presentation: v})}), path
 }
@@ -46,14 +46,14 @@ func TestStoredTableOIDCaptureValidation(t *testing.T) {
 				t.Fatal("valid tableoid capture", err)
 			}
 			v := p.actions[0].presentation
-			c := v.parts.Columns[path]
+			c := v.parts.Capture.Columns[path]
 			switch kind {
 			case "missing":
-				delete(v.parts.Columns, path)
+				delete(v.parts.Capture.Columns, path)
 			case "extra":
 				extra := path
 				extra.Node = 99
-				v.parts.Columns[extra] = c
+				v.parts.Capture.Columns[extra] = c
 			case "mode":
 				c.SystemAttribute = 0
 			case "scope":
@@ -76,7 +76,7 @@ func TestStoredTableOIDCaptureValidation(t *testing.T) {
 				v.parts.Sources[0].SystemColumns = []int32{-2}
 			}
 			if kind != "missing" && kind != "extra" {
-				v.parts.Columns[path] = c
+				v.parts.Capture.Columns[path] = c
 			}
 			if err := p.Validate(read); err == nil {
 				t.Fatal("corrupt capture published")
@@ -159,7 +159,7 @@ func TestStoredTableOIDRemap(t *testing.T) {
 			}
 			mapped := next.(*RoutineProgram).actions[0]
 			n := mapped.binding.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.SystemAttributeExpr)
-			capture := mapped.presentation.parts.Columns[path]
+			capture := mapped.presentation.parts.Capture.Columns[path]
 			if n.Owner.Address != b || capture.Owner != n.Owner || n.Frame != 1 || n.QueryOccurrence != 1 || capture.Occurrence != 1 {
 				t.Fatal("reference remapped more than once or coordinates lost", n, capture)
 			}

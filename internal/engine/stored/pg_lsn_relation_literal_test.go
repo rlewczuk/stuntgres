@@ -49,7 +49,7 @@ func TestPGLSNLiteralRecipe(t *testing.T) {
 					}
 					key := path
 					key.Node = depth
-					view := NewView(ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{key: literal}, CastUsages: casts})
+					view := NewView(ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{key: literal}, CastUsages: casts}})
 					ordinal := 0
 					got, err := NewQueryRenderer(view).ExpressionSQLAt(ctx, read, raw, path, &ordinal, DeparseParent{})
 					expected := want
@@ -62,7 +62,7 @@ func TestPGLSNLiteralRecipe(t *testing.T) {
 				}
 				key := path
 				key.Node = 1
-				view := NewView(ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{key: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}})
+				view := NewView(ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{key: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}}})
 				ordinal := 0
 				got, err := NewQueryRenderer(view).ExpressionSQLAt(ctx, read, parser.CastExpr{Child: leaf}, path, &ordinal, DeparseParent{})
 				expected := "CAST(" + want + " AS TEXT)"

@@ -227,7 +227,7 @@ func TestSQLRoutineTypeGenerationRefresh(t *testing.T) {
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: old.Usage()}, Value: sqltype.Null(old)}
 	root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: old.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
 	query := &plan.Query{Root: root}
-	presentation := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, RoutineInputs: []sqltype.Usage{}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
+	presentation := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, RoutineInputs: []sqltype.Usage{}, Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}}})
 	dependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), oldType.Address()), Revision: oldType.Revision()}
 	domainAction := NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query, Dependencies: []catalog.ExpressionDependency{dependency}}, Presentation: presentation})
 	domainProgram := NewRoutineProgram([]RuleAction{domainAction})

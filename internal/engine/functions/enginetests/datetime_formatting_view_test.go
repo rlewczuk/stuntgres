@@ -39,7 +39,7 @@ func TestDatetimeFormattingViewCastUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral}
-	renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}), Frame: b.Query.FrameID()}
+	renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}}), Frame: b.Query.FrameID()}
 	catalog := e.CatalogRead()
 	for _, c := range []struct {
 		deparse, pretty bool
@@ -65,7 +65,7 @@ func TestDatetimeFormattingViewCastUsage(t *testing.T) {
 	if err := b.CaptureViewLiterals(outerRaw, outerNode, analyze.ViewTargetLiteral, 0); err != nil {
 		t.Fatal(err)
 	}
-	renderer = stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}), Frame: b.Query.FrameID(), Presentation: stored.Presentation{Deparse: true, Pretty: true}}
+	renderer = stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}}), Frame: b.Query.FrameID(), Presentation: stored.Presentation{Deparse: true, Pretty: true}}
 	got, err := renderer.ExpressionSQL(ctx, catalog, outerRaw, key)
 	want := "(('2000-01-01 00:00:00'::timestamp without time zone)::timestamp(3) without time zone)::text"
 	if err != nil || got != want {
@@ -85,7 +85,7 @@ func TestDatetimeFormattingViewOIDCastReplay(t *testing.T) {
 	if err := b.CaptureViewLiterals(raw, node, analyze.ViewTargetLiteral, 0); err != nil {
 		t.Fatal(err)
 	}
-	renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}), Frame: b.Query.FrameID()}
+	renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}}), Frame: b.Query.FrameID()}
 	for _, c := range []struct {
 		deparse bool
 		want    string

@@ -15,7 +15,7 @@ import (
 )
 
 func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !raw.StoredSQLRoutine ||
 		!exists ||
@@ -45,7 +45,7 @@ func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLit
 
 func (v *QueryRenderer) sqlRoutineRecipeName(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (string, error) {
 	if v.Presentation.RoutineDeclaration {
-		ref, ok := v.parts.RoutineRefs[path]
+		ref, ok := v.parts.Capture.RoutineRefs[path]
 		if !ok || !raw.StoredSQLRoutine || ref.Domain() != read.CatalogOwner().Domain || ref.Epoch != read.Epoch() {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -157,7 +157,7 @@ func (r Deparser) VariadicRoutineName(
 }
 
 func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.AggregateExpr) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !raw.StoredAggregate ||
 		!exists ||

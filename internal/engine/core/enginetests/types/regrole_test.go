@@ -195,8 +195,10 @@ func TestRegroleStoredLiteral(t *testing.T) {
 	}
 	arrayLiteral := plan.LiteralExpr{Info: expr.Info{Usage: arrayType.Usage()}, Value: array}
 	renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{
-		Literals:   map[analyze.ViewLiteralPath]plan.LiteralExpr{{Node: 1}: arrayLiteral},
-		CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{{}: arrayType.Usage()},
+		Capture: analyze.ViewCapture{
+			Literals:   map[analyze.ViewLiteralPath]plan.LiteralExpr{{Node: 1}: arrayLiteral},
+			CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{{}: arrayType.Usage()},
+		},
 	})}
 	raw := parser.CastExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue}}}
 	ordinal := 0

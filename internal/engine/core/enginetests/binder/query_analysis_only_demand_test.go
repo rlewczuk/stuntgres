@@ -333,7 +333,7 @@ func analysisOnlyFrozenLifetime(t *testing.T, sql string) {
 			break
 		}
 	}
-	if selected.Procedure == nil || len(definition.Parts().RoutineRefs) == 0 {
+	if selected.Procedure == nil || len(definition.Parts().Capture.RoutineRefs) == 0 {
 		t.Fatal("frozen graph lost retained abs occurrence or manifest")
 	}
 	if err := definition.Validate(read, owner); err != nil {
@@ -359,7 +359,7 @@ func analysisOnlyFrozenLifetime(t *testing.T, sql string) {
 		t.Run(kind, func(t *testing.T) {
 			parts := definition.Parts()
 			parts.Dependencies = append([]catalog.ExpressionDependency(nil), parts.Dependencies...)
-			parts.RoutineRefs = maps.Clone(parts.RoutineRefs)
+			parts.Capture.RoutineRefs = maps.Clone(parts.Capture.RoutineRefs)
 			probeRead := read
 			switch kind {
 			case "missing":
@@ -379,7 +379,7 @@ func analysisOnlyFrozenLifetime(t *testing.T, sql string) {
 					}
 				}
 			case "foreign", "epoch":
-				for path, occurrence := range parts.RoutineRefs {
+				for path, occurrence := range parts.Capture.RoutineRefs {
 					if occurrence.Address != selected.Ref.Address {
 						continue
 					}
@@ -388,7 +388,7 @@ func analysisOnlyFrozenLifetime(t *testing.T, sql string) {
 					} else {
 						occurrence.Epoch++
 					}
-					parts.RoutineRefs[path] = occurrence
+					parts.Capture.RoutineRefs[path] = occurrence
 				}
 			case "substitution":
 				state := catalog.CloneState(read.State())

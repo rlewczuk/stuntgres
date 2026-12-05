@@ -55,7 +55,7 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 			ownedSyntax := *syntax
 			ownedSyntax.Targets = []parser.Expr{frozen}
 			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: &ownedSyntax}
-			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: &ownedSyntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
+			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: &ownedSyntax, Dependencies: b.Dependencies, Capture: analyze.ViewCapture{RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			read := e.CatalogRead()
 			if err := definition.ValidateLiterals(read); err != nil {
@@ -75,17 +75,19 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 			}
 			badReferences = append(badReferences, e.Catalog.Domain.Ref(read.Epoch(), builtins[0]))
 			for _, ref := range badReferences {
-				bad := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref} })
+				bad := definition.With(func(p *stored.ViewParts) {
+					p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref}
+				})
 				if err := bad.ValidateLiterals(read); err == nil {
 					t.Fatal("forged frozen SQL reference accepted", ref)
 				}
 			}
-			missing := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = nil })
+			missing := definition.With(func(p *stored.ViewParts) { p.Capture.RoutineRefs = nil })
 			if err := missing.ValidateLiterals(read); err == nil {
 				t.Fatal("missing SQL capture accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: n.Ref, {Query: b.Query.FrameID(), Target: 99}: n.Ref}
+				p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: n.Ref, {Query: b.Query.FrameID(), Target: 99}: n.Ref}
 			})
 			if err := extra.ValidateLiterals(read); err == nil {
 				t.Fatal("extra SQL capture accepted")
@@ -272,7 +274,7 @@ func assertRoutineOccurrenceOwners(t *testing.T, capture analyze.ViewCapture, pr
 		for keys.Next() {
 			owners := 0
 			for _, presentation := range presentations {
-				projected := reflect.ValueOf(presentation.Parts()).FieldByName(name)
+				projected := reflect.ValueOf(presentation.Parts().Capture).FieldByName(name)
 				value := projected.MapIndex(keys.Key())
 				if value.IsValid() {
 					owners++
@@ -292,7 +294,7 @@ func assertRoutineOccurrenceOwners(t *testing.T, capture analyze.ViewCapture, pr
 			if err != nil {
 				t.Fatal(err)
 			}
-			projected := reflect.ValueOf(parts).FieldByName(name).MapRange()
+			projected := reflect.ValueOf(parts.Capture).FieldByName(name).MapRange()
 			for projected.Next() {
 				path := projected.Key().Interface().(analyze.ViewLiteralPath)
 				path.Node, path.Argument = 0, 0

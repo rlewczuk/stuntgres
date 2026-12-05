@@ -83,7 +83,7 @@ func TestBackupControlStoredNamedReplay(t *testing.T) {
 			if !normalized.StoredProviderRoutine || normalized.StoredProviderSymbol != n.Kind.Name() {
 				t.Fatal("missing normalized provider recipe", normalized)
 			}
-			definition := stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages, RoutineRefs: b.Capture.RoutineRefs, Dependencies: b.Dependencies})
+			definition := stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages, RoutineRefs: b.Capture.RoutineRefs}, Dependencies: b.Dependencies})
 			for _, deparse := range []bool{false, true} {
 				renderer := stored.QueryRenderer{View: definition, Frame: b.Query.FrameID(), Presentation: stored.Presentation{Deparse: deparse, Pretty: true}}
 				renderedNodes := 0

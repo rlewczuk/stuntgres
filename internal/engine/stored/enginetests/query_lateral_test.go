@@ -175,7 +175,7 @@ func lateralStoredView(t *testing.T, values bool) (catalog.Read, *stored.View, *
 	syntax := &parser.Select{Targets: []parser.Expr{lateralStoredRaw(1)}, From: source}
 	root := &plan.ProjectNode{Frame: 1, Syntax: syntax, QuerySchema: plan.QuerySchema{{Name: "unit", Usage: integer.Usage()}}, Child: derived, Expressions: []expr.Expr{one}}
 	queries[syntax] = root
-	view := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: root}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root, 2: child}, Queries: queries, Literals: literals, Namespaces: namespaces})
+	view := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: root}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root, 2: child}, Queries: queries, Capture: analyze.ViewCapture{Literals: literals, Namespaces: namespaces}})
 	return read, view, derived
 }
 
@@ -258,13 +258,13 @@ func lateralStoredValuesValidation(t *testing.T) {
 			case "bound_marker":
 				derived.Lateral = false
 			case "wrong_literal_frame":
-				for path, literal := range parts.Literals {
+				for path, literal := range parts.Capture.Literals {
 					if path.Query != 2 {
 						continue
 					}
-					delete(parts.Literals, path)
+					delete(parts.Capture.Literals, path)
 					path.Query = 1
-					parts.Literals[path] = literal
+					parts.Capture.Literals[path] = literal
 					break
 				}
 			case "orphan_values_frame":

@@ -304,10 +304,10 @@ func ExpressionDescriptorsChanged(view catalog.Read, d *catalog.Relation, typ fu
 				changed = changed ||
 					analyze.QueryDescriptorsChanged(condition.presentation.parts.Query.Root, typ) ||
 					analyze.QueryRoutineDeclarationsChanged(view, condition.presentation.parts.Query.Root)
-				for _, usage := range condition.presentation.parts.CastUsages {
+				for _, usage := range condition.presentation.parts.Capture.CastUsages {
 					changed = changed || usage.Type != typ(usage.Type)
 				}
-				for _, captured := range condition.presentation.parts.Composites {
+				for _, captured := range condition.presentation.parts.Capture.Composites {
 					changed = changed || captured.Base.Type != typ(captured.Base.Type)
 				}
 			}
@@ -344,13 +344,13 @@ func ExpressionDescriptorsChanged(view catalog.Read, d *catalog.Relation, typ fu
 		}
 	}
 	if d.View != nil {
-		for _, usage := range ViewOf(d).parts.CastUsages {
+		for _, usage := range ViewOf(d).parts.Capture.CastUsages {
 			changed = changed || usage.Type != typ(usage.Type)
 		}
-		for _, captured := range ViewOf(d).parts.Composites {
+		for _, captured := range ViewOf(d).parts.Capture.Composites {
 			changed = changed || captured.Base.Type != typ(captured.Base.Type)
 		}
-		for _, literal := range ViewOf(d).parts.Literals {
+		for _, literal := range ViewOf(d).parts.Capture.Literals {
 			expression(literal)
 		}
 		changed = changed ||

@@ -37,8 +37,8 @@ func TestXMLFrozenCaptureOwnership(t *testing.T) {
 			replacement = enginetest.Usage(e, sqltype.Text)
 		}
 		rejected := accepted.With(func(parts *stored.ViewParts) {
-			parts.CastUsages = maps.Clone(parts.CastUsages)
-			parts.CastUsages[path] = replacement
+			parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
+			parts.Capture.CastUsages[path] = replacement
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("another current target acquired occurrence authority")
@@ -46,8 +46,8 @@ func TestXMLFrozenCaptureOwnership(t *testing.T) {
 		foreign := *usage.Type
 		usage.Type = &foreign
 		rejected = accepted.With(func(parts *stored.ViewParts) {
-			parts.CastUsages = maps.Clone(parts.CastUsages)
-			parts.CastUsages[path] = usage
+			parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
+			parts.Capture.CastUsages[path] = usage
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("foreign target generation accepted")

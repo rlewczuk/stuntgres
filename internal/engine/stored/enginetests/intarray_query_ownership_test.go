@@ -51,7 +51,7 @@ func TestIntarrayQueryStoredOwnership(t *testing.T) {
 		t.Fatal("fixture did not collide with the live TEMP OID", oldType.ID(), kept)
 	}
 	oldDependencies := append([]catalog.ExpressionDependency(nil), oldDefinition.Dependencies()...)
-	oldOperators, oldRoutines := maps.Clone(oldDefinition.Parts().OperatorRefs), maps.Clone(oldDefinition.RoutineRefs())
+	oldOperators, oldRoutines := maps.Clone(oldDefinition.Parts().Capture.OperatorRefs), maps.Clone(oldDefinition.RoutineRefs())
 
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 	if _, changed, err := stored.RetagTypes(before, oldCalls[1], identity); err != nil || changed {
@@ -91,7 +91,7 @@ func TestIntarrayQueryStoredOwnership(t *testing.T) {
 		}
 	}
 	if source.CatalogRead().State() != before.State() || stored.ViewOf(before.MustRelation(oldRelation.Address())) != oldDefinition || oldDefinition.Query().Root != oldRoot ||
-		!reflect.DeepEqual(oldDefinition.Dependencies(), oldDependencies) || !maps.Equal(oldDefinition.Parts().OperatorRefs, oldOperators) || !maps.Equal(oldDefinition.RoutineRefs(), oldRoutines) {
+		!reflect.DeepEqual(oldDefinition.Dependencies(), oldDependencies) || !maps.Equal(oldDefinition.Parts().Capture.OperatorRefs, oldOperators) || !maps.Equal(oldDefinition.RoutineRefs(), oldRoutines) {
 		t.Fatal("import mutated the retained source generation")
 	}
 	if after.Get(kept) != predecessor.Get(kept) {
@@ -134,7 +134,7 @@ func intarrayQueryStoredCapture(t *testing.T, view catalog.Read) (*catalog.Relat
 		}
 		t.Fatalf("missing executable lifetime for %s (%v)", d.Name(), ref(d))
 	}
-	operatorRefs, routineRefs := definition.Parts().OperatorRefs, definition.RoutineRefs()
+	operatorRefs, routineRefs := definition.Parts().Capture.OperatorRefs, definition.RoutineRefs()
 	if len(operatorRefs) != 2 || len(routineRefs) != 2 {
 		t.Fatal("syntax capture contains an unwritten operator or routine", operatorRefs, routineRefs)
 	}

@@ -44,17 +44,10 @@ func FreezeQueryPresentation(
 	if err != nil {
 		return nil, err
 	}
-	definition := &View{parts: ViewParts{Query: b.Query, Syntax: syntax, Dependencies: dependencies, Barrier: barrier, Invoker: invoker, Rule: rule}}
-	definition.parts.Literals, definition.parts.CastUsages = b.Capture.Literals, b.Capture.CastUsages
-	definition.parts.RoutineRefs = b.Capture.RoutineRefs
-	definition.parts.OperatorRefs = b.Capture.OperatorRefs
-	definition.parts.Composites = b.Capture.Composites
-	definition.parts.SimilarSubstrings = b.Capture.SimilarSubstrings
-	definition.parts.PosixSubstrings = b.Capture.PosixSubstrings
-	definition.parts.Collations = b.Capture.Collations
-	definition.parts.Columns, definition.parts.Stars = b.Capture.Columns, b.Capture.Stars
+	definition := &View{parts: ViewParts{
+		Query: b.Query, Syntax: syntax, Dependencies: dependencies, Capture: b.Capture, Barrier: barrier, Invoker: invoker, Rule: rule,
+	}}
 	definition.parts.Frames, definition.parts.Queries = analyze.CollectQueryFrames(b.Query.Root)
-	definition.parts.Namespaces = b.Capture.Namespaces
 	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(b.Prepared.SequenceConstants))
 	for _, constant := range b.Prepared.SequenceConstants {
 		if constant.Temporary != (ids.SessionToken{}) && temporaryMessage != "" && (!temporaryConsumer || constant.Temporary != session) {

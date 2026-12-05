@@ -29,7 +29,7 @@ func TestXMLXPathFrozenOwnership(t *testing.T) {
 	if err := accepted.Validate(read, relation); err != nil {
 		t.Fatal(err)
 	}
-	refs := maps.Clone(accepted.Parts().RoutineRefs)
+	refs := maps.Clone(accepted.Parts().Capture.RoutineRefs)
 	for index, wantOID := range []uint32{2932, 2931, 3050, 3049} {
 		node, ok := root.Expressions[index].(functions.XMLXPath)
 		if !ok || node.CallRoutineReference() == nil || node.CallRoutineReference().RoutineOID() != wantOID {
@@ -107,7 +107,7 @@ func TestXMLXPathFrozenOwnership(t *testing.T) {
 			t.Fatal("rejected publication mutated accepted provider")
 		}
 	}
-	if accepted.Query().Root != root || accepted.Parts().Syntax != syntax || !reflect.DeepEqual(refs, accepted.Parts().RoutineRefs) {
+	if accepted.Query().Root != root || accepted.Parts().Syntax != syntax || !reflect.DeepEqual(refs, accepted.Parts().Capture.RoutineRefs) {
 		t.Fatal("accepted backing changed")
 	}
 	for _, deparse := range []bool{false, true} {

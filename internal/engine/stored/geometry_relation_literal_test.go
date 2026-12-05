@@ -55,7 +55,7 @@ func TestGeometryRelationLiteralRecipe(t *testing.T) {
 				}
 				leaf := path
 				leaf.Node = depth
-				view := NewView(ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: casts})
+				view := NewView(ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: casts}})
 				renderer := NewQueryRenderer(view)
 				ordinal := 0
 				got, err := renderer.ExpressionSQLAt(ctx, read, raw, path, &ordinal, DeparseParent{})
@@ -71,7 +71,7 @@ func TestGeometryRelationLiteralRecipe(t *testing.T) {
 			text, _ := read.LookupType(sqltype.Text)
 			leaf := path
 			leaf.Node = 1
-			view := NewView(ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}})
+			view := NewView(ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}}})
 			raw := parser.CastExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue}}}
 			ordinal := 0
 			got, err := NewQueryRenderer(view).ExpressionSQLAt(ctx, read, raw, path, &ordinal, DeparseParent{})

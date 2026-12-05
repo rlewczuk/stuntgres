@@ -43,7 +43,7 @@ func currentIntaggEnumerator(read catalog.Read, node plan.UnnestExpr) (*catalog.
 }
 
 func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLiteralPath, name string) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := catalog.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
@@ -70,7 +70,7 @@ func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLite
 // internal syntax carries the released provider symbol, never a public alias
 // that could be re-resolved after rename or schema movement.
 func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.Expr) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||

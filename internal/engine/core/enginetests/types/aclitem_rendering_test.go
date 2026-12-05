@@ -101,8 +101,10 @@ func TestACLItemRenderingAuthority(t *testing.T) {
 		render := func(value sqltype.Value, target sqltype.Usage) (string, error) {
 			leafPath := analyze.ViewLiteralPath{Node: 1}
 			renderer := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{
-				Literals:   map[analyze.ViewLiteralPath]plan.LiteralExpr{leafPath: {Info: expr.Info{Usage: value.Type().Usage()}, Value: value}},
-				CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{{}: target},
+				Capture: analyze.ViewCapture{
+					Literals:   map[analyze.ViewLiteralPath]plan.LiteralExpr{leafPath: {Info: expr.Info{Usage: value.Type().Usage()}, Value: value}},
+					CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{{}: target},
+				},
 			})}
 			ordinal := 0
 			kind := parser.StringValue

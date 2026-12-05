@@ -85,9 +85,9 @@ func TestTypeDescribeStoredOwnership(t *testing.T) {
 			original := usage.Type
 			foreign := *original
 			rejected := definition.With(func(parts *stored.ViewParts) {
-				parts.CastUsages = maps.Clone(parts.CastUsages)
+				parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
 				usage.Type = &foreign
-				parts.CastUsages[path] = usage
+				parts.Capture.CastUsages[path] = usage
 			})
 			if err := rejected.Validate(view, relation); err == nil {
 				t.Fatal("foreign frozen IO target published")
@@ -187,10 +187,10 @@ func TestTypeDescribeStoredOwnership(t *testing.T) {
 			t.Fatal("pseudo cast usage lacks its exact source occurrence")
 		}
 		rejected := definition.With(func(parts *stored.ViewParts) {
-			parts.Literals = maps.Clone(parts.Literals)
-			literal := parts.Literals[literalPath]
+			parts.Capture.Literals = maps.Clone(parts.Capture.Literals)
+			literal := parts.Capture.Literals[literalPath]
 			literal.UnknownInput = nil
-			parts.Literals[literalPath] = literal
+			parts.Capture.Literals[literalPath] = literal
 		})
 		if err := rejected.Validate(view, relation); err == nil {
 			t.Fatal("unbacked pseudo cast metadata acquired publication authority")
@@ -208,11 +208,11 @@ func TestTypeDescribeStoredOwnership(t *testing.T) {
 		}
 		originalMarker := literal.UnknownInput
 		rejected := definition.With(func(parts *stored.ViewParts) {
-			parts.Literals = maps.Clone(parts.Literals)
+			parts.Capture.Literals = maps.Clone(parts.Capture.Literals)
 			marker := *literal.UnknownInput
 			marker.Literal.Value.Text += "changed"
 			literal.UnknownInput = &marker
-			parts.Literals[path] = literal
+			parts.Capture.Literals[path] = literal
 		})
 		if err := rejected.ValidateLiterals(view); err == nil {
 			t.Fatal("changed frozen source marker published as valid")

@@ -73,9 +73,11 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 					RoutineInputs: []sqltype.Usage{usage},
 					Frames:        map[uint32]*plan.ProjectNode{1: root},
 					Queries:       map[*parser.Select]*plan.ProjectNode{syntax: root},
-					Literals:      map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal},
-					Dependencies:  defaults.Dependencies(),
-					Collations:    map[analyze.ViewLiteralPath]uint32{collationPath: uint32(collations[0].OID)},
+					Capture: analyze.ViewCapture{
+						Literals:   map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal},
+						Collations: map[analyze.ViewLiteralPath]uint32{collationPath: uint32(collations[0].OID)},
+					},
+					Dependencies: defaults.Dependencies(),
 				},
 			)
 			action := NewRuleAction(
@@ -166,7 +168,7 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 					t.Fatalf("payload usage %d = %#v, want one coherent occurrence %#v", i, got, want)
 				}
 			}
-			if mappedView.parts.Literals[path].ResultUsage() != wantLeaf || mappedView.parts.Collations[collationPath] != uint32(collations[1].OID) {
+			if mappedView.parts.Capture.Literals[path].ResultUsage() != wantLeaf || mappedView.parts.Capture.Collations[collationPath] != uint32(collations[1].OID) {
 				t.Fatal("frozen presentation retained source collation identity")
 			}
 			if captured.Body[0].Routine != captured ||
@@ -177,7 +179,7 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 				original.SQLDefaults != defaults ||
 				definition.Result != usage ||
 				root.Expressions[0].ResultUsage() != usage ||
-				presentation.parts.Collations[collationPath] != uint32(collations[0].OID) {
+				presentation.parts.Capture.Collations[collationPath] != uint32(collations[0].OID) {
 				t.Fatal("mapping mutated source payload/graph or lost shared historical edges")
 			}
 			if err := captured.SQLDefaults.ValidateDefinition(captured); err != nil {

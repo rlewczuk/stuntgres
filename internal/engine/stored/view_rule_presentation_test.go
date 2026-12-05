@@ -42,11 +42,11 @@ func TestRuleNamespaceAliases(t *testing.T) {
 				source = &plan.DerivedNode{Query: &plan.Query{Root: &plan.ProjectNode{Syntax: child, Frame: 4}}}
 			}
 			project := &plan.ProjectNode{Frame: 3, Child: source, Syntax: &parser.Select{From: item}}
-			view := &View{parts: ViewParts{Query: &plan.Query{Root: &plan.ProjectNode{Frame: 1, Syntax: &parser.Select{}}}, Namespaces: []analyze.ViewNamespace{
+			view := &View{parts: ViewParts{Query: &plan.Query{Root: &plan.ProjectNode{Frame: 1, Syntax: &parser.Select{}}}, Capture: analyze.ViewCapture{Namespaces: []analyze.ViewNamespace{
 				{Frame: 1, Node: analyze.ViewSourceNamespace, Qualifiers: qualifier(test.outer), Columns: []analyze.ViewNamespaceColumn{{Name: test.want}}},
 				{Frame: 2, Node: analyze.ViewSourceNamespace, Qualifiers: qualifier(test.sibling)},
 				current,
-			}}}
+			}}}}
 			fresh := func() *QueryRenderer {
 				renderer := NewQueryRenderer(view)
 				renderer.Presentation = Presentation{Deparse: true, Rule: true}
@@ -111,9 +111,11 @@ func TestRuleRecursiveAnchorLabels(t *testing.T) {
 			path := analyze.ViewLiteralPath{Query: 2, Clause: analyze.ViewTargetLiteral}
 			view := &View{
 				parts: ViewParts{
-					Query:      &plan.Query{Root: project},
-					Stars:      map[analyze.ViewLiteralPath][]analyze.ViewColumn{path: {{Frame: 2, Slot: 0}}},
-					Namespaces: []analyze.ViewNamespace{{Frame: 2, Columns: []analyze.ViewNamespaceColumn{{Name: "frozen_source", Slot: 0}}}},
+					Query: &plan.Query{Root: project},
+					Capture: analyze.ViewCapture{
+						Stars:      map[analyze.ViewLiteralPath][]analyze.ViewColumn{path: {{Frame: 2, Slot: 0}}},
+						Namespaces: []analyze.ViewNamespace{{Frame: 2, Columns: []analyze.ViewNamespaceColumn{{Name: "frozen_source", Slot: 0}}}},
+					},
 				},
 			}
 			for range 2 {
@@ -162,15 +164,17 @@ func TestRuleDerivedSourceAliasReplacement(t *testing.T) {
 		parts: ViewParts{
 			Query:   &plan.Query{Root: root},
 			Queries: map[*parser.Select]*plan.ProjectNode{inner: project, &siblingSyntax: &siblingProject},
-			Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{
-				{Query: 2, Clause: analyze.ViewTargetLiteral}: {Info: expr.Info{Usage: integer.Usage()}, Value: value},
-				{Query: 3, Clause: analyze.ViewTargetLiteral}: {Info: expr.Info{Usage: integer.Usage()}, Value: value},
-			},
-			Namespaces: []analyze.ViewNamespace{
-				{Frame: 1, Node: analyze.ViewJoinNamespace},
-				{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 2, Qualifiers: []analyze.ViewNamespaceQualifier{{Name: "kept"}}},
-				{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 2},
-				{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 3},
+			Capture: analyze.ViewCapture{
+				Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{
+					{Query: 2, Clause: analyze.ViewTargetLiteral}: {Info: expr.Info{Usage: integer.Usage()}, Value: value},
+					{Query: 3, Clause: analyze.ViewTargetLiteral}: {Info: expr.Info{Usage: integer.Usage()}, Value: value},
+				},
+				Namespaces: []analyze.ViewNamespace{
+					{Frame: 1, Node: analyze.ViewJoinNamespace},
+					{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 2, Qualifiers: []analyze.ViewNamespaceQualifier{{Name: "kept"}}},
+					{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 2},
+					{Frame: 1, Node: analyze.ViewDerivedNamespace, Ordinal: 3},
+				},
 			},
 		},
 	}

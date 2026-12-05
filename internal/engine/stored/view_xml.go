@@ -25,7 +25,7 @@ func (v *View) xmlSourceOccurrenceAt(path analyze.ViewLiteralPath, raw parser.Ex
 		if !ok || cast.FrozenMethod != "" {
 			return false
 		}
-		if usage, captured := v.parts.CastUsages[path]; !captured || usage != bound.ResultUsage() {
+		if usage, captured := v.parts.Capture.CastUsages[path]; !captured || usage != bound.ResultUsage() {
 			return false
 		}
 		raw = cast.Child

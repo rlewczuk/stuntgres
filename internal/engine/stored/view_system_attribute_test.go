@@ -23,18 +23,18 @@ func TestStoredSystemAttributeCapture(t *testing.T) {
 			renderer := QueryRenderer{View: action.presentation}
 			source := action.binding.Query.Root.(*plan.ProjectNode).Child
 			renderer.setSourceQualifier(source, "physical_alias")
-			text, err := renderer.systemAttributeSQL(read, action.presentation.parts.Columns[path])
+			text, err := renderer.systemAttributeSQL(read, action.presentation.parts.Capture.Columns[path])
 			if err != nil || text != "physical_alias."+name {
 				t.Fatal("rendered wrong system attribute", text, err)
 			}
 			// A negative subID is part of capture identity, not merely its XID type.
-			column := action.presentation.parts.Columns[path]
+			column := action.presentation.parts.Capture.Columns[path]
 			if column.SystemAttribute == -2 {
 				column.SystemAttribute = -4
 			} else {
 				column.SystemAttribute = -2
 			}
-			action.presentation.parts.Columns[path] = column
+			action.presentation.parts.Capture.Columns[path] = column
 			if err := program.Validate(read); err == nil {
 				t.Fatal("substituted attribute capture published")
 			}
@@ -60,7 +60,7 @@ func TestStoredSystemAttributeRemap(t *testing.T) {
 			}
 			mapped := next.(*RoutineProgram).actions[0]
 			n := mapped.binding.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.SystemAttributeExpr)
-			capture := mapped.presentation.parts.Columns[path]
+			capture := mapped.presentation.parts.Capture.Columns[path]
 			if n.Owner.Address != newAddress ||
 				n.SubID != original.SubID ||
 				capture.SystemAttribute != original.SubID ||
@@ -73,7 +73,7 @@ func TestStoredSystemAttributeRemap(t *testing.T) {
 				t.Fatal("remapped typed capture invalid", err)
 			}
 			if before := program.actions[0].binding.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.SystemAttributeExpr); before.Owner != original.Owner ||
-				program.actions[0].presentation.parts.Columns[path].Owner != original.Owner {
+				program.actions[0].presentation.parts.Capture.Columns[path].Owner != original.Owner {
 				t.Fatal("remap mutated retained source")
 			}
 			mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil)

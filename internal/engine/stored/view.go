@@ -134,10 +134,10 @@ func (v *View) validateNamespaces() error {
 			countFrom(project.Syntax.From)
 		}
 	}
-	if expected != len(v.parts.Namespaces) {
+	if expected != len(v.parts.Capture.Namespaces) {
 		return fmt.Errorf("stuntgres: invalid view namespace count")
 	}
-	for _, ns := range v.parts.Namespaces {
+	for _, ns := range v.parts.Capture.Namespaces {
 		project := v.parts.Frames[ns.Frame]
 		if project == nil {
 			return fmt.Errorf("stuntgres: missing view namespace frame")

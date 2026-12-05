@@ -93,7 +93,7 @@ func TestRuleDefinitionReplaySeparation(t *testing.T) {
 	raw := parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
 	project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: boolean.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
-	condition := NewView(ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
+	condition := NewView(ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}}})
 	rule = NewRule(RuleParts{Name: "qualified", Event: "UPDATE", Mode: catalog.RuleOrigin, Condition: literal, ConditionPresentation: condition})
 	display, err = RuleDefinitionSQL(ctx, read, event, rule, Presentation{}, ids.SessionToken{})
 	if err != nil || display != "CREATE RULE qualified AS\n    ON UPDATE TO capture.source\n   WHERE true DO NOTHING;" {

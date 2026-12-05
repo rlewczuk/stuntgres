@@ -142,7 +142,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 		// Alias datums are definition references, not invocations. The retained
 		// presentation owns their original stamps; current descriptors and names
 		// cannot supply that authority (including during zero-read remap).
-		for _, literal := range presentation.parts.Literals {
+		for _, literal := range presentation.parts.Capture.Literals {
 			usage := literal.ResultUsage()
 			if !usage.Valid() || literal.Value.Type() != usage.Type {
 				failure = fmt.Errorf("stuntgres: invalid routine literal capture")

@@ -43,16 +43,16 @@ func FreezeRoutineAction(read catalog.Read, owner ids.SessionToken, syntax parse
 			if owners == nil {
 				return
 			}
-			p.Literals = routinePresentationOccurrences(p.Literals, roots, owners)
-			p.CastUsages = routinePresentationOccurrences(p.CastUsages, roots, owners)
-			p.RoutineRefs = routinePresentationOccurrences(p.RoutineRefs, roots, owners)
-			p.OperatorRefs = routinePresentationOccurrences(p.OperatorRefs, roots, owners)
-			p.Composites = routinePresentationOccurrences(p.Composites, roots, owners)
-			p.SimilarSubstrings = routinePresentationOccurrences(p.SimilarSubstrings, roots, owners)
-			p.PosixSubstrings = routinePresentationOccurrences(p.PosixSubstrings, roots, owners)
-			p.Collations = routinePresentationOccurrences(p.Collations, roots, owners)
-			p.Columns = routinePresentationOccurrences(p.Columns, roots, owners)
-			p.Stars = routinePresentationOccurrences(p.Stars, roots, owners)
+			p.Capture.Literals = routinePresentationOccurrences(p.Capture.Literals, roots, owners)
+			p.Capture.CastUsages = routinePresentationOccurrences(p.Capture.CastUsages, roots, owners)
+			p.Capture.RoutineRefs = routinePresentationOccurrences(p.Capture.RoutineRefs, roots, owners)
+			p.Capture.OperatorRefs = routinePresentationOccurrences(p.Capture.OperatorRefs, roots, owners)
+			p.Capture.Composites = routinePresentationOccurrences(p.Capture.Composites, roots, owners)
+			p.Capture.SimilarSubstrings = routinePresentationOccurrences(p.Capture.SimilarSubstrings, roots, owners)
+			p.Capture.PosixSubstrings = routinePresentationOccurrences(p.Capture.PosixSubstrings, roots, owners)
+			p.Capture.Collations = routinePresentationOccurrences(p.Capture.Collations, roots, owners)
+			p.Capture.Columns = routinePresentationOccurrences(p.Capture.Columns, roots, owners)
+			p.Capture.Stars = routinePresentationOccurrences(p.Capture.Stars, roots, owners)
 		}), nil
 	}
 	presentation, err = prepare(presentation, syntax)

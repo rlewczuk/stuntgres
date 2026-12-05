@@ -130,7 +130,7 @@ func NewQueryRenderer(v *View) *QueryRenderer {
 	if v.parts.Syntax != nil && len(v.parts.Syntax.Locking) != 0 {
 		r.rowTargets = make(map[string]string)
 	}
-	for _, captured := range v.parts.Composites {
+	for _, captured := range v.parts.Capture.Composites {
 		if captured.Source.Namespace == 0 {
 			continue
 		}
@@ -139,10 +139,10 @@ func NewQueryRenderer(v *View) *QueryRenderer {
 		}
 		r.wholeRows[captured.Source] = viewRenderWholeRow{}
 	}
-	if len(v.parts.Namespaces) != 0 {
+	if len(v.parts.Capture.Namespaces) != 0 {
 		r.renderFrames = make(map[uint32]viewRenderFrame)
 	}
-	for i, ns := range v.parts.Namespaces {
+	for i, ns := range v.parts.Capture.Namespaces {
 		frame, exists := r.renderFrames[ns.Frame]
 		if !exists {
 			frame.namespace = i
@@ -164,7 +164,7 @@ func NewQueryRenderer(v *View) *QueryRenderer {
 	// A sole source is not lexically simple when this frame supplies or uses
 	// a correlated column. Keep its qualified bridge slots so nested sources
 	// cannot capture an otherwise unqualified outer reference.
-	for path, column := range v.parts.Columns {
+	for path, column := range v.parts.Capture.Columns {
 		if column.RuleSide != 0 || column.Frame == path.Query {
 			continue
 		}
@@ -413,7 +413,7 @@ func (v *QueryRenderer) presentationColumnAlias(from viewRenderFrom, name string
 // USING binds names, not positions. Renames must not redirect a captured key
 // to a different live column, or make it disappear from either operand.
 func (v *QueryRenderer) usingOperand(from viewRenderFrom, keys []string) viewRenderFrom {
-	ns := v.parts.Namespaces[from.namespace-1]
+	ns := v.parts.Capture.Namespaces[from.namespace-1]
 	labels := make([]string, len(from.columns))
 	changed := false
 	for i, column := range from.columns {
@@ -441,7 +441,7 @@ func (v *QueryRenderer) fromSQL(ctx context.Context, catalog catalog.Read, item 
 		v.rowTargets[from.rowTarget] = from.rowTargetSQL
 	}
 	if err == nil && v.wholeRows != nil && from.wholeSQL != "" {
-		namespace := v.parts.Namespaces[from.namespace-1]
+		namespace := v.parts.Capture.Namespaces[from.namespace-1]
 		for position, qualifier := range namespace.Qualifiers {
 			key := plan.WholeRowSource{Namespace: from.namespace, Qualifier: position, Frame: namespace.Frame}
 			if _, demanded := v.wholeRows[key]; !demanded {
@@ -477,12 +477,12 @@ func (v *QueryRenderer) soleSourceUnqualified(item parser.FromItem, root plan.No
 	if _, join := root.(*plan.JoinNode); join || v.query.Root.(*plan.ProjectNode).Syntax.From != item {
 		return false
 	}
-	for path, column := range v.parts.Columns {
+	for path, column := range v.parts.Capture.Columns {
 		if column.Frame == v.Frame && path.Query != v.Frame {
 			return false
 		}
 	}
-	for path, columns := range v.parts.Stars {
+	for path, columns := range v.parts.Capture.Stars {
 		if path.Query != v.Frame {
 			for _, column := range columns {
 				if column.Frame == v.Frame {
@@ -508,7 +508,7 @@ func (v *QueryRenderer) usingOrderAliasNeeded(bound *plan.JoinNode, ns analyze.V
 			continue
 		}
 		captured := false
-		for path, column := range v.parts.Columns {
+		for path, column := range v.parts.Capture.Columns {
 			if column.SystemAttribute == 0 && path.Query == v.Frame && path.Clause == analyze.ViewOrderLiteral && column.Frame == v.Frame && column.Slot == offset+slot {
 				captured = true
 				break
@@ -541,13 +541,13 @@ func (v *QueryRenderer) renderFromSQL(ctx context.Context, catalogView catalog.R
 	}
 	// Nested expressions can render in a different order from analysis.
 	// Namespace entries retain their owning query frame and bound node ordinal.
-	for v.namespace < len(v.parts.Namespaces) && v.parts.Namespaces[v.namespace].Frame != v.Frame {
+	for v.namespace < len(v.parts.Capture.Namespaces) && v.parts.Capture.Namespaces[v.namespace].Frame != v.Frame {
 		v.namespace++
 	}
-	if v.namespace >= len(v.parts.Namespaces) {
+	if v.namespace >= len(v.parts.Capture.Namespaces) {
 		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view FROM namespace")
 	}
-	ns := v.parts.Namespaces[v.namespace]
+	ns := v.parts.Capture.Namespaces[v.namespace]
 	var rangeName ruleRangeName
 	if v.logicalSourceNames() {
 		var err error

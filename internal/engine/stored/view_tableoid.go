@@ -64,7 +64,7 @@ func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColum
 }
 
 func (v *viewLiteralValidator) validateSystemAttributeOccurrence(path analyze.ViewLiteralPath, pos parser.Position) error {
-	column := v.parts.Columns[path]
+	column := v.parts.Capture.Columns[path]
 	if _, err := v.systemAttributeSource(v.read, column); err != nil {
 		return err
 	}

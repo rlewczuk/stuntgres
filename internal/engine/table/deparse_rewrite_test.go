@@ -27,7 +27,7 @@ func TestDeparseRewriteReturnInventory(t *testing.T) {
 	raw := parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
 	project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "flag", Usage: boolean.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
-	view := stored.NewView(stored.ViewParts{Rule: 201, Query: &plan.Query{Root: project}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
+	view := stored.NewView(stored.ViewParts{Rule: 201, Query: &plan.Query{Root: project}, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: project}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: project}, Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}}})
 	relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 200}, ObjectNamespace: namespace, ObjectName: "v", RelationKind: catalog.ViewRelation, Columns: []catalog.Column{{Name: "flag", Usage: boolean.Usage()}}, Attributes: []int32{1}, View: view}
 	bootstrap := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 202}, ObjectNamespace: namespace, ObjectName: "bootstrap", RelationKind: catalog.CatalogRelation, CatalogView: true, CatalogReturnRule: 203}
 	for _, d := range []*catalog.Relation{relation, bootstrap} {

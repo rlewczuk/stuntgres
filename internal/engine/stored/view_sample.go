@@ -25,7 +25,7 @@ func (v *View) sampleProcedure(read catalog.Read, path analyze.ViewLiteralPath) 
 // Validate executable leaves as well as retained presentation frames: a query
 // rewrite can replace the former without replacing the latter.
 func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteralPath, source *plan.SourceNode) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||

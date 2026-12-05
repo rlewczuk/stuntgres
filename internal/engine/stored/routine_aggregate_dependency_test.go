@@ -60,7 +60,7 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 		t.Fatal("invalid original selected-provider fixture", err)
 	}
 	var literal plan.LiteralExpr
-	for _, value := range presentation.parts.Literals {
+	for _, value := range presentation.parts.Capture.Literals {
 		literal = value
 	}
 	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), aggregate.Address())
@@ -131,7 +131,7 @@ func routineAggregateLiteralFixture(t *testing.T, id sqltype.ID) (catalog.Read, 
 	root.Syntax.Targets = append(root.Syntax.Targets, parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: "pg_catalog.int4pl"}})
 	root.Expressions = append(root.Expressions, literal)
 	root.QuerySchema = append(root.QuerySchema, catalog.Column{Name: "routine", Usage: typ.Usage()})
-	presentation.parts.Literals[path] = literal
+	presentation.parts.Capture.Literals[path] = literal
 	direct := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
 	presentation.parts.Dependencies = append(presentation.parts.Dependencies, direct)
 	p.actions[0].binding.Dependencies = append(p.actions[0].binding.Dependencies, direct)
@@ -286,7 +286,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 					}
 					presentation := p.actions[0].presentation
 					original := slices.Clone(p.dependencies)
-					literal := presentation.parts.Literals[path]
+					literal := presentation.parts.Capture.Literals[path]
 					switch kind {
 					case "missing-all-action-literals":
 						p.actionDependencies[0] = slices.DeleteFunc(p.actionDependencies[0], func(dependency catalog.ExpressionDependency) bool {
@@ -307,25 +307,25 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 							}
 						}
 					case "missing-literal":
-						delete(presentation.parts.Literals, path)
+						delete(presentation.parts.Capture.Literals, path)
 					case "extra-literal":
 						extra := path
 						extra.Node = 999
-						presentation.parts.Literals[extra] = literal
+						presentation.parts.Capture.Literals[extra] = literal
 					case "null-literal":
 						literal.Value = sqltype.Null(literal.Value.Type())
-						presentation.parts.Literals[path] = literal
+						presentation.parts.Capture.Literals[path] = literal
 					case "wrong-datum":
 						value, err := sqltype.RegprocValue(literal.Value.Type(), uint32(provider.Aggregate.Address().ObjectID))
 						if err != nil {
 							t.Fatal(err)
 						}
 						literal.Value = value
-						presentation.parts.Literals[path] = literal
+						presentation.parts.Capture.Literals[path] = literal
 					case "wrong-type":
 						integer, _ := read.LookupType(sqltype.Int4)
 						literal.Info.Usage = integer.Usage()
-						presentation.parts.Literals[path] = literal
+						presentation.parts.Capture.Literals[path] = literal
 					case "historical-definition-revision":
 						for _, captures := range [][]catalog.ExpressionDependency{presentation.parts.Dependencies, p.actions[0].binding.Dependencies} {
 							for i := range captures {
@@ -622,7 +622,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			}
 			source = NewRoutineProgram(source.actions)
 			original := slices.Clone(source.dependencies)
-			literal := source.actions[0].presentation.parts.Literals[path]
+			literal := source.actions[0].presentation.parts.Capture.Literals[path]
 			target, _, _ := routineAggregateCaptureFixture(t, false, false)
 			target.CatalogOwner().Principals = read.CatalogOwner().Principals
 			target.State().SetEpoch(read.Epoch() + 7)
@@ -656,14 +656,14 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			if lanes[catalog.DefinitionDependency] != 1 || lanes[catalog.AggregateSupportDependency] != 1 {
 				t.Fatal("literal and support lanes collapsed", lanes)
 			}
-			mapped := next.actions[0].presentation.parts.Literals[path]
+			mapped := next.actions[0].presentation.parts.Capture.Literals[path]
 			oid, err := mapped.Value.ProcedureOID()
 			if err != nil || ids.OID(oid) != provider.Support.Address().ObjectID {
 				t.Fatal("fixed builtin literal identity lost", oid, err)
 			}
 			if !slices.Equal(source.dependencies, original) ||
-				source.actions[0].presentation.parts.Literals[path].Value != literal.Value ||
-				source.actions[0].presentation.parts.Literals[path].ResultUsage() != literal.ResultUsage() {
+				source.actions[0].presentation.parts.Capture.Literals[path].Value != literal.Value ||
+				source.actions[0].presentation.parts.Capture.Literals[path].ResultUsage() != literal.ResultUsage() {
 				t.Fatal("replacement mutated source literal authority")
 			}
 			if err := source.Validate(read); err != nil {

@@ -50,7 +50,7 @@ func aggregateRecipeFixture(t *testing.T) (catalog.Read, *View, parser.Aggregate
 	literalPath := path
 	literalPath.Node = 1
 	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), aggregate.Address())
-	view := NewView(ViewParts{ExpressionSyntax: raw, Frames: map[uint32]*plan.ProjectNode{1: {}}, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: aggregate.Revision()}}, RoutineRefs: map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{literalPath: {Info: expr.Info{Usage: integer.Usage()}, Value: value}}})
+	view := NewView(ViewParts{ExpressionSyntax: raw, Frames: map[uint32]*plan.ProjectNode{1: {}}, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: aggregate.Revision()}}, Capture: analyze.ViewCapture{RoutineRefs: map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{literalPath: {Info: expr.Info{Usage: integer.Usage()}, Value: value}}}})
 	return read, view, raw, path, aggregate
 }
 
@@ -65,15 +65,15 @@ func TestCreateAggregateFrozenRecipeAuthority(t *testing.T) {
 			case "missing-marker":
 				raw.StoredAggregate = false
 			case "missing-reference":
-				view.parts.RoutineRefs = nil
+				view.parts.Capture.RoutineRefs = nil
 			case "foreign-reference":
-				view.parts.RoutineRefs[path] = new(ids.Domain).Ref(read.Epoch(), aggregate.Address())
+				view.parts.Capture.RoutineRefs[path] = new(ids.Domain).Ref(read.Epoch(), aggregate.Address())
 			case "stale-epoch":
-				view.parts.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch()+1, aggregate.Address())
+				view.parts.Capture.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch()+1, aggregate.Address())
 			case "subobject-reference":
 				address := aggregate.Address()
 				address.SubID = 1
-				view.parts.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), address)
+				view.parts.Capture.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), address)
 			case "missing-dependency":
 				view.parts.Dependencies = nil
 			case "zero-revision":
@@ -91,11 +91,11 @@ func TestCreateAggregateFrozenRecipeAuthority(t *testing.T) {
 			case "wrong-shape":
 				raw.Args, raw.Star = nil, true
 			case "missing-literal":
-				view.parts.Literals = nil
+				view.parts.Capture.Literals = nil
 			case "extra-reference":
 				extra := path
 				extra.Node = 99
-				view.parts.RoutineRefs[extra] = view.parts.RoutineRefs[path]
+				view.parts.Capture.RoutineRefs[extra] = view.parts.Capture.RoutineRefs[path]
 			}
 			view.parts.ExpressionSyntax = raw
 			err := view.ValidateLiterals(read)

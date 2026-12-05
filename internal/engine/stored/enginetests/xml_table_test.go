@@ -230,7 +230,7 @@ func xmlTableStoredNormalizedFamilies(t *testing.T) {
 					t.Fatal("substituted selected cast provider accepted", name)
 				}
 			}
-			original := maps.Clone(accepted.Parts().RoutineRefs)
+			original := maps.Clone(accepted.Parts().Capture.RoutineRefs)
 			forgeries := 0
 			for path, ref := range original {
 				if ref.Address != edge.Function {
@@ -238,14 +238,14 @@ func xmlTableStoredNormalizedFamilies(t *testing.T) {
 				}
 				forgeries++
 				rejected := accepted.With(func(parts *stored.ViewParts) {
-					parts.RoutineRefs = maps.Clone(parts.RoutineRefs)
-					parts.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), alternate.Address())
+					parts.Capture.RoutineRefs = maps.Clone(parts.Capture.RoutineRefs)
+					parts.Capture.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), alternate.Address())
 				})
 				if err := rejected.Validate(read, relation); err == nil {
 					t.Fatal("same-valued substituted cast occurrence accepted", name)
 				}
 			}
-			if forgeries != 1 || !maps.Equal(original, accepted.Parts().RoutineRefs) {
+			if forgeries != 1 || !maps.Equal(original, accepted.Parts().Capture.RoutineRefs) {
 				t.Fatal("selected cast occurrence missing or accepted backing changed", name, forgeries)
 			}
 			if err := accepted.Validate(read, relation); err != nil {
@@ -318,7 +318,7 @@ func xmlTableStoredDefaultNamespaceRendering(t *testing.T) {
 			snapshot := raw.WithExpressions(raw.Expressions())
 			backing := &raw.Namespaces[0]
 			parts := accepted.Parts()
-			literals, casts, routines := maps.Clone(parts.Literals), maps.Clone(parts.CastUsages), maps.Clone(parts.RoutineRefs)
+			literals, casts, routines := maps.Clone(parts.Capture.Literals), maps.Clone(parts.Capture.CastUsages), maps.Clone(parts.Capture.RoutineRefs)
 			var provider functions.XMLTable
 			plan.VisitExecutableQuery(accepted.Query().Root, func(plan.Node) {}, func(node expr.Expr) {
 				plan.WalkExpression(node, func(node expr.Expr) {
@@ -374,7 +374,7 @@ func xmlTableStoredDefaultNamespaceRendering(t *testing.T) {
 				}
 			}
 			after := accepted.Parts()
-			if after.Syntax != parts.Syntax || after.Query != parts.Query || !reflect.DeepEqual(raw, snapshot) || &raw.Namespaces[0] != backing || !reflect.DeepEqual(after.Literals, literals) || !reflect.DeepEqual(after.CastUsages, casts) || !reflect.DeepEqual(after.RoutineRefs, routines) {
+			if after.Syntax != parts.Syntax || after.Query != parts.Query || !reflect.DeepEqual(raw, snapshot) || &raw.Namespaces[0] != backing || !reflect.DeepEqual(after.Capture.Literals, literals) || !reflect.DeepEqual(after.Capture.CastUsages, casts) || !reflect.DeepEqual(after.Capture.RoutineRefs, routines) {
 				t.Fatal("rendering changed accepted syntax or capture maps")
 			}
 			plan.VisitExecutableQuery(accepted.Query().Root, func(plan.Node) {}, func(node expr.Expr) {

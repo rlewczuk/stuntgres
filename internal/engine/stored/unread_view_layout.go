@@ -78,7 +78,7 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		// separate self aliases. This compares retained presentation metadata;
 		// it never resolves a destination relation or attribute by name.
 		associated := false
-		for _, namespace := range definition.parts.Namespaces {
+		for _, namespace := range definition.parts.Capture.Namespaces {
 			if namespace.Node != analyze.ViewSourceNamespace || namespace.Ordinal != n.Occurrence || definition.namespaceRoot(namespace) != n {
 				continue
 			}

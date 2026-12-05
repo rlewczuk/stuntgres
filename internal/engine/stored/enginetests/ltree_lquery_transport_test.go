@@ -51,9 +51,9 @@ func TestLtreeLqueryStoredLiteralTransport(t *testing.T) {
 			for path, usage := range casts {
 				foreign := *usage.Type
 				rejected := definition.With(func(parts *stored.ViewParts) {
-					parts.CastUsages = maps.Clone(parts.CastUsages)
+					parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
 					usage.Type = &foreign
-					parts.CastUsages[path] = usage
+					parts.Capture.CastUsages[path] = usage
 				})
 				if err := rejected.Validate(view, relation); err == nil {
 					t.Fatal("foreign frozen cast generation accepted", path)

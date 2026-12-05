@@ -14,7 +14,7 @@ func pgrowlocksRecipe(raw parser.Expr) bool {
 	return ok && len(call.Name.Parts) != 0 && call.Name.Parts[len(call.Name.Parts)-1].Text == "pgrowlocks"
 }
 func (v *View) pgrowlocksRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||

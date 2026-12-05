@@ -366,7 +366,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 			if _, ok := frozen.(parser.InListExpr); !ok {
 				t.Fatal("scalar batch acquired ARRAY syntax", frozen)
 			}
-			r := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}), Frame: b.Query.FrameID()}
+			r := stored.QueryRenderer{View: stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}}), Frame: b.Query.FrameID()}
 			sql, failure := r.ExpressionSQL(ctx, sourceView, frozen, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 			if failure != nil || strings.Contains(sql, "ARRAY[") || !strings.Contains(sql, " IN (") {
 				t.Fatal("frozen membership rendering", sql, failure)

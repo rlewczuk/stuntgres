@@ -31,7 +31,7 @@ func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 	if err := definition.ValidateLiterals(v); err != nil {
 		return err
 	}
-	for path, usage := range definition.parts.CastUsages {
+	for path, usage := range definition.parts.Capture.CastUsages {
 		if usage.Type == nil {
 			return fmt.Errorf("stuntgres: missing view cast type")
 		}

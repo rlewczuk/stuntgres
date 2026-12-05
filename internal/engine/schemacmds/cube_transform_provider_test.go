@@ -107,7 +107,7 @@ func TestCubeTransformProviderControls(t *testing.T) {
 			}
 			leaf := path
 			leaf.Node = depth
-			captured := stored.NewView(stored.ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: casts})
+			captured := stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: casts}})
 			ordinal := 0
 			got, err := stored.NewQueryRenderer(captured).ExpressionSQLAt(ctx, view, raw, path, &ordinal, stored.DeparseParent{})
 			want := sample.want
@@ -121,7 +121,7 @@ func TestCubeTransformProviderControls(t *testing.T) {
 		text, _ := view.LookupType(sqltype.Text)
 		leaf := path
 		leaf.Node = 1
-		captured := stored.NewView(stored.ViewParts{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}})
+		captured := stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{leaf: literal}, CastUsages: map[analyze.ViewLiteralPath]sqltype.Usage{path: text.Usage()}}})
 		raw := parser.CastExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue}}}
 		ordinal := 0
 		got, err := stored.NewQueryRenderer(captured).ExpressionSQLAt(ctx, view, raw, path, &ordinal, stored.DeparseParent{})

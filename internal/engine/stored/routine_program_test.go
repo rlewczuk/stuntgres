@@ -70,11 +70,11 @@ func routineValueAction(t *testing.T, typ *sqltype.Descriptor, number int64) Rul
 	query := &plan.Query{Root: root}
 	presentation := NewView(
 		ViewParts{
-			Query:    query,
-			Syntax:   syntax,
-			Frames:   map[uint32]*plan.ProjectNode{1: root},
-			Queries:  map[*parser.Select]*plan.ProjectNode{syntax: root},
-			Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal},
+			Query:   query,
+			Syntax:  syntax,
+			Frames:  map[uint32]*plan.ProjectNode{1: root},
+			Queries: map[*parser.Select]*plan.ProjectNode{syntax: root},
+			Capture: analyze.ViewCapture{Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}},
 		},
 	)
 	return NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query}, Presentation: presentation})
@@ -88,14 +88,14 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 	}{
 		{"missing-presentation", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) { p.actions[0].presentation = nil }, false},
 		{"missing-literal", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) {
-			p.actions[0].presentation.parts.Literals = nil
+			p.actions[0].presentation.parts.Capture.Literals = nil
 		}, false},
 		{"extra-literal", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) {
-			p.actions[0].presentation.parts.Literals[analyze.ViewLiteralPath{
+			p.actions[0].presentation.parts.Capture.Literals[analyze.ViewLiteralPath{
 				Query:  1,
 				Clause: analyze.ViewTargetLiteral,
 				Node:   99,
-			}] = p.actions[0].presentation.parts.Literals[analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}]
+			}] = p.actions[0].presentation.parts.Capture.Literals[analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}]
 		}, false},
 		{"foreign-domain", func(read catalog.Read, p *RoutineProgram, relation *catalog.Relation) {
 			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: new(ids.Domain).Ref(read.Epoch(), relation.Address())}}
@@ -279,7 +279,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 func TestRoutineActionValidationBoundary(t *testing.T) {
 	read, _, integer, _ := routineCaptureFixture(t)
 	valid, invalid := routineLiteralAction(t, integer), routineLiteralAction(t, integer)
-	invalid.presentation.parts.Literals = nil
+	invalid.presentation.parts.Capture.Literals = nil
 	for _, actions := range [][]RuleAction{{valid, invalid}, {invalid, valid}} {
 		p := NewRoutineProgram(actions)
 		for i, action := range actions {
@@ -424,7 +424,7 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 			case "extra-scalar":
 				root.Expressions = append(root.Expressions, call)
 			case "extra-capture":
-				action.presentation.parts.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{{Query: 1, Clause: analyze.ViewTargetLiteral, Node: 99}: call.Ref}
+				action.presentation.parts.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{{Query: 1, Clause: analyze.ViewTargetLiteral, Node: 99}: call.Ref}
 			}
 			if len(root.Expressions) > 2 {
 				root.Expressions[2] = call
@@ -486,7 +486,7 @@ func routineMutationCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram,
 	scan := &plan.DerivedNode{QuerySchema: relation.Columns, CTE: definition, Table: table, Ordinal: -1, ScanFrame: 2}
 	project.Child, project.Frame, project.Syntax.From = scan, 2, table
 	action.presentation.parts.Frames = map[uint32]*plan.ProjectNode{2: project}
-	action.presentation.parts.Literals = map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 2, Clause: analyze.ViewTargetLiteral}: literal.(plan.LiteralExpr)}
+	action.presentation.parts.Capture.Literals = map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 2, Clause: analyze.ViewTargetLiteral}: literal.(plan.LiteralExpr)}
 	action.binding.CTEs = []*plan.CTEDefinition{definition}
 	syntax := &parser.Select{}
 	modifierRoot := &plan.ProjectNode{

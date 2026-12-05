@@ -50,7 +50,7 @@ func intaggUnitRecipes(t *testing.T) {
 				child = &plan.AggregateNode{Child: child, Calls: b.Grouping.Aggregates}
 			}
 			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: syntax}
-			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
+			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, Capture: analyze.ViewCapture{RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			if err := definition.ValidateLiterals(e.CatalogRead()); err != nil {
 				t.Fatal(err)
@@ -82,17 +82,19 @@ func intaggUnitRecipes(t *testing.T) {
 				t.Fatal("intagg occurrence followed stale spelling", text, err)
 			}
 			for _, badRef := range []ids.ObjectRef{{}, engine.New().Catalog.Domain.Ref(ref.Epoch, ref.Address), ref.Domain().Ref(ref.Epoch+1, ref.Address), ref.Domain().Ref(ref.Epoch, ext.Address())} {
-				bad := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: badRef} })
+				bad := definition.With(func(p *stored.ViewParts) {
+					p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: badRef}
+				})
 				if err := bad.ValidateLiterals(e.CatalogRead()); err == nil {
 					t.Fatal("forged frozen reference accepted", badRef)
 				}
 			}
-			missing := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = nil })
+			missing := definition.With(func(p *stored.ViewParts) { p.Capture.RoutineRefs = nil })
 			if err := missing.ValidateLiterals(e.CatalogRead()); err == nil {
 				t.Fatal("raw-name fallback accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
+				p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
 			})
 			if err := extra.ValidateLiterals(e.CatalogRead()); err == nil {
 				t.Fatal("unused frozen capture accepted")
@@ -182,7 +184,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 				child = &plan.WindowNode{Child: child, Calls: b.Grouping.WindowCalls}
 			}
 			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: syntax}
-			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
+			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, Capture: analyze.ViewCapture{RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			if err := definition.ValidateLiterals(e.CatalogRead()); err != nil {
 				t.Fatal(err)
@@ -238,7 +240,9 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 			subID := ref
 			subID.Address.SubID = 1
 			for _, badRef := range []ids.ObjectRef{{}, engine.New().Catalog.Domain.Ref(ref.Epoch, ref.Address), ref.Domain().Ref(ref.Epoch+1, ref.Address), subID} {
-				bad := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: badRef} })
+				bad := definition.With(func(p *stored.ViewParts) {
+					p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: badRef}
+				})
 				if err := bad.ValidateLiterals(read); err == nil {
 					t.Fatal("forged provider occurrence accepted", badRef)
 				}
@@ -250,7 +254,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 			other := read.MustProcedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: otherIdentity.ID})
 			otherRef := ref.Domain().Ref(ref.Epoch, other.Address())
 			wrongProvider := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: otherRef}
+				p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: otherRef}
 				p.Dependencies = append(p.Dependencies[:len(p.Dependencies):len(p.Dependencies)], p.Dependencies[0])
 				p.Dependencies[len(p.Dependencies)-1].Ref = otherRef
 				p.Dependencies[len(p.Dependencies)-1].Revision = other.Revision()
@@ -258,7 +262,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 			if err := wrongProvider.ValidateLiterals(read); err == nil {
 				t.Fatal("different released provider accepted despite a valid dependency")
 			}
-			missing := definition.With(func(p *stored.ViewParts) { p.RoutineRefs = nil })
+			missing := definition.With(func(p *stored.ViewParts) { p.Capture.RoutineRefs = nil })
 			if err := missing.ValidateLiterals(read); err == nil {
 				t.Fatal("missing provider occurrence accepted")
 			}
@@ -267,7 +271,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 				t.Fatal("provider occurrence without dependency accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
+				p.Capture.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
 			})
 			if err := extra.ValidateLiterals(read); err == nil {
 				t.Fatal("unused provider occurrence accepted")

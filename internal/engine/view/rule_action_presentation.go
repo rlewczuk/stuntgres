@@ -103,14 +103,7 @@ func freezeRuleModifierPresentations(catalogView catalog.Read, owner ids.Session
 		// Borrow completed captures, retaining the modifier's own graph.
 		metadata := *mutation
 		metadata.Dependencies = b.Dependencies
-		metadata.Capture.Literals, metadata.Capture.CastUsages = b.Capture.Literals, b.Capture.CastUsages
-		metadata.Capture.RoutineRefs = b.Capture.RoutineRefs
-		metadata.Capture.OperatorRefs = b.Capture.OperatorRefs
-		metadata.Capture.Composites = b.Capture.Composites
-		metadata.Capture.SimilarSubstrings, metadata.Capture.PosixSubstrings = b.Capture.SimilarSubstrings, b.Capture.PosixSubstrings
-		metadata.Capture.Collations = b.Capture.Collations
-		metadata.Capture.Columns, metadata.Capture.Stars = b.Capture.Columns, b.Capture.Stars
-		metadata.Capture.Namespaces = b.Capture.Namespaces
+		metadata.Capture = b.Capture
 		metadata.Prepared.SequenceConstants, metadata.Prepared.RegtypeConstants = b.Prepared.SequenceConstants, b.Prepared.RegtypeConstants
 		presentation, err := freezeRuleActionPresentation(catalogView, owner, definition.Statement, metadata)
 		if err != nil {

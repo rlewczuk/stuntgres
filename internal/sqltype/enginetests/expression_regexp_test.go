@@ -231,11 +231,15 @@ func TestRegexpScalarViewPrefix(t *testing.T) {
 			// Actual analyzed occurrences and lexical frames, with no query
 			// execution or captured output used as an expected SQL golden.
 			definition := stored.NewView(stored.ViewParts{
-				Query: query, Syntax: raw, Literals: b.Capture.Literals,
-				CastUsages: b.Capture.CastUsages, Columns: b.Capture.Columns,
-				Stars: b.Capture.Stars, Namespaces: b.Capture.Namespaces,
-				Collations:  b.Capture.Collations,
-				RoutineRefs: b.Capture.RoutineRefs, Dependencies: b.Dependencies,
+				Query: query, Syntax: raw, Capture: analyze.ViewCapture{
+					Literals:    b.Capture.Literals,
+					CastUsages:  b.Capture.CastUsages,
+					Columns:     b.Capture.Columns,
+					Stars:       b.Capture.Stars,
+					Namespaces:  b.Capture.Namespaces,
+					Collations:  b.Capture.Collations,
+					RoutineRefs: b.Capture.RoutineRefs,
+				}, Dependencies: b.Dependencies,
 			})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(query.Root) })
 			text, err := definition.SelectSQL(context.Background(), auth.Catalog, stored.Presentation{})

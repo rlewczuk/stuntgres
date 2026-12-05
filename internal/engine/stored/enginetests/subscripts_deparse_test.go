@@ -35,7 +35,7 @@ func TestSubscriptsDeparse(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var raw parser.Expr = parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: "[-2:0]={NULL,NULL,NULL}"}}
-			definition := stored.NewView(stored.ViewParts{Literals: make(map[analyze.ViewLiteralPath]plan.LiteralExpr), CastUsages: make(map[analyze.ViewLiteralPath]sqltype.Usage)})
+			definition := stored.NewView(stored.ViewParts{Capture: analyze.ViewCapture{Literals: make(map[analyze.ViewLiteralPath]plan.LiteralExpr), CastUsages: make(map[analyze.ViewLiteralPath]sqltype.Usage)}})
 			for i := range tc.casts {
 				usage := arrayUsage
 				if i == 0 {

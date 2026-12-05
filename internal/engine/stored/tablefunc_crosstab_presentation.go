@@ -21,7 +21,7 @@ func tablefuncCrosstabRecipe(raw parser.Expr) bool {
 	return false
 }
 func (v *View) tablefuncCrosstabRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
-	ref, exists := v.parts.RoutineRefs[path]
+	ref, exists := v.parts.Capture.RoutineRefs[path]
 	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||

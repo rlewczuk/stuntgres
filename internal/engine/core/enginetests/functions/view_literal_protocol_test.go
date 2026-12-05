@@ -437,9 +437,9 @@ func TestViewLiteralProtocolQueryBoundaries(t *testing.T) {
 	}
 	protocolLiterals(t, b, want)
 	frames, queries := analyze.CollectQueryFrames(query.Root)
-	definition := stored.NewView(stored.ViewParts{Syntax: raw, Query: query, Frames: frames, Queries: queries, Namespaces: b.Capture.Namespaces, Literals: b.Capture.Literals, Columns: b.Capture.Columns, CastUsages: b.Capture.CastUsages})
+	definition := stored.NewView(stored.ViewParts{Syntax: raw, Query: query, Frames: frames, Queries: queries, Capture: analyze.ViewCapture{Namespaces: b.Capture.Namespaces, Literals: b.Capture.Literals, Columns: b.Capture.Columns, CastUsages: b.Capture.CastUsages}})
 	definition = definition.With(func(p *stored.ViewParts) {
-		p.RoutineRefs, p.Dependencies = b.Capture.RoutineRefs, b.Dependencies
+		p.Capture.RoutineRefs, p.Dependencies = b.Capture.RoutineRefs, b.Dependencies
 	})
 	if err := definition.ValidateLiterals(b.BindingCatalog()); err != nil {
 		t.Fatal(err)

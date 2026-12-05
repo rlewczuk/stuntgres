@@ -77,7 +77,7 @@ func TestSystemRowsPlanIdentity(t *testing.T) {
 		other := read.MustRelation(read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: relation.Namespace(), Name: "sample_other_count"}))
 		accepted, different := stored.ViewOf(relation), stored.ViewOf(other)
 		root, syntax := accepted.Query().Root, accepted.Parts().Syntax
-		references := maps.Clone(accepted.Parts().RoutineRefs)
+		references := maps.Clone(accepted.Parts().Capture.RoutineRefs)
 		var handler analyze.ViewLiteralPath
 		found := 0
 		for path := range references {
@@ -109,9 +109,9 @@ func TestSystemRowsPlanIdentity(t *testing.T) {
 			}
 		}
 		rejected := accepted.With(func(parts *stored.ViewParts) {
-			parts.RoutineRefs = maps.Clone(parts.RoutineRefs)
-			ref := parts.RoutineRefs[handler]
-			parts.RoutineRefs[handler] = new(ids.Domain).Ref(ref.Epoch, ref.Address)
+			parts.Capture.RoutineRefs = maps.Clone(parts.Capture.RoutineRefs)
+			ref := parts.Capture.RoutineRefs[handler]
+			parts.Capture.RoutineRefs[handler] = new(ids.Domain).Ref(ref.Epoch, ref.Address)
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("foreign handler capture acquired publication authority")
@@ -119,7 +119,7 @@ func TestSystemRowsPlanIdentity(t *testing.T) {
 		if _, err := rejected.SelectSQL(context.Background(), read, stored.Presentation{}); err == nil {
 			t.Fatal("renderer trusted foreign handler capture")
 		}
-		if accepted.Query().Root != root || accepted.Parts().Syntax != syntax || !maps.Equal(references, accepted.Parts().RoutineRefs) {
+		if accepted.Query().Root != root || accepted.Parts().Syntax != syntax || !maps.Equal(references, accepted.Parts().Capture.RoutineRefs) {
 			t.Fatal("rejected capture changed accepted source backing")
 		}
 		if err := accepted.Validate(read, relation); err != nil {

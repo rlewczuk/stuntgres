@@ -188,7 +188,7 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 	parts := accepted.Parts()
 	originalSyntax := parts.Syntax
 	originalExpressions := append([]expr.Expr(nil), root.Expressions...)
-	originalRefs := maps.Clone(parts.RoutineRefs)
+	originalRefs := maps.Clone(parts.Capture.RoutineRefs)
 	originalDependencies := append([]catalog.ExpressionDependency(nil), parts.Dependencies...)
 	expressionBacking, argumentBacking := &root.Expressions[0], &call.Args[0]
 	inputGeneration, resultGeneration := call.Signature.Inputs[0].Type, call.Signature.Result.Type
@@ -246,8 +246,8 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 		}
 		forgeries++
 		rejected := accepted.With(func(next *stored.ViewParts) {
-			next.RoutineRefs = maps.Clone(next.RoutineRefs)
-			next.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), alternate.Address())
+			next.Capture.RoutineRefs = maps.Clone(next.Capture.RoutineRefs)
+			next.Capture.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), alternate.Address())
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("same-valued substituted executable occurrence acquired publication authority", ref.Address)
@@ -256,7 +256,7 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 	if forgeries != 2 {
 		t.Fatal("missing selected cast or xmlexists frozen executable occurrence", forgeries)
 	}
-	if accepted.Query().Root != root || accepted.Parts().Syntax != originalSyntax || &root.Expressions[0] != expressionBacking || &call.Args[0] != argumentBacking || !reflect.DeepEqual(root.Expressions, originalExpressions) || !reflect.DeepEqual(accepted.Parts().RoutineRefs, originalRefs) || !reflect.DeepEqual(accepted.Parts().Dependencies, originalDependencies) || read.MustProcedure(edge.Function) != selected {
+	if accepted.Query().Root != root || accepted.Parts().Syntax != originalSyntax || &root.Expressions[0] != expressionBacking || &call.Args[0] != argumentBacking || !reflect.DeepEqual(root.Expressions, originalExpressions) || !reflect.DeepEqual(accepted.Parts().Capture.RoutineRefs, originalRefs) || !reflect.DeepEqual(accepted.Parts().Dependencies, originalDependencies) || read.MustProcedure(edge.Function) != selected {
 		t.Fatal("cast-bearing forgery or rewrite mutated accepted backing")
 	}
 	if err := accepted.Validate(read, relation); err != nil {
@@ -304,7 +304,7 @@ func xmlPredicateErasedSourceCastOwnership(t *testing.T) {
 	if err := accepted.Validate(read, relation); err != nil {
 		t.Fatal(err)
 	}
-	originalUsages := maps.Clone(parts.CastUsages)
+	originalUsages := maps.Clone(parts.Capture.CastUsages)
 	backing := &root.Expressions[0]
 	for target := range root.Expressions {
 		path := analyze.ViewLiteralPath{Query: root.Frame, Clause: analyze.ViewTargetLiteral, Target: target, Node: 1}
@@ -313,11 +313,11 @@ func xmlPredicateErasedSourceCastOwnership(t *testing.T) {
 		}
 		for _, remove := range []bool{false, true} {
 			rejected := accepted.With(func(next *stored.ViewParts) {
-				next.CastUsages = maps.Clone(next.CastUsages)
+				next.Capture.CastUsages = maps.Clone(next.Capture.CastUsages)
 				if remove {
-					delete(next.CastUsages, path)
+					delete(next.Capture.CastUsages, path)
 				} else {
-					next.CastUsages[path] = enginetest.Usage(e, sqltype.Bool)
+					next.Capture.CastUsages[path] = enginetest.Usage(e, sqltype.Bool)
 				}
 			})
 			if err := rejected.ValidateLiterals(read); err == nil {
@@ -325,7 +325,7 @@ func xmlPredicateErasedSourceCastOwnership(t *testing.T) {
 			}
 		}
 	}
-	if accepted.Query().Root != root || &root.Expressions[0] != backing || accepted.Parts().Syntax != parts.Syntax || !reflect.DeepEqual(accepted.Parts().CastUsages, originalUsages) || document.Child.(plan.SQLRoutineExpr).Procedure != selected.Procedure {
+	if accepted.Query().Root != root || &root.Expressions[0] != backing || accepted.Parts().Syntax != parts.Syntax || !reflect.DeepEqual(accepted.Parts().Capture.CastUsages, originalUsages) || document.Child.(plan.SQLRoutineExpr).Procedure != selected.Procedure {
 		t.Fatal("rejected source-cast publication mutated accepted backing")
 	}
 	if err := accepted.Validate(read, relation); err != nil {

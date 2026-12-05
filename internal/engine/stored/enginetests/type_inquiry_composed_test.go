@@ -124,9 +124,9 @@ func TestTypeDescribeComposedStoredOwnership(t *testing.T) {
 	for path, usage := range definition.CastUsages() {
 		foreign := *usage.Type
 		rejected := definition.With(func(parts *stored.ViewParts) {
-			parts.CastUsages = maps.Clone(parts.CastUsages)
+			parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
 			usage.Type = &foreign
-			parts.CastUsages[path] = usage
+			parts.Capture.CastUsages[path] = usage
 		})
 		if err := rejected.Validate(view, relation); err == nil {
 			t.Fatal("foreign frozen step published", path)
@@ -146,12 +146,12 @@ func TestTypeDescribeComposedStoredOwnership(t *testing.T) {
 		}
 		marker := literal.UnknownInput
 		rejected := definition.With(func(parts *stored.ViewParts) {
-			parts.Literals = maps.Clone(parts.Literals)
+			parts.Capture.Literals = maps.Clone(parts.Capture.Literals)
 			m := *marker
 			m.Chain = append([]expr.TransparentInputCast(nil), marker.Chain...)
 			m.Chain[0], m.Chain[1] = m.Chain[1], m.Chain[0]
 			literal.UnknownInput = &m
-			parts.Literals[path] = literal
+			parts.Capture.Literals[path] = literal
 		})
 		if err := rejected.ValidateLiterals(view); err == nil {
 			t.Fatal("reordered chain published")
@@ -251,8 +251,8 @@ func TestTypeDescribeFrozenCastOccurrence(t *testing.T) {
 						continue
 					}
 					rejected := accepted.With(func(parts *stored.ViewParts) {
-						parts.CastUsages = maps.Clone(parts.CastUsages)
-						parts.CastUsages[path] = replacement.Usage()
+						parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
+						parts.Capture.CastUsages[path] = replacement.Usage()
 					})
 					if err := tc.validate(rejected); err == nil {
 						t.Fatal("canonical descriptor substituted for another cast occurrence", path, usage.Type.ID(), replacement.ID())
@@ -350,9 +350,9 @@ func TestTypeDescribeTextExitStoredOwnership(t *testing.T) {
 	for path, usage := range definition.CastUsages() {
 		foreign := *usage.Type
 		rejected := definition.With(func(parts *stored.ViewParts) {
-			parts.CastUsages = maps.Clone(parts.CastUsages)
+			parts.Capture.CastUsages = maps.Clone(parts.Capture.CastUsages)
 			usage.Type = &foreign
-			parts.CastUsages[path] = usage
+			parts.Capture.CastUsages[path] = usage
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("foreign inner/outer cast generation published", path)

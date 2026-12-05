@@ -532,12 +532,12 @@ func routinePresentationChanged(view catalog.Read, presentation *View, typ func(
 			return true
 		}
 	}
-	for _, usage := range presentation.parts.CastUsages {
+	for _, usage := range presentation.parts.Capture.CastUsages {
 		if usage.Type != typ(usage.Type) {
 			return true
 		}
 	}
-	for _, composite := range presentation.parts.Composites {
+	for _, composite := range presentation.parts.Capture.Composites {
 		if composite.Base.Type != typ(composite.Base.Type) {
 			return true
 		}

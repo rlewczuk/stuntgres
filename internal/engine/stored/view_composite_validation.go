@@ -23,10 +23,10 @@ func (v *View) ValidateCompositeSource(captured analyze.TypeOccurrence) error {
 		}
 		return nil
 	}
-	if source.Namespace < 1 || source.Namespace > len(v.parts.Namespaces) {
+	if source.Namespace < 1 || source.Namespace > len(v.parts.Capture.Namespaces) {
 		return fmt.Errorf("stuntgres: invalid frozen whole-row namespace")
 	}
-	namespace := v.parts.Namespaces[source.Namespace-1]
+	namespace := v.parts.Capture.Namespaces[source.Namespace-1]
 	if source.Frame != namespace.Frame || v.parts.Frames[source.Frame] == nil || source.Qualifier < 0 || source.Qualifier >= len(namespace.Qualifiers) {
 		return fmt.Errorf("stuntgres: invalid frozen whole-row source frame")
 	}

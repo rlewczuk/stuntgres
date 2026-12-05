@@ -36,11 +36,13 @@ func matviewsUnitFixture(t *testing.T) (defaultUnitFixture, *catalog.State, *cat
 	mv.RelationKind = catalog.MaterializedViewRelation
 	mv.View = stored.NewView(stored.ViewParts{
 		Query: &plan.Query{Root: project}, Syntax: syntax,
-		Sources:    []stored.ViewLeaf{{Ref: ref, Attributes: []int32{1}}},
-		Frames:     map[uint32]*plan.ProjectNode{0: project},
-		Queries:    map[*parser.Select]*plan.ProjectNode{syntax: project},
-		Columns:    map[analyze.ViewLiteralPath]analyze.ViewColumn{{Clause: analyze.ViewTargetLiteral}: {Frame: 0, Slot: 0, Owner: ref}},
-		Namespaces: []analyze.ViewNamespace{{Node: analyze.ViewSourceNamespace, Columns: []analyze.ViewNamespaceColumn{{Name: "n", Attribute: 1, Slot: 0, Leaf: 0}}}},
+		Sources: []stored.ViewLeaf{{Ref: ref, Attributes: []int32{1}}},
+		Frames:  map[uint32]*plan.ProjectNode{0: project},
+		Queries: map[*parser.Select]*plan.ProjectNode{syntax: project},
+		Capture: analyze.ViewCapture{
+			Columns:    map[analyze.ViewLiteralPath]analyze.ViewColumn{{Clause: analyze.ViewTargetLiteral}: {Frame: 0, Slot: 0, Owner: ref}},
+			Namespaces: []analyze.ViewNamespace{{Node: analyze.ViewSourceNamespace, Columns: []analyze.ViewNamespaceColumn{{Name: "n", Attribute: 1, Slot: 0, Leaf: 0}}}},
+		},
 	})
 	state.SetDescriptor(mv.Address(), &mv)
 	return f, state, &mv

@@ -41,7 +41,7 @@ func (v *View) validCapturedCastUsage(view catalog.Read, path analyze.ViewLitera
 // Locate a cast through the authenticated chain's ordinal distance, not by
 // peeling source spellings or assuming that its immediate child is a literal.
 func (v *View) capturedUnknownLiteralCast(path analyze.ViewLiteralPath) (*expr.UnknownInput, *sqltype.Descriptor) {
-	for literalPath, literal := range v.parts.Literals {
+	for literalPath, literal := range v.parts.Capture.Literals {
 		distance := literalPath.Node - path.Node
 		candidate := path
 		candidate.Node = literalPath.Node
@@ -167,7 +167,7 @@ func (v *viewLiteralValidator) validate(catalog catalog.Read) error {
 		return v.validateLiteralTree(catalog, raw, path, ordinal, &count, &columnCount, &compositeCount, &routineCount)
 	}, func(path analyze.ViewLiteralPath) error {
 		starCount++
-		columns, ok := v.parts.Stars[path]
+		columns, ok := v.parts.Capture.Stars[path]
 		if !ok {
 			return fmt.Errorf("stuntgres: missing frozen view star")
 		}
@@ -186,11 +186,11 @@ func (v *viewLiteralValidator) validate(catalog catalog.Read) error {
 	if err != nil {
 		return err
 	}
-	if count != len(v.parts.Literals) ||
-		columnCount != len(v.parts.Columns) ||
-		starCount != len(v.parts.Stars) ||
-		compositeCount != len(v.parts.Composites) ||
-		routineCount != len(v.parts.RoutineRefs) {
+	if count != len(v.parts.Capture.Literals) ||
+		columnCount != len(v.parts.Capture.Columns) ||
+		starCount != len(v.parts.Capture.Stars) ||
+		compositeCount != len(v.parts.Capture.Composites) ||
+		routineCount != len(v.parts.Capture.RoutineRefs) {
 		return fmt.Errorf("stuntgres: invalid view literal occurrence path")
 	}
 	return nil
@@ -465,7 +465,7 @@ func (v *View) walkLiteralRoots(visit func(parser.Expr, analyze.ViewLiteralPath,
 // Scalar stars and ordinary column syntax close over the same captured frame
 // and slot, independently of composite expansion occurrences.
 func (v *viewLiteralValidator) validateColumnOccurrence(path analyze.ViewLiteralPath) error {
-	column, ok := v.parts.Columns[path]
+	column, ok := v.parts.Capture.Columns[path]
 	if column.SystemAttribute != 0 ||
 		column.SystemOld ||
 		column.SystemAbsent ||
@@ -560,7 +560,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return err
 		}
 		(*routineCount)++
-	} else if _, exists := v.parts.RoutineRefs[path]; exists {
+	} else if _, exists := v.parts.Capture.RoutineRefs[path]; exists {
 		return fmt.Errorf("stuntgres: mismatched frozen routine occurrence")
 	}
 	child := func(raw parser.Expr) error {
@@ -607,7 +607,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		if err != nil {
 			return err
 		}
-		if captured, ok := v.parts.CastUsages[path]; !ok || captured != occurrence.Usage {
+		if captured, ok := v.parts.Capture.CastUsages[path]; !ok || captured != occurrence.Usage {
 			return fmt.Errorf("stuntgres: mismatched frozen XMLSERIALIZE target")
 		}
 		return xmlChildren([]parser.Expr{r.Child}, occurrence)
@@ -623,7 +623,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return fmt.Errorf("stuntgres: missing frozen subquery syntax")
 		}
 	case parser.FieldExpr:
-		captured, ok := v.parts.Composites[path]
+		captured, ok := v.parts.Capture.Composites[path]
 		if !ok ||
 			r.Expansion && captured.Kind != analyze.CompositeExpansion ||
 			!r.Expansion && captured.Kind != analyze.CompositeSelection && captured.Kind != analyze.CompositeDotBuiltin {
@@ -651,7 +651,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 	case parser.StarExpr:
 		return v.validateStarExpr(catalog, r, path, columnCount, compositeCount)
 	case parser.CollateExpr:
-		id, ok := v.parts.Collations[path]
+		id, ok := v.parts.Capture.Collations[path]
 		if !ok {
 			return fmt.Errorf("stuntgres: missing frozen view collation")
 		}
@@ -663,7 +663,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return fmt.Errorf("stuntgres: invalid view collation provider")
 		}
 	case parser.CastExpr:
-		usage := v.parts.CastUsages[path]
+		usage := v.parts.Capture.CastUsages[path]
 		captured, logical, err := v.capturedInputCastUsage(path, r)
 		if err != nil {
 			return err
@@ -680,7 +680,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return fmt.Errorf("stuntgres: unbacked frozen unknown cast occurrence")
 		}
 	case parser.FunctionExpr:
-		if captured, projected := v.parts.Composites[path]; projected {
+		if captured, projected := v.parts.Capture.Composites[path]; projected {
 			if captured.Kind != analyze.CompositeSelection || len(r.Args) != 1 {
 				return fmt.Errorf("stuntgres: invalid frozen functional projection")
 			}
@@ -717,7 +717,7 @@ func (v *viewLiteralValidator) validateLiteralExpr(
 	path analyze.ViewLiteralPath,
 	count *int,
 ) error {
-	if literal, ok := v.parts.Literals[path]; ok {
+	if literal, ok := v.parts.Capture.Literals[path]; ok {
 		if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
 			return err
 		}
@@ -797,7 +797,7 @@ func (v *viewLiteralValidator) validateColumnExpr(
 	columnCount *int,
 	compositeCount *int,
 ) error {
-	if captured, whole := v.parts.Composites[path]; whole {
+	if captured, whole := v.parts.Capture.Composites[path]; whole {
 		if captured.Kind != analyze.CompositeWholeRow {
 			return fmt.Errorf("stuntgres: invalid frozen scalar whole row")
 		}
@@ -807,13 +807,13 @@ func (v *viewLiteralValidator) validateColumnExpr(
 		if err := v.ValidateCompositeSource(captured); err != nil {
 			return err
 		}
-		if v.parts.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Name.Parts[len(r.Name.Parts)-1].Text {
+		if v.parts.Capture.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Name.Parts[len(r.Name.Parts)-1].Text {
 			return fmt.Errorf("stuntgres: mismatched frozen whole row qualifier")
 		}
 		(*compositeCount)++
 		return nil
 	}
-	if captured, ok := v.parts.Columns[path]; ok && captured.SystemAttribute != 0 {
+	if captured, ok := v.parts.Capture.Columns[path]; ok && captured.SystemAttribute != 0 {
 		if err := v.validateSystemAttributeOccurrence(path, r.Pos); err != nil {
 			return err
 		}
@@ -835,15 +835,15 @@ func (v *viewLiteralValidator) validateStarExpr(
 	columnCount *int,
 	compositeCount *int,
 ) error {
-	if _, scalar := v.parts.Columns[path]; scalar {
+	if _, scalar := v.parts.Capture.Columns[path]; scalar {
 		if err := v.validateColumnOccurrence(path); err != nil {
 			return err
 		}
 		(*columnCount)++
 		return nil
 	}
-	if _, relationStar := v.parts.Stars[path]; !relationStar {
-		captured, ok := v.parts.Composites[path]
+	if _, relationStar := v.parts.Capture.Stars[path]; !relationStar {
+		captured, ok := v.parts.Capture.Composites[path]
 		if !ok || captured.Kind != analyze.CompositeExpansion && captured.Kind != analyze.CompositeWholeRow {
 			return fmt.Errorf("stuntgres: missing frozen whole row interpretation")
 		}
@@ -854,7 +854,7 @@ func (v *viewLiteralValidator) validateStarExpr(
 			return err
 		}
 		if captured.Source.Namespace == 0 ||
-			v.parts.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
+			v.parts.Capture.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
 			return fmt.Errorf("stuntgres: mismatched frozen whole row star")
 		}
 		(*compositeCount)++

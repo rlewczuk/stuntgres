@@ -128,13 +128,13 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for cursor < len(v.parts.Namespaces) && v.parts.Namespaces[cursor].Frame != project.Frame {
+		for cursor < len(v.parts.Capture.Namespaces) && v.parts.Capture.Namespaces[cursor].Frame != project.Frame {
 			cursor++
 		}
-		if cursor == len(v.parts.Namespaces) {
+		if cursor == len(v.parts.Capture.Namespaces) {
 			return fmt.Errorf("stuntgres: missing rule range-table occurrence")
 		}
-		namespace := v.parts.Namespaces[cursor]
+		namespace := v.parts.Capture.Namespaces[cursor]
 		cursor++
 		key := ruleRenderAlias{namespace.Frame, namespace.Node, namespace.Ordinal}
 		preferred := ""
