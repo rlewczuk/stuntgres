@@ -47,6 +47,7 @@ func TestReferencePGStatAllIndexesAccessOwnership(t *testing.T) {
 		fixture.StatisticsExec(t, p, b, c, "INSERT INTO stat_indexonly VALUES(2),(2),(3)", 3)
 		fixture.StatisticsExec(t, p, b, c, "CREATE INDEX stat_indexonly_btree ON stat_indexonly(n)", 0)
 		if !b.PG {
+			// This integer equality uses a heap scan, not a B-tree range probe.
 			treeWriter, retireTree := fixture.StatisticsReportingConn(t, p, b)
 			indexStatPrefer(t, p, b, treeWriter)
 			if method := indexStatPlan(t, p, treeWriter, "SELECT n FROM stat_indexonly WHERE n=2"); !strings.Contains(method, "Access Method: Full Scan") {

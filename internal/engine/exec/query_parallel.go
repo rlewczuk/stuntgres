@@ -528,7 +528,7 @@ func FinalizeParallelQuery(
 		keep = true
 		// Workers never borrowed an index lease; retire the unused captures
 		// before detaching, just as serial producer completion does.
-		source.finishBtreeGiSTReadLeases()
+		source.finishBtreeReadLeases()
 		detachQuerySource(source)
 	}
 	return result, result.Count, nil

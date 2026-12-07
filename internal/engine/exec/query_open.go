@@ -14,6 +14,10 @@ import (
 )
 
 func OpenNode(ctx context.Context, state *State, node plan.Node) (Stage, error) {
+	return openQueryNode(ctx, state, node, false)
+}
+
+func openQueryNode(ctx context.Context, state *State, node plan.Node, deferSourceRead bool) (Stage, error) {
 	state.sharedDeferral()
 	state.CaptureAsyncAdmission()
 	state.inheritCTEs()
@@ -46,7 +50,7 @@ func OpenNode(ctx context.Context, state *State, node plan.Node) (Stage, error) 
 			started = time.Now()
 		}
 	}
-	out, err := openRetainedQueryNode(ctx, state, node)
+	out, err := openRetainedQueryNode(ctx, state, node, deferSourceRead)
 	if record != nil && err == nil {
 		if observer.timing {
 			record.elapsed = time.Since(started)
@@ -60,7 +64,7 @@ func OpenNode(ctx context.Context, state *State, node plan.Node) (Stage, error) 
 	return out, err
 }
 
-func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (out Stage, err error) {
+func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node, deferSourceRead bool) (out Stage, err error) {
 	defer func() { out.Retain = state.Retain }()
 	if err := ctx.Err(); err != nil {
 		return Stage{}, err
@@ -121,7 +125,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 		if n.Sample != nil {
 			return openSampleStage(ctx, state, n)
 		}
-		return openRelationSource(ctx, state, n)
+		return openRelationSource(ctx, state, n, deferSourceRead)
 	case *plan.FilterNode:
 		return openRetainedFilterNode(ctx, state, n)
 	case *plan.SortNode:
@@ -307,7 +311,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 	}
 	AdmitPGSequencesPredicate(n.Child, state.Source, n.Predicate, 0, evaluation.Frame)
 	restore := qualifyInputs(state, n.Child, n.Predicate)
-	child, err := OpenNode(ctx, state, n.Child)
+	child, err := openQueryNode(ctx, state, n.Child, true)
 	restore()
 	if err != nil {
 		return Stage{}, err
@@ -316,6 +320,11 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 	if err != nil {
 		child.Close()
 		return Stage{}, err
+	}
+	rangeProbe, rangePending := btreeXIDRangeProbe(state, n, &child, &evaluation)
+	rangePending = rangePending && !branches.selection.Applied
+	if !rangePending {
+		child.beginRead()
 	}
 	var candidates *candidateSelection
 	keyed := false
@@ -344,6 +353,10 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			keyed = candidates != nil
 		}
 	}
+	if candidates != nil && rangePending {
+		rangePending = false
+		child.beginRead()
+	}
 	qualification := NewQualification(n.Predicate)
 	out := ProducingStage(&child, n.Schema())
 	out.HashCandidates = candidates
@@ -354,13 +367,20 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			return false, err
 		}
 		if changed {
+			if selection := out.HashCandidates; rangePending || selection != nil && selection.BtreeRangeName != "" {
+				// Replaced rows cannot reuse the old proof or its ordinals.
+				// Defer the ordinary read until the next actual pull.
+				rangeProbe = plan.BtreeXIDComparison{}
+				rangePending = true
+				out.HashCandidates = nil
+			}
 			branches, err = selectQueryBranches(ctx, state, n, &child)
 			if err != nil {
 				return false, err
 			}
 			// Captured candidate ordinals belong to the child's previous rows.
 			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil) {
-				candidates, out.HashCandidates = nil, nil
+				out.HashCandidates = nil
 			}
 		} else {
 			branches.position = 0
@@ -385,6 +405,27 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			if err := ctx.Err(); err != nil {
 				return false, err
 			}
+			if rangePending {
+				rangePending = false
+				if rangeProbe.Comparison.RoutineReference != nil {
+					var started time.Time
+					if len(child.observations) != 0 && child.observations[0].timing {
+						started = time.Now()
+					}
+					evaluation.setContext(ctx)
+					selected, err := btreeXIDRangeCandidates(ctx, state.Methods, child.Source, rangeProbe, &evaluation)
+					if err != nil {
+						return false, err
+					}
+					out.HashCandidates = selected
+					if selected != nil {
+						child.observeBtreeRangeProbe(selected.BtreeRangeName, started)
+					}
+				}
+				if selected := out.HashCandidates; selected == nil || len(selected.Occurrences) != 0 {
+					child.beginRead()
+				}
+			}
 			var i int
 			if candidates := out.HashCandidates; candidates != nil {
 				if candidates.Position == len(candidates.Occurrences) {
@@ -392,7 +433,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 				}
 				i = candidates.Occurrences[candidates.Position]
 				candidates.Position++
-				child.observeIndexedRead()
+				child.observeIndexedRead(candidates.BtreeRangeName)
 				if candidates.Simple && candidates.Position > candidates.Fetched {
 					candidates.Access.Record(0, 0, 1)
 					candidates.Fetched = candidates.Position
@@ -573,12 +614,14 @@ func openRetainedSortNode(ctx context.Context, state *State, n *plan.SortNode) (
 	return child, err
 }
 
-func openRelationSource(ctx context.Context, state *State, n *plan.SourceNode) (Stage, error) {
+func openRelationSource(ctx context.Context, state *State, n *plan.SourceNode, deferSourceRead bool) (Stage, error) {
 	child, err := initializeRelationSource(ctx, state, n)
 	if err != nil {
 		return Stage{}, err
 	}
-	child.beginRead()
+	if !deferSourceRead || child.Source == nil || len(child.Source.Heap.BtreeXIDIndexes) == 0 {
+		child.beginRead()
+	}
 	return child, nil
 }
 

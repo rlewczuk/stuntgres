@@ -131,16 +131,38 @@ func (o *Observation) Actual(node plan.Node) Actual {
 	return out
 }
 
+// BtreeRangeIndex reports a reached logical source access only if every
+// entered loop used the same B-tree index. Unentered stages supply no facts.
+func (o *Observation) BtreeRangeIndex(node plan.Node) (string, bool) {
+	if o == nil {
+		return "", false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var name string
+	for _, record := range o.records[node] {
+		if record.loops == 0 {
+			continue
+		}
+		if record.btreeRangeIndex == "" || name != "" && name != record.btreeRangeIndex {
+			return "", false
+		}
+		name = record.btreeRangeIndex
+	}
+	return name, name != ""
+}
+
 type stageObservation struct {
-	timing      bool
-	entered     bool
-	frontier    int
-	rows, loops int64
-	elapsed     time.Duration
-	depth       int
-	baseSource  bool
-	accesses    int64
-	started     time.Time
+	timing          bool
+	entered         bool
+	frontier        int
+	rows, loops     int64
+	elapsed         time.Duration
+	depth           int
+	baseSource      bool
+	accesses        int64
+	started         time.Time
+	btreeRangeIndex string // Empty when any entered loop did not use this one index.
 }
 
 func (o *Observation) stage(node plan.Node) *stageObservation {
@@ -154,7 +176,16 @@ func (o *Observation) stage(node plan.Node) *stageObservation {
 // start/end delimit active work, excluding time between consumer demands.
 // Reentrant projection/production calls share one inclusive span.
 func (r *stageObservation) start() {
+	r.startWithBtreeRangeIndex("")
+}
+
+func (r *stageObservation) startWithBtreeRangeIndex(name string) {
 	if !r.entered {
+		if r.loops == 0 {
+			r.btreeRangeIndex = name
+		} else if r.btreeRangeIndex != name {
+			r.btreeRangeIndex = ""
+		}
 		r.entered = true
 		r.loops++
 	}
@@ -234,13 +265,25 @@ func (s *Stage) observeDrained(count int) {
 	}
 }
 
+// An actual empty range still enters its source; just constructing a source
+// or an unconsumed filter does not.
+func (s *Stage) observeBtreeRangeProbe(name string, started time.Time) {
+	for _, record := range s.observations {
+		if !started.IsZero() {
+			record.elapsed += time.Since(started)
+		}
+		record.startWithBtreeRangeIndex(name)
+		record.end()
+	}
+}
+
 // Candidate-probing consumers bypass the sequential cursor. Each selected
 // occurrence crosses the same source output boundary, without counting skipped
 // source ordinals or inferring rows from the backing source's capacity.
-func (s *Stage) observeIndexedRead() {
+func (s *Stage) observeIndexedRead(btreeRangeName string) {
 	s.databaseFetched(1, true)
 	for _, record := range s.observations {
-		record.start()
+		record.startWithBtreeRangeIndex(btreeRangeName)
 		if record.baseSource {
 			record.accesses++
 		}

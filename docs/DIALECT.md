@@ -275,13 +275,17 @@ without ORDER BY.
 Counters follow **actual reached execution**, never SELECT count or planner
 preference. Current eligible implicit hash searches count one search (including
 non-NULL misses), equality-accepted returned entries, and live heap candidates
-before residual recheck. Logical bulk bloom counts searches/lossy candidates,
+before residual recheck. Reached logical B-tree range probes count searches
+(including misses), validated index entries (including entries for invisible
+versions), and live heap candidates fetched before the residual filter.
+Logical bulk bloom counts searches/lossy candidates,
 but per-index fetches stay zero (bitmap-style ownership, not physical bitmap
 execution). Retained output replay, mere capture/Prepare, full scans, unsupported
-AND hash predicates, explicit/private/historical fallback, and B-tree presence
-alone do not create native index events. No B-tree scan, bitmap access method or
-index-only scan is added; projection coverage never implies avoided heap fetches.
-PostgreSQL may choose a different real path; settings are preferences, not proof.
+AND hash predicates, explicit/private/historical fallback, and index presence
+alone do not create native index events. Native scans do not implement physical
+bitmap or index-only execution; projection coverage never implies avoided heap
+fetches. PostgreSQL may choose a different real path; settings are preferences,
+not proof.
 
 `track_counts` gates collection, not results. The existing cumulative provider,
 idle/terminal publication throttle and shared `stats_fetch_consistency`

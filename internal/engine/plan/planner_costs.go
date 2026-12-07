@@ -97,6 +97,24 @@ func DecideBloomScan(c settings.PlannerCosts, rows, fraction float64, index ids.
 	return d
 }
 
+// BtreeRangeScanScore compares an already bounded native range with a heap
+// scan, using unsaturated work for both the decision and index tie-breaking.
+func BtreeRangeScanScore(c settings.PlannerCosts, fraction float64, rows, probes, span int) (float64, bool) {
+	scale := max(c.Tuple, c.IndexTuple, c.Operator)
+	if scale == 0 {
+		return 0, false
+	}
+	if fraction == 0 {
+		fraction = 1
+	}
+	tuple, entry, operator := c.Tuple/scale, c.IndexTuple/scale, c.Operator/scale
+	full := fraction * float64(rows) * (tuple + operator)
+	// The entire span is validated before fetching any rows; only demanded
+	// candidates pay the heap fetch and residual qualification.
+	work := float64(probes)*operator + float64(span)*(entry+fraction*(tuple+operator))
+	return work, work < full
+}
+
 func displayPlannerCost(normalized, scale float64) float64 {
 	if normalized == 0 || scale == 0 {
 		return 0

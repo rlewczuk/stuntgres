@@ -81,6 +81,7 @@ type HeapRows struct {
 	Visible          []int
 	HashIndexes      []CapturedHashIndex
 	BloomIndexes     []CapturedBloomIndex
+	BtreeXIDIndexes  []CapturedBtreeXIDIndex
 }
 
 // InheritanceRows holds the rows of a SourceInheritance source: the physical
@@ -309,6 +310,7 @@ func (s *Source) Close() {
 	s.Sources = nil
 	s.Heap.HashIndexes = nil
 	s.Heap.BloomIndexes = nil
+	s.Heap.BtreeXIDIndexes = nil
 	s.BtreeGiSTIndexes = nil
 	s.btreeGiSTFilter = nil
 	s.CatalogKeys = nil

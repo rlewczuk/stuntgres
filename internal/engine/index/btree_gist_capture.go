@@ -116,14 +116,14 @@ func btreeGiSTSearchProcedure(view catalog.Read, input, oid ids.OID, name string
 	return op, p
 }
 
-// CaptureBtreeGiSTIndexesLocked uses the same committed publication window as
-// hash and bloom. No row, probe, or index entry is evaluated under Engine.mu.
-func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
+// currentIndexSource proves that a source borrows the same committed heap
+// publication as the live root inventory. The caller holds Engine.mu.
+func currentIndexSource(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) (catalog.Read, *catalog.Relation) {
 	if !in.Eligible || mark.Mode != 0 || source == nil || source.View == nil || source.Ref != leaf.Ref ||
 		source.Inheritance.Segments != nil || source.Heap.NeedsBirthFilter || len(source.Heap.Own) != 0 ||
 		len(source.Heap.Repaired) != 0 || source.RowSecurity.Program != nil || source.RowSecurity.Denied || leaf.Relation.Partition != nil ||
 		leaf.Relation.Membership != nil || leaf.Relation.Inheritance != nil {
-		return nil
+		return catalog.Read{}, nil
 	}
 	data := source.View.Data()
 	address, view := leaf.Ref.Address, data.Catalog
@@ -131,14 +131,24 @@ func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.
 	if view.State() != in.Live || view.Domain() != leaf.Ref.Domain() || view.Epoch() != leaf.Ref.Epoch ||
 		!ok || parent != leaf.Relation || parent.RelationKind != catalog.TableRelation ||
 		parent.Security.RLSEnabled || catalog.InheritanceHasChildren(view, address) {
-		return nil
+		return catalog.Read{}, nil
 	}
 	store := data.GenerationAt(address)
 	if store == nil || store != in.Relations[address] || data.FrontierAt(address) != in.Commit || data.Deleted[address] != nil ||
 		len(source.Heap.Committed) != len(store.Versions) || data.Ends[address] != store.Ends || source.Heap.Headers != store.Headers {
-		return nil
+		return catalog.Read{}, nil
 	}
 	if len(source.Heap.Committed) != 0 && &source.Heap.Committed[0] != &store.Versions[0] {
+		return catalog.Read{}, nil
+	}
+	return view, parent
+}
+
+// CaptureBtreeGiSTIndexesLocked uses the same committed publication window as
+// hash and bloom. No row, probe, or index entry is evaluated under Engine.mu.
+func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
+	view, parent := currentIndexSource(in, leaf, source, mark)
+	if parent == nil {
 		return nil
 	}
 	for indexAddress, root := range in.Roots {

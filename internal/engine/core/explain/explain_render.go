@@ -21,10 +21,12 @@ import (
 type Tree struct {
 	label           string
 	nodeType        string
+	scanTarget      string
 	properties      map[string]any
 	debug           map[string]any // Requested detached fields; never contains graph pointers.
 	commandDebug    map[string]any // Actual bound command fields, never synthetic node IDs.
 	details         []string
+	scanDetails     int // Trailing details for the static scan choice.
 	children        []*Tree
 	estimate        plan.ExplainEstimate
 	restriction     expr.Expr
@@ -345,12 +347,13 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		if !ok {
 			return nil, ids.ErrCatalogReplaced
 		}
-		tree.label = "Logical Scan on " + r.objectName(relation.Namespace(), relation.Name())
+		tree.scanTarget = r.objectName(relation.Namespace(), relation.Name())
 		tree.nodeType = "Logical Scan"
 		r.relationProperties(tree, relation, n.RangeName)
 		if n.RangeName != "" && n.RangeName != relation.Name() {
-			tree.label += " AS " + catalog.Identifier(n.RangeName)
+			tree.scanTarget += " AS " + catalog.Identifier(n.RangeName)
 		}
+		tree.label = "Logical Scan on " + tree.scanTarget
 		var err error
 		var inheritedPopulation bool
 		sourceRows, inheritedPopulation, err = r.sourceStatistics(tree, n, relation)
@@ -361,11 +364,8 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			return nil, err
 		}
 		if relation.Foreign != nil {
-			tree.label = "Foreign Scan on " + r.objectName(relation.Namespace(), relation.Name())
+			tree.label = "Foreign Scan on " + tree.scanTarget
 			tree.nodeType = "Foreign Scan"
-			if n.RangeName != "" && n.RangeName != relation.Name() {
-				tree.label += " AS " + catalog.Identifier(n.RangeName)
-			}
 			if r.Observation == nil {
 				var providerRows float64
 				providerRows, err = r.foreignScanRelock(tree, n, relation)
@@ -742,6 +742,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		}
 	}
 	if root == r.scanFilter {
+		firstDetail := len(tree.details)
 		if r.scanDecision.Method == plan.HashCandidates {
 			tree.details = append(tree.details, "Access Method: Hash Candidates", "Index: "+r.scanDecision.IndexName)
 			r.property(tree, "Access Method", "Hash Candidates")
@@ -762,6 +763,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scanDecision.Cost()))
 			r.property(tree, "CPU Cost", r.scanDecision.Cost())
 		}
+		tree.scanDetails = len(tree.details) - firstDetail
 	}
 	if r.options.Debug && !slices.Contains(synthetic, root) {
 		if err := r.captureDebug(tree, root); err != nil {

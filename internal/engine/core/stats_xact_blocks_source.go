@@ -330,4 +330,7 @@ func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.So
 	for i := range source.BtreeGiSTIndexes {
 		source.BtreeGiSTIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.BtreeGiSTIndexes[i].Address)
 	}
+	for i := range source.Heap.BtreeXIDIndexes {
+		source.Heap.BtreeXIDIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.Heap.BtreeXIDIndexes[i].Address)
+	}
 }

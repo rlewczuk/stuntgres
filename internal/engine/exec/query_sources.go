@@ -346,16 +346,17 @@ type CapturedHashIndex struct {
 // This state is consumed by the real filter producer, not exported telemetry.
 // Occurrences are local to the captured source's selected visibility mapping.
 type candidateSelection struct {
-	Root        *storage.HashRoot
-	Bloom       *storage.BloomRoot
-	GiST        *storage.IndexRoot
-	Occurrences []int
-	Position    int
-	Index       ids.ObjectRef
-	Access      statistics.IndexAccess
-	HeapAccess  statistics.RelationAccess
-	Simple      bool // Exact candidates own individual heap fetches; bulk bloom does not.
-	Fetched     int  // Retained candidate replay is not another physical heap fetch.
+	Root           *storage.HashRoot
+	Bloom          *storage.BloomRoot
+	GiST           *storage.IndexRoot
+	BtreeRangeName string
+	Occurrences    []int
+	Position       int
+	Index          ids.ObjectRef
+	Access         statistics.IndexAccess
+	HeapAccess     statistics.RelationAccess
+	Simple         bool // Exact candidates own individual heap fetches; bulk bloom does not.
+	Fetched        int  // Retained candidate replay is not another physical heap fetch.
 }
 
 // Select only a top-level, single-source WHERE. Inner view/derived/subquery

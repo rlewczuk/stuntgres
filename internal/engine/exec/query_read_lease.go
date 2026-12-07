@@ -79,11 +79,16 @@ func (s *Source) finishReadLeases() {
 			index.ReadLease.Close()
 		}
 	}
-	s.finishBtreeGiSTReadLeases()
+	s.finishBtreeReadLeases()
 }
 
-func (s *Source) finishBtreeGiSTReadLeases() {
+func (s *Source) finishBtreeReadLeases() {
 	for _, index := range s.BtreeGiSTIndexes {
+		if index.ReadLease != nil {
+			index.ReadLease.Close()
+		}
+	}
+	for _, index := range s.Heap.BtreeXIDIndexes {
 		if index.ReadLease != nil {
 			index.ReadLease.Close()
 		}

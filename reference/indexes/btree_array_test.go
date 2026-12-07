@@ -9,9 +9,8 @@ import (
 // TestReferenceBtreeArrayDefault pins the released PostgreSQL 18.6 default
 // btree array_ops class: every array key builds with the implicit class,
 // orders and compares through the element comparator, and exposes the released
-// catalog identity. The engine has no btree scan path, so ORDER BY and
-// predicate rows witness the comparator while the catalog, UNIQUE and REINDEX
-// witnesses prove the index itself.
+// catalog identity. The ORDER BY and predicate rows witness array comparison;
+// the catalog, UNIQUE and REINDEX checks witness the index itself.
 func TestReferenceBtreeArrayDefault(t *testing.T) {
 	classBackends(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, run := classConn(t, p, b)
