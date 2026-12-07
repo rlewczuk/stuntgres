@@ -157,7 +157,7 @@ func ExecuteVacuum(s *core.StatementScope, raw *parser.Vacuum, count int) (core.
 	if err != nil {
 		return core.Result{}, err
 	}
-	if err := table.CheckVacuumEntry(options, s.Owner.InTransactionBlock()); err != nil {
+	if err := table.CheckVacuumEntry(s.Owner.InTransactionBlock()); err != nil {
 		return core.Result{}, err
 	}
 	if options.OnlyDatabase {
@@ -175,9 +175,8 @@ func ExecuteVacuum(s *core.StatementScope, raw *parser.Vacuum, count int) (core.
 		return core.Result{}, err
 	}
 	for _, target := range targets {
-		analyze := false
 		checkpoint := e.Locks.Checkpoint(s.LockTicket)
-		err = func() error {
+		mayAnalyze, err := func() (bool, error) {
 			defer e.Locks.Restore(s.LockTicket, checkpoint)
 			mode := lock.ShareUpdateExclusive
 			if options.Full {
@@ -188,21 +187,19 @@ func ExecuteVacuum(s *core.StatementScope, raw *parser.Vacuum, count int) (core.
 					if target.Name != "" {
 						vacuumNotice(s, table.VacuumLockWarning(target.Name))
 					}
-					return nil
+					return false, nil
 				}
-				return err
+				return false, err
 			}
 			if options.Full {
-				var workErr error
-				analyze, workErr = vacuumFullRelation(s, target, options)
-				return workErr
+				return vacuumFullRelation(s, target, options)
 			}
 			return vacuumRelation(s, target, options)
 		}()
 		if err != nil {
 			return core.Result{}, err
 		}
-		if options.Full && options.Analyze && analyze {
+		if options.Analyze && mayAnalyze {
 			checkpoint := e.Locks.Checkpoint(s.LockTicket)
 			err = func() error {
 				defer e.Locks.Restore(s.LockTicket, checkpoint)
@@ -217,7 +214,13 @@ func ExecuteVacuum(s *core.StatementScope, raw *parser.Vacuum, count int) (core.
 				}
 				return analyzeRelation(
 					s,
-					analyzeTarget{ref: target.Ref, columns: target.Columns, named: target.Name != "", name: target.Name},
+					analyzeTarget{
+						ref:            target.Ref,
+						columns:        target.Columns,
+						named:          target.Name != "",
+						name:           target.Name,
+						ordinaryVacuum: !options.Full,
+					},
 					table.AnalyzeOptions{Verbose: options.Verbose, SkipLocked: options.SkipLocked, Buffer: options.Buffer},
 				)
 			}()

@@ -106,24 +106,22 @@ func (s *StatementScope) retainSnapshotTargetRootsLocked(e *Engine) {
 	}
 }
 
-// Root retention fixes the statement frontier, but is not itself a relation
-// read. Actual source acquisition enrolls its own refs through the wrapper above.
-func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRef, latest bool, base *visibility.Data, fresh bool) (*visibility.View, error) {
+func (s *StatementScope) dataViewInputLocked(e *Engine, refs []ids.ObjectRef) (session.DataViewInput, error) {
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		return nil, ids.ErrCatalogReplaced
+		return session.DataViewInput{}, ids.ErrCatalogReplaced
 	}
 	for _, ref := range refs {
 		if ref.Domain() != e.Catalog.Domain {
-			return nil, errors.New("stuntgres: foreign catalog reference")
+			return session.DataViewInput{}, errors.New("stuntgres: foreign catalog reference")
 		}
 		if ref.Epoch != e.Catalog.State.Epoch() {
-			return nil, ids.ErrCatalogReplaced
+			return session.DataViewInput{}, ids.ErrCatalogReplaced
 		}
 		if e.PrivateStorageLocked(s.PendingCatalog(), ref.Address) == nil {
-			return nil, errors.New("stuntgres: relation storage is missing")
+			return session.DataViewInput{}, errors.New("stuntgres: relation storage is missing")
 		}
 	}
-	in := session.DataViewInput{
+	return session.DataViewInput{
 		Published:             e.Catalog.State,
 		CatalogOwner:          &e.Catalog.Owner,
 		Store:                 &e.Storage,
@@ -132,6 +130,15 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 		SameStableReadLineage: view.SameStableReadLineage,
 		CrossedTruncate:       view.CrossedTruncate,
 		SameRowShape:          index.SameRelationRowShape,
+	}, nil
+}
+
+// Root retention fixes the statement frontier, but is not itself a relation
+// read. Actual source acquisition enrolls its own refs through the wrapper above.
+func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRef, latest bool, base *visibility.Data, fresh bool) (*visibility.View, error) {
+	in, err := s.dataViewInputLocked(e, refs)
+	if err != nil {
+		return nil, err
 	}
 	// Runtime-named nested SQL captures its admitted source/RLS closure from
 	// the outer frontier without borrowing the outer source's membership set.
@@ -159,7 +166,7 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 		return existing, nil
 	}
 	if !latest && base == nil {
-		if _, err := e.VisibilitySnapshotLocked(s.TxRef, false); err != nil {
+		if err := e.enrollQuerySnapshotLocked(s); err != nil {
 			return nil, err
 		}
 		if err := e.captureStatementSnapshotLocked(s); err != nil {
@@ -220,10 +227,16 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 			}
 		}
 	}
-	in.Base, in.Latest, in.Stable = base, latest, s.Owner.Isolation.Stable()
+	stable := s.Owner.Isolation.Stable()
+	phase := !latest && s.snap.maintenancePhase
+	in.Base, in.Latest, in.Stable = base, latest, stable && !phase
 	in.Tx, in.Command = s.TxRef, s.CommandID
-	in.Roots, in.Target, in.Targets = s.Owner.Roots, s.snap.target, s.snap.targets
-	if !latest && base == nil && s.sqlRoutine.policy.active && !s.sqlRoutine.policy.readOnly && !in.Stable {
+	// Without a borrowed base, a phase read uses current roots filtered at
+	// its active frontier, not the transaction's retained owner or target roots.
+	if !phase {
+		in.Roots, in.Target, in.Targets = s.Owner.Roots, s.snap.target, s.snap.targets
+	}
+	if !latest && base == nil && s.sqlRoutine.policy.active && !s.sqlRoutine.policy.readOnly && !stable {
 		// Each reached volatile command has a fresh RC frontier. The lexical
 		// View fixes it for that command; transaction-stable isolation still
 		// uses the transaction roots. Outer mutation-target pins are not this
@@ -266,4 +279,20 @@ func (s *StatementScope) CaptureMaintenanceDataViewsLocked(refs []ids.ObjectRef)
 		}
 	}
 	return captured, nil
+}
+
+// CaptureMaintenanceDataViewsAtLocked captures current roots for an admitted
+// maintenance phase at its fixed frontier. It leaves the outer transaction
+// snapshot and view caches untouched.
+func (s *StatementScope) CaptureMaintenanceDataViewsAtLocked(refs []ids.ObjectRef, frontier ids.CommitSeq) (*visibility.View, error) {
+	e := s.Engine()
+	in, err := s.dataViewInputLocked(e, refs)
+	if err != nil {
+		return nil, err
+	}
+	in.Read = e.PrivateCatalogLocked(in.Journal)
+	in.Frontier, in.CommitSeq = frontier, e.Visibility.CommitSeq()
+	in.Tx, in.Command = s.TxRef, s.CommandID
+	in.OwnWrites, in.OwnDeletes = s.OwnWrites, s.OwnDeletes
+	return in.Capture(refs)
 }

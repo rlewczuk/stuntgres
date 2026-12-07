@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype"
 )
 
 func syncCharacteristics(t *session.TransactionOwner) {
@@ -302,6 +303,34 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 	// roots. Snapshot acquisition closes the transaction-characteristics window.
 	t.SnapshotSet = true
 	return nil
+}
+
+// MaintenanceSnapshotCheckpoint saves the caller's lexical snapshot pair and
+// its provenance without retaining transaction or view state.
+type MaintenanceSnapshotCheckpoint struct {
+	current          *sqltype.Snapshot
+	frontier         ids.CommitSeq
+	maintenancePhase bool
+}
+
+// PushMaintenanceSnapshotLocked installs an active snapshot for maintenance
+// expressions and returns the matching tuple frontier. Engine.Mu is held.
+// The pair belongs only to statement scratch, not the transaction owner.
+func (s *StatementScope) PushMaintenanceSnapshotLocked() (ids.CommitSeq, MaintenanceSnapshotCheckpoint, error) {
+	e := s.Engine()
+	snapshot, err := e.Visibility.CurrentSnapshotLocked(s.TxRef)
+	if err != nil {
+		return 0, MaintenanceSnapshotCheckpoint{}, err
+	}
+	frontier := e.Visibility.CommitSeq()
+	previous := MaintenanceSnapshotCheckpoint{s.snap.current, s.snap.frontier, s.snap.maintenancePhase}
+	s.snap.current, s.snap.frontier, s.snap.maintenancePhase = snapshot, frontier, true
+	return frontier, previous, nil
+}
+
+// Restore reinstalls the caller's lexical snapshot without advertising it.
+func (c MaintenanceSnapshotCheckpoint) Restore(s *StatementScope) {
+	s.snap.current, s.snap.frontier, s.snap.maintenancePhase = c.current, c.frontier, c.maintenancePhase
 }
 
 // retainTransactionSnapshotLocked selects all stable owner state in one

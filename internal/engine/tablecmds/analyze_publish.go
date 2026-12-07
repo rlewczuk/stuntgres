@@ -21,6 +21,7 @@ type analyzeRun struct {
 	e                *core.Engine
 	s                *core.StatementScope
 	target           analyzeTarget
+	phaseFrontier    ids.CommitSeq
 	auth             core.AuthorizationView
 	relation         *catalog.Relation
 	closure          []*catalog.Relation
@@ -38,13 +39,32 @@ type analyzeRun struct {
 
 func analyzeRelation(s *core.StatementScope, target analyzeTarget, options table.AnalyzeOptions) error {
 	e := s.Engine()
+	var phaseFrontier ids.CommitSeq
 	e.Mu.Lock()
 	auth, relation, closure, skip, err := captureAnalyzeTargetLocked(s, target)
+	if err == nil && skip == analyzeNoSkip && target.ordinaryVacuum {
+		// A partitioned parent has no local pass, and the closure includes
+		// the parent itself. With no children there is no inherited pass.
+		if relation.Partition != nil && len(closure) == 1 {
+			e.Mu.Unlock()
+			return s.Op.Context().Err()
+		}
+		var checkpoint core.MaintenanceSnapshotCheckpoint
+		phaseFrontier, checkpoint, err = s.PushMaintenanceSnapshotLocked()
+		if err == nil {
+			defer checkpoint.Restore(s)
+		}
+	}
 	e.Mu.Unlock()
 	if err != nil {
 		return err
 	}
 	switch skip {
+	case analyzeSkipMissing:
+		if target.named {
+			analyzeWarning(s, "42P01", fmt.Sprintf(`skipping analyze of "%s" --- relation no longer exists`, target.name))
+		}
+		return nil
 	case analyzeSkipDenied:
 		analyzeWarning(s, "01000", fmt.Sprintf(`permission denied to analyze "%s", skipping it`, relation.Name()))
 		return nil
@@ -58,6 +78,7 @@ func analyzeRelation(s *core.StatementScope, target analyzeTarget, options table
 		e:             e,
 		s:             s,
 		target:        target,
+		phaseFrontier: phaseFrontier,
 		auth:          auth,
 		relation:      relation,
 		closure:       closure,
@@ -202,6 +223,7 @@ type analyzeSkip int
 
 const (
 	analyzeNoSkip analyzeSkip = iota
+	analyzeSkipMissing
 	analyzeSkipDenied
 	analyzeSkipForeignTemp
 	analyzeSkipUnsupported
@@ -219,8 +241,15 @@ func captureAnalyzeTargetLocked(
 	if err != nil {
 		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, err
 	}
+	if target.ref.Epoch != auth.Catalog.Epoch() ||
+		target.ordinaryVacuum && target.ref.Domain() != auth.Catalog.Domain() {
+		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, ids.ErrCatalogReplaced
+	}
 	relation, ok := auth.Catalog.Relation(target.ref.Address)
-	if !ok || target.ref.Epoch != auth.Catalog.Epoch() {
+	if !ok {
+		if target.ordinaryVacuum {
+			return auth, nil, nil, analyzeSkipMissing, s.Op.Context().Err()
+		}
 		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, ids.ErrCatalogReplaced
 	}
 	allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, relation)

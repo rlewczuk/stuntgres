@@ -299,7 +299,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 		return nil, err
 	}
 	if scope.TxRef != (ids.TxRef{}) {
-		if _, err := e.VisibilitySnapshotLocked(scope.TxRef, false); err != nil {
+		if err := e.enrollQuerySnapshotLocked(scope); err != nil {
 			return nil, err
 		}
 	}

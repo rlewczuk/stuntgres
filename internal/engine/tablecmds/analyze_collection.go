@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"
@@ -56,8 +57,8 @@ func (r *analyzeRun) close() {
 	}
 }
 
-// Capture each native source once. Its view owns the statement's genuine visible
-// roots, including own replacement substitution, independently of query caches.
+// Capture each native source once. Its view owns the visible roots, including
+// own replacement substitution, independently of query caches.
 func (r *analyzeRun) captureNative(relations []*catalog.Relation) error {
 	if len(relations) == 0 {
 		return nil
@@ -83,7 +84,15 @@ func (r *analyzeRun) captureNative(relations []*catalog.Relation) error {
 		refs[i] = r.auth.Ref(relation.Address())
 		segments[i] = &analyzeSegment{relation: relation, store: store, layout: layout, dead: store.Maintenance.Dead}
 	}
-	view, err := r.s.CaptureMaintenanceDataViewsLocked(refs)
+	var (
+		view *visibility.View
+		err  error
+	)
+	if r.target.ordinaryVacuum {
+		view, err = r.s.CaptureMaintenanceDataViewsAtLocked(refs, r.phaseFrontier)
+	} else {
+		view, err = r.s.CaptureMaintenanceDataViewsLocked(refs)
+	}
 	r.e.Mu.Unlock()
 	if err != nil {
 		return err

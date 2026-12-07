@@ -184,14 +184,10 @@ func vacuumBuffer(v parser.VacuumOption) error {
 	return nil
 }
 
-// CheckVacuumEntry rejects explicit transaction blocks before feature admission.
-// FULL ANALYZE composes the existing per-relation analysis collector.
-func CheckVacuumEntry(o VacuumOptions, inBlock bool) error {
+// CheckVacuumEntry rejects VACUUM inside an explicit transaction block.
+func CheckVacuumEntry(inBlock bool) error {
 	if inBlock {
 		return sqlstate.New("25001", "VACUUM cannot run inside a transaction block")
-	}
-	if o.Analyze && !o.Full {
-		return sqlstate.New("0A000", "VACUUM ANALYZE is not supported")
 	}
 	return nil
 }

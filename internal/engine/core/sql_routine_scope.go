@@ -135,6 +135,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	}
 	if !policy.active || policy.readOnly || s.Owner.Isolation.Stable() {
 		child.snap.current, child.snap.frontier, child.snap.exportCapture = saved.snap.current, saved.snap.frontier, saved.snap.exportCapture
+		child.snap.maintenancePhase = saved.snap.maintenancePhase
 		child.snap.target, child.snap.targets, child.snap.targetAdmission = saved.snap.target, saved.snap.targets, saved.snap.targetAdmission
 	}
 	s.installSQLRoutineScratch(child)
@@ -181,7 +182,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 		s.installSQLRoutineScratch(saved)
 		// Scratch-only activation has no live operation/publication authority.
 		// Restore its immutable frontiers normally without entering a runtime.
-		if s.Op != nil && s.Op.Session != nil && s.TxRef != (ids.TxRef{}) {
+		if !s.snap.maintenancePhase && s.Op != nil && s.Op.Session != nil && s.TxRef != (ids.TxRef{}) {
 			if e := s.Engine(); e != nil && !exec.InParallelOperation(s.executionContext()) {
 				e.Mu.Lock()
 				e.advertiseActivitySnapshotLocked(s.TxRef, s.snap.current)

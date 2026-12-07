@@ -63,15 +63,3 @@ func TestAnalyzeOptionDiagnostics(t *testing.T) {
 		})
 	}
 }
-
-func TestAnalyzePreservesVacuumAnalyzeBoundary(t *testing.T) {
-	o, err := NormalizeVacuum(admissionStatement(t, "VACUUM ANALYZE t(a)").(*parser.Vacuum))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got *sqlstate.Error
-	want := sqlstate.New("0A000", "VACUUM ANALYZE is not supported")
-	if err := CheckVacuumEntry(o, false); !errors.As(err, &got) || *got != *want {
-		t.Fatalf("got %#v want %#v", got, want)
-	}
-}

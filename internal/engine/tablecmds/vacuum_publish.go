@@ -63,22 +63,23 @@ func captureVacuumLocked(s *core.StatementScope, target vacuumHeapTarget) (table
 	return c, true, nil
 }
 
-func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) error {
+// vacuumRelation reports whether this occurrence may proceed to ANALYZE.
+func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (bool, error) {
 	e := s.Engine()
 	started := time.Now()
 	e.Mu.Lock()
 	if err := vacuumDatabasePreflightLocked(s); err != nil {
 		e.Mu.Unlock()
-		return err
+		return false, err
 	}
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		e.Mu.Unlock()
-		return err
+		return false, err
 	}
 	if selected.Ref.Domain() != core.DomainOf(e) || selected.Ref.Epoch != auth.Catalog.Epoch() {
 		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
+		return false, ids.ErrCatalogReplaced
 	}
 	d, exists := auth.Catalog.Relation(selected.Ref.Address)
 	if !exists {
@@ -86,7 +87,7 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 		if selected.Name != "" {
 			vacuumNotice(s, table.VacuumMissingWarning(selected.Name))
 		}
-		return nil
+		return false, nil
 	}
 	// These are work-phase gates, after the actual SUE grant and fresh ACL.
 	work, warning, err := table.VacuumWork(s.Op.Context(), auth.View, auth, auth.Session.SessionToken, d, o.ProcessMain)
@@ -95,17 +96,20 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 		if warning != (table.VacuumWarning{}) {
 			vacuumNotice(s, warning)
 		}
-		return err
+		// Only peer TEMP is a silent rejection; a partition parent or
+		// disabled main processing still admits the ANALYZE phase.
+		return err == nil && warning == (table.VacuumWarning{}) &&
+			!table.VacuumForeignTemp(auth.Catalog, auth.Session.SessionToken, d), err
 	}
 	store := e.Storage.Relations[d.Address()]
 	if store == nil {
 		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
+		return false, ids.ErrCatalogReplaced
 	}
 	cutoff, err := e.Visibility.VacuumCutoffLocked()
 	if err != nil {
 		e.Mu.Unlock()
-		return err
+		return false, err
 	}
 	// Bind current storage/shape only now. Detached work still uses the same
 	// strict epoch, store, shape, root, index, rights and final-publication fences.
@@ -128,11 +132,11 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 	first.Auxiliary = store.Auxiliary
 	if err := first.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
 		e.Mu.Unlock()
-		return err
+		return false, err
 	}
 	if s.Op.Session.SessionToken.ID() > math.MaxInt32 {
 		e.Mu.Unlock()
-		return fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
+		return false, fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
 	}
 	if e.Progress.VacuumByTx == nil {
 		e.Progress.VacuumByTx = make(map[ids.TxRef]core.VacuumProgress)
@@ -161,11 +165,11 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 			e.Mu.Unlock()
 		})
 		if err != nil {
-			return err
+			return false, err
 		}
 		completed, err := vacuumCompletion(s)
 		if err != nil {
-			return err
+			return false, err
 		}
 		e.Mu.Lock()
 		current, allowed, err := captureVacuumLocked(s, target)
@@ -174,17 +178,17 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 			if err == nil {
 				vacuumNotice(s, table.VacuumPermissionWarning(target.relation.Name()))
 			}
-			return err
+			return false, err
 		}
 		if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, false, nil); err != nil {
 			e.Mu.Unlock()
-			return err
+			return false, err
 		}
 		current.KeepDead = o.SkipIndexCleanup
 		if !capture.SameLocked(current, &e.Storage, pass.Catalog != nil) {
 			if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
 				e.Mu.Unlock()
-				return err
+				return false, err
 			}
 			capture = current
 			e.Mu.Unlock()
@@ -193,11 +197,11 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 		// All detached work and every failure boundary precede the first install.
 		if err := s.Op.Context().Err(); err != nil {
 			e.Mu.Unlock()
-			return err
+			return false, err
 		}
 		if err := s.ValidateAccessMethodFactoriesLocked(); err != nil {
 			e.Mu.Unlock()
-			return err
+			return false, err
 		}
 		if previous := e.Storage.RelationMetadata[target.relation.Address()]; previous != nil && previous.Imported != nil {
 			next := *previous
@@ -223,7 +227,7 @@ func vacuumRelation(s *core.StatementScope, selected table.VacuumTarget, o table
 			message := table.VacuumReport(catalog.NewRead(&e.Catalog.Owner, capture.Catalog), capture.Relation, pass.Candidate)
 			s.Op.EmitNotice(session.LevelInfo, sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: message})
 		}
-		return nil
+		return true, nil
 	}
 }
 

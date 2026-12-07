@@ -52,6 +52,20 @@ func (e *Engine) VisibilitySnapshotLocked(ref ids.TxRef, safeBuilder bool) (uint
 	return e.Visibility.SnapshotLocked(ref, safeBuilder)
 }
 
+// enrollQuerySnapshotLocked keeps the inherited maintenance snapshot lexical.
+// Its live lock ticket already protects the versions that the phase can read.
+func (e *Engine) enrollQuerySnapshotLocked(s *StatementScope) error {
+	ref := s.TxRef
+	if !s.snap.maintenancePhase {
+		_, err := e.VisibilitySnapshotLocked(ref, false)
+		return err
+	}
+	if ref.Domain() != DomainOf(e) || ref.Epoch() != e.Catalog.State.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	return nil
+}
+
 func (e *Engine) endStatementVisibility(ref ids.TxRef, stable bool) {
 	if stable {
 		return

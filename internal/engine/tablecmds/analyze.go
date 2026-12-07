@@ -19,6 +19,9 @@ type analyzeTarget struct {
 	named   bool
 	name    string
 	group   int
+
+	// Only ordinary combined maintenance may skip a missing initial reopen.
+	ordinaryVacuum bool
 }
 
 func analyzeWarning(s *core.StatementScope, code, message string) {

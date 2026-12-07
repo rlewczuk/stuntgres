@@ -31,6 +31,7 @@ import (
 type snapshotState struct {
 	current          *sqltype.Snapshot
 	frontier         ids.CommitSeq
+	maintenancePhase bool // Active for expressions, not advertised.
 	exportRootDemand bool
 	exportCapture    *exportedSnapshot
 	target           visibility.Root
