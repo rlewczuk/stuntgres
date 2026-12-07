@@ -218,7 +218,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 			if usage.Type.BaseType().ID() == sqltype.Inet || usage.Type.BaseType().ID() == sqltype.Cidr {
 				continue
 			}
-			bound.Grouping[j], err = sqltype.BindGrouping(usage)
+			bound.Grouping[j], err = bindUniqueGrouping(usage)
 			if err != nil {
 				return nil, err
 			}

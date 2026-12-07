@@ -41,9 +41,22 @@ func ValidateUniqueProviders(view catalog.Read, parent *catalog.Relation, defini
 			}
 			continue
 		}
-		if _, err := sqltype.BindGrouping(usage); err != nil {
+		if _, err := bindUniqueGrouping(usage); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// SQL grouping admits bit strings, but unique indexes retain their prior key boundary.
+func bindUniqueGrouping(usage sqltype.Usage) (sqltype.Grouping, error) {
+	base := usage.Type.BaseType()
+	for base.IsArray() {
+		base = base.Element().BaseType()
+	}
+	switch base.ID() {
+	case sqltype.Bit, sqltype.VarBit:
+		return sqltype.Grouping{}, sqlstate.New("42883", "could not identify an equality operator for type "+usage.Type.DiagnosticName())
+	}
+	return sqltype.BindGrouping(usage)
 }

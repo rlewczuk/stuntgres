@@ -92,6 +92,94 @@ func TestGroupingConcreteTypes(t *testing.T) {
 		t.Fatal(same, err, ah, bh)
 	}
 }
+
+func TestGroupingBitStrings(t *testing.T) {
+	types := testTypes()
+	ctx := context.Background()
+	fixed := Usage{Type: types[Bit], Typmod: 8}
+	varying := Usage{Type: types[VarBit], Typmod: 8}
+	input := func(usage Usage, text string) Value {
+		t.Helper()
+		v, err := usage.Type.Input(ctx, text, usage.Typmod)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	bind := func(usage Usage) Grouping {
+		t.Helper()
+		g, err := BindGrouping(usage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	checkPair := func(g Grouping, a, b Value, wantEqual bool) {
+		t.Helper()
+		equal, err := g.Equal(ctx, a, b)
+		if err != nil || equal != wantEqual {
+			t.Fatalf("grouping equality = %v, %v; want %v", equal, err, wantEqual)
+		}
+		ah, err := g.Hash(ctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bh, err := g.Hash(ctx, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// In addition to equal-key agreement, these specific unequal pairs
+		// witness that digits, actual width and NULL framing affect hashing.
+		if (ah == bh) != wantEqual {
+			t.Fatalf("grouping hashes = %d and %d; want equality %v", ah, bh, wantEqual)
+		}
+	}
+	fg, vg := bind(fixed), bind(varying)
+	f, v := input(fixed, "00000001"), input(varying, "01")
+	checkPair(fg, f, input(fixed, strings.Clone("00000001")), true)
+	checkPair(fg, f, input(fixed, "00000000"), false)
+	checkPair(vg, v, input(varying, strings.Clone("01")), true)
+	checkPair(vg, v, input(varying, "00"), false)
+	// Both values would pack to the same padded byte.
+	checkPair(vg, input(varying, "1"), input(varying, "10"), false)
+	null := Null(varying.Type)
+	checkPair(vg, null, Null(varying.Type), true)
+	checkPair(vg, input(varying, ""), null, false)
+
+	foreign := Usage{Type: testTypes()[VarBit], Typmod: 8}
+	for _, tc := range []struct {
+		name string
+		a, b Value
+	}{
+		{"foreign datum", v, input(foreign, "01")},
+		{"foreign NULL", null, Null(foreign.Type)},
+		{"wrong family", input(varying, "00000001"), f},
+	} {
+		if key, err := vg.Hash(ctx, tc.b); err == nil || key != 0 {
+			t.Fatalf("%s hash = %d, %v; want rejection", tc.name, key, err)
+		}
+		if equal, err := vg.Equal(ctx, tc.a, tc.b); err == nil || equal {
+			t.Fatalf("%s equality = %v, %v; want rejection", tc.name, equal, err)
+		}
+	}
+
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if key, err := vg.Hash(canceled, v); !errors.Is(err, context.Canceled) || key != 0 {
+		t.Fatalf("pre-canceled hash = %d, %v; want cancellation without a key", key, err)
+	}
+	if equal, err := vg.Equal(canceled, v, v); !errors.Is(err, context.Canceled) || equal {
+		t.Fatalf("pre-canceled equality = %v, %v; want cancellation", equal, err)
+	}
+	unbounded := varying.Type.Usage()
+	long := input(unbounded, strings.Repeat("10", 1024))
+	// Entry and digit zero succeed; the checkpoint at digit 1024 cancels.
+	midHash := &groupingCancelContext{Context: ctx, at: 3}
+	if key, err := bind(unbounded).Hash(midHash, long); !errors.Is(err, context.Canceled) || key != 0 {
+		t.Fatalf("mid-scan hash = %d, %v; want cancellation without a key", key, err)
+	}
+}
+
 func TestGroupingOwnershipAndCancellation(t *testing.T) {
 	types := testTypes()
 	ctx, cancel := context.WithCancel(context.Background())

@@ -26,8 +26,7 @@ func bitwiseAggregateMetadataCases(t *testing.T, p *fixture.Pair, b fixture.Back
 				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("CREATE TABLE "+table+"(v "+input+" NOT NULL)", 0))
 				q := "SELECT bit_and(v),bit_or(v),bit_xor(v) FROM "+table
 				bitwiseAggregateRoutes(t, p, b, bitwiseAggregateTriple(b.PG, q, tc.typ, []any{nil,nil,nil}))
-				// Grouping BIT itself is an independent excluded provider. Use an
-				// integer constant key to exercise empty keyed schema instead.
+				// Exercise the empty keyed schema with a constant integer key.
 				empty := bitwiseAggregateTriple(b.PG, q+" GROUP BY (1+1)", tc.typ, []any{nil,nil,nil})
 				empty.Rows = nil
 				bitwiseAggregateRoutes(t, p, b, empty)

@@ -2,6 +2,7 @@ package indexcmds_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -106,6 +108,51 @@ func TestUniqueIndexProviderDerivedAdmission(t *testing.T) {
 	definition.Keys[0].Class, _ = sqltype.LookupIndexClass("bpchar_ops")
 	if err := index.ValidateUniqueProviders(operatorFamilyTestRead(), parent, definition, nil); err == nil {
 		t.Fatal("derived key accepted an inconsistent cross-input class")
+	}
+}
+
+func TestUniqueIndexProviderBitArrayAdmission(t *testing.T) {
+	view := operatorFamilyTestRead()
+	class, ok := sqltype.LookupIndexClass("array_ops")
+	if !ok {
+		t.Fatal("missing array_ops index class")
+	}
+	definition := &catalog.IndexDefinition{Method: catalog.BtreeMethod, MethodOID: 403, Keys: []catalog.IndexKey{{Attribute: 1, Class: class}}, Unique: true, Ready: true, Valid: true, Live: true}
+
+	for _, tc := range []struct {
+		name        string
+		id          sqltype.ID
+		typmod      int32
+		wantMessage string
+	}{
+		{"bit(8)[]", 1561, 8, "could not identify an equality operator for type bit[]"},
+		{"varbit[]", 1563, -1, "could not identify an equality operator for type bit varying[]"},
+		{"text[]", sqltype.TextArray, -1, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			typ, ok := view.LookupType(tc.id)
+			if !ok {
+				t.Fatalf("missing catalog descriptor for type OID %d", tc.id)
+			}
+			usage := typ.Usage()
+			usage.Typmod = tc.typmod
+			parent := &catalog.Relation{Attributes: []int32{1}, Columns: []catalog.Column{{Usage: usage}}}
+			err := index.ValidateUniqueProviders(view, parent, definition, nil)
+			if tc.wantMessage == "" {
+				if err != nil {
+					t.Fatalf("expected supported unique array key, got %v", err)
+				}
+				return
+			}
+			var diagnostic *sqlstate.Error
+			if !errors.As(err, &diagnostic) {
+				t.Fatalf("got %v, want SQLSTATE 42883: %s", err, tc.wantMessage)
+			}
+			if diagnostic.SQLState() != "42883" || diagnostic.Message != tc.wantMessage || diagnostic.Position != "" {
+				t.Fatalf("got SQLSTATE %s, message %q, position %q; want SQLSTATE 42883, message %q, no position",
+					diagnostic.SQLState(), diagnostic.Message, diagnostic.Position, tc.wantMessage)
+			}
+		})
 	}
 }
 

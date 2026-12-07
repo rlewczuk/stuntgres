@@ -77,6 +77,8 @@ func BindGrouping(usage Usage) (Grouping, error) {
 		Oid,
 		BPChar,
 		VarChar,
+		Bit,
+		VarBit,
 		Float4,
 		Float8,
 		Date,
@@ -393,6 +395,11 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 		var buffer [10]byte
 		for _, b := range strconv.AppendUint(buffer[:0], uint64(v.oid), 10) {
 			byteHash(b)
+		}
+	case Bit, VarBit:
+		integerHash(uint64(len(v.text)))
+		if err := textHash(v.text); err != nil {
+			return 0, err
 		}
 	case Text, VarChar, BPChar, Name, Bytea, Char:
 		s := v.text

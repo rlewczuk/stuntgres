@@ -251,9 +251,6 @@ func TestBitStringOperatorsComparisons(t *testing.T) {
 		if _, err := BindOrdering(d.Usage()); err == nil {
 			t.Fatal("bit ordering widened")
 		}
-		if _, err := BindGrouping(d.Usage()); err == nil {
-			t.Fatal("bit grouping widened")
-		}
 	}
 	coercion, err := PlanCoercion(types[Bit].Usage(), types[VarBit].Usage(), Implicit)
 	if err != nil {

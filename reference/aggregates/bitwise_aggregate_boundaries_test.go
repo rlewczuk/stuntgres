@@ -50,7 +50,8 @@ func bitwiseAggregateBoundaries(t *testing.T,p *fixture.Pair,b fixture.Backend) 
 				want := map[string]string{"bit_and":"00000","bit_or":"11111","bit_xor":"01010"}[name]
 				bitwiseAggregateRoutes(t,p,b,fixture.Select(q,[]string{name},[]string{"BIT"},[][]any{{want}}))
 			} else {
-				d := fixture.ControlsReferenceDiagnostic("42883","could not identify an equality operator for type bit")
+				// Aggregate DISTINCT still requires sorting after equality binding.
+				d := fixture.ControlsReferenceDiagnostic("0A000","aggregate DISTINCT is unsupported for type bit")
 				position := strings.Index(q,"DISTINCT ")+len("DISTINCT ")+1
 				if modifier.keyType!="" {
 					d = fixture.ControlsReferenceDiagnostic("0A000","aggregate ordering is unsupported for type "+modifier.keyType)
