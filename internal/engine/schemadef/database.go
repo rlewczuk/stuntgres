@@ -185,9 +185,7 @@ func CreateDatabaseOwner(roles authorization.Read, current authorization.Princip
 // answers whether a database name is registered; it is called under Engine.mu.
 func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func(string) bool) error {
 	switch options.Template {
-	case "template1":
-	case "template0":
-		return sqlstate.New("0A000", "CREATE DATABASE with TEMPLATE template0 is not supported")
+	case "template1", "template0":
 	default:
 		if !exists(options.Template) {
 			return sqlstate.New("3D000", fmt.Sprintf(`template database "%s" does not exist`, options.Template))
@@ -195,6 +193,9 @@ func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func
 		// Registered sources are copied by the runtime after authorization.
 	}
 	if options.Encoding != 6 {
+		if options.Template == "template0" {
+			return sqlstate.New("0A000", "CREATE DATABASE with ENCODING other than UTF8 is not supported")
+		}
 		return &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",
@@ -214,7 +215,7 @@ func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func
 	if options.Capability != "" {
 		return sqlstate.New("0A000", "CREATE DATABASE with "+options.Capability+" is not supported")
 	}
-	if exists(name) {
+	if name == "template0" || exists(name) {
 		return sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
 	}
 	return nil

@@ -113,7 +113,7 @@ type Engine struct {
 }
 
 // EngineFactory builds a fresh composed engine, as NewWithSettings does: the
-// private template1 seed and the Restore stage.
+// private template seeds and Restore stages.
 type EngineFactory func(definitions []settings.Definition, database string, trackCommitTimestamp bool) (*Engine, error)
 type Result struct {
 	CommandTag string

@@ -48,7 +48,10 @@ func ExecuteCreateDatabase(scope *core.StatementScope, statement *parser.CreateD
 	}
 	e.Mu.Lock()
 	owner, executor, err := databaseCreateOwnerLocked(scope, options.Owner)
-	source := e.Cluster.Targets[options.Template]
+	var source *core.Engine
+	if options.Template != "template0" {
+		source = e.Cluster.Targets[options.Template]
+	}
 	var sourceDatabase *catalog.Database
 	var sourceEpoch ids.CatalogEpoch
 	if err == nil && source != nil {
@@ -113,8 +116,12 @@ func createDatabaseTarget(
 	e := scope.Engine()
 	owner, source := admitted.owner, admitted.source
 	if source == nil {
-		e.Cluster.TemplateSeed.Once.Do(func() {
-			candidate, err := e.Factory(nil, "template1", e.Visibility.TracksCommitTimestamps())
+		seed := &e.Cluster.TemplateSeed
+		if options.Template == "template0" {
+			seed = &e.Cluster.TemplateZeroSeed
+		}
+		seed.Once.Do(func() {
+			candidate, err := e.Factory(nil, options.Template, e.Visibility.TracksCommitTimestamps())
 			if err == nil {
 				err = candidate.InstallForeignDefinitions(e.Foreign.Definitions())
 			}
@@ -129,21 +136,20 @@ func createDatabaseTarget(
 				candidate.IdentFile = e.IdentFile
 				candidate.HBARules = e.HBARules
 			}
-			e.Cluster.TemplateSeed.Engine, e.Cluster.TemplateSeed.Err = candidate, err
+			seed.Engine, seed.Err = candidate, err
 		})
-		if e.Cluster.TemplateSeed.Err != nil {
-			return core.Result{}, e.Cluster.TemplateSeed.Err
+		if seed.Err != nil {
+			return core.Result{}, seed.Err
 		}
-		source = e.Cluster.TemplateSeed.Engine
+		source = seed.Engine
 	}
-	seed := source
 	e.Mu.Lock()
-	target := newDatabaseRuntime(e, seed, name, owner, options)
+	target := newDatabaseRuntime(e, source, name, owner, options)
 	e.Mu.Unlock()
 	if err := e.Locks.AdmitDomain(target.Catalog.Domain); err != nil {
 		return core.Result{}, err
 	}
-	if _, err := target.ReplaceDatabaseTemplate(ctx, seed, seed.CatalogRead()); err != nil {
+	if _, err := target.ReplaceDatabaseTemplate(ctx, source, source.CatalogRead()); err != nil {
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
@@ -159,7 +165,7 @@ func createDatabaseTarget(
 		if err := databaseTemplateCurrentLocked(scope, source, admitted.database, admitted.epoch); err != nil {
 			return core.Result{}, err
 		}
-	} else if e.Cluster.Targets[options.Template] != nil {
+	} else if options.Template != "template0" && e.Cluster.Targets[options.Template] != nil {
 		return core.Result{}, catalog.Conflict{}
 	}
 	auth, err := e.AuthorizationLocked(scope.Op)

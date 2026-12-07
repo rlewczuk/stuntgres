@@ -52,9 +52,8 @@ type statsResetTimes struct {
 	WALResetAt          time.Time
 }
 
-// templateSeed retains the private template1 engine copied by CREATE DATABASE
-// without a named template. rolecmds initializes it once without DatabaseCluster.Mu;
-// the cluster owns its shared lifetime.
+// templateSeed retains a private cluster-lifetime bootstrap copy source, never
+// a registered target. rolecmds initializes it once without DatabaseCluster.Mu.
 type templateSeed struct {
 	Once   sync.Once
 	Engine *Engine
@@ -92,10 +91,11 @@ type DatabaseCluster struct {
 	StatementStatistics *statistics.Statements
 	// Sparse logical read-cache state; lazily initialized under Mu. Its mutex
 	// is a leaf and it never retains engines, catalog roots or source owners.
-	buffercache    *logicalBufferCache
-	TemplateSeed   templateSeed
-	Admission      clusterAdmission
-	templateCopies map[*Engine]*databaseTemplateReaders
+	buffercache      *logicalBufferCache
+	TemplateSeed     templateSeed
+	TemplateZeroSeed templateSeed
+	Admission        clusterAdmission
+	templateCopies   map[*Engine]*databaseTemplateReaders
 	// Immutable queue head root; all runtimes use this cluster's mu.
 	notificationHead *session.NotificationQueuePosition
 	progress         clusterProgressViews

@@ -260,4 +260,21 @@ func TestDatabaseTemplateDefaultSource(t *testing.T) {
 			t.Fatal("source ignored registered template1")
 		}
 	}
+	const zeroName = "template0_clone"
+	stmt := &parser.CreateDatabaseStmt{Name: zeroName, Options: []parser.DatabaseOption{{Name: "template", Value: "template0"}}}
+	if _, err := e.Execute(op, stmt, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	target := e.Cluster.Targets[zeroName]
+	if target == nil || e.Cluster.Targets["template0"] != nil {
+		t.Fatal("only the template0 clone should be registered")
+	}
+	view := target.CatalogRead()
+	if _, ok := view.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "plpgsql"}); !ok {
+		t.Fatal("template0 clone lost bootstrap plpgsql")
+	}
+	public := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
+	if _, ok := view.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: public, Name: "t"}); ok {
+		t.Fatal("template0 clone copied the registered template1 relation")
+	}
 }
