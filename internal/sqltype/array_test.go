@@ -20,7 +20,7 @@ func TestArrayBuiltinAuthority(t *testing.T) {
 		{1000, Bool, "_bool", "BOOLEAN[]"}, {1001, Bytea, "_bytea", "BYTEA[]"}, {1003, Name, "_name", "NAME[]"},
 		{1002, Char, "_char", `"char"[]`},
 		{1005, Int2, "_int2", "SMALLINT[]"}, {1007, Int4, "_int4", "INTEGER[]"}, {1009, Text, "_text", "TEXT[]"},
-		{1011, Xid, "_xid", "XID[]"},
+		{1011, Xid, "_xid", "XID[]"}, {271, Xid8, "_xid8", "XID8[]"},
 		{1014, BPChar, "_bpchar", "BPCHAR[]"}, {1015, VarChar, "_varchar", "VARCHAR[]"}, {1016, Int8, "_int8", "BIGINT[]"},
 		{1021, Float4, "_float4", "REAL[]"}, {1022, Float8, "_float8", "DOUBLE PRECISION[]"}, {1028, Oid, "_oid", "OID[]"},
 		{791, Money, "_money", "MONEY[]"},
@@ -30,26 +30,38 @@ func TestArrayBuiltinAuthority(t *testing.T) {
 		{2210, Regclass, "_regclass", "REGCLASS[]"}, {2951, UUID, "_uuid", "UUID[]"},
 	} {
 		d := types[tc.id]
-		if d == nil || !d.IsArray() || d.IsDomain() || d.Element() != types[tc.element] || d.ID() != tc.id || d.Name() != tc.name || d.SQLName() != tc.declaration || d.DatabaseName() != strings.ToUpper(tc.name) || types[tc.element].AssociatedArray() != tc.id {
+		if !d.Concrete() || !d.IsArray() || d.IsDomain() || d.Element() != types[tc.element] || d.ID() != tc.id || d.Name() != tc.name || d.SQLName() != tc.declaration || d.DatabaseName() != strings.ToUpper(tc.name) || types[tc.element].AssociatedArray() != tc.id {
 			t.Fatal("builtin array authority", tc, d)
 		}
 		if d == fresh[tc.id] || d.Element() == fresh[tc.element] || fresh[tc.id].Element() != fresh[tc.element] {
 			t.Fatal("shared or foreign builtin generation", tc)
 		}
 	}
+	constructed, err := Array(90000, "_constructed_xid8", types[Xid8])
+	if err != nil || !constructed.Concrete() || constructed.Element() != types[Xid8] {
+		t.Fatal("direct XID8 array construction", constructed, err)
+	}
+	xid8Array := types[271]
+	empty, err := ArrayValue(xid8Array, nil, nil)
+	if err != nil || empty.Type() != xid8Array || empty.IsNull() || empty.ArrayLen() != 0 || len(empty.ArrayDimensions()) != 0 {
+		t.Fatal("empty XID8 array value", empty, err)
+	}
+	decoded, err := xid8Array.Input(t.Context(), "{}", -1)
+	if err != nil || !SameDatum(decoded, empty) {
+		t.Fatal("empty XID8 array input", decoded, err)
+	}
 	// Catalog identity is not executable array authority.
-	for _, id := range []ID{Unknown, Void, PgNodeTree, Cid, Xid8} {
+	for _, id := range []ID{Unknown, Void, PgNodeTree, Cid} {
 		if _, err := Array(90000, "_boundary", types[id]); err == nil {
 			t.Fatal("unsupported scalar admitted to stored array", id)
 		}
 	}
-	for _, id := range []ID{1012, 271} {
-		if _, err := ArrayValue(types[id], nil, nil); err == nil {
-			t.Fatal("lookup-only array admitted an empty value", id)
-		}
-		if _, err := types[id].Input(context.Background(), "{}", -1); err == nil {
-			t.Fatal("lookup-only array admitted textual input", id)
-		}
+	cidArray := types[1012]
+	if _, err := ArrayValue(cidArray, nil, nil); err == nil {
+		t.Fatal("lookup-only CID array admitted an empty value")
+	}
+	if _, err := cidArray.Input(t.Context(), "{}", -1); err == nil {
+		t.Fatal("lookup-only CID array admitted textual input")
 	}
 }
 

@@ -60,9 +60,7 @@ func TestPgrowlocksXIDArray(t *testing.T) {
 	if _, err := OwnedArrayValue(array, []ArrayDimension{{Lower: 1, Length: 1}}, []Value{alien}); err == nil {
 		t.Fatal("foreign element generation admitted")
 	}
-	for _, id := range []ID{1012, 271} {
-		if types[id].Concrete() {
-			t.Fatal("adjacent transaction companion enabled", id)
-		}
+	if types[1012].Concrete() {
+		t.Fatal("adjacent CID companion enabled")
 	}
 }

@@ -182,7 +182,8 @@ func ResolveTypeName(
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 		if base.ID() == sqltype.Macaddr && (in.DomainBase || d.IsDomain() || !d.IsBuiltin()) ||
-			base.ID() == sqltype.Macaddr8 || sqltype.IsTransactionIdentifier(base.ID()) {
+			base.ID() == sqltype.Macaddr8 ||
+			sqltype.IsTransactionIdentifier(base.ID()) && d.ID() != sqltype.Xid8 {
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 		array, ok := catalog.DefinitionArrayAt(in.Catalog, in.Definition, d)

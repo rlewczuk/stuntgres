@@ -57,6 +57,24 @@ func TestArrayIOPhysicalVolatility(t *testing.T) {
 			}
 		})
 	}
+	t.Run("xid8", func(t *testing.T) {
+		array, text := types[271], types[Text]
+		if !array.OutputSessionDependent() {
+			t.Fatal("XID8 array output lost STABLE classification")
+		}
+		for _, route := range [][2]*Descriptor{{array, text}, {text, array}} {
+			plan, err := PlanCoercion(route[0].Usage(), route[1].Usage(), Explicit)
+			if err != nil || plan.method != viaIO || !plan.SessionDependent() {
+				t.Fatal("XID8 array IO plan lost STABLE classification", route[0].Name(), route[1].Name(), err)
+			}
+		}
+		for _, mode := range []CoercionContext{Explicit, Assignment} {
+			plan, err := PlanCoercion(array.Usage(), array.Usage(), mode)
+			if err != nil || plan.SessionDependent() {
+				t.Fatal("XID8 array identity coercion incorrectly classified as IO", mode, err)
+			}
+		}
+	})
 }
 
 func TestArrayVolatilityPreservesScalarClassification(t *testing.T) {

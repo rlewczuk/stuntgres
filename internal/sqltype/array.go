@@ -88,7 +88,7 @@ func Array(id ID, name string, element *Descriptor) (*Descriptor, error) {
 		element.BaseType().ID() == Macaddr8 ||
 		IsOperatorAlias(element.BaseType().ID()) ||
 		IsNetwork(element.BaseType().ID()) ||
-		IsTransactionIdentifier(element.BaseType().ID()) && element.ID() != Xid ||
+		IsTransactionIdentifier(element.BaseType().ID()) && element.ID() != Xid && element.ID() != Xid8 ||
 		!element.IsDomain() &&
 			!element.IsEnum() &&
 			!element.IsComposite() &&

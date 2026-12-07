@@ -59,7 +59,7 @@ func TestReferenceXIDFeatureSmoke(t *testing.T) {
 			xidReferenceAnalysisError(t, p, b, fixture.ImplicitError(q, fixture.Diagnostic{Code: "42846", Message: "cannot cast type " + src + " to " + dst, Position: "9"}))
 		}
 		if !b.PG {
-			for _, typ := range []string{"xid", "cid", "xid8"} {
+			for _, typ := range []string{"xid", "cid"} {
 				for _, q := range []string{"CREATE TABLE xid_array_boundary(v " + typ + "[])", "SELECT NULL::" + typ + "[]", "SELECT '{}'::" + typ + "[]"} {
 					s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "unsupported column type", Position: strconv.Itoa(strings.LastIndex(q, typ) + 1)})
 					fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
