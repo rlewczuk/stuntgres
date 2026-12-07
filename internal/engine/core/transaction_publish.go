@@ -163,6 +163,9 @@ func (e *Engine) publishTransaction(
 		input: input, output: output, sourceCatalog: sourceCatalog, ginRevision: ginRevision,
 		ginInsert: ginInsert,
 	}
+	if phase != nil && !phase.Preparing && hasPreparedEnumTransport(c) {
+		defer r.releasePreparedEnumTempLocks()
+	}
 	for {
 		r.publishAttempt = publishAttempt{}
 		if err := r.beginAttempt(); err != nil {

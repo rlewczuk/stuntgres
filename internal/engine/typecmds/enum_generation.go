@@ -13,6 +13,66 @@ import (
 	"stuntgres/internal/engine/typedef"
 )
 
+// Existing private replacements, not the superseded committed stores, are
+// inputs to enum reownership. Only adoption writes to the pending journal.
+func captureEnumGenerationsLocked(scope *core.StatementScope, stage *core.CatalogStage) error {
+	if pending := scope.PendingCatalog(); pending != nil && len(pending.Storage) != 0 {
+		stage.RowShapes = make(map[ids.ObjectAddress]storage.RowShape, len(pending.Storage))
+		for a, shape := range pending.Storage {
+			stage.RowShapes[a] = storage.RowShape{
+				Original:            shape.Original,
+				Replacement:         shape.Replacement,
+				Generation:          shape.Generation,
+				ObservedEnds:        shape.Ends,
+				ObservedVisibility:  shape.ObservedVisibility,
+				ObservedAuxiliary:   shape.ObservedAuxiliary,
+				PreservesVisibility: shape.PreservesVisibility,
+				ObservedLength:      len(shape.Root),
+				Rewritten:           shape.Rewritten,
+			}
+		}
+	}
+	return scope.Engine().ReownStagedTypeGenerationsLocked(stage)
+}
+
+// Only pure generation writes may be detached. Existing independent writes
+// retain their original ownership; later ones invalidate the recorded pointer.
+func noteTemporaryEnumGenerations(journal *typedef.EnumJournal, changes *session.Journal, stage *core.CatalogStage) {
+	temporary := func(descriptor catalog.Descriptor) bool {
+		ns, ok := stage.Base.Namespace(descriptor.Namespace())
+		return ok && ns.Temporary != (ids.SessionToken{})
+	}
+	record := func(address ids.ObjectAddress, projection typedef.TemporaryEnumProjection) {
+		if journal.Temporary == nil {
+			journal.Temporary = make(map[ids.ObjectAddress]typedef.TemporaryEnumProjection)
+		}
+		journal.Temporary[address] = projection
+	}
+	for address, descriptor := range stage.Descriptors() {
+		if !temporary(descriptor) {
+			continue
+		}
+		projection := journal.Temporary[address]
+		if prior := changes.Descriptors[address]; prior != projection.Descriptor {
+			continue
+		}
+		projection.Descriptor = descriptor
+		record(address, projection)
+	}
+	priorIndexes := index.JournalIndexesOrZero(changes)
+	for address, candidate := range stage.IndexesOrZero().Candidates {
+		if !temporary(candidate.Index) {
+			continue
+		}
+		projection := journal.Temporary[address]
+		if priorIndexes.UniqueRoots[address] != projection.IndexRoot {
+			continue
+		}
+		projection.IndexRoot = candidate.Root
+		record(address, projection)
+	}
+}
+
 func adoptEnumGenerationsLocked(scope *core.StatementScope, changes *session.Journal, stage *core.CatalogStage) error {
 	e := scope.Engine()
 	next := e.StageRead(stage).State()

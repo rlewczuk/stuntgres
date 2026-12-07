@@ -170,13 +170,17 @@ type stageSlots struct {
 	Materialized *view.MaterializedStage
 }
 
-// stageAuthorization is the session and the revisions of the authorization
-// view the stage began under; a catalog authority serves the stage only if it
-// carries the same three.
+// stageAuthorization captures admission. Finish authority must belong to this
+// exact entry; live stage validation also permits settings-only role drift.
 type stageAuthorization struct {
 	Session      *session.Session
 	Revision     uint64
 	RoleRevision uint64
+	RoleRecord   *access.RoleRecord
+}
+
+func (a stageAuthorization) rolesCurrent(roles *access.RoleRecord) bool {
+	return roles.Revision == a.RoleRevision || roles.SameSettingsLineage(a.RoleRecord)
 }
 
 // dictionaryInitialization is the detached dictionary compilation a stage owns
@@ -253,6 +257,7 @@ func (e *Engine) BeginCatalogStage(base catalog.Read) *CatalogStage {
 // already captured by authorizationLocked; building a stage needs no live read.
 func (s *CatalogStage) AuthorizeLocked(auth AuthorizationView, session *session.Session) {
 	s.Authorization.Session, s.Authorization.Revision, s.Authorization.RoleRevision = session, auth.Revision, auth.RoleRecord.Revision
+	s.Authorization.RoleRecord = auth.RoleRecord
 	s.sepgsqlAuth = auth.View
 	s.statement = auth.Statement
 	s.Drop.Roles = auth.Roles

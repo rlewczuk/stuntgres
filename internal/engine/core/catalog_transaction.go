@@ -53,6 +53,10 @@ func (e *Engine) preparePrivateCatalog(ctx context.Context, c *session.Journal, 
 	if err != nil {
 		return nil, err
 	}
+	return e.validatePrivateCatalog(ctx, c, view)
+}
+
+func (e *Engine) validatePrivateCatalog(ctx context.Context, c *session.Journal, view catalog.Read) (*catalog.State, error) {
 	descriptors := maps.All(c.Descriptors)
 	if c.DomainChanged {
 		descriptors = view.Descriptors()

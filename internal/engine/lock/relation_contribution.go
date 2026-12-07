@@ -29,6 +29,9 @@ func relationModeSlot(mode Mode) int {
 	if mode == AccessExclusive {
 		return 3
 	}
+	if mode == ShareUpdateExclusive {
+		return 4
+	}
 	return 0
 }
 
@@ -45,6 +48,9 @@ func (h Hold) scopedModes() Mode {
 	}
 	if h.scoped[3] != 0 {
 		mode |= AccessExclusive
+	}
+	if h.scoped[4] != 0 {
+		mode |= ShareUpdateExclusive
 	}
 	return mode
 }
@@ -66,7 +72,7 @@ func (m *Manager) StartAcquireRelation(
 		resource.key != nil ||
 		resource.Name != (ids.NameKey{}) ||
 		resource.completion != nil ||
-		mode != AccessShare && mode != Share && mode != RowExclusive && mode != AccessExclusive {
+		mode != AccessShare && mode != Share && mode != RowExclusive && mode != AccessExclusive && mode != ShareUpdateExclusive {
 		return nil, errors.New("stuntgres: invalid scoped relation request")
 	}
 	return m.startAcquire(ctx, t, resource, mode, policy, contribution)

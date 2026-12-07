@@ -441,7 +441,7 @@ func (e *Engine) validateCatalogPublishLocked(
 			s.Authorization.Session.Mu.Lock()
 		}
 		auth := s.Authorization.Session.Authorization
-		valid := auth != nil && auth.Revision == s.Authorization.Revision && e.RoleStore.Published.Revision == s.Authorization.RoleRevision
+		valid := auth != nil && auth.Revision == s.Authorization.Revision && s.Authorization.rolesCurrent(e.RoleStore.Published)
 		if op == nil || s.Authorization.Session != op.Session {
 			s.Authorization.Session.Mu.Unlock()
 		}

@@ -137,9 +137,8 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 			return err
 		}
 		c := current.Clone()
-		next := e.RoleStore.Published.Advance()
-		next.Settings = settings
-		next.Revision = e.RoleStore.Published.Revision + (c.Roles.Revision - c.RolesBase.Revision)
+		revision := e.RoleStore.Published.Revision + (c.Roles.Revision - c.RolesBase.Revision)
+		next := materializeGraphUnchangedRoles(e.RoleStore.Published, c.RolesBase, c.Roles, settings, revision)
 		c.Roles, c.RolesBase = next, e.RoleStore.Published
 		installOperationCatalog(op, c)
 		return nil
@@ -242,8 +241,19 @@ func (e *Engine) journalRolePublishLocked(c *session.Journal, materialize bool) 
 	if current == base && next.Revision == revision {
 		return next, nil
 	}
-	published := current.Advance()
-	published.Settings = settings
-	published.Revision = revision
-	return published, nil
+	return materializeGraphUnchangedRoles(current, base, next, settings, revision), nil
+}
+
+// Preserve the installed authority for a settings-only owner delta. An ACL or
+// mixed delta must break settings lineage even after its settings are rebased.
+func materializeGraphUnchangedRoles(current, base, next *access.RoleRecord, settings *access.RoleSettings, revision uint64) *access.RoleRecord {
+	var merged *access.RoleRecord
+	if next.SameSettingsLineage(base) {
+		merged = current.WithSettings(settings)
+	} else {
+		merged = current.Advance()
+		merged.Settings = settings
+	}
+	merged.Revision = revision
+	return merged
 }

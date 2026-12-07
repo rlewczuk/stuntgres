@@ -116,6 +116,17 @@ func (c *Journal) RecordDescriptor(base *catalog.State, a ids.ObjectAddress, d c
 	c.InvalidatePrivateRead()
 }
 
+// OmitDetachedDescriptor removes a derived write and its observations from a
+// detached journal copy. The old edit chain can no longer certify that copy.
+func (c *Journal) OmitDetachedDescriptor(a ids.ObjectAddress) {
+	delete(c.Names, catalog.DescriptorNameKey(c.Originals[a]))
+	delete(c.Descriptors, a)
+	delete(c.Originals, a)
+	delete(c.Storage, a)
+	c.descriptorEdits, c.descriptorEditKeys = nil, 0
+	c.InvalidatePrivateRead()
+}
+
 // RecordDefaultACL records record (nil for a removal) as the private default
 // ACL of key, first remembering base's record.
 func (c *Journal) RecordDefaultACL(base *catalog.State, key catalog.DefaultACLKey, record *catalog.DefaultACLRecord) {

@@ -17,6 +17,7 @@ func (v AuthorizationView) CatalogAuthorityLocked(ref ids.ObjectRef, descriptor 
 		Session:             v.Session,
 		Authorization:       v.Revision,
 		Roles:               roles.Revision,
+		SessionRoles:        roles,
 		PublishedRoles:      v.publishedRoleAuthority,
 		Ref:                 ref,
 		Descriptor:          descriptor,

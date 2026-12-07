@@ -23,6 +23,15 @@ Table maintenance ownership is separate from source-type ownership. Complete
 candidate rows/index roots and generation/provenance observations transfer into
 the ordinary journal together; destructive rewrites and preserving codec transport
 retain distinct physical incarnation/maintenance fences.
+Type generation transport that changes relation descriptors uses the same
+transaction ticket for the type and its actual consumers. It takes the type
+grant first and then consumer relation grants in OID order, outside Engine.Mu.
+Consumer grants reserve derived catalog writes, not SQL access to the relation.
+After a wait, transport rebuilds against current consumers and type authority,
+without replaying the type edit or weakening exact journal predecessors.
+Prepare detaches the durable edit, not its derived TEMP projections or their
+reservations. Its completion takes invocation-scoped grants on the prepared
+ticket and rebuilds live TEMP projections after any wait.
 
 Dump checks and native replay helpers share real typed binder/codec owners.
 Replay requires authenticated isolated-import authority and exact current provider

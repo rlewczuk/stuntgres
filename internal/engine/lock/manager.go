@@ -192,7 +192,7 @@ type Hold struct {
 	Mode              Mode
 	Shared, Exclusive uint64
 	ordinary          Mode
-	scoped            [4]uint64
+	scoped            [5]uint64
 }
 
 type relationEntry struct {

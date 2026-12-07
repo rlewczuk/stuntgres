@@ -95,7 +95,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 		stage.Authorization.Session != nil &&
 		(stage.Authorization.Session != scope.Op.Session ||
 			scope.Op.Session.Authorization.Revision != stage.Authorization.Revision ||
-			e.OperationRolesLocked(scope.Op).Revision != stage.Authorization.RoleRevision) {
+			!stage.Authorization.rolesCurrent(e.OperationRolesLocked(scope.Op))) {
 		err = fmt.Errorf("stuntgres: authorization changed before publication")
 	}
 	if err == nil {

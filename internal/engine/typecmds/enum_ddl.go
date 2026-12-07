@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -77,8 +76,8 @@ func ExecuteCreateRange(scope *core.StatementScope, create *parser.CreateRange, 
 	return core.Result{Created: created}, nil
 }
 
-// ExecuteAlterEnum runs ALTER TYPE on an enum: the type is resolved and
-// locked first, then the label edit is staged under Engine.Mu.
+// ExecuteAlterEnum locks the enum and the relations whose descriptors or
+// physical generations must be reowned before staging the combined journal.
 func ExecuteAlterEnum(scope *core.StatementScope, alter *parser.AlterEnum, count int) (core.Result, error) {
 	e := scope.Engine()
 	if count != 0 {
@@ -109,63 +108,116 @@ func ExecuteAlterEnum(scope *core.StatementScope, alter *parser.AlterEnum, count
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	auth, changes, stage, err := beginTypeStageLocked(scope)
+	auth, old, err := authorizeEnumAlterLocked(scope, alter.Name, locked)
 	if err != nil {
 		return core.Result{}, err
 	}
-	defer e.DiscardCatalogStage(stage)
-	host := NewTypeHost(e, op, stage)
-	old, ref, err := typedef.ResolveAlterEnumLocked(host, auth, alter.Name)
-	if err != nil {
-		return core.Result{}, err
-	}
-	if ref != locked {
-		return core.Result{}, ids.ErrCatalogReplaced
-	}
-	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ref, e.Catalog.State.Get(ref.Address))
-	edit, err := typedef.StageAlterEnumLabelLocked(host, old, alter)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	defer func() { e.DiscardCatalogStage(stage) }()
+	edit, err := typedef.StageAlterEnumLabelLocked(NewTypeHost(e, op, stage), old, alter)
 	if err != nil {
 		return core.Result{}, err
 	}
 	if edit.Skipped {
+		scope.CatalogAuthority = auth.CatalogAuthorityLocked(locked, e.Catalog.State.Get(locked.Address))
 		// AlterEnum returns the real type address even when AddEnumLabel
 		// only emits its IF NOT EXISTS notice.
-		scope.RecordDDLCommand("ALTER TYPE", ref.Address)
+		scope.RecordDDLCommand("ALTER TYPE", locked.Address)
 		return core.Result{}, nil
 	}
-	if edit.Added && (!typedef.EnumJournalOf(changes.Enum).CreatedTypes()[ref.Address] || len(scope.Owner.Savepoints) != 0) {
-		journal := typedef.EnumWritable(changes)
+
+	// The type grant protects the label generation. An ACL writer can still
+	// replace its wrapper while the derived consumers are being admitted.
+	label, commands := stage.Get(locked.Address).(*catalog.Type), stage.DDLCommands
+	var granted map[ids.ObjectAddress]struct{}
+	for {
+		if err := captureEnumGenerationsLocked(scope, stage); err != nil {
+			return core.Result{}, err
+		}
+		missing := stage.MissingTypeGenerationConsumers(func(address ids.ObjectAddress) bool {
+			_, ok := granted[address]
+			return ok
+		})
+		if len(missing) == 0 {
+			break
+		}
+		if granted == nil {
+			granted = make(map[ids.ObjectAddress]struct{}, len(missing))
+		}
+		e.DiscardCatalogStage(stage)
+		stage = nil
+		e.Mu.Unlock()
+		for _, address := range missing {
+			ref := locked.Domain().Ref(locked.Epoch, address)
+			if err = scope.AcquireCatalogResource(lock.Resource{ObjectRef: ref}, lock.ShareUpdateExclusive); err != nil {
+				break
+			}
+			granted[address] = struct{}{}
+		}
+		e.Mu.Lock()
+		if err != nil {
+			return core.Result{}, err
+		}
+		var current *catalog.Type
+		auth, current, err = authorizeEnumAlterLocked(scope, alter.Name, locked)
+		if err != nil {
+			return core.Result{}, err
+		}
+		if current != old {
+			// Enum ACL edits keep the definition revision and descriptor.
+			// Do not transplant a label over a different definition, owner
+			// or installed provenance even if the name and ref still match.
+			if current.Revision() != old.Revision() || current.SQLType != old.SQLType ||
+				current.Owner != old.Owner || current.Origin != old.Origin {
+				return core.Result{}, ids.ErrCatalogReplaced
+			}
+			next := *current
+			next.SQLType, next.ObjectRevision = label.SQLType, label.ObjectRevision
+			label, old = &next, current
+		}
+		stage = e.BeginAuthorizedCatalogStage(auth, op.Session)
+		// Transfer the already staged label onto the fresh stage, whose
+		// predecessor is exact. Do not replay the label or its DDL command.
+		if err := stage.Candidate.Replace(label); err != nil {
+			return core.Result{}, err
+		}
+		stage.DDLCommands = commands
+	}
+
+	scope.CatalogAuthority = auth.CatalogAuthorityLocked(locked, e.Catalog.State.Get(locked.Address))
+	changes := scope.PendingCatalog().Clone()
+	journal := typedef.EnumWritable(changes)
+	journal.LabelChanged = true
+	noteTemporaryEnumGenerations(journal, changes, stage)
+	if edit.Added && (!journal.CreatedTypes()[locked.Address] || len(scope.Owner.Savepoints) != 0) {
 		if journal.Unsafe == nil {
 			journal.Unsafe = make(map[int64]bool)
 		}
 		journal.Unsafe[edit.Member] = true
-	}
-	// Existing private replacements must be the inputs to dependent reowning,
-	// rather than the committed stores they already superseded.
-	for a, shape := range changes.Storage {
-		if stage.RowShapes == nil {
-			stage.RowShapes = make(map[ids.ObjectAddress]storage.RowShape)
-		}
-		stage.RowShapes[a] = storage.RowShape{
-			Original:            shape.Original,
-			Replacement:         shape.Replacement,
-			Generation:          shape.Generation,
-			ObservedEnds:        shape.Ends,
-			ObservedVisibility:  shape.ObservedVisibility,
-			ObservedAuxiliary:   shape.ObservedAuxiliary,
-			PreservesVisibility: shape.PreservesVisibility,
-			ObservedLength:      len(shape.Root),
-			Rewritten:           shape.Rewritten,
-		}
-	}
-	if err := e.ReownStagedTypeGenerationsLocked(stage); err != nil {
-		return core.Result{}, err
 	}
 	if err := adoptEnumGenerationsLocked(scope, changes, stage); err != nil {
 		return core.Result{}, err
 	}
 	recordTypeStageLocked(scope, changes, stage)
 	return core.Result{}, nil
+}
+
+// authorizeEnumAlterLocked rechecks ownership of the exact admitted enum.
+// The caller holds Engine.Mu after acquiring the type or consumer grants.
+func authorizeEnumAlterLocked(scope *core.StatementScope, name parser.ObjectName, locked ids.ObjectRef) (core.AuthorizationView, *catalog.Type, error) {
+	e := scope.Engine()
+	if locked.Domain() != e.Catalog.Domain || locked.Epoch != e.Catalog.State.Epoch() {
+		return core.AuthorizationView{}, nil, ids.ErrCatalogReplaced
+	}
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return core.AuthorizationView{}, nil, err
+	}
+	current, ref, err := typedef.ResolveAlterEnumLocked(core.DDLHost{E: e, Op: scope.Op}, auth, name)
+	if err == nil && ref != locked {
+		err = ids.ErrCatalogReplaced
+	}
+	return auth, current, err
 }
 
 // beginTypeStageLocked authorizes the statement, clones its pending catalog

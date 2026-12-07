@@ -1,8 +1,10 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"maps"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -12,14 +14,44 @@ import (
 	"stuntgres/internal/engine/typedef"
 )
 
+// MissingTypeGenerationConsumers identifies only derived relation writes.
+// An index replacement also needs the grant on its parent, where output lives.
+func (stage *CatalogStage) MissingTypeGenerationConsumers(hasGrant func(ids.ObjectAddress) bool) []ids.ObjectAddress {
+	var missing []ids.ObjectAddress
+	add := func(address ids.ObjectAddress) {
+		if !hasGrant(address) {
+			missing = append(missing, address)
+		}
+	}
+	for address, relation := range catalog.OfKind[*catalog.Relation](stage.Descriptors()) {
+		if relation == stage.Base.Get(address) {
+			continue
+		}
+		add(address)
+		if relation.SQLIndex != nil {
+			add(relation.SQLIndex.Parent)
+		}
+	}
+	slices.SortFunc(missing, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	return slices.Compact(missing)
+}
+
 // Engine.mu is held. Reuse replacement's copy-on-change type/expression/value
 // reownership without changing OIDs, object references, or old catalog roots.
 func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
+	ctx := context.Background()
+	if stage.statement != nil {
+		ctx = stage.statement.Op.Context()
+	}
+	return e.reownStagedTypeGenerationsLocked(ctx, stage, false)
+}
+
+func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *CatalogStage, temporaryOnly bool) error {
 	view := e.StageRead(stage)
 	next := view.State()
 	// Only a genuine catalog-owned same-identity enum successor enters the
 	// enum transport path; ordinary layout capture keeps exact Usage equality.
-	enumGeneration := false
+	enumGeneration := temporaryOnly
 	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
 		if !typ.SQLType.IsEnum() {
 			continue
@@ -122,6 +154,12 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 		if descriptor == previous {
 			continue
 		}
+		if temporaryOnly {
+			ns, ok := next.Namespace(descriptor.Namespace())
+			if !ok || ns.Temporary == (ids.SessionToken{}) {
+				continue
+			}
+		}
 		if relation, ok := descriptor.(*catalog.Relation); ok &&
 			(relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.MaterializedViewRelation) {
 			old, _ := previous.(*catalog.Relation)
@@ -176,10 +214,6 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 			return err
 		}
 	} else if enumGeneration {
-		ctx := context.Background()
-		if stage.statement != nil {
-			ctx = stage.statement.Op.Context()
-		}
 		if err := e.stageIndexGenerationsLocked(ctx, stage, next, stores, false); err != nil {
 			return err
 		}

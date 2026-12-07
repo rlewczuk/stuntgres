@@ -52,7 +52,7 @@ func (e *Engine) catalogReadPreflightLocked(c *session.Journal) error {
 	return e.catalogFencesCurrentLocked(c, session.FenceStorageRead, session.FenceIndexSet, session.FenceNamespace)
 }
 
-// catalogRoleReadFence retains a pending producer's committed role predecessor
+// catalogRoleReadFence retains a pending producer's committed role authority
 // until its rows/catalog publish. It is not a private role write: later own role
 // changes use RolesBase independently, and completed metadata-only statements
 // retain neither this read fence nor their execution authorization.
@@ -63,7 +63,7 @@ type catalogRoleReadFence struct {
 func (catalogRoleReadFence) Kind() session.FenceKind { return fenceCatalogRoleRead }
 
 func (f catalogRoleReadFence) CurrentLocked(e *Engine, _ *session.Journal) error {
-	if e.RoleStore.Published != f.roles {
+	if !e.RoleStore.Published.SameSettingsLineage(f.roles) {
 		return catalog.Conflict{}
 	}
 	return nil

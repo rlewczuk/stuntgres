@@ -14,10 +14,11 @@ import (
 type CatalogAuthority struct {
 	Session              *Session
 	Authorization, Roles uint64
+	SessionRoles         *access.RoleRecord
 	PublishedRoles       *access.RoleRecord
 	// Only selected ACL/default stages may survive revision-only peer ACL work.
-	// Other statements fence both the captured session revision and the exact
-	// published root; provisional private revision numbers are not authority.
+	// Ordinary stages may survive settings-only publication, but provisional
+	// private role revision numbers cannot stand in for the published record.
 	ACLRoles, ACLPublishedRoles            *access.RoleRecord
 	Ref                                    ids.ObjectRef
 	Descriptor                             catalog.Descriptor
@@ -50,7 +51,8 @@ func (a *CatalogAuthority) PreflightLocked(committed *catalog.State, roles, publ
 		if !roles.SameAuthority(a.ACLRoles) || !published.SameAuthority(a.ACLPublishedRoles) {
 			return catalog.Conflict{}
 		}
-	} else if roles.Revision != a.Roles || a.PublishedRoles != nil && published != a.PublishedRoles {
+	} else if (roles.Revision != a.Roles && !roles.SameSettingsLineage(a.SessionRoles)) ||
+		(a.PublishedRoles != nil && !published.SameSettingsLineage(a.PublishedRoles)) {
 		return catalog.Conflict{}
 	}
 	if a.DatabasePredecessor != nil {

@@ -74,6 +74,16 @@ func TestRoleSettingsRecordOwnership(t *testing.T) {
 	if next.Revision != base.Revision+1 || advanced.Revision != next.Revision+1 || !next.SameAuthority(base) || !advanced.SameAuthority(base) || changed.SameAuthority(base) || changed.Settings != next.Settings || advanced.Settings != next.Settings || base.Settings != nil {
 		t.Fatal("complete record lineage/revision retention")
 	}
+	settings := next.Settings.WithRow(key, []access.RoleSetting{{Name: "application_name", Value: "updated"}})
+	if !next.WithSettings(settings).SameSettingsLineage(base) {
+		t.Fatal("consecutive settings publications lost their lineage")
+	}
+	for _, predecessor := range []*access.RoleRecord{advanced, changed} {
+		mixed := predecessor.WithSettings(settings)
+		if !mixed.SameSettingsLineage(predecessor) || mixed.SameSettingsLineage(base) {
+			t.Fatal("settings publication crossed an ACL or graph change")
+		}
+	}
 	store.PublishLocked(next)
 	capture := store.CaptureLocked()
 	var stage access.RoleStore

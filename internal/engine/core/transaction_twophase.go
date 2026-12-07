@@ -2,6 +2,7 @@ package core
 
 import (
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/parser"
@@ -26,6 +27,7 @@ func (e *Engine) twoPhaseActorLocked(op *session.Operation, entry *session.TwoPh
 
 // Called at the canonical publisher's callback-free final boundary.
 func (e *Engine) installTwoPhaseLocked(p *session.TwoPhasePublish) {
+	p.Entry.Catalog, p.TemporaryReservations = detachPreparedEnumTemp(p.Entry.Catalog)
 	e.releaseLogicalChildrenLocked(p.Origin, 0)
 	prepare := logicalCommitIdentity{xid: e.Visibility.AssignedXIDLocked(p.Entry.Ref), stamp: time.Now().UnixMicro() - postgresEpochUnixMicros}
 	if c := e.advanceOriginSessionLocked(p.Entry.Ref, p.Origin.Session); c != nil {
@@ -81,6 +83,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 	t.Mu.Lock()
 	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerForeignParticipation(t))
 	var entry *session.TwoPhaseTransaction
+	var phase *session.TwoPhasePublish
 	if err == nil {
 		auth, authErr := OperationAuthorization(s.Op)
 		err = authErr
@@ -108,6 +111,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Catalog, t.Stats
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
+				phase = &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}
 				t.Mu.Unlock()
 				err = e.publishTransaction(
 					s.Op,
@@ -116,7 +120,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 					entry.Deletes,
 					entry.Catalog,
 					s.CatalogAuthority,
-					&session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t},
+					phase,
 					s,
 				)
 				t.Mu.Lock()
@@ -141,6 +145,20 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 	}
 	t.Session.Settings.FinishTransaction(true)
 	t.Mu.Unlock()
+	if len(phase.TemporaryReservations) != 0 {
+		mark := e.Locks.Checkpoint(entry.Ticket)
+		for _, address := range phase.TemporaryReservations {
+			ref := entry.Ref.Domain().Ref(entry.Ref.Epoch(), address)
+			resource := lock.Resource{ObjectRef: ref}
+			hold, ok := mark[resource]
+			if !ok {
+				continue
+			}
+			hold.Mode &^= lock.ShareUpdateExclusive
+			mark[resource] = hold
+		}
+		e.Locks.Restore(entry.Ticket, mark)
+	}
 	e.Locks.DetachTwoPhase(entry.Ticket)
 	return nil
 }

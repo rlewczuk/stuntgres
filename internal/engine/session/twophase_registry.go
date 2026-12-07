@@ -45,9 +45,10 @@ type TwoPhaseTransaction struct {
 // Origin is only the preparing transaction owner: physical replication-origin
 // context is neither copied nor transferred. Completion uses the live finisher.
 type TwoPhasePublish struct {
-	Entry     *TwoPhaseTransaction
-	Preparing bool
-	Origin    *TransactionOwner
+	Entry                 *TwoPhaseTransaction
+	Preparing             bool
+	Origin                *TransactionOwner
+	TemporaryReservations []ids.ObjectAddress
 }
 
 // TwoPhaseRegistry maps global transaction identifiers to prepared

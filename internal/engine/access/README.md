@@ -15,8 +15,9 @@ the engine and adds no mutex or engine callback.
 - **`Environment`** supplies only `TemporaryNamespace` and `ReferencePath` at check
   time. Keep it a narrow diagnostic/TEMP boundary, not a service locator.
 - **`RoleRecord`** pairs principal and persisted-settings roots with publication
-  lineage. Principal authority equality is distinct from complete-record and
-  exact-stamp equality. Settings-only changes preserve graph lineage.
+  lineage. Principal authority equality permits ACL and settings publications.
+  Settings-only lineage permits settings publications but not ACL changes or
+  graph replacement. Neither is exact publication-stamp equality.
 - **`RoleSettings`** owns immutable rows keyed by actual database addresses and
   principal references. Input is copied, unchanged rows are shared, and merges
   require exact row predecessors. Retirement removes only the retired scope.

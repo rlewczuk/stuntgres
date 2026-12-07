@@ -15,7 +15,7 @@ func scopedRelationGrant(t *testing.T, m *Manager, owner *Ticket, resource Resou
 }
 
 func TestRelationContributionOwnership(t *testing.T) {
-	for _, mode := range []Mode{AccessShare, Share, RowExclusive, AccessExclusive} {
+	for _, mode := range []Mode{AccessShare, Share, RowExclusive, AccessExclusive, ShareUpdateExclusive} {
 		for _, ordinary := range []string{"none", "before", "during"} {
 			t.Run(deadlockMode(mode)+"/"+ordinary, func(t *testing.T) {
 				f := newLockFixture(t)
@@ -32,9 +32,9 @@ func TestRelationContributionOwnership(t *testing.T) {
 				if !f.m.HasRelationMode(owner, resource, mode) {
 					t.Fatal("scoped grant advertised the wrong arbitration mode", deadlockMode(mode))
 				}
-				if mode == RowExclusive {
+				if mode == RowExclusive || mode == ShareUpdateExclusive {
 					if r := f.request(peer, resource, RowExclusive); r != nil {
-						t.Fatal("scoped RowExclusive blocked a compatible peer")
+						t.Fatal("scoped grant blocked compatible peer DML", deadlockMode(mode))
 					}
 				}
 				waiter := f.request(peer, resource, AccessExclusive)
@@ -106,8 +106,37 @@ func TestRelationContributionCheckpoint(t *testing.T) {
 	}
 }
 
+func TestRelationContributionPrepareHandoff(t *testing.T) {
+	f := newLockFixture(t)
+	prepared, dropper := f.tx(), f.tx()
+	resource := f.relation()
+	if r := f.request(prepared, resource, ShareUpdateExclusive); r != nil {
+		t.Fatal("ordinary prepare reservation queued")
+	}
+
+	// Completion may get a contribution before PREPARE has finished
+	// releasing its ordinary reservation on the same prepared ticket.
+	var completion RelationContribution
+	scopedRelationGrant(t, f.m, prepared, resource, ShareUpdateExclusive, &completion)
+	mark := f.m.Checkpoint(prepared)
+	hold := mark[resource]
+	hold.Mode &^= ShareUpdateExclusive
+	mark[resource] = hold
+	f.m.Restore(prepared, mark)
+	f.m.DetachTwoPhase(prepared)
+
+	drop := f.request(dropper, resource, AccessExclusive)
+	if drop == nil {
+		t.Fatal("prepare cleanup removed the completion grant")
+	}
+	f.m.ReleaseRelation(&completion)
+	if err := f.result(drop); err != nil {
+		t.Fatal("completion cleanup did not release the dropper", err)
+	}
+}
+
 func TestRelationContributionQueueGeneration(t *testing.T) {
-	for _, tc := range []struct{ mode, blocker Mode }{{Share, RowExclusive}, {RowExclusive, Share}, {AccessExclusive, RowExclusive}} {
+	for _, tc := range []struct{ mode, blocker Mode }{{Share, RowExclusive}, {RowExclusive, Share}, {AccessExclusive, RowExclusive}, {ShareUpdateExclusive, ShareUpdateExclusive}} {
 		mode := tc.mode
 		for _, retainPrior := range []bool{false, true} {
 			t.Run(deadlockMode(mode)+"/"+map[bool]string{false: "released_prior", true: "retained_prior"}[retainPrior], func(t *testing.T) {
@@ -176,14 +205,14 @@ func TestRelationContributionQueueGeneration(t *testing.T) {
 func TestRelationContributionModes(t *testing.T) {
 	f := newLockFixture(t)
 	owner, resource := f.tx(), f.relation()
-	for _, mode := range []Mode{0, ShareUpdateExclusive, AccessShare | RowExclusive, Share | RowExclusive, RowExclusive | AccessExclusive} {
+	for _, mode := range []Mode{0, AccessShare | RowExclusive, Share | RowExclusive, RowExclusive | AccessExclusive} {
 		var contribution RelationContribution
 		request, err := f.m.StartAcquireRelation(context.Background(), owner, resource, mode, Policy{}, &contribution)
 		if request != nil || err == nil || contribution.started || contribution.granted {
 			t.Fatal("invalid scoped mode changed admission state", mode, request, err)
 		}
 	}
-	if f.m.HasRelationMode(owner, resource, AccessShare|Share|RowExclusive|AccessExclusive) {
+	if f.m.HasRelationMode(owner, resource, AccessShare|Share|RowExclusive|AccessExclusive|ShareUpdateExclusive) {
 		t.Fatal("invalid scoped mode installed a grant")
 	}
 	var shares [4]RelationContribution

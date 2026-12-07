@@ -121,6 +121,7 @@ func CreateTableAndUnlock(
 				Session:             stage.Authorization.Session,
 				Authorization:       stage.Authorization.Revision,
 				Roles:               stage.Authorization.RoleRevision,
+				SessionRoles:        stage.Authorization.RoleRecord,
 				Observations:        stage.DomainBases,
 				DatabaseAuthority:   stage.Database.Authority,
 				DatabasePredecessor: stage.Database.Predecessor,

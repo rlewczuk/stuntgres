@@ -182,7 +182,7 @@ func (s *StatementScope) AcquireRoutineDefinitionProviders(stage *CatalogStage) 
 			err = catalog.Conflict{}
 		}
 	}
-	if err == nil && (auth.Revision != stage.Authorization.Revision || auth.RoleRecord.Revision != stage.Authorization.RoleRevision) {
+	if err == nil && (auth.Revision != stage.Authorization.Revision || !stage.Authorization.rolesCurrent(auth.RoleRecord)) {
 		err = catalog.Conflict{}
 	}
 	e.Mu.Unlock()

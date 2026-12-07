@@ -91,6 +91,7 @@ func reownExpressions(
 			return err
 		}
 	}
+	typeEvolution := typesOnly && createdRemap && refreshRoutines && original.State() == nil && len(mapping) == 0 && next.ACLItemImport() == nil
 	// Retagging resolves captured provider descriptors in the destination.
 	// Remap source references first, exactly once, before that lookup.
 	for address, descriptor := range next.Descriptors() {
@@ -205,12 +206,15 @@ func reownExpressions(
 			continue
 		}
 		if d.HasTriggers() {
+			previous := d
 			var err error
-			d, err = remapTriggers(view, d, mapping, ref, typ, collation, procedure, refresh)
+			d, err = remapTriggers(view, d, mapping, ref, typ, collation, procedure, refresh, typeEvolution)
 			if err != nil {
 				return err
 			}
-			next.SetDescriptor(address, d)
+			if d != previous {
+				next.SetDescriptor(address, d)
+			}
 		}
 		if len(RulesOf(d)) != 0 {
 			var err error
@@ -221,7 +225,7 @@ func reownExpressions(
 			next.SetDescriptor(address, d)
 		}
 		var unreadLayout unreadViewLayout
-		if typesOnly && createdRemap && refreshRoutines && original.State() == nil && len(mapping) == 0 && next.ACLItemImport() == nil && d.View != nil {
+		if typeEvolution && d.View != nil {
 			var err error
 			unreadLayout, err = analyzeUnreadViewLayout(view, d)
 			if err != nil {

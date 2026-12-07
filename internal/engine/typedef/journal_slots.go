@@ -3,6 +3,7 @@ package typedef
 import (
 	"maps"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
@@ -25,8 +26,17 @@ type DomainJournal struct {
 // EnumJournal holds enum provenance: types created at top transaction level
 // and globally nonreused member identities.
 type EnumJournal struct {
-	Created map[ids.ObjectAddress]bool
-	Unsafe  map[int64]bool
+	Created      map[ids.ObjectAddress]bool
+	Unsafe       map[int64]bool
+	LabelChanged bool
+	// Temporary projections are detachable only while they are still this
+	// exact generation write, not a later independent catalog edit.
+	Temporary map[ids.ObjectAddress]TemporaryEnumProjection
+}
+
+type TemporaryEnumProjection struct {
+	Descriptor catalog.Descriptor
+	IndexRoot  *storage.IndexRoot
 }
 
 // Clone copies the slot for a savepoint or statement candidate. A nil
@@ -63,7 +73,7 @@ func (j *EnumJournal) Clone() session.EnumSlot {
 	if j == nil {
 		return nil
 	}
-	n := new(EnumJournal)
+	n := &EnumJournal{LabelChanged: j.LabelChanged, Temporary: maps.Clone(j.Temporary)}
 	if j.Created != nil {
 		n.Created = make(map[ids.ObjectAddress]bool, len(j.Created))
 		maps.Copy(n.Created, j.Created)

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
@@ -46,6 +47,7 @@ type publishRun struct {
 	sourceCatalog   *session.Journal
 	ginRevision     uint64
 	ginInsert       *RestoreInsertCapture
+	enumTempLocks   map[ids.ObjectAddress]*lock.RelationContribution
 	publishAttempt
 }
 
@@ -61,6 +63,8 @@ type publishAttempt struct {
 	currentRoles         *access.RoleRecord
 	current              *catalog.State
 	frontier             ids.CommitSeq
+	enumTempBase         *catalog.State
+	enumTempFrontier     ids.CommitSeq
 	indexStores          map[ids.ObjectAddress]*storage.Relation
 	indexPredecessors    map[ids.ObjectAddress]*storage.IndexRoot
 	nextSequences        map[ids.ObjectAddress]*storage.SequenceGenerator
@@ -110,7 +114,11 @@ func (r *publishRun) beginAttempt() error {
 	}
 	r.c = r.sourceCatalog
 	r.notifications = r.e.prepareNotificationPublish(r.op.Session, r.actions, r.events)
-	if r.c != nil {
+	if r.phase != nil && !r.phase.Preparing && hasPreparedEnumTransport(r.c) {
+		if err = r.prepareEnumTempTransport(); err != nil {
+			return err
+		}
+	} else if r.c != nil {
 		r.nextCatalog, err = r.e.preparePrivateCatalog(r.op.Context(), r.c, r.ref.Epoch())
 		if err != nil {
 			return err
@@ -129,6 +137,9 @@ func (r *publishRun) beginAttempt() error {
 func (r *publishRun) captureLocked() (publishVerdict, error) {
 	var err error
 	if publishGinRevision(r.ref, r.phase) != r.ginRevision {
+		return publishRetry, nil
+	}
+	if r.enumTempBase != nil && (r.e.Catalog.State != r.enumTempBase || r.e.Visibility.CommitSeq() != r.enumTempFrontier) {
 		return publishRetry, nil
 	}
 	if r.scope != nil {
