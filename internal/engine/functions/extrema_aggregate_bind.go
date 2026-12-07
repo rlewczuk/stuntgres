@@ -94,7 +94,7 @@ func resolveExtremaSignature(b Binder, raw parser.AggregateExpr, name parser.Obj
 		base := typ.BaseType()
 		switch base.ID() {
 		case sqltype.Int2, sqltype.Int4, sqltype.Int8, sqltype.Oid, sqltype.Float4, sqltype.Float8, sqltype.Numeric,
-			sqltype.Text, sqltype.BPChar, sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Bytea:
+			sqltype.Text, sqltype.BPChar, sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Bytea, sqltype.Xid8:
 			selected = base
 		case sqltype.VarChar, sqltype.Name, sqltype.Char:
 			selected = b.Type(sqltype.Text)

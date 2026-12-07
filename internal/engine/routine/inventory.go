@@ -1720,6 +1720,8 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{6388, ids.PGCatalogNamespaceOID, "array_sort", "2277"}, catalog.FunctionRoutine, 2277, true, expr.Immutable, 's', false, 0, 0, functions.ArrayRoutineProvider, nil},
 	{catalog.RoutineIdentity{6389, ids.PGCatalogNamespaceOID, "array_sort", "2277,16"}, catalog.FunctionRoutine, 2277, true, expr.Immutable, 's', false, 0, 0, functions.ArrayRoutineProvider, nil},
 	{catalog.RoutineIdentity{6390, ids.PGCatalogNamespaceOID, "array_sort", "2277,16,16"}, catalog.FunctionRoutine, 2277, true, expr.Immutable, 's', false, 0, 0, functions.ArrayRoutineProvider, nil},
+	{catalog.RoutineIdentity{5099, ids.PGCatalogNamespaceOID, "max", "5069"}, catalog.AggregateRoutine, 5069, false, expr.Immutable, 's', false, 0, 0, functions.AggregateRoutineProvider, nil},
+	{catalog.RoutineIdentity{5100, ids.PGCatalogNamespaceOID, "min", "5069"}, catalog.AggregateRoutine, 5069, false, expr.Immutable, 's', false, 0, 0, functions.AggregateRoutineProvider, nil},
 	{catalog.RoutineIdentity{6395, ids.PGCatalogNamespaceOID, "max", "17"}, catalog.AggregateRoutine, 17, false, expr.Immutable, 's', false, 0, 0, functions.AggregateRoutineProvider, nil},
 	{catalog.RoutineIdentity{6396, ids.PGCatalogNamespaceOID, "min", "17"}, catalog.AggregateRoutine, 17, false, expr.Immutable, 's', false, 0, 0, functions.AggregateRoutineProvider, nil},
 	{catalog.RoutineIdentity{6412, ids.PGCatalogNamespaceOID, "casefold", "25"}, catalog.FunctionRoutine, 25, true, expr.Immutable, 's', false, 0, 0, functions.StringRoutineProvider, nil},

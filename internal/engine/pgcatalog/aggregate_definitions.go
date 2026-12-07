@@ -141,6 +141,8 @@ var AggregateDefinitions = [...]catalog.AggregateDefinition{
 	{4301, "n", 0, [8]ids.OID{4299, 4300, 0, 0, 0, 0, 0, 0}, true, false, "r", "r", 0, 2281, 0, 0, 0, "", "", false, false},          // range_agg(anyrange)
 	{4389, "n", 0, [8]ids.OID{4388, 0, 4388, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 4537, 0, 0, 0, "", "", false, false},         // range_intersect_agg(anymultirange)
 	{4450, "n", 0, [8]ids.OID{4401, 0, 4401, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 3831, 0, 0, 0, "", "", false, false},         // range_intersect_agg(anyrange)
+	{5099, "n", 0, [8]ids.OID{5097, 0, 5097, 0, 0, 0, 0, 0}, false, false, "r", "r", 5074, 5069, 0, 0, 0, "", "", false, false},      // max(xid8)
+	{5100, "n", 0, [8]ids.OID{5098, 0, 5098, 0, 0, 0, 0, 0}, false, false, "r", "r", 5073, 5069, 0, 0, 0, "", "", false, false},      // min(xid8)
 	{6164, "n", 0, [8]ids.OID{1894, 0, 1894, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 21, 0, 0, 0, "", "", false, false},           // bit_xor(int2)
 	{6165, "n", 0, [8]ids.OID{1900, 0, 1900, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 23, 0, 0, 0, "", "", false, false},           // bit_xor(int4)
 	{6166, "n", 0, [8]ids.OID{1906, 0, 1906, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 20, 0, 0, 0, "", "", false, false},           // bit_xor(int8)

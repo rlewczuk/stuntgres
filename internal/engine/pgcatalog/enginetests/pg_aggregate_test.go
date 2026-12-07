@@ -34,7 +34,7 @@ func TestPGAggregateCaptureOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if captured.Ref != ref || len(captured.Anonymous) != 145 {
+	if captured.Ref != ref || len(captured.Anonymous) != len(pgcatalog.AggregateDefinitions) {
 		t.Fatal("aggregate owner inventory", captured)
 	}
 	for _, values := range captured.Anonymous {
@@ -106,7 +106,7 @@ func TestPGAggregateCaptureOwnership(t *testing.T) {
 		t.Fatal("retired source admitted", err)
 	}
 	newRef := e.Catalog.Domain.Ref(fresh.Epoch(), address)
-	if got, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: fresh, Ref: newRef, Source: newSource, CatalogOwner: (fresh).CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, capturePGAggregate); err != nil || len(got.Anonymous) != 145 {
+	if got, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: fresh, Ref: newRef, Source: newSource, CatalogOwner: (fresh).CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, capturePGAggregate); err != nil || len(got.Anonymous) != len(pgcatalog.AggregateDefinitions) {
 		t.Fatal("Reset lost builtin definitions", err)
 	}
 	for i, v := range captured.Anonymous[0] {
@@ -117,16 +117,13 @@ func TestPGAggregateCaptureOwnership(t *testing.T) {
 }
 
 func TestPGAggregateReleasedOwnership(t *testing.T) {
-	if len(pgcatalog.AggregateDefinitions) != 145 {
-		t.Fatal("owned aggregate signatures", len(pgcatalog.AggregateDefinitions))
-	}
-	seen := make(map[ids.OID]bool)
+	seen := make(map[ids.OID]catalog.AggregateDefinition, len(pgcatalog.AggregateDefinitions))
 	for _, d := range pgcatalog.AggregateDefinitions {
 		identity, ok := catalog.BuiltinRoutineIdentityByOID(d.Function)
-		if !ok || seen[d.Function] || identity.Namespace != ids.PGCatalogNamespaceOID {
+		if _, duplicate := seen[d.Function]; !ok || duplicate || identity.Namespace != ids.PGCatalogNamespaceOID {
 			t.Fatal("unowned/duplicate aggregate signature", d.Function)
 		}
-		seen[d.Function] = true
+		seen[d.Function] = d
 		for _, id := range d.Functions {
 			if id != 0 {
 				if _, ok := catalog.BuiltinRoutineIdentityByOID(id); !ok {
@@ -135,8 +132,24 @@ func TestPGAggregateReleasedOwnership(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []ids.OID{2125, 2141, 2050, 2051, 6373, 6374, 2797, 2798, 3526, 3527, 3564, 3565, 4189, 4190, 5099, 5100, 3101, 3102, 3103, 3104, 2333, 2334} {
-		if seen[id] {
+	for _, want := range []catalog.AggregateDefinition{
+		{
+			Function: 5099, Kind: "n",
+			Functions:   [8]ids.OID{5097, 0, 5097},
+			FinalModify: "r", MovingFinalModify: "r", SortOperator: 5074, TransitionType: 5069,
+		},
+		{
+			Function: 5100, Kind: "n",
+			Functions:   [8]ids.OID{5098, 0, 5098},
+			FinalModify: "r", MovingFinalModify: "r", SortOperator: 5073, TransitionType: 5069,
+		},
+	} {
+		if got := seen[want.Function]; got != want {
+			t.Fatalf("aggregate %d release seed got %+v want %+v", want.Function, got, want)
+		}
+	}
+	for _, id := range []ids.OID{2125, 2141, 2050, 2051, 6373, 6374, 2797, 2798, 3526, 3527, 3564, 3565, 4189, 4190, 3101, 3102, 3103, 3104, 2333, 2334} {
+		if _, exists := seen[id]; exists {
 			t.Fatal("unimplemented/scalar/helper aggregate admitted", id)
 		}
 	}

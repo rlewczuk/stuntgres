@@ -2075,6 +2075,8 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	6388: {Language: catalog.InternalRoutineLanguage, Source: "array_sort"},
 	6389: {Language: catalog.InternalRoutineLanguage, Source: "array_sort_order"},
 	6390: {Language: catalog.InternalRoutineLanguage, Source: "array_sort_order_nulls_first"},
+	5099: {Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"},
+	5100: {Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"},
 	6395: {Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"},
 	6396: {Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"},
 	6412: {Language: catalog.InternalRoutineLanguage, Source: "casefold"},
