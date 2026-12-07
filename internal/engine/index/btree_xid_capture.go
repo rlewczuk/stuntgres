@@ -15,7 +15,7 @@ import (
 // CaptureBtreeXIDIndexesLocked pairs actual published roots with this exact
 // heap prefix. Current-view provenance (not ConstructionMatches) proves row
 // coverage; the latter only checks compatibility of the construction recipe.
-func CaptureBtreeXIDIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
+func CaptureBtreeXIDIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, allowNonleading bool) error {
 	view, parent := currentIndexSource(in, leaf, source, mark)
 	if parent == nil || view.CatalogOwner() == nil || view.CatalogOwner().Sepgsql != nil {
 		return nil
@@ -49,8 +49,8 @@ func CaptureBtreeXIDIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.S
 		if !ok {
 			continue
 		}
-		captured, ok := captureBtreeXIDRoot(view, parent, idx, root, leaf.Ref, usage, boolean)
-		if !ok {
+		captured := captureBtreeXIDRoot(source.Heap.BtreeXIDIndexes, view, parent, idx, root, leaf.Ref, usage, boolean, allowNonleading)
+		if len(captured) == len(source.Heap.BtreeXIDIndexes) {
 			continue
 		}
 		if in.Factory != nil && len(source.Heap.BtreeXIDIndexes) == 0 {
@@ -62,60 +62,85 @@ func CaptureBtreeXIDIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.S
 				return ids.ErrCatalogReplaced
 			}
 		}
-		source.Heap.BtreeXIDIndexes = append(source.Heap.BtreeXIDIndexes, captured)
+		source.Heap.BtreeXIDIndexes = captured
 	}
 	return nil
 }
 
-func captureBtreeXIDRoot(view catalog.Read, parent, idx *catalog.Relation, root *storage.IndexRoot, ref ids.ObjectRef, usage sqltype.Usage, boolean *sqltype.Descriptor) (exec.CapturedBtreeXIDIndex, bool) {
-	var capture exec.CapturedBtreeXIDIndex
+func captureBtreeXIDRoot(captures []exec.CapturedBtreeXIDIndex, view catalog.Read, parent, idx *catalog.Relation, root *storage.IndexRoot, ref ids.ObjectRef, usage sqltype.Usage, boolean *sqltype.Descriptor, allowNonleading bool) []exec.CapturedBtreeXIDIndex {
 	d := idx.SQLIndex
 	if idx.RelationKind != catalog.IndexRelation || d == nil || d.Method != catalog.BtreeMethod || d.MethodIdentity() != catalog.BtreeMethod.OID() ||
-		d.Parent != parent.Address() || !d.Ready || !d.Valid || !d.Live || len(d.Keys) != 1 ||
+		d.Parent != parent.Address() || !d.Ready || !d.Valid || !d.Live ||
 		root == nil || root.Hash != nil || root.Brin != nil || root.Bloom != nil || root.Gin != nil ||
 		(d.Predicate != nil) != (root.Membership != nil) || d.Predicate == nil && root.MembershipVersions != nil {
-		return capture, false
+		return captures
 	}
-	key := d.Keys[0]
-	if key.Derived != nil || key.Attribute <= 0 || key.Collation != 0 || key.CollationRef != (sqltype.CollationRef{}) {
-		return capture, false
-	}
-	slot := slices.Index(parent.Attributes, key.Attribute)
-	if slot < 0 || slot >= len(parent.Columns) || parent.Columns[slot].Usage != usage || !ConstructionMatches(root, idx) {
-		return capture, false
+	first := 0
+	if len(d.Keys) > 1 {
+		if !allowNonleading {
+			// A disabled suffix path must not defer the ordinary heap read.
+			return captures
+		}
+		first = 1 // Only the suffix path applies to composite roots.
 	}
 	native, _ := sqltype.LookupIndexClass("xid8_ops")
-	class, ok := view.OperatorClass(ids.OID(key.Class.OID()))
 	input := ids.OID(sqltype.Xid8)
-	if !ok || !key.Class.SameIdentity(native) || class.Method != d.MethodIdentity() ||
-		class.Family != ids.OID(native.FamilyOID()) || class.InputType != input {
-		return capture, false
-	}
-	ordering, err := routine.BindIndexOrdering(view, usage, key.Class)
-	if err != nil || ordering.Support().Provider != sqltype.BuiltinIndexSupport || ordering.Support().Routine != 5096 { // xid8cmp
-		return capture, false
-	}
-	capture = exec.CapturedBtreeXIDIndex{
-		Address: idx.Address(), Name: idx.Name(), Root: root, Attribute: key.Attribute, Slot: slot,
-		Usage: usage, Boolean: boolean, Ordering: ordering, Desc: key.Desc, NullsFirst: key.NullsFirst,
-	}
-	if !bindBtreeXIDSearchMembers(view, class, &capture) {
-		return exec.CapturedBtreeXIDIndex{}, false
-	}
-	if predicate := d.Predicate; predicate != nil {
-		if slot >= len(predicate.Attributes) || predicate.Attributes[slot] != key.Attribute {
-			return exec.CapturedBtreeXIDIndex{}, false
+	var partial plan.BtreeXIDComparison
+	checked := false
+	for position := first; position < len(d.Keys); position++ {
+		key := &d.Keys[position]
+		if key.Derived != nil || key.Attribute <= 0 || key.Collation != 0 || key.CollationRef != (sqltype.CollationRef{}) {
+			continue
 		}
-		probe, ok := plan.BtreeXIDRangeComparison(predicate.Execution, ref, 1, 1)
-		if !ok || probe.Parameter != 0 {
-			return exec.CapturedBtreeXIDIndex{}, false
+		slot := slices.Index(parent.Attributes, key.Attribute)
+		if slot < 0 || slot >= len(parent.Columns) || parent.Columns[slot].Usage != usage ||
+			slices.ContainsFunc(d.Keys[:position], func(prior catalog.IndexKey) bool {
+				return prior.Derived == nil && prior.Attribute == key.Attribute
+			}) {
+			continue
 		}
-		capture.Partial, ok = capture.Bound(probe)
-		if !ok {
-			return exec.CapturedBtreeXIDIndex{}, false
+		if !checked {
+			if !ConstructionMatches(root, idx) {
+				return captures
+			}
+			if d.Predicate != nil {
+				var ok bool
+				partial, ok = plan.BtreeXIDRangeComparison(d.Predicate.Execution, ref, 1, 1)
+				if !ok || partial.Parameter != 0 {
+					return captures
+				}
+			}
+			checked = true
 		}
+		class, ok := view.OperatorClass(ids.OID(key.Class.OID()))
+		if !ok || !key.Class.SameIdentity(native) || class.Method != d.MethodIdentity() ||
+			class.Family != ids.OID(native.FamilyOID()) || class.InputType != input {
+			continue
+		}
+		ordering, err := routine.BindIndexOrdering(view, usage, key.Class)
+		if err != nil || ordering.Support().Provider != sqltype.BuiltinIndexSupport || ordering.Support().Routine != 5096 { // xid8cmp
+			continue
+		}
+		capture := exec.CapturedBtreeXIDIndex{
+			Address: idx.Address(), Name: idx.Name(), Root: root, Attribute: key.Attribute, Slot: slot,
+			KeyPosition: position, KeyCount: len(d.Keys),
+			Usage: usage, Boolean: boolean, Ordering: ordering, Desc: key.Desc, NullsFirst: key.NullsFirst,
+		}
+		if !bindBtreeXIDSearchMembers(view, class, &capture) {
+			continue
+		}
+		if predicate := d.Predicate; predicate != nil {
+			if slot >= len(predicate.Attributes) || predicate.Attributes[slot] != key.Attribute {
+				continue
+			}
+			capture.Partial, ok = capture.Bound(partial)
+			if !ok {
+				continue
+			}
+		}
+		captures = append(captures, capture)
 	}
-	return capture, true
+	return captures
 }
 
 func bindBtreeXIDSearchMembers(view catalog.Read, class *catalog.OperatorClass, capture *exec.CapturedBtreeXIDIndex) bool {

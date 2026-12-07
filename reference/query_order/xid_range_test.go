@@ -117,6 +117,109 @@ FROM generate_series(1,500) AS g(i)`, 500))
 	}
 }
 
+func TestReferenceBtreeXIDNonleadingGC(t *testing.T) {
+	const (
+		ordinaryIndex = "uq_namespace_living_xid"
+		partialIndex  = "uq_namespace_partial_xid"
+		locatorStart  = `EXPLAIN (ANALYZE, FORMAT JSON, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+WITH rows AS (
+  SELECT tableoid,ctid FROM namespace_config WHERE deleted_xid < `
+		locatorEnd = ` LIMIT 1000
+)
+DELETE FROM namespace_config WHERE (tableoid,ctid) IN (SELECT tableoid,ctid FROM rows)`
+		missSQL = locatorStart + "'1'::xid8" + locatorEnd
+		hitSQL  = locatorStart + "'3'::xid8" + locatorEnd
+		heldSQL = locatorStart + "$1" + locatorEnd
+	)
+	allIDs := [][]any{{int64(1)}, {int64(2)}, {int64(3)}, {int64(4)}, {int64(5)}, {int64(6)}}
+	survivors := [][]any{{int64(3)}, {int64(4)}, {int64(5)}, {int64(6)}}
+	idStep := func(want [][]any) fixture.Step {
+		return fixture.Select("SELECT id FROM namespace_config ORDER BY id", []string{"id"}, []string{"INT4"}, want)
+	}
+	restore := fixture.Exec("INSERT INTO namespace_config VALUES (1,'a','1'::xid8),(2,'b','2'::xid8)", 2)
+
+	p := fixture.NewScenario(t)
+	for _, b := range p.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			conn := analyzeConn(t, p, b)
+			run := func(step fixture.Step) {
+				t.Helper()
+				fixture.RunStep(t, p.Ctx, conn, b.Recorder, step)
+			}
+			run(fixture.Exec("SET enable_seqscan = off", 0))
+			run(fixture.Exec("CREATE TABLE namespace_config (id integer NOT NULL, namespace text NOT NULL, deleted_xid xid8 NOT NULL)", 0))
+			run(fixture.Exec(`INSERT INTO namespace_config VALUES
+(1,'a','1'::xid8),(2,'b','2'::xid8),(3,'a','23'::xid8),
+(4,'b','24'::xid8),(5,'c','3'::xid8),(6,'c','33'::xid8)`, 6))
+			run(fixture.Exec("CREATE UNIQUE INDEX "+ordinaryIndex+" ON namespace_config(namespace, deleted_xid)", 0))
+			run(fixture.Exec("ANALYZE namespace_config", 0))
+
+			checkOrdinary := func(executor fixture.Executor, query string, hit bool, args ...any) {
+				t.Helper()
+				document, text := explainJSONQuery(t, p, executor, query, args...)
+				wantIDs := allIDs
+				if hit {
+					wantIDs = survivors
+				}
+				run(idStep(wantIDs))
+				scan := reachedXIDNonleadingGCLocatorIndex(document, ordinaryIndex)
+				if scan["Node Type"] != "Index Scan" || scan["Relation Name"] != "namespace_config" {
+					t.Fatalf("no reached %s Index Scan on namespace_config under the locator Limit:\n%s", ordinaryIndex, text)
+				}
+				rows, ok := scan["Actual Rows"].(float64)
+				if !ok || (rows > 0) != hit {
+					t.Fatalf("locator %s Actual Rows = %v; want positive rows for hit and zero for miss (hit=%t):\n%s",
+						ordinaryIndex, scan["Actual Rows"], hit, text)
+				}
+			}
+			checkOrdinary(conn, missSQL, false)
+			checkOrdinary(conn, hitSQL, true)
+			run(restore)
+
+			held := analyzeHeld(t, p, conn, heldSQL)
+			checkOrdinary(held, heldSQL, false, "1")
+			checkOrdinary(held, heldSQL, true, "3")
+			run(restore)
+
+			run(fixture.Exec("DROP INDEX "+ordinaryIndex, 0))
+			run(fixture.Exec("CREATE UNIQUE INDEX "+partialIndex+" ON namespace_config(namespace, deleted_xid) WHERE deleted_xid < '2'::xid8", 0))
+			checkPartial := func(executor fixture.Executor, query string, args ...any) {
+				t.Helper()
+				document, text := explainJSONQuery(t, p, executor, query, args...)
+				// b/2 must be deleted even though it is absent from the partial index.
+				run(idStep(survivors))
+				if reachedXIDNonleadingGCLocatorIndex(document, partialIndex) != nil {
+					t.Fatalf("cutoff reached ineligible %s under the locator Limit:\n%s", partialIndex, text)
+				}
+			}
+			checkPartial(conn, hitSQL)
+			run(restore)
+			partialHeld := analyzeHeld(t, p, conn, heldSQL)
+			checkPartial(partialHeld, heldSQL, "3")
+		})
+	}
+}
+
+func reachedXIDNonleadingGCLocatorIndex(document explainJSONDocument, index string) map[string]any {
+	var reached map[string]any
+	for _, entry := range document {
+		explainJSONVisit(entry["Plan"].(map[string]any), func(node map[string]any) {
+			if reached != nil || node["Node Type"] != "Limit" {
+				return
+			}
+			explainJSONVisit(node, func(child map[string]any) {
+				if loops, _ := child["Actual Loops"].(float64); child["Index Name"] == index && loops > 0 {
+					reached = child
+				}
+			})
+		})
+		if reached != nil {
+			return reached
+		}
+	}
+	return nil
+}
+
 func xidRangeGCScanWork(t *testing.T, document explainJSONDocument, text string) (rows, loops float64) {
 	t.Helper()
 	for _, node := range explainJSONNodes(document) {

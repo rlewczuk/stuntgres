@@ -20,7 +20,9 @@ type CapturedBtreeXIDIndex struct {
 	Name             string
 	Root             *storage.IndexRoot
 	Attribute        int32
-	Slot             int
+	Slot             int // Heap column, not the index key position.
+	KeyPosition      int
+	KeyCount         int
 	Usage            sqltype.Usage
 	Boolean          *sqltype.Descriptor
 	Ordering         sqltype.IndexComparison
@@ -78,6 +80,15 @@ func (index *CapturedBtreeXIDIndex) covers(ctx context.Context, query BtreeXIDBo
 	return (cmp < 0) == query.Upper, nil
 }
 
+func (index *CapturedBtreeXIDIndex) coveredBound(ctx context.Context, probe plan.BtreeXIDComparison) (BtreeXIDBound, bool, error) {
+	bound, ok := index.Bound(probe)
+	if !ok {
+		return BtreeXIDBound{}, false, nil
+	}
+	ok, err := index.covers(ctx, bound)
+	return bound, ok, err
+}
+
 // An exact local Filter -> Source can run in a borrowed CTE/subquery state. The
 // enclosing source bundle and outer row are not the scan input or cutoff.
 func btreeXIDRangeProbe(state *State, filter *plan.FilterNode, child *Stage, evaluation *Context) (plan.BtreeXIDComparison, bool) {
@@ -94,8 +105,7 @@ func btreeXIDRangeProbe(state *State, filter *plan.FilterNode, child *Stage, eva
 
 func btreeXIDRangeCandidates(ctx context.Context, methods settings.PlannerMethods, source *Source, probe plan.BtreeXIDComparison, evaluation *Context) (*candidateSelection, error) {
 	if probe.Parameter != 0 {
-		// Span costing depends on the cutoff even for an ordinary root.
-		// A forced-generic invocation must not specialize that choice.
+		// A forced-generic invocation must not specialize the cutoff.
 		if evaluation.PreserveParameterDemand {
 			return nil, ctx.Err()
 		}
@@ -120,11 +130,10 @@ func btreeXIDRangeCandidates(ctx context.Context, methods settings.PlannerMethod
 			return nil, err
 		}
 		index := &source.Heap.BtreeXIDIndexes[i]
-		bound, ok := index.Bound(probe)
-		if !ok {
+		if index.KeyPosition != 0 {
 			continue
 		}
-		ok, err := index.covers(ctx, bound)
+		bound, ok, err := index.coveredBound(ctx, probe)
 		if err != nil {
 			return nil, err
 		}
@@ -147,10 +156,24 @@ func btreeXIDRangeCandidates(ctx context.Context, methods settings.PlannerMethod
 			best, bestScore, low, high = index, score, lo, hi
 		}
 	}
-	if best == nil {
+	var ordinals []int
+	var ok bool
+	var err error
+	entries := high - low
+	switch {
+	case best != nil:
+		ordinals, ok, err = best.occurrences(ctx, source, low, high)
+	case methods.NoSeqScan:
+		var bound BtreeXIDBound
+		best, bound, err = btreeXIDSuffixIndex(ctx, source.Heap.BtreeXIDIndexes, probe)
+		if err != nil || best == nil {
+			return nil, err
+		}
+		ordinals, ok, err = best.suffixOccurrences(ctx, source, bound)
+		entries = len(best.Root.Entries)
+	default:
 		return nil, ctx.Err()
 	}
-	ordinals, ok, err := best.occurrences(ctx, source, low, high)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -164,8 +187,38 @@ func btreeXIDRangeCandidates(ctx context.Context, methods settings.PlannerMethod
 	if best.ReadLease != nil {
 		best.ReadLease.Open()
 	}
-	selected.Access.Record(1, int64(high-low), 0)
+	selected.Access.Record(1, int64(entries), 0)
 	return selected, nil
+}
+
+// Pick a suffix root without walking any entries. This path is considered only
+// when no single-key root won and sequential scans are discouraged.
+func btreeXIDSuffixIndex(ctx context.Context, indexes []CapturedBtreeXIDIndex, probe plan.BtreeXIDComparison) (*CapturedBtreeXIDIndex, BtreeXIDBound, error) {
+	var best *CapturedBtreeXIDIndex
+	var cutoff BtreeXIDBound
+	for i := range indexes {
+		if err := ctx.Err(); err != nil {
+			return nil, BtreeXIDBound{}, err
+		}
+		index := &indexes[i]
+		if index.KeyPosition == 0 {
+			continue
+		}
+		if best != nil {
+			count, bestCount := len(index.Root.Entries), len(best.Root.Entries)
+			if count > bestCount || count == bestCount && index.Address.ObjectID >= best.Address.ObjectID {
+				continue
+			}
+		}
+		bound, ok, err := index.coveredBound(ctx, probe)
+		if err != nil {
+			return nil, BtreeXIDBound{}, err
+		}
+		if ok {
+			best, cutoff = index, bound
+		}
+	}
+	return best, cutoff, ctx.Err()
 }
 
 // Trim the physical NULL end, then bisect at the appropriate edge of the
@@ -223,30 +276,19 @@ func btreeXIDSearch(ctx context.Context, entries []storage.IndexEntry, lo, hi in
 // invisible old version is skipped, never replaced with its RowID's head.
 func (index *CapturedBtreeXIDIndex) occurrences(ctx context.Context, source *Source, lo, hi int) ([]int, bool, error) {
 	var ordinals []int
-	for _, entry := range index.Root.Entries[lo:hi] {
+	for i := lo; i < hi; i++ {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
 		}
-		pos := entry.Position
-		if pos < 0 || pos >= len(source.Heap.Committed) {
+		entry := &index.Root.Entries[i]
+		ordinal, ok := index.candidateOrdinal(source, entry)
+		if !ok {
 			return nil, false, ctx.Err()
 		}
-		row := &source.Heap.Committed[pos]
-		if row.Row != entry.Row || row.Version != entry.Version {
-			return nil, false, ctx.Err()
+		if ordinal < 0 {
+			continue
 		}
-		ordinal := pos
-		// With neither private nor repaired rows the visibility selection is
-		// monotone in physical slot order.
-		if visible := source.Heap.Visible; visible != nil {
-			var found bool
-			ordinal, found = slices.BinarySearch(visible, pos)
-			if !found {
-				continue
-			}
-		}
-		if len(entry.Keys) != 1 || entry.Keys[0].Type() != index.Usage.Type || entry.Keys[0].IsNull() ||
-			index.Partial.Cutoff.Type() != nil && !index.Root.IsMember(row.Row, row.Version) {
+		if len(entry.Keys) != 1 || entry.Keys[0].Type() != index.Usage.Type || entry.Keys[0].IsNull() {
 			return nil, false, ctx.Err()
 		}
 		if ordinals == nil {
@@ -255,4 +297,67 @@ func (index *CapturedBtreeXIDIndex) occurrences(ctx context.Context, source *Sou
 		ordinals = append(ordinals, ordinal)
 	}
 	return ordinals, true, ctx.Err()
+}
+
+// Entries are ordered by the full key, not by the selected suffix. Validate
+// the whole walk before giving any candidates or reporting index access.
+func (index *CapturedBtreeXIDIndex) suffixOccurrences(ctx context.Context, source *Source, bound BtreeXIDBound) ([]int, bool, error) {
+	var ordinals []int
+	for i := range index.Root.Entries {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		entry := &index.Root.Entries[i]
+		if len(entry.Keys) != index.KeyCount {
+			return nil, false, ctx.Err()
+		}
+		key := entry.Keys[index.KeyPosition]
+		if key.Type() != index.Usage.Type {
+			return nil, false, ctx.Err()
+		}
+		if key.IsNull() {
+			continue
+		}
+		cmp, err := index.Ordering.Compare(ctx, key, bound.Cutoff, sqltype.InputEnvironment{})
+		if err != nil {
+			return nil, false, err
+		}
+		if cmp < 0 && !bound.Upper || cmp > 0 && bound.Upper || cmp == 0 && !bound.Inclusive {
+			continue
+		}
+		ordinal, ok := index.candidateOrdinal(source, entry)
+		if !ok {
+			return nil, false, ctx.Err()
+		}
+		if ordinal >= 0 {
+			ordinals = append(ordinals, ordinal)
+		}
+	}
+	return ordinals, true, ctx.Err()
+}
+
+// A negative ordinal with ok=true denotes an exact but invisible version.
+func (index *CapturedBtreeXIDIndex) candidateOrdinal(source *Source, entry *storage.IndexEntry) (ordinal int, ok bool) {
+	pos := entry.Position
+	if pos < 0 || pos >= len(source.Heap.Committed) {
+		return 0, false
+	}
+	row := &source.Heap.Committed[pos]
+	if row.Row != entry.Row || row.Version != entry.Version {
+		return 0, false
+	}
+	ordinal = pos
+	// With neither private nor repaired rows the visibility selection is
+	// monotone in physical slot order.
+	if visible := source.Heap.Visible; visible != nil {
+		var found bool
+		ordinal, found = slices.BinarySearch(visible, pos)
+		if !found {
+			return -1, true
+		}
+	}
+	if index.Partial.Cutoff.Type() != nil && !index.Root.IsMember(row.Row, row.Version) {
+		return 0, false
+	}
+	return ordinal, true
 }

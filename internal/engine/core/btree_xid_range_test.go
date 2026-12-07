@@ -391,6 +391,33 @@ func TestBtreeXIDRangeIndexMonitoring(t *testing.T) {
 	indexStatsWant(t, e, key, 1, 2, 1)
 }
 
+func TestBtreeXIDNonleadingReadLease(t *testing.T) {
+	for _, tc := range []struct {
+		seqscan string
+		want    int64
+	}{
+		{seqscan: "on", want: 1},
+		{seqscan: "off", want: 0},
+	} {
+		t.Run("seqscan_"+tc.seqscan, func(t *testing.T) {
+			e := engine.New()
+			xidRangeFixture(t, e,
+				"CREATE TABLE xid_nonleading (id int, namespace text, k xid8)",
+				"INSERT INTO xid_nonleading VALUES (1,'a','1'),(2,'b','3')",
+				"CREATE INDEX xid_nonleading_idx ON xid_nonleading(namespace, k)",
+			)
+			ref := enginetest.RoleTableRef(t, e, "xid_nonleading")
+			s := enginetest.StartSession(t, e, nil)
+			statsFunctionExec(t, s, "SET track_counts=on", "SET enable_seqscan="+tc.seqscan)
+			capture := bufferUnitCapture(t, e, s, "SELECT id FROM xid_nonleading WHERE k < '3'::xid8")
+			blocksUnitScope(t, e, capture.scope, ref, 0)
+			_, stage := blocksUnitOpen(t, capture)
+			defer stage.Close()
+			blocksUnitScope(t, e, capture.scope, ref, tc.want)
+		})
+	}
+}
+
 func xidRangeFixture(t *testing.T, e *core.Engine, statements ...string) {
 	t.Helper()
 	for _, sql := range statements {

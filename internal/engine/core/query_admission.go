@@ -625,7 +625,7 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 	}
 	if !scope.PlannerMethods.NoIndexScan && scope.PendingCatalog() == nil && !scope.QueryLockContext.RowMarked() &&
 		source.View != nil && source.View.Catalog().CatalogOwner() == &e.Catalog.Owner {
-		if err := index.CaptureBtreeXIDIndexesLocked(in, leaf, source, mark); err != nil {
+		if err := index.CaptureBtreeXIDIndexesLocked(in, leaf, source, mark, scope.PlannerMethods.NoSeqScan); err != nil {
 			return err
 		}
 	}
