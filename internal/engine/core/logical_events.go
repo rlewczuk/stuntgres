@@ -35,7 +35,7 @@ func (e *Engine) appendLogicalEventLocked(ref ids.TxRef, kind logical.RecordKind
 	if lsn == 0 {
 		lsn = e.Cluster.logical.lsn.Allocate()
 	}
-	child, parent := logicalChild(owner, xid)
+	child, parent := logicalChild(owner.Savepoints[canonicalXIDFloorLocked(owner):], xid)
 	origin := uint32(PayloadOf(owner.Session).origin.id)
 	if c != nil {
 		c.TopXID, c.SubXID, c.Command, c.Origin = xid, child, uint32(owner.Command), origin
@@ -45,12 +45,12 @@ func (e *Engine) appendLogicalEventLocked(ref ids.TxRef, kind logical.RecordKind
 		logical.Record{Kind: kind, LSN: lsn, Origin: origin, Txn: anchor, Child: child, Parent: parent, Statement: uint32(owner.Command), Change: c},
 	)
 }
-func logicalChild(t *session.TransactionOwner, top uint32) (uint32, uint32) {
+func logicalChild(marks []session.SavepointMark, top uint32) (uint32, uint32) {
 	child, parent := top, top
-	for _, m := range t.Savepoints {
-		if m.FullXID != 0 {
+	for i := range marks {
+		if xid := marks[i].FullXID; xid != 0 {
 			parent = child
-			child = uint32(m.FullXID)
+			child = uint32(xid)
 		}
 	}
 	return child, parent
@@ -134,7 +134,7 @@ func (e *Engine) abortLogicalChildrenLocked(t *session.TransactionOwner, serial 
 			e.Visibility.AbortChildLocked(t.Ref, m.FullXID)
 			if anchor := e.logicalHistory.Active(top); anchor != nil {
 				parent := top
-				if i > 0 && t.Savepoints[i-1].FullXID != 0 {
+				if i > canonicalXIDFloorLocked(t) && t.Savepoints[i-1].FullXID != 0 {
 					parent = uint32(t.Savepoints[i-1].FullXID)
 				}
 				e.logicalHistory.Append(
@@ -152,7 +152,7 @@ func (e *Engine) releaseLogicalChildrenLocked(t *session.TransactionOwner, posit
 	top := e.Visibility.AssignedXIDLocked(t.Ref)
 	anchor := e.logicalHistory.Active(top)
 	parent := e.Visibility.FullXIDLocked(t.Ref)
-	if position > 0 {
+	if position > canonicalXIDFloorLocked(t) {
 		parent = t.Savepoints[position-1].FullXID
 	}
 	for i := len(t.Savepoints) - 1; i >= position; i-- {

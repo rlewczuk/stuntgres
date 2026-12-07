@@ -65,39 +65,46 @@ func (e *Engine) endStatementVisibility(ref ids.TxRef, stable bool) {
 // savepoint/exception ancestors. Top-XID inquiry deliberately uses the separate
 // top-only entrypoint and never assigns a read-only child.
 func (e *Engine) AssignTransactionXIDLocked(ref ids.TxRef) error {
+	_, err := e.assignWritingXIDLocked(ref)
+	return err
+}
+
+// assignWritingXIDLocked returns the creator of newly accepted row versions:
+// the innermost active savepoint's full XID, or the top full XID.
+func (e *Engine) assignWritingXIDLocked(ref ids.TxRef) (uint64, error) {
 	if ref.Domain() != DomainOf(e) || ref.Epoch() != e.Catalog.State.Epoch() {
-		return ids.ErrCatalogReplaced
+		return 0, ids.ErrCatalogReplaced
 	}
 	owner := session.TxOwnerOf(ref)
+	var marks []session.SavepointMark
+	if owner != nil && owner.Ref == ref {
+		marks = owner.Savepoints[canonicalXIDFloorLocked(owner):]
+	}
 	count := 0
 	if e.Visibility.FullXIDLocked(ref) == 0 {
 		count++
 	}
-	if owner != nil && owner.Ref == ref {
-		for i := range owner.Savepoints {
-			if owner.Savepoints[i].FullXID == 0 {
-				count++
-			}
+	for i := range marks {
+		if marks[i].FullXID == 0 {
+			count++
 		}
 	}
 	if err := e.Visibility.PreflightXIDsLocked(count); err != nil {
-		return err
+		return 0, err
 	}
 	if err := e.AssignTopTransactionXIDLocked(ref); err != nil {
-		return err
+		return 0, err
 	}
 	parent := e.Visibility.FullXIDLocked(ref)
-	if owner != nil && owner.Ref == ref {
-		for i := range owner.Savepoints {
-			mark := &owner.Savepoints[i]
-			if mark.FullXID == 0 {
-				mark.FullXID = e.Visibility.AssignChildXIDLocked(ref, parent)
-			}
-			mark.Assigned = true
-			parent = mark.FullXID
+	for i := range marks {
+		mark := &marks[i]
+		if mark.FullXID == 0 {
+			mark.FullXID = e.Visibility.AssignChildXIDLocked(ref, parent)
 		}
+		mark.Assigned = true
+		parent = mark.FullXID
 	}
-	return nil
+	return parent, nil
 }
 
 func (e *Engine) AssignTopTransactionXIDLocked(ref ids.TxRef) error {

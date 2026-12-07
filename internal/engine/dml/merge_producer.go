@@ -283,7 +283,7 @@ retryPair:
 							evaluation.Physical.Table, evaluation.Physical.Version = b.Ref, rows.Accepted[len(rows.Accepted)-1]
 							if arm.Action == parser.MergeUpdateAction {
 								evaluation.OldPhysical.Version = evaluation.Physical.Version.PrivateHistory.Version
-								evaluation.OldPhysical.Version.DeleteFullXID = evaluation.Physical.Version.InsertFullXID
+								evaluation.OldPhysical.Version.DeleteFullXID = h.Ticket().AssignedFullXID()
 							}
 						}
 					}

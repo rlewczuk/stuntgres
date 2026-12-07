@@ -226,7 +226,8 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 			}
 		}
 	}
-	if err := e.AssignTransactionXIDLocked(ref); err != nil {
+	writingXID, err := e.assignWritingXIDLocked(ref)
+	if err != nil {
 		return err
 	}
 	versions, err := e.Storage.AllocateRowVersionsLocked(rows, nil)
@@ -234,7 +235,7 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 		return err
 	}
 	for i := range versions {
-		versions[i].InsertFullXID = e.Visibility.FullXIDLocked(ref)
+		versions[i].InsertFullXID = writingXID
 	}
 	stage.Initial.tables = map[ids.ObjectAddress]*storage.Relation{d.Address(): {Versions: versions}}
 	stage.Initial.logicalChanges = e.captureLogicalInitialRowsLocked(stage.StageRead(), d, versions, ref)

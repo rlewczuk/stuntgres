@@ -105,6 +105,91 @@ func TestTransactionControlsChainIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestTupleXminReadOnlyTerminal(t *testing.T) {
+	for _, terminal := range []string{"commit", "prepared"} {
+		t.Run(terminal, func(t *testing.T) {
+			e := engine.New()
+			writer := enginetest.StartSession(t, e, nil)
+			enginetest.SessionSQL(t, writer, "CREATE TABLE tuple_xmin_terminal(n integer)")
+			ref := enginetest.RoleTableRef(t, e, "tuple_xmin_terminal")
+			tx := enginetest.TransactionBegin(t, writer)
+			enginetest.SessionSQL(t, writer, "SAVEPOINT write_mark")
+			enginetest.SessionSQL(t, writer, "INSERT INTO tuple_xmin_terminal VALUES(42)")
+			childXID := writer.Transactions.Savepoints[0].FullXID
+			created := writer.Transactions.Writes[ref.Address][0]
+			e.Mu.Lock()
+			topXID := e.Visibility.FullXIDLocked(tx)
+			e.Mu.Unlock()
+			if topXID == 0 || childXID == 0 || childXID == topXID {
+				t.Fatal("write did not assign a child of the top transaction", topXID, childXID)
+			}
+			enginetest.SessionSQL(t, writer, "RELEASE write_mark")
+			enginetest.SessionSQL(t, writer, "SAVEPOINT read_mark")
+			enginetest.TransactionRows(t, writer, "SELECT xmin::text::bigint FROM tuple_xmin_terminal WHERE n=42", int64(uint32(childXID)))
+			mark := writer.Transactions.Savepoints[0]
+			if mark.Assigned || mark.FullXID != 0 {
+				t.Fatal("reading xmin assigned the read-only savepoint", mark.FullXID)
+			}
+			e.Mu.Lock()
+			before := e.Visibility.LastAssignedXID()
+			e.Mu.Unlock()
+
+			if terminal == "prepared" {
+				const gid = "tuple_xmin_terminal"
+				peer := enginetest.StartSession(t, e, nil)
+				registry := core.EngineTwoPhaseRef(e)
+				t.Cleanup(func() {
+					e.Mu.Lock()
+					pending := registry.Lookup(gid) != nil
+					e.Mu.Unlock()
+					if pending {
+						ctx, cancel := context.WithTimeout(context.Background(), enginetest.Liveness)
+						defer cancel()
+						if _, err := enginetest.Execute(e, ctx, enginetest.Statement(t, "ROLLBACK PREPARED '"+gid+"'"), nil); err != nil {
+							t.Error("prepared cleanup", err)
+						}
+					}
+				})
+				enginetest.SessionSQL(t, writer, "PREPARE TRANSACTION '"+gid+"'")
+				e.Mu.Lock()
+				entry := registry.Lookup(gid)
+				afterPrepare := e.Visibility.LastAssignedXID()
+				topStillAssigned := e.Visibility.FullXIDLocked(tx)
+				child := e.Visibility.History[childXID]
+				visible := len(e.Storage.Relations[ref.Address].Versions)
+				e.Mu.Unlock()
+				if afterPrepare != before {
+					t.Fatal("PREPARE assigned the read-only savepoint", before, afterPrepare)
+				}
+				if entry == nil || entry.Ref != tx || writer.TransactionState() != session.TxIdle || topStillAssigned != topXID ||
+					child.Parent != topXID || child.State != ids.TxInProgress || visible != 0 {
+					t.Fatal("PREPARE did not detach the assigned child and its still-private effects", entry, topStillAssigned, child, visible)
+				}
+				rows := entry.Writes[ref.Address]
+				if len(rows) != 1 || rows[0].Version != created.Version || rows[0].InsertFullXID != childXID {
+					t.Fatal("detached write lost the exact child creator", rows)
+				}
+				enginetest.SessionSQL(t, peer, "COMMIT PREPARED '"+gid+"'")
+			} else {
+				enginetest.SessionSQL(t, writer, "COMMIT")
+			}
+
+			e.Mu.Lock()
+			after := e.Visibility.LastAssignedXID()
+			top, child := e.Visibility.History[topXID], e.Visibility.History[childXID]
+			published := e.Storage.Relations[ref.Address].Versions
+			e.Mu.Unlock()
+			if after != before || top.State != ids.TxCommitted || child.State != ids.TxCommitted {
+				t.Fatal("terminal did not commit the assigned family without allocating another XID", before, after, top, child)
+			}
+			if len(published) != 1 || published[0].Version != created.Version || published[0].InsertFullXID != childXID {
+				t.Fatal("terminal did not publish the exact child-created tuple", published)
+			}
+		})
+	}
+}
+
 func TestTransactionControlsCountersAndReferences(t *testing.T) {
 	t.Run("pre_admission_cancellation", func(t *testing.T) {
 		e := engine.New()

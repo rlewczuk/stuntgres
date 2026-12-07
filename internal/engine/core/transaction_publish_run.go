@@ -659,7 +659,6 @@ func (r *publishRun) installLocked(
 			prior.EndFullXID = r.e.Visibility.FullXIDLocked(r.ref)
 			if prior.Version.Born == 0 && !prior.Version.ForcedFrozen {
 				prior.Version.Born = prior.End
-				prior.Version.InsertFullXID = prior.EndFullXID
 				prior.Version.Base = 0
 				prior.Version.Frozen, prior.Version.ImportFrozen = false, false
 				if prior.Version.PendingKeyChange {
@@ -689,7 +688,6 @@ func (r *publishRun) installLocked(
 			}
 			p.Store.Maintenance.Modifications++
 			row.Born, row.Base = r.e.Visibility.CommitSeq()+1, 0
-			row.InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
 			p.Store.Maintenance.RecordBirth(row.InsertFullXID)
 			row.Frozen, row.ImportFrozen = false, false
 			row.IndexAdmission = nil

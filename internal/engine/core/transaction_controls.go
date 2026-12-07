@@ -198,6 +198,7 @@ func (e *Engine) endAdmitted(
 		} else if scope != nil {
 			scope = nil
 		}
+		floorInstalled := e.enterTerminalCanonicalXIDs(t)
 		t.Mu.Unlock()
 		if chainFence {
 			e.ReplacementMu.RUnlock()
@@ -208,6 +209,11 @@ func (e *Engine) endAdmitted(
 			if scope != nil {
 				err = e.checkTransactionConstraints(scope)
 			}
+		}
+		if floorInstalled {
+			t.Mu.Lock()
+			e.setCanonicalXIDFloor(t, 0)
+			t.Mu.Unlock()
 		}
 		if scope != nil && ownerHasForeign(t) {
 			scope.ReleaseReplacementRead()

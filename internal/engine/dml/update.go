@@ -677,7 +677,7 @@ func (u *updateRows) replace(a *updateAttempt, r *updateRow, keyChanged bool) (u
 		if u.accepted[0].PrivateHistory != nil {
 			u.eval.OldPhysical.Version = u.accepted[0].PrivateHistory.Version
 		}
-		u.eval.OldPhysical.Version.DeleteFullXID = u.accepted[0].InsertFullXID
+		u.eval.OldPhysical.Version.DeleteFullXID = u.h.Ticket().AssignedFullXID()
 	}
 	batch.staged = len(u.h.PrivateRows(ref.Address).Staged)
 	if ref != u.b.Ref && needsTransition(u.b.Relation, stored.TriggerUpdate) {

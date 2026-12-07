@@ -112,15 +112,10 @@ func (e *Engine) publishTransaction(
 	}
 	changes := logicalEffects(op, phase, scope)
 	if len(events) != 0 || publishNeedsXID(writes, deletes, c, phase) {
+		// Publication needs only the top identity. Earlier effects do not
+		// make an open read-only savepoint a writer.
 		e.Mu.Lock()
-		var err error
-		if phase != nil && !phase.Preparing {
-			// The detached identity is not the original session's current child.
-			// Never inspect or mark that foreign owner's reused savepoint stack.
-			err = e.AssignTopTransactionXIDLocked(ref)
-		} else {
-			err = e.AssignTransactionXIDLocked(ref)
-		}
+		err := e.AssignTopTransactionXIDLocked(ref)
 		e.Mu.Unlock()
 		if err != nil {
 			return err

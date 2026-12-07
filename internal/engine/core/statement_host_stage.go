@@ -196,8 +196,10 @@ func (h *statementHost) StageReplacement(
 	if uint64(len(rows)) > ^uint64(0)-e.Storage.VersionFrontier() {
 		return result, errors.New("stuntgres: version identity exhausted")
 	}
+	var writingXID uint64
 	if len(rows) != 0 {
-		if err := e.AssignTransactionXIDLocked(s.TxRef); err != nil {
+		writingXID, err = e.assignWritingXIDLocked(s.TxRef)
+		if err != nil {
 			return result, err
 		}
 	}
@@ -239,7 +241,7 @@ func (h *statementHost) StageReplacement(
 		}
 	}
 	for i := range versions {
-		versions[i].InsertFullXID = e.Visibility.FullXIDLocked(s.TxRef)
+		versions[i].InsertFullXID = writingXID
 	}
 	if batch.States != nil {
 		for i := range versions {
@@ -379,7 +381,8 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	if len(rows) == 0 {
 		return false, nil
 	}
-	if err := e.AssignTransactionXIDLocked(s.TxRef); err != nil {
+	writingXID, err := e.assignWritingXIDLocked(s.TxRef)
+	if err != nil {
 		return false, err
 	}
 	statsWriteStart := s.beginDatabaseWrite()
@@ -401,7 +404,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 		return false, err
 	}
 	for i := range versions {
-		versions[i].InsertFullXID = e.Visibility.FullXIDLocked(s.TxRef)
+		versions[i].InsertFullXID = writingXID
 	}
 	if batch.States != nil {
 		for i := range versions {
@@ -505,7 +508,8 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 	if err = analyze.CheckBinding(auth, b, &parser.Insert{}); err != nil {
 		return false, false, storage.RowVersion{}, err
 	}
-	if err = e.AssignTransactionXIDLocked(s.TxRef); err != nil {
+	writingXID, err := e.assignWritingXIDLocked(s.TxRef)
+	if err != nil {
 		return false, false, storage.RowVersion{}, err
 	}
 	statsWriteStart := s.beginDatabaseWrite()
@@ -518,7 +522,7 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 		}
 		version = storage.RowVersion{Row: e.Storage.AllocateRowLocked(), Version: e.Storage.AllocateVersionLocked(), Values: row}
 	}
-	version.InsertFullXID = e.Visibility.FullXIDLocked(s.TxRef)
+	version.InsertFullXID = writingXID
 	version.IndexAdmission = catalog.State()
 	version.IndexOutputs = candidate.Indexes
 	if e.Visibility.RelevantSerializableLocked(s.TxRef) != nil {

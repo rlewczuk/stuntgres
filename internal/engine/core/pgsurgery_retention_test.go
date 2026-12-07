@@ -161,12 +161,15 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 				enginetest.SessionSQL(t, sess, sql)
 			}
 			child := sess.Transactions.Writes[ref.Address][0]
-			parent := sess.Transactions.Savepoints[0].Writes[ref.Address][0]
+			mark := &sess.Transactions.Savepoints[0]
+			childXID := mark.FullXID
+			parent := mark.Writes[ref.Address][0]
 			e.Mu.Lock()
 			ownerXID := e.Visibility.FullXIDLocked(sess.Transactions.Ref)
 			parentHeaders := store.Headers
 			e.Mu.Unlock()
-			if ownerXID == 0 || parent.InsertFullXID != ownerXID || child.InsertFullXID != ownerXID || parent.DeleteFullXID != 0 || child.PrivateHistory.Version.DeleteFullXID != 0 || parentHeaders.Header(parent.Version).Xmax != ownerXID || parentHeaders.Header(parent.Version).Successor != child.Version {
+			if ownerXID == 0 || childXID == 0 || childXID == ownerXID || parent.InsertFullXID != ownerXID || child.InsertFullXID != childXID ||
+				parent.DeleteFullXID != 0 || child.PrivateHistory.Version.DeleteFullXID != 0 || parentHeaders.Header(parent.Version).Xmax != ownerXID || parentHeaders.Header(parent.Version).Successor != child.Version {
 				t.Fatal("accepted child lacks independent owner provenance or changed old parent capture")
 			}
 			before := *store
@@ -192,6 +195,10 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 			}
 			enginetest.SessionSQL(t, sess, "UPDATE freeze_retention SET s='after rewind'")
 			last := sess.Transactions.Writes[ref.Address][0]
+			rewoundXID := sess.Transactions.Savepoints[0].FullXID
+			if rewoundXID == 0 || rewoundXID == ownerXID || rewoundXID == childXID || last.InsertFullXID != rewoundXID {
+				t.Fatal("accepted reappend did not use the fresh writing generation", rewoundXID, last.InsertFullXID)
+			}
 			if child.PrivateHistory.Version.Version != parent.Version || last.PrivateHistory.Version.Version != parent.Version || child.PrivateHistory.Version.DeleteFullXID != 0 || last.PrivateHistory.Version.DeleteFullXID != ownerXID || parent.DeleteFullXID != 0 || parentHeaders.Header(parent.Version).Successor != child.Version || store.Headers.Header(parent.Version).Xmax != ownerXID || store.Headers.Header(parent.Version).Successor != last.Version {
 				t.Fatal("reappend overwrote immutable history")
 			}
@@ -210,6 +217,57 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("released_child_creators", func(t *testing.T) {
+		e, sess, ref, store := freezeRetentionFixture(t)
+		before := *store
+		enginetest.SessionSQL(t, sess, "BEGIN")
+		enginetest.SessionSQL(t, sess, "SAVEPOINT writer_a")
+		enginetest.SessionSQL(t, sess, "INSERT INTO freeze_retention VALUES(2,'first writer')")
+		firstXID := sess.Transactions.Savepoints[0].FullXID
+		first := sess.Transactions.Writes[ref.Address][0]
+		enginetest.SessionSQL(t, sess, "RELEASE writer_a")
+		enginetest.SessionSQL(t, sess, "SAVEPOINT writer_b")
+		enginetest.SessionSQL(t, sess, "UPDATE freeze_retention SET s='second writer' WHERE n=2")
+		secondXID := sess.Transactions.Savepoints[0].FullXID
+		second := sess.Transactions.Writes[ref.Address][0]
+		history := second.PrivateHistory
+		e.Mu.Lock()
+		ownerXID := e.Visibility.FullXIDLocked(sess.Transactions.Ref)
+		frontier := e.Visibility.CommitSeq() + 1
+		e.Mu.Unlock()
+		if ownerXID == 0 || firstXID == 0 || secondXID == 0 || firstXID == ownerXID || secondXID == ownerXID || firstXID == secondXID ||
+			first.InsertFullXID != firstXID || second.InsertFullXID != secondXID || history == nil || history.Version.Version != first.Version {
+			t.Fatal("sibling writes did not retain the exact child versions", ownerXID, firstXID, secondXID, first, second)
+		}
+		enginetest.SessionSQL(t, sess, "RELEASE writer_b")
+		enginetest.SessionSQL(t, sess, "COMMIT")
+		prior := store.Retained
+		if prior == nil || prior.Next != before.Retained || prior.Version.Version != first.Version || prior.Version.InsertFullXID != firstXID ||
+			prior.Version.Born != frontier || prior.Version.Base != 0 || prior.End != frontier || prior.EndFullXID != ownerXID ||
+			&prior.Version.Values[0] != &first.Values[0] {
+			t.Fatal("retained predecessor lost creator, publication frontier, or top end owner", prior)
+		}
+		header := store.Headers.Header(first.Version)
+		if header.Xmax != ownerXID || header.Successor != second.Version {
+			t.Fatal("published predecessor header changed its end owner or successor", header)
+		}
+		var head storage.RowVersion
+		for _, row := range store.Versions {
+			if row.Row == second.Row {
+				head = row
+				break
+			}
+		}
+		if head.Version != second.Version || head.InsertFullXID != secondXID || head.Born != frontier || head.Base != 0 ||
+			head.PrivateHistory != nil || &head.Values[0] != &second.Values[0] {
+			t.Fatal("published head lost creator, frontier, or accepted payload", head)
+		}
+		if history.End != 0 || history.EndFullXID != 0 || history.Version.Born != 0 || history.Version.InsertFullXID != firstXID ||
+			before.Headers.Header(first.Version).Xmax != 0 {
+			t.Fatal("publication mutated a captured predecessor or old heap root")
+		}
+	})
 
 	t.Run("session_end", func(t *testing.T) {
 		e, sess, ref, store := freezeRetentionFixture(t)

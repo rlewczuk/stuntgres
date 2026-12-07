@@ -23,6 +23,10 @@ type ownerExtension struct {
 	// import/end/fence never acquire a peer owner mutex.
 	snapshotRef    ids.TxRef
 	snapshotTokens []string
+
+	// Terminal callbacks exclude this existing savepoint prefix from canonical
+	// XID attribution only. The marks still own their effects and resources.
+	canonicalXIDFloor int
 }
 
 func (*ownerExtension) OwnerSlot() {}
@@ -45,6 +49,32 @@ func ownerExtensionOrZero(t *session.TransactionOwner) ownerExtension {
 		return *x
 	}
 	return ownerExtension{}
+}
+
+// canonicalXIDFloorLocked reads the admitted owner's canonical XID view under
+// Engine.Mu, without allocating an extension for an owner that has none.
+func canonicalXIDFloorLocked(t *session.TransactionOwner) int {
+	if x, _ := t.Extension.(*ownerExtension); x != nil {
+		return x.canonicalXIDFloor
+	}
+	return 0
+}
+
+// enterTerminalCanonicalXIDs is called with the admitted owner's mutex held.
+// Callback exception marks are pushed and popped above the stable prefix.
+func (e *Engine) enterTerminalCanonicalXIDs(t *session.TransactionOwner) bool {
+	if floor := len(t.Savepoints); floor != 0 {
+		e.setCanonicalXIDFloor(t, floor)
+		return true
+	}
+	return false
+}
+
+// setCanonicalXIDFloor requires the owner's mutex before taking Engine.Mu.
+func (e *Engine) setCanonicalXIDFloor(t *session.TransactionOwner, floor int) {
+	e.Mu.Lock()
+	ownerExtensionOf(t).canonicalXIDFloor = floor
+	e.Mu.Unlock()
 }
 
 // retireForeign moves the foreign participants to cleanup.

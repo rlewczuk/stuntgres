@@ -239,7 +239,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				if accepted[0].PrivateHistory != nil {
 					evaluation.OldPhysical.Version = accepted[0].PrivateHistory.Version
 				}
-				evaluation.OldPhysical.Version.DeleteFullXID = accepted[0].InsertFullXID
+				evaluation.OldPhysical.Version.DeleteFullXID = h.Ticket().AssignedFullXID()
 			}
 			staged := h.PrivateRows(ref.Address).Staged
 			slot := len(staged) - 1

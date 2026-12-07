@@ -92,11 +92,18 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 			s.attachTransactionLocked()
 			t.Mu.Unlock()
 			err = e.Locks.CheckTwoPhaseAdvisory(entry.Ticket)
-			if err == nil {
-				err = e.checkTransactionConstraints(s)
-			}
+			floorInstalled := false
 			if err == nil {
 				t.Mu.Lock()
+				floorInstalled = e.enterTerminalCanonicalXIDs(t)
+				t.Mu.Unlock()
+				err = e.checkTransactionConstraints(s)
+			}
+			t.Mu.Lock()
+			if floorInstalled {
+				e.setCanonicalXIDFloor(t, 0)
+			}
+			if err == nil {
 				// Settlement may have replaced complete maps and the journal.
 				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Catalog, t.Stats
 				entry.GinRevision = t.GinRevision
@@ -112,8 +119,8 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 					&session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t},
 					s,
 				)
+				t.Mu.Lock()
 			}
-			t.Mu.Lock()
 		}
 	}
 	if err != nil {
