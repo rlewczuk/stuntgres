@@ -692,3 +692,45 @@ func TestTimestampCoreSpecialPrefixTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestTimestampFromUnixSeconds(t *testing.T) {
+	target := testTypes()[Timestamptz]
+	for _, tc := range []struct {
+		seconds float64
+		micros  int64
+	}{
+		{0, -946684800000000},
+		{946684800.0078125, 7812},
+		{946684800.0234375, 23438},
+		{946684799.9921875, -7812},
+		{946684799.9765625, -23438},
+		{-210866803200, -211813488000000000},
+		{math.Nextafter(9224318016000, 0), 9223371331199997952},
+		{math.Inf(-1), TimestampNegativeInfinity},
+		{math.Inf(1), TimestampPositiveInfinity},
+	} {
+		got, err := TimestampFromUnixSeconds(target, tc.seconds)
+		if err != nil {
+			t.Fatalf("epoch %.17g: %v", tc.seconds, err)
+		}
+		micros, err := got.Timestamp()
+		if err != nil || micros != tc.micros || got.Type() != target {
+			t.Fatalf("epoch %.17g: got %d (%v), want %d as timestamptz", tc.seconds, micros, err, tc.micros)
+		}
+	}
+	for _, tc := range []struct {
+		seconds float64
+		message string
+	}{
+		{math.NaN(), "timestamp cannot be NaN"},
+		{math.Nextafter(-210866803200, math.Inf(-1)), `timestamp out of range: "-2.10867e+11"`},
+		{9224318016000, `timestamp out of range: "9.22432e+12"`},
+		{1e20, `timestamp out of range: "1e+20"`},
+	} {
+		_, err := TimestampFromUnixSeconds(target, tc.seconds)
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "22008" || diagnostic.Message != tc.message {
+			t.Fatalf("epoch %.17g: got %v, want 22008 %s", tc.seconds, err, tc.message)
+		}
+	}
+}

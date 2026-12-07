@@ -507,6 +507,7 @@
 1155	timestamptz_le	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1184 1184	\N	\N	\N	false	\N	timestamp_le	\N	false	\N
 1156	timestamptz_ge	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1184 1184	\N	\N	\N	false	\N	timestamp_ge	\N	false	\N
 1157	timestamptz_gt	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1184 1184	\N	\N	\N	false	\N	timestamp_gt	\N	false	\N
+1158	to_timestamp	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	1184	701	\N	\N	\N	false	\N	float8_timestamptz	\N	false	\N
 1159	timezone	11	12	1	0	0	0	f	false	false	true	false	i	s	2	0	1114	25 1184	\N	\N	\N	false	\N	timestamptz_zone	\N	false	\N
 1162	interval_eq	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1186 1186	\N	\N	\N	false	\N	interval_eq	\N	false	\N
 1163	interval_ne	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1186 1186	\N	\N	\N	false	\N	interval_ne	\N	false	\N

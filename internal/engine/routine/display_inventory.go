@@ -727,6 +727,7 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	1155: {Language: catalog.InternalRoutineLanguage, Source: "timestamp_le"},
 	1156: {Language: catalog.InternalRoutineLanguage, Source: "timestamp_ge"},
 	1157: {Language: catalog.InternalRoutineLanguage, Source: "timestamp_gt"},
+	1158: {Language: catalog.InternalRoutineLanguage, Source: "float8_timestamptz"},
 	1159: {Language: catalog.InternalRoutineLanguage, Source: "timestamptz_zone"},
 	1162: {Language: catalog.InternalRoutineLanguage, Source: "interval_eq"},
 	1163: {Language: catalog.InternalRoutineLanguage, Source: "interval_ne"},

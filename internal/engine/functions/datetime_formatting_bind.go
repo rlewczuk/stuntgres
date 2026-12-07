@@ -8,6 +8,9 @@ import (
 
 func bindDatetimeFormatting(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
+	if name == "to_timestamp" && len(raw.Args) == 1 {
+		return bindDatetimeEpoch(b, raw, visible)
+	}
 	var small [4]Argument
 	operands := small[:min(len(raw.Args), len(small))]
 	if len(raw.Args) > len(small) && len(raw.Args) <= 100 {

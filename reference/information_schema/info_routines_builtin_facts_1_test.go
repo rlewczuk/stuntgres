@@ -439,6 +439,7 @@ var irBuiltinFacts1 = []irBuiltinFact{
 	{1155, "timestamptz_le", "timestamp_le", "INTERNAL", "INVOKER"},
 	{1156, "timestamptz_ge", "timestamp_ge", "INTERNAL", "INVOKER"},
 	{1157, "timestamptz_gt", "timestamp_gt", "INTERNAL", "INVOKER"},
+	{1158, "to_timestamp", "float8_timestamptz", "INTERNAL", "INVOKER"},
 	{1159, "timezone", "timestamptz_zone", "INTERNAL", "INVOKER"},
 	{1162, "interval_eq", "interval_eq", "INTERNAL", "INVOKER"},
 	{1163, "interval_ne", "interval_ne", "INTERNAL", "INVOKER"},

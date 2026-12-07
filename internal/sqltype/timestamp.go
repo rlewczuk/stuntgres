@@ -88,6 +88,35 @@ func (v Value) Timestamp() (int64, error) {
 	}
 	return v.integer, nil
 }
+
+// TimestampFromUnixSeconds converts binary64 seconds since 1970 to PostgreSQL
+// timestamp microseconds since 2000.
+func TimestampFromUnixSeconds(d *Descriptor, seconds float64) (Value, error) {
+	const postgresEpochSeconds = 946684800
+	const microsPerSecond = 1000000
+	switch {
+	case math.IsNaN(seconds):
+		return Value{}, sqlstate.New("22008", "timestamp cannot be NaN")
+	case math.IsInf(seconds, -1):
+		return TimestampValue(d, TimestampNegativeInfinity)
+	case math.IsInf(seconds, 1):
+		return TimestampValue(d, TimestampPositiveInfinity)
+	case seconds < float64(timestampMinimum/microsPerSecond+postgresEpochSeconds) ||
+		seconds >= float64(timestampEnd/microsPerSecond+postgresEpochSeconds):
+		return Value{}, unixSecondsRangeError(seconds)
+	}
+	shifted := float64(seconds - postgresEpochSeconds)
+	micros := math.RoundToEven(shifted * microsPerSecond)
+	if micros < float64(timestampMinimum) || micros >= float64(timestampEnd) {
+		return Value{}, unixSecondsRangeError(seconds)
+	}
+	return TimestampValue(d, int64(micros))
+}
+
+func unixSecondsRangeError(seconds float64) error {
+	return sqlstate.New("22008", `timestamp out of range: "`+strconv.FormatFloat(seconds, 'g', 6, 64)+`"`)
+}
+
 func (d *Descriptor) validTypmod(p int32) bool {
 	if d.IsArray() {
 		return d.element.validTypmod(p)

@@ -35,9 +35,7 @@ func TestReferenceDatetimeFormattingSignaturesOwnerBoundary(t *testing.T) {
 	for _, typ := range []string{"smallint", "integer", "bigint", "numeric", "real", "double precision"} {
 		cases = append(cases, datetimeFormattingCase{name: "numeric owner/" + typ, expression: "to_char(12::" + typ + ",'FM999')", want: "12"})
 	}
-	d := datetimeFormattingDiagnostic("0A000", "epoch to_timestamp is unsupported", "", "")
-	d.Position = "8"
-	cases = append(cases, datetimeFormattingCase{name: "epoch owner", expression: "to_timestamp(0)::text", want: "1970-01-01 00:00:00+00", nativeDiagnostic: d})
+	cases = append(cases, datetimeFormattingCase{name: "epoch owner", expression: "to_timestamp(0)::text", want: "1970-01-01 00:00:00+00"})
 	datetimeFormattingCases(t, cases)
 }
 

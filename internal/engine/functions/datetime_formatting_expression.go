@@ -52,12 +52,6 @@ func resolveDatetimeFormatting(name string, visible, variadic bool, operands []A
 	numeric := func(id sqltype.ID) bool {
 		return id == sqltype.Int2 || id == sqltype.Int4 || id == sqltype.Int8 || id == sqltype.Numeric || id == sqltype.Float4 || id == sqltype.Float8
 	}
-	if visible && !variadic && name == "to_timestamp" && len(operands) == 1 {
-		d := operands[0].Usage.Type
-		if d == nil || numeric(d.BaseType().ID()) {
-			return datetimeFormattingSelection{Unsupported: "epoch to_timestamp is unsupported"}
-		}
-	}
 	if !visible || len(operands) != 2 || variadic {
 		return datetimeFormattingSelection{Resolution: Missing}
 	}

@@ -252,6 +252,9 @@ func (DatetimeAgeFinite) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.DatetimeAgeFinite")
 }
 func (DatetimeBin) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.DatetimeBin") }
+func (datetimeEpoch) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("functions.DatetimeEpoch")
+}
 func (DatetimeFormatting) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.DatetimeFormatting")
 }

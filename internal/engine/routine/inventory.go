@@ -822,6 +822,7 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{1155, ids.PGCatalogNamespaceOID, "timestamptz_le", "1184,1184"}, catalog.FunctionRoutine, 16, true, expr.Immutable, 's', false, 0, 0, functions.OperatorRoutineProvider, nil},
 	{catalog.RoutineIdentity{1156, ids.PGCatalogNamespaceOID, "timestamptz_ge", "1184,1184"}, catalog.FunctionRoutine, 16, true, expr.Immutable, 's', false, 0, 0, functions.OperatorRoutineProvider, nil},
 	{catalog.RoutineIdentity{1157, ids.PGCatalogNamespaceOID, "timestamptz_gt", "1184,1184"}, catalog.FunctionRoutine, 16, true, expr.Immutable, 's', false, 0, 0, functions.OperatorRoutineProvider, nil},
+	{catalog.RoutineIdentity{1158, ids.PGCatalogNamespaceOID, "to_timestamp", "701"}, catalog.FunctionRoutine, 1184, true, expr.Immutable, 's', false, 0, 0, functions.DatetimeRoutineProvider, nil},
 	{catalog.RoutineIdentity{1159, ids.PGCatalogNamespaceOID, "timezone", "25,1184"}, catalog.FunctionRoutine, 1114, true, expr.Immutable, 's', false, 0, 0, functions.DatetimeRoutineProvider, nil},
 	{catalog.RoutineIdentity{1162, ids.PGCatalogNamespaceOID, "interval_eq", "1186,1186"}, catalog.FunctionRoutine, 16, true, expr.Immutable, 's', false, 0, 0, functions.OperatorRoutineProvider, nil},
 	{catalog.RoutineIdentity{1163, ids.PGCatalogNamespaceOID, "interval_ne", "1186,1186"}, catalog.FunctionRoutine, 16, true, expr.Immutable, 's', false, 0, 0, functions.OperatorRoutineProvider, nil},
