@@ -18,6 +18,10 @@ imports core or owns a live session, mutex or the publish step.
 - Retag/remap walkers copy changed structure and share unchanged immutable backing.
   Address mapping, full reference mapping, principal mapping and type-generation
   mapping are distinct contracts.
+- Released node-tree payloads travel through the same remappers as their
+  expressions and queries. The mapper's request context fences every step; Const
+  images are regenerated once, after reference and descriptor mapping. Provider
+  validation and runtime rewrites leave payloads alone.
 - Explicit routine publish/transport helpers authenticate actual predecessor
   and selected recipe provenance before producing candidates. Metadata changes
   do not silently rebuild physical produced keys or replay earlier row effects.

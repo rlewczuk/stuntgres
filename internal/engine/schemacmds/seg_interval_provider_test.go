@@ -281,7 +281,7 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 		next.RemoveDescriptor(source)
 	}
 	for source, destination := range mapping {
-		descriptor := extension.RemapDescriptor(before.Get(source), mapping)
+		descriptor := enginetest.Must(extension.RemapDescriptor(t.Context(), before.Get(source), mapping))
 		if typ, ok := descriptor.(*catalog.Type); ok {
 			n := *typ
 			n.SQLType = types[typ.SQLType]
@@ -315,7 +315,7 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 		}
 		return old
 	}
-	procedure := extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)
+	procedure := extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)
 	mapper := stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: typeMapper, Procedure: procedure}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "same", Usage: call.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{selected}}
 	remapped, err := mapper.Query(query)

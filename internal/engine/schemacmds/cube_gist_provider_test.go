@@ -266,16 +266,16 @@ func TestCubeGiSTProviderIdentity(t *testing.T) {
 		t.Fatalf("cube GiST dependency bag: got %v, want %v", gotEdges, wantEdges)
 	}
 
-	remap := extension.DescriptorRemapper(mapping)
-	mappedClass := remap(class).(*catalog.OperatorClass)
-	mappedExt := remap(ext).(*catalog.Extension)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mappedClass := enginetest.Must(remap(class)).(*catalog.OperatorClass)
+	mappedExt := enginetest.Must(remap(ext)).(*catalog.Extension)
 	if mappedClass.Address() != mapping[class.Address()] || mappedClass.InputType != newCube || mappedClass.Family != mapping[family.Address()].ObjectID || mappedClass.Extension != mappedExt.Address() ||
 		!mappedClass.Origin.Valid(mappedClass.Address()) || mappedClass.Origin.Installation != mappedExt.Installation || mappedClass.Origin.Installation == class.Origin.Installation {
 		t.Fatal("reminted class does not own a separate installation graph", mappedClass)
 	}
 	for _, proof := range supports {
-		p := remap(proof.proc).(*catalog.Procedure)
-		row := remap(proof.row).(*catalog.OperatorFamilySupport)
+		p := enginetest.Must(remap(proof.proc)).(*catalog.Procedure)
+		row := enginetest.Must(remap(proof.row)).(*catalog.OperatorFamilySupport)
 		owner := ids.ObjectAddress{}
 		if proof.row.Number != 8 {
 			owner = mappedClass.Address()

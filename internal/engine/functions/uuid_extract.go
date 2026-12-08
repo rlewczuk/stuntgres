@@ -33,6 +33,14 @@ func (k UUIDExtractKind) Name() string {
 	return ""
 }
 
+// RoutineOID is the released routine identity.
+func (k UUIDExtractKind) RoutineOID() uint32 {
+	if k == UUIDExtractTimestamp {
+		return 6342
+	}
+	return 6343
+}
+
 func (k UUIDExtractKind) Result() sqltype.ID {
 	if k == UUIDExtractTimestamp {
 		return sqltype.Timestamptz

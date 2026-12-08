@@ -246,7 +246,7 @@ func TestPgcryptoControlRemap(t *testing.T) {
 		next.RemoveDescriptor(address)
 	}
 	for address, destination := range mapping {
-		descriptor := extension.RemapDescriptor(before.Get(address), mapping)
+		descriptor := enginetest.Must(extension.RemapDescriptor(t.Context(), before.Get(address), mapping))
 		next.SetDescriptor(destination, descriptor)
 		next.BindName(catalog.DescriptorNameKey(descriptor), destination)
 	}
@@ -341,7 +341,7 @@ func TestPgcryptoControlRemap(t *testing.T) {
 		ref.Epoch = next.Epoch()
 		return ref
 	}
-	mapper := &stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+	mapper := &stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 	query, err := mapper.Nested(project)
 	if err != nil {
 		t.Fatal("relocated query", err)

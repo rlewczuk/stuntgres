@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/analyze"
@@ -140,7 +141,8 @@ func RefreshTransformRoutines(
 	view := target.WithState(state)
 	operation := &transformRoutineRefresh{pair: pair, revisions: make(map[ids.ObjectAddress]transformRevisionChange), revision: revision}
 	var validated map[*catalog.Procedure]bool
-	remap := newRoutineRemap(view, nil, nil, nil, true, func(p *catalog.Procedure) error {
+	ctx := context.Background()
+	remap := newRoutineRemap(ctx, view, nil, nil, nil, true, func(p *catalog.Procedure) error {
 		// Validate the original against the immutable pre-mutation source.
 		// This never substitutes a current body for a retained executable.
 		old, ok := source.Procedure(p.Address())
@@ -196,7 +198,7 @@ func RefreshTransformRoutines(
 	if err := reownRoutineDeclarations(view, state, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, remap, operation); err != nil {
 		return nil, err
 	}
-	if err := reownExpressions(view, state, nil, true, remap, false, source); err != nil {
+	if err := reownExpressions(ctx, view, state, nil, true, remap, false, source); err != nil {
 		return nil, err
 	}
 	var result []catalog.Descriptor

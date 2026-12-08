@@ -3,6 +3,7 @@ package pgcatalog
 import (
 	"fmt"
 	"math"
+
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -249,8 +250,10 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 	bound := sqltype.Null(source.Columns[33].Usage.Type)
 	if relation.Membership != nil {
 		parent, ok := view.Relation(relation.Membership.Parent)
-		if !ok || parent.Partition == nil {
-			return nil, fmt.Errorf("stuntgres: missing partition bound parent")
+		if !ok || parent.Partition == nil ||
+			relation.Membership.Strategy != parent.Partition.Strategy ||
+			relation.Membership.ReleaseTree.RecipeKind() != sqltype.NodeTreeRecipePartition {
+			return nil, fmt.Errorf("stuntgres: invalid captured partition bound owner")
 		}
 		bound = checked(sqltype.Tree(bound.Type(), partitionBoundTree{membership: relation.Membership, keys: parent.Partition.Keys}))
 	}

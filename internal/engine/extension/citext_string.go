@@ -83,7 +83,10 @@ func (p *citextProvider) stageStrings(stage Stage, ext *catalog.Extension, owner
 			Installed:       m.Declaration(),
 			Implementation:  p,
 		}
-		routine.DeclarationBody = citextStringDeclarationBodies[i]
+		routine.DeclarationBody, err = captureCitextDeclaration(stage.Context(), stage.CurrentRead(), typ, i, false)
+		if err != nil {
+			return err
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(routine)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, m.Name))
 		}

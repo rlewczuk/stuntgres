@@ -1,6 +1,7 @@
 package extension
 
 import (
+	"context"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
@@ -14,6 +15,9 @@ import (
 type Stage interface {
 	ddl.Allocator
 	ddl.TypeStaging
+	// Context is the borrowed installation operation context. Metadata capture
+	// must finish before publication and must never detach request cancellation.
+	Context() context.Context
 
 	// InitializePgcrypto performs the stock provider's physical-session C
 	// initializer at its actual member-validation point, not at catalog lookup.

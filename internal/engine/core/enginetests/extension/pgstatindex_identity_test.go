@@ -18,15 +18,23 @@ func TestPgstatindexProviderCanonicalRemap(t *testing.T) {
 	for i, a := range recipe.Members {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(940100 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mapped := remap(ext).(*catalog.Extension)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mappedDesc, err := remap(ext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapped := mappedDesc.(*catalog.Extension)
 	next := mapped.Installation
 	if next == recipe || !next.Valid() || next.Cohort != mapping[ext.Address()] || next.Implementation != recipe.Implementation || next.Version != "1.5" || len(next.Declarations) != 9 {
 		t.Fatal("lost sealed release")
 	}
 	for i, a := range recipe.Members {
 		original := view.MustProcedure(a)
-		p := remap(original).(*catalog.Procedure)
+		pDesc, err := remap(original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := pDesc.(*catalog.Procedure)
 		canonical := next.Declarations[i].(*catalog.Procedure)
 		member := extension.PgstattupleMembers[i]
 		if original.Name() != member.Name || original.Signature != member.Signature || original.Result != member.Result || original.Display.Source != member.Source || canonical.Display.Source != member.Source || canonical.Installed != member.Declaration {

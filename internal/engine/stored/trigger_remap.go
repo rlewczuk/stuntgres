@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -24,10 +25,11 @@ func RemapTriggers(
 	collation typedef.CollationRemapper,
 	procedure catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
-	return remapTriggers(read, d, mapping, ref, typ, collation, procedure, nil, false)
+	return remapTriggers(context.Background(), read, d, mapping, ref, typ, collation, procedure, nil, false)
 }
 
 func remapTriggers(
+	ctx context.Context,
 	read catalog.Read,
 	d *catalog.Relation,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
@@ -38,12 +40,17 @@ func remapTriggers(
 	refresh dependencyRefresh,
 	typeEvolution bool,
 ) (*catalog.Relation, error) {
+	ctx = nonNilContext(ctx)
 	if !d.HasTriggers() {
 		return d, nil
 	}
 	original := TriggersOf(d)
 	var list []Trigger
 	var slots map[int32]int
+	var addressMapper func(ids.ObjectAddress) ids.ObjectAddress
+	if mapping != nil {
+		addressMapper = objectAddressMapper(mapping)
+	}
 	for i, t := range original {
 		p := t.Parts()
 		if !typeEvolution {
@@ -57,15 +64,15 @@ func remapTriggers(
 				}
 			}
 			if p.Parent.ObjectID != 0 {
-				p.Parent = ref(ids.ObjectRef{Address: p.Parent}).Address
+				p.Parent = remapAddress(p.Parent, ref, addressMapper)
 			}
 			p.References = slices.Clone(p.References)
 			for j, a := range p.References {
-				p.References[j] = ref(ids.ObjectRef{Address: a}).Address
+				p.References[j] = remapAddress(a, ref, addressMapper)
 			}
 			p.AutoExtensions = slices.Clone(p.AutoExtensions)
 			for j, a := range p.AutoExtensions {
-				p.AutoExtensions[j] = ref(ids.ObjectRef{Address: a}).Address
+				p.AutoExtensions[j] = remapAddress(a, ref, addressMapper)
 			}
 		}
 		for _, address := range p.AutoExtensions {
@@ -97,20 +104,16 @@ func remapTriggers(
 					slots[attribute] = slot
 				}
 			}
-			p.When, err = RemapExpression(p.When, ref, slots)
+			mapper := newRuleRemapper(ctx, read, ref, typ, collation, 0, addressMapper, procedure, refresh)
+			p.When, err = mapper.scalar(p.When, ScalarRemap{RowRef: ref, Slots: slots, Query: mapper.Nested})
 			if err != nil {
 				return nil, err
 			}
-			mapper := &ViewQueryRemapper{Catalog: read, Type: typ, Collation: collation, Procedure: procedure}
-			p.When, _, err = mapper.retag(p.When, typ)
+			p.Presentation, err = remapViewMapped(ctx, read, p.Presentation, mapping, ref, typ, collation, refresh, mapper)
 			if err != nil {
 				return nil, err
 			}
-			p.Presentation, err = remapView(read, p.Presentation, mapping, ref, typ, collation, nil, procedure, refresh)
-			if err != nil {
-				return nil, err
-			}
-			binding, err := remapRuleBinding(read, *p.Binding, ref, typ, collation, 0, nil, procedure, refresh)
+			binding, err := remapRuleBindingMapped(read, *p.Binding, ref, typ, collation, mapper)
 			if err != nil {
 				return nil, err
 			}
@@ -133,6 +136,9 @@ func remapTriggers(
 			list = slices.Clone(original)
 		}
 		list[i] = next
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if list == nil {
 		return d, nil

@@ -23,7 +23,15 @@ func (b *Binder) bindMergeAction(raw parser.MergeActionExpr) (expr.Expr, error) 
 	if frame == 0 {
 		return nil, expr.ErrorAt("42601", "MERGE_ACTION() can only be used in the RETURNING list of a MERGE command", raw.Pos)
 	}
-	return plan.MergeActionExpr{Info: b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, expr.Properties{RowDependent: true}), Scope: 1, Frame: frame}, nil
+	info := b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, expr.Properties{RowDependent: true})
+	if b.capturesReleaseScalar() {
+		var err error
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeMergeSupportFunc, sqltype.NodeTreeType(info.Usage.Type), sqltype.NodeTreeUint(uint64(info.Usage.Collation.ID)), sqltype.NodeTreeLocation())
+		if err != nil {
+			return nil, err
+		}
+	}
+	return plan.MergeActionExpr{Info: info, Scope: 1, Frame: frame}, nil
 }
 func (b *Binder) mergeReturningFrame(frame uint32) bool {
 	if frame == b.Query.FrameID() && b.Target.returningAliases != nil && b.Target.returningAliases.mode == returningMerge {

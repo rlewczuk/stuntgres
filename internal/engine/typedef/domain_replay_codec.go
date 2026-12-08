@@ -40,6 +40,7 @@ type DomainReplayNode struct {
 	Elements       *[]DomainReplayNode      `json:"elements,omitempty"`
 	Seg            *sqltype.SegDatum        `json:"seg,omitempty"`
 	StatisticsTree *string                  `json:"statistics_tree,omitempty"`
+	ExactTree      *DomainReplayTree        `json:"exact_tree,omitempty"`
 }
 
 type DomainReplayMember struct {
@@ -133,6 +134,9 @@ func validateDomainReplayJSON(decoder *json.Decoder) error {
 				return err
 			}
 		}
+		if (seen["provider"] || seen["version"] || seen["slot"]) && (!seen["provider"] || !seen["version"] || !seen["slot"]) {
+			return fmt.Errorf("incomplete native replay extension origin")
+		}
 		if seen["lower"] != seen["length"] {
 			return fmt.Errorf("incomplete native domain replay dimension")
 		}
@@ -170,31 +174,48 @@ func DecodeDomainReplay(comment string) (DomainReplayRecord, bool, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if !utf8.Valid(raw) {
-		return fail(fmt.Errorf("invalid UTF8 payload"))
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	if err = validateDomainReplayJSON(decoder); err != nil {
-		return fail(err)
-	}
-	if _, err = decoder.Token(); err != io.EOF {
-		return fail(fmt.Errorf("trailing JSON data"))
-	}
-	decoder = json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
 	var record DomainReplayRecord
-	if err = decoder.Decode(&record); err != nil {
+	if err := decodeStrictDomainReplay(raw, &record); err != nil {
 		return fail(err)
 	}
 	if record.Schema == "" || record.Table == "" || len(record.Cells) == 0 {
 		return fail(fmt.Errorf("missing target or cells"))
 	}
 	for _, cell := range record.Cells {
-		if cell.Value != nil && cell.Value.Kind == "timestamp_exact" && !cell.Value.Shape("timestamp_exact") {
-			return fail(fmt.Errorf("invalid exact timestamp shape"))
+		if cell.Column == "" || !cell.Value.validShape(false) {
+			return fail(fmt.Errorf("invalid native replay cell shape"))
 		}
 	}
 	return record, true, nil
+}
+
+// DecodeStatisticsReplayNode uses the same closed constructor shapes as rows.
+// Only the statistics adapter can instantiate a grouping-only tree key.
+func DecodeStatisticsReplayNode(raw []byte) (DomainReplayNode, error) {
+	var node DomainReplayNode
+	if err := decodeStrictDomainReplay(raw, &node); err != nil {
+		return DomainReplayNode{}, err
+	}
+	if !node.validShape(true) {
+		return DomainReplayNode{}, fmt.Errorf("invalid statistics value constructor")
+	}
+	return node, nil
+}
+
+func decodeStrictDomainReplay(raw []byte, record any) error {
+	if !utf8.Valid(raw) {
+		return fmt.Errorf("invalid UTF8 payload")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	if err := validateDomainReplayJSON(decoder); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return fmt.Errorf("trailing JSON data")
+	}
+	decoder = json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(record)
 }
 
 func PairDomainReplay(script string, statements []parser.Statement, records []PositionedDomainReplay) (map[*parser.Insert]DomainReplayRecord, error) {
@@ -239,8 +260,42 @@ func PairDomainReplay(script string, statements []parser.Statement, records []Po
 	return pairs, nil
 }
 
+// Grouping-only keys are accepted only by the retained statistics adapter.
+func (n *DomainReplayNode) validShape(statistics bool) bool {
+	if n == nil || !n.Shape(n.Kind) {
+		return false
+	}
+	switch n.Kind {
+	case "exact_tree":
+		return n.ExactTree.validShape()
+	case "statistics_tree":
+		return statistics
+	case "domain":
+		return n.Base.validShape(statistics)
+	case "array":
+		for i := range *n.Elements {
+			if !(*n.Elements)[i].validShape(statistics) {
+				return false
+			}
+		}
+	case "composite":
+		for _, member := range *n.Members {
+			if member.Name == "" || !member.Value.validShape(statistics) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (n *DomainReplayNode) Shape(kind string) bool {
 	if n == nil || n.Kind != kind {
+		return false
+	}
+	if kind == "exact_tree" {
+		return n.ExactTree != nil && n.Type == nil && n.Scalar == nil && n.Base == nil && n.Members == nil && n.Dimensions == nil && n.Elements == nil && n.Seg == nil && n.StatisticsTree == nil
+	}
+	if n.ExactTree != nil {
 		return false
 	}
 	if kind == "statistics_tree" {

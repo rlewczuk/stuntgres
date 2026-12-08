@@ -45,6 +45,7 @@ type ViewParts struct {
 	CheckOption        CheckMode
 	Options            []string // Immutable ordered installed name=value facts, including explicit false.
 	Rule               ids.OID
+	RewriteTree        *sqltype.NodeTreePayload
 	Consumer           ids.ObjectAddress
 	Temporary          ids.SessionToken
 	References         map[ids.ObjectRef]catalog.Descriptor

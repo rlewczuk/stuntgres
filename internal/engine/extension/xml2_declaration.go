@@ -53,7 +53,7 @@ func (p *XML2Provider) SupportsRoutineConfiguration(d *catalog.Procedure) bool {
 		len(origin.Members) != len(functions.XML2Members) ||
 		slot >= len(xml2Bodies) ||
 		xml2Bodies[slot] == nil ||
-		d.DeclarationBody != xml2Bodies[slot] {
+		!sameDeclarationBody(d.DeclarationBody, xml2Bodies[slot]) {
 		return false
 	}
 	member := functions.XML2Members[slot]

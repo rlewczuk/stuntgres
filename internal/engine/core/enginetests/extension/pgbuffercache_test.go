@@ -247,13 +247,13 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 		}
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 920000}, n.Ref.Address: {ClassID: ids.ProcedureClassID, ObjectID: 920001}}
 		state := catalog.CloneState(view.State())
-		descriptor := extension.DescriptorRemapper(mapping)
+		descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 		for old := range mapping {
 			state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 			state.RemoveDescriptor(old)
 		}
 		for old, address := range mapping {
-			next := descriptor(view.Get(old))
+			next := enginetest.Must(descriptor(view.Get(old)))
 			state.SetDescriptor(address, next)
 			state.BindName(catalog.DescriptorNameKey(next), address)
 		}
@@ -263,7 +263,7 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 			if _, mapped := mapping[address]; mapped {
 				continue
 			}
-			member := descriptor(view.Get(address))
+			member := enginetest.Must(descriptor(view.Get(address)))
 			state.SetDescriptor(member.Address(), member)
 		}
 		state.SetEpoch(state.Epoch() + 1)

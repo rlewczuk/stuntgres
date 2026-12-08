@@ -101,7 +101,11 @@ func TestDeparseConstraintsStrictnessAndSuppliedAttributes(t *testing.T) {
 	treeType, _ := view.LookupType(sqltype.PgNodeTree)
 	boolType, _ := view.LookupType(sqltype.Bool)
 	literal := func(v sqltype.Value) expr.Expr {
-		return plan.LiteralExpr{Info: expr.Info{Usage: v.Type().Usage()}, Value: v}
+		info := expr.Info{Usage: v.Type().Usage()}
+		if v.Type() != treeType {
+			info.ReleaseTree = enginetest.Must(sqltype.NewNodeTreeConst(t.Context(), info.Usage, v))
+		}
+		return plan.LiteralExpr{Info: info, Value: v}
 	}
 	zero, _ := sqltype.OIDValue(oidType, 0)
 	tree, err := plan.CatalogTree(treeType, literal(zero))

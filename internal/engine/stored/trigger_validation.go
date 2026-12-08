@@ -1,7 +1,6 @@
 package stored
 
 import (
-	"context"
 	"fmt"
 	"slices"
 
@@ -10,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
-	"stuntgres/internal/sqltype"
 )
 
 func validateTriggerWhen(read catalog.Read, owner *catalog.Relation, p TriggerParts) error {
@@ -107,18 +105,10 @@ func validateTriggerWhen(read catalog.Read, owner *catalog.Relation, p TriggerPa
 	// A valid executable carrier must also retain every semantic DROP edge.
 	// Use the same pinned-provider filtering as declaration capture and policy
 	// validation, rather than trusting a separately supplied reference list.
-	references, err := ExpressionDependRefs(context.Background(), read, p.When)
-	if err != nil {
+	if err := validateExpressionDependencyCoverage(read, p.When, p.References); err != nil {
 		return err
 	}
-	for _, address := range references {
-		if !slices.Contains(p.References, address) {
-			return fmt.Errorf("stuntgres: missing trigger WHEN expression dependency")
-		}
-	}
-	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
-	_, _, err = RetagTypes(read, p.When, identity)
-	if err != nil {
+	if err := ValidateExpressionProviders(read, p.When); err != nil {
 		return err
 	}
 	if err := p.Presentation.validateTriggerLiterals(read, owner, p.Events); err != nil {

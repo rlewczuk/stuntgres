@@ -80,7 +80,7 @@ func (s *dumpScript) installations() ([]replayInstallation, error) {
 
 // canonicalInstallationCatalog is a rendering-only projection of the script-sealed
 // declaration facts. It neither installs providers nor publishes descriptors.
-func (s *dumpScript) canonicalInstallationCatalog(item replayInstallation) (catalog.Read, error) {
+func (s *dumpScript) canonicalInstallationCatalog(ctx context.Context, item replayInstallation) (catalog.Read, error) {
 	if len(item.recipe.Declarations) != len(item.recipe.Members) {
 		return catalog.Read{}, fmt.Errorf("stuntgres: incomplete installation replay recipe")
 	}
@@ -95,7 +95,11 @@ func (s *dumpScript) canonicalInstallationCatalog(item replayInstallation) (cata
 			return catalog.Read{}, extension.InvalidProviderDescriptor()
 		}
 		if ns := d.Namespace(); ns != (ids.ObjectAddress{}) {
-			d = extension.RemapDescriptor(d, map[ids.ObjectAddress]ids.ObjectAddress{ns: namespace})
+			var err error
+			d, err = extension.RemapDescriptor(ctx, d, map[ids.ObjectAddress]ids.ObjectAddress{ns: namespace})
+			if err != nil {
+				return catalog.Read{}, err
+			}
 		}
 		if typ, ok := d.(*catalog.Type); ok {
 			n := *typ
@@ -189,7 +193,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			schedule.finish(index)
 			return nil
 		}
-		baseline, err := s.canonicalInstallationCatalog(item)
+		baseline, err := s.canonicalInstallationCatalog(ctx, item)
 		if err != nil {
 			return err
 		}

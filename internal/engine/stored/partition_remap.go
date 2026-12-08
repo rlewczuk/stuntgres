@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -22,7 +23,22 @@ func RemapPartitionDescriptor(
 	collation typedef.CollationRemapper,
 	procedure catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: originalProcedureMapper(view, mapping, procedure)}
+	return remapPartitionDescriptor(context.Background(), view, d, ref, typ, mapping, typesOnly, collation, procedure)
+}
+
+func remapPartitionDescriptor(
+	ctx context.Context,
+	view catalog.Read,
+	d *catalog.Relation,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
+	ctx = nonNilContext(ctx)
+	mapper := newRuleRemapper(ctx, view, ref, typ, collation, 0, objectAddressMapper(mapping), originalProcedureMapper(ctx, view, mapping, procedure), nil)
 	next := *d
 	if d.Partition != nil {
 		definition := *d.Partition
@@ -62,19 +78,11 @@ func RemapPartitionDescriptor(
 			}
 			if key.Derived != nil {
 				derived := *key.Derived
-				derived.Definition, err = RemapScalar(derived.Definition, ref, ScalarRemap{Query: mapper.Nested})
+				derived.Definition, err = mapper.scalar(derived.Definition, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 				if err != nil {
 					return nil, err
 				}
-				derived.Definition, _, err = mapper.retag(derived.Definition, typ)
-				if err != nil {
-					return nil, err
-				}
-				derived.Execution, err = RemapScalar(derived.Execution, ref, ScalarRemap{Query: mapper.Nested})
-				if err != nil {
-					return nil, err
-				}
-				derived.Execution, _, err = mapper.retag(derived.Execution, typ)
+				derived.Execution, err = mapper.scalar(derived.Execution, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 				if err != nil {
 					return nil, err
 				}
@@ -162,7 +170,17 @@ func RemapPartitionDescriptor(
 				tuple[i].Value = value
 			}
 		}
+		if d.Membership.ReleaseTree != nil {
+			var err error
+			membership.ReleaseTree, err = remapPartitionBoundTree(ctx, d.Membership, &membership, typ, collation)
+			if err != nil {
+				return nil, err
+			}
+		}
 		next.Membership = &membership
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return &next, nil
 }

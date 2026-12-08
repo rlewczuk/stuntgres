@@ -198,7 +198,7 @@ func TestDictionaryRemap(t *testing.T) {
 	}
 	d.Runtime = runtime
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{d.Address(): {ClassID: ids.TSDictionaryClassID, ObjectID: 91001}, d.Namespace(): {ClassID: ids.NamespaceClassID, ObjectID: 91002}, d.Template: {ClassID: ids.TSTemplateClassID, ObjectID: 91003}}
-	mapped := extension.RemapDescriptor(&d, mapping).(*catalog.TSDictionary)
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), &d, mapping)).(*catalog.TSDictionary)
 	if mapped == &d || mapped.Address() != mapping[d.Address()] || mapped.Namespace() != mapping[d.Namespace()] || mapped.Template != mapping[d.Template] || mapped.Runtime != runtime || !reflect.DeepEqual(mapped.Options, d.Options) || d.Address().ObjectID != 90001 {
 		t.Fatal("dictionary remap identity/options/provider", mapped, d)
 	}

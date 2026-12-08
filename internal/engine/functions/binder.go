@@ -21,6 +21,12 @@ type Binder interface {
 	argumentCoercer
 	// CanCoerce is an effect-free catalog-aware feasibility probe.
 	CanCoerce(sqltype.Usage, sqltype.Usage, sqltype.CoercionContext) bool
+	// CapturesRelease reports that the bound expression is stored with its
+	// released node-tree payload.
+	CapturesRelease() bool
+	// CaptureReleaseCoercion wraps an already analyzed operand using the
+	// selected cast metadata, without constructing or evaluating a provider.
+	CaptureReleaseCoercion(expr.Expr, sqltype.Usage, sqltype.CoercionContext, int64) (*sqltype.NodeTreePayload, error)
 
 	// Type returns the binding catalog's descriptor for a builtin type.
 	Type(sqltype.ID) *sqltype.Descriptor
@@ -88,8 +94,9 @@ type Binder interface {
 	// input when comparing values of the type needs it.
 	CaptureComparisonInput(*sqltype.Descriptor) error
 	// Literal returns the engine's literal node for a constant, positioned at
-	// pos with immutable properties; omitted default arguments use it.
-	Literal(sqltype.Value, parser.Position) expr.Expr
+	// pos with immutable properties. A STRICT fold can retain its original
+	// released analysis instead of presenting the executable replacement.
+	Literal(sqltype.Value, parser.Position, ...*sqltype.NodeTreePayload) expr.Expr
 	// Context is the binding statement's cancellation context, for input
 	// conversions performed while binding.
 	Context() context.Context

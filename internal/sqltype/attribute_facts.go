@@ -185,26 +185,41 @@ func (v Value) ValidResult(u Usage) bool {
 	if v.typ == u.Type && v.null && u.QueryNullUsage() {
 		return true
 	}
-	if v.typ != nil && !v.null && v.typ.BaseType().id == XML && !v.validXML() {
+	if v.typ == nil || v.typ != u.Type || !v.typ.Concrete() {
 		return false
 	}
-	if v.typ != nil &&
-		!v.null &&
-		(v.typ.BaseType().IsSeg() && !v.installed.seg.valid() ||
-			v.typ.BaseType().IsCatalogVector() && !v.validCatalogVectorPayload() ||
-			v.typ.BaseType().IsHstore() && !v.validHstore()) {
-		return false
+	if v.null {
+		return true
 	}
-	return v.typ != nil &&
-		v.typ == u.Type &&
-		(v.typ.Concrete() || v.null && u.CatalogNullUsage()) &&
-		(v.null ||
-			(!v.typ.BaseType().IsEan13() || v.validEan13()) &&
-				(!v.typ.BaseType().IsIsbn() || v.validIsbn()) &&
-				(!v.typ.BaseType().IsIsbn13() || v.validIsbn13()) &&
-				(!v.typ.BaseType().IsIsmn() || v.validIsmn()) &&
-				(!v.typ.BaseType().IsIsmn13() || v.validIsmn13()) &&
-				(!v.typ.BaseType().IsIssn() || v.validIssn()) &&
-				(!v.typ.BaseType().IsIssn13() || v.validIssn13()) &&
-				(!v.typ.BaseType().IsUpc() || v.validUpc()))
+	base := v.typ.BaseType()
+	switch {
+	case base.id == PgNodeTree:
+		return canonicalTreeType(base) && v.validNodeTree()
+	case base.id == XML:
+		return v.validXML()
+	case base.IsSeg():
+		return v.installed.seg.valid()
+	case base.IsCatalogVector():
+		return v.validCatalogVectorPayload()
+	case base.IsHstore():
+		return v.validHstore()
+	case base.IsEan13():
+		return v.validEan13()
+	case base.IsIsbn():
+		return v.validIsbn()
+	case base.IsIsbn13():
+		return v.validIsbn13()
+	case base.IsIsmn():
+		return v.validIsmn()
+	case base.IsIsmn13():
+		return v.validIsmn13()
+	case base.IsIssn():
+		return v.validIssn()
+	case base.IsIssn13():
+		return v.validIssn13()
+	case base.IsUpc():
+		return v.validUpc()
+	default:
+		return true
+	}
 }

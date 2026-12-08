@@ -56,7 +56,7 @@ func preparePartitionChecks(
 			return ref
 		}
 		expression, err := stored.RemapScalar(source.Expression, func(ref ids.ObjectRef) ids.ObjectRef { return ref },
-			stored.ScalarRemap{RowRef: rowRef, Slots: slots})
+			stored.ScalarRemap{Context: h.Context(), RowRef: rowRef, Slots: slots})
 		if err != nil {
 			return result, err
 		}

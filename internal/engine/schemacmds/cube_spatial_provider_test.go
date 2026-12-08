@@ -214,9 +214,9 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 		next.UnbindName(catalog.DescriptorNameKey(before.Get(source)))
 		next.RemoveDescriptor(source)
 	}
-	remap := extension.DescriptorRemapper(mapping)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
 	for source, destination := range mapping {
-		descriptor := remap(before.Get(source))
+		descriptor := enginetest.Must(remap(before.Get(source)))
 		if typ, ok := descriptor.(*catalog.Type); ok {
 			n := *typ
 			n.SQLType = types[typ.SQLType]
@@ -367,7 +367,7 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 	t.Run("one_step_operator_collision_chain", func(t *testing.T) {
 		op := before.MustOperator(operators[0])
 		original := *op
-		if extension.RemapDescriptor(op, nil) != op {
+		if enginetest.Must(extension.RemapDescriptor(t.Context(), op, nil)) != op {
 			t.Fatal("unchanged operator copied")
 		}
 		addresses := []ids.ObjectAddress{op.Address(), op.Namespace(), op.Extension, {ClassID: ids.TypeClassID, ObjectID: op.Left}, {ClassID: ids.ProcedureClassID, ObjectID: op.Function}, {ClassID: ids.ProcedureClassID, ObjectID: op.Restriction}, {ClassID: ids.ProcedureClassID, ObjectID: op.Join}}
@@ -378,7 +378,7 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 			chain[address] = first
 			chain[first] = second
 		}
-		mapped := extension.RemapDescriptor(op, chain).(*catalog.Operator)
+		mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), op, chain)).(*catalog.Operator)
 		if mapped.Address() != chain[op.Address()] || mapped.Namespace() != chain[op.Namespace()] || mapped.Extension != chain[op.Extension] || mapped.Left != chain[addresses[3]].ObjectID || mapped.Right != mapped.Left || mapped.Function != chain[addresses[4]].ObjectID || mapped.Commutator != chain[op.Address()].ObjectID || mapped.Restriction != chain[addresses[5]].ObjectID || mapped.Join != chain[addresses[6]].ObjectID || *op != original {
 			t.Fatal("operator remap chased collision chain or mutated source", mapped)
 		}

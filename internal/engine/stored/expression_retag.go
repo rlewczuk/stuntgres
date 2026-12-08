@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 
 	"stuntgres/internal/engine/analyze"
@@ -38,7 +39,7 @@ func RetagTypes(
 			!analyze.QueryRoutineCarriersChanged(view, root) {
 			return root, nil
 		}
-		return remapViewQueryMapped(view, root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, retainedType, collations...)
+		return remapViewQueryMapped(context.Background(), view, root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, retainedType, collations...)
 	}, nil)
 }
 
@@ -47,6 +48,8 @@ func RetagTypes(
 // parameters of MapExpression of their own: these maps escape, the borrowed callbacks do not.
 // A nil map keeps what it would map.
 type ScalarRetag struct {
+	// Context, when set, cancels the traversal cooperatively.
+	Context context.Context
 	// Reader reads routine definitions; nil reads none.
 	Reader catalog.DefinitionReader
 	// Type maps descriptors; nil keeps every type.
@@ -67,7 +70,8 @@ type ScalarRetag struct {
 // MapExpression shares the complete copy-on-change traversal with catalog
 // retagging. query maps subquery roots (nil keeps them); leaf rewrites a node
 // before its children, without evaluating expressions, and a reported change
-// replaces the node.
+// replaces the node. Runtime rewrites with nil Type and Collation leave
+// retained node-tree payloads untouched.
 func MapExpression(
 	view catalog.Read,
 	node expr.Expr,
@@ -75,20 +79,37 @@ func MapExpression(
 	query func(plan.Node) (plan.Node, error),
 	leaf func(expr.Expr) (expr.Expr, bool, error),
 ) (expr.Expr, bool, error) {
+	var mapper *ViewQueryRemapper
+	if m.Type != nil || m.Collation != nil {
+		typ := m.Type
+		if typ == nil {
+			typ = keepType
+		}
+		mapper = &ViewQueryRemapper{Context: nonNilContext(m.Context), Catalog: view, Type: typ, Collation: m.Collation}
+	}
 	if m.Type == nil {
 		m.Type = keepType
 	}
 	if m.Procedure == nil {
 		m.Procedure = keepProcedure
 	}
-	return mapExpressionWithProcedure(view, node, &m, query, leaf, nil)
+	return mapExpressionRelease(mapper, view, node, &m, query, leaf, nil)
 }
 
 // MapExpressionChildren uses the same stored mapper's direct-child slots,
 // including nil slots, without descending into a child handled by the caller.
 // The callback is borrowed only for this synchronous structural operation.
 func MapExpressionChildren(view catalog.Read, node expr.Expr, child func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error) {
-	return mapExpressionWithProcedure(view, node, &ScalarRetag{Type: keepType, Procedure: keepProcedure}, nil, nil, child)
+	return mapExpressionRelease(nil, view, node, &ScalarRetag{Type: keepType, Procedure: keepProcedure}, nil, nil, child)
+}
+
+// ValidateExpressionProviders runs the per-carrier gates of the retag traversal
+// over an original retained tree. Without a release mapper the traversal has no
+// request context, remaps no payload and captures no physical Const; identity
+// projections leave every carrier as it is.
+func ValidateExpressionProviders(view catalog.Read, node expr.Expr) error {
+	_, _, err := mapExpressionRelease(nil, view, node, &ScalarRetag{Type: keepType, Procedure: keepProcedure}, nil, nil, nil)
+	return err
 }
 
 // keepType is the type map of a retag that keeps every type.
@@ -97,7 +118,7 @@ func keepType(t *sqltype.Descriptor) *sqltype.Descriptor { return t }
 // keepProcedure is the routine map of a retag that keeps every captured routine.
 func keepProcedure(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
 
-// retagWalker is one mapExpressionWithProcedure call: the catalog read and type and procedure maps
+// retagWalker is one mapExpressionRelease call: the catalog read and type and procedure maps
 // it applies, the node's info being rebuilt, and the sticky err and changed flag its children
 // share.
 type retagWalker struct {
@@ -111,9 +132,10 @@ type retagWalker struct {
 	typ               *sqltype.Descriptor
 	changed           bool
 	err               error
+	mapper            *ViewQueryRemapper // Nil for runtime rewrites and pure provider validation.
 }
 
-// retagChildren maps the children of one node for mapExpressionWithProcedure; its closures stay
+// retagChildren maps the children of one node for mapExpressionRelease; its closures stay
 // closures so that the caller's leaf, child and query callbacks are not moved to the heap.
 type retagChildren struct {
 	comparisonCollation func(ref sqltype.CollationRef) sqltype.CollationRef
@@ -124,14 +146,32 @@ type retagChildren struct {
 	queryMapper         func(plan.Node) (plan.Node, error)
 }
 
-func mapExpressionWithProcedure(
+func mapExpressionRelease(
+	mapper *ViewQueryRemapper,
 	view catalog.Read,
 	node expr.Expr,
 	m *ScalarRetag,
 	queryMapper func(plan.Node) (plan.Node, error),
 	leaf func(expr.Expr) (expr.Expr, bool, error),
 	directChild func(expr.Expr) (expr.Expr, bool, error),
-) (expr.Expr, bool, error) {
+) (result expr.Expr, replaced bool, failure error) {
+	ctx := m.Context
+	if mapper != nil {
+		ctx = mapper.ctx()
+	}
+	if ctx != nil {
+		defer func() {
+			if failure == nil {
+				failure = ctx.Err()
+			}
+			if failure != nil {
+				result, replaced = nil, false
+			}
+		}()
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+	}
 	reader, retainedType, recipe, substituteSources, procedure := m.Reader, m.Type, m.Recipe, m.SubstituteSources, m.Procedure
 	var collations []typedef.CollationRemapper
 	if m.Collation != nil {
@@ -167,6 +207,14 @@ func mapExpressionWithProcedure(
 	}
 	changed := typ != info.Usage.Type
 	info.Usage.Type = typ
+	if original := info.ReleaseTree; original != nil && mapper != nil {
+		var err error
+		info.ReleaseTree, err = mapper.remapRelease(original)
+		if err != nil {
+			return nil, false, err
+		}
+		changed = changed || info.ReleaseTree != original
+	}
 	if _, failure := routine.ExpressionRecipeDescriptor(node); failure != nil {
 		return nil, false, failure
 	}
@@ -184,6 +232,7 @@ func mapExpressionWithProcedure(
 		info:              info,
 		typ:               typ,
 		changed:           changed,
+		mapper:            mapper,
 	}
 	if w.info.RoutineReference != nil {
 		if err := w.remapRoutineReference(node, collations); err != nil {
@@ -211,7 +260,7 @@ func mapExpressionWithProcedure(
 		if directChild != nil {
 			next, replaced, failure = directChild(old)
 		} else {
-			next, replaced, failure = mapExpressionWithProcedure(view, old, m, queryMapper, leaf, nil)
+			next, replaced, failure = mapExpressionRelease(mapper, view, old, m, queryMapper, leaf, nil)
 		}
 		w.changed = w.changed || replaced
 		if next != nil && (leaf != nil || directChild != nil || replaced) {
@@ -1367,9 +1416,16 @@ func (w *retagWalker) subqueryExpr(ch retagChildren, n plan.SubqueryExpr, node e
 		if failure != nil {
 			return nil, false, failure
 		}
-		if root != n.QueryPlan.Root {
+		release := n.QueryPlan.ReleaseTree
+		if w.mapper != nil {
+			release, failure = w.mapper.remapRelease(release)
+			if failure != nil {
+				return nil, false, failure
+			}
+		}
+		if root != n.QueryPlan.Root || release != n.QueryPlan.ReleaseTree {
 			copy := *n.QueryPlan
-			copy.Root = root
+			copy.Root, copy.ReleaseTree = root, release
 			n.QueryPlan = &copy
 			w.changed = true
 			if ch.leaf != nil {
@@ -1453,7 +1509,7 @@ func (w *retagWalker) subqueryExpr(ch retagChildren, n plan.SubqueryExpr, node e
 	if len(n.Membership) != 0 {
 		old := n.Membership
 		n.Membership = make([]plan.Grouping, len(n.Comparisons))
-		mapper := ViewQueryRemapper{Catalog: w.view, Type: w.retainedType, Ref: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Procedure: w.procedure}
+		mapper := ViewQueryRemapper{Context: w.context(), Catalog: w.view, Type: w.retainedType, Ref: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Procedure: w.procedure}
 		for i, pair := range n.Comparisons {
 			n.Membership[i] = old[i]
 			n.Membership[i].Source.Usage = pair.Left.ResultUsage()
@@ -1779,7 +1835,8 @@ func (w *retagWalker) literalExpr(
 			}
 		}
 	}
-	if !w.changed && (w.view.State() == nil || w.view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
+	refresh := w.mapper != nil && w.mapper.constPending(n.ReleaseTree)
+	if !w.changed && !refresh && (w.view.State() == nil || w.view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
 		return node, false, nil
 	}
 	var collation typedef.CollationRemapper
@@ -1787,11 +1844,16 @@ func (w *retagWalker) literalExpr(
 		collation = collations[0]
 	}
 	previous := n.Value
-	n.Value, w.err = typedef.ReownDomainDatum(n.Value, w.typ, collation, w.view.State().ScalarImports(), w.view.State().ACLItemImport())
+	var imports map[*sqltype.Descriptor]*sqltype.Descriptor
+	var aclImport func(sqltype.Value) (sqltype.Value, error)
+	if state := w.view.State(); state != nil {
+		imports, aclImport = state.ScalarImports(), state.ACLItemImport()
+	}
+	n.Value, w.err = typedef.ReownDomainDatum(n.Value, w.typ, collation, imports, aclImport)
 	if w.err != nil {
 		return nil, false, w.err
 	}
-	w.changed = w.changed || n.Value != previous
+	w.changed = w.changed || refresh || n.Value != previous
 	if !w.changed {
 		return node, false, nil
 	}
@@ -2357,6 +2419,15 @@ func (w *retagWalker) result(node expr.Expr, rebound expr.Expr) (expr.Expr, bool
 		return node, false, nil
 	}
 	return rebound, true, nil
+}
+
+// context is the operation's request context, which a traversal without a
+// mapper does not have.
+func (w *retagWalker) context() context.Context {
+	if w.mapper == nil {
+		return nil
+	}
+	return w.mapper.Context
 }
 
 func (w *retagWalker) originalProcedure(original *catalog.Procedure) (*catalog.Procedure, bool) {

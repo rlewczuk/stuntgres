@@ -64,7 +64,12 @@ func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error)
 		if _, ok := b.authorityRelation(auth, ref.Address); ok {
 			info.RegclassRef = ref
 		}
-		return plan.LiteralExpr{Info: info, Value: sqltype.String(typ, text)}, ref, nil
+		value := sqltype.String(typ, text)
+		info.ReleaseTree, err = b.releaseConst(info.Usage, value)
+		if err != nil {
+			return nil, ref, err
+		}
+		return plan.LiteralExpr{Info: info, Value: value}, ref, nil
 	}
 	// This legacy provider also owns explicit REGCLASS annotations and sequence
 	// inputs. New contextual inquiry coercions must not widen its public boundary.
@@ -83,6 +88,10 @@ func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error)
 		return nil, ids.ObjectRef{}, err
 	}
 	info, err := b.CollatedInfo(b.Info(typ.Usage(), raw.SourcePosition(), CoercionProperties(node, coercionPlan)), node)
+	if err != nil {
+		return nil, ids.ObjectRef{}, err
+	}
+	info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Implicit)
 	if err != nil {
 		return nil, ids.ObjectRef{}, err
 	}

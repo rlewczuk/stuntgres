@@ -231,7 +231,7 @@ func TestSegProviderRemap(t *testing.T) {
 			continue
 		}
 		old := source.CatalogRead().MustProcedure(a)
-		next := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		next := enginetest.Must(extension.RemapDescriptor(t.Context(), old, mapping)).(*catalog.Procedure)
 		if next.Implementation != extension.StockSeg || next.Extension != destination.Address() {
 			t.Fatal("procedure remap authority")
 		}

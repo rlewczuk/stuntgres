@@ -406,7 +406,7 @@ func TestCubeProviderConflicts(t *testing.T) {
 				t.Fatal("negative validation mutated original manifest")
 			}
 		}
-		mapped := extension.RemapDescriptor(ext, map[ids.ObjectAddress]ids.ObjectAddress{ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 65000}}).(*catalog.Extension)
+		mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), ext, map[ids.ObjectAddress]ids.ObjectAddress{ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 65000}})).(*catalog.Extension)
 		if mapped.Members[1] == ext.Members[1] || !slices.Equal(original, ext.Members) {
 			t.Fatal("remapping aliased source membership")
 		}
@@ -471,7 +471,7 @@ func TestCubeProviderControls(t *testing.T) {
 			}
 			old := source.Catalog.State.MustProcedure(oldAddress)
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{base.Address(): imported.Address(), oldAddress: ext.Members[i+1]}
-			mapped := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+			mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), old, mapping)).(*catalog.Procedure)
 			actual := target.Catalog.State.MustProcedure(ext.Members[i+1])
 			if mapped.Signature != actual.Signature || mapped.Result != actual.Result || mapped == old {
 				t.Fatal("constructor formals/results did not remint", old, actual)

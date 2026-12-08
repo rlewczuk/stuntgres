@@ -14,7 +14,7 @@ import (
 // addresses through a newer catalog root. The memo is shared by all consumers
 // in one replacement.
 func ProcedureRemapper(
-	descriptor func(catalog.Descriptor) catalog.Descriptor,
+	descriptor func(catalog.Descriptor) (catalog.Descriptor, error),
 	principal catalog.ProcedureRemapper,
 	prepare func(*catalog.Procedure) error,
 ) catalog.ProcedureRemapper {
@@ -39,7 +39,11 @@ func ProcedureRemapper(
 			procedures[original] = n
 			return n, nil
 		}
-		remapped := descriptor(p).(*catalog.Procedure)
+		mapped, err := descriptor(p)
+		if err != nil {
+			return nil, err
+		}
+		remapped := mapped.(*catalog.Procedure)
 		if len(p.Body) == 0 && prepare == nil {
 			procedures[original] = remapped
 			return remapped, nil

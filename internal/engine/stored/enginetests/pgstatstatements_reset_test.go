@@ -215,7 +215,11 @@ func TestPgStatStatementsResetStored(t *testing.T) {
 			if err := extension.StockPgStatStatements.ValidateProcedure(view, old); err != nil {
 				return nil, err
 			}
-			return principals(extension.RemapDescriptor(old, mapping).(*catalog.Procedure))
+			remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+			if err != nil {
+				return nil, err
+			}
+			return principals(remapped.(*catalog.Procedure))
 		}
 		mapper := stored.ViewQueryRemapper{Catalog: tv, Ref: ref, Type: types, Procedure: procedure}
 		mapped, err := mapper.Nested(project)

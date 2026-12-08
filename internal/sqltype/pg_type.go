@@ -12,6 +12,7 @@ type PGTypeMetadata struct {
 	Collation                                                       uint32
 	Relation                                                        uint32 // Fixed descriptive catalog identity; grants no reader.
 	DefaultTree, Default                                            string
+	DefaultTreePayload                                              *NodeTreePayload
 	HasDefaultTree, HasDefault                                      bool
 }
 
@@ -69,6 +70,7 @@ func (d *Descriptor) PGTypeDomainMetadata(base PGTypeMetadata) PGTypeMetadata {
 	if d.IsBuiltin() && d.id == InfoTimeStamp {
 		// Preserve the pinned18.6 builtin inventory tree alongside its cooked recipe.
 		base.DefaultTree = "{SQLVALUEFUNCTION :op 4 :type 1184 :typmod 2 :location -1}"
+		base.DefaultTreePayload = d.pgTypeDefaultTree
 		base.Default = "CURRENT_TIMESTAMP(2)"
 		base.HasDefaultTree, base.HasDefault = true, true
 	}

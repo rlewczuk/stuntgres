@@ -526,6 +526,11 @@ func TestConditionalEnumStoredExtremaRetagProviders(t *testing.T) {
 			original, reminted := node.(plan.ConditionalExpr), next.(plan.ConditionalExpr)
 			expectedInfo := before
 			expectedInfo.Usage.Type = newDomain
+			// The retained payload belongs to the destination's type generation.
+			if before.ReleaseTree == nil || reminted.Info.ReleaseTree == nil || reminted.Info.ReleaseTree == before.ReleaseTree {
+				t.Fatal("reownership kept the source node-tree payload")
+			}
+			expectedInfo.ReleaseTree = reminted.Info.ReleaseTree
 			if original.Info != before || reminted.Info != expectedInfo {
 				t.Fatal("reownership changed Usage fields, properties or positions")
 			}

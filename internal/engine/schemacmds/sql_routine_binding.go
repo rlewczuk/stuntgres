@@ -110,7 +110,10 @@ func BindSQLRoutineLocked(
 		return last, resultPlan, exec.SQLRoutineContext(core.SQLRoutineFinalError(d.SQL.Result, name), d.Name(), false)
 	}
 	if d.SQL.Standard {
-		d.SQLBody = stored.NewRoutineProgram(actions)
+		d.SQLBody, err = stored.NewStandardRoutineProgram(actions, d.SQL.StandardReturn)
+		if err != nil {
+			return last, resultPlan, err
+		}
 	}
 	return last, resultPlan, nil
 }

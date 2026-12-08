@@ -92,7 +92,11 @@ func TestAggregateMovingFrameRemap(t *testing.T) {
 		mapping[old] = next
 	}
 	remap := func(old *catalog.Procedure) (*catalog.Procedure, error) {
-		next := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			return nil, err
+		}
+		next := remapped.(*catalog.Procedure)
 		if old.SQL != nil {
 			copy := *next
 			copy.Signature = catalog.ProcedureSignature(strings.ReplaceAll(string(old.Signature), "98001", "99001"))

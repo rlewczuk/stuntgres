@@ -215,7 +215,11 @@ func (b *Binder) finishBitwise(raw parser.OperatorExpr, left, right ComparisonOp
 			if err != nil {
 				return nil, err
 			}
-			n = plan.CoercionExpr{Info: b.Info(t.Usage(), n.SourcePosition(), n.Properties()), Child: n, Plan: coercionPlan, Mode: sqltype.Implicit}
+			info, err := b.releaseCoercion(b.Info(t.Usage(), n.SourcePosition(), n.Properties()), n, coercionPlan, sqltype.Implicit)
+			if err != nil {
+				return nil, err
+			}
+			n = plan.CoercionExpr{Info: info, Child: n, Plan: coercionPlan, Mode: sqltype.Implicit}
 		}
 		return n, nil
 	}

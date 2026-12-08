@@ -25,20 +25,16 @@ func BindRetainedPredicate(
 	input sqltype.InputEnvironment,
 	construct, aggregateClause string,
 ) (*stored.Policy, error) {
+	b := NewExpressionBinder(op.Context(), e, input, op, nil)
+	return bindRetainedPredicate(b, auth, d, raw, construct, aggregateClause)
+}
+
+func bindRetainedPredicate(b *analyze.Binder, auth AuthorizationView, d *catalog.Relation, raw parser.Expr, construct, aggregateClause string) (*stored.Policy, error) {
 	if raw == nil {
 		return nil, nil
 	}
-	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address())
-	columns := make([]analyze.QueryColumn, len(d.Columns))
-	for i, c := range d.Columns {
-		columns[i] = analyze.QueryColumn{Descriptor: c, Slot: i, Leaf: 0, Physical: i}
-	}
-	ns := analyze.QueryNamespace{
-		Columns:    columns,
-		Qualifiers: []analyze.QueryQualifier{{Name: d.Name(), Original: d.Name(), Schema: auth.Catalog.Get(d.Namespace()).Name(), Ref: ref, Columns: columns}},
-		Frame:      d.Columns,
-	}
-	b := NewExpressionBinder(op.Context(), e, input, op, nil)
+	ref := auth.Catalog.Domain().Ref(auth.Catalog.Epoch(), d.Address())
+	ns := analyze.RelationNamespace(auth.Catalog, d, ref, 0)
 	b.Consumer.PolicyConsumer = construct == "POLICY"
 	b.Consumer.PublicationConsumer = construct == "PUBLICATION WHERE"
 	b.Params.NoParameters = true
@@ -75,7 +71,7 @@ func BindRetainedPredicate(
 	if err != nil {
 		return nil, err
 	}
-	refs, err := stored.ExpressionDependRefs(op.Context(), auth.Catalog, node)
+	refs, err := stored.ExpressionDependRefs(b.Ctx, auth.Catalog, node)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +93,7 @@ func BindRetainedPredicate(
 		}
 		dependencies = append(
 			dependencies,
-			catalog.ExpressionDependency{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address), Revision: auth.Catalog.Get(whole).Revision()},
+			catalog.ExpressionDependency{Ref: auth.Catalog.Domain().Ref(auth.Catalog.Epoch(), address), Revision: auth.Catalog.Get(whole).Revision()},
 		)
 		seen[address] = true
 	}

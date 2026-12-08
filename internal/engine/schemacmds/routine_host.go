@@ -1,6 +1,7 @@
 package schemacmds
 
 import (
+	"context"
 	"fmt"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -36,7 +37,10 @@ var (
 	_ index.FamilyDDLHost = RoutineHost{}
 )
 
-func (h RoutineHost) RefreshTransformConsumers(source catalog.Read, pair *catalog.Transform) ([]catalog.Descriptor, error) {
+func (h RoutineHost) RefreshTransformConsumers(ctx context.Context, source catalog.Read, pair *catalog.Transform) ([]catalog.Descriptor, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return stored.RefreshTransformRoutines(source, h.StageRead(), pair, h.Revision)
 }
 
@@ -57,6 +61,7 @@ func (h RoutineHost) RefreshStoredRoutineConsumers(source catalog.Read, before, 
 			// Selected coercion takes an already-bound expression: there is
 			// no literal input or evaluation environment to prepare.
 			binder = core.NewExpressionBinder(h.Op.Context(), h.E, sqltype.InputEnvironment{}, h.Op, nil)
+			binder.Consumer.RoutineDefault = true
 			binder.Query.Auth = &auth
 			binder.Params.NoParameters = true
 		}

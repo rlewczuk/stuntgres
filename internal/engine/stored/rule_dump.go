@@ -547,6 +547,10 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 				}
 				parts := make([]string, len(row))
 				for j, expr := range row {
+					if expr == nil {
+						parts[j] = "DEFAULT"
+						continue
+					}
 					parts[j], err = ruleExpressionSQL(ctx, view, expr, action)
 					if err != nil {
 						return "", err

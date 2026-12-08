@@ -145,7 +145,7 @@ func cubeComparisonProviderRemap(t *testing.T) {
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{base.Address(): target, ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 990002}}
 	for _, address := range ext.Members[3:10] {
 		original := e.CatalogRead().MustProcedure(address)
-		mapped := extension.RemapDescriptor(original, mapping).(*catalog.Procedure)
+		mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), original, mapping)).(*catalog.Procedure)
 		if mapped.Signature != "990001,990001" || mapped.Extension != mapping[ext.Address()] || original.Signature != extension.CubeComparisonSignature(base.SQLType.ID()) {
 			t.Fatal("both-argument remap/source immutability", mapped, original)
 		}

@@ -63,6 +63,9 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 		return analyze.Binding{}, ddl.CreationError(err, targetName)
 	}
 	ns := &analyze.RuleNamespace{Relation: p.old, Ref: p.ref, Event: p.parts.Event}
+	if p.parts.ConditionBinding != nil {
+		ns.QualificationUses = p.parts.ConditionBinding.Rule.QualificationUses
+	}
 	b, err := h.DescribeRule(auth, action, target, input, ns)
 	if err != nil {
 		return b, err

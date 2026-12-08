@@ -406,7 +406,7 @@ func TestMaterializedAlterControlRemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = e.Catalog.State.MustRelation(d.Address())
-	if extension.RemapDescriptor(d, nil) != d {
+	if enginetest.Must(extension.RemapDescriptor(t.Context(), d, nil)) != d {
 		t.Fatal("unnecessary remap allocation")
 	}
 	target := engine.New()
@@ -433,7 +433,7 @@ func TestMaterializedAlterControlRemap(t *testing.T) {
 	if target.Catalog.State.Get(temporary.Address()) != temporary || target.Storage.Relations[retained] != retainedStore || e.Catalog.State.Get(d.Address()) != d || e.Storage.Relations[d.Address()] != sourceStore || d.AutoExtensions[0] != ext.Address() {
 		t.Fatal("import mutated retained TEMP or source authority")
 	}
-	remapped := extension.RemapDescriptor(d, map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): importedExt.Address()}).(*catalog.Relation)
+	remapped := enginetest.Must(extension.RemapDescriptor(t.Context(), d, map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): importedExt.Address()})).(*catalog.Relation)
 	if remapped == d || remapped.AutoExtensions[0] != importedExt.Address() || d.AutoExtensions[0] != ext.Address() || remapped.View != d.View {
 		t.Fatal("remap lost immutable genuine x authority")
 	}

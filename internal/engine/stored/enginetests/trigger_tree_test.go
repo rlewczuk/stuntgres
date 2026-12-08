@@ -196,7 +196,10 @@ func TestTriggerTreeCarrier(t *testing.T) {
 					parts.References = append(parts.References, ref.Address)
 				}
 				row := plan.RowExpr{Info: expr.Info{Usage: rowType.Usage(), Property: expr.Properties{RowDependent: true}}, Fields: fields, RuleSide: side}
-				parts.When = plan.NullTestExpr{Info: expr.Info{Usage: boolType.Usage(), Property: expr.Properties{RowDependent: true}}, Child: row, Not: true, Whole: true}
+				whole := enginetest.Must(analyze.QueryVarTree(analyze.QueryVar{VarNo: int(side), VarNoSyn: int(side)}, 0, rowType.Usage()))
+				row.ReleaseTree = whole
+				release := enginetest.Must(sqltype.NewNodeTreeNode(sqltype.NodeTreeNullTest, sqltype.NodeTreeChild(whole), sqltype.NodeTreeInt(1), sqltype.NodeTreeBool(false), sqltype.NodeTreeLocation()))
+				parts.When = plan.NullTestExpr{Info: expr.Info{Usage: boolType.Usage(), Property: expr.Properties{RowDependent: true}, ReleaseTree: release}, Child: row, Not: true, Whole: true}
 				parts.References = append(parts.References, ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(owner.RowType)})
 				definition, err := stored.NewTrigger(parts)
 				if err != nil {

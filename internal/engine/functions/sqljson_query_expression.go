@@ -194,7 +194,7 @@ func (e sqlJSONDocument) PreflightFold() expr.Preflight {
 	return expr.PreflightChildren
 }
 func (e sqlJSONDocument) Render() (expr.Rendering, error) {
-	return expr.Rendering{
+	return expr.Rendering{Tree: fmt.Sprintf("SQLJSONDocument table %t", e.Table),
 		Inputs: []expr.Expr{e.Child},
 		Form:   expr.FormTemplate,
 		Args:   []expr.RenderArg{{Expr: e.Child, Listed: true}},

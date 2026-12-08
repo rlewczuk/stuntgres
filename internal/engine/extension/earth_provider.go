@@ -117,9 +117,6 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		ACLSyntheticDefault: synthetic,
 		Array:               array.ID(),
 	}
-	if err := stage.EarthChecks(domain); err != nil {
-		return err
-	}
 	// PostgreSQL's script explicitly owns both the domain and companion array.
 	ext.Members = make([]ids.ObjectAddress, EarthMemberCount)
 	ext.Members[0] = domain.Address()
@@ -140,7 +137,16 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 	); err != nil {
 		return err
 	}
-	return StockEarthdistance.stageRoutines(stage, ext, owner, typ)
+	if err := StockEarthdistance.stageRoutines(stage, ext, owner, typ); err != nil {
+		return err
+	}
+	// Install all genuine identities in the private stage before freezing the
+	// released CHECK payloads, which reference the actual radius routine.
+	next := *domain
+	if err := stage.EarthChecks(&next); err != nil {
+		return err
+	}
+	return stage.Replace(&next)
 }
 
 func (p *earthdistanceProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {

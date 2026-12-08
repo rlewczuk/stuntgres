@@ -1,13 +1,13 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/sqltype"
 )
 
@@ -16,6 +16,8 @@ import (
 // parameter of RemapScalar of its own: it escapes, these maps do not. The zero value keeps
 // everything except the object references.
 type ScalarRemap struct {
+	// Context, when set, cancels the remap cooperatively. Nil means context.Background().
+	Context context.Context
 	// RowRef maps the owner rows of columns and system attributes; nil means the object map.
 	// LIKE and partition inheritance supply a distinct owner-row mapper.
 	RowRef func(ids.ObjectRef) ids.ObjectRef
@@ -33,23 +35,26 @@ type ScalarRemap struct {
 // Replacement copies the closed bound tree; source and expression identities
 // are reminted together. Syntax and frozen layouts are immutable and shared.
 func RemapExpression(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, slots map[int32]int) (expr.Expr, error) {
-	return RemapScalar(node, ref, ScalarRemap{Slots: slots, Query: func(root plan.Node) (plan.Node, error) {
-		return (&ViewQueryRemapper{Ref: ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, referencesOnly: true}).Query(root)
+	mapper := &ViewQueryRemapper{Context: context.Background(), Ref: ref, Type: keepType, referencesOnly: true}
+	return mapper.scalar(node, ScalarRemap{Slots: slots, Query: func(root plan.Node) (plan.Node, error) {
+		if _, project := root.(*plan.ProjectNode); project {
+			return mapper.Nested(root)
+		}
+		return mapper.Query(root)
 	}})
 }
 
 // RemapScalar copies node with ref applied to its object references (nil keeps them) and the
 // maps of m applied.
 func RemapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m ScalarRemap) (expr.Expr, error) {
-	if m.RowRef == nil {
-		m.RowRef = ref
-	}
-	return remapScalar(node, ref, &m)
+	mapper := &ViewQueryRemapper{Context: nonNilContext(m.Context), Ref: ref, addressMapper: m.Address, referencesOnly: true}
+	return mapper.scalar(node, m)
 }
 
 // scalarRemapWalker is one remapScalar call: the reference map, the routine formals and the sticky
 // err of the children remapped so far.
 type scalarRemapWalker struct {
+	m              *ViewQueryRemapper
 	ref            func(ids.ObjectRef) ids.ObjectRef
 	routineFormals int
 	err            error
@@ -63,22 +68,42 @@ type scalarRemapChildren struct {
 	m     *ScalarRemap
 }
 
-func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *ScalarRemap) (expr.Expr, error) {
+func remapScalar(m *ViewQueryRemapper, node expr.Expr, opts *ScalarRemap) (result expr.Expr, failure error) {
+	ctx := m.ctx()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if node == nil {
 		return nil, nil
 	}
-	w := scalarRemapWalker{ref: ref, routineFormals: m.RoutineFormals}
+	result, failure = remapScalarNode(m, node, opts)
+	if failure == nil && m.referencesOnly {
+		result, failure = m.setRemappedRelease(result)
+	}
+	if failure == nil {
+		failure = ctx.Err()
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	return result, nil
+}
+
+// remapScalarNode maps one node's references and children, not its payload.
+func remapScalarNode(m *ViewQueryRemapper, node expr.Expr, opts *ScalarRemap) (expr.Expr, error) {
+	ref := m.Ref
+	w := scalarRemapWalker{m: m, ref: ref, routineFormals: opts.RoutineFormals}
 	child := func(old expr.Expr) expr.Expr {
 		if w.err != nil {
 			return old
 		}
 		var next expr.Expr
-		next, w.err = remapScalar(old, ref, m)
+		next, w.err = remapScalar(m, old, opts)
 		return next
 	}
 	// Remap copies the whole tree, so every child counts as replaced, nil slots included.
 	mapChild := func(old expr.Expr) (expr.Expr, bool, error) {
-		next, err := remapScalar(old, ref, m)
+		next, err := remapScalar(m, old, opts)
 		return next, true, err
 	}
 	args := func(old []expr.Expr) []expr.Expr {
@@ -88,7 +113,7 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 		}
 		return next
 	}
-	ch := scalarRemapChildren{child: child, args: args, m: m}
+	ch := scalarRemapChildren{child: child, args: args, m: opts}
 	var next expr.Expr
 	switch n := node.(type) {
 	case plan.ParameterExpr:
@@ -159,9 +184,10 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 	case plan.LiteralExpr:
 		return w.literalExpr(ch, n)
 	case plan.SystemAttributeExpr:
-		n.Owner = m.RowRef(n.Owner)
+		n.Owner = opts.RowRef(n.Owner)
 		next = n
 	case plan.ReturningColumnExpr:
+		old := n.Origin.Address.SubID
 		mapped := child(n.ColumnExpr)
 		if w.err != nil {
 			return nil, w.err
@@ -171,6 +197,7 @@ func remapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m *Scala
 			return nil, fmt.Errorf("stuntgres: invalid remapped RETURNING column")
 		}
 		n.ColumnExpr = column
+		m.projectVar(n.ReleaseTree, old, column.Origin.Address.SubID)
 		n.Value = child(n.Value)
 		next = n
 	case plan.ReturningWholeRowExpr:
@@ -297,6 +324,10 @@ func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.Subquery
 		}
 		copy := *n.QueryPlan
 		copy.Root = root
+		copy.ReleaseTree, failure = w.m.remapRelease(copy.ReleaseTree)
+		if failure != nil {
+			return nil, failure
+		}
 		n.QueryPlan = &copy
 	}
 	n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
@@ -309,7 +340,7 @@ func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.Subquery
 	}
 	if len(n.Membership) != 0 {
 		groups := make([]plan.Grouping, len(n.Membership))
-		mapper := ViewQueryRemapper{Ref: w.ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, referencesOnly: true}
+		mapper := ViewQueryRemapper{Context: w.m.ctx(), Ref: w.ref, Type: keepType, referencesOnly: true}
 		for i, group := range n.Membership {
 			groups[i], w.err = mapper.remapRecipeGrouping(group, n.Comparisons[i].Left.ResultUsage())
 			if w.err != nil {
@@ -338,67 +369,36 @@ func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.Subquery
 
 // literalExpr is the plan.LiteralExpr case of remapScalar.
 func (w *scalarRemapWalker) literalExpr(ch scalarRemapChildren, n plan.LiteralExpr) (expr.Expr, error) {
-	var next expr.Expr
-	if w.ref == nil {
-		next = n
-		return next, w.err
-	}
-	if n.RegclassRef != (ids.ObjectRef{}) {
+	if w.ref != nil && n.RegclassRef != (ids.ObjectRef{}) {
 		n.RegclassRef = w.ref(n.RegclassRef)
 	}
-	if n.Usage.Type.ContainsRegclass() && !n.Value.IsNull() {
-		var failure error
-		n.Value, failure = regobj.RemapClassDatum(n.Value, func(id ids.OID) ids.OID {
-			return remapAddress(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id}, w.ref, ch.m.Address).ObjectID
-		})
-		if failure != nil {
-			return nil, failure
+	addressMapper := ch.m.Address
+	if addressMapper == nil {
+		addressMapper = w.m.addressMapper
+	}
+	if w.ref != nil || addressMapper != nil {
+		if logical, ok := w.m.pendingConsts[n.ReleaseTree]; ok && sqltype.SameDatum(n.Value, logical.source) {
+			n.Value = logical.value
+		} else {
+			mapped, alias, err := remapLiteralAddresses(n.Value, n.ReleaseTree, w.ref, addressMapper)
+			if err != nil {
+				return nil, err
+			}
+			if n.ReleaseTree != nil && alias {
+				w.m.rememberConst(n.ReleaseTree, n.Value, mapped)
+			}
+			n.Value = mapped
 		}
 	}
-	if (n.Usage.Type.ContainsRegtype() || n.Usage.Type.ContainsRegObject()) && !n.Value.IsNull() {
-		var failure error
-		n.Value, failure = regobj.RemapAliasDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
-			return remapAddress(address, w.ref, ch.m.Address)
-		})
-		if failure != nil {
-			return nil, failure
-		}
-	}
-	if n.Usage.Type.ContainsRegproc() && !n.Value.IsNull() {
-		var failure error
-		n.Value, failure = regobj.RemapRoutineDatum(n.Value, func(id ids.OID) ids.OID {
-			return remapAddress(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}, w.ref, ch.m.Address).ObjectID
-		})
-		if failure != nil {
-			return nil, failure
-		}
-	}
-	if n.Usage.Type.ContainsOperatorAlias() && !n.Value.IsNull() {
-		var failure error
-		n.Value, failure = regobj.RemapOperatorDatum(n.Value, func(id ids.OID) ids.OID {
-			return remapAddress(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: id}, w.ref, ch.m.Address).ObjectID
-		})
-		if failure != nil {
-			return nil, failure
-		}
-	}
-	if n.Usage.Type.ContainsRegTS() && !n.Value.IsNull() {
-		var failure error
-		n.Value, failure = regobj.RemapTextSearchDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
-			return remapAddress(address, w.ref, ch.m.Address)
-		})
-		if failure != nil {
-			return nil, failure
-		}
-	}
-	next = n
-	return next, w.err
+	return n, w.err
 }
 
 // columnExpr is the plan.ColumnExpr case of remapScalar.
 func (w *scalarRemapWalker) columnExpr(ch scalarRemapChildren, n plan.ColumnExpr) (expr.Expr, error) {
 	var next expr.Expr
+	old := n.Origin.Address.SubID
 	n.Origin = ch.m.RowRef(n.Origin)
+	w.m.projectVar(n.ReleaseTree, old, n.Origin.Address.SubID)
 	if w.ref == nil && ch.m.Slots != nil {
 		// Owner-row copies carry attribute identity only. CREATE attaches
 		// the completed destination's recipe and full layout afterward.

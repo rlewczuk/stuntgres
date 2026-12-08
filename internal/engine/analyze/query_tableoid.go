@@ -70,7 +70,7 @@ func (b *Binder) querySystemAttribute(
 		}
 	}
 	if candidate.SystemOccurrence == -1 {
-		return b.targetSystemAttribute(name, frame, pos), nil
+		return b.targetSystemAttribute(name, frame, pos, 0), nil
 	}
 	index := candidate.SystemOccurrence - 1
 	if index < 0 || index >= len(b.Query.Sources) {
@@ -87,9 +87,16 @@ func (b *Binder) querySystemAttribute(
 	ref := leaf.Ref
 	ref.Address.SubID = subID
 	b.dependency(ref, leaf.Relation.Revision())
+	info := b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true})
+	rti := candidate.ReleaseVarNo
+	v := QueryVar{VarNo: rti, AttNo: int(subID), VarNoSyn: rti, AttNoSyn: int(subID)}
+	if len(candidate.Columns) != 0 {
+		v.NullingRels = candidate.Columns[0].ReleaseVar.NullingRels
+	}
+	b.queryColumnRelease(QueryColumn{ReleaseVar: v}, frame, &info)
 	return plan.SystemAttributeExpr{
 		SubID:           subID,
-		Info:            b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}),
+		Info:            info,
 		Owner:           leaf.Ref,
 		Scope:           1,
 		Frame:           frame,
@@ -99,7 +106,7 @@ func (b *Binder) querySystemAttribute(
 
 // Mutation target frames have no source occurrence. Their version and physical
 // relation are supplied by the writer, independently of any FROM/USING suffix.
-func (b *Binder) targetSystemAttribute(name string, frame uint32, pos parser.Position) plan.SystemAttributeExpr {
+func (b *Binder) targetSystemAttribute(name string, frame uint32, pos parser.Position, side int) plan.SystemAttributeExpr {
 	subID, typeID := catalog.SystemAttribute(name)
 	ref := b.Target.Ref
 	ref.Address.SubID = subID
@@ -109,8 +116,10 @@ func (b *Binder) targetSystemAttribute(name string, frame uint32, pos parser.Pos
 		b.Target.SystemColumns = append(b.Target.SystemColumns, subID)
 	}
 	b.Target.returningReadRequired = true
+	info := b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true})
+	b.releaseReturningVar(&info, frame, int(subID), side, true)
 	return plan.SystemAttributeExpr{
-		Info:  b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}),
+		Info:  info,
 		Owner: b.Target.Ref,
 		SubID: subID,
 		Scope: 1,

@@ -4,6 +4,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/sqltype"
 )
 
@@ -116,7 +117,7 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 	if in.p.Implementation == StockCitext && in.slot >= CitextRegexpProcedureStart && in.slot < CitextRegexpProcedureEnd {
 		m := CitextRegexpMembers[in.slot-CitextRegexpProcedureStart]
 		id.name, id.signature, id.result = m.Name, m.Signature(base.SQLType.ID()), m.Result
-		if in.p.DeclarationBody != citextRegexpDeclarationBodies[in.slot-CitextRegexpProcedureStart] {
+		if !proc.IsRoutineDeclarationCapture(in.p.DeclarationBody, citextRegexpDeclarationBodies[in.slot-CitextRegexpProcedureStart]) {
 			return id, false
 		}
 		if in.p.Installed != m.Declaration ||
@@ -131,7 +132,7 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 	if in.p.Implementation == StockCitext && in.slot >= CitextStringProcedureStart {
 		m := CitextStringMembers[in.slot-CitextStringProcedureStart]
 		id.name, id.signature, id.result = m.Name, m.Signature(base.SQLType.ID()), m.Result
-		if in.p.DeclarationBody != citextStringDeclarationBodies[in.slot-CitextStringProcedureStart] {
+		if !proc.IsRoutineDeclarationCapture(in.p.DeclarationBody, citextStringDeclarationBodies[in.slot-CitextStringProcedureStart]) {
 			return id, false
 		}
 		if in.p.Installed != m.Declaration() ||

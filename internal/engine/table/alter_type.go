@@ -308,6 +308,9 @@ func AlterTypeCandidate(
 			)
 		}
 		info.Property = analyze.CoercionProperties(input, defaultPlan)
+		if info, err = analyze.ReleaseUncollatedAssignment(h.Context(), view.Catalog, info, input, defaultPlan); err != nil {
+			return fail(err)
+		}
 		expression = analyze.RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: defaultPlan, Mode: sqltype.Assignment})
 		expression, err = analyze.StorageDestination(expression, usage, info.Pos)
 		if err != nil {

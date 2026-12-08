@@ -124,6 +124,9 @@ func bindGeneration(
 			return catalog.ColumnGeneration{}, diagnostic
 		}
 		info.Property = analyze.CoercionProperties(input, coercionPlan)
+		if info, failure = analyze.ReleaseAssignment(op.Context(), b.BindingCatalog(), info, input, coercionPlan); failure != nil {
+			return catalog.ColumnGeneration{}, failure
+		}
 		node = analyze.RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Assignment})
 		analyzedInput, analyzedAnnotations := analyze.DomainCoercionInput(analyzed, column.Usage)
 		analyzedInfo, failure := analyze.StorageCoercionInfo(b.BindingCatalog(), b.Info(column.Usage, parser.Position{}, analyzedInput.Properties()), analyzedInput)
@@ -135,6 +138,9 @@ func bindGeneration(
 			return catalog.ColumnGeneration{}, failure
 		}
 		analyzedInfo.Property = analyze.CoercionProperties(analyzedInput, analyzedPlan)
+		if analyzedInfo, failure = analyze.ReleaseAssignment(op.Context(), b.BindingCatalog(), analyzedInfo, analyzedInput, analyzedPlan); failure != nil {
+			return catalog.ColumnGeneration{}, failure
+		}
 		analyzed = analyze.RestoreDomainCastCollations(
 			analyzedAnnotations,
 			plan.CoercionExpr{Info: analyzedInfo, Child: analyzedInput, Plan: analyzedPlan, Mode: sqltype.Assignment},

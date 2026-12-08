@@ -117,8 +117,9 @@ func newResolverInputs(input sqltype.InputEnvironment) ResolverInputs {
 // RuleBinding marks a rule action template and maps its CTEs to their rule
 // commands.
 type RuleBinding struct {
-	Template bool
-	CTEs     RuleCTEsSlot
+	Template          bool
+	CTEs              RuleCTEsSlot
+	QualificationUses [2]bool // OLD/NEW references from the separate rule qualification.
 }
 
 // The slots below carry engine-owned values through a binding without

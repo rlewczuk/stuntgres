@@ -19,6 +19,9 @@ func (p *RoutineProgram) ValidateDefinition(d *catalog.Procedure) error {
 	if d.SQL == nil || !d.SQL.Standard || len(p.actions) != len(d.SQL.Statements) {
 		return fmt.Errorf("stuntgres: invalid SQL-standard routine program")
 	}
+	if p.releaseTree != nil && p.standardReturn != d.SQL.StandardReturn {
+		return fmt.Errorf("stuntgres: mismatched stored SQL-standard body representation")
+	}
 	if d.SQL.StandardReturn {
 		if len(d.SQL.Statements) != 1 {
 			return fmt.Errorf("stuntgres: invalid SQL-standard RETURN wrapper")
@@ -171,6 +174,12 @@ func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
 	var failure error
 	VisitRuleActionExpressions(action.binding, func(bound expr.Expr) {
 		if failure != nil {
+			return
+		}
+		if bound == nil && count < len(project.Expressions) && project.Expressions[count] == nil {
+			// A VALUES cell spelled DEFAULT owns no expression: the target's
+			// current default applies at each invocation.
+			count++
 			return
 		}
 		if bound == nil || count >= len(project.Expressions) || project.Expressions[count] == nil || bound.ResultUsage() != project.Expressions[count].ResultUsage() {

@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 // RoutineProgram retains immutable analyzed recipes, never an opened executor,
@@ -16,6 +17,8 @@ type RoutineProgram struct {
 	actions            []RuleAction
 	actionDependencies [][]catalog.ExpressionDependency
 	dependencies       []catalog.ExpressionDependency
+	releaseTree        *sqltype.NodeTreePayload
+	standardReturn     bool
 }
 
 func NewRoutineProgram(actions []RuleAction) *RoutineProgram {
@@ -165,16 +168,10 @@ func (p *RoutineProgram) Rebind(
 	if len(p.dependencies) != 0 {
 		domain, epoch = p.dependencies[0].Ref.Domain(), p.dependencies[0].Ref.Epoch
 	}
+	ctx := nonNilContext(remap.Context)
 	// Address projections (schema origins and alias datum OIDs) carry no
 	// lifetime authority. Keep them out of the checked ObjectRef boundary.
-	addressMapper := func(address ids.ObjectAddress) ids.ObjectAddress {
-		base := address
-		base.SubID = 0
-		if mapped, ok := mapping[base]; ok {
-			address.ClassID, address.ObjectID = mapped.ClassID, mapped.ObjectID
-		}
-		return address
-	}
+	addressMapper := objectAddressMapper(mapping)
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
 		if old == (ids.ObjectRef{}) {
 			return old
@@ -188,6 +185,7 @@ func (p *RoutineProgram) Rebind(
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
 	refresh := dependencyRefresh(remap.RefreshDependency)
 	actions := slices.Clone(p.actions)
+	var mapper *ViewQueryRemapper
 	for i := range actions {
 		a := &actions[i]
 		if err := validateRoutineActionShape(*a); err != nil {
@@ -212,14 +210,19 @@ func (p *RoutineProgram) Rebind(
 		if err := validateRoutineModifiers(*a, catalog.Read{}); err != nil {
 			return nil, err
 		}
-		a.binding, err = remapRuleBinding(view, a.binding, ref, typ, collation, len(a.presentation.parts.RoutineInputs), addressMapper, procedure, refresh)
+		if mapper == nil {
+			mapper = newRuleRemapper(ctx, view, ref, typ, collation, len(a.presentation.parts.RoutineInputs), addressMapper, procedure, refresh)
+		} else if mapper.routineFormals != len(a.presentation.parts.RoutineInputs) {
+			return nil, fmt.Errorf("stuntgres: mismatched checked routine formal namespace")
+		}
+		a.binding, err = remapRuleBindingMapped(view, a.binding, ref, typ, collation, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
 		}
 		if err != nil {
 			return nil, err
 		}
-		a.presentation, err = remapView(view, a.presentation, mapping, ref, typ, collation, addressMapper, procedure, refresh)
+		a.presentation, err = remapViewMapped(ctx, view, a.presentation, mapping, ref, typ, collation, refresh, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
 		}
@@ -231,7 +234,7 @@ func (p *RoutineProgram) Rebind(
 			if err := validateRoutineScalars(presentation, catalog.Read{}); err != nil {
 				return nil, err
 			}
-			a.modifierPresentations[statement], err = remapView(view, presentation, mapping, ref, typ, collation, addressMapper, procedure, refresh)
+			a.modifierPresentations[statement], err = remapViewMapped(ctx, view, presentation, mapping, ref, typ, collation, refresh, mapper)
 			if err != nil {
 				return nil, err
 			}
@@ -241,5 +244,19 @@ func (p *RoutineProgram) Rebind(
 		return nil, ids.ErrCatalogReplaced
 	}
 	next := NewRoutineProgram(actions)
-	return next, next.Validate(view)
+	next.releaseTree, next.standardReturn = p.releaseTree, p.standardReturn
+	if p.releaseTree != nil && mapper != nil {
+		var err error
+		next.releaseTree, err = mapper.remapRelease(p.releaseTree)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := next.Validate(view); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return next, nil
 }

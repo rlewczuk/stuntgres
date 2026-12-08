@@ -260,7 +260,11 @@ func TestLtreePathStoredRemapOwnership(t *testing.T) {
 		if err := extension.StockLtree.ValidateProcedure(sv, old); err != nil {
 			return nil, err
 		}
-		return principals(extension.RemapDescriptor(old, mapping).(*catalog.Procedure))
+		remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			return nil, err
+		}
+		return principals(remapped.(*catalog.Procedure))
 	}
 	mapper := stored.ViewQueryRemapper{Catalog: tv, Ref: reference, Type: types, Procedure: procedure}
 	mapped, err := mapper.Nested(bound)

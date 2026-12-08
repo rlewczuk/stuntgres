@@ -29,7 +29,7 @@ func (r Runtime) PartitionMetadata(
 		return zero, err
 	}
 	if view.CatalogOwner() == nil ||
-		view.State() == nil ||
+		view.State() == nil || r.catalogOwner() != nil && view.CatalogOwner() != r.catalogOwner() ||
 		relation == nil ||
 		relation.Address().ClassID != ids.RelationClassID ||
 		relation.Address().ObjectID == 0 ||
@@ -125,7 +125,7 @@ func (r Runtime) PartitionMetadata(
 	}
 	fact.PartExprs = sqltype.Null(types[3])
 	if len(expressions) != 0 {
-		fact.PartExprs, err = sqltype.Tree(types[3], plan.OwnExpressionListTree(expressions))
+		fact.PartExprs, err = plan.CatalogExpressionList(types[3], expressions)
 		if err != nil {
 			return zero, err
 		}

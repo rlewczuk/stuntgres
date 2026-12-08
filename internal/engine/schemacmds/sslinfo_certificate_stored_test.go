@@ -253,7 +253,7 @@ func TestSSLInfoCertificateStoredIdentity(t *testing.T) {
 			address.SubID = attribute
 			return destination.Domain().Ref(destination.Epoch(), address)
 		},
-		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil),
+		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), replacementProcedurePolicyFixture(source, target), nil),
 	}
 	for i, n := range calls {
 		if imported.Members[i+7] == n.Ref.Address {

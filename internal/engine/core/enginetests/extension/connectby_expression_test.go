@@ -109,9 +109,9 @@ func TestConnectbyCompletionRebuildAndRemap(t *testing.T) {
 			state.UnbindName(catalog.DescriptorNameKey(read.Get(address)))
 			state.RemoveDescriptor(address)
 		}
-		remapDescriptor := extension.DescriptorRemapper(mapping)
+		remapDescriptor := extension.DescriptorRemapper(t.Context(), mapping)
 		for address, destination := range mapping {
-			descriptor := remapDescriptor(read.Get(address))
+			descriptor := enginetest.Must(remapDescriptor(read.Get(address)))
 			state.SetDescriptor(destination, descriptor)
 			state.BindName(catalog.DescriptorNameKey(descriptor), destination)
 		}

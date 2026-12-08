@@ -61,7 +61,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 			enumGeneration = true
 		}
 	}
-	if _, err := typedef.ReownDomainTypes(next, nil, false, routine.RangeTypeRebinder(next, nil), nil); err != nil {
+	if _, err := typedef.ReownDomainTypes(next, nil, false, routine.RangeTypeRebinder(ctx, next, nil), nil); err != nil {
 		return err
 	}
 	// Installed text codecs reject ordinary same-OID generation Retag.

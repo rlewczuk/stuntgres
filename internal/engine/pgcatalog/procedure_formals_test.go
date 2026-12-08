@@ -42,7 +42,7 @@ func TestRoutineResultFormalCatalog(t *testing.T) {
 			if err := d.SQL.SetFormals(tc.formals); err != nil {
 				t.Fatal(err)
 			}
-			variadic, err := procedureVariadic(d)
+			variadic, err := ProcedureVariadic(d)
 			if err != nil {
 				t.Fatal(err)
 			}

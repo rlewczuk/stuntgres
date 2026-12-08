@@ -81,7 +81,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		if mode := b.Query.inheritedDerivedSetMode(s); mode != "" {
 			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
-		return b.bindSet(s)
+		return b.bindSet(s, definitions)
 	}
 	if len(s.Locking) != 0 {
 		b.Query.rowDiagnosticMode = RowLockMode(string(s.Locking[0].Mode))
@@ -103,7 +103,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		})
 	}
 	if s.Values != nil {
-		query, err := b.bindValues(s.Values, false, !disallowParent && b.stringFromContext())
+		query, err := b.bindValues(s.Values, false, !disallowParent && b.stringFromContext(), false, s, definitions)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +117,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		return query, err
 	}
 	r := selectBindRun{
-		b: b, s: s, contextual: contextual, plainDistinct: plainDistinct,
+		b: b, s: s, contextual: contextual, plainDistinct: plainDistinct, definitions: definitions,
 	}
 	if err := r.bindFromAndTargets(); err != nil {
 		return nil, err
@@ -137,7 +137,13 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	if err := r.finishPlan(); err != nil {
 		return nil, err
 	}
-	return r.query(), nil
+	query = r.query()
+	if r.release != nil {
+		if err := b.publishReleaseSelect(query, r.release, contextual); err != nil {
+			return nil, err
+		}
+	}
+	return query, nil
 }
 
 func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr, error) {

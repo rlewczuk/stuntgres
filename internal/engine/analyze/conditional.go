@@ -82,6 +82,10 @@ func (b *Binder) CoerceConditional(o ComparisonOperand, target sqltype.Usage, la
 		)
 	}
 	info.Property = CoercionProperties(input, coercionPlan)
+	info, err = b.releaseCoercion(info, input, coercionPlan, sqltype.Implicit)
+	if err != nil {
+		return nil, err
+	}
 	return RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Implicit}), nil
 }
 func (b *Binder) conditionalEquality(left, right ComparisonOperand, pos parser.Position) (expr.Expr, expr.Expr, sqltype.Comparison, *catalog.Procedure, error) {
@@ -185,6 +189,10 @@ func (b *Binder) bindConditional(raw parser.ConditionalExpr) (expr.Expr, error) 
 			return nil, err
 		}
 	}
+	info.ReleaseTree, err = b.releaseConditional(raw.Kind, info, routine, args)
+	if err != nil {
+		return nil, err
+	}
 	return plan.ConditionalExpr{Info: info, RoutineRef: routineRef, Kind: raw.Kind, MissingOrdering: missingOrdering, Args: args, Comparison: comparison}, nil
 }
 
@@ -218,7 +226,14 @@ func (b *Binder) bindCase(raw parser.CaseExpr) (expr.Expr, error) {
 			if e != nil {
 				return nil, e
 			}
-			input := plan.CaseTestExpr{Info: b.Info(test.ResultUsage(), test.SourcePosition(), expr.Properties{})}
+			inputInfo := b.Info(test.ResultUsage(), test.SourcePosition(), expr.Properties{})
+			if b.capturesReleaseScalar() {
+				inputInfo.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeCaseTestExpr, releaseTypeFields(inputInfo.Usage)...)
+				if err != nil {
+					return nil, err
+				}
+			}
+			input := plan.CaseTestExpr{Info: inputInfo}
 			arms[i].Test, arms[i].Condition, arms[i].Equality, arms[i].Routine, err = b.conditionalEquality(ComparisonOperand{Node: input}, o, arm.Pos)
 			if err == nil {
 				_, arms[i].RoutineRef, err = b.selectedComparisonRoutineInfo(expr.Info{}, arms[i].Routine)
@@ -298,6 +313,10 @@ func (b *Binder) bindCase(raw parser.CaseExpr) (expr.Expr, error) {
 		}
 	}
 	info, err = b.CollatedInfo(info, otherwiseNode)
+	if err != nil {
+		return nil, err
+	}
+	info.ReleaseTree, err = b.releaseCase(info, test, otherwiseNode, arms)
 	if err != nil {
 		return nil, err
 	}

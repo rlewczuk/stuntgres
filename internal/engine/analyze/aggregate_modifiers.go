@@ -196,6 +196,13 @@ func (b *Binder) finishAggregate(raw parser.AggregateExpr, call plan.AggregateCa
 		}
 	})
 	info.Property = properties
+	if b.capturesReleaseQuery() {
+		var err error
+		info.ReleaseTree, err = b.releaseAggregate(raw, call, info.Usage)
+		if err != nil {
+			return nil, err
+		}
+	}
 	slot := len(b.Grouping.Aggregates)
 	if properties.Volatility == expr.Immutable {
 		for i, existing := range b.Grouping.Aggregates {

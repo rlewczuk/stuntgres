@@ -100,8 +100,14 @@ func (b *Binder) RuleColumn(raw parser.ColumnExpr) (expr.Expr, bool, error) {
 		frame = 2
 	}
 	b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: ref, Revision: ns.Relation.Revision()})
-	return plan.ColumnExpr{
-		Info:   b.Info(ns.Relation.Columns[slot].Usage, raw.Pos, expr.Properties{RowDependent: true}),
+	info := b.Info(ns.Relation.Columns[slot].Usage, raw.Pos, expr.Properties{RowDependent: true})
+	var err error
+	info.ReleaseTree, err = QueryVarTree(QueryVar{VarNo: int(frame), AttNo: int(ref.Address.SubID), VarNoSyn: int(frame), AttNoSyn: int(ref.Address.SubID)}, b.RuleQueryLevels(), info.Usage)
+	if err != nil {
+		return nil, true, err
+	}
+	b.releaseRuleColumn(frame, ref.Address.SubID)
+	return plan.ColumnExpr{Info: info,
 		Origin: ref,
 		Scope:  RulePseudoScope,
 		Frame:  frame,

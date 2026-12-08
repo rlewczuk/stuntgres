@@ -54,9 +54,9 @@ func (b *Binder) finalizeSetOperand(arm *plan.ProjectNode, slot int, target sqlt
 	return node, nil
 }
 
-func (b *Binder) bindSet(s *parser.Select) (*plan.Query, error) {
+func (b *Binder) bindSet(s *parser.Select, definitions []*plan.CTEDefinition) (*plan.Query, error) {
 	if d := b.cte.recursiveDefinition; d != nil && d.Syntax == s {
-		return b.bindRecursiveSet(s, d)
+		return b.bindRecursiveSet(s, d, definitions)
 	}
 	leftQuery, err := b.BindSelect(s.Set.Left, true)
 	if err != nil {
@@ -66,10 +66,10 @@ func (b *Binder) bindSet(s *parser.Select) (*plan.Query, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.bindSetArms(s, leftQuery, rightQuery)
+	return b.bindSetArms(s, leftQuery, rightQuery, nil, definitions)
 }
 
-func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query) (*plan.Query, error) {
+func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query, leftReleaseNames []string, definitions []*plan.CTEDefinition) (*plan.Query, error) {
 	left, right := leftQuery.Root.(*plan.ProjectNode), rightQuery.Root.(*plan.ProjectNode)
 	operation := strings.ToUpper(s.Set.Operator)
 	if len(left.Schema()) != len(right.Schema()) {
@@ -190,12 +190,24 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 		bounds.QuerySchema, bounds.Child = root.Schema(), root
 		root = bounds
 	}
-	return &plan.Query{
+	query := &plan.Query{
 		Root:               &plan.ProjectNode{QuerySchema: n.QuerySchema, Child: root, Expressions: projection, Frame: b.Query.FrameID(), Syntax: s},
 		RegclassOutput:     regclass,
 		VisibilitySnapshot: leftQuery.VisibilitySnapshot || rightQuery.VisibilitySnapshot,
 		ExportRoots:        leftQuery.ExportRoots || rightQuery.ExportRoots,
-	}, nil
+	}
+	if b.capturesReleaseQuery() {
+		if err := b.resolveReleaseSelect(leftQuery, left.Expressions); err != nil {
+			return nil, err
+		}
+		if err := b.resolveReleaseSelect(rightQuery, right.Expressions); err != nil {
+			return nil, err
+		}
+		if err := b.captureSetQuery(s, n, query, leftQuery, rightQuery, leftReleaseNames, projection, order, bounds, definitions); err != nil {
+			return nil, err
+		}
+	}
+	return query, nil
 }
 
 func (b *Binder) bindSetOrder(order *parser.Order, projection []expr.Expr, names []string, right []catalog.Column) ([]plan.SortKey, error) {

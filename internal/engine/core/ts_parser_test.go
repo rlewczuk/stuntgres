@@ -286,13 +286,13 @@ func TestTSParserDependencies(t *testing.T) {
 		t.Fatal("pinning confused parser or stock callback identities")
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{d.Address(): {ClassID: ids.TSParserClassID, ObjectID: 92001}, d.Namespace(): {ClassID: ids.NamespaceClassID, ObjectID: 92002}, callback: {ClassID: ids.ProcedureClassID, ObjectID: 92003}}
-	mapped := extension.RemapDescriptor(d, mapping).(*catalog.TSParser)
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), d, mapping)).(*catalog.TSParser)
 	if mapped.Address() != mapping[d.Address()] || mapped.Namespace() != mapping[d.Namespace()] || mapped.LexType != 92003 || mapped.Start != d.Start || d.LexType != 3725 {
 		t.Fatal("parser remap lost callback identity", mapped, d)
 	}
 	config := *e.CatalogRead().MustTSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})
 	config.Parser = d.Address()
-	moved := extension.RemapDescriptor(&config, mapping).(*catalog.TSConfiguration)
+	moved := enginetest.Must(extension.RemapDescriptor(t.Context(), &config, mapping)).(*catalog.TSConfiguration)
 	if moved.Parser != mapped.Address() || config.Parser != d.Address() {
 		t.Fatal("configuration did not remap actual parser")
 	}

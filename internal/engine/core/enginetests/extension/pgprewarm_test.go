@@ -294,13 +294,13 @@ func prewarmRemap(t *testing.T, e *core.Engine, n plan.InstalledPgPrewarmExpr) {
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "pg_prewarm"}))
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 920000}, n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 920001}}
 	state := catalog.CloneState(view.State())
-	descriptor := extension.DescriptorRemapper(mapping)
+	descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 	for old := range mapping {
 		state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 		state.RemoveDescriptor(old)
 	}
 	for old, address := range mapping {
-		next := descriptor(view.Get(old))
+		next := enginetest.Must(descriptor(view.Get(old)))
 		state.SetDescriptor(address, next)
 		state.BindName(catalog.DescriptorNameKey(next), address)
 	}

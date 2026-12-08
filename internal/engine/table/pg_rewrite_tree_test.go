@@ -18,7 +18,11 @@ func TestPGRewriteDeparsePreflight(t *testing.T) {
 	state := catalog.CloneState(f.in.Catalog.State())
 	typ := builtinType(t, sqltype.PgNodeTree)
 	state.SetDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 194}, &catalog.Type{SQLType: typ})
-	owner := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 900}, ObjectName: "src", Rules: stored.RuleList{stored.NewRule(stored.RuleParts{OID: 901, Name: "r", Event: "INSERT", Mode: catalog.RuleMode('O')})}}
+	release, err := sqltype.NewNodeTreeList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 900}, ObjectName: "src", Rules: stored.RuleList{stored.NewRule(stored.RuleParts{OID: 901, Name: "r", Event: "INSERT", Mode: catalog.RuleMode('O'), ReleaseTree: release})}}
 	state.SetDescriptor(owner.Address(), owner)
 	f.in.Catalog = f.in.Catalog.WithState(state)
 	list := owner.Rules.(stored.RuleList)

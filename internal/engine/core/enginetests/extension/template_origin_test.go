@@ -109,7 +109,11 @@ func TestTemplateCallbackOriginNegatives(t *testing.T) {
 				cohort := foreignInstallation.Address()
 				distinct := cohort
 				distinct.ObjectID += 100000
-				remapped := extension.RemapDescriptor(foreignProcedure, map[ids.ObjectAddress]ids.ObjectAddress{cohort: distinct}).(*catalog.Procedure)
+				remappedDesc, err := extension.RemapDescriptor(t.Context(), foreignProcedure, map[ids.ObjectAddress]ids.ObjectAddress{cohort: distinct})
+				if err != nil {
+					t.Fatal(err)
+				}
+				remapped := remappedDesc.(*catalog.Procedure)
 				p.Origin = remapped.Origin
 			case "generation":
 				p.Installed.Parallel ^= 1

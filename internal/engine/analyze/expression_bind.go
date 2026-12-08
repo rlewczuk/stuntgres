@@ -693,6 +693,11 @@ func (b *Binder) bindParameterExpr(r parser.ParameterExpr, policy ExpressionPoli
 			// implicitly; the caller's COLLATE origin never crosses here.
 			info.Usage.Collation = b.Params.routineInputCollation
 		}
+		var err error
+		info.ReleaseTree, err = b.releaseParam(info.Usage, r.Number)
+		if err != nil {
+			return nil, err
+		}
 		node = plan.ParameterExpr{Info: info, Number: r.Number}
 	}
 	return node, nil
@@ -753,7 +758,10 @@ func (b *Binder) bindLiteralExpr(r parser.LiteralExpr, policy ExpressionPolicy) 
 	if v.Kind == parser.StringValue && u.Type.BaseType().ID() == sqltype.Interval {
 		literalUsage = u.BaseUsage()
 	}
-	info := b.Info(literalUsage, v.Pos, expr.Properties{})
+	info, err := b.scalarLiteralInfo(literalUsage, v.Pos, value)
+	if err != nil {
+		return nil, err
+	}
 	node = plan.LiteralExpr{Info: info, Value: value}
 	if literalUsage.Type.ID() == sqltype.Regclass && !value.IsNull() {
 		text, _ := value.Text()
@@ -813,7 +821,10 @@ func (b *Binder) bindTypedLiteralExpr(r parser.TypedLiteralExpr) (expr.Expr, err
 			}
 		}
 	}
-	literalInfo := b.Info(inputUsage, r.Pos, expr.Properties{})
+	literalInfo, err := b.scalarLiteralInfo(inputUsage, r.Pos, value)
+	if err != nil {
+		return nil, err
+	}
 	node = plan.LiteralExpr{Info: literalInfo, Value: value}
 	if inputUsage != u {
 		coercionPlan, err := sqltype.PlanCoercion(inputUsage, u, sqltype.Explicit)
@@ -821,6 +832,10 @@ func (b *Binder) bindTypedLiteralExpr(r parser.TypedLiteralExpr) (expr.Expr, err
 			return nil, err
 		}
 		info, err := b.coercionInfo(b.Info(u, r.Pos, CoercionProperties(node, coercionPlan)), node)
+		if err != nil {
+			return nil, err
+		}
+		info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Explicit)
 		if err != nil {
 			return nil, err
 		}
@@ -845,6 +860,17 @@ func (b *Binder) bindCollateExpr(r parser.CollateExpr, policy ExpressionPolicy) 
 	}
 	info := b.Info(usage, r.Pos, child.Properties())
 	info.CollationExplicit = r.Pos
+	if root := plan.ExpressionNodeTree(child); root != nil {
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(
+			sqltype.NodeTreeCollateExpr,
+			sqltype.NodeTreeChild(root),
+			sqltype.NodeTreeUint(uint64(usage.Collation.ID)),
+			sqltype.NodeTreeLocation(),
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
 	node = plan.CollationExpr{Info: info, Child: child}
 	return node, nil
 }
@@ -943,6 +969,10 @@ func (b *Binder) finishBoundExpression(raw parser.Expr, policy ExpressionPolicy,
 			b.Prepared.RegclassConcat = true
 		}
 		info.Property = CoercionProperties(input, coercionPlan)
+		info, err = b.releaseCoercion(info, input, coercionPlan, policy.Mode)
+		if err != nil {
+			return nil, err
+		}
 		if folded, ok, err := b.foldRegtypeConstant(input, coercionPlan, info); ok || err != nil {
 			if err != nil {
 				return nil, err

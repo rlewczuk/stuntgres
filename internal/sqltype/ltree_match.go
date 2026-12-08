@@ -11,8 +11,8 @@ type labelPattern struct {
 	flags      byte
 }
 type lqueryLevel struct {
-	low, high, first, end int
-	wildcard, negated     bool
+	low, high, first, end      int
+	wildcard, negated, counted bool
 }
 
 // Scratch belongs to one invocation and is reused across paths and queries.

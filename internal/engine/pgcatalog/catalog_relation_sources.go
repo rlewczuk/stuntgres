@@ -13,7 +13,7 @@ const DBRoleSettingOID ids.OID = 2964
 func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
-	if err := ctx.Err(); err != nil {
+	if err := in.validateTreeSource(2610); err != nil {
 		return nil, err
 	}
 	if err := checkSourceColumns(in, 2610, "index"); err != nil {
@@ -86,6 +86,9 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 }
 
 func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
+	if err := in.validateTreeSource(2604); err != nil {
+		return nil, err
+	}
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
@@ -132,10 +135,16 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 			return nil, captureErr
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return rows, nil
 }
 
 func capturePGClass(in Input) ([][]sqltype.Value, error) {
+	if err := in.validateTreeSource(ClassOID); err != nil {
+		return nil, err
+	}
 	ctx, view := in.Context, in.Catalog
 	var relations []*catalog.Relation
 	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
@@ -172,10 +181,16 @@ func capturePGClass(in Input) ([][]sqltype.Value, error) {
 		}
 		rows = append(rows, row)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return rows, nil
 }
 
 func capturePGRewrite(in Input) ([][]sqltype.Value, error) {
+	if err := in.validateTreeSource(2618); err != nil {
+		return nil, err
+	}
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
@@ -230,6 +245,9 @@ func capturePGRewrite(in Input) ([][]sqltype.Value, error) {
 		if captureErr != nil {
 			return nil, captureErr
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return rows, nil
 }

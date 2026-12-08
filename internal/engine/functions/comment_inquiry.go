@@ -36,7 +36,15 @@ func bindCommentInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	for _, arg := range inquiry.Args {
 		if literal, ok := b.ConstantValue(arg); ok && literal.IsNull() {
 			typ := b.Type(sqltype.Text)
-			return b.Literal(sqltype.Null(typ), raw.Pos), nil
+			var input uint32
+			if len(inquiry.Args) == 2 {
+				input = inquiry.Args[1].ResultUsage().Collation.ID
+			}
+			root, err := releaseCall(inquiry.Info, 0, input, inquiry.Args...)
+			if err != nil {
+				return nil, err
+			}
+			return b.Literal(sqltype.Null(typ), raw.Pos, root), nil
 		}
 	}
 	return inquiry, nil

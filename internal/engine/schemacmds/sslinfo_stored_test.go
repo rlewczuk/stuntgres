@@ -162,7 +162,7 @@ func TestSSLInfoStoredIdentity(t *testing.T) {
 			}
 			return destination.Domain().Ref(destination.Epoch(), address)
 		},
-		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil),
+		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), replacementProcedurePolicyFixture(source, target), nil),
 	}
 	query, err := mapper.Query(&plan.ValuesNode{Rows: [][]expr.Expr{{n}}})
 	if err != nil {

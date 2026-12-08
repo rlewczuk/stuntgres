@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 type RuleAction struct {
@@ -26,6 +27,7 @@ type Rule struct {
 	conditionBinding      *analyze.Binding
 	actions               []RuleAction
 	references            []ids.ObjectAddress
+	releaseTree           *sqltype.NodeTreePayload
 }
 
 func RuleEvent(stmt parser.Statement) string {

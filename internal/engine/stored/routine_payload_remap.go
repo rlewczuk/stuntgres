@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -23,10 +24,24 @@ func NewRoutineRemap(
 	principal catalog.ProcedureRemapper,
 	typesOnly bool,
 ) *catalog.RoutineRemap {
-	return newRoutineRemap(view, mapping, typ, principal, typesOnly, nil, nil)
+	return newRoutineRemap(context.Background(), view, mapping, typ, principal, typesOnly, nil, nil)
+}
+
+// NewRoutineRemapContext is NewRoutineRemap bound to a caller's request context
+// for cooperative cancellation of catalog/node-tree remapping.
+func NewRoutineRemapContext(
+	ctx context.Context,
+	view catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	principal catalog.ProcedureRemapper,
+	typesOnly bool,
+) *catalog.RoutineRemap {
+	return newRoutineRemap(ctx, view, mapping, typ, principal, typesOnly, nil, nil)
 }
 
 func newRoutineRemap(
+	ctx context.Context,
 	view catalog.Read,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
 	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
@@ -35,6 +50,7 @@ func newRoutineRemap(
 	original func(*catalog.Procedure) error,
 	refresh func(*catalog.Procedure, bool) error,
 ) *catalog.RoutineRemap {
+	ctx = nonNilContext(ctx)
 	collation := typedef.RemappedCollationCapabilities(view.State(), mapping)
 	if typ == nil {
 		typ = func(old *sqltype.Descriptor) *sqltype.Descriptor {
@@ -51,10 +67,10 @@ func newRoutineRemap(
 	}
 	// Occurrence identity belongs to the entire operation, not to an individual
 	// declaration, expression, binding or frozen presentation.
-	r := &catalog.RoutineRemap{Type: analyze.RecordTypeMapper(typ, collation), Collation: collation, Descriptor: extension.DescriptorRemapper(mapping)}
+	r := &catalog.RoutineRemap{Context: ctx, Type: analyze.RecordTypeMapper(typ, collation), Collation: collation, Descriptor: extension.DescriptorRemapper(ctx, mapping)}
 	definitions := make(map[*proc.Definition]*proc.Definition)
 	var programs map[*proc.PLProgram]*proc.PLProgram
-	usages := &ViewQueryRemapper{Type: r.Type, Collation: r.Collation}
+	usages := &ViewQueryRemapper{Context: ctx, Type: r.Type, Collation: r.Collation}
 	bodies := make(map[*RoutineProgram]catalog.RoutineProgram)
 	defaults := make(map[*RoutineDefaults]catalog.RoutineDefaults)
 	var constructors map[*catalog.RangeConstructor]*catalog.RangeConstructor
@@ -66,6 +82,9 @@ func newRoutineRemap(
 	bodyUsers := make(map[*RoutineProgram][]*catalog.Procedure)
 	defaultUsers := make(map[*RoutineDefaults][]*catalog.Procedure)
 	r.Definition = func(original *proc.Definition) (*proc.Definition, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if original == nil {
 			return nil, nil
 		}
@@ -77,15 +96,24 @@ func newRoutineRemap(
 		}
 		mapped, err := reownRoutineDefinition(original, usages.usage, programs)
 		if err == nil {
+			err = ctx.Err()
+		}
+		if err == nil {
 			definitions[original] = mapped
 			// Deferred declaration attachment may revisit this operation's
 			// published candidate. Its accepted output is not a new source:
 			// remapping it again would apply nonidentity Usage policies twice.
 			definitions[mapped] = mapped
 		}
-		return mapped, err
+		if err != nil {
+			return nil, err
+		}
+		return mapped, nil
 	}
 	r.Body = func(original catalog.RoutineProgram) (catalog.RoutineProgram, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		p, ok := original.(*RoutineProgram)
 		if !ok || p == nil {
 			return nil, fmt.Errorf("stuntgres: invalid SQL routine body payload")
@@ -94,6 +122,9 @@ func newRoutineRemap(
 			return mapped, nil
 		}
 		mapped, err := p.Rebind(view, mapping, r)
+		if err == nil {
+			err = ctx.Err()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -104,6 +135,9 @@ func newRoutineRemap(
 		return mapped, nil
 	}
 	r.Defaults = func(original catalog.RoutineDefaults) (catalog.RoutineDefaults, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		p, ok := original.(*RoutineDefaults)
 		if !ok || p == nil {
 			return nil, fmt.Errorf("stuntgres: invalid SQL routine default payload")
@@ -112,6 +146,9 @@ func newRoutineRemap(
 			return mapped, nil
 		}
 		mapped, err := p.Rebind(view, mapping, r)
+		if err == nil {
+			err = ctx.Err()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -122,6 +159,9 @@ func newRoutineRemap(
 		return mapped, nil
 	}
 	attach := func(p *catalog.Procedure) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		hostFresh := false
 		if original := p.Transforms; original != nil {
 			mapped := transformDeclarations[original]
@@ -281,6 +321,9 @@ func newRoutineRemap(
 	var ready bool
 	var declarations []*catalog.Procedure
 	prepare := func(p *catalog.Procedure) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if original != nil {
 			if err := original(p); err != nil {
 				return err
@@ -293,20 +336,42 @@ func newRoutineRemap(
 		return nil
 	}
 	r.Declarations = func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if ready {
 			return nil
 		}
 		ready = true
 		for _, p := range declarations {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if err := attach(p); err != nil {
 				return err
 			}
 		}
 		declarations = nil
-		return nil
+		return ctx.Err()
 	}
-	r.Procedure = extension.ProcedureRemapper(r.Descriptor, originalProcedureMapper(view, nil, principal), prepare)
+	mapProcedure := extension.ProcedureRemapper(r.Descriptor, originalProcedureMapper(ctx, view, nil, principal), prepare)
+	r.Procedure = func(original *catalog.Procedure) (*catalog.Procedure, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		next, err := mapProcedure(original)
+		if err == nil {
+			err = ctx.Err()
+		}
+		if err != nil {
+			return nil, err
+		}
+		return next, nil
+	}
 	r.Finish = func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := r.Declarations(); err != nil {
 			return err
 		}
@@ -315,6 +380,9 @@ func newRoutineRemap(
 		for !typesOnly {
 			pending := false
 			for original := range defaultUsers {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				if defaults[original] == nil {
 					pending = true
 					if _, err := r.Defaults(original); err != nil {
@@ -323,6 +391,9 @@ func newRoutineRemap(
 				}
 			}
 			for original := range bodyUsers {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				if bodies[original] == nil {
 					pending = true
 					if _, err := r.Body(original); err != nil {
@@ -335,16 +406,22 @@ func newRoutineRemap(
 			}
 		}
 		for _, mapped := range defaults {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if err := mapped.Validate(view); err != nil {
 				return err
 			}
 		}
 		for _, mapped := range bodies {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if err := mapped.Validate(view); err != nil {
 				return err
 			}
 		}
-		return nil
+		return ctx.Err()
 	}
 	return r
 }

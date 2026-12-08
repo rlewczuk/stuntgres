@@ -81,6 +81,7 @@ func (b *Binder) BindReturning(raw *parser.Returning, mode returningMode) (*Retu
 			}
 		}
 	}
+	b.captureReleaseReturningAliases(aliases.old, aliases.new)
 	previous, clause := b.Target.returningAliases, b.Clause.AggregateClause
 	b.Target.returningAliases, b.Clause.AggregateClause = &aliases, "RETURNING"
 	defer func() { b.Target.returningAliases, b.Clause.AggregateClause = previous, clause }()
@@ -123,7 +124,7 @@ func (b *Binder) BindReturning(raw *parser.Returning, mode returningMode) (*Retu
 			if b.Query.Namespace != nil {
 				if newValues, pseudo := b.Target.returningPseudo(star.Qualifier); pseudo {
 					for slot, column := range b.Target.Relation.Columns {
-						appendOutput(b.returningColumnAt(slot, star.Pos, newValues), column.Name)
+						appendOutput(b.returningColumnAt(slot, star.Pos, newValues, pseudo, true), column.Name)
 					}
 				} else {
 					columns := b.Query.Namespace.Columns
@@ -157,8 +158,9 @@ func (b *Binder) BindReturning(raw *parser.Returning, mode returningMode) (*Retu
 			if err != nil {
 				return nil, err
 			}
+			_, pseudo := b.Target.returningPseudo(star.Qualifier)
 			for slot, column := range b.Target.Relation.Columns {
-				appendOutput(b.returningColumnAt(slot, star.Pos, newValues), column.Name)
+				appendOutput(b.returningColumnAt(slot, star.Pos, newValues, pseudo, true), column.Name)
 			}
 		} else if field, ok := expression.(parser.FieldExpr); ok && field.Expansion {
 			expansion, err := b.ExpandComposite(field)
@@ -236,8 +238,9 @@ func (b *Binder) returningQualifier(name parser.ObjectName, pos parser.Position)
 	return false, expr.ErrorAt("42P01", fmt.Sprintf(`missing FROM-clause entry for table "%s"`, label), pos)
 }
 
-func (b *Binder) returningColumnAt(slot int, pos parser.Position, newValues bool) expr.Expr {
-	column := b.columnAt(slot, pos).(plan.ColumnExpr)
+func (b *Binder) returningColumnAt(slot int, pos parser.Position, newValues, pseudo, selected bool) expr.Expr {
+	column := b.columnAtOf(b.Target.Relation, slot, pos).(plan.ColumnExpr)
+	b.releaseReturningVar(&column.Info, b.Query.FrameID(), int(b.Target.Relation.Attributes[slot]), releaseReturningSide(newValues, pseudo), selected)
 	if b.Target.returningAliases.mode == returningMerge {
 		side := plan.MergeOldSide
 		if newValues {
@@ -303,7 +306,7 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 	}
 	name := parts[len(parts)-1].Text
 	if subID, _ := catalog.SystemAttribute(name); subID != 0 && b.Target.Relation.HasSystemAttributes() {
-		n := b.targetSystemAttribute(name, b.Query.FrameID(), raw.Pos)
+		n := b.targetSystemAttribute(name, b.Query.FrameID(), raw.Pos, releaseReturningSide(newValues, true))
 		mode := b.Target.returningAliases.mode
 		n.Old = !newValues && mode != ReturningDelete
 		n.Absent = !newValues && mode == returningInsert || newValues && mode == ReturningDelete
@@ -323,7 +326,7 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		}
 		return nil, expr.ErrorAt("42703", fmt.Sprintf(`column "%s" does not exist`, name), raw.Pos)
 	}
-	return b.returningColumnAt(slot, raw.Pos, newValues), nil
+	return b.returningColumnAt(slot, raw.Pos, newValues, true, true), nil
 }
 
 // Pseudo namespaces participate at their actual lexical RETURNING scope.
@@ -367,8 +370,13 @@ func (level *QueryScopeState) outerReturningScope(name parser.ObjectName) (*quer
 }
 
 func (b *Binder) outerReturningColumnAt(scope *queryBindingScope, slot int, pos parser.Position, newValues bool) expr.Expr {
+	return b.returningColumnInScope(scope, slot, pos, newValues, true)
+}
+
+func (b *Binder) returningColumnInScope(scope *queryBindingScope, slot int, pos parser.Position, newValues, selected bool) expr.Expr {
 	column := b.columnAtOf(scope.relation, slot, pos).(plan.ColumnExpr)
 	column.Frame = scope.frame
+	b.releaseReturningVar(&column.Info, scope.frame, int(scope.relation.Attributes[slot]), releaseReturningSide(newValues, true), selected)
 	if scope.returning.mode == returningMerge {
 		side := plan.MergeOldSide
 		if newValues {
@@ -403,14 +411,52 @@ func (b *Binder) outerReturningWholeRow(scope *queryBindingScope, pos parser.Pos
 	fields := make([]expr.Expr, len(scope.relation.Columns))
 	props := expr.Properties{}
 	for i := range fields {
-		fields[i] = b.outerReturningColumnAt(scope, i, pos, newValues)
+		fields[i] = b.returningColumnInScope(scope, i, pos, newValues, false)
 		props = expr.MergeProperties(props, fields[i].Properties())
 	}
 	typ, _ := b.BindingCatalog().LookupType(scope.relation.RowType)
-	return plan.RowExpr{
-		Info:           b.Info(typ.Usage(), pos, props),
+	info := b.Info(typ.Usage(), pos, props)
+	b.releaseReturningVar(&info, scope.frame, 0, releaseReturningSide(newValues, true), true)
+	return plan.RowExpr{Info: info,
 		Fields:         fields,
 		ReturningWhole: true,
 		ReturningNull:  scope.returning.mode == ReturningDelete && newValues,
 	}, nil
+}
+
+func releaseReturningSide(newValues, pseudo bool) int {
+	if !pseudo {
+		return 0
+	}
+	if newValues {
+		return 2
+	}
+	return 1
+}
+
+func (b *Binder) releaseReturningVar(info *expr.Info, frame uint32, attribute, side int, selected bool) {
+	if !b.capturesReleaseScalar() {
+		return
+	}
+	variable := b.releaseMutationVar(attribute)
+	if frame != b.Query.FrameID() {
+		for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
+			if scope := &b.Query.Scopes[i]; scope.frame == frame {
+				if s := scope.release; s != nil && s.mutationTarget != 0 {
+					variable.VarNo, variable.VarNoSyn = s.mutationTarget, s.mutationTarget
+				}
+				break
+			}
+		}
+	}
+	variable.ReturningType = side
+	_, level := b.QueryVarAt(QueryColumn{}, frame)
+	if selected {
+		b.releaseColumnUse(variable, frame)
+	}
+	var err error
+	info.ReleaseTree, err = QueryVarTree(variable, level, info.Usage)
+	if err != nil {
+		b.releaseState().fail(err)
+	}
 }

@@ -273,7 +273,7 @@ func TestIntarrayProviderConflicts(t *testing.T) {
 				t.Fatal("negative validation mutated original manifest")
 			}
 		}
-		mapped := extension.RemapDescriptor(ext, map[ids.ObjectAddress]ids.ObjectAddress{ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 65000}}).(*catalog.Extension)
+		mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), ext, map[ids.ObjectAddress]ids.ObjectAddress{ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 65000}})).(*catalog.Extension)
 		if mapped.Members[1] == ext.Members[1] || !slices.Equal(original, ext.Members) {
 			t.Fatal("remapping aliased source membership")
 		}

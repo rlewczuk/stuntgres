@@ -19,6 +19,20 @@ import (
 // Its structural output is native logical structure, not nodeToString bytes.
 type TriggerCarrier struct{ definition *Trigger }
 
+func (t TriggerCarrier) ReplayRelation() ids.ObjectAddress {
+	if t.definition == nil {
+		return ids.ObjectAddress{}
+	}
+	return t.definition.parts.Relation.Address
+}
+
+func (t TriggerCarrier) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if t.definition == nil {
+		return nil
+	}
+	return plan.ExpressionNodeTree(t.definition.parts.When)
+}
+
 func TriggerTree(ctx context.Context, read catalog.Read, owner *catalog.Relation, typ *sqltype.Descriptor, definition *Trigger) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
@@ -58,7 +72,14 @@ func triggerTree(ctx context.Context, typ *sqltype.Descriptor, definition *Trigg
 	if definition.parts.When == nil {
 		return sqltype.Null(typ), nil
 	}
-	return sqltype.Tree(typ, TriggerCarrier{definition: definition})
+	value, err := sqltype.Tree(typ, TriggerCarrier{definition: definition})
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return sqltype.Value{}, err
+	}
+	return value, nil
 }
 
 func (t TriggerCarrier) StructuralOutput(ctx context.Context) (string, error) {

@@ -15,17 +15,7 @@ func (e *Engine) IndexExpressionBinder(
 	parent *catalog.Relation,
 ) *analyze.Binder {
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), parent.Address())
-	columns := make([]analyze.QueryColumn, len(parent.Columns))
-	for i, c := range parent.Columns {
-		columns[i] = analyze.QueryColumn{Descriptor: c, Slot: i, Leaf: 0, Physical: i}
-	}
-	namespace := analyze.QueryNamespace{
-		Columns: columns,
-		Qualifiers: []analyze.QueryQualifier{
-			{Name: parent.Name(), Original: parent.Name(), Schema: auth.Catalog.Get(parent.Namespace()).Name(), Ref: ref, Columns: columns},
-		},
-		Frame: parent.Columns,
-	}
+	namespace := analyze.RelationNamespace(auth.Catalog, parent, ref, 0)
 	binder := NewExpressionBinder(op.Context(), e, input, op, nil)
 	binder.Consumer.IndexConsumer, binder.Params.NoParameters, binder.Query.Auth = true, true, &auth
 	binder.Query.Namespace = &namespace

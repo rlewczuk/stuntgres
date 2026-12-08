@@ -45,7 +45,11 @@ func TestLtreeLtxtqueryProviderOwners(t *testing.T) {
 		}
 		old := sv.MustProcedure(se.Installation.Members[extension.LtreeLtxtqueryProcedureStart+i])
 		saved := *old
-		next := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		nextDesc, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := nextDesc.(*catalog.Procedure)
 		want := tv.MustProcedure(te.Installation.Members[extension.LtreeLtxtqueryProcedureStart+i])
 		if next.Address() != want.Address() || next.Signature != want.Signature || next.Result != want.Result || next.Extension != te.Address() || next.Implementation != extension.StockLtree {
 			t.Fatal("mixed signature destination remap")
@@ -54,7 +58,11 @@ func TestLtreeLtxtqueryProviderOwners(t *testing.T) {
 			t.Fatal("source mutated")
 		}
 		operator, _ := sv.Operator(se.Installation.Members[extension.LtreeLtxtqueryOperatorStart+i])
-		moved := extension.RemapDescriptor(operator, mapping).(*catalog.Operator)
+		movedDesc, err := extension.RemapDescriptor(t.Context(), operator, mapping)
+		if err != nil {
+			t.Fatal(err)
+		}
+		moved := movedDesc.(*catalog.Operator)
 		expected, _ := tv.Operator(te.Installation.Members[extension.LtreeLtxtqueryOperatorStart+i])
 		if moved.Left != expected.Left || moved.Right != expected.Right || moved.Function != expected.Function || moved.Commutator != expected.Commutator {
 			t.Fatal("mixed operator relationship remap")
@@ -64,7 +72,7 @@ func TestLtreeLtxtqueryProviderOwners(t *testing.T) {
 	if err := typedef.ImportScalarTypesLocked(candidate, mapping, func() (int64, error) { t.Fatal("scalar import allocated enum member"); return 0, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(candidate, mapping), nil); err != nil {
+	if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(t.Context(), candidate, mapping), nil); err != nil {
 		t.Fatal(err)
 	}
 	typedef.RefreshScalarImportDestinations(candidate)

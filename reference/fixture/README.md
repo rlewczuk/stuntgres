@@ -248,6 +248,15 @@ production dependency is involved.
   force-flush/reset API. Snapshot clear only clears the reader cut. Independent
   none-mode table-count probes use the existing liveness bound and retain their
   last observation on failure.
+- **Node-tree payloads.** `node_tree_exact.go` owns released payload templates and
+  the direct, prepared and held routes that read them. Identity slots resolve
+  through each backend's own catalogs. Full templates compare with PostgreSQL's
+  public text; native public text is the separate structural representation.
+  `node_tree_corpus.go` reads the scripts and PostgreSQL 18.6 payloads of
+  `reference/catalogs/testdata/node_tree_corpus` (identities written as labels) and
+  the declaration templates beside them; `internal/engine/core` compares native
+  payloads with the same files. To extend a corpus, run its script in an empty
+  database of the pinned oracle and record the labeled trees, never native output.
 - **Column metadata.** `TableDDLColumnTypes` checks caller-specified names, types
   and nullability with explicit adapter ScanType expectations, including internal
   `CHAR`, `INT2`, catalog vectors and `PG_NODE_TREE`; unlisted types fail rather

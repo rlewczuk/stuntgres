@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -22,7 +23,27 @@ func (b *Binder) nullTest(raw parser.Expr, pos parser.Position, not, whole bool,
 	if p, ok := child.(plan.ParameterExpr); ok && p.Usage.Type == nil {
 		b.Params.AnyParameters = append(b.Params.AnyParameters, p)
 	}
-	return plan.NullTestExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), pos, child.Properties()), Child: child, Not: not, Whole: whole}, nil
+	info := b.Info(b.Type(sqltype.Bool).Usage(), pos, child.Properties())
+	if b.capturesReleaseScalar() {
+		root, err := b.releaseUncontextualizedScalar(raw, child)
+		if err != nil {
+			return nil, err
+		}
+		if root != nil {
+			typ := child.ResultUsage().Type
+			kind := int64(0)
+			if not {
+				kind = 1
+			}
+			info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeNullTest,
+				sqltype.NodeTreeChild(root), sqltype.NodeTreeInt(kind),
+				sqltype.NodeTreeBool(!whole && typ != nil && typ.BaseType().IsComposite()), sqltype.NodeTreeLocation())
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return plan.NullTestExpr{Info: info, Child: child, Not: not, Whole: whole}, nil
 }
 
 func (b *Binder) bindPredicate(raw parser.PredicateExpr, context ExpressionContext) (expr.Expr, error) {
@@ -38,7 +59,13 @@ func (b *Binder) bindPredicate(raw parser.PredicateExpr, context ExpressionConte
 		}
 		boolUsage := b.Type(sqltype.Bool).Usage()
 		truth := [...]plan.Truth{plan.True, plan.True, plan.False, plan.False, plan.Unknown, plan.Unknown}
-		return plan.TruthTestExpr{Info: b.Info(boolUsage, raw.Pos, child.Properties()), Child: child, Truth: truth[index], Not: index%2 == 1}, nil
+		info := b.Info(boolUsage, raw.Pos, child.Properties())
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeBooleanTest,
+			sqltype.NodeTreeChild(plan.ExpressionNodeTree(child)), sqltype.NodeTreeInt(int64(index)), sqltype.NodeTreeLocation())
+		if err != nil {
+			return nil, err
+		}
+		return plan.TruthTestExpr{Info: info, Child: child, Truth: truth[index], Not: index%2 == 1}, nil
 	case parser.IsDistinct, parser.IsNotDistinct:
 		if left, ok := raw.Left.(parser.RowExpr); ok {
 			if right, ok := raw.Right.(parser.RowExpr); ok {
@@ -72,8 +99,24 @@ func (b *Binder) bindPredicate(raw parser.PredicateExpr, context ExpressionConte
 			return nil, err
 		}
 		equality := bound.(plan.ComparisonExpr)
+		info := equality.Info
+		selected, _ := info.RoutineReference.(*catalog.Procedure)
+		input, err := b.ComparisonInfo(equality.Left, equality.Right)
+		if err != nil {
+			return nil, err
+		}
+		info.ReleaseTree, err = b.captureSelectedOperator(sqltype.NodeTreeDistinctExpr, info, selected, "=", releaseInputCollation(input), equality.Left, equality.Right)
+		if err != nil {
+			return nil, err
+		}
+		if raw.Kind == parser.IsNotDistinct {
+			info.ReleaseTree, err = releaseBoolean(2, info.ReleaseTree)
+			if err != nil {
+				return nil, err
+			}
+		}
 		return plan.DistinctExpr{
-			Info:       equality.Info,
+			Info:       info,
 			RoutineRef: equality.RoutineRef,
 			Left:       equality.Left,
 			Right:      equality.Right,

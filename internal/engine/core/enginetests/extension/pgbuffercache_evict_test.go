@@ -205,19 +205,19 @@ func TestPgBuffercacheEvictionExpressionIdentity(t *testing.T) {
 			}
 		}
 		state := catalog.CloneState(view.State())
-		descriptor := extension.DescriptorRemapper(mapping)
+		descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 		for old := range mapping {
 			state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 			state.RemoveDescriptor(old)
 		}
 		for old, address := range mapping {
-			next := descriptor(view.Get(old))
+			next := enginetest.Must(descriptor(view.Get(old)))
 			state.SetDescriptor(address, next)
 			state.BindName(catalog.DescriptorNameKey(next), address)
 		}
 		for _, address := range ext.Members {
 			if _, mapped := mapping[address]; !mapped {
-				next := descriptor(view.Get(address))
+				next := enginetest.Must(descriptor(view.Get(address)))
 				state.SetDescriptor(next.Address(), next)
 			}
 		}

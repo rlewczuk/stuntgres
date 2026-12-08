@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -19,10 +20,11 @@ func RemapPolicies(
 	procedure catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapPolicies(view, d, mapping, ref, typ, collation, procedure, nil)
+	return remapPolicies(context.Background(), view, d, mapping, ref, typ, collation, procedure, nil)
 }
 
 func remapPolicies(
+	ctx context.Context,
 	view catalog.Read,
 	d *catalog.Relation,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
@@ -44,7 +46,7 @@ func remapPolicies(
 				continue
 			}
 			expression := PolicyOf(*slot)
-			frozen, err := remapView(view, expression.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
+			frozen, err := remapView(ctx, view, expression.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
 			if err != nil {
 				return nil, err
 			}

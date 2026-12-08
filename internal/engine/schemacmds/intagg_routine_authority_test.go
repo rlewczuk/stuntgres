@@ -297,7 +297,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 						state.RemoveDescriptor(a)
 					}
 					for a, dest := range mapping {
-						d := extension.RemapDescriptor(evaluation.Catalog.Get(a), mapping)
+						d := enginetest.Must(extension.RemapDescriptor(t.Context(), evaluation.Catalog.Get(a), mapping))
 						state.SetDescriptor(dest, d)
 						state.BindName(catalog.DescriptorNameKey(d), dest)
 					}
@@ -310,7 +310,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 						}
 						return r
 					}
-					mapper := stored.ViewQueryRemapper{Catalog: view, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+					mapper := stored.ViewQueryRemapper{Catalog: view, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 					query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "value", Usage: node.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{node}}
 					remapped, err := mapper.Query(query)
 					if err != nil {

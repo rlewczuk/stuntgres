@@ -234,7 +234,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 		if !moved {
 			continue
 		}
-		descriptor := extension.RemapDescriptor(original, mapping)
+		descriptor := enginetest.Must(extension.RemapDescriptor(t.Context(), original, mapping))
 		next.SetDescriptor(destination, descriptor)
 		next.BindName(catalog.DescriptorNameKey(descriptor), destination)
 	}
@@ -248,7 +248,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 		return old
 	}
 	root := &plan.AggregateNode{QuerySchema: plan.QuerySchema{{Name: "a", Usage: call.Provider.ResultUsage()}}, Child: &plan.ValuesNode{}, Calls: []plan.AggregateCall{call}}
-	mapper := &stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+	mapper := &stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 	mapped, err := mapper.Query(root)
 	if err != nil {
 		t.Fatal(err)

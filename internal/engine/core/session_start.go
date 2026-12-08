@@ -87,7 +87,7 @@ func (e *Engine) startSessionCleanup(
 	if start.ID == 0 && !private {
 		return nil, errors.New("stuntgres: zero session identity")
 	}
-	startRoles, captured, err := e.sessionStartRoles(admission, authenticated)
+	startRoles, captured, err := e.sessionStartRoles(admission, authenticated, cleanup == nil)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (e *Engine) startSessionCleanup(
 	}
 	var roleDescriptor authorization.RoleDescriptor
 	if err == nil {
-		roleDescriptor, err = e.revalidateSessionStartLocked(op, owner, authenticated, resetRole, private)
+		roleDescriptor, err = e.revalidateSessionStartLocked(op, owner, authenticated, resetRole, private, cleanup == nil)
 	}
 	s.Mu.Lock()
 	if err == nil {
@@ -205,6 +205,7 @@ func (e *Engine) startSessionCleanup(
 func (e *Engine) sessionStartRoles(
 	admission *DatabaseAdmission,
 	authenticated authorization.PrincipalRef,
+	requireLogin bool,
 ) (authorization.Read, map[string]session.CapturedDefault, error) {
 	var startRoles authorization.Read
 	var roleDescriptor authorization.RoleDescriptor
@@ -223,7 +224,7 @@ func (e *Engine) sessionStartRoles(
 	if err != nil {
 		return startRoles, captured, err
 	}
-	if !roleDescriptor.Login {
+	if !roleDescriptor.Login && requireLogin {
 		return startRoles, captured, role.LoginError(roleDescriptor.Name)
 	}
 	return startRoles, captured, nil
@@ -410,10 +411,10 @@ func (e *Engine) revalidateSessionStartLocked(
 	op *session.Operation,
 	owner *session.SettingsStore,
 	authenticated, resetRole authorization.PrincipalRef,
-	private bool,
+	private, requireLogin bool,
 ) (authorization.RoleDescriptor, error) {
 	roleDescriptor, err := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()).Descriptor(authenticated)
-	if err == nil && !roleDescriptor.Login {
+	if err == nil && !roleDescriptor.Login && requireLogin {
 		err = role.LoginError(roleDescriptor.Name)
 	}
 	if err == nil && resetRole != (authorization.PrincipalRef{}) {

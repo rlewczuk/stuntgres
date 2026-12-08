@@ -45,7 +45,10 @@ func TestRoutineFormalInstalledOwnerRemap(t *testing.T) {
 			state.BindName(catalog.DescriptorNameKey(&next), next.Address())
 			continue
 		}
-		next := extension.RemapDescriptor(d, mapping)
+		next, err := extension.RemapDescriptor(t.Context(), d, mapping)
+		if err != nil {
+			t.Fatal(err)
+		}
 		state.SetDescriptor(next.Address(), next)
 		state.BindName(catalog.DescriptorNameKey(next), next.Address())
 	}

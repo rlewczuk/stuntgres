@@ -227,7 +227,7 @@ func TestPGAggregateIntaggRemap(t *testing.T) {
 	for i, helper := range proc.Aggregate.Helpers {
 		mapping[ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: helper.ID}] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(900002 + i)}
 	}
-	remapped := extension.RemapDescriptor(proc, mapping).(*catalog.Procedure)
+	remapped := enginetest.Must(extension.RemapDescriptor(t.Context(), proc, mapping)).(*catalog.Procedure)
 	if remapped == proc || remapped.Aggregate == proc.Aggregate || remapped.Address().ObjectID != 900000 || remapped.Namespace().ObjectID != 900001 || !catalog.SameAggregateDefinition(proc.Aggregate, &original) {
 		t.Fatal("copy-on-change metadata remap")
 	}
@@ -239,7 +239,7 @@ func TestPGAggregateIntaggRemap(t *testing.T) {
 			t.Fatal("alias retained old namespace/identity")
 		}
 	}
-	if extension.RemapDescriptor(proc, nil) != proc {
+	if enginetest.Must(extension.RemapDescriptor(t.Context(), proc, nil)) != proc {
 		t.Fatal("unchanged remap copied immutable metadata")
 	}
 	typ, _ := view.LookupType(sqltype.Regproc)
@@ -334,9 +334,9 @@ func TestPGAggregateIntaggRelabelIdentity(t *testing.T) {
 			t.Fatal("invisible live helper lost its qualified identity", got)
 		}
 	}
-	mapped := extension.RemapDescriptor(&renamed, map[ids.ObjectAddress]ids.ObjectAddress{
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), &renamed, map[ids.ObjectAddress]ids.ObjectAddress{
 		renamed.Namespace(): {ClassID: ids.NamespaceClassID, ObjectID: 910001},
-	}).(*catalog.Procedure)
+	})).(*catalog.Procedure)
 	if mapped.Namespace().ObjectID != 910001 || mapped.Aggregate != original.Aggregate {
 		t.Fatal("routine-only namespace remap changed independent helpers")
 	}

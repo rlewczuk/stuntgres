@@ -44,6 +44,7 @@ Follow [docs/TESTING.md](../../docs/TESTING.md).
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
+- Node-tree payload templates: `RUN='^TestReferenceNodeTreeExactRepresentation'`
 - Query composition: `RUN='^TestReferenceQuery'`
 - SQL routines: `RUN='^TestReferenceRoutine'`
 - Transactional routines: `RUN='^TestReferenceTransactionalRoutine'`

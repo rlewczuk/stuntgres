@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -23,10 +24,13 @@ import (
 type DomainReplayEnv struct {
 	Context      context.Context
 	Catalog      catalog.Read
+	Roles        authorization.Read
 	Input        sqltype.InputEnvironment
 	Output       sqltype.OutputEnvironment
 	ValidateType func(catalog.Read, catalog.Descriptor) error
 	Scalar       func(raw parser.Expr, u sqltype.Usage) (sqltype.Value, error)
+	// Predicate prepares a checked detached policy/rule display only.
+	Predicate func(string, *catalog.Relation, string, parser.Expr, *sqltype.NodeTreePayload) (sqltype.StructuralTree, error)
 	// StatisticsTree is populated only by the retained statistics adapter.
 	// It confers no row-sidecar provenance.
 	StatisticsTree func(sqltype.Usage, string) (sqltype.Value, error)
@@ -40,6 +44,7 @@ type DomainReplayProvenance uint8
 const DomainReplayDomainNull DomainReplayProvenance = 1
 const DomainReplaySeg DomainReplayProvenance = 2
 const domainReplayTimestampExact DomainReplayProvenance = 4
+const DomainReplayExactTree DomainReplayProvenance = 8
 
 // RestoreDomainReplayNode rebuilds the value of n for usage u: domain and
 // domain-NULL nodes against the domain's captured identity, NULL, array and
@@ -98,6 +103,9 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 	}
 	if n.Shape("timestamp_exact") {
 		return restoreExactTimestamp(env, u, *n.Scalar)
+	}
+	if n.Shape("exact_tree") {
+		return restoreDomainReplayTree(env, u, n.ExactTree)
 	}
 	if n.Shape("statistics_tree") {
 		current, ok := env.Catalog.LookupType(sqltype.PgNodeTree)
@@ -189,7 +197,7 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 		value, err := sqltype.OwnedCompositeValue(u.Type, members)
 		return value, count, err
 	}
-	if !n.Shape("scalar") || u.Type.IsArray() || u.Type.IsComposite() || *n.Scalar == "" {
+	if !n.Shape("scalar") || env.Scalar == nil || u.Type.IsArray() || u.Type.IsComposite() || u.Type.ID() == sqltype.PgNodeTree || *n.Scalar == "" {
 		return bad()
 	}
 	statements, err := parser.ParseWithOptions("SELECT "+*n.Scalar, parser.Options{Context: env.Context, StandardConformingStrings: true})
@@ -200,20 +208,7 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 		return bad()
 	}
 	selectStmt, ok := statements[0].(*parser.Select)
-	if !ok ||
-		len(selectStmt.Targets) != 1 ||
-		selectStmt.From != nil ||
-		selectStmt.Where != nil ||
-		selectStmt.Set != nil ||
-		len(selectStmt.With) != 0 ||
-		selectStmt.Into != nil ||
-		selectStmt.Order != nil ||
-		selectStmt.Bounds != nil ||
-		selectStmt.GroupBy != nil ||
-		selectStmt.Having != nil ||
-		len(selectStmt.Windows) != 0 ||
-		len(selectStmt.Locking) != 0 ||
-		selectStmt.Distinct != nil {
+	if !ok || !domainReplayScalarSelect(selectStmt) {
 		return bad()
 	}
 	value, err := env.Scalar(selectStmt.Targets[0], u)
@@ -224,6 +219,11 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 		return bad()
 	}
 	return value, 0, nil
+}
+
+func domainReplayScalarSelect(s *parser.Select) bool {
+	return len(s.Targets) == 1 && s.From == nil && s.Where == nil && s.Set == nil && len(s.With) == 0 && s.Into == nil &&
+		s.Order == nil && s.Bounds == nil && s.GroupBy == nil && s.Having == nil && len(s.Windows) == 0 && len(s.Locking) == 0 && s.Distinct == nil
 }
 
 // DomainReplayLiteral is one admitted captured cell: the literal that
@@ -237,9 +237,9 @@ type DomainReplayLiteral struct {
 // DomainReplayCells admits the captured cells of a native replay INSERT s
 // into relation, whose single VALUES row maps position i to column slot
 // slots[i]. Each cell names a whole, non-generated column targeted exactly once.
-// Domain-NULL provenance requires an exact NULL placeholder; Seg provenance
-// requires exact emitted canonical text. Reinputtable Seg literals also bind
-// independently; derived infinity/inverted outputs have no stock text input.
+// Domain-NULL and exact-tree provenance require an exact NULL placeholder.
+// Seg provenance requires exact emitted canonical text; input-compatible Seg
+// literals also bind independently.
 func DomainReplayCells(
 	env *DomainReplayEnv,
 	s *parser.Insert,
@@ -247,6 +247,9 @@ func DomainReplayCells(
 	relation *catalog.Relation,
 	slots []int,
 ) (map[int]DomainReplayLiteral, error) {
+	if s == nil || relation == nil || len(s.Rows) != 1 || len(slots) != len(s.Rows[0]) || len(s.Targets) != 0 && len(s.Targets) != len(slots) {
+		return nil, fmt.Errorf("stuntgres: invalid native replay target width")
+	}
 	admitted := make(map[int]DomainReplayLiteral, len(cells))
 	for _, cell := range cells {
 		slot, ok := relation.Index[cell.Column]
@@ -277,7 +280,7 @@ func DomainReplayCells(
 		raw, ok := s.Rows[0][position].(parser.LiteralExpr)
 		seg := cell.Value.Shape("seg")
 		timestamp := cell.Value.Shape("timestamp_exact")
-		if !ok || !seg && !timestamp && raw.Value.Kind != parser.NullValue || (seg || timestamp) && raw.Value.Kind != parser.StringValue {
+		if !ok || !cell.Value.validShape(false) || !seg && !timestamp && raw.Value.Kind != parser.NullValue || (seg || timestamp) && raw.Value.Kind != parser.StringValue {
 			return nil, fmt.Errorf("stuntgres: native replay requires its exact emitted literal")
 		}
 		usage := relation.Columns[slot].Usage
@@ -286,7 +289,7 @@ func DomainReplayCells(
 			return nil, err
 		}
 		if value.Type() != usage.Type ||
-			!seg && !timestamp && (count&DomainReplayDomainNull == 0 || count&domainReplayTimestampExact != 0) ||
+			!seg && !timestamp && (count&(DomainReplayDomainNull|DomainReplayExactTree) == 0 || count&domainReplayTimestampExact != 0) ||
 			seg && count != DomainReplaySeg ||
 			timestamp && count != domainReplayTimestampExact {
 			return nil, fmt.Errorf("stuntgres: native replay cell has no admitted provenance")

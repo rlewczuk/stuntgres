@@ -56,7 +56,24 @@ func (b *Binder) bindXMLParse(raw parser.XMLParseExpr) (expr.Expr, error) {
 	if b.Params.NoParameters || b.Consumer.frozenDefinition {
 		raw.Child = b.NormalizeStoredExpression(raw.Child)
 	}
-	return functions.BindXMLParse(b, raw, source)
+	node, err := functions.BindXMLParse(b, raw, source)
+	if err != nil || plan.ExpressionNodeTree(source) == nil {
+		return node, err
+	}
+	boolean := b.Type(sqltype.Bool)
+	preserve, err := sqltype.NewNodeTreeConst(b.Ctx, boolean.Usage(), sqltype.Boolean(boolean, raw.Whitespace == "preserve"))
+	if err != nil {
+		return nil, err
+	}
+	args, err := sqltype.NewNodeTreeList(plan.ExpressionNodeTree(source), preserve)
+	if err != nil {
+		return nil, err
+	}
+	root, err := releaseXML(3, "", nil, nil, args, raw.Document, false, node.ResultUsage())
+	if err != nil {
+		return nil, err
+	}
+	return attachReleaseTree(node, root)
 }
 
 func (b *Binder) bindXMLSerialize(raw parser.XMLSerializeExpr) (expr.Expr, error) {
@@ -74,6 +91,19 @@ func (b *Binder) bindXMLSerialize(raw parser.XMLSerializeExpr) (expr.Expr, error
 	if err := b.CaptureTypeDiagnosticInput(target.Type); err != nil {
 		return nil, err
 	}
+	args, err := releaseArguments(source)
+	if err != nil {
+		return nil, err
+	}
+	if args != nil {
+		root, err := releaseXML(6, "", nil, nil, args, raw.Document, raw.Indent == "indent", target)
+		if err != nil {
+			return nil, err
+		}
+		node := characters.(functions.XMLSerialize)
+		node.Info.ReleaseTree = root
+		characters = node
+	}
 	converted, err := b.CoerceSelected(characters, target, sqltype.Implicit, raw.Pos, nil)
 	if err != nil {
 		return nil, err
@@ -82,8 +112,9 @@ func (b *Binder) bindXMLSerialize(raw parser.XMLSerializeExpr) (expr.Expr, error
 	if err != nil {
 		return nil, err
 	}
-	return plan.CoercionExpr{
-		Info:               b.Info(converted.ResultUsage(), raw.Pos, converted.Properties()),
+	info := b.Info(converted.ResultUsage(), raw.Pos, converted.Properties())
+	info.ReleaseTree = plan.ExpressionNodeTree(converted)
+	return plan.CoercionExpr{Info: info,
 		Child:              converted,
 		Plan:               identity,
 		Mode:               sqltype.Implicit,
@@ -104,6 +135,22 @@ func (b *Binder) bindXMLDocumentPredicate(raw parser.XMLDocumentPredicateExpr) (
 		Child:   source,
 		Negated: raw.Negated,
 		Syntax:  raw,
+	}
+	args, err := releaseArguments(source)
+	if err != nil {
+		return nil, err
+	}
+	if args != nil {
+		node.Info.ReleaseTree, err = releaseXML(7, "", nil, nil, args, true, false, b.Type(sqltype.XML).Usage())
+		if err != nil {
+			return nil, err
+		}
+		if raw.Negated {
+			node.Info.ReleaseTree, err = releaseBoolean(2, node.Info.ReleaseTree)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return node, node.ValidateStoredProvider()
 }

@@ -142,7 +142,7 @@ func testDictIntMixedCohort(t *testing.T) {
 	cohort := foreign.Address()
 	distinct := cohort
 	distinct.ObjectID += 1000000
-	remapped := extension.RemapDescriptor(other.CatalogRead().MustProcedure(foreign.Members[1]), map[ids.ObjectAddress]ids.ObjectAddress{cohort: distinct}).(*catalog.Procedure)
+	remapped := enginetest.Must(extension.RemapDescriptor(t.Context(), other.CatalogRead().MustProcedure(foreign.Members[1]), map[ids.ObjectAddress]ids.ObjectAddress{cohort: distinct})).(*catalog.Procedure)
 	lexize := *remapped
 	lexize.Owner = v.MustProcedure(ext.Members[1]).Owner
 	lexize.Extension = ext.Address()

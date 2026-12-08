@@ -1,20 +1,22 @@
 package extension
 
 import (
+	"context"
 	"slices"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 func remapInstallation(
 	i *catalog.Installation,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	canonical func(catalog.Descriptor) catalog.Descriptor,
-) *catalog.Installation {
+	canonical func(catalog.Descriptor) (catalog.Descriptor, error),
+) (*catalog.Installation, error) {
 	// Remapping must never turn an unsealed input into installation authority.
 	// Retain its invalid provenance so the normal candidate validation rejects it.
 	if i == nil || !i.Valid() {
-		return i
+		return i, nil
 	}
 	cohort := i.Cohort
 	if next, ok := mapping[cohort]; ok {
@@ -35,7 +37,10 @@ func remapInstallation(
 	}
 	var declarations []catalog.Descriptor
 	for n, d := range i.Declarations {
-		next := canonical(d)
+		next, err := canonical(d)
+		if err != nil {
+			return nil, err
+		}
 		if next != d && declarations == nil {
 			declarations = slices.Clone(i.Declarations)
 		}
@@ -53,7 +58,7 @@ func remapInstallation(
 		}
 	}
 	if cohort == i.Cohort && members == nil && declarations == nil && !familyChanged {
-		return i
+		return i, nil
 	}
 	if members == nil {
 		members = i.Members
@@ -63,38 +68,67 @@ func remapInstallation(
 	}
 	next := catalog.NewInstallation(cohort, i.Provider, i.Version, i.Implementation, members)
 	next.Declarations, next.FamilyMembers = declarations, familyMembers
-	return next
+	return next, nil
 }
 
 // DescriptorRemapper shares immutable installation recipes across one imported
 // graph. Unchanged recipes/descriptors retain exact backing; no SQL labels or
 // current member offsets participate in the remap.
-func DescriptorRemapper(mapping map[ids.ObjectAddress]ids.ObjectAddress) func(catalog.Descriptor) catalog.Descriptor {
+func DescriptorRemapper(ctx context.Context, mapping map[ids.ObjectAddress]ids.ObjectAddress) func(catalog.Descriptor) (catalog.Descriptor, error) {
 	if len(mapping) == 0 {
-		return func(d catalog.Descriptor) catalog.Descriptor { return d }
+		return func(d catalog.Descriptor) (catalog.Descriptor, error) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return d, nil
+		}
 	}
 	installations := make(map[*catalog.Installation]*catalog.Installation)
-	canonical := canonicalDeclarationRemapper(mapping)
-	installation := func(i *catalog.Installation) *catalog.Installation {
-		if i == nil {
-			return nil
+	types := sqltype.LookupIdentityRemapper(func(id sqltype.ID) sqltype.ID {
+		if next, ok := mapping[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(id)}]; ok {
+			return sqltype.ID(next.ObjectID)
 		}
-		if next, ok := installations[i]; ok {
+		return id
+	})
+	body := declarationBodyRemapper(ctx, mapping, types)
+	canonical := canonicalDeclarationRemapper(mapping, body, types)
+	return func(d catalog.Descriptor) (catalog.Descriptor, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var failure error
+		installation := func(i *catalog.Installation) *catalog.Installation {
+			if i == nil {
+				return nil
+			}
+			if next, ok := installations[i]; ok {
+				return next
+			}
+			next, err := remapInstallation(i, mapping, canonical)
+			if err != nil {
+				failure = err
+				return nil
+			}
+			installations[i] = next
 			return next
 		}
-		next := remapInstallation(i, mapping, canonical)
-		installations[i] = next
-		return next
+		next := remapDescriptor(d, mapping, installation)
+		if failure != nil {
+			return nil, failure
+		}
+		next, err := remapDeclarationBody(next, body)
+		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return next, nil
 	}
-	return func(d catalog.Descriptor) catalog.Descriptor { return remapDescriptor(d, mapping, installation) }
 }
 
 // RemapDescriptor handles a single descriptor. Graph owners use the shared
 // DescriptorRemapper so every declaration retains one immutable recipe backing.
-func RemapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress) catalog.Descriptor {
-	if len(mapping) == 0 {
-		return d
-	}
-	canonical := canonicalDeclarationRemapper(mapping)
-	return remapDescriptor(d, mapping, func(i *catalog.Installation) *catalog.Installation { return remapInstallation(i, mapping, canonical) })
+func RemapDescriptor(ctx context.Context, d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress) (catalog.Descriptor, error) {
+	return DescriptorRemapper(ctx, mapping)(d)
 }

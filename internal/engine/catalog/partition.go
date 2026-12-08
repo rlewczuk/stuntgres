@@ -38,6 +38,9 @@ type PartitionMembership struct {
 	DefaultBound       bool
 	Lower, Upper       []PartitionDatum
 	Values             []PartitionDatum
+	// ReleaseTree captures the checked bound after its datums have been
+	// transformed, before the immutable membership is published.
+	ReleaseTree *sqltype.NodeTreePayload
 	// DetachPending belongs to the immediate table edge, never index ancestry.
 	DetachPending bool
 }

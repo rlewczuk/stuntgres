@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -77,7 +78,9 @@ func TestNamedRelationStoredPersistence(t *testing.T) {
 	}
 	// An ordinary catalog-free query still freezes; named leaves are not replaced
 	// with invented sources, empty relations, or a serializer fallback.
-	binding := analyze.Binding{Query: &plan.Query{Root: &plan.SingletonNode{}}}
+	from := enginetest.Must(sqltype.NewNodeTreeNode(sqltype.NodeTreeFromExpr, sqltype.NodeTreeChild(nil), sqltype.NodeTreeChild(nil)))
+	release := enginetest.Must((sqltype.NodeTreeQueryFields{CommandType: 1, CanSetTag: true, JoinTree: from}).Freeze())
+	binding := analyze.Binding{Query: &plan.Query{Root: &plan.SingletonNode{}, ReleaseTree: release}}
 	if definition, err := stored.FreezeQueryPresentation(read, ids.SessionToken{}, &parser.Select{}, binding, false, false, 1, "", false); err != nil || definition == nil {
 		t.Fatal("ordinary freeze control", definition, err)
 	}

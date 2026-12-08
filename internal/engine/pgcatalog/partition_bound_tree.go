@@ -25,6 +25,19 @@ func PartitionBoundParts(tree sqltype.StructuralTree) (*catalog.PartitionMembers
 	return bound.membership, bound.keys, ok
 }
 
+// IsPartitionBoundTree recognizes the genuine catalog partition-bound carrier.
+func IsPartitionBoundTree(tree sqltype.StructuralTree) bool {
+	_, ok := tree.(partitionBoundTree)
+	return ok
+}
+
+func (t partitionBoundTree) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if t.membership == nil {
+		return nil
+	}
+	return t.membership.ReleaseTree
+}
+
 func (t partitionBoundTree) StructuralOutput(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err

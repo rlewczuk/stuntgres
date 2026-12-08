@@ -84,7 +84,12 @@ func (p *XML2Provider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 			Display:         xml2Display(slot),
 			Implementation:  p,
 		}
-		proc.DeclarationBody = xml2Bodies[slot]
+		if xml2Bodies[slot] != nil {
+			proc.DeclarationBody, err = captureXML2Declaration(stage.Context(), stage.CurrentRead(), ext.Members, slot)
+			if err != nil {
+				return err
+			}
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return &sqlstate.Error{
 				Severity:            "ERROR",

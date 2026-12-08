@@ -122,3 +122,11 @@ func State(t testing.TB, err error, want string) {
 		t.Fatalf("error %v, want SQLSTATE %s", err, want)
 	}
 }
+
+// Must returns value, or panics with err: a test step that cannot fail.
+func Must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}

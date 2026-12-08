@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -503,7 +504,7 @@ func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
 		}
 		return dependency, nil
 	}
-	mapped, err := remapView(r.target, original, nil, func(ref ids.ObjectRef) ids.ObjectRef { return ref },
+	mapped, err := remapView(context.Background(), r.target, original, nil, func(ref ids.ObjectRef) ids.ObjectRef { return ref },
 		func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil, procedure, refresh)
 	if err != nil {
 		return nil, err

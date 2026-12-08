@@ -18,8 +18,8 @@ func CaptureDomainReplayNode(ctx context.Context, view catalog.Read, u sqltype.U
 	return captureDomainReplayNode(ctx, view, u, v, false)
 }
 
-// CaptureStatisticsReplayNode alone admits retained structural tree output.
-// This does not grant ordinary row replay or SQL input authority.
+// CaptureStatisticsReplayNode also admits genuine grouping-only tree keys.
+// Only producer-owned exact trees confer ordinary row replay provenance.
 func CaptureStatisticsReplayNode(ctx context.Context, view catalog.Read, u sqltype.Usage, v sqltype.Value) (typedef.DomainReplayNode, error) {
 	return captureDomainReplayNode(ctx, view, u, v, true)
 }
@@ -95,20 +95,51 @@ func captureDomainReplayNode(ctx context.Context, view catalog.Read, u sqltype.U
 		}
 		return typedef.DomainReplayNode{Kind: "seg", Seg: &payload}, nil
 	}
-	if statistics && u.Type.ID() == sqltype.PgNodeTree {
-		current, ok := view.LookupType(sqltype.PgNodeTree)
-		if !ok || current != u.Type {
-			return n, fmt.Errorf("stuntgres: invalid retained tree authority")
+	if u.Type.ID() == sqltype.PgNodeTree {
+		if v.ExactNodeTree() != nil {
+			tree, err := captureDomainReplayTree(ctx, view, u, v)
+			if err != nil {
+				return n, err
+			}
+			return typedef.DomainReplayNode{Kind: "exact_tree", ExactTree: tree}, nil
 		}
-		text, err := u.Type.Output(ctx, v)
-		if err != nil {
-			return n, err
+		if text, retained := v.StatisticsRetainedTree(); statistics && retained {
+			current, ok := view.LookupType(sqltype.PgNodeTree)
+			if ok && current == u.Type {
+				return typedef.DomainReplayNode{Kind: "statistics_tree", StatisticsTree: &text}, nil
+			}
 		}
-		return typedef.DomainReplayNode{Kind: "statistics_tree", StatisticsTree: &text}, nil
+		return n, fmt.Errorf("stuntgres: invalid native node tree replay authority")
 	}
 	literal, err := regobj.Literal(ctx, view, plan.LiteralExpr{Info: expr.Info{Usage: u}, Value: v})
 	if err != nil {
 		return n, err
 	}
 	return typedef.DomainReplayNode{Kind: "scalar", Scalar: &literal}, nil
+}
+
+// Grouping-only leaves must also take this path: ordinary Dump rejects them
+// rather than printing a non-reinputtable pg_node_tree literal.
+func containsTreeDatum(v sqltype.Value) bool {
+	if v.IsNull() || !typedef.DomainReplayTreeType(v.Type()) {
+		return false
+	}
+	if v.Type().IsDomain() {
+		base, err := v.BaseValue()
+		return err == nil && containsTreeDatum(base)
+	}
+	if v.Type().ID() == sqltype.PgNodeTree {
+		return true
+	}
+	for i := range v.ArrayLen() {
+		if containsTreeDatum(v.ArrayElement(i)) {
+			return true
+		}
+	}
+	for i := range v.CompositeLen() {
+		if containsTreeDatum(v.CompositeField(i)) {
+			return true
+		}
+	}
+	return false
 }

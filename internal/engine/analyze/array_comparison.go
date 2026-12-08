@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -212,6 +213,10 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 			return nil, err
 		}
 	}
+	info.ReleaseTree, err = b.releaseScalarArrayComparison(declaration, name, !raw.All, releaseInputCollation(input), l, plan.ExpressionNodeTree(r))
+	if err != nil {
+		return nil, err
+	}
 	return plan.ScalarArrayComparisonExpr{
 		Info:       info,
 		RoutineRef: routineRef,
@@ -349,6 +354,7 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
+			commonItems := slices.Clone(children)
 			for i, child := range children {
 				children[i], err = b.CoerceConditional(ComparisonOperand{Node: child}, rightTarget.Usage(), name)
 				if err != nil {
@@ -365,6 +371,8 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
+			arrayUsage := input.Usage
+			arrayUsage.Collation.ID = releaseInputCollation(input)
 			input, err = b.CollatedInfo(input, l)
 			if err != nil {
 				return nil, err
@@ -389,6 +397,18 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 				info, routineRef, err = b.selectedComparisonRoutineInfo(info, declaration)
 				if err != nil {
 					return nil, err
+				}
+			}
+			arrayType, _ := b.ArrayType(rightTarget)
+			if arrayType != nil {
+				arrayUsage.Type = arrayType
+				array, e := b.releaseCommonArray(arrayUsage, common.Type, commonItems)
+				if e != nil {
+					return nil, e
+				}
+				info.ReleaseTree, e = b.releaseScalarArrayComparison(declaration, name, !raw.Negate, releaseInputCollation(input), l, array)
+				if e != nil {
+					return nil, e
 				}
 			}
 			result = plan.ScalarArrayComparisonExpr{Info: info, RoutineRef: routineRef, Left: l, Items: children, Predicate: predicate, Operator: name, All: raw.Negate}
@@ -474,7 +494,16 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 			continue
 		}
 		properties := expr.MergeProperties(result.Properties(), pair.Properties())
-		result = plan.LogicalExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), Op: logical, Left: result, Right: pair}
+		info := b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties)
+		var op uint8 = 1
+		if raw.Negate {
+			op = 0
+		}
+		info.ReleaseTree, err = releaseBoolean(op, plan.ExpressionNodeTree(result), plan.ExpressionNodeTree(pair))
+		if err != nil {
+			return nil, err
+		}
+		result = plan.LogicalExpr{Info: info, Op: logical, Left: result, Right: pair}
 		if capture {
 			syntax = parser.LogicalExpr{Op: logical, Left: syntax, Right: pairSyntax, Pos: raw.Pos}
 		}

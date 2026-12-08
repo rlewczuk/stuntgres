@@ -71,7 +71,7 @@ func xml2ProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := functions.XML2Members[in.slot]
 	id.name, id.signature, id.result, id.volatility = m.Name, catalog.ProcedureSignature(m.Signature), ids.OID(m.Result), m.Volatility
-	if in.p.Installed != xml2Declaration(in.slot) || in.p.Display != xml2Display(in.slot) || in.p.DeclarationBody != xml2Bodies[in.slot] {
+	if in.p.Installed != xml2Declaration(in.slot) || in.p.Display != xml2Display(in.slot) || !sameDeclarationBody(in.p.DeclarationBody, xml2Bodies[in.slot]) {
 		return id, false
 	}
 	return id, true

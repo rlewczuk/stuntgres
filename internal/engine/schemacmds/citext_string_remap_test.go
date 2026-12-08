@@ -59,7 +59,7 @@ func TestCitextStringRemap(t *testing.T) {
 			address = mapped
 		}
 		return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
-	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil)}
+	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), replacementProcedurePolicyFixture(source, target), nil)}
 	for index, m := range extension.CitextStringMembers {
 		call := citextStringUnitCall(t, sourceView, sourceExtension, sourceType, index)
 		originalCapture := *call.Citext

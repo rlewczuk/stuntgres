@@ -20,6 +20,9 @@ type ParameterInfo struct {
 // statement kind may use; kind payloads and capture groups are held by value
 // (see binding_groups.go), so copying a binding copies them too.
 type Binding struct {
+	// ReleaseTree owns the full analyzed command Query when Query is only an
+	// executable input producer (or the command has no query input).
+	ReleaseTree *sqltype.NodeTreePayload
 	// PLCallOutputs belongs only to a reached lexical CALL's private binding.
 	// It is not part of the executable input expression graph.
 	PLCallOutputs []PLCallOutput

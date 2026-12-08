@@ -137,9 +137,9 @@ func categoriesExpressionRemap(t *testing.T, e *core.Engine, n plan.InstalledTab
 		state.UnbindName(catalog.DescriptorNameKey(read.Get(address)))
 		state.RemoveDescriptor(address)
 	}
-	remapDescriptor := extension.DescriptorRemapper(mapping)
+	remapDescriptor := extension.DescriptorRemapper(t.Context(), mapping)
 	for address, destination := range mapping {
-		d := remapDescriptor(read.Get(address))
+		d := enginetest.Must(remapDescriptor(read.Get(address)))
 		state.SetDescriptor(destination, d)
 		state.BindName(catalog.DescriptorNameKey(d), destination)
 	}

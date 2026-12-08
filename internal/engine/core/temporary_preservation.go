@@ -111,7 +111,7 @@ func (e *Engine) preserveTemporaryRelock(
 		return err
 	}
 	defer func() { next.SetScalarImports(nil) }()
-	domainsChanged, err := typedef.ReownDomainTypes(next, mapping, true, routine.RangeTypeRebinder(next, mapping), retainedTypes)
+	domainsChanged, err := typedef.ReownDomainTypes(next, mapping, true, routine.RangeTypeRebinder(ctx, next, mapping), retainedTypes)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (e *Engine) preserveTemporaryRelock(
 		current, _ := candidate.LookupType(sqltype.ID(address.ObjectID))
 		return current
 	}
-	routineRemap := stored.NewRoutineRemap(candidate, mapping, typ, principal, false)
+	routineRemap := stored.NewRoutineRemapContext(ctx, candidate, mapping, typ, principal, false)
 	if err := catalogreplace.RemapReplacementIdentities(current, next, temporary, mapping, relations, sequences, routineRemap); err != nil {
 		return err
 	}
@@ -146,6 +146,9 @@ func (e *Engine) preserveTemporaryRelock(
 		return err
 	}
 	if err := stored.ReownExpressions(candidate, next, mapping, false, routineRemap); err != nil {
+		return err
+	}
+	if err := reownReplayTreeRows(ctx, candidate, relations, mapping, routineRemap); err != nil {
 		return err
 	}
 	if err := index.RebindImportedExclusions(next); err != nil {
@@ -218,7 +221,7 @@ func (e *Engine) preserveTemporaryRelock(
 			view := e.Catalog.Read(next)
 			remap := func(ref ids.ObjectRef) ids.ObjectRef { ref.Epoch = next.Epoch(); return ref }
 			typ := func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }
-			collation := stored.NewRoutineRemap(view, nil, typ, targetProcedure, false).Collation
+			collation := stored.NewRoutineRemapContext(ctx, view, nil, typ, targetProcedure, false).Collation
 			replacement, err := stored.RemapStatisticsExpressions(view, statistics, remap, typ, targetProcedure, collation)
 			if err != nil {
 				return err

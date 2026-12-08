@@ -162,8 +162,8 @@ func TestBloomInstalledOrigin(t *testing.T) {
 		next.ObjectID += 100000
 		mapping[a] = next
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mapped := remap(live).(*catalog.AccessMethod)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mapped := enginetest.Must(remap(live)).(*catalog.AccessMethod)
 	if mapped == live || !mapped.Origin.Valid(mapped.Address()) || mapped.Handler != mapping[i.Members[0]].ObjectID || mapped.Origin.Installation == i || mapped.Origin.Installation.Declarations[1].(*catalog.AccessMethod).Handler != mapped.Handler {
 		t.Fatal("AM or canonical handler identity not remapped", mapped)
 	}

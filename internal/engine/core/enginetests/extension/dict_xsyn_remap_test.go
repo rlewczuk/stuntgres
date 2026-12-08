@@ -46,10 +46,10 @@ func TestDictXsynRemap(t *testing.T) {
 		next.ObjectID += 1000000
 		mapping[address] = next
 	}
-	remap := extension.DescriptorRemapper(mapping)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
 	state := catalog.CloneState(view.State())
 	for address, descriptor := range view.Descriptors() {
-		next := remap(descriptor)
+		next := enginetest.Must(remap(descriptor))
 		if next == descriptor {
 			continue
 		}

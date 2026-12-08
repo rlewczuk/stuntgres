@@ -32,6 +32,12 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 			Columns:   raw.Columns,
 			Recursive: analysis.Recursive[index],
 		}
+		if b.capturesReleaseQuery() {
+			if b.cte.releaseOwners == nil {
+				b.cte.releaseOwners = make(map[*plan.CTEDefinition]*queryReleaseState)
+			}
+			b.cte.releaseOwners[definition] = b.releaseState()
+		}
 		if raw.Search != nil {
 			definition.Search = &plan.SearchRecipe{Syntax: raw.Search}
 		}
@@ -50,6 +56,12 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 				return nil, expr.ErrorAt("0A000", "WITH bodies must be SELECT queries", raw.Name.Pos)
 			}
 			b.cte.analysisDepth++
+			if b.capturesReleaseQuery() {
+				if b.cte.releaseBodies == nil {
+					b.cte.releaseBodies = make(map[*parser.Select]bool)
+				}
+				b.cte.releaseBodies[selection] = true
+			}
 			oldRecursive := b.cte.recursiveDefinition
 			if definition.Recursive {
 				definition.Syntax = selection

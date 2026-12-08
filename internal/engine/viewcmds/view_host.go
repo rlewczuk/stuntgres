@@ -1,14 +1,11 @@
 package viewcmds
 
 import (
-	"slices"
-
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
@@ -77,48 +74,5 @@ func (h ViewHost) bindPseudoRowCondition(
 ) (expr.Expr, *parser.Select, analyze.Binding, error) {
 	auth := core.DDLAuthorityOf(a)
 	binder := core.NewExpressionBinder(h.Op.Context(), h.E, input, h.Op, nil)
-	binder.Target.RuleNamespace = ns
-	binder.Params.NoParameters = true
-	binder.Query.Auth = &auth
-	binder.Clause.AggregateClause = clause
-	binder.Query.Frame = 1
-	binder.Query.NextQueryFrame = 1
-	condition, err := binder.Bind(raw, analyze.ExpressionPolicy{Context: analyze.FilterContext})
-	if err != nil {
-		return condition, nil, analyze.Binding{}, err
-	}
-	normalized := binder.NormalizeStoredExpression(raw)
-	if err := binder.CaptureViewLiterals(normalized, condition, analyze.ViewTargetLiteral, 0); err != nil {
-		return condition, nil, analyze.Binding{}, err
-	}
-	normalized = binder.NormalizeStoredExpression(normalized)
-	query := &parser.Select{Targets: []parser.Expr{normalized}}
-	b := analyze.Binding{
-		Query: &plan.Query{
-			Root: &plan.ProjectNode{
-				QuerySchema: plan.QuerySchema{{Name: "condition", Usage: condition.ResultUsage()}},
-				Child:       &plan.SingletonNode{},
-				Expressions: []expr.Expr{condition},
-				Frame:       binder.Query.FrameID(),
-				Syntax:      query,
-			},
-		},
-		Dependencies: binder.Dependencies,
-		QuerySources: binder.Query.Sources,
-		Capture: analyze.ViewCapture{
-			Columns:    binder.Capture.Columns,
-			Literals:   binder.Capture.Literals,
-			CastUsages: binder.Capture.CastUsages,
-			Composites: binder.Capture.Composites,
-			Collations: binder.Capture.Collations,
-			Namespaces: binder.Capture.Namespaces,
-		},
-		Prepared: analyze.PreparedCaptures{SequenceConstants: binder.Prepared.SequenceConstants, RegtypeConstants: binder.Prepared.RegtypeConstants},
-	}
-	b.Capture.RoutineRefs = binder.Capture.RoutineRefs
-	b.Capture.OperatorRefs = binder.Capture.OperatorRefs
-	for i := range b.QuerySources {
-		b.QuerySources[i].FrozenAttributes = slices.Clone(b.QuerySources[i].Relation.Attributes)
-	}
-	return condition, query, b, nil
+	return core.BindPseudoRowCondition(binder, &auth, ns, raw, clause)
 }

@@ -14,6 +14,21 @@ import (
 // BoundTree is the pg_node_tree carrier of a bound expression.
 type BoundTree struct{ Expression expr.Expr }
 
+func (t BoundTree) PostgresNodeTree() *sqltype.NodeTreePayload {
+	return ExpressionNodeTree(t.Expression)
+}
+
+// ExpressionNodeTree borrows a genuine producer-captured immutable scalar root.
+// Native structural output never supplies missing release metadata.
+func ExpressionNodeTree(node expr.Expr) *sqltype.NodeTreePayload {
+	if source, ok := node.(interface {
+		PostgresNodeTree() *sqltype.NodeTreePayload
+	}); ok {
+		return source.PostgresNodeTree()
+	}
+	return nil
+}
+
 // StructuralOutput is native structural data, not PostgreSQL nodeToString.
 // Captured immutable nodes do not depend on their owner's continued existence.
 func (t BoundTree) StructuralOutput(ctx context.Context) (string, error) {
@@ -23,12 +38,39 @@ func (t BoundTree) StructuralOutput(ctx context.Context) (string, error) {
 }
 
 // ExpressionListTree retains an ordered immutable list of checked expressions.
-type ExpressionListTree struct{ expressions []expr.Expr }
+type ExpressionListTree struct {
+	expressions []expr.Expr
+	releaseTree *sqltype.NodeTreePayload
+}
 
 // OwnExpressionListTree takes ownership of private backing. Callers must not
 // retain a writable alias; the expression nodes themselves are immutable.
-func OwnExpressionListTree(expressions []expr.Expr) ExpressionListTree {
-	return ExpressionListTree{expressions: expressions}
+func OwnExpressionListTree(expressions []expr.Expr) (ExpressionListTree, error) {
+	roots := make([]*sqltype.NodeTreePayload, len(expressions))
+	for i, node := range expressions {
+		roots[i] = ExpressionNodeTree(node)
+		if roots[i] == nil {
+			return ExpressionListTree{}, fmt.Errorf("stuntgres: missing checked expression-list metadata")
+		}
+	}
+	root, err := sqltype.NewNodeTreeList(roots...)
+	if err != nil {
+		return ExpressionListTree{}, err
+	}
+	return ExpressionListTree{expressions: expressions, releaseTree: root}, nil
+}
+
+func (t ExpressionListTree) PostgresNodeTree() *sqltype.NodeTreePayload {
+	return t.releaseTree
+}
+
+// CatalogExpressionList publishes only a completely captured ordered list.
+func CatalogExpressionList(typ *sqltype.Descriptor, expressions []expr.Expr) (sqltype.Value, error) {
+	tree, err := OwnExpressionListTree(expressions)
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return sqltype.Tree(typ, tree)
 }
 
 func (t ExpressionListTree) Len() int           { return len(t.expressions) }
@@ -85,6 +127,12 @@ func AppendBoundTree(ctx context.Context, out *strings.Builder, node expr.Expr) 
 	switch n := node.(type) {
 	case AggregateExpr:
 		fmt.Fprintf(out, "Aggregate frame %d slot %d", n.Frame, n.Slot)
+	case GroupingExpr:
+		fmt.Fprintf(out, "Grouping frame %d slot %d masks", n.Frame, n.Slot)
+		for _, mask := range n.Masks {
+			fmt.Fprintf(out, " %d", mask)
+		}
+		err = args(n.Args)
 	case GroupExpr:
 		fmt.Fprintf(out, "Group frame %d slot %d", n.Frame, n.Slot)
 	case *WindowExpr:
@@ -122,7 +170,7 @@ func AppendBoundTree(ctx context.Context, out *strings.Builder, node expr.Expr) 
 				out.WriteString(" unknown")
 			}
 		} else {
-			text, failure := n.Value.Type().Output(ctx, n.Value)
+			text, failure := n.Value.StructuralConstantOutput(ctx)
 			if failure != nil {
 				return failure
 			}

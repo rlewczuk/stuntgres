@@ -7,8 +7,10 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -23,11 +25,12 @@ func (r Runtime) RoutineTrees(
 	if err = ctx.Err(); err != nil {
 		return sqltype.Value{}, sqltype.Value{}, err
 	}
-	if d == nil || capture.Get(d.Address()) != d {
+	if capture.CatalogOwner() == nil || capture.State() == nil || r.catalogOwner() != nil && capture.CatalogOwner() != r.catalogOwner() ||
+		d == nil || capture.Get(d.Address()) != d {
 		return sqltype.Value{}, sqltype.Value{}, ids.ErrCatalogReplaced
 	}
-	if typ == nil || typ.ID() != sqltype.PgNodeTree {
-		return sqltype.Value{}, sqltype.Value{}, fmt.Errorf("stuntgres: invalid routine tree type")
+	if captured, ok := capture.LookupType(sqltype.PgNodeTree); !ok || captured != typ {
+		return sqltype.Value{}, sqltype.Value{}, fmt.Errorf("stuntgres: foreign routine tree descriptor")
 	}
 	defaults, body = sqltype.Null(typ), sqltype.Null(typ)
 	count := int(d.Installed.Defaults)
@@ -55,7 +58,7 @@ func (r Runtime) RoutineTrees(
 				return sqltype.Value{}, sqltype.Value{}, err
 			}
 		}
-		defaults, err = sqltype.Tree(typ, plan.OwnExpressionListTree(nodes))
+		defaults, err = plan.CatalogExpressionList(typ, nodes)
 		if err != nil {
 			return sqltype.Value{}, sqltype.Value{}, err
 		}
@@ -74,6 +77,14 @@ func (r Runtime) RoutineTrees(
 	} else if d.DeclarationBody != nil {
 		if d.RoutineDefinition() != nil {
 			return sqltype.Value{}, sqltype.Value{}, fmt.Errorf("stuntgres: invalid quoted routine body authority")
+		}
+		if d.Builtin != nil {
+			err = routine.ValidateBuiltinDeclarationBody(d)
+		} else {
+			_, err = extension.ProcedureSymbol(capture, d)
+		}
+		if err != nil {
+			return sqltype.Value{}, sqltype.Value{}, err
 		}
 		body, err = sqltype.Tree(typ, d.DeclarationBody)
 	}

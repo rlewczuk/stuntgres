@@ -270,7 +270,7 @@ func TestPgcryptoExpressionIdentity(t *testing.T) {
 	if err := stored.ValidateInstalledCrypto(retagged.(plan.InstalledCryptoExpr), e.CatalogRead()); err != nil {
 		t.Fatal(err)
 	}
-	mapped := extension.RemapDescriptor(n.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 999999}}).(*catalog.Procedure)
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), n.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 999999}})).(*catalog.Procedure)
 	if extension.PgcryptoProviderOf(mapped) != extension.StockPgcrypto || mapped.Signature != n.Procedure.Signature || mapped.Result != 17 || mapped.Address() == n.Procedure.Address() {
 		t.Fatal(mapped)
 	}
@@ -301,7 +301,7 @@ func TestPgcryptoExpressionIdentity(t *testing.T) {
 	if err != nil || !slices.Contains(aesRefs, aesCall.Ref.Address) {
 		t.Fatal(aesRefs, err)
 	}
-	mappedAES := extension.RemapDescriptor(aesCall.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{aesCall.Ref.Address: {ClassID: ids.ProcedureClassID, ObjectID: 999998}}).(*catalog.Procedure)
+	mappedAES := enginetest.Must(extension.RemapDescriptor(t.Context(), aesCall.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{aesCall.Ref.Address: {ClassID: ids.ProcedureClassID, ObjectID: 999998}})).(*catalog.Procedure)
 	if extension.PgcryptoProviderOf(mappedAES) != extension.StockPgcrypto || mappedAES.Signature != "17,17,17,25" || mappedAES.Address() == aesCall.Ref.Address {
 		t.Fatal(mappedAES)
 	}

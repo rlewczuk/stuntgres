@@ -150,7 +150,13 @@ func (b *Binder) cast(
 			return nil, expr.ErrorAt("0A000", "cannot accept a value of type "+target.Type.Name(), literal.Value.Pos)
 		}
 		if literal.Value.Kind == parser.NullValue && target.QueryNullUsage() {
-			return plan.LiteralExpr{Info: b.Info(target, raw.Pos, expr.Properties{}), Value: sqltype.Null(target.Type)}, nil
+			info := b.Info(target, raw.Pos, expr.Properties{})
+			if b.capturesReleaseScalar() {
+				if info.ReleaseTree, err = sqltype.NewNodeTreeConst(b.Ctx, target, sqltype.Null(target.Type)); err != nil {
+					return nil, err
+				}
+			}
+			return plan.LiteralExpr{Info: info, Value: sqltype.Null(target.Type)}, nil
 		}
 	}
 	if literal, ok := raw.Child.(parser.LiteralExpr); ok &&
@@ -200,6 +206,13 @@ func (b *Binder) cast(
 					}
 					b.dependency(b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), address), descriptor.Revision())
 					info := b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, CoercionProperties(source.Node, transport))
+					if b.capturesReleaseScalar() {
+						unknown := target
+						unknown.Collation = sqltype.CollationRef{}
+						if info.ReleaseTree, err = releaseDatumCast(plan.ExpressionNodeTree(source.Node), unknown, 1, 'i'); err != nil {
+							return nil, err
+						}
+					}
 					*stringIO = target.Type
 					return plan.CoercionExpr{
 						Info:             info,
@@ -333,6 +346,10 @@ func (b *Binder) cast(
 		if raw.FrozenMethod == "i" && info.Property.Volatility < expr.Stable {
 			info.Property.Volatility = expr.Stable
 		}
+		info.ReleaseTree, err = releaseDatumCast(plan.ExpressionNodeTree(child), target, 1, raw.FrozenMethod[0])
+		if err != nil {
+			return nil, err
+		}
 		n, err := plan.NewDatumCast(info, child, raw.FrozenMethod, sqltype.Explicit)
 		n.Context = raw.FrozenContext
 		return RestoreDomainCastCollations(annotations, n), err
@@ -375,6 +392,15 @@ func (b *Binder) cast(
 		return RestoreDomainCastCollations(annotations, child), nil
 	}
 	info.Property = CoercionProperties(child, coercionPlan)
+	if textExit && childIO != nil {
+		// The analyzed input is UNKNOWN, although its transport is already TEXT.
+		info.ReleaseTree, err = releaseDatumCast(plan.ExpressionNodeTree(child), target.Type.Usage(), 1, 'i')
+	} else {
+		info, err = b.releaseCoercion(info, child, coercionPlan, sqltype.Explicit)
+	}
+	if err != nil {
+		return nil, err
+	}
 	if folded, ok, err := b.foldRegtypeConstant(child, coercionPlan, info); ok || err != nil {
 		return RestoreDomainCastCollations(annotations, folded), err
 	}

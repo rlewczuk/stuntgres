@@ -77,12 +77,14 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 	if err := validate(raw.Columns); err != nil {
 		return nil, err
 	}
-	document, err := sqlJSONQuerySource(b, raw.Document, sqltype.JSONB, raw.Input)
+	var releaseDocument *sqltype.NodeTreePayload
+	document, err := sqlJSONQuerySourceCapture(b, raw.Document, sqltype.JSONB, raw.Input, &releaseDocument)
 	if err != nil {
 		return nil, err
 	}
 	if wrapped, ok := document.(sqlJSONDocument); ok {
 		wrapped.Table = true
+		wrapped.Info.ReleaseTree = releaseDocument
 		document = wrapped
 	}
 	args := []expr.Expr{document}
@@ -223,5 +225,7 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 	if mutable(level) {
 		properties.Volatility = max(properties.Volatility, expr.Stable)
 	}
-	return newJSONTable(b.Info(shape.Usage(), raw.Pos, properties), raw, args, level)
+	table, err := newJSONTable(b.Info(shape.Usage(), raw.Pos, properties), raw, args, level)
+	table.ReleaseDocument = releaseDocument
+	return table, err
 }

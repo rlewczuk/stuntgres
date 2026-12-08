@@ -1,6 +1,8 @@
 package stored
 
 import (
+	"context"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -23,10 +25,11 @@ func RemapRuleBinding(
 	procedure catalog.ProcedureRemapper,
 ) (analyze.Binding, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapRuleBinding(view, b, ref, typ, collation, 0, nil, procedure, nil)
+	return remapRuleBinding(context.Background(), view, b, ref, typ, collation, 0, nil, procedure, nil)
 }
 
 func remapRuleBinding(
+	ctx context.Context,
 	view catalog.Read,
 	b analyze.Binding,
 	ref func(ids.ObjectRef) ids.ObjectRef,
@@ -37,21 +40,21 @@ func remapRuleBinding(
 	procedure catalog.ProcedureRemapper,
 	refresh dependencyRefresh,
 ) (analyze.Binding, error) {
-	mapper := &ViewQueryRemapper{
-		Catalog:           view,
-		Ref:               ref,
-		Type:              typ,
-		Collation:         collation,
-		Procedure:         originalProcedureMapper(view, nil, procedure),
-		routineFormals:    routineFormals,
-		addressMapper:     addressMapper,
-		refreshDependency: refresh,
-	}
+	mapper := newRuleRemapper(ctx, view, ref, typ, collation, routineFormals, addressMapper, procedure, refresh)
+	return remapRuleBindingMapped(view, b, ref, typ, collation, mapper)
+}
+
+func newRuleRemapper(ctx context.Context, view catalog.Read, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, routineFormals int, addressMapper func(ids.ObjectAddress) ids.ObjectAddress, procedure catalog.ProcedureRemapper, refresh dependencyRefresh) *ViewQueryRemapper {
+	ctx = nonNilContext(ctx)
+	mapper := &ViewQueryRemapper{Context: ctx, Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: originalProcedureMapper(ctx, view, nil, procedure), routineFormals: routineFormals, addressMapper: addressMapper, refreshDependency: refresh}
 	mapper.Mutation = func(definition *plan.CTEDefinition) (analyze.Binding, error) {
-		mutation, _ := analyze.MutationBinding(definition)
+		mutation, ok := analyze.MutationBinding(definition)
+		if !ok {
+			return analyze.Binding{}, fmt.Errorf("stuntgres: missing checked modifying CTE binding")
+		}
 		return remapRuleBindingMapped(view, *mutation, ref, typ, collation, mapper)
 	}
-	return remapRuleBindingMapped(view, b, ref, typ, collation, mapper)
+	return mapper
 }
 
 func remapRuleBindingMapped(
@@ -61,19 +64,26 @@ func remapRuleBindingMapped(
 	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
 	collation typedef.CollationRemapper,
 	mapper *ViewQueryRemapper,
-) (analyze.Binding, error) {
+) (result analyze.Binding, failure error) {
+	mapper.queryDepth++
+	defer func() {
+		mapper.queryDepth--
+		if failure == nil {
+			failure = mapper.ctx().Err()
+		}
+		if failure != nil {
+			result = analyze.Binding{}
+			if mapper.queryDepth == 0 {
+				mapper.discard()
+			}
+		}
+	}()
 	originalRef := b.Ref
 	mapExpr := func(expr expr.Expr) (expr.Expr, error) {
 		if expr == nil {
 			return nil, nil
 		}
-		node, err := RemapScalar(expr, ref, ScalarRemap{Query: mapper.Nested, RoutineFormals: mapper.routineFormals, Address: mapper.addressMapper})
-		if err != nil {
-			return nil, err
-		}
-		// Nested already replaced query identities and types exactly once.
-		node, _, err = mapper.retag(node, typ)
-		return node, err
+		return mapper.scalar(expr, ScalarRemap{RowRef: ref, Query: mapper.Nested, RoutineFormals: mapper.routineFormals})
 	}
 	mapTargetExpr := func(expr expr.Expr) (expr.Expr, bool, error) {
 		if expr == nil {
@@ -208,12 +218,10 @@ func remapRuleBindingMapped(
 		return b, err
 	}
 	if b.Query != nil {
-		next := *b.Query
-		next.Root, err = mapQuery(b.Query.Root)
+		b.Query, err = mapper.remapQueryOwner(b.Query)
 		if err != nil {
 			return b, err
 		}
-		b.Query = &next
 	}
 	b.Expressions = slices.Clone(b.Expressions)
 	for i, row := range b.Expressions {
@@ -335,6 +343,10 @@ func remapRuleBindingMapped(
 			return b, err
 		}
 	}
+	b.ReleaseTree, err = mapper.remapRelease(b.ReleaseTree)
+	if err != nil {
+		return b, err
+	}
 	return b, nil
 }
 
@@ -348,10 +360,11 @@ func RemapRules(
 	supplied catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapRules(view, d, mapping, ref, typ, collation, supplied, nil)
+	return remapRules(context.Background(), view, d, mapping, ref, typ, collation, supplied, nil)
 }
 
 func remapRules(
+	ctx context.Context,
 	view catalog.Read,
 	d *catalog.Relation,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
@@ -361,6 +374,7 @@ func remapRules(
 	supplied catalog.ProcedureRemapper,
 	refresh dependencyRefresh,
 ) (*catalog.Relation, error) {
+	ctx = nonNilContext(ctx)
 	if ns, ok := view.Namespace(d.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 		mapping = nil
 		ref = func(old ids.ObjectRef) ids.ObjectRef {
@@ -383,31 +397,27 @@ func remapRules(
 			return old
 		})
 	}
-	procedure := originalProcedureMapper(view, mapping, supplied)
+	procedure := originalProcedureMapper(ctx, view, mapping, supplied)
 	copy := *d
 	copy.Rules = RulesPayload(slices.Clone(RulesOf(d)))
 	for i := range RulesOf(&copy) {
 		r := &RulesOf(&copy)[i]
+		mapper := newRuleRemapper(ctx, view, ref, typ, collation, 0, objectAddressMapper(mapping), procedure, refresh)
 		var err error
 		if r.condition != nil {
-			mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure}
-			r.condition, err = RemapScalar(r.condition, ref, ScalarRemap{Query: mapper.Nested})
-			if err != nil {
-				return nil, err
-			}
-			r.condition, _, err = mapper.retag(r.condition, typ)
+			r.condition, err = mapper.scalar(r.condition, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 			if err != nil {
 				return nil, err
 			}
 		}
 		if r.conditionPresentation != nil {
-			r.conditionPresentation, err = remapView(view, r.conditionPresentation, mapping, ref, typ, collation, nil, procedure, refresh)
+			r.conditionPresentation, err = remapViewMapped(ctx, view, r.conditionPresentation, mapping, ref, typ, collation, refresh, mapper)
 			if err != nil {
 				return nil, err
 			}
 		}
 		if r.conditionBinding != nil {
-			next, err := remapRuleBinding(view, *r.conditionBinding, ref, typ, collation, 0, nil, procedure, refresh)
+			next, err := remapRuleBindingMapped(view, *r.conditionBinding, ref, typ, collation, mapper)
 			if err != nil {
 				return nil, err
 			}
@@ -416,29 +426,36 @@ func remapRules(
 		r.actions = slices.Clone(r.actions)
 		for j := range r.actions {
 			action := &r.actions[j]
-			action.binding, err = remapRuleBinding(view, action.binding, ref, typ, collation, 0, nil, procedure, refresh)
+			action.binding, err = remapRuleBindingMapped(view, action.binding, ref, typ, collation, mapper)
 			if err != nil {
 				return nil, err
 			}
 			if action.presentation != nil {
-				action.presentation, err = remapView(view, action.presentation, mapping, ref, typ, collation, nil, procedure, refresh)
+				action.presentation, err = remapViewMapped(ctx, view, action.presentation, mapping, ref, typ, collation, refresh, mapper)
 				if err != nil {
 					return nil, err
 				}
 			}
 			action.modifierPresentations = maps.Clone(action.modifierPresentations)
 			for statement, presentation := range action.modifierPresentations {
-				mapped, err := remapView(view, presentation, mapping, ref, typ, collation, nil, procedure, refresh)
+				mapped, err := remapViewMapped(ctx, view, presentation, mapping, ref, typ, collation, refresh, mapper)
 				if err != nil {
 					return nil, err
 				}
 				action.modifierPresentations[statement] = mapped
 			}
 		}
+		r.releaseTree, err = mapper.remapRelease(r.releaseTree)
+		if err != nil {
+			return nil, err
+		}
 		r.references = slices.Clone(r.references)
 		for j, a := range r.references {
-			r.references[j] = ref(ids.ObjectRef{Address: a}).Address
+			r.references[j] = mapper.addressMapper(a)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return &copy, nil
 }
@@ -447,7 +464,9 @@ func remapRules(
 // constraint identities change here; canonical recipe mapping keeps modifying
 // WITH definitions and their scans coherent without remapping scalar types again.
 func RemapRuleConstraintIdentities(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress) (*catalog.Relation, error) {
+	ctx := context.Background()
 	var replacement *catalog.Relation
+	var shared *ViewQueryRemapper
 	for i, r := range RulesOf(d) {
 		var references []ids.ObjectAddress
 		for j, address := range r.references {
@@ -462,13 +481,22 @@ func RemapRuleConstraintIdentities(view catalog.Read, d *catalog.Relation, mappi
 			continue
 		}
 		if replacement == nil {
+			addressMapper := objectAddressMapper(mapping)
+			shared = &ViewQueryRemapper{Context: ctx, referencesOnly: true, addressMapper: func(old ids.ObjectAddress) ids.ObjectAddress {
+				if old.ClassID != 2606 {
+					return old
+				}
+				return addressMapper(old)
+			}}
 			copy := *d
 			copy.Rules = RulesPayload(slices.Clone(RulesOf(d)))
 			replacement = &copy
 		}
+		// The closures below capture this copy, so an unchanged owner allocates nothing.
+		release := shared
 		r.references = references
 		r.actions = slices.Clone(r.actions)
-		conflict := func(b analyze.Binding) analyze.Binding {
+		conflict := func(b analyze.Binding) (analyze.Binding, error) {
 			if b.Insert.Conflict != nil {
 				if address, ok := mapping[b.Insert.Conflict.Constraint]; ok && address != b.Insert.Conflict.Constraint {
 					copy := *b.Insert.Conflict
@@ -476,26 +504,54 @@ func RemapRuleConstraintIdentities(view catalog.Read, d *catalog.Relation, mappi
 					b.Insert.Conflict = &copy
 				}
 			}
-			return b
+			var err error
+			b.ReleaseTree, err = release.remapRelease(b.ReleaseTree)
+			if err != nil {
+				return analyze.Binding{}, err
+			}
+			if b.Query != nil {
+				root, err := release.remapRelease(b.Query.ReleaseTree)
+				if err != nil {
+					return analyze.Binding{}, err
+				}
+				if root != b.Query.ReleaseTree {
+					copy := *b.Query
+					copy.ReleaseTree = root
+					b.Query = &copy
+				}
+			}
+			return b, nil
 		}
 		for j := range r.actions {
+			next, err := conflict(r.actions[j].binding)
+			if err != nil {
+				return nil, err
+			}
 			if len(r.actions[j].binding.CTEs) == 0 {
-				r.actions[j].binding = conflict(r.actions[j].binding)
+				r.actions[j].binding = next
 				continue
 			}
 			mapper := NewRuleTreeMapper(view, nil, 0, nil, RuleTreeMapping{
 				Mutation: func(definition *plan.CTEDefinition) (analyze.Binding, error) {
 					mutation, _ := analyze.MutationBinding(definition)
-					return conflict(*mutation), nil
+					return conflict(*mutation)
 				},
 			})
-			next, err := MapRuleBindingRecipes(conflict(r.actions[j].binding), mapper)
+			next, err = MapRuleBindingRecipes(next, mapper)
 			if err != nil {
 				return nil, err
 			}
 			r.actions[j].binding = next
 		}
+		var err error
+		r.releaseTree, err = release.remapRelease(r.releaseTree)
+		if err != nil {
+			return nil, err
+		}
 		RulesOf(replacement)[i] = r
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if replacement == nil {
 		return d, nil

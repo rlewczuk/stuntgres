@@ -52,12 +52,17 @@ func DomainReplayEnv(e *core.Engine, c *exec.Context, op *session.Operation, aut
 		}
 		return node.Eval(&local)
 	}
+	predicate := func(owner string, relation *catalog.Relation, event string, raw parser.Expr, root *sqltype.NodeTreePayload) (sqltype.StructuralTree, error) {
+		e.Mu.Lock()
+		defer e.Mu.Unlock()
+		return core.BindReplayTreePredicate(c.Context, e, op, auth, c.Input, owner, relation, event, raw, root)
+	}
 	return &typedef.DomainReplayEnv{
-		Context:      c.Context,
-		Catalog:      auth.Catalog,
-		Input:        c.Input,
-		Output:       c.Output,
-		Scalar:       scalar,
+		Context: c.Context,
+		Catalog: auth.Catalog, Roles: auth.Roles,
+		Input:  c.Input,
+		Output: c.Output,
+		Scalar: scalar, Predicate: predicate,
 		ValidateType: (stored.TypeProvider{}).Validate,
 	}
 }

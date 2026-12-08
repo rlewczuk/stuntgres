@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -46,6 +47,15 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 				return b, fmt.Errorf("stuntgres: relation storage is missing")
 			}
 		}
+		if s.Source != nil && s.Source.Select != nil && binder.capturesReleaseQuery() {
+			// The released INSERT-SELECT transform moves the rule's pseudo
+			// entries into the SELECT. The mutation itself starts at target 1.
+			state := binder.releaseState()
+			if state.ruleOwner {
+				state.rtable, state.ruleOwner = nil, false
+			}
+		}
+		binder.prepareReleaseMutation(b.Relation, b.Ref, s.Alias.Text, false, releaseInsertPerm)
 		// The write target is a diagnostic candidate, never an input row.
 		target := RelationNamespace(auth.ReadCatalog(), b.Relation, b.Ref, QueryTargetLeaf)
 		target.Qualifiers[0].LateralForbidden = true
@@ -55,6 +65,12 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		binder.Query.Hidden = append(binder.Query.Hidden, target.Qualifiers[0])
 		if err := bindInsertInput(&b, binder, auth, s); err != nil {
 			return b, err
+		}
+		if binder.capturesReleaseQuery() {
+			state := binder.releaseState()
+			var failure error
+			state.insertTargets, state.insertFrom, failure = binder.releaseInsertTargets(&b, s.DefaultValues)
+			state.fail(failure)
 		}
 		if err := bindInsertConflict(&b, binder, auth, s.Conflict); err != nil {
 			return b, err
@@ -66,6 +82,9 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 			return b, err
 		}
 	case *parser.Merge:
+		if binder.capturesReleaseQuery() {
+			binder.releaseState().mergeTarget = true
+		}
 		if err := bindMerge(&b, binder, auth, requiredRef, s); err != nil {
 			return b, err
 		}
@@ -111,6 +130,7 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		}
 		binder.Target.deleteTarget, binder.Target.Name, binder.Target.alias = true, b.Relation.Name(), s.Alias.Text
 		binder.Query.Auth = auth
+		binder.prepareReleaseMutation(b.Relation, b.Ref, s.Alias.Text, !s.Only, releaseDeletePerm)
 		target := binder.mutationTargetNamespace()
 		binder.Query.Hidden = append(binder.Query.Hidden, target.Qualifiers[0])
 		if s.Using != nil {
@@ -167,6 +187,7 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 			}
 		}
 		binder.Query.Auth = auth
+		binder.prepareReleaseMutation(b.Relation, b.Ref, s.Alias.Text, !s.Only, releaseUpdatePerm)
 		if err = bindUpdate(&b, binder, s); err != nil {
 			return b, err
 		}
@@ -188,6 +209,18 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		}
 	}
 	b.QuerySources = binder.Query.Sources
+	if binder.capturesReleaseQuery() {
+		state := binder.releaseState()
+		definitions := binder.cte.statementCTEs
+		if state.mutationCTE {
+			definitions = state.mutationDefinitions
+		}
+		release, err := binder.captureReleaseMutation(&b, statement, definitions)
+		if err != nil {
+			return b, err
+		}
+		b.ReleaseTree = release
+	}
 	if binder.Target.RuleNamespace == nil {
 		if err := binder.Host.BindViewWrite(&b, auth, statement); err != nil {
 			return b, err
@@ -291,10 +324,17 @@ func (b *Binder) bindCTEMutation(statement parser.Statement) (Binding, error) {
 	b.Query.Frame = 0 // Installed mutation/RETURNING row frames are frame 1.
 	oldCTEs := len(b.cte.bindings)
 	defer func() { b.cte.bindings = b.cte.bindings[:oldCTEs] }()
-	if definitions := parser.StatementWith(statement); len(definitions) != 0 {
-		if _, err := b.bindCTEDefinitions(definitions, parser.StatementWithRecursive(statement)); err != nil {
+	var definitions []*plan.CTEDefinition
+	if written := parser.StatementWith(statement); len(written) != 0 {
+		var err error
+		definitions, err = b.bindCTEDefinitions(written, parser.StatementWithRecursive(statement))
+		if err != nil {
 			return Binding{}, err
 		}
+	}
+	if b.capturesReleaseQuery() {
+		state := b.releaseState()
+		state.mutationCTE, state.mutationDefinitions = true, definitions
 	}
 	var required ids.ObjectRef
 	if b.Query.lockAdmission != nil {

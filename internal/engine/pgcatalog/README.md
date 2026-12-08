@@ -35,6 +35,10 @@ permission to synthesize worker, connection, storage or WAL evidence.
 row construction when safe, without evaluating arbitrary predicates or retaining
 a previous execution's parameter/authority decision.
 
+A non-NULL tree carries its owner's released payload; a missing payload is an
+internal error, never SQL NULL. Builtin return rules own checked action payloads,
+built once from the immutable seed, apart from their parsed display syntax.
+
 ## Registry
 
 One ordered producer registry and `Specs` own source identity and schema

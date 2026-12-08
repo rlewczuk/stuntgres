@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -19,19 +20,21 @@ func RemapStatisticsExpressions(
 	procedure catalog.ProcedureRemapper,
 	collations ...typedef.CollationRemapper,
 ) (*catalog.Statistics, error) {
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: func(r ids.ObjectRef) ids.ObjectRef { return r }, Type: typ, Procedure: procedure}
+	ctx := context.Background()
+	mapper := &ViewQueryRemapper{Context: ctx, Catalog: view, Ref: ref, Type: typ, Procedure: procedure}
 	if len(collations) != 0 {
 		mapper.Collation = collations[0]
 	}
-	retag := func(node expr.Expr) (expr.Expr, bool, error) {
-		return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: procedure, Collation: mapper.Collation}, mapper.Nested, nil)
-	}
-	return reownStatisticsExpressions(d, ref, retag)
+	return reownStatisticsExpressions(ctx, d, ref, mapper, func(node expr.Expr) (expr.Expr, bool, error) {
+		return mapper.retag(node, typ)
+	})
 }
 
 func reownStatisticsExpressions(
+	ctx context.Context,
 	d *catalog.Statistics,
 	ref func(ids.ObjectRef) ids.ObjectRef,
+	mapper *ViewQueryRemapper,
 	retag func(expr.Expr) (expr.Expr, bool, error),
 ) (*catalog.Statistics, error) {
 	copy := *d
@@ -46,7 +49,7 @@ func reownStatisticsExpressions(
 		for j := range old.DependencyLen() {
 			refsChanged = ref(old.Dependency(j)) != old.Dependency(j) || refsChanged
 		}
-		next, changed, err := reownStatisticsExpression(old, ref, retag, refsChanged)
+		next, changed, err := reownStatisticsExpression(old, ref, mapper, retag, refsChanged)
 		if err != nil {
 			return nil, err
 		}
@@ -60,6 +63,9 @@ func reownStatisticsExpressions(
 			values[i] = next
 		}
 	}
+	if err := nonNilContext(ctx).Err(); err != nil {
+		return nil, err
+	}
 	if values != nil {
 		copy.Expressions = catalog.NewStatisticsExpressions(values)
 	}
@@ -72,30 +78,33 @@ func reownStatisticsExpressions(
 func reownStatisticsExpression(
 	old catalog.StatisticsExpression,
 	ref func(ids.ObjectRef) ids.ObjectRef,
+	mapper *ViewQueryRemapper,
 	retag func(expr.Expr) (expr.Expr, bool, error),
 	refsChanged bool,
 ) (catalog.StatisticsExpression, bool, error) {
 	definition, execution := old.Definition(), old.Execution()
 	var err error
+	var definitionChanged, executionChanged bool
 	// An identity reference map must not remint occurrence nodes or their recipe
 	// identity during unrelated catalog publication, including column rename.
 	if refsChanged {
-		definition, err = RemapExpression(definition, ref, nil)
+		definition, err = mapper.scalar(definition, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 		if err != nil {
 			return old, false, err
 		}
-		execution, err = RemapExpression(execution, ref, nil)
+		execution, err = mapper.scalar(execution, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 		if err != nil {
 			return old, false, err
 		}
-	}
-	definition, definitionChanged, err := retag(definition)
-	if err != nil {
-		return old, false, err
-	}
-	execution, executionChanged, err := retag(execution)
-	if err != nil {
-		return old, false, err
+	} else {
+		definition, definitionChanged, err = retag(definition)
+		if err != nil {
+			return old, false, err
+		}
+		execution, executionChanged, err = retag(execution)
+		if err != nil {
+			return old, false, err
+		}
 	}
 	if !refsChanged && !definitionChanged && !executionChanged {
 		return old, false, nil

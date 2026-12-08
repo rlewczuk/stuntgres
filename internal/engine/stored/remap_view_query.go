@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -22,6 +23,9 @@ func remapAddress(address ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectR
 	if addressMapper != nil {
 		return addressMapper(address)
 	}
+	if ref == nil {
+		return address
+	}
 	return ref(ids.ObjectRef{Address: address}).Address
 }
 
@@ -33,10 +37,11 @@ func RemapViewQuery(
 	collations ...typedef.CollationRemapper,
 ) (plan.Node, error) {
 	typ = analyze.RecordTypeMapper(typ, collations...)
-	return remapViewQueryMapped(view, node, ref, typ, collations...)
+	return remapViewQueryMapped(context.Background(), view, node, ref, typ, collations...)
 }
 
 func remapViewQueryMapped(
+	ctx context.Context,
 	view catalog.Read,
 	node plan.Node,
 	ref func(ids.ObjectRef) ids.ObjectRef,
@@ -47,7 +52,7 @@ func remapViewQueryMapped(
 	if len(collations) != 0 {
 		collation = collations[0]
 	}
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation}
+	mapper := &ViewQueryRemapper{Context: nonNilContext(ctx), Catalog: view, Ref: ref, Type: typ, Collation: collation}
 	if _, ok := node.(*plan.ProjectNode); ok {
 		return mapper.Nested(node)
 	}
@@ -58,6 +63,7 @@ func remapViewQueryMapped(
 // several query and mutation roots. Keep its policy and source graph fixed for
 // that operation; use Fresh before changing any policy or catalog snapshot.
 type ViewQueryRemapper struct {
+	Context           context.Context
 	Ref               func(ids.ObjectRef) ids.ObjectRef
 	Type              func(*sqltype.Descriptor) *sqltype.Descriptor
 	queries           map[*plan.ProjectNode]plan.Node
@@ -72,6 +78,9 @@ type ViewQueryRemapper struct {
 	addressMapper     func(ids.ObjectAddress) ids.ObjectAddress
 	refreshDependency dependencyRefresh // Exact stamps only for explicit transform refresh.
 	unreadLayout      unreadViewLayout  // Private pre-retag authority for original copied slots.
+	pendingConsts     map[*sqltype.NodeTreePayload]logicalConst
+	releaseMemo       map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload
+	varAttributes     map[*sqltype.NodeTreePayload][2]int32
 }
 
 // Fresh copies the mapping policy into a new operation without accepted roots.
@@ -79,8 +88,8 @@ type ViewQueryRemapper struct {
 // provider checks rather than inherit another operation's accepted graph.
 func (m *ViewQueryRemapper) Fresh() ViewQueryRemapper {
 	next := *m
-	next.queries, next.ctes, next.queryDepth = nil, nil, 0
-	next.unreadLayout = nil
+	next.discard()
+	next.queryDepth = 0
 	return next
 }
 
@@ -88,12 +97,19 @@ func (m *ViewQueryRemapper) Nested(node plan.Node) (result plan.Node, err error)
 	m.queryDepth++
 	defer func() {
 		m.queryDepth--
+		if err == nil {
+			err = m.ctx().Err()
+		}
+		if err != nil {
+			result = nil
+		}
 		if m.queryDepth == 0 && err != nil {
-			m.queries = nil
-			m.ctes = nil
-			m.unreadLayout = nil
+			m.discard()
 		}
 	}()
+	if err := m.ctx().Err(); err != nil {
+		return nil, err
+	}
 	project, ok := node.(*plan.ProjectNode)
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing remapped query frame")
@@ -134,12 +150,19 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 	var walkerErr *error
 	defer func() {
 		m.queryDepth--
+		if err == nil {
+			err = m.ctx().Err()
+		}
+		if err != nil {
+			result = nil
+		}
 		if m.queryDepth == 0 && (err != nil || walkerErr != nil && *walkerErr != nil) {
-			m.queries = nil
-			m.ctes = nil
-			m.unreadLayout = nil
+			m.discard()
 		}
 	}()
+	if err := m.ctx().Err(); err != nil {
+		return nil, err
+	}
 	ref, typ := m.Ref, m.Type
 	schema := append(plan.QuerySchema(nil), node.Schema()...)
 	unread := m.unreadLayout[node]
@@ -238,9 +261,7 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			copy.CTE, w.err = m.CTE(n.CTE)
 		}
 		if w.err == nil && n.Query != nil {
-			query := *n.Query
-			query.Root, w.err = m.Nested(query.Root)
-			copy.Query = &query
+			copy.Query, w.err = m.remapQueryOwner(n.Query)
 		}
 		next = &copy
 	case *plan.ProjectNode:
@@ -619,19 +640,10 @@ func (w *queryRemapWalker) expression(old expr.Expr) expr.Expr {
 	if w.err != nil {
 		return old
 	}
-	next, failure := RemapScalar(old, w.ref, ScalarRemap{Query: w.m.Nested, RoutineFormals: w.m.routineFormals, Address: w.m.addressMapper})
+	next, failure := w.m.scalar(old, ScalarRemap{RowRef: w.ref, Query: w.m.Nested, RoutineFormals: w.m.routineFormals, Address: w.m.addressMapper})
 	if failure != nil {
 		w.err = failure
 		return old
-	}
-	if !w.m.referencesOnly {
-		// Nested owns both reference and type replacement. Its output is
-		// opaque to this scalar-only type pass, even for routine formals.
-		next, _, failure = w.m.retag(next, w.typ)
-		if failure != nil {
-			w.err = failure
-			return old
-		}
 	}
 	return next
 }

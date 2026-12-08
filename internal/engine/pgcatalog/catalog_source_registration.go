@@ -2,6 +2,7 @@ package pgcatalog
 
 import (
 	"errors"
+	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 )
@@ -77,6 +78,19 @@ func checkSourceColumns(in Input, oid ids.OID, noun string) error {
 		if !ok || typ != in.Source.Columns[i].Usage.Type {
 			return errors.New("stuntgres: foreign " + noun + " source type")
 		}
+	}
+	return nil
+}
+
+func (in Input) validateTreeSource(oid ids.OID) error {
+	if err := in.Context.Err(); err != nil {
+		return err
+	}
+	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
+	if in.CatalogOwner == nil || in.CatalogOwner.Domain == nil || in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		in.Ref.Address != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Source == nil || in.Source.Address() != address || !RegisteredSource(in.Catalog, in.Source) || in.Runtime == nil {
+		return fmt.Errorf("stuntgres: foreign node-tree source authority for relation %d", oid)
 	}
 	return nil
 }

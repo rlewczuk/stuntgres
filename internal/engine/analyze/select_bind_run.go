@@ -41,6 +41,8 @@ type selectBindRun struct {
 	grouped          bool
 	stringAnalysis   []expr.Expr
 	preparedWindows  []plan.WindowCall
+	definitions      []*plan.CTEDefinition
+	release          *pendingReleaseSelect // Released Query facts captured before lowering.
 }
 
 // bindFromAndTargets binds the FROM list, installs its namespace as the
@@ -182,6 +184,12 @@ func (r *selectBindRun) bindClauses() error {
 		if err != nil {
 			return err
 		}
+		if r.b.capturesReleaseQuery() {
+			state := r.b.releaseState()
+			var failure error
+			state.where, failure = r.b.releaseQueryScalar(filter)
+			state.fail(failure)
+		}
 		if r.b.Params.NoParameters || r.b.Consumer.frozenDefinition {
 			if err := r.b.CaptureViewLiterals(r.s.Where, filter, ViewWhereLiteral, 0); err != nil {
 				return err
@@ -250,6 +258,7 @@ func (r *selectBindRun) bindClauses() error {
 			r.distinctOrder[i] = slot
 		}
 	}
+	r.b.registerReleaseWindows()
 	if err := r.b.resolveWindows(); err != nil {
 		return err
 	}
@@ -433,6 +442,12 @@ func (r *selectBindRun) checkRowLocking() error {
 // keys, and prepares and places the window calls.
 func (r *selectBindRun) lowerGrouping() error {
 	var err error
+	if r.b.capturesReleaseQuery() {
+		r.release, err = r.b.captureSelectQuery(r.s, r.projection, r.targetNames, r.keys, r.order, r.on, r.having, r.bounds, r.definitions)
+		if err != nil {
+			return err
+		}
+	}
 	if r.grouped {
 		runtimeKeys := append([]expr.Expr(nil), r.keys...)
 		r.root, err = r.b.LowerQuerySets(r.root, runtimeKeys, nil, false)
@@ -501,6 +516,9 @@ func (r *selectBindRun) lowerGrouping() error {
 		if dependency := r.b.Grouping.dependency; dependency != nil {
 			aggregate.Dependent = dependency.dependent
 			aggregate.Dependencies = dependency.proofs
+			if r.release != nil && r.release.grouped != nil && len(dependency.proofs) != 0 {
+				r.release.fields.ConstraintDeps = r.b.releaseConstraintDeps(dependency.proofs, r.release.grouped.Ungrouped())
+			}
 			for _, expression := range aggregate.Dependent {
 				aggregate.QuerySchema = append(aggregate.QuerySchema, catalog.Column{Usage: expression.ResultUsage()})
 			}

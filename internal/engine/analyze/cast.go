@@ -106,12 +106,23 @@ func (b *Binder) declaredCoercionFor(
 				return nil, true, err
 			}
 			if selected, selectionErr := catalog.SelectCoercion(view, from.BaseUsage(), to.BaseUsage(), mode); selected != nil || selectionErr != nil {
-				leaf := plan.ArrayCastElementExpr{Info: b.Info(from, pos, expr.Properties{})}
+				leafInfo := b.Info(from, pos, expr.Properties{})
+				if b.capturesReleaseScalar() {
+					leafInfo.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeCaseTestExpr, releaseTypeFields(from)...)
+					if err != nil {
+						return nil, true, err
+					}
+				}
+				leaf := plan.ArrayCastElementExpr{Info: leafInfo}
 				element, e := b.CoerceSelected(leaf, to, mode, pos, nil)
 				if e != nil {
 					return nil, true, e
 				}
 				info := b.Info(target, pos, expr.MergeProperties(child.Properties(), element.Properties()))
+				info.ReleaseTree, err = releaseArrayCast(plan.ExpressionNodeTree(child), plan.ExpressionNodeTree(element), target, releaseCastFormat(mode))
+				if err != nil {
+					return nil, true, err
+				}
 				return plan.ArrayCastExpr{Info: info, Child: child, Element: element, Mode: mode, Context: selected.Context}, true, nil
 			}
 		}
@@ -122,6 +133,10 @@ func (b *Binder) declaredCoercionFor(
 		return nil, true, err
 	}
 	if d.Method != "f" {
+		info.ReleaseTree, err = releaseDatumCast(plan.ExpressionNodeTree(child), target, releaseCastFormat(mode), d.Method[0])
+		if err != nil {
+			return nil, true, err
+		}
 		n, e := plan.NewDatumCast(info, child, d.Method, mode)
 		n.Context = d.Context
 		return n, true, e
@@ -277,6 +292,14 @@ func (b *Binder) declaredCoercionFor(
 		info.Property = CoercionProperties(result, p)
 		result = plan.CoercionExpr{Info: info, Child: result, Plan: p, Mode: mode}
 	}
+	root, err := b.releaseDeclaredCast(p, child, target, types[0], mode)
+	if err != nil {
+		return nil, true, err
+	}
+	result, err = attachReleaseTree(result, root)
+	if err != nil {
+		return nil, true, err
+	}
 	return result, true, nil
 }
 
@@ -300,6 +323,10 @@ func (b *Binder) CoerceSelected(node expr.Expr, target sqltype.Usage, mode sqlty
 		if err != nil {
 			return nil, err
 		}
+	}
+	info, err = b.releaseCoercion(info, node, p, mode)
+	if err != nil {
+		return nil, err
 	}
 	return plan.CoercionExpr{Info: info, Child: node, Plan: p, Mode: mode}, nil
 }

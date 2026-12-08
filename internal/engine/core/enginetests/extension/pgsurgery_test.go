@@ -151,13 +151,13 @@ func surgeryExpressionOwnership(t *testing.T, e *core.Engine, ext *catalog.Exten
 		ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 930002},
 	}
 	state := catalog.CloneState(view.State())
-	descriptor := extension.DescriptorRemapper(mapping)
+	descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 	for old := range mapping {
 		state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 		state.RemoveDescriptor(old)
 	}
 	for old, address := range mapping {
-		next := descriptor(view.Get(old))
+		next := enginetest.Must(descriptor(view.Get(old)))
 		state.SetDescriptor(address, next)
 		state.BindName(catalog.DescriptorNameKey(next), address)
 	}

@@ -156,7 +156,7 @@ func TestPgcryptoArmorRetainedSourceIdentity(t *testing.T) {
 		state.RemoveDescriptor(old)
 	}
 	for old, destination := range mapping {
-		d := extension.RemapDescriptor(view.Get(old), mapping)
+		d := enginetest.Must(extension.RemapDescriptor(t.Context(), view.Get(old), mapping))
 		state.SetDescriptor(destination, d)
 		state.BindName(catalog.DescriptorNameKey(d), destination)
 	}
@@ -169,7 +169,7 @@ func TestPgcryptoArmorRetainedSourceIdentity(t *testing.T) {
 		}
 		return ref
 	}
-	mapper := stored.ViewQueryRemapper{Catalog: destination, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+	mapper := stored.ViewQueryRemapper{Catalog: destination, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "headers", Usage: n.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{n}}
 	mapped, err := mapper.Query(query)
 	if err != nil {

@@ -45,6 +45,10 @@ func combineQueryNamespace(left, right QueryNamespace) (QueryNamespace, error) {
 }
 
 func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
+	return b.queryColumnAtFrame(c, pos, b.Query.FrameID())
+}
+
+func (b *Binder) queryColumnAtFrame(c QueryColumn, pos parser.Position, frame uint32) expr.Expr {
 	var origin ids.ObjectRef
 	var relation *catalog.Relation
 	if c.Scan != nil {
@@ -74,10 +78,11 @@ func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
 		Info:   b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}),
 		Origin: origin,
 		Scope:  1,
-		Frame:  b.Query.FrameID(),
+		Frame:  frame,
 		Slot:   c.Slot,
 	}
-	column.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(b.Query.FrameID())
+	b.queryColumnRelease(c, frame, &column.Info)
+	column.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(frame)
 	if b.Target.GeneratedOwner == nil && !b.Consumer.CopyWhere {
 		column = column.WithGeneration(relation, c.Physical, c.Slot-c.Physical)
 		if column.Virtual != nil && c.Leaf >= 0 {
@@ -168,8 +173,10 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		if scope, newValues := b.Query.outerReturningScope(parser.ObjectName{Parts: parts[:1]}); scope != nil {
 			relation := scope.relation
 			if subID, typeID := catalog.SystemAttribute(parts[1].Text); subID != 0 && relation.HasSystemAttributes() {
-				n := b.targetSystemAttribute(parts[1].Text, scope.frame, raw.Pos)
+				n := b.targetSystemAttribute(parts[1].Text, scope.frame, raw.Pos, releaseReturningSide(newValues, true))
+				tree := n.Info.ReleaseTree
 				n.Info = b.Info(b.Type(typeID).Usage(), raw.Pos, expr.Properties{RowDependent: true})
+				n.Info.ReleaseTree = tree
 				mode := scope.returning.mode
 				n.Old = !newValues && mode != ReturningDelete
 				n.Absent = !newValues && mode == returningInsert || newValues && mode == ReturningDelete
@@ -327,6 +334,11 @@ func (b *Binder) bindFromWithDefinitions(
 	item parser.FromItem,
 	definitions []parser.FunctionColumnDefinition,
 ) (root plan.Node, namespace QueryNamespace, failure error) {
+	defer func() {
+		if failure == nil {
+			failure = b.captureReleaseFrom(item, root, &namespace, definitions)
+		}
+	}()
 	// FROM preorder is shared with the renderer. Capture the namespace after
 	// aliases and USING have been applied, before a parent rebases its slots.
 	defer func() {
@@ -414,10 +426,17 @@ func (b *Binder) bindValuesQueryFrom(n *parser.ValuesQuery) (plan.Node, QueryNam
 		query, err = b.bindLateralValues(n)
 		b.Clause.AggregateClause, b.Clause.stringFromForbidden = oldClause, oldForbidden
 	} else {
-		query, err = b.BindValues(n, false)
+		query, err = b.bindValues(n, false, false, true, nil, nil)
 	}
 	if err != nil {
 		return nil, QueryNamespace{}, err
+	}
+	if b.capturesReleaseQuery() {
+		state := b.releaseState()
+		if state.valuesQueries == nil {
+			state.valuesQueries = make(map[*parser.ValuesQuery]*sqltype.NodeTreePayload)
+		}
+		state.valuesQueries[n] = query.ReleaseTree
 	}
 	schema := query.Root.Schema()
 	columns := make([]QueryColumn, len(schema))
@@ -775,6 +794,7 @@ func (b *Binder) bindJoinReferenceFrom(n *parser.JoinReference, ordinal int) (pl
 			}
 		}
 	}
+	var releaseEqualities []expr.Expr
 	if ordinal >= 0 {
 		for _, key := range keys {
 			b.Capture.Namespaces[ordinal].Keys = append(b.Capture.Namespaces[ordinal].Keys, key.Text)
@@ -837,6 +857,9 @@ func (b *Binder) bindJoinReferenceFrom(n *parser.JoinReference, ordinal int) (pl
 			chosen := le
 			if column.Slot == r.Slot {
 				chosen = re
+			}
+			if b.capturesReleaseQuery() {
+				releaseEqualities = append(releaseEqualities, eq)
 			}
 			if n.Kind == parser.JoinFull || column.Descriptor.Usage != usage {
 				var value expr.Expr
@@ -945,6 +968,11 @@ func (b *Binder) bindJoinReferenceFrom(n *parser.JoinReference, ordinal int) (pl
 		}
 	}
 	join.QuerySchema = ns.Frame
+	if b.capturesReleaseQuery() {
+		if err := b.captureReleaseJoin(n, join, &ns, [2][]QueryColumn{lns.Columns, rns.Columns}, keys, releaseEqualities); err != nil {
+			return nil, QueryNamespace{}, err
+		}
+	}
 	return join, ns, nil
 }
 

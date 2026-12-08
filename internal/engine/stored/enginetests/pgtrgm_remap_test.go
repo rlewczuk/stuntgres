@@ -80,7 +80,11 @@ func TestPgTrgmStoredRemap(t *testing.T) {
 		if err := extension.StockPgTrgm.ValidateProcedure(sv, old); err != nil {
 			return nil, err
 		}
-		return principals(extension.RemapDescriptor(old, mapping).(*catalog.Procedure))
+		remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			return nil, err
+		}
+		return principals(remapped.(*catalog.Procedure))
 	}
 	original := make([]functions.PgTrgm, len(bound.Expressions))
 	for i, node := range bound.Expressions {

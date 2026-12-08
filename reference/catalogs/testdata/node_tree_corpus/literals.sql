@@ -1,0 +1,10 @@
+CREATE VIEW n1 AS SELECT num_nulls(NULL) a, num_nulls(NULL::unknown,'x',NULL) b, num_nonnulls(CAST(NULL AS pg_catalog.unknown)) c, json_build_object('a',NULL) d, pg_typeof('x') e, pg_typeof(NULL) f, jsonb_build_array('a',1,NULL) g, concat('a',1,NULL) h, concat_ws(',','a',NULL) i, format('%s %s','a',NULL) j, num_nulls(1,2) k, pg_typeof(now()) m;;
+CREATE TABLE a(i integer, j integer, t text, arr integer[], n numeric(6,2), v varchar(5), c char(3), tm time(2), ts timestamp(3));;
+CREATE VIEW n2 AS SELECT round(n,1), n+1 AS p, abs(n), v||'x' AS q, upper(v), n::numeric AS r, v::varchar AS s, n::numeric(5,1) AS tt, c::text, c::char(5) AS c5, v=c::varchar AS e, CASE WHEN i=1 THEN n ELSE 1 END AS cs, COALESCE(n,1.5) AS co, ARRAY[n,1.2] AS ar, ts::timestamp AS ts2, tm::time(1) AS tm1, lag(n) OVER () AS lg, sum(n) OVER () AS sn, greatest(n,2) g, nullif(v,'x') nv, length(c) lc, max(v) OVER () mv, v < 'x' AS vl, c = 'x' AS ce, n::varchar(3) nv3 FROM a;;
+CREATE VIEW n3 AS SELECT v FROM a UNION SELECT t FROM a UNION ALL SELECT c FROM a;;
+CREATE VIEW n4 AS SELECT n FROM a UNION ALL SELECT 1 UNION ALL SELECT n::numeric(5,1) FROM a;;
+CREATE VIEW n5 AS SELECT * FROM (VALUES (1.5,'a'::varchar(3)),(2,'b')) x(a,b);;
+CREATE VIEW n6 AS SELECT i, lead(t,2,'z') OVER (PARTITION BY j ORDER BY i GROUPS 1 PRECEDING) l, count(*) FILTER (WHERE j>0) OVER (ORDER BY j) c, nth_value(j,i) OVER (ORDER BY j) nt, grouping(i) g FROM a GROUP BY i,t,j;;
+CREATE VIEW n7 AS SELECT i+j AS s, lead(i+j) OVER (ORDER BY i+j) FROM a GROUP BY i+j;;
+CREATE VIEW n8 AS SELECT i FROM a GROUP BY GROUPING SETS ((i),()) HAVING grouping(i)=0;;
+CREATE VIEW n9 AS SELECT i FROM a GROUP BY GROUPING SETS ((i),()) ORDER BY grouping(i);;

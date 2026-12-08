@@ -58,12 +58,12 @@ func TestRoutineDeclarationProducerIdentity(t *testing.T) {
     if address.ClassID==ids.ProcedureClassID {mapping[address]=ids.ObjectAddress{ClassID:address.ClassID,ObjectID:next};next++}
    }
   }
-  remap:=extension.DescriptorRemapper(mapping)
+  remap:=extension.DescriptorRemapper(t.Context(),mapping)
   state:=catalog.CloneState(base.State())
   for _,ext:=range []*catalog.Extension{cube,earth} {
    descriptors:=append(slices.Clone(ext.Members),ext.Address())
    for _,address:=range descriptors {
-    original:=base.Get(address);current:=remap(original)
+    original:=base.Get(address);current,err:=remap(original);if err!=nil {t.Fatal(err)}
     state.UnbindName(catalog.DescriptorNameKey(original))
     if current.Address()!=address {state.RemoveDescriptor(address)}
     if installed,ok:=current.(*catalog.Extension);ok {copy:=*installed;copy.Members=slices.Clone(installed.Members);slices.Reverse(copy.Members);current=&copy}

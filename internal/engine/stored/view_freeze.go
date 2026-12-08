@@ -47,6 +47,15 @@ func FreezeQueryPresentation(
 	definition := &View{parts: ViewParts{
 		Query: b.Query, Syntax: syntax, Dependencies: dependencies, Capture: b.Capture, Barrier: barrier, Invoker: invoker, Rule: rule,
 	}}
+	if rule != 0 {
+		if b.Query == nil || b.Query.ReleaseTree == nil {
+			return nil, fmt.Errorf("stuntgres: missing analyzed view rewrite Query")
+		}
+		definition.parts.RewriteTree, err = sqltype.NewNodeTreeList(b.Query.ReleaseTree)
+		if err != nil {
+			return nil, err
+		}
+	}
 	definition.parts.Frames, definition.parts.Queries = analyze.CollectQueryFrames(b.Query.Root)
 	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(b.Prepared.SequenceConstants))
 	for _, constant := range b.Prepared.SequenceConstants {

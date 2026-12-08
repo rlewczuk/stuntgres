@@ -141,7 +141,11 @@ func bindVisibilityInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error)
 	}
 	if literal, ok := b.ConstantValue(n.Arg); ok && literal.IsNull() {
 		typ := n.Usage.Type
-		return b.Literal(sqltype.Null(typ), raw.Pos), nil
+		root, err := releaseCall(n.Info, 0, 0, n.Arg)
+		if err != nil {
+			return nil, err
+		}
+		return b.Literal(sqltype.Null(typ), raw.Pos, root), nil
 	}
 	b.NoteVisibilitySnapshot()
 	return n, nil

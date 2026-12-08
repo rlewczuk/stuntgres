@@ -11,6 +11,14 @@ import (
 
 type anyValueUnitTree struct{}
 
+func (anyValueUnitTree) PostgresNodeTree() *sqltype.NodeTreePayload {
+	root, err := sqltype.NewNodeTreeString("unit")
+	if err != nil {
+		panic(err)
+	}
+	return root
+}
+
 func (anyValueUnitTree) StructuralOutput(context.Context) (string, error) {
 	return "", errors.New("retention must not serialize structural data")
 }

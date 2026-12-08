@@ -63,7 +63,7 @@ func VisitProcedureFormals(ctx context.Context, d *catalog.Procedure, inputTypes
 		}
 		return nil
 	}
-	variadic, err := procedureVariadic(d)
+	variadic, err := ProcedureVariadic(d)
 	if err != nil {
 		return err
 	}

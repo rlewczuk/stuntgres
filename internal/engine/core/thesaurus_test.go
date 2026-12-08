@@ -254,10 +254,11 @@ func TestThesaurusRemap(t *testing.T) {
 	d := view.MustTSDictionary(address)
 	mappedAddress := ids.ObjectAddress{ClassID: ids.TSDictionaryClassID, ObjectID: 92001}
 	mappedNamespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 92002}
-	mapped := extension.RemapDescriptor(
+	mapped := enginetest.Must(extension.RemapDescriptor(
+		t.Context(),
 		d,
 		map[ids.ObjectAddress]ids.ObjectAddress{address: mappedAddress, d.NormalizerNamespace: mappedNamespace},
-	).(*catalog.TSDictionary)
+	)).(*catalog.TSDictionary)
 	if mapped == d ||
 		mapped.Address() != mappedAddress ||
 		mapped.NormalizerNamespace != mappedNamespace ||

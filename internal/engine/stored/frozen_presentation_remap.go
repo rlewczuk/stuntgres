@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"slices"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
@@ -22,10 +23,11 @@ func RemapView(
 	procedure catalog.ProcedureRemapper,
 ) (*View, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapView(view, original, mapping, ref, typ, collation, nil, procedure, nil)
+	return remapView(context.Background(), view, original, mapping, ref, typ, collation, nil, procedure, nil)
 }
 
 func remapView(
+	ctx context.Context,
 	view catalog.Read,
 	original *View,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
@@ -37,6 +39,7 @@ func remapView(
 	refresh dependencyRefresh,
 ) (*View, error) {
 	return remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
+		Context:       ctx,
 		View:          view,
 		Original:      original,
 		Mapping:       mapping,
@@ -52,6 +55,7 @@ func remapView(
 
 // remapViewWithUnreadLayoutInput carries the arguments of remapViewWithUnreadLayout.
 type remapViewWithUnreadLayoutInput struct {
+	Context       context.Context
 	View          catalog.Read
 	Original      *View
 	Mapping       map[ids.ObjectAddress]ids.ObjectAddress
@@ -65,6 +69,58 @@ type remapViewWithUnreadLayoutInput struct {
 }
 
 func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error) {
+	in.Context = nonNilContext(in.Context)
+	if in.AddressMapper == nil {
+		in.AddressMapper = objectAddressMapper(in.Mapping)
+	}
+	mapper := newRuleRemapper(
+		in.Context, in.View, in.Ref, in.Typ, in.Collation, len(in.Original.parts.RoutineInputs), in.AddressMapper,
+		originalProcedureMapper(in.Context, in.View, in.Mapping, in.Procedure), in.Refresh,
+	)
+	mapper.unreadLayout = in.UnreadLayout
+	return remapViewInput(in, mapper)
+}
+
+// remapViewMapped remaps one frozen presentation inside its owner's operation.
+func remapViewMapped(
+	ctx context.Context,
+	view catalog.Read,
+	original *View,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	refresh dependencyRefresh,
+	mapper *ViewQueryRemapper,
+) (*View, error) {
+	return remapViewInput(remapViewWithUnreadLayoutInput{
+		Context:   nonNilContext(ctx),
+		View:      view,
+		Original:  original,
+		Mapping:   mapping,
+		Ref:       ref,
+		Typ:       typ,
+		Collation: collation,
+		Refresh:   refresh,
+	}, mapper)
+}
+
+// remapViewInput remaps in.Original with the operation-owned mapper.
+func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper) (result *View, failure error) {
+	ctx := nonNilContext(in.Context)
+	mapper.queryDepth++
+	defer func() {
+		mapper.queryDepth--
+		if failure == nil {
+			failure = ctx.Err()
+		}
+		if failure != nil {
+			result = nil
+			if mapper.queryDepth == 0 {
+				mapper.discard()
+			}
+		}
+	}()
 	if in.Refresh != nil {
 		// The frozen query supplies the actual retained executable manifest.
 		// Check its original lanes/stamps before any authorized stamp change;
@@ -129,12 +185,7 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 	if len(in.Original.parts.Capture.Literals) != 0 {
 		definition.parts.Capture.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.parts.Capture.Literals))
 		for path, literal := range in.Original.parts.Capture.Literals {
-			mapper := &ViewQueryRemapper{Catalog: in.View, Type: in.Typ, Collation: in.Collation, Procedure: in.Procedure}
-			node, _, err := mapper.retag(literal, in.Typ)
-			if err != nil {
-				return nil, err
-			}
-			node, err = RemapScalar(node, in.Ref, ScalarRemap{Address: in.AddressMapper})
+			node, err := mapper.scalar(literal, ScalarRemap{RowRef: in.Ref, RoutineFormals: mapper.routineFormals, Address: in.AddressMapper})
 			if err != nil {
 				return nil, err
 			}
@@ -180,30 +231,16 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 	if err := in.Refresh.apply(definition.parts.Dependencies); err != nil {
 		return nil, err
 	}
-	mapper := &ViewQueryRemapper{
-		Catalog:           in.View,
-		Ref:               in.Ref,
-		Type:              in.Typ,
-		Collation:         in.Collation,
-		Procedure:         originalProcedureMapper(in.View, in.Mapping, in.Procedure),
-		routineFormals:    len(in.Original.parts.RoutineInputs),
-		addressMapper:     in.AddressMapper,
-		refreshDependency: in.Refresh,
-		unreadLayout:      in.UnreadLayout,
-	}
-	var root plan.Node
-	var err error
-	if _, project := in.Original.parts.Query.Root.(*plan.ProjectNode); project {
-		root, err = mapper.Nested(in.Original.parts.Query.Root)
-	} else {
-		root, err = mapper.Query(in.Original.parts.Query.Root)
-	}
+	query, err := mapper.remapQueryOwner(in.Original.parts.Query)
 	if err != nil {
 		return nil, err
 	}
-	query := *in.Original.parts.Query
-	query.Root = root
-	definition.parts.Query = &query
+	root := query.Root
+	definition.parts.Query = query
+	definition.parts.RewriteTree, err = mapper.remapRelease(in.Original.parts.RewriteTree)
+	if err != nil {
+		return nil, err
+	}
 	definition.parts.Frames, definition.parts.Queries = analyze.CollectQueryFrames(root)
 	if project, ok := root.(*plan.ProjectNode); ok && project.Syntax == nil && project.Frame != 0 {
 		definition.parts.Frames[project.Frame] = project
@@ -213,7 +250,7 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 
 // Without an explicit import policy only target-domain principals may survive.
 // Numeric IDs are used to verify identity, never to fabricate a mapping.
-func originalProcedureMapper(view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, supplied catalog.ProcedureRemapper) catalog.ProcedureRemapper {
+func originalProcedureMapper(ctx context.Context, view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, supplied catalog.ProcedureRemapper) catalog.ProcedureRemapper {
 	if supplied != nil {
 		return supplied
 	}
@@ -226,5 +263,5 @@ func originalProcedureMapper(view catalog.Read, mapping map[ids.ObjectAddress]id
 	policy := catalog.PrincipalRemap{Principal: principal, SeededOwner: func(ref authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(ref)
 	}}
-	return extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), catalog.NewProcedureRemapper(policy), nil)
+	return extension.ProcedureRemapper(extension.DescriptorRemapper(nonNilContext(ctx), mapping), catalog.NewProcedureRemapper(policy), nil)
 }

@@ -117,13 +117,13 @@ func TestDblinkBuildSQLDeleteExpressionIdentity(t *testing.T) {
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 950000}, n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 950001}}
 	state := catalog.CloneState(view.State())
-	descriptor := extension.DescriptorRemapper(mapping)
+	descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 	for old := range mapping {
 		state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 		state.RemoveDescriptor(old)
 	}
 	for old, destination := range mapping {
-		d := descriptor(view.Get(old))
+		d := enginetest.Must(descriptor(view.Get(old)))
 		state.SetDescriptor(destination, d)
 		state.BindName(catalog.DescriptorNameKey(d), destination)
 	}

@@ -31,6 +31,26 @@ func AttributeNumber(oid ids.OID, name string, ordinal int32) int32 {
 	return ordinal
 }
 
+// viewCollation is the collation of a textual view column whose released
+// expression does not derive the collation its native carrier has by default.
+func viewCollation(relation ids.OID, name string, collation uint32) uint32 {
+	switch relation {
+	case PoliciesOID:
+		if name == "qual" || name == "with_check" {
+			return 950 // pg_get_expr over a C-collated pg_node_tree column
+		}
+	case PublicationTablesOID:
+		if name == "rowfilter" {
+			return 100
+		}
+	case StatActivityOID, ProgressClusterOID, ProgressCopyOID, ProgressCreateIndexOID, ProgressVacuumOID:
+		if collation == 950 && name != "datname" && name != "usename" {
+			return 100
+		}
+	}
+	return collation
+}
+
 func InitializeAttributes(d *catalog.Relation) {
 	d.ColumnMeta.CatalogAttributes = make([]catalog.CatalogAttribute, len(d.Columns))
 	view := d.VirtualView || SummaryViewDefinition(d.Address().ObjectID) != ""
@@ -103,6 +123,7 @@ func InitializeAttributes(d *catalog.Relation) {
 				fact.NotNull = i < 20
 			}
 		}
+		fact.Collation = viewCollation(d.Address().ObjectID, column.Name, fact.Collation)
 		d.ColumnMeta.CatalogAttributes[i] = fact
 	}
 }

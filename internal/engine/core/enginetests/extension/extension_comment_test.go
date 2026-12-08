@@ -33,7 +33,7 @@ func TestExtensionCommentDescriptorCopies(t *testing.T) {
 	for i, a := range ext.Members {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(930100 + i)}
 	}
-	mapped := extension.DescriptorRemapper(mapping)(ext).(*catalog.Extension)
+	mapped := enginetest.Must(extension.DescriptorRemapper(t.Context(), mapping)(ext)).(*catalog.Extension)
 	if mapped.Comment != ext.Comment || mapped.Address() != mapping[ext.Address()] || !mapped.Installation.Valid() || mapped.Installation == ext.Installation || mapped.Installation.Implementation != ext.Installation.Implementation || mapped.Installation.Cohort != mapped.Address() {
 		t.Fatal("address remap lost comment or installation authority")
 	}

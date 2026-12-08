@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*plan.Query, error) {
+func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition, definitions []*plan.CTEDefinition) (*plan.Query, error) {
 	leftQuery, err := b.BindSelect(s.Set.Left, false)
 	if err != nil {
 		return nil, err
@@ -25,7 +25,14 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 		)
 	}
 	d.Schema = make(plan.QuerySchema, len(left.Schema()))
+	var releaseNames []string
+	if b.capturesReleaseQuery() {
+		releaseNames = make([]string, len(d.Schema))
+	}
 	for i, column := range left.Schema() {
+		if releaseNames != nil {
+			releaseNames[i] = column.Name
+		}
 		d.Schema[i] = catalog.Column{Name: column.Name, Usage: column.Usage}
 		if i < len(d.Columns) {
 			d.Schema[i].Name = d.Columns[i].Text
@@ -52,7 +59,7 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 	if err != nil {
 		return nil, err
 	}
-	query, err := b.bindSetArms(s, leftQuery, rightQuery)
+	query, err := b.bindSetArms(s, leftQuery, rightQuery, releaseNames, definitions)
 	if err != nil {
 		return nil, err
 	}

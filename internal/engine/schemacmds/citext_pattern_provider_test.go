@@ -40,7 +40,11 @@ func TestCitextPatternProviderIdentity(t *testing.T) {
 				}
 			}
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{base.Address(): {ClassID: ids.TypeClassID, ObjectID: 990001}}
-			mapped := extension.RemapDescriptor(p, mapping).(*catalog.Procedure)
+			mappedDesc, err := extension.RemapDescriptor(t.Context(), p, mapping)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mapped := mappedDesc.(*catalog.Procedure)
 			want := catalog.ProcedureSignature("990001,990001")
 			if pair == 1 {
 				want = "990001,25"

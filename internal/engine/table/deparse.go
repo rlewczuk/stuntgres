@@ -7,6 +7,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -14,6 +15,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
@@ -191,6 +193,10 @@ func Deparse(
 		if err != nil {
 			return sqltype.Value{}, err
 		}
+		replayOwner, replayDisplay, replayed := typedef.ReplayedDomainTreePresentation(carrier)
+		if replayDisplay.Contextual != nil {
+			carrier = replayDisplay.Contextual
+		}
 		if tree, ok := carrier.(stored.TriggerCarrier); ok {
 			if err := tree.Preflight(c.Context, ids.OID(id)); err != nil {
 				return sqltype.Value{}, err
@@ -206,6 +212,19 @@ func Deparse(
 		}
 		if pgcatalog.IsBuiltinRewriteAction(carrier) {
 			return sqltype.Value{}, sqlstate.New("22023", "input is a query, not an expression")
+		}
+		if replayed {
+			if replayOwner == typedef.ReplayTreeActions {
+				return sqltype.Value{}, sqlstate.New("22023", "input is a query, not an expression")
+			}
+			if replayDisplay.Present && replayOwner == typedef.ReplayTreeTrigger {
+				if id == 0 && replayDisplay.HasVars {
+					return sqltype.Value{}, sqlstate.New("22023", "expression contains variables")
+				}
+				if id != 0 && replayDisplay.Multiple {
+					return sqltype.Value{}, sqlstate.New("22023", "expression contains variables of more than one relation")
+				}
+			}
 		}
 		var relation *catalog.Relation
 		if id != 0 {
@@ -247,7 +266,25 @@ func Deparse(
 		case stored.RewriteQualCarrier:
 			text, _, err = stored.RewriteQualDisplay(c.Context, tree, renderer)
 		default:
-			if !pgcatalog.IsBuiltinRewriteQual(carrier) {
+			switch {
+			case replayed && replayDisplay.Present:
+				if relation == nil && replayDisplay.HasVars {
+					return sqltype.Value{}, sqlstate.New("22023", "expression contains variables")
+				}
+				text, err = replayDisplay.Render(c.Context, pretty, func(attribute int32) (string, error) {
+					return renderer.Attribute(relation, attribute)
+				})
+			case replayed && replayOwner == typedef.ReplayTreeScalar:
+				usage, datum, ok := values[0].ExactNodeTree().ConstDatum()
+				if !ok {
+					return sqltype.Value{}, fmt.Errorf("stuntgres: missing replay expression datum")
+				}
+				text, err = renderer.SQL(c.Context, plan.LiteralExpr{Info: expr.Info{Usage: usage}, Value: datum}, stored.DeparseParent{})
+			case replayed && replayOwner == typedef.ReplayTreeRewriteQual:
+				// The strict recipe admits a missing contextual carrier only
+				// for the genuine absent qualification.
+				text = ""
+			case !pgcatalog.IsBuiltinRewriteQual(carrier):
 				return sqltype.Value{}, fmt.Errorf("stuntgres: foreign structural tree")
 			}
 		}

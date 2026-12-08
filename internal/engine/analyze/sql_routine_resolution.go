@@ -304,7 +304,12 @@ func SelectSQLCallables(
 	return candidates
 }
 
-func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallableSelection, original parser.Expr, policy ExpressionPolicy) (expr.Expr, error) {
+func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallableSelection, original parser.Expr, policy ExpressionPolicy) (releasedResult expr.Expr, releaseErr error) {
+	defer func() {
+		if releaseErr == nil && releasedResult != nil && selected.Procedure != nil {
+			releasedResult, releaseErr = b.captureFunctionResult(raw, releasedResult)
+		}
+	}()
 	previousFilter := b.Clause.selectedFilter
 	b.Clause.selectedFilter = selected.filter
 	defer func() { b.Clause.selectedFilter = previousFilter }()

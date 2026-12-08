@@ -72,8 +72,39 @@ func (b *Binder) bindLogical(raw parser.LogicalExpr, context ExpressionContext) 
 			}
 		}
 	}
-	return plan.LogicalExpr{
-		Info:       b.Info(b.Type(sqltype.Bool).Usage(), pos, properties),
+	info := b.Info(b.Type(sqltype.Bool).Usage(), pos, properties)
+	if b.capturesReleaseScalar() {
+		var args []expr.Expr
+		var appendLeft func(parser.Expr, expr.Expr)
+		appendLeft = func(source parser.Expr, node expr.Expr) {
+			syntax, written := source.(parser.LogicalExpr)
+			nested, analyzed := node.(plan.LogicalExpr)
+			// PostgreSQL's grammar extends a same-kind left operand. It
+			// does not flatten a right subtree or an analyzed IN rewrite.
+			if raw.Op != parser.LogicalNot && written && analyzed && syntax.Op == raw.Op && nested.Op == raw.Op {
+				appendLeft(syntax.Left, nested.Left)
+				args = append(args, nested.Right)
+			} else {
+				args = append(args, node)
+			}
+		}
+		appendLeft(raw.Left, left)
+		if right != nil {
+			args = append(args, right)
+		}
+		var op uint8
+		switch raw.Op {
+		case parser.LogicalOr:
+			op = 1
+		case parser.LogicalNot:
+			op = 2
+		}
+		info.ReleaseTree, err = captureLogical(op, args...)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return plan.LogicalExpr{Info: info,
 		Op:         raw.Op,
 		Left:       left,
 		Right:      right,

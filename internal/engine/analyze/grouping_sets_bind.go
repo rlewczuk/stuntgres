@@ -183,6 +183,9 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 		sort.Slice(sets, func(i, j int) bool { return slices.Compare(sets[i], sets[j]) < 0 })
 		sets = slices.CompactFunc(sets, func(a, b []int) bool { return slices.Equal(a, b) })
 	}
+	if b.capturesReleaseQuery() {
+		b.releaseState().groupItems = items
+	}
 	return keys, families, sets, nil
 }
 
@@ -380,8 +383,15 @@ func (b *Binder) bindGrouping(raw parser.GroupingExpr) (expr.Expr, error) {
 		b.Grouping.active = true
 	}
 	usage := b.Type(sqltype.Int4).Usage()
-	return plan.GroupingExpr{
-		Info:      expr.Info{Usage: usage, Pos: raw.Pos, Property: expr.Properties{StageDependent: true}},
+	info := expr.Info{Usage: usage, Pos: raw.Pos, Property: expr.Properties{StageDependent: true}}
+	if b.capturesReleaseQuery() {
+		var err error
+		info.ReleaseTree, err = b.releaseGrouping(args, nil, owner)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return plan.GroupingExpr{Info: info,
 		Args:      args,
 		Positions: positions,
 		Frame:     owner,
@@ -411,6 +421,17 @@ func (b *Binder) RewriteGrouping(e plan.GroupingExpr, keys []expr.Expr) (expr.Ex
 				pos = e.Positions[i]
 			}
 			return nil, expr.ErrorAt("42803", "arguments to GROUPING must be grouping expressions of the associated query level", pos)
+		}
+	}
+	if e.Info.ReleaseTree != nil {
+		releasedRefs := make([]int32, len(refs))
+		for i, ref := range refs {
+			releasedRefs[i] = int32(ref + 1)
+		}
+		var err error
+		e.Info.ReleaseTree, err = b.releaseGrouping(e.Args, releasedRefs, e.Frame)
+		if err != nil {
+			return nil, err
 		}
 	}
 	e.Slot = len(keys) + len(b.Grouping.Aggregates)

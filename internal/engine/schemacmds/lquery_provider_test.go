@@ -380,7 +380,7 @@ func TestLqueryProviderRemap(t *testing.T) {
 	targetText := target.CatalogRead().MustType(destination.Installation.Members[6])
 	mapping[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sourceText.Array)}] = ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(targetText.Array)}
 	originalMembers := slices.Clone(ext.Members)
-	mapped := extension.RemapDescriptor(ext, mapping).(*catalog.Extension)
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), ext, mapping)).(*catalog.Extension)
 	if !slices.Equal(mapped.Members, destination.Members) || !slices.Equal(ext.Members, originalMembers) {
 		t.Fatal("manifest remap")
 	}
@@ -389,7 +389,7 @@ func TestLqueryProviderRemap(t *testing.T) {
 			continue
 		}
 		old := source.CatalogRead().MustProcedure(address)
-		next := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		next := enginetest.Must(extension.RemapDescriptor(t.Context(), old, mapping)).(*catalog.Procedure)
 		want := target.CatalogRead().MustProcedure(destination.Installation.Members[i])
 		if next.Address() != want.Address() || next.Extension != want.Extension || next.Signature != want.Signature || next.Result != want.Result || next.Implementation != extension.StockLtree {
 			t.Fatal("codec remap", next, want)
@@ -399,7 +399,7 @@ func TestLqueryProviderRemap(t *testing.T) {
 	if err := typedef.ImportScalarTypesLocked(candidate, mapping, func() (int64, error) { t.Fatal("lquery allocated enum member"); return 0, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(candidate, mapping), nil); err != nil {
+	if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(t.Context(), candidate, mapping), nil); err != nil {
 		t.Fatal(err)
 	}
 	typedef.RefreshScalarImportDestinations(candidate)

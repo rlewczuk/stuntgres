@@ -75,9 +75,9 @@ func TestDblinkInsertProviderIdentity(t *testing.T) {
 		t.Fatal("foreign domain accepted")
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 940000}, p.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 940001}}
-	remap := extension.DescriptorRemapper(mapping)
-	mappedExt := remap(ext).(*catalog.Extension)
-	mappedProc := remap(p).(*catalog.Procedure)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mappedExt := enginetest.Must(remap(ext)).(*catalog.Extension)
+	mappedProc := enginetest.Must(remap(p)).(*catalog.Procedure)
 	if mappedExt.Installation == ext.Installation || !mappedExt.Installation.Valid() || mappedProc.Origin.Installation != mappedExt.Installation || !mappedProc.Origin.Valid(mapping[p.Address()]) || mappedExt.Installation.Declarations[1].Address() != mapping[p.Address()] || ext.Installation.Declarations[1].Address() != p.Address() {
 		t.Fatal("remap split or mutated sealed three-slot recipe")
 	}

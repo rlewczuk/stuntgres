@@ -93,6 +93,9 @@ func CaptureRows(in pgcatalog.Input, produce pgcatalog.Producer) (*exec.Source, 
 	if err != nil {
 		return nil, err
 	}
+	if err := in.Context.Err(); err != nil {
+		return nil, err
+	}
 	// Anonymous nil denotes a physical source requiring a visibility view.
 	// A catalog producer's empty result is still an owned anonymous rowset.
 	if rows == nil {

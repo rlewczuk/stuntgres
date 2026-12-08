@@ -210,10 +210,10 @@ func TestExtensionOwnershipEarthBodyDependencies(t *testing.T) {
 			chord:           {ClassID: ids.ProcedureClassID, ObjectID: 940006},
 			enlarge:         {ClassID: ids.ProcedureClassID, ObjectID: 940007},
 		}
-		remap := extension.DescriptorRemapper(mapping)
+		remap := extension.DescriptorRemapper(t.Context(), mapping)
 		state := catalog.CloneState(base.State())
 		for address, descriptor := range base.Descriptors() {
-			mapped := remap(descriptor)
+			mapped := enginetest.Must(remap(descriptor))
 			if mapped == descriptor {
 				continue
 			}

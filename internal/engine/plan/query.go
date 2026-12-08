@@ -17,6 +17,9 @@ type Node interface {
 }
 
 type Query struct {
+	// ReleaseTree is the immutable analyzed PostgreSQL Query, captured before
+	// executable lowering. It is not reconstructed from Root.
+	ReleaseTree    *sqltype.NodeTreePayload
 	Root           Node
 	RegclassOutput bool
 	// Local expression demand only; inherited view demand uses the current catalog.

@@ -181,7 +181,7 @@ func TestTemplateRemap(t *testing.T) {
 				mapping[a] = b
 			}
 		}
-		n := extension.RemapDescriptor(&d, mapping).(*catalog.TSTemplate)
+		n := enginetest.Must(extension.RemapDescriptor(t.Context(), &d, mapping)).(*catalog.TSTemplate)
 		if n.Address() != mapping[d.Address()] || n.Namespace() != mapping[d.Namespace()] || n.Extension != mapping[d.Extension] || n.Lexize != mapping[d.Lexize] || n.Init != mapping[d.Init] || d.Address().ObjectID != 90001 {
 			t.Fatal("template remap links", d, n)
 		}

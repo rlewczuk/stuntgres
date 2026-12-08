@@ -56,6 +56,19 @@ var builtins = sync.OnceValue(func() builtinTemplate {
 // The result is shared and must not be modified.
 func BuiltinGenerationPeers(id ID) []ID { return builtins().peers[id] }
 
+// captureTimeStampDefault seals the released default of the information_schema
+// time_stamp domain, CURRENT_TIMESTAMP(2), for its own generation.
+func (d *Descriptor) captureTimeStampDefault() {
+	if d.id != InfoTimeStamp {
+		return
+	}
+	root, err := NewNodeTreeNode(NodeTreeSQLValueFunction, NodeTreeInt(4), NodeTreeType(d.base.Type), NodeTreeInt(2), NodeTreeLocation())
+	if err != nil {
+		panic(err)
+	}
+	d.pgTypeDefaultTree = root
+}
+
 // cloneBuiltins returns a fresh generation equal to buildBuiltins(): one copy
 // of each template descriptor whose descriptor pointers are moved to the
 // copies.
@@ -89,6 +102,7 @@ func cloneBuiltins() []*Descriptor {
 				move(&copies[i].composite.members[j].Usage.Type)
 			}
 		}
+		copies[i].captureTimeStampDefault()
 	}
 	return out
 }

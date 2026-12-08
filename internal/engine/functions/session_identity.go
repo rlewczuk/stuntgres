@@ -77,12 +77,27 @@ func BindIdentity(b Binder, name string, pos parser.Position) (expr.Expr, error)
 		id = sqltype.Text
 	}
 	info := b.Info(b.Type(id).Usage(), pos, expr.Properties{Volatility: expr.Stable})
+	var err error
 	if kind == IdentitySystemUser {
-		var err error
 		info, err = b.BuiltinRoutineInfo(info, CatalogRoutineProvider, "system_user")
 		if err != nil {
 			return nil, err
 		}
+	}
+	switch {
+	case !b.CapturesRelease():
+		return Identity{Info: info, Kind: kind}, nil
+	case kind == IdentitySystemUser:
+		info.ReleaseTree, err = releaseCall(info, 3, 0)
+	case kind == IdentityDatabase:
+		// Only a regular function call reaches this branch.
+	default:
+		op := [...]int64{13, 0, 9, 10, 12, 11, 0, 14}[kind]
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeSQLValueFunction,
+			sqltype.NodeTreeInt(op), sqltype.NodeTreeType(info.Usage.Type), sqltype.NodeTreeInt(-1), sqltype.NodeTreeLocation())
+	}
+	if err != nil {
+		return nil, err
 	}
 	return Identity{Info: info, Kind: kind}, nil
 }
@@ -112,6 +127,12 @@ func bindIdentityFunction(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	identity.OrdinaryCall = true
 	if identity.RoutineReference == nil {
 		identity.Info, err = b.BuiltinRoutineInfo(identity.Info, CatalogRoutineProvider, name)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if b.CapturesRelease() {
+		identity.Info.ReleaseTree, err = releaseCall(identity.Info, 0, 0)
 		if err != nil {
 			return nil, err
 		}

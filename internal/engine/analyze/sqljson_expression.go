@@ -38,5 +38,6 @@ func (b *Binder) bindSQLJSON(raw parser.SQLJSONExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
+	info.ReleaseTree = plan.ExpressionNodeTree(node)
 	return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Assignment}, nil
 }

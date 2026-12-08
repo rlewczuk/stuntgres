@@ -23,5 +23,10 @@ func (b *Binder) mutationTargetNamespace() QueryNamespace {
 	if b.Target.Relation.HasSystemAttributes() {
 		qualifier.SystemOccurrence = -1 // Current physical mutation target.
 	}
-	return QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{qualifier}, Frame: b.Target.Relation.Columns}
+	namespace := QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{qualifier}, Frame: b.Target.Relation.Columns}
+	if state := b.Query.Release; state != nil && state.mergeTarget {
+		b.prepareReleaseMutation(b.Target.Relation, b.Target.Ref, b.Target.alias, true, 0)
+	}
+	b.releaseMutationNamespace(&namespace, false)
+	return namespace
 }

@@ -156,6 +156,7 @@ type GroupingState struct {
 // frame numbering, and the scope stack of enclosing levels. Subquery and
 // FROM binders save it and restore it around nested levels.
 type QueryScopeState struct {
+	Release               *queryReleaseState
 	Auth                  Authority
 	Sources               []exec.Leaf
 	lockAdmission         *LockAdmission
@@ -174,6 +175,8 @@ type QueryScopeState struct {
 // cteState holds the WITH definitions visible to the statement, the
 // recursive definition being bound, and the CTE executables built so far.
 type cteState struct {
+	releaseBodies       map[*parser.Select]bool
+	releaseOwners       map[*plan.CTEDefinition]*queryReleaseState
 	bindings            []cteBinding
 	recursiveDefinition *plan.CTEDefinition
 	recursiveFrames     map[uint32]bool

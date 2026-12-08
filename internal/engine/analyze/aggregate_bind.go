@@ -35,7 +35,7 @@ func (b *Binder) SameGroupExpression(a, other expr.Expr) bool {
 	return b.sameGroupExpressionIn(a, other, nil)
 }
 
-func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTargetComparison) bool {
+func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTargetComparison, owners ...*ownerRowComparison) bool {
 	if a == nil || other == nil {
 		return a == nil && other == nil
 	}
@@ -49,9 +49,13 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		!checkDefinitionEquality && (a.ExplicitCollation().Character > 0) != (other.ExplicitCollation().Character > 0) {
 		return false
 	}
+	var owner *ownerRowComparison
+	if len(owners) != 0 {
+		owner = owners[0]
+	}
 	same := b.SameGroupExpression
-	if comparison != nil {
-		same = func(a, other expr.Expr) bool { return b.sameGroupExpressionIn(a, other, comparison) }
+	if comparison != nil || owner != nil {
+		same = func(a, other expr.Expr) bool { return b.sameGroupExpressionIn(a, other, comparison, owner) }
 	}
 	switch e := a.(type) {
 	case plan.AssignmentValueExpr:
@@ -72,6 +76,10 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return left == nil && right == nil
 	case plan.SystemAttributeExpr:
 		o, ok := other.(plan.SystemAttributeExpr)
+		if owner != nil && ok {
+			e.Owner = owner.reference(e.Owner, owner.left)
+			o.Owner = owner.reference(o.Owner, owner.right)
+		}
 		return ok &&
 			e.SubID == o.SubID &&
 			e.Owner == o.Owner &&
@@ -202,6 +210,10 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return ok
 	case plan.ColumnExpr:
 		o, ok := other.(plan.ColumnExpr)
+		if owner != nil && ok {
+			e = owner.column(e, owner.left)
+			o = owner.column(o, owner.right)
+		}
 		return ok && e.Origin == o.Origin && e.Scope == o.Scope && comparison.SameFrame(e.Frame, o.Frame) && e.Slot == o.Slot
 	case plan.CachedOrderExpr:
 		o, ok := other.(plan.CachedOrderExpr)

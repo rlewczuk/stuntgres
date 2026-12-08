@@ -80,7 +80,11 @@ func TestCitextComparisonProviderOwnerImport(t *testing.T) {
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{base.Address(): {ClassID: ids.TypeClassID, ObjectID: 990001}}
 	for i := range extension.CitextComparisonNames {
 		p := e.Catalog.State.MustProcedure(ext.Members[3+i])
-		mapped := extension.RemapDescriptor(p, mapping).(*catalog.Procedure)
+		mappedDesc, err := extension.RemapDescriptor(t.Context(), p, mapping)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mapped := mappedDesc.(*catalog.Procedure)
 		if mapped.Signature != "990001,990001" || p.Signature != extension.CitextComparisonSignature(base.SQLType.ID()) {
 			t.Fatal(mapped, p)
 		}

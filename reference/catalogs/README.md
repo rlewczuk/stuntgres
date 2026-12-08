@@ -84,6 +84,7 @@ The rules below apply to every catalog package.
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
+- Node-tree payload templates: `RUN='^TestReferenceNodeTreeExactRepresentation'`
 - Relations and attributes: `RUN='^TestReference(PgClass|PGAttribute|Attrdef)'`
 - Types: `RUN='^TestReferencePG(Type|Enum|Range)'`
 - Routines: `RUN='^TestReferencePGProc'`

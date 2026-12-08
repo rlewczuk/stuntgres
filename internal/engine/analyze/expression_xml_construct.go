@@ -129,6 +129,11 @@ func (b *Binder) bindXMLConstruct(raw parser.XMLConstructExpr) (expr.Expr, error
 	if len(b.Params.AnyParameters) > unresolved {
 		return xmlUnresolvedConstruct{Info: info, children: children}, nil
 	}
+	var err error
+	info.ReleaseTree, err = b.releaseXMLConstruct(raw, name, names, children, info.Usage)
+	if err != nil {
+		return nil, err
+	}
 	return functions.NewXMLConstruct(b.Context(), info, raw, name, names, children)
 }
 

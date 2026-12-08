@@ -139,7 +139,7 @@ func TestPgrowlocksProviderIdentity(t *testing.T) {
 		state.RemoveDescriptor(old)
 	}
 	for old, destination := range mapping {
-		d := extension.RemapDescriptor(view.Get(old), mapping)
+		d := enginetest.Must(extension.RemapDescriptor(t.Context(), view.Get(old), mapping))
 		state.SetDescriptor(destination, d)
 		state.BindName(catalog.DescriptorNameKey(d), destination)
 	}
@@ -152,7 +152,7 @@ func TestPgrowlocksProviderIdentity(t *testing.T) {
 		}
 		return ref
 	}
-	mapper := stored.ViewQueryRemapper{Catalog: destination, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+	mapper := stored.ViewQueryRemapper{Catalog: destination, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "locks", Usage: n.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{n}}
 	remapped, err := mapper.Query(query)
 	if err != nil {

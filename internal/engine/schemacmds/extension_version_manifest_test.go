@@ -158,7 +158,7 @@ func TestExtensionVersionManifest(t *testing.T) {
 				state.RemoveDescriptor(address)
 			}
 			for address, destination := range mapping {
-				d := extension.RemapDescriptor(before.Get(address), mapping)
+				d := enginetest.Must(extension.RemapDescriptor(t.Context(), before.Get(address), mapping))
 				state.SetDescriptor(destination, d)
 				state.BindName(catalog.DescriptorNameKey(d), destination)
 			}

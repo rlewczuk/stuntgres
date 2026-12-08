@@ -25,6 +25,16 @@ func bindViewOutput(query *plan.Query, view *parser.CreateView) error {
 		}
 		columns[i].Nullable, columns[i].NullabilityKnown = true, true
 	}
+	if len(view.Columns) != 0 && query.ReleaseTree != nil {
+		names := make([]string, len(view.Columns))
+		for i, name := range view.Columns {
+			names[i] = name.Text
+		}
+		var err error
+		if query.ReleaseTree, err = sqltype.RenameNodeTreeTargets(query.ReleaseTree, names); err != nil {
+			return err
+		}
+	}
 	if !view.Replace {
 		return CheckViewOutputTypes(columns)
 	}

@@ -54,8 +54,12 @@ func AttachPartitionAndUnlock(
 	pending := &tablecmds.PendingPartitionDefinition{Definition: partition.Definition{Parent: parent, Bound: bound, Raw: raw.Bound}, Stage: stage, Auth: auth}
 	e.Mu.Unlock()
 	defer func() { e.DiscardCatalogStage(pending.Stage) }()
-	if !bound.DefaultBound {
-		ctx := scope.ActivateRuntime(op.Context())
+	ctx := scope.ActivateRuntime(op.Context())
+	if bound.DefaultBound {
+		if err = partition.EvaluateBounds(ctx, &pending.Definition, nil, nil); err != nil {
+			return core.Result{}, err
+		}
+	} else {
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output}}
 		if err = partition.EvaluateBounds(ctx, &pending.Definition, tablecmds.PartitionBoundBinder{Scope: scope, Pending: pending}, &evaluation); err != nil {
 			return core.Result{}, err

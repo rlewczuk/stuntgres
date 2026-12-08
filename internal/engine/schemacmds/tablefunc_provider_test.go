@@ -312,7 +312,7 @@ func TestTablefuncCrosstabControlIdentity(t *testing.T) {
 	for _, slot := range []int{12, 13, 14} {
 		p := view.MustProcedure(ext.Members[slot])
 		target := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 900000 + ids.OID(slot)}
-		mapped := extension.RemapDescriptor(p, map[ids.ObjectAddress]ids.ObjectAddress{{ClassID: ids.TypeClassID, ObjectID: p.Result}: target}).(*catalog.Procedure)
+		mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), p, map[ids.ObjectAddress]ids.ObjectAddress{{ClassID: ids.TypeClassID, ObjectID: p.Result}: target})).(*catalog.Procedure)
 		if mapped.Result != target.ObjectID || p.Result == mapped.Result || mapped.Signature != p.Signature {
 			t.Fatal("named result remap", p, mapped)
 		}

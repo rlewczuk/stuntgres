@@ -31,6 +31,7 @@ func bindInsertConflictUpdate(b *Binding, binder *Binder, s *parser.Insert) erro
 	binder.Query.Hidden = append(binder.Query.Hidden, target.Qualifiers[0])
 	excluded := rebaseQueryNamespace(target, len(b.Relation.Columns))
 	excluded.Qualifiers[0] = QueryQualifier{Name: "excluded", Columns: excluded.Columns, LateralForbidden: true}
+	binder.releaseMutationNamespace(&excluded, true)
 	namespace := QueryNamespace{
 		Columns:    append(target.Columns, excluded.Columns...),
 		Qualifiers: append(target.Qualifiers, excluded.Qualifiers...),

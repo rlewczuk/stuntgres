@@ -221,7 +221,11 @@ func TestHstoreJSONBStoredRemapOwnership(t *testing.T) {
 		if err := extension.StockHstore.ValidateProcedure(sv, old); err != nil {
 			return nil, err
 		}
-		mapped := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			return nil, err
+		}
+		mapped := remapped.(*catalog.Procedure)
 		return principals(mapped)
 	}
 	remap := func(view catalog.Read, typ func(*sqltype.Descriptor) *sqltype.Descriptor) (plan.Node, error) {

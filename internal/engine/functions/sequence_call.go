@@ -161,12 +161,16 @@ func BindSequenceCall(b Binder, r parser.CallExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
+	info.ReleaseTree, err = releaseCall(info, 0, 0, args...)
+	if err != nil {
+		return nil, err
+	}
 	for _, arg := range args {
 		if value, ok := b.ConstantValue(arg); ok && value.IsNull() {
 			// PostgreSQL simplifies these four strict builtins with a known NULL
 			// input even when another input is volatile. Keep analysis captures
 			// and parameter types, but never evaluate the eliminated argument tree.
-			return b.Literal(sqltype.Null(b.Type(sqltype.Int8)), r.SourcePosition()), nil
+			return b.Literal(sqltype.Null(b.Type(sqltype.Int8)), r.SourcePosition(), info.ReleaseTree), nil
 		}
 	}
 	return SequenceCall{Info: info, Name: name, Args: args, Ref: ref, Temporary: temporary}, nil

@@ -173,10 +173,10 @@ func TestSynonymMembershipIdentity(t *testing.T) {
 		first.Address():  {ClassID: ids.ExtensionClassID, ObjectID: 971001},
 		second.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 971002},
 	}
-	remap := extension.DescriptorRemapper(mapping)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
 	state := catalog.CloneState(view.State())
 	for a, d := range view.Descriptors() {
-		next := remap(d)
+		next := enginetest.Must(remap(d))
 		if next != d {
 			state.UnbindName(catalog.DescriptorNameKey(d))
 			state.RemoveDescriptor(a)

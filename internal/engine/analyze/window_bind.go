@@ -265,6 +265,13 @@ func (b *Binder) bindWindowCall(
 			return nil, err
 		}
 	}
+	if b.capturesReleaseQuery() {
+		var err error
+		info.ReleaseTree, err = b.releaseWindow(raw, call, info.Usage, !windowFunction)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if filter != nil {
 		info.Property = expr.MergeProperties(info.Property, filter.Properties())
 	}

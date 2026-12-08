@@ -50,7 +50,7 @@ func refreshIndexRecipe(evaluation *exec.Context, parent *catalog.Relation, depe
 	}
 	var refresh func(expr.Expr) (expr.Expr, bool, error)
 	refresh = func(node expr.Expr) (expr.Expr, bool, error) {
-		return stored.MapExpression(view, node, stored.ScalarRetag{}, nil, func(node expr.Expr) (expr.Expr, bool, error) {
+		return stored.MapExpression(view, node, stored.ScalarRetag{Context: evaluation.Context}, nil, func(node expr.Expr) (expr.Expr, bool, error) {
 			call, ok := node.(plan.SQLRoutineExpr)
 			if !ok {
 				return node, false, nil

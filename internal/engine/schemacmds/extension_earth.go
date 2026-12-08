@@ -28,6 +28,10 @@ func (h *extensionHost) EarthChecks(d *catalog.Type) error {
 	if !ok {
 		return fmt.Errorf("stuntgres: missing earth CHECK cube")
 	}
+	value, roots, err := extension.CaptureEarthCheckTrees(h.Context(), view, d)
+	if err != nil {
+		return err
+	}
 	property := expr.Properties{DomainDependent: true}
 	binder := core.NewExpressionBinder(h.Context(), h.E, sqltype.InputEnvironment{}, h.Op, nil)
 	auth := h.Auth
@@ -46,7 +50,8 @@ func (h *extensionHost) EarthChecks(d *catalog.Type) error {
 		}
 		info := binder.Info(boolean.Usage(), parser.Position{}, property)
 		info.RoutineReference = helper
-		node := plan.EarthCheckExpr{Info: info, Kind: recipe.kind, Value: plan.DomainValueExpr{Info: expr.Info{Usage: base, Property: property}}}
+		info.ReleaseTree = roots[recipe.ordinal]
+		node := plan.EarthCheckExpr{Info: info, Kind: recipe.kind, Value: plan.DomainValueExpr{Info: expr.Info{Usage: base, Property: property, ReleaseTree: value}}}
 		if recipe.kind == sqltype.EarthOnSurface {
 			origin, err := base.Type.Input(h.Context(), "(0)", -1)
 			if err != nil {

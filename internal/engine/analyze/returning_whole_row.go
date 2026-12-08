@@ -50,9 +50,10 @@ func (b *Binder) returningWholeRow(
 			column.Frame = frame
 			members[i] = column
 		} else {
-			members[i] = b.outerReturningColumnAt(scope, i, pos, !old)
+			members[i] = b.returningColumnInScope(scope, i, pos, !old, false)
 		}
 	}
 	info := b.Info(sqltype.Usage{Type: descriptor.SQLType, Typmod: -1}, pos, expr.Properties{RowDependent: true})
+	b.releaseReturningVar(&info, frame, 0, releaseReturningSide(side == plan.MergeNewSide, side != plan.MergeDefaultSide), true)
 	return plan.ReturningWholeRowExpr{Info: info, Members: members, Scope: 1, Frame: frame, Old: old, Merge: aliases.mode == returningMerge, Side: side}, true, nil
 }

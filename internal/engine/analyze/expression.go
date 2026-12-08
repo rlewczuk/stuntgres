@@ -242,7 +242,10 @@ func (b *Binder) column(raw parser.ColumnExpr) (node expr.Expr, err error) {
 		}
 	}()
 	if b.Clause.DomainValueUsage != nil && len(raw.Name.Parts) == 1 && raw.Name.Parts[0].Text == "value" {
-		return plan.DomainValueExpr{Info: b.Info(*b.Clause.DomainValueUsage, raw.Pos, expr.Properties{DomainDependent: true})}, nil
+		info := b.Info(*b.Clause.DomainValueUsage, raw.Pos, expr.Properties{DomainDependent: true})
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeCoerceToDomainValue,
+			sqltype.NodeTreeType(info.Usage.Type), sqltype.NodeTreeInt(int64(info.Usage.Typmod)), sqltype.NodeTreeUint(uint64(info.Usage.Collation.ID)), sqltype.NodeTreeLocation())
+		return plan.DomainValueExpr{Info: info}, err
 	}
 	if b.Target.GeneratedOwner != nil {
 		name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
@@ -253,7 +256,9 @@ func (b *Binder) column(raw parser.ColumnExpr) (node expr.Expr, err error) {
 		if qualified {
 			if name == "tableoid" {
 				ref := b.Query.Sources[0].Ref
-				return plan.SystemAttributeExpr{SubID: -6, Info: b.Info(b.Type(sqltype.Oid).Usage(), raw.Pos, expr.Properties{RowDependent: true}), Owner: ref}, nil
+				info := b.Info(b.Type(sqltype.Oid).Usage(), raw.Pos, expr.Properties{RowDependent: true})
+				b.releaseReturningVar(&info, b.Query.FrameID(), -6, 0, true)
+				return plan.SystemAttributeExpr{SubID: -6, Info: info, Owner: ref}, nil
 			}
 			if catalog.IsSystemColumn(name) {
 				return nil, expr.ErrorAt("42P10", fmt.Sprintf(`cannot use system column "%s" in column generation expression`, name), raw.Pos)
@@ -315,7 +320,9 @@ func (b *Binder) useColumnOf(relation *catalog.Relation, i int) ids.ObjectRef {
 	return ref
 }
 func (b *Binder) columnAt(i int, pos parser.Position) expr.Expr {
-	return b.columnAtOf(b.Target.Relation, i, pos)
+	column := b.columnAtOf(b.Target.Relation, i, pos).(plan.ColumnExpr)
+	b.releaseReturningVar(&column.Info, b.Query.FrameID(), int(b.Target.Relation.Attributes[i]), 0, true)
+	return column
 }
 
 func (b *Binder) columnAtOf(relation *catalog.Relation, i int, pos parser.Position) expr.Expr {

@@ -405,7 +405,7 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 		mapping[address] = move(address, 100000)
 		mapping[move(address, 100000)] = move(address, 200000)
 	}
-	next := extension.RemapDescriptor(language, mapping).(*catalog.Language)
+	next := enginetest.Must(extension.RemapDescriptor(t.Context(), language, mapping)).(*catalog.Language)
 	if next.Address() != mapping[language.Address()] || next.Call != mapping[language.Call] || next.Inline != mapping[language.Inline] || next.Validator != mapping[language.Validator] || language.Address() == next.Address() {
 		t.Fatal("language references remapped twice or source mutated")
 	}
@@ -419,7 +419,7 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 	mapping[sourceBase] = move(sourceBase, 100000)
 	mapping[move(sourceBase, 100000)] = move(sourceBase, 200000)
 	procedure.DeclarationDependencies = []ids.ObjectAddress{sourceMember}
-	mapped := extension.RemapDescriptor(&procedure, mapping).(*catalog.Procedure)
+	mapped := enginetest.Must(extension.RemapDescriptor(t.Context(), &procedure, mapping)).(*catalog.Procedure)
 	if mapped.Language != mapping[language.Address()] || procedure.Language != language.Address() {
 		t.Fatal("procedure language remapped twice/source changed")
 	}
@@ -428,7 +428,7 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 	if len(mapped.DeclarationDependencies) != 1 || mapped.DeclarationDependencies[0] != expectedMember || procedure.DeclarationDependencies[0] != sourceMember {
 		t.Fatal("declaration replay source remapped twice/lost stable attribute/source changed")
 	}
-	unchanged := extension.RemapDescriptor(&procedure, nil).(*catalog.Procedure)
+	unchanged := enginetest.Must(extension.RemapDescriptor(t.Context(), &procedure, nil)).(*catalog.Procedure)
 	if &unchanged.DeclarationDependencies[0] != &procedure.DeclarationDependencies[0] {
 		t.Fatal("unchanged immutable replay metadata copied")
 	}

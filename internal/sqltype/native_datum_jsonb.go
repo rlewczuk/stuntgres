@@ -12,6 +12,12 @@ type nativeJSONFrame struct {
 // Container frames replace recursion: deeply nested immutable JSONB consumes a
 // bounded explicit frame per actual nesting level, with cancellation each step.
 func (w *nativeDatumWriter) jsonbDatum(v Value) error {
+	return w.jsonbDatumMode(v, false)
+}
+
+// released selects constructor JEntry offset checkpoints without changing the
+// established native statistics dictionary encoding.
+func (w *nativeDatumWriter) jsonbDatumMode(v Value, released bool) error {
 	if v.jsonb == nil {
 		return fmt.Errorf("invalid native JSONB")
 	}
@@ -58,7 +64,13 @@ func (w *nativeDatumWriter) jsonbDatum(v Value) error {
 				if end-start > 0x0fffffff {
 					return fmt.Errorf("native JSONB too large")
 				}
-				w.patch32(entry, 0x50000000|uint32(end-start))
+				kind, length := uint32(0x50000000), uint32(end-start)
+				parent := &stack[len(stack)-1]
+				if released && (parent.index-1)%32 == 0 {
+					kind |= 0x80000000
+					length = uint32(end - (parent.entries + 4*parent.count))
+				}
+				w.patch32(entry, kind|length)
 			}
 			continue
 		}
@@ -79,7 +91,11 @@ func (w *nativeDatumWriter) jsonbDatum(v Value) error {
 					if w.at-start > 0x0fffffff {
 						return fmt.Errorf("native JSONB key too large")
 					}
-					w.patch32(entry, uint32(w.at-start))
+					length := uint32(w.at - start)
+					if released && i%32 == 0 {
+						length = 0x80000000 | uint32(w.at-(f.entries+4*f.count))
+					}
+					w.patch32(entry, length)
 					continue
 				}
 				n = &n.fields[i-fields].value
@@ -123,7 +139,12 @@ func (w *nativeDatumWriter) jsonbDatum(v Value) error {
 		if w.at-start > 0x0fffffff {
 			return fmt.Errorf("native JSONB value too large")
 		}
-		w.patch32(entry, kind|uint32(w.at-start))
+		length := uint32(w.at - start)
+		if released && i%32 == 0 {
+			kind |= 0x80000000
+			length = uint32(w.at - (f.entries + 4*f.count))
+		}
+		w.patch32(entry, kind|length)
 	}
 	return w.ctx.Err()
 }

@@ -39,10 +39,14 @@ func TestPGPoliciesMetadata(t *testing.T) {
 		if i == 4 {
 			dimensions = 1
 		}
+		factCollation := collation
+		if i == 6 || i == 7 {
+			factCollation = 950
+		}
 		// View attributes report attndims=0 independently of the descriptor's
 		// declared array dimension and the genuine NAME[] datum shape.
 		fact := in.Source.ColumnMeta.CatalogAttributes[i]
-		if column.Name != names[i] || column.Usage.Type.ID() != types[i] || column.DeclaredDimensions != dimensions || column.Usage.Collation.ID != collation || column.OriginTable != 12018 || column.OriginAttribute != int16(i+1) || !column.NullabilityKnown || !column.Nullable || fact.NotNull || fact.Collation != collation || fact.Dimensions != 0 {
+		if column.Name != names[i] || column.Usage.Type.ID() != types[i] || column.DeclaredDimensions != dimensions || column.Usage.Collation.ID != collation || column.OriginTable != 12018 || column.OriginAttribute != int16(i+1) || !column.NullabilityKnown || !column.Nullable || fact.NotNull || fact.Collation != factCollation || fact.Dimensions != 0 {
 			t.Fatal("policies descriptor", i, column, fact)
 		}
 	}

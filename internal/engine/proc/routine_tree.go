@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -16,6 +17,9 @@ type routineDeclarationBody struct {
 	statements []parser.Statement
 	recipe     DeclarationRecipe
 	callParts  []int // Immutable parsed-expression preorder, not lexical part order.
+	canonical  *routineDeclarationBody
+	// capture builds the payload on first use. It is pure and runs at most once.
+	capture func() (*sqltype.NodeTreePayload, error)
 }
 
 func NewRoutineDeclarationBody(recipe DeclarationRecipe) (sqltype.StructuralTree, error) {
@@ -54,6 +58,87 @@ func (p declarationParts) CallPart(ordinal int) (int, DeclarationPart) {
 func RoutineDeclarationRecipe(tree sqltype.StructuralTree) (declarationParts, bool) {
 	body, ok := tree.(*routineDeclarationBody)
 	return declarationParts{body: body}, ok && body != nil
+}
+
+// CaptureRoutineDeclaration attaches a checked payload to a genuine private
+// canonical declaration. Parsed syntax is immutable and shared.
+func CaptureRoutineDeclaration(ctx context.Context, canonical sqltype.StructuralTree, payload *sqltype.NodeTreePayload) (sqltype.StructuralTree, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if payload == nil {
+		return nil, fmt.Errorf("stuntgres: invalid canonical declaration capture")
+	}
+	return DeferRoutineDeclaration(canonical, func() (*sqltype.NodeTreePayload, error) { return payload, nil })
+}
+
+// DeferRoutineDeclaration is CaptureRoutineDeclaration for a payload that is
+// built when it is first read. build reads only immutable producer facts.
+func DeferRoutineDeclaration(canonical sqltype.StructuralTree, build func() (*sqltype.NodeTreePayload, error)) (sqltype.StructuralTree, error) {
+	body, ok := canonical.(*routineDeclarationBody)
+	if !ok || body == nil || body.canonical != nil || build == nil {
+		return nil, fmt.Errorf("stuntgres: invalid canonical declaration capture")
+	}
+	return &routineDeclarationBody{statements: body.statements, recipe: body.recipe, callParts: body.callParts, canonical: body, capture: sync.OnceValues(build)}, nil
+}
+
+// IsRoutineDeclarationCapture checks private canonical association, not equal
+// SQL text or an arbitrary carrier's claimed shape.
+func IsRoutineDeclarationCapture(tree, canonical sqltype.StructuralTree) bool {
+	body, ok := tree.(*routineDeclarationBody)
+	source, valid := canonical.(*routineDeclarationBody)
+	return ok && valid && body != nil && source != nil && body.canonical == source && body.capture != nil
+}
+
+// SameRoutineDeclarationBody compares declaration identity. Two captures of one
+// private canonical declaration are the same declaration in every installation;
+// their retained payloads belong to their own catalog owners.
+func SameRoutineDeclarationBody(current, captured sqltype.StructuralTree) bool {
+	if current == captured {
+		return true
+	}
+	body, ok := current.(*routineDeclarationBody)
+	return ok && body != nil && body.canonical != nil && IsRoutineDeclarationCapture(current, body.canonical) && IsRoutineDeclarationCapture(captured, body.canonical)
+}
+
+func (b *routineDeclarationBody) PostgresNodeTree() *sqltype.NodeTreePayload {
+	payload, _ := b.payload()
+	return payload
+}
+
+func (b *routineDeclarationBody) payload() (*sqltype.NodeTreePayload, error) {
+	if b == nil || b.capture == nil {
+		return nil, nil
+	}
+	return b.capture()
+}
+
+// RemapRoutineDeclaration is an operation-owned typed ownership transfer. The
+// mapper is borrowed during construction only, never retained or measured.
+func RemapRoutineDeclaration(ctx context.Context, tree sqltype.StructuralTree, mapper sqltype.NodeTreeRemapper) (sqltype.StructuralTree, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	body, ok := tree.(*routineDeclarationBody)
+	if !ok || body == nil {
+		return nil, fmt.Errorf("stuntgres: foreign declaration remap")
+	}
+	payload, err := body.payload()
+	if err != nil || payload == nil {
+		// A canonical syntax prototype is not a published exact owner.
+		return tree, err
+	}
+	next, err := mapper.Remap(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if next == payload {
+		return tree, nil
+	}
+	return DeferRoutineDeclaration(body.canonical, func() (*sqltype.NodeTreePayload, error) { return next, nil })
 }
 
 // EarthDeclarationCubeSchema reads placement from the private parsed owner.

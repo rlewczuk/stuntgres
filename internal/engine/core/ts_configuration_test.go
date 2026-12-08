@@ -38,7 +38,11 @@ func TestTSConfigurationRemap(t *testing.T) {
 	d.ObjectAddress.ObjectID = 91001
 	d.ObjectNamespace.ObjectID = 91002
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{d.Address(): {ClassID: ids.TSConfigurationClassID, ObjectID: 92001}, d.Namespace(): {ClassID: ids.NamespaceClassID, ObjectID: 92002}, {ClassID: ids.TSDictionaryClassID, ObjectID: 3765}: {ClassID: ids.TSDictionaryClassID, ObjectID: 92003}}
-	mapped := extension.RemapDescriptor(&d, mapping).(*catalog.TSConfiguration)
+	mappedDesc, err := extension.RemapDescriptor(t.Context(), &d, mapping)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapped := mappedDesc.(*catalog.TSConfiguration)
 	if mapped.Address() != mapping[d.Address()] || mapped.Namespace() != mapping[d.Namespace()] || mapped.Parser != d.Parser || mapped.Mapping(1)[0].ObjectID != 92003 || d.Mapping(1)[0].ObjectID != 3765 || &mapped.Mappings[0].Dictionaries[0] == &d.Mappings[0].Dictionaries[0] {
 		t.Fatal("configuration remap lost identity/backing ownership", mapped, d)
 	}

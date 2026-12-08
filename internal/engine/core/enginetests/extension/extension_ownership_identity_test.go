@@ -222,8 +222,8 @@ func ownershipCanonicalSharedRemap(t *testing.T) {
 	for i, a := range ext.Members {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(930100 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mapped := remap(ext).(*catalog.Extension)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mapped := enginetest.Must(remap(ext)).(*catalog.Extension)
 	next := mapped.Installation
 	if next == recipe || !next.Valid() || next.Cohort != mapping[ext.Address()] || next.Implementation != recipe.Implementation || next.Version != recipe.Version {
 		t.Fatal("logical cohort remap lost sealed release")
@@ -235,7 +235,7 @@ func ownershipCanonicalSharedRemap(t *testing.T) {
 	}
 	output := false
 	for i, a := range recipe.Members {
-		d := remap(view.Get(a))
+		d := enginetest.Must(remap(view.Get(a)))
 		origin := catalog.DescriptorOrigin(d)
 		if origin == nil || origin.Installation != next || origin.Declaration != i || !origin.Valid(mapping[a]) || next.Members[i] != mapping[a] || next.Declarations[i].Address() != mapping[a] || catalog.DescriptorOrigin(next.Declarations[i]) != nil {
 			t.Fatal("one graph acquired per-object or incoherent canonical recipes", i)
@@ -253,7 +253,7 @@ func ownershipCanonicalSharedRemap(t *testing.T) {
 	if !output {
 		t.Fatal("missing genuine output declaration")
 	}
-	if extension.DescriptorRemapper(nil)(ext) != ext {
+	if enginetest.Must(extension.DescriptorRemapper(t.Context(), nil)(ext)) != ext {
 		t.Fatal("identity remap copied immutable backing")
 	}
 	forged := *recipe
@@ -264,7 +264,7 @@ func ownershipCanonicalSharedRemap(t *testing.T) {
 	origin := *base.Origin
 	origin.Installation = &forged
 	invalid.Origin = &origin
-	mappedInvalid := remap(&invalid)
+	mappedInvalid := enginetest.Must(remap(&invalid))
 	if catalog.DescriptorOrigin(mappedInvalid).Valid(mappedInvalid.Address()) {
 		t.Fatal("identity remap minted authority from an unsealed source")
 	}
@@ -442,8 +442,8 @@ func ownershipRoutineCarrierMembership(t *testing.T) {
 		t.Fatal("equivalent carrier lost the same release authority")
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 900000}}
-	first := extension.DescriptorRemapper(mapping)(current).(*catalog.Procedure)
-	second := extension.DescriptorRemapper(mapping)(current).(*catalog.Procedure)
+	first := enginetest.Must(extension.DescriptorRemapper(t.Context(), mapping)(current)).(*catalog.Procedure)
+	second := enginetest.Must(extension.DescriptorRemapper(t.Context(), mapping)(current)).(*catalog.Procedure)
 	if first.Origin.Installation == second.Origin.Installation || !routine.SameRoutineDeclaration(first, second) {
 		t.Fatal("independent genuine remaps lost logical release identity")
 	}
@@ -522,7 +522,7 @@ func ownershipConfigurationIdentity(t *testing.T) {
 	dictionary := before.NameAddress(ids.NameKey{ClassID: ids.TSDictionaryClassID, Namespace: ext.TargetNamespace, Name: "eo_config_dict"})
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 940001}, a: {ClassID: ids.TSConfigurationClassID, ObjectID: 940002}, moved.Namespace(): {ClassID: ids.NamespaceClassID, ObjectID: 940003}}
 	mapping[dictionary] = ids.ObjectAddress{ClassID: ids.TSDictionaryClassID, ObjectID: 940004}
-	remapped := extension.RemapDescriptor(moved, mapping).(*catalog.TSConfiguration)
+	remapped := enginetest.Must(extension.RemapDescriptor(t.Context(), moved, mapping)).(*catalog.TSConfiguration)
 	if remapped.Address() != mapping[a] || remapped.Extension != mapping[ext.Address()] || remapped.Namespace() != mapping[moved.Namespace()] || remapped.Owner != moved.Owner || remapped.Parser != moved.Parser || len(remapped.Mappings) != len(moved.Mappings) {
 		t.Fatal("configuration remap lost logical membership or mapping identity")
 	}
@@ -760,10 +760,10 @@ func ownershipParserRemap(t *testing.T) {
 	for i, oid := range []ids.OID{d.Start, d.Token, d.End, d.LexType} {
 		mapping[ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(950010 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mapped := remap(d).(*catalog.TSParser)
-	mappedConfiguration := remap(configuration).(*catalog.TSConfiguration)
-	mappedParent := remap(view.MustExtension(ext.Address())).(*catalog.Extension)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mapped := enginetest.Must(remap(d)).(*catalog.TSParser)
+	mappedConfiguration := enginetest.Must(remap(configuration)).(*catalog.TSConfiguration)
+	mappedParent := enginetest.Must(remap(view.MustExtension(ext.Address()))).(*catalog.Extension)
 	if mapped.Address() != mapping[d.Address()] || mapped.Namespace() != mapping[d.Namespace()] || mapped.Extension != mappedParent.Address() || !slices.Contains(mappedParent.Members, mapped.Address()) || mappedConfiguration.Parser != mapped.Address() || mapped.Headline != 0 {
 		t.Fatal("shared parser/member/configuration remap diverged")
 	}
@@ -775,10 +775,10 @@ func ownershipParserRemap(t *testing.T) {
 	withHeadline := *d
 	withHeadline.Headline = 3720
 	mapping[ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3720}] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 950014}
-	if got := extension.RemapDescriptor(&withHeadline, mapping).(*catalog.TSParser); got.Headline != 950014 {
+	if got := enginetest.Must(extension.RemapDescriptor(t.Context(), &withHeadline, mapping)).(*catalog.TSParser); got.Headline != 950014 {
 		t.Fatal("nonzero optional callback not remapped")
 	}
-	fixed := extension.RemapDescriptor(d, map[ids.ObjectAddress]ids.ObjectAddress{d.Address(): mapping[d.Address()]}).(*catalog.TSParser)
+	fixed := enginetest.Must(extension.RemapDescriptor(t.Context(), d, map[ids.ObjectAddress]ids.ObjectAddress{d.Address(): mapping[d.Address()]})).(*catalog.TSParser)
 	if fixed.Start != d.Start || fixed.Token != d.Token || fixed.End != d.End || fixed.LexType != d.LexType || fixed.Headline != 0 || original.Extension != (ids.ObjectAddress{}) || configuration.Parser != original.Address() {
 		t.Fatal("remap mutated source or fixed callbacks")
 	}
@@ -863,10 +863,10 @@ func ownershipSnowballIdentity(t *testing.T) {
 	for i, a := range append(slices.Clone(addresses), first.Address(), second.Address()) {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(970000 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
 	state := catalog.CloneState(view.State())
 	for a, d := range view.Descriptors() {
-		next := remap(d)
+		next := enginetest.Must(remap(d))
 		if next != d {
 			state.UnbindName(catalog.DescriptorNameKey(d))
 			state.RemoveDescriptor(a)
@@ -1135,15 +1135,15 @@ func ownershipPageinspectCanonicalRemap(t *testing.T) {
 	for i, a := range recipe.Members {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(940100 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mapped := remap(ext).(*catalog.Extension)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mapped := enginetest.Must(remap(ext)).(*catalog.Extension)
 	next := mapped.Installation
 	if next == recipe || !next.Valid() || next.Cohort != mapping[ext.Address()] || next.Implementation != recipe.Implementation || next.Version != "1.13" || len(next.Declarations) != 24 {
 		t.Fatal("pageinspect remap lost sealed release")
 	}
 	for i, a := range recipe.Members {
 		original := view.MustProcedure(a)
-		p := remap(original).(*catalog.Procedure)
+		p := enginetest.Must(remap(original)).(*catalog.Procedure)
 		canonical := next.Declarations[i].(*catalog.Procedure)
 		if p.Origin.Installation != next || p.Origin.Declaration != i || !p.Origin.Valid(mapping[a]) || next.Members[i] != mapping[a] || canonical.Address() != mapping[a] || canonical.Namespace() != mapping[ext.TargetNamespace] || canonical.Origin != nil {
 			t.Fatal("pageinspect remap split canonical release authority", i)
@@ -1320,8 +1320,8 @@ func ownershipConnectbyIdentity(t *testing.T) {
 			candidate := catalog.CloneState(view.State())
 			candidate.UnbindName(catalog.DescriptorNameKey(p))
 			candidate.RemoveDescriptor(p.Address())
-			remapDescriptor := extension.DescriptorRemapper(mapping)
-			mapped := remapDescriptor(p).(*catalog.Procedure)
+			remapDescriptor := extension.DescriptorRemapper(t.Context(), mapping)
+			mapped := enginetest.Must(remapDescriptor(p)).(*catalog.Procedure)
 			candidate.SetDescriptor(mapped.Address(), mapped)
 			candidate.BindName(catalog.DescriptorNameKey(mapped), mapped.Address())
 			candidate.SetEpoch(view.Epoch() + 1)
@@ -1358,8 +1358,8 @@ func ownershipConnectbyCanonicalRemap(t *testing.T) {
 	for i, a := range recipe.Members {
 		mapping[a] = ids.ObjectAddress{ClassID: a.ClassID, ObjectID: ids.OID(950100 + i)}
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	next := remap(ext).(*catalog.Extension).Installation
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	next := enginetest.Must(remap(ext)).(*catalog.Extension).Installation
 	if !next.Valid() || next == recipe || next.Cohort != mapping[ext.Address()] || next.Version != "1.0" {
 		t.Fatal("remapped sealed release lost")
 	}
@@ -1370,7 +1370,7 @@ func ownershipConnectbyCanonicalRemap(t *testing.T) {
 			t.Fatal("remap split the complete canonical release", i)
 		}
 		if procedure, ok := original.(*catalog.Procedure); ok {
-			p := remap(procedure).(*catalog.Procedure)
+			p := enginetest.Must(remap(procedure)).(*catalog.Procedure)
 			declaration := canonical.(*catalog.Procedure)
 			result := procedure.Result
 			if mapped, ok := mapping[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: result}]; ok {

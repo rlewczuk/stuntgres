@@ -183,7 +183,11 @@ func (b *Binder) bindSeries(raw parser.FunctionExpr, visible bool) (expr.Expr, e
 			if err != nil {
 				return nil, err
 			}
-			args[i] = plan.CoercionExpr{Info: b.Info(u, raw.Args[i].SourcePosition(), arg.Properties()), Child: arg, Plan: coercionPlan, Mode: sqltype.Implicit}
+			info, err := b.releaseCoercion(b.Info(u, raw.Args[i].SourcePosition(), arg.Properties()), arg, coercionPlan, sqltype.Implicit)
+			if err != nil {
+				return nil, err
+			}
+			args[i] = plan.CoercionExpr{Info: info, Child: arg, Plan: coercionPlan, Mode: sqltype.Implicit}
 		}
 		p := args[i].Properties()
 		properties.Volatility = max(properties.Volatility, p.Volatility)

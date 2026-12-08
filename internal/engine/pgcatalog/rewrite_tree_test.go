@@ -86,6 +86,11 @@ func TestPGRewriteBuiltinDeclarations(t *testing.T) {
 		}
 		relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: record.oid}, RelationKind: catalog.CatalogRelation, CatalogView: true, CatalogReturnRule: record.returnRule}
 		state.SetDescriptor(relation.Address(), relation)
+		if _, err := builtinRewriteFact(t.Context(), read, relation, typ); err == nil {
+			t.Fatal("declaration without a captured payload admitted")
+		}
+		attached := rewriteDeclarationFixture(t, record.declaration)
+		relation.CatalogRewriteDeclaration = attached
 		fact, err := builtinRewriteFact(t.Context(), read, relation, typ)
 		if err != nil {
 			t.Fatal(err)
@@ -94,7 +99,7 @@ func TestPGRewriteBuiltinDeclarations(t *testing.T) {
 			t.Fatal(fact)
 		}
 		action, _ := fact.Action.Tree()
-		if action != record.declaration {
+		if action != attached {
 			t.Fatal("copied/detached declaration")
 		}
 		qual, _ := fact.Qual.Type().Output(t.Context(), fact.Qual)
@@ -126,6 +131,14 @@ func TestPGRewriteBuiltinDeclarations(t *testing.T) {
 	}
 }
 
+func rewriteDeclarationFixture(t *testing.T, canonical *builtinRewriteDeclaration) *builtinRewriteDeclaration {
+	t.Helper()
+	attached := *canonical
+	attached.canonical = canonical
+	attached.action = func() (*sqltype.NodeTreePayload, error) { return sqltype.NewNodeTreeString("action") }
+	return &attached
+}
+
 type rewriteCancelRuntime struct {
 	Runtime
 	cancel context.CancelFunc
@@ -137,31 +150,41 @@ func (r rewriteCancelRuntime) VisitRewriteCatalog(ctx context.Context, _ catalog
 }
 func TestPGRewriteCaptureCancellation(t *testing.T) {
 	state := catalog.NewState(1)
-	read := catalog.NewRead(&catalog.Owner{}, state)
+	owner := &catalog.Owner{Domain: &ids.Domain{}}
+	read := catalog.NewRead(owner, state)
 	for _, typ := range sqltype.Builtins() {
 		state.SetDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())}, &catalog.Type{SQLType: typ})
 	}
-	var source catalog.Relation
+	source := &catalog.Relation{Index: map[string]int{}, ObjectRevision: 1}
 	for _, spec := range Specs {
 		if spec.OID == 2618 {
-			for _, column := range spec.Columns {
+			source.ObjectAddress = ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: spec.OID}
+			source.ObjectName, source.ObjectNamespace = spec.Name, ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: spec.Namespace}
+			source.RelationKind = catalog.CatalogRelation
+			for i, column := range spec.Columns {
 				typ, ok := read.LookupType(column.Type)
 				if !ok {
 					t.Fatal(column.Type)
 				}
-				source.Columns = append(source.Columns, catalog.Column{Name: column.Name, Usage: typ.Usage()})
+				source.Columns = append(source.Columns, catalog.Column{Name: column.Name, Usage: typ.Usage(), OriginTable: uint32(spec.OID)})
+				source.Attributes = append(source.Attributes, 0)
+				source.Index[column.Name] = i
 			}
+			InitializeAttributes(source)
+			state.SetDescriptor(source.Address(), source)
+			state.BindName(catalog.DescriptorNameKey(source), source.Address())
 		}
 	}
 	for _, record := range builtinViews {
 		if record.returnRule != 0 {
 			relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: record.oid}, RelationKind: catalog.CatalogRelation, CatalogView: true, CatalogReturnRule: record.returnRule}
+			relation.CatalogRewriteDeclaration = rewriteDeclarationFixture(t, record.declaration)
 			state.SetDescriptor(relation.Address(), relation)
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	rows, err := capturePGRewrite(Input{Context: ctx, Catalog: read, Source: &source, Runtime: rewriteCancelRuntime{cancel: cancel}})
+	rows, err := capturePGRewrite(Input{Context: ctx, CatalogOwner: owner, Catalog: read, Ref: owner.Domain.Ref(read.Epoch(), source.Address()), Source: source, Runtime: rewriteCancelRuntime{cancel: cancel}})
 	if !errors.Is(err, context.Canceled) || rows != nil {
 		t.Fatal("canceled capture returned a partial relation", rows, err)
 	}

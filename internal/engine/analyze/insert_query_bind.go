@@ -15,6 +15,10 @@ import (
 
 func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.Insert) error {
 	var query *plan.Query
+	var sourceExpressions []expr.Expr
+	if binder.capturesReleaseQuery() {
+		binder.releaseState() // Parent of a contextual INSERT producer.
+	}
 	var err error
 	if sel := s.Source.Select; sel != nil {
 		out.Insert.SubquerySource = true
@@ -45,6 +49,9 @@ func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.In
 		if width < len(out.Targets) {
 			return sqlstate.NewAt("42601", "INSERT has more target columns than expressions", s.Targets[width].Pos.Character)
 		}
+	}
+	if binder.capturesReleaseQuery() {
+		sourceExpressions = append([]expr.Expr(nil), project.Expressions...)
 	}
 	schemaDetached := false
 	for i, expr := range project.Expressions {
@@ -110,6 +117,14 @@ func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.In
 			project.QuerySchema[i].Usage = usage
 		}
 	}
+	if sourceExpressions != nil {
+		if err := binder.resolveReleaseSelect(query, nil); err != nil {
+			return err
+		}
+		if err := binder.captureInsertProducer(out, query, sourceExpressions, project.Expressions); err != nil {
+			return err
+		}
+	}
 	// Analysis and parameter inference above remain complete. Only unused pure
 	// USER identity projections lose runtime demand, before coercion preflight.
 	if len(out.Insert.IdentityDiscard) != 0 && (s.Source.Select != nil || len(s.Source.Values.Rows) == 1) {
@@ -162,16 +177,24 @@ func CommonValuesUsage(view catalog.Read, nodes [][]expr.Expr, raw [][]parser.Ex
 }
 
 func (b *Binder) BindValues(source *parser.ValuesQuery, identityDiscard bool) (*plan.Query, error) {
-	return b.bindValues(source, identityDiscard, false)
+	return b.bindValues(source, identityDiscard, false, false, nil, nil)
 }
 
 func (b *Binder) bindLateralValues(source *parser.ValuesQuery) (*plan.Query, error) {
 	restore := b.EnterQuery(false)
 	defer restore()
-	return b.bindValues(source, false, true)
+	return b.bindValues(source, false, true, false, nil, nil)
 }
 
-func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral bool) (*plan.Query, error) {
+func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral, nested bool, raw *parser.Select, definitions []*plan.CTEDefinition) (*plan.Query, error) {
+	if raw == nil && b.capturesReleaseQuery() {
+		previous := b.Query.Release
+		b.Query.Release = &queryReleaseState{}
+		if nested {
+			b.Query.Release.enclosing = previous
+		}
+		defer func() { b.Query.Release = previous }()
+	}
 	oldFrame := b.Query.Frame
 	if oldFrame == 0 {
 		b.Query.Frame = 1
@@ -284,6 +307,14 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 		names[i] = column.Name
 		namespace.Columns = append(namespace.Columns, QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1})
 	}
+	var releaseIndex int
+	if b.capturesReleaseQuery() {
+		var err error
+		releaseIndex, err = b.prepareReleaseValues(&namespace, nodes, projection)
+		if err != nil {
+			return nil, err
+		}
+	}
 	b.Query.Namespace = &namespace
 	order, err := b.BindOrder(source.Order, projection, names, "ORDER BY")
 	if err != nil {
@@ -310,6 +341,13 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 			}
 		}
 	}
+	var release *sqltype.NodeTreePayload
+	if releaseIndex != 0 {
+		release, err = b.captureValuesQuery(raw, names, projection, releaseIndex, order, bounds, definitions)
+		if err != nil {
+			return nil, err
+		}
+	}
 	root, err = b.FinishOrder(root, order, projection)
 	if err != nil {
 		return nil, err
@@ -324,7 +362,7 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 	// The output schema is owned separately: destination assignment modifies it,
 	// never the common-typed VALUES input or its sort descriptor.
 	results := append([]catalog.Column(nil), schema...)
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, FrozenValues: true, Frame: b.Query.FrameID()}}, nil
+	return &plan.Query{ReleaseTree: release, Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, FrozenValues: true, Frame: b.Query.FrameID()}}, nil
 }
 
 // VALUES exposes generated ASCII column names in one synthetic namespace.

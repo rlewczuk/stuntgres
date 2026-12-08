@@ -235,7 +235,10 @@ func TestInstalledProcedureRemapIdentity(t *testing.T) {
 			n.ObjectAddress = mapping[a]
 			identityPut(state, &n)
 		} else {
-			n := RemapDescriptor(d, mapping)
+			n, err := RemapDescriptor(t.Context(), d, mapping)
+			if err != nil {
+				t.Fatal(err)
+			}
 			identityPut(state, n)
 		}
 	}

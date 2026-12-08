@@ -35,6 +35,13 @@ statement and restores lexical query/parameter/snapshot state on every exit.
 Sequential assignment and captured row/cardinality semantics stay explicit in
 the walk, not hidden inside an alternative executor.
 
+Declaration bodies own released payloads, sealed at installation or built once
+from the immutable seed when first read. `CaptureRoutineDeclaration` and
+`DeferRoutineDeclaration` bind one to its private canonical declaration and
+`IsRoutineDeclarationCapture` authenticates that association, not equal text.
+`DeclarationAnalysis` assembles checked fields for the closed declaration
+inventory; it binds no SQL and grants no execution or dependency authority.
+
 ## Testing
 
 Pure declaration/frame/result/PL-walk units live here. Core tests cover live

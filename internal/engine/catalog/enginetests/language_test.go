@@ -179,7 +179,11 @@ func TestLanguageReplayRemap(t *testing.T) {
 			mapping[a] = b
 			mapping[b] = c
 		}
-		next := extension.RemapDescriptor(&source, mapping).(*catalog.Language)
+		nextDescriptor, err := extension.RemapDescriptor(t.Context(), &source, mapping)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := nextDescriptor.(*catalog.Language)
 		if next == &source || next.Address() != mapping[source.Address()] || next.Call != mapping[source.Call] {
 			t.Fatal("remap missing or repeated")
 		}

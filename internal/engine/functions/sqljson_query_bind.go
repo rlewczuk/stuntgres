@@ -76,7 +76,8 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 			return nil, diagnostic
 		}
 	}
-	document, err := sqlJSONQuerySource(b, raw.Document, sqltype.JSONB, raw.Input)
+	var releasedDocument *sqltype.NodeTreePayload
+	document, err := sqlJSONQuerySourceCapture(b, raw.Document, sqltype.JSONB, raw.Input, &releasedDocument)
 	if err != nil {
 		return nil, err
 	}
@@ -153,10 +154,26 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 	if err := b.CaptureTypeInput(result.Type); err != nil {
 		return nil, err
 	}
-	return newSQLJSONQuery(b.Info(result, raw.Pos, properties), raw, args, b.Type(sqltype.JSONB).Usage())
+	info := b.Info(result, raw.Pos, properties)
+	if raw.TableColumn != "" && b.CapturesRelease() {
+		releasedDocument, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeCaseTestExpr,
+			sqltype.NodeTreeType(b.Type(sqltype.JSONB)), sqltype.NodeTreeInt(-1), sqltype.NodeTreeUint(0))
+		if err != nil {
+			return nil, err
+		}
+	}
+	info.ReleaseTree, err = releaseJSONPath(b, raw, result, releasedDocument, args)
+	if err != nil {
+		return nil, err
+	}
+	return newSQLJSONQuery(info, raw, args, b.Type(sqltype.JSONB).Usage())
 }
 
 func sqlJSONQuerySource(b Binder, raw parser.Expr, id sqltype.ID, format *parser.JSONFormat) (expr.Expr, error) {
+	return sqlJSONQuerySourceCapture(b, raw, id, format, nil)
+}
+
+func sqlJSONQuerySourceCapture(b Binder, raw parser.Expr, id sqltype.ID, format *parser.JSONFormat, released **sqltype.NodeTreePayload) (expr.Expr, error) {
 	operand, err := b.AnalyzeArgument(raw, AnalysisRequest{Intent: ComparisonArgument})
 	if err != nil {
 		return nil, err
@@ -165,7 +182,11 @@ func sqlJSONQuerySource(b Binder, raw parser.Expr, id sqltype.ID, format *parser
 	if operand.Usage.Type == nil && format == nil {
 		literal, isLiteral := raw.(parser.LiteralExpr)
 		if id != sqltype.JSONB || !isLiteral || literal.Value.Kind != parser.StringValue {
-			return b.CoerceArgument(operand, CoercionRequest{Intent: FinalizeArgument, Target: target})
+			node, err := b.CoerceArgument(operand, CoercionRequest{Intent: FinalizeArgument, Target: target})
+			if err == nil && released != nil {
+				*released = releaseRoot(node)
+			}
+			return node, err
 		}
 		// An unformatted unknown document is text input at execution, not
 		// a JSON literal to parse during analysis or constant preflight.
@@ -173,11 +194,23 @@ func sqlJSONQuerySource(b Binder, raw parser.Expr, id sqltype.ID, format *parser
 		if err != nil {
 			return nil, err
 		}
+		if released != nil {
+			*released, err = CaptureFormattedJSONArgument(b, arg, target, format)
+			if err != nil {
+				return nil, err
+			}
+		}
 		return newSQLJSONDocument(b.Info(target, raw.SourcePosition(), arg.Properties()), arg)
 	}
 	arg := operand.Expression
 	if operand.Usage.Type == nil {
 		arg, err = b.CoerceArgument(operand, CoercionRequest{Intent: FinalizeArgument, Target: b.Type(sqltype.Text).Usage()})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if released != nil {
+		*released, err = CaptureFormattedJSONArgument(b, arg, target, format)
 		if err != nil {
 			return nil, err
 		}

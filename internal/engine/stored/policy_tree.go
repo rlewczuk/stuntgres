@@ -6,6 +6,7 @@ import (
 	"strings"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 
@@ -14,7 +15,19 @@ import (
 
 // PolicyCarrier retains the actual immutable condition and its complete frozen
 // presentation. It never consults a replacement policy with the same name/OID.
-type PolicyCarrier struct{ Policy *Policy }
+type PolicyCarrier struct {
+	Policy   *Policy
+	relation ids.ObjectAddress
+}
+
+func (t PolicyCarrier) ReplayRelation() ids.ObjectAddress { return t.relation }
+
+func (t PolicyCarrier) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if t.Policy == nil {
+		return nil
+	}
+	return plan.ExpressionNodeTree(t.Policy.expression)
+}
 
 func PolicyTree(
 	ctx context.Context,
@@ -64,7 +77,14 @@ func PolicyTree(
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	return sqltype.Tree(typ, PolicyCarrier{Policy: policy})
+	value, err := sqltype.Tree(typ, PolicyCarrier{Policy: policy, relation: relation.Address()})
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return sqltype.Value{}, err
+	}
+	return value, nil
 }
 
 func (t PolicyCarrier) StructuralOutput(ctx context.Context) (string, error) {

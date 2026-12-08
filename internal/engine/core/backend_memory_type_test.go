@@ -97,7 +97,7 @@ func TestBackendMemoryNominalControlOwnership(t *testing.T) {
 		textGeneration := *textOwner.SQLType
 		textOwner.SQLType = &textGeneration
 		state.SetDescriptor(textAddress, &textOwner)
-		changed, err := typedef.ReownDomainTypes(state, nil, importing, routine.RangeTypeRebinder(state, nil), nil)
+		changed, err := typedef.ReownDomainTypes(state, nil, importing, routine.RangeTypeRebinder(t.Context(), state, nil), nil)
 		if err != nil || !changed { t.Fatal("builtin nominal reownership", importing, changed, err) }
 		if err := stored.ReownScalarTypes(state, nil, nil); err != nil { t.Fatal(err) }
 		next := destination.Catalog.Read(state)

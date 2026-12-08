@@ -1,6 +1,7 @@
 package routine
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -686,7 +687,7 @@ func bindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 // genuine live support from next and rebuilds the immutable capture with the
 // destination identities of mapping and the subtype generations; no source
 // comparison plan is transplanted.
-func RangeTypeRebinder(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress) func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error) {
+func RangeTypeRebinder(ctx context.Context, next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress) func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error) {
 	return func(definition sqltype.RangeDefinition) (sqltype.RangeDefinition, error) {
 		view := catalog.NewRead(nil, next)
 		class, ok := view.IndexClass(ids.OID(definition.Class.OID()))

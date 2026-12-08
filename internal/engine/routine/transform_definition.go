@@ -1,6 +1,7 @@
 package routine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -141,7 +142,7 @@ func transformLanguageTarget(h ddl.AuthorityAccess, a ddl.Authority, name string
 
 // StageCreateTransform publishes no callback execution. All pair/consumer
 // revisions and converter plans belong to this one private schema candidate.
-func StageCreateTransform(h DDLHost, a ddl.Authority, s *parser.CreateTransform) error {
+func StageCreateTransform(ctx context.Context, h DDLHost, a ddl.Authority, s *parser.CreateTransform) error {
 	typ, name, err := transformType(h, a, s.Type)
 	if err != nil {
 		return err
@@ -215,15 +216,15 @@ func StageCreateTransform(h DDLHost, a ddl.Authority, s *parser.CreateTransform)
 		return err
 	}
 	if previous != nil {
-		if err = refreshTransformConsumers(h, source, pair); err != nil {
+		if err = refreshTransformConsumers(ctx, h, source, pair); err != nil {
 			return err
 		}
 	}
 	return h.RecordDependencyPath(a)
 }
 
-func refreshTransformConsumers(h DDLHost, source catalog.Read, pair *catalog.Transform) error {
-	descriptors, err := h.RefreshTransformConsumers(source, pair)
+func refreshTransformConsumers(ctx context.Context, h DDLHost, source catalog.Read, pair *catalog.Transform) error {
+	descriptors, err := h.RefreshTransformConsumers(ctx, source, pair)
 	if err != nil {
 		return err
 	}

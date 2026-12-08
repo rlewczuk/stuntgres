@@ -63,7 +63,7 @@ func preflightQuerySet(c *exec.Context, n *plan.SetProjectNode) (plan.Node, erro
 	}
 	rewrite := func(bound expr.Expr, beforeDepth int) (expr.Expr, error) {
 		query := func(root plan.Node) (plan.Node, error) { return root, nil }
-		next, _, err := stored.MapExpression(c.Catalog, bound, stored.ScalarRetag{SubstituteSources: true}, query, func(e expr.Expr) (expr.Expr, bool, error) {
+		next, _, err := stored.MapExpression(c.Catalog, bound, stored.ScalarRetag{Context: c.Context, SubstituteSources: true}, query, func(e expr.Expr) (expr.Expr, bool, error) {
 			for i, original := range template.Origins {
 				if analyze.SameQuerySetOccurrence(e, original) && plan.QuerySetDepth(e) < beforeDepth {
 					return column(original, i), true, nil

@@ -26,6 +26,14 @@ func (k namespaceInquiryKind) name() string {
 	return ""
 }
 
+// RoutineOID is the released routine identity.
+func (k namespaceInquiryKind) RoutineOID() uint32 {
+	if k == MyTempNamespace {
+		return 2854
+	}
+	return 2855
+}
+
 type NamespaceInquiry struct {
 	expr.Info
 	Kind namespaceInquiryKind

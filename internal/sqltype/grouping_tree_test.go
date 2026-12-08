@@ -18,6 +18,14 @@ func (t *groupingTree) StructuralOutput(ctx context.Context) (string, error) {
 	return t.text, ctx.Err()
 }
 
+func (t *groupingTree) PostgresNodeTree() *NodeTreePayload {
+	root, err := NewNodeTreeString(t.text)
+	if err != nil {
+		panic(err)
+	}
+	return root
+}
+
 func TestGroupingTreePreparedEqualityAndOutput(t *testing.T) {
 	d := testTypes()[PgNodeTree]
 	ctx := context.Background()
@@ -102,6 +110,10 @@ func TestGroupingTreePreparationFailureAndGeneration(t *testing.T) {
 }
 
 type cancelingGroupingTree struct{ cancel context.CancelFunc }
+
+func (v cancelingGroupingTree) PostgresNodeTree() *NodeTreePayload {
+	return (&groupingTree{text: "{CONST 7}"}).PostgresNodeTree()
+}
 
 func (v cancelingGroupingTree) StructuralOutput(context.Context) (string, error) {
 	v.cancel()

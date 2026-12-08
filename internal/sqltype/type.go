@@ -227,6 +227,7 @@ type Descriptor struct {
 	queryNullOwner                  *Descriptor // Self only on canonical query-only pseudo NULL identities.
 	polymorphicOwner                *Descriptor // Self only on canonical polymorphic signature identities.
 	statisticsProducerOwner         *Descriptor // Self only on genuine internal MCV/tree producers.
+	pgTypeDefaultTree               *NodeTreePayload
 	namespace                       string
 }
 
@@ -602,6 +603,9 @@ func buildBuiltins() []*Descriptor {
 		d.fts.vector, d.fts.query = vector, query
 		d.fts.boolean, d.fts.text = networkBoolean, ftsText
 	}
+	for _, d := range types {
+		d.captureTimeStampDefault()
+	}
 	return types
 }
 
@@ -663,10 +667,13 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 	if v.typ == nil || !v.typ.Concrete() || !d.Concrete() || v.typ.id != d.id || v.typ.IsDomain() != d.IsDomain() || v.typ.BaseType().id != d.BaseType().id {
 		return Value{}, fmt.Errorf("incompatible scalar type identity")
 	}
-	if v.typ.BaseType().id == XML && !v.null && !v.validXML() {
+	fromEnum, toEnum := v.typ.BaseType(), d.BaseType()
+	if fromEnum.id == PgNodeTree && (!canonicalTreeType(toEnum) || !v.null && !v.validNodeTree()) {
+		return Value{}, fmt.Errorf("invalid structural tree retag")
+	}
+	if fromEnum.id == XML && !v.null && !v.validXML() {
 		return Value{}, fmt.Errorf("invalid XML payload")
 	}
-	fromEnum, toEnum := v.typ.BaseType(), d.BaseType()
 	if err := retagInstalled(fromEnum, toEnum, &v, retagBeforeEnum[:]); err != nil {
 		return Value{}, err
 	}

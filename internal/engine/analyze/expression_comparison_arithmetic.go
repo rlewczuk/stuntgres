@@ -63,19 +63,20 @@ func (b *Binder) bindComparisonOperandCandidates(
 	// VARCHAR has binary-compatible TEXT operator formals, but a contextual
 	// literal still owns its original concrete usage for stored CHECK replay.
 	// Keep that source node and put the conversion on this occurrence.
-	contextualize := func(operand ComparisonOperand, source, target *sqltype.Descriptor) (ComparisonOperand, error) {
+	var contextual [2]bool
+	contextualize := func(side int, operand ComparisonOperand, source, target *sqltype.Descriptor) (ComparisonOperand, error) {
 		if operand.Node == nil && source != nil && source.BaseType().ID() == sqltype.VarChar && target.ID() == sqltype.Text {
 			node, err := b.finalizeOperand(operand, source.BaseType())
-			operand.Node = node
+			operand.Node, contextual[side] = node, true
 			return operand, err
 		}
 		return operand, nil
 	}
-	left, err = contextualize(left, right.descriptor(), lt)
+	left, err = contextualize(0, left, right.descriptor(), lt)
 	if err != nil {
 		return nil, err
 	}
-	right, err = contextualize(right, left.descriptor(), rt)
+	right, err = contextualize(1, right, left.descriptor(), rt)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +87,15 @@ func (b *Binder) bindComparisonOperandCandidates(
 	r, err := b.CoerceConditional(right, rt.Usage(), name)
 	if err != nil {
 		return nil, err
+	}
+	if b.capturesReleaseScalar() {
+		for side, node := range [2]*expr.Expr{&l, &r} {
+			if contextual[side] {
+				if *node, err = b.releaseTextLiteral(*node); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	input, err := b.ComparisonInfo(l, r)
 	if err != nil {
@@ -125,6 +135,10 @@ func (b *Binder) bindComparisonOperandCandidates(
 		if err != nil {
 			return nil, err
 		}
+	}
+	info.ReleaseTree, err = b.captureSelectedOperator(sqltype.NodeTreeOpExpr, info, declaration, name, releaseInputCollation(input), l, r)
+	if err != nil {
+		return nil, err
 	}
 	return plan.ComparisonExpr{Info: info, RoutineRef: routineRef, Left: l, Right: r, Predicate: predicate, Operator: name, Namespace: namespace}, nil
 }
@@ -244,6 +258,10 @@ func (b *Binder) finishArithmetic(raw parser.OperatorExpr, left, right Compariso
 				return nil, err
 			}
 			info, err := b.coercionRoutineInfo(b.Info(target.Usage(), n.SourcePosition(), CoercionProperties(n, coercionPlan)), n)
+			if err != nil {
+				return nil, err
+			}
+			info, err = b.releaseCoercion(info, n, coercionPlan, sqltype.Implicit)
 			if err != nil {
 				return nil, err
 			}

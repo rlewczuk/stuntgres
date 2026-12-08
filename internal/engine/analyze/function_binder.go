@@ -52,11 +52,19 @@ func (b *Binder) CommonUsage(usages []sqltype.Usage) sqltype.Usage {
 	return common
 }
 
-func (b *Binder) Literal(value sqltype.Value, pos parser.Position) expr.Expr {
-	return plan.LiteralExpr{Info: b.Info(value.Type().Usage(), pos, expr.Properties{Volatility: expr.Immutable}), Value: value}
+func (b *Binder) Literal(value sqltype.Value, pos parser.Position, release ...*sqltype.NodeTreePayload) expr.Expr {
+	info := b.Info(value.Type().Usage(), pos, expr.Properties{Volatility: expr.Immutable})
+	if len(release) != 0 {
+		info.ReleaseTree = release[0]
+	} else if b.capturesReleaseScalar() {
+		info.ReleaseTree, _ = b.releaseConst(info.Usage, value)
+	}
+	return plan.LiteralExpr{Info: info, Value: value}
 }
 
 func (b *Binder) Context() context.Context { return b.Ctx }
+
+func (b *Binder) CapturesRelease() bool { return b.capturesReleaseScalar() }
 
 func (b *Binder) AdmitSetReturning(pos parser.Position) error {
 	if err := b.stringSetAllowed(pos); err != nil {
@@ -256,5 +264,6 @@ func (b *Binder) CommonArgumentUsage(operands []functions.Argument, label string
 }
 
 func (b *Binder) CollationRelabel(child expr.Expr, info expr.Info) expr.Expr {
+	info.ReleaseTree = plan.ExpressionNodeTree(child)
 	return plan.CollationExpr{Info: info, Child: child}
 }

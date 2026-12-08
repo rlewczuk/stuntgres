@@ -30,6 +30,14 @@ func (tree *joinHashTestTree) StructuralOutput(ctx context.Context) (string, err
 	return tree.text, ctx.Err()
 }
 
+func (tree *joinHashTestTree) PostgresNodeTree() *sqltype.NodeTreePayload {
+	payload, err := sqltype.NewNodeTreeString(tree.text)
+	if err != nil {
+		panic(err)
+	}
+	return payload
+}
+
 func TestJoinLeftExpressionHashFallback(t *testing.T) {
 	types := jsonObjectUnitTypes()
 	integer, tree, boolean := types[sqltype.Int4], types[sqltype.PgNodeTree], types[sqltype.Bool]

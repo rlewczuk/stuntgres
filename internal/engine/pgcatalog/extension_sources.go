@@ -169,8 +169,8 @@ func procedureArgumentVector(ctx context.Context, vector *sqltype.Descriptor, si
 	return sqltype.OwnedCatalogVectorValue(vector, elements)
 }
 
-// procedureVariadic projects declaration metadata, not expanded call operands.
-func procedureVariadic(p *catalog.Procedure) (ids.OID, error) {
+// ProcedureVariadic projects declaration metadata, not expanded call operands.
+func ProcedureVariadic(p *catalog.Procedure) (ids.OID, error) {
 	if p.Builtin != nil {
 		return p.Builtin.Variadic, nil
 	}

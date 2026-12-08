@@ -1,6 +1,7 @@
 package catalogreplace
 
 import (
+	"context"
 	"fmt"
 	"maps"
 
@@ -33,10 +34,10 @@ func RemapReplacementIdentities(
 	catalog.RemapDefaultSchemas(next, mapping)
 	capacity := next.DescriptorCount() + len(temporary)
 	procedureNames := next.ProcedureNames()
-	var descriptor func(catalog.Descriptor) catalog.Descriptor
+	var descriptor func(catalog.Descriptor) (catalog.Descriptor, error)
 	var procedure catalog.ProcedureRemapper
 	if remap == nil {
-		descriptor = extension.DescriptorRemapper(mapping)
+		descriptor = extension.DescriptorRemapper(context.Background(), mapping)
 		procedure = extension.ProcedureRemapper(descriptor, nil, nil)
 	} else {
 		descriptor, procedure = remap.Descriptor, remap.Procedure
@@ -87,7 +88,10 @@ func RemapReplacementIdentities(
 					return err
 				}
 			} else {
-				d = descriptor(remapped)
+				d, err = descriptor(remapped)
+				if err != nil {
+					return err
+				}
 			}
 			next.SetDescriptor(target, d)
 			next.BindName(catalog.DescriptorNameKey(d), target)

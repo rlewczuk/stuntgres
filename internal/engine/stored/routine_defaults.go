@@ -166,8 +166,9 @@ func (p *RoutineDefaults) Rebind(
 		}
 		return view.CatalogOwner().Domain.Ref(view.Epoch(), addressMapper(old.Address))
 	}
+	ctx := nonNilContext(remap.Context)
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure, addressMapper: addressMapper}
+	mapper := &ViewQueryRemapper{Context: ctx, Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure, addressMapper: addressMapper}
 	entries := make([]expr.Expr, len(p.entries))
 	for i, old := range p.entries {
 		if old == nil {
@@ -175,11 +176,8 @@ func (p *RoutineDefaults) Rebind(
 		}
 		// Regclass datum OIDs are address projections, not lifetime-bearing
 		// references. Only real captured ObjectRefs enter the checked mapper.
-		node, err := RemapScalar(old, ref, ScalarRemap{Query: mapper.Nested, Address: addressMapper})
-		if err != nil {
-			return nil, err
-		}
-		entries[i], _, err = mapper.retag(node, typ)
+		var err error
+		entries[i], err = mapper.scalar(old, ScalarRemap{RowRef: ref, Query: mapper.Nested, Address: addressMapper})
 		if err != nil {
 			return nil, err
 		}
@@ -198,12 +196,15 @@ func (p *RoutineDefaults) Rebind(
 		}
 		dependencies[i].Ref = ref(dependencies[i].Ref)
 	}
-	next, err := routineDefaultsWithChecks(context.Background(), view, nil, entries, dependencies)
+	next, err := routineDefaultsWithChecks(ctx, view, nil, entries, dependencies)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Equal(next.dependencies, routineDependencySet(dependencies)) {
 		return nil, fmt.Errorf("foreign routine default capture")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return next, nil
 }

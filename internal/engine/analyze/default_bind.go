@@ -68,6 +68,10 @@ func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr,
 			return nil, err
 		}
 		info.Property = CoercionProperties(input, coercionPlan)
+		info, err = b.releaseCoercion(info, input, coercionPlan, sqltype.Assignment)
+		if err != nil {
+			return nil, err
+		}
 		node = RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Assignment})
 	}
 	return StorageDestination(node, column.Usage, parser.Position{})

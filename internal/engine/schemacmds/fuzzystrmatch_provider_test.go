@@ -359,7 +359,7 @@ func TestDaitchMokotoffRemap(t *testing.T) {
 			t.Fatal("missing target type", d.ID())
 		}
 		return owned
-	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil)}
+	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), replacementProcedurePolicyFixture(source, target), nil)}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "codes", Usage: old.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{old}}
 	remapped, err := mapper.Query(query)
 	if err != nil {

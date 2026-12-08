@@ -273,6 +273,7 @@ func (d *Descriptor) lqueryInput(ctx context.Context, text string) (Value, error
 			oversized = oversized || size > 65535
 		}
 		if pos < len(text) && text[pos] == '{' {
+			level.counted = true
 			low, high, err := lqueryQuantifier(ctx, text, &pos)
 			if err != nil {
 				return Value{}, err

@@ -179,7 +179,7 @@ func earthExpressionOperations(t *testing.T, operations []sqltype.EarthOperation
 		n, _ := after.LookupType(d.ID())
 		return n
 	}
-	mapperProc := extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil)
+	mapperProc := extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), replacementProcedurePolicyFixture(source, target), nil)
 	for _, op := range operations {
 		slot, ok := extension.EarthOperationSlot(op)
 		if !ok {

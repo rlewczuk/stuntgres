@@ -445,8 +445,13 @@ func PhysicalDescendants(catalog catalog.Read, d *catalog.Relation, visit func(*
 // EvaluateBounds binds each finite range datum of d through binder and
 // evaluates it with evaluation, filling d.Bound's tuples in demand order.
 // It holds nothing; binder takes Engine.mu per datum.
-func EvaluateBounds(ctx context.Context, d *Definition, binder BoundBinder, evaluation *exec.Context) error {
-	if d.Bound.Strategy == parser.PartitionHash {
+func EvaluateBounds(ctx context.Context, d *Definition, binder BoundBinder, evaluation *exec.Context) (err error) {
+	defer func() {
+		if err == nil {
+			d.Bound.ReleaseTree, err = catalog.CapturePartitionBoundTree(ctx, d.Bound, d.Parent.Partition.Keys)
+		}
+	}()
+	if d.Bound.DefaultBound || d.Bound.Strategy == parser.PartitionHash {
 		return ctx.Err()
 	}
 	if d.Bound.Strategy == parser.PartitionList {

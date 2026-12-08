@@ -103,7 +103,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 		args := call.Args
 		copied := false
 		for i, arg := range call.Args {
-			next, changed, err := stored.MapExpression(r.evaluation.Catalog, arg, stored.ScalarRetag{}, nil, refresh)
+			next, changed, err := stored.MapExpression(r.evaluation.Catalog, arg, stored.ScalarRetag{Context: r.evaluation.Context}, nil, refresh)
 			if err != nil {
 				return nil, false, err
 			}
@@ -132,7 +132,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 		}
 		return rebuilt, true, nil
 	}
-	return stored.MapExpression(r.evaluation.Catalog, node, stored.ScalarRetag{}, nil, refresh)
+	return stored.MapExpression(r.evaluation.Catalog, node, stored.ScalarRetag{Context: r.evaluation.Context}, nil, refresh)
 }
 
 func (r *clusterRecipeRefresh) expression(node expr.Expr, dependencies []ids.ObjectRef, physicalChanged bool) (expr.Expr, expr.Expr, bool, error) {

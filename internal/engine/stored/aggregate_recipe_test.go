@@ -238,7 +238,7 @@ func TestCreateAggregatePolymorphicTransitionRemap(t *testing.T) {
 		}
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{aggregate.Address(): destination.Address()}
-	mapper := &ViewQueryRemapper{Catalog: next, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil), Type: func(source *sqltype.Descriptor) *sqltype.Descriptor {
+	mapper := &ViewQueryRemapper{Context: t.Context(), Catalog: next, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil), Type: func(source *sqltype.Descriptor) *sqltype.Descriptor {
 		target, _ := next.LookupType(source.ID())
 		return target
 	}, addressMapper: func(source ids.ObjectAddress) ids.ObjectAddress {
@@ -399,7 +399,7 @@ func TestAggregateFinalFrameRemap(t *testing.T) {
 				}
 				return source
 			}
-			mapper := &ViewQueryRemapper{Catalog: next, routineFormals: 64, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil), Type: mapType}
+			mapper := &ViewQueryRemapper{Context: t.Context(), Catalog: next, routineFormals: 64, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil), Type: mapType}
 			if kind == "references-only" || kind == "references-only-stale-final" {
 				mapper.referencesOnly = true
 				mapper.Type = func(source *sqltype.Descriptor) *sqltype.Descriptor { return source }
@@ -483,7 +483,11 @@ func TestAggregateFinalExtraFrameRemap(t *testing.T) {
 		mapping[address] = target
 	}
 	remapProcedure := func(old *catalog.Procedure) (*catalog.Procedure, error) {
-		next := extension.RemapDescriptor(old, mapping).(*catalog.Procedure)
+		remapped, err := extension.RemapDescriptor(t.Context(), old, mapping)
+		if err != nil {
+			return nil, err
+		}
+		next := remapped.(*catalog.Procedure)
 		if old.SQL != nil {
 			copy := *next
 			if old.Result == 96001 {

@@ -85,6 +85,7 @@ func BindSQLJSON(b Binder, raw parser.SQLJSONExpr) (expr.Expr, sqltype.Usage, er
 		}
 	}
 	args := make([]expr.Expr, len(raw.Args))
+	released := make([]*sqltype.NodeTreePayload, len(raw.Args))
 	properties := expr.Properties{Volatility: expr.Immutable}
 	id := sqltype.JSON
 	for i, child := range raw.Args {
@@ -114,7 +115,25 @@ func BindSQLJSON(b Binder, raw parser.SQLJSONExpr) (expr.Expr, sqltype.Usage, er
 		if i < len(raw.Formats) {
 			format = raw.Formats[i]
 		}
+		beforeFormat := arg
 		arg, err = SQLJSONInput(b, arg, format, kind == sqltype.SQLJSONParse || kind == sqltype.SQLJSONSerialize, raw.Unique && kind == sqltype.SQLJSONParse)
+		if err != nil {
+			return nil, sqltype.Usage{}, err
+		}
+		released[i] = releaseRoot(beforeFormat)
+		if kind == sqltype.SQLJSONObject && i%2 == 0 && operand.Usage.Type == nil {
+			if literal, ok := child.(parser.LiteralExpr); ok && b.CapturesRelease() {
+				released[i], err = sqltype.NewNodeTreeUnknownConst(b.Context(), b.Type(sqltype.Unknown), literal.Value.Text, literal.Value.Kind == parser.NullValue)
+			}
+		} else if !raw.Unique || kind != sqltype.SQLJSONParse {
+			formatted := arg.ResultUsage()
+			if kind == sqltype.SQLJSONParse && returning.Type != nil {
+				formatted = returning
+			}
+			if beforeFormat.ResultUsage().Type.BaseType() != formatted.Type && (formatted.Type.ID() == sqltype.JSON || formatted.Type.ID() == sqltype.JSONB) {
+				released[i], err = CaptureFormattedJSONArgument(b, beforeFormat, formatted, format)
+			}
+		}
 		if err != nil {
 			return nil, sqltype.Usage{}, err
 		}
@@ -159,7 +178,23 @@ func BindSQLJSON(b Binder, raw parser.SQLJSONExpr) (expr.Expr, sqltype.Usage, er
 	if raw.Output != nil {
 		id = sqltype.JSON
 	}
-	node, err := NewSQLJSON(b.Info(b.Type(id).Usage(), raw.Pos, properties), raw, args)
+	info := b.Info(b.Type(id).Usage(), raw.Pos, properties)
+	complete := b.CapturesRelease()
+	for _, root := range released {
+		complete = complete && root != nil
+	}
+	if complete {
+		list, err := sqltype.NewNodeTreeList(released...)
+		if err != nil {
+			return nil, sqltype.Usage{}, err
+		}
+		releasedKind := [...]int64{0, 2, 1, 5, 6, 7}[kind]
+		info.ReleaseTree, err = CaptureJSONConstructor(b, releasedKind, list, nil, info.Usage, returning, raw.Output, raw.Absent, raw.Unique)
+		if err != nil {
+			return nil, sqltype.Usage{}, err
+		}
+	}
+	node, err := NewSQLJSON(info, raw, args)
 	if err != nil {
 		return nil, sqltype.Usage{}, err
 	}
@@ -183,8 +218,27 @@ func BindJSONPredicate(b Binder, raw parser.JSONPredicateExpr) (expr.Expr, error
 	if typ.ID() != sqltype.JSON && typ.ID() != sqltype.JSONB && typ.ID() != sqltype.Bytea && !sqltype.StringCategory(typ.ID()) {
 		return nil, sqlstate.New("42804", "cannot use type "+b.DiagnosticTypeName(typ)+" in IS JSON predicate")
 	}
-	return JSONPredicate{
-		Info:   b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()),
+	info := b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties())
+	if root := releaseRoot(child); root != nil {
+		item := map[string]int64{"object": 1, "array": 2, "scalar": 3}[string(raw.Kind)]
+		root, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeJsonIsPredicate, sqltype.NodeTreeChild(root), sqltype.NodeTreeChild(nil),
+			sqltype.NodeTreeInt(item), sqltype.NodeTreeBool(raw.Unique), sqltype.NodeTreeLocation())
+		if err != nil {
+			return nil, err
+		}
+		if raw.Not {
+			args, err := sqltype.NewNodeTreeList(root)
+			if err != nil {
+				return nil, err
+			}
+			root, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeBoolExpr, sqltype.NodeTreeBoolOperator(2), sqltype.NodeTreeChild(args), sqltype.NodeTreeLocation())
+			if err != nil {
+				return nil, err
+			}
+		}
+		info.ReleaseTree = root
+	}
+	return JSONPredicate{Info: info,
 		Child:  child,
 		Kind:   string(raw.Kind),
 		Unique: raw.Unique,

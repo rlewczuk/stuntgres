@@ -211,7 +211,12 @@ func (h DDLHost) RecordDependencyPath(a ddl.Authority) error {
 func (h DDLHost) AllocateOID() (ids.OID, error)             { return h.E.Catalog.AllocateOIDLocked() }
 func (h DDLHost) Revision() (ids.DefinitionRevision, error) { return h.E.Catalog.RevisionLocked() }
 
-func (h DDLHost) Context() context.Context { return h.Op.Context() }
+func (h DDLHost) Context() context.Context {
+	if h.Op == nil {
+		return context.Background()
+	}
+	return h.Op.Context()
+}
 
 func (h DDLHost) EmitNotice(level session.NoticeLevel, diagnostic sqlstate.Error) {
 	h.Op.EmitNotice(level, diagnostic)

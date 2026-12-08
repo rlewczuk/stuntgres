@@ -141,6 +141,10 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 					}
 					if err == nil {
 						info.Property = CoercionProperties(input, coercionPlan)
+						info, err = b.releaseCoercion(info, input, coercionPlan, sqltype.Explicit)
+						if err != nil {
+							return nil, err
+						}
 						node = RestoreDomainCastCollations(
 							annotations,
 							plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Explicit, SyntheticConstructorElement: true},
@@ -153,7 +157,10 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 			o.Node != nil &&
 			o.Node.ResultUsage().Type.IsDeferredRecord() &&
 			plan.StructuralNull(o.Node) {
-			node = plan.LiteralExpr{Info: b.Info(childUsage, o.Node.SourcePosition(), o.Node.Properties()), Value: sqltype.Null(childUsage.Type)}
+			value := sqltype.Null(childUsage.Type)
+			info := b.Info(childUsage, o.Node.SourcePosition(), o.Node.Properties())
+			info.ReleaseTree, err = b.releaseConst(childUsage, value)
+			node = plan.LiteralExpr{Info: info, Value: value}
 		} else if childUsage.Type.ID() == sqltype.Record && childUsage.Type.IsComposite() && o.Node != nil && o.Node.ResultUsage().Type.IsComposite() {
 			node, err = b.assignCompositeMember(o.Node, childUsage, sqltype.Implicit, o.Node.SourcePosition())
 		} else {
@@ -170,6 +177,10 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 		return nil, nil
 	}
 	info, err := b.CollatedInfo(b.Info(target, raw.Pos, properties), elements...)
+	if err != nil {
+		return nil, err
+	}
+	info.ReleaseTree, err = releaseArray(info.Usage, multidimensional, elements...)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +241,12 @@ func (b *Binder) bindSubscriptOperand(raw parser.Expr, target sqltype.ID, messag
 	if err != nil {
 		return nil, expr.ErrorAt("42804", message, parser.ExpressionStart(raw))
 	}
+	info, err := b.releaseCoercion(b.Info(typ.Usage(), node.SourcePosition(), CoercionProperties(node, coercionPlan)), node, coercionPlan, sqltype.Assignment)
+	if err != nil {
+		return nil, err
+	}
 	return plan.CoercionExpr{
-		Info:  b.Info(typ.Usage(), node.SourcePosition(), CoercionProperties(node, coercionPlan)),
+		Info:  info,
 		Child: node,
 		Plan:  coercionPlan,
 		Mode:  sqltype.Assignment,
@@ -257,8 +272,12 @@ func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		base = plan.CoercionExpr{
-			Info:  b.Info(lowered, base.SourcePosition(), CoercionProperties(base, conversion)),
+		info := b.Info(lowered, base.SourcePosition(), CoercionProperties(base, conversion))
+		info.ReleaseTree, err = releaseDatumCast(plan.ExpressionNodeTree(base), lowered, 2, 'b')
+		if err != nil {
+			return nil, err
+		}
+		base = plan.CoercionExpr{Info: info,
 			Child: base,
 			Plan:  conversion,
 			Mode:  sqltype.Implicit,
@@ -275,6 +294,7 @@ func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
 			parser.ExpressionStart(raw.Base),
 		)
 	}
+	container := usage
 	subs, slice, err := b.bindArrayBounds(raw.Subscripts)
 	if err != nil {
 		return nil, err
@@ -291,6 +311,10 @@ func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
 		usage.Type = usage.Type.SubscriptElement()
 	}
 	info, err := b.CollatedInfo(b.Info(usage, raw.Pos, properties), base)
+	if err != nil {
+		return nil, err
+	}
+	info.ReleaseTree, err = b.releaseSubscript(container, info.Usage, plan.ExpressionNodeTree(base), nil, subs, slice)
 	if err != nil {
 		return nil, err
 	}

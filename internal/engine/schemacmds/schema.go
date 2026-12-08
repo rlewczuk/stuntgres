@@ -420,7 +420,7 @@ func stageSchemaLocked(
 	case *parser.DropAccessMethod:
 		err = index.StageDropAccessMethod(routineHost, auth, s)
 	case *parser.CreateTransform:
-		err = routine.StageCreateTransform(routineHost, auth, s)
+		err = routine.StageCreateTransform(op.Context(), routineHost, auth, s)
 	case *parser.DropTransform:
 		err = routine.StageDropTransform(routineHost, auth, s)
 	case *parser.CreateCast:

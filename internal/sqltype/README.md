@@ -52,6 +52,17 @@ own payload. Output-only decoding resolves embedded type identities and skips
 dropped attributes using their retained layout, without rerunning logical input
 checks or fetching external storage.
 
+A `pg_node_tree` value pairs its owner's native structural representation with a
+checked immutable `NodeTreePayload`, the released `nodeToString` model. `Tree`
+requires both; native output, grouping and MCV encoding use only the first. One
+allocation-free traversal counts or emits the payload without evaluation, catalog
+lookup or an intermediate image. Physical Const images are captured once, at
+analysis. `NodeTreeRemapper` and typed recipes carry checked identities, source
+descriptors and Const values, never an image, count or node text; a Const records
+which reg* leaves were plain numbers, so a replay or remap cannot take an equal
+OID for an object. No constructor grants catalog membership, execution or SQL
+input. `StatisticsRetainedTreeValue` is grouping text without payload authority.
+
 ## Evaluation and borrowed authority
 
 Family plans bind formal/result usages and exact provider generations before

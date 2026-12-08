@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
 )
 
 // The binder holds its authority as an analyze.Authority. A stored authority
@@ -27,6 +28,20 @@ type bindingAuthorityView AuthorizationView
 func (*bindingAuthorityView) AnalyzeAuthority()           {}
 func (v *bindingAuthorityView) ReadCatalog() catalog.Read { return v.Catalog }
 func (v *bindingAuthorityView) RuleReplica() bool         { return (*AuthorizationView)(v).RuleReplica() }
+
+// RoleExists reports whether a numeric regrole identity names a captured role.
+func (v *AuthorizationView) RoleExists(id ids.OID) bool {
+	if v.Catalog.CatalogOwner() == nil || v.Catalog.CatalogOwner().Principals == nil {
+		return false
+	}
+	_, ok := v.Roles.Find(v.Catalog.CatalogOwner().Principals.Principal(uint64(id)))
+	return ok
+}
+
+// RoleExists is the stored authority's inquiry.
+func (v *bindingAuthorityView) RoleExists(id ids.OID) bool {
+	return (*AuthorizationView)(v).RoleExists(id)
+}
 
 // AuthorityOf hands a copy of v to binding, as passing the view by value did.
 func AuthorityOf(v AuthorizationView) analyze.Authority { return &v }

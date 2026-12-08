@@ -79,6 +79,12 @@ func bindInsertConflict(b *Binding, shared *Binder, auth Authority, raw *parser.
 	binder.Params.Parameters = shared.Params.Parameters
 	binder.Expected = shared.Expected
 	binder.Params.NoParameters = false
+	if shared.capturesReleaseQuery() {
+		// Inference resolves against its own native index-expression frame.
+		// The released expression is owned by the INSERT's target RTE.
+		binder.Query.Release = shared.releaseState()
+		setReleaseMutationVars(binder.Query.Namespace, b.Relation, binder.Query.Release.mutationTarget)
+	}
 	if raw.Update {
 		binder.Query.Hidden = append(binder.Query.Hidden, QueryQualifier{Name: "excluded", Original: "excluded", LateralForbidden: true})
 	}

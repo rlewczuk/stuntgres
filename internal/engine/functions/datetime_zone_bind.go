@@ -93,5 +93,13 @@ func BindTimeZone(b Binder, raw parser.TimeZoneExpr) (expr.Expr, error) {
 	e := node.(Timezone)
 	e.Function, e.Pos = false, raw.Pos
 	e.Property.Volatility = max(e.Property.Volatility, expr.Stable)
+	var input uint32
+	if e.Zone != nil && !e.Zone.CollationIndeterminate() {
+		input = e.Zone.ResultUsage().Collation.ID
+	}
+	e.Info.ReleaseTree, err = releaseCall(e.Info, 3, input, e.Children()...)
+	if err != nil {
+		return nil, err
+	}
 	return e, nil
 }

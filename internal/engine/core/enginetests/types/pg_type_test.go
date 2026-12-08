@@ -108,6 +108,10 @@ func pgTypeUnitBag(t *testing.T, source *exec.Source, d *catalog.Relation) map[u
 	if err != nil || text != "{SQLVALUEFUNCTION :op 4 :type 1184 :typmod 2 :location -1}" {
 		t.Fatal(text, err)
 	}
+	size, err := seed[29].NodeTreePayloadSize(t.Context())
+	if err != nil || size != 58 {
+		t.Fatalf("builtin typdefaultbin payload size = %d, %v; want 58", size, err)
+	}
 	if seed[30].IsNull() {
 		t.Fatal("seeded default is NULL")
 	}

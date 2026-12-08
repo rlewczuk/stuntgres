@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
@@ -101,6 +102,22 @@ func ReownInstalledDomainChecks(
 	typesOnly bool,
 	remap *catalog.RoutineRemap,
 ) error {
+	ctx := context.Background()
+	if remap != nil {
+		ctx = nonNilContext(remap.Context)
+	}
+	return reownInstalledDomainChecks(ctx, view, next, mapping, typesOnly, remap)
+}
+
+func reownInstalledDomainChecks(
+	ctx context.Context,
+	view catalog.Read,
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	remap *catalog.RoutineRemap,
+) error {
+	ctx = nonNilContext(ctx)
 	var procedure catalog.ProcedureRemapper
 	for address, d := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
 		if !installedDomainCheckRecipes(d) {
@@ -129,15 +146,16 @@ func ReownInstalledDomainChecks(
 			return err
 		}
 		if procedure == nil {
-			procedure = originalProcedureMapper(view, mapping, remap.Procedure)
+			procedure = originalProcedureMapper(ctx, view, mapping, remap.Procedure)
 		}
 		ref := func(old ids.ObjectRef) ids.ObjectRef {
 			return reownExpressionReference(view, next, mapping, typesOnly, old)
 		}
-		retag := func(node expr.Expr) (expr.Expr, bool, error) {
-			return MapExpression(view, node, ScalarRetag{Type: remap.Type, Procedure: procedure, Collation: remap.Collation}, nil, nil)
+		mapper := newRuleRemapper(ctx, view, ref, remap.Type, remap.Collation, 0, objectAddressMapper(mapping), procedure, nil)
+		mapScalar := func(node expr.Expr) (expr.Expr, error) {
+			return mapper.scalar(node, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 		}
-		checks, err := reownDomainCheckDefinitions(view, d.DomainChecks, ref, retag, dependencyRefresh(remap.RefreshDependency))
+		checks, err := reownDomainCheckDefinitions(ctx, view, d.DomainChecks, ref, mapScalar, dependencyRefresh(remap.RefreshDependency))
 		if err != nil {
 			return err
 		}
@@ -152,20 +170,17 @@ func ReownInstalledDomainChecks(
 }
 
 func reownDomainCheckDefinitions(
+	ctx context.Context,
 	view catalog.Read,
 	original []catalog.DomainCheckConstraint,
 	ref func(ids.ObjectRef) ids.ObjectRef,
-	retag func(expr.Expr) (expr.Expr, bool, error),
+	mapScalar func(expr.Expr) (expr.Expr, error),
 	refresh dependencyRefresh,
 ) ([]catalog.DomainCheckConstraint, error) {
 	checks := append([]catalog.DomainCheckConstraint(nil), original...)
 	for i := range checks {
 		check := &checks[i]
-		node, err := RemapExpression(check.Expression, ref, nil)
-		if err != nil {
-			return nil, err
-		}
-		node, _, err = retag(node)
+		node, err := mapScalar(check.Expression)
 		if err != nil {
 			return nil, err
 		}
@@ -182,6 +197,9 @@ func reownDomainCheckDefinitions(
 		if err := refresh.apply(check.Dependencies); err != nil {
 			return nil, err
 		}
+	}
+	if err := nonNilContext(ctx).Err(); err != nil {
+		return nil, err
 	}
 	return checks, nil
 }

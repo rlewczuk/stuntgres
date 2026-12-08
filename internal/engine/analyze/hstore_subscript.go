@@ -53,6 +53,10 @@ func (b *Binder) bindHstoreSubscript(raw parser.SubscriptExpr, base expr.Expr, t
 	if err != nil {
 		return nil, err
 	}
+	info.ReleaseTree, err = b.releaseSubscript(base.ResultUsage().BaseUsage(), info.Usage, plan.ExpressionNodeTree(base), nil, subs, false)
+	if err != nil {
+		return nil, err
+	}
 	return plan.SubscriptExpr{Info: info, Base: base, Subscripts: subs, Handler: plan.HstoreSubscripts}, nil
 }
 

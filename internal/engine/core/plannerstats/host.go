@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
@@ -88,4 +89,10 @@ type SnapshotHost interface {
 	// BindingHost is the binder host for one constructor scalar: type,
 	// namespace and object-name hooks over the captured authority.
 	BindingHost(ctx context.Context) analyze.Host
+	// ReplayTreePredicate prepares checked detached policy and rule
+	// qualification presentations for replayed node trees.
+	ReplayTreePredicate(
+		ctx context.Context,
+		input sqltype.InputEnvironment,
+	) func(string, *catalog.Relation, string, parser.Expr, *sqltype.NodeTreePayload) (sqltype.StructuralTree, error)
 }

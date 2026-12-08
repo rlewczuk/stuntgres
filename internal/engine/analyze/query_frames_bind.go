@@ -11,6 +11,7 @@ import (
 // Lexical scopes share statement authority and parameter/dependency ownership.
 // Only query-local namespace and aggregate state is saved at a query boundary.
 type queryBindingScope struct {
+	release             *queryReleaseState
 	relation            *catalog.Relation
 	namespace           *QueryNamespace
 	hidden              []QueryQualifier
@@ -59,6 +60,7 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 		returning:  b.Target.returningAliases,
 		nonLateral: b.Query.NonLateral,
 	}
+	parent.release = b.Query.Release
 	parent.stringFromForbidden = oldForbidden
 	parent.relation = b.Target.Relation
 	parent.groupingActive, parent.groupSets = b.Grouping.active, b.Grouping.GroupSets
@@ -78,6 +80,10 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 	index := len(b.Query.Scopes)
 	b.Query.Scopes = append(b.Query.Scopes, parent)
 	b.Query.Namespace, b.Query.Hidden = nil, nil
+	b.Query.Release = nil
+	if b.capturesReleaseQuery() {
+		b.Query.Release = b.newQueryReleaseState()
+	}
 	b.Grouping.Aggregates, b.Clause.AggregateClause = nil, ""
 	b.Grouping.active, b.Grouping.GroupSets = false, nil
 	b.Grouping.windowRaw, b.Grouping.windowDefinitions, b.Grouping.WindowCalls = nil, nil, nil
@@ -94,6 +100,7 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 		b.Query.Scopes = b.Query.Scopes[:index]
 		b.Query.Namespace, b.Query.Hidden = oldNamespace, parent.hidden
 		b.Grouping.dependency = oldDependency
+		b.Query.Release = parent.release
 		b.Grouping.Aggregates, b.Clause.AggregateClause = parent.aggregates, parent.Clause
 		b.Grouping.active, b.Grouping.GroupSets = parent.groupingActive, parent.groupSets
 		b.Grouping.windowRaw, b.Grouping.windowDefinitions, b.Grouping.WindowCalls = parent.windowRaw, parent.windowDefinitions, parent.windowCalls
@@ -118,10 +125,7 @@ func (level *QueryScopeState) outerQualifiers() []QueryQualifier {
 }
 
 func (b *Binder) queryColumnInFrame(c QueryColumn, pos parser.Position, frame uint32) expr.Expr {
-	expr := b.QueryColumnAt(c, pos).(plan.ColumnExpr)
-	expr.Frame = frame
-	expr.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(frame)
-	return expr
+	return b.queryColumnAtFrame(c, pos, frame)
 }
 
 func (b *Binder) queryTargetRelation() *catalog.Relation {

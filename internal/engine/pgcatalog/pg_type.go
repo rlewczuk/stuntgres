@@ -74,6 +74,11 @@ func TypeFacts(ctx context.Context, view catalog.Read, d *catalog.Type, output s
 			return fact, err
 		}
 		result := d.SQLType.PGTypeDomainMetadata(fact)
+		if result.Default != d.DomainDefaultText || d.DomainDefaultOwn && !d.SQLType.IsBuiltin() {
+			// The released tree describes only the released default, which a
+			// user domain shares when it inherits it.
+			result.DefaultTree, result.DefaultTreePayload = "", nil
+		}
 		result.HasDefault, result.HasDefaultTree = d.DomainDefault != nil, d.DomainDefault != nil
 		result.Default = d.DomainDefaultText
 		return result, nil
@@ -109,15 +114,25 @@ func TypeFacts(ctx context.Context, view catalog.Read, d *catalog.Type, output s
 	return f, nil
 }
 
-// Released builtin metadata preserves its existing nodeToString witness. User
-// defaults use plan.CatalogTree's genuine native structural representation instead.
-type pgTypeDefaultTree string
+// Released builtin metadata retains its byte witness and typed release root.
+type pgTypeDefaultTree struct {
+	text string
+	root *sqltype.NodeTreePayload
+}
+
+func (s pgTypeDefaultTree) PostgresNodeTree() *sqltype.NodeTreePayload { return s.root }
+
+// IsTypeDefaultTree recognizes released builtin default metadata.
+func IsTypeDefaultTree(tree sqltype.StructuralTree) bool {
+	_, ok := tree.(pgTypeDefaultTree)
+	return ok
+}
 
 func (s pgTypeDefaultTree) StructuralOutput(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	return string(s), nil
+	return s.text, nil
 }
 
 // Caller owns e.mu. Captures own their rows and retain only immutable roots.
@@ -252,10 +267,10 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 			case sqltype.PgNodeTree:
 				row[i] = sqltype.Null(column.Usage.Type)
 				if f.HasDefaultTree {
-					if d.DomainDefault != nil && !d.SQLType.IsBuiltin() {
+					if d.DomainDefault != nil && f.DefaultTreePayload == nil {
 						row[i], err = plan.CatalogTree(column.Usage.Type, d.DomainDefault.Expression)
 					} else {
-						row[i], err = sqltype.Tree(column.Usage.Type, pgTypeDefaultTree(f.DefaultTree))
+						row[i], err = sqltype.Tree(column.Usage.Type, pgTypeDefaultTree{text: f.DefaultTree, root: f.DefaultTreePayload})
 					}
 				}
 			case sqltype.Text:

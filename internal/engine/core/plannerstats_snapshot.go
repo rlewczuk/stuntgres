@@ -62,11 +62,20 @@ func (h *statisticsSnapshotHost) BindingHost(ctx context.Context) analyze.Host {
 	return &statisticsSnapshotBindingHost{BindingHost: h.engine.AnalysisHost(nil), context: ctx, auth: h.auth}
 }
 
+func (h *statisticsSnapshotHost) ReplayTreePredicate(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+) func(string, *catalog.Relation, string, parser.Expr, *sqltype.NodeTreePayload) (sqltype.StructuralTree, error) {
+	return func(owner string, relation *catalog.Relation, event string, raw parser.Expr, root *sqltype.NodeTreePayload) (sqltype.StructuralTree, error) {
+		return BindReplayTreePredicate(ctx, h.engine, nil, h.auth, input, owner, relation, event, raw, root)
+	}
+}
+
 // statisticsSnapshotBindingHost supplies captured destination authority to the
 // ordinary binder's type, namespace and object-name resolution hooks, using the
 // existing immutable snapshot resolvers instead of live-publication admission.
-// It binds only checked closed control-constructor forms, never stored
-// statistics expressions or statements against a live session.
+// It binds checked constructor forms and detached historical presentations,
+// never statement or predicate execution against a live session.
 type statisticsSnapshotBindingHost struct {
 	*BindingHost
 	context context.Context

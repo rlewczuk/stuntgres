@@ -27,19 +27,12 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 	ctx := in.Context
 	view := in.Catalog
 	source := in.Source
-	if err := ctx.Err(); err != nil {
+	if err := in.validateTreeSource(2606); err != nil {
 		return nil, err
 	}
-	if len(source.Columns) != len(ConstraintTypeIDs) {
-		return nil, fmt.Errorf("stuntgres: invalid constraint source shape")
-	}
 	var types [28]*sqltype.Descriptor
-	for i, id := range ConstraintTypeIDs {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign constraint source type")
-		}
-		types[i] = owned
+	for i := range types {
+		types[i] = source.Columns[i].Usage.Type
 	}
 	count := 0
 	for _, descriptor := range view.Descriptors() {

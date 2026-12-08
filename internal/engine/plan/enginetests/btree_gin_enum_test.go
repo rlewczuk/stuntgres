@@ -113,7 +113,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 			address = mapped
 		}
 		return mappedView.CatalogOwner().Domain.Ref(mappedView.Epoch(), address)
-	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), enginetest.ReplacementProcedurePolicyFixture(source, target), nil)}
+	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), enginetest.ReplacementProcedurePolicyFixture(source, target), nil)}
 	query, err := mapper.Query(&plan.ValuesNode{Rows: [][]expr.Expr{{original}}})
 	if err != nil {
 		t.Fatal("original declaration/type remap", err)

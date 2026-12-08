@@ -121,6 +121,8 @@ func (p *PendingPartitionDefinition) Finish(scope *core.StatementScope) error {
 		if err := partition.CheckDefaultRows(ctx, &evaluation, p.view, p.Stage.Base, &p.Definition); err != nil {
 			return err
 		}
+	} else if err := partition.EvaluateBounds(ctx, &p.Definition, nil, &evaluation); err != nil {
+		return err
 	}
 	if err := partition.CheckSupported(&p.Definition); err != nil {
 		return err

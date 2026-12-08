@@ -17,6 +17,8 @@ type builtinRewriteDeclaration struct {
 	relation, rule ids.OID
 	query          *parser.Select
 	references     []BuiltinViewName
+	canonical      *builtinRewriteDeclaration
+	action         func() (*sqltype.NodeTreePayload, error) // Builds the payload once.
 }
 type builtinRewriteQual struct{ declaration *builtinRewriteDeclaration }
 
@@ -61,14 +63,18 @@ func builtinRewriteFact(ctx context.Context, read catalog.Read, owner *catalog.R
 	if record.declarationErr != nil {
 		return RewriteCatalogFact{}, record.declarationErr
 	}
-	if record.declaration == nil || record.declaration.relation != record.oid || record.declaration.rule != record.returnRule {
+	declaration, attached := owner.CatalogRewriteDeclaration.(*builtinRewriteDeclaration)
+	if !attached || declaration == nil || declaration.canonical != record.declaration || declaration.action == nil || declaration.relation != record.oid || declaration.rule != record.returnRule {
 		return RewriteCatalogFact{}, fmt.Errorf("stuntgres: missing builtin rewrite declaration")
 	}
-	qual, err := sqltype.Tree(typ, builtinRewriteQual{record.declaration})
+	if _, err := declaration.action(); err != nil {
+		return RewriteCatalogFact{}, err
+	}
+	qual, err := sqltype.Tree(typ, builtinRewriteQual{declaration})
 	if err != nil {
 		return RewriteCatalogFact{}, err
 	}
-	action, err := sqltype.Tree(typ, record.declaration)
+	action, err := sqltype.Tree(typ, declaration)
 	if err != nil {
 		return RewriteCatalogFact{}, err
 	}
@@ -124,4 +130,18 @@ func IsBuiltinRewriteAction(tree sqltype.StructuralTree) bool {
 func IsBuiltinRewriteQual(tree sqltype.StructuralTree) bool {
 	_, ok := tree.(builtinRewriteQual)
 	return ok
+}
+
+func (q builtinRewriteQual) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if q.declaration == nil || q.declaration.action == nil {
+		return nil
+	}
+	return sqltype.NewNodeTreeEmpty()
+}
+func (d *builtinRewriteDeclaration) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if d == nil || d.action == nil {
+		return nil
+	}
+	payload, _ := d.action()
+	return payload
 }

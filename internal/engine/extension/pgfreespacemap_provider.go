@@ -117,7 +117,10 @@ func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		}
 		if slot == 1 {
 			p.Display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
-			p.DeclarationBody = pgFreespaceBody
+			p.DeclarationBody, err = capturePgFreespaceDeclaration(stage.Context(), stage.CurrentRead(), ext.Members)
+			if err != nil {
+				return err
+			}
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
 			return &sqlstate.Error{
@@ -220,7 +223,7 @@ func (p *PgFreespaceProvider) VisitProcedureDependencies(_ catalog.Read, r *cata
 		r.Origin.Installation.Implementation != p ||
 		len(r.Origin.Installation.Members) != 2 ||
 		r.Origin.Declaration != 1 ||
-		r.DeclarationBody != pgFreespaceBody {
+		!sameDeclarationBody(r.DeclarationBody, pgFreespaceBody) {
 		return true
 	}
 	return yield(r.Origin.Installation.Members[0])
@@ -242,7 +245,7 @@ func pgFreespaceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	if in.p.Installed != m.Declaration ||
 		in.p.Display != display ||
-		in.p.DeclarationBody != body ||
+		!sameDeclarationBody(in.p.DeclarationBody, body) ||
 		in.p.Language != (ids.ObjectAddress{}) ||
 		in.p.SQLBody != nil ||
 		in.p.SQLDefaults != nil ||

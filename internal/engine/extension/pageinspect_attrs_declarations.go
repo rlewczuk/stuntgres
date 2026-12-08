@@ -89,7 +89,7 @@ func (provider *PageinspectProvider) VisitProcedureDependencies(_ catalog.Read, 
 		return true
 	}
 	slot := p.Origin.Declaration
-	if (slot != 19 && slot != 20) || p.DeclarationBody != pageinspectAttrsBodies[slot-19] {
+	if (slot != 19 && slot != 20) || !sameDeclarationBody(p.DeclarationBody, pageinspectAttrsBodies[slot-19]) {
 		return true
 	}
 	members := p.Origin.Installation.Members

@@ -5,6 +5,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype"
 )
 
 // BindCurrentDateTime binds a SQL value function; the engine dispatches it by
@@ -20,5 +21,29 @@ func BindCurrentDateTime(b Binder, raw parser.CurrentDateTimeExpr) (expr.Expr, *
 		return nil, nil, err
 	}
 	info := b.Info(usage, raw.Pos, expr.IntrinsicProperties(CurrentDateTimeIntrinsicRule()))
+	var op int64
+	switch raw.Kind {
+	case parser.CurrentDate:
+		op = 0
+	case parser.CurrentTime:
+		op = 1
+	case parser.CurrentTimestamp:
+		op = 3
+	case parser.LocalTime:
+		op = 5
+	case parser.LocalTimestamp:
+		op = 7
+	}
+	if raw.HasPrecision {
+		op++
+	}
+	if b.CapturesRelease() {
+		info.ReleaseTree, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeSQLValueFunction,
+			sqltype.NodeTreeInt(op), sqltype.NodeTreeType(usage.Type),
+			sqltype.NodeTreeInt(int64(usage.Typmod)), sqltype.NodeTreeLocation())
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	return CurrentDateTime{Info: info, Kind: raw.Kind, HasPrecision: raw.HasPrecision, Precision: usage.Typmod}, warning, nil
 }

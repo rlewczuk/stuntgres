@@ -341,8 +341,15 @@ func (r Runtime) IndexMetadata(
 	if err := ctx.Err(); err != nil {
 		return values, err
 	}
-	if view.CatalogOwner() == nil || relation == nil || view.Get(relation.Address()) != relation {
+	if view.CatalogOwner() == nil || view.State() == nil || relation == nil || view.Get(relation.Address()) != relation {
 		return values, ids.ErrCatalogReplaced
+	}
+	indexTypes := [...]sqltype.ID{sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.Int2Vector, sqltype.PgNodeTree, sqltype.PgNodeTree}
+	for i, id := range indexTypes {
+		owned, ok := view.LookupType(id)
+		if !ok || owned != types[i] {
+			return values, fmt.Errorf("stuntgres: foreign index metadata type")
+		}
 	}
 	facts, err := index.ProjectIndexFacts(ctx, view, view.CatalogOwner().Domain.Ref(view.Epoch(), relation.Address()))
 	if err != nil {
@@ -374,7 +381,7 @@ func (r Runtime) IndexMetadata(
 	}
 	values.IndexExpressions = sqltype.Null(types[4])
 	if len(facts.IndexExpressions) != 0 {
-		values.IndexExpressions, err = sqltype.Tree(types[4], plan.OwnExpressionListTree(facts.IndexExpressions))
+		values.IndexExpressions, err = plan.CatalogExpressionList(types[4], facts.IndexExpressions)
 		if err != nil {
 			return pgcatalog.IndexMetadataFact{}, err
 		}

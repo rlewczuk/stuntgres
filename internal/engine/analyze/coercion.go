@@ -92,6 +92,12 @@ func RestoreDomainCastCollations(original, coerced expr.Expr) expr.Expr {
 	annotation.Usage = coerced.ResultUsage()
 	annotation.Usage.Collation = ref
 	annotation.Property = coerced.Properties()
+	if root := plan.ExpressionNodeTree(annotation.Child); root != nil {
+		annotation.Info.ReleaseTree, _ = sqltype.NewNodeTreeNode(sqltype.NodeTreeCollateExpr,
+			sqltype.NodeTreeChild(root), sqltype.NodeTreeUint(uint64(ref.ID)), sqltype.NodeTreeLocation())
+	} else {
+		annotation.Info.ReleaseTree = nil
+	}
 	return annotation
 }
 
@@ -107,7 +113,7 @@ func StorageDestination(node expr.Expr, target sqltype.Usage, pos parser.Positio
 	if err != nil {
 		return nil, err
 	}
-	info := expr.Info{Usage: target, Pos: pos, Property: CoercionProperties(node, coercionPlan)}
+	info := expr.Info{Usage: target, Pos: pos, Property: CoercionProperties(node, coercionPlan), ReleaseTree: plan.ExpressionNodeTree(node)}
 	return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Assignment}, nil
 }
 

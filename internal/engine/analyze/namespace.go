@@ -14,6 +14,9 @@ const QueryTargetLeaf = -2
 // slot in the level's frame, and the source leaf and physical attribute it
 // reads (or -1 for a computed merged value).
 type QueryColumn struct {
+	// ReleaseVar is assigned by the analyzed range-table namespace, before
+	// slot rebasing or executable join projection.
+	ReleaseVar     QueryVar
 	Descriptor     catalog.Column
 	Slot           int
 	Leaf, Physical int               // -1 identifies a computed merged value.
@@ -24,6 +27,7 @@ type QueryColumn struct {
 // QueryQualifier is a range-table name a query level can qualify columns
 // with: a table, alias, CTE, derived table or function source.
 type QueryQualifier struct {
+	ReleaseVarNo                  int
 	Name, Schema, Original, Alias string
 	Ref                           ids.ObjectRef
 	Columns                       []QueryColumn
@@ -55,8 +59,12 @@ type QueryNamespace struct {
 func RelationNamespace(view catalog.Read, relation *catalog.Relation, ref ids.ObjectRef, leaf int) QueryNamespace {
 	columns := make([]QueryColumn, len(relation.Columns))
 	for i, column := range relation.Columns {
-		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: leaf, Physical: i}
+		attnum := i + 1
+		if i < len(relation.Attributes) {
+			attnum = int(relation.Attributes[i])
+		}
+		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: leaf, Physical: i, ReleaseVar: QueryVar{VarNo: 1, AttNo: attnum, VarNoSyn: 1, AttNoSyn: attnum}}
 	}
-	qualifier := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: view.Get(relation.Namespace()).Name(), Ref: ref, Columns: columns}
+	qualifier := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: view.Get(relation.Namespace()).Name(), Ref: ref, Columns: columns, ReleaseVarNo: 1}
 	return QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{qualifier}, Frame: relation.Columns}
 }

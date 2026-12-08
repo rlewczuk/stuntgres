@@ -42,6 +42,7 @@ func TestDeparseConstraintsReviewIdentityLeaf(t *testing.T) {
 		t.Run(tc.source, func(t *testing.T) {
 			e := engine.New()
 			b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
+			b.Consumer.CheckConsumer = true
 			raw := enginetest.Statement(t, "SELECT "+tc.source+" FROM t").(*parser.Select).Targets[0]
 			bound, err := b.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
 			if err != nil {

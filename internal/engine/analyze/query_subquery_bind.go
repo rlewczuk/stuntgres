@@ -28,6 +28,9 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 		return nil, expr.ErrorAt("0A000", "cannot use subquery in column generation expression", raw.Pos)
 	}
 	b.Query.subqueryDemand = true
+	if b.capturesReleaseQuery() {
+		b.releaseState().hasSubLinks = true
+	}
 	var left []ComparisonOperand
 	var leftExpansions map[int]plan.CompositeExpansionBinding
 	var leftConstructor expr.Expr
@@ -67,6 +70,7 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
+	releasedQuery := query.ReleaseTree
 	project := query.Root.(*plan.ProjectNode)
 	width := len(project.Schema())
 	usage := b.Type(sqltype.Bool).Usage()
@@ -109,6 +113,12 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 			Array:     &plan.ArraySubqueryQuery{Plan: functions.NewArrayAggregateProvider(element.Type, usage, arrays)},
 		}
 		e.InitPlan = initPlanQuery(query, properties)
+		if releasedQuery != nil {
+			e.Info.ReleaseTree, err = b.releaseSubLink(raw, releasedQuery, nil)
+			if err != nil {
+				return nil, err
+			}
+		}
 		return e, nil
 	}
 	if raw.Kind == parser.SubqueryScalar {
@@ -142,6 +152,12 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 	e.LeftConstructor, e.ErasedLeftType = leftConstructor, erasedLeftType
 	if raw.Kind == parser.SubqueryScalar || raw.Kind == parser.SubqueryExists {
 		e.InitPlan = initPlanQuery(query, properties)
+		if releasedQuery != nil {
+			e.Info.ReleaseTree, err = b.releaseSubLink(raw, releasedQuery, nil)
+			if err != nil {
+				return nil, err
+			}
+		}
 		return e, nil
 	}
 	e.Operator = raw.Operator.Parts[len(raw.Operator.Parts)-1].Text
@@ -167,6 +183,12 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 	}
 	for i, column := range project.Schema() {
 		right := plan.ColumnExpr{Info: b.Info(column.Usage, raw.Pos, expr.Properties{RowDependent: true}), Scope: 1, Frame: project.Frame, Slot: i}
+		if releasedQuery != nil {
+			right.Info.ReleaseTree, err = b.releaseSubLinkParam(i+1, column.Usage)
+			if err != nil {
+				return nil, err
+			}
+		}
 		bound, err := b.BindComparisonOperands(parser.OperatorExpr{Name: raw.Operator, Pos: raw.Pos}, operator, left[i], ComparisonOperand{Node: right})
 		if err != nil {
 			return nil, err
@@ -229,6 +251,12 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 			families[i] = group
 		}
 		e.Membership = families
+	}
+	if releasedQuery != nil {
+		e.Info.ReleaseTree, err = b.releaseSubLink(raw, releasedQuery, e.Comparisons)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return e, nil
 }

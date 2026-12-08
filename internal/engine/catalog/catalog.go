@@ -86,9 +86,12 @@ type Relation struct {
 	VirtualView       bool
 	CatalogView       bool    // Catalog relation SQL kind, independent of execution dispatch.
 	CatalogReturnRule ids.OID // Metadata-only bootstrap _RETURN; never stored SQL authority.
-	Populated         bool    // Independent of stored row count, including populated-empty MVs.
-	Rules             RulesPayload
-	Triggers          TriggersPayload
+	// CatalogRewriteDeclaration is immutable producer metadata for genuine
+	// builtin return rules, not a checked executable View payload.
+	CatalogRewriteDeclaration sqltype.StructuralTree
+	Populated                 bool // Independent of stored row count, including populated-empty MVs.
+	Rules                     RulesPayload
+	Triggers                  TriggersPayload
 	// TriggerComments is relation-owned COMMENT ON TRIGGER metadata keyed by
 	// the live pg_trigger OID. Writers copy the map before mutating; a key is
 	// meaningful only while a payload or foreign-key trigger fact still owns

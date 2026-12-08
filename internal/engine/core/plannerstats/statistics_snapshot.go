@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -50,10 +49,8 @@ func (c SnapshotCodec) Encode(usage sqltype.Usage, value sqltype.Value) (json.Ra
 }
 
 func (c SnapshotCodec) Decode(usage sqltype.Usage, data json.RawMessage) (sqltype.Value, error) {
-	var node typedef.DomainReplayNode
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&node); err != nil {
+	node, err := typedef.DecodeStatisticsReplayNode(data)
+	if err != nil {
 		return sqltype.Value{}, err
 	}
 	auth := c.host.Authority()
@@ -65,15 +62,14 @@ func (c SnapshotCodec) Decode(usage sqltype.Usage, data json.RawMessage) (sqltyp
 	env := typedef.DomainReplayEnv{
 		Context:      c.ctx,
 		Catalog:      c.read,
+		Roles:        auth.Access().Roles,
 		Input:        local.Input,
 		Output:       local.Output,
 		Scalar:       c.scalar,
 		ValidateType: (stored.TypeProvider{}).Validate,
 	}
+	env.Predicate = c.host.ReplayTreePredicate(c.ctx, local.Input)
 	env.StatisticsTree = sqltype.StatisticsRetainedTreeValue
-	if _, err := decoder.Token(); err != io.EOF {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid statistics value constructor")
-	}
 	value, _, err := typedef.RestoreDomainReplayNode(&env, usage, &node)
 	if err != nil {
 		return sqltype.Value{}, err

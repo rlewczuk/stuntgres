@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
@@ -23,6 +24,7 @@ func TestDeparsePartitionBoundCapture(t *testing.T) {
 		f.child.RelationKind = kind
 		f.child.Membership.Lower = []catalog.PartitionDatum{f.datum(t, 0, "0")}
 		f.child.Membership.Upper = []catalog.PartitionDatum{f.datum(t, 0, "10")}
+		f.child.Membership.ReleaseTree = enginetest.Must(catalog.CapturePartitionBoundTree(t.Context(), f.child.Membership, f.parent.Partition.Keys))
 		source := f.view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ClassOID})
 		row, err := pgcatalog.ClassRow(pgcatalog.Input{Context: t.Context(), Catalog: f.view, Source: source}, f.child)
 		if err != nil {
@@ -95,7 +97,7 @@ func TestDeparsePartitionExpressionDelegation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree := plan.BoundTree{Expression: plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: value}}
+	tree := plan.BoundTree{Expression: plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage(), ReleaseTree: enginetest.Must(sqltype.NewNodeTreeConst(t.Context(), integer.Usage(), value))}, Value: value}}
 	if _, _, ok := pgcatalog.PartitionBoundParts(tree); ok {
 		t.Fatal("ordinary expression acquired partition-bound authority")
 	}

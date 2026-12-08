@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
@@ -79,21 +80,18 @@ func CloneTrigger(
 	}
 	if p.When != nil {
 		var err error
-		p.When, err = RemapExpression(p.When, ref, slots)
-		if err != nil {
-			return Trigger{}, err
-		}
-		mapper := &ViewQueryRemapper{Catalog: read, Type: typ, Procedure: procedure}
-		p.When, _, err = mapper.retag(p.When, typ)
-		if err != nil {
-			return Trigger{}, err
-		}
+		ctx := context.Background()
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{parent.Address(): child.Address()}
-		p.Presentation, err = RemapView(read, p.Presentation, mapping, ref, typ, nil, procedure)
+		mapper := newRuleRemapper(ctx, read, ref, typ, nil, 0, objectAddressMapper(mapping), procedure, nil)
+		p.When, err = mapper.scalar(p.When, ScalarRemap{RowRef: ref, Slots: slots, Query: mapper.Nested})
 		if err != nil {
 			return Trigger{}, err
 		}
-		binding, err := RemapRuleBinding(read, *p.Binding, ref, typ, nil, procedure)
+		p.Presentation, err = remapViewMapped(ctx, read, p.Presentation, mapping, ref, typ, nil, nil, mapper)
+		if err != nil {
+			return Trigger{}, err
+		}
+		binding, err := remapRuleBindingMapped(read, *p.Binding, ref, typ, nil, mapper)
 		if err != nil {
 			return Trigger{}, err
 		}

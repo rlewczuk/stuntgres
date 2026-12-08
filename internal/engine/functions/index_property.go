@@ -167,7 +167,12 @@ func BindIndexPropertyStructure(b Binder, raw parser.FunctionExpr, foldNull bool
 		return nil, err
 	}
 	if foldNull && null {
-		return b.Literal(sqltype.Null(n.Usage.Type), raw.Pos), nil
+		input := n.Args[kind.count()-1].ResultUsage().Collation.ID
+		root, err := releaseCall(n.Info, 0, input, n.Args[:kind.count()]...)
+		if err != nil {
+			return nil, err
+		}
+		return b.Literal(sqltype.Null(n.Usage.Type), raw.Pos, root), nil
 	}
 	if kind != AccessMethodProperty {
 		n.oidUsage = b.Type(sqltype.Oid).Usage()

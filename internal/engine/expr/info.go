@@ -52,6 +52,9 @@ type Info struct {
 	CollationConflictPos          parser.Position
 	RoutineReference              RoutineReference
 	RoutineRecipeReference        RoutineRecipeReference // Borrowed immutable defining recipe of a grafted stored node.
+	// ReleaseTree is producer-captured PostgreSQL analysis metadata. It is
+	// independent of native presentation and executable provider authority.
+	ReleaseTree *sqltype.NodeTreePayload
 }
 
 func (i Info) ResultUsage() sqltype.Usage                         { return i.Usage }
@@ -86,8 +89,9 @@ func (i Info) RoutineBodyInputs(inputs []sqltype.Value) RoutineBodyInputs {
 	}
 	return facts
 }
-func (i Info) FoldOccurrence() uint32           { return i.Occurrence }
-func (i Info) FoldSource() FoldSourceOccurrence { return i.Source }
+func (i Info) PostgresNodeTree() *sqltype.NodeTreePayload { return i.ReleaseTree }
+func (i Info) FoldOccurrence() uint32                     { return i.Occurrence }
+func (i Info) FoldSource() FoldSourceOccurrence           { return i.Source }
 func (i Info) ImplicitCollationConflict() (sqltype.CollationRef, sqltype.CollationRef, parser.Position) {
 	return i.CollationLeft, i.CollationRight, i.CollationConflictPos
 }
@@ -106,6 +110,11 @@ func InfoOf(node Expr) Info {
 		CollationLeft:        left,
 		CollationRight:       right,
 		CollationConflictPos: position,
+	}
+	if source, ok := node.(interface {
+		PostgresNodeTree() *sqltype.NodeTreePayload
+	}); ok {
+		info.ReleaseTree = source.PostgresNodeTree()
 	}
 	if source, ok := node.(interface{ FoldOccurrence() uint32 }); ok {
 		info.Occurrence = source.FoldOccurrence()

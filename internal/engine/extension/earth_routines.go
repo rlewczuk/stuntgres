@@ -104,6 +104,10 @@ func (p *earthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extensio
 		if err != nil {
 			return fmt.Errorf("stuntgres: invalid %s declaration body: %w", op.Name(), err)
 		}
+		proc.DeclarationBody, err = captureEarthDeclaration(stage.Context(), stage.CurrentRead(), ext, earth, cube.SQLType, op, proc.DeclarationBody)
+		if err != nil {
+			return err
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
 		}

@@ -19,14 +19,39 @@ import (
 // RewriteQualCarrier retains the installed rule, including its frozen binding.
 // A nil rule is the absent qualification of an actual view definition.
 type RewriteQualCarrier struct {
-	rule *Rule
-	view *View
+	rule     *Rule
+	view     *View
+	relation ids.ObjectAddress
 }
+
+func (t RewriteQualCarrier) ReplayRelation() ids.ObjectAddress { return t.relation }
 
 // RewriteActionCarrier retains actual installed definitions, never an OID lookup.
 type RewriteActionCarrier struct {
 	rule *Rule
 	view *View
+}
+
+var absentRewriteQual = sqltype.NewNodeTreeEmpty()
+
+func (t RewriteQualCarrier) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if t.rule != nil && t.rule.condition != nil {
+		return plan.ExpressionNodeTree(t.rule.condition)
+	}
+	if t.rule != nil || t.view != nil {
+		return absentRewriteQual
+	}
+	return nil
+}
+
+func (t RewriteActionCarrier) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if t.view != nil {
+		return t.view.parts.RewriteTree
+	}
+	if t.rule != nil {
+		return t.rule.releaseTree
+	}
+	return nil
 }
 
 type RewriteCatalogDefinition struct {
@@ -85,20 +110,26 @@ func RewriteTrees(
 			return sqltype.Value{}, sqltype.Value{}, err
 		}
 	}
-	return rewriteTrees(ctx, typ, rule, definition)
+	return rewriteTrees(ctx, typ, owner.Address(), rule, definition)
 }
 
 // The visitor validates the captured owner and complete immutable payload once.
-func rewriteTrees(ctx context.Context, typ *sqltype.Descriptor, rule *Rule, definition *View) (sqltype.Value, sqltype.Value, error) {
+func rewriteTrees(ctx context.Context, typ *sqltype.Descriptor, owner ids.ObjectAddress, rule *Rule, definition *View) (sqltype.Value, sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, sqltype.Value{}, err
 	}
-	qual, err := sqltype.Tree(typ, RewriteQualCarrier{rule: rule, view: definition})
+	qual, err := sqltype.Tree(typ, RewriteQualCarrier{rule: rule, view: definition, relation: owner})
 	if err != nil {
 		return sqltype.Value{}, sqltype.Value{}, err
 	}
 	action, err := sqltype.Tree(typ, RewriteActionCarrier{rule: rule, view: definition})
-	return qual, action, err
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return sqltype.Value{}, sqltype.Value{}, err
+	}
+	return qual, action, nil
 }
 
 func VisitRewriteCatalog(
@@ -126,7 +157,7 @@ func VisitRewriteCatalog(
 		if err := definition.Validate(read, owner); err != nil {
 			return err
 		}
-		qual, action, err := rewriteTrees(ctx, typ, nil, definition)
+		qual, action, err := rewriteTrees(ctx, typ, owner.Address(), nil, definition)
 		if err != nil {
 			return err
 		}
@@ -146,7 +177,7 @@ func VisitRewriteCatalog(
 		}
 		for i := range list {
 			rule := &list[i]
-			qual, action, err := rewriteTrees(ctx, typ, rule, nil)
+			qual, action, err := rewriteTrees(ctx, typ, owner.Address(), rule, nil)
 			if err != nil {
 				return err
 			}

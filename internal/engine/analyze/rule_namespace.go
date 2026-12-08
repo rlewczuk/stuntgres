@@ -15,6 +15,7 @@ type RuleNamespace struct {
 	Relation                     *catalog.Relation
 	Ref                          ids.ObjectRef
 	Event                        string
+	QualificationUses            [2]bool // Analyzed OLD/NEW use in the rule's separate qualification.
 	Trigger                      bool
 	TriggerAfter                 bool
 	TriggerStatement             bool

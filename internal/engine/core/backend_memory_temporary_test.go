@@ -71,7 +71,7 @@ func TestBackendMemoryTemporaryBuiltinRetention(t *testing.T) {
 		t.Fatal("identical candidate lost retention evidence", again)
 	}
 	beforeImport := catalog.CloneState(next)
-	if _, err := typedef.ReownDomainTypes(next, nil, true, routine.RangeTypeRebinder(next, nil), retained); err != nil {
+	if _, err := typedef.ReownDomainTypes(next, nil, true, routine.RangeTypeRebinder(t.Context(), next, nil), retained); err != nil {
 		t.Fatal(err)
 	}
 	if err := stored.ReownScalarTypes(next, nil, nil); err != nil {
@@ -112,7 +112,7 @@ func TestBackendMemoryTemporaryBuiltinRetention(t *testing.T) {
 			case "mapped_namespace":
 				mapping[ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}] = ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 50000}
 			}
-			if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(candidate, mapping), evidence); err == nil {
+			if _, err := typedef.ReownDomainTypes(candidate, mapping, true, routine.RangeTypeRebinder(t.Context(), candidate, mapping), evidence); err == nil {
 				t.Fatal("invalid retained generation accepted", problem)
 			}
 			if e.CatalogRead().MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 12144}).SQLType != oldRow {

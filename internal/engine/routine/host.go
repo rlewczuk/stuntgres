@@ -1,6 +1,8 @@
 package routine
 
 import (
+	"context"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
@@ -36,6 +38,6 @@ type DDLHost interface {
 	BindSQLRoutine(auth ddl.Authority, d *catalog.Procedure, input sqltype.InputEnvironment, validateBody bool) error
 	BindSQLDefaults(ddl.Authority, *catalog.Procedure, []parser.RoutineParameter, sqltype.InputEnvironment) error
 	MaterializeHostConversions() error
-	RefreshTransformConsumers(catalog.Read, *catalog.Transform) ([]catalog.Descriptor, error)
+	RefreshTransformConsumers(context.Context, catalog.Read, *catalog.Transform) ([]catalog.Descriptor, error)
 	RefreshStoredRoutineConsumers(catalog.Read, *catalog.Procedure, *catalog.Procedure) error
 }

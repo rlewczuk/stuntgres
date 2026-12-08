@@ -6,7 +6,15 @@ import (
 	"strings"
 
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
+
+func (p *RoutineProgram) PostgresNodeTree() *sqltype.NodeTreePayload {
+	if p == nil {
+		return nil
+	}
+	return p.releaseTree
+}
 
 // StructuralOutput retains the ordered actual command syntax of checked actions.
 // No catalog, mutable execution state, or authorization is retained for output.

@@ -122,6 +122,20 @@ func (p *RulePlan) Finish(h Host, auth ddl.Authority) (RelationChange, error) {
 	}
 	if _, create := p.stmt.(*parser.CreateRule); create && p.parts.Event != "" {
 		var err error
+		var nothing *sqltype.NodeTreePayload
+		if len(p.parts.Actions) == 0 {
+			if p.parts.ConditionBinding != nil {
+				nothing = p.parts.ConditionBinding.ReleaseTree
+			} else {
+				nothing, err = analyze.RuleNothingNodeTree(p.old)
+				if err != nil {
+					return RelationChange{}, err
+				}
+			}
+		}
+		if err := stored.SealRuleNodeTree(&p.parts, nothing); err != nil {
+			return RelationChange{}, err
+		}
 		p.parts.References, err = RuleReferences(h.Context(), h.AccessView(auth).Catalog, stored.NewRule(p.parts))
 		if err != nil {
 			return RelationChange{}, err

@@ -259,6 +259,10 @@ func (b *Binder) CoerceArgument(argument functions.Argument, request functions.C
 			return nil, err
 		}
 		info.Property = CoercionProperties(node, coercionPlan)
+		info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Implicit)
+		if err != nil {
+			return nil, err
+		}
 		return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Implicit}, nil
 	case functions.ConditionalArgument:
 		return b.CoerceConditional(operand, request.Target, request.Label)
@@ -285,12 +289,25 @@ func (b *Binder) CoerceArgument(argument functions.Argument, request functions.C
 				var info expr.Info
 				info, err = b.coercionInfo(b.Info(request.Target, node.SourcePosition(), CoercionProperties(node, request.Plan)), node)
 				if err == nil {
+					info, err = b.releaseCoercion(info, node, request.Plan, sqltype.Explicit)
+				}
+				if err == nil {
 					node = plan.CoercionExpr{Info: info, Child: node, Plan: request.Plan, Mode: sqltype.Explicit}
 				}
 			}
 		}
 		if err != nil {
 			return nil, err
+		}
+		if request.Intent == functions.TypeNameCastArgument && argument.Usage.Type != nil {
+			root, err := b.CaptureReleaseCoercion(argument.Expression, node.ResultUsage(), sqltype.Explicit, 0)
+			if err != nil {
+				return nil, err
+			}
+			node, err = attachReleaseTree(node, root)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if request.Intent == functions.TypeNameCastArgument {
 			b.Prepared.CaptureComposite(PreparedTypeKey{Offset: request.TypeNameCallPosition.Offset, Kind: TypeNameCast}, request.Target, nil)
@@ -329,7 +346,11 @@ func (b *Binder) CoerceArgument(argument functions.Argument, request functions.C
 		if request.PreserveProperties {
 			properties = node.Properties()
 		}
-		return plan.CoercionExpr{Info: b.Info(request.Target, pos, properties), Child: node, Plan: request.Plan, Mode: sqltype.Implicit}, nil
+		info, err := b.releaseCoercion(b.Info(request.Target, pos, properties), node, request.Plan, sqltype.Implicit)
+		if err != nil {
+			return nil, err
+		}
+		return plan.CoercionExpr{Info: info, Child: node, Plan: request.Plan, Mode: sqltype.Implicit}, nil
 	case functions.AssignmentFormalArgument:
 		if !b.Clause.SelectedCallArguments || argument.Expression == nil || argument.Usage.Type == nil {
 			return b.Bind(argument.Raw, ExpressionPolicy{Context: AssignmentContext, Expected: request.Target, Mode: sqltype.Implicit})
@@ -387,6 +408,10 @@ func (b *Binder) CoerceArgument(argument functions.Argument, request functions.C
 	if err == nil && info.RoutineReference == nil {
 		info, err = b.coercionRoutineInfo(info, node)
 	}
+	if err != nil {
+		return nil, err
+	}
+	info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Implicit)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +505,10 @@ func (b *Binder) CoerceParameter(p plan.ParameterExpr, u sqltype.Usage) (expr.Ex
 		return nil, d
 	}
 	b.Params.Parameters[p.Number] = u.Type.Usage()
-	return plan.ParameterExpr{Info: b.Info(u.Type.Usage(), p.Pos, p.Property), Number: p.Number}, nil
+	info := b.Info(u.Type.Usage(), p.Pos, p.Property)
+	var err error
+	info.ReleaseTree, err = b.releaseParam(info.Usage, p.Number)
+	return plan.ParameterExpr{Info: info, Number: p.Number}, err
 }
 
 func (b *Binder) finalizeOperand(o ComparisonOperand, typ *sqltype.Descriptor) (expr.Expr, error) {

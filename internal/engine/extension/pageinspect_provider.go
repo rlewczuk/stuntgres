@@ -138,7 +138,10 @@ func (p *PageinspectProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/pageinspect", true
 		if m.Source == "" {
 			proc.Display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
-			proc.DeclarationBody = pageinspectAttrsBodies[i-pageinspectAttrsFirstSlot]
+			proc.DeclarationBody, err = capturePageinspectDeclaration(stage.Context(), stage.CurrentRead(), ext.Members, i)
+			if err != nil {
+				return err
+			}
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
@@ -213,7 +216,7 @@ func pageinspectProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	if in.p.Installed != m.Declaration ||
 		in.p.Display != display ||
-		in.p.DeclarationBody != body ||
+		!sameDeclarationBody(in.p.DeclarationBody, body) ||
 		in.p.Language != (ids.ObjectAddress{}) ||
 		in.p.SQLBody != nil ||
 		in.p.SQLDefaults != nil ||

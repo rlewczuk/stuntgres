@@ -99,6 +99,10 @@ func (b *Binder) likeOperand(o ComparisonOperand, target *sqltype.Descriptor) (e
 	if err != nil {
 		return nil, err
 	}
+	info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Implicit)
+	if err != nil {
+		return nil, err
+	}
 	return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Implicit}, nil
 }
 

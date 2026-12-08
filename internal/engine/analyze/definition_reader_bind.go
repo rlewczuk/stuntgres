@@ -7,6 +7,9 @@ import (
 )
 
 func (b *Binder) DefinitionReader() catalog.DefinitionReader {
+	if b.Host == nil { // A stored definition is captured from its catalog alone.
+		return nil
+	}
 	return b.Host.BindingDefinition(b.Query.Auth)
 }
 

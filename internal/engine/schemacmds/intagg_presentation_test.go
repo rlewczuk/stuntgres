@@ -108,9 +108,9 @@ func intaggUnitRecipes(t *testing.T) {
 				state.UnbindName(catalog.DescriptorNameKey(e.Catalog.State.Get(address)))
 				state.RemoveDescriptor(address)
 			}
-			remap := extension.DescriptorRemapper(mapping)
+			remap := extension.DescriptorRemapper(t.Context(), mapping)
 			for address, destination := range mapping {
-				d := remap(e.Catalog.State.Get(address))
+				d := enginetest.Must(remap(e.Catalog.State.Get(address)))
 				state.SetDescriptor(destination, d)
 				state.BindName(catalog.DescriptorNameKey(d), destination)
 			}

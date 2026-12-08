@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -20,12 +21,17 @@ func ReownExpressions(
 	typesOnly bool,
 	routineRemap *catalog.RoutineRemap,
 ) error {
-	return reownExpressions(view, next, mapping, typesOnly, routineRemap, true, catalog.Read{})
+	ctx := context.Background()
+	if routineRemap != nil {
+		ctx = nonNilContext(routineRemap.Context)
+	}
+	return reownExpressions(ctx, view, next, mapping, typesOnly, routineRemap, true, catalog.Read{})
 }
 
 // Transform refresh already stabilized its routine declarations and payloads.
 // Reuse the same expression owner without allocating another seed revision pass.
 func reownExpressions(
+	ctx context.Context,
 	view catalog.Read,
 	next *catalog.State,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
@@ -34,6 +40,7 @@ func reownExpressions(
 	refreshRoutines bool,
 	original catalog.Read,
 ) error {
+	ctx = nonNilContext(ctx)
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
 		return reownExpressionReference(view, next, mapping, typesOnly, old)
 	}
@@ -52,9 +59,9 @@ func reownExpressions(
 			}
 			return old
 		}
-		routineRemap = NewRoutineRemap(view, mapping, leaf, nil, typesOnly)
+		routineRemap = newRoutineRemap(ctx, view, mapping, leaf, nil, typesOnly, nil, nil)
 	}
-	if err := ReownInstalledDomainChecks(view, next, mapping, typesOnly, routineRemap); err != nil {
+	if err := reownInstalledDomainChecks(ctx, view, next, mapping, typesOnly, routineRemap); err != nil {
 		return err
 	}
 	if createdRemap && !typesOnly {
@@ -64,16 +71,9 @@ func reownExpressions(
 	}
 	typ, collation, procedure := routineRemap.Type, routineRemap.Collation, routineRemap.Procedure
 	refresh := dependencyRefresh(routineRemap.RefreshDependency)
-	mapper := &ViewQueryRemapper{
-		Catalog:           view,
-		Ref:               func(ref ids.ObjectRef) ids.ObjectRef { return ref },
-		Type:              typ,
-		Collation:         collation,
-		Procedure:         procedure,
-		refreshDependency: refresh,
-	}
-	retag := func(node expr.Expr) (expr.Expr, bool, error) {
-		return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: procedure, Collation: collation}, mapper.Nested, nil)
+	mapper := newRuleRemapper(ctx, view, ref, typ, collation, 0, objectAddressMapper(mapping), procedure, refresh)
+	mapScalar := func(node expr.Expr) (expr.Expr, error) {
+		return mapper.scalar(node, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 	}
 	statisticsRetag := func(node expr.Expr) (expr.Expr, bool, error) {
 		if typesOnly && !routineExpressionChanged(view, node, typ) {
@@ -82,9 +82,9 @@ func reownExpressions(
 			// preflight proves it unchanged; the full mapper still checks hidden
 			// type/collation/provider fields and reports actual retag changes.
 			identity := func(p *catalog.Procedure) (*catalog.Procedure, error) { return p, nil }
-			return MapExpression(view, node, ScalarRetag{Type: typ, Procedure: identity, Collation: collation}, mapper.Nested, nil)
+			return mapExpressionRelease(mapper, view, node, &ScalarRetag{Context: ctx, Type: typ, Procedure: identity, Collation: collation}, mapper.Nested, nil, nil)
 		}
-		return retag(node)
+		return mapper.retag(node, typ)
 	}
 	if typesOnly && refreshRoutines {
 		if err := reownRoutineTypes(view, next, typ, routineRemap); err != nil {
@@ -119,7 +119,7 @@ func reownExpressions(
 		}
 		if publication, ok := descriptor.(*catalog.PublicationRelation); ok {
 			if condition := PolicyOf(publication.Filter); condition != nil {
-				frozen, err := remapView(view, condition.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
+				frozen, err := remapView(ctx, view, condition.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
 				if err != nil {
 					return err
 				}
@@ -130,7 +130,7 @@ func reownExpressions(
 			continue
 		}
 		if statistics, ok := descriptor.(*catalog.Statistics); ok {
-			copy, err := reownStatisticsExpressions(statistics, ref, statisticsRetag)
+			copy, err := reownStatisticsExpressions(ctx, statistics, ref, mapper, statisticsRetag)
 			if err != nil {
 				return err
 			}
@@ -176,18 +176,14 @@ func reownExpressions(
 			copy := *domain
 			if !installedDomainCheckRecipes(domain) {
 				var err error
-				copy.DomainChecks, err = reownDomainCheckDefinitions(view, domain.DomainChecks, ref, retag, refresh)
+				copy.DomainChecks, err = reownDomainCheckDefinitions(ctx, view, domain.DomainChecks, ref, mapScalar, refresh)
 				if err != nil {
 					return err
 				}
 			}
 			if domain.DomainDefault != nil {
 				definition := *domain.DomainDefault
-				node, err := RemapExpression(definition.Expression, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err := mapScalar(definition.Expression)
 				if err != nil {
 					return err
 				}
@@ -208,7 +204,7 @@ func reownExpressions(
 		if d.HasTriggers() {
 			previous := d
 			var err error
-			d, err = remapTriggers(view, d, mapping, ref, typ, collation, procedure, refresh, typeEvolution)
+			d, err = remapTriggers(ctx, view, d, mapping, ref, typ, collation, procedure, refresh, typeEvolution)
 			if err != nil {
 				return err
 			}
@@ -218,7 +214,7 @@ func reownExpressions(
 		}
 		if len(RulesOf(d)) != 0 {
 			var err error
-			d, err = remapRules(view, d, mapping, ref, typ, collation, procedure, refresh)
+			d, err = remapRules(ctx, view, d, mapping, ref, typ, collation, procedure, refresh)
 			if err != nil {
 				return err
 			}
@@ -239,11 +235,7 @@ func reownExpressions(
 			copy := *d
 			copy.ColumnMeta.Defaults = make(map[int32]catalog.ColumnDefault, len(d.ColumnMeta.Defaults))
 			for attribute, definition := range d.ColumnMeta.Defaults {
-				node, err := RemapExpression(definition.Expression, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err := mapScalar(definition.Expression)
 				if err != nil {
 					return err
 				}
@@ -261,20 +253,12 @@ func reownExpressions(
 			copy := *d
 			copy.ColumnMeta.Generations = make(map[int32]catalog.ColumnGeneration, len(d.ColumnMeta.Generations))
 			for attribute, definition := range d.ColumnMeta.Generations {
-				node, err := RemapExpression(definition.Expression, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err := mapScalar(definition.Expression)
 				if err != nil {
 					return err
 				}
 				definition.Expression = node
-				planned, err := RemapExpression(definition.Planned, ref, nil)
-				if err != nil {
-					return err
-				}
-				planned, _, err = retag(planned)
+				planned, err := mapScalar(definition.Planned)
 				if err != nil {
 					return err
 				}
@@ -293,11 +277,7 @@ func reownExpressions(
 			copy.Constraints.Check = append([]catalog.CheckConstraint(nil), d.Constraints.Check...)
 			for i := range copy.Constraints.Check {
 				c := &copy.Constraints.Check[i]
-				node, err := RemapExpression(c.Expression, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err := mapScalar(c.Expression)
 				if err != nil {
 					return err
 				}
@@ -335,20 +315,12 @@ func reownExpressions(
 					continue
 				}
 				derived := *key.Derived
-				node, err := RemapExpression(derived.Definition, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err := mapScalar(derived.Definition)
 				if err != nil {
 					return err
 				}
 				derived.Definition = node
-				node, err = RemapExpression(derived.Execution, ref, nil)
-				if err != nil {
-					return err
-				}
-				node, _, err = retag(node)
+				node, err = mapScalar(derived.Execution)
 				if err != nil {
 					return err
 				}
@@ -361,19 +333,12 @@ func reownExpressions(
 			}
 			if predicate := definition.Predicate; predicate != nil {
 				p := *predicate
-				node, err := RemapExpression(p.Definition, ref, nil)
+				var err error
+				p.Definition, err = mapScalar(p.Definition)
 				if err != nil {
 					return err
 				}
-				p.Definition, _, err = retag(node)
-				if err != nil {
-					return err
-				}
-				node, err = RemapExpression(p.Execution, ref, nil)
-				if err != nil {
-					return err
-				}
-				p.Execution, _, err = retag(node)
+				p.Execution, err = mapScalar(p.Execution)
 				if err != nil {
 					return err
 				}
@@ -389,7 +354,7 @@ func reownExpressions(
 		}
 		if catalog.HierarchyRelation(d) {
 			var err error
-			d, err = RemapPartitionDescriptor(view, d, ref, typ, mapping, typesOnly, collation, procedure)
+			d, err = remapPartitionDescriptor(ctx, view, d, ref, typ, mapping, typesOnly, collation, procedure)
 			if err != nil {
 				return err
 			}
@@ -397,7 +362,7 @@ func reownExpressions(
 		}
 		if len(d.Security.Policies) != 0 {
 			var err error
-			d, err = remapPolicies(view, d, mapping, ref, typ, collation, procedure, refresh)
+			d, err = remapPolicies(ctx, view, d, mapping, ref, typ, collation, procedure, refresh)
 			if err != nil {
 				return err
 			}
@@ -407,6 +372,7 @@ func reownExpressions(
 			continue
 		}
 		definition, err := remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
+			Context:       ctx,
 			View:          view,
 			Original:      ViewOf(d),
 			Mapping:       mapping,
@@ -424,6 +390,9 @@ func reownExpressions(
 		copy := *d
 		copy.View = ViewPayload(definition)
 		next.SetDescriptor(address, &copy)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if routineRemap != nil {
 		return routineRemap.Finish()

@@ -77,7 +77,7 @@ func capturePGStatisticExt(in Input) ([][]sqltype.Value, error) {
 			for i := range expressions {
 				expressions[i] = d.Expressions.At(i).Definition()
 			}
-			row[8], err = sqltype.Tree(in.Source.Columns[8].Usage.Type, plan.OwnExpressionListTree(expressions))
+			row[8], err = plan.CatalogExpressionList(in.Source.Columns[8].Usage.Type, expressions)
 			if err != nil {
 				return nil, err
 			}

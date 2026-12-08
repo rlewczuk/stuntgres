@@ -16,12 +16,8 @@ import (
 // persistent replacement. Compare at current row authority without changing
 // either descriptor or remapping external provider references.
 func SameInheritedExpression(mapped, child expr.Expr, d *catalog.Relation, v catalog.Read) bool {
-	if analyze.SameGroupExpression(mapped, child) {
-		return true
-	}
-	identity := analyze.LikeInput{Source: d}
-	current, err := stored.RemapLikeExpression(&identity, child, d, v)
-	return err == nil && analyze.SameGroupExpression(mapped, current)
+	same, err := analyze.CompareOwnerRowExpressions(mapped, child, analyze.LikeInput{Source: d}, d, v)
+	return err == nil && same
 }
 
 // Existing CHECK attachment follows PostgreSQL's cooked deparsed-definition
@@ -204,14 +200,28 @@ func ValidateInheritance(v catalog.Read, d *catalog.Relation) error {
 			}
 			mapper := analyze.LikeInput{Source: parent, TargetSlots: make([]int, len(parent.Columns))}
 			for i, c := range parent.Columns {
-				mapper.TargetSlots[i] = d.Index[c.Name]
+				target, exists := d.Index[c.Name]
+				if !exists || target < 0 || target >= len(d.Attributes) {
+					return invalid()
+				}
+				mapper.TargetSlots[i] = target
 			}
-			node, err := stored.RemapLikeExpression(&mapper, parent.Constraints.Check[source].Expression, d, v)
+			left, right := parent.Constraints.Check[source].Expression, d.Constraints.Check[child].Expression
+			if stored.ValidateExpressionProviders(v, left) != nil || stored.ValidateExpressionProviders(v, right) != nil {
+				return invalid()
+			}
+			same, err := analyze.CompareOwnerRowExpressions(left, right, mapper, d, v)
 			if err != nil {
 				return invalid()
 			}
-			same, err := sameInheritedCheck(context.Background(), node, d.Constraints.Check[child].Expression, d, v)
-			if err != nil || !same {
+			if !same {
+				// The incumbent context-free CHECK-definition fallback only
+				// renders unchanged carriers. It never remaps or mints payloads.
+				leftSQL, leftErr := (stored.Deparser{Catalog: v, Relation: parent}).SQL(context.Background(), left, stored.DeparseParent{})
+				rightSQL, rightErr := (stored.Deparser{Catalog: v, Relation: d}).SQL(context.Background(), right, stored.DeparseParent{})
+				same = leftErr == nil && rightErr == nil && leftSQL == rightSQL
+			}
+			if !same {
 				return invalid()
 			}
 		}

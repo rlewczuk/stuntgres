@@ -83,13 +83,13 @@ func TestPgstattupleHeapExpressionIdentity(t *testing.T) {
 			mapping[address] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(910001 + i)}
 		}
 		state := catalog.CloneState(view.State())
-		descriptor := extension.DescriptorRemapper(mapping)
+		descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 		for old := range mapping {
 			state.UnbindName(catalog.DescriptorNameKey(view.Get(old)))
 			state.RemoveDescriptor(old)
 		}
 		for old, destination := range mapping {
-			d := descriptor(view.Get(old))
+			d := enginetest.Must(descriptor(view.Get(old)))
 			state.SetDescriptor(destination, d)
 			state.BindName(catalog.DescriptorNameKey(d), destination)
 		}

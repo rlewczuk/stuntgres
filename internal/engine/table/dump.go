@@ -112,7 +112,7 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 		// they never take a bounded target.
 		bounded := func(i int) bool {
 			_, generated := t.Descriptor.ColumnMeta.Generations[t.Attributes[i]]
-			return !generated && !typedef.ContainsStoredDomainNull(row[i]) && regobj.ConstructorArrayTargetBounds(row[i]) != ""
+			return !generated && !typedef.ContainsStoredDomainNull(row[i]) && !containsTreeDatum(row[i]) && regobj.ConstructorArrayTargetBounds(row[i]) != ""
 		}
 		boundedConstructor := false
 		for i := range row {
@@ -168,7 +168,7 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 				node := typedef.DomainReplayNode{Kind: "timestamp_exact", Scalar: &text}
 				replayCells = append(replayCells, typedef.DomainReplayCell{Column: t.Columns[i].Name, Value: &node})
 				literal = sqltype.QuoteLiteral(text)
-			} else if typedef.ContainsStoredDomainNull(v) {
+			} else if typedef.ContainsStoredDomainNull(v) || containsTreeDatum(v) {
 				node, captureErr := CaptureDomainReplayNode(ctx, catalogView, t.Columns[i].Usage, v)
 				if captureErr != nil {
 					return captureErr
@@ -239,6 +239,11 @@ func (t *DumpRelation) RowReplayReferences(ctx context.Context, catalog catalog.
 			continue
 		}
 		for i, column := range t.Columns {
+			if _, generated := t.Descriptor.ColumnMeta.Generations[t.Attributes[i]]; !generated && containsTreeDatum(version.Values[i]) {
+				if err := walkDatumTreeReplayReferences(ctx, catalog, version.Values[i], add); err != nil {
+					return err
+				}
+			}
 			if err := regobj.WalkRoutineReferences(catalog, version.Values[i], add); err != nil {
 				return err
 			}

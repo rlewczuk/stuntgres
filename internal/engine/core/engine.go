@@ -19,6 +19,7 @@ import (
 	"stuntgres/internal/engine/hbarules"
 	"stuntgres/internal/engine/identfile"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
@@ -242,6 +243,15 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.initializeBackendMemoryRowType(); err != nil {
 		return nil, err
 	}
+	// Released declaration payloads are built on first use from the seed.
+	var seed catalog.Read
+	seedRead := func() catalog.Read { return seed }
+	if err := routine.CaptureBuiltinDeclarationBodies(e.Catalog.Current(), seedRead); err != nil {
+		return nil, err
+	}
+	if err := pgcatalog.CaptureBuiltinRewriteDeclarations(e.Catalog.Current(), seedRead); err != nil {
+		return nil, err
+	}
 	if err := e.Catalog.ValidateSeed(builtinSeed); err != nil {
 		return nil, err
 	}
@@ -249,6 +259,7 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.initializeInitialPrivileges(); err != nil {
 		return nil, err
 	}
+	seed = e.Catalog.Current()
 	// Record genuine owner initialization only after all fallible setup succeeds.
 	// The provider remains zero-value-ready; reads never invent reset metadata.
 	initializedAt := time.Now().UTC().Truncate(time.Microsecond)

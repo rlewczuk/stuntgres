@@ -17,6 +17,10 @@ func (b *Binder) ruleWholeRow(side parser.Identifier, pos parser.Position) (expr
 		members = make([]sqltype.CompositeMember, len(d.Columns))
 	}
 	properties := expr.Properties{RowDependent: true}
+	state := b.releaseState()
+	depth := state.ruleWholeRowDepth
+	state.ruleWholeRowDepth++
+	defer func() { state.ruleWholeRowDepth = depth }()
 	for i, column := range d.Columns {
 		var err error
 		fields[i], _, err = b.RuleColumn(parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{side, {Text: column.Name, Pos: pos}}}, Pos: pos})
@@ -39,5 +43,12 @@ func (b *Binder) ruleWholeRow(side parser.Identifier, pos parser.Position) (expr
 	if side.Text == "new" {
 		ruleSide = 2
 	}
-	return plan.RowExpr{Info: b.Info(typ.Usage(), pos, properties), Fields: fields, RuleSide: ruleSide}, nil
+	state.ruleWholeRowDepth = depth
+	info := b.Info(typ.Usage(), pos, properties)
+	var err error
+	info.ReleaseTree, err = b.releaseRuleWholeRow(ruleSide, info.Usage)
+	if err != nil {
+		return nil, err
+	}
+	return plan.RowExpr{Info: info, Fields: fields, RuleSide: ruleSide}, nil
 }

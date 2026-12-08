@@ -135,15 +135,15 @@ func TestDblinkUpdateProviderIdentity(t *testing.T) {
 		ext.Members[0]: {ClassID: ids.ProcedureClassID, ObjectID: 940002},
 		ext.Members[1]: {ClassID: ids.ProcedureClassID, ObjectID: 940003},
 	}
-	remap := extension.DescriptorRemapper(mapping)
-	mappedExt := remap(ext).(*catalog.Extension)
-	mappedProc := remap(p).(*catalog.Procedure)
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
+	mappedExt := enginetest.Must(remap(ext)).(*catalog.Extension)
+	mappedProc := enginetest.Must(remap(p)).(*catalog.Procedure)
 	if mappedExt.Installation == ext.Installation || !mappedExt.Installation.Valid() || mappedProc.Origin.Installation != mappedExt.Installation || !mappedProc.Origin.Valid(mapping[p.Address()]) || mappedExt.Installation.Declarations[2].Address() != mapping[p.Address()] || ext.Installation.Declarations[2].Address() != p.Address() {
 		t.Fatal("remap split or mutated sealed recipe")
 	}
 	// This fixture relocates the three incumbent constructor addresses only.
 	for slot, address := range ext.Members[:3] {
-		member := remap(view.MustProcedure(address)).(*catalog.Procedure)
+		member := enginetest.Must(remap(view.MustProcedure(address))).(*catalog.Procedure)
 		if mappedExt.Members[slot] != mapping[address] || member.Extension != mapping[ext.Address()] || member.Origin.Installation != mappedExt.Installation || member.Origin.Declaration != slot || !member.Origin.Valid(member.Address()) || ext.Installation.Declarations[slot].Address() != address {
 			t.Fatal("remapping broke sealed cohort or mutated source", slot)
 		}

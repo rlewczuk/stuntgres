@@ -14,8 +14,11 @@ type JSONTable struct {
 	Raw   *parser.JSONTable
 	Args  []expr.Expr
 	Level JSONTableLevel
-	Rows  sqltype.JSONTableRows
-	Depth int
+	// ReleaseDocument is the formatted analyzing operand before TABLEFUNC
+	// wraps it in the top-level JSON_TABLE JsonExpr.
+	ReleaseDocument *sqltype.NodeTreePayload
+	Rows            sqltype.JSONTableRows
+	Depth           int
 }
 
 func newJSONTable(info expr.Info, raw *parser.JSONTable, args []expr.Expr, level JSONTableLevel) (JSONTable, error) {
@@ -209,7 +212,9 @@ func (e JSONTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 		return nil, err
 	}
 	info.Usage = shape.Usage()
-	return newJSONTable(info, e.Raw, children, e.Level)
+	next, err := newJSONTable(info, e.Raw, children, e.Level)
+	next.ReleaseDocument = e.ReleaseDocument
+	return next, err
 }
 func (e JSONTable) IntrinsicVolatility() expr.Volatility           { return e.Property.Volatility }
 func (e JSONTable) PlanningFold() expr.Fold                        { return expr.FoldNever }

@@ -16,7 +16,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) bindBuiltinOperator(r parser.OperatorExpr, policy ExpressionPolicy) (expr.Expr, error) {
+func (b *Binder) bindBuiltinOperator(r parser.OperatorExpr, policy ExpressionPolicy) (node expr.Expr, bindError error) {
+	defer func() {
+		if bindError == nil {
+			node, bindError = b.captureOperatorResult(r, node)
+		}
+	}()
 	if r.SQLSimilar {
 		return functions.BindSimilar(b, r)
 	}
@@ -353,7 +358,20 @@ func (b *Binder) BindCatalogOperator(raw parser.OperatorExpr, policy ExpressionP
 		for i := range args {
 			raw.Args[i] = parser.ParameterExpr{Number: -i - 1, Pos: args[i].SourcePosition()}
 		}
-		return b.bindBuiltinOperator(raw, policy)
+		node, err := b.bindBuiltinOperator(raw, policy)
+		if err != nil || !b.capturesReleaseScalar() {
+			return node, err
+		}
+		implementation, _ := set.catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: d.Function})
+		list, err := b.releaseOperatorArguments(implementation, expr.InfoOf(node), args)
+		if err != nil {
+			return nil, err
+		}
+		root, err := releaseOperator(sqltype.NodeTreeOpExpr, expr.InfoOf(node), d, b.releaseArgumentCollation(args), list)
+		if err != nil {
+			return nil, err
+		}
+		return attachReleaseTree(node, root)
 	}
 	routine, _ := set.catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: d.Function})
 	if routine == nil {
@@ -369,6 +387,16 @@ func (b *Binder) BindCatalogOperator(raw parser.OperatorExpr, policy ExpressionP
 	info.Pos = raw.Pos
 	// Admission belongs to the actual provider only, not twice to the wrapper.
 	info.RoutineReference = nil
+	if b.capturesReleaseScalar() {
+		list, err := b.releaseOperatorArguments(routine, info, args)
+		if err != nil {
+			return nil, err
+		}
+		info.ReleaseTree, err = releaseOperator(sqltype.NodeTreeOpExpr, info, d, b.releaseArgumentCollation(args), list)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return plan.SelectedOperatorExpr{Info: info, Operator: d, Ref: ref, Provider: provider}, nil
 }
 

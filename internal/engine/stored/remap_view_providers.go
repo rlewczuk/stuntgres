@@ -13,14 +13,22 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (m *ViewQueryRemapper) retag(node expr.Expr, typ func(*sqltype.Descriptor) *sqltype.Descriptor) (expr.Expr, bool, error) {
+func (m *ViewQueryRemapper) retag(node expr.Expr, typ func(*sqltype.Descriptor) *sqltype.Descriptor) (result expr.Expr, changed bool, err error) {
+	defer func() {
+		if err != nil && m.queryDepth == 0 {
+			m.discard()
+		}
+	}()
 	procedure := m.Procedure
 	if procedure == nil {
 		// Structural type-only mapping preserves existing authority; it does
 		// not acquire destination principal or catalog provenance.
-		procedure = func(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
+		procedure = keepProcedure
 	}
-	return MapExpression(m.Catalog, node, ScalarRetag{Type: typ, Procedure: procedure, Collation: m.Collation}, nil, nil)
+	if typ == nil {
+		typ = keepType
+	}
+	return mapExpressionRelease(m, m.Catalog, node, &ScalarRetag{Context: m.ctx(), Type: typ, Procedure: procedure, Collation: m.Collation}, nil, nil, nil)
 }
 
 func (m *ViewQueryRemapper) procedure(original *catalog.Procedure) (*catalog.Procedure, error) {
@@ -32,7 +40,9 @@ func (m *ViewQueryRemapper) procedure(original *catalog.Procedure) (*catalog.Pro
 
 // usage maps a usage's type and collation to their remapped generations.
 func (m *ViewQueryRemapper) usage(old sqltype.Usage) (sqltype.Usage, error) {
-	old.Type = m.Type(old.Type)
+	if m.Type != nil {
+		old.Type = m.Type(old.Type)
+	}
 	if m.Collation == nil {
 		return old, nil
 	}
@@ -109,15 +119,9 @@ func (m *ViewQueryRemapper) transitionExpression(old expr.Expr, source, destinat
 	if err := validateRoutineScalar(old, source, catalog.Read{}); err != nil {
 		return nil, err
 	}
-	next, err := RemapScalar(old, m.Ref, ScalarRemap{Query: m.Nested, RoutineFormals: len(source), Address: m.addressMapper})
+	next, err := m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: len(source), Address: m.addressMapper})
 	if err != nil {
 		return nil, err
-	}
-	if !m.referencesOnly {
-		next, _, err = m.retag(next, m.Type)
-		if err != nil {
-			return nil, err
-		}
 	}
 	if err := validateRoutineScalar(next, destination, catalog.Read{}); err != nil {
 		return nil, err
@@ -363,11 +367,19 @@ func (m *ViewQueryRemapper) CTE(old *plan.CTEDefinition) (result *plan.CTEDefini
 	m.queryDepth++
 	defer func() {
 		m.queryDepth--
-		if m.queryDepth == 0 && err != nil {
-			m.queries = nil
-			m.ctes = nil
+		if err == nil {
+			err = m.ctx().Err()
+		}
+		if err != nil {
+			result = nil
+			if m.queryDepth == 0 {
+				m.discard()
+			}
 		}
 	}()
+	if err := m.ctx().Err(); err != nil {
+		return nil, err
+	}
 	if mapped := m.ctes[old]; mapped != nil {
 		return mapped, nil
 	}
@@ -402,13 +414,10 @@ func (m *ViewQueryRemapper) CTE(old *plan.CTEDefinition) (result *plan.CTEDefini
 		}
 	}
 	if old.Query != nil {
-		query := *old.Query
-		root, err := m.Nested(query.Root)
+		copy.Query, err = m.remapQueryOwner(old.Query)
 		if err != nil {
 			return nil, err
 		}
-		query.Root = root
-		copy.Query = &query
 	}
 	if old.Mutation != nil && m.Mutation != nil {
 		body, err := m.Mutation(old)
@@ -427,14 +436,7 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 		return nil, ids.ErrCatalogReplaced
 	}
 	expression := func(old expr.Expr) (expr.Expr, error) {
-		next, err := RemapScalar(old, m.Ref, ScalarRemap{Query: m.Nested, RoutineFormals: m.routineFormals, Address: m.addressMapper})
-		if err != nil {
-			return nil, err
-		}
-		if !m.referencesOnly {
-			next, _, err = m.retag(next, m.Type)
-		}
-		return next, err
+		return m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: m.routineFormals, Address: m.addressMapper})
 	}
 	var err error
 	copy.Mark, err = expression(old.Mark)

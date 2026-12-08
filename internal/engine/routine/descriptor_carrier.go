@@ -148,7 +148,7 @@ func SameRoutineDeclaration(current, captured *catalog.Procedure) bool {
 		current.Transforms == captured.Transforms &&
 		current.Language == captured.Language &&
 		current.PLHandler == captured.PLHandler &&
-		current.DeclarationBody == captured.DeclarationBody &&
+		proc.SameRoutineDeclarationBody(current.DeclarationBody, captured.DeclarationBody) &&
 		slices.Equal(current.DeclarationDependencies, captured.DeclarationDependencies) &&
 		current.Sepgsql == captured.Sepgsql &&
 		sameHostRoutine(current.Host, captured.Host) &&

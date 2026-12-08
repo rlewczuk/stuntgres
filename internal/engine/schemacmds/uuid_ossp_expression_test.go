@@ -86,7 +86,7 @@ func TestUUIDOsspExpressionIdentity(t *testing.T) {
 	if m.Ref.Epoch != n.Ref.Epoch+1 || m.Procedure != n.Procedure || m.Name != "uuidv4" || exec.PlannedVolatility(m) != expr.Volatile {
 		t.Fatal("remap lost captured provider", m)
 	}
-	proc := extension.RemapDescriptor(n.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 999999}}).(*catalog.Procedure)
+	proc := enginetest.Must(extension.RemapDescriptor(t.Context(), n.Procedure, map[ids.ObjectAddress]ids.ObjectAddress{n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 999999}})).(*catalog.Procedure)
 	if extension.UUIDOsspProviderOf(proc) != extension.StockUUIDOssp || proc.Signature != "" || proc.Result != 2950 || proc.Address() == n.Procedure.Address() {
 		t.Fatal(proc)
 	}
@@ -353,7 +353,7 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 		state.RemoveDescriptor(address)
 	}
 	for address, dest := range mapping {
-		d := extension.RemapDescriptor(evaluation.Catalog.Get(address), mapping)
+		d := enginetest.Must(extension.RemapDescriptor(t.Context(), evaluation.Catalog.Get(address), mapping))
 		state.SetDescriptor(dest, d)
 		state.BindName(catalog.DescriptorNameKey(d), dest)
 	}
@@ -366,7 +366,7 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 		}
 		return ref
 	}
-	mapper := stored.ViewQueryRemapper{Catalog: view, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)}
+	mapper := stored.ViewQueryRemapper{Catalog: view, Ref: remap, Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "value", Usage: node.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{node}}
 	remapped, err := mapper.Query(query)
 	if err != nil {

@@ -171,6 +171,11 @@ func (b *Binder) bindRowPredicateOperands(
 			return nil, err
 		}
 	}
+	var err error
+	e.Info.ReleaseTree, err = b.releaseRowComparison(mode, e.Comparisons)
+	if err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 

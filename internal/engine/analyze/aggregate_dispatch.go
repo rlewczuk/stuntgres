@@ -18,7 +18,14 @@ func (b *Binder) BindRegisteredAggregate(
 	definition functions.AggregateDefinition,
 ) (expr.Expr, sqltype.Usage, error) {
 	if definition.BindReturning != nil {
-		return definition.BindReturning(b, raw, name)
+		node, usage, err := definition.BindReturning(b, raw, name)
+		if err == nil && usage.Type == nil {
+			if aggregate, ok := node.(plan.AggregateExpr); ok && aggregate.Info.ReleaseTree != nil && raw.JSON != nil {
+				aggregate.Info.ReleaseTree, err = b.releaseJSONAggregate(raw, node, usage)
+				node = aggregate
+			}
+		}
+		return node, usage, err
 	}
 	node, err := definition.Bind(b, raw, name)
 	return node, sqltype.Usage{}, err
@@ -39,7 +46,23 @@ func (b *Binder) aggregateReturning(raw parser.AggregateExpr, node expr.Expr, re
 		return nil, err
 	}
 	info.Property = CoercionProperties(node, coercionPlan)
+	info.ReleaseTree, err = b.releaseJSONAggregate(raw, node, info.Usage)
+	if err != nil {
+		return nil, err
+	}
 	return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Assignment}, nil
+}
+
+func (b *Binder) releaseJSONAggregate(raw parser.AggregateExpr, node expr.Expr, returning sqltype.Usage) (*sqltype.NodeTreePayload, error) {
+	root := plan.ExpressionNodeTree(node)
+	if raw.JSON == nil || root == nil {
+		return root, nil
+	}
+	kind := int64(4)
+	if raw.Name == "json_objectagg" {
+		kind = 3
+	}
+	return functions.CaptureJSONConstructor(b, kind, nil, root, node.ResultUsage(), returning, raw.JSON.Output, raw.JSON.Absent, raw.JSON.Unique)
 }
 
 // rejectOrdinaryWithin analyzes WITHIN GROUP on an aggregate that is not an

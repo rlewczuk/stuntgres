@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 // RuleParts mirrors every Rule field. NewRule builds a rule from
@@ -21,6 +22,7 @@ type RuleParts struct {
 	ConditionBinding      *analyze.Binding
 	Actions               []RuleAction
 	References            []ids.ObjectAddress
+	ReleaseTree           *sqltype.NodeTreePayload
 }
 
 // NewRule builds a rule from p.
@@ -36,6 +38,7 @@ func NewRule(p RuleParts) Rule {
 		conditionBinding:      p.ConditionBinding,
 		actions:               p.Actions,
 		references:            p.References,
+		releaseTree:           p.ReleaseTree,
 	}
 }
 
@@ -52,6 +55,7 @@ func (r Rule) Parts() RuleParts {
 		ConditionBinding:      r.conditionBinding,
 		Actions:               r.actions,
 		References:            r.references,
+		ReleaseTree:           r.releaseTree,
 	}
 }
 

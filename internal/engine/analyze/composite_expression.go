@@ -127,7 +127,12 @@ func (b *Binder) BindRow(raw parser.RowExpr, target sqltype.Usage, mode sqltype.
 	for _, field := range fields {
 		props = expr.MergeProperties(props, field.Properties())
 	}
-	return plan.RowExpr{Info: b.Info(target, pos, props), Fields: fields, Raw: &raw, Sources: list.sources, Expansions: list.expansions}, nil
+	info := b.Info(target, pos, props)
+	info.ReleaseTree, err = b.releaseRowConstructor(target, mode, fields, list.raw)
+	if err != nil {
+		return nil, err
+	}
+	return plan.RowExpr{Info: info, Fields: fields, Raw: &raw, Sources: list.sources, Expansions: list.expansions}, nil
 }
 func (b *Binder) rowCoercionError(target sqltype.Usage, pos parser.Position, detail string) error {
 	d := expr.ErrorAt("42846", "cannot cast type record to "+b.DiagnosticTypeName(target.Type), pos).(*sqlstate.Error)
@@ -181,7 +186,13 @@ func (b *Binder) assignCompositeMember(node expr.Expr, target sqltype.Usage, mod
 			}
 			props = expr.MergeProperties(props, fields[i].Properties())
 		}
-		return plan.RowExpr{Info: b.Info(target, row.Pos, props), Fields: fields}, nil
+		info := b.Info(target, row.Pos, props)
+		var err error
+		info.ReleaseTree, err = b.releaseRowConstructor(target, mode, fields, nil)
+		if err != nil {
+			return nil, err
+		}
+		return plan.RowExpr{Info: info, Fields: fields}, nil
 	}
 	if selected, handled, selectionErr := b.declaredCoercion(node, target, mode, pos, nil); handled {
 		return selected, selectionErr
@@ -190,8 +201,13 @@ func (b *Binder) assignCompositeMember(node expr.Expr, target sqltype.Usage, mod
 	if err != nil {
 		return node, err
 	}
-	return plan.CoercionExpr{
-		Info:                        b.Info(target, node.SourcePosition(), CoercionProperties(node, coercionPlan)),
+	info := b.Info(target, node.SourcePosition(), CoercionProperties(node, coercionPlan))
+	// A member cast is never displayed, even under an explicit row cast.
+	info.ReleaseTree, err = b.releaseNativeCastForm(plan.ExpressionNodeTree(node), node.ResultUsage(), target, coercionPlan, mode, 2)
+	if err != nil {
+		return nil, err
+	}
+	return plan.CoercionExpr{Info: info,
 		Child:                       node,
 		Plan:                        coercionPlan,
 		Mode:                        mode,
@@ -264,6 +280,31 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 		b.dependency(read.CatalogOwner().Domain.Ref(read.Epoch(), address), relation.Revision())
 	}
 	var field expr.Expr
+	var released *sqltype.NodeTreePayload
+	if root := plan.ExpressionNodeTree(base); root != nil {
+		var err error
+		released, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeFieldSelect,
+			sqltype.NodeTreeChild(root), sqltype.NodeTreeInt(int64(member.Attribute)),
+			sqltype.NodeTreeType(member.Usage.Type), sqltype.NodeTreeInt(int64(member.Usage.Typmod)),
+			sqltype.NodeTreeUint(uint64(member.Usage.Collation.ID)))
+		if err != nil {
+			return nil, err
+		}
+	}
+	if row, ok := base.(plan.RowExpr); ok && row.WholeNames != nil {
+		// Projecting a whole-row Var is analyzed as its column, not a FieldSelect.
+		if column, ok := row.Fields[row.FieldSourceIndex(index)].(plan.ColumnExpr); ok {
+			if v, isVar := column.ReleaseTree.VarCoordinates(); isVar {
+				released = column.ReleaseTree
+				b.releaseColumnUse(QueryVar{VarNo: int(v.VarNo), AttNo: int(v.AttNo)}, column.Frame)
+			}
+		}
+	}
+	selected := func() expr.Expr {
+		info := b.Info(member.Usage, pos, base.Properties())
+		info.ReleaseTree = released
+		return plan.FieldExpr{Info: info, Base: base, Attribute: member.Attribute, Index: index}
+	}
 	switch row := base.(type) {
 	case plan.RowExpr:
 		index = row.FieldSourceIndex(index)
@@ -288,12 +329,12 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 			}
 			column = value.ColumnExpr
 		default:
-			return plan.FieldExpr{Info: b.Info(member.Usage, pos, base.Properties()), Base: base, Attribute: member.Attribute, Index: index}, nil
+			return selected(), nil
 		}
 		column.Pos = pos
 		return column, nil
 	}
-	return plan.FieldExpr{Info: b.Info(member.Usage, pos, base.Properties()), Base: base, Attribute: member.Attribute, Index: index}, nil
+	return selected(), nil
 }
 func (b *Binder) RetainedCompositeField(base expr.Expr, key PreparedTypeKey, captured TypeOccurrence, pos parser.Position) (expr.Expr, error) {
 	index, exists := base.ResultUsage().Type.BaseType().CompositeAttributeIndex(captured.Attributes[0])
@@ -433,12 +474,13 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			fields := make([]expr.Expr, len(b.Target.Relation.Columns))
 			props := expr.Properties{}
 			for i := range fields {
-				fields[i] = b.returningColumnAt(i, pos, newValues)
+				fields[i] = b.returningColumnAt(i, pos, newValues, pseudo, false)
 				props = expr.MergeProperties(props, fields[i].Properties())
 			}
 			typ, _ := b.definitionType(b.Target.Relation.RowType)
-			return plan.RowExpr{
-				Info:           b.Info(typ.Usage(), pos, props),
+			info := b.Info(typ.Usage(), pos, props)
+			b.releaseReturningVar(&info, b.Query.FrameID(), 0, releaseReturningSide(newValues, pseudo), true)
+			return plan.RowExpr{Info: info,
 				Fields:         fields,
 				ReturningWhole: true,
 				ReturningNull:  b.Target.returningAliases.mode == ReturningDelete && newValues,
@@ -468,11 +510,32 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 	members := make([]sqltype.CompositeMember, len(fields))
 	props := expr.Properties{}
 	names := make([]string, len(fields))
+	var wholeRTE *queryReleaseRTE
+	var previouslySelected []uint32
+	if asValue && q.ReleaseVarNo > 0 {
+		state := b.Query.Release
+		for i := len(b.Query.Scopes) - 1; frame != b.Query.FrameID() && i >= 0; i-- {
+			if b.Query.Scopes[i].frame == frame {
+				state = b.Query.Scopes[i].release
+				break
+			}
+		}
+		if state != nil && q.ReleaseVarNo <= len(state.rtable) && state.rtable[q.ReleaseVarNo-1].relation != nil {
+			wholeRTE = state.rtable[q.ReleaseVarNo-1]
+			previouslySelected = wholeRTE.selected
+		}
+	}
 	for i, col := range q.Columns {
 		fields[i] = b.queryColumnInFrame(col, pos, frame)
 		names[i] = col.Descriptor.Name
 		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: col.Descriptor.Name, Usage: col.Descriptor.Usage}
 		props = expr.MergeProperties(props, fields[i].Properties())
+	}
+	if wholeRTE != nil {
+		// PostgreSQL records a whole-relation permission, not the synthetic
+		// member reads needed by this executable row projection.
+		wholeRTE.selected = previouslySelected
+		b.releaseColumnUse(QueryVar{VarNo: q.ReleaseVarNo}, frame)
 	}
 	props.RowDependent = true
 	typ := q.RowType
@@ -502,8 +565,15 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 	// A mutation target has no FROM producer; actual source qualifiers retain
 	// their producer even with zero members or the same name in another schema.
 	mergeSource := b.mergeReturningFrame(frame) && q.SourceRoot != nil
-	return plan.RowExpr{
-		Info:          b.Info(typ.Usage(), pos, props),
+	info := b.Info(typ.Usage(), pos, props)
+	if b.capturesReleaseScalar() {
+		variable, levels := b.QueryVarAt(QueryColumn{ReleaseVar: QueryVar{VarNo: q.ReleaseVarNo, VarNoSyn: q.ReleaseVarNo}}, frame)
+		info.ReleaseTree, err = QueryVarTree(variable, levels, info.Usage)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return plan.RowExpr{Info: info,
 		Fields:        fields,
 		WholeNames:    names,
 		WholeName:     q.Name,
@@ -632,6 +702,11 @@ func (c *ClauseState) noteFunctionSignature(name parser.ObjectName, pos parser.P
 }
 
 func (b *Binder) BindFunction(raw parser.FunctionExpr) (result expr.Expr, failure error) {
+	defer func() {
+		if failure == nil && result != nil {
+			result, failure = b.captureFunctionResult(raw, result)
+		}
+	}()
 	before := b.Clause.FromSetObservation
 	defer func() {
 		if failure != nil || b.Clause.AggregateClause != "FROM" || !expr.IsSetSource(result) {

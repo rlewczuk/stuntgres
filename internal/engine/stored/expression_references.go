@@ -17,18 +17,28 @@ import (
 // A collection is one PostgreSQL dependency-recording pass. Whole-relation
 // references are redundant with attributes only within that pass.
 type DependRefs struct {
-	Context    context.Context
-	Catalog    catalog.Read
-	definition catalog.DefinitionReader
-	Addresses  map[ids.ObjectAddress]struct{}
-	Err        error
+	Context        context.Context
+	Catalog        catalog.Read
+	definition     catalog.DefinitionReader
+	validationOnly bool
+	Addresses      map[ids.ObjectAddress]struct{}
+	Err            error
+}
+
+// cancellation keeps context-free catalog validation explicit and private.
+// Acquisition collectors always borrow their caller's mandatory Context.
+func (r *DependRefs) cancellation() error {
+	if r.validationOnly {
+		return nil
+	}
+	return r.Context.Err()
 }
 
 func (r *DependRefs) Add(address ids.ObjectAddress) {
 	if r.Err != nil {
 		return
 	}
-	if r.Err = r.Context.Err(); r.Err != nil {
+	if r.Err = r.cancellation(); r.Err != nil {
 		return
 	}
 	if address.ObjectID == 0 || DependPinned(r.Catalog, r.definition, address) {
@@ -65,7 +75,7 @@ func (r *DependRefs) Expression(node expr.Expr) {
 	if node == nil || r.Err != nil {
 		return
 	}
-	if r.Err = r.Context.Err(); r.Err != nil {
+	if r.Err = r.cancellation(); r.Err != nil {
 		return
 	}
 	if selected, ok := node.(plan.SelectedOperatorExpr); ok {
@@ -303,7 +313,7 @@ func (r *DependRefs) Query(node plan.Node) {
 	if node == nil || r.Err != nil {
 		return
 	}
-	if r.Err = r.Context.Err(); r.Err != nil {
+	if r.Err = r.cancellation(); r.Err != nil {
 		return
 	}
 	if source, ok := node.(*plan.SourceNode); ok {
@@ -390,12 +400,12 @@ func (r *DependRefs) Finish() ([]ids.ObjectAddress, error) {
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	if err := r.Context.Err(); err != nil {
+	if err := r.cancellation(); err != nil {
 		return nil, err
 	}
 	// Remove whole-object references in linear time, not a pairwise scan.
 	for address := range r.Addresses {
-		if err := r.Context.Err(); err != nil {
+		if err := r.cancellation(); err != nil {
 			return nil, err
 		}
 		if address.SubID != 0 {
@@ -405,7 +415,7 @@ func (r *DependRefs) Finish() ([]ids.ObjectAddress, error) {
 	}
 	out := make([]ids.ObjectAddress, 0, len(r.Addresses))
 	for address := range r.Addresses {
-		if err := r.Context.Err(); err != nil {
+		if err := r.cancellation(); err != nil {
 			return nil, err
 		}
 		out = append(out, address)
@@ -417,6 +427,30 @@ func ExpressionDependRefs(ctx context.Context, catalog catalog.Read, expression 
 	r := DependRefs{Context: ctx, Catalog: catalog}
 	r.Expression(expression)
 	return r.Finish()
+}
+
+// validateExpressionDependencyCoverage only checks the unchanged carrier. It
+// cannot return captured metadata or provide an uncancelled acquisition path.
+func validateExpressionDependencyCoverage(view catalog.Read, node expr.Expr, expected []ids.ObjectAddress) error {
+	r := DependRefs{Catalog: view, validationOnly: true}
+	r.Expression(node)
+	references, err := r.Finish()
+	if err != nil {
+		return err
+	}
+	for _, address := range references {
+		found := false
+		for _, retained := range expected {
+			if retained == address {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("stuntgres: missing trigger WHEN expression dependency")
+		}
+	}
+	return nil
 }
 
 func QueryDependRefs(ctx context.Context, catalog catalog.Read, reader catalog.DefinitionReader, query *plan.Query) ([]ids.ObjectAddress, error) {
