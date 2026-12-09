@@ -88,6 +88,7 @@ func (c *catalogCapture) captureLargeObjectLocked() (captureFinish, error) {
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
 func (c *catalogCapture) capturePrivateCatalogLocked() (captureFinish, error) {
+	c.privateCatalog = true
 	c.in.Catalog = c.engine.PrivateCatalogLocked(c.scope.PendingCatalog())
 	return captureFallThrough, nil
 }

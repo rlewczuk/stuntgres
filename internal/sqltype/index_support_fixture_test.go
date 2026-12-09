@@ -46,6 +46,7 @@ var indexSupportUnitRows = [...]struct {
 	{1981, 1, IndexSupport{Family: 1989, Member: 10080, Routine: 356, Left: 26, Right: 26, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
 	{10031, 1, IndexSupport{Family: 1990, Member: 10156, Routine: 453, Left: 26, Right: 26, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
 	{10031, 2, IndexSupport{Family: 1990, Member: 10157, Routine: 445, Left: 26, Right: 26, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
+	{10032, 1, IndexSupport{Family: 1991, Member: 10084, Routine: 404, Left: 30, Right: 30, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
 	{3126, 1, IndexSupport{Family: 1994, Member: 10086, Routine: 360, Left: 25, Right: 25, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
 	{10028, 1, IndexSupport{Family: 1994, Member: 10089, Routine: 359, Left: 19, Right: 19, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},
 	{10044, 1, IndexSupport{Family: 1994, Member: 10086, Routine: 360, Left: 25, Right: 25, Revision: 1, FamilyRevision: 1, RoutineRevision: 1}},

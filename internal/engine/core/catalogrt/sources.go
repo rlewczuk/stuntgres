@@ -117,7 +117,7 @@ func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap
 		}
 		catalog.InstallCatalogSource(store.State, d)
 	}
-	return nil
+	return pgcatalog.InitializeCatalogIndexes(store, types, postgres, bootstrap)
 }
 
 // catalogSourceTemplates holds, for each pgcatalog.Specs entry, its catalog
@@ -158,6 +158,7 @@ var catalogSourceTemplates = sync.OnceValue(func() []catalog.Relation {
 		if complete {
 			pgcatalog.InitializeAttributes(d)
 		}
+		pgcatalog.DecorateCatalogIndexParent(d)
 	}
 	return templates
 })

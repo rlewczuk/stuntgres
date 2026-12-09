@@ -18,7 +18,7 @@ type GinPresentationKeyUpdate struct{ Source, Target *catalog.Relation }
 
 func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read) ([]GinPresentationKeyUpdate, error) {
 	var updates []GinPresentationKeyUpdate
-	for _, source := range before.Relations() {
+	for _, source := range before.Indexes() {
 		if source.SQLIndex == nil || source.SQLIndex.Method != catalog.GinMethod {
 			continue
 		}

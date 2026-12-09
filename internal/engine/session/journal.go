@@ -36,18 +36,19 @@ type Journal struct {
 	Dependencies   []DependencyObservation
 	// Engine.mu protects direct cache access. cacheMu also serializes cache
 	// updates with detached Clone, without covering any slot Clone callback.
-	CachedBase    *catalog.State
-	Cached        catalog.Read
-	cacheMu       *sync.Mutex
-	Enum          EnumSlot
-	RolesBase     *access.RoleRecord
-	Roles         *access.RoleRecord
-	RetiredRoles  map[authorization.PrincipalRef]struct{}
-	Fences        []Fence // Feature commit preconditions, in recording order.
-	Domain        DomainSlot
-	DomainChanged bool
-	Indexes       IndexSlot
-	Statistics    map[ids.ObjectAddress]StatisticsChange
+	CachedBase       *catalog.State
+	Cached           catalog.Read
+	CatalogIndexMemo any // Engine.Mu; core's frontier memo for the journal's private pair.
+	cacheMu          *sync.Mutex
+	Enum             EnumSlot
+	RolesBase        *access.RoleRecord
+	Roles            *access.RoleRecord
+	RetiredRoles     map[authorization.PrincipalRef]struct{}
+	Fences           []Fence // Feature commit preconditions, in recording order.
+	Domain           DomainSlot
+	DomainChanged    bool
+	Indexes          IndexSlot
+	Statistics       map[ids.ObjectAddress]StatisticsChange
 
 	// Immutable descriptor-edit history: one shared node per RecordDescriptor
 	// write and the number of distinct descriptor addresses it covers.
@@ -193,7 +194,7 @@ func (c *Journal) Clone() *Journal {
 		n.Domain = c.Domain.Clone()
 	}
 	c.lockPrivateRead()
-	n.CachedBase, n.Cached = c.CachedBase, c.Cached
+	n.CachedBase, n.Cached, n.CatalogIndexMemo = c.CachedBase, c.Cached, c.CatalogIndexMemo
 	c.unlockPrivateRead()
 	n.descriptorEdits, n.descriptorEditKeys = c.descriptorEdits, c.descriptorEditKeys
 	return n
@@ -212,6 +213,20 @@ func (c *Journal) unlockPrivateRead() {
 	if c.cacheMu != nil {
 		c.cacheMu.Unlock()
 	}
+}
+
+// LoadCatalogIndexMemo returns the journal's opaque catalog index frontier memo.
+func (c *Journal) LoadCatalogIndexMemo() any {
+	c.lockPrivateRead()
+	defer c.unlockPrivateRead()
+	return c.CatalogIndexMemo
+}
+
+// StoreCatalogIndexMemo replaces the journal's opaque catalog index frontier memo.
+func (c *Journal) StoreCatalogIndexMemo(memo any) {
+	c.lockPrivateRead()
+	defer c.unlockPrivateRead()
+	c.CatalogIndexMemo = memo
 }
 
 // AddFence records f after the fences already recorded.

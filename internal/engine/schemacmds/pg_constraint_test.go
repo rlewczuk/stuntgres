@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -281,7 +282,10 @@ func TestPGConstraintCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, row := range pgConstraintUnitCapture(t, e, e.CatalogRead()) {
-		if owner := pgConstraintUnitText(t, row[8]); owner != "0" {
+		// Only the declared catalog keys keep a relation; user ones are gone.
+		owner := pgConstraintUnitText(t, row[8])
+		index, _ := strconv.ParseUint(pgConstraintUnitText(t, row[10]), 10, 32)
+		if definition, ok := pgcatalog.CatalogIndexDefinitionFor(ids.OID(index)); owner != "0" && (!ok || definition.Name != name || strconv.FormatUint(uint64(definition.ParentOID), 10) != owner) {
 			t.Fatal("reset retained relation constraint", name, owner)
 		}
 	}

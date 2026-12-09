@@ -90,12 +90,34 @@ func indexStatsRows(t *testing.T, s *session.Session, q string) [][]any {
 	}
 	return rows
 }
+
+func indexStatsBootstrapRows(t *testing.T, e *core.Engine, s *session.Session, view string) {
+	t.Helper()
+	rows := indexStatsRows(t, s, "SELECT * FROM "+view)
+	if len(rows) != 123 {
+		t.Fatal("complete bootstrap index inventory", view, len(rows))
+	}
+	read := e.CatalogRead()
+	seen, parents := map[int64]bool{}, map[int64]bool{}
+	for _, row := range rows {
+		parentOID, indexOID := row[0].(int64), row[1].(int64)
+		index := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(indexOID)})
+		parent := read.MustRelation(index.SQLIndex.Parent)
+		if seen[indexOID] || !catalog.IsCatalogIndex(index) || parentOID != int64(parent.Address().ObjectID) ||
+			row[2] != "pg_catalog" || row[3] != parent.Name() || row[4] != index.Name() ||
+			row[5] != int64(0) || row[6] != nil || row[7] != int64(0) || row[8] != int64(0) {
+			t.Fatal("bootstrap identity or fresh activity", view, row)
+		}
+		seen[indexOID], parents[parentOID] = true, true
+	}
+	if len(parents) != 63 || !seen[2662] || !seen[2677] || !seen[6303] {
+		t.Fatal("complete local/shared bootstrap parents", view, len(parents), seen)
+	}
+}
 func TestPGStatAllIndexesCatalog(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
-	if got := indexStatsRows(t, s, "SELECT * FROM pg_stat_all_indexes"); len(got) != 0 {
-		t.Fatal("fabricated bootstrap inventory", got)
-	}
+	indexStatsBootstrapRows(t, e, s, "pg_stat_all_indexes")
 	statsFunctionExec(t, s, "CREATE TABLE stat_catalog(n integer)", "CREATE INDEX stat_catalog_a ON stat_catalog(n)", "CREATE INDEX stat_catalog_b ON stat_catalog(n)", "CREATE TEMP TABLE stat_temp(n integer)", "CREATE INDEX stat_temp_idx ON stat_temp(n)", "CREATE UNLOGGED TABLE stat_unlogged(n integer)", "CREATE INDEX stat_unlogged_idx ON stat_unlogged(n)", "CREATE MATERIALIZED VIEW stat_mat AS SELECT n FROM stat_catalog", "CREATE INDEX stat_mat_idx ON stat_mat(n)", "CREATE TABLE stat_partition(n integer) PARTITION BY RANGE(n)", "CREATE TABLE stat_leaf PARTITION OF stat_partition FOR VALUES FROM(0) TO(10)", "CREATE INDEX stat_leaf_idx ON stat_leaf(n)", "CREATE VIEW stat_view AS SELECT n FROM stat_catalog", "CREATE SEQUENCE stat_sequence")
 	read := e.CatalogRead()
 	view := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatAllIndexesOID})

@@ -88,17 +88,7 @@ func CatalogSourceFalse(root plan.Node, occurrence int, ref ids.ObjectRef) bool 
 //
 // parameters, input and output are the statement's, as the filter sees them
 // at the top-level scope and frame.
-func CatalogSourceKeep(
-	ctx context.Context,
-	parameters []sqltype.Value,
-	input sqltype.InputEnvironment,
-	output sqltype.OutputEnvironment,
-	root plan.Node,
-	lockFree bool,
-	occurrence int,
-	ref ids.ObjectRef,
-	slot int,
-) func(sqltype.Value) bool {
+func catalogSourceFilter(root plan.Node, occurrence int, ref ids.ObjectRef) (*plan.FilterNode, []*plan.JoinNode) {
 	var scan *plan.SourceNode
 	var filter *plan.FilterNode
 	var joins []*plan.JoinNode
@@ -125,6 +115,24 @@ func CatalogSourceKeep(
 		}
 	}, func(expr.Expr) {}, true)
 	if scans != 1 || filter == nil || scan.Ref != ref || scan.Sample != nil {
+		return nil, nil
+	}
+	return filter, joins
+}
+
+func CatalogSourceKeep(
+	ctx context.Context,
+	parameters []sqltype.Value,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	root plan.Node,
+	lockFree bool,
+	occurrence int,
+	ref ids.ObjectRef,
+	slot int,
+) func(sqltype.Value) bool {
+	filter, joins := catalogSourceFilter(root, occurrence, ref)
+	if filter == nil {
 		return nil
 	}
 	conjunct := firstConjunct(filter.Predicate)
@@ -134,6 +142,150 @@ func CatalogSourceKeep(
 	evaluation := Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1}, EvalStatement: EvalStatement{Parameters: parameters, Input: input, Output: output}}
 	evaluation.setContext(ctx)
 	return catalogColumnKeep(&evaluation, conjunct, occurrence, ref, slot)
+}
+
+// CatalogSourceKeyValues extracts the statement constants bound by
+// column = constant conjuncts for the requested column slots of leaf
+// occurrence. Conjuncts are matched left-to-right using exact column usage,
+// the type's own equality and a deterministic comparison collation so skipping
+// non-matching rows cannot suppress an error from an earlier conjunct.
+// Returns (nil, nil) when no requested slot is bound.
+func CatalogSourceKeyValues(
+	ctx context.Context,
+	parameters []sqltype.Value,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	root plan.Node,
+	lockFree bool,
+	occurrence int,
+	ref ids.ObjectRef,
+	slots []int,
+) ([]sqltype.Value, []bool) {
+	if len(slots) == 0 {
+		return nil, nil
+	}
+	filter, joins := catalogSourceFilter(root, occurrence, ref)
+	if filter == nil {
+		return nil, nil
+	}
+	if len(joins) != 0 && (!lockFree || QueryHasIdentityReads(root)) {
+		return nil, nil
+	}
+	conjuncts, ok := catalogKeyConjuncts(nil, filter.Predicate)
+	if !ok || len(conjuncts) == 0 {
+		return nil, nil
+	}
+	evaluation := Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1}, EvalStatement: EvalStatement{Parameters: parameters, Input: input, Output: output}}
+	evaluation.setContext(ctx)
+	defer func() { evaluation.Context = nil }()
+	values := make([]sqltype.Value, len(slots))
+	bound := make([]bool, len(slots))
+	anyBound := false
+	stoppedEarly := false
+	for _, conjunct := range conjuncts {
+		if len(joins) != 0 && !restrictedThrough(joins, conjunct) {
+			stoppedEarly = true
+			break
+		}
+		column, probe, ok := catalogKeepEquality(&evaluation, conjunct, occurrence, ref)
+		if !ok {
+			stoppedEarly = true
+			break
+		}
+		usage := column.ResultUsage()
+		if !catalogKeyPlainEquality(usage.Type) {
+			stoppedEarly = true
+			break
+		}
+		idx := -1
+		for j, slot := range slots {
+			if slot == column.Slot {
+				idx = j
+				break
+			}
+		}
+		if idx < 0 {
+			if _, ok := probe.(plan.LiteralExpr); !ok && !textConstant(probe) && !oidConstant(probe) {
+				stoppedEarly = true
+				break
+			}
+			v, err := probe.Eval(&evaluation)
+			if err != nil || v.Type() != usage.Type {
+				stoppedEarly = true
+				break
+			}
+			continue
+		}
+		if !textConstant(probe) && !oidConstant(probe) {
+			stoppedEarly = true
+			break
+		}
+		v, err := probe.Eval(&evaluation)
+		if err != nil || v.Type() != usage.Type {
+			stoppedEarly = true
+			break
+		}
+		if !bound[idx] || v.IsNull() {
+			values[idx] = v
+			bound[idx] = true
+			anyBound = true
+		}
+	}
+	if stoppedEarly {
+		// A NULL probe yields UNKNOWN, which does not short-circuit AND before
+		// a later unsafe conjunct; drop NULL bindings so the full scan runs.
+		anyBound = false
+		for i := range bound {
+			if bound[i] && values[i].IsNull() {
+				bound[i] = false
+				values[i] = sqltype.Value{}
+			}
+			if bound[i] {
+				anyBound = true
+			}
+		}
+	}
+	if !anyBound {
+		return nil, nil
+	}
+	return values, bound
+}
+
+func catalogKeepEquality(evaluation *Context, e expr.Expr, occurrence int, ref ids.ObjectRef) (plan.ColumnExpr, expr.Expr, bool) {
+	c, ok := e.(plan.ComparisonExpr)
+	if !ok ||
+		c.Operator != "=" ||
+		c.RoutineRef != (ids.ObjectRef{}) ||
+		c.Namespace != "" && c.Namespace != "pg_catalog" ||
+		c.Properties().Volatility == expr.Volatile {
+		return plan.ColumnExpr{}, nil, false
+	}
+	column, ok := c.Left.(plan.ColumnExpr)
+	probe := c.Right
+	if !ok {
+		column, ok = c.Right.(plan.ColumnExpr)
+		probe = c.Left
+	}
+	if !ok ||
+		column.Virtual != nil ||
+		column.MergeSource ||
+		column.Scope != evaluation.Scope ||
+		column.Frame != evaluation.Frame ||
+		(column.QueryOccurrence != 0 && column.QueryOccurrence != occurrence+1) ||
+		column.Origin.Domain() != ref.Domain() ||
+		column.Origin.Epoch != ref.Epoch ||
+		column.Origin.Address.ClassID != ref.Address.ClassID ||
+		column.Origin.Address.ObjectID != ref.Address.ObjectID {
+		return plan.ColumnExpr{}, nil, false
+	}
+	usage := column.ResultUsage()
+	if !statementConstant(probe) || probe.ResultUsage() != usage || !c.Predicate.EqualityFor(usage) {
+		return plan.ColumnExpr{}, nil, false
+	}
+	if coll, indeterminate := c.Predicate.InputCollation(); indeterminate || coll != usage.Collation || (coll != (sqltype.CollationRef{}) && !coll.Valid()) {
+		return plan.ColumnExpr{}, nil, false
+	}
+	return column, probe, true
 }
 
 // restrictedThrough reports whether JoinRestriction moves conjunct below each

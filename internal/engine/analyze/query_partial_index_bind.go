@@ -17,7 +17,7 @@ func (level *QueryScopeState) PartialIndexCandidate(parent ids.ObjectRef, query 
 		return nil
 	}
 	var chosen *catalog.Relation
-	for _, index := range level.Auth.ReadCatalog().Relations() {
+	for _, index := range level.Auth.ReadCatalog().Indexes() {
 		if index.SQLIndex == nil || index.SQLIndex.Parent != parent.Address || index.SQLIndex.Predicate == nil {
 			continue
 		}

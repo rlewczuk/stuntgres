@@ -232,7 +232,8 @@ func TestIndexMaintenanceMetadataDomainsAndEnumeration(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, names, err := index.CatalogMetadata(context.Background(), e.CatalogRead())
-	if err != nil || len(records) != 1 || len(names) != 1 || !reflect.DeepEqual(records[0], want) {
+	// The release's own catalog indexes precede the one user index.
+	if err != nil || len(records) != 124 || len(names) != 124 || !reflect.DeepEqual(records[123], want) {
 		t.Fatal("metadata enumeration filtered by ACL or mixed captures", records, names, err)
 	}
 	old := e.CatalogRead()
@@ -240,11 +241,11 @@ func TestIndexMaintenanceMetadataDomainsAndEnumeration(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, _, err = index.CatalogMetadata(context.Background(), old)
-	if err != nil || len(records) != 1 || !reflect.DeepEqual(records[0], want) {
+	if err != nil || len(records) != 124 || !reflect.DeepEqual(records[123], want) {
 		t.Fatal("old metadata capture became mutable after replacement", records, err)
 	}
 	empty, _, err := index.CatalogMetadata(context.Background(), e.CatalogRead())
-	if err != nil || len(empty) != 0 {
+	if err != nil || len(empty) != 123 {
 		t.Fatal("replacement retained old published metadata", empty, err)
 	}
 	canceled, cancel := context.WithCancel(context.Background())

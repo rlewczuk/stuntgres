@@ -52,7 +52,7 @@ func DependPinned(view catalog.Read, reader catalog.DefinitionReader, address id
 		return routine.OperatorSeeded(d)
 	case *catalog.Relation:
 		// Information-schema tables are loaded after bootstrap pinning stops.
-		return d.RelationKind == catalog.CatalogRelation && d.Namespace().ObjectID == ids.PGCatalogNamespaceOID && !d.CatalogView
+		return catalog.IsCatalogIndex(d) || d.RelationKind == catalog.CatalogRelation && d.Namespace().ObjectID == ids.PGCatalogNamespaceOID && !d.CatalogView
 	}
 	return false
 }

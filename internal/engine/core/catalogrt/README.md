@@ -1,6 +1,6 @@
 # internal/engine/core/catalogrt
 
-Catalog-source runtime below core: `pgcatalog.Runtime`, coherent capture caches,
+Catalog-source runtime below core: `pgcatalog.Runtime`, frontier cell memos,
 query keep filters, builtin source registration and shared-dependency projection.
 It never imports core; core supplies its `Host` adapter.
 
@@ -17,10 +17,17 @@ It never imports core; core supplies its `Host` adapter.
   expression evaluation, provider binding or retained runtime authority.
 - `CaptureRows` returns owned typed sources. Empty rowsets remain real owned
   sources rather than missing source handles.
-- `CaptureCache` keys published rows by exact catalog/role roots and source/ref,
-  under `Engine.Mu`. Private roots capture fresh. Errors are never cached, and
-  hits still honor cancellation. Query-restricted partial captures are not
-  installed as complete cache entries.
+- `Frontier` memoizes captured `*index.CatalogCell` entries under `Engine.Mu`,
+  keyed by immutable `FrontierKey{State, Roles}` plus extra key components where
+  required (`[]PeerState` for `pg_shdepend` and resolved
+  `*storage.RelationMetadata` pointers for `pg_statistic_ext_data`). Served
+  catalogs share their cell's immutable rows and attach the cell as
+  `exec.Source.CatalogRoots`; key-only catalogs (session- or runtime-dependent
+  captures) build canonical roots on demand without serving cell rows directly.
+  `ClassKeyKeep` probes a `pg_class` cell off-lock into an OID-membership
+  `pgcatalog.Keep` so live captures retain fresh runtime metrics, ACLs and
+  visibility. Errors are never stored, hits honor cancellation, and
+  query-restricted partial captures are never installed into the frontier.
 - `KeepQuery` restricts only the exact query-owned source occurrence. Demand
   proofs do not evaluate arbitrary expressions or become retained permissions;
   current parameters and normal source authorization remain independently checked.

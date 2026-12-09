@@ -106,9 +106,9 @@ type Engine struct {
 	DatabaseFrozenXID             uint64
 	Progress                      maintenanceProgress
 	Statistics                    statistics.Provider
-	catalogCaptures               catalogrt.CaptureCache // Engine.mu; latest shared pg_type/pg_proc rows.
-	Statements                    Statements             // Family dispatch; set by the composition, shared by every target.
-	Factory                       EngineFactory          // Composed constructor; set by the composition, shared by every target.
+	CatalogIndexes                *catalogrt.Frontier // Engine.Mu; latest published catalog frontier.
+	Statements                    Statements          // Family dispatch; set by the composition, shared by every target.
+	Factory                       EngineFactory       // Composed constructor; set by the composition, shared by every target.
 	// Committed logical stream records of this database, guarded by Engine.Mu.
 	logicalHistory logical.History
 }

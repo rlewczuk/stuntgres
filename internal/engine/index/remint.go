@@ -140,7 +140,7 @@ func RemintStorage(
 	}
 	validationView := access.View{Catalog: view}
 	for address, idx := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
-		if idx.SQLIndex == nil || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
+		if idx.SQLIndex == nil || catalog.IsCatalogIndex(idx) || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
 			continue
 		}
 		parent, ok := next.Relation(idx.SQLIndex.Parent)

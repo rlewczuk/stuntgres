@@ -5,6 +5,9 @@ import "stuntgres/internal/engine/ids"
 // EffectiveStorageLocator identifies a native logical storage incarnation. It
 // does not name a file. Provider, partitioned and virtual relations have none.
 func (r *Relation) EffectiveStorageLocator(view Read) ids.OID {
+	if IsCatalogIndex(r) {
+		return 0
+	}
 	if r.VirtualView || r.CatalogView || r.Partition != nil || r.Foreign != nil {
 		return 0
 	}

@@ -16,6 +16,19 @@ import (
 // Candidate.State keep the map equal to the relation entries of the
 // descriptor map; copies share it like the descriptor map. During a bulk load
 // the relations live in a Go map beside the bulk descriptors.
+//
+// A third map holds the indexes of stored relations. The declared indexes of
+// the system catalogs are not in it: they have no storage, so the index walks
+// of storage, publication and DDL need not meet them.
+
+// walkedIndex returns d if Indexes lists it, else nil.
+func walkedIndex(d Descriptor) *Relation {
+	r, ok := d.(*Relation)
+	if !ok || r.SQLIndex == nil && r.RelationKind != IndexRelation || IsCatalogIndex(r) {
+		return nil
+	}
+	return r
+}
 
 // updateRelations records that the entry at a changes from old to next.
 func (s *State) updateRelations(a ids.ObjectAddress, old, next Descriptor) {
@@ -23,13 +36,27 @@ func (s *State) updateRelations(a ids.ObjectAddress, old, next Descriptor) {
 	if _, was := old.(*Relation); !is && !was {
 		return
 	}
+	index, wasIndex := walkedIndex(next), walkedIndex(old) != nil
 	if s.bulk != nil {
+		if index != nil {
+			if s.bulk.indexes == nil {
+				s.bulk.indexes = make(map[ids.ObjectAddress]*Relation)
+			}
+			s.bulk.indexes[a] = index
+		} else if wasIndex {
+			delete(s.bulk.indexes, a)
+		}
 		if is {
 			s.bulk.relations[a] = r
 		} else {
 			delete(s.bulk.relations, a)
 		}
 		return
+	}
+	if index != nil {
+		s.indexes = s.indexes.Set(a, index)
+	} else if wasIndex {
+		s.indexes = s.indexes.Delete(a)
 	}
 	if is {
 		s.relations = s.relations.Set(a, r)
@@ -47,6 +74,27 @@ func (s *State) Relations() iter.Seq2[ids.ObjectAddress, *Relation] {
 	return func(yield func(ids.ObjectAddress, *Relation) bool) {
 		if bulk != nil {
 			for a, r := range bulk.relations {
+				if !yield(a, r) {
+					return
+				}
+			}
+			return
+		}
+		for a, r := range version.All() {
+			if !yield(a, r) {
+				return
+			}
+		}
+	}
+}
+
+// Indexes is Relations for the indexes of stored relations: every index
+// descriptor except the declared indexes of the system catalogs.
+func (s *State) Indexes() iter.Seq2[ids.ObjectAddress, *Relation] {
+	bulk, version := s.bulk, s.indexes
+	return func(yield func(ids.ObjectAddress, *Relation) bool) {
+		if bulk != nil {
+			for a, r := range bulk.indexes {
 				if !yield(a, r) {
 					return
 				}

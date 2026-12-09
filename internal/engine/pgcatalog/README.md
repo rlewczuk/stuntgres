@@ -47,6 +47,16 @@ relation, which catalog, role and runtime inputs to capture before calling the
 producer. Definition and bootstrap metadata follow their canonical owners;
 same-spelled SQL objects do not impersonate registered sources.
 
+Static catalog index declarations (`CatalogIndexDefinition`,
+`CatalogIndexDefinitions`, `CatalogIndexesOf`, `CatalogIndexDefinitionFor`,
+`HasCatalogIndexes`, `CatalogIndexConstraintOID`) resolve once against `Specs`
+and `sqltype` operator classes. `DecorateCatalogIndexParent` installs parent
+provenance, `relhasindex` and unique-constraint metadata on shared source
+templates. `InitializeCatalogIndexes` materializes the declared index
+descriptors from a process-shared immutable template inside the unpublished seed,
+after catalog sources, types and operator classes exist and before any catalog
+row is captured, preserving fixed release OIDs without allocation.
+
 ## Runtime capability
 
 `Runtime` supplies focused captured facts and nonexecuting definition presentation.

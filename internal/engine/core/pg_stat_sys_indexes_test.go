@@ -20,9 +20,7 @@ import (
 func TestPGStatSysIndexesCatalog(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
-	if got := indexStatsRows(t, s, "SELECT * FROM pg_stat_sys_indexes"); len(got) != 0 {
-		t.Fatal("fabricated bootstrap SYS inventory", got)
-	}
+	indexStatsBootstrapRows(t, e, s, "pg_stat_sys_indexes")
 	read := e.CatalogRead()
 	view := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatSysIndexesOID})
 	row := read.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 12194})
@@ -112,7 +110,7 @@ func TestPGStatSysIndexesSourceSelection(t *testing.T) {
 				if column == 2 {
 					wantRows = 0
 				} else if column == 5 {
-					wantRows = 2
+					wantRows = 123 + 2 // Real pg_catalog indexes plus both information_schema indexes.
 				}
 				if err != nil || len(rows) != wantRows {
 					t.Fatal("filtered SYS source", rows, err)

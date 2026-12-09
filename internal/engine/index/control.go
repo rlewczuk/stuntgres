@@ -117,6 +117,11 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 				if err != nil {
 					return "", err
 				}
+				// A catalog column's attribute collation is its catalog fact.
+				if slot := parent.IndexForAttribute(key.Attribute); parent.RelationKind == catalog.CatalogRelation && key.Derived == nil &&
+					slot >= 0 && slot < len(parent.ColumnMeta.CatalogAttributes) && parent.ColumnMeta.CatalogAttributes[slot].Collation != 0 {
+					usage.Collation.ID = parent.ColumnMeta.CatalogAttributes[slot].Collation
+				}
 				presented.Collation = 0
 				if actual.Collation.ID != usage.Collation.ID {
 					presented.Collation = actual.Collation.ID

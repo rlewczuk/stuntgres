@@ -349,7 +349,11 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 		}
 		if candidates == nil {
-			candidates = catalogKeyCandidates(ctx, state, n, &child)
+			candidates, err = catalogRootCandidates(ctx, state, n, &child)
+			if err != nil {
+				child.Close()
+				return Stage{}, err
+			}
 			keyed = candidates != nil
 		}
 	}

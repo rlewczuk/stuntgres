@@ -71,9 +71,13 @@ func VisitDefinitionOIDs(descriptor Descriptor, visit func(ids.OID) error) error
 			return err
 		}
 	}
-	for _, c := range d.Constraints.Unique {
-		if err := visit(c.OID); err != nil {
-			return err
+	// Catalog keys have release constraint OIDs, unique only within
+	// pg_constraint and never issued by the allocator.
+	if d.CatalogIndexParent == nil {
+		for _, c := range d.Constraints.Unique {
+			if err := visit(c.OID); err != nil {
+				return err
+			}
 		}
 	}
 	for _, c := range d.Constraints.Exclusion {

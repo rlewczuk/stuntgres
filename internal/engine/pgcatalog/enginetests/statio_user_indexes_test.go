@@ -187,7 +187,7 @@ func TestPGStatioUserIndexesClassification(t *testing.T) {
 			t.Fatal("unrelated absent activity lost SQL NULL", tc, a)
 		}
 	}
-	if len(all) != len(cases)+1 || len(user) != 7 {
+	if len(all) != len(cases)+1+123 || len(user) != 7 {
 		t.Fatal("called parent kind filter/category cardinality", len(all), len(user))
 	}
 }

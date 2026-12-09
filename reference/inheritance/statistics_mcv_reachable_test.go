@@ -18,7 +18,7 @@ func TestReferenceStatisticsMCVReachableTypes(t *testing.T) {
 				// STORAGE-only exact classes are admitted metadata, not executable
 				// PostgreSQL btree providers. Assert that boundary explicitly while
 				// retaining native positive codec coverage for its actual grouping.
-				if !s.pg || typ != "oidvector" {
+				if typ != "oidvector" {
 					s.run(fixture.Exec("CREATE OPERATOR CLASS mcv_custom_ops DEFAULT FOR TYPE "+typ+" USING btree AS STORAGE "+typ, 0))
 				}
 				s.run(fixture.Exec("CREATE TABLE mcv_custom(a "+typ+",b INT)", 0))

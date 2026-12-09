@@ -432,6 +432,7 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	346:  {Language: catalog.InternalRoutineLanguage, Source: "poly_overlap"},
 	350:  {Language: catalog.InternalRoutineLanguage, Source: "btint2cmp"},
 	351:  {Language: catalog.InternalRoutineLanguage, Source: "btint4cmp"},
+	404:  {Language: catalog.InternalRoutineLanguage, Source: "btoidvectorcmp"},
 	354:  {Language: catalog.InternalRoutineLanguage, Source: "btfloat4cmp"},
 	355:  {Language: catalog.InternalRoutineLanguage, Source: "btfloat8cmp"},
 	356:  {Language: catalog.InternalRoutineLanguage, Source: "btoidcmp"},

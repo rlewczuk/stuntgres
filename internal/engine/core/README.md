@@ -101,7 +101,9 @@ slot with one checked helper; nil means absent, never a typed nil.
 ## Lock order
 
 `replacementMu` and `TransactionOwner.Mu` precede `Engine.Mu`, which precedes
-`Session.Mu`, `SettingsStore.Mu` and `Engine.sess.mu`. Lock-manager mutexes are
+`Session.Mu`, `SettingsStore.Mu`, `Engine.sess.mu` and `index.CatalogCell.mu`
+(leaf; never acquired while holding `Engine.Mu` or held across builds,
+comparisons or waits). Lock-manager mutexes are
 never acquired under `Engine.Mu`. Callbacks, external I/O, waits and detached
 expression work run outside metadata locks; see
 [`lock`](../lock/README.md#mutex-ownership-and-lock-order).
@@ -174,8 +176,19 @@ routine environments are balanced on success, failure and cancellation.
 OID lookup. Core selects the source's coherent catalog/role/presentation capture,
 checks current source/backing routine authority and hands detached values to the
 producer. Captured rows and prepared definitions never retain a live session,
-provider or permission token. Catalog-runtime caches use exact immutable roots;
-private catalogs capture independently.
+provider or permission token.
+
+Frontier lookup runs under `Engine.Mu` against `Engine.CatalogIndexes` for the
+published `(State, RoleRecord)` pair or the journal memo for a transaction-private
+pair; historical or foreign views are never memoized. Cell row capture runs under
+`Engine.Mu` (except `pg_shdepend`, which classifies off-lock); root construction
+and probes run off-lock. `PrepareCatalogIndexRebuild` -> `Validate` ->
+`Install`/`Discard` is the single-use rebuild seam on the published frontier:
+it captures fresh canonical rows and builds every declared root off-lock without
+inspecting any predecessor root, fences exact published `(State, RoleRecord)` and
+extra peer/statistics keys under `Engine.Mu`, returns `ids.ErrCatalogReplaced` on
+mismatch without mutating state, and installs atomically with no failure or
+cancellation check after the fence.
 Capture-policy `…Locked` arms retain `Engine.Mu` throughout and return a
 `captureFinish`; `openCatalogSourceAndUnlock` owns completion and unlocking.
 

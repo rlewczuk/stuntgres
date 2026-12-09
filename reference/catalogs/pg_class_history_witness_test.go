@@ -35,11 +35,8 @@ func TestReferencePgClassBuiltinIndexHistory(t *testing.T) {
 		for _, name := range tables {
 			t.Run(name, func(t *testing.T) {
 				check(t, name, "pg_catalog", "r", true)
-				if !b.PG {
-					// Compatibility flags must not fabricate missing native index
-					// rows or expand another feature's relation ownership.
-					pgClassCheck(t, p, b, b.DB, fixture.Select("SELECT indexrelid FROM pg_index WHERE indrelid=$1::regclass::oid", []string{"indexrelid"}, []string{"OID"}, nil, "pg_catalog."+name))
-				}
+				// The flag and the declared, fixed-identity indexes agree.
+				pgClassCheck(t, p, b, b.DB, fixture.Select("SELECT count(*)>0 AS present,bool_and(indexrelid<16384::oid) AS fixed FROM pg_index WHERE indrelid=$1::regclass::oid", []string{"present", "fixed"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}, "pg_catalog."+name))
 			})
 		}
 		for _, name := range views {

@@ -44,6 +44,11 @@ func pgIndexesUnitRows(t *testing.T, s *exec.Source) [][]any {
 		if len(row) != 5 {
 			t.Fatal(row)
 		}
+		if schema, err := row[0].Text(); err != nil {
+			t.Fatal(err)
+		} else if schema == "pg_catalog" {
+			continue // Bootstrap coverage is separate from this user-index ACL fixture.
+		}
 		values := make([]any, 5)
 		for i, v := range row {
 			if v.IsNull() {
@@ -90,8 +95,11 @@ func TestPGIndexesDescriptors(t *testing.T) {
 		t.Fatal(d.Security.ACL)
 	}
 	s := pgIndexesUnitCapture(t, c, enginetest.CatalogAuthorization(e, c))
-	if s.Ref != ref || s.Anonymous == nil || len(s.Anonymous) != 0 {
-		t.Fatal(s)
+	if s.Ref != ref || s.Anonymous == nil || len(s.Anonymous) != 123 {
+		t.Fatal("incorrect bootstrap index view", len(s.Anonymous))
+	}
+	if rows := pgIndexesUnitRows(t, s); len(rows) != 0 {
+		t.Fatal("bootstrap contains non-catalog indexes", rows)
 	}
 }
 func TestPGIndexesVisibilityPolicy(t *testing.T) {

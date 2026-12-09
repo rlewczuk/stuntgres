@@ -1,8 +1,10 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
@@ -500,13 +502,24 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					functionStats = &prepared.occurrences[i].functionStats
 					capture = functionStats.ReadInput
 				}
+				var keep pgcatalog.Keep
+				var keepFromRoot bool
+				if capture && leaf.Relation.RelationKind == catalog.CatalogRelation && leaf.Relation.Address().ObjectID == pgcatalog.ClassOID && scope.catalogKeep != nil {
+					keep, keepFromRoot, err = e.pgClassRootKeepRelock(scope, leaves, i, mark, locks)
+					if err != nil {
+						break
+					}
+				}
+				if !keepFromRoot {
+					keep = scope.catalogKeep.Keep(scope.Op.Context(), scope.Input, scope.Output, leaves, i, mark, locks)
+				}
 				source, err = e.openRelationSourceAndUnlock(scope, openRelationSourceAndUnlockInput{
 					Ref:                     leaf.Ref,
 					Invoker:                 sourceInvoker,
 					Mark:                    mark,
 					Locks:                   locks,
 					OutputUses:              uses,
-					Keep:                    scope.catalogKeep.Keep(scope.Op.Context(), scope.Input, scope.Output, leaves, i, mark, locks),
+					Keep:                    keep,
 					Capture:                 capture,
 					SuppressScalarStatsRead: scope.catalogKeep.ScalarStatsReadSuppressed(leaves, i, mark),
 					FunctionStats:           functionStats,
@@ -666,27 +679,57 @@ func (e *Engine) captureSequenceSourceLocked(scope *StatementScope, ref ids.Obje
 	}, nil
 }
 
-// captureSharedDependencyRootsLocked shares the inquiry's acquisition frontier.
-// The caller holds the common cluster mutex; no source may recapture peers later.
-func (e *Engine) captureSharedDependencyRootsLocked(ctx context.Context, inquiry *inquirySnapshot) error {
-	roots := inquiry.sharedDependencySingle[:]
-	if len(e.Cluster.Targets) > 1 {
-		roots = make([]catalogrt.SharedDependencyDatabase, len(e.Cluster.Targets))
-	}
-	i := 0
+// sharedDependencyRootsLocked captures every registered database's current
+// catalog root (using current for e) sorted ascending by database OID.
+// Caller holds Engine.Mu.
+func (e *Engine) sharedDependencyRootsLocked(ctx context.Context, current catalog.Read) ([]catalogrt.SharedDependencyDatabase, error) {
+	roots := make([]catalogrt.SharedDependencyDatabase, 0, len(e.Cluster.Targets))
 	for _, target := range e.Cluster.Targets {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
 		}
 		view := target.Catalog.Current()
 		if target == e {
-			view = inquiry.CommentCatalog
+			view = current
 		}
-		roots[i] = catalogrt.SharedDependencyDatabase{Database: target.Catalog.DatabaseAddress().ObjectID, Catalog: view, Current: target == e}
-		i++
+		roots = append(roots, catalogrt.SharedDependencyDatabase{
+			Database: target.Catalog.DatabaseAddress().ObjectID,
+			Catalog:  view,
+			Current:  target == e,
+		})
 	}
-	if len(e.Cluster.Targets) > 1 {
-		inquiry.sharedDependencyDatabases = roots
+	if len(roots) > 1 {
+		slices.SortFunc(roots, func(a, b catalogrt.SharedDependencyDatabase) int {
+			return cmp.Compare(a.Database, b.Database)
+		})
 	}
+	return roots, nil
+}
+
+// captureSharedDependencyRootsLocked shares the inquiry's acquisition frontier.
+// The caller holds the common cluster mutex; no source may recapture peers later.
+func (e *Engine) captureSharedDependencyRootsLocked(ctx context.Context, inquiry *inquirySnapshot) error {
+	if len(e.Cluster.Targets) == 1 {
+		for _, target := range e.Cluster.Targets {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			view := target.Catalog.Current()
+			if target == e {
+				view = inquiry.CommentCatalog
+			}
+			inquiry.sharedDependencySingle[0] = catalogrt.SharedDependencyDatabase{
+				Database: target.Catalog.DatabaseAddress().ObjectID,
+				Catalog:  view,
+				Current:  target == e,
+			}
+		}
+		return nil
+	}
+	roots, err := e.sharedDependencyRootsLocked(ctx, inquiry.CommentCatalog)
+	if err != nil {
+		return err
+	}
+	inquiry.sharedDependencyDatabases = roots
 	return nil
 }

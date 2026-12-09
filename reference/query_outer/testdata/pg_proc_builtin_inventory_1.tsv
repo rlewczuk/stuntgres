@@ -229,6 +229,7 @@
 396	array_ge	11	12	1	0	0	0	f	false	false	true	false	i	s	2	0	16	2277 2277	\N	\N	\N	false	\N	array_ge	\N	false	\N
 398	scalargejoinsel	11	12	1	0	0	0	f	false	false	true	false	s	s	5	0	701	2281 26 2281 21 2281	\N	\N	\N	false	\N	scalargejoinsel	\N	false	\N
 400	hashtext	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	23	25	\N	\N	\N	false	\N	hashtext	\N	false	\N
+404	btoidvectorcmp	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	23	30 30	\N	\N	\N	false	\N	btoidvectorcmp	\N	false	\N
 401	text	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	25	1042	\N	\N	\N	false	\N	rtrim1	\N	false	\N
 406	text	11	12	1	0	0	0	f	false	true	true	false	i	s	1	0	25	19	\N	\N	\N	false	\N	name_text	\N	false	\N
 407	name	11	12	1	0	0	0	f	false	true	true	false	i	s	1	0	19	25	\N	\N	\N	false	\N	text_name	\N	false	\N

@@ -295,7 +295,7 @@ func (e *Engine) openCatalogSourceAndUnlock(
 	}
 	var result *exec.Source
 	if err == nil && finish == captureUnderLock {
-		result, err = e.catalogCaptures.CaptureLocked(c.in, c.produce, c.sharedRoles, e.Catalog.State, e.RoleStore.Published)
+		result, err = e.captureServedCatalogLocked(c)
 	}
 	e.Mu.Unlock()
 	if err != nil {

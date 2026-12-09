@@ -22,6 +22,7 @@ func indexClassExpected() map[uint32]IndexClassMetadata {
 		{"varchar_ops", 25, 10044, 1994, 10045, 1995}, {"bpchar_ops", 1042, 10004, 426, 10005, 427},
 		{"oid_ops", 26, 1981, 1989, 10031, 1990}, {"xid8_ops", 5069, 10053, 5067, 10052, 5032},
 		{"tid_ops", 27, 10050, 2789, 10055, 2227},
+		{"oidvector_ops", 30, 10032, 1991, 0, 0},
 		{"macaddr_ops", 829, 10024, 1984, 0, 0},
 		{"pg_lsn_ops", 3220, 10067, 3253, 0, 0},
 		{"xid_ops", 28, 0, 0, 10051, 2225}, {"cid_ops", 29, 0, 0, 10054, 2226},
@@ -145,7 +146,7 @@ func indexClassExpected() map[uint32]IndexClassMetadata {
 
 func TestIndexClassMetadataInventory(t *testing.T) {
 	want := indexClassExpected()
-	if IndexClassMetadataCount() != 151 || len(want) != 151 {
+	if IndexClassMetadataCount() != 152 || len(want) != 152 {
 		t.Fatal("count", IndexClassMetadataCount(), len(want))
 	}
 	got := map[uint32]IndexClassMetadata{}

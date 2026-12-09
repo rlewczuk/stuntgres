@@ -181,7 +181,8 @@ func validateIndexStructure(view catalog.Read, index *catalog.Relation) (*catalo
 	if !ok ||
 		(parent.RelationKind != catalog.TableRelation &&
 			parent.RelationKind != catalog.MaterializedViewRelation &&
-			parent.RelationKind != catalog.PartitionedRelation) ||
+			parent.RelationKind != catalog.PartitionedRelation &&
+			!(catalog.IsCatalogIndexParent(parent) && catalog.IsCatalogIndex(index))) ||
 		parent.Owner != index.Owner ||
 		parent.Namespace() != index.Namespace() {
 		return nil, fmt.Errorf("stuntgres: invalid index parent")

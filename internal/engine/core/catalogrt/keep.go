@@ -48,6 +48,26 @@ func (q *KeepQuery) Keep(
 	return pgcatalog.Keep{}
 }
 
+// KeyEqualities returns the statement constants bound by column = constant
+// conjuncts for the requested slots of leaf i, or (nil, nil) when no slot is
+// bound or the leaf is ineligible.
+func (q *KeepQuery) KeyEqualities(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	leaves []exec.Leaf,
+	i int,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+	slots []int,
+) ([]sqltype.Value, []bool) {
+	if q == nil || mark.Mode != 0 || !sameLeafTables(q.Leaves, leaves) || len(slots) == 0 {
+		return nil, nil
+	}
+	leaf := leaves[i]
+	return exec.CatalogSourceKeyValues(ctx, q.Parameters, input, output, q.Root, locks == nil, i, leaf.Ref, slots)
+}
+
 // ScalarStatsReadSuppressed proves literal non-evaluation for this occurrence.
 // STABLE consumers retain getter ACL demand; the xact-function consumer instead
 // eliminates uninitialized volatile-subtree demand. Other capture policy is unchanged.

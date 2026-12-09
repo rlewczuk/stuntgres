@@ -112,6 +112,7 @@ func (s *State) ResetDescriptors() {
 	s.mustNotBulkLoad()
 	s.descriptors = util.PersistentMap[ids.ObjectAddress, Descriptor]{}
 	s.relations = util.PersistentMap[ids.ObjectAddress, *Relation]{}
+	s.indexes = util.PersistentMap[ids.ObjectAddress, *Relation]{}
 	s.unseeded, s.unseededAll = util.PersistentMap[ids.ObjectAddress, Descriptor]{}, false
 	s.procedureNames = nil
 	s.castPairs = nil
@@ -126,6 +127,7 @@ func (s *State) ResetMaps() iter.Seq2[ids.ObjectAddress, Descriptor] {
 	previous := s.descriptors
 	s.descriptors = util.PersistentMap[ids.ObjectAddress, Descriptor]{}
 	s.relations = util.PersistentMap[ids.ObjectAddress, *Relation]{}
+	s.indexes = util.PersistentMap[ids.ObjectAddress, *Relation]{}
 	s.unseeded, s.unseededAll = util.PersistentMap[ids.ObjectAddress, Descriptor]{}, false
 	s.names = util.PersistentMap[ids.NameKey, ids.ObjectAddress]{}
 	s.procedureNames = nil

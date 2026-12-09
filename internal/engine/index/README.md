@@ -7,6 +7,7 @@ to `indexcmds`; core owns stages, waits, storage and final installation.
 ## What it owns
 
 Typed index method/class/family selection and key programs; COW physical roots;
+logical system catalog index roots and cells (`CatalogRoot`, `CatalogCell`);
 private row/version membership; unique/exclusion probes and accepted candidates;
 constraint timing/events; snapshot/remint transport and logical verification.
 Physical representations are method-owned, not interchangeable by shape.
@@ -54,6 +55,15 @@ PREPARE transfers the same roots/events rather than replaying them.
   Unsupported optimization evidence falls back rather than proving absence.
 - Independent remint assigns destination identities from captured tuples;
   source allocation order and equal values are not replacement authority.
+- `CatalogRoot` and `CatalogCell.Rows` are immutable and generation-bound
+  (`root.Generation == cell.Generation`); entries index row ordinals in the
+  owning cell. `CatalogCell` builds declared roots lazily off-lock with
+  context-aware single-flight coordination and publishes them atomically via
+  `atomic.Pointer`; build errors are never stored. `CatalogCell.mu` is a leaf
+  mutex protecting only flight registration and is never held while building,
+  comparing or waiting, nor acquired under `Engine.Mu`. Non-leading OID
+  columns use per-cell sorted position lists and never override a column that
+  leads a declared index.
 
 ## What stays in the engine
 

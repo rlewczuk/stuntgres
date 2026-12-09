@@ -41,7 +41,7 @@ func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.
 	if c.Constraint != (ids.ObjectAddress{}) && c.NamedIndex == (ids.ObjectAddress{}) {
 		return sqlstate.New("42809", "constraint in ON CONFLICT clause has no associated index")
 	}
-	for _, index := range view.Relations() {
+	for _, index := range view.Indexes() {
 		if index.SQLIndex == nil {
 			continue
 		}

@@ -38,12 +38,38 @@ func pgIndexCaptureRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
 	return rows
 }
 
+func pgIndexCaptureAt(t *testing.T, rows [][]sqltype.Value, want ids.OID) []sqltype.Value {
+	t.Helper()
+	var found []sqltype.Value
+	for _, row := range rows {
+		if len(row) != 21 {
+			t.Fatal("incomplete pg_index row", len(row))
+		}
+		oid, err := row[0].OID()
+		if err != nil {
+			t.Fatal("invalid indexrelid", err)
+		}
+		if ids.OID(oid) == want {
+			if found != nil {
+				t.Fatal("duplicate index identity", want)
+			}
+			found = row
+		}
+	}
+	if found == nil {
+		t.Fatal("missing index identity", want)
+	}
+	return found
+}
+
 func TestPGIndexCatalogCapture(t *testing.T) {
 	e := engine.New()
 	in := pgIndexCaptureInput(t, e)
-	if rows := pgIndexCaptureRows(t, in); len(rows) != 0 {
-		t.Fatal("empty inventory manufactured indexes", rows)
+	rows := pgIndexCaptureRows(t, in)
+	if len(rows) != 123 {
+		t.Fatal("incorrect bootstrap index count", len(rows))
 	}
+	pgIndexCaptureAt(t, rows, 2662)
 	wantTypes := []sqltype.ID{26, 26, 21, 21, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 22, 30, 30, 22, 194, 194}
 	if len(in.Source.Columns) != len(wantTypes) {
 		t.Fatal("incomplete schema")
@@ -63,16 +89,18 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 		}
 	}
 	produce, _ := pgcatalog.ProducerFor(2610)
+	var indexRef ids.ObjectRef
 	for _, populated := range []bool{false, true} {
 		if populated {
 			enginetest.Run(t, e, "CREATE TABLE pgi_capture(n INT,payload TEXT)")
 			enginetest.Run(t, e, "CREATE INDEX pgi_capture_ix ON pgi_capture(n DESC) INCLUDE(payload)")
 			in = pgIndexCaptureInput(t, e)
 			rows := pgIndexCaptureRows(t, in)
-			if len(rows) != 1 || len(rows[0]) != 21 {
-				t.Fatal("complete real index capture", rows)
+			if len(rows) != 124 {
+				t.Fatal("incorrect bootstrap and user index count", len(rows))
 			}
-			for i, v := range rows[0] {
+			indexRef = enginetest.RoleTableRef(t, e, "pgi_capture_ix")
+			for i, v := range pgIndexCaptureAt(t, rows, indexRef.Address.ObjectID) {
 				if v.Type() != in.Source.Columns[i].Usage.Type || v.IsNull() != (i >= 19) {
 					t.Fatal("row descriptor/null authority", i, v)
 				}
@@ -124,13 +152,13 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 		t.Fatal("admitted composed capture", err)
 	}
 	defer source.Close()
-	if len(source.Anonymous) != 1 || len(source.Anonymous[0]) != 21 {
-		t.Fatal("composed capture lost full row")
+	if len(source.Anonymous) != 124 {
+		t.Fatal("composed capture lost index rows", len(source.Anonymous))
 	}
+	pgIndexCaptureAt(t, source.Anonymous, indexRef.Address.ObjectID)
 	// Projection consumes the captured view's authority, not the dispatch's
 	// catalog-source Ref. Supply invalid authority to the real projection seam.
 	foreign := engine.New()
-	indexRef := enginetest.RoleTableRef(t, e, "pgi_capture_ix")
 	for _, invalid := range []struct {
 		name string
 		view catalog.Read
@@ -171,7 +199,7 @@ func TestPGIndexMetadataOwnership(t *testing.T) {
 	if !reflect.DeepEqual(projection.IndKey, []int16{0, 0, 2, 4}) || !reflect.DeepEqual(projection.IndClass, []ids.OID{3126, 1978, 1978}) || !reflect.DeepEqual(projection.IndCollation, []ids.OID{100, 0, 0}) || !reflect.DeepEqual(projection.IndOption, []int16{0, 0, 1}) || len(projection.IndexExpressions) != 2 {
 		t.Fatal("original definition vectors", projection)
 	}
-	row := pgIndexCaptureRows(t, in)[0]
+	row := pgIndexCaptureAt(t, pgIndexCaptureRows(t, in), ref.Address.ObjectID)
 	tree, err := row[19].Tree()
 	list, ok := tree.(plan.ExpressionListTree)
 	if err != nil || !ok || list.Len() != 2 {
@@ -211,7 +239,7 @@ func TestPGIndexMetadataOwnership(t *testing.T) {
 		next.SetDescriptor(d.Address(), &replacement)
 		candidate := in
 		candidate.Catalog = e.Catalog.Read(next)
-		got := pgIndexCaptureRows(t, candidate)[0]
+		got := pgIndexCaptureAt(t, pgIndexCaptureRows(t, candidate), ref.Address.ObjectID)
 		for offset, want := range map[int]bool{10: state[1], 12: state[0], 13: state[2]} {
 			flag, err := got[offset].Boolean()
 			if err != nil || flag != want {
@@ -229,7 +257,7 @@ func TestPGIndexMetadataOwnership(t *testing.T) {
 	enginetest.Run(t, e, "ALTER TABLE pgi_owned RENAME COLUMN n TO renamed_n")
 	enginetest.Run(t, e, "DROP INDEX pgi_owned_ix")
 	enginetest.Run(t, e, "CREATE INDEX pgi_owned_ix ON pgi_owned(renamed_n)")
-	current := pgIndexCaptureRows(t, pgIndexCaptureInput(t, e))[0]
+	current := pgIndexCaptureAt(t, pgIndexCaptureRows(t, pgIndexCaptureInput(t, e)), enginetest.RoleTableRef(t, e, "pgi_owned_ix").Address.ObjectID)
 	oldOID, _ := row[0].OID()
 	newOID, _ := current[0].OID()
 	if oldOID == newOID || !current[19].IsNull() || !current[20].IsNull() || current[19].Type().ID() != sqltype.PgNodeTree || current[20].Type().ID() != sqltype.PgNodeTree {
@@ -246,7 +274,7 @@ func TestPGIndexMetadataOwnership(t *testing.T) {
 			t.Fatal("retained vector backing/generation changed", column, text, err)
 		}
 	}
-	if historical := pgIndexCaptureRows(t, in); !reflect.DeepEqual(historical[0], row) {
+	if historical := pgIndexCaptureRows(t, in); !reflect.DeepEqual(pgIndexCaptureAt(t, historical, ref.Address.ObjectID), row) {
 		t.Fatal("historical capture consulted replacement graph")
 	}
 }

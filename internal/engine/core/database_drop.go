@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core/catalogrt"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -391,7 +390,7 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	target.IndexWaits = index.WaitRegistry{}
 	target.Exclusions.ResetLocked()
 	target.notifications = session.NotificationRegistry{}
-	target.catalogCaptures = catalogrt.CaptureCache{}
+	target.CatalogIndexes = nil
 	target.Progress.VacuumByTx = nil
 	target.Progress.ClusterByTx = nil
 	for id, reservation := range e.Cluster.origins.reservations {

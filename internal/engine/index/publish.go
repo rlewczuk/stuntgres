@@ -317,7 +317,7 @@ func ApplyIndexEvolution(
 // fences every build against row publication, even when catalog is unchanged.
 func CaptureIndexStores(relations map[ids.ObjectAddress]*storage.Relation, snapshot *catalog.State) map[ids.ObjectAddress]*storage.Relation {
 	var captured map[ids.ObjectAddress]*storage.Relation
-	for _, index := range snapshot.Relations() {
+	for _, index := range snapshot.Indexes() {
 		if index.SQLIndex == nil {
 			continue
 		}
@@ -348,7 +348,7 @@ func StoresUnchanged(
 	if len(prepared) == 0 && len(captured) == 0 {
 		return true
 	}
-	for address, index := range next.Relations() {
+	for address, index := range next.Indexes() {
 		if index.SQLIndex == nil || prepared != nil && prepared[address] == previous[address] {
 			continue
 		}
@@ -421,7 +421,7 @@ func PrepareIndexPublish(
 	if err != nil {
 		return nil, err
 	}
-	for a, index := range next.Relations() {
+	for a, index := range next.Indexes() {
 		if index.SQLIndex == nil {
 			continue
 		}

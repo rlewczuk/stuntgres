@@ -161,6 +161,9 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 		if ns, ok := next.Namespace(old.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}
+		if old.CatalogIndexParent != nil {
+			continue // Catalog keys keep their release constraint identities.
+		}
 		if len(old.Constraints.NotNull)+len(old.Constraints.Check)+len(old.Constraints.Unique)+len(old.Constraints.Exclusion)+len(old.Constraints.ForeignKeys)+len(
 			old.ColumnMeta.Defaults,
 		)+len(

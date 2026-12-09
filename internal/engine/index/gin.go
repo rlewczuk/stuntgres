@@ -56,7 +56,7 @@ func BindGinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexD
 // its owning descriptor with different authority. Retained TEMP consumers are
 // grafted afterward and are not part of this imported cohort.
 func RebindImportedGinKeys(ctx context.Context, view catalog.Read) error {
-	for _, descriptor := range view.Relations() {
+	for _, descriptor := range view.Indexes() {
 		if descriptor.SQLIndex == nil || descriptor.SQLIndex.Method != catalog.GinMethod {
 			continue
 		}

@@ -101,6 +101,7 @@ var builtinRoutineProperties = map[ids.OID]struct {
 	318:  {support: 0, leakproof: true},
 	350:  {support: 0, leakproof: true},
 	351:  {support: 0, leakproof: true},
+	404:  {support: 0, leakproof: true},
 	354:  {support: 0, leakproof: true},
 	355:  {support: 0, leakproof: true},
 	356:  {support: 0, leakproof: true},

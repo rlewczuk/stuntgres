@@ -126,7 +126,7 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 			t.Fatal("missing activity not zero", row)
 		}
 	}
-	if len(seen) != len(expected) || all != user+system || system != 1 {
+	if len(seen) != len(expected) || all != user+system || system != 124 {
 		t.Fatal("disjoint represented union", len(seen), len(expected), all, user, system)
 	}
 	if a := read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11}, Name: "pg_statio_user_indexes"}); a.ObjectID != pgcatalog.StatioUserIndexesOID {

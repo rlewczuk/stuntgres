@@ -9,6 +9,9 @@ import (
 
 // Named ALTER lookup rejects protected relations before action preparation.
 func AlterTableLookupKind(d *catalog.Relation) error {
+	if catalog.IsCatalogIndex(d) {
+		return sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, d.Name()))
+	}
 	switch d.RelationKind {
 	case catalog.CatalogRelation:
 		return sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, d.Name()))

@@ -37,7 +37,7 @@ func SelectOverlayCapturesLocked(
 	owner, c *session.Journal,
 ) ([]OverlayCapture, error) {
 	var captures []OverlayCapture
-	for a, idx := range view.Relations() {
+	for a, idx := range view.Indexes() {
 		if idx.SQLIndex == nil {
 			continue
 		}

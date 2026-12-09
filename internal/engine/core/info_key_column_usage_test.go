@@ -73,7 +73,24 @@ func kcuUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
 	if captured.Anonymous == nil || captured.View != nil || captured.Ref != in.Ref {
 		t.Fatal("anonymous source identity", captured)
 	}
-	return captured.Anonymous
+	return kcuUnitUserRows(t, captured.Anonymous)
+}
+
+// kcuUnitUserRows drops the catalogs' own declared keys, which every role sees.
+func kcuUnitUserRows(t *testing.T, rows [][]sqltype.Value) [][]sqltype.Value {
+	t.Helper()
+	users, keys := [][]sqltype.Value{}, 0
+	for _, row := range rows {
+		if infoUserMappingsUnitText(t, row[4]) == "pg_catalog" {
+			keys++
+		} else {
+			users = append(users, row)
+		}
+	}
+	if keys == 0 {
+		t.Fatal("missing declared catalog keys")
+	}
+	return users
 }
 func kcuUnitBag(t *testing.T, rows [][]sqltype.Value) map[string]int {
 	t.Helper()
@@ -313,7 +330,7 @@ func TestInfoKeyColumnUsageCancellation(t *testing.T) {
 			t.Fatal("entry/descriptor cancellation exposed rows", remaining, rows, err)
 		}
 	}
-	if rows, err := produce(base); err != nil || len(rows) != 4 {
+	if rows, err := produce(base); err != nil || len(kcuUnitUserRows(t, rows)) != 4 {
 		t.Fatal("successful populated capture", rows, err)
 	}
 	// Make the child's first member reference index key 1 and its second
@@ -353,7 +370,7 @@ func TestInfoKeyColumnUsageCancellation(t *testing.T) {
 		}
 	}
 	empty := f.input(t, catalog.CloneState(f.f.e.Catalog.State), f.f.owner)
-	if rows, err := produce(empty); err != nil || rows == nil || len(rows) != 0 {
+	if rows, err := produce(empty); err != nil || rows == nil || len(kcuUnitUserRows(t, rows)) != 0 {
 		t.Fatal("successful empty capture", rows, err)
 	}
 	in := f.input(t, catalog.CloneState(f.f.e.Catalog.State), f.f.owner)

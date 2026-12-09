@@ -14,13 +14,12 @@ import (
 // ClassOID is pg_class.
 const ClassOID ids.OID = 1259
 
-// REL_18_0 catalog headers declare indexes for these exact represented tables;
-// pinned PostgreSQL 18.0 confirms the flags. Install this fact on their owning
-// descriptors without fabricating missing native index relations. This is not
-// the bounded pg_tables summary-inclusion predicate.
+// REL_18_6 catalog headers declare indexes for these exact represented tables
+// (the parents of CatalogIndexDefinitions); pinned PostgreSQL 18.6 confirms
+// the flags. This is not the bounded pg_tables summary-inclusion predicate.
 func CatalogHasIndexes(oid ids.OID) bool {
 	switch oid {
-	case 3596: // REL_18_6 pg_seclabel_object_index; no native physical index.
+	case 3596: // REL_18_6 pg_seclabel_object_index.
 		return true
 	case TypeOID,
 		1213,
@@ -64,7 +63,12 @@ func CatalogHasIndexes(oid ids.OID) bool {
 		TSConfigOID,
 		3764,
 		ids.ParameterClassID,
-		826:
+		826,
+		2603,
+		2753,
+		ids.EventTriggerClassID,
+		ids.ForeignMappingClassID,
+		2995:
 		return true
 	case ids.ForeignWrapperClassID,
 		ids.ForeignServerClassID,

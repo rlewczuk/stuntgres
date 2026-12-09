@@ -148,6 +148,8 @@ func LookupIndexClass(name string) (IndexClass, bool) {
 	case "oid_ops":
 		c.input = Oid
 		c.oid = 1981
+	case "oidvector_ops":
+		c.input, c.oid = OidVector, 10032
 	case "xid8_ops":
 		c.input = Xid8
 		c.oid = 10053 // Observed on the pinned PostgreSQL 18.0 oracle.
@@ -245,6 +247,9 @@ func DefaultIndexClass(t *Descriptor) (IndexClass, bool) {
 	if !t.Concrete() {
 		return IndexClass{}, false
 	}
+	if t.BaseType().id == OidVector {
+		return defaultIndexClassID(OidVector)
+	}
 	// Every true array type is binary-coercible to anyarray, so the released
 	// default is the polymorphic array_ops class rather than a concrete name[].
 	if t.BaseType().IsArray() {
@@ -281,6 +286,8 @@ func defaultIndexClassID(id ID) (IndexClass, bool) {
 		name = "bpchar_ops"
 	case Oid, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary:
 		name = "oid_ops"
+	case OidVector:
+		name = "oidvector_ops"
 	case Float4:
 		name = "float4_ops"
 	case Float8:
@@ -555,11 +562,12 @@ func BindIndexOrdering(u Usage, c IndexClass) (IndexComparison, error) {
 	if !u.validCollation() {
 		return IndexComparison{}, fmt.Errorf("invalid ordering collation")
 	}
-	if c.input == AnyArray {
+	if c.input == AnyArray || c.input == OidVector {
 		// The array kernel is the element type's default btree comparison
 		// (btarraycmp 382), with NULL elements, length, rank, dimensions and
 		// lower bounds handled by compareArrays. A missing element comparator
 		// stays a demand-time 42883, never a CREATE INDEX rejection.
+		// btoidvectorcmp (404) orders the length before the unsigned elements.
 		p, err := BindComparison(u.Type, u.Type, u.Collation, false)
 		if err != nil {
 			return IndexComparison{}, err
@@ -606,6 +614,13 @@ func bindIndexPair(left, right Usage, support IndexSupport) (IndexComparison, er
 		return IndexComparison{}, fmt.Errorf("foreign-key pair has no registered native comparison")
 	}
 	p := Comparison{left: left.Type, right: right.Type, inputCollation: left.Collation, orderingBound: true}
+	if n.OID == 404 {
+		var err error
+		if p, err = BindComparison(left.Type, right.Type, left.Collation, false); err != nil {
+			return IndexComparison{}, err
+		}
+		p.orderingBound = true
+	}
 	return IndexComparison{comparison: p, input: ID(n.Left), routine: n.OID, support: support}, nil
 }
 

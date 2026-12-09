@@ -25,7 +25,7 @@ func (b *ProgressBinding) PartitionTree(view, base catalog.Read, root ids.Object
 		return
 	}
 	children := make(map[ids.ObjectAddress][]*catalog.Relation)
-	for _, idx := range view.Relations() {
+	for _, idx := range view.Indexes() {
 		if idx.SQLIndex != nil && idx.SQLIndex.PartitionParent != (ids.ObjectAddress{}) {
 			parent := idx.SQLIndex.PartitionParent
 			children[parent] = append(children[parent], idx)

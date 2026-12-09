@@ -239,7 +239,7 @@ func TestPGStatioSysTablesClassification(t *testing.T) {
 			return rows[0], in
 		}
 		old, input := capture()
-		wantOld := statioSysTableUnitRow(t, input, input.Catalog.MustRelation(address), "pg_catalog", 2, 5)
+		wantOld := statioSysTableUnitRow(t, input, input.Catalog.MustRelation(address), "pg_catalog", 2, 5, 0, 0)
 		if !reflect.DeepEqual(old, wantOld) {
 			t.Fatal("nonzero system generation fixture", old, wantOld)
 		}
@@ -252,7 +252,7 @@ func TestPGStatioSysTablesClassification(t *testing.T) {
 		}
 		late.Flush(&e.Statistics, time.Now(), true)
 		fresh, nextInput := capture()
-		wantFresh := statioSysTableUnitRow(t, nextInput, nextInput.Catalog.MustRelation(address), "pg_catalog", 0, 0)
+		wantFresh := statioSysTableUnitRow(t, nextInput, nextInput.Catalog.MustRelation(address), "pg_catalog", 0, 0, 0, 0)
 		if !reflect.DeepEqual(fresh, wantFresh) || !reflect.DeepEqual(old, wantOld) {
 			t.Fatal("retired nonzero history leaked into replacement or retained row", fresh, old)
 		}

@@ -1006,7 +1006,7 @@ var Specs = [...]Spec{
 		{"umuser", sqltype.Oid, false, 0, 0, -1},
 		{"umserver", sqltype.Oid, false, 0, 0, -1},
 		{"umoptions", 1009, true, 950, 0, -1},
-	}, false, false, false, true, "stuntgres: missing SQL/MED catalog type %d"},
+	}, false, CatalogHasIndexes(ids.ForeignMappingClassID), false, true, "stuntgres: missing SQL/MED catalog type %d"},
 	{ids.ForeignTableClassID, ids.PGCatalogNamespaceOID, "pg_foreign_table", pgForeignTableColumns, false, CatalogHasIndexes(ids.ForeignTableClassID), false, false, "stuntgres: missing SQL/MED catalog type %d"},
 	{UserMappingsOID, ids.PGCatalogNamespaceOID, "pg_user_mappings", []ColumnSpec{
 		{"umid", sqltype.Oid, true, 0, 0, -1},

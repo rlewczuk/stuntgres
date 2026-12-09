@@ -133,14 +133,16 @@ func TestPGStatioUserIndexesSourceSelection(t *testing.T) {
 				writer.Flush(&e.Statistics, time.Now(), true)
 				in.Keep = pgcatalog.Keep{}
 				oid := pgcatalog.StatioUserIndexesOID
+				wantFetches := 2
 				if system {
 					oid = pgcatalog.StatioAllIndexesOID
+					wantFetches += pgcatalog.CatalogIndexCount()
 				}
 				rows := statioUserProduce(t, in, oid)
 				statioUserWantPair(t, rows, "user_reader_x_i", 1, 0)
 				statioUserWantPair(t, rows, "user_reader_y_i", 0, 0)
-				if len(r.fetched) != 2 {
-					t.Fatal("accepted demand", r.fetched)
+				if len(r.fetched) != wantFetches {
+					t.Fatal("accepted demand", len(r.fetched), wantFetches)
 				}
 				if stamp(false).IsNull() != (mode != "snapshot") {
 					t.Fatal("lazy snapshot timestamp")

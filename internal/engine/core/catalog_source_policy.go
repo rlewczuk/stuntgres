@@ -40,6 +40,7 @@ type catalogCapture struct {
 	in                      pgcatalog.Input
 	runtime                 CatalogRuntimeFields
 	unlockBefore            bool
+	privateCatalog          bool
 	sharedRoles             *access.RoleRecord // Set only where in.Roles derives from it alone.
 	result                  *exec.Source
 	sharedDatabases         []catalogrt.SharedDependencyDatabase

@@ -35,6 +35,7 @@ func (o IndexClassOptions) EffectiveSiglen() int64 {
 
 type IndexDefinition struct {
 	Method             IndexMethod
+	Catalog            *CatalogIndexIdentity // Declared system catalog index provenance.
 	MethodOID          ids.OID
 	Parent             ids.ObjectAddress
 	PartitionParent    ids.ObjectAddress

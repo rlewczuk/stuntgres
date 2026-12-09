@@ -103,7 +103,9 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 		if c.InitiallyDeferred && !c.Deferrable {
 			return fmt.Errorf("stuntgres: invalid unique constraint timing")
 		}
-		if (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation) ||
+		if (parent.RelationKind != catalog.TableRelation &&
+			parent.RelationKind != catalog.PartitionedRelation &&
+			!catalog.IsCatalogIndexParent(parent)) ||
 			c.OID == 0 ||
 			c.Name == "" ||
 			len(c.Name) > 63 ||
@@ -139,6 +141,9 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 		if index.SQLIndex.Constraint.Primary != c.Primary {
 			return fmt.Errorf("stuntgres: inconsistent primary backing index")
 		}
+		if parent.RelationKind == catalog.CatalogRelation && !catalog.IsCatalogIndex(index) {
+			return fmt.Errorf("stuntgres: invalid catalog unique backing index")
+		}
 		used := make(map[int32]bool, len(c.Attributes))
 		for i, a := range c.Attributes {
 			attribute, expression, err := CatalogKey(parent, index.SQLIndex.Keys[i])
@@ -154,6 +159,13 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 			used[a] = true
 			if c.Primary {
 				slot := slices.Index(parent.Attributes, a)
+				if catalog.IsCatalogIndexParent(parent) {
+					// Catalog keys are NOT NULL by attribute fact (attnotnull).
+					if slot < 0 || len(parent.ColumnMeta.CatalogAttributes) != len(parent.Columns) || !parent.ColumnMeta.CatalogAttributes[slot].NotNull {
+						return fmt.Errorf("stuntgres: nullable catalog primary key")
+					}
+					continue
+				}
 				if parent.Columns[slot].Nullable || !parent.Columns[slot].NullabilityKnown {
 					return fmt.Errorf("stuntgres: nullable primary key")
 				}

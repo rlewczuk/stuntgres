@@ -34,6 +34,7 @@ func TestOperatorFamilySupportDeclarations(t *testing.T) {
 		{377, 11, "cash_cmp", "790,790", 23, true, expr.Immutable},
 		{382, 11, "btarraycmp", "2277,2277", 23, true, expr.Immutable},
 		{400, 11, "hashtext", "25", 23, true, expr.Immutable},
+		{404, 11, "btoidvectorcmp", "30,30", 23, true, expr.Immutable},
 		{425, 11, "hashint4extended", "23,20", 20, true, expr.Immutable},
 		{432, 11, "hash_numeric", "1700", 23, true, expr.Immutable},
 		{441, 11, "hashint2extended", "21,20", 20, true, expr.Immutable},

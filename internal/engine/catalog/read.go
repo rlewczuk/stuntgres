@@ -194,6 +194,9 @@ func (r Read) Descriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {
 
 func (r Read) Relations() iter.Seq2[ids.ObjectAddress, *Relation] { return r.state.Relations() }
 
+// Indexes is Relations for the indexes of stored relations.
+func (r Read) Indexes() iter.Seq2[ids.ObjectAddress, *Relation] { return r.state.Indexes() }
+
 // RelationDescriptors is Relations as descriptors, for walks that take a
 // descriptor iterator but only use relations.
 func (r Read) RelationDescriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {

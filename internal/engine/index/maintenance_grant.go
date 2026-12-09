@@ -29,6 +29,14 @@ type MaintenanceGrant struct {
 	ConcurrentDropParentIndex ids.ObjectRef
 }
 
+// CatalogIndexDenied refuses to change a declared index of a system catalog.
+func CatalogIndexDenied(d *catalog.Relation) error {
+	if !catalog.IsCatalogIndex(d) {
+		return nil
+	}
+	return sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, d.Name()))
+}
+
 // Check revalidates the admitted identities and authorization. Only a strict
 // check fences descriptors and runs concurrent DROP checks that require both
 // the parent and index grants.
@@ -53,6 +61,9 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 				return ids.ErrCatalogReplaced
 			}
 			if err := RelationDropOwner(view, env, ref, d); err != nil {
+				return err
+			}
+			if err := CatalogIndexDenied(d); err != nil {
 				return err
 			}
 			if s.Concurrent.Character != 0 {
@@ -94,6 +105,9 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			if err := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 				return err
 			}
+			if err := CatalogIndexDenied(d); err != nil {
+				return err
+			}
 			if s.Action == parser.AlterIndexActionAttach && !d.SQLIndex.Unique && d.SQLIndex.Constraint == nil &&
 				(d.SQLIndex.Method == catalog.BtreeMethod || d.SQLIndex.Method == catalog.HashMethod) &&
 				view.Catalog.MustRelation(d.SQLIndex.Parent).Partition != nil &&
@@ -112,7 +126,8 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 					return wrongKind(d, false)
 				}
 				parent = view.Catalog.MustRelation(d.SQLIndex.Parent)
-			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation {
+			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation &&
+				!(catalog.IsCatalogIndexParent(d) && s.Concurrent.Character != 0) {
 				return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 			}
 			rights, err := view.Effective(env, ref.Domain().Ref(ref.Epoch, parent.Address()), false)
@@ -121,6 +136,13 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			}
 			if rights&authorization.MaintainPrivilege == 0 {
 				return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name()))
+			}
+			if catalog.IsCatalogIndex(d) || catalog.IsCatalogIndexParent(d) {
+				if s.Concurrent.Character != 0 {
+					return sqlstate.New("0A000", "cannot reindex system catalogs concurrently")
+				}
+				// The rebuild of a system catalog index is not wired to REINDEX.
+				return sqlstate.New("0A000", "reindexing system catalogs is unsupported")
 			}
 			if parent.Partition != nil {
 				return sqlstate.New("0A000", "partitioned indexes are unsupported")

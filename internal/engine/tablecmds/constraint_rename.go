@@ -44,6 +44,11 @@ func RenameConstraintAndUnlock(
 		return fail(err)
 	}
 	parent := scope.LockedDescriptor.(*catalog.Relation)
+	if catalog.IsCatalogIndex(parent) || catalog.IsCatalogIndexParent(parent) {
+		if err := table.AlterTableLookupKind(parent); err != nil {
+			return fail(err)
+		}
+	}
 	kind, backing, constraint, err := table.RenameConstraintKind(parent, raw.Constraint.Text)
 	if err != nil {
 		return fail(err)

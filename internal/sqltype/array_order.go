@@ -139,6 +139,12 @@ func (p Comparison) compareArrays(ctx context.Context, a, b Value, input InputEn
 		if sign := cmp.Compare(a.ArrayLen(), b.ArrayLen()); sign != 0 {
 			return sign, nil
 		}
+		if err := p.element.demandOrdering(input); err != nil {
+			return 0, err
+		}
+		return compareOIDVectorWords(ctx, a.ArrayLen(), b.ArrayLen(),
+			func(i int) uint64 { return uint64(a.array.elements[i].oid) },
+			func(i int) uint64 { return uint64(b.array.elements[i].oid) })
 	}
 	if err := p.element.demandOrdering(input); err != nil {
 		return 0, err

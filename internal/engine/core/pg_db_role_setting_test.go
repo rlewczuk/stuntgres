@@ -102,7 +102,7 @@ func TestPGDBRoleSettingShapeAndOwnership(t *testing.T) {
 	if space, err := facts[8].OID(); err != nil || space != 1664 {
 		t.Fatal("pg_global", space, err)
 	}
-	for _, oid := range []ids.OID{2965, 2966, 2967} {
+	for _, oid := range []ids.OID{2966, 2967} {
 		if _, exists := view.Find(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); exists {
 			t.Fatal("fabricated backing relation", oid)
 		}

@@ -90,7 +90,9 @@ func tcUnitBag(t *testing.T, rows [][]sqltype.Value) map[[11]string]int {
 				t.Fatal(err)
 			}
 		}
-		bag[key]++
+		if key[4] != "pg_catalog" { // The catalogs own declared keys too.
+			bag[key]++
+		}
 	}
 	return bag
 }

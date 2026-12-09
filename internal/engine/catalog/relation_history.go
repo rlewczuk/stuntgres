@@ -81,7 +81,7 @@ func NormalizeReplacementIndexHistory(ctx context.Context, view Read) error {
 			continue
 		}
 		parent, ok := view.Relation(index.SQLIndex.Parent)
-		if !ok || (parent.RelationKind != TableRelation && parent.RelationKind != MaterializedViewRelation && parent.RelationKind != PartitionedRelation) {
+		if !ok || (parent.RelationKind != TableRelation && parent.RelationKind != MaterializedViewRelation && parent.RelationKind != PartitionedRelation && !(IsCatalogIndexParent(parent) && IsCatalogIndex(index))) {
 			return fmt.Errorf("stuntgres: invalid index parent")
 		}
 		if !parent.History.HasIndexes {
@@ -147,7 +147,7 @@ func (c *Candidate) MarkIndexHistoryLocked(revision func() (ids.DefinitionRevisi
 			descriptor = c.Base.Get(address)
 		}
 		parent, ok := descriptor.(*Relation)
-		if !ok || (parent.RelationKind != TableRelation && parent.RelationKind != MaterializedViewRelation && parent.RelationKind != PartitionedRelation) {
+		if !ok || (parent.RelationKind != TableRelation && parent.RelationKind != MaterializedViewRelation && parent.RelationKind != PartitionedRelation && !(IsCatalogIndexParent(parent) && IsCatalogIndex(index))) {
 			return fmt.Errorf("stuntgres: invalid index parent")
 		}
 		if parent.History.HasIndexes {

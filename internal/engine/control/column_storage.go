@@ -149,7 +149,7 @@ func (s *dumpScript) emitRetiredStorage(w *dumpWriter, r *catalog.Relation, numb
 func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error {
 	indexes := make([]*catalog.Relation, 0)
 	for _, r := range s.OriginalCatalog.Relations() {
-		if r.SQLIndex != nil && !temporaryDumpObject(s.OriginalCatalog.State(), r) {
+		if r.SQLIndex != nil && !catalog.IsCatalogIndex(r) && !temporaryDumpObject(s.OriginalCatalog.State(), r) {
 			indexes = append(indexes, r)
 		}
 	}

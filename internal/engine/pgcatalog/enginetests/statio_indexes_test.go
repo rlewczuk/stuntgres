@@ -79,10 +79,17 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 		}
 		defer captured.Close()
 		rows := captured.Anonymous
-		if len(rows) != len(want) {
-			t.Fatal("represented parent-kind membership", rows, want)
+		if len(rows) != 123+len(want) {
+			t.Fatal("represented parent-kind membership", len(rows), want)
 		}
 		for _, row := range rows {
+			schema, err := row[2].Text()
+			if err != nil {
+				t.Fatal("invalid namespace datum", err)
+			}
+			if schema == "pg_catalog" {
+				continue
+			}
 			name, err := row[4].Text()
 			expected, ok := want[name]
 			if err != nil || !ok {

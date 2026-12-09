@@ -55,11 +55,15 @@ func capturePGIndexes(in Input) ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
+		tablespace := sqltype.Null(source.Columns[3].Usage.Type)
+		if catalog.SharedRelation(index) {
+			tablespace = sqltype.String(source.Columns[3].Usage.Type, view.Get(ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: catalog.GlobalTablespaceOID}).Name())
+		}
 		rows = append(rows, []sqltype.Value{
 			sqltype.String(source.Columns[0].Usage.Type, schema.Name()),
 			sqltype.String(source.Columns[1].Usage.Type, parent.Name()),
 			sqltype.String(source.Columns[2].Usage.Type, index.Name()),
-			sqltype.Null(source.Columns[3].Usage.Type),
+			tablespace,
 			sqltype.String(source.Columns[4].Usage.Type, definition),
 		})
 	}

@@ -15,7 +15,7 @@ func (r *dependCollector) relation(d *catalog.Relation) ([]DependEdge, error, bo
 	if d.Foreign != nil {
 		r.add(d.Address(), d.Foreign.Server, 'n')
 	}
-	if d.RelationKind == catalog.CatalogRelation {
+	if d.RelationKind == catalog.CatalogRelation || catalog.IsCatalogIndex(d) {
 		return nil, nil, false
 	}
 	for _, extension := range d.AutoExtensions {

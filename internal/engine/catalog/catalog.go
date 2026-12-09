@@ -76,16 +76,19 @@ type Relation struct {
 	ReplicaIdentity parser.ReplicaIdentityMode
 
 	// Kind payloads.
-	SQLIndex          *IndexDefinition
-	Partition         *PartitionDefinition
-	Membership        *PartitionMembership
-	Inheritance       *TableInheritance
-	Sequence          *SequenceOptions
-	SequencePlanStamp ids.DefinitionRevision
-	View              ViewPayload
-	VirtualView       bool
-	CatalogView       bool    // Catalog relation SQL kind, independent of execution dispatch.
-	CatalogReturnRule ids.OID // Metadata-only bootstrap _RETURN; never stored SQL authority.
+	SQLIndex *IndexDefinition
+	// CatalogIndexParent marks a system catalog with declared indexes; it is
+	// immutable bootstrap provenance (see catalog_index.go).
+	CatalogIndexParent *CatalogIndexIdentity
+	Partition          *PartitionDefinition
+	Membership         *PartitionMembership
+	Inheritance        *TableInheritance
+	Sequence           *SequenceOptions
+	SequencePlanStamp  ids.DefinitionRevision
+	View               ViewPayload
+	VirtualView        bool
+	CatalogView        bool    // Catalog relation SQL kind, independent of execution dispatch.
+	CatalogReturnRule  ids.OID // Metadata-only bootstrap _RETURN; never stored SQL authority.
 	// CatalogRewriteDeclaration is immutable producer metadata for genuine
 	// builtin return rules, not a checked executable View payload.
 	CatalogRewriteDeclaration sqltype.StructuralTree
@@ -187,6 +190,7 @@ type State struct {
 	descriptors          util.PersistentMap[ids.ObjectAddress, Descriptor]
 	names                util.PersistentMap[ids.NameKey, ids.ObjectAddress]
 	relations            util.PersistentMap[ids.ObjectAddress, *Relation]
+	indexes              util.PersistentMap[ids.ObjectAddress, *Relation] // See relation_index.go.
 	bulk                 *stateBulk
 	operatorNames        *OperatorNameIndex
 	procedureNames       *ProcedureNameIndex
@@ -318,7 +322,7 @@ func (Conflict) Error() string { return "stuntgres: catalog publication conflict
 // other.
 func CloneState(s *State) *State {
 	s.mustNotBulkLoad()
-	n := &State{epoch: s.epoch, namespaceGeneration: s.namespaceGeneration, descriptors: s.descriptors, names: s.names, relations: s.relations}
+	n := &State{epoch: s.epoch, namespaceGeneration: s.namespaceGeneration, descriptors: s.descriptors, names: s.names, relations: s.relations, indexes: s.indexes}
 	n.parameterIncarnation = s.parameterIncarnation
 	n.defaultACLs = s.defaultACLs
 	n.initialPrivileges = s.initialPrivileges

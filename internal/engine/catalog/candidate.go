@@ -191,6 +191,7 @@ func (c *Candidate) State() *State {
 	base.mustNotBulkLoad()
 	ds := base.descriptors.Transient()
 	rs := base.relations.Transient()
+	is := base.indexes.Transient()
 	us := base.unseeded.Transient()
 	ns := base.names.Transient()
 	operators := OperatorIndexEdit{Index: base.operatorNames}
@@ -203,6 +204,7 @@ func (c *Candidate) State() *State {
 		casts.updateCastIndex(c.Base.Get(a), c.descriptors[a])
 		ds.Delete(a)
 		rs.Delete(a)
+		is.Delete(a)
 		us.Delete(a)
 		ns.Delete(DescriptorNameKey(d))
 	}
@@ -222,6 +224,11 @@ func (c *Candidate) State() *State {
 		} else {
 			rs.Delete(k)
 		}
+		if r := walkedIndex(v); r != nil {
+			is.Set(k, r)
+		} else {
+			is.Delete(k)
+		}
 	}
 	for k, v := range c.names {
 		ns.Set(k, v)
@@ -232,6 +239,7 @@ func (c *Candidate) State() *State {
 		descriptors:         ds.Persistent(),
 		names:               ns.Persistent(),
 		relations:           rs.Persistent(),
+		indexes:             is.Persistent(),
 		operatorNames:       operators.Index,
 		procedureNames:      procedures.Index,
 		castPairs:           casts.castPairs,

@@ -28,6 +28,7 @@ type stateBulk struct {
 	descriptors map[ids.ObjectAddress]Descriptor
 	names       map[ids.NameKey]ids.ObjectAddress
 	relations   map[ids.ObjectAddress]*Relation
+	indexes     map[ids.ObjectAddress]*Relation
 	seed        *seedBinds
 	// fill, set only for a seed following a recorded install order, holds the
 	// recorded addresses' descriptors; descriptors then holds just the others.
@@ -50,6 +51,9 @@ func (s *State) beginBulkLoad(descriptors, names int) {
 		names:       make(map[ids.NameKey]ids.ObjectAddress, max(names, s.names.Len())),
 		relations:   make(map[ids.ObjectAddress]*Relation, s.relations.Len()),
 	}
+	if s.indexes.Len() != 0 {
+		b.indexes = make(map[ids.ObjectAddress]*Relation, s.indexes.Len())
+	}
 	for a, d := range s.descriptors.All() {
 		b.descriptors[a] = d
 	}
@@ -58,6 +62,9 @@ func (s *State) beginBulkLoad(descriptors, names int) {
 	}
 	for a, r := range s.relations.All() {
 		b.relations[a] = r
+	}
+	for a, r := range s.indexes.All() {
+		b.indexes[a] = r
 	}
 	s.bulk = b
 }
@@ -70,6 +77,7 @@ func (s *State) EndBulkLoad() {
 	s.descriptors = s.bulkDescriptorMap()
 	s.names = util.PersistentMapOf(s.bulk.names)
 	s.relations = util.PersistentMapOf(s.bulk.relations)
+	s.indexes = bulkIndexMap(s.bulk.indexes)
 	s.endBulkUnseeded()
 	s.bulk = nil
 }
@@ -85,8 +93,17 @@ func (s *State) EndBulkLoadWithNames(names util.PersistentMap[ids.NameKey, ids.O
 	s.descriptors = s.bulkDescriptorMap()
 	s.names = names
 	s.relations = util.PersistentMapOf(s.bulk.relations)
+	s.indexes = bulkIndexMap(s.bulk.indexes)
 	s.endBulkUnseeded()
 	s.bulk = nil
+}
+
+// bulkIndexMap builds the stored-index map of a bulk load; a seed has none.
+func bulkIndexMap(indexes map[ids.ObjectAddress]*Relation) util.PersistentMap[ids.ObjectAddress, *Relation] {
+	if len(indexes) == 0 {
+		return util.PersistentMap[ids.ObjectAddress, *Relation]{}
+	}
+	return util.PersistentMapOf(indexes)
 }
 
 // mustNotBulkLoad guards operations that share or replace a state's maps.

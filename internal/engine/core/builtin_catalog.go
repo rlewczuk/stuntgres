@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqltype"
@@ -19,10 +20,11 @@ import (
 
 // builtinCatalogCapacity is the number of descriptors and names a fresh engine
 // seeds from the built-in tables, plus room for the few seeded outside them:
-// namespaces, tablespaces, catalog sources and the current database.
+// namespaces, tablespaces, catalog sources and the current database. The
+// declared system catalog indexes come from their compiled inventory.
 func builtinCatalogCapacity(types int) int {
 	return types + len(catalog.BuiltinCollations) + typedef.BuiltinConversionCount + len(routine.BuiltinRoutineDeclarations) +
-		len(catalog.BuiltinConversions) + routine.BuiltinOperatorCount + catalog.BuiltinFamilyDescriptorCount + 128
+		len(catalog.BuiltinConversions) + routine.BuiltinOperatorCount + catalog.BuiltinFamilyDescriptorCount + pgcatalog.CatalogIndexCount() + 128
 }
 
 // installBuiltinDomainChecks binds the builtin domain CHECK and DEFAULT seeds

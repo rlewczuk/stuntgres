@@ -130,7 +130,7 @@ func TestPGParameterACLShapeAndOwnership(t *testing.T) {
 	if err != nil || space != 1664 {
 		t.Fatal("pg_global", space, err)
 	}
-	for _, oid := range []ids.OID{6244, 6245, 6246, 6247} {
+	for _, oid := range []ids.OID{6244, 6245} {
 		if _, exists := view.Find(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); exists {
 			t.Fatal("fabricated backing relation", oid)
 		}

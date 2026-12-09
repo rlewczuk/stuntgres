@@ -85,6 +85,10 @@ planning from evaluating runtime-only work.
   before scans end; pending control is never an expression error or EOF.
 - Optimized candidate/index paths still evaluate the full semantic predicate and
   preserve ordinary order/errors. Unsupported proofs fall back to ordinary work.
+  Served system-catalog sources attach a `CatalogRootSet` (`Source.CatalogRoots`)
+  probed for safe same-usage equality conjuncts with deterministic collations in
+  ascending row order; NULL probes yield empty selections, probe errors fall back
+  to the full scan except root-build uniqueness (`23505`) and context errors.
 - A simple FROM subquery or view publishes computed fields as deferred cells. Only
   the frame's column read resolves one; code that reads a produced row any other
   way settles its slots first, and no cell crosses a finalized boundary.

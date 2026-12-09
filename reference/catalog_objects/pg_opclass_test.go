@@ -33,6 +33,7 @@ func pgOpclassFacts(pgLSNOID int64) [][]any {
 		{"varchar_ops", 25, 10044, 1994, 10045, 1995},
 		{"bpchar_ops", 1042, 10004, 426, 10005, 427},
 		{"oid_ops", 26, 1981, 1989, 10031, 1990},
+		{"oidvector_ops", 30, 10032, 1991, 0, 0},
 		{"xid8_ops", 5069, 10053, 5067, 10052, 5032},
 		{"tid_ops", 27, 10050, 2789, 10055, 2227},
 		{"macaddr_ops", 829, 10024, 1984, 0, 0}, // Pinned18.6 class observation; released family identity.
@@ -219,7 +220,7 @@ func pgOpclassInventory(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 			defaults[key] = true
 		}
 	}
-	if len(facts) != 151 {
+	if len(facts) != 152 {
 		t.Fatal("inventory", len(facts))
 	}
 	for _, name := range []string{"array_ops", "record_ops", "range_ops", "multirange_ops", "bit_ops", "varbit_ops", "tsquery_ops", "tsvector_ops"} {

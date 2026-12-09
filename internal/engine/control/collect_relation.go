@@ -48,7 +48,7 @@ var dumpRelationCollectors = [...]dumpRelationCollector{
 // hands the relation to the first matching relation entry.
 func collectRelationDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress, d catalog.Descriptor) error {
 	r := d.(*catalog.Relation)
-	if r.RelationKind == catalog.CatalogRelation {
+	if r.RelationKind == catalog.CatalogRelation || catalog.IsCatalogIndex(r) {
 		return nil
 	}
 	ns, ok := c.source.State.Namespace(r.Namespace())

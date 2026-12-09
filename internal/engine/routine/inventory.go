@@ -406,6 +406,7 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{350, ids.PGCatalogNamespaceOID, "btint2cmp", "21,21"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
 	{catalog.RoutineIdentity{351, ids.PGCatalogNamespaceOID, "btint4cmp", "23,23"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
 	{catalog.RoutineIdentity{382, ids.PGCatalogNamespaceOID, "btarraycmp", "2277,2277"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
+	{catalog.RoutineIdentity{404, ids.PGCatalogNamespaceOID, "btoidvectorcmp", "30,30"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
 	{catalog.RoutineIdentity{354, ids.PGCatalogNamespaceOID, "btfloat4cmp", "700,700"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
 	{catalog.RoutineIdentity{355, ids.PGCatalogNamespaceOID, "btfloat8cmp", "701,701"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},
 	{catalog.RoutineIdentity{356, ids.PGCatalogNamespaceOID, "btoidcmp", "26,26"}, catalog.FunctionRoutine, 23, true, expr.Immutable, 's', false, 0, 0, functions.IndexSupportRoutineProvider, nil},

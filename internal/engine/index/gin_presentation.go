@@ -127,7 +127,7 @@ func refreshGinPresentationKeys(h ddl.Host, before catalog.Read, changed ids.Obj
 		return nil
 	}
 	after := h.StageRead()
-	for _, descriptor := range before.Relations() {
+	for _, descriptor := range before.Indexes() {
 		if descriptor.SQLIndex == nil || descriptor.SQLIndex.Method != catalog.GinMethod {
 			continue
 		}

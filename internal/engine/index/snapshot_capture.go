@@ -49,7 +49,7 @@ func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) 
 			snapshot.PartitionRows[address] = PartitionRowHistory{Relation: relation, Store: *store, Frontier: frontier}
 		}
 		idx := relation
-		if idx.SQLIndex == nil || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
+		if idx.SQLIndex == nil || catalog.IsCatalogIndex(idx) || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {
 			continue
 		}
 		parent, ok := view.Relation(idx.SQLIndex.Parent)

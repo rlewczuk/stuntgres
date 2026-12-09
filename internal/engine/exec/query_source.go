@@ -39,7 +39,7 @@ type Source struct {
 	Foreign          *ForeignQuerySource
 	BtreeGiSTIndexes []CapturedBtreeGiSTIndex
 	btreeGiSTFilter  *plan.FilterNode // Exact filter chosen at top-level scan admission.
-	CatalogKeys      *CatalogKeyIndex // Indexes Anonymous of a shared catalog capture.
+	CatalogRoots     CatalogRootSet   // Declared system catalog index roots for Anonymous.
 	Host             Host
 	Authority        *Authority
 	Sources          []*Source
@@ -313,7 +313,7 @@ func (s *Source) Close() {
 	s.Heap.BtreeXIDIndexes = nil
 	s.BtreeGiSTIndexes = nil
 	s.btreeGiSTFilter = nil
-	s.CatalogKeys = nil
+	s.CatalogRoots = nil
 	s.Inheritance.Pruner = nil
 	if s.Nested.Stage != nil {
 		s.Nested.Stage.Close()

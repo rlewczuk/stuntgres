@@ -54,6 +54,11 @@ func RenameRelationAndUnlock(
 		return fail(err)
 	}
 	old := scope.LockedDescriptor.(*catalog.Relation)
+	if catalog.IsCatalogIndex(old) || catalog.IsCatalogIndexParent(old) {
+		if err := table.AlterTableLookupKind(old); err != nil {
+			return fail(err)
+		}
+	}
 	defer func() {
 		if failure != nil || scope.EventCommand == nil || !scope.EventCommand.CollectDDL {
 			return

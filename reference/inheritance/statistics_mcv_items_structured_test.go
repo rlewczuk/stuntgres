@@ -81,7 +81,7 @@ func TestReferenceStatisticsMCVItemsReachable(t *testing.T) {
 	for _, typ := range []string{"xid", "cid", "oidvector", "int2vector"} {
 		t.Run(typ, func(t *testing.T) {
 			withNDistinct(t, func(t *testing.T, s ndistinctScenario) {
-				if !s.pg || typ != "oidvector" {
+				if typ != "oidvector" {
 					s.run(fixture.Exec("CREATE OPERATOR CLASS mcv_item_custom_ops DEFAULT FOR TYPE "+typ+" USING btree AS STORAGE "+typ, 0))
 				}
 				s.run(fixture.Exec("CREATE TABLE mcv_item_custom(a "+typ+",b INT)", 0))

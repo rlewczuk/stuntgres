@@ -41,6 +41,11 @@ func TestPGStatSysIndexesMembership(t *testing.T) {
 	}
 	expected := map[ids.ObjectAddress]bool{}
 	parents := map[ids.ObjectAddress]*catalog.Relation{}
+	for address, relation := range base.Relations() {
+		if catalog.IsCatalogIndex(relation) { // The release's own 123 system indexes.
+			expected[address], parents[address] = true, base.MustRelation(relation.SQLIndex.Parent)
+		}
+	}
 	add := func(number int, namespace ids.ObjectAddress, kind catalog.RelationKind, admitted bool) {
 		parent := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(36100 + number*2)}, ObjectNamespace: namespace, ObjectName: fmt.Sprintf("six_parent_%d", number), ObjectRevision: 1, Owner: f.owner, RelationKind: kind}
 		// Index labels and namespace deliberately contradict classification. These

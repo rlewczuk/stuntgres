@@ -30,6 +30,7 @@ var nativeIndexRoutines = [...]NativeIndexRoutine{
 	{377, "cash_cmp", 790, 790, IndexCompareRoutine, false, "790,790"},
 	{382, "btarraycmp", 2277, 2277, IndexCompareRoutine, false, "2277,2277"},
 	{400, "hashtext", 25, 0, indexHashRoutine, false, "25"},
+	{404, "btoidvectorcmp", 30, 30, IndexCompareRoutine, false, "30,30"},
 	{425, "hashint4extended", 23, 20, IndexExtendedHashRoutine, false, "23,20"},
 	{432, "hash_numeric", 1700, 0, indexHashRoutine, false, "1700"},
 	{441, "hashint2extended", 21, 20, IndexExtendedHashRoutine, false, "21,20"},

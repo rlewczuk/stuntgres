@@ -27,6 +27,7 @@ var supportedIndexClasses = [...]struct {
 	{"varchar_ops", 403, 1994, 0, true},
 	{"bpchar_ops", 403, 426, 0, false},
 	{"oid_ops", 403, 1989, 0, false},
+	{"oidvector_ops", 403, 1991, 0, false},
 	{"xid8_ops", 403, 5067, 0, false},
 	{"pg_lsn_ops", 403, 3253, 0, false},
 	{"tid_ops", 403, 2789, 0, false},
@@ -221,6 +222,8 @@ func indexFamilyMetadataByOID(oid uint32) (indexFamilyMetadata, bool) {
 		name, method = "bpchar_ops", 403
 	case 1989:
 		name, method = "oid_ops", 403
+	case 1991:
+		name, method = "oidvector_ops", 403
 	case 5067:
 		name, method = "xid8_ops", 403
 	case 3253:
