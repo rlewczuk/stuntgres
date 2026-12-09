@@ -38,10 +38,10 @@ func DeleteReferenceExecuteStep(t *testing.T, p *Pair, x Executor, r *Recorder, 
 	} else {
 		result, err = x.ExecContext(p.Ctx, step.Query, step.Args...)
 	}
+	CheckDiagnostic(t, err, step, "execute")
 	if result != nil {
 		t.Fatal("failed execution exposed result", result)
 	}
-	CheckDiagnostic(t, err, step, "execute")
 }
 func DeleteReferenceConsume(t *testing.T, pg bool, rows *sql.Rows, err error, step Step) {
 	t.Helper()

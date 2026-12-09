@@ -36,9 +36,9 @@ func TestReferenceDeleteCoreCastPreflightRows(t *testing.T) {
 		t.Run(backend.Name, func(t *testing.T) {
 			run := func(step fixture.Step) { t.Helper(); fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, step) }
 			for _, tc := range []struct {
-				predicate string
-				pgCount   int64
-				want      fixture.Diagnostic
+				predicate      string
+				populatedCount int64
+				want           fixture.Diagnostic
 			}{
 				{"FALSE AND int4(s)=42", 0, fixture.Diagnostic{}},
 				{"TRUE OR int4(s)=42", 2, fixture.Diagnostic{}},
@@ -54,12 +54,8 @@ func TestReferenceDeleteCoreCastPreflightRows(t *testing.T) {
 							ids = [][]any{{int64(1)}, {int64(2)}}
 						}
 						count, want := int64(0), tc.want
-						if !backend.PG && want.Code == "" {
-							// Native logical evaluation does not prune row casts.
-							want = fixture.Diagnostic{Code: "22P02", Message: `invalid input syntax for type integer: "oops"`}
-						}
-						if populated && backend.PG && want.Code == "" {
-							count = tc.pgCount
+						if populated && want.Code == "" {
+							count = tc.populatedCount
 							if count == 2 {
 								ids = nil
 							}
