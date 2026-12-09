@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/fdw"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
@@ -39,6 +40,63 @@ func visibilityBoundarySQL(t *testing.T, s *session.Session, q string) {
 	if err := result.Rows.Close(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func visibilityBoundaryCopyJournal(t *testing.T, e *core.Engine, actor *session.Session, ref ids.ObjectRef, old *catalog.Type) session.StorageChange {
+	t.Helper()
+	members := old.SQLType.EnumMembers()
+	members[0].Label = "renamed"
+	typ, err := sqltype.EnumWithMembers(old.SQLType.ID(), old.Name(), old.SQLType.SQLName(), members)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := *old
+	next.SQLType = typ
+	next.ObjectRevision++
+	stage := e.BeginCatalogStage(e.CatalogRead())
+	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
+	if err := stage.Replace(&next); err != nil {
+		t.Fatal(err)
+	}
+	e.Mu.Lock()
+	err = e.ReownStagedTypeGenerationsLocked(stage)
+	e.Mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shape, ok := stage.RowShapes[ref.Address]
+	if !ok || !shape.PreservesVisibility || shape.Original != e.Storage.Relations[ref.Address] || shape.Replacement == shape.Original || shape.ObservedVisibility != shape.Original.Visibility || shape.Replacement.Visibility != shape.ObservedVisibility {
+		t.Fatal("not an actual preserving codec-copy stage", shape)
+	}
+	prepared, err := e.ValidateCatalogStage(t.Context(), stage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := actor.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer op.Done()
+	scope, err := e.StartStatement(op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := scope.Execute(enginetest.Statement(t, "SELECT 1"), 0, nil)
+	if result.Rows != nil {
+		_ = result.Rows.Close()
+	}
+	if err != nil {
+		_ = scope.Finish(err)
+		t.Fatal(err)
+	}
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	if err = scope.Finish(err); err != nil {
+		t.Fatal(err)
+	}
+	if actor.Transactions.Catalog == nil {
+		t.Fatal("missing real transaction journal")
+	}
+	return actor.Transactions.Catalog.Storage[ref.Address]
 }
 
 // This is the same cooperative, outside-lock MergeIndexRoot boundary used by
@@ -86,6 +144,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 			}
 			view := e.CatalogRead()
 			ref := enginetest.CatalogRef(t, e, view, "visibility_boundary_heap")
+			old := view.MustType(view.NameAddress(ids.NameKey{ClassID: ids.TypeClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "visibility_boundary_mood"}))
 			aux := enginetest.CatalogRef(t, e, view, "visibility_boundary_aux")
 			idx := enginetest.CatalogRef(t, e, view, "visibility_boundary_idx")
 			original, auxiliary, indexRoot := e.Storage.Relations[ref.Address], e.Storage.Relations[aux.Address], e.Storage.IndexRoots[idx.Address]
@@ -99,8 +158,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 					enginetest.SessionSQL(t, actor, "ROLLBACK")
 				}
 			}()
-			enginetest.SessionSQL(t, actor, "ALTER TYPE visibility_boundary_mood RENAME VALUE 'old' TO 'renamed'")
-			change := actor.Transactions.Catalog.Storage[ref.Address]
+			change := visibilityBoundaryCopyJournal(t, e, actor, ref, old)
 			if !change.PreservesVisibility || change.ObservedVisibility != root || change.Replacement == original || change.Replacement.Visibility != root {
 				t.Fatal("not an actual preserving journal", change)
 			}
