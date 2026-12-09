@@ -35,7 +35,7 @@ func TestReferenceOrderedSetAggregateCarrierBoundaries(t *testing.T) {
 			s := orderedSetValue(q, "TEXT", tc.want)
 			if !b.PG {
 				switch tc.typ {
-				case "xid8", "regoper", "regoperator":
+				case "regoper", "regoperator":
 					s = orderedSetDiagnostic(q, "42704", "could not find array type for data type "+tc.typ, "", "")
 				}
 			}
