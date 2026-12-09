@@ -118,8 +118,9 @@ func TestPGAggregateIntaggOwnership(t *testing.T) {
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 2600})
 	ref := e.Catalog.Domain.Ref(view.Epoch(), source.Address())
 	rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, CatalogOwner: (view).CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, capturePGAggregate)
-	if err != nil || len(rows.Anonymous) != 146 {
-		t.Fatal("installed aggregate source", err)
+	wantRows := len(pgcatalog.AggregateDefinitions) + 1
+	if err != nil || len(rows.Anonymous) != wantRows {
+		t.Fatal("installed aggregate source", len(rows.Anonymous), wantRows, err)
 	}
 	removed := catalog.CloneState(view.State())
 	for _, member := range ext.Members {
