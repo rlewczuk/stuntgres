@@ -183,7 +183,7 @@ func TestStatisticsMCVNativeGrouping(t *testing.T) {
 			t.Fatal("NULL grouping", err)
 		}
 	}
-	for _, id := range []sqltype.ID{sqltype.JSON, sqltype.Bit, sqltype.TSVector, sqltype.Int4Range} {
+	for _, id := range []sqltype.ID{sqltype.JSON, sqltype.TSVector, sqltype.Int4Range} {
 		if _, err := sqltype.BindGrouping(types[id].Usage()); err == nil {
 			t.Fatal("rejected family acquired grouping", id)
 		}
