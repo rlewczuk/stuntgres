@@ -253,6 +253,7 @@ func remapDescriptor(
 			n.RangeConstructor != nil ||
 			CubeProviderOf(&n) != nil ||
 			EarthdistanceProviderOf(&n) != nil ||
+			pgTrgmProcedureUsesKeyType(d) ||
 			TablefuncProviderOf(&n) != nil ||
 			n.Implementation == StockBtreeGiST {
 			n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID

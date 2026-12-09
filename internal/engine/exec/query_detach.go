@@ -44,6 +44,7 @@ func detachQuerySource(source *Source) {
 	source.Heap.BtreeXIDIndexes = nil
 	source.Authority = nil
 	source.Manifest.Recipe, source.Manifest.Checks = nil, nil
+	source.trigramScan = nil // Finalized rows retain no executable probe or sort graph.
 	source.Identity.Versions = nil
 	source.Join.Left, source.Join.Right, source.Join.Pairs = nil, nil, nil
 	// Dependent outputs share the left source and consecutive right invocation

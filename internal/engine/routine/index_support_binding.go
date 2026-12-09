@@ -84,6 +84,14 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 		if err := extension.ValidateCubeGiSTClassBindings(view, fact, family); err != nil {
 			return class, err
 		}
+		if pgTrgmInstalledIndexClass(fact) {
+			if err := (catalog.AccessMethodProvider{}).Validate(view, method); err != nil {
+				return class, err
+			}
+			if _, err := extension.PgTrgmClassBindings(view, fact); err != nil {
+				return class, err
+			}
+		}
 	}
 	if class.IsGiST() || class.IsSPGiST() {
 		return class, nil

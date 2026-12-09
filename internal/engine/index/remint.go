@@ -7,7 +7,9 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
@@ -167,6 +169,10 @@ func RemintStorage(
 					next.SetDescriptor(address, current)
 				}
 				root = rebound
+			} else if idx.SQLIndex.Method == catalog.GistMethod {
+				if err := validateRetainedTrigramGiST(view.WithState(base.Catalog), view, idx); err != nil {
+					return nil, 0, 0, err
+				}
 			}
 			roots[address] = root
 			continue
@@ -206,4 +212,29 @@ func RemintStorage(
 		}
 	}
 	return roots, rowID, versionID, ctx.Err()
+}
+
+// A retained GiST root stores exact input values, not gtrgm datums. Keep
+// that root only if the unchanged index keys still name the same installed
+// authority. A fresh installation can have the same OIDs without that seal.
+func validateRetainedTrigramGiST(before, after catalog.Read, idx *catalog.Relation) error {
+	for i := range idx.SQLIndex.Keys {
+		key := &idx.SQLIndex.Keys[i].Class
+		oid := ids.OID(key.OID())
+		old, ok := before.OperatorClass(oid)
+		if !ok || old.Origin == nil || old.Origin.Installation == nil || old.Origin.Installation.Implementation != extension.StockPgTrgm {
+			continue
+		}
+		current, ok := after.OperatorClass(oid)
+		if !ok || current.Origin == nil || current.Origin.Installation != old.Origin.Installation ||
+			current.Origin.Declaration != old.Origin.Declaration {
+			return fmt.Errorf("stuntgres: cannot retain temporary GiST index %s: %w", catalog.QuoteIdentifier(idx.Name()), ids.ErrCatalogReplaced)
+		}
+		// The ordinary GiST binder validates the retained class capture and
+		// the destination's family and storage type without rebuilding keys.
+		if _, err := routine.BindClassSupport(after, *key); err != nil {
+			return fmt.Errorf("stuntgres: cannot retain temporary GiST index %s: %w", catalog.QuoteIdentifier(idx.Name()), err)
+		}
+	}
+	return nil
 }

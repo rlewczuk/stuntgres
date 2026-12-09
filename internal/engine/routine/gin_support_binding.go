@@ -19,6 +19,9 @@ func bindGinSupport(
 	if fact.Revision() == 0 || family.Revision() == 0 || view.CatalogOwner() == nil || view.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 		return class, fmt.Errorf("stuntgres: unowned GIN provider capture")
 	}
+	if pgTrgmInstalledIndexClass(fact) {
+		return bindTrigramGinSupport(view, class, captured, fact, family)
+	}
 	if profile, ok := LookupGinProfile(fact.Family); ok {
 		return bindGinProfile(view, class, captured, fact, family, profile)
 	}

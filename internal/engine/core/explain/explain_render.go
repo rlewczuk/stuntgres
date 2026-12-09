@@ -83,6 +83,7 @@ type Renderer struct {
 	policyPrincipal              authorization.PrincipalRef
 	image                        string
 	scanFilter                   *plan.FilterNode
+	trigramQuery                 exec.TrigramQuery
 	scanDecision                 plan.ScanDecision
 	frame                        uint32
 	parameters                   catalog.ForeignScanParameters
@@ -197,19 +198,22 @@ func (r *Renderer) query(query *plan.Query) (*Tree, error) {
 	previousMarked := r.rowMarked
 	r.rowMarked = r.rowMarked || demand.Marked || r.inheritedMark.Mode != 0
 	defer func() { r.rowMarked = previousMarked }()
-	previousFilter, previousDecision := r.scanFilter, r.scanDecision
-	defer func() { r.scanFilter, r.scanDecision = previousFilter, previousDecision }()
+	previousFilter, previousTrigram, previousDecision := r.scanFilter, r.trigramQuery, r.scanDecision
+	defer func() {
+		r.scanFilter, r.trigramQuery, r.scanDecision = previousFilter, previousTrigram, previousDecision
+	}()
 	r.scanFilter = exec.HashQueryFilter(query.Root)
 	scalarOnly := r.scanFilter == nil
 	if scalarOnly && r.host.AdmittedPlannerMethods().NoSeqScan {
 		r.scanFilter = exec.BtreeGiSTQueryFilter(query.Root)
 	}
-	if r.scanFilter != nil {
+	r.trigramQuery = exec.TrigramQueryFor(query.Root, r.host.AdmittedPlannerMethods())
+	if r.scanFilter != nil || r.trigramQuery.Source != nil {
 		frame := query.Root.(*plan.ProjectNode).Frame
 		if frame == 0 {
 			frame = 1
 		}
-		r.scanDecision, err = r.explainScan(r.scanFilter, frame, scalarOnly)
+		r.scanDecision, err = r.explainScan(r.scanFilter, r.trigramQuery, frame, scalarOnly)
 		if err != nil {
 			return nil, err
 		}
@@ -741,23 +745,33 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			return nil, err
 		}
 	}
-	if root == r.scanFilter {
+	var accessMethod string
+	switch {
+	case root == r.trigramQuery.Order && r.scanDecision.Method == plan.GiSTTrigramOrder:
+		accessMethod = "GiST Trigram Order"
+	case root == r.trigramQuery.Filter && r.scanDecision.Method == plan.GINTrigramCandidates:
+		accessMethod = "GIN Trigram Candidates"
+	case root == r.trigramQuery.Filter && r.scanDecision.Method == plan.GiSTTrigramCandidates:
+		accessMethod = "GiST Trigram Candidates"
+	case root == r.scanFilter && r.scanDecision.Method != plan.GiSTTrigramOrder:
+		switch r.scanDecision.Method {
+		case plan.HashCandidates:
+			accessMethod = "Hash Candidates"
+		case plan.BloomCandidates:
+			accessMethod = "Bloom Candidates"
+		case plan.BtreeGiSTCandidates:
+			accessMethod = "GiST Scalar Candidates"
+		default:
+			accessMethod = "Full Scan"
+		}
+	}
+	if accessMethod != "" {
 		firstDetail := len(tree.details)
-		if r.scanDecision.Method == plan.HashCandidates {
-			tree.details = append(tree.details, "Access Method: Hash Candidates", "Index: "+r.scanDecision.IndexName)
-			r.property(tree, "Access Method", "Hash Candidates")
+		tree.details = append(tree.details, "Access Method: "+accessMethod)
+		r.property(tree, "Access Method", accessMethod)
+		if accessMethod != "Full Scan" {
+			tree.details = append(tree.details, "Index: "+r.scanDecision.IndexName)
 			r.property(tree, "Index", r.scanDecision.IndexName)
-		} else if r.scanDecision.Method == plan.BloomCandidates {
-			tree.details = append(tree.details, "Access Method: Bloom Candidates", "Index: "+r.scanDecision.IndexName)
-			r.property(tree, "Access Method", "Bloom Candidates")
-			r.property(tree, "Index", r.scanDecision.IndexName)
-		} else if r.scanDecision.Method == plan.BtreeGiSTCandidates {
-			tree.details = append(tree.details, "Access Method: GiST Scalar Candidates", "Index: "+r.scanDecision.IndexName)
-			r.property(tree, "Access Method", "GiST Scalar Candidates")
-			r.property(tree, "Index", r.scanDecision.IndexName)
-		} else {
-			tree.details = append(tree.details, "Access Method: Full Scan")
-			r.property(tree, "Access Method", "Full Scan")
 		}
 		if r.options.Costs && r.scanDecision.Method != plan.BtreeGiSTCandidates {
 			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scanDecision.Cost()))

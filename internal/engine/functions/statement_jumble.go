@@ -313,7 +313,6 @@ func (LtreeHierarchy) JumbleFields(s expr.StatementFields) { s.JumbleText("funct
 func (LtreeLquery) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.LtreeLquery") }
 func (LtreeLtxtquery) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.LtreeLtxtquery") }
 func (LtreePath) JumbleFields(s expr.StatementFields)      { s.JumbleText("functions.LtreePath") }
-func (IntbigIO) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.IntbigIO") }
 func (IntarrayQuery) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.IntarrayQuery") }
 func (IntarraySet) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.IntarraySet") }
 func (IntarraySlice) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.IntarraySlice") }
@@ -335,6 +334,13 @@ func (FTS) JumbleFields(s expr.StatementFields)            { s.JumbleText("funct
 func (ftsConversion) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.FTSConversion") }
 func (FTSCurrentConfig) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.FTSCurrentConfig")
+}
+func (e OpaqueTypeIO) JumbleFields(s expr.StatementFields) {
+	if e.Datum.IsGtrgm() {
+		s.JumbleText("functions.GtrgmIO")
+	} else {
+		s.JumbleText("functions.IntbigIO")
+	}
 }
 func (FTSInspection) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.FTSInspection") }
 func (FTSParser) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.FTSParser") }

@@ -984,6 +984,9 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	if d.IsIntbigGkey() {
 		return Value{}, sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
 	}
+	if d.IsGtrgm() {
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type gtrgm")
+	}
 	if d.IsGiSTStorageKey() {
 		return Value{}, d.gistStorageKeyInputError(env)
 	}
@@ -1400,6 +1403,9 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsIntbigGkey() {
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
 	}
+	if d.IsGtrgm() {
+		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
+	}
 	if d.IsGiSTStorageKey() {
 		return "", gistStorageKeyOutputError()
 	}
@@ -1718,6 +1724,8 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "'" + text + "'", nil
 	case installedIntbigGkey:
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
+	case installedGtrgm:
+		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
 	case installedGiSTStorageKey:
 		return "", gistStorageKeyOutputError()
 	case installedLquery:

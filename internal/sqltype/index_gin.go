@@ -1,6 +1,7 @@
 package sqltype
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -42,6 +43,7 @@ type GinToken struct {
 	Kind    GinTokenKind
 	Element Value
 	Lexeme  string
+	trigram *IndexAuthority
 }
 
 // GinBinding owns the exact key/element generations and scalar comparison.
@@ -59,6 +61,10 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 	p := GinBinding{Usage: u, Class: class}
 	if !class.IsGin() || !class.Accepts(u.Type) {
 		return p, fmt.Errorf("invalid GIN token binding")
+	}
+	if class.IsTrigramGin() {
+		p.element = class.trigramStorage
+		return p, nil
 	}
 	if class.InputOID() == 2277 {
 		p.element = u.Type.BaseType().Element()
@@ -123,7 +129,7 @@ func (p GinBinding) JSONBPathOps() bool { return p.jsonb == ginJSONBPathOps }
 // WithElementComparison captures the default B-tree comparator selected for
 // array keys, whose GIN class has no explicit comparison support member.
 func (p GinBinding) WithElementComparison(comparison Comparison) (GinBinding, error) {
-	if p.scalar || p.element == nil || comparison.left != p.comparison.left || comparison.right != p.comparison.right {
+	if p.scalar || p.Class.IsTrigramGin() || p.element == nil || comparison.left != p.comparison.left || comparison.right != p.comparison.right {
 		return GinBinding{}, fmt.Errorf("invalid GIN element comparison capture")
 	}
 	p.comparison = comparison
@@ -131,7 +137,7 @@ func (p GinBinding) WithElementComparison(comparison Comparison) (GinBinding, er
 }
 
 func (p GinBinding) ElementComparison() (Comparison, bool) {
-	return p.comparison, p.element != nil && !p.scalar
+	return p.comparison, p.element != nil && !p.scalar && !p.Class.IsTrigramGin()
 }
 func (p GinBinding) Extract(ctx context.Context, v Value, emit func(GinToken) error) error {
 	return p.ExtractWithEnvironment(ctx, v, emit, InputEnvironment{})
@@ -157,6 +163,14 @@ func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvir
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
+	trigram := p.Class.IsTrigramGin()
+	if trigram {
+		if !p.ValidTrigramToken(a) || !p.ValidTrigramToken(b) {
+			return 0, fmt.Errorf("foreign trigram GIN token")
+		}
+	} else if a.trigram != nil || b.trigram != nil {
+		return 0, fmt.Errorf("foreign trigram GIN token")
+	}
 	if a.Kind > GinNullItem || b.Kind > GinNullItem {
 		return 0, fmt.Errorf("invalid GIN token category")
 	}
@@ -175,12 +189,15 @@ func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvir
 	if a.Kind != GinOrdinary {
 		return 0, nil
 	}
-	if p.scalar || p.element == nil {
+	if p.scalar || trigram || p.element == nil {
 		body, err := enterIndexSupport(input, p.Class.Support(1), 1)
 		if err != nil {
 			return 0, err
 		}
 		defer body.Leave()
+	}
+	if trigram {
+		return cmp.Compare(a.Element.integer, b.Element.integer), nil
 	}
 	if p.element == nil {
 		switch p.jsonb {

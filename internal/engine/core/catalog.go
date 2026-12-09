@@ -509,16 +509,7 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	// live-key wrappers through this same open-stage publication lifecycle.
 	var ginUpdates []index.GinPresentationKeyUpdate
 	for address, descriptor := range s.Descriptors() {
-		if s.Base.Get(address) == nil {
-			continue
-		}
-		switch descriptor.(type) {
-		case *catalog.OperatorClass, *catalog.OperatorFamily, *catalog.Procedure:
-		default:
-			continue
-		}
-		origin := catalog.DescriptorOrigin(descriptor)
-		if origin == nil || origin.Installation.Provider != "btree_gin" {
+		if s.Base.Get(address) == nil || !index.GinPresentationDescriptor(descriptor) {
 			continue
 		}
 		var err error

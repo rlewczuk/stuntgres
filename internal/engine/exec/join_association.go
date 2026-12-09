@@ -255,6 +255,8 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		c.Heap.PartialMask == nil &&
 		len(c.Heap.HashIndexes) == 0 &&
 		len(c.Heap.BloomIndexes) == 0 &&
+		len(c.TrigramIndexes) == 0 &&
+		c.trigramScan == nil &&
 		c.Locks == nil &&
 		c.Lineage == nil &&
 		c.Nested.Inherited.Mode == 0 &&

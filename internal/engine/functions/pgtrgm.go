@@ -1,8 +1,7 @@
 package functions
 
 // The positional extent scan is adapted from PostgreSQL REL_18_6,
-// contrib/pg_trgm/trgm_op.c (make_positional_trgm, calc_word_similarity and
-// iterate_word_similarity). Extraction specializes its released UTF8/C profile.
+// contrib/pg_trgm/trgm_op.c (calc_word_similarity and iterate_word_similarity).
 //
 // Portions Copyright (c) 1996-2025, PostgreSQL Global Development Group
 // Portions Copyright (c) 1994, The Regents of the University of California
@@ -27,81 +26,9 @@ package functions
 import (
 	"context"
 	"slices"
+
+	"stuntgres/internal/trgm"
 )
-
-const (
-	pgTrgmLeft uint8 = 1 << iota
-	pgTrgmRight
-)
-
-func pgTrgmWord(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-}
-
-// pgTrgmExtract retains each occurrence in source order. Bounds, when demanded,
-// mark full-word edges; arbitrary extents must never acquire new padding.
-func pgTrgmExtract(ctx context.Context, text string, strict bool) ([]uint32, []uint8, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
-	var keys []uint32
-	var bounds []uint8
-	for i := 0; i < len(text); {
-		if i&1023 == 0 {
-			if err := ctx.Err(); err != nil {
-				return nil, nil, err
-			}
-		}
-		if !pgTrgmWord(text[i]) {
-			i++
-			continue
-		}
-		if keys == nil {
-			// A word contributes its byte length plus one trigram. A
-			// separating byte pays for every word after the first.
-			keys = make([]uint32, 0, len(text)+1)
-			if strict {
-				bounds = make([]uint8, 0, len(text)+1)
-			}
-		}
-		start := len(keys)
-		rolling := uint32(' ')<<8 | uint32(' ')
-		for i < len(text) && pgTrgmWord(text[i]) {
-			if i&1023 == 0 {
-				if err := ctx.Err(); err != nil {
-					return nil, nil, err
-				}
-			}
-			c := text[i]
-			if c >= 'A' && c <= 'Z' {
-				c += 'a' - 'A'
-			}
-			rolling = (rolling<<8 | uint32(c)) & 0xffffff
-			keys = append(keys, rolling)
-			if strict {
-				bounds = append(bounds, 0)
-			}
-			i++
-		}
-		keys = append(keys, (rolling<<8|uint32(' '))&0xffffff)
-		if strict {
-			bounds = append(bounds, pgTrgmRight)
-			bounds[start] |= pgTrgmLeft
-		}
-	}
-	return keys, bounds, nil
-}
-
-// pgTrgmTrigrams returns owned sorted distinct packed ASCII trigrams. Each key
-// contains its three bytes in lexicographic, most-significant-byte-first order.
-func pgTrgmTrigrams(ctx context.Context, text string) ([]uint32, error) {
-	keys, _, err := pgTrgmExtract(ctx, text, false)
-	if err != nil {
-		return nil, err
-	}
-	slices.Sort(keys)
-	return slices.Compact(keys), nil
-}
 
 func pgTrgmScore(matches, first, second int) float32 {
 	if matches == 0 {
@@ -113,11 +40,11 @@ func pgTrgmScore(matches, first, second int) float32 {
 // pgTrgmSimilarity uses released float4 Jaccard arithmetic, including zero for
 // either empty trigram set (and therefore for empty versus empty).
 func pgTrgmSimilarity(ctx context.Context, left, right string) (float32, error) {
-	first, err := pgTrgmTrigrams(ctx, left)
+	first, err := trgm.Distinct(ctx, left)
 	if err != nil {
 		return 0, err
 	}
-	second, err := pgTrgmTrigrams(ctx, right)
+	second, err := trgm.Distinct(ctx, right)
 	if err != nil {
 		return 0, err
 	}
@@ -156,11 +83,11 @@ func PgTrgmWordSimilarity(ctx context.Context, left, right string, strict bool) 
 // Check-only mode returns a qualifying float4 score as soon as a legal extent
 // reaches the float64 threshold; otherwise it returns the full maximum.
 func pgTrgmWordSimilarity(ctx context.Context, left, right string, strict, checkOnly bool, threshold float64) (float32, error) {
-	first, err := pgTrgmTrigrams(ctx, left)
+	first, err := trgm.Distinct(ctx, left)
 	if err != nil {
 		return 0, err
 	}
-	second, bounds, err := pgTrgmExtract(ctx, right, strict)
+	second, bounds, err := trgm.Positional(ctx, right, strict)
 	if err != nil {
 		return 0, err
 	}
@@ -218,7 +145,7 @@ func pgTrgmWordSimilarity(ctx context.Context, left, right string, strict, check
 			}
 			last[index] = upper
 		}
-		if strict && bounds[upper]&pgTrgmRight == 0 || !strict && !found[index] {
+		if strict && bounds[upper]&trgm.Right == 0 || !strict && !found[index] {
 			continue
 		}
 		if lower < 0 {
@@ -232,7 +159,7 @@ func pgTrgmWordSimilarity(ctx context.Context, left, right string, strict, check
 					return 0, err
 				}
 			}
-			if !strict || bounds[trial]&pgTrgmLeft != 0 {
+			if !strict || bounds[trial]&trgm.Left != 0 {
 				if score := pgTrgmScore(trialMatches, len(first), trialDistinct); score > current {
 					current = score
 					distinct, matches, lower = trialDistinct, trialMatches, trial

@@ -198,8 +198,8 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		}
 		if null {
 			switch node.(type) {
-			case functions.IntbigIO, functions.IntarraySet, functions.IntarraySlice, functions.IntarraySort, functions.IntarrayQuery:
-				return checkIntarrayNullRoutineLifetime(c, auth, dependencies, captured)
+			case functions.OpaqueTypeIO, functions.IntarraySet, functions.IntarraySlice, functions.IntarraySort, functions.IntarrayQuery:
+				return checkStrictInstalledNullRoutineLifetime(c, auth, dependencies, captured)
 			}
 			if c.RoutineChecks == nil && c.RoutineReferences == nil && !c.RoutineRecipe {
 				_, err := routineDescriptorLifetime(auth, dependencies, captured, nil, false, catalog.DefinitionDependency)
@@ -247,10 +247,10 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 	return admitRoutineBody(c, node, captured, constantComputation)
 }
 
-// Strict intarray calls may avoid invocation and EXECUTE, never their original
+// Strict installed I/O and intarray calls may avoid invocation and EXECUTE, never their original
 // declaration lifetime. Keep checks/ref-only/direct ownership precedence without
 // recording a consumed call or changing unrelated strict nodes.
-func checkIntarrayNullRoutineLifetime(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure) error {
+func checkStrictInstalledNullRoutineLifetime(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure) error {
 	if c.RoutineChecks != nil {
 		_, err := routineDescriptorLifetime(auth, c.RoutineChecks, captured, c.RoutineConsumer, true, catalog.DefinitionDependency)
 		return err

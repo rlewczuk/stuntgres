@@ -265,6 +265,9 @@ func amcheckGinTokenShape(binding sqltype.GinBinding, token sqltype.GinToken) bo
 	if token.Kind > sqltype.GinNullItem {
 		return false
 	}
+	if binding.Class.IsTrigramGin() {
+		return binding.ValidTrigramToken(token)
+	}
 	if binding.IsScalar() {
 		if token.Kind == sqltype.GinNullItem {
 			return token.Element == (sqltype.Value{}) && token.Lexeme == ""

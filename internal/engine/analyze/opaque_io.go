@@ -11,22 +11,34 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) bindSelectedIntbigIO(raw parser.FunctionExpr, selected sqlCallableSelection) (expr.Expr, error) {
+func (b *Binder) bindSelectedOpaqueIO(raw parser.FunctionExpr, selected sqlCallableSelection) (expr.Expr, error) {
 	procedure := selected.Procedure
 	view := selected.auth.ReadCatalog()
-	if err := extension.StockIntarray.ValidateProcedure(view, procedure); err != nil {
-		return nil, err
+	installation, ok := catalog.OriginInstallation(procedure)
+	if !ok {
+		return nil, fmt.Errorf("stuntgres: missing opaque type I/O origin")
 	}
-	symbol, err := extension.ProcedureSymbol(view, procedure)
+	typeSlot := 3 // intbig_gkey
+	if procedure.Implementation == extension.StockPgTrgm {
+		typeSlot = extension.PgTrgmGtrgmTypeSlot
+	}
+	if typeSlot >= len(installation.Members) {
+		return nil, fmt.Errorf("stuntgres: missing opaque I/O type role")
+	}
+	base, ok := view.Type(installation.Members[typeSlot])
+	if !ok || (!base.SQLType.IsIntbigGkey() && !base.SQLType.IsGtrgm()) || !catalog.SameInstallation(base, installation) {
+		return nil, fmt.Errorf("stuntgres: missing opaque I/O type role")
+	}
+	input, output, installed, err := catalog.InstalledTypeIO(view, base)
 	if err != nil {
 		return nil, err
 	}
-	if procedure.Origin == nil || procedure.Origin.Declaration != 4 && procedure.Origin.Declaration != 5 {
-		return nil, fmt.Errorf("stuntgres: invalid intbig I/O role")
+	if !installed || procedure != input && procedure != output {
+		return nil, fmt.Errorf("stuntgres: invalid opaque type I/O role")
 	}
-	slot := procedure.Origin.Declaration
-	if slot == 4 && symbol != "_intbig_in" || slot == 5 && symbol != "_intbig_out" {
-		return nil, fmt.Errorf("stuntgres: invalid intbig I/O symbol")
+	direction := sqltype.TypeIOOutput
+	if procedure == input {
+		direction = sqltype.TypeIOInput
 	}
 	if err := functions.ValidateCallSyntax(b, raw); err != nil {
 		return nil, err
@@ -48,26 +60,23 @@ func (b *Binder) bindSelectedIntbigIO(raw parser.FunctionExpr, selected sqlCalla
 			return nil, err
 		}
 	}
-	base, ok := view.Type(procedure.Origin.Installation.Members[3])
-	if !ok || !base.SQLType.IsIntbigGkey() || !catalog.SameInstallation(base, procedure.Origin.Installation) {
-		return nil, fmt.Errorf("stuntgres: missing intbig I/O type role")
-	}
 	result, ok := b.authorityType(selected.auth, sqltype.ID(procedure.Result))
 	if !ok {
-		return nil, fmt.Errorf("stuntgres: missing intbig I/O result")
+		return nil, fmt.Errorf("stuntgres: missing opaque I/O result")
 	}
 	properties := expr.MergeProperties(expr.Properties{Volatility: expr.Immutable}, arg.Properties())
 	info := b.Info(result.Usage(), raw.Pos, properties)
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.IntbigIO{
+	node := functions.OpaqueTypeIO{
 		Info:      info,
 		Arg:       arg,
 		Formal:    selected.Inputs[0].Type,
 		Datum:     base.SQLType,
 		Ref:       ref,
-		Member:    uint8(slot),
+		Member:    uint8(procedure.Origin.Declaration),
+		Direction: direction,
 		Namespace: view.Get(procedure.Namespace()).Name(),
 		Name:      procedure.Name(),
 	}

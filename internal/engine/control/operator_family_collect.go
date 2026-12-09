@@ -27,7 +27,9 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 	}
 	if family != 0 {
 		owner, ok := c.Catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
-		if ok && catalog.DescriptorOrigin(owner) != nil && owner.Origin.Installation.Implementation != extension.StockBtreeGiST {
+		if ok && catalog.DescriptorOrigin(owner) != nil &&
+			owner.Origin.Installation.Implementation != extension.StockBtreeGiST &&
+			owner.Origin.Installation.Implementation != extension.StockPgTrgm {
 			return nil
 		}
 		if ok {

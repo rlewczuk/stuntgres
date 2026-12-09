@@ -23,7 +23,7 @@ import (
 func plannerStoreValue(store *session.SettingsStore, on bool) {
 	store.Mu.Lock()
 	defer store.Mu.Unlock()
-	for _, name := range []string{"enable_hashjoin", "enable_hashagg", "enable_indexscan", "enable_partition_pruning", "enable_gathermerge"} {
+	for _, name := range []string{"enable_hashjoin", "enable_hashagg", "enable_indexscan", "enable_bitmapscan", "enable_partition_pruning", "enable_gathermerge"} {
 		store.Typed[name] = settings.Value{Boolean: on}
 		value := "off"
 		if on {
@@ -70,7 +70,7 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	}
 	plannerStoreValue(detached, false)
 	later := core.NewStatementScope(op, sess.Transactions, op.StatementStart())
-	allOff := settings.PlannerMethods{NoHashJoin: true, NoHashAgg: true, NoIndexScan: true, NoPartitionPruning: true, NoGatherMerge: true}
+	allOff := settings.PlannerMethods{NoHashJoin: true, NoHashAgg: true, NoIndexScan: true, NoBitmapScan: true, NoPartitionPruning: true, NoGatherMerge: true}
 	if later.PlannerMethods != allOff || inner.PlannerMethods != (settings.PlannerMethods{}) {
 		t.Fatal("nested SQL snapshot lifetime")
 	}

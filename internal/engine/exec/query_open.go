@@ -335,6 +335,13 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			return Stage{}, err
 		}
 		if candidates == nil {
+			candidates, err = trigramFilterCandidates(ctx, state, n, child.Source)
+			if err != nil {
+				child.Close()
+				return Stage{}, err
+			}
+		}
+		if candidates == nil {
 			candidates, err = bloomFilterCandidates(ctx, state, n, child.Source)
 			if err != nil {
 				child.Close()
@@ -383,7 +390,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 				return false, err
 			}
 			// Captured candidate ordinals belong to the child's previous rows.
-			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil) {
+			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil || out.HashCandidates.Trigram != nil) {
 				out.HashCandidates = nil
 			}
 		} else {
@@ -432,18 +439,10 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 			var i int
 			if candidates := out.HashCandidates; candidates != nil {
-				if candidates.Position == len(candidates.Occurrences) {
+				var present bool
+				i, present = candidates.next(&child)
+				if !present {
 					return false, ctx.Err()
-				}
-				i = candidates.Occurrences[candidates.Position]
-				candidates.Position++
-				child.observeIndexedRead(candidates.BtreeRangeName)
-				if candidates.Simple && candidates.Position > candidates.Fetched {
-					candidates.Access.Record(0, 0, 1)
-					candidates.Fetched = candidates.Position
-				} else if !candidates.Simple && candidates.Bloom != nil && candidates.Position > candidates.Fetched {
-					candidates.HeapAccess.Record(0, 0, 1)
-					candidates.Fetched = candidates.Position
 				}
 			} else {
 				var present bool
@@ -498,7 +497,21 @@ func openRetainedSortNode(ctx context.Context, state *State, n *plan.SortNode) (
 			}
 		}
 	}()
-	if err := child.Drain(ctx); err != nil {
+	indexed, err := trigramSortCandidates(ctx, state, n, child.Source)
+	if err != nil {
+		return Stage{}, err
+	}
+	if indexed != nil {
+		// Use the retained GiST entries as the sort's physical input. Distances,
+		// secondary keys and NULL placement still belong to the ordinary sorter.
+		child.Selection = indexed.Occurrences
+		for range child.Selection {
+			if err := sampleCheckpoint(ctx); err != nil {
+				return Stage{}, err
+			}
+			indexed.next(&child)
+		}
+	} else if err := child.Drain(ctx); err != nil {
 		return Stage{}, err
 	}
 	if child.Selection == nil {

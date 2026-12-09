@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"stuntgres/internal/trgm"
 )
 
 // This deliberately literal extractor and exhaustive extent oracle share no
@@ -81,7 +83,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		{"café", []string{"  c", " ca", "af ", "caf"}},
 		{"A1", []string{"  a", " a1", "a1 "}},
 	} {
-		keys, err := pgTrgmTrigrams(ctx, test.text)
+		keys, err := trgm.Distinct(ctx, test.text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +96,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		}
 		if len(keys) != 0 {
 			keys[0] = 0
-			fresh, err := pgTrgmTrigrams(ctx, test.text)
+			fresh, err := trgm.Distinct(ctx, test.text)
 			if err != nil || fresh[0] == 0 {
 				t.Fatal("trigram output reused caller-owned storage", err)
 			}
@@ -157,7 +159,7 @@ func TestPgTrgmKernels(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := pgTrgmTrigrams(cancelled, strings.Repeat("a", 8192)); !errors.Is(err, context.Canceled) {
+	if _, err := trgm.Distinct(cancelled, strings.Repeat("a", 8192)); !errors.Is(err, context.Canceled) {
 		t.Fatal("extractor ignored cancellation", err)
 	}
 	if _, err := pgTrgmSimilarity(cancelled, "a", "aa"); !errors.Is(err, context.Canceled) {

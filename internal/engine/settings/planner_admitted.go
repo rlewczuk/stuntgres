@@ -19,6 +19,7 @@ type PlannerMethods struct {
 	NoHashJoin         bool
 	NoHashAgg          bool
 	NoIndexScan        bool
+	NoBitmapScan       bool
 	NoSeqScan          bool
 	NoPartitionPruning bool
 	NoGatherMerge      bool

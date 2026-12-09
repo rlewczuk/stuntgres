@@ -14,6 +14,9 @@ const (
 	HashCandidates
 	BloomCandidates
 	BtreeGiSTCandidates
+	GINTrigramCandidates
+	GiSTTrigramCandidates
+	GiSTTrigramOrder
 )
 
 // ScanDecision owns only detached facts. Estimates are display-saturated only

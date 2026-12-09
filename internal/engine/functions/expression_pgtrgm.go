@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/trgm"
 )
 
 type pgTrgmOperation uint8
@@ -191,7 +192,7 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	if e.Member == 0 {
-		keys, err := pgTrgmTrigrams(ctx, left)
+		keys, err := trgm.Distinct(ctx, left)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

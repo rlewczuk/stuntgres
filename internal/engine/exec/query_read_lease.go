@@ -93,6 +93,11 @@ func (s *Source) finishBtreeReadLeases() {
 			index.ReadLease.Close()
 		}
 	}
+	for _, index := range s.TrigramIndexes {
+		if index.ReadLease != nil {
+			index.ReadLease.Close()
+		}
+	}
 }
 func (s *Stage) drainReadLeases() {
 	if !s.readSource || s.Source == nil || s.Source.Inheritance.Segments == nil {

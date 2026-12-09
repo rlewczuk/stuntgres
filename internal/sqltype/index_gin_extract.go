@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/trgm"
 )
 
 // GinExtraction is the immutable native extract result. It borrows existing
@@ -13,6 +15,8 @@ type GinExtraction struct {
 	lexemes TSVectorLexemeView
 	scalar  bool
 	jsonb   ginJSONBProvider
+	trigram *IndexAuthority
+	keys    []uint32
 }
 
 // PrepareExtract runs exactly the selected whole-input value/query callback.
@@ -24,6 +28,9 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 	if v.typ != p.Usage.Type || slot != 2 && slot != 3 {
 		return GinExtraction{}, fmt.Errorf("foreign GIN extraction authority")
 	}
+	if p.Class.IsTrigramGin() && slot != 2 {
+		return GinExtraction{}, fmt.Errorf("trigram GIN query requires a search strategy")
+	}
 	if v.null {
 		return GinExtraction{value: v, element: p.element, scalar: p.scalar}, nil
 	}
@@ -33,6 +40,11 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 	}
 	defer body.Leave()
 	result := GinExtraction{value: v, element: p.element, scalar: p.scalar}
+	if p.Class.IsTrigramGin() {
+		result.trigram = p.Class.Support(2).Authority
+		result.keys, err = trgm.Distinct(ctx, v.text)
+		return result, err
+	}
 	if p.scalar {
 		return result, nil
 	}
@@ -70,6 +82,20 @@ func (p GinExtraction) Emit(ctx context.Context, emit func(GinToken) error) erro
 	}
 	if p.scalar {
 		return emit(GinToken{Element: p.value})
+	}
+	if p.trigram != nil {
+		if len(p.keys) == 0 {
+			return emit(GinToken{Kind: GinEmptyItem})
+		}
+		for _, key := range p.keys {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := emit(trigramGinToken(p.element, p.trigram, key)); err != nil {
+				return err
+			}
+		}
+		return ctx.Err()
 	}
 	if p.element != nil {
 		if p.value.ArrayLen() == 0 {

@@ -142,6 +142,7 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		d.IsSeg() ||
 		d.IsQueryInt() ||
 		d.IsIntbigGkey() ||
+		d.IsGtrgm() ||
 		d.IsGiSTStorageKey() ||
 		d.IsLquery() ||
 		d.IsLtree() ||

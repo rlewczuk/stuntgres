@@ -9,12 +9,24 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/sqltype"
 )
 
 // GinPresentationKeyUpdate is an unpublished replacement certified against a
 // concrete stage predecessor. The owning core allocates its revision under Mu;
 // provider validation here runs before that lock, never in the apply phase.
 type GinPresentationKeyUpdate struct{ Source, Target *catalog.Relation }
+
+// GinPresentationDescriptor selects installed declarations that can restamp a
+// live GIN key. The capture still checks actual predecessor and target graphs.
+func GinPresentationDescriptor(d catalog.Descriptor) bool {
+	switch d.(type) {
+	case *catalog.OperatorClass, *catalog.OperatorFamily, *catalog.Procedure, *catalog.Operator:
+		return ginPresentationInstallation(catalog.DescriptorOrigin(d))
+	default:
+		return false
+	}
+}
 
 func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read) ([]GinPresentationKeyUpdate, error) {
 	var updates []GinPresentationKeyUpdate
@@ -31,7 +43,7 @@ func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read)
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			if !ginPresentationChanged(before, after, key.Class.OID(), key.Class.FamilyOID(), key.Class.InputOID()) {
+			if !ginPresentationChanged(before, after, key.Class) {
 				continue
 			}
 			current, err := ginPresentationClass(before, after, key.Class)
@@ -55,25 +67,66 @@ func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read)
 	}
 	return updates, ctx.Err()
 }
-func ginPresentationChanged(before, after catalog.Read, class, family, input uint32) bool {
+func ginPresentationChanged(before, after catalog.Read, class sqltype.IndexClass) bool {
+	family, input := ids.OID(class.FamilyOID()), ids.OID(class.InputOID())
 	for _, a := range [...]ids.ObjectAddress{
-		{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class)},
-		{ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)},
+		{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class.OID())},
+		{ClassID: ids.OperatorFamilyClassID, ObjectID: family},
 	} {
 		if before.Get(a) != after.Get(a) {
 			return true
 		}
 	}
 	for slot := int16(1); slot <= 6; slot++ {
-		member, ok := before.FamilySupport(ids.OID(family), ids.OID(input), ids.OID(input), slot)
+		member, ok := before.FamilySupport(family, input, input, slot)
 		if ok {
+			if class.IsTrigramGin() && before.Get(member.Address()) != after.Get(member.Address()) {
+				return true
+			}
 			a := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: member.Function}
 			if before.Get(a) != after.Get(a) {
 				return true
 			}
 		}
 	}
+	if class.IsTrigramGin() {
+		for ordinal := 1; ordinal <= sqltype.IndexSearchSlots; ordinal++ {
+			search := class.Search(ordinal)
+			if search.Member == 0 {
+				continue
+			}
+			for _, address := range [...]ids.ObjectAddress{
+				{ClassID: ids.AccessMethodOperatorClassID, ObjectID: ids.OID(search.Member)},
+				{ClassID: ids.OperatorClassID, ObjectID: ids.OID(search.Operator)},
+				{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(search.Routine)},
+			} {
+				if before.Get(address) != after.Get(address) {
+					return true
+				}
+			}
+		}
+	}
 	return false
+}
+
+func ginPresentationInstallation(origin *catalog.InstalledOrigin) bool {
+	return origin != nil && origin.Installation != nil &&
+		(origin.Installation.Implementation == extension.StockBtreeGin || origin.Installation.Implementation == extension.StockPgTrgm)
+}
+
+func ginPresentationOperator(before, after catalog.Read, address ids.ObjectAddress, trigram bool) bool {
+	a, b := before.Get(address), after.Get(address)
+	if a == b {
+		return true
+	}
+	old, ok := a.(*catalog.Operator)
+	current, exists := b.(*catalog.Operator)
+	if !trigram || !ok || !exists || !old.Origin.Valid(address) || old.Origin.Installation.Implementation != extension.StockPgTrgm || current.Origin != old.Origin {
+		return false
+	}
+	next := *current
+	next.ObjectName, next.ObjectNamespace, next.Owner, next.ObjectRevision, next.Extension = old.ObjectName, old.ObjectNamespace, old.Owner, old.ObjectRevision, old.Extension
+	return next == *old
 }
 
 // Pointer changes remain forbidden for builtins and foreign providers. Genuine
@@ -93,7 +146,7 @@ func ginPresentationProcedure(before, after catalog.Read, address ids.ObjectAddr
 	if !ok {
 		return false
 	}
-	if old.Implementation != extension.StockBtreeGin || old.Origin == nil || current.Origin != old.Origin || !routine.SameRoutineDeclaration(current, old) {
+	if !ginPresentationInstallation(old.Origin) || current.Origin != old.Origin || !routine.SameRoutineDeclaration(current, old) {
 		return false
 	}
 	// OWNER rewrites grantor/grantee references, including coalesced grants.

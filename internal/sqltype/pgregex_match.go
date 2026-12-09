@@ -126,9 +126,23 @@ func (p *PGRegexProgram) closurePGRegex(w *pgRegexWork, source string, pos, pc i
 	}
 	return nil
 }
+func (p *PGRegexProgram) booleanStateSizes() (states, stack int) {
+	n := len(p.code)
+	return n, 2*n + 1
+}
+
+// This is the fresh bool matcher's up-front memory demand, independent of
+// source length. A straight-line program has no further allocating opcode.
+func (p *PGRegexProgram) freshBooleanScratchFits() bool {
+	n, stack := p.booleanStateSizes()
+	states := pgRegexGrowCapacity(0, n)
+	scratch := (2*states+pgRegexGrowCapacity(0, stack))*pgRegexIntBytes + states*4 // seen: uint32
+	return !p.backrefs && scratch <= p.budget.limit-p.compiledBytes
+}
+
 func (p *PGRegexProgram) matchPGRegexStates(w *pgRegexWork, source string, start int) (bool, error) {
 	var err error
-	n := len(p.code)
+	n, stack := p.booleanStateSizes()
 	p.current, err = pgRegexGrow(&p.budget, p.current, n)
 	if err != nil {
 		return false, err
@@ -137,7 +151,7 @@ func (p *PGRegexProgram) matchPGRegexStates(w *pgRegexWork, source string, start
 	if err != nil {
 		return false, err
 	}
-	p.stack, err = pgRegexGrow(&p.budget, p.stack, 2*n+1)
+	p.stack, err = pgRegexGrow(&p.budget, p.stack, stack)
 	if err != nil {
 		return false, err
 	}

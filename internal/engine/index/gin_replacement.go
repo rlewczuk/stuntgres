@@ -136,6 +136,10 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 	if err != nil {
 		return sqltype.IndexClass{}, err
 	}
+	trigram := old.IsTrigramGin()
+	if trigram && (!current.IsTrigramGin() || old.Support(2).Authority != current.Support(2).Authority) {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
 	oldClass, oldOK := before.OperatorClass(ids.OID(old.OID()))
 	newClass, newOK := after.OperatorClass(ids.OID(old.OID()))
 	if !oldOK || !newOK {
@@ -185,7 +189,11 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 	for slot := int16(1); slot <= 6; slot++ {
 		var declared routine.GinProfileSupport
 		required := false
-		if profiled {
+		if trigram {
+			expected := old.Support(int(slot)).Routine
+			required = expected != 0
+			declared = routine.GinProfileSupport{Slot: slot, Routine: ids.OID(expected)}
+		} else if profiled {
 			declared, required = profile.SupportFor(slot)
 		} else {
 			expected, needed := catalog.GinSupportRoutine(providerFamilyOf(input), slot)
@@ -205,8 +213,8 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 				return sqltype.IndexClass{}, err
 			}
 		} else {
-			// The ordinary jsonb_path_ops slot-1 comparator is installed under an
-			// ordinary routine identity, not a GinSupport declaration capability.
+			// These comparators and installed pg_trgm callbacks have ordinary
+			// routine declarations, not a bootstrap GinSupport capability.
 			if err := retainedGinReplacementProcedure(before, after, declared.Routine, false); err != nil {
 				return sqltype.IndexClass{}, err
 			}
@@ -250,7 +258,19 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 		}
 		return retainedGinReplacementProcedure(before, after, oldOperator.Function, false)
 	}
-	if profiled {
+	if trigram {
+		for ordinal := 1; ordinal <= sqltype.IndexSearchSlots; ordinal++ {
+			prior := old.Search(ordinal)
+			address := ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: ids.OID(prior.Member)}
+			member, ok := before.Get(address).(*catalog.OperatorFamilyOperator)
+			if !ok {
+				return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+			}
+			if err := checkStrategy(member.Left, member.Right, member.Number); err != nil {
+				return sqltype.IndexClass{}, err
+			}
+		}
+	} else if profiled {
 		for _, strategy := range profile.Strategies {
 			if err := checkStrategy(strategy.Left, strategy.Right, int16(strategy.Number)); err != nil {
 				return sqltype.IndexClass{}, err

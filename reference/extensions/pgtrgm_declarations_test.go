@@ -94,10 +94,15 @@ func pgTrgmInventory(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 			[]string{"restriction", "join_estimator"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}, schema, op.token,
 		))
 	}
-	if !b.PG {
-		run(fixture.Select("SELECT count(*) FROM pg_depend WHERE refclassid=3079 AND refobjid=(SELECT oid FROM pg_extension WHERE extname='pg_trgm') AND deptype='e'", []string{"count"}, []string{"INT8"}, [][]any{{int64(26)}}))
-		run(fixture.Select("SELECT count(*) FROM pg_proc WHERE pronamespace=$1::regnamespace::oid AND proname IN ('gin_extract_value_trgm','gtrgm_consistent')", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}, schema))
-	}
+	const membership = "refclassid=3079 AND refobjid=(SELECT oid FROM pg_extension WHERE extname='pg_trgm') AND deptype='e'"
+	run(fixture.Select("SELECT count(*) FROM pg_depend WHERE "+membership, []string{"count"}, []string{"INT8"}, [][]any{{int64(47)}}))
+	run(fixture.Select("SELECT classid::bigint AS classid,count(*) FROM pg_depend WHERE "+membership+" GROUP BY classid ORDER BY classid",
+		[]string{"classid", "count"}, []string{"INT8", "INT8"},
+		[][]any{{int64(1247), int64(2)}, {int64(1255), int64(31)}, {int64(2616), int64(2)}, {int64(2617), int64(10)}, {int64(2753), int64(2)}},
+	))
+	run(fixture.Select("SELECT count(*) FROM pg_proc WHERE pronamespace=$1::regnamespace::oid AND proname IN ("+pgTrgmIndexSupportNames()+")",
+		[]string{"count"}, []string{"INT8"}, [][]any{{int64(15)}}, schema,
+	))
 }
 
 func TestReferencePgTrgmDeclarations(t *testing.T) {
@@ -201,6 +206,7 @@ func TestReferencePgTrgmDeclarations(t *testing.T) {
 				}
 				if tc.name == "LateOperatorCollision" {
 					operators = 1
+					pgTrgmIndexNoInstall(run, "public")
 				}
 				run(fixture.Select(
 					"SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace::oid AND proname IN ('show_trgm','similarity','word_similarity','strict_word_similarity','similarity_op','word_similarity_op','word_similarity_commutator_op','strict_word_similarity_op','strict_word_similarity_commutator_op','similarity_dist','word_similarity_dist_op','word_similarity_dist_commutator_op','strict_word_similarity_dist_op','strict_word_similarity_dist_commutator_op','set_limit','show_limit')",

@@ -2,16 +2,17 @@ package extension
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/expr"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 )
 
 const (
 	PgTrgmOperatorStart = len(functions.PgTrgmMembers)
-	PgTrgmMemberCount   = PgTrgmOperatorStart + 10
+	pgTrgmOperatorEnd   = PgTrgmOperatorStart + len(pgTrgmOperators)
 )
 
 type pgTrgmProvider struct{ control catalog.ExtensionControl }
@@ -29,6 +30,9 @@ func (p *pgTrgmProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Pr
 	return ValidateProcedureOrigin(v, procedure, p)
 }
 func (p *pgTrgmProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
+	if ext == nil || ext.Installation == nil || len(ext.Installation.Members) != PgTrgmMemberCount {
+		return InvalidProviderDescriptor()
+	}
 	return ValidateCurrentInstallation(v, ext, p)
 }
 func PgTrgmProviderOf(procedure *catalog.Procedure) *pgTrgmProvider {
@@ -63,13 +67,54 @@ func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		len(ext.Members) != PgTrgmMemberCount {
 		return fmt.Errorf("stuntgres: invalid pg_trgm manifest")
 	}
-	for _, address := range ext.Members[:PgTrgmOperatorStart] {
-		procedure, ok := v.Procedure(address)
-		if !ok {
+	if err := validateInstallationHeader(v, ext, p); err != nil {
+		return err
+	}
+	first, ok := v.Procedure(ext.Members[0])
+	if !ok {
+		return InvalidProviderDescriptor()
+	}
+	owner := first.Owner
+	for slot, a := range ext.Members {
+		d := v.Get(a)
+		if d == nil || a.ClassID != pgTrgmMemberClass(slot) || !pgTrgmExactOrigin(d, ext.Installation, slot) ||
+			d.Namespace() != ext.TargetNamespace || catalog.ExtensionMembership(d) != ext.Address() {
 			return InvalidProviderDescriptor()
 		}
-		if _, err := ProcedureSymbol(v, procedure); err != nil {
-			return err
+		var memberOwner authorization.PrincipalRef
+		var name string
+		switch d := d.(type) {
+		case *catalog.Procedure:
+			memberOwner = d.Owner
+			var err error
+			name, err = ProcedureSymbol(v, d)
+			if err != nil {
+				return err
+			}
+		case *catalog.Operator:
+			memberOwner = d.Owner
+			name = pgTrgmOperators[slot-PgTrgmOperatorStart].name
+		case *catalog.Type:
+			memberOwner, name = d.Owner, "gtrgm"
+		case *catalog.OperatorFamily:
+			memberOwner = d.Owner
+			if slot == pgTrgmGistFamily {
+				name = pgTrgmGist.name
+			} else {
+				name = pgTrgmGin.name
+			}
+		case *catalog.OperatorClass:
+			memberOwner = d.Owner
+			if slot == pgTrgmGistClass {
+				name = pgTrgmGist.name
+			} else {
+				name = pgTrgmGin.name
+			}
+		default:
+			return InvalidProviderDescriptor()
+		}
+		if d.Name() != name || memberOwner != owner {
+			return InvalidProviderDescriptor()
 		}
 	}
 	for i, recipe := range pgTrgmOperators {
@@ -99,20 +144,67 @@ func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 			return err
 		}
 	}
+	base, ok := v.Type(ext.Members[PgTrgmGtrgmTypeSlot])
+	if !ok {
+		return InvalidProviderDescriptor()
+	}
+	if _, _, installed, err := catalog.InstalledTypeIO(v, base); !installed || err != nil {
+		return InvalidProviderDescriptor()
+	}
+	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
+	if !ok || array.Extension != (ids.ObjectAddress{}) || array.Origin != nil {
+		return InvalidProviderDescriptor()
+	}
+	if err := validateRegisteredType(v, array); err != nil {
+		return err
+	}
+	// The stage is still unpublished. Seal the dependency-owned family rows
+	// only after checking each released signature and dependency.
+	ext.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, pgTrgmFamilyMemberCount)
+	for _, slot := range [...]int{pgTrgmGistClass, pgTrgmGinClass} {
+		class, ok := v.OperatorClass(ext.Members[slot].ObjectID)
+		if !ok {
+			return InvalidProviderDescriptor()
+		}
+		if _, err := pgTrgmClassBindings(v, class, true); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func pgTrgmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = PgTrgmMemberCount
-	if in.ext.Version != "1.6" || in.slot >= len(functions.PgTrgmMembers) {
+	if in.ext.Provider != "pg_trgm" || in.ext.Version != "1.6" || len(in.ext.Members) != PgTrgmMemberCount {
 		return id, false
 	}
-	member := functions.PgTrgmMembers[in.slot]
-	id.name, id.signature, id.result, id.volatility = member.Name, catalog.ProcedureSignature(member.Signature), member.Result, member.Volatility
-	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) ||
-		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_trgm", HasBinary: true}) {
+	parallel := byte('s')
+	if in.slot < PgTrgmOperatorStart {
+		member := functions.PgTrgmMembers[in.slot]
+		id.name, id.signature, id.result, id.volatility = member.Name, catalog.ProcedureSignature(member.Signature), member.Result, member.Volatility
+		parallel = member.Parallel
+	} else {
+		spec, ok := pgTrgmIndexProcedureAt(in.slot)
+		if !ok {
+			return id, false
+		}
+		if spec.usesKeyType() {
+			key, ok := in.v.Type(in.ext.Members[PgTrgmGtrgmTypeSlot])
+			if !ok || !pgTrgmExactOrigin(key, in.ext, PgTrgmGtrgmTypeSlot) || ValidateTypeOrigin(in.v, key) != nil {
+				return id, false
+			}
+			spec = spec.withKeyType(in.slot, key.Address().ObjectID)
+		}
+		id.name, id.signature, id.result, id.strict = spec.name, spec.signature, spec.result, in.slot != pgTrgmGistOptions
+	}
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: parallel}) ||
+		in.p.Display != pgTrgmRoutineDisplay(id.name) {
 		return id, false
 	}
 	return id, true
+}
+
+func pgTrgmRoutineDisplay(name string) catalog.RoutineDisplay {
+	return catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/pg_trgm", HasBinary: true}
 }

@@ -20,15 +20,59 @@ func (p *pgTrgmProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		if err != nil {
 			return err
 		}
-		class := ids.ProcedureClassID
-		if i >= PgTrgmOperatorStart {
-			class = ids.OperatorClassID
-		}
-		ext.Members[i] = ids.ObjectAddress{ClassID: class, ObjectID: oid}
+		ext.Members[i] = ids.ObjectAddress{ClassID: pgTrgmMemberClass(i), ObjectID: oid}
 	}
 	// Retain the released declaration/collision order while the immutable
 	// recipe uses its own fixed slots. All addresses precede cross-links.
-	for _, slot := range [...]int{14, 15, 0, 1, 4, 16, 2, 5, 6, 17, 18, 9, 21, 10, 11, 22, 23, 3, 7, 8, 19, 20, 12, 13, 24, 25} {
+	base := [...]int{14, 15, 0, 1, 4, 16, 2, 5, 6, 17, 18, 9, 21, 10, 11, 22, 23}
+	if err := p.stageScalarMembers(stage, ext, owner, base[:]); err != nil {
+		return err
+	}
+	if err := p.stageBaseIndexes(stage, ext, owner); err != nil {
+		return err
+	}
+	strict := [...]int{3, 7, 8, 19, 20, 12, 13, 24, 25}
+	if err := p.stageScalarMembers(stage, ext, owner, strict[:]); err != nil {
+		return err
+	}
+	if err := stagePgTrgmStrategy(stage, ext, &pgTrgmGist, 9); err != nil {
+		return err
+	}
+	if err := stagePgTrgmStrategy(stage, ext, &pgTrgmGist, 10); err != nil {
+		return err
+	}
+	if err := stagePgTrgmStrategy(stage, ext, &pgTrgmGin, 9); err != nil {
+		return err
+	}
+	if err := p.stageIndexProcedure(stage, ext, owner, pgTrgmGistOptions); err != nil {
+		return err
+	}
+	if err := stagePgTrgmSupport(stage, ext, &pgTrgmGist, 10); err != nil {
+		return err
+	}
+	if err := stagePgTrgmStrategy(stage, ext, &pgTrgmGin, 11); err != nil {
+		return err
+	}
+	return stagePgTrgmStrategy(stage, ext, &pgTrgmGist, 11)
+}
+
+func pgTrgmMemberClass(slot int) ids.OID {
+	switch {
+	case slot >= PgTrgmOperatorStart && slot < pgTrgmOperatorEnd:
+		return ids.OperatorClassID
+	case slot == PgTrgmGtrgmTypeSlot:
+		return ids.TypeClassID
+	case slot == pgTrgmGistFamily || slot == pgTrgmGinFamily:
+		return ids.OperatorFamilyClassID
+	case slot == pgTrgmGistClass || slot == pgTrgmGinClass:
+		return ids.OperatorClassCatalogID
+	default:
+		return ids.ProcedureClassID
+	}
+}
+
+func (p *pgTrgmProvider) stageScalarMembers(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, slots []int) error {
+	for _, slot := range slots {
 		if slot < PgTrgmOperatorStart {
 			if err := p.stageProcedure(stage, ext, owner, slot); err != nil {
 				return err
@@ -52,7 +96,7 @@ func (p *pgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, own
 		Signature: catalog.ProcedureSignature(member.Signature), RoutineKind: catalog.FunctionRoutine,
 		Owner: owner, Result: member.Result, Volatility: member.Volatility, Strict: true,
 		Installed:      catalog.InstalledRoutineDeclaration{Parallel: member.Parallel},
-		Display:        catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_trgm", HasBinary: true},
+		Display:        pgTrgmRoutineDisplay(member.Name),
 		Implementation: p,
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {

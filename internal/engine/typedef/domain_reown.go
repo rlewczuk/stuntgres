@@ -650,6 +650,7 @@ func ReownDomainDatum(
 				!target.BaseType().IsSeg() &&
 				!target.BaseType().IsQueryInt() &&
 				!target.BaseType().IsIntbigGkey() &&
+				!target.BaseType().IsGtrgm() &&
 				!target.BaseType().IsGiSTStorageKey() &&
 				!target.BaseType().IsLquery() &&
 				!target.BaseType().IsLtree() &&
@@ -678,6 +679,8 @@ func ReownDomainDatum(
 			physical, err = physical.RemapQueryInt(target.BaseType())
 		} else if physical.Type().IsIntbigGkey() {
 			physical, err = physical.RemapIntbigGkey(target.BaseType())
+		} else if physical.Type().IsGtrgm() {
+			physical, err = physical.RemapGtrgm(target.BaseType())
 		} else if physical.Type().IsGiSTStorageKey() {
 			if !physical.IsNull() || !target.BaseType().IsGiSTStorageKey() ||
 				physical.Type().PostgreSQLTypeLength() != target.BaseType().PostgreSQLTypeLength() {
@@ -743,6 +746,7 @@ func ReownDomainDatum(
 		!from.Type.IsSeg() &&
 		!from.Type.IsQueryInt() &&
 		!from.Type.IsIntbigGkey() &&
+		!from.Type.IsGtrgm() &&
 		!from.Type.IsGiSTStorageKey() &&
 		(!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) &&
 		!from.Type.IsCube() &&

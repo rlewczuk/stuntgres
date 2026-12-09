@@ -27,7 +27,7 @@ type IndexClassOptions struct {
 }
 
 func (o IndexClassOptions) EffectiveSiglen() int64 {
-	if o.Explicit {
+	if o.Explicit || o.Siglen != 0 {
 		return o.Siglen
 	}
 	return 124

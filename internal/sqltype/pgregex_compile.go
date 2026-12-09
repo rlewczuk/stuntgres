@@ -48,16 +48,15 @@ func (b *pgRegexBudget) reserve(n int) error {
 	return nil
 }
 
+func pgRegexGrowCapacity(current, need int) int { return max(8, 2*current, need) }
+
 // Account both old and replacement backing arrays while copying. Growth and
 // long copies are cancellation-aware, and no append may implicitly allocate.
 func pgRegexGrow[T any](b *pgRegexBudget, s []T, need int) ([]T, error) {
 	if need <= cap(s) {
 		return s, nil
 	}
-	n := max(8, cap(s)*2)
-	if n < need {
-		n = need
-	}
+	n := pgRegexGrowCapacity(cap(s), need)
 	width := int(unsafe.Sizeof(*new(T)))
 	if n > b.limit/width {
 		return nil, b.reserve(b.limit + 1)

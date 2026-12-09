@@ -199,6 +199,8 @@ func (v Value) ValidResult(u Usage) bool {
 		return v.validXML()
 	case base.IsSeg():
 		return v.installed.seg.valid()
+	case base.IsGtrgm():
+		return false
 	case base.IsCatalogVector():
 		return v.validCatalogVectorPayload()
 	case base.IsHstore():

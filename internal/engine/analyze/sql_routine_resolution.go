@@ -385,7 +385,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		}
 	}
 	if d != nil && extension.IntarrayProviderOf(d) == extension.StockIntarray && d.Origin != nil && (d.Origin.Declaration == 4 || d.Origin.Declaration == 5) {
-		return b.finishIntbigIOCall(raw, selected, d, freezeSyntax)
+		return b.finishOpaqueIOCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && extension.IsnProviderOf(d) == extension.StockIsn && d.Origin != nil && d.Origin.Declaration >= extension.IsnComparisonStart {
 		return b.finishIsnCall(raw, selected, d, freezeSyntax)
@@ -395,8 +395,13 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			return node, err
 		}
 	}
-	if d != nil && extension.PgTrgmProviderOf(d) == extension.StockPgTrgm {
-		return b.finishPgTrgmCall(raw, selected, d, freezeSyntax)
+	if d != nil && extension.PgTrgmProviderOf(d) == extension.StockPgTrgm && d.Origin != nil {
+		switch slot := d.Origin.Declaration; {
+		case slot == extension.PgTrgmGtrgmInputSlot || slot == extension.PgTrgmGtrgmOutputSlot:
+			return b.finishOpaqueIOCall(raw, selected, d, freezeSyntax)
+		case slot >= 0 && slot < extension.PgTrgmOperatorStart:
+			return b.finishPgTrgmCall(raw, selected, d, freezeSyntax)
+		}
 	}
 	if d != nil && extension.HstoreProviderOf(d) == extension.StockHstore {
 		if node, handled, err := b.finishHstoreCall(raw, selected, d, freezeSyntax); handled {
@@ -786,14 +791,14 @@ func (b *Binder) finishIntarrayOperationCall(
 	return node, true, err
 }
 
-// finishIntbigIOCall finishes a call of the installed intarray _intbig_in or _intbig_out routine.
-func (b *Binder) finishIntbigIOCall(
+// finishOpaqueIOCall finishes only the selected installed type's I/O call.
+func (b *Binder) finishOpaqueIOCall(
 	raw parser.FunctionExpr,
 	selected sqlCallableSelection,
 	d *catalog.Procedure,
 	freezeSyntax bool,
 ) (expr.Expr, error) {
-	node, err := b.bindSelectedIntbigIO(raw, selected)
+	node, err := b.bindSelectedOpaqueIO(raw, selected)
 	if err == nil && freezeSyntax {
 		symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
 		if failure != nil {

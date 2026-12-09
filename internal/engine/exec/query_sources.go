@@ -349,6 +349,7 @@ type candidateSelection struct {
 	Root           *storage.HashRoot
 	Bloom          *storage.BloomRoot
 	GiST           *storage.IndexRoot
+	Trigram        *storage.IndexRoot
 	BtreeRangeName string
 	Occurrences    []int
 	Position       int

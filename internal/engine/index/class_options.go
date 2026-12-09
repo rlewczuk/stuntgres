@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/settings"
@@ -35,15 +36,49 @@ func hasSiglenOptions(view catalog.Read, class sqltype.IndexClass) bool {
 	return true
 }
 
+func trigramOptionsClass(view catalog.Read, class sqltype.IndexClass) bool {
+	if !class.IsGiST() {
+		return false
+	}
+	fact, ok := view.OperatorClass(ids.OID(class.OID()))
+	return ok && fact.Origin != nil && fact.Origin.Installation != nil && fact.Origin.Installation.Implementation == extension.StockPgTrgm
+}
+
 func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []parser.ViewOption) (catalog.IndexClassOptions, error) {
+	trigram := trigramOptionsClass(view, class)
+	if !trigram && len(options) == 0 {
+		return catalog.IndexClassOptions{}, nil
+	}
+	// For trigram GiST, authenticate the class and require slot 10 for explicit options.
+	bound, err := routine.BindClassSupport(view, class)
+	if err != nil {
+		return catalog.IndexClassOptions{}, err
+	}
+	if trigram && len(options) > 0 {
+		fact, ok := view.OperatorClass(ids.OID(bound.OID()))
+		if !ok {
+			return catalog.IndexClassOptions{}, fmt.Errorf("stuntgres: missing index operator class")
+		}
+		bindings, err := extension.PgTrgmClassBindings(view, fact)
+		if err != nil {
+			return catalog.IndexClassOptions{}, err
+		}
+		if bindings.Support[10] == nil {
+			trigram = false
+		}
+	}
+	return bindAuthenticatedClassOptions(view, bound, options, trigram)
+}
+
+func bindAuthenticatedClassOptions(view catalog.Read, class sqltype.IndexClass, options []parser.ViewOption, trigram bool) (catalog.IndexClassOptions, error) {
 	var captured catalog.IndexClassOptions
 	if len(options) == 0 {
+		if trigram {
+			captured.Siglen = 12
+		}
 		return captured, nil
 	}
-	if _, err := routine.BindClassSupport(view, class); err != nil {
-		return captured, err
-	}
-	if !hasSiglenOptions(view, class) {
+	if !trigram && !hasSiglenOptions(view, class) {
 		name := catalog.Identifier(class.Name)
 		if fact, ok := view.OperatorClass(ids.OID(class.OID())); ok && fact.Namespace().ObjectID != ids.PGCatalogNamespaceOID {
 			name = catalog.Identifier(view.MustNamespace(fact.Namespace()).Name()) + "." + name
@@ -80,15 +115,15 @@ func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []par
 	return captured, nil
 }
 
+// The logical key binders already authenticated this class in the same catalog
+// view. Reuse that proof rather than traversing the family again on every write.
 func validateClassOptions(view catalog.Read, key catalog.IndexKey) error {
 	o := key.ClassOptions
-	if !o.Explicit {
-		if o != (catalog.IndexClassOptions{}) {
-			return fmt.Errorf("stuntgres: invalid absent index class options")
-		}
-		return nil
+	var options []parser.ViewOption
+	if o.Explicit {
+		options = []parser.ViewOption{{Name: parser.Identifier{Text: "siglen"}, Value: o.Text, HasValue: true}}
 	}
-	next, err := BindClassOptions(view, key.Class, []parser.ViewOption{{Name: parser.Identifier{Text: "siglen"}, Value: o.Text, HasValue: true}})
+	next, err := bindAuthenticatedClassOptions(view, key.Class, options, trigramOptionsClass(view, key.Class))
 	if err != nil {
 		return err
 	}

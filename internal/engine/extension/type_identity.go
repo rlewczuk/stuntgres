@@ -46,6 +46,15 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole
 			roles = append(roles, installedTypeRole{tablefuncTypeRole(slot), typ})
 		}
 		return roles, nil
+	case "pg_trgm":
+		if err := StockPgTrgm.ValidateExtension(v, ext); err != nil {
+			return nil, err
+		}
+		typ, ok := v.Type(ext.Installation.Members[PgTrgmGtrgmTypeSlot])
+		if !ok || !pgTrgmExactOrigin(typ, ext.Installation, PgTrgmGtrgmTypeSlot) {
+			return nil, fmt.Errorf("stuntgres: missing installed pg_trgm type role")
+		}
+		return []installedTypeRole{{"gtrgm", typ}}, nil
 	case "cube":
 		name = "cube"
 		err = StockCube.ValidateExtension(v, ext)
@@ -137,10 +146,13 @@ func MemberTypeRole(v catalog.Read, ext *catalog.Extension, t *catalog.Type) (st
 		if t.Address() == role.Type.Address() && t.SQLType == role.Type.SQLType {
 			return role.Name, nil
 		}
-		if (ext.Name() == "earthdistance" || ext.Name() == "lo" || ext.Name() == "tablefunc" || ext.Name() == "dblink" || ext.Name() == "btree_gist") &&
+		if (ext.Name() == "earthdistance" || ext.Name() == "lo" || ext.Name() == "tablefunc" || ext.Name() == "dblink" || ext.Name() == "btree_gist" || ext.Name() == "pg_trgm") &&
 			t.Address() == (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
-			if (ext.Name() == "tablefunc" || ext.Name() == "dblink") && t.SQLType != v.MustType(t.Address()).SQLType {
-				return "", fmt.Errorf("stuntgres: invalid installed type ownership role")
+			if ext.Name() == "tablefunc" || ext.Name() == "dblink" || ext.Name() == "pg_trgm" {
+				actual, ok := v.Type(t.Address())
+				if !ok || t.SQLType != actual.SQLType {
+					return "", fmt.Errorf("stuntgres: invalid installed type ownership role")
+				}
 			}
 			return role.Name + "[]", nil
 		}

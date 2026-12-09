@@ -9,6 +9,7 @@ const (
 	notInstalled installedKind = iota
 	installedQueryInt
 	installedIntbigGkey
+	installedGtrgm
 	installedGiSTStorageKey
 	installedSeg
 	installedLquery
@@ -49,6 +50,8 @@ func (d *Descriptor) WithIdentity(id ID, name, declaration string) (*Descriptor,
 		return QueryInt(id, name, declaration)
 	case installedIntbigGkey:
 		return IntbigGkey(id, name, declaration)
+	case installedGtrgm:
+		return Gtrgm(id, name, declaration)
 	case installedGiSTStorageKey:
 		return GiSTStorageKey(id, name, declaration, d.gistKeyLength)
 	case installedSeg:
@@ -93,7 +96,7 @@ var (
 		installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC,
 	}
 	retagAfterEnum = [...]installedKind{
-		installedSeg, installedQueryInt, installedIntbigGkey, installedGiSTStorageKey,
+		installedSeg, installedQueryInt, installedIntbigGkey, installedGtrgm, installedGiSTStorageKey,
 		installedLquery, installedLtxtquery, installedLtree, installedCube,
 	}
 )
@@ -176,6 +179,10 @@ func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Val
 	case installedIntbigGkey:
 		if !same || datum {
 			return fmt.Errorf("incompatible intbig_gkey declaration or payload")
+		}
+	case installedGtrgm:
+		if !same || datum {
+			return fmt.Errorf("incompatible gtrgm declaration or payload")
 		}
 	case installedGiSTStorageKey:
 		if !same || datum || from.gistKeyLength != to.gistKeyLength {

@@ -439,6 +439,12 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 						if source.Inheritance.Segments == nil {
 							source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
 						}
+						if len(leaves) == 1 && source.Heap.PartialMask == nil && !locks.RowMarked() && scope.PendingCatalog() == nil && scope.catalogKeep != nil {
+							query := exec.TrigramQueryFor(scope.catalogKeep.Root, scope.PlannerMethods)
+							if query.Source != nil && query.Source.Ref == leaf.Ref {
+								index.CaptureTrigramIndexesLocked(e.queryIndexCaptureLocked(scope), leaf, source, mark)
+							}
+						}
 					}
 				}
 			case catalog.ViewRelation:
@@ -619,10 +625,10 @@ type inquirySnapshot struct {
 	searchPathResults         [2]sqltype.Value
 }
 
-// captureQueryIndexesLocked captures roots from one published engine state
-// under the same mutex window as visibility-prefix capture.
-func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, single bool) error {
-	in := index.HashCapture{
+// queryIndexCaptureLocked captures operation metadata from the same published
+// engine state and mutex window as the statement's visibility prefix.
+func (e *Engine) queryIndexCaptureLocked(scope *StatementScope) index.HashCapture {
+	return index.HashCapture{
 		Eligible:  scope.implicit && scope.Catalog == nil,
 		Live:      e.Catalog.State,
 		Relations: e.Storage.Relations,
@@ -630,6 +636,12 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 		Commit:    e.Visibility.CommitSeq(),
 		Factory:   scope,
 	}
+}
+
+// captureQueryIndexesLocked captures roots from one published engine state
+// under the same mutex window as visibility-prefix capture.
+func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, single bool) error {
+	in := e.queryIndexCaptureLocked(scope)
 	if err := index.CaptureHashIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}

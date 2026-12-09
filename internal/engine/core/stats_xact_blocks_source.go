@@ -333,4 +333,7 @@ func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.So
 	for i := range source.Heap.BtreeXIDIndexes {
 		source.Heap.BtreeXIDIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.Heap.BtreeXIDIndexes[i].Address)
 	}
+	for i := range source.TrigramIndexes {
+		source.TrigramIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.TrigramIndexes[i].Address)
+	}
 }
