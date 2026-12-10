@@ -921,318 +921,244 @@ func (w *viewLiteralWalker) functionExpr(ch viewLiteralChildren, r parser.Functi
 	return ch.protocol(expr.WrittenFunction, r.Args)
 }
 
-// installedWrapper is the installed-wrapper guards of functionExpr (plan.Installed...Expr), in
-// their order and unchanged; it reports false when the bound call is none of them.
-func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.FunctionExpr) (bool, error) {
-	if n, ok := w.bound.(plan.InstalledVerifyHeapamExpr); ok {
-		if err := extension.ValidateVerifyHeapamIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		args, err := n.WrittenArguments(r)
-		if err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, args)
+type installedViewLiteralSpec struct {
+	validate   func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error
+	captureRef bool
+	children   func(node expr.Expr, raw parser.FunctionExpr) ([]expr.Expr, error)
+}
+
+func installedIdentityValidator(
+	fn func(catalog.Read, *catalog.Procedure, ids.ObjectRef) error,
+) func(catalog.Read, expr.Expr, plan.RoutineCapture) error {
+	return func(view catalog.Read, _ expr.Expr, capture plan.RoutineCapture) error {
+		return fn(view, capture.Procedure, capture.Ref)
 	}
-	if n, ok := w.bound.(plan.InstalledConnectbyExpr); ok {
-		if err := extension.ValidateTablefuncIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
+}
+
+func installedProcedureValidator(
+	fn func(catalog.Read, *catalog.Procedure) error,
+) func(catalog.Read, expr.Expr, plan.RoutineCapture) error {
+	return func(view catalog.Read, _ expr.Expr, capture plan.RoutineCapture) error {
+		return fn(view, capture.Procedure)
 	}
-	if n, ok := w.bound.(plan.InstalledTablefuncNormalExpr); ok {
-		if err := extension.ValidateTablefuncIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args[:])
+}
+
+func installedUUIDOsspChildren(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
+	n := node.(plan.InstalledUUIDOsspExpr)
+	if len(r.ArgNames) == 0 {
+		return n.Args, nil
 	}
-	if n, ok := w.bound.(plan.InstalledPgPrewarmExpr); ok {
-		if err := extension.ValidatePgPrewarmIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args[:len(r.Args)])
+	member, ok := functions.UUIDOsspLookupSelector(n.Name)
+	if !ok || len(r.Args) != 2 || len(n.Args) != 2 {
+		return nil, fmt.Errorf("stuntgres: mismatched named UUID arguments")
 	}
-	if n, ok := w.bound.(plan.InstalledPgFreespaceExpr); ok {
-		if err := extension.ValidatePgFreespaceIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgBuffercacheEvictionExpr); ok {
-		if err := extension.ValidatePgBuffercacheIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgBuffercacheAggregateExpr); ok {
-		if err := extension.ValidatePgBuffercacheIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, nil)
-	}
-	if n, ok := w.bound.(plan.InstalledPgvisibilityExpr); ok {
-		if err := extension.ValidatePgvisibilityIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgsurgeryExpr); ok {
-		if err := extension.ValidatePgsurgeryIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkQueryExpr); ok {
-		view := w.b.BindingCatalog()
-		if err := extension.ValidateDblinkIdentity(view, n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := extension.ValidateDblinkQueryCall(view, n.Procedure, n.DblinkQuery); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Children())
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkConnectionExpr); ok {
-		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Children())
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkBuildSQLDeleteExpr); ok {
-		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args[:])
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkBuildSQLInsertExpr); ok {
-		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args[:])
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkBuildSQLUpdateExpr); ok {
-		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args[:])
-	}
-	if n, ok := w.bound.(plan.InstalledPgstattupleExpr); ok {
-		if err := extension.ValidatePgstattupleIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgstattupleStatsExpr); ok {
-		if err := extension.ValidatePgstattupleIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPageinspectExpr); ok {
-		if err := extension.ValidatePageinspectIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgrowlocksExpr); ok {
-		if err := extension.ValidatePgrowlocksIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, []expr.Expr{n.Arg})
-	}
-	if n, ok := w.bound.(plan.InstalledDblinkGetPkeyExpr); ok {
-		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, []expr.Expr{n.Arg})
-	}
-	if n, ok := w.bound.(plan.InstalledPgStatStatementsExpr); ok {
-		if err := extension.StockPgStatStatements.ValidateProcedure(w.b.BindingCatalog(), n.Procedure); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Children())
-	}
-	if n, ok := w.bound.(plan.InstalledPgStatStatementsResetExpr); ok {
-		if err := extension.StockPgStatStatements.ValidateProcedure(w.b.BindingCatalog(), n.Procedure); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		written, err := n.WrittenArguments(r)
-		if err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, written)
-	}
-	if n, ok := w.bound.(plan.InstalledPgpArmorHeadersExpr); ok {
-		if err := extension.ValidatePgpArmorHeadersIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, []expr.Expr{n.Arg})
-	}
-	if n, ok := w.bound.(plan.InstalledTablefuncCrosstabExpr); ok {
-		if err := extension.ValidateTablefuncIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledXML2XPathTableExpr); ok {
-		if err := extension.ValidateXML2XPathTableIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledPgBuffercacheExpr); ok {
-		if err := extension.ValidatePgBuffercacheIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		if err := extension.ValidatePgBuffercacheCall(w.b.BindingCatalog(), n.Procedure, n.PgBuffercache); err != nil {
-			return true, err
-		}
-		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, nil)
-	}
-	if n, ok := w.bound.(plan.InstalledAmcheckExpr); ok {
-		if err := extension.ValidateAmcheckIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledEarthPointExpr); ok {
-		return true, ch.children(r.Args, n.Args[:])
-	}
-	if n, ok := w.bound.(plan.InstalledEarthExpr); ok {
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledCubeExpr); ok {
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledSoundexExpr); ok {
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledMetaphoneExpr); ok {
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledLevenshteinExpr); ok {
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledXML2Expr); ok {
-		if !ValidInstalledXML2Shape(n) || n.Ref.Domain() != w.b.BindingCatalog().Domain() || n.Ref.Epoch != w.b.BindingCatalog().Epoch() {
-			return true, fmt.Errorf("stuntgres: invalid captured xml2 identity")
-		}
-		if err := extension.StockXML2.ValidateProcedure(w.b.BindingCatalog(), n.Procedure); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Args)
-	}
-	if n, ok := w.bound.(plan.InstalledSSLInfoExpr); ok {
-		if !ValidInstalledSSLInfoShape(n) || n.Ref.Domain() != w.b.BindingCatalog().Domain() || n.Ref.Epoch != w.b.BindingCatalog().Epoch() {
-			return true, fmt.Errorf("stuntgres: invalid captured sslinfo identity")
-		}
-		if err := extension.StockSSLInfo.ValidateProcedure(w.b.BindingCatalog(), n.Procedure); err != nil {
-			return true, err
-		}
-		return true, ch.children(r.Args, n.Children())
-	}
-	if n, ok := w.bound.(plan.InstalledUUIDOsspExpr); ok {
-		if len(r.ArgNames) == 0 {
-			return true, ch.children(r.Args, n.Args)
-		}
-		member, ok := functions.UUIDOsspLookupSelector(n.Name)
-		if !ok || len(r.Args) != 2 || len(n.Args) != 2 {
-			return true, fmt.Errorf("stuntgres: mismatched named UUID arguments")
-		}
-		var lexical [2]expr.Expr
-		for i := range r.Args {
-			slot := i
-			if i < len(r.ArgNames) && r.ArgNames[i].Text != "" {
-				for j, name := range member.ArgumentNames {
-					if name == r.ArgNames[i].Text {
-						slot = j
-						break
-					}
+	var lexical [2]expr.Expr
+	for i := range r.Args {
+		slot := i
+		if i < len(r.ArgNames) && r.ArgNames[i].Text != "" {
+			for j, name := range member.ArgumentNames {
+				if name == r.ArgNames[i].Text {
+					slot = j
+					break
 				}
 			}
-			lexical[i] = n.Args[slot]
 		}
-		return true, ch.children(r.Args, lexical[:])
+		lexical[i] = n.Args[slot]
 	}
-	if n, ok := w.bound.(plan.InstalledCryptoExpr); ok {
-		return true, ch.children(r.Args, n.Args)
+	return lexical[:], nil
+}
+
+// installedViewLiteralSpecs lists the installed wrappers handled explicitly by
+// viewLiteralWalker.installedWrapper. InstalledBtreeGiSTExpr is handled earlier
+// in functionExpr; InstalledAutoincExpr, InstalledCubeSpatialExpr, and
+// InstalledSegIntervalExpr intentionally fall through to ch.protocol.
+var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
+	reflect.TypeFor[plan.InstalledVerifyHeapamExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateVerifyHeapamIdentity),
+		captureRef: true,
+		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
+			return node.(plan.InstalledVerifyHeapamExpr).WrittenArguments(r)
+		},
+	},
+	reflect.TypeFor[plan.InstalledConnectbyExpr](): {
+		validate: installedIdentityValidator(extension.ValidateTablefuncIdentity),
+	},
+	reflect.TypeFor[plan.InstalledTablefuncNormalExpr](): {
+		validate: installedIdentityValidator(extension.ValidateTablefuncIdentity),
+	},
+	reflect.TypeFor[plan.InstalledPgPrewarmExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgPrewarmIdentity),
+		captureRef: true,
+		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
+			return node.(plan.InstalledPgPrewarmExpr).Args[:len(r.Args)], nil
+		},
+	},
+	reflect.TypeFor[plan.InstalledPgFreespaceExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgFreespaceIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgBuffercacheIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgBuffercacheIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgvisibilityExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgvisibilityIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgsurgeryExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgsurgeryIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
+				return err
+			}
+			return extension.ValidateDblinkQueryCall(view, capture.Procedure, node.(plan.InstalledDblinkQueryExpr).DblinkQuery)
+		},
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkConnectionExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgstattupleExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgstattupleIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgstattupleIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPageinspectExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePageinspectIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgrowlocksExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgrowlocksIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgStatStatementsExpr](): {
+		validate:   installedProcedureValidator(extension.StockPgStatStatements.ValidateProcedure),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr](): {
+		validate:   installedProcedureValidator(extension.StockPgStatStatements.ValidateProcedure),
+		captureRef: true,
+		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
+			return node.(plan.InstalledPgStatStatementsResetExpr).WrittenArguments(r)
+		},
+	},
+	reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr](): {
+		validate:   installedIdentityValidator(extension.ValidatePgpArmorHeadersIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateTablefuncIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledXML2XPathTableExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateXML2XPathTableIdentity),
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledPgBuffercacheExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			if err := extension.ValidatePgBuffercacheIdentity(view, capture.Procedure, capture.Ref); err != nil {
+				return err
+			}
+			return extension.ValidatePgBuffercacheCall(view, capture.Procedure, node.(plan.InstalledPgBuffercacheExpr).PgBuffercache)
+		},
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledAmcheckExpr](): {
+		validate: installedIdentityValidator(extension.ValidateAmcheckIdentity),
+	},
+	reflect.TypeFor[plan.InstalledEarthPointExpr]():  {},
+	reflect.TypeFor[plan.InstalledEarthExpr]():       {},
+	reflect.TypeFor[plan.InstalledCubeExpr]():        {},
+	reflect.TypeFor[plan.InstalledSoundexExpr]():     {},
+	reflect.TypeFor[plan.InstalledMetaphoneExpr]():   {},
+	reflect.TypeFor[plan.InstalledLevenshteinExpr](): {},
+	reflect.TypeFor[plan.InstalledXML2Expr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			n := node.(plan.InstalledXML2Expr)
+			if !ValidInstalledXML2Shape(n) || capture.Ref.Domain() != view.Domain() || capture.Ref.Epoch != view.Epoch() {
+				return fmt.Errorf("stuntgres: invalid captured xml2 identity")
+			}
+			return extension.StockXML2.ValidateProcedure(view, capture.Procedure)
+		},
+	},
+	reflect.TypeFor[plan.InstalledSSLInfoExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			n := node.(plan.InstalledSSLInfoExpr)
+			if !ValidInstalledSSLInfoShape(n) || capture.Ref.Domain() != view.Domain() || capture.Ref.Epoch != view.Epoch() {
+				return fmt.Errorf("stuntgres: invalid captured sslinfo identity")
+			}
+			return extension.StockSSLInfo.ValidateProcedure(view, capture.Procedure)
+		},
+	},
+	reflect.TypeFor[plan.InstalledUUIDOsspExpr](): {
+		children: installedUUIDOsspChildren,
+	},
+	reflect.TypeFor[plan.InstalledCryptoExpr](): {},
+	reflect.TypeFor[plan.InstalledTextExpr]():   {},
+}
+
+// installedWrapper handles the installed-routine wrappers that capture view
+// literals through explicit validation and child-order rules rather than the
+// generic protocol fallback. It reports false for all other bound nodes.
+func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.FunctionExpr) (bool, error) {
+	if w.bound == nil {
+		return false, nil
 	}
-	if n, ok := w.bound.(plan.InstalledTextExpr); ok {
-		if n.Dictionary != nil {
-			return true, ch.children(r.Args, []expr.Expr{n.Dictionary, n.Arg})
+	spec, ok := installedViewLiteralSpecs[reflect.TypeOf(w.bound)]
+	if !ok {
+		return false, nil
+	}
+	capture, _ := plan.InstalledCapture(w.bound)
+	if spec.validate != nil {
+		if err := spec.validate(w.b.BindingCatalog(), w.bound, capture); err != nil {
+			return true, err
 		}
-		return true, ch.children(r.Args, []expr.Expr{n.Arg})
 	}
-	return false, nil
+	if spec.captureRef {
+		if err := w.b.Capture.CaptureRoutineReference(w.path, capture.Ref); err != nil {
+			return true, err
+		}
+	}
+	var (
+		args []expr.Expr
+		err  error
+	)
+	if spec.children != nil {
+		args, err = spec.children(w.bound, r)
+		if err != nil {
+			return true, err
+		}
+	} else {
+		args, _ = plan.InstalledChildren(w.bound)
+	}
+	return true, ch.children(r.Args, args)
 }
 
 // captureDistanceOperands retains the selected formal type of every operand
