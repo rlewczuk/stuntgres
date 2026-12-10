@@ -14,7 +14,7 @@ import (
 func (s *StatementScope) lockXMLMappingRelation(read catalog.Read, relation *catalog.Relation) (catalog.Read, *catalog.Relation, error) {
 	e := s.Engine()
 	ref := e.Catalog.Domain.Ref(read.Epoch(), relation.Address())
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, lock.AccessShare, policy)
 	if request != nil {
 		s.admissionWaited = true

@@ -112,12 +112,7 @@ func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser
 		}
 	}
 	e.Mu.Unlock()
-	policy := lock.Policy{
-		TimeoutSlot:       &scope.Op.LockWait,
-		Timeout:           scope.Op.LockTimeout,
-		StatementDeadline: scope.Op.StatementDeadline,
-		Source:            scope.Op.SourceContext,
-	}
+	policy := ordinaryLockPolicy(scope.Op)
 	for _, requested := range requests {
 		request, err := e.Locks.StartAcquire(scope.Op.Context(), scope.LockTicket, lock.Resource{ObjectRef: requested.ref}, requested.mode, policy)
 		if request != nil {

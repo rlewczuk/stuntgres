@@ -116,7 +116,7 @@ func (h *statementHost) LockManager() *lock.Manager { return h.scope().Engine().
 func (h *statementHost) AcquireRelationContribution(ref ids.ObjectRef, mode lock.Mode, contribution *lock.RelationContribution) error {
 	s, e := h.scope(), h.scope().Engine()
 	resource := lock.Resource{ObjectRef: ref}
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquireRelation(s.Op.Context(), s.LockTicket, resource, mode, policy, contribution)
 	if request != nil {
 		s.admissionWaited = true

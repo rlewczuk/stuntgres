@@ -88,12 +88,14 @@ func (e *Engine) PartitionParentAuthorization(op *session.Operation, auth Author
 
 func (s *StatementScope) AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode) error {
 	e := s.Engine()
+	policy := ordinaryLockPolicy(s.Op)
+	policy.TimeoutSlot = nil
 	request, err := e.Locks.StartAcquire(
 		s.Op.Context(),
 		s.LockTicket,
 		lock.Resource{ObjectRef: ref},
 		mode,
-		lock.Policy{Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext},
+		policy,
 	)
 	if request != nil {
 		s.admissionWaited = true

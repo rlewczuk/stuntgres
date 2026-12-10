@@ -24,7 +24,7 @@ func (s *StatementScope) acquireViewWriteTarget(w *view.Write) error {
 		return err
 	}
 	e := s.Engine()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: w.Ref}, lock.RowExclusive, policy)
 	if request != nil {
 		s.admissionWaited = true

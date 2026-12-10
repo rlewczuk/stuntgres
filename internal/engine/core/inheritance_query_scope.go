@@ -71,7 +71,7 @@ func (s *StatementScope) acquireInheritanceSources(grants map[ids.ObjectRef]lock
 			if grants[leaf.Ref] != 0 {
 				mode = lock.RowShare
 			}
-			policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+			policy := ordinaryLockPolicy(s.Op)
 			request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: leaf.Ref}, mode, policy)
 			if request != nil {
 				s.admissionWaited = true

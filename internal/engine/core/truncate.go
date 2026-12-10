@@ -70,7 +70,7 @@ func (s *StatementScope) acquireTruncate(stmt *parser.Truncate) error {
 				return err
 			}
 		}
-		policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+		policy := ordinaryLockPolicy(s.Op)
 		request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, lock.AccessExclusive, policy)
 		waited := request != nil
 		if waited {

@@ -37,13 +37,8 @@ func (h *statementHost) acquireQueryRow(leaf *exec.Leaf, row storage.RowVersion,
 		return false, fmt.Errorf("stuntgres: invalid query row acquisition authority")
 	}
 	e := s.Engine()
-	policy := lock.Policy{
-		TimeoutSlot:       &s.Op.LockWait,
-		NoWait:            mark.Wait != parser.RowLockBlock,
-		Timeout:           s.Op.LockTimeout,
-		StatementDeadline: s.Op.StatementDeadline,
-		Source:            s.Op.SourceContext,
-	}
+	policy := ordinaryLockPolicy(s.Op)
+	policy.NoWait = mark.Wait != parser.RowLockBlock
 	err := s.acquireTuple(leaf.Ref, row, leaf.Storage, mark.Mode, policy, dml.TupleWait{Operation: operation}, leaf)
 	if errors.Is(err, lock.ErrUnavailable) {
 		if mark.Wait == parser.RowLockSkip {

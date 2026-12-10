@@ -18,7 +18,7 @@ import (
 // and replacement fencing. No manager call or wait is made under Engine.mu.
 func (s *StatementScope) acquireTransactionResource(resource lock.Resource, mode lock.Mode) error {
 	e := s.Engine()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, resource, mode, policy)
 	if request != nil {
 		s.admissionWaited = true

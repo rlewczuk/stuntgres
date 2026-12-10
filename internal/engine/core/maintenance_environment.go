@@ -13,7 +13,8 @@ func (s *StatementScope) WithMaintenanceOwner(parent *catalog.Relation, work fun
 	previous := op.Restricted
 	identity, inquiry, input, output, RoutineAuth := s.Identity, s.Inquiry, s.Input, s.Output, s.RoutineAuth
 	RowSecurity, presentation := s.RowSecurity, s.presentationSlot
-	threshold, nonstandard, lockTimeout := op.NoticeThreshold, op.NonstandardStrings, op.LockTimeout
+	threshold, nonstandard := op.NoticeThreshold, op.NonstandardStrings
+	lockTimeout, deadlockDelay := op.LockTimeout, op.DeadlockDelay
 	defer func() {
 		current := op.EffectiveSettings()
 		current.Mu.Lock()
@@ -28,7 +29,8 @@ func (s *StatementScope) WithMaintenanceOwner(parent *catalog.Relation, work fun
 		restored.Mu.Unlock()
 		s.Identity, s.Inquiry, s.Input, s.Output, s.RoutineAuth = identity, inquiry, input, output, RoutineAuth
 		s.RowSecurity, s.presentationSlot = RowSecurity, presentation
-		op.NoticeThreshold, op.NonstandardStrings, op.LockTimeout = threshold, nonstandard, lockTimeout
+		op.NoticeThreshold, op.NonstandardStrings = threshold, nonstandard
+		op.LockTimeout, op.DeadlockDelay = lockTimeout, deadlockDelay
 	}()
 	// Preserve the active query's immutable read frontier before restricted
 	// presentation replaces Inquiry and callable admission selects the owner.

@@ -67,9 +67,9 @@ func smokeDeadlockPreparation(t *testing.T) {
 							if err := fixture.Admin.QueryRowContext(ctx, "SELECT oid FROM pg_database WHERE datname=current_database()").Scan(&database); err != nil {
 								t.Fatal(err)
 							}
-							deadlockPublicExec(t, ctx, a, "SET deadlock_timeout='30s'", 0)
-							deadlockPublicExec(t, ctx, b, "SET deadlock_timeout='100ms'", 0)
 						}
+						deadlockPublicExec(t, ctx, a, "SET LOCAL deadlock_timeout='30s'", 0)
+						deadlockPublicExec(t, ctx, b, "SET LOCAL deadlock_timeout='100ms'", 0)
 						outcomesCtx, outcomesCancel := context.WithTimeout(ctx, 8*time.Second)
 						defer outcomesCancel()
 						first := deadlockPublicWorker(t, outcomesCtx, 0, func(ctx context.Context) (sql.Result, error) {

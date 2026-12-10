@@ -76,7 +76,7 @@ func (s *StatementScope) acquireInheritedMutationTargets(statement parser.Statem
 			return nil
 		}
 		for _, target := range pending {
-			policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+			policy := ordinaryLockPolicy(s.Op)
 			request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: target.Ref}, lock.RowExclusive, policy)
 			if request != nil {
 				s.admissionWaited = true

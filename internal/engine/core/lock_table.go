@@ -25,13 +25,8 @@ func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
 	}
 	e := s.Engine()
 	mode := table.ExplicitLockMode(stmt.Mode)
-	policy := lock.Policy{
-		TimeoutSlot:       &s.Op.LockWait,
-		NoWait:            stmt.Nowait,
-		Timeout:           s.Op.LockTimeout,
-		StatementDeadline: s.Op.StatementDeadline,
-		Source:            s.Op.SourceContext,
-	}
+	policy := ordinaryLockPolicy(s.Op)
+	policy.NoWait = stmt.Nowait
 	for _, target := range stmt.Targets {
 		e.Mu.Lock()
 		auth, err := e.StatementAuthorizationLocked(s.Op, stmt)

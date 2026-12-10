@@ -16,39 +16,22 @@ func TestRelationDeadlockGraphFeeder(t *testing.T) {
 	y := f.relation()
 	f.request(tickets[0], x, AccessExclusive)
 	f.request(tickets[1], y, AccessExclusive)
-	ctx, cancel := context.WithTimeout(context.Background(), lockLiveness)
-	t.Cleanup(cancel)
-	pending := make([]*relationRequest, 2)
-	// A disconnected already-live A<->B cycle must be diagnosed on an actual
-	// member, not C merely because C's new request reaches that cycle.
-	f.m.mu.Lock()
-	for i, resource := range []Resource{y, x} {
-		entry := f.m.entries[resource]
-		r := &relationRequest{ticket: tickets[i], provenance: tickets[i].Ref(), ctx: ctx, mode: AccessExclusive, done: make(chan struct{}), ref: resource, entry: entry}
-		entry.pending = append(entry.pending, r)
-		tickets[i].resources[resource] = struct{}{}
-		pending[i] = r
+	ctx := context.Background()
+	policy := Policy{DeadlockDelay: time.Hour}
+	pending := []*relationRequest{
+		deferredWait(t, f.m, ctx, tickets[0], y, policy),
+		deferredWait(t, f.m, ctx, tickets[1], x, policy),
 	}
-	f.m.mu.Unlock()
-	feeder := f.request(tickets[2], x, AccessExclusive)
-	f.m.mu.Lock()
-	victim := -1
-	for i, r := range pending {
-		if r.terminal {
-			if victim >= 0 {
-				t.Error("two victims")
-			}
-			victim = i
-		}
+	feeder := deferredWait(t, f.m, ctx, tickets[2], x, policy)
+	advanceDeferredWait(f.m, feeder, feeder.deadlockAt)
+	if pending[0].Terminal() || pending[1].Terminal() || feeder.Terminal() {
+		t.Fatal("a request reaching someone else's cycle selected a victim")
 	}
-	feederTerminal := feeder.terminal
-	f.m.mu.Unlock()
-	if victim < 0 || feederTerminal {
-		t.Fatal("victim must be an actual A/B cycle member, not feeder C")
-	}
+	const victim = 1
+	advanceDeferredWait(f.m, pending[victim], pending[victim].deadlockAt)
 	var d *sqlstate.Error
 	if err := f.result(pending[victim]); !errors.As(err, &d) || d.Code != "40P01" {
-		t.Fatal("cycle member diagnostic", err)
+		t.Fatal("cycle member's own check did not diagnose the cycle:", err)
 	}
 	f.m.End(tickets[victim])
 	if err := f.result(pending[1-victim]); err != nil {

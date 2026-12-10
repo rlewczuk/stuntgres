@@ -77,9 +77,9 @@ func deadlockModelResolvable(queues []deadlockModelQueue, n int) bool {
 	return visit(0)
 }
 
-// Build an already-observed queue snapshot under metadata, including multiple
-// private pending requests for one exact owner. The last real enqueue initiates
-// detection. This exercises global rearrangement, not just its closing cycle.
+// Build a pending snapshot with multiple private waits for one owner. A timed
+// enqueue must repair both soft cycles without waiting for or aborting members
+// of the disjoint hard cycle.
 func TestRelationDeadlockSoftGlobalSearch(t *testing.T) {
 	model := []deadlockModelQueue{
 		{holders: []deadlockModelWait{{0, false}}, waits: []deadlockModelWait{{1, true}, {2, false}}},
@@ -106,6 +106,13 @@ func TestRelationDeadlockSoftGlobalSearch(t *testing.T) {
 	f.request(tickets[0], resources[2], AccessExclusive)
 	ctx, cancel := context.WithTimeout(context.Background(), lockLiveness)
 	t.Cleanup(cancel)
+	u, v := f.tx(), f.tx()
+	x, y := f.relation(), f.relation()
+	f.request(u, x, AccessExclusive)
+	f.request(v, y, AccessExclusive)
+	policy := Policy{DeadlockDelay: time.Hour}
+	hardA := deferredWait(t, f.m, ctx, u, y, policy)
+	hardB := deferredWait(t, f.m, ctx, v, x, policy)
 	var requests []*relationRequest
 	f.m.mu.Lock()
 	enqueue := func(owner, resource int, mode Mode) {
@@ -120,7 +127,14 @@ func TestRelationDeadlockSoftGlobalSearch(t *testing.T) {
 	enqueue(0, 1, AccessShare)
 	enqueue(2, 2, AccessExclusive)
 	f.m.mu.Unlock()
-	requests = append(requests, f.request(tickets[2], resources[0], AccessShare))
+	closing, err := f.m.StartAcquire(ctx, tickets[2], resources[0], AccessShare, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requests = append(requests, closing)
+	if hardA.Terminal() || hardB.Terminal() {
+		t.Fatal("repair of a soft cycle aborted a member of the disjoint cycle")
+	}
 	actual := make([]deadlockModelQueue, 3)
 	f.m.mu.Lock()
 	for i, resource := range resources {
@@ -160,6 +174,176 @@ func TestRelationDeadlockSoftGlobalSearch(t *testing.T) {
 				t.Fatal("ended request not notified")
 			}
 		}
+	}
+	f.m.End(u)
+	f.m.End(v)
+	f.empty()
+}
+
+func TestRelationDeadlockSoftSiblingCycle(t *testing.T) {
+	f := newLockFixture(t)
+	a, b, c, u := f.tx(), f.tx(), f.tx(), f.tx()
+	x, y, z, w := f.relation(), f.relation(), f.relation(), f.relation()
+	f.request(a, x, AccessShare)
+	f.request(c, y, AccessExclusive)
+	f.request(c, z, AccessExclusive)
+	f.request(u, w, AccessExclusive)
+	ctx := context.Background()
+	policy := Policy{DeadlockDelay: time.Hour}
+	// C's initial wait belongs to the hard cycle C -> U -> C. None of
+	// those holder dependencies can be changed by reordering the x queue.
+	hardC := deferredWait(t, f.m, ctx, c, w, policy)
+	hardU := deferredWait(t, f.m, ctx, u, z, policy)
+	pendingA := deferredWait(t, f.m, ctx, a, y, policy)
+	pendingB := deferredWait(t, f.m, ctx, b, x, policy)
+	// A second C wait closes the soft C -> B -> A -> C cycle. Moving
+	// it ahead of B lets it acquire x without affecting C's harder wait.
+	repaired, err := f.m.StartAcquire(ctx, c, x, AccessShare, policy)
+	if err != nil || repaired == nil || !repaired.Terminal() || repaired.Err() != nil ||
+		!f.m.Holds(c, x, AccessShare) || pendingA.Terminal() || pendingB.Terminal() {
+		t.Fatal("the sibling's hard cycle vetoed the checking wait's soft repair")
+	}
+	if hardC.Terminal() || hardU.Terminal() {
+		t.Fatal("repair selected a victim in the unchanged hard cycle")
+	}
+	f.m.End(u)
+	if err := f.result(hardC); err != nil {
+		t.Fatal("hard wait did not acquire after its blocker ended:", err)
+	}
+	f.m.End(c)
+	if err := f.result(pendingA); err != nil {
+		t.Fatal("A did not acquire after C ended:", err)
+	}
+	f.m.End(a)
+	if err := f.result(pendingB); err != nil {
+		t.Fatal("B did not follow the original holder:", err)
+	}
+	f.m.End(b)
+	f.empty()
+}
+
+func TestRelationDeadlockSoftRepairBeyondHardEndpoint(t *testing.T) {
+	f := newLockFixture(t)
+	a, b, c, d := f.tx(), f.tx(), f.tx(), f.tx()
+	x, y, z := f.relation(), f.relation(), f.relation()
+	f.request(a, x, AccessShare)
+	f.request(a, z, Share)
+	f.request(c, y, AccessExclusive)
+	ctx := context.Background()
+	policy := Policy{DeadlockDelay: time.Hour}
+	pendingA := deferredWait(t, f.m, ctx, a, y, policy)
+	pendingB := deferredWait(t, f.m, ctx, b, x, policy)
+	queue := func(ticket *Ticket, ref Resource, mode Mode) *relationRequest {
+		t.Helper()
+		r, err := f.m.StartAcquire(ctx, ticket, ref, mode, policy)
+		if err != nil || r == nil {
+			t.Fatalf("queued acquisition returned %v, %v", r, err)
+		}
+		return r
+	}
+	pendingD := queue(d, z, ShareRowExclusive)
+	pendingC := queue(c, z, RowExclusive)
+	// C(z) has both a hard edge to A and a soft edge to D, in that order.
+	// Moving C(x) before B fixes its own cycle. The hard C(z)->A->C(z)
+	// must not conceal the independently repairable C(z)->D->A->C(z).
+	repair := queue(c, x, AccessShare)
+	if !repair.Terminal() || repair.Err() != nil || pendingA.Terminal() || pendingC.Terminal() || pendingD.Terminal() {
+		t.Fatal("repair did not grant only the compatible checking wait")
+	}
+	f.m.End(a)
+	if !f.m.Holds(c, z, RowExclusive) || pendingD.Terminal() {
+		t.Fatal("hard cycle masked repair of the second soft cycle")
+	}
+	f.m.End(c)
+	if err := f.result(pendingB); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.result(pendingD); err != nil {
+		t.Fatal(err)
+	}
+	f.m.End(b)
+	f.m.End(d)
+	f.empty()
+}
+
+func TestRelationDeadlockSoftRepairIgnoresCyclePastArticulation(t *testing.T) {
+	testRelationDeadlockSoftRepairWithOldCycle(t, false, 0)
+}
+
+func TestRelationDeadlockSoftRepairSurvivesOlderEndpointCycle(t *testing.T) {
+	testRelationDeadlockSoftRepairWithOldCycle(t, true, 0)
+}
+
+func TestRelationDeadlockSoftRepairBoundsOlderEndpointSearch(t *testing.T) {
+	testRelationDeadlockSoftRepairWithOldCycle(t, false, 13)
+}
+
+func testRelationDeadlockSoftRepairWithOldCycle(t *testing.T, attached bool, hardPeers int) {
+	t.Helper()
+	f := newLockFixture(t)
+	a, b, c, u, p, e := f.tx(), f.tx(), f.tx(), f.tx(), f.tx(), f.tx()
+	older := u
+	if attached {
+		older = c
+	}
+	x, y, z, w := f.relation(), f.relation(), f.relation(), f.relation()
+	up, pe, eu, shared := f.relation(), f.relation(), f.relation(), f.relation()
+	f.request(a, x, AccessShare)
+	f.request(c, y, AccessExclusive)
+	f.request(c, z, AccessExclusive)
+	f.request(u, w, AccessExclusive)
+	f.request(p, up, AccessExclusive)
+	f.request(e, pe, AccessExclusive)
+	f.request(older, eu, AccessExclusive)
+	f.request(e, shared, AccessShare)
+	ctx := context.Background()
+	policy := Policy{DeadlockDelay: time.Hour}
+	deferredWait(t, f.m, ctx, c, w, policy)
+	deferredWait(t, f.m, ctx, u, z, policy)
+	deferredWait(t, f.m, ctx, older, up, policy)
+	deferredWait(t, f.m, ctx, p, pe, policy)
+	deferredWait(t, f.m, ctx, e, eu, policy)
+	oldHead := deferredWait(t, f.m, ctx, p, shared, policy)
+	oldWait, err := f.m.StartAcquire(ctx, older, shared, AccessShare, policy)
+	if err != nil || oldWait == nil || oldWait.Terminal() {
+		t.Fatal("expected the older soft wait to remain behind P's request:", err)
+	}
+	deferredWait(t, f.m, ctx, a, y, policy)
+	deferredWait(t, f.m, ctx, b, x, policy)
+	owners := []*Ticket{a, b, c, u, p, e}
+	var upgrades []*relationRequest
+	if hardPeers > 0 {
+		// All upgrade waiters hold a share lock on the same relation. Their
+		// hard edges give C many return paths, but no path through the older
+		// soft edge can return to C without repeating the articulation U.
+		clique := f.relation()
+		holders := []*Ticket{c}
+		for range hardPeers {
+			holders = append(holders, f.tx())
+		}
+		owners = append(owners, holders[1:]...)
+		for _, holder := range holders {
+			f.request(holder, clique, AccessShare)
+		}
+		for _, holder := range holders {
+			upgrades = append(upgrades, deferredWait(t, f.m, ctx, holder, clique, policy))
+		}
+	}
+	// If the old cycle attaches through U, visiting its soft edge requires
+	// repeating U to return to the x reversal endpoint. If it attaches at C
+	// itself, it shares the endpoint, but no ordering can repair it.
+	repair, err := f.m.StartAcquire(ctx, c, x, AccessShare, policy)
+	if err != nil || repair == nil || !repair.Terminal() || repair.Err() != nil ||
+		!f.m.Holds(c, x, AccessShare) || oldHead.Terminal() || oldWait.Terminal() {
+		t.Fatal("an unrelated old cycle vetoed the independent compatible grant")
+	}
+	for _, upgrade := range upgrades {
+		if upgrade.Terminal() {
+			t.Fatal("repair completed a wait in the unrelated hard cycle")
+		}
+	}
+	for _, owner := range owners {
+		f.m.End(owner)
 	}
 	f.empty()
 }

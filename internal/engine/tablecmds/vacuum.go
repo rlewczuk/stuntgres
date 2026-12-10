@@ -31,6 +31,7 @@ func vacuumAcquire(s *core.StatementScope, ref ids.ObjectRef, mode lock.Mode, sk
 		NoWait:            skip,
 		TimeoutSlot:       &s.Op.LockWait,
 		Timeout:           s.Op.LockTimeout,
+		DeadlockDelay:     s.Op.DeadlockDelay,
 		StatementDeadline: s.Op.StatementDeadline,
 		Source:            s.Op.SourceContext,
 	}

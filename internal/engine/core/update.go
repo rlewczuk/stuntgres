@@ -15,7 +15,7 @@ import (
 
 // SQL waits never retain replacement admission or state/manager mutexes.
 func (s *StatementScope) acquireUpdateRowMode(ref ids.ObjectRef, row storage.RowVersion, expected *storage.Relation, mode lock.Mode, wait dml.TupleWait) error {
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	if err := s.acquireTuple(ref, row, expected, mode, policy, wait, nil); err != nil {
 		return err
 	}

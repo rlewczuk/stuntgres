@@ -25,25 +25,43 @@ type deadlockQueue struct {
 	order    []int
 	emitted  []bool
 }
-type deadlockConstraint struct{ before, after int }
+type deadlockConstraint struct{ before, after, from, to int }
+
+type deadlockCycleKind uint8
+
+const (
+	deadlockNoCycle deadlockCycleKind = iota
+	deadlockSoftCycle
+	deadlockHardCycle
+	deadlockEndpointCycle
+)
+
+// Old endpoint cycles are independent of the checking request. Limit the
+// speculative work spent on them while the manager mutex is held.
+const deadlockOptionalWorkLimit = 4096
+
 type deadlockSearch struct {
-	participants []Participant
+	checking     *relationRequest
+	root         int
 	nodes        map[Participant]int
 	queues       []deadlockQueue
 	positions    []int
 	edges        [][]deadlockEdge
-	state        []uint8
+	incoming     [][]int // reverse adjacency, built lazily for hard endpoint cycles
+	reachesRoot  []bool
+	incomingSet  bool
+	visited      []bool
 	parent       []deadlockEdge
 	cycle        []deadlockEdge
-	hardCycle    []deadlockEdge
 	constraints  []deadlockConstraint
 	frames       [][]deadlockEdge
+	optionalWork int
 }
 
-func (m *Manager) detectDeadlock(newRequest *relationRequest, notify **relationRequest) {
+func (m *Manager) detectDeadlock(checking *relationRequest, notify **relationRequest) {
 	for {
 		m.normalizeDeadlockWaits(notify)
-		if newRequest.terminal || !m.detectDeadlockSnapshot(newRequest, notify) {
+		if checking.terminal || !m.detectDeadlockSnapshot(checking, notify) {
 			return
 		}
 	}
@@ -69,14 +87,15 @@ func (m *Manager) normalizeDeadlockWaits(notify **relationRequest) bool {
 
 // Return true only when normalization invalidated the decision and live graph
 // reconstruction is required. Hypothetical search never mutates real queues.
-func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **relationRequest) bool {
+func (m *Manager) detectDeadlockSnapshot(checking *relationRequest, notify **relationRequest) bool {
 	requestCount := 0
-	s := deadlockSearch{nodes: make(map[Participant]int)}
+	s := deadlockSearch{
+		checking: checking, nodes: make(map[Participant]int), optionalWork: deadlockOptionalWorkLimit,
+	}
 	node := func(ticket *Ticket) {
 		participant := ticket.participant()
 		if _, ok := s.nodes[participant]; !ok {
-			s.nodes[participant] = len(s.participants)
-			s.participants = append(s.participants, participant)
+			s.nodes[participant] = len(s.nodes)
 		}
 	}
 	for _, entry := range m.entries {
@@ -102,24 +121,30 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 		}
 		s.queues = append(s.queues, q)
 	}
-	n := len(s.participants)
+	n := len(s.nodes)
+	s.root = s.nodes[checking.ticket.participant()]
 	s.positions = make([]int, requestCount)
 	s.edges = make([][]deadlockEdge, n)
-	s.state = make([]uint8, n)
+	s.visited = make([]bool, n)
 	s.parent = make([]deadlockEdge, n)
 	for _, q := range s.queues {
 		for position, id := range q.ids {
 			s.positions[id] = position
 		}
 	}
-	if !s.findCycle() {
+	s.buildEdges()
+	kind := s.checkingCycle()
+	if kind == deadlockNoCycle {
 		return false
 	}
-	// Sorting and branch storage are needed only for a witnessed soft cycle.
-	// Adjacency grows with actual edges and is reused across proposals.
-	// Preserve a witness in the real arrival graph, not a failed hypothetical one.
-	witness := append([]deadlockEdge(nil), s.cycle...)
-	if s.resolve(0) {
+	// Enqueue can repair queues but cannot select a victim while the check
+	// is still armed. Keep a diagnostic witness only in the real queue order.
+	witness := s.cycle
+	canAbort := checking.deadlockAt.IsZero()
+	if canAbort && kind == deadlockSoftCycle {
+		witness = append([]deadlockEdge(nil), witness...)
+	}
+	if kind == deadlockSoftCycle && s.resolve(0, false) {
 		// Contexts/deadlines advance while metadata is held; callbacks are not
 		// required to win arbitration. Never install a proposal from stale waits.
 		if m.normalizeDeadlockWaits(notify) {
@@ -135,18 +160,8 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 		}
 		return false
 	}
-	// A hard cycle found in a proposal exists in every real queue ordering.
-	// Prefer it to an initial soft cycle when a disconnected hard cycle prevented
-	// an otherwise successful rearrangement.
-	if len(s.hardCycle) != 0 {
-		witness = s.hardCycle
-	}
-	victim := witness[0].request
-	for _, edge := range witness {
-		if edge.request == newRequest {
-			victim = newRequest
-			break
-		}
+	if !canAbort {
+		return false
 	}
 	diagnostic := &sqlstate.Error{
 		Severity:            "ERROR",
@@ -272,20 +287,20 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 	}
 	// A later queue observation can interrupt this victim after its sweep check.
 	// Arbitrate at the exact terminal boundary, just as settle does before grant.
-	if err := WaitError(victim.ctx, victim.policy, victim.deadline, time.Now()); err != nil {
-		terminalRequest(victim, err, notify)
-		m.settle(victim.entry, notify)
-		m.retire(victim.ref, victim.entry)
+	if err := checking.timeoutWaitError(time.Now()); err != nil {
+		terminalRequest(checking, err, notify)
+		m.settle(checking.entry, notify)
+		m.retire(checking.ref, checking.entry)
 		return true
 	}
 	// Finish alone discards writes and releases held locks. Only the selected
 	// exact pending contribution is removed here; survivors cannot see its effects.
-	terminalRequest(victim, diagnostic, notify)
-	if victim.statisticsCounts && victim.err == diagnostic {
-		atomic.AddInt64(&victim.ticket.deadlocks, 1)
+	terminalRequest(checking, diagnostic, notify)
+	if checking.statisticsCounts && checking.err == diagnostic {
+		atomic.AddInt64(&checking.ticket.deadlocks, 1)
 	}
-	m.settle(victim.entry, notify)
-	m.retire(victim.ref, victim.entry)
+	m.settle(checking.entry, notify)
+	m.retire(checking.ref, checking.entry)
 	return false
 }
 
@@ -335,30 +350,35 @@ func (s *deadlockSearch) propose() bool {
 	return true
 }
 
-func (s *deadlockSearch) findCycle() bool {
+func (s *deadlockSearch) buildEdges() {
+	s.incomingSet = false
 	for i := range s.edges {
 		s.edges[i] = s.edges[i][:0]
 	}
 	for _, q := range s.queues {
 		for index, r := range q.requests {
 			from := s.nodes[r.ticket.participant()]
+			participantHeld := false
 			for ticket, held := range q.entry.holders {
 				to, live := s.nodes[ticket.participant()]
-				if live && !sameLockSession(ticket, r.ticket) && Conflicts(r.mode, held.Mode) {
+				if sameLockSession(ticket, r.ticket) {
+					participantHeld = participantHeld || held.Mode != 0
+				} else if live && Conflicts(r.mode, held.Mode) {
 					s.edges[from] = append(s.edges[from], deadlockEdge{from: from, to: to, request: r, blocker: ticket, before: -1, after: -1})
 				}
 			}
+			if r.ref.completion != nil || r.ref.Row != 0 && r.mode == ForNoKeyUpdate ||
+				participantHeld && (r.ref.Kind == AdvisoryBigintResource || r.ref.Kind == AdvisoryPairResource) {
+				continue
+			}
 			for earlier, blocker := range q.requests {
-				if r.ref.completion != nil {
-					continue
-				}
-				if sameLockSession(blocker.ticket, r.ticket) || s.positions[q.ids[earlier]] >= s.positions[q.ids[index]] || !Conflicts(r.mode, blocker.mode) {
+				if !Conflicts(r.mode, blocker.mode) || s.positions[q.ids[earlier]] >= s.positions[q.ids[index]] || sameLockSession(blocker.ticket, r.ticket) {
 					continue
 				}
 				// A conflicting existing hold makes this dependency hard already.
 				hard := false
 				for holder, held := range q.entry.holders {
-					if sameLockSession(holder, blocker.ticket) && Conflicts(r.mode, held.Mode) {
+					if Conflicts(r.mode, held.Mode) && sameLockSession(holder, blocker.ticket) {
 						hard = true
 						break
 					}
@@ -373,37 +393,191 @@ func (s *deadlockSearch) findCycle() bool {
 			}
 		}
 	}
-	clear(s.state)
-	s.cycle = s.cycle[:0]
-	for node := range s.participants {
-		if s.state[node] == 0 && s.visit(node) {
+}
+
+func (s *deadlockSearch) checkingCycle() deadlockCycleKind {
+	if !s.findCycleFrom(s.root, s.checking, false) {
+		return deadlockNoCycle
+	}
+	// Holder edges do not change between proposals. Prove the exact
+	// request has no hard-only cycle before exploring soft alternatives.
+	if !s.hasSoftEdge() || s.findCycleFrom(s.root, s.checking, true) {
+		return deadlockHardCycle
+	}
+	return deadlockSoftCycle
+}
+
+func (s *deadlockSearch) hasSoftEdge() bool {
+	for _, edge := range s.cycle {
+		if edge.before >= 0 {
 			return true
 		}
 	}
 	return false
 }
-func (s *deadlockSearch) visit(node int) bool {
-	s.state[node] = 1
-	for _, edge := range s.edges[node] {
-		if s.state[edge.to] == 1 {
-			s.cycle = append(s.cycle, edge)
-			for current := node; current != edge.to; current = s.parent[current].from {
-				s.cycle = append(s.cycle, s.parent[current])
+
+func (s *deadlockSearch) proposedCycle() deadlockCycleKind {
+	s.buildEdges()
+	if s.findCycleFrom(s.root, s.checking, false) {
+		return deadlockSoftCycle
+	}
+	// Any cycle introduced by this permutation depends on a waiter that
+	// originally arrived later. Never accept a newly introduced cycle.
+	for _, edges := range s.edges {
+		for _, edge := range edges {
+			if edge.before >= 0 && edge.before < edge.after && s.findCycleThrough(edge) {
+				return deadlockSoftCycle
 			}
+		}
+	}
+	// Try to repair older soft cycles at reversal endpoints too, but an
+	// unrepairable sibling wait cannot veto a safe order for the checker.
+	for _, c := range s.constraints {
+		if s.findSoftCycleFrom(c.from) || s.findSoftCycleFrom(c.to) {
+			return deadlockEndpointCycle
+		}
+	}
+	return deadlockNoCycle
+}
+
+func (s *deadlockSearch) takeOptionalWork(cost int) bool {
+	if cost > s.optionalWork {
+		s.optionalWork = 0
+		return false
+	}
+	s.optionalWork -= cost
+	return true
+}
+
+func (s *deadlockSearch) findSoftCycleFrom(root int) bool {
+	if !s.takeOptionalWork(max(1, len(s.edges))) || !s.findCycleFrom(root, nil, false) {
+		return false
+	}
+	if s.hasSoftEdge() {
+		return true
+	}
+	// A hard cycle is not a veto, but it may share an endpoint with another
+	// soft cycle. Prune with reachability, then require a simple path that
+	// returns to this endpoint without repeating any other participant.
+	if !s.incomingSet {
+		if s.incoming == nil {
+			s.incoming = make([][]int, len(s.edges))
+			s.reachesRoot = make([]bool, len(s.edges))
+		}
+		for i := range s.incoming {
+			s.incoming[i] = s.incoming[i][:0]
+		}
+		for from, edges := range s.edges {
+			for _, edge := range edges {
+				s.incoming[edge.to] = append(s.incoming[edge.to], from)
+			}
+		}
+		s.incomingSet = true
+	}
+	clear(s.visited)
+	clear(s.reachesRoot)
+	s.markOutgoing(root)
+	s.markIncoming(root)
+	for from, edges := range s.edges {
+		if !s.visited[from] {
+			continue
+		}
+		for _, edge := range edges {
+			if edge.before >= 0 && s.reachesRoot[edge.to] {
+				clear(s.visited)
+				return s.visitSoft(root, root, false)
+			}
+		}
+	}
+	return false
+}
+
+func (s *deadlockSearch) markOutgoing(node int) {
+	s.visited[node] = true
+	for _, edge := range s.edges[node] {
+		if !s.visited[edge.to] {
+			s.markOutgoing(edge.to)
+		}
+	}
+}
+
+func (s *deadlockSearch) markIncoming(node int) {
+	s.reachesRoot[node] = true
+	for _, from := range s.incoming[node] {
+		if !s.reachesRoot[from] {
+			s.markIncoming(from)
+		}
+	}
+}
+
+func (s *deadlockSearch) findCycleThrough(edge deadlockEdge) bool {
+	clear(s.visited)
+	s.visited[edge.from] = true
+	s.parent[edge.to] = edge
+	return s.visit(edge.to, edge.from, nil, false)
+}
+
+func (s *deadlockSearch) findCycleFrom(root int, checking *relationRequest, hardOnly bool) bool {
+	clear(s.visited)
+	return s.visit(root, root, checking, hardOnly)
+}
+
+func (s *deadlockSearch) visit(node, root int, checking *relationRequest, hardOnly bool) bool {
+	s.visited[node] = true
+	for _, edge := range s.edges[node] {
+		if hardOnly && edge.before >= 0 || node == root && checking != nil && edge.request != checking {
+			continue
+		}
+		if edge.to == root {
+			s.recordCycle(edge, root)
 			return true
 		}
-		if s.state[edge.to] == 0 {
+		if !s.visited[edge.to] {
 			s.parent[edge.to] = edge
-			if s.visit(edge.to) {
+			if s.visit(edge.to, root, checking, hardOnly) {
 				return true
 			}
 		}
 	}
-	s.state[node] = 2
 	return false
 }
 
-func (s *deadlockSearch) resolve(depth int) bool {
+func (s *deadlockSearch) visitSoft(node, root int, usedSoft bool) bool {
+	s.visited[node] = true
+	for _, edge := range s.edges[node] {
+		if !s.takeOptionalWork(1) {
+			break
+		}
+		if !s.reachesRoot[edge.to] {
+			continue
+		}
+		soft := usedSoft || edge.before >= 0
+		if edge.to == root {
+			if soft {
+				s.recordCycle(edge, root)
+				return true
+			}
+		} else if !s.visited[edge.to] {
+			s.parent[edge.to] = edge
+			if s.visitSoft(edge.to, root, soft) {
+				return true
+			}
+		}
+	}
+	// A different path to this node may include a soft edge or leave a
+	// previously occupied participant available for the return path.
+	s.visited[node] = false
+	return false
+}
+
+func (s *deadlockSearch) recordCycle(edge deadlockEdge, root int) {
+	s.cycle = append(s.cycle[:0], edge)
+	for node := edge.from; node != root; node = s.parent[node].from {
+		s.cycle = append(s.cycle, s.parent[node])
+	}
+}
+
+func (s *deadlockSearch) resolve(depth int, optional bool) bool {
 	// A frame retains only this cycle's soft alternatives while children reuse
 	// DFS/sort scratch. Frame backing arrays are reused across sibling proposals.
 	if depth == len(s.frames) {
@@ -416,13 +590,10 @@ func (s *deadlockSearch) resolve(depth int) bool {
 		}
 	}
 	s.frames[depth] = candidates
-	if len(candidates) == 0 {
-		if len(s.hardCycle) == 0 {
-			s.hardCycle = append([]deadlockEdge(nil), s.cycle...)
-		}
-		return false
-	}
 	for _, edge := range candidates {
+		if optional && !s.takeOptionalWork(max(1, len(s.positions))) {
+			return false
+		}
 		duplicate := false
 		for _, c := range s.constraints {
 			if c.before == edge.before && c.after == edge.after {
@@ -433,9 +604,18 @@ func (s *deadlockSearch) resolve(depth int) bool {
 		if duplicate {
 			continue
 		}
-		s.constraints = append(s.constraints, deadlockConstraint{edge.before, edge.after})
-		if s.propose() && (!s.findCycle() || s.resolve(depth+1)) {
-			return true
+		s.constraints = append(s.constraints, deadlockConstraint{edge.before, edge.after, edge.from, edge.to})
+		if s.propose() {
+			kind := s.proposedCycle()
+			if kind == deadlockNoCycle || s.resolve(depth+1, optional || kind == deadlockEndpointCycle) {
+				return true
+			}
+			if kind == deadlockEndpointCycle {
+				// The attempted extra repair failed. Rebuild the known
+				// safe order from the constraints this frame still owns.
+				s.propose()
+				return true
+			}
 		}
 		s.constraints = s.constraints[:len(s.constraints)-1]
 	}

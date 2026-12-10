@@ -78,6 +78,10 @@ func TestRelationDeadlockDiagnosticsPreparation(t *testing.T) {
 				enginetest.SessionSQL(t, b, "LOCK TABLE u IN ACCESS EXCLUSIVE MODE")
 				enginetest.SessionSQL(t, b, "INSERT INTO u VALUES(202)")
 				enginetest.SessionSQL(t, b, "SET LOCAL application_name='victim'")
+				// Check the command whose analysis/Prepare diagnostic is under
+				// test, rather than relying on which wait closed the cycle.
+				enginetest.SessionSQL(t, a, "SET LOCAL deadlock_timeout='30s'")
+				enginetest.SessionSQL(t, b, "SET LOCAL deadlock_timeout='10ms'")
 				first := deadlockCommand(t, e, a, "LOCK TABLE u IN ACCESS EXCLUSIVE MODE", false)
 				enginetest.LockPending(t, e, 1)
 				second := deadlockCommand(t, e, b, tc.query, prepare)

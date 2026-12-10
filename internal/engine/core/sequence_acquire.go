@@ -27,7 +27,7 @@ func (v AuthorizationView) checkSequenceAny(ref ids.ObjectRef, mask authorizatio
 
 func (s *StatementScope) AcquireSequence(ref ids.ObjectRef, mode lock.Mode, reserveReplacement bool) error {
 	e := s.Engine()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 	if request != nil {
 		if s.ReplacementRead {

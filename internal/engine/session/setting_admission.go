@@ -26,6 +26,7 @@ func (s *Session) AcquireCommand(ctx context.Context) (*Operation, parser.Option
 	op.NonstandardStrings = !standard
 	timeout := s.Settings.TypedValue("statement_timeout").Number
 	op.LockTimeout = time.Duration(s.Settings.TypedValue("lock_timeout").Number) * time.Millisecond
+	op.DeadlockDelay = time.Duration(s.Settings.TypedValue("deadlock_timeout").Number) * time.Millisecond
 	op.ParallelWorkers = int(s.Settings.TypedValue("max_parallel_workers_per_gather").Number)
 	op.PlannerCosts = settings.PlannerCosts{
 		Tuple:                  s.Settings.TypedValue("cpu_tuple_cost").Number,
@@ -128,6 +129,7 @@ func (op *Operation) RefreshStatementBudget() error {
 	timeout := store.TypedValue("statement_timeout").Number
 	transactionTimeout := store.TypedValue("transaction_timeout").Number
 	lockTimeout := store.TypedValue("lock_timeout").Number
+	deadlockDelay := store.TypedValue("deadlock_timeout").Number
 	threshold, _ := messageLevel(store.Value(settings.ClientMinMessages.Name))
 	store.Mu.Unlock()
 	op.Session.Mu.Lock()
@@ -139,6 +141,7 @@ func (op *Operation) RefreshStatementBudget() error {
 	op.Ctx = op.CommandContext
 	op.StatementDeadline = time.Time{}
 	op.LockTimeout = time.Duration(lockTimeout) * time.Millisecond
+	op.DeadlockDelay = time.Duration(deadlockDelay) * time.Millisecond
 	op.NoticeThreshold = threshold
 	op.SQLFinished = false
 	if timeout > 0 && (transactionTimeout == 0 || timeout < transactionTimeout) {

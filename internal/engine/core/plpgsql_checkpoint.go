@@ -244,6 +244,10 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 		)
 		e.Mu.Unlock()
 		restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
+		if mark.Invocation == nil {
+			// A restricted mark refreshes the operation while restoring its own image.
+			refreshPLInvocationSettings(s.Op)
+		}
 		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.Catalog, c.pending.Catalog, t.Catalog)
 		s.Stage.Rows, s.Stage.Deletes, s.Stage.Replacing = c.rows, c.deletes, c.replacing
 		s.Stage.DiscardedHeaps = c.discardedHeaps

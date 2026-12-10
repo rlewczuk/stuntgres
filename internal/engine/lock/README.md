@@ -32,13 +32,29 @@ or completion while retaining the cohort.
 Ticket atomics expose assigned XID/completion state without manager locking;
 their engine-side updates still follow the owning publish protocol.
 
-## Cancellation and teardown
+## Queues and waits
 
-Requests become terminal exactly once under `mu`: grant, deadline/cancel, ticket
-end or replacement fence. A terminal cannot consume a later request generation's
-grant. Teardown releases actual owned contributions and wakes waiters through the
-same queues. Cancellation and fatal diagnostics retain their designated owner;
-SQLSTATE text is not evidence of a manager event.
+Conflicting acquisitions wait in arrival order, except for same-owner reentry
+and compatible queue repairs. Already eligible, NOWAIT and try-lock requests
+do not arm a wait timer. A queued request uses one timer for its lock deadline
+and its one-shot deadlock check; the statement deadline and caller cancellation
+continue to come from the operation's context.
+
+Requests become terminal exactly once under `mu`: grant, deadline/cancel,
+deadlock victim, ticket end or replacement fence. Retirement stops the timer and
+cancellation registration; neither can affect a later request. Teardown
+releases actual owned contributions and wakes waiters through the same queues.
+Cancellation and fatal diagnostics retain their designated owner; SQLSTATE text
+is not evidence of a manager event.
+
+## Deadlock detection
+
+An enqueue can repair a soft dependency cycle without aborting a waiter.
+For timed SQL waits, the manager can abort a request only after its captured
+`deadlock_timeout` has elapsed and the live wait graph still contains an
+unavoidable cycle through that request. Eligible grants, cancellation and
+expired deadlines are settled before selecting a victim. The check is not a
+timeout on acyclic waits. A zero-delay manager policy checks immediately.
 
 ## Diagnostics
 

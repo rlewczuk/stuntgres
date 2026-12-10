@@ -144,8 +144,6 @@ func TestTruncateRestartLocks(t *testing.T) {
 		oldStore, oldGenerator := e.Storage.Relations[p.Address], e.Storage.Sequences[ps.Address]
 		// Pause at OWNED BY's actual first grant, before its table-AS
 		// dependency. TRUNCATE retains table-AX then requests sequence-AX.
-		// The existing shared detector can resolve the closing hard cycle
-		// immediately; two simultaneously pending requests are not promised.
 		if err := e.Locks.Acquire(context.Background(), holderTicket, lock.Resource{ObjectRef: ps}, lock.ShareRowExclusive); err != nil {
 			t.Fatal(err)
 		}

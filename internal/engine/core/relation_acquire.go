@@ -24,6 +24,16 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+func ordinaryLockPolicy(op *session.Operation) lock.Policy {
+	return lock.Policy{
+		TimeoutSlot:       &op.LockWait,
+		Timeout:           op.LockTimeout,
+		DeadlockDelay:     op.DeadlockDelay,
+		StatementDeadline: op.StatementDeadline,
+		Source:            op.SourceContext,
+	}
+}
+
 // Resolve original authority before waiting; never resolve a replacement by name.
 func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (err error) {
 	if _, ordinaryView := stmt.(*parser.CreateView); ordinaryView {
@@ -255,7 +265,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 			return sqlstate.New("0A000", fmt.Sprintf(`relation "%s" cannot be the target of a modifying statement`, name.Parts[0].Text))
 		}
 	}
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	e := s.Engine()
 	e.Mu.Lock()
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {

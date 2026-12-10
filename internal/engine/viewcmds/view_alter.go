@@ -123,6 +123,7 @@ func ExecuteDropView(scope *core.StatementScope, s *parser.DropView, count int) 
 	policy := lock.Policy{
 		TimeoutSlot:       &scope.Op.LockWait,
 		Timeout:           scope.Op.LockTimeout,
+		DeadlockDelay:     scope.Op.DeadlockDelay,
 		StatementDeadline: scope.Op.StatementDeadline,
 		Source:            scope.Op.SourceContext,
 	}

@@ -137,6 +137,7 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 		return err
 	}
 	e.endStatementVisibility(s.TxRef, false)
+	refreshPLInvocationSettings(s.Op)
 	s.resetPLSegment()
 	t.Mu.Lock()
 	s.attachTransactionLocked()
@@ -146,6 +147,17 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 		p.Retired = false
 	}
 	return drainCursorCleanup(t, s.executionContext(), s)
+}
+
+// A procedural boundary can restore settings while keeping the same admitted
+// operation. Refresh its policy for subsequent work, not its statement budget.
+func refreshPLInvocationSettings(op *session.Operation) {
+	store := op.EffectiveSettings()
+	store.Mu.Lock()
+	op.Session.Mu.Lock()
+	op.RefreshInvocationSettingsLocked(store)
+	op.Session.Mu.Unlock()
+	store.Mu.Unlock()
 }
 
 func (s *StatementScope) resetPLSegment() {

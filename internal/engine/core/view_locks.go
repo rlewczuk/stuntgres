@@ -117,7 +117,7 @@ func (s *StatementScope) AcquireBoundViewRelationModes(refs []ids.ObjectRef, mod
 func (s *StatementScope) acquireBoundViewRelationModes(refs []ids.ObjectRef, modes map[ids.ObjectRef]lock.Mode) error {
 	e := s.Engine()
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Address.ObjectID < refs[j].Address.ObjectID })
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	for _, ref := range refs {
 		e.Mu.Lock()
 		d, _ := e.PrivateCatalogLocked(s.PendingCatalog()).Relation(ref.Address)

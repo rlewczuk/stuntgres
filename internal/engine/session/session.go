@@ -134,6 +134,7 @@ type Session struct {
 // CommandSettings is the snapshot of settings taken when a command is admitted. It is immutable for the command.
 type CommandSettings struct {
 	LockTimeout              time.Duration
+	DeadlockDelay            time.Duration
 	ParallelWorkers          int                   // Immutable prior-setting snapshot at command admission.
 	PlannerCosts             settings.PlannerCosts // Immutable command admission; retained sources copy it.
 	StatisticsTarget         int

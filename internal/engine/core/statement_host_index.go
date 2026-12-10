@@ -70,7 +70,7 @@ func (h *statementHost) ClaimUniqueKey(ref ids.ObjectRef, bound *index.UniqueBou
 		return err
 	}
 	defer unpin()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, resource, lock.UniqueClaim, policy)
 	if request != nil {
 		if s.ReplacementRead {
@@ -95,13 +95,8 @@ func (h *statementHost) ClaimUniqueKey(ref ids.ObjectRef, bound *index.UniqueBou
 func (h *statementHost) WaitTransaction(owner *lock.Ticket, purpose lock.CompletionPurpose) error {
 	s := h.scope()
 	e := s.Engine()
-	policy := lock.Policy{
-		TimeoutSlot:       &s.Op.LockWait,
-		Timeout:           s.Op.LockTimeout,
-		StatementDeadline: s.Op.StatementDeadline,
-		Source:            s.Op.SourceContext,
-		CompletionPurpose: purpose,
-	}
+	policy := ordinaryLockPolicy(s.Op)
+	policy.CompletionPurpose = purpose
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.CompletionOf(owner), lock.TransactionCompletion, policy)
 	if request != nil {
 		if s.ReplacementRead {

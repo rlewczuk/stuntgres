@@ -40,21 +40,10 @@ func TestReferenceRelationDeadlockDiagnosticsPreparation(t *testing.T) {
 						if strings.Contains(tc.create, "猫") {
 							name = "\"猫\""
 						}
-						ap, bp := 0, 0
-						var target, other, database int64
-						if backend.PG {
-							ap = fixture.LockPID(t, ctx, a)
-							bp = fixture.LockPID(t, ctx, b)
-							target = fixture.LockOID(t, ctx, "public."+name)
-							other = fixture.LockOID(t, ctx, "public.u")
-							if err := fixture.Admin.QueryRowContext(ctx, "SELECT oid FROM pg_database WHERE datname=current_database()").Scan(&database); err != nil {
-								t.Fatal(err)
-							}
-							// Oracle-only detector orchestration forces analysis closing waiter B to
-							// discover the cycle, rather than weakening Position for a utility victim.
-							fixture.LockExec(t, ctx, a, "SET deadlock_timeout='30s'", 0)
-							fixture.LockExec(t, ctx, b, "SET deadlock_timeout='100ms'", 0)
-						}
+						// The analysis command must reach its deferred check before the
+						// utility waiter, so it supplies the diagnostic position.
+						fixture.LockExec(t, ctx, a, "SET deadlock_timeout='"+relationDeadlockLong+"'", 0)
+						fixture.LockExec(t, ctx, b, "SET deadlock_timeout='25ms'", 0)
 						var cached *sql.Stmt
 						if phase == "cached" {
 							var err error
@@ -70,13 +59,10 @@ func TestReferenceRelationDeadlockDiagnosticsPreparation(t *testing.T) {
 						fixture.LockExec(t, ctx, a, "LOCK TABLE "+name+" IN ACCESS EXCLUSIVE MODE", 0)
 						fixture.LockExec(t, ctx, b, "LOCK TABLE u IN ACCESS EXCLUSIVE MODE", 0)
 						fixture.LockExec(t, ctx, b, "INSERT INTO u VALUES(202)", 1)
-						first := fixture.LockOperation(t, ctx, func(ctx context.Context) fixture.RelationOutcome {
-							r, err := a.ExecContext(ctx, "LOCK TABLE u IN ACCESS EXCLUSIVE MODE")
-							return fixture.RelationOutcome{Result: r, Err: err}
-						})
-						if backend.PG {
-							fixture.LockWaitBehind(t, ctx, ap, bp, other, "AccessExclusiveLock")
-						}
+						ag := readRelationDeadlockGrant(t, ctx, a, "public."+name)
+						bg := readRelationDeadlockGrant(t, ctx, b, "public.u")
+						first, firstDone := relationDeadlockLock(t, ctx, a, "u")
+						waitRelationDeadlockEdge(t, ctx, backend.DB, ag.pid, bg, "AccessExclusiveLock", firstDone)
 						second := fixture.LockOperation(t, ctx, func(ctx context.Context) fixture.RelationOutcome {
 							switch phase {
 							case "prepare":
@@ -89,7 +75,7 @@ func TestReferenceRelationDeadlockDiagnosticsPreparation(t *testing.T) {
 								r, err := b.ExecContext(ctx, tc.q)
 								return fixture.RelationOutcome{Result: r, Err: err}
 							}
-						})
+						}, relationDeadlockGuard)
 						outcomes := []fixture.RelationOutcome{first(), second()}
 						victim := -1
 						for i, o := range outcomes {
@@ -108,33 +94,22 @@ func TestReferenceRelationDeadlockDiagnosticsPreparation(t *testing.T) {
 						if victim < 0 {
 							t.Fatal("no victim")
 						}
-						if backend.PG && victim != 1 {
-							t.Fatal("oracle detector orchestration did not produce analysis victim")
+						if victim != 1 {
+							t.Fatal("deferred analysis check did not produce the analysis victim")
 						}
 						position := ""
-						if victim == 1 && phase != "cached" {
+						if phase != "cached" {
 							position = tc.position
 						}
-						if !backend.PG {
-							fixture.DeadlockPublicError(t, outcomes[victim].Err, position)
-						} else {
-							d := fixture.ExtractDiagnostic(t, outcomes[victim].Err)
-							if d.Code != "40P01" || d.Message != "deadlock detected" || d.Position != position {
-								t.Fatalf("analysis diagnostic %#v want position %s", d, position)
+						mode := "RowExclusiveLock"
+						if strings.Contains(tc.q, "SELECT") {
+							mode = "AccessShareLock"
+							if strings.Contains(tc.q, " FOR ") {
+								mode = "RowShareLock"
 							}
-							mode := "RowExclusiveLock"
-							if strings.Contains(tc.q, "SELECT") {
-								mode = "AccessShareLock"
-								if strings.Contains(tc.q, " FOR ") {
-									mode = "RowShareLock"
-								}
-							}
-							referenceDeadlockAnalysisPhysical(t, d, []int{ap, bp}, target, other, database, mode)
-							fixture.State(t, outcomes[victim].Err, "40P01")
 						}
-						if victim == 1 {
-							fixture.LockAffected(t, outcomes[0].Result, 0)
-						}
+						relationDeadlockDiagnostic(t, backend.PG, outcomes[victim].Err, position, ag, bg, mode)
+						fixture.LockAffected(t, outcomes[0].Result, 0)
 						conns := []*sql.Conn{a, b}
 						deadlockPublicAborted(t, ctx, conns[victim], "SELECT v FROM u")
 						fixture.LockExec(t, ctx, conns[victim], "ROLLBACK", 0)

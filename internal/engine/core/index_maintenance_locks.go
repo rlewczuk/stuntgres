@@ -59,7 +59,7 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 		s.ReplacementRead = false
 	}
 	g.SortLockOrder()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	acquire := func(ref ids.ObjectRef, mode lock.Mode) error {
 		request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 		if request != nil {

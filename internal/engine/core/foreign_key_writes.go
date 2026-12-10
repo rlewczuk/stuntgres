@@ -62,7 +62,7 @@ func (s *StatementScope) ForeignKeyGrant(ref ids.ObjectRef, row storage.RowVersi
 			row,
 			stored,
 			mode,
-			lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext},
+			ordinaryLockPolicy(s.Op),
 			dml.TupleWait{},
 			nil,
 		); err != nil {
@@ -72,7 +72,7 @@ func (s *StatementScope) ForeignKeyGrant(ref ids.ObjectRef, row storage.RowVersi
 		defer e.Mu.Unlock()
 		return s.ValidateLockedRelation()
 	}
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := ordinaryLockPolicy(s.Op)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 	if request != nil {
 		if s.ReplacementRead {

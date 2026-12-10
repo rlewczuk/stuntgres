@@ -84,7 +84,7 @@ func (r *publishRun) prepareEnumTempTransport() error {
 		if r.enumTempLocks == nil {
 			r.enumTempLocks = make(map[ids.ObjectAddress]*lock.RelationContribution, len(prepared.missing))
 		}
-		policy := lock.Policy{TimeoutSlot: &op.LockWait, Timeout: op.LockTimeout, StatementDeadline: op.StatementDeadline, Source: op.SourceContext}
+		policy := ordinaryLockPolicy(op)
 		contributions := make([]lock.RelationContribution, len(prepared.missing))
 		for i, address := range prepared.missing {
 			ref := r.ref.Domain().Ref(r.ref.Epoch(), address)

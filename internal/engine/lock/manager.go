@@ -14,6 +14,7 @@ import (
 type Policy struct {
 	NoWait            bool
 	Timeout           time.Duration
+	DeadlockDelay     time.Duration // wait before a request can become a deadlock victim
 	StatementDeadline time.Time
 	Source            context.Context
 	Provenance        ids.TxRef         // current statement owner for a persistent session request
@@ -179,6 +180,7 @@ type relationRequest struct {
 	timer            *time.Timer
 	policy           Policy
 	deadline         time.Time
+	deadlockAt       time.Time // manager-owned; cleared when the one-shot check runs
 	enqueuedAt       time.Time
 	ref              Resource
 	entry            *relationEntry
@@ -900,6 +902,7 @@ func (m *Manager) startAcquire(
 		provenance = policy.Provenance
 		m.owners[provenance].resources[ref] = struct{}{}
 	}
+	waitStart := time.Now()
 	r := &relationRequest{
 		ticket:       t,
 		provenance:   provenance,
@@ -910,10 +913,14 @@ func (m *Manager) startAcquire(
 		policy:       policy,
 		ref:          ref,
 		entry:        e,
+		enqueuedAt:   waitStart.UTC().Truncate(time.Microsecond),
 	}
 	r.statisticsCounts = atomic.LoadUint32(&t.statisticsCounts) != 0
 	if policy.Timeout > 0 {
-		r.deadline = time.Now().Add(policy.Timeout)
+		r.deadline = waitStart.Add(policy.Timeout)
+	}
+	if policy.DeadlockDelay > 0 {
+		r.deadlockAt = waitStart.Add(policy.DeadlockDelay)
 	}
 	if r.tracksTimeout() {
 		policy.TimeoutSlot.request.Store(r)
@@ -921,32 +928,52 @@ func (m *Manager) startAcquire(
 	interrupt := func() {
 		var notify *relationRequest
 		m.mu.Lock()
-		if !r.terminal {
-			if err := r.timeoutWaitError(time.Now()); err != nil {
-				terminalRequest(r, err, &notify)
-			}
-			m.settle(e, &notify)
-			m.retire(ref, e)
-		}
+		m.wakeWait(r, time.Now(), &notify)
 		m.mu.Unlock()
 		notifyRequests(notify)
 	}
 	r.stop = context.AfterFunc(ctx, interrupt)
-	if !r.deadline.IsZero() {
-		r.timer = time.AfterFunc(time.Until(r.deadline), interrupt)
-	}
 	var notify *relationRequest
-	r.enqueuedAt = time.Now().UTC().Truncate(time.Microsecond)
 	e.pending = append(e.pending, r)
 	m.settle(e, &notify)
 	if !r.terminal {
 		m.detectDeadlock(r, &notify)
+	}
+	if !r.terminal {
+		next := r.deadlockAt
+		if !r.deadline.IsZero() && (next.IsZero() || r.deadline.Before(next)) {
+			next = r.deadline
+		}
+		if !next.IsZero() {
+			r.timer = time.AfterFunc(time.Until(next), interrupt)
+		}
 	}
 	m.retire(ref, e)
 	m.mu.Unlock()
 	notifyRequests(notify)
 	return r, nil
 }
+
+// wakeWait runs with mu held for either the context wakeup or the request's
+// timer. Once the deadlock check runs, the same timer can serve the lock deadline.
+func (m *Manager) wakeWait(r *relationRequest, now time.Time, notify **relationRequest) {
+	if r.terminal {
+		return
+	}
+	if err := r.timeoutWaitError(now); err != nil {
+		terminalRequest(r, err, notify)
+	} else if !r.deadlockAt.IsZero() && !now.Before(r.deadlockAt) {
+		r.deadlockAt = time.Time{}
+		m.detectDeadlock(r, notify)
+		if !r.terminal && !r.deadline.IsZero() {
+			r.timer.Reset(time.Until(r.deadline))
+		}
+		return
+	}
+	m.settle(r.entry, notify)
+	m.retire(r.ref, r.entry)
+}
+
 func (m *Manager) retire(ref Resource, e *relationEntry) {
 	if len(e.holders) == 0 && len(e.pending) == 0 && e.pins == 0 {
 		delete(m.entries, ref)
