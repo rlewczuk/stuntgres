@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest import mock
 
 from stuntgres.pq import ConnStatus, DiagnosticField, ExecStatus, PGconn, PGresult
 from stuntgres.pq import _rows
@@ -270,6 +271,27 @@ class ResultTest(support.DatabaseTestCase):
         self.addCleanup(borrowed.clear)
         borrowed.clear()
         self.assertEqual(owned.get_value(0, 0), b"1")
+
+    def test_detach_invalidates_without_freeing(self) -> None:
+        """Detaching clears pgresult_ptr without invoking PQclear."""
+        lib = self.conn._lib
+        raw = lib.PQexec(self.conn.pgconn_ptr, b"select 1")
+        owned = PGresult(lib, raw)
+        self.addCleanup(owned.clear)
+        borrowed = PGresult(lib, raw, owned=False)
+        borrowed.detach()
+        borrowed.detach()
+        borrowed.clear()
+        self.assertIsNone(borrowed.pgresult_ptr)
+        self.assertEqual(owned.get_value(0, 0), b"1")
+
+        fake_lib = mock.Mock()
+        detached_owned = PGresult(fake_lib, 789, owned=True)
+        detached_owned.detach()
+        detached_owned.detach()
+        detached_owned.clear()
+        self.assertIsNone(detached_owned.pgresult_ptr)
+        fake_lib.PQclear.assert_not_called()
 
     def test_read_rows_calls(self) -> None:
         """The real bulk reader makes exactly two native calls per cell."""

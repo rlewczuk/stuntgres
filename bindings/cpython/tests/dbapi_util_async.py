@@ -12,7 +12,7 @@ async def arun(conn: AsyncConnection, sql: str) -> list[tuple[bytes | None, ...]
     """Run one statement the way a cursor does: implicit BEGIN, then send it."""
     async with conn.lock:
         await conn.wait(conn._start_query())
-        command = sql.encode(conn.pgconn._encoding)
+        command = sql.encode(conn.pgconn.encoding)
         result = await conn.wait(conn._exec_command(command))
     return result.get_rows(0, result.ntuples)
 

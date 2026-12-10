@@ -135,7 +135,7 @@ class AsyncCopyTest(AsyncConnTestCase):
             copy.set_types([23, 25])
             copy_tx = copy._tx
             self.assertIsNotNone(copy_tx)
-            copy_settings = copy_tx._result_settings
+            copy_settings = copy_tx.result_settings
             self.assertEqual([r async for r in copy.rows()], [(2, "two"), (3, None)])
             self.assertIsNone(await copy.read_row())
         self.assertEqual(await astatus(self.conn), "INTRANS")
@@ -143,12 +143,12 @@ class AsyncCopyTest(AsyncConnTestCase):
         await cur.execute("set client_encoding to latin1")
         self.assertIsNone(cur.description)
         self.assertIsNotNone(cur._tx)
-        self.assertIsNone(cur._tx._result_settings)
+        self.assertIsNone(cur._tx.result_settings)
         await cur.execute("select 'caf\u00e9'::text")
         later_tx = cur._tx
         self.assertIsNotNone(later_tx)
         self.assertIsNot(later_tx, copy_tx)
-        later_settings = later_tx._result_settings
+        later_settings = later_tx.result_settings
         self.assertIsNotNone(later_settings)
         self.assertIsNot(later_settings, copy_settings)
         self.assertEqual(later_settings.encoding, "iso8859-1")
@@ -159,9 +159,9 @@ class AsyncCopyTest(AsyncConnTestCase):
         )
         self.assertIsNotNone(copy_settings)
         self.assertEqual(copy_settings.encoding, "utf-8")
-        self.assertIs(copy_tx._result_settings, copy_settings)
+        self.assertIs(copy_tx.result_settings, copy_settings)
         self.assertIs(cur._tx, later_tx)
-        self.assertIs(later_tx._result_settings, later_settings)
+        self.assertIs(later_tx.result_settings, later_settings)
         self.assertEqual(await cur.fetchone(), ("caf\u00e9",))
         self.assertIsNone(await copy.read_row())
         self.assertEqual([r async for r in copy.rows()], [])

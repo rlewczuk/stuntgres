@@ -48,6 +48,10 @@ class PGresult:
         if ptr is not None and self._owned:
             self._lib.PQclear(ptr)
 
+    def detach(self) -> None:
+        """Invalidate this wrapper without releasing native storage."""
+        self._ptr = None
+
     @property
     def status(self) -> int:
         """Return execution status, including the native NULL-result default."""

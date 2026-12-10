@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, runtime_checkable
 
 from . import errors as e
+from .pq import ConnStatus
 
 if TYPE_CHECKING:
     from .pq import PGconn
@@ -20,6 +21,16 @@ class _ResultSettings(NamedTuple):
     date_style: bytes | None
     interval_style: bytes | None
     time_zone: bytes | None
+
+
+@runtime_checkable
+class _SettingsContext(Protocol):
+    """Internal protocol for contexts that retain captured result settings."""
+
+    @property
+    def result_settings(self) -> _ResultSettings | None:
+        """Return captured result settings, or None when none are active."""
+        ...
 
 
 class AdaptContext(Protocol):
@@ -154,7 +165,7 @@ def context_pgconn(context: AdaptContext | None) -> PGconn | None:
     if connection is None:
         return None
     pgconn: PGconn | None = connection.pgconn
-    if pgconn is None or pgconn.status != 0:
+    if pgconn is None or pgconn.status != ConnStatus.OK:
         return None
     return pgconn
 
@@ -162,7 +173,7 @@ def context_pgconn(context: AdaptContext | None) -> PGconn | None:
 def context_encoding(context: AdaptContext | None) -> str:
     """Return the Python codec of the connection's client encoding."""
     pgconn = context_pgconn(context)
-    return pgconn._encoding if pgconn is not None else "utf-8"
+    return pgconn.encoding if pgconn is not None else "utf-8"
 
 
 def context_parameter(context: AdaptContext | None, name: bytes) -> bytes | None:
@@ -171,9 +182,16 @@ def context_parameter(context: AdaptContext | None, name: bytes) -> bytes | None
     return pgconn.parameter_status(name) if pgconn is not None else None
 
 
+def _result_settings(context: AdaptContext | None) -> _ResultSettings | None:
+    """Return captured result settings when `context` exposes them."""
+    if isinstance(context, _SettingsContext):
+        return context.result_settings
+    return None
+
+
 def _loader_encoding(context: AdaptContext | None) -> str:
     """Use retained result settings; standalone contexts keep live defaults."""
-    settings = getattr(context, "_result_settings", None)
+    settings = _result_settings(context)
     if settings is not None:
         return settings.encoding
     return context_encoding(context)
@@ -181,7 +199,7 @@ def _loader_encoding(context: AdaptContext | None) -> str:
 
 def _loader_parameter(context: AdaptContext | None, name: bytes) -> bytes | None:
     """Read captured loader settings, including None, without touching PGconn."""
-    settings = getattr(context, "_result_settings", None)
+    settings = _result_settings(context)
     if settings is None:
         # Standalone adaptation retains the public helper's live behavior.
         return context_parameter(context, name)

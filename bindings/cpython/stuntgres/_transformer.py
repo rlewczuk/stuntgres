@@ -47,6 +47,11 @@ class Transformer:
         """The result whose rows `load_rows` converts."""
         return self._pgresult
 
+    @property
+    def result_settings(self) -> _ResultSettings | None:
+        """Captured row-decoding settings for the active result, or None."""
+        return self._result_settings
+
     def get_dumper(self, cls: type, format: int = TEXT) -> Dumper:
         """Return the dumper instance for a class; one instance per class."""
         key = (cls, format)

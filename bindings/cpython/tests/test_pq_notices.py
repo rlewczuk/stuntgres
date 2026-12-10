@@ -6,7 +6,6 @@ import tempfile
 import threading
 import unittest
 import weakref
-from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -235,8 +234,16 @@ class NoticesTest(support.DatabaseTestCase):
 class _Connection:
     def __init__(self) -> None:
         self._lib = mock.Mock()
-        self._ptr = 123
+        self.pgconn_ptr = 123
         self.notice_handler: Any = None
+
+
+class _BorrowedResult:
+    def __init__(self, ptr: int) -> None:
+        self.pgresult_ptr: int | None = ptr
+
+    def detach(self) -> None:
+        self.pgresult_ptr = None
 
 
 class NoticesUnitTest(unittest.TestCase):
@@ -257,7 +264,7 @@ class NoticesUnitTest(unittest.TestCase):
         self.assertGreater(two, one)
         for conn, key in ((first, one), (second, two)):
             conn._lib.PQsetNoticeReceiver.assert_called_once_with(
-                conn._ptr, _notices.receiver, key)
+                conn.pgconn_ptr, _notices.receiver, key)
         ref = weakref.ref(first)
         del first
         gc.collect()
@@ -289,7 +296,7 @@ class NoticesUnitTest(unittest.TestCase):
         conn = _Connection()
         key = self._register(conn)
         for error in (None, SystemExit("stop")):
-            borrowed = SimpleNamespace(_ptr=456)
+            borrowed = _BorrowedResult(456)
             handler = mock.Mock(side_effect=error)
             conn.notice_handler = handler
             with mock.patch.object(_notices, "PGresult", return_value=borrowed) as wrap:
@@ -297,18 +304,18 @@ class NoticesUnitTest(unittest.TestCase):
                     self.assertIsNone(_notices._receive(key, 456))
                 wrap.assert_called_once_with(conn._lib, 456, owned=False)
             handler.assert_called_once_with(borrowed)
-            self.assertIsNone(borrowed._ptr)
+            self.assertIsNone(borrowed.pgresult_ptr)
             if error is None:
                 log.assert_not_called()
             else:
                 log.assert_called_once_with(
                     "error in notice handler: %s", error, exc_info=error)
         for failure in (SystemExit("logging"), KeyboardInterrupt()):
-            borrowed = SimpleNamespace(_ptr=456)
+            borrowed = _BorrowedResult(456)
             with mock.patch.object(_notices, "PGresult", return_value=borrowed):
                 with mock.patch.object(_notices.logger, "error", side_effect=failure):
                     self.assertIsNone(_notices._receive(key, 456))
-            self.assertIsNone(borrowed._ptr)
+            self.assertIsNone(borrowed.pgresult_ptr)
         error = KeyboardInterrupt()
         with mock.patch.object(_notices, "PGresult", side_effect=error):
             with mock.patch.object(_notices.logger, "error") as log:

@@ -109,7 +109,7 @@ class BaseCopy:
         result = results[-1]
         status = result.status
         if status in _FAILED:
-            return error_from_result(result, self._conn.pgconn._encoding)
+            return error_from_result(result, self._conn.pgconn.encoding)
         if status == ExecStatus.COPY_BOTH:
             return e.NotSupportedError("COPY BOTH is not supported")
         if status not in (ExecStatus.COPY_IN, ExecStatus.COPY_OUT):
@@ -222,7 +222,7 @@ class BaseCopy:
             return
         if state == _IN:
             text = f"aborted by the client: {type(exc).__name__}: {exc}"
-            message = text.replace("\x00", " ").encode(pgconn._encoding, "replace")
+            message = text.replace("\x00", " ").encode(pgconn.encoding, "replace")
             results = yield from _copygen.copy_end(pgconn, message)
         else:
             if pgconn.transaction_status == TransactionStatus.ACTIVE:

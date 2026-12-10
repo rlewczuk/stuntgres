@@ -213,7 +213,7 @@ class TransformerTest(unittest.TestCase):
         tx, conn = make()
         tx.set_pgresult(FakeResult([(b"a",)], [25]))
         self.assertEqual(tx.load_rows(0, 1), [("a",)])
-        conn.pgconn._encoding = "iso8859-2"
+        conn.pgconn.encoding = "iso8859-2"
         tx.set_pgresult(FakeResult([(b"\xb1",)], [25]))
         self.assertEqual(MADE, ["TextLoader 25", "TextLoader 25"])
         self.assertEqual(tx.load_rows(0, 1), [("\u0105",)])
@@ -261,3 +261,35 @@ class TransformerTest(unittest.TestCase):
         self.assertEqual(
             str(caught.exception), "cannot load a record of 1 values with 3 loaders"
         )
+
+    def test_result_settings_protocol_and_fallback(self) -> None:
+        pgconn = FakePGconn(
+            {
+                b"DateStyle": b"ISO, MDY",
+                b"IntervalStyle": b"postgres",
+                b"TimeZone": b"UTC",
+            },
+            encoding="iso8859-1",
+        )
+        conn = FakeConnection(pgconn)
+        tx = Transformer(conn)
+        self.assertIsInstance(tx, adapt._SettingsContext)
+        self.assertIsNone(tx.result_settings)
+        tx._capture_result_settings([FakeResult([(b"1",)], [23])])
+        self.assertIsNotNone(tx.result_settings)
+
+        pgconn.status = 1
+        pgconn.encoding = "utf-8"
+        pgconn.parameters[b"DateStyle"] = b"SQL, DMY"
+        self.assertEqual(adapt._loader_encoding(tx), "iso8859-1")
+        self.assertEqual(adapt._loader_parameter(tx, b"DateStyle"), b"ISO, MDY")
+        self.assertEqual(adapt._loader_parameter(tx, b"IntervalStyle"), b"postgres")
+        self.assertEqual(adapt._loader_parameter(tx, b"TimeZone"), b"UTC")
+        self.assertIsNone(adapt._loader_parameter(tx, b"other"))
+
+        standalone = FakeConnection(
+            FakePGconn({b"DateStyle": b"ISO, DMY"}, encoding="iso8859-2")
+        )
+        self.assertNotIsInstance(standalone, adapt._SettingsContext)
+        self.assertEqual(adapt._loader_encoding(standalone), "iso8859-2")
+        self.assertEqual(adapt._loader_parameter(standalone, b"DateStyle"), b"ISO, DMY")

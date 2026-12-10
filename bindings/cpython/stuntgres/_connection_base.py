@@ -199,7 +199,7 @@ class BaseConnection:
         if self._broken:
             raise e.OperationalError("the connection is lost")
         # Remembered for the notice callback, which must not call the library.
-        self._codec = self.pgconn._encoding
+        self._codec = self.pgconn.encoding
 
     def _check_intrans(self, attribute: str) -> None:
         """Raise unless the session is idle: no attribute change in between."""

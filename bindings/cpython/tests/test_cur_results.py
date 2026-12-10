@@ -32,7 +32,7 @@ class FakeResult:
 
 
 class FakePGconn:
-    _encoding = "utf-8"
+    encoding = "utf-8"
     notify_handler = None
 
     def __init__(self) -> None:

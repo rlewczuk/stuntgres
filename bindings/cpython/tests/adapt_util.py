@@ -15,7 +15,7 @@ class FakePGconn:
         self, parameters: dict[bytes, bytes] | None = None, encoding: str = "utf-8"
     ) -> None:
         self.parameters = dict(parameters or {})
-        self._encoding = encoding
+        self.encoding = encoding
 
     def parameter_status(self, name: bytes) -> bytes | None:
         """Return a session parameter, None when unknown."""

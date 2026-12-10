@@ -17,7 +17,7 @@ def register(conn: Any) -> int:
     """Install the shared receiver with a weak connection registration."""
     key = next(_keys)
     _connections[key] = weakref.ref(conn)
-    conn._lib.PQsetNoticeReceiver(conn._ptr, receiver, key)
+    conn._lib.PQsetNoticeReceiver(conn.pgconn_ptr, receiver, key)
     return key
 
 
@@ -39,7 +39,7 @@ def _receive(arg: int | None, result_ptr: int | None) -> None:
         try:
             handler(res)
         finally:
-            res._ptr = None
+            res.detach()
     except BaseException as exc:
         try:
             logger.error("error in notice handler: %s", exc, exc_info=exc)

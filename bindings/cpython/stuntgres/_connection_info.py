@@ -21,7 +21,7 @@ class ConnectionInfo:
     @property
     def encoding(self) -> str:
         """The Python codec of the session's client encoding."""
-        return self.pgconn._encoding
+        return self.pgconn.encoding
 
     def _decode(self, value: bytes) -> str:
         return value.decode(self.encoding, "replace")

@@ -17,14 +17,14 @@ from ._pgresult import PGresult
 from .misc import ConninfoOption, PGnotify, error_message, need_bytes
 
 
-def make_result(conn: PGconn, method: str, ptr: int | None) -> PGresult:
+def _make_result(conn: PGconn, method: str, ptr: int | None) -> PGresult:
     """Wrap an owned result pointer or report a failed native call."""
     if not ptr:
         raise e.OperationalError(f"{method} failed: {error_message(conn)}")
     return PGresult(conn._lib, ptr)
 
 
-def check_sent(conn: PGconn, method: str, rv: int) -> None:
+def _check_sent(conn: PGconn, method: str, rv: int) -> None:
     """Report a native send failure without waiting for a result."""
     if not rv:
         raise e.OperationalError(f"{method} failed: {error_message(conn)}")
@@ -184,7 +184,8 @@ class PGconn:
         return error_message(self, encoding)
 
     @property
-    def _encoding(self) -> str:
+    def encoding(self) -> str:
+        """Return the Python codec name for the session's client encoding."""
         name = None
         if self.status == ConnStatus.OK:
             name = self.parameter_status(b"client_encoding")
@@ -215,13 +216,13 @@ class PGconn:
 
     def exec_(self, command: bytes) -> PGresult:
         """Execute a simple query, returning its last result."""
-        return make_result(
+        return _make_result(
             self, "exec_", self._lib.PQexec(self._ensure(), need_bytes(command))
         )
 
     def send_query(self, command: bytes) -> None:
         """Send a simple query without waiting for its results."""
-        check_sent(
+        _check_sent(
             self, "send_query",
             self._lib.PQsendQuery(self._ensure(), need_bytes(command)),
         )
@@ -238,7 +239,7 @@ class PGconn:
         args = query_params(
             command, param_values, param_types, param_formats, result_format
         )
-        return make_result(
+        return _make_result(
             self, "exec_params", self._lib.PQexecParams(self._ensure(), *args)
         )
 
@@ -254,7 +255,7 @@ class PGconn:
         args = query_params(
             command, param_values, param_types, param_formats, result_format
         )
-        check_sent(
+        _check_sent(
             self, "send_query_params",
             self._lib.PQsendQueryParams(self._ensure(), *args),
         )
@@ -297,7 +298,7 @@ class PGconn:
     ) -> PGresult:
         """Prepare a named or unnamed statement with optional parameter OIDs."""
         args = prepare_params(name, command, param_types)
-        return make_result(
+        return _make_result(
             self, "prepare", self._lib.PQprepare(self._ensure(), *args)
         )
 
@@ -307,7 +308,7 @@ class PGconn:
     ) -> None:
         """Send a prepare request without waiting for its result."""
         args = prepare_params(name, command, param_types)
-        check_sent(
+        _check_sent(
             self, "send_prepare", self._lib.PQsendPrepare(self._ensure(), *args)
         )
 
@@ -318,7 +319,7 @@ class PGconn:
     ) -> PGresult:
         """Execute a prepared statement with text or binary parameters."""
         args = prepared_params(name, param_values, param_formats, result_format)
-        return make_result(
+        return _make_result(
             self, "exec_prepared", self._lib.PQexecPrepared(self._ensure(), *args)
         )
 
@@ -329,63 +330,63 @@ class PGconn:
     ) -> None:
         """Send a prepared execution without waiting for its result."""
         args = prepared_params(name, param_values, param_formats, result_format)
-        check_sent(
+        _check_sent(
             self, "send_query_prepared",
             self._lib.PQsendQueryPrepared(self._ensure(), *args),
         )
 
     def describe_prepared(self, name: bytes) -> PGresult:
         """Describe a prepared statement's parameters and result columns."""
-        return make_result(
+        return _make_result(
             self, "describe_prepared",
             self._lib.PQdescribePrepared(self._ensure(), need_bytes(name)),
         )
 
     def send_describe_prepared(self, name: bytes) -> None:
         """Send a prepared statement description request."""
-        check_sent(
+        _check_sent(
             self, "send_describe_prepared",
             self._lib.PQsendDescribePrepared(self._ensure(), need_bytes(name)),
         )
 
     def describe_portal(self, name: bytes) -> PGresult:
         """Describe a portal's result columns without consuming its rows."""
-        return make_result(
+        return _make_result(
             self, "describe_portal",
             self._lib.PQdescribePortal(self._ensure(), need_bytes(name)),
         )
 
     def send_describe_portal(self, name: bytes) -> None:
         """Send a portal description request."""
-        check_sent(
+        _check_sent(
             self, "send_describe_portal",
             self._lib.PQsendDescribePortal(self._ensure(), need_bytes(name)),
         )
 
     def close_prepared(self, name: bytes) -> PGresult:
         """Close a prepared statement using the optional native function."""
-        return make_result(
+        return _make_result(
             self, "close_prepared",
             self._lib.PQclosePrepared(self._ensure(), need_bytes(name)),
         )
 
     def send_close_prepared(self, name: bytes) -> None:
         """Send a prepared statement close request."""
-        check_sent(
+        _check_sent(
             self, "send_close_prepared",
             self._lib.PQsendClosePrepared(self._ensure(), need_bytes(name)),
         )
 
     def close_portal(self, name: bytes) -> PGresult:
         """Close a portal using the optional native function."""
-        return make_result(
+        return _make_result(
             self, "close_portal",
             self._lib.PQclosePortal(self._ensure(), need_bytes(name)),
         )
 
     def send_close_portal(self, name: bytes) -> None:
         """Send a portal close request."""
-        check_sent(
+        _check_sent(
             self, "send_close_portal",
             self._lib.PQsendClosePortal(self._ensure(), need_bytes(name)),
         )

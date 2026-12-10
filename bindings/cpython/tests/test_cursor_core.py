@@ -157,7 +157,7 @@ class CursorCoreTest(ConnTestCase):
                 self.assertEqual([column.name for column in description], ["one"])
                 self.assertIs(cur.description, description)
                 conn.close()
-                self.assertIsNotNone(previous._ptr)
+                self.assertIsNotNone(previous.pgresult_ptr)
                 self.assertEqual(raw_rows(cur), [(b"1",)])
                 with self.assertRaises(e.OperationalError) as caught:
                     cur.execute(query, params)
@@ -168,7 +168,7 @@ class CursorCoreTest(ConnTestCase):
                 self.assertIsNone(cur.description)
                 self.assertEqual(cur.rowcount, -1)
                 self.assertIsNone(cur.statusmessage)
-                self.assertIsNone(previous._ptr)
+                self.assertIsNone(previous.pgresult_ptr)
                 self.assertIs(conn.lock.locked(), False)
                 cur.close()
                 cur.close()
@@ -194,7 +194,7 @@ class CursorCoreTest(ConnTestCase):
                 self.assertEqual([column.name for column in description], ["one"])
                 self.assertIs(cur.description, description)
                 cur.execute("create temp table factory_state (id int)")
-                self.assertIsNone(previous._ptr)
+                self.assertIsNone(previous.pgresult_ptr)
                 command = cur.pgresult
                 assert command is not None
                 failure = RuntimeError("row factory failed")
@@ -213,9 +213,9 @@ class CursorCoreTest(ConnTestCase):
                 with self.assertRaises(RuntimeError) as caught:
                     cur.execute(query, params)
                 self.assertIs(caught.exception, failure)
-                self.assertIsNone(command._ptr)
+                self.assertIsNone(command.pgresult_ptr)
                 self.assertEqual(len(acquired), 1)
-                self.assertIsNone(acquired[0]._ptr)
+                self.assertIsNone(acquired[0].pgresult_ptr)
                 self.assertIsNone(cur.pgresult)
                 self.assertIsNone(cur.description)
                 self.assertEqual(cur.rowcount, -1)
@@ -270,7 +270,7 @@ class CursorCoreTest(ConnTestCase):
                 with self.assertRaises(RuntimeError) as caught:
                     cur.execute(query, params)
                 self.assertIs(caught.exception, failure)
-                self.assertIsNone(previous._ptr)
+                self.assertIsNone(previous.pgresult_ptr)
                 self.assertIsNone(cur.pgresult)
                 self.assertIsNone(cur.description)
                 self.assertEqual(cur.rowcount, -1)

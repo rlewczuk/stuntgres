@@ -87,19 +87,19 @@ class ConnectTest(support.DatabaseTestCase):
 
     def test_encoding(self) -> None:
         """Translate supported session codecs and diagnose unsupported EUC_TW."""
-        self.assertEqual(self.connect()._encoding, "utf-8")
+        self.assertEqual(self.connect().encoding, "utf-8")
         latin = PGconn.connect(self.conninfo.encode() + b" client_encoding=LATIN1")
         self.addCleanup(latin.finish)
         self.assertEqual(latin.status, ConnStatus.OK)
         self.assertEqual(latin.parameter_status(b"client_encoding"), b"LATIN1")
-        self.assertEqual(latin._encoding, "iso8859-1")
+        self.assertEqual(latin.encoding, "iso8859-1")
         unsupported = PGconn.connect(
             self.conninfo.encode() + b" client_encoding=EUC_TW"
         )
         self.addCleanup(unsupported.finish)
         self.assertEqual(unsupported.status, ConnStatus.OK)
         with self.assertRaises(errors.NotSupportedError) as caught:
-            _ = unsupported._encoding
+            _ = unsupported.encoding
         self.assertEqual(
             str(caught.exception), "client encoding EUC_TW has no Python codec"
         )

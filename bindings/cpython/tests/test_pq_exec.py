@@ -12,7 +12,7 @@ from stuntgres.pq import ConnStatus, DiagnosticField, ExecStatus, PGconn, PGresu
 from stuntgres.pq._params import (
     prepare_params, prepared_params, query_params, types_array, values_arrays,
 )
-from stuntgres.pq._pgconn import check_sent, make_result
+from stuntgres.pq._pgconn import _check_sent, _make_result
 from tests import support
 
 
@@ -338,11 +338,11 @@ class ExecUnitTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), message)
 
     def test_result_and_send_failures(self) -> None:
-        self._fails(lambda: make_result(self.conn, "custom", None),
+        self._fails(lambda: _make_result(self.conn, "custom", None),
                     "custom failed: known failure")
-        self._fails(lambda: check_sent(self.conn, "custom", 0),
+        self._fails(lambda: _check_sent(self.conn, "custom", 0),
                     "custom failed: known failure")
-        self.assertIsNone(check_sent(self.conn, "custom", 1))
+        self.assertIsNone(_check_sent(self.conn, "custom", 1))
         for method, native in (
             ("exec_", "PQexec"), ("exec_params", "PQexecParams"),
             ("send_query", "PQsendQuery"),

@@ -43,7 +43,7 @@ def check_results(pgconn: PGconn, results: list[PGresult]) -> PQGen[None]:
         if status in _DONE:
             continue
         if status in _FAILED:
-            error = error_from_result(result, pgconn._encoding)
+            error = error_from_result(result, pgconn.encoding)
         elif status in _COPY:
             yield from end_copy(pgconn, status)
             error = e.ProgrammingError(
