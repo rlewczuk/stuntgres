@@ -36,11 +36,11 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 	if err := r.host.CheckRestoreEffect(); err != nil {
 		return 0, err
 	}
-	principal := r.auth.State.CurrentUser
-	mark := r.inheritedMark
+	principal := r.scope.auth.State.CurrentUser
+	mark := r.scope.inheritedMark
 	var uses []int
-	if node.Occurrence >= 0 && node.Occurrence < len(r.leaves) {
-		leaf := r.leaves[node.Occurrence]
+	if node.Occurrence >= 0 && node.Occurrence < len(r.scope.leaves) {
+		leaf := r.scope.leaves[node.Occurrence]
 		if leaf.Ref.Address == node.Ref.Address {
 			mark = plan.MergeQueryRowMark(mark, leaf.Mark)
 			uses = leaf.Uses
@@ -52,40 +52,42 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 			principal = leaf.Principal
 		}
 	}
-	if node.Occurrence < 0 && node.Ref.Address == r.policyTarget && r.policyPrincipal != (authorization.PrincipalRef{}) {
-		principal = r.policyPrincipal
+	if node.Occurrence < 0 && node.Ref.Address == r.scope.policyTarget && r.scope.policyPrincipal != (authorization.PrincipalRef{}) {
+		principal = r.scope.policyPrincipal
 	}
 	mark = exec.EffectiveQueryRowMark(relation, mark)
-	handler, request, err := fdw.ScanRequest(r.auth.View, principal, relation, uses, r.auth.RestrictedRelations())
+	handler, request, err := fdw.ScanRequest(r.scope.auth.View, principal, relation, uses, r.scope.auth.RestrictedRelations())
 	if err != nil {
 		return 0, err
 	}
 	request.Parameters = r.parameters
-	if node.Occurrence < 0 && node.Ref.Address == r.policyTarget {
-		request.Identity = r.modifyIdentity
+	if node.Occurrence < 0 && node.Ref.Address == r.scope.policyTarget {
+		request.Identity = r.scope.modifyIdentity
 	}
 	source := &exec.ForeignQuerySource{
 		Wrapper:   handler.Wrapper,
 		Handler:   handler,
-		Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+		Selection: exec.SelectForeignHandler(r.scope.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
 		Request:   request,
 	}
-	captured := r.auth.Catalog.State()
-	r.host.UnlockEngine()
-	r.host.ReleaseReplacementRead()
-	if err := source.InitializeHandler(r.host); err != nil {
-		r.host.LockEngine()
-		return 0, err
-	}
+	captured := r.scope.auth.Catalog.State()
+	rowMarked := r.scope.rowMarked
 	var execution exec.ForeignExecution
-	if r.rowMarked {
-		request, err = exec.PlanForeignRowMark(r.host.Context(), source.Wrapper, request, mark)
-	}
-	if err == nil {
-		err = source.Plan(r.host.Context(), request, &execution)
-	}
 	var properties []catalog.ForeignExplainProperty
-	if err == nil {
+	err = r.host.RunOffLockRelock(true, func() error {
+		if err := source.InitializeHandler(r.host); err != nil {
+			return err
+		}
+		var err error
+		if rowMarked {
+			request, err = exec.PlanForeignRowMark(r.host.Context(), source.Wrapper, request, mark)
+			if err != nil {
+				return err
+			}
+		}
+		if err := source.Plan(r.host.Context(), request, &execution); err != nil {
+			return err
+		}
 		if provider, ok := source.Wrapper.(catalog.ForeignExplainScanProvider); ok {
 			path, planned := execution.Path, execution.Plan
 			path.Attributes = slices.Clone(path.Attributes)
@@ -101,11 +103,14 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 				},
 			)
 			err = exec.ForeignCallbackError(err)
+			if err != nil {
+				return err
+			}
 		}
-	}
-	// Copy properties before returning to mutable engine ownership.
-	properties = slices.Clone(properties)
-	r.host.LockEngine()
+		// Copy properties before returning to mutable engine ownership.
+		properties = slices.Clone(properties)
+		return nil
+	})
 	if err != nil {
 		return 0, err
 	}
@@ -150,7 +155,7 @@ func (r *Renderer) ForeignFence(captured *catalog.State) error {
 	if err != nil {
 		return err
 	}
-	if current.Catalog.State() != captured || current.Roles != r.auth.Roles {
+	if current.Catalog.State() != captured || current.Roles != r.scope.auth.Roles {
 		return ids.ErrCatalogReplaced
 	}
 	return nil
@@ -160,7 +165,7 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 	if err := r.host.CheckRestoreEffect(); err != nil {
 		return err
 	}
-	handler, request, err := fdw.ScanRequest(r.auth.View, r.policyPrincipal, relation, nil, r.auth.RestrictedRelations())
+	handler, request, err := fdw.ScanRequest(r.scope.auth.View, r.scope.policyPrincipal, relation, nil, r.scope.auth.RestrictedRelations())
 	if err != nil {
 		return err
 	}
@@ -168,29 +173,34 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 	source := &exec.ForeignQuerySource{
 		Wrapper:   handler.Wrapper,
 		Handler:   handler,
-		Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+		Selection: exec.SelectForeignHandler(r.scope.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
 		Request:   request,
 	}
-	captured := r.auth.Catalog.State()
-	r.host.UnlockEngine()
-	r.host.ReleaseReplacementRead()
-	if err := source.InitializeHandler(r.host); err != nil {
-		r.host.LockEngine()
-		return err
-	}
-	modification, err := fdw.PlanModification(r.host.Context(), source, operation, false)
+	captured := r.scope.auth.Catalog.State()
+	var modification *fdw.Modification
 	var properties []catalog.ForeignExplainProperty
-	if err == nil {
+	err = r.host.RunOffLockRelock(true, func() error {
+		if err := source.InitializeHandler(r.host); err != nil {
+			return err
+		}
+		var err error
+		modification, err = fdw.PlanModification(r.host.Context(), source, operation, false)
+		if err != nil {
+			return err
+		}
 		if provider, ok := source.Wrapper.(catalog.ForeignExplainModifyProvider); ok {
 			properties, err = provider.ExplainForeignModify(
 				r.host.Context(),
 				catalog.ForeignExplainModifyRequest{ForeignModifyRequest: modification.CallbackRequest(), Options: r.foreignOptions()},
 			)
 			err = exec.ForeignCallbackError(err)
+			if err != nil {
+				return err
+			}
 		}
-	}
-	properties = slices.Clone(properties)
-	r.host.LockEngine()
+		properties = slices.Clone(properties)
+		return nil
+	})
 	if err != nil {
 		return err
 	}
@@ -199,6 +209,6 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 	}
 	targets := modification.Request.Targets
 	targets.Names = slices.Clone(targets.Names)
-	r.modifyIdentity = &targets
+	r.scope.modifyIdentity = &targets
 	return r.foreignProperties(tree, properties)
 }

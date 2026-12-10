@@ -23,8 +23,8 @@ import (
 // statement host; every call reads the live statement, never a copy.
 //
 // The renderer is entered with Engine.Mu held. Methods named …Locked need it;
-// UnlockEngine and LockEngine bracket the provider-callback and
-// detached-comparison windows, which run with no engine lock held.
+// RunOffLockRelock brackets the provider-callback and detached-comparison
+// windows, which run with no engine lock held.
 type Host interface {
 	// Context is the statement's current execution context (cancellation).
 	Context() context.Context
@@ -58,9 +58,10 @@ type Host interface {
 		mark plan.RowMark,
 		current authorization.PrincipalRef,
 	) (Authority, error)
-	UnlockEngine()
-	LockEngine()
-	ReleaseReplacementRead()
+	// RunOffLockRelock releases Engine.Mu (and, when releaseReplacementRead is
+	// true, the statement's replacement-read lock), invokes fn with no engine
+	// lock held, and reacquires Engine.Mu before returning.
+	RunOffLockRelock(releaseReplacementRead bool, fn func() error) error
 }
 
 // Authority is the statement authorization the renderer checks and reads

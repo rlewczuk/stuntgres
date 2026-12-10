@@ -37,22 +37,22 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 	store := r.statisticsStorage(leaf.Ref.Address)
 	rows := PlannerSourceRows(store)
 	full := plan.DecideScan(costs, rows, 1, ids.ObjectAddress{}, "")
-	if !r.host.ImplicitStatement() || len(r.leaves) != 1 || r.leaves[0].Mark.Mode != 0 {
+	if !r.host.ImplicitStatement() || len(r.scope.leaves) != 1 || r.scope.leaves[0].Mark.Mode != 0 {
 		return full, nil
 	}
-	relation, ok := r.auth.Catalog.Relation(leaf.Ref.Address)
+	relation, ok := r.scope.auth.Catalog.Relation(leaf.Ref.Address)
 	if !ok ||
 		relation.RelationKind != catalog.TableRelation ||
 		relation.Partition != nil ||
-		catalog.InheritanceHasChildren(r.auth.Catalog, relation.Address()) ||
+		catalog.InheritanceHasChildren(r.scope.auth.Catalog, relation.Address()) ||
 		store == nil {
 		return full, nil
 	}
-	principal := r.auth.State.CurrentUser
-	if r.leaves[0].Principal != (authorization.PrincipalRef{}) {
-		principal = r.leaves[0].Principal
+	principal := r.scope.auth.State.CurrentUser
+	if r.scope.leaves[0].Principal != (authorization.PrincipalRef{}) {
+		principal = r.scope.leaves[0].Principal
 	}
-	security, err := access.SelectRowSecurity(r.auth.Roles, relation, principal, catalog.PolicySelect, false, false)
+	security, err := access.SelectRowSecurity(r.scope.auth.Roles, relation, principal, catalog.PolicySelect, false, false)
 	if err != nil || security.Count != 0 {
 		return full, nil
 	}
@@ -60,34 +60,34 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 	var bloom []exec.CapturedBloomIndex
 	var gist []exec.CapturedBtreeGiSTIndex
 	var trigrams []exec.CapturedTrigramIndex
-	gistEligible := methods.NoSeqScan && !methods.NoIndexScan && !r.rowMarked &&
-		r.host.PendingCatalog() == nil && len(r.viewActive) == 0 && !r.foreign.outer && !r.foreign.invocation &&
+	gistEligible := methods.NoSeqScan && !methods.NoIndexScan && !r.scope.rowMarked &&
+		r.host.PendingCatalog() == nil && len(r.viewActive) == 0 && !r.scope.foreign.outer && !r.scope.foreign.invocation &&
 		relation.Membership == nil && relation.Inheritance == nil && !relation.Security.RLSEnabled &&
 		store == engineStore.Relations[leaf.Ref.Address] && len(store.RepairedVersions()) == 0
-	trigramEligible := trigram.Source == leaf && !r.rowMarked && store == engineStore.Relations[leaf.Ref.Address]
+	trigramEligible := trigram.Source == leaf && !r.scope.rowMarked && store == engineStore.Relations[leaf.Ref.Address]
 	for address, carrier := range engineStore.IndexRoots {
-		idx, ok := r.auth.Catalog.Relation(address)
+		idx, ok := r.scope.auth.Catalog.Relation(address)
 		if gistEligible && ok {
-			if capture, _, eligible := index.BtreeGiSTRootCapture(r.auth.Catalog, relation, idx, carrier); eligible {
+			if capture, _, eligible := index.BtreeGiSTRootCapture(r.scope.auth.Catalog, relation, idx, carrier); eligible {
 				gist = append(gist, capture)
 			}
 		}
 		if ok && trigramEligible && idx.SQLIndex != nil && idx.SQLIndex.Parent == leaf.Ref.Address {
-			if capture, ok := index.TrigramIndexCapture(r.auth.Catalog, relation, idx, carrier); ok {
+			if capture, ok := index.TrigramIndexCapture(r.scope.auth.Catalog, relation, idx, carrier); ok {
 				trigrams = append(trigrams, capture)
 			}
 		}
 		if scalarOnly {
 			continue
 		}
-		if ok && idx.SQLIndex != nil && idx.SQLIndex.Parent == leaf.Ref.Address && index.BloomRootCompatible(r.auth.Catalog, relation, idx, carrier) {
+		if ok && idx.SQLIndex != nil && idx.SQLIndex.Parent == leaf.Ref.Address && index.BloomRootCompatible(r.scope.auth.Catalog, relation, idx, carrier) {
 			root := carrier.Bloom
 			if root.Storage == store && root.Generation == store.Generation && root.Prefix == len(store.Versions) && root.Ends == store.Ends {
-				method, ok := r.auth.Catalog.AccessMethod(idx.SQLIndex.MethodIdentity())
+				method, ok := r.scope.auth.Catalog.AccessMethod(idx.SQLIndex.MethodIdentity())
 				if !ok {
 					return plan.ScanDecision{}, ids.ErrCatalogReplaced
 				}
-				physical, err := r.host.InitializeCapturedIndexMethodLocked(r.auth.Catalog, method)
+				physical, err := r.host.InitializeCapturedIndexMethodLocked(r.scope.auth.Catalog, method)
 				if err != nil {
 					return plan.ScanDecision{}, err
 				}
@@ -112,11 +112,11 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 		if root.Storage != store || root.Generation != store.Generation || root.Prefix != len(store.Versions) || root.Ends != store.Ends {
 			continue
 		}
-		method, ok := r.auth.Catalog.AccessMethod(idx.SQLIndex.MethodIdentity())
+		method, ok := r.scope.auth.Catalog.AccessMethod(idx.SQLIndex.MethodIdentity())
 		if !ok {
 			return plan.ScanDecision{}, ids.ErrCatalogReplaced
 		}
-		physical, err := r.host.InitializeCapturedIndexMethodLocked(r.auth.Catalog, method)
+		physical, err := r.host.InitializeCapturedIndexMethodLocked(r.scope.auth.Catalog, method)
 		if err != nil {
 			return plan.ScanDecision{}, err
 		}
@@ -134,6 +134,6 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 	decision = exec.ChooseBloomScan(decision, filter, leaf.Ref, 1, frame, methods, costs, rows, 1, bloom)
 	slices.SortFunc(gist, func(a, b exec.CapturedBtreeGiSTIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
 	decision = exec.ChooseBtreeGiSTScan(decision, filter, leaf.Ref, 1, frame, methods, gist)
-	decision, _ = exec.ChooseTrigramScan(decision, trigram, exec.RoutineAccess{View: r.auth.View, Env: r.auth.full}, methods, trigrams)
+	decision, _ = exec.ChooseTrigramScan(decision, trigram, exec.RoutineAccess{View: r.scope.auth.View, Env: r.scope.auth.full}, methods, trigrams)
 	return decision, nil
 }

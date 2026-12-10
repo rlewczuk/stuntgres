@@ -169,7 +169,7 @@ func (r *Renderer) captureRanges(statement parser.Statement, bound Bound) error 
 		kind = "query"
 	}
 	root := c.scope(kind, nil, nil)
-	if err := c.binding(root, r.auth.View, statement, bound.Binding, nil); err != nil {
+	if err := c.binding(root, r.scope.auth.View, statement, bound.Binding, nil); err != nil {
 		return err
 	}
 	if bound.Rules != nil {

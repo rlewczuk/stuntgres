@@ -19,7 +19,7 @@ func (r *Renderer) captureDebug(tree *Tree, root plan.Node) error {
 	ownsTargets := false
 	switch n := root.(type) {
 	case *plan.SourceNode:
-		if _, ok := r.auth.Catalog.Relation(n.Ref.Address); !ok {
+		if _, ok := r.scope.auth.Catalog.Relation(n.Ref.Address); !ok {
 			return ids.ErrCatalogReplaced
 		}
 		d["Occurrence"], d["Relation OID"] = n.Occurrence, uint32(n.Ref.Address.ObjectID)

@@ -19,10 +19,10 @@ import (
 
 func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *catalog.Relation) error {
 	var leaf exec.Leaf
-	if source.Occurrence >= 0 && source.Occurrence < len(r.leaves) && r.leaves[source.Occurrence].Ref.Address == source.Ref.Address {
-		leaf = r.leaves[source.Occurrence]
+	if source.Occurrence >= 0 && source.Occurrence < len(r.scope.leaves) && r.scope.leaves[source.Occurrence].Ref.Address == source.Ref.Address {
+		leaf = r.scope.leaves[source.Occurrence]
 	}
-	principal := r.auth.State.CurrentUser
+	principal := r.scope.auth.State.CurrentUser
 	if leaf.Principal != (authorization.PrincipalRef{}) {
 		principal = leaf.Principal
 	}
@@ -44,33 +44,30 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 		}
 		auth := authorityOf(full)
 		r.viewActive[relation.Address()] = true
-		frames, occurrences, priorAuth, leaves := r.frames, r.occurrences, r.auth, r.leaves
-		priorInherited := r.inheritedMark
-		priorForeign := r.foreign
-		priorOwners := r.foreignOwners
-		r.foreignOwners = nil
+		saved := r.scope
+		r.scope.foreignOwners = nil
 		// A stored producer resets all three flags. An ordinary derived query
 		// preserves Outer/Invocation but recomputes identity demand.
-		r.foreign = explainForeignContext{}
-		inherited := plan.MergeQueryRowMark(r.inheritedMark, leaf.Mark)
-		r.inheritedMark = plan.RowMark{}
-		r.frames, r.occurrences, r.auth = maps.Clone(frames), maps.Clone(occurrences), auth
-		r.leaves = make([]exec.Leaf, len(definition.Sources()))
+		r.scope.foreign = explainForeignContext{}
+		inherited := plan.MergeQueryRowMark(saved.inheritedMark, leaf.Mark)
+		r.scope.inheritedMark = plan.RowMark{}
+		r.scope.frames, r.scope.occurrences, r.scope.auth = maps.Clone(saved.frames), maps.Clone(saved.occurrences), auth
+		r.scope.leaves = make([]exec.Leaf, len(definition.Sources()))
+		var leafErr error
 		for i := range definition.Sources() {
-			var err error
-			r.leaves[i], err = view.SourceRequirementLeaf(auth.View, relation, i, inherited)
-			if err != nil {
-				return err
+			r.scope.leaves[i], leafErr = view.SourceRequirementLeaf(auth.View, relation, i, inherited)
+			if leafErr != nil {
+				break
 			}
 		}
-		child, err := r.query(definition.Query())
-		r.frames, r.occurrences, r.auth, r.leaves = frames, occurrences, priorAuth, leaves
-		r.inheritedMark = priorInherited
-		r.foreign = priorForeign
-		r.foreignOwners = priorOwners
+		var child *Tree
+		if leafErr == nil {
+			child, leafErr = r.query(definition.Query())
+		}
+		r.scope = saved
 		delete(r.viewActive, relation.Address())
-		if err != nil {
-			return err
+		if leafErr != nil {
+			return leafErr
 		}
 		tree.children = append(tree.children, child)
 	}
@@ -90,19 +87,19 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 	if leaf.Mark.Mode != 0 {
 		command, reads = catalog.PolicyUpdate, true
 	}
-	if source.Occurrence < 0 && relation.Address() == r.policyTarget {
-		command, reads, principal = r.policyCommand, r.policyReads, r.policyPrincipal
+	if source.Occurrence < 0 && relation.Address() == r.scope.policyTarget {
+		command, reads, principal = r.scope.policyCommand, r.scope.policyReads, r.scope.policyPrincipal
 	}
 	condition, err := r.rowSecurity(relation, command, false, reads, principal)
 	if err != nil {
 		return err
 	}
 	if condition != nil {
-		frames := r.frames
-		r.frames = maps.Clone(frames)
-		r.frames[1] = source
+		saved := r.scope
+		r.scope.frames = maps.Clone(saved.frames)
+		r.scope.frames[1] = source
 		text, err := r.expression(source, condition)
-		r.frames = frames
+		r.scope = saved
 		if err != nil {
 			return err
 		}
@@ -124,14 +121,14 @@ func (r *Renderer) rowSecurity(
 	if !relation.Security.RLSEnabled {
 		return nil, nil
 	}
-	auth := r.auth
+	auth := r.scope.auth
 	auth.State.CurrentUser = principal
 	selection, err := access.SelectRowSecurity(auth.Roles, relation, principal, command, proposed, reads)
 	if err != nil || selection.Count == 0 {
 		return nil, err
 	}
 	if selection.Denied() {
-		boolean, _ := r.auth.Catalog.LookupType(sqltype.Bool)
+		boolean, _ := r.scope.auth.Catalog.LookupType(sqltype.Bool)
 		return plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}, nil
 	}
 	combine := func(left, right expr.Expr, operator parser.LogicalOperator) expr.Expr {
@@ -144,7 +141,7 @@ func (r *Renderer) rowSecurity(
 		return plan.LogicalExpr{Info: expr.InfoOf(left), Op: operator, Left: left, Right: right}
 	}
 	// The policy checks' environment runs as principal, like auth.
-	env := ruleAuthority(r.auth.full.AsUser(principal))
+	env := ruleAuthority(r.scope.auth.full.AsUser(principal))
 	var result expr.Expr
 	for _, group := range selection.Groups[:selection.Count] {
 		var permissive, restrictive expr.Expr

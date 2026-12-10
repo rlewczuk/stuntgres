@@ -130,6 +130,12 @@ func (h *statementHost) CTEInvocation() *exec.CTEInvocation { return h.cteInvoca
 func (h *statementHost) QueryLocks() *exec.LockContext { return h.QueryLockContext }
 
 func (h *statementHost) ReleaseReplacementRead() { h.scope().ReleaseReplacementRead() }
+
+// UnlockEngine and LockEngine bracket off-lock windows for core host interfaces
+// (contrib.Host, inquiry.*Host, tsearch.Host, nativetrig.Host, plannerstats.Host)
+// and core helpers.
+func (h *statementHost) UnlockEngine() { h.scope().Engine().Mu.Unlock() }
+func (h *statementHost) LockEngine()   { h.scope().Engine().Mu.Lock() }
 func (h *statementHost) EnlistForeign(
 	ctx context.Context,
 	source *exec.ForeignQuerySource,

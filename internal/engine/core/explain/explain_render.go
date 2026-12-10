@@ -61,49 +61,54 @@ type explainSubplan struct {
 	foreignOwners map[uint32]explainForeignContext
 }
 
+type renderScope struct {
+	auth            authority
+	frames          map[uint32]plan.Node
+	occurrences     map[int]*plan.SourceNode
+	worktables      map[*plan.CTEDefinition]float64
+	leaves          []exec.Leaf
+	frame           uint32
+	foreign         explainForeignContext
+	foreignOwners   map[uint32]explainForeignContext
+	rowMarked       bool
+	inheritedMark   plan.RowMark
+	policyTarget    ids.ObjectAddress
+	policyCommand   catalog.PolicyCommand
+	targetOnly      bool
+	policyReads     bool
+	policyReturning bool
+	policyPrincipal authorization.PrincipalRef
+	assignmentRoots []expr.Expr
+	modifyIdentity  *catalog.ForeignUpdateTargets
+	image           string
+	scanFilter      *plan.FilterNode
+	trigramQuery    exec.TrigramQuery
+	scanDecision    plan.ScanDecision
+}
+
 type Renderer struct {
-	host                         Host
-	auth                         authority
-	options                      Options
-	path                         []ids.ObjectAddress
-	frames                       map[uint32]plan.Node
-	occurrences                  map[int]*plan.SourceNode
-	ctes                         map[*plan.CTEDefinition]*Tree
-	worktables                   map[*plan.CTEDefinition]float64
-	subplans                     []explainSubplan
-	producers                    []*Tree
-	viewActive                   map[ids.ObjectAddress]bool
-	policyTarget                 ids.ObjectAddress
-	policyCommand                catalog.PolicyCommand
-	leaves                       []exec.Leaf
-	targetOnly                   bool
-	rewrites                     view.RuleCTECommands
-	assignmentRoots              []expr.Expr
-	policyReads, policyReturning bool
-	policyPrincipal              authorization.PrincipalRef
-	image                        string
-	scanFilter                   *plan.FilterNode
-	trigramQuery                 exec.TrigramQuery
-	scanDecision                 plan.ScanDecision
-	frame                        uint32
-	parameters                   catalog.ForeignScanParameters
-	modifyIdentity               *catalog.ForeignUpdateTargets
-	exportValue                  exec.ForeignValueExporter
-	typedParameters              []sqltype.Value
-	rowMarked                    bool
-	inheritedMark                plan.RowMark
-	foreign                      explainForeignContext
-	foreignOwners                map[uint32]explainForeignContext
-	Observation                  *exec.Observation
-	DML                          *exec.DMLObservation
-	CTEs                         *exec.CTEInvocation // Borrowed exact invocation chain for auxiliary presentation.
-	CTEOwner                     *exec.CTEInvocation
-	CTEDefinition                *plan.CTEDefinition
-	Commands                     *[]*Renderer // Borrowed existing family; lazy captures append here.
-	commandsResolved             bool
-	SuppressActual               bool // Automatic non-ANALYZE still observes provider selection.
-	trees                        []*Tree
-	rangeTable                   map[string]any // Detached query-level facts; nil unless requested.
+	host             Host
+	options          Options
+	path             []ids.ObjectAddress
+	scope            renderScope
+	ctes             map[*plan.CTEDefinition]*Tree
+	subplans         []explainSubplan
+	producers        []*Tree
+	viewActive       map[ids.ObjectAddress]bool
+	rewrites         view.RuleCTECommands
+	parameters       catalog.ForeignScanParameters
+	exportValue      exec.ForeignValueExporter
+	typedParameters  []sqltype.Value
+	Observation      *exec.Observation
+	DML              *exec.DMLObservation
+	CTEs             *exec.CTEInvocation // Borrowed exact invocation chain for auxiliary presentation.
+	CTEOwner         *exec.CTEInvocation
+	CTEDefinition    *plan.CTEDefinition
+	Commands         *[]*Renderer // Borrowed existing family; lazy captures append here.
+	commandsResolved bool
+	SuppressActual   bool // Automatic non-ANALYZE still observes provider selection.
+	trees            []*Tree
+	rangeTable       map[string]any // Detached query-level facts; nil unless requested.
 }
 
 // NewRenderer starts one command's presentation over host, checking and
@@ -114,22 +119,24 @@ func NewRenderer(host Host, auth Authority, options Options) (*Renderer, error) 
 		return nil, err
 	}
 	return &Renderer{
-		host:        host,
-		auth:        authorityOf(auth),
-		options:     options,
-		path:        path,
-		frame:       1,
-		frames:      make(map[uint32]plan.Node),
-		occurrences: make(map[int]*plan.SourceNode),
-		ctes:        make(map[*plan.CTEDefinition]*Tree),
-		viewActive:  make(map[ids.ObjectAddress]bool),
+		host:       host,
+		options:    options,
+		path:       path,
+		ctes:       make(map[*plan.CTEDefinition]*Tree),
+		viewActive: make(map[ids.ObjectAddress]bool),
+		scope: renderScope{
+			auth:        authorityOf(auth),
+			frame:       1,
+			frames:      make(map[uint32]plan.Node),
+			occurrences: make(map[int]*plan.SourceNode),
+		},
 	}, nil
 }
 
 func (r *Renderer) objectName(namespace ids.ObjectAddress, name string) string {
 	text := catalog.Identifier(name)
 	if r.options.Verbose {
-		if ns, ok := r.auth.Catalog.Namespace(namespace); ok {
+		if ns, ok := r.scope.auth.Catalog.Namespace(namespace); ok {
 			text = catalog.Identifier(ns.Name()) + "." + text
 		}
 	}
@@ -142,7 +149,7 @@ func (r *Renderer) register(root plan.Node) {
 	}
 	switch node := root.(type) {
 	case *plan.SourceNode:
-		r.occurrences[node.Occurrence] = node
+		r.scope.occurrences[node.Occurrence] = node
 	case *plan.WorktableScanNode, *plan.DerivedNode:
 		return
 	}
@@ -150,7 +157,7 @@ func (r *Renderer) register(root plan.Node) {
 	r.register(left)
 	r.register(right)
 	if project, ok := root.(*plan.ProjectNode); ok {
-		r.frames[project.Frame] = project.Child
+		r.scope.frames[project.Frame] = project.Child
 	}
 }
 
@@ -158,11 +165,11 @@ func (r *Renderer) subplan(query *plan.Query) string {
 	foreign := explainForeignContext{outer: true} // Scalar/initplan creates a fresh State with Outer.
 	for _, subplan := range r.subplans {
 		if subplan.query == query &&
-			subplan.image == r.image &&
-			subplan.policyTarget == r.policyTarget &&
+			subplan.image == r.scope.image &&
+			subplan.policyTarget == r.scope.policyTarget &&
 			subplan.foreign == foreign &&
-			subplan.rowMarked == r.rowMarked &&
-			subplan.inheritedMark == r.inheritedMark {
+			subplan.rowMarked == r.scope.rowMarked &&
+			subplan.inheritedMark == r.scope.inheritedMark {
 			return subplan.label
 		}
 	}
@@ -172,16 +179,16 @@ func (r *Renderer) subplan(query *plan.Query) string {
 		explainSubplan{
 			query:         query,
 			label:         label,
-			frames:        maps.Clone(r.frames),
-			occurrences:   maps.Clone(r.occurrences),
-			auth:          r.auth,
-			leaves:        r.leaves,
-			image:         r.image,
-			policyTarget:  r.policyTarget,
+			frames:        maps.Clone(r.scope.frames),
+			occurrences:   maps.Clone(r.scope.occurrences),
+			auth:          r.scope.auth,
+			leaves:        r.scope.leaves,
+			image:         r.scope.image,
+			policyTarget:  r.scope.policyTarget,
 			foreign:       foreign,
-			rowMarked:     r.rowMarked,
-			inheritedMark: r.inheritedMark,
-			foreignOwners: maps.Clone(r.foreignOwners),
+			rowMarked:     r.scope.rowMarked,
+			inheritedMark: r.scope.inheritedMark,
+			foreignOwners: maps.Clone(r.scope.foreignOwners),
 		},
 	)
 	return label
@@ -191,34 +198,30 @@ func (r *Renderer) query(query *plan.Query) (*Tree, error) {
 	if query == nil || query.Root == nil {
 		return nil, fmt.Errorf("stuntgres: missing logical EXPLAIN query")
 	}
-	demand, err := view.QueryLocks(r.auth.Catalog, query.Root, r.leaves)
+	demand, err := view.QueryLocks(r.scope.auth.Catalog, query.Root, r.scope.leaves)
 	if err != nil {
 		return nil, err
 	}
-	previousMarked := r.rowMarked
-	r.rowMarked = r.rowMarked || demand.Marked || r.inheritedMark.Mode != 0
-	defer func() { r.rowMarked = previousMarked }()
-	previousFilter, previousTrigram, previousDecision := r.scanFilter, r.trigramQuery, r.scanDecision
-	defer func() {
-		r.scanFilter, r.trigramQuery, r.scanDecision = previousFilter, previousTrigram, previousDecision
-	}()
-	r.scanFilter = exec.HashQueryFilter(query.Root)
-	scalarOnly := r.scanFilter == nil
+	saved := r.scope
+	defer func() { r.scope = saved }()
+	r.scope.rowMarked = r.scope.rowMarked || demand.Marked || r.scope.inheritedMark.Mode != 0
+	r.scope.scanFilter = exec.HashQueryFilter(query.Root)
+	scalarOnly := r.scope.scanFilter == nil
 	if scalarOnly && r.host.AdmittedPlannerMethods().NoSeqScan {
-		r.scanFilter = exec.BtreeGiSTQueryFilter(query.Root)
+		r.scope.scanFilter = exec.BtreeGiSTQueryFilter(query.Root)
 	}
-	r.trigramQuery = exec.TrigramQueryFor(query.Root, r.host.AdmittedPlannerMethods())
-	if r.scanFilter != nil || r.trigramQuery.Source != nil {
+	r.scope.trigramQuery = exec.TrigramQueryFor(query.Root, r.host.AdmittedPlannerMethods())
+	if r.scope.scanFilter != nil || r.scope.trigramQuery.Source != nil {
 		frame := query.Root.(*plan.ProjectNode).Frame
 		if frame == 0 {
 			frame = 1
 		}
-		r.scanDecision, err = r.explainScan(r.scanFilter, r.trigramQuery, frame, scalarOnly)
+		r.scope.scanDecision, err = r.explainScan(r.scope.scanFilter, r.scope.trigramQuery, frame, scalarOnly)
 		if err != nil {
 			return nil, err
 		}
-		if scalarOnly && r.scanDecision.Method != plan.BtreeGiSTCandidates {
-			r.scanFilter = nil
+		if scalarOnly && r.scope.scanDecision.Method != plan.BtreeGiSTCandidates {
+			r.scope.scanFilter = nil
 		}
 	}
 	r.register(query.Root)
@@ -233,31 +236,30 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		return nil, fmt.Errorf("stuntgres: missing logical EXPLAIN child")
 	}
 	if project, ok := root.(*plan.ProjectNode); ok {
-		saved := r.frame
-		foreign := r.foreign
+		saved := r.scope
+		defer func() { r.scope = saved }()
 		if project.RuleInvocation {
-			r.foreign.outer = r.foreign.invocation
+			r.scope.foreign.outer = r.scope.foreign.invocation
 		}
-		r.foreign.identityReads = r.foreign.identityReads || exec.QueryHasIdentityReads(project)
+		r.scope.foreign.identityReads = r.scope.foreign.identityReads || exec.QueryHasIdentityReads(project)
 		if project.CTEOwner {
-			if r.foreignOwners == nil {
-				r.foreignOwners = make(map[uint32]explainForeignContext)
+			if r.scope.foreignOwners == nil {
+				r.scope.foreignOwners = make(map[uint32]explainForeignContext)
 			}
-			prior, existed := r.foreignOwners[project.Frame]
-			r.foreignOwners[project.Frame] = r.foreign
+			prior, existed := r.scope.foreignOwners[project.Frame]
+			r.scope.foreignOwners[project.Frame] = r.scope.foreign
 			defer func() {
 				if existed {
-					r.foreignOwners[project.Frame] = prior
+					r.scope.foreignOwners[project.Frame] = prior
 				} else {
-					delete(r.foreignOwners, project.Frame)
+					delete(r.scope.foreignOwners, project.Frame)
 				}
 			}()
 		}
-		r.frame = project.Frame
-		if r.frame == 0 {
-			r.frame = 1
+		r.scope.frame = project.Frame
+		if r.scope.frame == 0 {
+			r.scope.frame = 1
 		}
-		defer func() { r.frame, r.foreign = saved, foreign }()
 	}
 	if r.Observation == nil {
 		if tree, selected, err := r.foreignQueryRelock(root); selected || err != nil {
@@ -271,8 +273,8 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 	if derived, ok := root.(*plan.DerivedNode); ok && derived.CTE != nil && !derived.CTE.Folded() {
 		left, right = nil, nil
 	}
-	if project, ok := root.(*plan.ProjectNode); ok && r.frames[project.Frame] == nil {
-		r.frames[project.Frame] = project.Child
+	if project, ok := root.(*plan.ProjectNode); ok && r.scope.frames[project.Frame] == nil {
+		r.scope.frames[project.Frame] = project.Child
 	}
 	if plan.ExplainInactive(root) {
 		return r.node(left, synthetic...)
@@ -283,15 +285,15 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 	estimates := childEstimates[:0]
 	recursive, isRecursive := root.(*plan.RecursiveUnionNode)
 	if isRecursive {
-		if r.worktables == nil {
-			r.worktables = make(map[*plan.CTEDefinition]float64)
+		if r.scope.worktables == nil {
+			r.scope.worktables = make(map[*plan.CTEDefinition]float64)
 		}
-		previous, existed := r.worktables[recursive.Definition]
+		previous, existed := r.scope.worktables[recursive.Definition]
 		defer func() {
 			if existed {
-				r.worktables[recursive.Definition] = previous
+				r.scope.worktables[recursive.Definition] = previous
 			} else {
-				delete(r.worktables, recursive.Definition)
+				delete(r.scope.worktables, recursive.Definition)
 			}
 		}()
 	}
@@ -299,22 +301,22 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		if child == nil {
 			continue
 		}
-		foreign := r.foreign
+		saved := r.scope
 		if derived, ok := root.(*plan.DerivedNode); ok && (derived.CTE == nil || derived.CTE.Folded()) {
-			r.foreign.identityReads = false // OpenDerivedNode constructs a fresh State.
+			r.scope.foreign.identityReads = false // OpenDerivedNode constructs a fresh State.
 		}
 		if join, ok := root.(*plan.JoinNode); ok && join.CorrelatedRight && child == right {
-			r.foreign.invocation = true
+			r.scope.foreign.invocation = true
 		}
 		childTree, err := r.node(child, synthetic...)
-		r.foreign = foreign
+		r.scope = saved
 		if err != nil {
 			return nil, err
 		}
 		tree.children = append(tree.children, childTree)
 		estimates = append(estimates, childTree.estimate)
 		if isRecursive && child == left {
-			r.worktables[recursive.Definition] = min(plan.ExplainEstimateLimit, max(0, childTree.estimate.Rows*r.host.Operation().RecursiveWorktableFactor))
+			r.scope.worktables[recursive.Definition] = min(plan.ExplainEstimateLimit, max(0, childTree.estimate.Rows*r.host.Operation().RecursiveWorktableFactor))
 		}
 	}
 	sourceRows := float64(1000)
@@ -346,8 +348,8 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		tree.nodeType = "Named Tuplestore Scan"
 		r.property(tree, "Tuplestore Name", n.Name)
 	case *plan.SourceNode:
-		r.occurrences[n.Occurrence] = n
-		relation, ok := r.auth.Catalog.Relation(n.Ref.Address)
+		r.scope.occurrences[n.Occurrence] = n
+		relation, ok := r.scope.auth.Catalog.Relation(n.Ref.Address)
 		if !ok {
 			return nil, ids.ErrCatalogReplaced
 		}
@@ -508,7 +510,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		tree.nodeType = "Join"
 		r.property(tree, "Join Type", kind)
 		method := "nested-loop"
-		if !r.host.AdmittedPlannerMethods().NoHashJoin && exec.HashJoinEligible(n, r.frame, r.auth.Catalog) {
+		if !r.host.AdmittedPlannerMethods().NoHashJoin && exec.HashJoinEligible(n, r.scope.frame, r.scope.auth.Catalog) {
 			method = "hash-assisted"
 		}
 		tree.details = append(tree.details, "Method: "+method)
@@ -545,7 +547,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		tree.nodeType = "Worktable Scan"
 		r.property(tree, "CTE Name", n.CTE.Name)
 		r.property(tree, "Alias", explainDerivedAlias(&n.DerivedNode))
-		if rows, ok := r.worktables[n.CTE]; ok {
+		if rows, ok := r.scope.worktables[n.CTE]; ok {
 			sourceRows = rows
 		}
 	case *plan.SetNode:
@@ -648,13 +650,13 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 				wait = "SKIP LOCKED"
 			}
 			target := fmt.Sprintf("source %d", i+1)
-			if source := r.occurrences[i]; source != nil {
+			if source := r.scope.occurrences[i]; source != nil {
 				target = catalog.Identifier(source.RangeName)
 			}
 			tree.details = append(tree.details, mode+" OF "+target+" "+wait)
 			if r.options.Structured() {
 				rawTarget := ""
-				if source := r.occurrences[i]; source != nil {
+				if source := r.scope.occurrences[i]; source != nil {
 					rawTarget = source.RangeName
 				}
 				r.repeated(tree, "Row Marks", map[string]any{"Mode": mode, "Source": i + 1, "Alias": rawTarget, "Wait": wait})
@@ -686,8 +688,8 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			r.property(tree, "Lateral", "correlated function input")
 		}
 		context := root
-		if n.Correlated && r.frames[n.Frame] != nil {
-			context = r.frames[n.Frame]
+		if n.Correlated && r.scope.frames[n.Frame] != nil {
+			context = r.scope.frames[n.Frame]
 		}
 		if err := list("Functions", n.Calls, context); err != nil {
 			return nil, err
@@ -747,14 +749,14 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 	}
 	var accessMethod string
 	switch {
-	case root == r.trigramQuery.Order && r.scanDecision.Method == plan.GiSTTrigramOrder:
+	case root == r.scope.trigramQuery.Order && r.scope.scanDecision.Method == plan.GiSTTrigramOrder:
 		accessMethod = "GiST Trigram Order"
-	case root == r.trigramQuery.Filter && r.scanDecision.Method == plan.GINTrigramCandidates:
+	case root == r.scope.trigramQuery.Filter && r.scope.scanDecision.Method == plan.GINTrigramCandidates:
 		accessMethod = "GIN Trigram Candidates"
-	case root == r.trigramQuery.Filter && r.scanDecision.Method == plan.GiSTTrigramCandidates:
+	case root == r.scope.trigramQuery.Filter && r.scope.scanDecision.Method == plan.GiSTTrigramCandidates:
 		accessMethod = "GiST Trigram Candidates"
-	case root == r.scanFilter && r.scanDecision.Method != plan.GiSTTrigramOrder:
-		switch r.scanDecision.Method {
+	case root == r.scope.scanFilter && r.scope.scanDecision.Method != plan.GiSTTrigramOrder:
+		switch r.scope.scanDecision.Method {
 		case plan.HashCandidates:
 			accessMethod = "Hash Candidates"
 		case plan.BloomCandidates:
@@ -770,12 +772,12 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		tree.details = append(tree.details, "Access Method: "+accessMethod)
 		r.property(tree, "Access Method", accessMethod)
 		if accessMethod != "Full Scan" {
-			tree.details = append(tree.details, "Index: "+r.scanDecision.IndexName)
-			r.property(tree, "Index", r.scanDecision.IndexName)
+			tree.details = append(tree.details, "Index: "+r.scope.scanDecision.IndexName)
+			r.property(tree, "Index", r.scope.scanDecision.IndexName)
 		}
-		if r.options.Costs && r.scanDecision.Method != plan.BtreeGiSTCandidates {
-			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scanDecision.Cost()))
-			r.property(tree, "CPU Cost", r.scanDecision.Cost())
+		if r.options.Costs && r.scope.scanDecision.Method != plan.BtreeGiSTCandidates {
+			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scope.scanDecision.Cost()))
+			r.property(tree, "CPU Cost", r.scope.scanDecision.Cost())
 		}
 		tree.scanDetails = len(tree.details) - firstDetail
 	}

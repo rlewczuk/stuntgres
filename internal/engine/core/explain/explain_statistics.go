@@ -18,20 +18,20 @@ import (
 // The boolean identifies a retained whole-source inherited population, which a
 // foreign provider's local relation size must not replace.
 func (r *Renderer) sourceStatistics(tree *Tree, source *plan.SourceNode, relation *catalog.Relation) (float64, bool, error) {
-	only := r.targetOnly && relation.Address() == r.policyTarget
-	if source.Occurrence >= 0 && source.Occurrence < len(r.leaves) {
-		leaf := r.leaves[source.Occurrence]
+	only := r.scope.targetOnly && relation.Address() == r.scope.policyTarget
+	if source.Occurrence >= 0 && source.Occurrence < len(r.scope.leaves) {
+		leaf := r.scope.leaves[source.Occurrence]
 		if leaf.Ref.Address == source.Ref.Address {
 			only = leaf.Only
 		}
 	}
-	read := r.host.PartitionCatalog(r.auth.Catalog)
+	read := r.host.PartitionCatalog(r.scope.auth.Catalog)
 	var rows float64
 	var names []string
 	var identities []map[string]any
 	var physicals []*catalog.Relation
 	visit := func(physical *catalog.Relation) error {
-		if r.scanFilter != nil && r.scanFilter.Child == source {
+		if r.scope.scanFilter != nil && r.scope.scanFilter.Child == source {
 			physicals = append(physicals, physical)
 		}
 		names = append(names, r.objectName(physical.Namespace(), physical.Name()))
@@ -111,12 +111,12 @@ func (r *Renderer) filterEstimateRelock(
 		address := column.Origin.Address
 		attribute := address.SubID
 		address.SubID = 0
-		relation, ok := r.auth.Catalog.Relation(address)
-		if !ok || column.Origin.Epoch != r.auth.Catalog.Epoch() {
+		relation, ok := r.scope.auth.Catalog.Relation(address)
+		if !ok || column.Origin.Epoch != r.scope.auth.Catalog.Epoch() {
 			return
 		}
 		owner := context
-		if frame := r.frames[column.Frame]; frame != nil && !explainContains(frame, context) {
+		if frame := r.scope.frames[column.Frame]; frame != nil && !explainContains(frame, context) {
 			owner = frame
 		}
 		source, slot := explainStatisticSource(owner, column.Slot)
@@ -126,13 +126,13 @@ func (r *Renderer) filterEstimateRelock(
 		if column.QueryOccurrence != 0 && column.QueryOccurrence != source.Occurrence+1 {
 			return
 		}
-		only := r.targetOnly && address == r.policyTarget
-		if source.Occurrence >= 0 && source.Occurrence < len(r.leaves) {
-			only = r.leaves[source.Occurrence].Only
+		only := r.scope.targetOnly && address == r.scope.policyTarget
+		if source.Occurrence >= 0 && source.Occurrence < len(r.scope.leaves) {
+			only = r.scope.leaves[source.Occurrence].Only
 		}
-		inherited := !only && (relation.Partition != nil || catalog.InheritanceHasChildren(r.auth.Catalog, address))
+		inherited := !only && (relation.Partition != nil || catalog.InheritanceHasChildren(r.scope.auth.Catalog, address))
 		metadata := r.statisticsMetadata(address)
-		facts := session.ResolveStatistics(r.host.PendingCatalog(), address, metadata, relation, r.auth.Catalog)
+		facts := session.ResolveStatistics(r.host.PendingCatalog(), address, metadata, relation, r.scope.auth.Catalog)
 		if facts != nil {
 			if fact := facts.Columns[storage.StatisticsKey{Attribute: attribute, Inherited: inherited}]; fact != nil {
 				imported = imported || fact.Imported != nil
@@ -150,9 +150,13 @@ func (r *Renderer) filterEstimateRelock(
 	if len(inputs) == 0 {
 		return estimate, nil
 	}
-	r.host.UnlockEngine()
-	rows, known, err := plan.EstimateSelectivityRows(r.host.Context(), predicate, inputs, inputRows)
-	r.host.LockEngine()
+	var rows float64
+	var known bool
+	err := r.host.RunOffLockRelock(false, func() error {
+		var err error
+		rows, known, err = plan.EstimateSelectivityRows(r.host.Context(), predicate, inputs, inputRows)
+		return err
+	})
 	if err == nil && known {
 		estimate.Rows = min(plan.ExplainEstimateLimit, max(0, rows))
 		// Imported planner facts use PostgreSQL's minimum row estimate for

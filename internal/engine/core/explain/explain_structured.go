@@ -40,7 +40,7 @@ func (r *Renderer) relationProperties(tree *Tree, relation *catalog.Relation, al
 	}
 	r.property(tree, "Alias", alias)
 	if r.options.Verbose {
-		if namespace, ok := r.auth.Catalog.Namespace(relation.Namespace()); ok {
+		if namespace, ok := r.scope.auth.Catalog.Namespace(relation.Namespace()); ok {
 			r.property(tree, "Schema", namespace.Name())
 		}
 	}

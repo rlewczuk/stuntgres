@@ -16,24 +16,24 @@ import (
 
 func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, error) {
 	_, output := r.host.Environments()
-	deparser := stored.Deparser{Catalog: r.auth.Catalog, Pretty: true, Output: output}
+	deparser := stored.Deparser{Catalog: r.scope.auth.Catalog, Pretty: true, Output: output}
 	if !r.options.Verbose {
 		deparser.Path = r.path
 	}
-	deparser.Output.Regclass = regobj.ClassOutput{Catalog: r.auth.Catalog, Path: deparser.Path}
+	deparser.Output.Regclass = regobj.ClassOutput{Catalog: r.scope.auth.Catalog, Path: deparser.Path}
 	deparser.ColumnSQL = func(column plan.ColumnExpr) (string, error) {
-		if r.image != "" && column.Frame <= 1 {
+		if r.scope.image != "" && column.Frame <= 1 {
 			address := column.Origin.Address
 			address.SubID = 0
-			if address == r.policyTarget {
-				if relation, ok := r.auth.Catalog.Relation(address); ok {
+			if address == r.scope.policyTarget {
+				if relation, ok := r.scope.auth.Catalog.Relation(address); ok {
 					name, err := storedAttribute(relation, column.Origin.Address.SubID)
-					return r.image + "." + name, err
+					return r.scope.image + "." + name, err
 				}
 			}
 		}
 		owner := root
-		if frame := r.frames[column.Frame]; frame != nil && !explainContains(frame, root) {
+		if frame := r.scope.frames[column.Frame]; frame != nil && !explainContains(frame, root) {
 			owner = frame
 		}
 		if owner != nil {
@@ -43,7 +43,7 @@ func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, err
 		}
 		address := column.Origin.Address
 		address.SubID = 0
-		if relation, ok := r.auth.Catalog.Relation(address); ok {
+		if relation, ok := r.scope.auth.Catalog.Relation(address); ok {
 			name, err := deparser.Attribute(relation, column.Origin.Address.SubID)
 			if err != nil {
 				return "", err
@@ -101,7 +101,7 @@ func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, err
 			}
 		case plan.SystemAttributeExpr:
 			text = catalog.SystemAttributeName(n.SubID)
-			if occurrence := r.occurrences[n.QueryOccurrence-1]; occurrence != nil {
+			if occurrence := r.scope.occurrences[n.QueryOccurrence-1]; occurrence != nil {
 				text = catalog.Identifier(occurrence.RangeName) + "." + catalog.SystemAttributeName(n.SubID)
 			}
 		case plan.GroupExpr:
@@ -131,34 +131,34 @@ func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, err
 		case plan.CachedOrderExpr:
 			text, err = r.cachedExpression(root, n.Slot)
 		case plan.ReturningColumnExpr:
-			image := r.image
+			saved := r.scope
 			if n.Old {
-				r.image = "old"
+				r.scope.image = "old"
 			} else if n.Absent || n.Merge {
-				r.image = "new"
+				r.scope.image = "new"
 			}
 			if n.Value != nil {
 				text, err = r.expression(root, n.Value)
 			} else {
 				text, err = deparser.ColumnSQL(n.ColumnExpr)
 			}
-			r.image = image
+			r.scope = saved
 		case plan.ReturningWholeRowExpr:
-			image := r.image
+			saved := r.scope
 			if n.Old {
-				r.image = "old"
+				r.scope.image = "old"
 			} else {
-				r.image = "new"
+				r.scope.image = "new"
 			}
 			text, err = r.expressions(root, n.Members)
 			text = "ROW(" + text + ")"
-			r.image = image
+			r.scope = saved
 		case plan.UpdateOutputExpr:
-			if n.Group < 0 || n.Group >= len(r.assignmentRoots) {
+			if n.Group < 0 || n.Group >= len(r.scope.assignmentRoots) {
 				return "", true, fmt.Errorf("stuntgres: missing EXPLAIN assignment group")
 			}
 			var query *plan.Query
-			plan.WalkDemandedExpression(r.assignmentRoots[n.Group], func(node expr.Expr) {
+			plan.WalkDemandedExpression(r.scope.assignmentRoots[n.Group], func(node expr.Expr) {
 				if subquery, ok := node.(plan.SubqueryExpr); ok && subquery.UpdateWidth != 0 {
 					query = subquery.QueryPlan
 				}
@@ -196,7 +196,7 @@ func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, err
 }
 
 func (r *Renderer) frameRoot(root plan.Node, frame uint32) plan.Node {
-	if owner := r.frames[frame]; owner != nil {
+	if owner := r.scope.frames[frame]; owner != nil {
 		return owner
 	}
 	return root

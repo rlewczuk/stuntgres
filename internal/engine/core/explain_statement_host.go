@@ -14,8 +14,8 @@ import (
 )
 
 // The EXPLAIN renderer's host is the statement host; AuthorizationView is its
-// authority. Context, Operation, Environments, AdmittedPlannerMethods and
-// ReleaseReplacementRead are shared with exec.Host.
+// authority. Context, Operation, Environments and AdmittedPlannerMethods are
+// shared with exec.Host.
 var _ explain.Host = (*statementHost)(nil)
 var _ explain.Authority = AuthorizationView{}
 
@@ -59,8 +59,16 @@ func (h *statementHost) AuthorizeViewSourceLocked(
 	return auth, nil
 }
 
-// UnlockEngine and LockEngine bracket the renderer's
-// provider-callback and detached-comparison windows: Engine.Mu is released
-// for the callback and held again before presentation continues.
-func (h *statementHost) UnlockEngine() { h.scope().Engine().Mu.Unlock() }
-func (h *statementHost) LockEngine()   { h.scope().Engine().Mu.Lock() }
+// RunOffLockRelock brackets a renderer provider-callback or detached-comparison
+// window: Engine.Mu is released (followed by ReplacementMu when requested), fn
+// runs with no engine lock held, and Engine.Mu is reacquired before returning.
+func (h *statementHost) RunOffLockRelock(releaseReplacementRead bool, fn func() error) error {
+	s := h.scope()
+	e := s.Engine()
+	e.Mu.Unlock()
+	defer e.Mu.Lock()
+	if releaseReplacementRead {
+		s.ReleaseReplacementRead()
+	}
+	return fn()
+}

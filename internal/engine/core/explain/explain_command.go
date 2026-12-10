@@ -27,7 +27,7 @@ type Bound struct {
 func (r *Renderer) Command(statement parser.Statement, bound Bound) ([]string, error) {
 	var trees []*Tree
 	if bound.Rules != nil {
-		if err := analyze.CheckBinding(r.auth.full, bound.Binding, statement); err != nil {
+		if err := analyze.CheckBinding(r.scope.auth.full, bound.Binding, statement); err != nil {
 			return nil, err
 		}
 		if len(bound.Rules.Commands) == 0 {
@@ -36,10 +36,10 @@ func (r *Renderer) Command(statement parser.Statement, bound Bound) ([]string, e
 			trees = append(trees, tree)
 		}
 		for _, command := range bound.Rules.Commands {
-			auth := r.auth
-			r.auth = authorityOf(ruleAuthority(command.Auth))
+			saved := r.scope
+			r.scope.auth = authorityOf(ruleAuthority(command.Auth))
 			tree, err := r.binding(command.Syntax, command.Binding)
-			r.auth = auth
+			r.scope = saved
 			if err != nil {
 				return nil, err
 			}
@@ -68,19 +68,13 @@ func (r *Renderer) Command(statement parser.Statement, bound Bound) ([]string, e
 	// may discover nested subplans; the dynamic length deliberately includes them.
 	for i := 0; i < len(r.subplans); i++ {
 		subplan := r.subplans[i]
-		frames, occurrences, auth, leaves := r.frames, r.occurrences, r.auth, r.leaves
-		image, target := r.image, r.policyTarget
-		foreign, marked, inherited := r.foreign, r.rowMarked, r.inheritedMark
-		owners := r.foreignOwners
-		r.foreignOwners = maps.Clone(subplan.foreignOwners)
-		r.foreign, r.rowMarked, r.inheritedMark = subplan.foreign, subplan.rowMarked, subplan.inheritedMark
-		r.image, r.policyTarget = subplan.image, subplan.policyTarget
-		r.frames, r.occurrences, r.auth, r.leaves = maps.Clone(subplan.frames), maps.Clone(subplan.occurrences), subplan.auth, subplan.leaves
+		saved := r.scope
+		r.scope.foreignOwners = maps.Clone(subplan.foreignOwners)
+		r.scope.foreign, r.scope.rowMarked, r.scope.inheritedMark = subplan.foreign, subplan.rowMarked, subplan.inheritedMark
+		r.scope.image, r.scope.policyTarget = subplan.image, subplan.policyTarget
+		r.scope.frames, r.scope.occurrences, r.scope.auth, r.scope.leaves = maps.Clone(subplan.frames), maps.Clone(subplan.occurrences), subplan.auth, subplan.leaves
 		tree, err := r.query(subplan.query)
-		r.frames, r.occurrences, r.auth, r.leaves = frames, occurrences, auth, leaves
-		r.image, r.policyTarget = image, target
-		r.foreign, r.rowMarked, r.inheritedMark = foreign, marked, inherited
-		r.foreignOwners = owners
+		r.scope = saved
 		if err != nil {
 			return nil, err
 		}
@@ -204,14 +198,12 @@ func (r *Renderer) cte(definition *plan.CTEDefinition, query *plan.Query) (*Tree
 	tree := &Tree{label: "CTE " + catalog.Identifier(definition.Name), nodeType: "CTE"}
 	r.property(tree, "CTE Name", definition.Name)
 	r.ctes[definition] = tree
-	foreign := r.foreign
-	if owner, ok := r.foreignOwners[definition.Owner]; ok {
-		r.foreign = owner
+	saved := r.scope
+	defer func() { r.scope = saved }()
+	if owner, ok := r.scope.foreignOwners[definition.Owner]; ok {
+		r.scope.foreign = owner
 	}
-	defer func() { r.foreign = foreign }()
-	frames, occurrences, auth := r.frames, r.occurrences, r.auth
-	r.frames, r.occurrences = maps.Clone(frames), maps.Clone(occurrences)
-	defer func() { r.frames, r.occurrences, r.auth = frames, occurrences, auth }()
+	r.scope.frames, r.scope.occurrences = maps.Clone(saved.frames), maps.Clone(saved.occurrences)
 	var child *Tree
 	var err error
 	if rewrite := r.rewrites[definition]; rewrite != nil {
@@ -220,7 +212,7 @@ func (r *Renderer) cte(definition *plan.CTEDefinition, query *plan.Query) (*Tree
 				return nil, err
 			}
 		}
-		r.auth = authorityOf(ruleAuthority(rewrite.Command.Auth))
+		r.scope.auth = authorityOf(ruleAuthority(rewrite.Command.Auth))
 		child, err = r.binding(rewrite.Command.Syntax, rewrite.Command.Binding)
 	} else if mutation, ok := definition.Mutation.(*analyze.Binding); ok {
 		child, err = r.binding(definition.Statement, *mutation)
@@ -243,12 +235,12 @@ func (r *Renderer) cte(definition *plan.CTEDefinition, query *plan.Query) (*Tree
 }
 
 func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) (*Tree, error) {
-	if err := analyze.CheckBinding(r.auth.full, binding, statement); err != nil {
+	if err := analyze.CheckBinding(r.scope.auth.full, binding, statement); err != nil {
 		return nil, err
 	}
-	leaves := r.leaves
-	r.leaves = binding.QuerySources
-	defer func() { r.leaves = leaves }()
+	saved := r.scope
+	defer func() { r.scope = saved }()
+	r.scope.leaves = binding.QuerySources
 	if rewrites := view.RuleCTEsOf(binding.Rule.CTEs); len(rewrites) != 0 {
 		if r.rewrites == nil {
 			r.rewrites = make(view.RuleCTECommands)
@@ -271,29 +263,25 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 		return nil, fmt.Errorf("stuntgres: missing EXPLAIN mutation target")
 	}
 	target := &plan.SourceNode{QuerySchema: plan.QuerySchema(binding.Relation.Columns), Ref: binding.Ref, Occurrence: -1, RangeName: binding.Relation.Name()}
-	policyTarget, policyCommand, targetOnly := r.policyTarget, r.policyCommand, r.targetOnly
-	defer func() { r.policyTarget, r.policyCommand, r.targetOnly = policyTarget, policyCommand, targetOnly }()
-	reads, returning, principal := r.policyReads, r.policyReturning, r.policyPrincipal
-	defer func() { r.policyReads, r.policyReturning, r.policyPrincipal = reads, returning, principal }()
-	r.policyReads, r.policyReturning = binding.Returning != nil ||
+	r.scope.policyReads, r.scope.policyReturning = binding.Returning != nil ||
 		len(binding.UsedColumns) != 0 ||
 		binding.SystemAttributeRead ||
 		binding.WholeRowRead, binding.Returning != nil
 	if binding.ViewWrite != nil {
-		r.policyReads = r.policyReads ||
+		r.scope.policyReads = r.scope.policyReads ||
 			len(view.ViewWriteOf(binding.ViewWrite).Logical.UsedColumns) != 0 ||
 			view.ViewWriteOf(binding.ViewWrite).Logical.SystemAttributeRead ||
 			view.ViewWriteOf(binding.ViewWrite).Logical.WholeRowRead
 	}
-	r.policyPrincipal = access.RowSecurityPrincipal(r.auth.State.CurrentUser, view.RowSecurityLayers(r.auth.Catalog, binding))
-	r.policyTarget = binding.Ref.Address
-	r.policyCommand = catalog.PolicySelect
-	r.targetOnly = false
+	r.scope.policyPrincipal = access.RowSecurityPrincipal(r.scope.auth.State.CurrentUser, view.RowSecurityLayers(r.scope.auth.Catalog, binding))
+	r.scope.policyTarget = binding.Ref.Address
+	r.scope.policyCommand = catalog.PolicySelect
+	r.scope.targetOnly = false
 	switch syntax := statement.(type) {
 	case *parser.Update:
-		r.policyCommand, r.targetOnly = catalog.PolicyUpdate, syntax.Only
+		r.scope.policyCommand, r.scope.targetOnly = catalog.PolicyUpdate, syntax.Only
 	case *parser.Delete:
-		r.policyCommand, r.targetOnly = catalog.PolicyDelete, syntax.Only
+		r.scope.policyCommand, r.scope.targetOnly = catalog.PolicyDelete, syntax.Only
 	}
 	var source plan.Node
 	// These adapters describe DML candidate frames; they are not bound nodes.
@@ -381,10 +369,8 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 	r.register(source)
 	// Mutation expressions use the same target-plus-FROM candidate frame as
 	// their binder, not a fabricated independent SELECT projection.
-	r.frames[1] = source
-	identity := r.modifyIdentity
-	r.modifyIdentity = nil
-	defer func() { r.modifyIdentity = identity }()
+	r.scope.frames[1] = source
+	r.scope.modifyIdentity = nil
 	modificationTree := &Tree{}
 	if binding.Relation.Foreign != nil && r.Observation == nil {
 		var operation catalog.ForeignModifyOperation
@@ -538,11 +524,11 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 				nil,
 				parser.JoinInner,
 			)
-			frames := r.frames
-			r.frames = maps.Clone(frames)
-			r.frames[1] = conflictSource
+			saved := r.scope
+			r.scope.frames = maps.Clone(saved.frames)
+			r.scope.frames[1] = conflictSource
 			err := r.assignments(tree, conflictSource, binding.Relation, conflict.UpdateTargets, conflict.Update)
-			r.frames = frames
+			r.scope = saved
 			if err != nil {
 				return nil, err
 			}
@@ -666,7 +652,7 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 		}
 		// UPDATE/DELETE/MERGE retain the candidate's combined source frame,
 		// including the lexical owner captured by RETURNING subplans.
-		r.frames[1] = returningSource
+		r.scope.frames[1] = returningSource
 		parts, err := r.expressionParts(returningSource, binding.Returning.Expressions)
 		if err != nil {
 			return nil, err
@@ -707,9 +693,9 @@ func storedAttribute(relation *catalog.Relation, attribute int32) (string, error
 }
 
 func (r *Renderer) assignments(tree *Tree, source plan.Node, relation *catalog.Relation, targets []int, update *analyze.UpdateBinding) error {
-	roots := r.assignmentRoots
-	r.assignmentRoots = update.Assignments
-	defer func() { r.assignmentRoots = roots }()
+	saved := r.scope
+	r.scope.assignmentRoots = update.Assignments
+	defer func() { r.scope = saved }()
 	for i, expression := range update.Assignments {
 		if i >= len(targets) || targets[i] < 0 || targets[i] >= len(relation.Columns) {
 			return fmt.Errorf("stuntgres: invalid EXPLAIN assignment target")
@@ -735,7 +721,7 @@ func (r *Renderer) assignments(tree *Tree, source plan.Node, relation *catalog.R
 				r.repeated(tree, "Defaults", map[string]any{"Column": relation.Columns[targets[i]].Name, "Target": name, "Expression": text})
 			}
 		} else {
-			defaultExpression, _ := analyze.ColumnDefault(r.auth.Catalog, relation, targets[i])
+			defaultExpression, _ := analyze.ColumnDefault(r.scope.auth.Catalog, relation, targets[i])
 			if generation, ok := relation.ColumnMeta.Generations[relation.Attributes[targets[i]]]; ok {
 				defaultExpression = generation.Planned
 			}
@@ -767,19 +753,19 @@ func (r *Renderer) assignments(tree *Tree, source plan.Node, relation *catalog.R
 }
 
 func (r *Renderer) rowSecurityCheck(tree *Tree, target plan.Node, relation *catalog.Relation, command catalog.PolicyCommand) error {
-	reads := r.policyReads
+	reads := r.scope.policyReads
 	if command == catalog.PolicyInsert {
-		reads = r.policyReturning
+		reads = r.scope.policyReturning
 	}
-	condition, err := r.rowSecurity(relation, command, true, reads, r.policyPrincipal)
+	condition, err := r.rowSecurity(relation, command, true, reads, r.scope.policyPrincipal)
 	if err != nil || condition == nil {
 		return err
 	}
-	frames := r.frames
-	r.frames = maps.Clone(frames)
-	r.frames[1] = target
+	saved := r.scope
+	r.scope.frames = maps.Clone(saved.frames)
+	r.scope.frames[1] = target
 	text, err := r.expression(target, condition)
-	r.frames = frames
+	r.scope = saved
 	if err == nil {
 		tree.details = append(tree.details, "Row Security Check: "+text)
 		r.repeated(tree, "Row Security Checks", text)

@@ -21,7 +21,7 @@ func (r *Renderer) sourcePruningRelock(
 	physicals []*catalog.Relation,
 	inherited bool,
 ) error {
-	filter := r.scanFilter
+	filter := r.scope.scanFilter
 	if !inherited && relation.Membership == nil && len(relation.Constraints.Check) == 0 && len(relation.Constraints.NotNull) == 0 {
 		return nil
 	}
@@ -33,18 +33,18 @@ func (r *Renderer) sourcePruningRelock(
 		r.property(tree, "Pruning", "unknown parameter values")
 		return nil
 	}
-	if source.Occurrence < 0 || source.Occurrence >= len(r.leaves) {
+	if source.Occurrence < 0 || source.Occurrence >= len(r.scope.leaves) {
 		return nil
 	}
-	leaf := r.leaves[source.Occurrence]
+	leaf := r.scope.leaves[source.Occurrence]
 	if leaf.Ref != source.Ref || leaf.Mark.Mode != 0 {
 		return nil
 	}
-	principal := r.auth.State.CurrentUser
+	principal := r.scope.auth.State.CurrentUser
 	if leaf.Principal != (authorization.PrincipalRef{}) {
 		principal = leaf.Principal
 	}
-	security, err := access.SelectRowSecurity(r.auth.Roles, relation, principal, catalog.PolicySelect, false, false)
+	security, err := access.SelectRowSecurity(r.scope.auth.Roles, relation, principal, catalog.PolicySelect, false, false)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func (r *Renderer) sourcePruningRelock(
 		return nil
 	}
 	frame := uint32(1)
-	for f, node := range r.frames {
+	for f, node := range r.scope.frames {
 		if node == filter {
 			frame = f
 			break
@@ -61,22 +61,23 @@ func (r *Renderer) sourcePruningRelock(
 	in, _ := r.host.Environments()
 	evaluation := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: frame}, EvalStatement: exec.EvalStatement{Context: r.host.Context(), Input: in}}
 	mode := r.host.Operation().ConstraintExclusion
-	r.host.UnlockEngine()
-	proof, err := partition.NewBranchProof(r.host.Context(), &evaluation, read, relation, source.Ref, filter.Predicate, mode, inherited)
 	var excluded []*catalog.Relation
-	if err == nil {
+	err = r.host.RunOffLockRelock(false, func() error {
+		proof, err := partition.NewBranchProof(r.host.Context(), &evaluation, read, relation, source.Ref, filter.Predicate, mode, inherited)
+		if err != nil {
+			return err
+		}
 		for _, physical := range physicals {
-			var possible bool
-			possible, err = proof.Possible(physical, !r.host.AdmittedPlannerMethods().NoPartitionPruning)
+			possible, err := proof.Possible(physical, !r.host.AdmittedPlannerMethods().NoPartitionPruning)
 			if err != nil {
-				break
+				return err
 			}
 			if !possible {
 				excluded = append(excluded, physical)
 			}
 		}
-	}
-	r.host.LockEngine()
+		return nil
+	})
 	if err != nil {
 		return err
 	}

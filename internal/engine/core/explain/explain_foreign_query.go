@@ -20,7 +20,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	default:
 		return nil, false, nil
 	}
-	if r.rowMarked || r.inheritedMark.Mode != 0 || r.foreign.outer || r.foreign.invocation || r.foreign.identityReads {
+	if r.scope.rowMarked || r.scope.inheritedMark.Mode != 0 || r.scope.foreign.outer || r.scope.foreign.invocation || r.scope.foreign.identityReads {
 		return nil, false, nil
 	}
 	if err := r.host.CheckRestoreEffect(); err != nil {
@@ -29,7 +29,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	occurrences := make(map[int]exec.ForeignPlanningOccurrence)
 	in, out := r.host.Environments()
 	input := exec.ForeignPlanningInput{
-		Frame:       r.frame,
+		Frame:       r.scope.frame,
 		Input:       in,
 		Output:      out,
 		Parameters:  r.typedParameters,
@@ -43,19 +43,19 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 			return nil
 		}
 		if source, ok := node.(*plan.SourceNode); ok {
-			relation, exists := r.auth.Catalog.Relation(source.Ref.Address)
+			relation, exists := r.scope.auth.Catalog.Relation(source.Ref.Address)
 			if !exists {
 				return ids.ErrCatalogReplaced
 			}
 			if relation.Foreign == nil {
 				return nil
 			}
-			principal := r.auth.State.CurrentUser
+			principal := r.scope.auth.State.CurrentUser
 			var uses []int
-			if source.Occurrence < 0 || source.Occurrence >= len(r.leaves) {
+			if source.Occurrence < 0 || source.Occurrence >= len(r.scope.leaves) {
 				return nil
 			}
-			leaf := r.leaves[source.Occurrence]
+			leaf := r.scope.leaves[source.Occurrence]
 			if leaf.Ref.Address != source.Ref.Address {
 				return nil
 			}
@@ -73,7 +73,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 			if condition != nil {
 				return nil
 			}
-			handler, request, err := fdw.ScanRequest(r.auth.View, principal, relation, uses, r.auth.RestrictedRelations())
+			handler, request, err := fdw.ScanRequest(r.scope.auth.View, principal, relation, uses, r.scope.auth.RestrictedRelations())
 			if err != nil {
 				return err
 			}
@@ -81,7 +81,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 				Source: &exec.ForeignQuerySource{
 					Wrapper:   handler.Wrapper,
 					Handler:   handler,
-					Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+					Selection: exec.SelectForeignHandler(r.scope.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
 					Request:   request,
 					Columns:   source.Schema(),
 				},
@@ -102,28 +102,37 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	if err := capture(root); err != nil {
 		return nil, false, err
 	}
-	captured := r.auth.Catalog.State()
-	r.host.UnlockEngine()
-	r.host.ReleaseReplacementRead()
-	selected, ok, err := exec.PlanForeignQuery(r.host.Context(), input, root)
+	captured := r.scope.auth.Catalog.State()
+	var selected *exec.ForeignQuerySelection
+	var ok bool
 	var properties []catalog.ForeignExplainProperty
-	if err == nil && ok {
-		if provider, supported := selected.Source.Wrapper.(catalog.ForeignExplainScanProvider); supported {
-			path := selected.Path
-			path.Plan.Slots = slices.Clone(path.Plan.Slots)
-			properties, err = provider.ExplainForeignScan(
-				r.host.Context(),
-				catalog.ForeignExplainScanRequest{
-					ForeignRequest: exec.CopyForeignRequest(selected.Source.Request),
-					Query:          &catalog.ForeignExplainQueryPlan{Request: exec.CopyForeignQueryRequest(selected.Request), Path: path},
-					Options:        r.foreignOptions(),
-				},
-			)
-			err = exec.ForeignCallbackError(err)
+	err := r.host.RunOffLockRelock(true, func() error {
+		var err error
+		selected, ok, err = exec.PlanForeignQuery(r.host.Context(), input, root)
+		if err != nil {
+			return err
 		}
-	}
-	properties = slices.Clone(properties)
-	r.host.LockEngine()
+		if ok {
+			if provider, supported := selected.Source.Wrapper.(catalog.ForeignExplainScanProvider); supported {
+				path := selected.Path
+				path.Plan.Slots = slices.Clone(path.Plan.Slots)
+				properties, err = provider.ExplainForeignScan(
+					r.host.Context(),
+					catalog.ForeignExplainScanRequest{
+						ForeignRequest: exec.CopyForeignRequest(selected.Source.Request),
+						Query:          &catalog.ForeignExplainQueryPlan{Request: exec.CopyForeignQueryRequest(selected.Request), Path: path},
+						Options:        r.foreignOptions(),
+					},
+				)
+				err = exec.ForeignCallbackError(err)
+				if err != nil {
+					return err
+				}
+			}
+		}
+		properties = slices.Clone(properties)
+		return nil
+	})
 	if err != nil {
 		return nil, false, err
 	}
