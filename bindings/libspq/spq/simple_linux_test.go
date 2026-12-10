@@ -426,9 +426,19 @@ func TestSPQSimpleStatus(t *testing.T) {
 	if c.SetErrorContextVisibility(ShowContextNever) != ShowContextErrors || c.showContext != ShowContextNever || c.SetErrorContextVisibility(ShowContextAlways) != ShowContextNever || c.showContext != ShowContextAlways {
 		t.Fatal("context previous/store")
 	}
+	if c.SetNonblocking(true) != 0 || !c.IsNonblocking() {
+		t.Fatal("nonblocking before close")
+	}
 	c.Close()
 	if c.TransactionStatus() != TransUnknown || c.ServerVersion() != 0 || c.Flush() != -1 {
 		t.Fatal("bad accessors")
+	}
+	if c.IsNonblocking() || c.SetNonblocking(false) != -1 || !c.nonblocking || c.SetNonblocking(true) != -1 {
+		t.Fatal("bad nonblocking")
+	}
+	bad := &Conn{status: ConnectionBad}
+	if bad.SetNonblocking(true) != -1 || bad.nonblocking || bad.IsNonblocking() {
+		t.Fatal("bad nonblocking false")
 	}
 	t.Run("input separation", func(t *testing.T) {
 		c := &Conn{status: ConnectionOK, async: asyncBusy, params: map[string]string{}}

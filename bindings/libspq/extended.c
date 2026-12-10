@@ -72,29 +72,23 @@ SPQexecParams(SPGconn *conn, const char *command, int nParams,
               const SPQOid *paramTypes, const char *const *paramValues,
               const int *paramLengths, const int *paramFormats, int resultFormat)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_query_params(conn->handle, (char *) command, nParams,
-									(SPQOid *) paramTypes, (char **) paramValues,
-									(int *) paramLengths, (int *) paramFormats, resultFormat))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn,
+		spqgo_send_query_params(conn->handle, (char *) command, nParams,
+			(SPQOid *) paramTypes, (char **) paramValues,
+			(int *) paramLengths, (int *) paramFormats, resultFormat));
 }
 
 SPGresult *
 SPQprepare(SPGconn *conn, const char *stmtName, const char *query,
            int nParams, const SPQOid *paramTypes)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_prepare(conn->handle, (char *) stmtName, (char *) query,
-							  nParams, (SPQOid *) paramTypes))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn,
+		spqgo_send_prepare(conn->handle, (char *) stmtName, (char *) query,
+			nParams, (SPQOid *) paramTypes));
 }
 
 SPGresult *
@@ -102,61 +96,42 @@ SPQexecPrepared(SPGconn *conn, const char *stmtName, int nParams,
                 const char *const *paramValues, const int *paramLengths,
                 const int *paramFormats, int resultFormat)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_query_prepared(conn->handle, (char *) stmtName, nParams,
-									  (char **) paramValues, (int *) paramLengths,
-									  (int *) paramFormats, resultFormat))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn,
+		spqgo_send_query_prepared(conn->handle, (char *) stmtName, nParams,
+			(char **) paramValues, (int *) paramLengths,
+			(int *) paramFormats, resultFormat));
 }
 
 SPGresult *
 SPQdescribePrepared(SPGconn *conn, const char *stmt)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_describe(conn->handle, 'S', (char *) stmt))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn, spqgo_send_describe(conn->handle, 'S', (char *) stmt));
 }
 
 SPGresult *
 SPQdescribePortal(SPGconn *conn, const char *portal)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_describe(conn->handle, 'P', (char *) portal))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn, spqgo_send_describe(conn->handle, 'P', (char *) portal));
 }
 
 SPGresult *
 SPQclosePrepared(SPGconn *conn, const char *stmt)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_close(conn->handle, 'S', (char *) stmt))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn, spqgo_send_close(conn->handle, 'S', (char *) stmt));
 }
 
 SPGresult *
 SPQclosePortal(SPGconn *conn, const char *portal)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_close(conn->handle, 'P', (char *) portal))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn, spqgo_send_close(conn->handle, 'P', (char *) portal));
 }

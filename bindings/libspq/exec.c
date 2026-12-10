@@ -2,11 +2,13 @@
 #include "_cgo_export.h"
 
 int
-spq_exec_start(SPGconn *conn)
+spq_exec_begin(SPGconn *conn)
 {
 	int			would_block = 0;
 	int			ready;
 
+	if (!spq_conn_usable(conn))
+		return 0;
 	do
 		ready = spqgo_exec_start(conn->handle, conn, &would_block);
 	while (spq_wait_again(conn, would_block));
@@ -14,11 +16,13 @@ spq_exec_start(SPGconn *conn)
 }
 
 SPGresult *
-spq_exec_finish(SPGconn *conn)
+spq_exec_finish_sent(SPGconn *conn, int sent)
 {
 	int			would_block = 0;
 	SPGresult  *res;
 
+	if (!sent)
+		return NULL;
 	do
 		res = spqgo_exec_finish(conn->handle, conn, &would_block);
 	while (spq_wait_again(conn, would_block));
@@ -28,11 +32,7 @@ spq_exec_finish(SPGconn *conn)
 SPGresult *
 SPQexec(SPGconn *conn, const char *query)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_query(conn->handle, (char *) query))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn, spqgo_send_query(conn->handle, (char *) query));
 }

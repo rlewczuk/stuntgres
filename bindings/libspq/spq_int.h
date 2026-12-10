@@ -161,8 +161,8 @@ extern int	spq_wait_readable(SPGconn *conn);
 extern int	spq_wait_again(SPGconn *conn, int would_block);
 
 /* exec.c */
-extern int	spq_exec_start(SPGconn *conn);
-extern SPGresult *spq_exec_finish(SPGconn *conn);
+extern int	spq_exec_begin(SPGconn *conn);
+extern SPGresult *spq_exec_finish_sent(SPGconn *conn, int sent);
 
 /* conninfo.c: builders called from Go; strings are owned as above */
 extern SPQconninfoOption *spq_conninfo_new(int n);

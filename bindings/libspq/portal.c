@@ -26,27 +26,21 @@ SPQXbindPortal(SPGconn *conn, const char *portalName, const char *stmtName,
                int nParams, const char *const *paramValues,
                const int *paramLengths, const int *paramFormats, int resultFormat)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_bind_portal(conn->handle, (char *) portalName, (char *) stmtName,
-								  nParams, (char **) paramValues, (int *) paramLengths,
-								  (int *) paramFormats, resultFormat))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn,
+		spqgo_send_bind_portal(conn->handle, (char *) portalName, (char *) stmtName,
+			nParams, (char **) paramValues, (int *) paramLengths,
+			(int *) paramFormats, resultFormat));
 }
 
 SPGresult *
 SPQXexecutePortal(SPGconn *conn, const char *portalName, int maxRows)
 {
-	if (!spq_conn_usable(conn))
+	if (!spq_exec_begin(conn))
 		return NULL;
-	if (!spq_exec_start(conn))
-		return NULL;
-	if (!spqgo_send_execute_portal(conn->handle, (char *) portalName, maxRows))
-		return NULL;
-	return spq_exec_finish(conn);
+	return spq_exec_finish_sent(conn,
+		spqgo_send_execute_portal(conn->handle, (char *) portalName, maxRows));
 }
 
 int

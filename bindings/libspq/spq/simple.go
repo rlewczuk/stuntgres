@@ -183,11 +183,19 @@ func (c *Conn) ServerVersion() int {
 }
 
 func (c *Conn) SetNonblocking(on bool) int {
+	if c.status == ConnectionBad {
+		return -1
+	}
 	c.nonblocking = on
 	return 0
 }
 
-func (c *Conn) IsNonblocking() bool { return c.nonblocking }
+func (c *Conn) IsNonblocking() bool {
+	if c.status == ConnectionBad {
+		return false
+	}
+	return c.nonblocking
+}
 
 func (c *Conn) Flush() int {
 	if c.status == ConnectionBad {
