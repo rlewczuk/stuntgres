@@ -684,34 +684,26 @@ func (s *WindowAggregates) Evaluate(
 	return sampleCheckpoint(ctx)
 }
 
+const (
+	windowDemandMembership     uint8 = 1
+	windowDemandValidateBounds uint8 = 2
+	windowDemandPeers          uint8 = 4
+)
+
+type windowRun struct {
+	state           *State
+	node            *plan.WindowNode
+	child           *Stage
+	source          *Source
+	ntiles          []WindowNtileState
+	valueEvaluation *Context
+	demanded        []uint8
+	offsets         []windowFrameOffsets
+}
+
 func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out Stage, err error) {
-	// Mode admission belongs to the executor, before even an empty child's
-	// expressions or any support routine can run.
-	for _, call := range n.Calls {
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
-		if call.AnalysisOnly {
-			continue
-		}
-		if provider, ok := call.Provider.(*TransitionAggregate); ok {
-			mode := provider.FinalModify
-			if mode == "s" || mode == "w" {
-				evaluation := state.Evaluation(ctx)
-				identity, err := evaluation.Presentation().FormatRegprocedure(uint32(provider.Aggregate.Address().ObjectID))
-				if err != nil {
-					return Stage{}, err
-				}
-				return Stage{}, sqlstate.New("0A000", "aggregate function "+identity+" does not support use as a window function")
-			}
-			evaluation := state.Evaluation(ctx)
-			if err := provider.Start(&evaluation); err != nil {
-				return Stage{}, err
-			}
-		}
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
+	if err = admitWindowCalls(ctx, state, n.Calls); err != nil {
+		return Stage{}, err
 	}
 	child, err := OpenNode(ctx, state, n.Child)
 	if err != nil {
@@ -724,68 +716,13 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 			out, err = Stage{}, closeErr
 		}
 	}()
-	offsets := make([]windowFrameOffsets, len(n.Specs))
-	const membership, validateBounds, peers uint8 = 1, 2, 4
-	demanded := make([]uint8, len(n.Specs))
-	ntileCount := 0
-	for i, call := range n.Calls {
-		if call.AnalysisOnly {
-			continue
-		}
-		if call.Operation == plan.WindowNtile {
-			ntileCount++
-		}
-		if call.Operation.Ranking() {
-			demanded[n.SpecIndices[i]] |= peers
-		}
-		if call.Operation.FrameDependent() {
-			demanded[n.SpecIndices[i]] |= membership | validateBounds
-		}
-		if call.Operation == plan.WindowLead || call.Operation == plan.WindowLag {
-			demanded[n.SpecIndices[i]] |= validateBounds
-		}
-	}
-	if err := child.Drain(ctx); err != nil {
+	demanded, ntileCount := computeWindowDemands(n)
+	if err = child.Drain(ctx); err != nil {
 		return Stage{}, err
 	}
-	orders := make([]WindowOrderState, len(n.Specs))
-	for i := range n.Specs {
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
-		if len(n.SortIndices) != 0 && n.SortIndices[i] != i {
-			continue
-		}
-		// A pruned specification can still own the shared sort slot of a
-		// surviving specification. Prepare that surviving, preflighted recipe.
-		owner := i
-		if !n.SpecActive(owner) {
-			owner = -1
-			for j := i + 1; j < len(n.Specs); j++ {
-				if len(n.SortIndices) != 0 && n.SortIndices[j] == i && n.SpecActive(j) {
-					owner = j
-					break
-				}
-			}
-		}
-		if owner < 0 {
-			continue
-		}
-		orders[i], err = prepareWindowOrder(ctx, state, &child, n.Specs[owner])
-		if err != nil {
-			return Stage{}, err
-		}
-	}
-	for i, spec := range n.Specs {
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
-		if demanded[i]&validateBounds != 0 {
-			offsets[i], err = evaluateWindowOffsets(ctx, state, spec)
-			if err != nil {
-				return Stage{}, err
-			}
-		}
+	orders, offsets, err := prepareWindowOrders(ctx, state, &child, n, demanded)
+	if err != nil {
+		return Stage{}, err
 	}
 	count, width := child.Count(), len(n.Calls)
 	source := &Source{
@@ -807,7 +744,7 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 	if child.Selection != nil || child.Permutation != nil {
 		source.Window.Indices = make([]int, count)
 		for i := range count {
-			if err := sampleCheckpoint(ctx); err != nil {
+			if err = sampleCheckpoint(ctx); err != nil {
 				return Stage{}, err
 			}
 			source.Window.Indices[i] = child.Index(i)
@@ -822,28 +759,32 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 		}
 	}()
 	if count == 0 {
-		if err := sampleCheckpoint(ctx); err != nil {
+		if err = sampleCheckpoint(ctx); err != nil {
 			return Stage{}, err
 		}
 		success = true
 		return Stage{Source: source, Columns: n.Schema()}, nil
 	}
-	ntiles := make([]WindowNtileState, ntileCount)
+	run := windowRun{
+		state:    state,
+		node:     n,
+		child:    &child,
+		source:   source,
+		ntiles:   make([]WindowNtileState, ntileCount),
+		demanded: demanded,
+		offsets:  offsets,
+	}
 	// Reuse one frame-local evaluator and its virtual-identity buffers across
 	// actual value/ntile calls, rather than allocating them per member/output.
-	var valueEvaluation *Context
 	for _, call := range n.Calls {
-		if call.AnalysisOnly {
-			continue
-		}
-		if call.Operation.EvaluatesArgument() {
+		if !call.AnalysisOnly && call.Operation.EvaluatesArgument() {
 			evaluation := state.Evaluation(ctx)
-			valueEvaluation = &evaluation
+			run.valueEvaluation = &evaluation
 			break
 		}
 	}
 	for specIndex, spec := range n.Specs {
-		if err := sampleCheckpoint(ctx); err != nil {
+		if err = sampleCheckpoint(ctx); err != nil {
 			return Stage{}, err
 		}
 		if !n.SpecActive(specIndex) {
@@ -867,159 +808,270 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 			}
 		}
 		for partitionIndex := range ordered.partitions {
-			if err := sampleCheckpoint(ctx); err != nil {
+			if err = run.evaluateWindowPartition(ctx, specIndex, spec, ordered, &sums, &ordered.partitions[partitionIndex]); err != nil {
 				return Stage{}, err
-			}
-			partition := &ordered.partitions[partitionIndex]
-			sums.Initialized = false
-			clear(ntiles)
-			needsPeers := demanded[specIndex]&peers != 0 ||
-				demanded[specIndex]&membership != 0 &&
-					(spec.Frame.Unit != parser.FrameRows || spec.Frame.Exclusion == parser.ExcludeGroup || spec.Frame.Exclusion == parser.ExcludeTies)
-			if needsPeers && len(spec.Order) > 0 && partition.peerEnds == nil {
-				for start := 0; start < len(partition.rows); {
-					end := start + 1
-					for end < len(partition.rows) {
-						sign, err := CompareWindowRows(ctx, spec.Order, ordered.values, partition.rows[start], partition.rows[end], state.Input)
-						if err != nil {
-							return Stage{}, err
-						}
-						if sign != 0 {
-							break
-						}
-						end++
-					}
-					partition.peerEnds = append(partition.peerEnds, end)
-					start = end
-				}
-			}
-			head, tail, group, peerStart := 0, 0, 0, 0
-			for i, row := range partition.rows {
-				if err := sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
-				}
-				peerEnd := len(partition.rows)
-				if len(partition.peerEnds) > 0 {
-					for i >= partition.peerEnds[group] {
-						peerStart = partition.peerEnds[group]
-						group++
-					}
-					peerEnd = partition.peerEnds[group]
-				}
-				if demanded[specIndex]&membership != 0 && (spec.Frame.Unit == parser.FrameRows || i == peerStart) {
-					if spec.Frame.Unit == parser.FrameRows {
-						head, err = WindowRowsEndpoint(ctx, spec.Frame.Start.Kind, offsets[specIndex].integerStart, i, len(partition.rows), false)
-					} else if spec.Frame.Unit == parser.FrameGroups {
-						head, err = WindowGroupsEndpoint(ctx, spec.Frame.Start.Kind, offsets[specIndex].integerStart, partition.peerEnds, group, false)
-					} else {
-						head, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
-							Spec:      spec,
-							Bound:     spec.Frame.Start,
-							Offset:    offsets[specIndex].start,
-							Ordered:   *ordered,
-							Rows:      partition.rows,
-							PeerStart: peerStart,
-							PeerEnd:   peerEnd,
-							Cursor:    head,
-							Upper:     false,
-							Input:     state.Input,
-						})
-					}
-					if err != nil {
-						return Stage{}, err
-					}
-					if spec.Frame.Unit == parser.FrameRows {
-						tail, err = WindowRowsEndpoint(ctx, spec.Frame.End.Kind, offsets[specIndex].integerEnd, i, len(partition.rows), true)
-					} else if spec.Frame.Unit == parser.FrameGroups {
-						tail, err = WindowGroupsEndpoint(ctx, spec.Frame.End.Kind, offsets[specIndex].integerEnd, partition.peerEnds, group, true)
-					} else {
-						tail, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
-							Spec:      spec,
-							Bound:     spec.Frame.End,
-							Offset:    offsets[specIndex].end,
-							Ordered:   *ordered,
-							Rows:      partition.rows,
-							PeerStart: peerStart,
-							PeerEnd:   peerEnd,
-							Cursor:    tail,
-							Upper:     true,
-							Input:     state.Input,
-						})
-					}
-					if err != nil {
-						return Stage{}, err
-					}
-				}
-				if err := sums.Evaluate(ctx, state, &child, n.Calls, partition.rows, spec.Frame, head, tail, i, peerStart, peerEnd); err != nil {
-					return Stage{}, err
-				}
-				for _, entry := range sums.States {
-					if err := sampleCheckpoint(ctx); err != nil {
-						return Stage{}, err
-					}
-					source.Window.Values[row*width+entry.CallIndex] = entry.Result
-				}
-				ntileIndex := 0
-				for callIndex, call := range n.Calls {
-					if call.AnalysisOnly || n.SpecIndices[callIndex] != specIndex {
-						continue
-					}
-					if windowAggregateOperation(call.Operation) {
-						continue
-					}
-					if err := sampleCheckpoint(ctx); err != nil {
-						return Stage{}, err
-					}
-					var value sqltype.Value
-					switch call.Operation {
-					case plan.WindowNumber:
-						value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(i)+1)
-					case plan.WindowRank:
-						value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(peerStart)+1)
-					case plan.WindowDenseRank:
-						value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(group)+1)
-					case plan.WindowPercentRank:
-						ratio := float64(0)
-						if len(partition.rows) > 1 {
-							ratio = float64(peerStart) / float64(len(partition.rows)-1)
-						}
-						value, err = sqltype.Float(call.Expression.ResultUsage().Type, ratio)
-					case plan.WindowCumeDist:
-						value, err = sqltype.Float(call.Expression.ResultUsage().Type, float64(peerEnd)/float64(len(partition.rows)))
-					case plan.WindowNtile:
-						value, err = ntiles[ntileIndex].evaluate(ctx, valueEvaluation, &child, call, partition.rows, i)
-						ntileIndex++
-					case plan.WindowLead, plan.WindowLag:
-						value, err = evaluateWindowOffset(ctx, valueEvaluation, &child, call, partition.rows, i)
-					case plan.WindowCount:
-						value, err = WindowFrameCount(ctx, call.Expression.ResultUsage(), 0, WindowMaskCount(spec.Frame.Exclusion, head, tail, i, peerStart, peerEnd))
-					case plan.WindowFirst, plan.WindowLast, plan.WindowNth:
-						value, err = evaluateWindowValue(ctx, valueEvaluation, evaluateWindowValueInput{
-							Child:     &child,
-							Call:      call,
-							Rows:      partition.rows,
-							Frame:     spec.Frame,
-							Head:      head,
-							Tail:      tail,
-							Current:   i,
-							PeerStart: peerStart,
-							PeerEnd:   peerEnd,
-						})
-					}
-					if err != nil {
-						return Stage{}, err
-					}
-					if err := sampleCheckpoint(ctx); err != nil {
-						return Stage{}, err
-					}
-					source.Window.Values[row*width+callIndex] = value
-				}
 			}
 		}
 	}
-	if err := sampleCheckpoint(ctx); err != nil {
+	if err = sampleCheckpoint(ctx); err != nil {
 		return Stage{}, err
 	}
 	success = true
 	return Stage{Source: source, Columns: n.Schema()}, nil
+}
+
+func admitWindowCalls(ctx context.Context, state *State, calls []plan.WindowCall) error {
+	// Mode admission belongs to the executor, before even an empty child's
+	// expressions or any support routine can run.
+	for _, call := range calls {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+		if call.AnalysisOnly {
+			continue
+		}
+		if provider, ok := call.Provider.(*TransitionAggregate); ok {
+			mode := provider.FinalModify
+			if mode == "s" || mode == "w" {
+				evaluation := state.Evaluation(ctx)
+				identity, err := evaluation.Presentation().FormatRegprocedure(uint32(provider.Aggregate.Address().ObjectID))
+				if err != nil {
+					return err
+				}
+				return sqlstate.New("0A000", "aggregate function "+identity+" does not support use as a window function")
+			}
+			evaluation := state.Evaluation(ctx)
+			if err := provider.Start(&evaluation); err != nil {
+				return err
+			}
+		}
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func computeWindowDemands(n *plan.WindowNode) ([]uint8, int) {
+	demanded := make([]uint8, len(n.Specs))
+	ntileCount := 0
+	for i, call := range n.Calls {
+		if call.AnalysisOnly {
+			continue
+		}
+		if call.Operation == plan.WindowNtile {
+			ntileCount++
+		}
+		if call.Operation.Ranking() {
+			demanded[n.SpecIndices[i]] |= windowDemandPeers
+		}
+		if call.Operation.FrameDependent() {
+			demanded[n.SpecIndices[i]] |= windowDemandMembership | windowDemandValidateBounds
+		}
+		if call.Operation == plan.WindowLead || call.Operation == plan.WindowLag {
+			demanded[n.SpecIndices[i]] |= windowDemandValidateBounds
+		}
+	}
+	return demanded, ntileCount
+}
+
+func prepareWindowOrders(ctx context.Context, state *State, child *Stage, n *plan.WindowNode, demanded []uint8) ([]WindowOrderState, []windowFrameOffsets, error) {
+	orders := make([]WindowOrderState, len(n.Specs))
+	for i := range n.Specs {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return nil, nil, err
+		}
+		if len(n.SortIndices) != 0 && n.SortIndices[i] != i {
+			continue
+		}
+		// A pruned specification can still own the shared sort slot of a
+		// surviving specification. Prepare that surviving, preflighted recipe.
+		owner := i
+		if !n.SpecActive(owner) {
+			owner = -1
+			for j := i + 1; j < len(n.Specs); j++ {
+				if len(n.SortIndices) != 0 && n.SortIndices[j] == i && n.SpecActive(j) {
+					owner = j
+					break
+				}
+			}
+		}
+		if owner < 0 {
+			continue
+		}
+		order, err := prepareWindowOrder(ctx, state, child, n.Specs[owner])
+		if err != nil {
+			return nil, nil, err
+		}
+		orders[i] = order
+	}
+	offsets := make([]windowFrameOffsets, len(n.Specs))
+	for i, spec := range n.Specs {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return nil, nil, err
+		}
+		if demanded[i]&windowDemandValidateBounds != 0 {
+			offset, err := evaluateWindowOffsets(ctx, state, spec)
+			if err != nil {
+				return nil, nil, err
+			}
+			offsets[i] = offset
+		}
+	}
+	return orders, offsets, nil
+}
+
+func (r *windowRun) evaluateWindowPartition(ctx context.Context, specIndex int, spec plan.WindowSpec, ordered *WindowOrderState, sums *WindowAggregates, partition *windowPartition) error {
+	if err := sampleCheckpoint(ctx); err != nil {
+		return err
+	}
+	n := r.node
+	width := len(n.Calls)
+	sums.Initialized = false
+	clear(r.ntiles)
+	needsPeers := r.demanded[specIndex]&windowDemandPeers != 0 ||
+		r.demanded[specIndex]&windowDemandMembership != 0 &&
+			(spec.Frame.Unit != parser.FrameRows || spec.Frame.Exclusion == parser.ExcludeGroup || spec.Frame.Exclusion == parser.ExcludeTies)
+	if needsPeers && len(spec.Order) > 0 && partition.peerEnds == nil {
+		for start := 0; start < len(partition.rows); {
+			end := start + 1
+			for end < len(partition.rows) {
+				sign, err := CompareWindowRows(ctx, spec.Order, ordered.values, partition.rows[start], partition.rows[end], r.state.Input)
+				if err != nil {
+					return err
+				}
+				if sign != 0 {
+					break
+				}
+				end++
+			}
+			partition.peerEnds = append(partition.peerEnds, end)
+			start = end
+		}
+	}
+	head, tail, group, peerStart := 0, 0, 0, 0
+	for i, row := range partition.rows {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+		peerEnd := len(partition.rows)
+		if len(partition.peerEnds) > 0 {
+			for i >= partition.peerEnds[group] {
+				peerStart = partition.peerEnds[group]
+				group++
+			}
+			peerEnd = partition.peerEnds[group]
+		}
+		if r.demanded[specIndex]&windowDemandMembership != 0 && (spec.Frame.Unit == parser.FrameRows || i == peerStart) {
+			var err error
+			if spec.Frame.Unit == parser.FrameRows {
+				head, err = WindowRowsEndpoint(ctx, spec.Frame.Start.Kind, r.offsets[specIndex].integerStart, i, len(partition.rows), false)
+			} else if spec.Frame.Unit == parser.FrameGroups {
+				head, err = WindowGroupsEndpoint(ctx, spec.Frame.Start.Kind, r.offsets[specIndex].integerStart, partition.peerEnds, group, false)
+			} else {
+				head, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
+					Spec:      spec,
+					Bound:     spec.Frame.Start,
+					Offset:    r.offsets[specIndex].start,
+					Ordered:   *ordered,
+					Rows:      partition.rows,
+					PeerStart: peerStart,
+					PeerEnd:   peerEnd,
+					Cursor:    head,
+					Upper:     false,
+					Input:     r.state.Input,
+				})
+			}
+			if err != nil {
+				return err
+			}
+			if spec.Frame.Unit == parser.FrameRows {
+				tail, err = WindowRowsEndpoint(ctx, spec.Frame.End.Kind, r.offsets[specIndex].integerEnd, i, len(partition.rows), true)
+			} else if spec.Frame.Unit == parser.FrameGroups {
+				tail, err = WindowGroupsEndpoint(ctx, spec.Frame.End.Kind, r.offsets[specIndex].integerEnd, partition.peerEnds, group, true)
+			} else {
+				tail, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
+					Spec:      spec,
+					Bound:     spec.Frame.End,
+					Offset:    r.offsets[specIndex].end,
+					Ordered:   *ordered,
+					Rows:      partition.rows,
+					PeerStart: peerStart,
+					PeerEnd:   peerEnd,
+					Cursor:    tail,
+					Upper:     true,
+					Input:     r.state.Input,
+				})
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if err := sums.Evaluate(ctx, r.state, r.child, n.Calls, partition.rows, spec.Frame, head, tail, i, peerStart, peerEnd); err != nil {
+			return err
+		}
+		for _, entry := range sums.States {
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+			r.source.Window.Values[row*width+entry.CallIndex] = entry.Result
+		}
+		ntileIndex := 0
+		for callIndex, call := range n.Calls {
+			if call.AnalysisOnly || n.SpecIndices[callIndex] != specIndex {
+				continue
+			}
+			if windowAggregateOperation(call.Operation) {
+				continue
+			}
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+			var value sqltype.Value
+			var err error
+			switch call.Operation {
+			case plan.WindowNumber:
+				value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(i)+1)
+			case plan.WindowRank:
+				value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(peerStart)+1)
+			case plan.WindowDenseRank:
+				value, err = sqltype.Integer(call.Expression.ResultUsage().Type, int64(group)+1)
+			case plan.WindowPercentRank:
+				ratio := float64(0)
+				if len(partition.rows) > 1 {
+					ratio = float64(peerStart) / float64(len(partition.rows)-1)
+				}
+				value, err = sqltype.Float(call.Expression.ResultUsage().Type, ratio)
+			case plan.WindowCumeDist:
+				value, err = sqltype.Float(call.Expression.ResultUsage().Type, float64(peerEnd)/float64(len(partition.rows)))
+			case plan.WindowNtile:
+				value, err = r.ntiles[ntileIndex].evaluate(ctx, r.valueEvaluation, r.child, call, partition.rows, i)
+				ntileIndex++
+			case plan.WindowLead, plan.WindowLag:
+				value, err = evaluateWindowOffset(ctx, r.valueEvaluation, r.child, call, partition.rows, i)
+			case plan.WindowCount:
+				value, err = WindowFrameCount(ctx, call.Expression.ResultUsage(), 0, WindowMaskCount(spec.Frame.Exclusion, head, tail, i, peerStart, peerEnd))
+			case plan.WindowFirst, plan.WindowLast, plan.WindowNth:
+				value, err = evaluateWindowValue(ctx, r.valueEvaluation, evaluateWindowValueInput{
+					Child:     r.child,
+					Call:      call,
+					Rows:      partition.rows,
+					Frame:     spec.Frame,
+					Head:      head,
+					Tail:      tail,
+					Current:   i,
+					PeerStart: peerStart,
+					PeerEnd:   peerEnd,
+				})
+			}
+			if err != nil {
+				return err
+			}
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+			r.source.Window.Values[row*width+callIndex] = value
+		}
+	}
+	return nil
 }

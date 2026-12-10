@@ -59,39 +59,34 @@ func (s *AggregateDistinctState) Admit(ctx context.Context, grouping []plan.Grou
 	return true, sampleCheckpoint(ctx)
 }
 
+type aggregateRun struct {
+	state         *State
+	node          *plan.AggregateNode
+	evaluation    Context
+	output        sqltype.OutputEnvironment
+	sets          [][]int
+	groups        []QueryGroup
+	scratch       []sqltype.Value
+	orderedWidth  int
+	hasDistinct   bool
+	directWidth   int
+	argumentWidth int
+}
+
 func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode) (out Stage, err error) {
 	if n.PresenceOnly {
 		return OpenNode(ctx, state, n.Child)
 	}
-	if err := util.ExecutionCheckpoint(ctx, "query.aggregate"); err != nil {
+	if err = util.ExecutionCheckpoint(ctx, "query.aggregate"); err != nil {
 		return Stage{}, err
 	}
-	evaluation := state.Evaluation(ctx)
-	for _, call := range n.Calls {
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
-		if state.aggregatePartials == nil {
-			// Admit one aggregate support/input initialization, before the child
-			// is materialized. This is not admission for ordered-input sorting.
-			if err := workadmission.Admit(ctx, workadmission.WorkAggregateInput); err != nil {
-				return Stage{}, err
-			}
-			if err := AdmitAggregateSupport(&evaluation, &call); err != nil {
-				return Stage{}, err
-			}
-			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
-			}
-		}
-		if provider, ok := call.Provider.(*TransitionAggregate); ok && state.aggregatePartials == nil {
-			if err := provider.Start(&evaluation); err != nil {
-				return Stage{}, err
-			}
-		}
-		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
-		}
+	run := aggregateRun{
+		state:      state,
+		node:       n,
+		evaluation: state.Evaluation(ctx),
+	}
+	if err = admitAggregateCalls(ctx, state, n.Calls, &run.evaluation); err != nil {
+		return Stage{}, err
 	}
 	child, err := OpenNode(ctx, state, n.Child)
 	if err != nil {
@@ -108,177 +103,218 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 			out, err = Stage{}, closeErr
 		}
 	}()
-	if err := child.Drain(ctx); err != nil {
+	if err = child.Drain(ctx); err != nil {
 		return Stage{}, err
 	}
+	if err = run.buildAggregateGroups(ctx, &child); err != nil {
+		return Stage{}, err
+	}
+	if state.aggregatePartials != nil {
+		*state.aggregatePartials = run.groups
+		return Stage{}, sampleCheckpoint(ctx)
+	}
+	source, err := run.finalizeAggregateGroups(ctx, &child)
+	if err != nil {
+		return Stage{}, err
+	}
+	if err = child.Close(); err != nil {
+		return Stage{}, err
+	}
+	return Stage{Source: source, Columns: n.Schema()}, nil
+}
+
+func admitAggregateCalls(ctx context.Context, state *State, calls []plan.AggregateCall, evaluation *Context) error {
+	for _, call := range calls {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+		if state.aggregatePartials == nil {
+			// Admit one aggregate support/input initialization, before the child
+			// is materialized. This is not admission for ordered-input sorting.
+			if err := workadmission.Admit(ctx, workadmission.WorkAggregateInput); err != nil {
+				return err
+			}
+			if err := AdmitAggregateSupport(evaluation, &call); err != nil {
+				return err
+			}
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+		}
+		if provider, ok := call.Provider.(*TransitionAggregate); ok && state.aggregatePartials == nil {
+			if err := provider.Start(evaluation); err != nil {
+				return err
+			}
+		}
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *aggregateRun) newAggregateGroup(ctx context.Context, occurrence int) (int, error) {
+	if err := sampleCheckpoint(ctx); err != nil {
+		return 0, err
+	}
+	n := r.node
+	group := QueryGroup{occurrence: occurrence, Keys: make([]sqltype.Value, len(n.Schema())), states: make([]any, len(n.Calls))}
+	if r.orderedWidth > 0 {
+		group.ordered = make([][]sqltype.Value, len(n.Calls))
+	}
+	if r.hasDistinct {
+		group.distinct = make([]AggregateDistinctState, len(n.Calls))
+	}
+	for k, key := range n.Keys {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return 0, err
+		}
+		group.Keys[k] = sqltype.Null(key.ResultUsage().Type)
+	}
+	for _, k := range r.sets[occurrence] {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return 0, err
+		}
+		group.Keys[k] = r.scratch[k]
+	}
+	if slot := len(n.Keys) + len(n.Calls); slot < len(group.Keys) {
+		value, err := sqltype.Integer(n.Schema()[slot].Usage.Type, int64(occurrence))
+		if err != nil {
+			return 0, err
+		}
+		group.Keys[slot] = value
+	}
+	for i, dependent := range n.Dependent {
+		value, err := dependent.Eval(&r.evaluation)
+		if err != nil {
+			return 0, err
+		}
+		if err := sampleCheckpoint(ctx); err != nil {
+			return 0, err
+		}
+		if value.Type() != dependent.ResultUsage().Type {
+			return 0, fmt.Errorf("stuntgres: invalid dependent group value")
+		}
+		group.Keys[n.DependentStart()+i] = value
+	}
+	for i, call := range n.Calls {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return 0, err
+		}
+		var err error
+		if provider, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
+			group.states[i], err = provider.InitWithContext(ctx, &r.evaluation)
+		} else if provider, ok := call.Provider.(functions.ContextualAggregateProvider); ok {
+			group.states[i], err = provider.InitWithEnvironment(ctx, r.output)
+		} else {
+			group.states[i], err = call.Provider.Init(ctx)
+		}
+		if err != nil {
+			return 0, err
+		}
+		if err = sampleCheckpoint(ctx); err != nil {
+			return 0, err
+		}
+	}
+	r.groups = append(r.groups, group)
+	return len(r.groups) - 1, nil
+}
+
+func (r *aggregateRun) buildAggregateGroups(ctx context.Context, child *Stage) error {
+	n := r.node
 	sets := n.Sets
 	if sets == nil {
 		keys := make([]int, len(n.Keys))
 		for i := range keys {
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return err
 			}
 			keys[i] = i
 		}
 		sets = [][]int{keys}
 	}
-	groups := make([]QueryGroup, 0)
+	r.sets = sets
+	r.groups = make([]QueryGroup, 0)
 	var buckets []map[uint64][]int
-	if !state.Methods.NoHashAgg {
+	if !r.state.Methods.NoHashAgg {
 		buckets = make([]map[uint64][]int, len(sets))
 	}
 	indices := make([]int, len(sets))
 	for i := range indices {
 		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
+			return err
 		}
 		indices[i] = -1
 	}
-	scratch := make([]sqltype.Value, len(n.Keys))
+	r.scratch = make([]sqltype.Value, len(n.Keys))
 	var hashes []uint64
-	if !state.Methods.NoHashAgg {
+	if !r.state.Methods.NoHashAgg {
 		hashes = make([]uint64, len(n.Keys))
 	}
-	orderedWidth := 0
-	hasDistinct := false
-	directWidth := 0
-	argumentWidth := 0
 	for _, call := range n.Calls {
 		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
+			return err
 		}
-		hasDistinct = hasDistinct || len(call.Distinct) > 0
-		argumentWidth = max(argumentWidth, len(call.Arguments))
-		if len(call.Direct) > directWidth {
-			directWidth = len(call.Direct)
+		r.hasDistinct = r.hasDistinct || len(call.Distinct) > 0
+		r.argumentWidth = max(r.argumentWidth, len(call.Arguments))
+		if len(call.Direct) > r.directWidth {
+			r.directWidth = len(call.Direct)
 		}
-		if !ownedOrderedAggregate(call.Provider) && call.StageWidth > orderedWidth {
-			orderedWidth = call.StageWidth
+		if !ownedOrderedAggregate(call.Provider) && call.StageWidth > r.orderedWidth {
+			r.orderedWidth = call.StageWidth
 		}
 	}
-	tuple := make([]sqltype.Value, orderedWidth)
-	arguments := make([]sqltype.Value, argumentWidth)
-	distinctTuple := make([]sqltype.Value, argumentWidth)
-	// Reserved ordinary payload slots keep the hypothetical target in the
-	// same layout as retained input tuples. Reused only after finalization.
-	var directLocal [2]sqltype.Value
-	directValues := directLocal[:]
-	if directWidth > 0 {
-		directValues = make([]sqltype.Value, 2+directWidth)
-	}
-	output := aggregateOutput(&evaluation)
-	newGroup := func(occurrence int) (int, error) {
-		if err := sampleCheckpoint(ctx); err != nil {
-			return 0, err
-		}
-		group := QueryGroup{occurrence: occurrence, Keys: make([]sqltype.Value, len(n.Schema())), states: make([]any, len(n.Calls))}
-		if orderedWidth > 0 {
-			group.ordered = make([][]sqltype.Value, len(n.Calls))
-		}
-		if hasDistinct {
-			group.distinct = make([]AggregateDistinctState, len(n.Calls))
-		}
-		for k, key := range n.Keys {
-			if err := sampleCheckpoint(ctx); err != nil {
-				return 0, err
-			}
-			group.Keys[k] = sqltype.Null(key.ResultUsage().Type)
-		}
-		for _, k := range sets[occurrence] {
-			if err := sampleCheckpoint(ctx); err != nil {
-				return 0, err
-			}
-			group.Keys[k] = scratch[k]
-		}
-		if slot := len(n.Keys) + len(n.Calls); slot < len(group.Keys) {
-			value, err := sqltype.Integer(n.Schema()[slot].Usage.Type, int64(occurrence))
-			if err != nil {
-				return 0, err
-			}
-			group.Keys[slot] = value
-		}
-		for i, dependent := range n.Dependent {
-			value, err := dependent.Eval(&evaluation)
-			if err != nil {
-				return 0, err
-			}
-			if err := sampleCheckpoint(ctx); err != nil {
-				return 0, err
-			}
-			if value.Type() != dependent.ResultUsage().Type {
-				return 0, fmt.Errorf("stuntgres: invalid dependent group value")
-			}
-			group.Keys[n.DependentStart()+i] = value
-		}
-		for i, call := range n.Calls {
-			if err := sampleCheckpoint(ctx); err != nil {
-				return 0, err
-			}
-			var err error
-			if provider, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
-				group.states[i], err = provider.InitWithContext(ctx, &evaluation)
-			} else if provider, ok := call.Provider.(functions.ContextualAggregateProvider); ok {
-				group.states[i], err = provider.InitWithEnvironment(ctx, output)
-			} else {
-				group.states[i], err = call.Provider.Init(ctx)
-			}
-			if err != nil {
-				return 0, err
-			}
-			if err = sampleCheckpoint(ctx); err != nil {
-				return 0, err
-			}
-		}
-		groups = append(groups, group)
-		return len(groups) - 1, nil
-	}
+	tuple := make([]sqltype.Value, r.orderedWidth)
+	arguments := make([]sqltype.Value, r.argumentWidth)
+	distinctTuple := make([]sqltype.Value, r.argumentWidth)
+	r.output = aggregateOutput(&r.evaluation)
 	for occurrence, set := range sets {
 		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
+			return err
 		}
 		if len(set) == 0 {
-			index, err := newGroup(occurrence)
+			index, err := r.newAggregateGroup(ctx, occurrence)
 			if err != nil {
-				return Stage{}, err
+				return err
 			}
 			indices[occurrence] = index
 		}
 	}
 	for i := range child.Count() {
 		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
+			return err
 		}
-		evaluation.BindQueryRow(child.Source, child.Index(i))
+		r.evaluation.BindQueryRow(child.Source, child.Index(i))
 		for k, key := range n.Keys {
-			value, err := key.Eval(&evaluation)
+			value, err := key.Eval(&r.evaluation)
 			if err != nil {
-				return Stage{}, err
+				return err
 			}
 			if err = sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return err
 			}
 			value, err = n.Grouping[k].PrepareKey(ctx, value)
 			if err != nil {
-				return Stage{}, err
+				return err
 			}
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return err
 			}
-			scratch[k] = value
-			if !state.Methods.NoHashAgg {
-				h, err := n.Grouping[k].HashWithEvaluation(ctx, value, &evaluation)
+			r.scratch[k] = value
+			if !r.state.Methods.NoHashAgg {
+				h, err := n.Grouping[k].HashWithEvaluation(ctx, value, &r.evaluation)
 				if err != nil {
-					return Stage{}, err
+					return err
 				}
 				if err := sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
+					return err
 				}
 				hashes[k] = h
 			}
 		}
 		for occurrence, set := range sets {
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return err
 			}
 			if len(set) == 0 {
 				continue
@@ -286,26 +322,26 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 			hash := uint64(14695981039346656037)
 			index := -1
 			var err error
-			if state.Methods.NoHashAgg {
-				index, err = findEqualityQueryGroup(ctx, n.Grouping, scratch, set, groups, occurrence, &evaluation)
+			if r.state.Methods.NoHashAgg {
+				index, err = findEqualityQueryGroup(ctx, n.Grouping, r.scratch, set, r.groups, occurrence, &r.evaluation)
 			} else {
 				for _, k := range set {
 					if err := sampleCheckpoint(ctx); err != nil {
-						return Stage{}, err
+						return err
 					}
 					hash = (hash ^ hashes[k]) * 1099511628211
 				}
-				index, err = FindQueryGroup(ctx, n.Grouping, scratch, set, groups, buckets[occurrence][hash], &evaluation)
+				index, err = FindQueryGroup(ctx, n.Grouping, r.scratch, set, r.groups, buckets[occurrence][hash], &r.evaluation)
 			}
 			if err != nil {
-				return Stage{}, err
+				return err
 			}
 			if index < 0 {
-				index, err = newGroup(occurrence)
+				index, err = r.newAggregateGroup(ctx, occurrence)
 				if err != nil {
-					return Stage{}, err
+					return err
 				}
-				if !state.Methods.NoHashAgg {
+				if !r.state.Methods.NoHashAgg {
 					if buckets[occurrence] == nil {
 						buckets[occurrence] = make(map[uint64][]int)
 					}
@@ -316,22 +352,22 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 		}
 		for p, call := range n.Calls {
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return err
 			}
 			if call.Filter != nil {
-				filter, err := call.Filter.Eval(&evaluation)
+				filter, err := call.Filter.Eval(&r.evaluation)
 				if err != nil {
-					return Stage{}, err
+					return err
 				}
 				if err := sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
+					return err
 				}
 				if filter.IsNull() {
 					continue
 				}
 				admit, err := filter.Boolean()
 				if err != nil {
-					return Stage{}, err
+					return err
 				}
 				if !admit {
 					continue
@@ -339,12 +375,13 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 			}
 			values := arguments[:len(call.Arguments)]
 			for j, argument := range call.Arguments {
-				values[j], err = argument.Eval(&evaluation)
+				value, err := argument.Eval(&r.evaluation)
 				if err != nil {
-					return Stage{}, err
+					return err
 				}
+				values[j] = value
 				if err = sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
+					return err
 				}
 			}
 			bufferOrdered := len(call.Order) > 0 && !ownedOrderedAggregate(call.Provider)
@@ -352,28 +389,29 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 				copy(tuple, values)
 				for _, key := range call.Order {
 					if key.Slot < 0 {
-						tuple[key.Cache], err = key.Expression.Eval(&evaluation)
+						value, err := key.Expression.Eval(&r.evaluation)
 						if err != nil {
-							return Stage{}, err
+							return err
 						}
+						tuple[key.Cache] = value
 					}
 					if key.Slot < 0 && tuple[key.Cache].Type() != key.Expression.ResultUsage().Type {
-						return Stage{}, fmt.Errorf("stuntgres: invalid aggregate ordering value")
+						return fmt.Errorf("stuntgres: invalid aggregate ordering value")
 					}
 					if err := sampleCheckpoint(ctx); err != nil {
-						return Stage{}, err
+						return err
 					}
 				}
 			}
 			for _, index := range indices {
 				if err := sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
+					return err
 				}
 				if len(call.Distinct) > 0 {
 					copy(distinctTuple, values)
-					admit, err := groups[index].distinct[p].Admit(ctx, call.Distinct, distinctTuple[:len(call.Distinct)], &evaluation)
+					admit, err := r.groups[index].distinct[p].Admit(ctx, call.Distinct, distinctTuple[:len(call.Distinct)], &r.evaluation)
 					if err != nil {
-						return Stage{}, err
+						return err
 					}
 					if !admit {
 						continue
@@ -381,48 +419,56 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 				}
 				if bufferOrdered {
 					if len(values) == 0 || !values[0].IsNull() || call.IncludeNulls {
-						groups[index].ordered[p] = append(groups[index].ordered[p], tuple[:call.StageWidth]...)
+						r.groups[index].ordered[p] = append(r.groups[index].ordered[p], tuple[:call.StageWidth]...)
 					}
 					continue
 				}
 				if len(values) > 0 && values[0].IsNull() && !call.IncludeNulls {
 					continue
 				}
-				if err := call.Provider.Advance(ctx, groups[index].states[p], values, &evaluation); err != nil {
-					return Stage{}, err
+				if err := call.Provider.Advance(ctx, r.groups[index].states[p], values, &r.evaluation); err != nil {
+					return err
 				}
 				if err := sampleCheckpoint(ctx); err != nil {
-					return Stage{}, err
+					return err
 				}
 			}
 		}
 	}
-	if state.aggregatePartials != nil {
-		*state.aggregatePartials = groups
-		return Stage{}, sampleCheckpoint(ctx)
+	return nil
+}
+
+func (r *aggregateRun) finalizeAggregateGroups(ctx context.Context, child *Stage) (*Source, error) {
+	// Reserved ordinary payload slots keep the hypothetical target in the
+	// same layout as retained input tuples. Reused only after finalization.
+	var directLocal [2]sqltype.Value
+	directValues := directLocal[:]
+	if r.directWidth > 0 {
+		directValues = make([]sqltype.Value, 2+r.directWidth)
 	}
-	rows := make([][]sqltype.Value, len(groups))
-	for i, group := range groups {
+	n := r.node
+	rows := make([][]sqltype.Value, len(r.groups))
+	for i, group := range r.groups {
 		if err := sampleCheckpoint(ctx); err != nil {
-			return Stage{}, err
+			return nil, err
 		}
 		row := group.Keys
 		// Direct arguments use the final group-key frame, never an input row.
-		evaluation.Row = row
+		r.evaluation.Row = row
 		for p, call := range n.Calls {
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return nil, err
 			}
 			var value sqltype.Value
 			var err error
 			direct := directValues[2 : 2+len(call.Direct)]
 			for j, expression := range call.Direct {
-				direct[j], err = expression.Eval(&evaluation)
+				direct[j], err = expression.Eval(&r.evaluation)
 				if err == nil {
 					err = sampleCheckpoint(ctx)
 				}
 				if err != nil {
-					return Stage{}, err
+					return nil, err
 				}
 			}
 			if provider, ordered := call.Provider.(functions.OrderedAggregate); ordered {
@@ -436,32 +482,32 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 						value = prepared.Value
 					} else {
 						var input OrderedAggregateInput
-						input, err = sortOrderedAggregate(ctx, state, call, group.ordered[p])
+						input, err = sortOrderedAggregate(ctx, r.state, call, group.ordered[p])
 						if err == nil {
-							value, err = provider.FinalizeOrdered(ctx, prepared, input.Borrowed(directValues[:2+len(call.Direct)]), state.Input)
+							value, err = provider.FinalizeOrdered(ctx, prepared, input.Borrowed(directValues[:2+len(call.Direct)]), r.state.Input)
 						}
 					}
 				}
 			} else {
 				if len(call.Order) > 0 && !ownedOrderedAggregate(call.Provider) {
-					err = replayOrderedAggregate(ctx, state, call, group.states[p], group.ordered[p])
+					err = replayOrderedAggregate(ctx, r.state, call, group.states[p], group.ordered[p])
 				}
 				if err == nil {
 					if contextual, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
-						value, err = contextual.FinalizeWithContext(ctx, group.states[p], direct, &evaluation)
+						value, err = contextual.FinalizeWithContext(ctx, group.states[p], direct, &r.evaluation)
 					} else {
 						value, err = call.Provider.Finalize(ctx, group.states[p])
 					}
 				}
 			}
 			if err != nil {
-				return Stage{}, err
+				return nil, err
 			}
 			if err := sampleCheckpoint(ctx); err != nil {
-				return Stage{}, err
+				return nil, err
 			}
 			if value.Type() != call.Provider.ResultUsage().Type {
-				return Stage{}, fmt.Errorf("stuntgres: invalid finalized aggregate value")
+				return nil, fmt.Errorf("stuntgres: invalid finalized aggregate value")
 			}
 			row[len(n.Keys)+p] = value
 		}
@@ -469,7 +515,7 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 	}
 	// A nested aggregate borrows the captured input occurrence. Its grouped
 	// layout must not replace or close that shared source (or an outer frame).
-	source := &Source{
+	return &Source{
 		Anonymous: rows,
 		Kind:      SourceMaterialized,
 		Flat: FlatRows{
@@ -478,11 +524,7 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 		Authority: child.Source.Authority,
 		Host:      child.Source.Host,
 		Locks:     child.Source.Locks,
-	}
-	if err := child.Close(); err != nil {
-		return Stage{}, err
-	}
-	return Stage{Source: source, Columns: n.Schema()}, nil
+	}, nil
 }
 
 func FindQueryGroup(
