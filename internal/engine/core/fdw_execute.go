@@ -139,11 +139,29 @@ func (s *StatementScope) setForeignCursor(cursor *sqlCursor) {
 	}
 }
 
-// setForeignLexical installs the scan owner and cursor saved around a SQL
-// routine body.
-func (s *StatementScope) setForeignLexical(owner *exec.ForeignScanHolder, cursor *sqlCursor) {
-	if owner != nil || cursor != nil || s.foreignTablesSlot != nil {
-		f := s.foreignTables()
-		f.holder, f.cursor = owner, cursor
+type foreignRoutineLexical struct {
+	holder *exec.ForeignScanHolder
+	cursor *sqlCursor
+}
+
+func (f *foreignTableScope) saveRoutineLexical() foreignRoutineLexical {
+	if f == nil {
+		return foreignRoutineLexical{}
+	}
+	return foreignRoutineLexical{holder: f.holder, cursor: f.cursor}
+}
+
+func (f *foreignTableScope) restoreRoutineLexical(saved foreignRoutineLexical) {
+	if f == nil {
+		return
+	}
+	f.holder, f.cursor = saved.holder, saved.cursor
+}
+
+// restoreForeignLexical installs the scan owner and cursor saved around a SQL
+// routine body; restoring empty values never allocates the slot.
+func (s *StatementScope) restoreForeignLexical(saved foreignRoutineLexical) {
+	if saved.holder != nil || saved.cursor != nil || s.foreignTablesSlot != nil {
+		s.foreignTables().restoreRoutineLexical(saved)
 	}
 }

@@ -43,7 +43,7 @@ func (s *StatementScope) newPLRun(d *catalog.Procedure, f *proc.PLFrame, read ca
 	inv := &plInvocation{host: plHost{s: s, d: d, read: read}}
 	inv.host.run = &inv.run
 	inv.run = proc.PLRun{Host: &inv.host, Frame: f}
-	inv.host.identity = s.sqlRoutine.plDiagnostic
+	inv.host.identity = s.sqlRoutineDemandOrZero().plDiagnostic
 	if d != nil {
 		inv.run.Definition = d.SQL
 	}

@@ -24,10 +24,11 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	s := h.s
 	raw, checked := in.Syntax.SQL, in.SQL
 	set := checked.Kind == parser.PLReturnQuerySQL
-	identity := s.sqlRoutine.plDiagnostic
+	identity := s.sqlRoutineDemandOrZero().plDiagnostic
 	restore := s.ActivateSQLRoutine(nil, h.read)
-	s.sqlRoutine.scalar, s.sqlRoutine.rows = false, true
-	s.sqlRoutine.plDiagnostic = identity
+	r := s.sqlRoutineDemand()
+	r.scalar, r.rows = false, true
+	r.plDiagnostic = identity
 	statement := checked.Query
 	lexical := true
 	switch statement.(type) {
@@ -36,7 +37,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		lexical = false
 	}
 	if lexical {
-		s.sqlRoutine.lexical = f
+		r.lexical = f
 	}
 	action := plIntoAction
 	if checked.Kind == parser.PLPerformSQL {
@@ -92,7 +93,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			publishPLSetStatus(run, f, sinkStart)
 		}
 	}()
-	s.sqlRoutine.plPlanning = true
+	s.sqlRoutineDemand().plPlanning = true
 	traits := session.StatementTraits(statement)
 	noTuples := func() error {
 		tag, _, _, _ := traits.Completion(session.TxIdle)
@@ -173,9 +174,9 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if err = s.AcquireRelation(statement, !describeOnly); err != nil {
 		return failure(err)
 	}
-	s.sqlRoutine.plDescribeOnly = describeOnly
+	s.sqlRoutineDemand().plDescribeOnly = describeOnly
 	description, e := s.Engine().describeOperation(s, statement)
-	s.sqlRoutine.plDescribeOnly = false
+	s.sqlRoutineDemand().plDescribeOnly = false
 	if e != nil {
 		return failure(e)
 	}
@@ -199,10 +200,11 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	s.Expected = &description
 	var outputs []analyze.PLCallOutput
 	if checked.Kind == parser.PLCallSQL {
-		if s.sqlRoutine.plCallBinding == nil {
+		callBinding := s.sqlRoutineDemandOrZero().plCallBinding
+		if callBinding == nil {
 			return fmt.Errorf("stuntgres: missing selected PL CALL binding")
 		}
-		outputs = s.sqlRoutine.plCallBinding.PLCallOutputs
+		outputs = callBinding.PLCallOutputs
 		if e = validatePLCallOutputs(f, outputs); e != nil {
 			return runtimeFailure(e)
 		}

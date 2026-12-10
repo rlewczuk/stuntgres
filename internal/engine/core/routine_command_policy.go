@@ -29,7 +29,8 @@ func (s *StatementScope) activateRoutineCommandPolicy(d *catalog.Procedure, cons
 }
 
 func (s *StatementScope) activateCommandPolicy(readOnly, constantPlanning bool) func() {
-	previous := s.sqlRoutine.policy
+	wasNil := s.sqlRoutine == nil
+	previous := s.sqlRoutineDemandOrZero().policy
 	ref := s.TxRef
 	policy := routineCommandPolicy{active: true, readOnly: readOnly, writes: s.OwnWrites, deletes: s.OwnDeletes}
 	if s.View != nil {
@@ -40,19 +41,24 @@ func (s *StatementScope) activateCommandPolicy(readOnly, constantPlanning bool) 
 		// keep their reached command's merged private frontier.
 		policy.base, policy.writes, policy.deletes = previous.base, previous.writes, previous.deletes
 	}
-	s.sqlRoutine.policy = policy
+	s.sqlRoutineDemand().policy = policy
 	return func() {
+		if wasNil {
+			s.sqlRoutine = nil
+			return
+		}
 		if s.TxRef != ref {
 			previous.base, previous.writes, previous.deletes = nil, nil, nil
 		}
-		s.sqlRoutine.policy = previous
+		s.sqlRoutineDemand().policy = previous
 	}
 }
 
 // Optimizable commands must reach analysis before the readonly decision; in
 // particular row marks and modifying CTEs belong to the executable binding.
 func (s *StatementScope) routineUtilityEligibility(statement parser.Statement) error {
-	if !s.sqlRoutine.policy.readOnly && !s.sqlRoutine.readOnlySPI {
+	r := s.sqlRoutineDemandOrZero()
+	if !r.policy.readOnly && !r.readOnlySPI {
 		return nil
 	}
 	switch statement.(type) {
@@ -68,7 +74,8 @@ func (s *StatementScope) routineReadOnlyEligibility(statement parser.Statement, 
 			loop.readOnly = plLoopReadOnly(statement, query.Root)
 		}
 	}
-	if !s.sqlRoutine.readOnlySPI && !s.sqlRoutine.policy.readOnly {
+	r := s.sqlRoutineDemandOrZero()
+	if !r.readOnlySPI && !r.policy.readOnly {
 		return nil
 	}
 	if tag := routineReadOnlyViolation(statement, read, sources, query); tag != "" {

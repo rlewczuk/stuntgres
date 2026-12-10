@@ -43,9 +43,7 @@ func (s *StatementScope) invokePLRoutine(
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	previousIdentity := s.sqlRoutine.plDiagnostic
-	s.sqlRoutine.plDiagnostic = identity
-	defer func() { s.sqlRoutine.plDiagnostic = previousIdentity }()
+	defer s.pushPLDiagnostic(identity)()
 	run := s.newPLRun(d, nil, read)
 	run.Values = values
 	return run.Invoke(input, collation)
@@ -60,9 +58,10 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 	defer func() { s.invocation.atomic = previousAtomic }()
 	// PL scalar cardinality is checked by its consumer, not SQL functions'
 	// one-column first-row demand. Only plArgumentRow requests a first row.
-	s.sqlRoutine.scalar = false
-	s.sqlRoutine.plPlanning = true
-	s.sqlRoutine.assignment = assignment
+	r := s.sqlRoutineDemand()
+	r.scalar = false
+	r.plPlanning = true
+	r.assignment = assignment
 	admission := statement
 	if assignment != nil && assignment.Raw != nil {
 		copy := *statement
@@ -91,7 +90,7 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 		},
 	)
 	if err != nil {
-		if s.sqlRoutine.plPlanning {
+		if s.sqlRoutineDemandOrZero().plPlanning {
 			return Result{}, &proc.PLExpressionPlanningError{Err: err}
 		}
 		return Result{}, err
@@ -122,7 +121,7 @@ func (s *StatementScope) evaluatePLExpression(
 	// to a shared program or every invocation of a recursive routine.
 	for active := s.invocation.expression; active != nil; active = active.parent {
 		if active.site == statement {
-			s.sqlRoutine.plExpressionFallback = true
+			s.sqlRoutineDemand().plExpressionFallback = true
 			break
 		}
 	}
@@ -132,7 +131,7 @@ func (s *StatementScope) evaluatePLExpression(
 		s.invocation.expression = node
 		defer func() { s.invocation.expression = node.parent; *node = plExpressionLive{} }()
 	}
-	s.sqlRoutine.lexical = f
+	s.sqlRoutineDemand().lexical = f
 	s.stmtStats.source = parser.PLExpressionSource(f.Program.Source, span.Start, span.End)
 	s.stmtStats.offset = span.Start.Offset
 	result, err := s.executePLExpressionQuery(f, statement, assignment)
@@ -156,7 +155,7 @@ func (s *StatementScope) evaluatePLExpression(
 		return value, usage, false, err
 	}
 	if !present {
-		if !s.sqlRoutine.plSimpleExpression {
+		if !s.sqlRoutineDemandOrZero().plSimpleExpression {
 			f.SetRowCount(0)
 		}
 		return sqltype.Null(usage.Type), usage, false, nil
@@ -166,7 +165,7 @@ func (s *StatementScope) evaluatePLExpression(
 	if err != nil {
 		return value, usage, false, err
 	}
-	if !s.sqlRoutine.plSimpleExpression {
+	if !s.sqlRoutineDemandOrZero().plSimpleExpression {
 		if more {
 			f.SetRowCount(2)
 		} else {
@@ -282,8 +281,8 @@ func (s *StatementScope) finishPLComposite(candidate sqltype.Value, target *sqlt
 }
 
 func (s *StatementScope) plRoutineDiagnosticIdentity(read catalog.Read, d *catalog.Procedure) string {
-	if s.sqlRoutine.plDiagnostic != "" {
-		return s.sqlRoutine.plDiagnostic
+	if identity := s.sqlRoutineDemandOrZero().plDiagnostic; identity != "" {
+		return identity
 	}
 	return formatPLDiagnosticIdentity(read, nil, nil, d)
 }

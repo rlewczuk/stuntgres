@@ -119,8 +119,8 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 	f.source = s.Op.OriginalSQL
 	if s.stmtStats.source != "" {
 		f.source = s.stmtStats.source
-	} else if s.sqlRoutine.definition != nil {
-		f.source = s.sqlRoutine.definition.Source
+	} else if d := s.sqlRoutineDemandOrZero().definition; d != nil {
+		f.source = d.Source
 	}
 	f.context = s.invocation.currentPLContext()
 	s.autoExp.frame = f

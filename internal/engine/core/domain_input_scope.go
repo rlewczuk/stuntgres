@@ -88,3 +88,16 @@ type domainScope struct {
 func (d *domainScope) endAdmission() {
 	d.PreparedChecks, d.evaluation = nil, nil
 }
+
+type domainRoutineLexical struct {
+	evaluation   *exec.Context
+	inputCatalog catalog.Read
+}
+
+func (d *domainScope) saveRoutineLexical() domainRoutineLexical {
+	return domainRoutineLexical{evaluation: d.evaluation, inputCatalog: d.InputCatalog}
+}
+
+func (d *domainScope) restoreRoutineLexical(saved domainRoutineLexical) {
+	d.evaluation, d.InputCatalog = saved.evaluation, saved.inputCatalog
+}

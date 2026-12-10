@@ -100,7 +100,8 @@ func (h *statementHost) ExecuteNestedSQL(statement parser.Statement, read catalo
 	}
 	defer func() { err = restore(err) }()
 	s.stmtStats.source = request.Text
-	s.sqlRoutine.scalar, s.sqlRoutine.nestedCursor, s.sqlRoutine.readOnlySPI = false, true, request.ReadOnly
+	r := s.sqlRoutineDemand()
+	r.scalar, r.nestedCursor, r.readOnlySPI = false, true, request.ReadOnly
 	diagnose := func(err error) error {
 		if request.Diagnose {
 			if request.FreshCommand {
@@ -172,7 +173,7 @@ func (s *StatementScope) activateNestedSource(read catalog.Read) func(error) err
 	outer := s.View
 	restore := s.ActivateSQLRoutine(nil, read)
 	if outer != nil {
-		s.sqlRoutine.sourceBase = outer.Load()
+		s.sqlRoutineDemand().sourceBase = outer.Load()
 	}
 	return restore
 }
@@ -182,7 +183,7 @@ func (s *StatementScope) prepareNestedStatement(statement parser.Statement, read
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()
 	s.View, s.rlsDataRefs = view, refs
-	s.sqlRoutine.scalar = false
+	s.sqlRoutineDemand().scalar = false
 	if err = s.AcquireRelation(statement, true); err != nil {
 		return err
 	}

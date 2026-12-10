@@ -372,14 +372,15 @@ func admitForeignWriteLocked(op *session.Operation, stmt parser.Statement, b ana
 // recipes before executor startup: protocol Bind and Execute, a plain protocol
 // SELECT and the statements of SQL routine bodies, cursors and assignments.
 func plansStaticOperators(scope *StatementScope, stmt parser.Statement) bool {
+	routine := scope.sqlRoutineDemandOrZero()
 	return scope.protocolOrZero().bind != nil ||
 		scope.protocolOrZero().execute != nil ||
 		((scope.protocolOrZero().command || scope.protocolOrZero().simple) && session.ProtocolPlainSelect(stmt)) ||
-		scope.sqlRoutine.nestedCursor ||
-		scope.sqlRoutine.lexical != nil ||
-		scope.sqlRoutine.cursor != nil ||
-		scope.sqlRoutine.assignment != nil ||
-		scope.sqlRoutine.assignmentPlanning
+		routine.nestedCursor ||
+		routine.lexical != nil ||
+		routine.cursor != nil ||
+		routine.assignment != nil ||
+		routine.assignmentPlanning
 }
 
 // installRoutineAuthorizationLocked installs the authorization view, the
@@ -520,12 +521,13 @@ func preflightBoundCommand(
 			err = view.ValidateQueryJoinExecution(evaluation, b.Update.From, auth.Catalog, 0)
 		}
 	} else if b.Query != nil {
+		routine := scope.sqlRoutineDemandOrZero()
 		root := b.Query.Root
-		if scope.sqlRoutine.assignmentPlanning {
+		if routine.assignmentPlanning {
 			root, err = plan.PLAssignmentProjection(root)
 		}
 		if err == nil {
-			if scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil {
+			if routine.lexical != nil && routine.cursor == nil {
 				preflight := *evaluation
 				preflight.PLPreflightOrigin = true
 				queryRoot, err = view.PreflightQuery(&preflight, root)
@@ -537,8 +539,8 @@ func preflightBoundCommand(
 						// Imported-parameter computation is execution even when a
 						// coercion reaches it during query preflight. Constants
 						// and admission failures retain their planning callback.
-						scope.sqlRoutine.plPlanning = false
-						err = &proc.PLExpressionExecutionError{Err: err, Simple: !scope.sqlRoutine.plArgumentRow && plan.PLSimpleExpression(b.Query.Root)}
+						scope.sqlRoutineDemand().plPlanning = false
+						err = &proc.PLExpressionExecutionError{Err: err, Simple: !routine.plArgumentRow && plan.PLSimpleExpression(b.Query.Root)}
 					}
 				}
 			} else {

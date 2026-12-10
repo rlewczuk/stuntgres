@@ -122,3 +122,21 @@ func (v *CreationScope) EndStatement() {
 	}
 	v.Namespace, v.Persistence, v.Binding, v.Changes = ids.ObjectRef{}, "", analyze.Binding{}, nil
 }
+
+// SaveRoutineLexical returns the active view-expansion stack saved around a
+// nested SQL routine activation.
+func (v *CreationScope) SaveRoutineLexical() []ids.ObjectAddress {
+	if v == nil {
+		return nil
+	}
+	return v.Active
+}
+
+// RestoreRoutineLexical restores the active view-expansion stack saved around
+// a nested SQL routine activation.
+func (v *CreationScope) RestoreRoutineLexical(active []ids.ObjectAddress) {
+	if v == nil {
+		return
+	}
+	v.Active = active
+}

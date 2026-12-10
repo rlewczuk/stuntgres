@@ -152,12 +152,13 @@ func (h *plHost) dynamicCommand(
 	previousAtomic := s.invocation.atomic
 	s.invocation.atomic = true
 	defer func() { s.invocation.atomic = previousAtomic }()
-	identity := s.sqlRoutine.plDiagnostic
+	identity := s.sqlRoutineDemandOrZero().plDiagnostic
 	restore := s.ActivateSQLRoutine(inputs, h.read)
 	s.stmtStats.source = command
-	s.sqlRoutine.scalar, s.sqlRoutine.rows, s.sqlRoutine.plPlanning = false, true, true
-	s.sqlRoutine.closedParameters = true
-	s.sqlRoutine.plDiagnostic = identity
+	r := s.sqlRoutineDemand()
+	r.scalar, r.rows, r.plPlanning = false, true, true
+	r.closedParameters = true
+	r.plDiagnostic = identity
 	var result Result
 	var finishCommand, finishEvent func(error) error
 	defer func() {

@@ -285,7 +285,7 @@ func (e *Engine) bindDataStatementRelock(
 	}
 	b, err := e.describeScoped(scope, stmt, auth, expected)
 	if err != nil {
-		if scope.sqlRoutine.lexical != nil && scope.sqlRoutine.lexical.Program.Invocation != proc.OrdinaryInvocation {
+		if r := scope.sqlRoutineDemandOrZero(); r.lexical != nil && r.lexical.Program.Invocation != proc.OrdinaryInvocation {
 			return boundDataStatement{}, &proc.PLExpressionBindingError{Err: err}
 		}
 		return boundDataStatement{}, err
@@ -295,10 +295,10 @@ func (e *Engine) bindDataStatementRelock(
 	} else {
 		scope.beginStatementStatsLocked(stmt, &b, uint32(auth.State.CurrentUser.ID()))
 	}
-	if scope.sqlRoutine.terminal {
-		scope.sqlRoutine.resultPlan, err = ValidateSQLRoutineTerminal(stmt, b, scope.sqlRoutine.result, auth, scope.sqlRoutine.definition)
+	if r := scope.sqlRoutine; r != nil && r.terminal {
+		r.resultPlan, err = ValidateSQLRoutineTerminal(stmt, b, r.result, auth, r.definition)
 		if err != nil {
-			return boundDataStatement{}, &sqlRoutineTerminalError{err: err, definition: scope.sqlRoutine.definition, simple: sqlRoutineSimpleTerminal(stmt, b)}
+			return boundDataStatement{}, &sqlRoutineTerminalError{err: err, definition: r.definition, simple: sqlRoutineSimpleTerminal(stmt, b)}
 		}
 	}
 	// Preserve the raw caller's capture group before attaching stored recipes.
@@ -384,7 +384,7 @@ func (e *Engine) bindDataStatementRelock(
 		if b.Returning != nil {
 			results = b.Returning.Schema
 		}
-		if scope.sqlRoutine.definition != nil {
+		if scope.sqlRoutineDemandOrZero().definition != nil {
 			// The caller freezes the declared scalar output. A SQL body's raw
 			// output may change through a valid assignment conversion on reanalysis.
 			results = scope.Expected.Results
@@ -546,12 +546,12 @@ func (e *Engine) executeBoundAndUnlock(
 	evaluation := exec.Context{
 		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
 	}
-	if scope.sqlRoutine.binding != nil {
+	if binding := scope.sqlRoutineDemandOrZero().binding; binding != nil {
 		evaluation.PlanStaticOperators, evaluation.SpecializeRuleParameters = true, true
 		// This binding is the validated frozen SQL-standard action, not newly
 		// analyzed source. Retain its original call lifetimes through planning.
 		evaluation.RoutineRecipe = true
-		evaluation.RoutineChecks = scope.sqlRoutine.binding.Dependencies
+		evaluation.RoutineChecks = binding.Dependencies
 	}
 	var err error
 	var creationStage *CatalogStage

@@ -15,7 +15,7 @@ type plNoticeOrigin struct {
 }
 
 func (s *StatementScope) plNoticeOrigin(f *proc.PLFrame, position parser.Position, action string) plNoticeOrigin {
-	return plNoticeOrigin{f.Program.Source, s.sqlRoutine.plDiagnostic, position, action}
+	return plNoticeOrigin{f.Program.Source, s.sqlRoutineDemandOrZero().plDiagnostic, position, action}
 }
 
 // streamPLNotices publishes a top-level DO block's notices as its RAISE

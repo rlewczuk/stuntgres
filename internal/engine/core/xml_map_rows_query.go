@@ -71,8 +71,9 @@ func (s *StatementScope) xmlMappingStatement(
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()
 	s.View, s.rlsDataRefs = view, refs
-	s.sqlRoutine.scalar, s.sqlRoutine.nestedCursor = false, true
-	s.sqlRoutine.readOnlySPI = !schema || tuple
+	r := s.sqlRoutineDemand()
+	r.scalar, r.nestedCursor = false, true
+	r.readOnlySPI = !schema || tuple
 	if !schema {
 		switch stmt := statement.(type) {
 		case *parser.TransactionControl, *parser.SavepointControl:
@@ -159,7 +160,8 @@ func (s *StatementScope) xmlMappingPrepare(statement parser.Statement, read cata
 	s.View, s.rlsDataRefs = view, refs
 	// Activation derives visibility from the original caller policy first.
 	// Only nonexecuting preparation bypasses runtime readonly eligibility.
-	s.sqlRoutine.scalar, s.sqlRoutine.readOnlySPI, s.sqlRoutine.policy.readOnly = false, false, false
+	r := s.sqlRoutineDemand()
+	r.scalar, r.readOnlySPI, r.policy.readOnly = false, false, false
 	if err = s.AcquireRelation(statement, true); err != nil {
 		return err
 	}

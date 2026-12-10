@@ -110,3 +110,29 @@ func (p *Scope) ReleaseValidationView() {
 		p.ValidationView = nil
 	}
 }
+
+// SaveRoutineLexical returns the validation scan view saved around a nested
+// SQL routine activation.
+func (p *Scope) SaveRoutineLexical() *visibility.View {
+	if p == nil {
+		return nil
+	}
+	return p.ValidationView
+}
+
+// RestoreRoutineLexical restores the validation scan view saved around a
+// nested SQL routine activation.
+func (p *Scope) RestoreRoutineLexical(view *visibility.View) {
+	if p == nil {
+		return
+	}
+	p.ValidationView = view
+}
+
+// ReleaseValidationViewIfDistinct releases the validation scan view when a
+// nested routine acquired one distinct from saved.
+func (p *Scope) ReleaseValidationViewIfDistinct(saved *visibility.View) {
+	if p != nil && p.ValidationView != nil && p.ValidationView != saved {
+		p.ValidationView.Release()
+	}
+}

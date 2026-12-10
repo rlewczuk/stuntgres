@@ -144,13 +144,14 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 	// the outer frontier without borrowing the outer source's membership set.
 	// The first capture installs an invocation-local View; later acquisitions
 	// keep the ordinary strict validation path and never recapture its roots.
-	nested := !latest && base == nil && s.View == nil && s.sqlRoutine.sourceBase != nil
+	routine := s.sqlRoutineDemandOrZero()
+	nested := !latest && base == nil && s.View == nil && routine.sourceBase != nil
 	if nested {
-		base = s.sqlRoutine.sourceBase
+		base = routine.sourceBase
 	}
-	routineBase := !latest && base == nil && s.View == nil && s.sqlRoutine.policy.readOnly && s.sqlRoutine.policy.base != nil
+	routineBase := !latest && base == nil && s.View == nil && routine.policy.readOnly && routine.policy.base != nil
 	if routineBase {
-		base = s.sqlRoutine.policy.base
+		base = routine.policy.base
 	}
 	existing := s.View
 	if latest {
@@ -236,7 +237,7 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 	if !phase {
 		in.Roots, in.Target, in.Targets = s.Owner.Roots, s.snap.target, s.snap.targets
 	}
-	if !latest && base == nil && s.sqlRoutine.policy.active && !s.sqlRoutine.policy.readOnly && !stable {
+	if routine := s.sqlRoutineDemandOrZero(); !latest && base == nil && routine.policy.active && !routine.policy.readOnly && !stable {
 		// Each reached volatile command has a fresh RC frontier. The lexical
 		// View fixes it for that command; transaction-stable isolation still
 		// uses the transaction roots. Outer mutation-target pins are not this

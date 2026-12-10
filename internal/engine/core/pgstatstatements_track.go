@@ -194,8 +194,8 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 	batchOffset := 0
 	if s.stmtStats.source != "" {
 		source = s.stmtStats.source
-	} else if s.sqlRoutine.definition != nil {
-		source = s.sqlRoutine.definition.Source
+	} else if d := s.sqlRoutineDemandOrZero().definition; d != nil {
+		source = d.Source
 	} else if span := s.stmtStats.batchSpan; span.End > span.Start {
 		source = source[span.Start:span.End]
 		batchOffset = span.Start

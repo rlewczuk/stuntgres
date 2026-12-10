@@ -591,9 +591,9 @@ func (e *Engine) describeBoundOperationRelock(
 	}
 	// Keep the selected invocation and its nonexecuting output projection in
 	// this activation only. Execution must not choose a second CALL winner.
-	if scope.sqlRoutine.lexical != nil {
+	if r := scope.sqlRoutine; r != nil && r.lexical != nil {
 		if _, call := stmt.(*parser.Call); call {
-			scope.sqlRoutine.plCallBinding = &b
+			r.plCallBinding = &b
 		}
 	}
 	if capture != nil {
@@ -659,20 +659,21 @@ func (e *Engine) describeScoped(
 	auth AuthorizationView,
 	expected *Description,
 ) (binding analyze.Binding, err error) {
-	if !scope.sqlRoutine.plDescribeOnly {
+	routine := scope.sqlRoutineDemandOrZero()
+	if !routine.plDescribeOnly {
 		defer func() {
 			if err == nil {
 				err = scope.routineReadOnlyEligibility(stmt, auth.Catalog, binding.QuerySources, binding.Query)
 			}
 		}()
 	}
-	if scope.sqlRoutine.plCallBinding != nil {
-		return *scope.sqlRoutine.plCallBinding, nil
+	if routine.plCallBinding != nil {
+		return *routine.plCallBinding, nil
 	}
-	if scope.sqlRoutine.binding != nil {
-		return *scope.sqlRoutine.binding, nil
+	if routine.binding != nil {
+		return *routine.binding, nil
 	}
-	if scope.sqlRoutine.lexical != nil {
+	if routine.lexical != nil {
 		return analyze.DescribePL(
 			scope.executionContext(),
 			e.AnalysisHost(scope.Op),
@@ -681,11 +682,11 @@ func (e *Engine) describeScoped(
 			scope.LockedRef,
 			scope.Input,
 			&scope.QueryLockAdmission,
-			scope.sqlRoutine.lexical,
-			scope.sqlRoutine.assignment,
+			routine.lexical,
+			routine.assignment,
 		)
 	}
-	if scope.sqlRoutine.definition != nil {
+	if routine.definition != nil {
 		return analyze.DescribeRoutine(scope.executionContext(), e.AnalysisHost(scope.Op), analyze.DescribeRoutineInput{
 			Stmt:           stmt,
 			Auth:           AuthorityOf(auth),
@@ -693,9 +694,9 @@ func (e *Engine) describeScoped(
 			Input:          scope.Input,
 			Expected:       expectedOf(expected),
 			Admission:      &scope.QueryLockAdmission,
-			Definition:     scope.sqlRoutine.definition,
-			Name:           scope.sqlRoutine.name,
-			InputCollation: scope.sqlRoutine.inputCollation,
+			Definition:     routine.definition,
+			Name:           routine.name,
+			InputCollation: routine.inputCollation,
 		})
 	}
 	// Dynamic USING owns a closed positional frame, including when empty.
@@ -710,7 +711,7 @@ func (e *Engine) describeScoped(
 		expectedOf(expected),
 		&scope.QueryLockAdmission,
 		nil,
-		scope.sqlRoutine.cursor != nil || scope.sqlRoutine.closedParameters,
+		routine.cursor != nil || routine.closedParameters,
 		scope.initialParameters,
 	)
 }

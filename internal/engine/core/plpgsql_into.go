@@ -21,10 +21,11 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	raw, checked := in.Syntax.Into, in.Into
 	previousOrigin := h.setOrigin(proc.PLOrigin{Position: in.Syntax.Pos, Action: plIntoAction})
 	defer func() { h.live.origin = previousOrigin }()
-	diagnosticIdentity := s.sqlRoutine.plDiagnostic
+	diagnosticIdentity := s.sqlRoutineDemandOrZero().plDiagnostic
 	restore := s.ActivateSQLRoutine(nil, h.read)
-	s.sqlRoutine.lexical, s.sqlRoutine.scalar, s.sqlRoutine.rows = f, false, true
-	s.sqlRoutine.plDiagnostic = diagnosticIdentity
+	r := s.sqlRoutineDemand()
+	r.lexical, r.scalar, r.rows = f, false, true
+	r.plDiagnostic = diagnosticIdentity
 	var result Result
 	var finishCommand func(error) error
 	origin := s.plNoticeOrigin(f, in.Syntax.Pos, plIntoAction)
@@ -63,7 +64,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		s.appendPLNoticeContext(noticeStart, origin)
 		err = restore(err)
 	}()
-	s.sqlRoutine.plPlanning = true
+	s.sqlRoutineDemand().plPlanning = true
 	if err = s.AcquireRelation(checked.Query, true); err != nil {
 		return failure(err)
 	}
@@ -74,7 +75,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	s.Expected = &description
 	root := dml.StatementCTERoot(checked.Query)
 	mutation := parser.ModifyingStatement(root)
-	s.sqlRoutine.plCapture = !mutation
+	s.sqlRoutineDemand().plCapture = !mutation
 	if mutation {
 		capture := &dml.CaptureCardinality{}
 		if len(s.mutations) == 0 {

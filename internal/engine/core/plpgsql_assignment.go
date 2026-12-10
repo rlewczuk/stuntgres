@@ -39,7 +39,7 @@ func (s *StatementScope) assignPLTarget(
 		err = restore(err)
 		s.appendPLNoticeContext(noticeStart, origin)
 	}()
-	s.sqlRoutine.lexical = f
+	s.sqlRoutineDemand().lexical = f
 	prepared, err := s.preparePLTargetDatum(f, checked, f.Values[checked.Slot], raw, nil)
 	if err != nil {
 		return value, err
@@ -68,7 +68,7 @@ func (s *StatementScope) preparePLTargetValue(
 	}
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()
-	s.sqlRoutine.lexical = f
+	s.sqlRoutineDemand().lexical = f
 	prepared, err := s.preparePLTargetDatum(f, checked, current, nil, &value)
 	if err != nil {
 		return candidate, err

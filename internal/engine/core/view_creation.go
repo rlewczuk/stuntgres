@@ -90,10 +90,10 @@ func (s *StatementScope) ViewCreationOrZero() view.CreationScope {
 	return *s.viewCreationSlot
 }
 
-// setActiveViews installs a saved view-expansion stack; restoring an empty
-// stack never allocates the slot.
-func (s *StatementScope) setActiveViews(active []ids.ObjectAddress) {
+// restoreViewCreationLexical installs a saved view-expansion stack; restoring
+// an empty stack never allocates the slot.
+func (s *StatementScope) restoreViewCreationLexical(active []ids.ObjectAddress) {
 	if active != nil || s.viewCreationSlot != nil {
-		s.viewCreation().Active = active
+		s.viewCreation().RestoreRoutineLexical(active)
 	}
 }

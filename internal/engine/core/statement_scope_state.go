@@ -128,7 +128,7 @@ type lexicalState struct {
 	// family owns is an opaque StatementSlot (DropsSlot).
 	Inquiry          inquirySnapshot
 	prepared         preparedRebind
-	sqlRoutine       sqlRoutineDemand
+	sqlRoutine       *sqlRoutineDemand
 	Inheritance      inheritanceScope
 	protocolSlot     *protocolScope
 	presentationSlot *presentationCaches

@@ -203,7 +203,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 			e.CatalogChangeLocked(journal, a, &own)
 			current := e.PrivateCatalogLocked(journal)
 			for _, readOnly := range []bool{true, false} {
-				scope.sqlRoutine.policy = routineCommandPolicy{readOnly: readOnly}
+				scope.sqlRoutineDemand().policy = routineCommandPolicy{readOnly: readOnly}
 				restore := scope.ActivateSQLRoutine(nil, current)
 				scope.captureLargeObjectOpeningLocked(e)
 				want := &own
@@ -216,7 +216,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 				body := scope.largeObjectOpening
 				// Nested nonvolatile activation inherits the body exactly even
 				// if its supplied convenience read points elsewhere.
-				scope.sqlRoutine.policy = routineCommandPolicy{readOnly: true}
+				scope.sqlRoutineDemand().policy = routineCommandPolicy{readOnly: true}
 				nested := scope.ActivateSQLRoutine(nil, outer)
 				if scope.largeObjectOpening != body {
 					t.Fatal("nested activation recaptured frontier")
@@ -241,7 +241,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 			// RC uses the newly supplied committed command frontier.
 			delete(journal.Descriptors, a)
 			journal.InvalidatePrivateRead()
-			scope.sqlRoutine.policy = routineCommandPolicy{}
+			scope.sqlRoutineDemand().policy = routineCommandPolicy{}
 			restore := scope.ActivateSQLRoutine(nil, catalog.NewRead(&e.Catalog.Owner, latest))
 			scope.captureLargeObjectOpeningLocked(e)
 			want := &peer

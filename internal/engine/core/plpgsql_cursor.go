@@ -185,12 +185,13 @@ func (s *StatementScope) openPLCursor(
 	if !dynamic {
 		s.stmtStats.offset = queryStart.Offset
 	}
+	r := s.sqlRoutineDemand()
 	if !dynamic {
-		s.sqlRoutine.lexical = f
+		r.lexical = f
 	}
-	s.sqlRoutine.cursor = &parser.DeclareCursor{Name: parser.Identifier{Text: name}, Scroll: scroll, Query: query, Source: command}
+	r.cursor = &parser.DeclareCursor{Name: parser.Identifier{Text: name}, Scroll: scroll, Query: query, Source: command}
 	if !generated {
-		s.sqlRoutine.cursorName = &s.sqlRoutine.cursor.Name.Text
+		r.cursorName = &r.cursor.Name.Text
 	}
 	if err = s.AcquireRelation(query, true); err != nil {
 		*failure = proc.PLDiagnosticQuery{Text: command, Callback: proc.PLSQLCallback}
@@ -221,7 +222,8 @@ func (s *StatementScope) openPLCursor(
 		}
 		return nil, name, err
 	}
-	opened, name = s.sqlRoutine.openedCursor, s.sqlRoutine.openedCursorName
+	published := s.sqlRoutineDemandOrZero()
+	opened, name = published.openedCursor, published.openedCursorName
 	if opened == nil {
 		return nil, name, fmt.Errorf("stuntgres: PL cursor installation did not publish producer")
 	}
@@ -524,7 +526,8 @@ func (s *StatementScope) evaluatePLArgumentRow(
 ) (values []sqltype.Value, present bool, err error) {
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()
-	s.sqlRoutine.lexical, s.sqlRoutine.plArgumentRow = f, true
+	r := s.sqlRoutineDemand()
+	r.lexical, r.plArgumentRow = f, true
 	if enabled, _ := s.statementStatsPolicy(false); enabled {
 		source := plCursorArgumentDiagnostic(f.Program, in, raw, &s.stmtStats.spans)
 		s.stmtStats.source = source.Text

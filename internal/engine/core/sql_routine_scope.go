@@ -41,41 +41,64 @@ func (r *routineInvocation) leave() {
 // and restore the suspended caller's manifest, never append to an earlier one.
 // It is balanced on every nested success/error/cancellation, never concurrent.
 type sqlRoutineScratch struct {
-	txRef              ids.TxRef           // compared after the body, never installed
-	lexicalState                           // embedded: saved.Input, saved.OwnWrites, ...
-	activeViews        []ids.ObjectAddress // viewCreationSlot.Active
-	partitionView      *visibility.View    // partitionsSlot.ValidationView
-	domainEvaluation   *exec.Context       // Domains.evaluation
-	domainInputCatalog catalog.Read        // Domains.InputCatalog
-	foreignHolder      *exec.ForeignScanHolder
-	foreignCursor      *sqlCursor
+	txRef         ids.TxRef // compared after the body, never installed
+	lexicalState            // embedded: saved.Input, saved.OwnWrites, ...
+	activeViews   []ids.ObjectAddress
+	partitionView *visibility.View
+	domains       domainRoutineLexical
+	foreign       foreignRoutineLexical
 }
 
 func (s *StatementScope) sqlRoutineScratch() (c sqlRoutineScratch) {
 	c.txRef = s.TxRef
 	c.lexicalState = s.lexicalState
-	c.activeViews = s.ViewCreationOrZero().Active
-	c.partitionView = s.PartitionsOrZero().ValidationView
-	c.domainEvaluation, c.domainInputCatalog = s.Domains.evaluation, s.Domains.InputCatalog
-	c.foreignHolder, c.foreignCursor = s.foreignTablesOrZero().holder, s.foreignTablesOrZero().cursor
+	c.activeViews = s.viewCreationSlot.SaveRoutineLexical()
+	c.partitionView = s.partitionsSlot.SaveRoutineLexical()
+	c.domains = s.Domains.saveRoutineLexical()
+	c.foreign = s.foreignTablesSlot.saveRoutineLexical()
 	return
 }
 func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
 	s.lexicalState = c.lexicalState
-	s.setActiveViews(c.activeViews)
-	s.setPartitionValidationView(c.partitionView)
-	s.Domains.evaluation, s.Domains.InputCatalog = c.domainEvaluation, c.domainInputCatalog
-	s.setForeignLexical(c.foreignHolder, c.foreignCursor)
+	s.restoreViewCreationLexical(c.activeViews)
+	s.restorePartitionLexical(c.partitionView)
+	s.Domains.restoreRoutineLexical(c.domains)
+	s.restoreForeignLexical(c.foreign)
 }
 
-// ActivateSQLRoutine borrows the statement journal with fresh lexical command
-// scratch. The caller must invoke the returned restoration exactly once.
-func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectRead catalog.Read) func(error) error {
-	saved := s.sqlRoutineScratch()
-	// Preserve the live operation's presentation/time policy, but create fresh
-	// provider/capture/query state. The parameter frame itself is proc-owned.
+// sqlRoutineDemand returns the statement's SQL routine demand slot, allocating
+// it on first use.
+func (s *StatementScope) sqlRoutineDemand() *sqlRoutineDemand {
+	if s.sqlRoutine == nil {
+		s.sqlRoutine = new(sqlRoutineDemand)
+	}
+	return s.sqlRoutine
+}
+
+// sqlRoutineDemandOrZero reads the SQL routine demand slot; a nil slot reads
+// as zero.
+func (s *StatementScope) sqlRoutineDemandOrZero() sqlRoutineDemand {
+	if s.sqlRoutine == nil {
+		return sqlRoutineDemand{}
+	}
+	return *s.sqlRoutine
+}
+
+func (s *StatementScope) pushPLDiagnostic(identity string) func() {
+	wasNil := s.sqlRoutine == nil
+	previous := s.sqlRoutineDemandOrZero().plDiagnostic
+	s.sqlRoutineDemand().plDiagnostic = identity
+	return func() {
+		if wasNil {
+			s.sqlRoutine = nil
+			return
+		}
+		s.sqlRoutineDemand().plDiagnostic = previous
+	}
+}
+
+func (s *StatementScope) routinePrivateFrontier(saved lexicalState, policy routineCommandPolicy) (map[ids.ObjectAddress][]storage.RowVersion, map[ids.ObjectAddress]*visibility.PrivateDeletes) {
 	ownWrites := saved.OwnWrites
-	policy := saved.sqlRoutine.policy
 	if policy.readOnly {
 		ownWrites = policy.writes
 	}
@@ -111,6 +134,17 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 			}
 		}
 	}
+	return ownWrites, ownDeletes
+}
+
+// ActivateSQLRoutine borrows the statement journal with fresh lexical command
+// scratch. The caller must invoke the returned restoration exactly once.
+func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectRead catalog.Read) func(error) error {
+	saved := s.sqlRoutineScratch()
+	// Preserve the live operation's presentation/time policy, but create fresh
+	// provider/capture/query state. The parameter frame itself is proc-owned.
+	policy := s.sqlRoutineDemandOrZero().policy
+	ownWrites, ownDeletes := s.routinePrivateFrontier(saved.lexicalState, policy)
 	// Nonvolatile bodies inherit the caller's already admitted immutable
 	// frontier, not the current journal after argument evaluation. VOLATILE
 	// commands leave it empty for fresh command admission (including the
@@ -125,7 +159,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 			Input:              saved.Input,
 			Output:             saved.Output,
 			initialParameters:  inputs,
-			sqlRoutine:         sqlRoutineDemand{scalar: true, policy: policy},
+			sqlRoutine:         &sqlRoutineDemand{scalar: true, policy: policy},
 			OwnWrites:          ownWrites,
 			OwnDeletes:         ownDeletes,
 			largeObjectRead:    largeObjectRead,
@@ -147,19 +181,17 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	s.autoExp.family = saved.autoExp.family
 	s.Input.LockedDomainInput, s.Input.DomainChecks = s, s
 	return func(primary error) error {
-		if s.foreignTablesOrZero().holder != nil {
+		if holder := s.foreignTablesSlot.takeHolder(); holder != nil {
 			// The owner retains cleanup failures even when a nested producer
 			// already closed during scalar evaluation. Do not let an existing
 			// primary hide that fatal cleanup at the activation boundary.
-			cleanup := s.finishForeignHolder(s.foreignTablesOrZero().holder, nil)
+			cleanup := s.finishForeignHolder(holder, nil)
 			primary = plCleanupFailure(primary, cleanup, nil)
 		}
 		if s.View != nil && s.View != saved.View {
 			s.View.Release()
 		}
-		if s.PartitionsOrZero().ValidationView != nil && s.PartitionsOrZero().ValidationView != saved.partitionView {
-			s.PartitionsOrZero().ValidationView.Release()
-		}
+		s.partitionsSlot.ReleaseValidationViewIfDistinct(saved.partitionView)
 		if s.authority != nil && s.authority != saved.authority {
 			s.authority.Host = nil
 		}
@@ -255,8 +287,12 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 	input, output := s.Input, s.Output
 	input.TransactionStart = s.Owner.Start
 	input.LockedDomainInput, input.DomainChecks = s, s
-	demand := c.sqlRoutine
-	demand.policy.base, demand.policy.writes, demand.policy.deletes = nil, nil, nil
+	var demand *sqlRoutineDemand
+	if c.sqlRoutine != nil {
+		cloned := *c.sqlRoutine
+		cloned.policy.base, cloned.policy.writes, cloned.policy.deletes = nil, nil, nil
+		demand = &cloned
+	}
 	return sqlRoutineScratch{
 		txRef: s.TxRef,
 		lexicalState: lexicalState{

@@ -49,18 +49,23 @@ func (e *Engine) executeAdmittedCommandAndUnlock(
 	// Preparation provenance normally ends at this shared executor handoff,
 	// including expressions reached from EXCEPTION handlers. Imported-parameter
 	// computations reached during preflight record their own execution origin.
-	scope.sqlRoutine.plPlanning = false
+	if scope.sqlRoutine != nil {
+		scope.sqlRoutine.plPlanning = false
+	}
 	// PL preparation retains its expression traceback. Once a checked simple
 	// scalar enters execution, PostgreSQL's simple-expression route has no SPI
 	// query callback; complex query expressions retain that callback. Record
 	// this actual boundary only on failure, without changing error identity.
-	plExpression := scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil
+	routine := scope.sqlRoutineDemandOrZero()
+	plExpression := routine.lexical != nil && routine.cursor == nil
 	simplePL := plExpression &&
-		!scope.sqlRoutine.plArgumentRow &&
-		!scope.sqlRoutine.plExpressionFallback &&
+		!routine.plArgumentRow &&
+		!routine.plExpressionFallback &&
 		execution.binding.Query != nil &&
 		plan.PLSimpleExpression(execution.binding.Query.Root)
-	scope.sqlRoutine.plSimpleExpression = simplePL
+	if scope.sqlRoutine != nil {
+		scope.sqlRoutine.plSimpleExpression = simplePL
+	}
 	defer func() {
 		if failure != nil && plExpression {
 			failure = &proc.PLExpressionExecutionError{Err: failure, Simple: simplePL}
@@ -393,7 +398,7 @@ func (e *Engine) executeSelectAndUnlock(
 ) (Result, error) {
 	op := scope.Op
 	queryRoot := execution.queryRoot
-	if scope.sqlRoutine.cursor != nil && scope.QueryLockContext == nil {
+	if scope.sqlRoutineDemandOrZero().cursor != nil && scope.QueryLockContext == nil {
 		scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
 	}
 	source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.From == nil && s.Values == nil)
@@ -406,7 +411,7 @@ func (e *Engine) executeSelectAndUnlock(
 		source.Close()
 		return Result{}, err
 	}
-	if cursor := scope.sqlRoutine.cursor; cursor != nil {
+	if cursor := scope.sqlRoutineDemandOrZero().cursor; cursor != nil {
 		scroll := cursor.Scroll == parser.CursorScrollEnabled
 		if source.Locks.RowMarked() {
 			if scroll {
@@ -418,8 +423,9 @@ func (e *Engine) executeSelectAndUnlock(
 		} else if cursor.Scroll == parser.CursorScrollDefault {
 			scroll = exec.SupportsBackwardCursor(queryRoot, source)
 		}
-		installed, name, err := scope.installCursor(cursor, scope.sqlRoutine.cursorName, queryRoot, source, canonical, scroll)
-		scope.sqlRoutine.openedCursor, scope.sqlRoutine.openedCursorName = installed, name
+		routine := scope.sqlRoutineDemand()
+		installed, name, err := scope.installCursor(cursor, routine.cursorName, queryRoot, source, canonical, scroll)
+		routine.openedCursor, routine.openedCursorName = installed, name
 		return Result{}, err
 	}
 	source = view.FreezeWriteSources(source, b.QuerySources, scope.authority, HostOf(scope))
@@ -430,13 +436,14 @@ func (e *Engine) executeSelectAndUnlock(
 		bind.autoExp.statement = s
 		return scope.installProtocolProducer(queryRoot, source, canonical)
 	}
-	if scope.sqlRoutine.plCapture || scope.sqlRoutine.nestedCursor || scope.sqlRoutine.rows && !parser.HasModifyingCTE(s) {
+	routine := scope.sqlRoutineDemandOrZero()
+	if routine.plCapture || routine.nestedCursor || routine.rows && !parser.HasModifyingCTE(s) {
 		rows, err := exec.OpenNestedQueryRows(ctx, queryRoot, source, canonical)
 		return Result{Rows: rows}, err
 	}
-	if scope.sqlRoutine.scalar || scope.sqlRoutine.plArgumentRow {
-		scalar := !scope.sqlRoutine.plArgumentRow &&
-			(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != sqltype.Record && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
+	if routine.scalar || routine.plArgumentRow {
+		scalar := !routine.plArgumentRow &&
+			(routine.result.Type == nil || routine.result.Type.ID() != sqltype.Record && !routine.result.Type.BaseType().IsComposite())
 		rows, count, err := finalizeSQLRoutineQuery(ctx, queryRoot, source, canonical, scalar)
 		return Result{Count: int64(count), Rows: rows}, err
 	}
@@ -487,10 +494,11 @@ func (e *Engine) beginPreparedExplainRelock(
 ) error {
 	var auto *autoExplainFrame
 	var err error
-	plSimple := scope.sqlRoutine.lexical != nil &&
-		scope.sqlRoutine.cursor == nil &&
-		!scope.sqlRoutine.plArgumentRow &&
-		!scope.sqlRoutine.plExpressionFallback &&
+	routine := scope.sqlRoutineDemandOrZero()
+	plSimple := routine.lexical != nil &&
+		routine.cursor == nil &&
+		!routine.plArgumentRow &&
+		!routine.plExpressionFallback &&
 		execution.binding.Query != nil &&
 		plan.PLSimpleExpression(execution.binding.Query.Root)
 	if !plSimple {

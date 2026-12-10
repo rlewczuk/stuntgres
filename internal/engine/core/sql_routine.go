@@ -490,12 +490,13 @@ func (s *StatementScope) executeSQLRoutineCommand(
 		return value, err
 	}
 	defer func() { err = finishCommand(err) }()
-	s.sqlRoutine.definition, s.sqlRoutine.terminal = activation, terminal
-	s.sqlRoutine.name = d.Name()
-	s.sqlRoutine.assignmentPlanning = assignmentPlanning
-	s.sqlRoutine.inputCollation = inputCollation
+	r := s.sqlRoutineDemand()
+	r.definition, r.terminal = activation, terminal
+	r.name = d.Name()
+	r.assignmentPlanning = assignmentPlanning
+	r.inputCollation = inputCollation
 	_, selecting := statement.(*parser.Select)
-	s.sqlRoutine.scalar, s.sqlRoutine.result = terminal && selecting && values == nil, resultUsage
+	r.scalar, r.result = terminal && selecting && values == nil, resultUsage
 	e := s.Engine()
 	if err := s.routineUtilityEligibility(statement); err != nil {
 		return value, err
@@ -543,7 +544,7 @@ func (s *StatementScope) executeSQLRoutineCommand(
 	// genuinely parameterized bindings, but must not leak into utility commands.
 	count := 0
 	if program != nil {
-		count = s.sqlRoutine.binding.Parameters.Count
+		count = s.sqlRoutineDemandOrZero().binding.Parameters.Count
 	} else {
 		count = s.Expected.Parameters.Count
 	}
@@ -578,7 +579,7 @@ func (s *StatementScope) executeSQLRoutineCommand(
 				if !present {
 					break
 				}
-				value, err = s.sqlRoutine.resultPlan.Apply(s.executionContext(), row, s.Input, s.Output)
+				value, err = s.sqlRoutineDemandOrZero().resultPlan.Apply(s.executionContext(), row, s.Input, s.Output)
 				if err != nil {
 					return value, err
 				}
@@ -696,7 +697,7 @@ func (s *StatementScope) installSQLRoutineCommandLocked(action stored.RuleAction
 			),
 		)
 	}
-	s.sqlRoutine.binding = &b
+	s.sqlRoutineDemand().binding = &b
 }
 
 // Query demand is selected before opening producers. Sort/aggregate semantics

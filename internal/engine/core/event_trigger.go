@@ -289,9 +289,7 @@ func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.
 	if err != nil {
 		return err
 	}
-	previous := s.sqlRoutine.plDiagnostic
-	s.sqlRoutine.plDiagnostic = identity
-	defer func() { s.sqlRoutine.plDiagnostic = previous }()
+	defer s.pushPLDiagnostic(identity)()
 	return s.newPLRun(d, frame, read).EventTrigger()
 }
 

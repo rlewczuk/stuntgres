@@ -88,7 +88,8 @@ func (h *statementHost) PrepareTriggerSQL(statement parser.Statement, inputs []s
 	s := h.scope()
 	restore := s.ActivateSQLRoutine(inputs, read)
 	defer func() { err = restore(err) }()
-	s.sqlRoutine.scalar, s.sqlRoutine.rows, s.sqlRoutine.closedParameters = false, true, true
+	r := s.sqlRoutineDemand()
+	r.scalar, r.rows, r.closedParameters = false, true, true
 	if err = s.AcquireRelation(statement, true); err != nil {
 		return err
 	}
@@ -109,7 +110,8 @@ func (h *statementHost) ExecuteTriggerSQL(
 	s := h.scope()
 	restore := s.ActivateSQLRoutine(inputs, read)
 	defer func() { err = restore(err) }()
-	s.sqlRoutine.scalar, s.sqlRoutine.rows, s.sqlRoutine.closedParameters = false, true, true
+	r := s.sqlRoutineDemand()
+	r.scalar, r.rows, r.closedParameters = false, true, true
 	finish, err := s.BeginRoutineCommand()
 	if err != nil {
 		return 0, err

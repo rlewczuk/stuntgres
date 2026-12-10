@@ -74,11 +74,11 @@ func ScopeRoutinePrograms(x *StatementScope) []commandRoutineProgram {
 	return x.receipts.routinePrograms
 }
 
-// ScopeSQLRoutine returns x.sqlRoutine.
-func ScopeSQLRoutine(x *StatementScope) sqlRoutineDemand { return x.sqlRoutine }
+// ScopeSQLRoutine returns x.sqlRoutineDemandOrZero().
+func ScopeSQLRoutine(x *StatementScope) sqlRoutineDemand { return x.sqlRoutineDemandOrZero() }
 
-// ScopeSQLRoutineRef returns &x.sqlRoutine.
-func ScopeSQLRoutineRef(x *StatementScope) *sqlRoutineDemand { return &x.sqlRoutine }
+// ScopeSQLRoutineRef returns x.sqlRoutineDemand().
+func ScopeSQLRoutineRef(x *StatementScope) *sqlRoutineDemand { return x.sqlRoutineDemand() }
 
 // ScopeSessionCompleted returns x.sessionCompleted.
 func ScopeSessionCompleted(x *StatementScope) bool { return x.sessionCompleted }
@@ -143,7 +143,12 @@ type ScopeFields struct {
 
 // NewScope builds a StatementScope from f.
 func NewScope(f ScopeFields) *StatementScope {
-	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{commit: session.CommitEffects{NotificationActions: f.NotificationActions, NotificationEvents: f.NotificationEvents}, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
+	var routine *sqlRoutineDemand
+	if !SameSQLRoutineDemand(f.SQLRoutine, sqlRoutineDemand{}) {
+		demand := f.SQLRoutine
+		routine = &demand
+	}
+	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{commit: session.CommitEffects{NotificationActions: f.NotificationActions, NotificationEvents: f.NotificationEvents}, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: routine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
 }
 
 // ScopeLargeObjectRead returns x.largeObjectRead.

@@ -47,12 +47,13 @@ func (h *plHost) beginQueryRows(f *proc.PLFrame, in proc.PLInstruction) *plQuery
 	}
 	h.depth++
 	s := h.s
-	diagnosticIdentity := s.sqlRoutine.plDiagnostic
+	diagnosticIdentity := s.sqlRoutineDemandOrZero().plDiagnostic
 	*q = plQueryRows{host: h, position: in.Syntax.Pos, origin: s.plNoticeOrigin(f, in.Syntax.Pos, proc.PLQueryLoopAction)}
 	q.previous, s.invocation.loops = s.invocation.loops, q
 	q.restore = s.ActivateSQLRoutine(nil, h.read)
-	s.sqlRoutine.lexical, s.sqlRoutine.scalar, s.sqlRoutine.rows = f, false, true
-	s.sqlRoutine.plDiagnostic = diagnosticIdentity
+	r := s.sqlRoutineDemand()
+	r.lexical, r.scalar, r.rows = f, false, true
+	r.plDiagnostic = diagnosticIdentity
 	return q
 }
 
@@ -81,7 +82,7 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 		}
 		return s.plRuntimeQueryError(cause, q.host.read, q.host.d, q.position, proc.PLQueryLoopAction, diagnostic)
 	}
-	s.sqlRoutine.plPlanning = true
+	s.sqlRoutineDemand().plPlanning = true
 	if err = s.AcquireRelation(query, true); err != nil {
 		return q.Close(planningError(err))
 	}
@@ -115,7 +116,7 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	sourceComplete = true
 	q.result = result
 	if err != nil {
-		if s.sqlRoutine.plPlanning {
+		if s.sqlRoutineDemandOrZero().plPlanning {
 			return q.Close(planningError(err))
 		}
 		return q.Close(q.queryError(err))

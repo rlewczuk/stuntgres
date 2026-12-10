@@ -538,7 +538,8 @@ targets:
 			return nil
 		}
 	}
-	if failure == nil && result.Rows != nil && (scope.sqlRoutine.plCapture || scope.sqlRoutine.rows && !parser.HasModifyingCTE(statement)) {
+	routine := scope.sqlRoutineDemandOrZero()
+	if failure == nil && result.Rows != nil && (routine.plCapture || routine.rows && !parser.HasModifyingCTE(statement)) {
 		result.Rows = &exec.CTEOwnedRows{RowResult: result.Rows, Owner: owner, Previous: previousOwner, Source: source, Complete: finishModifiers}
 		transferred = true
 	}
