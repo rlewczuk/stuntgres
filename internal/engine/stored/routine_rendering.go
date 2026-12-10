@@ -44,210 +44,15 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
 		return spec, nil
 	}
-	if call, installed := node.(functions.HstoreJSON); installed {
-		current, err := currentHstoreJSON(view, call)
+	if current, missingNsErr, matched, err := currentRenderingProcedure(view, node); matched {
 		if err != nil {
 			return spec, err
 		}
 		namespace, ok := view.Namespace(current.Namespace())
 		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing hstore JSON namespace")
+			return spec, fmt.Errorf("%s", missingNsErr)
 		}
 		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.HstoreRecord); installed {
-		current, err := currentHstoreRecord(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing hstore record namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.HstoreConstruct); installed {
-		current, err := currentHstoreConstruct(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing hstore selected namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.HstoreRows); installed {
-		current, err := currentHstoreRows(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing hstore rows namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.PgTrgm); installed {
-		current, err := currentPgTrgm(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing pg_trgm rendering namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.HstoreArray); installed {
-		current, err := currentHstoreArray(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing hstore array namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.IntarraySort); installed {
-		current, err := currentIntarraySort(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing intarray sort namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.IntarraySlice); installed {
-		current, err := currentIntarraySlice(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing intarray slice namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.IntarraySet); installed {
-		current, err := currentIntarraySet(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing intarray set namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.IntarrayQuery); installed {
-		current, err := currentIntarrayQuery(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing intarray query namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.LtreeArray); installed {
-		current, err := currentLtreeArray(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing ltree array namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.LtreeLtxtquery); installed {
-		current, err := currentLtreeLtxtquery(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing ltree ltxtquery namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.LtreeHierarchy); installed {
-		current, err := currentLtreeHierarchy(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing ltree hierarchy namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.LtreePath); installed {
-		current, err := currentLtreePath(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing ltree path namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := node.(functions.LtreeLquery); installed {
-		current, err := currentLtreeLquery(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing ltree lquery namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := citextStringCallOf(node); installed {
-		current, err := currentCitextString(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing citext string namespace")
-		}
-		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
-		return spec, nil
-	}
-	if call, installed := citextRegexpCallOf(node); installed {
-		current, err := currentCitextRegexp(view, call)
-		if err != nil {
-			return spec, err
-		}
-		namespace, ok := view.Namespace(current.Namespace())
-		if !ok {
-			return spec, fmt.Errorf("stuntgres: missing citext regexp namespace")
-		}
-		spec.Name = current.Name()
-		spec.Namespace = namespace.Name()
-		spec.Quote = expr.QuoteIdentifier
 		return spec, nil
 	}
 	if call, installed := node.(functions.IsnValidation); installed {
@@ -329,4 +134,63 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 	spec.Pieces, spec.Replay.Pieces = nil, nil
 	spec.Quote = expr.QuoteIdentifier
 	return spec, nil
+}
+
+func currentRenderingProcedure(view catalog.Read, node expr.Expr) (*catalog.Procedure, string, bool, error) {
+	switch call := node.(type) {
+	case functions.HstoreJSON:
+		current, err := currentHstoreJSON(view, call)
+		return current, "stuntgres: missing hstore JSON namespace", true, err
+	case functions.HstoreRecord:
+		current, err := currentHstoreRecord(view, call)
+		return current, "stuntgres: missing hstore record namespace", true, err
+	case functions.HstoreConstruct:
+		current, err := currentHstoreConstruct(view, call)
+		return current, "stuntgres: missing hstore selected namespace", true, err
+	case functions.HstoreRows:
+		current, err := currentHstoreRows(view, call)
+		return current, "stuntgres: missing hstore rows namespace", true, err
+	case functions.PgTrgm:
+		current, err := currentPgTrgm(view, call)
+		return current, "stuntgres: missing pg_trgm rendering namespace", true, err
+	case functions.HstoreArray:
+		current, err := currentHstoreArray(view, call)
+		return current, "stuntgres: missing hstore array namespace", true, err
+	case functions.IntarraySort:
+		current, err := currentIntarraySort(view, call)
+		return current, "stuntgres: missing intarray sort namespace", true, err
+	case functions.IntarraySlice:
+		current, err := currentIntarraySlice(view, call)
+		return current, "stuntgres: missing intarray slice namespace", true, err
+	case functions.IntarraySet:
+		current, err := currentIntarraySet(view, call)
+		return current, "stuntgres: missing intarray set namespace", true, err
+	case functions.IntarrayQuery:
+		current, err := currentIntarrayQuery(view, call)
+		return current, "stuntgres: missing intarray query namespace", true, err
+	case functions.LtreeArray:
+		current, err := currentLtreeArray(view, call)
+		return current, "stuntgres: missing ltree array namespace", true, err
+	case functions.LtreeLtxtquery:
+		current, err := currentLtreeLtxtquery(view, call)
+		return current, "stuntgres: missing ltree ltxtquery namespace", true, err
+	case functions.LtreeHierarchy:
+		current, err := currentLtreeHierarchy(view, call)
+		return current, "stuntgres: missing ltree hierarchy namespace", true, err
+	case functions.LtreePath:
+		current, err := currentLtreePath(view, call)
+		return current, "stuntgres: missing ltree path namespace", true, err
+	case functions.LtreeLquery:
+		current, err := currentLtreeLquery(view, call)
+		return current, "stuntgres: missing ltree lquery namespace", true, err
+	}
+	if call, installed := citextStringCallOf(node); installed {
+		current, err := currentCitextString(view, call)
+		return current, "stuntgres: missing citext string namespace", true, err
+	}
+	if call, installed := citextRegexpCallOf(node); installed {
+		current, err := currentCitextRegexp(view, call)
+		return current, "stuntgres: missing citext regexp namespace", true, err
+	}
+	return nil, "", false, nil
 }
