@@ -38,7 +38,7 @@ func (a *ruleRendering) prepareNamespaces(ctx context.Context, view catalog.Read
 		if err := r.prepareRuleRangeTable(ctx, view, project); err != nil {
 			return err
 		}
-		a.names = r.ruleRootNames
+		a.names = r.rule.rootNames
 	} else {
 		table, err := r.initialRuleRangeTable(ctx, view, 1)
 		if err != nil {

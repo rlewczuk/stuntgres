@@ -57,29 +57,19 @@ func viewJoinOffset(root plan.Node, target *plan.JoinNode) (int, bool) {
 // No SQL is rebound and no persistent execution layout is changed.
 type QueryRenderer struct {
 	*View
-	query                    *plan.Query
-	Frame                    uint32
-	Slots                    map[plan.Node]map[int]string
-	sourceQualifiers         map[*plan.SourceNode]string
-	reserved                 map[string]bool
-	namespace                int
-	depth                    int
-	renderFrames             map[uint32]viewRenderFrame
-	aliases                  map[viewRenderAlias]string
-	Presentation             Presentation
-	simple                   bool
-	simpleQualifier          string
-	ruleScopes               []uint32
-	ruleTables               map[uint32]ruleRangeTable
-	ruleTarget               ids.ObjectRef
-	ruleTargetAlias          string
-	ruleParentNames          *ruleRangeTable
-	ruleRootNames            *ruleRangeTable
-	ruleInsertSource         bool
-	ruleValues, ruleExcluded bool
-	ruleAction               *ruleRendering
-	ruleEntryFrame           uint32
-	ruleEntryParent          *ruleRangeTable
+	query            *plan.Query
+	Frame            uint32
+	Slots            map[plan.Node]map[int]string
+	sourceQualifiers map[*plan.SourceNode]string
+	reserved         map[string]bool
+	namespace        int
+	depth            int
+	renderFrames     map[uint32]viewRenderFrame
+	aliases          map[viewRenderAlias]string
+	Presentation     Presentation
+	simple           bool
+	simpleQualifier  string
+	rule             ruleRenderState
 	// Summary names follow current attributes independently of literal presentation.
 	CurrentNames        bool
 	PolicyRelation      *catalog.Relation // Request-private pg_get_expr owner, never a stored recipe.
@@ -89,6 +79,50 @@ type QueryRenderer struct {
 	dumpView            bool
 	rowTargets          map[string]string
 	wholeRows           map[plan.WholeRowSource]viewRenderWholeRow
+}
+
+type ruleRenderState struct {
+	scopes       []uint32
+	tables       map[uint32]ruleRangeTable
+	target       ids.ObjectRef
+	targetAlias  string
+	parentNames  *ruleRangeTable
+	rootNames    *ruleRangeTable
+	insertSource bool
+	values       bool
+	excluded     bool
+	action       *ruleRendering
+	entryFrame   uint32
+	entryParent  *ruleRangeTable
+}
+
+type savedRenderFrame struct {
+	query           *plan.Query
+	frame           uint32
+	namespace       int
+	depth           int
+	simple          bool
+	simpleQualifier string
+}
+
+func (r *QueryRenderer) saveFrame() savedRenderFrame {
+	return savedRenderFrame{
+		query:           r.query,
+		frame:           r.Frame,
+		namespace:       r.namespace,
+		depth:           r.depth,
+		simple:          r.simple,
+		simpleQualifier: r.simpleQualifier,
+	}
+}
+
+func (r *QueryRenderer) restoreFrame(saved savedRenderFrame) {
+	r.query = saved.query
+	r.Frame = saved.frame
+	r.namespace = saved.namespace
+	r.depth = saved.depth
+	r.simple = saved.simple
+	r.simpleQualifier = saved.simpleQualifier
 }
 
 type viewRenderFrame struct {

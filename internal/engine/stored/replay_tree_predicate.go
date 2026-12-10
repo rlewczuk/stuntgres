@@ -36,8 +36,8 @@ func (t RewriteQualCarrier) ReplayRecipe(ctx context.Context, read catalog.Read)
 	if err != nil {
 		return "", "", err
 	}
-	r.ruleTables = map[uint32]ruleRangeTable{project.Frame: names}
-	r.ruleRootNames = &names
+	r.rule.tables = map[uint32]ruleRangeTable{project.Frame: names}
+	r.rule.rootNames = &names
 	sql, err = r.ExpressionSQL(ctx, read, v.parts.Syntax.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	return t.rule.event, sql, err
 }

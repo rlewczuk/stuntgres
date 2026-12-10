@@ -80,7 +80,7 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 	if project == nil {
 		return fmt.Errorf("stuntgres: missing rule range-table frame")
 	}
-	if _, exists := v.ruleTables[project.Frame]; exists {
+	if _, exists := v.rule.tables[project.Frame]; exists {
 		return nil
 	}
 	if project.Syntax == nil {
@@ -99,14 +99,14 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 	var err error
 	if project.Frame == root.Frame {
 		table, err = v.initialRuleRangeTable(ctx, read, project.Frame)
-	} else if v.ruleEntryParent != nil && project.Frame == v.ruleEntryFrame {
-		err = table.inherit(ctx, v.ruleEntryParent)
+	} else if v.rule.entryParent != nil && project.Frame == v.rule.entryFrame {
+		err = table.inherit(ctx, v.rule.entryParent)
 	} else {
-		parent := v.ruleTables[root.Frame]
-		for i := len(v.ruleScopes) - 1; i >= 0; i-- {
-			frame := v.ruleScopes[i]
+		parent := v.rule.tables[root.Frame]
+		for i := len(v.rule.scopes) - 1; i >= 0; i-- {
+			frame := v.rule.scopes[i]
 			if frame != project.Frame {
-				parent = v.ruleTables[frame]
+				parent = v.rule.tables[frame]
 				break
 			}
 		}
@@ -222,19 +222,19 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 	if project.Syntax.Values != nil {
 		table.allocate(ruleRenderAlias{project.Frame, 0, 2}, "*VALUES*", nil)
 	}
-	if v.ruleTables == nil {
-		v.ruleTables = make(map[uint32]ruleRangeTable)
+	if v.rule.tables == nil {
+		v.rule.tables = make(map[uint32]ruleRangeTable)
 	}
-	v.ruleTables[project.Frame] = table
+	v.rule.tables[project.Frame] = table
 	if project.Frame == root.Frame {
-		v.ruleRootNames = &table
+		v.rule.rootNames = &table
 	}
 	return nil
 }
 
 func (v *QueryRenderer) ruleRangeName(namespace analyze.ViewNamespace) (ruleRangeName, error) {
 	key := ruleRenderAlias{namespace.Frame, namespace.Node, namespace.Ordinal}
-	name, exists := v.ruleTables[namespace.Frame].names[key]
+	name, exists := v.rule.tables[namespace.Frame].names[key]
 	if !exists && namespace.Node != analyze.ViewJoinNamespace {
 		return ruleRangeName{}, fmt.Errorf("stuntgres: missing allocated rule range-table name")
 	}

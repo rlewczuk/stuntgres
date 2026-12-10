@@ -141,8 +141,8 @@ func PolicyDisplay(ctx context.Context, view catalog.Read, relation *catalog.Rel
 		return "", fmt.Errorf("stuntgres: invalid policy presentation owner")
 	}
 	names := ruleRangeTable{used: map[string]int{relation.Name(): 0}}
-	r.ruleTables = map[uint32]ruleRangeTable{root.Frame: names}
-	r.ruleRootNames = &names
+	r.rule.tables = map[uint32]ruleRangeTable{root.Frame: names}
+	r.rule.rootNames = &names
 	slots := make(map[int]string, len(leaf.Attributes))
 	for i, attribute := range leaf.Attributes {
 		for j, current := range relation.Attributes {

@@ -75,8 +75,8 @@ func retainedPredicateSQL(ctx context.Context, view catalog.Read, expression *Po
 	r.policyReplaySources = true
 	root := expression.presentation.parts.Query.Root.(*plan.ProjectNode)
 	names := ruleRangeTable{used: map[string]int{d.Name(): 0}}
-	r.ruleTables = map[uint32]ruleRangeTable{root.Frame: names}
-	r.ruleRootNames = &names
+	r.rule.tables = map[uint32]ruleRangeTable{root.Frame: names}
+	r.rule.rootNames = &names
 	slots := make(map[int]string, len(leaf.Attributes))
 	for i, attribute := range leaf.Attributes {
 		for j, current := range d.Attributes {

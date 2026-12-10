@@ -21,10 +21,10 @@ func (v *QueryRenderer) wholeRowSQL(captured analyze.TypeOccurrence, value bool)
 			}
 			return v.Presentation.identifier(v.RewriteRelation.Name()) + ".*", nil
 		}
-		if !v.Presentation.Rule || v.ruleRootNames == nil {
+		if !v.Presentation.Rule || v.rule.rootNames == nil {
 			return "", fmt.Errorf("stuntgres: missing pseudo whole-row namespace")
 		}
-		return v.Presentation.identifier(v.ruleRootNames.pseudoName(captured.RuleSide == 1)) + ".*", nil
+		return v.Presentation.identifier(v.rule.rootNames.pseudoName(captured.RuleSide == 1)) + ".*", nil
 	}
 	rendered, ok := v.wholeRows[captured.Source]
 	if !ok || rendered.sql == "" {

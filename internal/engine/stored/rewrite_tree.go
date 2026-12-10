@@ -500,8 +500,8 @@ func RewriteQualDisplay(ctx context.Context, t RewriteQualCarrier, renderer Depa
 		names.used[renderer.Relation.Name()] = 0
 		names.pseudos[0] = renderer.Relation.Name()
 	}
-	r.ruleTables = map[uint32]ruleRangeTable{root.Frame: names}
-	r.ruleRootNames = &names
+	r.rule.tables = map[uint32]ruleRangeTable{root.Frame: names}
+	r.rule.rootNames = &names
 	text, err := r.ExpressionSQL(ctx, renderer.Catalog, presentation.parts.Syntax.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	return strings.TrimSpace(text), false, err
 }

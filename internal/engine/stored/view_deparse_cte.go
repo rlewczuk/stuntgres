@@ -47,8 +47,8 @@ func (r *QueryRenderer) selectQueryColumnsSQL(
 	setOperand bool,
 ) (string, error) {
 	if r.logicalSourceNames() && project != nil {
-		r.ruleScopes = append(r.ruleScopes, project.Frame)
-		defer func() { r.ruleScopes = r.ruleScopes[:len(r.ruleScopes)-1] }()
+		r.rule.scopes = append(r.rule.scopes, project.Frame)
+		defer func() { r.rule.scopes = r.rule.scopes[:len(r.rule.scopes)-1] }()
 		if err := r.prepareRuleRangeTable(ctx, catalog, project); err != nil {
 			return "", err
 		}
@@ -78,14 +78,14 @@ func (r *QueryRenderer) cteBodySQL(
 		// the body still prints its original target-entry names.
 		r.Presentation.AnchorLabels = true
 	}
-	entryFrame, entryParent := r.ruleEntryFrame, r.ruleEntryParent
+	entryFrame, entryParent := r.rule.entryFrame, r.rule.entryParent
 	defer func() {
 		r.Presentation = policy
-		r.ruleEntryFrame, r.ruleEntryParent = entryFrame, entryParent
+		r.rule.entryFrame, r.rule.entryParent = entryFrame, entryParent
 	}()
 	if selection, ok := statement.(*parser.Select); r.Presentation.Rule && ok {
 		if project := r.parts.Queries[selection]; project != nil {
-			r.ruleEntryFrame, r.ruleEntryParent = project.Frame, parent
+			r.rule.entryFrame, r.rule.entryParent = project.Frame, parent
 		}
 	}
 	if len(bodyRenderer) != 0 {
@@ -93,7 +93,7 @@ func (r *QueryRenderer) cteBodySQL(
 	}
 	selection, ok := statement.(*parser.Select)
 	if !ok {
-		if r.ruleAction != nil {
+		if r.rule.action != nil {
 			return r.ruleModifierSQL(ctx, read, statement, parent)
 		}
 		return "", fmt.Errorf("stuntgres: modifying WITH cannot be stored")

@@ -138,12 +138,12 @@ func (v *QueryRenderer) systemAttributeSQL(read catalog.Read, column analyze.Vie
 	}
 	if source == nil {
 		relation, ok := read.Relation(column.Owner.Address)
-		if !ok || v.ruleAction == nil || v.ruleTarget != column.Owner {
+		if !ok || v.rule.action == nil || v.rule.target != column.Owner {
 			return "", fmt.Errorf("stuntgres: missing frozen mutation system attribute presentation")
 		}
-		qualifier := v.ruleAction.targetQualifier(relation)
-		if v.ruleAction.returning && (column.SystemOld || column.SystemAbsent) {
-			qualifier = v.ruleAction.policy.identifier(v.ruleAction.returningAlias(column.SystemOld))
+		qualifier := v.rule.action.targetQualifier(relation)
+		if v.rule.action.returning && (column.SystemOld || column.SystemAbsent) {
+			qualifier = v.rule.action.policy.identifier(v.rule.action.returningAlias(column.SystemOld))
 		}
 		return qualifier + "." + catalog.SystemAttributeName(column.SystemAttribute), nil
 	}

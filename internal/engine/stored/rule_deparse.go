@@ -46,18 +46,18 @@ func (a *ruleRendering) renderer(v *View) *QueryRenderer {
 	r.Presentation = a.policy
 	r.CurrentNames = a.policy.Deparse
 	if a.binding.Relation != nil {
-		r.ruleTarget, r.ruleTargetAlias = a.binding.Ref, a.targetAlias
+		r.rule.target, r.rule.targetAlias = a.binding.Ref, a.targetAlias
 	}
-	r.ruleAction, r.ruleParentNames = a, a.parentNames
+	r.rule.action, r.rule.parentNames = a, a.parentNames
 	if syntax, ok := a.syntax.(*parser.Insert); ok {
-		r.ruleInsertSource = syntax.Source != nil && a.binding.Query != nil
-		r.ruleValues = !r.ruleInsertSource && len(a.binding.Expressions) > 1
-		r.ruleExcluded = a.binding.Insert.Conflict != nil && a.binding.Insert.Conflict.Update != nil
+		r.rule.insertSource = syntax.Source != nil && a.binding.Query != nil
+		r.rule.values = !r.rule.insertSource && len(a.binding.Expressions) > 1
+		r.rule.excluded = a.binding.Insert.Conflict != nil && a.binding.Insert.Conflict.Update != nil
 	}
 	if a.names != nil && v != nil {
 		frame := v.parts.Query.Root.(*plan.ProjectNode).Frame
-		r.ruleRootNames = a.names
-		r.ruleTables = map[uint32]ruleRangeTable{frame: *a.names}
+		r.rule.rootNames = a.names
+		r.rule.tables = map[uint32]ruleRangeTable{frame: *a.names}
 	}
 	if v != nil && v.parts.Frames[1] != nil {
 		for occurrence, leaf := range v.parts.Sources {

@@ -33,22 +33,22 @@ func (v *QueryRenderer) initialRuleRangeTable(ctx context.Context, read catalog.
 	if err := ctx.Err(); err != nil {
 		return table, err
 	}
-	if err := table.inherit(ctx, v.ruleParentNames); err != nil {
+	if err := table.inherit(ctx, v.rule.parentNames); err != nil {
 		return table, err
 	}
 	pseudos := func(t *ruleRangeTable) {
-		if v.ruleParentNames == nil {
+		if v.rule.parentNames == nil {
 			t.pseudos[0] = t.allocate(ruleRenderAlias{frame, 0, -2}, "old", nil).name
 			t.pseudos[1] = t.allocate(ruleRenderAlias{frame, 0, -1}, "new", nil).name
 		}
 	}
 	target := func(t *ruleRangeTable) error {
-		if v.ruleTarget.Address.ObjectID == 0 {
+		if v.rule.target.Address.ObjectID == 0 {
 			return nil
 		}
-		name := v.ruleTargetAlias
+		name := v.rule.targetAlias
 		if name == "" {
-			relation, ok := read.Relation(v.ruleTarget.Address)
+			relation, ok := read.Relation(v.rule.target.Address)
 			if !ok {
 				return ids.ErrCatalogReplaced
 			}
@@ -58,11 +58,11 @@ func (v *QueryRenderer) initialRuleRangeTable(ctx context.Context, read catalog.
 		return nil
 	}
 	excluded := func(t *ruleRangeTable) {
-		if v.ruleExcluded {
+		if v.rule.excluded {
 			t.excluded = t.allocate(ruleRenderAlias{frame, 0, 3}, "excluded", nil).name
 		}
 	}
-	if v.ruleInsertSource {
+	if v.rule.insertSource {
 		outer := table
 		if err := target(&outer); err != nil {
 			return table, err
@@ -75,7 +75,7 @@ func (v *QueryRenderer) initialRuleRangeTable(ctx context.Context, read catalog.
 		}
 		source.target, source.excluded, source.modifier = outer.target, outer.excluded, &outer
 		pseudos(&source)
-		if v.ruleValues {
+		if v.rule.values {
 			source.allocate(ruleRenderAlias{frame, 0, 2}, "*VALUES*", nil)
 		}
 		return source, nil
@@ -84,7 +84,7 @@ func (v *QueryRenderer) initialRuleRangeTable(ctx context.Context, read catalog.
 	if err := target(&table); err != nil {
 		return table, err
 	}
-	if v.ruleValues {
+	if v.rule.values {
 		table.allocate(ruleRenderAlias{frame, 0, 2}, "*VALUES*", nil)
 	}
 	excluded(&table)
@@ -95,11 +95,11 @@ func (v *QueryRenderer) initialRuleRangeTable(ctx context.Context, read catalog.
 // immutable. A modifier's separate View can inherit these facts even though its
 // own synthetic frame numbering starts at one again.
 func (v *QueryRenderer) ruleNameFacts(outer bool) *ruleRangeTable {
-	table := v.ruleRootNames
-	if len(v.ruleScopes) != 0 && v.View != nil {
-		frame := v.ruleScopes[len(v.ruleScopes)-1]
+	table := v.rule.rootNames
+	if len(v.rule.scopes) != 0 && v.View != nil {
+		frame := v.rule.scopes[len(v.rule.scopes)-1]
 		if frame != v.View.parts.Query.Root.(*plan.ProjectNode).Frame {
-			current := v.ruleTables[frame]
+			current := v.rule.tables[frame]
 			table = &current
 		}
 	}

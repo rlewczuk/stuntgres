@@ -102,19 +102,14 @@ func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(
 	if project == nil {
 		return "", fmt.Errorf("stuntgres: missing frozen query frame")
 	}
-	previous, previousFrame, previousSimple, previousNamespace := renderer.query, renderer.Frame, renderer.simple, renderer.namespace
-	previousSimpleQualifier := renderer.simpleQualifier
+	saved := renderer.saveFrame()
 	renderer.query, renderer.Frame = &plan.Query{Root: project}, project.Frame
 	renderer.namespace = len(renderer.parts.Capture.Namespaces)
 	if frame, ok := renderer.renderFrames[project.Frame]; ok {
 		renderer.namespace = frame.namespace
 	}
 	renderer.depth++
-	defer func() {
-		renderer.query, renderer.Frame, renderer.simple, renderer.namespace = previous, previousFrame, previousSimple, previousNamespace
-		renderer.simpleQualifier = previousSimpleQualifier
-		renderer.depth--
-	}()
+	defer renderer.restoreFrame(saved)
 	presentation := renderer.Presentation
 	presentation.Columns = columns
 	simpleFrom := s.From
@@ -733,7 +728,7 @@ func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, pat
 				side = "new"
 			}
 			if v.Presentation.Rule {
-				side = v.ruleRootNames.pseudoName(column.RuleSide == 1)
+				side = v.rule.rootNames.pseudoName(column.RuleSide == 1)
 			}
 			side = v.Presentation.identifier(side)
 		}

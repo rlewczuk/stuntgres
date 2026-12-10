@@ -50,10 +50,10 @@ func TestRuleNamespaceAliases(t *testing.T) {
 			fresh := func() *QueryRenderer {
 				renderer := NewQueryRenderer(view)
 				renderer.Presentation = Presentation{Deparse: true, Rule: true}
-				renderer.ruleScopes = []uint32{1, 3}
+				renderer.rule.scopes = []uint32{1, 3}
 				// Already allocated ancestor names, not raw current-frame
 				// qualifiers, seed the nested range table.
-				renderer.ruleTables = map[uint32]ruleRangeTable{1: {used: map[string]int{test.outer: 0}}}
+				renderer.rule.tables = map[uint32]ruleRangeTable{1: {used: map[string]int{test.outer: 0}}}
 				return renderer
 			}
 			renderer := fresh()
@@ -67,7 +67,7 @@ func TestRuleNamespaceAliases(t *testing.T) {
 				}
 			}
 			if !test.existing {
-				table := renderer.ruleTables[3]
+				table := renderer.rule.tables[3]
 				got := table.allocate(ruleRenderAlias{3, analyze.ViewDerivedNamespace, 1}, test.base, nil)
 				if got.name == test.want {
 					t.Fatalf("sibling occurrence reused alias %q", got.name)

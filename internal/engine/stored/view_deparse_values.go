@@ -90,11 +90,11 @@ func (v *QueryRenderer) valuesSQL(ctx context.Context, catalogView catalog.Read,
 	if root == nil {
 		return "", fmt.Errorf("stuntgres: missing view VALUES occurrence")
 	}
-	previousFrame := v.Frame
+	saved := v.saveFrame()
 	if _, project := viewValuesSource(viewValuesSourceAt(v.query.Root, occurrence)); project != nil {
 		v.Frame = project.Frame
 	}
-	defer func() { v.Frame = previousFrame }()
+	defer v.restoreFrame(saved)
 	slots := make(map[int]string, len(root.Schema()))
 	for i, column := range root.Schema() {
 		slots[i] = catalog.QuoteIdentifier(column.Name)
