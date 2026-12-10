@@ -19,7 +19,7 @@ import org.stuntgres.testing.UnitTest;
 class DsStoreTuningPresenceTest {
     @Test
     void protocolDistinguishesAbsentFromExplicitZero() throws SQLException {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         assertEquals(0, source.getExplicitProtocolVersionProperty());
         assertEquals("3", source.getProperty("protocolVersion"));
         assertEquals("jdbc:stuntgres://localhost/", source.getUrl());
@@ -37,7 +37,7 @@ class DsStoreTuningPresenceTest {
 
     @Test
     void protocolParsesExplicitTextWithoutRewritingIt() {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         source.setProperty(PGProperty.PROTOCOL_VERSION, "+7");
         assertEquals(7, source.getExplicitProtocolVersionProperty());
         assertEquals("+7", source.getProperty(PGProperty.PROTOCOL_VERSION));
@@ -53,7 +53,7 @@ class DsStoreTuningPresenceTest {
 
     @Test
     void balanceDependsOnPresenceNotBooleanParsing() throws SQLException {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         assertFalse(source.hasLoadBalanceHostsProperty());
         assertEquals("false", source.getProperty("loadBalanceHosts"));
         assertEquals("jdbc:stuntgres://localhost/", source.getUrl());
@@ -73,7 +73,7 @@ class DsStoreTuningPresenceTest {
 
     @Test
     void presenceReadersFollowUrlReplacement() {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         source.setProperty(PGProperty.PROTOCOL_VERSION, "0");
         source.setProperty(PGProperty.LOAD_BALANCE_HOSTS, "true");
 
@@ -93,7 +93,7 @@ class DsStoreTuningPresenceTest {
 
     @Test
     void serializationPreservesExplicitDefaultLikeValues() throws Exception {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         source.setProperty(PGProperty.PROTOCOL_VERSION, "0");
         source.setProperty(PGProperty.LOAD_BALANCE_HOSTS, "false");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -102,7 +102,7 @@ class DsStoreTuningPresenceTest {
         }
         try (ObjectInputStream input = new ObjectInputStream(
                 new ByteArrayInputStream(bytes.toByteArray()))) {
-            DsStore restored = (PGSimpleDataSource) input.readObject();
+            BaseDataSource restored = (PGSimpleDataSource) input.readObject();
             assertEquals(0, restored.getExplicitProtocolVersionProperty());
             assertEquals("0", restored.getProperty(PGProperty.PROTOCOL_VERSION));
             assertTrue(restored.hasLoadBalanceHostsProperty());

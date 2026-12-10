@@ -53,10 +53,7 @@ final class DbmdQueries {
             try {
                 statement.close();
             } catch (SQLException | RuntimeException | Error closeFailure) {
-                // Self-suppression is invalid and would mask the original failure.
-                if (closeFailure != failure) {
-                    failure.addSuppressed(closeFailure);
-                }
+                Errors.suppress(failure, closeFailure);
             }
             throw failure;
         }

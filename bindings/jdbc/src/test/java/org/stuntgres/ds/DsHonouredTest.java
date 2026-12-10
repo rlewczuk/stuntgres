@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -14,10 +15,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.stuntgres.ds.common.BaseDataSource;
 import org.stuntgres.jdbc.AutoSave;
 import org.stuntgres.testing.UnitTest;
 
@@ -61,17 +62,13 @@ class DsHonouredTest {
 
     @Test
     void accessorNamesMatchTheList() throws ReflectiveOperationException {
-        Class<?> tier = Class.forName("org.stuntgres.ds.common.DsHonoured");
-        List<String> expected = BEANS.stream().flatMap(b -> Arrays.stream(b.methods()))
-            .sorted().toList();
-        List<String> actual = Arrays.stream(tier.getDeclaredMethods())
-            .filter(m -> Modifier.isPublic(m.getModifiers())).map(Method::getName).sorted().toList();
-        assertEquals(expected, actual);
+        Class<?> target = BaseDataSource.class;
         for (Bean bean : BEANS) {
             for (String name : bean.methods()) {
                 boolean setter = name.startsWith("set");
-                Method method = setter ? tier.getDeclaredMethod(name, bean.type())
-                    : tier.getDeclaredMethod(name);
+                Method method = setter ? target.getDeclaredMethod(name, bean.type())
+                    : target.getDeclaredMethod(name);
+                assertTrue(Modifier.isPublic(method.getModifiers()), name);
                 assertEquals(setter ? void.class : bean.type(), method.getReturnType(), name);
                 assertFalse(Modifier.isStatic(method.getModifiers()), name);
             }

@@ -68,6 +68,11 @@ public class LargeObject implements AutoCloseable {
         void bind(PreparedStatement statement) throws SQLException;
     }
 
+    @FunctionalInterface
+    private interface Extractor<T> {
+        T extract(ResultSet result) throws SQLException;
+    }
+
     /**
      * Opens a second descriptor at position zero; it never commits on close.
      * @return the new handle, which the caller closes
@@ -367,44 +372,33 @@ public class LargeObject implements AutoCloseable {
         }
     }
 
-    private long queryLong(String sql, Binder binder) throws SQLException {
+    private <T> T query(String sql, Binder binder, Extractor<T> extractor) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             binder.bind(statement);
             try (ResultSet result = statement.executeQuery()) {
                 result.next();
-                return result.getLong(1);
+                return extractor.extract(result);
             }
         }
+    }
+
+    private long queryLong(String sql, Binder binder) throws SQLException {
+        return query(sql, binder, result -> result.getLong(1));
     }
 
     private int queryInt(String sql, Binder binder) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            binder.bind(statement);
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-                return result.getInt(1);
-            }
-        }
+        return query(sql, binder, result -> result.getInt(1));
     }
 
     private byte[] queryBytes(String sql, Binder binder) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            binder.bind(statement);
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-                byte[] value = result.getBytes(1);
-                return value == null ? EMPTY_BYTE_ARRAY : value;
-            }
-        }
+        return query(sql, binder, result -> {
+            byte[] value = result.getBytes(1);
+            return value == null ? EMPTY_BYTE_ARRAY : value;
+        });
     }
 
     private void execute(String sql, Binder binder) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            binder.bind(statement);
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-            }
-        }
+        query(sql, binder, result -> null);
     }
 
     private void lowrite(byte[] data) throws SQLException {

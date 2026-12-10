@@ -1,7 +1,5 @@
 package org.stuntgres;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.DriverPropertyInfo;
@@ -9,33 +7,17 @@ import java.sql.SQLException;
 import java.util.Properties;
 import java.util.logging.Logger;
 import org.stuntgres.core.DriverUrl;
+import org.stuntgres.core.DriverVersion;
 import org.stuntgres.jdbc.PgConnection;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** The JDBC driver for {@code jdbc:stuntgres:} URLs. */
 public class Driver implements java.sql.Driver {
-    private static final int MAJOR_VERSION;
-    private static final int MINOR_VERSION;
     private static final Object REGISTRATION_LOCK = new Object();
     private static Driver registered;
 
     static {
-        Properties version = new Properties();
-        try (InputStream resource = Driver.class.getResourceAsStream("version.properties")) {
-            if (resource == null) {
-                throw new IOException("Missing org/stuntgres/version.properties");
-            }
-            version.load(resource);
-        } catch (IOException failure) {
-            throw new ExceptionInInitializerError(failure);
-        }
-        String text = version.getProperty("version");
-        int majorEnd = text.indexOf('.');
-        int minorEnd = text.indexOf('.', majorEnd + 1);
-        MAJOR_VERSION = Integer.parseInt(text, 0, majorEnd, 10);
-        MINOR_VERSION = Integer.parseInt(text, majorEnd + 1,
-                minorEnd < 0 ? text.length() : minorEnd, 10);
         try {
             register();
         } catch (SQLException failure) {
@@ -91,12 +73,12 @@ public class Driver implements java.sql.Driver {
 
     @Override
     public int getMajorVersion() {
-        return MAJOR_VERSION;
+        return DriverVersion.major();
     }
 
     @Override
     public int getMinorVersion() {
-        return MINOR_VERSION;
+        return DriverVersion.minor();
     }
 
     @Override

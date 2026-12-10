@@ -16,7 +16,7 @@ import org.stuntgres.testing.UnitTest;
 class DsStoreTypedReadTest {
     @Test
     void booleanReadsRespectRawValuesAndDefaults() throws SQLException {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         String initialUrl = source.getUrl();
         assertEquals("true", source.getProperty(PGProperty.LOG_SERVER_ERROR_DETAIL));
         assertTrue(source.getBooleanProperty(PGProperty.LOG_SERVER_ERROR_DETAIL));
@@ -45,7 +45,7 @@ class DsStoreTypedReadTest {
 
     @Test
     void intReadsRespectSignedValuesAndDefaults() throws SQLException {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         assertEquals("0", source.getProperty(PGProperty.QUERY_TIMEOUT));
         assertEquals(0, source.getIntProperty(PGProperty.QUERY_TIMEOUT));
 
@@ -59,7 +59,7 @@ class DsStoreTypedReadTest {
 
     @Test
     void intReadRejectsMalformedValuesWithoutChangingThem() throws SQLException {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         String initialUrl = source.getUrl();
         for (String raw : new String[] {" 7", "", "2147483648"}) {
             source.setProperty(PGProperty.QUERY_TIMEOUT, raw);
@@ -78,7 +78,7 @@ class DsStoreTypedReadTest {
 
     @Test
     void typedReadsFollowUrlReplacement() {
-        DsStore source = new PGSimpleDataSource();
+        BaseDataSource source = new PGSimpleDataSource();
         source.setProperty(PGProperty.READ_ONLY, "false");
         source.setProperty(PGProperty.QUERY_TIMEOUT, "-1");
 

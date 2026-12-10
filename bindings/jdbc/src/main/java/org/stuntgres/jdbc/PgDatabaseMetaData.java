@@ -1,27 +1,19 @@
 package org.stuntgres.jdbc;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.RowIdLifetime;
 import java.sql.SQLException;
 import java.util.Locale;
-import java.util.Properties;
 import org.stuntgres.PGProperty;
+import org.stuntgres.core.DriverVersion;
 import org.stuntgres.pq.PqException;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /** Stuntgres implementation of JDBC database metadata. */
 public final class PgDatabaseMetaData implements DatabaseMetaData {
-    private static final String VERSION_RESOURCE = "/org/stuntgres/version.properties";
-
-    private static final String DRIVER_VERSION = readVersion();
-    private static final int DRIVER_MAJOR_VERSION = majorVersion(DRIVER_VERSION);
-    private static final int DRIVER_MINOR_VERSION = minorVersion(DRIVER_VERSION);
-
     private static final String DEFAULT_ISOLATION_SQL =
             "SELECT s.setting FROM pg_catalog.pg_settings AS s WHERE s.name = ?";
 
@@ -321,30 +313,6 @@ public final class PgDatabaseMetaData implements DatabaseMetaData {
                 PgDatabaseMetaData.class, "getPseudoColumns(String, String, String, String)");
     }
 
-    private static String readVersion() {
-        Properties version = new Properties();
-        try (InputStream resource = PgDatabaseMetaData.class.getResourceAsStream(VERSION_RESOURCE)) {
-            if (resource == null) {
-                throw new IOException("Missing " + VERSION_RESOURCE);
-            }
-            version.load(resource);
-        } catch (IOException failure) {
-            throw new IllegalStateException(failure);
-        }
-        return version.getProperty("version");
-    }
-
-    private static int majorVersion(String text) {
-        int end = text.indexOf('.');
-        return Integer.parseInt(text, 0, end, 10);
-    }
-
-    private static int minorVersion(String text) {
-        int start = text.indexOf('.') + 1;
-        int end = text.indexOf('.', start);
-        return Integer.parseInt(text, start, end < 0 ? text.length() : end, 10);
-    }
-
     @Override
     public String getDriverName() throws SQLException {
         return "stuntgres JDBC Driver";
@@ -352,17 +320,17 @@ public final class PgDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public String getDriverVersion() throws SQLException {
-        return DRIVER_VERSION;
+        return DriverVersion.version();
     }
 
     @Override
     public int getDriverMajorVersion() {
-        return DRIVER_MAJOR_VERSION;
+        return DriverVersion.major();
     }
 
     @Override
     public int getDriverMinorVersion() {
-        return DRIVER_MINOR_VERSION;
+        return DriverVersion.minor();
     }
 
     @Override

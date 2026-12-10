@@ -66,7 +66,7 @@ abstract class LobBase {
                     if (failure == null) {
                         failure = problem;
                     } else {
-                        failure.addSuppressed(problem);
+                        Errors.suppress(failure, problem);
                     }
                 }
             }

@@ -1,11 +1,9 @@
 package org.stuntgres.jdbc;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
+import org.stuntgres.core.DriverVersion;
 import org.stuntgres.pq.Feature;
 import org.stuntgres.pq.PqCancel;
 import org.stuntgres.pq.PqCluster;
@@ -22,8 +20,6 @@ import org.stuntgres.util.PSQLState;
  * the skip.
  */
 final class VersionCheck {
-    private static final String VERSION_RESOURCE = "/org/stuntgres/version.properties";
-
     // Set only after a successful check; a skip and a mismatch leave it false.
     private static volatile boolean checked;
 
@@ -43,7 +39,7 @@ final class VersionCheck {
         if (!"SPQ".equals(PqLibrary.prefix()) || !PqLibrary.hasFeature(Feature.EXT_VERSION)) {
             return;
         }
-        String driver = driverVersion(conn);
+        String driver = DriverVersion.version();
         String library;
         try {
             library = PqCluster.version();
@@ -76,8 +72,8 @@ final class VersionCheck {
      * @return true when both parse and agree on the first two numbers
      */
     static boolean compatible(String driverVersion, String libraryVersion) {
-        int[] driver = majorMinor(driverVersion);
-        int[] library = majorMinor(libraryVersion);
+        int[] driver = DriverVersion.majorMinor(driverVersion);
+        int[] library = DriverVersion.majorMinor(libraryVersion);
         return driver != null && library != null
             && driver[0] == library[0] && driver[1] == library[1];
     }
@@ -97,47 +93,6 @@ final class VersionCheck {
             + ". The driver and the library must have the same major and minor version; "
             + "set the system property stuntgres.native.dir to a directory whose libspq.so "
             + "matches the driver.";
-    }
-
-    /**
-     * Reads the driver version and closes the session when the jar is broken.
-     *
-     * @param conn the connection to close if reading fails
-     * @return the value of {@code version} in the packaged properties file
-     * @throws SQLException when the resource is missing or unreadable
-     */
-    private static String driverVersion(ConnCore conn) throws SQLException {
-        try {
-            return readDriverVersion();
-        } catch (IOException e) {
-            PSQLException broken = new PSQLException(
-                "Cannot read " + VERSION_RESOURCE + ": " + e.getMessage(),
-                PSQLState.CONNECTION_UNABLE_TO_CONNECT, e);
-            closeSession(conn, broken);
-            throw broken;
-        }
-    }
-
-    /**
-     * Reads the {@code version} value from the packaged properties resource.
-     *
-     * @return the non-empty driver version
-     * @throws IOException when the resource or its value is missing or unreadable
-     */
-    private static String readDriverVersion() throws IOException {
-        Properties version = new Properties();
-        try (InputStream resource =
-                VersionCheck.class.getResourceAsStream(VERSION_RESOURCE)) {
-            if (resource == null) {
-                throw new IOException("the resource is missing from the class path");
-            }
-            version.load(resource);
-        }
-        String text = version.getProperty("version");
-        if (text == null || text.isBlank()) {
-            throw new IOException("the version= value is missing or empty");
-        }
-        return text;
     }
 
     /**
@@ -175,51 +130,5 @@ final class VersionCheck {
         for (Throwable closing : closePq(conn)) {
             Errors.suppress(primary, closing);
         }
-    }
-
-    /**
-     * Parses the major and minor number at the start of a version text.
-     *
-     * @param version the version text, or null
-     * @return the two numbers, or null when the text does not start with
-     *         {@code <digits>.<digits>}
-     */
-    private static int[] majorMinor(String version) {
-        if (version == null) {
-            return null;
-        }
-        int dot = version.indexOf('.');
-        if (dot <= 0) {
-            return null;
-        }
-        for (int i = 0; i < dot; i++) {
-            if (!isDigit(version.charAt(i))) {
-                return null;
-            }
-        }
-        int end = dot + 1;
-        while (end < version.length() && isDigit(version.charAt(end))) {
-            end++;
-        }
-        if (end == dot + 1) {
-            return null;
-        }
-        try {
-            int major = Integer.parseInt(version, 0, dot, 10);
-            int minor = Integer.parseInt(version, dot + 1, end, 10);
-            return new int[] {major, minor};
-        } catch (NumberFormatException overflow) {
-            return null;
-        }
-    }
-
-    /**
-     * Tells whether a character is an ASCII decimal digit.
-     *
-     * @param c the character to test
-     * @return true for {@code '0'} through {@code '9'}
-     */
-    private static boolean isDigit(char c) {
-        return c >= '0' && c <= '9';
     }
 }
