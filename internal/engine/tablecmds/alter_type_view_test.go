@@ -86,8 +86,11 @@ func (old hiddenViewSnapshot) assertRefresh(t *testing.T, e *core.Engine) {
 			if source.Schema()[slot].Usage != relation.Columns[live].Usage {
 				t.Fatal("hidden source is not current canonical usage", slot)
 			}
-		} else if source.Schema()[slot].Usage != old.before.Schema()[slot].Usage {
-			t.Fatal("refresh changed unrelated dropped source slot", slot)
+		} else {
+			text, _ := e.CatalogRead().LookupType(sqltype.Text)
+			if !relation.ColumnMeta.Dropped[attribute].Dropped || source.Schema()[slot].Usage != text.Usage() {
+				t.Fatal("refresh did not retire the dropped source usage", slot)
+			}
 		}
 	}
 }
