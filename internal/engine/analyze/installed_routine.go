@@ -339,16 +339,64 @@ func (r installedExtensionRoutine) EarthDescriptor() *sqltype.Descriptor {
 	return base.SQLType
 }
 
+func (b *Binder) admitInstalledSRF(pos parser.Position) error {
+	if b.Params.ExecuteParameters {
+		return expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", pos)
+	}
+	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
+		return sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
+	}
+	return b.AdmitSetReturning(pos)
+}
+
+type installedAttachSpec struct {
+	providerMismatch bool
+	validateID       func(catalog.Read, *catalog.Procedure, ids.ObjectRef) error
+	srf              bool
+	srfPos           parser.Position
+	validateCall     func() error
+	appendDep        bool
+	node             expr.Expr
+}
+
+func (r installedExtensionRoutine) attachInstalled(ref ids.ObjectRef, call expr.Expr, spec installedAttachSpec) (expr.Expr, error) {
+	if spec.providerMismatch {
+		return nil, fmt.Errorf("stuntgres: invalid installed %T call", call)
+	}
+	p, b := r.procedure, r.binder
+	if spec.validateID != nil {
+		if err := spec.validateID(r.catalog, p, ref); err != nil {
+			return nil, err
+		}
+	}
+	if spec.srf {
+		if err := b.admitInstalledSRF(spec.srfPos); err != nil {
+			return nil, err
+		}
+	}
+	if spec.validateCall != nil {
+		if err := spec.validateCall(); err != nil {
+			return nil, err
+		}
+	}
+	if spec.appendDep {
+		b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: ref, Revision: p.Revision(), Purpose: b.dependencyPurpose})
+	} else {
+		b.dependency(ref, p.Revision())
+	}
+	return spec.node, nil
+}
+
 // Attach wraps the bound call with the procedure identity. Each family
-// records its dependency as its engine binder did: deduplicated, except the
-// Levenshtein, Metaphone and Soundex calls, which always appended.
+// records a deduplicated dependency, except Levenshtein, Metaphone, and
+// Soundex, which append directly without deduplication.
 func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 	p, b := r.procedure, r.binder
 	if err := b.captureNativeDeclarationBody(p); err != nil {
 		return nil, err
 	}
 	ref := b.Host.CatalogOwner().Domain.Ref(r.catalog.Epoch(), p.Address())
-	appended := catalog.ExpressionDependency{Ref: ref, Revision: p.Revision(), Purpose: b.dependencyPurpose}
+	capture := plan.RoutineCapture{Procedure: p, Ref: ref}
 	switch c := call.(type) {
 	case functions.DblinkQuery:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
@@ -358,57 +406,39 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		if err := extension.ValidateDblinkQueryCall(r.catalog, p, c); err != nil {
 			return nil, err
 		}
-		if b.Params.ExecuteParameters {
-			return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-		}
-		if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-			return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-		}
-		if err := b.AdmitSetReturning(c.Pos); err != nil {
+		if err := b.admitInstalledSRF(c.Pos); err != nil {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkQueryExpr{DblinkQuery: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledDblinkQueryExpr{DblinkQuery: c, RoutineCapture: capture}, nil
 	case functions.DblinkConnection:
-		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidateDblinkConnectionCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkConnectionExpr{DblinkConnection: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkConnectionCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkConnectionExpr{DblinkConnection: c, RoutineCapture: capture},
+		})
 	case functions.DblinkBuildSQLDelete:
-		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidateDblinkBuildSQLDeleteCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLDeleteExpr{DblinkBuildSQLDelete: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkBuildSQLDeleteCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkBuildSQLDeleteExpr{DblinkBuildSQLDelete: c, RoutineCapture: capture},
+		})
 	case functions.DblinkBuildSQLInsert:
-		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidateDblinkBuildSQLInsertCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLInsertExpr{DblinkBuildSQLInsert: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkBuildSQLInsertCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkBuildSQLInsertExpr{DblinkBuildSQLInsert: c, RoutineCapture: capture},
+		})
 	case functions.DblinkBuildSQLUpdate:
-		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidateDblinkBuildSQLUpdateCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledDblinkBuildSQLUpdateExpr{DblinkBuildSQLUpdate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkBuildSQLUpdateCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkBuildSQLUpdateExpr{DblinkBuildSQLUpdate: c, RoutineCapture: capture},
+		})
 	case functions.Tcn:
 		if extension.TcnProviderOf(p) != extension.StockTcn {
 			break
@@ -425,110 +455,62 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledAutoincExpr{TriggerBuiltin: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledAutoincExpr{TriggerBuiltin: c, RoutineCapture: capture}, nil
 	case functions.PgstattupleStats:
-		if err := extension.ValidatePgstattupleIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgstattupleStatsCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgstattupleStatsExpr{PgstattupleStats: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgstattupleIdentity,
+			validateCall: func() error { return extension.ValidatePgstattupleStatsCall(r.catalog, p, c) },
+			node:         plan.InstalledPgstattupleStatsExpr{PgstattupleStats: c, RoutineCapture: capture},
+		})
 	case functions.Pgstattuple:
-		if err := extension.ValidatePgstattupleIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgstattupleCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgstattupleExpr{Pgstattuple: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgstattupleIdentity,
+			validateCall: func() error { return extension.ValidatePgstattupleCall(r.catalog, p, c) },
+			node:         plan.InstalledPgstattupleExpr{Pgstattuple: c, RoutineCapture: capture},
+		})
 	case functions.PgPrewarm:
-		if err := extension.ValidatePgPrewarmIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgPrewarmCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgPrewarmExpr{PgPrewarm: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgPrewarmIdentity,
+			validateCall: func() error { return extension.ValidatePgPrewarmCall(r.catalog, p, c) },
+			node:         plan.InstalledPgPrewarmExpr{PgPrewarm: c, RoutineCapture: capture},
+		})
 	case functions.PgFreespace:
-		if err := extension.ValidatePgFreespaceIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
-		if c.Kind.Set() {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
-				return nil, err
-			}
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgFreespaceCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgFreespaceExpr{PgFreespace: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgFreespaceIdentity,
+			srf:          c.Kind.Set(),
+			srfPos:       c.Pos,
+			validateCall: func() error { return extension.ValidatePgFreespaceCall(r.catalog, p, c) },
+			node:         plan.InstalledPgFreespaceExpr{PgFreespace: c, RoutineCapture: capture},
+		})
 	case functions.PgBuffercacheEviction:
-		if err := extension.ValidatePgBuffercacheIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgBuffercacheEvictionCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgBuffercacheEvictionExpr{PgBuffercacheEviction: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgBuffercacheIdentity,
+			validateCall: func() error { return extension.ValidatePgBuffercacheEvictionCall(r.catalog, p, c) },
+			node:         plan.InstalledPgBuffercacheEvictionExpr{PgBuffercacheEviction: c, RoutineCapture: capture},
+		})
 	case functions.PgBuffercacheAggregate:
-		if err := extension.ValidatePgBuffercacheIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
-		if c.Kind.Set() {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
-				return nil, err
-			}
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgBuffercacheAggregateCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgBuffercacheAggregateExpr{PgBuffercacheAggregate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgBuffercacheIdentity,
+			srf:          c.Kind.Set(),
+			srfPos:       c.Pos,
+			validateCall: func() error { return extension.ValidatePgBuffercacheAggregateCall(r.catalog, p, c) },
+			node:         plan.InstalledPgBuffercacheAggregateExpr{PgBuffercacheAggregate: c, RoutineCapture: capture},
+		})
 	case functions.Pgvisibility:
-		if err := extension.ValidatePgvisibilityIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
-		if c.Kind.Set() {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
-				return nil, err
-			}
-		}
 		c.RoutineReference = p
-		if err := extension.ValidatePgvisibilityCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgvisibilityExpr{Pgvisibility: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgvisibilityIdentity,
+			srf:          c.Kind.Set(),
+			srfPos:       c.Pos,
+			validateCall: func() error { return extension.ValidatePgvisibilityCall(r.catalog, p, c) },
+			node:         plan.InstalledPgvisibilityExpr{Pgvisibility: c, RoutineCapture: capture},
+		})
 	case functions.Pgsurgery:
 		if err := extension.ValidatePgsurgeryIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -550,7 +532,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgsurgeryExpr{Pgsurgery: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledPgsurgeryExpr{Pgsurgery: c, RoutineCapture: capture}, nil
 	case functions.Pageinspect:
 		if err := extension.ValidatePageinspectIdentity(r.catalog, p, ref); err != nil {
 			return nil, err
@@ -563,13 +545,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, fmt.Errorf("stuntgres: invalid pageinspect call member")
 		}
 		if p.Installed.ReturnsSet {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
+			if err := b.admitInstalledSRF(c.Pos); err != nil {
 				return nil, err
 			}
 		}
@@ -578,14 +554,13 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, err
 		}
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPageinspectExpr{Pageinspect: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledPageinspectExpr{Pageinspect: c, RoutineCapture: capture}, nil
 	case functions.Cube:
-		if extension.CubeProviderOf(p) != extension.StockCube {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledCubeExpr{Cube: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.CubeProviderOf(p) != extension.StockCube,
+			node:             plan.InstalledCubeExpr{Cube: c, RoutineCapture: capture},
+		})
 	case functions.EarthCoordinate:
 		if extension.EarthdistanceProviderOf(p) != extension.StockEarthdistance {
 			break
@@ -599,20 +574,19 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledEarthExpr{EarthCoordinate: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledEarthExpr{EarthCoordinate: c, RoutineCapture: capture}, nil
 	case functions.EarthPoint:
-		if extension.EarthdistanceProviderOf(p) != extension.StockEarthdistance {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledEarthPointExpr{EarthPoint: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.EarthdistanceProviderOf(p) != extension.StockEarthdistance,
+			node:             plan.InstalledEarthPointExpr{EarthPoint: c, RoutineCapture: capture},
+		})
 	case functions.XML2:
 		if extension.XML2ProviderOf(p) != extension.StockXML2 {
 			break
 		}
 		c.RoutineReference = p
-		node := plan.InstalledXML2Expr{XML2: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}
+		node := plan.InstalledXML2Expr{XML2: c, RoutineCapture: capture}
 		if p.DeclarationBody != nil {
 			inner, err := extension.XML2Kernel(r.catalog, p)
 			if err != nil {
@@ -628,72 +602,59 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		b.dependency(ref, p.Revision())
 		return node, nil
 	case functions.SSLInfo:
-		if extension.SSLInfoProviderOf(p) != extension.StockSSLInfo {
-			break
-		}
-		if _, set := c.SourceAllowed(); set {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
-				return nil, err
-			}
-		}
+		_, set := c.SourceAllowed()
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledSSLInfoExpr{SSLInfo: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.SSLInfoProviderOf(p) != extension.StockSSLInfo,
+			srf:              set,
+			srfPos:           c.Pos,
+			node:             plan.InstalledSSLInfoExpr{SSLInfo: c, RoutineCapture: capture},
+		})
 	case functions.UUIDGeneration:
-		if extension.UUIDOsspProviderOf(p) != extension.StockUUIDOssp {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledUUIDOsspExpr{UUIDGeneration: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.UUIDOsspProviderOf(p) != extension.StockUUIDOssp,
+			node:             plan.InstalledUUIDOsspExpr{UUIDGeneration: c, RoutineCapture: capture},
+		})
 	case functions.Pgcrypto:
-		if extension.PgcryptoProviderOf(p) != extension.StockPgcrypto {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledCryptoExpr{Pgcrypto: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.PgcryptoProviderOf(p) != extension.StockPgcrypto,
+			node:             plan.InstalledCryptoExpr{Pgcrypto: c, RoutineCapture: capture},
+		})
 	case functions.SegInterval:
-		if extension.SegProviderOf(p) != extension.StockSeg {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledSegIntervalExpr{SegInterval: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.SegProviderOf(p) != extension.StockSeg,
+			node:             plan.InstalledSegIntervalExpr{SegInterval: c, RoutineCapture: capture},
+		})
 	case functions.CubeSpatial:
-		if extension.CubeProviderOf(p) != extension.StockCube {
-			break
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledCubeSpatialExpr{CubeSpatial: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.CubeProviderOf(p) != extension.StockCube,
+			node:             plan.InstalledCubeSpatialExpr{CubeSpatial: c, RoutineCapture: capture},
+		})
 	case functions.Levenshtein:
-		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
-			break
-		}
 		c.RoutineReference = p
-		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledLevenshteinExpr{Levenshtein: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch,
+			appendDep:        true,
+			node:             plan.InstalledLevenshteinExpr{Levenshtein: c, RoutineCapture: capture},
+		})
 	case functions.Metaphone:
-		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
-			break
-		}
 		c.RoutineReference = p
-		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledMetaphoneExpr{Metaphone: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch,
+			appendDep:        true,
+			node:             plan.InstalledMetaphoneExpr{Metaphone: c, RoutineCapture: capture},
+		})
 	case functions.Soundex:
-		if extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch {
-			break
-		}
 		c.RoutineReference = p
-		b.Dependencies = append(b.Dependencies, appended)
-		return plan.InstalledSoundexExpr{Soundex: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			providerMismatch: extension.FuzzystrmatchProviderOf(p) != extension.StockFuzzystrmatch,
+			appendDep:        true,
+			node:             plan.InstalledSoundexExpr{Soundex: c, RoutineCapture: capture},
+		})
 	case functions.InstalledText:
 		return r.attachText(c, ref)
 	case functions.IntaggEnumeration:
@@ -702,37 +663,26 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		return r.attachIntaggEnumeration(c)
 	case functions.Amcheck:
-		if err := extension.ValidateAmcheckIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		if err := extension.ValidateAmcheckCall(r.catalog, p, c); err != nil {
-			return nil, err
-		}
-		b.dependency(ref, p.Revision())
-		return plan.InstalledAmcheckExpr{Amcheck: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateAmcheckIdentity,
+			validateCall: func() error { return extension.ValidateAmcheckCall(r.catalog, p, c) },
+			node:         plan.InstalledAmcheckExpr{Amcheck: c, RoutineCapture: capture},
+		})
 	case functions.Pgrowlocks:
 		return r.attachPgrowlocks(c, ref)
 	case functions.DblinkGetPkey:
 		return r.attachDblinkGetPkey(c, ref)
 	case functions.PgStatStatements:
-		if err := extension.StockPgStatStatements.ValidateProcedure(r.catalog, p); err != nil {
-			return nil, err
-		}
-		if !c.InfoOnly {
-			if b.Params.ExecuteParameters {
-				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-			}
-			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-			}
-			if err := b.AdmitSetReturning(c.Pos); err != nil {
-				return nil, err
-			}
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledPgStatStatementsExpr{PgStatStatements: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID: func(cat catalog.Read, proc *catalog.Procedure, _ ids.ObjectRef) error {
+				return extension.StockPgStatStatements.ValidateProcedure(cat, proc)
+			},
+			srf:    !c.InfoOnly,
+			srfPos: c.Pos,
+			node:   plan.InstalledPgStatStatementsExpr{PgStatStatements: c, RoutineCapture: capture},
+		})
 	case functions.PgStatStatementsReset:
 		if err := extension.StockPgStatStatements.ValidateProcedure(r.catalog, p); err != nil {
 			return nil, err
@@ -742,27 +692,19 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		c.RoutineReference = p
 		b.dependency(ref, p.Revision())
-		return plan.InstalledPgStatStatementsResetExpr{PgStatStatementsReset: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return plan.InstalledPgStatStatementsResetExpr{PgStatStatementsReset: c, RoutineCapture: capture}, nil
 	case functions.PgpArmorHeaders:
 		return r.attachPgpArmorHeaders(c, ref)
 	case functions.TablefuncNormal:
 		return r.attachTablefuncNormal(c, ref)
 	case functions.Connectby:
-		if err := extension.ValidateTablefuncIdentity(r.catalog, p, ref); err != nil {
-			return nil, err
-		}
-		if b.Params.ExecuteParameters {
-			return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
-		}
-		if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-			return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-		}
-		if err := b.AdmitSetReturning(c.Pos); err != nil {
-			return nil, err
-		}
 		c.RoutineReference = p
-		b.dependency(ref, p.Revision())
-		return plan.InstalledConnectbyExpr{Connectby: c, RoutineCapture: plan.RoutineCapture{Procedure: p, Ref: ref}}, nil
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID: extension.ValidateTablefuncIdentity,
+			srf:        true,
+			srfPos:     c.Pos,
+			node:       plan.InstalledConnectbyExpr{Connectby: c, RoutineCapture: capture},
+		})
 	case functions.TablefuncCrosstab:
 		return r.attachTablefuncCrosstab(c, ref)
 	case functions.XML2XPathTable:
