@@ -24,6 +24,16 @@ type moduleState struct {
 	owner, parent *SettingsStore
 }
 
+// TransactionModeProjection holds read-only projections of the transaction
+// owner, published owner-first under SettingsStore.Mu. An empty
+// CurrentIsolation means no projection is active and callers fall back to
+// Defaults["transaction_isolation"].
+type TransactionModeProjection struct {
+	CurrentIsolation  string
+	CurrentReadOnly   bool
+	CurrentDeferrable bool
+}
+
 type SettingsStore struct {
 	Mu               sync.Mutex
 	Session          *Session
@@ -34,8 +44,6 @@ type SettingsStore struct {
 	// typed contains only overrides; captured defaults never require reparsing.
 	Typed, DefaultTyped map[string]settings.Value
 	Placeholders        map[string]bool
-	isn                 moduleState
-	overexplain         moduleState
 	Ended               bool
 	ProviderDefaults    map[string]bool          // Captured present responses, even when equal to boot.
 	DefaultSources      map[string]DefaultSource // Captured non-registry reset provenance.
@@ -55,20 +63,14 @@ type SettingsStore struct {
 	clientEncoding   clientEncodingState
 	// Physical recognition is sticky until terminal cleanup; logical images
 	// reconcile their values under their own mutex before use.
-	pgTrgm             moduleState
-	autoExplainModule  moduleState
+	modules            [contribModuleCount]moduleState
 	autoExplainReplay  autoExplainReplay
 	autoExplainSetters map[string]autoExplainSetter
-	pgcrypto           moduleState
 	pgcryptoReplay     pgcryptoReplay
 	pgcryptoSetter     authorization.PrincipalRef
 	pgcryptoAssignment uint64
 	TempTablespaces    *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
-	// Read-only projections of the transaction owner, published owner-first
-	// under this mutex. These are never session overrides or journal actions.
-	CurrentIsolation  string
-	CurrentReadOnly   bool
-	CurrentDeferrable bool
+	TransactionModeProjection
 }
 
 // Setting returns the current effective value of a recognized session setting.
@@ -180,11 +182,10 @@ func (s *SettingsStore) RestoreIdentityLocked(target authorization.RoleState) {
 func (s *SettingsStore) override(name string) settingOverride {
 	text, present := s.Values[name]
 	v := settingOverride{Present: present, Text: text, Typed: s.Typed[name]}
-	if name == settings.PgcryptoBuiltinCrypto {
-		v.Setter, v.Assignment = s.pgcryptoSetter, s.pgcryptoAssignment
-	}
-	if setter, ok := s.autoExplainSetters[name]; ok {
-		v.Setter, v.Assignment, v.SuperuserContext = setter.principal, setter.assignment, setter.superuser
+	for i := range contribModules {
+		if fn := contribModules[i].override; fn != nil {
+			fn(s, name, &v)
+		}
 	}
 	if name == "temp_tablespaces" {
 		v.TempTablespaces = s.TempTablespaces
@@ -197,12 +198,9 @@ func (s *SettingsStore) Restore(name string, v settingOverride) {
 	if name == "session_replication_role" {
 		beforeRole = s.TypedValue(name).Text
 	}
-	if name == "isn.weak" && s.IsnLoaded() && v.Present {
-		parsed, err := IsnDefinition().Parse(v.Text)
-		if err != nil {
-			v = settingOverride{}
-		} else {
-			v.Typed, v.Text = parsed, IsnDefinition().Format(parsed)
+	for i := range contribModules {
+		if fn := contribModules[i].beforeRestore; fn != nil {
+			fn(s, name, &v)
 		}
 	}
 	if v.Present {
@@ -212,20 +210,9 @@ func (s *SettingsStore) Restore(name string, v settingOverride) {
 		delete(s.Values, name)
 		delete(s.Typed, name)
 	}
-	if name == settings.PgcryptoBuiltinCrypto {
-		s.pgcryptoSetter, s.pgcryptoAssignment = v.Setter, v.Assignment
-		if !v.Present {
-			s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
-		}
-	}
-	if _, selected := autoExplainDefinition(name); selected {
-		if !v.Present || s.autoExplainModule.promoted {
-			delete(s.autoExplainSetters, name)
-		} else {
-			if s.autoExplainSetters == nil {
-				s.autoExplainSetters = make(map[string]autoExplainSetter)
-			}
-			s.autoExplainSetters[name] = autoExplainSetter{v.Setter, v.Assignment, v.SuperuserContext}
+	for i := range contribModules {
+		if fn := contribModules[i].afterRestore; fn != nil {
+			fn(s, name, v)
 		}
 	}
 	if name == "session_replication_role" {
@@ -417,40 +404,22 @@ func (s *SettingsStore) EndSession(_ ids.SessionToken, _ EndReason) error {
 	s.Typed = nil
 	s.DefaultTyped = nil
 	s.defaultsShared = false
-	s.pgTrgm.loaded.Store(false)
-	s.pgTrgm.owner = nil
-	s.pgTrgm.parent = nil
-	s.pgTrgm.promoted = false
-	s.autoExplainModule.loaded.Store(false)
-	s.autoExplainModule.owner = nil
-	s.autoExplainModule.parent = nil
-	s.autoExplainModule.promoted = false
-	s.autoExplainSetters = nil
-	s.autoExplainReplay.mu.Lock()
-	s.autoExplainReplay.setters, s.autoExplainReplay.permissions = nil, nil
-	s.autoExplainReplay.mu.Unlock()
-	s.overexplain.loaded.Store(false)
-	s.overexplain.owner = nil
+	for id := contribModule(0); id < contribModuleCount; id++ {
+		if fn := contribModules[id].reset; fn != nil {
+			fn(s)
+		}
+		s.modules[id].loaded.Store(false)
+		s.modules[id].owner = nil
+		s.modules[id].parent = nil
+		s.modules[id].promoted = false
+	}
 	s.Placeholders = nil
 	s.ProviderDefaults = nil
 	s.DefaultSources = nil
 	s.clientPlaceholders = nil
 	s.Actions = nil
-	s.pgcryptoSetter = authorization.PrincipalRef{}
-	s.pgcryptoAssignment = 0
-	s.pgcryptoReplay.mu.Lock()
-	s.pgcryptoReplay.setters, s.pgcryptoReplay.permissions = nil, nil
-	s.pgcryptoReplay.registeredPrefix = nil
-	s.pgcryptoReplay.definition = settings.Definition{}
-	s.pgcryptoReplay.assignment = 0
-	s.pgcrypto.loaded.Store(false)
-	s.pgcryptoReplay.mu.Unlock()
-	s.pgcrypto.owner = nil
-	s.pgcrypto.promoted = false
 	s.RoleAction = roleSettingAction{}
 	s.NestLevel = 0
-	s.isn.loaded.Store(false)
-	s.isn.promoted = false
 	atomic.StoreInt64(&s.temporaryBuffers, 0)
 	s.clientEncoding.mu.Lock()
 	s.clientEncoding.cache = nil
@@ -479,7 +448,7 @@ func (s *SettingsStore) Value(name string) string {
 		}
 		return "off"
 	}
-	if name == "isn.weak" && s.IsnLoaded() && !s.isn.promoted {
+	if name == "isn.weak" && s.IsnLoaded() && !s.modules[moduleIsn].promoted {
 		if text, ok := s.Values[name]; ok {
 			value, err := IsnDefinition().Parse(text)
 			if err == nil {
@@ -498,7 +467,7 @@ func (s *SettingsStore) Value(name string) string {
 }
 func (s *SettingsStore) TypedValue(name string) settings.Value {
 	s.syncPgcryptoLocked(nil)
-	if name == "isn.weak" && s.IsnLoaded() && !s.isn.promoted {
+	if name == "isn.weak" && s.IsnLoaded() && !s.modules[moduleIsn].promoted {
 		return settings.Value{Boolean: s.Value(name) == "on"}
 	}
 	if v, ok := s.Typed[name]; ok {

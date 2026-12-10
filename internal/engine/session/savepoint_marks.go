@@ -62,7 +62,7 @@ type moduleMark struct {
 }
 
 func (m SettingsMark) Clone() SettingsMark {
-	if m.pgTrgm.owner != nil && !m.pgTrgm.promoted && m.pgTrgm.owner.pgTrgm.loaded.Load() {
+	if m.pgTrgm.owner != nil && !m.pgTrgm.promoted && m.pgTrgm.owner.modules[modulePgTrgm].loaded.Load() {
 		candidate, _ := preparePgTrgmSettings(&SettingsStore{
 			clientPlaceholders: m.clientPlaceholders,
 			Defaults:           m.pgTrgm.defaults,
@@ -90,10 +90,10 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	m := SettingsMark{Values: s.Values, Typed: s.Typed, Actions: s.Actions, RoleAction: s.RoleAction, NestLevel: s.NestLevel}
 	m.clientPlaceholders = s.clientPlaceholders
 	m.pgcryptoSetter, m.pgcryptoAssignment = s.pgcryptoSetter, s.pgcryptoAssignment
-	m.pgcrypto = moduleMark{owner: s.pgcryptoAuthority(), promoted: s.pgcrypto.promoted}
+	m.pgcrypto = moduleMark{owner: s.moduleAuthority(modulePgcrypto), promoted: s.modules[modulePgcrypto].promoted}
 	m.TempTablespaces = s.TempTablespaces
-	m.pgTrgm = s.captureModuleMark(s.pgTrgmAuthority(), s.pgTrgm.promoted, settings.PgTrgmDefinitions(), "pg_trgm.")
-	m.autoExplain = s.captureModuleMark(s.autoExplainAuthority(), s.autoExplainModule.promoted, settings.AutoExplainDefinitions(), "auto_explain.")
+	m.pgTrgm = s.captureModuleMark(s.moduleAuthority(modulePgTrgm), s.modules[modulePgTrgm].promoted, settings.PgTrgmDefinitions(), "pg_trgm.")
+	m.autoExplain = s.captureModuleMark(s.moduleAuthority(moduleAutoExplain), s.modules[moduleAutoExplain].promoted, settings.AutoExplainDefinitions(), "auto_explain.")
 	m.autoExplainSetters = s.autoExplainSetters
 	if s.Session != nil {
 		s.Session.Mu.Lock()
@@ -140,7 +140,7 @@ func (s *SettingsStore) RestoreSavepointLocked(candidate SettingsMark, identity 
 	beforeRole := s.TypedValue("session_replication_role").Text
 	beforeStats := s.Value("stats_fetch_consistency")
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
-	s.pgcryptoSetter, s.pgcrypto.promoted = candidate.pgcryptoSetter, candidate.pgcrypto.promoted
+	s.pgcryptoSetter, s.modules[modulePgcrypto].promoted = candidate.pgcryptoSetter, candidate.pgcrypto.promoted
 	s.autoExplainSetters = candidate.autoExplainSetters
 	s.pgcryptoAssignment = candidate.pgcryptoAssignment
 	s.restoreTempTablespaces(candidate.TempTablespaces)
@@ -216,9 +216,11 @@ func (t *TransactionOwner) RollbackToLocked(mark SavepointMark, settings Setting
 	store := t.Session.Settings
 	store.RestoreSavepointLocked(settings, mark.Identity)
 	t.TransactionModes = mark.TransactionModes
-	store.CurrentIsolation = IsolationText(t.Isolation)
-	store.CurrentReadOnly = t.ReadOnly
-	store.CurrentDeferrable = t.Deferrable
+	store.TransactionModeProjection = TransactionModeProjection{
+		CurrentIsolation:  IsolationText(t.Isolation),
+		CurrentReadOnly:   t.ReadOnly,
+		CurrentDeferrable: t.Deferrable,
+	}
 }
 
 func (t *TransactionOwner) TruncateSavepoints(n int) {

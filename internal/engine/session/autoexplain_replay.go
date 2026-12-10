@@ -36,7 +36,7 @@ func (s *SettingsStore) AutoExplainAssignmentHeadroomLocked(name string, present
 	if _, selected := autoExplainDefinition(name); !selected {
 		return nil
 	}
-	m := &s.autoExplainAuthority().autoExplainReplay
+	m := &s.moduleAuthority(moduleAutoExplain).autoExplainReplay
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.assignment == ^uint64(0) {
@@ -52,7 +52,7 @@ func (s *SettingsStore) CaptureAutoExplainSetterLocked(name string, principal au
 		delete(s.autoExplainSetters, name)
 		return
 	}
-	m := &s.autoExplainAuthority().autoExplainReplay
+	m := &s.moduleAuthority(moduleAutoExplain).autoExplainReplay
 	m.mu.Lock()
 	m.assignment++
 	assignment := m.assignment
@@ -81,8 +81,9 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		Values: maps.Clone(source.Values), Typed: maps.Clone(source.Typed), Actions: maps.Clone(source.Actions),
 		Placeholders: maps.Clone(source.Placeholders), autoExplainSetters: maps.Clone(source.autoExplainSetters),
 		clientPlaceholders: source.clientPlaceholders,
-		NestLevel:          source.NestLevel, autoExplainModule: moduleState{promoted: true},
+		NestLevel:          source.NestLevel,
 	}
+	out.modules[moduleAutoExplain].promoted = true
 	if out.Defaults == nil {
 		out.Defaults = make(map[string]string)
 	}
@@ -95,7 +96,7 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 	if out.Typed == nil {
 		out.Typed = make(map[string]settings.Value)
 	}
-	permissions := source.autoExplainAuthority().autoExplainReplay.permissions
+	permissions := source.moduleAuthority(moduleAutoExplain).autoExplainReplay.permissions
 	for _, d := range settings.AutoExplainDefinitions() {
 		convert := func(v settingOverride, level int, action SettingAction) (settingOverride, bool) {
 			if !v.Present {

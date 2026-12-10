@@ -25,9 +25,11 @@ func (t *TransactionOwner) BeginLocked(settings *SettingsStore, state TxState, s
 	t.ReadOnly = settings.Value("default_transaction_read_only") == "on"
 	t.Deferrable = settings.Value("default_transaction_deferrable") == "on"
 	t.Entry = t.TransactionModes
-	settings.CurrentIsolation = IsolationText(t.Isolation)
-	settings.CurrentReadOnly = t.ReadOnly
-	settings.CurrentDeferrable = t.Deferrable
+	settings.TransactionModeProjection = TransactionModeProjection{
+		CurrentIsolation:  IsolationText(t.Isolation),
+		CurrentReadOnly:   t.ReadOnly,
+		CurrentDeferrable: t.Deferrable,
+	}
 	t.Start = start
 	if t.RetainedMessage {
 		t.MessageBorn = true

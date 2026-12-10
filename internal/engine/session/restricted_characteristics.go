@@ -38,6 +38,10 @@ func (op *Operation) AssignInvocationModes(modes []parser.TransactionMode) error
 	if err := op.Context().Err(); err != nil {
 		return err
 	}
-	store.CurrentIsolation, store.CurrentReadOnly, store.CurrentDeferrable = IsolationText(candidate.Isolation), candidate.ReadOnly, candidate.Deferrable
+	store.TransactionModeProjection = TransactionModeProjection{
+		CurrentIsolation:  IsolationText(candidate.Isolation),
+		CurrentReadOnly:   candidate.ReadOnly,
+		CurrentDeferrable: candidate.Deferrable,
+	}
 	return nil
 }

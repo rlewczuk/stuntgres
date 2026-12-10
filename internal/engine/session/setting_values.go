@@ -23,7 +23,7 @@ func (s *SettingsStore) EffectiveDefinitionLocked(registry settings.Registry, na
 		return IsnDefinition(), true
 	}
 	if key == settings.PgcryptoBuiltinCrypto {
-		if physical := s.pgcryptoAuthority(); physical.pgcrypto.loaded.Load() {
+		if physical := s.moduleAuthority(modulePgcrypto); physical.modules[modulePgcrypto].loaded.Load() {
 			return physical.pgcryptoReplay.definition, true
 		}
 	}
@@ -35,7 +35,7 @@ func (s *SettingsStore) EffectiveDefinitionLocked(registry settings.Registry, na
 			return d, true
 		}
 	}
-	if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
+	if s.moduleLoaded(modulePgTrgm) {
 		return pgTrgmDefinition(key)
 	}
 	return settings.Definition{}, false
@@ -52,10 +52,10 @@ func (s *SettingsStore) VisitDefinitionsLocked(registry settings.Registry, visit
 	if s.IsnLoaded() {
 		names = append(names, IsnDefinition().Name)
 	}
-	if s.pgcryptoAuthority().pgcrypto.loaded.Load() {
+	if s.moduleLoaded(modulePgcrypto) {
 		names = append(names, settings.PgcryptoBuiltinCrypto)
 	}
-	if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
+	if s.moduleLoaded(modulePgTrgm) {
 		for _, d := range settings.PgTrgmDefinitions() {
 			names = append(names, d.Name)
 		}
@@ -129,7 +129,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 			Detail:              `"auto_explain" is a reserved prefix.`,
 		}
 	}
-	if create && s.pgcryptoAuthority().pgcrypto.loaded.Load() && strings.HasPrefix(key, "pgcrypto.") {
+	if create && s.moduleLoaded(modulePgcrypto) && strings.HasPrefix(key, "pgcrypto.") {
 		return settings.Definition{}, &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",
@@ -155,7 +155,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 			return settings.Definition{}, settings.InvalidCustomName(name)
 		}
 	}
-	if create && s.pgTrgmAuthority().pgTrgm.loaded.Load() && strings.HasPrefix(key, "pg_trgm.") {
+	if create && s.moduleLoaded(modulePgTrgm) && strings.HasPrefix(key, "pg_trgm.") {
 		return settings.Definition{}, &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",
@@ -171,7 +171,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 // Registry and identity metadata take precedence over custom placeholders.
 func (s *SettingsStore) SettingFlagsLocked(registry settings.Registry, name string) (settings.Flags, bool) {
 	if d, ok := s.EffectiveDefinitionLocked(registry, name); ok {
-		if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
+		if s.moduleLoaded(modulePgTrgm) {
 			if _, active := pgTrgmDefinition(settings.FoldName(name)); active {
 				return 0, true
 			}

@@ -17,8 +17,11 @@ func cloneInvocationSettings(source *SettingsStore) *SettingsStore {
 	defer source.Mu.Unlock()
 	source.syncPgcryptoLocked(nil)
 	image := cloneInvocationSettingsLocked(source)
-	image.pgTrgm.parent = source
-	image.autoExplainModule.parent = source
+	for id := contribModule(0); id < contribModuleCount; id++ {
+		if contribModules[id].trackParent {
+			image.modules[id].parent = source
+		}
+	}
 	return image
 }
 
@@ -29,21 +32,23 @@ func cloneInvocationSettingsLocked(source *SettingsStore) *SettingsStore {
 	image := &SettingsStore{
 		Session: source.Session, Invocation: true,
 		physical:           source.physicalStore(),
-		isn:                moduleState{owner: source.isnAuthority(), promoted: source.isn.promoted},
-		overexplain:        moduleState{owner: source.overexplainAuthority()},
-		pgTrgm:             moduleState{owner: source.pgTrgmAuthority(), parent: source.pgTrgm.parent, promoted: source.pgTrgm.promoted},
-		autoExplainModule:  moduleState{owner: source.autoExplainAuthority(), parent: source.autoExplainModule.parent, promoted: source.autoExplainModule.promoted},
 		autoExplainSetters: maps.Clone(source.autoExplainSetters),
-		pgcrypto:           moduleState{owner: source.pgcryptoAuthority(), promoted: source.pgcrypto.promoted},
 		pgcryptoSetter:     source.pgcryptoSetter,
 		pgcryptoAssignment: source.pgcryptoAssignment,
 		clientPlaceholders: source.clientPlaceholders,
 		startup:            source.startup,
 		TempTablespaces:    cloneTempTablespaceAssignment(source.TempTablespaces, source.Value("temp_tablespaces")),
 		RoleAction:         source.RoleAction, NestLevel: source.NestLevel,
-		CurrentIsolation: source.CurrentIsolation, CurrentReadOnly: source.CurrentReadOnly, CurrentDeferrable: source.CurrentDeferrable,
+		TransactionModeProjection: source.TransactionModeProjection,
 	}
-	if !source.pgTrgm.promoted && source.pgTrgmAuthority().pgTrgm.loaded.Load() {
+	for id := contribModule(0); id < contribModuleCount; id++ {
+		image.modules[id].owner = source.moduleAuthority(id)
+		image.modules[id].promoted = source.modules[id].promoted
+		if contribModules[id].trackParent {
+			image.modules[id].parent = source.modules[id].parent
+		}
+	}
+	if !source.modules[modulePgTrgm].promoted && source.moduleLoaded(modulePgTrgm) {
 		candidate, _ := preparePgTrgmSettings(source, false)
 		image.installPgTrgm(candidate)
 	} else {
@@ -61,8 +66,11 @@ func (op *Operation) CaptureInvocation() *InvocationMark {
 	}
 	source := op.EffectiveSettings()
 	image := cloneInvocationSettings(source)
-	image.pgTrgm.parent = source.pgTrgm.parent
-	image.autoExplainModule.parent = source.autoExplainModule.parent
+	for id := contribModule(0); id < contribModuleCount; id++ {
+		if contribModules[id].trackParent {
+			image.modules[id].parent = source.modules[id].parent
+		}
+	}
 	return &InvocationMark{frame: op.Restricted, operation: op, image: image, safePath: op.Restricted.SafePath}
 }
 
@@ -70,8 +78,11 @@ func (op *Operation) CaptureInvocation() *InvocationMark {
 // typed candidate before the final callback-free publication window.
 func (m *InvocationMark) PrepareRestore() {
 	m.prepared = cloneInvocationSettings(m.image)
-	m.prepared.pgTrgm.parent = m.image.pgTrgm.parent
-	m.prepared.autoExplainModule.parent = m.image.autoExplainModule.parent
+	for id := contribModule(0); id < contribModuleCount; id++ {
+		if contribModules[id].trackParent {
+			m.prepared.modules[id].parent = m.image.modules[id].parent
+		}
+	}
 }
 func (m *InvocationMark) Restore() {
 	// One unnamed exception checkpoint is consumed once. Its complete image is

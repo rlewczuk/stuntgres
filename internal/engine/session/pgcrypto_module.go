@@ -29,17 +29,10 @@ type pgcryptoReplay struct {
 	assignment       uint64
 }
 
-func (s *SettingsStore) pgcryptoAuthority() *SettingsStore {
-	if s.pgcrypto.owner != nil {
-		return s.pgcrypto.owner
-	}
-	return s
-}
-
 // PgcryptoInitialized is the runtime's cheap idempotence check. It exposes no
 // descriptor, values, replay principals or live authority.
 func (s *SettingsStore) PgcryptoInitialized() bool {
-	return s.pgcryptoAuthority().pgcrypto.loaded.Load()
+	return s.moduleLoaded(modulePgcrypto)
 }
 
 // PgcryptoAssignmentHeadroomLocked precedes successful setting publication.
@@ -48,8 +41,8 @@ func (s *SettingsStore) PgcryptoAssignmentHeadroomLocked(name string, present bo
 	if name != settings.PgcryptoBuiltinCrypto || !present {
 		return nil
 	}
-	physical := s.pgcryptoAuthority()
-	if physical.pgcrypto.loaded.Load() {
+	physical := s.moduleAuthority(modulePgcrypto)
+	if physical.modules[modulePgcrypto].loaded.Load() {
 		return nil
 	}
 	m := &physical.pgcryptoReplay
@@ -72,8 +65,8 @@ func (s *SettingsStore) CapturePgcryptoSetterLocked(name string, setter authoriz
 		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
 		return
 	}
-	physical := s.pgcryptoAuthority()
-	if physical.pgcrypto.loaded.Load() {
+	physical := s.moduleAuthority(modulePgcrypto)
+	if physical.modules[modulePgcrypto].loaded.Load() {
 		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
 		return
 	}
@@ -101,10 +94,10 @@ func (s *SettingsStore) InitializePgcrypto(
 	scriptContext string,
 ) ([]sqlstate.Error, error) {
 	effective := op.EffectiveSettings()
-	physical := s.pgcryptoAuthority()
+	physical := s.moduleAuthority(modulePgcrypto)
 	m := &physical.pgcryptoReplay
 	var marks []SavepointMark
-	if !physical.pgcrypto.loaded.Load() && len(op.Session.Transactions.Savepoints) != 0 {
+	if !physical.modules[modulePgcrypto].loaded.Load() && len(op.Session.Transactions.Savepoints) != 0 {
 		// Actual active savepoints retain distinct assignments even where the
 		// ordinary flat journal coalesces LOCAL actions at the same level.
 		marks = slices.Clone(op.Session.Transactions.Savepoints)
@@ -130,7 +123,7 @@ func (s *SettingsStore) InitializePgcrypto(
 	if err := s.AdmitLocked(domain, op); err != nil {
 		return nil, err
 	}
-	if physical.pgcrypto.loaded.Load() {
+	if physical.modules[modulePgcrypto].loaded.Load() {
 		s.syncPgcryptoLocked(nil)
 		if effective != s {
 			effective.syncPgcryptoLocked(nil)
@@ -178,7 +171,7 @@ func (s *SettingsStore) InitializePgcrypto(
 	}
 	m.definition, m.permissions, m.registeredPrefix = settings.PgcryptoDefinition(), permissions, registeredPrefix
 	m.setters = nil
-	physical.pgcrypto.loaded.Store(true)
+	physical.modules[modulePgcrypto].loaded.Store(true)
 	var notices, removals []sqlstate.Error
 	seen := make(map[pgcryptoReplayKey]bool)
 	emit := func(n sqlstate.Error, key pgcryptoReplayKey) {
@@ -221,7 +214,7 @@ type pgcryptoReplayKey struct {
 // Initialization supplies the raw reset entry so its diagnostic precedes every
 // historical/current replay; ordinary later Clone needs only overrides/actions.
 func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKey), reset *SettingsStore) SettingsMark {
-	if m.pgcrypto.owner == nil || m.pgcrypto.promoted || !m.pgcrypto.owner.pgcryptoAuthority().pgcrypto.loaded.Load() {
+	if m.pgcrypto.owner == nil || m.pgcrypto.promoted || !m.pgcrypto.owner.moduleLoaded(modulePgcrypto) {
 		return m
 	}
 	image := &SettingsStore{
@@ -231,8 +224,8 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 		pgcryptoSetter:     m.pgcryptoSetter,
 		pgcryptoAssignment: m.pgcryptoAssignment,
 		clientPlaceholders: m.clientPlaceholders,
-		pgcrypto:           moduleState{owner: m.pgcrypto.owner},
 	}
+	image.modules[modulePgcrypto].owner = m.pgcrypto.owner
 	if reset != nil {
 		name := settings.PgcryptoBuiltinCrypto
 		if text, present := reset.Defaults[name]; present {
@@ -251,8 +244,8 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 // Conversion uses the original assignment and authority frozen at that physical
 // transition, not today's caller/grants. It never unloads or emits notices twice.
 func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoReplayKey)) {
-	physical := s.pgcryptoAuthority()
-	if s.pgcrypto.promoted || !physical.pgcrypto.loaded.Load() || s.Ended {
+	physical := s.moduleAuthority(modulePgcrypto)
+	if s.modules[modulePgcrypto].promoted || !physical.modules[modulePgcrypto].loaded.Load() || s.Ended {
 		return
 	}
 	m := &physical.pgcryptoReplay
@@ -319,7 +312,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	delete(s.Values, d.Name)
 	delete(s.Typed, d.Name)
 	s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
-	s.pgcrypto.promoted = true // Touch may read the already initialized default.
+	s.modules[modulePgcrypto].promoted = true // Touch may read the already initialized default.
 	nestLevel := s.NestLevel
 	apply := func(raw settingOverride, level int, action SettingAction, journal bool) {
 		value, valid := convert(raw, settingOverride{}, level, action)
@@ -408,7 +401,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 			delete(s.Typed, name)
 		}
 	}
-	s.pgcrypto.promoted = true
+	s.modules[modulePgcrypto].promoted = true
 }
 
 // CheckPgcryptoBuiltinCrypto borrows the current effective store for one actual
@@ -416,7 +409,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 func (s *SettingsStore) CheckPgcryptoBuiltinCrypto(actualFIPS bool) error {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
-	if !s.pgcryptoAuthority().pgcrypto.loaded.Load() {
+	if !s.moduleLoaded(modulePgcrypto) {
 		return fmt.Errorf("stuntgres: pgcrypto provider is not initialized")
 	}
 	switch s.Value(settings.PgcryptoBuiltinCrypto) {

@@ -18,24 +18,17 @@ func IsnDefinition() settings.Definition {
 	}
 }
 
-func (s *SettingsStore) isnAuthority() *SettingsStore {
-	if s.isn.owner != nil {
-		return s.isn.owner
-	}
-	return s
-}
-
-func (s *SettingsStore) IsnLoaded() bool { return s.isnAuthority().isn.loaded.Load() }
+func (s *SettingsStore) IsnLoaded() bool { return s.moduleLoaded(moduleIsn) }
 
 // LoadIsnLocked promotes this effective image using the ordinary setting journal;
 // it neither pushes an assignment nor changes the session reset default. Caller
 // holds the effective store mutex. The returned warning is delivered unlocked.
 func (s *SettingsStore) LoadIsnLocked() *sqlstate.Error {
-	first := !s.isnAuthority().isn.loaded.Swap(true)
-	if s.isn.promoted {
+	first := !s.moduleAuthority(moduleIsn).modules[moduleIsn].loaded.Swap(true)
+	if s.modules[moduleIsn].promoted {
 		return nil
 	}
-	s.isn.promoted = true
+	s.modules[moduleIsn].promoted = true
 	warning := promoteIsnImage(s.Values, s.Typed, s.Actions)
 	delete(s.Placeholders, "isn.weak")
 	if !first {

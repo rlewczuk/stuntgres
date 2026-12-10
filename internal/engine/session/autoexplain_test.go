@@ -27,7 +27,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 	}
 	load := func(s *SettingsStore, allowed bool) []*sqlstate.Error {
 		t.Helper()
-		owner := s.autoExplainAuthority()
+		owner := s.moduleAuthority(moduleAutoExplain)
 		owner.Mu.Lock()
 		defer owner.Mu.Unlock()
 		if owner != s {
@@ -66,7 +66,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 			t.Fatal("shared registry reset map changed")
 		}
 		child := cloneInvocationSettings(s)
-		if child.autoExplainAuthority() != s || !child.AutoExplainLoaded() {
+		if child.moduleAuthority(moduleAutoExplain) != s || !child.AutoExplainLoaded() {
 			t.Fatal("detached authority changed")
 		}
 		if err := s.EndSession(ids.SessionToken{}, CleanClose); err != nil {
