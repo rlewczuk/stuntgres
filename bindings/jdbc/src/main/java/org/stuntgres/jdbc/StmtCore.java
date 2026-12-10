@@ -44,7 +44,7 @@ abstract class StmtCore implements Statement {
         this.resultSetType = type;
         this.resultSetConcurrency = concurrency;
         this.resultSetHoldability = holdability;
-        this.fetchSize = connection.defaultRowFetchSize;
+        this.fetchSize = connection.getDefaultFetchSize();
         // The connection's current whole-second value; int seconds times 1000L stays in long.
         this.timeoutMillis = connection.getQueryTimeout() * 1000L;
     }

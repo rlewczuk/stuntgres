@@ -1,25 +1,44 @@
 package org.stuntgres.jdbc;
 
-import static java.sql.ResultSet.CLOSE_CURSORS_AT_COMMIT;
 import static java.sql.ResultSet.CONCUR_READ_ONLY;
-import static java.sql.ResultSet.CONCUR_UPDATABLE;
-import static java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT;
 import static java.sql.ResultSet.TYPE_FORWARD_ONLY;
-import static java.sql.ResultSet.TYPE_SCROLL_INSENSITIVE;
-import static java.sql.ResultSet.TYPE_SCROLL_SENSITIVE;
 import static java.sql.Statement.RETURN_GENERATED_KEYS;
 
+import java.sql.Array;
+import java.sql.CallableStatement;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.SQLXML;
 import java.sql.Statement;
 import java.util.Properties;
+import org.stuntgres.PGProperty;
+import org.stuntgres.core.ArrayFormat;
+import org.stuntgres.core.CallEscape;
+import org.stuntgres.core.PgType;
+import org.stuntgres.core.TypeTable;
+import org.stuntgres.largeobject.LargeObjectManager;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
+import org.stuntgres.xml.DefaultPGXmlFactoryFactory;
+import org.stuntgres.xml.LegacyInsecurePGXmlFactoryFactory;
+import org.stuntgres.xml.PGXmlFactoryFactory;
 
-/** Creates statements without executing SQL. */
-abstract class ConnFactories extends ConnArrays {
+/**
+ * JDBC factory methods of one connection: statements, prepared statements, callable
+ * statements, arrays, database metadata, large-object API and SQLXML.
+ */
+abstract class ConnFactories extends ConnSettings {
     private static final String[] NO_COLUMNS = {};
     private static final String[] ALL_COLUMNS = {"*"};
+    private static final String LEGACY_INSECURE = "LEGACY_INSECURE";
+
+    // Guarded by lock.
+    private PgDatabaseMetaData metadata;
+    private LargeObjectManager largeObjectManager;
+
+    // Resolved lazily and cached; a race may resolve twice and keep an equivalent instance.
+    private volatile PGXmlFactoryFactory resolvedXmlFactoryFactory;
 
     ConnFactories(Properties info, String url) throws SQLException {
         super(info, url);
@@ -109,6 +128,132 @@ abstract class ConnFactories extends ConnArrays {
         return prepareWithDefaultHoldability(sql, TYPE_FORWARD_ONLY, CONCUR_READ_ONLY, columnNames);
     }
 
+    @Override
+    public CallableStatement prepareCall(String sql) throws SQLException {
+        return prepareCall(sql, TYPE_FORWARD_ONLY, CONCUR_READ_ONLY);
+    }
+
+    @Override
+    public CallableStatement prepareCall(String sql, int type, int concurrency)
+            throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            return newCall(sql, type, concurrency, getHoldability());
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public CallableStatement prepareCall(String sql, int type, int concurrency,
+            int holdability) throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            return newCall(sql, type, concurrency, holdability);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    final PgArray makeArray(int oid, String text) {
+        return new PgArray((PgConnection) this, oid, text);
+    }
+
+    @Override
+    public Array createArrayOf(String typeName, Object[] elements) throws SQLException {
+        return arrayOf(typeName, elements);
+    }
+
+    final Array arrayOf(String typeName, Object elements) throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            int oid = TypeTable.arrayOidByElementName(typeName, typeLookup());
+            if (oid == 0) {
+                throw unknownArrayType(typeName);
+            }
+            if (elements == null) {
+                return makeArray(oid, null);
+            }
+            PgType type = TypeTable.find(oid, typeLookup());
+            if (type == null) {
+                throw unknownArrayType(typeName);
+            }
+            return makeArray(oid, ArrayFormat.format(elements, type.delimiter()));
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public DatabaseMetaData getMetaData() throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            if (metadata == null) {
+                metadata = new PgDatabaseMetaData((PgConnection) this);
+            }
+            return metadata;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public LargeObjectManager getLargeObjectAPI() throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            if (largeObjectManager == null) {
+                largeObjectManager = new LargeObjectManager(this);
+            }
+            return largeObjectManager;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public SQLXML createSQLXML() throws SQLException {
+        lock.lock();
+        try {
+            checkOpen();
+            return new PgSQLXML(this);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Returns the XML factory selected by the {@code xmlFactoryFactory} property.
+     *
+     * <p>No connection lock is taken: resolution never reaches the session or the pq layer,
+     * touches no connection state except this cache, and a duplicate resolution caused by a
+     * race produces an equivalent factory.
+     *
+     * @return the resolved XML factory
+     * @throws SQLException when the configured class cannot be loaded or instantiated
+     */
+    final PGXmlFactoryFactory xmlFactoryFactory() throws SQLException {
+        PGXmlFactoryFactory resolved = resolvedXmlFactoryFactory;
+        if (resolved != null) {
+            return resolved;
+        }
+        String name = PGProperty.XML_FACTORY_FACTORY.getOrDefault(info);
+        PGXmlFactoryFactory factory;
+        if (name.isEmpty()) {
+            factory = DefaultPGXmlFactoryFactory.INSTANCE;
+        } else if (LEGACY_INSECURE.equals(name)) {
+            factory = LegacyInsecurePGXmlFactoryFactory.INSTANCE;
+        } else {
+            factory = instantiate(name);
+        }
+        resolvedXmlFactoryFactory = factory;
+        return factory;
+    }
+
     private PreparedStatement prepareWithDefaultHoldability(String sql, int type, int concurrency,
             String[] returningColumns) throws SQLException {
         lock.lock();
@@ -133,17 +278,34 @@ abstract class ConnFactories extends ConnArrays {
                 returningColumns);
     }
 
-    private static void validateOptions(int type, int concurrency, int holdability)
+    // The caller holds the connection lock and has checked that it is open.
+    private CallableStatement newCall(String sql, int type, int concurrency, int holdability)
             throws SQLException {
-        if (type != TYPE_FORWARD_ONLY && type != TYPE_SCROLL_INSENSITIVE
-                && type != TYPE_SCROLL_SENSITIVE) {
-            throw Errors.invalidValue("type", type);
-        }
-        if (concurrency != CONCUR_READ_ONLY && concurrency != CONCUR_UPDATABLE) {
-            throw Errors.invalidValue("concurrency", concurrency);
-        }
-        if (holdability != CLOSE_CURSORS_AT_COMMIT && holdability != HOLD_CURSORS_OVER_COMMIT) {
-            throw Errors.invalidValue("holdability", holdability);
+        validateOptions(type, concurrency, holdability);
+        CallEscape call = CallEscape.parse(sql, standardConformingStrings(), callMode());
+        return new PgCallableStatement((PgConnection) this, call, type, concurrency, holdability);
+    }
+
+    private CallEscape.Mode callMode() {
+        return switch (EscapeSyntaxCallMode.of(
+                PGProperty.ESCAPE_SYNTAX_CALL_MODE.getOrDefault(info))) {
+            case SELECT -> CallEscape.Mode.SELECT;
+            case CALL_IF_NO_RETURN -> CallEscape.Mode.CALL_IF_NO_RETURN;
+            case CALL -> CallEscape.Mode.CALL;
+        };
+    }
+
+    private static PSQLException unknownArrayType(String name) {
+        return new PSQLException("No array type was found for the type name " + name + ".",
+                PSQLState.INVALID_NAME);
+    }
+
+    private static PGXmlFactoryFactory instantiate(String name) throws SQLException {
+        try {
+            return loadDatatype(name).asSubclass(PGXmlFactoryFactory.class)
+                    .getConstructor().newInstance();
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError failure) {
+            throw Errors.invalidValue("xmlFactoryFactory", name);
         }
     }
 }

@@ -228,7 +228,7 @@ class PooledConnectionTest {
             assertEquals(0, events.errorCount());
             // probe/pgjdbc-probe.txt:38: the handle stays usable.
             assertEquals("1", queryString(handle, "SELECT 1"));
-            // ConnTxnOptions rejects 999 before sending: PSQLState.NOT_IMPLEMENTED.
+            // ConnTxn rejects 999 before sending: PSQLState.NOT_IMPLEMENTED.
             assertSqlState("0A000", () -> handle.setTransactionIsolation(999));
             assertEquals(0, events.errorCount());
             assertFalse(handle.isClosed());

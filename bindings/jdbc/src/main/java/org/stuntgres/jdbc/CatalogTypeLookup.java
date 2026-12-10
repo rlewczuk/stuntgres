@@ -31,12 +31,12 @@ final class CatalogTypeLookup implements TypeLookup {
             """;
     private static final Oids MISSING_NAME = new Oids(0, 0);
 
-    private final ConnOwnSql connection;
+    private final ConnCore connection;
     private Map<Integer, PgType> byOid;
     private Map<Integer, Integer> typelem;
     private Map<String, Oids> byName;
 
-    CatalogTypeLookup(ConnOwnSql connection) {
+    CatalogTypeLookup(ConnCore connection) {
         this.connection = connection;
     }
 

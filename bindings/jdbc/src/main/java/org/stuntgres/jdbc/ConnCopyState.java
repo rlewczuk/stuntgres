@@ -21,7 +21,7 @@ import org.stuntgres.util.PSQLState;
  * connection lock for {@link #beginExecute}, {@link #checkNoCopy} and
  * {@link #copyFinished}.
  */
-abstract class ConnCopyState extends ConnXml {
+abstract class ConnCopyState extends ConnExtensions {
     private static final String[] NO_RETURNING_COLUMNS = new String[0];
     private static final String COPY_IN_PROGRESS =
             "A COPY operation is in progress on this connection.";

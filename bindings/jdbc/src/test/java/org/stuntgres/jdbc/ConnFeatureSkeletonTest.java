@@ -25,9 +25,9 @@ class ConnFeatureSkeletonTest {
 
     @Test
     void chainOrder() {
-        List<Class<?>> expected = List.of(ConnFeatures.class, ConnControl.class,
-                ConnNotifications.class, ConnCopyState.class, ConnXml.class, ConnLobs.class,
-                ConnCalls.class, ConnVersionCheck.class, ConnMetaData.class);
+        List<Class<?>> expected = List.of(ConnCopyState.class, ConnExtensions.class,
+                ConnFactories.class, ConnSettings.class, ConnTxn.class, ConnCore.class,
+                Object.class);
         Class<?> current = PgConnection.class;
         for (Class<?> parent : expected) {
             assertEquals(parent, current.getSuperclass());

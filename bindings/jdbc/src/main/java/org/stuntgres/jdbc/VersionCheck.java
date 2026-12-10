@@ -6,7 +6,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import org.stuntgres.core.BaseConnection;
 import org.stuntgres.pq.Feature;
 import org.stuntgres.pq.PqCancel;
 import org.stuntgres.pq.PqCluster;
@@ -17,26 +16,55 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /**
- * Runs the one-time version check between the driver and libspq in its constructor
- * (JDBC-FEATURES 13.2). A real libpq is skipped: oracle and server mode connect with
- * {@code stuntgres.test.native.prefix=PQ}, so every connection there proves the skip.
+ * Runs the one-time version check between the driver and libspq when a connection is
+ * constructed (JDBC-FEATURES 13.2). A real libpq is skipped: oracle and server mode
+ * connect with {@code stuntgres.test.native.prefix=PQ}, so every connection there proves
+ * the skip.
  */
-abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
+final class VersionCheck {
     private static final String VERSION_RESOURCE = "/org/stuntgres/version.properties";
 
     // Set only after a successful check; a skip and a mismatch leave it false.
     private static volatile boolean checked;
 
+    private VersionCheck() {
+    }
+
     /**
-     * Builds the chain node and runs the version check of JDBC-FEATURES 13.2.
+     * Checks the driver and library versions once per process; skips a real libpq.
      *
-     * @param info the connection properties
-     * @param url the connection URL
-     * @throws SQLException when the connection failed or the versions do not match
+     * @param conn the newly opened connection to close on failure
+     * @throws SQLException when the driver version is unreadable or the versions differ
      */
-    ConnVersionCheck(Properties info, String url) throws SQLException {
-        super(info, url);
-        checkVersion();
+    static void check(ConnCore conn) throws SQLException {
+        if (checked) {
+            return;
+        }
+        if (!"SPQ".equals(PqLibrary.prefix()) || !PqLibrary.hasFeature(Feature.EXT_VERSION)) {
+            return;
+        }
+        String driver = driverVersion(conn);
+        String library;
+        try {
+            library = PqCluster.version();
+        } catch (PqException e) {
+            // CORE 1.5 rule 6: release the session, then map; a PqException never escapes.
+            List<Throwable> closings = closePq(conn);
+            SQLException mapped = conn.failure(e);
+            for (Throwable closing : closings) {
+                Errors.suppress(mapped, closing);
+            }
+            throw mapped;
+        }
+        if (compatible(driver, library)) {
+            checked = true;
+            return;
+        }
+        PSQLException mismatch = new PSQLException(
+            mismatchMessage(driver, library, PqLibrary.path()),
+            PSQLState.CONNECTION_UNABLE_TO_CONNECT);
+        closeSession(conn, mismatch);
+        throw mismatch;
     }
 
     /**
@@ -72,55 +100,20 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
     }
 
     /**
-     * Checks the driver and library versions once per process; skips a real libpq.
-     *
-     * @throws SQLException when the driver version is unreadable or the versions differ
-     */
-    private void checkVersion() throws SQLException {
-        if (checked) {
-            return;
-        }
-        if (!"SPQ".equals(PqLibrary.prefix()) || !PqLibrary.hasFeature(Feature.EXT_VERSION)) {
-            return;
-        }
-        String driver = driverVersion();
-        String library;
-        try {
-            library = PqCluster.version();
-        } catch (PqException e) {
-            // CORE 1.5 rule 6: release the session, then map; a PqException never escapes.
-            List<Throwable> closings = closePq();
-            SQLException mapped = failure(e);
-            for (Throwable closing : closings) {
-                Errors.suppress(mapped, closing);
-            }
-            throw mapped;
-        }
-        if (compatible(driver, library)) {
-            checked = true;
-            return;
-        }
-        PSQLException mismatch = new PSQLException(
-            mismatchMessage(driver, library, PqLibrary.path()),
-            PSQLState.CONNECTION_UNABLE_TO_CONNECT);
-        closeSession(mismatch);
-        throw mismatch;
-    }
-
-    /**
      * Reads the driver version and closes the session when the jar is broken.
      *
+     * @param conn the connection to close if reading fails
      * @return the value of {@code version} in the packaged properties file
      * @throws SQLException when the resource is missing or unreadable
      */
-    private String driverVersion() throws SQLException {
+    private static String driverVersion(ConnCore conn) throws SQLException {
         try {
             return readDriverVersion();
         } catch (IOException e) {
             PSQLException broken = new PSQLException(
                 "Cannot read " + VERSION_RESOURCE + ": " + e.getMessage(),
                 PSQLState.CONNECTION_UNABLE_TO_CONNECT, e);
-            closeSession(broken);
+            closeSession(conn, broken);
             throw broken;
         }
     }
@@ -134,7 +127,7 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
     private static String readDriverVersion() throws IOException {
         Properties version = new Properties();
         try (InputStream resource =
-                ConnVersionCheck.class.getResourceAsStream(VERSION_RESOURCE)) {
+                VersionCheck.class.getResourceAsStream(VERSION_RESOURCE)) {
             if (resource == null) {
                 throw new IOException("the resource is missing from the class path");
             }
@@ -150,11 +143,12 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
     /**
      * Closes the cancel handle and then the pq connection, collecting failures.
      *
+     * @param conn the connection whose native handles should be closed
      * @return the close failures in the order they happened, possibly empty
      */
-    private List<Throwable> closePq() {
+    private static List<Throwable> closePq(ConnCore conn) {
         List<Throwable> failures = new ArrayList<>();
-        PqCancel handle = cancelHandle();
+        PqCancel handle = conn.cancelHandle();
         if (handle != null) {
             try {
                 handle.close();
@@ -163,7 +157,7 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
             }
         }
         try {
-            PqConnection connection = pq();
+            PqConnection connection = conn.pq();
             connection.close();
         } catch (Throwable e) {
             failures.add(e);
@@ -174,10 +168,11 @@ abstract class ConnVersionCheck extends ConnMetaData implements BaseConnection {
     /**
      * Closes the pq session and records every close failure on the primary failure.
      *
+     * @param conn the connection to close
      * @param primary the failure that the caller throws
      */
-    private void closeSession(Throwable primary) {
-        for (Throwable closing : closePq()) {
+    private static void closeSession(ConnCore conn, Throwable primary) {
+        for (Throwable closing : closePq(conn)) {
             Errors.suppress(primary, closing);
         }
     }

@@ -22,7 +22,7 @@ import org.stuntgres.util.PSQLState;
  * or filled from a column, until it is freed.
  */
 public class PgSQLXML implements SQLXML {
-    private final ConnXml connection;
+    private final ConnFactories connection;
     // The lock remains the value's guard after the connection closes.
     private final ReentrantLock lock;
     private String data;
@@ -32,12 +32,12 @@ public class PgSQLXML implements SQLXML {
     private StringWriter characterWriter;
     private Result result;                 // pending setResult, materialized by value()
 
-    PgSQLXML(ConnXml connection) {
+    PgSQLXML(ConnFactories connection) {
         this.connection = connection;
         this.lock = connection.lock;
     }
 
-    PgSQLXML(ConnXml connection, String data) {
+    PgSQLXML(ConnFactories connection, String data) {
         this(connection);
         this.data = data;
         this.initialized = true;

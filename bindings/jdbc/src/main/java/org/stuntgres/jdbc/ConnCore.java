@@ -1,6 +1,14 @@
 package org.stuntgres.jdbc;
 
-import java.sql.Connection;
+import static java.sql.ResultSet.CLOSE_CURSORS_AT_COMMIT;
+import static java.sql.ResultSet.CONCUR_READ_ONLY;
+import static java.sql.ResultSet.CONCUR_UPDATABLE;
+import static java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT;
+import static java.sql.ResultSet.TYPE_FORWARD_ONLY;
+import static java.sql.ResultSet.TYPE_SCROLL_INSENSITIVE;
+import static java.sql.ResultSet.TYPE_SCROLL_SENSITIVE;
+
+import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
@@ -12,8 +20,13 @@ import java.util.TimeZone;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.stuntgres.PGProperty;
+import org.stuntgres.core.BaseConnection;
 import org.stuntgres.core.ConninfoBuilder;
+import org.stuntgres.core.ConversionContext;
+import org.stuntgres.core.NativeStatement;
+import org.stuntgres.core.TypeLookup;
 import org.stuntgres.pq.ConnStatus;
+import org.stuntgres.pq.ExecStatus;
 import org.stuntgres.pq.PqCancel;
 import org.stuntgres.pq.PqConnection;
 import org.stuntgres.pq.PqException;
@@ -24,9 +37,13 @@ import org.stuntgres.util.PGobject;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
-/** Owns one pq session and the lock shared by its JDBC objects. */
-abstract class ConnCore implements Connection {
+/**
+ * Owns one pq session, the lock shared by its JDBC objects, driver-owned SQL execution,
+ * and shared connection helpers.
+ */
+abstract class ConnCore implements BaseConnection {
     private static final String DATATYPE_PREFIX = "datatype.";
+    private static final byte[][] NO_PARAMETERS = new byte[0][];
 
     final ReentrantLock lock = new ReentrantLock();
     final Properties info;
@@ -49,6 +66,8 @@ abstract class ConnCore implements Connection {
     private SQLWarning warnings;
     private SQLWarning warningTail;
     private SQLException transactionFailure;
+    private final TypeLookup types;
+    private boolean standardConformingStrings;
 
     ConnCore(Properties info, String url) throws SQLException {
         this.info = info;
@@ -81,6 +100,19 @@ abstract class ConnCore implements Connection {
         }
         connection = opened;
         cancel = acquired;
+
+        try {
+            lock.lock();
+            try {
+                types = new CatalogTypeLookup(this);
+                checkSession();
+            } finally {
+                lock.unlock();
+            }
+        } catch (Throwable failure) {
+            closeAfterFailure(failure);
+            throw failure;
+        }
     }
 
     private void registerCustomTypes() throws SQLException {
@@ -105,11 +137,25 @@ abstract class ConnCore implements Connection {
         }
     }
 
-    private static Class<?> loadDatatype(String className) throws ClassNotFoundException {
+    static Class<?> loadDatatype(String className) throws ClassNotFoundException {
         try {
             return Class.forName(className, false, ConnCore.class.getClassLoader());
         } catch (ClassNotFoundException missing) {
             return Class.forName(className, false, Thread.currentThread().getContextClassLoader());
+        }
+    }
+
+    static void validateOptions(int type, int concurrency, int holdability)
+            throws SQLException {
+        if (type != TYPE_FORWARD_ONLY && type != TYPE_SCROLL_INSENSITIVE
+                && type != TYPE_SCROLL_SENSITIVE) {
+            throw Errors.invalidValue("type", type);
+        }
+        if (concurrency != CONCUR_READ_ONLY && concurrency != CONCUR_UPDATABLE) {
+            throw Errors.invalidValue("concurrency", concurrency);
+        }
+        if (holdability != CLOSE_CURSORS_AT_COMMIT && holdability != HOLD_CURSORS_OVER_COMMIT) {
+            throw Errors.invalidValue("holdability", holdability);
         }
     }
 
@@ -130,6 +176,19 @@ abstract class ConnCore implements Connection {
 
     final boolean logServerErrorDetail() {
         return PGProperty.LOG_SERVER_ERROR_DETAIL.getBoolean(info);
+    }
+
+    /** Returns a {@link org.stuntgres.pq.TransactionStatus} constant for the connection. */
+    @Override
+    public final int transactionStatus() throws SQLException {
+        lock.lock();
+        try {
+            return pq().transactionStatus();
+        } catch (PqException e) {
+            throw failure(e);
+        } finally {
+            lock.unlock();
+        }
     }
 
     // The caller holds lock and has collected the completed backend result.
@@ -236,6 +295,111 @@ abstract class ConnCore implements Connection {
         return primary;
     }
 
+    final PqResult execOwn(String sql) throws SQLException {
+        return executeOwn(sql, null);
+    }
+
+    final PqResult queryOwn(String sql, String... parameters) throws SQLException {
+        byte[][] values = parameters.length == 0 ? NO_PARAMETERS : new byte[parameters.length][];
+        for (int i = 0; i < parameters.length; i++) {
+            String value = parameters[i];
+            if (value != null) {
+                values[i] = value.getBytes(StandardCharsets.UTF_8);
+            }
+        }
+        if (lock.isHeldByCurrentThread()) {
+            return executeOwn(sql, values);
+        }
+        lock.lock();
+        try {
+            return executeOwn(sql, values);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private PqResult executeOwn(String sql, byte[][] values) throws SQLException {
+        PqResult result;
+        try {
+            PqConnection current = pq();
+            result = values == null
+                    ? current.exec(sql)
+                    : current.execParams(sql, null, values, null);
+        } catch (PqException e) {
+            throw failureWithNotices(e, null);
+        }
+        return ownResult(result);
+    }
+
+    private PqResult ownResult(PqResult result) throws SQLException {
+        int status = result.status();
+        if (status == ExecStatus.COMMAND_OK) {
+            clearTransactionFailureIfRecovered();
+        }
+        drainNotices(this::addWarning);
+        return switch (status) {
+            case ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE ->
+                throw serverError(result);
+            default -> result;
+        };
+    }
+
+    final boolean standardConformingStrings() {
+        return standardConformingStrings;
+    }
+
+    final ConversionContext conversionContext() {
+        return new ConversionContext(TimeZone.getDefault(), typeLookup(),
+                "unspecified".equals(PGProperty.STRING_TYPE.getOrNull(info)),
+                PGProperty.CONVERT_BOOLEAN_TO_NUMERIC.getBoolean(info));
+    }
+
+    final TypeLookup typeLookup() {
+        return types;
+    }
+
+    final void checkSession() throws SQLException {
+        String encoding;
+        String dateStyle;
+        try {
+            PqConnection current = pq();
+            encoding = current.parameterStatus("client_encoding");
+            dateStyle = current.parameterStatus("DateStyle");
+            standardConformingStrings =
+                    "on".equals(current.parameterStatus("standard_conforming_strings"));
+        } catch (PqException e) {
+            throw failure(e);
+        }
+        if ((!"UTF8".equals(encoding) && !PGProperty.ALLOW_ENCODING_CHANGES.getBoolean(info))
+                || dateStyle == null || !dateStyle.startsWith("ISO")) {
+            PSQLException failure = new PSQLException(
+                    "The session changed client_encoding or DateStyle; the connection was closed.",
+                    PSQLState.CONNECTION_FAILURE);
+            closeAfterFailure(failure);
+            throw failure;
+        }
+    }
+
+    final void closeAfterFailure(Throwable primary) {
+        try {
+            closeNow();
+        } catch (Throwable cleanup) {
+            Errors.suppress(primary, cleanup);
+        }
+    }
+
+    String beginSql() {
+        return "BEGIN";
+    }
+
+    int beginExecute(NativeStatement first, boolean atomic) throws SQLException {
+        return 0;
+    }
+
+    void endExecute(int token, boolean failed) throws SQLException {
+        checkSession();
+    }
+
     @Override
     public boolean isClosed() {
         return closed;
@@ -243,6 +407,10 @@ abstract class ConnCore implements Connection {
 
     @Override
     public void close() throws SQLException {
+        closeNow();
+    }
+
+    private void closeNow() {
         closed = true;
         lock.lock();
         try {

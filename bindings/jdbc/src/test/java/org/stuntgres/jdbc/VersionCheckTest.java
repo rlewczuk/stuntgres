@@ -18,23 +18,23 @@ import org.stuntgres.testing.UnitTest;
 class VersionCheckTest {
     @Test
     void compatibleForSameMajorAndMinor() {
-        assertTrue(ConnVersionCheck.compatible("0.1.0", "0.1.0"), "0.1.0/0.1.0");
-        assertTrue(ConnVersionCheck.compatible("0.1.0", "0.1.7"), "0.1.0/0.1.7");
-        assertTrue(ConnVersionCheck.compatible("0.1.0-SNAPSHOT", "0.1.2"),
+        assertTrue(VersionCheck.compatible("0.1.0", "0.1.0"), "0.1.0/0.1.0");
+        assertTrue(VersionCheck.compatible("0.1.0", "0.1.7"), "0.1.0/0.1.7");
+        assertTrue(VersionCheck.compatible("0.1.0-SNAPSHOT", "0.1.2"),
                 "0.1.0-SNAPSHOT/0.1.2");
     }
 
     @Test
     void incompatibleForDifferentMajorOrMinor() {
-        assertFalse(ConnVersionCheck.compatible("0.1.0", "0.2.0"), "0.1.0/0.2.0");
-        assertFalse(ConnVersionCheck.compatible("0.1.0", "1.1.0"), "0.1.0/1.1.0");
-        assertFalse(ConnVersionCheck.compatible("0.1.0", ""), "0.1.0/");
-        assertFalse(ConnVersionCheck.compatible("0.1.0", "x"), "0.1.0/x");
+        assertFalse(VersionCheck.compatible("0.1.0", "0.2.0"), "0.1.0/0.2.0");
+        assertFalse(VersionCheck.compatible("0.1.0", "1.1.0"), "0.1.0/1.1.0");
+        assertFalse(VersionCheck.compatible("0.1.0", ""), "0.1.0/");
+        assertFalse(VersionCheck.compatible("0.1.0", "x"), "0.1.0/x");
     }
 
     @Test
     void mismatchMessageNamesBothVersionsPathAndProperty() {
-        String message = ConnVersionCheck.mismatchMessage("0.1.0", "0.2.0",
+        String message = VersionCheck.mismatchMessage("0.1.0", "0.2.0",
                 "/opt/stuntgres/libspq.so");
         assertTrue(message.contains("0.1.0"), message);
         assertTrue(message.contains("0.2.0"), message);
