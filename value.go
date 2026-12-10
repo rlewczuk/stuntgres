@@ -82,10 +82,12 @@ func importParameter(ctx context.Context, raw driver.Value, target sqltype.Usage
 	switch v := raw.(type) {
 	case []byte:
 		// Only typed nil survives normalization; mutable nonnil buffers never
-		// cross the engine lock boundary. Preserve the destination's NULL
-		// policy before the legacy textual-input fallback below.
+		// cross the engine lock boundary.
 		if v != nil {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: unnormalized byte argument")
+		}
+		if target.Type.ID() == sqltype.Bytea {
+			return sqltype.Binary(target.Type, "")
 		}
 		if target.Type.BaseType().IsArray() {
 			// A typed-nil buffer is SQL NULL, not empty array text. Reuse the
@@ -122,7 +124,7 @@ func importParameter(ctx context.Context, raw driver.Value, target sqltype.Usage
 		if target.Type.IsHstore() || target.Type.IsEan13() || target.Type.IsIsbn() || target.Type.IsIsbn13() || target.Type.IsIsmn() || target.Type.IsIsmn13() || target.Type.IsIssn() || target.Type.IsIssn13() || target.Type.IsUpc() || target.Type.IsCitext() || target.Type.IsCube() || target.Type.IsSeg() || target.Type.IsQueryInt() || target.Type.IsIntbigGkey() || (target.Type.IsLquery() || target.Type.IsLtree() || target.Type.IsLtxtquery()) || sqltype.IsTransactionIdentifier(target.Type.ID()) || sqltype.IsOperatorAlias(target.Type.ID()) || sqltype.IsRegObjectAlias(target.Type.ID()) || sqltype.IsRegTS(target.Type.ID()) {
 			return sqltype.Null(target.Type), nil
 		}
-		if target.Type.ContainsACLItem() || sqltype.IsNetwork(target.Type.ID()) || target.Type.IsRange() || target.Type.IsMultirange() || target.Type.ID() == sqltype.Money || target.Type.ID() == sqltype.Bytea || target.Type.ID() == sqltype.JSON || target.Type.ID() == sqltype.JSONB || target.Type.ID() == sqltype.JSONPath || target.Type.ID() == sqltype.Bit || target.Type.ID() == sqltype.VarBit {
+		if target.Type.ContainsACLItem() || sqltype.IsNetwork(target.Type.ID()) || target.Type.IsRange() || target.Type.IsMultirange() || target.Type.ID() == sqltype.Money || target.Type.ID() == sqltype.JSON || target.Type.ID() == sqltype.JSONB || target.Type.ID() == sqltype.JSONPath || target.Type.ID() == sqltype.Bit || target.Type.ID() == sqltype.VarBit {
 			return sqltype.Null(target.Type), nil
 		}
 	case time.Time:

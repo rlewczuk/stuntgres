@@ -23,7 +23,7 @@ func hashStoredInputs(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn
  for i:=range fixture.HashMembers{
   column:="bucket";if i==3{column="meta"}
   changed,want:=hashChanged(i)
-  for _,tc:=range []struct{raw []byte;rows [][]any}{{changed,want},{nil,fixture.HashNullRows(i)},{fixture.HashOrdinary(i),fixture.HashRows(i)}}{
+  for _,tc:=range []struct{raw any;rows [][]any}{{changed,want},{nil,fixture.HashNullRows(i)},{fixture.HashOrdinary(i),fixture.HashRows(i)}}{
    fixture.RunStep(t,p.Ctx,c,b.Recorder,fixture.Exec("UPDATE hash_images SET "+column+"=$1",1,tc.raw))
    s:=fixture.HashMetadata(hashViewStep(i,tc.rows),b.PG,true);fixture.BRINBoth(t,p,b,c,s);if held!=nil{fixture.RunStep(t,p.Ctx,held[i],b.Recorder,s)}
   }

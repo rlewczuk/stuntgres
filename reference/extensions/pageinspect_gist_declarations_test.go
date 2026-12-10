@@ -143,7 +143,7 @@ func TestReferencePageinspectGISTDeclarations(t *testing.T) {
 				bad := "SELECT * FROM gist_part." + name + "(1)"
 				gistBoth(t, p, b, c, gistMissing(bad, "gist_part."+name+"(integer)"))
 			}
-			for _, page := range [][]byte{nil, make([]byte, 8192)} {
+			for _, page := range []any{nil, make([]byte, 8192)} {
 				gistBoth(t, p, b, c, fixture.Select("SELECT gist_part.gist_page_opaque_info($1)", []string{"gist_page_opaque_info"}, []string{"RECORD"}, [][]any{{nil}}, page))
 			}
 			gistBoth(t, p, b, c, fixture.Select("SELECT (gist_part.gist_page_opaque_info($1)).*", gistNames[0], gistTypes[0], gistRows(t, 0), gistImage(1)))

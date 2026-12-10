@@ -170,7 +170,7 @@ func TestReferencePgcryptoAESNullAndDemand(t *testing.T) {
 			stmt.Close()
 		}
 		fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT encrypt_iv('foo','key',NULL,'aes-ecb')", []string{"encrypt_iv"}, []string{"BYTEA"}, [][]any{{nil}}))
-		fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT encrypt($1::bytea,'foo','aes')", []string{"encrypt"}, []string{"BYTEA"}, [][]any{{nil}}, []byte(nil)))
+		fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT encrypt($1::bytea,'foo','aes')", []string{"encrypt"}, []string{"BYTEA"}, [][]any{{nil}}, nil))
 		pgcryptoResult(t, p, c, r, "encrypt", "SELECT encrypt($1::bytea,'foo','aes')", "b48cc3338a2eb293b6007ef72c360d48", []byte{})
 		pgcryptoResult(t, p, c, r, "encrypt", "SELECT encrypt($1::bytea,'foo','aes')", "b48cc3338a2eb293b6007ef72c360d48", "")
 		fixture.RunStep(t, p.Ctx, c, r, fixture.Exec("CREATE SEQUENCE pgcrypto_aes_effect", 0))

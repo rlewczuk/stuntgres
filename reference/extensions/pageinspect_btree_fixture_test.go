@@ -7,7 +7,7 @@ import (
 )
 
 const btQuery="SELECT * FROM bt_part.bt_page_items($1) ORDER BY itemoffset"
-func btStep(page []byte,rows [][]any)fixture.Step{return fixture.Select(btQuery,fixture.BTNames,fixture.BTTypes,rows,page)}
+func btStep(page any,rows [][]any)fixture.Step{return fixture.Select(btQuery,fixture.BTNames,fixture.BTTypes,rows,page)}
 func btBoth(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn,s fixture.Step){t.Helper();fixture.RunStep(t,p.Ctx,c,b.Recorder,s);fixture.RunStep(t,p.Ctx,c,b.Recorder,fixture.Prepared(s))}
 func btCase(t *testing.T,body func(*testing.T,*fixture.Pair,fixture.Backend,*sql.Conn)){
  t.Helper();fixture.SchemaReferenceCleanup(t,"bt_part","bt_moved");p:=fixture.NewScenario(t)

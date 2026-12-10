@@ -109,7 +109,7 @@ func TestReferenceBinaryHashInference(t *testing.T) {
 					fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Prepared(s))
 				}
 				fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Select("SELECT "+name+"(NULL)", []string{name}, []string{binaryHashTypes[i]}, [][]any{{nil}}))
-				for _, arg := range []any{nil, []byte(nil), []byte{}, "", []byte("abc"), "abc", []byte{0}, string([]byte{0}), []byte{0, 128, 255}, string([]byte{0, 128, 255})} {
+				for _, arg := range []any{nil, []byte{}, "", []byte("abc"), "abc", []byte{0}, string([]byte{0}), []byte{0, 128, 255}, string([]byte{0, 128, 255})} {
 					index := 0
 					if arg != nil {
 						switch v := arg.(type) {
@@ -132,8 +132,7 @@ func TestReferenceBinaryHashInference(t *testing.T) {
 						}
 					}
 					var want any
-					nilBytes, ok := arg.([]byte)
-					if arg != nil && !(ok && nilBytes == nil) {
+					if arg != nil {
 						crc, crcc := int64(0), int64(0)
 						if index == 1 {
 							crc, crcc = 891568578, 910901175
@@ -202,7 +201,7 @@ func TestReferenceBinaryHashPreparedOwnership(t *testing.T) {
 				for _, tc := range []struct {
 					arg   any
 					index int
-				}{{[]byte("abc"), 1}, {[]byte{0}, 2}, {[]byte{0, 128, 255}, 3}, {[]byte{}, 0}, {nil, -1}, {[]byte(nil), -1}, {[]byte("abc"), 1}} {
+				}{{[]byte("abc"), 1}, {[]byte{0}, 2}, {[]byte{0, 128, 255}, 3}, {[]byte{}, 0}, {nil, -1}, {[]byte("abc"), 1}} {
 					var want any
 					if tc.index >= 0 {
 						want = binaryHashBytes(t, binaryHashCrypto[tc.index][2])

@@ -137,7 +137,6 @@ func TestReferenceBinaryAccessOwnership(t *testing.T) {
 			{[]byte{1, 128}, 256, []any{int64(2), int64(1), int64(1), "\x01\x00", "\x00\x80", "\x80\x01"}},
 			{[]byte{0, 255}, -1, []any{int64(8), int64(1), int64(0), "\x00\x7f", "\xff\xff", "\xff\x00"}},
 			{nil, 2, []any{nil, nil, nil, nil, nil, nil}},
-			{[]byte(nil), 2, []any{nil, nil, nil, nil, nil, nil}},
 		} {
 			fixture.RunStep(t, p.Ctx, h, b.Recorder, fixture.Select(q, binaryAccessNames, binaryAccessTypes, [][]any{tc.want}, tc.input, tc.n))
 		}

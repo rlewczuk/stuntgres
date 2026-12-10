@@ -51,7 +51,11 @@ func gistStoredCheck(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 func gistStoredTransitions(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, held []fixture.HeldStatement) {
 	t.Helper()
 	for _, raw := range [][]byte{nil, make([]byte, 8192), gistImage(1), gistImage(1, gistPointTuple())} {
-		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("UPDATE gist_images SET raw=$1", 1, raw))
+		var input any
+		if raw != nil {
+			input = raw
+		}
+		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("UPDATE gist_images SET raw=$1", 1, input))
 		for i := range gistMembers {
 			rows := gistNullRows(i)
 			if len(raw) > 0 && raw[14] != 0 {

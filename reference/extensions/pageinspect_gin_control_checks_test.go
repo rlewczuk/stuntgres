@@ -52,17 +52,17 @@ func ginStoredInputs(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 			null = nil
 		}
 		steps := []struct {
-			raw  []byte
+			raw  any
 			rows [][]any
 		}{{raw, rows}, {nil, null}, {make([]byte, 8192), fixture.GINNullRows(i)}}
 		if i == 2 {
 			steps = append(steps, struct {
-				raw  []byte
+				raw  any
 				rows [][]any
 			}{fixture.GINLeaf(), nil})
 		}
 		steps = append(steps, struct {
-			raw  []byte
+			raw  any
 			rows [][]any
 		}{ginOrdinary(i), ginOrdinaryRows(i)})
 		for _, tc := range steps {

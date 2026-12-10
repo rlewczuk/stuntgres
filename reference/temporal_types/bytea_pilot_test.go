@@ -16,7 +16,7 @@ func referenceByteaBindCases() []struct{ arg, want any } {
 	return []struct{ arg, want any }{
 		{string([]byte{0, 128, 255}), []byte{0, 128, 255}}, {[]byte{0, 128, 255}, []byte{0, 128, 255}},
 		{`\x41`, []byte{92, 120, 52, 49}}, {[]byte(`\000`), []byte{92, 48, 48, 48}},
-		{nil, nil}, {[]byte(nil), nil}, {[]byte{}, []byte{}}, {"", []byte{}},
+		{nil, nil}, {[]byte{}, []byte{}}, {"", []byte{}},
 	}
 }
 

@@ -51,7 +51,7 @@ func ownershipPageinspectSurvivors(t *testing.T) {
 					destination.Recorder = recorder
 					r := fixture.OwnershipRun(t, p, destination, conn)
 					for _, tc := range []struct {
-						page []byte
+						page any
 						want any
 					}{{fixture.BRINMeta(), "meta"}, {fixture.BRINImage(0xf092), "revmap"}, {fixture.BRINImage(0xf093), "regular"}, {nil, nil}} {
 						s := fixture.Select(`SELECT eo_old.eo_classify($1::bytea) AS kind`, []string{"kind"}, []string{"TEXT"}, [][]any{{tc.want}}, tc.page)

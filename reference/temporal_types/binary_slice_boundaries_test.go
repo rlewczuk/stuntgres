@@ -37,7 +37,7 @@ func TestReferenceBinarySliceBindsAndComposition(t *testing.T) {
 					a, b              any
 					s, n              int
 					overlay, sub, pos any
-				}{{[]byte("abcdef"), []byte("XY"), 3, 2, "abXYef", "cd", int64(0)}, {[]byte{}, []byte{}, 1, 0, "", "", int64(1)}, {[]byte(nil), []byte("x"), 1, 1, nil, nil, nil}, {`\x41`, []byte("x"), 2, 1, `\x41`, "x", int64(2)}} {
+				}{{[]byte("abcdef"), []byte("XY"), 3, 2, "abXYef", "cd", int64(0)}, {[]byte{}, []byte{}, 1, 0, "", "", int64(1)}, {nil, []byte("x"), 1, 1, nil, nil, nil}, {`\x41`, []byte("x"), 2, 1, `\x41`, "x", int64(2)}} {
 					step := fixture.Select("SELECT overlay($1::bytea,$2::bytea,$3,$4) AS o,substr($1::bytea,$3,$4) AS s,pg_catalog.position($1::bytea,$2::bytea) AS p", []string{"o", "s", "p"}, []string{"BYTEA", "BYTEA", "INT4"}, [][]any{{tc.overlay, tc.sub, tc.pos}}, tc.a, tc.b, tc.s, tc.n)
 					run(t, p.Ctx, backend.DB, backend.Recorder, step)
 					if nonContext {

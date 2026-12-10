@@ -21,7 +21,7 @@ func TestReferencePageinspectGISTItems(t *testing.T) {
 				t.Fatal(err)
 			}
 			held := fixture.HeldStatement{Executor: c, Statement: st, SQL: q}
-			check := func(page []byte, rows [][]any, deleted bool) {
+			check := func(page any, rows [][]any, deleted bool) {
 				s := gistMetadata(gistStep(i, page, rows), b.PG, false)
 				for _, mode := range []int{0, 1, 2} {
 					notices = nil

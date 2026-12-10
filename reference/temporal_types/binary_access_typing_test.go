@@ -28,7 +28,7 @@ func TestReferenceBinaryAccessTyping(t *testing.T) {
 		for _, tc := range []struct {
 			input any
 			want  []any
-		}{{[]byte{}, []any{int64(0), ""}}, {nil, []any{nil, nil}}, {[]byte(nil), []any{nil, nil}}, {[]byte{0, 255, 128, 65}, []any{int64(11), "\x41\x80\xff\x00"}}, {[]byte{255}, []any{int64(8), "\xff"}}} {
+		}{{[]byte{}, []any{int64(0), ""}}, {nil, []any{nil, nil}}, {[]byte{0, 255, 128, 65}, []any{int64(11), "\x41\x80\xff\x00"}}, {[]byte{255}, []any{int64(8), "\xff"}}} {
 			s := fixture.Select(q, []string{"bit_count", "reverse"}, []string{"INT8", "BYTEA"}, [][]any{tc.want}, tc.input)
 			fixture.RunStep(t, p.Ctx, h, b.Recorder, s)
 		}

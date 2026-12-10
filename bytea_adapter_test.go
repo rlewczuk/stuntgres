@@ -46,7 +46,7 @@ func TestByteaAdapterOwnership(t *testing.T) {
 		raw  any
 		want any
 	}{
-		{nil, nil}, {[]byte(nil), nil}, {[]byte{}, []byte{}}, {"", []byte{}}, {`\x41`, []byte{92, 120, 52, 49}},
+		{nil, nil}, {[]byte{}, []byte{}}, {"", []byte{}}, {`\x41`, []byte{92, 120, 52, 49}},
 	} {
 		args, err := normalizeArguments([]driver.NamedValue{{Ordinal: 1, Value: tc.raw}})
 		if err != nil {
@@ -61,7 +61,23 @@ func TestByteaAdapterOwnership(t *testing.T) {
 			t.Fatal(tc.raw, got, tc.want, err)
 		}
 	}
-	args, _ := normalizeArguments([]driver.NamedValue{{Ordinal: 1, Value: []byte(nil)}})
+	args, err := normalizeArguments([]driver.NamedValue{{Ordinal: 1, Value: []byte(nil)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if marker, ok := args[0].([]byte); !ok || marker != nil {
+		t.Fatalf("normalized typed nil = %#v (%T), want nil []byte", args[0], args[0])
+	}
+	bv, err := importParameter(ctx, args[0], d.Usage(), sqltype.InputEnvironment{})
+	if err != nil || bv.IsNull() || bv.Type() != d {
+		t.Fatalf("typed nil imported as BYTEA = %v, %v; want non-NULL BYTEA", bv, err)
+	}
+	if data, err := bv.Binary(); err != nil || data != "" {
+		t.Fatalf("typed nil binary data = %q, %v; want empty", data, err)
+	}
+	if raw, err := exportValue(ctx, bv, sqltype.OutputEnvironment{}); err != nil || !reflect.DeepEqual(raw, []byte{}) {
+		t.Fatalf("exported empty BYTEA = %#v, %v; want non-nil empty []byte", raw, err)
+	}
 	tv, err := importParameter(ctx, args[0], text.Usage(), sqltype.InputEnvironment{})
 	if err != nil || !tv.IsNull() || tv.Type() != text {
 		t.Fatal(tv, err)

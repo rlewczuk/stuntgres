@@ -19,7 +19,7 @@ func TestReferencePageinspectGISTFunctionStats(t *testing.T) {
 FROM pg_catalog.pg_stat_xact_user_functions WHERE schemaname = 'gist_part' ORDER BY funcname`,
 				[]string{"schemaname", "funcname", "calls"}, []string{"NAME", "NAME", "INT8"}, want))
 		}
-		opaque := func(page []byte) {
+		opaque := func(page any) {
 			t.Helper()
 			run(fixture.Select("SELECT gist_part.gist_page_opaque_info($1::bytea)",
 				[]string{"gist_page_opaque_info"}, []string{"RECORD"}, [][]any{{nil}}, page))

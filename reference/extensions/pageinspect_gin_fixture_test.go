@@ -18,7 +18,7 @@ func ginRelocated(p []byte) []byte {
 func ginOrdinary(i int) []byte {switch i {case 0:return fixture.GINMeta();case 1:return fixture.GINPage(0xffff);default:return fixture.GINPosting()}}
 func ginOrdinaryRows(i int) [][]any {return [][][]any{fixture.GINMetaRows,fixture.GINOpaqueRows,fixture.GINLeafRows}[i]}
 func ginQuery(i int) string {q:="SELECT * FROM gin_part."+fixture.GINMembers[i]+"($1)";if i==2 {q+=" ORDER BY first_tid"};return q}
-func ginStep(i int,p []byte,rows [][]any) fixture.Step {return fixture.Select(ginQuery(i),fixture.GINNames[i],fixture.GINTypes[i],rows,p)}
+func ginStep(i int,p any,rows [][]any) fixture.Step {return fixture.Select(ginQuery(i),fixture.GINNames[i],fixture.GINTypes[i],rows,p)}
 func ginBoth(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn,s fixture.Step) {
  t.Helper();fixture.RunStep(t,p.Ctx,c,b.Recorder,s);fixture.RunStep(t,p.Ctx,c,b.Recorder,fixture.Prepared(s))
 }

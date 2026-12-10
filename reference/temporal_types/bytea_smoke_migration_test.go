@@ -30,7 +30,7 @@ func TestReferenceByteaSmokeMigration(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer stmt.Close()
-			for i, arg := range []any{[]byte{0, 128, 255}, `\x41`, []byte(nil), []byte{}} {
+			for i, arg := range []any{[]byte{0, 128, 255}, `\x41`, nil, []byte{}} {
 				referenceByteaExec(t, p.Ctx, fixture.HeldStatement{conn, stmt, q}, b, fixture.Exec(q, 1, 7+i, arg))
 			}
 			want := [][]any{{[]byte{}}, {[]byte{0, 170, 255}}, {[]byte{0, 127, 128, 255}}, {[]byte{92}}, {[]byte{195, 169}}, {nil}, {[]byte{0, 128, 255}}, {[]byte{92, 120, 52, 49}}, {nil}, {[]byte{}}}

@@ -138,7 +138,7 @@ func bfFrameMetadata(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Reco
 		}
 	}
 	pgcryptoResult(t, p, c, r, "encrypt", "SELECT encrypt($1::bytea,'foo','bf')", "1871949bb2311c8e", []byte{})
-	fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT encrypt($1::bytea,'foo','bf')", []string{"encrypt"}, []string{"BYTEA"}, [][]any{{nil}}, []byte(nil)))
+	fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT encrypt($1::bytea,'foo','bf')", []string{"encrypt"}, []string{"BYTEA"}, [][]any{{nil}}, nil))
 	if pg {
 		return // Native ordinary-context contract, not a fabricated PG SQLSTATE.
 	}

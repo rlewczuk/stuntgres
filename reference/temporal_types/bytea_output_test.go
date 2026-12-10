@@ -84,7 +84,7 @@ func TestReferenceByteaOutputHeldStatements(t *testing.T) {
 				run(fixture.Select("SELECT v::text AS rendered FROM bytea_output_values WHERE id=1", []string{"rendered"}, []string{"TEXT"}, [][]any{{mode.vector}}))
 				for _, frame := range []struct{ arg, want any }{
 					{[]byte{0, 32, 39, 92, 126, 127, 128, 255}, mode.vector},
-					{[]byte{}, mode.empty}, {"", mode.empty}, {nil, nil}, {[]byte(nil), nil},
+					{[]byte{}, mode.empty}, {"", mode.empty}, {nil, nil},
 					{`\x41`, mode.slash}, {[]byte{0, 128, 255}, mode.binary},
 				} {
 					fixture.RunStep(t, p.Ctx, fixture.HeldStatement{c, bound, boundQuery}, b.Recorder, fixture.Select(boundQuery, []string{"rendered"}, []string{"TEXT"}, [][]any{{frame.want}}, frame.arg))

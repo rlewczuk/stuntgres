@@ -43,9 +43,6 @@ func TestReferenceReplicationMessagesNullsStored(t *testing.T) {
 				} {
 					replicationMessageRoutes(t, p, b, c, replicationMessageNull("SELECT "+tc.call+" AS emitted", tc.arg))
 				}
-				if binary {
-					replicationMessageRoutes(t, p, b, c, replicationMessageNull("SELECT pg_logical_emit_message(true,'p',$1::bytea) AS emitted", []byte(nil)))
-				}
 				run(fixture.Exec("CREATE TABLE replication_messages_nulls(t boolean,p text,m "+label+",f boolean)", 0))
 				run(fixture.Exec("INSERT INTO replication_messages_nulls VALUES(NULL,'p',"+message+",false),(true,NULL,"+message+",false),(true,'p',NULL,false),(true,'p',"+message+",NULL)", 4))
 				s := fixture.Select("SELECT pg_logical_emit_message(t,p,m,f) AS emitted FROM replication_messages_nulls", []string{"emitted"}, []string{"PG_LSN"}, [][]any{{nil}, {nil}, {nil}, {nil}})

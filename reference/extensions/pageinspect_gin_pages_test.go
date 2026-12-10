@@ -9,7 +9,7 @@ import (
 )
 
 func TestReferencePageinspectGINMetapage(t *testing.T) {ginCase(t,func(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn) {
- check:=func(raw []byte,rows [][]any) {ginBoth(t,p,b,c,ginStep(0,raw,rows))}
+ check:=func(raw any,rows [][]any) {ginBoth(t,p,b,c,ginStep(0,raw,rows))}
  check(fixture.GINMeta(),fixture.GINMetaRows);check(ginRelocated(fixture.GINMeta()),fixture.GINMetaRows)
  for _,version:=range []int32{0,1,2,-1,2147483647,-2147483648} {
   raw:=fixture.GINMeta();binary.LittleEndian.PutUint32(raw[72:],uint32(version))
@@ -43,7 +43,7 @@ func TestReferencePageinspectGINOpaque(t *testing.T) {ginCase(t,func(t *testing.
  ginBoth(t,p,b,c,ginStep(1,ginRelocated(fixture.GINPage(0xffff)),fixture.GINOpaqueRows))
  zero:=fixture.GINPage(0);clear(zero[8184:8192]);ginBoth(t,p,b,c,ginStep(1,zero,[][]any{{int64(0),int64(0),"{}"}}))
  for _,low:=range []byte{0,255} {raw:=fixture.GINPage(0xffff);raw[18]=low;ginBoth(t,p,b,c,ginStep(1,raw,fixture.GINOpaqueRows))}
- for _,raw:=range [][]byte{nil,make([]byte,8192)} {ginBoth(t,p,b,c,ginStep(1,raw,fixture.GINNullRows(1)))}
+ for _,raw:=range []any{nil,make([]byte,8192)} {ginBoth(t,p,b,c,ginStep(1,raw,fixture.GINNullRows(1)))}
  for _,tc:=range []struct{raw []byte;row []any}{
   {fixture.GINPage(0xffff),[]any{"data","ff00",int64(1),int64(9)}},
   {fixture.GINPage(0),[]any{nil,nil,nil,nil}},
@@ -53,7 +53,7 @@ func TestReferencePageinspectGINOpaque(t *testing.T) {ginCase(t,func(t *testing.
 func TestReferencePageinspectGINLeaf(t *testing.T) {ginCase(t,func(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn) {
  ginBoth(t,p,b,c,ginStep(2,fixture.GINPosting(),fixture.GINLeafRows))
  ginBoth(t,p,b,c,ginStep(2,ginRelocated(fixture.GINPosting()),fixture.GINLeafRows))
- for _,tc:=range []struct{raw []byte;rows [][]any}{
+ for _,tc:=range []struct{raw any;rows [][]any}{
   {fixture.GINLeaf(fixture.GINSegment{0,1,[]byte{0x80,0x80,0x80,0x80,0x80,0x80,1}}),[][]any{{"(0,1)",int64(7),`{"(0,1)","(2147483648,1)"}`}}},
   {fixture.GINLeaf(fixture.GINSegment{4294967294,2047,nil}),[][]any{{"(4294967294,2047)",int64(0),`{"(4294967294,2047)"}`}}},
   // Bounded numerical carries narrow the decoded block to uint32; they do

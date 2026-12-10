@@ -17,7 +17,7 @@ func hashCase(t *testing.T,body func(*testing.T,*fixture.Pair,fixture.Backend,*s
  })}
 }
 func hashQuery(i int)string{q:="SELECT * FROM hash_part."+fixture.HashMembers[i]+"($1::bytea)";if i==2{q+=" ORDER BY itemoffset"};return q}
-func hashStep(i int,raw []byte,rows [][]any)fixture.Step{return fixture.Select(hashQuery(i),fixture.HashNames[i],fixture.HashTypes[i],rows,raw)}
+func hashStep(i int,raw any,rows [][]any)fixture.Step{return fixture.Select(hashQuery(i),fixture.HashNames[i],fixture.HashTypes[i],rows,raw)}
 func hashBoth(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn,s fixture.Step){t.Helper();fixture.BRINBoth(t,p,b,c,fixture.HashMetadata(s,b.PG,false))}
-func hashError(i int,raw []byte,code,message,detail string)fixture.Step{s:=fixture.ImplicitError(hashQuery(i),fixture.Diagnostic{Code:code,Message:message,Detail:detail},raw);s.SelectRows=true;s.ErrorStage="execute";return s}
+func hashError(i int,raw any,code,message,detail string)fixture.Step{s:=fixture.ImplicitError(hashQuery(i),fixture.Diagnostic{Code:code,Message:message,Detail:detail},raw);s.SelectRows=true;s.ErrorStage="execute";return s}
 func hashMissing(query,signature string,args ...any)fixture.Step{return fixture.ImplicitError(query,fixture.Diagnostic{Code:"42883",Message:"function "+signature+" does not exist",Hint:"No function matches the given name and argument types. You might need to add explicit type casts.",Position:fixture.Position(strings.Index(query,"hash_part.")+1)},args...)}

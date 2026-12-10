@@ -9,7 +9,7 @@ import (
  "stuntgres/reference/fixture"
 )
 
-func ginError(i int,raw []byte,code,message,detail string) fixture.Step {
+func ginError(i int,raw any,code,message,detail string) fixture.Step {
  s:=fixture.ImplicitError(ginQuery(i),fixture.Diagnostic{Code:code,Message:message,Detail:detail},raw)
  s.SelectRows=true;s.ErrorStage="execute";return s
 }

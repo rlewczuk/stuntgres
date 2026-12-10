@@ -1799,13 +1799,17 @@ and [query-family testing guide](../reference/query_core/README.md#testing).
 | installed `seg` | canonical interval `string` |
 | `reg*` types | symbolic `string` |
 
-NULL is `nil`. A `nil` interface or typed-nil `[]byte` argument is NULL; a non-nil
-empty `[]byte` is an empty value. `bytea` string and `[]byte` arguments are raw
-octets. Time zone and Unicode data are embedded; no host locale is consulted.
-Array parameters preserve this distinction through ordinary array/domain input:
-typed-nil bytes follow SQL NULL validation, while nonnil empty bytes are empty
-array text and fail the array input syntax check. Nonnil byte buffers acquire
-immutable ownership before parameter input runs.
+NULL is `nil`. A `nil` interface argument binds SQL NULL. For `bytea` and domains
+over it, string and `[]byte` arguments supply raw octets. Both a typed-nil
+`[]byte` and a non-nil empty slice bind an empty, non-NULL value, subject to any
+domain constraints. This matches the Coder lib/pq fork; upstream lib/pq v1.12.3,
+used by the PostgreSQL reference fixture, binds a typed-nil slice as SQL NULL.
+
+For array parameters, typed-nil bytes still follow SQL NULL validation, while
+non-nil empty bytes are empty array text and fail the array input syntax check.
+Non-nil byte buffers acquire immutable ownership before parameter input runs.
+Time zone and Unicode data are embedded; no host locale is consulted.
+
 Native SQL source, identifiers, Go string/typed parameters and returned text
 remain Unicode regardless of `client_encoding`, including characters that the
 selected network encoding cannot represent. This setting governs the server

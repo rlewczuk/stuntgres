@@ -16,7 +16,7 @@ func TestReferencePageinspectGISTOpaque(t *testing.T) {
 		}
 		defer st.Close()
 		held := fixture.HeldStatement{Executor: c, Statement: st, SQL: q}
-		check := func(page []byte, rows [][]any) {
+		check := func(page any, rows [][]any) {
 			s := gistMetadata(gistStep(0, page, rows), b.PG, false)
 			gistBoth(t, p, b, c, s)
 			fixture.RunStep(t, p.Ctx, held, b.Recorder, s)

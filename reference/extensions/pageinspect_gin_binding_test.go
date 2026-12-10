@@ -50,7 +50,7 @@ func TestReferencePageinspectGINBinding(t *testing.T) {
   }
   for i:=range 2 {
    name:=fixture.GINMembers[i];want:=[]string{"(4294967295,17,-1,19,23,29,31,37,41,2)",`(4294967295,65535,"{data,leaf,deleted,meta,list,list_fullrow,incomplete_split,compressed,ff00}")`}[i]
-   for _,tc:=range []struct{raw []byte;want any}{{ginOrdinary(i),want},{nil,nil},{make([]byte,8192),nil}} {
+   for _,tc:=range []struct{raw any;want any}{{ginOrdinary(i),want},{nil,nil},{make([]byte,8192),nil}} {
     ginBoth(t,p,b,c,fixture.Select("SELECT gin_part."+name+"($1)",[]string{name},[]string{"RECORD"},[][]any{{tc.want}},tc.raw))
     ginBoth(t,p,b,c,fixture.Select("SELECT gin_part."+name+"($1) IS NULL AS is_null",[]string{"is_null"},[]string{"BOOL"},[][]any{{tc.want==nil}},tc.raw))
    }
@@ -60,7 +60,7 @@ func TestReferencePageinspectGINBinding(t *testing.T) {
    {`("(65538,513)",2,"{""(65538,513)"",""(65539,1)""}")`},
    {`("(90000,7)",0,"{""(90000,7)""}")`},
   },fixture.GINPosting());target.Bag=true;ginBoth(t,p,b,c,fixture.GINMetadata(target,b.PG,false))
-  for _,tc:=range []struct{raw []byte;rows [][]any}{{nil,nil},{make([]byte,8192),[][]any{{nil}}},{fixture.GINLeaf(),nil}} {s:=target;s.Args=[]any{tc.raw};s.Rows=tc.rows;ginBoth(t,p,b,c,fixture.GINMetadata(s,b.PG,false))}
+  for _,tc:=range []struct{raw any;rows [][]any}{{nil,nil},{make([]byte,8192),[][]any{{nil}}},{fixture.GINLeaf(),nil}} {s:=target;s.Args=[]any{tc.raw};s.Rows=tc.rows;ginBoth(t,p,b,c,fixture.GINMetadata(s,b.PG,false))}
   emptyTarget:=target;emptyTarget.Query+=" WHERE false";emptyTarget.Rows=nil;ginBoth(t,p,b,c,fixture.GINMetadata(emptyTarget,b.PG,false))
  })})
 }

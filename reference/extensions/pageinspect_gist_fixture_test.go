@@ -85,7 +85,7 @@ func gistQuery(i int) string {
 	}
 	return q
 }
-func gistStep(i int, page []byte, rows [][]any) fixture.Step {
+func gistStep(i int, page any, rows [][]any) fixture.Step {
 	args := []any{page}
 	if i == 2 {
 		args = append(args, "gist_idx")

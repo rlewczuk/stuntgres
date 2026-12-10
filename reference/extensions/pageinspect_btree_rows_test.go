@@ -8,7 +8,7 @@ import (
  "stuntgres/reference/fixture"
 )
 func TestReferencePageinspectBtreeRows(t *testing.T){btCase(t,func(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn){
- for _,tc:=range []struct{name string;page []byte;rows [][]any}{
+ for _,tc:=range []struct{name string;page any;rows [][]any}{
   {"ordinary",fixture.BTOrdinary(),fixture.BTOrdinaryRows},{"posting",fixture.BTPosting(),fixture.BTPostingRows},{"strict_null",nil,nil},{"new",make([]byte,8192),fixture.BTNullRows},{"empty",fixture.BTPage(1,0,0),nil},
   {"zero_key",fixture.BTPage(0,1,0,fixture.BTTuple(7,0,0x2008)),[][]any{{int64(1),"(7,0)",int64(8),false,false,"",nil,nil,nil}}},
   {"key_pivot",fixture.BTPage(0,1,0,fixture.BTTuple(9,1,0x2010,fixture.BTKey...)),[][]any{{int64(1),"(9,1)",int64(16),false,false,"2a 00 00 00 00 00 00 00",nil,nil,nil}}},
