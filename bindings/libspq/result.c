@@ -69,20 +69,26 @@ spq_result_set_params(SPGresult *res, int nparams, const SPQOid *types)
 }
 
 int
-spq_result_set_command(SPGresult *res, const char *cmdStatus, char *cmdTuples_owned,
-					   int cmdTuplesOk, SPQOid oidValue, int binary)
+spq_result_set_command(SPGresult *res, const char *cmdStatus, size_t cmdStatusLen,
+					   char *cmdTuples_owned, int cmdTuplesOk, SPQOid oidValue,
+					   int binary, int suspended)
 {
-	if (cmdStatus == NULL || cmdTuples_owned == NULL)
+	size_t		n;
+
+	if ((cmdStatusLen > 0 && cmdStatus == NULL) || cmdTuples_owned == NULL)
 	{
 		free(cmdTuples_owned);
 		return 0;
 	}
-	strncpy(res->cmdStatus, cmdStatus, sizeof(res->cmdStatus) - 1);
-	res->cmdStatus[sizeof(res->cmdStatus) - 1] = '\0';
+	n = cmdStatusLen < sizeof(res->cmdStatus) - 1 ? cmdStatusLen : sizeof(res->cmdStatus) - 1;
+	if (n > 0)
+		memcpy(res->cmdStatus, cmdStatus, n);
+	res->cmdStatus[n] = '\0';
 	res->cmdTuples = cmdTuples_owned;
 	res->cmdTuplesOk = cmdTuplesOk;
 	res->oidValue = oidValue;
 	res->binary = binary;
+	res->suspended = suspended;
 	res->memsize += strlen(cmdTuples_owned) + 1;
 	return 1;
 }
@@ -104,22 +110,31 @@ spq_result_set_error(SPGresult *res, char *message_owned, char *query_owned)
 }
 
 int
-spq_result_add_error_field(SPGresult *res, char code, char *value_owned)
+spq_result_set_error_fields(SPGresult *res, int nfields)
 {
-	if (value_owned == NULL)
+	if (nfields < 0 || res->errFields != NULL)
 		return 0;
-	struct spq_errfield *fields = realloc(res->errFields,
-										 ((size_t) res->nerrFields + 1) * sizeof(*fields));
-	if (fields == NULL)
+	if (nfields == 0)
+		return 1;
+	res->errFields = calloc((size_t) nfields, sizeof(*res->errFields));
+	if (res->errFields == NULL)
+		return 0;
+	res->nerrFields = nfields;
+	res->memsize += (size_t) nfields * sizeof(*res->errFields);
+	return 1;
+}
+
+int
+spq_result_set_error_field(SPGresult *res, int i, char code, char *value_owned)
+{
+	if (i < 0 || i >= res->nerrFields || value_owned == NULL)
 	{
 		free(value_owned);
 		return 0;
 	}
-	res->errFields = fields;
-	fields[res->nerrFields].code = code;
-	fields[res->nerrFields].value = value_owned;
-	res->nerrFields++;
-	res->memsize += sizeof(*fields) + strlen(value_owned) + 1;
+	res->errFields[i].code = code;
+	res->errFields[i].value = value_owned;
+	res->memsize += strlen(value_owned) + 1;
 	return 1;
 }
 

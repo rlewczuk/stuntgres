@@ -262,6 +262,47 @@ TEST_CASE("escape: null connection") {
     expect_null(SPQescapeBytea(input, huge, &length));
 }
 
+TEST_CASE("escape: null input") {
+    spqtest::Cluster cluster("escape-null-input");
+    spqtest::Conn conn(cluster);
+    setup(conn);
+    expect_null(SPQescapeLiteral(conn, nullptr, 0));
+    expect_null(SPQescapeLiteral(conn, nullptr, 5));
+    expect_null(SPQescapeIdentifier(conn, nullptr, 0));
+    expect_null(SPQescapeIdentifier(conn, nullptr, 5));
+
+    char out[8] = "filled";
+    int err = 0;
+    CHECK(SPQescapeStringConn(conn, out, nullptr, 5, &err) == 0);
+    CHECK(out[0] == '\0');
+    CHECK(err == 1);
+
+    out[0] = 'x';
+    err = 0;
+    CHECK(SPQescapeStringConn(conn, out, nullptr, 0, &err) == 0);
+    CHECK(out[0] == '\0');
+    CHECK(err == 1);
+
+    out[0] = 'x';
+    CHECK(SPQescapeStringConn(conn, out, nullptr, 5, nullptr) == 0);
+    CHECK(out[0] == '\0');
+
+    err = 0;
+    CHECK(SPQescapeStringConn(conn, nullptr, "a", 1, &err) == 0);
+    CHECK(err == 1);
+    CHECK(SPQescapeStringConn(conn, nullptr, "a", 1, nullptr) == 0);
+
+    out[0] = 'x';
+    CHECK(SPQescapeString(out, nullptr, 5) == 0);
+    CHECK(out[0] == '\0');
+
+    out[0] = 'x';
+    CHECK(SPQescapeString(out, nullptr, 0) == 0);
+    CHECK(out[0] == '\0');
+
+    CHECK(SPQescapeString(nullptr, "a", 1) == 0);
+}
+
 TEST_CASE("escape: ownership") {
     spqtest::Cluster cluster("escape-ownership");
     spqtest::Conn conn(cluster);

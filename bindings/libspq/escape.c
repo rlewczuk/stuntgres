@@ -9,7 +9,7 @@ SPQescapeLiteral(SPGconn *conn, const char *str, size_t len)
 {
 	size_t n;
 
-	if (!spq_conn_usable(conn))
+	if (!spq_conn_usable(conn) || str == NULL)
 		return NULL;
 	n = strnlen(str, len);
 	if (n > INT_MAX)
@@ -22,7 +22,7 @@ SPQescapeIdentifier(SPGconn *conn, const char *str, size_t len)
 {
 	size_t n;
 
-	if (!spq_conn_usable(conn))
+	if (!spq_conn_usable(conn) || str == NULL)
 		return NULL;
 	n = strnlen(str, len);
 	if (n > INT_MAX)
@@ -36,7 +36,7 @@ SPQescapeStringConn(SPGconn *conn, char *to, const char *from,
 {
 	size_t n;
 
-	if (!spq_conn_usable(conn))
+	if (!spq_conn_usable(conn) || to == NULL || from == NULL)
 		goto fail;
 	n = strnlen(from, length);
 	if (n > INT_MAX)
@@ -44,7 +44,8 @@ SPQescapeStringConn(SPGconn *conn, char *to, const char *from,
 	return spqgo_escape_string_conn(conn->handle, to, (char *) from, n, error);
 
 fail:
-	to[0] = '\0';
+	if (to != NULL)
+		to[0] = '\0';
 	if (error != NULL)
 		*error = 1;
 	return 0;
@@ -55,7 +56,7 @@ SPQescapeString(char *to, const char *from, size_t length)
 {
 	size_t n;
 
-	if (spq_in_child())
+	if (spq_in_child() || to == NULL || from == NULL)
 		goto fail;
 	n = strnlen(from, length);
 	if (n > INT_MAX)
@@ -63,7 +64,8 @@ SPQescapeString(char *to, const char *from, size_t length)
 	return spqgo_escape_string(to, (char *) from, n);
 
 fail:
-	to[0] = '\0';
+	if (to != NULL)
+		to[0] = '\0';
 	return 0;
 }
 

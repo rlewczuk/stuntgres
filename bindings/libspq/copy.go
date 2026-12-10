@@ -38,6 +38,9 @@ func spqgo_get_copy_data(h C.uintptr_t, conn *C.SPGconn, buffer **C.char) (rc C.
 	row, n := c.GetCopyData()
 	if n > 0 {
 		p := C.malloc(C.size_t(n) + 1)
+		if p == nil {
+			return -2
+		}
 		out := unsafe.Slice((*byte)(p), n+1)
 		copy(out[:n], row)
 		out[n] = 0

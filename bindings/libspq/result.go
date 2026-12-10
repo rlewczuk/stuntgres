@@ -3,8 +3,6 @@
 package main
 
 /*
-#include <stdlib.h>
-#include <string.h>
 #include "spq_int.h"
 */
 import "C"
@@ -35,10 +33,10 @@ func newCResult(hooks *C.struct_spq_hooks, r *spq.Result) *C.SPGresult {
 	}
 	if ok {
 		count, countOK := r.CmdTuples()
-		status := C.CString(r.CmdStatus())
-		ok = C.spq_result_set_command(res, status, C.CString(count), boolInt(countOK),
-			C.SPQOid(r.OidValue()), boolInt(r.Binary())) != 0
-		C.free(unsafe.Pointer(status))
+		cmdStatus := r.CmdStatus()
+		ok = C.spq_result_set_command(res, (*C.char)(unsafe.Pointer(unsafe.StringData(cmdStatus))),
+			C.size_t(len(cmdStatus)), C.CString(count), boolInt(countOK),
+			C.SPQOid(r.OidValue()), boolInt(r.Binary()), boolInt(r.Suspended())) != 0
 	}
 	if ok && (r.Status() == spq.FatalError || r.Status() == spq.NonfatalError) {
 		var query *C.char
@@ -46,11 +44,13 @@ func newCResult(hooks *C.struct_spq_hooks, r *spq.Result) *C.SPGresult {
 			query = C.CString(q)
 		}
 		ok = C.spq_result_set_error(res, C.CString(r.ErrorMessage()), query) != 0
-		for _, f := range r.ErrorFields() {
-			if !ok {
-				break
+		if errFields := r.ErrorFields(); ok && len(errFields) > 0 {
+			ok = C.spq_result_set_error_fields(res, C.int(len(errFields))) != 0
+			for i := 0; ok && i < len(errFields); i++ {
+				f := errFields[i]
+				ok = C.spq_result_set_error_field(res, C.int(i), C.char(f.Code),
+					C.CString(f.Value)) != 0
 			}
-			ok = C.spq_result_add_error_field(res, C.char(f.Code), C.CString(f.Value)) != 0
 		}
 	}
 	if ok {
@@ -65,6 +65,5 @@ func newCResult(hooks *C.struct_spq_hooks, r *spq.Result) *C.SPGresult {
 		C.SPQclear(res)
 		return nil
 	}
-	res.suspended = boolInt(r.Suspended())
 	return res
 }

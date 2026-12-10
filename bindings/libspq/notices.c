@@ -39,19 +39,30 @@ spq_conn_queue_notice(SPGconn *conn, SPGresult *res)
 	conn->notices_tail = res;
 }
 
+SPGresult *
+spq_pop_notice(SPGconn *conn)
+{
+	SPGresult  *res;
+
+	if (conn == NULL || conn->notices_head == NULL)
+		return NULL;
+	res = conn->notices_head;
+	conn->notices_head = res->next;
+	if (conn->notices_head == NULL)
+		conn->notices_tail = NULL;
+	res->next = NULL;
+	return res;
+}
+
 void
 spq_deliver_notices(SPGconn *conn)
 {
+	SPGresult  *res;
+
 	if (conn->notice_queue)
 		return;
-	while (conn->notices_head != NULL)
+	while ((res = spq_pop_notice(conn)) != NULL)
 	{
-		SPGresult  *res = conn->notices_head;
-
-		conn->notices_head = res->next;
-		if (conn->notices_head == NULL)
-			conn->notices_tail = NULL;
-		res->next = NULL;
 		if (res->hooks.noticeRec != NULL)
 			res->hooks.noticeRec(res->hooks.noticeRecArg, res);
 		SPQclear(res);
@@ -61,16 +72,10 @@ spq_deliver_notices(SPGconn *conn)
 void
 spq_discard_notices(SPGconn *conn)
 {
-	while (conn->notices_head != NULL)
-	{
-		SPGresult *res = conn->notices_head;
+	SPGresult  *res;
 
-		conn->notices_head = res->next;
-		if (conn->notices_head == NULL)
-			conn->notices_tail = NULL;
-		res->next = NULL;
+	while ((res = spq_pop_notice(conn)) != NULL)
 		SPQclear(res);
-	}
 }
 
 void
@@ -103,9 +108,10 @@ spq_internal_notice(const struct spq_hooks *hooks, const char *fmt, ...)
 	message[len] = '\n';
 	message[len + 1] = '\0';
 	if (!spq_result_set_error(res, message, NULL) ||
-		!spq_result_add_error_field(res, 'M', strdup(text)) ||
-		!spq_result_add_error_field(res, 'S', strdup("NOTICE")) ||
-		!spq_result_add_error_field(res, 'V', strdup("NOTICE")))
+		!spq_result_set_error_fields(res, 3) ||
+		!spq_result_set_error_field(res, 0, 'M', strdup(text)) ||
+		!spq_result_set_error_field(res, 1, 'S', strdup("NOTICE")) ||
+		!spq_result_set_error_field(res, 2, 'V', strdup("NOTICE")))
 	{
 		SPQclear(res);
 		return;

@@ -24,6 +24,9 @@ func escapeInput(src unsafe.Pointer, n C.size_t) []byte {
 // beyond the payload even when the payload is empty or contains zero bytes.
 func escapeAlloc(data []byte) unsafe.Pointer {
 	p := C.malloc(C.size_t(len(data) + 1))
+	if p == nil {
+		return nil
+	}
 	out := unsafe.Slice((*byte)(p), len(data)+1)
 	copy(out, data)
 	out[len(data)] = 0
@@ -82,6 +85,9 @@ func spqgo_escape_bytea(h C.uintptr_t, from *C.uchar, n C.size_t, toLength *C.si
 		data = lookup(h).EscapeByteaConn(input)
 	}
 	result := (*C.uchar)(escapeAlloc(data))
+	if result == nil {
+		return nil
+	}
 	if toLength != nil {
 		*toLength = C.size_t(len(data) + 1)
 	}
@@ -93,6 +99,9 @@ func spqgo_unescape_bytea(from *C.uchar, n C.size_t, retbuflen *C.size_t) (rc *C
 	defer recoverAs(&rc, nil)
 	data := spq.UnescapeBytea(escapeInput(unsafe.Pointer(from), n))
 	result := (*C.uchar)(escapeAlloc(data))
+	if result == nil {
+		return nil
+	}
 	if retbuflen != nil {
 		*retbuflen = C.size_t(len(data))
 	}

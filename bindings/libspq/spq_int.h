@@ -134,6 +134,7 @@ extern int	spq_conn_usable(const SPGconn *conn);
 /* notices.c */
 extern void spq_default_hooks(struct spq_hooks *hooks);
 extern void spq_conn_queue_notice(SPGconn *conn, SPGresult *res);
+extern SPGresult *spq_pop_notice(SPGconn *conn);
 extern void spq_deliver_notices(SPGconn *conn);
 extern void spq_discard_notices(SPGconn *conn);
 extern void spq_internal_notice(const struct spq_hooks *hooks, const char *fmt,...)
@@ -147,10 +148,12 @@ extern int	spq_result_set_fields(SPGresult *res, int nfields);
 extern int	spq_result_set_field(SPGresult *res, int i, char *name_owned, SPQOid tableid, int columnid,
 								 int format, SPQOid typid, int typlen, int atttypmod);
 extern int	spq_result_set_params(SPGresult *res, int nparams, const SPQOid *types);
-extern int	spq_result_set_command(SPGresult *res, const char *cmdStatus, char *cmdTuples_owned,
-								   int cmdTuplesOk, SPQOid oidValue, int binary);
+extern int	spq_result_set_command(SPGresult *res, const char *cmdStatus, size_t cmdStatusLen,
+								   char *cmdTuples_owned, int cmdTuplesOk, SPQOid oidValue,
+								   int binary, int suspended);
 extern int	spq_result_set_error(SPGresult *res, char *message_owned, char *query_owned);
-extern int	spq_result_add_error_field(SPGresult *res, char code, char *value_owned);
+extern int	spq_result_set_error_fields(SPGresult *res, int nfields);
+extern int	spq_result_set_error_field(SPGresult *res, int i, char code, char *value_owned);
 extern int	spq_result_load_rows(SPGresult *res, const char *data, size_t len, int ntups);
 
 /* query.c */

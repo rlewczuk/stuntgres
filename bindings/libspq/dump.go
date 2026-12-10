@@ -17,6 +17,9 @@ func spqgo_dump(h C.uintptr_t, buffer **C.char, length *C.size_t) (rc C.int) {
 		return 0
 	}
 	p := (*C.char)(escapeAlloc(data))
+	if p == nil {
+		return 0
+	}
 	*buffer = p
 	if length != nil {
 		*length = C.size_t(len(data))
