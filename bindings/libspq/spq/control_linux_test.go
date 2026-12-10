@@ -5,6 +5,7 @@ package spq
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"stuntgres/internal/engine/core"
@@ -225,4 +226,61 @@ func TestSPQResetDatabasePreconditions(t *testing.T) {
 		controlCommand(t, c, "ROLLBACK", "ROLLBACK")
 		controlScalar(t, c, "SELECT 1", "1")
 	})
+}
+
+func TestSPQControlErrorDiagnosticFields(t *testing.T) {
+	err := &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42601",
+		Message:             "NUL in SQL",
+		Detail:              "control detail",
+		Hint:                "control hint",
+		Position:            "350",
+		Context:             "PL/pgSQL function f() line 1",
+	}
+
+	gotControl := diagnosticFields(err, "", false)
+	wantControl := []ErrorField{
+		{'S', "ERROR"},
+		{'V', "ERROR"},
+		{'C', "42601"},
+		{'M', "NUL in SQL"},
+		{'D', "control detail"},
+		{'H', "control hint"},
+	}
+	if !slices.Equal(gotControl, wantControl) {
+		t.Fatalf("control diagnosticFields = %v, want %v", gotControl, wantControl)
+	}
+
+	c := &Conn{
+		connProto:   connProto{clientEnc: 6},
+		showContext: ShowContextAlways,
+	}
+	c.controlError(err)
+	if got, want := c.ErrorMessage(), "ERROR:  NUL in SQL\nDETAIL:  control detail\nHINT:  control hint\n"; got != want {
+		t.Fatalf("controlError = %q, want %q", got, want)
+	}
+
+	gotConn := diagnosticFields(err, "FATAL", true)
+	wantConn := []ErrorField{
+		{'S', "FATAL"},
+		{'V', "FATAL"},
+		{'C', "42601"},
+		{'M', "NUL in SQL"},
+		{'D', "control detail"},
+		{'H', "control hint"},
+		{'P', "350"},
+		{'W', "PL/pgSQL function f() line 1"},
+	}
+	if !slices.Equal(gotConn, wantConn) {
+		t.Fatalf("connection diagnosticFields = %v, want %v", gotConn, wantConn)
+	}
+
+	fc := &Conn{target: target{host: "localhost", port: "5432"}}
+	fc.connectionFailure(err)
+	wantConnMsg := "connection to server at \"localhost\", port 5432 failed: FATAL:  NUL in SQL at character 350\nDETAIL:  control detail\nHINT:  control hint\nCONTEXT:  PL/pgSQL function f() line 1\n"
+	if got := fc.ErrorMessage(); got != wantConnMsg {
+		t.Fatalf("connectionFailure = %q, want %q", got, wantConnMsg)
+	}
 }

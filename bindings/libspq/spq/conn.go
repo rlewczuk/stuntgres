@@ -222,17 +222,22 @@ func (c *Conn) appendError(text string) {
 	c.errMsg = append(c.errMsg, text...)
 	c.errMsg = append(c.errMsg, '\n')
 }
-func diagnosticFields(err error, severity string) []ErrorField {
+func diagnosticFields(err error, severity string, includePosContext bool) []ErrorField {
 	d := pgsession.Diagnostic(err)
 	sev, sevV := d.Severity, d.SeverityUnlocalized
 	if severity != "" {
 		sev, sevV = severity, severity
 	}
-	fields := make([]ErrorField, 0, 8)
-	for _, f := range [...]ErrorField{
+	all := [...]ErrorField{
 		{'S', sev}, {'V', sevV}, {'C', d.Code}, {'M', d.Message},
 		{'D', d.Detail}, {'H', d.Hint}, {'P', d.Position}, {'W', d.Context},
-	} {
+	}
+	n := 6
+	if includePosContext {
+		n = len(all)
+	}
+	fields := make([]ErrorField, 0, n)
+	for _, f := range all[:n] {
 		if f.Value != "" {
 			fields = append(fields, f)
 		}
@@ -240,7 +245,7 @@ func diagnosticFields(err error, severity string) []ErrorField {
 	return fields
 }
 func (c *Conn) connectionFailure(err error) {
-	fields := diagnosticFields(err, "FATAL")
+	fields := diagnosticFields(err, "FATAL", true)
 	c.errMsg = []byte(fmt.Sprintf("connection to server at %q, port %s failed: %s", c.target.host, c.target.port, FormatError(fields, "", 6, true, ErrorsDefault, ShowContextErrors)))
 }
 func (c *Conn) recoverCall() {

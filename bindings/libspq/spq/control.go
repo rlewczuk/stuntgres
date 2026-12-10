@@ -40,7 +40,7 @@ func (c *Conn) controlReady(needIdleTx bool) bool {
 }
 
 func (c *Conn) controlError(err error) {
-	fields := diagnosticFields(err, "")
+	fields := diagnosticFields(err, "", false)
 	c.errMsg = append(c.errMsg, FormatError(fields, "", c.clientEnc, true, ErrorsDefault, c.showContext)...)
 }
 
