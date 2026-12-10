@@ -34,16 +34,8 @@ func (call AggregateCall) CallRoutineRecipeReference() expr.RoutineRecipeReferen
 // Every analyzed aggregate expression participates in ownership, dependence,
 // preflight and immutable query rewrites, not just the first value argument.
 func (call AggregateCall) Expressions(visit func(expr.Expr)) {
-	for _, argument := range call.Arguments {
-		visit(argument)
-	}
-	for _, direct := range call.Direct {
-		visit(direct)
-	}
-	for _, key := range call.Order {
-		visit(key.Expression)
-	}
-	visit(call.Filter)
+	w := queryExprWalker{visit: visit}
+	w.aggregateCall(call)
 }
 
 type AggregateExpr struct {
