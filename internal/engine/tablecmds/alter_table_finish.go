@@ -12,7 +12,6 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqltype"
 )
 
 func (r *alterTableRun) stageSerialsAndDefaults(actions []parser.AlterTableAction) error {
@@ -311,24 +310,24 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	); err != nil {
 		return AlterTablePhysical{}, err
 	}
-	var fills map[int32]sqltype.Value
 	var perRowAdd bool
 	if r.old.RelationKind != catalog.ForeignRelation {
-		fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(r.scope, r.scope.RoutineAuth.Catalog), r.additions)
+		r.fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(r.scope, r.scope.RoutineAuth.Catalog), r.additions)
 		if err != nil {
 			return AlterTablePhysical{}, err
 		}
 	}
-	rewrite, rowRewrite := table.AlterRewrites(r.transformations, r.storedReplacements, r.changedValues, perRowAdd, fills)
+	var rowRewrite bool
+	r.rewrite, rowRewrite = table.AlterRewrites(r.transformations, r.storedReplacements, r.changedValues, perRowAdd, r.fills)
 	if r.old.RelationKind == catalog.ForeignRelation {
-		rewrite, rowRewrite = false, false
+		r.rewrite, rowRewrite = false, false
 	}
 	if rowRewrite {
 		if err := typedef.RowRewriteError(r.auth.Catalog, r.old); err != nil {
 			return AlterTablePhysical{}, err
 		}
 	}
-	if rewrite {
+	if r.rewrite {
 		r.scope.Owner.Mu.Lock()
 		err = r.scope.AcquireSerializableSnapshot()
 		if err == nil {
@@ -357,29 +356,19 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	if len(dependencyTargets) != 0 {
 		r.changes.Dependencies = append(r.changes.Dependencies, session.DependencyObservation{r.grantCatalog, dependencyTargets})
 	}
-	storageOwner := r.old
+	r.storageOwner = r.old
 	if accumulated, exists := r.changes.Storage[r.ref.Address]; r.physicalRows && exists {
-		r.shape, r.store, storageOwner = accumulated, accumulated.Replacement, accumulated.Relation
+		r.shape, r.store, r.storageOwner = accumulated, accumulated.Replacement, accumulated.Relation
 	}
-	var rewriteReason int32
 	if r.old.RelationKind.Stored() {
-		rewriteReason = table.AlterEventRewriteReason(r.transformations, r.storedReplacements, perRowAdd)
+		r.rewriteReason = table.AlterEventRewriteReason(r.transformations, r.storedReplacements, perRowAdd)
 		if r.preparation.Persistence.Changed {
-			rewriteReason |= 1
+			r.rewriteReason |= 1
 		}
 		if r.preparation.AccessMethod.Changed {
-			rewriteReason |= 8
+			r.rewriteReason |= 8
 		}
 	}
-	physical := AlterTablePhysical{
-		mutation: r.scope.StatementMutation, ref: r.ref, old: r.old, storageOwner: storageOwner, store: r.store, shape: r.shape,
-		frontier: r.frontier, snapshot: r.snapshot, snapshotExists: r.snapshotExists,
-		transformations: r.transformations, additions: r.additions, storedReplacements: r.storedReplacements, replacements: r.replacements,
-		typeChecks: r.typeChecks, addedChecks: r.addedChecks, addedIndexes: r.addedIndexes,
-		validatedChecks: r.validatedChecks, validatedNotNull: r.validatedNotNull, foreignKeyHistory: r.foreignKeyHistory,
-		fills: fills, rewrite: rewrite, rewriteReason: rewriteReason,
-		physicalRows: r.physicalRows, hasAttachments: r.hasAttachments, changedValues: r.changedValues, destination: r.destination,
-		validityOnly: r.validityOnly,
-	}
-	return physical, nil
+	r.mutation = r.scope.StatementMutation
+	return r.AlterTablePhysical, nil
 }

@@ -277,7 +277,21 @@ func AlterTableAndUnlock(
 		}
 		return stageRowSecurityFlagsAndUnlock(scope, auth, old, next, s.Actions)
 	}
-	r := &alterTableRun{e: e, scope: scope, op: op, auth: auth, ref: ref, old: old, preparation: preparation, destination: destination, prepared: prepared}
+	r := &alterTableRun{
+		alterTableInputs: alterTableInputs{
+			e:           e,
+			scope:       scope,
+			op:          op,
+			auth:        auth,
+			preparation: preparation,
+			prepared:    prepared,
+		},
+		AlterTablePhysical: AlterTablePhysical{
+			ref:         ref,
+			old:         old,
+			destination: destination,
+		},
+	}
 	if err := r.captureLocked(s.Actions); err != nil {
 		return fail(err)
 	}
@@ -307,7 +321,7 @@ func AlterTableAndUnlock(
 	r.beginCandidate(s.Actions)
 	// Keep shape/generated/identity phases. Index metadata precedes other
 	// constraint bindings; historical row checks run only after index builds.
-	for pass := range 10 {
+	for pass := range alterPassCount {
 		if err := r.runPass(pass, s.Actions, admittedAdds); err != nil {
 			return core.Result{}, err
 		}

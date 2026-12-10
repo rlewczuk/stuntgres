@@ -11,9 +11,23 @@ import (
 	"stuntgres/internal/parser"
 )
 
+const (
+	alterPassDrop = iota
+	alterPassAlterType
+	alterPassAddColumn
+	alterPassSetExpression
+	alterPassSetNotNull
+	alterPassAddIndex
+	alterPassAddNotNull
+	alterPassAddIdentity
+	alterPassSetIdentity
+	alterPassRelation
+	alterPassCount
+)
+
 // alterCandidateActions maps an action kind to a representative kind for the
 // step that stages it on the candidate in its pass (table.AlterActionPhase).
-// A kind without an entry takes candidateNotNull, as the former else arm did.
+// A kind without an entry takes candidateNotNull.
 var alterCandidateActions = [parser.DropColumnDefault + 1]parser.AlterTableActionKind{
 	parser.SetWithoutOIDs:       parser.SetWithoutOIDs,
 	parser.SetRelationOptions:   parser.SetRelationOptions,
@@ -261,7 +275,8 @@ func (r *alterTableRun) runPass(pass int, actions []parser.AlterTableAction, adm
 
 func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) error {
 	var err error
-	if pass == 0 {
+	switch pass {
+	case alterPassDrop:
 		if r.definition != nil {
 			if r.definition.AfterDropOld != r.next {
 				return ids.ErrCatalogReplaced
@@ -288,29 +303,27 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 		if err == nil {
 			r.pendingIndexes, err = CaptureAlterTypeIndexes(r.scope, r.auth.Catalog, r.old, r.next, actions)
 		}
-	} else if pass == 1 {
+	case alterPassAlterType:
 		r.next, r.typeChecks, err = RebindAlterTypeChecks(r.scope, r.auth, r.ref, r.next, r.pendingChecks)
 		if err == nil && len(r.pendingIndexes) > 0 {
 			r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
 			err = RebindAlterTypeIndexes(r.scope, r.auth, r.next, r.stage, r.pendingIndexes)
 		}
-	}
-	if err == nil && pass == 1 && r.hasAttachments {
-		if r.stage == nil {
-			r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
-		}
-		err = r.stage.Replace(r.next)
-		if r.definition != nil && !r.definition.PhaseZeroOnly {
-			if r.definition.UsingCaptureOld != r.next {
-				return ids.ErrCatalogReplaced
+		if err == nil && r.hasAttachments {
+			if r.stage == nil {
+				r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
 			}
-			if r.definition.UsingCaptureError != nil {
-				err = r.definition.UsingCaptureError
-			} else {
-				r.attachments = r.definition.UsingIndexes
-			}
-		} else {
-			if err == nil {
+			err = r.stage.Replace(r.next)
+			if r.definition != nil && !r.definition.PhaseZeroOnly {
+				if r.definition.UsingCaptureOld != r.next {
+					return ids.ErrCatalogReplaced
+				}
+				if r.definition.UsingCaptureError != nil {
+					err = r.definition.UsingCaptureError
+				} else {
+					r.attachments = r.definition.UsingIndexes
+				}
+			} else if err == nil {
 				r.e.Mu.Lock()
 				err = core.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 				if err == nil {
@@ -319,8 +332,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 				r.e.Mu.Unlock()
 			}
 		}
-	}
-	if err == nil && pass == 4 {
+	case alterPassSetNotNull:
 		r.next, err = table.AlterNotNullPass(
 			r.op,
 			r.auth.Catalog,
@@ -341,8 +353,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 				r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Unique[len(r.next.Constraints.Unique)-1].Index)
 			}
 		}
-	}
-	if err == nil && pass == 6 {
+	case alterPassAddNotNull:
 		raw := table.AddedCheckSyntax(actions, r.additions)
 		if len(raw) != 0 && r.stage == nil {
 			r.stage = r.e.BeginCatalogStage(r.auth.Catalog)

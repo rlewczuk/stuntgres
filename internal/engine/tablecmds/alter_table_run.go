@@ -9,55 +9,34 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
-	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 )
 
-// alterTableRun is the state one ALTER TABLE action list accumulates after
-// admission: its inputs, the facts captured under Engine.Mu, the candidate
-// relation and stage, and what the passes collected for the physical phase.
-// It lives in one AlterTableAndUnlock call.
-type alterTableRun struct {
-	e                   *core.Engine
-	scope               *core.StatementScope
-	op                  *session.Operation
-	auth                core.AuthorizationView
-	ref                 ids.ObjectRef
-	old                 *catalog.Relation
-	preparation         table.AlterTablePreparation
-	destination         ids.ObjectRef
-	prepared            []table.AlterTypePreparation
-	validityOnly        bool
-	changes             *session.Journal
-	relationshipOnly    bool
-	physicalRows        bool
-	original            *storage.Relation
-	store               *storage.Relation
-	shape               session.StorageChange
-	frontier            ids.CommitSeq
-	snapshot            visibility.Root
-	snapshotExists      bool
-	grantCatalog        *catalog.State
-	columnDropPath      []ids.ObjectAddress
+type alterTableInputs struct {
+	e           *core.Engine
+	scope       *core.StatementScope
+	op          *session.Operation
+	auth        core.AuthorizationView
+	preparation table.AlterTablePreparation
+	prepared    []table.AlterTypePreparation
+}
+
+type alterTableCapture struct {
+	changes          *session.Journal
+	relationshipOnly bool
+	grantCatalog     *catalog.State
+	columnDropPath   []ids.ObjectAddress
+}
+
+type alterTableCandidate struct {
 	stage               *core.CatalogStage
 	next                *catalog.Relation
 	stagedModes         *catalog.Relation
 	definition          *table.InheritancePreparedNode
-	transformations     []index.ColumnTransformation
 	pendingChecks       []table.AlterTypeCheck
 	pendingIndexes      []table.AlterTypeIndex
-	typeChecks          []catalog.CheckConstraint
-	addedChecks         []catalog.CheckConstraint
-	addedIndexes        []ids.ObjectAddress
-	foreignKeyHistory   []table.AlterForeignKeyScan
-	validatedChecks     []catalog.CheckConstraint
-	validatedNotNull    []catalog.NotNullConstraint
-	additions           []table.AddedColumn
-	replacements        []int32
 	attachments         []index.UsingIndexAttachment
-	hasAttachments      bool
 	hasForeignKeys      bool
 	hasValidations      bool
 	hasRuleModes        bool
@@ -68,11 +47,20 @@ type alterTableRun struct {
 	hasReplicaIdentity  bool
 	materializedOptions bool
 	finish              table.AlterFinish
-	storedReplacements  []int32
-	changedValues       bool
 	previousCatalog     *session.Journal
 	typeIndex           int
 	attachmentIndex     int
+}
+
+// alterTableRun is the state one ALTER TABLE action list accumulates after
+// admission: its inputs, the facts captured under Engine.Mu, the candidate
+// relation and stage, and what the passes collected for the physical phase.
+// It lives in one AlterTableAndUnlock call.
+type alterTableRun struct {
+	alterTableInputs
+	alterTableCapture
+	alterTableCandidate
+	AlterTablePhysical
 }
 
 // captureLocked records, under Engine.Mu, the journal, fences and storage
@@ -109,7 +97,7 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 	r.physicalRows = r.old.RelationKind.Stored() && !table.MetadataOnlyActions(actions)
 	r.grantCatalog = r.e.Catalog.State
 	if !r.relationshipOnly && r.physicalRows {
-		r.original = r.e.Storage.Relations[r.ref.Address]
+		original := r.e.Storage.Relations[r.ref.Address]
 		r.store = r.e.PrivateStorageLocked(r.changes, r.ref.Address)
 		if r.store == nil {
 			return fmt.Errorf("stuntgres: relation storage is missing")
@@ -120,20 +108,20 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 		}
 		if !exists {
 			r.shape = session.StorageChange{
-				Original:           r.original,
-				Root:               r.original.Versions,
-				Ends:               r.original.Ends,
-				ObservedVisibility: r.original.Visibility,
-				ObservedAuxiliary:  r.original.Auxiliary,
-				Generation:         r.original.Generation,
+				Original:           original,
+				Root:               original.Versions,
+				Ends:               original.Ends,
+				ObservedVisibility: original.Visibility,
+				ObservedAuxiliary:  original.Auxiliary,
+				Generation:         original.Generation,
 				Replacement:        r.store,
 				Relation:           r.old,
 			}
 		}
 		if r.validityOnly {
-			r.changes.AddFence(session.NewStorageIdentityFence(r.ref.Address, r.original))
+			r.changes.AddFence(session.NewStorageIdentityFence(r.ref.Address, original))
 		} else {
-			r.changes.AddFence(session.NewStorageReadFence(r.ref.Address, r.original))
+			r.changes.AddFence(session.NewStorageReadFence(r.ref.Address, original))
 		}
 		r.frontier = r.e.Visibility.CommitSeq()
 		r.snapshot, r.snapshotExists = r.scope.Owner.Roots[r.ref.Address]
