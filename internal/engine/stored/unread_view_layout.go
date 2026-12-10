@@ -17,6 +17,24 @@ import (
 // Standalone query remappers do not acquire this authority.
 type unreadViewLayout map[plan.Node]map[int]sqltype.Usage
 
+// Join aliases are copied presentation columns, even when no expression
+// reads them. Match their exact predecessor descriptor before changing them.
+func (m *ViewQueryRemapper) unreadJoinOutputUsage(relation uint32, attribute int32, old *sqltype.Descriptor, typmod int32) (sqltype.Usage, bool) {
+	for node, slots := range m.unreadLayout {
+		source, ok := node.(*plan.SourceNode)
+		if !ok || uint32(source.Ref.Address.ObjectID) != relation {
+			continue
+		}
+		for slot, target := range slots {
+			column := source.Schema()[slot]
+			if int32(column.OriginAttribute) == attribute && column.Usage.Type == old && column.Usage.Typmod == typmod {
+				return target, true
+			}
+		}
+	}
+	return sqltype.Usage{}, false
+}
+
 // An unread dropped attribute keeps its frozen position, but no longer
 // supplies a value or a type. Use the canonical type of an untyped NULL for
 // that inert slot, before a later DROP TYPE can retire its former descriptor.

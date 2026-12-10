@@ -61,6 +61,13 @@ func (m *ViewQueryRemapper) remapRelease(root *sqltype.NodeTreePayload) (*sqltyp
 	if root == nil {
 		return root, nil
 	}
+	if len(m.unreadLayout) != 0 {
+		var err error
+		root, err = sqltype.RetagNodeTreeJoinOutputs(ctx, root, m.unreadJoinOutputUsage)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if m.referencesOnly && m.addressMapper == nil && len(m.varAttributes) == 0 && len(m.pendingConsts) == 0 {
 		return root, nil
 	}
