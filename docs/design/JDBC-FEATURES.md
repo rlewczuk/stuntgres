@@ -144,16 +144,11 @@ PsMetaData                                     (CORE)
       └ CallObjectGetters                                           CALL-04
         └ PgCallableStatement (public; implements CallableStatement) CALL-00
 
-RsReadOnlyUpdates                              (CORE)
-└ RsLobs        getBlob, getClob, getObject(int, Class) for LOB classes     LOB-03C
-  └ RsXml       getSQLXML, featureObject for SQLXML                         XML-03
-    └ RsRefCursor   featureObject for REF_CURSOR, PGRefCursorResultSet      CALL-05
-      └ RsUpdatable   checkUpdateable                                       UPD-01
-        └ RsUpdValues   updateValue, insert row, cancelRowUpdates           UPD-02
-          └ RsUpdRows     updateRow, deleteRow, refreshRow                  UPD-03A
-            └ RsUpdInsert   insertRow                                       UPD-03B
-              └ RsFeatures  (final form)                                    FEAT-00B
-                └ PgResultSet
+RsObjectGetters (CORE) also holds getBlob, getClob, getSQLXML, refcursor
+(LOB-03C, XML-03, CALL-05) and declares PGRefCursorResultSet; RsUpdatable holds
+update, insert-row and row operations via UpdatableCursor (UPD-01 to UPD-03B)
+RsUpdatable                                    (CORE)
+└ PgResultSet
 
 ds:  BaseDataSource └ PGConnectionPoolDataSource (POOL-03);  PGPooledConnection (POOL-01)
 xa:  BaseDataSource └ PGXADataSource (XA-03);  PGPooledConnection └ XaBranch (XA-02A)

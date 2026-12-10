@@ -182,11 +182,11 @@ ResultSet (java.sql)               declared by RsCore
       └ RsTextGetters                                                                 RS-03
         └ RsNumberGetters                                                             RS-04
           └ RsDateTimeGetters                                                         RS-05
-            └ RsObjectGetters     getObject, getArray                                 RS-06
-              └ RsReadOnlyUpdates     the update methods, funnelled into two hooks    RS-90
-                └ RsFeatures      stub: getBlob, getClob, getSQLXML, refcursor,
-                  │               updatable result sets               → JDBC-DESIGN-FEATURES
-                  └ PgResultSet (public final; implements ResultSet)
+            └ RsObjectGetters     getObject, getArray, getBlob, getClob, getSQLXML,
+              │                   refcursor; declares PGRefCursorResultSet            RS-06
+              └ RsUpdatable       all update methods, insert-row cursor state,
+                │                 row operations via UpdatableCursor                  RS-90
+                └ PgResultSet (public final; implements ResultSet)
 
 PgResultSetMetaData (public final, no chain; implements ResultSetMetaData, PGResultSetMetaData)
                   answers from the column descriptors and the type table (11.1) and

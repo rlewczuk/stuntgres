@@ -8,6 +8,7 @@ import java.sql.Blob;
 import java.sql.Clob;
 import java.sql.Date;
 import java.sql.NClob;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLXML;
@@ -22,16 +23,21 @@ import java.time.OffsetTime;
 import java.util.Calendar;
 import java.util.Map;
 import java.util.UUID;
+import org.stuntgres.PGRefCursorResultSet;
 import org.stuntgres.core.ClassGetters;
 import org.stuntgres.core.NumberText;
 import org.stuntgres.core.ObjectGetters;
 import org.stuntgres.core.PgType;
+import org.stuntgres.pq.PqResult;
 import org.stuntgres.util.PGobject;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
-/** Object and array views of a result cell. */
-abstract class RsObjectGetters extends RsDateTimeGetters {
+/** Object, array, LOB, SQLXML and ref-cursor views of a result cell. */
+abstract class RsObjectGetters extends RsDateTimeGetters implements PGRefCursorResultSet {
+    // Set only on the result set a FETCH created; guarded by connection.lock.
+    String refCursorName;
+
     RsObjectGetters(StmtCore statement, PgConnection connection, ResultData data, int type,
             int concurrency, int holdability, int maxRows, int maxFieldSize) {
         super(statement, connection, data, type, concurrency, holdability, maxRows, maxFieldSize);
@@ -80,6 +86,10 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
                 throw Errors.invalidValue("type", null);
             }
             String value = text(columnIndex);
+            if (type == Blob.class || type == Clob.class
+                    || type == NClob.class || type == SQLXML.class) {
+                return readLobOrXml(columnIndex, type);
+            }
             if (value == null && acceptsAnyNull(type)) {
                 return null;
             }
@@ -97,21 +107,8 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
                 checkAdmission(sqlType == Types.ARRAY, column, type);
                 return value == null ? null : type.cast(array(columnIndex, value));
             }
-            if (type == Blob.class) {
-                checkAdmission(sqlType == Types.BLOB || sqlType == Types.BINARY
-                        || sqlType == Types.BIGINT, column, type);
-            } else if (type == Clob.class) {
-                checkAdmission(sqlType == Types.CLOB || sqlType == Types.BIGINT, column, type);
-            } else if (type == SQLXML.class) {
-                checkAdmission(sqlType == Types.SQLXML, column, type);
-            } else if (type == NClob.class) {
-                // CORE preserves the non-null feature hook; TYPES admits no NULL source.
-                checkAdmission(value != null, column, type);
-            } else {
-                return value == null ? typedNull(column, type)
-                        : ClassGetters.getObject(value, column, type, context());
-            }
-            return value == null ? null : type.cast(featureObject(columnIndex, column));
+            return value == null ? typedNull(column, type)
+                    : ClassGetters.getObject(value, column, type, context());
         } finally {
             connection.lock.unlock();
         }
@@ -138,9 +135,127 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
         return getArray(findColumn(columnLabel));
     }
 
-    // The caller holds connection.lock.
-    Object featureObject(int columnIndex, PgType type) throws SQLException {
-        throw Errors.notImplemented(PgResultSet.class, "featureObject(int, PgType)");
+    @Override
+    public Blob getBlob(int columnIndex) throws SQLException {
+        connection.lock.lock();
+        try {
+            if (text(columnIndex) == null) {
+                return null;
+            }
+            return new PgBlob(connection, getLong(columnIndex));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Blob getBlob(String columnLabel) throws SQLException {
+        connection.lock.lock();
+        try {
+            return getBlob(findColumn(columnLabel));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Clob getClob(int columnIndex) throws SQLException {
+        connection.lock.lock();
+        try {
+            if (text(columnIndex) == null) {
+                return null;
+            }
+            return new PgClob(connection, getLong(columnIndex));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Clob getClob(String columnLabel) throws SQLException {
+        connection.lock.lock();
+        try {
+            return getClob(findColumn(columnLabel));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public SQLXML getSQLXML(int columnIndex) throws SQLException {
+        connection.lock.lock();
+        try {
+            String value = text(columnIndex);
+            return value == null ? null : new PgSQLXML(connection, value);
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public SQLXML getSQLXML(String columnLabel) throws SQLException {
+        connection.lock.lock();
+        try {
+            return getSQLXML(findColumn(columnLabel));
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    /**
+     * Returns the name of the cursor this result set was fetched from.
+     *
+     * @return the cursor name, or null when this result set was not fetched from a cursor
+     * @deprecated read the {@code refcursor} column with getString instead
+     */
+    @Override
+    @Deprecated
+    public String getRefCursor() {
+        connection.lock.lock();
+        try {
+            return refCursorName;
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    private <T> T readLobOrXml(int columnIndex, Class<T> type) throws SQLException {
+        PgType column = pgType(columnIndex);
+        String name = column == null ? "unknown" : column.name();
+        int sqlType = column == null ? Types.OTHER : column.sqlType();
+        boolean admitted;
+        if (type == Blob.class) {
+            admitted = sqlType == Types.BLOB || sqlType == Types.BINARY
+                    || sqlType == Types.BIGINT;
+        } else if (type == Clob.class) {
+            admitted = sqlType == Types.CLOB || sqlType == Types.BIGINT;
+        } else if (type == SQLXML.class) {
+            admitted = sqlType == Types.SQLXML;
+        } else {
+            admitted = false;
+        }
+        if (!admitted) {
+            throw new PSQLException("A column of type " + name + " cannot be read as "
+                    + type.getName() + ".", PSQLState.INVALID_PARAMETER_VALUE);
+        }
+        if (type == Blob.class) {
+            return type.cast(getBlob(columnIndex));
+        }
+        if (type == Clob.class) {
+            return type.cast(getClob(columnIndex));
+        }
+        return type.cast(getSQLXML(columnIndex));
+    }
+
+    private PgResultSet readRefCursor(String name) throws SQLException {
+        String quoted = connection.escapeIdentifier(name);
+        PqResult fetched = connection.execOwn("FETCH ALL IN " + quoted);
+        PgResultSet rows = new PgResultSet(null, connection, new PqResultData(fetched),
+                ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY,
+                connection.getHoldability(), 0, 0);
+        rows.refCursorName = name;
+        connection.execOwn("CLOSE " + quoted);
+        return rows;
     }
 
     private Object readObject(int columnIndex) throws SQLException {
@@ -157,8 +272,11 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
         if (custom != null) {
             return customObject(custom, column.pgObjectName(), value);
         }
-        if (sqlType == Types.SQLXML || sqlType == Types.REF_CURSOR) {
-            return featureObject(columnIndex, column);
+        if (sqlType == Types.SQLXML) {
+            return getSQLXML(columnIndex);
+        }
+        if (sqlType == Types.REF_CURSOR) {
+            return readRefCursor(value);
         }
         Object converted = ObjectGetters.getObject(value, column, typmod(columnIndex), context());
         if (converted instanceof String string) {

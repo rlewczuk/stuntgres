@@ -11,14 +11,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.stuntgres.PGRefCursorResultSet;
 import org.stuntgres.PGResultSetMetaData;
 import org.stuntgres.testing.UnitTest;
 
@@ -45,27 +44,20 @@ class ResultSetChainTest {
     void chainOrder() throws NoSuchMethodException {
         Class<?>[] result = {StmtCore.class, PgConnection.class, ResultData.class,
                 int.class, int.class, int.class, int.class, int.class};
-        assertLeaf(PgResultSet.class, RsFeatures.class, result, ResultSet.class);
-        assertAbstract(RsFeatures.class);
-        assertPackageConstructor(RsFeatures.class, result);
-
-        List<String> features = new ArrayList<>();
-        Class<?> parent = RsFeatures.class.getSuperclass();
-        while (parent != null && parent != RsReadOnlyUpdates.class) {
-            features.add(parent.getName());
-            parent = parent.getSuperclass();
-        }
-        assertEquals(RsReadOnlyUpdates.class, parent, "RsFeatures must extend the CORE chain");
-        if (!features.isEmpty()) {
-            assertEquals(List.of("RsUpdInsert", "RsUpdRows", "RsUpdValues", "RsUpdatable",
-                    "RsRefCursor", "RsXml", "RsLobs").stream()
-                    .map(name -> "org.stuntgres.jdbc." + name).toList(), features);
-        }
-
+        assertLeaf(PgResultSet.class, RsUpdatable.class, result, ResultSet.class);
         assertRoot(RsCore.class, result, ResultSet.class);
         assertStubs(RsCore.class, result, RsScroll.class, RsColumns.class,
                 RsTextGetters.class, RsNumberGetters.class, RsDateTimeGetters.class,
-                RsObjectGetters.class, RsReadOnlyUpdates.class);
+                RsObjectGetters.class, RsUpdatable.class);
+        assertTrue(PGRefCursorResultSet.class.isAssignableFrom(PgResultSet.class));
+        assertArrayEquals(new Class<?>[] {PGRefCursorResultSet.class},
+                RsObjectGetters.class.getInterfaces());
+
+        int depth = 0;
+        for (Class<?> type = PgResultSet.class; type != Object.class; type = type.getSuperclass()) {
+            depth++;
+        }
+        assertEquals(9, depth, "PgResultSet chain depth");
 
         Class<?>[] metadata = {PgConnection.class, ResultData.class};
         assertLeaf(PgResultSetMetaData.class, Object.class, metadata,

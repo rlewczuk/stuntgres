@@ -17,15 +17,8 @@ class StmtRsFeatureSkeletonTest {
 
     @Test
     void resultSetChain() {
-        assertChain(PgResultSet.class, List.of(
-                "org.stuntgres.jdbc.RsFeatures",
-                "org.stuntgres.jdbc.RsUpdInsert",
-                "org.stuntgres.jdbc.RsUpdRows",
-                "org.stuntgres.jdbc.RsUpdValues",
-                "org.stuntgres.jdbc.RsUpdatable",
-                "org.stuntgres.jdbc.RsRefCursor",
-                "org.stuntgres.jdbc.RsXml",
-                "org.stuntgres.jdbc.RsLobs"), RsReadOnlyUpdates.class);
+        assertChain(PgResultSet.class, List.of("org.stuntgres.jdbc.RsUpdatable"),
+                RsObjectGetters.class);
     }
 
     private static void assertChain(Class<?> leaf, List<String> expectedNames, Class<?> anchor) {
