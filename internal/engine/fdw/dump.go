@@ -74,7 +74,7 @@ func dumpDeclarationProcedure(view catalog.Read, address ids.ObjectAddress, sign
 
 // DumpObject renders CREATE followed by ordinary owner transfer under bootstrap
 // authority. Mappings name their captured principal and have no OWNER command.
-func DumpObject(view catalog.Read, roles authorization.Read, d *catalog.ForeignObject) (dump.Statement, error) {
+func DumpObject(view catalog.Read, roles authorization.Read, d *catalog.ForeignObject, bootstrap string) (dump.Statement, error) {
 	if err := (catalog.ForeignCatalogProvider{Class: d.Address().ClassID}).Validate(view, d); err != nil {
 		return dump.Statement{}, err
 	}
@@ -141,17 +141,17 @@ func DumpObject(view catalog.Read, roles authorization.Read, d *catalog.ForeignO
 		if err != nil {
 			return dump.Statement{}, err
 		}
-		if role.Name != "postgres" {
+		if role.Name != bootstrap {
 			sql += "ALTER " + ownerKind + " " + name + " OWNER TO " + catalog.QuoteIdentifier(role.Name) + ";\n"
 		}
 	}
-	return dump.Statement{Owner: "postgres", SQL: sql}, nil
+	return dump.Statement{Owner: bootstrap, SQL: sql}, nil
 }
 
 // DumpTable attaches provider-specific completion metadata to the declaration
 // rendered by control's shared physical-attribute constructor. No remote rows
 // or storage are captured here.
-func DumpTable(ctx context.Context, view catalog.Read, roles authorization.Read, r *catalog.Relation, definition string) (dump.Statement, error) {
+func DumpTable(ctx context.Context, view catalog.Read, roles authorization.Read, r *catalog.Relation, definition, bootstrap string) (dump.Statement, error) {
 	if r.Foreign == nil {
 		return dump.Statement{}, fmt.Errorf("stuntgres: missing foreign table definition")
 	}
@@ -199,8 +199,8 @@ func DumpTable(ctx context.Context, view catalog.Read, roles authorization.Read,
 			b.WriteString("COMMENT ON COLUMN " + qualified + "." + catalog.QuoteIdentifier(column.Name) + " IS " + dump.CommentLiteral(text) + ";\n")
 		}
 	}
-	if owner.Name != "postgres" {
+	if owner.Name != bootstrap {
 		b.WriteString("ALTER FOREIGN TABLE " + qualified + " OWNER TO " + catalog.QuoteIdentifier(owner.Name) + ";\n")
 	}
-	return dump.Statement{Owner: "postgres", SQL: definition, FollowingSQL: b.String()}, nil
+	return dump.Statement{Owner: bootstrap, SQL: definition, FollowingSQL: b.String()}, nil
 }

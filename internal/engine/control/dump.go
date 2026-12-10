@@ -39,6 +39,8 @@ type schemaComment struct{ Name, Text string }
 // Engine.mu and hands it over: after the unlock Dump reads only the capture,
 // sorting and completing it in place, and the root never reads it again.
 type Capture struct {
+	scope         DumpScope
+	bootstrapName string // Captured name for cluster-owned bootstrap directives.
 	// Catalog binds private key names until the terminal renames;
 	// OriginalCatalog keeps the captured names for later definitions and
 	// values.
@@ -116,7 +118,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if err != nil {
 		return err
 	}
-	w := &dumpWriter{ctx: ctx, dst: dst}
+	w := &dumpWriter{ctx: ctx, dst: dst, bootstrapName: capture.bootstrapName}
 	if len(script.storedGroups.foreignKeyModes) != 0 {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
@@ -146,7 +148,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if script.casts.rawFloat4 {
 		final, exists := capture.Catalog.Cast(sqltype.Xid, sqltype.Float4)
 		if !exists || final.Method != "b" || script.casts.rawFinalDeferred {
-			if err := w.forceOwner("postgres"); err != nil {
+			if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 				return err
 			}
 			if err := w.emit("CREATE CAST (pg_catalog.xid AS pg_catalog.float4) WITHOUT FUNCTION;\n"); err != nil {

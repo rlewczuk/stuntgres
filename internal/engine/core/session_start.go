@@ -28,7 +28,13 @@ func (e *Engine) StartSession(ctx context.Context, admission *DatabaseAdmission,
 // StartRestoreSession initializes the private replay owner. It has real lifecycle
 // registration and cleanup, but no public database reservation or session ID.
 func (e *Engine) StartRestoreSession(ctx context.Context, principal authorization.PrincipalRef) (*session.Session, error) {
-	s, err := e.startSession(ctx, session.SessionStart{}, principal, nil, true)
+	start := session.SessionStart{}
+	if e.Import.clusterImage {
+		// Replay owns a private writer. Startup defaults still apply to every
+		// public session on the destination cluster.
+		start.Defaults = settings.WritableMaintenanceDefaults{}
+	}
+	s, err := e.startSession(ctx, start, principal, nil, true)
 	if err != nil {
 		return nil, err
 	}
@@ -321,19 +327,21 @@ func (e *Engine) attachSessionSettings(
 		return owner, err
 	}
 	s.Settings = owner
+	registry := e.Settings.Current()
+	owner.BindStartupSettings(e.Settings, registry)
 	if defaults == nil {
 		// Provider-less sessions share their registry's defaults.
 		if err = op.Context().Err(); err == nil {
-			owner.InitializeShared(e.Settings.SessionDefaults())
+			owner.InitializeShared(registry.SessionDefaults())
 		}
 	} else {
-		err = owner.Initialize(op.Context(), e.Settings.Definitions(), e.Settings.Order(), defaults)
+		err = owner.Initialize(op.Context(), registry.Definitions(), registry.Order(), defaults)
 	}
 	if err == nil {
-		err = owner.CapturePersistedDefaults(op.Context(), e.Settings, captured)
+		err = owner.CapturePersistedDefaults(op.Context(), registry, captured)
 	}
 	if err == nil && defaults != nil {
-		err = owner.CaptureClientPlaceholders(op.Context(), e.Settings, defaults, authenticated)
+		err = owner.CaptureClientPlaceholders(op.Context(), registry, defaults, authenticated)
 	}
 	if err == nil {
 		owner.Mu.Lock()

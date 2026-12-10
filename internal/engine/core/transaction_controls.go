@@ -302,6 +302,9 @@ func (e *Engine) endAdmitted(
 			err = cleanupErr
 		}
 	}
+	if !committed {
+		op.AwaitShutdownCancellation()
+	}
 	if err != nil && scope != nil {
 		scope.AbortStatsPopulation()
 		t.Stats.Take(&scope.Stage.Stats)

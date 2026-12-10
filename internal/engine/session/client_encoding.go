@@ -34,6 +34,19 @@ func (s *SettingsStore) AcceptClientEncodingLocked(policy sqltype.ClientEncoding
 	}
 	owner.clientEncoding.cache.pairs[id] = policy
 }
+
+// A reload outside a transaction may reuse an admitted policy, but cannot
+// resolve new conversion procedures. SQL_ASCII and UTF8 need no procedures.
+func (s *SettingsStore) canReloadClientEncoding(id int) bool {
+	if id == 0 || id == 6 {
+		return true
+	}
+	owner := s.physicalStore()
+	owner.clientEncoding.mu.Lock()
+	defer owner.clientEncoding.mu.Unlock()
+	cache := owner.clientEncoding.cache
+	return cache != nil && cache.pairs[id].ID() == id
+}
 func (s *SettingsStore) clientEncodingLocked() sqltype.ClientEncodingPolicy {
 	id := s.TypedValue("client_encoding").ClientEncoding
 	if id == 0 || id == 6 {

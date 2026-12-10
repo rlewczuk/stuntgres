@@ -27,11 +27,12 @@ type serveOptions struct {
 	cluster                                    *pgserver.ClusterConfig
 }
 type cliCommand struct {
-	command   string
-	options   serveOptions
-	username  string
-	databases []string
-	grantsSet bool
+	command      string
+	options      serveOptions
+	username     string
+	databases    []string
+	grantsSet    bool
+	postgresArgs []string
 }
 
 // errHelp reports that help was printed and no command should run.
@@ -41,10 +42,11 @@ const rootDescription = `stuntgres serves the embedded SQL engine over the Postg
 protocol 3.0/3.2 simple and extended queries, prepared statements, portals and
 streaming COPY over the bounded in-memory engine, with native SQL dumps.
 
-Options resolve in this order: command-line flag, STUNTGRES_<OPTION>
+Most commands resolve options in this order: command-line flag, STUNTGRES_<OPTION>
 environment variable (for example STUNTGRES_LISTEN or STUNTGRES_USERFILE),
 --config FILE (YAML, TOML or JSON keyed by long option names), default.
 Filesystem paths resolve before daemonizing.
+The postgres command uses PostgreSQL arguments and configuration instead.
 
 WARNING: cleartext password authentication is used in userfile mode.
 Neither mode offers TLS. Use loopback or a trusted protected network.`
@@ -100,6 +102,14 @@ func newRootCommand(command *cliCommand, pidfile string) *cobra.Command {
 	for _, name := range []string{"serve", "start"} {
 		root.AddCommand(newServeCommand(name, command, pidfile))
 	}
+	root.AddCommand(&cobra.Command{
+		Use:                "postgres",
+		Short:              "Run a PostgreSQL-style foreground server with persistent PGDATA",
+		DisableFlagParsing: true,
+		Run: func(_ *cobra.Command, args []string) {
+			command.command, command.postgresArgs = "postgres", args
+		},
+	})
 	root.AddCommand(newControlCommand("dump", "Request an asynchronous userfile database dump (SIGUSR1)", command, pidfile))
 	root.AddCommand(newControlCommand("stop", "Stop the running server and wait for shutdown", command, pidfile))
 	root.AddCommand(newPasswdCommand(command))
@@ -465,6 +475,8 @@ func runCLI(args []string) error {
 		return err
 	}
 	switch command.command {
+	case "postgres":
+		return runPostgres(command.postgresArgs, os.Stdout, os.Stderr)
 	case "passwd":
 		password, err := readPasswordPair(os.Stdin, os.Stderr)
 		if err != nil {

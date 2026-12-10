@@ -16,6 +16,7 @@ stuntgres serve|start --cluster [-l ADDR] [-L LOGDIR] [-p PIDFILE] [-v] [-b] [-q
                       [--bootstrap-database DB] [--socket-dir DIR]
                       [--hba RULE]... [-c NAME=VALUE]... [--reference-cluster URL]
                       [--reference-timeout DURATION]
+stuntgres postgres [-D DATADIR] [-c NAME=VALUE]... [--NAME=VALUE]... [-p PORT] [-h ADDRESSES] [-k SOCKDIR]
 stuntgres dump|stop [-p PIDFILE]
 stuntgres passwd -u USERFILE [--databases DB1,DB2] USER
 ```
@@ -139,9 +140,60 @@ stuntgres passwd -u USERFILE [--databases DB1,DB2] USER
   received while idle is written with the next idle record, or as its own
   record before the next cycle.
 
-- Command parsing (cobra) and option resolution (viper) build fresh instances per
-  invocation; `parseCLI` only resolves and validates, `runCLI` acts.
+- Legacy command parsing (cobra) and option resolution (viper) build fresh
+  instances per invocation; `parseCLI` resolves them and `runCLI` acts.
 
+## PostgreSQL-style foreground server
+
+On Linux, `stuntgres postgres` runs a cluster with PostgreSQL-style arguments,
+text lifecycle logs on stderr, a `postmaster.pid` readiness record and
+durable PGDATA. It does not use the `serve`/`start` config or `dump`/`stop`
+controls. `--help` and `-V` do not require a data directory.
+
+- **Configuration.** `-D` takes precedence over `PGDATA`. The command reads
+  `postgresql.conf` there when present, or an explicitly selected
+  `-c config_file=FILE` (required to exist). `data_directory` can select
+  separate storage. File and data paths resolve relative to the invocation
+  directory. The config supports one assignment per line, optional `=`,
+  single-quoted values and `#` comments; it does not follow include directives.
+  Last assignment wins within each source; command-line settings override the
+  file. Both `-c NAME=VALUE` and `--NAME=VALUE` accept hyphens in place of
+  underscores in parameter names. `-h` selects the TCP addresses (default
+  `localhost`), `-p` the port (default `PGPORT` or `5432`), and `-k` an
+  existing Unix socket directory (default `/tmp`). Use `-h ''` for Unix-only
+  startup. If some requested TCP addresses cannot bind but others succeed,
+  startup reports the failures as warnings before readiness.
+- **Bootstrap and authentication.** An uninitialized data directory gets a
+  superuser (`postgres` by default) and a database (same name by default).
+  `--username`/`--bootstrap-user`, `--pwfile`/`--bootstrap-password`, and
+  `--bootstrap-database` take precedence over nonempty `STUNTGRES_BOOTSTRAP_*`,
+  which take precedence over `POSTGRES_USER`, `POSTGRES_PASSWORD` or
+  `POSTGRES_PASSWORD_FILE`, and `POSTGRES_DB`. The last alias for a bootstrap
+  value wins. The two password environment forms are mutually exclusive when
+  used. Prefer a private password file; only its first line is used. Restart
+  restores roles, passwords and databases
+  from PGDATA instead of applying bootstrap inputs again. The default auth rules
+  trust local and loopback connections and require SCRAM on other TCP addresses.
+  Ordered `--hba` rules or one `STUNTGRES_HBA` rule replace the defaults; flags
+  win over the environment. Use `--hba=` alone to deny all. This command does
+  not read HBA or ident files.
+- **Lifecycle and durability.** The server takes exclusive ownership of the
+  serving user's mode-0700 data directory. Saving stays in that directory
+  even if the configured path is redirected during the run. `postmaster.pid`
+  gives the real PID, endpoints and readiness status. SIGTERM stops admitting
+  sessions and waits for existing sessions to close. SIGINT aborts transactions and ends
+  sessions. Both save the cluster before removing the PID record. SIGQUIT
+  stops without a final save. SIGHUP rereads the original config; reloadable
+  settings can change without rebinding listeners. Lifecycle text is on
+  stderr; `-L LOGDIR` also writes the regular JSONL logs to files.
+- **Two-phase startup.** Start Unix-only to run initialization scripts, send
+  SIGINT and wait for exit, then start with TCP enabled on the same PGDATA.
+  Both launches emit one ready line. `PG_VERSION` identifies an initialized
+  directory, but the data is a native logical cluster image, not PostgreSQL
+  physical storage or WAL. An invalid or missing image in an initialized
+  directory fails startup. The PID record format is compatible with PostgreSQL
+  process observers; this is not support for stock `initdb`, `pg_ctl`,
+  replication startup, or single-user mode.
 
 ## Testing
 
@@ -158,6 +210,6 @@ platform-specific process tests separate. Fixture subprocess builds use the
 cost.
 
 Reusable CLI/process selector:
-`make check RUN='^TestServer(CLI.*|PID|StartupFailure|StartupOrdering|PIDSocketLifecycle)$'`.
+`make check RUN='^TestServer(CLI.*|PID|StartupFailure|StartupOrdering|PIDSocketLifecycle|PostgresCommand(Smoke)?)$'`.
 Reference option units use `RUN='^TestServerReferenceOptions$'`; password/terminal
 ownership uses `RUN='^TestServerUsers(PasswordPrompts|TTYSignals)$'`.

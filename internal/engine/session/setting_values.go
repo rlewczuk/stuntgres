@@ -207,17 +207,7 @@ func (s *SettingsStore) ParseValue(d settings.Definition, input string) (setting
 		}
 		defaults := s.DefaultTyped[d.Name]
 		s.Mu.Unlock()
-		style, detail := sqltype.ParseDateStyle(input, current.DateStyle, defaults.DateStyle)
-		if detail != "" {
-			err = &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "22023",
-				Message:             fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input),
-				Detail:              detail,
-			}
-		}
-		v.DateStyle, v.Text = style, style.String()
+		v, err = settings.ParseDateStyle(input, current.DateStyle, defaults.DateStyle)
 	} else {
 		v, err = d.Parse(input)
 	}

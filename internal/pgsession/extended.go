@@ -16,13 +16,14 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 		}
 	}
 	defer release()
-	input := Input{Body: message.Body, Encoding: s.codec.policy(), Ctx: ctx}
 	op, _, err := s.session.AcquireCommand(ctx)
 	if err != nil {
 		s.state = protocolRecovery
 		return s.WriteSQLError(ctx, "", err)
 	}
 	defer op.Done()
+	s.refreshEncoding()
+	input := Input{Body: message.Body, Encoding: s.codec.policy(), Ctx: ctx}
 	scope, err := s.engine.StartProtocolCommand(op, s.cycle)
 	if err != nil {
 		s.state = protocolRecovery

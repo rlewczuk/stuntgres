@@ -19,14 +19,17 @@ func (s *SettingsStore) ValidateValueLocked(d settings.Definition, value *settin
 	if err := s.checkStatistics(d.Name, value); err != nil {
 		return err
 	}
-	if d.Name == "temp_buffers" && value != nil {
-		if initialized := atomic.LoadInt64(&s.physicalStore().temporaryBuffers); initialized != 0 && int64(value.Number) != initialized {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023",
-				Message: fmt.Sprintf(`invalid value for parameter "temp_buffers": %d`, int64(value.Number)),
-				Detail:  `"temp_buffers" cannot be changed after any temporary tables have been accessed in the session.`}
-		}
+	if d.Name == "temp_buffers" && value != nil && !s.canChangeTempBuffers(*value) {
+		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023",
+			Message: fmt.Sprintf(`invalid value for parameter "temp_buffers": %d`, int64(value.Number)),
+			Detail:  `"temp_buffers" cannot be changed after any temporary tables have been accessed in the session.`}
 	}
 	return nil
+}
+
+func (s *SettingsStore) canChangeTempBuffers(value settings.Value) bool {
+	initialized := atomic.LoadInt64(&s.physicalStore().temporaryBuffers)
+	return initialized == 0 || int64(value.Number) == initialized
 }
 
 // AdmitLocked checks that op is a live publication operation and that

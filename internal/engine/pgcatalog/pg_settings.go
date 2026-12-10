@@ -80,7 +80,14 @@ func capturePGSettings(in Input) ([][]sqltype.Value, error) {
 		if fact.ResetCaptured || d.NativeStartup == nil || !d.NativeStartup.ResetNull {
 			text(13, d.Raw(fact.Reset))
 		}
-		row[16] = sqltype.Boolean(source.Columns[16].Usage.Type, false)
+		if fact.SourceFile != "" {
+			text(14, fact.SourceFile)
+			row[15], err = sqltype.Integer(source.Columns[15].Usage.Type, int64(fact.SourceLine))
+			if err != nil {
+				return nil, err
+			}
+		}
+		row[16] = sqltype.Boolean(source.Columns[16].Usage.Type, d.PendingRestart)
 		rows = append(rows, row)
 	}
 	if err := ctx.Err(); err != nil {

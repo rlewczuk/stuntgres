@@ -361,7 +361,7 @@ rows:
 }
 func (s *dumpScript) openCastWindow(w *dumpWriter, site castConsumer) error {
 	for _, request := range s.casts.windows[site] {
-		if err := w.setOwner("postgres"); err != nil {
+		if err := w.setOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
 		if request.Raw {
@@ -382,7 +382,7 @@ func (s *dumpScript) closeCastWindow(w *dumpWriter, site castConsumer) error {
 	requests := s.casts.windows[site]
 	for i := len(requests) - 1; i >= 0; i-- {
 		request := requests[i]
-		if err := w.setOwner("postgres"); err != nil {
+		if err := w.setOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
 		if err := w.emit(request.Drop); err != nil {

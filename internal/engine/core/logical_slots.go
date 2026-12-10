@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/logical/testdecoding"
 	"stuntgres/internal/engine/pgcatalog"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -20,9 +21,10 @@ type Startup struct {
 	TrackCommitTimestamp bool
 	LogicalWAL           bool
 	OutputPlugins        map[string]logical.Factory
-	BootstrapUser        string   // Cluster only; empty selects postgres.
-	BootstrapPassword    string   // Cluster only; used once to prepare the verifier.
-	Settings             []string // Cluster only; ordered name=value assignments.
+	BootstrapUser        string                  // Cluster only; empty selects postgres.
+	BootstrapPassword    string                  // Cluster only; used once to prepare the verifier.
+	Settings             []string                // Cluster only; ordered name=value assignments.
+	SettingOptions       settings.ClusterOptions // Cluster file, lower defaults and resolved path overrides.
 }
 
 // logicalCluster is the cluster's logical stream: the startup capability, the

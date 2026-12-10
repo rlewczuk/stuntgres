@@ -68,7 +68,7 @@ func (s *dumpScript) emitRangeCreationPrelude(w *dumpWriter, oid ids.OID) error 
 		return nil
 	}
 	previous := w.currentOwner
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := w.emit("CREATE SCHEMA " + catalog.QuoteIdentifier(creation.schema) + ";\n"); err != nil {

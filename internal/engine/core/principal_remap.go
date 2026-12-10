@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/fdw"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 )
 
@@ -136,6 +137,16 @@ func (e *Engine) remapPreparedCatalog(
 }
 
 func (e *Engine) RestoreStage() (*Engine, error) {
+	return e.restoreStage(false, 0)
+}
+
+// ClusterRestoreStage stages trusted replay for an unpublished cluster.
+// The manifest already owns tablespace names and reserves its numeric IDs.
+func (e *Engine) ClusterRestoreStage(firstOID ids.OID) (*Engine, error) {
+	return e.restoreStage(true, firstOID)
+}
+
+func (e *Engine) restoreStage(clusterImage bool, firstOID ids.OID) (*Engine, error) {
 	// Capture before reading: dropping and recreating an owner while a reader
 	// is blocked cannot silently adopt the replacement role with the same name.
 	e.Mu.Lock()
@@ -167,6 +178,13 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 	stage.IdentFile = e.IdentFile
 	stage.HBARules = e.HBARules
 	stage.Import.Targets = stage.RoleStore.InstallCapture(sourceRoles)
+	stage.Import.clusterImage = clusterImage
+	if clusterImage {
+		published := *stage.RoleStore.Published
+		published.Root = published.Root.WithReplayBootstrap()
+		stage.RoleStore.PublishLocked(&published)
+		stage.Catalog.InstallOIDFrontierLocked(max(firstOID, stage.Catalog.NextOID()))
+	}
 	stage.Import.ParameterPredecessor = parameterPredecessor
 	stage.Import.originProgressPredecessor = &originPredecessor
 	stage.Import.tablespaceRepairs = tablespaceRepairs
@@ -195,10 +213,14 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 			policy: stage.Sepgsql,
 		}
 	}
-	// The candidate starts from canonical seed names. Dump replay establishes
-	// aliases explicitly before its exact canonical OWNER/ACL repair statements.
-	// Only captured authority fields, not destination alias snapshots, initialize
-	// this private stage.
+	// Ordinary fixture replay starts with canonical names, then applies its
+	// alias preamble. Cluster replay starts with the manifest's exact names.
+	if clusterImage {
+		for _, repair := range tablespaceRepairs {
+			seed := stage.Catalog.State.Get(repair.Original.Address())
+			stage.Catalog.State.UnbindName(catalog.DescriptorNameKey(seed))
+		}
+	}
 	for _, repair := range tablespaceRepairs {
 		original := repair.Original
 		mapped := *stage.Catalog.State.Get(original.Address()).(*catalog.Tablespace)
@@ -207,6 +229,10 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 		mapped.ACL, err = catalog.RemapACL(original.ACL, capturedPrincipal)
 		if err != nil {
 			return nil, err
+		}
+		if clusterImage {
+			mapped.ObjectName = original.Name()
+			stage.Catalog.State.BindName(catalog.DescriptorNameKey(&mapped), mapped.Address())
 		}
 		stage.Catalog.State.SetDescriptor(mapped.Address(), &mapped)
 	}

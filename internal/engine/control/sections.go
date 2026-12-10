@@ -105,7 +105,7 @@ func emitDumpSchemas(_ context.Context, s *dumpScript, w *dumpWriter) error {
 		if err := w.emit(prefix + catalog.QuoteIdentifier(schema.Name) + " AUTHORIZATION " + catalog.QuoteIdentifier(schema.Owner) + ";\n"); err != nil {
 			return err
 		}
-		if schema.Configured && schema.Owner != "postgres" {
+		if schema.Configured && schema.Owner != w.bootstrapOwner() {
 			if err := w.emit("ALTER SCHEMA " + catalog.QuoteIdentifier(schema.Name) + " OWNER TO " + catalog.QuoteIdentifier(schema.Owner) + ";\n"); err != nil {
 				return err
 			}
@@ -130,7 +130,7 @@ func emitDumpOperatorFamilySeeds(_ context.Context, s *dumpScript, w *dumpWriter
 	if len(s.seeds.familySeeds) == 0 {
 		return nil
 	}
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	return emitDumpLines(w, s.seeds.familySeeds)
@@ -256,11 +256,11 @@ func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) er
 	if len(s.foreignDefaultStatements) == 0 {
 		return nil
 	}
-	if err := w.forceOwner("postgres"); err != nil {
+	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	for _, statement := range s.foreignDefaultStatements {
-		if err := s.emitCastConsumer(w, statement.Site, "postgres", func(emit func(string) error) error { return emit(statement.SQL) }); err != nil {
+		if err := s.emitCastConsumer(w, statement.Site, w.bootstrapOwner(), func(emit func(string) error) error { return emit(statement.SQL) }); err != nil {
 			return err
 		}
 	}
@@ -351,7 +351,7 @@ func emitDumpRawCodecCompletion(_ context.Context, s *dumpScript, w *dumpWriter)
 		return nil
 	}
 	final, exists := s.Catalog.Cast(sqltype.Xid, sqltype.Float4)
-	if err := w.forceOwner("postgres"); err != nil {
+	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := w.emit("DROP CAST (pg_catalog.xid AS pg_catalog.float4);\n"); err != nil {

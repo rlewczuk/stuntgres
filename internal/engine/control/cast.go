@@ -43,6 +43,7 @@ func (s *dumpScript) castDeclarations() error {
 		if err != nil {
 			return err
 		}
+		statement.Owner = s.bootstrapOwner()
 		s.events.declarations[d.OID] = statement
 	}
 	return nil
@@ -100,5 +101,5 @@ func castDumpStatement(view catalog.Read, d *catalog.Cast) (dump.Statement, erro
 	} else if d.Context == "i" {
 		text += " AS IMPLICIT"
 	}
-	return dump.Statement{Owner: "postgres", SQL: text + ";\n"}, nil
+	return dump.Statement{SQL: text + ";\n"}, nil
 }

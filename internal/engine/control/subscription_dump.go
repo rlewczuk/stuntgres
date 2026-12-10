@@ -35,7 +35,7 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !bootstrap.Superuser {
+	if !bootstrap.Superuser && s.scope == FixtureDump {
 		return fmt.Errorf("stuntgres: dump subscription bootstrap authority is unavailable")
 	}
 	// Reserve final and implicit-slot creation names before allocating staging

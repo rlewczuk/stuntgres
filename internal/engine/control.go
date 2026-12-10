@@ -14,11 +14,12 @@ type controlOrigin uint8
 const (
 	trustedEngineControl controlOrigin = iota + 1
 	detachedPublicControl
+	trustedClusterControl
 )
 
 func (origin controlOrigin) validate(e *core.Engine, authority *core.ControlSepgsqlAuthority) error {
 	switch origin {
-	case trustedEngineControl:
+	case trustedEngineControl, trustedClusterControl:
 		if authority == nil {
 			return nil
 		}
@@ -128,6 +129,10 @@ func restoreCatalogContents(ctx context.Context, e *core.Engine, src io.Reader, 
 	if err != nil {
 		return err
 	}
+	return restoreCatalogStage(ctx, e, stage, src, origin, authority)
+}
+
+func restoreCatalogStage(ctx context.Context, e, stage *core.Engine, src io.Reader, origin controlOrigin, authority *core.ControlSepgsqlAuthority) error {
 	run := &restoreRun{
 		stage:             stage,
 		tablespaceRepairs: stage.RestoreTablespaceRepairs(),

@@ -164,7 +164,7 @@ available modes qualify.
 |---|---|---|
 | `driver` | Tests reach PostgreSQL through `database/sql` (`lib/pq`, `pgx/stdlib`, and sqlx, gorm, bun, ent, goose or golang-migrate over a `*sql.DB`). | Available, with dual diagnostics ([stuntgres/dual](../dual/README.md)). |
 | `embedded` | Native `pgx`, `pgxpool` or `pgconn`, or a mix with `database/sql`, sharing one Go process. | Available ([pgserver](../pgserver/README.md)). |
-| `server` | Non-Go clients, `LISTEN`/`NOTIFY` listeners, or state shared across test processes through one server. | Available (cluster or userfile mode). |
+| `server` | Non-Go clients, `LISTEN`/`NOTIFY` listeners, or state shared across test processes through one server. | Available (cluster or userfile mode, or PostgreSQL-style `postgres` with persistent PGDATA). |
 | `container` | Tests that need a real container: `docker exec`, compose files, image-level setup. | Unavailable until `GRIND-INFRA-DOCKER-IMAGE`; needs a user decision on Docker access. |
 
 ### Driver mode
@@ -308,13 +308,20 @@ DB1,DB2 USER` and launch with `-u USERFILE` instead of `--cluster` and its optio
 Each granted database is independent and SQL-created roles are not userfile
 accounts.
 
+Use [`stuntgres postgres`](../cmd/stuntgres/README.md#postgresql-style-foreground-server)
+when the application launches PostgreSQL directly or needs to exercise shutdown
+and restart over the same PGDATA. Keep its PGDATA, socket directory and logs
+inside the sandbox mount too. Supervise the foreground process using its
+stderr readiness line and signals, not `stuntgres start` and `stop`.
+
 [cmd/stuntgres/README.md](../cmd/stuntgres/README.md) documents every flag.
 
 ### Container mode
 
-Unavailable. `GRIND-INFRA-DOCKER-IMAGE` provides `stuntgres/postgres:18.6`, a
-drop-in replacement for the official image under testcontainers; this section gets
-its recipe with that part.
+The `postgres` command can run the socket-only init and TCP restart phases over
+one PGDATA but does not provide a container image or run the stock entrypoint.
+Container mode remains unavailable until `GRIND-INFRA-DOCKER-IMAGE`; it also
+requires the Docker access decision in [Safety](#safety).
 
 ## Differences
 

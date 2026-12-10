@@ -82,7 +82,7 @@ func TestPGSessionNoticeOwnership(t *testing.T) {
 				} else if route == "extended" {
 					done <- ps.extendedCommand(ctx, Message{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
-					done <- ps.executeSimple(ctx, source)
+					done <- ps.Dispatch(ctx, Message{Tag: 'Q', Body: appendString(nil, strings.ReplaceAll(source, "é", "\xe9"))})
 				}
 			}()
 			select {

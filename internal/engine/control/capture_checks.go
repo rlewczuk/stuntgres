@@ -6,16 +6,52 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/parser"
+)
+
+// DumpScope chooses which metadata the stream owns. Cluster images carry
+// parameter ACLs and tablespaces separately, and write standalone origins
+// once, in the final database stream; subscription origins stay local.
+type DumpScope uint8
+
+const (
+	FixtureDump DumpScope = iota
+	ClusterDatabaseDump
+	ClusterFinalDatabaseDump
 )
 
 // CheckPortable rejects catalog state not representable by the supported SQL
 // stream before any writer output.
 func CheckPortable(state *catalog.State) error {
+	return FixtureDump.CheckPortable(state)
+}
+
+func (scope DumpScope) CheckPortable(state *catalog.State) error {
 	if catalog.NewRead(nil, state).HasMultiplePersistentDefaults() {
 		return fmt.Errorf("stuntgres: multiple default operator classes cannot be dumped")
 	}
-	if state.DefaultACLCount() != 0 {
+	if scope == FixtureDump && state.DefaultACLCount() != 0 {
 		return fmt.Errorf("stuntgres: dump cannot serialize default privileges")
+	}
+	if scope != FixtureDump {
+		var orphan *catalog.Relation
+		selected := make(map[ids.ObjectAddress]bool)
+		for _, relation := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+			if relation.SQLIndex != nil && relation.SQLIndex.ReplicaIdentity {
+				selected[relation.SQLIndex.Parent] = true
+			}
+		}
+		for _, relation := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+			if relation.ReplicaIdentity == parser.ReplicaIdentityIndex && !selected[relation.Address()] &&
+				state.MustNamespace(relation.Namespace()).Temporary == (ids.SessionToken{}) &&
+				(orphan == nil || relation.Address().ObjectID < orphan.Address().ObjectID) {
+				orphan = relation
+			}
+		}
+		if orphan != nil {
+			schema := state.MustNamespace(orphan.Namespace())
+			return fmt.Errorf("stuntgres: dump cannot serialize replica identity without an index on %s.%s", catalog.QuoteIdentifier(schema.Name()), catalog.QuoteIdentifier(orphan.Name()))
+		}
 	}
 	var invalid *catalog.Relation
 	var invalidSchema string
@@ -46,6 +82,10 @@ func CheckPortable(state *catalog.State) error {
 // isolated catalog under bootstrap authority; ACLs are reproduced by normal
 // owner-transfer semantics.
 func dumpBuiltinSchemaPreamble(state *catalog.State, roles authorization.Read) ([]string, error) {
+	return dumpBuiltinSchemaPreambleAs(state, roles, "postgres")
+}
+
+func dumpBuiltinSchemaPreambleAs(state *catalog.State, roles authorization.Read, bootstrapName string) ([]string, error) {
 	var preamble []string
 	type builtinSchema struct {
 		original, name, owner, baselineOwner string
@@ -66,7 +106,7 @@ func dumpBuiltinSchemaPreamble(state *catalog.State, roles authorization.Read) (
 		if err != nil {
 			return nil, err
 		}
-		baselineOwner := "postgres"
+		baselineOwner := bootstrapName
 		if b.oid == ids.PublicNamespaceOID {
 			baselineOwner = "pg_database_owner"
 		}

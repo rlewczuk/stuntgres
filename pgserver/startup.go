@@ -98,6 +98,11 @@ func (c *client) startup() (bool, error) {
 		}
 		break
 	}
+	// CancelRequest and encryption negotiation above remain available during
+	// a smart drain, but new sessions never enter authentication or admission.
+	if err := c.server.startupFence(); err != nil {
+		return false, err
+	}
 
 	version := binary.BigEndian.Uint32(packet)
 	negotiated := min(version, uint32(protocolVersionLatest))

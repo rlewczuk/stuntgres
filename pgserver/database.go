@@ -100,7 +100,7 @@ func createBootstrapDatabase(ctx context.Context, e *core.Engine, name string) e
 	if err != nil {
 		return err
 	}
-	return withBootstrapSession(ctx, e, owner.Ref, nil, func(boot *session.Session) error {
+	return withBootstrapSession(ctx, e, owner.Ref, settings.WritableMaintenanceDefaults{}, func(boot *session.Session) error {
 		return bootstrapExecute(ctx, e, boot, "CREATE DATABASE "+quoteIdentifier(name)+" OWNER "+quoteIdentifier(owner.Name))
 	})
 }

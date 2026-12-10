@@ -141,7 +141,7 @@ func emitDumpSepgsql(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	if err := catalog.ValidateSecurityLabels(view); err != nil {
 		return err
 	}
-	if err := w.forceOwner("postgres"); err != nil {
+	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	type statement struct{ identity, sql string }

@@ -29,7 +29,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 			return nil
 		}
 		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" && final.OID == oid && s.casts.rawHelper {
-			if err := w.setOwner("postgres"); err != nil {
+			if err := w.setOwner(w.bootstrapOwner()); err != nil {
 				return err
 			}
 			if err := w.emit("DROP CAST (pg_catalog.xid AS pg_catalog.float4);\n"); err != nil {
@@ -66,7 +66,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 		}
 		routineNames := s.viewRoutineNames[oid]
 		if routineNames.before != "" {
-			if err := w.setOwner("postgres"); err != nil {
+			if err := w.setOwner(w.bootstrapOwner()); err != nil {
 				return err
 			}
 			if err := w.emit(routineNames.before); err != nil {
@@ -80,7 +80,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 			return err
 		}
 		if routineNames.after != "" {
-			if err := w.setOwner("postgres"); err != nil {
+			if err := w.setOwner(w.bootstrapOwner()); err != nil {
 				return err
 			}
 			if err := w.emit(routineNames.after); err != nil {
@@ -114,7 +114,7 @@ func (s *dumpScript) emitTypeReplayEpilogue(w *dumpWriter, oid ids.OID) error {
 		return nil
 	}
 	previous := w.currentOwner
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := w.emit(sql); err != nil {
@@ -159,14 +159,14 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 		}
 		return nil
 	}
-	if typ := s.types.domainNodes[oid]; typ != nil && (typ.SQLType.IsDomain() || typ.SQLType.IsRange()) && declaration.Owner != "postgres" {
+	if typ := s.types.domainNodes[oid]; typ != nil && (typ.SQLType.IsDomain() || typ.SQLType.IsRange()) && declaration.Owner != w.bootstrapOwner() {
 		// Owner metadata does not imply schema CREATE/USAGE. Preserve the
 		// exact fresh-owner pair at the real CREATE coordinates; subsequent
 		// identity normalization still executes under the bootstrap actor.
 		if err := w.forceOwner(declaration.Owner); err != nil {
 			return err
 		}
-		if err := w.setOwner("postgres"); err != nil {
+		if err := w.setOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
 		if err := w.emitDefinition(s.Catalog, declaration); err != nil {
@@ -219,7 +219,7 @@ func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx ownedStatement
 		parent := s.OriginalCatalog.MustRelation(original.SQLIndex.Parent)
 		for i := range parent.Constraints.Unique {
 			if parent.Constraints.Unique[i].Index == original.Address() {
-				if err := table.EmitPhysicalPrimaryCleanup(s.OriginalCatalog, parent, &parent.Constraints.Unique[i], w.emit, w.setOwner); err != nil {
+				if err := table.EmitPhysicalPrimaryCleanup(s.OriginalCatalog, parent, &parent.Constraints.Unique[i], w.emit, w.setBootstrap); err != nil {
 					return err
 				}
 				if err := table.EmitPhysicalSelfForeignKeys(s.OriginalCatalog, parent, idx.Owner, true, w.emit, w.setOwner); err != nil {
@@ -268,7 +268,7 @@ func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.Du
 		slices.ContainsFunc(t.Descriptor.Constraints.ForeignKeys, func(key catalog.ForeignKeyConstraint) bool {
 			return key.ParentOID == 0 && !key.NotValid
 		})
-	privilegedCreation := t.Owner != "postgres" && (ordinary || partitionForeignKey)
+	privilegedCreation := t.Owner != w.bootstrapOwner() && (ordinary || partitionForeignKey)
 	if privilegedCreation {
 		// Pair the captured owner with this exact fresh table. Ownership does
 		// not imply retained schema CREATE; construct as the authenticated
@@ -354,7 +354,7 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 	if err := t.EmitNoInheritNotNull(w.emit, w.setOwner); err != nil {
 		return err
 	}
-	if err := t.EmitPhysicalNotNull(s.OriginalCatalog, w.emit, w.setOwner); err != nil {
+	if err := t.EmitPhysicalNotNull(s.OriginalCatalog, w.emit, w.setOwner, w.setBootstrap); err != nil {
 		return err
 	}
 	if err := table.EmitPhysicalSelfForeignKeys(s.OriginalCatalog, t.Descriptor, t.Owner, false, w.emit, w.setOwner); err != nil {

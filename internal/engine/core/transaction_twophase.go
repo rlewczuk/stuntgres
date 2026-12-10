@@ -128,6 +128,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		}
 	}
 	if err != nil {
+		s.Op.AwaitShutdownCancellation()
 		s.AbortStatsPopulation()
 		t.Stats.Take(&s.Stage.Stats)
 		e.Mu.Lock()

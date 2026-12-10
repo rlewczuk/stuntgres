@@ -175,6 +175,8 @@ type SettingsFact struct {
 	Definition    settings.Definition
 	Value, Reset  settings.Value
 	Source        string
+	SourceFile    string
+	SourceLine    int
 	ResetCaptured bool // Persisted/provider capture overrides nullable native reset.
 }
 type TwoPhaseFact struct {

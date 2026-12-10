@@ -58,6 +58,8 @@ type StartupDefault struct {
 	Value     string
 	ResetNull bool
 	Source    string
+	File      string
+	Line      int
 }
 
 // Definition is immutable shared metadata, never session value storage.
@@ -72,6 +74,7 @@ type Definition struct {
 	EnumValues                      []string
 	BootDefaultNull, ReadRestricted bool
 	NativeStartup                   *StartupDefault
+	PendingRestart                  bool
 	FixedDefault                    bool
 	Flags                           Flags
 	// Normalize is reserved for builtin behavior; registration has no callbacks.

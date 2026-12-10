@@ -74,13 +74,16 @@ or `server stopped`; no goroutine starts before successful method Start.
 
 ### Cluster configuration
 
-Set `Config.Cluster` to a non-nil `*ClusterConfig` to serve one fresh engine.
+Set `Config.Cluster` to a non-nil `*ClusterConfig` to serve one logical cluster.
 `UserFile`, non-nil `Accounts`, `DumpDir`, `Restore` and legacy `References`
-cannot be combined with it. The cluster is not persisted.
+cannot be combined with it. With an empty `Cluster.DataDir`, the cluster is
+ephemeral. Otherwise the server restores its saved state before listening or
+initializes an empty directory using the bootstrap settings. Give each running
+server exclusive ownership of its state directory for its full lifetime.
 
 - `BootstrapUser` (default `postgres`) is the bootstrap superuser;
   `BootstrapPassword` (default no password) supplies its initial verifier.
-  The cluster always has a `postgres` database; `BootstrapDatabase` optionally
+  A fresh cluster has a `postgres` database; `BootstrapDatabase` optionally
   adds another database owned by the bootstrap user. Each connection uses
   the selected logical database, with the login name as the default. SQL-created
   databases and SQL roles participate in ordinary admission, including `LOGIN`
@@ -95,15 +98,23 @@ cannot be combined with it. The cluster is not persisted.
   A `DialFunc` pipe is neither TCP nor Unix: only `host all` rules using a
   password method can match it.
 - `Settings []string` supplies ordered startup `name=value` settings; the
-  last assignment wins. `SocketDir` adds a Unix listener in an existing
-  filesystem directory. An explicit `unix_socket_directories` setting can
-  supply that directory or must agree with `SocketDir`. A nonempty `Listen`
+  last assignment wins. `FileSettings` supplies lower-priority assignments
+  with source file and line information. `Reload` takes a complete replacement
+  set of file settings and applies values that can change while running.
+  `SocketDir` adds a Unix listener in an existing filesystem directory.
+  An explicit `unix_socket_directories` setting can supply that directory or
+  must agree with `SocketDir`. Outside Postgres mode, a nonempty `Listen`
   with its port omitted uses the effective cluster port; a fixed TCP port
   supplies that setting and cannot conflict with an explicit one. `Listen`
   with port `0` chooses the TCP port independently. Unix filenames use the
   effective cluster port (default 5432); the server owns and cleans up its
   `.s.PGSQL.<port>` socket and lock, not the directory. `listen_addresses`
   changes SQL settings, not the selection of TCP interfaces.
+  With `Config.Postgres` (which requires a cluster), startup settings select
+  listeners instead of `Listen`. `listen_addresses` is a comma-separated
+  list of host names, IP addresses, or `*`; an empty value disables TCP.
+  The server binds each distinct address it can use, trying IPv4 and IPv6
+  separately for `*`. A nonempty TCP list must yield at least one listener.
   Socket publication needs a filesystem that supports hard links to Unix
   sockets and, on Linux, `/proc/self/fd`. On other supported Unix systems the
   directory must be owned by the server's effective user or root; directories
@@ -117,11 +128,14 @@ cannot be combined with it. The cluster is not persisted.
 
 ### Connections and cancellation
 
-`Addr() net.Addr` returns the actual TCP address, or nil without TCP.
-`UnixAddr() net.Addr` returns the actual Unix listener address, or nil without
-Unix. Both are immutable after Start and readable after shutdown.
-`DSN(user, password, database) (string, error)` constructs an escaped PostgreSQL
-URL with `sslmode=disable`; it errors without a bound TCP address. Passwords
+`Addrs() []net.Addr` returns a defensive snapshot of actual bound addresses,
+TCP first. `Addr() net.Addr` returns the first TCP address, or nil without TCP;
+`UnixAddr() net.Addr` returns the Unix listener address, or nil without Unix.
+The addresses remain readable after shutdown, as does `ListenWarnings() []string`,
+which returns a defensive snapshot of partial TCP binding diagnostics in Postgres
+mode. `DSN(user, password, database)
+(string, error)` constructs an escaped PostgreSQL URL for the first TCP address
+with `sslmode=disable`; it errors without a bound TCP address. Passwords
 for DSN construction are explicit, never retained.
 
 `DialFunc() func(context.Context, string, string) (net.Conn, error)` creates an
@@ -150,11 +164,21 @@ when the two-buffer reader is backpressured, without consuming protocol bytes.
   waiting and active engine work; buffered results cannot strand abandoned callers.
   A publication failure is logged, but only required-log/core failure is fatal.
 - `Shutdown(ctx) error` closes admission immediately, cancels every current command
-  before any session rollback, joins transports/sessions, makes the final dump,
-  emits `server stopped`, and closes owned logs. This is fast cancellation/rollback,
-  not PostgreSQL smart draining. A timed-out caller can wait again; required cleanup
+  before any session rollback, joins transports/sessions, publishes configured
+  state, emits `server stopped`, and closes owned logs. In Postgres mode it uses
+  `PostgresFast`; other modes retain fast cancellation/rollback without a
+  PostgreSQL shutdown response. A timed-out caller can wait again; required cleanup
   uses an independent context. Parent cancellation and core/accept/log failures
   trigger the same owned finalization path.
+- In Postgres mode, `PostgresShutdown(ctx, mode)` can escalate from
+  `PostgresSmart` to `PostgresFast` to `PostgresImmediate`. Smart keeps admitted
+  sessions usable until they disconnect. While draining, new startups receive
+  `57P03`; CancelRequest still works. Fast cancels all current commands, then
+  terminates sessions with FATAL `57P01` on writable connections. Smart and fast
+  save configured cluster state after cleanup. Immediate closes transports and
+  skips or cancels that save if publication has not been selected; otherwise it
+  joins the already-selected publication.
+  `ctx` bounds the caller's wait, not cleanup.
 - `Close() error` is immediate abort: cancel commands/sockets and active persistence,
   skip an unstarted final dump, join all ownership and close logs. It may supersede
   incomplete Shutdown; already atomically published files are not undone. Abort
@@ -175,16 +199,18 @@ active dump cancellation and stable completion publication. One lifecycle worker
 serializes explicit dumps and terminal finalization; it does not hold that mutex
 over engine work, hashing, file/network/log I/O or user callbacks.
 
-Private `server.mu` owns physical clients, backend registrations, identity allocation
-and admission. Closing admission uses the same lock as `workers.Add`; accept is
-stopped/joined before workers.Wait, so no zero-count Wait races later Add.
-Lifecycle may acquire core.mu only to fence admission; core never acquires
-lifecycle.mu. Each per-command `CommandSlot` has its own leaf mutex, ordered
-`server.mu -> CommandSlot mutex`. Only context cancellation runs under the slot
-mutex, with no engine/socket work. Begin and completion belong to the serial
-owner; completion runs exactly once before a later Begin, while Cancel may run
-concurrently. Release both locks before reference cancellation socket work.
-Shutdown cancels all command descendants before allowing any session to end.
+Private `server.mu` owns physical clients, authenticated backend registrations,
+identity allocation and the admission gates. During smart drain, registration is
+fenced while the acceptors still process startup rejections and CancelRequest.
+The physical gate then fences every `workers.Add` before joining all acceptors
+and workers. Lifecycle may acquire `server.mu` to select a fence; the core
+never acquires the lifecycle mutex. Command registration and cancellation take
+the per-command `CommandSlot` leaf mutex under `server.mu`. Only context
+cancellation runs under the slot mutex, with no engine or socket work.
+Completion belongs to the serial owner and runs exactly once before the next
+command. Fast fences new commands and cancels all current slots before invoking
+native session termination without state locks. Release state locks before
+reference cancellation or other socket work.
 
 The log mutex serializes complete records across operational/SQL/query sinks and
 owned file closure. It is a leaf relative to lifecycle/core/reference state locks:

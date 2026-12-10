@@ -3,13 +3,17 @@ package fixture
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -199,13 +203,18 @@ func startClusterPostgres(t *testing.T, opts ServerClusterOptions) *ServerCluste
 
 func (c *ServerCluster) verifyPostgres(t *testing.T) {
 	t.Helper()
-	db, err := sql.Open("postgres", c.DSN(c.User, c.Password, c.Database))
+	verifyClusterPostgres(t, c.Ctx, c.DSN(c.User, c.Password, c.Database))
+}
+
+func verifyClusterPostgres(t *testing.T, ctx context.Context, dsn string) {
+	t.Helper()
+	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 	var version, encoding, collate, ctype string
-	if err := db.QueryRowContext(c.Ctx, `SELECT current_setting('server_version_num'), current_setting('server_encoding'), datcollate, datctype
+	if err := db.QueryRowContext(ctx, `SELECT current_setting('server_version_num'), current_setting('server_encoding'), datcollate, datctype
 		FROM pg_database WHERE datname=current_database()`).Scan(&version, &encoding, &collate, &ctype); err != nil {
 		t.Fatal("cluster oracle provenance:", err)
 	}
@@ -224,20 +233,20 @@ func (c *ServerCluster) Stop(t *testing.T) {
 }
 
 func (c *ServerCluster) DSN(user, password, database string) string {
-	return clusterDSN(c.Address, user, password, database, "")
+	return clusterDSN(c.Address, user, password, database, "", 0)
 }
 
 func (c *ServerCluster) UnixDSN(user, password, database string) string {
-	return clusterDSN("", user, password, database, c.SocketDir)
+	return clusterDSN("", user, password, database, c.SocketDir, clusterSocketPort)
 }
 
-func clusterDSN(address, user, password, database, socketDir string) string {
+func clusterDSN(address, user, password, database, socketDir string, port int) string {
 	u := url.URL{Scheme: "postgres", Host: address, Path: "/" + database, User: url.UserPassword(user, password)}
 	q := u.Query()
 	q.Set("sslmode", "disable")
 	if socketDir != "" {
 		q.Set("host", socketDir)
-		q.Set("port", strconv.Itoa(clusterSocketPort))
+		q.Set("port", strconv.Itoa(port))
 	}
 	u.RawQuery = q.Encode()
 	return u.String()
@@ -328,4 +337,337 @@ func ServerClusterReferenceDSN(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return DSN
+}
+
+// PostgresCommandOptions supplies bootstrap credentials, literal config bytes
+// after the fixture's port on line 1, and actual postgres argv.
+type PostgresCommandOptions struct {
+	User, Password, Database string
+	Config                   string
+	Args                     []string
+}
+
+// PostgresCommandFixture owns an opt-in postgres CLI lifecycle and its data
+// directory. The oracle runs in its own pinned container, not the package oracle.
+type PostgresCommandFixture struct {
+	Ctx                            context.Context
+	User, Password, Database       string
+	Address, SocketDir, ConfigFile string
+	Port                           int
+	PG                             bool
+
+	binary, dataDir, logPath string
+	args                     []string
+	oracle                   *testcontainers.DockerContainer
+	child                    *exec.Cmd
+	done                     chan error
+	logStart                 int
+}
+
+// RunServerPostgresCommand runs the pinned oracle when enabled and the native
+// postmaster on Linux.
+func RunServerPostgresCommand(t *testing.T, opts PostgresCommandOptions, run func(*testing.T, *PostgresCommandFixture)) {
+	t.Helper()
+	start := func(t *testing.T, pg bool) {
+		t.Helper()
+		f := &PostgresCommandFixture{
+			User: opts.User, Password: opts.Password, Database: opts.Database,
+			PG: pg, SocketDir: ServerSocketDir(t), args: opts.Args,
+		}
+		if !pg {
+			ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
+			defer cancel()
+			f.binary = builtServerCLI(t, ctx)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		t.Cleanup(cancel)
+		f.Ctx = ctx
+		if pg {
+			f.initOracle(t)
+		} else {
+			f.initNative(t)
+		}
+		f.writeConfig(t, fmt.Sprintf("port = %d\n%s", f.Port, opts.Config))
+		f.start(t, f.User, f.Password, f.Database)
+		if pg {
+			if f.Database != "postgres" {
+				// The oracle creates the named database after postmaster start.
+				// Allow this setup connection to write even when public clients default to read-only.
+				f.oracleCommand(t, "gosu", "postgres", "env", "PGOPTIONS=-c default_transaction_read_only=off",
+					"createdb", "-h", f.SocketDir, "-p", strconv.Itoa(f.Port), "-U", f.User, f.Database)
+			}
+			verifyClusterPostgres(t, f.Ctx, f.DSN(f.User, f.Password, f.Database))
+		}
+		run(t, f)
+	}
+	if *Mode {
+		t.Run("postgres", func(t *testing.T) { start(t, true) })
+	}
+	t.Run("server", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("native postgres process mode requires Linux")
+		}
+		start(t, false)
+	})
+}
+
+func (f *PostgresCommandFixture) initOracle(t *testing.T) {
+	t.Helper()
+	// Only the mounted child is shared with the host; the parent is private.
+	if err := os.Chmod(f.SocketDir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	const root = "/tmp/stuntgres-postgres-command"
+	f.Port = clusterSocketPort
+	f.dataDir = filepath.Join(root, "data")
+	f.ConfigFile = filepath.Join(root, "postgresql.conf")
+	f.logPath = filepath.Join(root, "postmaster.log")
+	// Keeping the container alive separately from postgres lets SIGINT stop
+	// the actual postmaster before a second launch over the same PGDATA.
+	var err error
+	f.oracle, err = testcontainers.Run(f.Ctx, referenceImage,
+		testcontainers.WithEntrypoint("sh", "-c", "trap 'exit 0' TERM INT; sleep infinity & wait"),
+		testcontainers.WithExposedPorts("5432/tcp"),
+		testcontainers.WithMounts(testcontainers.BindMount(f.SocketDir, testcontainers.ContainerMountTarget(f.SocketDir))))
+	if f.oracle != nil {
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := f.oracle.Terminate(ctx); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	if err != nil {
+		t.Fatal("postgres command oracle container:", err)
+	}
+	f.Address, err = f.oracle.PortEndpoint(f.Ctx, "5432/tcp", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.oracleCommand(t, "install", "-d", "-o", "postgres", "-g", "postgres", "-m", "0700", root)
+	pwfile := filepath.Join(root, "password")
+	if err := f.oracle.CopyToContainer(f.Ctx, []byte(f.Password+"\n"), pwfile, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.oracleCommand(t, "chown", "postgres:postgres", pwfile)
+	f.oracleCommand(t, "gosu", "postgres", "initdb", "--no-sync", "-D", f.dataDir,
+		"--locale=C", "--encoding=UTF8", "--auth-local=trust", "--auth-host=scram-sha-256",
+		"--username", f.User, "--pwfile", pwfile)
+	f.oracleCommand(t, "rm", "--", pwfile)
+	// The host-side driver reaches PostgreSQL via the container bridge, not
+	// necessarily via one of the loopback rules generated by initdb.
+	f.oracleCommand(t, "sh", "-ec", `printf '%s\n' 'host all all all scram-sha-256' >> "$1"`, "sh", filepath.Join(f.dataDir, "pg_hba.conf"))
+}
+
+func (f *PostgresCommandFixture) initNative(t *testing.T) {
+	t.Helper()
+	root := t.TempDir()
+	f.dataDir = filepath.Join(root, "data")
+	f.ConfigFile = filepath.Join(root, "postgresql.conf")
+	f.logPath = filepath.Join(root, "postmaster.log")
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Port = listener.Addr().(*net.TCPAddr).Port
+	f.Address = listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if f.child != nil {
+			_ = f.child.Process.Kill()
+			<-f.done
+		}
+		if t.Failed() {
+			t.Logf("native postgres log:\n%s", f.readLog(t))
+		}
+	})
+}
+
+func (f *PostgresCommandFixture) start(t *testing.T, user, password, database string) {
+	t.Helper()
+	f.logStart = len(f.readLog(t))
+	listen := "127.0.0.1"
+	if f.PG {
+		listen = "*"
+	}
+	args := append([]string{"-h", listen, "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
+	if f.PG {
+		// pg_ctl passes -o to a shell. Quote each real postgres argv token.
+		for i, arg := range args {
+			args[i] = "'" + strings.ReplaceAll(arg, "'", `'"'"'`) + "'"
+		}
+		out, err := authContainerCommand(f.Ctx, f.oracle, "gosu", "postgres", "pg_ctl", "-D", f.dataDir, "-l", f.logPath, "-w", "start", "-o", strings.Join(args, " "))
+		if err != nil {
+			t.Fatalf("oracle postgres startup: %v\n%s\n%s", err, out, f.readLog(t))
+		}
+	} else {
+		pwfile := filepath.Join(filepath.Dir(f.dataDir), "password")
+		if err := os.WriteFile(pwfile, []byte(password+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Remove(pwfile)
+		args = append([]string{"postgres", "-D", f.dataDir, "--username", user, "--pwfile", pwfile,
+			"--hba", "local all all trust", "--hba", "host all all 127.0.0.1/32 scram-sha-256"}, args...)
+		log, err := os.OpenFile(f.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer log.Close()
+		cmd := exec.CommandContext(f.Ctx, f.binary, args...)
+		cmd.Env = append(os.Environ(), "POSTGRES_DB="+database, "STUNTGRES_BOOTSTRAP_DATABASE=",
+			"POSTGRES_PASSWORD=", "POSTGRES_PASSWORD_FILE=")
+		cmd.Stderr = log
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		f.child, f.done = cmd, done
+		go func() { done <- cmd.Wait() }()
+	}
+	f.waitLog(t, f.logStart, "LOG:  database system is ready to accept connections\n")
+}
+
+// DSN connects to this launch's published TCP listener.
+func (f *PostgresCommandFixture) DSN(user, password, database string) string {
+	return clusterDSN(f.Address, user, password, database, "", 0)
+}
+
+// UnixDSN uses the actual postgres port in the Unix socket pathname.
+func (f *PostgresCommandFixture) UnixDSN(user, password, database string) string {
+	return clusterDSN("", user, password, database, f.SocketDir, f.Port)
+}
+
+// SocketPath returns the filesystem name the actual frontend should use.
+func (f *PostgresCommandFixture) SocketPath() string {
+	return filepath.Join(f.SocketDir, ".s.PGSQL."+strconv.Itoa(f.Port))
+}
+
+// Stop sends SIGINT and waits for clean shutdown.
+func (f *PostgresCommandFixture) Stop(t *testing.T) {
+	t.Helper()
+	f.Signal(t, syscall.SIGINT)
+	f.WaitStopped(t)
+}
+
+func (f *PostgresCommandFixture) writeConfig(t *testing.T, contents string) {
+	t.Helper()
+	temp := f.ConfigFile + ".new"
+	if f.PG {
+		if err := f.oracle.CopyToContainer(f.Ctx, []byte(contents), temp, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f.oracleCommand(t, "mv", "--", temp, f.ConfigFile)
+	} else {
+		if err := os.WriteFile(temp, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(temp, f.ConfigFile); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Reload replaces the complete configuration and signals the real postmaster.
+// Wait for the reload log and, for rejected input, the requested diagnostic.
+func (f *PostgresCommandFixture) Reload(t *testing.T, contents, diagnostic string) {
+	t.Helper()
+	offset := len(f.readLog(t))
+	f.writeConfig(t, contents)
+	f.Signal(t, syscall.SIGHUP)
+	f.waitLog(t, offset, "LOG:  received SIGHUP, reloading configuration files\n")
+	if diagnostic != "" {
+		f.waitLog(t, offset, diagnostic)
+	}
+}
+
+// Signal sends sig to the postmaster, not to the server's logging or test process.
+func (f *PostgresCommandFixture) Signal(t *testing.T, sig syscall.Signal) {
+	t.Helper()
+	if f.PG {
+		f.oracleCommand(t, "sh", "-ec", `read -r pid < "$1"; kill -"$2" "$pid"`, "sh",
+			filepath.Join(f.dataDir, "postmaster.pid"), strconv.Itoa(int(sig)))
+	} else if err := f.child.Process.Signal(sig); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// WaitStopped joins the process after a clean smart or fast shutdown.
+func (f *PostgresCommandFixture) WaitStopped(t *testing.T) {
+	t.Helper()
+	if f.PG {
+		f.poll(t, "oracle postmaster exit", func() bool {
+			return f.oracleCommand(t, "sh", "-ec", `if [ ! -e "$1" ]; then echo stopped; fi`, "sh",
+				filepath.Join(f.dataDir, "postmaster.pid")) == "stopped\n"
+		})
+	} else {
+		select {
+		case err := <-f.done:
+			f.child, f.done = nil, nil
+			if err != nil {
+				t.Fatalf("native postgres shutdown: %v\n%s", err, f.readLog(t))
+			}
+		case <-f.Ctx.Done():
+			t.Fatalf("native postgres shutdown: %v\n%s", f.Ctx.Err(), f.readLog(t))
+		}
+	}
+	if logs := f.readLog(t); !strings.Contains(logs[f.logStart:], "LOG:  database system is shut down") {
+		t.Fatalf("missing clean shutdown diagnostic:\n%s", logs)
+	}
+}
+
+// Restart reuses PGDATA. Native gets new bootstrap inputs, which must not be
+// applied to an existing cluster; the real oracle skips its initdb phase.
+func (f *PostgresCommandFixture) Restart(t *testing.T, user, password, database string) {
+	t.Helper()
+	f.start(t, user, password, database)
+}
+
+func (f *PostgresCommandFixture) oracleCommand(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := authContainerCommand(f.Ctx, f.oracle, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+func (f *PostgresCommandFixture) readLog(t *testing.T) string {
+	t.Helper()
+	if f.PG {
+		return f.oracleCommand(t, "sh", "-ec", `if [ -f "$1" ]; then cat "$1"; fi`, "sh", f.logPath)
+	}
+	data, err := os.ReadFile(f.logPath)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func (f *PostgresCommandFixture) waitLog(t *testing.T, offset int, want string) {
+	t.Helper()
+	f.poll(t, want, func() bool {
+		return strings.Contains(f.readLog(t)[offset:], want)
+	})
+}
+
+func (f *PostgresCommandFixture) poll(t *testing.T, want string, ready func() bool) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if ready() {
+			return
+		}
+		select {
+		case err := <-f.done:
+			f.child, f.done = nil, nil
+			t.Fatalf("postgres exited before %q: %v\n%s", want, err, f.readLog(t))
+		case <-f.Ctx.Done():
+			t.Fatalf("waiting for %q: %v\n%s", want, f.Ctx.Err(), f.readLog(t))
+		case <-ticker.C:
+		}
+	}
 }

@@ -37,7 +37,7 @@ func (r Registry) buildSessionDefaults() SessionDefaults {
 		d.Text[definition.Name], d.Typed[definition.Name] = definition.Format(v), v
 	}
 	for name, value := range r.placeholders {
-		d.Text[name], d.Typed[name] = value.Text, value
+		d.Text[name], d.Typed[name] = value.value.Text, value.value
 	}
 	return d
 }

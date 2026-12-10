@@ -246,7 +246,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	for _, definition := range []*proc.Definition{nil, {}} {
 		invalid.SQL = definition
 		source.State.SetDescriptor(invalid.Address(), &invalid)
-		if _, err := fdw.DumpObject(source.Catalog, source.DomainRoles, w); err == nil {
+		if _, err := fdw.DumpObject(source.Catalog, source.DomainRoles, w, "postgres"); err == nil {
 			t.Fatal("unavailable or malformed validator accepted for declaration replay")
 		}
 		if _, err := fdw.DumpProcedure(source.Catalog, invalid.Address(), invalid.Signature); err == nil {
@@ -285,7 +285,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	statement, err := fdw.DumpTable(context.Background(), source.Catalog, source.DomainRoles, relation, definition)
+	statement, err := fdw.DumpTable(context.Background(), source.Catalog, source.DomainRoles, relation, definition, "postgres")
 	if err != nil {
 		t.Fatal(err)
 	}

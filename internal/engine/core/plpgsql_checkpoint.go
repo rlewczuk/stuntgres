@@ -203,6 +203,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	var cleanup error
 	release := fdw.ReleaseMark
 	if rollback {
+		s.Op.AwaitShutdownCancellation()
 		// Modification resources belong to the failed suffix. Participant
 		// statements stay enrolled: rollback/release their unnamed provider mark,
 		// not the root statement or an unrelated live producer.

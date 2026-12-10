@@ -86,18 +86,7 @@ func (d Definition) Parse(input string) (Value, error) {
 		return v, nil
 	}
 	if d.Name == "datestyle" {
-		style, detail := sqltype.ParseDateStyle(input, sqltype.DateStyle{}, sqltype.DateStyle{})
-		if detail != "" {
-			return v, &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "22023",
-				Message:             fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input),
-				Detail:              detail,
-			}
-		}
-		v.DateStyle, v.Text = style, style.String()
-		return v, nil
+		return ParseDateStyle(input, sqltype.DateStyle{}, sqltype.DateStyle{})
 	}
 	switch d.Type {
 	case String:
@@ -227,6 +216,21 @@ func (d Definition) Parse(input string) (Value, error) {
 	}
 	v.Number = number
 	return v, nil
+}
+
+// ParseDateStyle validates and completes a DateStyle assignment in context.
+func ParseDateStyle(input string, current, reset sqltype.DateStyle) (Value, error) {
+	style, detail := sqltype.ParseDateStyle(input, current, reset)
+	if detail != "" {
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input),
+			Detail:              detail,
+		}
+	}
+	return Value{DateStyle: style, Text: style.String()}, nil
 }
 
 // Format renders a typed value as SHOW displays it.

@@ -59,6 +59,9 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			table, column = "pg_tablespace", "spcacl"
 			locator = "spcname=" + dump.CommentLiteral(d.Name()) + "::pg_catalog.name"
 		case *catalog.Parameter:
+			if c.scope != FixtureDump {
+				continue
+			}
 			table, column = "pg_parameter_acl", "paracl"
 			locator = "parname=" + dump.CommentLiteral(d.Name()) + "::pg_catalog.text"
 		case *catalog.Type:
@@ -336,7 +339,7 @@ func emitObjectACLStatements(ctx context.Context, w *dumpWriter, statements []st
 	if len(statements) == 0 {
 		return nil
 	}
-	if err := w.forceOwner("postgres"); err != nil {
+	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	for _, statement := range statements {

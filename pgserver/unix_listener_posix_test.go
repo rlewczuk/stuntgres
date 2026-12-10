@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -163,14 +164,19 @@ func TestServerClusterUnixOwnership(t *testing.T) {
 	t.Run("fresh lock failure rolls back only its own creation", func(t *testing.T) {
 		dir := clusterSocketDir(t)
 		path := clusterSocketPath(dir)
+		directory, err := os.OpenRoot(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer directory.Close()
 		noLocks := func(int, int) error { return syscall.ENOLCK }
-		if _, _, _, err := claimSocketLock(path+".lock", noLocks); !errors.Is(err, syscall.ENOLCK) {
+		if _, _, _, err := claimSocketLock(directory, filepath.Base(path)+".lock", noLocks); !errors.Is(err, syscall.ENOLCK) {
 			t.Fatalf("advisory lock failure not retained: %v", err)
 		}
 		assertSocketFilesGone(t, path)
 		existingRecord := fmt.Sprintf("%d\n", os.Getpid())
 		writeSocketLock(t, path, existingRecord)
-		if _, _, _, err := claimSocketLock(path+".lock", noLocks); !errors.Is(err, syscall.ENOLCK) {
+		if _, _, _, err := claimSocketLock(directory, filepath.Base(path)+".lock", noLocks); !errors.Is(err, syscall.ENOLCK) {
 			t.Fatalf("advisory lock failure on preexisting lock not retained: %v", err)
 		}
 		if got, err := os.ReadFile(path + ".lock"); err != nil || string(got) != existingRecord {
@@ -584,5 +590,88 @@ func TestServerClusterUnixLifecycle(t *testing.T) {
 				t.Fatal("TCP still admitted after complete Unix/TCP shutdown")
 			}
 		})
+	}
+}
+
+func TestServerPostgresSmartDrainPreservesPendingCancel(t *testing.T) {
+	dir := clusterSocketDir(t)
+	s := embeddedStart(t, Config{Postgres: true, Cluster: &ClusterConfig{
+		Settings: []string{"listen_addresses=", "unix_socket_directories=" + dir, "port=5548"},
+		HBA:      []HBARule{{Type: "local", Method: "trust"}},
+	}})
+	mutateClusterRoles(t, s.cluster, "CREATE TABLE drain_input (n integer)")
+	conn, reader := clusterDial(t, s.UnixAddr())
+	clusterStartupPacket(t, conn, "user", "postgres")
+	expectClusterAuthOK(t, reader)
+	var cancelPacket []byte
+startup:
+	for {
+		tag, body := nextClusterFrame(t, reader)
+		switch tag {
+		case 'K':
+			cancelPacket = append(appendInt32(appendInt32(nil, uint32(8+len(body))), cancelRequestCode), body...)
+		case 'Z':
+			break startup
+		case 'E':
+			t.Fatalf("startup failed: %v", errorFields(body))
+		}
+	}
+	if len(cancelPacket) != 16 {
+		t.Fatalf("missing protocol 3.0 BackendKeyData: cancel packet length %d", len(cancelPacket))
+	}
+	send := func(conn net.Conn, packet []byte) {
+		t.Helper()
+		if n, err := conn.Write(packet); n != len(packet) || err != nil {
+			t.Fatalf("write %d of %d bytes: %v", n, len(packet), err)
+		}
+	}
+	query := appendString(nil, "COPY drain_input FROM STDIN")
+	send(conn, framingPacket('Q', uint32(4+len(query)), query))
+	if tag, _ := nextClusterFrame(t, reader); tag != 'G' {
+		t.Fatalf("expected CopyInResponse, got %c", tag)
+	}
+
+	cancelConn, cancelReader := clusterDial(t, s.UnixAddr())
+	send(cancelConn, appendInt32(appendInt32(nil, 8), sslRequestCode))
+	// The negotiation reply proves this socket is owned before the fence,
+	// without classifying the following startup message as a login or cancel.
+	if reply, err := cancelReader.ReadByte(); reply != 'N' || err != nil {
+		t.Fatalf("encryption negotiation: %q, %v", reply, err)
+	}
+	send(cancelConn, cancelPacket[:8])
+	wait, cancelWait := context.WithCancel(context.Background())
+	cancelWait()
+	if err := s.PostgresShutdown(wait, PostgresSmart); !errors.Is(err, context.Canceled) {
+		t.Fatalf("smart shutdown did not wait for the COPY session: %v", err)
+	}
+	fresh, freshReader := clusterDial(t, s.UnixAddr())
+	clusterStartupPacket(t, fresh, "user", "postgres")
+	tag, body := nextClusterFrame(t, freshReader)
+	fields := errorFields(body)
+	if tag != 'E' || fields["severity"] != "FATAL" || fields["code"] != "57P03" ||
+		fields["message"] != "the database system is shutting down" {
+		t.Fatalf("fresh startup during smart drain: %c %v", tag, fields)
+	}
+
+	send(cancelConn, cancelPacket[8:])
+	if _, err := cancelReader.ReadByte(); !errors.Is(err, io.EOF) {
+		t.Fatalf("expected the CancelRequest socket to close without a reply, got %v", err)
+	}
+	// Complete one COPY record to reach the engine's logical cancel boundary.
+	send(conn, framingPacket('d', 6, []byte("1\n")))
+	send(conn, framingPacket('c', 4, nil))
+	tag, body = nextClusterFrame(t, reader)
+	fields = errorFields(body)
+	if tag != 'E' || fields["code"] != "57014" || fields["message"] != "canceling statement due to user request" {
+		t.Fatalf("pre-fence CancelRequest did not cancel COPY: %c %v", tag, fields)
+	}
+	if tag, _ := nextClusterFrame(t, reader); tag != 'Z' {
+		t.Fatalf("expected ReadyForQuery after cancellation, got %c", tag)
+	}
+	send(conn, framingPacket('X', 4, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), testLiveness)
+	defer cancel()
+	if err := s.PostgresShutdown(ctx, PostgresSmart); err != nil {
+		t.Fatal(err)
 	}
 }

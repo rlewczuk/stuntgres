@@ -38,6 +38,7 @@ func cloneInvocationSettingsLocked(source *SettingsStore) *SettingsStore {
 		pgcryptoSetter:     source.pgcryptoSetter,
 		pgcryptoAssignment: source.pgcryptoAssignment,
 		clientPlaceholders: source.clientPlaceholders,
+		startup:            source.startup,
 		TempTablespaces:    cloneTempTablespaceAssignment(source.TempTablespaces, source.Value("temp_tablespaces")),
 		RoleAction:         source.RoleAction, NestLevel: source.NestLevel,
 		CurrentIsolation: source.CurrentIsolation, CurrentReadOnly: source.CurrentReadOnly, CurrentDeferrable: source.CurrentDeferrable,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/settings"
@@ -22,10 +21,11 @@ const (
 	DefaultSourceDatabaseUser
 	DefaultSourceClient
 	DefaultSourceCommandLine
+	DefaultSourceConfigurationFile
 )
 
 func (s DefaultSource) String() string {
-	return [...]string{"default", "global", "database", "user", "database user", "client", "command line"}[s]
+	return [...]string{"default", "global", "database", "user", "database user", "client", settings.SourceCommandLine, settings.SourceFile}[s]
 }
 
 // A client placeholder can change type and access when a module loads. This
@@ -149,14 +149,9 @@ func (s *SettingsStore) CaptureClientPlaceholders(ctx context.Context, registry 
 		if err != nil {
 			return err
 		}
-		entry := clientPlaceholder{text: v.Text}
-		if lower, present := s.Defaults[key]; present {
+		entry := clientPlaceholder{text: v.Text, server: startupPlaceholderDefault(registry, key)}
+		if lower := s.Defaults[key]; s.persistedDefault(key) {
 			entry.lower = CapturedDefault{Input: lower, Source: s.DefaultSources[key]}
-		}
-		if entry.lower.Source != DefaultSourceCommandLine {
-			if lower, present := registry.StartupPlaceholder(key); present {
-				entry.server = CapturedDefault{Input: lower, Source: DefaultSourceCommandLine}
-			}
 		}
 		image.values[key] = entry
 		s.Placeholders[key] = true
@@ -170,6 +165,18 @@ func (s *SettingsStore) CaptureClientPlaceholders(ctx context.Context, registry 
 type CapturedDefault struct {
 	Input  string
 	Source DefaultSource
+}
+
+func startupPlaceholderDefault(registry settings.Registry, name string) CapturedDefault {
+	origin := registry.StartupPlaceholderSource(name)
+	switch origin.Source {
+	case settings.SourceCommandLine:
+		return CapturedDefault{Input: origin.Value, Source: DefaultSourceCommandLine}
+	case settings.SourceFile:
+		return CapturedDefault{Input: origin.Value, Source: DefaultSourceConfigurationFile}
+	default:
+		return CapturedDefault{}
+	}
 }
 
 // CapturePersistedDefaults consumes an already selected immutable startup image.
@@ -187,7 +194,7 @@ func (s *SettingsStore) CapturePersistedDefaults(ctx context.Context, registry s
 		if !s.defaultsShared {
 			s.Defaults[name], s.DefaultTyped[name] = value.Text, value
 		}
-		s.setDefaultSource(name, DefaultSourceCommandLine)
+		s.setDefaultSource(name, startupPlaceholderDefault(registry, name).Source)
 	}
 	for name, entry := range captured {
 		if err := ctx.Err(); err != nil {
@@ -204,11 +211,7 @@ func (s *SettingsStore) CapturePersistedDefaults(ctx context.Context, registry s
 		if err != nil {
 			return err
 		}
-		if s.defaultsShared {
-			s.Defaults = maps.Clone(s.Defaults)
-			s.DefaultTyped = maps.Clone(s.DefaultTyped)
-			s.defaultsShared = false
-		}
+		s.detachSharedDefaults()
 		if _, registered := s.EffectiveDefinitionLocked(registry, name); !registered {
 			s.Placeholders[name] = true
 		}

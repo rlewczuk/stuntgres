@@ -42,6 +42,7 @@ type Config struct {
 	References       []string
 	ReferenceTimeout time.Duration
 	Cluster          *ClusterConfig // nil selects userfile/account mode
+	Postgres         bool           // requires Cluster; bind listeners from startup settings
 }
 
 type startupStage uint8
@@ -59,7 +60,9 @@ type terminalMode uint8
 
 const (
 	terminalNone terminalMode = iota
+	terminalSmart
 	terminalGraceful
+	terminalFast
 	terminalAbort
 )
 
@@ -77,8 +80,8 @@ type Server struct {
 	cluster         *cluster
 	databases       map[string]*database
 	core            *server
-	addr            net.Addr
-	unixAddr        net.Addr
+	addrs           []net.Addr // immutable snapshot in TCP-first order
+	listenWarnings  []string   // immutable warning text from partial TCP binding
 	done            chan struct{}
 	result          error
 	wake            chan struct{}
@@ -97,6 +100,7 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 		copy := *cfg.Cluster
 		copy.HBA = slices.Clone(copy.HBA)
 		copy.Settings = slices.Clone(copy.Settings)
+		copy.FileSettings = slices.Clone(copy.FileSettings)
 		cfg.Cluster = &copy
 	}
 	if cfg.Accounts != nil {
@@ -134,6 +138,9 @@ func (s *Server) Prepare() (err error) {
 	}()
 	if err = s.parent.Err(); err != nil {
 		return err
+	}
+	if s.cfg.Postgres && s.cfg.Cluster == nil {
+		return errors.New("Postgres mode requires cluster configuration")
 	}
 	if s.cfg.Cluster != nil {
 		s.cluster, s.cfg.Listen, err = prepareCluster(s.parent, s.cfg)
@@ -251,8 +258,11 @@ func (s *Server) Start() (err error) {
 	}
 	s.core.cluster = s.cluster
 	s.core.referenceTimeout = s.cfg.ReferenceTimeout
+	addrs, warnings, err := s.bindTransports()
+	if err != nil {
+		return err
+	}
 	address := "in-memory"
-	var tcpAddr, unixAddr net.Addr
 	var names []string
 	if s.cluster != nil {
 		names = []string{"postgres"}
@@ -260,35 +270,27 @@ func (s *Server) Start() (err error) {
 			names = append(names, s.cluster.bootstrapDatabase)
 			slices.Sort(names)
 		}
-		if s.cluster.socketDir != "" {
-			s.core.unix, err = listenUnix(s.cluster.socketDir, s.cluster.port, s.cluster.socketMode)
-			if err != nil {
-				return err
-			}
-			unixAddr = s.core.unix.Addr()
-			address = unixAddr.String()
-		}
 	} else {
 		names = databaseNames(s.databases)
 	}
-	if s.cfg.Listen != "" {
-		s.core.listener, err = net.Listen("tcp", s.cfg.Listen)
-		if err != nil {
-			return err
-		}
-		tcpAddr = s.core.listener.Addr()
-		address = tcpAddr.String()
+	if len(addrs) != 0 {
+		address = addrs[0].String()
 	}
 	// Retain the bound endpoints even if a later startup step fails and closes them.
 	s.mu.Lock()
-	s.addr, s.unixAddr = tcpAddr, unixAddr
+	s.addrs = addrs
+	s.listenWarnings = warnings
 	s.mu.Unlock()
-	if tcp, ok := tcpAddr.(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
+	for _, addr := range addrs {
+		tcp, ok := addr.(*net.TCPAddr)
+		if !ok || tcp.IP.IsLoopback() {
+			continue
+		}
 		warning := "WARNING: non-loopback cleartext password authentication without TLS exposes passwords and data"
 		if s.cluster != nil {
 			warning = "WARNING: non-loopback TCP without TLS exposes session data and any cleartext password authentication"
 		}
-		if err = s.logs.operational(context.Background(), slog.LevelWarn, warning, "address", address); err != nil {
+		if err = s.logs.operational(context.Background(), slog.LevelWarn, warning, "address", addr.String()); err != nil {
 			return err
 		}
 	}
@@ -296,8 +298,8 @@ func (s *Server) Start() (err error) {
 		return err
 	}
 	attrs := []any{"address", address, "databases", names}
-	if tcpAddr != nil && unixAddr != nil {
-		attrs = append(attrs, "unix_address", unixAddr.String())
+	if s.core.listener != nil && s.core.unix != nil {
+		attrs = append(attrs, "unix_address", addrs[len(addrs)-1].String())
 	}
 	if err = s.logs.operational(context.Background(), slog.LevelInfo, "server started", attrs...); err != nil {
 		return err
@@ -308,30 +310,19 @@ func (s *Server) Start() (err error) {
 	s.mu.Lock()
 	s.stage = stageRunning
 	s.mu.Unlock()
-	if tcpAddr == nil && unixAddr == nil {
-		close(s.acceptDone)
-	} else {
-		go func() {
-			defer close(s.acceptDone)
-			if s.core.unix == nil {
-				s.core.serve(s.core.listener)
-				return
-			}
-			var accepts sync.WaitGroup
-			if s.core.listener != nil {
-				accepts.Go(func() { s.core.serve(s.core.listener) })
-			}
-			s.core.serve(s.core.unix)
-			accepts.Wait()
-		}()
-	}
+	go func() {
+		defer close(s.acceptDone)
+		s.core.acceptAll()
+	}()
 	go func() {
 		defer close(s.watchDone)
 		select {
 		case <-s.parent.Done():
-			s.selectTerminal(terminalGraceful)
+			s.selectTerminal(s.gracefulMode())
 		case <-s.core.ctx.Done():
-			s.selectTerminal(terminalGraceful)
+			if s.core.runtimeError() != nil {
+				s.selectTerminal(s.gracefulMode())
+			}
 		case <-s.stopWatch:
 		}
 	}()
@@ -385,15 +376,60 @@ func (s *Server) Log(ctx context.Context, level slog.Level, message string, args
 	return err
 }
 
-// Addr is the bound TCP address, or nil when TCP is disabled.
-func (s *Server) Addr() net.Addr { s.mu.Lock(); defer s.mu.Unlock(); return s.addr }
+// Addrs returns a defensive snapshot of the bound addresses, TCP first.
+func (s *Server) Addrs() []net.Addr {
+	s.mu.Lock()
+	addrs := s.addrs
+	s.mu.Unlock()
+	if len(addrs) == 0 {
+		return nil
+	}
+	snapshot := make([]net.Addr, len(addrs))
+	for i, addr := range addrs {
+		snapshot[i] = cloneAddr(addr)
+	}
+	return snapshot
+}
+
+// ListenWarnings returns a defensive snapshot of partial TCP bind failures
+// after binding in Postgres mode. The warning text remains available after shutdown.
+func (s *Server) ListenWarnings() []string {
+	s.mu.Lock()
+	warnings := s.listenWarnings
+	s.mu.Unlock()
+	return slices.Clone(warnings)
+}
+
+func (s *Server) tcpAddr() net.Addr {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.addrs) != 0 {
+		if addr, ok := s.addrs[0].(*net.TCPAddr); ok {
+			return addr
+		}
+	}
+	return nil
+}
+
+// Addr is the first bound TCP address, or nil when TCP is disabled.
+func (s *Server) Addr() net.Addr { return cloneAddr(s.tcpAddr()) }
 
 // UnixAddr is the bound Unix socket address, or nil without a Unix listener.
-func (s *Server) UnixAddr() net.Addr { s.mu.Lock(); defer s.mu.Unlock(); return s.unixAddr }
+func (s *Server) UnixAddr() net.Addr {
+	s.mu.Lock()
+	addrs := s.addrs
+	s.mu.Unlock()
+	if len(addrs) != 0 {
+		if addr, ok := addrs[len(addrs)-1].(*net.UnixAddr); ok {
+			return cloneAddr(addr)
+		}
+	}
+	return nil
+}
 
 // DSN returns an escaped PostgreSQL URL for the actual bound TCP address.
 func (s *Server) DSN(user, password, database string) (string, error) {
-	address := s.Addr()
+	address := s.tcpAddr()
 	if address == nil {
 		return "", errors.New("server has no bound TCP address")
 	}

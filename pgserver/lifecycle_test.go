@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -271,6 +272,47 @@ func TestEmbeddedServerLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestEmbeddedServerClusterPublicationGate(t *testing.T) {
+	initial, _, err := prepareCluster(context.Background(), Config{Cluster: &ClusterConfig{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"abort before selection", "abort after selection"} {
+		t.Run(name, func(t *testing.T) {
+			abortFirst := name == "abort before selection"
+			dir := t.TempDir()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			core, err := newServer(context.Background(), nil, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer core.stop()
+			// Start at the finalizer's quiescent, staged-save boundary without
+			// adding a production hook or racing a second lifecycle worker.
+			s := &Server{stage: stageRunning, terminal: terminalFast, core: core, activeCancel: cancel}
+			err = saveClusterState(ctx, dir, initial.engine, func() bool {
+				if abortFirst {
+					s.selectTerminal(terminalAbort)
+				}
+				publish := s.allowClusterPublish()
+				if !abortFirst {
+					s.selectTerminal(terminalAbort)
+				}
+				return publish
+			})
+			_, statErr := os.Stat(filepath.Join(dir, clusterStateName))
+			if abortFirst {
+				if !errors.Is(err, context.Canceled) || !errors.Is(statErr, os.ErrNotExist) {
+					t.Fatalf("abort before selection: save %v, state file %v", err, statErr)
+				}
+			} else if err != nil || statErr != nil || ctx.Err() != nil {
+				t.Fatalf("abort after selection: save %v, state file %v, context %v", err, statErr, ctx.Err())
+			}
+		})
+	}
 }
 
 func embeddedResult(t *testing.T, result <-chan error) error {

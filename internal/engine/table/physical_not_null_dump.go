@@ -17,7 +17,7 @@ func EmitPhysicalPrimaryCleanup(
 	table *catalog.Relation,
 	primary *catalog.UniqueConstraint,
 	emit func(string) error,
-	setOwner func(string) error,
+	setBootstrap func() error,
 ) error {
 	hasPhysicalKey := false
 	for _, attribute := range primary.Attributes {
@@ -34,7 +34,7 @@ func EmitPhysicalPrimaryCleanup(
 	for i, attribute := range primary.Attributes {
 		keys[i] = table.Columns[table.IndexForAttribute(attribute)].Name
 	}
-	if err := setOwner("postgres"); err != nil {
+	if err := setBootstrap(); err != nil {
 		return err
 	}
 	for _, attribute := range primary.Attributes {
@@ -51,7 +51,7 @@ func EmitPhysicalPrimaryCleanup(
 
 // Run at declaration time, before descendants or rows. The constructor creates
 // its real NN record; the CTE selects that record by key, never an assumed name.
-func (t *DumpRelation) EmitPhysicalNotNull(view catalog.Read, emit func(string) error, setOwner func(string) error) error {
+func (t *DumpRelation) EmitPhysicalNotNull(view catalog.Read, emit func(string) error, setOwner func(string) error, setBootstrap func() error) error {
 	if len(t.Descriptor.Constraints.PhysicalNotNull) == 0 {
 		return nil
 	}
@@ -67,7 +67,7 @@ func (t *DumpRelation) EmitPhysicalNotNull(view catalog.Read, emit func(string) 
 		if err := emit("ALTER TABLE ONLY " + qualified + " ALTER COLUMN " + catalog.QuoteIdentifier(column) + " SET NOT NULL;\n"); err != nil {
 			return err
 		}
-		if err := setOwner("postgres"); err != nil {
+		if err := setBootstrap(); err != nil {
 			return err
 		}
 		if err := emit(physicalNotNullCleanupSQL(qualified, column, "", nil) + ";\n"); err != nil {
@@ -96,7 +96,7 @@ func (t *DumpRelation) EmitPhysicalNotNull(view catalog.Read, emit func(string) 
 		if err := emit("ALTER TABLE ONLY " + qualified + " ADD CONSTRAINT " + catalog.QuoteIdentifier(primary.Name) + " " + text + ";\n"); err != nil {
 			return err
 		}
-		if err := EmitPhysicalPrimaryCleanup(view, t.Descriptor, primary, emit, setOwner); err != nil {
+		if err := EmitPhysicalPrimaryCleanup(view, t.Descriptor, primary, emit, setBootstrap); err != nil {
 			return err
 		}
 	}

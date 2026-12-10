@@ -472,7 +472,7 @@ func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) e
 		s.providers.hostAbsenceComment == "" {
 		return nil
 	}
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := emitDumpLines(w, s.providers.statements); err != nil {
@@ -499,7 +499,7 @@ func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) e
 		}
 		// This actual administrative command is the authenticated replay
 		// boundary for bootstrap pair removals, before any consumer DDL.
-		if err := w.forceOwner("postgres"); err != nil {
+		if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
 	}
@@ -516,7 +516,7 @@ func emitDumpProviderEvent(s *dumpScript, w *dumpWriter, oid ids.OID) error {
 	if len(statements) == 0 {
 		return nil
 	}
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	return emitDumpLines(w, statements)

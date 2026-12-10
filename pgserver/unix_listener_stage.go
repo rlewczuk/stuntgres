@@ -31,6 +31,11 @@ func newUnixSocketStage(path string, lock os.FileInfo) (_ *unixSocketStage, err 
 	if err != nil {
 		return nil, err
 	}
+	return newUnixSocketStageIn(parent, final, lock)
+}
+
+func newUnixSocketStageIn(parent *os.Root, final string, lock os.FileInfo) (_ *unixSocketStage, err error) {
+	dir := parent.Name()
 	s := &unixSocketStage{parent: parent, final: final}
 	defer func() {
 		if err != nil {

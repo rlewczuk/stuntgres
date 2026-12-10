@@ -42,6 +42,9 @@ func (h *functionHost) SessionActivityValue(kind functions.SessionActivityKind, 
 		stamp := cluster.Resets.StartedAt
 		if kind == functions.ActivityConfigLoad {
 			stamp = cluster.Resets.ConfigLoadedAt
+			if loaded := scope.Op.EffectiveSettings().ConfigLoadTime(); !loaded.IsZero() {
+				stamp = loaded.UnixMicro() - activityEpochUnixMicros
+			}
 		}
 		return sqltype.TimestampValue(result, stamp)
 	}

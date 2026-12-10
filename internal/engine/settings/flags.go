@@ -103,6 +103,8 @@ func builtinFlags(name string) Flags {
 		"deadlock_timeout",
 		"debug_pretty_print",
 		"debug_print_parse",
+		"debug_print_plan",
+		"debug_print_rewritten",
 		"default_statistics_target",
 		"default_table_access_method",
 		"default_tablespace",

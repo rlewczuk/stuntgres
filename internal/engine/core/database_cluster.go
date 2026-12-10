@@ -78,11 +78,13 @@ type exportedSnapshots struct {
 // targets is immutable after each publication; runtimes retain independent
 // storage, object domains, visibility and session registries.
 type DatabaseCluster struct {
-	Resets        statsResetTimes
-	Mu            sync.Mutex
-	Roles         access.RoleStore
-	Locks         *lock.Manager
-	RoleDomain    ids.Domain
+	Resets     statsResetTimes
+	Mu         sync.Mutex
+	Roles      access.RoleStore
+	Locks      *lock.Manager
+	RoleDomain ids.Domain
+	// DefaultTarget owns shared runtime state even after its database is dropped.
+	// It is selectable only while registered in Targets.
 	DefaultTarget *Engine
 	Targets       map[string]*Engine
 	NextOID       ids.OID

@@ -25,6 +25,7 @@ import (
 // it under Engine.mu and calls CaptureDump inside that window; it never outlives
 // the window.
 type Source struct {
+	Scope DumpScope
 	// Catalog, OriginalCatalog, the two role reads, ConstraintReplay and
 	// ACLOutput become the Capture's fields of the same names.
 	Catalog, OriginalCatalog   catalog.Read
@@ -96,12 +97,26 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	preamble, err := dumpBuiltinSchemaPreamble(source.State, source.DomainRoles)
+	var preamble []string
+	var bootstrapName string
+	var err error
+	if source.Scope == FixtureDump {
+		preamble, err = dumpBuiltinSchemaPreamble(source.State, source.DomainRoles)
+	} else {
+		bootstrap, lookupErr := source.DomainRoles.Descriptor(source.Bootstrap)
+		if lookupErr != nil {
+			return nil, lookupErr
+		}
+		bootstrapName = bootstrap.Name
+		preamble, err = dumpBuiltinSchemaPreambleAs(source.State, source.DomainRoles, bootstrapName)
+	}
 	if err != nil {
 		return nil, err
 	}
 	c := &dumpCollection{
 		Capture: &Capture{
+			scope:                source.Scope,
+			bootstrapName:        bootstrapName,
 			Catalog:              source.Catalog,
 			OriginalCatalog:      source.OriginalCatalog,
 			OriginalRoles:        source.OriginalRoles,
@@ -315,6 +330,9 @@ func collectTablespaceDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 	t := d.(*catalog.Tablespace)
 	if err := catalog.Validate(catalog.TablespaceProvider{}, c.Catalog, t); err != nil {
 		return err
+	}
+	if c.scope != FixtureDump {
+		return nil
 	}
 	for _, builtin := range catalog.BuiltinTablespaces {
 		if t.Address().ObjectID == builtin.OID && t.Name() != builtin.Name {

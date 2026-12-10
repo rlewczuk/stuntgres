@@ -7,7 +7,9 @@ import (
 
 func main() {
 	if err := runCLI(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "stuntgres:", err)
+		if _, reported := err.(postgresExitError); !reported {
+			fmt.Fprintln(os.Stderr, "stuntgres:", err)
+		}
 		os.Exit(1)
 	}
 }

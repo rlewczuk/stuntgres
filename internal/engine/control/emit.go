@@ -19,11 +19,23 @@ import (
 type dumpWriter struct {
 	ctx               context.Context
 	dst               io.Writer
+	bootstrapName     string
 	currentOwner      string
 	comparisonContext bool
 	seal              hash.Hash
 	sealBuffer        []byte
 }
+
+func bootstrapOwner(name string) string {
+	if name == "" {
+		return "postgres"
+	}
+	return name
+}
+
+func (w *dumpWriter) bootstrapOwner() string { return bootstrapOwner(w.bootstrapName) }
+func (w *dumpWriter) setBootstrap() error    { return w.setOwner(w.bootstrapOwner()) }
+func (s *dumpScript) bootstrapOwner() string { return bootstrapOwner(s.bootstrapName) }
 
 // emit writes one block of statements and honors cancellation before and
 // after the write.
@@ -150,7 +162,7 @@ func (s *dumpScript) table(oid ids.OID) table.DumpRelation {
 
 // dumpBootstrapOwner replays post-data phases as the existing bootstrap
 // authority.
-func dumpBootstrapOwner(*dumpScript, dump.Event) string { return "postgres" }
+func dumpBootstrapOwner(s *dumpScript, _ dump.Event) string { return s.bootstrapOwner() }
 
 func dumpTableOwner(s *dumpScript, event dump.Event) string { return s.table(event.OID).Owner }
 
@@ -159,7 +171,7 @@ func dumpTableOwner(s *dumpScript, event dump.Event) string { return s.table(eve
 func dumpInvalidConstraintOwner(s *dumpScript, event dump.Event) string {
 	t := s.table(event.OID)
 	if catalog.InheritanceParticipant(s.OriginalCatalog, t.Descriptor) {
-		return "postgres"
+		return s.bootstrapOwner()
 	}
 	return t.Owner
 }
@@ -230,7 +242,7 @@ func emitDumpRows(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.
 		return err
 	}
 	t := s.table(event.OID)
-	if t.Owner == "postgres" && w.currentOwner == t.Owner {
+	if t.Owner == w.bootstrapOwner() && w.currentOwner == t.Owner {
 		// The established bootstrap authority already reconstructs these rows.
 		return t.EmitRows(ctx, s.OriginalCatalog, w.emit)
 	}
@@ -316,7 +328,7 @@ func emitDumpInheritanceChecks(ctx context.Context, s *dumpScript, w *dumpWriter
 		member.Descriptor = &d
 		owner := t.Owner
 		if t.RecipePlaceholders {
-			owner = "postgres"
+			owner = w.bootstrapOwner()
 		}
 		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, owner, func(emit func(string) error) error {
 			only := !t.RecipePlaceholders &&
@@ -337,10 +349,10 @@ func emitDumpInheritedForeignKeys(_ context.Context, s *dumpScript, w *dumpWrite
 
 func emitDumpRetiredConstraints(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
-	if err := t.EmitRetiredConstraints(s.OriginalCatalog, false, w.emit, w.setOwner); err != nil {
+	if err := t.EmitRetiredConstraints(s.OriginalCatalog, false, w.emit, w.setBootstrap); err != nil {
 		return err
 	}
-	return t.EmitRetiredConstraints(s.OriginalCatalog, true, w.emit, w.setOwner)
+	return t.EmitRetiredConstraints(s.OriginalCatalog, true, w.emit, w.setBootstrap)
 }
 
 func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
@@ -355,7 +367,7 @@ func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, eve
 		}
 		// A domain owner need not have schema USAGE. Retain the existing
 		// bootstrap replay authority, without transferring ownership.
-		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, "postgres", func(emit func(string) error) error {
+		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, w.bootstrapOwner(), func(emit func(string) error) error {
 			return emit(text)
 		}); err != nil {
 			return err

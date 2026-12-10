@@ -35,7 +35,7 @@ func (s *Server) DialFunc() func(context.Context, string, string) (net.Conn, err
 			return nil, err
 		}
 		s.mu.Lock()
-		if s.stage != stageRunning || s.terminal != terminalNone {
+		if s.stage != stageRunning || s.terminal > terminalSmart {
 			s.mu.Unlock()
 			return nil, net.ErrClosed
 		}

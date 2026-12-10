@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/storage"
@@ -20,11 +21,15 @@ import (
 // needs and hands it to control.CaptureDump. The caller
 // holds Engine.mu and releases it once on return.
 func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, error) {
+	return captureDumpScopeLocked(e, ctx, control.FixtureDump, e.Cluster.CopyReplicationOriginProgressLocked())
+}
+
+func captureDumpScopeLocked(e *core.Engine, ctx context.Context, scope control.DumpScope, progress map[ids.OID]uint64) (*control.Capture, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	state := e.Catalog.State
-	if err := control.CheckPortable(state); err != nil {
+	if err := scope.CheckPortable(state); err != nil {
 		return nil, err
 	}
 	catalogView := e.Catalog.Read(state)
@@ -51,6 +56,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 	}
 	return control.CaptureDump(ctx, control.Source{
 		Catalog:          catalogView,
+		Scope:            scope,
 		OriginalCatalog:  originalCatalog,
 		OriginalRoles:    originalRoles,
 		DomainRoles:      domainRoles,
@@ -64,7 +70,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 		Frontier:         e.Visibility.CommitSeq(),
 		Bootstrap:        e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID),
 		Foreign:          e.Foreign,
-		OriginProgress:   e.Cluster.CopyReplicationOriginProgressLocked(),
+		OriginProgress:   progress,
 		RelationMetadata: e.Storage.RelationMetadata,
 		StatisticsCodec: func() storage.StatisticsSnapshotCodec {
 			return core.StatisticsSnapshotCodec(ctx, e, originalCatalog)

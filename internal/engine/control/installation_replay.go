@@ -323,7 +323,7 @@ func emitDumpInstallationCompletion(ctx context.Context, s *dumpScript, w *dumpW
 	if len(s.installation.metadata) == 0 {
 		return nil
 	}
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := emitDumpLines(w, s.installation.membershipStatements); err != nil {

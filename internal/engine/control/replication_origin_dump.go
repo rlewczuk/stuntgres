@@ -16,6 +16,9 @@ func collectReplicationOriginDump(_ context.Context, c *dumpCollection, _ ids.Ob
 	if err := (catalog.ReplicationOriginProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
+	if c.scope == ClusterDatabaseDump && d.Subscription == (ids.ObjectAddress{}) {
+		return nil
+	}
 	if subscription, ok := c.Catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.Catalog.CatalogOwner().DatabaseAddress() {
 		return nil
 	}
@@ -31,7 +34,7 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 			if err != nil {
 				return err
 			}
-			if !bootstrap.Superuser {
+			if !bootstrap.Superuser && s.scope == FixtureDump {
 				return fmt.Errorf("stuntgres: dump replication origin bootstrap authority is unavailable")
 			}
 			if err := w.setOwner(bootstrap.Name); err != nil {

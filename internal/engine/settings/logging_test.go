@@ -25,6 +25,8 @@ var loggingExpectations = []loggingExpectation{
 	{name: "cluster_name", kind: String, access: StartupOnly, unit: UnitNone, initial: "", boot: "", alternate: "probe", show: "probe", raw: "probe", category: "Reporting and Logging / Process Title", description: "Sets the name of the cluster, which is included in the process title.", extra: "", min: 0, max: 0},
 	{name: "debug_pretty_print", kind: Boolean, access: Session, unit: UnitNone, initial: "on", boot: "on", alternate: "off", show: "off", raw: "off", category: "Reporting and Logging / What to Log", description: "Indents parse and plan tree displays.", extra: "", min: 0, max: 0},
 	{name: "debug_print_parse", kind: Boolean, access: Session, unit: UnitNone, initial: "off", boot: "off", alternate: "on", show: "on", raw: "on", category: "Reporting and Logging / What to Log", description: "Logs each query's parse tree.", extra: "", min: 0, max: 0},
+	{name: "debug_print_plan", kind: Boolean, access: Session, unit: UnitNone, initial: "off", boot: "off", alternate: "on", show: "on", raw: "on", category: "Reporting and Logging / What to Log", description: "Logs each query's execution plan."},
+	{name: "debug_print_rewritten", kind: Boolean, access: Session, unit: UnitNone, initial: "off", boot: "off", alternate: "on", show: "on", raw: "on", category: "Reporting and Logging / What to Log", description: "Logs each query's rewritten parse tree."},
 	{name: "event_source", kind: String, access: StartupOnly, unit: UnitNone, initial: "PostgreSQL", boot: "PostgreSQL", alternate: "probe", show: "probe", raw: "probe", category: "Reporting and Logging / Where to Log", description: "Sets the application name used to identify PostgreSQL messages in the event log.", extra: "", min: 0, max: 0},
 	{name: "log_autovacuum_min_duration", kind: Integer, access: Sighup, unit: Milliseconds, initial: "10min", boot: "600000", alternate: "2s", show: "2s", raw: "2000", category: "Reporting and Logging / What to Log", description: "Sets the minimum execution time above which autovacuum actions will be logged.", extra: "-1 disables logging autovacuum actions. 0 means log all autovacuum actions.", min: -1, max: 2147483647},
 	{name: "log_checkpoints", kind: Boolean, access: Sighup, unit: UnitNone, initial: "on", boot: "on", alternate: "off", show: "off", raw: "off", category: "Reporting and Logging / What to Log", description: "Logs each checkpoint.", extra: "", min: 0, max: 0},
@@ -84,7 +86,7 @@ func TestLoggingSettingsDefinitions(t *testing.T) {
 			t.Fatal("bounds", tc.name, d)
 		}
 	}
-	if len(seen) != 42 || len(loggingBuiltins) != 41 {
+	if len(seen) != 44 || len(loggingBuiltins) != 43 {
 		t.Fatal("family inventory", len(seen), len(loggingBuiltins))
 	}
 	count := 0

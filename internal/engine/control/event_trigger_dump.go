@@ -34,7 +34,7 @@ func (s *dumpScript) prepareEventTriggers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if !owner.Superuser {
+		if !owner.Superuser && (s.scope == FixtureDump || d.Owner != s.OriginalRoles.BootstrapRef()) {
 			return fmt.Errorf("stuntgres: dump cannot serialize event trigger %q owned by non-superuser %q", d.Name(), owner.Name)
 		}
 		function, ok := read.Get(d.Function.Address).(*catalog.Procedure)

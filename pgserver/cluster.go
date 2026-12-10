@@ -13,7 +13,6 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/serverref"
 )
 
@@ -27,19 +26,23 @@ type ClusterConfig struct {
 	Reference         string // optional PostgreSQL authority, with no database path
 	HBA               []HBARule
 	Settings          []string // ordered name=value assignments
+	FileSettings      []FileSetting
+	DataDir           string // Configured data directory and default state directory.
+	StateDir          string // Optional override for physical state I/O only.
+	ConfigFile        string // Selected configuration path; does not parse the file.
 }
 
 type cluster struct {
-	engine             *core.Engine
-	hba                []hbaRule
-	mockKey            [32]byte
-	passwordEncryption string
-	scramIterations    int
-	port               int
-	socketDir          string
-	socketMode         os.FileMode
-	bootstrapDatabase  string
-	reference          *serverref.Config
+	engine            *core.Engine
+	hba               []hbaRule
+	mockKey           [32]byte
+	port              int
+	listenAddresses   string
+	dataDir           string
+	socketDir         string
+	socketMode        os.FileMode
+	bootstrapDatabase string
+	reference         *serverref.Config
 }
 
 func prepareCluster(ctx context.Context, cfg Config) (*cluster, string, error) {
@@ -75,14 +78,10 @@ func prepareCluster(ctx context.Context, cfg Config) (*cluster, string, error) {
 	if _, err = rand.Read(c.mockKey[:]); err != nil {
 		return nil, "", err
 	}
-	c.bootstrapDatabase, err = bootstrapDatabaseName(input.BootstrapDatabase)
-	if err != nil {
-		return nil, "", err
-	}
 
 	var host, bindPort string
 	var fixedPort int
-	if cfg.Listen != "" {
+	if !cfg.Postgres && cfg.Listen != "" {
 		host, bindPort, err = net.SplitHostPort(cfg.Listen)
 		if err != nil {
 			return nil, "", err
@@ -94,80 +93,95 @@ func prepareCluster(ctx context.Context, cfg Config) (*cluster, string, error) {
 			}
 		}
 	}
-	assignments := input.Settings
-	var hasPort, hasListen, hasSocketDir bool
-	for _, assignment := range assignments {
-		name, _, _ := strings.Cut(assignment, "=")
-		switch settings.FoldName(name) {
-		case "port":
-			hasPort = true
-		case "listen_addresses":
-			hasListen = true
-		case "unix_socket_directories":
-			hasSocketDir = true
-		}
-	}
-	if !hasPort && fixedPort != 0 {
-		assignments = append(assignments, "port="+strconv.Itoa(fixedPort))
-	}
-	if !hasListen {
-		addresses := host
-		if cfg.Listen != "" && addresses == "" {
-			addresses = "*"
-		}
-		assignments = append(assignments, "listen_addresses="+addresses)
-	}
-	if !hasSocketDir && input.SocketDir != "" {
-		assignments = append(assignments, "unix_socket_directories="+formatSocketDir(input.SocketDir))
-	}
-	c.engine, err = engine.NewConfiguredCluster(ctx, core.Startup{
-		BootstrapUser: input.BootstrapUser, BootstrapPassword: input.BootstrapPassword, Settings: assignments,
-	})
+	startup, err := c.clusterStartup(cfg, fixedPort, host)
 	if err != nil {
 		return nil, "", err
 	}
-	// Use the typed engine values; the adapter never reparses a numeric setting.
-	defs := c.engine.Settings.Definitions()
-	c.port = int(defs["port"].DefaultValue().Number)
-	c.socketMode = os.FileMode(defs["unix_socket_permissions"].DefaultValue().Number)
-	c.passwordEncryption = defs["password_encryption"].DefaultValue().Text
-	c.scramIterations = int(defs["scram_iterations"].DefaultValue().Number)
-	if fixedPort != 0 && fixedPort != c.port {
-		return nil, "", errors.New("TCP listen port conflicts with startup setting port")
-	}
-	listen := cfg.Listen
-	if listen != "" && bindPort == "" {
-		listen = net.JoinHostPort(host, strconv.Itoa(c.port))
-	}
-	if hasSocketDir {
-		c.socketDir, err = parseSocketDir(defs["unix_socket_directories"].DefaultValue().Text)
-		if err != nil {
-			return nil, "", err
-		}
-	} else {
-		c.socketDir = input.SocketDir
-	}
-	if c.socketDir != "" {
-		c.socketDir, err = absoluteSocketDir(c.socketDir)
+	if c.dataDir != "" {
+		c.engine, err = loadClusterState(ctx, c.dataDir, startup)
 		if err != nil {
 			return nil, "", err
 		}
 	}
-	if hasSocketDir && input.SocketDir != "" {
-		dir, err := absoluteSocketDir(input.SocketDir)
+	fresh := c.engine == nil
+	if fresh {
+		c.bootstrapDatabase, err = bootstrapDatabaseName(input.BootstrapDatabase)
 		if err != nil {
 			return nil, "", err
 		}
-		if dir != c.socketDir {
-			return nil, "", errors.New("socket directory conflicts with startup setting unix_socket_directories")
+		startup.BootstrapUser = input.BootstrapUser
+		startup.BootstrapPassword = input.BootstrapPassword
+		c.engine, err = engine.NewConfiguredCluster(ctx, startup)
+		if err != nil {
+			return nil, "", err
 		}
 	}
-	if c.bootstrapDatabase != "" && c.bootstrapDatabase != "postgres" {
-		if err := createBootstrapDatabase(ctx, c.engine, c.bootstrapDatabase); err != nil {
-			return nil, "", err
+
+	hasSocketDir := hasStartupSetting(input, "unix_socket_directories")
+	listen, err := c.configureClusterListeners(cfg, fixedPort, host, bindPort, hasSocketDir)
+	if err != nil {
+		return nil, "", err
+	}
+	if fresh {
+		if c.bootstrapDatabase != "" && c.bootstrapDatabase != "postgres" {
+			if err := createBootstrapDatabase(ctx, c.engine, c.bootstrapDatabase); err != nil {
+				return nil, "", err
+			}
+		}
+		if c.dataDir != "" {
+			if err := saveClusterState(ctx, c.dataDir, c.engine, nil); err != nil {
+				return nil, "", err
+			}
 		}
 	}
 	return c, listen, nil
+}
+
+func (c *cluster) configureClusterListeners(cfg Config, fixedPort int, host, bindPort string, hasSocketDir bool) (string, error) {
+	// Listener and authentication setup consume validated, typed values.
+	defs := c.engine.Settings.Definitions()
+	c.port = int(defs["port"].DefaultValue().Number)
+	c.listenAddresses = defs["listen_addresses"].DefaultValue().Text
+	c.socketMode = os.FileMode(defs["unix_socket_permissions"].DefaultValue().Number)
+	if fixedPort != 0 && fixedPort != c.port {
+		return "", errors.New("TCP listen port conflicts with startup setting port")
+	}
+	listen := cfg.Listen
+	if cfg.Postgres {
+		listen = ""
+	} else if listen != "" && bindPort == "" {
+		listen = net.JoinHostPort(host, strconv.Itoa(c.port))
+	}
+	var err error
+	socket := defs["unix_socket_directories"]
+	if cfg.Postgres || hasSocketDir {
+		c.socketDir, err = parseSocketDir(socket.DefaultValue().Text)
+		if err != nil {
+			return "", socketSettingError(socket, err)
+		}
+	} else {
+		c.socketDir = cfg.Cluster.SocketDir
+	}
+	var socketBase string
+	if cfg.Postgres {
+		socketBase = cfg.Cluster.DataDir
+	}
+	if c.socketDir != "" {
+		c.socketDir, err = absoluteSocketDir(c.socketDir, socketBase)
+		if err != nil {
+			return "", socketSettingError(socket, err)
+		}
+	}
+	if !cfg.Postgres && hasSocketDir && cfg.Cluster.SocketDir != "" {
+		dir, err := absoluteSocketDir(cfg.Cluster.SocketDir, "")
+		if err != nil {
+			return "", err
+		}
+		if dir != c.socketDir {
+			return "", errors.New("socket directory conflicts with startup setting unix_socket_directories")
+		}
+	}
+	return listen, nil
 }
 
 func bootstrapDatabaseName(name string) (string, error) {
@@ -204,9 +218,12 @@ func parseSocketDir(value string) (string, error) {
 	return "", errors.New("unix_socket_directories must name one filesystem directory")
 }
 
-func absoluteSocketDir(dir string) (string, error) {
+func absoluteSocketDir(dir, relativeTo string) (string, error) {
 	if strings.HasPrefix(dir, "@") {
 		return "", errors.New("Unix sockets require a filesystem directory, not an abstract socket")
+	}
+	if relativeTo != "" && !filepath.IsAbs(dir) {
+		dir = filepath.Join(relativeTo, dir)
 	}
 	dir, err := filepath.Abs(dir)
 	if err != nil {

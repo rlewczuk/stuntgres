@@ -56,11 +56,17 @@ func (e *Engine) ProtocolAuthorizationStatus(s *session.Session) (name string, s
 	}
 	return selected.Name, current.Superuser, false, nil
 }
-func (e *Engine) ResolveLogin(name string) (authorization.PrincipalRef, error) {
+
+// LookupClusterRole resolves cluster login authority without depending on
+// the lifetime of the database that originally hosted the cluster.
+func (e *Engine) LookupClusterRole(name string) (authorization.RoleDescriptor, bool) {
 	e.Mu.Lock()
-	roles := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
-	d, ok := roles.Lookup(name)
-	e.Mu.Unlock()
+	defer e.Mu.Unlock()
+	return e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).Lookup(name)
+}
+
+func (e *Engine) ResolveLogin(name string) (authorization.PrincipalRef, error) {
+	d, ok := e.LookupClusterRole(name)
 	if !ok {
 		return authorization.PrincipalRef{}, fmt.Errorf("stuntgres: authenticated role %q does not exist", name)
 	}

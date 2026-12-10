@@ -3,8 +3,6 @@ package pgsession
 import (
 	"context"
 	"errors"
-
-	"stuntgres/internal/engine/session"
 )
 
 var ErrUnknownMessage = errors.New("pgsession: unknown frontend message type")
@@ -17,24 +15,7 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 	s.refreshEncoding()
 	switch m.Tag {
 	case 'Q':
-		input := Input{Body: m.Body, Encoding: s.codec.policy(), Ctx: ctx}
-		source, e := input.sqlString(s.observer)
-		if e == nil {
-			e = input.End()
-		}
-		if s.observer != nil {
-			s.observer.Step(m.Tag, 0, "", session.ProtocolContext{Source: source})
-		}
-		s.transport.Release(m)
-		if e != nil {
-			e = s.rejectCommand(e)
-			err = s.WriteSQLError(ctx, source, e)
-			if err == nil {
-				err = s.readyBoundary()
-			}
-		} else {
-			err = s.executeSimple(ctx, source)
-		}
+		err = s.executeSimple(ctx, m)
 	case 'P', 'B', 'D', 'E', 'C':
 		s.state = protocolExtended
 		err = s.extendedCommand(ctx, m)
@@ -59,6 +40,7 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 			op.Done()
 		}
 		s.transport.Release(m)
+		s.refreshEncoding()
 		if e != nil {
 			err = s.WriteSQLError(ctx, "", e)
 		}
@@ -78,7 +60,7 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 			err = s.transport.Flush()
 		}
 	case 'F':
-		err = s.functionCommand(ctx, &Input{Body: m.Body, Encoding: s.codec.policy(), Ctx: ctx})
+		err = s.functionCommand(ctx, &Input{Body: m.Body, Ctx: ctx})
 		s.transport.Release(m)
 	case 'd', 'c', 'f':
 		s.transport.Release(m)

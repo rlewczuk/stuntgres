@@ -53,6 +53,7 @@ var _ ddl.Allocator = (*catalog.Store)(nil)
 // importState holds restore/import state. Private-stage captures are initialized
 // before use; the mutable initialization-origin association is guarded by Engine.Mu.
 type importState struct {
+	clusterImage              bool // Private stage restores the cluster before it admits clients.
 	Targets                   map[authorization.PrincipalRef]authorization.PrincipalRef
 	ParameterPredecessor      *catalog.State // Parameter authority captured before Restore input.
 	originProgressPredecessor *originProgressPredecessor
@@ -155,7 +156,7 @@ func (startup Startup) ConfigureCluster(ctx context.Context) (ConfiguredStartup,
 		TrackCommitTimestamps: startup.TrackCommitTimestamp,
 		LogicalWAL:            startup.LogicalWAL,
 	})
-	registry, err := registry.WithStartupOptions(startup.Settings)
+	registry, err := registry.WithClusterOptions(startup.Settings, startup.SettingOptions)
 	if err != nil {
 		return ConfiguredStartup{}, err
 	}

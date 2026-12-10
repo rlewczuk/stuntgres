@@ -22,6 +22,17 @@ func (s *Session) AcquireCommand(ctx context.Context) (*Operation, parser.Option
 		return nil, parser.Options{}, err
 	}
 	s.Settings.Mu.Lock()
+	changed, err := s.Settings.refreshStartupSettingsLocked(op)
+	if err != nil {
+		s.Settings.Mu.Unlock()
+		op.Done()
+		return nil, parser.Options{}, err
+	}
+	if changed {
+		s.Mu.Lock()
+		s.PublishTimeoutSettingsLocked(s.Settings, true, start)
+		s.Mu.Unlock()
+	}
 	standard := s.Settings.TypedValue("standard_conforming_strings").Boolean
 	op.NonstandardStrings = !standard
 	timeout := s.Settings.TypedValue("statement_timeout").Number

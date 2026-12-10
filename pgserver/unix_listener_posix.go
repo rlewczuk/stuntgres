@@ -21,11 +21,17 @@ func listenUnix(dir string, port int, mode os.FileMode) (_ *unixSocketListener, 
 	if len(path) >= len(syscall.RawSockaddrUnix{}.Path) {
 		return nil, &os.PathError{Op: "bind Unix socket", Path: path, Err: syscall.ENAMETOOLONG}
 	}
-	lock, info, fresh, err := claimSocketLock(path+".lock", syscall.Flock)
+	directory, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	l := &unixSocketListener{lock: lock, path: path}
+	name := filepath.Base(path)
+	lockName := name + ".lock"
+	lock, info, fresh, err := claimSocketLock(directory, lockName, syscall.Flock)
+	if err != nil {
+		return nil, errors.Join(err, directory.Close())
+	}
+	l := &unixSocketListener{lock: lock, path: path, directory: directory}
 	defer func() {
 		if err != nil {
 			if l.UnixListener != nil {
@@ -37,7 +43,7 @@ func listenUnix(dir string, port int, mode os.FileMode) (_ *unixSocketListener, 
 
 	if fresh {
 		l.lockInfo = info
-		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		if _, err := directory.Lstat(name); !errors.Is(err, os.ErrNotExist) {
 			if err == nil {
 				err = &os.PathError{Op: "bind Unix socket", Path: path, Err: os.ErrExist}
 			}
@@ -54,7 +60,7 @@ func listenUnix(dir string, port int, mode os.FileMode) (_ *unixSocketListener, 
 	if err := l.bind(mode); err != nil {
 		return nil, err
 	}
-	if err := verifySocketInode(lock.Name(), info); err != nil {
+	if err := verifySocketInode(directory, lockName, info); err != nil {
 		return nil, err
 	}
 	return l, nil
@@ -63,7 +69,12 @@ func listenUnix(dir string, port int, mode os.FileMode) (_ *unixSocketListener, 
 // Bound sockets are configured in a pinned private directory before they
 // listen. Atomic no-replace publication then makes that inode reachable.
 func (l *unixSocketListener) bind(mode os.FileMode) (err error) {
-	stage, err := newUnixSocketStage(l.path, l.lockInfo)
+	// The listener keeps its own pin after this staging handle closes.
+	parent, err := l.directory.OpenRoot(".")
+	if err != nil {
+		return err
+	}
+	stage, err := newUnixSocketStageIn(parent, filepath.Base(l.path), l.lockInfo)
 	if err != nil {
 		return err
 	}
@@ -96,7 +107,7 @@ func (l *unixSocketListener) bind(mode os.FileMode) (err error) {
 	l.UnixListener.SetUnlinkOnClose(false)
 	// Complete the record before linking: after this point a process crash
 	// can leave two links to the same socket, but both are accountable.
-	if err := verifySocketInode(l.lock.Name(), l.lockInfo); err != nil {
+	if err := verifySocketInode(l.directory, filepath.Base(l.lock.Name()), l.lockInfo); err != nil {
 		return err
 	}
 	record := socketStageRecord{entry: stage.entry, dir: socketInodeID(stage.entryInfo), socket: socketInodeID(stage.socket)}
@@ -110,18 +121,19 @@ func (l *unixSocketListener) bind(mode os.FileMode) (err error) {
 	if err := stage.removeBoundMember(); err != nil {
 		return err
 	}
-	return verifySocketInode(l.path, l.socketInfo)
+	return verifySocketInode(l.directory, filepath.Base(l.path), l.socketInfo)
 }
 
-func claimSocketLock(path string, flock func(int, int) error) (_ *os.File, _ os.FileInfo, _ bool, err error) {
-	lock, fresh, err := openSocketLock(path)
+func claimSocketLock(directory *os.Root, name string, flock func(int, int) error) (_ *os.File, _ os.FileInfo, _ bool, err error) {
+	path := filepath.Join(directory.Name(), name)
+	lock, fresh, err := openSocketLock(directory, name)
 	if err != nil {
 		return nil, nil, false, err
 	}
 	var owned os.FileInfo
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, removeSocketInode(path, owned), lock.Close())
+			err = errors.Join(err, removeSocketInode(directory, name, owned), lock.Close())
 		}
 	}()
 	info, err := lock.Stat()
@@ -140,19 +152,19 @@ func claimSocketLock(path string, flock func(int, int) error) (_ *os.File, _ os.
 	if err := flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return nil, nil, false, &os.PathError{Op: "take Unix socket lock", Path: path, Err: err}
 	}
-	if err := verifySocketInode(path, info); err != nil {
+	if err := verifySocketInode(directory, name, info); err != nil {
 		return nil, nil, false, err
 	}
 	return lock, info, fresh, nil
 }
 
-func openSocketLock(path string) (*os.File, bool, error) {
+func openSocketLock(directory *os.Root, name string) (*os.File, bool, error) {
 	flags := os.O_RDWR | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
-	lock, err := os.OpenFile(path, flags|os.O_CREATE|os.O_EXCL, 0600)
+	lock, err := directory.OpenFile(name, flags|os.O_CREATE|os.O_EXCL, 0600)
 	if !errors.Is(err, os.ErrExist) {
 		return lock, err == nil, err
 	}
-	lock, err = os.OpenFile(path, flags, 0)
+	lock, err = directory.OpenFile(name, flags, 0)
 	return lock, false, err
 }
 
@@ -161,13 +173,13 @@ func ownedSocketFile(info os.FileInfo) bool {
 	return stat.Uid == uint32(os.Geteuid()) && stat.Nlink == 1
 }
 
-func verifySocketInode(path string, expected os.FileInfo) error {
-	current, err := os.Lstat(path)
+func verifySocketInode(directory *os.Root, name string, expected os.FileInfo) error {
+	current, err := directory.Lstat(name)
 	if err != nil {
 		return err
 	}
 	if !os.SameFile(current, expected) || !ownedSocketFile(current) {
-		return &os.PathError{Op: "verify Unix socket ownership", Path: path, Err: os.ErrInvalid}
+		return &os.PathError{Op: "verify Unix socket ownership", Path: filepath.Join(directory.Name(), name), Err: os.ErrInvalid}
 	}
 	return nil
 }

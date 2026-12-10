@@ -42,6 +42,8 @@ func (s *Session) functionCommand(ctx context.Context, input *Input) error {
 		return s.readyBoundary()
 	}
 	defer op.Done()
+	s.refreshEncoding()
+	input.Encoding = s.codec.policy()
 	scope, err := s.engine.StartStatement(op)
 	var field session.ProtocolField
 	var transportErr error

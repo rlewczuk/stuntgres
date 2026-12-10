@@ -158,6 +158,7 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 	s.Mu.Lock()
 	facts := make([]pgcatalog.SettingsFact, 0, len(r.registry.Order()))
 	err = s.VisitDefinitionsLocked(r.registry, func(d settings.Definition) error {
+		d = s.StartupDefinitionLocked(d)
 		name := d.Name
 		if d.ReadRestricted && !readRestricted {
 			return nil
@@ -179,11 +180,12 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 		case "transaction_deferrable":
 			value = settings.Value{Boolean: s.CurrentDeferrable}
 		}
+		origin, hasOrigin := s.StartupOriginLocked(r.registry, d)
 		source := "default"
-		if d.NativeStartup != nil && !d.NativeStartup.ResetNull {
+		if hasOrigin && !origin.ResetNull {
 			source = "override"
-			if d.NativeStartup.Source != "" {
-				source = d.NativeStartup.Source
+			if origin.Source != "" {
+				source = origin.Source
 			}
 		}
 		if captured, present := s.DefaultSources[name]; present {
@@ -195,6 +197,11 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 		if _, present := s.Values[name]; present {
 			source = "session"
 		}
+		var sourceFile string
+		var sourceLine int
+		if readRestricted && source == settings.SourceFile {
+			sourceFile, sourceLine = origin.File, origin.Line
+		}
 		facts = append(
 			facts,
 			pgcatalog.SettingsFact{
@@ -202,6 +209,8 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 				Value:         value,
 				Reset:         s.DefaultTyped[name],
 				Source:        source,
+				SourceFile:    sourceFile,
+				SourceLine:    sourceLine,
 				ResetCaptured: s.ProviderDefaults[name] || s.DefaultSources[name] != session.DefaultSourceDefault,
 			},
 		)

@@ -245,7 +245,7 @@ func (p *installationSchedule) install(index int) error {
 		return fmt.Errorf("stuntgres: overlapping same-name installation replay")
 	}
 	if item.recipe.Provider != "plpgsql" {
-		owner := "postgres"
+		owner := p.script.bootstrapOwner()
 		if item.ext != nil {
 			role, err := p.script.DomainRoles.Descriptor(item.ext.Owner)
 			if err != nil {
@@ -286,6 +286,10 @@ func (p *installationSchedule) install(index int) error {
 		if err := p.script.stageInstallationFamilies(item); err != nil {
 			return err
 		}
+		bootstrap := "postgres"
+		if p.script.bootstrapName != "" {
+			bootstrap = catalog.QuoteIdentifier(p.script.bootstrapName)
+		}
 		p.script.installation.statements = append(
 			p.script.installation.statements,
 			"SET SESSION AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n",
@@ -294,7 +298,7 @@ func (p *installationSchedule) install(index int) error {
 				"'",
 				"''",
 			)+"';\n",
-			"SET SESSION AUTHORIZATION postgres;\n",
+			"SET SESSION AUTHORIZATION "+bootstrap+";\n",
 		)
 		if initial != item.recipe.Version {
 			// Destination owner attributes need not match the source's. CREATE

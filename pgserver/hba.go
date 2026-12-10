@@ -87,7 +87,7 @@ func (c *client) authenticateCluster(ctx context.Context) (authorization.Princip
 	cluster := c.server.cluster
 	conn, local := c.socket.(*net.UnixConn)
 	ip := acceptedTCPEndpoint(c.socket.RemoteAddr()).Addr()
-	lookup := func() (authorization.RoleDescriptor, bool) { return cluster.engine.Roles().Lookup(c.user) }
+	lookup := func() (authorization.RoleDescriptor, bool) { return cluster.engine.LookupClusterRole(c.user) }
 	switch method := hbaMethod(cluster.hba, local, ip); method {
 	case "":
 		host := "[in-memory]"
@@ -114,9 +114,10 @@ func (c *client) authenticateCluster(ctx context.Context) (authorization.Princip
 			clear(wire.body[:cap(wire.body)])
 			clear(c.wire.readScratch[:])
 		}()
+		defs := cluster.engine.Settings.Current().Definitions()
 		return serverauth.AuthenticateRole(ctx, &wire, serverauth.RoleAuth{
-			Method: method, User: c.user, PasswordEncryption: cluster.passwordEncryption,
-			SCRAMIterations: cluster.scramIterations, MockKey: &cluster.mockKey, Lookup: lookup,
+			Method: method, User: c.user, PasswordEncryption: defs["password_encryption"].DefaultValue().Text,
+			SCRAMIterations: int(defs["scram_iterations"].DefaultValue().Number), MockKey: &cluster.mockKey, Lookup: lookup,
 		})
 	}
 }

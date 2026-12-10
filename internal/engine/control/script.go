@@ -606,6 +606,7 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		s.events.declarations[oid] = statement
 	}
 	for oid, statement := range s.seeds.familySeedFinal {
+		statement.Owner = s.bootstrapOwner()
 		s.events.declarations[oid] = statement
 	}
 	for _, template := range s.Templates {
@@ -634,6 +635,7 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		if err != nil {
 			return err
 		}
+		declaration.Owner = s.bootstrapOwner()
 		s.events.declarations[parser.Address().ObjectID] = declaration
 	}
 	for _, config := range s.Configurations {
@@ -648,6 +650,7 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		if err != nil {
 			return err
 		}
+		declaration.Owner = s.bootstrapOwner()
 		s.events.declarations[pair.Address().ObjectID] = declaration
 	}
 	for _, d := range s.OwnedRoutines {
@@ -662,7 +665,7 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		if err != nil {
 			return err
 		}
-		s.events.declarations[method.Address().ObjectID] = dump.Statement{Owner: "postgres", SQL: text + "\n"}
+		s.events.declarations[method.Address().ObjectID] = dump.Statement{Owner: s.bootstrapOwner(), SQL: text + "\n"}
 	}
 	if err := s.castDeclarations(); err != nil {
 		return err
@@ -670,10 +673,24 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.OperatorFamilies, s.events.declarations); err != nil {
 		return err
 	}
+	for _, family := range s.OperatorFamilies {
+		oid := family.Address().ObjectID
+		if declaration, ok := s.events.declarations[oid]; ok {
+			declaration.Owner = s.bootstrapOwner()
+			s.events.declarations[oid] = declaration
+		}
+	}
 	for oid := range s.installation.recreatedFamilies {
 		// Keep the graph event so ordinary consumers can still depend on it.
-		s.events.declarations[oid] = dump.Statement{Owner: "postgres"}
+		s.events.declarations[oid] = dump.Statement{Owner: s.bootstrapOwner()}
 	}
 	s.seeds.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.Operators, s.events.declarations)
+	for _, operator := range s.Operators {
+		oid := operator.Address().ObjectID
+		if declaration, ok := s.events.declarations[oid]; ok {
+			declaration.Owner = s.bootstrapOwner()
+			s.events.declarations[oid] = declaration
+		}
+	}
 	return err
 }

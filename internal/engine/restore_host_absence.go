@@ -51,11 +51,21 @@ func pairRestoreHostAbsences(r *restoreRun) error {
 		return err
 	}
 	index := len(prefix)
-	if index >= len(r.statements) || !strings.HasPrefix(strings.TrimLeft(r.source[record.end:], " \t\r\n"), "SET SESSION AUTHORIZATION 'postgres';") {
+	bootstrapName := "postgres"
+	if r.controlOrigin == trustedClusterControl {
+		roles := r.stage.Roles()
+		bootstrap, err := roles.Descriptor(roles.BootstrapRef())
+		if err != nil {
+			return err
+		}
+		bootstrapName = bootstrap.Name
+	}
+	boundary := "SET SESSION AUTHORIZATION '" + strings.ReplaceAll(bootstrapName, "'", "''") + "';"
+	if index >= len(r.statements) || !strings.HasPrefix(strings.TrimLeft(r.source[record.end:], " \t\r\n"), boundary) {
 		return fmt.Errorf("stuntgres: orphan host pair absence boundary")
 	}
 	directive, ok := r.statements[index].(*parser.SessionAuthorization)
-	if !ok || directive.Name != "postgres" || directive.Default || !directive.OwnerDirective {
+	if !ok || directive.Name != bootstrapName || directive.Default || !directive.OwnerDirective {
 		return fmt.Errorf("stuntgres: invalid host pair absence authority boundary")
 	}
 	record.boundary = directive

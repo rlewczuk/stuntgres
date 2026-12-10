@@ -28,8 +28,9 @@ type SettingsStore struct {
 	Mu               sync.Mutex
 	Session          *Session
 	Defaults, Values map[string]string
-	defaultsShared   bool // Registry-owned reset maps; detach before persisted writes.
-	Invocation       bool // Detached image: never publish session lifetime timers.
+	defaultsShared   bool             // Registry-owned reset maps; detach before persisted writes.
+	startup          *startupSettings // Command-boundary file baseline; immutable per image.
+	Invocation       bool             // Detached image: never publish session lifetime timers.
 	// typed contains only overrides; captured defaults never require reparsing.
 	Typed, DefaultTyped map[string]settings.Value
 	Placeholders        map[string]bool

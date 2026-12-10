@@ -91,7 +91,7 @@ func emitDumpLargeObjects(ctx context.Context, s *dumpScript, w *dumpWriter) err
 		}
 		// Public PostgreSQL catalog replay runs as administrative authority;
 		// native Restore recognizes only this bounded generated repair.
-		if err := w.forceOwner("postgres"); err != nil {
+		if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
 		if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_largeobject_metadata SET lomacl=%s WHERE oid=%d::pg_catalog.oid;\n", record.acl, oid)); err != nil {

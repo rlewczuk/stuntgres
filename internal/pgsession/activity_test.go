@@ -64,11 +64,11 @@ func TestPGSessionActivityTransport(t *testing.T) {
 		tr.sent = nil
 	}
 	query := " /*λ*/ SELECT current_query(), pg_backend_pid(); SELECT current_query(), pg_backend_pid(); -- tail\n"
-	if err := ps.executeSimple(ctx, query); err != nil {
+	if err := ps.Dispatch(ctx, Message{Tag: 'Q', Body: appendString(nil, query)}); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 2)
-	if err := ps.executeSimple(ctx, "BEGIN"); err != nil {
+	if err := ps.Dispatch(ctx, Message{Tag: 'Q', Body: appendString(nil, "BEGIN")}); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
@@ -90,12 +90,12 @@ func TestPGSessionActivityTransport(t *testing.T) {
 		}
 		readRows(query, 1)
 	}
-	if err := ps.executeSimple(ctx, "ROLLBACK"); err != nil {
+	if err := ps.Dispatch(ctx, Message{Tag: 'Q', Body: appendString(nil, "ROLLBACK")}); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
 	query = "SELECT current_query(), pg_backend_pid()"
-	if err := ps.executeSimple(ctx, query); err != nil {
+	if err := ps.Dispatch(ctx, Message{Tag: 'Q', Body: appendString(nil, query)}); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 1)

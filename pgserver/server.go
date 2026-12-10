@@ -21,6 +21,8 @@ import (
 
 var errPeerWatchUnsupported = errors.New("passive peer shutdown monitoring unavailable on this platform")
 
+const terminalWriteBudget = time.Second
+
 type server struct {
 	users     serverauth.Accounts
 	databases map[string]*database
@@ -30,25 +32,29 @@ type server struct {
 	ctx       context.Context
 	cancel    context.CancelFunc
 	listener  net.Listener
+	extraTCP  []net.Listener
 	unix      *unixSocketListener
 	// mu owns physical sockets and authenticated backend registrations.
 	// Command-slot cancellation takes its leaf mutex under mu; no engine or socket I/O.
 	mu              sync.Mutex
-	admissionClosed bool // mu; fences every workers.Add before shutdown Wait
+	admissionClosed bool          // mu; fences every workers.Add before shutdown Wait
+	drained         chan struct{} // mu; nonnil fences registration during smart drain
+	fastTerminated  chan struct{} // mu; nonnil once fast fences command slots
 	nextID          uint32
 	clients         map[*client]struct{}
 	backends        map[uint32]*client
 	failure         error // mu; first visible runtime/logging failure
 	workers         sync.WaitGroup
-	// Shutdown order: stop closes stopping, cancels every client context, then
-	// closes canceled. Context cancellation reaches all descendants before
+	// Forced transport shutdown closes stopping, cancels every client context,
+	// then closes canceled. Context cancellation reaches all descendants before
 	// s.cancel returns, so once canceled is closed no current command can still
 	// be granted a lock. Session teardown during shutdown waits for canceled:
 	// otherwise one session's rollback could release a lock that a still-live
 	// waiter of another session acquires and commits.
-	stopOnce sync.Once
-	stopping chan struct{}
-	canceled chan struct{}
+	listenersOnce sync.Once
+	stopOnce      sync.Once
+	stopping      chan struct{}
+	canceled      chan struct{}
 	// referenceTimeout bounds each reference login and response wait.
 	referenceTimeout time.Duration
 }
@@ -134,7 +140,7 @@ func (c *client) BeginFatal() error {
 		return nil
 	}
 	c.interruptTerminalWrite()
-	return c.socket.SetWriteDeadline(time.Now().Add(time.Second))
+	return c.socket.SetWriteDeadline(time.Now().Add(terminalWriteBudget))
 }
 
 func (c *client) SQLError(ctx context.Context, source session.ProtocolContext, err error) error {
@@ -210,10 +216,29 @@ func (s *server) newClient(socket net.Conn) (*client, error) {
 func (s *server) register(c *client) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.clients[c]; !ok || s.ctx.Err() != nil {
-		return errors.New("connection is closing")
+	if err := s.startupFenceLocked(); err != nil {
+		return err
+	}
+	if _, ok := s.clients[c]; !ok || c.ctx.Err() != nil {
+		return net.ErrClosed
 	}
 	s.backends[c.id] = c
+	return nil
+}
+
+func (s *server) startupFence() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.startupFenceLocked()
+}
+
+func (s *server) startupFenceLocked() error {
+	if s.admissionClosed || s.ctx.Err() != nil {
+		return net.ErrClosed
+	}
+	if s.drained != nil {
+		return startupError("57P03", "the database system is shutting down")
+	}
 	return nil
 }
 func (s *server) cancelCommand(id uint32, key []byte) {
@@ -232,6 +257,11 @@ func (s *server) cancelCommand(id uint32, key []byte) {
 	}
 }
 func (c *client) beginCommand() (context.Context, func()) {
+	c.server.mu.Lock()
+	defer c.server.mu.Unlock()
+	if c.server.admissionClosed {
+		return nil, nil
+	}
 	return c.commands.Begin(c.ctx)
 }
 
@@ -328,7 +358,13 @@ func (c *client) watchSessionEnd() <-chan error {
 func (c *client) interruptTerminalWrite() {
 	c.terminalWake.Do(func() {
 		if c.socket != nil {
-			_ = c.socket.SetWriteDeadline(time.Now())
+			deadline := time.Now()
+			if c.server.fastTermination() != nil {
+				// Let an already-admitted frame finish if writable; expiring the
+				// deadline immediately could poison an otherwise intact writer.
+				deadline = deadline.Add(terminalWriteBudget)
+			}
+			_ = c.socket.SetWriteDeadline(deadline)
 		}
 	})
 }
@@ -361,7 +397,12 @@ func (c *client) finish(reason session.EndReason) {
 		<-c.sessionDone
 	}
 	c.server.mu.Lock()
-	delete(c.server.backends, c.id)
+	if _, registered := c.server.backends[c.id]; registered {
+		delete(c.server.backends, c.id)
+		if c.server.drained != nil && len(c.server.backends) == 0 {
+			close(c.server.drained)
+		}
+	}
 	delete(c.server.clients, c)
 	c.server.mu.Unlock()
 	if c.session != nil {
@@ -372,28 +413,96 @@ func (c *client) finish(reason session.EndReason) {
 	c.server.log(slog.LevelInfo, "connection closed", "connection_id", c.id, "database", c.database, "user", c.user)
 	c.server.workers.Done()
 }
+
+// fenceShutdown makes the change visible to registration and command admission
+// before any client is touched outside the registry lock.
+func (s *server) fenceShutdown(mode terminalMode) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch mode {
+	case terminalSmart:
+		// Unclassified sockets keep their startup deadline and may still
+		// carry a CancelRequest. Normal logins hit the startup/registration fence.
+		s.drained = make(chan struct{})
+		if len(s.backends) == 0 {
+			close(s.drained)
+		}
+	case terminalFast:
+		s.admissionClosed = true
+		s.fastTerminated = make(chan struct{})
+		broadcast := make(chan struct{})
+		for _, c := range s.backends {
+			c.commands.Cancel(session.ShutdownCancellation(broadcast))
+		}
+		close(broadcast)
+	default:
+		s.closeAdmissionLocked()
+	}
+}
+
+func (s *server) startupClientsLocked() []*client {
+	var clients []*client
+	for c := range s.clients {
+		if s.backends[c.id] == nil {
+			clients = append(clients, c)
+		}
+	}
+	return clients
+}
+
+func closeClients(clients []*client) {
+	for _, c := range clients {
+		c.cancel()
+		_ = c.socket.Close()
+	}
+}
+
+func (s *server) fastStop() {
+	s.mu.Lock()
+	startups := s.startupClientsLocked()
+	backends := make([]*client, 0, len(s.backends))
+	for _, c := range s.backends {
+		backends = append(backends, c)
+	}
+	terminated := s.fastTerminated
+	s.mu.Unlock()
+
+	s.closeListeners()
+	closeClients(startups)
+	// All command slots are fenced and canceled before the first native
+	// termination can start rollback. Only published backends expose a session.
+	for _, c := range backends {
+		c.session.Mu.Lock()
+		c.session.TerminateLocked()
+		c.session.Mu.Unlock()
+		if c.reference != nil {
+			c.reference.closeSocket()
+		}
+		// Also covers the interval between backend registration and the end
+		// watcher starting, when the serial owner may still be writing startup.
+		c.interruptTerminalWrite()
+	}
+	close(terminated)
+}
+
 func (s *server) stop() {
-	s.closeAdmission()
+	s.mu.Lock()
+	s.closeAdmissionLocked()
+	s.mu.Unlock()
 	s.stopOnce.Do(func() {
-		close(s.stopping)
 		s.cancel()
 		close(s.canceled)
-		if s.listener != nil {
-			_ = s.listener.Close()
+		s.closeListeners()
+		s.mu.Lock()
+		sockets := make([]net.Conn, 0, len(s.clients))
+		for c := range s.clients {
+			sockets = append(sockets, c.socket)
 		}
-		if s.unix != nil {
-			s.unix.stop()
+		s.mu.Unlock()
+		for _, socket := range sockets {
+			_ = socket.Close()
 		}
 	})
-	s.mu.Lock()
-	sockets := make([]net.Conn, 0, len(s.clients))
-	for c := range s.clients {
-		sockets = append(sockets, c.socket)
-	}
-	s.mu.Unlock()
-	for _, socket := range sockets {
-		_ = socket.Close()
-	}
 }
 
 // awaitCancellation holds a session end requested by shutdown until every
@@ -436,10 +545,13 @@ func (s *server) fail(err error) {
 }
 func (s *server) runtimeError() error { s.mu.Lock(); defer s.mu.Unlock(); return s.failure }
 
-func (s *server) closeAdmission() {
-	s.mu.Lock()
+func (s *server) closeAdmissionLocked() {
 	s.admissionClosed = true
-	s.mu.Unlock()
+	select {
+	case <-s.stopping:
+	default:
+		close(s.stopping)
+	}
 }
 
 func (s *server) admissionIsClosed() bool {

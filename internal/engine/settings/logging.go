@@ -23,6 +23,8 @@ var loggingBuiltins = []Definition{
 	{Name: "cluster_name", Type: String, Access: StartupOnly, Category: loggingTitle, Description: "Sets the name of the cluster, which is included in the process title.", Normalize: normalizeApplicationName},
 	{Name: "debug_pretty_print", Type: Boolean, BootDefault: "on", Category: loggingWhat, Description: "Indents parse and plan tree displays."},
 	{Name: "debug_print_parse", Type: Boolean, BootDefault: "off", Category: loggingWhat, Description: "Logs each query's parse tree."},
+	{Name: "debug_print_plan", Type: Boolean, BootDefault: "off", Category: loggingWhat, Description: "Logs each query's execution plan."},
+	{Name: "debug_print_rewritten", Type: Boolean, BootDefault: "off", Category: loggingWhat, Description: "Logs each query's rewritten parse tree."},
 	{Name: "event_source", Type: String, Access: StartupOnly, BootDefault: "PostgreSQL", Category: loggingWhere, Description: "Sets the application name used to identify PostgreSQL messages in the event log."},
 	{Name: "log_autovacuum_min_duration", Type: Integer, Access: Sighup, BootDefault: "600000", Unit: Milliseconds, IntegerMin: -1, IntegerMax: 2147483647, Category: loggingWhat, Description: "Sets the minimum execution time above which autovacuum actions will be logged.", ExtraDescription: "-1 disables logging autovacuum actions. 0 means log all autovacuum actions."},
 	{Name: "log_checkpoints", Type: Boolean, Access: Sighup, BootDefault: "on", Category: loggingWhat, Description: "Logs each checkpoint."},

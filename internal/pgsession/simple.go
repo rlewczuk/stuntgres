@@ -12,17 +12,33 @@ import (
 
 // Simple batches retain the existing engine message clock/transaction owner.
 // Only detached output or canonical unlocked callbacks may touch the socket.
-func (s *Session) executeSimple(ctx context.Context, source string) (transportErr error) {
+func (s *Session) executeSimple(ctx context.Context, message Message) (transportErr error) {
 	op, options, err := s.session.AcquireCommand(ctx)
 	if err != nil {
-		if e := s.WriteSQLError(ctx, source, err); e != nil {
+		s.transport.Release(message)
+		if e := s.WriteSQLError(ctx, "", err); e != nil {
 			return e
 		}
 		return s.readyBoundary()
 	}
 	defer op.Done()
-	op.OriginalSQL, op.SQLAvailable = source, true
+	s.refreshEncoding()
+	input := Input{Body: message.Body, Encoding: s.codec.policy(), Ctx: ctx}
+	source, decodeErr := input.sqlString(s.observer)
+	if decodeErr == nil {
+		decodeErr = input.End()
+	}
+	if s.observer != nil {
+		s.observer.Step(message.Tag, 0, "", session.ProtocolContext{Source: source})
+	}
+	s.transport.Release(message)
+	if decodeErr == nil {
+		op.OriginalSQL, op.SQLAvailable = source, true
+	}
 	scope, err := s.engine.StartStatement(op)
+	if err == nil && decodeErr != nil {
+		err = scope.Finish(decodeErr)
+	}
 	if err != nil {
 		if e := s.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
 			return e

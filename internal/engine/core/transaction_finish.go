@@ -28,6 +28,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if s.Finished {
 		return s.outcome.result
 	}
+	s.Op.AwaitShutdownCancellation()
 	defer func() { s.finishStatementStats(result == nil) }()
 	defer func() {
 		if result != nil && s.outcome.topLevel {
@@ -242,6 +243,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 	}
 	if err != nil {
+		s.Op.AwaitShutdownCancellation()
 		if !published {
 			e.Mu.Lock()
 			s.finishLogicalStatementLocked(false)

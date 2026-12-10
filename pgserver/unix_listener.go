@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 )
 
 // The advisory lock is held from the ownership check through unlink of both
@@ -13,6 +14,7 @@ import (
 type unixSocketListener struct {
 	*net.UnixListener
 	lock                 *os.File
+	directory            *os.Root
 	path                 string
 	socketInfo, lockInfo os.FileInfo
 	closeErr             error
@@ -29,18 +31,18 @@ func (l *unixSocketListener) stop() {
 }
 
 func (l *unixSocketListener) release() error {
-	socketErr := removeSocketInode(l.path, l.socketInfo)
-	lockErr := removeSocketInode(l.lock.Name(), l.lockInfo)
-	return errors.Join(l.closeErr, socketErr, lockErr, l.lock.Close())
+	socketErr := removeSocketInode(l.directory, filepath.Base(l.path), l.socketInfo)
+	lockErr := removeSocketInode(l.directory, filepath.Base(l.lock.Name()), l.lockInfo)
+	return errors.Join(l.closeErr, socketErr, lockErr, l.lock.Close(), l.directory.Close())
 }
 
 // A path which no longer identifies our entry can only belong to someone else.
 // Compare Lstat (not Stat) so symlinks are never mistaken for a held entry.
-func removeSocketInode(path string, owned os.FileInfo) error {
+func removeSocketInode(directory *os.Root, name string, owned os.FileInfo) error {
 	if owned == nil {
 		return nil
 	}
-	current, err := os.Lstat(path)
+	current, err := directory.Lstat(name)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -48,7 +50,7 @@ func removeSocketInode(path string, owned os.FileInfo) error {
 		return err
 	}
 	if !os.SameFile(owned, current) || owned.Mode().Type() != current.Mode().Type() {
-		return fmt.Errorf("Unix socket path %q was replaced; preserving it", path)
+		return fmt.Errorf("Unix socket path %q was replaced; preserving it", filepath.Join(directory.Name(), name))
 	}
-	return os.Remove(path)
+	return directory.Remove(name)
 }

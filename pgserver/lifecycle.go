@@ -57,39 +57,77 @@ func (s *Server) Dump(ctx context.Context) error {
 	}
 }
 
-// selectTerminal makes one graceful/abort choice and closes physical admission
-// under the same core lock as newClient's WaitGroup.Add. Socket I/O is unlocked.
+// selectTerminal fences the selected mode synchronously, but never waits
+// for session cleanup or persistence. A later request may escalate it.
 func (s *Server) selectTerminal(mode terminalMode) {
 	s.mu.Lock()
-	if s.stage != stageRunning {
+	if s.stage != stageRunning || mode <= s.terminal || s.stoppedSelected {
 		s.mu.Unlock()
 		return
 	}
-	if mode > s.terminal && !s.stoppedSelected {
-		s.terminal = mode
-	}
-	s.core.closeAdmission()
-	cancel := s.activeCancel
-	abort := s.terminal == terminalAbort
+	s.terminal = mode
 	core := s.core
+	core.fenceShutdown(mode)
+	cancel := s.activeCancel
 	s.mu.Unlock()
-	if abort && cancel != nil {
+	if mode == terminalAbort && cancel != nil {
 		cancel()
 	}
-	core.stop()
+	if mode == terminalGraceful || mode == terminalAbort {
+		core.stop()
+	}
 	s.signal()
 }
 
+// PostgresShutdownMode controls how a Postgres-mode server drains sessions.
+type PostgresShutdownMode uint8
+
+const (
+	PostgresSmart     PostgresShutdownMode = iota + 1 // drain existing sessions
+	PostgresFast                                      // terminate sessions, then save
+	PostgresImmediate                                 // abort without a final save
+)
+
+// PostgresShutdown requests a shutdown on a Postgres-mode server. Requests may
+// escalate from smart to fast to immediate. The context bounds only this wait.
+func (s *Server) PostgresShutdown(ctx context.Context, mode PostgresShutdownMode) error {
+	if !s.cfg.Postgres {
+		return errors.New("PostgresShutdown requires Postgres mode")
+	}
+	switch mode {
+	case PostgresSmart:
+		return s.shutdown(ctx, terminalSmart)
+	case PostgresFast:
+		return s.shutdown(ctx, terminalFast)
+	case PostgresImmediate:
+		return s.shutdown(ctx, terminalAbort)
+	default:
+		return errors.New("invalid Postgres shutdown mode")
+	}
+}
+
+func (s *Server) gracefulMode() terminalMode {
+	if s.cfg.Postgres {
+		return terminalFast
+	}
+	return terminalGraceful
+}
+
 // Shutdown cancels all sessions before any rollback, joins owned work and
-// publishes a final dump. A deadline bounds this wait, not server cleanup.
+// publishes a final dump. Postgres mode uses fast shutdown. A deadline bounds
+// this wait, not server cleanup.
 func (s *Server) Shutdown(ctx context.Context) error {
+	return s.shutdown(ctx, s.gracefulMode())
+}
+
+func (s *Server) shutdown(ctx context.Context, mode terminalMode) error {
 	s.mu.Lock()
 	stage := s.stage
 	s.mu.Unlock()
 	if stage != stageRunning && stage != stageClosed {
 		return errors.New("server is not running")
 	}
-	s.selectTerminal(terminalGraceful)
+	s.selectTerminal(mode)
 	select {
 	case <-s.done:
 		return s.Err()
@@ -183,22 +221,66 @@ func (s *Server) dumpCycle(ctx context.Context, explicit bool) error {
 	return err
 }
 
-func (s *Server) finalize() {
-	// selectTerminal already fenced Add and stopped transports. Joining accept
-	// before workers also covers a socket accepted immediately before shutdown.
-	s.core.stop()
+func (s *Server) joinTransports() {
+	for {
+		s.mu.Lock()
+		mode, drained := s.terminal, s.core.drained
+		s.mu.Unlock()
+		switch mode {
+		case terminalSmart:
+			select {
+			case <-drained:
+				// There are no backends left to terminate. Close listeners
+				// and startup-only workers before joining the full cohort.
+				s.core.stop()
+			case <-s.wake:
+				continue
+			}
+		case terminalFast:
+			s.core.fastStop()
+		default:
+			s.core.stop()
+		}
+		break
+	}
+	// Every path fences worker admission before joining the acceptors and
+	// workers, including pipes and sockets accepted immediately before close.
 	<-s.acceptDone
 	s.core.workers.Wait()
+	s.core.stop()
+}
+
+// allowClusterPublish orders selection of the staged image against abort. An
+// abort that wins cancels staging; a later one joins the selected publication
+// without canceling it. Only the lifecycle worker invokes the gate.
+func (s *Server) allowClusterPublish() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.terminal == terminalAbort {
+		return false
+	}
+	s.activeCancel = nil
+	return true
+}
+
+func (s *Server) finalize() {
+	s.joinTransports()
 	close(s.stopWatch)
 	<-s.watchDone
 	final := s.core.releaseUnix()
 	s.mu.Lock()
-	graceful := s.terminal == terminalGraceful
-	if graceful && s.cfg.DumpDir != "" {
+	graceful := s.terminal != terminalAbort
+	cluster := s.cluster
+	clusterSave := cluster != nil && cluster.dataDir != ""
+	if graceful && (clusterSave || s.cfg.DumpDir != "") {
 		ctx, cancel := context.WithCancel(context.Background())
 		s.activeCancel = cancel
 		s.mu.Unlock()
-		final = errors.Join(final, s.dumpCycle(ctx, false))
+		if clusterSave {
+			final = errors.Join(final, saveClusterState(ctx, cluster.dataDir, cluster.engine, s.allowClusterPublish))
+		} else {
+			final = errors.Join(final, s.dumpCycle(ctx, false))
+		}
 		cancel()
 		s.mu.Lock()
 		s.activeCancel = nil
@@ -207,7 +289,7 @@ func (s *Server) finalize() {
 			final = withoutAbortCancellation(final)
 		}
 	}
-	graceful = s.terminal == terminalGraceful
+	graceful = s.terminal != terminalAbort
 	if graceful {
 		s.stoppedSelected = true
 	}

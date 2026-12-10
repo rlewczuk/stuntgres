@@ -36,6 +36,11 @@ func (c *client) run() {
 	c.server.log(slog.LevelInfo, "connection opened", "connection_id", c.id)
 	admitted, err := c.startup()
 	if err != nil {
+		if primary := c.fastShutdownDiagnostic(); primary != nil && c.ps != nil {
+			reason = session.Terminated
+			c.ps.Fatal(primary)
+			return
+		}
 		var diagnostic *sqlstate.Error
 		// In cluster mode only startup diagnostics have a protocol response.
 		// A failed auth read/write must not trigger more output (notably EOF).
@@ -48,6 +53,11 @@ func (c *client) run() {
 	}
 	if !admitted {
 		reason = session.CleanClose
+		return
+	}
+	if primary := c.fastShutdownDiagnostic(); primary != nil {
+		reason = session.Terminated
+		c.ps.Fatal(primary)
 		return
 	}
 	if c.server.logs.queries != nil {
@@ -146,7 +156,13 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.releaseMessage(m)
 			continue
 		}
+		// Publish the command slot only after sending its reference message:
+		// an earlier CancelRequest could reach an idle reference and miss it.
 		ctx, done := c.beginCommand()
+		if done == nil {
+			c.releaseMessage(m)
+			return
+		}
 		err = c.ps.Dispatch(ctx, m)
 		c.clearCredentialLog()
 		if errors.Is(err, pgsession.ErrUnknownMessage) {

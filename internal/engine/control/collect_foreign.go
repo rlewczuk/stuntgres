@@ -21,7 +21,7 @@ func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddres
 	if object.Origin != nil {
 		return (catalog.ForeignCatalogProvider{Class: object.Address().ClassID}).Validate(c.Catalog, object)
 	}
-	statement, err := fdw.DumpObject(c.Catalog, c.DomainRoles, object)
+	statement, err := fdw.DumpObject(c.Catalog, c.DomainRoles, object, bootstrapOwner(c.bootstrapName))
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	if err != nil {
 		return err
 	}
-	statement, err := fdw.DumpTable(ctx, c.Catalog, c.DomainRoles, r, "")
+	statement, err := fdw.DumpTable(ctx, c.Catalog, c.DomainRoles, r, "", bootstrapOwner(c.bootstrapName))
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func emitDumpForeignTableCompletion(ctx context.Context, s *dumpScript, w *dumpW
 		return nil
 	}
 	t := s.table(event.OID)
-	if err := w.setOwner("postgres"); err != nil {
+	if err := w.setOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}
 	if err := emitRelationColumnStorage(s, w, t.Descriptor); err != nil {

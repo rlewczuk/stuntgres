@@ -99,7 +99,7 @@ func (l *unixSocketListener) reclaim(lockInfo os.FileInfo) (err error) {
 
 	// Advertise the live claimant in the verified native record without
 	// disturbing the ownership evidence needed for cleanup.
-	checkLock := func() error { return verifySocketInode(l.lock.Name(), lockInfo) }
+	checkLock := func() error { return verifySocketInode(l.directory, filepath.Base(l.lock.Name()), lockInfo) }
 	claimed := false
 	defer func() {
 		if staged != nil {
@@ -134,10 +134,10 @@ func (l *unixSocketListener) reclaim(lockInfo os.FileInfo) (err error) {
 		if err := checkLock(); err != nil {
 			return err
 		}
-		if err := verifySocketInode(l.path, public); err != nil {
+		if err := verifySocketInode(l.directory, filepath.Base(l.path), public); err != nil {
 			return err
 		}
-		if err := removeSocketInode(l.path, public); err != nil {
+		if err := removeSocketInode(l.directory, filepath.Base(l.path), public); err != nil {
 			return err
 		}
 	}

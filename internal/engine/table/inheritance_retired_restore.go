@@ -199,7 +199,7 @@ func DumpCheckDeclaration(view catalog.Read, table *catalog.Relation, c catalog.
 	return table.Inheritance == nil || retiredDeclarationNeeded(view, table, table.Inheritance.Checks[c.Name], true, c.NotValid)
 }
 
-func (t *DumpRelation) EmitRetiredConstraints(view catalog.Read, checks bool, emit func(string) error, setOwner func(string) error) error {
+func (t *DumpRelation) EmitRetiredConstraints(view catalog.Read, checks bool, emit func(string) error, setBootstrap func() error) error {
 	graph := t.Descriptor.Inheritance
 	if graph == nil {
 		return nil
@@ -209,7 +209,7 @@ func (t *DumpRelation) EmitRetiredConstraints(view catalog.Read, checks bool, em
 		if len(p.Retired) == 0 {
 			return nil
 		}
-		if err := setOwner("postgres"); err != nil {
+		if err := setBootstrap(); err != nil {
 			return err
 		}
 		beforeLocal := retiredDeclarationNeeded(view, t.Descriptor, p, check, notValid)

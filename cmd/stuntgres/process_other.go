@@ -38,3 +38,7 @@ func lifecycleSignals() (<-chan os.Signal, func()) {
 }
 
 func isDumpSignal(os.Signal) bool { return false }
+
+func runPostgresServer(postgresOptions, postgresConfig, postgresLog) error {
+	return errors.New("postgres process mode is supported only on Linux")
+}
