@@ -69,6 +69,7 @@ type lexer struct {
 	plResult                   *PLBlock
 	plExpression               bool
 	plDeclaring                bool // DECLARE through BEGIN, excluding SQL/default expressions.
+	plNextName                 plNameContext
 	plThen                     bool
 	plReturnPolicy             PLReturnPolicy
 	plReturnPending            bool
@@ -81,6 +82,7 @@ type lexer struct {
 	plForeachSource            Position // Failure-only delimiter provenance; never executable syntax.
 	plAfterForeach             bool
 	plAssignmentHead           lexeme
+	plInvalidAssignKeyword     string
 	plCapture                  *PLIntoStatement
 	plSQL                      *PLSQLStatement
 	plReturnQueryDepth         int
@@ -91,6 +93,7 @@ type lexer struct {
 	plUnknownHead              lexeme // Failure-only SQL-statement terminator provenance.
 	plIntegerHeader            bool
 	plIntegerReversePending    bool
+	plForSourceHint            plForSourceHint
 	plDiagnosticsHead          bool
 	// The raw scanner defaults to standard strings; only explicit parse options
 	// enable legacy backslash escapes and prohibit Unicode string openers.
@@ -965,6 +968,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	}
 	if l.plTargetsEntry {
 		l.plTargetsEntry = false
+		l.plNextName = plNameRequired
 		return PL_TARGETS_ENTRY
 	}
 	if l.typeInputEntry {
@@ -984,12 +988,26 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	}
 	returnAt := l.current.pos
 	token := l.nextRaw()
+	if l.plMode && token.lexeme.pos == l.plForSourceHint.rejected.Pos && l.plForSourceHint.namedSuffix() {
+		// A named actual with a suffix is invalid on both interpretations.
+		// Keep the already-scanned suffix position for the cursor diagnostic,
+		// and let lexical binding choose it or the named-operator SQL error.
+		for token.code != 0 && token.lexeme.pos.Offset < l.plForSourceHint.loop.Offset {
+			token = l.nextRaw()
+		}
+	}
 	if l.previousToken == PL_RETURN_QUERY && !plWord(token, "execute") && !l.plBeginReturnQuery(token, returnAt) {
 		return 0
 	}
 	returnQuery := l.inPLReturnQuery()
 	if returnQuery && l.err != nil {
 		return 0
+	}
+	if l.plMode || l.plNextName != 0 {
+		l.plNameToken(&token)
+		if l.err != nil {
+			return 0
+		}
 	}
 	l.plStatementToken(&token)
 	if !l.plKeywordToken(&token) {
@@ -998,18 +1016,20 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if !l.lookaheadToken(&token) {
 		return 0
 	}
-	extractFieldIdentifier := l.extractField && token.code == IDENT
-	l.keywordCallHeadToken(&token)
-	l.xmlKeywordToken(&token)
-	l.jsonKeywordToken(&token)
-	l.jsonArgumentToken(&token)
-	l.identCallHeadToken(&token)
-	l.contextualWordToken(&token, routineResultType)
-	if !l.scalarCallHeadToken(&token, extractFieldIdentifier) {
-		return 0
-	}
-	if !l.expressionContextToken(&token, extractFieldIdentifier) {
-		return 0
+	if token.code != PL_NAME {
+		extractFieldIdentifier := l.extractField && token.code == IDENT
+		l.keywordCallHeadToken(&token)
+		l.xmlKeywordToken(&token)
+		l.jsonKeywordToken(&token)
+		l.jsonArgumentToken(&token)
+		l.identCallHeadToken(&token)
+		l.contextualWordToken(&token, routineResultType)
+		if !l.scalarCallHeadToken(&token, extractFieldIdentifier) {
+			return 0
+		}
+		if !l.expressionContextToken(&token, extractFieldIdentifier) {
+			return 0
+		}
 	}
 	if returnQuery && l.err != nil {
 		return 0
@@ -1073,18 +1093,13 @@ func (l *lexer) plStatementToken(token *rawToken) {
 			l.plDeclaring = false
 		}
 	}
-	if l.plMode && !l.plExpression && token.code == CALL && (!l.plStatementStart() || l.plHeadAssignment(*token)) {
+	if l.plMode && !l.plExpression && token.code == CALL && !l.plStatementStart() {
 		token.code = IDENT
 	}
-	if l.plMode && !l.plExpression && l.plStatementStart() {
+	if l.plMode && !l.plExpression && token.code != PL_NAME && l.plStatementStart() {
 		perform := token.code == IDENT && token.lexeme.text == "perform" && !quotedIdentifierLexeme(token.lexeme)
-		if perform {
-			// PERFORM is contextual; assignment to a variable of that name
-			// still belongs to the ordinary PL assignment grammar.
-			perform = !l.plHeadAssignment(*token)
-		}
 		switch {
-		case token.lexeme.text == "get" && !quotedIdentifierLexeme(token.lexeme) && !l.plHeadAssignment(*token):
+		case token.lexeme.text == "get" && !quotedIdentifierLexeme(token.lexeme):
 			token.code = PL_GET
 			l.plDiagnosticsHead = true
 		case perform:
@@ -1107,7 +1122,7 @@ func (l *lexer) plStatementToken(token *rawToken) {
 			token.code == WITH ||
 			token.code == MERGE:
 			l.plBeginCapture(*token)
-		case plSQLHead(token.code) || token.code == ROUTINE_SECURITY && !l.plHeadAssignment(*token):
+		case plSQLHead(token.code) || token.code == ROUTINE_SECURITY:
 			l.plBeginCommand(*token)
 		}
 	}
@@ -1147,7 +1162,7 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 			return false
 		}
 	}
-	if l.plMode && !l.plExpression {
+	if l.plMode && !l.plExpression && token.code != PL_NAME {
 		quoted := quotedIdentifierLexeme(token.lexeme)
 		if token.code == FOR {
 			integer, reverse := l.plIntegerForAhead()
@@ -2601,7 +2616,7 @@ func (l *lexer) trackStatementContext(token *rawToken) {
 	}
 	if l.plMode && l.plAfterForeach && token.code != ';' {
 		l.plAfterForeach = false
-		if token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
+		if token.code == PL_NAME || token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
 			l.plAssignmentHead = token.lexeme
 		}
 	}
@@ -2612,7 +2627,7 @@ func (l *lexer) trackStatementContext(token *rawToken) {
 		if l.plStatementBoundaryPending {
 			l.plStatementBoundaryPending = false
 			l.plUnknownHead = lexeme{}
-			if token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
+			if token.code == PL_NAME || token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
 				l.plUnknownHead = token.lexeme
 			}
 		}

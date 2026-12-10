@@ -100,6 +100,152 @@ func (s *plCompoundScanner) next() rawToken {
 	return token
 }
 
+type plNameContext uint8
+
+const (
+	plNameRequired plNameContext = iota + 1
+	plNameOrQuery
+	plNameOrStatement
+	plNameOrCursorValue
+	plNameOrType
+)
+
+// Only PL name positions discard the SQL token code. Captured SQL, scalar
+// operands and declaration types still use the ordinary SQL grammar.
+func (l *lexer) plNameToken(token *rawToken) {
+	context := l.plNextName
+	l.plNextName = 0
+	if context == 0 {
+		context = l.plImplicitNameContext(*token)
+		if context == 0 {
+			return
+		}
+	}
+	if _, ok := plCompoundIdentifier(*token, false); !ok {
+		return
+	}
+	if token.unicode {
+		*token = l.filterUnicodeToken(*token)
+		token.unicode = false
+		if l.err != nil {
+			return
+		}
+	}
+	switch context {
+	case plNameOrQuery:
+		if plForQueryHead(token.code) {
+			hint := &l.plForSourceHint
+			if token.lexeme.pos == hint.keyword.Pos && (hint.rejected.Pos.Character == 0 || hint.namedSuffix()) &&
+				(token.code == SELECT || token.code == VALUES && hint.open.Character != 0) {
+				token.code = PL_FOR_ACTUALS
+				return
+			}
+			if !l.plForCursorAhead(*token) {
+				return
+			}
+		}
+	case plNameOrStatement:
+		if !l.plHeadAssignment(*token) {
+			return
+		}
+		// Defer the SQL ColId check until PL has checked target writability.
+		if !token.lexeme.keyword.columnName() {
+			l.plInvalidAssignKeyword = token.lexeme.raw
+		}
+	case plNameOrCursorValue:
+		switch l.plNameContinuation(*token) {
+		case PL_ASSIGN, EQUALS_GREATER:
+		default:
+			return
+		}
+	case plNameOrType:
+		if !l.plCopyTypeAhead(*token) {
+			return
+		}
+	}
+	token.code = PL_NAME
+}
+
+func (l *lexer) plImplicitNameContext(token rawToken) plNameContext {
+	if l.plExpression {
+		return 0
+	}
+	if l.plDeclaring {
+		if l.previousToken == DECLARE || l.previousToken == ';' {
+			return plNameRequired
+		}
+		if l.previousToken == PL_NAME || l.previousToken == PL_CONSTANT {
+			return plNameOrType
+		}
+		return 0
+	}
+	if !l.plClosingLoop && l.plStatementStart() {
+		return plNameOrStatement
+	}
+	switch l.previousToken {
+	case PL_INTEGER_FOR, PL_FOREACH, PL_OPEN, CLOSE, PL_DIAGNOSTICS, PL_NEXT, PL_PRIOR, FIRST, PL_LAST, ALL:
+		return plNameRequired
+	case FETCH, MOVE:
+		// These words introduce cursor motion when FROM/IN is omitted.
+		if !quotedIdentifierLexeme(token.lexeme) {
+			switch token.lexeme.text {
+			case "next", "prior", "first", "last", "absolute", "relative", "forward", "backward":
+				return 0
+			}
+		}
+		return plNameRequired
+	}
+	return 0
+}
+
+func plForQueryHead(code int) bool {
+	switch code {
+	case SELECT, TABLE, VALUES, WITH, INSERT, UPDATE, DELETE, MERGE:
+		return true
+	}
+	return false
+}
+
+func (l *lexer) plForCursorAhead(first rawToken) bool {
+	if hint := &l.plForSourceHint; hint.keyword.Pos == first.lexeme.pos {
+		return hint.rejected.Pos.Character == 0 || hint.open.Character == 0 && hint.rejected.Text == "." ||
+			hint.open.Character != 0 && first.code != SELECT && first.code != VALUES
+	}
+	probe := lexer{input: l.input, offset: first.end}
+	next := probe.nextRaw()
+	return plWord(next, "loop") || next.code == '.' ||
+		next.code == '(' && first.code != SELECT && first.code != VALUES
+}
+
+// A percent-copy name is procedural; only a complete copy suffix takes this
+// route, so the SQL type grammar still owns ordinary type names.
+func (l *lexer) plCopyTypeAhead(first rawToken) bool {
+	probe := lexer{input: l.input, offset: first.end}
+	probe.skip(true)
+	if probe.err != nil || probe.offset == len(probe.input) {
+		return false
+	}
+	if next := probe.input[probe.offset]; next != '.' && next != '%' {
+		return false
+	}
+	next := probe.nextRaw()
+	for parts := 1; parts < 3 && next.code == '.'; parts++ {
+		name := probe.nextRaw()
+		if _, ok := plCompoundIdentifier(name, false); !ok {
+			return false
+		}
+		if name.unicode {
+			probe.filterUnicodeToken(name)
+		}
+		next = probe.nextRaw()
+	}
+	if next.code != '%' {
+		return false
+	}
+	suffix := probe.nextRaw()
+	return plWord(suffix, "type") || plWord(suffix, "rowtype")
+}
+
 func quotedIdentifierLexeme(token lexeme) bool {
 	raw := token.raw
 	return len(raw) != 0 && raw[0] == '"' || len(raw) >= 3 && (raw[0] == 'u' || raw[0] == 'U') && raw[1] == '&' && raw[2] == '"'
@@ -110,10 +256,11 @@ func plCompoundIdentifier(token rawToken, first bool) (Identifier, bool) {
 		// PL's internal scanner preserves yytext here, including leading zeros.
 		return Identifier{Text: token.lexeme.raw, Pos: token.lexeme.pos}, true
 	}
-	if token.code != IDENT && token.lexeme.keyword == nil {
+	quoted := quotedIdentifierLexeme(token.lexeme)
+	if token.code != IDENT && token.lexeme.keyword == nil && !quoted {
 		return Identifier{}, false
 	}
-	if !quotedIdentifierLexeme(token.lexeme) {
+	if !quoted {
 		// REL_18_6 pl_reserved_kwlist.h, not SQL's keyword categories. All
 		// other SQL keywords reach the procedural scanner as identifiers.
 		switch token.lexeme.text {

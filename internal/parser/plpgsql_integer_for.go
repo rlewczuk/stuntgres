@@ -5,9 +5,19 @@ import (
 	"unicode/utf8"
 )
 
+type plForSourceHint struct {
+	keyword, namedOperator, rejected Identifier
+	open, loop                       Position
+	suffixAfterActuals               bool
+}
+
+func (h plForSourceHint) namedSuffix() bool {
+	return h.suffixAfterActuals && h.namedOperator.Pos.Character != 0
+}
+
 // Classify only the current procedural FOR header. Ordinary scalar grammar
-// still parses every operand. Raw lookahead cannot mutate parser state or emit
-// callbacks/notices twice, and never scans beyond the header's statement.
+// still parses every operand. Raw lookahead emits no callbacks or notices and
+// never scans beyond the header's statement.
 func (l *lexer) plIntegerForAhead() (integer bool, reverse Position) {
 	probe := *l
 	probe.options.Notice = nil
@@ -16,6 +26,9 @@ func (l *lexer) plIntegerForAhead() (integer bool, reverse Position) {
 	depth := 0
 	in, first := false, false
 	previous := 0
+	var hint plForSourceHint
+	var head int
+	var queryOnly rawToken
 	for {
 		token := probe.nextRaw()
 		if probe.err != nil {
@@ -31,16 +44,69 @@ func (l *lexer) plIntegerForAhead() (integer bool, reverse Position) {
 					in, first = true, true
 				}
 			} else {
-				if first && !quotedIdentifierLexeme(token.lexeme) && token.lexeme.text == "reverse" {
-					reverse = token.lexeme.pos
+				if first {
+					if plWord(token, "reverse") {
+						reverse = token.lexeme.pos
+					}
+					if plForQueryHead(token.code) {
+						head = token.code
+						hint.keyword = Identifier{Text: token.lexeme.text, Pos: token.lexeme.pos}
+					}
+				} else if hint.keyword.Text != "" && hint.rejected.Pos.Character == 0 {
+					switch {
+					case previous == head && token.code == '(':
+						hint.open = token.lexeme.pos
+					case plWord(token, "loop") && (previous == ')' || previous == head):
+					default:
+						hint.rejected = Identifier{Text: token.lexeme.raw, Pos: token.lexeme.pos}
+						hint.suffixAfterActuals = hint.open.Character != 0 && previous == ')'
+					}
 				}
 				first = false
 				if token.code == DOT_DOT {
 					return true, reverse
 				}
-				if previous != '.' && !quotedIdentifierLexeme(token.lexeme) && token.lexeme.text == "loop" {
+				if previous != '.' && plWord(token, "loop") {
+					if hint.keyword.Text != "" {
+						hint.loop = token.lexeme.pos
+						l.plForSourceHint = hint
+					}
 					return false, reverse
 				}
+			}
+		}
+		if depth == 1 && hint.keyword.Text != "" && hint.rejected.Pos.Character == 0 {
+			// A direct subquery inside SELECT's parens, or a DEFAULT list
+			// item, cannot be a cursor actual unless it names an argument.
+			// VALUES can also be a scalar identifier without a row opener.
+			if queryOnly.code != 0 && token.code != EQUALS_GREATER &&
+				(queryOnly.code != VALUES || token.code == '(') {
+				hint.rejected = Identifier{Text: queryOnly.lexeme.raw, Pos: queryOnly.lexeme.pos}
+			}
+			queryOnly = rawToken{}
+			if (previous == '(' || previous == ',') && token.code == DEFAULT {
+				queryOnly = token
+			}
+			if previous == '(' {
+				switch token.code {
+				case ')':
+					hint.rejected = Identifier{Text: token.lexeme.raw, Pos: token.lexeme.pos}
+				case SELECT, VALUES, WITH, TABLE:
+					if head == SELECT {
+						queryOnly = token
+					}
+				}
+			}
+			if head == SELECT && previous == ')' {
+				switch token.code {
+				case UNION, INTERSECT, EXCEPT, ORDER, LIMIT, OFFSET, FETCH, FOR:
+					// A parenthesized query can continue with a set operator,
+					// ordering, bounds, or a locking clause.
+					hint.rejected = Identifier{Text: token.lexeme.raw, Pos: token.lexeme.pos}
+				}
+			}
+			if token.code == EQUALS_GREATER && hint.namedOperator.Pos.Character == 0 {
+				hint.namedOperator = Identifier{Text: token.lexeme.raw, Pos: token.lexeme.pos}
 			}
 		}
 		switch token.code {

@@ -63,6 +63,8 @@ type PLStatement struct {
 	Dynamic             *PLDynamicStatement
 	Transaction         *PLTransaction
 	Diagnostics         *PLDiagnostics
+
+	invalidAssignmentHead string
 }
 
 // PLTransaction is the bounded procedural transaction instruction.
@@ -104,6 +106,10 @@ type PLQueryLoop struct {
 	Query                 Statement
 	Start, End, Delimiter Position
 	Body                  *PLBlock
+
+	cursorAlternative *PLCursorStatement
+	namedOperator     Identifier
+	rejectedCursor    plForSourceHint
 }
 
 type plForTargets struct {
@@ -113,8 +119,148 @@ type plForTargets struct {
 
 func (l *lexer) plQueryLoopHeader(loop *PLQueryLoop, targets plForTargets, in lexeme) *PLQueryLoop {
 	loop.Targets, loop.TargetCommas, loop.In = targets.Targets, targets.TargetCommas, in.pos
-	loop.Start = l.plSourceStart(loop.End, loop.Delimiter, in)
+	if loop.Start.Character == 0 {
+		loop.Start = l.plSourceStart(loop.End, loop.Delimiter, in)
+	}
 	return loop
+}
+
+// HasCursorAlternative distinguishes original ambiguous syntax from unrelated
+// query and cursor statements.
+func (q *PLQueryLoop) HasCursorAlternative(cursor *PLCursorStatement) bool {
+	return q.cursorAlternative == cursor && cursor != nil && q.Body == cursor.Loop
+}
+
+// NamedActualInQuery diagnoses the named-argument operator only when lexical
+// binding selects SQL instead of the cursor alternative.
+func (q *PLQueryLoop) NamedActualInQuery() error {
+	if q.namedOperator.Pos.Character == 0 {
+		return nil
+	}
+	return PLPositionError("42601", syntaxErrorMessage(q.namedOperator.Text), q.namedOperator.Pos)
+}
+
+// RejectedCursorSource returns a query-shaped source's conflicting cursor
+// spelling, the first non-cursor token, and any actual-list opener.
+func (q *PLQueryLoop) RejectedCursorSource() (Identifier, Identifier, Position) {
+	return q.rejectedCursor.keyword, q.rejectedCursor.rejected, q.rejectedCursor.open
+}
+
+// RejectedCursorSyntax reports the original token that cannot follow the
+// cursor actuals after the cursor and its arguments have been checked.
+func (q *PLQueryLoop) RejectedCursorSyntax() error {
+	rejected := q.rejectedCursor.rejected
+	if rejected.Pos.Character == 0 {
+		return nil
+	}
+	return PLPositionError("42601", syntaxErrorMessage(rejected.Text), rejected.Pos)
+}
+
+// RejectedCursorArity locates an arity error before a later SQL-only suffix.
+// The ordinary query grammar has already validated the positional operands.
+// This only replays punctuation on the failing, cursor-bound path.
+func (q *PLQueryLoop) RejectedCursorArity(source string, expected int) (at Position, excess bool) {
+	open, end := q.rejectedCursor.open, q.rejectedCursor.rejected.Pos
+	if open.Character == 0 || open.Offset >= end.Offset || end.Offset > len(source) {
+		return Position{}, false
+	}
+	start := open.Offset + 1
+	probe := lexer{input: source[:end.Offset], offset: start, positionOffset: start, positionCharacters: open.Character, plMode: true}
+	depth, count := 0, 1
+	for {
+		token := probe.nextRaw()
+		switch token.code {
+		case 0:
+			return Position{}, false
+		case '(', '[':
+			depth++
+		case ')', ']':
+			if depth == 0 {
+				if count < expected {
+					return token.lexeme.pos, false
+				}
+				return Position{}, false
+			}
+			depth--
+		case ',':
+			if depth == 0 {
+				count++
+				if count > expected {
+					return token.lexeme.pos, true
+				}
+			}
+		}
+	}
+}
+
+func (l *lexer) plForSQLSource(query Statement) *PLQueryLoop {
+	l.plExpression = false
+	raw := &PLQueryLoop{Query: query, End: l.plPriorTokenEnd, Delimiter: l.current.pos}
+	if hint := l.plForSourceHint; hint.loop == raw.Delimiter && hint.rejected.Pos.Character != 0 {
+		raw.rejectedCursor = hint
+		l.plForSourceHint = plForSourceHint{}
+	}
+	return raw
+}
+
+func (l *lexer) plAmbiguousForSource(head lexeme, cursor *PLCursorStatement) *PLQueryLoop {
+	hint := l.plForSourceHint
+	if !hint.namedSuffix() {
+		l.plForSourceHint = plForSourceHint{}
+	}
+	name := Identifier{Text: head.text, Pos: head.pos}
+	cursor.Action = PLForCursor
+	cursor.Variable = ColumnExpr{Name: ObjectName{Parts: []Identifier{name}}, Pos: head.pos}
+	end := Position{Offset: hint.keyword.Pos.Offset + len(head.raw), Character: hint.keyword.Pos.Character + len(head.raw)}
+	if cursor.HasArguments {
+		end = Position{Offset: cursor.ArgumentsEnd.Offset + 1, Character: cursor.ArgumentsEnd.Character + 1}
+	}
+	loop := &PLQueryLoop{
+		Start: head.pos, End: end, Delimiter: hint.loop,
+		cursorAlternative: cursor,
+	}
+	if hint.namedOperator.Pos.Character == 0 {
+		loop.Query = plForActualQuery(head, cursor, end.Offset)
+	} else {
+		loop.namedOperator = hint.namedOperator
+		if hint.namedSuffix() {
+			loop.rejectedCursor = hint
+		}
+	}
+	return loop
+}
+
+func plForActualQuery(head lexeme, cursor *PLCursorStatement, rowEnd int) *Select {
+	args := cursor.Arguments
+	if len(args) == 0 {
+		return &Select{Pos: head.pos}
+	}
+	if head.text == "select" && len(args) == 1 {
+		return &Select{Targets: []Expr{args[0].Expression}, Labels: []Identifier{{}}, Pos: head.pos}
+	}
+	fields := make([]Expr, len(args))
+	for i := range args {
+		fields[i] = args[i].Expression
+	}
+	if head.text == "values" {
+		return &Select{Values: &ValuesQuery{Rows: [][]Expr{fields}, Pos: head.pos, rowEnd: rowEnd}, Pos: head.pos}
+	}
+	row := RowExpr{Fields: fields, Pos: cursor.ArgumentsStart}
+	return &Select{Targets: []Expr{row}, Labels: []Identifier{{}}, Pos: head.pos}
+}
+
+func (l *lexer) plForQueryStatement(raw *PLQueryLoop, label Identifier, body []PLStatement, end Identifier, head, loop lexeme) *PLStatement {
+	raw.Body = l.plLoop(label, body, end, loop.pos)
+	statement := &PLStatement{QueryLoop: raw, Cursor: raw.cursorAlternative, Pos: head.pos}
+	if statement.Cursor != nil {
+		statement.Cursor.Loop = raw.Body
+		if len(raw.Targets) == 1 && raw.TrailingComma == (Position{}) {
+			if name, ok := raw.Targets[0].(ColumnExpr); ok && len(name.Name.Parts) == 1 {
+				statement.Cursor.LoopName = name.Name.Parts[0]
+			}
+		}
+	}
+	return statement
 }
 
 var errPLQueryLoopTargetSource = errors.New("stuntgres: invalid query FOR target source")
@@ -630,6 +776,21 @@ func (l *lexer) plBareTarget(target Expr) {
 	l.syntax(probe.nextRaw().lexeme)
 }
 
+func (l *lexer) plAssignment(target Expr, operator lexeme, value PLExpression) *PLStatement {
+	value = l.plBoundExpression(value, operator)
+	head := l.plInvalidAssignKeyword
+	l.plInvalidAssignKeyword = ""
+	return &PLStatement{
+		Target: target, Expression: value.Expression, Pos: target.SourcePosition(),
+		ExpressionStart: value.Start, ExpressionEnd: value.End, ExpressionDelimiter: value.Delimiter,
+		invalidAssignmentHead: head,
+	}
+}
+
+// InvalidAssignmentHead returns the bare keyword rejected by the SQL assignment
+// grammar. PL binding and target writability checks take precedence over it.
+func (s *PLStatement) InvalidAssignmentHead() string { return s.invalidAssignmentHead }
+
 // PLExpressionSource is diagnostic provenance only, never reparsed or rewritten.
 func PLExpressionSource(source string, start, end Position) string {
 	if start.Character == 0 || start.Offset < 0 || end.Offset < start.Offset || end.Offset > len(source) {
@@ -640,17 +801,6 @@ func PLExpressionSource(source string, start, end Position) string {
 
 func PLPositionError(code, message string, pos Position) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Position: strconv.Itoa(pos.Character)}
-}
-
-func plCopiedType(raw TypeName, row bool) PLType {
-	parts := raw.Parts
-	if len(parts) == 0 {
-		if raw.Schema != nil {
-			parts = append(parts, *raw.Schema)
-		}
-		parts = append(parts, Identifier{Text: raw.Name, Pos: raw.Pos})
-	}
-	return PLType{Copy: ObjectName{Parts: parts}, Row: row}
 }
 
 func validPLSQLState(code string) bool {

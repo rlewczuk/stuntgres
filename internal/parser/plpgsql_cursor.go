@@ -78,14 +78,9 @@ func (l *lexer) plBoundCursorActual(raw PLCursorActual, predecessor lexeme) PLCu
 	return raw
 }
 
-func (l *lexer) plNamedCursorActual(raw, value PLExpression, separator lexeme) PLCursorActual {
-	name, ok := raw.Expression.(ColumnExpr)
-	if !ok || len(name.Name.Parts) != 1 {
-		l.syntax(separator)
-		return PLCursorActual{}
-	}
+func (l *lexer) plNamedCursorActual(name lexeme, value PLExpression, separator lexeme) PLCursorActual {
 	actual := l.plCursorActual(l.plBoundExpression(value, separator))
-	actual.Name = name.Name.Parts[0]
+	actual.Name = Identifier{Text: name.text, Pos: name.pos}
 	return actual
 }
 

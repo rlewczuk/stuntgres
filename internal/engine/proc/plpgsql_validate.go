@@ -356,7 +356,7 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 			if err := c.checkForeach(scopes, instruction, raw); err != nil {
 				return err
 			}
-		case raw.QueryLoop != nil:
+		case instruction.QueryLoop != nil:
 			if err := c.checkQueryLoop(scopes, instruction, raw); err != nil {
 				return err
 			}
@@ -449,8 +449,14 @@ func (c *plValidator) checkInstructionShape(scopes []*PLBlock, instruction PLIns
 	if (instruction.While != nil) != (raw.While != nil) {
 		return invalidPLProgram()
 	}
+	if raw.Cursor != nil && raw.QueryLoop != nil && !raw.QueryLoop.HasCursorAlternative(raw.Cursor) {
+		return invalidPLProgram()
+	}
+	cursor := c.p.useCursorStatement(raw, scopes)
+	queryLoop := raw.QueryLoop != nil && !cursor
 	if (instruction.Foreach != nil) != (raw.Foreach != nil) ||
-		(instruction.QueryLoop != nil) != (raw.QueryLoop != nil) ||
+		(instruction.QueryLoop != nil) != queryLoop ||
+		(instruction.Cursor != nil) != cursor ||
 		(instruction.Loop != nil) != (raw.Loop != nil) ||
 		(instruction.Transfer != nil) != (raw.Transfer != nil) {
 		return invalidPLProgram()
@@ -475,14 +481,14 @@ func (c *plValidator) checkInstructionShape(scopes []*PLBlock, instruction PLIns
 		raw.Foreach != nil,
 		raw.Raise != nil,
 		raw.Assert != nil,
-		raw.QueryLoop != nil,
+		queryLoop,
 		raw.Block != nil,
 		raw.Loop != nil,
 		raw.While != nil,
 		raw.Transfer != nil,
 		raw.If != nil,
 		raw.Case != nil,
-		raw.Cursor != nil,
+		cursor,
 		raw.Return,
 		raw.ReturnNext != nil,
 		raw.Rethrow,
@@ -714,6 +720,7 @@ func (c *plValidator) checkQueryLoop(scopes []*PLBlock, instruction PLInstructio
 	position, supported := plQueryLoopPosition(q.Query)
 	if checked == nil ||
 		!supported ||
+		c.p.queryForSourceError(q, scopes) != nil ||
 		q.TrailingComma != (parser.Position{}) ||
 		!plSourceRange(c.d.Source, position, q.Start, q.End, q.Delimiter) ||
 		q.Delimiter.Offset+4 > len(c.d.Source) ||
@@ -874,6 +881,7 @@ func (c *plValidator) checkAssignmentOrReturn(scopes []*PLBlock, instruction PLI
 	if !raw.Return {
 		target, err := c.p.ResolveTarget(raw.Target, scopes)
 		if err != nil ||
+			raw.InvalidAssignmentHead() != "" ||
 			target.Slot < 0 ||
 			target.Slot >= len(c.p.Variables) ||
 			target.Slot != instruction.Target.Slot ||

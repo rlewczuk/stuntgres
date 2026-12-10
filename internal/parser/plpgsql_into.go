@@ -14,9 +14,31 @@ func (l *lexer) plStatementStart() bool {
 }
 
 func (l *lexer) plHeadAssignment(first rawToken) bool {
-	probe := lexer{input: l.input, offset: first.end, options: l.options}
+	switch l.plNameContinuation(first) {
+	case '=', PL_ASSIGN, '.', '[':
+		return true
+	}
+	return false
+}
+
+func (l *lexer) plNameContinuation(first rawToken) int {
+	// Most heads are followed by an operand or another word. Don't decode
+	// that token just to find that it cannot continue an assignment target.
+	probe := lexer{input: l.input, offset: first.end}
+	probe.skip(true)
+	if probe.err != nil || probe.offset == len(probe.input) {
+		return 0
+	}
+	switch probe.input[probe.offset] {
+	case '=', ':', '.', '[':
+	default:
+		return 0
+	}
 	next := probe.nextRaw()
-	return next.code == '=' || next.lexeme.text == ":=" || next.code == '.' || next.code == '['
+	if next.lexeme.text == ":=" {
+		return PL_ASSIGN
+	}
+	return next.code
 }
 
 // plBeginCapture probes raw tokens only. SQL is still consumed by its ordinary

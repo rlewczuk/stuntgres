@@ -428,12 +428,15 @@ func (l *lexer) failDiagnostic(code, message, hint string, offset int) {
 	}
 }
 
-func (l *lexer) syntax(tok lexeme) {
-	message := "syntax error at end of input"
-	if tok.raw != "" {
-		message = fmt.Sprintf("syntax error at or near \"%s\"", tok.raw)
+func syntaxErrorMessage(raw string) string {
+	if raw == "" {
+		return "syntax error at end of input"
 	}
-	l.failAt("42601", message, tok.pos.Offset)
+	return fmt.Sprintf("syntax error at or near \"%s\"", raw)
+}
+
+func (l *lexer) syntax(tok lexeme) {
+	l.failAt("42601", syntaxErrorMessage(tok.raw), tok.pos.Offset)
 }
 
 func (l *lexer) Error(_ string) {

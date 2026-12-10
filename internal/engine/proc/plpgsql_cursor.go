@@ -143,7 +143,7 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 					}
 				}
 				if index >= len(assigned) {
-					return nil, parser.PLPositionError("42601", fmt.Sprintf("too many arguments for cursor %q", variable.Name), actual.Separator)
+					return nil, plCursorArityError(variable.Name, actual.Separator, true)
 				}
 				if assigned[index] {
 					pos := actual.Expression.SourcePosition()
@@ -167,7 +167,7 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 			}
 			for _, present := range assigned {
 				if !present {
-					return nil, parser.PLPositionError("42601", fmt.Sprintf("not enough arguments for cursor %q", variable.Name), raw.ArgumentsEnd)
+					return nil, plCursorArityError(variable.Name, raw.ArgumentsEnd, false)
 				}
 			}
 			out.ArgumentQuery = p.cursorArgumentQuery(out.Arguments, raw.Arguments)
@@ -184,6 +184,14 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 		out.Targets = append(out.Targets, target)
 	}
 	return out, nil
+}
+
+func plCursorArityError(name string, pos parser.Position, excess bool) error {
+	problem := "not enough arguments"
+	if excess {
+		problem = "too many arguments"
+	}
+	return parser.PLPositionError("42601", fmt.Sprintf("%s for cursor %q", problem, name), pos)
 }
 
 func (f *PLFrame) SetFound(found bool) {

@@ -528,10 +528,10 @@ func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, 
 			instruction.IntegerFor, err = c.compileIntegerFor(r, statement.IntegerFor, scopes)
 		case statement.Foreach != nil:
 			instruction.Foreach, err = c.compileForeach(r, statement.Foreach, scopes)
+		case c.p.useCursorStatement(statement, scopes):
+			instruction.Cursor, err = c.compileCursorStatement(r, statement, scopes)
 		case statement.QueryLoop != nil:
 			instruction.QueryLoop, err = c.compileQueryLoop(r, statement.Pos, statement.QueryLoop, scopes)
-		case statement.Cursor != nil:
-			instruction.Cursor, err = c.compileCursorStatement(r, statement, scopes)
 		case statement.Loop != nil:
 			instruction.Loop, err = c.compileBlock(r, statement.Loop, scopes)
 		case statement.While != nil:
@@ -576,6 +576,8 @@ func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, 
 				return nil, plUnknownTargetError(statement.Target, err)
 			} else if c.p.Variables[instruction.Target.Slot].Constant {
 				err = parser.PLPositionError("22005", fmt.Sprintf("variable %q is declared CONSTANT", c.p.Variables[instruction.Target.Slot].Name), statement.Pos)
+			} else if head := statement.InvalidAssignmentHead(); head != "" {
+				err = parser.PLPositionError("42601", fmt.Sprintf("syntax error at or near %q", head), statement.Pos)
 			}
 		}
 		if err != nil {
@@ -642,8 +644,68 @@ func (c *plCompiler) compileForeach(r plResolvers, rawLoop *parser.PLForeach, sc
 	}, nil
 }
 
+// useCursorStatement resolves the one ambiguous FOR source with the existing
+// lexical namespace. An ordinary query or an unambiguous cursor needs no probe.
+func (p *PLProgram) useCursorStatement(raw *parser.PLStatement, scopes []*PLBlock) bool {
+	if raw.Cursor == nil {
+		return false
+	}
+	if raw.QueryLoop == nil {
+		return true
+	}
+	if !raw.QueryLoop.HasCursorAlternative(raw.Cursor) {
+		return false
+	}
+	name, ok := raw.Cursor.Variable.(parser.ColumnExpr)
+	if !ok || len(name.Name.Parts) != 1 {
+		return false
+	}
+	return p.visibleForCursor(name.Name.Parts[0].Text, scopes) != nil
+}
+
+func (p *PLProgram) visibleForCursor(name string, scopes []*PLBlock) *PLVariable {
+	names := [1]string{name}
+	slot, found := p.Lookup(names[:], scopes)
+	if !found || slot < 0 || slot >= len(p.Variables) {
+		return nil
+	}
+	v := &p.Variables[slot]
+	if v.Record || !v.Usage.Valid() || v.Usage.Type.ID() != sqltype.Refcursor {
+		return nil
+	}
+	return v
+}
+
+func (p *PLProgram) queryForSourceError(rawLoop *parser.PLQueryLoop, scopes []*PLBlock) error {
+	head, rejected, open := rawLoop.RejectedCursorSource()
+	if head.Text != "" {
+		if v := p.visibleForCursor(head.Text, scopes); v != nil {
+			if err := cursorForTargetCountError(rawLoop); err != nil {
+				return err
+			}
+			switch {
+			case v.Cursor == nil:
+				return parser.PLPositionError("42601", "cursor FOR loop must use a bound cursor variable", head.Pos)
+			case len(v.Cursor.Arguments) == 0 && open.Character != 0:
+				return parser.PLPositionError("42601", fmt.Sprintf("cursor %q has no arguments", v.Name), open)
+			case len(v.Cursor.Arguments) != 0 && open.Character == 0:
+				return parser.PLPositionError("42601", fmt.Sprintf("cursor %q has arguments", v.Name), rejected.Pos)
+			default:
+				if at, excess := rawLoop.RejectedCursorArity(p.Source, len(v.Cursor.Arguments)); at.Character != 0 {
+					return plCursorArityError(v.Name, at, excess)
+				}
+				return rawLoop.RejectedCursorSyntax()
+			}
+		}
+	}
+	return rawLoop.NamedActualInQuery()
+}
+
 // compileQueryLoop compiles a FOR-over-query loop: its target, query and body.
 func (c *plCompiler) compileQueryLoop(r plResolvers, start parser.Position, rawLoop *parser.PLQueryLoop, scopes []*PLBlock) (*plQueryLoop, error) {
+	if err := c.p.queryForSourceError(rawLoop, scopes); err != nil {
+		return nil, err
+	}
 	checked, err := c.diagnostics.queryLoop(c.p, start, rawLoop, scopes)
 	if err != nil {
 		return nil, err
@@ -655,12 +717,32 @@ func (c *plCompiler) compileQueryLoop(r plResolvers, start parser.Position, rawL
 	return checked, nil
 }
 
+func cursorForTargetCountError(loop *parser.PLQueryLoop) error {
+	if len(loop.Targets) > 1 {
+		return parser.PLPositionError("42601", "cursor FOR loop must have only one target variable", loop.Targets[0].SourcePosition())
+	}
+	return nil
+}
+
 // compileCursorStatement compiles a cursor statement and, for a cursor FOR loop, its record
 // variable and body.
 func (c *plCompiler) compileCursorStatement(r plResolvers, statement *parser.PLStatement, scopes []*PLBlock) (*PLCursorInstruction, error) {
+	if loop := statement.QueryLoop; loop != nil {
+		if err := cursorForTargetCountError(loop); err != nil {
+			return nil, err
+		}
+		if statement.Cursor.LoopName.Text == "" {
+			return nil, parser.PLPositionError("42601", "invalid cursor FOR loop variable", loop.Targets[0].SourcePosition())
+		}
+	}
 	cursor, err := c.p.compileCursor(statement.Cursor, scopes, statement.Pos)
 	if err != nil {
 		return nil, err
+	}
+	if statement.QueryLoop != nil {
+		if err := statement.QueryLoop.RejectedCursorSyntax(); err != nil {
+			return nil, err
+		}
 	}
 	if err := c.diagnostics.cursor(c.p, c.definition.Source, statement.Cursor, cursor, scopes); err != nil {
 		return nil, err
