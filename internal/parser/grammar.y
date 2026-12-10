@@ -482,6 +482,8 @@ package parser
 %type <row> window_partition
 %type <orderKeys> window_order
 %type <tok> window_name ordinary_call_keyword
+%type <tok> separators
+%type <stmt> accepted
 %type <windowFrame> window_frame
 %type <frameBound> frame_bound
 %type <frameExclusion> window_exclusion
@@ -1082,7 +1084,7 @@ package parser
 %type <types> prepare_types prepare_type_list
 %type <row> execute_arguments execute_argument_list
 %%
-script: separators optional_statements
+script: separators optional_statements { sqllex.(*lexer).recordLeadingSeparators($1) }
  | TYPE_INPUT standalone_type { sqllex.(*lexer).typeInputResult = standaloneDeclaration($2) }
  | TYPE_INPUT SETOF_TYPE standalone_type { typ:=standaloneDeclaration($3);typ.Setof=true;sqllex.(*lexer).typeInputResult=typ }
  | PL_ENTRY pl_block pl_final_semicolon { sqllex.(*lexer).plResult = $2 }
@@ -1094,12 +1096,12 @@ standalone_type: type { $$=$1 }
  | standalone_type '[' NUMBER ']' { n,ok:=sequenceInteger(sqllex,$3,"");if !ok{return 1};$$=$1;$$.ArrayBounds=append($$.ArrayBounds,securityLabelArrayBound(sqllex,int32(n))) }
  | standalone_type ARRAY { $$=$1;$$.ArrayBounds=append($$.ArrayBounds,0) }
  | standalone_type ARRAY '[' NUMBER ']' { n,ok:=sequenceInteger(sqllex,$4,"");if !ok{return 1};$$=$1;$$.ArrayBounds=append($$.ArrayBounds,securityLabelArrayBound(sqllex,int32(n))) } ;
-separators: /* empty */ | separators ';' ;
+separators: /* empty */ { $$=lexeme{} } | separators ';' { $$=$<tok>2 } ;
 /* Left recursion (PostgreSQL's stmtmulti) bounds the parse stack by one statement
    instead of growing three cells per statement until the end of the script. */
-optional_statements: /* empty */ | statement_list | statement_list ';' separators ;
-statement_list: accepted | statement_list ';' separators accepted ;
-accepted: statement { sqllex.(*lexer).insertStatement=false; if $1 != nil { sqllex.(*lexer).statements = append(sqllex.(*lexer).statements, $1) } } ;
+optional_statements: /* empty */ | statement_list | statement_list ';' separators { sqllex.(*lexer).recordStatementSeparators($<tok>2, $3, false) } ;
+statement_list: accepted | statement_list ';' separators accepted { sqllex.(*lexer).recordStatementSeparators($<tok>2, $3, $4 != nil) } ;
+accepted: statement { sqllex.(*lexer).acceptStatement($1); $$=$1 } ;
 statement: nontransaction_statement | transaction_control ;
 nontransaction_statement: embedded_sql_statement | select | declare_cursor | fetch_cursor | close_cursor | execute_sql
  | explain

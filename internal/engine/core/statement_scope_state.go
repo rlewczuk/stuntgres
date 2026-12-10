@@ -40,6 +40,7 @@ type snapshotState struct {
 }
 
 type statementStatsState struct {
+	batchSpan   parser.StatementSpan
 	frame       *statementStatsFrame
 	parent      *statementStatsFrame // Borrowed only during active lexical nesting.
 	depth       int

@@ -28,6 +28,7 @@ func ParseRoutineDeclarationBody(query string) ([]Statement, error) {
 
 // Options are captured per parse; prepared literals retain that parse's mode.
 type Options struct {
+	statementSpans            *[]StatementSpan
 	StandardConformingStrings bool
 	Context                   context.Context
 	Notice                    func(sqlstate.Error)
@@ -150,6 +151,9 @@ func parseWithOptions(query string, options Options, readonlyRecipe bool) ([]Sta
 			l.failAt("0A000", "temporary tables are unsupported", offset-1)
 			return nil, l.err
 		}
+	}
+	if options.statementSpans != nil {
+		*options.statementSpans = l.statementSpans
 	}
 	return l.statements, nil
 }

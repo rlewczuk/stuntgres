@@ -41,8 +41,9 @@ func (s *Session) executeSimple(ctx context.Context, source string) (transportEr
 	}()
 	err = scope.InvalidateUnnamedProtocolStatement()
 	var statements []parser.Statement
+	var spans []parser.StatementSpan
 	if err == nil {
-		statements, err = parser.ParseWithOptions(source, options)
+		statements, spans, err = parser.ParseWithSpans(source, options)
 	}
 	if err == nil {
 		scope.ProtocolSimpleQuery(len(statements))
@@ -67,6 +68,9 @@ func (s *Session) executeSimple(ctx context.Context, source string) (transportEr
 				break
 			}
 			scope = next
+		}
+		if batch {
+			scope.SetBatchStatementSpan(spans[i])
 		}
 		if progress != nil {
 			progress.SimpleStatement(i)

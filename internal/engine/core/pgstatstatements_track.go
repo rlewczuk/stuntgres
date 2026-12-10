@@ -109,6 +109,13 @@ func statementStatsUtilityRequiresBinding(statement parser.Statement) bool {
 	}
 	return statementStatsUtilityChild(statement) != nil
 }
+
+// SetBatchStatementSpan supplies the parser-owned interval of the admitted
+// statement for statistics text. Diagnostics keep using the full message.
+func (s *StatementScope) SetBatchStatementSpan(span parser.StatementSpan) {
+	s.stmtStats.batchSpan = span
+}
+
 func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b *analyze.Binding, userID uint32) {
 	frame := s.stmtStats.frame
 	if frame != nil && frame.admitted {
@@ -184,26 +191,31 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 		}
 	}
 	source := s.Op.OriginalSQL
+	batchOffset := 0
 	if s.stmtStats.source != "" {
 		source = s.stmtStats.source
 	} else if s.sqlRoutine.definition != nil {
 		source = s.sqlRoutine.definition.Source
+	} else if span := s.stmtStats.batchSpan; span.End > span.Start {
+		source = source[span.Start:span.End]
+		batchOffset = span.Start
+		anchor = 0
 	}
-	if s.stmtStats.offset != 0 || len(s.stmtStats.spans) != 0 {
+	if batchOffset != 0 || s.stmtStats.offset != 0 || len(s.stmtStats.spans) != 0 {
 		if len(s.stmtStats.spans) != 0 {
 			anchor = 0
 		} else {
 			anchor -= s.stmtStats.offset
 		}
 		for i := range jumble.Locations {
-			jumble.Locations[i] = s.stmtStats.statementStatsLocation(jumble.Locations[i])
+			jumble.Locations[i] = s.stmtStats.statementStatsLocation(jumble.Locations[i]) - batchOffset
 		}
 		for i := range jumble.Lists {
-			jumble.Lists[i][0] = s.stmtStats.statementStatsLocation(jumble.Lists[i][0])
-			jumble.Lists[i][1] = s.stmtStats.statementStatsLocation(jumble.Lists[i][1])
+			jumble.Lists[i][0] = s.stmtStats.statementStatsLocation(jumble.Lists[i][0]) - batchOffset
+			jumble.Lists[i][1] = s.stmtStats.statementStatsLocation(jumble.Lists[i][1]) - batchOffset
 		}
 		for i := range jumble.UtilityLocations {
-			jumble.UtilityLocations[i] = s.stmtStats.statementStatsLocation(jumble.UtilityLocations[i])
+			jumble.UtilityLocations[i] = s.stmtStats.statementStatsLocation(jumble.UtilityLocations[i]) - batchOffset
 		}
 	}
 	query, raw := parser.NormalizeStatementText(

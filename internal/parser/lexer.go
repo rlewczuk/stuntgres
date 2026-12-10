@@ -45,6 +45,7 @@ type lexer struct {
 	jsonObjectFirst     bool // Empty/member/legacy disambiguation starts with an ordinary operand.
 	err                 error
 	statements          []Statement
+	statementSpans      []StatementSpan
 	// Exact grammar row-end evidence bounds private INSERT scalar replay.
 	queryRowEnd       int
 	insertScalarEntry bool

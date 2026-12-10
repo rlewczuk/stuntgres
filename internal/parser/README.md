@@ -7,6 +7,8 @@ The SQL lexer, goyacc grammar and AST. It imports only the standard library and
 
 - `Parse` and `ParseWithOptions` consume a complete SQL script. String handling,
   context, notices and restricted parsing options are captured per call.
+- `ParseWithSpans` also returns grammar-owned byte intervals for top-level
+  statements. The AST keeps byte and character positions in the full message.
 - `ParseTypeName` parses standalone declarations; the reg* input splitters reuse
   the shared scanner and type grammar.
 - `ParsePLpgSQL` uses a private lexer/goyacc entry with ordinary SQL expressions.

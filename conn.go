@@ -194,8 +194,9 @@ func (c *conn) request(ctx context.Context, query string, ast parser.Statement, 
 		}
 	}()
 	var statements []parser.Statement
+	var spans []parser.StatementSpan
 	if parse {
-		statements, err = parser.ParseWithOptions(query, options)
+		statements, spans, err = parser.ParseWithSpans(query, options)
 		if err != nil {
 			return
 		}
@@ -235,6 +236,7 @@ func (c *conn) request(ctx context.Context, query string, ast parser.Statement, 
 				}
 				scope = next
 			}
+			scope.SetBatchStatementSpan(spans[i])
 			var current core.Result
 			delivery := session.OutputNotices{Handler: c.noticeHandler, Threshold: op.NoticeThreshold}
 			current, err = scope.Execute(statement, 0, frameImporter(values))
