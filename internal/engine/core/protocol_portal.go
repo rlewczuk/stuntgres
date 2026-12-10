@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -32,31 +31,28 @@ const (
 
 type protocolPortal struct {
 	PreparedBinding
-	resource            PreparedResource
-	context             session.ProtocolContext
-	columns             []catalog.Column
-	formats             []int16
-	values              []sqltype.Value
-	producer            *sqlCursor
-	rows                exec.RowResult
-	started             bool
-	running             bool
-	rowPosition         exec.CursorPosition // Sole position for eager non-producer tuple results.
-	state               protocolPortalState
-	tag                 string
-	completionBase      string // Actual executed command, independent of outer syntax/resources.
-	completionCounted   bool
-	completionInsert    bool
-	row                 []sqltype.Value
-	fields              []session.ProtocolField
-	scratch             []byte
-	outputRows          *exec.FinalRows
-	stmtStats           statementStatsState
-	deferStatementStats bool
-	autoExp             autoExplainState
-	deferAutoExplain    bool
-	autoExplainBinding  analyze.Binding // Only live SELECT portal ownership.
-	autoExplainStarted  bool
+	resource          PreparedResource
+	context           session.ProtocolContext
+	columns           []catalog.Column
+	formats           []int16
+	values            []sqltype.Value
+	producer          *sqlCursor
+	rows              exec.RowResult
+	started           bool
+	running           bool
+	rowPosition       exec.CursorPosition // Sole position for eager non-producer tuple results.
+	state             protocolPortalState
+	tag               string
+	completionBase    string // Actual executed command, independent of outer syntax/resources.
+	completionCounted bool
+	completionInsert  bool
+	row               []sqltype.Value
+	fields            []session.ProtocolField
+	scratch           []byte
+	outputRows        *exec.FinalRows
+	portalObservation
+	autoExplainBinding analyze.Binding // Only live SELECT portal ownership.
+	autoExplainStarted bool
 }
 type ProtocolExecution struct {
 	CommandTag string
@@ -85,12 +81,7 @@ func (p *protocolPortal) Close(ctx context.Context) error { return p.releaseExec
 
 // Executor release does not remove the portal's name, descriptor or birth.
 func (p *protocolPortal) releaseExecutor(ctx context.Context) error {
-	auto := p.autoExp.frame
-	auto.resume()
-	var statsStart time.Time
-	if p.stmtStats.frame != nil {
-		statsStart = time.Now()
-	}
+	statsStart := p.portalObservation.beginRelease()
 	initialized := p.producer != nil || p.rows != nil
 	var err error
 	if p.producer != nil {
@@ -106,26 +97,12 @@ func (p *protocolPortal) releaseExecutor(ctx context.Context) error {
 	p.values = nil
 	p.Folds = nil
 	p.row, p.fields, p.scratch, p.outputRows = nil, nil, nil, nil
-	if f := p.stmtStats.frame; f != nil {
-		f.elapsed += time.Since(statsStart)
-		f.executed = p.started || initialized
-		f.failed = f.failed || err != nil || p.state == protocolPortalFailed || ctx.Err() != nil
-		if !p.deferStatementStats {
-			f.finish(!f.failed)
-		}
-		p.stmtStats.frame = nil
-	}
-	if auto != nil {
-		auto.pause()
-		auto.executed = p.started || initialized
-		auto.failed = auto.failed || err != nil || p.state == protocolPortalFailed || ctx.Err() != nil
-		if !p.deferAutoExplain {
-			auto.finish(nil, false)
-		}
-		p.autoExp.frame = nil
-	}
+	p.portalObservation.finish(
+		statsStart,
+		err != nil || p.state == protocolPortalFailed || ctx.Err() != nil,
+		p.started || initialized,
+	)
 	p.autoExplainBinding = analyze.Binding{}
-	p.autoExp.statement = nil
 	return err
 }
 
@@ -166,7 +143,8 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 		}
 	}
 	r := PayloadOf(s.Op.Session).PreparedSQL
-	if old := protocolPortalOf(r.Binding(name)); old != nil && !old.Retired {
+	old, existingCursor := lookupSessionPortal(s.Op.Session, name)
+	if old != nil {
 		if name != "" {
 			return out, sqlstate.New("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
 		}
@@ -174,7 +152,7 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 			return out, err
 		}
 	}
-	if PayloadOf(s.Op.Session).Cursors.Entries[name] != nil {
+	if existingCursor != nil {
 		return out, sqlstate.New("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
 	}
 	births := PayloadOf(s.Op.Session).Cursors
@@ -323,9 +301,9 @@ func (s *StatementScope) DescribeProtocolPortal(name string) (ProtocolPortalDesc
 	if err := s.Active(); err != nil {
 		return ProtocolPortalDescription{}, err
 	}
-	p := protocolPortalOf(PayloadOf(s.Op.Session).PreparedSQL.Binding(name))
-	if p == nil || p.Retired {
-		if c := PayloadOf(s.Op.Session).Cursors.Entries[name]; c != nil {
+	p, c := lookupSessionPortal(s.Op.Session, name)
+	if p == nil {
+		if c != nil {
 			if s.Op.Session.TransactionState() == session.TxAborted {
 				return ProtocolPortalDescription{}, session.AbortedError()
 			}
@@ -414,43 +392,8 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 		return Result{}, err
 	}
 	s.stmtStats.statementStatsPlanAccepted()
-	c := &sqlCursor{
-		tx:                  s.TxRef,
-		epoch:               s.TxRef.Epoch(),
-		PreparedResource:    PreparedResource{Root: project, Closer: bind},
-		schema:              project.Schema(),
-		Source:              source,
-		authority:           s.authority,
-		leaves:              s.QuerySources,
-		locks:               s.QueryLockContext,
-		deparse:             s.Inquiry.deparseCapture,
-		routineDependencies: s.RoutineDependencies,
-		routineAuth:         s.RoutineAuth,
-	}
-	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
-	c.snap.exportCapture = s.snap.exportCapture
-	exec.AdmitScan(root, source)
-	c.state = exec.State{
-		Methods:    s.PlannerMethods,
-		Source:     source,
-		SourceMode: exec.SourceReusable,
-		Parameters: values,
-		Input:      s.Input,
-		Output:     s.Output,
-		Locking:    source.Locks != nil && source.Locks.RowMarked(),
-		HashFilter: exec.HashQueryFilter(root),
-	}
-	c.state.CapturePlannerAdmission()
-	c.state.Input.LockedDomainInput, c.state.Input.DomainChecks = nil, nil
-	c.state.Input.XMLInput = cursorXMLInput{authority: c.authority}
-	c.state.Output.XMLNotice = nil
-	c.state.Output.Regclass, c.state.Output.Regtype = nil, nil
-	c.state.Output.Regproc, c.state.Output.Regrole, c.state.Output.Operator = nil, nil, nil
-	c.state.Output.Regcollation, c.state.Output.Regnamespace, c.state.Output.RegTS = nil, nil, nil
-	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
-	regobj.DetachCursorInput(&c.state.Input, c.authority)
-	c.foreignHolder = s.foreignTablesSlot.takeHolder()
-	s.rls.takeRowSecurityPrograms(c)
+	c := s.newQueryProducer(project, source, values, false)
+	c.Closer = bind
 	bind.Resource = &c.PreparedResource
 	bind.producer = c
 	bind.stmtStats.frame, s.stmtStats.frame = s.stmtStats.frame, nil
@@ -547,36 +490,8 @@ func (s *StatementScope) executeProtocolPortal(
 		out.CommandTag, out.Count = result.CommandTag, result.Count
 		return out, nil
 	}
-	previousCounters := s.stmtStats.activateStatementCounters(p.stmtStats.frame)
-	defer s.stmtStats.restoreStatementCounters(p.stmtStats.frame, previousCounters)
-	auto := p.autoExp.frame
-	auto.resume()
-	previousAuto, previousContext := s.autoExp.frame, s.run.invocation
-	previousFamily := s.autoExp.family
-	s.autoExp.family = p.autoExp.family
-	if auto != nil {
-		s.autoExp.frame = auto
-		s.run.invocation = auto.observation.Context(s.executionContext())
-	}
-	defer func() {
-		auto.pause()
-		if auto != nil {
-			auto.failed = auto.failed || err != nil
-		}
-		s.autoExp.frame, s.run.invocation = previousAuto, previousContext
-		s.autoExp.family = previousFamily
-	}()
-	if p.stmtStats.frame != nil {
-		start := time.Now()
-		defer func() {
-			if f := p.stmtStats.frame; f != nil {
-				f.elapsed += time.Since(start)
-				if err != nil {
-					f.failed = true
-				}
-			}
-		}()
-	}
+	act := p.portalObservation.activate(s)
+	defer func() { p.portalObservation.suspend(s, act, err != nil) }()
 	var values []sqltype.Value
 	var catalog catalog.Read
 	if p.producer != nil {
@@ -591,12 +506,7 @@ func (s *StatementScope) executeProtocolPortal(
 				return out, err
 			}
 			p.autoExplainStarted = true
-			auto = p.autoExp.frame
-			if auto != nil {
-				auto.resume()
-				s.autoExp.frame = auto
-				s.run.invocation = auto.observation.Context(s.executionContext())
-			}
+			act.attachAutoExplain(s, &p.portalObservation)
 		}
 		if err = c.openProducer(s); err != nil {
 			return out, err

@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -41,21 +40,18 @@ type sqlCursor struct {
 	count          int
 	storeOffset    int64
 	PreparedResource
-	schema              []catalog.Column
-	recordShape         *sqltype.Descriptor // Lazy FETCH record descriptor, immutable after publication.
-	Source              *exec.Source
-	state               exec.State
-	queryStage          *exec.Stage
-	authority           *exec.Authority
-	snap                snapshotState
-	foreignHolder       *exec.ForeignScanHolder
-	rlsPrograms         []*rowSecurityProgram // Admitted clause state and nested source pins.
-	scroll              bool
-	cleanupError        error
-	stmtStats           statementStatsState
-	deferStatementStats bool
-	autoExp             autoExplainState
-	deferAutoExplain    bool
+	schema        []catalog.Column
+	recordShape   *sqltype.Descriptor // Lazy FETCH record descriptor, immutable after publication.
+	Source        *exec.Source
+	state         exec.State
+	queryStage    *exec.Stage
+	authority     *exec.Authority
+	snap          snapshotState
+	foreignHolder *exec.ForeignScanHolder
+	rlsPrograms   []*rowSecurityProgram // Admitted clause state and nested source pins.
+	scroll        bool
+	cleanupError  error
+	portalObservation
 	leaves              []exec.Leaf
 	locks               *exec.LockContext
 	routineDependencies []catalog.ExpressionDependency // Original immutable binding lifetimes, not permissions.
@@ -69,13 +65,7 @@ type sqlCursor struct {
 // Producer teardown is distinct from disposing an exported result. Typed values
 // and schema own their codecs; no declaration catalog or execution survives.
 func (c *sqlCursor) releaseProducer(ctx context.Context) error {
-	frame := c.stmtStats.frame
-	auto := c.autoExp.frame
-	auto.resume()
-	var statsStart time.Time
-	if frame != nil {
-		statsStart = time.Now()
-	}
+	statsStart := c.portalObservation.beginRelease()
 	c.CurrentSource, c.CurrentIndex = nil, 0
 	var failure error
 	if c.queryStage != nil {
@@ -119,24 +109,11 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 	if c.cleanupError == nil {
 		c.cleanupError = failure
 	}
-	if frame != nil {
-		frame.elapsed += time.Since(statsStart)
-		frame.executed = true
-		frame.failed = frame.failed || failure != nil || c.Place == exec.CursorFailed || ctx.Err() != nil
-		if !c.deferStatementStats {
-			frame.finish(!frame.failed)
-		}
-		c.stmtStats.frame = nil
-	}
-	if auto != nil {
-		auto.pause()
-		auto.executed = true
-		auto.failed = auto.failed || failure != nil || c.Place == exec.CursorFailed || ctx.Err() != nil
-		if !c.deferAutoExplain {
-			auto.finish(nil, false)
-		}
-		c.autoExp.frame = nil
-	}
+	c.portalObservation.finish(
+		statsStart,
+		failure != nil || c.Place == exec.CursorFailed || ctx.Err() != nil,
+		true,
+	)
 	return c.cleanupError
 }
 func (c *sqlCursor) dispose(ctx context.Context) error {
@@ -296,51 +273,6 @@ func (s *StatementScope) installCursor(
 	if err != nil {
 		return nil, "", err
 	}
-	c := &sqlCursor{
-		tx:                  s.TxRef,
-		epoch:               s.TxRef.Epoch(),
-		hold:                declaration.Hold,
-		PreparedResource:    PreparedResource{Root: project},
-		schema:              project.Schema(),
-		Source:              source,
-		authority:           s.authority,
-		leaves:              s.QuerySources,
-		locks:               s.QueryLockContext,
-		deparse:             s.Inquiry.deparseCapture,
-		routineDependencies: s.RoutineDependencies,
-		routineAuth:         s.RoutineAuth,
-	}
-	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
-	c.snap.exportCapture = s.snap.exportCapture
-	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
-	c.statement, c.created = declaration.Source, created
-	c.scroll = scroll
-	source.Planner.ScanFraction = max(s.Op.CursorTupleFraction, 1e-10)
-	exec.AdmitScan(root, source)
-	c.state = exec.State{
-		Methods:    s.PlannerMethods,
-		Source:     source,
-		SourceMode: exec.SourceReusable,
-		Parameters: parameters,
-		Input:      s.Input,
-		Output:     s.Output,
-		Locking:    source.Locks.RowMarked(),
-		HashFilter: exec.HashQueryFilter(root),
-	}
-	c.state.CapturePlannerAdmission()
-	c.state.CaptureAsyncAdmission()
-	c.state.Input.LockedDomainInput, c.state.Input.DomainChecks = nil, nil
-	c.state.Input.XMLInput = cursorXMLInput{authority: c.authority}
-	c.state.Output.XMLNotice = nil
-	// Presentation readers stored in query frames must not retain this admission.
-	c.state.Output.Regclass, c.state.Output.Regtype = nil, nil
-	c.state.Output.Regproc = nil
-	c.state.Output.Regrole = nil
-	c.state.Output.Operator = nil
-	c.state.Output.Regcollation, c.state.Output.Regnamespace = nil, nil
-	c.state.Output.RegTS = nil
-	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
-	regobj.DetachCursorInput(&c.state.Input, c.authority)
 	if err := s.sessionPublishPreflight(); err != nil {
 		return nil, "", err
 	}
@@ -350,7 +282,7 @@ func (s *StatementScope) installCursor(
 		return nil, "", fmt.Errorf("stuntgres: cursor declaration counter exhausted")
 	}
 	inUse := func(name string) bool {
-		return name == "" || r.Entries[name] != nil || protocolPortalExists(s.Op.Session, name)
+		return name == "" || portalNameInUse(s.Op.Session, name)
 	}
 	name := ""
 	if requestedName == nil {
@@ -369,9 +301,13 @@ func (s *StatementScope) installCursor(
 			return nil, "", sqlstate.New("42P03", fmt.Sprintf("cursor %q already exists", name))
 		}
 	}
+	source.Planner.ScanFraction = max(s.Op.CursorTupleFraction, 1e-10)
+	c := s.newQueryProducer(project, source, parameters, true)
+	c.hold = declaration.Hold
+	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
+	c.statement, c.created = declaration.Source, created
+	c.scroll = scroll
 	c.ordinal = r.ordinal + 1
-	c.foreignHolder = s.foreignTablesSlot.takeHolder()
-	s.rls.takeRowSecurityPrograms(c)
 	r.Entries[name] = c
 	r.ordinal = c.ordinal
 	if s.stmtStats.frame != nil && !s.stmtStats.frame.utility {
@@ -537,34 +473,8 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 	if c.promoted {
 		return s.fetchHeldCursor(c, fetch)
 	}
-	auto := c.autoExp.frame
-	auto.resume()
-	previousAuto, previousContext := s.autoExp.frame, s.run.invocation
-	previousFamily := s.autoExp.family
-	s.autoExp.family = c.autoExp.family
-	if auto != nil {
-		s.autoExp.frame = auto
-		s.run.invocation = auto.observation.Context(s.executionContext())
-	}
-	defer func() {
-		auto.pause()
-		if auto != nil {
-			auto.failed = auto.failed || err != nil
-		}
-		s.autoExp.frame, s.run.invocation = previousAuto, previousContext
-		s.autoExp.family = previousFamily
-	}()
-	frame := c.stmtStats.frame
-	previousCounters := s.stmtStats.activateStatementCounters(frame)
-	defer s.stmtStats.restoreStatementCounters(frame, previousCounters)
-	var statsStart time.Time
-	if frame != nil {
-		statsStart = time.Now()
-		defer func() {
-			frame.elapsed += time.Since(statsStart)
-			frame.failed = frame.failed || err != nil
-		}()
-	}
+	act := c.portalObservation.activate(s)
+	defer func() { c.portalObservation.suspend(s, act, err != nil) }()
 	// Live movement restrictions use the effective direction in the shared owner.
 	c.admit(s)
 	defer func() {
@@ -626,8 +536,8 @@ func (s *StatementScope) executeCloseCursor(close *parser.CloseCursor, count int
 
 func (s *StatementScope) closeCursor(close *parser.CloseCursor) (Result, error) {
 	r := PayloadOf(s.Op.Session).Cursors
-	c := r.Entries[close.Name.Text]
-	if !close.All && c == nil && !protocolPortalExists(s.Op.Session, close.Name.Text) {
+	p, c := lookupSessionPortal(s.Op.Session, close.Name.Text)
+	if !close.All && p == nil && c == nil {
 		return Result{}, missingSQLCursor(close.Name.Text)
 	}
 	if close.All {
