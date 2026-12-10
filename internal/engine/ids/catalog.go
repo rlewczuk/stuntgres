@@ -35,7 +35,10 @@ const (
 	CollationClassID             OID = 3456
 	ConversionClassID            OID = 2607
 	CastClassID                  OID = 2605
+	AttrDefClassID               OID = 2604
+	ConstraintClassID            OID = 2606
 	PolicyClassID                OID = 3256
+	RuleClassID                  OID = 2618
 	TriggerClassID               OID = 2620
 	EventTriggerClassID          OID = 3466
 	SubscriptionClassID          OID = 6100

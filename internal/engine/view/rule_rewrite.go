@@ -415,30 +415,11 @@ func ruleSetAction(b analyze.Binding, syntax parser.Statement) bool {
 	return set
 }
 
-func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event string, r stored.Rule, action stored.RuleAction) (analyze.Binding, error) {
-	qualified := original.Predicate != nil || original.Update != nil && original.Update.Predicate != nil
-	if (qualified || r.Condition() != nil) && ruleSetAction(action.Binding(), action.Syntax()) {
-		return analyze.Binding{}, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
-	}
+func refreshRuleActionBinding(auth RuleAuthority, original analyze.Binding, action stored.RuleAction) (analyze.Binding, error) {
 	catalog := auth.Access().Catalog
-	p, err := MakeRuleProducer(catalog, original, event, ruleProducerOutputUses(original, event, r, action.Binding()))
-	if err != nil {
-		return analyze.Binding{}, err
-	}
-	// Unqualified UPDATE/DELETE actions that do not reference the event
-	// namespace run independently of the event table's physical row count.
-	// INSERT retains its producer cardinality even without NEW demand.
-	if event != "INSERT" && !qualified && r.Condition() == nil && !ruleBindingHasPseudo(action.Binding()) {
-		p.Root, p.Sources = &plan.SingletonNode{}, nil
-	}
-	// Resolve authority at the retained producer boundary, before switching
-	// to the event owner's context for stored action refresh and composition.
-	caller := auth.Access().State.CurrentUser
-	auth = auth.AsUser(original.Relation.Owner)
 	b := action.Binding()
-	dependenciesPrivate := false
 	b.Insert.Conflict = b.Insert.Conflict.Clone()
-	b, err = RefreshRuleActionCTEs(auth, b)
+	b, err := RefreshRuleActionCTEs(auth, b)
 	if err != nil {
 		return b, err
 	}
@@ -476,7 +457,11 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 		b.CTESelectBodies = b.CTESelectBodies || original.CTESelectBodies
 		b.Rule.CTEs = original.Rule.CTEs
 	}
-	actionFrame := uint32(1)
+	return b, nil
+}
+
+func remapRuleProducerFrames(catalog catalog.Read, original analyze.Binding, b analyze.Binding, p *ruleProducer) (actionFrame, actionMax, producerMax uint32, err error) {
+	actionFrame = uint32(1)
 	if b.Query != nil {
 		actionFrame = b.Query.Root.(*plan.ProjectNode).Frame
 	}
@@ -484,7 +469,7 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 	if original.Query != nil {
 		producerFrame = original.Query.Root.(*plan.ProjectNode).Frame
 	}
-	actionMax, producerMax := ruleBindingMaxFrame(b), ruleBindingMaxFrame(original)
+	actionMax, producerMax = ruleBindingMaxFrame(b), ruleBindingMaxFrame(original)
 	if actionFrame != producerFrame || producerMax > 1 || original.Insert.SubquerySource {
 		frame := func(old uint32) uint32 {
 			if old == 0 {
@@ -508,20 +493,377 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 		}
 		p.Root, _, err = rewriteRuleFrames(catalog, p.Root, nil, rootFrame, original.CTEs)
 		if err != nil {
-			return b, err
+			return 0, 0, 0, err
 		}
 		for i, expr := range p.old {
 			_, p.old[i], err = rewriteRuleFrames(catalog, nil, expr, frame)
 			if err != nil {
-				return b, err
+				return 0, 0, 0, err
 			}
 		}
 		for i, expr := range p.New {
 			_, p.New[i], err = rewriteRuleFrames(catalog, nil, expr, frame)
 			if err != nil {
-				return b, err
+				return 0, 0, 0, err
 			}
 		}
+	}
+	return actionFrame, actionMax, producerMax, nil
+}
+
+type ruleComposition struct {
+	catalog             catalog.Read
+	original            analyze.Binding
+	binding             *analyze.Binding
+	producer            ruleProducer
+	actionFrame         uint32
+	actionMax           uint32
+	producerMax         uint32
+	width               int
+	targetWidth         int
+	windowSlots         map[int]int
+	opaque              map[plan.Node]bool
+	finish              func(plan.Node) (plan.Node, error)
+	tree                *stored.RuleTreeMapper
+	dependenciesPrivate bool
+
+	leafTargetOffset int
+	leafShift        bool
+}
+
+func newRuleComposition(
+	catalog catalog.Read,
+	original analyze.Binding,
+	b *analyze.Binding,
+	p ruleProducer,
+	actionFrame, actionMax, producerMax uint32,
+	width, targetWidth int,
+) *ruleComposition {
+	c := &ruleComposition{
+		catalog:          catalog,
+		original:         original,
+		binding:          b,
+		producer:         p,
+		actionFrame:      actionFrame,
+		actionMax:        actionMax,
+		producerMax:      producerMax,
+		width:            width,
+		targetWidth:      targetWidth,
+		windowSlots:      make(map[int]int),
+		finish:           ruleQueryFinalizer(catalog),
+		leafTargetOffset: targetWidth,
+		leafShift:        true,
+	}
+	c.tree = stored.NewRuleTreeMapper(catalog, nil, 0, original.CTEs, stored.RuleTreeMapping{
+		Leaf:     c.substituteLeaf,
+		Finish:   c.finish,
+		Boundary: c.boundary,
+	})
+	return c
+}
+
+func (c *ruleComposition) withLeafMode(targetOffset int, shift bool) func() {
+	previousOffset, previousShift := c.leafTargetOffset, c.leafShift
+	c.leafTargetOffset, c.leafShift = targetOffset, shift
+	return func() {
+		c.leafTargetOffset, c.leafShift = previousOffset, previousShift
+	}
+}
+
+func (c *ruleComposition) substituteLeaf(bound expr.Expr) (expr.Expr, bool, error) {
+	return c.substitute(bound, c.leafTargetOffset, c.leafShift)
+}
+
+func (c *ruleComposition) substitute(bound expr.Expr, targetOffset int, shift bool) (expr.Expr, bool, error) {
+	if window, ok := bound.(*plan.WindowExpr); ok && window.Frame == c.actionFrame {
+		if slot, ok := c.windowSlots[window.Slot]; ok && slot != window.Slot {
+			copy := *window
+			copy.Slot = slot
+			return &copy, true, nil
+		}
+	}
+	column, ok := bound.(plan.ColumnExpr)
+	if !ok {
+		return bound, false, nil
+	}
+	if column.Scope == analyze.RulePseudoScope {
+		recipes := c.producer.old
+		if column.Frame == 2 {
+			recipes = c.producer.New
+		}
+		slot := slices.Index(c.original.Relation.Attributes, column.Origin.Address.SubID)
+		if slot < 0 || slot >= len(recipes) {
+			return nil, false, ids.ErrCatalogReplaced
+		}
+		if column.Frame == 2 && len(c.original.Insert.Defaults) > slot && c.original.Insert.Defaults[slot] != nil {
+			if err := loanRuleDefaultDependencies(c.catalog, c.original.Relation, slot, &c.binding.Dependencies, &c.dependenciesPrivate); err != nil {
+				return nil, false, err
+			}
+		}
+		recipe := recipes[slot]
+		if column.Frame == 2 {
+			if err := ValidateRuleNewUpdateOutput(recipe); err != nil {
+				return nil, false, err
+			}
+		}
+		if targetOffset != 0 {
+			var err error
+			recipe, _, err = stored.RewriteViewExpression(c.catalog, recipe, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
+				col, ok := expr.(plan.ColumnExpr)
+				if ok && col.Scope == 1 && col.Frame == c.actionFrame {
+					col.Slot += targetOffset
+					if col.Virtual != nil {
+						col.RowStart += targetOffset
+					}
+					return col, true, nil
+				}
+				return expr, false, nil
+			})
+			if err != nil {
+				return nil, false, err
+			}
+		}
+		return recipe, true, nil
+	}
+	changed := false
+	if shift && column.Scope == 1 && column.Frame == c.actionFrame && column.Slot >= c.targetWidth {
+		column.Slot += c.width
+		if column.Virtual != nil {
+			column.RowStart += c.width
+		}
+		changed = true
+	}
+	return column, changed, nil
+}
+
+func (c *ruleComposition) boundary(node plan.Node) (plan.Node, bool) {
+	if !c.opaque[node] {
+		return node, false
+	}
+	if filter, ok := node.(*plan.FilterNode); ok {
+		copy := *filter
+		return &copy, true
+	}
+	copy := *node.(*plan.JoinNode)
+	return &copy, true
+}
+
+func (c *ruleComposition) mapExpr(bound expr.Expr) (expr.Expr, bool, error) {
+	defer c.withLeafMode(c.targetWidth, true)()
+	return c.tree.Expression(bound)
+}
+
+func (c *ruleComposition) mapQuery(root plan.Node, targetOffset int, shift bool) (plan.Node, error) {
+	defer c.withLeafMode(targetOffset, shift)()
+	return c.tree.Query(root)
+}
+
+func (c *ruleComposition) mapArrayTargets(targets []*plan.ArrayAssignmentTarget) ([]*plan.ArrayAssignmentTarget, error) {
+	return stored.MapRuleAssignmentTargets(targets, c.mapExpr, func(usage sqltype.Usage) (sqltype.Usage, error) { return usage, nil })
+}
+
+func (c *ruleComposition) mapCTEs(ctes []*plan.CTEDefinition) ([]*plan.CTEDefinition, error) {
+	defer c.withLeafMode(c.targetWidth, true)()
+	var definitions []*plan.CTEDefinition
+	for i, definition := range ctes {
+		mapped, err := c.tree.Definition(definition)
+		if err != nil {
+			return nil, err
+		}
+		if mapped != definition {
+			if definitions == nil {
+				definitions = slices.Clone(ctes)
+			}
+			definitions[i] = mapped
+		}
+	}
+	if definitions != nil {
+		return definitions, nil
+	}
+	return ctes, nil
+}
+
+func (c *ruleComposition) prepareRuleCondition(auth RuleAuthority, r stored.Rule, sourceOffset int) (expr.Expr, []exec.Leaf, error) {
+	condition := r.Condition()
+	var conditionSources []exec.Leaf
+	if r.ConditionBinding() != nil {
+		cb, err := RefreshRuleSources(auth, *r.ConditionBinding())
+		if err != nil {
+			return nil, nil, err
+		}
+		cb, err = OffsetRuleSources(c.catalog, cb, sourceOffset+len(c.binding.QuerySources))
+		if err != nil {
+			return nil, nil, err
+		}
+		condition = cb.Query.Root.(*plan.ProjectNode).Expressions[0]
+		_, condition, err = rewriteRuleFrames(c.catalog, nil, condition, func(old uint32) uint32 {
+			if old == 0 {
+				return 0
+			}
+			if old == 1 {
+				return c.actionFrame
+			}
+			return old + c.actionMax + c.producerMax + 3
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		conditionSources = cb.QuerySources
+		c.binding.Dependencies = append(slices.Clone(c.binding.Dependencies), cb.Dependencies...)
+		c.binding.Prepared.SequenceConstants = append(slices.Clone(c.binding.Prepared.SequenceConstants), cb.Prepared.SequenceConstants...)
+		c.binding.Prepared.RegtypeConstants = append(slices.Clone(c.binding.Prepared.RegtypeConstants), cb.Prepared.RegtypeConstants...)
+	}
+	if condition != nil {
+		var err error
+		condition, _, err = c.mapExpr(condition)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	return condition, conditionSources, nil
+}
+
+func (c *ruleComposition) graft(root plan.Node, condition expr.Expr) (plan.Node, error) {
+	if root == nil {
+		return c.producer.Root, nil
+	}
+	input := ruleQueryInput(root)
+	correlated := ruleQueryHasPseudo(input)
+	right := input
+	var err error
+	if correlated {
+		innerFrame := c.actionMax + c.producerMax + 3
+		right, _, err = rewriteRuleFrames(c.catalog, right, nil, func(old uint32) uint32 {
+			if old == c.actionFrame {
+				return innerFrame
+			}
+			return old
+		}, c.binding.CTEs)
+		if err != nil {
+			return nil, err
+		}
+		right, err = c.mapQuery(right, 0, false)
+		if err != nil {
+			return nil, err
+		}
+		projection := make([]expr.Expr, len(right.Schema()))
+		for i, column := range right.Schema() {
+			projection[i] = plan.ColumnExpr{Info: RuleColumnInfo(column), Scope: 1, Frame: innerFrame, Slot: i}
+		}
+		right = &plan.ProjectNode{QuerySchema: plan.QuerySchema(right.Schema()), Child: right, Expressions: projection, Frame: innerFrame, RuleInvocation: true}
+	} else {
+		right, err = c.mapQuery(right, 0, false)
+		if err != nil {
+			return nil, err
+		}
+	}
+	joined := ruleJoin(c.producer.Root, right).(*plan.JoinNode)
+	joined.Frame = c.actionFrame
+	joined.CorrelatedRight = correlated
+	var replacement plan.Node = joined
+	if condition != nil && c.targetWidth == 0 {
+		replacement = &plan.FilterNode{QuerySchema: plan.QuerySchema(joined.Schema()), Child: joined, Predicate: condition}
+	}
+	patched, err := RuleGraftSchemas(root, input, replacement, c.windowSlots)
+	if err != nil {
+		return nil, err
+	}
+	if c.opaque == nil {
+		c.opaque = make(map[plan.Node]bool)
+	}
+	c.opaque[replacement] = true
+	substituted, err := c.mapQuery(patched, c.targetWidth, true)
+	if err != nil {
+		return nil, err
+	}
+	if substituted == patched {
+		return c.finish(substituted)
+	}
+	return substituted, nil
+}
+
+func (c *ruleComposition) graftRuleAction(action stored.RuleAction, condition expr.Expr) error {
+	b := c.binding
+	var err error
+	if b.Query != nil {
+		copy := *b.Query
+		copy.Root, err = c.graft(copy.Root, condition)
+		if err != nil {
+			return err
+		}
+		b.Query = &copy
+	}
+	if b.Update != nil {
+		u := *b.Update
+		u.Assignments = slices.Clone(u.Assignments)
+		u.ArrayTargets, err = c.mapArrayTargets(u.ArrayTargets)
+		if err != nil {
+			return err
+		}
+		for i, expr := range u.Assignments {
+			u.Assignments[i], _, err = c.mapExpr(expr)
+			if err != nil {
+				return err
+			}
+		}
+		u.Predicate, _, err = c.mapExpr(u.Predicate)
+		if err != nil {
+			return err
+		}
+		if condition != nil {
+			u.Predicate = ViewWritePredicate([]expr.Expr{condition}, u.Predicate)
+		}
+		u.From, err = c.graft(u.From, condition)
+		if err != nil {
+			return err
+		}
+		u.SourceWidth = len(u.From.Schema())
+		b.Update = &u
+	}
+	if _, ok := action.Syntax().(*parser.Delete); ok {
+		b.Predicate, _, err = c.mapExpr(b.Predicate)
+		if err != nil {
+			return err
+		}
+		if condition != nil {
+			b.Predicate = ViewWritePredicate([]expr.Expr{condition}, b.Predicate)
+		}
+		b.Delete.Using, err = c.graft(b.Delete.Using, condition)
+		if err != nil {
+			return err
+		}
+		b.Delete.SourceWidth = len(b.Delete.Using.Schema())
+	}
+	return nil
+}
+
+func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event string, r stored.Rule, action stored.RuleAction) (analyze.Binding, error) {
+	qualified := original.Predicate != nil || original.Update != nil && original.Update.Predicate != nil
+	if (qualified || r.Condition() != nil) && ruleSetAction(action.Binding(), action.Syntax()) {
+		return analyze.Binding{}, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
+	}
+	catalog := auth.Access().Catalog
+	p, err := MakeRuleProducer(catalog, original, event, ruleProducerOutputUses(original, event, r, action.Binding()))
+	if err != nil {
+		return analyze.Binding{}, err
+	}
+	// Unqualified UPDATE/DELETE actions that do not reference the event
+	// namespace run independently of the event table's physical row count.
+	// INSERT retains its producer cardinality even without NEW demand.
+	if event != "INSERT" && !qualified && r.Condition() == nil && !ruleBindingHasPseudo(action.Binding()) {
+		p.Root, p.Sources = &plan.SingletonNode{}, nil
+	}
+	// Resolve authority at the retained producer boundary, before switching
+	// to the event owner's context for stored action refresh and composition.
+	caller := auth.Access().State.CurrentUser
+	auth = auth.AsUser(original.Relation.Owner)
+	b, err := refreshRuleActionBinding(auth, original, action)
+	if err != nil {
+		return b, err
+	}
+	actionFrame, actionMax, producerMax, err := remapRuleProducerFrames(catalog, original, b, &p)
+	if err != nil {
+		return b, err
 	}
 	width := len(p.Root.Schema())
 	targetWidth := 0
@@ -536,264 +878,21 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 	if err != nil {
 		return b, err
 	}
-	windowSlots := make(map[int]int)
-	targetOffset, shift := targetWidth, true
-	substitute := func(bound expr.Expr) (expr.Expr, bool, error) {
-		if window, ok := bound.(*plan.WindowExpr); ok && window.Frame == actionFrame {
-			if slot, ok := windowSlots[window.Slot]; ok && slot != window.Slot {
-				copy := *window
-				copy.Slot = slot
-				return &copy, true, nil
-			}
-		}
-		column, ok := bound.(plan.ColumnExpr)
-		if !ok {
-			return bound, false, nil
-		}
-		if column.Scope == analyze.RulePseudoScope {
-			recipes := p.old
-			if column.Frame == 2 {
-				recipes = p.New
-			}
-			slot := slices.Index(original.Relation.Attributes, column.Origin.Address.SubID)
-			if slot < 0 || slot >= len(recipes) {
-				return nil, false, ids.ErrCatalogReplaced
-			}
-			if column.Frame == 2 && len(original.Insert.Defaults) > slot && original.Insert.Defaults[slot] != nil {
-				if err := loanRuleDefaultDependencies(catalog, original.Relation, slot, &b.Dependencies, &dependenciesPrivate); err != nil {
-					return nil, false, err
-				}
-			}
-			recipe := recipes[slot]
-			if column.Frame == 2 {
-				if err := ValidateRuleNewUpdateOutput(recipe); err != nil {
-					return nil, false, err
-				}
-			}
-			if targetOffset != 0 {
-				var err error
-				recipe, _, err = stored.RewriteViewExpression(catalog, recipe, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
-					c, ok := expr.(plan.ColumnExpr)
-					if ok && c.Scope == 1 && c.Frame == actionFrame {
-						c.Slot += targetOffset
-						if c.Virtual != nil {
-							c.RowStart += targetOffset
-						}
-						return c, true, nil
-					}
-					return expr, false, nil
-				})
-				if err != nil {
-					return nil, false, err
-				}
-			}
-			return recipe, true, nil
-		}
-		changed := false
-		if shift && column.Scope == 1 && column.Frame == actionFrame && column.Slot >= targetWidth {
-			column.Slot += width
-			if column.Virtual != nil {
-				column.RowStart += width
-			}
-			changed = true
-		}
-		return column, changed, nil
-	}
-	var opaque map[plan.Node]bool
-	finish := ruleQueryFinalizer(catalog)
-	tree := stored.NewRuleTreeMapper(catalog, nil, 0, original.CTEs, stored.RuleTreeMapping{
-		Leaf:   substitute,
-		Finish: finish,
-		Boundary: func(node plan.Node) (plan.Node, bool) {
-			if !opaque[node] {
-				return node, false
-			}
-			if filter, ok := node.(*plan.FilterNode); ok {
-				copy := *filter
-				return &copy, true
-			}
-			copy := *node.(*plan.JoinNode)
-			return &copy, true
-		},
-	})
-	mapper := func(expr expr.Expr) (expr.Expr, bool, error) {
-		previousOffset, previousShift := targetOffset, shift
-		targetOffset, shift = targetWidth, true
-		defer func() { targetOffset, shift = previousOffset, previousShift }()
-		return tree.Expression(expr)
-	}
-	mapQuery := func(root plan.Node, input bool) (plan.Node, error) {
-		previousOffset, previousShift := targetOffset, shift
-		targetOffset, shift = targetWidth, true
-		if input {
-			targetOffset, shift = 0, false
-		}
-		defer func() { targetOffset, shift = previousOffset, previousShift }()
-		return tree.Query(root)
-	}
-	mapTargets := func(targets []*plan.ArrayAssignmentTarget) ([]*plan.ArrayAssignmentTarget, error) {
-		return stored.MapRuleAssignmentTargets(targets, mapper, func(usage sqltype.Usage) (sqltype.Usage, error) { return usage, nil })
-	}
-	b.ArrayTargets, err = mapTargets(b.ArrayTargets)
+	comp := newRuleComposition(catalog, original, &b, p, actionFrame, actionMax, producerMax, width, targetWidth)
+	b.ArrayTargets, err = comp.mapArrayTargets(b.ArrayTargets)
 	if err != nil {
 		return b, err
 	}
-	condition := r.Condition()
-	var conditionSources []exec.Leaf
-	if r.ConditionBinding() != nil {
-		cb, refreshErr := RefreshRuleSources(auth, *r.ConditionBinding())
-		if refreshErr != nil {
-			return b, refreshErr
-		}
-		cb, err = OffsetRuleSources(catalog, cb, sourceOffset+len(b.QuerySources))
-		if err != nil {
-			return b, err
-		}
-		condition = cb.Query.Root.(*plan.ProjectNode).Expressions[0]
-		_, condition, err = rewriteRuleFrames(catalog, nil, condition, func(old uint32) uint32 {
-			if old == 0 {
-				return 0
-			}
-			if old == 1 {
-				return actionFrame
-			}
-			return old + actionMax + producerMax + 3
-		})
-		if err != nil {
-			return b, err
-		}
-		conditionSources = cb.QuerySources
-		b.Dependencies = append(slices.Clone(b.Dependencies), cb.Dependencies...)
-		b.Prepared.SequenceConstants = append(slices.Clone(b.Prepared.SequenceConstants), cb.Prepared.SequenceConstants...)
-		b.Prepared.RegtypeConstants = append(slices.Clone(b.Prepared.RegtypeConstants), cb.Prepared.RegtypeConstants...)
+	condition, conditionSources, err := comp.prepareRuleCondition(auth, r, sourceOffset)
+	if err != nil {
+		return b, err
 	}
-	if condition != nil {
-		condition, _, err = mapper(condition)
-		if err != nil {
-			return b, err
-		}
+	if err := comp.graftRuleAction(action, condition); err != nil {
+		return b, err
 	}
-	graft := func(root plan.Node) (plan.Node, error) {
-		if root == nil {
-			return p.Root, nil
-		}
-		input := ruleQueryInput(root)
-		correlated := ruleQueryHasPseudo(input)
-		right := input
-		if correlated {
-			innerFrame := actionMax + producerMax + 3
-			right, _, err = rewriteRuleFrames(catalog, right, nil, func(old uint32) uint32 {
-				if old == actionFrame {
-					return innerFrame
-				}
-				return old
-			}, b.CTEs)
-			if err != nil {
-				return nil, err
-			}
-			right, err = mapQuery(right, true)
-			if err != nil {
-				return nil, err
-			}
-			projection := make([]expr.Expr, len(right.Schema()))
-			for i, column := range right.Schema() {
-				projection[i] = plan.ColumnExpr{Info: RuleColumnInfo(column), Scope: 1, Frame: innerFrame, Slot: i}
-			}
-			right = &plan.ProjectNode{QuerySchema: plan.QuerySchema(right.Schema()), Child: right, Expressions: projection, Frame: innerFrame, RuleInvocation: true}
-		} else {
-			right, err = mapQuery(right, true)
-			if err != nil {
-				return nil, err
-			}
-		}
-		joined := ruleJoin(p.Root, right).(*plan.JoinNode)
-		joined.Frame = actionFrame
-		joined.CorrelatedRight = correlated
-		var replacement plan.Node = joined
-		if condition != nil && targetWidth == 0 {
-			replacement = &plan.FilterNode{QuerySchema: plan.QuerySchema(joined.Schema()), Child: joined, Predicate: condition}
-		}
-		patched, err := RuleGraftSchemas(root, input, replacement, windowSlots)
-		if err != nil {
-			return nil, err
-		}
-		if opaque == nil {
-			opaque = make(map[plan.Node]bool)
-		}
-		opaque[replacement] = true
-		substituted, err := mapQuery(patched, false)
-		if err != nil {
-			return nil, err
-		}
-		if substituted == patched {
-			return finish(substituted)
-		}
-		return substituted, nil
-	}
-	if b.Query != nil {
-		copy := *b.Query
-		copy.Root, err = graft(copy.Root)
-		if err != nil {
-			return b, err
-		}
-		b.Query = &copy
-	}
-	if b.Update != nil {
-		u := *b.Update
-		u.Assignments = slices.Clone(u.Assignments)
-		u.ArrayTargets, err = mapTargets(u.ArrayTargets)
-		if err != nil {
-			return b, err
-		}
-		for i, expr := range u.Assignments {
-			u.Assignments[i], _, err = mapper(expr)
-			if err != nil {
-				return b, err
-			}
-		}
-		u.Predicate, _, err = mapper(u.Predicate)
-		if err != nil {
-			return b, err
-		}
-		if condition != nil {
-			u.Predicate = ViewWritePredicate([]expr.Expr{condition}, u.Predicate)
-		}
-		u.From, err = graft(u.From)
-		if err != nil {
-			return b, err
-		}
-		u.SourceWidth = len(u.From.Schema())
-		b.Update = &u
-	}
-	if _, ok := action.Syntax().(*parser.Delete); ok {
-		b.Predicate, _, err = mapper(b.Predicate)
-		if err != nil {
-			return b, err
-		}
-		if condition != nil {
-			b.Predicate = ViewWritePredicate([]expr.Expr{condition}, b.Predicate)
-		}
-		b.Delete.Using, err = graft(b.Delete.Using)
-		if err != nil {
-			return b, err
-		}
-		b.Delete.SourceWidth = len(b.Delete.Using.Schema())
-	}
-	var definitions []*plan.CTEDefinition
-	for i, definition := range b.CTEs {
-		mapped, mapErr := tree.Definition(definition)
-		if mapErr != nil {
-			return b, mapErr
-		}
-		if mapped != definition {
-			if definitions == nil {
-				definitions = slices.Clone(b.CTEs)
-			}
-			definitions[i] = mapped
-		}
-	}
-	if definitions != nil {
-		b.CTEs = definitions
+	b.CTEs, err = comp.mapCTEs(b.CTEs)
+	if err != nil {
+		return b, err
 	}
 	b.QuerySources = append(slices.Clone(p.Sources), b.QuerySources...)
 	b.QuerySources = append(b.QuerySources, conditionSources...)
