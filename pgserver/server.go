@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
@@ -23,11 +24,13 @@ var errPeerWatchUnsupported = errors.New("passive peer shutdown monitoring unava
 type server struct {
 	users     serverauth.Accounts
 	databases map[string]*database
+	cluster   *cluster
 	logs      *serverLogs
 	dummy     serverauth.Account
 	ctx       context.Context
 	cancel    context.CancelFunc
 	listener  net.Listener
+	unix      *unixSocketListener
 	// mu owns physical sockets and authenticated backend registrations.
 	// Command-slot cancellation takes its leaf mutex under mu; no engine or socket I/O.
 	mu              sync.Mutex
@@ -71,18 +74,52 @@ type client struct {
 	readFailure    error // Reader-owned; published by closing messages/readDone.
 	stopPeerWatch  func()
 	sessionDone    <-chan struct{}
-	capture        *queryCapture       // Serial dispatcher only; nil unless query.log is enabled.
+	capture        *queryCapture // Serial dispatcher only; nil unless query.log is enabled.
+	logSQL         parser.RolePasswordLog
+	logRaw         bool                // undecodable SQL may contain a credential
+	logStatement   int                 // active simple statement ordinal, or -1 before attribution
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
 
-func (c *client) Send(tag byte, body []byte) error   { return c.wire.send(tag, body) }
+func (c *client) Send(tag byte, body []byte) error {
+	err := c.wire.send(tag, body)
+	if tag == 'C' && c.logStatement >= 0 {
+		c.SimpleStatement(-1)
+	}
+	return err
+}
 func (c *client) Flush() error                       { return c.wire.flush() }
 func (c *client) Messages() <-chan pgsession.Message { return c.messages }
 func (c *client) Release(m pgsession.Message)        { c.releaseMessage(m) }
 func (c *client) Ended() <-chan error                { return c.sessionEnded }
 
 func (c *client) Step(tag, target byte, name string, context session.ProtocolContext) {
-	c.capture.detail(tag, target, name, context)
+	if c.capture == nil {
+		return
+	}
+	if c.server.cluster != nil && !c.logRaw {
+		c.logSQL = parser.ProjectRolePasswords(context.Source, "")
+	}
+	query := c.logSQL.SQL
+	if c.logRaw {
+		query = "[REDACTED]"
+	}
+	c.capture.detail(tag, target, name, context, query)
+}
+
+func (c *client) SQLInputDecodeFailed(raw []byte) {
+	c.logRaw = c.server.cluster != nil && parser.RawRolePasswordCandidate(raw)
+}
+
+func (c *client) SimpleStatement(index int) {
+	c.logStatement = index
+	if c.capture != nil {
+		c.capture.sensitive = c.logRaw || c.logSQL.Sensitive(index)
+	}
+}
+
+func (c *client) clearCredentialLog() {
+	c.logSQL, c.logRaw, c.logStatement = parser.RolePasswordLog{}, false, -1
 }
 
 func (c *client) CopyInput(m pgsession.Message) {
@@ -101,7 +138,26 @@ func (c *client) BeginFatal() error {
 }
 
 func (c *client) SQLError(ctx context.Context, source session.ProtocolContext, err error) error {
-	if logErr := c.server.logs.sqlError(ctx, source.Source, err, logParameters(source.Parameters), "connection_id", c.id, "database", c.database, "user", c.user); logErr != nil {
+	query := source.Source
+	projection := c.logSQL
+	if c.capture == nil && c.server.cluster != nil && !c.logRaw {
+		projection = parser.ProjectRolePasswords(query, "")
+	}
+	if projection.SQL != "" {
+		query = projection.SQL
+	}
+	if c.logRaw {
+		query = "[REDACTED]"
+	}
+	var params []loggedParameter
+	if c.logRaw || projection.Sensitive(c.logStatement) {
+		d := *pgsession.Diagnostic(err)
+		d.Message = redactedCredentialDiagnostic
+		err = &d
+	} else {
+		params = logParameters(source.Parameters)
+	}
+	if logErr := c.server.logs.sqlError(ctx, query, err, params, "connection_id", c.id, "database", c.database, "user", c.user); logErr != nil {
 		c.server.fail(logErr)
 		return logErr
 	}
@@ -117,6 +173,9 @@ func newServer(ctx context.Context, users serverauth.Accounts, databases map[str
 	ctx, cancel := context.WithCancel(ctx)
 	s := &server{users: users, databases: databases, logs: logs, ctx: ctx, cancel: cancel, nextID: 1, clients: make(map[*client]struct{}), backends: make(map[uint32]*client),
 		stopping: make(chan struct{}), canceled: make(chan struct{})}
+	if users == nil { // No userfile authentication on this server.
+		return s, nil
+	}
 	s.dummy = serverauth.Account{Salt: make([]byte, 16), Key: make([]byte, 32)}
 	if _, err := rand.Read(s.dummy.Salt); err != nil {
 		cancel()
@@ -319,10 +378,13 @@ func (s *server) stop() {
 		close(s.stopping)
 		s.cancel()
 		close(s.canceled)
+		if s.listener != nil {
+			_ = s.listener.Close()
+		}
+		if s.unix != nil {
+			s.unix.stop()
+		}
 	})
-	if s.listener != nil {
-		_ = s.listener.Close()
-	}
 	s.mu.Lock()
 	sockets := make([]net.Conn, 0, len(s.clients))
 	for c := range s.clients {
@@ -347,6 +409,15 @@ func (s *server) awaitCancellation() {
 func (s *server) shutdown() {
 	s.stop()
 	s.workers.Wait()
+}
+
+// releaseUnix runs after stop and joined accept/client ownership, or during
+// startup rollback before any worker was launched.
+func (s *server) releaseUnix() error {
+	if s.unix == nil {
+		return nil
+	}
+	return s.unix.release()
 }
 func (s *server) log(level slog.Level, message string, args ...any) {
 	if err := s.logs.operational(context.Background(), level, message, args...); err != nil {

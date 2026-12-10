@@ -160,7 +160,7 @@ func membershipGrantor(
 	explicit *PrincipalRef,
 	revoke bool,
 ) (PrincipalRef, error) {
-	bootstrap := r.state.names["postgres"]
+	bootstrap := r.BootstrapRef()
 	if explicit == nil {
 		if actor.Superuser {
 			return bootstrap, nil
@@ -351,8 +351,9 @@ func planMembership(
 				}
 			}
 		}
-		if !s.Revoke && values[0] && grantor != r.state.names["postgres"] {
-			if slices.Contains(members, r.state.names["postgres"]) {
+		bootstrap := r.BootstrapRef()
+		if !s.Revoke && values[0] && grantor != bootstrap {
+			if slices.Contains(members, bootstrap) {
 				return nil, notices, sqlstate.New("0LP01", "ADMIN option cannot be granted back to your own grantor")
 			}
 			actions := make([]membershipRevokeAction, len(edges))
@@ -487,6 +488,39 @@ func planMembership(
 	return edges, notices, nil
 }
 
+// WithMemberships captures a pre-specified membership image in input order.
+// It validates stored identities, not SQL grant authority; SQL commands must
+// use MembershipCandidate. Zero OIDs are assigned when a candidate is accepted.
+func (r Root) WithMemberships(edges []Membership) (Root, error) {
+	roles := r.Read(PrincipalRef{})
+	keys := make(map[membershipIdentity]struct{}, len(edges))
+	oids := make(map[uint32]struct{})
+	for _, edge := range edges {
+		for _, ref := range [...]PrincipalRef{edge.Role, edge.Member, edge.Grantor} {
+			if _, err := roles.Descriptor(ref); err != nil {
+				return Root{}, err
+			}
+		}
+		key := membershipKey(edge)
+		if _, found := keys[key]; found {
+			return Root{}, fmt.Errorf("stuntgres: duplicate stored role membership")
+		}
+		keys[key] = struct{}{}
+		if edge.OID != 0 {
+			if _, found := oids[edge.OID]; found {
+				return Root{}, fmt.Errorf("stuntgres: duplicate stored membership OID %d", edge.OID)
+			}
+			oids[edge.OID] = struct{}{}
+		}
+	}
+	return r.withOwnedMemberships(slices.Clone(edges)), nil
+}
+
+func (r Root) withOwnedMemberships(edges []Membership) Root {
+	r.edges = edges
+	return r
+}
+
 func MembershipCandidate(
 	ctx context.Context,
 	r Read,
@@ -502,9 +536,7 @@ func MembershipCandidate(
 	if slices.Equal(edges, r.state.edges) {
 		return Root{}, false, notices, ctx.Err()
 	}
-	n := *r.state
-	n.edges = edges
-	return n, true, notices, nil
+	return r.state.withOwnedMemberships(edges), true, notices, nil
 }
 
 func OwnedMembershipNeeded(r Read, sources map[PrincipalRef]bool) bool {
@@ -530,9 +562,7 @@ func OwnedMembershipCandidate(ctx context.Context, r Read, sources map[Principal
 			edges = append(edges, edge)
 		}
 	}
-	n := *r.state
-	n.edges = edges
-	return n, nil
+	return r.state.withOwnedMemberships(edges), nil
 }
 func (r *Root) ValidateDeletionCandidate(next *Root) error {
 	if len(next.roles) != len(r.roles) || len(next.names) != len(r.names) {

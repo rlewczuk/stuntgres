@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -212,7 +213,7 @@ func TestInfoInformationSchemaCatalogNameCapture(t *testing.T) {
 			next.SetDescriptor(source.Address(), &source)
 			f.f.e.Catalog.PublishLocked(next)
 			roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-			setFixtureEdges(roles, nil)
+			enginetest.SetFixtureEdges(roles, nil)
 			f.f.e.RoleStore.PublishLocked(roles)
 			f.f.actor(f.f.reader)
 			f.f.op.Session.DatabaseName = "later_database"

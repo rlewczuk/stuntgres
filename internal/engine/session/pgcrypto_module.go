@@ -139,9 +139,16 @@ func (s *SettingsStore) InitializePgcrypto(
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	client := physical.clientPlaceholders.setterOf(settings.PgcryptoBuiltinCrypto)
+	_, seenClient := m.setters[client]
+	checkClient := client != (authorization.PrincipalRef{}) && !seenClient
+	capacity := len(m.setters)
+	if checkClient {
+		capacity++
+	}
 	var permissions map[authorization.PrincipalRef]bool
-	if len(m.setters) != 0 {
-		permissions = make(map[authorization.PrincipalRef]bool, len(m.setters))
+	if capacity != 0 {
+		permissions = make(map[authorization.PrincipalRef]bool, capacity)
 	}
 	for setter := range m.setters {
 		allowed, err := allow(setter)
@@ -149,6 +156,13 @@ func (s *SettingsStore) InitializePgcrypto(
 			return nil, err
 		}
 		permissions[setter] = allowed
+	}
+	if checkClient {
+		allowed, err := allow(client)
+		if err != nil {
+			return nil, err
+		}
+		permissions[client] = allowed
 	}
 	var registeredPrefix map[string]bool
 	for _, name := range registry.Order() {
@@ -216,6 +230,7 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 		Actions:            m.Actions,
 		pgcryptoSetter:     m.pgcryptoSetter,
 		pgcryptoAssignment: m.pgcryptoAssignment,
+		clientPlaceholders: m.clientPlaceholders,
 		pgcrypto:           moduleState{owner: m.pgcrypto.owner},
 	}
 	if reset != nil {
@@ -283,7 +298,10 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		return v, true
 	}
 	reset := settingOverride{Present: true, Text: d.BootDefault, Typed: d.DefaultValue()}
-	if text, ok := s.Defaults[d.Name]; ok {
+	if value, source, client := s.clientPlaceholders.promote(d, m.permissions[s.clientPlaceholders.setterOf(d.Name)], emit); client {
+		reset.Text, reset.Typed = d.Format(value), value
+		s.setPromotedClientDefaultSource(d.Name, source)
+	} else if text, ok := s.Defaults[d.Name]; ok {
 		var valid bool
 		reset, valid = convert(settingOverride{Present: true, Text: text, Typed: s.DefaultTyped[d.Name]}, reset, -1, SettingSet)
 		if !valid {
@@ -360,6 +378,8 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		delete(s.Typed, name)
 		delete(s.Defaults, name)
 		delete(s.DefaultTyped, name)
+		delete(s.DefaultSources, name)
+		delete(s.ProviderDefaults, name)
 		delete(s.Actions, name)
 		if emit != nil {
 			emit(

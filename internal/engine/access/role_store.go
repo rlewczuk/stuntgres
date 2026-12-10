@@ -68,7 +68,12 @@ func (s *RoleStore) InstallMembershipFrontierLocked(next uint64) { s.nextMembers
 // Initialize seeds the predefined roles and the principal allocator. It runs
 // once, while the engine is not yet shared.
 func (s *RoleStore) Initialize() {
-	s.Published = &RoleRecord{Root: authorization.Seed(&s.Domain), Revision: 1}
+	s.InitializeWithBootstrap(authorization.BootstrapRole{})
+}
+
+// InitializeWithBootstrap seeds the role store before it becomes shared.
+func (s *RoleStore) InitializeWithBootstrap(role authorization.BootstrapRole) {
+	s.Published = &RoleRecord{Root: authorization.SeedWithBootstrap(&s.Domain, role), Revision: 1}
 	s.nextPrincipal = authorization.LastPredefinedRoleID + 1
 	s.nextRevision = 2
 	s.nextMembershipOID = authorization.FirstMembershipOID + 3

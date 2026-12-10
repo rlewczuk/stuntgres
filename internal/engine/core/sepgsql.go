@@ -27,7 +27,7 @@ func (e *Engine) InstallSepgsqlSimulation(policy *sepgsql.Runtime, install bool)
 	}
 	state := catalog.CloneState(e.Catalog.State)
 	read := e.Catalog.Read(state)
-	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
+	owner := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
 	for _, symbol := range [...]string{"sepgsql_getcon", "sepgsql_setcon", "sepgsql_mcstrans_in", "sepgsql_mcstrans_out", "sepgsql_restorecon"} {
 		signature, result, strict, _ := catalog.SepgsqlDeclaration(symbol)
 		oid, err := e.Catalog.AllocateOIDLocked()

@@ -10,8 +10,10 @@ import (
 	"stuntgres/internal/serverref"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/pgsession"
 )
@@ -62,17 +64,54 @@ func allowed(a serverauth.Account, name string) bool {
 	}
 	return false
 }
-func (d *database) provision(ctx context.Context, name string, users serverauth.Accounts, restoring bool) (err error) {
+func (d *database) provision(ctx context.Context, name string, users serverauth.Accounts, restoring bool) error {
 	postgres, err := d.engine.ResolveLogin("postgres")
 	if err != nil {
 		return err
 	}
-	admission, err := d.engine.AdmitDatabase(ctx, postgres, 1, core.DatabaseSelector{})
+	return withBootstrapSession(ctx, d.engine, postgres, pgsession.SettingNames(d.settings), func(boot *session.Session) error {
+		ordered := make([]string, 0, len(users))
+		for username, a := range users {
+			// Dumps retain owners but exclude principals; restore provisions every
+			// known principal while network admission still checks the account grant.
+			if restoring || allowed(a, name) {
+				ordered = append(ordered, username)
+			}
+		}
+		sort.Strings(ordered)
+		for _, username := range ordered {
+			if username == "postgres" {
+				continue
+			}
+			if _, exists := d.engine.Roles().Lookup(username); exists {
+				return fmt.Errorf("account %q collides with a predefined role", username)
+			}
+			if err := bootstrapExecute(ctx, d.engine, boot, "CREATE ROLE "+quoteIdentifier(username)+" LOGIN SUPERUSER"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func createBootstrapDatabase(ctx context.Context, e *core.Engine, name string) error {
+	roles := e.Roles()
+	owner, err := roles.Descriptor(roles.BootstrapRef())
+	if err != nil {
+		return err
+	}
+	return withBootstrapSession(ctx, e, owner.Ref, nil, func(boot *session.Session) error {
+		return bootstrapExecute(ctx, e, boot, "CREATE DATABASE "+quoteIdentifier(name)+" OWNER "+quoteIdentifier(owner.Name))
+	})
+}
+
+func withBootstrapSession(ctx context.Context, e *core.Engine, principal authorization.PrincipalRef, defaults settings.SessionDefaultProvider, run func(*session.Session) error) (err error) {
+	admission, err := e.AdmitDatabase(ctx, principal, 1, core.DatabaseSelector{})
 	if err != nil {
 		return err
 	}
 	defer admission.Release()
-	boot, err := admission.Target().StartSession(ctx, admission, session.SessionStart{ID: 1, Defaults: pgsession.SettingNames(d.settings)})
+	boot, err := admission.Target().StartSession(ctx, admission, session.SessionStart{ID: 1, Defaults: defaults})
 	if err != nil {
 		return err
 	}
@@ -80,28 +119,7 @@ func (d *database) provision(ctx context.Context, name string, users serverauth.
 		boot.RequestEnd(session.CleanClose)
 		err = errors.Join(err, boot.WaitEnd(context.Background()))
 	}()
-	ordered := make([]string, 0, len(users))
-	for username, a := range users {
-		// Native dumps retain owners but exclude principals. Seed every known
-		// file principal for restored ownership; network admission still checks
-		// the unchanged per-database userfile grant before resolving a login.
-		if restoring || allowed(a, name) {
-			ordered = append(ordered, username)
-		}
-	}
-	sort.Strings(ordered)
-	for _, username := range ordered {
-		if username == "postgres" {
-			continue
-		}
-		if _, exists := d.engine.Roles().Lookup(username); exists {
-			return fmt.Errorf("account %q collides with a predefined role", username)
-		}
-		if err := bootstrapExecute(ctx, d.engine, boot, "CREATE ROLE "+quoteIdentifier(username)+" LOGIN SUPERUSER"); err != nil {
-			return err
-		}
-	}
-	return nil
+	return run(boot)
 }
 func quoteIdentifier(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 func bootstrapExecute(ctx context.Context, e *core.Engine, sess *session.Session, source string) (err error) {

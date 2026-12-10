@@ -13,13 +13,16 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// Startup is an engine's immutable startup configuration. LogicalWAL starts
-// the cluster with wal_level=logical; OutputPlugins are the logical decoding
+// Startup supplies the engine's immutable startup configuration. LogicalWAL
+// starts the cluster with wal_level=logical; OutputPlugins are the logical decoding
 // output plugins slots may name.
 type Startup struct {
 	TrackCommitTimestamp bool
 	LogicalWAL           bool
 	OutputPlugins        map[string]logical.Factory
+	BootstrapUser        string   // Cluster only; empty selects postgres.
+	BootstrapPassword    string   // Cluster only; used once to prepare the verifier.
+	Settings             []string // Cluster only; ordered name=value assignments.
 }
 
 // logicalCluster is the cluster's logical stream: the startup capability, the
@@ -33,18 +36,18 @@ type logicalCluster struct {
 	serial  uint64 // Creation order, PostgreSQL's slot array order.
 }
 
-func (c *logicalCluster) configure(startup Startup) error {
-	c.wal = startup.LogicalWAL
-	for name, factory := range startup.OutputPlugins {
+func (c *logicalCluster) configure(wal bool, plugins map[string]logical.Factory) error {
+	c.wal = wal
+	for name, factory := range plugins {
 		if name == "" || factory == nil {
 			return fmt.Errorf("stuntgres: invalid logical output plugin %q", name)
 		}
 	}
 	// Explicit startup providers take precedence, including an intentional
 	// replacement of a stock name. Restore retains this exact composition.
-	if c.wal || len(startup.OutputPlugins) != 0 {
+	if c.wal || len(plugins) != 0 {
 		c.plugins = map[string]logical.Factory{"test_decoding": testdecoding.New}
-		maps.Copy(c.plugins, startup.OutputPlugins)
+		maps.Copy(c.plugins, plugins)
 	}
 	return nil
 }

@@ -12,19 +12,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// InitializeSources installs the catalog source relations into store's state,
-// owned by roles' postgres role (bootstrap for BootstrapOwner specs).
+// InitializeSources installs the bootstrap-owned catalog sources into store's state.
 func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap authorization.PrincipalRef) error {
-	postgres := roles.LookupRef("postgres")
 	types := make(map[sqltype.ID]*sqltype.Descriptor)
 	for i, template := range catalogSourceTemplates() {
 		spec := &pgcatalog.Specs[i]
 		d := new(catalog.Relation)
 		*d = template
-		d.Owner = postgres
-		if spec.BootstrapOwner {
-			d.Owner = bootstrap
-		}
+		d.Owner = bootstrap
 		d.Security.ACL = authorization.ACLValue{
 			Explicit: true,
 			Entries:  []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}},
@@ -117,7 +112,7 @@ func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap
 		}
 		catalog.InstallCatalogSource(store.State, d)
 	}
-	return pgcatalog.InitializeCatalogIndexes(store, types, postgres, bootstrap)
+	return pgcatalog.InitializeCatalogIndexes(store, types, bootstrap, bootstrap)
 }
 
 // catalogSourceTemplates holds, for each pgcatalog.Specs entry, its catalog

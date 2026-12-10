@@ -17,6 +17,7 @@ func (e *Engine) remapPreparedCatalog(
 	sourceCatalog catalog.Read,
 	source, targetSnapshot authorization.Read,
 	expected map[authorization.PrincipalRef]authorization.PrincipalRef,
+	hiddenClusterSeed bool,
 ) (*catalog.State, catalog.ProcedureRemapper, error) {
 	state := sourceCatalog.State()
 	e.Catalog.RetainDatabasesLocked(state)
@@ -59,6 +60,22 @@ func (e *Engine) remapPreparedCatalog(
 		}
 	}
 	policy := e.RoleStore.PrincipalRemap(&e.Catalog, source, targetSnapshot, expected, routine.OperatorSeeded)
+	if hiddenClusterSeed {
+		// Hidden templates never contain user catalog state. Their bootstrap
+		// grantors and owners must follow OID 10 just like seeded operators,
+		// not a live role that happens to have the original bootstrap name.
+		bootstrap := source.BootstrapRef()
+		byName, seededOwner := policy.Principal, policy.SeededOwner
+		policy.Principal = func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
+			if ref == bootstrap {
+				return seededOwner(ref, true)
+			}
+			return byName(ref)
+		}
+		policy.SeededOwner = func(ref authorization.PrincipalRef, seeded bool) (authorization.PrincipalRef, error) {
+			return seededOwner(ref, seeded || ref == bootstrap)
+		}
+	}
 	var graph catalog.ProcedureRemapper
 	var sepgsqlTokens map[*catalog.SepgsqlRoutine]*catalog.SepgsqlRoutine
 	policy.Procedure = func(original *catalog.Procedure) (*catalog.Procedure, error) {

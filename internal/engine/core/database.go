@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e *Engine) initializeDatabase(name string) {
+func (e *Engine) initializeDatabase(name string, owner authorization.PrincipalRef) {
 	typ, _ := e.Catalog.Current().LookupType(sqltype.Name)
 	value, err := typ.Input(context.Background(), name, -1)
 	// Opaque host keys may be invalid NAME inputs. Preserve connector creation;
@@ -17,7 +17,6 @@ func (e *Engine) initializeDatabase(name string) {
 	if err == nil {
 		e.DatabaseName, _ = value.Text()
 	}
-	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
 	db := &catalog.Database{
 		ObjectAddress:     e.Catalog.DatabaseAddress(),
 		ObjectRevision:    1,

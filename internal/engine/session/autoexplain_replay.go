@@ -80,7 +80,8 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		DefaultSources: maps.Clone(source.DefaultSources), ProviderDefaults: maps.Clone(source.ProviderDefaults),
 		Values: maps.Clone(source.Values), Typed: maps.Clone(source.Typed), Actions: maps.Clone(source.Actions),
 		Placeholders: maps.Clone(source.Placeholders), autoExplainSetters: maps.Clone(source.autoExplainSetters),
-		NestLevel: source.NestLevel, autoExplainModule: moduleState{promoted: true},
+		clientPlaceholders: source.clientPlaceholders,
+		NestLevel:          source.NestLevel, autoExplainModule: moduleState{promoted: true},
 	}
 	if out.Defaults == nil {
 		out.Defaults = make(map[string]string)
@@ -117,7 +118,11 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 			return v, true
 		}
 		reset := d.BootValue()
-		if text, present := source.Defaults[d.Name]; present {
+		setter := source.clientPlaceholders.setterOf(d.Name)
+		if value, origin, client := source.clientPlaceholders.promote(d, permissions[autoExplainSetterKey{d.Name, setter}], emit); client {
+			reset = value
+			out.setPromotedClientDefaultSource(d.Name, origin)
+		} else if text, present := source.Defaults[d.Name]; present {
 			if v, valid := convert(settingOverride{Present: true, Text: text, SuperuserContext: true}, -1, SettingSet); valid {
 				reset = v.Typed
 			} else {

@@ -230,7 +230,7 @@ func (f *referenceForwarder) partialLocked() []queryMessage {
 	f.batch, f.open = nil, false
 	if f.failure != nil {
 		body := pgsession.DiagnosticBody(*f.failure, "FATAL")
-		out = append(out, queryMessage{Type: "E", Name: "ErrorResponse", Data: base64.StdEncoding.EncodeToString(body), Decoded: errorFields(body)})
+		out = append(out, queryMessage{Type: "E", Name: "ErrorResponse", Data: base64.StdEncoding.EncodeToString(body), Decoded: errorFields(body), synthetic: true})
 	}
 	return out
 }

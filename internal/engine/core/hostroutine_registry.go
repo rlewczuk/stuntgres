@@ -15,7 +15,7 @@ func (e *Engine) InstallHostDefinitions(definitions []*hostroutine.Runtime) erro
 	if len(e.Catalog.HostRuntimes) != 0 {
 		return fmt.Errorf("stuntgres: host inventory already installed")
 	}
-	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
+	owner := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
 	index := catalog.ProcedureIndexEdit{Index: e.Catalog.State.ProcedureNames()}
 	for _, source := range definitions {
 		r, err := hostroutine.New(source.Definition())

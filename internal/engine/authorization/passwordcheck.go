@@ -2,9 +2,6 @@ package authorization
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/md5"
-	"encoding/hex"
 	"fmt"
 	"strings"
 )
@@ -15,19 +12,13 @@ func CheckRolePassword(ctx context.Context, name, password string, minimum int32
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if roleMD5(password) {
-		sum := md5.Sum([]byte(name + name))
-		if hmac.Equal([]byte(password[3:]), []byte(hex.EncodeToString(sum[:]))) {
-			return roleDiagnostic("22023", "password must not equal user name", "")
-		}
-		return nil
-	}
-	if secret, ok := parseRoleSCRAM(password); ok {
-		salted, err := roleSCRAMSaltedPassword(ctx, roleSASLprep(name), secret.salt, secret.iterations)
+	verifier := parseRolePasswordVerifier(password)
+	if verifier.Method() != "" {
+		matches, err := verifier.VerifyPlaintext(ctx, name, name)
 		if err != nil {
 			return err
 		}
-		if hmac.Equal(roleHMAC(salted, "Server Key"), secret.server) {
+		if matches {
 			return roleDiagnostic("22023", "password must not equal user name", "")
 		}
 		return nil

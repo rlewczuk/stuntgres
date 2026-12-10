@@ -1,5 +1,13 @@
 package authorization
 
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"stuntgres/internal/engine/settings"
+)
+
 const (
 	BootstrapPrincipalID uint64 = 10
 	DatabaseOwnerRoleID  uint64 = 6171
@@ -28,12 +36,56 @@ var predefinedRoleDefinitions = [...]struct {
 	{"pg_signal_backend", 4200}, {"pg_use_reserved_connections", 4550},
 }
 
+// BootstrapRole carries a validated catalog name and a prepared verifier.
+// Its zero value is the ordinary passwordless postgres role.
+type BootstrapRole struct {
+	name, verifier string
+}
+
+func PrepareBootstrapRole(ctx context.Context, name, password string) (BootstrapRole, error) {
+	if err := ctx.Err(); err != nil {
+		return BootstrapRole{}, err
+	}
+	if name == "" {
+		name = "postgres"
+	}
+	name, _, err := settings.NormalizeCatalogName(name)
+	if err != nil {
+		return BootstrapRole{}, fmt.Errorf("invalid bootstrap user: %w", err)
+	}
+	if name == "" || strings.HasPrefix(name, "pg_") {
+		return BootstrapRole{}, fmt.Errorf("cannot use reserved name %q as superuser name", name)
+	}
+	for _, predefined := range predefinedRoleDefinitions {
+		if name == predefined.name {
+			return BootstrapRole{}, fmt.Errorf("cannot use reserved name %q as superuser name", name)
+		}
+	}
+	verifier, _, err := PrepareRolePassword(ctx, name, password)
+	if err != nil {
+		return BootstrapRole{}, err
+	}
+	return BootstrapRole{name: name, verifier: verifier}, nil
+}
+
+// WithoutPassword retains seed identity but not authentication material.
+func (b BootstrapRole) WithoutPassword() BootstrapRole {
+	return BootstrapRole{name: b.name}
+}
+
 func Seed(domain *Domain) Root {
+	return SeedWithBootstrap(domain, BootstrapRole{})
+}
+
+func SeedWithBootstrap(domain *Domain, role BootstrapRole) Root {
+	if role.name == "" {
+		role.name = "postgres"
+	}
 	bootstrap := PrincipalRef{domain, BootstrapPrincipalID}
 	r := Root{domain: domain, roles: make(map[PrincipalRef]RoleDescriptor, 17), names: make(map[string]PrincipalRef, 17)}
 	r.roles[bootstrap] = RoleDescriptor{
 		Ref:             bootstrap,
-		Name:            "postgres",
+		Name:            role.name,
 		AuthIDVersion:   1,
 		Login:           true,
 		Superuser:       true,
@@ -43,8 +95,9 @@ func Seed(domain *Domain) Root {
 		Replication:     true,
 		BypassRLS:       true,
 		ConnectionLimit: -1,
+		Password:        role.verifier,
 	}
-	r.names["postgres"] = bootstrap
+	r.names[role.name] = bootstrap
 	for _, definition := range predefinedRoleDefinitions {
 		ref := PrincipalRef{domain, definition.id}
 		r.roles[ref] = RoleDescriptor{Ref: ref, Name: definition.name, AuthIDVersion: 1, Inherit: true, ConnectionLimit: -1, predefined: true}

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -233,7 +234,7 @@ func TestInfoColumnColumnUsageCapture(t *testing.T) {
 	member := f.input(t, f.state, f.f.member)
 	f.f.e.Mu.Lock()
 	roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Mu.Unlock()
 	if rows := colcuUnitRows(t, f.input(t, f.state, f.f.member)); len(rows) != 0 {

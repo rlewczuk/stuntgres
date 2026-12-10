@@ -26,7 +26,7 @@ func (e *Engine) InstallForeignDefinitions(
 	exporter exec.ForeignValueExporter,
 ) error {
 	e.Foreign.Install(wrappers, validators, importer, exporter, bindings)
-	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
+	owner := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
 	procedures := catalog.ProcedureIndexEdit{Index: e.Catalog.State.ProcedureNames()}
 	install := func(name catalog.ForeignFunctionName, p *catalog.ForeignProcedure, result ids.OID, signature catalog.ProcedureSignature) error {
 		namespace := e.Catalog.State.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name.Schema})

@@ -281,7 +281,7 @@ func background(options serveOptions) error {
 		return err
 	}
 	defer null.Close()
-	environment := append(childEnvironment(os.Environ()), "STUNTGRES_READY_FD=3")
+	environment := append(serveEnvironment(os.Environ(), options), "STUNTGRES_READY_FD=3")
 	process, err := os.StartProcess(executable, append([]string{executable}, serveArguments(options)...), &os.ProcAttr{
 		Env:   environment,
 		Files: []*os.File{null, os.Stdout, os.Stderr, writer},

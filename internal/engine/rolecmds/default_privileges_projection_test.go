@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -147,7 +148,7 @@ func TestDefaultPrivilegesProjection(t *testing.T) {
 			edges[i].Set = true
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	auth.RoleRecord = roles
 	auth.Recapture(view)
 	_, setRows := defaultUnitProjection(t, view, auth)

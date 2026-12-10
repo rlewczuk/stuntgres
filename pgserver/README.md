@@ -1,7 +1,7 @@
 # pgserver
 
-An importable, standard-library-only PostgreSQL wire server over independent
-embedded engines. The transport adds no SQL, catalog, type or cluster capability.
+An importable, standard-library-only PostgreSQL wire server. It serves either one
+logical cluster with SQL role authentication or independent userfile databases.
 For command-line flags, configuration precedence, password administration,
 PID/daemon/signals and on-disk log records see [cmd/stuntgres](../cmd/stuntgres/README.md).
 
@@ -21,12 +21,13 @@ return srv.Shutdown(cleanupCtx)
 ```
 
 `Start(ctx, Config) (*Server, error)` is exactly `Open` -> `Prepare` -> method
-`Start`. `Open(ctx, Config)` opens logging only, with copied account/grant/reference
-slices. `Prepare()` loads/hashes accounts, selects latest dumps, provisions engines,
-attaches references and restores, without listening or starting goroutines.
-`(*Server).Start()` creates its dummy verifier/core, optionally binds TCP, writes
-warnings/`server started`, then admits connections. The CLI registers signals
-between Open and Prepare and acquires PID ownership between Prepare and Start.
+`Start`. `Open(ctx, Config)` opens logging only and snapshots configuration,
+including account/grant/reference slices and the optional cluster configuration.
+`Prepare()` validates and builds the selected mode and drops its owned copy of
+the bootstrap or account plaintext; it does not listen. `(*Server).Start()`
+binds all configured listeners, writes warnings and `server started`, then
+admits connections. The CLI registers signals between Open and Prepare and
+acquires PID ownership between Prepare and Start.
 `Log(ctx, slog.Level, message, args...) error` preserves required operational-write
 errors for that process boundary and for embedded callers.
 
@@ -37,17 +38,18 @@ or `server stopped`; no goroutine starts before successful method Start.
 
 ### Configuration and ownership
 
-- `Listen`: empty means **no TCP socket**, only DialFunc admission. Nonempty is
-  passed to `net.Listen("tcp", ...)`; `127.0.0.1:0` obtains an ephemeral port.
-- `UserFile` and non-nil `Accounts` are mutually exclusive. Nil or empty accounts
-  are valid and admit no network identities. `Account` has `Username`, plaintext
-  `Password`, and database grant slice `Databases`. Prepare validates and hashes
-  once through the shared PBKDF2 owner, then drops its retained plaintext copy.
-  Userfile validation and unknown-user verification belong to the shared
-  `internal/serverauth` owner.
-- Every served database owns a fresh engine and independent catalog/roles. An
-  admitted account is a database-local `SUPERUSER LOGIN`; SQL-created roles do not
-  become network accounts. No existing Driver/cluster injection is provided.
+- `Listen`: empty means **no TCP socket**; a literal `127.0.0.1:0` gets an
+  ephemeral TCP port. `DialFunc` is available independently of listeners.
+- With nil `Cluster`, `UserFile` and non-nil `Accounts` are mutually exclusive.
+  Nil or empty accounts are valid and admit no network identities. `Account` has
+  `Username`, plaintext `Password`, and database grant slice `Databases`.
+  Prepare validates and hashes once through the shared PBKDF2 owner, then drops
+  its retained plaintext copy. Userfile validation and unknown-user verification
+  belong to the shared `internal/serverauth` owner.
+- In userfile mode each served database owns a fresh engine and independent
+  catalog and roles. An admitted account is a database-local `SUPERUSER LOGIN`;
+  SQL-created roles do not become network accounts. Neither mode accepts an
+  existing Driver or engine.
 - `DumpDir` selects native, atomic timestamped SQL publications; `Restore` requires
   it and selects each database's newest dump, never falling back on corrupt data
   or missing owners. Dumps are 0600; directories are created 0700.
@@ -59,24 +61,71 @@ or `server stopped`; no goroutine starts before successful method Start.
   or combined with LogDir, is an error. Directory `query.log` never mirrors to
   LogWriter. Caller writers are never closed; only server-opened files are owned.
   Shared non-thread-safe writers across separate Servers need caller synchronization.
+- Cluster mode redacts role-password statements from server diagnostics and
+  query logs. Authentication does not appear in command-cycle captures.
 - `References` uses repeatable `DB=postgres[ql]://...` declarations, requires
   QueryLog, and must name served databases. The shared parser preserves duplicate
   rejection/redaction and libpq passfile precedence. There is no eager reference
   connection. `ReferenceTimeout` zero means 30s; negative is rejected (the CLI
   separately rejects explicit `0s`). Reference records use the CLI query-log
   contract, comparisons and failure behavior.
-- Startup authentication is cleartext, without TLS. Use loopback or a protected
-  network; non-loopback TCP logs a warning.
+- Userfile authentication uses cleartext passwords. Neither mode supports
+  inbound TLS. Use loopback or a protected network; non-loopback TCP logs a warning.
+
+### Cluster configuration
+
+Set `Config.Cluster` to a non-nil `*ClusterConfig` to serve one fresh engine.
+`UserFile`, non-nil `Accounts`, `DumpDir`, `Restore` and legacy `References`
+cannot be combined with it. The cluster is not persisted.
+
+- `BootstrapUser` (default `postgres`) is the bootstrap superuser;
+  `BootstrapPassword` (default no password) supplies its initial verifier.
+  The cluster always has a `postgres` database; `BootstrapDatabase` optionally
+  adds another database owned by the bootstrap user. Each connection uses
+  the selected logical database, with the login name as the default. SQL-created
+  databases and SQL roles participate in ordinary admission, including `LOGIN`
+  and database privileges. Password methods use stored role verifiers and
+  password expiration.
+- `HBA []HBARule` applies the first matching rule without fallthrough on failed
+  authentication. Each `HBARule` has `Type`, `Address` and `Method`. Use `local`
+  with an empty address for Unix, or `host` with `all` or an IPv4/IPv6 CIDR for
+  TCP. Methods are `trust`, `password`, `md5`, `scram-sha-256` and Linux-only
+  `peer` on Unix (`local`), requiring an exact OS username match. Nil HBA
+  selects SCRAM on both transports; an explicit empty slice denies all.
+  A `DialFunc` pipe is neither TCP nor Unix: only `host all` rules using a
+  password method can match it.
+- `Settings []string` supplies ordered startup `name=value` settings; the
+  last assignment wins. `SocketDir` adds a Unix listener in an existing
+  filesystem directory. An explicit `unix_socket_directories` setting can
+  supply that directory or must agree with `SocketDir`. A nonempty `Listen`
+  with its port omitted uses the effective cluster port; a fixed TCP port
+  supplies that setting and cannot conflict with an explicit one. `Listen`
+  with port `0` chooses the TCP port independently. Unix filenames use the
+  effective cluster port (default 5432); the server owns and cleans up its
+  `.s.PGSQL.<port>` socket and lock, not the directory. `listen_addresses`
+  changes SQL settings, not the selection of TCP interfaces.
+  Socket publication needs a filesystem that supports hard links to Unix
+  sockets and, on Linux, `/proc/self/fd`. On other supported Unix systems the
+  directory must be owned by the server's effective user or root; directories
+  writable by group or others must have the sticky bit.
+  Stale recovery is limited to this server's lock format; it leaves foreign
+  lock records and their sockets untouched.
+- `Reference` is one `postgres[ql]://` URL with no database path. Each connection
+  goes to the same-named reference database using the URL user and credentials,
+  with password-file lookup when the URL has no password. This uses the same
+  QueryLog, reference timeout and comparison contract as legacy `References`.
 
 ### Connections and cancellation
 
-`Addr() net.Addr` returns the actual TCP address (nil without TCP), immutable after
-Start and readable after shutdown. `DSN(user, password, database) (string, error)`
-constructs an escaped PostgreSQL URL with `sslmode=disable`; it errors without a
-bound TCP address. Passwords for DSN construction are explicit, never retained.
+`Addr() net.Addr` returns the actual TCP address, or nil without TCP.
+`UnixAddr() net.Addr` returns the actual Unix listener address, or nil without
+Unix. Both are immutable after Start and readable after shutdown.
+`DSN(user, password, database) (string, error)` constructs an escaped PostgreSQL
+URL with `sslmode=disable`; it errors without a bound TCP address. Passwords
+for DSN construction are explicit, never retained.
 
 `DialFunc() func(context.Context, string, string) (net.Conn, error)` creates an
-owned in-memory pipe and uses exactly the TCP admission/dispatcher path. It ignores
+owned in-memory pipe and uses the same dispatcher as network clients. It ignores
 **all** supplied network/address strings, including pgconn's second CancelRequest
 dial using `pipe,pipe`. The returned connection retains its real pipe addresses;
 its lifetime after success is not tied to the dialing context. A canceled dial
@@ -171,8 +220,8 @@ also joins accept, parent/core watcher and lifecycle completion before Done.
   provisional transport observations; output failure cannot overwrite an
   already accepted fatal/administrative cause.
 
-Each managed database has an independent engine, catalog and roles. Monitoring
-must use an observer attached to the database being observed.
+Database admission and monitoring use the connection's selected logical database
+in cluster mode. In userfile mode, each database has its own engine and roles.
 
 ## Testing
 

@@ -6,6 +6,7 @@ package settings
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -119,6 +120,13 @@ type SessionDefaultValueProvider interface {
 	SessionDefaultValue(context.Context, Definition) (Value, bool, error)
 }
 
+// SessionDefaultPlaceholderProvider supplies client startup values for
+// unregistered custom options. The name keys are folded, and the returned
+// map is borrowed only while initializing the session.
+type SessionDefaultPlaceholderProvider interface {
+	SessionDefaultPlaceholders() map[string]string
+}
+
 // registrationError uses the engine RegistrationError message prefix.
 func registrationError(message string) error { return errors.New("stuntgres: " + message) }
 
@@ -155,6 +163,17 @@ func CustomName(name string) bool {
 		}
 	}
 	return true
+}
+
+// InvalidCustomName is PostgreSQL's diagnostic for malformed dotted names.
+func InvalidCustomName(name string) error {
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42602",
+		Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+		Detail:              "Custom parameter names must be two or more simple identifiers separated by dots.",
+	}
 }
 
 // Validate returns an owned definition without publishing partial state.

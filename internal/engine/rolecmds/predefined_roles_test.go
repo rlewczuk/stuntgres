@@ -139,7 +139,7 @@ func TestPredefinedImplicitDatabaseOwner(t *testing.T) {
 	d := fixtureRole(n, bootstrap)
 	d.Superuser = false // Exercise the implicit rule, not the independent SU bypass.
 	putFixtureRole(n, d)
-	setFixtureEdges(n, nil)
+	enginetest.SetFixtureEdges(n, nil)
 	r := e.RoleStore.Read(&e.Catalog.Owner, e.Catalog.Current(), n)
 	for _, inherit := range []bool{false, true} {
 		got, err := r.RoleClosure(context.Background(), bootstrap, inherit)
@@ -160,7 +160,7 @@ func TestPredefinedImplicitDatabaseOwner(t *testing.T) {
 		t.Fatal("self ADMIN", ok, err)
 	}
 	for _, flags := range [][2]bool{{false, false}, {true, false}, {false, true}} {
-		setFixtureEdges(n, []authorization.Membership{{Role: bootstrap, Member: reader.Ref, Grantor: bootstrap, Inherit: flags[0], Set: flags[1]}})
+		enginetest.SetFixtureEdges(n, []authorization.Membership{{Role: bootstrap, Member: reader.Ref, Grantor: bootstrap, Inherit: flags[0], Set: flags[1]}})
 		got, err := r.RoleClosure(context.Background(), reader.Ref, false)
 		if err != nil || !reflect.DeepEqual(got, []authorization.PrincipalRef{reader.Ref, bootstrap, owner}) {
 			t.Fatal("visited-owner MEMBER closure", got, err)
@@ -187,7 +187,7 @@ func TestPredefinedImplicitDatabaseOwner(t *testing.T) {
 			t.Fatal("ADMIN accepted invalid target", bad)
 		}
 	}
-	setFixtureEdges(n, nil)
+	enginetest.SetFixtureEdges(n, nil)
 	retireFixtureRole(n, owner)
 	if _, err := r.RoleClosure(context.Background(), bootstrap, false); err == nil {
 		t.Fatal("implicit edge accepted stale descriptor")

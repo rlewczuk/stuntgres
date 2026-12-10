@@ -52,3 +52,42 @@ func TestSettingsMaskedDefaultOwnership(t *testing.T) {
 		}
 	}
 }
+
+func TestClientPlaceholderMaskedResetSurvivesRoutineMerge(t *testing.T) {
+	const name = "auto_explain.log_min_duration"
+	registry, err := settings.NewRegistry(nil, false).WithStartupOptions([]string{name + "=41ms"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := clientPlaceholderProvider{name: "7ms"}
+	s := SettingsStore{Values: make(map[string]string)}
+	if err := s.Initialize(t.Context(), registry.Definitions(), registry.Order(), provider); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CapturePersistedDefaults(t.Context(), registry, nil); err != nil {
+		t.Fatal(err)
+	}
+	var domain authorization.Domain
+	if err := s.CaptureClientPlaceholders(t.Context(), registry, provider, domain.Principal(42)); err != nil {
+		t.Fatal(err)
+	}
+	s.Touch(name, SettingSet)
+	s.Restore(name, settingOverride{})
+	level := s.BeginSettingsSaveLocked()
+	s.Touch(name, SettingLocal)
+	s.Restore(name, settingOverride{Present: true, Text: "11ms", Typed: settings.Value{Text: "11ms"}})
+	s.EndSettingsSaveLocked(level, true)
+	warnings, err := s.ActivateAutoExplainLocked(nil, registry, func(string, authorization.PrincipalRef) (bool, error) {
+		return false, nil
+	})
+	if err != nil || len(warnings) != 1 || warnings[0].Code != "42501" {
+		t.Fatal("unprivileged startup default was not rejected", err, warnings)
+	}
+	if got := s.TypedValue(name).Number; got != 11 {
+		t.Fatalf("routine merge lost accepted LOCAL value: %v", got)
+	}
+	s.FinishTransaction(true)
+	if got := s.TypedValue(name).Number; got != 41 || s.DefaultSources[name] != DefaultSourceCommandLine {
+		t.Fatalf("commit restored an untrusted default: %v (%v)", got, s.DefaultSources[name])
+	}
+}

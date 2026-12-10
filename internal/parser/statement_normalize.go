@@ -45,8 +45,7 @@ func NormalizeStatementText(source string, anchor, highest int, locations []int,
 	var delimiterStorage [32]int
 	delimiters := delimiterStorage[:0]
 	start, end := 0, len(source)
-	parentheses, atomic, cases := 0, 0, 0
-	previousBegin := false
+	var nesting statementNesting
 	for {
 		token := l.nextRaw()
 		if token.code == 0 || l.err != nil {
@@ -56,35 +55,16 @@ func NormalizeStatementText(source string, anchor, highest int, locations []int,
 			token = l.filterUnicodeToken(token)
 		}
 		at := token.lexeme.pos.Offset
-		if token.code == ';' && parentheses == 0 && atomic == 0 {
+		if token.code == ';' && nesting.topLevel() {
 			if at < anchor {
 				start = token.end
-				previousBegin = false
+				nesting.track(token)
 				continue
 			}
 			end = at
 			break
 		}
-		if token.code == '(' {
-			parentheses++
-		} else if token.code == ')' {
-			parentheses--
-		}
-		if previousBegin && token.lexeme.keyword != nil && token.lexeme.text == "atomic" {
-			atomic++
-		}
-		if atomic > 0 {
-			if token.code == CASE {
-				cases++
-			} else if token.code == END {
-				if cases > 0 {
-					cases--
-				} else {
-					atomic--
-				}
-			}
-		}
-		previousBegin = token.code == BEGIN
+		nesting.track(token)
 		for i, bounds := range lists {
 			state := &states[i]
 			if at == bounds[0] && !state.started {

@@ -63,7 +63,7 @@ func TestRoleOwnershipDatabaseImmutableRolePair(t *testing.T) {
 	}
 	for _, flags := range [][2]bool{{false, false}, {true, false}, {false, true}, {true, true}} {
 		graph := cloneRoleFixture(roles)
-		setFixtureEdges(graph, []authorization.Membership{{Role: next, Member: member, Grantor: previous, Inherit: flags[0], Set: flags[1]}})
+		enginetest.SetFixtureEdges(graph, []authorization.Membership{{Role: next, Member: member, Grantor: previous, Inherit: flags[0], Set: flags[1]}})
 		exactEdges := append([]authorization.Membership(nil), fixtureEdges(graph)...)
 		read := e.RoleStore.Read(&e.Catalog.Owner, after, graph)
 		closure, err := read.RoleClosure(context.Background(), member, false)

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -252,7 +253,7 @@ func TestInfoConstraintColumnUsageCapture(t *testing.T) {
 	memberInput := f.input(t, f.state, f.f.member)
 	f.f.e.Mu.Lock()
 	nextRoles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(nextRoles, nil)
+	enginetest.SetFixtureEdges(nextRoles, nil)
 	f.f.e.RoleStore.PublishLocked(nextRoles)
 	f.f.e.Mu.Unlock()
 	if rows := ccuUnitRows(t, f.input(t, f.state, f.f.member)); len(rows) != 0 {

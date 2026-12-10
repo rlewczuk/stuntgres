@@ -55,6 +55,7 @@ func (s *Session) executeSimple(ctx context.Context, source string) (transportEr
 	stream := &s.copyStream
 	stream.ctx = op.Context()
 	defer stream.closeCommand()
+	progress, _ := s.observer.(interface{ SimpleStatement(int) })
 	for i, statement := range statements {
 		if err != nil {
 			break
@@ -66,6 +67,9 @@ func (s *Session) executeSimple(ctx context.Context, source string) (transportEr
 				break
 			}
 			scope = next
+		}
+		if progress != nil {
+			progress.SimpleStatement(i)
 		}
 		var result core.Result
 		describe := func(columns []catalog.Column) error {

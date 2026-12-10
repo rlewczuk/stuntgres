@@ -22,6 +22,7 @@ func runServe(options serveOptions) (err error) {
 		Listen: options.listen, UserFile: options.userfile, DumpDir: options.dumpdir, Restore: options.restore,
 		LogDir: options.logdir, LogWriter: os.Stdout, QueryLog: options.querylog, Verbose: options.verbose,
 		References: serverref.Specs(options.references), ReferenceTimeout: options.referenceTimeout,
+		Cluster: options.cluster,
 	})
 	if err != nil {
 		return err
@@ -48,7 +49,14 @@ func runServe(options serveOptions) (err error) {
 	if err = srv.Start(); err != nil {
 		return err
 	}
-	if err = notifyReady(srv.Addr().String(), nil); err != nil {
+	addr := srv.Addr()
+	if addr == nil {
+		addr = srv.UnixAddr()
+	}
+	if addr == nil {
+		return errors.Join(errors.New("ready server has no listen address"), srv.Close())
+	}
+	if err = notifyReady(addr.String(), nil); err != nil {
 		// Readiness failure is startup abort, not a graceful final dump/stopped cycle.
 		return errors.Join(err, srv.Close())
 	}

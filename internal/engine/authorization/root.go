@@ -1,6 +1,7 @@
 package authorization
 
 import (
+	"errors"
 	"fmt"
 	"iter"
 	"math"
@@ -43,6 +44,14 @@ type Read struct {
 	databaseOwner PrincipalRef
 }
 
+// BootstrapRef is the stable bootstrap identity, independent of its role name.
+func (r Read) BootstrapRef() PrincipalRef {
+	if r.owner == nil {
+		return PrincipalRef{}
+	}
+	return PrincipalRef{r.owner, BootstrapPrincipalID}
+}
+
 func (r Read) Lookup(name string) (RoleDescriptor, bool) {
 	if r.state == nil {
 		return RoleDescriptor{}, false
@@ -60,13 +69,17 @@ func (r Read) ValidatePrincipal(ref PrincipalRef) error {
 	}
 	return nil
 }
+
+// ErrStalePrincipal distinguishes a retired identity from foreign or zero refs.
+var ErrStalePrincipal = errors.New("stuntgres: stale principal")
+
 func (r Read) Descriptor(ref PrincipalRef) (RoleDescriptor, error) {
 	if err := r.ValidatePrincipal(ref); err != nil {
 		return RoleDescriptor{}, err
 	}
 	d, ok := r.state.roles[ref]
 	if !ok {
-		return RoleDescriptor{}, fmt.Errorf("stuntgres: stale principal")
+		return RoleDescriptor{}, ErrStalePrincipal
 	}
 	return d, nil
 }

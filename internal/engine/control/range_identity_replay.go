@@ -120,8 +120,8 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 	if len(procedures) != 5 {
 		return fmt.Errorf("stuntgres: incomplete generated range constructor family")
 	}
-	bootstrap, ok := s.DomainRoles.Lookup("postgres")
-	if !ok {
+	bootstrap := s.DomainRoles.BootstrapRef()
+	if _, err := s.DomainRoles.Descriptor(bootstrap); err != nil {
 		return fmt.Errorf("stuntgres: missing bootstrap routine owner")
 	}
 	var moves []providerReplay
@@ -154,7 +154,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 				current:      providerKey{identity.Schema, identity.Name, procedure.Signature},
 				arguments:    identity.Signature,
 				objectKind:   "FUNCTION",
-				ownerChanged: procedure.Owner != bootstrap.Ref,
+				ownerChanged: procedure.Owner != bootstrap,
 				owner:        owner.Name,
 			},
 		)

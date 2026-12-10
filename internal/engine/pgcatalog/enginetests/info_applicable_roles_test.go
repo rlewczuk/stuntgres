@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/parser"
@@ -148,7 +149,7 @@ func TestInfoApplicableRolesSemantics(t *testing.T) {
 		{Role: secret, Member: hidden, Grantor: bootstrap.Ref, Inherit: true},
 		{Role: leaf, Member: wheel, Grantor: bootstrap.Ref},
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.e.RoleStore.PublishLocked(roles)
 	view := f.e.CatalogRead()
 	input := func(actor authorization.PrincipalRef) pgcatalog.Input {
@@ -186,7 +187,7 @@ func TestInfoApplicableRolesSemantics(t *testing.T) {
 		authorization.Membership{Role: bridge, Member: f.reader, Grantor: bootstrap.Ref, Inherit: true},
 		authorization.Membership{Role: wheel, Member: bridge, Grantor: bootstrap.Ref, Inherit: true},
 		authorization.Membership{Role: wheel, Member: f.reader, Grantor: bootstrap.Ref, Inherit: true})
-	setFixtureEdges(changed, edges)
+	enginetest.SetFixtureEdges(changed, edges)
 	reader := fixtureRole(changed, f.reader)
 	reader.Inherit = false
 	putFixtureRole(changed, reader)
@@ -206,12 +207,12 @@ func TestInfoApplicableRolesSemantics(t *testing.T) {
 	// Equal triples from distinct grantors collapse; ADMIN is part of the key.
 	edges = append(edges, authorization.Membership{Role: wheel, Member: f.reader, Grantor: f.member, Inherit: true})
 	changed = cloneRoleFixture(changed)
-	setFixtureEdges(changed, edges)
+	enginetest.SetFixtureEdges(changed, edges)
 	f.e.RoleStore.PublishLocked(changed)
 	applicableRolesUnitRows(t, input(f.reader), alternate...)
 	edges[len(edges)-1].Admin = true
 	changed = cloneRoleFixture(changed)
-	setFixtureEdges(changed, edges)
+	enginetest.SetFixtureEdges(changed, edges)
 	f.e.RoleStore.PublishLocked(changed)
 	withAdmin := append(append([][3]string(nil), alternate...), [3]string{"default_reader", "wheel", "YES"})
 	applicableRolesUnitRows(t, input(f.reader), withAdmin...)

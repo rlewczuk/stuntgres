@@ -68,7 +68,7 @@ func TestServerCLI(t *testing.T) {
 			}
 		})
 	}
-	address, err := normalizeListen("0")
+	address, err := normalizeListen("0", false)
 	if err != nil || address != "127.0.0.1:0" {
 		t.Fatalf("bare port%q %v", address, err)
 	}
@@ -82,7 +82,7 @@ func TestServerCLIHelp(t *testing.T) {
 	}{
 		{[]string{"--help"}, []string{"WARNING: cleartext password", "STUNTGRES_LISTEN", "serve", "start", "dump", "stop", "passwd"}},
 		{[]string{"-h"}, []string{"WARNING: cleartext password"}},
-		{[]string{"serve", "--help"}, []string{"-l, --listen", "-L, --logdir", "-q, --querylog", "--config", "127.0.0.1:5434"}},
+		{[]string{"serve", "--help"}, []string{"-l, --listen", "-L, --logdir", "-q, --querylog", "--config", "127.0.0.1:5434", "--cluster", "-c, --setting", "--reference-cluster"}},
 		{[]string{"help", "passwd"}, []string{"--databases", "-u, --userfile"}},
 	} {
 		var out bytes.Buffer

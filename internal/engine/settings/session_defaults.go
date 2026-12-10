@@ -29,11 +29,15 @@ func (r Registry) SessionDefaults() SessionDefaults {
 }
 
 func (r Registry) buildSessionDefaults() SessionDefaults {
-	d := SessionDefaults{Text: make(map[string]string, len(r.order)), Typed: make(map[string]Value, len(r.order))}
+	capacity := len(r.order) + len(r.placeholders)
+	d := SessionDefaults{Text: make(map[string]string, capacity), Typed: make(map[string]Value, capacity)}
 	for _, name := range r.order {
 		definition := r.definitions[name]
 		v := definition.DefaultValue()
 		d.Text[definition.Name], d.Typed[definition.Name] = definition.Format(v), v
+	}
+	for name, value := range r.placeholders {
+		d.Text[name], d.Typed[name] = value.Text, value
 	}
 	return d
 }

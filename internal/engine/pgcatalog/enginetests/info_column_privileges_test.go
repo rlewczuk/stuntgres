@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -120,7 +121,7 @@ func TestInfoColumnPrivilegesSemantics(t *testing.T) {
 		yes[7] = "YES"
 		f.columnCheck(t, f.state, f.f.reader, a, yes, b)
 		roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-		setFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
+		enginetest.SetFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
 		f.f.e.RoleStore.PublishLocked(roles)
 		b[7] = "YES"
 		f.columnCheck(t, f.state, f.f.reader, yes, yes, b)
@@ -155,7 +156,7 @@ func TestInfoColumnPrivilegesSemantics(t *testing.T) {
 		named := fixtureRole(roles, f.f.reader)
 		named.Name = "PUBLIC"
 		putFixtureRole(roles, named)
-		setFixtureEdges(roles, nil)
+		enginetest.SetFixtureEdges(roles, nil)
 		f.f.e.RoleStore.PublishLocked(roles)
 		relation := *f.relation
 		pseudo := authorization.ACLEntry{Grantor: f.f.owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}
@@ -174,7 +175,7 @@ func TestInfoColumnPrivilegesSemantics(t *testing.T) {
 		f.state.SetDescriptor(relation.Address(), &relation)
 		f.columnCheck(t, f.state, f.f.member, no, no)
 		roles = cloneRoleFixture(roles)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.columnCheck(t, f.state, f.f.member, no, yes)
 		f.check(t, f.state, f.f.member)

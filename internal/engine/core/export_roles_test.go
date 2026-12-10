@@ -32,7 +32,7 @@ func DatabaseClusterNotificationHead(x *DatabaseCluster) *session.NotificationQu
 
 // EngineRemapPreparedCatalog calls x.remapPreparedCatalog.
 func EngineRemapPreparedCatalog(x *Engine, sourceCatalog catalog.Read, source authorization.Read, targetSnapshot authorization.Read, expected map[authorization.PrincipalRef]authorization.PrincipalRef) (*catalog.State, catalog.ProcedureRemapper, error) {
-	return x.remapPreparedCatalog(sourceCatalog, source, targetSnapshot, expected)
+	return x.remapPreparedCatalog(sourceCatalog, source, targetSnapshot, expected, false)
 }
 
 // EngineRetainedRoutineProcedureRemapper calls x.retainedRoutineProcedureRemapper.

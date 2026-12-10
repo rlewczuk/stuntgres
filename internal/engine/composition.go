@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/settings"
@@ -33,6 +35,28 @@ func NewWithStartup(definitions []settings.Definition, database string, startup 
 		panic(err)
 	}
 	return e
+}
+
+// NewConfiguredCluster composes a cluster rooted at the postgres database.
+func NewConfiguredCluster(ctx context.Context, startup core.Startup) (*core.Engine, error) {
+	configured, err := startup.ConfigureCluster(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return newConfiguredEngine("postgres", configured)
+}
+
+func newConfiguredEngine(database string, startup core.ConfiguredStartup) (*core.Engine, error) {
+	e, err := startup.NewEngine(database)
+	if err != nil {
+		return nil, err
+	}
+	e.Statements = familyStatements{}
+	seed := startup.ForStage()
+	e.Factory = func(_ []settings.Definition, database string, _ bool) (*core.Engine, error) {
+		return newConfiguredEngine(database, seed)
+	}
+	return e, nil
 }
 
 // newEngine is the composition: it seeds the state with NewEngine and then

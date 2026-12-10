@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -107,7 +108,7 @@ func TestInfoEnabledRolesSemantics(t *testing.T) {
 		{Role: wheel, Member: f.owner, Grantor: bootstrap.Ref, Set: true},
 		{Role: adminOnly, Member: f.reader, Grantor: bootstrap.Ref, Admin: true},
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.e.RoleStore.PublishLocked(roles)
 	view := f.e.CatalogRead()
 	input := func(actor authorization.PrincipalRef) pgcatalog.Input {
@@ -123,7 +124,7 @@ func TestInfoEnabledRolesSemantics(t *testing.T) {
 		authorization.Membership{Role: bridge, Member: f.reader, Grantor: bootstrap.Ref, Inherit: true},
 		authorization.Membership{Role: wheel, Member: bridge, Grantor: bootstrap.Ref, Inherit: true},
 		authorization.Membership{Role: wheel, Member: f.reader, Grantor: bootstrap.Ref, Inherit: true})
-	setFixtureEdges(changed, edges)
+	enginetest.SetFixtureEdges(changed, edges)
 	// Role-level NOINHERIT cannot override explicit inherited membership edges.
 	reader := fixtureRole(changed, f.reader)
 	reader.Inherit = false
@@ -133,7 +134,7 @@ func TestInfoEnabledRolesSemantics(t *testing.T) {
 	// Distinct grantors and diamond paths still produce just one target row.
 	edges = append(edges, authorization.Membership{Role: wheel, Member: f.reader, Grantor: f.owner, Inherit: true})
 	changed = cloneRoleFixture(changed)
-	setFixtureEdges(changed, edges)
+	enginetest.SetFixtureEdges(changed, edges)
 	f.e.RoleStore.PublishLocked(changed)
 	enabledRolesUnitRows(t, input(f.reader), "default_reader", "default_owner", "bridge", "wheel")
 

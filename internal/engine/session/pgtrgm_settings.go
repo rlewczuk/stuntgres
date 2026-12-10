@@ -162,9 +162,15 @@ func preparePgTrgmSettings(source *SettingsStore, warn bool) (*SettingsStore, []
 		out.Typed = make(map[string]settings.Value)
 	}
 	var warnings []*sqlstate.Error
+	emit := func(d sqlstate.Error, _ pgcryptoReplayKey) {
+		appendPgTrgmWarning(&warnings, &d, warn)
+	}
 	for _, d := range settings.PgTrgmDefinitions() {
 		reset := d.BootValue()
-		if text, exists := source.Defaults[d.Name]; exists {
+		if value, origin, client := source.clientPlaceholders.promote(d, false, emit); client {
+			reset = value
+			out.setPromotedClientDefaultSource(d.Name, origin)
+		} else if text, exists := source.Defaults[d.Name]; exists {
 			var err error
 			reset, err = d.Parse(text)
 			if err != nil {

@@ -128,7 +128,7 @@ func (e *Engine) startSessionCleanup(
 	if authErr == nil {
 		s.Authorization = auth
 	}
-	owner, err := e.attachSessionSettings(op, s, start.Defaults, captured)
+	owner, err := e.attachSessionSettings(op, s, authenticated, start.Defaults, captured)
 	if err == nil {
 		err = errors.Join(authErr, admissionErr)
 	}
@@ -150,7 +150,7 @@ func (e *Engine) startSessionCleanup(
 	}
 	var roleDescriptor authorization.RoleDescriptor
 	if err == nil {
-		roleDescriptor, err = e.revalidateSessionStartLocked(op, owner, authenticated, resetRole, private, cleanup == nil)
+		roleDescriptor, err = e.revalidateSessionStartLocked(op, owner, authenticated, resetRole, resetRoleText, private, cleanup == nil)
 	}
 	s.Mu.Lock()
 	if err == nil {
@@ -213,12 +213,12 @@ func (e *Engine) sessionStartRoles(
 	var captured map[string]session.CapturedDefault
 	if admission != nil {
 		startRoles = admission.roles
-		roleDescriptor, err = startRoles.Descriptor(authenticated)
+		roleDescriptor, err = startupLoginDescriptor(startRoles, authenticated)
 		captured = admission.defaults()
 	} else {
 		e.Mu.Lock()
 		startRoles = e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current())
-		roleDescriptor, err = startRoles.Descriptor(authenticated)
+		roleDescriptor, err = startupLoginDescriptor(startRoles, authenticated)
 		e.Mu.Unlock()
 	}
 	if err != nil {
@@ -311,6 +311,7 @@ func (e *Engine) claimSessionStartLocked(s *session.Session, admission *Database
 func (e *Engine) attachSessionSettings(
 	op *session.Operation,
 	s *session.Session,
+	authenticated authorization.PrincipalRef,
 	defaults settings.SessionDefaultProvider,
 	captured map[string]session.CapturedDefault,
 ) (*session.SettingsStore, error) {
@@ -330,6 +331,9 @@ func (e *Engine) attachSessionSettings(
 	}
 	if err == nil {
 		err = owner.CapturePersistedDefaults(op.Context(), e.Settings, captured)
+	}
+	if err == nil && defaults != nil {
+		err = owner.CaptureClientPlaceholders(op.Context(), e.Settings, defaults, authenticated)
 	}
 	if err == nil {
 		owner.Mu.Lock()
@@ -411,14 +415,21 @@ func (e *Engine) revalidateSessionStartLocked(
 	op *session.Operation,
 	owner *session.SettingsStore,
 	authenticated, resetRole authorization.PrincipalRef,
+	resetRoleText string,
 	private, requireLogin bool,
 ) (authorization.RoleDescriptor, error) {
-	roleDescriptor, err := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()).Descriptor(authenticated)
+	roles := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current())
+	roleDescriptor, err := startupLoginDescriptor(roles, authenticated)
 	if err == nil && !roleDescriptor.Login && requireLogin {
 		err = role.LoginError(roleDescriptor.Name)
 	}
 	if err == nil && resetRole != (authorization.PrincipalRef{}) {
-		err = authorization.ValidateInitialRole(e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), authenticated, resetRole)
+		err = authorization.ValidateInitialRole(roles, authenticated, resetRole)
+		if errors.Is(err, authorization.ErrStalePrincipal) {
+			if _, exists := roles.Find(resetRole); !exists {
+				err = databaseAdmissionError("22023", fmt.Sprintf(`role "%s" does not exist`, resetRoleText))
+			}
+		}
 	}
 	if err == nil {
 		owner.Mu.Lock()

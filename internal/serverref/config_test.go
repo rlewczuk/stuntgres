@@ -14,8 +14,8 @@ func TestServerReferenceParser(t *testing.T) {
 			t.Fatalf("%q %v", c.Display(), err)
 		}
 	})
-	if got := redactedSpec("app=postgres://u:topsecret@h"); strings.Contains(got, "topsecret") {
-		t.Fatal(got)
+	if _, err := Parse("postgres://u:topsecret@h"); err == nil || strings.Contains(err.Error(), "topsecret") {
+		t.Fatal("invalid reference password redaction:", err)
 	}
 	t.Run("grammar and immutable values", func(t *testing.T) {
 		c, err := Parse("app=postgresql://alice:p%40ss@[::1]:6543/remote?sslmode=verify-full")

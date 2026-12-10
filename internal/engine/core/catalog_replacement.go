@@ -345,7 +345,7 @@ func (e *Engine) replaceCatalogContents(
 	replacement.State().SetACLItemImport(e.RoleStore.ACLItemImporter(source.RoleStore, &e.Catalog, sourceRoles, targetRoles, source.Import.Targets))
 	defer func() { replacement.State().SetACLItemImport(nil) }()
 	var procedure catalog.ProcedureRemapper
-	next, procedure, err = e.remapPreparedCatalog(replacement, sourceRoles, targetRoles, source.Import.Targets)
+	next, procedure, err = e.remapPreparedCatalog(replacement, sourceRoles, targetRoles, source.Import.Targets, template && source.hiddenClusterSeed)
 	if err != nil {
 		return ChangeSet{}, err
 	}

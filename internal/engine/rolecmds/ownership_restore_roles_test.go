@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/parser"
 )
 
@@ -19,7 +20,7 @@ func TestRoleOwnershipDatabaseRestoreRoleGraph(t *testing.T) {
 	graph := cloneRoleFixture(e.RoleStore.Published)
 	// Preserve a revoked seed edge and independent ordinary edge origins/options;
 	// reconstructing the default graph would produce different authority.
-	setFixtureEdges(graph, append(fixtureEdges(graph)[1:], authorization.Membership{Role: source.Ref, Member: member.Ref, Grantor: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), Admin: true, Inherit: false, Set: true}))
+	enginetest.SetFixtureEdges(graph, append(fixtureEdges(graph)[1:], authorization.Membership{Role: source.Ref, Member: member.Ref, Grantor: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), Admin: true, Inherit: false, Set: true}))
 	e.RoleStore.PublishLocked(graph)
 	current := catalog.CloneState(e.Catalog.State)
 	database := *current.MustDatabase(catalog.CurrentDatabaseAddress)
@@ -73,7 +74,7 @@ func TestRoleOwnershipDatabaseRestoreRoleGraph(t *testing.T) {
 	changedEdges := fixtureEdges(stage.RoleStore.Published)
 	changedEdges[0].Inherit = !changedEdges[0].Inherit
 	stage.RoleStore.PublishLocked(cloneRoleFixture(stage.RoleStore.Published))
-	setFixtureEdges(stage.RoleStore.Published, changedEdges)
+	enginetest.SetFixtureEdges(stage.RoleStore.Published, changedEdges)
 	imported.ACL.Entries[0].Privileges = 0
 	if !reflect.DeepEqual(edges, fixtureEdges(graph)) || !reflect.DeepEqual(entries, database.ACL.Entries) {
 		t.Fatal("isolated restore aliases source membership/ACL arrays")

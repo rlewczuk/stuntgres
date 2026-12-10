@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,7 +26,7 @@ type Account struct {
 	Databases []string
 }
 
-// Config describes an independent server. Empty Listen enables only DialFunc.
+// Config describes an independent server. Empty Listen disables TCP.
 // Writers are caller-owned; nil LogWriter discards operational and SQL logs.
 type Config struct {
 	Listen           string
@@ -40,6 +41,7 @@ type Config struct {
 	Verbose          bool
 	References       []string
 	ReferenceTimeout time.Duration
+	Cluster          *ClusterConfig // nil selects userfile/account mode
 }
 
 type startupStage uint8
@@ -72,9 +74,11 @@ type Server struct {
 	parent          context.Context
 	logs            *serverLogs
 	users           serverauth.Accounts
+	cluster         *cluster
 	databases       map[string]*database
 	core            *server
 	addr            net.Addr
+	unixAddr        net.Addr
 	done            chan struct{}
 	result          error
 	wake            chan struct{}
@@ -89,6 +93,12 @@ type Server struct {
 // every returned Server, including one abandoned before Prepare or Start.
 func Open(ctx context.Context, cfg Config) (*Server, error) {
 	cfg.References = append([]string(nil), cfg.References...)
+	if cfg.Cluster != nil {
+		copy := *cfg.Cluster
+		copy.HBA = slices.Clone(copy.HBA)
+		copy.Settings = slices.Clone(copy.Settings)
+		cfg.Cluster = &copy
+	}
 	if cfg.Accounts != nil {
 		accounts := make([]Account, len(cfg.Accounts))
 		copy(accounts, cfg.Accounts)
@@ -104,8 +114,8 @@ func Open(ctx context.Context, cfg Config) (*Server, error) {
 	return &Server{cfg: cfg, parent: ctx, logs: logs, done: make(chan struct{}), wake: make(chan struct{}, 1)}, nil
 }
 
-// Prepare loads accounts, selects dumps, provisions engines, attaches references
-// and restores, without opening a transport or starting a goroutine.
+// Prepare validates and provisions the configured server mode and references,
+// without listening or starting any serving goroutines.
 func (s *Server) Prepare() (err error) {
 	s.mu.Lock()
 	if s.stage != stageOpen {
@@ -117,6 +127,7 @@ func (s *Server) Prepare() (err error) {
 	defer func() {
 		// Drop the owned plaintext copy even when preparation fails.
 		s.cfg.Accounts = nil
+		s.cfg.Cluster = nil
 		if err != nil {
 			err = s.startupFailure(err)
 		}
@@ -124,6 +135,27 @@ func (s *Server) Prepare() (err error) {
 	if err = s.parent.Err(); err != nil {
 		return err
 	}
+	if s.cfg.Cluster != nil {
+		s.cluster, s.cfg.Listen, err = prepareCluster(s.parent, s.cfg)
+		if err != nil {
+			return err
+		}
+	} else if err = s.prepareUserfile(); err != nil {
+		return err
+	}
+	if s.cfg.ReferenceTimeout == 0 {
+		s.cfg.ReferenceTimeout = serverref.DefaultTimeout
+	}
+	if err = s.parent.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.stage = stagePrepared
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *Server) prepareUserfile() (err error) {
 	if s.cfg.UserFile != "" && s.cfg.Accounts != nil {
 		return errors.New("userfile and accounts are mutually exclusive")
 	}
@@ -182,9 +214,6 @@ func (s *Server) Prepare() (err error) {
 	if s.cfg.ReferenceTimeout < 0 {
 		return errors.New("reference timeout must be positive")
 	}
-	if s.cfg.ReferenceTimeout == 0 {
-		s.cfg.ReferenceTimeout = serverref.DefaultTimeout
-	}
 	if err = attachReferences(s.databases, references); err != nil {
 		return err
 	}
@@ -193,12 +222,6 @@ func (s *Server) Prepare() (err error) {
 			return err
 		}
 	}
-	if err = s.parent.Err(); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	s.stage = stagePrepared
-	s.mu.Unlock()
 	return nil
 }
 
@@ -226,22 +249,57 @@ func (s *Server) Start() (err error) {
 	if err != nil {
 		return err
 	}
+	s.core.cluster = s.cluster
 	s.core.referenceTimeout = s.cfg.ReferenceTimeout
 	address := "in-memory"
+	var tcpAddr, unixAddr net.Addr
+	var names []string
+	if s.cluster != nil {
+		names = []string{"postgres"}
+		if s.cluster.bootstrapDatabase != "" && s.cluster.bootstrapDatabase != "postgres" {
+			names = append(names, s.cluster.bootstrapDatabase)
+			slices.Sort(names)
+		}
+		if s.cluster.socketDir != "" {
+			s.core.unix, err = listenUnix(s.cluster.socketDir, s.cluster.port, s.cluster.socketMode)
+			if err != nil {
+				return err
+			}
+			unixAddr = s.core.unix.Addr()
+			address = unixAddr.String()
+		}
+	} else {
+		names = databaseNames(s.databases)
+	}
 	if s.cfg.Listen != "" {
 		s.core.listener, err = net.Listen("tcp", s.cfg.Listen)
 		if err != nil {
 			return err
 		}
-		s.addr = s.core.listener.Addr()
-		address = s.addr.String()
-		if tcp, ok := s.addr.(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
-			if err = s.logs.operational(context.Background(), slog.LevelWarn, "WARNING: non-loopback cleartext password authentication without TLS exposes passwords and data", "address", address); err != nil {
-				return err
-			}
+		tcpAddr = s.core.listener.Addr()
+		address = tcpAddr.String()
+	}
+	// Retain the bound endpoints even if a later startup step fails and closes them.
+	s.mu.Lock()
+	s.addr, s.unixAddr = tcpAddr, unixAddr
+	s.mu.Unlock()
+	if tcp, ok := tcpAddr.(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
+		warning := "WARNING: non-loopback cleartext password authentication without TLS exposes passwords and data"
+		if s.cluster != nil {
+			warning = "WARNING: non-loopback TCP without TLS exposes session data and any cleartext password authentication"
+		}
+		if err = s.logs.operational(context.Background(), slog.LevelWarn, warning, "address", address); err != nil {
+			return err
 		}
 	}
-	if err = s.logs.operational(context.Background(), slog.LevelInfo, "server started", "address", address, "databases", databaseNames(s.databases)); err != nil {
+	if err = s.parent.Err(); err != nil {
+		return err
+	}
+	attrs := []any{"address", address, "databases", names}
+	if tcpAddr != nil && unixAddr != nil {
+		attrs = append(attrs, "unix_address", unixAddr.String())
+	}
+	if err = s.logs.operational(context.Background(), slog.LevelInfo, "server started", attrs...); err != nil {
 		return err
 	}
 	s.acceptDone = make(chan struct{})
@@ -250,10 +308,22 @@ func (s *Server) Start() (err error) {
 	s.mu.Lock()
 	s.stage = stageRunning
 	s.mu.Unlock()
-	if s.core.listener != nil {
-		go func() { defer close(s.acceptDone); _ = s.core.serve() }()
-	} else {
+	if tcpAddr == nil && unixAddr == nil {
 		close(s.acceptDone)
+	} else {
+		go func() {
+			defer close(s.acceptDone)
+			if s.core.unix == nil {
+				s.core.serve(s.core.listener)
+				return
+			}
+			var accepts sync.WaitGroup
+			if s.core.listener != nil {
+				accepts.Go(func() { s.core.serve(s.core.listener) })
+			}
+			s.core.serve(s.core.unix)
+			accepts.Wait()
+		}()
 	}
 	go func() {
 		defer close(s.watchDone)
@@ -285,12 +355,15 @@ func Start(ctx context.Context, cfg Config) (*Server, error) {
 }
 
 func (s *Server) startupFailure(cause error) error {
+	var transportErr error
 	if s.core != nil {
 		s.core.shutdown()
+		transportErr = s.core.releaseUnix()
 	}
-	result := errors.Join(cause, s.logs.Close())
+	result := errors.Join(cause, transportErr, s.logs.Close())
 	s.mu.Lock()
 	s.cfg.Accounts = nil
+	s.cfg.Cluster = nil
 	s.stage, s.result = stageClosed, result
 	close(s.done)
 	s.mu.Unlock()
@@ -312,8 +385,11 @@ func (s *Server) Log(ctx context.Context, level slog.Level, message string, args
 	return err
 }
 
-// Addr is the bound TCP address, or nil for in-memory-only operation.
+// Addr is the bound TCP address, or nil when TCP is disabled.
 func (s *Server) Addr() net.Addr { s.mu.Lock(); defer s.mu.Unlock(); return s.addr }
+
+// UnixAddr is the bound Unix socket address, or nil without a Unix listener.
+func (s *Server) UnixAddr() net.Addr { s.mu.Lock(); defer s.mu.Unlock(); return s.unixAddr }
 
 // DSN returns an escaped PostgreSQL URL for the actual bound TCP address.
 func (s *Server) DSN(user, password, database string) (string, error) {

@@ -110,7 +110,7 @@ func ValidateRoleAttributes(r Read, state RoleState, stmt parser.Statement) (Rol
 			}
 		}
 	}
-	if !creating && target.Ref.id == 10 && o.Present&parser.RoleSuperuser != 0 && !o.Superuser {
+	if !creating && target.Ref == r.BootstrapRef() && o.Present&parser.RoleSuperuser != 0 && !o.Superuser {
 		return actor, target, o, roleDiagnostic("0A000", "permission denied to alter role", "The bootstrap superuser must have the SUPERUSER attribute.")
 	}
 	if strings.HasPrefix(target.Name, "pg_") {
@@ -193,7 +193,7 @@ func AttributeCandidate(ctx context.Context, in AttributeCandidateInput) (Root, 
 		}
 		n.edges = make([]Membership, count)
 		copy(n.edges, in.Read.state.edges)
-		n.edges[len(in.Read.state.edges)] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Read.state.names["postgres"], Admin: true}
+		n.edges[len(in.Read.state.edges)] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Read.BootstrapRef(), Admin: true}
 		if in.SelfGrant.Inherit || in.SelfGrant.Set {
 			n.edges[len(in.Read.state.edges)+1] = Membership{
 				Role:    in.RoleDescriptor.Ref,

@@ -32,7 +32,7 @@ func ownershipSequenceFenceFixture(t *testing.T, private bool) (*core.Engine, *s
 	ordinary := fixtureRole(roles, actor)
 	ordinary.Login, ordinary.ConnectionLimit = true, -1
 	putFixtureRole(roles, ordinary)
-	setFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: target, Member: actor, Grantor: bootstrap, Set: true}))
+	enginetest.SetFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: target, Member: actor, Grantor: bootstrap, Set: true}))
 	e.RoleStore.PublishLocked(roles)
 	for _, query := range []string{
 		"CREATE SEQUENCE ownership_fence_seq START 40 CACHE 3",

@@ -2,7 +2,6 @@ package enginetest
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"stuntgres/internal/engine/access"
@@ -34,64 +33,13 @@ func FixtureEdges(r *access.RoleRecord) []authorization.Membership {
 	return r.Root.Read(authorization.PrincipalRef{}).Memberships()
 }
 
-// Build private graph fixtures through genuine storage and membership candidates.
-// Temporary descriptor names/flags exist only on unpublished roots and are restored.
+// SetFixtureEdges captures a specified graph without executing a SQL GRANT.
 func SetFixtureEdges(r *access.RoleRecord, edges []authorization.Membership) {
-	candidate := *r
-	destination := r
-	r = &candidate
-	read := r.Root.Read(authorization.PrincipalRef{})
-	origins := make(map[authorization.PrincipalRef]bool)
-	for edge := range read.Edges() {
-		origins[edge.Grantor] = true
+	next, err := r.Root.WithMemberships(edges)
+	if err != nil {
+		panic(err)
 	}
-	if len(origins) != 0 {
-		root, err := authorization.OwnedMembershipCandidate(context.Background(), read, origins)
-		if err != nil {
-			panic(err)
-		}
-		r.Root = root
-	}
-	for _, edge := range edges {
-		original := FixtureRole(r, edge.Grantor)
-		oldBootstrap, hasBootstrap := r.Root.Read(authorization.PrincipalRef{}).Lookup("postgres")
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			temp := oldBootstrap
-			temp.Name = fmt.Sprintf("fixture_bootstrap_%d", temp.Ref.ID())
-			PutFixtureRole(r, temp)
-		}
-		elevated := original
-		elevated.Name = "postgres"
-		elevated.Superuser = true
-		PutFixtureRole(r, elevated)
-		target := FixtureRole(r, edge.Role)
-		member := FixtureRole(r, edge.Member)
-		request := &parser.RoleMembership{
-			Targets: []parser.RoleSpec{{Name: target.Name}},
-			Members: []parser.RoleSpec{{Name: member.Name}},
-			Options: []parser.MembershipOption{{Name: "admin", Value: edge.Admin}, {Name: "inherit", Value: edge.Inherit}, {Name: "set", Value: edge.Set}},
-		}
-		root, changed, _, err := authorization.MembershipCandidate(
-			context.Background(),
-			r.Root.Read(authorization.PrincipalRef{}),
-			authorization.RoleState{CurrentUser: edge.Grantor, SessionUser: edge.Grantor},
-			request,
-			nil,
-			false,
-			false,
-		)
-		if err != nil {
-			panic(err)
-		}
-		if changed {
-			r.Root = root
-		}
-		PutFixtureRole(r, original)
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			PutFixtureRole(r, oldBootstrap)
-		}
-	}
-	destination.Root = candidate.Root
+	r.Root = next
 }
 
 func DefaultUnitStatement(class, privilege string, creators, schemas, grantees []string) *parser.AlterDefaultPrivileges {

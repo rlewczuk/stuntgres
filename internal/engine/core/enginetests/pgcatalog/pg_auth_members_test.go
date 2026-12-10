@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -62,7 +63,7 @@ func TestPGAuthMembersSourceCapture(t *testing.T) {
 	parent := pgGroupUnitRole(e, state, 20000, "parent", false)
 	member := pgGroupUnitRole(e, state, 20001, "member", true)
 	grantor := pgGroupUnitRole(e, state, 20002, "grantor", false)
-	setFixtureEdges(state, []authorization.Membership{{Role: parent, Member: member, Grantor: grantor}, {Role: parent, Member: member, Grantor: parent, Admin: true, Inherit: true, Set: true}})
+	enginetest.SetFixtureEdges(state, []authorization.Membership{{Role: parent, Member: member, Grantor: grantor}, {Role: parent, Member: member, Grantor: parent, Admin: true, Inherit: true, Set: true}})
 	root, _, err := state.Root.AssignMembershipOIDs(30000)
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +134,7 @@ func TestPGAuthMembersSourceCapture(t *testing.T) {
 		t.Fatal("renamed role projection multiplicity", matches)
 	}
 	updated := cloneRoleFixture(state)
-	setFixtureEdges(updated, nil)
+	enginetest.SetFixtureEdges(updated, nil)
 	e.RoleStore.PublishLocked(updated)
 	again, err := produce(in)
 	if err != nil || !reflect.DeepEqual(again, before) || !reflect.DeepEqual(rows, before) {
@@ -166,7 +167,7 @@ func TestPGAuthMembersSourceCapture(t *testing.T) {
 		}
 	}
 	unassigned := cloneRoleFixture(state)
-	setFixtureEdges(unassigned, []authorization.Membership{{Role: parent, Member: member, Grantor: grantor}})
+	enginetest.SetFixtureEdges(unassigned, []authorization.Membership{{Role: parent, Member: member, Grantor: grantor}})
 	stale := cloneRoleFixture(state)
 	grantorDescriptor := fixtureRole(stale, grantor)
 	stale.Root = stale.Root.Retire(map[authorization.PrincipalRef]authorization.RoleDescriptor{grantor: grantorDescriptor})
@@ -179,7 +180,7 @@ func TestPGAuthMembersSourceCapture(t *testing.T) {
 	}
 	highState := cloneRoleFixture(state)
 	high := pgGroupUnitRole(e, highState, math.MaxUint32+1, "overflow", true)
-	setFixtureEdges(highState, []authorization.Membership{{Role: parent, Member: high, Grantor: grantor}})
+	enginetest.SetFixtureEdges(highState, []authorization.Membership{{Role: parent, Member: high, Grantor: grantor}})
 	highState.Root, _, err = highState.Root.AssignMembershipOIDs(30002)
 	if err != nil {
 		t.Fatal(err)

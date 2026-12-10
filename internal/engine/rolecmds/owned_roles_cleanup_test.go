@@ -52,7 +52,7 @@ func TestDropOwnedACLSelectiveCascade(t *testing.T) {
 }
 func TestDropOwnedMembershipProvenance(t *testing.T) {
 	e, owner, source, target, reader := ownershipUnitRoles()
-	setFixtureEdges(e.RoleStore.Published, append(fixtureEdges(e.RoleStore.Published), authorization.Membership{Role: target, Member: source, Grantor: owner, Admin: true}, authorization.Membership{Role: target, Member: reader, Grantor: source, Admin: true, Inherit: true, Set: true}, authorization.Membership{Role: target, Member: owner, Grantor: reader, Inherit: true}))
+	enginetest.SetFixtureEdges(e.RoleStore.Published, append(fixtureEdges(e.RoleStore.Published), authorization.Membership{Role: target, Member: source, Grantor: owner, Admin: true}, authorization.Membership{Role: target, Member: reader, Grantor: source, Admin: true, Inherit: true, Set: true}, authorization.Membership{Role: target, Member: owner, Grantor: reader, Inherit: true}))
 	old := e.RoleStore.Published
 	retained := append([]authorization.Membership(nil), fixtureEdges(old)...)
 	next, err := access.OwnedMembershipCandidate(context.Background(), e.RoleStore.Read(&e.Catalog.Owner, e.Catalog.Current(), old), old, map[authorization.PrincipalRef]bool{source: true})
@@ -76,7 +76,7 @@ func TestDropOwnedMembershipProvenance(t *testing.T) {
 	// An independent ADMIN origin supports the reader's downstream grant even
 	// after the source-origin edge disappears. Every surviving flag is exact.
 	alternate := cloneRoleFixture(old)
-	setFixtureEdges(alternate, append(append([]authorization.Membership(nil), retained...), authorization.Membership{Role: target, Member: reader, Grantor: owner, Admin: true, Set: true}))
+	enginetest.SetFixtureEdges(alternate, append(append([]authorization.Membership(nil), retained...), authorization.Membership{Role: target, Member: reader, Grantor: owner, Admin: true, Set: true}))
 	alternateBefore := append([]authorization.Membership(nil), fixtureEdges(alternate)...)
 	supported, err := access.OwnedMembershipCandidate(context.Background(), e.RoleStore.Read(&e.Catalog.Owner, e.Catalog.Current(), alternate), alternate, map[authorization.PrincipalRef]bool{source: true})
 	if err != nil || supported == nil {
@@ -266,7 +266,7 @@ func TestDropOwnedCollectedCleanupPrimary(t *testing.T) {
 			}
 			if tc.membership {
 				graph := cloneRoleFixture(e.RoleStore.Published)
-				setFixtureEdges(graph, append(fixtureEdges(graph),
+				enginetest.SetFixtureEdges(graph, append(fixtureEdges(graph),
 					authorization.Membership{Role: target, Member: source, Grantor: owner, Admin: true, Inherit: true, Set: true},
 					authorization.Membership{Role: target, Member: reader, Grantor: source, Inherit: true, Set: true}))
 				graph.Revision++
@@ -333,14 +333,14 @@ func TestDropOwnedACLGrantorSupport(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e, owner, source, target, reader := ownershipUnitRoles()
 			graph := cloneRoleFixture(e.RoleStore.Published)
-			setFixtureEdges(graph, []authorization.Membership{{Role: owner, Member: source, Grantor: owner, Inherit: tc.inheritedOwner, Set: true}})
+			enginetest.SetFixtureEdges(graph, []authorization.Membership{{Role: owner, Member: source, Grantor: owner, Inherit: tc.inheritedOwner, Set: true}})
 			old := authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{
 				objectACLUnitEntry(source, reader, both, both),
 				objectACLUnitEntry(reader, target, both, 0),
 				objectACLUnitEntry(owner, source, both, both),
 			}}
 			if tc.independentOptions {
-				setFixtureEdges(graph, append(fixtureEdges(graph), authorization.Membership{Role: target, Member: source, Grantor: owner, Inherit: true, Set: false}))
+				enginetest.SetFixtureEdges(graph, append(fixtureEdges(graph), authorization.Membership{Role: target, Member: source, Grantor: owner, Inherit: true, Set: false}))
 				old.Entries = append(old.Entries, objectACLUnitEntry(owner, target, authorization.SelectPrivilege, authorization.SelectPrivilege))
 			}
 			retained := append([]authorization.ACLEntry(nil), old.Entries...)
@@ -366,7 +366,7 @@ func TestDropOwnedACLGrantorSupport(t *testing.T) {
 			}
 			if tc.inheritedOwner {
 				withoutOwner := cloneRoleFixture(graph)
-				setFixtureEdges(withoutOwner, nil)
+				enginetest.SetFixtureEdges(withoutOwner, nil)
 				regranted := authorization.ACLValue{Explicit: true, Entries: append(append([]authorization.ACLEntry(nil), got.Entries...), objectACLUnitEntry(owner, source, both, both))}
 				retainedSupported := append([]authorization.ACLEntry(nil), got.Entries...)
 				lost, different, err := authorization.OwnedACL(context.Background(), e.RoleStore.Read(&e.Catalog.Owner, catalog, withoutOwner), regranted, owner, map[authorization.PrincipalRef]bool{source: true})

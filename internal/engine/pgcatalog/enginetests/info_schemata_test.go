@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -155,7 +156,7 @@ func TestInfoSchemataCapture(t *testing.T) {
 	f.e.RoleStore.PublishLocked(roles)
 	schemataUnitRows(t, schemataUnitInput(t, f, view, f.member, "MiXeD db"), schemataUnitWant("MiXeD db", "captured_schema", "renamed_owner"))
 	roles = cloneRoleFixture(roles)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.e.RoleStore.PublishLocked(roles)
 	schemataUnitRows(t, schemataUnitInput(t, f, view, f.member, "MiXeD db"), [][]any{})
 	schemataUnitRows(t, in, schemataUnitWant("MiXeD db", "captured_schema", "default_owner"))

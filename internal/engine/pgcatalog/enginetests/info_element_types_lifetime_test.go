@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -90,7 +91,7 @@ func TestInfoElementTypesRetainedAuthority(t *testing.T) {
 			edges = append(edges, edge)
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.actor(f.f.reader)

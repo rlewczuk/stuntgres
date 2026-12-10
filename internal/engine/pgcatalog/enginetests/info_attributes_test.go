@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -216,7 +217,7 @@ func TestInfoAttributesCapture(t *testing.T) {
 	attrUnitRows(t, attrUnitInput(t, f, view, f.member), 3)
 	oldMember := attrUnitInput(t, f, view, f.member)
 	roles := cloneRoleFixture(f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.e.RoleStore.PublishLocked(roles)
 	attrUnitRows(t, attrUnitInput(t, f, view, f.member), 0)
 	attrUnitRows(t, oldMember, 3)
@@ -261,7 +262,7 @@ func attrUnitPairedCapture(t *testing.T) {
 	next.SetDescriptor(source.Address(), &newSource)
 	f.e.Catalog.PublishLocked(next)
 	roles := cloneRoleFixture(f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.e.RoleStore.PublishLocked(roles)
 	f.actor(f.reader)
 	f.op.Session.DatabaseName = "new db"

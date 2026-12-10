@@ -42,6 +42,7 @@ type SettingsMark struct {
 	CurrentRole        roleSetting
 	NestLevel          int
 	TempTablespaces    *TempTablespaceAssignment
+	clientPlaceholders *clientPlaceholderDefaults
 	pgTrgm             moduleMark
 	pgcryptoSetter     authorization.PrincipalRef
 	pgcryptoAssignment uint64
@@ -63,8 +64,9 @@ type moduleMark struct {
 func (m SettingsMark) Clone() SettingsMark {
 	if m.pgTrgm.owner != nil && !m.pgTrgm.promoted && m.pgTrgm.owner.pgTrgm.loaded.Load() {
 		candidate, _ := preparePgTrgmSettings(&SettingsStore{
-			Defaults: m.pgTrgm.defaults,
-			Values:   m.Values, Typed: m.Typed, Actions: m.Actions,
+			clientPlaceholders: m.clientPlaceholders,
+			Defaults:           m.pgTrgm.defaults,
+			Values:             m.Values, Typed: m.Typed, Actions: m.Actions,
 			Placeholders: m.pgTrgm.placeholders,
 		}, false)
 		m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
@@ -86,6 +88,7 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	m := SettingsMark{Values: s.Values, Typed: s.Typed, Actions: s.Actions, RoleAction: s.RoleAction, NestLevel: s.NestLevel}
+	m.clientPlaceholders = s.clientPlaceholders
 	m.pgcryptoSetter, m.pgcryptoAssignment = s.pgcryptoSetter, s.pgcryptoAssignment
 	m.pgcrypto = moduleMark{owner: s.pgcryptoAuthority(), promoted: s.pgcrypto.promoted}
 	m.TempTablespaces = s.TempTablespaces

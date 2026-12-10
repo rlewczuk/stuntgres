@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -341,7 +342,7 @@ func columnsUnitPairedCapture(t *testing.T) {
 			edges = append(edges, edge)
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	e.Catalog.PublishLocked(next)
 	e.RoleStore.PublishLocked(roles)
 	e.Mu.Lock()

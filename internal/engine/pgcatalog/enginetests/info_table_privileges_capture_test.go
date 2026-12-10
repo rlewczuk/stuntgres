@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -176,7 +177,7 @@ func TestInfoTablePrivilegesFrontier(t *testing.T) {
 	owner := fixtureRole(roles, f.f.owner)
 	owner.Name = "renamed_owner"
 	putFixtureRole(roles, owner)
-	setFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
+	enginetest.SetFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Catalog.PublishLocked(next)
 	fresh := f.input(t, next, f.f.member)

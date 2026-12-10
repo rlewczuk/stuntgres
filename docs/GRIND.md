@@ -164,7 +164,7 @@ available modes qualify.
 |---|---|---|
 | `driver` | Tests reach PostgreSQL through `database/sql` (`lib/pq`, `pgx/stdlib`, and sqlx, gorm, bun, ent, goose or golang-migrate over a `*sql.DB`). | Available, with dual diagnostics ([stuntgres/dual](../dual/README.md)). |
 | `embedded` | Native `pgx`, `pgxpool` or `pgconn`, or a mix with `database/sql`, sharing one Go process. | Available ([pgserver](../pgserver/README.md)). |
-| `server` | Non-Go clients, `LISTEN`/`NOTIFY` listeners, or state shared across test processes through one server. | Available with userfile limitations (see below); cluster semantics after `GRIND-INFRA-SERVER-CLUSTER`. |
+| `server` | Non-Go clients, `LISTEN`/`NOTIFY` listeners, or state shared across test processes through one server. | Available (cluster or userfile mode). |
 | `container` | Tests that need a real container: `docker exec`, compose files, image-level setup. | Unavailable until `GRIND-INFRA-DOCKER-IMAGE`; needs a user decision on Docker access. |
 
 ### Driver mode
@@ -216,8 +216,8 @@ oracle (`sandbox.sh pg up`).
 ### Embedded mode
 
 Use [`stuntgres/pgserver`](../pgserver/README.md) in the project's connection
-helper. Each Server owns independent databases and accounts; there is no existing
-Driver/cluster injection. Sharing across test processes still requires server mode.
+helper. Each Server owns its cluster or userfile databases; it does not share
+state with an existing Driver. Sharing across test processes requires server mode.
 The default has no TCP listener, files or stdout logs:
 
 ```go
@@ -268,31 +268,45 @@ and the package contract for ownership and failures.
 
 ### Server mode
 
-Everything the sandboxed run needs from the host lives under
-`SBTMP=.cswd/tmp/GRIND-SLUG/sandbox/`, the only part of `.cswd` the sandbox mounts.
+For application tests that create databases or log in as SQL roles, run a fresh
+cluster. TCP is reachable only inside the sandbox. Place the trusted binary,
+run config, PID file, and logs in `SBTMP`, the run directory mounted into the
+sandbox:
 
-1. **Build on the host** (trusted code, from the main checkout so merged fixes reach
-   every round): `go build -o SBTMP/bin/stuntgres ./cmd/stuntgres`.
-2. **Accounts.** `stuntgres passwd -u SBTMP/run/users --databases DB1,DB2 USER`,
-   with the password piped twice on stdin. The userfile must be mode 0600.
-3. **Start it inside the run's `sandbox.sh exec` command**, with the PID file and
-   logs in the run directory so the clone stays clean, then run the tests against
-   `127.0.0.1:PORT`:
+1. **Build on the host** from the main checkout:
+   `SBTMP="$PWD/.cswd/tmp/GRIND-SLUG/sandbox"`, then `mkdir -p "$SBTMP/bin"` and
+   `go build -o "$SBTMP/bin/stuntgres" ./cmd/stuntgres`.
+2. **Prepare the run directory.** Create `"$SBTMP/run"` and a mode-0600
+   `server.yaml` there with `bootstrap-password` set to the disposable test
+   password. Set the same password in a mode-0600 `pgpass` file for the test
+   clients. Use a wildcard database entry if tests reconnect to new databases.
+3. **Start and stop the server inside the run's sandbox**, with the project's
+   connection setting pointed at the server. `start` waits for readiness
+   before setup or tests connect:
 
    ```sh
-   $SB exec SLUG CLONE -e DATABASE_URL=postgres://USER:PASS@127.0.0.1:5434/DB1?sslmode=disable -- sh -c '
-     SBTMP/bin/stuntgres serve -l 127.0.0.1:5434 -u SBTMP/run/users -p SBTMP/run/stuntgres.pid -L SBTMP/run/logs &
+   $SB exec SLUG CLONE -e SBTMP="$SBTMP" \
+     -e PGPASSFILE="$SBTMP/run/pgpass" \
+     -e DATABASE_URL='postgres://app@127.0.0.1:5434/appdb?sslmode=disable' -- sh -ec '
+     pid="$SBTMP/run/stuntgres.pid"
+     "$SBTMP/bin/stuntgres" start --cluster --config "$SBTMP/run/server.yaml" \
+       --bootstrap-user app --bootstrap-database appdb -l 127.0.0.1:5434 \
+       -p "$pid" -L "$SBTMP/run/logs" >"$SBTMP/run/process.log" 2>&1
+     cleanup() { "$SBTMP/bin/stuntgres" stop -p "$pid"; }
+     trap cleanup EXIT
      go test -json -count=1 ./...'
    ```
 
-   The server is reachable only inside that container. Smoke evidence comes from
-   its `server.log` (sessions on the expected database) and a host-side
-   `SELECT version()` against a second, host-started server.
+   Match the bootstrap role, database and startup settings to the reference
+   run instead of rewriting SQL. For Unix clients create a private existing
+   socket directory, pass `--socket-dir DIR` (and `--listen=` for Unix-only),
+   and give the client that directory and the effective port.
 
-Current limitations, until `GRIND-INFRA-SERVER-CLUSTER`:
-- every userfile database is a separate engine;
-- databases created with SQL `CREATE DATABASE` and SQL-created roles cannot log in;
-- authentication is cleartext only.
+Userfile mode is a separate choice for fixed databases/accounts or native
+dump/restore. Provision accounts via `stuntgres passwd -u USERFILE --databases
+DB1,DB2 USER` and launch with `-u USERFILE` instead of `--cluster` and its options.
+Each granted database is independent and SQL-created roles are not userfile
+accounts.
 
 [cmd/stuntgres/README.md](../cmd/stuntgres/README.md) documents every flag.
 
@@ -350,10 +364,13 @@ reference runs whenever the rules change, so both sides use the same rules.
 
 Root-causing means finding the first statement whose result differs.
 
-- **Server mode** has the dual backend. Add `-q --reference DB=postgres://USER:PASS@postgres:5432/DB?sslmode=disable`
+- **Server mode** has the dual backend. Use `-q -L LOGDIR` and, in cluster
+  mode, `--reference-cluster 'postgres://USER@postgres:5432?sslmode=disable'`.
+  This sends each connection to the same-named database on the reference.
+  Userfile mode instead uses `--reference 'DB=postgres://USER@postgres:5432/DB?sslmode=disable'`
+  for each served database to compare. Set the reference password in the passfile
   and run inside `-n internal` with the oracle up. Every command cycle lands in
-  `LOGDIR/query.log`, which records `response_diff` only where the two servers
-  disagree:
+  `LOGDIR/query.log`, which records `response_diff` only where the servers disagree:
 
   ```sh
   jq -c 'select(.response_diff) | {cycle, query, response_diff:

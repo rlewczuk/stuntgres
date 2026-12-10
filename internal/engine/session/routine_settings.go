@@ -40,7 +40,7 @@ func (s *SettingsStore) EndSettingsSaveLocked(level int, commit bool) {
 			case settingLocal:
 				if previous.kind == settingSession {
 					previous.kind, previous.candidate = settingSessionLocal, a.original
-					if !previous.candidate.Present {
+					if !previous.candidate.Present && !s.clientPlaceholders.contains(name) {
 						previous.candidate = settingOverride{Present: true, Text: s.Defaults[name], Typed: s.DefaultTyped[name]}
 						if name == "isn.weak" && s.IsnLoaded() {
 							previous.candidate.Text = "off"

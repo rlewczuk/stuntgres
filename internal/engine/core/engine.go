@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strconv"
 	"stuntgres/internal/engine/tsdict"
 	"sync"
@@ -109,6 +110,7 @@ type Engine struct {
 	CatalogIndexes                *catalogrt.Frontier // Engine.Mu; latest published catalog frontier.
 	Statements                    Statements          // Family dispatch; set by the composition, shared by every target.
 	Factory                       EngineFactory       // Composed constructor; set by the composition, shared by every target.
+	hiddenClusterSeed             bool                // Immutable; private cluster factory output only.
 	// Committed logical stream records of this database, guarded by Engine.Mu.
 	logicalHistory logical.History
 }
@@ -132,13 +134,83 @@ type Result struct {
 // first), the bundled extension registry and the builtin catalog seed. It
 // registers no statement dispatch or factory; the composition does.
 func NewEngine(providers []catalog.Provider, definitions []settings.Definition, database string, startup Startup) (*Engine, error) {
-	trackCommitTimestamp := startup.TrackCommitTimestamp
+	registry := settings.NewStartupRegistry(definitions, settings.Startup{
+		TrackCommitTimestamps: startup.TrackCommitTimestamp,
+		LogicalWAL:            startup.LogicalWAL,
+	})
+	return newEngine(providers, database, registry, authorization.BootstrapRole{}, startup.TrackCommitTimestamp, startup.LogicalWAL, startup.OutputPlugins)
+}
+
+// ConfiguredStartup owns startup inputs after validation, without raw options
+// or plaintext credentials. Its registry is shared by the root and seeds.
+type ConfiguredStartup struct {
+	registry  settings.Registry
+	bootstrap authorization.BootstrapRole
+	plugins   map[string]logical.Factory
+	seed      bool
+}
+
+func (startup Startup) ConfigureCluster(ctx context.Context) (ConfiguredStartup, error) {
+	registry := settings.NewStartupRegistry(nil, settings.Startup{
+		TrackCommitTimestamps: startup.TrackCommitTimestamp,
+		LogicalWAL:            startup.LogicalWAL,
+	})
+	registry, err := registry.WithStartupOptions(startup.Settings)
+	if err != nil {
+		return ConfiguredStartup{}, err
+	}
+	maxConnections, _ := registry.Lookup("max_connections")
+	superuserReserve, _ := registry.Lookup("superuser_reserved_connections")
+	roleReserve, _ := registry.Lookup("reserved_connections")
+	limit := int(maxConnections.DefaultValue().Number)
+	superuser := int(superuserReserve.DefaultValue().Number)
+	reserved := int(roleReserve.DefaultValue().Number)
+	if superuser+reserved >= limit {
+		return ConfiguredStartup{}, fmt.Errorf(
+			`"superuser_reserved_connections" (%d) plus "reserved_connections" (%d) must be less than "max_connections" (%d)`,
+			superuser, reserved, limit,
+		)
+	}
+	bootstrap, err := authorization.PrepareBootstrapRole(ctx, startup.BootstrapUser, startup.BootstrapPassword)
+	if err != nil {
+		return ConfiguredStartup{}, err
+	}
+	return ConfiguredStartup{registry: registry, bootstrap: bootstrap, plugins: maps.Clone(startup.OutputPlugins)}, nil
+}
+
+// ForStage retains immutable startup state needed for private seeding but
+// does not carry the cluster's authentication credential into a stage.
+func (s ConfiguredStartup) ForStage() ConfiguredStartup {
+	s.bootstrap = s.bootstrap.WithoutPassword()
+	s.seed = true
+	return s
+}
+
+func (s ConfiguredStartup) NewEngine(database string) (*Engine, error) {
+	track, _ := s.registry.Lookup("track_commit_timestamp")
+	wal, _ := s.registry.Lookup("wal_level")
+	e, err := newEngine(nil, database, s.registry, s.bootstrap, track.DefaultValue().Boolean, wal.DefaultValue().Text == "logical", s.plugins)
+	if err == nil {
+		e.hiddenClusterSeed = s.seed
+	}
+	return e, err
+}
+
+func newEngine(
+	providers []catalog.Provider,
+	database string,
+	registry settings.Registry,
+	bootstrapRole authorization.BootstrapRole,
+	trackCommitTimestamp, logicalWAL bool,
+	plugins map[string]logical.Factory,
+) (*Engine, error) {
 	// Builtin descriptors use revision 1; allocations start beyond that frontier.
+	statementCapacity, _ := registry.Lookup("pg_stat_statements.max")
 	cluster := &DatabaseCluster{
 		Resets:              statsResetTimes{StartedAt: time.Now().UnixMicro() - activityEpochUnixMicros},
-		StatementStatistics: statistics.NewStatements(5000, time.Now()),
+		StatementStatistics: statistics.NewStatements(int(statementCapacity.DefaultValue().Number), time.Now()),
 	}
-	if err := cluster.logical.configure(startup); err != nil {
+	if err := cluster.logical.configure(logicalWAL, plugins); err != nil {
 		return nil, err
 	}
 	cluster.Resets.ArchiverResetAt = time.UnixMicro(cluster.Resets.StartedAt + activityEpochUnixMicros).UTC()
@@ -167,11 +239,8 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	e.Mu.Lock()
 	e.Storage.ReplaceSequencesLocked(make(map[ids.ObjectAddress]*storage.SequenceGenerator))
 	e.Mu.Unlock()
-	e.RoleStore.Initialize()
-	e.Settings = settings.NewStartupRegistry(
-		definitions,
-		settings.Startup{TrackCommitTimestamps: e.Visibility.TracksCommitTimestamps(), LogicalWAL: startup.LogicalWAL},
-	)
+	e.RoleStore.InitializeWithBootstrap(bootstrapRole)
+	e.Settings = registry
 	walSize, err := e.Settings.Lookup("wal_segment_size")
 	if err != nil {
 		return nil, err
@@ -193,9 +262,9 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	// The seed sets thousands of entries, so it is one bulk load.
 	e.Catalog.PublishLocked(catalog.NewState(1))
 	e.Catalog.BeginSeedLocked(builtinSeed, builtinCatalogCapacity(len(types)))
-	bootstrap := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
 	principals := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
-	catalog.InstallBuiltinNamespaces(e.Catalog.State, principals.LookupRef("postgres"), principals.LookupRef("pg_database_owner"))
+	bootstrap := principals.BootstrapRef()
+	catalog.InstallBuiltinNamespaces(e.Catalog.State, bootstrap, principals.LookupRef("pg_database_owner"))
 	catalog.InstallBuiltinTypes(e.Catalog.State, types, bootstrap)
 	catalog.InstallBuiltinCollations(e.Catalog.State, bootstrap)
 	procedures := routine.BuiltinProcedures(bootstrap)
@@ -229,15 +298,11 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	catalog.InstallBuiltinFamilies(e.Catalog.State, bootstrap)
 	catalog.InstallBuiltinClasses(e.Catalog.State, bootstrap)
 	e.Catalog.ShareProcedureNamesLocked(builtinSeed)
-	e.initializeDatabase(database)
+	e.initializeDatabase(database, bootstrap)
 	if err := e.installBuiltinDomainChecks(); err != nil {
 		return nil, err
 	}
-	if err := catalogrt.InitializeSources(
-		&e.Catalog,
-		e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}),
-		e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID),
-	); err != nil {
+	if err := catalogrt.InitializeSources(&e.Catalog, principals, bootstrap); err != nil {
 		return nil, err
 	}
 	if err := e.initializeBackendMemoryRowType(); err != nil {

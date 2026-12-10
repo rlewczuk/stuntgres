@@ -5,9 +5,10 @@ import (
 	"net"
 )
 
-// This observer reads only backend frame headers and Authentication codes. It
-// forwards every byte untouched and never copies a password, salt, challenge,
-// SASL payload or protocol trace. pgconn still owns the complete handshake.
+// This observer reads backend frame headers, Authentication codes and, when
+// requested, the SCRAM iteration count. It forwards every byte untouched and
+// never copies a password, salt, nonce, SASL payload or trace. pgconn still
+// owns the complete handshake.
 type externalSQLAuthConn struct {
 	net.Conn
 	observation *externalSQLAuthObservation
@@ -20,15 +21,16 @@ func (c *externalSQLAuthConn) Read(p []byte) (int, error) {
 }
 
 type externalSQLAuthObservation struct {
-	header    [5]byte
-	headerN   int
-	code      [4]byte
-	codeN     int
-	remaining uint32
-	candidate string
-	saslFinal bool
-	done      bool
-	result    string
+	header          [5]byte
+	headerN         int
+	code            [4]byte
+	codeN           int
+	remaining       uint32
+	candidate       string
+	saslFinal       bool
+	done            bool
+	result          string
+	scramIterations *scramIterationObservation
 }
 
 func (o *externalSQLAuthObservation) mechanism() string {
@@ -63,8 +65,17 @@ func (o *externalSQLAuthObservation) consume(p []byte) {
 		if uint32(n) > o.remaining {
 			n = int(o.remaining)
 		}
-		if o.header[0] == 'R' && o.codeN < len(o.code) {
-			o.codeN += copy(o.code[o.codeN:], p[:n])
+		if o.header[0] == 'R' {
+			payload := p[:n]
+			if o.codeN < len(o.code) {
+				copied := copy(o.code[o.codeN:], payload)
+				o.codeN += copied
+				payload = payload[copied:]
+			}
+			if o.scramIterations != nil && len(payload) != 0 && o.candidate == "scram-sha-256" &&
+				binary.BigEndian.Uint32(o.code[:]) == 11 {
+				o.scramIterations.consume(payload)
+			}
 		}
 		p = p[n:]
 		o.remaining -= uint32(n)
@@ -106,5 +117,54 @@ func (o *externalSQLAuthObservation) consume(p []byte) {
 			}
 		}
 		o.headerN = 0
+	}
+}
+
+type scramIterationObservation struct {
+	state uint8
+	count int
+}
+
+const (
+	scramFieldStart uint8 = iota
+	scramSkipField
+	scramIterationEquals
+	scramIterationDigits
+	scramIterationDone
+)
+
+func (o *scramIterationObservation) consume(p []byte) {
+	for _, b := range p {
+		if o.state == scramIterationDone {
+			return
+		}
+		if b == ',' {
+			if o.state == scramIterationDigits {
+				o.state = scramIterationDone
+				return
+			}
+			o.state = scramFieldStart
+			continue
+		}
+		switch o.state {
+		case scramFieldStart:
+			o.state = scramSkipField
+			if b == 'i' {
+				o.state = scramIterationEquals
+			}
+		case scramIterationEquals:
+			o.state = scramSkipField
+			if b == '=' {
+				o.state = scramIterationDigits
+			}
+		case scramIterationDigits:
+			digit := int(b) - '0'
+			if digit < 0 || digit > 9 || o.count > (1<<31-1-digit)/10 {
+				o.count = 0
+				o.state = scramIterationDone
+				return
+			}
+			o.count = 10*o.count + digit
+		}
 	}
 }

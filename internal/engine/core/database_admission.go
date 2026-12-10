@@ -84,7 +84,7 @@ func (e *Engine) AdmitDatabase(
 		e.Mu.Unlock()
 		return nil, errors.New("stuntgres: unregistered database admission")
 	}
-	descriptor, err := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).Descriptor(principal)
+	descriptor, err := startupLoginDescriptor(e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), principal)
 	if err != nil {
 		e.Mu.Unlock()
 		return nil, err
@@ -192,7 +192,7 @@ func (e *Engine) admitDatabase(
 	if cluster == nil || e.Mu != &cluster.Mu || e.RoleStore != &cluster.Roles {
 		return nil, nil, errors.New("stuntgres: unregistered database admission")
 	}
-	descriptor, err := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).Descriptor(principal)
+	descriptor, err := startupLoginDescriptor(e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), principal)
 	if err != nil {
 		return nil, nil, err
 	}

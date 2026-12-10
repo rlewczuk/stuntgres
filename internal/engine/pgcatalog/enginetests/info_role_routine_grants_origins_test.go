@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/stored"
@@ -86,12 +87,12 @@ func testRoutinePrivilegesOrigins(t *testing.T, newFixture func(*testing.T) role
 		f.check(t, f.state, f.f.owner, a)
 		f.check(t, f.state, f.f.member, a, b)
 		roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		a[9], b[9] = "YES", "YES"
 		f.check(t, f.state, f.f.reader, a, b)
 		setOnly := cloneRoleFixture(roles)
-		setFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
+		enginetest.SetFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
 		f.f.e.RoleStore.PublishLocked(setOnly)
 		a[9], b[9] = "NO", "NO"
 		f.check(t, f.state, f.f.reader, a, b)
@@ -120,7 +121,7 @@ func testRoutinePrivilegesOrigins(t *testing.T, newFixture func(*testing.T) role
 		power := fixtureRole(roles, f.f.reader)
 		power.Superuser = true
 		putFixtureRole(roles, power)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		if includePublic {
 			f.check(t, f.state, f.f.member, public)
@@ -144,7 +145,7 @@ func testRoutinePrivilegesOrigins(t *testing.T, newFixture func(*testing.T) role
 		want := roleRoutineGrantsWant("default_owner", "default_reader", "EXECUTE", "NO")
 		for _, n := range []int{4, 3, 2} {
 			next := cloneRoleFixture(roles)
-			setFixtureEdges(next, edges[:n])
+			enginetest.SetFixtureEdges(next, edges[:n])
 			f.f.e.RoleStore.PublishLocked(next)
 			if n > 2 {
 				f.check(t, f.state, f.f.member, want)

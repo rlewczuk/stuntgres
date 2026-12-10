@@ -38,7 +38,7 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 		var name, source string
 		name, err = input.String()
 		if err == nil {
-			source, err = input.String()
+			source, err = input.sqlString(s.observer)
 		}
 		provenance.Source, stepName = source, name
 		var count uint16

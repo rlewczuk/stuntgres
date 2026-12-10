@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
 )
@@ -152,7 +153,7 @@ func TestInfoColumnPrivilegesFrontier(t *testing.T) {
 	owner.Name = "renamed_owner"
 	putFixtureRole(roles, owner)
 	// Remove the fixture's automatic owner membership before capturing denial.
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Catalog.PublishLocked(next)
 	fresh := f.columnInput(t, next, f.f.reader)
@@ -178,7 +179,7 @@ func TestInfoColumnPrivilegesFrontier(t *testing.T) {
 		t.Fatal("unrelated member visible before publication", got)
 	}
 	membership := cloneRoleFixture(roles)
-	setFixtureEdges(membership, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+	enginetest.SetFixtureEdges(membership, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 	f.f.e.RoleStore.PublishLocked(membership)
 	f.columnCheck(t, next, f.f.member, roleColumnGrantsWant("renamed_owner", "renamed_reader", "renamed_attribute", "SELECT", "YES"))
 	if got := roleColumnGrantsBag(t, columnPrivilegesRows(t, denied)); len(got) != 0 {

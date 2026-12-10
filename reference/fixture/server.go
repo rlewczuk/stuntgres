@@ -110,6 +110,52 @@ func ServerDualReference() ServerOption {
 	return func(f *ServerFixture) { f.queryLog, f.dual = true, true }
 }
 
+func builtServerCLI(t *testing.T, ctx context.Context) string {
+	t.Helper()
+	serverBuild.Do(func() {
+		root, err := os.Getwd()
+		if err != nil {
+			serverBuild.err = err
+			return
+		}
+		for {
+			if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+				break
+			}
+			next := filepath.Dir(root)
+			if next == root {
+				serverBuild.err = errors.New("repository go.mod not found")
+				return
+			}
+			root = next
+		}
+		builddir, err := os.MkdirTemp("", "stuntgres-server-contract-")
+		if err != nil {
+			serverBuild.err = err
+			return
+		}
+		serverBuild.binary = filepath.Join(builddir, "stuntgres")
+		buildArgs := []string{"build"}
+		if serverRaceBuild {
+			buildArgs = append(buildArgs, "-race")
+		}
+		if serverKDFTag != "" {
+			buildArgs = append(buildArgs, "-tags", serverKDFTag)
+		}
+		buildArgs = append(buildArgs, "-o", serverBuild.binary, "./cmd/stuntgres")
+		c := exec.CommandContext(ctx, "go", buildArgs...)
+		c.Dir = root
+		out, err := c.CombinedOutput()
+		if err != nil {
+			serverBuild.err = fmt.Errorf("build real server command: %w\n%s", err, out)
+		}
+	})
+	if serverBuild.err != nil {
+		t.Fatal(serverBuild.err)
+	}
+	return serverBuild.binary
+}
+
 func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
@@ -155,48 +201,7 @@ func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 		rec := &Recorder{RawBackend: RawPostgres}
 		f.backends = append(f.backends, Backend{Name: "postgres", DB: f.openPool(t, DSN, rec), Recorder: rec, PG: true})
 	}
-	serverBuild.Do(func() {
-		root, err := os.Getwd()
-		if err != nil {
-			serverBuild.err = err
-			return
-		}
-		for {
-			if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
-				break
-			}
-			next := filepath.Dir(root)
-			if next == root {
-				serverBuild.err = errors.New("repository go.mod not found")
-				return
-			}
-			root = next
-		}
-		builddir, err := os.MkdirTemp("", "stuntgres-server-contract-")
-		if err != nil {
-			serverBuild.err = err
-			return
-		}
-		serverBuild.binary = filepath.Join(builddir, "stuntgres")
-		buildArgs := []string{"build"}
-		if serverRaceBuild {
-			buildArgs = append(buildArgs, "-race")
-		}
-		if serverKDFTag != "" {
-			buildArgs = append(buildArgs, "-tags", serverKDFTag)
-		}
-		buildArgs = append(buildArgs, "-o", serverBuild.binary, "./cmd/stuntgres")
-		c := exec.CommandContext(ctx, "go", buildArgs...)
-		c.Dir = root
-		out, err := c.CombinedOutput()
-		if err != nil {
-			serverBuild.err = fmt.Errorf("build real server command: %w\n%s", err, out)
-		}
-	})
-	if serverBuild.err != nil {
-		t.Fatal(serverBuild.err)
-	}
-	f.Binary = serverBuild.binary
+	f.Binary = builtServerCLI(t, ctx)
 	if f.dual {
 		f.startReference(t)
 	}
@@ -344,21 +349,33 @@ func (f *ServerFixture) start(t *testing.T, restore bool) {
 		args = append(args, "-q")
 	}
 	args = append(args, f.args...)
-	f.cmd = exec.Command(f.Binary, args...)
-	stdout, err := f.cmd.StdoutPipe()
+	f.startProcess(t, args)
+	f.Address = f.tcpReady(t)
+	u := url.URL{Scheme: "postgres", Host: f.Address, Path: "/" + ServerDatabase, User: url.UserPassword(ServerUser, ServerPassword)}
+	q := u.Query()
+	q.Set("sslmode", "disable")
+	u.RawQuery = q.Encode()
+	f.DSN = u.String()
+}
+
+func (f *ServerFixture) startProcess(t *testing.T, args []string) {
+	t.Helper()
+	cmd := exec.Command(f.Binary, args...)
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	stderr, err := f.cmd.StderrPipe()
+	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()
 	f.events = nil
 	f.mu.Unlock()
-	if err := f.cmd.Start(); err != nil {
+	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	f.cmd = cmd
 	for _, r := range []interface{ Read([]byte) (int, error) }{stdout, stderr} {
 		f.readers.Add(1)
 		go func(r interface{ Read([]byte) (int, error) }) {
@@ -381,29 +398,24 @@ func (f *ServerFixture) start(t *testing.T, restore bool) {
 		}(r)
 	}
 	f.done = make(chan error, 1)
-	go func() { err := f.cmd.Wait(); f.readers.Wait(); f.done <- err }()
-	e := f.WaitEvent(t, func(e map[string]any) bool {
+	go func() { err := cmd.Wait(); f.readers.Wait(); f.done <- err }()
+}
+
+func (f *ServerFixture) tcpReady(t *testing.T) string {
+	t.Helper()
+	var address string
+	f.WaitEvent(t, func(e map[string]any) bool {
 		for _, key := range []string{"address", "listen"} {
 			if s, ok := e[key].(string); ok {
-				_, _, err := net.SplitHostPort(s)
-				if err == nil {
+				if _, _, err := net.SplitHostPort(s); err == nil {
+					address = s
 					return true
 				}
 			}
 		}
 		return false
 	})
-	for _, key := range []string{"address", "listen"} {
-		if s, ok := e[key].(string); ok {
-			f.Address = s
-			break
-		}
-	}
-	u := url.URL{Scheme: "postgres", Host: f.Address, Path: "/" + ServerDatabase, User: url.UserPassword(ServerUser, ServerPassword)}
-	q := u.Query()
-	q.Set("sslmode", "disable")
-	u.RawQuery = q.Encode()
-	f.DSN = u.String()
+	return address
 }
 func (f *ServerFixture) Output() string { f.mu.Lock(); defer f.mu.Unlock(); return f.output.String() }
 func (f *ServerFixture) WaitEvent(t *testing.T, predicate func(map[string]any) bool) map[string]any {
@@ -469,6 +481,20 @@ func (f *ServerFixture) Restart(t *testing.T, restore bool) {
 }
 func (f *ServerFixture) RunCLI(t *testing.T, args ...string) (string, error) {
 	t.Helper()
+	return runServerCLI(t, f.Binary, args...)
+}
+
+// RunServerCLI runs the same built command as the server fixtures without
+// requiring a successful server startup first.
+func RunServerCLI(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	defer cancel()
+	return runServerCLI(t, builtServerCLI(t, ctx), args...)
+}
+
+func runServerCLI(t *testing.T, binary string, args ...string) (string, error) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 	// A daemon inherits stdout: a pipe would keep CombinedOutput waiting after its parent exits.
@@ -477,7 +503,7 @@ func (f *ServerFixture) RunCLI(t *testing.T, args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	c := exec.CommandContext(ctx, f.Binary, args...)
+	c := exec.CommandContext(ctx, binary, args...)
 	c.Stdout = log
 	c.Stderr = log
 	err = c.Run()

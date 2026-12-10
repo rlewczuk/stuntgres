@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/settings"
 )
 
@@ -155,3 +156,80 @@ func TestSharedSessionDefaultsLazyOwnership(t *testing.T) {
 		t.Fatal("provider precedence or persisted reset image lost")
 	}
 }
+
+func TestClientPlaceholderDefaultsOwnership(t *testing.T) {
+	registry, err := settings.NewRegistry(nil, false).WithStartupOptions([]string{"custom.tag=server"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := map[string]CapturedDefault{"custom.tag": {Input: "persisted", Source: DefaultSourceDatabaseUser}}
+	provider := clientPlaceholderProvider{"custom.tag": "client=option", "custom.client_only": "visible"}
+	client := SettingsStore{Values: make(map[string]string)}
+	if err := client.Initialize(t.Context(), registry.Definitions(), registry.Order(), provider); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.CapturePersistedDefaults(t.Context(), registry, captured); err != nil {
+		t.Fatal(err)
+	}
+	var domain authorization.Domain
+	if err := client.CaptureClientPlaceholders(t.Context(), registry, provider, domain.Principal(10)); err != nil {
+		t.Fatal(err)
+	}
+	provider["custom.tag"] = "changed"
+	client.Values["custom.tag"] = "session"
+	client.Typed["custom.tag"] = settings.Value{Text: "session"}
+	client.Restore("custom.tag", settingOverride{})
+	if v := client.TypedValue("custom.tag"); v.Text != "client=option" || client.DefaultSources["custom.tag"] != DefaultSourceClient {
+		t.Fatalf("reset did not recover the captured client value: %q, %v", v.Text, client.DefaultSources["custom.tag"])
+	}
+	if client.Value("custom.client_only") != "visible" || !client.Placeholders["custom.client_only"] {
+		t.Fatal("client-only option was not recognized as a placeholder")
+	}
+	var persisted, peer SettingsStore
+	persisted.InitializeShared(registry.SessionDefaults())
+	peer.InitializeShared(registry.SessionDefaults())
+	if err := persisted.CapturePersistedDefaults(t.Context(), registry, captured); err != nil {
+		t.Fatal(err)
+	}
+	if err := peer.CapturePersistedDefaults(t.Context(), registry, nil); err != nil {
+		t.Fatal(err)
+	}
+	if persisted.Value("custom.tag") != "persisted" || peer.Value("custom.tag") != "server" || peer.Placeholders["custom.client_only"] {
+		t.Fatal("client precedence changed persisted or server-only reset images")
+	}
+}
+
+func TestInvalidClientTrigramDefaultPreservesServerBaseline(t *testing.T) {
+	const name = "pg_trgm.similarity_threshold"
+	registry, err := settings.NewRegistry(nil, false).WithStartupOptions([]string{name + "=0.9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := clientPlaceholderProvider{name: "invalid-client-value"}
+	var store SettingsStore
+	if err := store.Initialize(t.Context(), registry.Definitions(), registry.Order(), provider); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CapturePersistedDefaults(t.Context(), registry, nil); err != nil {
+		t.Fatal(err)
+	}
+	var domain authorization.Domain
+	if err := store.CaptureClientPlaceholders(t.Context(), registry, provider, domain.Principal(10)); err != nil {
+		t.Fatal(err)
+	}
+	store.Mu.Lock()
+	warnings, err := store.ActivatePgTrgmLocked(registry)
+	value, source := store.TypedValue(name), store.DefaultSources[name]
+	store.Mu.Unlock()
+	if err != nil || len(warnings) != 1 || warnings[0].Code != "22023" || value.Number != 0.9 || source != DefaultSourceCommandLine {
+		t.Fatalf("invalid client value lost server threshold: value=%v, source=%v, warnings=%v, error=%v", value.Number, source, warnings, err)
+	}
+}
+
+type clientPlaceholderProvider map[string]string
+
+func (p clientPlaceholderProvider) SessionDefault(context.Context, settings.Definition) (string, bool, error) {
+	return "", false, nil
+}
+
+func (p clientPlaceholderProvider) SessionDefaultPlaceholders() map[string]string { return p }

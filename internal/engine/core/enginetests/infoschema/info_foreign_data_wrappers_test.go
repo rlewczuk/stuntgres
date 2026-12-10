@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -221,7 +222,7 @@ func TestInfoForeignDataWrappersProducer(t *testing.T) {
 		edges[i].Inherit = false
 		edges[i].Set = true
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	auth.RoleRecord = roles
 	auth.Recapture(setOnly.Catalog)
 	setOnly.Roles = auth.Roles

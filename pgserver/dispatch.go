@@ -3,29 +3,29 @@ package pgserver
 import (
 	"errors"
 	"log/slog"
+	"net"
 
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
+	"stuntgres/internal/sqlstate"
 )
 
-func (s *server) serve() error {
+func (s *server) serve(listener net.Listener) {
 	for {
-		socket, err := s.listener.Accept()
+		socket, err := listener.Accept()
 		if err != nil {
-			if s.admissionIsClosed() {
-				return s.runtimeError()
+			if !s.admissionIsClosed() {
+				s.fail(err)
 			}
-			s.fail(err)
-			return err
+			return
 		}
 		c, err := s.newClient(socket)
 		if err != nil {
 			_ = socket.Close()
-			if s.admissionIsClosed() {
-				return s.runtimeError()
+			if !s.admissionIsClosed() {
+				s.fail(err)
 			}
-			s.fail(err)
-			return err
+			return
 		}
 		go c.run()
 	}
@@ -36,8 +36,13 @@ func (c *client) run() {
 	c.server.log(slog.LevelInfo, "connection opened", "connection_id", c.id)
 	admitted, err := c.startup()
 	if err != nil {
-		_ = c.wire.errorResponse(err, true)
-		_ = c.wire.flush()
+		var diagnostic *sqlstate.Error
+		// In cluster mode only startup diagnostics have a protocol response.
+		// A failed auth read/write must not trigger more output (notably EOF).
+		if c.server.cluster == nil || errors.As(err, &diagnostic) {
+			_ = c.wire.errorResponse(err, true)
+			_ = c.wire.flush()
+		}
 		reason = session.InitFailure
 		return
 	}
@@ -47,6 +52,9 @@ func (c *client) run() {
 	}
 	if c.server.logs.queries != nil {
 		c.capture = &queryCapture{}
+		if c.server.cluster != nil && c.reference != nil && c.reference.session != nil {
+			c.capture.reference = &referenceCredentials{settings: c.reference.session.lexSettings}
+		}
 		c.wire.capture = c.capture
 	}
 	c.stopPeerWatch, err = watchPeerShutdown(c.socket, func() { c.cancel(); _ = c.socket.Close() }, func(e error) {
@@ -127,6 +135,9 @@ func (c *client) dispatch() (reason session.EndReason) {
 				if c.capture != nil && !c.capture.open {
 					c.emitQuery() // reference output received while idle
 				}
+				if c.capture != nil {
+					c.capture.reference.observe(m, !c.capture.open)
+				}
 				c.reference.forward(m)
 			}
 			c.capture.begin(m.Tag)
@@ -137,6 +148,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 		}
 		ctx, done := c.beginCommand()
 		err = c.ps.Dispatch(ctx, m)
+		c.clearCredentialLog()
 		if errors.Is(err, pgsession.ErrUnknownMessage) {
 			c.ps.Fatal(framingError("08P01", "invalid frontend message type"))
 			done()

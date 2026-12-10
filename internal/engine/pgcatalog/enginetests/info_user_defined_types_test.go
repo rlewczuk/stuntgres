@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -165,7 +166,7 @@ func TestInfoUserDefinedTypesCapture(t *testing.T) {
 	changed.SetDescriptor(relation.Address(), &relation)
 	udtUnitRows(t, udtUnitInput(t, f, f.e.Catalog.Read(changed), f.owner), "empty")
 	roles := cloneRoleFixture(f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.e.RoleStore.PublishLocked(roles)
 	udtUnitRows(t, udtUnitInput(t, f, view, f.member))
 	udtUnitRows(t, in, "alpha", "empty")

@@ -38,6 +38,7 @@ type SettingsStore struct {
 	Ended               bool
 	ProviderDefaults    map[string]bool          // Captured present responses, even when equal to boot.
 	DefaultSources      map[string]DefaultSource // Captured non-registry reset provenance.
+	clientPlaceholders  *clientPlaceholderDefaults
 	Actions             map[string]settingAction
 	RoleAction          roleSettingAction
 	NestLevel           int           // Zero outside explicit SAVE frames; transaction base is level one.
@@ -281,7 +282,10 @@ func (s *SettingsStore) Touch(name string, action SettingAction) {
 	} else if action == SettingLocal && a.kind == settingSession {
 		a.kind = settingSessionLocal
 		a.candidate = s.override(name)
-		if !a.candidate.Present {
+		// An absent client-placeholder override denotes RESET to its baseline,
+		// which registration may reject and replace. Don't promote a raw copy
+		// of the untrusted reset value as if it were a trusted assignment.
+		if !a.candidate.Present && !s.clientPlaceholders.contains(name) {
 			a.candidate.Present, a.candidate.Text, a.candidate.Typed = true, s.Value(name), s.TypedValue(name)
 		}
 	}
@@ -382,14 +386,7 @@ func (s *SettingsStore) Initialize(
 				return err
 			}
 			if present {
-				if s.ProviderDefaults == nil {
-					s.ProviderDefaults = make(map[string]bool)
-				}
-				s.ProviderDefaults[name] = true
-				if s.DefaultSources == nil {
-					s.DefaultSources = make(map[string]DefaultSource)
-				}
-				s.DefaultSources[name] = DefaultSourceClient
+				s.markProviderDefault(name)
 				if !typed {
 					v, err = d.Parse(input)
 					if err != nil {
@@ -436,6 +433,7 @@ func (s *SettingsStore) EndSession(_ ids.SessionToken, _ EndReason) error {
 	s.Placeholders = nil
 	s.ProviderDefaults = nil
 	s.DefaultSources = nil
+	s.clientPlaceholders = nil
 	s.Actions = nil
 	s.pgcryptoSetter = authorization.PrincipalRef{}
 	s.pgcryptoAssignment = 0

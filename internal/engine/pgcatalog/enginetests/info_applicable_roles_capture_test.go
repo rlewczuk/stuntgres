@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -135,7 +136,7 @@ func TestInfoApplicableRolesCaptureOwnership(t *testing.T) {
 	ownerRole, _ := seed.Read(authorization.PrincipalRef{}).Lookup("pg_database_owner")
 	putFixtureRole(live, ownerRole)
 	bootstrap := f.e.Roles().LookupRef("postgres")
-	setFixtureEdges(live, []authorization.Membership{
+	enginetest.SetFixtureEdges(live, []authorization.Membership{
 		{Role: f.owner, Member: f.reader, Grantor: bootstrap, Inherit: true},
 		{Role: f.owner, Member: f.reader, Grantor: f.member, Inherit: true},
 		{Role: f.member, Member: f.owner, Grantor: bootstrap},

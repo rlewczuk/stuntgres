@@ -22,17 +22,39 @@ func SettingAccess(d settings.Definition, allowed func(name string) (bool, error
 		return sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed`, d.Name))
 	case settings.Privileged:
 		if parameterGrantSetting(d.Name) {
-			ok, err := allowed(d.Name)
-			if err != nil {
-				return err
-			}
-			if ok {
-				return nil
-			}
+			return requireParameterSet(d.Name, allowed)
 		}
-		return sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
+		return parameterSetDenied(d.Name)
 	}
 	return nil
+}
+
+// StartupSettingAccess applies parameter SET authority at physical startup.
+// Backend-only settings can be assigned at this point, not by later SQL SET.
+func StartupSettingAccess(d settings.Definition, allowed func(name string) (bool, error)) error {
+	switch d.Access {
+	case settings.Backend:
+		return nil
+	case settings.SuperuserBackend:
+		return requireParameterSet(d.Name, allowed)
+	default:
+		return SettingAccess(d, allowed)
+	}
+}
+
+func requireParameterSet(name string, allowed func(name string) (bool, error)) error {
+	ok, err := allowed(name)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return parameterSetDenied(name)
+	}
+	return nil
+}
+
+func parameterSetDenied(name string) error {
+	return sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, name))
 }
 
 // parameterGrantSetting is the single eligibility decision for privileged

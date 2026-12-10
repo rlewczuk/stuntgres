@@ -15,16 +15,19 @@ import (
 // Capture starts after admission: startup, authentication and the backend key
 // are never recorded.
 type queryCapture struct {
-	records  uint64 // emitted records on this connection
-	open     bool   // a frontend message started the current cycle
-	ready    bool   // ReadyForQuery ended the current cycle
-	started  time.Time
-	frontend []byte
-	steps    []queryStep
-	current  int // index of the dispatched step that detail fills
-	response []queryMessage
-	formats  []int16 // latest RowDescription formats, for readable DataRow values
-	errCode  string  // SQLSTATE of the cycle's first ErrorResponse
+	records     uint64 // emitted records on this connection
+	open        bool   // a frontend message started the current cycle
+	ready       bool   // ReadyForQuery ended the current cycle
+	started     time.Time
+	frontend    []byte
+	steps       []queryStep
+	current     int  // index of the dispatched step that detail fills
+	outputStart int  // response index at entry to the current dispatched step
+	sensitive   bool // the current step is a credential-setting command
+	response    []queryMessage
+	formats     []int16               // latest RowDescription formats, for readable DataRow values
+	errCode     string                // SQLSTATE of the cycle's first ErrorResponse
+	reference   *referenceCredentials // cluster reference disclosure metadata only
 }
 
 // queryStep is one frontend message of the cycle.
@@ -38,13 +41,14 @@ type queryStep struct {
 	Decoded any               `json:"decoded,omitempty"`
 }
 
-// queryMessage is one backend message: Data is its exact body (base64) and
-// Decoded a best-effort readable form of the same bytes.
+// queryMessage is one backend message: Data is its base64 body and Decoded the
+// best-effort readable form. Credential diagnostics are projected in both.
 type queryMessage struct {
-	Type    string `json:"type"`
-	Name    string `json:"name"`
-	Data    string `json:"data"`
-	Decoded any    `json:"decoded"`
+	Type      string `json:"type"`
+	Name      string `json:"name"`
+	Data      string `json:"data"`
+	Decoded   any    `json:"decoded"`
+	synthetic bool   // a reference transport/login failure, not a backend diagnostic
 }
 
 // begin records a dispatched frontend message, opening a cycle if needed.
@@ -54,6 +58,7 @@ func (q *queryCapture) begin(tag byte) {
 	}
 	q.add(tag)
 	q.current = len(q.steps) - 1
+	q.outputStart, q.sensitive = len(q.response), false
 }
 
 func (q *queryCapture) add(tag byte) {
@@ -66,19 +71,27 @@ func (q *queryCapture) add(tag byte) {
 
 // detail fills the dispatched step's statement or portal name, SQL and
 // params. COPY input recorded meanwhile does not move it.
-func (q *queryCapture) detail(tag, target byte, name string, context session.ProtocolContext) {
+func (q *queryCapture) detail(tag, target byte, name string, context session.ProtocolContext, redactedSQL string) {
 	if q == nil || q.current >= len(q.steps) {
 		return
 	}
 	step := &q.steps[q.current]
 	step.Name, step.Query = name, context.Source
+	if redactedSQL != "" {
+		step.Query = redactedSQL
+		q.sensitive = true
+		// Extended Execute can emit notices before it reports its context.
+		for i := q.outputStart; i < len(q.response); i++ {
+			redactCredentialDiagnostic(&q.response[i])
+		}
+	}
 	switch target {
 	case 'S':
 		step.Target = "statement"
 	case 'P':
 		step.Target = "portal"
 	}
-	if tag == 'B' || tag == 'E' {
+	if !q.sensitive && (tag == 'B' || tag == 'E') {
 		step.Params = logParameters(context.Parameters)
 	}
 }
@@ -108,7 +121,13 @@ func (q *queryCapture) backend(tag byte, body []byte) {
 		return
 	}
 	name, decoded := decodeBackend(tag, body, &q.formats)
-	q.response = append(q.response, queryMessage{Type: string(tag), Name: name, Data: base64.StdEncoding.EncodeToString(body), Decoded: decoded})
+	message := queryMessage{Type: string(tag), Name: name, Decoded: decoded}
+	if q.sensitive && (tag == 'E' || tag == 'N') {
+		redactCredentialDiagnostic(&message)
+	} else {
+		message.Data = base64.StdEncoding.EncodeToString(body)
+	}
+	q.response = append(q.response, message)
 	if tag == 'E' && q.errCode == "" {
 		q.errCode = errorFields(body)["code"]
 	}
@@ -119,6 +138,7 @@ func (q *queryCapture) backend(tag byte, body []byte) {
 
 func (q *queryCapture) reset() {
 	q.open, q.ready, q.errCode, q.current = false, false, "", 0
+	q.outputStart, q.sensitive = 0, false
 	q.frontend, q.steps, q.response, q.formats = q.frontend[:0], nil, nil, nil
 }
 
@@ -176,6 +196,7 @@ func (c *client) referenceFields(response []queryMessage, cycle bool) []any {
 	} else {
 		reference = c.reference.takeIdle()
 	}
+	c.capture.reference.finish(reference, cycle)
 	if reference == nil {
 		reference = []queryMessage{}
 	}

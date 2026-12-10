@@ -3,7 +3,6 @@ package schemacmds_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
@@ -197,7 +197,7 @@ func testUdtPrivilegesCaptureFrontier(t *testing.T, sourceOID ids.OID) {
 	owner := fixtureRole(roles, f.f.owner)
 	owner.Name = "renamed_owner"
 	putFixtureRole(roles, owner)
-	setFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
+	enginetest.SetFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Catalog.PublishLocked(next)
 	fresh := f.input(t, next, f.f.member)
@@ -267,54 +267,6 @@ func (c *dtpCancelContext) Err() error {
 func fixtureRole(r *access.RoleRecord, ref authorization.PrincipalRef) authorization.RoleDescriptor {
 	d, _ := r.Root.Read(authorization.PrincipalRef{}).Find(ref)
 	return d
-}
-
-// Build private graph fixtures through genuine storage and membership candidates.
-// Temporary descriptor names/flags exist only on unpublished roots and are restored.
-func setFixtureEdges(r *access.RoleRecord, edges []authorization.Membership) {
-	candidate := *r
-	destination := r
-	r = &candidate
-	read := r.Root.Read(authorization.PrincipalRef{})
-	origins := make(map[authorization.PrincipalRef]bool)
-	for edge := range read.Edges() {
-		origins[edge.Grantor] = true
-	}
-	if len(origins) != 0 {
-		root, err := authorization.OwnedMembershipCandidate(context.Background(), read, origins)
-		if err != nil {
-			panic(err)
-		}
-		r.Root = root
-	}
-	for _, edge := range edges {
-		original := fixtureRole(r, edge.Grantor)
-		oldBootstrap, hasBootstrap := r.Root.Read(authorization.PrincipalRef{}).Lookup("postgres")
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			temp := oldBootstrap
-			temp.Name = fmt.Sprintf("fixture_bootstrap_%d", temp.Ref.ID())
-			putFixtureRole(r, temp)
-		}
-		elevated := original
-		elevated.Name = "postgres"
-		elevated.Superuser = true
-		putFixtureRole(r, elevated)
-		target := fixtureRole(r, edge.Role)
-		member := fixtureRole(r, edge.Member)
-		request := &parser.RoleMembership{Targets: []parser.RoleSpec{{Name: target.Name}}, Members: []parser.RoleSpec{{Name: member.Name}}, Options: []parser.MembershipOption{{Name: "admin", Value: edge.Admin}, {Name: "inherit", Value: edge.Inherit}, {Name: "set", Value: edge.Set}}}
-		root, changed, _, err := authorization.MembershipCandidate(context.Background(), r.Root.Read(authorization.PrincipalRef{}), authorization.RoleState{CurrentUser: edge.Grantor, SessionUser: edge.Grantor}, request, nil, false, false)
-		if err != nil {
-			panic(err)
-		}
-		if changed {
-			r.Root = root
-		}
-		putFixtureRole(r, original)
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			putFixtureRole(r, oldBootstrap)
-		}
-	}
-	destination.Root = candidate.Root
 }
 
 func fixtureEdges(r *access.RoleRecord) []authorization.Membership {

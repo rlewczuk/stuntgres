@@ -21,10 +21,10 @@ import (
 func ownershipCleanupStage(t *testing.T) (*core.Engine, *core.CatalogStage, *catalog.Namespace) {
 	t.Helper()
 	e, owner, source, target, reader := ownershipUnitRoles()
-	setFixtureEdges(e.RoleStore.Published, append(fixtureEdges(e.RoleStore.Published), authorization.Membership{Role: target, Member: source, Grantor: owner, Admin: true}, authorization.Membership{Role: target, Member: reader, Grantor: source, Inherit: true, Set: true}))
+	enginetest.SetFixtureEdges(e.RoleStore.Published, append(fixtureEdges(e.RoleStore.Published), authorization.Membership{Role: target, Member: source, Grantor: owner, Admin: true}, authorization.Membership{Role: target, Member: reader, Grantor: source, Inherit: true, Set: true}))
 	// Candidate construction deliberately leaves IDs unassigned. This fixture
 	// installs its initial graph before retaining any transaction predecessor.
-	root, frontier, err := e.RoleStore.Published.Root.AssignMembershipOIDs(authorization.FirstMembershipOID)
+	root, frontier, err := e.RoleStore.Published.Root.AssignMembershipOIDs(e.RoleStore.NextMembershipOID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestRoleOwnershipPublicationFences(t *testing.T) {
 				next := *stage.RoleCandidateRecord
 				edges := fixtureEdges(&next)
 				edges[0].Set = !edges[0].Set
-				setFixtureEdges(&next, edges)
+				enginetest.SetFixtureEdges(&next, edges)
 				stage.RoleCandidateRecord = &next
 			}
 			state, roles := e.Catalog.State, e.RoleStore.Published

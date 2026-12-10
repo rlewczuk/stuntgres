@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -368,7 +369,7 @@ func vruUnitPairedCapture(t *testing.T) {
 			edges = append(edges, edge)
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.actor(f.f.reader)

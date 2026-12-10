@@ -59,6 +59,19 @@ func (p *Input) String() (string, error) {
 	}
 	return value, err
 }
+
+// sqlString reports the raw SQL field only when decoding consumed a complete
+// C string and failed. The log observer borrows its bytes during the callback.
+func (p *Input) sqlString(observer Observer) (string, error) {
+	raw := p.Body
+	value, err := p.String()
+	if err != nil && len(p.Body) < len(raw) {
+		if observer, ok := observer.(interface{ SQLInputDecodeFailed([]byte) }); ok {
+			observer.SQLInputDecodeFailed(raw[:len(raw)-len(p.Body)-1])
+		}
+	}
+	return value, err
+}
 func (p *Input) End() error {
 	if len(p.Body) != 0 {
 		return ProtocolError("invalid message format")

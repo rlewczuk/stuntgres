@@ -76,16 +76,21 @@ func ExecuteRoleAttributes(scope *core.StatementScope, stmt parser.Statement, co
 	var password string
 	var notice authorization.PasswordNotice
 	if o.Present&parser.RolePassword != 0 && !o.PasswordNull {
-		if _, active := e.Settings.Definitions()[settings.PasswordCheckMinimum]; active {
-			store := op.EffectiveSettings()
-			store.Mu.Lock()
-			minimum := int32(store.TypedValue(settings.PasswordCheckMinimum).Number)
-			store.Mu.Unlock()
+		_, checkPassword := e.Settings.Definitions()[settings.PasswordCheckMinimum]
+		store := op.EffectiveSettings()
+		store.Mu.Lock()
+		iterations := int(store.TypedValue("scram_iterations").Number)
+		var minimum int32
+		if checkPassword {
+			minimum = int32(store.TypedValue(settings.PasswordCheckMinimum).Number)
+		}
+		store.Mu.Unlock()
+		if checkPassword {
 			if err := authorization.CheckRolePassword(op.Context(), target.Name, o.Password, minimum); err != nil {
 				return core.Result{}, err
 			}
 		}
-		password, notice, err = authorization.PrepareRolePassword(op.Context(), target.Name, o.Password)
+		password, notice, err = authorization.PrepareRolePasswordWithSCRAMIterations(op.Context(), target.Name, o.Password, iterations)
 		if err != nil {
 			return core.Result{}, err
 		}

@@ -147,6 +147,77 @@ type rawToken struct {
 	end     int
 }
 
+// declarationHead identifies the object keyword in CREATE [OR REPLACE] and
+// ALTER. Raw token consumers need this distinction even when SQL is rejected.
+type declarationHead struct {
+	words, verb, objectWord, object int
+}
+
+func (h *declarationHead) track(token rawToken) {
+	h.words++
+	if h.words == 1 {
+		h.verb, h.objectWord = token.code, 2
+		return
+	}
+	if h.verb == CREATE {
+		switch {
+		case h.words == 2 && token.code == OR:
+			h.objectWord = 4
+		case h.words == 3 && h.objectWord == 4 && (token.lexeme.keyword == nil || token.lexeme.text != "replace"):
+			h.objectWord = 0
+		}
+	}
+	if h.words == h.objectWord {
+		h.object = token.code
+	}
+}
+
+// statementNesting tracks the enclosing SQL constructs in a raw token walk.
+// Semicolons in parenthesized rule actions or an inline routine are not batch
+// boundaries. Literal and comment delimiters are already handled by scan.
+type statementNesting struct {
+	parentheses, atomic int
+	head                declarationHead
+	previousBegin       bool
+}
+
+func (n statementNesting) topLevel() bool { return n.parentheses == 0 && n.atomic == 0 }
+
+// track reports the opener of an inline SQL routine body.
+func (n *statementNesting) track(token rawToken) bool {
+	if n.parentheses == 0 {
+		if token.code == ';' {
+			n.resetHead()
+			return false
+		}
+		if n.previousBegin && token.code == ATOMIC_BODY {
+			n.atomic++
+			n.resetHead()
+			return true
+		}
+		// The grammar closes a compound body at the start of its next
+		// statement, never on an END in an expression or an alias.
+		if n.atomic > 0 && n.head.words == 0 && token.code == END {
+			n.atomic--
+		}
+	}
+	n.head.track(token)
+	switch token.code {
+	case '(':
+		n.parentheses++
+	case ')':
+		n.parentheses--
+	}
+	n.previousBegin = token.code == BEGIN && n.parentheses == 0 &&
+		n.head.verb == CREATE && (n.head.object == FUNCTION || n.head.object == PROCEDURE)
+	return false
+}
+
+func (n *statementNesting) resetHead() {
+	n.head = declarationHead{}
+	n.previousBegin = false
+}
+
 func (l *lexer) formatCallHead(callee lexeme) {
 	if l.formatDepth == 0 && (strings.EqualFold(callee.text, "format") || stringVariadicFunction(callee.text)) {
 		l.formatDepth = 1

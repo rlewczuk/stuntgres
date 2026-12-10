@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -156,7 +157,7 @@ func TestInfoColumnUdtUsageProducer(t *testing.T) {
 			edges[i].Inherit, edges[i].Set = false, true
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.f.e.RoleStore.PublishLocked(roles)
 	if hidden := cuUnitCheck(t, f.input(t, f.state, f.f.member), map[[7]string]int{}); len(hidden) != 0 {
 		t.Fatal("SET-only membership disclosed rows")
@@ -374,7 +375,7 @@ func cuUnitPairedCapture(t *testing.T) {
 	next.SetDescriptor(liveSource.Address(), &liveSource)
 	f.f.e.Catalog.PublishLocked(next)
 	roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.actor(f.f.reader)
 	f.f.op.Session.DatabaseName = "later_database"

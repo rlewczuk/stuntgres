@@ -12,8 +12,10 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"stuntgres/internal/sqltype/unicode16"
+	"time"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqltype/unicode16"
 )
 
 type PasswordNotice uint8
@@ -26,7 +28,104 @@ const (
 
 type roleSCRAM struct {
 	iterations           int
+	encodedSalt          string
 	salt, stored, server []byte
+}
+
+// RolePasswordVerifier is the immutable verifier captured for a password
+// exchange. The zero value cannot authenticate.
+type RolePasswordVerifier struct {
+	md5   string
+	scram roleSCRAM
+	mock  bool
+}
+
+// PasswordVerifier captures the usable password, independently of LOGIN.
+func (d RoleDescriptor) PasswordVerifier() RolePasswordVerifier {
+	const postgresEpochUnixMicros = 946684800000000
+	if d.Password == "" || d.HasValidUntil && d.ValidUntil < time.Now().UnixMicro()-postgresEpochUnixMicros {
+		return RolePasswordVerifier{}
+	}
+	return parseRolePasswordVerifier(d.Password)
+}
+
+func parseRolePasswordVerifier(password string) RolePasswordVerifier {
+	if roleMD5(password) {
+		return RolePasswordVerifier{md5: password}
+	}
+	if scram, ok := parseRoleSCRAM(password); ok {
+		return RolePasswordVerifier{scram: scram}
+	}
+	return RolePasswordVerifier{}
+}
+
+// Method is the stored verifier's type, or empty for an unusable password.
+func (v RolePasswordVerifier) Method() string {
+	if v.md5 != "" {
+		return "md5"
+	}
+	if v.scram.stored != nil {
+		return "scram-sha-256"
+	}
+	return ""
+}
+
+// VerifyPlaintext checks a cleartext password without performing admission.
+func (v RolePasswordVerifier) VerifyPlaintext(ctx context.Context, name, password string) (bool, error) {
+	if v.md5 != "" {
+		digest := roleMD5Digest(password, name)
+		return hmac.Equal(digest[:], []byte(v.md5)), nil
+	}
+	if v.scram.server == nil || v.mock {
+		return false, nil
+	}
+	salted, err := roleSCRAMSaltedPassword(ctx, roleSASLprep(password), v.scram.salt, v.scram.iterations)
+	if err != nil {
+		return false, err
+	}
+	return hmac.Equal(roleHMAC(salted, "Server Key"), v.scram.server), nil
+}
+
+// VerifyMD5Response checks a response to an MD5 authentication challenge.
+func (v RolePasswordVerifier) VerifyMD5Response(response []byte, salt [4]byte) bool {
+	if v.md5 == "" {
+		return false
+	}
+	digest := roleMD5Digest(v.md5[3:], string(salt[:]))
+	return hmac.Equal(digest[:], response)
+}
+
+var mockSCRAMKey [sha256.Size]byte
+
+// MockRoleSCRAM builds a stable per-name challenge that can never authenticate.
+func MockRoleSCRAM(key *[32]byte, name string, iterations int) RolePasswordVerifier {
+	salt := roleHMAC(key[:], name)
+	return RolePasswordVerifier{
+		scram: roleSCRAM{
+			iterations:  iterations,
+			encodedSalt: base64.StdEncoding.EncodeToString(salt[:16]),
+			stored:      mockSCRAMKey[:],
+		},
+		mock: true,
+	}
+}
+
+// SCRAMChallenge exposes only the public parameters of a SCRAM verifier.
+func (v RolePasswordVerifier) SCRAMChallenge() (salt string, iterations int) {
+	return v.scram.encodedSalt, v.scram.iterations
+}
+
+// VerifySCRAMProof verifies the exact transcript and signs it on success.
+func (v RolePasswordVerifier) VerifySCRAMProof(transcript string, proof [sha256.Size]byte) ([]byte, bool) {
+	clientSignature := roleHMAC(v.scram.stored, transcript)
+	for i := range proof {
+		proof[i] ^= clientSignature[i]
+	}
+	stored := sha256.Sum256(proof[:])
+	if !hmac.Equal(stored[:], v.scram.stored) || v.mock {
+		return nil, false
+	}
+	return roleHMAC(v.scram.server, transcript), true
 }
 
 func parseRoleSCRAM(s string) (roleSCRAM, bool) {
@@ -84,6 +183,7 @@ func parseRoleSCRAM(s string) (roleSCRAM, bool) {
 	if err != nil || len(out.server) != 32 {
 		return out, false
 	}
+	out.encodedSalt = salt
 	return out, true
 }
 func roleMD5(s string) bool {
@@ -97,6 +197,17 @@ func roleMD5(s string) bool {
 	}
 	return true
 }
+
+func roleMD5Digest(password, salt string) [3 + md5.Size*2]byte {
+	h := md5.New()
+	h.Write([]byte(password))
+	h.Write([]byte(salt))
+	var sum [md5.Size]byte
+	var digest = [3 + md5.Size*2]byte{'m', 'd', '5'}
+	hex.Encode(digest[3:], h.Sum(sum[:0]))
+	return digest
+}
+
 func roleHMAC(key []byte, message string) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write([]byte(message))
@@ -142,33 +253,32 @@ func roleSCRAMKeys(ctx context.Context, password string, salt []byte, iterations
 	return stored[:], roleHMAC(salted, "Server Key"), nil
 }
 func PrepareRolePassword(ctx context.Context, name, password string) (string, PasswordNotice, error) {
+	return PrepareRolePasswordWithSCRAMIterations(ctx, name, password, 4096)
+}
+
+// PrepareRolePasswordWithSCRAMIterations uses the configured count for a new
+// SCRAM verifier. An already encoded password keeps its original parameters.
+func PrepareRolePasswordWithSCRAMIterations(ctx context.Context, name, password string, iterations int) (string, PasswordNotice, error) {
 	if err := ctx.Err(); err != nil {
 		return "", PasswordNoNotice, err
 	}
 	if password == "" {
 		return "", PasswordEmptyNotice, nil
 	}
-	md5Encoded := roleMD5(password)
-	scram, scramEncoded := parseRoleSCRAM(password)
-	if md5Encoded || scramEncoded {
+	verifier := parseRolePasswordVerifier(password)
+	method := verifier.Method()
+	if method != "" {
 		if len(password) > 512 {
 			return "", PasswordNoNotice, roleDiagnostic("54000", "encrypted password is too long", "Encrypted passwords must be no longer than 512 bytes.")
 		}
-		empty := false
-		if md5Encoded {
-			sum := md5.Sum([]byte(name))
-			empty = password == "md5"+hex.EncodeToString(sum[:])
-		} else {
-			salted, err := roleSCRAMSaltedPassword(ctx, "", scram.salt, scram.iterations)
-			if err != nil {
-				return "", PasswordNoNotice, err
-			}
-			empty = hmac.Equal(roleHMAC(salted, "Server Key"), scram.server)
+		empty, err := verifier.VerifyPlaintext(ctx, name, "")
+		if err != nil {
+			return "", PasswordNoNotice, err
 		}
 		if empty {
 			return "", PasswordEmptyNotice, nil
 		}
-		if md5Encoded {
+		if method == "md5" {
 			return password, PasswordMD5Notice, nil
 		}
 		return password, PasswordNoNotice, nil
@@ -178,15 +288,12 @@ func PrepareRolePassword(ctx context.Context, name, password string) (string, Pa
 	if _, err := io.ReadFull(rand.Reader, salt[:]); err != nil {
 		return "", PasswordNoNotice, fmt.Errorf("stuntgres: generating role password salt: %w", err)
 	}
-	stored, server, err := roleSCRAMKeys(ctx, prepared, salt[:], 4096)
+	stored, server, err := roleSCRAMKeys(ctx, prepared, salt[:], iterations)
 	if err != nil {
 		return "", PasswordNoNotice, err
 	}
-	return "SCRAM-SHA-256$4096:" + base64.StdEncoding.EncodeToString(salt[:]) + "$" + base64.StdEncoding.EncodeToString(
-		stored,
-	) + ":" + base64.StdEncoding.EncodeToString(
-		server,
-	), PasswordNoNotice, nil
+	return "SCRAM-SHA-256$" + strconv.Itoa(iterations) + ":" + base64.StdEncoding.EncodeToString(salt[:]) +
+		"$" + base64.StdEncoding.EncodeToString(stored) + ":" + base64.StdEncoding.EncodeToString(server), PasswordNoNotice, nil
 }
 
 func saslInRanges(r rune, ranges []rune) bool {

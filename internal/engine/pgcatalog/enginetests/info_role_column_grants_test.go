@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -159,7 +160,7 @@ func TestInfoRoleColumnGrantsSemantics(t *testing.T) {
 		yes[7] = "YES"
 		f.check(t, f.state, f.f.reader, a, yes, b)
 		roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-		setFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
+		enginetest.SetFixtureEdges(roles, append(fixtureEdges(roles), authorization.Membership{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
 		f.f.e.RoleStore.PublishLocked(roles)
 		b[7] = "YES"
 		f.check(t, f.state, f.f.reader, yes, yes, b)
@@ -238,11 +239,11 @@ func TestInfoRoleColumnGrantsSemantics(t *testing.T) {
 		f.check(t, f.state, f.f.owner, a)
 		f.check(t, f.state, f.f.member, a, b)
 		roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.check(t, f.state, f.f.member, b)
 		setOnly := cloneRoleFixture(roles)
-		setFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
+		enginetest.SetFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
 		f.f.e.RoleStore.PublishLocked(setOnly)
 		f.check(t, f.state, f.f.member, b)
 	})
@@ -260,7 +261,7 @@ func TestInfoRoleColumnGrantsSemantics(t *testing.T) {
 		power := fixtureRole(roles, f.f.reader)
 		power.Superuser = true
 		putFixtureRole(roles, power)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.check(t, f.state, f.f.member)
 		f.check(t, f.state, f.f.reader, public)

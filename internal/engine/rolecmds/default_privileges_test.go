@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
@@ -111,7 +112,7 @@ func TestDefaultPrivilegesCreatorSelection(t *testing.T) {
 			edges[i].Admin = true
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.e.RoleStore.PublishLocked(roles)
 	err := f.apply(defaultUnitStatement("types", "usage", []string{"default_owner"}, nil, []string{"default_reader"}))
 	defaultUnitDiagnostic(t, err, "42501", "permission denied to change default privileges")

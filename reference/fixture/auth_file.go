@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/exec"
 	"stuntgres"
 )
@@ -80,7 +81,11 @@ func authExec(t *testing.T, ctx context.Context, args ...string) []byte {
 	return data
 }
 func authCommand(ctx context.Context, args ...string) ([]byte, error) {
-	code, output, err := Container.Exec(ctx, args, exec.Multiplexed())
+	return authContainerCommand(ctx, Container, args...)
+}
+
+func authContainerCommand(ctx context.Context, container testcontainers.Container, args ...string) ([]byte, error) {
+	code, output, err := container.Exec(ctx, args, exec.Multiplexed())
 	if err != nil {
 		return nil, fmt.Errorf("authentication fixture command %q: %w", args, err)
 	}
@@ -92,6 +97,16 @@ func authCommand(ctx context.Context, args ...string) ([]byte, error) {
 		return data, fmt.Errorf("authentication fixture %q exit=%d output=%q error=%v", args, code, data, err)
 	}
 	return data, nil
+}
+
+// Install literal HBA rules for a disposable cluster after its bootstrap
+// database has been created. The final postmaster reads them at startup; the
+// image's temporary initdb postmaster keeps its original local access.
+func initialPostgresHBA(rules []string) []testcontainers.ContainerFile {
+	return []testcontainers.ContainerFile{
+		{Reader: strings.NewReader(strings.Join(rules, "\n") + "\n"), ContainerFilePath: "/tmp/stuntgres-cluster-hba", FileMode: 0o644},
+		{Reader: strings.NewReader("cat /tmp/stuntgres-cluster-hba > \"$PGDATA/pg_hba.conf\"\n"), ContainerFilePath: "/docker-entrypoint-initdb.d/stuntgres-hba.sh", FileMode: 0o644},
+	}
 }
 func (f *authFiles) Root(b Backend) string {
 	if b.PG {

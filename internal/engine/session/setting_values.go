@@ -152,13 +152,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 			return registry.Lookup(name)
 		}
 		if !settings.CustomName(name) {
-			return settings.Definition{}, &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42602",
-				Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
-				Detail:              "Custom parameter names must be two or more simple identifiers separated by dots.",
-			}
+			return settings.Definition{}, settings.InvalidCustomName(name)
 		}
 	}
 	if create && s.pgTrgmAuthority().pgTrgm.loaded.Load() && strings.HasPrefix(key, "pg_trgm.") {

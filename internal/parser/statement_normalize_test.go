@@ -37,6 +37,7 @@ func TestPgStatStatementsNormalization(t *testing.T) {
 		{name: "middle batch", source: "SELECT 11; \n SELECT /* keep */ 222; SELECT 333", anchor: "222", constants: []string{"11", "222", "333"}, want: "SELECT /* keep */ $1"},
 		{name: "rule action semicolons", source: "CREATE RULE r AS ON INSERT TO t DO (SELECT 11; SELECT 222); SELECT 333", anchor: "CREATE", constants: []string{"11", "222", "333"}, want: "CREATE RULE r AS ON INSERT TO t DO (SELECT $1; SELECT $2)"},
 		{name: "atomic body semicolons", source: "CREATE FUNCTION f() RETURNS integer LANGUAGE SQL BEGIN ATOMIC SELECT CASE WHEN true THEN 11 ELSE 222 END; SELECT 333; END; SELECT 444", anchor: "CREATE", constants: []string{"11", "222", "333", "444"}, want: "CREATE FUNCTION f() RETURNS integer LANGUAGE SQL BEGIN ATOMIC SELECT CASE WHEN true THEN $1 ELSE $2 END; SELECT $3; END"},
+		{name: "atomic body end alias", source: "CREATE OR REPLACE FUNCTION f() RETURNS integer BEGIN ATOMIC SELECT 11 AS end; END; SELECT 222", anchor: "CREATE", constants: []string{"11", "222"}, want: "CREATE OR REPLACE FUNCTION f() RETURNS integer BEGIN ATOMIC SELECT $1 AS end; END"},
 		{name: "no replacements", source: " \tSELECT current_user \n", want: "SELECT current_user"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

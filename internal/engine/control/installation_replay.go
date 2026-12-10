@@ -340,7 +340,7 @@ func emitDumpInstallationCompletion(ctx context.Context, s *dumpScript, w *dumpW
 // membership, identity, planner metadata or owner/ACL delta takes real replay.
 func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 	ext, recipe := item.ext, item.recipe
-	bootstrap := s.DomainRoles.LookupRef("postgres")
+	bootstrap := s.DomainRoles.BootstrapRef()
 	if ext == nil ||
 		recipe.Provider != "plpgsql" ||
 		ext.Name() != recipe.Provider ||

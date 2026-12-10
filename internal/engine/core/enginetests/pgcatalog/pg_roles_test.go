@@ -240,7 +240,7 @@ func TestPGRolesProjection(t *testing.T) {
 	ordinary.Login = false
 	ordinary.ConnectionLimit = 0
 	putFixtureRole(state, ordinary)
-	setFixtureEdges(state, []authorization.Membership{{Role: low, Member: noLogin, Grantor: low, Admin: true, Inherit: true, Set: true}})
+	enginetest.SetFixtureEdges(state, []authorization.Membership{{Role: low, Member: noLogin, Grantor: low, Admin: true, Inherit: true, Set: true}})
 	for _, expiry := range []struct {
 		has   bool
 		stamp int64

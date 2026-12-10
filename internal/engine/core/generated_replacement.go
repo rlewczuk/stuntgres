@@ -139,6 +139,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 			sourceRoles,
 			stage.RoleStore.PublishedRead(&stage.Catalog.Owner, stage.Catalog.Current()),
 			nil,
+			false,
 		)
 	}
 	if err == nil {

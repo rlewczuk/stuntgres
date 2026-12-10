@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/enginetest"
 )
 
 func usagePrivilegesOrigins(t *testing.T) {
@@ -48,12 +49,12 @@ func usagePrivilegesOrigins(t *testing.T) {
 		f.check(t, f.state, f.f.owner, a)
 		f.check(t, f.state, f.f.member, a, b)
 		roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		a[7], b[7] = "YES", "YES"
 		f.check(t, f.state, f.f.reader, a, b)
 		setOnly := cloneRoleFixture(roles)
-		setFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
+		enginetest.SetFixtureEdges(setOnly, []authorization.Membership{{Role: f.f.owner, Member: f.f.reader, Grantor: f.f.e.Roles().LookupRef("postgres"), Set: true, Admin: true}})
 		f.f.e.RoleStore.PublishLocked(setOnly)
 		a[7], b[7] = "NO", "NO"
 		f.check(t, f.state, f.f.reader, a, b)
@@ -78,7 +79,7 @@ func usagePrivilegesOrigins(t *testing.T) {
 		power := fixtureRole(roles, f.f.reader)
 		power.Superuser = true
 		putFixtureRole(roles, power)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.check(t, f.state, f.f.member, public)
 		f.check(t, f.state, f.f.reader, public)
@@ -98,7 +99,7 @@ func usagePrivilegesOrigins(t *testing.T) {
 		want := usagePrivilegesWant("default_owner", "default_reader", "USAGE", "NO")
 		for _, n := range []int{4, 3, 2} {
 			next := cloneRoleFixture(roles)
-			setFixtureEdges(next, edges[:n])
+			enginetest.SetFixtureEdges(next, edges[:n])
 			f.f.e.RoleStore.PublishLocked(next)
 			if n > 2 {
 				f.check(t, f.state, f.f.member, want)

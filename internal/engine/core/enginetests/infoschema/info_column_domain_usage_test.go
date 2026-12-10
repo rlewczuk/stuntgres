@@ -3,7 +3,6 @@ package infoschema_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -263,7 +262,7 @@ func TestInfoColumnDomainUsageCapture(t *testing.T) {
 	cduUnitCheck(t, old, cduUnitExpected())
 	oldMember := f.input(t, f.state, f.f.member)
 	roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	cduUnitCheck(t, f.input(t, f.state, f.f.member), map[[7]string]int{})
 	cduUnitCheck(t, oldMember, cduUnitExpected())
@@ -488,10 +487,10 @@ func newDefaultUnitFixture(t *testing.T) defaultUnitFixture {
 		putFixtureRole(roles, authorization.RoleDescriptor{Ref: ref, Name: name, Login: true, Inherit: true, ConnectionLimit: -1})
 
 	}
-	setFixtureEdges(roles, append(append([]authorization.Membership(nil), fixtureEdges(roles)...), authorization.Membership{Role: refs[0], Member: refs[2], Grantor: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), Inherit: true, Set: true}))
+	enginetest.SetFixtureEdges(roles, append(append([]authorization.Membership(nil), fixtureEdges(roles)...), authorization.Membership{Role: refs[0], Member: refs[2], Grantor: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), Inherit: true, Set: true}))
 	// Install a fully identified graph before transactions branch from this
 	// fixture. Candidate-only helpers intentionally leave new edge IDs at zero.
-	root, frontier, err := roles.Root.AssignMembershipOIDs(authorization.FirstMembershipOID)
+	root, frontier, err := roles.Root.AssignMembershipOIDs(e.RoleStore.NextMembershipOID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,54 +522,6 @@ func dtpUnitAuthority(t *testing.T, f defaultUnitFixture, catalog catalog.Read) 
 
 func cloneRoleFixture(r *access.RoleRecord) *access.RoleRecord {
 	return &access.RoleRecord{Root: r.Root, Revision: r.Revision + 1}
-}
-
-// Build private graph fixtures through genuine storage and membership candidates.
-// Temporary descriptor names/flags exist only on unpublished roots and are restored.
-func setFixtureEdges(r *access.RoleRecord, edges []authorization.Membership) {
-	candidate := *r
-	destination := r
-	r = &candidate
-	read := r.Root.Read(authorization.PrincipalRef{})
-	origins := make(map[authorization.PrincipalRef]bool)
-	for edge := range read.Edges() {
-		origins[edge.Grantor] = true
-	}
-	if len(origins) != 0 {
-		root, err := authorization.OwnedMembershipCandidate(context.Background(), read, origins)
-		if err != nil {
-			panic(err)
-		}
-		r.Root = root
-	}
-	for _, edge := range edges {
-		original := fixtureRole(r, edge.Grantor)
-		oldBootstrap, hasBootstrap := r.Root.Read(authorization.PrincipalRef{}).Lookup("postgres")
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			temp := oldBootstrap
-			temp.Name = fmt.Sprintf("fixture_bootstrap_%d", temp.Ref.ID())
-			putFixtureRole(r, temp)
-		}
-		elevated := original
-		elevated.Name = "postgres"
-		elevated.Superuser = true
-		putFixtureRole(r, elevated)
-		target := fixtureRole(r, edge.Role)
-		member := fixtureRole(r, edge.Member)
-		request := &parser.RoleMembership{Targets: []parser.RoleSpec{{Name: target.Name}}, Members: []parser.RoleSpec{{Name: member.Name}}, Options: []parser.MembershipOption{{Name: "admin", Value: edge.Admin}, {Name: "inherit", Value: edge.Inherit}, {Name: "set", Value: edge.Set}}}
-		root, changed, _, err := authorization.MembershipCandidate(context.Background(), r.Root.Read(authorization.PrincipalRef{}), authorization.RoleState{CurrentUser: edge.Grantor, SessionUser: edge.Grantor}, request, nil, false, false)
-		if err != nil {
-			panic(err)
-		}
-		if changed {
-			r.Root = root
-		}
-		putFixtureRole(r, original)
-		if hasBootstrap && oldBootstrap.Ref != original.Ref {
-			putFixtureRole(r, oldBootstrap)
-		}
-	}
-	destination.Root = candidate.Root
 }
 
 // A deterministic cancellation point inside enumeration, without timing races.
@@ -619,9 +570,4 @@ func putFixtureRole(r *access.RoleRecord, d authorization.RoleDescriptor) {
 
 func fixtureEdges(r *access.RoleRecord) []authorization.Membership {
 	return r.Root.Read(authorization.PrincipalRef{}).Memberships()
-}
-
-func fixtureRole(r *access.RoleRecord, ref authorization.PrincipalRef) authorization.RoleDescriptor {
-	d, _ := r.Root.Read(authorization.PrincipalRef{}).Find(ref)
-	return d
 }

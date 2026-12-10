@@ -18,7 +18,7 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 	switch m.Tag {
 	case 'Q':
 		input := Input{Body: m.Body, Encoding: s.codec.policy(), Ctx: ctx}
-		source, e := input.String()
+		source, e := input.sqlString(s.observer)
 		if e == nil {
 			e = input.End()
 		}

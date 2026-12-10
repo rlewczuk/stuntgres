@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -27,19 +28,34 @@ const (
 	configFlag    = "config"
 	envPrefix     = "STUNTGRES"
 
-	keyReferenceTimeout = "reference-timeout"
+	keyReferenceTimeout  = "reference-timeout"
+	keyCluster           = "cluster"
+	keyBootstrapUser     = "bootstrap-user"
+	keyBootstrapPassword = "bootstrap-password"
+	keyBootstrapDatabase = "bootstrap-database"
+	keySocketDir         = "socket-dir"
+	keyHBA               = "hba"
+	keySetting           = "setting"
+	keyReferenceCluster  = "reference-cluster"
 )
+
+// These options require cluster mode, in addition to the selection flag itself.
+var clusterKeys = []string{keyBootstrapUser, keyBootstrapPassword, keyBootstrapDatabase, keySocketDir, keyHBA, keySetting, keyReferenceCluster}
 
 // serveKeys is every configuration key; other commands bind a subset and
 // ignore the rest of a shared config file.
-var serveKeys = []string{keyListen, keyDumpdir, keyLogdir, keyUserfile, keyPidfile, keyRestore, keyVerbose, keyBackground, keyQuerylog, keyReference, keyReferenceTimeout}
+var serveKeys = append([]string{keyListen, keyDumpdir, keyLogdir, keyUserfile, keyPidfile, keyRestore, keyVerbose,
+	keyBackground, keyQuerylog, keyReference, keyReferenceTimeout, keyCluster}, clusterKeys...)
 
 // envKeys maps a key to its STUNTGRES_<KEY> suffix: dashes become underscores.
 var envKeys = strings.NewReplacer("-", "_")
 
 // commandConfig resolves keys by precedence: changed flag, environment,
 // config file, flag default.
-type commandConfig struct{ values *viper.Viper }
+type commandConfig struct {
+	values *viper.Viper
+	flags  *pflag.FlagSet
+}
 
 // newConfig builds a fresh viper instance for one command run, reading the
 // --config file when given and binding keys to flags and environment.
@@ -56,17 +72,15 @@ func newConfig(flags *pflag.FlagSet, keys ...string) (commandConfig, error) {
 			}
 		}
 	}
-	values.SetEnvPrefix(envPrefix)
-	values.SetEnvKeyReplacer(envKeys)
 	for _, key := range keys {
 		if err := values.BindPFlag(key, flags.Lookup(key)); err != nil {
 			return commandConfig{}, err
 		}
-		if err := values.BindEnv(key); err != nil {
+		if err := values.BindEnv(key, configVariable(key)); err != nil {
 			return commandConfig{}, err
 		}
 	}
-	return commandConfig{values: values}, nil
+	return commandConfig{values: values, flags: flags}, nil
 }
 
 // text accepts strings and integers (a bare listen port in a config file).
@@ -85,15 +99,31 @@ func (c commandConfig) text(key string) (string, error) {
 	}
 }
 
-// list accepts a repeated flag, a config-file list of strings, or a
-// whitespace-separated environment value.
+// list accepts a repeated flag, a config-file list of strings, or an
+// environment value. HBA consumes one whole environment value per rule.
 func (c commandConfig) list(key string) ([]string, error) {
+	if c.flags.Changed(key) {
+		entries, err := c.flags.GetStringArray(key)
+		if err == nil && key == keyHBA && len(entries) == 1 && entries[0] == "" {
+			return entries[:0], nil
+		}
+		return entries, err
+	}
+	if !c.values.IsSet(key) {
+		return nil, nil
+	}
 	switch value := c.values.Get(key).(type) {
 	case nil:
 		return nil, nil
 	case []string:
 		return value, nil
 	case string:
+		if key != keyReference && os.Getenv(configVariable(key)) == "" {
+			return nil, fmt.Errorf("%s must be a list of strings", key)
+		}
+		if key == keyHBA {
+			return []string{value}, nil
+		}
 		return strings.Fields(value), nil
 	case []any:
 		out := make([]string, 0, len(value))
@@ -137,8 +167,8 @@ func (c commandConfig) boolean(key string) (bool, error) {
 	}
 }
 
-// childEnvironment removes configuration variables and the readiness
-// descriptor so a daemon child is configured only by serveArguments.
+// childEnvironment removes inherited configuration and readiness so they
+// cannot override the daemon's resolved configuration.
 func childEnvironment(environment []string) []string {
 	child := make([]string, 0, len(environment)+1)
 	for _, entry := range environment {
@@ -151,8 +181,25 @@ func childEnvironment(environment []string) []string {
 	return child
 }
 
+func serveEnvironment(environment []string, options serveOptions) []string {
+	child := childEnvironment(environment)
+	if cluster := options.cluster; cluster != nil {
+		if cluster.BootstrapPassword != "" {
+			child = append(child, configVariable(keyBootstrapPassword)+"="+cluster.BootstrapPassword)
+		}
+		if cluster.Reference != "" {
+			child = append(child, configVariable(keyReferenceCluster)+"="+cluster.Reference)
+		}
+	}
+	return child
+}
+
+func configVariable(key string) string {
+	return envPrefix + "_" + strings.ToUpper(envKeys.Replace(key))
+}
+
 func isConfigVariable(name string) bool {
 	return slices.ContainsFunc(serveKeys, func(key string) bool {
-		return name == envPrefix+"_"+strings.ToUpper(envKeys.Replace(key))
+		return name == configVariable(key)
 	})
 }

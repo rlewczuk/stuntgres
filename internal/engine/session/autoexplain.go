@@ -78,6 +78,17 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 		}
 		permissions[key] = allowed
 	}
+	for _, d := range settings.AutoExplainDefinitions() {
+		setter := owner.clientPlaceholders.setterOf(d.Name)
+		key := autoExplainSetterKey{d.Name, setter}
+		if _, checked := permissions[key]; setter != (authorization.PrincipalRef{}) && !checked {
+			allowed, err := allow(d.Name, setter)
+			if err != nil {
+				return nil, err
+			}
+			permissions[key] = allowed
+		}
+	}
 	if op != nil {
 		if err := op.Context().Err(); err != nil {
 			return nil, err
@@ -161,6 +172,7 @@ func (m SettingsMark) promoteAutoExplain(emit autoExplainWarning) SettingsMark {
 			Actions:            m.Actions,
 			Placeholders:       m.autoExplain.placeholders,
 			autoExplainSetters: m.autoExplainSetters,
+			clientPlaceholders: m.clientPlaceholders,
 			autoExplainModule:  moduleState{owner: m.autoExplain.owner},
 			NestLevel:          m.NestLevel,
 		},

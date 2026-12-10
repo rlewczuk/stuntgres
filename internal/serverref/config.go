@@ -32,13 +32,31 @@ type Config struct {
 func Parse(spec string) (Config, error) {
 	database, raw, ok := strings.Cut(spec, "=")
 	if !ok || database == "" || raw == "" {
-		return Config{}, fmt.Errorf("invalid reference %q: expected DB=URL", redactedSpec(spec))
+		return Config{}, errors.New("invalid reference: expected DB=URL")
 	}
 	if err := serverauth.ValidName(database, true); err != nil {
 		return Config{}, fmt.Errorf("invalid reference database: %w", err)
 	}
-	invalid := func(format string, args ...any) error {
-		return fmt.Errorf("invalid reference for database %q: %s", database, fmt.Sprintf(format, args...))
+	c, err := parseURL(raw, database)
+	if err != nil {
+		return Config{}, err
+	}
+	c.Spec = spec
+	return c, nil
+}
+
+// ParseCluster parses a reference authority shared by every logical database.
+// The original URL and any database name are intentionally not retained.
+func ParseCluster(raw string) (Config, error) {
+	return parseURL(raw, "")
+}
+
+func parseURL(raw, database string) (Config, error) {
+	invalid := func(message string) error {
+		if database == "" {
+			return fmt.Errorf("invalid cluster reference: %s", message)
+		}
+		return fmt.Errorf("invalid reference for database %q: %s", database, message)
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -50,7 +68,7 @@ func Parse(spec string) (Config, error) {
 	if u.Opaque != "" || u.Fragment != "" {
 		return Config{}, invalid("malformed URL")
 	}
-	c := Config{Spec: spec, Database: database, Host: u.Hostname(), Port: u.Port(), SSLMode: "disable"}
+	c := Config{Database: database, Host: u.Hostname(), Port: u.Port(), SSLMode: "disable"}
 	if c.Host == "" {
 		return Config{}, invalid("host is required")
 	}
@@ -66,6 +84,9 @@ func Parse(spec string) (Config, error) {
 	c.User = u.User.Username()
 	c.Password, c.PasswordSet = u.User.Password()
 	c.DBName = strings.TrimPrefix(u.Path, "/")
+	if database == "" && c.DBName != "" {
+		return Config{}, invalid("URL must not name a database")
+	}
 	if c.DBName == "" {
 		c.DBName = database
 	}
@@ -78,7 +99,10 @@ func Parse(spec string) (Config, error) {
 	}
 	for key, values := range query {
 		if key != "sslmode" {
-			return Config{}, invalid("unsupported parameter %q", key)
+			if database != "" {
+				return Config{}, invalid(fmt.Sprintf("unsupported parameter %q", key))
+			}
+			return Config{}, invalid("unsupported parameter")
 		}
 		if len(values) != 1 {
 			return Config{}, invalid("sslmode must be given once")
@@ -131,16 +155,10 @@ func (c *Config) Display() string {
 	return u.String()
 }
 
-// redactedSpec hides a URL password in a rejected entry before it is reported.
-func redactedSpec(spec string) string {
-	database, raw, _ := strings.Cut(spec, "=")
-	if u, err := url.Parse(raw); err == nil && u.User != nil {
-		if _, set := u.User.Password(); set {
-			u.User = url.UserPassword(u.User.Username(), "xxxxx")
-			return database + "=" + u.String()
-		}
-	}
-	return spec
+// ForDatabase derives a connection configuration from a cluster reference.
+func (c Config) ForDatabase(name string) Config {
+	c.Database, c.DBName = name, name
+	return c
 }
 
 func ValidateTimeout(timeout time.Duration) error {

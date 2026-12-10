@@ -176,3 +176,25 @@ func TestRoleAttributesPasswordVerifiers(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleAttributesPasswordConfiguredSCRAMIterations(t *testing.T) {
+	const password = "fresh-password"
+	fresh, notice, err := PrepareRolePasswordWithSCRAMIterations(t.Context(), "role", password, 17)
+	if err != nil || notice != PasswordNoNotice {
+		t.Fatalf("preparing a new verifier: %v, notice %d", err, notice)
+	}
+	parsed, ok := parseRoleSCRAM(fresh)
+	if !ok {
+		t.Fatal("configured password did not produce a SCRAM verifier")
+	}
+	want := strings.Replace(passwordExpectedSecret(password, parsed.salt, 17), "$4096:", "$17:", 1)
+	if fresh != want {
+		t.Fatal("new verifier's encoded count or keys did not use the configured count")
+	}
+
+	supplied := strings.Replace(passwordExpectedSecret(password, []byte("0123456789abcdef"), 23), "$4096:", "$000023:", 1)
+	retained, notice, err := PrepareRolePasswordWithSCRAMIterations(t.Context(), "role", supplied, 17)
+	if err != nil || notice != PasswordNoNotice || retained != supplied {
+		t.Fatal("configured count changed the supplied SCRAM verifier")
+	}
+}

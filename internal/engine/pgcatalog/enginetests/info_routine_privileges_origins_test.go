@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/enginetest"
 )
 
 func TestInfoRoutinePrivilegesOrigins(t *testing.T) {
@@ -25,7 +26,7 @@ func TestInfoRoutinePrivilegesOrigins(t *testing.T) {
 		power := fixtureRole(roles, f.f.reader)
 		power.Superuser = true
 		putFixtureRole(roles, power)
-		setFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
+		enginetest.SetFixtureEdges(roles, []authorization.Membership{{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}})
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.check(t, f.state, f.f.member, public)
 		f.check(t, f.state, f.f.reader, public, owner)

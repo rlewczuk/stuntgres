@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -169,7 +170,7 @@ func TestInfoDomainUdtUsageProducer(t *testing.T) {
 			edges[i].Set = true
 		}
 	}
-	setFixtureEdges(roles, edges)
+	enginetest.SetFixtureEdges(roles, edges)
 	f.f.e.RoleStore.PublishLocked(roles)
 	duUnitCheck(t, f.input(t, f.state, f.f.member), map[[6]string]int{})
 	duUnitCheck(t, f.input(t, f.state, f.f.owner), duUnitOwnerRows())
@@ -204,7 +205,7 @@ func TestInfoDomainUdtUsageCapture(t *testing.T) {
 	}
 	duUnitCheck(t, f.input(t, changed, f.f.reader), reader)
 	roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	duUnitCheck(t, f.input(t, changed, f.f.member), map[[6]string]int{})
 	duUnitCheck(t, old, want)
@@ -338,7 +339,7 @@ func duUnitPairedCapture(t *testing.T) {
 	next.RemoveDescriptor(f.plain.Address())
 	f.f.e.Catalog.PublishLocked(next)
 	roles := cloneRoleFixture(f.f.e.RoleStore.Published)
-	setFixtureEdges(roles, nil)
+	enginetest.SetFixtureEdges(roles, nil)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.actor(f.f.reader)
 	f.f.op.Session.DatabaseName = "later_database"

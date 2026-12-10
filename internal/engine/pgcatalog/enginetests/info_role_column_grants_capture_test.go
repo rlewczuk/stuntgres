@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
 )
@@ -138,7 +139,7 @@ func TestInfoRoleColumnGrantsFrontier(t *testing.T) {
 	}
 	// A membership-only publication changes fresh visibility, never old authority.
 	membership := cloneRoleFixture(roles)
-	setFixtureEdges(membership, append(fixtureEdges(membership), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
+	enginetest.SetFixtureEdges(membership, append(fixtureEdges(membership), authorization.Membership{Role: f.f.reader, Member: f.f.member, Grantor: f.f.e.Roles().LookupRef("postgres"), Inherit: true}))
 	f.f.e.RoleStore.PublishLocked(membership)
 	f.check(t, next, f.f.member, roleColumnGrantsWant("renamed_owner", "renamed_reader", "renamed_attribute", "SELECT", "YES"))
 	if got := roleColumnGrantsBag(t, roleColumnGrantsRows(t, old)); !reflect.DeepEqual(got, want) {

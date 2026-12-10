@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+
 	"stuntgres/internal/serverauth"
 	"stuntgres/internal/serverref"
-	"time"
+	"stuntgres/pgserver"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -22,6 +24,7 @@ type serveOptions struct {
 	restore, verbose, background, querylog     bool
 	references                                 map[string]serverref.Config // nil unless dual-backend mode is configured
 	referenceTimeout                           time.Duration
+	cluster                                    *pgserver.ClusterConfig
 }
 type cliCommand struct {
 	command   string
@@ -43,17 +46,19 @@ environment variable (for example STUNTGRES_LISTEN or STUNTGRES_USERFILE),
 --config FILE (YAML, TOML or JSON keyed by long option names), default.
 Filesystem paths resolve before daemonizing.
 
-WARNING: cleartext password authentication without TLS. Use loopback or a
-trusted protected network; non-loopback listening exposes passwords and data.`
+WARNING: cleartext password authentication is used in userfile mode.
+Neither mode offers TLS. Use loopback or a trusted protected network.`
 
 const serveDescription = `serve runs in the foreground; start (or serve -b) reexecutes in the background.
-Listen defaults to 127.0.0.1:5434; a bare port binds loopback. -L selects logs.
--r restores the newest native SQL dump per database and requires -d.
--q writes every command cycle with its exact responses to query.log; requires -L.
---reference DB=URL (repeatable; requires -q) also sends every command for DB to
-the PostgreSQL server at URL (postgres://user[:password]@host[:port][/dbname]
-[?sslmode=disable|require|verify-full]) and logs both responses with their
-differences. Without a URL password, PGPASSFILE or ~/.pgpass supplies it.`
+Userfile mode (-u) defaults to 127.0.0.1:5434; -r requires -d.
+Cluster mode (--cluster) uses SQL roles and databases and does not dump or restore.
+It defaults to 127.0.0.1: using the effective port setting. Use --listen= and
+--socket-dir for Unix-only operation. A bare port binds loopback in either mode.
+-q requires -L and writes exact command-cycle responses to query.log.
+--reference DB=URL (userfile, repeatable) and --reference-cluster URL (cluster)
+require -q and compare responses to PostgreSQL. The cluster URL omits the
+database path so each connection uses its selected database on the reference.
+Without a URL password, PGPASSFILE or ~/.pgpass supplies it.`
 
 // parseCLI resolves args, environment and the optional config file into a
 // command without running it. Help output returns errHelp.
@@ -95,8 +100,8 @@ func newRootCommand(command *cliCommand, pidfile string) *cobra.Command {
 	for _, name := range []string{"serve", "start"} {
 		root.AddCommand(newServeCommand(name, command, pidfile))
 	}
-	root.AddCommand(newControlCommand("dump", "Request an asynchronous dump from the running server (SIGUSR1)", command, pidfile))
-	root.AddCommand(newControlCommand("stop", "Stop the running server; waits for shutdown and final dumps", command, pidfile))
+	root.AddCommand(newControlCommand("dump", "Request an asynchronous userfile database dump (SIGUSR1)", command, pidfile))
+	root.AddCommand(newControlCommand("stop", "Stop the running server and wait for shutdown", command, pidfile))
 	root.AddCommand(newPasswdCommand(command))
 	return root
 }
@@ -107,7 +112,7 @@ func newServeCommand(name string, command *cliCommand, pidfile string) *cobra.Co
 		short = "Serve in the background and wait for readiness"
 	}
 	cmd := &cobra.Command{
-		Use:   name + " -u USERFILE",
+		Use:   name + " (-u USERFILE | --cluster)",
 		Short: short,
 		Long:  serveDescription,
 		Args:  cobra.NoArgs,
@@ -124,6 +129,14 @@ func newServeCommand(name string, command *cliCommand, pidfile string) *cobra.Co
 	flags.BoolP(keyQuerylog, "q", false, "log queries with exact responses")
 	flags.StringArray(keyReference, nil, "compare database DB with PostgreSQL at URL (DB=URL, repeatable)")
 	flags.String(keyReferenceTimeout, serverref.DefaultTimeout.String(), "longest wait for a reference response")
+	flags.Bool(keyCluster, false, "serve one logical cluster with SQL role authentication")
+	flags.String(keyBootstrapUser, "", "cluster bootstrap superuser (default postgres)")
+	flags.String(keyBootstrapPassword, "", "cluster bootstrap password (prefer STUNTGRES_BOOTSTRAP_PASSWORD)")
+	flags.String(keyBootstrapDatabase, "", "additional cluster bootstrap database")
+	flags.String(keySocketDir, "", "directory for the cluster's Unix socket")
+	flags.StringArray(keyHBA, nil, "ordered cluster authentication rule (repeatable; --hba= alone denies all)")
+	flags.StringArrayP(keySetting, "c", nil, "cluster startup setting, name=value (repeatable)")
+	flags.String(keyReferenceCluster, "", "compare each logical database on the reference server at URL")
 	addConfigFlag(flags)
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		options, err := resolveServeOptions(cmd.Flags())
@@ -225,11 +238,39 @@ func resolveServeOptions(flags *pflag.FlagSet) (serveOptions, error) {
 			return options, err
 		}
 	}
-	if options.userfile == "" {
-		return options, errors.New("serve/start requires -u USERFILE")
+	clusterMode, err := config.boolean(keyCluster)
+	if err != nil {
+		return options, err
 	}
-	if options.restore && options.dumpdir == "" {
-		return options, errors.New("restore requires a dump directory")
+	if clusterMode {
+		if options.dumpdir != "" || options.restore {
+			return options, errors.New("cluster mode does not support dump or restore")
+		}
+		if options.userfile != "" {
+			return options, errors.New("cluster mode does not support a userfile")
+		}
+		if !config.values.IsSet(keyListen) {
+			options.listen = "127.0.0.1:"
+		}
+		options.cluster, err = resolveClusterOptions(config)
+		if err != nil {
+			return options, err
+		}
+		if options.listen == "" && options.cluster.SocketDir == "" && !hasSocketDirectory(options.cluster.Settings) {
+			return options, errors.New("cluster mode requires a TCP or Unix listen address")
+		}
+	} else {
+		for _, key := range clusterKeys {
+			if config.values.IsSet(key) {
+				return options, fmt.Errorf("%s requires --cluster", key)
+			}
+		}
+		if options.userfile == "" {
+			return options, errors.New("serve/start requires -u USERFILE")
+		}
+		if options.restore && options.dumpdir == "" {
+			return options, errors.New("restore requires a dump directory")
+		}
 	}
 	if options.querylog && options.logdir == "" {
 		return options, errors.New("querylog requires a log directory")
@@ -238,11 +279,20 @@ func resolveServeOptions(flags *pflag.FlagSet) (serveOptions, error) {
 	if err != nil {
 		return options, err
 	}
-	if options.references, err = serverref.ParseAll(specs); err != nil {
-		return options, err
-	}
-	if options.references != nil && !options.querylog {
-		return options, errors.New("reference requires querylog")
+	if clusterMode {
+		if len(specs) != 0 {
+			return options, errors.New("cluster mode does not support --reference; use --reference-cluster")
+		}
+		if options.cluster.Reference != "" && !options.querylog {
+			return options, errors.New("reference-cluster requires querylog")
+		}
+	} else {
+		if options.references, err = serverref.ParseAll(specs); err != nil {
+			return options, err
+		}
+		if options.references != nil && !options.querylog {
+			return options, errors.New("reference requires querylog")
+		}
 	}
 	timeout, err := config.text(keyReferenceTimeout)
 	if err != nil {
@@ -254,11 +304,79 @@ func resolveServeOptions(flags *pflag.FlagSet) (serveOptions, error) {
 	if err := serverref.ValidateTimeout(options.referenceTimeout); err != nil {
 		return options, err
 	}
-	options.listen, err = normalizeListen(options.listen)
+	options.listen, err = normalizeListen(options.listen, clusterMode)
 	return options, err
 }
 
-func normalizeListen(address string) (string, error) {
+func resolveClusterOptions(config commandConfig) (*pgserver.ClusterConfig, error) {
+	cluster := &pgserver.ClusterConfig{}
+	for _, field := range []struct {
+		key    string
+		target *string
+	}{
+		{keyBootstrapUser, &cluster.BootstrapUser},
+		{keyBootstrapPassword, &cluster.BootstrapPassword},
+		{keyBootstrapDatabase, &cluster.BootstrapDatabase},
+		{keyReferenceCluster, &cluster.Reference},
+	} {
+		value, err := config.text(field.key)
+		if err != nil {
+			return nil, err
+		}
+		*field.target = value
+	}
+	var err error
+	if cluster.SocketDir, err = config.path(keySocketDir); err != nil {
+		return nil, err
+	}
+	if cluster.Settings, err = config.list(keySetting); err != nil {
+		return nil, err
+	}
+	rules, err := config.list(keyHBA)
+	if err != nil {
+		return nil, err
+	}
+	if cluster.HBA, err = parseHBARules(rules); err != nil {
+		return nil, err
+	}
+	return cluster, nil
+}
+
+func parseHBARules(rules []string) ([]pgserver.HBARule, error) {
+	if rules == nil {
+		return nil, nil
+	}
+	hba := make([]pgserver.HBARule, len(rules))
+	for i, rule := range rules {
+		fields := strings.Fields(rule)
+		switch {
+		case len(fields) == 4 && fields[0] == "local" && fields[1] == "all" && fields[2] == "all":
+			hba[i] = pgserver.HBARule{Type: fields[0], Method: fields[3]}
+		case len(fields) == 5 && fields[0] == "host" && fields[1] == "all" && fields[2] == "all":
+			hba[i] = pgserver.HBARule{Type: fields[0], Address: fields[3], Method: fields[4]}
+		default:
+			return nil, fmt.Errorf("invalid hba rule %d: expected 'local all all METHOD' or 'host all all ADDRESS METHOD'", i+1)
+		}
+	}
+	return hba, nil
+}
+
+// Only detect whether a Unix transport was requested; the server parses its
+// directory GUC and checks it against SocketDir.
+func hasSocketDirectory(settings []string) bool {
+	for i := len(settings) - 1; i >= 0; i-- {
+		name, value, ok := strings.Cut(settings[i], "=")
+		if ok && strings.EqualFold(name, "unix_socket_directories") {
+			return strings.TrimSpace(value) != ""
+		}
+	}
+	return false
+}
+
+func normalizeListen(address string, cluster bool) (string, error) {
+	if cluster && address == "" {
+		return "", nil
+	}
 	if !strings.Contains(address, ":") {
 		address = net.JoinHostPort("127.0.0.1", address)
 	}
@@ -267,6 +385,9 @@ func normalizeListen(address string) (string, error) {
 		return "", fmt.Errorf("invalid listen address: %w", err)
 	}
 	if port == "" {
+		if cluster {
+			return address, nil
+		}
 		return "", errors.New("listen port is required")
 	}
 	for _, c := range port {
@@ -281,10 +402,39 @@ func normalizeListen(address string) (string, error) {
 	return address, nil
 }
 
-// serveArguments is the daemon child's complete configuration; the child
-// environment carries no configuration variables (see childEnvironment).
+// serveArguments reconstructs the resolved configuration for the daemon.
+// The bootstrap password and cluster reference URL travel only in its environment.
 func serveArguments(options serveOptions) []string {
-	args := []string{"serve", "--listen", options.listen, "--userfile", options.userfile, "--pidfile", options.pidfile}
+	args := []string{"serve", "--listen", options.listen, "--pidfile", options.pidfile}
+	if options.cluster == nil {
+		args = append(args, "--userfile", options.userfile)
+	} else {
+		cluster := options.cluster
+		args = append(args, "--cluster")
+		for _, field := range []struct{ key, value string }{
+			{keyBootstrapUser, cluster.BootstrapUser},
+			{keyBootstrapDatabase, cluster.BootstrapDatabase},
+			{keySocketDir, cluster.SocketDir},
+		} {
+			if field.value != "" {
+				args = append(args, "--"+field.key, field.value)
+			}
+		}
+		if cluster.HBA != nil && len(cluster.HBA) == 0 {
+			args = append(args, "--hba=")
+		}
+		for _, rule := range cluster.HBA {
+			switch rule.Type {
+			case "local":
+				args = append(args, "--hba", "local all all "+rule.Method)
+			case "host":
+				args = append(args, "--hba", "host all all "+rule.Address+" "+rule.Method)
+			}
+		}
+		for _, setting := range cluster.Settings {
+			args = append(args, "--setting", setting)
+		}
+	}
 	if options.dumpdir != "" {
 		args = append(args, "--dumpdir", options.dumpdir)
 	}

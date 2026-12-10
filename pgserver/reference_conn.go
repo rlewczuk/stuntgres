@@ -23,11 +23,12 @@ import (
 // referenceSession is an authenticated PostgreSQL connection after its first
 // ReadyForQuery. The forwarder owns it; pid and key never change.
 type referenceSession struct {
-	conn   net.Conn
-	reader *bufio.Reader
-	writer *bufio.Writer
-	pid    uint32
-	key    []byte
+	conn        net.Conn
+	reader      *bufio.Reader
+	writer      *bufio.Writer
+	pid         uint32
+	key         []byte
+	lexSettings referenceLexSettings // startup snapshot, immutable after login
 }
 
 // referenceStartup is what the client's startup contributes to the reference
@@ -138,8 +139,13 @@ func (s *referenceSession) login(c *serverref.Config, startup referenceStartup) 
 			return backendError(message)
 		case 'Z':
 			return nil
-		case 'S', 'N', 'v':
-			// Startup reports are never captured; the client sees stuntgres's.
+		case 'S':
+			// Keep only the lexical settings for credential attribution.
+			// Startup replies themselves are never included in the capture.
+			_, decoded := decodeBackend(tag, message, nil)
+			s.lexSettings.parameter(decoded)
+		case 'N', 'v':
+			// The client sees stuntgres's startup reports.
 		default:
 			return fmt.Errorf("reference sent unexpected startup message %q", tag)
 		}

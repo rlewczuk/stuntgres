@@ -2,7 +2,10 @@ package settings
 
 import (
 	"fmt"
+	"iter"
+	"maps"
 	"sort"
+	"strings"
 	"sync"
 
 	"stuntgres/internal/sqlstate"
@@ -11,9 +14,10 @@ import (
 // Registry owns shared metadata, immutable after construction. Value copies
 // intentionally share its map and slice; readers must not mutate them.
 type Registry struct {
-	definitions map[string]Definition
-	order       []string
-	defaults    *sessionDefaults
+	definitions  map[string]Definition
+	order        []string
+	placeholders map[string]Value
+	defaults     *sessionDefaults
 }
 
 // Startup is the immutable startup configuration a registry boots from.
@@ -134,6 +138,72 @@ func newRegistry(registered []Definition, startup Startup) Registry {
 	}
 	sort.Strings(r.order)
 	return r
+}
+
+// WithStartupOptions validates every command-line assignment in order before
+// publishing a private registry image. Unknown dotted names are placeholders,
+// never entries in the definition registry.
+func (r Registry) WithStartupOptions(assignments []string) (Registry, error) {
+	clonedDefinitions, clonedPlaceholders := false, false
+	for _, assignment := range assignments {
+		name, input, ok := strings.Cut(assignment, "=")
+		if !ok {
+			return Registry{}, sqlstate.New("42601", fmt.Sprintf("-c %s requires a value", name))
+		}
+		key := FoldName(name)
+		d, known := r.definitions[key]
+		if !known {
+			if !strings.Contains(name, ".") {
+				_, err := r.Lookup(name)
+				return Registry{}, err
+			}
+			if !CustomName(name) {
+				return Registry{}, InvalidCustomName(name)
+			}
+			v, err := (Definition{Name: key, Type: String}).Parse(input)
+			if err != nil {
+				return Registry{}, err
+			}
+			if !clonedPlaceholders {
+				r.placeholders = maps.Clone(r.placeholders)
+				if r.placeholders == nil {
+					r.placeholders = make(map[string]Value)
+				}
+				clonedPlaceholders = true
+			}
+			r.placeholders[key] = v
+			continue
+		}
+		if d.Access == ReadOnly {
+			return Registry{}, sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed`, DisplayName(d.Name)))
+		}
+		v, err := d.Parse(input)
+		if err != nil {
+			return Registry{}, err
+		}
+		if !clonedDefinitions {
+			r.definitions = maps.Clone(r.definitions)
+			clonedDefinitions = true
+		}
+		d.NativeStartup = &StartupDefault{Value: d.Format(v), Source: "command line"}
+		d.startupValue = v
+		r.definitions[key] = d
+	}
+	if len(assignments) != 0 {
+		r.defaults = &sessionDefaults{}
+	}
+	return r, nil
+}
+
+// StartupPlaceholders visits configured custom values outside pg_settings.
+func (r Registry) StartupPlaceholders() iter.Seq2[string, Value] {
+	return maps.All(r.placeholders)
+}
+
+// StartupPlaceholder returns the command-line text of a folded custom name.
+func (r Registry) StartupPlaceholder(name string) (string, bool) {
+	value, ok := r.placeholders[name]
+	return value.Text, ok
 }
 
 // Lookup finds a definition by case-folded name, or fails with 42704.

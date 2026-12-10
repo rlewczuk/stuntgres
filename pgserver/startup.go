@@ -1,6 +1,7 @@
 package pgserver
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"stuntgres/internal/serverref"
 	"time"
 
+	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
@@ -43,7 +46,8 @@ func acceptedTCPEndpoint(addr net.Addr) netip.AddrPort {
 // Startup errors are returned to the connection owner, which sends the fatal
 // diagnostic and retires any session/registration created during admission.
 func (c *client) startup() (bool, error) {
-	if err := c.socket.SetDeadline(time.Now().Add(30 * time.Second)); err != nil {
+	deadline := time.Now().Add(30 * time.Second)
+	if err := c.socket.SetDeadline(deadline); err != nil {
 		return false, err
 	}
 	var sslSeen, gssSeen bool
@@ -125,69 +129,48 @@ func (c *client) startup() (bool, error) {
 	if replication, ok := pairs["replication"]; ok && replication != "false" {
 		return false, startupError("0A000", "replication connections are not supported")
 	}
-	if err := c.wire.send('R', appendInt32(nil, 3)); err != nil {
-		return false, err
-	}
-	if err := c.wire.flush(); err != nil {
-		return false, err
-	}
-	message, err := c.wire.readMessage(nil)
-	if err != nil {
-		return false, err
-	}
-	if message.Tag != 'p' {
-		return false, startupError("08P01", "expected password response")
-	}
-	password, err := pgsession.ConsumeString(&message.Body)
-	if err != nil {
-		return false, err
-	}
-	if len(message.Body) != 0 {
-		return false, startupError("08P01", "trailing bytes in password response")
-	}
-	a, exists := c.server.users[c.user]
-	verifier := a
-	if !exists {
-		verifier = c.server.dummy
-	}
-	verified := serverauth.VerifyPassword(verifier, password)
-	if !exists || !verified {
-		authErr := startupError("28P01", fmt.Sprintf("password authentication failed for user \"%s\"", c.user))
-		if c.server.logs != nil {
-			if err := c.server.logs.operational(c.ctx, slog.LevelError, "authentication failure", "connection_id", c.id, "user", c.user, "database", c.database); err != nil {
-				return false, errors.Join(authErr, err)
-			}
-		}
-		return false, authErr
-	}
-	db, exists := c.server.databases[c.database]
-	if !exists {
-		return false, startupError("3D000", fmt.Sprintf("database \"%s\" does not exist", c.database))
-	}
-	if !allowed(a, c.database) {
-		return false, startupError("42501", fmt.Sprintf("permission denied for database %q", c.database))
-	}
-	defaults, err := startupOptions(pairs["options"])
-	if err != nil {
-		return false, err
-	}
-	for name, value := range pairs {
-		switch name {
-		case "user", "database", "options", "replication":
-			continue
-		}
-		if strings.HasPrefix(name, "_pq_.") {
-			continue
-		}
-		defaults[startupSettingName(name)] = value
-	}
-	c.db = db
-	var applicationNotice *sqlstate.Error
-	c.session, applicationNotice, err = pgsession.Start(c.ctx, pgsession.StartConfig{
-		Engine: db.engine, ID: ids.SessionID(c.id), Role: c.user, Defaults: defaults, Known: db.settings,
+	ctx := c.ctx
+	start := pgsession.StartConfig{
+		ID: ids.SessionID(c.id), Role: c.user,
 		ClientEndpoint: acceptedTCPEndpoint(c.socket.RemoteAddr()),
 		ServerEndpoint: acceptedTCPEndpoint(c.socket.LocalAddr()),
-	})
+	}
+	cluster := c.server.cluster
+	if cluster == nil {
+		db, err := c.authenticateUserfile()
+		if err != nil {
+			return false, err
+		}
+		start.Defaults, err = connectionDefaults(pairs)
+		if err != nil {
+			return false, err
+		}
+		c.db, start.Engine, start.Known = db, db.engine, db.settings
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+		defer cancel()
+		principal, err := c.authenticateCluster(ctx)
+		if err != nil {
+			return false, err
+		}
+		// In cluster mode authentication and admission are separate protocol
+		// phases: even a later FATAL must follow a flushed AuthenticationOk.
+		if err := c.wire.authResponse(0, nil); err != nil {
+			return false, err
+		}
+		if err := c.wire.flush(); err != nil {
+			return false, err
+		}
+		if principal == (authorization.PrincipalRef{}) {
+			return false, startupError("28000", fmt.Sprintf(`role "%s" does not exist`, c.user))
+		}
+		start.Engine, start.Principal = cluster.engine, principal
+		start.Database = core.DatabaseSelector{Name: c.database, Explicit: true}
+		start.LoadDefaults = func() (map[string]string, error) { return connectionDefaults(pairs) }
+	}
+	var applicationNotice *sqlstate.Error
+	c.session, applicationNotice, err = pgsession.Start(ctx, start)
 	if applicationNotice != nil {
 		if writeErr := c.wire.notice(*applicationNotice); writeErr != nil {
 			return false, writeErr
@@ -198,14 +181,22 @@ func (c *client) startup() (bool, error) {
 	}
 	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 	c.wire.text = c.ps.Codec()
-	if db.reference != nil {
-		c.startReference(db.reference, pairs, negotiated)
+	if cluster != nil {
+		c.database = c.session.DatabaseName
+		if cluster.reference != nil {
+			ref := cluster.reference.ForDatabase(c.database)
+			c.startReference(&ref, pairs, negotiated)
+		}
+	} else if c.db.reference != nil {
+		c.startReference(c.db.reference, pairs, negotiated)
 	}
 	if err := c.server.register(c); err != nil {
 		return false, err
 	}
-	if err := c.wire.send('R', appendInt32(nil, 0)); err != nil {
-		return false, err
+	if cluster == nil {
+		if err := c.wire.authResponse(0, nil); err != nil {
+			return false, err
+		}
 	}
 	if err := c.ps.ReportSettings(); err != nil {
 		return false, err
@@ -226,6 +217,69 @@ func (c *client) startup() (bool, error) {
 	}
 	c.wire.authenticated = true
 	return true, nil
+}
+
+func (c *client) authenticateUserfile() (*database, error) {
+	if err := c.wire.authResponse(3, nil); err != nil {
+		return nil, err
+	}
+	if err := c.wire.flush(); err != nil {
+		return nil, err
+	}
+	message, err := c.wire.readMessage(nil)
+	if err != nil {
+		return nil, err
+	}
+	if message.Tag != 'p' {
+		return nil, startupError("08P01", "expected password response")
+	}
+	password, err := pgsession.ConsumeString(&message.Body)
+	if err != nil {
+		return nil, err
+	}
+	if len(message.Body) != 0 {
+		return nil, startupError("08P01", "trailing bytes in password response")
+	}
+	a, exists := c.server.users[c.user]
+	verifier := a
+	if !exists {
+		verifier = c.server.dummy
+	}
+	verified := serverauth.VerifyPassword(verifier, password)
+	if !exists || !verified {
+		authErr := startupError("28P01", fmt.Sprintf("password authentication failed for user \"%s\"", c.user))
+		if c.server.logs != nil {
+			if err := c.server.logs.operational(c.ctx, slog.LevelError, "authentication failure", "connection_id", c.id, "user", c.user, "database", c.database); err != nil {
+				return nil, errors.Join(authErr, err)
+			}
+		}
+		return nil, authErr
+	}
+	db, exists := c.server.databases[c.database]
+	if !exists {
+		return nil, startupError("3D000", fmt.Sprintf("database \"%s\" does not exist", c.database))
+	}
+	if !allowed(a, c.database) {
+		return nil, startupError("42501", fmt.Sprintf("permission denied for database %q", c.database))
+	}
+	return db, nil
+}
+
+func connectionDefaults(pairs map[string]string) (map[string]string, error) {
+	defaults, err := startupOptions(pairs["options"])
+	if err != nil {
+		return nil, err
+	}
+	for name, value := range pairs {
+		switch name {
+		case "user", "database", "options", "replication":
+			continue
+		}
+		if !strings.HasPrefix(name, "_pq_.") {
+			defaults[startupSettingName(name)] = value
+		}
+	}
+	return defaults, nil
 }
 
 // Every key/value is terminated, followed by exactly one empty key. Keep wire

@@ -22,7 +22,7 @@ import (
 // All strings are rendered from the immutable capture before writer I/O.
 func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 	c := s.Capture
-	bootstrap, _ := c.OriginalRoles.Lookup("postgres")
+	bootstrap := c.OriginalRoles.BootstrapRef()
 	stats, _ := c.OriginalRoles.Lookup("pg_read_all_stats")
 	monitor, _ := c.OriginalRoles.Lookup("pg_monitor")
 	var statements []string
@@ -38,7 +38,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 		var table, column, locator string
 		switch d := d.(type) {
 		case *catalog.Namespace:
-			if namespaceACLReconstructed(c, d, bootstrap.Ref) {
+			if namespaceACLReconstructed(c, d, bootstrap) {
 				continue
 			}
 			table, column = "pg_namespace", "nspacl"
@@ -82,7 +82,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				d.Address().ObjectID != pgcatalog.HBAFileRulesOID {
 				continue
 			}
-			if restrictedStatsACLReconstructed(d, bootstrap.Ref, stats.Ref) {
+			if restrictedStatsACLReconstructed(d, bootstrap, stats.Ref) {
 				continue
 			}
 			if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
@@ -128,16 +128,16 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			}
 			continue
 		case *catalog.Procedure:
-			if restrictedStatsACLReconstructed(d, bootstrap.Ref, stats.Ref) {
+			if restrictedStatsACLReconstructed(d, bootstrap, stats.Ref) {
 				continue
 			}
-			if genericFileACLReconstructed(d, bootstrap.Ref, monitor.Ref) {
+			if genericFileACLReconstructed(d, bootstrap, monitor.Ref) {
 				continue
 			}
-			if recoveryControlACLReconstructed(d, bootstrap.Ref) ||
-				serverSignalACLReconstructed(d, bootstrap.Ref) ||
-				walPositionACLReconstructed(d, bootstrap.Ref) ||
-				backupControlACLReconstructed(d, bootstrap.Ref) {
+			if recoveryControlACLReconstructed(d, bootstrap) ||
+				serverSignalACLReconstructed(d, bootstrap) ||
+				walPositionACLReconstructed(d, bootstrap) ||
+				backupControlACLReconstructed(d, bootstrap) {
 				continue
 			}
 			if !acl.Explicit &&
@@ -181,7 +181,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			identity := catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(d.Name()) + "(" + args.String() + ")"
 			locator = "oid=" + dump.CommentLiteral(identity) + "::pg_catalog.regprocedure"
 		case *catalog.Language:
-			if !acl.Explicit && owner == bootstrap.Ref {
+			if !acl.Explicit && owner == bootstrap {
 				continue
 			}
 			table, column = "pg_language", "lanacl"

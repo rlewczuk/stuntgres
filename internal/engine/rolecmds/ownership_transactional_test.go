@@ -140,7 +140,7 @@ func TestRoleOwnershipTransactionalRoleOverlay(t *testing.T) {
 	nondeletion := *auth.RoleRecord
 	survivors := append([]authorization.Membership(nil), fixtureEdges(auth.RoleRecord)...)
 	survivors[0].Set = !survivors[0].Set
-	setFixtureEdges(&nondeletion, survivors)
+	enginetest.SetFixtureEdges(&nondeletion, survivors)
 	nondeletion.Revision++
 	second.RoleCandidateRecord = &nondeletion
 	if err := core.StageValidateRoleCandidate(second, auth.RoleRecord); err == nil {
@@ -230,7 +230,7 @@ func TestRoleOwnershipTransactionalPublication(t *testing.T) {
 				next := *stage.RoleCandidateRecord
 				edges := append([]authorization.Membership(nil), fixtureEdges(&next)...)
 				edges[0].Set = !edges[0].Set
-				setFixtureEdges(&next, edges)
+				enginetest.SetFixtureEdges(&next, edges)
 				stage.RoleCandidateRecord = &next
 			}
 			state, roles := e.Catalog.State, e.RoleStore.Published

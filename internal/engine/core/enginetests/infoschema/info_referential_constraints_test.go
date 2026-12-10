@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
@@ -236,7 +237,7 @@ func TestInfoReferentialConstraintsCapture(t *testing.T) {
 				edges = append(edges, edge)
 			}
 		}
-		setFixtureEdges(roles, edges)
+		enginetest.SetFixtureEdges(roles, edges)
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.f.e.Mu.Lock()
 		captured, err := core.EngineOpenRelationSourceAndUnlock(scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)

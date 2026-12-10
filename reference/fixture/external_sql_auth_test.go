@@ -64,4 +64,17 @@ func TestExternalSQLProviderAuthObservation(t *testing.T) {
 			}
 		})
 	}
+	t.Run("scram_iterations", func(t *testing.T) {
+		challenge := append([]byte{0, 0, 0, 11}, "r=nonce,s=c2FsdA==,i=8192"...)
+		input := append(auth(10), frame('R', challenge)...)
+		input = append(input, frame('E', []byte("ignored"))...)
+		var iterations scramIterationObservation
+		o := externalSQLAuthObservation{scramIterations: &iterations}
+		for i := range input {
+			o.consume(input[i : i+1])
+		}
+		if got := iterations.count; got != 8192 {
+			t.Fatalf("fragmented SCRAM challenge iterations: got %d want 8192", got)
+		}
+	})
 }

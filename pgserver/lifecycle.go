@@ -123,6 +123,7 @@ func (s *Server) Close() error {
 	default:
 		s.stage = stageClosed
 		s.cfg.Accounts = nil
+		s.cfg.Cluster = nil
 		s.mu.Unlock()
 		result := s.logs.Close()
 		s.mu.Lock()
@@ -190,14 +191,14 @@ func (s *Server) finalize() {
 	s.core.workers.Wait()
 	close(s.stopWatch)
 	<-s.watchDone
-	var final error
+	final := s.core.releaseUnix()
 	s.mu.Lock()
 	graceful := s.terminal == terminalGraceful
 	if graceful && s.cfg.DumpDir != "" {
 		ctx, cancel := context.WithCancel(context.Background())
 		s.activeCancel = cancel
 		s.mu.Unlock()
-		final = s.dumpCycle(ctx, false)
+		final = errors.Join(final, s.dumpCycle(ctx, false))
 		cancel()
 		s.mu.Lock()
 		s.activeCancel = nil

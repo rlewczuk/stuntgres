@@ -34,6 +34,15 @@ func EnsureStarted() error {
 	return referenceStartupErr
 }
 
+func startPinnedPostgres(ctx context.Context, user, password, database string, options ...testcontainers.ContainerCustomizer) (*postgres.PostgresContainer, error) {
+	base := []testcontainers.ContainerCustomizer{
+		postgres.WithDatabase(database), postgres.WithUsername(user),
+		postgres.WithPassword(password), postgres.BasicWaitStrategies(),
+		testcontainers.WithEnv(map[string]string{"POSTGRES_INITDB_ARGS": "--locale=C --encoding=UTF8"}),
+	}
+	return postgres.Run(ctx, referenceImage, append(base, options...)...)
+}
+
 func referenceStart() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -67,12 +76,9 @@ func referenceStart() error {
 		args = append(args, "-c", "shared_preload_libraries="+strings.Join(preload, ","))
 	}
 	options := []testcontainers.ContainerCustomizer{
-		postgres.WithDatabase("stuntgres_reference"), postgres.WithUsername("stuntgres"),
-		postgres.WithPassword("stuntgres"), postgres.BasicWaitStrategies(),
 		testcontainers.WithCmdArgs(args...),
-		testcontainers.WithEnv(map[string]string{"POSTGRES_INITDB_ARGS": "--locale=C --encoding=UTF8"}),
+		testcontainers.WithFiles(thesaurusOracleFiles()...),
 	}
-	options = append(options, testcontainers.WithFiles(thesaurusOracleFiles()...))
 	if legacyCryptoProvider {
 		const path = "/tmp/stuntgres-openssl.cnf"
 		const config = `openssl_conf = openssl_init
@@ -92,7 +98,7 @@ activate = 1
 				Reader: strings.NewReader(config), ContainerFilePath: path, FileMode: 0o644,
 			}))
 	}
-	Container, err = postgres.Run(ctx, referenceImage, options...)
+	Container, err = startPinnedPostgres(ctx, "stuntgres", "stuntgres", "stuntgres_reference", options...)
 	if err != nil {
 		return fmt.Errorf("container: %w", err)
 	}

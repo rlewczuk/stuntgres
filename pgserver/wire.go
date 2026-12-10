@@ -100,19 +100,57 @@ func (w *wireCodec) readMessage(buffer []byte) (frontendMessage, error) {
 	case 'P', 'B', 'Q', 'F', 'd':
 		maximum = maxMessageLength
 	}
-	var header [4]byte
-	if _, err := io.ReadFull(w.reader, header[:]); err != nil {
-		return frontendMessage{}, err
-	}
-	length, err := frameLength(header[:], 4, maximum)
-	if err != nil {
-		return frontendMessage{}, err
-	}
-	buffer, err = w.readBody(buffer, length)
+	buffer, err = w.readFrame(buffer, maximum)
 	if err != nil {
 		return frontendMessage{}, err
 	}
 	return frontendMessage{Tag: tag, Body: buffer}, nil
+}
+
+func (w *wireCodec) readFrame(buffer []byte, maximum uint32) ([]byte, error) {
+	var header [4]byte
+	if _, err := io.ReadFull(w.reader, header[:]); err != nil {
+		return buffer, err
+	}
+	length, err := frameLength(header[:], 4, maximum)
+	if err != nil {
+		return buffer, err
+	}
+	return w.readBody(buffer, length)
+}
+
+// startupAuthWire rejects unexpected tags and oversized frames before reading
+// their bodies; the active authentication mechanism sets the wire limit.
+type startupAuthWire struct {
+	wire *wireCodec
+	body []byte
+}
+
+func (a *startupAuthWire) ReadAuth(kind string, maxLength uint32) ([]byte, error) {
+	tag, err := a.wire.reader.ReadByte()
+	if err != nil {
+		return nil, err
+	}
+	if tag != 'p' {
+		return nil, framingError("08P01", fmt.Sprintf("expected %s response, got message type %d", kind, tag))
+	}
+	a.body, err = a.wire.readFrame(a.body, maxLength)
+	if errors.Is(err, errInvalidFrame) {
+		return nil, framingError("08P01", "invalid message length")
+	}
+	return a.body, err
+}
+
+func (a *startupAuthWire) SendAuth(code uint32, body []byte) error {
+	if err := a.wire.authResponse(code, body); err != nil {
+		return err
+	}
+	return a.wire.flush()
+}
+
+func (w *wireCodec) authResponse(code uint32, body []byte) error {
+	var payload [64]byte
+	return w.send('R', append(appendInt32(payload[:0], code), body...))
 }
 
 func (w *wireCodec) send(tag byte, body []byte) error {

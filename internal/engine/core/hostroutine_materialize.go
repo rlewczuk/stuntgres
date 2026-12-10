@@ -99,7 +99,7 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 	if err != nil {
 		return err
 	}
-	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
+	owner := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
 	for _, runtime := range e.Catalog.HostRuntimes {
 		var handler ids.ObjectAddress
 		for _, p := range catalog.OfKind[*catalog.Procedure](read.Descriptors()) {
