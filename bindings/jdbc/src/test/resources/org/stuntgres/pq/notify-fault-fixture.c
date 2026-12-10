@@ -23,6 +23,9 @@ int notify_poll(struct pollfd *, nfds_t, int);
 #define clock_gettime notify_clock
 #define poll notify_poll
 #define Java_org_stuntgres_pq_ConnNotify_notifies0 notify_body
+#elif defined(NOTIFY_FIXTURE_UTIL)
+#define clock_gettime notify_clock
+#define poll notify_poll
 #else
 #include <pthread.h>
 #include <stdbool.h>

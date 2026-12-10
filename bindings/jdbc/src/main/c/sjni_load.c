@@ -72,6 +72,111 @@ resolve(void *handle, const char *prefix, struct sjni_api *api, int *features,
     return count;
 }
 
+static int
+set_broker_target(struct broker *b, void *target)
+{
+    if (pthread_mutex_lock(&b->mutex) != 0)
+        return SJNI_BROKER_STOP;
+    b->target = target;
+    return sjni_broker_release(b);
+}
+
+static int
+admit_broker_target(struct broker *b, const struct stat *st, void *handle,
+                    void **previous, char **path_copy, char **prefix_copy)
+{
+    if (pthread_mutex_lock(&b->mutex) != 0)
+        return SJNI_BROKER_STOP;
+    *previous = b->target;
+    if (!b->resident) {
+        b->resident = 1;
+        b->dev = (uint64_t) st->st_dev;
+        b->ino = (uint64_t) st->st_ino;
+        b->path = *path_copy;
+        b->prefix = *prefix_copy;
+        *path_copy = NULL;
+        *prefix_copy = NULL;
+    }
+    b->target = handle;
+    return sjni_broker_release(b);
+}
+
+static int
+record_broker_witness(struct broker *b, uintptr_t bias, uintptr_t witness)
+{
+    if (pthread_mutex_lock(&b->mutex) != 0)
+        return SJNI_BROKER_STOP;
+    b->bias = bias;
+    b->witness = witness;
+    return sjni_broker_release(b);
+}
+
+static int
+rollback_broker_target(struct broker *b, void *previous, int disappeared,
+                       char **discard_path, char **discard_prefix)
+{
+    if (pthread_mutex_lock(&b->mutex) != 0)
+        return SJNI_BROKER_STOP;
+    b->target = previous;
+    if (disappeared) {
+        *discard_path = b->path;
+        *discard_prefix = b->prefix;
+        b->path = NULL;
+        b->prefix = NULL;
+        b->resident = 0;
+        b->dev = b->ino = 0;
+        b->bias = b->witness = 0;
+    }
+    return sjni_broker_release(b);
+}
+
+static int
+open_target_masked(struct broker *b, const struct stat *st, char **deps, int ndeps,
+                   const char *path, char **path_copy, char **prefix_copy,
+                   void **handle_out, void **previous_out, char *err, size_t errsize)
+{
+    sigset_t all, old;
+    void *handle = NULL;
+    int broker_rc = SJNI_BROKER_OK, rc;
+    *handle_out = NULL;
+    if (sigfillset(&all) != 0) {
+        snprintf(err, errsize, "cannot load %s: cannot prepare signal mask: %s",
+                 path, strerror(errno));
+        return SJNI_BROKER_OK;
+    }
+    rc = pthread_sigmask(SIG_SETMASK, &all, &old);
+    if (rc != 0) {
+        snprintf(err, errsize, "cannot load %s: cannot block signals: %s", path, strerror(rc));
+        return SJNI_BROKER_OK;
+    }
+    for (int i = 0; i < ndeps; i++) {
+        if (dlopen(deps[i], RTLD_NOW | RTLD_LOCAL) == NULL) {
+            snprintf(err, errsize / 2, "cannot load %s: %s", deps[i], sjni_broker_loader_error());
+            break;
+        }
+    }
+    if (err[0] == '\0') {
+        handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+        if (handle == NULL)
+            snprintf(err, errsize / 2, "cannot load %s: %s", path, sjni_broker_loader_error());
+        else
+            broker_rc = admit_broker_target(b, st, handle, previous_out, path_copy, prefix_copy);
+    }
+    rc = pthread_sigmask(SIG_SETMASK, &old, NULL); /* One acquired-mask restore. */
+    if (broker_rc == SJNI_BROKER_STOP)
+        return SJNI_BROKER_STOP;
+    if (rc != 0) {
+        size_t used = strlen(err);
+        if (used != 0)
+            snprintf(err + used, errsize - used, "; cannot restore signal mask: %s", strerror(rc));
+        else
+            snprintf(err, errsize, "cannot load %s: cannot restore signal mask: %s",
+                     path, strerror(rc));
+    }
+    *handle_out = handle;
+    return SJNI_BROKER_OK;
+}
+
 /* The logical flight owns mutable payload; all external work is physically unlocked. */
 static int
 load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
@@ -79,14 +184,13 @@ load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
 {
     struct stat st;
     struct sjni_api api;
-    sigset_t all, old;
     char missing[1024];
     char *path_copy = NULL, *prefix_copy = NULL;
     char *shim_path = NULL, *shim_prefix = NULL;
     char *discard_path = NULL, *discard_prefix = NULL;
     void *handle = NULL, *previous = NULL;
     uintptr_t bias = 0, witness = 0;
-    int ok = 0, features = 0, nmissing, rc, have_witness = 0;
+    int ok = 0, result = 0, features = 0, nmissing, have_witness = 0;
     int sync_failure = 0, publish = 0;
     if ((*env)->ExceptionCheck(env))
         goto complete;
@@ -128,66 +232,23 @@ load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
     shim_prefix = strdup(prefix);
     if (shim_prefix == NULL)
         goto out_of_memory;
-    if (sigfillset(&all) != 0) {
-        snprintf(err, errsize, "cannot load %s: cannot prepare signal mask: %s",
-                 path, strerror(errno));
-        goto complete;
-    }
-    rc = pthread_sigmask(SIG_SETMASK, &all, &old);
-    if (rc != 0) {
-        snprintf(err, errsize, "cannot load %s: cannot block signals: %s", path, strerror(rc));
-        goto complete;
-    }
-    for (int i = 0; i < ndeps; i++) {
-        if (dlopen(deps[i], RTLD_NOW | RTLD_LOCAL) == NULL) {
-            snprintf(err, errsize / 2, "cannot load %s: %s", deps[i], sjni_broker_loader_error());
-            break;
-        }
-    }
-    if (err[0] == '\0') {
-        handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-        if (handle == NULL)
-            snprintf(err, errsize / 2, "cannot load %s: %s", path, sjni_broker_loader_error());
-        else {
-            if (pthread_mutex_lock(&b->mutex) != 0)
-                return SJNI_BROKER_STOP;
-            previous = b->target;
-            if (!b->resident) {
-                b->resident = 1;
-                b->dev = (uint64_t) st.st_dev;
-                b->ino = (uint64_t) st.st_ino;
-                b->path = path_copy;
-                b->prefix = prefix_copy;
-                path_copy = NULL;
-                prefix_copy = NULL;
-            }
-            b->target = handle;
-            if (sjni_broker_release(b) == SJNI_BROKER_STOP)
-                return SJNI_BROKER_STOP;
-        }
-    }
-    rc = pthread_sigmask(SIG_SETMASK, &old, NULL); /* One acquired-mask restore. */
-    if (rc != 0) {
-        size_t used = strlen(err);
-        if (used != 0)
-            snprintf(err + used, errsize - used, "; cannot restore signal mask: %s", strerror(rc));
-        else
-            snprintf(err, errsize, "cannot load %s: cannot restore signal mask: %s",
-                     path, strerror(rc));
+    if (open_target_masked(b, &st, deps, ndeps, path, &path_copy, &prefix_copy,
+                           &handle, &previous, err, errsize) == SJNI_BROKER_STOP) {
+        result = SJNI_BROKER_STOP;
+        goto cleanup;
     }
     if (handle == NULL)
         goto complete;
     have_witness = sjni_broker_target_witness(handle, &bias, &witness);
     if (have_witness) {
-        if (pthread_mutex_lock(&b->mutex) != 0)
-            return SJNI_BROKER_STOP;
-        b->bias = bias;
-        b->witness = witness;
-        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
-            return SJNI_BROKER_STOP;
+        if (record_broker_witness(b, bias, witness) == SJNI_BROKER_STOP) {
+            result = SJNI_BROKER_STOP;
+            goto cleanup;
+        }
     } else if (err[0] == '\0') {
         snprintf(err, errsize,
-                 "cannot load %s: cannot inspect loaded native objects: cannot identify target mapping",
+                 "cannot load %s: cannot inspect loaded native objects: "
+                 "cannot identify target mapping",
                  path);
     }
     if (err[0] != '\0')
@@ -201,20 +262,11 @@ load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
         dlclose(handle);
         handle = NULL;
         disappeared = previous == NULL && have_witness && sjni_broker_mapping_gone(bias, witness);
-        if (pthread_mutex_lock(&b->mutex) != 0)
-            return SJNI_BROKER_STOP;
-        b->target = previous;
-        if (disappeared) {
-            discard_path = b->path;
-            discard_prefix = b->prefix;
-            b->path = NULL;
-            b->prefix = NULL;
-            b->resident = 0;
-            b->dev = b->ino = 0;
-            b->bias = b->witness = 0;
+        if (rollback_broker_target(b, previous, disappeared,
+                                   &discard_path, &discard_prefix) == SJNI_BROKER_STOP) {
+            result = SJNI_BROKER_STOP;
+            goto cleanup;
         }
-        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
-            return SJNI_BROKER_STOP;
         goto complete;
     }
     if ((*env)->ExceptionCheck(env))
@@ -224,30 +276,30 @@ load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
         dlclose(handle);
         handle = previous;
     }
-    if (pthread_mutex_lock(&b->mutex) != 0)
-        return SJNI_BROKER_STOP;
-    b->target = handle;
-    if (sjni_broker_release(b) == SJNI_BROKER_STOP)
-        return SJNI_BROKER_STOP;
+    if (set_broker_target(b, handle) == SJNI_BROKER_STOP) {
+        result = SJNI_BROKER_STOP;
+        goto cleanup;
+    }
     publish = 1;
     ok = 1;
     goto complete;
  retain:
     if (previous != NULL) {
         dlclose(handle);
-        if (pthread_mutex_lock(&b->mutex) != 0)
-            return SJNI_BROKER_STOP;
-        b->target = previous;
-        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
-            return SJNI_BROKER_STOP;
+        if (set_broker_target(b, previous) == SJNI_BROKER_STOP) {
+            result = SJNI_BROKER_STOP;
+            goto cleanup;
+        }
     }
     /* Otherwise broker owns handle even though neither success flag was published. */
     goto complete;
  out_of_memory:
     snprintf(err, errsize, "cannot load %s: out of memory", path);
  complete:
-    if (sjni_broker_complete(b, &sync_failure) == SJNI_BROKER_STOP)
-        return SJNI_BROKER_STOP;
+    if (sjni_broker_complete(b, &sync_failure) == SJNI_BROKER_STOP) {
+        result = SJNI_BROKER_STOP;
+        goto cleanup;
+    }
     if (sync_failure != 0) {
         ok = 0;
         if (err[0] == '\0')
@@ -266,13 +318,15 @@ load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
         shim_prefix = NULL;
         atomic_store_explicit(&loaded, 1, memory_order_release);
     }
+    result = ok;
+ cleanup:
     free(path_copy);
     free(prefix_copy);
     free(shim_path);
     free(shim_prefix);
     free(discard_path);
     free(discard_prefix);
-    return ok;
+    return result;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -317,12 +371,16 @@ Java_org_stuntgres_pq_PqLibrary_load0(JNIEnv *env, jclass cls, jobjectArray jdep
     b = sjni_broker_discover(path, err, sizeof err);
     if (b != NULL) {
         int reservation = sjni_broker_reserve(b, path, err, sizeof err);
-        if (reservation == SJNI_BROKER_STOP)
-            return JNI_FALSE;
+        if (reservation == SJNI_BROKER_STOP) {
+            ok = 0;
+            goto done;
+        }
         if (reservation == SJNI_BROKER_OK)
             ok = load_flight(env, b, deps, ndeps, path, prefix, err, sizeof err);
-        if (ok == SJNI_BROKER_STOP)
-            return JNI_FALSE;
+        if (ok == SJNI_BROKER_STOP) {
+            ok = 0;
+            goto done;
+        }
     }
     if (!ok && err[0] != '\0')
         sjni_throw(env, SJNI_KIND_LOAD_FAILED, "%s", err);

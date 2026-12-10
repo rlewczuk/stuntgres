@@ -1,8 +1,5 @@
 /* sjni_notify.c - notifications with a timed wait. */
-#include <errno.h>
-#include <limits.h>
 #include <poll.h>
-#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
@@ -14,78 +11,40 @@ static int
 wait_notification(sjni_conn *conn, jlong timeout_ms, const struct timespec *start,
 				  const char **failure)
 {
-	struct pollfd p = {-1, POLLIN, 0};
+	short		revents = 0;
+	int			saved_errno = 0;
+	int			rc;
 
-	for (;;)
+	rc = sjni_wait_poll(conn->pg, sjni_pq.socket, 1, POLLIN,
+						timeout_ms, start, &revents, &saved_errno);
+	if (rc == SJNI_POLL_TIMEOUT)
+		return 0;
+	if (rc == SJNI_POLL_CLOCK_ERROR)
 	{
-		int			wait_ms = -1;
-		int			rc;
-
-		if (timeout_ms > 0)
-		{
-			struct timespec now;
-			uintmax_t	seconds;
-			long		nanos;
-			long		millis;
-			jlong		left;
-
-			if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
-			{
-				*failure = "monotonic clock failed";
-				return -1;
-			}
-			/* Ordered samples: unsigned subtraction avoids signed overflow. */
-			seconds = (uintmax_t) now.tv_sec - (uintmax_t) start->tv_sec;
-			nanos = now.tv_nsec - start->tv_nsec;
-			if (nanos < 0)
-			{
-				seconds--;
-				nanos += 1000000000L;
-			}
-			if (seconds > (uintmax_t) (timeout_ms / 1000))
-				return 0;
-			left = timeout_ms - (jlong) seconds * 1000;
-			millis = nanos / 1000000;
-			if (left <= millis)
-				return 0;
-			/* Subtract the elapsed floor to round the remainder up. */
-			left -= millis;
-			wait_ms = left > INT_MAX ? INT_MAX : (int) left;
-		}
-		if (p.fd < 0)
-		{
-			p.fd = sjni_pq.socket(conn->pg);
-			if (p.fd < 0)
-			{
-				*failure = "invalid socket descriptor";
-				return -1;
-			}
-		}
-		p.revents = 0;
-		rc = poll(&p, 1, wait_ms);
-		if (rc < 0)
-		{
-			int			saved_errno = errno;
-
-			if (saved_errno == EINTR)
-				continue;
-			*failure = strerror(saved_errno);
-			return -1;
-		}
-		if (rc == 0)
-			continue;
-		if (p.revents & POLLNVAL)
-		{
-			*failure = "poll reported POLLNVAL";
-			return -1;
-		}
-		if (p.revents == 0 || (p.revents & ~(POLLIN | POLLERR | POLLHUP)))
-		{
-			*failure = "unexpected poll events";
-			return -1;
-		}
-		return 1;
+		*failure = "monotonic clock failed";
+		return -1;
 	}
+	if (rc == SJNI_POLL_BAD_FD)
+	{
+		*failure = "invalid socket descriptor";
+		return -1;
+	}
+	if (rc == SJNI_POLL_ERROR)
+	{
+		*failure = strerror(saved_errno);
+		return -1;
+	}
+	if (revents & POLLNVAL)
+	{
+		*failure = "poll reported POLLNVAL";
+		return -1;
+	}
+	if (revents == 0 || (revents & ~(POLLIN | POLLERR | POLLHUP)))
+	{
+		*failure = "unexpected poll events";
+		return -1;
+	}
+	return 1;
 }
 
 JNIEXPORT jobjectArray JNICALL

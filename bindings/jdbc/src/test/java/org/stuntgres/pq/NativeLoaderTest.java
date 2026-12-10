@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -198,4 +200,228 @@ class NativeLoaderTest {
             faultProtocol("fault/load0/" + operation + "/pending/report");
         }
     }
+
+    @Test
+    void brokerStopRestoresSignalMaskAndFreesLocalCopies() throws Exception {
+        Path target = Files.writeString(temporary.resolve("target.so"), "");
+        Path driver = Files.writeString(temporary.resolve("broker-stop-driver.c"),
+            BROKER_STOP_DRIVER);
+        Path binary = temporary.resolve("broker-stop-driver");
+        Path home = Path.of(System.getProperty("java.home"));
+        Path sourceDir = Path.of(System.getProperty("stuntgres.test.basedir"), "src/main/c");
+        Path headers = Path.of(System.getProperty("stuntgres.test.builddir"), "jni");
+        String cc = System.getenv("CC");
+        runProcess(List.of(
+            cc == null || cc.isEmpty() ? "cc" : cc,
+            "-std=c11", "-D_GNU_SOURCE", "-O2", "-g", "-Wall", "-Wextra", "-Werror",
+            "-fPIC", "-fvisibility=hidden",
+            "-I" + home.resolve("include"), "-I" + home.resolve("include/linux"),
+            "-I" + sourceDir, "-I" + headers,
+            "-Wl,--wrap=pthread_mutex_lock,--wrap=dlopen,--wrap=dlclose,--wrap=strdup,--wrap=free",
+            sourceDir.resolve("sjni_load.c").toString(), driver.toString(),
+            "-o", binary.toString(), "-ldl", "-lpthread"));
+        for (String mode : List.of("LOCK_FAIL", "RELEASE_STOP")) {
+            runProcess(List.of(binary.toString(), mode, target.toString()));
+        }
+    }
+
+    private void runProcess(List<String> command) throws Exception {
+        Process process = new ProcessBuilder(command).directory(temporary.toFile())
+            .redirectErrorStream(true).start();
+        String output;
+        try (var in = process.getInputStream()) {
+            output = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(process.waitFor(60, TimeUnit.SECONDS), "timed out: " + command);
+        assertEquals(0, process.exitValue(), command + "\n" + output);
+    }
+
+    private static final String BROKER_STOP_DRIVER = """
+        #undef NDEBUG
+        #include <assert.h>
+        #include <errno.h>
+        #include <pthread.h>
+        #include <signal.h>
+        #include <stdarg.h>
+        #include <stdint.h>
+        #include <stdlib.h>
+        #include <string.h>
+        #include "sjni.h"
+        #include "sjni_load_broker.h"
+        #include "org_stuntgres_pq_PqLibrary.h"
+
+        struct sjni_api sjni_pq;
+        static struct broker test_broker;
+        static const char *target_path;
+        static int fail_lock, throw_calls, complete_calls;
+        static void *tracked[16], *dup_ptrs[8];
+        static int tracked_count, tracked_freed, dup_count, dup_freed;
+
+        int __real_pthread_mutex_lock(pthread_mutex_t *m);
+        int __wrap_pthread_mutex_lock(pthread_mutex_t *m) {
+            if (fail_lock && m == &test_broker.mutex)
+                return EINVAL;
+            return __real_pthread_mutex_lock(m);
+        }
+
+        void *__real_dlopen(const char *file, int mode);
+        void *__wrap_dlopen(const char *file, int mode) {
+            (void) mode;
+            assert(file != NULL && strcmp(file, target_path) == 0);
+            return (void *) (uintptr_t) 0x1234;
+        }
+
+        int __real_dlclose(void *handle);
+        int __wrap_dlclose(void *handle) {
+            (void) handle;
+            return 0;
+        }
+
+        char *__real_strdup(const char *s);
+        char *__wrap_strdup(const char *s) {
+            char *copy = __real_strdup(s);
+            assert(copy != NULL && tracked_count < 16);
+            tracked[tracked_count++] = copy;
+            return copy;
+        }
+
+        void __real_free(void *ptr);
+        void __wrap_free(void *ptr) {
+            if (ptr != NULL) {
+                for (int i = 0; i < tracked_count; i++) {
+                    if (tracked[i] == ptr) {
+                        tracked[i] = NULL;
+                        tracked_freed++;
+                    }
+                }
+                for (int i = 0; i < dup_count; i++) {
+                    if (dup_ptrs[i] == ptr) {
+                        dup_ptrs[i] = NULL;
+                        dup_freed++;
+                    }
+                }
+            }
+            __real_free(ptr);
+        }
+
+        void sjni_throw(JNIEnv *env, int kind, const char *fmt, ...) {
+            (void) env;
+            (void) kind;
+            (void) fmt;
+            throw_calls++;
+        }
+
+        char *sjni_dup_bytes(JNIEnv *env, jbyteArray array, jsize *len) {
+            const char *src = array == (jbyteArray) (uintptr_t) 1 ? target_path : "SPQ";
+            size_t n = strlen(src);
+            char *copy = malloc(n + 1);
+            (void) env;
+            assert(copy != NULL && dup_count < 8);
+            memcpy(copy, src, n + 1);
+            if (len != NULL)
+                *len = (jsize) n;
+            dup_ptrs[dup_count++] = copy;
+            return copy;
+        }
+
+        struct broker *sjni_broker_discover(const char *path, char *err, size_t errsize) {
+            (void) path;
+            (void) err;
+            (void) errsize;
+            return &test_broker;
+        }
+
+        int sjni_broker_reserve(struct broker *b, const char *path, char *err, size_t errsize) {
+            (void) b;
+            (void) path;
+            (void) err;
+            (void) errsize;
+            return SJNI_BROKER_OK;
+        }
+
+        int sjni_broker_release(struct broker *b) {
+            assert(b == &test_broker);
+            assert(pthread_mutex_unlock(&b->mutex) == 0);
+            return SJNI_BROKER_STOP;
+        }
+
+        int sjni_broker_complete(struct broker *b, int *failure) {
+            (void) b;
+            (void) failure;
+            complete_calls++;
+            return SJNI_BROKER_OK;
+        }
+
+        int sjni_broker_legacy_guard(const char *path, const struct stat *st,
+                                     char *err, size_t errsize) {
+            (void) path;
+            (void) st;
+            (void) err;
+            (void) errsize;
+            return 1;
+        }
+
+        int sjni_broker_target_witness(void *handle, uintptr_t *bias, uintptr_t *witness) {
+            (void) handle;
+            (void) bias;
+            (void) witness;
+            abort();
+        }
+
+        int sjni_broker_mapping_gone(uintptr_t bias, uintptr_t witness) {
+            (void) bias;
+            (void) witness;
+            abort();
+        }
+
+        const char *sjni_broker_loader_error(void) {
+            return "mock";
+        }
+
+        static jboolean JNICALL fake_exception_check(JNIEnv *env) {
+            (void) env;
+            return JNI_FALSE;
+        }
+
+        static jsize JNICALL fake_get_array_length(JNIEnv *env, jarray array) {
+            (void) env;
+            (void) array;
+            return 0;
+        }
+
+        int main(int argc, char **argv) {
+            struct JNINativeInterface_ table = {0};
+            const struct JNINativeInterface_ *env_ptr = &table;
+            JNIEnv *env = &env_ptr;
+            sigset_t unblock, after;
+            jboolean ok;
+
+            assert(argc == 3);
+            fail_lock = strcmp(argv[1], "LOCK_FAIL") == 0;
+            assert(fail_lock || strcmp(argv[1], "RELEASE_STOP") == 0);
+            target_path = argv[2];
+            assert(pthread_mutex_init(&test_broker.mutex, NULL) == 0);
+            assert(sigemptyset(&unblock) == 0 && sigaddset(&unblock, SIGUSR1) == 0);
+            assert(pthread_sigmask(SIG_UNBLOCK, &unblock, NULL) == 0);
+            table.ExceptionCheck = fake_exception_check;
+            table.GetArrayLength = fake_get_array_length;
+
+            ok = Java_org_stuntgres_pq_PqLibrary_load0(env, NULL, NULL,
+                (jbyteArray) (uintptr_t) 1, (jbyteArray) (uintptr_t) 2);
+            assert(ok == JNI_FALSE && throw_calls == 0 && complete_calls == 0);
+            assert(pthread_sigmask(SIG_SETMASK, NULL, &after) == 0);
+            assert(sigismember(&after, SIGUSR1) == 0);
+            assert(dup_count == 2 && dup_freed == 2 && tracked_count == 4);
+            if (fail_lock) {
+                assert(tracked_freed == 4 && test_broker.resident == 0);
+            } else {
+                assert(tracked_freed == 2 && test_broker.resident == 1);
+                assert(test_broker.path != NULL && test_broker.prefix != NULL);
+                __wrap_free(test_broker.path);
+                __wrap_free(test_broker.prefix);
+                assert(tracked_freed == 4);
+            }
+            return 0;
+        }
+        """;
 }

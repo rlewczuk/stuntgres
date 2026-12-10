@@ -1,8 +1,12 @@
 /* sjni_util.c - helpers shared by every file of the shim. */
+#include <errno.h>
+#include <limits.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "sjni.h"
 
@@ -182,4 +186,70 @@ sjni_pack_fields(const sjni_pgresult *res, char *out)
 		used += n + 2;
 	}
 	return used;
+}
+
+int
+sjni_wait_poll(const sjni_pgconn *pg, int (*socket_fn)(const sjni_pgconn *),
+			   int cache_fd, short events, jlong timeout_ms,
+			   const struct timespec *start, short *revents_out, int *errno_out)
+{
+	struct pollfd p = {-1, events, 0};
+
+	for (;;)
+	{
+		int			wait_ms = -1;
+		int			rc;
+
+		if (timeout_ms > 0)
+		{
+			struct timespec now;
+			uintmax_t	seconds;
+			long		nanos;
+			long		millis;
+			jlong		left;
+
+			if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+				return SJNI_POLL_CLOCK_ERROR;
+			/* Ordered samples: unsigned subtraction avoids signed overflow. */
+			seconds = (uintmax_t) now.tv_sec - (uintmax_t) start->tv_sec;
+			nanos = now.tv_nsec - start->tv_nsec;
+			if (nanos < 0)
+			{
+				seconds--;
+				nanos += 1000000000L;
+			}
+			if (seconds > (uintmax_t) (timeout_ms / 1000))
+				return SJNI_POLL_TIMEOUT;
+			left = timeout_ms - (jlong) seconds * 1000;
+			millis = nanos / 1000000;
+			if (left <= millis)
+				return SJNI_POLL_TIMEOUT;
+			/* Subtract the elapsed floor to round the remainder up. */
+			left -= millis;
+			wait_ms = left > INT_MAX ? INT_MAX : (int) left;
+		}
+		if (!cache_fd || p.fd < 0)
+		{
+			p.fd = socket_fn(pg);
+			if (p.fd < 0)
+				return SJNI_POLL_BAD_FD;
+		}
+		p.revents = 0;
+		rc = poll(&p, 1, wait_ms);
+		if (rc < 0)
+		{
+			int			saved_errno = errno;
+
+			if (saved_errno == EINTR)
+				continue;
+			if (errno_out != NULL)
+				*errno_out = saved_errno;
+			return SJNI_POLL_ERROR;
+		}
+		if (rc == 0)
+			continue;
+		if (revents_out != NULL)
+			*revents_out = p.revents;
+		return SJNI_POLL_READY;
+	}
 }

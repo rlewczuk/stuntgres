@@ -17,6 +17,7 @@
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 #include <jni.h>
 
@@ -295,6 +296,19 @@ sjni_conn  *sjni_conn_of(JNIEnv *env, jlong handle);
  * not NULL (out must have room for the size a call with NULL returned).
  */
 size_t		sjni_pack_fields(const sjni_pgresult *res, char *out);
+
+/* Return values of sjni_wait_poll(). */
+#define SJNI_POLL_READY       1		/* poll returned > 0; *revents_out set */
+#define SJNI_POLL_TIMEOUT     0		/* monotonic deadline expired */
+#define SJNI_POLL_CLOCK_ERROR (-1)	/* clock_gettime(CLOCK_MONOTONIC) failed */
+#define SJNI_POLL_BAD_FD      (-2)	/* socket_fn returned < 0 */
+#define SJNI_POLL_ERROR       (-3)	/* poll() failed (errno != EINTR); *errno_out set */
+
+int			sjni_wait_poll(const sjni_pgconn *pg,
+						   int (*socket_fn)(const sjni_pgconn *),
+						   int cache_fd, short events,
+						   jlong timeout_ms, const struct timespec *start,
+						   short *revents_out, int *errno_out);
 
 /* ---- helpers: sjni_result.c ---- */
 

@@ -1,6 +1,4 @@
 /* sjni_conn.c - connect, finish and the session accessors. */
-#include <errno.h>
-#include <limits.h>
 #include <poll.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -23,47 +21,16 @@ finish_connect(sjni_conn *conn, jlong timeout_ms)
 
 	for (;;)
 	{
-		struct pollfd p;
-		int			wait_ms = -1;
+		short		events = state == SJNI_POLLING_READING ? POLLIN : POLLOUT;
+		short		revents = 0;
 		int			rc;
 
-		if (timeout_ms > 0)
-		{
-			struct timespec now;
-			uintmax_t	seconds;
-			long		nanos;
-			long		millis;
-			jlong		left;
-
-			if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
-				return poll_failed;
-			/* Ordered samples: unsigned subtraction avoids signed overflow. */
-			seconds = (uintmax_t) now.tv_sec - (uintmax_t) start.tv_sec;
-			nanos = now.tv_nsec - start.tv_nsec;
-			if (nanos < 0)
-			{
-				seconds--;
-				nanos += 1000000000L;
-			}
-			if (seconds > (uintmax_t) (timeout_ms / 1000))
-				return "timeout expired";
-			left = timeout_ms - (jlong) seconds * 1000;
-			millis = nanos / 1000000;
-			if (left <= millis)
-				return "timeout expired";
-			left -= millis;
-			wait_ms = left > INT_MAX ? INT_MAX : (int) left;
-		}
-		p.fd = sjni_pq.socket(conn->pg);
-		if (p.fd < 0)
-			return poll_failed;
-		p.events = state == SJNI_POLLING_READING ? POLLIN : POLLOUT;
-		p.revents = 0;
-		rc = poll(&p, 1, wait_ms);
-		if (rc == 0 || (rc < 0 && errno == EINTR))
-			continue;
-		if (rc < 0 || (p.revents & POLLNVAL) ||
-			!(p.revents & (p.events | POLLERR | POLLHUP)))
+		rc = sjni_wait_poll(conn->pg, sjni_pq.socket, 0, events,
+							timeout_ms, &start, &revents, NULL);
+		if (rc == SJNI_POLL_TIMEOUT)
+			return "timeout expired";
+		if (rc != SJNI_POLL_READY || (revents & POLLNVAL) ||
+			!(revents & (events | POLLERR | POLLHUP)))
 			return poll_failed;
 		state = sjni_pq.connectPoll(conn->pg);
 		if (state == SJNI_POLLING_OK || state == SJNI_POLLING_FAILED)

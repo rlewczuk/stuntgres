@@ -473,8 +473,11 @@ class ConnBaseTest {
                 "-fPIC", "-fvisibility=hidden",
                 "-I" + javaHome().resolve("include"), "-I" + javaHome().resolve("include/linux"),
                 "-I" + ownerSource().getParent(), "-I" + jniHeaders(),
-                "-Wl,--wrap=poll,--wrap=__poll_chk,--wrap=free", ownerSource().toString(),
-                source.toString(), "-o", binary.toString()));
+                "-Wl,--allow-multiple-definition",
+                "-Wl,--wrap=poll,--wrap=__poll_chk,--wrap=free",
+                source.toString(), ownerSource().toString(),
+                ownerSource().resolveSibling("sjni_util.c").toString(),
+                "-o", binary.toString()));
             for (String fault : List.of("EIO", "NVAL")) {
                 run.execute(fault, "", List.of(binary.toString(), fault));
             }

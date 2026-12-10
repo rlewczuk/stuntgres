@@ -409,13 +409,18 @@ final class NotifyFaultFixture {
         ownerCommand.addAll(List.of("-DNOTIFY_FIXTURE_OWNER", "-include", companion.toString(),
             "-c", source.resolve("sjni_notify.c").toString(), "-o", object.toString()));
         compile("notify", ownerCommand, dir);
+        Path utilObject = dir.resolve("util.o");
+        var utilCommand = new ArrayList<>(flags);
+        utilCommand.addAll(List.of("-DNOTIFY_FIXTURE_UTIL", "-include", companion.toString(),
+            "-c", source.resolve("sjni_util.c").toString(), "-o", utilObject.toString()));
+        compile("util", utilCommand, dir);
         Path exports = dir.resolve("fixture.map");
         Files.writeString(exports, "{ local: notify_body; };\n", UTF_8);
         var link = new ArrayList<>(flags);
         link.addAll(List.of("-shared", "-Wl,--no-undefined", "-Wl,--version-script," + exports,
-            "-Wl,-soname," + NativeLoader.SHIM_NAME, object.toString(), companion.toString()));
-        for (String name : List.of("load", "load_broker", "conn", "session", "notice",
-                "result", "util")) {
+            "-Wl,-soname," + NativeLoader.SHIM_NAME, object.toString(), utilObject.toString(),
+            companion.toString()));
+        for (String name : List.of("load", "load_broker", "conn", "session", "notice", "result")) {
             link.add(source.resolve("sjni_" + name + ".c").toString());
         }
         link.addAll(List.of("-o", shim.toString(), "-ldl", "-lpthread"));
