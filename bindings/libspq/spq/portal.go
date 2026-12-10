@@ -16,15 +16,8 @@ func (c *Conn) SendBindPortal(portal, stmt *string, nParams int, params []Param,
 		c.appendError("statement name is a null pointer")
 		return false
 	}
-	if nParams < 0 || nParams > MaxParams {
-		c.appendError("number of parameters must be between 0 and 65535")
+	if !c.validateParams(nParams, params) {
 		return false
-	}
-	for _, param := range params {
-		if param.LengthMissing {
-			c.appendError("length must be given for binary parameter")
-			return false
-		}
 	}
 	c.beginCommand(cmdBind, "",
 		pgsession.Message{Tag: 'B', Body: AppendBind(nil, *portal, *stmt, params, resultFormat)},

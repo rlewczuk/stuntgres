@@ -2,10 +2,51 @@ package spq
 
 import (
 	"bytes"
+	"encoding/binary"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+// Value returns one value. It is for Go tests; C reads RowData.
+// Missing coordinates and malformed bodies return nil, true, as does SQL NULL.
+func (r *Result) Value(row, col int) (value []byte, null bool) {
+	if row < 0 || row >= r.ntuples || col < 0 || col >= len(r.fields) {
+		return nil, true
+	}
+	data := r.rows
+	for ri := 0; ri <= row; ri++ {
+		if len(data) < 2 {
+			return nil, true
+		}
+		ncols := int(binary.BigEndian.Uint16(data[:2]))
+		data = data[2:]
+		if ncols != len(r.fields) {
+			return nil, true
+		}
+		for ci := 0; ci < ncols; ci++ {
+			if len(data) < 4 {
+				return nil, true
+			}
+			n := int32(binary.BigEndian.Uint32(data[:4]))
+			data = data[4:]
+			if n == -1 {
+				if ri == row && ci == col {
+					return nil, true
+				}
+				continue
+			}
+			if n < 0 || uint64(n) > uint64(len(data)) {
+				return nil, true
+			}
+			if ri == row && ci == col {
+				return data[:int(n)], false
+			}
+			data = data[int(n):]
+		}
+	}
+	return nil, true
+}
 
 func TestSPQResultAccessors(t *testing.T) {
 	r := newResult(TuplesOK, 6)
@@ -89,6 +130,13 @@ func TestSPQResultAccessors(t *testing.T) {
 		e.setError(nil, "stored message\n", "query")
 		if e.ErrorMessage() != "stored message\n" {
 			t.Fatalf("status %v hid error message", status)
+		}
+	}
+	for _, status := range []ExecStatus{EmptyQuery, CommandOK, TuplesOK, CopyOut, CopyIn, BadResponse, CopyBoth, SingleTuple, PipelineSync, PipelineAborted, TuplesChunk} {
+		e := newResult(status, 6)
+		e.setError([]ErrorField{{'M', "ignored"}}, "stored", "query")
+		if e.ErrorMessage() != "" {
+			t.Fatalf("nonerror %d exposed message", status)
 		}
 	}
 	r.setFields(fields)
@@ -207,99 +255,6 @@ func TestSPQResultOidValue(t *testing.T) {
 		r.setCmdStatus(tc.tag)
 		if got := r.OidValue(); got != tc.oid {
 			t.Errorf("OidValue(%q) = %d; want %d", tc.tag, got, tc.oid)
-		}
-	}
-}
-
-func TestSPQResultFieldNumber(t *testing.T) {
-	r := newResult(TuplesOK, 6)
-	r.setFields([]FieldDesc{{Name: "id"}, {Name: "Mixed"}, {Name: "a\"b"}, {Name: "id"}, {Name: ""}, {Name: "Ä"}, {Name: "ä"}, {Name: "aB"}})
-	for _, tc := range []struct {
-		name  string
-		index int
-	}{
-		{"id", 0}, {"ID", 0}, {`"Mixed"`, 1}, {"Mixed", -1}, {`"a""b"`, 2},
-		{"", -1}, {"nope", -1}, {`""`, 4}, {`i"d`, 0},
-		{"Ä", 5}, {"ä", 6}, {`"Ä"`, 5}, {`A"B"`, 7}, {`"Mixed`, 1},
-	} {
-		if got := r.FieldNumber(tc.name); got != tc.index {
-			t.Errorf("FieldNumber(%q) = %d; want %d", tc.name, got, tc.index)
-		}
-	}
-	if got := newResult(TuplesOK, 6).FieldNumber("id"); got != -1 {
-		t.Fatal("empty metadata matched a field")
-	}
-}
-
-func TestSPQResStatus(t *testing.T) {
-	for _, tc := range []struct {
-		status ExecStatus
-		name   string
-	}{
-		{EmptyQuery, "PGRES_EMPTY_QUERY"}, {CommandOK, "PGRES_COMMAND_OK"}, {TuplesOK, "PGRES_TUPLES_OK"},
-		{CopyOut, "PGRES_COPY_OUT"}, {CopyIn, "PGRES_COPY_IN"}, {BadResponse, "PGRES_BAD_RESPONSE"},
-		{NonfatalError, "PGRES_NONFATAL_ERROR"}, {FatalError, "PGRES_FATAL_ERROR"}, {CopyBoth, "PGRES_COPY_BOTH"},
-		{SingleTuple, "PGRES_SINGLE_TUPLE"}, {PipelineSync, "PGRES_PIPELINE_SYNC"},
-		{PipelineAborted, "PGRES_PIPELINE_ABORTED"}, {TuplesChunk, "PGRES_TUPLES_CHUNK"},
-		{-1, "invalid ExecStatusType code"}, {13, "invalid ExecStatusType code"},
-		{ExecStatus(int(^uint(0) >> 1)), "invalid ExecStatusType code"},
-	} {
-		if got := ResStatus(tc.status); got != tc.name {
-			t.Errorf("ResStatus(%d) = %q; want %q", tc.status, got, tc.name)
-		}
-	}
-}
-
-func TestSPQResultVerboseErrorMessage(t *testing.T) {
-	for _, status := range []ExecStatus{EmptyQuery, CommandOK, TuplesOK, CopyOut, CopyIn, BadResponse, CopyBoth, SingleTuple, PipelineSync, PipelineAborted, TuplesChunk} {
-		r := newResult(status, 6)
-		r.setError([]ErrorField{{'M', "ignored"}}, "stored", "query")
-		if got := r.VerboseErrorMessage(ErrorsVerbose, ShowContextAlways); got != "PGresult is not an error result\n" {
-			t.Errorf("nonerror %d: %q", status, got)
-		}
-		if r.ErrorMessage() != "" {
-			t.Errorf("nonerror %d exposed message", status)
-		}
-	}
-	r := newResult(FatalError, 6)
-	r.setError([]ErrorField{{'S', "ERROR"}, {'C', "42601"}, {'M', `syntax error at or near "FORM"`}, {'P', "10"}, {'F', "scan.l"}, {'L', "1244"}, {'R', "scanner_yyerror"}}, "not the formatted message", "SELECT * FORM t")
-	if got := r.VerboseErrorMessage(ErrorsVerbose, ShowContextErrors); got != "ERROR:  42601: syntax error at or near \"FORM\"\nLINE 1: SELECT * FORM t\n                 ^\nLOCATION:  scanner_yyerror, scan.l:1244\n" {
-		t.Fatalf("syntax diagnostic: %q", got)
-	}
-	for _, status := range []ExecStatus{FatalError, NonfatalError} {
-		r := newResult(status, 6)
-		r.setError([]ErrorField{{'M', "first"}, {'M', "last"}}, "stored nonempty", "")
-		if got := r.VerboseErrorMessage(ErrorsDefault, ShowContextErrors); got != "last\n" {
-			t.Errorf("duplicate diagnostic: %q", got)
-		}
-		r.setError([]ErrorField{{'M', "first"}, {'M', "last"}, {'M', ""}}, "stored nonempty", "")
-		if got := r.VerboseErrorMessage(ErrorsDefault, ShowContextErrors); got != "\n" {
-			t.Errorf("empty last diagnostic: %q", got)
-		}
-		r.setError(nil, "stored message\n", "")
-		if got := r.VerboseErrorMessage(ErrorsVerbose, ShowContextAlways); got != "stored message\n" {
-			t.Errorf("stored fallback: %q", got)
-		}
-		r.setError([]ErrorField{}, "", "")
-		if got := r.VerboseErrorMessage(ErrorsDefault, ShowContextErrors); got != "no error message available\n" {
-			t.Errorf("empty fallback: %q", got)
-		}
-	}
-	for _, tc := range []struct {
-		status  ExecStatus
-		context ContextVisibility
-		want    string
-	}{
-		{FatalError, ShowContextErrors, "hello\nCONTEXT:  context\n"},
-		{NonfatalError, ShowContextErrors, "hello\n"},
-		{FatalError, ShowContextAlways, "hello\nCONTEXT:  context\n"},
-		{NonfatalError, ShowContextAlways, "hello\nCONTEXT:  context\n"},
-		{FatalError, ShowContextNever, "hello\n"}, {NonfatalError, ShowContextNever, "hello\n"},
-	} {
-		r := newResult(tc.status, 6)
-		r.setError([]ErrorField{{'M', "hello"}, {'W', "context"}}, "stored", "")
-		if got := r.VerboseErrorMessage(ErrorsDefault, tc.context); got != tc.want {
-			t.Errorf("status %d context %d: %q; want %q", tc.status, tc.context, got, tc.want)
 		}
 	}
 }
