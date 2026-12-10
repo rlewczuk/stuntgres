@@ -9,9 +9,10 @@ from typing import Any
 from stuntgres import adapt
 from stuntgres import errors as e
 from stuntgres import pq, rows, waiting
-from stuntgres._conn_core import CANCEL_TIMEOUT, NOTIFY_INTERVAL, ConnCore
-from stuntgres._conn_core import IsolationLevel, Notify, NotifyWindow
+from stuntgres._connection_base import BaseConnection
 from stuntgres._connection_info import ConnectionInfo
+from stuntgres._types import CANCEL_TIMEOUT, NOTIFY_INTERVAL, IsolationLevel
+from stuntgres._types import Notify, NotifyWindow
 from tests import support
 
 
@@ -36,7 +37,7 @@ class NamesTest(unittest.TestCase):
             "OperationalError", "IntegrityError", "InternalError",
             "ProgrammingError", "NotSupportedError",
         ):
-            self.assertIs(getattr(ConnCore, name), getattr(e, name), name)
+            self.assertIs(getattr(BaseConnection, name), getattr(e, name), name)
 
 
 class WindowTest(unittest.TestCase):
@@ -74,14 +75,14 @@ class WindowTest(unittest.TestCase):
 
 class ConnCoreTest(support.DatabaseTestCase):
     def connect(self, **kwargs: Any) -> Any:
-        gen = ConnCore._connect_gen(self.conninfo, **kwargs)
+        gen = BaseConnection._connect_gen(self.conninfo, **kwargs)
         conn = waiting.wait_conn(gen, timeout=10)
         self.addCleanup(conn._finish)
         return conn
 
     def test_new_connection(self) -> None:
         conn = self.connect()
-        self.assertIs(type(conn), ConnCore)
+        self.assertIs(type(conn), BaseConnection)
         self.assertIsInstance(conn.pgconn, pq.PGconn)
         self.assertEqual(conn.pgconn.status, pq.ConnStatus.OK)
         self.assertEqual(conn.pgconn.nonblocking, 1)
@@ -118,11 +119,13 @@ class ConnCoreTest(support.DatabaseTestCase):
     def test_repr(self) -> None:
         conn = self.connect()
         self.assertRegex(
-            repr(conn), r"^<stuntgres\._conn_core\.ConnCore \[open\] at 0x[0-9a-f]+>$"
+            repr(conn),
+            r"^<stuntgres\._connection_base\.BaseConnection \[open\] at 0x[0-9a-f]+>$",
         )
         conn._finish()
         self.assertRegex(
-            repr(conn), r"^<stuntgres\._conn_core\.ConnCore \[closed\] at 0x[0-9a-f]+>$"
+            repr(conn),
+            r"^<stuntgres\._connection_base\.BaseConnection \[closed\] at 0x[0-9a-f]+>$",
         )
 
     def test_check_open_and_finish(self) -> None:
@@ -182,13 +185,15 @@ class ConnCoreTest(support.DatabaseTestCase):
         self.assertIs(conn.closed, True)
         self.assertIs(conn.broken, True)
         self.assertEqual(conn._wait_fileno(), -1)
-        self.assertRegex(repr(conn), r"ConnCore \[broken\] at 0x")
+        self.assertRegex(repr(conn), r"BaseConnection \[broken\] at 0x")
         conn._finish()
         self.assertIs(conn.broken, False)
         self.assertIs(conn.closed, True)
 
     def test_failed_connection(self) -> None:
-        gen = ConnCore._connect_gen(self.conninfo + " options='-c nosuch_setting=1'")
+        gen = BaseConnection._connect_gen(
+            self.conninfo + " options='-c nosuch_setting=1'"
+        )
         with self.assertRaises(e.OperationalError) as caught:
             waiting.wait_conn(gen, timeout=10)
         self.assertIn(

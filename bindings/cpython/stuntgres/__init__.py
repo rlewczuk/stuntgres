@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from . import _sqlstates, errors, pq, rows
 from ._column import Column
 from ._conn_control import drop_cluster, libspq_version
-from ._conn_core import IsolationLevel, Notify
+from ._types import IsolationLevel, Notify
 from ._connection_info import ConnectionInfo
 from ._version import __version__
 from ._xid import Xid

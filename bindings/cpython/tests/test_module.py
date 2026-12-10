@@ -57,7 +57,7 @@ class ModuleTest(unittest.TestCase):
         )
 
     def test_names_are_the_objects_of_their_modules(self) -> None:
-        from stuntgres import _column, _conn_core, _connection_info, _defaults
+        from stuntgres import _column, _connection_info, _defaults, _types
         from stuntgres import connection, connection_async, cursor, cursor_async
         from stuntgres import _conn_control, _xid, copy, copy_async, server_cursor
         from stuntgres import dbapi20, server_cursor_async, transaction, transaction_async
@@ -72,8 +72,8 @@ class ModuleTest(unittest.TestCase):
             (stuntgres.Rollback, transaction.Rollback),
             (stuntgres.Column, _column.Column),
             (stuntgres.ConnectionInfo, _connection_info.ConnectionInfo),
-            (stuntgres.IsolationLevel, _conn_core.IsolationLevel),
-            (stuntgres.Notify, _conn_core.Notify),
+            (stuntgres.IsolationLevel, _types.IsolationLevel),
+            (stuntgres.Notify, _types.Notify),
             (stuntgres.adapters, _defaults.adapters),
             (stuntgres.STRING, dbapi20.STRING),
             (stuntgres.Binary, dbapi20.Binary),

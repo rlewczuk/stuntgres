@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from stuntgres import errors as e
-from stuntgres._conn_core import IsolationLevel
+from stuntgres._types import IsolationLevel
 from tests.dbapi_util import ConnTestCase, run, status
 
 SHOW = (

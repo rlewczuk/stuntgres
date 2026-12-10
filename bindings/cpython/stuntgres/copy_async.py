@@ -5,7 +5,7 @@ from types import TracebackType
 from typing import Any, AsyncIterator, Sequence
 
 from . import errors as e
-from ._conn_core import logger
+from ._types import logger
 from ._copy_base import BaseCopy, Buffer, _DONE, _NEW, _OUT
 
 

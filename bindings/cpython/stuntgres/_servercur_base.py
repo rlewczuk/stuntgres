@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Any
 from . import errors as e
 from . import generators
 from ._column import Column
-from ._cur_core import CurCore
 from ._cur_results import check_results
+from ._cursor_base import _CursorBase
 from ._gentypes import PQGen
 from ._queries import Params, Query
+from ._sql_util import quote_identifier
 from ._transformer import Transformer
-from .pq import TransactionStatus
+from .pq import ExecStatus, TransactionStatus
 from .rows import RowFactory
-from .transaction import quote_identifier
 
 if TYPE_CHECKING:
     from .pq import PGresult
@@ -23,7 +23,7 @@ _OUTSIDE = "the position is outside the result"
 _EXISTS = b"SELECT 1 FROM pg_catalog.pg_cursors WHERE name = $1"
 
 
-class ServerCursorBase(CurCore):
+class ServerCursorBase(_CursorBase):
     """A cursor whose rows stay on the server until they are fetched."""
 
     def __init__(
@@ -37,23 +37,25 @@ class ServerCursorBase(CurCore):
     ) -> None:
         if not name:
             raise e.ProgrammingError("a server-side cursor needs a name")
-        self._described: PGresult | None = None
         super().__init__(connection, row_factory=row_factory)
         self._name = name
         self._scrollable = scrollable
         self._withhold = bool(withhold)
         self._declared = False
+        self._described: PGresult | None = None
         self._columns: list[Column] | None = None
         self._spot: int | None = None
         self.itersize = 100
 
     def _reset(self) -> None:
-        super()._reset()
+        if self.pgresult is not None:
+            self.pgresult.clear()
         if self._described is not None:
             self._described.clear()
         self._described = None
         self._columns = None
         self._spot = None
+        super()._reset()
 
     @property
     def name(self) -> str:
@@ -140,11 +142,14 @@ class ServerCursorBase(CurCore):
         howmany = b"ALL" if count is None else b"%d" % count
         command = b"FETCH FORWARD " + howmany + b" FROM " + self._ident()
         result = yield from conn._exec_command(command)
-        for old in self._results:
-            old.clear()
-        self._results = [result]
-        self._select_result(0)
+        if self.pgresult is not None:
+            self.pgresult.clear()
+        self.pgresult = result
         assert self._tx is not None
+        self._tx.set_pgresult(result)
+        self._make_row = None
+        if result.status == ExecStatus.TUPLES_OK:
+            self._set_row_maker()
         rows: list[Any] = self._tx.load_rows(0, result.ntuples, self._make_row)
         if self._spot is not None:
             self._spot += len(rows)

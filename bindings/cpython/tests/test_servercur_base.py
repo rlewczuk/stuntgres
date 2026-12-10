@@ -6,7 +6,7 @@ from unittest import mock
 
 from stuntgres import errors as e
 from stuntgres import rows
-from stuntgres._cur_core import CurCore
+from stuntgres._cursor_base import BaseCursor, _CursorBase
 from stuntgres._servercur_base import ServerCursorBase
 from tests.dbapi_util import ConnTestCase, run, status
 
@@ -40,7 +40,10 @@ class ServerCursorBaseTest(ConnTestCase):
 
     def test_new_cursor(self) -> None:
         cur = self.cursor("big")
-        self.assertIsInstance(cur, CurCore)
+        self.assertIsInstance(cur, _CursorBase)
+        self.assertNotIsInstance(cur, BaseCursor)
+        self.assertFalse(hasattr(cur, "_results"))
+        self.assertFalse(hasattr(cur, "_rowcount"))
         self.assertEqual(
             (cur.name, cur.scrollable, cur.withhold, cur.itersize, cur.arraysize),
             ("big", None, False, 100, 1),

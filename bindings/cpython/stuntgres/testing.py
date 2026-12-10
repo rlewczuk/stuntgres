@@ -7,7 +7,7 @@ from typing import Iterator
 
 from . import errors as e
 from ._conn_control import drop_cluster
-from ._conn_core import logger
+from ._types import logger
 from .conninfo import make_conninfo
 
 __all__ = ["temp_cluster"]

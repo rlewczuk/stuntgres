@@ -4,11 +4,13 @@ from __future__ import annotations
 import asyncio
 import time
 from typing import Any
+from unittest import mock
 
 from stuntgres import errors as e
-from stuntgres import rows
-from stuntgres._conn_core import IsolationLevel
+from stuntgres import rows, waiting_async
 from stuntgres._connection_base import BaseConnection
+from stuntgres._gentypes import Ready, Wait
+from stuntgres._types import IsolationLevel
 from stuntgres.connection_async import AsyncConnection
 from tests import support
 from tests.dbapi_util_async import AsyncConnTestCase, arun, astatus
@@ -87,6 +89,59 @@ class AsyncConnectionTest(AsyncConnTestCase):
         await conn.close()
         self.assertLess(time.monotonic() - started, 10.0)
         self.assertIs(conn.closed, True)
+
+    async def test_close_does_not_suppress_note_status(self) -> None:
+        conn = await self.connect()
+        in_wait = asyncio.Event()
+        cancelled = asyncio.Event()
+        observed: list[tuple[bool, bool, bool]] = []
+        real_cancel = conn._cancel_handle
+
+        class SpyCancel:
+            def cancel(self) -> None:
+                real_cancel.cancel()
+                cancelled.set()
+
+        async def fake_ready_once(
+            fileno: int, wait: int, seconds: float | None
+        ) -> int:
+            in_wait.set()
+            await asyncio.wait_for(cancelled.wait(), 10)
+            return int(Ready.R)
+
+        def gen() -> Any:
+            yield Wait.R
+            conn.pgconn.finish()
+            return None
+
+        async def worker() -> None:
+            async with conn.lock:
+                await conn.wait(gen())
+                observed.append((conn._closed, conn._broken, conn.broken))
+
+        with (
+            mock.patch.object(conn, "_cancel_handle", SpyCancel()),
+            mock.patch.object(waiting_async, "_ready_once", fake_ready_once),
+        ):
+            worker_task = asyncio.create_task(worker())
+            close_task: asyncio.Task[None] | None = None
+            try:
+                await asyncio.wait_for(in_wait.wait(), 10)
+                close_task = asyncio.create_task(conn.close())
+                await asyncio.wait_for(
+                    asyncio.gather(worker_task, close_task), 10
+                )
+            finally:
+                cancelled.set()
+                for task in (worker_task, close_task):
+                    if task is not None and not task.done():
+                        task.cancel()
+                        try:
+                            await task
+                        except asyncio.CancelledError:
+                            pass
+        self.assertEqual(observed, [(False, True, True)])
+        self.assertEqual((conn.closed, conn.broken), (True, False))
 
     async def test_transactions(self) -> None:
         conn = await self.connect()

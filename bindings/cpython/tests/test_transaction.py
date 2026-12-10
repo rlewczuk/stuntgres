@@ -4,9 +4,9 @@ from __future__ import annotations
 from typing import Any
 
 from stuntgres import errors as e
-from stuntgres._conn_core import IsolationLevel
+from stuntgres._sql_util import quote_identifier
+from stuntgres._types import IsolationLevel
 from stuntgres.transaction import BaseTransaction, Rollback, Transaction
-from stuntgres.transaction import quote_identifier
 from tests.dbapi_util import ConnTestCase, run, status
 
 COUNT = "select count(*) from t"

@@ -5,6 +5,7 @@ import socket
 import threading
 import time
 from typing import Any
+from unittest import mock
 
 from stuntgres import errors as e
 from stuntgres import generators, pq, rows
@@ -180,6 +181,48 @@ class ConnectionTest(support.DatabaseTestCase):
         self.assertLess(time.monotonic() - started, 10.0)
         self.assertEqual(outcome, [(pq.ExecStatus.FATAL_ERROR, b"57014")])
         self.assertIs(conn.closed, True)
+
+    def test_close_does_not_suppress_note_status(self) -> None:
+        conn = self.connect()
+        in_wait = threading.Event()
+        cancelled = threading.Event()
+        observed: list[tuple[bool, bool, bool]] = []
+        errors: list[BaseException] = []
+        real_cancel = conn._cancel_handle
+
+        class SpyCancel:
+            def cancel(self) -> None:
+                real_cancel.cancel()
+                cancelled.set()
+
+        def gen() -> Any:
+            in_wait.set()
+            if not cancelled.wait(10):
+                raise TimeoutError("close() did not invoke cancel()")
+            conn.pgconn.finish()
+            return None
+            yield  # pragma: no cover
+
+        def worker() -> None:
+            try:
+                with conn.lock:
+                    conn.wait(gen())
+                    observed.append((conn._closed, conn._broken, conn.broken))
+            except BaseException as exc:
+                errors.append(exc)
+
+        with mock.patch.object(conn, "_cancel_handle", SpyCancel()):
+            thread = threading.Thread(target=worker)
+            thread.start()
+            self.addCleanup(thread.join, 10)
+            self.addCleanup(cancelled.set)
+            self.assertTrue(in_wait.wait(10))
+            conn.close()
+            thread.join(10)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+        self.assertEqual(observed, [(False, True, True)])
+        self.assertEqual((conn.closed, conn.broken), (True, False))
 
     def test_named_cursor_comes_from_the_factory_attribute(self) -> None:
         conn = self.connect()

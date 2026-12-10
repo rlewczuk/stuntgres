@@ -6,7 +6,6 @@ import unittest
 import warnings
 
 from stuntgres import pq, waiting
-from stuntgres._conn_core import ConnCore
 from stuntgres._connection_base import BaseConnection
 from tests import support
 
@@ -17,7 +16,7 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(
             names,
             [
-                "BaseConnection", "ConnCore", "object",
+                "BaseConnection", "object",
             ],
         )
 
@@ -33,7 +32,6 @@ class BaseConnectionTest(support.DatabaseTestCase):
         conn = waiting.wait_conn(gen, timeout=10)
         self.addCleanup(conn._finish)
         self.assertIs(type(conn), BaseConnection)
-        self.assertIsInstance(conn, ConnCore)
         self.assertIs(conn._autocommit, True)
         self.assertIs(conn.closed, False)
         self.assertEqual(conn._begin_statement(), b"BEGIN")

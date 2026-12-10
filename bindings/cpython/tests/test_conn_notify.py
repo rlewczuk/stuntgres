@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from stuntgres import errors as e
-from stuntgres._conn_core import Notify
+from stuntgres._types import Notify
 from tests import support
 from tests.dbapi_util import ConnTestCase, run
 

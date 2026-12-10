@@ -11,7 +11,7 @@ from typing import Any
 
 from stuntgres import errors as e
 from stuntgres import generators, pq
-from stuntgres._conn_core import Notify
+from stuntgres._types import Notify
 from stuntgres.connection_async import AsyncConnection
 from stuntgres.transaction import BaseTransaction, Rollback
 from stuntgres.transaction_async import AsyncTransaction

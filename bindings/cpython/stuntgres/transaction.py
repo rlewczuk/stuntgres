@@ -5,8 +5,9 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
 from . import errors as e
-from ._conn_core import logger
 from ._gentypes import PQGen
+from ._sql_util import quote_identifier
+from ._types import logger
 from .pq import TransactionStatus
 
 if TYPE_CHECKING:
@@ -25,13 +26,6 @@ class Rollback(Exception):
     def __init__(self, transaction: BaseTransaction | None = None) -> None:
         super().__init__(transaction)
         self.transaction = transaction
-
-
-def quote_identifier(name: str) -> str:
-    """Return a name as a quoted SQL identifier."""
-    if "\x00" in name:
-        raise e.ProgrammingError("an identifier cannot contain NUL characters")
-    return '"' + name.replace('"', '""') + '"'
 
 
 class BaseTransaction:
