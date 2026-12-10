@@ -91,352 +91,462 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		right.Close()
 		return Stage{}, fmt.Errorf("stuntgres: missing inherited FROM invocation frame")
 	}
-	var correlationRow []sqltype.Value
-	var correlationMoves []presenceCopy
-	var correlationPresence []bool
-	correlation := state.Evaluation(nil)
-	correlation.Context = nil
-	if n.CorrelatedRight {
-		correlationRow = make([]sqltype.Value, n.CorrelationPrefix+n.LeftWidth)
-		correlation.Frame = n.Frame
-		correlation.Row = correlationRow
-		correlation.PresenceSlots = left.Source.Presence.Slots
-		if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
-			// Prefix and local-left slots share the bound query frame but
-			// may have different packed indices. Compile their union once.
-			prefix := Source{Presence: SourcePresence{Slots: state.Invocation.PresenceSlots}}
-			layout := Source{}
-			correlationMoves, correlationPresence = joinPresence(&layout, &prefix, left.Source, 0)
-			correlation.PresenceSlots = layout.Presence.Slots
-			correlation.Presence = correlationPresence
-		}
-	}
-	invocation := *state
-	invocation.foreignOwner = foreignOwner
-	if n.CorrelatedRight {
-		invocation.whole = state.lateral == n && n.Predicate == nil
-		invocation.SourceMode = state.subquerySourceMode()
-		invocation.Invocation = &correlation
-		invocation.inheritAsyncAdmission(state)
-	}
-	rightIdentity := false
+	return newJoinRunner(state, n, foreignOwner, left, right, width), nil
+}
+
+type joinRunner struct {
+	state *State
+	node  *plan.JoinNode
+	width int
+
+	left   Stage
+	right  Stage
+	source *Source
+
+	frame         []sqltype.Value
+	evaluation    Context
+	predicate     expr.Expr
+	qualification *Qualification
+	memoKeys      []expr.Expr
+	presenceMoves []presenceCopy
+	presence      []bool
+
+	correlation         Context
+	correlationRow      []sqltype.Value
+	correlationMoves    []presenceCopy
+	correlationPresence []bool
+	invocation          State
+	rightIdentity       bool
+
+	locking       bool
+	identity      bool
+	preserveLeft  bool
+	preserveRight bool
+	nullableLeft  bool
+	nullableRight bool
+
+	hash            *joinHash
+	candidates      []int
+	candidate       int
+	scan            bool
+	probeAfterFirst bool
+	leftOccurrence  int
+	rightOccurrence int
+	leftMatched     bool
+	tail            bool
+	rightMatched    []bool
+}
+
+func newJoinRunner(state *State, n, foreignOwner *plan.JoinNode, left, right Stage, width int) Stage {
 	frame := make([]sqltype.Value, width)
 	source := &Source{Flat: FlatRows{Width: width}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	presenceMoves, presence := joinPresence(source, left.Source, right.Source, n.PresenceSlot)
 	locking := queryLocking(state)
 	identity := retainsQueryIdentity(state)
-	if identity {
-		source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, left.Source)
-		source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, right.Source)
-	}
-	if locking && state.Source.Locks != nil && !n.CorrelatedRight {
-		source.Join.Left, source.Join.Right = left.Source, right.Source
-	}
-	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
-	if len(left.Pending)+len(right.Pending) > 0 {
-		out.Pending = make([]queryPendingMark, len(left.Pending)+len(right.Pending))
-		copy(out.Pending, left.Pending)
-		copy(out.Pending[len(left.Pending):], right.Pending)
-	}
-	evaluation := state.Evaluation(nil)
-	evaluation.Context = nil
-	evaluation.Row = frame
-	if identity {
-		evaluation.QueryRow.Occurrences = source.Identity.Occurrences
-		evaluation.QueryRow.Provenance = make([]int, 0, len(source.Identity.Occurrences))
-	}
-	bindIdentity := func(li, ri int) {
-		if identity {
-			evaluation.QueryRow.Provenance = AppendQueryProvenance(evaluation.QueryRow.Provenance[:0], left.Source, li)
-			evaluation.QueryRow.Provenance = AppendQueryProvenance(evaluation.QueryRow.Provenance, right.Source, ri)
-		}
-	}
-	evaluation.PresenceSlots, evaluation.Presence = source.Presence.Slots, presence
-	predicate := n.Predicate
-	var hash *joinHash
-	var memoKeys []expr.Expr
-	if !state.Methods.NoHashJoin {
-		hash, predicate = newJoinHash(n, &evaluation)
-		if hash != nil && hash.generalized {
-			// Keep the private predicate and its memo ownership even if the
-			// right build fails and execution stays on the ordinary scan.
-			memoKeys = hash.left
-		}
-	}
-	qualification := NewQualification(predicate)
-	out.Finish = func() error {
-		clearJoinKeyMemos(memoKeys)
-		err := left.Close()
-		other := right.Close()
-		if err != nil {
-			return err
-		}
-		return other
-	}
-	var candidates []int
-	candidate, scan := 0, true
-	probeAfterFirst := false
-	leftOccurrence, rightOccurrence := -1, 0
-	leftMatched, tail := false, false
-	var rightMatched []bool
 	preserveLeft := n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull
 	preserveRight := n.Kind == parser.JoinRight || n.Kind == parser.JoinFull
 	nullableLeft, nullableRight := preserveRight, preserveLeft
 	if state.reduced[canonicalJoin(n)] {
 		nullableLeft, nullableRight = false, false
 	}
-	nullFrame := func(start, count int) {
-		for i := start; i < start+count; i++ {
-			frame[i] = sqltype.ResultNull(n.Schema()[i].Usage)
+	r := &joinRunner{
+		state:          state,
+		node:           n,
+		width:          width,
+		left:           left,
+		right:          right,
+		source:         source,
+		frame:          frame,
+		evaluation:     state.Evaluation(nil),
+		predicate:      n.Predicate,
+		presenceMoves:  presenceMoves,
+		presence:       presence,
+		correlation:    state.Evaluation(nil),
+		invocation:     *state,
+		locking:        locking,
+		identity:       identity,
+		preserveLeft:   preserveLeft,
+		preserveRight:  preserveRight,
+		nullableLeft:   nullableLeft,
+		nullableRight:  nullableRight,
+		scan:           true,
+		leftOccurrence: -1,
+	}
+	r.correlation.Context = nil
+	if n.CorrelatedRight {
+		r.correlationRow = make([]sqltype.Value, n.CorrelationPrefix+n.LeftWidth)
+		r.correlation.Frame = n.Frame
+		r.correlation.Row = r.correlationRow
+		r.correlation.PresenceSlots = left.Source.Presence.Slots
+		if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
+			// Prefix and local-left slots share the bound query frame but
+			// may have different packed indices. Compile their union once.
+			prefix := Source{Presence: SourcePresence{Slots: state.Invocation.PresenceSlots}}
+			layout := Source{}
+			r.correlationMoves, r.correlationPresence = joinPresence(&layout, &prefix, left.Source, 0)
+			r.correlation.PresenceSlots = layout.Presence.Slots
+			r.correlation.Presence = r.correlationPresence
 		}
 	}
-	emit := func(ctx context.Context, out *Stage, li, ri int) (bool, error) {
-		evaluation.setContext(ctx)
-		bindIdentity(li, ri)
-		fillJoinPresence(presence, presenceMoves, left.Source.PresenceRow(li), right.Source.PresenceRow(ri))
-		for k, expr := range n.Merges {
-			value, err := expr.Eval(&evaluation)
+	r.invocation.foreignOwner = foreignOwner
+	if n.CorrelatedRight {
+		r.invocation.whole = state.lateral == n && n.Predicate == nil
+		r.invocation.SourceMode = state.subquerySourceMode()
+		r.invocation.Invocation = &r.correlation
+		r.invocation.inheritAsyncAdmission(state)
+	}
+	if r.identity {
+		r.source.Identity.Occurrences = AppendQueryOccurrences(r.source.Identity.Occurrences, r.left.Source)
+		r.source.Identity.Occurrences = AppendQueryOccurrences(r.source.Identity.Occurrences, r.right.Source)
+	}
+	if r.locking && state.Source.Locks != nil && !n.CorrelatedRight {
+		r.source.Join.Left, r.source.Join.Right = r.left.Source, r.right.Source
+	}
+	out := Stage{
+		Source:    r.source,
+		Columns:   n.Schema(),
+		Selection: []int{},
+		Finish:    r.finish,
+		Produce:   r.produce,
+	}
+	if len(r.left.Pending)+len(r.right.Pending) > 0 {
+		out.Pending = make([]queryPendingMark, len(r.left.Pending)+len(r.right.Pending))
+		copy(out.Pending, r.left.Pending)
+		copy(out.Pending[len(r.left.Pending):], r.right.Pending)
+	}
+	r.evaluation.Context = nil
+	r.evaluation.Row = r.frame
+	if r.identity {
+		r.evaluation.QueryRow.Occurrences = r.source.Identity.Occurrences
+		r.evaluation.QueryRow.Provenance = make([]int, 0, len(r.source.Identity.Occurrences))
+	}
+	r.evaluation.PresenceSlots, r.evaluation.Presence = r.source.Presence.Slots, r.presence
+	if !state.Methods.NoHashJoin {
+		r.hash, r.predicate = newJoinHash(n, &r.evaluation)
+		if r.hash != nil && r.hash.generalized {
+			// Keep the private predicate and its memo ownership even if the
+			// right build fails and execution stays on the ordinary scan.
+			r.memoKeys = r.hash.left
+		}
+	}
+	r.qualification = NewQualification(r.predicate)
+	return out
+}
+
+func (r *joinRunner) finish() error {
+	clearJoinKeyMemos(r.memoKeys)
+	err := r.left.Close()
+	other := r.right.Close()
+	if err != nil {
+		return err
+	}
+	return other
+}
+
+func (r *joinRunner) bindIdentity(li, ri int) {
+	if r.identity {
+		r.evaluation.QueryRow.Provenance = AppendQueryProvenance(r.evaluation.QueryRow.Provenance[:0], r.left.Source, li)
+		r.evaluation.QueryRow.Provenance = AppendQueryProvenance(r.evaluation.QueryRow.Provenance, r.right.Source, ri)
+	}
+}
+
+func (r *joinRunner) nullFrame(start, count int) {
+	for i := start; i < start+count; i++ {
+		r.frame[i] = sqltype.ResultNull(r.node.Schema()[i].Usage)
+	}
+}
+
+func (r *joinRunner) emit(ctx context.Context, out *Stage, li, ri int) (bool, error) {
+	n := r.node
+	r.evaluation.setContext(ctx)
+	r.bindIdentity(li, ri)
+	fillJoinPresence(r.presence, r.presenceMoves, r.left.Source.PresenceRow(li), r.right.Source.PresenceRow(ri))
+	for k, expr := range n.Merges {
+		value, err := expr.Eval(&r.evaluation)
+		if err != nil {
+			return false, err
+		}
+		if err := ValidateProducedValue(value, n.Schema()[n.LeftWidth+n.RightWidth+k].Usage); err != nil {
+			return false, err
+		}
+		if err := sampleCheckpoint(ctx); err != nil {
+			return false, err
+		}
+		r.frame[n.LeftWidth+n.RightWidth+k] = value
+	}
+	maxInt := int(^uint(0) >> 1)
+	if r.source.Flat.Count == maxInt || len(r.source.Flat.Values) > maxInt-r.width || len(r.source.Presence.flat) > maxInt-len(r.presence) {
+		return false, fmt.Errorf("stuntgres: join result is too large")
+	}
+	if n.OutputSlots == nil {
+		r.source.Flat.Values = appendFlat(r.source.Flat.Values, r.frame...)
+	} else {
+		base := len(r.source.Flat.Values)
+		r.source.Flat.Values = growFlat(r.source.Flat.Values, r.width)[:base+r.width]
+		for i, slot := range n.OutputSlots {
+			r.source.Flat.Values[base+i] = r.frame[slot]
+		}
+	}
+	r.source.Presence.flat = append(r.source.Presence.flat, r.presence...)
+	if r.identity {
+		r.source.Identity.Provenance = append(r.source.Identity.Provenance, r.evaluation.QueryRow.Provenance...)
+	}
+	if r.locking && r.state.Source.Locks != nil {
+		r.source.Identity.Versions = AppendQueryVersions(r.source.Identity.Versions, r.left.Source, li, r.state.Source.Locks)
+		r.source.Identity.Versions = AppendQueryVersions(r.source.Identity.Versions, r.right.Source, ri, r.state.Source.Locks)
+		if !n.CorrelatedRight {
+			r.source.Join.Pairs = append(r.source.Join.Pairs, QueryPair{Left: li, Right: ri})
+		}
+	}
+	if r.identity && n.CorrelatedRight {
+		r.source.Join.invocationLineage = append(r.source.Join.invocationLineage, queryInvocationLineage{r.left.Source, r.right.Source, li, ri})
+	}
+	out.Selection = append(out.Selection, r.source.Flat.Count)
+	r.source.Flat.Count++
+	return true, ctx.Err()
+}
+
+func (r *joinRunner) produce(ctx context.Context, out *Stage) (bool, error) {
+	defer func() {
+		r.evaluation.Context = nil
+		r.correlation.Context = nil
+	}()
+	for {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return false, err
+		}
+		if !r.tail && r.leftOccurrence < 0 {
+			ok, err := r.nextLeft(ctx)
+			if err != nil || !ok {
+				return false, err
+			}
+		}
+		j, present, err := r.nextRightCandidate(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !present {
+			if r.tail {
+				return false, nil
+			}
+			if r.hash != nil && !r.hash.ready {
+				// The first left row has produced every right occurrence.
+				if r.hash.generalized && r.rightOccurrence == 0 {
+					// Right EOF, not merely an empty hash table (all NULLs).
+					r.hash = nil
+				} else {
+					built, err := r.hash.build(ctx, &r.evaluation, r.frame, r.node.LeftWidth, &r.right, r.rightOccurrence)
+					if err != nil {
+						return false, err
+					}
+					if !built {
+						r.hash = nil
+					}
+				}
+			}
+			clearJoinKeyMemos(r.memoKeys)
+			li := r.left.Index(r.leftOccurrence)
+			r.leftOccurrence = -1
+			if r.preserveLeft && !r.leftMatched {
+				r.nullFrame(r.node.LeftWidth, r.node.RightWidth)
+				return r.emit(ctx, out, li, AbsentQueryIndex)
+			}
+			continue
+		}
+		if r.preserveRight && j == len(r.rightMatched) {
+			r.rightMatched = append(r.rightMatched, false)
+		}
+		if r.tail {
+			emitted, err := r.emitTail(ctx, out, j)
+			if err != nil || emitted {
+				return emitted, err
+			}
+			continue
+		}
+		row, err := r.prepareRightRow(ctx, j)
+		if err != nil {
+			return false, err
+		}
+		r.evaluation.setContext(ctx)
+		r.bindIdentity(r.left.Index(r.leftOccurrence), r.right.Index(j))
+		fillJoinPresence(r.presence, r.presenceMoves, r.left.Source.PresenceRow(r.left.Index(r.leftOccurrence)), r.right.Source.PresenceRow(r.right.Index(j)))
+		if r.predicate != nil {
+			matches, err := r.qualification.matches(&r.evaluation, r.state.deferring())
 			if err != nil {
 				return false, err
 			}
-			if err := ValidateProducedValue(value, n.Schema()[n.LeftWidth+n.RightWidth+k].Usage); err != nil {
-				return false, err
+			if r.state.deferring() {
+				KeepResolved(row, r.frame[r.node.LeftWidth:])
 			}
-			if err := sampleCheckpoint(ctx); err != nil {
-				return false, err
+			if !matches {
+				continue
 			}
-			frame[n.LeftWidth+n.RightWidth+k] = value
 		}
-		maxInt := int(^uint(0) >> 1)
-		if source.Flat.Count == maxInt || len(source.Flat.Values) > maxInt-width || len(source.Presence.flat) > maxInt-len(presence) {
-			return false, fmt.Errorf("stuntgres: join result is too large")
+		r.leftMatched = true
+		if r.preserveRight {
+			r.rightMatched[j] = true
 		}
-		if n.OutputSlots == nil {
-			source.Flat.Values = appendFlat(source.Flat.Values, frame...)
+		return r.emit(ctx, out, r.left.Index(r.leftOccurrence), r.right.Index(j))
+	}
+}
+
+func (r *joinRunner) nextLeft(ctx context.Context) (bool, error) {
+	i, present, err := r.left.NextOccurrence(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !present {
+		if !r.preserveRight {
+			return false, nil
+		}
+		r.tail, r.rightOccurrence = true, 0
+		r.nullFrame(0, r.node.LeftWidth)
+		return true, nil
+	}
+	r.leftOccurrence, r.rightOccurrence, r.leftMatched = i, 0, false
+	row := r.left.Source.Row(r.left.Index(i))
+	if len(row) != r.node.LeftWidth {
+		return false, fmt.Errorf("stuntgres: invalid left join frame")
+	}
+	if r.nullableLeft && r.state.deferring() {
+		if err := settleNullable(ctx, row, false); err != nil {
+			return false, err
+		}
+	}
+	copy(r.frame, row)
+	if r.node.CorrelatedRight {
+		if err := r.reopenCorrelatedRight(ctx, i, row); err != nil {
+			return false, err
+		}
+	}
+	if r.hash != nil && r.hash.ready {
+		if r.hash.generalized {
+			// Demand occurrence zero in the normal scan, with
+			// its real right tuple and the original predicate order.
+			r.scan, r.probeAfterFirst = true, true
 		} else {
-			base := len(source.Flat.Values)
-			source.Flat.Values = growFlat(source.Flat.Values, width)[:base+width]
-			for i, slot := range n.OutputSlots {
-				source.Flat.Values[base+i] = frame[slot]
-			}
-		}
-		source.Presence.flat = append(source.Presence.flat, presence...)
-		if identity {
-			source.Identity.Provenance = append(source.Identity.Provenance, evaluation.QueryRow.Provenance...)
-		}
-		if locking && state.Source.Locks != nil {
-			source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, left.Source, li, state.Source.Locks)
-			source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, right.Source, ri, state.Source.Locks)
-			if !n.CorrelatedRight {
-				source.Join.Pairs = append(source.Join.Pairs, QueryPair{Left: li, Right: ri})
-			}
-		}
-		if identity && n.CorrelatedRight {
-			source.Join.invocationLineage = append(source.Join.invocationLineage, queryInvocationLineage{left.Source, right.Source, li, ri})
-		}
-		out.Selection = append(out.Selection, source.Flat.Count)
-		source.Flat.Count++
-		return true, ctx.Err()
-	}
-	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
-		defer func() {
-			evaluation.Context = nil
-			correlation.Context = nil
-		}()
-		for {
-			if err := sampleCheckpoint(ctx); err != nil {
+			r.candidates, r.scan, err = r.hash.candidates(ctx, &r.evaluation)
+			if err != nil {
 				return false, err
 			}
-			if !tail && leftOccurrence < 0 {
-				i, present, err := left.NextOccurrence(ctx)
-				if err != nil {
-					return false, err
-				}
-				if !present {
-					if !preserveRight {
-						return false, nil
-					}
-					tail, rightOccurrence = true, 0
-					nullFrame(0, n.LeftWidth)
-				} else {
-					leftOccurrence, rightOccurrence, leftMatched = i, 0, false
-					row := left.Source.Row(left.Index(i))
-					if len(row) != n.LeftWidth {
-						return false, fmt.Errorf("stuntgres: invalid left join frame")
-					}
-					if nullableLeft && state.deferring() {
-						if err := settleNullable(ctx, row, false); err != nil {
-							return false, err
-						}
-					}
-					copy(frame, row)
-					if n.CorrelatedRight {
-						if err := right.Close(); err != nil {
-							return false, err
-						}
-						correlation.setContext(ctx)
-						if n.CorrelationPrefix > 0 {
-							copy(correlationRow, state.Invocation.Row[:n.CorrelationPrefix])
-						}
-						copy(correlationRow[n.CorrelationPrefix:], row)
-						if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
-							fillJoinPresence(correlationPresence, correlationMoves, state.Invocation.Presence, left.Source.PresenceRow(left.Index(i)))
-						} else {
-							correlation.Presence = left.Source.PresenceRow(left.Index(i))
-						}
-						if identity {
-							correlation.QueryRow.Occurrences = correlation.QueryRow.Occurrences[:0]
-							correlation.QueryRow.Provenance = correlation.QueryRow.Provenance[:0]
-							if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
-								correlation.QueryRow.Occurrences = append(correlation.QueryRow.Occurrences, state.Invocation.QueryRow.Occurrences...)
-								correlation.QueryRow.Provenance = append(correlation.QueryRow.Provenance, state.Invocation.QueryRow.Provenance...)
-							}
-							correlation.QueryRow.Occurrences = AppendQueryOccurrences(correlation.QueryRow.Occurrences, left.Source)
-							correlation.QueryRow.Provenance = AppendQueryProvenance(correlation.QueryRow.Provenance, left.Source, left.Index(i))
-						}
-						right, err = OpenNode(ctx, &invocation, n.Right)
-						if err != nil {
-							return false, err
-						}
-						if len(right.Pending) != 0 {
-							settled, failure := SettlePendingQueryMarks(ctx, &invocation, n.Right, right)
-							if failure != nil {
-								right.Close()
-								return false, failure
-							}
-							right = settled
-						}
-						if identity && !rightIdentity {
-							source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, right.Source)
-							evaluation.QueryRow.Occurrences = source.Identity.Occurrences
-							rightIdentity = true
-						}
-					}
-					if hash != nil && hash.ready {
-						if hash.generalized {
-							// Demand occurrence zero in the normal scan, with
-							// its real right tuple and the original predicate order.
-							scan, probeAfterFirst = true, true
-						} else {
-							candidates, scan, err = hash.candidates(ctx, &evaluation)
-							if err != nil {
-								return false, err
-							}
-							candidate = 0
-						}
-					}
-				}
-			}
-			if probeAfterFirst && rightOccurrence == 1 {
-				// If pair zero matched, we already returned it at the
-				// ordinary yield boundary. Never probe or visit it again.
-				probeAfterFirst = false
-				var err error
-				candidates, scan, err = hash.candidates(ctx, &evaluation)
-				if err != nil {
-					return false, err
-				}
-				candidate = 0
-				if len(candidates) != 0 && candidates[0] == 0 {
-					candidate = 1
-				}
-			}
-			j, present := rightOccurrence, false
-			if !tail && !scan {
-				if candidate < len(candidates) {
-					j, present = candidates[candidate], true
-					candidate++
-				}
-			} else {
-				var err error
-				right.observeStart()
-				present, err = right.ensure(ctx, rightOccurrence)
-				if present {
-					right.observeOutput(rightOccurrence)
-				}
-				right.observeEnd()
-				if err != nil {
-					return false, err
-				}
-				if present {
-					rightOccurrence++
-				}
-			}
-			if !present {
-				if tail {
-					return false, nil
-				}
-				if hash != nil && !hash.ready {
-					// The first left row has produced every right occurrence.
-					if hash.generalized && rightOccurrence == 0 {
-						// Right EOF, not merely an empty hash table (all NULLs).
-						hash = nil
-					} else {
-						built, err := hash.build(ctx, &evaluation, frame, n.LeftWidth, &right, rightOccurrence)
-						if err != nil {
-							return false, err
-						}
-						if !built {
-							hash = nil
-						}
-					}
-				}
-				clearJoinKeyMemos(memoKeys)
-				li := left.Index(leftOccurrence)
-				leftOccurrence = -1
-				if preserveLeft && !leftMatched {
-					nullFrame(n.LeftWidth, n.RightWidth)
-					return emit(ctx, out, li, AbsentQueryIndex)
-				}
-				continue
-			}
-			if preserveRight && j == len(rightMatched) {
-				rightMatched = append(rightMatched, false)
-			}
-			if tail && rightMatched[j] {
-				continue
-			}
-			row := right.Source.Row(right.Index(j))
-			if len(row) != n.RightWidth {
-				return false, fmt.Errorf("stuntgres: invalid right join frame")
-			}
-			if hash != nil && !hash.ready && !hash.generalized && len(qualification.conjuncts) == 1 && state.deferring() {
-				hash.settleRight(ctx, &right, j, n.LeftWidth) // The only conjunct reads the key.
-			}
-			copy(frame[n.LeftWidth:], row)
-			if nullableRight && state.deferring() {
-				evaluation.setContext(ctx)
-				if err := qualification.settleNullable(&evaluation, row, n, preserveRight); err != nil {
-					return false, err
-				}
-				copy(frame[n.LeftWidth:], row)
-			}
-			if tail {
-				return emit(ctx, out, AbsentQueryIndex, right.Index(j))
-			}
-			evaluation.setContext(ctx)
-			bindIdentity(left.Index(leftOccurrence), right.Index(j))
-			fillJoinPresence(presence, presenceMoves, left.Source.PresenceRow(left.Index(leftOccurrence)), right.Source.PresenceRow(right.Index(j)))
-			if predicate != nil {
-				matches, err := qualification.matches(&evaluation, state.deferring())
-				if err != nil {
-					return false, err
-				}
-				if state.deferring() {
-					KeepResolved(row, frame[n.LeftWidth:])
-				}
-				if !matches {
-					continue
-				}
-			}
-			leftMatched = true
-			if preserveRight {
-				rightMatched[j] = true
-			}
-			return emit(ctx, out, left.Index(leftOccurrence), right.Index(j))
+			r.candidate = 0
 		}
 	}
-	return out, nil
+	return true, nil
+}
+
+func (r *joinRunner) reopenCorrelatedRight(ctx context.Context, leftOcc int, row []sqltype.Value) error {
+	n := r.node
+	if err := r.right.Close(); err != nil {
+		return err
+	}
+	r.correlation.setContext(ctx)
+	if n.CorrelationPrefix > 0 {
+		copy(r.correlationRow, r.state.Invocation.Row[:n.CorrelationPrefix])
+	}
+	copy(r.correlationRow[n.CorrelationPrefix:], row)
+	if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
+		fillJoinPresence(r.correlationPresence, r.correlationMoves, r.state.Invocation.Presence, r.left.Source.PresenceRow(r.left.Index(leftOcc)))
+	} else {
+		r.correlation.Presence = r.left.Source.PresenceRow(r.left.Index(leftOcc))
+	}
+	if r.identity {
+		r.correlation.QueryRow.Occurrences = r.correlation.QueryRow.Occurrences[:0]
+		r.correlation.QueryRow.Provenance = r.correlation.QueryRow.Provenance[:0]
+		if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
+			r.correlation.QueryRow.Occurrences = append(r.correlation.QueryRow.Occurrences, r.state.Invocation.QueryRow.Occurrences...)
+			r.correlation.QueryRow.Provenance = append(r.correlation.QueryRow.Provenance, r.state.Invocation.QueryRow.Provenance...)
+		}
+		r.correlation.QueryRow.Occurrences = AppendQueryOccurrences(r.correlation.QueryRow.Occurrences, r.left.Source)
+		r.correlation.QueryRow.Provenance = AppendQueryProvenance(r.correlation.QueryRow.Provenance, r.left.Source, r.left.Index(leftOcc))
+	}
+	var err error
+	r.right, err = OpenNode(ctx, &r.invocation, n.Right)
+	if err != nil {
+		return err
+	}
+	if len(r.right.Pending) != 0 {
+		settled, failure := SettlePendingQueryMarks(ctx, &r.invocation, n.Right, r.right)
+		if failure != nil {
+			r.right.Close()
+			return failure
+		}
+		r.right = settled
+	}
+	if r.identity && !r.rightIdentity {
+		r.source.Identity.Occurrences = AppendQueryOccurrences(r.source.Identity.Occurrences, r.right.Source)
+		r.evaluation.QueryRow.Occurrences = r.source.Identity.Occurrences
+		r.rightIdentity = true
+	}
+	return nil
+}
+
+func (r *joinRunner) nextRightCandidate(ctx context.Context) (int, bool, error) {
+	if r.probeAfterFirst && r.rightOccurrence == 1 {
+		// If pair zero matched, we already returned it at the
+		// ordinary yield boundary. Never probe or visit it again.
+		r.probeAfterFirst = false
+		var err error
+		r.candidates, r.scan, err = r.hash.candidates(ctx, &r.evaluation)
+		if err != nil {
+			return 0, false, err
+		}
+		r.candidate = 0
+		if len(r.candidates) != 0 && r.candidates[0] == 0 {
+			r.candidate = 1
+		}
+	}
+	j, present := r.rightOccurrence, false
+	if !r.tail && !r.scan {
+		if r.candidate < len(r.candidates) {
+			j, present = r.candidates[r.candidate], true
+			r.candidate++
+		}
+		return j, present, nil
+	}
+	r.right.observeStart()
+	present, err := r.right.ensure(ctx, r.rightOccurrence)
+	if present {
+		r.right.observeOutput(r.rightOccurrence)
+	}
+	r.right.observeEnd()
+	if err != nil {
+		return 0, false, err
+	}
+	if present {
+		r.rightOccurrence++
+	}
+	return j, present, nil
+}
+
+func (r *joinRunner) prepareRightRow(ctx context.Context, j int) ([]sqltype.Value, error) {
+	n := r.node
+	row := r.right.Source.Row(r.right.Index(j))
+	if len(row) != n.RightWidth {
+		return nil, fmt.Errorf("stuntgres: invalid right join frame")
+	}
+	if r.hash != nil && !r.hash.ready && !r.hash.generalized && len(r.qualification.conjuncts) == 1 && r.state.deferring() {
+		r.hash.settleRight(ctx, &r.right, j, n.LeftWidth) // The only conjunct reads the key.
+	}
+	copy(r.frame[n.LeftWidth:], row)
+	if r.nullableRight && r.state.deferring() {
+		r.evaluation.setContext(ctx)
+		if err := r.qualification.settleNullable(&r.evaluation, row, n, r.preserveRight); err != nil {
+			return nil, err
+		}
+		copy(r.frame[n.LeftWidth:], row)
+	}
+	return row, nil
+}
+
+func (r *joinRunner) emitTail(ctx context.Context, out *Stage, j int) (bool, error) {
+	if r.rightMatched[j] {
+		return false, nil
+	}
+	if _, err := r.prepareRightRow(ctx, j); err != nil {
+		return false, err
+	}
+	return r.emit(ctx, out, AbsentQueryIndex, r.right.Index(j))
 }
 
 // Rowmarks retain effective versions and recheck pairs. Expression identity
