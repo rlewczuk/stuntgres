@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 from ctypes import byref, c_int, c_size_t, create_string_buffer, string_at
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING
 
 from .. import errors as e
+from .._types import Buffer
 from . import _ffi
 from .misc import error_message
 
 if TYPE_CHECKING:
     from ._pgconn import PGconn
-
-Buffer = Union[bytes, bytearray, memoryview]
 
 
 class Escaping:

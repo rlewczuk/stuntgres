@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any, Callable
 from . import errors as e
 from . import generators
 from ._connection_info import ConnectionInfo
-from ._diagnostic import Diagnostic, ErrorInfo, error_from_result
+from ._cur_results import _exec_and_check
+from ._diagnostic import Diagnostic, ErrorInfo
 from ._gentypes import PQGen, PQGenConn
 from ._transformer import Transformer
 from ._types import IsolationLevel, Notify, logger
@@ -36,9 +37,6 @@ _LEVELS = {
 }
 
 _OK = (ExecStatus.COMMAND_OK, ExecStatus.TUPLES_OK)
-_FAILED = (
-    ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE,
-)
 
 
 def _route_notice(wself: Callable[[], Any], result: PGresult) -> None:
@@ -291,16 +289,15 @@ class BaseConnection:
     def _exec_command(self, command: bytes) -> PQGen[PGresult]:
         """Run a statement of the connection's own; return its last result."""
         self._check_open()
-        self.pgconn.send_query(command)
-        results = yield from generators.execute(self.pgconn)
-        if not results:
-            raise e.InternalError(f"no result for {command.decode('ascii', 'replace')}")
-        for result in results:
-            if result.status in _FAILED:
-                raise error_from_result(result, self.pgconn._encoding)
+        results = yield from _exec_and_check(
+            self.pgconn, lambda: self.pgconn.send_query(command)
+        )
         result = results[-1]
+        for earlier in results[:-1]:
+            earlier.clear()
         if result.status not in _OK:
             name = ExecStatus(result.status).name
+            result.clear()
             raise e.InternalError(
                 f"unexpected result {name} for {command.decode('ascii', 'replace')}"
             )

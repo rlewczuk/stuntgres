@@ -3,11 +3,10 @@ from __future__ import annotations
 
 import datetime as dt
 import time
-from typing import Any, Union
+from typing import Any
 
 from . import _oids
-
-Buffer = Union[bytes, bytearray, memoryview]
+from ._types import Buffer
 
 
 class DBAPITypeObject:

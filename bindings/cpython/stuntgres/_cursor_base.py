@@ -5,9 +5,8 @@ from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 from . import _queries
 from . import errors as e
-from . import generators
 from ._column import Column
-from ._cur_results import check_results
+from ._cur_results import _exec_and_check
 from ._gentypes import PQGen
 from ._queries import Params, Query
 from ._transformer import Transformer
@@ -180,17 +179,24 @@ class BaseCursor(_CursorBase):
         tx = Transformer(self)  # type: ignore[arg-type]
         sql, dumped, oids = self._convert(tx, query, params)
         yield from self._conn._start_query()
-        self._send(sql, dumped, oids)
-        results = yield from generators.execute(self._conn.pgconn)
-        yield from check_results(self._conn.pgconn, results)
+        results = yield from _exec_and_check(
+            self._conn.pgconn, lambda: self._send(sql, dumped, oids)
+        )
         self._set_results(results, tx)
 
-    def _set_results(self, results: list[PGresult], tx: Transformer) -> None:
+    def _set_results(
+        self,
+        results: list[PGresult],
+        tx: Transformer,
+        *,
+        capture_settings: bool = True,
+    ) -> None:
         self._results = results
         self._tx = tx
         try:
             # Execute still owns the connection lock; later selections need none.
-            tx._capture_result_settings(results)
+            if capture_settings:
+                tx._capture_result_settings(results)
             self._select_result(0)
         except BaseException:
             self._reset()
@@ -235,9 +241,9 @@ class BaseCursor(_CursorBase):
             for params in params_seq:
                 sql, dumped, oids = self._convert(tx, query, params)
                 yield from self._conn._start_query()
-                self._send(sql, dumped, oids)
-                results = yield from generators.execute(pgconn)
-                yield from check_results(pgconn, results)
+                results = yield from _exec_and_check(
+                    pgconn, lambda: self._send(sql, dumped, oids)
+                )
                 if returning:
                     kept.extend(results)
                     continue

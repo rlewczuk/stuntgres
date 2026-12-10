@@ -4,8 +4,8 @@ from ctypes import byref, c_size_t, c_void_p, create_string_buffer, string_at
 from typing import TYPE_CHECKING
 
 from .. import errors as e
+from .._types import Buffer
 from . import _ffi
-from ._params import Buffer
 from .misc import error_message
 
 if TYPE_CHECKING:

@@ -6,11 +6,12 @@ from typing import Any, Callable, Sequence
 
 from .. import errors as e
 from .._encodings import python_codec
+from .._types import Buffer
 from . import _ffi
 from . import _notices
 from ._conninfo import Conninfo
 from ._enums import ConnStatus, Format, TransactionStatus
-from ._params import Buffer, prepare_params, prepared_params, query_params
+from ._params import prepare_params, prepared_params, query_params
 from ._pgcancel import PGcancel
 from ._pgresult import PGresult
 from .misc import ConninfoOption, PGnotify, error_message, need_bytes

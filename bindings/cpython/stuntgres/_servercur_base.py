@@ -4,9 +4,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from . import errors as e
-from . import generators
 from ._column import Column
-from ._cur_results import check_results
+from ._cur_results import _exec_and_check
 from ._cursor_base import _CursorBase
 from ._gentypes import PQGen
 from ._queries import Params, Query
@@ -121,15 +120,17 @@ class ServerCursorBase(_CursorBase):
         parts.append(b" FOR ")
         parts.append(sql)
         # Always the extended protocol: it takes one statement only.
-        pgconn.send_query_params(b"".join(parts), dumped or [], oids)
-        results = yield from generators.execute(pgconn)
-        yield from check_results(pgconn, results)
+        results = yield from _exec_and_check(
+            pgconn, lambda: pgconn.send_query_params(b"".join(parts), dumped or [], oids)
+        )
         for result in results:
             result.clear()
         self._declared = True
-        pgconn.send_describe_portal(self._name.encode(conn._codec))
-        results = yield from generators.execute(pgconn)
-        yield from check_results(pgconn, results)
+        results = yield from _exec_and_check(
+            pgconn, lambda: pgconn.send_describe_portal(self._name.encode(conn._codec))
+        )
+        for earlier in results[:-1]:
+            earlier.clear()
         self._described = results[-1]
         self._tx = tx
         self._spot = 0
@@ -199,9 +200,10 @@ class ServerCursorBase(_CursorBase):
         elif status != TransactionStatus.INTRANS:
             return
         # A CLOSE of a cursor that is gone would abort the transaction.
-        pgconn.send_query_params(_EXISTS, [self._name.encode(conn._codec)], None)
-        results = yield from generators.execute(pgconn)
-        yield from check_results(pgconn, results)
+        results = yield from _exec_and_check(
+            pgconn,
+            lambda: pgconn.send_query_params(_EXISTS, [self._name.encode(conn._codec)], None),
+        )
         exists = results[-1].ntuples > 0
         for result in results:
             result.clear()

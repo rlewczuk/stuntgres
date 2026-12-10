@@ -1,7 +1,7 @@
 """Checking the results of a statement before a cursor shows them."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from . import errors as e
 from . import generators
@@ -17,6 +17,16 @@ _FAILED = (
     ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE,
 )
 _COPY = (ExecStatus.COPY_IN, ExecStatus.COPY_OUT, ExecStatus.COPY_BOTH)
+
+
+def _exec_and_check(
+    pgconn: PGconn, send_fn: Callable[[], None]
+) -> PQGen[list[PGresult]]:
+    """Send one command, collect its results, and validate them."""
+    send_fn()
+    results = yield from generators.execute(pgconn)
+    yield from check_results(pgconn, results)
+    return results
 
 
 def check_results(pgconn: PGconn, results: list[PGresult]) -> PQGen[None]:

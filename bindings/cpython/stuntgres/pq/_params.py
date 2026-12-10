@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from ctypes import c_char_p, c_int, c_uint
-from typing import Any, Sequence, Union
+from typing import Any, Sequence
 
+from .._types import Buffer
 from .misc import need_bytes
-
-Buffer = Union[bytes, bytearray, memoryview]
 
 
 def values_arrays(

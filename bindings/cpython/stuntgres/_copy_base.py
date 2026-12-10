@@ -1,30 +1,26 @@
 """Shared COPY state and protocol generators."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Sequence, Union
+from typing import TYPE_CHECKING, Any, Sequence
 
 from . import _copyfmt, _copygen
 from . import errors as e
 from . import generators
-from ._cur_results import check_results, end_copy
+from ._cur_results import _FAILED, check_results, end_copy
 from ._diagnostic import error_from_result
 from ._gentypes import PQGen
 from ._queries import Params, Query
 from ._transformer import Transformer
+from ._types import Buffer
 from .pq import ExecStatus, TransactionStatus
 
 if TYPE_CHECKING:
     from .pq import PGresult
 
-Buffer = Union[bytes, bytearray, memoryview]
-
 # Rows and blocks are collected up to this many bytes before they are sent.
 FLUSH_SIZE = 32 * 1024
 
 _NEW, _IN, _OUT, _DONE = "new", "in", "out", "done"
-_FAILED = (
-    ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE,
-)
 
 
 class BaseCopy:
@@ -166,11 +162,15 @@ class BaseCopy:
             del self._pending[:]
             yield from _copygen.copy_write(self._conn.pgconn, data)
 
+    def _can_read(self, method: str, *, text_only: bool = False) -> bool:
+        """Check read preconditions; False when COPY TO already reached EOF."""
+        self._check(_OUT, method)
+        if text_only and self._binary:
+            raise e.NotSupportedError(f"{method}() supports only the text format")
+        return self._state != _DONE
+
     def _read_gen(self) -> PQGen[bytes]:
         """Return the next block of COPY TO data; b"" when there is no more."""
-        self._check(_OUT, "read")
-        if self._state == _DONE:
-            return b""
         item = yield from _copygen.copy_read(self._conn.pgconn)
         if isinstance(item, bytes):
             return item
@@ -179,9 +179,6 @@ class BaseCopy:
 
     def _read_row_gen(self) -> PQGen["tuple[Any, ...] | None"]:
         """Return the next row of COPY TO as a tuple; None when there is no more."""
-        self._check(_OUT, "read_row")
-        if self._binary:
-            raise e.NotSupportedError("read_row() supports only the text format")
         data = yield from self._read_gen()
         if not data:
             return None
@@ -194,11 +191,15 @@ class BaseCopy:
         yield from check_results(self._conn.pgconn, results)
         tx = self._tx
         assert tx is not None
-        settings = tx._result_settings
-        try:
-            self.cursor._set_results(results, tx)
-        finally:
-            tx._result_settings = settings
+        self.cursor._set_results(results, tx, capture_settings=False)
+
+    def _drain_out_gen(self) -> PQGen[list[PGresult]]:
+        """Read and discard remaining COPY TO data until the final results arrive."""
+        pgconn = self._conn.pgconn
+        while True:
+            item = yield from _copygen.copy_read(pgconn)
+            if not isinstance(item, bytes):
+                return item
 
     def _finish_gen(self, exc: BaseException | None) -> PQGen[None]:
         """Leave the block: end the COPY, or abort it when `exc` is given."""
@@ -212,11 +213,7 @@ class BaseCopy:
                 yield from self._flush_gen()
                 results = yield from _copygen.copy_end(pgconn)
             else:
-                while True:
-                    item = yield from _copygen.copy_read(pgconn)
-                    if not isinstance(item, bytes):
-                        results = item
-                        break
+                results = yield from self._drain_out_gen()
             yield from self._end_gen(results)
             return
         self._state = _DONE
@@ -230,10 +227,6 @@ class BaseCopy:
         else:
             if pgconn.transaction_status == TransactionStatus.ACTIVE:
                 conn._cancel_handle.cancel()
-            while True:
-                item = yield from _copygen.copy_read(pgconn)
-                if not isinstance(item, bytes):
-                    results = item
-                    break
+            results = yield from self._drain_out_gen()
         for result in results:
             result.clear()

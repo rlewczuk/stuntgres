@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, Any, Iterator
 
 from . import errors as e
 from . import waiting
-from ._conn_control import Buffer, _call, _check_idle
+from ._conn_control import _call, _check_idle
 from ._connection_base import BaseConnection
 from ._gentypes import RV, PQGen
 from ._queries import Params, Query
-from ._types import CANCEL_TIMEOUT, IsolationLevel, Notify, NotifyWindow, logger
+from ._types import Buffer, CANCEL_TIMEOUT, IsolationLevel, Notify, NotifyWindow, logger
 from .conninfo import conninfo_to_dict, connect_timeout, make_conninfo
 from ._xid import Xid
 from .rows import RowFactory

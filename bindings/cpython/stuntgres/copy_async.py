@@ -5,8 +5,8 @@ from types import TracebackType
 from typing import Any, AsyncIterator, Sequence
 
 from . import errors as e
-from ._types import logger
-from ._copy_base import BaseCopy, Buffer, _DONE, _NEW, _OUT
+from ._types import Buffer, logger
+from ._copy_base import BaseCopy, _NEW
 
 
 class AsyncCopy(BaseCopy):
@@ -57,8 +57,7 @@ class AsyncCopy(BaseCopy):
 
     async def read(self) -> bytes:
         """Return the next block of COPY TO STDOUT data; b"" at the end."""
-        self._check(_OUT, "read")
-        if self._state == _DONE:
+        if not self._can_read("read"):
             return b""
         data: bytes = await self._conn.wait(self._read_gen())
         return data
@@ -72,10 +71,7 @@ class AsyncCopy(BaseCopy):
 
     async def read_row(self) -> tuple[Any, ...] | None:
         """Return the next row of COPY TO STDOUT; None at the end."""
-        self._check(_OUT, "read_row")
-        if self._binary:
-            raise e.NotSupportedError("read_row() supports only the text format")
-        if self._state == _DONE:
+        if not self._can_read("read_row", text_only=True):
             return None
         row: tuple[Any, ...] | None = await self._conn.wait(self._read_row_gen())
         return row

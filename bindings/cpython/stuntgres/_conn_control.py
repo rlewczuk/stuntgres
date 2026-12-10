@@ -5,12 +5,10 @@ of the loader) each raises NotSupportedError.
 """
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any
 
 from . import errors as e
 from .pq import TransactionStatus
-
-Buffer = Union[bytes, bytearray, memoryview]
 
 
 def libspq_version() -> str:
