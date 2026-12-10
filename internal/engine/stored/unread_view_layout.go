@@ -17,7 +17,24 @@ import (
 // Standalone query remappers do not acquire this authority.
 type unreadViewLayout map[plan.Node]map[int]sqltype.Usage
 
-func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unreadViewLayout, error) {
+// An unread dropped attribute keeps its frozen position, but no longer
+// supplies a value or a type. Use the canonical type of an untyped NULL for
+// that inert slot, before a later DROP TYPE can retire its former descriptor.
+func unreadViewTarget(current catalog.Read, source *catalog.Relation, attribute int32, old sqltype.Usage) (sqltype.Usage, bool) {
+	if live := source.IndexForAttribute(attribute); live >= 0 {
+		target := source.Columns[live].Usage
+		// Same-ID generation changes belong to the generic mapper.
+		return target, old.Type != nil && target.Type != nil && old.Type.ID() != target.Type.ID()
+	}
+	if source.RelationKind == catalog.TableRelation && source.ColumnMeta.Dropped[attribute].Dropped {
+		text, _ := current.LookupType(sqltype.Text)
+		target := text.Usage()
+		return target, old != target
+	}
+	return sqltype.Usage{}, false
+}
+
+func analyzeUnreadViewLayout(current, stageBase catalog.Read, owner *catalog.Relation) (unreadViewLayout, error) {
 	definition := ViewOf(owner)
 	if definition == nil || definition.parts.Temporary != (ids.SessionToken{}) || definition.parts.Query == nil {
 		return nil, nil
@@ -49,27 +66,18 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 			invalid()
 			return
 		}
-		// Inspect only differences of type identity. Same-ID generation changes
-		// belong to the existing generic mapper, including its original policy.
 		candidate := false
-		if exists {
-			for slot, attribute := range leaf.Attributes {
-				if attribute <= 0 ||
-					slices.Contains(leaf.Attributes[:slot], attribute) ||
-					source.RelationKind == catalog.TableRelation &&
-						(n.Schema()[slot].OriginTable != uint32(leaf.Ref.Address.ObjectID) || int32(n.Schema()[slot].OriginAttribute) != attribute) {
-					invalid()
-					return
-				}
-				live := source.IndexForAttribute(attribute)
-				if slot < len(n.Schema()) &&
-					live >= 0 &&
-					n.Schema()[slot].Usage.Type != nil &&
-					source.Columns[live].Usage.Type != nil &&
-					n.Schema()[slot].Usage.Type.ID() != source.Columns[live].Usage.Type.ID() {
-					candidate = true
-				}
+		for slot, attribute := range leaf.Attributes {
+			column := n.Schema()[slot]
+			if attribute <= 0 ||
+				slices.Contains(leaf.Attributes[:slot], attribute) ||
+				source.RelationKind == catalog.TableRelation &&
+					(column.OriginTable != uint32(leaf.Ref.Address.ObjectID) || int32(column.OriginAttribute) != attribute) {
+				invalid()
+				return
 			}
+			_, replace := unreadViewTarget(current, source, attribute, column.Usage)
+			candidate = candidate || replace
 		}
 		if !candidate {
 			return
@@ -104,18 +112,9 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		}
 		seen[n.Occurrence] = n
 		for slot, attribute := range leaf.Attributes {
-			live := source.IndexForAttribute(attribute)
-			if attribute <= 0 || slices.Contains(leaf.Attributes[:slot], attribute) {
-				invalid()
-				return
-			}
-			if live < 0 {
-				// An unrelated unread column may already have been dropped;
-				// its frozen width is not a new attribute association.
-				continue
-			}
-			old, target := n.Schema()[slot].Usage, source.Columns[live].Usage
-			if old.Type == nil || target.Type == nil || old.Type.ID() == target.Type.ID() {
+			old := n.Schema()[slot].Usage
+			target, replace := unreadViewTarget(current, source, attribute, old)
+			if !replace {
 				continue
 			}
 			if slices.Contains(leaf.Reads, attribute) || leaf.WholeRowRead || slices.Contains(leaf.SystemColumns, attribute) {
@@ -124,11 +123,23 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 			}
 			// This check must precede typ: a copied/foreign old descriptor must
 			// never be laundered through its canonical replacement.
-			if !ValidExpressionUsage(current, old) || !ValidExpressionUsage(current, target) {
+			oldAuthority, oldValid := current, ValidExpressionUsage(current, old)
+			if !oldValid && source.IndexForAttribute(attribute) < 0 && ViewReferenceValid(stageBase, owner, leaf.Ref) {
+				// DROP TYPE CASCADE can remove both providers in one stage.
+				// The old type must be the exact usage of the predecessor
+				// column, not merely a descriptor found in an older catalog.
+				if base, ok := stageBase.Relation(leaf.Ref.Address); ok {
+					slot := base.IndexForAttribute(attribute)
+					if slot >= 0 && base.Columns[slot].Usage == old {
+						oldAuthority, oldValid = stageBase, ValidExpressionUsage(stageBase, old)
+					}
+				}
+			}
+			if !oldValid || !ValidExpressionUsage(current, target) {
 				failure = fmt.Errorf("stuntgres: foreign view query type")
 				return
 			}
-			if failure = ValidateUsageCollation(current, old); failure != nil {
+			if failure = ValidateUsageCollation(oldAuthority, old); failure != nil {
 				return
 			}
 			if failure = ValidateUsageCollation(current, target); failure != nil {

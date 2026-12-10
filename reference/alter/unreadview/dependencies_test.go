@@ -8,6 +8,32 @@ import (
 
 const dropHint = "Use DROP ... CASCADE to drop the dependent objects too."
 
+func TestReferenceAlterTypeUnreadViewCascadedTypeRetirement(t *testing.T) {
+	routes(t, func(s *scenario, mode string) {
+		s.exec("CREATE TYPE retiring AS ENUM ('active')", 0)
+		s.exec("CREATE TABLE t(id int, state retiring)", 0)
+		s.exec("INSERT INTO t VALUES (1,'active'),(2,NULL)", 2)
+		s.exec("CREATE VIEW survivor AS SELECT id FROM t", 0)
+		s.exec("CREATE VIEW reader AS SELECT state FROM t", 0)
+		step := ids("survivor", 1, 2)
+		held := s.prepare(s.conn, step.Query)
+		s.heldRead(held, step)
+
+		finish := s.begin(mode)
+		s.exec("DROP TYPE retiring CASCADE", 0)
+		finish(true)
+
+		s.run(step)
+		s.heldRead(held, step)
+		s.run(fixture.Select("SELECT * FROM t ORDER BY id", step.Columns, step.Types, step.Rows))
+		if s.scalar("SELECT count(*) FROM pg_type WHERE typname='retiring'") != 0 ||
+			s.scalar("SELECT count(*) FROM pg_class WHERE relname='reader'") != 0 ||
+			s.scalar("SELECT count(*) FROM pg_attribute WHERE attrelid='t'::regclass AND attnum=2 AND attisdropped AND atttypid=0") != 1 {
+			s.t.Fatal("cascade did not retire the type, read-dependent view and source attribute")
+		}
+	})
+}
+
 func TestReferenceAlterTypeUnreadViewDependencies(t *testing.T) {
 	for _, tc := range []struct{ name, query string }{
 		{"projection", "SELECT id,state FROM t"},

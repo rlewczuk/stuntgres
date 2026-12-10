@@ -198,7 +198,7 @@ func RefreshTransformRoutines(
 	if err := reownRoutineDeclarations(view, state, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, remap, operation); err != nil {
 		return nil, err
 	}
-	if err := reownExpressions(ctx, view, state, nil, true, remap, false, source); err != nil {
+	if err := reownExpressions(ctx, view, state, nil, true, remap, false, source, catalog.Read{}); err != nil {
 		return nil, err
 	}
 	var result []catalog.Descriptor

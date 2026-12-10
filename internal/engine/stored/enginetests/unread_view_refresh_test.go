@@ -63,6 +63,87 @@ func unreadViewNodes(root plan.Node) []plan.Node {
 	return nodes
 }
 
+func TestCoder336ViewTypeOwnership(t *testing.T) {
+	e := engine.New()
+	for _, query := range []string{
+		"CREATE TYPE cors_behavior AS ENUM ('simple')",
+		"CREATE TABLE templates(id int, cors cors_behavior)",
+		"CREATE TABLE workspaces(id int, template_id int)",
+		"CREATE VIEW workspaces_expanded AS SELECT w.id FROM workspaces w JOIN templates t ON t.id=w.template_id",
+	} {
+		enginetest.Run(t, e, query)
+	}
+	oldRead := e.CatalogRead()
+	source := enginetest.PrimaryKeyUnitRelation(t, e, "templates")
+	address := enginetest.PrimaryKeyUnitRelation(t, e, "workspaces_expanded").Address()
+	old := stored.ViewOf(oldRead.MustRelation(address))
+	oldNodes := unreadViewNodes(old.Query().Root)
+	oldSchemas := make([]plan.QuerySchema, len(oldNodes))
+	for i, node := range oldNodes {
+		oldSchemas[i] = slices.Clone(node.Schema())
+	}
+	oldUsage, attribute := source.Columns[1].Usage, source.Attributes[1]
+
+	enginetest.Run(t, e, "ALTER TABLE templates DROP COLUMN cors")
+	dropRead := e.CatalogRead()
+	dropped := dropRead.MustRelation(source.Address())
+	if !dropped.ColumnMeta.Dropped[attribute].Dropped {
+		t.Fatal("drop did not retire the stable attribute")
+	}
+	if live, ok := dropRead.LookupType(oldUsage.Type.ID()); !ok || live != oldUsage.Type {
+		t.Fatal("predecessor type was not still catalog owned at column drop")
+	}
+	text, _ := dropRead.LookupType(sqltype.Text)
+	next := stored.ViewOf(dropRead.MustRelation(address))
+	nextNodes := unreadViewNodes(next.Query().Root)
+	if len(nextNodes) != len(oldSchemas) ||
+		!reflect.DeepEqual(old.Parts().Sources, next.Parts().Sources) ||
+		!reflect.DeepEqual(old.Dependencies(), next.Dependencies()) {
+		t.Fatal("column drop changed the frozen graph shape or dependency authority")
+	}
+	var coveredSource, coveredJoin bool
+	for i, schema := range oldSchemas {
+		got := nextNodes[i].Schema()
+		if len(got) != len(schema) {
+			t.Fatal("column drop changed the frozen width")
+		}
+		for slot, want := range schema {
+			if want.OriginTable == uint32(source.Address().ObjectID) && int32(want.OriginAttribute) == attribute {
+				if want.Usage != oldUsage || &got[slot] == &oldNodes[i].Schema()[slot] {
+					t.Fatal("expected authentic changed slot with distinct frozen backing")
+				}
+				switch nextNodes[i].(type) {
+				case *plan.SourceNode:
+					coveredSource = true
+				case *plan.JoinNode:
+					coveredJoin = true
+				}
+				want.Usage = text.Usage()
+			}
+			if got[slot] != want {
+				t.Fatalf("unexpected %T slot %d: %+v, want %+v", nextNodes[i], slot, got[slot], want)
+			}
+		}
+	}
+	if !coveredSource || !coveredJoin {
+		t.Fatal("fixture did not retain both source and copied join slots")
+	}
+
+	enginetest.Run(t, e, "DROP TYPE cors_behavior")
+	current := e.CatalogRead()
+	if _, ok := current.LookupType(oldUsage.Type.ID()); ok {
+		t.Fatal("unread slot kept the retired type in the catalog")
+	}
+	if live := current.MustRelation(address); stored.ViewOf(live) != next || next.Validate(current, live) != nil {
+		t.Fatal("type retirement invalidated or replaced the already reowned graph")
+	}
+	for i, node := range oldNodes {
+		if !slices.Equal(node.Schema(), oldSchemas[i]) {
+			t.Fatal("column drop or type retirement mutated the predecessor graph")
+		}
+	}
+}
+
 func unreadViewAssertRefresh(t *testing.T, f unreadViewFixture, current catalog.Read, definition *stored.View) {
 	t.Helper()
 	before, after := unreadViewNodes(f.original.Query().Root), unreadViewNodes(definition.Query().Root)

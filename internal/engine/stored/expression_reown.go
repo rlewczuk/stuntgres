@@ -25,7 +25,14 @@ func ReownExpressions(
 	if routineRemap != nil {
 		ctx = nonNilContext(routineRemap.Context)
 	}
-	return reownExpressions(ctx, view, next, mapping, typesOnly, routineRemap, true, catalog.Read{})
+	return reownExpressions(ctx, view, next, mapping, typesOnly, routineRemap, true, catalog.Read{}, catalog.Read{})
+}
+
+// ReownTypeGenerationExpressions transports a DDL candidate's retained
+// expressions. The exact stage base can authenticate a dropped column whose
+// type was also removed by this same operation.
+func ReownTypeGenerationExpressions(ctx context.Context, base, candidate catalog.Read) error {
+	return reownExpressions(ctx, candidate, candidate.State(), nil, true, nil, true, catalog.Read{}, base)
 }
 
 // Transform refresh already stabilized its routine declarations and payloads.
@@ -38,7 +45,7 @@ func reownExpressions(
 	typesOnly bool,
 	routineRemap *catalog.RoutineRemap,
 	refreshRoutines bool,
-	original catalog.Read,
+	original, stageBase catalog.Read,
 ) error {
 	ctx = nonNilContext(ctx)
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
@@ -223,7 +230,7 @@ func reownExpressions(
 		var unreadLayout unreadViewLayout
 		if typeEvolution && d.View != nil {
 			var err error
-			unreadLayout, err = analyzeUnreadViewLayout(view, d)
+			unreadLayout, err = analyzeUnreadViewLayout(view, stageBase, d)
 			if err != nil {
 				return err
 			}

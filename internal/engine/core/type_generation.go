@@ -115,7 +115,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 	if err := stored.ReownScalarTypes(next, nil, nil); err != nil {
 		return err
 	}
-	if err := stored.ReownExpressions(e.Catalog.Read(next), next, nil, true, nil); err != nil {
+	if err := stored.ReownTypeGenerationExpressions(ctx, stage.Base, view); err != nil {
 		return err
 	}
 	// ALTER changes executable domain recipes, unlike mere retained-value

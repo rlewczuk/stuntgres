@@ -18,6 +18,9 @@ imports core or owns a live session, mutex or the publish step.
 - Retag/remap walkers copy changed structure and share unchanged immutable backing.
   Address mapping, full reference mapping, principal mapping and type-generation
   mapping are distinct contracts.
+- Ordinary view source-layout reownership retains stable attribute positions
+  and real read dependencies. Dropping an unread attribute retires its unused
+  type carrier without changing the frozen view's visible projection.
 - Released node-tree payloads travel through the same remappers as their
   expressions and queries. The mapper's request context fences every step; Const
   images are regenerated once, after reference and descriptor mapping. Provider
