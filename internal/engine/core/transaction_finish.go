@@ -58,44 +58,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	copyState := s.CopyFrom
 	// Finishing still consumes held cursors, foreign-action recipes and index
 	// expressions. Their borrowed admission context ends only after those users.
-	defer func() {
-		for _, construction := range s.foreignConstructions {
-			construction.invalidate()
-		}
-		s.foreignConstructions = nil
-		s.afterTriggers = nil
-		s.triggers.constraints = nil
-		s.indexesSlot = nil
-		s.ForeignKeyActionAuth = nil
-		s.CatalogAuthority = nil
-		s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
-		s.Stage.DiscardedHeaps = nil
-		s.OwnWrites, s.OwnDeletes = nil, nil
-		s.commit = session.CommitEffects{}
-		s.snap.current = nil
-		s.snap.frontier = 0
-		s.snap.exportCapture = nil
-		s.snap.exportRootDemand = false
-		s.snap.target = visibility.Root{}
-		s.snap.targets = nil
-		for _, program := range s.rls.programs {
-			program.Close()
-		}
-		s.rls.programs, s.rls.active = nil, nil
-		s.RoutineAuth = AuthorizationView{}
-		s.RoutineDependencies = nil
-		s.receipts.reset()
-		s.Domains.endAdmission()
-		s.run.copyInputRaw, s.run.copyInputActive = nil, nil
-		s.partitionsSlot.DropPrograms()
-		for i := range s.mutations {
-			s.mutations[i].RoutineDependencies = nil
-		}
-		if s.authority != nil {
-			s.authority.Host = nil
-			s.authority.RoutineInitialization = exec.RoutineInitialization{}
-		}
-	}()
+	defer s.resetScopeState()
 	defer func() { s.captureStatementStatsTerminal(s.stmtStats.frame) }()
 	// ERROR recovery stops the budget before rollback/root cleanup. Restoring
 	// a positive setting below is not an explicit assignment and cannot rearm it.
@@ -103,29 +66,102 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 	}
 	if s.outcome.control == controlExecuted || (s.outcome.control == controlDescribed && err == nil) {
-		// A completed control has already settled its segment and transaction.
-		// Release terminal resources without advancing or rechecking the
-		// incarnation installed by CHAIN after its linearization.
-		if s.ReplacementRead {
-			s.Engine().ReplacementMu.RUnlock()
-			s.ReplacementRead = false
-		}
-		if cleanupErr := drainCursorCleanup(s.Owner, s.Op.Context(), s); err == nil {
-			err = cleanupErr
-		}
-		s.Owner.Mu.Lock()
-		finishNotificationBoundary(s.Owner)
-		s.Owner.Mu.Unlock()
-		s.releaseTerminalScope()
-		s.outcome.result = err
-		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
-		s.releaseCopyReservation()
-		if !s.outcome.message {
-			statsIdle(s.Op.Session, false)
-			s.Owner.Admission.Unlock()
-		}
-		return err
+		return s.finishControlStatement(err)
 	}
+	err = s.prepareFinishEffects(err, progress)
+	progress = nil
+	published, postgresPrivateChanged, err := s.publishOrMergeEffects(err)
+	endedTicket := s.rollbackOrAbortStatement(err, published)
+	t := s.Owner
+	e := s.Engine()
+	if s.ReplacementRead {
+		e.ReplacementMu.RUnlock()
+		s.ReplacementRead = false
+	}
+	if cleanupErr := drainCursorCleanup(t, s.Op.Context(), s); err == nil {
+		err = cleanupErr
+	}
+	if err == nil && !published && postgresPrivateChanged {
+		err = s.invalidatePostgresPrivate()
+	}
+	s.outcome.result = err
+	if err == nil {
+		copyState.Success(s.Op)
+	}
+	e.EndLockOwner(endedTicket)
+	s.releaseCopyReservation()
+	if !s.outcome.message {
+		statsIdle(s.Op.Session, false)
+		t.Admission.Unlock()
+	}
+	return err
+}
+
+func (s *StatementScope) resetScopeState() {
+	for _, construction := range s.foreignConstructions {
+		construction.invalidate()
+	}
+	s.foreignConstructions = nil
+	s.afterTriggers = nil
+	s.triggers.constraints = nil
+	s.indexesSlot = nil
+	s.ForeignKeyActionAuth = nil
+	s.CatalogAuthority = nil
+	s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
+	s.Stage.DiscardedHeaps = nil
+	s.OwnWrites, s.OwnDeletes = nil, nil
+	s.commit = session.CommitEffects{}
+	s.snap.current = nil
+	s.snap.frontier = 0
+	s.snap.exportCapture = nil
+	s.snap.exportRootDemand = false
+	s.snap.target = visibility.Root{}
+	s.snap.targets = nil
+	for _, program := range s.rls.programs {
+		program.Close()
+	}
+	s.rls.programs, s.rls.active = nil, nil
+	s.RoutineAuth = AuthorizationView{}
+	s.RoutineDependencies = nil
+	s.receipts.reset()
+	s.Domains.endAdmission()
+	s.run.copyInputRaw, s.run.copyInputActive = nil, nil
+	s.partitionsSlot.DropPrograms()
+	for i := range s.mutations {
+		s.mutations[i].RoutineDependencies = nil
+	}
+	if s.authority != nil {
+		s.authority.Host = nil
+		s.authority.RoutineInitialization = exec.RoutineInitialization{}
+	}
+}
+
+func (s *StatementScope) finishControlStatement(err error) error {
+	// A completed control has already settled its segment and transaction.
+	// Release terminal resources without advancing or rechecking the
+	// incarnation installed by CHAIN after its linearization.
+	if s.ReplacementRead {
+		s.Engine().ReplacementMu.RUnlock()
+		s.ReplacementRead = false
+	}
+	if cleanupErr := drainCursorCleanup(s.Owner, s.Op.Context(), s); err == nil {
+		err = cleanupErr
+	}
+	s.Owner.Mu.Lock()
+	finishNotificationBoundary(s.Owner)
+	s.Owner.Mu.Unlock()
+	s.releaseTerminalScope()
+	s.outcome.result = err
+	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
+	s.releaseCopyReservation()
+	if !s.outcome.message {
+		statsIdle(s.Op.Session, false)
+		s.Owner.Admission.Unlock()
+	}
+	return err
+}
+
+func (s *StatementScope) prepareFinishEffects(err error, progress *copyProgress) error {
 	// Provider reentry and the Execute-to-Finish interval must not retain
 	// prospective ALTER name claims. Acquire them at the real publication
 	// boundary; the unchanged original name observations still reject a peer
@@ -135,8 +171,6 @@ func (s *StatementScope) Finish(err error) (result error) {
 	}
 	t := s.Owner
 	e := s.Engine()
-	published := false
-	postgresPrivateChanged := false
 	t.Mu.Lock()
 	if p := s.protocolSlot; p != nil && p.finishImplicit && err == nil && t.State == session.TxImplicit {
 		if cycle := t.ProtocolCycle; cycle != nil {
@@ -149,100 +183,114 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if err == nil && s.outcome.worked && (!s.Completed || s.Catalog != nil) {
 		err = e.validateOperation(s.Op)
 	}
+	implicitFinal := t.State == session.TxImplicit && !t.RetainsTransaction()
+	t.Mu.Unlock()
 	if err == nil && s.outcome.worked && s.Catalog != nil {
-		t.Mu.Unlock()
 		e.Mu.Lock()
 		err = s.AcquireJournalRoleDependenciesRelock(s.Catalog)
 		e.Mu.Unlock()
-		t.Mu.Lock()
 	}
 	// Implicit HOLD declaration installation is not its external completion:
 	// unfetched targets must settle before publication and ON COMMIT actions.
-	if err == nil && s.outcome.worked && t.State == session.TxImplicit && !t.RetainsTransaction() {
-		t.Mu.Unlock()
+	if err == nil && s.outcome.worked && implicitFinal {
 		err = s.materializeHeldCursors()
-		t.Mu.Lock()
 	}
 	if err == nil && s.outcome.worked {
-		t.Mu.Unlock()
-		err = s.completeCommandEffects(t.State == session.TxImplicit && !t.RetainsTransaction(), false)
-		if err == nil && t.State == session.TxImplicit && !t.RetainsTransaction() {
+		err = s.completeCommandEffects(implicitFinal, false)
+		if err == nil && implicitFinal {
 			err = s.checkConstraintEvents(true, nil)
 		}
-		t.Mu.Lock()
 	}
 	if s.foreignTablesOrZero().holder != nil {
-		t.Mu.Unlock()
 		err = s.finishForeignHolder(s.foreignTablesOrZero().holder, err)
-		t.Mu.Lock()
 	}
-	t.Mu.Unlock()
 	err = s.finishForeignModifications(err)
 	for _, program := range s.rls.programs {
 		err = program.FinishSources(err)
 	}
 	if progress != nil {
 		s.endCopyProgress(progress)
-		progress = nil
 	}
 	if err == nil && s.outcome.worked {
 		err = s.captureSepgsqlObservations()
 	}
-	t.Mu.Lock()
+	return err
+}
+
+func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postgresPrivateChanged bool, outErr error) {
+	t := s.Owner
+	e := s.Engine()
 	if err == nil && s.outcome.worked {
-		catalog := t.Catalog
+		t.Mu.Lock()
+		ownerCatalog := t.Catalog
+		implicitFinal := t.State == session.TxImplicit && !t.RetainsTransaction()
+		txRef := t.Ref
+		t.Mu.Unlock()
+		catalog := ownerCatalog
 		if s.Catalog != nil {
 			catalog = s.Catalog
 		}
-		if t.State == session.TxImplicit && !t.RetainsTransaction() {
+		if implicitFinal {
 			if !s.Completed || s.Catalog != nil {
-				t.Mu.Unlock()
-				err = e.publishRows(s.Op, t.Ref, s.Stage.Rows, s.Stage.Deletes, catalog, s.CatalogAuthority, s)
+				err = e.publishRows(s.Op, txRef, s.Stage.Rows, s.Stage.Deletes, catalog, s.CatalogAuthority, s)
 				published = err == nil
-				t.Mu.Lock()
 			}
 		} else if !s.sessionCompleted {
 			if s.Catalog != nil {
-				t.Mu.Unlock()
 				e.Mu.Lock()
-				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(t.Catalog), e.PrivateCatalogLocked(s.Catalog), s.Catalog)
+				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(ownerCatalog), e.PrivateCatalogLocked(s.Catalog), s.Catalog)
 				e.Mu.Unlock()
-				t.Mu.Lock()
 			}
+			t.Mu.Lock()
 			err = s.mergeSegmentOwnerHeld(catalog)
+			t.Mu.Unlock()
 		}
 		if err == nil {
+			t.Mu.Lock()
 			e.Mu.Lock()
 			s.finishLogicalStatementLocked(true)
 			e.Mu.Unlock()
 			t.Command++
+			t.Mu.Unlock()
 		}
 	}
-	if t.State == session.TxImplicit && err != nil && ownerHasForeign(t) {
-		t.Mu.Unlock()
-		s.ReleaseReplacementRead()
-		discardStatementStatsPortals(t)
-		_ = disposeSQLCursors(s.Op.Context(), PayloadOf(t.Session).Cursors.endTransaction(t.Ref), s)
+	if err != nil {
 		t.Mu.Lock()
+		cleanupForeignImplicit := t.State == session.TxImplicit && ownerHasForeign(t)
+		txRef := t.Ref
+		t.Mu.Unlock()
+		if cleanupForeignImplicit {
+			s.ReleaseReplacementRead()
+			discardStatementStatsPortals(t)
+			_ = disposeSQLCursors(s.Op.Context(), PayloadOf(t.Session).Cursors.endTransaction(txRef), s)
+		}
 	}
 	if len(s.foreignTablesOrZero().statements) != 0 {
-		t.Mu.Unlock()
 		err = s.finishForeignStatements(err)
-		t.Mu.Lock()
 	}
 	if len(s.foreignTablesOrZero().holdPromotions) != 0 {
-		if err != nil && !published && ownerHasForeign(t) {
-			t.Mu.Unlock()
-			err = s.discardForeignHoldPromotions(err)
+		discardPromotions := false
+		if err != nil && !published {
 			t.Mu.Lock()
+			discardPromotions = ownerHasForeign(t)
+			t.Mu.Unlock()
+		}
+		if discardPromotions {
+			err = s.discardForeignHoldPromotions(err)
 		} else {
 			s.foreignTablesSlot.clearHoldPromotions()
 		}
 	}
+	return published, postgresPrivateChanged, err
+}
+
+func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lock.Ticket {
+	t := s.Owner
+	e := s.Engine()
+	t.Mu.Lock()
+	defer t.Mu.Unlock()
 	if err != nil {
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
-	}
-	if err != nil {
 		s.Op.AwaitShutdownCancellation()
 		if !published {
 			e.Mu.Lock()
@@ -309,28 +357,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
 	s.outcome.result = err
 	finishNotificationBoundary(t)
-	t.Mu.Unlock()
-	if s.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		s.ReplacementRead = false
-	}
-	if cleanupErr := drainCursorCleanup(t, s.Op.Context(), s); err == nil {
-		err = cleanupErr
-	}
-	if err == nil && !published && postgresPrivateChanged {
-		err = s.invalidatePostgresPrivate()
-	}
-	s.outcome.result = err
-	if err == nil {
-		copyState.Success(s.Op)
-	}
-	e.EndLockOwner(endedTicket)
-	s.releaseCopyReservation()
-	if !s.outcome.message {
-		statsIdle(s.Op.Session, false)
-		t.Admission.Unlock()
-	}
-	return err
+	return endedTicket
 }
 
 // failExplicitTransactionOwnerHeld is the canonical explicit failed-statement

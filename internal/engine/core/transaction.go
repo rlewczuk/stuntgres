@@ -423,70 +423,15 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 	}
 	// Adapter argument normalization precedes scope admission.
 	execute, wrapped := stmt.(*parser.ExecuteSQL)
-	preparedInvocation := false
-	if wrapped && s != nil {
-		expected := s.Expected
-		defer func() { s.Expected = expected }()
-		preparedInvocation = s.protocolOrZero().command && expected != nil && importFrame != nil && expected.Parameters.Count == count
-	}
-	var utilityFrame []sqltype.Value
-	for execute != nil {
-		if err := s.Active(); err != nil {
+	if wrapped {
+		if s != nil {
+			expected := s.Expected
+			defer func() { s.Expected = expected }()
+		}
+		stmt, count, importFrame, err = s.unwrapExecuteSQL(execute, count, importFrame, stream)
+		if err != nil {
 			return Result{}, err
 		}
-		if err := s.parallelExecutionEligibility(stmt); err != nil {
-			return Result{}, err
-		}
-		if count != 0 && !preparedInvocation {
-			return Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
-		}
-		if count != 0 || stream != nil && s.protocolOrZero().simple {
-			// SQL EXECUTE is an outer utility: its portal exists before the
-			// prepared-name lookup, actual arguments and inner planning.
-			if err := s.Gate(stmt); err != nil {
-				return Result{}, err
-			}
-			if stream != nil && s.protocolOrZero().simple {
-				if err := s.beginProtocolSimplePortal(); err != nil {
-					return Result{}, err
-				}
-			}
-		}
-		if count != 0 {
-			// This invocation owns its utility formals. Evaluate/import them
-			// once before the next lookup; nested utility $n remains unbound.
-			formal := s.Expected.Parameters
-			if cap(utilityFrame) < formal.Count {
-				utilityFrame = make([]sqltype.Value, formal.Count)
-			} else {
-				utilityFrame = utilityFrame[:formal.Count]
-			}
-			environment, importErr := s.borrowParameterInput(formal.Types)
-			if importErr == nil {
-				importErr = importFrame(s.executionContext(), formal, utilityFrame, environment)
-			}
-			clear(utilityFrame)
-			if importErr != nil {
-				return Result{}, importErr
-			}
-		}
-		entry := PayloadOf(s.Op.Session).PreparedSQL.Lookup(execute.Name.Text)
-		if entry == nil {
-			// Establish the ordinary failed-command transaction boundary too.
-			if err := s.Gate(stmt); err != nil {
-				return Result{}, err
-			}
-			return Result{}, missingSQLPrepared(execute.Name.Text)
-		}
-		stmt = entry.Body
-		s.stmtStats.source = entry.Source
-		s.Expected = &entry.Description
-		count = entry.Description.Parameters.Count
-		_, copyBody := stmt.(*parser.Copy)
-		nextExecute, executeBody := stmt.(*parser.ExecuteSQL)
-		importFrame = s.sqlExecuteImporter(execute, executeBody || stream != nil && copyBody)
-		preparedInvocation = true
-		execute = nextExecute
 	}
 	base, counted, insert, ok := session.StatementTraits(stmt).Completion(before)
 	if control, ok := stmt.(*parser.TransactionControl); ok && control.Kind == parser.KindPrepareTransaction {
@@ -534,130 +479,237 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			return Result{}, err
 		}
 	}
-	if copy, ok := stmt.(*parser.Copy); ok {
+	if res, handled, controlErr := s.executeControlOrSpecial(stmt, count, importFrame, stream, wrapped); handled {
+		return res, controlErr
+	}
+	admission, admitErr := s.admitStatementExecution(stmt, count, importFrame)
+	if admission.eventStarted {
+		previousEvent := admission.previousEvent
+		defer func() { err = s.FinishEventCommand(previousEvent, err) }()
+	}
+	if admission.handled {
+		return admission.result, admitErr
+	}
+	if admitErr != nil {
+		return Result{}, admitErr
+	}
+	return s.Engine().executeStatement(s, stmt, count, importFrame)
+}
+
+func (s *StatementScope) unwrapExecuteSQL(execute *parser.ExecuteSQL, count int, importFrame FrameImporter, stream *protocolCopyExecution) (parser.Statement, int, FrameImporter, error) {
+	stmt := parser.Statement(execute)
+	preparedInvocation := false
+	if s != nil {
+		expected := s.Expected
+		preparedInvocation = s.protocolOrZero().command && expected != nil && importFrame != nil && expected.Parameters.Count == count
+	}
+	var utilityFrame []sqltype.Value
+	for execute != nil {
+		if err := s.Active(); err != nil {
+			return nil, 0, nil, err
+		}
+		if err := s.parallelExecutionEligibility(stmt); err != nil {
+			return nil, 0, nil, err
+		}
+		if count != 0 && !preparedInvocation {
+			return nil, 0, nil, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
+		}
+		if count != 0 || stream != nil && s.protocolOrZero().simple {
+			// SQL EXECUTE is an outer utility: its portal exists before the
+			// prepared-name lookup, actual arguments and inner planning.
+			if err := s.Gate(stmt); err != nil {
+				return nil, 0, nil, err
+			}
+			if stream != nil && s.protocolOrZero().simple {
+				if err := s.beginProtocolSimplePortal(); err != nil {
+					return nil, 0, nil, err
+				}
+			}
+		}
+		if count != 0 {
+			// This invocation owns its utility formals. Evaluate/import them
+			// once before the next lookup; nested utility $n remains unbound.
+			formal := s.Expected.Parameters
+			if cap(utilityFrame) < formal.Count {
+				utilityFrame = make([]sqltype.Value, formal.Count)
+			} else {
+				utilityFrame = utilityFrame[:formal.Count]
+			}
+			environment, importErr := s.borrowParameterInput(formal.Types)
+			if importErr == nil {
+				importErr = importFrame(s.executionContext(), formal, utilityFrame, environment)
+			}
+			clear(utilityFrame)
+			if importErr != nil {
+				return nil, 0, nil, importErr
+			}
+		}
+		entry := PayloadOf(s.Op.Session).PreparedSQL.Lookup(execute.Name.Text)
+		if entry == nil {
+			// Establish the ordinary failed-command transaction boundary too.
+			if err := s.Gate(stmt); err != nil {
+				return nil, 0, nil, err
+			}
+			return nil, 0, nil, missingSQLPrepared(execute.Name.Text)
+		}
+		stmt = entry.Body
+		s.stmtStats.source = entry.Source
+		s.Expected = &entry.Description
+		count = entry.Description.Parameters.Count
+		_, copyBody := stmt.(*parser.Copy)
+		nextExecute, executeBody := stmt.(*parser.ExecuteSQL)
+		importFrame = s.sqlExecuteImporter(execute, executeBody || stream != nil && copyBody)
+		preparedInvocation = true
+		execute = nextExecute
+	}
+	return stmt, count, importFrame, nil
+}
+
+func (s *StatementScope) executeControlOrSpecial(stmt parser.Statement, count int, importFrame FrameImporter, stream *protocolCopyExecution, wrapped bool) (Result, bool, error) {
+	switch stmt := stmt.(type) {
+	case *parser.Copy:
 		if stream == nil {
-			return Result{}, CopyBoundary(copy)
+			return Result{}, true, CopyBoundary(stmt)
 		}
 		if wrapped && count != 0 {
 			formal := s.Expected.Parameters
 			frame := make([]sqltype.Value, formal.Count)
 			environment, captureErr := s.borrowParameterInput(formal.Types)
 			if captureErr != nil {
-				return Result{}, captureErr
+				return Result{}, true, captureErr
 			}
 			if err := importFrame(s.executionContext(), formal, frame, environment); err != nil {
-				return Result{}, err
+				return Result{}, true, err
 			}
 		}
-		copied, copyErr := s.copyProtocol(copy, stream.source, stream.destination, stream.hooks)
-		return Result{Count: copied, UtilityRows: copied}, copyErr
-	}
-	if control, ok := stmt.(*parser.SavepointControl); ok {
-		return s.executeSavepoint(control, count)
-	}
-	if control, ok := stmt.(*parser.TransactionControl); ok {
-		return s.executeControl(control, count)
-	}
-	if characteristics, ok := stmt.(*parser.TransactionCharacteristics); ok {
-		return s.executeCharacteristics(characteristics, count)
-	}
-	if constraints, ok := stmt.(*parser.SetConstraints); ok {
-		return s.executeSetConstraints(constraints, count)
-	}
-	// VACUUM owns option-first admission and never takes a data snapshot.
-	if _, ok := stmt.(*parser.Vacuum); ok {
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
-	}
-	if cluster, ok := stmt.(*parser.Cluster); ok {
+		copied, copyErr := s.copyProtocol(stmt, stream.source, stream.destination, stream.hooks)
+		return Result{Count: copied, UtilityRows: copied}, true, copyErr
+	case *parser.SavepointControl:
+		res, err := s.executeSavepoint(stmt, count)
+		return res, true, err
+	case *parser.TransactionControl:
+		res, err := s.executeControl(stmt, count)
+		return res, true, err
+	case *parser.TransactionCharacteristics:
+		res, err := s.executeCharacteristics(stmt, count)
+		return res, true, err
+	case *parser.SetConstraints:
+		res, err := s.executeSetConstraints(stmt, count)
+		return res, true, err
+	case *parser.Vacuum:
+		// VACUUM owns option-first admission and never takes a data snapshot.
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		return res, true, err
+	case *parser.Cluster:
 		if err := s.parallelExecutionEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
-		if len(cluster.Table.Parts) == 0 && s.InOutsideBlockUtilityBlock() {
-			return Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
+		if len(stmt.Table.Parts) == 0 && s.InOutsideBlockUtilityBlock() {
+			return Result{}, true, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 		}
 		// Target work chooses its grant-time frontier; bare CLUSTER must not
 		// retain one database-wide statement snapshot or journal.
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
-	}
-	if _, ok := stmt.(*parser.AlterSystem); ok {
-		return s.executeAlterSystem()
-	}
-	if _, ok := stmt.(*parser.CreateDatabaseStmt); ok {
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		return res, true, err
+	case *parser.AlterSystem:
+		res, err := s.executeAlterSystem()
+		return res, true, err
+	case *parser.CreateDatabaseStmt:
 		// Cluster creation has no local data snapshot. Reject read-only mode
 		// before explicit or retained-message blocks, then resolve options and
 		// authority only in the executor.
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
-	}
-	if _, ok := stmt.(*parser.DropDatabaseStmt); ok {
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		return res, true, err
+	case *parser.DropDatabaseStmt:
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
-	}
-	if database, ok := stmt.(*parser.AlterDatabaseStmt); ok && database.SetsTablespace() {
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		return res, true, err
+	case *parser.AlterDatabaseStmt:
+		if !stmt.SetsTablespace() {
+			return Result{}, false, nil
+		}
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return Result{}, true, err
 		}
 		// The executor validates the option list once before applying the
 		// TABLESPACE block restriction, without resolving a target or snapshot.
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		return res, true, err
+	default:
+		return Result{}, false, nil
 	}
+}
+
+type statementAdmission struct {
+	result        Result
+	handled       bool
+	eventStarted  bool
+	previousEvent *EventCommand
+}
+
+func (s *StatementScope) admitStatementExecution(stmt parser.Statement, count int, importFrame FrameImporter) (statementAdmission, error) {
+	var admission statementAdmission
 	_, queryCreation := stmt.(*parser.CreateQueryTable)
 	if queryCreation && !session.StatementTraits(stmt).TransactionalSchemaUtility {
 		// Rejected creation utilities must not enter a deferrable safe-snapshot wait.
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if _, ok := stmt.(*parser.RefreshMaterializedView); ok {
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if err := s.snapshotExecutionAdmission(stmt); err != nil {
-		return Result{}, err
+		return admission, err
 	}
 	if _, ok := stmt.(*parser.LockTable); ok && count != 0 {
-		return Result{}, errors.New("stuntgres: LOCK TABLE takes no arguments")
+		return admission, errors.New("stuntgres: LOCK TABLE takes no arguments")
 	}
 	if _, ok := stmt.(*parser.Truncate); ok && count != 0 {
-		return Result{}, errors.New("stuntgres: TRUNCATE TABLE takes no arguments")
+		return admission, errors.New("stuntgres: TRUNCATE TABLE takes no arguments")
 	}
 	// Utility read-only restrictions precede object resolution, ACL checks and
 	// locks. DML keeps its separate analysis-before-read-only execution gate.
 	if !queryCreation {
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	switch stmt.(type) {
 	case *parser.CreateTablespace, *parser.DropTablespace:
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
-		return s.Engine().executeStatement(s, stmt, count, importFrame)
+		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
+		admission.result = res
+		admission.handled = true
+		return admission, err
 	}
 	standalone := session.StatementTraits(stmt).EarlyStandaloneUtility
 	_, refreshing := stmt.(*parser.RefreshMaterializedView)
 	earlyEligibility := standalone || queryCreation || refreshing
 	if earlyEligibility && !queryCreation {
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if queryCreation {
@@ -665,32 +717,33 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		// active snapshot and ddl_command_start callbacks. Acquire once,
 		// retaining the existing unbound-recipe conservative demand.
 		if err := s.AcquireRelation(stmt, true); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 		s.snap.exportRootDemand = true
 		if err := s.snapshotPhase(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if tag, eligible := session.StatementTraits(stmt).EventCommand(); eligible {
 		if !earlyEligibility {
 			if err := s.executionEligibility(stmt); err != nil {
-				return Result{}, err
+				return admission, err
 			}
 			earlyEligibility = true
 		}
 		if !queryCreation && count != 0 {
-			return Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
+			return admission, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 		}
 		previous, beginErr := s.BeginEventCommand(tag)
 		if beginErr != nil {
-			return Result{}, beginErr
+			return admission, beginErr
 		}
-		defer func() { err = s.FinishEventCommand(previous, err) }()
+		admission.previousEvent = previous
+		admission.eventStarted = true
 	}
 	if !queryCreation {
 		if err := s.AcquireRelation(stmt, true); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	// SELECT (including cursor and query COPY sources) acquires its RC pair
@@ -699,15 +752,16 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 	case *parser.Select, *parser.DeclareCursor, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge, *parser.Call:
 	default:
 		if err := s.snapshotPhase(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if _, ok := stmt.(*parser.LockTable); ok {
-		return Result{}, nil
+		admission.handled = true
+		return admission, nil
 	}
 	if !earlyEligibility {
 		if err := s.executionEligibility(stmt); err != nil {
-			return Result{}, err
+			return admission, err
 		}
 	}
 	if !queryCreation && session.StatementTraits(stmt).ModifyingTag() != "" {
@@ -718,11 +772,11 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			err := e.VisibilityWriteLocked(s.TxRef)
 			e.Mu.Unlock()
 			if err != nil {
-				return Result{}, err
+				return admission, err
 			}
 		}
 	}
-	return s.Engine().executeStatement(s, stmt, count, importFrame)
+	return admission, nil
 }
 
 func drainCursorCleanup(t *session.TransactionOwner, ctx context.Context, scope *StatementScope) error {
