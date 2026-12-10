@@ -34,6 +34,23 @@ func (v Value) Date() (int64, error) {
 	return v.integer, nil
 }
 
+// DateTime returns the civil day at UTC midnight, or the nonempty spelling of
+// an infinite date. The result is independent of the SQL output environment.
+func (v Value) DateTime() (stamp time.Time, infinity string, err error) {
+	days, err := v.Date()
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	switch days {
+	case dateNegativeInfinity:
+		return time.Time{}, "-infinity", nil
+	case datePositiveInfinity:
+		return time.Time{}, "infinity", nil
+	}
+	y, m, d := dayCivil(days)
+	return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC), "", nil
+}
+
 func (d *Descriptor) dateFromCivil(text string, y, m, day int) (Value, error) {
 	// Bound the year before civil arithmetic, without imposing TIMESTAMP's
 	// much smaller range or multiplying days into overflowing microseconds.

@@ -181,17 +181,19 @@ INSERT INTO hs_jsonb_overflow_stage(id) VALUES (90);
 			if err := rows.Scan(&a, &z); err != nil {
 				t.Fatal(err)
 			}
-			got = append(got, []any{a, z})
+			fixture.AssertRawValue(t, false, "JSONB", a)
+			fixture.AssertRawValue(t, false, "JSONB", z)
+			got = append(got, []any{fixture.Normalize(a), fixture.Normalize(z)})
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(got, hstoreJSONBControlWant()) {
-			t.Fatalf("retained JSON %#v", got)
+			t.Fatalf("retained JSONB %#v", got)
 		}
 		for _, column := range columns {
-			if column.DatabaseTypeName() != "JSONB" {
-				t.Fatal("retained JSON metadata", column.DatabaseTypeName())
+			if column.DatabaseTypeName() != "JSONB" || column.ScanType() != reflect.TypeFor[[]byte]() {
+				t.Fatalf("retained JSONB metadata %q/%v", column.DatabaseTypeName(), column.ScanType())
 			}
 		}
 		if after := hstoreDump(t, p, p.Native); !bytes.Equal(dump, after) {

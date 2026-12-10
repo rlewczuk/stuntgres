@@ -32,10 +32,7 @@ func TestReferenceDateDocumentedInputsAndCivilBounds(t *testing.T) {
 					fixture.DateRunStep(t, p.Ctx, x, b.Recorder, fixture.Exec(insertQuery, 1, i, input))
 				}
 			}
-			var finite any = "1999-01-08"
-			if b.PG {
-				finite = time.Date(1999, 1, 8, 0, 0, 0, 0, time.UTC)
-			}
+			finite := time.Date(1999, 1, 8, 0, 0, 0, 0, time.UTC)
 			want := make([][]any, 2*len(forms))
 			for i := range want {
 				want[i] = []any{finite}
@@ -88,10 +85,8 @@ func TestReferenceDateDocumentedInputsAndCivilBounds(t *testing.T) {
 				run(fixture.Exec(boundsQuery, 1, 2*i, tc.input))
 				fixture.DateRunStep(t, p.Ctx, bounds, b.Recorder, fixture.Exec(boundsQuery, 1, 2*i+1, tc.input))
 				var value any = tc.canonical
-				if b.PG {
-					if tc.month != 0 {
-						value = time.Date(tc.year, tc.month, tc.day, 0, 0, 0, 0, time.UTC)
-					}
+				if tc.month != 0 {
+					value = time.Date(tc.year, tc.month, tc.day, 0, 0, 0, 0, time.UTC)
 				}
 				want = append(want, []any{value}, []any{value})
 			}

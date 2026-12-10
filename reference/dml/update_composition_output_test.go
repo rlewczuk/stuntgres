@@ -37,10 +37,7 @@ func TestReferenceUpdateCoreCompositionConstraintOutput(t *testing.T) {
 					}
 					fixture.AssertDiagnostic(t, err, &want)
 				}
-				var original any = "2000-01-01"
-				if backend.PG {
-					original = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-				}
+				original := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 				fixture.UpdateCoreByteRows(t, p.Ctx, c, "SELECT b FROM nn ORDER BY id", [][][]byte{{{1}}})
 				run(fixture.Select("SELECT id,d,b,n FROM nn", []string{"id", "d", "b", "n"}, []string{"INT4", "DATE", "BYTEA", "INT4"}, [][]any{{int64(1), original, "\x01", int64(1)}}))
 			}

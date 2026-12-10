@@ -79,11 +79,11 @@ func datetimeArithmeticMetadata(t *testing.T, pg bool, meta []*sql.ColumnType) {
 	for _, m := range meta {
 		want := reflect.TypeFor[string]()
 		switch m.DatabaseTypeName() {
-		case "DATE", "TIME", "TIMETZ":
+		case "TIME", "TIMETZ":
 			if pg {
 				want = reflect.TypeFor[time.Time]()
 			}
-		case "TIMESTAMP", "TIMESTAMPTZ":
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 			want = reflect.TypeFor[time.Time]()
 		case "INTERVAL":
 			if pg {
@@ -128,13 +128,13 @@ func datetimeArithmeticRaw(t *testing.T, pg bool, typ, text string) any {
 	if typ == "INTERVAL" {
 		return text
 	}
-	if typ == "DATE" && !pg || (typ == "TIME" || typ == "TIMETZ") && !pg {
+	if (typ == "TIME" || typ == "TIMETZ") && !pg {
 		return text
 	}
 	layout := "2006-01-02 15:04:05.999999"
 	switch typ {
 	case "DATE":
-		layout = "2006-01-02"
+		return fixture.DateExpected(text)
 	case "TIME":
 		layout = "15:04:05.999999"
 	case "TIMETZ":
@@ -179,7 +179,7 @@ func datetimeArithmeticValue(t *testing.T, p *fixture.Pair, b fixture.Backend, c
 				if err := rows.Scan(&v, &rendered); err != nil || v != want {
 					t.Fatal(v, err)
 				}
-			case typ == "TIMESTAMP" || typ == "TIMESTAMPTZ" || b.PG && (typ == "DATE" || typ == "TIME" || typ == "TIMETZ"):
+			case typ == "DATE" || typ == "TIMESTAMP" || typ == "TIMESTAMPTZ" || b.PG && (typ == "TIME" || typ == "TIMETZ"):
 				var v time.Time
 				if err := rows.Scan(&v, &rendered); err != nil || !v.Equal(want.(time.Time)) {
 					t.Fatal(v, err)

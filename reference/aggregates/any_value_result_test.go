@@ -24,9 +24,9 @@ func anyValueAssertMetadata(t *testing.T, pg bool, metadata []*sql.ColumnType) {
 			scan = reflect.TypeFor[int64]()
 		case "FLOAT4", "FLOAT8":
 			scan = reflect.TypeFor[float64]()
-		case "BYTEA":
+		case "BYTEA", "JSON", "JSONB":
 			scan = reflect.TypeFor[[]byte]()
-		case "TIMESTAMP", "TIMESTAMPTZ":
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 			scan = reflect.TypeFor[time.Time]()
 		}
 		if pg {
@@ -37,9 +37,9 @@ func anyValueAssertMetadata(t *testing.T, pg bool, metadata []*sql.ColumnType) {
 				scan = reflect.TypeFor[int32]()
 			case "FLOAT4":
 				scan = reflect.TypeFor[float32]()
-			case "DATE", "TIME", "TIMETZ":
+			case "TIME", "TIMETZ":
 				scan = reflect.TypeFor[time.Time]()
-			case "CHAR", "BPCHAR", "NUMERIC", "UUID", "OID", "NAME", "INTERVAL", "REGCLASS", "VOID", "PG_NODE_TREE", "_NAME":
+			case "CHAR", "BPCHAR", "NUMERIC", "UUID", "OID", "NAME", "INTERVAL", "REGCLASS", "VOID", "PG_NODE_TREE", "_NAME", "JSON", "JSONB":
 				scan = reflect.TypeFor[any]()
 			}
 		}

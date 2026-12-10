@@ -23,7 +23,7 @@ func TestReferenceUpdateCoreCompositionOwnership(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(metadata) != 3 || metadata[1].DatabaseTypeName() != "DATE" || metadata[2].DatabaseTypeName() != "BYTEA" || metadata[2].ScanType() != reflect.TypeOf([]byte{}) {
+			if len(metadata) != 3 || metadata[1].DatabaseTypeName() != "DATE" || metadata[1].ScanType() != reflect.TypeFor[time.Time]() || metadata[2].DatabaseTypeName() != "BYTEA" || metadata[2].ScanType() != reflect.TypeOf([]byte{}) {
 				t.Fatal(metadata)
 			}
 			if !old.Next() {
@@ -38,17 +38,11 @@ func TestReferenceUpdateCoreCompositionOwnership(t *testing.T) {
 			fixture.AssertRawValue(t, backend.PG, "INT4", id)
 			fixture.AssertRawValue(t, backend.PG, "BYTEA", retainedValue)
 			retained, retainedBytes := retainedValue.([]byte)
-			var original, leap, second any = "2000-01-01", "2024-02-29", "2030-01-02"
-			if backend.PG {
-				original = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-				leap = time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
-				second = time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
-			}
-			dateMatches := reflect.DeepEqual(date, original)
-			if backend.PG {
-				got, ok := date.(time.Time)
-				dateMatches = ok && got.Equal(original.(time.Time))
-			}
+			original := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+			leap := time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
+			second := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+			got, ok := date.(time.Time)
+			dateMatches := ok && got.Equal(original)
 			if id != int64(1) || !dateMatches || !retainedBytes || !reflect.DeepEqual(retained, []byte{1}) {
 				t.Fatal(id, date, retained)
 			}

@@ -11,6 +11,7 @@ import (
 	"stuntgres"
 	"stuntgres/reference/fixture"
 	"testing"
+	"time"
 )
 
 func TestReferenceUpdateCoreCompositionControls(t *testing.T) {
@@ -50,12 +51,13 @@ func TestReferenceUpdateCoreCompositionControls(t *testing.T) {
 	if err = held.Next(values); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(values, []driver.Value{int64(1), "2000-01-01", []byte{1}}) {
+	original := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	if !reflect.DeepEqual(values, []driver.Value{int64(1), original, []byte{1}}) {
 		t.Fatal(values)
 	}
 	retained := values[2].([]byte)
 	retained[0] = 77
-	check("SELECT d,b FROM t ORDER BY id", [][]any{{"2000-01-01", []byte{1}}, {nil, []byte{}}}, [][][]byte{{{1}}, {[]byte{}}})
+	check("SELECT d,b FROM t ORDER BY id", [][]any{{original, []byte{1}}, {nil, []byte{}}}, [][][]byte{{{1}}, {[]byte{}}})
 	payload := []byte{0, 92, 255}
 	fixture.UpdateCoreExec(t, ctx, db, "UPDATE t SET d=$1,b=$2 WHERE id=1", false, 1, "2024-02-29", payload)
 	payload[0] = 99
@@ -67,7 +69,7 @@ func TestReferenceUpdateCoreCompositionControls(t *testing.T) {
 	if _, err = stmt.Exec("2030-01-02", []byte{}); err != nil {
 		t.Fatal(err)
 	}
-	current := [][]any{{int64(1), "2024-02-29", []byte{0, 92, 255}}, {int64(2), "2030-01-02", []byte{}}}
+	current := [][]any{{int64(1), time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), []byte{0, 92, 255}}, {int64(2), time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC), []byte{}}}
 	currentBytes := [][][]byte{{{0, 92, 255}}, {[]byte{}}}
 	check("SELECT id,d,b FROM t ORDER BY id", current, currentBytes)
 	// A result from the updated immutable head exports detached bytes as well.

@@ -19,10 +19,7 @@ func TestReferenceQueryFromValuesInsertDefaults(t *testing.T) {
 				run(fixture.Exec(`CREATE TABLE d(id INT,s TEXT DEFAULT CAST(1 AS TEXT),i INT DEFAULT int4('42'::text),b BOOL DEFAULT (DATE '0001-01-01 BC' < DATE '0001-01-01'),d DATE DEFAULT DATE '2000-02-29',v BYTEA DEFAULT '\x0080ff5c27')`, 0))
 				run(fixture.Exec("INSERT INTO d(id) VALUES(5) ORDER BY 1", 1))
 				run(fixture.Exec("INSERT INTO d(id) SELECT * FROM (VALUES(6),(6)) v(id)", 2))
-				var date any = "2000-02-29"
-				if backend.PG {
-					date = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-				}
+				date := time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
 				row := func(id int64) []any { return []any{id, "1", int64(42), true, date, "\x00\x80\xff\\'"} }
 				run(fixture.Select("SELECT * FROM d ORDER BY id", []string{"id", "s", "i", "b", "d", "v"}, []string{"INT4", "TEXT", "INT4", "BOOL", "DATE", "BYTEA"}, [][]any{row(5), row(6), row(6)}))
 				run(fixture.Exec("CREATE TABLE narrow(n SMALLINT)", 0))

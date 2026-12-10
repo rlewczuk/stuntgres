@@ -38,9 +38,9 @@ func TableDDLColumnTypes(t *testing.T, postgres bool, columns []*sql.ColumnType,
 			scan = reflect.TypeFor[bool]()
 		case "BYTEA":
 			scan = reflect.TypeFor[[]byte]()
-		case "TIMESTAMP", "TIMESTAMPTZ":
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 			scan = reflect.TypeFor[time.Time]()
-		case "DATE", "TIME":
+		case "TIME":
 			scan = reflect.TypeFor[string]()
 			if postgres {
 				scan = reflect.TypeFor[time.Time]()

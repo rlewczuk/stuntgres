@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql/driver"
 	"reflect"
+	"testing"
+
 	"stuntgres/internal/engine"
 	"stuntgres/internal/sqltype"
-	"testing"
 )
 
 func TestJSONAdapterOwnedInputAndNulls(t *testing.T) {
@@ -33,7 +34,7 @@ func TestJSONAdapterOwnedInputAndNulls(t *testing.T) {
 			if id == sqltype.JSONB {
 				want = `{"k": 2}`
 			}
-			if err != nil || got != want || scanType(d) != reflect.TypeFor[string]() {
+			if encoded, ok := got.([]byte); err != nil || !ok || string(encoded) != want || scanType(d) != reflect.TypeFor[[]byte]() {
 				t.Fatal(got, err, scanType(d))
 			}
 			for _, raw := range []driver.Value{nil, []byte(nil)} {
@@ -55,7 +56,7 @@ func TestJSONAdapterOwnedInputAndNulls(t *testing.T) {
 					t.Fatal(v, err)
 				}
 				got, err := exportValue(ctx, v, sqltype.OutputEnvironment{})
-				if err != nil || got != tc.want {
+				if encoded, ok := got.([]byte); err != nil || !ok || string(encoded) != tc.want {
 					t.Fatal(got, err)
 				}
 			}
@@ -65,6 +66,46 @@ func TestJSONAdapterOwnedInputAndNulls(t *testing.T) {
 			}
 			if _, err := importParameter(ctx, empty[0], d.Usage(), sqltype.InputEnvironment{}); err == nil {
 				t.Fatal("empty nonnil JSON bytes became SQL NULL")
+			}
+		})
+	}
+}
+
+func TestJSONAdapterOwnedExports(t *testing.T) {
+	const input = ` {"z":0,"a":1,"a":2} `
+	ctx := context.Background()
+	e := engine.New()
+	for _, tc := range []struct {
+		id   sqltype.ID
+		name string
+		want string
+	}{
+		{sqltype.JSON, "json", input},
+		{sqltype.JSONB, "jsonb", `{"a": 2, "z": 0}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, _ := e.CatalogRead().LookupType(tc.id)
+			v, err := d.Input(ctx, input, -1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			export := func() []byte {
+				t.Helper()
+				out, err := exportValue(ctx, v, sqltype.OutputEnvironment{})
+				buf, ok := out.([]byte)
+				if err != nil || !ok || string(buf) != tc.want {
+					t.Fatalf("export = %T %q, %v; want bytes %q", out, out, err, tc.want)
+				}
+				return buf
+			}
+			a, b := export(), export()
+			a[0] = 'x'
+			if string(b) != tc.want {
+				t.Fatalf("other export changed to %q after mutation", b)
+			}
+			export()
+			if out, err := exportForeignValue(ctx, v, sqltype.OutputEnvironment{}); err != nil || out != tc.want {
+				t.Fatalf("foreign export = %T %q, %v; want string %q", out, out, err, tc.want)
 			}
 		})
 	}

@@ -110,7 +110,12 @@ func jsonRecordMetadata(s fixture.Step, pg bool, varcharLength ...int64) fixture
 				}
 			case "INT8":
 				scan = reflect.TypeFor[int64]()
-			case "", "RECORD", "JSON", "JSONB", "_INT4", "NUMERIC":
+			case "JSON", "JSONB":
+				scan = reflect.TypeFor[[]byte]()
+				if pg {
+					scan = reflect.TypeFor[any]()
+				}
+			case "", "RECORD", "_INT4", "NUMERIC":
 				if pg {
 					scan = reflect.TypeFor[any]()
 				}

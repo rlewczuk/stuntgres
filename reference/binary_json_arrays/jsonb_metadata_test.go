@@ -17,7 +17,7 @@ func jsonbReferenceMetadata(t *testing.T, rows *sql.Rows, pg, nullable bool) {
 		t.Fatal(types)
 	}
 	typ := types[0]
-	scan := reflect.TypeFor[string]()
+	scan := reflect.TypeFor[[]byte]()
 	if pg {
 		scan = reflect.TypeFor[any]()
 	}

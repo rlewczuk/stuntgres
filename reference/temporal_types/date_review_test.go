@@ -78,7 +78,7 @@ func TestReferenceDateModifierConversionPrecedence(t *testing.T) {
 								}
 								fixture.DateRunStep(t, p.Ctx, backend.DB, backend.Recorder, s)
 							})
-							fixture.DateRunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Select("SELECT v FROM d ORDER BY v", []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected(backend.PG, "2000-01-01")}, {"infinity"}}))
+							fixture.DateRunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Select("SELECT v FROM d ORDER BY v", []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected("2000-01-01")}, {"infinity"}}))
 						})
 					}
 				}

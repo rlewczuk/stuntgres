@@ -42,7 +42,7 @@ func TestReferenceSequenceMergedProducer(t *testing.T) {
 				{Query: "INSERT INTO src VALUES(1,DATE '2024-02-29','\\x01',NULL),(2,DATE '2024-03-01','\\x02',7)", Affected: 2},
 				{Query: "CREATE TABLE dst(id BIGINT, n BIGINT, day DATE, payload BYTEA, nullable BIGINT)"},
 				{Query: "INSERT INTO dst SELECT id::bigint,nextval('s'),day,payload,nullable FROM src ORDER BY id", Prepared: true, Affected: 2},
-				{Query: "SELECT * FROM dst ORDER BY id", SelectRows: true, Columns: []string{"id", "n", "day", "payload", "nullable"}, Types: []string{"INT8", "INT8", "DATE", "BYTEA", "INT8"}, Rows: [][]any{{int64(1), int64(4), "2024-02-29", "\x01", nil}, {int64(2), int64(5), "2024-03-01", "\x02", int64(7)}}},
+				{Query: "SELECT * FROM dst ORDER BY id", SelectRows: true, Columns: []string{"id", "n", "day", "payload", "nullable"}, Types: []string{"INT8", "INT8", "DATE", "BYTEA", "INT8"}, Rows: [][]any{{int64(1), int64(4), time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), "\x01", nil}, {int64(2), int64(5), time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC), "\x02", int64(7)}}},
 				{Query: "INSERT INTO dst(id,n) SELECT id::bigint,nextval('s') FROM src WHERE id=99"},
 				fixture.SequenceInt64Step(fixture.Step{Query: "SELECT currval('s')", SelectRows: true, Columns: []string{"currval"}, Types: []string{"INT8"}, Rows: [][]any{{int64(5)}}}),
 				{Query: "CREATE TABLE bad(v TEXT)"},
@@ -56,9 +56,6 @@ func TestReferenceSequenceMergedProducer(t *testing.T) {
 				fixture.SequenceInt64Step(fixture.Step{Query: "SELECT currval('s')", SelectRows: true, Columns: []string{"currval"}, Types: []string{"INT8"}, Rows: [][]any{{int64(8)}}}),
 			}
 			for _, step := range steps {
-				if len(step.Types) == 5 && backend.PG {
-					step.Rows = [][]any{{int64(1), int64(4), time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), "\x01", nil}, {int64(2), int64(5), time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC), "\x02", int64(7)}}
-				}
 				if step.Query == "INSERT INTO dst SELECT id::bigint,nextval('s'),day,payload,nullable FROM src ORDER BY id" {
 					stmt, err := c.PrepareContext(p.Ctx, step.Query)
 					if err != nil {

@@ -533,25 +533,17 @@ func AssertRawValue(t *testing.T, postgres bool, sqlType string, value any) {
 		if postgres {
 			want = reflect.TypeFor[[]byte]()
 		}
-	case "INT2VECTOR", "OIDVECTOR", "MACADDR8", "MACADDR", "TID", "PG_LSN", "INET", "CIDR", "INT4RANGE", "INT4MULTIRANGE", "BIT", "VARBIT", "NUMERIC", "MONEY", "UUID", "NAME", "INTERVAL", "REFCURSOR", "REGCLASS", "REGPROC", "REGROLE", "REGOPER", "REGOPERATOR", "REGCOLLATION", "REGNAMESPACE", "REGCONFIG", "VOID", "CSTRING", "_NAME", "PG_NODE_TREE", "JSON", "JSONB", "JSONPATH", "XML", "ACLITEM", "RECORD", "TSVECTOR", "TSQUERY":
+	case "INT2VECTOR", "OIDVECTOR", "MACADDR8", "MACADDR", "TID", "PG_LSN", "INET", "CIDR", "INT4RANGE", "INT4MULTIRANGE", "BIT", "VARBIT", "NUMERIC", "MONEY", "UUID", "NAME", "INTERVAL", "REFCURSOR", "REGCLASS", "REGPROC", "REGROLE", "REGOPER", "REGOPERATOR", "REGCOLLATION", "REGNAMESPACE", "REGCONFIG", "VOID", "CSTRING", "_NAME", "PG_NODE_TREE", "JSONPATH", "XML", "ACLITEM", "RECORD", "TSVECTOR", "TSQUERY":
 		want = reflect.TypeFor[string]()
 		if postgres {
 			want = reflect.TypeFor[[]byte]()
-		}
-	case "DATE":
-		want = reflect.TypeFor[string]()
-		if postgres {
-			want = reflect.TypeFor[time.Time]()
-			if encoded, ok := value.([]byte); ok && (string(encoded) == "infinity" || string(encoded) == "-infinity") {
-				want = reflect.TypeFor[[]byte]()
-			}
 		}
 	case "TIME", "TIMETZ":
 		want = reflect.TypeFor[string]()
 		if postgres {
 			want = reflect.TypeFor[time.Time]()
 		}
-	case "TIMESTAMP", "TIMESTAMPTZ":
+	case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 		want = reflect.TypeFor[time.Time]()
 		if encoded, ok := value.([]byte); ok {
 			switch string(encoded) {
@@ -559,7 +551,7 @@ func AssertRawValue(t *testing.T, postgres bool, sqlType string, value any) {
 				want = reflect.TypeFor[[]byte]()
 			}
 		}
-	case "BYTEA", "XID":
+	case "BYTEA", "XID", "JSON", "JSONB":
 		want = reflect.TypeFor[[]byte]()
 	case "_BOOL", "_BYTEA", "_CHAR", "_INT2", "_INT2VECTOR", "_INT4", "_INT8", "_TEXT", "_OID", "_OIDVECTOR", "_TID", "_XID", "_BPCHAR", "_VARCHAR", "_FLOAT4", "_FLOAT8", "_NUMERIC", "_DATE", "_TIME", "_TIMETZ", "_TIMESTAMP", "_TIMESTAMPTZ", "_INTERVAL", "_UUID", "_MACADDR", "_REGCLASS", "_REGROLE", "_REGTYPE", "_JSON", "_JSONB", "_JSONPATH", "_XML", "_ENUM", "_ACLITEM", "_RECORD",
 		"_POINT", "_BOX", "_CIRCLE", "_LINE", "_LSEG", "_PATH", "_POLYGON", "_REFCURSOR":

@@ -98,7 +98,7 @@ func jsonbStripMetadata(s fixture.Step, pg bool) fixture.Step {
 		if err != nil || len(types) != 1 {
 			t.Fatal(types, err)
 		}
-		scan := reflect.TypeFor[string]()
+		scan := reflect.TypeFor[[]byte]()
 		if pg {
 			scan = reflect.TypeFor[any]()
 		}

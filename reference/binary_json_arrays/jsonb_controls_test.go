@@ -121,7 +121,8 @@ func jsonbReferenceNativeControls(t *testing.T, p *fixture.Pair, smoke bool) {
 			return err
 		}
 		types := held.(driver.RowsColumnTypeDatabaseTypeName)
-		if types.ColumnTypeDatabaseTypeName(0) != "JSONB" || types.ColumnTypeDatabaseTypeName(1) != "JSONB" || held.(driver.RowsColumnTypeScanType).ColumnTypeScanType(0) != reflect.TypeFor[string]() {
+		scan := held.(driver.RowsColumnTypeScanType)
+		if types.ColumnTypeDatabaseTypeName(0) != "JSONB" || types.ColumnTypeDatabaseTypeName(1) != "JSONB" || scan.ColumnTypeScanType(0) != reflect.TypeFor[[]byte]() || scan.ColumnTypeScanType(1) != reflect.TypeFor[[]byte]() {
 			t.Fatal("retained JSONB metadata changed")
 		}
 		nullable := held.(driver.RowsColumnTypeNullable)
@@ -129,7 +130,7 @@ func jsonbReferenceNativeControls(t *testing.T, p *fixture.Pair, smoke bool) {
 			t.Fatalf("retained nullable %v,%v", n, known)
 		}
 		dst := make([]driver.Value, 2)
-		for _, row := range [][]driver.Value{{jsonbControlOutput, nil}, {jsonbControlDefaultOutput, "null"}} {
+		for _, row := range [][]driver.Value{{[]byte(jsonbControlOutput), nil}, {[]byte(jsonbControlDefaultOutput), []byte("null")}} {
 			if err := held.Next(dst); err != nil || !reflect.DeepEqual(dst, row) {
 				t.Fatalf("retained row %#v want %#v err=%v", dst, row, err)
 			}

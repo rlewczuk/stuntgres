@@ -120,10 +120,18 @@ func jsonArrayAggregateMetadataContract(t *testing.T,rows *sql.Rows,pg bool,name
 	}
 	for i, ct := range cts {
 		wantScan := reflect.TypeFor[string]()
-		if types[i] == "BYTEA" {
+		switch types[i] {
+		case "BYTEA":
 			wantScan = reflect.TypeFor[[]byte]()
-		} else if pg && (types[i] == "JSON" || types[i] == "JSONB" || types[i] == "BPCHAR") {
-			wantScan = reflect.TypeFor[any]()
+		case "JSON", "JSONB":
+			wantScan = reflect.TypeFor[[]byte]()
+			if pg {
+				wantScan = reflect.TypeFor[any]()
+			}
+		case "BPCHAR":
+			if pg {
+				wantScan = reflect.TypeFor[any]()
+			}
 		}
 		if ct.Name() != names[i] || ct.DatabaseTypeName() != types[i] || ct.ScanType() != wantScan {
 			t.Fatalf("column%d=%q/%q/%v want=%q/%q/%v", i, ct.Name(), ct.DatabaseTypeName(), ct.ScanType(), names[i], types[i], wantScan)

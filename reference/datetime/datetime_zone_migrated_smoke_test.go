@@ -39,17 +39,14 @@ func datetimeZoneMigratedSmoke(t *testing.T, p *fixture.Pair, backend fixture.Ba
 	}
 	check(b, "SELECT (TIMESTAMPTZ '2004-07-01 12:00' AT TIME ZONE 'UTC')::TEXT AS t,DATE '2004-10-19'=TIMESTAMPTZ '2004-10-19 04:00+00' AS same,TIMETZ '05:34:17-05' AT TIME ZONE 'UTC' AS q FROM dz_legacy", []string{"t", "same", "q"}, []string{"TEXT", "BOOL", "TIMETZ"}, "2004-07-01 16:00:00", true, clock)
 	run(b, fixture.Exec("SET DateStyle='ISO,DMY'", 0))
-	var date any = "2003-02-01"
-	if backend.PG {
-		date = time.Date(2003, 2, 1, 0, 0, 0, 0, time.UTC)
-	}
+	date := fixture.DateExpected("2003-02-01")
 	check(b, "SELECT DATE '01/02/03' AS d FROM dz_legacy", []string{"d"}, []string{"DATE"}, date)
 	run(b, fixture.Exec("SET DateStyle='SQL'", 0))
 	check(b, "SELECT DATE '1997-12-17'::TEXT AS d FROM dz_legacy", []string{"d"}, []string{"TEXT"}, "17/12/1997")
-	// pq does not decode SQL-style DATE wire text. The old native raw contract
-	// is retained independently, without pretending that adapter decode parity.
+	// pq does not decode SQL-style DATE wire text. Native returns the typed day
+	// independently of the explicit text cast above.
 	if !backend.PG {
-		check(b, "SELECT DATE '1997-12-17' AS d FROM dz_legacy", []string{"d"}, []string{"DATE"}, "17/12/1997")
+		check(b, "SELECT DATE '1997-12-17' AS d FROM dz_legacy", []string{"d"}, []string{"DATE"}, fixture.DateExpected("1997-12-17"))
 	}
 	check(a, "SHOW DateStyle", []string{"DateStyle"}, []string{"TEXT"}, "ISO, MDY")
 	run(a, fixture.Exec("SET TIME ZONE 5.5", 0))

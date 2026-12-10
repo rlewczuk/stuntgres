@@ -35,6 +35,7 @@ func jsonTableMetadata(s fixture.Step, pg bool, nativeNullable ...bool) fixture.
 			case "BOOL":
 				want = reflect.TypeFor[bool]()
 			case "JSON", "JSONB":
+				want = reflect.TypeFor[[]byte]()
 				if pg {
 					want = reflect.TypeFor[any]()
 				}

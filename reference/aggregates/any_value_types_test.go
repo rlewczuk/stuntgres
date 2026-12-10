@@ -25,6 +25,8 @@ func TestReferenceAnyValueTypes(t *testing.T) {
 				{"DATE", "DATE", "2000-02-29", "2000-02-29"}, {"DATE", "DATE", "infinity", "infinity"}, {"TIME(3)", "TIME", "12:34:56.123", "12:34:56.123"}, {"TIME WITH TIME ZONE", "TIMETZ", "12:34:56+02", "12:34:56+02"},
 				{"TIMESTAMP(3)", "TIMESTAMP", "2000-02-29 12:34:56.123", "2000-02-29 12:34:56.123"}, {"TIMESTAMP", "TIMESTAMP", "-infinity", "-infinity"}, {"TIMESTAMP WITH TIME ZONE", "TIMESTAMPTZ", "2000-02-29 12:34:56+00", "2000-02-29 12:34:56+00"},
 				{"INTERVAL", "INTERVAL", "1 mon 2 days 03:04:05.006", "1 mon 2 days 03:04:05.006"},
+				{"JSON", "JSON", ` {"a":1,"a":2} `, ` {"a":1,"a":2} `},
+				{"JSONB", "JSONB", ` {"a":1,"a":2} `, `{"a": 2}`},
 			} {
 				t.Run(fmt.Sprintf("carrier_%d", i), func(t *testing.T) {
 					table := fmt.Sprintf("av_type_%d", i)
@@ -67,9 +69,7 @@ func TestReferenceAnyValueTypes(t *testing.T) {
 							want = int64(4294967295)
 						}
 					case "DATE":
-						if backend.PG && tc.literal != "infinity" {
-							want = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-						}
+						want = fixture.DateExpected(tc.text)
 					case "TIME":
 						if backend.PG {
 							want = time.Date(0, 1, 1, 12, 34, 56, 123000000, time.UTC)

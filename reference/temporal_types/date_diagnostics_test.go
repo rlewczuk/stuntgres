@@ -87,10 +87,7 @@ func TestReferenceDateTimeParameterRangeDiagnostics(t *testing.T) {
 			run := func(s fixture.Step) { fixture.DateRunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 			run(fixture.Exec("CREATE TABLE d(v DATE)", 0))
 			run(fixture.Exec("INSERT INTO d VALUES('2000-01-01')", 1))
-			sentinel := any("2000-01-01")
-			if b.PG {
-				sentinel = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-			}
+			sentinel := fixture.DateExpected("2000-01-01")
 			unchanged := fixture.Select("SELECT v FROM d ORDER BY v", []string{"v"}, []string{"DATE"}, [][]any{{sentinel}})
 			for _, tc := range []struct {
 				name, message string
@@ -161,10 +158,7 @@ func TestReferenceDateDiagnosticsAndAtomicity(t *testing.T) {
 				}
 			}
 			run(fixture.Exec("INSERT INTO d VALUES('2000-01-01')", 1))
-			var value any = "2000-01-01"
-			if b.PG {
-				value = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-			}
+			value := fixture.DateExpected("2000-01-01")
 			unchanged := fixture.Select("SELECT v FROM d", []string{"v"}, []string{"DATE"}, [][]any{{value}})
 			query := "INSERT INTO d VALUES($1)"
 			param, err := b.DB.PrepareContext(p.Ctx, query)

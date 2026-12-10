@@ -68,9 +68,10 @@ func TestReferenceViewSmokeCatalogReplayControls(t *testing.T) {
 			check := func() {
 				run(fixture.Select("SELECT k FROM w ORDER BY k", []string{"k"}, []string{"INT4"}, [][]any{{int64(3)}, {int64(3)}, {int64(4)}}))
 				stamp := time.Date(2000, 1, 2, 4, 5, 6, 124000000, time.UTC)
-				want := [][]any{{"2000-01-02", "04:05:06.124", stamp}}
+				date := time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC)
+				want := [][]any{{date, "04:05:06.124", stamp}}
 				if b.PG {
-					want = [][]any{{time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC), time.Date(0, 1, 1, 4, 5, 6, 124000000, time.UTC), stamp}}
+					want[0][1] = time.Date(0, 1, 1, 4, 5, 6, 124000000, time.UTC)
 				}
 				run(fixture.Select("SELECT d,clock,stamp FROM safe", []string{"d", "clock", "stamp"}, []string{"DATE", "TIME", "TIMESTAMP"}, want))
 				run(fixture.Select("SELECT viewname FROM providers ORDER BY viewname", []string{"viewname"}, []string{"NAME"}, [][]any{{"providers"}, {"reconstructed"}, {"safe"}, {"v"}, {"w"}, {"z"}}))

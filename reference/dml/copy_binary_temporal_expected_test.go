@@ -11,8 +11,8 @@ import (
 var copyBinaryTemporalExpected = map[string]copyBinaryProviderExpected{
 	"date_epoch":                    {text: "2000-01-01\n", databaseType: "DATE", rawKind: "date", raw: time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)},
 	"date_before_epoch":             {text: "1999-12-31\n", databaseType: "DATE", rawKind: "date", raw: time.Date(1999, time.December, 31, 0, 0, 0, 0, time.UTC)},
-	"date_infinity":                 {text: "infinity\n", databaseType: "DATE", rawKind: "string", raw: "infinity"},
-	"date_negative_infinity":        {text: "-infinity\n", databaseType: "DATE", rawKind: "string", raw: "-infinity"},
+	"date_infinity":                 {text: "infinity\n", databaseType: "DATE", rawKind: "dateInfinity", raw: "infinity"},
+	"date_negative_infinity":        {text: "-infinity\n", databaseType: "DATE", rawKind: "dateInfinity", raw: "-infinity"},
 	"date_out_of_range":             {diagnostic: &fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22008", Message: "date out of range", Detail: "", Hint: "", Position: "", InternalPosition: "", InternalQuery: "", Context: "COPY copy_binary_probe, line 1, column v", Schema: "", Table: "", Column: "", DataType: "", Constraint: ""}},
 	"time_midnight":                 {text: "00:00:00\n", databaseType: "TIME", rawKind: "string", raw: "00:00:00"},
 	"time_24":                       {text: "24:00:00\n", databaseType: "TIME", rawKind: "string", raw: "24:00:00"},

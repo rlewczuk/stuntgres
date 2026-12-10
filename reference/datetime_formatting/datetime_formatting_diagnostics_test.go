@@ -79,7 +79,7 @@ func TestReferenceDatetimeFormattingDiagnosticPhases(t *testing.T) {
 					if !ok {
 						t.Fatal("missing phase contract", q)
 					}
-					s := datetimeFormattingContractStep(expected, b.PG, q, prepared, args...)
+					s := datetimeFormattingContractStep(expected, q, prepared, args...)
 					s.SelectRows = false
 					// Successful phase queries each independently return one row;
 					// PostgreSQL's SELECT command tag reports that affected count.

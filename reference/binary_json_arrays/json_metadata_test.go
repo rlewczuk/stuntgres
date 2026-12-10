@@ -17,7 +17,7 @@ func jsonReferenceMetadata(t *testing.T, rows *sql.Rows, pg bool, nullable bool)
 		t.Fatal(types)
 	}
 	typ := types[0]
-	scan := reflect.TypeFor[string]()
+	scan := reflect.TypeFor[[]byte]()
 	if pg {
 		scan = reflect.TypeFor[any]()
 	}
@@ -85,14 +85,8 @@ func TestReferenceJSONMetadataAndScans(t *testing.T) {
 						if raw != nil {
 							t.Fatalf("NULL raw=%T %v", raw, raw)
 						}
-					} else {
-						if backend.PG {
-							if _, ok := raw.([]byte); !ok {
-								t.Fatalf("pq JSON raw=%T; want []byte", raw)
-							}
-						} else if _, ok := raw.(string); !ok {
-							t.Fatalf("native JSON raw=%T; want string", raw)
-						}
+					} else if data, ok := raw.([]byte); !ok || data == nil || string(data) != want {
+						t.Fatalf("JSON raw=%T %#v; want bytes %q", raw, raw, want)
 					}
 					var n sql.NullString
 					if err := rows.Scan(&n); err != nil {

@@ -103,27 +103,13 @@ func TestReferenceConditionalTypeMatrix(t *testing.T) {
 		p.Step(t, step)
 		p.Step(t, fixture.Prepared(step))
 	}
-	// DATE adapters intentionally differ: assert the logical DATE result and
-	// each public adapter's existing value contract independently.
-	for _, backend := range []struct {
-		db     fixture.Executor
-		record *fixture.Recorder
-		want   any
-	}{{p.Memory, p.MemoryRecord, "2000-01-01"}, {p.Postgres, p.PostgresRecord, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)}} {
-		for _, expr := range []string{"COALESCE(d,d)", "NULLIF(d,t)", "GREATEST(d,d)"} {
-			name := "coalesce"
-			if expr[0] == 'N' {
-				name = "nullif"
-			}
-			if expr[0] == 'G' {
-				name = "greatest"
-			}
-			step := fixture.Select("SELECT "+expr+" FROM temporal", []string{name}, []string{"DATE"}, [][]any{{backend.want}})
-			fixture.RunStep(t, p.Ctx, backend.db, backend.record, step)
-			fixture.RunStep(t, p.Ctx, backend.db, backend.record, fixture.Prepared(step))
-		}
+	date := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ expr, name string }{{"COALESCE(d,d)", "coalesce"}, {"NULLIF(d,t)", "nullif"}, {"GREATEST(d,d)", "greatest"}} {
+		step := fixture.Select("SELECT "+tc.expr+" FROM temporal", []string{tc.name}, []string{"DATE"}, [][]any{{date}})
+		p.Step(t, step)
+		p.Step(t, fixture.Prepared(step))
 	}
-	// TIME likewise has distinct public adapter representations. Keep exact
+	// TIME has distinct public adapter representations. Keep exact
 	// expected values for each backend rather than relaxing row comparison.
 	for _, backend := range []struct {
 		db     fixture.Executor

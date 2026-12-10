@@ -118,6 +118,7 @@ func jsonExtractHeld(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 			if err := rows.Scan(&before); err != nil {
 				t.Fatal(err)
 			}
+			fixture.AssertRawValue(t, b.PG, tc.typ, before)
 			for i := range owned {
 				owned[i] = 'x'
 			}
@@ -125,13 +126,8 @@ func jsonExtractHeld(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 			if err := rows.Scan(&after); err != nil {
 				t.Fatal(err)
 			}
-			cell := func(v any) any {
-				if data, ok := v.([]byte); ok {
-					return string(data)
-				}
-				return v
-			}
-			if cell(before) != v.want || cell(after) != v.want {
+			fixture.AssertRawValue(t, b.PG, tc.typ, after)
+			if fixture.Normalize(before) != v.want || fixture.Normalize(after) != v.want {
 				t.Fatalf("owned row before=%v after=%v want=%v", before, after, v.want)
 			}
 			if rows.Next() || rows.Err() != nil {

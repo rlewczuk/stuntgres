@@ -107,12 +107,14 @@ func jsonbExtractHeld(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.C
 			if err := rows.Scan(&before); err != nil {
 				t.Fatal(err)
 			}
+			fixture.AssertRawValue(t, b.PG, tc.typ, before)
 			for i := range owned {
 				owned[i] = 'x'
 			}
 			if err := rows.Scan(&after); err != nil {
 				t.Fatal(err)
 			}
+			fixture.AssertRawValue(t, b.PG, tc.typ, after)
 			if fixture.Normalize(before) != v.want || fixture.Normalize(after) != v.want {
 				t.Fatalf("retained cell %v/%v want %v", before, after, v.want)
 			}

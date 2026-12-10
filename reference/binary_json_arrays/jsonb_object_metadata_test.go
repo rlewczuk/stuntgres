@@ -33,12 +33,8 @@ func TestReferenceJSONBObjectMetadata(t *testing.T) {
 					if raw != nil {
 						t.Fatalf("NULL raw=%T %v", raw, raw)
 					}
-				} else if b.PG {
-					if _, ok := raw.([]byte); !ok {
-						t.Fatalf("pq raw=%T", raw)
-					}
-				} else if _, ok := raw.(string); !ok {
-					t.Fatalf("native raw=%T", raw)
+				} else if data, ok := raw.([]byte); !ok || data == nil || string(data) != want {
+					t.Fatalf("JSONB raw=%T %#v; want bytes %q", raw, raw, want)
 				}
 				var n sql.NullString
 				if err := r.Scan(&n); err != nil {

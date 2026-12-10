@@ -106,15 +106,7 @@ func copyTextRawCodecs(t *testing.T, c copyTextConnection) {
 	if err = rows.Scan(destinations...); err != nil {
 		t.Fatal(err)
 	}
-	if c.pg {
-		date, ok := actual[7].(time.Time)
-		if !ok || !date.Equal(time.Date(2020, 2, 3, 0, 0, 0, 0, time.UTC)) {
-			t.Fatalf("pgx raw DATE=%#v", actual[7])
-		}
-		actual[7] = date.Format("2006-01-02")
-	} else if actual[7] != "2020-02-03" {
-		t.Fatalf("native raw DATE=%#v", actual[7])
-	}
+	date := time.Date(2020, 2, 3, 0, 0, 0, 0, time.UTC)
 	instant := time.Date(2020, 2, 3, 4, 5, 6, 0, time.UTC)
 	for _, index := range []int{8, 9} {
 		value, ok := actual[index].(time.Time)
@@ -136,7 +128,7 @@ func copyTextRawCodecs(t *testing.T, c copyTextConnection) {
 		}
 		actual[index] = value.UTC()
 	}
-	want := []any{int64(12), int64(34), int64(56), "12.35", "text", true, []byte{0, 255}, "2020-02-03", instant, instant, "1 day 02:03:04", "{1,NULL,3}", int64(7), "happy", "12345678-1234-5678-9abc-123456789abc", "copy_symbol", "integer"}
+	want := []any{int64(12), int64(34), int64(56), "12.35", "text", true, []byte{0, 255}, date, instant, instant, "1 day 02:03:04", "{1,NULL,3}", int64(7), "happy", "12345678-1234-5678-9abc-123456789abc", "copy_symbol", "integer"}
 	if !reflect.DeepEqual(actual, want) {
 		t.Fatalf("raw codec row=%#v want=%#v", actual, want)
 	}

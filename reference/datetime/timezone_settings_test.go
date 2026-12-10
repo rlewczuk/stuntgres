@@ -115,9 +115,9 @@ func TestReferenceTimezoneDateStyle(t *testing.T) {
 	for _, tc := range []struct{ style, want string }{{"ISO,MDY", "2003-01-02"}, {"ISO,DMY", "2003-02-01"}, {"ISO,YMD", "2001-02-03"}} {
 		timezoneBoth(t, p, fixture.Exec("SET DateStyle='"+tc.style+"'", 0))
 		timezoneBoth(t, p, timezoneTextStep("DATE '01/02/03'", tc.want))
-		raw := fixture.Select("SELECT DATE '01/02/03' AS d FROM tz_witness", []string{"d"}, []string{"DATE"}, [][]any{{tc.want}})
-		fixture.RunStep(t, p.Ctx, p.Memory, p.MemoryRecord, raw)
-		fixture.RunStep(t, p.Ctx, p.Memory, p.MemoryRecord, fixture.Prepared(raw))
+		raw := fixture.Select("SELECT DATE '01/02/03' AS d FROM tz_witness", []string{"d"}, []string{"DATE"}, [][]any{{fixture.DateExpected(tc.want)}})
+		fixture.DateRunStep(t, p.Ctx, p.Memory, p.MemoryRecord, raw)
+		fixture.DateRunStep(t, p.Ctx, p.Memory, p.MemoryRecord, fixture.Prepared(raw))
 	}
 	for _, tc := range []struct{ style, date, stamp, zoned string }{
 		{"ISO,MDY", "1997-12-17", "1997-12-17 07:37:16", "1997-12-17 07:37:16+00"},
@@ -133,9 +133,9 @@ func TestReferenceTimezoneDateStyle(t *testing.T) {
 		timezoneBoth(t, p, timezoneTextStep("TIMESTAMPTZ '1997-12-17 07:37:16+00'", tc.zoned))
 		timezoneBoth(t, p, timezoneTextStep("TIME '07:37:16'", "07:37:16"))
 		timezoneBoth(t, p, timezoneTextStep("TIMETZ '07:37:16+02'", "07:37:16+02"))
-		raw := fixture.Select("SELECT DATE '1997-12-17' AS d,TIMESTAMP '1997-12-17 07:37:16'::TEXT AS c,TIMETZ '12:00+02' AS q FROM tz_witness", []string{"d", "c", "q"}, []string{"DATE", "TEXT", "TIMETZ"}, [][]any{{tc.date, tc.stamp, "12:00:00+02"}})
-		fixture.RunStep(t, p.Ctx, p.Memory, p.MemoryRecord, raw)
-		fixture.RunStep(t, p.Ctx, p.Memory, p.MemoryRecord, fixture.Prepared(raw))
+		raw := fixture.Select("SELECT DATE '1997-12-17' AS d,TIMESTAMP '1997-12-17 07:37:16'::TEXT AS c,TIMETZ '12:00+02' AS q FROM tz_witness", []string{"d", "c", "q"}, []string{"DATE", "TEXT", "TIMETZ"}, [][]any{{fixture.DateExpected("1997-12-17"), tc.stamp, "12:00:00+02"}})
+		fixture.DateRunStep(t, p.Ctx, p.Memory, p.MemoryRecord, raw)
+		fixture.DateRunStep(t, p.Ctx, p.Memory, p.MemoryRecord, fixture.Prepared(raw))
 	}
 	for _, tc := range []struct{ input, want string }{{"ISO,DMY", "ISO, DMY"}, {"SQL", "SQL, DMY"}, {"US", "SQL, MDY"}, {"European", "SQL, DMY"}, {"NonEuropean", "SQL, MDY"}, {"German", "German, DMY"}, {"ISO,ISO,DMY,DMY", "ISO, DMY"}, {"DEFAULT,DMY", "ISO, DMY"}} {
 		timezoneBoth(t, p, fixture.Exec("SET DateStyle='"+tc.input+"'", 0))

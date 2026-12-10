@@ -10,7 +10,6 @@ import (
 	"stuntgres/reference/fixture"
 	"sync"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
 
@@ -32,18 +31,10 @@ func TestReferenceDateConcurrentPreparedOwnership(t *testing.T) {
 			}()
 			var wg sync.WaitGroup
 			start := make(chan struct{})
-			for _, tc := range []struct {
-				arg  string
-				want any
-			}{{"epoch", "1970-01-01"}, {"2000-02-29", "2000-02-29"}, {"infinity", "infinity"}} {
-				if b.PG {
-					switch tc.arg {
-					case "epoch":
-						tc.want = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
-					case "2000-02-29":
-						tc.want = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-					}
-				}
+			for _, tc := range []struct{ arg, canonical string }{
+				{"epoch", "1970-01-01"}, {"2000-02-29", "2000-02-29"}, {"infinity", "infinity"},
+			} {
+				want := fixture.DateExpected(tc.canonical)
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
@@ -52,7 +43,7 @@ func TestReferenceDateConcurrentPreparedOwnership(t *testing.T) {
 					recorder := &fixture.Recorder{RawBackend: b.Recorder.RawBackend}
 					held := fixture.HeldStatement{Executor: b.DB, Statement: stmt, SQL: query}
 					for range 8 {
-						fixture.DateRunStep(t, p.Ctx, held, recorder, fixture.Select(query, []string{"v"}, []string{"DATE"}, [][]any{{tc.want}}, tc.arg))
+						fixture.DateRunStep(t, p.Ctx, held, recorder, fixture.Select(query, []string{"v"}, []string{"DATE"}, [][]any{{want}}, tc.arg))
 					}
 				}()
 			}
@@ -108,13 +99,10 @@ func TestReferenceDateCanceledStagedRestorePreservesSnapshot(t *testing.T) {
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	s := fixture.Select(query, []string{"v"}, []string{"DATE"}, [][]any{{"1970-01-01"}})
+	s := fixture.Select(query, []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected("1970-01-01")}})
 	fixture.DateConsume(t, old, false, s)
 	fixture.DateRecorded(t, p.MemoryRecord, false, s)
 	for _, b := range p.Backends() {
-		if b.PG {
-			s.Rows = [][]any{{time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)}}
-		}
 		fixture.DateRunStep(t, p.Ctx, b.DB, b.Recorder, s)
 	}
 }
@@ -124,7 +112,7 @@ func TestReferenceDateRetainedCursorsAndCancellation(t *testing.T) {
 	run := func(s fixture.Step) { fixture.DateRunStep(t, p.Ctx, p.Memory, p.MemoryRecord, s) }
 	run(fixture.Exec(`CREATE TABLE d(v "date")`, 0))
 	run(fixture.Exec("INSERT INTO d VALUES('-infinity'),('4714-11-24 BC'),('0001-02-29 BC'),('epoch'),('epoch'),('5874897-12-31'),('infinity'),(NULL)", 8))
-	want := [][]any{{"-infinity"}, {"4714-11-24 BC"}, {"0001-02-29 BC"}, {"1970-01-01"}, {"1970-01-01"}, {"5874897-12-31"}, {"infinity"}, {nil}}
+	want := [][]any{{"-infinity"}, {fixture.DateExpected("4714-11-24 BC")}, {fixture.DateExpected("0001-02-29 BC")}, {fixture.DateExpected("1970-01-01")}, {fixture.DateExpected("1970-01-01")}, {fixture.DateExpected("5874897-12-31")}, {"infinity"}, {nil}}
 	query := "SELECT v FROM d ORDER BY v"
 	retainedRecord := &fixture.Recorder{RawBackend: fixture.RawNative}
 	ctx := context.WithValue(p.Ctx, fixture.RecorderKey{}, retainedRecord)
@@ -175,7 +163,7 @@ func TestReferenceDateRetainedCursorsAndCancellation(t *testing.T) {
 	if _, err := p.Memory.ExecContext(canceled, "INSERT INTO replacement VALUES('epoch')"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	run(fixture.Select("SELECT v FROM replacement", []string{"v"}, []string{"DATE"}, [][]any{{"2000-01-01"}}))
+	run(fixture.Select("SELECT v FROM replacement", []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected("2000-01-01")}}))
 	iteration, stop := context.WithCancel(ctx)
 	rows, err := p.Memory.QueryContext(iteration, "SELECT v FROM replacement")
 	if err != nil {

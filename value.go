@@ -234,6 +234,16 @@ func frameImporter(values []driver.Value) core.FrameImporter {
 }
 
 func exportValue(ctx context.Context, v sqltype.Value, output sqltype.OutputEnvironment) (driver.Value, error) {
+	return exportDriverValue(ctx, v, output, true)
+}
+
+func exportForeignValue(ctx context.Context, v sqltype.Value, output sqltype.OutputEnvironment) (driver.Value, error) {
+	return exportDriverValue(ctx, v, output, false)
+}
+
+// Provider cells keep their existing text carriers; only result rows use the
+// database/sql scalar carriers for date and json/jsonb.
+func exportDriverValue(ctx context.Context, v sqltype.Value, output sqltype.OutputEnvironment, resultRow bool) (driver.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -280,8 +290,29 @@ func exportValue(ctx context.Context, v sqltype.Value, output sqltype.OutputEnvi
 		return []byte(raw), nil
 	case sqltype.PgNDistinct, sqltype.PgDependencies, sqltype.PgMCVList:
 		return v.Type().OutputWithEnvironment(ctx, v, output)
-	case sqltype.Money, sqltype.Bit, sqltype.VarBit, sqltype.JSON, sqltype.JSONB, sqltype.JSONPath, sqltype.PgNodeTree, sqltype.Interval, sqltype.Void, sqltype.UUID, sqltype.Time, sqltype.Timetz, sqltype.Numeric, sqltype.Date, sqltype.Char:
+	case sqltype.Money, sqltype.Bit, sqltype.VarBit, sqltype.JSONPath, sqltype.PgNodeTree, sqltype.Interval, sqltype.Void, sqltype.UUID, sqltype.Time, sqltype.Timetz, sqltype.Numeric, sqltype.Char:
 		return v.Type().OutputWithEnvironment(ctx, v, output)
+	case sqltype.Date:
+		if !resultRow {
+			return v.Type().OutputWithEnvironment(ctx, v, output)
+		}
+		stamp, infinity, err := v.DateTime()
+		if err != nil {
+			return nil, err
+		}
+		if infinity != "" {
+			return []byte(infinity), nil
+		}
+		return stamp, nil
+	case sqltype.JSON, sqltype.JSONB:
+		text, err := v.Type().OutputWithEnvironment(ctx, v, output)
+		if err != nil {
+			return nil, err
+		}
+		if !resultRow {
+			return text, nil
+		}
+		return []byte(text), nil
 	case sqltype.Timestamp, sqltype.Timestamptz:
 		n, err := v.Timestamp()
 		if err != nil {
@@ -335,9 +366,9 @@ func scanType(d *sqltype.Descriptor) reflect.Type {
 		return reflect.TypeFor[string]()
 	case sqltype.Circle, sqltype.Polygon, sqltype.Tid, sqltype.Macaddr, sqltype.Macaddr8, sqltype.Inet, sqltype.Cidr, sqltype.PgLSN:
 		return reflect.TypeFor[string]()
-	case sqltype.Bytea, sqltype.Xid, sqltype.Cid, sqltype.Xid8, sqltype.PgSnapshot, sqltype.TxidSnapshot:
+	case sqltype.Bytea, sqltype.JSON, sqltype.JSONB, sqltype.Xid, sqltype.Cid, sqltype.Xid8, sqltype.PgSnapshot, sqltype.TxidSnapshot:
 		return reflect.TypeFor[[]byte]()
-	case sqltype.Timestamp, sqltype.Timestamptz:
+	case sqltype.Date, sqltype.Timestamp, sqltype.Timestamptz:
 		return reflect.TypeFor[time.Time]()
 	case sqltype.Oid, sqltype.Int2, sqltype.Int4, sqltype.Int8:
 		return reflect.TypeFor[int64]()
@@ -347,7 +378,7 @@ func scanType(d *sqltype.Descriptor) reflect.Type {
 		return reflect.TypeFor[string]()
 	case sqltype.PgNDistinct, sqltype.PgDependencies, sqltype.PgMCVList:
 		return reflect.TypeFor[string]()
-	case sqltype.Money, sqltype.Bit, sqltype.VarBit, sqltype.JSON, sqltype.JSONB, sqltype.JSONPath, sqltype.PgNodeTree, sqltype.Interval, sqltype.Void, sqltype.Text, sqltype.BPChar, sqltype.VarChar, sqltype.Name, sqltype.UUID, sqltype.Time, sqltype.Timetz, sqltype.Numeric, sqltype.Date, sqltype.Regclass, sqltype.Regtype, sqltype.Regproc, sqltype.Regprocedure, sqltype.Regrole, sqltype.Regoper, sqltype.Regoperator, sqltype.Regcollation, sqltype.Regnamespace, sqltype.Regconfig, sqltype.Regdictionary, sqltype.Char:
+	case sqltype.Money, sqltype.Bit, sqltype.VarBit, sqltype.JSONPath, sqltype.PgNodeTree, sqltype.Interval, sqltype.Void, sqltype.Text, sqltype.BPChar, sqltype.VarChar, sqltype.Name, sqltype.UUID, sqltype.Time, sqltype.Timetz, sqltype.Numeric, sqltype.Regclass, sqltype.Regtype, sqltype.Regproc, sqltype.Regprocedure, sqltype.Regrole, sqltype.Regoper, sqltype.Regoperator, sqltype.Regcollation, sqltype.Regnamespace, sqltype.Regconfig, sqltype.Regdictionary, sqltype.Char:
 		return reflect.TypeFor[string]()
 	case sqltype.Bool:
 		return reflect.TypeFor[bool]()

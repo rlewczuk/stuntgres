@@ -1780,15 +1780,17 @@ and [query-family testing guide](../reference/query_core/README.md#testing).
 | `real`, `double precision` | `float64` |
 | `text`, `varchar`, `char`, `name` | `string` |
 | `numeric`, `money` | `string` (exact text) |
-| `date`, `time`, `timetz`, `interval` | `string` |
+| `time`, `timetz`, `interval` | `string` |
+| finite `date` | `time.Time` at UTC midnight (astronomical year 0 for 1 BC) |
 | finite `timestamp`, `timestamptz` | `time.Time` |
-| `±infinity` timestamps, `bytea` | `[]byte` (owned copy) |
+| `±infinity` dates and timestamps, `bytea` | `[]byte` (owned copy) |
 | `xid`, `cid`, `xid8` | `[]byte` (decimal text) |
 | `pg_snapshot`, `txid_snapshot` | `[]byte` (owned canonical snapshot text; byte-slice scan type) |
 | `pg_lsn` | canonical uppercase slash-hex `string` (string scan type) |
-| `json` | `string` (exact input text) |
+| `json` | `[]byte` (owned exact input text) |
+| `jsonb` | `[]byte` (owned canonical normalized text) |
 | `xml` | transport-normalized `string` (string scan type; OID 142) |
-| `jsonb`, `uuid`, network, geometric, bit strings, text search | canonical `string` |
+| `uuid`, network, geometric, bit strings, text search | canonical `string` |
 | `int2vector`, `oidvector` | canonical space-separated `string` |
 | arrays, composites, ranges, multiranges, enums | canonical `string` |
 | installed `ean13`, `isbn`, `isbn13`, `ismn`, `ismn13`, `issn`, `issn13`, `upc` | canonical `string`, including retained invalid marker |
@@ -1798,6 +1800,17 @@ and [query-family testing guide](../reference/query_core/README.md#testing).
 | installed `ltxtquery` | canonical Boolean label-query `string` |
 | installed `seg` | canonical interval `string` |
 | `reg*` types | symbolic `string` |
+
+Scalar `date`, `json` and `jsonb` result carriers deliberately match lib/pq
+instead of returning strings. Native `ColumnType.ScanType` is `time.Time` for
+`date` and `[]byte` for `json` and `jsonb`; the same carriers apply to domains
+over these types. DATE's scan type does not change for infinite or NULL values.
+The finite DATE value is independent of `DateStyle` and the session time zone.
+Use `date_column::text` for SQL spelling instead of scanning a `time.Time` into
+`*string`. The JSON bytes still scan into `*string` through `database/sql`, and
+also support `*json.RawMessage` and byte-only scanners such as Coder's
+`database.StringMap`. JSON `null` is a non-nil `[]byte("null")`, unlike SQL NULL.
+Parameters, SQL text output and textual container results are unchanged.
 
 NULL is `nil`. A `nil` interface argument binds SQL NULL. For `bytea` and domains
 over it, string and `[]byte` arguments supply raw octets. Both a typed-nil
@@ -1876,14 +1889,15 @@ column origin, and length and typmod `-1`, even for empty results and prepared
 statement Describe. Native Dump/Restore replays these declarations and
 canonical values using the destination installation's companion.
 
-`hstore_to_json` and `hstore_to_json_loose` return JSON with string scan types:
+`hstore_to_json` and `hstore_to_json_loose` return JSON with byte-slice scan types:
 strict conversion quotes nonnull values; loose conversion recognizes complete
 JSON numbers and lowercase `t`/`f`, preserving numeric spelling. Member NULL
 becomes JSON null while SQL NULL remains SQL NULL.
-`hstore_to_jsonb` and `hstore_to_jsonb_loose` return JSONB through the same
-installed-call hooks. Loose JSONB numbers are normalized exact numerics and
-subject to numeric range checks. Explicit `hstore::jsonb` uses strict conversion;
-the installed cast does not authorize implicit or assignment coercion.
+`hstore_to_jsonb` and `hstore_to_jsonb_loose` return JSONB with byte-slice scan
+types through the same installed-call hooks. Loose JSONB numbers are normalized
+exact numerics and subject to numeric range checks. Explicit `hstore::jsonb` uses
+strict conversion; the installed cast does not authorize implicit or assignment
+coercion.
 Stored JSON and JSONB calls keep installed routine identity across presentation
 changes and native restoration.
 `hstore(record)` uses live field names and each field's text output; a known

@@ -48,13 +48,7 @@ func deparseReviewTypedExpected(t *testing.T, postgres bool, declaration, value 
 			return typ, "xy "
 		}
 	case "DATE":
-		if postgres && value != "infinity" && value != "-infinity" {
-			n, err := time.Parse("2006-01-02", value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return typ, n
-		}
+		return typ, fixture.DateExpected(value)
 	case "TIME":
 		return typ, fixture.TimeRows(t, postgres, []string{"TIME"}, [][]any{{value}})[0][0]
 	case "TIMETZ":

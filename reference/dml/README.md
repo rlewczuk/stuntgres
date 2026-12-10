@@ -32,7 +32,8 @@ COPY transports and notice connections are documented in the
   (`result_nullability_helpers_test.go`) and `referenceInsertShortMetadata`
   (`insert_implicit_short_helpers_test.go`).
 - Raw cells differ by client: pq returns NUMERIC and UUID as bytes (native:
-  strings); pgx returns DATE as `time.Time` (native: string), XID as `int64`,
+  strings); pgx and native both return finite DATE as `time.Time`, but pgx
+  returns DATE infinities as strings (native: bytes). pgx returns XID as `int64`,
   an unregistered enum's type name as its decimal OID, and binary TIMESTAMPTZ in
   the host's local location. Assert these shapes before normalizing.
 - On PostgreSQL the fixture's rebuilt `public` grants no USAGE to PUBLIC: grant it

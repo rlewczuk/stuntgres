@@ -221,10 +221,7 @@ func TestReferenceArithmeticDateComposition(t *testing.T) {
 					t.Fatal(names, err)
 				}
 				meta, err := rows.ColumnTypes()
-				scan := reflect.TypeFor[string]()
-				if backend.PG {
-					scan = reflect.TypeFor[time.Time]()
-				}
+				scan := reflect.TypeFor[time.Time]()
 				if err != nil || len(meta) != 2 || meta[0].DatabaseTypeName() != "INT4" || meta[1].DatabaseTypeName() != "DATE" || meta[1].ScanType() != scan {
 					t.Fatal(meta, err)
 				}
@@ -235,12 +232,8 @@ func TestReferenceArithmeticDateComposition(t *testing.T) {
 				if err := rows.Scan(&integer, &date); err != nil || integer != int64(8) {
 					t.Fatal(integer, date, err)
 				}
-				if backend.PG {
-					got, ok := date.(time.Time)
-					if !ok || !got.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) {
-						t.Fatal(date)
-					}
-				} else if date != "2000-01-01" {
+				got, ok := date.(time.Time)
+				if !ok || !got.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) {
 					t.Fatal(date)
 				}
 				if rows.Next() || rows.Err() != nil {

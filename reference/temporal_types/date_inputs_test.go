@@ -3,7 +3,6 @@ package reference_test
 import (
 	"stuntgres/reference/fixture"
 	"testing"
-	"time"
 )
 
 func TestReferenceDateDecodedCivilInputs(t *testing.T) {
@@ -13,39 +12,29 @@ func TestReferenceDateDecodedCivilInputs(t *testing.T) {
 			run := func(s fixture.Step) { fixture.DateRunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 			run(fixture.Exec("CREATE TABLE d(v DATE)", 0))
 			run(fixture.Exec("INSERT INTO d VALUES('2000-01-01')", 1))
-			for _, tc := range []struct {
-				input, canonical string
-				year             int
-				month            time.Month
-				day              int
-			}{
-				{"2001--01-01", "2001-01-01", 2001, 1, 1},
-				{"1999-01-08 23:59:59-08", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 24:00", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 250000", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 049900", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 040599", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 23:59:60", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 23:59:59.9999999", "1999-01-08", 1999, 1, 8},
-				{"J2451187.5", "1999-01-08", 1999, 1, 8},
-				{"1999.366", "2000-01-01", 2000, 1, 1}, {"2000.366", "2000-12-31", 2000, 12, 31},
-				{"J0", "4714-11-24 BC", -4713, 11, 24},
-				{"1999-01-08 04:05 America/New_York", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 04:05:06.1e2", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 04:05 X0", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 04:05 X0Y0", "1999-01-08", 1999, 1, 8},
-				{"1999-01-08 04:05 X0Y", "1999-01-08", 1999, 1, 8},
-				{" EPOCH ", "1970-01-01", 1970, 1, 1},
-				{" InFiNiTy ", "infinity", 0, 0, 0}, {" -INFINITY ", "-infinity", 0, 0, 0},
-				{"January 8, 99 BC", "0099-01-08 BC", -98, 1, 8}, {"01/02/03", "2003-01-02", 2003, 1, 2},
-				{"Jan 8 69", "2069-01-08", 2069, 1, 8}, {"Jan 8 70", "1970-01-08", 1970, 1, 8},
+			for _, tc := range []struct{ input, canonical string }{
+				{"2001--01-01", "2001-01-01"},
+				{"1999-01-08 23:59:59-08", "1999-01-08"},
+				{"1999-01-08 24:00", "1999-01-08"},
+				{"1999-01-08 250000", "1999-01-08"},
+				{"1999-01-08 049900", "1999-01-08"},
+				{"1999-01-08 040599", "1999-01-08"},
+				{"1999-01-08 23:59:60", "1999-01-08"},
+				{"1999-01-08 23:59:59.9999999", "1999-01-08"},
+				{"J2451187.5", "1999-01-08"},
+				{"1999.366", "2000-01-01"}, {"2000.366", "2000-12-31"},
+				{"J0", "4714-11-24 BC"},
+				{"1999-01-08 04:05 America/New_York", "1999-01-08"},
+				{"1999-01-08 04:05:06.1e2", "1999-01-08"},
+				{"1999-01-08 04:05 X0", "1999-01-08"},
+				{"1999-01-08 04:05 X0Y0", "1999-01-08"},
+				{"1999-01-08 04:05 X0Y", "1999-01-08"},
+				{" EPOCH ", "1970-01-01"},
+				{" InFiNiTy ", "infinity"}, {" -INFINITY ", "-infinity"},
+				{"January 8, 99 BC", "0099-01-08 BC"}, {"01/02/03", "2003-01-02"},
+				{"Jan 8 69", "2069-01-08"}, {"Jan 8 70", "1970-01-08"},
 			} {
-				var value any = tc.canonical
-				if b.PG {
-					if tc.month != 0 {
-						value = time.Date(tc.year, tc.month, tc.day, 0, 0, 0, 0, time.UTC)
-					}
-				}
+				value := fixture.DateExpected(tc.canonical)
 				for _, prepared := range []bool{false, true} {
 					s := fixture.Select("SELECT DATE '"+tc.input+"' FROM d", []string{"date"}, []string{"DATE"}, [][]any{{value}})
 					s.Prepared = prepared
@@ -65,10 +54,7 @@ func TestReferenceDateDecodedCivilInputs(t *testing.T) {
 			}
 			run(fixture.Exec(`CREATE TABLE date(date "date")`, 0))
 			run(fixture.Exec("INSERT INTO date VALUES('1999-01-08')", 1))
-			var canonical any = "1999-01-08"
-			if b.PG {
-				canonical = time.Date(1999, 1, 8, 0, 0, 0, 0, time.UTC)
-			}
+			canonical := fixture.DateExpected("1999-01-08")
 			for _, prepared := range []bool{false, true} {
 				s := fixture.Select(`SELECT "date" '1999-01-08' FROM date`, []string{"date"}, []string{"DATE"}, [][]any{{canonical}})
 				s.Prepared = prepared
@@ -98,7 +84,7 @@ func TestReferenceDateRepeatedSeparatorsContextualAndBound(t *testing.T) {
 					run(s)
 				}
 			}
-			value := fixture.DateExpected(b.PG, "2001-01-01")
+			value := fixture.DateExpected("2001-01-01")
 			run(fixture.Select("SELECT v FROM d WHERE v='2001--01-01'", []string{"v"}, []string{"DATE"}, [][]any{{value}, {value}, {value}, {value}}))
 		})
 	}

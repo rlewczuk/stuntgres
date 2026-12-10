@@ -140,10 +140,7 @@ func TestReferenceSmokeDefaultSmoke(t *testing.T) {
 					exec(`INSERT INTO consumer_defaults(id,i) SELECT 6,NULL`, 1)
 					exec(`INSERT INTO consumer_defaults(id) SELECT id FROM consumer_src WHERE id=99`, 0)
 					consumerRow := func(id int64) []any {
-						date := any("2000-02-29")
-						if backend.PG {
-							date = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-						}
+						date := time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
 						return []any{id, "1", int64(42), true, date, string([]byte{0, 128, 255, 92, 39})}
 					}
 					consumerWant := [][]any{consumerRow(1), consumerRow(2), {int64(3), nil, nil, nil, nil, nil}, consumerRow(4), func() []any { row := consumerRow(6); row[2] = nil; return row }()}
@@ -155,9 +152,9 @@ func TestReferenceSmokeDefaultSmoke(t *testing.T) {
 							if e != nil || len(metadata) != 6 {
 								t.Fatal(metadata, e)
 							}
-							scans := []reflect.Type{reflect.TypeFor[int64](), reflect.TypeFor[string](), reflect.TypeFor[int64](), reflect.TypeFor[bool](), reflect.TypeFor[string](), reflect.TypeFor[[]byte]()}
+							scans := []reflect.Type{reflect.TypeFor[int64](), reflect.TypeFor[string](), reflect.TypeFor[int64](), reflect.TypeFor[bool](), reflect.TypeFor[time.Time](), reflect.TypeFor[[]byte]()}
 							if backend.PG {
-								scans[0], scans[2], scans[4], scans[5] = reflect.TypeFor[int32](), reflect.TypeFor[int32](), reflect.TypeFor[time.Time](), reflect.TypeFor[[]byte]()
+								scans[0], scans[2] = reflect.TypeFor[int32](), reflect.TypeFor[int32]()
 							}
 							for i, c := range metadata {
 								nullable, known := c.Nullable()

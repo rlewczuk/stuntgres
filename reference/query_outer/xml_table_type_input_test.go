@@ -79,7 +79,7 @@ func TestReferenceXMLTableScalarAndTypeInput(t *testing.T) {
 			held := fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}
 			for _, tc := range []struct { setting, canonical string }{{"ISO, MDY", "2024-01-02"}, {"ISO, DMY", "2024-02-01"}, {"ISO, MDY", "2024-01-02"}} {
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec(`SET DateStyle TO '`+tc.setting+`'`, 0))
-				s := fixture.Select(q, []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected(b.PG,tc.canonical)}}, `<r><v>01/02/2024</v></r>`)
+				s := fixture.Select(q, []string{"v"}, []string{"DATE"}, [][]any{{fixture.DateExpected(tc.canonical)}}, `<r><v>01/02/2024</v></r>`)
 				fixture.DateRunStep(t,p.Ctx,c,b.Recorder,s)
 				fixture.DateRunStep(t,p.Ctx,c,b.Recorder,fixture.Prepared(s))
 				fixture.DateRunStep(t,p.Ctx,held,b.Recorder,s)

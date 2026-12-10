@@ -16,14 +16,14 @@ func inspectStoredRecipes(t *testing.T, p *fixture.Pair, b fixture.Backend) []fi
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec(ddl, 0))
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("INSERT INTO "+name+"(v) VALUES ("+rangeLiteral(f.finite)+"),('empty'),(NULL)", 3))
 		// Explicit independent predicates avoid assuming range ordering.
-		check := inspectSelect(b, "SELECT lower(v) AS lo,upper(v) AS hi,range_merge(v,v) AS hull FROM "+name+" WHERE lower(v) IS NOT NULL", []string{"lo", "hi", "hull"}, []string{f.subtype, f.subtype, strings.ToUpper(f.name)}, [][]any{{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), f.hull}})
+		check := inspectSelect(b, "SELECT lower(v) AS lo,upper(v) AS hi,range_merge(v,v) AS hull FROM "+name+" WHERE lower(v) IS NOT NULL", []string{"lo", "hi", "hull"}, []string{f.subtype, f.subtype, strings.ToUpper(f.name)}, [][]any{{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), f.hull}})
 		inspectRunBoth(t, p, b, check)
 		checks = append(checks, check)
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("CREATE VIEW "+name+"_view AS SELECT lower(range_merge(v,v)) AS lo,upper(range_merge(v,v)) AS hi,range_merge(v,v) AS hull FROM "+name+" WHERE lower(v) IS NOT NULL", 0))
 		check = inspectSelectNullable(b, "SELECT lo,hi,hull FROM "+name+"_view", check.Columns, check.Types, check.Rows, []bool{true, true, true})
 		inspectRunBoth(t, p, b, check)
 		checks = append(checks, check)
-		generated := inspectSelectNullable(b, "SELECT g AS lo FROM "+name+" WHERE g IS NOT NULL", []string{"lo"}, []string{f.subtype}, [][]any{{inspectBound(b, f.subtype, f.lo)}}, []bool{true})
+		generated := inspectSelectNullable(b, "SELECT g AS lo FROM "+name+" WHERE g IS NOT NULL", []string{"lo"}, []string{f.subtype}, [][]any{{inspectBound(f.subtype, f.lo)}}, []bool{true})
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, generated)
 		checks = append(checks, generated)
 		projection := fmt.Sprintf("inspect_projection_%d", i)
@@ -38,7 +38,7 @@ func inspectStoredRecipes(t *testing.T, p *fixture.Pair, b fixture.Backend) []fi
 		typ := strings.Replace(f.name, "range", "multirange", 1)
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("CREATE TABLE "+name+"(v "+typ+",g "+f.name+" GENERATED ALWAYS AS (range_merge(v)) STORED)", 0))
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("INSERT INTO "+name+"(v) VALUES ('{[8,9),[1,3)}')", 1))
-		check := inspectSelect(b, "SELECT lower(v) AS lo,upper(v) AS hi,range_merge(v) AS hull FROM "+name, []string{"lo", "hi", "hull"}, []string{f.subtype, f.subtype, strings.ToUpper(f.name)}, [][]any{{inspectBound(b, f.subtype, "1"), inspectBound(b, f.subtype, "9"), "[1,9)"}})
+		check := inspectSelect(b, "SELECT lower(v) AS lo,upper(v) AS hi,range_merge(v) AS hull FROM "+name, []string{"lo", "hi", "hull"}, []string{f.subtype, f.subtype, strings.ToUpper(f.name)}, [][]any{{inspectBound(f.subtype, "1"), inspectBound(f.subtype, "9"), "[1,9)"}})
 		inspectRunBoth(t, p, b, check)
 		checks = append(checks, check)
 		generated := inspectSelectNullable(b, "SELECT g AS lo FROM "+name, []string{"lo"}, []string{strings.ToUpper(f.name)}, [][]any{{"[1,9)"}}, []bool{true})
@@ -63,24 +63,13 @@ func TestReferenceRangeInspectControls(t *testing.T) {
 	})
 }
 
-// These are conversions of independently encoded DATE expectations, not values
-// learned from a backend. pq's DATE transport is time.Time; native DATE is text.
 func inspectReplayStep(b fixture.Backend, step fixture.Step) fixture.Step {
-	rows := make([][]any, len(step.Rows))
-	for i, row := range step.Rows {
-		rows[i] = append([]any(nil), row...)
-		for j, value := range row {
-			if step.Types[j] == "DATE" && value != nil {
-				rows[i][j] = inspectBound(b, "DATE", value.(string))
-			}
-		}
-	}
 	if strings.HasPrefix(step.Query, "SELECT g AS lo") || strings.HasPrefix(step.Query, "SELECT lo,hi,hull FROM ") {
 		nullable := make([]bool, len(step.Types))
 		for i := range nullable {
 			nullable[i] = true
 		}
-		return inspectSelectNullable(b, step.Query, step.Columns, step.Types, rows, nullable)
+		return inspectSelectNullable(b, step.Query, step.Columns, step.Types, step.Rows, nullable)
 	}
-	return inspectSelect(b, step.Query, step.Columns, step.Types, rows)
+	return inspectSelect(b, step.Query, step.Columns, step.Types, step.Rows)
 }

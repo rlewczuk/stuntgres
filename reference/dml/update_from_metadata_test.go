@@ -93,10 +93,10 @@ func TestReferenceUpdateFromMetadata(t *testing.T) {
 				if id != 1 || v != 101 || k != 1 || n != 101 || txt.Valid || amount != "12.345" || !flag || oldID != 1 || oldV != 10 || newID != 1 || newV != 101 || merged != 1 {
 					t.Fatal(id, v, k, n, txt, amount, oldID, oldV, newID, newV, merged)
 				}
-				fixture.DateRaw(t, b.PG, day)
+				fixture.DateRaw(t, day)
 				fixture.AssertRawValue(t, b.PG, "TIMESTAMP", stamp)
 				timestamp, stampOK := fixture.Normalize(stamp).(time.Time)
-				if !reflect.DeepEqual(fixture.Normalize(day), fixture.DateExpected(b.PG, "2020-01-02")) || !stampOK || !timestamp.Equal(time.Date(2020, time.January, 2, 3, 4, 5, 0, time.UTC)) {
+				if !reflect.DeepEqual(fixture.Normalize(day), fixture.DateExpected("2020-01-02")) || !stampOK || !timestamp.Equal(time.Date(2020, time.January, 2, 3, 4, 5, 0, time.UTC)) {
 					t.Fatal("source temporal values", day, stamp)
 				}
 				count++

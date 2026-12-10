@@ -72,10 +72,7 @@ func TestReferenceSequenceProducerRetainedGroup(t *testing.T) {
 			state(bSchema+".s", 10, false)
 			exec("SET search_path TO " + aSchema + "," + bSchema)
 			insert("8", "second")
-			var day any = "2024-02-29"
-			if backend.Name == "postgres" {
-				day = time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
-			}
+			day := time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
 			rows("SELECT * FROM "+bSchema+".dst ORDER BY id", []string{"id", "n", "m", "day", "payload", "label"}, []string{"INT8", "INT8", "INT8", "DATE", "BYTEA", "TEXT"}, [][]any{{int64(7), int64(100), int64(200), day, "\x00\x01", "first"}, {int64(8), int64(101), int64(201), day, "\x00\x01", "second"}})
 			state(bSchema+".s", 10, false)
 			state(bSchema+".identity", 20, false)

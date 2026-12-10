@@ -24,8 +24,11 @@ func jsonEachMetadata(t *testing.T, r *sql.Rows, pg bool, names, types []string,
 				scan = reflect.TypeFor[int32]()
 			}
 		}
-		// pq reports interface{} for JSON, JSONB and RECORD; their raw carriers
-		// remain []byte. JSONB extraction also uses this shared metadata contract.
+		if types[i] == "JSON" || types[i] == "JSONB" {
+			scan = reflect.TypeFor[[]byte]()
+		}
+		// pq reports interface{} for JSON, JSONB and RECORD despite returning bytes.
+		// JSONB extraction also uses this metadata contract.
 		if pg && (types[i] == "RECORD" || types[i] == "JSON" || types[i] == "JSONB") {
 			scan = reflect.TypeFor[any]()
 		}

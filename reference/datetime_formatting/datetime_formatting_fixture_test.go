@@ -6,7 +6,6 @@ import (
 	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
-	"time"
 )
 
 // Manual acceptance examples and explicit root-observed PostgreSQL 18.0
@@ -62,7 +61,7 @@ func datetimeFormattingCases(t *testing.T, cases []datetimeFormattingCase) {
 							if !backend.PG && c.nativeDiagnostic != nil {
 								expected = datetimeFormattingExpectation{diagnostic: c.nativeDiagnostic, prepareError: true}
 							}
-							s := datetimeFormattingContractStep(expected, backend.PG, query, prepared)
+							s := datetimeFormattingContractStep(expected, query, prepared)
 							fixture.RunStep(t, p.Ctx, conn, backend.Recorder, s)
 							return
 						}
@@ -119,7 +118,7 @@ func datetimeFormattingFindContract(query string) (datetimeFormattingExpectation
 	return datetimeFormattingExpectation{}, false
 }
 
-func datetimeFormattingContractStep(expected datetimeFormattingExpectation, postgres bool, query string, prepared bool, args ...any) fixture.Step {
+func datetimeFormattingContractStep(expected datetimeFormattingExpectation, query string, prepared bool, args ...any) fixture.Step {
 	var s fixture.Step
 	if expected.diagnostic != nil {
 		s = fixture.ErrorDiagnostic(query, *expected.diagnostic, args...)
@@ -131,25 +130,7 @@ func datetimeFormattingContractStep(expected datetimeFormattingExpectation, post
 	} else if len(expected.columns) == 0 {
 		s = fixture.Select(query, []string{"result"}, []string{"TEXT"}, [][]any{{expected.value}}, args...)
 	} else {
-		rows := make([][]any, len(expected.rows))
-		for i, row := range expected.rows {
-			rows[i] = append([]any(nil), row...)
-			for j, value := range row {
-				if n, ok := value.(int); ok {
-					rows[i][j] = int64(n)
-				}
-				if date, ok := value.(time.Time); ok && expected.types[j] == "DATE" && !postgres {
-					year := date.Year()
-					suffix := ""
-					if year <= 0 {
-						year = 1 - year
-						suffix = " BC"
-					}
-					rows[i][j] = fmt.Sprintf("%04d-%02d-%02d%s", year, date.Month(), date.Day(), suffix)
-				}
-			}
-		}
-		s = fixture.Select(query, expected.columns, expected.types, rows, args...)
+		s = fixture.Select(query, expected.columns, expected.types, expected.rows, args...)
 	}
 	if prepared {
 		s = fixture.Prepared(s)
@@ -163,5 +144,5 @@ func datetimeFormattingAssertContract(t *testing.T, p *fixture.Pair, backend fix
 	if !ok {
 		t.Fatalf("missing independently recorded contract for %q", query)
 	}
-	fixture.RunStep(t, p.Ctx, conn, backend.Recorder, datetimeFormattingContractStep(expected, backend.PG, query, prepared, args...))
+	fixture.RunStep(t, p.Ctx, conn, backend.Recorder, datetimeFormattingContractStep(expected, query, prepared, args...))
 }

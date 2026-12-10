@@ -17,11 +17,8 @@ func TestReferenceUpdateCoreCompositionParameters(t *testing.T) {
 			}
 			defer c.Close()
 			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, backend.Recorder, s) }
-			var first, second any = "2030-01-02", "2031-02-03"
-			if backend.PG {
-				first = time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
-				second = time.Date(2031, 2, 3, 0, 0, 0, 0, time.UTC)
-			}
+			first := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+			second := time.Date(2031, 2, 3, 0, 0, 0, 0, time.UTC)
 			run(fixture.Exec("CREATE TABLE t(id INT,d DATE,b BYTEA,n INT NOT NULL,f BOOL)", 0))
 			run(fixture.Exec("INSERT INTO t VALUES(1,NULL,NULL,1,FALSE),(2,NULL,NULL,1,TRUE)", 2))
 			check := func(date any, blob []byte, flag1, flag2 bool) {
@@ -96,10 +93,7 @@ func TestReferenceUpdateCoreCompositionLiteralDiagnostics(t *testing.T) {
 	for _, backend := range p.Backends() {
 		t.Run(backend.Name, func(t *testing.T) {
 			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, s) }
-			var second any = "2031-02-03"
-			if backend.PG {
-				second = time.Date(2031, 2, 3, 0, 0, 0, 0, time.UTC)
-			}
+			second := time.Date(2031, 2, 3, 0, 0, 0, 0, time.UTC)
 			run(fixture.Exec("CREATE TABLE t(id INT,d DATE,b BYTEA,n INT NOT NULL,f BOOL)", 0))
 			run(fixture.Exec(`INSERT INTO t VALUES(1,'2031-02-03','\x095c80',1,FALSE),(2,NULL,NULL,1,TRUE)`, 2))
 			check := func(date, blob any, flag1, flag2 bool) {

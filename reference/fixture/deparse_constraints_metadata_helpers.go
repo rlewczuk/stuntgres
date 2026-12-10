@@ -24,7 +24,7 @@ func DeparseReviewMetadata(t *testing.T, pg bool, rows *sql.Rows) {
 			scan = reflect.TypeFor[bool]()
 		case "BYTEA":
 			scan = reflect.TypeFor[[]byte]()
-		case "TIMESTAMP", "TIMESTAMPTZ":
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 			scan = reflect.TypeFor[time.Time]()
 		default:
 			scan = reflect.TypeFor[string]()
@@ -37,7 +37,7 @@ func DeparseReviewMetadata(t *testing.T, pg bool, rows *sql.Rows) {
 				scan = reflect.TypeFor[int32]()
 			case "FLOAT4":
 				scan = reflect.TypeFor[float32]()
-			case "DATE", "TIME", "TIMETZ":
+			case "TIME", "TIMETZ":
 				scan = reflect.TypeFor[time.Time]()
 			case "OID", "NAME", "BPCHAR", "CHAR", "NUMERIC", "UUID", "INTERVAL", "_NAME", "PG_NODE_TREE", "VOID":
 				scan = reflect.TypeFor[any]()

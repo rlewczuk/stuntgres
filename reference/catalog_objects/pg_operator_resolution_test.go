@@ -131,7 +131,12 @@ func pgOperatorExecutionRoutes(t *testing.T, p *fixture.Pair, b fixture.Backend,
 				scan = reflect.TypeFor[time.Time]()
 			case "BIT", "VARBIT":
 				scan = reflect.TypeFor[string]()
-			case "JSON", "JSONB", "INET", "_INT2", "_INT4", "_TEXT":
+			case "JSON", "JSONB":
+				scan = reflect.TypeFor[[]byte]()
+				if b.PG {
+					scan = reflect.TypeFor[any]()
+				}
+			case "INET", "_INT2", "_INT4", "_TEXT":
 				scan = reflect.TypeFor[string]()
 				if b.PG {
 					scan = reflect.TypeFor[any]()

@@ -10,10 +10,7 @@ import (
 
 func TestReferenceDatetimeFormattingMetadata(t *testing.T) {
 	datetimeFormattingScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, conn *sql.Conn) {
-		date := any("2000-12-05")
-		if b.PG {
-			date = time.Date(2000, 12, 5, 0, 0, 0, 0, time.UTC)
-		}
+		date := fixture.DateExpected("2000-12-05")
 		instant := time.Date(2006, 10, 19, 15, 12, 2, 21230000, time.UTC)
 		expressions := []string{
 			"to_char(TIMESTAMP '2006-10-19','YYYY')",
@@ -48,7 +45,7 @@ func TestReferenceDatetimeFormattingMetadata(t *testing.T) {
 						}
 						c := columns[0]
 						wantScan := reflect.TypeFor[string]()
-						if types[i] == "TIMESTAMPTZ" || (types[i] == "DATE" && b.PG) {
+						if types[i] == "TIMESTAMPTZ" || types[i] == "DATE" {
 							wantScan = reflect.TypeFor[time.Time]()
 						}
 						if c.Name() != "result" || c.DatabaseTypeName() != types[i] || c.ScanType() != wantScan {

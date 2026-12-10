@@ -21,21 +21,6 @@ func hstoreJSONBSelect(b fixture.Backend, q string, names []string, values [][]a
 		}
 	}
 	s := fixture.Select(q, names, types, values, args...)
-	s.CheckRaw = func(t *testing.T, column, row int, v any) bool {
-		if names[column] == "id" {
-			return false
-		}
-		if v != nil {
-			if b.PG {
-				if _, ok := v.([]byte); !ok {
-					t.Fatalf("raw JSON %T want []byte", v)
-				}
-			} else if _, ok := v.(string); !ok {
-				t.Fatalf("raw JSON %T want string", v)
-			}
-		}
-		return true
-	}
 	s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
 		columns, err := rows.ColumnTypes()
 		if err != nil {
@@ -45,12 +30,12 @@ func hstoreJSONBSelect(b fixture.Backend, q string, names []string, values [][]a
 			if names[i] == "id" {
 				continue
 			}
-			scan := reflect.TypeFor[string]()
+			scan := reflect.TypeFor[[]byte]()
 			if b.PG {
 				scan = reflect.TypeFor[any]()
 			}
 			if c.DatabaseTypeName() != "JSONB" || c.ScanType() != scan {
-				t.Fatalf("JSON metadata %q/%v want JSON/%v", c.DatabaseTypeName(), c.ScanType(), scan)
+				t.Fatalf("JSONB metadata %q/%v want JSONB/%v", c.DatabaseTypeName(), c.ScanType(), scan)
 			}
 			n, known := c.Nullable()
 			wantKnown := stored && !b.PG

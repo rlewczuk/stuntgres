@@ -67,7 +67,7 @@ func datetimeCurrentMetadata(t *testing.T, pg bool, meta []*sql.ColumnType, name
 	wantNullable := !pg && len(storedColumns) > 0 && storedColumns[0]
 	for i, c := range meta {
 		scan := reflect.TypeFor[time.Time]()
-		if !pg && (types[i] == "DATE" || types[i] == "TIME" || types[i] == "TIMETZ") {
+		if !pg && (types[i] == "TIME" || types[i] == "TIMETZ") {
 			scan = reflect.TypeFor[string]()
 		}
 		length, lk := c.Length()
@@ -156,7 +156,7 @@ func datetimeCurrentCheckPrecisions(t *testing.T, ctx context.Context, x fixture
 		for i, v := range raw {
 			p := precisions[i]
 			expected := datetimeCurrentExpected(stamp, east, p)
-			if !pg && (i == 0 || i == 1 || i == 3) {
+			if !pg && (i == 1 || i == 3) {
 				if s, ok := v.(string); !ok || s != expected[i] {
 					t.Errorf("%s raw[%d]=%T %#v want %q", q, i, v, v, expected[i])
 				}
@@ -168,8 +168,9 @@ func datetimeCurrentCheckPrecisions(t *testing.T, ctx context.Context, x fixture
 				}
 				switch i {
 				case 0:
-					if value.Format("2006-01-02") != expected[i] {
-						t.Errorf("raw DATE=%v want=%s", value, expected[i])
+					fixture.DateRaw(t, value)
+					if fixture.Normalize(value) != fixture.DateExpected(expected[i]) {
+						t.Errorf("raw DATE=%v want UTC midnight on %s", value, expected[i])
 					}
 				case 1, 3:
 					clock := datetimeCurrentClock(int64(value.Hour()*3600+value.Minute()*60+value.Second())*1000000 + int64(value.Nanosecond()/1000))

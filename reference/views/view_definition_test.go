@@ -28,7 +28,7 @@ func TestReferenceViewFrozenRelativeLiteralOracle(t *testing.T) {
 			run(fixture.Exec(`SET "DateStyle"='ISO, MDY'`, 0))
 			run(fixture.Exec("CREATE VIEW reconstructed AS "+definition, 0))
 			for _, name := range []string{"v", "reconstructed"} {
-				run(fixture.Select("SELECT d FROM "+name, []string{"d"}, []string{"DATE"}, [][]any{{fixture.DateExpected(b.PG, captured)}}))
+				run(fixture.Select("SELECT d FROM "+name, []string{"d"}, []string{"DATE"}, [][]any{{fixture.DateExpected(captured)}}))
 			}
 		})
 	}

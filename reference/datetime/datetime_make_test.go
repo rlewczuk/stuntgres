@@ -9,10 +9,9 @@ import (
 
 func TestReferenceDatetimeMakeFormsMetadata(t *testing.T) {
 	datetimeMakeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
-		date := any("2013-07-15")
+		date := fixture.DateExpected("2013-07-15")
 		clock := any("08:15:23.5")
 		if b.PG {
-			date = time.Date(2013, 7, 15, 0, 0, 0, 0, time.UTC)
 			clock = time.Date(0, 1, 1, 8, 15, 23, 500000000, time.UTC)
 		}
 		ts := time.Date(2013, 7, 15, 8, 15, 23, 500000000, time.UTC)

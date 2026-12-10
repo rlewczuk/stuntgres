@@ -59,16 +59,10 @@ func TestReferenceDateRangeRelativeCapture(t *testing.T) {
 				if err != nil { t.Fatal(err) }
 				defer tx.Rollback()
 				fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.Exec("INSERT INTO baseline VALUES ('today')", 1))
-				var scalar any
-				if err := tx.QueryRowContext(p.Ctx, "SELECT v FROM baseline").Scan(&scalar); err != nil { t.Fatal(err) }
-				day := time.Time{}
-				switch value := scalar.(type) {
-				case time.Time: day = value
-				case string: day, err = time.Parse("2006-01-02", value)
-				case []byte: day, err = time.Parse("2006-01-02", string(value))
-				default: t.Fatalf("DATE baseline transport %T", scalar)
+				var day time.Time
+				if err := tx.QueryRowContext(p.Ctx, "SELECT v FROM baseline").Scan(&day); err != nil {
+					t.Fatal(err)
 				}
-				if err != nil { t.Fatal(err) }
 				day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
 				iso := func(delta int) string { return day.AddDate(0, 0, delta).Format("2006-01-02") }
 				query := "INSERT INTO r VALUES ($1,'[today,tomorrow)')"

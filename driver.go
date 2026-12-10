@@ -95,7 +95,7 @@ func (d *Driver) OpenConnectorAs(name, authenticatedRole string) (driver.Connect
 			return nil, err
 		}
 		e = engine.NewWithStartup(d.settings, name, core.Startup{TrackCommitTimestamp: d.config.TrackCommitTimestamp, LogicalWAL: d.config.LogicalWAL})
-		if err := e.InstallForeignDefinitions(binding, wrappers, d.foreignValidators, importParameter, exportValue); err != nil {
+		if err := e.InstallForeignDefinitions(binding, wrappers, d.foreignValidators, importParameter, exportForeignValue); err != nil {
 			return nil, err
 		}
 		if err := e.InstallHostDefinitions(d.hostLanguages); err != nil {

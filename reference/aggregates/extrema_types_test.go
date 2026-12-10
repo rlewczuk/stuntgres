@@ -105,9 +105,10 @@ func extremaRawDatum(t *testing.T, pg bool, typ, text string) any {
 			return []byte(text)
 		}
 	case "DATE":
-		if pg && (text == "infinity" || text == "-infinity") {
+		if text == "infinity" || text == "-infinity" {
 			return []byte(text)
 		}
+		return fixture.DateExpected(text)
 	case "TIMESTAMP", "TIMESTAMPTZ":
 		if text == "infinity" || text == "-infinity" {
 			return []byte(text)

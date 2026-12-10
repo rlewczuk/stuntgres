@@ -17,7 +17,7 @@ func JSONBObjectMetadata(t *testing.T, r *sql.Rows, pg bool, name string) {
 		t.Fatal(cs)
 	}
 	ct := cs[0]
-	scan := reflect.TypeFor[string]()
+	scan := reflect.TypeFor[[]byte]()
 	if pg {
 		scan = reflect.TypeFor[any]()
 	}

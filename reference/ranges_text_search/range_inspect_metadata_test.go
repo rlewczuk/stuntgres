@@ -60,7 +60,7 @@ func TestReferenceRangeInspectMetadata(t *testing.T) {
 				if f.name == "tsrange" || f.name == "tstzrange" {
 					ui = true
 				}
-				s = inspectTupleStep(b, "v", f.subtype, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false})
+				s = inspectTupleStep(b, "v", f.subtype, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false})
 				s.Query += " FROM r WHERE v IS NOT NULL"
 				inspectRunBoth(t, p, b, s)
 				h = inspectHullStep(b, hull, f.name, f.hull)

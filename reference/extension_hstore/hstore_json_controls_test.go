@@ -145,7 +145,9 @@ func hstoreJSONControlPhase(t *testing.T, phase string) {
 			if err := rows.Scan(&a, &z); err != nil {
 				t.Fatal(err)
 			}
-			got = append(got, []any{a, z})
+			fixture.AssertRawValue(t, false, "JSON", a)
+			fixture.AssertRawValue(t, false, "JSON", z)
+			got = append(got, []any{fixture.Normalize(a), fixture.Normalize(z)})
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
@@ -154,8 +156,8 @@ func hstoreJSONControlPhase(t *testing.T, phase string) {
 			t.Fatalf("retained JSON %#v", got)
 		}
 		for _, column := range columns {
-			if column.DatabaseTypeName() != "JSON" {
-				t.Fatal("retained JSON metadata", column.DatabaseTypeName())
+			if column.DatabaseTypeName() != "JSON" || column.ScanType() != reflect.TypeFor[[]byte]() {
+				t.Fatalf("retained JSON metadata %q/%v", column.DatabaseTypeName(), column.ScanType())
 			}
 		}
 		if after := hstoreDump(t, p, p.Native); !bytes.Equal(dump, after) {

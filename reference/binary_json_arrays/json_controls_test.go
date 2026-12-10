@@ -92,11 +92,12 @@ func jsonReferenceControls(t *testing.T, p *fixture.Pair) {
 			return err
 		}
 		metadata := held.(driver.RowsColumnTypeDatabaseTypeName)
-		if metadata.ColumnTypeDatabaseTypeName(0) != "JSON" || metadata.ColumnTypeDatabaseTypeName(1) != "JSON" || held.(driver.RowsColumnTypeScanType).ColumnTypeScanType(0) != reflect.TypeFor[string]() {
+		scan := held.(driver.RowsColumnTypeScanType)
+		if metadata.ColumnTypeDatabaseTypeName(0) != "JSON" || metadata.ColumnTypeDatabaseTypeName(1) != "JSON" || scan.ColumnTypeScanType(0) != reflect.TypeFor[[]byte]() || scan.ColumnTypeScanType(1) != reflect.TypeFor[[]byte]() {
 			t.Fatal("retained JSON metadata changed")
 		}
 		dst := make([]driver.Value, 2)
-		for _, row := range [][]driver.Value{{jsonControlDocument, nil}, {jsonControlDefault, "null"}} {
+		for _, row := range [][]driver.Value{{[]byte(jsonControlDocument), nil}, {[]byte(jsonControlDefault), []byte("null")}} {
 			if err := held.Next(dst); err != nil || !reflect.DeepEqual(dst, row) {
 				t.Fatalf("retained row=%#v want=%#v err=%v", dst, row, err)
 			}

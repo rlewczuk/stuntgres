@@ -30,15 +30,12 @@ func TestReferenceSmokeSequenceMergedProducerSmoke(t *testing.T) {
 			defer stmt.Close()
 			fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}, backend.Recorder, fixture.Exec(q, 2))
 			stmt.Close()
-			days := []any{"2024-02-29", "2024-03-01"}
-			if backend.PG {
-				days = []any{time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)}
-			}
+			days := []time.Time{time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)}
 			step := fixture.Select("SELECT * FROM dst ORDER BY id", []string{"id", "n", "day", "payload"}, []string{"INT8", "INT8", "DATE", "BYTEA"}, [][]any{{int64(1), int64(1), days[0], "\x01"}, {int64(2), int64(2), days[1], "\x02"}})
 			var retained [2][]byte
 			step.CheckScan = func(t *testing.T, rows *sql.Rows, i int) {
 				var id, n int64
-				var day any
+				var day time.Time
 				var payload []byte
 				if err := rows.Scan(&id, &n, &day, &payload); err != nil {
 					t.Fatal(err)
@@ -67,19 +64,7 @@ func TestReferenceSmokeSequenceMergedProducerSmoke(t *testing.T) {
 	}
 }
 
-func smokeSequenceProducerDateEqual(got, want any) bool {
-	if expected, ok := want.(time.Time); ok {
-		actual, ok := got.(time.Time)
-		if !ok {
-			return false
-		}
-		_, offset := actual.Zone()
-		y, m, d := actual.Date()
-		wy, wm, wd := expected.Date()
-		return actual.Equal(expected) && offset == 0 && y == wy && m == wm && d == wd &&
-			actual.Hour() == 0 && actual.Minute() == 0 && actual.Second() == 0 && actual.Nanosecond() == 0
-	}
-	actual, ok := got.(string)
-	expected, expectedOK := want.(string)
-	return ok && expectedOK && actual == expected
+func smokeSequenceProducerDateEqual(actual, expected time.Time) bool {
+	_, offset := actual.Zone()
+	return offset == 0 && actual.Equal(expected)
 }

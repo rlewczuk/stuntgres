@@ -19,10 +19,7 @@ func TestReferenceArithmeticMigratedDeleteSmoke(t *testing.T) {
 				}
 			}
 			rows, err := db.QueryContext(ctx, "SELECT i+1,DATE '2000-01-01' FROM t WHERE id=1")
-			var date any = "2000-01-01"
-			if backend.PG {
-				date = time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
-			}
+			date := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
 			if err := referenceMigratedRows(rows, err, []string{"?column?", "date"}, []string{"INT4", "DATE"}, [][]any{{int64(8), date}}); err != nil {
 				t.Fatal(err)
 			}

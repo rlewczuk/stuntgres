@@ -23,9 +23,8 @@ type copyBinaryProviderExpected struct {
 	raw                         any
 }
 
-// Assert raw public SELECT metadata and shapes BEFORE transport-specific
-// normalization. In particular pgx JSON bytes/date/local timestamptz are not
-// silently treated as native string/UTC transport values.
+// Assert raw public SELECT metadata and shapes before normalization. The pgx
+// oracle has its own infinity and timestamptz transports.
 func copyBinaryRawProvider(t *testing.T, c copyTextConnection, want copyBinaryProviderExpected) {
 	t.Helper()
 	databaseType := want.databaseType
@@ -87,19 +86,21 @@ func copyBinaryRawProvider(t *testing.T, c copyTextConnection, want copyBinaryPr
 			actual = want.raw
 		}
 	case "date":
-		expected := want.raw.(time.Time)
+		value, ok := actual.(time.Time)
+		if !ok || value.Location() != time.UTC {
+			t.Fatalf("raw DATE=%T %#v, want UTC time.Time", actual, actual)
+		}
+	case "dateInfinity":
 		if c.pg {
-			value, ok := actual.(time.Time)
-			if !ok || value.Location() != time.UTC {
-				t.Fatalf("pgx raw date=%T %#v", actual, actual)
+			if _, ok := actual.(string); !ok {
+				t.Fatalf("pgx raw DATE infinity=%T, want string", actual)
 			}
-			actual = value
 		} else {
-			value, ok := actual.(string)
-			if !ok || value != expected.Format("2006-01-02") {
-				t.Fatalf("native raw date=%T %#v", actual, actual)
+			value, ok := actual.([]byte)
+			if !ok {
+				t.Fatalf("native raw DATE infinity=%T, want []byte", actual)
 			}
-			actual = expected
+			actual = string(value)
 		}
 	case "instant":
 		value, ok := actual.(time.Time)
@@ -120,15 +121,11 @@ func copyBinaryRawProvider(t *testing.T, c copyTextConnection, want copyBinaryPr
 		}
 		actual = value.UTC()
 	case "json":
-		if c.pg {
-			value, ok := actual.([]byte)
-			if !ok {
-				t.Fatalf("pgx raw JSON=%T %#v", actual, actual)
-			}
-			actual = string(value)
-		} else if _, ok := actual.(string); !ok {
-			t.Fatalf("native raw JSON=%T %#v", actual, actual)
+		value, ok := actual.([]byte)
+		if !ok {
+			t.Fatalf("raw JSON=%T %#v, want []byte", actual, actual)
 		}
+		actual = string(value)
 	case "string":
 		if !c.pg && (want.databaseType == "TIMESTAMP" || want.databaseType == "TIMESTAMPTZ") && (want.raw == "infinity" || want.raw == "-infinity") {
 			value, ok := actual.([]byte)

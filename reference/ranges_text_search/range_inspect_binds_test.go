@@ -48,8 +48,8 @@ func TestReferenceRangeInspectBinds(t *testing.T) {
 					input any
 					row   []any
 				}{
-					{finite, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false}},
-					{owned, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false}},
+					{finite, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false}},
+					{owned, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false}},
 					{empty, []any{nil, nil, true, false, false, false, false}},
 					{unbounded, []any{nil, nil, false, false, false, true, true}},
 					{nil, []any{nil, nil, nil, nil, nil, nil, nil}}, {[]byte(nil), []any{nil, nil, nil, nil, nil, nil, nil}},
@@ -61,7 +61,7 @@ func TestReferenceRangeInspectBinds(t *testing.T) {
 					fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("DELETE FROM inspect_bind", 1))
 				}
 				fixture.RunStep(t, p.Ctx, insertHeld, b.Recorder, fixture.Exec(insertSQL, 1, owned))
-				s := inspectTupleStep(b, "v", f.subtype, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false})
+				s := inspectTupleStep(b, "v", f.subtype, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false})
 				s.Query = q
 				rows, err := query.QueryContext(p.Ctx)
 				if err != nil {

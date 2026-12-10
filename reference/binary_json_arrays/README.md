@@ -17,12 +17,13 @@ Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` uses the default `fi
   `OutputGateCancel` instead proves cancellation after completed output exists;
   provider-internal interruption belongs to private units.
 - **Client metadata.** lib/pq reports an empty `DatabaseTypeName` for
-  user-defined arrays, composites and JSONPATH; `interface{}` ScanType and byte
-  payloads for JSON, JSONPATH and RECORD (native: type name, string); BYTEA
-  `Length` `(MaxInt64, true)` (native `(0, false)`); unsized VARCHAR length -5
-  (native MaxInt64). Native reports known nullability for stored table and view
-  columns; computed projections are unknown on both. Assert each backend before
-  normalization.
+  user-defined arrays, composites and JSONPATH. JSON/JSONB are byte payloads on
+  both backends, with `any` ScanType in lib/pq and `[]byte` natively. JSONPATH
+  and RECORD are byte payloads in lib/pq and strings natively. BYTEA `Length`
+  is `(MaxInt64, true)` in lib/pq and `(0, false)` natively. Unsized VARCHAR length
+  is -5 in lib/pq and MaxInt64 natively. Native reports known nullability for
+  stored table and view columns; computed projections are unknown on both.
+  Assert each backend before normalization.
 
 Add `REFERENCE=1` for the oracle.
 

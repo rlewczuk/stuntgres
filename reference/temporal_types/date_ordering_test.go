@@ -18,7 +18,7 @@ func TestReferenceDateOrderingAndOperators(t *testing.T) {
 			for i, input := range inputs {
 				run(fixture.Exec("INSERT INTO d VALUES($1,$1)", 1, input))
 				var v any = input
-				if b.PG && i > 0 && i < len(inputs)-1 {
+				if i > 0 && i < len(inputs)-1 {
 					v = finite[i-1]
 				}
 				want = append(want, []any{v})
@@ -85,7 +85,7 @@ func TestReferenceDateGregorianOrdering(t *testing.T) {
 			for i, input := range inputs {
 				var value any
 				if input != nil {
-					value = fixture.DateExpected(b.PG, input.(string))
+					value = fixture.DateExpected(input.(string))
 				}
 				want[i] = []any{value}
 				reverse[len(inputs)-1-i] = want[i]

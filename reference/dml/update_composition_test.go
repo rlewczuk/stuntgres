@@ -28,10 +28,7 @@ func TestReferenceUpdateCoreComposition(t *testing.T) {
 			// DATE's native string and pq civil time are separately specified. The
 			// existing reference recorder represents exported BYTEA as raw strings;
 			// expected strings below are independent byte literals, not output encoding.
-			var leap any = "2024-02-29"
-			if backend.PG {
-				leap = time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
-			}
+			leap := time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
 			run(fixture.Exec("CREATE TABLE t(id INT,d DATE,b BYTEA,srcd DATE,srcb BYTEA,n INT NOT NULL,f BOOL)", 0))
 			run(fixture.Exec(`INSERT INTO t VALUES(1,'2000-01-01','\x0102','2024-02-29','\x005cff',1,TRUE),(2,'2000-01-02','\x03',NULL,NULL,1,NULL)`, 2))
 			names := []string{"id", "d", "b", "n", "f"}
@@ -87,10 +84,7 @@ func TestReferenceUpdateCoreCompositionAtomicNotNull(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer held.Close()
-			var date any = "2000-01-01"
-			if backend.PG {
-				date = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-			}
+			date := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 			check := func() {
 				fixture.UpdateCoreByteRows(t, p.Ctx, c, "SELECT b FROM t ORDER BY id", [][][]byte{{{1}}, {{2}}})
 				run(fixture.Select("SELECT id,d,b,n,nextn FROM t ORDER BY id", []string{"id", "d", "b", "n", "nextn"}, []string{"INT4", "DATE", "BYTEA", "INT4", "INT4"}, [][]any{{int64(1), date, "\x01", int64(1), int64(2)}, {int64(2), date, "\x02", int64(1), nil}}))

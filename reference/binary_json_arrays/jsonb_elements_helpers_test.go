@@ -39,8 +39,11 @@ func jsonbElementsColumnMetadata(s fixture.Step, pg, stored bool) fixture.Step {
 			if s.Types[i] == "INT8" {
 				scan = reflect.TypeFor[int64]()
 			}
-			if pg && s.Types[i] == "JSONB" {
-				scan = reflect.TypeFor[any]()
+			if s.Types[i] == "JSONB" {
+				scan = reflect.TypeFor[[]byte]()
+				if pg {
+					scan = reflect.TypeFor[any]()
+				}
 			}
 			if ct.Name() != s.Columns[i] || ct.DatabaseTypeName() != s.Types[i] || ct.ScanType() != scan {
 				t.Errorf("column %d=%s/%s/%v want %s/%s/%v", i, ct.Name(), ct.DatabaseTypeName(), ct.ScanType(), s.Columns[i], s.Types[i], scan)

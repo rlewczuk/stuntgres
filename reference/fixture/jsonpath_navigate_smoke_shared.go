@@ -16,7 +16,7 @@ func JSONPathNavigateViewMetadataStep(s Step, pg bool) Step {
 			t.Fatal(columns, err)
 		}
 		column := columns[0]
-		scan := reflect.TypeFor[string]()
+		scan := reflect.TypeFor[[]byte]()
 		if pg {
 			scan = reflect.TypeFor[any]()
 		}

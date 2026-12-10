@@ -54,8 +54,11 @@ func TestReferenceSQLJSONMetadata(t *testing.T) {
 							if tc.typ == "BYTEA" {
 								wantScan = reflect.TypeFor[[]byte]()
 							}
-							if b.PG && (tc.typ == "JSON" || tc.typ == "JSONB") {
-								wantScan = reflect.TypeFor[any]()
+							if tc.typ == "JSON" || tc.typ == "JSONB" {
+								wantScan = reflect.TypeFor[[]byte]()
+								if b.PG {
+									wantScan = reflect.TypeFor[any]()
+								}
 							}
 							if ct.ScanType() != wantScan {
 								t.Fatalf("ScanType %v want %v", ct.ScanType(), wantScan)

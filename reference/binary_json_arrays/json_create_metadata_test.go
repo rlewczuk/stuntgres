@@ -17,7 +17,7 @@ func jsonCreateMetadata(t *testing.T, r *sql.Rows, pg bool, typ string) {
 		t.Fatal(cts)
 	}
 	ct := cts[0]
-	scan := reflect.TypeFor[string]()
+	scan := reflect.TypeFor[[]byte]()
 	if pg {
 		scan = reflect.TypeFor[any]()
 	}

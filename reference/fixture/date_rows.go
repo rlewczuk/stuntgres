@@ -11,17 +11,11 @@ import (
 	"time"
 )
 
-// DATE infinity is a byte payload in pq despite its time.Time descriptor.
-// Keep this domain check before normalization rather than changing the fixture.
-func DateRaw(t *testing.T, pg bool, value any) {
+// DateRaw checks the driver carrier before normalization. DATE infinities are
+// byte payloads despite the time.Time descriptor.
+func DateRaw(t *testing.T, value any) {
 	t.Helper()
 	if value == nil {
-		return
-	}
-	if !pg {
-		if _, ok := value.(string); !ok {
-			t.Fatalf("native DATE %T %#v", value, value)
-		}
 		return
 	}
 	if date, ok := value.(time.Time); ok {
@@ -33,7 +27,7 @@ func DateRaw(t *testing.T, pg bool, value any) {
 	}
 	bytes, ok := value.([]byte)
 	if !ok || bytes == nil || (string(bytes) != "infinity" && string(bytes) != "-infinity") {
-		t.Fatalf("postgres DATE %T %#v", value, value)
+		t.Fatalf("raw DATE %T %#v", value, value)
 	}
 }
 
@@ -49,10 +43,7 @@ func referenceDateMetadata(t *testing.T, pg bool, meta []*sql.ColumnType, column
 		if types[i] != "DATE" {
 			continue
 		}
-		scan := reflect.TypeFor[string]()
-		if pg {
-			scan = reflect.TypeFor[time.Time]()
-		}
+		scan := reflect.TypeFor[time.Time]()
 		if typ.ScanType() != scan {
 			t.Fatalf("DATE ScanType %v want %v", typ.ScanType(), scan)
 		}
@@ -91,7 +82,7 @@ func DateConsume(t *testing.T, rows *sql.Rows, pg bool, s Step) [][]any {
 		}
 		for i, value := range row {
 			if s.Types[i] == "DATE" {
-				DateRaw(t, pg, value)
+				DateRaw(t, value)
 			} else {
 				AssertRawValue(t, pg, s.Types[i], value)
 			}
@@ -140,7 +131,7 @@ func DateRecorded(t *testing.T, recorder *Recorder, pg bool, s Step) {
 	for _, row := range captured {
 		for i, value := range row {
 			if s.Types[i] == "DATE" {
-				DateRaw(t, pg, value)
+				DateRaw(t, value)
 			} else {
 				AssertRawValue(t, pg, s.Types[i], value)
 			}
@@ -186,8 +177,8 @@ func DateRunStep(t *testing.T, ctx context.Context, db Executor, recorder *Recor
 }
 
 // Canonical expected DATE text is authored in the corpus, never read from SQL.
-func DateExpected(pg bool, canonical string) any {
-	if !pg || canonical == "infinity" || canonical == "-infinity" {
+func DateExpected(canonical string) any {
+	if canonical == "infinity" || canonical == "-infinity" {
 		return canonical
 	}
 	bc := strings.HasSuffix(canonical, " BC")

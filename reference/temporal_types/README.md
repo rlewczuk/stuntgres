@@ -14,13 +14,13 @@ BYTEA codecs and binary consumers live here. BIT/VARBIT belongs to
 Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` is plain
 `fixture.Main(m)`.
 
-- Assert raw cells before normalization. Native DATE and TIME cells are
-  strings; lib/pq returns `time.Time` for DATE and TIME (including the next-day
-  `24:00:00` endpoint). Finite TIMESTAMP cells are zero-offset `time.Time`.
-  lib/pq returns DATE/TIMESTAMP `infinity` and `-infinity` as owned byte payloads.
-- lib/pq may decode a zero-offset civil value with an unnamed fixed `Location`
-  instead of `time.UTC`. Compare the instant, civil fields and precision, never
-  `Location` identity.
+- Assert raw cells before normalization. Finite DATE and TIMESTAMP cells are
+  zero-offset `time.Time`; DATE and TIMESTAMP infinities are byte payloads on
+  both backends. Native TIME cells are strings; lib/pq returns `time.Time`
+  (including the next-day `24:00:00` endpoint).
+- Native DATE uses `time.UTC`; lib/pq may use an unnamed fixed-offset Location
+  for zero-offset civil values. Compare their instant, civil fields and
+  precision, not Location identity across backends.
 - Prepared and transaction clock tests synchronize on a bounded, strict clock
   advance, never on sleeps.
 - `date_oracle_test.go` and `time_dates_test.go` carry the `reference` build tag

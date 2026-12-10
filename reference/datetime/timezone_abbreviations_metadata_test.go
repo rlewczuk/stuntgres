@@ -34,10 +34,11 @@ func TestReferenceTimezoneAbbreviationsMetadataAtomicity(t *testing.T) {
 		if got, ok := instant.(time.Time); !ok || !got.Equal(time.Date(2004, 7, 1, 6, 30, 0, 0, time.UTC)) {
 			t.Fatal(instant)
 		}
+		fixture.DateRaw(t, d)
+		if fixture.Normalize(d) != fixture.DateExpected("2004-07-01") {
+			t.Fatal(d)
+		}
 		if pg {
-			if _, ok := d.(time.Time); !ok {
-				t.Fatal(d)
-			}
 			if _, ok := clock.(time.Time); !ok {
 				t.Fatal(clock)
 			}
@@ -52,8 +53,8 @@ func TestReferenceTimezoneAbbreviationsMetadataAtomicity(t *testing.T) {
 			if got.Hour() != 12 || east != 19800 {
 				t.Fatal(got)
 			}
-		} else if d != "2004-07-01" || clock != "12:00:00" || interval != "1 day" || timetz != "12:00:00+05:30" {
-			t.Fatal(d, clock, interval, timetz)
+		} else if clock != "12:00:00" || interval != "1 day" || timetz != "12:00:00+05:30" {
+			t.Fatal(clock, interval, timetz)
 		}
 		if rows.Next() || rows.Err() != nil {
 			t.Fatal(rows.Err())
@@ -108,7 +109,7 @@ func timezoneAbbreviationsMetadata(t *testing.T, rows *sql.Rows, pg bool) {
 	}
 	for i, m := range meta {
 		want := reflect.TypeFor[string]()
-		if i == 2 || i == 3 || pg && (i == 0 || i == 1 || i == 5) {
+		if i == 0 || i == 2 || i == 3 || pg && (i == 1 || i == 5) {
 			want = reflect.TypeFor[time.Time]()
 		}
 		if pg && i == 4 {

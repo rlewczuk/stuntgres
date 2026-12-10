@@ -30,7 +30,7 @@ func inspectScenario(t *testing.T, body func(*fixture.Pair, fixture.Backend)) {
 	}
 }
 
-func inspectBound(b fixture.Backend, subtype, text string) any {
+func inspectBound(subtype, text string) any {
 	switch subtype {
 	case "INT4", "INT8":
 		if text == "0" {
@@ -56,14 +56,7 @@ func inspectBound(b fixture.Backend, subtype, text string) any {
 		}
 		panic("unlisted independent integer bound: " + text)
 	case "DATE":
-		if !b.PG || strings.Contains(text, "infinity") {
-			return text
-		}
-		v, err := time.Parse("2006-01-02", text)
-		if err != nil {
-			panic(err)
-		}
-		return v
+		return fixture.DateExpected(text)
 	case "TIMESTAMP", "TIMESTAMPTZ":
 		if strings.Contains(text, "infinity") {
 			return text
@@ -112,12 +105,7 @@ func inspectSelectNullable(b fixture.Backend, q string, columns, types []string,
 				if b.PG {
 					scan = reflect.TypeFor[any]()
 				}
-			case "DATE":
-				scan = reflect.TypeFor[string]()
-				if b.PG {
-					scan = reflect.TypeFor[time.Time]()
-				}
-			case "TIMESTAMP", "TIMESTAMPTZ":
+			case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
 				scan = reflect.TypeFor[time.Time]()
 			}
 			if scan != nil && c.ScanType() != scan {
@@ -197,12 +185,12 @@ func TestReferenceRangeInspectRanges(t *testing.T) {
 				input string
 				row   []any
 			}{
-				{f.finite, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false}},
+				{f.finite, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false}},
 				{"empty", []any{nil, nil, true, false, false, false, false}},
 				{"(,)", []any{nil, nil, false, false, false, true, true}},
 				{"[,]", []any{nil, nil, false, false, false, true, true}},
-				{"(," + f.hi + "]", []any{nil, inspectBound(b, f.subtype, f.hi), false, false, true, true, false}},
-				{"[" + f.lo + ",)", []any{inspectBound(b, f.subtype, f.lo), nil, false, true, false, false, true}},
+				{"(," + f.hi + "]", []any{nil, inspectBound(f.subtype, f.hi), false, false, true, true, false}},
+				{"[" + f.lo + ",)", []any{inspectBound(f.subtype, f.lo), nil, false, true, false, false, true}},
 			} {
 				// Discrete upper inclusive syntax advances finite upper bounds.
 				if strings.HasPrefix(tc.input, "(,") && tc.input != "(,)" && (f.name == "int4range" || f.name == "int8range" || f.name == "daterange") {
@@ -242,7 +230,7 @@ func TestReferenceRangeInspectMultiranges(t *testing.T) {
 				{"{}", []any{nil, nil, true, false, false, false, false}},
 				{"{empty,empty}", []any{nil, nil, true, false, false, false, false}},
 				{"{(,)}", []any{nil, nil, false, false, false, true, true}},
-				{"{[8,9),empty,[1,3),[2,4)}", []any{inspectBound(b, f.subtype, "1"), inspectBound(b, f.subtype, "9"), false, true, false, false, false}},
+				{"{[8,9),empty,[1,3),[2,4)}", []any{inspectBound(f.subtype, "1"), inspectBound(f.subtype, "9"), false, true, false, false, false}},
 				{"{(,2),[8,)}", []any{nil, nil, false, false, false, true, true}},
 			} {
 				inspectInputTuple(t, p, b, name, f.subtype, tc.input, tc.row)

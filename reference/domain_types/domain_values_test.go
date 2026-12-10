@@ -141,7 +141,8 @@ func domainReferenceScalar(t *testing.T, p *fixture.Pair, conn *sql.Conn, table,
 		"textual": "hi", "named": "alpha", "fixed": "ab ", "varying": "abc",
 		"binary": string([]byte{0, 97, 255}), "objectid": int64(42), "single": float64(1.25), "double": float64(1.25),
 		"decimal": "12.35", "identifier": "01234567-89ab-cdef-0123-456789abcdef",
-		"day": "2024-01-02", "clock": "12:34:56.123", "zclock": "12:34:56.123+02",
+		"day":    time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC),
+		"clock": "12:34:56.123", "zclock": "12:34:56.123+02",
 		"stamp":  time.Date(2024, 1, 2, 12, 34, 56, 123000000, time.UTC),
 		"zstamp": time.Date(2024, 1, 2, 12, 34, 56, 123000000, time.UTC),
 		"span":   "2 days 03:04:05.123", "relation": "domain_s.anchor",
@@ -156,7 +157,7 @@ func domainReferenceScalar(t *testing.T, p *fixture.Pair, conn *sql.Conn, table,
 		scan = reflect.TypeFor[float64]()
 	case "binary":
 		scan = reflect.TypeFor[[]byte]()
-	case "stamp", "zstamp":
+	case "day", "stamp", "zstamp":
 		scan = reflect.TypeFor[time.Time]()
 	}
 	if pg {
@@ -169,9 +170,6 @@ func domainReferenceScalar(t *testing.T, p *fixture.Pair, conn *sql.Conn, table,
 			scan = reflect.TypeFor[float32]()
 		case "named", "fixed", "objectid", "decimal", "identifier", "span", "relation":
 			scan = reflect.TypeFor[any]()
-		case "day":
-			scan = reflect.TypeFor[time.Time]()
-			value = time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
 		case "clock":
 			scan = reflect.TypeFor[time.Time]()
 			value = time.Date(0, 1, 1, 12, 34, 56, 123000000, time.UTC)

@@ -41,13 +41,10 @@ func TestReferenceUpdateCoreCompositionPredicates(t *testing.T) {
 						for _, id := range tc.ids {
 							values[id-1] = 7
 						}
-						var d1, d2, d3, d4 any = "2000-01-01", "2000-02-29", "2001-01-01", "2004-02-29"
-						if backend.PG {
-							d1 = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-							d2 = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-							d3 = time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
-							d4 = time.Date(2004, 2, 29, 0, 0, 0, 0, time.UTC)
-						}
+						d1 := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+						d2 := time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
+						d3 := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+						d4 := time.Date(2004, 2, 29, 0, 0, 0, 0, time.UTC)
 						fixture.UpdateCoreByteRows(t, p.Ctx, backend.DB, "SELECT b,sb FROM t ORDER BY id", [][][]byte{{{65}, {66, 0}}, {nil, nil}, {{65}, {65}}})
 						fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, fixture.Select("SELECT id,a,f,d,sd,b,sb FROM t ORDER BY id", []string{"id", "a", "f", "d", "sd", "b", "sb"}, []string{"INT4", "INT4", "BOOL", "DATE", "DATE", "BYTEA", "BYTEA"}, [][]any{{int64(1), values[0], true, d1, d2, "A", "B\x00"}, {int64(2), values[1], false, nil, nil, nil, nil}, {int64(3), values[2], nil, d3, d4, "A", "A"}}))
 					})
@@ -63,11 +60,8 @@ func TestReferenceUpdateCoreCompositionOldRowSwap(t *testing.T) {
 	p.Step(t, fixture.Exec(`INSERT INTO t VALUES(1,7,'2000-01-01','2000-02-29','\x01','\x005cff'),(2,NULL,NULL,NULL,NULL,NULL)`, 2))
 	for _, backend := range p.Backends() {
 		t.Run(backend.Name, func(t *testing.T) {
-			var d, sd any = "2000-01-01", "2000-02-29"
-			if backend.PG {
-				d = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-				sd = time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
-			}
+			d := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+			sd := time.Date(2000, 2, 29, 0, 0, 0, 0, time.UTC)
 			check := func(swapped bool) {
 				date, src := d, sd
 				b, sb := []byte{1}, []byte{0, 92, 255}

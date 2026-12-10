@@ -286,10 +286,7 @@ func castExpectedValue(t *testing.T, v castImplementedType, text string, pg bool
 		}
 		return string(raw)
 	case "date":
-		if !pg {
-			return text
-		}
-		return parseCalendar("2006-01-02", text)
+		return fixture.DateExpected(text)
 	case "time", "timetz":
 		if !pg {
 			return text

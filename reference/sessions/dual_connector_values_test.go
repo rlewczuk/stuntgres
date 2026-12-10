@@ -31,8 +31,8 @@ func TestReferenceDualConnectorValues(t *testing.T) {
 		f4, f8, nan                         float64
 		numeric, text, varchar              string
 		bytea                               []byte
-		date, clock, clockTZ                string
-		stamp, stampTZ                      time.Time
+		clock, clockTZ                      string
+		date, stamp, stampTZ                time.Time
 		infinity, interval, uuid, js, jsonb string
 		array                               string
 		null                                sql.NullString
@@ -49,7 +49,7 @@ func TestReferenceDualConnectorValues(t *testing.T) {
 		{"int2", i2 == 1}, {"int4", i4 == 2}, {"int8", i8 == 3}, {"bool", yes && !no},
 		{"float4", f4 == float64(float32(0.1))}, {"float8", f8 == 0.1}, {"NaN", math.IsNaN(nan)},
 		{"numeric", numeric == "1.50"}, {"text", text == "abc"}, {"varchar", varchar == "x"},
-		{"bytea", bytes.Equal(bytea, []byte{0, 0xff})}, {"date", date == "2024-02-29"},
+		{"bytea", bytes.Equal(bytea, []byte{0, 0xff})}, {"date", date.Equal(time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC))},
 		{"time", clock == "12:34:56.789"}, {"timetz", clockTZ == "12:34:56+05:30"},
 		{"timestamp", stamp.Equal(time.Date(2024, 1, 2, 3, 4, 5, 123456000, time.UTC))},
 		{"timestamptz", stampTZ.Equal(time.Date(2024, 1, 2, 1, 4, 5, 0, time.UTC))},

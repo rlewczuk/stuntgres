@@ -25,7 +25,7 @@ func TestReferenceDateBindingRawMetadataAndNull(t *testing.T) {
 				if b.PG {
 					bc = "0001-03-01 BC"
 				}
-				want := [][]any{{fixture.DateExpected(b.PG, "2000-02-29")}, {fixture.DateExpected(b.PG, "2000-01-01")}, {fixture.DateExpected(b.PG, "1999-12-31")}, {fixture.DateExpected(b.PG, bc)}, {"infinity"}, {"-infinity"}, {nil}}
+				want := [][]any{{fixture.DateExpected("2000-02-29")}, {fixture.DateExpected("2000-01-01")}, {fixture.DateExpected("1999-12-31")}, {fixture.DateExpected(bc)}, {"infinity"}, {"-infinity"}, {nil}}
 				run(fixture.Select("SELECT v FROM d ORDER BY id", []string{"v"}, []string{"DATE"}, want))
 				run(fixture.Select("SELECT v=NULL FROM d WHERE id=0", []string{"?column?"}, []string{"BOOL"}, [][]any{{nil}}))
 				run(fixture.Exec("DROP TABLE d", 0))
@@ -61,7 +61,7 @@ func TestReferenceDateHeldBindingsAndCancellation(t *testing.T) {
 			if b.PG {
 				bc = "0001-03-01 BC"
 			} // Pinned pq's BC AddDate normalization.
-			want := [][]any{{fixture.DateExpected(b.PG, bc)}, {fixture.DateExpected(b.PG, "1970-01-01")}, {fixture.DateExpected(b.PG, "1999-12-31")}, {fixture.DateExpected(b.PG, "2000-01-01")}, {fixture.DateExpected(b.PG, "2000-02-29")}, {nil}}
+			want := [][]any{{fixture.DateExpected(bc)}, {fixture.DateExpected("1970-01-01")}, {fixture.DateExpected("1999-12-31")}, {fixture.DateExpected("2000-01-01")}, {fixture.DateExpected("2000-02-29")}, {nil}}
 			run(fixture.Select("SELECT v FROM d ORDER BY v", []string{"v"}, []string{"DATE"}, want))
 			query := "SELECT v FROM d WHERE v=$1 ORDER BY v"
 			held, err := b.DB.PrepareContext(p.Ctx, query)
@@ -81,7 +81,7 @@ func TestReferenceDateHeldBindingsAndCancellation(t *testing.T) {
 					if text == "epoch" {
 						text = "1970-01-01"
 					}
-					expected = [][]any{{fixture.DateExpected(b.PG, text)}}
+					expected = [][]any{{fixture.DateExpected(text)}}
 				}
 				fixture.DateRunStep(t, p.Ctx, x, b.Recorder, fixture.Select(query, []string{"v"}, []string{"DATE"}, expected, value))
 			}

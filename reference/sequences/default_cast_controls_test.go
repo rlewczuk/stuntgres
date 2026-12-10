@@ -18,8 +18,8 @@ func TestReferenceDefaultCastControls(t *testing.T) {
 
 func TestReferenceDefaultDateCompoundControls(t *testing.T) {
 	// Civil chronology reverses lexicographic order of these BC spellings.
-	// lib/pq returns finite DATE as time.Time; native DATE returns owned text.
-	defaultConsumerReferenceControls(t, "CREATE TABLE d(id INT,v DATE DEFAULT DATE '0002-01-01 BC',b BOOL DEFAULT (DATE '0002-01-01 BC' < DATE '0001-01-01 BC'),e BOOL DEFAULT (DATE '0001-01-01 BC' < DATE '0001-01-01'),n BOOL DEFAULT ((DATE '0002-01-01 BC' < DATE '0001-01-01 BC') IS TRUE))", "DATE '0002-01-01 BC'", []string{"id", "v", "b", "e", "n"}, []string{"INT4", "DATE", "BOOL", "BOOL", "BOOL"}, []any{"0002-01-01 BC", true, true, true}, []any{time.Date(-1, 1, 1, 0, 0, 0, 0, time.UTC), true, true, true})
+	want := []any{time.Date(-1, 1, 1, 0, 0, 0, 0, time.UTC), true, true, true}
+	defaultConsumerReferenceControls(t, "CREATE TABLE d(id INT,v DATE DEFAULT DATE '0002-01-01 BC',b BOOL DEFAULT (DATE '0002-01-01 BC' < DATE '0001-01-01 BC'),e BOOL DEFAULT (DATE '0001-01-01 BC' < DATE '0001-01-01'),n BOOL DEFAULT ((DATE '0002-01-01 BC' < DATE '0001-01-01 BC') IS TRUE))", "DATE '0002-01-01 BC'", []string{"id", "v", "b", "e", "n"}, []string{"INT4", "DATE", "BOOL", "BOOL", "BOOL"}, want, want)
 }
 
 func TestReferenceDefaultCastDeferredInputControls(t *testing.T) {

@@ -33,16 +33,11 @@ func jsonElementsValues(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql
 			if err := rows.Scan(&raw, &ordinal); err != nil {
 				t.Fatal(err)
 			}
-			if values[i] == nil {
-				if raw != nil {
-					t.Fatalf("NULL carrier=%T", raw)
-				}
-			} else if b.PG && f == "json_array_elements" {
-				if _, ok := raw.([]byte); !ok {
-					t.Fatalf("JSON carrier=%T", raw)
-				}
-			} else if _, ok := raw.(string); !ok {
-				t.Fatalf("scalar carrier=%T", raw)
+			if values[i] != nil {
+				fixture.AssertRawValue(t, b.PG, s.Types[0], raw)
+			}
+			if fixture.Normalize(raw) != values[i] {
+				t.Fatalf("raw element=%T %#v want=%#v", raw, raw, values[i])
 			}
 		}
 		fixture.JSONKeysBoth(t, p, b, c, jsonElementsMetadata(s, b.PG))

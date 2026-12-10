@@ -38,7 +38,7 @@ func TestReferenceRangeInspectFeatureSmoke(t *testing.T) {
 			if f.name == "tsrange" || f.name == "tstzrange" {
 				ui = true
 			}
-			s := inspectTupleStep(b, column, f.subtype, []any{inspectBound(b, f.subtype, f.lo), inspectBound(b, f.subtype, f.hi), false, li, ui, false, false})
+			s := inspectTupleStep(b, column, f.subtype, []any{inspectBound(f.subtype, f.lo), inspectBound(f.subtype, f.hi), false, li, ui, false, false})
 			s.Query += " FROM inspect_smoke WHERE id=1"
 			inspectRunBoth(t, p, b, s)
 			s.Query = inspectTupleQuery(column) + " FROM inspect_smoke WHERE id=2"
@@ -56,7 +56,7 @@ func TestReferenceRangeInspectFeatureSmoke(t *testing.T) {
 		}
 		for i, f := range inspectFamilies[:3] {
 			column := "m" + string(rune('a'+i))
-			s := inspectTupleStep(b, column, f.subtype, []any{inspectBound(b, f.subtype, "1"), inspectBound(b, f.subtype, "9"), false, true, false, false, false})
+			s := inspectTupleStep(b, column, f.subtype, []any{inspectBound(f.subtype, "1"), inspectBound(f.subtype, "9"), false, true, false, false, false})
 			s.Query += " FROM inspect_smoke WHERE id=1"
 			inspectRunBoth(t, p, b, s)
 			for _, tc := range []struct {

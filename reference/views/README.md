@@ -32,9 +32,10 @@ Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` uses default options
 - `*ConsumerRoutes` tests exercise the plain (non-Context) `database/sql` methods
   (`Step.NonContext`, `fixture.DeleteReferenceConsume`) for behavior that a
   Context test also covers; change both together.
-- Raw cells differ by client: OID is native `int64`, pq bytes; DATE and TIME are
-  native strings, pq `time.Time` (±infinity DATE as bytes). pq cannot build the
-  `time.Time` for TIMETZ displacement endpoints, so those tests read TEXT.
+- Raw cells differ by client: OID is native `int64`, pq bytes; TIME is a native
+  string, pq `time.Time`. Finite DATE is `time.Time` and DATE infinities are
+  bytes on both. pq cannot build the `time.Time` for TIMETZ displacement
+  endpoints, so those tests read TEXT.
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 

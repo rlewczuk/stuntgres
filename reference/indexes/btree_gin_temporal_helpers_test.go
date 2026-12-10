@@ -101,7 +101,7 @@ func temporalRows(b fixture.Backend, tc networkCase) [][]any {
 		} else {
 			switch tc.typ {
 			case "date":
-				value = fixture.DateExpected(b.PG, text)
+				value = fixture.DateExpected(text)
 			case "time":
 				if b.PG {
 					value = temporalClock(i, false)
@@ -180,7 +180,7 @@ func temporalMetadata(t *testing.T, b fixture.Backend, cols []*sql.ColumnType, s
 			if b.PG {
 				scan = reflect.TypeFor[int32]()
 			}
-		} else if s.Types[i] == "TIMESTAMP" || s.Types[i] == "TIMESTAMPTZ" || b.PG && s.Types[i] != "INTERVAL" {
+		} else if s.Types[i] == "DATE" || s.Types[i] == "TIMESTAMP" || s.Types[i] == "TIMESTAMPTZ" || b.PG && s.Types[i] != "INTERVAL" {
 			scan = reflect.TypeFor[time.Time]()
 		} else if b.PG {
 			scan = reflect.TypeFor[any]()

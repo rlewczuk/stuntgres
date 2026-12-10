@@ -38,11 +38,11 @@ func TemporalMetadata(t *testing.T, pg bool, meta []*sql.ColumnType) {
 	t.Helper()
 	for _, typ := range meta {
 		name := typ.DatabaseTypeName()
-		if name != "TIME" && name != "TIMESTAMP" && name != "TIMETZ" {
+		if name != "DATE" && name != "TIME" && name != "TIMESTAMP" && name != "TIMETZ" {
 			continue
 		}
 		want := reflect.TypeFor[time.Time]()
-		if !pg && name != "TIMESTAMP" {
+		if !pg && (name == "TIME" || name == "TIMETZ") {
 			want = reflect.TypeFor[string]()
 		}
 		if typ.ScanType() != want {

@@ -27,10 +27,7 @@ func TestReferenceDatetimeFormattingFeatureSmoke(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer selectStmt.Close()
-		date := any("2000-12-05")
-		if b.PG {
-			date = time.Date(2000, 12, 5, 0, 0, 0, 0, time.UTC)
-		}
+		date := fixture.DateExpected("2000-12-05")
 		instant := time.Date(2006, 10, 19, 9, 27, 2, 21230000, time.UTC)
 		columns := []string{"id", "ts", "z", "iv", "d", "instant", "name", "iso"}
 		types := []string{"INT4", "TEXT", "TEXT", "TEXT", "DATE", "TIMESTAMPTZ", "TEXT", "TEXT"}

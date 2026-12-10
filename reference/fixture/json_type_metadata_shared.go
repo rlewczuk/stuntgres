@@ -34,6 +34,12 @@ func JSONTypeMetadataCheck(t *testing.T, rows *sql.Rows, pg bool, names, types [
 				wantScan = reflect.TypeFor[int32]()
 			}
 		}
+		if types[i] == "JSON" || types[i] == "JSONB" {
+			wantScan = reflect.TypeFor[[]byte]()
+			if pg {
+				wantScan = reflect.TypeFor[any]()
+			}
+		}
 		if ct.Name() != names[i] || ct.DatabaseTypeName() != types[i] || ct.ScanType() != wantScan {
 			t.Fatalf("column%d=%q/%q/%v want=%q/%q/%v", i, ct.Name(), ct.DatabaseTypeName(), ct.ScanType(), names[i], types[i], wantScan)
 		}
