@@ -16,13 +16,13 @@ func appendCString(dst []byte, s string) []byte {
 	return append(append(dst, s...), 0)
 }
 
-// AppendQuery appends a Query body, without framing.
-func AppendQuery(dst []byte, query string) []byte {
+// appendQuery appends a Query body, without framing.
+func appendQuery(dst []byte, query string) []byte {
 	return appendCString(dst, query)
 }
 
-// AppendParse appends a Parse body, without framing.
-func AppendParse(dst []byte, stmt, query string, paramTypes []uint32) []byte {
+// appendParse appends a Parse body, without framing.
+func appendParse(dst []byte, stmt, query string, paramTypes []uint32) []byte {
 	dst = appendCString(appendCString(dst, stmt), query)
 	dst = binary.BigEndian.AppendUint16(dst, uint16(len(paramTypes)))
 	for _, oid := range paramTypes {
@@ -31,8 +31,8 @@ func AppendParse(dst []byte, stmt, query string, paramTypes []uint32) []byte {
 	return dst
 }
 
-// AppendBind appends a Bind body, without framing.
-func AppendBind(dst []byte, portal, stmt string, params []Param, resultFormat int) []byte {
+// appendBind appends a Bind body, without framing.
+func appendBind(dst []byte, portal, stmt string, params []Param, resultFormat int) []byte {
 	dst = appendCString(appendCString(dst, portal), stmt)
 	binaryParams := false
 	for _, p := range params {
@@ -66,23 +66,23 @@ func AppendBind(dst []byte, portal, stmt string, params []Param, resultFormat in
 	return binary.BigEndian.AppendUint16(dst, uint16(resultFormat))
 }
 
-// AppendDescribe appends a Describe body, without framing.
-func AppendDescribe(dst []byte, kind byte, name string) []byte {
+// appendDescribe appends a Describe body, without framing.
+func appendDescribe(dst []byte, kind byte, name string) []byte {
 	return appendCString(append(dst, kind), name)
 }
 
-// AppendExecute appends an Execute body, without framing.
-func AppendExecute(dst []byte, portal string, maxRows int32) []byte {
+// appendExecute appends an Execute body, without framing.
+func appendExecute(dst []byte, portal string, maxRows int32) []byte {
 	return binary.BigEndian.AppendUint32(appendCString(dst, portal), uint32(maxRows))
 }
 
-// AppendClose appends a Close body, without framing.
-func AppendClose(dst []byte, kind byte, name string) []byte {
+// appendClose appends a Close body, without framing.
+func appendClose(dst []byte, kind byte, name string) []byte {
 	return appendCString(append(dst, kind), name)
 }
 
-// AppendCopyFail appends a CopyFail body, without framing.
-func AppendCopyFail(dst []byte, message string) []byte {
+// appendCopyFail appends a CopyFail body, without framing.
+func appendCopyFail(dst []byte, message string) []byte {
 	return appendCString(dst, message)
 }
 
@@ -95,8 +95,8 @@ func takeCString(body []byte) (value, rest []byte, ok bool) {
 	return body[:i], body[i+1:], true
 }
 
-// DecodeRowDescription decodes an exactly consumed RowDescription body.
-func DecodeRowDescription(body []byte) ([]FieldDesc, error) {
+// decodeRowDescription decodes an exactly consumed RowDescription body.
+func decodeRowDescription(body []byte) ([]FieldDesc, error) {
 	if len(body) < 2 {
 		return nil, errMalformed
 	}
@@ -128,8 +128,8 @@ func DecodeRowDescription(body []byte) ([]FieldDesc, error) {
 	return fields, nil
 }
 
-// CheckDataRow validates field count, lengths and exact body consumption.
-func CheckDataRow(body []byte, nfields int) error {
+// checkDataRow validates field count, lengths and exact body consumption.
+func checkDataRow(body []byte, nfields int) error {
 	if len(body) < 2 || int(binary.BigEndian.Uint16(body)) != nfields {
 		return errMalformed
 	}
@@ -157,8 +157,8 @@ func CheckDataRow(body []byte, nfields int) error {
 	return nil
 }
 
-// DecodeString decodes one terminated string and rejects trailing bytes.
-func DecodeString(body []byte) (string, error) {
+// decodeString decodes one terminated string and rejects trailing bytes.
+func decodeString(body []byte) (string, error) {
 	value, rest, ok := takeCString(body)
 	if !ok || len(rest) != 0 {
 		return "", errMalformed
@@ -166,8 +166,8 @@ func DecodeString(body []byte) (string, error) {
 	return string(value), nil
 }
 
-// DecodeErrorFields decodes error or notice fields in arrival order.
-func DecodeErrorFields(body []byte) ([]ErrorField, error) {
+// decodeErrorFields decodes error or notice fields in arrival order.
+func decodeErrorFields(body []byte) ([]ErrorField, error) {
 	// Count and validate before allocating the owned result.
 	rest := body
 	n := 0
@@ -198,8 +198,8 @@ func DecodeErrorFields(body []byte) ([]ErrorField, error) {
 	return fields, nil
 }
 
-// DecodeParameterStatus decodes a name and value with exact consumption.
-func DecodeParameterStatus(body []byte) (name, value string, err error) {
+// decodeParameterStatus decodes a name and value with exact consumption.
+func decodeParameterStatus(body []byte) (name, value string, err error) {
 	n, rest, ok := takeCString(body)
 	if !ok {
 		return "", "", errMalformed
@@ -211,8 +211,8 @@ func DecodeParameterStatus(body []byte) (name, value string, err error) {
 	return string(n), string(v), nil
 }
 
-// DecodeReadyForQuery decodes a single transaction-status byte.
-func DecodeReadyForQuery(body []byte) (TransactionStatus, error) {
+// decodeReadyForQuery decodes a single transaction-status byte.
+func decodeReadyForQuery(body []byte) (TransactionStatus, error) {
 	if len(body) != 1 {
 		return TransUnknown, errMalformed
 	}
@@ -228,21 +228,21 @@ func DecodeReadyForQuery(body []byte) (TransactionStatus, error) {
 	}
 }
 
-// DecodeNotification decodes a signed PID, channel and payload.
-func DecodeNotification(body []byte) (Notification, error) {
+// decodeNotification decodes a signed PID, channel and payload.
+func decodeNotification(body []byte) (Notification, error) {
 	if len(body) < 4 {
 		return Notification{}, errMalformed
 	}
 	pid := int(int32(binary.BigEndian.Uint32(body)))
-	channel, payload, err := DecodeParameterStatus(body[4:])
+	channel, payload, err := decodeParameterStatus(body[4:])
 	if err != nil {
 		return Notification{}, err
 	}
 	return Notification{Channel: channel, BackendPID: pid, Payload: payload}, nil
 }
 
-// DecodeParameterDescription decodes an owned slice of parameter type OIDs.
-func DecodeParameterDescription(body []byte) ([]uint32, error) {
+// decodeParameterDescription decodes an owned slice of parameter type OIDs.
+func decodeParameterDescription(body []byte) ([]uint32, error) {
 	if len(body) < 2 {
 		return nil, errMalformed
 	}
@@ -258,8 +258,8 @@ func DecodeParameterDescription(body []byte) ([]uint32, error) {
 	return types, nil
 }
 
-// DecodeCopyResponse decodes the overall and per-column formats.
-func DecodeCopyResponse(body []byte) (binaryFormat bool, formats []int16, err error) {
+// decodeCopyResponse decodes the overall and per-column formats.
+func decodeCopyResponse(body []byte) (binaryFormat bool, formats []int16, err error) {
 	if len(body) < 3 {
 		return false, nil, errMalformed
 	}

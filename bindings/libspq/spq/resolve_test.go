@@ -116,7 +116,7 @@ func TestSPQStartupSettings(t *testing.T) {
 		{"override_order/encoding_verbatim", map[string]string{"client_encoding": "autoX"}, map[string]string{"client_encoding": "autoX"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := StartupSettings(literalOptions(tc.values))
+			got, err := startupSettings(literalOptions(tc.values))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -142,7 +142,7 @@ func TestSPQStartupSettings(t *testing.T) {
 			{"no_partial", "--a=b -x", "unsupported startup option"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				got, err := StartupSettings(literalOptions(map[string]string{"options": tc.input}))
+				got, err := startupSettings(literalOptions(map[string]string{"options": tc.input}))
 				diagnostic, ok := err.(*sqlstate.Error)
 				if !ok {
 					t.Fatalf("error = %T %v; want *sqlstate.Error", err, err)

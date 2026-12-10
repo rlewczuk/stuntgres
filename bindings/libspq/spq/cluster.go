@@ -168,13 +168,13 @@ func (cl *cluster) bootstrap(ctx context.Context, statement string) error {
 	}
 	rec := &clusterRecorder{}
 	protocol := pgsession.New(pgsession.Config{Session: boot, Context: ctx, Transport: rec})
-	err = protocol.Dispatch(ctx, pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, statement)})
+	err = protocol.Dispatch(ctx, pgsession.Message{Tag: 'Q', Body: appendQuery(nil, statement)})
 	if err == nil {
 		for _, message := range rec.messages {
 			if message.tag != 'E' {
 				continue
 			}
-			fields, decodeErr := DecodeErrorFields(message.body)
+			fields, decodeErr := decodeErrorFields(message.body)
 			if decodeErr != nil {
 				err = decodeErr
 				break

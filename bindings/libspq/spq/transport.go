@@ -12,7 +12,7 @@ import (
 )
 
 func (c *Conn) startSession() error {
-	settings, err := StartupSettings(c.options)
+	settings, err := startupSettings(c.options)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (c *Conn) startLink(l *link, notice *sqlstate.Error) (err error) {
 	}()
 	c.async, c.cmd, c.cmdActive = asyncBusy, cmdStartup, true
 	if notice != nil {
-		fields, e := DecodeErrorFields(pgsession.DiagnosticBody(*notice, "NOTICE"))
+		fields, e := decodeErrorFields(pgsession.DiagnosticBody(*notice, "NOTICE"))
 		if e != nil {
 			return e
 		}
@@ -76,13 +76,6 @@ func (c *Conn) startLink(l *link, notice *sqlstate.Error) (err error) {
 	if c.async != asyncIdle {
 		return errors.New("startup did not reach ReadyForQuery")
 	}
-	c.clientEnc = CharToEncoding(c.params["client_encoding"])
-	if c.clientEnc < 0 {
-		c.clientEnc = 0
-	}
-	c.stdStrings = c.params["standard_conforming_strings"] == "on"
-	staticEncoding.Store(int32(c.clientEnc))
-	staticStdStrings.Store(c.stdStrings)
 	c.status = ConnectionOK
 	c.clearError()
 	return nil

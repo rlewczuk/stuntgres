@@ -74,28 +74,7 @@ func (c *Conn) Reset() {
 	}
 	c.stopSession()
 	c.in.reset()
-	c.status = ConnectionBad
-	c.async = asyncIdle
-	c.cmd = cmdNone
-	c.cmdActive = false
-	c.cmdQuery = ""
-	c.result, c.saved = nil, nil
-	c.errorResult = false
-	c.partial, c.singleRow = false, false
-	c.maxChunk = 0
-	c.xact = TransIdle
-	c.rbuf = nil
-	c.lost = false
-	c.errMsg = nil
-	c.errReported = 0
-	c.params = make(map[string]string)
-	c.sversion, c.clientEnc = 0, 0
-	c.stdStrings = false
-	c.backendPID = 0
-	c.notices = nil
-	c.notifies = nil
-	c.execStarted = false
-	c.execLast = nil
+	c.connProto = connProto{status: ConnectionBad, params: make(map[string]string)}
 	if err := c.startSession(); err != nil {
 		c.connectionFailure(err)
 	}

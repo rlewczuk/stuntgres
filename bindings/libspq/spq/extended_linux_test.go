@@ -179,7 +179,7 @@ func extendedState(c *Conn) extendedSnapshot {
 
 func extendedFixture(t *testing.T, status ConnStatus, async asyncStatus, active bool) *Conn {
 	t.Helper()
-	c := &Conn{status: status, async: async, cmd: cmdSimple, cmdActive: active, cmdQuery: "old query", result: &Result{}, saved: &Result{}, errorResult: true, partial: true, singleRow: true, maxChunk: 7, errMsg: []byte("prior\n")}
+	c := &Conn{connProto: connProto{status: status, async: async, cmd: cmdSimple, cmdActive: active, cmdQuery: "old query", result: &Result{}, saved: &Result{}, errorResult: true, partial: true, singleRow: true, maxChunk: 7, errMsg: []byte("prior\n")}}
 	r, w, err := cancelSocketpair()
 	if err != nil {
 		t.Fatal(err)

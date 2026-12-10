@@ -300,7 +300,7 @@ func TestSPQRowModeConditions(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				for _, single := range []bool{true, false} {
-					c := &Conn{async: tc.async, cmd: tc.cmd, cmdActive: tc.active, partial: true, maxChunk: 7, errorResult: tc.err, errMsg: []byte("unchanged"), cmdQuery: "unchanged"}
+					c := &Conn{connProto: connProto{async: tc.async, cmd: tc.cmd, cmdActive: tc.active, partial: true, maxChunk: 7, errorResult: tc.err, errMsg: []byte("unchanged"), cmdQuery: "unchanged"}}
 					if tc.result {
 						c.result = newResult(TuplesOK, 6)
 					}
@@ -315,7 +315,7 @@ func TestSPQRowModeConditions(t *testing.T) {
 	})
 	t.Run("buffered_not_parsed", func(t *testing.T) {
 		for _, single := range []bool{true, false} {
-			c := &Conn{status: ConnectionOK, async: asyncBusy, cmd: cmdSimple, cmdActive: true, clientEnc: 6, cmdQuery: "select 1", errMsg: []byte("preserved")}
+			c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy, cmd: cmdSimple, cmdActive: true, clientEnc: 6, cmdQuery: "select 1", errMsg: []byte("preserved")}}
 			c.rbuf = []message{{'T', tRowDescription(rowModeFields("?column?")...)}, {'D', tDataRow([]byte("1"))}, {'C', tCommandComplete("SELECT 1")}, {'Z', tReady('I')}}
 			before := rowModeState(c)
 			size, status, tag, finalTag := 1, SingleTuple, "", "SELECT 1"

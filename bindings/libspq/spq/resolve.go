@@ -86,9 +86,9 @@ func quoteIdent(s string) string {
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
-// StartupSettings returns settings from options, overridden by nonempty explicit
+// startupSettings returns settings from options, overridden by nonempty explicit
 // application and encoding keywords. It adds no session defaults.
-func StartupSettings(options []Option) (map[string]string, error) {
+func startupSettings(options []Option) (map[string]string, error) {
 	var text, application, fallback, encoding string
 	for _, option := range options {
 		if option.Val == nil {

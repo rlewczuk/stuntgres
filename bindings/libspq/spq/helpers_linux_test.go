@@ -147,7 +147,7 @@ func transportResourcesRetired(t *testing.T, c *Conn) {
 
 func transportPartial(t *testing.T, cancel bool) (*Conn, []int, <-chan struct{}) {
 	t.Helper()
-	c := &Conn{status: ConnectionBad, cancelW: -1, params: make(map[string]string)}
+	c := &Conn{connProto: connProto{status: ConnectionBad, params: make(map[string]string)}, cancelW: -1}
 	c.in.appFD, c.in.workFD = -1, -1
 	t.Cleanup(c.Close)
 	if err := c.in.init(); err != nil {
@@ -216,7 +216,7 @@ func transportTerminal(t *testing.T, c *Conn, l *link, code, text string) {
 			continue
 		}
 		errors++
-		fields, err := DecodeErrorFields(m.body)
+		fields, err := decodeErrorFields(m.body)
 		if err != nil {
 			t.Error(err)
 			continue

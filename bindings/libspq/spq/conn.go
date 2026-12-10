@@ -35,23 +35,9 @@ const (
 	cmdBind
 )
 
-// Conn fields belong to the serial application caller except the inbox, link,
-// cancellation writer (cancelMu), and command identity (cancelStateMu).
-type Conn struct {
-	options                         []Option
-	target                          target
-	cl                              *cluster
-	in                              inbox
-	link                            atomic.Pointer[link]
-	cancelMu                        sync.Mutex // Never nested; guards cancelW after publication.
-	cancelW                         int        // -1 when absent or retired.
-	cancelR                         *os.File   // File owns the read fd; stable until cancelDone joins.
-	cancelDone                      chan struct{}
-	cancelStateMu                   sync.Mutex // Ordered before slot.mu; never held across socket I/O.
-	cancelGeneration                uint64     // Conn lifetime identity; retained across Reset.
-	cancelActiveGeneration          uint64     // Current slot identity, zero between Dispatch calls.
-	cancelCycle, cancelRequested    bool       // Accepted command and pending request; guarded by cancelStateMu.
-	cancelTarget                    *link      // Guarded by cancelStateMu, nil between commands.
+// connProto holds the serial-caller-owned protocol, parser, and execution state
+// that Reset() clears in one assignment.
+type connProto struct {
 	status                          ConnStatus
 	async                           asyncStatus
 	cmd                             cmdClass
@@ -69,14 +55,34 @@ type Conn struct {
 	sversion, clientEnc             int
 	stdStrings                      bool
 	backendPID                      int
-	nonblocking                     bool
-	verbosity                       Verbosity
-	showContext                     ContextVisibility
 	notices                         []*Result
 	notifies                        []*Notification
 	execStarted                     bool
 	execLast                        *Result
-	closed                          bool
+}
+
+// Conn fields belong to the serial application caller except the inbox, link,
+// cancellation writer (cancelMu), and command identity (cancelStateMu).
+type Conn struct {
+	connProto
+	options                      []Option
+	target                       target
+	nonblocking                  bool
+	verbosity                    Verbosity
+	showContext                  ContextVisibility
+	closed                       bool
+	cl                           *cluster
+	in                           inbox
+	link                         atomic.Pointer[link]
+	cancelMu                     sync.Mutex // Never nested; guards cancelW after publication.
+	cancelW                      int        // -1 when absent or retired.
+	cancelR                      *os.File   // File owns the read fd; stable until cancelDone joins.
+	cancelDone                   chan struct{}
+	cancelStateMu                sync.Mutex // Ordered before slot.mu; never held across socket I/O.
+	cancelGeneration             uint64     // Conn lifetime identity; retained across Reset.
+	cancelActiveGeneration       uint64     // Current slot identity, zero between Dispatch calls.
+	cancelCycle, cancelRequested bool       // Accepted command and pending request; guarded by cancelStateMu.
+	cancelTarget                 *link      // Guarded by cancelStateMu, nil between commands.
 }
 
 // Protocol state is confined to startup, then the worker. The watcher only
@@ -110,7 +116,13 @@ func Connect(conninfo string) (c *Conn) {
 }
 
 func connect(options []Option, perr error) (c *Conn) {
-	c = &Conn{options: options, status: ConnectionBad, verbosity: ErrorsDefault, showContext: ShowContextErrors, params: make(map[string]string), cancelW: -1}
+	c = &Conn{
+		connProto:   connProto{status: ConnectionBad, params: make(map[string]string)},
+		options:     options,
+		verbosity:   ErrorsDefault,
+		showContext: ShowContextErrors,
+		cancelW:     -1,
+	}
 	c.in.appFD, c.in.workFD = -1, -1
 	defer c.recoverCall()
 	defer func() {
@@ -210,14 +222,25 @@ func (c *Conn) appendError(text string) {
 	c.errMsg = append(c.errMsg, text...)
 	c.errMsg = append(c.errMsg, '\n')
 }
-func (c *Conn) connectionFailure(err error) {
+func diagnosticFields(err error, severity string) []ErrorField {
 	d := pgsession.Diagnostic(err)
+	sev, sevV := d.Severity, d.SeverityUnlocalized
+	if severity != "" {
+		sev, sevV = severity, severity
+	}
 	fields := make([]ErrorField, 0, 8)
-	for _, f := range []ErrorField{{'S', "FATAL"}, {'V', "FATAL"}, {'C', d.Code}, {'M', d.Message}, {'D', d.Detail}, {'H', d.Hint}, {'P', d.Position}, {'W', d.Context}} {
+	for _, f := range [...]ErrorField{
+		{'S', sev}, {'V', sevV}, {'C', d.Code}, {'M', d.Message},
+		{'D', d.Detail}, {'H', d.Hint}, {'P', d.Position}, {'W', d.Context},
+	} {
 		if f.Value != "" {
 			fields = append(fields, f)
 		}
 	}
+	return fields
+}
+func (c *Conn) connectionFailure(err error) {
+	fields := diagnosticFields(err, "FATAL")
 	c.errMsg = []byte(fmt.Sprintf("connection to server at %q, port %s failed: %s", c.target.host, c.target.port, FormatError(fields, "", 6, true, ErrorsDefault, ShowContextErrors)))
 }
 func (c *Conn) recoverCall() {

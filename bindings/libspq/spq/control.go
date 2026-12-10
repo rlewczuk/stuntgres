@@ -6,7 +6,6 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/pgsession"
 )
 
 // DropCluster forgets the cluster named by host and port (SPQXclusterDrop).
@@ -41,17 +40,7 @@ func (c *Conn) controlReady(needIdleTx bool) bool {
 }
 
 func (c *Conn) controlError(err error) {
-	d := pgsession.Diagnostic(err)
-	var storage [6]ErrorField
-	fields := storage[:0]
-	for _, f := range [...]ErrorField{
-		{'S', d.Severity}, {'V', d.SeverityUnlocalized}, {'C', d.Code},
-		{'M', d.Message}, {'D', d.Detail}, {'H', d.Hint},
-	} {
-		if f.Value != "" {
-			fields = append(fields, f)
-		}
-	}
+	fields := diagnosticFields(err, "")
 	c.errMsg = append(c.errMsg, FormatError(fields, "", c.clientEnc, true, ErrorsDefault, c.showContext)...)
 }
 

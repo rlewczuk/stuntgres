@@ -49,7 +49,7 @@ func (r *Result) setError(fields []ErrorField, message, query string) {
 	r.errFields, r.errMsg, r.errQuery = fields, message, query
 }
 
-// appendRow retains a copy of a body already validated by CheckDataRow.
+// appendRow retains a copy of a body already validated by checkDataRow.
 func (r *Result) appendRow(body []byte) {
 	r.rows = append(r.rows, body...)
 	r.ntuples++

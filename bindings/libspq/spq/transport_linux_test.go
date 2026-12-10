@@ -291,7 +291,7 @@ func TestSPQTransportClose(t *testing.T) {
 		c := openTest(t)
 		l := c.link.Load()
 		done := c.cancelDone
-		l.outbox <- pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, "select pg_sleep(30)")}
+		l.outbox <- pgsession.Message{Tag: 'Q', Body: appendQuery(nil, "select pg_sleep(30)")}
 		deadline := time.Now().Add(10 * time.Second)
 		buf := make([]byte, 65536)
 		for {
@@ -340,7 +340,7 @@ func TestSPQTransportClose(t *testing.T) {
 			c.in.space = sync.NewCond(&inboxWaitLocker{mu: &c.in.mu, waiting: waiting})
 			c.in.mu.Unlock()
 			t.Cleanup(func() { c.in.setClosing(true); c.Close() })
-			l.outbox <- pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, "select generate_series(1,200000)")}
+			l.outbox <- pgsession.Message{Tag: 'Q', Body: appendQuery(nil, "select generate_series(1,200000)")}
 			select {
 			case <-waiting:
 			case <-time.After(10 * time.Second):
@@ -397,7 +397,7 @@ func TestSPQTransportClose(t *testing.T) {
 		if err := c.startLink(l, nil); err != nil {
 			t.Fatal(err)
 		}
-		l.outbox <- pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, "select 1")}
+		l.outbox <- pgsession.Message{Tag: 'Q', Body: appendQuery(nil, "select 1")}
 		transportTerminal(t, c, l, "XX000", "libspq: internal error: dispatch witness")
 		if !p.fired {
 			t.Error("fault never reached actual row-description Send")
@@ -431,7 +431,7 @@ func TestSPQTransportClose(t *testing.T) {
 
 func TestSPQTransportRawQuery(t *testing.T) {
 	c := openTest(t)
-	c.link.Load().outbox <- pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, "select 1")}
+	c.link.Load().outbox <- pgsession.Message{Tag: 'Q', Body: appendQuery(nil, "select 1")}
 	ready := false
 	for !ready {
 		waitReadable(t, c)
@@ -449,21 +449,21 @@ func TestSPQTransportRawQuery(t *testing.T) {
 	if string(tags) != "TDCZ" {
 		t.Fatalf("tags=%q", tags)
 	}
-	fields, err := DecodeRowDescription(c.rbuf[0].body)
+	fields, err := decodeRowDescription(c.rbuf[0].body)
 	if err != nil || len(fields) != 1 || fields[0].TypeOID != 23 || fields[0].TypeSize != 4 || fields[0].Format != 0 {
 		t.Fatalf("row description=%+v, %v", fields, err)
 	}
-	if err := CheckDataRow(c.rbuf[1].body, 1); err != nil {
+	if err := checkDataRow(c.rbuf[1].body, 1); err != nil {
 		t.Error(err)
 	}
 	if !bytes.Equal(c.rbuf[1].body, tDataRow([]byte("1"))) {
 		t.Errorf("row=%x", c.rbuf[1].body)
 	}
-	command, err := DecodeString(c.rbuf[2].body)
+	command, err := decodeString(c.rbuf[2].body)
 	if err != nil || command != "SELECT 1" {
 		t.Errorf("command=%q %v", command, err)
 	}
-	status, err := DecodeReadyForQuery(c.rbuf[3].body)
+	status, err := decodeReadyForQuery(c.rbuf[3].body)
 	if err != nil || status != TransIdle {
 		t.Errorf("ready=%v %v", status, err)
 	}

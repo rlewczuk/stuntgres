@@ -20,7 +20,7 @@ func (c *Conn) SendBindPortal(portal, stmt *string, nParams int, params []Param,
 		return false
 	}
 	c.beginCommand(cmdBind, "",
-		pgsession.Message{Tag: 'B', Body: AppendBind(nil, *portal, *stmt, params, resultFormat)},
+		pgsession.Message{Tag: 'B', Body: appendBind(nil, *portal, *stmt, params, resultFormat)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true
@@ -45,8 +45,8 @@ func (c *Conn) SendExecutePortal(portal *string, maxRows int) (ok bool) {
 		return false
 	}
 	c.beginCommand(cmdExtended, "",
-		pgsession.Message{Tag: 'D', Body: AppendDescribe(nil, 'P', *portal)},
-		pgsession.Message{Tag: 'E', Body: AppendExecute(nil, *portal, int32(maxRows))},
+		pgsession.Message{Tag: 'D', Body: appendDescribe(nil, 'P', *portal)},
+		pgsession.Message{Tag: 'E', Body: appendExecute(nil, *portal, int32(maxRows))},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true

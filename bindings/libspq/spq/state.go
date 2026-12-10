@@ -94,7 +94,7 @@ func (c *Conn) addRow(body []byte) {
 		}
 		return
 	}
-	if CheckDataRow(body, c.result.NFields()) != nil {
+	if checkDataRow(body, c.result.NFields()) != nil {
 		c.appendError("insufficient data in \"D\" message")
 		c.saveErrorResult()
 		return
@@ -159,7 +159,7 @@ func (c *Conn) parseBusy(m message) (stop bool, err error) {
 	switch m.tag {
 	case 'C':
 		var tag string
-		if tag, err = DecodeString(m.body); err == nil {
+		if tag, err = decodeString(m.body); err == nil {
 			c.commandReady(CommandOK)
 			if c.result != nil {
 				c.result.setCmdStatus(tag)
@@ -169,7 +169,7 @@ func (c *Conn) parseBusy(m message) (stop bool, err error) {
 		err = c.errorResponse(m.body)
 	case 'Z':
 		var xact TransactionStatus
-		if xact, err = DecodeReadyForQuery(m.body); err == nil {
+		if xact, err = decodeReadyForQuery(m.body); err == nil {
 			c.xact, c.cmdActive, c.cmd, c.cmdQuery, c.async = xact, false, cmdNone, "", asyncIdle
 		}
 	case 'I':
@@ -201,7 +201,7 @@ func (c *Conn) parseBusy(m message) (stop bool, err error) {
 		return c.rowDescription(m.body)
 	case 't':
 		var types []uint32
-		if types, err = DecodeParameterDescription(m.body); err == nil {
+		if types, err = decodeParameterDescription(m.body); err == nil {
 			c.result = newResult(CommandOK, c.clientEnc)
 			c.result.setParamTypes(types)
 		}
@@ -227,7 +227,7 @@ func (c *Conn) commandReady(status ExecStatus) {
 }
 
 func (c *Conn) errorResponse(body []byte) error {
-	fields, err := DecodeErrorFields(body)
+	fields, err := decodeErrorFields(body)
 	if err != nil {
 		return err
 	}
@@ -254,7 +254,7 @@ func (c *Conn) rowDescription(body []byte) (stop bool, err error) {
 		c.async = asyncReady
 		return true, nil
 	}
-	fields, err := DecodeRowDescription(body)
+	fields, err := decodeRowDescription(body)
 	if err != nil {
 		return false, err
 	}
@@ -271,7 +271,7 @@ func (c *Conn) rowDescription(body []byte) (stop bool, err error) {
 }
 
 func (c *Conn) copyResponse(tag byte, body []byte) error {
-	binary, formats, err := DecodeCopyResponse(body)
+	binary, formats, err := decodeCopyResponse(body)
 	if err != nil {
 		return err
 	}
@@ -291,7 +291,7 @@ func (c *Conn) copyResponse(tag byte, body []byte) error {
 }
 
 func (c *Conn) takeNotification(body []byte) error {
-	notification, err := DecodeNotification(body)
+	notification, err := decodeNotification(body)
 	if err == nil {
 		c.notificationArrived(notification)
 	}
@@ -299,7 +299,7 @@ func (c *Conn) takeNotification(body []byte) error {
 }
 
 func (c *Conn) takeNotice(body []byte) error {
-	fields, err := DecodeErrorFields(body)
+	fields, err := decodeErrorFields(body)
 	if err == nil {
 		c.noticeArrived(fields)
 	}
@@ -307,7 +307,7 @@ func (c *Conn) takeNotice(body []byte) error {
 }
 
 func (c *Conn) takeParameterStatus(body []byte) error {
-	name, value, err := DecodeParameterStatus(body)
+	name, value, err := decodeParameterStatus(body)
 	if err == nil {
 		c.parameterStatus(name, value)
 	}

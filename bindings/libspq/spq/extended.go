@@ -30,10 +30,10 @@ func (c *Conn) SendQueryParams(command *string, nParams int, paramTypes []uint32
 		return false
 	}
 	c.beginCommand(cmdExtended, *command,
-		pgsession.Message{Tag: 'P', Body: AppendParse(nil, "", *command, paramTypes)},
-		pgsession.Message{Tag: 'B', Body: AppendBind(nil, "", "", params, resultFormat)},
-		pgsession.Message{Tag: 'D', Body: AppendDescribe(nil, 'P', "")},
-		pgsession.Message{Tag: 'E', Body: AppendExecute(nil, "", 0)},
+		pgsession.Message{Tag: 'P', Body: appendParse(nil, "", *command, paramTypes)},
+		pgsession.Message{Tag: 'B', Body: appendBind(nil, "", "", params, resultFormat)},
+		pgsession.Message{Tag: 'D', Body: appendDescribe(nil, 'P', "")},
+		pgsession.Message{Tag: 'E', Body: appendExecute(nil, "", 0)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true
@@ -57,7 +57,7 @@ func (c *Conn) SendPrepare(stmtName, query *string, nParams int, paramTypes []ui
 		return false
 	}
 	c.beginCommand(cmdPrepare, *query,
-		pgsession.Message{Tag: 'P', Body: AppendParse(nil, *stmtName, *query, paramTypes)},
+		pgsession.Message{Tag: 'P', Body: appendParse(nil, *stmtName, *query, paramTypes)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true
@@ -77,9 +77,9 @@ func (c *Conn) SendQueryPrepared(stmtName *string, nParams int, params []Param, 
 		return false
 	}
 	c.beginCommand(cmdExtended, "",
-		pgsession.Message{Tag: 'B', Body: AppendBind(nil, "", *stmtName, params, resultFormat)},
-		pgsession.Message{Tag: 'D', Body: AppendDescribe(nil, 'P', "")},
-		pgsession.Message{Tag: 'E', Body: AppendExecute(nil, "", 0)},
+		pgsession.Message{Tag: 'B', Body: appendBind(nil, "", *stmtName, params, resultFormat)},
+		pgsession.Message{Tag: 'D', Body: appendDescribe(nil, 'P', "")},
+		pgsession.Message{Tag: 'E', Body: appendExecute(nil, "", 0)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true
@@ -91,7 +91,7 @@ func (c *Conn) sendDescribe(kind byte, name string) (ok bool) {
 		return false
 	}
 	c.beginCommand(cmdDescribe, "",
-		pgsession.Message{Tag: 'D', Body: AppendDescribe(nil, kind, name)},
+		pgsession.Message{Tag: 'D', Body: appendDescribe(nil, kind, name)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true
@@ -103,7 +103,7 @@ func (c *Conn) sendClose(kind byte, name string) (ok bool) {
 		return false
 	}
 	c.beginCommand(cmdClose, "",
-		pgsession.Message{Tag: 'C', Body: AppendClose(nil, kind, name)},
+		pgsession.Message{Tag: 'C', Body: appendClose(nil, kind, name)},
 		pgsession.Message{Tag: 'S'},
 	)
 	return true

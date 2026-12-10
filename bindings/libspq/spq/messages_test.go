@@ -39,26 +39,26 @@ func TestSPQMessagesFrontend(t *testing.T) {
 		got  []byte
 		want string
 	}{
-		{"query", AppendQuery(nil, "SELECT 1"), "SELECT 1\x00"},
-		{"query prefix", AppendQuery([]byte("!"), "a\x00discard"), "!a\x00"},
-		{"parse empty", AppendParse(nil, "s", "q", nil), "s\x00q\x00\x00\x00"},
-		{"parse types", AppendParse(nil, "s", "q", []uint32{23, 25}), "s\x00q\x00\x00\x02\x00\x00\x00\x17\x00\x00\x00\x19"},
-		{"parse clipping", AppendParse(nil, "s\x00lost", "q\x00lost", nil), "s\x00q\x00\x00\x00"},
-		{"bind empty", AppendBind(nil, "", "", nil, 0), "\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00"},
-		{"bind text", AppendBind(nil, "p", "s", []Param{{Value: []byte("hi")}}, 0), "p\x00s\x00\x00\x00\x00\x01\x00\x00\x00\x02hi\x00\x01\x00\x00"},
-		{"bind null", AppendBind(nil, "p", "s", []Param{{Null: true, Value: []byte("ignored")}}, 1), "p\x00s\x00\x00\x00\x00\x01\xff\xff\xff\xff\x00\x01\x00\x01"},
-		{"bind mixed", AppendBind(nil, "p", "s", []Param{{Value: []byte("x")}, {Null: true}, {Binary: true, Value: []byte{0, 255}}}, 1), "p\x00s\x00\x00\x03\x00\x00\x00\x00\x00\x01\x00\x03\x00\x00\x00\x01x\xff\xff\xff\xff\x00\x00\x00\x02\x00\xff\x00\x01\x00\x01"},
-		{"bind clipping", AppendBind(nil, "p\x00lost", "s\x00lost", nil, 0), "p\x00s\x00\x00\x00\x00\x00\x00\x01\x00\x00"},
-		{"bind nonnull empty", AppendBind(nil, "", "", []Param{{Value: []byte{}}}, 0), "\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x00"},
-		{"bind binary null", AppendBind(nil, "", "", []Param{{Null: true, Binary: true, Value: []byte("ignored")}}, 1), "\x00\x00\x00\x01\x00\x01\x00\x01\xff\xff\xff\xff\x00\x01\x00\x01"},
-		{"describe", AppendDescribe(nil, 'S', "s"), "Ss\x00"},
-		{"describe clipping", AppendDescribe(nil, 'S', "s\x00lost"), "Ss\x00"},
-		{"execute", AppendExecute(nil, "p", 258), "p\x00\x00\x00\x01\x02"},
-		{"execute clipping signed", AppendExecute(nil, "p\x00lost", -1), "p\x00\xff\xff\xff\xff"},
-		{"close", AppendClose(nil, 'P', "p"), "Pp\x00"},
-		{"close clipping", AppendClose(nil, 'P', "p\x00lost"), "Pp\x00"},
-		{"copy fail", AppendCopyFail(nil, "bad"), "bad\x00"},
-		{"copy fail clipping", AppendCopyFail(nil, "bad\x00lost"), "bad\x00"},
+		{"query", appendQuery(nil, "SELECT 1"), "SELECT 1\x00"},
+		{"query prefix", appendQuery([]byte("!"), "a\x00discard"), "!a\x00"},
+		{"parse empty", appendParse(nil, "s", "q", nil), "s\x00q\x00\x00\x00"},
+		{"parse types", appendParse(nil, "s", "q", []uint32{23, 25}), "s\x00q\x00\x00\x02\x00\x00\x00\x17\x00\x00\x00\x19"},
+		{"parse clipping", appendParse(nil, "s\x00lost", "q\x00lost", nil), "s\x00q\x00\x00\x00"},
+		{"bind empty", appendBind(nil, "", "", nil, 0), "\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00"},
+		{"bind text", appendBind(nil, "p", "s", []Param{{Value: []byte("hi")}}, 0), "p\x00s\x00\x00\x00\x00\x01\x00\x00\x00\x02hi\x00\x01\x00\x00"},
+		{"bind null", appendBind(nil, "p", "s", []Param{{Null: true, Value: []byte("ignored")}}, 1), "p\x00s\x00\x00\x00\x00\x01\xff\xff\xff\xff\x00\x01\x00\x01"},
+		{"bind mixed", appendBind(nil, "p", "s", []Param{{Value: []byte("x")}, {Null: true}, {Binary: true, Value: []byte{0, 255}}}, 1), "p\x00s\x00\x00\x03\x00\x00\x00\x00\x00\x01\x00\x03\x00\x00\x00\x01x\xff\xff\xff\xff\x00\x00\x00\x02\x00\xff\x00\x01\x00\x01"},
+		{"bind clipping", appendBind(nil, "p\x00lost", "s\x00lost", nil, 0), "p\x00s\x00\x00\x00\x00\x00\x00\x01\x00\x00"},
+		{"bind nonnull empty", appendBind(nil, "", "", []Param{{Value: []byte{}}}, 0), "\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x00"},
+		{"bind binary null", appendBind(nil, "", "", []Param{{Null: true, Binary: true, Value: []byte("ignored")}}, 1), "\x00\x00\x00\x01\x00\x01\x00\x01\xff\xff\xff\xff\x00\x01\x00\x01"},
+		{"describe", appendDescribe(nil, 'S', "s"), "Ss\x00"},
+		{"describe clipping", appendDescribe(nil, 'S', "s\x00lost"), "Ss\x00"},
+		{"execute", appendExecute(nil, "p", 258), "p\x00\x00\x00\x01\x02"},
+		{"execute clipping signed", appendExecute(nil, "p\x00lost", -1), "p\x00\xff\xff\xff\xff"},
+		{"close", appendClose(nil, 'P', "p"), "Pp\x00"},
+		{"close clipping", appendClose(nil, 'P', "p\x00lost"), "Pp\x00"},
+		{"copy fail", appendCopyFail(nil, "bad"), "bad\x00"},
+		{"copy fail clipping", appendCopyFail(nil, "bad\x00lost"), "bad\x00"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,15 +80,15 @@ func TestSPQMessagesBackend(t *testing.T) {
 		binary  bool
 		formats []int16
 	}
-	row := func(b []byte) (any, error) { return DecodeRowDescription(b) }
-	data := func(b []byte) (any, error) { return nil, CheckDataRow(b, 3) }
-	str := func(b []byte) (any, error) { return DecodeString(b) }
-	errs := func(b []byte) (any, error) { return DecodeErrorFields(b) }
-	param := func(b []byte) (any, error) { n, v, e := DecodeParameterStatus(b); return pair{n, v}, e }
-	ready := func(b []byte) (any, error) { return DecodeReadyForQuery(b) }
-	notify := func(b []byte) (any, error) { return DecodeNotification(b) }
-	types := func(b []byte) (any, error) { return DecodeParameterDescription(b) }
-	copyResponse := func(b []byte) (any, error) { v, f, e := DecodeCopyResponse(b); return copyResult{v, f}, e }
+	row := func(b []byte) (any, error) { return decodeRowDescription(b) }
+	data := func(b []byte) (any, error) { return nil, checkDataRow(b, 3) }
+	str := func(b []byte) (any, error) { return decodeString(b) }
+	errs := func(b []byte) (any, error) { return decodeErrorFields(b) }
+	param := func(b []byte) (any, error) { n, v, e := decodeParameterStatus(b); return pair{n, v}, e }
+	ready := func(b []byte) (any, error) { return decodeReadyForQuery(b) }
+	notify := func(b []byte) (any, error) { return decodeNotification(b) }
+	types := func(b []byte) (any, error) { return decodeParameterDescription(b) }
+	copyResponse := func(b []byte) (any, error) { v, f, e := decodeCopyResponse(b); return copyResult{v, f}, e }
 	cases := []struct {
 		name    string
 		body    []byte
@@ -186,19 +186,19 @@ func TestSPQMessagesBackend(t *testing.T) {
 		})
 	}
 	t.Run("empty counts", func(t *testing.T) {
-		if v, e := DecodeRowDescription([]byte{0, 0}); e != nil || len(v) != 0 {
+		if v, e := decodeRowDescription([]byte{0, 0}); e != nil || len(v) != 0 {
 			t.Errorf("rows = %v, %v", v, e)
 		}
-		if v, e := DecodeErrorFields([]byte{0}); e != nil || len(v) != 0 {
+		if v, e := decodeErrorFields([]byte{0}); e != nil || len(v) != 0 {
 			t.Errorf("errors = %v, %v", v, e)
 		}
-		if v, e := DecodeParameterDescription([]byte{0, 0}); e != nil || len(v) != 0 {
+		if v, e := decodeParameterDescription([]byte{0, 0}); e != nil || len(v) != 0 {
 			t.Errorf("types = %v, %v", v, e)
 		}
-		if e := CheckDataRow([]byte{0, 0}, 0); e != nil {
+		if e := checkDataRow([]byte{0, 0}, 0); e != nil {
 			t.Error(e)
 		}
-		if e := CheckDataRow([]byte{0, 1, 255, 255, 255, 255}, 1); e != nil {
+		if e := checkDataRow([]byte{0, 1, 255, 255, 255, 255}, 1); e != nil {
 			t.Error(e)
 		}
 	})
@@ -240,7 +240,7 @@ func TestSPQMessagesBackend(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				// Matching counts and sufficient initial length reach per-value checks.
-				if err := CheckDataRow([]byte(tc.body), tc.nfields); err == nil {
+				if err := checkDataRow([]byte(tc.body), tc.nfields); err == nil {
 					t.Errorf("accepted %x", tc.body)
 				}
 			})
@@ -249,7 +249,7 @@ func TestSPQMessagesBackend(t *testing.T) {
 	t.Run("data field mismatch", func(t *testing.T) {
 		body := []byte("\x00\x01\xff\xff\xff\xff")
 		for _, n := range []int{-1, 0, 2, 65537} {
-			if err := CheckDataRow(body, n); err == nil {
+			if err := checkDataRow(body, n); err == nil {
 				t.Errorf("accepted nfields %d", n)
 			}
 		}
@@ -257,19 +257,19 @@ func TestSPQMessagesBackend(t *testing.T) {
 	t.Run("unsigned counts", func(t *testing.T) {
 		// Counts must not become signed int16 or acquire an artificial smaller limit.
 		fields := make([]FieldDesc, 65535)
-		if got, e := DecodeRowDescription(tRowDescription(fields...)); e != nil || len(got) != 65535 {
+		if got, e := decodeRowDescription(tRowDescription(fields...)); e != nil || len(got) != 65535 {
 			t.Errorf("row count = %d, %v", len(got), e)
 		}
 		oids := make([]uint32, 65535)
-		if got, e := DecodeParameterDescription(tParameterDescription(oids...)); e != nil || len(got) != 65535 {
+		if got, e := decodeParameterDescription(tParameterDescription(oids...)); e != nil || len(got) != 65535 {
 			t.Errorf("type count = %d, %v", len(got), e)
 		}
 		formats := make([]int16, 65535)
-		if _, got, e := DecodeCopyResponse(tCopyResponse(false, formats...)); e != nil || len(got) != 65535 {
+		if _, got, e := decodeCopyResponse(tCopyResponse(false, formats...)); e != nil || len(got) != 65535 {
 			t.Errorf("format count = %d, %v", len(got), e)
 		}
 		values := make([][]byte, 65535)
-		if e := CheckDataRow(tDataRow(values...), 65535); e != nil {
+		if e := checkDataRow(tDataRow(values...), 65535); e != nil {
 			t.Error(e)
 		}
 	})

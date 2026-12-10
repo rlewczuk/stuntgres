@@ -241,7 +241,7 @@ func TestSPQNotifications(t *testing.T) {
 }
 
 func TestSPQInternalNotice(t *testing.T) {
-	c := &Conn{async: asyncIdle, clientEnc: 8, errMsg: []byte("existing error\n"), rbuf: []message{{'C', tCommandComplete("SELECT 1")}}}
+	c := &Conn{connProto: connProto{async: asyncIdle, clientEnc: 8, errMsg: []byte("existing error\n"), rbuf: []message{{'C', tCommandComplete("SELECT 1")}}}}
 	c.parse()
 	n := c.TakeNotices()
 	if len(n) != 1 {

@@ -36,7 +36,7 @@ func (c *Conn) SendQuery(query *string) (ok bool) {
 		c.appendError("command string is a null pointer")
 		return false
 	}
-	c.beginCommand(cmdSimple, *query, pgsession.Message{Tag: 'Q', Body: AppendQuery(nil, *query)})
+	c.beginCommand(cmdSimple, *query, pgsession.Message{Tag: 'Q', Body: appendQuery(nil, *query)})
 	return true
 }
 

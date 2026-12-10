@@ -111,7 +111,7 @@ func TestSPQSimpleQuery(t *testing.T) {
 		t.Fatal("retained result mutated")
 	}
 	t.Run("state branches", func(t *testing.T) {
-		c := &Conn{status: ConnectionOK, async: asyncBusy}
+		c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy}}
 		c.in.space = sync.NewCond(&c.in.mu)
 		if r, wb := c.GetResult(); r != nil || !wb {
 			t.Fatal("busy without input must block")
@@ -132,7 +132,7 @@ func TestSPQSimpleQuery(t *testing.T) {
 			state  asyncStatus
 			status ExecStatus
 		}{{asyncCopyIn, CopyIn}, {asyncCopyOut, CopyOut}} {
-			c := &Conn{status: ConnectionOK, async: tc.state, clientEnc: 8}
+			c := &Conn{connProto: connProto{status: ConnectionOK, async: tc.state, clientEnc: 8}}
 			r, wb := c.GetResult()
 			if wb || r == nil || r.Status() != tc.status || r.ClientEncoding() != 8 || r.NTuples() != 0 || r.NFields() != 0 {
 				t.Fatal("fresh COPY result")
@@ -177,11 +177,11 @@ func TestSPQSimpleSendChecks(t *testing.T) {
 		t.Fatalf("closed: %q", c.ErrorMessage())
 	}
 	t.Run("precedence and stubs", func(t *testing.T) {
-		c := &Conn{status: ConnectionBad, async: asyncBusy, cmdActive: true, errMsg: []byte("prefix\n")}
+		c := &Conn{connProto: connProto{status: ConnectionBad, async: asyncBusy, cmdActive: true, errMsg: []byte("prefix\n")}}
 		if c.SendQuery(nil) || c.ErrorMessage() != "prefix\nno connection to the server\n" {
 			t.Fatal("connection must precede busy and null")
 		}
-		c = &Conn{status: ConnectionOK, async: asyncIdle}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncIdle}}
 		if c.PutCopyData(nil) != -1 || c.ErrorMessage() != "no COPY in progress\n" {
 			t.Fatal("idle PutCopyData")
 		}
@@ -192,14 +192,14 @@ func TestSPQSimpleSendChecks(t *testing.T) {
 		if data != nil || n != -2 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\nno COPY in progress\n" {
 			t.Fatal("idle GetCopyData must append")
 		}
-		c = &Conn{status: ConnectionOK, async: asyncCopyOut}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncCopyOut}}
 		if c.PutCopyData(nil) != -1 || c.ErrorMessage() != "no COPY in progress\n" {
 			t.Fatal("COPY OUT rejects input data")
 		}
 		if c.PutCopyEnd(nil) != -1 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\n" {
 			t.Fatal("COPY OUT rejects input end")
 		}
-		c = &Conn{status: ConnectionOK, async: asyncCopyIn}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncCopyIn}}
 		if data, n = c.GetCopyData(); data != nil || n != -2 || c.ErrorMessage() != "no COPY in progress\n" {
 			t.Fatal("COPY IN rejects output reads")
 		}
@@ -275,7 +275,7 @@ func TestSPQSimpleExec(t *testing.T) {
 		t.Fatalf("second error: %q", c.ErrorMessage())
 	}
 	t.Run("start survives would-block", func(t *testing.T) {
-		c := &Conn{status: ConnectionOK, async: asyncBusy}
+		c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy}}
 		c.in.space = sync.NewCond(&c.in.mu)
 		if ready, wb := c.ExecStart(); ready || !wb || !c.execStarted {
 			t.Fatal("start did not retain cycle")
@@ -290,7 +290,7 @@ func TestSPQSimpleExec(t *testing.T) {
 		}
 	})
 	t.Run("COPY and bad exits", func(t *testing.T) {
-		c := &Conn{status: ConnectionOK, async: asyncCopyIn}
+		c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncCopyIn}}
 		if ready, wb := c.ExecStart(); ready || wb || c.execStarted || c.status != ConnectionBad || !c.lost || c.async != asyncCopyIn || c.ErrorMessage() != "server closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.\n" {
 			t.Fatal("COPY IN start must report failed send")
 		}
@@ -328,13 +328,13 @@ func TestSPQSimpleExec(t *testing.T) {
 		}
 		extendedValues(t, extendedExec(t, live, "select 1", TuplesOK, TransIdle), "1")
 		copyCount(t, live, "t", "0")
-		c = &Conn{status: ConnectionOK, async: asyncCopyOut, rbuf: []message{{tag: 'c'}, {tag: 'C', body: tCommandComplete("COPY 0")}, {tag: 'Z', body: tReady('I')}}}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncCopyOut, rbuf: []message{{tag: 'c'}, {tag: 'C', body: tCommandComplete("COPY 0")}, {tag: 'Z', body: tReady('I')}}}}
 		if ready, wb := c.ExecStart(); !ready || wb || c.execStarted || c.async != asyncIdle {
 			t.Fatal("COPY OUT not drained")
 		}
 		for _, status := range []ExecStatus{CopyIn, CopyOut, CopyBoth, CommandOK} {
 			r := newResult(status, 6)
-			c := &Conn{status: ConnectionOK, async: asyncReady, result: r}
+			c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncReady, result: r}}
 			if status == CommandOK {
 				c.status = ConnectionBad
 			}
@@ -343,11 +343,11 @@ func TestSPQSimpleExec(t *testing.T) {
 				t.Fatalf("early finish %v", status)
 			}
 		}
-		c = &Conn{status: ConnectionBad, async: asyncReady, result: newResult(FatalError, 6)}
+		c = &Conn{connProto: connProto{status: ConnectionBad, async: asyncReady, result: newResult(FatalError, 6)}}
 		if ready, wb := c.ExecStart(); ready || wb || c.execStarted {
 			t.Fatal("bad result must fail ExecStart")
 		}
-		c = &Conn{status: ConnectionOK, async: asyncReady, result: newResult(CommandOK, 6)}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncReady, result: newResult(CommandOK, 6)}}
 		c.in.space = sync.NewCond(&c.in.mu)
 		if r, wb := c.ExecFinish(); r != nil || !wb || c.execLast == nil {
 			t.Fatal("finish did not retain last on would-block")
@@ -436,12 +436,12 @@ func TestSPQSimpleStatus(t *testing.T) {
 	if c.IsNonblocking() || c.SetNonblocking(false) != -1 || !c.nonblocking || c.SetNonblocking(true) != -1 {
 		t.Fatal("bad nonblocking")
 	}
-	bad := &Conn{status: ConnectionBad}
+	bad := &Conn{connProto: connProto{status: ConnectionBad}}
 	if bad.SetNonblocking(true) != -1 || bad.nonblocking || bad.IsNonblocking() {
 		t.Fatal("bad nonblocking false")
 	}
 	t.Run("input separation", func(t *testing.T) {
-		c := &Conn{status: ConnectionOK, async: asyncBusy, params: map[string]string{}}
+		c := &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy, params: map[string]string{}}}
 		c.in.space = sync.NewCond(&c.in.mu)
 		c.in.q = []message{{tag: 'S', body: tParameterStatus("application_name", "queued")}, {tag: 'C', body: tCommandComplete("SELECT 1")}}
 		if !c.ConsumeInput() || len(c.rbuf) != 2 || c.result != nil {
@@ -456,7 +456,7 @@ func TestSPQSimpleStatus(t *testing.T) {
 		if value, ok := c.ParameterStatus("application_name"); !ok || value != "queued" {
 			t.Fatal("buffered parameter not parsed")
 		}
-		c = &Conn{status: ConnectionOK, async: asyncBusy}
+		c = &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy}}
 		c.in.q = []message{{tag: 'C', body: tCommandComplete("SELECT 1")}}
 		if !c.IsBusy() || len(c.in.q) != 1 || len(c.rbuf) != 0 {
 			t.Fatal("IsBusy pulled input")

@@ -30,7 +30,7 @@ func (c *Conn) PutCopyEnd(errormsg *string) int {
 	m := pgsession.Message{Tag: 'c'}
 	if errormsg != nil {
 		m.Tag = 'f'
-		m.Body = AppendCopyFail(nil, *errormsg)
+		m.Body = appendCopyFail(nil, *errormsg)
 	}
 	if !c.sendCopy(m) {
 		c.connectionLost()

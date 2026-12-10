@@ -11,7 +11,7 @@ func stateTestConn(t *testing.T) *Conn {
 	t.Helper()
 	encoding, standard := staticEncoding.Load(), staticStdStrings.Load()
 	t.Cleanup(func() { staticEncoding.Store(encoding); staticStdStrings.Store(standard) })
-	return &Conn{status: ConnectionOK, async: asyncBusy, cmd: cmdSimple, cmdActive: true, params: map[string]string{}, verbosity: ErrorsDefault, showContext: ShowContextErrors}
+	return &Conn{connProto: connProto{status: ConnectionOK, async: asyncBusy, cmd: cmdSimple, cmdActive: true, params: map[string]string{}}, verbosity: ErrorsDefault, showContext: ShowContextErrors}
 }
 
 type stateTestWant struct {
