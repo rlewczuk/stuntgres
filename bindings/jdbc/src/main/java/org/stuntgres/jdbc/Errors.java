@@ -102,6 +102,11 @@ final class Errors {
                 PSQLState.INVALID_PARAMETER_VALUE);
     }
 
+    static PSQLException unsupportedColumnIndexes() {
+        return new PSQLException("Returning generated keys by column index is not supported.",
+                PSQLState.NOT_IMPLEMENTED);
+    }
+
     static SQLException cannotUnwrap(Class<?> iface) {
         return new SQLException("Cannot unwrap to " + iface.getName());
     }

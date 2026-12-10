@@ -12,7 +12,7 @@ import org.stuntgres.testing.UnitTest;
 class StmtRsFeatureSkeletonTest {
     @Test
     void preparedChain() {
-        assertChain(PgPreparedStatement.class, List.of(), PsMetaData.class);
+        assertChain(PgPreparedStatement.class, List.of(), PsBatch.class);
     }
 
     @Test

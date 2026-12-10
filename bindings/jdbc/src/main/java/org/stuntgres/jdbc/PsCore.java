@@ -109,9 +109,15 @@ abstract class PsCore extends PgStatement implements PreparedStatement {
         }
     }
 
+    @Override
+    int keyCursorType() {
+        return ResultSet.TYPE_SCROLL_INSENSITIVE;
+    }
+
     // The caller holds connection.lock.
     private void runPrepared() throws SQLException {
         checkOpen();
+        retireKeys();
         checkParameters();
         runParsed(statements, parameters);
     }

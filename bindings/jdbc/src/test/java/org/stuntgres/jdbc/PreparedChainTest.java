@@ -15,7 +15,7 @@ import org.stuntgres.testing.UnitTest;
 class PreparedChainTest {
     @Test
     void chainOrder() throws NoSuchMethodException {
-        List<Class<?>> chain = List.of(PgPreparedStatement.class, PsMetaData.class, PsBatch.class,
+        List<Class<?>> chain = List.of(PgPreparedStatement.class, PsBatch.class,
                 PsCore.class, PgStatement.class);
         int visibility = Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE;
         int kind = visibility | Modifier.ABSTRACT | Modifier.FINAL;

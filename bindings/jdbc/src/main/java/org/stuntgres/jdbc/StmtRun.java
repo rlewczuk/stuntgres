@@ -1,5 +1,6 @@
 package org.stuntgres.jdbc;
 
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import org.stuntgres.PGProperty;
@@ -156,40 +157,115 @@ abstract class StmtRun extends StmtCore {
     StmtResult executeStatement(NativeStatement statement, int[] oids, byte[][] values,
             int[] formats, boolean single) throws SQLException {
         PqConnection pq = connection.pq();
+        PqResult result;
         try {
-            PqResult result = pq.execParams(statement.sql(), oids, values, formats);
-            int status = result.status();
-            if (status == ExecStatus.COMMAND_OK) {
-                connection.clearTransactionFailureIfRecovered();
+            result = pq.execParams(statement.sql(), oids, values, formats);
+        } catch (PqException failure) {
+            throw connection.failureWithNotices(failure, this);
+        }
+        return dispatchResult(pq, statement, result, null, null);
+    }
+
+    // The caller holds connection.lock.
+    final StmtResult dispatchResult(PqConnection pq, NativeStatement statement, PqResult result,
+            String portalName, String statementName) throws SQLException {
+        int status = result.status();
+        if (status == ExecStatus.COMMAND_OK) {
+            connection.clearTransactionFailureIfRecovered();
+        }
+        try {
+            drainNotices();
+        } catch (Throwable failure) {
+            if (isErrorStatus(status)) {
+                SQLException primary = serverError(result);
+                Errors.suppress(primary, failure);
+                if (portalName != null) {
+                    record(primary, closePortal(portalName, statementName));
+                }
+                throw primary;
             }
-            try {
-                drainNotices();
-            } catch (Throwable failure) {
-                if (isErrorStatus(status)) {
-                    SQLException primary = serverError(result);
-                    Errors.suppress(primary, failure);
-                    throw primary;
+            if (portalName != null) {
+                record(failure, closePortal(portalName, statementName));
+            }
+            throw failure;
+        }
+        return switch (status) {
+            case ExecStatus.TUPLES_OK -> {
+                if (portalName != null) {
+                    PortalRows rows = new PortalRows(this, statementName, portalName, result);
+                    rows.closeIfComplete();
+                    yield new StmtResult(rows);
+                }
+                if (keysRequested && statement.returning()) {
+                    keyParts.add(result);
+                    yield commandResult(result);
+                }
+                yield new StmtResult(new PqResultData(result));
+            }
+            case ExecStatus.COMMAND_OK -> {
+                if (portalName != null) {
+                    fail(closePortal(portalName, statementName));
+                }
+                yield commandResult(result);
+            }
+            case ExecStatus.EMPTY_QUERY -> {
+                if (portalName != null) {
+                    fail(closePortal(portalName, statementName));
+                }
+                yield new StmtResult(0);
+            }
+            case ExecStatus.COPY_OUT -> {
+                if (portalName != null) {
+                    fail(closePortal(portalName, statementName));
+                }
+                throw copyFailure(pq, true);
+            }
+            case ExecStatus.COPY_IN, ExecStatus.COPY_BOTH -> {
+                if (portalName != null) {
+                    fail(closePortal(portalName, statementName));
+                }
+                throw copyFailure(pq, false);
+            }
+            case ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE -> {
+                SQLException failure = serverError(result);
+                if (portalName != null) {
+                    record(failure, closePortal(portalName, statementName));
                 }
                 throw failure;
             }
-            return switch (status) {
-                case ExecStatus.TUPLES_OK -> {
-                    if (keysRequested && statement.returning()) {
-                        keyParts.add(result);
-                        yield commandResult(result);
-                    }
-                    yield new StmtResult(new PqResultData(result));
+            // No Java binding calls SPQsetChunkedRowsMode, so a chunked result is unreachable
+            // today; a future enabling must not leak the open portal and its named statement
+            // before the assertion fires.
+            case ExecStatus.TUPLES_CHUNK -> {
+                AssertionError failure =
+                        new AssertionError("Unexpected result: " + ExecStatus.name(status));
+                if (portalName != null) {
+                    record(failure, closePortal(portalName, statementName));
                 }
-                case ExecStatus.COMMAND_OK -> commandResult(result);
-                case ExecStatus.EMPTY_QUERY -> new StmtResult(0);
-                case ExecStatus.COPY_OUT -> throw refuseCopy(pq, true);
-                case ExecStatus.COPY_IN, ExecStatus.COPY_BOTH -> throw refuseCopy(pq, false);
-                case ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE ->
-                    throw serverError(result);
-                default -> throw new AssertionError("Unexpected result: " + ExecStatus.name(status));
-            };
+                throw failure;
+            }
+            default -> throw new AssertionError("Unexpected result: " + ExecStatus.name(status));
+        };
+    }
+
+    // The caller holds connection.lock.
+    private SQLException copyFailure(PqConnection pq, boolean out) throws SQLException {
+        try {
+            return refuseCopy(pq, out);
         } catch (PqException failure) {
-            throw connection.failureWithNotices(failure, this);
+            return connection.failureWithNotices(failure, this);
+        }
+    }
+
+    static void fail(SQLException failure) throws SQLException {
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    static void record(Throwable primary, SQLException secondary) {
+        if (secondary != null) {
+            Errors.suppress(primary, secondary);
         }
     }
 
@@ -322,6 +398,53 @@ abstract class StmtRun extends StmtCore {
         try {
             runText(sql, NO_RETURNING_COLUMNS);
             return !results.isEmpty() && results.get(0).rows != null;
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public ResultSet executeQuery(String sql) throws SQLException {
+        connection.lock.lock();
+        try {
+            runText(sql, NO_RETURNING_COLUMNS);
+            if (results.isEmpty() || results.get(0).rows == null) {
+                throw new PSQLException("No results were returned by the query.",
+                        PSQLState.NO_DATA);
+            }
+            if (results.size() > 1) {
+                throw new PSQLException("Multiple ResultSets were returned by the query.",
+                        PSQLState.TOO_MANY_RESULTS);
+            }
+            return resultSet(0);
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public int executeUpdate(String sql) throws SQLException {
+        long count = runUpdate(sql);
+        return count > Integer.MAX_VALUE ? SUCCESS_NO_INFO : (int) count;
+    }
+
+    @Override
+    public long executeLargeUpdate(String sql) throws SQLException {
+        return runUpdate(sql);
+    }
+
+    private long runUpdate(String sql) throws SQLException {
+        connection.lock.lock();
+        try {
+            runText(sql, NO_RETURNING_COLUMNS);
+            int size = results.size();
+            for (int i = 0; i < size; i++) {
+                if (results.get(i).rows != null) {
+                    throw new PSQLException("A result was returned when none was expected.",
+                            PSQLState.TOO_MANY_RESULTS);
+                }
+            }
+            return size == 0 ? 0 : results.get(0).count;
         } finally {
             connection.lock.unlock();
         }

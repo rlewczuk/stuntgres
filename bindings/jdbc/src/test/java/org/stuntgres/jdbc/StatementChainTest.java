@@ -10,9 +10,8 @@ import org.stuntgres.testing.UnitTest;
 class StatementChainTest {
     @Test
     void chainOrder() {
-        List<Class<?>> expected = List.of(StmtFeatures.class, StmtExtensions.class, StmtKeys.class,
-                StmtBatch.class, StmtCancel.class, StmtLimits.class, StmtResults.class,
-                StmtExecute.class, StmtRun.class, StmtCore.class, Object.class);
+        List<Class<?>> expected = List.of(StmtExtensions.class, StmtKeys.class, StmtCancel.class,
+                StmtLimits.class, StmtResults.class, StmtRun.class, StmtCore.class, Object.class);
         Class<?> current = PgStatement.class;
         for (Class<?> parent : expected) {
             assertEquals(parent, current.getSuperclass());

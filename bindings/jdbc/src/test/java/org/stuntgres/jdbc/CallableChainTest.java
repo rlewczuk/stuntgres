@@ -19,8 +19,7 @@ class CallableChainTest {
 
     @Test
     void chainOrder() throws NoSuchMethodException {
-        Class<?>[] chain = {PgCallableStatement.class, CallObjectGetters.class,
-            CallBasicGetters.class, CallCore.class, PgPreparedStatement.class};
+        Class<?>[] chain = {PgCallableStatement.class, CallCore.class, PgPreparedStatement.class};
         int visibility = Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE;
         int kind = visibility | Modifier.ABSTRACT | Modifier.FINAL;
         for (int i = 0; i < chain.length - 1; i++) {

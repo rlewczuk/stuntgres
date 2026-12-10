@@ -1,113 +1,96 @@
 package org.stuntgres.jdbc;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
-import org.stuntgres.pq.PqResult;
+import org.stuntgres.core.NativeStatement;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
-/** Selects and exposes the generated keys captured by ordinary statement execution. */
-abstract class StmtKeys extends StmtBatch {
+/**
+ * Statement batch execution and generated-key selection for ordinary statement execution.
+ * Prepared statements keep their own parameter copies in step with {@link #batch}.
+ */
+abstract class StmtKeys extends StmtCancel {
+    private static final String[] NO_COLUMNS = new String[0];
     private static final String[] ALL_COLUMNS = {"*"};
-    private static final ResultData EMPTY_KEYS =
-            new MemoryResultData(new String[0], new int[0], List.of());
 
-    // Guarded by connection.lock. The first part identifies the current capture.
-    private PqResult firstKeyPart;
-    private PgResultSet capturedKeys;
+    // Guarded by connection.lock. PsBatch clears it together with its parameter copies,
+    // so it is package-private and this class is its owner.
+    final List<List<NativeStatement>> batch = new ArrayList<>();
 
     StmtKeys(PgConnection connection, int type, int concurrency, int holdability) {
         super(connection, type, concurrency, holdability);
     }
 
     @Override
-    public ResultSet getGeneratedKeys() throws SQLException {
+    public void addBatch(String sql) throws SQLException {
         connection.lock.lock();
         try {
             checkOpen();
-            if (keyParts.isEmpty()) {
-                return keyCursor(EMPTY_KEYS);
+            List<NativeStatement> entry = parse(sql, false, NO_COLUMNS);
+            if (entry.size() > 1) {
+                throw new PSQLException("A batch entry must be a single statement.",
+                        PSQLState.NOT_IMPLEMENTED);
             }
-            if (capturedKeys == null) {
-                capturedKeys = keyCursor(new PqResultData(keyParts));
-                firstKeyPart = keyParts.get(0);
-            }
-            return capturedKeys;
-        } finally {
-            connection.lock.unlock();
-        }
-    }
-
-    // The caller holds connection.lock; keys are not closeOnCompletion dependents.
-    private PgResultSet keyCursor(ResultData data) {
-        return new PgResultSet(this, connection, data, resultSetType, ResultSet.CONCUR_READ_ONLY,
-                resultSetHoldability, 0, maxFieldSize);
-    }
-
-    // Keep result replacement in the superclass. Do not retire a capture when argument
-    // validation or parsing failed before the execution owner replaced it.
-    private void finishKeyReplacement() throws SQLException {
-        try {
-            if (capturedKeys != null && (keyParts.isEmpty() || firstKeyPart != keyParts.get(0))) {
-                PgResultSet old = capturedKeys;
-                capturedKeys = null;
-                firstKeyPart = null;
-                old.close();
-            }
+            batch.add(entry);
         } finally {
             connection.lock.unlock();
         }
     }
 
     @Override
-    public void close() throws SQLException {
+    public void clearBatch() throws SQLException {
         connection.lock.lock();
         try {
-            super.close();
+            batch.clear();
         } finally {
-            finishKeyReplacement();
+            connection.lock.unlock();
         }
     }
 
     @Override
-    public ResultSet executeQuery(String sql) throws SQLException {
-        connection.lock.lock();
-        try {
-            return super.executeQuery(sql);
-        } finally {
-            finishKeyReplacement();
-        }
+    public int[] executeBatch() throws SQLException {
+        return narrow(executeLargeBatch());
     }
 
     @Override
-    public boolean execute(String sql) throws SQLException {
+    public long[] executeLargeBatch() throws SQLException {
         connection.lock.lock();
         try {
-            return super.execute(sql);
+            checkOpen();
+            try {
+                if (batch.isEmpty()) {
+                    closeResults();
+                    return new long[0];
+                }
+                // A statement batch never captures generated keys. addBatch clears the
+                // intent, but a keyed execution after it can set the intent again.
+                keysRequested = false;
+                return BatchRunner.run(this, batch, null);
+            } finally {
+                batch.clear();
+            }
         } finally {
-            finishKeyReplacement();
+            connection.lock.unlock();
         }
     }
 
-    @Override
-    public int executeUpdate(String sql) throws SQLException {
-        connection.lock.lock();
-        try {
-            return super.executeUpdate(sql);
-        } finally {
-            finishKeyReplacement();
+    /**
+     * Narrows long update counts for {@link #executeBatch()}. PsBatch reuses it for the
+     * prepared-statement batch.
+     *
+     * @param counts one count per batch entry
+     * @return the same counts as int, with {@link Statement#SUCCESS_NO_INFO} above the int range
+     */
+    static int[] narrow(long[] counts) {
+        int[] narrowed = new int[counts.length];
+        for (int i = 0; i < counts.length; i++) {
+            narrowed[i] = counts[i] > Integer.MAX_VALUE
+                    ? Statement.SUCCESS_NO_INFO : (int) counts[i];
         }
-    }
-
-    @Override
-    public long executeLargeUpdate(String sql) throws SQLException {
-        connection.lock.lock();
-        try {
-            return super.executeLargeUpdate(sql);
-        } finally {
-            finishKeyReplacement();
-        }
+        return narrowed;
     }
 
     @Override
@@ -131,7 +114,7 @@ abstract class StmtKeys extends StmtBatch {
             runText(sql, columnNames);
             return !results.isEmpty() && results.get(0).rows != null;
         } finally {
-            finishKeyReplacement();
+            connection.lock.unlock();
         }
     }
 
@@ -183,7 +166,7 @@ abstract class StmtKeys extends StmtBatch {
             }
             return size == 0 ? 0 : results.get(0).count;
         } finally {
-            finishKeyReplacement();
+            connection.lock.unlock();
         }
     }
 
@@ -197,8 +180,7 @@ abstract class StmtKeys extends StmtBatch {
 
     private static void rejectIndexes(int[] indexes) throws SQLException {
         if (indexes != null && indexes.length != 0) {
-            throw new PSQLException("Returning generated keys by column index is not supported.",
-                    PSQLState.NOT_IMPLEMENTED);
+            throw Errors.unsupportedColumnIndexes();
         }
     }
 }

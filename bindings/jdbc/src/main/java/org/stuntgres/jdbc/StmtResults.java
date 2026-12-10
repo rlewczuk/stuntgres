@@ -4,7 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /** Reads and advances the outcomes published by statement execution. */
-abstract class StmtResults extends StmtExecute {
+abstract class StmtResults extends StmtRun {
     StmtResults(PgConnection connection, int type, int concurrency, int holdability) {
         super(connection, type, concurrency, holdability);
     }

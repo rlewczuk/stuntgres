@@ -1,11 +1,21 @@
 package org.stuntgres.jdbc;
 
+import java.math.BigDecimal;
+import java.sql.Array;
 import java.sql.CallableStatement;
+import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
+import java.sql.SQLXML;
+import java.sql.Time;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.util.Calendar;
+import java.util.Map;
 import org.stuntgres.core.CallEscape;
+import org.stuntgres.core.DateTimeGetters;
 import org.stuntgres.core.Oid;
 import org.stuntgres.core.ParamValue;
 import org.stuntgres.util.PSQLException;
@@ -151,6 +161,151 @@ abstract class CallCore extends PgPreparedStatement implements CallableStatement
     @Override
     public Object getObject(int parameterIndex) throws SQLException {
         return outValue(parameterIndex);
+    }
+
+    @Override
+    public String getString(int parameterIndex) throws SQLException {
+        return (String) outValue(parameterIndex, Types.VARCHAR, "String");
+    }
+
+    @Override
+    public boolean getBoolean(int parameterIndex) throws SQLException {
+        Boolean value = (Boolean) outValue(parameterIndex, Types.BIT, "Boolean");
+        return value != null && value.booleanValue();
+    }
+
+    @Override
+    public byte getByte(int parameterIndex) throws SQLException {
+        Integer value = (Integer) outValue(parameterIndex, Types.SMALLINT, "Byte");
+        return value == null ? (byte) 0 : value.byteValue();
+    }
+
+    @Override
+    public short getShort(int parameterIndex) throws SQLException {
+        Integer value = (Integer) outValue(parameterIndex, Types.SMALLINT, "Short");
+        return value == null ? (short) 0 : value.shortValue();
+    }
+
+    @Override
+    public int getInt(int parameterIndex) throws SQLException {
+        Integer value = (Integer) outValue(parameterIndex, Types.INTEGER, "Int");
+        return value == null ? 0 : value.intValue();
+    }
+
+    @Override
+    public long getLong(int parameterIndex) throws SQLException {
+        Long value = (Long) outValue(parameterIndex, Types.BIGINT, "Long");
+        return value == null ? 0L : value.longValue();
+    }
+
+    @Override
+    public float getFloat(int parameterIndex) throws SQLException {
+        Float value = (Float) outValue(parameterIndex, Types.REAL, "Float");
+        return value == null ? 0f : value.floatValue();
+    }
+
+    @Override
+    public double getDouble(int parameterIndex) throws SQLException {
+        Double value = (Double) outValue(parameterIndex, Types.DOUBLE, "Double");
+        return value == null ? 0d : value.doubleValue();
+    }
+
+    @Override
+    public BigDecimal getBigDecimal(int parameterIndex) throws SQLException {
+        return (BigDecimal) outValue(parameterIndex, Types.NUMERIC, "BigDecimal");
+    }
+
+    @Override
+    @Deprecated
+    public BigDecimal getBigDecimal(int parameterIndex, int scale) throws SQLException {
+        // The callable form ignores the scale, as pgjdbc does.
+        return (BigDecimal) outValue(parameterIndex, Types.NUMERIC, "BigDecimal");
+    }
+
+    @Override
+    public byte[] getBytes(int parameterIndex) throws SQLException {
+        return (byte[]) outValue(parameterIndex, Types.BINARY, "Bytes");
+    }
+
+    @Override
+    public Date getDate(int parameterIndex) throws SQLException {
+        return (Date) outValue(parameterIndex, Types.DATE, "Date");
+    }
+
+    @Override
+    public Time getTime(int parameterIndex) throws SQLException {
+        return (Time) outValue(parameterIndex, Types.TIME, "Time");
+    }
+
+    @Override
+    public Timestamp getTimestamp(int parameterIndex) throws SQLException {
+        return (Timestamp) outValue(parameterIndex, Types.TIMESTAMP, "Timestamp");
+    }
+
+    @Override
+    public Date getDate(int parameterIndex, Calendar calendar) throws SQLException {
+        connection.lock.lock();
+        try {
+            Object value = outValue(parameterIndex, Types.DATE, "Date");
+            return value == null ? null
+                    : DateTimeGetters.getDate(value.toString(), calendar, context());
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Time getTime(int parameterIndex, Calendar calendar) throws SQLException {
+        connection.lock.lock();
+        try {
+            Object value = outValue(parameterIndex, Types.TIME, "Time");
+            return value == null ? null
+                    : DateTimeGetters.getTime(value.toString(), calendar, context());
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Timestamp getTimestamp(int parameterIndex, Calendar calendar) throws SQLException {
+        connection.lock.lock();
+        try {
+            Object value = outValue(parameterIndex, Types.TIMESTAMP, "Timestamp");
+            return value == null ? null
+                    : DateTimeGetters.getTimestamp(value.toString(), Oid.TIMESTAMP,
+                            calendar, context());
+        } finally {
+            connection.lock.unlock();
+        }
+    }
+
+    @Override
+    public Object getObject(int parameterIndex, Map<String, Class<?>> map)
+            throws SQLException {
+        if (map != null && !map.isEmpty()) {
+            throw new SQLFeatureNotSupportedException("Custom type maps are not supported.",
+                    PSQLState.NOT_IMPLEMENTED.getState());
+        }
+        return getObject(parameterIndex);
+    }
+
+    @Override
+    public <T> T getObject(int parameterIndex, Class<T> type) throws SQLException {
+        if (type != ResultSet.class) {
+            throw new PSQLException("Unsupported type conversion to " + type + ".",
+                    PSQLState.INVALID_PARAMETER_VALUE);
+        }
+        return type.cast(getObject(parameterIndex));
+    }
+
+    @Override
+    public Array getArray(int parameterIndex) throws SQLException {
+        return (Array) outValue(parameterIndex, Types.ARRAY, "Array");
+    }
+
+    @Override
+    public SQLXML getSQLXML(int parameterIndex) throws SQLException {
+        return (SQLXML) outValue(parameterIndex, Types.SQLXML, "SQLXML");
     }
 
     final Object outValue(int parameterIndex) throws SQLException {

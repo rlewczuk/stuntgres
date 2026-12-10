@@ -11,7 +11,7 @@ import java.sql.SQLException;
 import java.sql.SQLType;
 
 /** Stuntgres implementation of a JDBC prepared statement. */
-public class PgPreparedStatement extends PsMetaData implements PreparedStatement {
+public class PgPreparedStatement extends PsBatch implements PreparedStatement {
     PgPreparedStatement(PgConnection connection, String sql, int type, int concurrency,
             int holdability, String[] returningColumns) throws SQLException {
         super(connection, sql, type, concurrency, holdability, returningColumns);

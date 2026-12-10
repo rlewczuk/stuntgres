@@ -1,26 +1,27 @@
 package org.stuntgres.jdbc;
 
-import java.sql.ResultSet;
+import java.sql.ParameterMetaData;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import org.stuntgres.core.NativeStatement;
+import org.stuntgres.core.Oid;
 import org.stuntgres.core.ParamValue;
+import org.stuntgres.pq.PqConnection;
+import org.stuntgres.pq.PqException;
+import org.stuntgres.pq.PqResult;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /**
- * Prepared-statement batches (JDBC-CORE 8.2) and the generated keys cursor of a prepared
- * statement (JDBC-CORE 8.3). PsBatch owns the prepared key cursor because the StmtKeys
- * hooks run only for the ordinary Statement String forms; the capture is retired before
- * every prepared execution and on close.
+ * Prepared-statement batches and pre-execution metadata description.
  */
 abstract class PsBatch extends PsCore {
-    private static final ResultData EMPTY_KEYS =
-            new MemoryResultData(new String[0], new int[0], List.of());
+    private static final int[] NO_OIDS = new int[0];
 
     // Guarded by connection.lock and kept in step with the inherited batch list.
     private final List<ParamValue[]> batchParameters = new ArrayList<>();
-    private PgResultSet capturedKeys;
 
     PsBatch(PgConnection connection, String sql, int type, int concurrency,
             int holdability, String[] returningColumns) throws SQLException {
@@ -61,7 +62,6 @@ abstract class PsBatch extends PsCore {
         try {
             checkOpen();
             try {
-                retireKeys();
                 if (batch.isEmpty()) {
                     closeResults();
                     return new long[0];
@@ -78,97 +78,97 @@ abstract class PsBatch extends PsCore {
     }
 
     @Override
-    public boolean execute() throws SQLException {
+    public ResultSetMetaData getMetaData() throws SQLException {
         connection.lock.lock();
         try {
             checkOpen();
-            retireKeys();
-            return super.execute();
-        } finally {
-            connection.lock.unlock();
-        }
-    }
-
-    @Override
-    public ResultSet executeQuery() throws SQLException {
-        connection.lock.lock();
-        try {
-            checkOpen();
-            retireKeys();
-            return super.executeQuery();
-        } finally {
-            connection.lock.unlock();
-        }
-    }
-
-    @Override
-    public int executeUpdate() throws SQLException {
-        connection.lock.lock();
-        try {
-            checkOpen();
-            retireKeys();
-            return super.executeUpdate();
-        } finally {
-            connection.lock.unlock();
-        }
-    }
-
-    @Override
-    public long executeLargeUpdate() throws SQLException {
-        connection.lock.lock();
-        try {
-            checkOpen();
-            retireKeys();
-            return super.executeLargeUpdate();
-        } finally {
-            connection.lock.unlock();
-        }
-    }
-
-    @Override
-    public ResultSet getGeneratedKeys() throws SQLException {
-        connection.lock.lock();
-        try {
-            checkOpen();
-            if (keyParts.isEmpty()) {
-                return keyCursor(EMPTY_KEYS);
+            ResultSetMetaData current = currentMetadata();
+            if (current != null) {
+                return current;
             }
-            if (capturedKeys == null) {
-                capturedKeys = keyCursor(new PqResultData(keyParts));
+            if (statements.isEmpty()) {
+                return null;
             }
-            return capturedKeys;
+            PqResult description = describe(0);
+            if (description.columnCount() == 0) {
+                return null;
+            }
+            return new PgResultSetMetaData(connection, new PqResultData(description));
         } finally {
             connection.lock.unlock();
         }
     }
 
     @Override
-    public void close() throws SQLException {
+    public ParameterMetaData getParameterMetaData() throws SQLException {
         connection.lock.lock();
         try {
-            try {
-                super.close();
-            } finally {
-                retireKeys();
+            checkOpen();
+            int[] oids = parameters.length == 0 ? NO_OIDS : new int[parameters.length];
+            int offset = 0;
+            for (int index = 0; index < statements.size(); index++) {
+                int count = statements.get(index).parameterCount();
+                if (count > 0) {
+                    PqResult description = describe(index);
+                    for (int i = 0; i < count; i++) {
+                        oids[offset + i] = description.parameterType(i);
+                    }
+                }
+                offset += count;
             }
+            return new PgParameterMetaData(connection, oids);
         } finally {
             connection.lock.unlock();
         }
     }
 
-    // The caller holds connection.lock; a keys cursor is not a closeOnCompletion dependent.
-    private void retireKeys() throws SQLException {
-        PgResultSet old = capturedKeys;
-        if (old != null) {
-            capturedKeys = null;
-            old.close();
+    private ResultSetMetaData currentMetadata() throws SQLException {
+        if (resultIndex < 0 || resultIndex >= results.size()) {
+            return null;
         }
-        keyParts.clear();
+        StmtResult current = results.get(resultIndex);
+        if (current.rows == null) {
+            return null;
+        }
+        if (current.resultSet == null) {
+            return new PgResultSetMetaData(connection, current.rows);
+        }
+        return current.resultSet.isClosed() ? null : current.resultSet.getMetaData();
     }
 
-    // The caller holds connection.lock; empty cursors share immutable data but not identity.
-    private PgResultSet keyCursor(ResultData data) {
-        return new PgResultSet(this, connection, data, ResultSet.TYPE_SCROLL_INSENSITIVE,
-                ResultSet.CONCUR_READ_ONLY, resultSetHoldability, 0, maxFieldSize);
+    private PqResult describe(int statementIndex) throws SQLException {
+        NativeStatement statement = statements.get(statementIndex);
+        int[] oids = parameterOids(statementIndex);
+        PqConnection pq = connection.pq();
+        try {
+            PqResult prepared = pq.prepare("", statement.sql(), oids);
+            if (isErrorStatus(prepared.status())) {
+                throw connection.serverError(prepared);
+            }
+            PqResult description = pq.describePrepared("");
+            if (isErrorStatus(description.status())) {
+                throw connection.serverError(description);
+            }
+            return description;
+        } catch (PqException e) {
+            throw connection.failure(e);
+        }
+    }
+
+    private int[] parameterOids(int statementIndex) {
+        int count = statements.get(statementIndex).parameterCount();
+        if (count == 0) {
+            return NO_OIDS;
+        }
+        int offset = 0;
+        for (int index = 0; index < statementIndex; index++) {
+            offset += statements.get(index).parameterCount();
+        }
+        int[] oids = new int[count];
+        for (int i = 0; i < count; i++) {
+            ParamValue value = parameters[offset + i];
+            oids[i] = value == null ? Oid.UNSPECIFIED : value.oid();
+        }
+        return oids;
     }
 }

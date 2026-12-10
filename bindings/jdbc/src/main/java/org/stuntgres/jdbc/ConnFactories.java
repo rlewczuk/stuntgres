@@ -112,8 +112,7 @@ abstract class ConnFactories extends ConnSettings {
         lock.lock();
         try {
             checkOpen();
-            throw new PSQLException("Returning generated keys by column index is not supported.",
-                    PSQLState.NOT_IMPLEMENTED);
+            throw Errors.unsupportedColumnIndexes();
         } finally {
             lock.unlock();
         }

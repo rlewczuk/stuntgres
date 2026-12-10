@@ -11,6 +11,9 @@ import org.stuntgres.pq.PqResult;
 
 /** Statement state, including shared result membership. */
 abstract class StmtCore implements Statement {
+    private static final ResultData EMPTY_KEYS =
+            new MemoryResultData(new String[0], new int[0], List.of());
+
     final PgConnection connection;
     final int resultSetType;
     final int resultSetConcurrency;
@@ -30,6 +33,7 @@ abstract class StmtCore implements Statement {
     int resultIndex;
     final List<PqResult> keyParts = new ArrayList<>();
     boolean keysRequested;
+    private PgResultSet capturedKeys;
     final List<PgResultSet> openResultSets = new ArrayList<>();
     long lastOid;
     private SQLWarning warnings;
@@ -77,18 +81,73 @@ abstract class StmtCore implements Statement {
 
     // The caller holds connection.lock.
     final void closeResults() throws SQLException {
-        // Each result removes itself through resultSetClosed; closing the tail avoids shifting.
-        while (!openResultSets.isEmpty()) {
-            openResultSets.get(openResultSets.size() - 1).close();
+        Throwable primary = null;
+        try {
+            // Each result removes itself through resultSetClosed; closing the tail avoids shifting.
+            while (!openResultSets.isEmpty()) {
+                openResultSets.get(openResultSets.size() - 1).close();
+            }
+            SQLException unhanded = closeUnhandedResults(null);
+            resultIndex = 0;
+            // Keep keysRequested: parsing sets the next execution's intent before this cleanup.
+            lastOid = 0;
+            clearWarningChain();
+            if (unhanded != null) {
+                throw unhanded;
+            }
+        } catch (Throwable failure) {
+            primary = failure;
+            throw failure;
+        } finally {
+            try {
+                retireKeys();
+            } catch (Throwable failure) {
+                if (primary == null) {
+                    throw failure;
+                }
+                Errors.suppress(primary, failure);
+            }
         }
-        SQLException unhanded = closeUnhandedResults(null);
-        resultIndex = 0;
-        keyParts.clear();
-        // Keep keysRequested: parsing sets the next execution's intent before this cleanup.
-        lastOid = 0;
-        clearWarningChain();
-        if (unhanded != null) {
-            throw unhanded;
+    }
+
+    // The caller holds connection.lock; a keys cursor is not a closeOnCompletion dependent.
+    final void retireKeys() throws SQLException {
+        PgResultSet old = capturedKeys;
+        try {
+            if (old != null) {
+                capturedKeys = null;
+                old.close();
+            }
+        } finally {
+            keyParts.clear();
+        }
+    }
+
+    int keyCursorType() {
+        return resultSetType;
+    }
+
+    // The caller holds connection.lock; empty cursors share immutable data but not identity,
+    // and keys are not closeOnCompletion dependents.
+    private PgResultSet keyCursor(ResultData data) {
+        return new PgResultSet(this, connection, data, keyCursorType(), ResultSet.CONCUR_READ_ONLY,
+                resultSetHoldability, 0, maxFieldSize);
+    }
+
+    @Override
+    public ResultSet getGeneratedKeys() throws SQLException {
+        connection.lock.lock();
+        try {
+            checkOpen();
+            if (keyParts.isEmpty()) {
+                return keyCursor(EMPTY_KEYS);
+            }
+            if (capturedKeys == null) {
+                capturedKeys = keyCursor(new PqResultData(keyParts));
+            }
+            return capturedKeys;
+        } finally {
+            connection.lock.unlock();
         }
     }
 
