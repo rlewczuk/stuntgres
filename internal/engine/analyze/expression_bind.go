@@ -522,11 +522,15 @@ func (b *Binder) bindExpressionNode(raw parser.Expr, policy ExpressionPolicy) (e
 			return nil, err
 		}
 	case parser.PredicateExpr:
-		if policy.Context == AssignmentContext {
-			return nil, fmt.Errorf("stuntgres: predicate in assignment scalar")
+		context := policy.Context
+		if context == AssignmentContext {
+			if !r.IsRestrictedInsertValuesPredicate() {
+				return nil, fmt.Errorf("stuntgres: predicate in assignment scalar")
+			}
+			context = ProjectionContext
 		}
 		var err error
-		node, err = b.bindPredicate(r, policy.Context)
+		node, err = b.bindPredicate(r, context)
 		if err != nil {
 			return nil, err
 		}

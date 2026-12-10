@@ -2500,6 +2500,7 @@ const (
 
 type PredicateExpr struct {
 	Kind        PredicateKind
+	insertCell  bool
 	Left, Right Expr
 	Pos         Position
 }
@@ -2519,6 +2520,20 @@ func (e LogicalExpr) SourcePosition() Position {
 }
 func (PredicateExpr) expression()                {}
 func (e PredicateExpr) SourcePosition() Position { return e.Pos }
+
+// IsRestrictedInsertValuesPredicate reports whether the predicate was admitted
+// by the restricted INSERT VALUES grammar, not ordinary expression syntax.
+func (e PredicateExpr) IsRestrictedInsertValuesPredicate() bool { return e.insertCell }
+
+func insertValuesSubqueryPredicate(kind PredicateKind, left parenthesizedQuery, right Expr, pos Position) PredicateExpr {
+	return PredicateExpr{
+		Kind:       kind,
+		insertCell: true,
+		Left:       SubqueryExpr{Kind: SubqueryScalar, Query: left.Query, Pos: left.Pos},
+		Right:      right,
+		Pos:        pos,
+	}
+}
 
 // IdentityExpr is SQL keyword syntax, not an ordinary catalog function call.
 type IdentityExpr struct {

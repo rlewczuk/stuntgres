@@ -3245,7 +3245,13 @@ query_cell: scalar_projection { $$=$1 } | DEFAULT { $$=DefaultExpr{Pos:$1.pos} }
 insert_scalar_rows: insert_scalar_row { $$=[][]Expr{$1} } | insert_scalar_rows ',' insert_scalar_row { $$=append($1,$3) } ;
 insert_scalar_row: '(' insert_scalar_cells ')' { $$=$2 } ;
 insert_scalar_cells: insert_scalar_cell { $$=[]Expr{$1} } | insert_scalar_cells ',' insert_scalar_cell { $$=append($1,$3) } ;
-insert_scalar_cell: scalar { $$=$1 } | DEFAULT { $$=DefaultExpr{Pos:$1.pos} } ;
+insert_scalar_cell: scalar { $$=$1 }
+ | DEFAULT { $$=DefaultExpr{Pos:$1.pos} }
+ | select_with_parens IS NULL %prec IS { $$=insertValuesSubqueryPredicate(IsNull,$1,nil,$2.pos) }
+ | select_with_parens IS NOT NULL %prec IS { $$=insertValuesSubqueryPredicate(IsNotNull,$1,nil,$2.pos) }
+ | select_with_parens IS truth_kind %prec IS { $$=insertValuesSubqueryPredicate($3,$1,nil,$2.pos) }
+ | select_with_parens IS DISTINCT FROM target_comparison %prec IS { $$=insertValuesSubqueryPredicate(IsDistinct,$1,$5,$2.pos) }
+ | select_with_parens IS NOT DISTINCT FROM target_comparison %prec IS { $$=insertValuesSubqueryPredicate(IsNotDistinct,$1,$6,$2.pos) } ;
 scalar: scalar_atom { $$=$1 }
  | field_value { $$=$1 }
  | relation_star { $$=$1 }
