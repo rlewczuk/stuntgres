@@ -3,10 +3,6 @@
 """Database connection lifecycle and operations (blocking)."""
 from __future__ import annotations
 
-import threading
-
-_INTERRUPTED = (KeyboardInterrupt,)
-
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, Iterator
 
@@ -39,7 +35,7 @@ class Connection(BaseConnection):
 
     def __init__(self, pgconn: PGconn) -> None:
         super().__init__(pgconn)
-        self.lock = threading.Lock()
+        self.lock = waiting.make_lock()
 
     @classmethod
     def connect(
@@ -99,14 +95,9 @@ class Connection(BaseConnection):
         if self._closed:
             return
         self._closed = True
-        if not self.lock.acquire(blocking=False):
-            # Another thread is inside an operation: end its statement first.
-            self._cancel_handle.cancel()
-            self.lock.acquire()
-        try:
-            self._finish()
-        finally:
-            self.lock.release()
+        waiting.finish_locked(
+            self.lock, self._cancel_handle.cancel, self._finish
+        )
 
     def wait(self, gen: PQGen[RV], interval: float | None = None) -> RV:
         """Drive a generator to its end, waiting on the connection's descriptor.
@@ -118,7 +109,7 @@ class Connection(BaseConnection):
             return waiting.wait(
                 gen, self._wait_fileno(), interval=interval
             )
-        except _INTERRUPTED:
+        except waiting.INTERRUPTED:
             try:
                 waiting.wait(
                     self._cancel_gen(), self._wait_fileno(), timeout=CANCEL_TIMEOUT
@@ -176,7 +167,7 @@ class Connection(BaseConnection):
             self.wait(self._rollback_gen())
 
     def _assign(self, name: str, value: Any) -> None:
-        getattr(self, "set_" + name)(value)
+        waiting.assign_attr(self, name, value)
 
     def set_autocommit(self, value: bool) -> None:
         """Set autocommit; ProgrammingError inside a transaction."""

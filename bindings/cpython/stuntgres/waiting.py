@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import select
+import threading
 import time
+from collections.abc import Callable
+from typing import Any
 
 from . import errors as e
 from ._gentypes import PQGen, PQGenConn, RV, Ready, Wait
+
+INTERRUPTED: tuple[type[BaseException], ...] = (KeyboardInterrupt,)
 
 _MASKS = {
     Wait.R: select.POLLIN,
@@ -85,3 +90,26 @@ def wait_conn(
         return stopped.value
     finally:
         gen.close()
+
+
+def make_lock() -> threading.Lock:
+    """Return a connection lock for blocking operations."""
+    return threading.Lock()
+
+
+def finish_locked(
+    lock: threading.Lock, cancel: Callable[[], None], finish: Callable[[], None]
+) -> None:
+    """Cancel any in-flight operation holding lock, then run finish under lock."""
+    if not lock.acquire(blocking=False):
+        cancel()
+        lock.acquire()
+    try:
+        finish()
+    finally:
+        lock.release()
+
+
+def assign_attr(conn: Any, name: str, value: Any) -> None:
+    """Apply a connection property setter via its synchronous set_<name> method."""
+    getattr(conn, "set_" + name)(value)

@@ -60,11 +60,11 @@ Edit `connection_async.py`, `cursor_async.py`, `server_cursor_async.py`, and
 `connection.py`, `cursor.py`, `server_cursor.py`, and `copy.py`. Both transaction
 modules are maintained by hand.
 
-Write shared code in the asyncio form. For a difference the generator cannot
-translate, use `if True:  # ASYNC` with an indented body and a matching
-indented `else:` body. The checked-in blocking module gets the `else:` body
-without further translation. Marked blocks cannot nest. Runtime string and
-bytes literals, including the text outside f-string fields, are not rewritten.
+Write shared code in the asyncio form. Put any genuinely divergent blocking vs.
+asyncio behavior behind paired helpers in `waiting.py` and `waiting_async.py`
+so every `*_async.py` module stays valid, self-contained asyncio code. Runtime
+string and bytes literals, including the text outside f-string fields, are not
+rewritten.
 
 Regenerate and check from the repository root:
 

@@ -87,6 +87,7 @@ class ServerCursor(ServerCursorBase):
         while True:
             size = self.itersize
             rows = self._fetch(size)
-            yield from rows
+            for row in rows:
+                yield row
             if len(rows) < size:
                 break

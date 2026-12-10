@@ -1,15 +1,6 @@
 """Database connection lifecycle and operations (asyncio)."""
 from __future__ import annotations
 
-if True:  # ASYNC
-    import asyncio
-
-    _INTERRUPTED = (asyncio.CancelledError, KeyboardInterrupt)
-else:
-    import threading
-
-    _INTERRUPTED = (KeyboardInterrupt,)
-
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, AsyncIterator
 
@@ -42,7 +33,7 @@ class AsyncConnection(BaseConnection):
 
     def __init__(self, pgconn: PGconn) -> None:
         super().__init__(pgconn)
-        self.lock = asyncio.Lock()
+        self.lock = waiting_async.make_lock()
 
     @classmethod
     async def connect(
@@ -102,21 +93,9 @@ class AsyncConnection(BaseConnection):
         if self._closed:
             return
         self._closed = True
-        if True:  # ASYNC
-            if self.lock.locked():
-                # Another task is inside an operation: end its statement first.
-                self._cancel_handle.cancel()
-            async with self.lock:
-                self._finish()
-        else:
-            if not self.lock.acquire(blocking=False):
-                # Another thread is inside an operation: end its statement first.
-                self._cancel_handle.cancel()
-                self.lock.acquire()
-            try:
-                self._finish()
-            finally:
-                self.lock.release()
+        await waiting_async.finish_locked(
+            self.lock, self._cancel_handle.cancel, self._finish
+        )
 
     async def wait(self, gen: PQGen[RV], interval: float | None = None) -> RV:
         """Drive a generator to its end, waiting on the connection's descriptor.
@@ -128,7 +107,7 @@ class AsyncConnection(BaseConnection):
             return await waiting_async.wait_async(
                 gen, self._wait_fileno(), interval=interval
             )
-        except _INTERRUPTED:
+        except waiting_async.INTERRUPTED:
             try:
                 await waiting_async.wait_async(
                     self._cancel_gen(), self._wait_fileno(), timeout=CANCEL_TIMEOUT
@@ -186,13 +165,7 @@ class AsyncConnection(BaseConnection):
             await self.wait(self._rollback_gen())
 
     def _assign(self, name: str, value: Any) -> None:
-        if True:  # ASYNC
-            raise AttributeError(
-                f"'{name}' cannot be assigned on an async connection:"
-                f" use 'await connection.set_{name}(value)'"
-            )
-        else:
-            getattr(self, "set_" + name)(value)
+        waiting_async.assign_attr(self, name, value)
 
     async def set_autocommit(self, value: bool) -> None:
         """Set autocommit; ProgrammingError inside a transaction."""

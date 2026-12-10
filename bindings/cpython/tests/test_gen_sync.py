@@ -23,80 +23,22 @@ class SyncGeneratorTest(unittest.TestCase):
         exec(compile(rendered, "fixture.py", "exec", dont_inherit=True), namespace)
         return namespace
 
-    def test_promoted_suite_keeps_continuations_and_literals(self):
-        namespace = self.run_module(
-            'def result():\n'
-            '    if True:  # ASYNC\n'
-            '        return "only asyncio"\n'
-            '    else:\n'
-            '      class Label:\n'
-            '          @staticmethod\n'
-            '          def get():\n'
-            '              return f"await {{AsyncCopy}} {1!r}"\n'
-            '      number = (\n'
-            '1\n'
-            '      )\n'
-            '    # Aligned with the marker, but not a suite delimiter.\n'
-            '      total = number + \\\n'
-            '2\n'
-            '      text = """await AsyncCursor\n'
-            '  # ASYNC\n'
-            'a\u2028b\n'
-            ' closing line  """\n'
-            '      return total, text, b"await Copy\\x00", Label.get()\n'
-        )
-        self.assertEqual(namespace["result"](), (
-            3,
-            "await AsyncCursor\n  # ASYNC\na\u2028b\n closing line  ",
-            b"await Copy\x00",
-            "await {AsyncCopy} 1",
-        ))
-
-    def test_promoted_statement_uses_indentation_before_a_bare_backslash(self):
-        namespace = self.run_module(
-            'def result():\n'
-            '    if True:  # ASYNC\n'
-            '        return 2\n'
-            '    else:\n'
-            '        if False:\n'
-            '            return 0\n'
-            '        \\\n'
-            '     \\\n'
-            '    return 1\n'
-            '    \\\n'
-            '    return 3\n'
-            '\n'
-            'def first():\n'
-            '    if True:  # ASYNC\n'
-            '        return 2\n'
-            '    else:\n'
-            '        \\\n'
-            '    return 7\n'
-            '\n'
-            'if True:  # ASYNC\n'
-            '    module_result = 2\n'
-            'else:\n'
-            '    \\\n'
-            '  module_result = 11\n'
-        )
-        self.assertEqual(namespace["result"](), 1)
-        self.assertEqual(namespace["first"](), 7)
-        self.assertEqual(namespace["module_result"], 11)
-
     def test_translates_binding_syntax_but_not_runtime_text(self):
         namespace = self.run_module('''\
 """A fixture (asyncio)."""
-if True:  # ASYNC
-    import asyncio
-else:
-    import threading
+import threading
+
+class waiting_async:
+    @staticmethod
+    def make_lock():
+        return threading.Lock()
 
 async def wait_async(value):
     return value * 2
 
 class AsyncCursor:
     def __init__(self):
-        self.lock = asyncio.Lock()
+        self.lock = waiting_async.make_lock()
         self.values = iter((1, 3))
 
     async def __aenter__(self):
@@ -247,42 +189,13 @@ async def unicode_attribute():
                 self.assertIn(f"copy_async.py:1: {diagnostic}", failed.stderr)
                 self.assertEqual(self.targets(package), initial)
 
-    def test_reports_malformed_markers_and_unsupported_source(self):
+    def test_reports_unsupported_source(self):
         script, package = self.fixture()
         source = package / "server_cursor_async.py"
         cases = (
-            ("if True:  # ASYNC\n    pass\n", "requires an explicit else block"),
-            ("if True:  # ASYNC\n    pass\nelif True:\n    pass\n", "requires an explicit else block"),
-            ("if True:  # ASYNC\n    pass\nelse: pass\n", "else must be an indented block"),
-            ("if True: pass  # ASYNC\nelse:\n    pass\n", "misplaced # ASYNC marker"),
-            ("if 1:  # ASYNC\n    pass\nelse:\n    pass\n", "misplaced # ASYNC marker"),
-            ("def f():  # ASYNC\n    return 3\n", "misplaced # ASYNC marker"),
-            ('''\
-if True:  # ASYNC
-    if True:  # ASYNC
-        pass
-    else:
-        pass
-else:
-    pass
-''', "nested # ASYNC blocks"),
-            ('''\
-if True:  # ASYNC
-    pass
-else:
-    if True:  # ASYNC
-        pass
-    else:
-        pass
-''', "nested # ASYNC blocks"),
-            ('''\
-if True:  # ASYNC
-    pass
-else:
-    result = f"{asyncio.sleep(0)}"
-''', "unsupported async code in blocking suite"),
             ("async def f(xs):\n    return [x async for x in xs]\n", "async comprehension"),
             ("def f(x: AsyncIterable):\n    return x\n", "unsupported async code: AsyncIterable"),
+            ("self.lock = asyncio.Lock()\n", "unsupported async code: asyncio"),
             ("return 1\n", "invalid source"),
             ('''\
 async def f():
@@ -297,7 +210,7 @@ async def f():
                 self.assertRegex(failed.stderr, r"server_cursor_async\.py:\d+:")
                 self.assertIn(diagnostic, failed.stderr)
                 if "debug field" in diagnostic:
-                    self.assertIn("use an explicit blocking branch", failed.stderr)
+                    self.assertIn("use paired helpers", failed.stderr)
 
     def test_invalid_arguments(self):
         script, _ = self.fixture()

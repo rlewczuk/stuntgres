@@ -141,6 +141,82 @@ class WaitUnitTest(unittest.TestCase):
         self.assertEqual(str(raised.exception), "timeout expired")
         self.assertIsNone(pending.gi_frame)
 
+    def test_interrupted_and_make_lock(self) -> None:
+        """Blocking helpers expose KeyboardInterrupt and threading.Lock."""
+        self.assertEqual(waiting.INTERRUPTED, (KeyboardInterrupt,))
+        lock = waiting.make_lock()
+        self.assertIs(type(lock), type(threading.Lock()))
+        self.assertFalse(lock.locked())
+
+    def test_finish_locked_uncontended(self) -> None:
+        """Uncontended finish_locked skips cancel and runs finish under lock."""
+        lock = waiting.make_lock()
+        events: list[str] = []
+
+        def cancel() -> None:
+            events.append("cancel")
+
+        def finish() -> None:
+            self.assertTrue(lock.locked())
+            events.append("finish")
+
+        waiting.finish_locked(lock, cancel, finish)
+        self.assertEqual(events, ["finish"])
+        self.assertFalse(lock.locked())
+
+    def test_finish_locked_contended(self) -> None:
+        """Contended finish_locked calls cancel before waiting for lock release."""
+        lock = waiting.make_lock()
+        acquired = threading.Event()
+        cancelled = threading.Event()
+        events: list[str] = []
+
+        def holder() -> None:
+            with lock:
+                acquired.set()
+                self.assertTrue(cancelled.wait(5))
+                events.append("released")
+
+        thread = threading.Thread(target=holder)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.assertTrue(acquired.wait(5))
+
+        def cancel() -> None:
+            events.append("cancel")
+            cancelled.set()
+
+        def finish() -> None:
+            self.assertTrue(lock.locked())
+            events.append("finish")
+
+        waiting.finish_locked(lock, cancel, finish)
+        thread.join(5)
+        self.assertEqual(events, ["cancel", "released", "finish"])
+        self.assertFalse(lock.locked())
+
+    def test_finish_locked_releases_on_error(self) -> None:
+        """Lock is released even when finish raises."""
+        lock = waiting.make_lock()
+
+        def fail() -> None:
+            raise RuntimeError("boom")
+
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            waiting.finish_locked(lock, lambda: None, fail)
+        self.assertFalse(lock.locked())
+
+    def test_assign_attr(self) -> None:
+        """Blocking assign_attr dispatches to set_<name>(value)."""
+        recorded: list[object] = []
+
+        class Stub:
+            def set_autocommit(self, value: object) -> None:
+                recorded.append(value)
+
+        waiting.assign_attr(Stub(), "autocommit", True)
+        self.assertEqual(recorded, [True])
+
 
 class WaitTest(support.DatabaseTestCase):
     """Exercise synchronous waiting against independent database expectations."""

@@ -81,20 +81,11 @@ class AsyncServerCursor(ServerCursorBase):
         """Return None: a server-side cursor has one result."""
         return None
 
-    if True:  # ASYNC
-        async def __aiter__(self) -> AsyncIterator[Any]:
-            while True:
-                size = self.itersize
-                rows = await self._fetch(size)
-                for row in rows:
-                    yield row
-                if len(rows) < size:
-                    break
-    else:
-        def __iter__(self) -> Iterator[Any]:
-            while True:
-                size = self.itersize
-                rows = self._fetch(size)
-                yield from rows
-                if len(rows) < size:
-                    break
+    async def __aiter__(self) -> AsyncIterator[Any]:
+        while True:
+            size = self.itersize
+            rows = await self._fetch(size)
+            for row in rows:
+                yield row
+            if len(rows) < size:
+                break

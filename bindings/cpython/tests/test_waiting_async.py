@@ -6,7 +6,7 @@ import time
 import unittest
 from typing import Any, Generator
 
-from stuntgres import errors, generators
+from stuntgres import errors, generators, waiting_async
 from stuntgres._gentypes import PQGen, PQGenConn, Ready, Wait
 from stuntgres.pq import DiagnosticField, PGconn, PGresult
 from stuntgres.waiting_async import wait_async, wait_conn_async
@@ -183,6 +183,82 @@ class WaitAsyncUnitTest(unittest.IsolatedAsyncioTestCase):
         _track(self, changed, first, second)
         self.assertEqual(await wait_conn_async(changed), ("switched", Ready.R))
         _done(self, changed, first, second)
+
+    async def test_interrupted_and_make_lock(self) -> None:
+        """Async helpers expose CancelledError/KeyboardInterrupt and asyncio.Lock."""
+        self.assertEqual(
+            waiting_async.INTERRUPTED, (asyncio.CancelledError, KeyboardInterrupt)
+        )
+        lock = waiting_async.make_lock()
+        self.assertIs(type(lock), asyncio.Lock)
+        self.assertFalse(lock.locked())
+
+    async def test_finish_locked_uncontended(self) -> None:
+        """Uncontended finish_locked skips cancel and runs finish under lock."""
+        lock = waiting_async.make_lock()
+        events: list[str] = []
+
+        def cancel() -> None:
+            events.append("cancel")
+
+        def finish() -> None:
+            self.assertTrue(lock.locked())
+            events.append("finish")
+
+        await waiting_async.finish_locked(lock, cancel, finish)
+        self.assertEqual(events, ["finish"])
+        self.assertFalse(lock.locked())
+
+    async def test_finish_locked_contended(self) -> None:
+        """Contended finish_locked calls cancel before awaiting lock release."""
+        lock = waiting_async.make_lock()
+        acquired = asyncio.Event()
+        cancelled = asyncio.Event()
+        events: list[str] = []
+
+        async def holder() -> None:
+            async with lock:
+                acquired.set()
+                await cancelled.wait()
+                events.append("released")
+
+        task = asyncio.create_task(holder())
+        self.addAsyncCleanup(_join, task)
+        await acquired.wait()
+
+        def cancel() -> None:
+            events.append("cancel")
+            cancelled.set()
+
+        def finish() -> None:
+            self.assertTrue(lock.locked())
+            events.append("finish")
+
+        await waiting_async.finish_locked(lock, cancel, finish)
+        await task
+        self.assertEqual(events, ["cancel", "released", "finish"])
+        self.assertFalse(lock.locked())
+
+    async def test_finish_locked_releases_on_error(self) -> None:
+        """Lock is released even when finish raises."""
+        lock = waiting_async.make_lock()
+
+        def fail() -> None:
+            raise RuntimeError("boom")
+
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            await waiting_async.finish_locked(lock, lambda: None, fail)
+        self.assertFalse(lock.locked())
+
+    async def test_assign_attr(self) -> None:
+        """Async assign_attr rejects synchronous assignment with exact message."""
+        with self.assertRaises(AttributeError) as caught:
+            waiting_async.assign_attr(object(), "autocommit", True)
+        self.assertEqual(
+            str(caught.exception),
+            "'autocommit' cannot be assigned on an async connection:"
+            " use 'await connection.set_autocommit(value)'",
+        )
 
 
 class WaitAsyncTest(support.AsyncDatabaseTestCase):

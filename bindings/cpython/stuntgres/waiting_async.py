@@ -2,9 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
+from typing import Any
 
 from . import errors as e
 from ._gentypes import PQGen, PQGenConn, Ready, RV, Wait
+
+INTERRUPTED: tuple[type[BaseException], ...] = (
+    asyncio.CancelledError,
+    KeyboardInterrupt,
+)
 
 
 def _slice(deadline: float | None, interval: float | None) -> float | None:
@@ -84,3 +91,26 @@ async def wait_conn_async(
         return done.value
     finally:
         gen.close()
+
+
+def make_lock() -> asyncio.Lock:
+    """Return a connection lock for asyncio operations."""
+    return asyncio.Lock()
+
+
+async def finish_locked(
+    lock: asyncio.Lock, cancel: Callable[[], None], finish: Callable[[], None]
+) -> None:
+    """Cancel any in-flight operation holding lock, then run finish under lock."""
+    if lock.locked():
+        cancel()
+    async with lock:
+        finish()
+
+
+def assign_attr(conn: Any, name: str, value: Any) -> None:
+    """Reject synchronous property assignment on an async connection."""
+    raise AttributeError(
+        f"'{name}' cannot be assigned on an async connection:"
+        f" use 'await connection.set_{name}(value)'"
+    )
