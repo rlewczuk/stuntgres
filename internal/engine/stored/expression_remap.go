@@ -161,6 +161,9 @@ func remapScalarNode(m *ViewQueryRemapper, node expr.Expr, opts *ScalarRemap) (e
 		next = n
 	case plan.RowExpr:
 		n, _, w.err = plan.MapRowAnalysis(n, mapChild)
+		if n.WholeSource.Target != (ids.ObjectRef{}) {
+			n.WholeSource.Target = opts.RowRef(n.WholeSource.Target)
+		}
 		next = n
 	case plan.FieldExpr, plan.SubscriptExpr, plan.CollationExpr, plan.BitwiseExpr, plan.ArithmeticExpr, plan.LikeExpr,
 		plan.NullTestExpr, plan.TruthTestExpr, plan.LogicalExpr, plan.ExtensionPathsExpr:
@@ -202,6 +205,9 @@ func remapScalarNode(m *ViewQueryRemapper, node expr.Expr, opts *ScalarRemap) (e
 		next = n
 	case plan.ReturningWholeRowExpr:
 		n.Members = args(n.Members)
+		if n.WholeSource.Target != (ids.ObjectRef{}) {
+			n.WholeSource.Target = opts.RowRef(n.WholeSource.Target)
+		}
 		next = n
 	case plan.ColumnExpr:
 		return w.columnExpr(ch, n)

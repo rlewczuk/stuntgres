@@ -26,6 +26,7 @@ type Runtime interface {
 	// RowAbsent reports whether a whole-row reference reads an absent source
 	// row of its frame.
 	RowAbsent(RowExpr) (bool, error)
+	FillWholeRowExtras(frame uint32, occurrence int, shape *sqltype.Descriptor, values []sqltype.Value) error
 
 	// FrameValue is the plain column read of slot in the frame (scope,
 	// frame), checked against usage; ParameterValue reads a statement

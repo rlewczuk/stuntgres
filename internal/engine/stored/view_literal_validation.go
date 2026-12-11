@@ -635,7 +635,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
 			return err
 		}
-		if err := v.ValidateCompositeSource(captured); err != nil {
+		if err := v.ValidateCompositeSource(captured, catalog); err != nil {
 			return err
 		}
 		(*compositeCount)++
@@ -687,7 +687,7 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
 				return err
 			}
-			if err := v.ValidateCompositeSource(captured); err != nil {
+			if err := v.ValidateCompositeSource(captured, catalog); err != nil {
 				return err
 			}
 			(*compositeCount)++
@@ -804,10 +804,10 @@ func (v *viewLiteralValidator) validateColumnExpr(
 		if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
 			return err
 		}
-		if err := v.ValidateCompositeSource(captured); err != nil {
+		if err := v.ValidateCompositeSource(captured, catalog); err != nil {
 			return err
 		}
-		if v.parts.Capture.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Name.Parts[len(r.Name.Parts)-1].Text {
+		if v.wholeRowQualifier(captured.Source) != r.Name.Parts[len(r.Name.Parts)-1].Text {
 			return fmt.Errorf("stuntgres: mismatched frozen whole row qualifier")
 		}
 		(*compositeCount)++
@@ -850,11 +850,10 @@ func (v *viewLiteralValidator) validateStarExpr(
 		if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
 			return err
 		}
-		if err := v.ValidateCompositeSource(captured); err != nil {
+		if err := v.ValidateCompositeSource(captured, catalog); err != nil {
 			return err
 		}
-		if captured.Source.Namespace == 0 ||
-			v.parts.Capture.Namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
+		if v.wholeRowQualifier(captured.Source) != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
 			return fmt.Errorf("stuntgres: mismatched frozen whole row star")
 		}
 		(*compositeCount)++

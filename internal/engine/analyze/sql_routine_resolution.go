@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/routine"
@@ -1367,7 +1368,13 @@ func (b *Binder) finishSQLRoutineCall(
 		assembly[slot] = plan.RoutineInput{Start: len(args), Count: 1}
 		args = append(args, node)
 		for _, dependency := range declared {
-			b.captureDependency(dependency.Ref, dependency.Revision, dependency.Purpose)
+			purpose := dependency.Purpose
+			if dependency.Ref.Address.ClassID == ids.RelationClassID && dependency.Ref.Address.SubID != 0 {
+				// The declaration owns this written column; the caller
+				// borrows its stamp only to execute the omitted argument.
+				purpose = b.derivedColumnPurpose(purpose)
+			}
+			b.captureDependency(dependency.Ref, dependency.Revision, purpose)
 		}
 		info.Property = expr.MergeProperties(info.Property, node.Properties())
 	}

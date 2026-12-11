@@ -86,6 +86,10 @@ func (b *Binder) frozenWholeRowSource(qualifier QueryQualifier, frame uint32) (p
 		if namespace.Frame != frame {
 			continue
 		}
+		if b.captureDerivedColumns && len(qualifier.Columns) == 0 && qualifier.relationOccurrence > 0 &&
+			(namespace.Node != ViewSourceNamespace || namespace.Ordinal != qualifier.relationOccurrence-1) {
+			continue
+		}
 		for position, frozen := range namespace.Qualifiers {
 			if frozen.Name != qualifier.Name || len(frozen.Columns) != len(qualifier.Columns) {
 				continue

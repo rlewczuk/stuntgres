@@ -308,6 +308,22 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 	switch row := base.(type) {
 	case plan.RowExpr:
 		index = row.FieldSourceIndex(index)
+		if shape.ID() == 2249 && row.WholeNames != nil {
+			// Anonymous whole rows have no nominal relation to supply a
+			// field stamp. Use the selected child's actual binding.
+			if column, ok := row.Fields[index].(plan.ColumnExpr); ok {
+				switch {
+				case b.captureDerivedColumns && column.Origin.Address.ClassID == ids.RelationClassID && column.Origin.Address.SubID != 0:
+					owner := column.Origin.Address
+					owner.SubID = 0
+					if relation, ok := b.definitionDescriptor(owner); ok {
+						b.dependency(column.Origin, relation.Revision())
+					}
+				case column.Origin == (ids.ObjectRef{}) && column.Frame == row.PresenceFrame:
+					b.captureRangeRowMember(index, column)
+				}
+			}
+		}
 		if row.ReturningWhole {
 			field = row.Fields[index]
 		}
@@ -443,6 +459,7 @@ func (b *Binder) ExpandComposite(raw parser.FieldExpr) (plan.CompositeExpansionB
 // asValue distinguishes an alias value (bare name or scalar star) from the
 // exposed-column expansion used by a top-level qualified star or ROW(alias.*).
 func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue bool) (expr.Expr, error) {
+	purpose := b.rowMemberPurpose(asValue)
 	if b.Target.RuleNamespace != nil && len(name.Parts) == 1 && (name.Parts[0].Text == "old" || name.Parts[0].Text == "new") {
 		previousWhole := b.Target.WholeRowRead
 		row, matched, err := b.RuleColumn(parser.ColumnExpr{Name: name, Pos: pos})
@@ -474,7 +491,7 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			fields := make([]expr.Expr, len(b.Target.Relation.Columns))
 			props := expr.Properties{}
 			for i := range fields {
-				fields[i] = b.returningColumnAt(i, pos, newValues, pseudo, false)
+				fields[i] = b.returningColumnAt(i, pos, newValues, pseudo, false, purpose)
 				props = expr.MergeProperties(props, fields[i].Properties())
 			}
 			typ, _ := b.definitionType(b.Target.Relation.RowType)
@@ -482,13 +499,15 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			b.releaseReturningVar(&info, b.Query.FrameID(), 0, releaseReturningSide(newValues, pseudo), true)
 			return plan.RowExpr{Info: info,
 				Fields:         fields,
+				WholeSource:    b.frozenMutationWholeRow(b.Target.Ref, name.Parts[0].Text, b.Query.FrameID(), pseudo),
 				ReturningWhole: true,
 				ReturningNull:  b.Target.returningAliases.mode == ReturningDelete && newValues,
+				ReturningOld:   !newValues && b.Target.returningAliases.mode != ReturningDelete,
 			}, nil
 		}
 	}
 	if scope, newValues := b.Query.outerReturningScope(name); scope != nil {
-		return b.outerReturningWholeRow(scope, pos, newValues)
+		return b.outerReturningWholeRow(scope, pos, newValues, asValue)
 	}
 	q, err := b.queryQualifier(name, pos)
 	if err != nil {
@@ -496,14 +515,18 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 	}
 	frame := b.Query.resolvedQueryFrame
 	if asValue && q.ScalarAlias {
-		return b.queryColumnInFrame(q.Columns[0], pos, frame), nil
+		return b.queryColumnInFrame(q.Columns[0], pos, frame, b.dependencyPurpose), nil
 	}
-	if asValue && q.SystemOccurrence > 0 {
-		leaf := &b.Query.Sources[q.SystemOccurrence-1]
+	readOccurrence := q.SystemOccurrence
+	if b.captureDerivedColumns && q.relationOccurrence != 0 {
+		readOccurrence = q.relationOccurrence
+	}
+	if asValue && readOccurrence > 0 {
+		leaf := &b.Query.Sources[readOccurrence-1]
 		if leaf.Ref == q.Ref {
 			leaf.WholeRowRead = true
 		}
-	} else if asValue && b.Target.Relation != nil && q.SourceRoot == nil && q.Ref == b.Target.Ref {
+	} else if asValue && q.mutationTarget {
 		b.Target.WholeRowRead = true
 	}
 	fields := make([]expr.Expr, len(q.Columns))
@@ -526,7 +549,12 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 		}
 	}
 	for i, col := range q.Columns {
-		fields[i] = b.queryColumnInFrame(col, pos, frame)
+		if asValue {
+			// A whole function row reads its frame, not the declared
+			// relation's members. Only real projections capture them.
+			col.rangeOwner = nil
+		}
+		fields[i] = b.queryColumnInFrame(col, pos, frame, purpose)
 		names[i] = col.Descriptor.Name
 		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: col.Descriptor.Name, Usage: col.Descriptor.Usage}
 		props = expr.MergeProperties(props, fields[i].Properties())
@@ -551,9 +579,14 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			return nil, err
 		}
 	}
-	source, err := b.frozenWholeRowSource(*q, frame)
-	if err != nil {
-		return nil, err
+	var source plan.WholeRowSource
+	if q.mutationTarget && b.captureDerivedColumns {
+		source = b.frozenMutationWholeRow(q.Ref, q.Name, frame, false)
+	} else {
+		source, err = b.frozenWholeRowSource(*q, frame)
+		if err != nil {
+			return nil, err
+		}
 	}
 	slot := 0
 	if asValue && !b.Query.suppressWholePresence {
@@ -561,6 +594,10 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 		if err != nil {
 			return nil, err
 		}
+	}
+	occurrence := 0
+	if b.captureDerivedColumns && q.relationOccurrence > 0 && source.Namespace != 0 && typ.ID() != 2249 {
+		occurrence = q.relationOccurrence
 	}
 	// A mutation target has no FROM producer; actual source qualifiers retain
 	// their producer even with zero members or the same name in another schema.
@@ -573,15 +610,25 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			return nil, err
 		}
 	}
-	return plan.RowExpr{Info: info,
-		Fields:        fields,
-		WholeNames:    names,
-		WholeName:     q.Name,
-		WholeSource:   source,
-		PresenceSlot:  slot,
-		PresenceFrame: frame,
-		MergeSource:   mergeSource,
+	return plan.RowExpr{
+		Info:            info,
+		Fields:          fields,
+		WholeNames:      names,
+		WholeName:       q.Name,
+		WholeSource:     source,
+		WholeOccurrence: occurrence,
+		WholeRowValue:   occurrence != 0 && asValue,
+		PresenceSlot:    slot,
+		PresenceFrame:   frame,
+		MergeSource:     mergeSource,
 	}, nil
+}
+
+func (b *Binder) frozenMutationWholeRow(ref ids.ObjectRef, name string, frame uint32, transition bool) plan.WholeRowSource {
+	if !b.captureDerivedColumns {
+		return plan.WholeRowSource{}
+	}
+	return plan.WholeRowSource{Target: ref, TargetName: name, Frame: frame, Transition: transition}
 }
 
 // Expression-list expansion preserves original structural source occurrences.

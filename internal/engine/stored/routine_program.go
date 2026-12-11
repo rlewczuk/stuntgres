@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -22,7 +25,33 @@ type RoutineProgram struct {
 }
 
 func NewRoutineProgram(actions []RuleAction) *RoutineProgram {
-	p := &RoutineProgram{actions: slices.Clone(actions), actionDependencies: make([][]catalog.ExpressionDependency, len(actions))}
+	actions = slices.Clone(actions)
+	for i := range actions {
+		action := &actions[i]
+		original := action.binding.Dependencies
+		dependencies := slices.Clip(original)
+		capture := func(dependency catalog.ExpressionDependency) {
+			dependencies = append(dependencies, dependency)
+		}
+		// Freeze destination identities before any executable slot refresh.
+		// Publication validates the same action and modifier shapes.
+		if err := visitRoutineWriteTargets(action.syntax, &action.binding, capture); err != nil {
+			continue
+		}
+		if err := VisitRuleModifiers(action.binding, func(definition *plan.CTEDefinition, mutation *analyze.Binding) error {
+			return visitRoutineWriteTargets(definition.Statement, mutation, capture)
+		}); err != nil {
+			continue
+		}
+		if len(dependencies) != len(original) {
+			action.binding.Dependencies = dependencies
+		}
+	}
+	return newRoutineProgram(actions)
+}
+
+func newRoutineProgram(actions []RuleAction) *RoutineProgram {
+	p := &RoutineProgram{actions: actions, actionDependencies: make([][]catalog.ExpressionDependency, len(actions))}
 	for i, action := range actions {
 		var dependencies []catalog.ExpressionDependency
 		visitRoutineActionDependencies(action, func(dependency catalog.ExpressionDependency) {
@@ -210,11 +239,21 @@ func (p *RoutineProgram) Rebind(
 		if err := validateRoutineModifiers(*a, catalog.Read{}); err != nil {
 			return nil, err
 		}
+		// Live whole-row layouts evolve only within the same catalog.
+		var retired routineRetiredReads
+		if len(mapping) == 0 {
+			retired, err = retiredRoutineWholeRowReads(view, *a, p.actionDependencies[i])
+			if err != nil {
+				return nil, err
+			}
+		}
 		if mapper == nil {
 			mapper = newRuleRemapper(ctx, view, ref, typ, collation, len(a.presentation.parts.RoutineInputs), addressMapper, procedure, refresh)
 		} else if mapper.routineFormals != len(a.presentation.parts.RoutineInputs) {
 			return nil, fmt.Errorf("stuntgres: mismatched checked routine formal namespace")
 		}
+		mapper.retiredRoutineReads = retired
+		mapper.routineRows = len(mapping) == 0
 		a.binding, err = remapRuleBindingMapped(view, a.binding, ref, typ, collation, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
@@ -243,7 +282,8 @@ func (p *RoutineProgram) Rebind(
 	if invalidReference {
 		return nil, ids.ErrCatalogReplaced
 	}
-	next := NewRoutineProgram(actions)
+	// The binding remapper already transported the original write captures.
+	next := newRoutineProgram(actions)
 	next.releaseTree, next.standardReturn = p.releaseTree, p.standardReturn
 	if p.releaseTree != nil && mapper != nil {
 		var err error

@@ -124,9 +124,9 @@ func (r *selectBindRun) bindFromAndTargets() error {
 				}
 				var expr expr.Expr
 				if returningScope != nil {
-					expr = r.b.outerReturningColumnAt(returningScope, c.Physical, star.Pos, newValues)
+					expr = r.b.outerReturningColumnAt(returningScope, c.Physical, star.Pos, newValues, r.b.dependencyPurpose)
 				} else {
-					expr = r.b.queryColumnInFrame(c, star.Pos, frame)
+					expr = r.b.queryColumnInFrame(c, star.Pos, frame, r.b.dependencyPurpose)
 				}
 				r.projection = append(r.projection, expr)
 				r.targetNames = append(r.targetNames, c.Descriptor.Name)

@@ -41,6 +41,7 @@ type ColumnExpr struct {
 	// Zero denotes an owner-row read; SQL occurrence IDs are encoded plus one.
 	QueryOccurrence int
 	MergeSource     bool // Missing MERGE source tuples short-circuit virtual recipes.
+	WholeRowExtra   bool // Checked mutation member already in the destination layout.
 }
 
 func (e ColumnExpr) Eval(ctx expr.Context) (sqltype.Value, error) {

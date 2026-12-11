@@ -49,6 +49,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Role lifecycle: `RUN='^TestReferenceRole'`
 - Database defaults: `RUN='^TestReferenceDatabaseSettings'`
 - Membership inquiries: `RUN='^TestReferenceAccessRole'`
+- Routine column dependencies: `RUN='^TestReferenceInfoRoutineColumnUsage'`
 
 Address reconstruction resolves a current same-kind counterpart, never a
 historical numeric OID. Native controls are in-process logical operations, not

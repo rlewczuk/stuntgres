@@ -39,8 +39,13 @@ func remapRuleBinding(
 	addressMapper func(ids.ObjectAddress) ids.ObjectAddress,
 	procedure catalog.ProcedureRemapper,
 	refresh dependencyRefresh,
+	retiredReads ...routineRetiredReads,
 ) (analyze.Binding, error) {
 	mapper := newRuleRemapper(ctx, view, ref, typ, collation, routineFormals, addressMapper, procedure, refresh)
+	if len(retiredReads) != 0 {
+		mapper.retiredRoutineReads = retiredReads[0]
+		mapper.routineRows = true
+	}
 	return remapRuleBindingMapped(view, b, ref, typ, collation, mapper)
 }
 
@@ -79,6 +84,7 @@ func remapRuleBindingMapped(
 		}
 	}()
 	originalRef := b.Ref
+	originalReturning := b.Returning
 	mapExpr := func(expr expr.Expr) (expr.Expr, error) {
 		if expr == nil {
 			return nil, nil
@@ -119,20 +125,30 @@ func remapRuleBindingMapped(
 		next := slices.Clone(sources)
 		for i := range next {
 			old := next[i].Relation
+			originalRef := next[i].Ref
 			next[i].Ref = ref(next[i].Ref)
 			next[i].Relation, _ = view.Relation(next[i].Ref.Address)
 			next[i].Storage = nil
 			if old != nil && next[i].Relation != nil && !slices.Equal(old.Attributes, next[i].Relation.Attributes) {
-				next[i].Uses = slices.Clone(next[i].Uses)
-				for j, slot := range next[i].Uses {
+				uses := make([]int, 0, len(next[i].Relation.Attributes))
+				for _, slot := range next[i].Uses {
 					if slot < 0 || slot >= len(old.Attributes) {
 						return nil, ids.ErrCatalogReplaced
 					}
-					next[i].Uses[j] = next[i].Relation.IndexForAttribute(old.Attributes[slot])
-					if next[i].Uses[j] < 0 {
+					attribute := old.Attributes[slot]
+					live := next[i].Relation.IndexForAttribute(attribute)
+					if live < 0 {
+						if next[i].WholeRowRead && mapper.retiredRoutineReads.contains(originalRef, attribute) {
+							continue
+						}
 						return nil, ids.ErrCatalogReplaced
 					}
+					uses = append(uses, live)
 				}
+				if mapper.routineRows && next[i].WholeRowRead {
+					uses = appendNewWholeRowUses(uses, old, next[i].Relation)
+				}
+				next[i].Uses = uses
 			}
 		}
 		return next, nil
@@ -274,6 +290,9 @@ func remapRuleBindingMapped(
 		return b, err
 	}
 	b.Dependencies = slices.Clone(b.Dependencies)
+	if len(mapper.retiredRoutineReads) != 0 {
+		b.Dependencies = mapper.retiredRoutineReads.prune(b.Dependencies)
+	}
 	for i := range b.Dependencies {
 		b.Dependencies[i].Ref = ref(b.Dependencies[i].Ref)
 	}
@@ -318,9 +337,13 @@ func remapRuleBindingMapped(
 		if err != nil {
 			return b, err
 		}
-		next.Returning, err = mapReturning(next.Returning)
-		if err != nil {
-			return b, err
+		if next.Returning == originalReturning {
+			next.Returning = b.Returning
+		} else {
+			next.Returning, err = mapReturning(next.Returning)
+			if err != nil {
+				return b, err
+			}
 		}
 		next.Sources, err = mapSources(next.Sources)
 		if err != nil {
@@ -338,7 +361,7 @@ func remapRuleBindingMapped(
 	}
 	b.Rule.CTEs = nil
 	if current != nil {
-		b, err = RefreshRuleBinding(view, b, current)
+		b, err = refreshRuleBinding(view, b, current, mapper.retiredRoutineReads, mapper.routineRows)
 		if err != nil {
 			return b, err
 		}

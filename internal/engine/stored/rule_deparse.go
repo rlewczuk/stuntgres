@@ -2,7 +2,6 @@ package stored
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"stuntgres/internal/engine/analyze"
@@ -22,6 +21,7 @@ type ruleRendering struct {
 	sourceRoot         plan.Node
 	sourceSlots        map[int]string
 	sourceQualifiers   map[int]string
+	replayAliases      map[replayRange]string
 	sourceText         string
 	inference          bool
 	returning          bool
@@ -70,7 +70,7 @@ func (a *ruleRendering) renderer(v *View) *QueryRenderer {
 			}
 			qualifier := a.sourceQualifiers[occurrence]
 			if !a.policy.Rule {
-				qualifier = a.policy.identifier("_rule_source_" + strconv.Itoa(occurrence))
+				qualifier = a.replayQualifier(replayRange{occurrence: occurrence})
 			}
 			if qualifier != "" {
 				r.setSourceQualifier(source, qualifier)

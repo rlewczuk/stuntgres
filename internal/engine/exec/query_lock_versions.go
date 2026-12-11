@@ -89,6 +89,7 @@ func SetQueryLineage(source *Source, index int) {
 	}
 	if lineage := source.Lineage; lineage != nil {
 		lineage.CurrentIndex = index
+		lineage.recheckRow = nil
 		if index == AbsentQueryIndex {
 			lineage.CurrentOrder = nil
 			SetQueryLineage(lineage.Stage, index)

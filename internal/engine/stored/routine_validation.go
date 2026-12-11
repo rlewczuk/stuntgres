@@ -49,6 +49,9 @@ func (p *RoutineProgram) ValidateDefinition(d *catalog.Procedure) error {
 }
 
 func validateRoutineActionShape(action RuleAction) error {
+	if err := visitRoutineWriteTargets(action.syntax, &action.binding, nil); err != nil {
+		return err
+	}
 	syntax, merging := action.syntax.(*parser.Merge)
 	if !merging {
 		if action.binding.Merge != nil {
@@ -81,6 +84,67 @@ func validateRoutineActionShape(action RuleAction) error {
 		for _, slot := range arm.Input.Targets {
 			if arm.Input.Relation == nil || slot < 0 || slot >= len(arm.Input.Relation.Attributes) {
 				return fmt.Errorf("stuntgres: invalid routine MERGE assignment target")
+			}
+		}
+	}
+	return nil
+}
+
+func visitRoutineWriteTargets(syntax parser.Statement, binding *analyze.Binding, visit func(catalog.ExpressionDependency)) error {
+	var defaultValues, excluded bool
+	switch command := syntax.(type) {
+	case *parser.Insert:
+		if command == nil {
+			return fmt.Errorf("stuntgres: missing routine INSERT syntax")
+		}
+		defaultValues = command.DefaultValues
+		excluded = command.Conflict != nil && command.Conflict.Update
+	case *parser.Update:
+		if command == nil {
+			return fmt.Errorf("stuntgres: missing routine UPDATE syntax")
+		}
+	default:
+		// MERGE action target lists are not definition column dependencies.
+		return nil
+	}
+	relation := binding.Relation
+	if relation == nil || binding.Ref.Address != relation.Address() {
+		return fmt.Errorf("stuntgres: mismatched routine mutation destination")
+	}
+	dependency := catalog.ExpressionDependency{Ref: binding.Ref, Revision: relation.Revision(), Purpose: catalog.DefinitionDependency}
+	capture := func(attribute int32) {
+		dependency.Ref.Address.SubID = attribute
+		visit(dependency)
+	}
+	targets := binding.Targets
+	if excluded {
+		conflict := binding.Insert.Conflict
+		if conflict == nil || conflict.Update == nil || len(conflict.UpdateTargets) != len(conflict.Update.Assignments) {
+			return fmt.Errorf("stuntgres: mismatched routine conflict update targets")
+		}
+		for _, slot := range conflict.UpdateTargets {
+			if slot < 0 || slot >= len(relation.Attributes) || relation.Attributes[slot] <= 0 {
+				return fmt.Errorf("stuntgres: invalid routine mutation target")
+			}
+		}
+	}
+	for _, slot := range targets {
+		if slot < 0 || slot >= len(relation.Attributes) || relation.Attributes[slot] <= 0 {
+			return fmt.Errorf("stuntgres: invalid routine mutation target")
+		}
+		if visit != nil && !defaultValues && !excluded {
+			capture(relation.Attributes[slot])
+		}
+	}
+	if excluded {
+		// The checked DO UPDATE action owns an excluded row with every
+		// attribute of the original destination, even if it never reads it.
+		for _, attribute := range relation.Attributes {
+			if attribute <= 0 {
+				return fmt.Errorf("stuntgres: invalid routine mutation target")
+			}
+			if visit != nil {
+				capture(attribute)
 			}
 		}
 	}
@@ -170,23 +234,58 @@ func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
 	if !ok {
 		return fmt.Errorf("stuntgres: missing routine mutation frame")
 	}
+	var defaultCells map[int]bool
+	if insert, ok := action.syntax.(*parser.Insert); ok && insert.Source == nil && !insert.DefaultValues {
+		insertWidth := len(action.binding.Targets)
+		retained := action.binding.Insert.Rows
+		if len(action.binding.Expressions) != len(insert.Rows) || len(retained) != len(insert.Rows) {
+			return fmt.Errorf("stuntgres: mismatched routine INSERT rows")
+		}
+		for i, row := range action.binding.Expressions {
+			if len(row) != insertWidth || len(retained[i]) != insertWidth {
+				return fmt.Errorf("stuntgres: mismatched routine INSERT row width")
+			}
+		}
+		for row := range retained {
+			for col := range retained[row] {
+				if routineInsertDefaultInRow(insert.Rows[row], retained[row], col) {
+					if defaultCells == nil {
+						defaultCells = make(map[int]bool)
+					}
+					defaultCells[row*insertWidth+col] = true
+				}
+			}
+		}
+	} else if update, ok := action.syntax.(*parser.Update); ok && action.binding.Update != nil {
+		defaultCells = routineUpdateDefaultCells(action.binding.Relation, action.binding.Targets, action.binding.Update, update.Assignments, 0, nil)
+	} else if merge, ok := action.syntax.(*parser.Merge); ok && action.binding.Merge != nil {
+		var err error
+		defaultCells, err = routineMergeDefaultCells(merge, action.binding)
+		if err != nil {
+			return err
+		}
+	}
 	count := 0
 	var failure error
 	VisitRuleActionExpressions(action.binding, func(bound expr.Expr) {
 		if failure != nil {
 			return
 		}
-		if bound == nil && count < len(project.Expressions) && project.Expressions[count] == nil {
-			// A VALUES cell spelled DEFAULT owns no expression: the target's
-			// current default applies at each invocation.
-			count++
+		if count >= len(project.Expressions) {
+			failure = fmt.Errorf("stuntgres: mismatched routine mutation scalar capture")
 			return
 		}
-		if bound == nil || count >= len(project.Expressions) || project.Expressions[count] == nil || bound.ResultUsage() != project.Expressions[count].ResultUsage() {
+		presented := project.Expressions[count]
+		defaultValue := defaultCells[count]
+		if (bound == nil) != defaultValue || (presented == nil) != defaultValue ||
+			!defaultValue && bound.ResultUsage() != presented.ResultUsage() {
 			failure = fmt.Errorf("stuntgres: mismatched routine mutation scalar capture")
 			return
 		}
 		count++
+		if defaultValue {
+			return
+		}
 		failure = validateRoutineScalar(bound, action.presentation.parts.RoutineInputs, read)
 	})
 	if failure != nil {
@@ -196,6 +295,158 @@ func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
 		return fmt.Errorf("stuntgres: extra routine mutation scalar capture")
 	}
 	return nil
+}
+
+func routineMergeDefaultCells(merge *parser.Merge, binding analyze.Binding) (map[int]bool, error) {
+	if len(binding.Merge.Arms) != len(merge.Arms) {
+		return nil, fmt.Errorf("stuntgres: mismatched routine MERGE arms")
+	}
+	index := 0
+	for _, row := range binding.Expressions {
+		index += len(row)
+	}
+	if binding.Update != nil {
+		index += len(binding.Update.Assignments)
+		if binding.Update.Predicate != nil {
+			index++
+		}
+	}
+	if binding.Predicate != nil {
+		index++
+	}
+	index++ // binding.Merge.On
+	var defaultCells map[int]bool
+	for i, arm := range binding.Merge.Arms {
+		if arm.Condition != nil {
+			index++
+		}
+		if arm.Action == parser.MergeInsertAction && !merge.Arms[i].DefaultValues {
+			retained := arm.Input.Insert.Rows
+			if len(arm.Input.Expressions) != 1 || len(retained) != 1 || len(retained[0]) != len(arm.Input.Expressions[0]) {
+				return nil, fmt.Errorf("stuntgres: mismatched routine MERGE INSERT rows")
+			}
+			for col := range retained[0] {
+				if routineInsertDefaultInRow(merge.Arms[i].Values, retained[0], col) {
+					if defaultCells == nil {
+						defaultCells = make(map[int]bool)
+					}
+					defaultCells[index+col] = true
+				}
+			}
+		}
+		for _, row := range arm.Input.Expressions {
+			index += len(row)
+		}
+		if arm.Action == parser.MergeUpdateAction && arm.Input.Update != nil {
+			defaultCells = routineUpdateDefaultCells(arm.Input.Relation, arm.Input.Targets, arm.Input.Update, merge.Arms[i].Assignments, index, defaultCells)
+		}
+		if arm.Input.Update != nil {
+			index += len(arm.Input.Update.Assignments)
+		}
+	}
+	return defaultCells, nil
+}
+
+func routineUpdateDefaultCells(
+	relation *catalog.Relation,
+	targets []int,
+	update *analyze.UpdateBinding,
+	written []parser.UpdateAssignment,
+	start int,
+	defaultCells map[int]bool,
+) map[int]bool {
+	if relation == nil || update == nil || len(targets) != len(update.Assignments) || len(written) == 0 {
+		return defaultCells
+	}
+	width := 0
+	for _, a := range written {
+		if len(a.Targets) == 0 {
+			width++
+		} else {
+			width += len(a.Targets)
+		}
+	}
+	if width != len(update.Assignments) {
+		return defaultCells
+	}
+	offset := 0
+	for _, a := range written {
+		if len(a.Targets) == 0 {
+			if _, requested := a.Value.(parser.DefaultExpr); requested && routineUpdateDefaultOmitted(relation, targets[offset]) {
+				if defaultCells == nil {
+					defaultCells = make(map[int]bool)
+				}
+				defaultCells[start+offset] = true
+			}
+			offset++
+			continue
+		}
+		if row, ok := a.Value.(parser.RowExpr); ok {
+			for j := range a.Targets {
+				if routineUpdateRowDefaultAt(row, update.Origins, offset+j, j, len(a.Targets)) && routineUpdateDefaultOmitted(relation, targets[offset+j]) {
+					if defaultCells == nil {
+						defaultCells = make(map[int]bool)
+					}
+					defaultCells[start+offset+j] = true
+				}
+			}
+		}
+		offset += len(a.Targets)
+	}
+	return defaultCells
+}
+
+func routineUpdateRowDefaultAt(row parser.RowExpr, origins []parser.Position, index, member, width int) bool {
+	if len(row.Fields) == width {
+		_, ok := row.Fields[member].(parser.DefaultExpr)
+		return ok
+	}
+	if index >= len(origins) {
+		return false
+	}
+	origin := origins[index]
+	for _, field := range row.Fields {
+		if _, ok := field.(parser.DefaultExpr); ok && parser.ExpressionStart(field) == origin {
+			return true
+		}
+	}
+	return false
+}
+
+// bindUpdateAssignmentSource omits the bound expression (returns nil) only for
+// generated columns and non-domain view columns assigned DEFAULT.
+func routineUpdateDefaultOmitted(relation *catalog.Relation, slot int) bool {
+	if relation == nil || slot < 0 || slot >= len(relation.Attributes) || slot >= len(relation.Columns) {
+		return false
+	}
+	if _, generated := relation.ColumnMeta.Generations[relation.Attributes[slot]]; generated {
+		return true
+	}
+	return relation.RelationKind == catalog.ViewRelation && !relation.Columns[slot].Usage.Type.IsDomain()
+}
+
+// INSERT and MERGE INSERT represent a written DEFAULT as a nil cell in both
+// the executable values and its synthetic projection. An arbitrary absent
+// scalar is not DEFAULT.
+func routineInsertDefaultInRow(written, retained []parser.Expr, column int) bool {
+	if column >= len(retained) {
+		return false
+	}
+	placeholder, ok := retained[column].(parser.DefaultExpr)
+	if !ok {
+		return false
+	}
+	if len(written) == len(retained) && len(written) != 0 && &written[0] == &retained[0] {
+		return true
+	}
+	// Expansion can change the retained column ordinal, not the written
+	// DEFAULT occurrence's source position.
+	for _, value := range written {
+		if original, ok := value.(parser.DefaultExpr); ok && original == placeholder {
+			return true
+		}
+	}
+	return false
 }
 
 func validateRoutinePresentation(read catalog.Read, presentation *View, modifier func(*plan.CTEDefinition) error, coverage *viewSourceCoverage) error {

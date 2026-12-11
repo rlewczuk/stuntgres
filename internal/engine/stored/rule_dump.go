@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"stuntgres/internal/engine/analyze"
@@ -47,15 +46,7 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 		}
 		if column.Scope != analyze.RulePseudoScope && column.Scope == 1 && column.Frame == 1 && action.binding.Relation != nil {
 			offset := len(action.binding.Relation.Columns)
-			var from plan.Node
-			if action.binding.Update != nil {
-				from = action.binding.Update.From
-			} else if action.binding.Merge != nil {
-				from = action.binding.Merge.Source
-			} else {
-				from = action.binding.Delete.Using
-			}
-			if from != nil && column.Slot >= offset {
+			if from := action.mutationSource(); from != nil && column.Slot >= offset {
 				return ruleSourceColumnSQL(view, from, column.Slot-offset, action, func(root plan.Node, expr expr.Expr) (string, error) {
 					return ruleExpressionSQL(ctx, view, expr, action, root)
 				})
@@ -109,11 +100,11 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 				return action.policy.identifier(qualifier) + "." + name, nil
 			}
 		}
-		if action.policy.Rule && a == action.binding.Ref.Address {
+		if (action.policy.Rule || action.targetAlias != "") && a == action.binding.Ref.Address {
 			return action.targetQualifier(d) + "." + name, nil
 		}
 		if column.QueryOccurrence > 0 {
-			return action.policy.identifier("_rule_source_"+strconv.Itoa(column.QueryOccurrence-1)) + "." + name, nil
+			return action.replayQualifier(replayRange{occurrence: column.QueryOccurrence - 1}) + "." + name, nil
 		}
 		return action.policy.identifier(d.Name()) + "." + name, nil
 	}
@@ -125,6 +116,30 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 			if name := action.policy.RoutineInputNames[parameter.Number-1]; name != "" {
 				return action.policy.identifier(name), true, nil
 			}
+		}
+		var source plan.WholeRowSource
+		switch row := expr.(type) {
+		case plan.RowExpr:
+			source = row.WholeSource
+			if !action.policy.Rule && row.WholeRowValue && row.WholeOccurrence > 0 {
+				// Keep the whole-row reference on replay, rather than spelling
+				// its old fields as explicit reads of the current row type.
+				occurrence := row.WholeOccurrence - 1
+				root := action.mutationSource()
+				if len(sourceRoots) != 0 {
+					root = sourceRoots[0]
+				}
+				if node := viewSourceAt(root, occurrence); node != nil {
+					return action.replayQualifier(replayRangeOf(node)), true, nil
+				}
+				return "", true, fmt.Errorf("stuntgres: missing mutation whole-row source")
+			}
+		case plan.ReturningWholeRowExpr:
+			source = row.WholeSource
+		}
+		if source.Target != (ids.ObjectRef{}) {
+			text, err := action.mutationWholeRowSQL(view, source)
+			return text, true, err
 		}
 		if system, ok := expr.(plan.SystemAttributeExpr); ok && system.Scope != 0 {
 			if action.presentation == nil {
@@ -159,7 +174,7 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 			}
 			qualifier := action.sourceQualifiers[system.QueryOccurrence-1]
 			if !action.policy.Rule {
-				qualifier = action.policy.identifier("_rule_source_" + strconv.Itoa(system.QueryOccurrence-1))
+				qualifier = action.replayQualifier(replayRange{occurrence: system.QueryOccurrence - 1})
 			}
 			if qualifier == "" {
 				return "", true, fmt.Errorf("stuntgres: missing rule tableoid qualifier")
@@ -317,7 +332,7 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 		if err != nil {
 			return "", err
 		}
-		name += " AS " + action.policy.identifier("_rule_source_"+strconv.Itoa(n.Occurrence))
+		name += " AS " + action.replayQualifier(replayRangeOf(n))
 		if n.Sample != nil {
 			procedure, ok := view.Procedure(n.Sample.Handler.Address)
 			if !ok {
@@ -362,7 +377,7 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 		return "(" + left + " " + kind + " JOIN " + right + " ON " + predicate + ")", nil
 	case *plan.DerivedNode:
 		if n.CTE != nil {
-			return action.policy.identifier(n.CTE.Name) + " AS " + action.policy.identifier("_rule_source_"+strconv.Itoa(n.Ordinal)), nil
+			return action.policy.identifier(n.CTE.Name) + " AS " + action.replayQualifier(replayRangeOf(n)), nil
 		}
 		if values, _ := viewValuesSource(n); values != nil {
 			return ruleValuesFromSQL(ctx, view, n, action)
@@ -392,7 +407,7 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 		if n.Lateral {
 			prefix = "LATERAL "
 		}
-		return prefix + "(" + text + ") AS " + action.policy.identifier("_rule_source_"+strconv.Itoa(n.Ordinal)), nil
+		return prefix + "(" + text + ") AS " + action.replayQualifier(replayRangeOf(n)), nil
 	case *plan.FunctionFromNode:
 		parts := make([]string, len(n.Calls))
 		for i, call := range n.Calls {
@@ -417,7 +432,7 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 		for i, column := range n.Schema() {
 			names[i] = action.policy.identifier(column.Name)
 		}
-		return text + " AS " + action.policy.identifier("_rule_function_"+strconv.Itoa(n.ViewOrdinal)) + "(" + strings.Join(names, ", ") + ")", nil
+		return text + " AS " + action.replayQualifier(replayRangeOf(n)) + "(" + strings.Join(names, ", ") + ")", nil
 	case *plan.ProjectNode, *plan.SortNode, *plan.LimitNode, *plan.EvaluationNode:
 		return ruleValuesFromSQL(ctx, view, root, action)
 	case *plan.ValuesNode:
@@ -437,7 +452,7 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 		for i, column := range n.Schema() {
 			names[i] = action.policy.identifier(column.Name)
 		}
-		return "(VALUES " + strings.Join(rows, ", ") + ") AS " + action.policy.identifier("_rule_values") + "(" + strings.Join(names, ", ") + ")", nil
+		return "(VALUES " + strings.Join(rows, ", ") + ") AS " + action.replayQualifier(replayRangeOf(n)) + "(" + strings.Join(names, ", ") + ")", nil
 	case *plan.SingletonNode:
 		return "", nil
 	}
@@ -471,6 +486,9 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 	d := view.MustRelation(b.Ref.Address)
 	if err := action.prepareNamespaces(ctx, view); err != nil {
 		return "", err
+	}
+	if !action.policy.Rule {
+		action.prepareReplayAliases(d.Name())
 	}
 	name = action.targetDeclaration(name)
 	var sql strings.Builder

@@ -124,8 +124,8 @@ func (level *QueryScopeState) outerQualifiers() []QueryQualifier {
 	return out
 }
 
-func (b *Binder) queryColumnInFrame(c QueryColumn, pos parser.Position, frame uint32) expr.Expr {
-	return b.queryColumnAtFrame(c, pos, frame)
+func (b *Binder) queryColumnInFrame(c QueryColumn, pos parser.Position, frame uint32, purpose catalog.DependencyPurpose) expr.Expr {
+	return b.queryColumnAtFrame(c, pos, frame, purpose)
 }
 
 func (b *Binder) queryTargetRelation() *catalog.Relation {

@@ -14,7 +14,7 @@ func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 	in := f.input(t, f.state, f.f.e.Roles().LookupRef("postgres"))
 	// REGTYPE may install a lookup-only descriptor for this reserved identity,
 	// but no represented relation establishes it as an actual composite.
-	if typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13371}); ok && typ.OwningRelation != (ids.ObjectAddress{}) {
+	if typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13294}); ok && typ.OwningRelation != (ids.ObjectAddress{}) {
 		t.Fatal("reserved control unexpectedly has relation authority")
 	}
 	var triggered *catalog.Relation
@@ -24,7 +24,7 @@ func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 			continue
 		}
 		switch relation.Name() {
-		case "routine_column_usage":
+		case "collation_character_set_applicability":
 			t.Fatal("reserved negative control has a represented relation", relation)
 		case "triggered_update_columns":
 			triggered = relation
@@ -34,14 +34,15 @@ func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 	foundPrivileges := map[[3]string]int{}
 	foundUdt := map[[3]string]int{}
 	foundTriggered := map[[3]string]int{}
+	foundRoutineColumns := map[[3]string]int{}
 	for _, row := range roleUdtGrantsRows(t, in) {
 		if infoUserMappingsUnitText(t, row[3]) != "information_schema" {
 			continue
 		}
 		switch name := infoUserMappingsUnitText(t, row[4]); name {
-		case "routine_column_usage":
+		case "collation_character_set_applicability":
 			t.Fatal("uninstalled reserved identity acquired grant origins", row)
-		case "udt_privileges", "triggered_update_columns":
+		case "udt_privileges", "triggered_update_columns", "routine_column_usage":
 			base, err := row[6].BaseValue()
 			if err != nil {
 				t.Fatal(err)
@@ -59,8 +60,11 @@ func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 				t.Fatal(text, err)
 			}
 			origins := foundUdt
-			if name == "triggered_update_columns" {
+			switch name {
+			case "triggered_update_columns":
 				origins = foundTriggered
+			case "routine_column_usage":
+				origins = foundRoutineColumns
 			}
 			origins[[3]string{infoUserMappingsUnitText(t, row[0]), infoUserMappingsUnitText(t, row[1]), option}]++
 		case "usage_privileges":
@@ -143,6 +147,17 @@ func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 	}
 	if len(foundTriggered) != 2 || foundTriggered[[3]string{triggeredOwner.Name, triggeredOwner.Name, "YES"}] != 1 || foundTriggered[[3]string{triggeredOwner.Name, "PUBLIC", "NO"}] != 1 {
 		t.Fatal("triggered_update_columns UDT origins", foundTriggered)
+	}
+	routineColumnsType, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13371})
+	if !ok {
+		t.Fatal("routine_column_usage row type is absent")
+	}
+	routineColumnsOwner, err := in.Roles.Descriptor(routineColumnsType.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(foundRoutineColumns) != 2 || foundRoutineColumns[[3]string{routineColumnsOwner.Name, routineColumnsOwner.Name, "YES"}] != 1 || foundRoutineColumns[[3]string{routineColumnsOwner.Name, "PUBLIC", "NO"}] != 1 {
+		t.Fatal("routine_column_usage UDT origins", foundRoutineColumns)
 	}
 }
 

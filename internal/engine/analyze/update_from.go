@@ -19,6 +19,7 @@ func (b *Binder) mutationTargetNamespace() QueryNamespace {
 		Columns:          columns,
 		Schema:           b.Query.Auth.ReadCatalog().Get(b.Target.Relation.Namespace()).Name(),
 		LateralForbidden: true,
+		mutationTarget:   true,
 	}
 	if b.Target.Relation.HasSystemAttributes() {
 		qualifier.SystemOccurrence = -1 // Current physical mutation target.

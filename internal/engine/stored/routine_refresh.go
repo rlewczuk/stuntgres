@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -13,6 +14,136 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
+
+// A retired read can disappear only from a checked whole-row source of this
+// action. Ordinary dependencies and write captures are never retired here.
+type routineRetiredReads map[ids.ObjectRef]struct{}
+
+func (reads routineRetiredReads) contains(ref ids.ObjectRef, attribute int32) bool {
+	ref.Address.SubID = attribute
+	_, found := reads[ref]
+	return found
+}
+
+func (reads routineRetiredReads) prune(dependencies []catalog.ExpressionDependency) []catalog.ExpressionDependency {
+	return slices.DeleteFunc(dependencies, func(dependency catalog.ExpressionDependency) bool {
+		_, retired := reads[dependency.Ref]
+		return retired && dependency.Purpose == catalog.DerivedColumnDependency
+	})
+}
+
+// New whole-row members are runtime reads, not a rewrite of the original
+// dependency manifest. Surviving ACL uses keep their capture order.
+func appendNewWholeRowUses(uses []int, old, current *catalog.Relation) []int {
+	for slot, attribute := range current.Attributes {
+		if !old.HasAttribute(attribute) {
+			uses = append(uses, slot)
+		}
+	}
+	return uses
+}
+
+func retiredRoutineWholeRowReads(read catalog.Read, action RuleAction, dependencies []catalog.ExpressionDependency) (routineRetiredReads, error) {
+	var retired routineRetiredReads
+	scanReads := func(ref ids.ObjectRef, relation *catalog.Relation, uses []int, supplemental func(int32) bool) {
+		if relation == nil || ref.Address != relation.Address() ||
+			ref.Domain() == nil || ref.Domain() != read.Domain() || ref.Epoch != read.Epoch() {
+			return
+		}
+		current, ok := read.Relation(ref.Address)
+		if !ok || current == relation || len(current.ColumnMeta.Dropped) == 0 {
+			return
+		}
+		for _, slot := range uses {
+			if slot < 0 || slot >= len(relation.Attributes) {
+				continue // Binding remapping still validates the original slot.
+			}
+			attribute := relation.Attributes[slot]
+			if _, dropped := current.ColumnMeta.Dropped[attribute]; !dropped || current.HasAttribute(attribute) {
+				continue
+			}
+			member := ref
+			member.Address.SubID = attribute
+			derived, direct := false, false
+			for _, dependency := range dependencies {
+				if dependency.Ref == member {
+					if dependency.Purpose == catalog.DerivedColumnDependency {
+						derived = derived || dependency.Revision != 0
+					} else {
+						direct = true
+					}
+				}
+			}
+			if !direct && (derived || supplemental(attribute)) {
+				if retired == nil {
+					retired = make(routineRetiredReads)
+				}
+				retired[member] = struct{}{}
+			}
+		}
+	}
+	scan := func(binding analyze.Binding) {
+		if binding.WholeRowRead {
+			var extras map[int32]bool
+			scanned := false
+			scanReads(binding.Ref, binding.Relation, binding.UsedColumns, func(attribute int32) bool {
+				if !scanned {
+					extras = routineTargetRowExtras(binding)
+					scanned = true
+				}
+				return extras[attribute]
+			})
+		}
+		for _, source := range binding.QuerySources {
+			if source.WholeRowRead {
+				scanReads(source.Ref, source.Relation, source.Uses, func(attribute int32) bool {
+					return source.FrozenAttributes != nil && !slices.Contains(source.FrozenAttributes, attribute)
+				})
+			}
+		}
+	}
+	scan(action.binding)
+	err := VisitRuleModifiers(action.binding, func(_ *plan.CTEDefinition, mutation *analyze.Binding) error {
+		scan(*mutation)
+		return nil
+	})
+	return retired, err
+}
+
+// Runtime-only target members are explicitly marked by retagging. They may
+// retire too, but never override a written dependency.
+func routineTargetRowExtras(binding analyze.Binding) map[int32]bool {
+	var extras map[int32]bool
+	visit := func(bound expr.Expr) {
+		analyze.WalkQueryArgumentExpression(bound, func(bound expr.Expr) {
+			var column plan.ColumnExpr
+			switch n := bound.(type) {
+			case plan.ColumnExpr:
+				column = n
+			case plan.ReturningColumnExpr:
+				column = n.ColumnExpr
+			default:
+				return
+			}
+			owner := column.Origin
+			owner.Address.SubID = 0
+			if column.WholeRowExtra && owner == binding.Ref {
+				if extras == nil {
+					extras = make(map[int32]bool)
+				}
+				extras[column.Origin.Address.SubID] = true
+			}
+		})
+	}
+	VisitRuleActionExpressions(binding, visit)
+	if conflict := binding.Insert.Conflict; conflict != nil && conflict.Update != nil {
+		visit(conflict.Update.Predicate)
+		for _, assignment := range conflict.Update.Assignments {
+			visit(assignment)
+		}
+	}
+	return extras
+}
 
 // ValidateRoutineCallIdentities checks frozen calls against current declarations
 // without replacing their captured handles. A handle and its lifetime manifest

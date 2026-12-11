@@ -151,6 +151,7 @@ func icProviderInventory(c *icCase) {
 		"information_schema.enabled_roles":                   strings.Fields("role_name"),
 		"information_schema.applicable_roles":                strings.Fields("grantee role_name is_grantable"),
 		"information_schema.key_column_usage":                fixture.KCUColumns,
+		"information_schema.routine_column_usage":            strings.Fields("specific_catalog specific_schema specific_name routine_catalog routine_schema routine_name table_catalog table_schema table_name column_name"),
 		"information_schema.routine_table_usage":             rtuColumns,
 		"information_schema.routine_sequence_usage":          rsuColumns,
 		"information_schema.routine_routine_usage":           rruColumns,

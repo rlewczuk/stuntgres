@@ -225,6 +225,9 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 			e.WholeName != o.WholeName ||
 			e.WholeSource.Namespace != o.WholeSource.Namespace ||
 			e.WholeSource.Qualifier != o.WholeSource.Qualifier ||
+			e.WholeSource.Target != o.WholeSource.Target ||
+			e.WholeSource.TargetName != o.WholeSource.TargetName ||
+			e.WholeSource.Transition != o.WholeSource.Transition ||
 			!comparison.SameFrame(e.WholeSource.Frame, o.WholeSource.Frame) ||
 			e.PresenceSlot != o.PresenceSlot ||
 			!comparison.SameFrame(e.PresenceFrame, o.PresenceFrame) ||

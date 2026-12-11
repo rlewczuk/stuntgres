@@ -3,7 +3,6 @@ package stored
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"stuntgres/internal/engine/analyze"
@@ -61,22 +60,14 @@ func ruleSourceColumnSQL(
 		if err != nil {
 			return "", err
 		}
-		return action.policy.identifier("_rule_source_"+strconv.Itoa(node.Occurrence)) + "." + column, nil
-	case *plan.FunctionFromNode:
-		return action.policy.identifier("_rule_function_"+strconv.Itoa(node.ViewOrdinal)) + "." + action.policy.identifier(node.Schema()[slot].Name), nil
-	case *plan.DerivedNode:
-		if values, _ := viewValuesSource(node); values != nil {
-			return action.policy.identifier("_rule_values_"+strconv.Itoa(values.ViewOrdinal)) + "." + action.policy.identifier(node.Schema()[slot].Name), nil
-		}
-		return action.policy.identifier("_rule_source_"+strconv.Itoa(node.Ordinal)) + "." + action.policy.identifier(node.Schema()[slot].Name), nil
+		return action.replayQualifier(replayRangeOf(node)) + "." + column, nil
 	case *plan.ProjectNode, *plan.SortNode, *plan.LimitNode, *plan.EvaluationNode:
-		values, ok := analyze.ViewFromRoot(node).(*plan.ValuesNode)
-		if !ok {
+		if _, ok := analyze.ViewFromRoot(node).(*plan.ValuesNode); !ok {
 			return "", fmt.Errorf("stuntgres: missing rule VALUES namespace")
 		}
-		return action.policy.identifier("_rule_values_"+strconv.Itoa(values.ViewOrdinal)) + "." + action.policy.identifier(node.Schema()[slot].Name), nil
-	case *plan.ValuesNode:
-		return action.policy.identifier("_rule_values") + "." + action.policy.identifier(node.Schema()[slot].Name), nil
+		return action.replayQualifier(replayRangeOf(root)) + "." + action.policy.identifier(root.Schema()[slot].Name), nil
+	case *plan.FunctionFromNode, *plan.DerivedNode, *plan.ValuesNode:
+		return action.replayQualifier(replayRangeOf(root)) + "." + action.policy.identifier(root.Schema()[slot].Name), nil
 	}
 	return "", fmt.Errorf("stuntgres: missing rule source namespace for %T", root)
 }
@@ -147,5 +138,5 @@ func ruleValuesFromSQL(ctx context.Context, view catalog.Read, root plan.Node, a
 	if syntax.Lateral {
 		prefix = "LATERAL "
 	}
-	return prefix + "(" + text + ") AS " + action.policy.identifier("_rule_values_"+strconv.Itoa(values.ViewOrdinal)) + "(" + strings.Join(names, ", ") + ")", nil
+	return prefix + "(" + text + ") AS " + action.replayQualifier(replayRangeOf(root)) + "(" + strings.Join(names, ", ") + ")", nil
 }

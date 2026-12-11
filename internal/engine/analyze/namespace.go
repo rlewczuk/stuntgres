@@ -22,6 +22,8 @@ type QueryColumn struct {
 	Leaf, Physical int               // -1 identifies a computed merged value.
 	Scan           *plan.DerivedNode // Records each read column of a FROM subquery or CTE scan.
 	HideStar       bool              // Generated CYCLE columns are explicit-only in their owning WITH definitions.
+	rangeOwner     *catalog.Relation // A named function result's declaration, not a tuple read.
+	rangeAttribute int32
 }
 
 // QueryQualifier is a range-table name a query level can qualify columns
@@ -37,6 +39,8 @@ type QueryQualifier struct {
 	SourceRoot                    plan.Node
 	NullExtended                  bool
 	LateralForbidden              bool // A DML target cannot correlate into its source, even with LATERAL.
+	mutationTarget                bool // The qualifier owns the command target row, not a FROM occurrence.
+	relationOccurrence            int  // One-based named FROM leaf, including relations without system attributes.
 	SystemOccurrence              int  // Positive: one-based source; -1: physical DML target; zero: none.
 	SystemColumnsHidden           bool // JOIN operands remain qualified-only.
 }

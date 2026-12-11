@@ -3,6 +3,7 @@ package stored
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -12,12 +13,12 @@ import (
 )
 
 // prepareNamespaces uses retained target aliases and the same frozen source
-// namespace/slot authority as SELECT display. Replay keeps its existing target
-// naming and positional source bridges.
+// namespace/slot authority as SELECT display. Replay allocates its positional
+// source names separately from the catalog display range table.
 func (a *ruleRendering) prepareNamespaces(ctx context.Context, view catalog.Read) error {
 	a.sourceRoot, a.sourceSlots, a.sourceText = nil, nil, ""
 	a.targetAlias, a.names = "", nil
-	if !a.policy.Rule {
+	if !a.policy.Rule && (!a.binding.WholeRowRead || a.presentation == nil || a.presentation.parts.ActionSyntax == nil) {
 		return nil
 	}
 	switch syntax := a.syntax.(type) {
@@ -27,6 +28,11 @@ func (a *ruleRendering) prepareNamespaces(ctx context.Context, view catalog.Read
 		a.targetAlias = syntax.Alias.Text
 	case *parser.Delete:
 		a.targetAlias = syntax.Alias.Text
+	case *parser.Merge:
+		a.targetAlias = syntax.Alias.Text
+	}
+	if !a.policy.Rule {
+		return nil
 	}
 	r := a.renderer(a.presentation)
 	var project *plan.ProjectNode
@@ -80,6 +86,112 @@ func (a *ruleRendering) prepareNamespaces(ctx context.Context, view catalog.Read
 	return nil
 }
 
+// Relations have a stable occurrence shared by execution and frozen render
+// frames. Other range items use the statement's FROM node itself.
+type replayRange struct {
+	node       plan.Node
+	occurrence int
+}
+
+func replayRangeOf(root plan.Node) replayRange {
+	if source, ok := root.(*plan.SourceNode); ok {
+		return replayRange{occurrence: source.Occurrence}
+	}
+	return replayRange{node: root}
+}
+
+func (r replayRange) preferredName() string {
+	switch n := r.node.(type) {
+	case nil:
+		return "_rule_source_" + strconv.Itoa(r.occurrence)
+	case *plan.DerivedNode:
+		if n.CTE != nil {
+			return "_rule_source_" + strconv.Itoa(n.Ordinal)
+		}
+		if values, _ := viewValuesSource(n); values != nil {
+			return "_rule_values_" + strconv.Itoa(values.ViewOrdinal)
+		}
+		return "_rule_source_" + strconv.Itoa(n.Ordinal)
+	case *plan.FunctionFromNode:
+		return "_rule_function_" + strconv.Itoa(n.ViewOrdinal)
+	case *plan.ProjectNode, *plan.SortNode, *plan.LimitNode, *plan.EvaluationNode:
+		if values, _ := viewValuesSource(n); values != nil {
+			return "_rule_values_" + strconv.Itoa(values.ViewOrdinal)
+		}
+	case *plan.ValuesNode:
+		return "_rule_values"
+	}
+	return ""
+}
+
+func (a ruleRendering) mutationSource() plan.Node {
+	if a.binding.Update != nil {
+		return a.binding.Update.From
+	}
+	if a.binding.Merge != nil {
+		return a.binding.Merge.Source
+	}
+	return a.binding.Delete.Using
+}
+
+func (a *ruleRendering) prepareReplayAliases(target string) {
+	a.replayAliases = nil
+	root := a.mutationSource()
+	if root == nil {
+		return
+	}
+	if a.targetAlias != "" {
+		target = a.targetAlias
+	}
+	used := map[string]int{target: 0}
+	if a.binding.Returning != nil && a.presentation != nil && a.presentation.parts.ActionSyntax != nil {
+		if returning := a.returningSyntax(); returning != nil {
+			for _, option := range returning.Aliases {
+				used[option.Alias.Text] = 0
+			}
+		}
+	}
+	a.allocateReplayAliases(root, used)
+}
+
+func (a *ruleRendering) allocateReplayAliases(root plan.Node, used map[string]int) {
+	if join, ok := root.(*plan.JoinNode); ok {
+		a.allocateReplayAliases(join.Left, used)
+		a.allocateReplayAliases(join.Right, used)
+		return
+	}
+	key := replayRangeOf(root)
+	base := key.preferredName()
+	if base == "" {
+		return
+	}
+	name := base
+	if suffix, conflict := used[base]; conflict {
+		for {
+			suffix++
+			// Do not take another range's preferred numeric alias.
+			name = base + "_r" + strconv.Itoa(suffix)
+			if _, taken := used[name]; !taken {
+				break
+			}
+		}
+		used[base] = suffix
+		if a.replayAliases == nil {
+			a.replayAliases = make(map[replayRange]string)
+		}
+		a.replayAliases[key] = name
+	}
+	used[name] = 0
+}
+
+func (a ruleRendering) replayQualifier(key replayRange) string {
+	name := a.replayAliases[key]
+	if name == "" {
+		name = key.preferredName()
+	}
+	return a.policy.identifier(name)
+}
+
 func (a ruleRendering) targetDeclaration(name string) string {
 	if a.policy.Rule {
 		only := false
@@ -108,6 +220,17 @@ func (a ruleRendering) targetQualifier(relation *catalog.Relation) string {
 		return a.policy.identifier(a.targetAlias)
 	}
 	return a.policy.identifier(relation.Name())
+}
+
+func (a ruleRendering) mutationWholeRowSQL(view catalog.Read, source plan.WholeRowSource) (string, error) {
+	relation, ok := view.Relation(source.Target.Address)
+	if !ok || source.Target != a.binding.Ref || !ViewReferenceValid(view, nil, source.Target) {
+		return "", ids.ErrCatalogReplaced
+	}
+	if source.Transition {
+		return a.policy.identifier(source.TargetName), nil
+	}
+	return a.targetQualifier(relation), nil
 }
 
 func ruleReturningNatural(view catalog.Read, expression expr.Expr, action ruleRendering) (string, error) {

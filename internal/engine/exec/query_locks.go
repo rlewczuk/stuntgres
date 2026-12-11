@@ -69,6 +69,7 @@ type QueryLockLineage struct {
 	cacheOccurrences []int
 	CurrentOrder     []sqltype.Value
 	CurrentIndex     int
+	recheckRow       []sqltype.Value // Borrowed logical tuple of the current EPQ candidate.
 	state            *State
 }
 
@@ -169,10 +170,18 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		}
 		frozen := lineage.Stage.Row(frozenIndex)
 		child.BindQueryIdentity(lineage.Stage, frozenIndex)
-		if project, ok := lineage.Root.(*plan.ProjectNode); ok && !source.Barrier && !project.FrozenValues {
-			return recheckLockedProjection(project, lineage.Inputs, rows, &child, scratch, offset, frozen, true)
+		var row []sqltype.Value
+		var ok bool
+		var err error
+		if project, isProject := lineage.Root.(*plan.ProjectNode); isProject && !source.Barrier && !project.FrozenValues {
+			row, ok, err = recheckLockedProjection(project, lineage.Inputs, rows, &child, scratch, offset, frozen, true)
+		} else {
+			row, ok, err = RecheckLockedQuery(lineage.Root, lineage.Inputs, rows, &child, scratch, offset, frozen)
 		}
-		return RecheckLockedQuery(lineage.Root, lineage.Inputs, rows, &child, scratch, offset, frozen)
+		if ok && err == nil {
+			lineage.recheckRow = row
+		}
+		return row, ok, err
 	}
 	occurrence := source.Identity.Occurrence
 	if source.Inheritance.Segments != nil && source.Identity.Occurrences != nil {

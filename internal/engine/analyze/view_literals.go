@@ -392,7 +392,17 @@ func (w *viewLiteralWalker) columnExpr(raw parser.Expr) error {
 		w.b.Capture.Columns[w.path] = captured
 		return nil
 	}
-	if row, ok := w.bound.(plan.RowExpr); ok && (row.WholeNames != nil || row.RuleSide != 0) {
+	switch row := w.bound.(type) {
+	case plan.RowExpr:
+		if row.WholeNames == nil && row.RuleSide == 0 && row.WholeSource.Target == (ids.ObjectRef{}) {
+			break
+		}
+		w.b.Capture.CaptureViewComposite(w.path, CompositeWholeRow, row, nil)
+		return nil
+	case plan.ReturningWholeRowExpr:
+		if row.WholeSource.Target == (ids.ObjectRef{}) {
+			break
+		}
 		w.b.Capture.CaptureViewComposite(w.path, CompositeWholeRow, row, nil)
 		return nil
 	}

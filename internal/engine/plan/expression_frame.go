@@ -134,6 +134,7 @@ func (e ReturningColumnExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 type ReturningWholeRowExpr struct {
 	expr.Info
 	Members      []expr.Expr
+	WholeSource  WholeRowSource
 	Scope, Frame uint32
 	Old          bool
 	Merge        bool

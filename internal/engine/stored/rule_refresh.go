@@ -8,45 +8,116 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
+// INSERT values and write targets keep their positional input order. These
+// parallel metadata lanes instead follow the physical destination slots.
+func refreshInsertSlotLane[T any](old, current *catalog.Relation, lane []T, missing T) ([]T, error) {
+	if len(lane) == 0 {
+		return lane, nil
+	}
+	if len(lane) != len(old.Attributes) {
+		return nil, ids.ErrCatalogReplaced
+	}
+	next := make([]T, len(current.Attributes))
+	for slot, attribute := range current.Attributes {
+		original := old.IndexForAttribute(attribute)
+		if original >= 0 {
+			next[slot] = lane[original]
+		} else {
+			next[slot] = missing
+		}
+	}
+	return next, nil
+}
+
 func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalog.Relation) (analyze.Binding, error) {
+	return refreshRuleBinding(catalog, b, current, nil, false)
+}
+
+func refreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalog.Relation, retired routineRetiredReads, routineRows bool) (analyze.Binding, error) {
 	old := b.Relation
 	if slices.Equal(old.Attributes, current.Attributes) {
 		b.Relation = current
 		return b, nil
 	}
-	slots := func(original []int) ([]int, error) {
-		next := slices.Clone(original)
-		for i, slot := range original {
+	remapSlots := func(original []int, retireReads bool) ([]int, error) {
+		growing := retireReads && routineRows && b.WholeRowRead
+		if len(original) == 0 && !growing {
+			return original, nil
+		}
+		capacity := len(original)
+		if growing {
+			capacity = len(current.Attributes)
+		}
+		next := make([]int, 0, capacity)
+		for _, slot := range original {
 			if slot < 0 || slot >= len(old.Attributes) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			next[i] = slices.Index(current.Attributes, old.Attributes[slot])
-			if next[i] < 0 {
+			attribute := old.Attributes[slot]
+			live := current.IndexForAttribute(attribute)
+			if live < 0 {
+				if retireReads && b.WholeRowRead && retired.contains(b.Ref, attribute) {
+					continue
+				}
 				return nil, ids.ErrCatalogReplaced
 			}
+			next = append(next, live)
+		}
+		if growing {
+			next = appendNewWholeRowUses(next, old, current)
 		}
 		return next, nil
 	}
+	slots := func(original []int) ([]int, error) { return remapSlots(original, false) }
+	reads := func(original []int) ([]int, error) { return remapSlots(original, true) }
 	var err error
 	b.Targets, err = slots(b.Targets)
 	if err != nil {
 		return b, err
 	}
-	b.UsedColumns, err = slots(b.UsedColumns)
+	b.UsedColumns, err = reads(b.UsedColumns)
 	if err != nil {
 		return b, err
 	}
+	b.Insert.Defaults, err = refreshInsertSlotLane(old, current, b.Insert.Defaults, nil)
+	if err != nil {
+		return b, err
+	}
+	b.Insert.DefaultOrigins, err = refreshInsertSlotLane(old, current, b.Insert.DefaultOrigins, analyze.DefaultOrigin{})
+	if err != nil {
+		return b, err
+	}
+	b.Insert.IdentityDiscard, err = refreshInsertSlotLane(old, current, b.Insert.IdentityDiscard, false)
+	if err != nil {
+		return b, err
+	}
+	b.Insert.Projection, err = refreshInsertSlotLane(old, current, b.Insert.Projection, -1)
+	if err != nil {
+		return b, err
+	}
+	originalReturning := b.Returning
 	if b.Insert.Conflict != nil {
-		conflict, err := refreshRuleConflict(catalog, b, current, slots)
+		conflict, err := refreshRuleConflict(catalog, b, current, slots, reads)
 		if err != nil {
 			return b, err
 		}
 		b.Insert.Conflict = conflict
 	}
 	leaf := func(expr expr.Expr) (expr.Expr, bool, error) {
+		if column, ok := expr.(plan.ColumnExpr); ok && column.WholeRowExtra && column.Scope == 1 && column.Frame == 1 {
+			owner := column.Origin
+			owner.Address.SubID = 0
+			if owner == b.Ref && old.IndexForAttribute(column.Origin.Address.SubID) < 0 {
+				if current.IndexForAttribute(column.Origin.Address.SubID) != column.Slot {
+					return nil, false, ids.ErrCatalogReplaced
+				}
+				return column, false, nil
+			}
+		}
 		if column, ok := expr.(plan.ColumnExpr); ok && column.Scope == 1 && column.Frame == 1 && column.Slot >= len(old.Columns) {
 			column.Slot += len(current.Columns) - len(old.Columns)
 			if column.Virtual != nil {
@@ -55,15 +126,19 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 			return column, true, nil
 		}
 		column, ok := expr.(plan.ColumnExpr)
-		if !ok || column.Origin.Address.ObjectID != b.Ref.Address.ObjectID {
+		if !ok || column.Origin.Domain() != b.Ref.Domain() || column.Origin.Epoch != b.Ref.Epoch ||
+			column.Origin.Address.ClassID != b.Ref.Address.ClassID || column.Origin.Address.ObjectID != b.Ref.Address.ObjectID {
 			return expr, false, nil
 		}
 		if !(column.Scope == 0 && column.Frame == 0) && !(column.Scope == 1 && column.Frame == 1 && column.Slot < len(old.Columns)) {
 			return expr, false, nil
 		}
-		column.Slot = slices.Index(current.Attributes, column.Origin.Address.SubID)
+		column.Slot = current.IndexForAttribute(column.Origin.Address.SubID)
 		if column.Slot < 0 {
 			return nil, false, ids.ErrCatalogReplaced
+		}
+		if column.Virtual != nil {
+			column.RowWidth = len(current.Columns)
 		}
 		return column, true, nil
 	}
@@ -95,6 +170,10 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 	}
 	if b.Returning != nil {
 		next := *b.Returning
+		next.Reads, err = reads(next.Reads)
+		if err != nil {
+			return b, err
+		}
 		next.Expressions = slices.Clone(next.Expressions)
 		for i, expr := range next.Expressions {
 			next.Expressions[i], err = mapExpr(expr)
@@ -103,6 +182,9 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 			}
 		}
 		b.Returning = &next
+		if conflict := b.Insert.Conflict; conflict != nil && conflict.Returning == originalReturning {
+			conflict.Returning = b.Returning
+		}
 	}
 	if b.Update != nil {
 		u := *b.Update
@@ -128,12 +210,11 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 		return b, err
 	}
 	if b.Merge != nil {
-		mapper := NewRuleTreeMapper(catalog, nil, 0, nil, RuleTreeMapping{Leaf: leaf})
-		mapped, mapErr := MapRuleBindingRecipes(analyze.Binding{Merge: b.Merge}, mapper)
-		if mapErr != nil {
-			return b, mapErr
+		merge := *b.Merge
+		merge.On, err = mapExpr(merge.On)
+		if err != nil {
+			return b, err
 		}
-		merge := *mapped.Merge
 		merge.InsertTargets, err = slots(merge.InsertTargets)
 		if err != nil {
 			return b, err
@@ -143,13 +224,22 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 			return b, err
 		}
 		merge.TargetWidth = len(current.Columns)
+		merge.Arms = slices.Clone(merge.Arms)
 		for i := range merge.Arms {
-			if merge.Arms[i].Input.Relation == nil {
-				continue
+			arm := &merge.Arms[i]
+			// NOT MATCHED BY TARGET has a source-only frame. In other arms
+			// the target prefix shifts, but the source producer never does.
+			if arm.Match != parser.MergeNotMatched {
+				arm.Condition, err = mapExpr(arm.Condition)
+				if err != nil {
+					return b, err
+				}
 			}
-			merge.Arms[i].Input, err = RefreshRuleBinding(catalog, merge.Arms[i].Input, current)
-			if err != nil {
-				return b, err
+			if arm.Input.Relation != nil {
+				arm.Input, err = refreshRuleBinding(catalog, arm.Input, current, retired, routineRows)
+				if err != nil {
+					return b, err
+				}
 			}
 		}
 		b.Merge = &merge
@@ -162,7 +252,7 @@ func refreshRuleConflict(
 	catalog catalog.Read,
 	b analyze.Binding,
 	current *catalog.Relation,
-	slots func([]int) ([]int, error),
+	slots, reads func([]int) ([]int, error),
 ) (*analyze.InsertConflict, error) {
 	c := *b.Insert.Conflict
 	var err error
@@ -178,15 +268,25 @@ func refreshRuleConflict(
 	if err != nil {
 		return nil, err
 	}
-	c.ActionReads, err = slots(c.ActionReads)
+	c.ActionReads, err = reads(c.ActionReads)
 	if err != nil {
 		return nil, err
+	}
+	sharedReturning := c.Returning == b.Returning
+	if sharedReturning {
+		c.Returning = nil // The command refreshes the shared RETURNING recipe.
 	}
 	oldWidth, width := len(b.Relation.Attributes), len(current.Attributes)
 	leaf := func(expr expr.Expr) (expr.Expr, bool, error) {
 		column, ok := expr.(plan.ColumnExpr)
 		if !ok || column.Origin.Address.ClassID != b.Ref.Address.ClassID || column.Origin.Address.ObjectID != b.Ref.Address.ObjectID {
 			return expr, false, nil
+		}
+		if column.WholeRowExtra && b.Relation.IndexForAttribute(column.Origin.Address.SubID) < 0 {
+			if current.IndexForAttribute(column.Origin.Address.SubID) != column.Slot {
+				return nil, false, ids.ErrCatalogReplaced
+			}
+			return column, false, nil
 		}
 		if !(column.Scope == 0 && column.Frame == 0) && !(column.Scope == 1 && column.Frame == 1) {
 			return expr, false, nil
@@ -213,6 +313,9 @@ func refreshRuleConflict(
 		return nil, err
 	}
 	c = *mapped.Insert.Conflict
+	if sharedReturning {
+		c.Returning = b.Returning
+	}
 	c.Width = width
 	return &c, nil
 }

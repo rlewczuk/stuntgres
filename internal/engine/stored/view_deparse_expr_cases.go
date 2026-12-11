@@ -24,7 +24,7 @@ func (f *expressionSQLFrame) starExprSQL() (string, error) {
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing frozen scalar star")
 	}
-	base, err := f.v.wholeRowSQL(captured, false)
+	base, err := f.v.wholeRowSQL(f.catalogView, captured, false)
 	if err != nil {
 		return "", err
 	}

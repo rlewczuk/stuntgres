@@ -118,6 +118,7 @@ func describe(
 	if definition != nil {
 		binder.Params.RoutineName, binder.Params.RoutineNames = name, definition.Names
 		binder.Consumer.frozenDefinition = definition.Standard
+		binder.captureDerivedColumns = definition.Standard
 		if !definition.Standard {
 			binder.Params.routineInputCollation = inputCollation
 		}

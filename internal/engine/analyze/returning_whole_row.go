@@ -44,16 +44,20 @@ func (b *Binder) returningWholeRow(
 	}
 	members := make([]expr.Expr, len(relation.Columns))
 	scope := &queryBindingScope{relation: relation, frame: frame, returning: aliases}
+	purpose := b.rowMemberPurpose(wholeRow)
 	for i := range members {
 		if aliases.mode == returningMerge && side == plan.MergeDefaultSide {
-			column := b.columnAtOf(relation, i, pos).(plan.ColumnExpr)
+			column := b.columnAtOf(relation, i, pos, purpose).(plan.ColumnExpr)
 			column.Frame = frame
 			members[i] = column
 		} else {
-			members[i] = b.returningColumnInScope(scope, i, pos, !old, false)
+			members[i] = b.returningColumnInScope(scope, i, pos, !old, false, purpose)
 		}
 	}
 	info := b.Info(sqltype.Usage{Type: descriptor.SQLType, Typmod: -1}, pos, expr.Properties{RowDependent: true})
 	b.releaseReturningVar(&info, frame, 0, releaseReturningSide(side == plan.MergeNewSide, side != plan.MergeDefaultSide), true)
-	return plan.ReturningWholeRowExpr{Info: info, Members: members, Scope: 1, Frame: frame, Old: old, Merge: aliases.mode == returningMerge, Side: side}, true, nil
+	return plan.ReturningWholeRowExpr{
+		Info: info, Members: members, Scope: 1, Frame: frame, Old: old, Merge: aliases.mode == returningMerge, Side: side,
+		WholeSource: b.frozenMutationWholeRow(b.Target.Ref, name, frame, name != aliases.target),
+	}, true, nil
 }

@@ -248,10 +248,16 @@ func (c *Context) WholeRowNullPresence(node expr.Expr) (handled, absent bool, er
 	if !ok || row.WholeNames == nil {
 		return false, false, nil
 	}
-	if row.Usage.Type == nil ||
-		!row.Usage.Type.Concrete() ||
-		!row.Usage.Type.BaseType().IsComposite() ||
-		len(row.Fields) != row.Usage.Type.BaseType().CompositeLen() {
+	if row.Usage.Type == nil || !row.Usage.Type.Concrete() || !row.Usage.Type.BaseType().IsComposite() {
+		return true, false, fmt.Errorf("stuntgres: invalid null-count argument type")
+	}
+	width := row.Usage.Type.BaseType().CompositeLen()
+	if row.FieldProjection != nil {
+		// A refreshed row retains its original expressions. Null counting
+		// only needs presence; it never reads the live or frozen members.
+		width = len(row.FieldProjection)
+	}
+	if len(row.Fields) != width {
 		return true, false, fmt.Errorf("stuntgres: invalid null-count argument type")
 	}
 	absent, err = c.RowAbsent(row)

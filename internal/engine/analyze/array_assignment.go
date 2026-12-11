@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -180,6 +181,11 @@ func (b *Binder) bindAssignmentTargetPath(
 				}
 				target.Destination = target.Next.Destination
 			}
+			if b.captureDerivedColumns {
+				if err := b.captureAssignmentField(shape, target.Attribute); err != nil {
+					return nil, err
+				}
+			}
 			return target, nil
 		}
 		if b.PL != nil {
@@ -216,4 +222,24 @@ func (b *Binder) bindAssignmentTargetPath(
 		target.Destination = target.Next.Destination
 	}
 	return target, nil
+}
+
+// A bound field step is a FieldStore dependency, not a read of its row owner.
+func (b *Binder) captureAssignmentField(shape *sqltype.Descriptor, attribute int32) error {
+	descriptor, _ := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
+	typ, ok := descriptor.(*catalog.Type)
+	if !ok || typ.OwningRelation == (ids.ObjectAddress{}) {
+		return nil
+	}
+	descriptor, _ = b.definitionDescriptor(typ.OwningRelation)
+	owner, ok := descriptor.(*catalog.Relation)
+	if !ok || typ.SQLType != shape || owner.RowType != shape.ID() ||
+		attribute <= 0 || owner.IndexForAttribute(attribute) < 0 {
+		return fmt.Errorf("stuntgres: invalid composite assignment field owner")
+	}
+	address := owner.Address()
+	address.SubID = attribute
+	read := b.BindingCatalog()
+	b.dependency(read.CatalogOwner().Domain.Ref(read.Epoch(), address), owner.Revision())
+	return nil
 }

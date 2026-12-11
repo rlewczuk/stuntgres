@@ -6,11 +6,12 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 )
 
-func (v *QueryRenderer) wholeRowSQL(captured analyze.TypeOccurrence, value bool) (string, error) {
+func (v *QueryRenderer) wholeRowSQL(view catalog.Read, captured analyze.TypeOccurrence, value bool) (string, error) {
 	if captured.RuleSide != 0 {
 		if captured.RuleSide > 2 || captured.Kind != analyze.CompositeWholeRow {
 			return "", fmt.Errorf("stuntgres: invalid rendered pseudo whole row")
@@ -25,6 +26,16 @@ func (v *QueryRenderer) wholeRowSQL(captured analyze.TypeOccurrence, value bool)
 			return "", fmt.Errorf("stuntgres: missing pseudo whole-row namespace")
 		}
 		return v.Presentation.identifier(v.rule.rootNames.pseudoName(captured.RuleSide == 1)) + ".*", nil
+	}
+	if captured.Source.Target != (ids.ObjectRef{}) {
+		if v.rule.action == nil {
+			return "", fmt.Errorf("stuntgres: missing rendered whole-row mutation context")
+		}
+		qualifier, err := v.rule.action.mutationWholeRowSQL(view, captured.Source)
+		if err != nil || value {
+			return qualifier, err
+		}
+		return qualifier + ".*", nil
 	}
 	rendered, ok := v.wholeRows[captured.Source]
 	if !ok || rendered.sql == "" {

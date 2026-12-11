@@ -23,6 +23,7 @@ var ivBuiltinNames = []struct{ schema, name string }{
 	{"pg_catalog", "pg_available_extension_versions"}, {"pg_catalog", "pg_user_mappings"}, {"pg_catalog", "pg_settings"},
 	{"information_schema", "table_privileges"}, {"information_schema", "data_type_privileges"},
 	{"information_schema", "user_mappings"}, {"information_schema", "key_column_usage"},
+	{"information_schema", "routine_column_usage"},
 	{"information_schema", "routine_sequence_usage"}, {"information_schema", "character_sets"},
 	{"information_schema", "collations"},
 	{"information_schema", "schemata"},

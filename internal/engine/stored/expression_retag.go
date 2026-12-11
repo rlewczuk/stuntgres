@@ -998,13 +998,98 @@ func validateInstalledRetag(node expr.Expr, view catalog.Read) error {
 	return installedFormOf(node).validate(node, view)
 }
 
+// The mutation frame uses current dense slots. Keep a surviving member's
+// original recipe by stable attribute and let the binding move its slot.
+// Only a newly synthesized member is already in the destination layout.
+func (w *retagWalker) mutationRowMembers(
+	ch retagChildren, source plan.WholeRowSource, old *sqltype.Descriptor,
+	fields []expr.Expr, names []string, wrap func(plan.ColumnExpr) expr.Expr,
+) ([]expr.Expr, []string, bool) {
+	current := w.info.Usage.Type.BaseType()
+	if old == current || !old.IsComposite() || !current.IsComposite() {
+		return fields, names, false
+	}
+	if old.CompositeLen() == current.CompositeLen() {
+		same := true
+		for i := range old.CompositeLen() {
+			if old.CompositeMember(i).Attribute != current.CompositeMember(i).Attribute {
+				same = false
+				break
+			}
+		}
+		if same {
+			return fields, names, false
+		}
+	}
+	relation, ok := w.view.Relation(source.Target.Address)
+	if !ok || source.Target.Domain() != w.view.Domain() || source.Target.Epoch != w.view.Epoch() ||
+		source.Target.Address != relation.Address() || relation.RowType != current.ID() ||
+		old.ID() != current.ID() || len(relation.Columns) != current.CompositeLen() ||
+		len(fields) != old.CompositeLen() || names != nil && len(names) != len(fields) {
+		w.err = fmt.Errorf("stuntgres: invalid retained mutation row shape")
+		return nil, nil, false
+	}
+	next := make([]expr.Expr, current.CompositeLen())
+	var labels []string
+	if names != nil {
+		labels = make([]string, len(next))
+	}
+	for i := range next {
+		member := current.CompositeMember(i)
+		if slot, ok := old.CompositeAttributeIndex(member.Attribute); ok {
+			next[i] = ch.child(fields[slot])
+			if labels != nil {
+				labels[i] = names[slot]
+			}
+			if w.err != nil {
+				return nil, nil, false
+			}
+			continue
+		}
+		if relation.Attributes[i] != member.Attribute || relation.Columns[i].Usage != member.Usage {
+			w.err = fmt.Errorf("stuntgres: incompatible retained mutation row attribute")
+			return nil, nil, false
+		}
+		origin := source.Target
+		origin.Address.SubID = member.Attribute
+		column := plan.ColumnExpr{
+			Info:   expr.Info{Usage: member.Usage, Pos: w.info.Pos, Property: expr.Properties{RowDependent: true}},
+			Origin: origin, Scope: 1, Frame: source.Frame, Slot: i, WholeRowExtra: true,
+		}.WithGeneration(relation, i, 0)
+		next[i] = wrap(column)
+		if labels != nil {
+			labels[i] = member.Name
+		}
+	}
+	return next, labels, true
+}
+
 // rowExpr is the plan.RowExpr case of mapExpressionWithProcedure.
 func (w *retagWalker) rowExpr(ch retagChildren, n plan.RowExpr, node expr.Expr) (expr.Expr, bool, error) {
 	var rebound expr.Expr
+	target := n.WholeSource.Target != (ids.ObjectRef{})
+	if target {
+		var layout bool
+		n.Fields, n.WholeNames, layout = w.mutationRowMembers(ch, n.WholeSource, n.Usage.Type.BaseType(), n.Fields, n.WholeNames,
+			func(column plan.ColumnExpr) expr.Expr {
+				if n.ReturningOld || n.ReturningNull {
+					return plan.ReturningColumnExpr{ColumnExpr: column, Old: n.ReturningOld, Absent: n.ReturningNull}
+				}
+				return column
+			})
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		if layout {
+			w.changed = true
+			n.Info = w.info
+			return w.result(node, n)
+		}
+	}
 	var replaced bool
 	n, replaced, w.err = plan.MapRowAnalysis(n, ch.mapChild)
 	w.changed = w.changed || replaced
-	if w.err == nil {
+	if w.err == nil && !target {
 		var projected bool
 		n, projected, w.err = n.RetagFieldProjection(w.info.Usage.Type.BaseType())
 		w.changed = w.changed || projected
@@ -1225,6 +1310,24 @@ func (w *retagWalker) returningWholeRowExpr(
 	node expr.Expr,
 ) (expr.Expr, bool, error) {
 	var rebound expr.Expr
+	if n.WholeSource.Target != (ids.ObjectRef{}) {
+		var layout bool
+		n.Members, _, layout = w.mutationRowMembers(ch, n.WholeSource, n.Usage.Type.BaseType(), n.Members, nil,
+			func(column plan.ColumnExpr) expr.Expr {
+				if n.Merge && n.Side == plan.MergeDefaultSide {
+					return column
+				}
+				return plan.ReturningColumnExpr{ColumnExpr: column, Old: n.Old, Merge: n.Merge, Side: n.Side}
+			})
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		if layout {
+			w.changed = true
+			n.Info = w.info
+			return w.result(node, n)
+		}
+	}
 	var members []expr.Expr
 	for i, member := range n.Members {
 		next := ch.child(member)

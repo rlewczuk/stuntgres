@@ -117,13 +117,15 @@ const (
 )
 
 type TypeOccurrence struct {
-	Kind       TypeOccurrenceKind
-	Base       sqltype.Usage
-	Attributes []int32
-	Names      []string // Original exposed labels for a selected source star.
-	Function   functions.NullCountKind
-	Source     plan.WholeRowSource
-	RuleSide   uint32 // Actual OLD/NEW whole-row owner, separate from ordinary FROM namespaces.
+	Kind            TypeOccurrenceKind
+	Base            sqltype.Usage
+	Attributes      []int32
+	Names           []string // Original exposed labels for a selected source star.
+	Function        functions.NullCountKind
+	Source          plan.WholeRowSource
+	WholeOccurrence int    // Checked named FROM row's one-based source occurrence.
+	WholeRowValue   bool   // The live row is consumed as one value, not expanded into frozen fields.
+	RuleSide        uint32 // Actual OLD/NEW whole-row owner, separate from ordinary FROM namespaces.
 }
 
 type PreparedTypeKey struct {
@@ -145,13 +147,23 @@ func (c *ViewCapture) CaptureViewComposite(path ViewLiteralPath, kind TypeOccurr
 	}
 	source := plan.WholeRowSource{}
 	var ruleSide uint32
-	if row, ok := base.(plan.RowExpr); ok {
+	var occurrence int
+	var wholeValue bool
+	switch row := base.(type) {
+	case plan.RowExpr:
 		source = row.WholeSource
+		occurrence = row.WholeOccurrence
+		wholeValue = row.WholeRowValue
 		if kind == CompositeWholeRow {
 			ruleSide = row.RuleSide
 		}
+	case plan.ReturningWholeRowExpr:
+		source = row.WholeSource
 	}
-	c.Composites[path] = TypeOccurrence{Kind: kind, Base: base.ResultUsage(), Attributes: attributes, Source: source, RuleSide: ruleSide}
+	c.Composites[path] = TypeOccurrence{
+		Kind: kind, Base: base.ResultUsage(), Attributes: attributes, Source: source, RuleSide: ruleSide,
+		WholeOccurrence: occurrence, WholeRowValue: wholeValue,
+	}
 }
 
 type ViewLiteralClause uint8

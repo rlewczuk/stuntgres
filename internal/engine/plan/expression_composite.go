@@ -3,6 +3,7 @@ package plan
 import (
 	"fmt"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -10,10 +11,14 @@ import (
 type WholeRowSource struct {
 	Namespace, Qualifier int
 	Frame                uint32
+	// A mutation target is a logical row in this frame, not a FROM namespace.
+	Target     ids.ObjectRef
+	TargetName string
+	Transition bool
 }
 
-// A retained named ROW keeps written children for metadata and dependencies.
-// Only a real shape change installs this immutable stable-attribute projection.
+// A retained named row keeps its original expressions and frozen source slots.
+// A shape change installs this immutable stable-attribute projection.
 type RowFieldProjection struct {
 	Attribute int32
 	Slot      int // Current live member, or -1 when that original attribute retired.
@@ -30,6 +35,12 @@ type RowExpr struct {
 	WholeSource     WholeRowSource
 	PresenceSlot    int
 	PresenceFrame   uint32
+	// Checked named FROM rows keep their old expression slots. Members not
+	// present in that layout are read from the admitted occurrence instead.
+	WholeOccurrence int  // One-based, like ColumnExpr.QueryOccurrence.
+	WholeRowValue   bool // Field-only expansions retain their original member demand.
+	WholeRowExtras  bool
+	ReturningOld    bool // UPDATE/DELETE RETURNING uses the old tuple lane.
 	MergeSource     bool
 	ReturningWhole  bool   // Direct whole-row member projection uses the RETURNING output frame.
 	ReturningNull   bool   // DELETE's scalar NEW whole row is NULL, independently of projection.
@@ -71,6 +82,11 @@ func (n RowExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		values[slot] = v
 	}
+	if n.WholeRowExtras {
+		if err := runtime.FillWholeRowExtras(n.PresenceFrame, n.WholeOccurrence, n.Usage.Type.BaseType(), values); err != nil {
+			return sqltype.Value{}, err
+		}
+	}
 	return sqltype.OwnedCompositeValue(n.Usage.Type, values)
 }
 
@@ -89,11 +105,26 @@ func (n RowExpr) FieldSourceIndex(live int) int {
 
 func (n RowExpr) RetagFieldProjection(shape *sqltype.Descriptor) (RowExpr, bool, error) {
 	old := n.Usage.Type.BaseType()
-	if n.Raw == nil || old.ID() == sqltype.Record || !old.IsComposite() || !shape.IsComposite() {
+	if old == shape {
 		return n, false, nil
 	}
-	if n.FieldProjection == nil && shape.CompositeLen() >= old.CompositeLen() {
+	if (n.Raw == nil && (n.WholeSource.Namespace == 0 || n.WholeNames == nil)) || old.ID() == sqltype.Record || !old.IsComposite() || !shape.IsComposite() {
 		return n, false, nil
+	}
+	if n.WholeOccurrence == 0 && n.FieldProjection == nil && shape.CompositeLen() >= old.CompositeLen() {
+		return n, false, nil
+	}
+	if n.FieldProjection == nil && old.CompositeLen() == shape.CompositeLen() {
+		same := true
+		for i := range old.CompositeLen() {
+			if old.CompositeMember(i).Attribute != shape.CompositeMember(i).Attribute {
+				same = false
+				break
+			}
+		}
+		if same {
+			return n, false, nil
+		}
 	}
 	projection := n.FieldProjection
 	changed := false
@@ -123,9 +154,13 @@ func (n RowExpr) RetagFieldProjection(shape *sqltype.Descriptor) (RowExpr, bool,
 			projection[i].Slot = slot
 		}
 	}
-	if live != shape.CompositeLen() {
+	extras := live != shape.CompositeLen()
+	if extras && n.WholeOccurrence == 0 {
 		return n, false, fmt.Errorf("stuntgres: incompatible retained row shape")
 	}
+	extras = extras && n.WholeRowValue
+	changed = changed || n.WholeRowExtras != extras
+	n.WholeRowExtras = extras
 	n.FieldProjection = projection
 	return n, changed, nil
 }

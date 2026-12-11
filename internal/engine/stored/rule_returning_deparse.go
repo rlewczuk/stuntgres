@@ -14,6 +14,8 @@ func (a ruleRendering) returningSyntax() *parser.Returning {
 		return s.Returning
 	case *parser.Delete:
 		return s.Returning
+	case *parser.Merge:
+		return s.Returning
 	}
 	return nil
 }
@@ -37,7 +39,7 @@ func (a ruleRendering) returningAlias(old bool) string {
 // side qualifier from the retained typed occurrence, never from SQL text. Other
 // columns still use their bound source/target identity and current attributes.
 func (a *ruleRendering) prepareReturning() (string, error) {
-	if !a.policy.Rule {
+	if !a.policy.Rule && (a.presentation == nil || a.presentation.parts.ActionSyntax == nil) {
 		return "", nil
 	}
 	a.returning = true

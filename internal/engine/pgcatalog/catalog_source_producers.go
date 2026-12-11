@@ -213,6 +213,7 @@ var producers = [...]Registration{
 	{InfoColumnPrivilegesOID, captureInfoColumnPrivileges},
 	{InfoColumnUdtUsageOID, captureInfoColumnUdtUsage},
 	{InfoTriggeredUpdateColumnsOID, captureInfoTriggeredUpdateColumns},
+	{InfoRoutineColumnUsageOID, captureInfoRoutineColumnUsage},
 	{InfoRoutineTableUsageOID, captureInfoRoutineTableUsage},
 }
 

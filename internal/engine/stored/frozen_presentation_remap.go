@@ -55,17 +55,19 @@ func remapView(
 
 // remapViewWithUnreadLayoutInput carries the arguments of remapViewWithUnreadLayout.
 type remapViewWithUnreadLayoutInput struct {
-	Context       context.Context
-	View          catalog.Read
-	Original      *View
-	Mapping       map[ids.ObjectAddress]ids.ObjectAddress
-	Ref           func(ids.ObjectRef) ids.ObjectRef
-	Typ           func(*sqltype.Descriptor) *sqltype.Descriptor
-	Collation     typedef.CollationRemapper
-	AddressMapper func(ids.ObjectAddress) ids.ObjectAddress
-	Procedure     catalog.ProcedureRemapper
-	Refresh       dependencyRefresh
-	UnreadLayout  unreadViewLayout
+	Context             context.Context
+	View                catalog.Read
+	Original            *View
+	Mapping             map[ids.ObjectAddress]ids.ObjectAddress
+	Ref                 func(ids.ObjectRef) ids.ObjectRef
+	Typ                 func(*sqltype.Descriptor) *sqltype.Descriptor
+	Collation           typedef.CollationRemapper
+	AddressMapper       func(ids.ObjectAddress) ids.ObjectAddress
+	Procedure           catalog.ProcedureRemapper
+	Refresh             dependencyRefresh
+	UnreadLayout        unreadViewLayout
+	RetiredRoutineReads routineRetiredReads
+	RefreshRoutineRows  bool
 }
 
 func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error) {
@@ -78,6 +80,8 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 		originalProcedureMapper(in.Context, in.View, in.Mapping, in.Procedure), in.Refresh,
 	)
 	mapper.unreadLayout = in.UnreadLayout
+	mapper.retiredRoutineReads = in.RetiredRoutineReads
+	mapper.routineRows = in.RefreshRoutineRows
 	return remapViewInput(in, mapper)
 }
 
@@ -94,14 +98,16 @@ func remapViewMapped(
 	mapper *ViewQueryRemapper,
 ) (*View, error) {
 	return remapViewInput(remapViewWithUnreadLayoutInput{
-		Context:   nonNilContext(ctx),
-		View:      view,
-		Original:  original,
-		Mapping:   mapping,
-		Ref:       ref,
-		Typ:       typ,
-		Collation: collation,
-		Refresh:   refresh,
+		Context:             nonNilContext(ctx),
+		View:                view,
+		Original:            original,
+		Mapping:             mapping,
+		Ref:                 ref,
+		Typ:                 typ,
+		Collation:           collation,
+		Refresh:             refresh,
+		RetiredRoutineReads: mapper.retiredRoutineReads,
+		RefreshRoutineRows:  mapper.routineRows,
 	}, mapper)
 }
 
@@ -180,7 +186,31 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	}
 	definition.parts.Sources = append([]ViewLeaf(nil), in.Original.parts.Sources...)
 	for i := range definition.parts.Sources {
-		definition.parts.Sources[i].Ref = in.Ref(definition.parts.Sources[i].Ref)
+		leaf := &definition.parts.Sources[i]
+		if leaf.WholeRowRead && len(in.RetiredRoutineReads) != 0 {
+			retired := func(attribute int32) bool { return in.RetiredRoutineReads.contains(leaf.Ref, attribute) }
+			if slices.ContainsFunc(leaf.Reads, retired) {
+				leaf.Reads = slices.DeleteFunc(slices.Clone(leaf.Reads), retired)
+			}
+		}
+		leaf.Ref = in.Ref(leaf.Ref)
+		if leaf.WholeRowRead && in.RefreshRoutineRows {
+			current, ok := in.View.Relation(leaf.Ref.Address)
+			if !ok {
+				return nil, ids.ErrCatalogReplaced
+			}
+			reads := leaf.Reads
+			for _, attribute := range current.Attributes {
+				if !slices.Contains(leaf.Attributes, attribute) && !slices.Contains(leaf.Reads, attribute) {
+					if len(reads) == len(leaf.Reads) {
+						reads = make([]int32, len(leaf.Reads), len(current.Attributes))
+						copy(reads, leaf.Reads)
+					}
+					reads = append(reads, attribute)
+				}
+			}
+			leaf.Reads = reads
+		}
 	}
 	if len(in.Original.parts.Capture.Literals) != 0 {
 		definition.parts.Capture.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.parts.Capture.Literals))
@@ -217,7 +247,13 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 					return nil, err
 				}
 			}
+			if captured.Source.Target != (ids.ObjectRef{}) {
+				captured.Source.Target = in.Ref(captured.Source.Target)
+			}
 			definition.parts.Capture.Composites[path] = captured
+		}
+		if len(in.RetiredRoutineReads) != 0 {
+			definition.parts.Capture.Namespaces = remapRoutineWholeRowNamespaces(in.Original, in.RetiredRoutineReads)
 		}
 	}
 	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(in.Original.parts.SequenceRefs))
@@ -225,6 +261,9 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 		definition.parts.SequenceRefs[offset] = in.Ref(old)
 	}
 	definition.parts.Dependencies = append([]catalog.ExpressionDependency(nil), in.Original.parts.Dependencies...)
+	if len(in.RetiredRoutineReads) != 0 {
+		definition.parts.Dependencies = in.RetiredRoutineReads.prune(definition.parts.Dependencies)
+	}
 	for i := range definition.parts.Dependencies {
 		definition.parts.Dependencies[i].Ref = in.Ref(definition.parts.Dependencies[i].Ref)
 	}
@@ -246,6 +285,40 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 		definition.parts.Frames[project.Frame] = project
 	}
 	return &definition, nil
+}
+
+// Only whole-row qualifiers follow the current composite shape. Namespace
+// columns and source schemas still own the original direct-column frame slots.
+func remapRoutineWholeRowNamespaces(original *View, retired routineRetiredReads) []analyze.ViewNamespace {
+	namespaces := original.parts.Capture.Namespaces
+	for _, occurrence := range original.parts.Capture.Composites {
+		source := occurrence.Source
+		at := source.Namespace - 1
+		if at < 0 || at >= len(namespaces) || occurrence.Base.Type == nil || occurrence.Base.Type.BaseType().ID() == 2249 {
+			continue
+		}
+		qualifiers := namespaces[at].Qualifiers
+		if source.Qualifier < 0 || source.Qualifier >= len(qualifiers) {
+			continue
+		}
+		columns := qualifiers[source.Qualifier].Columns
+		dropped := func(column analyze.ViewNamespaceColumn) bool {
+			return column.Leaf >= 0 && column.Leaf < len(original.parts.Sources) &&
+				retired.contains(original.parts.Sources[column.Leaf].Ref, column.Attribute)
+		}
+		if !slices.ContainsFunc(columns, dropped) {
+			continue
+		}
+		if &namespaces[at] == &original.parts.Capture.Namespaces[at] {
+			namespaces = slices.Clone(namespaces)
+		}
+		if &qualifiers[0] == &original.parts.Capture.Namespaces[at].Qualifiers[0] {
+			qualifiers = slices.Clone(qualifiers)
+			namespaces[at].Qualifiers = qualifiers
+		}
+		qualifiers[source.Qualifier].Columns = slices.DeleteFunc(slices.Clone(columns), dropped)
+	}
+	return namespaces
 }
 
 // Without an explicit import policy only target-domain principals may survive.

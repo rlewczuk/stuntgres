@@ -148,7 +148,11 @@ func (m *RuleTreeMapper) leaf(value expr.Expr) (expr.Expr, bool, error) {
 		if source != 0 {
 			source = m.frame(source)
 		}
-		if presence != node.PresenceFrame || source != node.WholeSource.Frame {
+		occurrence := node.WholeOccurrence
+		if occurrence != 0 {
+			occurrence += m.offset
+		}
+		if presence != node.PresenceFrame || source != node.WholeSource.Frame || occurrence != node.WholeOccurrence {
 			// Whole-row presence and its fields belong to the same
 			// transplanted query frame. A leaf replacement is complete,
 			// so map the original children here before returning it.
@@ -169,6 +173,7 @@ func (m *RuleTreeMapper) leaf(value expr.Expr) (expr.Expr, bool, error) {
 			}
 			mapped.Property = properties
 			mapped.PresenceFrame, mapped.WholeSource.Frame = presence, source
+			mapped.WholeOccurrence = occurrence
 			return mapped, true, nil
 		}
 	case plan.AggregateExpr:

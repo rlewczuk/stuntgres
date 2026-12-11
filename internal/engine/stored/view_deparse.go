@@ -339,7 +339,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 			if captured.Kind != analyze.CompositeWholeRow {
 				return "", fmt.Errorf("stuntgres: invalid frozen scalar whole row")
 			}
-			return v.wholeRowSQL(captured, true)
+			return v.wholeRowSQL(catalogView, captured, true)
 		}
 		return v.columnSQL(ctx, catalogView, path)
 	case parser.TypedLiteralExpr:

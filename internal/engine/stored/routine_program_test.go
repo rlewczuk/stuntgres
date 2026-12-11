@@ -3,6 +3,7 @@ package stored
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"stuntgres/internal/engine/analyze"
@@ -78,6 +79,347 @@ func routineValueAction(t *testing.T, typ *sqltype.Descriptor, number int64) Rul
 		},
 	)
 	return NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query}, Presentation: presentation})
+}
+
+func routineInsertDefaultAction(read catalog.Read, relation *catalog.Relation, conflict bool) RuleAction {
+	rows := [][]parser.Expr{{parser.DefaultExpr{Pos: parser.Position{Character: 10}}}}
+	insert := &parser.Insert{Rows: rows}
+	binding := analyze.Binding{
+		Ref:         read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
+		Relation:    relation,
+		Targets:     []int{1},
+		Expressions: [][]expr.Expr{{nil}},
+		Insert:      analyze.InsertBinding{Rows: rows},
+	}
+	if conflict {
+		insert.Conflict = &parser.InsertConflict{Update: true}
+		usage := relation.Columns[1].Usage
+		binding.Insert.Conflict = &analyze.InsertConflict{
+			Update:        &analyze.UpdateBinding{Assignments: []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: usage}, Value: sqltype.Null(usage.Type)}}},
+			UpdateTargets: []int{1},
+			Width:         len(relation.Attributes),
+		}
+	}
+	syntax := &parser.Select{}
+	root := &plan.ProjectNode{
+		Child:       &plan.SingletonNode{QuerySchema: relation.Columns},
+		Expressions: []expr.Expr{nil},
+		Syntax:      syntax,
+		Frame:       1,
+	}
+	presentation := NewView(ViewParts{
+		Query: &plan.Query{Root: root}, Syntax: syntax, ActionSyntax: insert, MutationFrame: true,
+		Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root},
+	})
+	return NewRuleAction(RuleActionParts{Syntax: insert, Binding: binding, Presentation: presentation})
+}
+
+func TestRoutineWriteTargetRemap(t *testing.T) {
+	for _, name := range []string{"insert", "conflict"} {
+		t.Run(name, func(t *testing.T) {
+			read, original, integer, _ := routineCaptureFixture(t)
+			original.Attributes = []int32{1, 3}
+			original.Columns = append(original.Columns, catalog.Column{Name: "b", Usage: integer.Usage()})
+			action := routineInsertDefaultAction(read, original, name == "conflict")
+			p := NewRoutineProgram([]RuleAction{action})
+			if err := p.Validate(read); err != nil {
+				t.Fatal("valid DEFAULT sentinel rejected", err)
+			}
+			if len(action.binding.Dependencies) != 0 {
+				t.Fatal("capturing write targets mutated the original binding")
+			}
+			destination := *original
+			destination.ObjectAddress.ObjectID++
+			destination.ObjectRevision++
+			destination.Attributes = []int32{3, 4}
+			destination.Columns = []catalog.Column{{Name: "renamed_b", Usage: integer.Usage()}, {Name: "added", Usage: integer.Usage()}}
+			attributes := []int32{3}
+			slot := 0
+			if name == "conflict" {
+				attributes = []int32{1, 3}
+				destination.Attributes = append([]int32{1}, destination.Attributes...)
+				destination.Columns = append([]catalog.Column{original.Columns[0]}, destination.Columns...)
+				slot = 1
+			}
+			state := catalog.CloneState(read.State())
+			state.SetDescriptor(destination.Address(), &destination)
+			target := catalog.NewRead(&catalog.Owner{Domain: new(ids.Domain), Principals: read.CatalogOwner().Principals}, state)
+			mapping := map[ids.ObjectAddress]ids.ObjectAddress{original.Address(): destination.Address()}
+			rebound, err := p.Rebind(target, mapping, NewRoutineRemap(target, mapping, nil, nil, false))
+			if err != nil {
+				t.Fatal("valid remapped write capture rejected", err)
+			}
+			next := rebound.(*RoutineProgram)
+			if b := next.Action(0).Binding(); !slices.Equal(b.Targets, []int{slot}) || b.Expressions[0][0] != nil {
+				t.Fatal("remap changed executable ownership of the DEFAULT cell", b.Targets)
+			}
+			require := func(program *RoutineProgram, view catalog.Read, base ids.ObjectAddress) {
+				t.Helper()
+				want := make([]catalog.ExpressionDependency, len(attributes))
+				for i, attribute := range attributes {
+					address := base
+					address.SubID = attribute
+					want[i] = catalog.ExpressionDependency{Ref: view.Domain().Ref(view.Epoch(), address), Revision: original.Revision(), Purpose: catalog.DefinitionDependency}
+				}
+				if got := program.Dependencies(); !slices.Equal(got, want) {
+					t.Fatalf("write captures = %v, want original stable attributes %v", got, want)
+				}
+			}
+			require(p, read, original.Address())
+			require(next, target, destination.Address())
+		})
+	}
+}
+
+func TestRoutineInsertDefaultScalarValidation(t *testing.T) {
+	read, relation, integer, _ := routineCaptureFixture(t)
+	relation.Attributes = []int32{1, 3}
+	relation.Columns = append(relation.Columns, catalog.Column{Name: "b", Usage: integer.Usage()})
+	for _, name := range []string{"unwritten-default", "missing-default-cell", "scalar-for-default", "extra-sentinel"} {
+		t.Run(name, func(t *testing.T) {
+			action := routineInsertDefaultAction(read, relation, false)
+			project := action.presentation.parts.Query.Root.(*plan.ProjectNode)
+			switch name {
+			case "unwritten-default":
+				action.syntax.(*parser.Insert).Rows = [][]parser.Expr{{parser.LiteralExpr{}}}
+			case "missing-default-cell":
+				project.Expressions = nil
+				action.binding.Expressions = nil
+			case "scalar-for-default":
+				scalar := plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: sqltype.Null(integer)}
+				action.binding.Expressions[0][0] = scalar
+				project.Expressions[0] = scalar
+			case "extra-sentinel":
+				project.Expressions = append(project.Expressions, nil)
+			}
+			if err := validateRoutineActionScalars(action, read); err == nil {
+				t.Fatal("malformed DEFAULT capture admitted")
+			}
+		})
+	}
+}
+
+func TestRoutineMergeInsertDefaultScalarValidation(t *testing.T) {
+	read, relation, integer, boolean := routineCaptureFixture(t)
+	relation.Attributes = []int32{1, 3}
+	relation.Columns = append(relation.Columns, catalog.Column{Name: "b", Usage: integer.Usage()})
+	intLit := plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: sqltype.Null(integer)}
+	boolLit := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Null(boolean)}
+	makeAction := func() RuleAction {
+		values := []parser.Expr{parser.LiteralExpr{}, parser.DefaultExpr{Pos: parser.Position{Character: 20}}}
+		mergeSyntax := &parser.Merge{
+			Arms: []parser.MergeArm{
+				{Match: parser.MergeMatched, Action: parser.MergeUpdateAction},
+				{Match: parser.MergeNotMatched, Action: parser.MergeInsertAction, Values: values},
+			},
+		}
+		binding := analyze.Binding{
+			Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
+			Relation: relation,
+			Merge: &analyze.MergeBinding{
+				On: boolLit,
+				Arms: []analyze.MergeArm{
+					{
+						Match:     parser.MergeMatched,
+						Action:    parser.MergeUpdateAction,
+						Condition: boolLit,
+						Input: analyze.Binding{
+							Relation: relation,
+							Targets:  []int{1},
+							Update:   &analyze.UpdateBinding{Assignments: []expr.Expr{intLit}},
+						},
+					},
+					{
+						Match:  parser.MergeNotMatched,
+						Action: parser.MergeInsertAction,
+						Input: analyze.Binding{
+							Relation:    relation,
+							Targets:     []int{0, 1},
+							Expressions: [][]expr.Expr{{intLit, nil}},
+							Insert:      analyze.InsertBinding{Rows: [][]parser.Expr{values}},
+						},
+					},
+				},
+			},
+		}
+		syntax := &parser.Select{}
+		root := &plan.ProjectNode{
+			Child:       &plan.SingletonNode{QuerySchema: relation.Columns},
+			Expressions: []expr.Expr{boolLit, boolLit, intLit, intLit, nil},
+			Syntax:      syntax,
+			Frame:       1,
+		}
+		presentation := NewView(ViewParts{
+			Query: &plan.Query{Root: root}, Syntax: syntax, ActionSyntax: mergeSyntax, MutationFrame: true,
+			Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root},
+		})
+		return NewRuleAction(RuleActionParts{Syntax: mergeSyntax, Binding: binding, Presentation: presentation})
+	}
+	if err := validateRoutineActionScalars(makeAction(), read); err != nil {
+		t.Fatalf("valid MERGE INSERT DEFAULT rejected: %v", err)
+	}
+	for _, name := range []string{"unwritten-default", "nil-update-assignment", "scalar-for-default"} {
+		t.Run(name, func(t *testing.T) {
+			action := makeAction()
+			project := action.presentation.parts.Query.Root.(*plan.ProjectNode)
+			switch name {
+			case "unwritten-default":
+				action.syntax.(*parser.Merge).Arms[1].Values = []parser.Expr{parser.LiteralExpr{}, parser.LiteralExpr{}}
+			case "nil-update-assignment":
+				action.binding.Merge.Arms[0].Input.Update.Assignments[0] = nil
+				project.Expressions[2] = nil
+			case "scalar-for-default":
+				action.binding.Merge.Arms[1].Input.Expressions[0][1] = intLit
+				project.Expressions[4] = intLit
+			}
+			if err := validateRoutineActionScalars(action, read); err == nil {
+				t.Fatal("malformed MERGE DEFAULT capture admitted")
+			}
+		})
+	}
+}
+
+func TestRoutineUpdateDefaultScalarValidation(t *testing.T) {
+	read, relation, integer, boolean := routineCaptureFixture(t)
+	relation.Attributes = []int32{1, 3}
+	relation.Columns = append(relation.Columns, catalog.Column{Name: "g", Usage: integer.Usage()})
+	relation.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{
+		3: {Kind: catalog.GenerationStored},
+	}
+	intLit := plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: sqltype.Null(integer)}
+	boolLit := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Null(boolean)}
+	makeUpdate := func(rel *catalog.Relation, written []parser.UpdateAssignment, targets []int, bound []expr.Expr) RuleAction {
+		updateSyntax := &parser.Update{Assignments: written}
+		binding := analyze.Binding{
+			Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), rel.Address()),
+			Relation: rel,
+			Targets:  targets,
+			Update:   &analyze.UpdateBinding{Assignments: bound},
+		}
+		syntax := &parser.Select{}
+		root := &plan.ProjectNode{
+			Child:       &plan.SingletonNode{QuerySchema: rel.Columns},
+			Expressions: slices.Clone(bound),
+			Syntax:      syntax,
+			Frame:       1,
+		}
+		presentation := NewView(ViewParts{
+			Query: &plan.Query{Root: root}, Syntax: syntax, ActionSyntax: updateSyntax, MutationFrame: true,
+			Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root},
+		})
+		return NewRuleAction(RuleActionParts{Syntax: updateSyntax, Binding: binding, Presentation: presentation})
+	}
+	// Generated column UPDATE ... SET g = DEFAULT
+	genSingle := makeUpdate(
+		relation,
+		[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "g"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 10}}}},
+		[]int{1},
+		[]expr.Expr{nil},
+	)
+	if err := validateRoutineActionScalars(genSingle, read); err != nil {
+		t.Fatalf("valid generated-column UPDATE DEFAULT rejected: %v", err)
+	}
+	// Multi-column UPDATE ... SET (v, g) = (1, DEFAULT)
+	genMulti := makeUpdate(
+		relation,
+		[]parser.UpdateAssignment{{
+			Targets: []parser.InsertTarget{{Name: "v"}, {Name: "g"}},
+			Value:   parser.RowExpr{Fields: []parser.Expr{parser.LiteralExpr{}, parser.DefaultExpr{Pos: parser.Position{Character: 18}}}},
+		}},
+		[]int{0, 1},
+		[]expr.Expr{intLit, nil},
+	)
+	if err := validateRoutineActionScalars(genMulti, read); err != nil {
+		t.Fatalf("valid multi-column UPDATE DEFAULT rejected: %v", err)
+	}
+	// Non-domain updatable view UPDATE ... SET v = DEFAULT
+	viewRel := *relation
+	viewRel.RelationKind = catalog.ViewRelation
+	viewRel.ColumnMeta.Generations = nil
+	viewUpdate := makeUpdate(
+		&viewRel,
+		[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "v"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 12}}}},
+		[]int{0},
+		[]expr.Expr{nil},
+	)
+	if err := validateRoutineActionScalars(viewUpdate, read); err != nil {
+		t.Fatalf("valid updatable-view UPDATE DEFAULT rejected: %v", err)
+	}
+	// MERGE ... WHEN MATCHED THEN UPDATE SET g = DEFAULT
+	mergeSyntax := &parser.Merge{
+		Arms: []parser.MergeArm{{
+			Match:  parser.MergeMatched,
+			Action: parser.MergeUpdateAction,
+			Assignments: []parser.UpdateAssignment{{
+				Target: parser.Identifier{Text: "g"},
+				Value:  parser.DefaultExpr{Pos: parser.Position{Character: 25}},
+			}},
+		}},
+	}
+	mergeBinding := analyze.Binding{
+		Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
+		Relation: relation,
+		Merge: &analyze.MergeBinding{
+			On: boolLit,
+			Arms: []analyze.MergeArm{{
+				Match:  parser.MergeMatched,
+				Action: parser.MergeUpdateAction,
+				Input: analyze.Binding{
+					Relation: relation,
+					Targets:  []int{1},
+					Update:   &analyze.UpdateBinding{Assignments: []expr.Expr{nil}},
+				},
+			}},
+		},
+	}
+	mergeQuery := &parser.Select{}
+	mergeRoot := &plan.ProjectNode{
+		Child:       &plan.SingletonNode{QuerySchema: relation.Columns},
+		Expressions: []expr.Expr{boolLit, nil},
+		Syntax:      mergeQuery,
+		Frame:       1,
+	}
+	mergeAction := NewRuleAction(RuleActionParts{
+		Syntax:  mergeSyntax,
+		Binding: mergeBinding,
+		Presentation: NewView(ViewParts{
+			Query: &plan.Query{Root: mergeRoot}, Syntax: mergeQuery, ActionSyntax: mergeSyntax, MutationFrame: true,
+			Frames: map[uint32]*plan.ProjectNode{1: mergeRoot}, Queries: map[*parser.Select]*plan.ProjectNode{mergeQuery: mergeRoot},
+		}),
+	})
+	if err := validateRoutineActionScalars(mergeAction, read); err != nil {
+		t.Fatalf("valid MERGE UPDATE DEFAULT rejected: %v", err)
+	}
+	// Negative: ordinary column with nil assignment even if written DEFAULT, and unwritten nil assignment
+	for _, tc := range []struct {
+		name   string
+		action RuleAction
+	}{
+		{
+			name: "ordinary-column-nil-default",
+			action: makeUpdate(
+				relation,
+				[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "v"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 10}}}},
+				[]int{0},
+				[]expr.Expr{nil},
+			),
+		},
+		{
+			name: "unwritten-nil-assignment",
+			action: makeUpdate(
+				relation,
+				[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "g"}, Value: parser.LiteralExpr{}}},
+				[]int{1},
+				[]expr.Expr{nil},
+			),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := validateRoutineActionScalars(tc.action, read); err == nil {
+				t.Fatalf("malformed UPDATE DEFAULT case %s admitted", tc.name)
+			}
+		})
+	}
 }
 
 func TestRoutineProgramCaptureValidation(t *testing.T) {
@@ -377,6 +719,15 @@ func routineMergeCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram, *c
 }
 
 func TestRoutineMergeCaptureValidation(t *testing.T) {
+	t.Run("write-target-only", func(t *testing.T) {
+		_, program, _ := routineMergeCaptureFixture(t)
+		for _, dependency := range program.Dependencies() {
+			address := dependency.Ref.Address
+			if address.ClassID == ids.RelationClassID && address.SubID != 0 {
+				t.Fatal("MERGE arm destination published a column dependency", dependency)
+			}
+		}
+	})
 	for _, kind := range []string{
 		"missing-arm",
 		"extra-arm",

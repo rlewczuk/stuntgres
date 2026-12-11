@@ -43,20 +43,21 @@ type ExpressionPolicy struct {
 // the statement's dependency manifest. Everything else lives in the value
 // groups of binder_groups.go.
 type Binder struct {
-	Host              Host
-	Ctx               context.Context
-	Expected          Expected
-	Input             sqltype.InputEnvironment
-	Dependencies      []catalog.ExpressionDependency
-	dependencyPurpose catalog.DependencyPurpose
-	PL                *proc.PLFrame // Private reached-expression lexical inputs; never retained.
-	plAssignmentDatum *PLAssignment
-	plDatums          []plCallDatum
-	plCallOutputs     []PLCallOutput
-	callOutputJumble  *statementCallJumble
-	plAssignmentQuery *parser.Select
-	normalizingSyntax map[storedExpressionSyntaxKey]bool
-	wrappingSyntax    map[storedExpressionSyntaxKey]bool
+	Host                  Host
+	Ctx                   context.Context
+	Expected              Expected
+	Input                 sqltype.InputEnvironment
+	Dependencies          []catalog.ExpressionDependency
+	dependencyPurpose     catalog.DependencyPurpose
+	captureDerivedColumns bool          // Checked routine manifests distinguish synthesized column reads.
+	PL                    *proc.PLFrame // Private reached-expression lexical inputs; never retained.
+	plAssignmentDatum     *PLAssignment
+	plDatums              []plCallDatum
+	plCallOutputs         []PLCallOutput
+	callOutputJumble      *statementCallJumble
+	plAssignmentQuery     *parser.Select
+	normalizingSyntax     map[storedExpressionSyntaxKey]bool
+	wrappingSyntax        map[storedExpressionSyntaxKey]bool
 
 	Target         targetContext
 	Params         parameterState
@@ -116,15 +117,34 @@ func (b *Binder) dependency(ref ids.ObjectRef, revision ids.DefinitionRevision) 
 	b.captureDependency(ref, revision, b.dependencyPurpose)
 }
 
+func (b *Binder) derivedColumnPurpose(purpose catalog.DependencyPurpose) catalog.DependencyPurpose {
+	if b.captureDerivedColumns && purpose == catalog.DefinitionDependency {
+		return catalog.DerivedColumnDependency
+	}
+	return purpose
+}
+
+func (b *Binder) rowMemberPurpose(asValue bool) catalog.DependencyPurpose {
+	if asValue {
+		return b.derivedColumnPurpose(b.dependencyPurpose)
+	}
+	return b.dependencyPurpose // A true star expansion writes each member.
+}
+
+func subsumesDependencyPurpose(purpose, other catalog.DependencyPurpose) bool {
+	return purpose == other ||
+		purpose == catalog.DefinitionDependency && (other == catalog.OperandDependency || other == catalog.DerivedColumnDependency)
+}
+
 func (b *Binder) captureDependency(ref ids.ObjectRef, revision ids.DefinitionRevision, purpose catalog.DependencyPurpose) {
 	for i, d := range b.Dependencies {
 		if d.Ref != ref || d.Revision != revision {
 			continue
 		}
-		if d.Purpose == purpose || d.Purpose == catalog.DefinitionDependency && purpose == catalog.OperandDependency {
+		if subsumesDependencyPurpose(d.Purpose, purpose) {
 			return
 		}
-		if d.Purpose == catalog.OperandDependency && purpose == catalog.DefinitionDependency {
+		if subsumesDependencyPurpose(purpose, d.Purpose) {
 			b.Dependencies[i].Purpose = purpose
 			return
 		}
@@ -302,10 +322,10 @@ func (b *Binder) column(raw parser.ColumnExpr) (node expr.Expr, err error) {
 	return b.queryColumn(raw)
 }
 
-func (b *Binder) useColumnOf(relation *catalog.Relation, i int) ids.ObjectRef {
+func (b *Binder) useColumnOf(relation *catalog.Relation, i int, purpose catalog.DependencyPurpose) ids.ObjectRef {
 	ref := b.Target.Ref
 	ref.Address.SubID = relation.Attributes[i]
-	b.dependency(ref, relation.Revision())
+	b.captureDependency(ref, relation.Revision(), purpose)
 	used := false
 	for _, slot := range b.Target.Uses {
 		if slot == i {
@@ -320,13 +340,13 @@ func (b *Binder) useColumnOf(relation *catalog.Relation, i int) ids.ObjectRef {
 	return ref
 }
 func (b *Binder) columnAt(i int, pos parser.Position) expr.Expr {
-	column := b.columnAtOf(b.Target.Relation, i, pos).(plan.ColumnExpr)
+	column := b.columnAtOf(b.Target.Relation, i, pos, b.dependencyPurpose).(plan.ColumnExpr)
 	b.releaseReturningVar(&column.Info, b.Query.FrameID(), int(b.Target.Relation.Attributes[i]), 0, true)
 	return column
 }
 
-func (b *Binder) columnAtOf(relation *catalog.Relation, i int, pos parser.Position) expr.Expr {
-	ref := b.useColumnOf(relation, i)
+func (b *Binder) columnAtOf(relation *catalog.Relation, i int, pos parser.Position, purpose catalog.DependencyPurpose) expr.Expr {
+	ref := b.useColumnOf(relation, i, purpose)
 	column := plan.ColumnExpr{
 		Info:   expr.Info{Usage: relation.Columns[i].Usage, Pos: pos, Property: expr.Properties{RowDependent: true}},
 		Origin: ref,

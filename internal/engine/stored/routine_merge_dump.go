@@ -30,7 +30,7 @@ func mergeActionSQL(ctx context.Context, view catalog.Read, action ruleRendering
 		return "", err
 	}
 	var sql strings.Builder
-	sql.WriteString("MERGE INTO " + name + " USING " + from + " ON " + on)
+	sql.WriteString("MERGE INTO " + action.targetDeclaration(name) + " USING " + from + " ON " + on)
 	for i, arm := range merge.Arms {
 		sql.WriteString(" WHEN ")
 		switch arm.Match {

@@ -83,7 +83,7 @@ func freezeRoutineSources(binding analyze.Binding) analyze.Binding {
 		binding.QuerySources[i].Storage = nil
 		// Recipes retain creation-time slots; execution maps these stable
 		// attributes to the live compacted physical row.
-		binding.QuerySources[i].FrozenAttributes = slices.Clone(binding.QuerySources[i].Relation.Attributes)
+		binding.QuerySources[i].FrozenAttributes = append([]int32{}, binding.QuerySources[i].Relation.Attributes...)
 	}
 	return binding
 }

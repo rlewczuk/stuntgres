@@ -45,24 +45,24 @@ func combineQueryNamespace(left, right QueryNamespace) (QueryNamespace, error) {
 }
 
 func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
-	return b.queryColumnAtFrame(c, pos, b.Query.FrameID())
+	return b.queryColumnAtFrame(c, pos, b.Query.FrameID(), b.dependencyPurpose)
 }
 
-func (b *Binder) queryColumnAtFrame(c QueryColumn, pos parser.Position, frame uint32) expr.Expr {
+func (b *Binder) queryColumnAtFrame(c QueryColumn, pos parser.Position, frame uint32, purpose catalog.DependencyPurpose) expr.Expr {
 	var origin ids.ObjectRef
 	var relation *catalog.Relation
 	if c.Scan != nil {
 		c.Scan.Demand[c.Physical] = true
 	}
 	if c.Leaf == QueryTargetLeaf {
-		origin = b.useColumnOf(b.queryTargetRelation(), c.Physical)
+		origin = b.useColumnOf(b.queryTargetRelation(), c.Physical, purpose)
 		relation = b.queryTargetRelation()
 	} else if c.Leaf >= 0 {
 		leaf := &b.Query.Sources[c.Leaf]
 		relation = leaf.Relation
 		origin = leaf.Ref
 		origin.Address.SubID = leaf.Relation.Attributes[c.Physical]
-		b.dependency(origin, leaf.Relation.Revision())
+		b.captureDependency(origin, leaf.Relation.Revision(), purpose)
 		found := false
 		for _, slot := range leaf.Uses {
 			if slot == c.Physical {
@@ -73,6 +73,8 @@ func (b *Binder) queryColumnAtFrame(c QueryColumn, pos parser.Position, frame ui
 		if !found {
 			leaf.Uses = append(leaf.Uses, c.Physical)
 		}
+	} else if c.rangeOwner != nil {
+		b.captureRangeColumn(c, purpose)
 	}
 	column := plan.ColumnExpr{
 		Info:   b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}),
@@ -90,6 +92,43 @@ func (b *Binder) queryColumnAtFrame(c QueryColumn, pos parser.Position, frame ui
 		}
 	}
 	return column
+}
+
+func (b *Binder) captureRangeColumn(c QueryColumn, purpose catalog.DependencyPurpose) {
+	// A function frame supplies the value. Its declared row type supplies
+	// only the stable column dependency, not a scan origin.
+	address := c.rangeOwner.Address()
+	address.SubID = c.rangeAttribute
+	view := b.BindingCatalog()
+	b.captureDependency(view.CatalogOwner().Domain.Ref(view.Epoch(), address), c.rangeOwner.Revision(), purpose)
+}
+
+// Parenthesized projections of an anonymous range row select one of the same
+// bound slots as a qualified column reference, not every member of the row.
+func (b *Binder) captureRangeRowMember(index int, bound plan.ColumnExpr) {
+	var ns *QueryNamespace
+	if bound.Frame == b.Query.FrameID() {
+		ns = b.Query.Namespace
+	} else {
+		for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
+			scope := &b.Query.Scopes[i]
+			if scope.frame == bound.Frame {
+				ns = scope.namespace
+				break
+			}
+		}
+	}
+	if ns != nil {
+		for _, q := range ns.Qualifiers {
+			if index < len(q.Columns) {
+				c := q.Columns[index]
+				if c.Slot == bound.Slot && c.rangeOwner != nil {
+					b.captureRangeColumn(c, b.dependencyPurpose)
+					return
+				}
+			}
+		}
+	}
 }
 
 func (b *Binder) queryQualifier(name parser.ObjectName, pos parser.Position) (*QueryQualifier, error) {
@@ -193,7 +232,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 			if !ok {
 				return nil, expr.ErrorAt("42703", fmt.Sprintf("column %s.%s does not exist", parts[0].Text, parts[1].Text), raw.Pos)
 			}
-			return b.outerReturningColumnAt(scope, slot, raw.Pos, newValues), nil
+			return b.outerReturningColumnAt(scope, slot, raw.Pos, newValues, b.dependencyPurpose), nil
 		}
 	}
 	name := parts[len(parts)-1].Text
@@ -236,7 +275,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		if demand := namespace.IdentityValuesOrderDemand; len(demand) != 0 {
 			demand[match.Slot] = true
 		}
-		return b.queryColumnInFrame(*match, raw.Pos, frame), nil
+		return b.queryColumnInFrame(*match, raw.Pos, frame, b.dependencyPurpose), nil
 	}
 	if len(parts) == 1 {
 		for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
@@ -263,13 +302,13 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 				if scope.stringFromForbidden {
 					return nil, stringForbiddenColumn(*scope.namespace, match.Slot, raw.Pos)
 				}
-				return b.queryColumnInFrame(*match, raw.Pos, scope.frame), nil
+				return b.queryColumnInFrame(*match, raw.Pos, scope.frame, b.dependencyPurpose), nil
 			}
 		}
 		// Only after all visible column scopes fail may an unqualified name
 		// denote a relation's whole row. Ambiguity never reaches this fallback.
 		if scope, newValues := b.Query.outerReturningScope(raw.Name); scope != nil {
-			return b.outerReturningWholeRow(scope, raw.Pos, newValues)
+			return b.outerReturningWholeRow(scope, raw.Pos, newValues, true)
 		}
 		for _, q := range namespace.Qualifiers {
 			if q.Name == name {
@@ -535,7 +574,7 @@ func (b *Binder) bindTableReferenceFrom(n *parser.TableReference) (plan.Node, Qu
 		columns[i] = QueryColumn{Descriptor: c, Slot: i, Leaf: leaf, Physical: i}
 	}
 	namespace, _ := b.authorityDescriptor(b.Query.Auth, relation.Namespace())
-	q := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: namespace.Name(), Ref: ref, Columns: columns}
+	q := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: namespace.Name(), Ref: ref, Columns: columns, relationOccurrence: leaf + 1}
 	if relation.HasSystemAttributes() {
 		q.SystemOccurrence = leaf + 1
 	}
@@ -646,6 +685,7 @@ func (b *Binder) bindAliasReferenceFrom(n *parser.AliasReference) (plan.Node, Qu
 	if _, table := n.Input.(*parser.TableReference); table {
 		q.Ref, q.Schema, q.Original = ns.Qualifiers[0].Ref, ns.Qualifiers[0].Schema, ns.Qualifiers[0].Original
 		q.SystemOccurrence = ns.Qualifiers[0].SystemOccurrence
+		q.relationOccurrence = ns.Qualifiers[0].relationOccurrence
 		b.Query.Hidden[len(b.Query.Hidden)-1] = q
 	} else if _, values := n.Input.(*parser.ValuesQuery); values {
 		b.Query.Hidden[len(b.Query.Hidden)-1] = q
@@ -1060,7 +1100,6 @@ func (b *Binder) BindMixedFunctionTable(
 	multiUnnest bool,
 ) (plan.Node, QueryNamespace, error) {
 	calls := make([]expr.Expr, len(rawCalls))
-	schema := make([]catalog.Column, 0, len(calls))
 	oldClause := b.Clause.AggregateClause
 	b.Clause.AggregateClause = "FROM"
 	defer func() { b.Clause.AggregateClause = oldClause }()
@@ -1111,8 +1150,8 @@ func (b *Binder) BindMixedFunctionTable(
 			)
 		}
 	}
+	width := 0
 	for i, raw := range rawCalls {
-		name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 		columns := raw.ColumnDefinitions
 		if len(definitions) != 0 {
 			if len(columns) != 0 {
@@ -1128,47 +1167,61 @@ func (b *Binder) BindMixedFunctionTable(
 			return nil, QueryNamespace{}, expr.ErrorAt("0A000", "function table source is unsupported", raw.Pos)
 		}
 		calls[i] = node
-		if shape := node.ResultUsage().Type.BaseType(); shape.IsComposite() {
-			var declaration *catalog.Relation
-			if source, declared := node.(expr.SourceResultDeclaration); declared && source.SourceResultDeclaration() {
-				descriptor, ok := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
-				typ, nominal := descriptor.(*catalog.Type)
-				if !ok || !nominal || typ.SQLType != shape || sqltype.IsPseudo(shape.ID()) {
-					return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
-				}
-				descriptor, ok = b.definitionDescriptor(typ.OwningRelation)
-				declaration, nominal = descriptor.(*catalog.Relation)
-				if !ok || !nominal {
-					return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
-				}
-			}
-			for j := range plan.FunctionFromCallWidth(node) {
-				member := shape.CompositeMember(j)
-				column := catalog.Column{Name: member.Name, Usage: member.Usage}
-				if declaration != nil {
-					slot := declaration.IndexForAttribute(member.Attribute)
-					if slot < 0 || slot >= len(declaration.Columns) || declaration.Columns[slot].Usage != member.Usage {
-						return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
-					}
-					declared := declaration.Columns[slot]
-					column.Nullable, column.NullabilityKnown = declared.Nullable, declared.NullabilityKnown
-				}
-				schema = append(schema, column)
-			}
-		} else {
-			if out := expr.SourceOutName(node); out != "" {
-				name = out
-			}
-			schema = append(schema, catalog.Column{Name: name, Usage: node.ResultUsage()})
-		}
-
+		width += plan.FunctionFromCallWidth(node)
 	}
 	if ordinality {
-		schema = append(schema, catalog.Column{Name: "ordinality", Usage: b.Type(sqltype.Int8).Usage()})
+		width++
 	}
-	columns := make([]QueryColumn, len(schema))
-	for i, column := range schema {
-		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
+	columns := make([]QueryColumn, 0, width)
+	for i, node := range calls {
+		if shape := node.ResultUsage().Type.BaseType(); shape.IsComposite() {
+			owner := b.rangeFunctionResultOwner(shape)
+			source, declares := node.(expr.SourceResultDeclaration)
+			declares = declares && source.SourceResultDeclaration()
+			if declares && owner == nil {
+				return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
+			}
+			for j := range shape.CompositeLen() {
+				member := shape.CompositeMember(j)
+				column := QueryColumn{
+					Descriptor: catalog.Column{Name: member.Name, Usage: member.Usage},
+					Slot:       len(columns), Leaf: -1, Physical: -1,
+				}
+				if owner != nil {
+					// The nominal shape and declaration share their ordered live
+					// members, including gaps in stable attribute numbers.
+					if j >= len(owner.Attributes) || j >= len(owner.Columns) || owner.Attributes[j] != member.Attribute || owner.Columns[j].Usage != member.Usage {
+						return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
+					}
+					column.rangeOwner, column.rangeAttribute = owner, member.Attribute
+					if declares {
+						declared := owner.Columns[j]
+						column.Descriptor.Nullable, column.Descriptor.NullabilityKnown = declared.Nullable, declared.NullabilityKnown
+					}
+				}
+				columns = append(columns, column)
+			}
+		} else {
+			name := expr.SourceOutName(node)
+			if name == "" {
+				parts := rawCalls[i].Name.Parts
+				name = parts[len(parts)-1].Text
+			}
+			columns = append(columns, QueryColumn{
+				Descriptor: catalog.Column{Name: name, Usage: node.ResultUsage()},
+				Slot:       len(columns), Leaf: -1, Physical: -1,
+			})
+		}
+	}
+	if ordinality {
+		columns = append(columns, QueryColumn{
+			Descriptor: catalog.Column{Name: "ordinality", Usage: b.Type(sqltype.Int8).Usage()},
+			Slot:       len(columns), Leaf: -1, Physical: -1,
+		})
+	}
+	schema := make([]catalog.Column, len(columns))
+	for i, column := range columns {
+		schema[i] = column.Descriptor
 	}
 	name := rawCalls[0].Name.Parts[len(rawCalls[0].Name.Parts)-1].Text
 	q := QueryQualifier{
@@ -1209,6 +1262,23 @@ func (b *Binder) BindMixedFunctionTable(
 		Qualifiers: []QueryQualifier{q},
 		Frame:      schema,
 	}, nil
+}
+
+func (b *Binder) rangeFunctionResultOwner(shape *sqltype.Descriptor) *catalog.Relation {
+	if sqltype.IsPseudo(shape.ID()) {
+		return nil
+	}
+	descriptor, _ := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
+	typ, ok := descriptor.(*catalog.Type)
+	if !ok || typ.SQLType != shape || typ.OwningRelation == (ids.ObjectAddress{}) {
+		return nil
+	}
+	descriptor, _ = b.definitionDescriptor(typ.OwningRelation)
+	owner, ok := descriptor.(*catalog.Relation)
+	if !ok || owner.RowType != shape.ID() {
+		return nil
+	}
+	return owner
 }
 
 func (level *QueryScopeState) freezeViewColumns(columns []QueryColumn) []ViewNamespaceColumn {

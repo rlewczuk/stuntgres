@@ -63,24 +63,26 @@ func remapViewQueryMapped(
 // several query and mutation roots. Keep its policy and source graph fixed for
 // that operation; use Fresh before changing any policy or catalog snapshot.
 type ViewQueryRemapper struct {
-	Context           context.Context
-	Ref               func(ids.ObjectRef) ids.ObjectRef
-	Type              func(*sqltype.Descriptor) *sqltype.Descriptor
-	queries           map[*plan.ProjectNode]plan.Node
-	queryDepth        int // Only the outermost failure discards the operation memo.
-	Collation         typedef.CollationRemapper
-	Catalog           catalog.Read
-	Procedure         catalog.ProcedureRemapper
-	referencesOnly    bool
-	ctes              map[*plan.CTEDefinition]*plan.CTEDefinition
-	Mutation          func(*plan.CTEDefinition) (analyze.Binding, error)
-	routineFormals    int // Private provenance from a frozen routine presentation.
-	addressMapper     func(ids.ObjectAddress) ids.ObjectAddress
-	refreshDependency dependencyRefresh // Exact stamps only for explicit transform refresh.
-	unreadLayout      unreadViewLayout  // Private pre-retag authority for original copied slots.
-	pendingConsts     map[*sqltype.NodeTreePayload]logicalConst
-	releaseMemo       map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload
-	varAttributes     map[*sqltype.NodeTreePayload][2]int32
+	Context             context.Context
+	Ref                 func(ids.ObjectRef) ids.ObjectRef
+	Type                func(*sqltype.Descriptor) *sqltype.Descriptor
+	queries             map[*plan.ProjectNode]plan.Node
+	queryDepth          int // Only the outermost failure discards the operation memo.
+	Collation           typedef.CollationRemapper
+	Catalog             catalog.Read
+	Procedure           catalog.ProcedureRemapper
+	referencesOnly      bool
+	ctes                map[*plan.CTEDefinition]*plan.CTEDefinition
+	Mutation            func(*plan.CTEDefinition) (analyze.Binding, error)
+	routineFormals      int // Private provenance from a frozen routine presentation.
+	addressMapper       func(ids.ObjectAddress) ids.ObjectAddress
+	refreshDependency   dependencyRefresh   // Exact stamps only for explicit transform refresh.
+	unreadLayout        unreadViewLayout    // Private pre-retag authority for original copied slots.
+	retiredRoutineReads routineRetiredReads // Retired whole-row reads during checked action remapping.
+	routineRows         bool                // Live synthesized members of a checked action.
+	pendingConsts       map[*sqltype.NodeTreePayload]logicalConst
+	releaseMemo         map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload
+	varAttributes       map[*sqltype.NodeTreePayload][2]int32
 }
 
 // Fresh copies the mapping policy into a new operation without accepted roots.

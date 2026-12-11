@@ -3,8 +3,11 @@ package exec
 import (
 	"fmt"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/sqltype"
 )
 
 // Retention is an execution demand, independent of row-lock admission.
@@ -35,6 +38,9 @@ func lexicalHasIdentityReads(bound expr.Expr) bool {
 			found = true
 		}
 		if tableoid, ok := node.(plan.SystemAttributeExpr); ok && tableoid.QueryOccurrence != 0 {
+			found = true
+		}
+		if row, ok := node.(plan.RowExpr); ok && row.WholeRowExtras {
 			found = true
 		}
 	})
@@ -106,6 +112,129 @@ func (c *Context) queryOperandSource(local int) (*Source, int, error) {
 		source = bundle.Locks.Leaves[physical].Source
 	}
 	return source, index, nil
+}
+
+// FillWholeRowExtras reads only members missing from a checked row's frozen
+// scalar layout. The occurrence and its row index come from the owning query
+// frame, never from another scan, name resolution or a live catalog lookup.
+func (c *Context) FillWholeRowExtras(frame uint32, occurrence int, shape *sqltype.Descriptor, values []sqltype.Value) error {
+	row, err := returningRowContext(c, 1, frame)
+	if err != nil {
+		return err
+	}
+	if row.Query == nil || row.Query.Source == nil || occurrence < 1 {
+		return ids.ErrCatalogReplaced
+	}
+	bundle := row.Query.Source
+	if bundle.Sources == nil && occurrence != 1 || bundle.Sources != nil && occurrence > len(bundle.Sources) {
+		return ids.ErrCatalogReplaced
+	}
+	logical := QuerySourceAt(bundle, occurrence-1)
+	if logical == nil {
+		return ids.ErrCatalogReplaced
+	}
+	for logical.Input != nil {
+		logical = logical.Input
+	}
+	read := row.Catalog
+	if logical.View != nil {
+		read = logical.View.Catalog()
+	}
+	if read.State() == nil || logical.Ref.Domain() != read.Domain() || logical.Ref.Epoch != read.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	relation, ok := read.Relation(logical.Ref.Address)
+	if !ok || relation.RowType != shape.ID() {
+		return ids.ErrCatalogReplaced
+	}
+	physical, index := logical, 0
+	var tuple []sqltype.Value
+	if lineage := logical.Lineage; lineage != nil {
+		index = lineage.CurrentIndex
+		tuple = lineage.recheckRow
+		if tuple == nil && index >= 0 && index < logical.Count() {
+			tuple = wholeRowCapturedTuple(logical, index)
+		}
+	} else {
+		physical, index, err = row.queryOperandSource(occurrence - 1)
+		if err != nil {
+			return err
+		}
+		if physical == nil || index < 0 || index >= physical.Count() {
+			return ids.ErrCatalogReplaced
+		}
+		if row.QueryRow.CurrentRows != nil {
+			if physical.Identity.Occurrence < 0 || physical.Identity.Occurrence >= len(row.QueryRow.CurrentRows) {
+				return ids.ErrCatalogReplaced
+			}
+			tuple = row.QueryRow.CurrentRows[physical.Identity.Occurrence]
+		} else if len(row.QueryRow.ProjectedVersions) != 0 {
+			for slot, identity := range row.QueryRow.Occurrences {
+				if identity == physical.Identity.Occurrence && slot < len(row.QueryRow.ProjectedVersions) {
+					tuple = row.QueryRow.ProjectedVersions[slot].Values
+					break
+				}
+			}
+			if logical == physical && logical.Inheritance.Segments != nil && tuple != nil {
+				segment, _ := logical.inheritanceSegment(index)
+				tuple = segment.MapValues(tuple)
+			}
+			if tuple == nil {
+				return ids.ErrCatalogReplaced
+			}
+		} else {
+			tuple = wholeRowCapturedTuple(physical, index)
+		}
+		if logical != physical && logical.Inheritance.Segments != nil && tuple != nil {
+			for i := range logical.Inheritance.Segments {
+				segment := &logical.Inheritance.Segments[i]
+				if segment.Prefix == physical {
+					tuple = segment.MapValues(tuple)
+					break
+				}
+			}
+		}
+	}
+	if len(tuple) != len(relation.Attributes) || len(values) != shape.CompositeLen() || len(values) != len(tuple) {
+		return ids.ErrCatalogReplaced
+	}
+	for i, value := range values {
+		if value.Type() != nil {
+			continue
+		}
+		member := shape.CompositeMember(i)
+		if relation.Attributes[i] != member.Attribute || relation.Columns[i].Usage != member.Usage {
+			return ids.ErrCatalogReplaced
+		}
+		value = tuple[i]
+		if generated, ok := relation.ColumnMeta.Generations[member.Attribute]; ok && generated.Kind == catalog.GenerationVirtual {
+			local := *row
+			local.Context, local.Scope, local.Frame, local.Row = c.Context, 1, 1, tuple
+			local.Physical.Table = physical.PhysicalRef(index)
+			SelectVirtualGenerationRecipe(&local, relation, generated)
+			value, err = generated.Planned.Eval(&local)
+			if err != nil {
+				return err
+			}
+		}
+		if !value.ValidResult(member.Usage) {
+			return ids.ErrCatalogReplaced
+		}
+		values[i] = value
+	}
+	return nil
+}
+
+func wholeRowCapturedTuple(source *Source, index int) []sqltype.Value {
+	switch source.Kind {
+	case sourceHeap:
+		return source.VersionAt(source.RawIndex(index)).Values
+	case SourceInheritance:
+		segment, child := source.inheritanceSegment(index)
+		return segment.MapValues(wholeRowCapturedTuple(segment.Prefix, child))
+	default:
+		return source.Row(index)
+	}
 }
 
 // A logical hierarchy source has alternative physical members. Absence is the
