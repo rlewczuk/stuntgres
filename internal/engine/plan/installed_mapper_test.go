@@ -1,9 +1,12 @@
 package plan
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -426,6 +429,372 @@ func TestInstalledMapNonInstalledNodes(t *testing.T) {
 			})
 			if err != nil || changed || !reflect.DeepEqual(got, node) {
 				t.Fatalf("non-installed: changed=%v err=%v", changed, err)
+			}
+		})
+	}
+}
+
+func boundTestColumn(d *sqltype.Descriptor, attnum int32) ColumnExpr {
+	return ColumnExpr{
+		Info:   expr.Info{Usage: d.Usage()},
+		Origin: ids.ObjectRef{Address: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1, SubID: attnum}},
+	}
+}
+
+func wantBoundTree(u sqltype.Usage, body string, children ...string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "{type %d typmod %d collation %d derivation %d node %s", u.Type.ID(), u.Typmod, u.Collation.ID, u.Collation.Derivation, body)
+	for _, child := range children {
+		b.WriteByte(' ')
+		b.WriteString(child)
+	}
+	b.WriteByte('}')
+	return b.String()
+}
+
+func TestInstalledBoundTree(t *testing.T) {
+	textType := testBuiltinType(t, sqltype.Text)
+	int4Type := testBuiltinType(t, sqltype.Int4)
+	int8Type := testBuiltinType(t, sqltype.Int8)
+	float8Type := testBuiltinType(t, sqltype.Float8)
+	boolType := testBuiltinType(t, sqltype.Bool)
+	uuidType := testBuiltinType(t, sqltype.UUID)
+	pointType := testBuiltinType(t, sqltype.Point)
+	oidType := testBuiltinType(t, sqltype.Oid)
+	regdictType := testBuiltinType(t, sqltype.Regdictionary)
+	timestamptzType := testBuiltinType(t, sqltype.Timestamptz)
+
+	colText1 := boundTestColumn(textType, 1)
+	colText2 := boundTestColumn(textType, 2)
+	colInt1 := boundTestColumn(int4Type, 1)
+	colInt2 := boundTestColumn(int4Type, 2)
+	colFloat1 := boundTestColumn(float8Type, 1)
+	colFloat2 := boundTestColumn(float8Type, 2)
+	colBool1 := boundTestColumn(boolType, 1)
+	colUUID1 := boundTestColumn(uuidType, 1)
+	colPoint1 := boundTestColumn(pointType, 1)
+	colPoint2 := boundTestColumn(pointType, 2)
+	colOid1 := boundTestColumn(oidType, 1)
+	colOid2 := boundTestColumn(oidType, 2)
+	colInt8_3 := boundTestColumn(int8Type, 3)
+	colBool4 := boundTestColumn(boolType, 4)
+	colDict1 := boundTestColumn(regdictType, 1)
+
+	wantText1 := wantBoundTree(textType.Usage(), "Var attnum 1")
+	wantText2 := wantBoundTree(textType.Usage(), "Var attnum 2")
+	wantInt1 := wantBoundTree(int4Type.Usage(), "Var attnum 1")
+	wantInt2 := wantBoundTree(int4Type.Usage(), "Var attnum 2")
+	wantFloat1 := wantBoundTree(float8Type.Usage(), "Var attnum 1")
+	wantFloat2 := wantBoundTree(float8Type.Usage(), "Var attnum 2")
+	wantBool1 := wantBoundTree(boolType.Usage(), "Var attnum 1")
+	wantUUID1 := wantBoundTree(uuidType.Usage(), "Var attnum 1")
+	wantPoint1 := wantBoundTree(pointType.Usage(), "Var attnum 1")
+	wantPoint2 := wantBoundTree(pointType.Usage(), "Var attnum 2")
+	wantOid1 := wantBoundTree(oidType.Usage(), "Var attnum 1")
+	wantOid2 := wantBoundTree(oidType.Usage(), "Var attnum 2")
+	wantInt8_3 := wantBoundTree(int8Type.Usage(), "Var attnum 3")
+	wantBool4 := wantBoundTree(boolType.Usage(), "Var attnum 4")
+	wantDict1 := wantBoundTree(regdictType.Usage(), "Var attnum 1")
+
+	ref := ids.ObjectRef{Epoch: 3, Address: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 42}}
+	sigProc := &catalog.Procedure{
+		ObjectAddress:  ref.Address,
+		ObjectRevision: 1,
+		Signature:      "25,25",
+	}
+	capture := RoutineCapture{Procedure: sigProc, Ref: ref}
+
+	earthRef := ids.ObjectRef{Epoch: 3, Address: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 101}}
+	earthProc := &catalog.Procedure{
+		ObjectAddress:  earthRef.Address,
+		ObjectRevision: 1,
+		Signature:      "701",
+		Result:         ids.OID(sqltype.Float8),
+	}
+	earthCall, err := functions.NewEarthCoordinate(
+		expr.Info{Usage: float8Type.Usage(), RoutineReference: earthProc},
+		sqltype.EarthSecToGC,
+		nil,
+		[]expr.Expr{colFloat1},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	earthExpr := InstalledEarthExpr{
+		EarthCoordinate: earthCall,
+		RoutineCapture:  RoutineCapture{Procedure: earthProc, Ref: earthRef},
+	}
+
+	soundexCall, err := functions.NewSoundex(
+		expr.Info{Usage: int4Type.Usage(), RoutineReference: sigProc},
+		"difference",
+		[]expr.Expr{colText1, colText2},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		node expr.Expr
+		want string
+	}{
+		{
+			name: "InstalledEarth",
+			node: earthExpr,
+			want: wantBoundTree(float8Type.Usage(), "InstalledEarth 101 701", wantFloat1),
+		},
+		{
+			name: "InstalledCube",
+			node: InstalledCubeExpr{
+				Cube:           functions.Cube{Info: expr.Info{Usage: int4Type.Usage()}, Args: []expr.Expr{colFloat1}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(int4Type.Usage(), "InstalledCube 42 25,25", wantFloat1),
+		},
+		{
+			name: "InstalledSoundex",
+			node: InstalledSoundexExpr{Soundex: soundexCall, RoutineCapture: capture},
+			want: wantBoundTree(int4Type.Usage(), "InstalledSoundex 42 25,25", wantText1, wantText2),
+		},
+		{
+			name: "InstalledMetaphone",
+			node: InstalledMetaphoneExpr{
+				Metaphone:      functions.Metaphone{Info: expr.Info{Usage: textType.Usage()}, Function: "metaphone", Args: []expr.Expr{colText1, colInt2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledMetaphone 42 25,25", wantText1, wantInt2),
+		},
+		{
+			name: "InstalledLevenshtein",
+			node: InstalledLevenshteinExpr{
+				Levenshtein:    functions.Levenshtein{Info: expr.Info{Usage: int4Type.Usage()}, Function: "levenshtein", Args: []expr.Expr{colText1, colText2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(int4Type.Usage(), "InstalledLevenshtein 42 25,25", wantText1, wantText2),
+		},
+		{
+			name: "InstalledXML2PrecedenceOverRenderable",
+			node: InstalledXML2Expr{
+				// Unregistered name would fail functions.XML2.Validate() if expr.Renderable ran.
+				XML2:           functions.XML2{Info: expr.Info{Usage: textType.Usage()}, Name: "custom_xml2", Args: []expr.Expr{colText1, colText2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledXML2 42 custom_xml2", wantText1, wantText2),
+		},
+		{
+			name: "InstalledSSLInfoPrecedenceOverRenderable",
+			node: InstalledSSLInfoExpr{
+				SSLInfo:        functions.SSLInfo{Info: expr.Info{Usage: textType.Usage()}, Name: "ssl_client_dn_field", Arg: colText1},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledSSLInfo 42 ssl_client_dn_field", wantText1),
+		},
+		{
+			name: "InstalledUUIDOsspPrecedenceOverRenderable",
+			node: InstalledUUIDOsspExpr{
+				UUIDGeneration: functions.UUIDGeneration{Info: expr.Info{Usage: uuidType.Usage()}, Name: "uuid_generate_v5", Args: []expr.Expr{colUUID1, colText2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(uuidType.Usage(), "InstalledUUIDOssp 42", wantUUID1, wantText2),
+		},
+		{
+			name: "InstalledCrypto",
+			node: InstalledCryptoExpr{
+				Pgcrypto:       functions.Pgcrypto{Info: expr.Info{Usage: textType.Usage()}, Args: []expr.Expr{colText1}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledCrypto 42 25,25", wantText1),
+		},
+		{
+			name: "InstalledEarthPointPrecedenceOverRenderable",
+			node: InstalledEarthPointExpr{
+				EarthPoint:     functions.EarthPoint{Info: expr.Info{Usage: float8Type.Usage()}, Args: [2]expr.Expr{colPoint1, colPoint2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(float8Type.Usage(), "InstalledEarthPoint 42 25,25", wantPoint1, wantPoint2),
+		},
+		{
+			name: "InstalledBtreeGiST",
+			node: InstalledBtreeGiSTExpr{
+				Info: expr.Info{Usage: int4Type.Usage()},
+				Ref:  ref,
+				Args: [2]expr.Expr{colInt1, colInt2},
+			},
+			want: wantBoundTree(int4Type.Usage(), "InstalledBtreeGiST 42", wantInt1, wantInt2),
+		},
+		{
+			name: "InstalledCubeSpatialPrecedenceOverRenderable",
+			node: InstalledCubeSpatialExpr{
+				CubeSpatial:    functions.CubeSpatial{Info: expr.Info{Usage: float8Type.Usage()}, Args: [2]expr.Expr{colFloat1, colFloat2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(float8Type.Usage(), "InstalledCubeSpatial 42 25,25", wantFloat1, wantFloat2),
+		},
+		{
+			name: "InstalledSegIntervalPrecedenceOverRenderable",
+			node: InstalledSegIntervalExpr{
+				SegInterval:    functions.SegInterval{Info: expr.Info{Usage: boolType.Usage()}, Args: [2]expr.Expr{colFloat1, colFloat2}},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(boolType.Usage(), "InstalledSegInterval 42 25,25", wantFloat1, wantFloat2),
+		},
+		{
+			name: "RangeConstructor",
+			node: RangeConstructorExpr{
+				Info:      expr.Info{Usage: int4Type.Usage()},
+				Procedure: sigProc,
+				Ref:       ref,
+				Args:      []expr.Expr{colInt1, colInt2},
+			},
+			want: wantBoundTree(int4Type.Usage(), "RangeConstructor 42 25,25", wantInt1, wantInt2),
+		},
+		{
+			name: "SQLRoutine",
+			node: SQLRoutineExpr{
+				Info:      expr.Info{Usage: int4Type.Usage()},
+				Procedure: sigProc,
+				Ref:       ref,
+				Args:      []expr.Expr{colInt1},
+			},
+			want: wantBoundTree(int4Type.Usage(), "SQLRoutine 42 25,25", wantInt1),
+		},
+		{
+			name: "InstalledTextTwoArg",
+			node: InstalledTextExpr{
+				InstalledText: functions.InstalledText{
+					Info:       expr.Info{Usage: textType.Usage(), RoutineReference: sigProc},
+					Dictionary: colDict1,
+					Arg:        colText2,
+					Function:   "unaccent",
+				},
+				RoutineCapture: capture,
+				textType:       textType,
+				dictionaryType: regdictType,
+				resultType:     textType,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledFunction 42", wantDict1, wantText2),
+		},
+		{
+			name: "InstalledTextOneArg",
+			node: InstalledTextExpr{
+				InstalledText: functions.InstalledText{
+					Info:     expr.Info{Usage: textType.Usage(), RoutineReference: sigProc},
+					Arg:      colText1,
+					Function: "unaccent",
+				},
+				RoutineCapture: capture,
+				textType:       textType,
+				resultType:     textType,
+			},
+			want: wantBoundTree(textType.Usage(), "InstalledFunction 42", wantText1),
+		},
+		{
+			name: "InstalledPgStatStatements",
+			node: InstalledPgStatStatementsExpr{
+				PgStatStatements: functions.PgStatStatements{Info: expr.Info{Usage: boolType.Usage()}, ShowText: colBool1},
+				RoutineCapture:   capture,
+			},
+			want: wantBoundTree(boolType.Usage(), "InstalledPgStatStatements 42", wantBool1),
+		},
+		{
+			name: "InstalledPgStatStatementsReset",
+			node: InstalledPgStatStatementsResetExpr{
+				PgStatStatementsReset: functions.PgStatStatementsReset{
+					Info: expr.Info{Usage: timestamptzType.Usage()},
+					Args: [4]expr.Expr{colOid1, colOid2, colInt8_3, colBool4},
+				},
+				RoutineCapture: capture,
+			},
+			want: wantBoundTree(timestamptzType.Usage(), "InstalledPgStatStatementsReset 42", wantOid1, wantOid2, wantInt8_3, wantBool4),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := BoundTree{Expression: tc.node}.StructuralOutput(context.Background())
+			if err != nil {
+				t.Fatalf("StructuralOutput error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("StructuralOutput =\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestInstalledBoundTreeValidationErrors(t *testing.T) {
+	int4Type := testBuiltinType(t, sqltype.Int4)
+	float8Type := testBuiltinType(t, sqltype.Float8)
+	colInt1 := boundTestColumn(int4Type, 1)
+	colFloat1 := boundTestColumn(float8Type, 1)
+	ref := ids.ObjectRef{Epoch: 3, Address: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 42}}
+
+	validEarthCall, err := functions.NewEarthCoordinate(
+		expr.Info{Usage: float8Type.Usage()},
+		sqltype.EarthSecToGC,
+		nil,
+		[]expr.Expr{colFloat1},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		node    expr.Expr
+		wantErr string
+	}{
+		{
+			name: "InstalledEarthInvalidCoordinate",
+			node: InstalledEarthExpr{
+				EarthCoordinate: functions.EarthCoordinate{Info: expr.Info{Usage: float8Type.Usage()}},
+				RoutineCapture:  RoutineCapture{Ref: ref},
+			},
+			wantErr: "invalid earth coordinate expression",
+		},
+		{
+			name: "InstalledEarthInvalidIdentity",
+			node: InstalledEarthExpr{
+				EarthCoordinate: validEarthCall,
+				RoutineCapture:  RoutineCapture{Ref: ref},
+			},
+			wantErr: "invalid captured earth coordinate identity",
+		},
+		{
+			name: "InstalledCubeNilProcedure",
+			node: InstalledCubeExpr{
+				Cube:           functions.Cube{Info: expr.Info{Usage: int4Type.Usage()}},
+				RoutineCapture: RoutineCapture{Ref: ref},
+			},
+			wantErr: "stuntgres: missing cube procedure",
+		},
+		{
+			name: "ExtensionPathsInvalidState",
+			node: ExtensionPathsExpr{
+				Info: expr.Info{Usage: int4Type.Usage()},
+				Arg:  colInt1,
+			},
+			wantErr: "stuntgres: invalid extension path signature",
+		},
+		{
+			name: "UnsupportedInstalledWrapper",
+			node: InstalledPgFreespaceExpr{
+				PgFreespace:    functions.PgFreespace{Info: expr.Info{Usage: int4Type.Usage()}, Args: []expr.Expr{colInt1}},
+				RoutineCapture: RoutineCapture{Ref: ref},
+			},
+			wantErr: "stuntgres: unsupported structural node plan.InstalledPgFreespaceExpr",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := BoundTree{Expression: tc.node}.StructuralOutput(context.Background())
+			if err == nil {
+				t.Fatalf("StructuralOutput succeeded, want error %q", tc.wantErr)
+			}
+			if err.Error() != tc.wantErr {
+				t.Fatalf("StructuralOutput error = %q, want %q", err.Error(), tc.wantErr)
 			}
 		})
 	}

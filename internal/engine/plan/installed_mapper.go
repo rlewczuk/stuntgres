@@ -1,6 +1,12 @@
 package plan
 
-import "stuntgres/internal/engine/expr"
+import (
+	"fmt"
+	"reflect"
+
+	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
+)
 
 // InstalledCapture returns the captured installed-routine identity of node when
 // node embeds RoutineCapture (any InstalledWrapper or InstalledTextExpr).
@@ -94,4 +100,116 @@ func MapInstalledChildren(
 	default:
 		return node, false, nil
 	}
+}
+
+type installedBoundTreeSpec struct {
+	tag       string
+	signature bool
+	validate  func(expr.Expr) error
+	suffix    func(expr.Expr) string
+}
+
+var installedBoundTreeSpecs = map[reflect.Type]installedBoundTreeSpec{
+	reflect.TypeFor[InstalledEarthExpr](): {
+		tag:       "InstalledEarth",
+		signature: true,
+		validate:  func(node expr.Expr) error { return node.(InstalledEarthExpr).ValidateStoredProvider() },
+	},
+	reflect.TypeFor[InstalledCubeExpr](): {
+		tag:       "InstalledCube",
+		signature: true,
+		validate: func(node expr.Expr) error {
+			if node.(InstalledCubeExpr).Procedure == nil {
+				return fmt.Errorf("stuntgres: missing cube procedure")
+			}
+			return nil
+		},
+	},
+	reflect.TypeFor[InstalledSoundexExpr](): {
+		tag:       "InstalledSoundex",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledMetaphoneExpr](): {
+		tag:       "InstalledMetaphone",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledLevenshteinExpr](): {
+		tag:       "InstalledLevenshtein",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledXML2Expr](): {
+		tag:    "InstalledXML2",
+		suffix: func(node expr.Expr) string { return node.(InstalledXML2Expr).Name },
+	},
+	reflect.TypeFor[InstalledSSLInfoExpr](): {
+		tag:    "InstalledSSLInfo",
+		suffix: func(node expr.Expr) string { return node.(InstalledSSLInfoExpr).Name },
+	},
+	reflect.TypeFor[InstalledUUIDOsspExpr](): {
+		tag: "InstalledUUIDOssp",
+	},
+	reflect.TypeFor[InstalledCryptoExpr](): {
+		tag:       "InstalledCrypto",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledEarthPointExpr](): {
+		tag:       "InstalledEarthPoint",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledBtreeGiSTExpr](): {
+		tag: "InstalledBtreeGiST",
+	},
+	reflect.TypeFor[InstalledCubeSpatialExpr](): {
+		tag:       "InstalledCubeSpatial",
+		signature: true,
+	},
+	reflect.TypeFor[InstalledSegIntervalExpr](): {
+		tag:       "InstalledSegInterval",
+		signature: true,
+	},
+	reflect.TypeFor[RangeConstructorExpr](): {
+		tag:    "RangeConstructor",
+		suffix: func(node expr.Expr) string { return string(node.(RangeConstructorExpr).Procedure.Signature) },
+	},
+	reflect.TypeFor[SQLRoutineExpr](): {
+		tag:    "SQLRoutine",
+		suffix: func(node expr.Expr) string { return string(node.(SQLRoutineExpr).Procedure.Signature) },
+	},
+	reflect.TypeFor[InstalledTextExpr](): {
+		tag: "InstalledFunction",
+	},
+	reflect.TypeFor[InstalledPgStatStatementsExpr](): {
+		tag: "InstalledPgStatStatements",
+	},
+	reflect.TypeFor[InstalledPgStatStatementsResetExpr](): {
+		tag: "InstalledPgStatStatementsReset",
+	},
+}
+
+func installedBoundTree(node expr.Expr) (string, []expr.Expr, bool, error) {
+	spec, ok := installedBoundTreeSpecs[reflect.TypeOf(node)]
+	if !ok {
+		return "", nil, false, nil
+	}
+	if spec.validate != nil {
+		if err := spec.validate(node); err != nil {
+			return "", nil, true, err
+		}
+	}
+	oid := node.(interface{ ObjectReference() ids.ObjectRef }).ObjectReference().Address.ObjectID
+	var tree string
+	switch {
+	case spec.signature:
+		capture, _ := InstalledCapture(node)
+		tree = fmt.Sprintf("%s %d %s", spec.tag, oid, capture.Procedure.Signature)
+	case spec.suffix != nil:
+		tree = fmt.Sprintf("%s %d %s", spec.tag, oid, spec.suffix(node))
+	default:
+		tree = fmt.Sprintf("%s %d", spec.tag, oid)
+	}
+	inputs, ok := InstalledChildren(node)
+	if !ok {
+		inputs = node.(expr.Composite).Children()
+	}
+	return tree, inputs, true, nil
 }

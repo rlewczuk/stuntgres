@@ -347,84 +347,26 @@ func AppendBoundTree(ctx context.Context, out *strings.Builder, node expr.Expr) 
 		}
 		out.WriteString("ExtensionPaths")
 		err = child(n.Arg)
-	case InstalledEarthExpr:
-		if err := n.ValidateStoredProvider(); err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "InstalledEarth %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledCubeExpr:
-		if n.Procedure == nil {
-			return fmt.Errorf("stuntgres: missing cube procedure")
-		}
-		fmt.Fprintf(out, "InstalledCube %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledSoundexExpr:
-		fmt.Fprintf(out, "InstalledSoundex %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledMetaphoneExpr:
-		fmt.Fprintf(out, "InstalledMetaphone %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledLevenshteinExpr:
-		fmt.Fprintf(out, "InstalledLevenshtein %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledXML2Expr:
-		fmt.Fprintf(out, "InstalledXML2 %d %s", n.Ref.Address.ObjectID, n.Name)
-		err = args(n.Args)
-	case InstalledSSLInfoExpr:
-		fmt.Fprintf(out, "InstalledSSLInfo %d %s", n.Ref.Address.ObjectID, n.Name)
-		err = args(n.Children())
-	case InstalledUUIDOsspExpr:
-		fmt.Fprintf(out, "InstalledUUIDOssp %d", n.Ref.Address.ObjectID)
-		err = args(n.Args)
-	case InstalledCryptoExpr:
-		fmt.Fprintf(out, "InstalledCrypto %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledEarthPointExpr:
-		fmt.Fprintf(out, "InstalledEarthPoint %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args[:])
-	case InstalledBtreeGiSTExpr:
-		fmt.Fprintf(out, "InstalledBtreeGiST %d", n.Ref.Address.ObjectID)
-		err = args(n.Children())
-	case InstalledCubeSpatialExpr:
-		fmt.Fprintf(out, "InstalledCubeSpatial %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args[:])
-	case InstalledSegIntervalExpr:
-		fmt.Fprintf(out, "InstalledSegInterval %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args[:])
-	case RangeConstructorExpr:
-		fmt.Fprintf(out, "RangeConstructor %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case SQLRoutineExpr:
-		fmt.Fprintf(out, "SQLRoutine %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
-		err = args(n.Args)
-	case InstalledTextExpr:
-		fmt.Fprintf(out, "InstalledFunction %d", n.Ref.Address.ObjectID)
-		if n.Dictionary != nil {
-			err = args([]expr.Expr{n.Dictionary, n.Arg})
+	default:
+		if tree, inputs, ok, failure := installedBoundTree(node); ok {
+			if failure != nil {
+				return failure
+			}
+			out.WriteString(tree)
+			err = args(inputs)
+		} else if renderable, ok := node.(expr.Renderable); ok {
+			spec, failure := renderable.Render()
+			if failure != nil {
+				return failure
+			}
+			if spec.Tree == "" {
+				return fmt.Errorf("stuntgres: unsupported structural node %T", node)
+			}
+			out.WriteString(spec.Tree)
+			err = args(spec.Inputs)
 		} else {
-			err = args([]expr.Expr{n.Arg})
-		}
-	case InstalledPgStatStatementsExpr:
-		fmt.Fprintf(out, "InstalledPgStatStatements %d", n.Ref.Address.ObjectID)
-		err = args(n.Children())
-	case InstalledPgStatStatementsResetExpr:
-		fmt.Fprintf(out, "InstalledPgStatStatementsReset %d", n.Ref.Address.ObjectID)
-		err = args(n.Children())
-	case expr.Renderable:
-		// Function nodes describe themselves; engine wrappers that embed one
-		// keep their explicit cases above.
-		spec, failure := n.Render()
-		if failure != nil {
-			return failure
-		}
-		if spec.Tree == "" {
 			return fmt.Errorf("stuntgres: unsupported structural node %T", node)
 		}
-		out.WriteString(spec.Tree)
-		err = args(spec.Inputs)
-	default:
-		return fmt.Errorf("stuntgres: unsupported structural node %T", node)
 	}
 	if err != nil {
 		return err
