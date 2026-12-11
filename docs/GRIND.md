@@ -165,7 +165,7 @@ available modes qualify.
 | `driver` | Tests reach PostgreSQL through `database/sql` (`lib/pq`, `pgx/stdlib`, and sqlx, gorm, bun, ent, goose or golang-migrate over a `*sql.DB`). | Available, with dual diagnostics ([stuntgres/dual](../dual/README.md)). |
 | `embedded` | Native `pgx`, `pgxpool` or `pgconn`, or a mix with `database/sql`, sharing one Go process. | Available ([pgserver](../pgserver/README.md)). |
 | `server` | Non-Go clients, `LISTEN`/`NOTIFY` listeners, or state shared across test processes through one server. | Available (cluster or userfile mode, or PostgreSQL-style `postgres` with persistent PGDATA). |
-| `container` | Tests that need a real container: `docker exec`, compose files, image-level setup. | Unavailable until `GRIND-INFRA-DOCKER-IMAGE`; needs a user decision on Docker access. |
+| `container` | Tests that need a real container: `docker exec`, compose files, image-level setup. | Available (local `stuntgres/postgres:18.6` image); needs a user decision on Docker access. |
 
 ### Driver mode
 
@@ -318,10 +318,28 @@ stderr readiness line and signals, not `stuntgres start` and `stop`.
 
 ### Container mode
 
-The `postgres` command can run the socket-only init and TCP restart phases over
-one PGDATA but does not provide a container image or run the stock entrypoint.
-Container mode remains unavailable until `GRIND-INFRA-DOCKER-IMAGE`; it also
-requires the Docker access decision in [Safety](#safety).
+Container mode requires the Docker access decision in [Safety](#safety).
+Build the local image with Docker Buildx from the stuntgres checkout.
+
+```sh
+bash docker/build.sh
+go test -tags dockerimage ./docker -count=1
+```
+
+The build produces the local tags `stuntgres/postgres:18.6` and
+`stuntgres/postgres:latest`. Rebuild after merging fixes before repeating a
+container run. Run the same smoke against the PostgreSQL 18.6 oracle by setting
+`DOCKER_IMAGE_UNDER_TEST` to the image digest pinned in
+[reference/fixture/fixture.go](../reference/fixture/fixture.go).
+
+Keep the PostgreSQL image in the reference run. For a container-mode candidate,
+replace the image name with `stuntgres/postgres:18.6` in the testcontainers
+`postgres.Run` or `GenericContainer` request. In dockertest set
+`RunOptions.Repository` to `stuntgres/postgres` and `Tag` to `18.6`. In Compose
+set the PostgreSQL service's `image` to `stuntgres/postgres:18.6`. Preserve
+the original environment, ports, mounts, initialization scripts, and wait
+strategy. The image retains the official `LANG=en_US.utf8` environment. The
+stuntgres cluster uses C collation and UTF8.
 
 ## Differences
 

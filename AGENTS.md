@@ -22,6 +22,8 @@
 
 ## Package map
 
+- `docker/`: PostgreSQL-compatible image packaging and smoke.
+  See [container mode](docs/GRIND.md#container-mode) for builds and image swaps.
 - Root `stuntgres`: `database/sql` driver/connector, Go APIs (settings, notices,
   COPY, FDW registration, Reset/Dump/Restore). Internal packages never import it.
 - `internal/parser`: AST, lexer, keywords and goyacc grammar. Edit `grammar.y`, run
