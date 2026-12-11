@@ -34,9 +34,9 @@ func TestPgBuffercacheSummaryAggregation(t *testing.T) {
 		summaryLeafAssert(t, cache.aggregate(), want)
 		if capacity == 0 { continue }
 		key := summaryLeafKey(domain, 17000)
-		first, _ := cache.open(key, a)
-		cache.open(key, a) // Alias contributes one pinned buffer, not two.
-		cache.open(key, b) // A second session still contributes one pinned buffer.
+		first, _ := cache.open(key, a, true)
+		cache.open(key, a, true) // Alias contributes one pinned buffer, not two.
+		cache.open(key, b, true) // A second session still contributes one pinned buffer.
 		want.Used, want.Pinned, want.UsageTotal = 1, 1, 3
 		want.Buckets[0].Buffers = capacity-1
 		want.Buckets[3] = functions.PgBuffercacheBucket{Buffers: 1, Pinned: 1}
@@ -63,7 +63,7 @@ func TestPgBuffercacheSummaryAggregation(t *testing.T) {
 		detached := cache.aggregate()
 		if !cache.evictSlot(first.slot) { t.Fatal("settled entry did not retire") }
 		key.epoch++
-		fresh, _ := cache.open(key, b)
+		fresh, _ := cache.open(key, b, true)
 		cache.close(first, b) // Late old-generation release cannot change fresh pins.
 		want.UsageTotal, want.Pinned = 1, 1
 		want.Buckets[5] = functions.PgBuffercacheBucket{}
@@ -71,7 +71,7 @@ func TestPgBuffercacheSummaryAggregation(t *testing.T) {
 		summaryLeafAssert(t, cache.aggregate(), want)
 		if detached.UsageTotal != 5 || detached.Pinned != 0 { t.Fatal("observation retained mutable owner") }
 		if capacity > 1 {
-			other, _ := cache.open(summaryLeafKey(domain, 17001), a)
+			other, _ := cache.open(summaryLeafKey(domain, 17001), a, true)
 			want.Used, want.Pinned, want.UsageTotal = 2, 2, 2
 			want.Buckets[0].Buffers = capacity-2
 			want.Buckets[1] = functions.PgBuffercacheBucket{Buffers: 2, Pinned: 2}
@@ -87,8 +87,8 @@ func TestPgBuffercacheSummaryAggregation(t *testing.T) {
 	}
 	// Full tiny cache: every slot is occupied, including a valid usage zero.
 	cache := &logicalBufferCache{capacity: 2}
-	first, _ := cache.open(summaryLeafKey(domain, 1), a)
-	second, _ := cache.open(summaryLeafKey(domain, 2), b)
+	first, _ := cache.open(summaryLeafKey(domain, 1), a, true)
+	second, _ := cache.open(summaryLeafKey(domain, 2), b, true)
 	cache.mu.Lock()
 	first.usage, second.usage = 0, 5
 	cache.mu.Unlock()
@@ -105,7 +105,7 @@ func TestPgBuffercacheSummaryAggregationAllocations(t *testing.T) {
 	for _, populated := range []bool{false, true} {
 		cache := &logicalBufferCache{capacity: 1<<40}
 		if populated {
-			for i := ids.OID(1); i <= 4; i++ { cache.open(summaryLeafKey(domain, i), domain.Session(ids.SessionID(i))) }
+			for i := ids.OID(1); i <= 4; i++ { cache.open(summaryLeafKey(domain, i), domain.Session(ids.SessionID(i)), true) }
 		}
 		allocations, bytes := util.AllocationsPerCall(1000, func() { summaryAllocationSink = cache.aggregate() })
 		if allocations != 0 || bytes != 0 { t.Fatal("fixed sparse aggregate allocated", populated, allocations, bytes) }

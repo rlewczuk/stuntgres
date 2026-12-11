@@ -21,6 +21,8 @@ type InstalledRuntime interface {
 
 	EvalInstalledAutoinc(InstalledAutoincExpr) (sqltype.Value, error)
 
+	EvalAutoprewarm(InstalledAutoprewarmExpr) (sqltype.Value, error)
+
 	EvalInstalledBtreeGiST(InstalledBtreeGiSTExpr) (sqltype.Value, error)
 
 	InitializePgcrypto(*catalog.Procedure, ids.ObjectRef) error

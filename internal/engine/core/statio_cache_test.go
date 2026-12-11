@@ -14,7 +14,7 @@ func TestStatioAllIndexesCacheOutcomes(t *testing.T) {
 		return logicalBufferKey{logicalBufferIncarnation: logicalBufferIncarnation{domain: domain, epoch: 1, relation: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: n}, node: n, database: 5, space: 1663}}
 	}
 	cache := &logicalBufferCache{capacity: 2}
-	a, hit := cache.open(key(17000), owner)
+	a, hit := cache.open(key(17000), owner, true)
 	if a == nil || hit {
 		t.Fatal("cold A", a, hit)
 	}
@@ -26,17 +26,17 @@ func TestStatioAllIndexesCacheOutcomes(t *testing.T) {
 	if a.usage != 5 || a.owners[owner] != 1 {
 		t.Fatal("touch changed pin or failed saturation", a)
 	}
-	b, hit := cache.open(key(17001), owner)
+	b, hit := cache.open(key(17001), owner, true)
 	if b == nil || hit {
 		t.Fatal("cold B", b, hit)
 	}
 	for range 2 {
-		if c, hit := cache.open(key(17002), owner); c != nil || hit {
+		if c, hit := cache.open(key(17002), owner, true); c != nil || hit {
 			t.Fatal("all-pinned attempt invented hit", c, hit)
 		}
 	}
 	cache.close(a, owner)
-	c, hit := cache.open(key(17002), owner)
+	c, hit := cache.open(key(17002), owner, true)
 	if c == nil || hit || c.slot != 1 {
 		t.Fatal("retry/eviction", c, hit)
 	}
@@ -44,19 +44,19 @@ func TestStatioAllIndexesCacheOutcomes(t *testing.T) {
 		t.Fatal("retired entry touched reused slot")
 	}
 	cache.close(c, owner)
-	a, hit = cache.open(key(17000), owner)
+	a, hit = cache.open(key(17000), owner, true)
 	if a == nil || hit {
 		t.Fatal("evicted A not cold", a, hit)
 	}
 	cache.close(a, owner)
-	a, hit = cache.open(key(17000), owner)
+	a, hit = cache.open(key(17000), owner, true)
 	if a == nil || !hit {
 		t.Fatal("warm A", a, hit)
 	}
 	cache.close(a, owner)
 	cache.close(b, owner)
 	zero := &logicalBufferCache{}
-	if e, hit := zero.open(key(17003), owner); e != nil || hit {
+	if e, hit := zero.open(key(17003), owner, true); e != nil || hit {
 		t.Fatal("zero capacity invented residency", e, hit)
 	}
 	t.Run("concurrent_residency", func(t *testing.T) {
@@ -67,7 +67,7 @@ func TestStatioAllIndexesCacheOutcomes(t *testing.T) {
 			token := domain.Session(ids.SessionID(i + 2))
 			workers.Go(func() {
 				for range 8 {
-					entry, resident := shared.open(key(17004), token)
+					entry, resident := shared.open(key(17004), token, true)
 					if resident {
 						hits.Add(1)
 					} else {

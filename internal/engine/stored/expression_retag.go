@@ -712,6 +712,7 @@ func stockProvider[T comparable](of func(*catalog.Procedure) T, stock T) func(*c
 
 var installedRetagSpecs = map[reflect.Type]installedRetagSpec{
 	reflect.TypeFor[plan.InstalledPgPrewarmExpr]():              {stock: stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm), missing: "stuntgres: missing remapped pg_prewarm function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledAutoprewarmExpr]():            {stock: stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm), missing: "stuntgres: missing remapped autoprewarm function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledPgFreespaceExpr]():            {stock: stockProvider(extension.PgFreespaceProviderOf, extension.StockPgFreespace), missing: "stuntgres: missing remapped pg_freespace function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr]():  {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache eviction function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache aggregate function", flags: retagSyncRef},
@@ -762,6 +763,10 @@ func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.E
 		return nil, false, errors.New("stuntgres: unsupported installed expression")
 	}
 	switch n := node.(type) {
+	case plan.InstalledAutoprewarmExpr:
+		if n.Procedure == nil || n.RoutineReference != n.Procedure {
+			return nil, false, errors.New("stuntgres: invalid installed autoprewarm carrier")
+		}
 	case plan.InstalledTextExpr:
 		if !n.ValidTypes() {
 			return nil, false, errors.New("stuntgres: invalid installed function type capture")
@@ -877,6 +882,10 @@ func (w *retagWalker) applyInstalledRetag(node expr.Expr, proc *catalog.Procedur
 	case plan.InstalledPgPrewarmExpr:
 		n.Args, n.Procedure, n.Info = args, proc, w.info
 		return n, nil
+	case plan.InstalledAutoprewarmExpr:
+		n.Procedure = proc
+		n.Autoprewarm, err = n.Autoprewarm.RetagInfo(w.info)
+		return n, err
 	case plan.InstalledPgFreespaceExpr:
 		n.Args, n.Procedure, n.Info = args, proc, w.info
 		return n, nil

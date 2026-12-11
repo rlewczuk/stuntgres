@@ -1,6 +1,7 @@
 package stuntgres
 
 import (
+	"math"
 	"strings"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/settings"
@@ -91,5 +92,35 @@ func (d *Driver) RegisterPasswordCheck() error {
 		}
 	}
 	d.settings = append(d.settings, settings.PasswordCheckDefinition())
+	return nil
+}
+
+// PgPrewarmConfig configures the cluster-owned logical cache collector.
+// Preload starts it before SQL installation unless Disabled is also set.
+// IntervalSeconds is the collection period; zero disables periodic collection.
+type PgPrewarmConfig struct {
+	Preload, Disabled bool
+	IntervalSeconds   int
+}
+
+// ConfigurePgPrewarm fixes startup behavior for every cluster on the Driver.
+// Call once before the first connector. If omitted, SQL may start the collector
+// manually and its interval is 300 seconds.
+func (d *Driver) ConfigurePgPrewarm(config PgPrewarmConfig) error {
+	if config.IntervalSeconds < 0 || config.IntervalSeconds > math.MaxInt32/1000 {
+		return core.RegistrationError("pg_prewarm interval is out of range (0 to 2147483 seconds)")
+	}
+	if config.Disabled && !config.Preload {
+		return core.RegistrationError("disabling autoprewarm requires pg_prewarm preload")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.settingsFrozen {
+		return core.RegistrationError("pg_prewarm configuration is frozen")
+	}
+	if d.pgPrewarmConfigured {
+		return core.RegistrationError("pg_prewarm is already configured")
+	}
+	d.pgPrewarm, d.pgPrewarmConfigured = config, true
 	return nil
 }

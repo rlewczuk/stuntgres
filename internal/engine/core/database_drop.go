@@ -357,7 +357,8 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	}
 	roots := e.Catalog.ProjectSharedLocked(next, e.Cluster.Catalogs)
 	// The retained runtime is a shared-authority holder, not a seeded database.
-	tombstone := catalog.SharedOnlyState(next, target.Catalog.State.Epoch()+1)
+	retiredEpoch := target.Catalog.State.Epoch()
+	tombstone := catalog.SharedOnlyState(next, retiredEpoch+1)
 	targets := make(map[string]*Engine, len(e.Cluster.Targets)-1)
 	for name, runtime := range e.Cluster.Targets {
 		if runtime != target {
@@ -402,5 +403,6 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	target.Statistics.RetireDatabase(target.Catalog.Domain, shared)
 	target.Locks.RetireDomain(target.Catalog.Domain)
 	target.reconcileLogicalBuffersLocked()
+	e.Cluster.retireAutoprewarmImageLocked(target.Catalog.Domain, retiredEpoch)
 	return nil
 }

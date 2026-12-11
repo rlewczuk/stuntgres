@@ -57,7 +57,7 @@ func statisticsFunctionShape(node expr.Expr) (bool, error) {
 	case plan.ConditionalExpr, plan.SQLRoutineExpr, plan.RangeConstructorExpr,
 		plan.ExtensionPathsExpr, plan.MergeActionExpr,
 		plan.InstalledUUIDOsspExpr, plan.InstalledSSLInfoExpr,
-		plan.InstalledPgPrewarmExpr,
+		plan.InstalledPgPrewarmExpr, plan.InstalledAutoprewarmExpr,
 		plan.InstalledPgFreespaceExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgBuffercacheEvictionExpr, plan.InstalledPgstattupleExpr,
 		plan.InstalledPgBuffercacheAggregateExpr,
 		plan.InstalledPgsurgeryExpr,

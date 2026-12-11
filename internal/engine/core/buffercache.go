@@ -30,6 +30,7 @@ type logicalBufferKey struct {
 type logicalBufferEntry struct {
 	key         logicalBufferKey
 	slot, usage int64
+	permanent   bool
 	owners      map[ids.SessionToken]int
 }
 type logicalBufferRow struct {
@@ -39,7 +40,7 @@ type logicalBufferRow struct {
 	usage, pins           int64
 }
 
-func (c *logicalBufferCache) open(key logicalBufferKey, owner ids.SessionToken) (*logicalBufferEntry, bool) {
+func (c *logicalBufferCache) open(key logicalBufferKey, owner ids.SessionToken, permanent bool) (*logicalBufferEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry := c.byKey[key]
@@ -75,7 +76,7 @@ func (c *logicalBufferCache) open(key logicalBufferKey, owner ids.SessionToken) 
 			c.byKey = make(map[logicalBufferKey]*logicalBufferEntry)
 			c.bySlot = make(map[int64]*logicalBufferEntry)
 		}
-		entry = &logicalBufferEntry{key: key, slot: slot}
+		entry = &logicalBufferEntry{key: key, slot: slot, permanent: permanent}
 		c.byKey[key], c.bySlot[slot] = entry, entry
 	}
 	entry.usage = min(entry.usage+1, 5)

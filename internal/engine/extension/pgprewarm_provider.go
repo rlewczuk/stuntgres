@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -18,7 +19,6 @@ var StockPgPrewarm = &PgPrewarmProvider{control: catalog.ExtensionControl{Versio
 
 const PgPrewarmSignature catalog.ProcedureSignature = "2205,25,25,20,20"
 
-var pgPrewarmDeclaration = catalog.InstalledRoutineDeclaration{Parallel: 's', Defaults: 4}
 var pgPrewarmInputNames = catalog.NewRoutineInputNames("", "mode", "fork", "first_block", "last_block")
 var pgPrewarmDefaults = catalog.NewRoutineLiteralDefaults(
 	catalog.RoutineLiteral{SourceType: 25, Text: "buffer"},
@@ -28,6 +28,76 @@ var pgPrewarmDefaults = catalog.NewRoutineLiteralDefaults(
 )
 
 const pgPrewarmInstallContext = "SQL statement \"CREATE FUNCTION pg_prewarm(regclass,\n\t\t\t\t\t\t   mode text default 'buffer',\n\t\t\t\t\t\t   fork text default 'main',\n\t\t\t\t\t\t   first_block int8 default null,\n\t\t\t\t\t\t   last_block int8 default null)\nRETURNS int8\nAS '$libdir/pg_prewarm', 'pg_prewarm'\nLANGUAGE C PARALLEL SAFE\"\nextension script file \"pg_prewarm--1.1.sql\", near line 7"
+const autoprewarmStartInstallContext = "SQL statement \"CREATE FUNCTION autoprewarm_start_worker()\nRETURNS VOID STRICT\nAS '$libdir/pg_prewarm', 'autoprewarm_start_worker'\nLANGUAGE C\"\nextension script file \"pg_prewarm--1.1--1.2.sql\", near line 6"
+const autoprewarmDumpInstallContext = "SQL statement \"CREATE FUNCTION autoprewarm_dump_now()\nRETURNS pg_catalog.int8 STRICT\nAS '$libdir/pg_prewarm', 'autoprewarm_dump_now'\nLANGUAGE C\"\nextension script file \"pg_prewarm--1.1--1.2.sql\", near line 11"
+
+type pgPrewarmMember struct {
+	name, conflict string
+	signature      catalog.ProcedureSignature
+	result         ids.OID
+	strict         bool
+	installed      catalog.InstalledRoutineDeclaration
+	inputNames     *catalog.RoutineInputNames
+	defaults       *catalog.RoutineLiteralDefaults
+}
+
+var pgPrewarmMembers = [...]pgPrewarmMember{
+	{
+		name: "pg_prewarm", conflict: pgPrewarmInstallContext,
+		signature: PgPrewarmSignature, result: ids.OID(sqltype.Int8),
+		installed:  catalog.InstalledRoutineDeclaration{Parallel: 's', Defaults: 4},
+		inputNames: pgPrewarmInputNames, defaults: pgPrewarmDefaults,
+	},
+	{
+		name: "autoprewarm_start_worker", conflict: autoprewarmStartInstallContext,
+		result: ids.OID(sqltype.Void), strict: true,
+		installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+	},
+	{
+		name: "autoprewarm_dump_now", conflict: autoprewarmDumpInstallContext,
+		result: ids.OID(sqltype.Int8), strict: true,
+		installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+	},
+}
+
+func (m pgPrewarmMember) display() catalog.RoutineDisplay {
+	return catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.name, Binary: "$libdir/pg_prewarm", HasBinary: true}
+}
+
+func (m pgPrewarmMember) declarationMatches(p *catalog.Procedure) bool {
+	return p.Implementation == StockPgPrewarm &&
+		p.Signature == m.signature && p.RoutineKind == catalog.FunctionRoutine &&
+		p.Result == m.result && p.Volatility == expr.Volatile && p.Strict == m.strict &&
+		p.Installed == m.installed && p.InputNames == m.inputNames && p.LiteralDefaults == m.defaults &&
+		p.Display == m.display() && p.DeclarationBody == nil && p.Language == (ids.ObjectAddress{}) &&
+		p.SQLBody == nil && p.SQLDefaults == nil && len(p.Body) == 0
+}
+
+// Check the sealed declaration slots, not the mutable SQL member list.
+func pgPrewarmInstallationRecipe(i *catalog.Installation) bool {
+	if !i.Valid() || i.Implementation != StockPgPrewarm ||
+		i.Provider != "pg_prewarm" || i.Version != "1.2" || len(i.Members) != len(pgPrewarmMembers) {
+		return false
+	}
+	for slot, m := range pgPrewarmMembers {
+		a := i.Members[slot]
+		if a.ClassID != ids.ProcedureClassID || a.ObjectID == 0 || a.SubID != 0 {
+			return false
+		}
+		for _, prior := range i.Members[:slot] {
+			if a == prior {
+				return false
+			}
+		}
+		p, ok := i.Declarations[slot].(*catalog.Procedure)
+		if !ok || p == nil || p.Address() != a || p.Origin != nil || p.Extension != i.Cohort ||
+			p.Name() != m.name || p.Parallel != 0 || p.Cost != 0 || p.Rows != 0 ||
+			p.SecurityDefiner || p.Configuration != nil || !m.declarationMatches(p) {
+			return false
+		}
+	}
+	return true
+}
 
 func (p *PgPrewarmProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (*PgPrewarmProvider) Versions() catalog.ExtensionVersions {
@@ -41,17 +111,26 @@ func PgPrewarmProviderOf(p *catalog.Procedure) *PgPrewarmProvider {
 	return provider
 }
 func (p *PgPrewarmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgPrewarm || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_prewarm" || ext.Version != "1.2" || len(ext.Members) != 1 {
+	if p != StockPgPrewarm || v.CatalogOwner() == nil || !currentManifest(v, ext) ||
+		!pgPrewarmInstallationRecipe(ext.Installation) || len(ext.Members) != len(pgPrewarmMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_prewarm manifest")
 	}
-	member, ok := v.Procedure(ext.Members[0])
-	if !ok {
-		return fmt.Errorf("stuntgres: missing pg_prewarm member")
+	for slot, a := range ext.Members {
+		member, ok := v.Procedure(a)
+		if !ok || member == nil || a != ext.Installation.Members[slot] || member.Origin == nil ||
+			member.Origin.Installation != ext.Installation || member.Origin.Declaration != slot || member.Extension != ext.Address() {
+			return fmt.Errorf("stuntgres: invalid pg_prewarm member")
+		}
+		if _, err := ProcedureSymbol(v, member); err != nil {
+			return err
+		}
 	}
-	_, err := ProcedureSymbol(v, member)
-	return err
+	return nil
 }
 func (p *PgPrewarmProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+	if e == nil || !pgPrewarmInstallationRecipe(e.Installation) {
+		return fmt.Errorf("stuntgres: invalid pg_prewarm manifest")
+	}
 	return ValidateCurrentInstallation(v, e, p)
 }
 func (p *PgPrewarmProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedure) error {
@@ -71,55 +150,63 @@ func ValidatePgPrewarmIdentity(v catalog.Read, p *catalog.Procedure, ref ids.Obj
 	return StockPgPrewarm.ValidateProcedure(v, p)
 }
 func (p *PgPrewarmProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	oid, err := stage.AllocateOID()
-	if err != nil {
-		return err
-	}
-	revision, err := stage.Revision()
-	if err != nil {
-		return err
-	}
-	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-	member := &catalog.Procedure{
-		ObjectAddress:   address,
-		ObjectNamespace: ext.TargetNamespace,
-		Extension:       ext.Address(),
-		ObjectRevision:  revision,
-		ObjectName:      "pg_prewarm",
-		Signature:       PgPrewarmSignature,
-		RoutineKind:     catalog.FunctionRoutine,
-		Owner:           owner,
-		Result:          20,
-		Volatility:      expr.Volatile,
-		Installed:       pgPrewarmDeclaration,
-		InputNames:      pgPrewarmInputNames,
-		LiteralDefaults: pgPrewarmDefaults,
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_prewarm", Binary: "$libdir/pg_prewarm", HasBinary: true},
-		Implementation:  p,
-	}
-	if stage.LookupName(catalog.DescriptorNameKey(member)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42723",
-			Message:             "function \"pg_prewarm\" already exists with same argument types",
-			Context:             pgPrewarmInstallContext,
+	ext.Members = slices.Grow(ext.Members, len(pgPrewarmMembers))
+	for _, m := range pgPrewarmMembers {
+		oid, err := stage.AllocateOID()
+		if err != nil {
+			return err
 		}
+		revision, err := stage.Revision()
+		if err != nil {
+			return err
+		}
+		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
+		member := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      m.name,
+			Signature:       m.signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          m.result,
+			Volatility:      expr.Volatile,
+			Strict:          m.strict,
+			Installed:       m.installed,
+			InputNames:      m.inputNames,
+			LiteralDefaults: m.defaults,
+			Display:         m.display(),
+			Implementation:  p,
+		}
+		if stage.LookupName(catalog.DescriptorNameKey(member)) != (ids.ObjectAddress{}) {
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", m.name),
+				Context:             m.conflict,
+			}
+		}
+		member.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
+		if err := stage.Create(member); err != nil {
+			return err
+		}
+		// No script GRANT/REVOKE: ordinary creation ACL is not initial history.
+		ext.Members = append(ext.Members, address)
 	}
-	member.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
-	if err := stage.Create(member); err != nil {
-		return err
-	}
-	// No script GRANT/REVOKE: ordinary creation ACL is not initial history.
-	ext.Members = append(ext.Members, address)
 	return nil
 }
 func ValidatePgPrewarmCall(v catalog.Read, p *catalog.Procedure, call functions.PgPrewarm) error {
 	if p == nil || PgPrewarmProviderOf(p) != StockPgPrewarm || call.RoutineReference != p {
 		return fmt.Errorf("stuntgres: invalid pg_prewarm call identity")
 	}
-	if _, err := ProcedureSymbol(v, p); err != nil {
+	symbol, err := ProcedureSymbol(v, p)
+	if err != nil {
 		return err
+	}
+	if symbol != "pg_prewarm" {
+		return fmt.Errorf("stuntgres: invalid pg_prewarm call identity")
 	}
 	if err := call.ValidateArguments(call.Args); err != nil {
 		return err
@@ -131,23 +218,51 @@ func ValidatePgPrewarmCall(v catalog.Read, p *catalog.Procedure, call functions.
 	return nil
 }
 
-func pgPrewarmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
-	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
-	id.count = 1
-	id.name, id.signature, id.result, id.volatility, id.strict = "pg_prewarm", PgPrewarmSignature, 20, expr.Volatile, false
-	if in.ext.Provider != "pg_prewarm" ||
-		in.ext.Version != "1.2" ||
-		in.slot != 0 ||
-		in.p.Installed != pgPrewarmDeclaration ||
-		in.p.InputNames != pgPrewarmInputNames ||
-		in.p.LiteralDefaults != pgPrewarmDefaults ||
-		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_prewarm", HasBinary: true}) ||
-		in.p.DeclarationBody != nil ||
-		in.p.Language != (ids.ObjectAddress{}) ||
-		in.p.SQLBody != nil ||
-		in.p.SQLDefaults != nil ||
-		len(in.p.Body) != 0 {
-		return id, false
+// AutoprewarmKindOf derives the operation from the sealed declaration, never
+// the current SQL label.
+func AutoprewarmKindOf(v catalog.Read, p *catalog.Procedure) (functions.AutoprewarmKind, error) {
+	if PgPrewarmProviderOf(p) != StockPgPrewarm {
+		return 0, fmt.Errorf("stuntgres: invalid autoprewarm call identity")
 	}
-	return id, true
+	symbol, err := ProcedureSymbol(v, p)
+	if err != nil {
+		return 0, err
+	}
+	switch symbol {
+	case "autoprewarm_start_worker":
+		return functions.AutoprewarmStart, nil
+	case "autoprewarm_dump_now":
+		return functions.AutoprewarmDump, nil
+	default:
+		return 0, fmt.Errorf("stuntgres: invalid autoprewarm call identity")
+	}
+}
+
+func ValidateAutoprewarmCall(v catalog.Read, p *catalog.Procedure, call functions.Autoprewarm) error {
+	kind, err := AutoprewarmKindOf(v, p)
+	if err != nil {
+		return err
+	}
+	if call.RoutineReference != p || call.Kind != kind {
+		return fmt.Errorf("stuntgres: invalid autoprewarm call identity")
+	}
+	if err := call.ValidateShape(); err != nil {
+		return err
+	}
+	typ, ok := v.LookupType(sqltype.ID(p.Result))
+	if !ok || call.ResultUsage() != typ.Usage() {
+		return fmt.Errorf("stuntgres: invalid autoprewarm result")
+	}
+	return nil
+}
+
+func pgPrewarmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	if in.slot < 0 || in.slot >= len(pgPrewarmMembers) || !pgPrewarmInstallationRecipe(in.ext) {
+		return procedureIdentity{}, false
+	}
+	m := pgPrewarmMembers[in.slot]
+	return procedureIdentity{
+		count: len(pgPrewarmMembers), name: m.name, signature: m.signature,
+		result: m.result, kind: catalog.FunctionRoutine, volatility: expr.Volatile, strict: m.strict,
+	}, m.declarationMatches(in.p)
 }

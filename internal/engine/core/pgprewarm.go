@@ -19,8 +19,8 @@ func (h *statementHost) PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block 
 	if !ok || e.Cluster.Targets[database.Name()] != e {
 		return ids.ErrCatalogReplaced
 	}
-	key, eligible := e.logicalBufferReadKeyLocked(scope, h.PrivateCatalogLocked(scope.PendingCatalog()), ref.Address)
-	if !eligible {
+	key, relation := e.logicalBufferReadKeyLocked(scope, h.PrivateCatalogLocked(scope.PendingCatalog()), ref.Address)
+	if relation == nil {
 		return nil
 	}
 	if key.epoch != ref.Epoch || key.domain != ref.Domain() {
@@ -28,7 +28,7 @@ func (h *statementHost) PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block 
 	}
 	key.fork, key.block = fork, block
 	cache := e.logicalBuffersLocked()
-	entry, _ := cache.open(key, scope.Op.Session.SessionToken)
+	entry, _ := cache.open(key, scope.Op.Session.SessionToken, permanentLogicalBuffer(view, relation, fork))
 	cache.close(entry, scope.Op.Session.SessionToken)
 	return nil
 }

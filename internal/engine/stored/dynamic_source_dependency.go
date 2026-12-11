@@ -63,7 +63,13 @@ func HasDynamicSourceDependency(read catalog.Read, dependencies []catalog.Expres
 				return true, nil
 			}
 			if ok && extension.PgPrewarmProviderOf(procedure) == extension.StockPgPrewarm {
-				return true, nil
+				symbol, err := extension.ProcedureSymbol(read, procedure)
+				if err != nil {
+					return false, err
+				}
+				if symbol == "pg_prewarm" {
+					return true, nil
+				}
 			}
 			if ok &&
 				(extension.PgFreespaceProviderOf(procedure) == extension.StockPgFreespace ||

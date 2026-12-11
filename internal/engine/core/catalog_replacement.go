@@ -542,8 +542,12 @@ func (e *Engine) installReplacementLocked(in installReplacementLockedInput) {
 	e.Storage.SetFrontierLocked(in.NextRow, in.NextVersion)
 	e.Storage.ReplaceIndexRootsLocked(in.Roots)
 	e.Visibility.AdvanceCommitSeqLocked()
-	in.Next.SetEpoch(e.Catalog.State.Epoch() + 1)
+	retiredEpoch := e.Catalog.State.Epoch()
+	in.Next.SetEpoch(retiredEpoch + 1)
 	e.installCatalogLocked(catalogInstall{next: in.Next, relations: in.Relations, metadata: in.Metadata, database: DatabasePublish{Roots: sharedRoots}})
+	if e.Cluster != nil {
+		e.Cluster.retireAutoprewarmImageLocked(e.Catalog.Domain, retiredEpoch)
+	}
 	e.retireReplacedReplicationOriginsLocked()
 	if e.Cluster != nil {
 		e.Cluster.origins.progress = in.Progress

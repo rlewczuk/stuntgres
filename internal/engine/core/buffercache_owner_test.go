@@ -22,7 +22,7 @@ func TestPgBuffercachePrivateOwnerBoundary(t *testing.T) {
 	// must not manufacture state; source capture cannot lend it a live lease.
 	e.Cluster = nil
 	e.reconcileLogicalBuffersLocked()
-	if key, eligible := e.logicalBufferReadKeyLocked(nil, e.Catalog.Current(), e.Catalog.DatabaseAddress()); eligible || key != (logicalBufferKey{}) {
+	if key, committed := e.logicalBufferReadKeyLocked(nil, e.Catalog.Current(), e.Catalog.DatabaseAddress()); committed != nil || key != (logicalBufferKey{}) {
 		t.Fatal("private staging acquired a source cache identity")
 	}
 	if snapshot, err := e.snapshotLogicalBuffersLocked(); err == nil || snapshot.capacity != 0 || snapshot.rows != nil || !strings.Contains(err.Error(), "registered database runtime") {

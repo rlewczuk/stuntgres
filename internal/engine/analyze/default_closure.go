@@ -447,6 +447,19 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if extension.ValidatePgPrewarmCall(view, current, call) != nil {
 			return false
 		}
+	case plan.InstalledAutoprewarmExpr:
+		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
+			return false
+		}
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		if err != nil || extension.ValidatePgPrewarmIdentity(view, current, n.Ref) != nil {
+			return false
+		}
+		call := n.Autoprewarm
+		call.RoutineReference = current
+		if extension.ValidateAutoprewarmCall(view, current, call) != nil {
+			return false
+		}
 	case plan.InstalledPgFreespaceExpr:
 		if n.Kind.Set() || n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false

@@ -291,6 +291,11 @@ func (r installedExtensionRoutine) PgvisibilityDeclaration() (functions.Pgvisibi
 	}
 	return member.Kind, members
 }
+
+func (r installedExtensionRoutine) AutoprewarmDeclaration() (functions.AutoprewarmKind, error) {
+	return extension.AutoprewarmKindOf(r.catalog, r.procedure)
+}
+
 func (r installedExtensionRoutine) PgBuffercacheDeclaration() (functions.PgBuffercacheKind, bool) {
 	kind, err := extension.PgBuffercacheKindOf(r.catalog, r.procedure)
 	return kind, err == nil
@@ -510,6 +515,13 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			validateID:   extension.ValidatePgPrewarmIdentity,
 			validateCall: func() error { return extension.ValidatePgPrewarmCall(r.catalog, p, c) },
 			node:         plan.InstalledPgPrewarmExpr{PgPrewarm: c, RoutineCapture: capture},
+		})
+	case functions.Autoprewarm:
+		c.RoutineReference = p
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidatePgPrewarmIdentity,
+			validateCall: func() error { return extension.ValidateAutoprewarmCall(r.catalog, p, c) },
+			node:         plan.InstalledAutoprewarmExpr{Autoprewarm: c, RoutineCapture: capture},
 		})
 	case functions.PgFreespace:
 		c.RoutineReference = p

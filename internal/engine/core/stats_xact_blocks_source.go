@@ -281,7 +281,7 @@ func (e *Engine) captureReadLeaseLocked(scope *StatementScope, source *exec.Sour
 	if stored == nil {
 		// Preserve cache-only source eligibility (for example a nonheap
 		// relation) without manufacturing table/index request accounting.
-		if key, eligible := e.logicalBufferReadKeyLocked(scope, read, address); eligible {
+		if key, committed := e.logicalBufferReadKeyLocked(scope, read, address); committed != nil {
 			buffer := &logicalBufferRead{engine: e, key: key, owner: scope.Op.Session.SessionToken, authority: scope.authority}
 			if relation.SQLIndex != nil {
 				buffer.op = scope.Op
@@ -296,7 +296,7 @@ func (e *Engine) captureReadLeaseLocked(scope *StatementScope, source *exec.Sour
 	lease := &sourceRead{engine: e, authority: scope.authority, owner: scope.Op.Session.SessionToken,
 		ref: ref, node: node, generation: e.Statistics.Generation(),
 		storageAddress: source.Ref.Address, storageRelation: parent, storage: stored}
-	if key, eligible := e.logicalBufferReadKeyLocked(scope, read, address); eligible {
+	if key, committed := e.logicalBufferReadKeyLocked(scope, read, address); committed != nil {
 		lease.hasBuffer = true
 		lease.buffer.engine, lease.buffer.key, lease.buffer.owner = e, key, lease.owner
 		if relation.SQLIndex != nil {

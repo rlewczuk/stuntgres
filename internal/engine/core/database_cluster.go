@@ -93,7 +93,9 @@ type DatabaseCluster struct {
 	StatementStatistics *statistics.Statements
 	// Sparse logical read-cache state; lazily initialized under Mu. Its mutex
 	// is a leaf and it never retains engines, catalog roots or source owners.
-	buffercache      *logicalBufferCache
+	buffercache *logicalBufferCache
+	// Detached image and one weakly scheduled worker; Mu owns publication.
+	autoprewarm      *autoprewarmState
 	TemplateSeed     templateSeed
 	TemplateZeroSeed templateSeed
 	Admission        clusterAdmission

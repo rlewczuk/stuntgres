@@ -43,8 +43,8 @@ func TestPgPrewarmProviderIdentity(t *testing.T) {
 	e := engine.New()
 	ext := prewarmInstalled(t, e)
 	view := e.CatalogRead()
-	if len(ext.Members) != 1 {
-		t.Fatal("selected recipe includes unselected helpers", ext.Members)
+	if len(ext.Members) != 3 || !slices.Equal(ext.Members, ext.Installation.Members) || len(ext.Installation.Declarations) != 3 {
+		t.Fatal("expected exactly the three released declarations", ext.Members)
 	}
 	p := view.MustProcedure(ext.Members[0])
 	if err := extension.StockPgPrewarm.ValidateExtension(view, ext); err != nil {
@@ -55,6 +55,35 @@ func TestPgPrewarmProviderIdentity(t *testing.T) {
 	}
 	if p.ACL.Explicit {
 		t.Fatal("ordinary default acquired a script ACL")
+	}
+	for i, spec := range []struct {
+		name   string
+		result ids.OID
+	}{
+		{"pg_prewarm", 20},
+		{"autoprewarm_start_worker", 2278},
+		{"autoprewarm_dump_now", 20},
+	} {
+		addr := ext.Members[i]
+		r := view.MustProcedure(addr)
+		canonical := ext.Installation.Declarations[i].(*catalog.Procedure)
+		if slices.Contains(ext.Members[:i], addr) || r.Origin.Installation != ext.Installation ||
+			r.Origin.Declaration != i || r.Name() != spec.name || r.Result != spec.result ||
+			canonical == r || canonical.Address() != addr || canonical.Origin != nil || canonical.Name() != spec.name {
+			t.Fatal("invalid released slot", i, addr, r)
+		}
+		symbol, err := extension.ProcedureSymbol(view, r)
+		if err != nil || symbol != spec.name {
+			t.Fatal("symbol did not identify its released slot", i, symbol, err)
+		}
+		if i > 0 && (r.Signature != "" || !r.Strict || r.Volatility != expr.Volatile ||
+			r.SecurityDefiner || r.RoutineKind != catalog.FunctionRoutine ||
+			r.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) ||
+			r.InputNames != nil || r.LiteralDefaults != nil || r.ACL.Explicit ||
+			r.CostEstimate() != 1 || r.RowEstimate() != 0 ||
+			r.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.name, Binary: "$libdir/pg_prewarm", HasBinary: true})) {
+			t.Fatal("invalid released autoprewarm declaration", i, r)
+		}
 	}
 	for _, mutate := range []func(*catalog.Procedure){
 		func(p *catalog.Procedure) { p.Implementation = new(extension.PgPrewarmProvider) },
@@ -292,7 +321,10 @@ func prewarmRemap(t *testing.T, e *core.Engine, n plan.InstalledPgPrewarmExpr) {
 	t.Helper()
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "pg_prewarm"}))
-	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 920000}, n.Procedure.Address(): {ClassID: ids.ProcedureClassID, ObjectID: 920001}}
+	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 920000}}
+	for i, member := range ext.Members {
+		mapping[member] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(920001 + i)}
+	}
 	state := catalog.CloneState(view.State())
 	descriptor := extension.DescriptorRemapper(t.Context(), mapping)
 	for old := range mapping {
@@ -305,6 +337,22 @@ func prewarmRemap(t *testing.T, e *core.Engine, n plan.InstalledPgPrewarmExpr) {
 		state.BindName(catalog.DescriptorNameKey(next), address)
 	}
 	state.SetEpoch(state.Epoch() + 1)
+	destination := e.Catalog.Read(state)
+	nextExt := destination.MustExtension(mapping[ext.Address()])
+	if nextExt.Installation == ext.Installation {
+		t.Fatal("destination borrowed original installation recipe")
+	}
+	if err := extension.StockPgPrewarm.ValidateExtension(destination, nextExt); err != nil {
+		t.Fatal("remapped family lost its complete recipe", err)
+	}
+	for i, member := range nextExt.Members {
+		proc := destination.MustProcedure(member)
+		if member != mapping[ext.Members[i]] || proc.Origin.Installation != nextExt.Installation ||
+			proc.Origin.Declaration != i || nextExt.Installation.Declarations[i].Address() != member ||
+			nextExt.Installation.Declarations[i] == ext.Installation.Declarations[i] {
+			t.Fatal("stale snapshot in remapped slot", i, member)
+		}
+	}
 	remap := func(ref ids.ObjectRef) ids.ObjectRef {
 		ref.Epoch = state.Epoch()
 		if address, ok := mapping[ref.Address]; ok {

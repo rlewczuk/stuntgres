@@ -1011,6 +1011,15 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 			return node.(plan.InstalledPgPrewarmExpr).Args[:len(r.Args)], nil
 		},
 	},
+	reflect.TypeFor[plan.InstalledAutoprewarmExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			if capture.Procedure == nil || view.CatalogOwner() == nil || capture.Ref != view.Domain().Ref(view.Epoch(), capture.Procedure.Address()) {
+				return fmt.Errorf("stuntgres: invalid installed autoprewarm reference")
+			}
+			return extension.ValidateAutoprewarmCall(view, capture.Procedure, node.(plan.InstalledAutoprewarmExpr).Autoprewarm)
+		},
+		captureRef: true,
+	},
 	reflect.TypeFor[plan.InstalledPgFreespaceExpr](): {
 		validate:   installedIdentityValidator(extension.ValidatePgFreespaceIdentity),
 		captureRef: true,

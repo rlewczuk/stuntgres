@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
+	"stuntgres/internal/engine/table"
 	"sync"
 )
 
@@ -98,7 +99,8 @@ func (r *logicalBufferRead) openCacheLocked() (valid, resident bool) {
 		resident = cache.touch(r.entry)
 	}
 	if !resident {
-		r.entry, resident = cache.open(r.key, r.owner)
+		// A retired lease can only reopen with the live descriptor's permanence.
+		r.entry, resident = cache.open(r.key, r.owner, permanentLogicalBuffer(view, relation, r.key.fork))
 	}
 	r.opened, r.cache = true, cache
 	r.mu.Unlock()
@@ -121,6 +123,23 @@ func (e *Engine) logicalBuffersLocked() *logicalBufferCache {
 	}
 	return e.Cluster.buffercache
 }
+
+const logicalInitFork = 3
+
+func permanentLogicalBuffer(view catalog.Read, relation *catalog.Relation, fork int16) bool {
+	return fork == logicalInitFork || logicalBufferPersistence(view, relation) == "logged"
+}
+
+func logicalBufferPersistence(view catalog.Read, relation *catalog.Relation) string {
+	if relation != nil && relation.SQLIndex != nil {
+		relation, _ = view.Relation(relation.SQLIndex.Parent)
+	}
+	if relation == nil {
+		return ""
+	}
+	return table.EffectivePersistence(view, relation)
+}
+
 func logicalBufferIdentity(view catalog.Read, relation *catalog.Relation) (logicalBufferIncarnation, bool) {
 	if relation == nil || view.CatalogOwner() == nil {
 		return logicalBufferIncarnation{}, false
@@ -146,15 +165,15 @@ func logicalBufferIdentity(view catalog.Read, relation *catalog.Relation) (logic
 	}
 	return key, true
 }
-func (e *Engine) logicalBufferReadKeyLocked(scope *StatementScope, view catalog.Read, address ids.ObjectAddress) (logicalBufferKey, bool) {
+func (e *Engine) logicalBufferReadKeyLocked(scope *StatementScope, view catalog.Read, address ids.ObjectAddress) (logicalBufferKey, *catalog.Relation) {
 	// CREATE DATABASE's private replacement target is not an execution/cache
 	// owner until the database is published and attached to its real cluster.
 	if e.Cluster == nil {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
 	relation, ok := view.Relation(address)
 	if !ok {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
 	// Private heap rewrites retain committed locators until publication. An
 	// attached index shares its parent's rewrite intent, not its journal key.
@@ -163,27 +182,40 @@ func (e *Engine) logicalBufferReadKeyLocked(scope *StatementScope, view catalog.
 		owner = relation.SQLIndex.Parent
 	}
 	if journal := scope.PendingCatalog(); journal != nil && journal.Storage[owner].Rewritten {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
 	key, eligible := logicalBufferIdentity(view, relation)
 	if !eligible {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
-	committed, ok := e.Catalog.Current().Relation(address)
+	current := e.Catalog.Current()
+	committed, ok := current.Relation(address)
 	if !ok {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
-	incumbent, eligible := logicalBufferIdentity(e.Catalog.Current(), committed)
+	incumbent, eligible := logicalBufferIdentity(current, committed)
 	if !eligible || incumbent != key {
-		return logicalBufferKey{}, false
+		return logicalBufferKey{}, nil
 	}
-	return logicalBufferKey{logicalBufferIncarnation: key}, true
+	// A private persistence change can expose a new fork at the same
+	// locator. Do not admit it as part of the committed incarnation.
+	if current.State() != view.State() && logicalBufferPersistence(current, committed) != logicalBufferPersistence(view, relation) {
+		return logicalBufferKey{}, nil
+	}
+	return logicalBufferKey{logicalBufferIncarnation: key}, committed
 }
 
-// Successful publication reconciles sparse occupancy only. Descriptor revisions
-// (rename/owner/ACL) do not replace a storage incarnation. Caller holds Engine.Mu;
-// point lookups below invoke neither providers nor callbacks under the leaf lock.
+// Caller holds Engine.Mu.
 func (e *Engine) reconcileLogicalBuffersLocked() {
+	e.reconcileLogicalBuffersSinceLocked(nil)
+}
+
+// Reconcile sparse occupancy only. Publication supplies the immediate
+// predecessor to catch persistence changes that keep the same locator, even
+// on the init fork where the buffer's permanent bit itself would not change.
+// Rename/owner/ACL do not retire a storage incarnation. Caller holds Engine.Mu;
+// point lookups below invoke neither providers nor callbacks under the leaf lock.
+func (e *Engine) reconcileLogicalBuffersSinceLocked(predecessor *catalog.State) {
 	// The template-copy lifecycle deliberately publishes a private catalog
 	// before assigning Cluster. There is no shared cache to invalidate there.
 	if e.Cluster == nil {
@@ -194,6 +226,8 @@ func (e *Engine) reconcileLogicalBuffersLocked() {
 		return
 	}
 	view := e.Catalog.Current()
+	previous := e.Catalog.Read(predecessor)
+	checkPersistence := predecessor != nil && predecessor != view.State()
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	for key, entry := range cache.byKey {
@@ -206,10 +240,17 @@ func (e *Engine) reconcileLogicalBuffersLocked() {
 		if key.domain != view.CatalogOwner().Domain {
 			continue
 		}
-		relation, exists := view.Relation(key.relation)
+		relation, _ := view.Relation(key.relation)
 		current, eligible := logicalBufferIdentity(view, relation)
-		if !exists || !eligible || current != key.logicalBufferIncarnation {
+		if !eligible || current != key.logicalBufferIncarnation {
 			cache.retireLocked(key, entry)
+			continue
+		}
+		if checkPersistence {
+			prior, _ := previous.Relation(key.relation)
+			if logicalBufferPersistence(previous, prior) != logicalBufferPersistence(view, relation) {
+				cache.retireLocked(key, entry)
+			}
 		}
 	}
 }

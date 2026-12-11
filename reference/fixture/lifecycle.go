@@ -8,6 +8,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"os"
+	"strconv"
 	"strings"
 	"stuntgres"
 	"testing"
@@ -71,6 +72,13 @@ func referenceStart() error {
 	}
 	if passwordCheck {
 		preload = append(preload, "passwordcheck")
+	}
+	if pgPrewarmStartup.configured {
+		args = append(args, "-c", "pg_prewarm.autoprewarm_interval="+strconv.Itoa(pgPrewarmStartup.intervalSeconds))
+		if pgPrewarmStartup.preloadDisabled {
+			preload = append(preload, "pg_prewarm")
+			args = append(args, "-c", "pg_prewarm.autoprewarm=off")
+		}
 	}
 	if len(preload) != 0 {
 		args = append(args, "-c", "shared_preload_libraries="+strings.Join(preload, ","))
@@ -191,8 +199,8 @@ func referenceInitialize(ctx context.Context) (err error) {
 	return nil
 }
 
-// Both supported names are unquoted identifiers in the fixture-owned GUC list.
-// Compare tokens, not the whole string, so startup options genuinely compose.
+// The fixture's module names are unquoted identifiers. Compare tokens, not the
+// whole string, so startup options genuinely compose.
 func referencePreloadContains(value, module string) bool {
 	for _, token := range strings.Split(value, ",") {
 		if strings.TrimSpace(token) == module {

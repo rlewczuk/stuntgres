@@ -23,6 +23,7 @@ import (
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqlstate"
 	"sync"
+	"time"
 )
 
 // Error carries a PostgreSQL diagnostic, including nonfatal notices and warnings.
@@ -45,6 +46,8 @@ type Driver struct {
 	settings            []settings.Definition
 	settingsFrozen      bool
 	config              DriverConfig
+	pgPrewarm           PgPrewarmConfig
+	pgPrewarmConfigured bool
 	foreignWrappers     []fdw.WrapperDefinition
 	foreignValidators   []fdw.ValidatorDefinition
 	externalProviders   []ExternalSQLProviderDefinition
@@ -110,6 +113,10 @@ func (d *Driver) OpenConnectorAs(name, authenticatedRole string) (driver.Connect
 		e.TextSearchFiles = d.textSearchResources
 		e.IdentFile = d.identFile
 		e.HBARules = d.hbaRules
+		if d.pgPrewarmConfigured {
+			pw := d.pgPrewarm
+			e.InitAutoprewarm(pw.Preload, pw.Disabled, time.Duration(pw.IntervalSeconds)*time.Second)
+		}
 		d.settingsFrozen = true
 		d.engines[name] = e
 	}

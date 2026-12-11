@@ -24,6 +24,7 @@ type catalogInstall struct {
 // The caller holds Engine.Mu and installs its sequences, index roots, revision
 // frontier and role record itself.
 func (e *Engine) installCatalogLocked(in catalogInstall) []remote.PostgresCleanup {
+	previous := e.Catalog.State
 	e.Storage.ReplaceRelationsLocked(in.relations)
 	e.Storage.RelationMetadata = in.metadata
 	e.Catalog.PublishLocked(in.next)
@@ -31,7 +32,7 @@ func (e *Engine) installCatalogLocked(in catalogInstall) []remote.PostgresCleanu
 	if in.postgres {
 		cleanup = e.invalidatePostgresLocked(e.Catalog.Read(in.next), false, in.locked)
 	}
-	e.reconcileLogicalBuffersLocked()
+	e.reconcileLogicalBuffersSinceLocked(previous)
 	in.database.InstallLocked(e)
 	return cleanup
 }

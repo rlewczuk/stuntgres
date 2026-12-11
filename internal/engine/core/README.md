@@ -35,6 +35,11 @@ connections. Database retirement drains exact-incarnation resources before its
 terminal publish step. Template copying and native replacement remint local
 ownership rather than importing sessions, handles or runtime monitoring history.
 
+The sparse resident buffer cache is a leaf below the cluster mutex. Autoprewarm
+publishes detached coordinates under that mutex; database replacement and
+retirement discard only the affected incarnation's coordinates. The recurring
+timer refers to the cluster weakly, not through a connection or catalog root.
+
 ## Hosts
 
 - `BindingHost`: `analyze.Host`.

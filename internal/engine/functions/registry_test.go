@@ -269,7 +269,7 @@ func TestInstalledRegistryBindingFamilies(t *testing.T) {
 		{PgvisibilityExtension, "pg_visibility_map pg_visibility pg_visibility_map_summary"},
 		{DblinkExtension, "dblink dblink_get_pkey dblink_build_sql_delete dblink_build_sql_insert dblink_build_sql_update"},
 		{PgFreespaceExtension, "pg_freespace"},
-		{PgPrewarmExtension, "pg_prewarm"},
+		{PgPrewarmExtension, "pg_prewarm autoprewarm_start_worker autoprewarm_dump_now"},
 		{PgBuffercacheExtension, "pg_buffercache_pages pg_buffercache_evict pg_buffercache_evict_relation pg_buffercache_evict_all pg_buffercache_summary pg_buffercache_usage_counts pg_buffercache_numa_pages"},
 		{PgStatStatementsExtension, "pg_stat_statements pg_stat_statements_info pg_stat_statements_reset"},
 	} {
@@ -278,6 +278,13 @@ func TestInstalledRegistryBindingFamilies(t *testing.T) {
 			if !ok || definition.Installed != family.provider {
 				t.Fatalf("installed binding recipe %q: family %d, want %d", name, definition.Installed, family.provider)
 			}
+		}
+	}
+	autoprewarm := []string{"autoprewarm_start_worker", "autoprewarm_dump_now"}
+	for _, name := range autoprewarm {
+		definition, ok := Lookup(name)
+		if !ok || !slices.Equal(definition.Names, autoprewarm) || definition.NamedCall != nil {
+			t.Fatalf("autoprewarm registry row for %q is not the released zero-input pair", name)
 		}
 	}
 	for _, name := range []string{"lower", "format", "json_populate_record", "pg_typeof"} {

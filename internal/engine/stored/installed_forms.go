@@ -53,6 +53,14 @@ func init() {
 			customCall:       false,
 			validate:         installedValidator(ValidateInstalledAutoinc),
 		},
+		reflect.TypeFor[plan.InstalledAutoprewarmExpr](): {
+			invalidReference: "stuntgres: invalid stored autoprewarm reference",
+			deparseNamespace: "stuntgres: missing autoprewarm namespace",
+			storedNamespace:  "stuntgres: missing autoprewarm namespace",
+			customCall:       false,
+			validate:         installedValidator(ValidateInstalledAutoprewarm),
+			procedure:        installedProcedureResolver(currentAutoprewarmProcedure),
+		},
 		reflect.TypeFor[plan.InstalledBtreeGiSTExpr](): {
 			invalidReference: "stuntgres: invalid stored btree_gist scalar reference",
 			deparseNamespace: "stuntgres: missing btree_gist scalar function namespace",

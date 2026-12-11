@@ -86,6 +86,9 @@ func PageinspectStoredStage(node expr.Expr) bool {
 	}
 	valid, stage := true, false
 	plan.ExpressionChildren(node, func(child expr.Expr) {
+		if child == nil {
+			return // Optional CASE operands contribute no stage properties.
+		}
 		valid = PageinspectStoredStage(child) && valid
 		stage = stage || child.Properties().StageDependent
 	})

@@ -812,7 +812,7 @@ Dump retains installed SQL/data/ACLs, not live cache or cursor state; successful
 target Reset/Restore starts its cache cold while preserving other databases and
 already detached results. Cold NUMA observations still enumerate full capacity.
 
-`CREATE EXTENSION pg_prewarm VERSION '1.2'` installs one invoker-rights,
+`CREATE EXTENSION pg_prewarm VERSION '1.2'` includes the invoker-rights,
 non-STRICT volatile `pg_prewarm(regclass, mode text DEFAULT 'buffer',
 fork text DEFAULT 'main', first_block bigint DEFAULT NULL,
 last_block bigint DEFAULT NULL) RETURNS bigint`. Ordinary EXECUTE and full
@@ -829,8 +829,17 @@ Auxiliary presence/extents use captured successful-maintenance facts, and init
 uses actual unlogged persistence, without scanning main storage. Every fork
 retains currentness and authority checks, including empty/reversed success.
 Dump/Restore preserves scalar fork provenance and installed
-SQL/ACLs, never cache occupancy. No autoprewarm helper or background worker is
-installed.
+SQL/ACLs, never cache occupancy.
+
+`autoprewarm_dump_now()` captures currently resident logical coordinates for
+the cluster and returns their count. `autoprewarm_start_worker()` starts one
+logical collector per cluster; it survives the initiating connection.
+`Driver.ConfigurePgPrewarm` can start the collector automatically or disable
+it before the first connector. Without configuration the interval is 300
+seconds and startup is manual; an explicit zero disables periodic collection,
+not manual dumps. Collection is in memory only: Dump/Restore does not
+serialize it, and it does not write `autoprewarm.blocks` or replay a saved
+cache after restart.
 
 Installed pg_surgery 1.0 provides genuine freeze and kill routines with independent
 EXECUTE grants and current schema/owner checks. Kill acts on exact heap versions

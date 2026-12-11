@@ -40,14 +40,14 @@ func TestPgBuffercacheEvictionCache(t *testing.T) {
 			{logicalBufferIncarnation: identity, fork: 2, block: 3},
 		}
 		for _, key := range keys[:2] {
-			entry, _ := cache.open(key, owner)
+			entry, _ := cache.open(key, owner, true)
 			if entry == nil { t.Fatal("coordinate fixture failed admission", key) }
 			cache.close(entry, owner)
 		}
-		pinned, _ := cache.open(keys[2], owner)
+		pinned, _ := cache.open(keys[2], owner, true)
 		peerKey := keys[2]
 		peerKey.domain = peerDomain // All numeric identity and coordinates match.
-		peer, _ := cache.open(peerKey, peerDomain.Session(1))
+		peer, _ := cache.open(peerKey, peerDomain.Session(1), true)
 		if pinned == nil || peer == nil { t.Fatal("pinned/peer coordinate fixture failed admission") }
 		cache.close(peer, peerDomain.Session(1))
 		if evicted, skipped := cache.evictMatching(&identity); evicted != 2 || skipped != 1 {
@@ -70,9 +70,9 @@ func TestPgBuffercacheEvictionCache(t *testing.T) {
 	cache := &logicalBufferCache{capacity: 3}
 	if cache.evictSlot(1) { t.Fatal("unused slot reported eviction") }
 	if e, s := cache.evictMatching(nil); e != 0 || s != 0 || cache.bySlot != nil { t.Fatal("unused capacity counted/allocated", e, s) }
-	first, _ := cache.open(key, owner)
-	alias, _ := cache.open(key, owner)
-	cache.open(key, peer)
+	first, _ := cache.open(key, owner, true)
+	alias, _ := cache.open(key, owner, true)
+	cache.open(key, peer, true)
 	_, detached := cache.snapshot()
 	if cache.evictSlot(first.slot) { t.Fatal("pinned entry removed") }
 	if e, s := cache.evictMatching(&key.logicalBufferIncarnation); e != 0 || s != 1 { t.Fatal("one candidate counted as multiple backend/alias skips", e, s) }
@@ -82,14 +82,14 @@ func TestPgBuffercacheEvictionCache(t *testing.T) {
 	cache.close(alias, owner)
 	if !cache.evictSlot(first.slot) || cache.byKey[key] != nil || cache.bySlot[first.slot] != nil || first.owners != nil { t.Fatal("successful removal retained indexes/tokens") }
 	if cache.evictSlot(first.slot) { t.Fatal("repeated unused removal succeeded") }
-	replacement, _ := cache.open(key, peer)
+	replacement, _ := cache.open(key, peer, true)
 	if replacement == first || replacement.slot != first.slot || replacement.usage != 1 { t.Fatal("fresh incarnation did not reuse cold slot", replacement) }
 	cache.close(first, peer)
 	if len(replacement.owners) != 1 || replacement.owners[peer] != 1 { t.Fatal("late stale close released replacement") }
 	if detached[first.slot].usage != 3 || detached[first.slot].pins != 2 { t.Fatal("detached observation changed", detached) }
 	otherKey := key
 	otherKey.domain = new(ids.Domain) // Deliberate same numeric storage identity.
-	other, _ := cache.open(otherKey, owner)
+	other, _ := cache.open(otherKey, owner, true)
 	cache.close(other, owner)
 	if e, s := cache.evictMatching(&key.logicalBufferIncarnation); e != 0 || s != 1 || cache.byKey[otherKey] != other { t.Fatal("selector conflated catalog domains", e, s) }
 	cache.close(replacement, peer)
@@ -101,7 +101,7 @@ func TestPgBuffercacheEvictionCache(t *testing.T) {
 	for range 4 {
 		workers.Go(func() {
 			for range 16 {
-				entry, _ := cache.open(key, owner)
+				entry, _ := cache.open(key, owner, true)
 				if entry == nil { t.Error("one-key lease could not enter sparse cache"); return }
 				cache.evictSlot(entry.slot)
 				cache.close(entry, owner)
