@@ -15,7 +15,7 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	for i, child := range raw.Args {
 		intent := DirectDeferredArgument
-		if raw.Name.Parts[len(raw.Name.Parts)-1].Text == "pg_typeof" {
+		if name := raw.Name.Parts[len(raw.Name.Parts)-1].Text; name == "pg_typeof" || name == "pg_column_size" || name == "pg_column_compression" || name == "pg_column_toast_chunk_id" {
 			intent = TypeInquiryArgument
 		}
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: intent})
@@ -55,6 +55,12 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		kind, result, formals[0] = oidVectorTypesInquiry, sqltype.Text, sqltype.OidVector
 	case "pg_basetype":
 		kind, formals[0] = baseTypeInquiry, sqltype.Regtype
+	case "pg_column_size":
+		kind, result = columnSizeInquiry, sqltype.Int4
+	case "pg_column_compression":
+		kind, result = columnCompressionInquiry, sqltype.Text
+	case "pg_column_toast_chunk_id":
+		kind, result = columnToastInquiry, sqltype.Oid
 	}
 	missing := func() error { return b.SignatureError(raw.Name, raw.Pos, names) }
 	if !visible || len(raw.Args) != arity || len(raw.ArgNames) != 0 || raw.ResolutionOnly {
@@ -64,7 +70,7 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	properties := expr.Properties{Volatility: expr.Stable}
 	for i := range n.Args {
 		arg := operands[i]
-		if kind == typeofInquiry {
+		if n.anyInquiry() {
 			if arg.TypeInquiryStringIO != nil {
 				n.logical, n.stringIO, n.Args[i] = sqltype.Unknown, arg.TypeInquiryStringIO, arg.Expression
 				carrier, ok := n.Args[i].(expr.InputCaster)
@@ -113,13 +119,16 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	n.result, n.routine = n.Usage.Type, n.RoutineReference
-	if kind != typeofInquiry {
+	if !n.anyInquiry() {
 		for i := range n.Args {
 			n.formals[i] = b.Type(formals[i])
 		}
 	}
-	if kind != typeofInquiry {
+	if !n.anyInquiry() {
 		b.NoteVisibilitySnapshot()
+	}
+	if kind >= columnSizeInquiry {
+		return ColumnStorageInquiry{Info: n.Info, inquiry: n}, nil
 	}
 	return n, nil
 }

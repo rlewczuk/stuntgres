@@ -352,6 +352,7 @@ func appendNumericOutput(ctx context.Context, b *strings.Builder, v Value) error
 	return ctx.Err()
 }
 func roundNumeric(v Value, scale int64) Value {
+	v.representation = datumRepresentation{}
 	v.scale = scale
 	if v.scale < 0 {
 		v.scale = 0

@@ -83,6 +83,9 @@ and collector history are not logical dump contents.
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - Settings: `RUN='^TestReferenceSettings'`
+- Default TOAST compression: `RUN='^TestReferenceDefaultToastCompression'`
+  (PostgreSQL returns its insertion-time compression algorithm for compressed
+  rows; native storage has no compressed producer and returns typed TEXT NULL).
 - Settings metadata: `RUN='^TestReferenceStatisticsSettings'`
 - Timeouts: `RUN='^TestReference(Timeout|SettingsPublicTimeout)'`
 - Physical-session adapter: `RUN='^TestReferenceSession(PhysicalControls|DecimalInteger|Reset|AdapterCancellation|ShowCommand)'`

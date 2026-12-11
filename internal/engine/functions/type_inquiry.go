@@ -16,6 +16,9 @@ const (
 	baseTypeInquiry
 	typeofInquiry
 	oidVectorTypesInquiry
+	columnSizeInquiry
+	columnCompressionInquiry
+	columnToastInquiry
 )
 
 // TypeInquiry retains the selected declaration and its demanded operands.
@@ -32,6 +35,11 @@ type TypeInquiry struct {
 	result         *sqltype.Descriptor
 	formals        [2]*sqltype.Descriptor
 	routine        expr.RoutineReference
+}
+
+// Any inquiries share authenticated UNKNOWN transport and reconstruction rules.
+func (n TypeInquiry) anyInquiry() bool {
+	return n.Kind == typeofInquiry || n.Kind >= columnSizeInquiry && n.Kind <= columnToastInquiry
 }
 
 type typeInquiryUnknown struct {
@@ -55,6 +63,9 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 		values[i] = value
+	}
+	if n.Kind >= columnSizeInquiry {
+		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid type inquiry kind")
 	}
 	if n.Kind == typeofInquiry {
 		return sqltype.RegtypeValue(n.Usage.Type, uint32(n.logical))

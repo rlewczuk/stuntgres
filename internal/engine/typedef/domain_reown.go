@@ -595,6 +595,20 @@ func ReownDomainDatum(
 	imports map[*sqltype.Descriptor]*sqltype.Descriptor,
 	aclImport func(sqltype.Value) (sqltype.Value, error),
 ) (sqltype.Value, error) {
+	mapped, err := reownDomainDatum(value, target, collation, imports, aclImport)
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return mapped.PreserveRepresentation(value), nil
+}
+
+func reownDomainDatum(
+	value sqltype.Value,
+	target *sqltype.Descriptor,
+	collation CollationRemapper,
+	imports map[*sqltype.Descriptor]*sqltype.Descriptor,
+	aclImport func(sqltype.Value) (sqltype.Value, error),
+) (sqltype.Value, error) {
 	if value.Type().ID() == sqltype.AnyArray && value.Type().Usage().CatalogNullUsage() {
 		return value.MapStatisticArray(target, func(element sqltype.Value, usage sqltype.Usage) (sqltype.Value, sqltype.Usage, error) {
 			destination := element.Type()

@@ -613,6 +613,7 @@ func buildBuiltins() []*Descriptor {
 // values own a pointer to an immutable payload. Value remains comparable.
 type Value struct {
 	typ             *Descriptor
+	representation  datumRepresentation
 	null            bool
 	integer         int64
 	west            int32
@@ -760,10 +761,18 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 		return v, nil
 	}
 	if v.typ.BaseType().IsArray() {
-		return v.MapArray(d, func(element Value, target *Descriptor) (Value, error) { return element.Retag(target) })
+		out, err := v.MapArray(d, func(element Value, target *Descriptor) (Value, error) { return element.Retag(target) })
+		if err == nil {
+			out.representation = v.representation
+		}
+		return out, err
 	}
 	if fromEnum.RangeType() != nil && fromEnum.RangeType().customRange != nil {
-		return v.MapRange(d, RangeMapGeneration, func(endpoint Value, target *Descriptor) (Value, error) { return endpoint.Retag(target) })
+		out, err := v.MapRange(d, RangeMapGeneration, func(endpoint Value, target *Descriptor) (Value, error) { return endpoint.Retag(target) })
+		if err == nil {
+			out.representation = v.representation
+		}
+		return out, err
 	}
 	if v.typ.BaseType().IsComposite() {
 		for _, member := range d.BaseType().composite.members {
@@ -774,7 +783,11 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 				}
 			}
 		}
-		return v.MapComposite(d, func(field Value, target *Descriptor) (Value, error) { return field.Retag(target) })
+		out, err := v.MapComposite(d, func(field Value, target *Descriptor) (Value, error) { return field.Retag(target) })
+		if err == nil {
+			out.representation = v.representation
+		}
+		return out, err
 	}
 	v.typ = d
 	return v, nil
@@ -2590,6 +2603,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 		return String(p.target.Type, text), nil
 	case stringConversion:
 		if v.typ.id == BPChar && p.target.Type.id != BPChar {
+			v.representation = datumRepresentation{}
 			v.text = strings.TrimRight(v.text, " ")
 		}
 		v.typ = p.target.Type

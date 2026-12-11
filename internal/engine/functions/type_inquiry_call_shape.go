@@ -16,7 +16,7 @@ func probeTypeInquiry(b callTypeContext, raw parser.FunctionExpr, operands []Arg
 	arity := 1
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	switch name {
-	case "pg_typeof":
+	case "pg_typeof", "pg_column_size", "pg_column_compression", "pg_column_toast_chunk_id":
 	case "pg_basetype":
 		formals[0] = sqltype.Regtype
 	case "format_type":
@@ -35,7 +35,7 @@ func probeTypeInquiry(b callTypeContext, raw parser.FunctionExpr, operands []Arg
 			return false
 		}
 	}
-	if name == "pg_typeof" {
+	if formals[0] == 2276 {
 		retainAnyCallTargets(operands, declared, targets)
 		return true
 	}

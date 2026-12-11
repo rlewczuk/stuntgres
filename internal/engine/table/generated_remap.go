@@ -128,6 +128,9 @@ func RecomputeRemappedGenerations(
 					changed[target][descriptor.Attributes[slot]] = true
 				}
 			}
+			if err := MaterializeDatums(ctx, descriptor, row); err != nil {
+				return err
+			}
 			rows.Versions[i].Values = row
 			rows.Versions[i].IndexOutputs = nil
 		}

@@ -38,7 +38,7 @@ func (n TypeInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 		}
 	}
 	n.Info, n.Args = info, children
-	if n.Kind == typeofInquiry && n.unknown == nil && n.stringIO == nil && children[0].ResultUsage().Type != nil {
+	if n.anyInquiry() && n.unknown == nil && n.stringIO == nil && children[0] != nil && children[0].ResultUsage().Type != nil {
 		n.logical = children[0].ResultUsage().Type.ID()
 	}
 	if err := n.Validate(); err != nil {
@@ -118,7 +118,7 @@ func (TypeInquiry) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (TypeInquiry) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (TypeInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (n TypeInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
-	return false, false, n.Kind != typeofInquiry
+	return false, false, !n.anyInquiry()
 }
 func (n TypeInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 	for _, arg := range n.Args {
@@ -153,6 +153,12 @@ func (n TypeInquiry) name() string {
 		return "oidvectortypes"
 	case baseTypeInquiry:
 		return "pg_basetype"
+	case columnSizeInquiry:
+		return "pg_column_size"
+	case columnCompressionInquiry:
+		return "pg_column_compression"
+	case columnToastInquiry:
+		return "pg_column_toast_chunk_id"
 	default:
 		return "pg_typeof"
 	}
@@ -168,6 +174,12 @@ func (n TypeInquiry) Validate() error {
 		routineID = 1349
 	} else if n.Kind == baseTypeInquiry {
 		routineID = 6315
+	} else if n.Kind == columnSizeInquiry {
+		routineID = 1269
+	} else if n.Kind == columnCompressionInquiry {
+		routineID = 2121
+	} else if n.Kind == columnToastInquiry {
+		routineID = 6316
 	}
 	if n.routine.RoutineOID() != routineID {
 		return fmt.Errorf("stuntgres: invalid stored type inquiry provider")
@@ -181,6 +193,12 @@ func (n TypeInquiry) Validate() error {
 	case oidVectorTypesInquiry:
 		result, formals[0] = sqltype.Text, sqltype.OidVector
 	case baseTypeInquiry, typeofInquiry:
+	case columnSizeInquiry:
+		result = sqltype.Int4
+	case columnCompressionInquiry:
+		result = sqltype.Text
+	case columnToastInquiry:
+		result = sqltype.Oid
 	default:
 		return fmt.Errorf("stuntgres: invalid stored type inquiry kind")
 	}
@@ -193,10 +211,10 @@ func (n TypeInquiry) Validate() error {
 		if arg == nil || arg.ResultUsage().Type == nil {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry argument")
 		}
-		if n.Kind != typeofInquiry && (arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != formals[i]) {
+		if !n.anyInquiry() && (arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != formals[i]) {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry formal")
 		}
-		if n.Kind != typeofInquiry && arg.ResultUsage().Type != n.formals[i] {
+		if !n.anyInquiry() && arg.ResultUsage().Type != n.formals[i] {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry formal generation")
 		}
 		properties = expr.MergeProperties(properties, arg.Properties())
@@ -204,7 +222,7 @@ func (n TypeInquiry) Validate() error {
 	if n.Properties() != properties {
 		return fmt.Errorf("stuntgres: invalid stored type inquiry properties")
 	}
-	if n.Kind != typeofInquiry {
+	if !n.anyInquiry() {
 		if n.logical != 0 || n.unknown != nil || n.stringIO != nil {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry witness")
 		}
@@ -283,13 +301,13 @@ func (n TypeInquiry) Render() (expr.Rendering, error) {
 		Form:   expr.FormCall,
 		Name:   n.name(),
 		Args:   args,
-		Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: n.Kind != typeofInquiry},
+		Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: !n.anyInquiry()},
 	}
 	if n.unknown != nil {
 		// Display and replay preserve original logical UNKNOWN syntax, rather
 		// than introducing a cast from the concrete executable TEXT transport.
 		r.Form = expr.FormTemplate
-		r.Pieces = []expr.Piece{expr.TextPiece("pg_catalog.pg_typeof(" + n.unknownSQL() + ")")}
+		r.Pieces = []expr.Piece{expr.TextPiece("pg_catalog." + n.name() + "(" + n.unknownSQL() + ")")}
 		r.Replay.Pieces = r.Pieces
 		if n.unknown.castType != nil {
 			source := n.unknown.transport.(interface{ UnknownInputSource() *expr.UnknownInput }).UnknownInputSource()

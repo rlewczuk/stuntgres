@@ -37,3 +37,4 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Information schema: `RUN='^TestReferenceInfo'`
 - Tablespaces: `RUN='^TestReferenceTablespace'`
 - Maintenance: `RUN='^TestReference(Vacuum|AnalyzeProgress)'`
+- Value size and storage inspection: `RUN='^TestReferenceValueSize'`

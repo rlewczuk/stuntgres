@@ -41,6 +41,7 @@ type DomainReplayNode struct {
 	Seg            *sqltype.SegDatum        `json:"seg,omitempty"`
 	StatisticsTree *string                  `json:"statistics_tree,omitempty"`
 	ExactTree      *DomainReplayTree        `json:"exact_tree,omitempty"`
+	Inline         *string                  `json:"inline,omitempty"`
 }
 
 type DomainReplayMember struct {
@@ -262,6 +263,21 @@ func PairDomainReplay(script string, statements []parser.Statement, records []Po
 
 // Grouping-only keys are accepted only by the retained statistics adapter.
 func (n *DomainReplayNode) validShape(statistics bool) bool {
+	if n == nil {
+		return false
+	}
+	if n.Inline != nil {
+		if statistics || (*n.Inline != "short" && *n.Inline != "long") {
+			return false
+		}
+		payload := *n
+		payload.Inline = nil
+		return payload.validInnerShape(false)
+	}
+	return n.validInnerShape(statistics)
+}
+
+func (n *DomainReplayNode) validInnerShape(statistics bool) bool {
 	if n == nil || !n.Shape(n.Kind) {
 		return false
 	}
@@ -271,16 +287,16 @@ func (n *DomainReplayNode) validShape(statistics bool) bool {
 	case "statistics_tree":
 		return statistics
 	case "domain":
-		return n.Base.validShape(statistics)
+		return n.Base.validInnerShape(statistics)
 	case "array":
 		for i := range *n.Elements {
-			if !(*n.Elements)[i].validShape(statistics) {
+			if !(*n.Elements)[i].validInnerShape(statistics) {
 				return false
 			}
 		}
 	case "composite":
 		for _, member := range *n.Members {
-			if member.Name == "" || !member.Value.validShape(statistics) {
+			if member.Name == "" || !member.Value.validInnerShape(statistics) {
 				return false
 			}
 		}
@@ -289,7 +305,7 @@ func (n *DomainReplayNode) validShape(statistics bool) bool {
 }
 
 func (n *DomainReplayNode) Shape(kind string) bool {
-	if n == nil || n.Kind != kind {
+	if n == nil || n.Kind != kind || n.Inline != nil {
 		return false
 	}
 	if kind == "exact_tree" {

@@ -14,6 +14,13 @@ func RemapAliasLeaves(value sqltype.Value, destination func(leaf int, address id
 	return remapAliasLeaves(value, &ordinal, destination)
 }
 
+func preserveMapped(source, mapped sqltype.Value, err error) (sqltype.Value, error) {
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return mapped.PreserveRepresentation(source), nil
+}
+
 func remapAliasLeaves(value sqltype.Value, ordinal *int, destination func(int, ids.ObjectAddress) ids.ObjectAddress) (sqltype.Value, error) {
 	if value.IsNull() || !catalog.ContainsAliasLeaf(value.Type()) {
 		return value, nil
@@ -24,11 +31,14 @@ func remapAliasLeaves(value sqltype.Value, ordinal *int, destination func(int, i
 	base := value.Type().BaseType()
 	switch {
 	case base.RangeType() != nil:
-		return value.MapRange(value.Type(), sqltype.RangeMapIdentity, child)
+		mapped, err := value.MapRange(value.Type(), sqltype.RangeMapIdentity, child)
+		return preserveMapped(value, mapped, err)
 	case base.IsComposite():
-		return value.MapComposite(value.Type(), child)
+		mapped, err := value.MapComposite(value.Type(), child)
+		return preserveMapped(value, mapped, err)
 	case base.IsArray():
-		return value.MapArray(value.Type(), child)
+		mapped, err := value.MapArray(value.Type(), child)
+		return preserveMapped(value, mapped, err)
 	}
 	*ordinal++
 	leaf := *ordinal

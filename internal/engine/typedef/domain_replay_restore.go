@@ -45,6 +45,7 @@ const DomainReplayDomainNull DomainReplayProvenance = 1
 const DomainReplaySeg DomainReplayProvenance = 2
 const domainReplayTimestampExact DomainReplayProvenance = 4
 const DomainReplayExactTree DomainReplayProvenance = 8
+const DomainReplayInline DomainReplayProvenance = 16
 
 // RestoreDomainReplayNode rebuilds the value of n for usage u: domain and
 // domain-NULL nodes against the domain's captured identity, NULL, array and
@@ -59,6 +60,16 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 	}
 	if err := env.Context.Err(); err != nil {
 		return sqltype.Value{}, 0, err
+	}
+	if n.Inline != nil {
+		payload := *n
+		payload.Inline = nil
+		value, provenance, err := RestoreDomainReplayNode(env, u, &payload)
+		if err != nil {
+			return sqltype.Value{}, 0, err
+		}
+		value, err = sqltype.RestoreInlineDatum(env.Context, value, *n.Inline)
+		return value, provenance | DomainReplayInline, err
 	}
 	if n.Shape("domain_null") || n.Shape("domain") {
 		identity, err := DomainReplayIdentity(env.Catalog, u.Type)
@@ -289,7 +300,7 @@ func DomainReplayCells(
 			return nil, err
 		}
 		if value.Type() != usage.Type ||
-			!seg && !timestamp && (count&(DomainReplayDomainNull|DomainReplayExactTree) == 0 || count&domainReplayTimestampExact != 0) ||
+			!seg && !timestamp && (count&(DomainReplayDomainNull|DomainReplayExactTree|DomainReplayInline) == 0 || count&domainReplayTimestampExact != 0) ||
 			seg && count != DomainReplaySeg ||
 			timestamp && count != domainReplayTimestampExact {
 			return nil, fmt.Errorf("stuntgres: native replay cell has no admitted provenance")

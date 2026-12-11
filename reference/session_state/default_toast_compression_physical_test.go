@@ -146,7 +146,7 @@ func TestReferenceDefaultToastCompressionPhysicalBoundary(t *testing.T) {
 		replay(fixture.Prepared(empty))
 		replay(toastRows("toast_default_case", 2))
 		replay(toastPolicy("toast_default_case", ""))
-		replay(toastDemand(false, "SELECT compression FROM toast_compression_view", nil))
+		replay(fixture.Select("SELECT compression FROM toast_compression_view", []string{"compression"}, []string{"TEXT"}, [][]any{{nil}, {nil}}))
 		replay(toastRows("toast_default_case", 2))
 	})
 }

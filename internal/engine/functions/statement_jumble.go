@@ -232,8 +232,8 @@ func (CatalogForeignKeys) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.CatalogForeignKeys")
 }
 func (circle) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.Circle") }
-func (ColumnCompression) JumbleFields(s expr.StatementFields) {
-	s.JumbleText("functions.ColumnCompression")
+func (ColumnStorageInquiry) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("functions.ColumnStorageInquiry")
 }
 func (CommentInquiry) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.CommentInquiry") }
 func (commitTimestampExpression) JumbleFields(s expr.StatementFields) {

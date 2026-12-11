@@ -255,7 +255,7 @@ func TestGiSTLogicalMembership(t *testing.T) {
 				seen[id-1] = true
 				for ordinal, slot := range tc.slots {
 					expected := want[id-1][slot]
-					if !reflect.DeepEqual(entry.Keys[ordinal], expected) {
+					if !sqltype.SameDatum(entry.Keys[ordinal], expected) {
 						t.Fatalf("%s row %d key %d: got %v, want original value %v", tc.name, id, ordinal, entry.Keys[ordinal], expected)
 					}
 				}

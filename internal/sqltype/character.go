@@ -40,6 +40,7 @@ func sizeCharacter(v Value, typmod int32, explicit bool) (Value, error) {
 			}
 		}
 		v.text = v.text[:boundary]
+		v.representation = datumRepresentation{}
 	} else if v.typ.id == BPChar && count < limit {
 		var padded strings.Builder
 		padded.Grow(len(v.text) + limit - count)
@@ -48,6 +49,7 @@ func sizeCharacter(v Value, typmod int32, explicit bool) (Value, error) {
 			padded.WriteByte(' ')
 		}
 		v.text = padded.String()
+		v.representation = datumRepresentation{}
 	}
 	return v, nil
 }

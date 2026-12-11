@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/engine/view"
@@ -95,6 +96,11 @@ func ImportMaterializedSnapshots(
 			values, err := ImportMaterializedSnapshotRow(e, ctx, op, auth, d, s, input, replay)
 			if err != nil {
 				return nil, err
+			}
+			for _, row := range values {
+				if err := table.MaterializeDatums(ctx, d, row); err != nil {
+					return nil, err
+				}
 			}
 			rows = append(rows, values...)
 		}

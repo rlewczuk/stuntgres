@@ -48,11 +48,20 @@ func (s *Store) AllocateRowVersionsLocked(rows [][]sqltype.Value, admission *cat
 	}
 	versions := make([]RowVersion, len(rows))
 	for i, row := range rows {
+		PublishRowDatums(row)
 		s.nextRow++
 		s.nextVersion++
 		versions[i] = RowVersion{Row: ids.RowID(s.nextRow), Version: ids.VersionID(s.nextVersion), Values: row, IndexAdmission: admission}
 	}
 	return versions, nil
+}
+
+// PublishRowDatums ends inline replay admission on an exclusively owned row.
+// Packing and measurement have already happened outside this publication lock.
+func PublishRowDatums(row []sqltype.Value) {
+	for i, value := range row {
+		row[i] = sqltype.PublishInlineDatum(value)
+	}
 }
 
 // IndexRootsCurrent reports whether every captured root is still the

@@ -292,6 +292,9 @@ func AssembleInsertRows(ctx context.Context, in AssembleInsertRowsInput) (rows i
 				return index.WriteBatch{}, RowConstraintError(in.Host, b, in.Schema, "", constraint.Name, row)
 			}
 		}
+		if err := table.MaterializeInsertDatums(ctx, b.Relation, row); err != nil {
+			return index.WriteBatch{}, err
+		}
 		if unique || command != nil && command.InsertReturning != nil {
 			if in.Host == nil {
 				return index.WriteBatch{}, fmt.Errorf("stuntgres: uniqueness requires statement authority")

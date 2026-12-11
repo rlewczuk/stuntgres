@@ -161,6 +161,7 @@ func (p MathPlan) Evaluate(ctx context.Context, values []Value, input InputEnvir
 	if p.arity > 1 {
 		b = values[1]
 	}
+	a.representation, b.representation = datumRepresentation{}, datumRepresentation{}
 	id := a.typ.id
 	switch p.name {
 	case "lgamma", "ln", "log", "log10", "pow", "power", "sqrt":
@@ -372,6 +373,7 @@ func numericMinimumScale(v Value) int64 {
 }
 
 func truncateNumeric(v Value, scale int64) Value {
+	v.representation = datumRepresentation{}
 	v.scale = max(scale, 0)
 	cut := int64(len(v.text)) + v.exponent + scale
 	if cut >= int64(len(v.text)) {

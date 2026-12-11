@@ -105,6 +105,12 @@ in [`expr`](../expr/README.md#node-protocol).
 - `ResultNullability` answers only from immutable recipe facts.
 - `Render` supplies a rendering descriptor; engine renderers own quoting, casts
   and installed namespace presentation.
+- `ColumnStorageInquiry` owns `pg_column_size`, `pg_column_compression` and
+  `pg_column_toast_chunk_id` as a concrete wrapper over shared private
+  `TypeInquiry` `"any"`/UNKNOWN operand authentication. It reads immutable
+  representation facts from the evaluated `sqltype.Value` (returning typed NULL
+  when compression or external TOAST is absent) and preserves wrapper identity
+  across `Rebuild`, `Retag`, `SameGroup` and `Render`.
 
 ## What stays in the engine
 

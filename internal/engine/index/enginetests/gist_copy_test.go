@@ -78,7 +78,7 @@ func gistCopyMembership(t *testing.T, e *core.Engine, parent, idx *catalog.Relat
 				t.Fatal(err)
 			}
 		}
-		if !reflect.DeepEqual(row.Values[1], value) {
+		if !sqltype.SameDatum(row.Values[1], value) {
 			t.Fatal("destination original value", id, row.Values[1], value)
 		}
 		entries[row.Row] = storage.IndexEntry{Row: row.Row, Version: row.Version, Position: position, Keys: []sqltype.Value{value}}
@@ -88,7 +88,7 @@ func gistCopyMembership(t *testing.T, e *core.Engine, parent, idx *catalog.Relat
 	}
 	for _, entry := range root.Entries {
 		expected, ok := entries[entry.Row]
-		if !ok || !reflect.DeepEqual(entry, expected) {
+		if !ok || entry.Row != expected.Row || entry.Version != expected.Version || entry.Position != expected.Position || len(entry.Keys) != len(expected.Keys) || !sqltype.SameDatum(entry.Keys[0], expected.Keys[0]) {
 			t.Fatal("destination RowID/VersionID/position/original-value membership", entry, expected)
 		}
 		delete(entries, entry.Row)

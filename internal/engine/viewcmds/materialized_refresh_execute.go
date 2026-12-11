@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
@@ -217,6 +218,13 @@ func stageMaterializedRows(
 ) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if d != nil && len(rows) != 0 {
+		for _, row := range rows {
+			if err := table.MaterializeDatums(ctx, d, row); err != nil {
+				return err
+			}
+		}
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()

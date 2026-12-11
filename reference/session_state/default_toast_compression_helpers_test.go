@@ -11,7 +11,6 @@ import (
 )
 
 const toastSetting = "default_toast_compression"
-const toastBoundary = "pg_column_compression physical TOAST compression inspection is unsupported in embedded mode"
 
 func toastScenario(t *testing.T, check func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn)) {
 	t.Helper()
@@ -103,13 +102,10 @@ func toastPolicy(table, compression string) fixture.Step {
 }
 
 func toastDemand(pg bool, q string, value any, args ...any) fixture.Step {
-	if !pg {
-		s := toastFailure(q, "0A000", toastBoundary)
-		s.Args = args
-		s.ErrorStage = "execute"
-		return s
-	}
-	return fixture.Select(q, []string{"compression"}, []string{"TEXT"}, [][]any{{value}}, args...)
+	if !pg { value = nil }
+	s := toastInquiryText(q, value)
+	s.Args = args
+	return s
 }
 
 func toastHeld(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, s fixture.Step) {

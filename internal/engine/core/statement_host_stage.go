@@ -213,6 +213,7 @@ func (h *statementHost) StageReplacement(
 		versions = make([]storage.RowVersion, len(rows))
 	}
 	for i, row := range rows {
+		storage.PublishRowDatums(row)
 		predecessor := e.PrivateStorageLocked(s.PendingCatalog(), ref.Address).Headers.Apply(old[i])
 		if identity := batch.Candidate(i).Exclusion; identity != nil {
 			reserved := *identity
@@ -223,6 +224,7 @@ func (h *statementHost) StageReplacement(
 				reserved.Base = predecessor.Version
 			}
 			versions[i] = reserved
+			versions[i].Values = row
 			continue
 		}
 		base := predecessor.Base
@@ -390,11 +392,13 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	if index.ConstraintProjectionRequired(relation) {
 		versions = make([]storage.RowVersion, len(rows))
 		for i := range rows {
+			storage.PublishRowDatums(rows[i])
 			reserved := batch.Candidate(i).Exclusion
 			if reserved == nil {
 				return false, errors.New("stuntgres: constraint row lost its admission identity")
 			}
 			versions[i] = *reserved
+			versions[i].Values = rows[i]
 			versions[i].IndexAdmission = admission
 		}
 	} else {
@@ -514,8 +518,10 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 	}
 	statsWriteStart := s.beginDatabaseWrite()
 	var version storage.RowVersion
+	storage.PublishRowDatums(row)
 	if candidate.Exclusion != nil {
 		version = *candidate.Exclusion
+		version.Values = row
 	} else {
 		if e.Storage.RowFrontier() == ^uint64(0) || e.Storage.VersionFrontier() == ^uint64(0) {
 			return false, false, storage.RowVersion{}, errors.New("stuntgres: row or version identity exhausted")

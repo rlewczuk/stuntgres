@@ -207,6 +207,29 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 			if err != nil {
 				return err
 			}
+			storage := t.Columns[i].Usage.Type.AttributeFacts().Storage
+			if t.Descriptor.RelationKind == catalog.MaterializedViewRelation {
+				storage = t.Descriptor.ColumnStorage(i).Storage
+			}
+			inline, captureErr := sqltype.InlineReplayForm(ctx, v, storage)
+			if captureErr != nil {
+				return captureErr
+			}
+			if inline != "" {
+				var node *typedef.DomainReplayNode
+				if len(replayCells) != 0 && replayCells[len(replayCells)-1].Column == t.Columns[i].Name {
+					node = replayCells[len(replayCells)-1].Value
+				} else {
+					captured, captureErr := CaptureDomainReplayNode(ctx, catalogView, t.Columns[i].Usage, v)
+					if captureErr != nil {
+						return captureErr
+					}
+					node = &captured
+					replayCells = append(replayCells, typedef.DomainReplayCell{Column: t.Columns[i].Name, Value: node})
+				}
+				node.Inline = &inline
+				literal = "NULL"
+			}
 			line.WriteString(literal)
 		}
 		line.WriteString(");\n")

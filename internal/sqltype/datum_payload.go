@@ -121,6 +121,7 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		v.statistics, other.statistics = nil, nil
 	}
 	v.typ, other.typ = nil, nil
+	v.representation, other.representation = datumRepresentation{}, datumRepresentation{}
 	if math.Float64bits(v.floating) != math.Float64bits(other.floating) {
 		return false, nil
 	}

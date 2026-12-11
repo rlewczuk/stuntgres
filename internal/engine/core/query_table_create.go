@@ -194,6 +194,11 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	for _, row := range rows {
+		if err := table.MaterializeDatums(ctx, d, row); err != nil {
+			return err
+		}
+	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if stage == nil ||

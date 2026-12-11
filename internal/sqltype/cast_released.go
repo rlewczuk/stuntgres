@@ -95,9 +95,11 @@ func sizeCastBits(v Value, typmod int32, explicit bool) (Value, error) {
 	n := int(typmod)
 	if len(v.text) > n {
 		v.text = v.text[:n]
+		v.representation = datumRepresentation{}
 	}
 	if v.typ.id == Bit && len(v.text) < n {
 		v.text += strings.Repeat("0", n-len(v.text))
+		v.representation = datumRepresentation{}
 	}
 	return v, nil
 }

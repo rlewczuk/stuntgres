@@ -65,19 +65,22 @@ func RemapTextSearchDatum(value sqltype.Value, destination func(ids.ObjectAddres
 		return value, nil
 	}
 	if value.Type().BaseType().RangeType() != nil {
-		return value.MapRange(value.Type(), sqltype.RangeMapIdentity, func(leaf sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapRange(value.Type(), sqltype.RangeMapIdentity, func(leaf sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapTextSearchDatum(leaf, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	if value.Type().BaseType().IsComposite() {
-		return value.MapComposite(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapComposite(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapTextSearchDatum(member, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	if value.Type().BaseType().IsArray() {
-		return value.MapArray(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapArray(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapTextSearchDatum(member, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	if value.Type().BaseType().ID() != sqltype.Regdictionary && value.Type().BaseType().ID() != sqltype.Regconfig {
 		return value, nil

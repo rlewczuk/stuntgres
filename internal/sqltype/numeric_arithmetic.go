@@ -7,6 +7,7 @@ import (
 )
 
 func numericNegate(a Value) Value {
+	a.representation = datumRepresentation{}
 	switch a.special {
 	case numericInfinity:
 		a.special = numericNegativeInfinity
@@ -21,6 +22,7 @@ func numericNegate(a Value) Value {
 }
 
 func numericArithmetic(ctx context.Context, operator ArithmeticOperator, a, b Value) (Value, error) {
+	a.representation, b.representation = datumRepresentation{}, datumRepresentation{}
 	switch operator {
 	case ArithmeticAdd, ArithmeticSubtract:
 		if operator == ArithmeticSubtract {

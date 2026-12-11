@@ -210,6 +210,9 @@ func RewriteTypeRows(evaluation exec.Context, in RewriteTypeRowsInput) (*storage
 			if err := validator.Validate(values, &evaluation); err != nil {
 				return nil, err
 			}
+			if err := MaterializeDatums(evaluation.Context, next, values); err != nil {
+				return nil, err
+			}
 			row.Values = values
 			row.IndexOutputs = nil
 			row.PrivateHistory = nil // A genuine rewrite starts a new physical heap.

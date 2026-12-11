@@ -44,6 +44,14 @@ The pgcrypto family lives in [pgcrypto](pgcrypto/README.md), which imports this 
   catalog-authorized import/remapping owns generation replacement. Identity ALTER
   does not re-input stored text. Retained results keep their original immutable
   descriptors while fresh metadata uses the current graph.
+- `Value` carries small by-value physical representation provenance (fresh flat,
+  short-inline, or decoded compressed image). `DatumSize` computes PostgreSQL
+  datum sizes from type-owned layouts (`NodeTreePayloadSize` for `pg_node_tree`)
+  without wire codecs or Go memory accounting; `DatumCompression` and
+  `DatumToastChunkID` report only actual decoded provenance. `PackDatum` applies
+  a captured column storage policy outside publication locks, while
+  `InlineReplayForm`, `RestoreInlineDatum` and `PublishInlineDatum` persist and
+  validate non-reconstructible inline forms through the typed replay sidecar.
 
 Native inspection borrows an immutable physical byte span independently of wire
 receive. A datum's declared size controls physical advancement; its accessible

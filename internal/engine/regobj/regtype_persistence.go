@@ -41,19 +41,22 @@ func RemapAliasDatum(value sqltype.Value, destination func(ids.ObjectAddress) id
 		return value, nil
 	}
 	if value.Type().BaseType().RangeType() != nil {
-		return value.MapRange(value.Type(), sqltype.RangeMapIdentity, func(leaf sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapRange(value.Type(), sqltype.RangeMapIdentity, func(leaf sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapAliasDatum(leaf, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	if value.Type().BaseType().IsComposite() {
-		return value.MapComposite(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapComposite(value.Type(), func(member sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapAliasDatum(member, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	if value.Type().BaseType().IsArray() {
-		return value.MapArray(value.Type(), func(element sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
+		mapped, err := value.MapArray(value.Type(), func(element sqltype.Value, _ *sqltype.Descriptor) (sqltype.Value, error) {
 			return RemapAliasDatum(element, destination)
 		})
+		return preserveMapped(value, mapped, err)
 	}
 	address, err := catalog.AliasAddress(value)
 	if err != nil {

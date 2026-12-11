@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqltype"
 )
 
@@ -218,6 +219,17 @@ retry:
 	parent := binding.Parent
 	if len(row) != len(parent.Columns) {
 		return uniqueConflict{}, errors.New("stuntgres: invalid staged row width")
+	}
+	if purpose != index.ProbeRevalidation {
+		var matErr error
+		if excluded == nil {
+			matErr = table.MaterializeInsertDatums(ctx, parent, row)
+		} else {
+			matErr = table.MaterializeDatums(ctx, parent, row)
+		}
+		if matErr != nil {
+			return uniqueConflict{}, matErr
+		}
 	}
 	evaluation := bindingEvaluation(ctx, h, binding)
 

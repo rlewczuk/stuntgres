@@ -41,6 +41,22 @@ func NativeDatum(raw string, at int, usage Usage) (Value, int, error) {
 		return Value{}, at, err
 	}
 	v.typ = d
+	if facts.Length == -1 {
+		form := datumLong
+		if raw[at]&1 != 0 {
+			form = datumShort
+		} else if raw[at]&3 == 2 {
+			switch native32(raw[at+4:]) >> 30 {
+			case 0:
+				form = datumPGLZ
+			case 1:
+				form = datumLZ4
+			default:
+				return Value{}, at, nativeLayoutError()
+			}
+		}
+		v.representation = datumRepresentation{size: int32(end - at), form: form}
+	}
 	return v, end, nil
 }
 
