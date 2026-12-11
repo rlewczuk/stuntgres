@@ -22,6 +22,23 @@ func (f *ForeignQuerySource) ImportValues(
 	node *plan.SourceNode,
 	source *Source,
 ) ([]sqltype.Value, error) {
+	return f.importValues(ctx, row, slots, input, output, node, source, node != nil)
+}
+
+func (f *ForeignQuerySource) ImportModifyValues(ctx context.Context, row catalog.ForeignRow, slots []int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) ([]sqltype.Value, error) {
+	return f.importValues(ctx, row, slots, input, output, nil, nil, true)
+}
+
+func (f *ForeignQuerySource) importValues(
+	ctx context.Context,
+	row catalog.ForeignRow,
+	slots []int,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	node *plan.SourceNode,
+	source *Source,
+	diagnose bool,
+) ([]sqltype.Value, error) {
 	width := len(f.Columns)
 	if slots != nil {
 		width = len(slots)
@@ -50,7 +67,7 @@ func (f *ForeignQuerySource) ImportValues(
 		usage := f.Columns[slot].Usage
 		value, err := f.ImportValue(ctx, cell, usage, input)
 		if err != nil {
-			if node != nil {
+			if diagnose {
 				err = f.columnDiagnostic(err, node, source, slot)
 			}
 			return nil, err
@@ -63,7 +80,7 @@ func (f *ForeignQuerySource) ImportValues(
 			}
 			value, err = plan.Apply(ctx, value, input, output)
 			if err != nil {
-				if node != nil {
+				if diagnose {
 					err = f.columnDiagnostic(err, node, source, slot)
 				}
 				return nil, err

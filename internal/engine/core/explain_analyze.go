@@ -37,6 +37,7 @@ func captureExplainCommandLocked(
 	scope *StatementScope,
 	statement parser.Statement,
 	execution *admittedCommand,
+	canonical []sqltype.Value,
 	observation *exec.Observation,
 	cteOwner *exec.CTEInvocation,
 	cteDefinition *plan.CTEDefinition,
@@ -45,7 +46,7 @@ func captureExplainCommandLocked(
 	if owner == nil {
 		return nil, nil
 	}
-	renderer, tree, err := captureExecutedPlanLocked(scope, statement, execution, observation, owner.options, cteOwner, cteDefinition)
+	renderer, tree, err := captureExecutedPlanLocked(scope, statement, execution, canonical, observation, owner.options, cteOwner, cteDefinition)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +69,7 @@ func captureExecutedPlanLocked(
 	scope *StatementScope,
 	statement parser.Statement,
 	execution *admittedCommand,
+	canonical []sqltype.Value,
 	observation *exec.Observation,
 	options explain.Options,
 	cteOwner *exec.CTEInvocation,
@@ -95,6 +97,8 @@ func captureExecutedPlanLocked(
 	if err != nil {
 		return nil, nil, err
 	}
+	_, exportValue, _ := scope.Engine().Foreign.Codecs()
+	renderer.SetForeignParameters(exportValue, canonical, nil)
 	renderer.Observation = observation
 	renderer.DML = exec.DMLObservationOf(scope.executionContext())
 	renderer.CTEs = scope.cteInvocation
@@ -127,6 +131,7 @@ func reserveExecutedDML(
 	definition *plan.CTEDefinition,
 	statement parser.Statement,
 	binding analyze.Binding,
+	skipScanRoles bool,
 ) *exec.DMLObservation {
 	switch statement.(type) {
 	case *parser.Insert:
@@ -136,6 +141,9 @@ func reserveExecutedDML(
 	case *parser.Merge:
 		return observation.ReserveDML(owner, definition, exec.DMLMergeTarget, exec.DMLMergeCandidates)
 	case *parser.Update, *parser.Delete:
+		if skipScanRoles {
+			return observation.ReserveDML(owner, definition)
+		}
 		var roles [4]exec.DMLRole
 		roles[0] = exec.DMLTargetScan
 		count := 1
@@ -179,7 +187,7 @@ func reserveExecutedCTEs(observation *exec.Observation, owners *exec.CTEInvocati
 		if rewrite := view.RuleCTEsOf(binding.Rule.CTEs)[definition]; rewrite != nil {
 			statement, command = rewrite.Command.Syntax, rewrite.Command.Binding
 		}
-		reserveExecutedDML(observation, owner, definition, statement, command)
+		reserveExecutedDML(observation, owner, definition, statement, command, false)
 		if err := reserveExecutedCTEs(observation, owners, command); err != nil {
 			return err
 		}

@@ -91,6 +91,19 @@ func PrepareGenerationProgram(c *exec.Context, d *catalog.Relation, selected []i
 }
 
 func EvaluateGenerations(ctx context.Context, d *catalog.Relation, row []sqltype.Value, c *exec.Context) error {
+	return evaluateGenerations(ctx, d, row, c, nil)
+}
+
+// EvaluateSelectedGenerations uses the one finalized stored-generation program
+// of the UPDATE owner rather than evaluating unrelated generation recipes.
+func EvaluateSelectedGenerations(ctx context.Context, d *catalog.Relation, row []sqltype.Value, c *exec.Context, slots []int) error {
+	if len(slots) == 0 {
+		return ctx.Err()
+	}
+	return evaluateGenerations(ctx, d, row, c, slots)
+}
+
+func evaluateGenerations(ctx context.Context, d *catalog.Relation, row []sqltype.Value, c *exec.Context, slots []int) error {
 	if len(d.ColumnMeta.Generations) == 0 {
 		return ctx.Err()
 	}
@@ -98,12 +111,20 @@ func EvaluateGenerations(ctx context.Context, d *catalog.Relation, row []sqltype
 	c.Scope = 1
 	c.Frame = 1
 	c.Row = row
-	program, err := PrepareGenerationProgram(c, d, nil, d)
+	program, err := PrepareGenerationProgram(c, d, slots, d)
 	if err != nil {
 		return err
 	}
-	for slot, attribute := range d.Attributes {
-		definition, ok := d.ColumnMeta.Generations[attribute]
+	count := len(d.Attributes)
+	if slots != nil {
+		count = len(slots)
+	}
+	for i := range count {
+		slot := i
+		if slots != nil {
+			slot = slots[i]
+		}
+		definition, ok := d.ColumnMeta.Generations[d.Attributes[slot]]
 		if !ok {
 			continue
 		}

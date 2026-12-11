@@ -666,6 +666,29 @@ func FinishForeignSources(ctx context.Context, source *Source) error {
 // stable attribute through this execution's owned projection, then let the same
 // retained alias/layout owner format the diagnostic. Other callbacks are intact.
 func (f *ForeignQuerySource) scanDiagnostic(err error, execution *ForeignExecution, node *plan.SourceNode, source *Source) error {
+	return f.scanInputDiagnostic(err, execution, node, source, node != nil)
+}
+
+func (f *ForeignQuerySource) IdentityScanDiagnostic(err error, execution *ForeignExecution) error {
+	return f.scanInputDiagnostic(err, execution, nil, nil, true)
+}
+
+func (f *ForeignQuerySource) ModifyDiagnostic(err error, columns []catalog.PostgresFDWModifyColumn) error {
+	var input *catalog.ForeignColumnInputError
+	if !errors.As(err, &input) {
+		return err
+	}
+	if input != nil && input.Err != nil {
+		for _, column := range columns {
+			if column.Attribute == input.Attribute && column.Slot >= 0 && column.Slot < len(f.Columns) {
+				return f.columnDiagnostic(err, nil, nil, column.Slot)
+			}
+		}
+	}
+	return errors.New("stuntgres: invalid foreign column input attribute")
+}
+
+func (f *ForeignQuerySource) scanInputDiagnostic(err error, execution *ForeignExecution, node *plan.SourceNode, source *Source, diagnose bool) error {
 	if err == nil {
 		return nil
 	}
@@ -673,7 +696,7 @@ func (f *ForeignQuerySource) scanDiagnostic(err error, execution *ForeignExecuti
 	if !errors.As(err, &input) {
 		return ForeignCallbackError(err)
 	}
-	if input != nil && input.Err != nil && node != nil {
+	if input != nil && input.Err != nil && diagnose {
 		for i, attribute := range execution.Plan.Attributes {
 			if attribute != input.Attribute {
 				continue
@@ -696,15 +719,16 @@ func (f *ForeignQuerySource) columnDiagnostic(err error, node *plan.SourceNode, 
 		return err
 	}
 	column := f.Columns[slot].Name
-	// Layout is the incumbent stable-attribute bridge: retained slot -> live
-	// physical slot. Diagnostics use the retained alias, not the import slot.
-	aliasSlot := foreignAliasSlot(source, slot)
-	if aliasSlot >= 0 && aliasSlot < len(node.ColumnAliases) {
-		column = node.ColumnAliases[aliasSlot]
-	}
-	relation := node.RangeName
-	if relation == "" {
-		relation = f.Request.Table
+	relation := f.Request.Table
+	if node != nil {
+		// Layout bridges retained alias slots to the live physical import slots.
+		aliasSlot := foreignAliasSlot(source, slot)
+		if aliasSlot >= 0 && aliasSlot < len(node.ColumnAliases) {
+			column = node.ColumnAliases[aliasSlot]
+		}
+		if node.RangeName != "" {
+			relation = node.RangeName
+		}
 	}
 	result := *record
 	line := fmt.Sprintf("column \"%s\" of foreign table \"%s\"", column, relation)

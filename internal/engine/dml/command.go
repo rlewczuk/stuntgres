@@ -72,9 +72,9 @@ type Partition struct {
 	ForeignModifications map[ids.ObjectAddress]*fdw.Modification
 }
 
-// TargetRefs is the admitted physical manifest; virtual descriptors have no heap.
+// TargetRefs is the admitted physical manifest; virtual and foreign descriptors have no heap.
 func (c *Command) TargetRefs(ref ids.ObjectRef, named *catalog.Relation) []ids.ObjectRef {
-	virtual := named.Partition != nil
+	virtual := named.Partition != nil || named.RelationKind == catalog.ForeignRelation
 	count := len(c.InheritedTargets)
 	if !virtual {
 		count++
@@ -84,7 +84,7 @@ func (c *Command) TargetRefs(ref ids.ObjectRef, named *catalog.Relation) []ids.O
 		refs = append(refs, ref)
 	}
 	for _, target := range c.InheritedTargets {
-		if target.Relation.Partition == nil {
+		if target.Relation.Partition == nil && target.Relation.RelationKind != catalog.ForeignRelation {
 			refs = append(refs, target.Ref)
 		}
 	}
@@ -111,7 +111,7 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 	if c.RLS.TargetDenied {
 		return view.CaptureDeniedQuerySource(dataView, b.Ref)
 	}
-	virtual := b.Relation.Partition != nil
+	virtual := b.Relation.Partition != nil || b.Relation.RelationKind == catalog.ForeignRelation
 	if len(c.InheritedTargets) == 0 && !virtual {
 		return exec.CaptureSource(ctx, dataView, b.Ref)
 	}
@@ -128,7 +128,7 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 		if i != 0 {
 			target = c.InheritedTargets[i-1]
 		}
-		if target.Relation.Partition != nil {
+		if target.Relation.Partition != nil || target.Relation.RelationKind == catalog.ForeignRelation {
 			continue
 		}
 		layout, err := catalog.InheritanceQueryLayout(b.Relation, target.Relation)

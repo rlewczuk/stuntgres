@@ -27,6 +27,12 @@ func ScanRequest(
 	return relationRequest(view, invoker, relation, uses, true, restricted)
 }
 
+// ExplainPostgresModifyRequest describes the stock target without requiring
+// a mapping or entering the current session's endpoint transaction.
+func ExplainPostgresModifyRequest(view access.View, invoker authorization.PrincipalRef, relation *catalog.Relation, uses []int, restricted settings.RestrictedRelationKinds) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
+	return relationRequest(view, invoker, relation, uses, false, restricted)
+}
+
 // AnalyzeRequest negotiates optional analysis without requiring a user mapping.
 // The successful sampler later receives ScanRequest under the owner's mapping.
 func AnalyzeRequest(

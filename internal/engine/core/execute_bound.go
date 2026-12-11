@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/plan"
@@ -31,6 +30,8 @@ type admittedCommand struct {
 	authority   *exec.Authority // This actual command's source header, not a shared CTE scratch slot.
 	queryRoot   plan.Node
 	expressions [][]expr.Expr
+	foreignOp   catalog.ForeignModifyOperation
+	postgresFDW bool
 	primaryTag  string
 	syntax      parser.Statement
 	policyWaits uint64                   // Last successful original binding check's policy-import frontier.
@@ -118,7 +119,7 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		err = e.captureCommandSnapshotsLocked(scope, stmt, &b, queryRoot)
 	}
 	if err == nil {
-		err = admitForeignWriteLocked(op, stmt, b, auth)
+		execution.foreignOp, execution.postgresFDW, err = admitForeignWriteLocked(scope, stmt, b, auth)
 	}
 	if err == nil {
 		// Whole-query metadata admission precedes source capture. Supply its
@@ -349,10 +350,10 @@ func (e *Engine) captureCommandSnapshotsLocked(scope *StatementScope, stmt parse
 	return nil
 }
 
-// admitForeignWriteLocked runs the admission of a write to a foreign table:
-// Restore and ON CONFLICT are refused, then the restore effect and the
-// wrapper's modification capability are checked.
-func admitForeignWriteLocked(op *session.Operation, stmt parser.Statement, b analyze.Binding, auth AuthorizationView) error {
+// admitForeignWriteLocked refuses Restore writes and checks the authorized
+// physical target (and any admitted inherited descendants) before any provider capture.
+func admitForeignWriteLocked(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView) (catalog.ForeignModifyOperation, bool, error) {
+	op := scope.Op
 	if b.Relation != nil && b.Relation.RelationKind == catalog.ForeignRelation {
 		operation, modifying := catalog.ForeignInsert, true
 		switch stmt.(type) {
@@ -362,10 +363,7 @@ func admitForeignWriteLocked(op *session.Operation, stmt parser.Statement, b ana
 			// foreign target before capability admission or provider capture,
 			// without a second lookup or changes to ordinary diagnostics.
 			if OperationReplayOrZero(op).Ambient.InsertAuthority {
-				return sqlstate.New("0A000", "restore cannot write foreign tables")
-			}
-			if b.Insert.Conflict != nil {
-				return sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
+				return 0, false, sqlstate.New("0A000", "restore cannot write foreign tables")
 			}
 		case *parser.Update:
 			operation = catalog.ForeignUpdate
@@ -376,14 +374,32 @@ func admitForeignWriteLocked(op *session.Operation, stmt parser.Statement, b ana
 		}
 		if modifying {
 			if err := CheckRestoreEffect(op); err != nil {
-				return err
+				return 0, false, err
 			}
-			if err := fdw.ModifyAdmission(auth.Catalog, b.Relation, operation, auth.RestrictedRelations()); err != nil {
-				return err
+			stock, err := dml.AdmitForeignWrite(auth.Catalog, &b, operation, auth.RestrictedRelations())
+			if err != nil {
+				return 0, false, err
 			}
+			if operation != catalog.ForeignInsert {
+				for _, child := range scope.InheritedTargets {
+					if child.Relation.RelationKind == catalog.ForeignRelation {
+						if _, err := dml.AdmitForeignTarget(auth.Catalog, child.Relation, operation, auth.RestrictedRelations()); err != nil {
+							return 0, false, err
+						}
+					} else if child.Relation.RelationKind == catalog.TableRelation {
+						if err := access.CheckTemporaryStorageAccess(auth.Catalog, child.Relation, op.Session.SessionToken); err != nil {
+							return 0, false, err
+						}
+						if err := CheckPublicationAdmission(auth.Catalog, child.Relation, stmt); err != nil {
+							return 0, false, err
+						}
+					}
+				}
+			}
+			return operation, stock, nil
 		}
 	}
-	return nil
+	return 0, false, nil
 }
 
 // plansStaticOperators reports whether the command plans its closed immutable

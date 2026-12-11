@@ -102,10 +102,13 @@ type QueryRowIdentity struct {
 // version and its xmax when that is known. EvalFrame holds it twice, for the
 // current row (Physical) and for the row before the change (OldPhysical).
 type PhysicalIdentity struct {
-	Table     ids.ObjectRef // Actual physical row; generated recipes use only its table.
-	Version   storage.RowVersion
-	Xmax      uint32
-	XmaxValid bool
+	Table      ids.ObjectRef // Actual physical row; generated recipes use only its table.
+	Version    storage.RowVersion
+	Xmax       uint32
+	XmaxValid  bool
+	TIDBlock   uint32
+	TIDOffset  uint16
+	ForeignTID bool // True when an endpoint-supplied ctid is present for a foreign row.
 }
 
 // DomainFrame is the VALUE a domain check evaluates: the value, its usage and

@@ -42,7 +42,7 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 		expressions: p.autoExplainBinding.Expressions,
 		auth:        p.producer.routineAuth,
 	}
-	renderer, tree, err := captureExecutedPlanLocked(s, p.autoExp.statement, &execution, observation, f.options, nil, nil)
+	renderer, tree, err := captureExecutedPlanLocked(s, p.autoExp.statement, &execution, nil, observation, f.options, nil, nil)
 	if err != nil {
 		s.autoExp.frame = nil
 		f.finish(nil, false)

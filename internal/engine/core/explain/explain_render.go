@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -80,6 +81,7 @@ type renderScope struct {
 	policyPrincipal authorization.PrincipalRef
 	assignmentRoots []expr.Expr
 	modifyIdentity  *catalog.ForeignUpdateTargets
+	postgresModify  *dml.PostgresForeignWrite
 	image           string
 	scanFilter      *plan.FilterNode
 	trigramQuery    exec.TrigramQuery

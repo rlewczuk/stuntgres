@@ -18,11 +18,13 @@ import (
 // sources (nil without USING or subquery demand) and the canonical
 // parameters. ExecuteDelete closes Inputs; the caller closes Source.
 type DeleteInput struct {
-	Context    context.Context // Effective runtime context; nil uses operation authority.
-	Binding    analyze.Binding
-	Source     *exec.Source
-	Inputs     *exec.Source
-	Parameters []sqltype.Value
+	Context               context.Context // Effective runtime context; nil uses operation authority.
+	Binding               analyze.Binding
+	Source                *exec.Source
+	Inputs                *exec.Source
+	Parameters            []sqltype.Value
+	SkipStatementTriggers bool // True when an outer foreign inheritance parent owns statement triggers.
+	BorrowInputs          bool // True when caller retains ownership of Inputs.
 }
 
 func deleteTupleWaitOperation(relation *catalog.Relation) TupleOperation {
@@ -42,24 +44,30 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 	roles := exec.DMLObservationOf(in.Context)
 	targetActual := roles.Role(exec.DMLTargetScan)
 	predicateActual := roles.Role(exec.DMLPredicate)
-	if err := enterMutationStatement(h, b, stored.TriggerDelete, inputs); err != nil {
-		return Outcome{}, err
+	if !in.SkipStatementTriggers {
+		var closeInputs *exec.Source
+		if !in.BorrowInputs {
+			closeInputs = inputs
+		}
+		if err := enterMutationStatement(h, b, stored.TriggerDelete, closeInputs); err != nil {
+			return Outcome{}, err
+		}
+		defer CompleteAfterStatement(h, b, stored.TriggerDelete, &outcome, &err)
 	}
-	defer CompleteAfterStatement(h, b, stored.TriggerDelete, &outcome, &err)
 	lockedRef, lockedStorage := h.Target()
-	// A partition root has command authority but no heap. Each admitted leaf
-	// still supplies its own captured generation and tuple lock authority.
+	// A partition or foreign root has command authority but no heap. Each
+	// admitted local leaf still supplies its own captured generation and tuple lock authority.
 	if b.Ref != lockedRef || b.Ref != source.Ref || b.Storage != lockedStorage ||
 		b.Storage != source.View.Data().GenerationAt(b.Ref.Address) ||
-		b.Storage == nil && b.Relation.Partition == nil {
-		if inputs != nil {
+		b.Storage == nil && b.Relation.Partition == nil && b.Relation.RelationKind != catalog.ForeignRelation {
+		if inputs != nil && !in.BorrowInputs {
 			inputs.Close()
 		}
 		return Outcome{}, ids.ErrCatalogReplaced
 	}
 	positioned, err := positionedMutationRow(h, b, roles)
 	if err != nil {
-		if inputs != nil {
+		if inputs != nil && !in.BorrowInputs {
 			inputs.Close()
 		}
 		return Outcome{}, err
@@ -71,11 +79,13 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
 	}
 	if inputs != nil {
-		if err := exec.SelectQuerySources(ctx, inputs); err != nil {
-			return Outcome{}, err
+		if !in.BorrowInputs {
+			if err := exec.SelectQuerySources(ctx, inputs); err != nil {
+				return Outcome{}, err
+			}
+			inputs = view.FreezeWriteSources(inputs, b.QuerySources, h.QueryAuthority(), h)
+			defer inputs.Close()
 		}
-		inputs = view.FreezeWriteSources(inputs, b.QuerySources, h.QueryAuthority(), h)
-		defer inputs.Close()
 		state := &exec.State{Source: inputs, SourceMode: exec.SourceReusable, Parameters: parameters, Input: input, Output: output, Locking: inputs.Locks != nil}
 		state.Methods = h.AdmittedPlannerMethods()
 		state.CapturePlannerAdmission()

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -19,13 +20,15 @@ import (
 // sources (nil without FROM or subquery demand), the canonical parameters and
 // the target schema name. ExecuteUpdate closes Source and From.
 type UpdateInput struct {
-	Context           context.Context
-	Binding           analyze.Binding
-	Source            *exec.Source
-	From              *exec.Source
-	Parameters        []sqltype.Value
-	Schema            string
-	DefaultOccurrence exec.DefaultOccurrence // Original preparation ownership, not runtime row identity.
+	Context               context.Context
+	Binding               analyze.Binding
+	Source                *exec.Source
+	From                  *exec.Source
+	Parameters            []sqltype.Value
+	Schema                string
+	DefaultOccurrence     exec.DefaultOccurrence // Original preparation ownership, not runtime row identity.
+	SkipStatementTriggers bool                   // True when an outer foreign inheritance parent owns statement triggers.
+	BorrowInputs          bool                   // True when caller retains ownership of From.
 }
 
 // ExecuteUpdate runs UPDATE after the root has captured the target and its
@@ -36,31 +39,39 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	ctx, b, source, from := in.Context, in.Binding, in.Source, in.From
 	defer source.Close()
 	source.Host = h
-	if err := enterMutationStatement(h, b, stored.TriggerUpdate, from); err != nil {
-		return Outcome{}, err
+	if !in.SkipStatementTriggers {
+		var closeFrom *exec.Source
+		if !in.BorrowInputs {
+			closeFrom = from
+		}
+		if err := enterMutationStatement(h, b, stored.TriggerUpdate, closeFrom); err != nil {
+			return Outcome{}, err
+		}
+		defer CompleteAfterStatement(h, b, stored.TriggerUpdate, &outcome, &err)
 	}
-	defer CompleteAfterStatement(h, b, stored.TriggerUpdate, &outcome, &err)
 	if !updateTargetCurrent(h, b, source) {
-		if from != nil {
+		if from != nil && !in.BorrowInputs {
 			from.Close()
 		}
 		return Outcome{}, ids.ErrCatalogReplaced
 	}
 	positioned, err := positionedMutationRow(h, b, exec.DMLObservationOf(ctx))
 	if err != nil {
-		if from != nil {
+		if from != nil && !in.BorrowInputs {
 			from.Close()
 		}
 		return Outcome{}, err
 	}
 	inputs := source
 	if from != nil {
-		if err := exec.SelectQuerySources(ctx, from); err != nil {
-			return Outcome{}, err
+		if !in.BorrowInputs {
+			if err := exec.SelectQuerySources(ctx, from); err != nil {
+				return Outcome{}, err
+			}
+			from = view.FreezeWriteSources(from, b.QuerySources, h.QueryAuthority(), h)
+			defer from.Close()
 		}
-		from = view.FreezeWriteSources(from, b.QuerySources, h.QueryAuthority(), h)
 		inputs = from
-		defer from.Close()
 	}
 	rawDemand, err := captureMutationXmax(h, b, source, inputs)
 	if err != nil {
@@ -166,7 +177,8 @@ func updateTargetCurrent(h Host, b analyze.Binding, source *exec.Source) bool {
 		lockedStorage == nil &&
 		h.Command().PartitionInsert != nil &&
 		h.Command().PartitionInsert.Target.Address() == b.Ref.Address
-	return virtual || b.Storage != nil && b.Storage == lockedStorage && b.Storage == source.View.Data().GenerationAt(b.Ref.Address)
+	foreignRoot := b.Relation.RelationKind == catalog.ForeignRelation && b.Storage == nil && lockedStorage == nil
+	return virtual || foreignRoot || b.Storage != nil && b.Storage == lockedStorage && b.Storage == source.View.Data().GenerationAt(b.Ref.Address)
 }
 
 // updateReadsIdentity reports whether the FROM query, the predicate, SET or

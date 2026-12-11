@@ -59,18 +59,18 @@ func (r Runtime) catalogViewLeafEvents(ctx context.Context, read catalog.Read, r
 	if relation.RelationKind != catalog.ForeignRelation {
 		return 0, nil
 	}
-	handler, err := fdw.RelationHandler(read, relation, r.restricted())
+	insert, update, remove, err := fdw.ViewModifyEvents(read, relation, r.restricted())
 	if err != nil {
 		return 0, err
 	}
 	var events uint32
-	if _, ok := handler.Wrapper.(catalog.ForeignInserter); ok {
+	if insert {
 		events |= 8
 	}
-	if _, ok := handler.Wrapper.(catalog.ForeignUpdater); ok {
+	if update {
 		events |= 4
 	}
-	if _, ok := handler.Wrapper.(catalog.ForeignDeleter); ok {
+	if remove {
 		events |= 16
 	}
 	return events, nil

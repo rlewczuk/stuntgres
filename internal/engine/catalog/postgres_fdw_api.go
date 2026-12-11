@@ -19,6 +19,8 @@ type PostgresFDWSession interface {
 
 type PostgresFDWLease interface {
 	Connection() ExternalSQLConnection
+	// ParameterizedConnection returns nil when the host supports only simple SQL.
+	ParameterizedConnection() ExternalSQLParameterizedConnection
 	ByteaDescriptor() *sqltype.Descriptor
 	Release(context.Context, bool) error
 }

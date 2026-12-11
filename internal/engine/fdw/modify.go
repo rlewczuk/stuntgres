@@ -8,7 +8,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
-	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"
@@ -28,6 +27,7 @@ type Modification struct {
 	Source         *exec.ForeignQuerySource
 	Request        catalog.ForeignModifyRequest
 	State          any
+	postgres       *postgresModification
 	Copy           bool
 	entered, ended bool
 	endError       error
@@ -53,19 +53,25 @@ func OperationSupported(wrapper catalog.ForeignDataWrapper, op catalog.ForeignMo
 	return nil
 }
 
-// Metadata-only admission also runs for admitted CTE auxiliaries, before any
-// auxiliary executor can open a source or enter a provider transaction.
-func ModifyAdmission(
-	view catalog.Read,
-	relation *catalog.Relation,
-	operation catalog.ForeignModifyOperation,
-	restricted settings.RestrictedRelationKinds,
-) error {
-	handler, err := RelationHandler(view, relation, restricted)
-	if err != nil {
-		return err
-	}
-	if err := OperationSupported(handler.Wrapper, operation, relation.Name()); err != nil {
+// ModifyAdmission checks the capability of an already resolved handler. A
+// stock write is admitted only by ordinary bound DML, not by COPY or routing.
+func ModifyAdmission(view catalog.Read, relation *catalog.Relation, handler *catalog.ForeignProcedure, operation catalog.ForeignModifyOperation) error {
+	if IsPostgresFDWHandler(handler) {
+		updatable, err := postgresUpdatable(view, relation)
+		if err != nil {
+			return err
+		}
+		if !updatable {
+			verb := "inserts"
+			switch operation {
+			case catalog.ForeignUpdate:
+				verb = "updates"
+			case catalog.ForeignDelete:
+				verb = "deletes"
+			}
+			return sqlstate.New("55000", fmt.Sprintf("foreign table %q does not allow %s", relation.Name(), verb))
+		}
+	} else if err := OperationSupported(handler.Wrapper, operation, relation.Name()); err != nil {
 		return err
 	}
 	if operation != catalog.ForeignInsert {
@@ -82,7 +88,15 @@ func (m *Modification) Begin(ctx context.Context, rt WriteRuntime) error {
 		return err
 	}
 	m.Request.Characteristics = characteristics
+	required := m.Request.RequiredAttributes
+	if pg := m.postgres; pg != nil {
+		// Lease admission captures local codecs for the scan and the
+		// mutation's independent RETURNING projection. Do not expand the
+		// subsequent remote scan's SELECT privilege requirements.
+		m.Request.RequiredAttributes = pg.admittedAttributes(required)
+	}
 	tx, err := rt.EnlistForeign(ctx, m.Source, &m.Request.ForeignRequest, true)
+	m.Request.RequiredAttributes = required
 	if err != nil {
 		return err
 	}
@@ -90,6 +104,14 @@ func (m *Modification) Begin(ctx context.Context, rt WriteRuntime) error {
 	ctx = catalog.ExternalSQLExecutionContext(ctx, m.Request.ExternalSQL)
 	m.entered = true
 	rt.TrackForeignModification(m)
+	if pg := m.postgres; pg != nil {
+		pg.execution, err = m.Source.Wrapper.(catalog.PostgresFDWModifyProvider).
+			BeginPostgresFDWModify(ctx, exec.CopyForeignRequest(m.Request.ForeignRequest), *pg.spec)
+		if err == nil && pg.execution == nil {
+			err = errors.New("stuntgres: stock foreign modification did not initialize")
+		}
+		return exec.ForeignCallbackError(err)
+	}
 	if m.Copy {
 		if beginner, ok := m.Source.Wrapper.(catalog.ForeignInsertBeginner); ok {
 			m.State, err = beginner.BeginForeignInsert(ctx, catalog.ForeignInsertRequest{ForeignRequest: exec.CopyForeignRequest(m.Request.ForeignRequest), Copy: true})
@@ -113,6 +135,10 @@ func (m *Modification) End(ctx context.Context) error {
 		return m.endError
 	}
 	m.ended = true
+	if m.postgres != nil {
+		m.postgres = nil
+		return nil
+	}
 	if m.Copy {
 		if ender, ok := m.Source.Wrapper.(catalog.ForeignInsertEnder); ok {
 			m.endError = ender.EndForeignInsert(
@@ -157,6 +183,13 @@ func (m *Modification) InsertRows(
 	rowByRow bool,
 	accept func([]sqltype.Value) error,
 ) (int64, error) {
+	if m.postgres != nil {
+		var wrapped func([]sqltype.Value, string) error
+		if accept != nil {
+			wrapped = func(row []sqltype.Value, _ string) error { return accept(row) }
+		}
+		return m.InsertPostgresRows(ctx, rt, rows, rowByRow, wrapped)
+	}
 	ctx = catalog.ExternalSQLExecutionContext(ctx, m.Request.ExternalSQL)
 	batch, hasBatch := m.Source.Wrapper.(catalog.ForeignBatchInserter)
 	sizer, hasSize := m.Source.Wrapper.(catalog.ForeignBatchSizer)
@@ -280,15 +313,42 @@ func (g *TruncateGroup) SetTransaction(tx catalog.ForeignTransaction) {
 // PlanModification checks the operation and runs the wrapper's row identity
 // and planning callbacks. The caller has released the replacement read.
 func PlanModification(ctx context.Context, source *exec.ForeignQuerySource, operation catalog.ForeignModifyOperation, copying bool) (*Modification, error) {
-	if err := OperationSupported(source.Wrapper, operation, source.Request.Table); err != nil {
-		return nil, err
+	return planModification(ctx, source, operation, copying, nil, sqltype.OutputEnvironment{})
+}
+
+func PlanPostgresModification(ctx context.Context, source *exec.ForeignQuerySource, spec *catalog.PostgresFDWModifySpec, output sqltype.OutputEnvironment) (*Modification, error) {
+	return planModification(ctx, source, spec.Operation, false, spec, output)
+}
+
+func planModification(ctx context.Context, source *exec.ForeignQuerySource, operation catalog.ForeignModifyOperation, copying bool, spec *catalog.PostgresFDWModifySpec, output sqltype.OutputEnvironment) (*Modification, error) {
+	if spec == nil {
+		if err := OperationSupported(source.Wrapper, operation, source.Request.Table); err != nil {
+			return nil, err
+		}
+	} else {
+		if !IsPostgresFDWHandler(source.Handler) {
+			return nil, errors.New("stuntgres: invalid stock foreign modification handler")
+		}
+		if _, ok := source.Wrapper.(catalog.PostgresFDWModifyProvider); !ok {
+			return nil, errors.New("stuntgres: missing stock foreign modification provider")
+		}
 	}
 	m := &Modification{
 		Source:  source,
 		Request: catalog.ForeignModifyRequest{ForeignRequest: exec.CopyForeignRequest(source.Request), Operation: operation},
 		Copy:    copying,
 	}
-	if operation != catalog.ForeignInsert {
+	if spec != nil {
+		pg := &postgresModification{spec: spec, output: output}
+		if len(spec.ReturnColumns) != 0 {
+			pg.slots = make([]int, len(spec.ReturnColumns))
+			for i, column := range spec.ReturnColumns {
+				pg.slots[i] = column.Slot
+			}
+		}
+		m.postgres = pg
+	}
+	if operation != catalog.ForeignInsert && (spec == nil || spec.Direct == nil) {
 		provider, ok := source.Wrapper.(catalog.ForeignUpdateTargetProvider)
 		if !ok {
 			return nil, sqlstate.New("0A000", "foreign modification requires row identity support")
@@ -303,7 +363,7 @@ func PlanModification(ctx context.Context, source *exec.ForeignQuerySource, oper
 		targets.Names = slices.Clone(targets.Names)
 		m.Request.Targets = targets
 	}
-	if !copying {
+	if !copying && spec == nil {
 		if planner, ok := source.Wrapper.(catalog.ForeignModifyPlanner); ok {
 			targets := m.Request.Targets
 			targets.Names = slices.Clone(targets.Names)

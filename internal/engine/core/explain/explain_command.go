@@ -370,9 +370,10 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 	// Mutation expressions use the same target-plus-FROM candidate frame as
 	// their binder, not a fabricated independent SELECT projection.
 	r.scope.frames[1] = source
-	r.scope.modifyIdentity = nil
+	r.scope.modifyIdentity, r.scope.postgresModify = nil, nil
 	modificationTree := &Tree{}
-	if binding.Relation.Foreign != nil && r.Observation == nil {
+	directForeign := false
+	if binding.Relation.Foreign != nil {
 		var operation catalog.ForeignModifyOperation
 		supported := true
 		switch statement.(type) {
@@ -386,14 +387,25 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 			supported = false
 		}
 		if supported {
-			if err := r.foreignModifyRelock(modificationTree, binding.Relation, operation); err != nil {
-				return nil, err
+			if r.Observation == nil {
+				if err := r.foreignModifyRelock(modificationTree, &binding, operation); err != nil {
+					return nil, err
+				}
+				directForeign = r.scope.postgresModify != nil && r.scope.postgresModify.Spec.Direct != nil
+			} else if operation == catalog.ForeignUpdate || operation == catalog.ForeignDelete {
+				var err error
+				directForeign, err = r.foreignModifyDirectAnalyze(&binding, operation)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
 	var child *Tree
 	var err error
-	if binding.CurrentOf != "" {
+	if directForeign {
+		// Direct stock UPDATE/DELETE sends one remote command with no local scan or filter node.
+	} else if binding.CurrentOf != "" {
 		child = &Tree{
 			label:    "Cursor Locator on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
 			nodeType: "Cursor Locator",
@@ -412,52 +424,74 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 	if err != nil {
 		return nil, err
 	}
-	switch statement.(type) {
-	case *parser.Insert:
-		if binding.Query == nil {
-			child.dml = r.DML.Role(exec.DMLInsertInput)
-		}
-	case *parser.Update, *parser.Delete:
-		if binding.CurrentOf != "" {
-			child.dml = r.DML.Role(exec.DMLCursorLocator)
-		} else {
-			child.measureDML(target, r.DML.Role(exec.DMLTargetScan))
-			if candidateSource != target {
-				child.measureDML(candidateSource, r.DML.Role(exec.DMLCandidateJoin))
+	if child != nil {
+		switch statement.(type) {
+		case *parser.Insert:
+			if binding.Query == nil {
+				child.dml = r.DML.Role(exec.DMLInsertInput)
 			}
-			if predicate != nil {
-				child.dml = r.DML.Role(exec.DMLPredicate)
+		case *parser.Update, *parser.Delete:
+			if binding.CurrentOf != "" {
+				child.dml = r.DML.Role(exec.DMLCursorLocator)
+			} else {
+				child.measureDML(target, r.DML.Role(exec.DMLTargetScan))
+				if candidateSource != target {
+					child.measureDML(candidateSource, r.DML.Role(exec.DMLCandidateJoin))
+				}
+				if predicate != nil {
+					child.dml = r.DML.Role(exec.DMLPredicate)
+				}
 			}
+		case *parser.Merge:
+			child.dml = r.DML.Role(exec.DMLMergeCandidates)
+			child.measureDML(target, r.DML.Role(exec.DMLMergeTarget))
 		}
-	case *parser.Merge:
-		child.dml = r.DML.Role(exec.DMLMergeCandidates)
-		child.measureDML(target, r.DML.Role(exec.DMLMergeTarget))
 	}
-	tree := &Tree{
-		label:    label + " on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
-		children: []*Tree{child},
-		estimate: plan.ExplainMutationEstimate(child.estimate, binding.Returning != nil),
-		Actual:   r.DML.CommandActual(),
+	var tree *Tree
+	if directForeign {
+		tree = &Tree{
+			label:    "Foreign " + label + " on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
+			nodeType: "Foreign " + label,
+			estimate: plan.ExplainEstimate{Rows: 0, Cost: 1},
+			Actual:   r.DML.CommandActual(),
+		}
+	} else {
+		tree = &Tree{
+			label:    label + " on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
+			children: []*Tree{child},
+			estimate: plan.ExplainMutationEstimate(child.estimate, binding.Returning != nil),
+			Actual:   r.DML.CommandActual(),
+		}
 	}
 	tree.properties = modificationTree.properties
 	if r.options.Debug {
 		tree.commandDebug = map[string]any{"Relation OID": uint32(binding.Ref.Address.ObjectID), "Returning Target List": []string{}}
 	}
-	switch syntax := statement.(type) {
-	case *parser.Insert:
-		tree.nodeType = "Insert"
-		if syntax.DefaultValues {
-			r.property(tree, "Default Values", true)
+	if !directForeign {
+		switch syntax := statement.(type) {
+		case *parser.Insert:
+			tree.nodeType = "Insert"
+			if syntax.DefaultValues {
+				r.property(tree, "Default Values", true)
+			}
+		case *parser.Update:
+			tree.nodeType = "Update"
+		case *parser.Delete:
+			tree.nodeType = "Delete"
+		case *parser.Merge:
+			tree.nodeType = "Merge"
 		}
-	case *parser.Update:
-		tree.nodeType = "Update"
-	case *parser.Delete:
-		tree.nodeType = "Delete"
-	case *parser.Merge:
-		tree.nodeType = "Merge"
 	}
 	r.relationProperties(tree, binding.Relation, target.RangeName)
 	tree.details = append(tree.details, modificationTree.details...)
+	if directForeign && predicate != nil {
+		text, err := r.expression(source, predicate)
+		if err != nil {
+			return nil, err
+		}
+		tree.details = append(tree.details, "Filter: "+text)
+		r.property(tree, "Filter", text)
+	}
 	if original != binding.Relation {
 		tree.details = append(tree.details, "Writable View: "+r.objectName(original.Namespace(), original.Name()))
 		if r.options.Structured() {
@@ -466,7 +500,7 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 			r.property(tree, "Writable View", writable.properties)
 		}
 	}
-	if r.options.Costs {
+	if r.options.Costs && child != nil {
 		tree.details = append(tree.details, fmt.Sprintf("Estimated candidates: %.0f", child.estimate.RoundedRows()))
 		r.property(tree, "Estimated Candidates", child.estimate.RoundedRows())
 	}

@@ -5,12 +5,15 @@ import (
 	"slices"
 	"strings"
 
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/sqltype"
 )
 
 func (r *Renderer) foreignOptions() catalog.ForeignExplainOptions {
@@ -56,12 +59,20 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 		principal = r.scope.policyPrincipal
 	}
 	mark = exec.EffectiveQueryRowMark(relation, mark)
-	handler, request, err := fdw.ScanRequest(r.scope.auth.View, principal, relation, uses, r.scope.auth.RestrictedRelations())
+	modifyTarget := node.Occurrence < 0 && node.Ref.Address == r.scope.policyTarget
+	var handler *catalog.ForeignProcedure
+	var request catalog.ForeignRequest
+	var err error
+	if modifyTarget && r.scope.postgresModify != nil {
+		handler, request, err = fdw.ExplainPostgresModifyRequest(r.scope.auth.View, principal, relation, r.scope.postgresModify.ScanSlots, r.scope.auth.RestrictedRelations())
+	} else {
+		handler, request, err = fdw.ScanRequest(r.scope.auth.View, principal, relation, uses, r.scope.auth.RestrictedRelations())
+	}
 	if err != nil {
 		return 0, err
 	}
 	request.Parameters = r.parameters
-	if node.Occurrence < 0 && node.Ref.Address == r.scope.policyTarget {
+	if modifyTarget {
 		request.Identity = r.scope.modifyIdentity
 	}
 	source := &exec.ForeignQuerySource{
@@ -161,11 +172,45 @@ func (r *Renderer) ForeignFence(captured *catalog.State) error {
 	return nil
 }
 
-func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, operation catalog.ForeignModifyOperation) error {
+func (r *Renderer) planPostgresDirect(binding *analyze.Binding, spec *catalog.PostgresFDWModifySpec) *catalog.PostgresFDWDirectModify {
+	hasInherited := !r.scope.targetOnly && len(catalog.InheritanceChildren(r.scope.auth.Catalog, binding.Relation.Address())) != 0
+	_, output := r.host.Environments()
+	return dml.PlanPostgresDirectModify(r.host.Context(), binding, hasInherited, binding.Relation.Security.RLSEnabled, spec, exec.ForeignPlanningInput{
+		Output:      output,
+		ExportValue: r.exportValue,
+		Parameters:  r.typedParameters,
+	})
+}
+
+func (r *Renderer) foreignModifyDirectAnalyze(binding *analyze.Binding, operation catalog.ForeignModifyOperation) (bool, error) {
+	stock, err := fdw.RelationIsPostgresFDW(r.scope.auth.Catalog, binding.Relation)
+	if err != nil || !stock {
+		return false, err
+	}
+	planned := dml.PlanPostgresForeignWrite(binding, operation)
+	return r.planPostgresDirect(binding, &planned.Spec) != nil, nil
+}
+
+func (r *Renderer) foreignModifyRelock(tree *Tree, binding *analyze.Binding, operation catalog.ForeignModifyOperation) error {
 	if err := r.host.CheckRestoreEffect(); err != nil {
 		return err
 	}
-	handler, request, err := fdw.ScanRequest(r.scope.auth.View, r.scope.policyPrincipal, relation, nil, r.scope.auth.RestrictedRelations())
+	relation := binding.Relation
+	stock, err := dml.AdmitForeignWrite(r.scope.auth.Catalog, binding, operation, r.scope.auth.RestrictedRelations())
+	if err != nil {
+		return err
+	}
+	var handler *catalog.ForeignProcedure
+	var request catalog.ForeignRequest
+	if stock {
+		planned := dml.PlanPostgresForeignWrite(binding, operation)
+		planned.Spec.Direct = r.planPostgresDirect(binding, &planned.Spec)
+		r.scope.postgresModify = &planned
+		principal := dml.ForeignCommandInvoker(binding, r.scope.auth.State.CurrentUser)
+		handler, request, err = fdw.ExplainPostgresModifyRequest(r.scope.auth.View, principal, relation, planned.ScanSlots, r.scope.auth.RestrictedRelations())
+	} else {
+		handler, request, err = fdw.ScanRequest(r.scope.auth.View, r.scope.policyPrincipal, relation, nil, r.scope.auth.RestrictedRelations())
+	}
 	if err != nil {
 		return err
 	}
@@ -184,7 +229,11 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 			return err
 		}
 		var err error
-		modification, err = fdw.PlanModification(r.host.Context(), source, operation, false)
+		if stock {
+			modification, err = fdw.PlanPostgresModification(r.host.Context(), source, &r.scope.postgresModify.Spec, sqltype.OutputEnvironment{})
+		} else {
+			modification, err = fdw.PlanModification(r.host.Context(), source, operation, false)
+		}
 		if err != nil {
 			return err
 		}

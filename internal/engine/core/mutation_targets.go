@@ -36,7 +36,7 @@ func (s *StatementScope) acquireInheritedMutationTargets(statement parser.Statem
 			e.Mu.Unlock()
 			return ids.ErrCatalogReplaced
 		}
-		if root.RelationKind != catalog.TableRelation && root.RelationKind != catalog.PartitionedRelation {
+		if root.RelationKind != catalog.TableRelation && root.RelationKind != catalog.PartitionedRelation && root.RelationKind != catalog.ForeignRelation {
 			e.Mu.Unlock()
 			return nil
 		}

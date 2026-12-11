@@ -41,7 +41,14 @@ type PostgresLease struct {
 }
 
 func (l *PostgresLease) Connection() catalog.ExternalSQLConnection { return l.entry.connection }
-func (l *PostgresLease) ByteaDescriptor() *sqltype.Descriptor      { return l.bytea }
+func (l *PostgresLease) ParameterizedConnection() catalog.ExternalSQLParameterizedConnection {
+	c := l.entry.connection
+	if _, ok := c.raw.(catalog.ExternalSQLParameterizedConnection); !ok {
+		return nil
+	}
+	return c
+}
+func (l *PostgresLease) ByteaDescriptor() *sqltype.Descriptor { return l.bytea }
 func (l *PostgresLease) Release(ctx context.Context, healthy bool) error {
 	l.once.Do(func() {
 		o := l.holder

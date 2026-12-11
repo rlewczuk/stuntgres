@@ -71,13 +71,22 @@ func (c *connection) end() {
 }
 
 func (c *connection) Execute(ctx context.Context, sql string) ([]catalog.ExternalSQLResult, error) {
-	results, _, err := c.execute(ctx, sql, nil)
+	results, _, err := c.executeSQL(ctx, sql, nil, false, nil)
+	return results, err
+}
+
+func (c *connection) ExecuteParams(ctx context.Context, sql string, params []catalog.ExternalSQLCell) ([]catalog.ExternalSQLResult, error) {
+	results, _, err := c.executeSQL(ctx, sql, params, true, nil)
 	return results, err
 }
 
 // admit is the dblink-only authority fence after waiting for the wire. Other
 // consumers preserve the usual nil-results-on-error contract.
 func (c *connection) execute(ctx context.Context, sql string, admit func() error) ([]catalog.ExternalSQLResult, *sqlstate.Error, error) {
+	return c.executeSQL(ctx, sql, nil, false, admit)
+}
+
+func (c *connection) executeSQL(ctx context.Context, sql string, params []catalog.ExternalSQLCell, parameterized bool, admit func() error) ([]catalog.ExternalSQLResult, *sqlstate.Error, error) {
 	persistent := admit != nil && (c.dblink == dblinkDefault || c.dblink == dblinkNamed)
 	if persistent {
 		if err := c.checkAsyncOverlap(ctx, admit); err != nil {
@@ -124,6 +133,12 @@ func (c *connection) execute(ctx context.Context, sql string, admit func() error
 	var results []catalog.ExternalSQLResult
 	if admit != nil {
 		results, err = c.executeDblink(ctx, wire, sql, persistent)
+	} else if parameterized {
+		executor, ok := c.raw.(catalog.ExternalSQLParameterizedConnection)
+		if !ok {
+			return nil, nil, &catalog.ExternalSQLUnavailableError{Capability: "parameterized remote execution"}
+		}
+		results, err = executor.ExecuteParams(wire, sql, params)
 	} else {
 		results, err = c.raw.Execute(wire, sql)
 	}

@@ -160,30 +160,10 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 	reader := w.conn.Exec(ctx, q)
 	var out []stuntgres.ExternalSQLResult
 	for reader.NextResult() {
-		rows := reader.ResultReader()
-		fields := rows.FieldDescriptions()
-		result := stuntgres.ExternalSQLResult{Tuple: fields != nil}
-		// pgconn ReadAll copies descriptors only on the first row, losing
-		// empty-tuple metadata. Copy the live RowDescription before advancing
-		// or closing its reader; both descriptors and row buffers are borrowed.
-		result.Columns = make([]stuntgres.ExternalSQLColumn, len(fields))
-		for i, field := range fields {
-			result.Columns[i] = stuntgres.ExternalSQLColumn{Name: field.Name, TypeOID: field.DataTypeOID, TypeModifier: field.TypeModifier, Format: field.Format}
-		}
-		for rows.NextRow() {
-			if result.RowCount == 0 {
-				result.DateStyle = w.conn.ParameterStatus("DateStyle")
-				result.IntervalStyle = w.conn.ParameterStatus("IntervalStyle")
-			}
-			for _, cell := range rows.Values() {
-				result.Cells = append(result.Cells, stuntgres.ExternalSQLCell{Text: string(cell), Null: cell == nil})
-			}
-			result.RowCount++
-		}
-		tag, err := rows.Close()
+		result, diagnostic, err := w.readResult(reader.ResultReader())
 		if err != nil {
 			_ = reader.Close()
-			if diagnostic := externalSQLDiagnostic(err); diagnostic != nil {
+			if diagnostic != nil {
 				// A RowDescription by itself is not a single-row result.
 				if result.RowCount > 0 {
 					out = append(out, result)
@@ -191,10 +171,6 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 				return out, diagnostic
 			}
 			return nil, err
-		}
-		result.CommandTag, result.RowsAffected = tag.String(), tag.RowsAffected()
-		if strings.HasPrefix(result.CommandTag, "FETCH ") {
-			w.fetches.Add(1)
 		}
 		out = append(out, result)
 	}
@@ -209,6 +185,71 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 	}
 	return out, nil
 }
+
+func (w *ExternalSQLWire) ExecuteParams(ctx context.Context, q string, params []stuntgres.ExternalSQLCell) ([]stuntgres.ExternalSQLResult, error) {
+	w.executions.Add(1)
+	if w.ignoreExecuteCancellation != nil && w.ignoreExecuteCancellation(w, q) {
+		ctx = context.WithoutCancel(ctx)
+	}
+	var values [][]byte
+	if len(params) != 0 {
+		values = make([][]byte, len(params))
+		for i, cell := range params {
+			if !cell.Null {
+				values[i] = []byte(cell.Text)
+			}
+		}
+	}
+	result, diagnostic, err := w.readResult(w.conn.ExecParams(ctx, q, values, nil, nil, nil))
+	if err != nil {
+		if diagnostic != nil {
+			return nil, diagnostic
+		}
+		return nil, err
+	}
+	out := []stuntgres.ExternalSQLResult{result}
+	if w.mutateResult != nil {
+		w.mutateResult(out)
+	}
+	return out, nil
+}
+
+func (w *ExternalSQLWire) readResult(rows *pgconn.ResultReader) (stuntgres.ExternalSQLResult, *stuntgres.Error, error) {
+	fields := rows.FieldDescriptions()
+	result := stuntgres.ExternalSQLResult{Tuple: fields != nil}
+	// pgconn ReadAll copies descriptors only on the first row, losing
+	// empty-tuple metadata. Copy the live RowDescription before advancing
+	// or closing its reader; both descriptors and row buffers are borrowed.
+	result.Columns = make([]stuntgres.ExternalSQLColumn, len(fields))
+	for i, field := range fields {
+		result.Columns[i] = stuntgres.ExternalSQLColumn{Name: field.Name, TypeOID: field.DataTypeOID, TypeModifier: field.TypeModifier, Format: field.Format}
+	}
+	for rows.NextRow() {
+		if result.RowCount == 0 {
+			result.DateStyle = w.conn.ParameterStatus("DateStyle")
+			result.IntervalStyle = w.conn.ParameterStatus("IntervalStyle")
+		}
+		for _, cell := range rows.Values() {
+			result.Cells = append(result.Cells, stuntgres.ExternalSQLCell{Text: string(cell), Null: cell == nil})
+		}
+		result.RowCount++
+	}
+	tag, err := rows.Close()
+	if err != nil {
+		if diagnostic := externalSQLDiagnostic(err); diagnostic != nil {
+			return result, diagnostic, err
+		}
+		return stuntgres.ExternalSQLResult{}, nil, err
+	}
+	result.CommandTag, result.RowsAffected = tag.String(), tag.RowsAffected()
+	fetch := strings.HasPrefix(result.CommandTag, "FETCH ")
+	if fetch {
+		w.fetches.Add(1)
+	}
+	result.Tuple = result.Tuple || tag.Select() || fetch
+	return result, nil, nil
+}
+
 func (w *ExternalSQLWire) Cancel(ctx context.Context) error {
 	w.cancellations.Add(1)
 	return w.conn.CancelRequest(ctx)

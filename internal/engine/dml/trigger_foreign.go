@@ -16,11 +16,18 @@ type foreignTriggerInsert struct {
 	output       *exec.FinalRows
 	count        int64
 	after        bool
+	localResult  []sqltype.Value
 }
 
 func (s *foreignTriggerInsert) accept(h Host, row []sqltype.Value, evaluation *exec.Context) error {
 	rows := [1][]sqltype.Value{row}
-	count, err := s.modification.InsertRows(h.Context(), h, rows[:], true, func(actual []sqltype.Value) error {
+	acceptRow := func(actual []sqltype.Value, ctid string) error {
+		if actual == nil {
+			actual = s.localResult
+		}
+		if err := setForeignPhysicalTID(h.Context(), &evaluation.Physical, ctid); err != nil {
+			return err
+		}
 		if err := CheckViewRow(h, &s.binding, actual, evaluation); err != nil {
 			return err
 		}
@@ -30,7 +37,16 @@ func (s *foreignTriggerInsert) accept(h Host, row []sqltype.Value, evaluation *e
 			}
 		}
 		return projectReturning(h, s.binding, s.output, actual, nil, evaluation)
-	})
+	}
+	var count int64
+	var err error
+	if s.modification.UsesPostgresModify() {
+		count, err = s.modification.InsertPostgresRows(h.Context(), h, rows[:], true, acceptRow)
+	} else {
+		count, err = s.modification.InsertRows(h.Context(), h, rows[:], true, func(actual []sqltype.Value) error {
+			return acceptRow(actual, "")
+		})
+	}
 	if err == nil {
 		s.count += count
 	}

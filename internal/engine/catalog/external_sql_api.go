@@ -66,6 +66,15 @@ type ExternalSQLConnectionStatus interface {
 	CheckClosed() (closed, known bool)
 }
 
+// ExternalSQLParameterizedConnection is an optional capability on a host
+// connection. ExecuteParams binds one command's text-format parameters in
+// order, with Null distinct from empty Text. The endpoint infers parameter
+// types. Parameters are borrowed and immutable for the duration of the call.
+// Ownership, cancellation, and result validation are the same as for Execute.
+type ExternalSQLParameterizedConnection interface {
+	ExecuteParams(context.Context, string, []ExternalSQLCell) ([]ExternalSQLResult, error)
+}
+
 type ExternalSQLColumn struct {
 	Name         string
 	TypeOID      uint32

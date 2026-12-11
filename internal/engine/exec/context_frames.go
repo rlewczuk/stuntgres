@@ -48,6 +48,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing system attribute frame")
 	}
 	ref, version := c.Physical.Table, c.Physical.Version
+	foreignTID, tidBlock, tidOffset := c.Physical.ForeignTID, c.Physical.TIDBlock, c.Physical.TIDOffset
 	var rawXmax uint32
 	rawValid := false
 	if n.QueryOccurrence == 0 {
@@ -57,6 +58,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		}
 	}
 	if n.QueryOccurrence != 0 {
+		foreignTID = false
 		absent, err := c.queryOperandAbsent(n.QueryOccurrence - 1)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -97,10 +99,14 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		}
 		if n.Old {
 			ref, version = c.OldPhysical.Table, c.OldPhysical.Version
+			foreignTID, tidBlock, tidOffset = c.OldPhysical.ForeignTID, c.OldPhysical.TIDBlock, c.OldPhysical.TIDOffset
 		}
 	}
 	if ref.Address.ClassID != ids.RelationClassID || ref.Address.ObjectID == 0 || ref.Domain() != n.Owner.Domain() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing system attribute physical identity")
+	}
+	if n.SubID == -1 && foreignTID {
+		return sqltype.TIDValue(n.Usage.Type, tidBlock, tidOffset)
 	}
 	if n.SubID != -6 && version.Version == 0 {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing system attribute physical version")

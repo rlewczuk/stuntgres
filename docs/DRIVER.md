@@ -2921,11 +2921,14 @@ metadata alongside local data, never foreign rows or live external handles.
 
 Stock `CREATE EXTENSION postgres_fdw` installs authentic C declarations and
 the wrapper. Declaration and option validation perform no connection I/O.
-To read or import from PostgreSQL, register a host-owned external
-SQL provider and call `Driver.BindPostgresFDWExternalSQLProvider(name)` before
-the first connector. Binding is Driver-local, immutable after connector creation,
-and independent of SQL names/options or the opaque Driver DSN. A scan or import
-that needs an unbound transport returns an ordinary `ExternalSQLUnavailableError`.
+To access PostgreSQL, register a host-owned external SQL provider and call
+`Driver.BindPostgresFDWExternalSQLProvider(name)` before the first connector.
+Binding is Driver-local, immutable after connector creation, and independent
+of SQL names/options or the opaque Driver DSN. A demanded operation without
+its external transport returns an ordinary `ExternalSQLUnavailableError`.
+Data modification requires a host connection that implements
+`ExternalSQLParameterizedConnection`; a text-only transport remains usable
+for reads.
 
 `IMPORT FOREIGN SCHEMA` uses the caller's selected mapping to discover definitions
 from the remote catalogs. It creates the selected foreign tables atomically in
@@ -3007,6 +3010,12 @@ Alongside a terminal remote `*Error`, Execute may return owned results already
 received, including rows from an interrupted final tuple. Dblink consumes that
 prefix in protocol order; ordinary managed FDW Execute still returns no results
 on error. Ordinary Go errors do not carry usable results.
+
+The optional `ExternalSQLParameterizedConnection.ExecuteParams` binds one SQL
+command with ordered text-format cells. SQL NULL and non-NULL empty text are
+distinct; the endpoint infers parameter types. The host must not mutate or
+retain the borrowed parameters. It returns owned results under the same
+serialization, cancellation and diagnostic contract as `Execute`.
 `Info` reports actual remote PID/user/database, registered provider version and
 truthful credential evidence (`unknown` is allowed, not inferred from a password).
 

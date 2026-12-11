@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/explain"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -109,7 +110,7 @@ func (e *Engine) executeAdmittedCommandAndUnlock(
 	if b.Relation != nil && b.Relation.RelationKind == catalog.ForeignRelation {
 		switch stmt.(type) {
 		case *parser.Insert, *parser.Update, *parser.Delete:
-			return e.executeForeignCommandAndUnlock(scope, stmt, execution, canonical)
+			return e.executeForeignCommandAndUnlock(scope, b, execution, canonical)
 		}
 	}
 	switch s := stmt.(type) {
@@ -517,15 +518,15 @@ func (e *Engine) beginPreparedExplainRelock(
 		return err
 	}
 	x.auto = auto
-	x.observe(scope, stmt, execution, cteOwner, cteDefinition)
+	x.observe(scope, stmt, execution, canonical, cteOwner, cteDefinition)
 	observation := x.observation
-	actualTree, captureErr := captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
+	actualTree, captureErr := captureExplainCommandLocked(scope, stmt, execution, canonical, observation, cteOwner, cteDefinition)
 	if captureErr != nil {
 		return captureErr
 	}
 	x.actualTree = actualTree
 	if auto != nil {
-		renderer, tree, err := captureExecutedPlanLocked(scope, stmt, execution, observation, auto.options, cteOwner, cteDefinition)
+		renderer, tree, err := captureExecutedPlanLocked(scope, stmt, execution, canonical, observation, auto.options, cteOwner, cteDefinition)
 		if err != nil {
 			return err
 		}
@@ -554,6 +555,7 @@ func (x *commandExplain) observe(
 	scope *StatementScope,
 	stmt parser.Statement,
 	execution *admittedCommand,
+	canonical []sqltype.Value,
 	cteOwner *exec.CTEInvocation,
 	cteDefinition *plan.CTEDefinition,
 ) {
@@ -587,8 +589,23 @@ func (x *commandExplain) observe(
 			structured = structured || owner.options.Structured()
 		}
 		observation.SetForeignOptions(options, structured)
-		dml := reserveExecutedDML(observation, cteOwner, cteDefinition, stmt, execution.binding)
-		scope.run.invocation = dml.Context(scope.executionContext())
+		skipScanRoles := false
+		if execution.postgresFDW && (execution.foreignOp == catalog.ForeignUpdate || execution.foreignOp == catalog.ForeignDelete) {
+			physical := view.PhysicalBinding(execution.binding)
+			if dml.ForeignMutationPruned(&physical, execution.foreignOp) {
+				skipScanRoles = true
+			} else {
+				planned := dml.PlanPostgresForeignWrite(&physical, execution.foreignOp)
+				hasInherited := len(scope.InheritedTargets) != 0
+				hasRLS := scope.Command.RLS.Old != nil || scope.Command.RLS.New != nil || scope.Command.RLS.TargetDenied
+				_, exportValue, _ := scope.Engine().Foreign.Codecs()
+				skipScanRoles = dml.PlanPostgresDirectModify(scope.executionContext(), &physical, hasInherited, hasRLS, &planned.Spec, exec.ForeignPlanningInput{
+					Output: scope.Output, ExportValue: exportValue, Parameters: canonical,
+				}) != nil
+			}
+		}
+		dmlObs := reserveExecutedDML(observation, cteOwner, cteDefinition, stmt, execution.binding, skipScanRoles)
+		scope.run.invocation = dmlObs.Context(scope.executionContext())
 		x.invocation = previous
 		evaluationContext := execution.evaluation.Context
 		previousEvaluationContext := evaluationContext

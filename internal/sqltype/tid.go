@@ -32,15 +32,24 @@ func tidOutput(v Value) (string, error) {
 }
 
 func (d *Descriptor) tidInput(ctx context.Context, text string) (Value, error) {
-	invalid := func() (Value, error) {
-		return Value{}, sqlstate.New("22P02", `invalid input syntax for type tid: "`+text+`"`)
+	block, offset, err := ParseTID(ctx, text)
+	if err != nil {
+		return Value{}, err
+	}
+	return TIDValue(d, block, offset)
+}
+
+// ParseTID parses a PostgreSQL textual tid "(block,offset)" into its coordinates.
+func ParseTID(ctx context.Context, text string) (uint32, uint16, error) {
+	invalid := func() (uint32, uint16, error) {
+		return 0, 0, sqlstate.New("22P02", `invalid input syntax for type tid: "`+text+`"`)
 	}
 	var starts [2]int
 	n := 0
 	for i := 0; i < len(text) && text[i] != 0 && text[i] != ')' && n < 2; i++ {
 		if i&4095 == 0 {
 			if err := ctx.Err(); err != nil {
-				return Value{}, err
+				return 0, 0, err
 			}
 		}
 		if text[i] == ',' || text[i] == '(' && n == 0 {
@@ -53,19 +62,19 @@ func (d *Descriptor) tidInput(ctx context.Context, text string) (Value, error) {
 	}
 	block, end, ok, err := tidUnsigned(ctx, text, starts[0])
 	if err != nil {
-		return Value{}, err
+		return 0, 0, err
 	}
 	if !ok || end >= len(text) || text[end] != ',' || block != uint64(uint32(block)) && block != uint64(int64(int32(uint32(block)))) {
 		return invalid()
 	}
 	offset, end, ok, err := tidUnsigned(ctx, text, starts[1])
 	if err != nil {
-		return Value{}, err
+		return 0, 0, err
 	}
 	if !ok || end >= len(text) || text[end] != ')' || offset > 65535 {
 		return invalid()
 	}
-	return TIDValue(d, uint32(block), uint16(offset))
+	return uint32(block), uint16(offset), nil
 }
 
 // Match Linux64 strtoul(base10), including its original-pointer no-digit result
