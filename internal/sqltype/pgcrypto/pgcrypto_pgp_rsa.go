@@ -9,8 +9,8 @@ import (
 	"math/bits"
 )
 
-func pgpEncryptRSA(ctx context.Context, call PgcryptoPGPInvocation, entropy func([]byte) error) (string, error) {
-	key, err := pgpReadRSAKey(ctx, call.key, false, "", false)
+func pgpEncryptPublic(ctx context.Context, call PgcryptoPGPInvocation, entropy func([]byte) error) (string, error) {
+	key, err := pgpReadPublicKey(ctx, call.key, false, "", false)
 	if err != nil {
 		return "", err
 	}
@@ -18,8 +18,11 @@ func pgpEncryptRSA(ctx context.Context, call PgcryptoPGPInvocation, entropy func
 	dataCipher := call.options.cipher
 	keySize, blockSize := pgpCipherSize(dataCipher)
 	// The release wraps the session key before it loads the data cipher.
-	if key.public.Size() < keySize+3+11 {
+	if key.modulusBytes() < keySize+3+11 {
 		return "", pgpError("pgcrypto bug")
+	}
+	if key.algorithm == pgpElGamalEncrypt && !key.elg.validPublic() {
+		return "", pgpError("Math operation failed")
 	}
 	if !pgpCipherAvailable(dataCipher) {
 		return "", pgpError("Unsupported cipher algorithm")
@@ -36,7 +39,12 @@ func pgpEncryptRSA(ctx context.Context, call PgcryptoPGPInvocation, entropy func
 		return "", err
 	}
 	dataKey := random[:keySize]
-	body, err := pgpWrapRSA(ctx, key, dataCipher, dataKey, entropy)
+	var body []byte
+	if key.algorithm == pgpElGamalEncrypt {
+		body, err = pgpWrapElGamal(ctx, key, dataCipher, dataKey, entropy)
+	} else {
+		body, err = pgpWrapRSA(ctx, key, dataCipher, dataKey, entropy)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +55,7 @@ func pgpEncryptRSA(ctx context.Context, call PgcryptoPGPInvocation, entropy func
 // PGP specifies PKCS #1 v1.5. The explicit public operation keeps its padding
 // on the same execution entropy source as the session key and data prefix.
 // crypto/rsa.EncryptPKCS1v15 no longer consumes a supplied reader by default.
-func pgpWrapRSA(ctx context.Context, recipient *pgpRSAKey, algo pgpCipher, key []byte, entropy func([]byte) error) ([]byte, error) {
+func pgpWrapRSA(ctx context.Context, recipient *pgpPublicKey, algo pgpCipher, key []byte, entropy func([]byte) error) ([]byte, error) {
 	const header = 12 // version, ID, algorithm, MPI bit count
 	body := make([]byte, header+recipient.public.Size())
 	encoded := body[header:]
@@ -86,8 +94,8 @@ func pgpWrapRSA(ctx context.Context, recipient *pgpRSAKey, algo pgpCipher, key [
 	return body[:header+width], nil
 }
 
-func pgpDecryptRSA(ctx context.Context, call PgcryptoPGPInvocation) (string, error) {
-	key, err := pgpReadRSAKey(ctx, call.key, true, call.password, call.passwordPresent)
+func pgpDecryptPublic(ctx context.Context, call PgcryptoPGPInvocation) (string, error) {
+	key, err := pgpReadPublicKey(ctx, call.key, true, call.password, call.passwordPresent)
 	if err != nil {
 		return "", err
 	}
@@ -107,7 +115,7 @@ func pgpDecryptRSA(ctx context.Context, call PgcryptoPGPInvocation) (string, err
 		}
 		switch packet.tag {
 		case pgpPKESK:
-			cipher, size, err = pgpUnwrapRSA(ctx, &packet, key.private, key.id, &session)
+			cipher, size, err = pgpUnwrapPublic(ctx, &packet, key, &session)
 			if err != nil {
 				return "", err
 			}
@@ -198,7 +206,7 @@ func pgpOpenPublicSKESK(ctx context.Context, packet *pgpPacketCursor, key *[32]b
 	return pgpUnwrapSKESK(ctx, wrap, wrapped[:size], key, keySize)
 }
 
-func pgpUnwrapRSA(ctx context.Context, packet *pgpPacketCursor, private *rsa.PrivateKey, expected [8]byte, session *[32]byte) (pgpCipher, int, error) {
+func pgpUnwrapPublic(ctx context.Context, packet *pgpPacketCursor, key *pgpPublicKey, session *[32]byte) (pgpCipher, int, error) {
 	var version [1]byte
 	if err := packet.readFull(ctx, version[:]); err != nil {
 		return 0, 0, err
@@ -210,23 +218,52 @@ func pgpUnwrapRSA(ctx context.Context, packet *pgpPacketCursor, private *rsa.Pri
 	if err := packet.readFull(ctx, id[:]); err != nil {
 		return 0, 0, err
 	}
-	if id != [8]byte{} && id != expected {
+	if id != [8]byte{} && id != key.id {
 		return 0, 0, pgpError("Wrong key")
 	}
 	var algorithm [1]byte
 	if err := packet.readFull(ctx, algorithm[:]); err != nil {
 		return 0, 0, err
 	}
+	var msg []byte
+	var err error
 	switch algorithm[0] {
 	case 1, 2:
+		if !pgpRSAEncryption(key.algorithm) {
+			return 0, 0, pgpError("Wrong key")
+		}
+		msg, err = pgpUnwrapRSAPacket(ctx, packet, key.private)
 	case 16:
-		return 0, 0, pgpError("Wrong key")
+		if key.algorithm != pgpElGamalEncrypt {
+			return 0, 0, pgpError("Wrong key")
+		}
+		msg, err = pgpUnwrapElGamal(ctx, packet, key.elg)
 	default:
 		return 0, 0, pgpError("Unknown public-key encryption algorithm")
 	}
+	if err != nil {
+		return 0, 0, err
+	}
+	defer clear(msg)
+	if len(msg) < 3 || pgpSessionChecksum(msg[1:len(msg)-2]) != binary.BigEndian.Uint16(msg[len(msg)-2:]) {
+		return 0, 0, pgpError("Wrong key")
+	}
+	sessionKey := msg[1 : len(msg)-2]
+	if len(sessionKey) > len(session) {
+		return 0, 0, pgpError("Session key too big")
+	}
+	if err := packet.expectEnd(ctx); err != nil {
+		return 0, 0, err
+	}
+	clear(session[:])
+	copy(session[:], sessionKey)
+	return pgpCipher(msg[0]), len(sessionKey), nil
+}
+
+func pgpUnwrapRSAPacket(ctx context.Context, packet *pgpPacketCursor, private *rsa.PrivateKey) ([]byte, error) {
 	var length [2]byte
 	if err := packet.readFull(ctx, length[:]); err != nil {
-		return 0, 0, err
+		return nil, err
 	}
 	bitCount := int(binary.BigEndian.Uint16(length[:]))
 	width := (bitCount + 7) / 8
@@ -234,10 +271,10 @@ func pgpUnwrapRSA(ctx context.Context, packet *pgpPacketCursor, private *rsa.Pri
 	ciphertext := make([]byte, max(size, width))
 	wire := ciphertext[len(ciphertext)-width:]
 	if err := packet.readFull(ctx, wire); err != nil {
-		return 0, 0, err
+		return nil, err
 	}
 	if width != 0 && (width-1)*8+bits.Len8(wire[0]) != bitCount {
-		return 0, 0, pgpError("Math operation failed")
+		return nil, pgpError("Math operation failed")
 	}
 	var c big.Int
 	c.SetBytes(wire)
@@ -256,25 +293,12 @@ func pgpUnwrapRSA(ctx context.Context, packet *pgpPacketCursor, private *rsa.Pri
 	}
 	if canceled := ctx.Err(); canceled != nil {
 		clear(msg)
-		return 0, 0, canceled
+		return nil, canceled
 	}
 	if err != nil {
-		return 0, 0, pgpError("Wrong key")
+		return nil, pgpError("Wrong key")
 	}
-	defer clear(msg)
-	if len(msg) < 3 || pgpSessionChecksum(msg[1:len(msg)-2]) != binary.BigEndian.Uint16(msg[len(msg)-2:]) {
-		return 0, 0, pgpError("Wrong key")
-	}
-	key := msg[1 : len(msg)-2]
-	if len(key) > len(session) {
-		return 0, 0, pgpError("Session key too big")
-	}
-	if err := packet.expectEnd(ctx); err != nil {
-		return 0, 0, err
-	}
-	clear(session[:])
-	copy(session[:], key)
-	return pgpCipher(msg[0]), len(key), nil
+	return msg, nil
 }
 
 func pgpSessionChecksum(key []byte) uint16 {

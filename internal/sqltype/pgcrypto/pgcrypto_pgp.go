@@ -108,7 +108,7 @@ func PgcryptoPGPEncrypt(ctx context.Context, call PgcryptoPGPInvocation, entropy
 		return "", err
 	}
 	if call.public {
-		return pgpEncryptRSA(ctx, call, entropy)
+		return pgpEncryptPublic(ctx, call, entropy)
 	}
 	if err := call.options.encryptionProfile(); err != nil {
 		return "", err
@@ -285,7 +285,7 @@ func pgpEncryptData(ctx context.Context, call PgcryptoPGPInvocation, keyTag pgpT
 
 func pgpDecrypt(ctx context.Context, call PgcryptoPGPInvocation) (string, error) {
 	if call.public {
-		return pgpDecryptRSA(ctx, call)
+		return pgpDecryptPublic(ctx, call)
 	}
 	keyPacket, rest, err := pgpReadPacket(ctx, pgpInput{text: call.input}, pgpOuter)
 	if err != nil {

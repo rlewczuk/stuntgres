@@ -69,7 +69,7 @@ func TestPgcryptoPGPPublicRSAKeyPackets(t *testing.T) {
 	ctx := context.Background()
 	prefix, secret, n, d := pgpKeyTestBody(t)
 	withPrimary := append(pgpKeyTestFrame(5, []byte{255}), pgpKeyTestPartial(14, prefix)...)
-	pub, err := pgpReadRSAKey(ctx, string(withPrimary), false, "", false)
+	pub, err := pgpReadPublicKey(ctx, string(withPrimary), false, "", false)
 	if err != nil {
 		t.Fatal("public subkey with skipped primary", err)
 	}
@@ -78,7 +78,7 @@ func TestPgcryptoPGPPublicRSAKeyPackets(t *testing.T) {
 		t.Fatal("incorrect RSA public components")
 	}
 	clearBody := pgpKeyTestProtect(t, prefix, secret, "", 0, 0, 0, 0, nil)
-	key, err := pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, clearBody)), true, "", false)
+	key, err := pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, clearBody)), true, "", false)
 	if err != nil {
 		t.Fatal("standalone clear private subkey", err)
 	}
@@ -124,7 +124,7 @@ func TestPgcryptoPGPPublicRSAKeyPackets(t *testing.T) {
 		{"duplicate_before_later_framing", "Several subkeys not supported", append(append(withPrimary, pgpKeyTestFrame(14, prefix)...), 0), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := pgpReadRSAKey(ctx, string(tc.wire), tc.secret, "", false)
+			got, err := pgpReadPublicKey(ctx, string(tc.wire), tc.secret, "", false)
 			if got != nil {
 				got.clear()
 				t.Fatal("unexpected RSA key")
@@ -144,7 +144,7 @@ func TestPgcryptoPGPPublicRSAKeyPackets(t *testing.T) {
 			}
 			private = pgpKeyTestMPI(private, big.NewInt(1))
 			body := pgpKeyTestProtect(t, prefix, private, "", 0, 0, 0, 0, nil)
-			got, err := pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, body)), true, "", false)
+			got, err := pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, body)), true, "", false)
 			if got != nil {
 				got.clear()
 				t.Fatal("imported key with a factor at least as large as its modulus")
@@ -154,7 +154,7 @@ func TestPgcryptoPGPPublicRSAKeyPackets(t *testing.T) {
 	})
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if got, err := pgpReadRSAKey(canceled, string(withPrimary), false, "", false); got != nil || !errors.Is(err, context.Canceled) {
+	if got, err := pgpReadPublicKey(canceled, string(withPrimary), false, "", false); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal("key parse did not stop on cancel", err)
 	}
 }
@@ -223,7 +223,7 @@ func TestPgcryptoPGPPublicRSASecretUnlock(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body := pgpKeyTestProtect(t, prefix, secret, tc.password, tc.usage, tc.cipherID, tc.mode, tc.digest, tc.hash)
 			wire := string(pgpKeyTestPartial(7, body))
-			key, err := pgpReadRSAKey(ctx, wire, true, tc.password, true)
+			key, err := pgpReadPublicKey(ctx, wire, true, tc.password, true)
 			if err != nil {
 				t.Fatal("unlock protected subkey", err)
 			}
@@ -231,13 +231,13 @@ func TestPgcryptoPGPPublicRSASecretUnlock(t *testing.T) {
 			if key.private == nil || key.private.D.Cmp(d) != 0 {
 				t.Fatal("wrong private exponent after unlock")
 			}
-			_, err = pgpReadRSAKey(ctx, wire, true, "", false)
+			_, err = pgpReadPublicKey(ctx, wire, true, "", false)
 			pgpUnitError(t, err, "Need password for secret key")
 
 			body[len(body)-1] ^= 1 // Alter the encrypted trailer, not an MPI.
-			_, err = pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, body)), true, tc.password, true)
+			_, err = pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, body)), true, tc.password, true)
 			pgpUnitError(t, err, "Corrupt key packet")
-			_, err = pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, body[:len(body)-1])), true, tc.password, true)
+			_, err = pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, body[:len(body)-1])), true, tc.password, true)
 			pgpUnitError(t, err, "Wrong key or corrupt data")
 		})
 	}
@@ -254,11 +254,11 @@ func TestPgcryptoPGPPublicRSASecretUnlock(t *testing.T) {
 		{append(bytes.Clone(prefix), 254, 7, 0, 127), true, "Wrong key or corrupt data"},
 		{append(bytes.Clone(prefix), 253), true, "Corrupt key packet"},
 	} {
-		_, err := pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, tc.body)), true, "", tc.present)
+		_, err := pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, tc.body)), true, "", tc.present)
 		pgpUnitError(t, err, tc.primary)
 	}
 	badMode[5] = 3 // A sign-only secret subkey still demands a protected passphrase.
-	_, err := pgpReadRSAKey(ctx, string(pgpKeyTestFrame(7, badMode)), true, "", false)
+	_, err := pgpReadPublicKey(ctx, string(pgpKeyTestFrame(7, badMode)), true, "", false)
 	pgpUnitError(t, err, "Need password for secret key")
 }
 

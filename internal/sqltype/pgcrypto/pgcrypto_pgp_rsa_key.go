@@ -24,11 +24,12 @@ const (
 	pgpDSASign        = 17
 )
 
-type pgpRSAKey struct {
+type pgpPublicKey struct {
 	id        [8]byte
 	algorithm byte
 	public    rsa.PublicKey
 	private   *rsa.PrivateKey
+	elg       *pgpElGamalKey
 }
 
 func pgpClearKeyInt(n *big.Int) {
@@ -39,7 +40,7 @@ func pgpClearKeyInt(n *big.Int) {
 	}
 }
 
-func (k *pgpRSAKey) clear() {
+func (k *pgpPublicKey) clear() {
 	if p := k.private; p != nil {
 		pgpClearKeyInt(p.D)
 		for _, prime := range p.Primes {
@@ -51,7 +52,15 @@ func (k *pgpRSAKey) clear() {
 		*p = rsa.PrivateKey{} // Release opaque schedules; only our integers are erasable.
 	}
 	pgpClearKeyInt(k.public.N)
-	*k = pgpRSAKey{}
+	k.elg.clear()
+	*k = pgpPublicKey{}
+}
+
+func (k *pgpPublicKey) modulusBytes() int {
+	if k.algorithm == pgpElGamalEncrypt {
+		return k.elg.pBytes
+	}
+	return k.public.Size()
 }
 
 func pgpRSAEncryption(algorithm byte) bool {
@@ -117,6 +126,7 @@ type pgpKeyPrefix struct {
 	id        [8]byte
 	algorithm byte
 	public    rsa.PublicKey
+	elg       *pgpElGamalKey
 	invalid   bool
 }
 
@@ -168,6 +178,16 @@ func pgpReadKeyPrefix(ctx context.Context, pkt *pgpPacketCursor, numeric bool) (
 		p.public.E = e
 		nBits := p.public.N.BitLen()
 		p.invalid = !ok || nBits != mpis[0].bits || nBits < 2 || p.public.N.Bit(0) == 0
+	} else if numeric && p.algorithm == pgpElGamalEncrypt {
+		p.elg = &pgpElGamalKey{
+			p:      new(big.Int).SetBytes(mpis[0].value(wire.data)),
+			g:      new(big.Int).SetBytes(mpis[1].value(wire.data)),
+			y:      new(big.Int).SetBytes(mpis[2].value(wire.data)),
+			pBits:  mpis[0].bits,
+			gBits:  mpis[1].bits,
+			yBits:  mpis[2].bits,
+			pBytes: (mpis[0].bits + 7) / 8,
+		}
 	}
 	return p, nil
 }
@@ -183,8 +203,8 @@ func pgpRSAExponent(value []byte, nbits int) (int, bool) {
 	return int(e), bits.Len(e) == nbits && e <= ^uint(0)>>1 && e >= 3 && e&1 != 0
 }
 
-func pgpReadRSAKey(ctx context.Context, wire string, secret bool, password string, passwordPresent bool) (result *pgpRSAKey, err error) {
-	var selected *pgpRSAKey
+func pgpReadPublicKey(ctx context.Context, wire string, secret bool, password string, passwordPresent bool) (result *pgpPublicKey, err error) {
+	var selected *pgpPublicKey
 	var gotPrimary, invalid bool
 	defer func() {
 		if selected != nil && result == nil {
@@ -221,6 +241,7 @@ func pgpReadRSAKey(ctx context.Context, wire string, secret bool, password strin
 				private, invalidD, err = pgpReadSecretKey(ctx, &pkt, p, password, passwordPresent)
 				if err != nil {
 					pgpClearKeyInt(p.public.N)
+					p.elg.clear()
 					return nil, err
 				}
 				p.invalid = p.invalid || invalidD
@@ -228,7 +249,7 @@ func pgpReadRSAKey(ctx context.Context, wire string, secret bool, password strin
 			// Public imports consume just their prefix; the observer, by
 			// contrast, drains any remaining public or secret packet bytes.
 			if p.canEncrypt() {
-				key := &pgpRSAKey{id: p.id, algorithm: p.algorithm, public: p.public, private: private}
+				key := &pgpPublicKey{id: p.id, algorithm: p.algorithm, public: p.public, private: private, elg: p.elg}
 				if selected != nil {
 					key.clear()
 					return nil, pgpError("Several subkeys not supported")
@@ -252,27 +273,26 @@ func pgpReadRSAKey(ctx context.Context, wire string, secret bool, password strin
 	if selected == nil {
 		return nil, pgpNoEncryptionKey()
 	}
-	if !pgpRSAEncryption(selected.algorithm) {
-		return nil, pgpError("Unsupported public key algorithm")
-	}
-	if invalid {
-		return nil, pgpError("Math operation failed")
-	}
-	if private := selected.private; private != nil {
-		// Bound work in the opaque CRT setup using the admitted modulus.
-		for _, factor := range private.Primes {
-			if factor.Cmp(private.N) >= 0 {
+	if pgpRSAEncryption(selected.algorithm) {
+		if invalid {
+			return nil, pgpError("Math operation failed")
+		}
+		if private := selected.private; private != nil {
+			// Bound work in the opaque CRT setup using the admitted modulus.
+			for _, factor := range private.Primes {
+				if factor.Cmp(private.N) >= 0 {
+					return nil, pgpError("Math operation failed")
+				}
+			}
+			// Precompute validates a two-prime key without imposing the operational
+			// 1024-bit floor. On failure it leaves the CRT values unset.
+			private.Precompute()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if private.Precomputed.Dp == nil {
 				return nil, pgpError("Math operation failed")
 			}
-		}
-		// Precompute validates a two-prime key without imposing the operational
-		// 1024-bit floor. On failure it leaves the CRT values unset.
-		private.Precompute()
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if private.Precomputed.Dp == nil {
-			return nil, pgpError("Math operation failed")
 		}
 	}
 	return selected, nil
@@ -374,6 +394,11 @@ func pgpReadSecretKey(ctx context.Context, pkt *pgpPacketCursor, pub pgpKeyPrefi
 	}
 	if err := pkt.expectEnd(ctx); err != nil {
 		return nil, false, err
+	}
+	if pub.algorithm == pgpElGamalEncrypt {
+		pub.elg.x = new(big.Int).SetBytes(mpis[0].value(wire.data))
+		pub.elg.xBits = mpis[0].bits
+		return nil, false, nil
 	}
 	if !pgpRSAEncryption(pub.algorithm) {
 		return nil, false, nil

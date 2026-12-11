@@ -329,7 +329,7 @@ one execution, never a retained expression. Decryption follows packet
 algorithms rather than encryption preferences supplied as options.
 
 Public-key operations consume binary OpenPGP exports and use a single usable
-V4 RSA encryption subkey. Protected secret keys use the passphrase supplied
+V4 RSA or ElGamal encryption subkey. Protected secret keys use the passphrase supplied
 separately from message options. Key ID inspection reads metadata without
 unlocking a secret key or decrypting a message; it does not verify signatures.
 Symmetric encryption can derive the data key directly or use a wrapped session
