@@ -43,7 +43,7 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 				continue
 			}
 			usage := KeyCollation(table.Columns[table.IndexForAttribute(key.Attribute)].Usage, key)
-			if index.IsExclusion() {
+			if index.HasExclusion() {
 				if usage.Collation != partitionKey.Usage.Collation {
 					continue
 				}
@@ -177,7 +177,7 @@ func MapPartitionIndex(
 		}
 		d.Predicate = predicate
 	}
-	if old.IsExclusion() {
+	if old.HasExclusion() {
 		var err error
 		d.Exclusion, err = RebindExclusionOperators(view, child, &d)
 		if err != nil {
@@ -445,7 +445,7 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 		}
 		if parentKey := UniqueDefinition(table, parentIndex); parentKey != nil {
 			childKey := UniqueDefinition(child, candidate)
-			if childKey == nil || childKey.Deferrable != parentKey.Deferrable || childKey.InitiallyDeferred != parentKey.InitiallyDeferred {
+			if childKey == nil || childKey.WithoutOverlaps != parentKey.WithoutOverlaps || childKey.Deferrable != parentKey.Deferrable || childKey.InitiallyDeferred != parentKey.InitiallyDeferred {
 				continue
 			}
 		}
@@ -571,13 +571,16 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 				Index:            idx.Address(),
 				Parent:           backing.OID,
 				Primary:          backing.Primary,
+				WithoutOverlaps:  mapped.IsWithoutOverlaps(),
 				NullsNotDistinct: mapped.NullsNotDistinct,
 				Attributes:       make([]int32, len(mapped.Keys)),
+				Operators:        mapped.Exclusion,
 			}
 			source := UniqueDefinition(table, parentIndex)
 			if source == nil {
 				return nil, fmt.Errorf("stuntgres: missing partition unique definition")
 			}
+			c.WithoutOverlaps = source.WithoutOverlaps
 			c.Deferrable, c.InitiallyDeferred = source.Deferrable, source.InitiallyDeferred
 			for i, key := range mapped.Keys {
 				c.Attributes[i] = key.Attribute

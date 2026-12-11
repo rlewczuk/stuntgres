@@ -760,12 +760,18 @@ type UniqueConstraint struct {
 	Columns []Identifier
 	// Primary distinguishes PRIMARY KEY from UNIQUE on this shared attachment.
 	Primary           bool
+	WithoutOverlaps   bool
 	NullsNotDistinct  bool
 	Deferrable        bool
 	InitiallyDeferred bool
 	deferrabilitySet  bool
 	initiallySet      bool
 	Pos               Position
+}
+
+type keyColumns struct {
+	columns         []Identifier
+	withoutOverlaps bool
 }
 
 // ForeignKeyConstraint retains one declaration for column and table syntax.

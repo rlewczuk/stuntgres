@@ -33,6 +33,11 @@ func publishExclusionCandidate(
 	if err != nil {
 		return storage.RowVersion{}, err
 	}
+	if member && bound.Index.SQLIndex.IsWithoutOverlaps() {
+		if err := index.ValidateWithoutOverlapsEntry(binding.Parent, bound.Index, keys); err != nil {
+			return storage.RowVersion{}, err
+		}
+	}
 	member = member && (bound.Index.SQLIndex.NullsNotDistinct || !index.UniqueHasNull(keys))
 	if member && (purpose == index.ProbeRuntime && !bound.Index.SQLIndex.HasRuntimeDomainConversion() || bound.Index.SQLIndex.Method == catalog.HashMethod) {
 		keys = slices.Clone(keys)

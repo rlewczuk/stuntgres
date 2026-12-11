@@ -51,7 +51,7 @@ func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.
 		}
 		if c.Constraint != (ids.ObjectAddress{}) {
 			if index.Address() == c.NamedIndex {
-				if c.Update != nil && def.IsExclusion() {
+				if c.Update != nil && def.HasExclusion() {
 					return sqlstate.New("42809", "ON CONFLICT DO UPDATE not supported with exclusion constraints")
 				}
 				c.Selected = append(c.Selected, index.Address())
@@ -62,7 +62,7 @@ func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.
 			c.Selected = append(c.Selected, index.Address())
 			continue
 		}
-		if !def.Unique {
+		if !def.Unique || def.HasExclusion() {
 			continue
 		}
 		if !def.Valid {

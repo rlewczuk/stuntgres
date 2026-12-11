@@ -152,17 +152,18 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 			}
 			address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
 			if old.Constraint != nil && old.Constraint.Kind == catalog.UniqueBackingKind {
+				original := index.UniqueDefinition(in.Source, source)
+				if original == nil {
+					return fmt.Errorf("stuntgres: missing LIKE unique definition")
+				}
 				c := catalog.UniqueConstraint{
 					Name:             name,
 					IsLocal:          true,
 					Primary:          old.Constraint.Primary,
+					WithoutOverlaps:  original.WithoutOverlaps,
 					NullsNotDistinct: old.NullsNotDistinct,
 					Index:            address,
 					Attributes:       make([]int32, len(old.Keys)),
-				}
-				original := index.UniqueDefinition(in.Source, source)
-				if original == nil {
-					return fmt.Errorf("stuntgres: missing LIKE unique definition")
 				}
 				c.Deferrable, c.InitiallyDeferred = original.Deferrable, original.InitiallyDeferred
 				c.OID, err = h.AllocateOID()
@@ -178,6 +179,13 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 					if err != nil {
 						return err
 					}
+				}
+				if old.IsWithoutOverlaps() {
+					definition.Exclusion, err = index.RebindExclusionOperators(view.Catalog, destination, &definition)
+					if err != nil {
+						return err
+					}
+					c.Operators = definition.Exclusion
 				}
 				destination.Constraints.Unique = append(destination.Constraints.Unique, c)
 				definition.Constraint = index.UniqueBacking(&c)

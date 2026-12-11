@@ -69,7 +69,6 @@ func TestPrimaryKeyAttachments(t *testing.T) {
 
 func TestPrimaryKeyCapabilityRecords(t *testing.T) {
 	for _, tc := range []struct{ query, token, message string }{
-		{"CREATE TABLE t(a INT,b INT,PRIMARY KEY(a,b WITHOUT OVERLAPS))", "WITHOUT", "PRIMARY KEY WITHOUT OVERLAPS is unsupported"},
 		{"CREATE TABLE t(a INT,b TEXT,PRIMARY KEY(a) INCLUDE(b))", "INCLUDE", "PRIMARY KEY index parameters are unsupported"},
 		{"CREATE TABLE t(a INT PRIMARY KEY WITH(fillfactor=90))", "WITH", "PRIMARY KEY index parameters are unsupported"},
 		{"CREATE TABLE t(a INT,PRIMARY KEY(a) USING INDEX TABLESPACE pg_default)", "USING", "PRIMARY KEY index parameters are unsupported"},
@@ -82,6 +81,36 @@ func TestPrimaryKeyCapabilityRecords(t *testing.T) {
 		var diagnostic *sqlstate.Error
 		if statements != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(*diagnostic, want) {
 			t.Fatalf("%s: statements=%#v diagnostic=%#v error=%v want=%#v", tc.query, statements, diagnostic, err, want)
+		}
+	}
+	for _, tc := range []struct {
+		query            string
+		primary          bool
+		nullsNotDistinct bool
+		token            string
+	}{
+		{"CREATE TABLE t(a INT,b INT4RANGE,PRIMARY KEY(a,b WITHOUT OVERLAPS))", true, false, "PRIMARY"},
+		{"CREATE TABLE t(a INT,b INT4RANGE,CONSTRAINT pk PRIMARY KEY(a,b WITHOUT OVERLAPS))", true, false, "CONSTRAINT"},
+		{"CREATE TABLE t(a INT,b INT4RANGE,UNIQUE(a,b WITHOUT OVERLAPS))", false, false, "UNIQUE"},
+		{"CREATE TABLE t(a INT,b INT4RANGE,UNIQUE NULLS NOT DISTINCT(a,b WITHOUT OVERLAPS))", false, true, "UNIQUE"},
+	} {
+		statements, err := Parse(tc.query)
+		if err != nil || len(statements) != 1 {
+			t.Fatalf("%s: statements=%#v err=%v", tc.query, statements, err)
+		}
+		create := statements[0].(*CreateTable)
+		var u *UniqueConstraint
+		for _, el := range create.Elements {
+			if el.Unique != nil {
+				u = el.Unique
+			}
+		}
+		if u == nil || !u.WithoutOverlaps || u.Primary != tc.primary || u.NullsNotDistinct != tc.nullsNotDistinct || len(u.Columns) != 2 {
+			t.Fatalf("%s: got unique=%#v", tc.query, u)
+		}
+		wantPos := utf8.RuneCountInString(tc.query[:strings.Index(tc.query, tc.token)]) + 1
+		if u.Pos.Character != wantPos {
+			t.Fatalf("%s: pos=%d want=%d", tc.query, u.Pos.Character, wantPos)
 		}
 	}
 	for _, tc := range []struct{ query, token string }{

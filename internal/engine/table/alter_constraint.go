@@ -208,7 +208,7 @@ func StageAddedUnique(
 		}
 	}
 	next := *parent
-	err = index.StageUniqueDefinitions(h, auth, &next, []analyze.UniqueConstraint{{UniqueConstraint: definition}}, true)
+	err = index.StageUniqueDefinitions(h, auth, &next, []analyze.UniqueConstraint{{UniqueConstraint: definition, Pos: raw.Pos.Character}}, true)
 	if err != nil {
 		return nil, err
 	}

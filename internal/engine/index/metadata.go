@@ -115,10 +115,12 @@ func projectIndexFacts(ctx context.Context, view catalog.Read, ref ids.ObjectRef
 	if c := UniqueDefinition(parent, index); c != nil {
 		m.IndImmediate = !c.Deferrable
 	}
-	if definition.IsExclusion() {
+	if definition.HasExclusion() {
 		m.IndIsExclusion = true
-		if c := ExclusionDefinition(parent, index); c != nil {
-			m.IndImmediate = !c.Deferrable
+		if definition.IsExclusion() {
+			if c := ExclusionDefinition(parent, index); c != nil {
+				m.IndImmediate = !c.Deferrable
+			}
 		}
 	}
 	if predicate := definition.Predicate; predicate != nil {

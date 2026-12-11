@@ -28,9 +28,6 @@ func RebindExclusionOperators(view catalog.Read, parent *catalog.Relation, defin
 // The catalog replacement path invokes this after its existing expression remap.
 func RebindImportedExclusions(next *catalog.State) error {
 	for address, parent := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
-		if len(parent.Constraints.Exclusion) == 0 {
-			continue
-		}
 		var replacement *catalog.Relation
 		for i, constraint := range parent.Constraints.Exclusion {
 			index, ok := next.Relation(constraint.Index)
@@ -62,6 +59,48 @@ func RebindImportedExclusions(next *catalog.State) error {
 				replacement = &copy
 			}
 			replacement.Constraints.Exclusion[i].Operators = operators
+			indexCopy, definitionCopy := *index, *definition
+			definitionCopy.Exclusion = operators
+			indexCopy.SQLIndex = &definitionCopy
+			next.SetDescriptor(index.Address(), &indexCopy)
+		}
+		for i, constraint := range parent.Constraints.Unique {
+			if !constraint.WithoutOverlaps {
+				continue
+			}
+			index, ok := next.Relation(constraint.Index)
+			if !ok || index.SQLIndex == nil {
+				return fmt.Errorf("stuntgres: invalid imported temporal unique attachment")
+			}
+			definition := index.SQLIndex
+			changed := false
+			for j, operator := range definition.Exclusion {
+				usage, err := KeyUsage(parent, definition.Keys[j])
+				if err != nil {
+					return err
+				}
+				if !operator.MatchesUsage(usage) {
+					changed = true
+					break
+				}
+			}
+			if !changed {
+				continue
+			}
+			operators, err := RebindExclusionOperators(catalog.NewRead(nil, next), parent, definition)
+			if err != nil {
+				return err
+			}
+			if replacement == nil {
+				copy := *parent
+				replacement = &copy
+			}
+			if len(replacement.Constraints.Unique) == len(parent.Constraints.Unique) &&
+				len(parent.Constraints.Unique) != 0 &&
+				&replacement.Constraints.Unique[0] == &parent.Constraints.Unique[0] {
+				replacement.Constraints.Unique = slices.Clone(parent.Constraints.Unique)
+			}
+			replacement.Constraints.Unique[i].Operators = operators
 			indexCopy, definitionCopy := *index, *definition
 			definitionCopy.Exclusion = operators
 			indexCopy.SQLIndex = &definitionCopy

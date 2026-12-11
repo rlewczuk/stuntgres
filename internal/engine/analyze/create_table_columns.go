@@ -269,7 +269,7 @@ func BindCreateUniques(s *parser.CreateTable, index map[string]int, likes []Like
 		if err != nil {
 			return err
 		}
-		c := UniqueConstraint{UniqueConstraint: definition}
+		c := UniqueConstraint{UniqueConstraint: definition, Pos: raw.Pos.Character}
 		if raw.Primary {
 			primary = len(declarations)
 		}
@@ -303,6 +303,7 @@ func BindCreateUniques(s *parser.CreateTable, index map[string]int, likes []Like
 		for i := range retained {
 			old := &retained[i]
 			if old.NullsNotDistinct == c.NullsNotDistinct &&
+				old.WithoutOverlaps == c.WithoutOverlaps &&
 				old.Deferrable == c.Deferrable &&
 				old.InitiallyDeferred == c.InitiallyDeferred &&
 				slices.Equal(old.Attributes, c.Attributes) {
@@ -338,6 +339,7 @@ func BindCreateUniques(s *parser.CreateTable, index map[string]int, likes []Like
 			c := UniqueConstraint{
 				UniqueConstraint: catalog.UniqueConstraint{
 					Primary:           true,
+					WithoutOverlaps:   old.WithoutOverlaps,
 					Deferrable:        old.Deferrable,
 					InitiallyDeferred: old.InitiallyDeferred,
 					Attributes:        make([]int32, len(old.Attributes)),
@@ -372,9 +374,13 @@ func BindUniqueAttributes(raw *parser.UniqueConstraint, column *parser.Column, i
 	if width == 0 || width > 32 {
 		return catalog.UniqueConstraint{}, sqlstate.New("54011", "cannot use more than 32 columns in an index")
 	}
+	if raw.WithoutOverlaps && width < 2 {
+		return catalog.UniqueConstraint{}, sqlstate.New("42601", "constraint using WITHOUT OVERLAPS needs at least two columns")
+	}
 	c := catalog.UniqueConstraint{
 		Name:              raw.Name.Text,
 		Primary:           raw.Primary,
+		WithoutOverlaps:   raw.WithoutOverlaps,
 		NullsNotDistinct:  raw.NullsNotDistinct,
 		Deferrable:        raw.Deferrable,
 		InitiallyDeferred: raw.InitiallyDeferred,

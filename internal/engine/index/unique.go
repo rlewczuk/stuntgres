@@ -141,6 +141,21 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 		if index.SQLIndex.Constraint.Primary != c.Primary {
 			return fmt.Errorf("stuntgres: inconsistent primary backing index")
 		}
+		if c.WithoutOverlaps {
+			if len(c.Attributes) < 2 ||
+				index.SQLIndex.Method != catalog.GistMethod ||
+				len(c.Operators) != len(c.Attributes) ||
+				len(index.SQLIndex.Exclusion) != len(c.Operators) ||
+				&index.SQLIndex.Exclusion[0] != &c.Operators[0] {
+				return fmt.Errorf("stuntgres: invalid temporal unique constraint")
+			}
+			lastSlot := slices.Index(parent.Attributes, c.Attributes[len(c.Attributes)-1])
+			if lastSlot < 0 || !sqltype.IsRangeInspectType(parent.Columns[lastSlot].Usage.Type) {
+				return fmt.Errorf("stuntgres: invalid temporal unique period column")
+			}
+		} else if len(c.Operators) != 0 || len(index.SQLIndex.Exclusion) != 0 {
+			return fmt.Errorf("stuntgres: unexpected unique exclusion operators")
+		}
 		if parent.RelationKind == catalog.CatalogRelation && !catalog.IsCatalogIndex(index) {
 			return fmt.Errorf("stuntgres: invalid catalog unique backing index")
 		}
@@ -345,7 +360,7 @@ func ValidateUniqueRoot(
 	input sqltype.InputEnvironment,
 ) error {
 	d := index.SQLIndex
-	if d.IsExclusion() {
+	if d.HasExclusion() {
 		return ValidateExclusionRoot(ctx, parent, index, root, schema, output, view, env, building, input)
 	}
 	if !d.Unique {
@@ -373,7 +388,7 @@ func ValidateUniqueEntries(
 	building bool,
 	ordering Ordering,
 ) error {
-	if index.SQLIndex.IsExclusion() {
+	if index.SQLIndex.HasExclusion() {
 		return validateExclusionEntries(ctx, parent, index, entries, schema, output, view, env, building, ordering.input)
 	}
 	for i := 1; i < len(entries); i++ {
@@ -396,7 +411,7 @@ func validateUniquePair(
 	ordering Ordering,
 ) error {
 	d := index.SQLIndex
-	if d.IsExclusion() {
+	if d.HasExclusion() {
 		return ValidateExclusionPair(ctx, parent, index, previous, current, schema, output, view, env, building, ordering.input)
 	}
 	if !d.Unique || !d.NullsNotDistinct && UniqueHasNull(current.Keys) {

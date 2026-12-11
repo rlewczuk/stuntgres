@@ -92,13 +92,21 @@ func ExclusionDiagnostic(
 		if err != nil {
 			return err
 		}
-		values[i], err = value.Type().OutputWithEnvironment(ctx, value, output)
-		if err != nil {
-			return err
+		if value.IsNull() {
+			values[i] = "null"
+		} else {
+			values[i], err = value.Type().OutputWithEnvironment(ctx, value, output)
+			if err != nil {
+				return err
+			}
 		}
-		prior[i], err = existing[i].Type().OutputWithEnvironment(ctx, existing[i], output)
-		if err != nil {
-			return err
+		if existing[i].IsNull() {
+			prior[i] = "null"
+		} else {
+			prior[i], err = existing[i].Type().OutputWithEnvironment(ctx, existing[i], output)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	middle := " conflicts with existing key "

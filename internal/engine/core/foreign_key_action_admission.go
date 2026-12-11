@@ -252,7 +252,7 @@ func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalo
 	if relation, ok := view.Relation(ref.Address); ok {
 		if slices.ContainsFunc(relation.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) ||
 			len(relation.Constraints.Exclusion) != 0 ||
-			slices.ContainsFunc(relation.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }) {
+			slices.ContainsFunc(relation.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable || c.WithoutOverlaps }) {
 			cached.relevant = true
 			return true
 		}

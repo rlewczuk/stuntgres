@@ -24,3 +24,11 @@ type BackingConstraint struct {
 func (d *IndexDefinition) IsExclusion() bool {
 	return d.Constraint != nil && d.Constraint.Kind == ExclusionBackingKind
 }
+
+func (d *IndexDefinition) IsWithoutOverlaps() bool {
+	return d.Constraint != nil && d.Constraint.Kind == UniqueBackingKind && len(d.Exclusion) != 0
+}
+
+func (d *IndexDefinition) HasExclusion() bool {
+	return d.IsExclusion() || d.IsWithoutOverlaps()
+}

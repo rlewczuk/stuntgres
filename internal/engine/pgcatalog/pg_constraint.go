@@ -172,10 +172,29 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			builder.oid(row, 11, c.Parent)
 			builder.boolean(row, 16, c.IsLocal)
 			builder.boolean(row, 18, c.Parent == 0)
+			builder.boolean(row, 19, c.WithoutOverlaps)
 			if c.Parent != 0 {
 				builder.integer(row, 17, 1)
 			}
 			builder.keys(row, 20, c.Attributes)
+			if c.WithoutOverlaps {
+				operators := make([]sqltype.Value, len(c.Operators))
+				for i, op := range c.Operators {
+					inputs, err := op.OperatorInputs()
+					if err != nil {
+						return nil, err
+					}
+					id, err := ConstraintOperator(view, op.Name, inputs[0], inputs[1])
+					if err != nil {
+						return nil, err
+					}
+					operators[i], err = sqltype.OIDValue(types[26].Element(), uint32(id))
+					if err != nil {
+						return nil, err
+					}
+				}
+				builder.vector(row, 26, operators)
+			}
 		}
 		for _, c := range table.Constraints.ForeignKeys {
 			row, err := next(c.OID, c.Name, "f")

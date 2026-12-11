@@ -100,6 +100,9 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if len(raw.Referenced) == 0 {
 		for _, key := range parent.Constraints.Unique {
 			if key.Primary {
+				if key.WithoutOverlaps {
+					return sqlstate.New("42830", "foreign key uses PERIOD on the referenced table but not the referencing table")
+				}
 				if key.Deferrable {
 					return sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable primary key for referenced table "%s"`, parent.Name()))
 				}

@@ -10,9 +10,11 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -338,6 +340,18 @@ func RebuildAlterUniques(h Host, parent *catalog.Relation, transformations []Col
 		definition.Constraint = UniqueBacking(c)
 		clone.SQLIndex = &definition
 		clone.Columns = slices.Clone(idx.Columns)
+		var operators []sqltype.ExclusionOperator
+		if c.WithoutOverlaps {
+			lastSlot := slices.Index(parent.Attributes, c.Attributes[len(c.Attributes)-1])
+			if lastSlot < 0 || !sqltype.IsRangeInspectType(parent.Columns[lastSlot].Usage.Type) {
+				colName := ""
+				if lastSlot >= 0 {
+					colName = parent.Columns[lastSlot].Name
+				}
+				return nil, sqlstate.New("42804", fmt.Sprintf(`column "%s" in WITHOUT OVERLAPS is not a range or multirange type`, colName))
+			}
+			operators = make([]sqltype.ExclusionOperator, len(definition.Keys))
+		}
 		for j, key := range definition.Keys {
 			attribute, expression, err := CatalogKey(parent, key)
 			if err != nil || expression != nil {
@@ -350,8 +364,19 @@ func RebuildAlterUniques(h Host, parent *catalog.Relation, transformations []Col
 			if err != nil {
 				return nil, err
 			}
+			if c.WithoutOverlaps {
+				op, err := routine.BindTemporalKeyOperator(h.StageBase(), clone.Columns[j].Usage, class, j == len(definition.Keys)-1)
+				if err != nil {
+					return nil, err
+				}
+				operators[j] = op
+			}
 			definition.Keys[j].Class = class
 			clone.Columns[j].OriginTable = uint32(id)
+		}
+		if c.WithoutOverlaps {
+			definition.Exclusion = operators
+			c.Operators = operators
 		}
 		for j, attribute := range definition.Include {
 			slot := slices.Index(parent.Attributes, attribute)

@@ -126,7 +126,7 @@ func VisitExclusion(
 			}
 		} else {
 			start := 0
-			equality := !idx.SQLIndex.IsExclusion()
+			equality := !idx.SQLIndex.HasExclusion()
 			if equality {
 				var err error
 				start, err = UniqueRootStart(op.Context(), &bound.Ordering, scan.Root.Entries, current.Keys)
@@ -176,7 +176,7 @@ func ExclusionDeferred(parent, idx *catalog.Relation, recheck bool) (bool, error
 }
 
 func constraintKeysMatch(ctx context.Context, bound *UniqueBoundKey, left, right []sqltype.Value) (bool, error) {
-	if bound.Index.SQLIndex.IsExclusion() {
+	if bound.Index.SQLIndex.HasExclusion() {
 		return exclusionKeysMatch(ctx, bound.Index.SQLIndex, left, right, bound.Ordering.input)
 	}
 	if !bound.Index.SQLIndex.NullsNotDistinct && (UniqueHasNull(left) || UniqueHasNull(right)) {

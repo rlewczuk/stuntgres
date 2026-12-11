@@ -129,7 +129,11 @@ func (r Deparser) UniqueConstraintSQL(parent *catalog.Relation, c *catalog.Uniqu
 	} else if c.NullsNotDistinct {
 		prefix += " NULLS NOT DISTINCT"
 	}
-	text := prefix + " (" + strings.Join(labels[:len(c.Attributes)], ", ") + ")"
+	columns := strings.Join(labels[:len(c.Attributes)], ", ")
+	if c.WithoutOverlaps {
+		columns += " WITHOUT OVERLAPS"
+	}
+	text := prefix + " (" + columns + ")"
 	if len(index.SQLIndex.Include) != 0 {
 		for i, attribute := range index.SQLIndex.Include {
 			label, err := r.Attribute(parent, attribute)

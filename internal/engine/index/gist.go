@@ -13,7 +13,7 @@ import (
 // logical methods bind no comparator and never sort their memberships.
 func bindLogicalKeys(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
 	if (d.Method != catalog.GistMethod && d.Method != catalog.SpgistMethod && d.Method != catalog.BloomMethod && d.Method != catalog.GinMethod) ||
-		d.Unique ||
+		d.Unique && !(d.Method == catalog.GistMethod && d.IsWithoutOverlaps()) ||
 		d.Method == catalog.SpgistMethod && len(d.Keys) != 1 {
 		return Ordering{}, fmt.Errorf("stuntgres: invalid logical index definition")
 	}

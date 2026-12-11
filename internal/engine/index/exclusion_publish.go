@@ -2,11 +2,35 @@ package index
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// ValidateWithoutOverlapsEntry rejects empty range or multirange values in the
+// final WITHOUT OVERLAPS key column before NULL-skip or deferred checking.
+func ValidateWithoutOverlapsEntry(parent, index *catalog.Relation, keys []sqltype.Value) error {
+	if !index.SQLIndex.IsWithoutOverlaps() || len(keys) == 0 {
+		return nil
+	}
+	empty, err := sqltype.IsEmptyRangeOrMultirange(keys[len(keys)-1])
+	if err != nil {
+		return err
+	}
+	if !empty {
+		return nil
+	}
+	lastKey := index.SQLIndex.Keys[len(index.SQLIndex.Keys)-1]
+	colName := ""
+	if slot := slices.Index(parent.Attributes, lastKey.Attribute); slot >= 0 {
+		colName = parent.Columns[slot].Name
+	}
+	return sqlstate.New("23514", fmt.Sprintf(`empty WITHOUT OVERLAPS value found in column "%s" in relation "%s"`, colName, parent.Name()))
+}
 
 func ValidateExclusionPair(
 	ctx context.Context,
@@ -19,7 +43,7 @@ func ValidateExclusionPair(
 	building bool,
 	input sqltype.InputEnvironment,
 ) error {
-	if previous.Row == current.Row || UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys) {
+	if previous.Row == current.Row || !index.SQLIndex.NullsNotDistinct && (UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys)) {
 		return nil
 	}
 	match, err := exclusionKeysMatch(ctx, index.SQLIndex, previous.Keys, current.Keys, input)
@@ -90,6 +114,11 @@ func validateExclusionEntries(
 	input sqltype.InputEnvironment,
 ) error {
 	for i, current := range entries {
+		if index.SQLIndex.IsWithoutOverlaps() {
+			if err := ValidateWithoutOverlapsEntry(parent, index, current.Keys); err != nil {
+				return err
+			}
+		}
 		start := 0
 		if index.SQLIndex.Method == catalog.BtreeMethod {
 			start = max(0, i-1)

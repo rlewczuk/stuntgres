@@ -48,6 +48,7 @@ package parser
  copyWhere copyWhereClause
  insertConflict *InsertConflict
  col *Column
+ keyCols keyColumns
  columns []Column
  elements []TableElement
  element *TableElement
@@ -826,7 +827,7 @@ package parser
 %type <foreignAction> foreign_action foreign_update foreign_delete
 %type <tok> primary_head primary_modifier
 %type <usingIndex> using_index_constraint
-%type <identifiers> primary_columns
+%type <keyCols> key_columns
 %type <exclusion> exclusion_head exclusion_definition exclusion_storage exclusion_tablespace exclusion_predicate exclusion_constraint
 %type <exclusionElements> exclusion_elements
 %type <exclusionElement> exclusion_element
@@ -2793,19 +2794,19 @@ unique_nulls: /* empty */ { $$=false }
  | NULLS_LA NOT DISTINCT { $$=true } ;
 column_unique: UNIQUE unique_nulls { $$=&UniqueConstraint{NullsNotDistinct:$2,Pos:$1.pos} }
  | CONSTRAINT name UNIQUE unique_nulls { $$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},NullsNotDistinct:$4,Pos:$1.pos} } ;
-unique_constraint: UNIQUE unique_nulls '(' view_names ')' { $$=&UniqueConstraint{Columns:$4,NullsNotDistinct:$2,Pos:$1.pos} }
- | CONSTRAINT name UNIQUE unique_nulls '(' view_names ')' { $$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},Columns:$6,NullsNotDistinct:$4,Pos:$1.pos} }
+unique_constraint: UNIQUE unique_nulls '(' key_columns ')' { $$=&UniqueConstraint{Columns:$4.columns,WithoutOverlaps:$4.withoutOverlaps,NullsNotDistinct:$2,Pos:$1.pos} }
+ | CONSTRAINT name UNIQUE unique_nulls '(' key_columns ')' { $$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},Columns:$6.columns,WithoutOverlaps:$6.withoutOverlaps,NullsNotDistinct:$4,Pos:$1.pos} }
  | unique_constraint DEFERRABLE {if !sqllex.(*lexer).uniqueProperty($1,$2,true,true){return 1};$$=$1}
  | unique_constraint NOT_DEFERRABLE_LA DEFERRABLE {if !sqllex.(*lexer).uniqueProperty($1,$2,true,false){return 1};$$=$1}
  | unique_constraint INITIALLY name {if $3.keyword==nil || ($3.text!="deferred" && $3.text!="immediate"){sqllex.(*lexer).syntax($3);return 1};if !sqllex.(*lexer).uniqueProperty($1,$2,false,$3.text=="deferred"){return 1};$$=$1} ;
 primary_head: PRIMARY name { if $2.keyword==nil || $2.text!="key" {sqllex.(*lexer).syntax($2);return 1};$$=$1 } ;
-primary_columns: view_names {$$=$1}
- | view_names WITHOUT OVERLAPS {sqllex.(*lexer).deferUnsupported($2,"PRIMARY KEY WITHOUT OVERLAPS is unsupported");$$=$1} ;
+key_columns: view_names {$$=keyColumns{columns:$1}}
+ | view_names WITHOUT OVERLAPS {$$=keyColumns{columns:$1,withoutOverlaps:true}} ;
 column_primary: primary_head {$$=&UniqueConstraint{Primary:true,Pos:$1.pos}}
  | CONSTRAINT name primary_head {$$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},Primary:true,Pos:$1.pos}}
  | column_primary primary_modifier {$$=$1} ;
-primary_constraint: primary_head '(' primary_columns ')' {$$=&UniqueConstraint{Columns:$3,Primary:true,Pos:$1.pos}}
- | CONSTRAINT name primary_head '(' primary_columns ')' {$$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},Columns:$5,Primary:true,Pos:$1.pos}}
+primary_constraint: primary_head '(' key_columns ')' {$$=&UniqueConstraint{Columns:$3.columns,Primary:true,WithoutOverlaps:$3.withoutOverlaps,Pos:$1.pos}}
+ | CONSTRAINT name primary_head '(' key_columns ')' {$$=&UniqueConstraint{Name:Identifier{Text:$2.text,Pos:$2.pos},Columns:$5.columns,Primary:true,WithoutOverlaps:$5.withoutOverlaps,Pos:$1.pos}}
  | primary_constraint primary_modifier {$$=$1}
  | primary_constraint DEFERRABLE {if !sqllex.(*lexer).uniqueProperty($1,$2,true,true){return 1};$$=$1}
  | primary_constraint NOT_DEFERRABLE_LA DEFERRABLE {if !sqllex.(*lexer).uniqueProperty($1,$2,true,false){return 1};$$=$1}

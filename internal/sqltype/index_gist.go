@@ -122,8 +122,9 @@ func bindGiSTExclusion(u Usage, class IndexClass, name string) (ExclusionOperato
 	}
 	if (t.IsRange() || t.IsMultirange()) && (name == "=" || name == "&&" || name == "-|-") {
 		if name == "=" {
-			p.comparison = Comparison{left: u.Type, right: u.Type, inputCollation: u.Collation}
-			return p, nil
+			var err error
+			p.comparison, err = BindComparison(u.Type, u.Type, u.Collation, false)
+			return p, err
 		}
 		op, _ := RangeOperatorKind(name)
 		var err error

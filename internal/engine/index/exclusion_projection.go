@@ -120,7 +120,7 @@ func IndexConstraintTiming(parent, idx *catalog.Relation) (ids.OID, bool, bool, 
 // ConstraintProjectionRequired identifies the constraints whose writes reserve
 // their physical row/version identity during dirty-index admission.
 func ConstraintProjectionRequired(parent *catalog.Relation) bool {
-	return len(parent.Constraints.Exclusion) != 0 || slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable })
+	return len(parent.Constraints.Exclusion) != 0 || slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable || c.WithoutOverlaps })
 }
 
 func bindExclusionOrdering(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
@@ -143,6 +143,12 @@ func bindExclusionOrdering(view catalog.Read, parent *catalog.Relation, d *catal
 
 func exclusionKeysMatch(ctx context.Context, d *catalog.IndexDefinition, left, right []sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
 	for i, operator := range d.Exclusion {
+		if left[i].IsNull() || right[i].IsNull() {
+			if d.NullsNotDistinct && left[i].IsNull() && right[i].IsNull() {
+				continue
+			}
+			return false, nil
+		}
 		match, err := operator.MatchesWithEnvironment(ctx, left[i], right[i], input)
 		if err != nil || !match {
 			return false, err

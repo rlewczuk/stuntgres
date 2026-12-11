@@ -64,6 +64,7 @@ func (j *StatementJumble) utilityTableSyntaxFields(node any, anchor *int) bool {
 			j.utilitySyntax(&n.Name, anchor)
 			utilitySlice(j, n.Columns, anchor)
 			j.flag(n.Primary)
+			j.flag(n.WithoutOverlaps)
 			j.flag(n.NullsNotDistinct)
 			j.flag(n.Deferrable)
 			j.flag(n.InitiallyDeferred)

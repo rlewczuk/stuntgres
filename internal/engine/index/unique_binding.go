@@ -121,7 +121,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 		Catalog: view.State(),
 		ConstraintEffectsRelevant: slices.ContainsFunc(parent.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) ||
 			len(parent.Constraints.Exclusion) != 0 ||
-			slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }),
+			slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable || c.WithoutOverlaps }),
 	}
 	var indexes []*catalog.Relation
 	var checkedNonunique []*catalog.Relation
@@ -167,7 +167,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 			}
 			slots[at] = slices.Index(parent.Attributes, attribute)
 		}
-		if idx.SQLIndex.Unique && simple && idx.SQLIndex.Predicate == nil {
+		if idx.SQLIndex.Unique && !idx.SQLIndex.HasExclusion() && simple && idx.SQLIndex.Predicate == nil {
 			for _, slot := range slots[:len(idx.SQLIndex.Keys)] {
 				if !slices.Contains(b.KeySlots, slot) {
 					b.KeySlots = append(b.KeySlots, slot)
@@ -192,7 +192,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 		bound := &b.Keys[i]
 		bound.Index = idx
 		bound.Parent = parent
-		if idx.SQLIndex.IsExclusion() {
+		if idx.SQLIndex.HasExclusion() {
 			bound.Ordering, err = bindExclusionOrdering(view, parent, idx.SQLIndex)
 		} else {
 			bound.Ordering, err = BindIndexOrdering(view, parent, idx.SQLIndex)

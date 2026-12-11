@@ -91,6 +91,9 @@ func ClaimUniqueRow(ctx context.Context, h Host, ref ids.ObjectRef, row storage.
 	for i := range binding.Keys {
 		bound := &binding.Keys[i]
 		idx := bound.Index
+		if idx.SQLIndex.IsWithoutOverlaps() {
+			continue
+		}
 		if idx.SQLIndex.IsExclusion() {
 			c := index.ExclusionDefinition(binding.Parent, idx)
 			if c == nil {
@@ -147,7 +150,7 @@ func (c *uniqueConflict) Diagnostic(h Host, ref ids.ObjectRef) error {
 		return err
 	}
 	_, output := h.Environments()
-	if c.Index.SQLIndex.IsExclusion() {
+	if c.Index.SQLIndex.HasExclusion() {
 		return index.ExclusionDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Existing, c.Schema, output, allowed, false, c.Catalog)
 	}
 	return index.UniqueDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Schema, output, allowed, false, c.Catalog)
@@ -247,7 +250,7 @@ retry:
 		}
 		idx := bound.Index
 		_, deferredUnique, _, _ := index.IndexConstraintTiming(binding.Parent, idx)
-		if idx.SQLIndex.IsExclusion() || deferredUnique {
+		if idx.SQLIndex.HasExclusion() || deferredUnique {
 			if conflict, err := probeExclusionRow(ctx, h, ref, binding, bound, candidate, excluded, action, purpose); err != nil || conflict.Index != nil {
 				return conflict, err
 			}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 
 	"stuntgres/internal/sqlstate"
@@ -196,6 +197,14 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 					return err
 				}
 			}
+			if source.SQLIndex.IsWithoutOverlaps() {
+				operators, err := RebindExclusionOperators(h.StageBase(), d, definition)
+				if err != nil {
+					return err
+				}
+				definition.Exclusion = operators
+				c.Operators = operators
+			}
 			idx.Columns = slices.Clone(source.Columns)
 			idx.Attributes = slices.Clone(source.Attributes)
 			idx.ColumnMeta.HighWater = source.ColumnMeta.HighWater
@@ -203,20 +212,43 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 				idx.Comment = source.Comment
 			}
 		} else {
+			if c.WithoutOverlaps {
+				lastCol := d.Columns[slices.Index(d.Attributes, c.Attributes[len(c.Attributes)-1])]
+				if !sqltype.IsRangeInspectType(lastCol.Usage.Type) {
+					return sqlstate.NewAt("42804", fmt.Sprintf(`column "%s" in WITHOUT OVERLAPS is not a range or multirange type`, lastCol.Name), declarations[i-start].Pos)
+				}
+				definition.Method = catalog.GistMethod
+				definition.MethodOID = 783
+			}
 			definition.Keys = make([]catalog.IndexKey, len(c.Attributes))
 			idx.Columns = make([]catalog.Column, len(c.Attributes))
 			idx.Attributes = make([]int32, len(c.Attributes))
 			idx.ColumnMeta.HighWater = int32(len(c.Attributes))
+			var operators []sqltype.ExclusionOperator
+			if c.WithoutOverlaps {
+				operators = make([]sqltype.ExclusionOperator, len(c.Attributes))
+			}
 			for j, a := range c.Attributes {
 				column := d.Columns[slices.Index(d.Attributes, a)]
 				class, err := defaultUniqueKeyClass(h.StageBase(), definition.MethodIdentity(), column.Usage.Type)
 				if err != nil {
 					return err
 				}
+				if c.WithoutOverlaps {
+					op, err := routine.BindTemporalKeyOperator(h.StageBase(), column.Usage, class, j == len(c.Attributes)-1)
+					if err != nil {
+						return err
+					}
+					operators[j] = op
+				}
 				definition.Keys[j] = catalog.IndexKey{Attribute: a, Class: class}
 				column.Nullable, column.NullabilityKnown = true, true
 				idx.Columns[j] = column
 				idx.Attributes[j] = int32(j + 1)
+			}
+			if c.WithoutOverlaps {
+				definition.Exclusion = operators
+				c.Operators = operators
 			}
 		}
 		if err := ValidateIndexDeclaration(definition); err != nil {

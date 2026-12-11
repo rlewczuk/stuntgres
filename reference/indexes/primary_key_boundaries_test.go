@@ -17,9 +17,8 @@ func TestReferencePrimaryKeyBoundaries(t *testing.T) {
 		{"include", "", "CREATE TABLE t(a INT,b TEXT,PRIMARY KEY(a) INCLUDE(b))", "PRIMARY KEY index parameters are unsupported", "INCLUDE", "t_pkey", "INSERT INTO t VALUES(1,'x')"},
 		{"reloptions", "", "CREATE TABLE t(a INT,PRIMARY KEY(a) WITH(fillfactor=70))", "PRIMARY KEY index parameters are unsupported", "WITH", "t_pkey", "INSERT INTO t VALUES(1)"},
 		{"tablespace", "", "CREATE TABLE t(a INT,PRIMARY KEY(a) USING INDEX TABLESPACE pg_default)", "PRIMARY KEY index parameters are unsupported", "USING", "t_pkey", "INSERT INTO t VALUES(1)"},
-		// Both keys use PostgreSQL's builtin GiST range provider; this valid
-		// temporal boundary needs no extension or native range implementation.
-		{"without_overlaps", "", "CREATE TABLE t(bucket INT4RANGE,period INT4RANGE,PRIMARY KEY(bucket,period WITHOUT OVERLAPS))", "PRIMARY KEY WITHOUT OVERLAPS is unsupported", "WITHOUT", "t_pkey", "INSERT INTO t VALUES('[1,2)'::int4range,'[1,3)'::int4range)"},
+		// Both keys use the builtin GiST range provider; supported natively and on PostgreSQL.
+		{"without_overlaps", "", "CREATE TABLE t(bucket INT4RANGE,period INT4RANGE,PRIMARY KEY(bucket,period WITHOUT OVERLAPS))", "", "", "t_pkey", "INSERT INTO t VALUES('[1,2)'::int4range,'[1,3)'::int4range)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fixture.PrimaryKeyReferenceScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {

@@ -578,6 +578,81 @@ func binaryExclusionInput(view catalog.Read, input *sqltype.Descriptor, target s
 	}
 }
 
+// BindTemporalKeyOperator resolves the GiST exclusion operator for a temporal
+// PRIMARY KEY or UNIQUE (... WITHOUT OVERLAPS) key column using family support
+// slot 12 (GetOperatorFromCompareType): COMPARE_EQ (3) for equality keys and
+// COMPARE_OVERLAP (7) for the final period key.
+func BindTemporalKeyOperator(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, overlap bool) (sqltype.ExclusionOperator, error) {
+	var btreeGiST extension.BtreeGiSTBindings
+	class, err := bindCurrentClassSupport(view, class, &btreeGiST)
+	if err != nil {
+		return sqltype.ExclusionOperator{}, err
+	}
+	fact, ok := view.OperatorClass(ids.OID(class.OID()))
+	if !ok {
+		return sqltype.ExclusionOperator{}, fmt.Errorf("stuntgres: missing temporal key operator class")
+	}
+	if !class.IsGiST() {
+		return sqltype.ExclusionOperator{}, fmt.Errorf("stuntgres: temporal key requires gist operator class")
+	}
+	cmptype := 3
+	label := "equality"
+	if overlap {
+		cmptype = 7
+		label = "overlaps"
+	}
+	inputName := usage.Type.BaseType().DiagnosticName()
+	if actual, ok := view.LookupType(sqltype.ID(fact.InputType)); ok {
+		inputName = actual.DiagnosticName()
+	}
+	var strategy int16
+	if support, ok := view.FamilySupport(fact.Family, ids.OID(sqltype.Any), ids.OID(sqltype.Any), 12); ok {
+		switch {
+		case support.Function == 6347:
+			// Built-in gist_translate_cmptype_common unconditionally maps
+			// COMPARE_OVERLAP -> 3 (RTOverlapStrategyNumber) and
+			// COMPARE_EQ -> 18 (RTEqualStrategyNumber).
+			if overlap {
+				strategy = 3
+			} else {
+				strategy = 18
+			}
+		case hasBtreeGiSTOrigin(fact):
+			// Stock btree_gist gist_translate_cmptype_btree.
+			if !overlap {
+				strategy = 3 // BTEqualStrategyNumber
+			}
+		}
+	}
+	if strategy == 0 {
+		d := sqlstate.New("42704", fmt.Sprintf("could not identify an %s operator for type %s", label, inputName))
+		d.Detail = fmt.Sprintf(`Could not translate compare type %d for operator family "%s" of access method "gist".`, cmptype, class.Family)
+		return sqltype.ExclusionOperator{}, d
+	}
+	row, ok := view.FamilyOperator(fact.Family, fact.InputType, fact.InputType, strategy, 's')
+	if !ok {
+		d := sqlstate.New("42704", fmt.Sprintf("could not identify an %s operator for type %s", label, inputName))
+		d.Detail = fmt.Sprintf(`There is no suitable operator in operator family "%s" for access method "gist".`, class.Family)
+		return sqltype.ExclusionOperator{}, d
+	}
+	operator, ok := view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: row.Operator})
+	if !ok {
+		return sqltype.ExclusionOperator{}, fmt.Errorf("stuntgres: missing temporal key operator %d", row.Operator)
+	}
+	if hasBtreeGiSTOrigin(fact) {
+		if int(strategy) <= len(btreeGiST.Search) && btreeGiST.Search[strategy-1] == row.Operator {
+			if err := (OperatorProvider{}).Validate(view, operator); err != nil {
+				return sqltype.ExclusionOperator{}, err
+			}
+			return sqltype.BindBtreeGiSTExclusion(usage, class, strategy, uint32(row.Address().ObjectID))
+		}
+		d := sqlstate.New("42704", fmt.Sprintf("could not identify an %s operator for type %s", label, inputName))
+		d.Detail = fmt.Sprintf(`There is no suitable operator in operator family "%s" for access method "gist".`, class.Family)
+		return sqltype.ExclusionOperator{}, d
+	}
+	return sqltype.BindExclusionOperator(usage, class, operator.Name(), uint32(row.Address().ObjectID))
+}
+
 // BindExclusionOperator rebinds a stored builtin operator, or the builtin
 // equality required by a partition key, without consulting session settings.
 func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, name string) (sqltype.ExclusionOperator, error) {

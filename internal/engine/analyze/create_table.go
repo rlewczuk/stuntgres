@@ -47,6 +47,7 @@ type UniqueConstraint struct {
 	Source       *catalog.Relation
 	Like         *LikeInput
 	CopyComments bool
+	Pos          int
 }
 
 type LikeMask uint16

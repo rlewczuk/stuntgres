@@ -54,16 +54,22 @@ func foreignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]i
 
 func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32) (*catalog.Relation, error) {
 	var found *catalog.Relation
-	var deferred error
+	var deferred, temporal error
 	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		if index.SQLIndex == nil {
 			continue
 		}
 		eligible, err := foreignKeyIndexEligible(parent, index, attributes)
 		if err != nil {
-			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "55000" {
-				deferred = err
-				continue
+			if diagnostic, ok := err.(*sqlstate.Error); ok {
+				if diagnostic.Code == "55000" {
+					deferred = err
+					continue
+				}
+				if diagnostic.Code == "42830" {
+					temporal = err
+					continue
+				}
 			}
 			return nil, err
 		}
@@ -75,6 +81,9 @@ func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 		if deferred != nil {
 			return nil, deferred
 		}
+		if temporal != nil {
+			return nil, temporal
+		}
 		return nil, sqlstate.New("42830", fmt.Sprintf(`there is no unique constraint matching given keys for referenced table "%s"`, parent.Name()))
 	}
 	return found, nil
@@ -82,7 +91,7 @@ func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 
 func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) (bool, error) {
 	d := idx.SQLIndex
-	if d == nil || d.Parent != parent.Address() || !d.Unique || !d.Ready || !d.Valid || !d.Live || d.Predicate != nil || len(d.Keys) != len(attributes) {
+	if d == nil || d.Parent != parent.Address() || !d.Unique || d.IsExclusion() || !d.Ready || !d.Valid || !d.Live || d.Predicate != nil || len(d.Keys) != len(attributes) {
 		return false, nil
 	}
 	for _, attribute := range attributes {
@@ -102,6 +111,9 @@ func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) 
 		if matches != 1 {
 			return false, nil
 		}
+	}
+	if d.IsWithoutOverlaps() {
+		return false, sqlstate.New("42830", "foreign key must use PERIOD when referencing a primary key using WITHOUT OVERLAPS")
 	}
 	for _, constraint := range parent.Constraints.Unique {
 		if constraint.Index == idx.Address() && constraint.Deferrable {

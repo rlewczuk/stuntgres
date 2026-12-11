@@ -70,6 +70,31 @@ func IsRangeInspectType(d *Descriptor) bool {
 	return d != nil && (d.BaseType().IsRange() || d.BaseType().IsMultirange())
 }
 
+// IsEmptyRangeOrMultirange reports whether a non-NULL range or multirange value
+// (including domains over one) is empty.
+func IsEmptyRangeOrMultirange(v Value) (bool, error) {
+	if v.IsNull() {
+		return false, nil
+	}
+	if v.typ == nil {
+		return false, fmt.Errorf("missing value type descriptor")
+	}
+	base := v.typ.BaseType()
+	if base.IsRange() {
+		if !inspectRangeFlags(&v.rangeDatum) {
+			return false, fmt.Errorf("invalid range flags")
+		}
+		return v.rangeDatum.flags&rangeEmpty != 0, nil
+	}
+	if base.IsMultirange() {
+		if v.multirange == nil {
+			return false, fmt.Errorf("missing multirange payload")
+		}
+		return len(v.multirange.members) == 0, nil
+	}
+	return false, fmt.Errorf("type %s is not a range or multirange type", v.typ.Name())
+}
+
 // RangeInspectPlan retains exact input/result authority, never borrowed mutable
 // endpoints. Published multiranges expose only their first and last members here.
 type RangeInspectPlan struct {
