@@ -450,6 +450,8 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			validateCall: func() error { return extension.ValidateDblinkConnectionCall(r.catalog, p, c) },
 			node:         plan.InstalledDblinkConnectionExpr{DblinkConnection: c, RoutineCapture: capture},
 		})
+	case functions.DblinkNotify:
+		return r.attachDblinkNotify(c, ref)
 	case functions.DblinkBuildSQLDelete:
 		c.RoutineReference = p
 		return r.attachInstalled(ref, call, installedAttachSpec{

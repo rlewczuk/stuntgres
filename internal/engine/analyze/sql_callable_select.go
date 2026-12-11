@@ -484,6 +484,11 @@ func (r *sqlCallableSelect) checkWinner() error {
 	// The actual winner's kind determines whether decorations are legal,
 	// before an unknown literal is converted to its selected formal type.
 	if r.selection.Procedure.RoutineKind == catalog.FunctionRoutine {
+		procedure := r.selection.Procedure
+		if r.raw.Star && extension.DblinkProviderOf(procedure) == extension.StockDblink && procedure.Installed.Outputs != nil {
+			name := catalog.ObjectNameText(r.raw.Name)
+			return expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", r.raw.Pos)
+		}
 		if err := functions.CallDecorationError(r.raw); err != nil {
 			return err
 		}

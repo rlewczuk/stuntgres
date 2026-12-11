@@ -287,6 +287,21 @@ func (o *Holder) DblinkNames() []string {
 	}
 	return names
 }
+
+// LookupDblinkConnection captures an established connection, without opening or
+// waiting on a transport. The wrapped connection arbitrates concurrent Close.
+func (o *Holder) LookupDblinkConnection(name string, named bool) catalog.ExternalSQLConnection {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed {
+		return nil
+	}
+	if c := o.dblinkConnectionLocked(name, named); c != nil {
+		return c
+	}
+	return nil
+}
+
 func (o *Holder) DisconnectDblink(ctx context.Context, name string, named bool) error {
 	o.mu.Lock()
 	c := o.dblinkConnectionLocked(name, named)

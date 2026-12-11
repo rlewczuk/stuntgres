@@ -96,3 +96,11 @@ func (r contribRuntime) DblinkQuery(
 ) ([]sqltype.Value, error) {
 	return r.Host.scope().dblinkQuery(n, values, caller, input)
 }
+
+func (r contribRuntime) DblinkNotify(
+	n plan.InstalledDblinkNotifyExpr,
+	name string,
+	caller authorization.PrincipalRef,
+) ([]catalog.ExternalSQLNotification, error) {
+	return r.Host.scope().dblinkNotify(n, name, caller)
+}

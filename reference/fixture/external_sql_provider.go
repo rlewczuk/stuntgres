@@ -33,6 +33,7 @@ func (p *ExternalSQLProvider) OpenCalls() uint64 { return p.openCalls.Load() }
 
 type ExternalSQLWire struct {
 	closeError                error
+	beforeDrain               func(context.Context, *ExternalSQLWire) error
 	mutateResult              func([]stuntgres.ExternalSQLResult)
 	ignoreExecuteCancellation func(*ExternalSQLWire, string) bool
 	conn                      *pgconn.PgConn
@@ -136,6 +137,7 @@ func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.Extern
 	hook := p.faults.AfterOpen
 	wire.closeError, wire.mutateResult = p.faults.CloseError, p.faults.MutateResult
 	wire.ignoreExecuteCancellation = p.faults.IgnoreExecuteCancellation
+	wire.beforeDrain = p.faults.BeforeDrain
 	nilSuccess := p.faults.NilSuccess
 	request.Conninfo, request.ServerOptions, request.MappingOptions = "", nil, nil
 	p.requests = append(p.requests, request)
@@ -226,6 +228,11 @@ func (w *ExternalSQLWire) Close(ctx context.Context) error {
 func (w *ExternalSQLWire) CleanupDone() <-chan struct{} { return w.conn.CleanupDone() }
 
 func (w *ExternalSQLWire) DrainNotifications(ctx context.Context) ([]stuntgres.ExternalSQLNotification, error) {
+	if w.beforeDrain != nil {
+		if err := w.beforeDrain(ctx, w); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := w.Execute(ctx, "SELECT 1"); err != nil {
 		return nil, err
 	}
@@ -259,6 +266,7 @@ func (p *ExternalSQLProvider) Snapshot() []*ExternalSQLWire {
 // never call testing.Fatal or Goexit while an engine operation owns them.
 type ExternalSQLFaults struct {
 	AfterOpen    func(context.Context, *ExternalSQLWire) error
+	BeforeDrain  func(context.Context, *ExternalSQLWire) error
 	NilSuccess   bool
 	CloseError   error
 	MutateResult func([]stuntgres.ExternalSQLResult)

@@ -33,7 +33,7 @@ var dblinkExecSignatures = [...]catalog.ProcedureSignature{"25,25", "25,25,16", 
 
 // SupportsConnectionRoutine classifies the lifecycle and exec declarations.
 func (p *DblinkProvider) SupportsConnectionRoutine(d *catalog.Procedure) bool {
-	return p.SupportsRoutineEnvironment(d) && (d.Origin.Declaration < dblinkQueryFirstSlot || d.Origin.Declaration >= dblinkExecFirstSlot)
+	return p.SupportsRoutineEnvironment(d) && (d.Origin.Declaration < dblinkQueryFirstSlot || (d.Origin.Declaration >= dblinkExecFirstSlot && d.Origin.Declaration < dblinkNotifyFirstSlot))
 }
 
 func ValidateDblinkConnectionCall(v catalog.Read, p *catalog.Procedure, call functions.DblinkConnection) error {

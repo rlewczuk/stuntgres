@@ -742,6 +742,7 @@ var installedRetagSpecs = map[reflect.Type]installedRetagSpec{
 	reflect.TypeFor[plan.InstalledCryptoExpr]():                 {stock: stockProvider(extension.PgcryptoProviderOf, extension.StockPgcrypto), missing: "stuntgres: missing remapped crypto function"},
 	reflect.TypeFor[plan.InstalledAutoincExpr]():                {missing: "stuntgres: missing remapped autoinc declaration", flags: retagFromInfoRef},
 	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr]():  {missing: "stuntgres: missing remapped statement statistics reset function", flags: retagFromInfoRef},
+	reflect.TypeFor[plan.InstalledDblinkNotifyExpr]():           {missing: "stuntgres: missing remapped dblink_get_notify function", flags: retagFromInfoRef},
 	reflect.TypeFor[plan.InstalledTextExpr]():                   {missing: "stuntgres: missing remapped installed function"},
 	reflect.TypeFor[plan.InstalledConnectbyExpr]():              {missing: "stuntgres: missing remapped connectby function"},
 	reflect.TypeFor[plan.InstalledTablefuncNormalExpr]():        {missing: "stuntgres: missing remapped normal_rand function"},
@@ -768,6 +769,10 @@ func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.E
 	case plan.InstalledPgStatStatementsResetExpr:
 		if n.Procedure == nil || n.RoutineReference != n.Procedure {
 			return nil, false, errors.New("stuntgres: invalid statement statistics reset expression")
+		}
+	case plan.InstalledDblinkNotifyExpr:
+		if n.Procedure == nil || n.RoutineReference != n.Procedure {
+			return nil, false, errors.New("stuntgres: invalid dblink_get_notify expression")
 		}
 	}
 	kids, _ := plan.InstalledChildren(node)
@@ -950,6 +955,12 @@ func (w *retagWalker) applyInstalledRetag(node expr.Expr, proc *catalog.Procedur
 		return n, nil
 	case plan.InstalledDblinkGetPkeyExpr:
 		n.Arg, n.Procedure, n.Info = args[0], proc, w.info
+		return n, nil
+	case plan.InstalledDblinkNotifyExpr:
+		if len(args) == 1 {
+			n.Arg = args[0]
+		}
+		n.Procedure, n.Info = proc, w.info
 		return n, nil
 	case plan.InstalledPgpArmorHeadersExpr:
 		n.Arg, n.Procedure, n.Info = args[0], proc, w.info

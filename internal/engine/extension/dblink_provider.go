@@ -13,7 +13,7 @@ import (
 )
 
 // DblinkProvider installs local constructors, primary-key metadata and remote
-// connection/query declarations. Physical transport is a host capability.
+// connection, query and notification declarations. Physical transport is a host capability.
 type DblinkProvider struct{ control catalog.ExtensionControl }
 
 var StockDblink = &DblinkProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("connect to other PostgreSQL databases from within a database")}}
@@ -95,6 +95,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
 		switch {
+		case dblinkNotifySlot(slot):
 		case slot >= dblinkExecFirstSlot:
 			proc.Display.Source = "dblink_exec"
 			proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
@@ -178,6 +179,11 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			25,
 			catalog.InstalledRoutineDeclaration{Parallel: 'r'},
 		); err != nil {
+			return err
+		}
+	}
+	for i, member := range dblinkNotifications {
+		if err := createProcedure(dblinkNotifyFirstSlot+i, functions.DblinkNotifyName, member.signature, 2249, member.declaration); err != nil {
 			return err
 		}
 	}
@@ -284,8 +290,12 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		member := dblinkAsyncMembers[in.slot-dblinkAsyncFirstSlot]
 		id.name, id.sqlName, id.signature, id.result = member.symbol, member.name, member.signature, ids.OID(member.result)
 		declaration = dblinkAsyncDeclaration(member.returnsSet, member.rows)
-	} else if in.slot >= dblinkExecFirstSlot && in.slot < dblinkMemberCount {
+	} else if in.slot >= dblinkExecFirstSlot && in.slot < dblinkNotifyFirstSlot {
 		id.name, id.sqlName, id.signature, id.result = "dblink_exec", "dblink_exec", dblinkExecSignatures[in.slot-dblinkExecFirstSlot], 25
+	} else if dblinkNotifySlot(in.slot) {
+		member := dblinkNotifications[in.slot-dblinkNotifyFirstSlot]
+		id.name, id.signature, id.result = functions.DblinkNotifyName, member.signature, 2249
+		declaration = member.declaration
 	} else {
 		return id, false
 	}

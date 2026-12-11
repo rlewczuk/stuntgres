@@ -13,7 +13,7 @@ const (
 	dblinkPkeyTypeSlot      = 3
 	dblinkPkeyArraySlot     = 4
 	dblinkPkeyProcedureSlot = 5
-	dblinkMemberCount       = dblinkExecFirstSlot + len(dblinkExecSignatures)
+	dblinkMemberCount       = dblinkNotifyFirstSlot + len(dblinkNotifications)
 	dblinkPkeyTypeRole      = "dblink_pkey_results"
 )
 

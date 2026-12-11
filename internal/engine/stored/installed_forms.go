@@ -140,6 +140,13 @@ func init() {
 			customCall:       false,
 			validate:         installedValidator(ValidateInstalledDblinkGetResult),
 		},
+		reflect.TypeFor[plan.InstalledDblinkNotifyExpr](): {
+			invalidReference: "",
+			deparseNamespace: "stuntgres: missing dblink_get_notify namespace",
+			storedNamespace:  "stuntgres: missing dblink_get_notify namespace",
+			customCall:       false,
+			validate:         installedValidator(ValidateInstalledDblinkNotify),
+		},
 		reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
 			invalidReference: "",
 			deparseNamespace: "stuntgres: missing dblink namespace",

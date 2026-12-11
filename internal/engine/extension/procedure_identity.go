@@ -103,6 +103,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		p.Implementation != StockPgFreespace &&
 		p.Implementation != StockPgBuffercache &&
 		p.Implementation != StockHstore &&
+		!StockDblink.supportsNotifyRoutine(p) &&
 		p.Implementation != StockSSLInfo {
 		return invalid()
 	}

@@ -22,8 +22,8 @@ func TestDblinkConnectionIdentity(t *testing.T) {
 	e := engine.New()
 	installed := dblinkUnitInstall(t, e)
 	view := e.CatalogRead()
-	if len(installed.Members) != 26 || len(installed.Installation.Declarations) != 26 {
-		t.Fatal("selected manifest is not twenty-six authentic origins")
+	if len(installed.Members) != 28 || len(installed.Installation.Declarations) != 28 {
+		t.Fatal("selected manifest is not twenty-eight authentic origins")
 	}
 	for offset, tc := range []struct {
 		slot                    int

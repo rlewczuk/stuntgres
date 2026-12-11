@@ -113,7 +113,14 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 				if operands.SelectedImplicit {
 					key.Argument = i + 1
 				}
-				b.captureImplicitViewOperand(key, arg)
+				if coercion, ok := arg.(plan.DatumCastExpr); ok && operands.SelectedImplicit && coercion.Mode == sqltype.Implicit {
+					// The selected operand owns the explicit replay cast; the
+					// written child has no syntax node for its implicit codec.
+					b.captureViewOperandUsage(key, coercion.Usage)
+					arg = coercion.Child
+				} else {
+					b.captureImplicitViewOperand(key, arg)
+				}
 			}
 			if operands.JSONSources {
 				arg = plan.SQLJSONSource(arg)
@@ -934,6 +941,7 @@ func (w *viewLiteralWalker) functionExpr(ch viewLiteralChildren, r parser.Functi
 type installedViewLiteralSpec struct {
 	validate   func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error
 	captureRef bool
+	protocol   bool
 	children   func(node expr.Expr, raw parser.FunctionExpr) ([]expr.Expr, error)
 }
 
@@ -1048,6 +1056,11 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 	reflect.TypeFor[plan.InstalledDblinkConnectionExpr](): {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkNotifyExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+		protocol:   true,
 	},
 	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr](): {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
@@ -1168,6 +1181,9 @@ func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.Fu
 		if err := w.b.Capture.CaptureRoutineReference(w.path, capture.Ref); err != nil {
 			return true, err
 		}
+	}
+	if spec.protocol {
+		return true, ch.protocol(expr.WrittenFunction, r.Args)
 	}
 	var (
 		args []expr.Expr

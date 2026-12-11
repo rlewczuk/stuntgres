@@ -60,6 +60,21 @@ func ValidateDblinkQuery[A Authority](auth A, n plan.InstalledDblinkQueryExpr) e
 	return extension.ValidateDblinkQueryCall(view, current, call)
 }
 
+// ValidateDblinkNotify reuses the dblink declaration and caller ACL gateway.
+func ValidateDblinkNotify[A Authority](auth A, n plan.InstalledDblinkNotifyExpr) error {
+	if n.Procedure == nil || n.RoutineReference != n.Procedure {
+		return fmt.Errorf("stuntgres: invalid installed dblink_get_notify carrier")
+	}
+	if err := dblinkRoutineAuthority(auth, n.Procedure, n.Ref); err != nil {
+		return err
+	}
+	view := auth.Access().Catalog
+	current, _ := view.Procedure(n.Ref.Address)
+	call := n.DblinkNotify
+	call.RoutineReference = current
+	return extension.ValidateDblinkNotifyCall(view, current, call)
+}
+
 func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routine ids.ObjectRef, text string) (*catalog.Relation, string, bool, func(), error) {
 	if err := h.Active(); err != nil {
 		return nil, "", false, nil, err

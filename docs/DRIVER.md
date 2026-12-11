@@ -3050,6 +3050,11 @@ drains the original command before admitting another. A recoverable
 cancellation keeps the same endpoint session; failed transport does not
 silently reconnect or replay the query. A lost session keeps its handle until
 it is disconnected or replaced, and later queries on it fail.
+`dblink_get_notify` drains the selected established handle through the bound
+provider's notification API, preserving the endpoint sender PID, channel and
+payload. It does not open a transport or consume local session notifications.
+Execution consumes the available batch once; abandoning rows or rolling back the
+local transaction does not requeue it.
 
 Before constructing any connector, register a genuine `ExternalSQLProvider` and
 call `Driver.BindDblinkExternalSQLProvider(name)` to select it for direct conninfo.
