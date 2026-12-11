@@ -2,7 +2,9 @@ package stored
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/extension"
@@ -312,48 +314,6 @@ func mapExpressionRelease(
 		return w.assignmentValueExpr(ch, n, node)
 	case plan.UnnestExpr:
 		return w.unnestExpr(ch, n, node)
-	case plan.InstalledEarthExpr:
-		n.Args = children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance {
-			return nil, false, fmt.Errorf("missing remapped earth function")
-		}
-		earth := n.Plan.Earth()
-		if earth != nil {
-			earth = retainedType(earth)
-		}
-		w.changed = w.changed || proc != n.Procedure || earth != n.Plan.Earth()
-		n.EarthCoordinate, w.err = functions.NewEarthCoordinate(w.info, n.Plan.Operation(), earth, n.Args)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		n.Procedure = proc
-		if err := ValidateInstalledEarth(n, view); err != nil {
-			return nil, false, err
-		}
-		rebound = n
-	case plan.InstalledCubeExpr:
-		n.Args = children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if !ok || extension.CubeProviderOf(proc) != extension.StockCube {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped cube function")
-		}
-		w.changed = w.changed || n.Procedure != proc || n.CubeType != retainedType(n.CubeType)
-		n.Procedure, n.CubeType = proc, retainedType(n.CubeType)
-		n.Info = w.info
-		if w.err = ValidateInstalledCube(n, view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
 	case plan.InsertUsernameExpr:
 		return w.insertUsernameExpr(n, node)
 	case plan.CitextComparisonExpr:
@@ -401,18 +361,7 @@ func mapExpressionRelease(
 			w.err = ValidateInstalledBtreeGiST(n, view)
 		}
 		rebound = n
-	case plan.InstalledPgPrewarmExpr, plan.InstalledPgFreespaceExpr, plan.InstalledPgBuffercacheEvictionExpr,
-		plan.InstalledPgBuffercacheAggregateExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgsurgeryExpr,
-		plan.InstalledDblinkQueryExpr, plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,
-		plan.InstalledDblinkBuildSQLUpdateExpr, plan.InstalledPgstattupleExpr, plan.InstalledPgstattupleStatsExpr,
-		plan.InstalledPageinspectExpr, plan.InstalledAmcheckExpr, plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr,
-		plan.InstalledLevenshteinExpr, plan.InstalledAutoincExpr, plan.InstalledXML2Expr, plan.InstalledSSLInfoExpr,
-		plan.InstalledUUIDOsspExpr, plan.InstalledCryptoExpr, plan.InstalledEarthPointExpr, plan.InstalledCubeSpatialExpr,
-		plan.InstalledSegIntervalExpr, plan.InstalledTextExpr, plan.InstalledConnectbyExpr,
-		plan.InstalledTablefuncNormalExpr, plan.InstalledPgrowlocksExpr, plan.InstalledDblinkGetPkeyExpr,
-		plan.InstalledPgStatStatementsExpr, plan.InstalledPgStatStatementsResetExpr, plan.InstalledPgpArmorHeadersExpr,
-		plan.InstalledTablefuncCrosstabExpr, plan.InstalledXML2XPathTableExpr, plan.InstalledPgBuffercacheExpr,
-		plan.InstalledVerifyHeapamExpr:
+	case plan.InstalledWrapper, plan.InstalledTextExpr:
 		return w.installedWrapper(ch, node)
 	case plan.ViewQualificationExpr:
 		mapped, replaced, failure := plan.MapLexicalChildren(n, nil, mapChild)
@@ -745,599 +694,298 @@ func (w *retagWalker) hstoreComparisonExpr(
 	return w.result(node, rebound)
 }
 
-// installedWrapper is the installed-wrapper cases of mapExpressionWithProcedure
-// (plan.Installed...Expr from pg_prewarm to verify_heapam), in their host order and unchanged.
+const (
+	retagSyncRef uint8 = 1 << iota
+	retagFromInfoRef
+	retagPropagateProcErr
+)
+
+type installedRetagSpec struct {
+	stock   func(*catalog.Procedure) bool
+	missing string
+	flags   uint8
+}
+
+func stockProvider[T comparable](of func(*catalog.Procedure) T, stock T) func(*catalog.Procedure) bool {
+	return func(p *catalog.Procedure) bool { return of(p) == stock }
+}
+
+var installedRetagSpecs = map[reflect.Type]installedRetagSpec{
+	reflect.TypeFor[plan.InstalledPgPrewarmExpr]():              {stock: stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm), missing: "stuntgres: missing remapped pg_prewarm function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgFreespaceExpr]():            {stock: stockProvider(extension.PgFreespaceProviderOf, extension.StockPgFreespace), missing: "stuntgres: missing remapped pg_freespace function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr]():  {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache eviction function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache aggregate function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgvisibilityExpr]():           {stock: stockProvider(extension.PgvisibilityProviderOf, extension.StockPgvisibility), missing: "stuntgres: missing remapped pg_visibility function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgsurgeryExpr]():              {stock: stockProvider(extension.PgsurgeryProviderOf, extension.StockPgsurgery), missing: "stuntgres: missing remapped pg_surgery function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkQueryExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink query function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkConnectionExpr]():       {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgstattupleExpr]():            {stock: stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple), missing: "stuntgres: missing remapped pgstattuple function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr]():       {stock: stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple), missing: "stuntgres: missing remapped pgstatindex function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledPageinspectExpr]():            {stock: stockProvider(extension.PageinspectProviderOf, extension.StockPageinspect), missing: "stuntgres: missing remapped pageinspect function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledAmcheckExpr]():                {stock: stockProvider(extension.AmcheckProviderOf, extension.StockAmcheck), missing: "stuntgres: missing remapped amcheck function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledCubeExpr]():                   {stock: stockProvider(extension.CubeProviderOf, extension.StockCube), missing: "stuntgres: missing remapped cube function", flags: retagPropagateProcErr},
+	reflect.TypeFor[plan.InstalledEarthPointExpr]():             {stock: stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance), missing: "stuntgres: missing remapped earth point function", flags: retagPropagateProcErr},
+	reflect.TypeFor[plan.InstalledCubeSpatialExpr]():            {stock: stockProvider(extension.CubeProviderOf, extension.StockCube), missing: "stuntgres: missing remapped cube spatial function", flags: retagPropagateProcErr},
+	reflect.TypeFor[plan.InstalledSegIntervalExpr]():            {stock: stockProvider(extension.SegProviderOf, extension.StockSeg), missing: "stuntgres: missing remapped seg interval function", flags: retagPropagateProcErr},
+	reflect.TypeFor[plan.InstalledEarthExpr]():                  {stock: stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance), missing: "missing remapped earth function"},
+	reflect.TypeFor[plan.InstalledSoundexExpr]():                {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Soundex function"},
+	reflect.TypeFor[plan.InstalledMetaphoneExpr]():              {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Metaphone function"},
+	reflect.TypeFor[plan.InstalledLevenshteinExpr]():            {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Levenshtein function"},
+	reflect.TypeFor[plan.InstalledXML2Expr]():                   {stock: stockProvider(extension.XML2ProviderOf, extension.StockXML2), missing: "stuntgres: missing remapped xml2 function"},
+	reflect.TypeFor[plan.InstalledSSLInfoExpr]():                {stock: stockProvider(extension.SSLInfoProviderOf, extension.StockSSLInfo), missing: "stuntgres: missing remapped sslinfo function"},
+	reflect.TypeFor[plan.InstalledUUIDOsspExpr]():               {stock: stockProvider(extension.UUIDOsspProviderOf, extension.StockUUIDOssp), missing: "stuntgres: missing remapped uuid-ossp function"},
+	reflect.TypeFor[plan.InstalledCryptoExpr]():                 {stock: stockProvider(extension.PgcryptoProviderOf, extension.StockPgcrypto), missing: "stuntgres: missing remapped crypto function"},
+	reflect.TypeFor[plan.InstalledAutoincExpr]():                {missing: "stuntgres: missing remapped autoinc declaration", flags: retagFromInfoRef},
+	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr]():  {missing: "stuntgres: missing remapped statement statistics reset function", flags: retagFromInfoRef},
+	reflect.TypeFor[plan.InstalledTextExpr]():                   {missing: "stuntgres: missing remapped installed function"},
+	reflect.TypeFor[plan.InstalledConnectbyExpr]():              {missing: "stuntgres: missing remapped connectby function"},
+	reflect.TypeFor[plan.InstalledTablefuncNormalExpr]():        {missing: "stuntgres: missing remapped normal_rand function"},
+	reflect.TypeFor[plan.InstalledPgrowlocksExpr]():             {missing: "stuntgres: missing remapped pgrowlocks function"},
+	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr]():          {missing: "stuntgres: missing remapped dblink_get_pkey function"},
+	reflect.TypeFor[plan.InstalledPgStatStatementsExpr]():       {missing: "stuntgres: missing remapped statement statistics function"},
+	reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr]():        {missing: "stuntgres: missing remapped pgp_armor_headers function"},
+	reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr]():      {missing: "stuntgres: missing remapped crosstab function"},
+	reflect.TypeFor[plan.InstalledXML2XPathTableExpr]():         {missing: "missing remapped xpath_table function"},
+	reflect.TypeFor[plan.InstalledPgBuffercacheExpr]():          {missing: "stuntgres: missing remapped pg_buffercache function"},
+	reflect.TypeFor[plan.InstalledVerifyHeapamExpr]():           {missing: "stuntgres: missing remapped verify_heapam function"},
+}
+
 func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.Expr, bool, error) {
-	var rebound expr.Expr
+	spec, ok := installedRetagSpecs[reflect.TypeOf(node)]
+	if !ok {
+		return nil, false, errors.New("stuntgres: unsupported installed expression")
+	}
 	switch n := node.(type) {
-	case plan.InstalledPgPrewarmExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
+	case plan.InstalledTextExpr:
+		if !n.ValidTypes() {
+			return nil, false, errors.New("stuntgres: invalid installed function type capture")
 		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgPrewarmProviderOf(proc) != extension.StockPgPrewarm {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_prewarm function")
+	case plan.InstalledPgStatStatementsResetExpr:
+		if n.Procedure == nil || n.RoutineReference != n.Procedure {
+			return nil, false, errors.New("stuntgres: invalid statement statistics reset expression")
 		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgPrewarm(n, w.view); w.err != nil {
+	}
+	kids, _ := plan.InstalledChildren(node)
+	mapped := ch.children(kids)
+	if w.err != nil {
+		return node, false, w.err
+	}
+	capture, _ := plan.InstalledCapture(node)
+	var proc *catalog.Procedure
+	if spec.flags&retagFromInfoRef != 0 {
+		proc, ok = w.info.RoutineReference.(*catalog.Procedure)
+		ok = ok && proc != nil
+	} else {
+		proc, ok = w.originalProcedure(capture.Procedure)
+		if spec.flags&retagPropagateProcErr != 0 && w.err != nil {
 			return nil, false, w.err
 		}
-		rebound = n
-	case plan.InstalledPgFreespaceExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
+		ok = ok && (spec.stock == nil || spec.stock(proc))
+	}
+	if !ok {
+		return nil, false, errors.New(spec.missing)
+	}
+	w.changed = w.changed || capture.Procedure != proc
+	if spec.flags&retagSyncRef != 0 {
+		w.info.RoutineReference = proc
+	}
+	rebound, err := w.applyInstalledRetag(node, proc, mapped)
+	if err != nil {
+		return nil, false, err
+	}
+	w.err = validateInstalledRetag(rebound, w.view)
+	return w.result(node, rebound)
+}
+
+func (w *retagWalker) applyInstalledRetag(node expr.Expr, proc *catalog.Procedure, args []expr.Expr) (rebound expr.Expr, err error) {
+	switch n := node.(type) {
+	case plan.InstalledEarthExpr:
+		earth := n.Plan.Earth()
+		if earth != nil {
+			earth = w.retainedType(earth)
 		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgFreespaceProviderOf(proc) != extension.StockPgFreespace {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_freespace function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgFreespace(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgBuffercacheProviderOf(proc) != extension.StockPgBuffercache {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache eviction function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgBuffercacheEviction(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgBuffercacheProviderOf(proc) != extension.StockPgBuffercache {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache aggregate function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgBuffercacheAggregate(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgvisibilityExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgvisibilityProviderOf(proc) != extension.StockPgvisibility {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_visibility function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgvisibility(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgsurgeryExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgsurgeryProviderOf(proc) != extension.StockPgsurgery {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_surgery function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgsurgery(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledDblinkQueryExpr:
-		for i, arg := range n.Children() {
-			n.Args[i] = ch.child(arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink query function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledDblinkQuery(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledDblinkConnectionExpr:
-		for i, arg := range n.Children() {
-			n.Args[i] = ch.child(arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledDblinkConnection(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLDelete(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLInsert(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLUpdate(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgstattupleExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgstattupleProviderOf(proc) != extension.StockPgstattuple {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pgstattuple function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgstattuple(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPgstattupleStatsExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgstattupleProviderOf(proc) != extension.StockPgstattuple {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pgstatindex function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPgstattupleStats(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledPageinspectExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PageinspectProviderOf(proc) != extension.StockPageinspect {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pageinspect function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledPageinspect(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledAmcheckExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.AmcheckProviderOf(proc) != extension.StockAmcheck {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped amcheck function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, w.info.RoutineReference = proc, proc
-		n.Info = w.info
-		if w.err = ValidateInstalledAmcheck(n, w.view); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
-	case plan.InstalledSoundexExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped Soundex function")
-		}
-		w.changed = w.changed || n.Procedure != proc
+		w.changed = w.changed || earth != n.Plan.Earth()
+		n.EarthCoordinate, err = functions.NewEarthCoordinate(w.info, n.Plan.Operation(), earth, args)
 		n.Procedure = proc
-		n.Soundex, w.err = n.Reconstruct(w.info, n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledSoundex(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledMetaphoneExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped Metaphone function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.Metaphone, w.err = n.Reconstruct(w.info, n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledMetaphone(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledLevenshteinExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped Levenshtein function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.Levenshtein, w.err = n.Reconstruct(w.info, n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledLevenshtein(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledAutoincExpr:
-		proc, ok := w.info.RoutineReference.(*catalog.Procedure)
-		if !ok || proc == nil {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped autoinc declaration")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		if w.view.State() != nil {
-			if w.err = ValidateInstalledAutoinc(n, w.view); w.err != nil {
-				return nil, false, w.err
-			}
-		} else if w.err = n.ValidateStoredProvider(); w.err != nil {
-			return nil, false, w.err
-		}
-		rebound = n
+		return n, err
+	case plan.InstalledCubeExpr:
+		cubeType := w.retainedType(n.CubeType)
+		w.changed = w.changed || n.CubeType != cubeType
+		n.Args, n.Procedure, n.CubeType, n.Info = args, proc, cubeType, w.info
+		return n, nil
 	case plan.InstalledXML2Expr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.XML2ProviderOf(proc) != extension.StockXML2 {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped xml2 function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
+		n.Args, n.Procedure, n.Info = args, proc, w.info
 		if n.Kernel != nil {
 			kernel, ok := w.originalProcedure(n.Kernel)
 			if !ok || extension.XML2ProviderOf(kernel) != extension.StockXML2 {
-				return nil, false, fmt.Errorf("stuntgres: missing remapped xml2 kernel")
+				return nil, errors.New("stuntgres: missing remapped xml2 kernel")
 			}
 			w.changed = w.changed || n.Kernel != kernel
 			n.Kernel = kernel
 		}
-		w.err = ValidateInstalledXML2(n, w.view)
-		rebound = n
-	case plan.InstalledSSLInfoExpr:
-		if n.Arg != nil {
-			n.Arg = ch.child(n.Arg)
-		}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.SSLInfoProviderOf(proc) != extension.StockSSLInfo {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped sslinfo function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledSSLInfo(n, w.view)
-		rebound = n
-	case plan.InstalledUUIDOsspExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.UUIDOsspProviderOf(proc) != extension.StockUUIDOssp {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped uuid-ossp function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.UUIDGeneration, w.err = n.Reconstruct(w.info, n.Args, nil)
-		if w.err == nil {
-			w.err = ValidateInstalledUUIDOssp(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledCryptoExpr:
-		n.Args = ch.children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok || extension.PgcryptoProviderOf(proc) != extension.StockPgcrypto {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped crypto function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.Pgcrypto, w.err = n.Reconstruct(w.info, n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledCrypto(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledEarthPointExpr:
-		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if !ok || extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped earth point function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.EarthPoint, w.err = functions.NewEarthPoint(w.info, n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledEarthPoint(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledCubeSpatialExpr:
-		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if !ok || extension.CubeProviderOf(proc) != extension.StockCube {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped cube spatial function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.CubeSpatial, w.err = functions.NewCubeSpatial(w.info, n.Plan.Operation(), n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledCubeSpatial(n, w.view)
-		}
-		rebound = n
-	case plan.InstalledSegIntervalExpr:
-		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if !ok || extension.SegProviderOf(proc) != extension.StockSeg {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped seg interval function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure = proc
-		n.SegInterval, w.err = functions.NewSegInterval(w.info, n.Plan.Operation(), n.Args)
-		if w.err == nil {
-			w.err = ValidateInstalledSegInterval(n, w.view)
-		}
-		rebound = n
+		return n, nil
 	case plan.InstalledTextExpr:
-		if !n.ValidTypes() {
-			return nil, false, fmt.Errorf("stuntgres: invalid installed function type capture")
-		}
 		if n.Dictionary != nil {
-			n.Dictionary = ch.child(n.Dictionary)
+			n.Dictionary, n.Arg = args[0], args[1]
+		} else {
+			n.Arg = args[0]
 		}
-		n.Arg = ch.child(n.Arg)
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped installed function")
-		}
-		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		return n.CaptureTypes(w.view), nil
+	case plan.InstalledSoundexExpr:
+		n.Soundex, err = n.Reconstruct(w.info, args)
 		n.Procedure = proc
-		n.Info = w.info
-		n = n.CaptureTypes(w.view)
-		if ValidateInstalledText(n, w.view) != nil {
-			return nil, false, fmt.Errorf("stuntgres: invalid remapped installed function")
-		}
-		rebound = n
+		return n, err
+	case plan.InstalledMetaphoneExpr:
+		n.Metaphone, err = n.Reconstruct(w.info, args)
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledLevenshteinExpr:
+		n.Levenshtein, err = n.Reconstruct(w.info, args)
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledUUIDOsspExpr:
+		n.UUIDGeneration, err = n.Reconstruct(w.info, args, nil)
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledCryptoExpr:
+		n.Pgcrypto, err = n.Reconstruct(w.info, args)
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledEarthPointExpr:
+		n.EarthPoint, err = functions.NewEarthPoint(w.info, [2]expr.Expr{args[0], args[1]})
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledCubeSpatialExpr:
+		n.CubeSpatial, err = functions.NewCubeSpatial(w.info, n.Plan.Operation(), [2]expr.Expr{args[0], args[1]})
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledSegIntervalExpr:
+		n.SegInterval, err = functions.NewSegInterval(w.info, n.Plan.Operation(), [2]expr.Expr{args[0], args[1]})
+		n.Procedure = proc
+		return n, err
+	case plan.InstalledPgPrewarmExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgFreespaceExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgBuffercacheEvictionExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgvisibilityExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgsurgeryExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgstattupleExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPgstattupleStatsExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledPageinspectExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledAmcheckExpr:
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
 	case plan.InstalledConnectbyExpr:
-		args := make([]expr.Expr, len(n.Args))
-		for i, arg := range n.Args {
-			args[i] = ch.child(arg)
-		}
-		n.Args = args
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped connectby function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledConnectby(n, w.view)
-		rebound = n
-	case plan.InstalledTablefuncNormalExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped normal_rand function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledTablefuncNormal(n, w.view)
-		rebound = n
-	case plan.InstalledPgrowlocksExpr:
-		n.Arg = ch.child(n.Arg)
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pgrowlocks function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgrowlocks(n, w.view)
-		rebound = n
-	case plan.InstalledDblinkGetPkeyExpr:
-		n.Arg = ch.child(n.Arg)
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink_get_pkey function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledDblinkGetPkey(n, w.view)
-		rebound = n
-	case plan.InstalledPgStatStatementsExpr:
-		if n.ShowText != nil {
-			n.ShowText = ch.child(n.ShowText)
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped statement statistics function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgStatStatements(n, w.view)
-		rebound = n
-	case plan.InstalledPgStatStatementsResetExpr:
-		if n.Procedure == nil || n.RoutineReference != n.Procedure {
-			return nil, false, fmt.Errorf("stuntgres: invalid statement statistics reset expression")
-		}
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		// The shared Info traversal already mapped the captured declaration.
-		// Reuse that exact immutable result: a remapper need not intern copies.
-		proc, ok := w.info.RoutineReference.(*catalog.Procedure)
-		if !ok || proc == nil {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped statement statistics reset function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgStatStatementsReset(n, w.view)
-		rebound = n
-	case plan.InstalledPgpArmorHeadersExpr:
-		n.Arg = ch.child(n.Arg)
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pgp_armor_headers function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgpArmorHeaders(n, w.view)
-		rebound = n
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
 	case plan.InstalledTablefuncCrosstabExpr:
-		n.Args = append([]expr.Expr(nil), n.Args...)
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped crosstab function")
-		}
-		w.changed = w.changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledTablefuncCrosstab(n, w.view)
-		rebound = n
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
 	case plan.InstalledXML2XPathTableExpr:
-		n.Args = append([]expr.Expr(nil), n.Args...)
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("missing remapped xpath_table function")
-		}
-		w.changed = w.changed || n.Procedure != proc
+		n.Args, n.Procedure, n.Info = args, proc, w.info
+		return n, nil
+	case plan.InstalledDblinkQueryExpr:
+		copy(n.Args[:], args)
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledXML2XPathTable(n, w.view)
-		rebound = n
-	case plan.InstalledPgBuffercacheExpr:
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache function")
-		}
-		w.changed = w.changed || n.Procedure != proc
+		return n, nil
+	case plan.InstalledDblinkConnectionExpr:
+		copy(n.Args[:], args)
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgBuffercache(n, w.view)
-		rebound = n
+		return n, nil
+	case plan.InstalledDblinkBuildSQLDeleteExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledDblinkBuildSQLInsertExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledDblinkBuildSQLUpdateExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledTablefuncNormalExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledPgStatStatementsResetExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
 	case plan.InstalledVerifyHeapamExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = ch.child(arg)
-		}
-		proc, ok := w.originalProcedure(n.Procedure)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: missing remapped verify_heapam function")
-		}
-		w.changed = w.changed || n.Procedure != proc
+		copy(n.Args[:], args)
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledVerifyHeapam(n, w.view)
-		rebound = n
+		return n, nil
+	case plan.InstalledPgrowlocksExpr:
+		n.Arg, n.Procedure, n.Info = args[0], proc, w.info
+		return n, nil
+	case plan.InstalledDblinkGetPkeyExpr:
+		n.Arg, n.Procedure, n.Info = args[0], proc, w.info
+		return n, nil
+	case plan.InstalledPgpArmorHeadersExpr:
+		n.Arg, n.Procedure, n.Info = args[0], proc, w.info
+		return n, nil
+	case plan.InstalledSSLInfoExpr:
+		if len(args) == 1 {
+			n.Arg = args[0]
+		}
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledPgStatStatementsExpr:
+		if len(args) == 1 {
+			n.ShowText = args[0]
+		}
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledPgBuffercacheAggregateExpr:
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledAutoincExpr:
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledPgBuffercacheExpr:
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	default:
+		return nil, errors.New("stuntgres: unsupported installed expression")
 	}
-	return w.result(node, rebound)
+}
+
+func validateInstalledRetag(node expr.Expr, view catalog.Read) error {
+	switch n := node.(type) {
+	case plan.InstalledAutoincExpr:
+		if view.State() != nil {
+			return ValidateInstalledAutoinc(n, view)
+		}
+		return n.ValidateStoredProvider()
+	case plan.InstalledXML2Expr:
+		return ValidateInstalledXML2(n, view)
+	case plan.InstalledTextExpr:
+		if ValidateInstalledText(n, view) != nil {
+			return errors.New("stuntgres: invalid remapped installed function")
+		}
+		return nil
+	}
+	return installedFormOf(node).validate(node, view)
 }
 
 // rowExpr is the plan.RowExpr case of mapExpressionWithProcedure.
