@@ -314,6 +314,32 @@ func GuardedCatalogRelation(d *catalog.Relation) bool {
 		d.Address().ObjectID == pgcatalog.TransformOID
 }
 
+// PGDatabaseDatistemplateUpdate reports whether s is an UPDATE targeting
+// pg_catalog.pg_database whose assignments touch only datistemplate.
+func PGDatabaseDatistemplateUpdate(d *catalog.Relation, s *parser.Update) bool {
+	if d == nil || d.VirtualView || d.RelationKind != catalog.CatalogRelation ||
+		d.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID}) {
+		return false
+	}
+	if s == nil || s.CurrentOf != nil || len(s.Assignments) == 0 {
+		return false
+	}
+	for _, a := range s.Assignments {
+		if len(a.Targets) == 0 {
+			if a.Target.Text != "datistemplate" {
+				return false
+			}
+			continue
+		}
+		for _, target := range a.Targets {
+			if target.Name != "datistemplate" {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Reachability is independent of catalog binding and precedes relation admission.
 func ValidateMergeReachability(s *parser.Merge) error {
 	var unconditional [3]bool

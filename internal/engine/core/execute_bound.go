@@ -184,9 +184,13 @@ func (e *Engine) admitLogicalBindingLocked(
 			return err
 		}
 	}
-	switch stmt.(type) {
+	switch s := stmt.(type) {
 	case *parser.Insert, *parser.Update, *parser.Delete:
-		if b.ViewWrite == nil && b.Relation.RelationKind != catalog.MaterializedViewRelation && b.Relation.RelationKind != catalog.ForeignRelation {
+		update, isUpdate := s.(*parser.Update)
+		if b.ViewWrite == nil &&
+			b.Relation.RelationKind != catalog.MaterializedViewRelation &&
+			b.Relation.RelationKind != catalog.ForeignRelation &&
+			!(isUpdate && analyze.PGDatabaseDatistemplateUpdate(b.Relation, update)) {
 			if err := analyze.TableKindError(b.Relation, "change"); err != nil {
 				return err
 			}

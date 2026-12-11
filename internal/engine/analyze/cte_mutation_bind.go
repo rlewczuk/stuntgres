@@ -177,7 +177,8 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		if b.Relation.RelationKind == catalog.IndexRelation {
 			return b, TableKindError(b.Relation, "change")
 		}
-		if !b.Relation.VirtualView && b.Relation.RelationKind == catalog.CatalogRelation && !GuardedCatalogRelation(b.Relation) {
+		if !b.Relation.VirtualView && b.Relation.RelationKind == catalog.CatalogRelation &&
+			!GuardedCatalogRelation(b.Relation) && !PGDatabaseDatistemplateUpdate(b.Relation, s) {
 			return b, TableKindError(b.Relation, "change")
 		}
 		if !b.Relation.VirtualView {

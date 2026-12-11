@@ -263,3 +263,33 @@ func TestPGDatabasePublication(t *testing.T) {
 		t.Fatal("retained schema after Close", err)
 	}
 }
+
+func TestPGDatabaseDatistemplateRevisionAndNoOp(t *testing.T) {
+	e := engine.New()
+	before := e.CatalogRead().MustDatabase(catalog.CurrentDatabaseAddress)
+	if before.IsTemplate {
+		t.Fatal("fresh database unexpectedly marked as template")
+	}
+
+	res := enginetest.Run(t, e, "UPDATE pg_database SET datistemplate = TRUE WHERE datname = current_database()")
+	if res.Count != 1 {
+		t.Fatalf("UPDATE count got %d want 1", res.Count)
+	}
+	after := e.CatalogRead().MustDatabase(catalog.CurrentDatabaseAddress)
+	if !after.IsTemplate {
+		t.Fatal("expected IsTemplate = true after UPDATE")
+	}
+	if after.Revision() != before.Revision()+1 {
+		t.Fatalf("ObjectRevision got %d want %d", after.Revision(), before.Revision()+1)
+	}
+
+	// Unchanged-value UPDATE still reports 1 affected row without bumping ObjectRevision.
+	res = enginetest.Run(t, e, "UPDATE pg_database SET datistemplate = TRUE WHERE datname = current_database()")
+	if res.Count != 1 {
+		t.Fatalf("no-op UPDATE count got %d want 1", res.Count)
+	}
+	afterNoOp := e.CatalogRead().MustDatabase(catalog.CurrentDatabaseAddress)
+	if !afterNoOp.IsTemplate || afterNoOp.Revision() != after.Revision() {
+		t.Fatalf("no-op UPDATE unexpectedly changed descriptor: template=%v rev=%d want %d", afterNoOp.IsTemplate, afterNoOp.Revision(), after.Revision())
+	}
+}
