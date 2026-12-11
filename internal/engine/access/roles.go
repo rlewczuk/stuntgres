@@ -70,11 +70,11 @@ func RoleRead(owner *catalog.Owner, principals *authorization.Domain, view catal
 	if owner == nil || view.CatalogOwner() != owner || view.State() == nil || root == nil {
 		return authorization.Read{}
 	}
-	database, ok := view.Database(owner.DatabaseAddress())
-	if !ok {
-		return authorization.Read{}
+	var databaseOwner authorization.PrincipalRef
+	if database, ok := view.Database(owner.DatabaseAddress()); ok {
+		databaseOwner = database.Owner
 	}
-	read := root.Root.Read(database.Owner)
+	read := root.Root.Read(databaseOwner)
 	if !read.BelongsTo(principals) {
 		return authorization.Read{}
 	}

@@ -185,6 +185,9 @@ func (e *Engine) captureCatalogOverlayLocked(scope *StatementScope, stage *Catal
 
 func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session.Journal) {
 	changes.RecordCandidateDefaults(e.Catalog.State, &stage.Candidate)
+	if stage.RawDatabaseDML {
+		changes.RawDatabaseDML = true
+	}
 	if stage.RoleCandidateRecord != nil {
 		// captureCatalogStageLocked validated this immutable candidate. A later
 		// descriptor-only stage must retain, not clear, the pending role root.
@@ -227,6 +230,13 @@ func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session
 			e.resetImportedRelationStatisticsLocked(changes, r.Descriptor, replacement, r.Storage)
 		}
 	}
+	for a := range stage.Removals() {
+		e.CatalogChangeLocked(changes, a, nil)
+		delete(changes.Generators, a)
+		delete(changes.Storage, a)
+		index.JournalOf(changes.Indexes).Forget(a)
+		delete(index.JournalIndexesOrZero(changes).Rebuilds, a)
+	}
 	for a, d := range stage.Descriptors() {
 		e.CatalogChangeLocked(changes, a, d)
 		if table, ok := d.(*catalog.Relation); ok && table.RelationKind.Stored() && e.PrivateStorageLocked(changes, a) == nil {
@@ -241,13 +251,6 @@ func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session
 			index.JournalIndexes(changes).UniqueRoots = make(map[ids.ObjectAddress]*storage.IndexRoot)
 		}
 		index.JournalIndexes(changes).Candidates[address], index.JournalIndexes(changes).UniqueRoots[address] = candidate, candidate.Root
-	}
-	for a := range stage.Removals() {
-		e.CatalogChangeLocked(changes, a, nil)
-		delete(changes.Generators, a)
-		delete(changes.Storage, a)
-		index.JournalOf(changes.Indexes).Forget(a)
-		delete(index.JournalIndexesOrZero(changes).Rebuilds, a)
 	}
 	for a, g := range stage.Sequence.StagedGenerators() {
 		changes.Generators[a] = g

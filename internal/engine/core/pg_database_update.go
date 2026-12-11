@@ -3,14 +3,13 @@ package core
 import (
 	"context"
 	"errors"
-	"math"
-	"slices"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
@@ -20,14 +19,17 @@ import (
 
 const (
 	pgDatabaseOIDColumn      = 0
+	pgDatabaseNameColumn     = 1
 	pgDatabaseTemplateColumn = 5
+
+	pgDatabaseDatnameIndexOID ids.OID = 2671
+	pgDatabaseOIDIndexOID     ids.OID = 2672
 )
 
-// executePGDatabaseUpdateAndUnlock runs an admitted UPDATE pg_database SET
-// datistemplate = ... statement. Engine.Mu is held on entry and released before
-// row evaluation and database-lock acquisition. Matched template flag changes
-// are staged into scope.Catalog so StatementScope.Finish publishes them
-// atomically across the cluster or merges them into the active transaction.
+// executePGDatabaseUpdateAndUnlock runs an admitted UPDATE on
+// pg_catalog.pg_database (direct or via an automatically updatable view)
+// targeting oid, datname, and/or datistemplate. Engine.Mu is held on entry and
+// released before row evaluation and database-lock acquisition.
 func (e *Engine) executePGDatabaseUpdateAndUnlock(
 	scope *StatementScope,
 	execution *admittedCommand,
@@ -43,9 +45,23 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 		e.Mu.Unlock()
 		return Result{}, err
 	}
+	catalogView := e.PrivateCatalogLocked(scope.PendingCatalog())
+	indexes, err := e.catalogIndexesOfLocked(catalogView, ids.DatabaseClassID)
+	if err != nil {
+		e.Mu.Unlock()
+		return Result{}, err
+	}
+	var datnameIdx, oidIdx *catalog.Relation
+	for _, idx := range indexes {
+		switch idx.Address().ObjectID {
+		case pgDatabaseDatnameIndexOID:
+			datnameIdx = idx
+		case pgDatabaseOIDIndexOID:
+			oidIdx = idx
+		}
+	}
 	var from *exec.Source
 	if b.Update.From != nil || b.SubqueryDemand {
-		var err error
 		from, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 		if err != nil {
 			e.Mu.Unlock()
@@ -146,14 +162,31 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 		}()
 	}
 
+	rowCount := source.Count()
+	liveByOID := make(map[uint32]int, rowCount)
+	liveByName := make(map[string]int, rowCount)
+	for i := range rowCount {
+		row := source.Row(i)
+		rowOID, err := row[pgDatabaseOIDColumn].OID()
+		if err != nil {
+			return Result{}, err
+		}
+		rowName, err := row[pgDatabaseNameColumn].Text()
+		if err != nil {
+			return Result{}, err
+		}
+		liveByOID[rowOID] = i
+		liveByName[rowName] = i
+	}
+
 	predicate := exec.NewQualification(b.Update.Predicate)
 	seen := make(map[uint32]bool)
-	changes := make(map[ids.OID]bool)
+	var mutations []pgDatabaseMutation
 	var count int64
 
 	scan := exec.NewRelationScan(source)
 	scan.Reach(0)
-	for i := range source.Count() {
+	for i := range rowCount {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
@@ -163,7 +196,15 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 			continue
 		}
 		oldRow := source.Row(i)
-		oid, err := oldRow[pgDatabaseOIDColumn].OID()
+		oldOID, err := oldRow[pgDatabaseOIDColumn].OID()
+		if err != nil {
+			return Result{}, err
+		}
+		oldName, err := oldRow[pgDatabaseNameColumn].Text()
+		if err != nil {
+			return Result{}, err
+		}
+		oldTemplate, err := oldRow[pgDatabaseTemplateColumn].Boolean()
 		if err != nil {
 			return Result{}, err
 		}
@@ -171,7 +212,7 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 			if err := ctx.Err(); err != nil {
 				return Result{}, err
 			}
-			if seen[oid] {
+			if seen[oldOID] {
 				break
 			}
 			eval.Physical.Table = b.Ref
@@ -190,19 +231,22 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 			if !matches {
 				continue
 			}
-			seen[oid] = true
+			seen[oldOID] = true
 			newRow, err := dml.EvaluateUpdateAssignments(&eval, b.Update, b.Targets, oldRow)
 			if err != nil {
 				return Result{}, err
 			}
-			if newRow[pgDatabaseTemplateColumn].IsNull() {
-				detail, err := e.rowConstraintDetail(scope, &b, newRow)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{}, table.NotNullDetailError("pg_catalog", "pg_database", "datistemplate", detail)
+			if err := e.checkPGDatabaseNotNull(scope, &b, newRow); err != nil {
+				return Result{}, err
 			}
-			oldTemplate, err := oldRow[pgDatabaseTemplateColumn].Boolean()
+			if err := dml.CheckViewRow(h, &b, newRow, &eval); err != nil {
+				return Result{}, err
+			}
+			newOID, err := newRow[pgDatabaseOIDColumn].OID()
+			if err != nil {
+				return Result{}, err
+			}
+			newName, err := newRow[pgDatabaseNameColumn].Text()
 			if err != nil {
 				return Result{}, err
 			}
@@ -210,8 +254,32 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 			if err != nil {
 				return Result{}, err
 			}
-			if newTemplate != oldTemplate {
-				changes[ids.OID(oid)] = newTemplate
+			if newName != oldName {
+				if other, exists := liveByName[newName]; exists && other != i {
+					return Result{}, index.UniqueDiagnostic(ctx, b.Relation, datnameIdx, []sqltype.Value{newRow[pgDatabaseNameColumn]}, "pg_catalog", outputEnv, true, false, catalogView)
+				}
+			}
+			if newOID != oldOID {
+				if other, exists := liveByOID[newOID]; exists && other != i {
+					return Result{}, index.UniqueDiagnostic(ctx, b.Relation, oidIdx, []sqltype.Value{newRow[pgDatabaseOIDColumn]}, "pg_catalog", outputEnv, true, false, catalogView)
+				}
+			}
+			if newOID != oldOID {
+				delete(liveByOID, oldOID)
+				liveByOID[newOID] = i
+			}
+			if newName != oldName {
+				delete(liveByName, oldName)
+				liveByName[newName] = i
+			}
+			if newOID != oldOID || newName != oldName || newTemplate != oldTemplate {
+				mutations = append(mutations, pgDatabaseMutation{
+					oldOID:      ids.OID(oldOID),
+					oldName:     oldName,
+					newOID:      ids.OID(newOID),
+					newName:     newName,
+					newTemplate: newTemplate,
+				})
 			}
 			if output != nil {
 				retEval := eval
@@ -248,8 +316,8 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if len(changes) > 0 {
-		if err := e.stagePGDatabaseTemplateChanges(ctx, scope, changes); err != nil {
+	if len(mutations) > 0 {
+		if err := e.stagePGDatabaseMutations(ctx, scope, mutations); err != nil {
 			return Result{}, err
 		}
 	}
@@ -257,72 +325,22 @@ func (e *Engine) executePGDatabaseUpdateAndUnlock(
 	return outcomeResult(dml.Outcome{Count: count, Rows: output}), nil
 }
 
-// stagePGDatabaseTemplateChanges acquires database locks in ascending ObjectID
-// order (without holding Engine.Mu) and stages updated catalog.Database
-// descriptors into the statement's catalog overlay.
-func (e *Engine) stagePGDatabaseTemplateChanges(
-	ctx context.Context,
-	scope *StatementScope,
-	changes map[ids.OID]bool,
-) error {
-	oids := make([]ids.OID, 0, len(changes))
-	for oid := range changes {
-		oids = append(oids, oid)
-	}
-	slices.Sort(oids)
-
-	for _, oid := range oids {
-		if err := scope.AcquireDatabase(ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: oid}); err != nil {
-			return err
+func (e *Engine) checkPGDatabaseNotNull(scope *StatementScope, b *analyze.Binding, row []sqltype.Value) error {
+	for _, check := range []struct {
+		slot int
+		name string
+	}{
+		{pgDatabaseOIDColumn, "oid"},
+		{pgDatabaseNameColumn, "datname"},
+		{pgDatabaseTemplateColumn, "datistemplate"},
+	} {
+		if row[check.slot].IsNull() {
+			detail, err := e.rowConstraintDetail(scope, b, row)
+			if err != nil {
+				return err
+			}
+			return table.NotNullDetailError("pg_catalog", "pg_database", check.name, detail)
 		}
 	}
-
-	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	auth.Catalog = e.PrivateCatalogLocked(scope.PendingCatalog())
-	auth.Recapture(auth.Catalog)
-	stage := OwnershipStage(e, auth, scope.Op)
-	for _, oid := range oids {
-		address := ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: oid}
-		current, ok := auth.Catalog.Database(address)
-		if !ok || e.Cluster.DatabaseTargetLocked(address) == nil {
-			e.Mu.Unlock()
-			e.DiscardCatalogStage(stage)
-			return catalog.Conflict{}
-		}
-		want := changes[oid]
-		if current.IsTemplate == want {
-			continue
-		}
-		if current.Revision() == ids.DefinitionRevision(math.MaxUint64) {
-			e.Mu.Unlock()
-			e.DiscardCatalogStage(stage)
-			return errors.New("stuntgres: database revision overflow")
-		}
-		next := *current
-		next.IsTemplate = want
-		next.ObjectRevision = current.Revision() + 1
-		if err := stage.Replace(&next); err != nil {
-			e.Mu.Unlock()
-			e.DiscardCatalogStage(stage)
-			return err
-		}
-	}
-	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
-
-	if stage.DescriptorCount() == 0 {
-		return nil
-	}
-	if _, err := e.ValidateCatalogStage(ctx, stage); err != nil {
-		return err
-	}
-	if err := scope.acquireCatalogStageAdmissions(stage); err != nil {
-		return err
-	}
-	return e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
+	return nil
 }

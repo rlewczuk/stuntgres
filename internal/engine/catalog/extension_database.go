@@ -66,7 +66,6 @@ func (DatabaseProvider) Validate(v Read, d Descriptor) error {
 	db, ok := d.(*Database)
 	if !ok ||
 		db.Address().ClassID != ids.DatabaseClassID ||
-		db.Address().ObjectID == 0 ||
 		db.Address().SubID != 0 ||
 		db.Revision() == 0 ||
 		v.NameAddress(DescriptorNameKey(d)) != db.Address() ||

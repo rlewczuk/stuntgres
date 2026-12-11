@@ -214,12 +214,14 @@ func (e *Engine) admitDatabase(
 	}
 	view := target.Catalog.Current()
 	roles := target.RoleStore.PublishedRead(&target.Catalog.Owner, view)
-	database := view.MustDatabase(target.Catalog.DatabaseAddress())
-	if database.Name() != target.DatabaseName || database.ConnectionLimit < -1 {
-		return nil, nil, errors.New("stuntgres: invalid database admission descriptor")
-	}
-	if !database.AllowConnections {
-		return nil, nil, databaseAdmissionError("55000", fmt.Sprintf(`database "%s" is not currently accepting connections`, database.Name()))
+	database, hasDatabase := view.Database(target.Catalog.DatabaseAddress())
+	if hasDatabase {
+		if database.ConnectionLimit < -1 {
+			return nil, nil, errors.New("stuntgres: invalid database admission descriptor")
+		}
+		if !database.AllowConnections {
+			return nil, nil, databaseAdmissionError("55000", fmt.Sprintf(`database "%s" is not currently accepting connections`, database.Name()))
+		}
 	}
 	if err := access.CheckDatabaseConnect(ctx, view, roles, principal); err != nil {
 		return nil, nil, err
@@ -229,7 +231,7 @@ func (e *Engine) admitDatabase(
 	if readers := cluster.templateCopies[target]; readers != nil {
 		return nil, readers.done, nil
 	}
-	if !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.Admission.entries[target] >= int(database.ConnectionLimit) {
+	if hasDatabase && !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.Admission.entries[target] >= int(database.ConnectionLimit) {
 		return nil, nil, databaseAdmissionError("53300", fmt.Sprintf(`too many connections for database "%s"`, database.Name()))
 	}
 	if !descriptor.Superuser && descriptor.ConnectionLimit >= 0 && cluster.Admission.principals[principal] >= int(descriptor.ConnectionLimit) {
@@ -238,11 +240,15 @@ func (e *Engine) admitDatabase(
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
+	admittedName := target.DatabaseName
+	if hasDatabase {
+		admittedName = database.Name()
+	}
 	a := &DatabaseAdmission{
 		cluster:   cluster,
 		target:    target,
-		database:  database.Address(),
-		name:      database.Name(),
+		database:  target.Catalog.DatabaseAddress(),
+		name:      admittedName,
 		principal: principal,
 		roles:     roles,
 		record:    target.RoleStore.Published,

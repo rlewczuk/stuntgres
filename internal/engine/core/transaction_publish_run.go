@@ -596,7 +596,7 @@ func (r *publishRun) fenceLocked(sess *session.Session) (publishVerdict, error) 
 	}
 	var databasePublication DatabasePublish
 	if r.c != nil {
-		databasePublication, err = r.e.PrepareDatabasePublishLocked(r.nextCatalog)
+		databasePublication, err = r.e.prepareDatabasePublishLocked(r.nextCatalog, r.c.RawDatabaseDML)
 		if err != nil {
 			return publishDone, err
 		}

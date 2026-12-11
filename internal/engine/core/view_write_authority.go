@@ -82,7 +82,7 @@ func (s *StatementScope) acquireViewWriteTarget(w *view.Write) error {
 		return nil
 	}
 	storage := e.PrivateStorageLocked(s.PendingCatalog(), w.Ref.Address)
-	if storage == nil && current.RelationKind != catalog.ForeignRelation {
+	if storage == nil && current.RelationKind != catalog.ForeignRelation && !analyze.IsPGDatabaseRelation(current) {
 		return ids.ErrCatalogReplaced
 	}
 	s.ViewWrite = w

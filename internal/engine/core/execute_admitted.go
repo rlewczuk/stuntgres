@@ -118,13 +118,16 @@ func (e *Engine) executeAdmittedCommandAndUnlock(
 	case *parser.Merge:
 		return e.executeMergeAndUnlock(scope, b, auth, canonical, ctx)
 	case *parser.Update:
-		if b.Relation != nil && b.Relation.RelationKind == catalog.CatalogRelation && analyze.PGDatabaseDatistemplateUpdate(b.Relation, s) {
+		if analyze.IsPGDatabaseRelation(b.Relation) {
 			return e.executePGDatabaseUpdateAndUnlock(scope, execution, b, canonical, ctx)
 		}
 		return e.executeUpdateAndUnlock(scope, execution, b, auth, canonical, ctx)
 	case *parser.Insert:
 		return e.executeInsertAndUnlock(scope, execution, canonical)
 	case *parser.Delete:
+		if analyze.IsPGDatabaseRelation(b.Relation) {
+			return e.executePGDatabaseDeleteAndUnlock(scope, execution, b, canonical, ctx)
+		}
 		return e.executeDeleteAndUnlock(scope, b, auth, canonical)
 	case *parser.CreateQueryTable:
 		return e.executeQueryTableAndUnlock(scope, s, b, queryRoot, canonical, creationStage, creationDescriptor)

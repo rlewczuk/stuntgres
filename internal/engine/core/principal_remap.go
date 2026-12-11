@@ -155,12 +155,16 @@ func (e *Engine) restoreStage(clusterImage bool, firstOID ids.OID) (*Engine, err
 		return nil, err
 	}
 	sourceRoles := e.RoleStore.CaptureLocked()
-	database := e.Catalog.State.MustDatabase(e.Catalog.DatabaseAddress())
+	dbName := e.DatabaseName
+	database, hasDatabase := e.Catalog.State.Database(e.Catalog.DatabaseAddress())
+	if hasDatabase {
+		dbName = database.Name()
+	}
 	parameterPredecessor := e.Catalog.State
 	originPredecessor := e.originProgressPredecessorLocked()
 	tablespaceRepairs := e.captureTablespaceRepairsLocked()
 	e.Mu.Unlock()
-	stage, err := e.Factory(nil, database.Name(), false)
+	stage, err := e.Factory(nil, dbName, false)
 	if err != nil {
 		return nil, err
 	}
@@ -188,23 +192,27 @@ func (e *Engine) restoreStage(clusterImage bool, firstOID ids.OID) (*Engine, err
 	stage.Import.ParameterPredecessor = parameterPredecessor
 	stage.Import.originProgressPredecessor = &originPredecessor
 	stage.Import.tablespaceRepairs = tablespaceRepairs
-	retainedDatabase := *database
 	// The private staging engine has its own principal authority, but retains
 	// the selected database address rather than silently reverting to default.
 	initial := stage.Catalog.State.Get(stage.Catalog.DatabaseAddress())
 	stage.Catalog.State.UnbindName(catalog.DescriptorNameKey(initial))
 	stage.Catalog.State.RemoveDescriptor(initial.Address())
-	stage.Catalog.Database = database.Address()
-	retainedDatabase.Owner = stage.RoleStore.Domain.Principal(database.Owner.ID())
 	capturedPrincipal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
 		return stage.RoleStore.Domain.Principal(ref.ID()), nil
 	}
-	retainedDatabase.ACL, err = catalog.RemapACL(database.ACL, capturedPrincipal)
-	if err != nil {
-		return nil, err
+	if hasDatabase {
+		retainedDatabase := *database
+		stage.Catalog.Database = database.Address()
+		retainedDatabase.Owner = stage.RoleStore.Domain.Principal(database.Owner.ID())
+		retainedDatabase.ACL, err = catalog.RemapACL(database.ACL, capturedPrincipal)
+		if err != nil {
+			return nil, err
+		}
+		stage.Catalog.State.SetDescriptor(database.Address(), &retainedDatabase)
+		stage.Catalog.State.BindName(catalog.DescriptorNameKey(&retainedDatabase), database.Address())
+	} else {
+		stage.Catalog.Database = e.Catalog.DatabaseAddress()
 	}
-	stage.Catalog.State.SetDescriptor(database.Address(), &retainedDatabase)
-	stage.Catalog.State.BindName(catalog.DescriptorNameKey(&retainedDatabase), database.Address())
 	if stage.Sepgsql != nil {
 		stage.Import.initializationOrigin = &restoreInitializationOrigin{
 			engine: stage,

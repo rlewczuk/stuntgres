@@ -401,19 +401,16 @@ func TestReferencePGDatabaseUpdateDatistemplateErrors(t *testing.T) {
 		if c.backend.PG {
 			return
 		}
-		// Native catalog-mutation boundaries: mixed columns and WHERE CURRENT OF stay rejected at prepare time.
+		// Native catalog-mutation boundaries: out-of-scope columns and WHERE CURRENT OF stay rejected at execute admission.
 		c.run(fixture.Exec("UPDATE pg_database SET datistemplate = TRUE WHERE datname = $1", 1, "du_err"))
 		for _, q := range []string{
-			"UPDATE pg_database SET datistemplate = false, datname = 'x'",
-			"UPDATE pg_database SET datistemplate = false, datname = 'x' WHERE FALSE",
+			"UPDATE pg_database SET datistemplate = false, datconnlimit = 5",
+			"UPDATE pg_database SET datistemplate = false, datconnlimit = 5 WHERE FALSE",
 			"UPDATE pg_database SET datistemplate = false WHERE CURRENT OF c",
 		} {
 			for _, prepared := range []bool{false, true} {
 				s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "catalog source mutation is unsupported"})
 				s.Prepared, s.ErrorStage = prepared, "execute"
-				if prepared {
-					s.ErrorStage = "prepare"
-				}
 				c.run(s)
 			}
 		}

@@ -43,9 +43,6 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 	if err := checkSourceColumns(in, 1262, "database"); err != nil {
 		return nil, err
 	}
-	if _, ok := view.Database(in.CatalogOwner.DatabaseAddress()); !ok {
-		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
-	}
 	var rows [][]sqltype.Value
 	for address, descriptor := range view.State().Descriptors() {
 		if address.ClassID != ids.DatabaseClassID {

@@ -125,6 +125,7 @@ type CatalogStage struct {
 	Initial                  initialStorage
 	Alter                    phasedAlter
 	Database                 databaseStage
+	RawDatabaseDML           bool
 	Slots                    stageSlots
 	Authorization            stageAuthorization
 	dictionaryInitialization dictionaryInitialization

@@ -21,7 +21,9 @@ func pgDatabaseMissing(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 }
 
 func TestReferencePGDatabaseDiagnostics(t *testing.T) {
-	pgDatabaseScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RoleReferenceCleanup(t, []string{"pgdb18_diag_plain"})
+	p := fixture.NewScenario(t)
+	pgDatabaseBackends(t, p, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		pgDatabaseMissing(t, p, b)
 		for _, tc := range []struct{ q, code, message, position string }{
 			{"SELECT missing FROM pg_catalog.pg_database WHERE FALSE", "42703", "column \"missing\" does not exist", "8"},
@@ -57,19 +59,57 @@ func TestReferencePGDatabaseDiagnostics(t *testing.T) {
 			fixture.PGDatabaseCheck(t, p, b, held, fixture.Select(q, []string{"same_name"}, []string{"BOOL"}, [][]any{{true}}, oid))
 		}
 		fixture.PGDatabaseCheck(t, p, b, held, fixture.Select(q, []string{"same_name"}, []string{"BOOL"}, nil, nil))
+		// Shared dual-mode UPDATE/DELETE WHERE FALSE admission: superuser count 0,
+		// read-only 25006, and unauthorized 42501 (direct and prepared).
+		conn, err := b.DB.Conn(p.Ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		defer conn.ExecContext(p.Ctx, "ROLLBACK")
+		defer conn.ExecContext(p.Ctx, "RESET ROLE")
+		for _, mq := range []string{
+			"UPDATE pg_database SET datname='fake' WHERE FALSE",
+			"DELETE FROM pg_database WHERE FALSE",
+		} {
+			fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec(mq, 0))
+			fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Prepared(fixture.Exec(mq, 0)))
+		}
+		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("BEGIN READ ONLY", 0))
+		for _, tc := range []struct{ mq, msg string }{
+			{"UPDATE pg_database SET datname='fake' WHERE FALSE", "cannot execute UPDATE in a read-only transaction"},
+			{"DELETE FROM pg_database WHERE FALSE", "cannot execute DELETE in a read-only transaction"},
+		} {
+			for _, prepared := range []bool{false, true} {
+				fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("SAVEPOINT ro", 0))
+				s := fixture.ImplicitError(tc.mq, fixture.Diagnostic{Code: "25006", Message: tc.msg})
+				s.Prepared, s.ErrorStage = prepared, "execute"
+				fixture.RunStep(t, p.Ctx, conn, b.Recorder, s)
+				fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("ROLLBACK TO SAVEPOINT ro", 0))
+			}
+		}
+		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("ROLLBACK", 0))
+		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("CREATE ROLE pgdb18_diag_plain", 0))
+		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("SET ROLE pgdb18_diag_plain", 0))
+		for _, mq := range []string{
+			"UPDATE pg_database SET datname='fake' WHERE FALSE",
+			"DELETE FROM pg_database WHERE FALSE",
+		} {
+			for _, prepared := range []bool{false, true} {
+				s := fixture.ImplicitError(mq, fixture.Diagnostic{Code: "42501", Message: "permission denied for table pg_database"})
+				s.Prepared, s.ErrorStage = prepared, "execute"
+				fixture.RunStep(t, p.Ctx, conn, b.Recorder, s)
+			}
+		}
+		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("RESET ROLE", 0))
 		if b.PG {
 			return
 		}
 		// Native catalog-source boundaries are not destructive PG catalog mutations.
-		for _, tc := range []struct{ q, stage string }{{"INSERT INTO pg_database(oid,datname) VALUES(1,'fake')", "execute"}, {"UPDATE pg_database SET datname='fake' WHERE FALSE", "prepare"}, {"DELETE FROM pg_database WHERE FALSE", "execute"}} {
-			for _, prepared := range []bool{false, true} {
-				s := fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: "catalog source mutation is unsupported"})
-				s.Prepared, s.ErrorStage = prepared, "execute"
-				if prepared {
-					s.ErrorStage = tc.stage
-				}
-				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
-			}
+		for _, prepared := range []bool{false, true} {
+			s := fixture.ImplicitError("INSERT INTO pg_database(oid,datname) VALUES(1,'fake')", fixture.Diagnostic{Code: "0A000", Message: "catalog source mutation is unsupported"})
+			s.Prepared, s.ErrorStage = prepared, "execute"
+			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
 		}
 		for _, prepared := range []bool{false, true} {
 			s := fixture.ImplicitError("SELECT * FROM pg_database WHERE FALSE FOR UPDATE", fixture.Diagnostic{Code: "0A000", Message: "row locking is not supported for virtual catalog relations"})

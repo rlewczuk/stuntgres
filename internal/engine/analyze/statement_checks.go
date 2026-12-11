@@ -314,30 +314,32 @@ func GuardedCatalogRelation(d *catalog.Relation) bool {
 		d.Address().ObjectID == pgcatalog.TransformOID
 }
 
-// PGDatabaseDatistemplateUpdate reports whether s is an UPDATE targeting
-// pg_catalog.pg_database whose assignments touch only datistemplate.
-func PGDatabaseDatistemplateUpdate(d *catalog.Relation, s *parser.Update) bool {
-	if d == nil || d.VirtualView || d.RelationKind != catalog.CatalogRelation ||
-		d.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID}) {
+// IsPGDatabaseRelation reports whether d is the pg_catalog.pg_database catalog relation.
+func IsPGDatabaseRelation(d *catalog.Relation) bool {
+	return d != nil && !d.VirtualView && d.RelationKind == catalog.CatalogRelation &&
+		d.Address() == (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID})
+}
+
+// PGDatabaseSupportedUpdate reports whether physical binding b is a supported
+// UPDATE on pg_catalog.pg_database (targeting only oid, datname, datistemplate).
+func PGDatabaseSupportedUpdate(b Binding) bool {
+	if !IsPGDatabaseRelation(b.Relation) || b.CurrentOf != "" || len(b.Targets) == 0 {
 		return false
 	}
-	if s == nil || s.CurrentOf != nil || len(s.Assignments) == 0 {
-		return false
-	}
-	for _, a := range s.Assignments {
-		if len(a.Targets) == 0 {
-			if a.Target.Text != "datistemplate" {
-				return false
-			}
-			continue
-		}
-		for _, target := range a.Targets {
-			if target.Name != "datistemplate" {
-				return false
-			}
+	for _, slot := range b.Targets {
+		switch slot {
+		case 0, 1, 5:
+		default:
+			return false
 		}
 	}
 	return true
+}
+
+// PGDatabaseSupportedDelete reports whether physical binding b is a supported
+// DELETE on pg_catalog.pg_database.
+func PGDatabaseSupportedDelete(b Binding) bool {
+	return IsPGDatabaseRelation(b.Relation) && b.CurrentOf == ""
 }
 
 // Reachability is independent of catalog binding and precedes relation admission.

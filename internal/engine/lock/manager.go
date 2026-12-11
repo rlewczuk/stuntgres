@@ -695,7 +695,11 @@ func (m *Manager) startAcquire(
 			validClass = validNamespace
 			validSignature = key.Signature != ""
 		}
-		roleName := (key.ClassID == ids.RoleClassID || key.ClassID == ids.DatabaseClassID) &&
+		roleName := key.ClassID == ids.RoleClassID &&
+			key.Namespace == (ids.ObjectAddress{}) &&
+			ref.Domain() == m.roleDomain &&
+			ref.Epoch == m.roleEpoch
+		databaseName := key.ClassID == ids.DatabaseClassID &&
 			key.Namespace == (ids.ObjectAddress{}) &&
 			ref.Domain() == m.roleDomain &&
 			ref.Epoch == m.roleEpoch
@@ -711,7 +715,7 @@ func (m *Manager) startAcquire(
 			ref.Domain() == m.roleDomain &&
 			ref.Epoch == m.roleEpoch
 		localName := validClass && ref.Domain() == t.ref.Domain() && ref.Epoch == t.ref.Epoch()
-		if (!localName && !roleName && !subscriptionName && !parameterName && !originName) || key.Name == "" && !originName || !validSignature ||
+		if (!localName && !roleName && !databaseName && !subscriptionName && !parameterName && !originName) || key.Name == "" && !originName && !databaseName || !validSignature ||
 			ref.Address != key.Namespace || ref.RoleTuple || ref.Row != 0 || ref.key != nil || ref.completion != nil || mode != AccessExclusive {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid catalog name lock request")

@@ -47,8 +47,10 @@ func checkDatabaseCreate(view access.View, auth ddl.Authority) error {
 		return err
 	}
 	if rights&authorization.CreatePrivilege == 0 {
-		database := view.Catalog.MustDatabase(view.CatalogOwner.DatabaseAddress())
-		name := database.Name()
+		name := ""
+		if database, ok := view.Catalog.Database(view.CatalogOwner.DatabaseAddress()); ok {
+			name = database.Name()
+		}
 		if name == "" {
 			name = "stuntgres" // The unnamed native Engine's existing database display.
 		}

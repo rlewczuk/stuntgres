@@ -13,7 +13,11 @@ func PublicationDatabaseCreate(v View, env Environment) error {
 	err := OwnershipDatabaseCreate(v, env)
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
 		copy := *diagnostic
-		copy.Message = "permission denied for database " + v.Catalog.MustDatabase(v.CatalogOwner.DatabaseAddress()).Name()
+		name := ""
+		if db, ok := v.Catalog.Database(v.CatalogOwner.DatabaseAddress()); ok {
+			name = db.Name()
+		}
+		copy.Message = "permission denied for database " + name
 		return &copy
 	}
 	return err

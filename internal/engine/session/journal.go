@@ -47,6 +47,7 @@ type Journal struct {
 	Fences           []Fence // Feature commit preconditions, in recording order.
 	Domain           DomainSlot
 	DomainChanged    bool
+	RawDatabaseDML   bool
 	Indexes          IndexSlot
 	Statistics       map[ids.ObjectAddress]StatisticsChange
 
@@ -189,6 +190,7 @@ func (c *Journal) Clone() *Journal {
 		}
 	}
 	n.DomainChanged = c.DomainChanged
+	n.RawDatabaseDML = c.RawDatabaseDML
 	n.Fences = append(n.Fences, c.Fences...)
 	if c.Domain != nil {
 		n.Domain = c.Domain.Clone()

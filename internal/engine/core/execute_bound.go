@@ -184,13 +184,13 @@ func (e *Engine) admitLogicalBindingLocked(
 			return err
 		}
 	}
-	switch s := stmt.(type) {
+	switch stmt.(type) {
 	case *parser.Insert, *parser.Update, *parser.Delete:
-		update, isUpdate := s.(*parser.Update)
+		_, isInsert := stmt.(*parser.Insert)
 		if b.ViewWrite == nil &&
 			b.Relation.RelationKind != catalog.MaterializedViewRelation &&
 			b.Relation.RelationKind != catalog.ForeignRelation &&
-			!(isUpdate && analyze.PGDatabaseDatistemplateUpdate(b.Relation, update)) {
+			!(!isInsert && analyze.IsPGDatabaseRelation(b.Relation)) {
 			if err := analyze.TableKindError(b.Relation, "change"); err != nil {
 				return err
 			}
@@ -289,6 +289,20 @@ func (e *Engine) admitTargetWriteLocked(
 		switch stmt.(type) {
 		case *parser.Insert, *parser.Update, *parser.Delete:
 			return analyze.TableKindError(b.Relation, "change")
+		}
+	}
+	if analyze.IsPGDatabaseRelation(b.Relation) {
+		switch stmt.(type) {
+		case *parser.Insert:
+			return analyze.TableKindError(b.Relation, "change")
+		case *parser.Update:
+			if !analyze.PGDatabaseSupportedUpdate(b) {
+				return analyze.TableKindError(b.Relation, "change")
+			}
+		case *parser.Delete:
+			if !analyze.PGDatabaseSupportedDelete(b) {
+				return analyze.TableKindError(b.Relation, "change")
+			}
 		}
 	}
 	switch stmt.(type) {

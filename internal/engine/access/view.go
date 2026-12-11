@@ -174,13 +174,19 @@ func ClassPrivileges(d catalog.Descriptor) authorization.Privileges {
 // views that the view's catalog owner does not back, stale epochs, unpaired
 // role reads and descriptors whose owner is not a live principal.
 func (v View) Object(ref ids.ObjectRef) (catalog.Descriptor, error) {
+	var databaseOwner authorization.PrincipalRef
+	if v.CatalogOwner != nil && v.Catalog.State() != nil {
+		if database, ok := v.Catalog.Database(v.CatalogOwner.DatabaseAddress()); ok {
+			databaseOwner = database.Owner
+		}
+	}
 	if v.CatalogOwner == nil ||
 		v.Catalog.CatalogOwner() != v.CatalogOwner ||
 		v.Catalog.State() == nil ||
 		!v.Roles.BelongsTo(v.CatalogOwner.Principals) ||
 		v.Roles != RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, v.Catalog, v.RoleRecord) ||
 		v.PairedCatalog != v.Catalog ||
-		v.Roles.DatabaseOwner() != v.Catalog.MustDatabase(v.CatalogOwner.DatabaseAddress()).Owner ||
+		v.Roles.DatabaseOwner() != databaseOwner ||
 		ref.Domain() != v.CatalogOwner.Domain ||
 		ref.Epoch != v.Catalog.Epoch() {
 		return nil, fmt.Errorf("stuntgres: foreign or stale authorization object")
@@ -272,11 +278,19 @@ func (v View) Effective(env Environment, ref ids.ObjectRef, grantOptions bool) (
 	if d.Kind() == ids.LanguageObject && !acl.Explicit && !grantOptions {
 		rights |= authorization.UsagePrivilege
 	}
-	if ref.Address.SubID > 0 {
-		rights |= authorization.ACLRights(columns[ref.Address.SubID], authorization.PrincipalRef{}, principals, mask, grantOptions)
-	}
 	if !grantOptions && actorExists {
 		rights |= PredefinedPrivileges(d, principals)
+	}
+	// Non-superusers cannot acquire relation-level system-catalog write
+	// privileges, even from explicit table grants (pg_class_aclmask_ext).
+	// Column-level grants (pg_attribute_aclmask) still apply below.
+	if !grantOptions {
+		if r, ok := d.(*catalog.Relation); ok && r.RelationKind == catalog.CatalogRelation && !r.CatalogView {
+			rights &^= authorization.InsertPrivilege | authorization.UpdatePrivilege | authorization.DeletePrivilege | authorization.TruncatePrivilege | authorization.UsagePrivilege
+		}
+	}
+	if ref.Address.SubID > 0 {
+		rights |= authorization.ACLRights(columns[ref.Address.SubID], authorization.PrincipalRef{}, principals, mask, grantOptions)
 	}
 	return rights & mask, nil
 }

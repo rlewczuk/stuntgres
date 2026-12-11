@@ -520,7 +520,7 @@ func (e *Engine) reserveCatalogPublishLocked(scope *StatementScope, s *CatalogSt
 	}
 	var databasePublication DatabasePublish
 	if err == nil {
-		databasePublication, err = e.PrepareDatabasePublishLocked(next)
+		databasePublication, err = e.prepareDatabasePublishLocked(next, s.RawDatabaseDML)
 	}
 	if err == nil {
 		err = e.validateCatalogStageGrantsLocked(scope, s, e.Catalog.Read(current), e.Catalog.Read(next))

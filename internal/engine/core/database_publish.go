@@ -18,34 +18,43 @@ type DatabasePublish struct {
 }
 
 func (e *Engine) PrepareDatabasePublishLocked(next *catalog.State) (DatabasePublish, error) {
+	return e.prepareDatabasePublishLocked(next, false)
+}
+
+func (e *Engine) prepareDatabasePublishLocked(next *catalog.State, rawDML bool) (DatabasePublish, error) {
 	p := DatabasePublish{}
-	for oldName, target := range e.Cluster.Targets {
-		old := target.Catalog.State.MustDatabase(target.Catalog.DatabaseAddress())
-		descriptor, ok := next.Get(old.Address()).(*catalog.Database)
-		if !ok {
-			return p, fmt.Errorf("stuntgres: lost registered database authority")
-		}
-		if descriptor.Name() == oldName {
-			continue
-		}
-		if err := target.DatabaseBusyLocked(nil, false); err != nil {
-			return p, err
-		}
-		if p.Targets == nil {
-			p.Targets = make(map[string]*Engine, len(e.Cluster.Targets))
-			p.Renames = make(map[*Engine]string)
-			for name, runtime := range e.Cluster.Targets {
-				p.Targets[name] = runtime
+	if !rawDML {
+		for oldName, target := range e.Cluster.Targets {
+			old, oldOK := target.Catalog.State.Database(target.Catalog.DatabaseAddress())
+			if !oldOK {
+				continue
 			}
+			descriptor, ok := next.Get(old.Address()).(*catalog.Database)
+			if !ok {
+				return p, fmt.Errorf("stuntgres: lost registered database authority")
+			}
+			if descriptor.Name() == old.Name() {
+				continue
+			}
+			if err := target.DatabaseBusyLocked(nil, false); err != nil {
+				return p, err
+			}
+			if p.Targets == nil {
+				p.Targets = make(map[string]*Engine, len(e.Cluster.Targets))
+				p.Renames = make(map[*Engine]string)
+				for name, runtime := range e.Cluster.Targets {
+					p.Targets[name] = runtime
+				}
+			}
+			delete(p.Targets, oldName)
+			p.Renames[target] = descriptor.Name()
 		}
-		delete(p.Targets, oldName)
-		p.Renames[target] = descriptor.Name()
-	}
-	for target, name := range p.Renames {
-		if p.Targets[name] != nil {
-			return DatabasePublish{}, sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
+		for target, name := range p.Renames {
+			if p.Targets[name] != nil {
+				return DatabasePublish{}, sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
+			}
+			p.Targets[name] = target
 		}
-		p.Targets[name] = target
 	}
 	p.Roots = e.Catalog.ProjectSharedLocked(next, e.Cluster.Catalogs)
 	return p, nil

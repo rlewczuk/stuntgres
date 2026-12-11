@@ -28,7 +28,10 @@ func DatabaseRights(ctx context.Context, view catalog.Read, roles authorization.
 	if err != nil {
 		return 0, err
 	}
-	db := view.MustDatabase(view.CatalogOwner().DatabaseAddress())
+	db, ok := view.Database(view.CatalogOwner().DatabaseAddress())
+	if !ok {
+		return authorization.DatabasePublicPrivileges, nil
+	}
 	// Avoid materializing a default ACL merely to inspect its ordinary rights.
 	rights := authorization.ACLRights(db.ACL, db.Owner, principals, authorization.DatabasePrivileges, false)
 	if !db.ACL.Explicit {

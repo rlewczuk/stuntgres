@@ -84,11 +84,16 @@ func (c *Candidate) Create(d Descriptor) error {
 		return fmt.Errorf("stuntgres: nil catalog descriptor")
 	}
 	a := d.Address()
-	if a.ObjectID == 0 || a.SubID != 0 {
+	if (a.ObjectID == 0 && a.ClassID != ids.DatabaseClassID) || a.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid catalog object address")
 	}
 	if _, ok := c.Base.Find(a); ok {
-		return Conflict{}
+		if a.ClassID != ids.DatabaseClassID {
+			return Conflict{}
+		}
+		if _, removed := c.removals[a]; !removed {
+			return Conflict{}
+		}
 	}
 	if _, ok := c.descriptors[a]; ok {
 		return Conflict{}
@@ -166,6 +171,13 @@ func (c *Candidate) Replace(d Descriptor) error {
 func (c *Candidate) RecordRemoval(ref ids.ObjectRef, d Descriptor) {
 	c.RemoveInitialPrivileges(ref.Address)
 	c.RemoveSecurityLabels(ref.Address)
+	c.RecordRawRemoval(ref, d)
+}
+
+// RecordRawRemoval retires the original base identity and any private rebound
+// descriptor without running DROP metadata cleanup (initial privileges or
+// security labels).
+func (c *Candidate) RecordRawRemoval(ref ids.ObjectRef, d Descriptor) {
 	if c.removals == nil {
 		c.removals = make(map[ids.ObjectAddress]Removal)
 	}

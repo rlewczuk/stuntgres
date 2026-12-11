@@ -192,7 +192,9 @@ func BindViewWrite(
 		if err != nil {
 			return err
 		}
-		if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ViewRelation && source.RelationKind != catalog.ForeignRelation {
+		isPGDatabase := source.RelationKind == catalog.CatalogRelation &&
+			source.Address() == (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID})
+		if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ViewRelation && source.RelationKind != catalog.ForeignRelation && !isPGDatabase {
 			return viewWriteError(d, operation, "Views that do not select from a single table or view are not automatically updatable.")
 		}
 		direct := make([]int, len(project.Expressions))
