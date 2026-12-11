@@ -774,13 +774,20 @@ type keyColumns struct {
 	withoutOverlaps bool
 }
 
+type foreignColumns struct {
+	columns []Identifier
+	period  bool
+}
+
 // ForeignKeyConstraint retains one declaration for column and table syntax.
 // Column REFERENCES receives its local column when the CREATE binder walks it.
 type ForeignKeyConstraint struct {
 	Name                Identifier
 	Columns             []Identifier
+	Period              bool
 	Target              ObjectName
 	Referenced          []Identifier
+	ReferencedPeriod    bool
 	Full                bool
 	NotValid            bool
 	NotEnforced         bool

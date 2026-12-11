@@ -18,6 +18,7 @@ import (
 
 type ForeignKeyComparison struct {
 	Child, Parent int
+	Period        bool
 	Comparison    sqltype.IndexForeignKeyComparison
 }
 
@@ -52,14 +53,14 @@ func foreignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]i
 	return attributes, nil
 }
 
-func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32) (*catalog.Relation, error) {
+func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32, withPeriod bool) (*catalog.Relation, error) {
 	var found *catalog.Relation
 	var deferred, temporal error
 	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
 		if index.SQLIndex == nil {
 			continue
 		}
-		eligible, err := foreignKeyIndexEligible(parent, index, attributes)
+		eligible, err := foreignKeyIndexEligible(parent, index, attributes, withPeriod)
 		if err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok {
 				if diagnostic.Code == "55000" {
@@ -89,20 +90,33 @@ func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 	return found, nil
 }
 
-func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) (bool, error) {
+func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32, withPeriod bool) (bool, error) {
 	d := idx.SQLIndex
-	if d == nil || d.Parent != parent.Address() || !d.Unique || d.IsExclusion() || !d.Ready || !d.Valid || !d.Live || d.Predicate != nil || len(d.Keys) != len(attributes) {
+	if d == nil || d.Parent != parent.Address() || !d.Ready || !d.Valid || !d.Live || d.Predicate != nil || len(d.Keys) != len(attributes) {
 		return false, nil
 	}
+	if withPeriod {
+		if !d.HasExclusion() || len(attributes) < 2 {
+			return false, nil
+		}
+	} else {
+		if !d.Unique || d.IsExclusion() {
+			return false, nil
+		}
+	}
+	var lastKeyAttr int32
 	for _, attribute := range attributes {
 		matches := 0
-		for _, key := range d.Keys {
+		for at, key := range d.Keys {
 			a, node, err := index.CatalogKey(parent, key)
 			if err != nil {
 				return false, err
 			}
 			if node != nil {
 				return false, nil
+			}
+			if at == len(d.Keys)-1 {
+				lastKeyAttr = a
 			}
 			if a == attribute {
 				matches++
@@ -112,10 +126,19 @@ func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) 
 			return false, nil
 		}
 	}
-	if d.IsWithoutOverlaps() {
+	if withPeriod {
+		if lastKeyAttr != attributes[len(attributes)-1] {
+			return false, nil
+		}
+	} else if d.IsWithoutOverlaps() {
 		return false, sqlstate.New("42830", "foreign key must use PERIOD when referencing a primary key using WITHOUT OVERLAPS")
 	}
 	for _, constraint := range parent.Constraints.Unique {
+		if constraint.Index == idx.Address() && constraint.Deferrable {
+			return false, sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable unique constraint for referenced table "%s"`, parent.Name()))
+		}
+	}
+	for _, constraint := range parent.Constraints.Exclusion {
 		if constraint.Index == idx.Address() && constraint.Deferrable {
 			return false, sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable unique constraint for referenced table "%s"`, parent.Name()))
 		}
@@ -131,8 +154,9 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 			return nil, fmt.Errorf("stuntgres: missing foreign-key attribute")
 		}
 		cu, pu := child.Columns[c].Usage, parent.Columns[p].Usage
+		isPeriod := f.Period && i == len(f.Attributes)-1
 		var err error
-		bound := ForeignKeyComparison{Child: c, Parent: p}
+		bound := ForeignKeyComparison{Child: c, Parent: p, Period: isPeriod}
 		matchedAt := -1
 		for at, key := range idx.SQLIndex.Keys {
 			a, node, keyErr := index.CatalogKey(parent, key)
@@ -141,7 +165,7 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 			}
 			if node == nil && a == f.Referenced[i] {
 				pu = index.KeyCollation(pu, key)
-				bound.Comparison, err = routine.BindIndexForeignKey(view, pu, cu, key.Class)
+				bound.Comparison, err = routine.BindTemporalIndexForeignKey(view, pu, cu, key.Class, isPeriod)
 				matchedAt = at
 				break
 			}
@@ -150,6 +174,9 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 			return nil, fmt.Errorf("stuntgres: missing foreign-key comparison provider")
 		}
 		if err != nil {
+			if d, ok := err.(*sqlstate.Error); ok && d.Code == "42704" {
+				return nil, d
+			}
 			d := sqlstate.New("42804", fmt.Sprintf(`foreign key constraint "%s" cannot be implemented`, f.Name))
 			d.Detail = fmt.Sprintf(
 				`Key columns "%s" of the referencing table and "%s" of the referenced table are of incompatible types: %s and %s.`,
@@ -239,11 +266,14 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		if err := validatePartitionForeignKey(view, child, parent, f); err != nil {
 			return err
 		}
+		if f.Period && (len(f.Attributes) < 2 || f.UpdateAction != parser.ForeignKeyNoAction || f.DeleteAction != parser.ForeignKeyNoAction || len(f.DeleteAttributes) != 0) {
+			return fmt.Errorf("stuntgres: invalid temporal foreign-key definition")
+		}
 		index, ok := view.Relation(f.Index)
 		if !ok {
 			return fmt.Errorf("stuntgres: missing foreign-key index")
 		}
-		eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced)
+		eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced, f.Period)
 		if err != nil {
 			return err
 		}

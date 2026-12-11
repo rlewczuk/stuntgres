@@ -148,3 +148,114 @@ func FindForeignKeyParent(
 	})
 	return matching, locator, err
 }
+
+// TemporalForeignKeyParent pairs one live matching/overlapping parent row with
+// its committed index locator (zero Locator for private own/staged rows).
+type TemporalForeignKeyParent struct {
+	Row     storage.RowVersion
+	Locator storage.IndexEntry
+}
+
+func TemporalForeignKeyPeriodComparison(comparisons []ForeignKeyComparison) (int, ForeignKeyComparison, bool) {
+	for i, c := range comparisons {
+		if c.Period {
+			return i, c, true
+		}
+	}
+	return -1, ForeignKeyComparison{}, false
+}
+
+// CollectTemporalForeignKeyParents returns all live parent rows (private and
+// committed via the supporting GiST index root) whose non-period keys match
+// child and whose period overlaps child's period.
+func CollectTemporalForeignKeyParents(
+	ctx context.Context,
+	idx *catalog.Relation,
+	comparisons []ForeignKeyComparison,
+	rows ForeignKeyRows,
+	child []sqltype.Value,
+	input sqltype.InputEnvironment,
+) ([]TemporalForeignKeyParent, error) {
+	var matches []TemporalForeignKeyParent
+	if err := rows.EachPrivate(func(parent storage.RowVersion) (bool, error) {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		for i, comparison := range comparisons {
+			v := parent.Values[comparison.Parent]
+			if v.IsNull() {
+				return false, nil
+			}
+			order, err := comparison.Comparison.ComparePrepared(ctx, v, child[i], input)
+			if err != nil {
+				return false, err
+			}
+			if order != 0 {
+				return false, nil
+			}
+		}
+		matches = append(matches, TemporalForeignKeyParent{Row: parent})
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	if rows.Root == nil {
+		return nil, fmt.Errorf("stuntgres: ready foreign-key index root is missing")
+	}
+	for _, entry := range rows.Root.Entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		matched := true
+		for i, comparison := range comparisons {
+			if entry.Keys[i].IsNull() {
+				matched = false
+				break
+			}
+			order, err := comparison.Comparison.ComparePrepared(ctx, entry.Keys[i], child[i], input)
+			if err != nil {
+				return nil, err
+			}
+			if order != 0 {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		parent, err := index.ConflictEntryVersion(rows.Committed, entry)
+		if err != nil {
+			return nil, err
+		}
+		parent = rows.Headers.Apply(parent)
+		if !rows.committedLive(parent) {
+			continue
+		}
+		matches = append(matches, TemporalForeignKeyParent{Row: parent, Locator: entry})
+	}
+	return matches, nil
+}
+
+// TemporalForeignKeyCovered reports whether targetPeriod is covered by the
+// combined range_agg union of parents' period columns.
+func TemporalForeignKeyCovered(
+	ctx context.Context,
+	comparisons []ForeignKeyComparison,
+	targetPeriod sqltype.Value,
+	parents []TemporalForeignKeyParent,
+	input sqltype.InputEnvironment,
+) (bool, error) {
+	if len(parents) == 0 {
+		return false, nil
+	}
+	_, periodCmp, ok := TemporalForeignKeyPeriodComparison(comparisons)
+	if !ok {
+		return false, fmt.Errorf("stuntgres: missing temporal foreign-key period comparison")
+	}
+	periods := make([]sqltype.Value, 0, len(parents))
+	for _, p := range parents {
+		periods = append(periods, p.Row.Values[periodCmp.Parent])
+	}
+	return periodCmp.Comparison.PeriodPlan().CoveredBy(ctx, targetPeriod, periods, input)
+}

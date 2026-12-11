@@ -21,7 +21,15 @@ type IndexForeignKeyComparison struct {
 	comparison                    IndexComparison
 	childComparison               IndexComparison
 	index                         IndexComparison
+	gistEq                        bool
+	gistOp                        ExclusionOperator
+	period                        bool
+	periodPlan                    TemporalPeriodComparison
 }
+
+func (p IndexForeignKeyComparison) IsPeriod() bool { return p.period }
+
+func (p IndexForeignKeyComparison) PeriodPlan() TemporalPeriodComparison { return p.periodPlan }
 
 // InputTypes identifies the selected operator inputs for released RI query
 // diagnostics. It is comparison authority, not destination assignment typing.
@@ -36,11 +44,21 @@ func (p IndexForeignKeyComparison) EqualityInputs() ([3][2]ID, error) {
 		return [3][2]ID{}, fmt.Errorf("missing foreign-key operator inputs")
 	}
 	parent, child := p.operatorParent.ID(), p.operatorChild.ID()
+	if p.period {
+		if p.operatorParent.IsMultirange() {
+			return [3][2]ID{{AnyMultirange, AnyMultirange}, {AnyMultirange, AnyMultirange}, {AnyMultirange, AnyMultirange}}, nil
+		}
+		return [3][2]ID{{AnyRange, AnyRange}, {AnyRange, AnyRange}, {AnyRange, AnyRange}}, nil
+	}
 	if p.operatorParent.IsEnum() {
 		if !p.operatorChild.IsEnum() {
 			return [3][2]ID{}, fmt.Errorf("invalid enum foreign-key operator inputs")
 		}
 		parent, child = AnyEnum, AnyEnum
+	} else if p.gistEq && p.operatorParent.IsRange() {
+		parent, child = AnyRange, AnyRange
+	} else if p.gistEq && p.operatorParent.IsMultirange() {
+		parent, child = AnyMultirange, AnyMultirange
 	}
 	return [3][2]ID{{parent, child}, {parent, parent}, {child, child}}, nil
 }
@@ -164,14 +182,38 @@ func (p *IndexForeignKeyComparison) ComparePrepared(ctx context.Context, parent,
 	if p.cross {
 		return p.comparison.Compare(ctx, parent, child, input)
 	}
+	if p.gistEq {
+		matched, err := p.gistOp.MatchesWithEnvironment(ctx, parent, child, input)
+		if err != nil {
+			return 0, err
+		}
+		if matched {
+			return 0, nil
+		}
+		return 1, nil
+	}
+	if p.period {
+		matched, err := p.periodPlan.Overlaps(ctx, parent, child, input)
+		if err != nil {
+			return 0, err
+		}
+		if matched {
+			return 0, nil
+		}
+		return 1, nil
+	}
 	return p.index.Compare(ctx, parent, child, input)
 }
 
 // EqualChildren uses the admitted family's same-child equality, including
-// cross-width members. It never narrows a child into the parent's storage type.
+// cross-width members. For temporal PERIOD columns it checks after <@ before
+// (matching PostgreSQL's ri_KeysEqual).
 func (p *IndexForeignKeyComparison) EqualChildren(ctx context.Context, before, after Value, input InputEnvironment) (bool, error) {
 	if before.IsNull() || after.IsNull() {
 		return false, nil
+	}
+	if p.period {
+		return p.periodPlan.ContainedBy(ctx, after, before, input)
 	}
 	left, err := p.PrepareChild(ctx, before, input)
 	if err != nil {
@@ -181,6 +223,9 @@ func (p *IndexForeignKeyComparison) EqualChildren(ctx context.Context, before, a
 	if err != nil {
 		return false, err
 	}
+	if p.gistEq {
+		return p.gistOp.MatchesWithEnvironment(ctx, left, right, input)
+	}
 	var comparison int
 	if p.cross {
 		comparison, err = p.childComparison.Compare(ctx, left, right, input)
@@ -188,4 +233,90 @@ func (p *IndexForeignKeyComparison) EqualChildren(ctx context.Context, before, a
 		comparison, err = p.index.Compare(ctx, left, right, input)
 	}
 	return comparison == 0, err
+}
+
+func BindGiSTForeignKeyEquality(
+	parent, child Usage,
+	class IndexClass,
+	eqOp ExclusionOperator,
+	lookup func(ID) (*Descriptor, bool),
+) (IndexForeignKeyComparison, error) {
+	parent, child = parent.BaseUsage(), child.BaseUsage()
+	for _, typ := range [2]*Descriptor{parent.Type, child.Type} {
+		current, ok := lookup(typ.id)
+		if !ok || current != typ {
+			return IndexForeignKeyComparison{}, sqlstate.New("42804", "incompatible foreign-key descriptor generation")
+		}
+	}
+	plan := IndexForeignKeyComparison{
+		parent:         parent.Type,
+		child:          child.Type,
+		operatorParent: parent.Type,
+		operatorChild:  child.Type,
+		gistEq:         true,
+		gistOp:         eqOp,
+	}
+	if parent.Type == child.Type {
+		if !class.enum && class.input != 0 && class.input != AnyRange && class.input != AnyMultirange {
+			if input, ok := lookup(class.input); ok && input.Concrete() {
+				plan.operatorParent, plan.operatorChild = input, input
+				if parent.Type != input {
+					target := input.Usage()
+					target.Collation = parent.Collation
+					var err error
+					plan.parentCast, err = PlanCoercion(parent, target, Implicit)
+					if err != nil {
+						return plan, err
+					}
+					plan.childCast, err = PlanCoercion(child, target, Implicit)
+					if err != nil {
+						return plan, err
+					}
+					plan.parentConvert, plan.childConvert = true, true
+				}
+			}
+		}
+		return plan, nil
+	}
+	if class.enum || class.input == AnyRange || class.input == AnyMultirange {
+		return plan, sqlstate.New("42804", "incompatible foreign-key index inputs")
+	}
+	input, ok := lookup(class.input)
+	if !ok || !input.Concrete() {
+		return plan, sqlstate.New("42804", "incompatible foreign-key index inputs")
+	}
+	target := input.Usage()
+	target.Collation = parent.Collation
+	var err error
+	plan.parentCast, err = PlanCoercion(parent, target, Implicit)
+	if err != nil {
+		return plan, err
+	}
+	plan.childCast, err = PlanCoercion(child, target, Implicit)
+	if err != nil {
+		return plan, err
+	}
+	plan.parentConvert = parent.Type != target.Type
+	plan.childConvert = child.Type != target.Type
+	plan.operatorParent, plan.operatorChild = input, input
+	return plan, nil
+}
+
+func BindGiSTForeignKeyPeriod(
+	parent, child Usage,
+	lookup func(ID) (*Descriptor, bool),
+) (IndexForeignKeyComparison, error) {
+	periodPlan, err := BindTemporalPeriodComparison(parent, child, lookup)
+	if err != nil {
+		return IndexForeignKeyComparison{}, err
+	}
+	baseParent, baseChild := parent.BaseUsage(), child.BaseUsage()
+	return IndexForeignKeyComparison{
+		parent:         baseParent.Type,
+		child:          baseChild.Type,
+		operatorParent: baseParent.Type,
+		operatorChild:  baseChild.Type,
+		period:         true,
+		periodPlan:     periodPlan,
+	}, nil
 }

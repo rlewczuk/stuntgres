@@ -49,6 +49,12 @@ func (r Deparser) ForeignKeyConstraintSQLWithPrimary(child *catalog.Relation, f 
 	if !visible {
 		name = r.Identifier(view.Get(parent.Namespace()).Name()) + "." + name
 	}
+	if f.Period && len(local) > 0 {
+		local[len(local)-1] = "PERIOD " + local[len(local)-1]
+		if !primary && len(referenced) > 0 {
+			referenced[len(referenced)-1] = "PERIOD " + referenced[len(referenced)-1]
+		}
+	}
 	text := "FOREIGN KEY (" + strings.Join(local, ", ") + ") REFERENCES " + name
 	if !primary {
 		text += "(" + strings.Join(referenced, ", ") + ")"

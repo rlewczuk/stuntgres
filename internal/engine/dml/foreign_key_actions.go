@@ -36,6 +36,7 @@ func SameForeignKeyDefinition(a, b catalog.ForeignKeyConstraint) bool {
 		a.TriggerOIDs == b.TriggerOIDs &&
 		a.Target == b.Target &&
 		a.Index == b.Index &&
+		a.Period == b.Period &&
 		a.Full == b.Full &&
 		a.UpdateAction == b.UpdateAction &&
 		a.DeleteAction == b.DeleteAction &&

@@ -129,30 +129,13 @@ func TestReferenceForeignKeyBoundariesPartition(t *testing.T) {
 func TestReferenceForeignKeyBoundariesTemporal(t *testing.T) {
 	foreignKeyScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, run func(fixture.Step)) {
 		q := "CREATE TABLE c(id INT,valid daterange,FOREIGN KEY(id,PERIOD valid) REFERENCES p(id,PERIOD valid))"
-		if !b.PG {
-			d := fixture.ForeignKeyError("0A000", "temporal foreign keys are unsupported", "", "", "")
-			d.Position = fixture.Position(strings.Index(q, "PERIOD") + 1)
-			for _, prepared := range []bool{false, true} {
-				s := fixture.ErrorDiagnostic(q, d)
-				s.Prepared = prepared
-				if prepared {
-					s.ErrorStage = "prepare"
-				}
-				run(s)
-			}
-			return
-		}
-		// Real PostgreSQL18 temporal key setup, not a fake PG syntax exclusion.
 		run(fixture.Exec("CREATE EXTENSION btree_gist", 0))
-		defer func() {
-			if _, err := b.DB.ExecContext(p.Ctx, "DROP TABLE IF EXISTS c,p CASCADE; DROP EXTENSION btree_gist CASCADE"); err != nil {
-				t.Error(err)
-			}
-		}()
 		run(fixture.Exec("CREATE TABLE p(id INT,valid daterange,PRIMARY KEY(id,valid WITHOUT OVERLAPS))", 0))
 		run(fixture.Exec(q, 0))
-		run(fixture.Exec("INSERT INTO p VALUES(1,'[2026-01-01,2026-02-01)')", 1))
-		run(fixture.Exec("INSERT INTO c VALUES(1,'[2026-01-05,2026-01-10)')", 1))
+		run(fixture.Exec("INSERT INTO p VALUES(1,'[2026-01-01,2026-01-15)'),(1,'[2026-01-15,2026-02-01)')", 2))
+		run(fixture.Exec("INSERT INTO c VALUES(1,'[2026-01-05,2026-01-20)')", 1))
+		run(fixture.ForeignKeyFail("INSERT INTO c VALUES(1,'[2026-01-10,2026-02-05)')",
+			fixture.ForeignKeyChild("c", "c_id_valid_fkey", `Key (id, valid)=(1, [2026-01-10,2026-02-05)) is not present in table "p".`), false))
 		run(fixture.Select("SELECT count(*)::int FROM c", []string{"count"}, []string{"INT4"}, [][]any{{int64(1)}}))
 	})
 }

@@ -479,6 +479,53 @@ func BindIndexForeignKey(view catalog.Read, parent, child sqltype.Usage, class s
 	return sqltype.BindIndexForeignKey(parent, child, class, support, view.LookupType)
 }
 
+// BindTemporalIndexForeignKey binds a foreign-key column comparison for either
+// B-tree or GiST (temporal PERIOD) supporting indexes.
+func BindTemporalIndexForeignKey(view catalog.Read, parent, child sqltype.Usage, class sqltype.IndexClass, period bool) (sqltype.IndexForeignKeyComparison, error) {
+	if period && !class.IsGiST() {
+		return sqltype.IndexForeignKeyComparison{}, sqlstate.New("42704", "could not identify an overlaps operator for foreign key")
+	}
+	if !class.IsGiST() {
+		return BindIndexForeignKey(view, parent, child, class)
+	}
+	var btreeGiST extension.BtreeGiSTBindings
+	class, err := bindCurrentClassSupport(view, class, &btreeGiST)
+	if err != nil {
+		return sqltype.IndexForeignKeyComparison{}, err
+	}
+	fact, ok := view.OperatorClass(ids.OID(class.OID()))
+	if !ok {
+		return sqltype.IndexForeignKeyComparison{}, fmt.Errorf("stuntgres: missing foreign-key operator class")
+	}
+	if period {
+		if fact.InputType != ids.OID(sqltype.AnyRange) && fact.InputType != ids.OID(sqltype.AnyMultirange) {
+			return sqltype.IndexForeignKeyComparison{}, sqlstate.New("42704", "could not identify an overlaps operator for foreign key")
+		}
+		if _, err := BindTemporalKeyOperator(view, parent, class, true); err != nil {
+			if d, ok := err.(*sqlstate.Error); ok && d.Code == "42704" {
+				return sqltype.IndexForeignKeyComparison{}, sqlstate.New("42704", "could not identify an overlaps operator for foreign key")
+			}
+			return sqltype.IndexForeignKeyComparison{}, err
+		}
+		return sqltype.BindGiSTForeignKeyPeriod(parent, child, view.LookupType)
+	}
+	opUsage := parent.BaseUsage()
+	if fact.InputType != 0 && fact.InputType != ids.OID(sqltype.AnyRange) && fact.InputType != ids.OID(sqltype.AnyMultirange) && !opUsage.Type.IsEnum() {
+		if inDesc, ok := view.LookupType(sqltype.ID(fact.InputType)); ok && inDesc.Concrete() {
+			opUsage = inDesc.Usage()
+			opUsage.Collation = parent.Collation
+		}
+	}
+	eqOp, err := BindTemporalKeyOperator(view, opUsage, class, false)
+	if err != nil {
+		if d, ok := err.(*sqlstate.Error); ok && d.Code == "42704" {
+			return sqltype.IndexForeignKeyComparison{}, sqlstate.New("42704", "could not identify an equality operator for foreign key")
+		}
+		return sqltype.IndexForeignKeyComparison{}, err
+	}
+	return sqltype.BindGiSTForeignKeyEquality(parent, child, class, eqOp, view.LookupType)
+}
+
 func hasBtreeGiSTOrigin(class *catalog.OperatorClass) bool {
 	return class.Origin != nil && class.Origin.Installation != nil &&
 		class.Origin.Installation.Implementation == extension.StockBtreeGiST

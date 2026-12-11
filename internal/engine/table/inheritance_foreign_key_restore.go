@@ -186,6 +186,7 @@ func (receipt *RestoredInheritedForeignKey) Accepts(foreign *catalog.ForeignKeyC
 	if foreign.Name != receipt.Raw.Name.Text ||
 		foreign.Target != receipt.Target.Address ||
 		foreign.NotValid ||
+		foreign.Period != (receipt.Raw.Period || receipt.Raw.ReferencedPeriod) ||
 		foreign.Full != receipt.Raw.Full ||
 		foreign.UpdateAction != receipt.Raw.UpdateAction ||
 		foreign.DeleteAction != receipt.Raw.DeleteAction ||
@@ -314,7 +315,7 @@ func CaptureInheritedForeignKey(
 		if index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
 			continue
 		}
-		eligible, err := foreignKeyIndexEligible(target, index, attributes)
+		eligible, err := foreignKeyIndexEligible(target, index, attributes, foreign.Period || foreign.ReferencedPeriod)
 		if err != nil {
 			return err
 		}

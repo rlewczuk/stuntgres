@@ -51,9 +51,24 @@ func (h *statementHost) CheckForeignKeySnapshot(ref ids.ObjectRef, job dml.Forei
 	if err := table.PrepareForeignKeyChild(h.Context(), job.Comparisons, child, job.ChildKey, input); err != nil {
 		return err
 	}
-	matching, _, err := table.FindForeignKeyParent(h.Context(), capture.Definition, job.Comparisons, rows, job.ChildKey, input)
-	if err != nil || matching.Row == 0 {
-		return err
+	if job.Definition.Period {
+		matches, err := table.CollectTemporalForeignKeyParents(h.Context(), capture.Definition, job.Comparisons, rows, job.ChildKey, input)
+		if err != nil || len(matches) == 0 {
+			return err
+		}
+		periodIdx, _, ok := table.TemporalForeignKeyPeriodComparison(job.Comparisons)
+		if !ok {
+			return nil
+		}
+		covered, err := table.TemporalForeignKeyCovered(h.Context(), job.Comparisons, job.ChildKey[periodIdx], matches, input)
+		if err != nil || !covered {
+			return err
+		}
+	} else {
+		matching, _, err := table.FindForeignKeyParent(h.Context(), capture.Definition, job.Comparisons, rows, job.ChildKey, input)
+		if err != nil || matching.Row == 0 {
+			return err
+		}
 	}
 	return &sqlstate.Error{
 		Severity:            "ERROR",

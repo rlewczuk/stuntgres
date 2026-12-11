@@ -97,14 +97,18 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		}
 	}
 	var referenced []int32
+	nonTemporalImplicitPK := false
 	if len(raw.Referenced) == 0 {
 		for _, key := range parent.Constraints.Unique {
 			if key.Primary {
-				if key.WithoutOverlaps {
+				if key.WithoutOverlaps && !raw.Period {
 					return sqlstate.New("42830", "foreign key uses PERIOD on the referenced table but not the referencing table")
 				}
 				if key.Deferrable {
 					return sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable primary key for referenced table "%s"`, parent.Name()))
+				}
+				if raw.Period && !key.WithoutOverlaps {
+					nonTemporalImplicitPK = true
 				}
 				referenced = slices.Clone(key.Attributes)
 				if supporting == (ids.ObjectAddress{}) {
@@ -117,9 +121,24 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			return sqlstate.New("42704", fmt.Sprintf(`there is no primary key for referenced table "%s"`, parent.Name()))
 		}
 	} else {
+		if raw.Period && !raw.ReferencedPeriod {
+			return sqlstate.New("42830", "foreign key uses PERIOD on the referencing table but not the referenced table")
+		}
+		if raw.ReferencedPeriod && !raw.Period {
+			return sqlstate.New("42830", "foreign key uses PERIOD on the referenced table but not the referencing table")
+		}
 		referenced, err = foreignKeyAttributes(parent, raw.Referenced)
 		if err != nil {
 			return err
+		}
+	}
+	withPeriod := raw.Period || raw.ReferencedPeriod
+	if withPeriod {
+		if raw.UpdateAction != parser.ForeignKeyNoAction {
+			return sqlstate.New("0A000", "unsupported ON UPDATE action for foreign key constraint using PERIOD")
+		}
+		if raw.DeleteAction != parser.ForeignKeyNoAction {
+			return sqlstate.New("0A000", "unsupported ON DELETE action for foreign key constraint using PERIOD")
 		}
 	}
 	if len(local) != len(referenced) {
@@ -130,9 +149,17 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			return sqlstate.New("42830", "foreign key referenced-columns list must not contain duplicates")
 		}
 	}
+	if nonTemporalImplicitPK {
+		d := sqlstate.New("42704", "could not identify an overlaps operator for foreign key")
+		if pkIndex, ok := view.Relation(supporting); ok && pkIndex.SQLIndex != nil && len(pkIndex.SQLIndex.Keys) > 0 {
+			lastKey := pkIndex.SQLIndex.Keys[len(pkIndex.SQLIndex.Keys)-1]
+			d.Detail = fmt.Sprintf(`Could not translate compare type 7 for operator family "%s" of access method "%s".`, lastKey.Class.Family, pkIndex.SQLIndex.Method.String())
+		}
+		return d
+	}
 	var index *catalog.Relation
 	if supporting == (ids.ObjectAddress{}) {
-		index, err = foreignKeyIndex(view, parent, referenced)
+		index, err = foreignKeyIndex(view, parent, referenced, withPeriod)
 	} else {
 		var ok bool
 		index, ok = view.Relation(supporting)
@@ -140,7 +167,7 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			return ids.ErrCatalogReplaced
 		}
 		var eligible bool
-		eligible, err = foreignKeyIndexEligible(parent, index, referenced)
+		eligible, err = foreignKeyIndexEligible(parent, index, referenced, withPeriod)
 		if err == nil && !eligible {
 			return ids.ErrCatalogReplaced
 		}
@@ -166,6 +193,7 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		Target:            parent.Address(),
 		Referenced:        referenced,
 		Index:             index.Address(),
+		Period:            withPeriod,
 		Full:              raw.Full,
 		UpdateAction:      raw.UpdateAction,
 		DeleteAction:      raw.DeleteAction,

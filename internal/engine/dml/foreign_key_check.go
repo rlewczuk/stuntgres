@@ -296,7 +296,7 @@ func checkForeignKeyParent(
 		if err != nil || !match {
 			return false, err
 		}
-		found, err := foreignKeyParentExists(h, parentRef, *job, parents, child.Values, false)
+		found, err := foreignKeyParentChildCovered(h, parentRef, *job, parents, child.Values, old.Values)
 		if err != nil || found {
 			return false, err
 		}
@@ -314,6 +314,119 @@ func checkForeignKeyParent(
 	})
 }
 
+func foreignKeyParentChildCovered(
+	h FinishHost,
+	ref ids.ObjectRef,
+	job ForeignKeyJob,
+	rows *table.ForeignKeyRows,
+	child []sqltype.Value,
+	oldParent []sqltype.Value,
+) (bool, error) {
+	if !job.Definition.Period {
+		return foreignKeyParentExists(h, ref, job, rows, child, false)
+	}
+	input, _ := h.Environments()
+	if err := table.PrepareForeignKeyChild(h.Context(), job.Comparisons, child, job.ChildKey, input); err != nil {
+		return false, err
+	}
+	periodIdx, periodCmp, ok := table.TemporalForeignKeyPeriodComparison(job.Comparisons)
+	if !ok {
+		return false, fmt.Errorf("stuntgres: missing temporal foreign-key period comparison")
+	}
+	needed, err := periodCmp.Comparison.PeriodPlan().Intersect(h.Context(), child[periodCmp.Child], oldParent[periodCmp.Parent], input)
+	if err != nil {
+		return false, err
+	}
+	job.ChildKey[periodIdx] = needed
+	return temporalForeignKeyParentCovered(h, ref, job, rows, job.ChildKey, false)
+}
+
+func temporalForeignKeyParentCovered(
+	h FinishHost,
+	ref ids.ObjectRef,
+	job ForeignKeyJob,
+	rows *table.ForeignKeyRows,
+	preparedKey []sqltype.Value,
+	lockParent bool,
+) (bool, error) {
+	input, _ := h.Environments()
+	periodIdx, _, ok := table.TemporalForeignKeyPeriodComparison(job.Comparisons)
+	if !ok {
+		return false, fmt.Errorf("stuntgres: missing temporal foreign-key period comparison")
+	}
+	targetPeriod := preparedKey[periodIdx]
+	for {
+		matches, err := table.CollectTemporalForeignKeyParents(h.Context(), job.Index, job.Comparisons, *rows, preparedKey, input)
+		if err != nil || len(matches) == 0 {
+			return false, err
+		}
+		if !lockParent {
+			return table.TemporalForeignKeyCovered(h.Context(), job.Comparisons, targetPeriod, matches, input)
+		}
+		hadCommitted := false
+		for _, m := range matches {
+			if m.Row.Born == 0 {
+				continue
+			}
+			hadCommitted = true
+			if err := h.GrantForeignKey(ref, m.Row, lock.ForKeyShare, rows.Storage); err != nil {
+				return false, err
+			}
+		}
+		if !hadCommitted {
+			return table.TemporalForeignKeyCovered(h.Context(), job.Comparisons, targetPeriod, matches, input)
+		}
+		if err := h.RefreshForeignKeyRows(ref, rows); err != nil {
+			return false, err
+		}
+		verified := make([]table.TemporalForeignKeyParent, 0, len(matches))
+		stale := false
+		for _, m := range matches {
+			if m.Row.Born == 0 {
+				verified = append(verified, m)
+				continue
+			}
+			if m.Locator.Position < 0 || m.Locator.Position >= len(rows.Committed) {
+				stale = true
+				break
+			}
+			parent := rows.Headers.Apply(rows.Committed[m.Locator.Position])
+			if parent.Row != m.Locator.Row || parent.Version != m.Locator.Version || !rows.CommittedLive(parent) {
+				stale = true
+				break
+			}
+			if err := h.PhysicalRowLock(ref, parent, lock.ForKeyShare); err != nil {
+				return false, err
+			}
+			stillMatches := true
+			for i, comparison := range job.Comparisons {
+				v := parent.Values[comparison.Parent]
+				if v.IsNull() {
+					stillMatches = false
+					break
+				}
+				order, err := comparison.Comparison.ComparePrepared(h.Context(), v, preparedKey[i], input)
+				if err != nil {
+					return false, err
+				}
+				if order != 0 {
+					stillMatches = false
+					break
+				}
+			}
+			if !stillMatches {
+				stale = true
+				break
+			}
+			verified = append(verified, table.TemporalForeignKeyParent{Row: parent, Locator: m.Locator})
+		}
+		if stale {
+			continue
+		}
+		return table.TemporalForeignKeyCovered(h.Context(), job.Comparisons, targetPeriod, verified, input)
+	}
+}
+
 // foreignKeyParentExists probes rows' FK index for child's parent key. With
 // lockParent it takes a key-share grant on an uncommitted-by-us match and
 // rechecks the exact version the index named, retrying on the current index.
@@ -328,6 +441,9 @@ func foreignKeyParentExists(
 	input, _ := h.Environments()
 	if err := table.PrepareForeignKeyChild(h.Context(), job.Comparisons, child, job.ChildKey, input); err != nil {
 		return false, err
+	}
+	if job.Definition.Period {
+		return temporalForeignKeyParentCovered(h, ref, job, rows, job.ChildKey, lockParent)
 	}
 	for {
 		matching, locator, err := table.FindForeignKeyParent(h.Context(), job.Index, job.Comparisons, *rows, job.ChildKey, input)

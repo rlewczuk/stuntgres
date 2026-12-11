@@ -194,7 +194,7 @@ func PhysicalSelfForeignKeyColumns(view catalog.Read, raw *parser.AlterTable, pr
 		if index.Address() == provider.Primary.Index {
 			continue
 		}
-		eligible, eligibilityErr := foreignKeyIndexEligible(old, index, attributes)
+		eligible, eligibilityErr := foreignKeyIndexEligible(old, index, attributes, foreign.Period || foreign.ReferencedPeriod)
 		if eligibilityErr != nil {
 			return eligibilityErr
 		}

@@ -207,6 +207,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			builder.boolean(row, 7, !c.NotValid)
 			builder.boolean(row, 16, c.ParentOID == 0)
 			builder.boolean(row, 18, c.ParentOID == 0 && table.Partition == nil)
+			builder.boolean(row, 19, c.Period)
 			if c.ParentOID != 0 {
 				builder.integer(row, 17, 1)
 			}
@@ -475,8 +476,12 @@ func (b *pgConstraintBuilder) foreignOperators(
 		if err != nil {
 			return err
 		}
+		opName := "="
+		if f.Period && i == len(f.Attributes)-1 {
+			opName = "&&"
+		}
 		for triple, pair := range inputs {
-			id, err := ConstraintOperator(catalog, "=", pair[0], pair[1])
+			id, err := ConstraintOperator(catalog, opName, pair[0], pair[1])
 			if err != nil {
 				return err
 			}

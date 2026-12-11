@@ -262,7 +262,7 @@ func stagePartitionCheckForeignKey(h Host, view catalog.Read, parent, leaf *cata
 }
 
 func stagePartitionForeignKeyClone(h Host, view catalog.Read, owner, target, backing *catalog.Relation, clone catalog.ForeignKeyConstraint, first, end int) (catalog.ForeignKeyConstraint, error) {
-	eligible, err := foreignKeyIndexEligible(target, backing, clone.Referenced)
+	eligible, err := foreignKeyIndexEligible(target, backing, clone.Referenced, clone.Period)
 	if err != nil {
 		return clone, err
 	}

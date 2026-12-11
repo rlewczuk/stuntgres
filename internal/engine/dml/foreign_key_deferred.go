@@ -111,7 +111,7 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 			if err != nil || !match {
 				return false, err
 			}
-			found, err := foreignKeyParentExists(h, payload.Parent, job, &parentRows, row.Values, false)
+			found, err := foreignKeyParentChildCovered(h, payload.Parent, job, &parentRows, row.Values, payload.Old.Values)
 			if err != nil || found {
 				return false, err
 			}
@@ -196,6 +196,34 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 // not SQL executed by an alternate enforcement path.
 func ForeignKeyCheckQuery(job ForeignKeyJob, schema string) string {
 	var query strings.Builder
+	if job.Definition.Period {
+		periodIdx, periodCmp, ok := table.TemporalForeignKeyPeriodComparison(job.Comparisons)
+		if ok {
+			query.WriteString("SELECT 1 FROM (SELECT ")
+			query.WriteString(catalog.QuoteIdentifier(job.Parent.Columns[periodCmp.Parent].Name))
+			query.WriteString(" AS r FROM ONLY ")
+			query.WriteString(catalog.QuoteIdentifier(schema))
+			query.WriteByte('.')
+			query.WriteString(catalog.QuoteIdentifier(job.Parent.Name()))
+			query.WriteString(" x WHERE ")
+			for i, c := range job.Comparisons {
+				if i != 0 {
+					query.WriteString(" AND ")
+				}
+				query.WriteString(catalog.QuoteIdentifier(job.Parent.Columns[c.Parent].Name))
+				if c.Period {
+					query.WriteString(" OPERATOR(pg_catalog.&&) $")
+				} else {
+					query.WriteString(" OPERATOR(pg_catalog.=) $")
+				}
+				query.WriteString(strconv.Itoa(i + 1))
+			}
+			query.WriteString(" FOR KEY SHARE OF x) x1 HAVING $")
+			query.WriteString(strconv.Itoa(periodIdx + 1))
+			query.WriteString(" OPERATOR(pg_catalog.<@) pg_catalog.range_agg(x1.r)")
+			return query.String()
+		}
+	}
 	query.WriteString("SELECT 1 FROM ONLY ")
 	query.WriteString(catalog.QuoteIdentifier(schema))
 	query.WriteByte('.')

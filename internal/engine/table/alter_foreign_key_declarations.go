@@ -48,7 +48,8 @@ func (a *AlterForeignKeyDeclaration) Equal(b *AlterForeignKeyDeclaration) bool {
 	return a.Action == b.Action && a.ConstraintIndex == b.ConstraintIndex && a.Name == b.Name &&
 		x.Name == y.Name && slices.Equal(x.Columns, y.Columns) && slices.Equal(x.Target.Parts, y.Target.Parts) &&
 		slices.Equal(x.Referenced, y.Referenced) && slices.Equal(x.DeleteColumns, y.DeleteColumns) &&
-		x.Full == y.Full && x.NotValid == y.NotValid && x.NotEnforced == y.NotEnforced &&
+		x.Full == y.Full && x.Period == y.Period && x.ReferencedPeriod == y.ReferencedPeriod &&
+		x.NotValid == y.NotValid && x.NotEnforced == y.NotEnforced &&
 		x.EnforcementSet == y.EnforcementSet && x.EnforcementPos == y.EnforcementPos &&
 		x.Deferrable == y.Deferrable && x.InitiallyDeferred == y.InitiallyDeferred &&
 		x.Pos == y.Pos && x.NamedDeclarationPos == y.NamedDeclarationPos &&

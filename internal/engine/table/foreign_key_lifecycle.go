@@ -85,7 +85,7 @@ func RebuildAlterForeignKeys(h ddl.Host, parent *catalog.Relation, transformatio
 			if !ok {
 				return nil, ids.ErrCatalogReplaced
 			}
-			index, err := foreignKeyIndex(view, target, c.Referenced)
+			index, err := foreignKeyIndex(view, target, c.Referenced, c.Period)
 			if err != nil {
 				return nil, err
 			}

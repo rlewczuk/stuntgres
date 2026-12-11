@@ -20,6 +20,7 @@ type ForeignKeyConstraint struct {
 	Target                        ids.ObjectAddress
 	Referenced                    []int32
 	Index                         ids.ObjectAddress
+	Period                        bool
 	Full                          bool
 	UpdateAction                  parser.ForeignKeyAction
 	DeleteAction                  parser.ForeignKeyAction

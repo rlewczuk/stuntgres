@@ -22,6 +22,7 @@ func installedForeignKey(base catalog.Read, address ids.ObjectAddress, f catalog
 		}
 		if old.ParentOID == f.ParentOID && old.Name == f.Name &&
 			old.Target == f.Target &&
+			old.Period == f.Period &&
 			old.Full == f.Full &&
 			(old.NotValid == f.NotValid && old.NotEnforced == f.NotEnforced ||
 				old.OID != 0 && old.OID == f.OID && old.Index == f.Index && (old.NotEnforced != f.NotEnforced || old.NotValid && !f.NotValid)) &&
@@ -49,7 +50,7 @@ func AlterForeignKeyIndex(view catalog.Read, target ids.ObjectAddress, raw parse
 	if len(raw.Referenced) == 0 {
 		for _, key := range parent.Constraints.Unique {
 			if key.Primary {
-				if key.Deferrable {
+				if key.Deferrable || key.WithoutOverlaps != raw.Period {
 					return ids.ObjectAddress{}
 				}
 				return key.Index
@@ -59,7 +60,7 @@ func AlterForeignKeyIndex(view catalog.Read, target ids.ObjectAddress, raw parse
 		attributes, _ = foreignKeyAttributes(parent, raw.Referenced)
 	}
 	if len(attributes) != 0 {
-		if index, err := foreignKeyIndex(view, parent, attributes); err == nil {
+		if index, err := foreignKeyIndex(view, parent, attributes, raw.Period || raw.ReferencedPeriod); err == nil {
 			return index.Address()
 		}
 	}
@@ -140,7 +141,7 @@ func CheckForeignKeyDefinitionProviders(
 			if !ok {
 				return ids.ErrCatalogReplaced
 			}
-			eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced)
+			eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced, f.Period)
 			if err != nil {
 				return err
 			}

@@ -167,7 +167,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 			}
 			slots[at] = slices.Index(parent.Attributes, attribute)
 		}
-		if idx.SQLIndex.Unique && !idx.SQLIndex.HasExclusion() && simple && idx.SQLIndex.Predicate == nil {
+		if idx.SQLIndex.Unique && !idx.SQLIndex.IsExclusion() && simple && idx.SQLIndex.Predicate == nil {
 			for _, slot := range slots[:len(idx.SQLIndex.Keys)] {
 				if !slices.Contains(b.KeySlots, slot) {
 					b.KeySlots = append(b.KeySlots, slot)

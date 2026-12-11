@@ -2,6 +2,7 @@ package table
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
@@ -62,6 +63,7 @@ func ResolveAlterForeignKeys(child *catalog.Relation, scheduled []AlterForeignKe
 			key.Name != selected.Name ||
 			key.Target != selected.Target ||
 			key.Index != selected.Index ||
+			key.Period != selected.Period ||
 			key.Full != selected.Full ||
 			key.UpdateAction != selected.UpdateAction ||
 			key.DeleteAction != selected.DeleteAction ||
@@ -191,6 +193,17 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 	return v.validateRows(ctx, child, parent, f, comparisons, func(row []sqltype.Value) (bool, error) {
 		if err := PrepareForeignKeyChild(ctx, comparisons, row, key, v.Input); err != nil {
 			return false, err
+		}
+		if f.Period {
+			matches, err := CollectTemporalForeignKeyParents(ctx, index, comparisons, parents, key, v.Input)
+			if err != nil || len(matches) == 0 {
+				return false, err
+			}
+			periodIdx, _, ok := TemporalForeignKeyPeriodComparison(comparisons)
+			if !ok {
+				return false, fmt.Errorf("stuntgres: missing temporal foreign-key period comparison")
+			}
+			return TemporalForeignKeyCovered(ctx, comparisons, key[periodIdx], matches, v.Input)
 		}
 		match, _, err := FindForeignKeyParent(ctx, index, comparisons, parents, key, v.Input)
 		return match.Row != 0, err
