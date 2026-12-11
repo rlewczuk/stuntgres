@@ -40,7 +40,7 @@ func (b *Binder) SameSubqueryTarget(a, c expr.Expr) bool {
 	var occurrences [16]QueryTargetOccurrence
 	var ctes [16][2]*plan.CTEDefinition
 	comparison := QueryTargetComparison{Frames: frames[:0], Occurrences: occurrences[:0], ctes: ctes[:0]}
-	return b.sameGroupExpressionIn(a, c, &comparison)
+	return b.sameGroupExpressionIn(a, c, &comparison, nil)
 }
 func (c *QueryTargetComparison) SameFrame(a, b uint32) bool {
 	if c != nil {
@@ -85,7 +85,7 @@ func (c *QueryTargetComparison) expressions(b *Binder, a, d []expr.Expr) bool {
 		return false
 	}
 	for i, e := range a {
-		if !b.sameGroupExpressionIn(e, d[i], c) {
+		if !b.sameGroupExpressionIn(e, d[i], c, nil) {
 			return false
 		}
 	}
@@ -106,7 +106,7 @@ func (c *QueryTargetComparison) order(b *Binder, a, d []plan.SortKey) bool {
 			k.NullsFirst != o.NullsFirst ||
 			k.Output != o.Output ||
 			k.PeerDemand != o.PeerDemand ||
-			!b.sameGroupExpressionIn(k.Expression, o.Expression, c) {
+			!b.sameGroupExpressionIn(k.Expression, o.Expression, c, nil) {
 			return false
 		}
 	}
@@ -119,8 +119,8 @@ func (c *QueryTargetComparison) window(b *Binder, a, d plan.WindowSpec) bool {
 		a.Frame.Exclusion == d.Frame.Exclusion &&
 		a.Frame.Start.Kind == d.Frame.Start.Kind &&
 		a.Frame.End.Kind == d.Frame.End.Kind &&
-		b.sameGroupExpressionIn(a.Frame.Start.Offset, d.Frame.Start.Offset, c) &&
-		b.sameGroupExpressionIn(a.Frame.End.Offset, d.Frame.End.Offset, c) &&
+		b.sameGroupExpressionIn(a.Frame.Start.Offset, d.Frame.Start.Offset, c, nil) &&
+		b.sameGroupExpressionIn(a.Frame.End.Offset, d.Frame.End.Offset, c, nil) &&
 		len(a.Grouping) == len(d.Grouping) &&
 		c.expressions(b, a.Partition, d.Partition) &&
 		c.order(b, a.Order, d.Order)
@@ -164,7 +164,7 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 	if !c.SameQuery(b, left, otherLeft) || !c.SameQuery(b, right, otherRight) {
 		return false
 	}
-	same := func(a, d expr.Expr) bool { return b.sameGroupExpressionIn(a, d, c) }
+	same := func(a, d expr.Expr) bool { return b.sameGroupExpressionIn(a, d, c, nil) }
 	switch n := a.(type) {
 	case *plan.FunctionFromNode:
 		o, ok := d.(*plan.FunctionFromNode)

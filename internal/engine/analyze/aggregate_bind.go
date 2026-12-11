@@ -32,10 +32,10 @@ func SameDefinitionExpression(a, other expr.Expr) bool {
 }
 
 func (b *Binder) SameGroupExpression(a, other expr.Expr) bool {
-	return b.sameGroupExpressionIn(a, other, nil)
+	return b.sameGroupExpressionIn(a, other, nil, nil)
 }
 
-func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTargetComparison, owners ...*ownerRowComparison) bool {
+func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTargetComparison, owner *ownerRowComparison) bool {
 	if a == nil || other == nil {
 		return a == nil && other == nil
 	}
@@ -48,10 +48,6 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		a.CollationIndeterminate() != other.CollationIndeterminate() ||
 		!checkDefinitionEquality && (a.ExplicitCollation().Character > 0) != (other.ExplicitCollation().Character > 0) {
 		return false
-	}
-	var owner *ownerRowComparison
-	if len(owners) != 0 {
-		owner = owners[0]
 	}
 	same := b.SameGroupExpression
 	if comparison != nil || owner != nil {
@@ -370,67 +366,8 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 	case plan.ExtensionPathsExpr:
 		o, ok := other.(plan.ExtensionPathsExpr)
 		return ok && same(e.Arg, o.Arg)
-	case plan.InstalledSoundexExpr:
-		o, ok := other.(plan.InstalledSoundexExpr)
-		if !ok || e.Ref != o.Ref || e.Procedure.Revision() != o.Procedure.Revision() || e.Function != o.Function || len(e.Args) != len(o.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !same(e.Args[i], o.Args[i]) {
-				return false
-			}
-		}
-		return true
-	case plan.InstalledMetaphoneExpr:
-		o, ok := other.(plan.InstalledMetaphoneExpr)
-		if !ok || e.Ref != o.Ref || e.Procedure.Revision() != o.Procedure.Revision() || e.Function != o.Function || len(e.Args) != len(o.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !same(e.Args[i], o.Args[i]) {
-				return false
-			}
-		}
-		return true
-	case plan.InstalledLevenshteinExpr:
-		o, ok := other.(plan.InstalledLevenshteinExpr)
-		if !ok || e.Ref != o.Ref || e.Procedure.Revision() != o.Procedure.Revision() || e.Function != o.Function || len(e.Args) != len(o.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !same(e.Args[i], o.Args[i]) {
-				return false
-			}
-		}
-		return true
-	case plan.InstalledUUIDOsspExpr:
-		o, ok := other.(plan.InstalledUUIDOsspExpr)
-		if !ok || e.Ref != o.Ref || e.Procedure != o.Procedure || e.Name != o.Name || len(e.Args) != len(o.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !same(e.Args[i], o.Args[i]) {
-				return false
-			}
-		}
-		return true
-	case plan.InstalledCryptoExpr:
-		o, ok := other.(plan.InstalledCryptoExpr)
-		if !ok || e.Ref != o.Ref || e.Procedure.Revision() != o.Procedure.Revision() || e.Plan != o.Plan || len(e.Args) != len(o.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !same(e.Args[i], o.Args[i]) {
-				return false
-			}
-		}
-		return true
-	case plan.InstalledTextExpr:
-		o, ok := other.(plan.InstalledTextExpr)
-		return ok && e.Ref == o.Ref && e.Procedure.Revision() == o.Procedure.Revision() && same(e.Dictionary, o.Dictionary) && same(e.Arg, o.Arg)
 	case expr.GroupIdentity:
-		// Function nodes compare their own identity; installed-routine
-		// wrappers that embed one keep their explicit cases above.
+		// Function nodes and installed-routine wrappers compare their own identity.
 		return e.SameGroup(other, same, checkDefinitionEquality)
 	}
 	return false
@@ -628,78 +565,40 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		e.Otherwise = rewrite(e.Otherwise)
 		stage(&e.Info)
 		bound = e
-	case plan.InstalledSoundexExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		info := expr.InfoOf(e)
-		stage(&info)
-		e.Info = info
-		bound = e
-	case plan.InstalledMetaphoneExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		info := expr.InfoOf(e)
-		stage(&info)
-		e.Info = info
-		bound = e
-	case plan.InstalledLevenshteinExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		info := expr.InfoOf(e)
-		stage(&info)
-		e.Info = info
-		bound = e
-	case plan.InstalledXML2Expr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		stage(&e.Info)
-		bound = e
-	case plan.InstalledSSLInfoExpr:
-		e.Property = expr.Properties{Volatility: expr.Volatile}
-		if e.Arg != nil {
-			e.Arg = rewrite(e.Arg)
-			e.Property = expr.MergeProperties(e.Property, e.Arg.Properties())
-		}
-		stage(&e.Info)
-		bound = e
-	case plan.InstalledUUIDOsspExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		info := expr.InfoOf(e)
-		stage(&info)
-		e.Info = info
-		bound = e
-	case plan.InstalledCryptoExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		info := expr.InfoOf(e)
-		stage(&info)
-		e.Info = info
-		bound = e
-	case plan.InstalledTextExpr:
-		if e.Dictionary != nil {
-			e.Dictionary = rewrite(e.Dictionary)
-		}
-		e.Arg = rewrite(e.Arg)
-		stage(&e.Info)
-		bound = e
 	case expr.GroupLeaf:
 		// Childless leaf calls keep their metadata.
+	case plan.InstalledWrapper, plan.InstalledTextExpr:
+		_, isSSLInfo := bound.(plan.InstalledSSLInfoExpr)
+		var sslArg expr.Expr
+		next, _, failure := plan.MapInstalledChildren(bound, func(info expr.Info) expr.Info {
+			if isSSLInfo {
+				info.Property = expr.Properties{Volatility: expr.Volatile}
+				if sslArg != nil {
+					info.Property = expr.MergeProperties(info.Property, sslArg.Properties())
+				}
+			}
+			stage(&info)
+			return info
+		}, func(child expr.Expr) (expr.Expr, bool, error) {
+			if child == nil {
+				return nil, false, nil
+			}
+			rewritten, failure := b.RewriteGroup(child, keys)
+			if failure != nil {
+				return nil, false, failure
+			}
+			if isSSLInfo {
+				sslArg = rewritten
+			}
+			return rewritten, true, nil
+		})
+		if failure != nil {
+			return nil, failure
+		}
+		bound = next
 	case expr.Composite:
 		// Function nodes take rewritten children and their grouping-site
-		// metadata policy; installed-routine wrappers keep precedence above.
+		// metadata policy; installed-routine wrappers are handled above.
 		children := append([]expr.Expr(nil), e.Children()...)
 		for i := range children {
 			children[i] = rewrite(children[i])

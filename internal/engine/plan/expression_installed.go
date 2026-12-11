@@ -43,6 +43,22 @@ func (n InstalledTextExpr) ValidTypes() bool {
 			n.Dictionary != nil && n.dictionaryType != nil && n.Dictionary.ResultUsage().Type == n.dictionaryType)
 }
 
+func sameInstalledRevision(left, right RoutineCapture) bool {
+	return left.Ref == right.Ref && left.Procedure.Revision() == right.Procedure.Revision()
+}
+
+func sameInstalledArgs(left, right []expr.Expr, same func(a, b expr.Expr) bool) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !same(left[i], right[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 // Eval runs in the engine, which checks the captured provider first.
 func (n InstalledTextExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, err := nodeRuntimeOf(ctx)
@@ -50,6 +66,11 @@ func (n InstalledTextExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	return runtime.Installed().EvalInstalledText(n)
+}
+
+func (e InstalledTextExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
+	o, ok := other.(InstalledTextExpr)
+	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && same(e.Dictionary, o.Dictionary) && same(e.Arg, o.Arg)
 }
 
 // InstalledCryptoExpr is an installed pgcrypto routine.
@@ -93,6 +114,11 @@ func (e InstalledCryptoExpr) Rebuild(info expr.Info, children []expr.Expr) (expr
 	}
 	e.Pgcrypto = node.(functions.Pgcrypto)
 	return e, nil
+}
+
+func (e InstalledCryptoExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
+	o, ok := other.(InstalledCryptoExpr)
+	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && e.Plan == o.Plan && sameInstalledArgs(e.Args, o.Args, same)
 }
 
 // InstalledUUIDOsspExpr is an installed uuid-ossp generator. The embedded
@@ -180,6 +206,11 @@ func (e InstalledMetaphoneExpr) Rebuild(info expr.Info, children []expr.Expr) (e
 	return e, nil
 }
 
+func (e InstalledMetaphoneExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
+	o, ok := other.(InstalledMetaphoneExpr)
+	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && e.Function == o.Function && sameInstalledArgs(e.Args, o.Args, same)
+}
+
 // InstalledLevenshteinExpr is an installed fuzzystrmatch levenshtein routine.
 type InstalledLevenshteinExpr struct {
 	functions.Levenshtein
@@ -210,6 +241,11 @@ func (e InstalledLevenshteinExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	return e, nil
 }
 
+func (e InstalledLevenshteinExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
+	o, ok := other.(InstalledLevenshteinExpr)
+	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && e.Function == o.Function && sameInstalledArgs(e.Args, o.Args, same)
+}
+
 // InstalledSoundexExpr is an installed fuzzystrmatch soundex-family routine.
 type InstalledSoundexExpr struct {
 	functions.Soundex
@@ -238,4 +274,9 @@ func (e InstalledSoundexExpr) Rebuild(info expr.Info, children []expr.Expr) (exp
 	}
 	e.Soundex = node.(functions.Soundex)
 	return e, nil
+}
+
+func (e InstalledSoundexExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
+	o, ok := other.(InstalledSoundexExpr)
+	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && e.Function == o.Function && sameInstalledArgs(e.Args, o.Args, same)
 }
