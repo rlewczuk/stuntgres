@@ -3079,6 +3079,14 @@ names and OIDs. A remote SQL error supplies the SQLSTATE and message; the
 optional `false` flag reports it as a NOTICE instead. The flag does not
 suppress connection, caller admission or local row input failures.
 
+`dblink_exec` uses the default connection when no target is supplied. With a
+target, it first matches a named connection; otherwise it opens a connection
+for the call and closes it on success or failure. The endpoint returns the
+command status and controls its own transaction. A final row-producing result
+is rejected. `fail_on_error=false` converts an endpoint SQL error to a notice
+and the status `ERROR`; it does not suppress connection or caller admission
+errors.
+
 Normal restricted-role connect requires a nonempty password parsed from original
 conninfo before Open, then actual `password`, `md5` or `scram-sha-256` evidence
 afterward. Ambient/service/passfile secrets cannot satisfy the precheck; supplied

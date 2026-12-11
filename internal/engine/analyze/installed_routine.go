@@ -36,6 +36,7 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	buffercache := family == functions.PgBuffercacheExtension && signature == ""
 	interval := family == functions.SegExtension && signature == ""
 	query := family == functions.DblinkExtension && (text == "dblink" || text == "dblink_get_result")
+	dblinkExec := family == functions.DblinkExtension && text == "dblink_exec" && signature == ""
 	if interval {
 		if _, selected := sqltype.SegIntervalKind(text); !selected {
 			return nil, nil
@@ -47,12 +48,19 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 		}
 	}
 	var proc *catalog.Procedure
-	if selected := b.Clause.selectedProcedure; selected != nil && family == functions.TablefuncExtension && !crosstab && string(selected.Signature) != signature {
+	selected := b.Clause.selectedProcedure
+	// Unlike the fixed-shape connection calls, exec must consume the
+	// ordinary callable winner, including its choice for an unknown input.
+	if dblinkExec && extension.DblinkProviderOf(selected) != extension.StockDblink {
 		return nil, nil
 	}
-	if selected := b.Clause.selectedProcedure; selected != nil && selected.Implementation != nil {
+	if selected != nil && family == functions.TablefuncExtension && !crosstab && string(selected.Signature) != signature {
+		return nil, nil
+	}
+	if selected != nil && selected.Implementation != nil {
 		if !(string(selected.Signature) == signature ||
 			query && selected.Implementation == extension.StockDblink ||
+			dblinkExec ||
 			buffercache && extension.PgBuffercacheProviderOf(selected) == extension.StockPgBuffercache ||
 			crosstab && extension.TablefuncProviderOf(selected) == extension.StockTablefunc ||
 			pgstats && extension.PgstattupleProviderOf(selected) == extension.StockPgstattuple ||
@@ -179,6 +187,10 @@ func (r installedExtensionRoutine) TablefuncCrosstabSignature() string {
 }
 
 func (r installedExtensionRoutine) DblinkQuerySignature() string {
+	return string(r.procedure.Signature)
+}
+
+func (r installedExtensionRoutine) DblinkExecSignature() string {
 	return string(r.procedure.Signature)
 }
 

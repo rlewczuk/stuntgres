@@ -53,7 +53,7 @@ func (n InstalledDblinkConnectionExpr) Rebuild(info expr.Info, children []expr.E
 }
 func (n InstalledDblinkConnectionExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledDblinkConnectionExpr)
-	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Operation == o.Operation && n.Count == o.Count && n.ResultUsage() == o.ResultUsage()
+	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Operation == o.Operation && n.Count == o.Count && n.ExecHasFlag == o.ExecHasFlag && n.ResultUsage() == o.ResultUsage()
 }
 func (InstalledDblinkConnectionExpr) ScalarSourceOutName() string { return "" }
 func (n InstalledDblinkConnectionExpr) JumbleFields(s expr.StatementFields) {

@@ -27,9 +27,13 @@ var dblinkConnections = [...]struct {
 	{"dblink_get_connections", "dblink_get_connections", "", 1009, false, false},
 }
 
-// SupportsConnectionRoutine classifies the lifecycle declarations only.
+const dblinkExecFirstSlot = dblinkAsyncFirstSlot + len(dblinkAsyncMembers)
+
+var dblinkExecSignatures = [...]catalog.ProcedureSignature{"25,25", "25,25,16", "25", "25,16"}
+
+// SupportsConnectionRoutine classifies the lifecycle and exec declarations.
 func (p *DblinkProvider) SupportsConnectionRoutine(d *catalog.Procedure) bool {
-	return p.SupportsRoutineEnvironment(d) && d.Origin.Declaration < dblinkQueryFirstSlot
+	return p.SupportsRoutineEnvironment(d) && (d.Origin.Declaration < dblinkQueryFirstSlot || d.Origin.Declaration >= dblinkExecFirstSlot)
 }
 
 func ValidateDblinkConnectionCall(v catalog.Read, p *catalog.Procedure, call functions.DblinkConnection) error {

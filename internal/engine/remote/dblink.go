@@ -37,7 +37,7 @@ const (
 
 // DblinkOpen is registered before transport entry, while the core gateway holds
 // Engine.Mu. Only the admitted installed gateway receives it. Its completion
-// includes late-return cleanup and publication; replacement joins it unlocked.
+// includes late-return cleanup and, for one-shot commands, execution itself.
 type DblinkOpen struct {
 	holder           *Holder
 	op               *session.Operation
@@ -182,10 +182,7 @@ func (p *DblinkOpen) Publish() (catalog.ExternalSQLConnection, error) {
 	o, s := p.holder, p.holder.session
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
-	if err := session.PublicationOperationLocked(s.Token().Domain(), p.op); err != nil {
-		return nil, err
-	}
-	if err := p.ctx.Err(); err != nil {
+	if err := p.checkOperationLocked(); err != nil {
 		return nil, err
 	}
 	o.mu.Lock()
@@ -214,6 +211,13 @@ func (p *DblinkOpen) Publish() (catalog.ExternalSQLConnection, error) {
 		return old, nil
 	}
 	return nil, nil
+}
+
+func (p *DblinkOpen) checkOperationLocked() error {
+	if err := session.PublicationOperationLocked(p.holder.session.Token().Domain(), p.op); err != nil {
+		return err
+	}
+	return p.ctx.Err()
 }
 
 // Finish belongs to the opening goroutine. Detached generations cannot publish;

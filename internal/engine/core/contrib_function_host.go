@@ -73,7 +73,7 @@ func (r contribRuntime) DblinkAsync(
 
 func (r contribRuntime) DblinkConnection(
 	n plan.InstalledDblinkConnectionExpr,
-	values [2]sqltype.Value,
+	values [3]sqltype.Value,
 	caller authorization.PrincipalRef,
 ) (sqltype.Value, error) {
 	return r.Host.scope().dblinkConnection(n, values, caller)

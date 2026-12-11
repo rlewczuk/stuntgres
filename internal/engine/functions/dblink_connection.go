@@ -14,6 +14,7 @@ const (
 	DblinkConnectU
 	DblinkDisconnect
 	DblinkConnections
+	DblinkExec
 )
 
 func (op dblinkConnectionOperation) Name() string {
@@ -26,27 +27,65 @@ func (op dblinkConnectionOperation) Name() string {
 		return "dblink_disconnect"
 	case DblinkConnections:
 		return "dblink_get_connections"
+	case DblinkExec:
+		return "dblink_exec"
 	}
 	return ""
 }
 
-// DblinkConnection retains an operation and at most two typed operands, never
+// DblinkConnection retains an operation and at most three typed operands, never
 // a provider, owner, connection, conninfo value or caller authority.
 type DblinkConnection struct {
 	expr.Info
-	Operation dblinkConnectionOperation
-	Args      [2]expr.Expr
-	Count     int
+	Operation   dblinkConnectionOperation
+	Args        [3]expr.Expr
+	Count       int
+	ExecHasFlag bool // The selected declaration ends in BOOL, regardless of its value.
+}
+
+func (n DblinkConnection) validShape() bool {
+	if n.ExecHasFlag && n.Operation != DblinkExec {
+		return false
+	}
+	switch n.Operation {
+	case DblinkConnect, DblinkConnectU:
+		return n.Count == 1 || n.Count == 2
+	case DblinkDisconnect:
+		return n.Count == 0 || n.Count == 1
+	case DblinkConnections:
+		return n.Count == 0
+	case DblinkExec:
+		if n.ExecHasFlag {
+			return n.Count == 2 || n.Count == 3
+		}
+		return n.Count == 1 || n.Count == 2
+	}
+	return false
+}
+
+func (n DblinkConnection) argumentType(i int) sqltype.ID {
+	if n.ExecHasFlag && i == n.Count-1 {
+		return sqltype.Bool
+	}
+	return sqltype.Text
 }
 
 func (n DblinkConnection) Signature() string {
+	if !n.validShape() {
+		return "invalid"
+	}
 	switch n.Count {
 	case 0:
 		return ""
 	case 1:
 		return "25"
 	case 2:
+		if n.ExecHasFlag {
+			return "25,16"
+		}
 		return "25,25"
+	case 3:
+		return "25,25,16"
 	}
 	return "invalid"
 }
@@ -57,7 +96,7 @@ func (n DblinkConnection) ResultOID() uint32 {
 	return 25
 }
 func bindDblinkConnection(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
-	var small [2]Argument
+	var small [3]Argument
 	operands := small[:]
 	if len(raw.Args) > len(small) {
 		operands = make([]Argument, len(raw.Args))
@@ -85,31 +124,44 @@ func bindDblinkConnection(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 		call.Operation = DblinkDisconnect
 	case "dblink_get_connections":
 		call.Operation = DblinkConnections
+	case "dblink_exec":
+		call.Operation = DblinkExec
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid dblink connection binding")
 	}
-	routine, err := b.InstalledRoutine(raw.Name, DblinkExtension, call.Signature())
+	signature := ""
+	if call.Operation != DblinkExec {
+		signature = call.Signature()
+	}
+	routine, err := b.InstalledRoutine(raw.Name, DblinkExtension, signature)
 	if err != nil {
 		return nil, err
 	}
 	valid := routine != nil && !raw.ResolutionOnly && !raw.Variadic && !raw.Star && len(raw.ArgNames) == 0
-	switch call.Operation {
-	case DblinkConnect, DblinkConnectU:
-		valid = valid && (call.Count == 1 || call.Count == 2)
-	case DblinkDisconnect:
-		valid = valid && call.Count <= 1
-	case DblinkConnections:
-		valid = valid && call.Count == 0
+	if valid && call.Operation == DblinkExec {
+		declaration, ok := routine.(interface{ DblinkExecSignature() string })
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: missing dblink_exec declaration")
+		}
+		selectedSignature := declaration.DblinkExecSignature()
+		call.ExecHasFlag = selectedSignature == "25,16" || selectedSignature == "25,25,16"
+		signature = call.Signature()
+		valid = signature == selectedSignature
 	}
-	if valid {
-		for _, arg := range operands {
+	var formals [3]sqltype.Usage
+	if valid && signature != "invalid" {
+		for i, arg := range operands {
+			formal := b.Type(call.argumentType(i)).Usage()
+			formals[i] = formal
 			if arg.Usage.Type != nil {
-				if _, err := sqltype.PlanCoercion(arg.Usage, b.Type(sqltype.Text).Usage(), sqltype.Implicit); err != nil {
+				if _, err := sqltype.PlanCoercion(arg.Usage, formal, sqltype.Implicit); err != nil {
 					valid = false
 					break
 				}
 			}
 		}
+	} else {
+		valid = false
 	}
 	if !valid {
 		return nil, b.SignatureError(raw.Name, raw.Pos, installedArgumentNames(b, raw, operands))
@@ -122,7 +174,7 @@ func bindDblinkConnection(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	}
 	properties := expr.Properties{Volatility: expr.Volatile, StageDependent: true}
 	for i, arg := range operands {
-		call.Args[i], err = b.CoerceArgument(arg, CoercionRequest{Intent: DirectFormalArgument, Target: b.Type(sqltype.Text).Usage()})
+		call.Args[i], err = b.CoerceArgument(arg, CoercionRequest{Intent: DirectFormalArgument, Target: formals[i]})
 		if err != nil {
 			return nil, err
 		}
@@ -141,20 +193,11 @@ func (n DblinkConnection) Children() []expr.Expr {
 	return n.Args[:n.Count:n.Count]
 }
 func (n DblinkConnection) ValidateArguments(children []expr.Expr) error {
-	valid := n.Count >= 0 && n.Count <= 2 && n.Operation <= DblinkConnections
-	switch n.Operation {
-	case DblinkConnect, DblinkConnectU:
-		valid = valid && n.Count >= 1
-	case DblinkDisconnect:
-		valid = valid && n.Count <= 1
-	case DblinkConnections:
-		valid = valid && n.Count == 0
-	}
-	if !valid || len(children) != n.Count {
+	if !n.validShape() || len(children) != n.Count {
 		return fmt.Errorf("stuntgres: invalid dblink connection arity")
 	}
-	for _, child := range children {
-		if child == nil || child.ResultUsage().Type == nil || child.ResultUsage().Type.BaseType().ID() != sqltype.Text {
+	for i, child := range children {
+		if child == nil || child.ResultUsage().Type == nil || child.ResultUsage().Type.BaseType().ID() != n.argumentType(i) {
 			return fmt.Errorf("stuntgres: invalid dblink connection argument")
 		}
 	}
@@ -166,6 +209,7 @@ func (n DblinkConnection) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	}
 	n.Info = info
 	copy(n.Args[:], children)
+	clear(n.Args[n.Count:])
 	return n, nil
 }
 func (DblinkConnection) IntrinsicVolatility() expr.Volatility { return expr.Volatile }

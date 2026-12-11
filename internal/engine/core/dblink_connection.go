@@ -58,12 +58,21 @@ func dblinkOpenError(err error) error {
 	return err
 }
 
+func (s *StatementScope) dblinkCallerLocked(n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef) (AuthorizationView, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err == nil {
+		auth.State.CurrentUser = caller
+		err = contrib.ValidateDblinkConnection(auth, n)
+	}
+	return auth, err
+}
+
 // Called after exec's installed admission, argument evaluation and strictness.
 // The shared environment below installs the current body's owner/configuration;
 // native expression body initialization alone does not install that environment.
 func (s *StatementScope) dblinkConnection(
 	n plan.InstalledDblinkConnectionExpr,
-	values [2]sqltype.Value,
+	values [3]sqltype.Value,
 	caller authorization.PrincipalRef,
 ) (result sqltype.Value, err error) {
 	e := s.Engine()
@@ -72,12 +81,7 @@ func (s *StatementScope) dblinkConnection(
 	// Preserve cancellation while removing any enclosing FDW-private context tag.
 	ctx := catalog.WithoutExternalSQLContext(s.executionContext())
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
-	if err == nil {
-		callerAuth := auth
-		callerAuth.State.CurrentUser = caller
-		err = contrib.ValidateDblinkConnection(callerAuth, n)
-	}
+	auth, err := s.dblinkCallerLocked(n, caller)
 	if err != nil {
 		e.Mu.Unlock()
 		return sqltype.Value{}, err
@@ -90,6 +94,9 @@ func (s *StatementScope) dblinkConnection(
 		return sqltype.Value{}, err
 	}
 	defer func() { err = leave(err) }()
+	if n.Operation == functions.DblinkExec {
+		return s.dblinkExec(ctx, n, values, caller)
+	}
 	e.Mu.Lock()
 	call, err := s.admitDblinkCallLocked(ctx, n, values)
 	e.Mu.Unlock()
@@ -134,11 +141,7 @@ func (s *StatementScope) dblinkConnection(
 		return sqltype.Value{}, err
 	}
 	e.Mu.Lock()
-	currentAuth, err := s.RoutineAuthorizationLocked()
-	if err == nil {
-		currentAuth.State.CurrentUser = caller
-		err = contrib.ValidateDblinkConnection(currentAuth, n)
-	}
+	_, err = s.dblinkCallerLocked(n, caller)
 	var old catalog.ExternalSQLConnection
 	if err == nil {
 		old, err = pending.Publish()
@@ -157,8 +160,7 @@ func (s *StatementScope) dblinkConnection(
 
 // dblinkCall is what the admission window of a dblink call leaves for the
 // unlocked work after it: the session's external SQL holder, the connection
-// name and, for dblink_connect, the acting role, the request and the reserved
-// connection.
+// name and, for dblink_connect, the reserved open.
 type dblinkCall struct {
 	owner   *remote.Holder
 	name    string
@@ -167,18 +169,24 @@ type dblinkCall struct {
 	pending *remote.DblinkOpen
 }
 
-// admitDblinkCallLocked reauthorizes the call inside its routine environment
-// and reads the session's holder; for dblink_connect it also validates the
-// request and reserves the connection.
-func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [2]sqltype.Value) (dblinkCall, error) {
-	auth, err := s.RoutineAuthorizationLocked()
-	if err != nil {
-		return dblinkCall{}, err
-	}
+// The Engine lock serializes this holder capture with native replacement.
+func (s *StatementScope) dblinkOwnerLocked() *remote.Holder {
 	physical := s.Op.Session
 	physical.Mu.Lock()
 	owner := PayloadOf(physical).externalSQL
 	physical.Mu.Unlock()
+	return owner
+}
+
+// admitDblinkCallLocked reauthorizes the call inside its routine environment
+// and reads the session's holder; for dblink_connect it also validates the
+// request and reserves the connection.
+func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value) (dblinkCall, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	owner := s.dblinkOwnerLocked()
 	if n.Operation == functions.DblinkConnections {
 		return dblinkCall{owner: owner}, nil
 	}
@@ -218,9 +226,9 @@ func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.Insta
 	}
 	if owner == nil {
 		owner, err = s.externalSQLHolder()
-	}
-	if err != nil {
-		return dblinkCall{}, err
+		if err != nil {
+			return dblinkCall{}, err
+		}
 	}
 	pending, err := owner.BeginDblink(ctx, s.Op, opening.provider, opening.request, name, named)
 	if err != nil {

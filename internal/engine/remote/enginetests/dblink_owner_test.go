@@ -74,18 +74,31 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	finishUnnamed()
 	finishEmpty()
 
+	t.Run("reserved-open", func(t *testing.T) { testDblinkPendingDetach(t, op, owner, request, false) })
+	t.Run("transient-open", func(t *testing.T) { testDblinkPendingDetach(t, op, owner, request, true) })
+}
+
+func testDblinkPendingDetach(t *testing.T, op *session.Operation, owner *remote.Holder, request catalog.ExternalSQLConnectRequest, transient bool) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(op.Context(), 10*time.Second)
 	defer cancel()
 	entered, canceled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	late := errors.New("negative provider late rejection")
-	provider = &catalog.ExternalSQLProviderDefinition{Name: "negative-only", Version: "1", Provider: rejectingDblinkOpen(func(ctx context.Context) error {
+	provider := &catalog.ExternalSQLProviderDefinition{Name: "negative-only", Version: "1", Provider: rejectingDblinkOpen(func(ctx context.Context) error {
 		close(entered)
 		<-ctx.Done()
 		close(canceled)
 		<-release
 		return late
 	})}
-	waiting, err := owner.BeginDblink(ctx, op, provider, request, "generation", true)
+	var waiting *remote.DblinkOpen
+	var err error
+	if transient {
+		waiting, err = owner.BeginDblinkQuery(ctx, op, provider, request)
+	} else {
+		waiting, err = owner.BeginDblink(ctx, op, provider, request, "generation", true)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +132,12 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	case <-entered:
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+	if _, ok := owner.LookupDblink("", false); ok {
+		t.Fatal("pending Open was visible as an established connection")
+	}
+	if _, ok := owner.LookupDblink("generation", true); ok || len(owner.DblinkNames()) != 0 {
+		t.Fatal("pending Open was visible as an established connection")
 	}
 	detached := owner.DetachDblink()
 	closed := make(chan error, 1)
@@ -160,7 +179,10 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("detached cleanup did not finish", ctx.Err())
 	}
-	if len(owner.DblinkNames()) != 0 {
+	if _, ok := owner.LookupDblink("", false); ok {
+		t.Fatal("late failure left a published name")
+	}
+	if _, ok := owner.LookupDblink("generation", true); ok || len(owner.DblinkNames()) != 0 {
 		t.Fatal("late failure left a published name")
 	}
 }

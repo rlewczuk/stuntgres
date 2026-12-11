@@ -95,6 +95,9 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
 		switch {
+		case slot >= dblinkExecFirstSlot:
+			proc.Display.Source = "dblink_exec"
+			proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		case slot >= dblinkAsyncFirstSlot:
 			proc.Display.Source = dblinkAsyncMembers[slot-dblinkAsyncFirstSlot].symbol
 		case slot >= dblinkQueryFirstSlot:
@@ -163,6 +166,17 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			member.signature,
 			ids.OID(member.result),
 			dblinkAsyncDeclaration(member.returnsSet, member.rows),
+		); err != nil {
+			return err
+		}
+	}
+	for i, signature := range dblinkExecSignatures {
+		if err := createProcedure(
+			dblinkExecFirstSlot+i,
+			"dblink_exec",
+			signature,
+			25,
+			catalog.InstalledRoutineDeclaration{Parallel: 'r'},
 		); err != nil {
 			return err
 		}
@@ -266,10 +280,12 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	} else if in.slot >= dblinkQueryFirstSlot && in.slot < dblinkAsyncFirstSlot {
 		id.name, id.sqlName, id.signature, id.result = dblinkQuerySymbol, "dblink", dblinkQuerySignatures[in.slot-dblinkQueryFirstSlot], 2249
 		declaration = dblinkQueryDeclaration()
-	} else if in.slot >= dblinkAsyncFirstSlot && in.slot < dblinkMemberCount {
+	} else if in.slot >= dblinkAsyncFirstSlot && in.slot < dblinkExecFirstSlot {
 		member := dblinkAsyncMembers[in.slot-dblinkAsyncFirstSlot]
 		id.name, id.sqlName, id.signature, id.result = member.symbol, member.name, member.signature, ids.OID(member.result)
 		declaration = dblinkAsyncDeclaration(member.returnsSet, member.rows)
+	} else if in.slot >= dblinkExecFirstSlot && in.slot < dblinkMemberCount {
+		id.name, id.sqlName, id.signature, id.result = "dblink_exec", "dblink_exec", dblinkExecSignatures[in.slot-dblinkExecFirstSlot], 25
 	} else {
 		return id, false
 	}

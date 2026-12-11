@@ -32,16 +32,17 @@ type ExternalSQLProvider struct {
 func (p *ExternalSQLProvider) OpenCalls() uint64 { return p.openCalls.Load() }
 
 type ExternalSQLWire struct {
-	closeError    error
-	mutateResult  func([]stuntgres.ExternalSQLResult)
-	conn          *pgconn.PgConn
-	socket        syscall.RawConn
-	info          stuntgres.ExternalSQLConnectionInfo
-	events        []stuntgres.ExternalSQLNotification // Command serialization owns input.
-	executions    atomic.Uint64
-	cancellations atomic.Uint64
-	closes        atomic.Uint64
-	fetches       atomic.Uint64
+	closeError                error
+	mutateResult              func([]stuntgres.ExternalSQLResult)
+	ignoreExecuteCancellation func(*ExternalSQLWire, string) bool
+	conn                      *pgconn.PgConn
+	socket                    syscall.RawConn
+	info                      stuntgres.ExternalSQLConnectionInfo
+	events                    []stuntgres.ExternalSQLNotification // Command serialization owns input.
+	executions                atomic.Uint64
+	cancellations             atomic.Uint64
+	closes                    atomic.Uint64
+	fetches                   atomic.Uint64
 }
 
 func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.ExternalSQLConnectRequest) (stuntgres.ExternalSQLConnection, error) {
@@ -134,6 +135,7 @@ func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.Extern
 	p.opened = append(p.opened, wire)
 	hook := p.faults.AfterOpen
 	wire.closeError, wire.mutateResult = p.faults.CloseError, p.faults.MutateResult
+	wire.ignoreExecuteCancellation = p.faults.IgnoreExecuteCancellation
 	nilSuccess := p.faults.NilSuccess
 	request.Conninfo, request.ServerOptions, request.MappingOptions = "", nil, nil
 	p.requests = append(p.requests, request)
@@ -150,6 +152,9 @@ func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.Extern
 
 func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.ExternalSQLResult, error) {
 	w.executions.Add(1)
+	if w.ignoreExecuteCancellation != nil && w.ignoreExecuteCancellation(w, q) {
+		ctx = context.WithoutCancel(ctx)
+	}
 	reader := w.conn.Exec(ctx, q)
 	var out []stuntgres.ExternalSQLResult
 	for reader.NextResult() {
@@ -209,11 +214,17 @@ func (w *ExternalSQLWire) Cancel(ctx context.Context) error {
 func (w *ExternalSQLWire) Info() stuntgres.ExternalSQLConnectionInfo { return w.info }
 func (w *ExternalSQLWire) Close(ctx context.Context) error {
 	w.closes.Add(1)
-	if err := w.conn.Close(ctx); err != nil {
+	err := w.conn.Close(ctx)
+	<-w.CleanupDone()
+	if err != nil {
 		return err
 	}
 	return w.closeError
 }
+
+// CleanupDone closes when pgconn finishes cleaning up its transport.
+func (w *ExternalSQLWire) CleanupDone() <-chan struct{} { return w.conn.CleanupDone() }
+
 func (w *ExternalSQLWire) DrainNotifications(ctx context.Context) ([]stuntgres.ExternalSQLNotification, error) {
 	if _, err := w.Execute(ctx, "SELECT 1"); err != nil {
 		return nil, err
@@ -251,6 +262,9 @@ type ExternalSQLFaults struct {
 	NilSuccess   bool
 	CloseError   error
 	MutateResult func([]stuntgres.ExternalSQLResult)
+	// IgnoreExecuteCancellation opts a selected command out of context
+	// cancellation, while leaving the concurrent wire Cancel available.
+	IgnoreExecuteCancellation func(*ExternalSQLWire, string) bool
 	// Withhold attestation, never invent an authentication success/mechanism.
 	OmitCredentialEvidence bool
 }

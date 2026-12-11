@@ -30,7 +30,7 @@ func (r installedRuntime) EvalDblinkConnection(n plan.InstalledDblinkConnectionE
 	if err := auth.Check(access.Requirement{Object: auth.Ref(current.Namespace()), Privileges: authorization.UsagePrivilege}); err != nil {
 		return sqltype.Value{}, err
 	}
-	var values [2]sqltype.Value
+	var values [3]sqltype.Value
 	null := false
 	for i, child := range n.Children() {
 		values[i], err = child.Eval(c)
