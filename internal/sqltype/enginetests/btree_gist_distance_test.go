@@ -117,3 +117,67 @@ func TestBtreeGiSTScalarDistanceValues(t *testing.T) {
 		t.Fatalf("strict translation = %v, %v", v, err)
 	}
 }
+
+func TestBtreeGiSTCompoundDistanceValues(t *testing.T) {
+	types := make(map[sqltype.ID]*sqltype.Descriptor)
+	for _, typ := range sqltype.Builtins() {
+		types[typ.ID()] = typ
+	}
+	money := types[sqltype.Money]
+	mkMoney := func(units int64) sqltype.Value {
+		t.Helper()
+		v, err := sqltype.MoneyValue(money, units)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	checkRange := func(err error) {
+		t.Helper()
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "22003" || diagnostic.Message != "money out of range" || diagnostic.Position != "" {
+			t.Fatalf("money range failure = %v, want unlocated 22003 money out of range", err)
+		}
+	}
+	for _, tc := range []struct {
+		a, b, want int64
+	}{
+		{0, 0, 0},
+		{725, 200, 525},
+		{-150, 225, 375},
+		{math.MaxInt64, 0, math.MaxInt64},
+		{-math.MaxInt64, 0, math.MaxInt64},
+		{math.MinInt64, math.MinInt64, 0},
+		{math.MaxInt64, math.MaxInt64, 0},
+		{math.MinInt64, -1, math.MaxInt64},
+	} {
+		left, right := mkMoney(tc.a), mkMoney(tc.b)
+		for _, pair := range [][2]sqltype.Value{{left, right}, {right, left}} {
+			v, err := sqltype.BtreeGiSTDistance(money, pair[0], pair[1])
+			got, decode := v.MoneyUnits()
+			if v.Type() != money || got != tc.want || err != nil || decode != nil {
+				t.Fatalf("money distance(%d, %d) = %d, %v, %v", tc.a, tc.b, got, err, decode)
+			}
+		}
+	}
+	min, max, zero := mkMoney(math.MinInt64), mkMoney(math.MaxInt64), mkMoney(0)
+	for _, pair := range [][2]sqltype.Value{{min, zero}, {zero, min}, {min, max}, {max, min}} {
+		if _, err := sqltype.BtreeGiSTDistance(money, pair[0], pair[1]); err == nil {
+			t.Fatalf("expected overflow for %v", pair)
+		} else {
+			checkRange(err)
+		}
+	}
+	for _, pair := range [][2]sqltype.Value{{sqltype.Null(money), min}, {min, sqltype.Null(money)}} {
+		v, err := sqltype.BtreeGiSTDistance(money, pair[0], pair[1])
+		if v.Type() != money || !v.IsNull() || err != nil {
+			t.Fatalf("money strict NULL = %v, %v", v, err)
+		}
+	}
+	for _, id := range []sqltype.ID{sqltype.Bit, sqltype.VarBit} {
+		typ := types[id]
+		if _, err := sqltype.BtreeGiSTDistance(typ, sqltype.Null(typ), sqltype.Null(typ)); err == nil {
+			t.Fatalf("admitted non-distance compound type %d", id)
+		}
+	}
+}

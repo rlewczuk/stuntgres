@@ -161,7 +161,7 @@ func (e *Engine) preserveTemporaryRelock(
 	if err := reownReplayTreeRows(ctx, candidate, relations, mapping, routineRemap); err != nil {
 		return err
 	}
-	if err := index.RebindImportedExclusions(next); err != nil {
+	if err := index.RebindImportedExclusions(candidate); err != nil {
 		return err
 	}
 	if err := index.RebindImportedGinKeys(ctx, candidate); err != nil {

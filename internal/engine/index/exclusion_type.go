@@ -26,7 +26,8 @@ func RebindExclusionOperators(view catalog.Read, parent *catalog.Relation, defin
 
 // Imported values and definitions must capture the destination type descriptors.
 // The catalog replacement path invokes this after its existing expression remap.
-func RebindImportedExclusions(next *catalog.State) error {
+func RebindImportedExclusions(view catalog.Read) error {
+	next := view.State()
 	for address, parent := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
 		var replacement *catalog.Relation
 		for i, constraint := range parent.Constraints.Exclusion {
@@ -49,7 +50,7 @@ func RebindImportedExclusions(next *catalog.State) error {
 			if !changed {
 				continue
 			}
-			operators, err := RebindExclusionOperators(catalog.NewRead(nil, next), parent, definition)
+			operators, err := RebindExclusionOperators(view, parent, definition)
 			if err != nil {
 				return err
 			}
@@ -87,7 +88,7 @@ func RebindImportedExclusions(next *catalog.State) error {
 			if !changed {
 				continue
 			}
-			operators, err := RebindExclusionOperators(catalog.NewRead(nil, next), parent, definition)
+			operators, err := RebindExclusionOperators(view, parent, definition)
 			if err != nil {
 				return err
 			}

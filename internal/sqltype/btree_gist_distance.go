@@ -14,14 +14,14 @@ func BtreeGiSTDistance(typ *Descriptor, left, right Value) (Value, error) {
 		return Value{}, fmt.Errorf("stuntgres: invalid btree_gist distance operands")
 	}
 	switch typ.id {
-	case Int2, Int4, Int8, Float4, Float8:
+	case Int2, Int4, Int8, Float4, Float8, Money:
 	default:
 		return Value{}, fmt.Errorf("stuntgres: unsupported btree_gist distance type")
 	}
 	if left.null || right.null {
 		return Null(typ), nil
 	}
-	if typ.id == Int2 || typ.id == Int4 || typ.id == Int8 {
+	if typ.id == Int2 || typ.id == Int4 || typ.id == Int8 || typ.id == Money {
 		a, b := left.integer, right.integer
 		if a < b {
 			a, b = b, a
@@ -30,7 +30,13 @@ func BtreeGiSTDistance(typ *Descriptor, left, right Value) (Value, error) {
 		// subtraction preserves the exact magnitude before the signed check.
 		n := uint64(a) - uint64(b)
 		if n > math.MaxInt64 {
+			if typ.id == Money {
+				return Value{}, sqlstate.New("22003", "money out of range")
+			}
 			return Value{}, integerCastRange(typ.id)
+		}
+		if typ.id == Money {
+			return MoneyValue(typ, int64(n))
 		}
 		return Integer(typ, int64(n))
 	}

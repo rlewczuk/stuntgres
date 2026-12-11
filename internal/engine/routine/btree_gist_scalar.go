@@ -23,6 +23,8 @@ func btreeGiSTScalarInput(symbol string) (sqltype.ID, catalog.ProcedureSignature
 		return sqltype.Float4, "700,700"
 	case "float8_dist":
 		return sqltype.Float8, "701,701"
+	case "cash_dist":
+		return sqltype.Money, "790,790"
 	case "gist_translate_cmptype_btree":
 		return sqltype.Int4, "23"
 	default:

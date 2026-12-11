@@ -373,7 +373,7 @@ func (c IndexClass) AcceptsID(id ID) bool {
 	if id == c.input {
 		return true
 	}
-	if c.gin && (c.input == Bit || c.input == VarBit) {
+	if (c.gin || c.gist) && (c.input == Bit || c.input == VarBit) {
 		return id == Bit || id == VarBit
 	}
 	switch c.input {

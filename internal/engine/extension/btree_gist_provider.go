@@ -46,7 +46,7 @@ func (p *btreeGiSTProvider) validateRecipe(v catalog.Read, e *catalog.Extension)
 	}
 	// The stage is still unpublished. Seal the dependency-owned family rows
 	// only after checking each released signature and dependency.
-	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 47+75+18+30)
+	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 90+146)
 	for _, slots := range btreeGiSTCatalog.classes {
 		class, ok := v.OperatorClass(e.Members[slots.class].ObjectID)
 		if !ok {
@@ -94,6 +94,10 @@ var btreeGiSTClasses = [...]btreeGiSTClassSpec{
 	{"text", 25, 4, [6]ids.OID{664, 665, 98, 667, 666, 531}, 0},
 	{"bpchar", 1042, 4, [6]ids.OID{1058, 1059, 1054, 1061, 1060, 1057}, 0},
 	{"bytea", 17, 4, [6]ids.OID{1957, 1958, 1955, 1960, 1959, 1956}, 0},
+	{"cash", 790, 3, [6]ids.OID{902, 904, 900, 905, 903, 901}, 2099},
+	{"bit", 1560, 4, [6]ids.OID{1786, 1788, 1784, 1789, 1787, 1785}, 0},
+	{"vbit", 1562, 4, [6]ids.OID{1806, 1808, 1804, 1809, 1807, 1805}, 0},
+	{"enum", 3500, 2, [6]ids.OID{3518, 3520, 3516, 3521, 3519, 3517}, 0},
 }
 
 // Three declarations per key: storage type, input and output. The implicit
@@ -106,7 +110,7 @@ type btreeGiSTDeclaration struct {
 	args          [5]ids.OID
 	key           int
 	parallel      byte
-	// The five public distance functions, unlike the C-only support ABI,
+	// The public distance functions, unlike the C-only support ABI,
 	// can participate in the ordinary mutable SQL routine environment.
 	scalarDistance bool
 }
@@ -147,7 +151,7 @@ type btreeGiSTRecipe struct {
 var btreeGiSTCatalog = makeBtreeGiSTRecipe()
 
 func makeBtreeGiSTRecipe() btreeGiSTRecipe {
-	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+5*13+9+3+20)}
+	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+6*12+4*8+2*9+4+2)}
 	add := func(d btreeGiSTDeclaration) int {
 		slot := len(r.declarations)
 		r.declarations = append(r.declarations, d)
@@ -171,12 +175,27 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 	varFetch := proc("gbt_var_fetch", "", 0, 's', btreeGiSTInternal, btreeGiSTInternal)
 	translate := proc("gist_translate_cmptype_btree", "", 0, 's', 21, 23)
 	textClass := -1
+	var bitSlots *btreeGiSTClassSlots
 	for i, c := range btreeGiSTClasses {
 		if c.input == 25 {
 			textClass = i
 		}
 		s := &r.classes[i]
 		name := "gist_" + c.suffix + "_ops"
+		if c.suffix == "vbit" {
+			s.support[1] = bitSlots.support[1]
+			s.support[2] = bitSlots.support[2]
+			s.support[3] = bitSlots.support[3]
+			s.support[4] = varDecompress
+			s.support[5] = bitSlots.support[5]
+			s.support[6] = bitSlots.support[6]
+			s.support[7] = bitSlots.support[7]
+			s.support[9] = varFetch
+			s.support[11] = proc("gbt_varbit_sortsupport", "", c.key, 's', 2278, btreeGiSTInternal)
+			s.support[12] = translate
+			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
+			continue
+		}
 		parallel := byte('s')
 		if c.input == 16 {
 			parallel = 'u' // bool's 1.7 support declarations predate 1.8 sortsupport
@@ -220,6 +239,9 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 		support(11, "sortsupport", 2278, btreeGiSTInternal)
 		s.support[12] = translate
 		s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
+		if c.suffix == "bit" {
+			bitSlots = s
+		}
 	}
 	return r
 }

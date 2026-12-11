@@ -49,12 +49,24 @@ func BtreeGiSTRootCapture(view catalog.Read, parent, idx *catalog.Relation, root
 			continue
 		}
 		usage := KeyCollation(parent.Columns[slot].Usage, key)
-		owned, ok := view.LookupType(sqltype.ID(class.InputType))
-		if !ok || !owned.IsBuiltin() || (usage.Collation != (sqltype.CollationRef{}) && !usage.Collation.Valid()) {
+		if usage.Collation != (sqltype.CollationRef{}) && !usage.Collation.Valid() {
 			continue
 		}
-		if usage.Type != owned && !(class.InputType == ids.OID(sqltype.Text) && usage.Type.ID() == sqltype.VarChar && usage.Type.IsBuiltin()) {
-			continue
+		var owned *sqltype.Descriptor
+		if class.InputType == ids.OID(sqltype.AnyEnum) {
+			if usage.Type == nil || !usage.Type.IsEnum() || usage.Type.IsDomain() {
+				continue
+			}
+			owned = usage.Type
+		} else {
+			var ok bool
+			owned, ok = view.LookupType(sqltype.ID(class.InputType))
+			if !ok || !owned.IsBuiltin() {
+				continue
+			}
+			if usage.Type != owned && !(class.InputType == ids.OID(sqltype.Text) && usage.Type.ID() == sqltype.VarChar && usage.Type.IsBuiltin()) {
+				continue
+			}
 		}
 		bindings, err := extension.BtreeGiSTClassBindings(view, class)
 		if err != nil {
