@@ -68,6 +68,32 @@ func (scope *StatementScope) reownTypeOverlayRows(stage *CatalogStage, changes *
 	e.Mu.Lock()
 	next := e.PrivateCatalogLocked(changes).State()
 	e.Mu.Unlock()
+	// The overlay can still own writes on the exact predecessor generation.
+	// Import their values and produced keys using a local catalog header, not
+	// a capability installed on the session's shared cached read.
+	if len(stage.RowShapes) != 0 {
+		var reown *catalog.State
+		for address, descriptor := range stage.Descriptors() {
+			typ, ok := descriptor.(*catalog.Type)
+			if !ok {
+				continue
+			}
+			old, _ := stage.Base.Type(address)
+			current, _ := next.Type(address)
+			if current != typ || !hstoreTypeSuccessor(old, current) {
+				continue
+			}
+			if reown == nil {
+				copy := *next
+				copy.SetScalarImports(maps.Clone(next.ScalarImports()))
+				reown = &copy
+			}
+			reown.SetScalarImport(old.SQLType, current.SQLType)
+		}
+		if reown != nil {
+			next = reown
+		}
+	}
 	for address, rowShape := range stage.RowShapes {
 		writes, deletes := scope.ColumnProjectionRoots(address)
 		mapped, err := stored.ReownVersions(next, writes)

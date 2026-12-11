@@ -384,7 +384,9 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			return node, err
 		}
 	}
-	if d != nil && extension.IntarrayProviderOf(d) == extension.StockIntarray && d.Origin != nil && (d.Origin.Declaration == 4 || d.Origin.Declaration == 5) {
+	if d != nil && d.Origin != nil &&
+		(extension.IntarrayProviderOf(d) == extension.StockIntarray && (d.Origin.Declaration == 4 || d.Origin.Declaration == 5) ||
+			extension.HstoreProviderOf(d) == extension.StockHstore && (d.Origin.Declaration == extension.HstoreGistKeyInputSlot || d.Origin.Declaration == extension.HstoreGistKeyOutputSlot)) {
 		return b.finishOpaqueIOCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && extension.IsnProviderOf(d) == extension.StockIsn && d.Origin != nil && d.Origin.Declaration >= extension.IsnComparisonStart {

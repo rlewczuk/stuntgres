@@ -110,6 +110,7 @@ type dumpInstallation struct {
 	extensionMetadata       map[ids.OID]string
 	recreatedFamilies       map[ids.OID]bool
 	statements              []string
+	optionalDrops           []string
 	membershipStatements    []string
 	preservedSeedMembership map[ids.ObjectAddress]ids.ObjectAddress
 	metadata                []string

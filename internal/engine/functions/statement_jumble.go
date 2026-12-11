@@ -338,6 +338,8 @@ func (FTSCurrentConfig) JumbleFields(s expr.StatementFields) {
 func (e OpaqueTypeIO) JumbleFields(s expr.StatementFields) {
 	if e.Datum.IsGtrgm() {
 		s.JumbleText("functions.GtrgmIO")
+	} else if e.Datum.IsGhstore() {
+		s.JumbleText("functions.GhstoreIO")
 	} else {
 		s.JumbleText("functions.IntbigIO")
 	}

@@ -48,7 +48,12 @@ func TestHstoreComparisonIndexSupport(t *testing.T) {
 	if _, err := extension.ImportOwners(context.Background(), view.WithState(imported), roles, []extension.OwnerRecord{owners}); err != nil {
 		t.Fatal("authentic symbolic owners failed import", err)
 	}
-	for _, slot := range []int{extension.HstoreBtreeClassSlot, extension.HstoreHashClassSlot, extension.HstoreBtreeFamilySlot, extension.HstoreHashFamilySlot} {
+	for _, slot := range []int{
+		extension.HstoreBtreeClassSlot, extension.HstoreBtreeFamilySlot,
+		extension.HstoreHashClassSlot, extension.HstoreHashFamilySlot,
+		extension.HstoreGistClassSlot, extension.HstoreGistFamilySlot,
+		extension.HstoreGinClassSlot, extension.HstoreGinFamilySlot,
+	} {
 		bad := owners
 		bad.Members = append([]extension.MemberOwner(nil), owners.Members...)
 		changed := false
@@ -88,7 +93,7 @@ func TestHstoreComparisonIndexSupport(t *testing.T) {
 			}
 		}
 	}
-	if classes != 2 || families != 2 {
+	if classes != 4 || families != 4 {
 		t.Fatal("missing owner roles", classes, families)
 	}
 	for _, method := range []ids.OID{403, 405} {

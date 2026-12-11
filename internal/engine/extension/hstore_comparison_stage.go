@@ -156,6 +156,9 @@ func (p *hstoreProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 				Number:         int16(i + 1),
 				CatalogVisible: true,
 			}
+			if hash && i == 1 {
+				m.InternalOwner = ids.ObjectAddress{}
+			}
 			if err := stage.Create(m); err != nil {
 				return err
 			}

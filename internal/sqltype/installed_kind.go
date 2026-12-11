@@ -11,6 +11,7 @@ const (
 	installedIntbigGkey
 	installedGtrgm
 	installedGiSTStorageKey
+	installedGhstore
 	installedSeg
 	installedLquery
 	installedLtree
@@ -54,6 +55,8 @@ func (d *Descriptor) WithIdentity(id ID, name, declaration string) (*Descriptor,
 		return Gtrgm(id, name, declaration)
 	case installedGiSTStorageKey:
 		return GiSTStorageKey(id, name, declaration, d.gistKeyLength)
+	case installedGhstore:
+		return Ghstore(id, name, declaration)
 	case installedSeg:
 		return Seg(id, name, declaration)
 	case installedLquery:
@@ -96,7 +99,7 @@ var (
 		installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC,
 	}
 	retagAfterEnum = [...]installedKind{
-		installedSeg, installedQueryInt, installedIntbigGkey, installedGtrgm, installedGiSTStorageKey,
+		installedSeg, installedQueryInt, installedIntbigGkey, installedGtrgm, installedGiSTStorageKey, installedGhstore,
 		installedLquery, installedLtxtquery, installedLtree, installedCube,
 	}
 )
@@ -187,6 +190,10 @@ func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Val
 	case installedGiSTStorageKey:
 		if !same || datum || from.gistKeyLength != to.gistKeyLength {
 			return fmt.Errorf("incompatible GiST storage key declaration or payload")
+		}
+	case installedGhstore:
+		if !same || datum {
+			return fmt.Errorf("incompatible ghstore declaration or payload")
 		}
 	case installedLquery:
 		if !same || from != to || datum && !v.validLquery() {

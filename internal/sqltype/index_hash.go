@@ -158,13 +158,14 @@ func BindIndexHash(u Usage, c IndexClass) (IndexHash, error) {
 		return IndexHash{usage: u, class: c, grouping: g, native: p}, nil
 	}
 	if u.Type.BaseType().IsHstore() {
-		if !validHstoreHashSupport(u, c) {
+		if !validHstoreIndexSupport(u, c, c.Support(1), 405) {
 			return IndexHash{}, fmt.Errorf("invalid installed hstore hash support")
 		}
 		g, err := BindGrouping(u)
 		if err != nil {
 			return IndexHash{}, err
 		}
+		c = c.WithSupport(2, IndexSupport{})
 		p := PartitionHash{usage: u, class: c, input: c.input, routine: c.Support(1).Routine}
 		return IndexHash{usage: u, class: c, grouping: g, native: p}, nil
 	}

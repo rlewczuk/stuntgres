@@ -505,12 +505,19 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	if err := s.validateMaterializedReplacement(); err != nil {
 		return err
 	}
-	// Extension relocation and current membership changes bypass class ALTER.
-	// Certify their complete staged cohort without Mu before allocating/applying
-	// live-key wrappers through this same open-stage publication lifecycle.
+	// Installed provider declarations can change outside class ALTER. Certify
+	// their staged presentation without Mu before publishing live-key wrappers.
 	var ginUpdates []index.GinPresentationKeyUpdate
 	for address, descriptor := range s.Descriptors() {
-		if s.Base.Get(address) == nil || !index.GinPresentationDescriptor(descriptor) {
+		if s.Base.Get(address) == nil {
+			continue
+		}
+		if typ, ok := descriptor.(*catalog.Type); ok {
+			old, _ := s.Base.Type(address)
+			if !hstoreTypeSuccessor(old, typ) {
+				continue
+			}
+		} else if !index.GinPresentationDescriptor(descriptor) {
 			continue
 		}
 		var err error

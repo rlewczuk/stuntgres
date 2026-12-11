@@ -44,11 +44,6 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 				return fmt.Errorf("stuntgres: invalid installed cube class declaration")
 			}
 		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockHstore {
-			if err := validateHstoreClassBindings(v, class, class.Origin.Installation.Members); err != nil {
-				return err
-			}
-		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockLtree {
 			if err := ValidateLtreeClassBindings(v, class); err != nil {
 				return err

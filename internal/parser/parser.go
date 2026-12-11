@@ -262,6 +262,21 @@ func numberValue(tok lexeme, sign string) Value {
 	return Value{Kind: IntegerValue, Integer: n, Pos: tok.pos}
 }
 
+// Opclass reloptions use PostgreSQL's NumericOnly nodes: int32 tokens
+// stringify in decimal, while fractional or oversized tokens retain their text.
+func indexOptionNumber(tok lexeme, negative bool) lexeme {
+	value := numberValue(tok, "")
+	if value.Kind == IntegerValue && value.Integer <= 1<<31-1 {
+		if negative {
+			value.Integer = -value.Integer
+		}
+		tok.text = strconv.FormatInt(value.Integer, 10)
+	} else if negative {
+		tok.text = "-" + tok.text
+	}
+	return tok
+}
+
 // Grouping preserves the expression's grammar owner. Predicate/comparison
 // roots may feed target consumers and explicit casts, but not scalar operators
 // or the operand-only argument surface of selected calls.

@@ -252,7 +252,7 @@ func TestIndexClausesAST(t *testing.T) {
 	if len(d.Keys) != 2 || len(d.Include) != 8 || !d.Keys[0].Desc || !d.Keys[0].DirectionExplicit || d.Keys[0].Nulls != NullsFirst || d.Keys[0].Collation.Parts[1].Text != "C" || d.Keys[0].Opclass.Parts[1].Text != "text_pattern_ops" {
 		t.Fatal(d)
 	}
-	if len(d.Keys[1].Options) != 2 || d.Keys[1].Options[0].Name.Text != "foo" || d.Keys[1].Options[0].Value != "-1" || d.Keys[1].Options[1].Name.Text != "asc" || d.Keys[1].Options[1].Value != "+1" {
+	if len(d.Keys[1].Options) != 2 || d.Keys[1].Options[0].Name.Text != "foo" || d.Keys[1].Options[0].Value != "-1" || d.Keys[1].Options[1].Name.Text != "asc" || d.Keys[1].Options[1].Value != "1" {
 		t.Fatal(d.Keys[1])
 	}
 	if d.Include[0].Expression == nil || d.Include[1].Expression == nil || d.Include[2].Collation == nil || d.Include[3].Opclass == nil || !d.Include[4].DirectionExplicit || d.Include[4].Desc || d.Include[5].Nulls != NullsLast || d.Include[6].Expression == nil || d.Include[7].Expression == nil {

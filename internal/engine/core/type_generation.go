@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
@@ -52,6 +53,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 	// Only a genuine catalog-owned same-identity enum successor enters the
 	// enum transport path; ordinary layout capture keeps exact Usage equality.
 	enumGeneration := temporaryOnly
+	hstoreGeneration := false
 	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
 		if !typ.SQLType.IsEnum() {
 			continue
@@ -110,6 +112,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 			authorized = true
 		}
 		next.SetScalarImport(old.SQLType, typ.SQLType)
+		hstoreGeneration = hstoreGeneration || hstoreTypeSuccessor(old, typ)
 	}
 	defer next.SetScalarImports(imports)
 	if err := stored.ReownScalarTypes(next, nil, nil); err != nil {
@@ -180,7 +183,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 				}
 			}
 		}
-		if stage.domainAlter.AlterContext() != nil || enumGeneration {
+		if stage.domainAlter.AlterContext() != nil || enumGeneration || hstoreGeneration {
 			if index, ok := descriptor.(*catalog.Relation); ok && index.SQLIndex != nil {
 				parent := index.SQLIndex.Parent
 				if stores[parent] == nil {
@@ -213,7 +216,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 		if err := e.stageDomainIndexGenerationsLocked(stage, next, stores); err != nil {
 			return err
 		}
-	} else if enumGeneration {
+	} else if enumGeneration || hstoreGeneration {
 		if err := e.stageIndexGenerationsLocked(ctx, stage, next, stores, false); err != nil {
 			return err
 		}
@@ -248,4 +251,11 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 		}
 	}
 	return nil
+}
+
+func hstoreTypeSuccessor(old, next *catalog.Type) bool {
+	return old != nil && next != nil && old.SQLType.IsHstore() && next.SQLType.IsHstore() &&
+		old.SQLType != next.SQLType && old.Address() == next.Address() && old.Array == next.Array &&
+		old.Extension == next.Extension && old.Origin != nil && old.Origin == next.Origin &&
+		old.Origin.Installation.Implementation == extension.StockHstore
 }

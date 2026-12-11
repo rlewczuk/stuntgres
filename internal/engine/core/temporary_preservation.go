@@ -66,6 +66,10 @@ func (e *Engine) preserveTemporaryRelock(
 	if err != nil {
 		return err
 	}
+	hstoreType, err := catalogreplace.CheckTemporaryHstoreType(current, next, temporary)
+	if err != nil {
+		return err
+	}
 	// Restore the exact live builtin codecs in this private candidate before
 	// checking the full TEMP policy runtime manifest. No allocator/publication
 	// work occurs before dependency compatibility is established.
@@ -80,6 +84,7 @@ func (e *Engine) preserveTemporaryRelock(
 	if err != nil {
 		return err
 	}
+	fixed = hstoreType.AnchorIdentities(fixed)
 	var constraints []catalog.AliasOrderConstraint
 	if len(temporary) != 0 || len(fixed) != 0 {
 		constraints, err = stored.RangeIdentityConstraints(ctx, next, relations)
@@ -111,6 +116,9 @@ func (e *Engine) preserveTemporaryRelock(
 		return err
 	}
 	defer func() { next.SetScalarImports(nil) }()
+	if err := hstoreType.RetainImportedGeneration(next, mapping, retainedTypes); err != nil {
+		return err
+	}
 	domainsChanged, err := typedef.ReownDomainTypes(next, mapping, true, routine.RangeTypeRebinder(ctx, next, mapping), retainedTypes)
 	if err != nil {
 		return err

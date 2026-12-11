@@ -38,7 +38,7 @@ func StoredArrayElement(typ *sqltype.Descriptor) bool {
 	if physical.IsEnum() {
 		return true
 	}
-	if physical.IsLtree() || physical.IsLquery() || physical.IsIntbigGkey() || physical.IsGiSTStorageKey() {
+	if physical.IsLtree() || physical.IsLquery() || physical.IsIntbigGkey() || physical.IsGiSTStorageKey() || physical.IsGhstore() {
 		return true
 	}
 	return sqltype.ArrayElementAdmitted(physical.ID()) || typ.IsHstore()

@@ -42,7 +42,7 @@ func TestHstoreArraysProviderIdentity(t *testing.T) {
 	}
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "hstore"}))
-	if len(ext.Members) != extension.HstoreMemberCount+1 || len(ext.Installation.Members) != extension.HstoreMemberCount || ext.Version != "1.8" {
+	if len(ext.Members) != extension.HstoreMemberCount+2 || len(ext.Installation.Members) != extension.HstoreMemberCount || ext.Version != "1.8" {
 		t.Fatal("manifest")
 	}
 	for i, name := range []string{"hstore_in", "hstore_out", "hstore_to_array", "hstore_to_matrix"} {
@@ -67,7 +67,7 @@ func TestHstoreArraysProviderIdentity(t *testing.T) {
 	}
 	owners, found, err := extension.DecodeOwners(strings.TrimSpace(strings.TrimPrefix(metadata, "-- ")))
 	owners = extensionOwnerRecipeOrder(owners)
-	if err != nil || !found || len(owners.Members) != extension.HstoreMemberCount+1 || owners.Members[3].Signature != "public.hstore" || owners.Members[extension.HstoreArrayOperatorSlot].Signature != "NONE, public.hstore" {
+	if err != nil || !found || len(owners.Members) != extension.HstoreMemberCount+2 || owners.Members[3].Signature != "public.hstore" || owners.Members[extension.HstoreArrayOperatorSlot].Signature != "NONE, public.hstore" {
 		t.Fatal("portable roles", owners, err)
 	}
 	base := ext.Members[0].ObjectID

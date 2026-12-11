@@ -40,6 +40,7 @@ var dumpSections = [...]dumpSection{
 	{"sequence creation", emitDumpSequenceCreation},
 	{"collations and conversions", emitDumpTypeStatements},
 	{"events", emitDumpEvents},
+	{"optional support drops", emitDumpOptionalSupportDrops},
 	{"index options", emitDumpIndexOptions},
 	{"GIN split metadata", emitDumpGin},
 	{"clustering preferences", emitDumpClusteringPreferences},
@@ -166,6 +167,19 @@ func emitDumpTypeStatements(_ context.Context, s *dumpScript, w *dumpWriter) err
 		}
 	}
 	return nil
+}
+
+// emitDumpOptionalSupportDrops replays lawful removals of loose extension
+// support members after indexes have been created, so an existing index with
+// captured class options (such as GiST siglen) replays before slot 10 is dropped.
+func emitDumpOptionalSupportDrops(_ context.Context, s *dumpScript, w *dumpWriter) error {
+	if len(s.installation.optionalDrops) == 0 {
+		return nil
+	}
+	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
+		return err
+	}
+	return emitDumpLines(w, s.installation.optionalDrops)
 }
 
 // All final names and implicit backing indexes exist after the event stream.

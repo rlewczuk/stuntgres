@@ -86,8 +86,8 @@ func TestHstoreIndexSupport(t *testing.T) {
 				s := hashClass.Support(slot)
 				mutation.apply(&s)
 				bad := hashClass.WithSupport(slot, s)
-				if _, err := sqltype.BindIndexHash(d.Usage(), bad); err == nil {
-					t.Fatalf("invalid hash slot %d admitted", slot)
+				if _, err := sqltype.BindIndexHash(d.Usage(), bad); (err != nil) != (slot == 1) {
+					t.Fatalf("ordinary hash should only require slot 1: slot %d, err=%v", slot, err)
 				}
 				if _, err := sqltype.BindPartitionHash(d.Usage(), bad); err == nil {
 					t.Fatalf("invalid extended hash slot %d admitted", slot)
@@ -97,8 +97,8 @@ func TestHstoreIndexSupport(t *testing.T) {
 	}
 	for _, support := range []sqltype.IndexSupport{{}, hashClass.Support(1)} {
 		bad := hashClass.WithSupport(2, support)
-		if _, err := sqltype.BindIndexHash(d.Usage(), bad); err == nil {
-			t.Fatal("missing or duplicate extended support admitted")
+		if _, err := sqltype.BindIndexHash(d.Usage(), bad); err != nil {
+			t.Fatalf("ordinary hash selected extended support: %v", err)
 		}
 		if _, err := sqltype.BindPartitionHash(d.Usage(), bad); err == nil {
 			t.Fatal("missing or duplicate extended support admitted by partition hash")
@@ -106,8 +106,8 @@ func TestHstoreIndexSupport(t *testing.T) {
 	}
 	stale := hashClass.Support(2)
 	stale.FamilyRevision++
-	if _, err := sqltype.BindIndexHash(d.Usage(), hashClass.WithSupport(2, stale)); err == nil {
-		t.Fatal("incoherent family captures admitted")
+	if _, err := sqltype.BindPartitionHash(d.Usage(), hashClass.WithSupport(2, stale)); err == nil {
+		t.Fatal("extended hash admitted incoherent family captures")
 	}
 	for _, definition := range []sqltype.IndexClassDefinition{
 		{OID: 65100, Method: 405, Family: 65101, Input: uint32(d.ID())},

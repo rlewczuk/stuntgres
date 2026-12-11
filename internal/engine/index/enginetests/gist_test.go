@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -278,8 +279,11 @@ func TestGiSTOptionCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	absent, err := index.BindClassOptions(view, class, nil)
-	if err != nil || a.EffectiveSiglen() != 32 || b.EffectiveSiglen() != 2024 || absent.EffectiveSiglen() != 124 || absent.Explicit {
+	if err != nil || !a.Explicit || a.Siglen != 32 || !b.Explicit || b.Siglen != 2024 || absent != (catalog.IndexClassOptions{}) {
 		t.Fatal(a, b, absent, err)
+	}
+	if siglen, hasOptions, err := routine.ClassSiglenDefault(view, class); err != nil || !hasOptions || siglen != 124 {
+		t.Fatal(siglen, hasOptions, err)
 	}
 	for _, value := range []string{"0", "2025", "abc", "true"} {
 		if _, err := index.BindClassOptions(view, class, options(value)); err == nil {
@@ -290,7 +294,7 @@ func TestGiSTOptionCapture(t *testing.T) {
 	if _, err := index.BindClassOptions(view, point, options("32")); err == nil {
 		t.Fatal("point acquired vector options")
 	}
-	if a.EffectiveSiglen() != 32 || b.EffectiveSiglen() != 2024 {
+	if a.Siglen != 32 || b.Siglen != 2024 {
 		t.Fatal("capture mutated")
 	}
 	original, _ := view.OperatorClass(10072)
@@ -302,7 +306,7 @@ func TestGiSTOptionCapture(t *testing.T) {
 	if !ok {
 		t.Fatal("missing alias")
 	}
-	if option, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err != nil || option.EffectiveSiglen() != 64 {
+	if option, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err != nil || !option.Explicit || option.Siglen != 64 {
 		t.Fatal("options followed spelling instead of provider", option, err)
 	}
 	member, _ := view.FamilySupport(3655, 3614, 3614, 10)

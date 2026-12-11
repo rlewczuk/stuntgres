@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
@@ -127,6 +128,11 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 	old, err := routine.BindClassSupport(before, captured)
 	if err != nil {
 		return sqltype.IndexClass{}, err
+	}
+	if fact, ok := before.OperatorClass(ids.OID(old.OID())); ok {
+		if installation, ok := catalog.OriginInstallation(fact); ok && installation.Implementation == extension.StockHstore {
+			return retainedHstoreGinReplacementClass(before, after, old, fact, installation)
+		}
 	}
 	current, ok := after.IndexClass(ids.OID(old.OID()))
 	if !ok || !old.IsGin() || !old.SameIdentity(current) {
@@ -288,6 +294,91 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 		}
 	}
 	return current, nil
+}
+
+// Retained hstore indexes may adopt newly reconstructed class/member captures
+// only from the same released recipe. Both catalogs must own the actual class,
+// support, strategy, operator and backer descriptors; their allocation stamps
+// are allowed to differ, but neither their types nor executable roles are.
+func retainedHstoreGinReplacementClass(before, after catalog.Read, old sqltype.IndexClass, fact *catalog.OperatorClass, installation *catalog.Installation) (sqltype.IndexClass, error) {
+	classOID := fact.Address().ObjectID
+	if installed, ok := after.Extension(installation.Cohort); ok {
+		if !installed.Installation.Valid() || installed.Installation.Implementation != extension.StockHstore ||
+			len(installed.Installation.Members) != extension.HstoreMemberCount {
+			return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+		}
+		classOID = installed.Installation.Members[extension.HstoreGinClassSlot].ObjectID
+	}
+	replacement, ok := after.OperatorClass(classOID)
+	if !ok {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
+	target, ok := catalog.OriginInstallation(replacement)
+	if !ok || target.Cohort != installation.Cohort || target.Implementation != installation.Implementation ||
+		target.Provider != installation.Provider || target.Version != installation.Version ||
+		fact.Origin.Declaration != extension.HstoreGinClassSlot || replacement.Origin.Declaration != fact.Origin.Declaration {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
+	left, err := extension.HstoreSearchClassBindings(before, fact)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	right, err := extension.HstoreSearchClassBindings(after, replacement)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	current, ok := after.IndexClass(classOID)
+	if !ok {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
+	current, err = routine.BindClassSupport(after, current)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	input, texts := old.HstoreGinTypes()
+	if newInput, newTexts := current.HstoreGinTypes(); newInput != input || newTexts != texts {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
+	method, oldOK := before.AccessMethod(fact.Method)
+	newMethod, newOK := after.AccessMethod(replacement.Method)
+	if !oldOK || !newOK || method.Handler != 333 || newMethod.Handler != method.Handler {
+		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
+	}
+	if err := retainedGinReplacementProcedure(before, after, method.Handler, false); err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	if err := retainedGinReplacementProcedure(before, after, left.Support[1].Function, false); err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	for slot := 2; slot <= 4; slot++ {
+		if !sameRetainedHstoreGinRoutine(before, after, left.Support[slot].Function, right.Support[slot].Function) {
+			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: retained hstore GIN replacement changed support authority")
+		}
+	}
+	for i, member := range left.Search {
+		a, aOK := before.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: member.Operator})
+		b, bOK := after.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: right.Search[i].Operator})
+		if !aOK || !bOK || (routine.OperatorProvider{}).Validate(before, a) != nil ||
+			(routine.OperatorProvider{}).Validate(after, b) != nil || !sameRetainedHstoreGinRoutine(before, after, a.Function, b.Function) {
+			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: retained hstore GIN replacement changed search authority")
+		}
+	}
+	return current, nil
+}
+
+func sameRetainedHstoreGinRoutine(before, after catalog.Read, left, right ids.OID) bool {
+	a, oldOK := before.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: left})
+	b, newOK := after.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: right})
+	if !oldOK || !newOK || extension.StockHstore.ValidateProcedure(before, a) != nil ||
+		extension.StockHstore.ValidateProcedure(after, b) != nil ||
+		a.Origin.Declaration != b.Origin.Declaration {
+		return false
+	}
+	// The two providers have independently validated their released C role.
+	// Ignore replay's routine address and planner estimate, not its body.
+	normalized := *b
+	normalized.ObjectAddress, normalized.Origin, normalized.Cost = a.ObjectAddress, a.Origin, a.Cost
+	return routine.SameRoutineDeclaration(&normalized, a)
 }
 
 // providerFamilyOf maps a released GIN input type to its builtin family.

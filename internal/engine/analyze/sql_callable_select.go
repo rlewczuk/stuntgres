@@ -124,7 +124,7 @@ func (r *sqlCallableSelect) nameCanSelect(cast *parser.CastExpr) bool {
 	}
 	r.typeName = !r.raw.ProcedureCall && (cast != nil || r.b.typeNameCallable(r.raw.Name))
 	if extension.IntarrayProcedureName(r.name) || extension.LtreePathProcedureName(r.name) ||
-		r.name == "_intbig_in" || r.name == "_intbig_out" || r.name == "gtrgm_in" || r.name == "gtrgm_out" {
+		r.name == "_intbig_in" || r.name == "_intbig_out" || r.name == "gtrgm_in" || r.name == "gtrgm_out" || r.name == "ghstore_in" || r.name == "ghstore_out" {
 		r.providerOverride = true
 	}
 	if !r.raw.ProcedureCall &&

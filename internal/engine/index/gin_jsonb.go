@@ -22,11 +22,11 @@ func GinJSONBCandidates(
 	if root == nil || ordinal < 0 || ordinal >= len(root.Columns) {
 		return nil, fmt.Errorf("stuntgres: invalid GIN probe ordinal")
 	}
-	main, err := ginJSONBCandidates(ctx, root.Columns[ordinal], strategy, query, input)
+	main, err := ginJSONBCandidates(ctx, &root.Columns[ordinal], strategy, query, input)
 	if err != nil || len(root.Pending) == 0 {
 		return main, err
 	}
-	pending, err := ginJSONBCandidates(ctx, root.Pending[ordinal], strategy, query, input)
+	pending, err := ginJSONBCandidates(ctx, &root.Pending[ordinal], strategy, query, input)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func GinJSONBCandidates(
 
 func ginJSONBCandidates(
 	ctx context.Context,
-	column storage.GinColumn,
+	column *storage.GinColumn,
 	strategy int,
 	query sqltype.Value,
 	input sqltype.InputEnvironment,
@@ -54,12 +54,18 @@ func ginJSONBCandidates(
 	if allNonNull {
 		return column.NonNull, ctx.Err()
 	}
-	if len(tokens) == 0 {
-		return nil, ctx.Err()
-	}
 	// Strategies 7 (@>) and 11 (?&) require every key; 9 (?) and 10 (?|) need
 	// any key. 15/16 never reach here: they conservatively return ALL.
-	intersect := strategy == 7 || strategy == 11
+	return lookupGinTokenPostings(ctx, column, tokens, strategy == 7 || strategy == 11, input)
+}
+
+func lookupGinTokenPostings(
+	ctx context.Context,
+	column *storage.GinColumn,
+	tokens []sqltype.GinToken,
+	intersect bool,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	var result []storage.GinPosting
 	for i, token := range tokens {
 		if err := ctx.Err(); err != nil {

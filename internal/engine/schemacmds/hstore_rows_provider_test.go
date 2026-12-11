@@ -25,7 +25,7 @@ func TestHstoreRowsProviderAuthority(t *testing.T) {
 	}
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "hstore"}))
-	if extension.HstoreSkeysSlot != 54 || extension.HstoreSvalsSlot != 55 || extension.HstoreEachSlot != 56 || len(ext.Members) != extension.HstoreMemberCount+1 || len(ext.Installation.Members) != extension.HstoreMemberCount {
+	if extension.HstoreSkeysSlot != 54 || extension.HstoreSvalsSlot != 55 || extension.HstoreEachSlot != 56 || len(ext.Members) != extension.HstoreMemberCount+2 || len(ext.Installation.Members) != extension.HstoreMemberCount {
 		t.Fatal("append-only row member frontier")
 	}
 	for i, symbol := range []string{"hstore_skeys", "hstore_svals", "hstore_each"} {

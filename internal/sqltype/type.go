@@ -990,6 +990,9 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	if d.IsGiSTStorageKey() {
 		return Value{}, d.gistStorageKeyInputError(env)
 	}
+	if d.IsGhstore() {
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type ghstore")
+	}
 	if d.IsCatalogVector() {
 		if err := ValidateTextInput(text); err != nil {
 			return Value{}, err
@@ -1409,6 +1412,9 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsGiSTStorageKey() {
 		return "", gistStorageKeyOutputError()
 	}
+	if d.IsGhstore() {
+		return "", sqlstate.New("0A000", "cannot display a value of type ghstore")
+	}
 	if d.IsDomain() {
 		v.typ = d.BaseType()
 		return v.typ.OutputWithEnvironment(ctx, v, env)
@@ -1728,6 +1734,8 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
 	case installedGiSTStorageKey:
 		return "", gistStorageKeyOutputError()
+	case installedGhstore:
+		return "", sqlstate.New("0A000", "cannot display a value of type ghstore")
 	case installedLquery:
 		text, err := d.lqueryOutput(ctx, v)
 		if err != nil {

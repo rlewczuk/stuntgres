@@ -26,7 +26,20 @@ func EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.ObjectAddress,
 			continue
 		}
 		provider := &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.Drop.DependencyPath, Stage: stage, Ctx: context.Background()}
-		if err := index.ApplyIndexEvolution(provider, address, idx, parent, staged, typeParent, transformations); err != nil {
+		bindingView := stage.Base
+		if typeParent == (ids.ObjectAddress{}) && idx.SQLIndex.Method == catalog.GinMethod {
+			for _, key := range idx.SQLIndex.Keys {
+				if input, _ := key.Class.HstoreGinTypes(); input != nil {
+					if old, _ := stage.Base.LookupType(input.ID()); old != input {
+						// The predecessor is still needed for layout and lineage.
+						// The staged GIN capture names the successor type.
+						bindingView = stage.StageRead()
+						break
+					}
+				}
+			}
+		}
+		if err := index.ApplyIndexEvolution(provider, bindingView, address, idx, parent, staged, typeParent, transformations); err != nil {
 			return catalog.RenderDefaultClassAmbiguity(err, catalog.TypeDiagnosticNamer(stage.Base, stage.Drop.DependencyPath))
 		}
 	}

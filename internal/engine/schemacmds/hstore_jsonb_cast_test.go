@@ -29,13 +29,13 @@ func TestHstoreJSONBCastMembership(t *testing.T) {
 	}
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "hstore"}))
-	if len(ext.Members) != extension.HstoreMemberCount+1 || len(ext.Installation.Members) != extension.HstoreMemberCount {
+	if len(ext.Members) != extension.HstoreMemberCount+2 || len(ext.Installation.Members) != extension.HstoreMemberCount {
 		t.Fatalf("current and released roles %d/%d", len(ext.Members), len(ext.Installation.Members))
 	}
 	unique := map[ids.ObjectAddress]bool{}
 	for i, a := range ext.Installation.Members {
 		class := ids.ProcedureClassID
-		if i == 0 {
+		if i == extension.HstoreTypeSlot || i == extension.HstoreGistKeyTypeSlot {
 			class = ids.TypeClassID
 		}
 		if extension.HstoreOperatorSlot(i) {
@@ -47,10 +47,10 @@ func TestHstoreJSONBCastMembership(t *testing.T) {
 		if i >= extension.HstoreComparisonOperatorStart && i < extension.HstoreBtreeFamilySlot {
 			class = ids.OperatorClassID
 		}
-		if i == extension.HstoreBtreeFamilySlot || i == extension.HstoreHashFamilySlot {
+		if i == extension.HstoreBtreeFamilySlot || i == extension.HstoreHashFamilySlot || i == extension.HstoreGistFamilySlot || i == extension.HstoreGinFamilySlot {
 			class = ids.OperatorFamilyClassID
 		}
-		if i == extension.HstoreBtreeClassSlot || i == extension.HstoreHashClassSlot {
+		if i == extension.HstoreBtreeClassSlot || i == extension.HstoreHashClassSlot || i == extension.HstoreGistClassSlot || i == extension.HstoreGinClassSlot {
 			class = ids.OperatorClassCatalogID
 		}
 		if a.ObjectID == 0 || a.ClassID != class || unique[a] {
@@ -80,7 +80,7 @@ func TestHstoreJSONBCastMembership(t *testing.T) {
 	}
 	owners, found, err := extension.DecodeOwners(strings.TrimPrefix(strings.TrimSpace(metadata), "-- "))
 	owners = extensionOwnerRecipeOrder(owners)
-	if err != nil || !found || len(owners.Members) != extension.HstoreMemberCount+1 {
+	if err != nil || !found || len(owners.Members) != extension.HstoreMemberCount+2 {
 		t.Fatal("ownerless cast must retain symbolic identity without portable ownership", owners, err)
 	}
 	for i, member := range owners.Members {

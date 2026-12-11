@@ -61,6 +61,11 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 		}
 		return bindGinSupport(view, class, captured, fact, family)
 	}
+	if class.IsGiST() && isHstoreSearchClass(view, fact) {
+		if _, err := extension.HstoreSearchClassBindings(view, fact); err != nil {
+			return class, err
+		}
+	}
 	if class.IsBloom() {
 		if err := extension.ValidateBloomClassBindings(view, fact); err != nil {
 			return class, err
@@ -137,14 +142,32 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 		slots = 2
 	}
 	for slot := 1; slot <= slots; slot++ {
+		if slot == 2 && fact.Origin.Valid(fact.Address()) && fact.Origin.Installation.Implementation == extension.StockHstore &&
+			fact.Origin.Declaration == extension.HstoreHashClassSlot {
+			// Slot 2 is a loose member. Ordinary hash uses slot 1; callers
+			// selecting extended hashing still require the slot-2 capture.
+			if _, ok := view.FamilySupport(fact.Family, fact.InputType, fact.InputType, 2); !ok {
+				break
+			}
+		}
 		support, err := selectNativeIndexSupport(view, uint32(fact.Family), uint32(fact.InputType), uint32(fact.InputType), int16(slot))
 		if err != nil {
 			return class, err
 		}
-		if support.Provider == sqltype.CubeIndexSupport || support.Provider == sqltype.HstoreIndexSupport || support.Provider == sqltype.IsnIndexSupport {
+		if support.Provider == sqltype.CubeIndexSupport || support.Provider == sqltype.IsnIndexSupport {
 			member, _ := view.FamilySupport(fact.Family, fact.InputType, fact.InputType, int16(slot))
 			if member == nil || member.InternalOwner != fact.Address() || !fact.Origin.Valid(fact.Address()) {
 				return class, fmt.Errorf("stuntgres: cube support requires its installed class")
+			}
+		}
+		if support.Provider == sqltype.HstoreIndexSupport {
+			installation, ok := catalog.OriginInstallation(fact)
+			declaration := extension.HstoreBtreeClassSlot
+			if class.IsHash() {
+				declaration = extension.HstoreHashClassSlot
+			}
+			if !ok || installation.Implementation != extension.StockHstore || fact.Origin.Declaration != declaration {
+				return class, fmt.Errorf("stuntgres: hstore support requires its installed class")
 			}
 		}
 		if support.Provider == sqltype.LtreeIndexSupport {
@@ -300,7 +323,7 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 			return sqltype.IndexSupport{}, err
 		}
 		installation, exists := catalog.OriginInstallation(proc)
-		if !exists || installation.Implementation != extension.StockHstore {
+		if !exists || installation.Implementation != extension.StockHstore || len(installation.Members) != extension.HstoreMemberCount {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: missing hstore support installation")
 		}
 		fact, exists := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)})
@@ -314,9 +337,14 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid hstore support slot")
 		}
 		class, exists := view.OperatorClass(installation.Members[cs].ObjectID)
+		owner := ids.ObjectAddress{}
+		if exists && !(fact.Method == 405 && slot == 2) {
+			owner = class.Address()
+		}
 		if !exists ||
+			!catalog.SameInstallation(class, installation) ||
 			installation.Members[fs] != fact.Address() ||
-			member.InternalOwner != class.Address() ||
+			member.InternalOwner != owner ||
 			class.Family != ids.OID(family) ||
 			class.InputType != ids.OID(left) ||
 			class.Method != fact.Method ||
@@ -327,6 +355,9 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 			return sqltype.IndexSupport{}, err
 		}
 		if err := catalog.ValidateInstalledClassOrigin(view, class); err != nil {
+			return sqltype.IndexSupport{}, err
+		}
+		if err := (catalog.OperatorFamilyProvider{Class: ids.AccessMethodProcedureClassID}).Validate(view, member); err != nil {
 			return sqltype.IndexSupport{}, err
 		}
 		return sqltype.IndexSupport{

@@ -2759,8 +2759,10 @@ index_options: /* empty */ {$$=nil} | '(' index_option_list ')' {$$=$2} ;
 index_option_list: index_option {$$=[]ViewOption{$1}} | index_option_list ',' index_option {$$=append($1,$3)} ;
 index_option: col_label {$$=ViewOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:"true"}}
  | col_label '=' index_option_value {$$=ViewOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:$3.text,HasValue:true}} ;
-index_option_value: view_option_value | '+' NUMBER {$$=$2;$$.text="+"+$2.text}
- | '-' NUMBER {$$=$2;$$.text="-"+$2.text} ;
+index_option_value: name | STRING | TRUE | FALSE | ON
+ | NUMBER {$$=indexOptionNumber($1,false)}
+ | '+' NUMBER {$$=indexOptionNumber($2,false)}
+ | '-' NUMBER {$$=indexOptionNumber($2,true)} ;
 index_direction: /* empty */ {$$=lexeme{}} | ASC {$$=$1} | DESC {$$=$1} ;
 optional_elements: /* empty */ { $$=nil } | elements { $$=$1 } ;
 elements: element { $$=[]TableElement{*$1} } | elements ',' element { $$=append($1,*$3) } ;

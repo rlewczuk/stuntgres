@@ -66,6 +66,7 @@ func (e *Engine) stageIndexGenerationsLocked(
 	if len(snapshot.Sources) == 0 {
 		return nil
 	}
+	snapshot.CaptureMapping(nil, next.ScalarImports())
 	positions := make(map[ids.ObjectAddress]map[index.RowIdentity]int)
 	for _, source := range snapshot.Sources {
 		address := source.Parent.Address()

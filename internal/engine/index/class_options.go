@@ -15,33 +15,21 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Class options follow the captured family's options callback, never a class
-// spelling. Physical callbacks remain metadata; this provider owns configuration.
-func hasSiglenOptions(view catalog.Read, class sqltype.IndexClass) bool {
-	if !class.IsGiST() || class.InputOID() != uint32(sqltype.TSVector) {
-		return false
-	}
-	member, ok := view.FamilySupport(ids.OID(class.FamilyOID()), ids.OID(class.InputOID()), ids.OID(class.InputOID()), 10)
-	if !ok || member.Function != 3434 {
-		return false
-	}
-	identity, ok := catalog.BuiltinRoutineIdentityByOID(member.Function)
-	result, exists := catalog.BuiltinRoutineResultByOID(member.Function)
-	if !ok || !exists || identity.Namespace != ids.PGCatalogNamespaceOID || identity.Signature != "2281" || result != 2278 {
-		return false
-	}
-	if proc, exists := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: member.Function}); exists {
-		return proc.Builtin != nil && proc.Builtin.Identity == identity && proc.Result == result && proc.Signature == identity.Signature
-	}
-	return true
-}
-
 func trigramOptionsClass(view catalog.Read, class sqltype.IndexClass) bool {
 	if !class.IsGiST() {
 		return false
 	}
 	fact, ok := view.OperatorClass(ids.OID(class.OID()))
 	return ok && fact.Origin != nil && fact.Origin.Installation != nil && fact.Origin.Installation.Implementation == extension.StockPgTrgm
+}
+func hstoreGistOptionsClass(view catalog.Read, class sqltype.IndexClass) bool {
+	if !class.IsGiST() {
+		return false
+	}
+	fact, ok := view.OperatorClass(ids.OID(class.OID()))
+	return ok && fact.Origin != nil && fact.Origin.Installation != nil &&
+		fact.Origin.Installation.Implementation == extension.StockHstore &&
+		fact.Origin.Declaration == extension.HstoreGistClassSlot
 }
 
 func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []parser.ViewOption) (catalog.IndexClassOptions, error) {
@@ -67,10 +55,10 @@ func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []par
 			trigram = false
 		}
 	}
-	return bindAuthenticatedClassOptions(view, bound, options, trigram)
+	return bindAuthenticatedClassOptions(view, bound, options, trigram, trigram)
 }
 
-func bindAuthenticatedClassOptions(view catalog.Read, class sqltype.IndexClass, options []parser.ViewOption, trigram bool) (catalog.IndexClassOptions, error) {
+func bindAuthenticatedClassOptions(view catalog.Read, class sqltype.IndexClass, options []parser.ViewOption, trigram, allowCaptured bool) (catalog.IndexClassOptions, error) {
 	var captured catalog.IndexClassOptions
 	if len(options) == 0 {
 		if trigram {
@@ -78,7 +66,15 @@ func bindAuthenticatedClassOptions(view catalog.Read, class sqltype.IndexClass, 
 		}
 		return captured, nil
 	}
-	if !trigram && !hasSiglenOptions(view, class) {
+	hasOptions := allowCaptured
+	if !hasOptions {
+		var err error
+		_, hasOptions, err = routine.ClassSiglenDefault(view, class)
+		if err != nil {
+			return captured, err
+		}
+	}
+	if !hasOptions {
 		name := catalog.Identifier(class.Name)
 		if fact, ok := view.OperatorClass(ids.OID(class.OID())); ok && fact.Namespace().ObjectID != ids.PGCatalogNamespaceOID {
 			name = catalog.Identifier(view.MustNamespace(fact.Namespace()).Name()) + "." + name
@@ -123,7 +119,9 @@ func validateClassOptions(view catalog.Read, key catalog.IndexKey) error {
 	if o.Explicit {
 		options = []parser.ViewOption{{Name: parser.Identifier{Text: "siglen"}, Value: o.Text, HasValue: true}}
 	}
-	next, err := bindAuthenticatedClassOptions(view, key.Class, options, trigramOptionsClass(view, key.Class))
+	trigram := trigramOptionsClass(view, key.Class)
+	allowCaptured := trigram || (o.Explicit && hstoreGistOptionsClass(view, key.Class))
+	next, err := bindAuthenticatedClassOptions(view, key.Class, options, trigram, allowCaptured)
 	if err != nil {
 		return err
 	}

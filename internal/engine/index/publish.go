@@ -252,7 +252,7 @@ func EvolveIndexes(provider EvolutionTarget, typeParent ids.ObjectAddress, trans
 		if !affected {
 			continue
 		}
-		if err := ApplyIndexEvolution(provider, address, index, parent, staged, typeParent, transformations); err != nil {
+		if err := ApplyIndexEvolution(provider, provider.EvolutionBase(), address, index, parent, staged, typeParent, transformations); err != nil {
 			return err
 		}
 	}
@@ -263,6 +263,7 @@ func EvolveIndexes(provider EvolutionTarget, typeParent ids.ObjectAddress, trans
 // index and records a slot-only layout lineage.
 func ApplyIndexEvolution(
 	provider EvolutionTarget,
+	bindingView catalog.Read,
 	address ids.ObjectAddress,
 	index, parent *catalog.Relation,
 	staged bool,
@@ -281,7 +282,7 @@ func ApplyIndexEvolution(
 	if index.SQLIndex.Parent == typeParent && (!staged || UniqueIndexTypeAffected(index.SQLIndex, transformations)) {
 		dependentTypes = transformations
 	}
-	next, err := evolveIndexRevision(provider.EvolutionBase(), index, oldParent, parent, dependentTypes, provider.TerminalCleanup())
+	next, err := evolveIndexRevision(bindingView, index, oldParent, parent, dependentTypes, provider.TerminalCleanup())
 	if err != nil {
 		return err
 	}

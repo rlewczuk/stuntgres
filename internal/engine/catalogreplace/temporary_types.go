@@ -1,9 +1,12 @@
 package catalogreplace
 
 import (
+	"fmt"
+
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
@@ -32,7 +35,9 @@ func RetainTemporaryBuiltinTypes(
 	retained := make(map[sqltype.ID]*sqltype.Descriptor)
 	var retainBuiltin func(*sqltype.Descriptor)
 	retainBuiltin = func(typ *sqltype.Descriptor) {
-		if typ == nil || typ.IsDomain() || typ.IsArray() && typ.Element().IsDomain() || retained[typ.ID()] != nil {
+		if typ == nil || typ.IsDomain() || typ.IsArray() && typ.Element().IsDomain() ||
+			typ.IsInstalledScalar() || typ.IsArray() && typ.Element().IsInstalledScalar() ||
+			retained[typ.ID()] != nil {
 			return
 		}
 		address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())}
@@ -112,6 +117,10 @@ func RetainTemporaryBuiltinTypes(
 			}
 			if index := relation.SQLIndex; index != nil {
 				for _, key := range index.Keys {
+					// hstore's search strategies take text and text[] even when
+					// neither is the concrete type of a retained TEMP column.
+					_, texts := key.Class.HstoreGinTypes()
+					retainBuiltin(texts)
 					if key.Derived != nil {
 						retainExpression(key.Derived.Definition)
 						retainExpression(key.Derived.Execution)
@@ -172,4 +181,152 @@ func RetainTemporaryBuiltinTypes(
 		}
 	}
 	return typesChanged, retained
+}
+
+// TemporaryHstoreType identifies the two exact codec generations retained
+// for live TEMP hstore GIN. Source is the private replay's original carrier,
+// which must still be recognized by the ordinary scalar import traversal.
+type TemporaryHstoreType struct {
+	source, live                   *sqltype.Descriptor
+	sourceAddr, liveAddr           ids.ObjectAddress
+	sourceArrayAddr, liveArrayAddr ids.ObjectAddress
+	namespace                      ids.ObjectAddress
+}
+
+func CheckTemporaryHstoreType(current catalog.Read, next *catalog.State, temporary map[ids.ObjectAddress]catalog.Descriptor) (TemporaryHstoreType, error) {
+	invalid := func() (TemporaryHstoreType, error) {
+		return TemporaryHstoreType{}, fmt.Errorf("stuntgres: catalog replacement changed live temporary hstore GIN type authority")
+	}
+	candidate := current.WithState(next)
+	var result TemporaryHstoreType
+	for _, descriptor := range temporary {
+		index, ok := descriptor.(*catalog.Relation)
+		if !ok || index.SQLIndex == nil || index.SQLIndex.Method != catalog.GinMethod {
+			continue
+		}
+		for _, key := range index.SQLIndex.Keys {
+			live, _ := key.Class.HstoreGinTypes()
+			if live == nil || live == result.live {
+				continue
+			}
+			liveAddr := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(live.ID())}
+			old, ok := current.Type(liveAddr)
+			if !ok || old.SQLType != live || old.Array == 0 || result.live != nil {
+				return invalid()
+			}
+			liveArrayAddr := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(old.Array)}
+			oldArray, ok := current.Type(liveArrayAddr)
+			if !ok || !oldArray.SQLType.IsArray() || oldArray.SQLType.Element() != live {
+				return invalid()
+			}
+			prior, ok := catalog.OriginInstallation(old)
+			if !ok || prior.Implementation != extension.StockHstore || old.Origin.Declaration != extension.HstoreTypeSlot {
+				return invalid()
+			}
+			sourceAddr := liveAddr
+			if oldExt, ok := current.Extension(prior.Cohort); ok {
+				extAddr, found := candidate.LookupName(catalog.DescriptorNameKey(oldExt))
+				if !found {
+					return invalid()
+				}
+				sourceExt, ok := candidate.Extension(extAddr)
+				if !ok || !sourceExt.Installation.Valid() ||
+					sourceExt.Installation.Implementation != prior.Implementation ||
+					sourceExt.Installation.Provider != prior.Provider ||
+					sourceExt.Installation.Version != prior.Version ||
+					len(sourceExt.Installation.Members) != len(prior.Members) {
+					return invalid()
+				}
+				sourceAddr = sourceExt.Installation.Members[extension.HstoreTypeSlot]
+			}
+			source, ok := candidate.Type(sourceAddr)
+			if !ok || !source.SQLType.IsHstore() || source.Array == 0 ||
+				source.SQLType.Name() != live.Name() || source.SQLType.SQLName() != live.SQLName() {
+				return invalid()
+			}
+			sourceArrayAddr := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.Array)}
+			sourceArray, ok := candidate.Type(sourceArrayAddr)
+			if !ok || !sourceArray.SQLType.IsArray() || sourceArray.SQLType.Element() != source.SQLType {
+				return invalid()
+			}
+			imported, ok := catalog.OriginInstallation(source)
+			if !ok || imported.Implementation != prior.Implementation || imported.Provider != prior.Provider ||
+				imported.Version != prior.Version || source.Origin.Declaration != old.Origin.Declaration {
+				return invalid()
+			}
+			for _, check := range [...]struct {
+				view catalog.Read
+				typ  *catalog.Type
+			}{{current, old}, {candidate, source}} {
+				if _, _, installed, err := catalog.InstalledTypeIO(check.view, check.typ); err != nil {
+					return TemporaryHstoreType{}, err
+				} else if !installed {
+					return invalid()
+				}
+			}
+			result = TemporaryHstoreType{
+				source:          source.SQLType,
+				live:            live,
+				sourceAddr:      sourceAddr,
+				liveAddr:        liveAddr,
+				sourceArrayAddr: sourceArrayAddr,
+				liveArrayAddr:   liveArrayAddr,
+				namespace:       source.Namespace(),
+			}
+		}
+	}
+	return result, nil
+}
+
+// AnchorIdentities keeps the imported hstore base and array OIDs at the exact
+// destination addresses already referenced by live TEMP columns and GIN roots.
+func (t TemporaryHstoreType) AnchorIdentities(fixed map[ids.ObjectAddress]ids.ObjectAddress) map[ids.ObjectAddress]ids.ObjectAddress {
+	if t.live == nil {
+		return fixed
+	}
+	if fixed == nil {
+		fixed = make(map[ids.ObjectAddress]ids.ObjectAddress, 2)
+	}
+	fixed[t.sourceAddr] = t.liveAddr
+	fixed[t.sourceArrayAddr] = t.liveArrayAddr
+	return fixed
+}
+
+// RetainImportedGeneration runs after scalar import records its ordinary
+// source/destination evidence, but before dependent arrays/domains and rows
+// are reowned. The retained TEMP rows and roots already use the live carrier.
+func (t TemporaryHstoreType) RetainImportedGeneration(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, retained map[sqltype.ID]*sqltype.Descriptor) error {
+	if t.live == nil {
+		return nil
+	}
+	checkMap := func(source, target ids.ObjectAddress) bool {
+		if mapped, ok := mapping[source]; ok {
+			return mapped == target
+		}
+		return source == target
+	}
+	if !checkMap(t.sourceAddr, t.liveAddr) || !checkMap(t.sourceArrayAddr, t.liveArrayAddr) {
+		return fmt.Errorf("stuntgres: catalog replacement remapped live temporary hstore GIN type authority")
+	}
+	if target, mapped := mapping[t.namespace]; mapped && target != t.namespace {
+		return fmt.Errorf("stuntgres: catalog replacement remapped live temporary hstore GIN type authority")
+	}
+	d, ok := next.Type(t.sourceAddr)
+	if !ok {
+		return fmt.Errorf("stuntgres: catalog replacement lost live temporary hstore GIN type generation")
+	}
+	copy := *d
+	copy.SQLType = t.live
+	next.SetDescriptor(t.sourceAddr, &copy)
+	if retained != nil {
+		retained[t.live.ID()] = t.live
+	}
+	delete(next.ScalarImports(), t.live)
+	if t.source != t.live {
+		if next.ScalarImports() == nil {
+			next.SetScalarImports(make(map[*sqltype.Descriptor]*sqltype.Descriptor))
+		}
+		next.SetScalarImport(t.source, t.live)
+	}
+	return nil
 }

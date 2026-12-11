@@ -69,8 +69,29 @@ const (
 	hstoreDeleteOperatorSlot
 	hstoreDeleteArrayOperatorSlot
 	HstoreDeleteHstoreOperatorSlot
-	// The 1.7--1.8 handler is the newest member; type hstore's typsubscript.
+	// Preserve the installed hstore subscript handler's declaration ordinal.
 	hstoreSubscriptHandlerSlot
+)
+
+const (
+	HstoreGistKeyTypeSlot = hstoreSubscriptHandlerSlot + 1 + iota
+	HstoreGistKeyInputSlot
+	HstoreGistKeyOutputSlot
+	hstoreGistConsistentSlot
+	hstoreGistUnionSlot
+	hstoreGistCompressSlot
+	hstoreGistDecompressSlot
+	hstoreGistPenaltySlot
+	hstoreGistPicksplitSlot
+	hstoreGistSameSlot
+	HstoreGistOptionsSlot
+	hstoreGinExtractSlot
+	hstoreGinQuerySlot
+	hstoreGinConsistentSlot
+	HstoreGistFamilySlot
+	HstoreGistClassSlot
+	HstoreGinFamilySlot
+	HstoreGinClassSlot
 	HstoreMemberCount
 )
 
@@ -130,6 +151,9 @@ var hstoreRoutines = [...]hstoreRoutine{
 var hstoreEachOutputs = catalog.NewRoutineOutputs([]ids.OID{25, 25}, "hs", "key", "value")
 
 func hstoreRoutineDeclaration(slot int) catalog.InstalledRoutineDeclaration {
+	if slot >= HstoreGistKeyInputSlot && slot <= hstoreGinConsistentSlot {
+		return catalog.InstalledRoutineDeclaration{Parallel: 's'}
+	}
 	switch slot {
 	case HstoreSkeysSlot, HstoreSvalsSlot:
 		return catalog.InstalledRoutineDeclaration{ReturnsSet: true, Rows: 1000, Parallel: 's'}
@@ -152,6 +176,9 @@ func hstoreRoutineAt(slot int) (hstoreRoutine, bool) {
 		}
 		return hstoreRoutine{slot, name, name, signature, sqltype.ID(result), true}, true
 	}
+	if slot >= HstoreGistKeyInputSlot && slot <= hstoreGinConsistentSlot {
+		return hstoreIndexRoutines[slot-HstoreGistKeyInputSlot], true
+	}
 	for _, r := range hstoreRoutines {
 		if r.slot == slot {
 			return r, true
@@ -159,10 +186,22 @@ func hstoreRoutineAt(slot int) (hstoreRoutine, bool) {
 	}
 	return hstoreRoutine{}, false
 }
-func (r hstoreRoutine) declaration(base sqltype.ID) (catalog.ProcedureSignature, ids.OID) {
-	signature := strings.ReplaceAll(r.signature, "hstore", string(HstoreSignature(base)))
+func (r hstoreRoutine) keyResult() bool {
+	return r.slot == HstoreGistKeyInputSlot || r.slot == hstoreGistUnionSlot
+}
+
+func (r hstoreRoutine) declaration(base, key sqltype.ID) (catalog.ProcedureSignature, ids.OID) {
+	signature := r.signature
+	if base != 0 {
+		signature = strings.ReplaceAll(signature, "hstore", string(HstoreSignature(base)))
+	}
+	if key != 0 {
+		signature = strings.ReplaceAll(signature, "$key", string(HstoreSignature(key)))
+	}
 	result := r.result
-	if result == 0 {
+	if r.keyResult() {
+		result = key
+	} else if result == 0 {
 		result = base
 	}
 	return catalog.ProcedureSignature(signature), ids.OID(result)
@@ -245,37 +284,22 @@ func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		}
 		seen[address] = true
 	}
-	base, ok := v.Type(ext.Members[0])
-	if !ok ||
-		base.SQLType == nil ||
-		base.Address() != ext.Members[0] ||
-		!base.SQLType.IsHstore() ||
-		base.Extension != ext.Address() ||
-		base.ObjectRevision == 0 ||
-		base.Array == 0 {
-		return invalid()
-	}
-	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-	if !ok ||
-		array.SQLType == nil ||
-		!array.SQLType.IsArray() ||
-		!array.SQLType.Concrete() ||
-		array.SQLType.Element() != base.SQLType ||
-		array.Namespace() != base.Namespace() ||
-		array.Owner != base.Owner ||
-		array.Extension != (ids.ObjectAddress{}) {
-		return invalid()
-	}
-	if err := validateRegisteredType(v, array); err != nil {
+	base, err := validateHstoreTypeRecipe(v, ext, HstoreTypeSlot, "hstore")
+	if err != nil {
 		return err
 	}
-	for _, recipe := range hstoreRoutines {
-		proc, ok := v.Procedure(ext.Members[recipe.slot])
-		if !ok {
-			return invalid()
-		}
-		if _, err := ProcedureSymbol(v, proc); err != nil {
-			return err
+	if _, err := validateHstoreTypeRecipe(v, ext, HstoreGistKeyTypeSlot, "ghstore"); err != nil {
+		return err
+	}
+	for _, recipes := range [2][]hstoreRoutine{hstoreRoutines[:], hstoreIndexRoutines[:]} {
+		for _, recipe := range recipes {
+			proc, ok := v.Procedure(ext.Members[recipe.slot])
+			if !ok {
+				return invalid()
+			}
+			if _, err := ProcedureSymbol(v, proc); err != nil {
+				return err
+			}
 		}
 	}
 	for _, recipe := range hstoreOperators {
@@ -298,7 +322,50 @@ func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	if err := (catalog.CastProvider{}).Validate(v, cast); err != nil {
 		return err
 	}
-	return validateHstoreComparisons(v, ext, base)
+	if err := validateHstoreComparisons(v, ext, base); err != nil {
+		return err
+	}
+	for _, recipe := range hstoreSearchClasses {
+		family, ok := v.OperatorFamily(ext.Members[recipe.familySlot])
+		if !ok || family.Name() != recipe.name || family.Namespace() != ext.TargetNamespace || family.Extension != ext.Address() {
+			return invalid()
+		}
+		class, ok := v.OperatorClass(ext.Members[recipe.classSlot].ObjectID)
+		if !ok || class.Name() != recipe.name || class.Namespace() != ext.TargetNamespace || class.Extension != ext.Address() {
+			return invalid()
+		}
+		if _, err := hstoreSearchClassBindings(v, class, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateHstoreTypeRecipe(v catalog.Read, ext *catalog.Extension, slot int, name string) (*catalog.Type, error) {
+	invalid := func() (*catalog.Type, error) { return nil, fmt.Errorf("stuntgres: invalid hstore type manifest") }
+	base, ok := v.Type(ext.Members[slot])
+	if !ok || base.Name() != name || base.Namespace() != ext.TargetNamespace || base.Extension != ext.Address() || base.Array == 0 {
+		return invalid()
+	}
+	if _, err := hstoreInstalledType(v, ext.Installation, slot); err != nil {
+		return nil, err
+	}
+	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
+	if !ok ||
+		array.SQLType == nil ||
+		!array.SQLType.IsArray() ||
+		!array.SQLType.Concrete() ||
+		array.SQLType.Element() != base.SQLType ||
+		array.Namespace() != base.Namespace() ||
+		array.Owner != base.Owner ||
+		array.Extension != (ids.ObjectAddress{}) ||
+		array.Origin != nil {
+		return invalid()
+	}
+	if err := validateRegisteredType(v, array); err != nil {
+		return nil, err
+	}
+	return base, nil
 }
 
 // TypeSubscriptDeclaration names the handler slot of the hstore type slot.

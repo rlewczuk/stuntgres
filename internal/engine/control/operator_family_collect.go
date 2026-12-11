@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -27,10 +28,20 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 	}
 	if family != 0 {
 		owner, ok := c.Catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
-		if ok && catalog.DescriptorOrigin(owner) != nil &&
-			owner.Origin.Installation.Implementation != extension.StockBtreeGiST &&
-			owner.Origin.Installation.Implementation != extension.StockPgTrgm {
-			return nil
+		if ok && catalog.DescriptorOrigin(owner) != nil {
+			installation, genuine := catalog.OriginInstallation(owner)
+			if !genuine {
+				return nil
+			}
+			switch installation.Implementation {
+			case extension.StockBtreeGiST, extension.StockPgTrgm:
+			case extension.StockHstore:
+				if extension.HstoreRecipeFamilyMember(c.Catalog, owner, d) {
+					return nil
+				}
+			default:
+				return nil
+			}
 		}
 		if ok {
 			if ns, ok := c.Catalog.Namespace(owner.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {

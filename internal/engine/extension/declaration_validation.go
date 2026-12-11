@@ -7,7 +7,19 @@ import "stuntgres/internal/engine/catalog"
 // have a current class provider, namespace, generation and reciprocal membership.
 func validateInstalledDeclaration(view catalog.Read, d catalog.Descriptor) error {
 	if provider := view.CatalogOwner().Provider(d.Address().ClassID); provider != nil {
-		return provider.Validate(view, d)
+		if err := provider.Validate(view, d); err != nil {
+			return err
+		}
+		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin != nil && class.Origin.Installation.Implementation == StockHstore {
+			switch class.Origin.Declaration {
+			case HstoreGistClassSlot, HstoreGinClassSlot:
+				_, err := HstoreSearchClassBindings(view, class)
+				return err
+			default:
+				return validateHstoreClassBindings(view, class, class.Origin.Installation.Members)
+			}
+		}
+		return nil
 	}
 	if len(view.CatalogOwner().Providers) != 0 {
 		return InvalidProviderDescriptor()

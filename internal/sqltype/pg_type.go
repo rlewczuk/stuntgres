@@ -144,6 +144,7 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		d.IsIntbigGkey() ||
 		d.IsGtrgm() ||
 		d.IsGiSTStorageKey() ||
+		d.IsGhstore() ||
 		d.IsLquery() ||
 		d.IsLtree() ||
 		d.IsLtxtquery() ||

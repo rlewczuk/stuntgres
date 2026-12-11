@@ -11,21 +11,22 @@ import (
 // IndexClass is an immutable released method-specific class identity. Its input
 // and family belong here, not to namespace lookup or expression coercion.
 type IndexClass struct {
-	Name                    string
-	Family                  string
-	input                   ID
-	oid                     uint32
-	method, family, storage uint32
-	enum                    bool
-	hash                    bool
-	gist                    bool
-	brin                    bool
-	spgist                  bool
-	bloom                   bool
-	gin                     bool
-	support                 [6]IndexSupport
-	search                  [IndexSearchSlots]IndexSearch
-	trigramStorage          *Descriptor
+	Name                      string
+	Family                    string
+	input                     ID
+	oid                       uint32
+	method, family, storage   uint32
+	enum                      bool
+	hash                      bool
+	gist                      bool
+	brin                      bool
+	spgist                    bool
+	bloom                     bool
+	gin                       bool
+	support                   [6]IndexSupport
+	search                    [IndexSearchSlots]IndexSearch
+	trigramStorage            *Descriptor
+	ginHstore, ginHstoreTexts *Descriptor
 }
 
 // OID is the released identity. Unowned B-tree diagnostic classes do not
@@ -69,6 +70,7 @@ func (c IndexClass) SameIdentity(other IndexClass) bool {
 	c.support, other.support = [6]IndexSupport{}, [6]IndexSupport{}
 	c.search, other.search = [IndexSearchSlots]IndexSearch{}, [IndexSearchSlots]IndexSearch{}
 	c.trigramStorage, other.trigramStorage = nil, nil
+	c.ginHstore, other.ginHstore, c.ginHstoreTexts, other.ginHstoreTexts = nil, nil, nil, nil
 	c.Name, other.Name, c.Family, other.Family = "", "", "", ""
 	return c == other
 }
@@ -416,6 +418,7 @@ const (
 	LtreeIndexSupport
 	IsnIndexSupport
 	TrigramIndexSupport
+	HstoreGinSupport
 )
 
 // IndexAuthority is an opaque process-local installed-provider token. Owners

@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/routine"
 )
 
@@ -299,6 +300,18 @@ func (s *dumpScript) placeInstallation(
 		}
 		s.installation.extensionMetadata[item.ext.Address().ObjectID] = ""
 		installedProviders[recipe.Provider] = true
+	}
+	if recipe.Implementation == extension.StockHstore {
+		for _, member := range extension.HstoreMissingOptionalSupport(s.OriginalCatalog, recipe) {
+			if member.Number == 0 {
+				continue
+			}
+			statement, err := index.OperatorFamilySupportDropSQL(Presenter{}, s.OriginalCatalog, member)
+			if err != nil {
+				return err
+			}
+			s.installation.optionalDrops = append(s.installation.optionalDrops, statement)
+		}
 	}
 	metadata, err := extension.InstallationOwnerMetadata(s.Catalog, s.DomainRoles, recipe, item.ext)
 	if err != nil {

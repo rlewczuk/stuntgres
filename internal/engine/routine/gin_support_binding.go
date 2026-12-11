@@ -22,6 +22,9 @@ func bindGinSupport(
 	if pgTrgmInstalledIndexClass(fact) {
 		return bindTrigramGinSupport(view, class, captured, fact, family)
 	}
+	if isHstoreSearchClass(view, fact) {
+		return bindHstoreGinSupport(view, class, captured, fact, family)
+	}
 	if profile, ok := LookupGinProfile(fact.Family); ok {
 		return bindGinProfile(view, class, captured, fact, family, profile)
 	}

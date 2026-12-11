@@ -9,7 +9,7 @@ import (
 )
 
 // OpaqueTypeIO retains an authenticated error-only support I/O declaration.
-// The analyzer selects only the original intarray or pg_trgm type helper;
+// The analyzer selects only the original intarray, pg_trgm, or hstore type helper;
 // a public spelling or an arbitrary C declaration never selects the kernel.
 type OpaqueTypeIO struct {
 	expr.Info
@@ -24,7 +24,7 @@ type OpaqueTypeIO struct {
 func (e OpaqueTypeIO) Validate() error {
 	if e.Arg == nil ||
 		e.Formal == nil ||
-		(!e.Datum.IsIntbigGkey() && !e.Datum.IsGtrgm()) ||
+		(!e.Datum.IsIntbigGkey() && !e.Datum.IsGtrgm() && !e.Datum.IsGhstore()) ||
 		e.Arg.ResultUsage().Type != e.Formal ||
 		e.RoutineReference == nil ||
 		e.Ref.Address.ClassID != ids.ProcedureClassID ||
@@ -51,7 +51,7 @@ func (e OpaqueTypeIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	if e.Direction == sqltype.TypeIOInput {
 		datum = e.Usage.Type
 	}
-	if e.Datum.IsGtrgm() != datum.IsGtrgm() || e.Datum.IsIntbigGkey() != datum.IsIntbigGkey() {
+	if e.Datum.IsGtrgm() != datum.IsGtrgm() || e.Datum.IsIntbigGkey() != datum.IsIntbigGkey() || e.Datum.IsGhstore() != datum.IsGhstore() {
 		return nil, fmt.Errorf("stuntgres: foreign installed opaque I/O type family")
 	}
 	e.Datum = datum
@@ -133,6 +133,8 @@ func (e OpaqueTypeIO) Render() (expr.Rendering, error) {
 	kind := "IntbigIO"
 	if e.Datum.IsGtrgm() {
 		kind = "GtrgmIO"
+	} else if e.Datum.IsGhstore() {
+		kind = "GhstoreIO"
 	}
 	return expr.Rendering{
 		Tree:      kind + " " + e.Namespace + "." + e.Name,

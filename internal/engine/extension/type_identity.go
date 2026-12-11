@@ -100,8 +100,21 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole
 		}
 		return roles, nil
 	case "hstore":
-		name = "hstore"
-		err = StockHstore.ValidateExtension(v, ext)
+		if err := StockHstore.ValidateExtension(v, ext); err != nil {
+			return nil, err
+		}
+		roles := make([]installedTypeRole, 0, 2)
+		for _, role := range [...]struct {
+			slot int
+			name string
+		}{{HstoreTypeSlot, "hstore"}, {HstoreGistKeyTypeSlot, "ghstore"}} {
+			typ, err := hstoreInstalledType(v, ext.Installation, role.slot)
+			if err != nil {
+				return nil, err
+			}
+			roles = append(roles, installedTypeRole{role.name, typ})
+		}
+		return roles, nil
 	case "citext":
 		name = "citext"
 		err = StockCitext.ValidateExtension(v, ext)

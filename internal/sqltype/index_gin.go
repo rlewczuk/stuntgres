@@ -41,6 +41,7 @@ const (
 
 type GinToken struct {
 	Kind    GinTokenKind
+	Tag     byte // hstore's K/N/V prefix; Lexeme borrows the unprefixed payload.
 	Element Value
 	Lexeme  string
 	trigram *IndexAuthority
@@ -55,6 +56,7 @@ type GinBinding struct {
 	comparison Comparison
 	scalar     bool
 	jsonb      ginJSONBProvider
+	hstore     bool
 }
 
 func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
@@ -64,6 +66,13 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 	}
 	if class.IsTrigramGin() {
 		p.element = class.trigramStorage
+		return p, nil
+	}
+	if base := u.Type.BaseType(); base.IsHstore() || class.Support(1).Provider == HstoreGinSupport {
+		if !validHstoreGinBinding(u, class, base) {
+			return GinBinding{}, fmt.Errorf("invalid installed hstore GIN support")
+		}
+		p.hstore = true
 		return p, nil
 	}
 	if class.InputOID() == 2277 {
@@ -114,10 +123,13 @@ func (p GinBinding) Same(other GinBinding) bool {
 		p.element == other.element &&
 		p.scalar == other.scalar &&
 		p.jsonb == other.jsonb &&
+		p.hstore == other.hstore &&
 		p.comparison.Equal(other.comparison)
 }
 
 func (p GinBinding) IsScalar() bool { return p.scalar }
+
+func (p GinBinding) IsHstore() bool { return p.hstore }
 
 // IsJSONB reports the lexeme-provider discriminator. It grants no ordering or
 // SQL predicate authority; the scalar jsonb matcher remains the sole authority.
@@ -159,6 +171,37 @@ func (p GinBinding) extractWithEnvironment(ctx context.Context, v Value, emit fu
 	}
 	return extracted.Emit(ctx, emit)
 }
+
+// ValidTokenShape checks the physical token payload without invoking the
+// selected comparison callback. Integrity checks separately validate ordering.
+func (p GinBinding) ValidTokenShape(token GinToken) bool {
+	if token.Kind > GinNullItem {
+		return false
+	}
+	if p.hstore {
+		return token.Element == (Value{}) && validHstoreGinToken(token)
+	}
+	if token.Tag != 0 {
+		return false
+	}
+	if p.Class.IsTrigramGin() {
+		return p.ValidTrigramToken(token)
+	}
+	if p.scalar {
+		if token.Kind == GinNullItem {
+			return token.Element == (Value{}) && token.Lexeme == ""
+		}
+		return token.Kind == GinOrdinary && token.Element.typ == p.Usage.Type && !token.Element.null && token.Lexeme == ""
+	}
+	if token.Kind != GinOrdinary {
+		return token.Element == (Value{}) && token.Lexeme == "" && (token.Kind != GinNullElement || p.element != nil)
+	}
+	if p.element != nil {
+		return token.Lexeme == "" && token.Element.typ == p.element && !token.Element.null
+	}
+	return token.Element == (Value{}) && token.Lexeme != ""
+}
+
 func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvironment) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -173,6 +216,13 @@ func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvir
 	}
 	if a.Kind > GinNullItem || b.Kind > GinNullItem {
 		return 0, fmt.Errorf("invalid GIN token category")
+	}
+	if p.hstore {
+		if !validHstoreGinToken(a) || !validHstoreGinToken(b) {
+			return 0, fmt.Errorf("invalid hstore GIN token")
+		}
+	} else if a.Tag != 0 || b.Tag != 0 {
+		return 0, fmt.Errorf("foreign GIN token tag")
 	}
 	if p.element == nil && (a.Element.typ != nil || b.Element.typ != nil) {
 		return 0, fmt.Errorf("non-lexeme GIN token")
@@ -198,6 +248,12 @@ func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvir
 	}
 	if trigram {
 		return cmp.Compare(a.Element.integer, b.Element.integer), nil
+	}
+	if p.hstore {
+		if order := cmp.Compare(a.Tag, b.Tag); order != 0 {
+			return order, nil
+		}
+		return strings.Compare(a.Lexeme, b.Lexeme), nil
 	}
 	if p.element == nil {
 		switch p.jsonb {

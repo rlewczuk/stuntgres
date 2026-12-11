@@ -17,8 +17,8 @@ import (
 
 // ginPresentationClass is deliberately not a relaxed BindClassSupport. Its
 // predecessor is the owning catalog transition, and its old capture must still
-// bind strictly there. Only class/family presentation may differ in the target;
-// the actual method, members and executable callback generations must agree.
+// bind strictly there. The actual method, members and executable declarations
+// must agree, even where hstore allows new routine metadata generations.
 func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClass) (sqltype.IndexClass, error) {
 	old, err := routine.BindClassSupport(before, captured)
 	if err != nil {
@@ -64,6 +64,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 		return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed handler authority")
 	}
 	input, familyID := ids.OID(old.InputOID()), ids.OID(old.FamilyOID())
+	hstore := old.Support(1).Provider == sqltype.HstoreGinSupport
 	for slot := 1; slot <= 6; slot++ {
 		oldMember, oldOK := before.FamilySupport(familyID, input, input, int16(slot))
 		newMember, newOK := after.FamilySupport(familyID, input, input, int16(slot))
@@ -72,7 +73,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 		}
 		if oldOK {
 			routine := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oldMember.Function}
-			if !ginPresentationProcedure(before, after, routine) {
+			if !ginPresentationProcedure(before, after, routine, hstore) {
 				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed support authority")
 			}
 		}
@@ -81,7 +82,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 	// bindings, not the class input (CIDR support and search types differ).
 	// Native families declare non-contiguous strategy numbers, so iterate
 	// their declared ordinals rather than the strategy numbers.
-	trigram := old.IsTrigramGin()
+	installedSearch := old.IsTrigramGin() || hstore
 	for number := 1; number <= sqltype.IndexSearchSlots; number++ {
 		prior, next := old.Search(number), current.Search(number)
 		if prior == (sqltype.IndexSearch{}) && next == (sqltype.IndexSearch{}) {
@@ -90,7 +91,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 		if prior == (sqltype.IndexSearch{}) || next == (sqltype.IndexSearch{}) {
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search membership")
 		}
-		if trigram {
+		if installedSearch {
 			// Authentic installed operators/routines can share the same
 			// declaration across an admitted presentation revision.
 			prior.OperatorRevision = next.OperatorRevision
@@ -107,10 +108,10 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search membership")
 		}
 		operator := ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: oldMember.Operator}
-		if !ginPresentationOperator(before, after, operator, trigram) {
+		if !ginPresentationOperator(before, after, operator, installedSearch) {
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed operator authority")
 		}
-		if trigram && !ginPresentationProcedure(before, after, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(prior.Routine)}) {
+		if installedSearch && !ginPresentationProcedure(before, after, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(prior.Routine)}, hstore) {
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search routine authority")
 		}
 	}

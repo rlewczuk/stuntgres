@@ -32,7 +32,7 @@ func TestHstoreJSONBPreparedOwnership(t *testing.T) {
 			enginetest.SessionSQL(t, s, "CREATE EXTENSION hstore")
 			view := e.CatalogRead()
 			installation := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "hstore"}))
-			if len(installation.Members) != extension.HstoreMemberCount+1 || len(installation.Installation.Members) != extension.HstoreMemberCount {
+			if len(installation.Members) != extension.HstoreMemberCount+2 || len(installation.Installation.Members) != extension.HstoreMemberCount {
 				t.Fatal("missing hstore provider roles")
 			}
 			procedure := view.MustProcedure(installation.Members[tc.member])

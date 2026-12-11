@@ -264,9 +264,13 @@ func (w *domainReowner) reownExtensionScalar(address ids.ObjectAddress, d *catal
 		associated = sqltype.ID(to.ObjectID)
 	}
 	if target != address || namespace != d.Namespace() || extension != d.Extension || associated != d.Array || declaration != d.SQLType.SQLName() {
-		typ, err := d.SQLType.WithIdentity(sqltype.ID(target.ObjectID), d.Name(), declaration)
-		if err != nil {
-			return err
+		typ := d.SQLType
+		if !(w.retained[typ.ID()] == typ && typ.ID() == sqltype.ID(target.ObjectID) && typ.Name() == d.Name() && typ.SQLName() == declaration) {
+			var err error
+			typ, err = d.SQLType.WithIdentity(sqltype.ID(target.ObjectID), d.Name(), declaration)
+			if err != nil {
+				return err
+			}
 		}
 		copy := *d
 		copy.SQLType, copy.ObjectNamespace, copy.Extension, copy.Array = typ, namespace, extension, associated
@@ -652,6 +656,7 @@ func ReownDomainDatum(
 				!target.BaseType().IsIntbigGkey() &&
 				!target.BaseType().IsGtrgm() &&
 				!target.BaseType().IsGiSTStorageKey() &&
+				!target.BaseType().IsGhstore() &&
 				!target.BaseType().IsLquery() &&
 				!target.BaseType().IsLtree() &&
 				!target.BaseType().IsLtxtquery() &&
@@ -687,6 +692,8 @@ func ReownDomainDatum(
 				return sqltype.Value{}, fmt.Errorf("stuntgres: invalid imported GiST storage key")
 			}
 			physical = sqltype.Null(target.BaseType())
+		} else if physical.Type().IsGhstore() {
+			physical, err = physical.RemapGhstore(target.BaseType())
 		} else if physical.Type().IsLquery() {
 			physical, err = physical.RemapLquery(target.BaseType())
 		} else if physical.Type().IsLtxtquery() {
@@ -748,6 +755,7 @@ func ReownDomainDatum(
 		!from.Type.IsIntbigGkey() &&
 		!from.Type.IsGtrgm() &&
 		!from.Type.IsGiSTStorageKey() &&
+		!from.Type.IsGhstore() &&
 		(!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) &&
 		!from.Type.IsCube() &&
 		!from.Type.IsCitext() &&

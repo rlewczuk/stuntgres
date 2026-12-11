@@ -52,8 +52,12 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 			if err != nil {
 				t.Fatal("genuine selected role", err)
 			}
+			direction := sqltype.TypeIOInput
+			if slot == 5 {
+				direction = sqltype.TypeIOOutput
+			}
 			node, ok := bound.(functions.OpaqueTypeIO)
-			if !ok || node.Member != uint8(slot) || node.RoutineReference != procedure || node.Datum != view.MustType(ext.Installation.Members[3]).SQLType || expr.PlanningFold(node) != expr.FoldConstant || node.IntrinsicVolatility() != expr.Immutable {
+			if !ok || node.Member != uint8(slot) || node.Direction != direction || node.RoutineReference != procedure || node.Datum != view.MustType(ext.Installation.Members[3]).SQLType || expr.PlanningFold(node) != expr.FoldConstant || node.IntrinsicVolatility() != expr.Immutable {
 				t.Fatal("selected installed I/O ownership", bound)
 			}
 			selected, err := routine.ExpressionRoutineDescriptor(node)
@@ -200,7 +204,7 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 				t.Fatal("legitimate detached/relabelled origin", err)
 			}
 			retained := renamed.(functions.OpaqueTypeIO)
-			if retained.Member != uint8(slot) || retained.Ref.Address != node.Ref.Address || retained.Name != "ia_io_renamed" || node.Name != procedure.Name() || node.RoutineReference != procedure {
+			if retained.Member != uint8(slot) || retained.Direction != direction || retained.Ref.Address != node.Ref.Address || retained.Name != "ia_io_renamed" || node.Name != procedure.Name() || node.RoutineReference != procedure {
 				t.Fatal("rebind mutated old captured definition", retained, node)
 			}
 		})

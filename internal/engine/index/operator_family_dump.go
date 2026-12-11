@@ -115,6 +115,21 @@ func OperatorFamilyMemberDropSQL(p dump.Presenter, view catalog.Read, family *ca
 	return fmt.Sprintf("ALTER OPERATOR FAMILY %s USING %s DROP %s %d (%s);\n", familySQLName(view, family),
 		catalog.Identifier(familyMethodName(view, family.Method)), kind, number, types), nil
 }
+
+// OperatorFamilySupportDropSQL removes a loose released row after its
+// family and operand type declarations reach their final SQL identities.
+func OperatorFamilySupportDropSQL(p dump.Presenter, view catalog.Read, member catalog.OperatorFamilySupport) (string, error) {
+	family, ok := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: member.Family})
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing family dump owner")
+	}
+	types, err := familyDumpTypes(p, view, []ids.OID{member.Left, member.Right})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("ALTER OPERATOR FAMILY %s USING %s DROP FUNCTION %d (%s);\n",
+		familySQLName(view, family), catalog.Identifier(familyMethodName(view, family.Method)), member.Number, types), nil
+}
 func OperatorFamilyDumpStatements(
 	ctx context.Context,
 	p dump.Presenter,

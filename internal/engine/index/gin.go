@@ -7,6 +7,7 @@ import (
 	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
@@ -50,11 +51,10 @@ func BindGinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexD
 	return bindings, nil
 }
 
-// RebindImportedGinKeys retains destination support/search captures in the
-// private replacement catalog after identity and expression remapping. Source
-// captures were deliberately discarded; binding only a rebuilt root would leave
-// its owning descriptor with different authority. Retained TEMP consumers are
-// grafted afterward and are not part of this imported cohort.
+// RebindImportedGinKeys selects the destination support/search generations for
+// the private replacement catalog. Scalar import can reown types even when
+// OIDs did not move, so no source capture may be used to bind the destination.
+// Retained TEMP consumers are grafted afterward and are not part of this cohort.
 func RebindImportedGinKeys(ctx context.Context, view catalog.Read) error {
 	for _, descriptor := range view.Indexes() {
 		if descriptor.SQLIndex == nil || descriptor.SQLIndex.Method != catalog.GinMethod {
@@ -65,7 +65,11 @@ func RebindImportedGinKeys(ctx context.Context, view catalog.Read) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			class, err := routine.BindClassSupport(view, key.Class)
+			identity, ok := view.IndexClass(ids.OID(key.Class.OID()))
+			if !ok || !key.Class.SameIdentity(identity) {
+				return fmt.Errorf("stuntgres: invalid imported GIN class identity")
+			}
+			class, err := routine.BindClassSupport(view, identity)
 			if err != nil {
 				return err
 			}

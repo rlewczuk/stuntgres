@@ -62,8 +62,8 @@ func TestExtensionProviderValidatesOnlyInstalledProcedures(t *testing.T) {
 			t.Fatalf("no %s procedure validated: %v", kind, counts)
 		}
 	}
-	if counts["hstore"] != 41 {
-		t.Fatalf("validated hstore procedures %d want 41", counts["hstore"])
+	if counts["hstore"] != 54 {
+		t.Fatalf("validated hstore procedures %d want 54", counts["hstore"])
 	}
 	stripped := *member
 	stripped.Implementation = nil

@@ -98,6 +98,7 @@ func Array(id ID, name string, element *Descriptor) (*Descriptor, error) {
 			!element.IsLquery() &&
 			!element.IsIntbigGkey() &&
 			!element.IsGiSTStorageKey() &&
+			!element.IsGhstore() &&
 			!ArrayElementAdmitted(element.ID()) &&
 			!element.IsHstore() {
 		return nil, fmt.Errorf("invalid array descriptor")

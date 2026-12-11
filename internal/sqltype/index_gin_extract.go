@@ -17,6 +17,7 @@ type GinExtraction struct {
 	jsonb   ginJSONBProvider
 	trigram *IndexAuthority
 	keys    []uint32
+	hstore  bool
 }
 
 // PrepareExtract runs exactly the selected whole-input value/query callback.
@@ -31,6 +32,9 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 	if p.Class.IsTrigramGin() && slot != 2 {
 		return GinExtraction{}, fmt.Errorf("trigram GIN query requires a search strategy")
 	}
+	if p.hstore && (slot != 2 || v.typ.BaseType() != p.Class.ginHstore) {
+		return GinExtraction{}, fmt.Errorf("foreign GIN hstore extraction authority")
+	}
 	if v.null {
 		return GinExtraction{value: v, element: p.element, scalar: p.scalar}, nil
 	}
@@ -44,6 +48,14 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 		result.trigram = p.Class.Support(2).Authority
 		result.keys, err = trgm.Distinct(ctx, v.text)
 		return result, err
+	}
+	if p.hstore {
+		result.value.typ = p.Class.ginHstore
+		if err := result.value.checkHstore(p.Class.ginHstore); err != nil {
+			return GinExtraction{}, err
+		}
+		result.hstore = true
+		return result, nil
 	}
 	if p.scalar {
 		return result, nil
@@ -79,6 +91,15 @@ func (p GinExtraction) Emit(ctx context.Context, emit func(GinToken) error) erro
 	}
 	if p.value.null {
 		return emit(GinToken{Kind: GinNullItem})
+	}
+	if p.hstore {
+		if len(p.value.installed.hstore.pairs) == 0 {
+			if err := emit(GinToken{Kind: GinEmptyItem}); err != nil {
+				return err
+			}
+			return ctx.Err()
+		}
+		return walkHstoreGinPairs(ctx, p.value.installed.hstore.pairs, emit)
 	}
 	if p.scalar {
 		return emit(GinToken{Element: p.value})

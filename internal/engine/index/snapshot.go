@@ -17,6 +17,7 @@ import (
 // Captured under the source catalog/storage mutex. Replacement owns these
 // containers; roots, descriptors and scalar payloads remain immutable source data.
 type Snapshot struct {
+	sourceCatalog catalog.Read
 	Sources       map[ids.ObjectAddress]SnapshotSource
 	Mapping       map[ids.ObjectAddress]ids.ObjectAddress
 	imports       map[*sqltype.Descriptor]*sqltype.Descriptor
@@ -108,7 +109,7 @@ func (snapshot *Snapshot) Transport(
 	return snapshot.TransportRows(ctx, view, relations, positions, false)
 }
 
-// Same-logical-ID domain generation changes retain every physical version and
+// Same-logical-ID type generation changes retain every physical version and
 // produced key. Replacement's ordinary transport still compacts live rows.
 func (snapshot *Snapshot) TransportRows(
 	ctx context.Context,
@@ -119,6 +120,8 @@ func (snapshot *Snapshot) TransportRows(
 ) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
 	next := view.State()
 	roots := make(map[ids.ObjectAddress]*storage.IndexRoot, len(snapshot.Sources))
+	// Per parent, record whether the destination preserves every physical row
+	// position and version identity, not just the same row count.
 	checkedParents := make(map[ids.ObjectAddress]bool)
 	collation := typedef.RemappedCollationCapabilities(next, snapshot.Mapping)
 	for sourceAddress, source := range snapshot.Sources {
@@ -145,9 +148,11 @@ func (snapshot *Snapshot) TransportRows(
 		if store == nil || selected == nil {
 			return nil, ids.ErrCatalogReplaced
 		}
-		if !checkedParents[parent.Address()] {
+		exactPositions, checked := checkedParents[parent.Address()]
+		if !checked {
 			count := 0
-			for _, row := range source.Store.Versions {
+			exactPositions = preserveVersions && len(snapshot.imports) != 0
+			for sourcePosition, row := range source.Store.Versions {
 				row = source.Store.Headers.Apply(row)
 				if err := ctx.Err(); err != nil {
 					return nil, err
@@ -159,12 +164,16 @@ func (snapshot *Snapshot) TransportRows(
 				if !ok || position < 0 || position >= len(store.Versions) {
 					return nil, ids.ErrCatalogReplaced
 				}
+				if exactPositions {
+					target := store.Versions[position]
+					exactPositions = position == sourcePosition && row.Row == target.Row && row.Version == target.Version
+				}
 				count++
 			}
 			if count != len(selected) || count != len(store.Versions) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			checkedParents[parent.Address()] = true
+			checkedParents[parent.Address()] = exactPositions
 		}
 		usage := make([]sqltype.Usage, len(index.SQLIndex.Keys))
 		for i, key := range index.SQLIndex.Keys {
@@ -227,10 +236,20 @@ func (snapshot *Snapshot) TransportRows(
 			if err != nil {
 				return nil, err
 			}
+			var ginGeneration *storage.GinRoot
+			if preserveVersions && source.Root.Gin != nil && len(snapshot.imports) != 0 {
+				ginGeneration, err = snapshot.transportHstoreGinGeneration(view, source, parent, index)
+				if err != nil {
+					return nil, err
+				}
+				if ginGeneration != nil && !exactPositions {
+					return nil, ids.ErrCatalogReplaced
+				}
+			}
 			entries := make([]storage.IndexEntry, 0, min(len(source.Root.Entries), len(store.Versions)))
 			ginMainCount := 0
 			var pendingIdentities map[RowIdentity]bool
-			if source.Root.Gin != nil && len(source.Root.Gin.Pending) != 0 {
+			if source.Root.Gin != nil && ginGeneration == nil && len(source.Root.Gin.Pending) != 0 {
 				pendingIdentities = make(map[RowIdentity]bool)
 				for _, token := range source.Root.Gin.Pending[0].Tokens {
 					for _, posting := range token.Postings {
@@ -264,7 +283,7 @@ func (snapshot *Snapshot) TransportRows(
 				row := store.Versions[position]
 				mapped := storage.IndexEntry{Keys: keys, Row: row.Row, Version: row.Version, Position: position}
 				entries = append(entries, mapped)
-				if source.Root.Gin != nil && !pendingIdentities[RowIdentity{Row: entry.Row, Version: entry.Version}] {
+				if source.Root.Gin != nil && ginGeneration == nil && !pendingIdentities[RowIdentity{Row: entry.Row, Version: entry.Version}] {
 					last := len(entries) - 1
 					entries[ginMainCount], entries[last] = entries[last], entries[ginMainCount]
 					ginMainCount++
@@ -293,6 +312,12 @@ func (snapshot *Snapshot) TransportRows(
 				rebuilt.Construction = transportConstruction(source.Root, source.Index, index)
 				roots[address] = rebuilt
 			} else if index.SQLIndex.Method == catalog.GinMethod {
+				if ginGeneration != nil {
+					rebuilt := logicalIndexRoot(index.SQLIndex, entries, transportConstruction(source.Root, source.Index, index))
+					rebuilt.Gin = ginGeneration
+					roots[address] = rebuilt
+					continue
+				}
 				bindings, err := BindGinIndex(view, parent, index.SQLIndex)
 				if err != nil {
 					return nil, err

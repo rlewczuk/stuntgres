@@ -42,15 +42,15 @@ func HstoreComparisonDeclaration(kind int, typ sqltype.ID) (string, catalog.Proc
 
 func hstoreMemberClass(slot int) ids.OID {
 	switch {
-	case slot == HstoreTypeSlot:
+	case slot == HstoreTypeSlot || slot == HstoreGistKeyTypeSlot:
 		return ids.TypeClassID
 	case HstoreOperatorSlot(slot):
 		return ids.OperatorClassID
 	case slot == HstoreJSONBCastSlot:
 		return ids.CastClassID
-	case slot == HstoreBtreeFamilySlot || slot == HstoreHashFamilySlot:
+	case slot == HstoreBtreeFamilySlot || slot == HstoreHashFamilySlot || slot == HstoreGistFamilySlot || slot == HstoreGinFamilySlot:
 		return ids.OperatorFamilyClassID
-	case slot == HstoreBtreeClassSlot || slot == HstoreHashClassSlot:
+	case slot == HstoreBtreeClassSlot || slot == HstoreHashClassSlot || slot == HstoreGistClassSlot || slot == HstoreGinClassSlot:
 		return ids.OperatorClassCatalogID
 	default:
 		return ids.ProcedureClassID
@@ -117,7 +117,7 @@ func validateHstoreComparisons(v catalog.Read, ext *catalog.Extension, base *cat
 		if err := ValidateProviderHeader(v, c, ids.OperatorClassCatalogID); err != nil {
 			return err
 		}
-		if err := validateHstoreClassBindings(v, c, ext.Members); err != nil {
+		if err := validateHstoreComparisonRows(v, c, ext.Members, true); err != nil {
 			return err
 		}
 	}
@@ -127,6 +127,10 @@ func validateHstoreComparisons(v catalog.Read, ext *catalog.Extension, base *cat
 // Validate the actual AMOP/AMPROC graph of a surviving released class without
 // making current extension membership order or placement part of its ABI.
 func validateHstoreClassBindings(v catalog.Read, class *catalog.OperatorClass, members []ids.ObjectAddress) error {
+	return validateHstoreComparisonRows(v, class, members, false)
+}
+
+func validateHstoreComparisonRows(v catalog.Read, class *catalog.OperatorClass, members []ids.ObjectAddress, pristine bool) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed hstore class binding") }
 	if len(members) != HstoreMemberCount {
 		return invalid()
@@ -159,9 +163,16 @@ func validateHstoreClassBindings(v catalog.Read, class *catalog.OperatorClass, m
 	}
 	for index := range supportCount {
 		member, ok := v.FamilySupport(class.Family, class.InputType, class.InputType, int16(index+1))
+		owner := class.Address()
+		if method == 405 && index == 1 {
+			if !ok && !pristine {
+				continue
+			}
+			owner = ids.ObjectAddress{}
+		}
 		if !ok ||
 			member.Function != members[HstoreComparisonProcedureStart+supportKinds[index]].ObjectID ||
-			member.InternalOwner != class.Address() ||
+			member.InternalOwner != owner ||
 			!member.CatalogVisible ||
 			member.Revision() == 0 {
 			return invalid()

@@ -30,7 +30,7 @@ type SnapshotCapture struct {
 // descriptor, store or root that is no longer current is ErrCatalogReplaced.
 func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) {
 	view, relations, roots, frontier, parents := c.Catalog, c.Relations, c.Roots, c.Frontier, c.Parents
-	snapshot := &Snapshot{Sources: make(map[ids.ObjectAddress]SnapshotSource)}
+	snapshot := &Snapshot{sourceCatalog: view, Sources: make(map[ids.ObjectAddress]SnapshotSource)}
 	for address, relation := range view.Relations() {
 		if parents != nil && (relation.SQLIndex == nil || parents[relation.SQLIndex.Parent] == nil) {
 			continue

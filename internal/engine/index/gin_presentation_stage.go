@@ -68,6 +68,11 @@ func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read)
 	return updates, ctx.Err()
 }
 func ginPresentationChanged(before, after catalog.Read, class sqltype.IndexClass) bool {
+	if oldInput, _ := class.HstoreGinTypes(); oldInput != nil {
+		if current, _ := after.LookupType(oldInput.ID()); current != oldInput {
+			return true
+		}
+	}
 	family, input := ids.OID(class.FamilyOID()), ids.OID(class.InputOID())
 	for _, a := range [...]ids.ObjectAddress{
 		{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class.OID())},
@@ -89,20 +94,18 @@ func ginPresentationChanged(before, after catalog.Read, class sqltype.IndexClass
 			}
 		}
 	}
-	if class.IsTrigramGin() {
-		for ordinal := 1; ordinal <= sqltype.IndexSearchSlots; ordinal++ {
-			search := class.Search(ordinal)
-			if search.Member == 0 {
-				continue
-			}
-			for _, address := range [...]ids.ObjectAddress{
-				{ClassID: ids.AccessMethodOperatorClassID, ObjectID: ids.OID(search.Member)},
-				{ClassID: ids.OperatorClassID, ObjectID: ids.OID(search.Operator)},
-				{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(search.Routine)},
-			} {
-				if before.Get(address) != after.Get(address) {
-					return true
-				}
+	for ordinal := 1; ordinal <= sqltype.IndexSearchSlots; ordinal++ {
+		search := class.Search(ordinal)
+		if search.Member == 0 {
+			continue
+		}
+		for _, address := range [...]ids.ObjectAddress{
+			{ClassID: ids.AccessMethodOperatorClassID, ObjectID: ids.OID(search.Member)},
+			{ClassID: ids.OperatorClassID, ObjectID: ids.OID(search.Operator)},
+			{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(search.Routine)},
+		} {
+			if before.Get(address) != after.Get(address) {
+				return true
 			}
 		}
 	}
@@ -111,29 +114,33 @@ func ginPresentationChanged(before, after catalog.Read, class sqltype.IndexClass
 
 func ginPresentationInstallation(origin *catalog.InstalledOrigin) bool {
 	return origin != nil && origin.Installation != nil &&
-		(origin.Installation.Implementation == extension.StockBtreeGin || origin.Installation.Implementation == extension.StockPgTrgm)
+		(origin.Installation.Implementation == extension.StockBtreeGin ||
+			origin.Installation.Implementation == extension.StockPgTrgm ||
+			origin.Installation.Implementation == extension.StockHstore)
 }
 
-func ginPresentationOperator(before, after catalog.Read, address ids.ObjectAddress, trigram bool) bool {
+func ginPresentationOperator(before, after catalog.Read, address ids.ObjectAddress, installed bool) bool {
 	a, b := before.Get(address), after.Get(address)
 	if a == b {
 		return true
 	}
 	old, ok := a.(*catalog.Operator)
 	current, exists := b.(*catalog.Operator)
-	if !trigram || !ok || !exists || !old.Origin.Valid(address) || old.Origin.Installation.Implementation != extension.StockPgTrgm || current.Origin != old.Origin {
+	if !installed || !ok || !exists || !old.Origin.Valid(address) || current.Origin != old.Origin {
+		return false
+	}
+	impl := old.Origin.Installation.Implementation
+	if impl != extension.StockPgTrgm && impl != extension.StockHstore {
 		return false
 	}
 	next := *current
 	next.ObjectName, next.ObjectNamespace, next.Owner, next.ObjectRevision, next.Extension = old.ObjectName, old.ObjectNamespace, old.Owner, old.ObjectRevision, old.Extension
-	return next == *old
+	return next == *old && catalog.ValidateExtensionMembership(before, old) == nil && catalog.ValidateExtensionMembership(after, current) == nil
 }
 
-// Pointer changes remain forbidden for builtins and foreign providers. Genuine
-// installed scalar helpers may change only their SQL presentation/membership;
-// both current declarations have already passed strict provider validation in
-// ginPresentationClass. The original sealed recipe must be the very same one.
-func ginPresentationProcedure(before, after catalog.Read, address ids.ObjectAddress) bool {
+// Both captures have passed provider validation. The original sealed recipe
+// must still be the same one; metadata transport does not authorize execution.
+func ginPresentationProcedure(before, after catalog.Read, address ids.ObjectAddress, hstore bool) bool {
 	a, b := before.Get(address), after.Get(address)
 	if a == b {
 		return true
@@ -146,17 +153,29 @@ func ginPresentationProcedure(before, after catalog.Read, address ids.ObjectAddr
 	if !ok {
 		return false
 	}
-	if !ginPresentationInstallation(old.Origin) || current.Origin != old.Origin || !routine.SameRoutineDeclaration(current, old) {
+	if !ginPresentationInstallation(old.Origin) || current.Origin != old.Origin {
 		return false
 	}
-	// OWNER rewrites grantor/grantee references, including coalesced grants.
-	// No other ACL difference is executable presentation authority.
-	expectedACL := old.ACL
-	if old.Owner != current.Owner {
-		expectedACL = authorization.SchemaACLOwner(old.ACL, old.Owner, current.Owner)
-	}
-	if !authorization.EqualACL(current.ACL, expectedACL) {
-		return false
+	if hstore && old.Implementation == extension.StockHstore {
+		// Planner cost and the current EXECUTE ACL do not change postings.
+		// Execution still checks the current procedure and its ACL.
+		declaration := *current
+		declaration.Cost = old.Cost
+		if !routine.SameRoutineDeclaration(&declaration, old) {
+			return false
+		}
+	} else {
+		if !routine.SameRoutineDeclaration(current, old) {
+			return false
+		}
+		// Preserve btree_gin's owner-only ACL rewrite contract.
+		expectedACL := old.ACL
+		if old.Owner != current.Owner {
+			expectedACL = authorization.SchemaACLOwner(old.ACL, old.Owner, current.Owner)
+		}
+		if !authorization.EqualACL(current.ACL, expectedACL) {
+			return false
+		}
 	}
 	return catalog.ValidateExtensionMembership(before, old) == nil && catalog.ValidateExtensionMembership(after, current) == nil
 }

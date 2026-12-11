@@ -106,7 +106,7 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if !amcheckGinTokenShape(binding, list.Token) || len(list.Postings) == 0 {
+				if !binding.ValidTokenShape(list.Token) || len(list.Postings) == 0 {
 					return corrupt()
 				}
 				cmp, err := binding.Compare(ctx, list.Token, list.Token, evaluation.FunctionInput())
@@ -261,33 +261,6 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 	return ctx.Err()
 }
 
-func amcheckGinTokenShape(binding sqltype.GinBinding, token sqltype.GinToken) bool {
-	if token.Kind > sqltype.GinNullItem {
-		return false
-	}
-	if binding.Class.IsTrigramGin() {
-		return binding.ValidTrigramToken(token)
-	}
-	if binding.IsScalar() {
-		if token.Kind == sqltype.GinNullItem {
-			return token.Element == (sqltype.Value{}) && token.Lexeme == ""
-		}
-		return token.Kind == sqltype.GinOrdinary && token.Element.Type() == binding.Usage.Type && !token.Element.IsNull() && token.Lexeme == ""
-	}
-	// Exact zero checks validate the absence of an element payload, not token
-	// equality. Dictionary equality/order always belongs to GinBinding.Compare.
-	if token.Kind != sqltype.GinOrdinary {
-		return token.Element == (sqltype.Value{}) && token.Lexeme == "" && (token.Kind != sqltype.GinNullElement || binding.Class.InputOID() == 2277)
-	}
-	if binding.Class.InputOID() == 2277 {
-		return token.Lexeme == "" && token.Element.Type() == binding.Usage.Type.BaseType().Element() && !token.Element.IsNull()
-	}
-	if binding.IsScalar() {
-		return token.Lexeme == "" && token.Element.Type() == binding.Usage.Type && !token.Element.IsNull()
-	}
-	return token.Element == (sqltype.Value{}) && token.Lexeme != ""
-}
-
 // Only typed payload failures become corruption. Actual selected callback
 // admission errors precede the pure decoder and must retain their diagnostic.
 func amcheckGinExtract(evaluation *exec.Context, binding sqltype.GinBinding, key sqltype.Value, corrupt func() error, emit func(sqltype.GinToken) error) error {
@@ -308,7 +281,7 @@ func amcheckGinExtract(evaluation *exec.Context, binding sqltype.GinBinding, key
 			return corrupt()
 		}
 		return extracted.Emit(ctx, func(token sqltype.GinToken) error {
-			if !amcheckGinTokenShape(binding, token) {
+			if !binding.ValidTokenShape(token) {
 				return corrupt()
 			}
 			return emit(token)
@@ -316,7 +289,7 @@ func amcheckGinExtract(evaluation *exec.Context, binding sqltype.GinBinding, key
 	}
 	var emittedError error
 	err := binding.Extract(ctx, key, func(token sqltype.GinToken) error {
-		if !amcheckGinTokenShape(binding, token) {
+		if !binding.ValidTokenShape(token) {
 			emittedError = corrupt()
 			return emittedError
 		}

@@ -9,13 +9,8 @@ import (
 	"testing"
 )
 
-// Mutate only the selected role in the actual emitted ownership record.
-func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
+func hstoreOwnerInventory(t *testing.T, data []byte) (map[string]json.RawMessage, []map[string]json.RawMessage, map[int]map[string]json.RawMessage) {
 	t.Helper()
-	const marker = "-- stuntgres-extension-owners-v3 "
-	script := string(dump)
-	start, end, data := fixture.CatalogExtensionOwnerDirective(t, script, "hstore", true)
-	var err error
 	var record map[string]json.RawMessage
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)
@@ -24,27 +19,33 @@ func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
 		t.Fatal("wrong actual owner record", string(data))
 	}
 	var members []map[string]json.RawMessage
-	if err := json.Unmarshal(record["members"], &members); err != nil || len(members) != 68 {
+	if err := json.Unmarshal(record["members"], &members); err != nil || len(members) != 87 {
 		t.Fatalf("actual bounded owner inventory %s/%v", data, err)
 	}
 	bySlot := make(map[int]map[string]json.RawMessage)
-	ordinary := 0
+	ordinary := make(map[string]map[string]json.RawMessage)
 	for _, member := range members {
 		if member["declaration"] == nil {
-			ordinary++
-			if string(member["kind"]) != `"type"` || string(member["name"]) != `"_hstore"` || string(member["extension"]) != `"hstore"` || string(member["owner"]) != `""` {
+			name := string(member["name"])
+			if (name != `"_hstore"` && name != `"_ghstore"`) || ordinary[name] != nil ||
+				string(member["kind"]) != `"type"` || string(member["extension"]) != `"hstore"` ||
+				string(member["owner"]) != `""` || string(member["signature"]) != `""` ||
+				string(member["version"]) != `""` || member["acl"] != nil {
 				t.Fatal("generated array membership metadata", member)
 			}
+			ordinary[name] = member
 			continue
 		}
 		var slot int
-		if err := json.Unmarshal(member["declaration"], &slot); err != nil || bySlot[slot] != nil {
+		if err := json.Unmarshal(member["declaration"], &slot); err != nil || slot < 0 || slot >= 85 || bySlot[slot] != nil {
 			t.Fatal("invalid actual slot", slot, err)
 		}
 		bySlot[slot] = member
 	}
-	if ordinary != 1 {
-		t.Fatal("generated companion membership count", ordinary)
+	if len(ordinary) != 2 || len(bySlot) != 85 ||
+		string(ordinary[`"_hstore"`]["schema"]) != string(bySlot[0]["schema"]) ||
+		string(ordinary[`"_ghstore"`]["schema"]) != string(bySlot[67]["schema"]) {
+		t.Fatal("generated companion and declared membership inventory", ordinary, len(bySlot))
 	}
 	if bySlot[11] == nil || string(bySlot[11]["kind"]) != `"cast"` || string(bySlot[11]["owner"]) != `""` || bySlot[11]["acl"] != nil {
 		t.Fatal("ownerless cast membership metadata", bySlot[11])
@@ -56,7 +57,19 @@ func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
 	if err := json.Unmarshal(bySlot[0]["name"], &typeName); err != nil {
 		t.Fatal(err)
 	}
-	portable := map[string]string{"hstore": schema + "." + typeName, "2275": "pg_catalog.cstring", "25": "pg_catalog.text", "1009": "pg_catalog.text[]", "20": "bigint", "2249": "pg_catalog.record", "2283": "pg_catalog.anyelement", "2281": "pg_catalog.internal", "0": "NONE"}
+	var keySchema, keyName string
+	if err := json.Unmarshal(bySlot[67]["schema"], &keySchema); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(bySlot[67]["name"], &keyName); err != nil {
+		t.Fatal(err)
+	}
+	portable := map[string]string{
+		"hstore": schema + "." + typeName, "ghstore": keySchema + "." + keyName,
+		"2275": "pg_catalog.cstring", "25": "pg_catalog.text", "1009": "pg_catalog.text[]",
+		"20": "bigint", "21": "smallint", "23": "integer", "26": "pg_catalog.oid",
+		"2249": "pg_catalog.record", "2283": "pg_catalog.anyelement", "2281": "pg_catalog.internal", "0": "NONE",
+	}
 	for slot, want := range []struct{ kind, signature string }{
 		{"type", ""},
 		{"procedure", "2275"},
@@ -125,6 +138,24 @@ func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
 		{"operator", "hstore,1009"},
 		{"operator", "hstore,hstore"},
 		{"procedure", "2281"},
+		{"type", ""},
+		{"procedure", "2275"},
+		{"procedure", "ghstore"},
+		{"procedure", "2281,hstore,21,26,2281"},
+		{"procedure", "2281,2281"},
+		{"procedure", "2281"},
+		{"procedure", "2281"},
+		{"procedure", "2281,2281,2281"},
+		{"procedure", "2281,2281"},
+		{"procedure", "ghstore,ghstore,2281"},
+		{"procedure", "2281"},
+		{"procedure", "hstore,2281"},
+		{"procedure", "hstore,2281,21,2281,2281"},
+		{"procedure", "2281,21,hstore,23,2281,2281"},
+		{"operator_family", "gist"},
+		{"operator_class", "gist"},
+		{"operator_family", "gin"},
+		{"operator_class", "gin"},
 	} {
 		if slot == 11 {
 			continue
@@ -157,7 +188,33 @@ func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
 			t.Fatalf("owner role %d=%s/%s want %s/%s", slot, kind, signature, want.kind, want.signature)
 		}
 	}
+	for i, name := range []string{
+		"ghstore", "ghstore_in", "ghstore_out",
+		"ghstore_consistent", "ghstore_union", "ghstore_compress", "ghstore_decompress", "ghstore_penalty", "ghstore_picksplit", "ghstore_same", "ghstore_options",
+		"gin_extract_hstore", "gin_extract_hstore_query", "gin_consistent_hstore",
+		"gist_hstore_ops", "gist_hstore_ops", "gin_hstore_ops", "gin_hstore_ops",
+	} {
+		slot := 67 + i
+		member := bySlot[slot]
+		if string(member["name"]) != fmt.Sprintf("%q", name) || string(member["schema"]) != string(record["schema"]) ||
+			string(member["extension"]) != `"hstore"` || string(member["version"]) != `"1.8"` {
+			t.Fatalf("wrong hstore search owner role %d: %v", slot, member)
+		}
+	}
+	return record, members, bySlot
+}
+
+// Mutate only the selected role in the actual emitted ownership record.
+func hstoreInvalidOwnerDump(t *testing.T, dump []byte, kind string) string {
+	t.Helper()
+	const marker = "-- stuntgres-extension-owners-v3 "
+	script := string(dump)
+	start, end, data := fixture.CatalogExtensionOwnerDirective(t, script, "hstore", true)
+	record, members, bySlot := hstoreOwnerInventory(t, data)
+	var err error
 	switch kind {
+	case "gist_class_signature":
+		bySlot[82]["signature"] = json.RawMessage(`"gin"`)
 	case "owner_type":
 		bySlot[0]["name"] = json.RawMessage(`"query_int"`)
 	case "owner_signature":
