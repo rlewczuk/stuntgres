@@ -48,17 +48,19 @@ func BtreeGiSTRootCapture(view catalog.Read, parent, idx *catalog.Relation, root
 		if slot < 0 || slot >= len(parent.Columns) {
 			continue
 		}
-		usage := parent.Columns[slot].Usage
+		usage := KeyCollation(parent.Columns[slot].Usage, key)
 		owned, ok := view.LookupType(sqltype.ID(class.InputType))
-		if !ok || usage.Type != owned || !owned.IsBuiltin() || usage.Collation != (sqltype.CollationRef{}) ||
-			key.Collation != 0 || key.CollationRef != (sqltype.CollationRef{}) {
+		if !ok || !owned.IsBuiltin() || (usage.Collation != (sqltype.CollationRef{}) && !usage.Collation.Valid()) {
+			continue
+		}
+		if usage.Type != owned && !(class.InputType == ids.OID(sqltype.Text) && usage.Type.ID() == sqltype.VarChar && usage.Type.IsBuiltin()) {
 			continue
 		}
 		bindings, err := extension.BtreeGiSTClassBindings(view, class)
 		if err != nil {
 			continue
 		}
-		search := exec.BtreeGiSTSearchKey{Attribute: key.Attribute, Slot: slot, Ordinal: ordinal, Usage: usage}
+		search := exec.BtreeGiSTSearchKey{Attribute: key.Attribute, Slot: slot, Ordinal: ordinal, Usage: usage, CompareType: owned}
 		if bindBtreeGiSTSearchProcedures(view, class.InputType, bindings.Search, &search) {
 			capture.Keys = append(capture.Keys, search)
 		}

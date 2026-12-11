@@ -43,7 +43,9 @@ func TestBtreeGiSTScalarReplacementIdentity(t *testing.T) {
 	view := target.CatalogRead()
 	class, _ := view.DefaultOperatorClass(783, 23)
 	installation := class.Origin.Installation
-	if installation.Cohort != live.Origin.Installation.Cohort || len(installation.FamilyMembers) != 47+75 {
+	if installation.Cohort != live.Origin.Installation.Cohort ||
+		len(installation.FamilyMembers) != len(live.Origin.Installation.FamilyMembers) ||
+		len(installation.FamilyMembers) < 47+75+18+30 {
 		t.Fatal("replacement lost the live cohort or its sealed family rows", installation.Cohort, len(installation.FamilyMembers))
 	}
 	missing := 0

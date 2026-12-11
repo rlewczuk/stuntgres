@@ -17,6 +17,7 @@ type BtreeGiSTSearchKey struct {
 	Attribute     int32
 	Slot, Ordinal int
 	Usage         sqltype.Usage
+	CompareType   *sqltype.Descriptor
 	Procedures    [6]*catalog.Procedure
 	// Indexed by the original comparison's strategy when the indexed column
 	// is on the right. The corresponding commuted family member must exist.
@@ -37,9 +38,23 @@ var btreeGiSTComparison = [...]sqltype.ComparisonOperator{
 }
 
 func btreeGiSTProbeKey(capture *CapturedBtreeGiSTIndex, probe *plan.BtreeGiSTProbe) int {
+	coll, indeterminate := probe.Comparison.Predicate.InputCollation()
+	if indeterminate {
+		return -1
+	}
+	colUsage := probe.Column.ResultUsage()
 	for i := range capture.Keys {
 		key := &capture.Keys[i]
-		if key.Attribute != probe.Column.Origin.Address.SubID || key.Slot != probe.Column.Slot || key.Usage != probe.Column.ResultUsage() {
+		compareType := key.CompareType
+		if compareType == nil {
+			compareType = key.Usage.Type
+		}
+		if key.Attribute != probe.Column.Origin.Address.SubID ||
+			key.Slot != probe.Column.Slot ||
+			key.Usage.Type != colUsage.Type ||
+			key.Usage.Typmod != colUsage.Typmod ||
+			probe.HasColumnCoercion != (compareType != key.Usage.Type) ||
+			coll != key.Usage.Collation {
 			continue
 		}
 		procedures := &key.Procedures
@@ -52,8 +67,8 @@ func btreeGiSTProbeKey(capture *CapturedBtreeGiSTIndex, probe *plan.BtreeGiSTPro
 			}
 			expected, err := sqltype.BindComparisonPredicate(
 				btreeGiSTComparison[strategy],
-				key.Usage.Type,
-				key.Usage.Type,
+				compareType,
+				compareType,
 				probe.Comparison.ResultUsage().Type,
 				key.Usage.Collation,
 				false,
@@ -243,6 +258,13 @@ func btreeGiSTOccurrences(
 		datum := entry.Keys[key.Ordinal]
 		if datum.IsNull() {
 			continue
+		}
+		if probe.HasColumnCoercion {
+			var err error
+			datum, err = probe.ColumnCoercion.Apply(ctx, datum, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
+			if err != nil {
+				return nil, false, err
+			}
 		}
 		left, right := datum, value
 		if probe.Reversed {

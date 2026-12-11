@@ -46,7 +46,7 @@ func (p *btreeGiSTProvider) validateRecipe(v catalog.Read, e *catalog.Extension)
 	}
 	// The stage is still unpublished. Seal the dependency-owned family rows
 	// only after checking each released signature and dependency.
-	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 47+75)
+	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 47+75+18+30)
 	for _, slots := range btreeGiSTCatalog.classes {
 		class, ok := v.OperatorClass(e.Members[slots.class].ObjectID)
 		if !ok {
@@ -91,6 +91,9 @@ var btreeGiSTClasses = [...]btreeGiSTClassSpec{
 	{"float8", 701, 3, [6]ids.OID{672, 673, 670, 675, 674, 671}, 1970},
 	{"numeric", 1700, 4, [6]ids.OID{1754, 1755, 1752, 1757, 1756, 1753}, 0},
 	{"bool", 16, 0, [6]ids.OID{58, 1694, 91, 1695, 59, 85}, 0},
+	{"text", 25, 4, [6]ids.OID{664, 665, 98, 667, 666, 531}, 0},
+	{"bpchar", 1042, 4, [6]ids.OID{1058, 1059, 1054, 1061, 1060, 1057}, 0},
+	{"bytea", 17, 4, [6]ids.OID{1957, 1958, 1955, 1960, 1959, 1956}, 0},
 }
 
 // Three declarations per key: storage type, input and output. The implicit
@@ -144,7 +147,7 @@ type btreeGiSTRecipe struct {
 var btreeGiSTCatalog = makeBtreeGiSTRecipe()
 
 func makeBtreeGiSTRecipe() btreeGiSTRecipe {
-	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+5*13+9+3)}
+	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+5*13+9+3+20)}
 	add := func(d btreeGiSTDeclaration) int {
 		slot := len(r.declarations)
 		r.declarations = append(r.declarations, d)
@@ -167,7 +170,11 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 	varDecompress := proc("gbt_var_decompress", "", 0, 's', btreeGiSTInternal, btreeGiSTInternal)
 	varFetch := proc("gbt_var_fetch", "", 0, 's', btreeGiSTInternal, btreeGiSTInternal)
 	translate := proc("gist_translate_cmptype_btree", "", 0, 's', 21, 23)
+	textClass := -1
 	for i, c := range btreeGiSTClasses {
+		if c.input == 25 {
+			textClass = i
+		}
 		s := &r.classes[i]
 		name := "gist_" + c.suffix + "_ops"
 		parallel := byte('s')
@@ -182,19 +189,30 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			s.support[number] = proc("gbt_"+c.suffix+"_"+suffix, "", c.key, p, result, args...)
 		}
 		support(1, "consistent", 16, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
-		support(2, "union", btreeGiSTKey, btreeGiSTInternal, btreeGiSTInternal)
-		support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
-		s.support[4] = decompress
-		support(5, "penalty", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
-		support(6, "picksplit", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
-		support(7, "same", btreeGiSTInternal, btreeGiSTKey, btreeGiSTKey, btreeGiSTInternal)
+		if c.input == 1042 && textClass >= 0 {
+			// gist_bpchar_ops shares gbt_text_{union,penalty,picksplit,same}.
+			t := &r.classes[textClass]
+			s.support[2] = t.support[2]
+			support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
+			s.support[4] = decompress
+			s.support[5] = t.support[5]
+			s.support[6] = t.support[6]
+			s.support[7] = t.support[7]
+		} else {
+			support(2, "union", btreeGiSTKey, btreeGiSTInternal, btreeGiSTInternal)
+			support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
+			s.support[4] = decompress
+			support(5, "penalty", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
+			support(6, "picksplit", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
+			support(7, "same", btreeGiSTInternal, btreeGiSTKey, btreeGiSTKey, btreeGiSTInternal)
+		}
 		if c.sortFamily != 0 {
 			support(8, "distance", 701, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
 			s.distance = proc(c.suffix+"_dist", "", c.key, 's', c.input, c.input, c.input)
 			r.declarations[s.distance].scalarDistance = true
 			s.distanceOperator = add(btreeGiSTDeclaration{class: ids.OperatorClassID, name: "<->"})
 		}
-		if c.input == 1700 {
+		if c.key == 4 {
 			s.support[4], s.support[9] = varDecompress, varFetch
 		} else {
 			support(9, "fetch", btreeGiSTInternal, btreeGiSTInternal)
