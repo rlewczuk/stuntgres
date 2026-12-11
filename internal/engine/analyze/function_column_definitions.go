@@ -19,17 +19,18 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	crosstab, isCrosstab := call.(plan.InstalledTablefuncCrosstabExpr)
 	xpathTable, isXPathTable := call.(plan.InstalledXML2XPathTableExpr)
 	dblink, isDblink := call.(plan.InstalledDblinkQueryExpr)
+	dblinkGetResult, isDblinkGetResult := call.(plan.InstalledDblinkGetResultExpr)
 	buffercache, isBuffercache := call.(plan.InstalledPgBuffercacheExpr)
 	// Formal-derived tuples already own their shape, despite prorettype RECORD.
 	isRoutine = isRoutine && routine.Procedure.Result == 2249 && !routine.Procedure.RoutineDefinition().DerivedResult()
-	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isBuffercache) &&
+	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isBuffercache) &&
 		call.ResultUsage().Type.ID() == sqltype.Record
 	if len(definitions) == 0 {
 		if isRecord && anonymous ||
 			JSONBRecordUnresolved(call) ||
 			isRoutine ||
 			isConnectby && !connectby.Defined ||
-			(isCrosstab || isXPathTable || isDblink || isBuffercache) && anonymous {
+			(isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isBuffercache) && anonymous {
 			return nil, expr.ErrorAt("42601", `a column definition list is required for functions returning "record"`, raw.Pos)
 		}
 		return call, nil
@@ -38,7 +39,26 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 		return nil, expr.ErrorAt("42601", FunctionColumnDefinitionMessage(call), definitions[0].Name.Pos)
 	}
 	if isDblink {
-		return b.completeDblinkQueryDefinitions(dblink, definitions)
+		shape, err := b.completeDblinkRecordDefinitions(definitions)
+		if err != nil {
+			return nil, err
+		}
+		dblink.Usage = shape.Usage()
+		domain := sqltype.ContainsDomainConstraints(shape)
+		dblink.Property.DomainDependent = dblink.Property.DomainDependent || domain
+		dblink.Property.RuntimeDomainConversion = dblink.Property.RuntimeDomainConversion || domain
+		return dblink, nil
+	}
+	if isDblinkGetResult {
+		shape, err := b.completeDblinkRecordDefinitions(definitions)
+		if err != nil {
+			return nil, err
+		}
+		dblinkGetResult.Usage = shape.Usage()
+		domain := sqltype.ContainsDomainConstraints(shape)
+		dblinkGetResult.Property.DomainDependent = dblinkGetResult.Property.DomainDependent || domain
+		dblinkGetResult.Property.RuntimeDomainConversion = dblinkGetResult.Property.RuntimeDomainConversion || domain
+		return dblinkGetResult, nil
 	}
 	if isJSONB {
 		usage, err := b.BindJSONBRecordDefinition(definitions)
@@ -108,7 +128,7 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	return record.Reconstruct(info, record.Args)
 }
 
-func (b *Binder) completeDblinkQueryDefinitions(call plan.InstalledDblinkQueryExpr, definitions []parser.FunctionColumnDefinition) (expr.Expr, error) {
+func (b *Binder) completeDblinkRecordDefinitions(definitions []parser.FunctionColumnDefinition) (*sqltype.Descriptor, error) {
 	if len(definitions) > 1600 {
 		return nil, expr.ErrorAt("54011", "column definition lists can have at most 1600 entries", definitions[0].Name.Pos)
 	}
@@ -142,15 +162,7 @@ func (b *Binder) completeDblinkQueryDefinitions(call plan.InstalledDblinkQueryEx
 		// not project the field and the invocation returns no rows.
 		b.Info(member.Usage, definitions[i].Name.Pos, expr.Properties{})
 	}
-	shape, err := sqltype.RecordShape(members)
-	if err != nil {
-		return nil, err
-	}
-	call.Usage = shape.Usage()
-	domain := sqltype.ContainsDomainConstraints(shape)
-	call.Property.DomainDependent = call.Property.DomainDependent || domain
-	call.Property.RuntimeDomainConversion = call.Property.RuntimeDomainConversion || domain
-	return call, nil
+	return sqltype.RecordShape(members)
 }
 
 // Record providers resolve members through the same captured input authority.

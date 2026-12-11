@@ -255,6 +255,7 @@ func remapDescriptor(
 			EarthdistanceProviderOf(&n) != nil ||
 			pgTrgmProcedureUsesKeyType(d) ||
 			TablefuncProviderOf(&n) != nil ||
+			DblinkProviderOf(&n) != nil ||
 			n.Implementation == StockBtreeGiST {
 			n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
 			var parts []string

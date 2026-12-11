@@ -95,6 +95,8 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
 		switch {
+		case slot >= dblinkAsyncFirstSlot:
+			proc.Display.Source = dblinkAsyncMembers[slot-dblinkAsyncFirstSlot].symbol
 		case slot >= dblinkQueryFirstSlot:
 			proc.Display.Source = dblinkQuerySymbol
 		case slot >= dblinkConnectionFirstSlot:
@@ -151,6 +153,17 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	}
 	for i, signature := range dblinkQuerySignatures {
 		if err := createProcedure(dblinkQueryFirstSlot+i, "dblink", signature, 2249, dblinkQueryDeclaration()); err != nil {
+			return err
+		}
+	}
+	for i, member := range dblinkAsyncMembers {
+		if err := createProcedure(
+			dblinkAsyncFirstSlot+i,
+			member.name,
+			member.signature,
+			ids.OID(member.result),
+			dblinkAsyncDeclaration(member.returnsSet, member.rows),
+		); err != nil {
 			return err
 		}
 	}
@@ -250,9 +263,13 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	} else if in.slot >= dblinkConnectionFirstSlot && in.slot < dblinkQueryFirstSlot {
 		member := dblinkConnections[in.slot-dblinkConnectionFirstSlot]
 		id.name, id.sqlName, id.signature, id.result, id.strict = member.symbol, member.name, member.signature, ids.OID(member.result), member.strict
-	} else if in.slot >= dblinkQueryFirstSlot && in.slot < dblinkMemberCount {
+	} else if in.slot >= dblinkQueryFirstSlot && in.slot < dblinkAsyncFirstSlot {
 		id.name, id.sqlName, id.signature, id.result = dblinkQuerySymbol, "dblink", dblinkQuerySignatures[in.slot-dblinkQueryFirstSlot], 2249
 		declaration = dblinkQueryDeclaration()
+	} else if in.slot >= dblinkAsyncFirstSlot && in.slot < dblinkMemberCount {
+		member := dblinkAsyncMembers[in.slot-dblinkAsyncFirstSlot]
+		id.name, id.sqlName, id.signature, id.result = member.symbol, member.name, member.signature, ids.OID(member.result)
+		declaration = dblinkAsyncDeclaration(member.returnsSet, member.rows)
 	} else {
 		return id, false
 	}

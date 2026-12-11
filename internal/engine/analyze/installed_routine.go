@@ -35,7 +35,7 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	crosstab := family == functions.TablefuncExtension && signature == ""
 	buffercache := family == functions.PgBuffercacheExtension && signature == ""
 	interval := family == functions.SegExtension && signature == ""
-	query := family == functions.DblinkExtension && text == "dblink"
+	query := family == functions.DblinkExtension && (text == "dblink" || text == "dblink_get_result")
 	if interval {
 		if _, selected := sqltype.SegIntervalKind(text); !selected {
 			return nil, nil
@@ -398,6 +398,26 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 	ref := b.Host.CatalogOwner().Domain.Ref(r.catalog.Epoch(), p.Address())
 	capture := plan.RoutineCapture{Procedure: p, Ref: ref}
 	switch c := call.(type) {
+	case functions.DblinkGetResult:
+		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
+			return nil, err
+		}
+		c.RoutineReference = p
+		if err := extension.ValidateDblinkGetResultCall(r.catalog, p, c); err != nil {
+			return nil, err
+		}
+		if err := b.admitInstalledSRF(c.Pos); err != nil {
+			return nil, err
+		}
+		b.dependency(ref, p.Revision())
+		return plan.InstalledDblinkGetResultExpr{DblinkGetResult: c, RoutineCapture: capture}, nil
+	case functions.DblinkAsync:
+		c.RoutineReference = p
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkAsyncCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkAsyncExpr{DblinkAsync: c, RoutineCapture: capture},
+		})
 	case functions.DblinkQuery:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err

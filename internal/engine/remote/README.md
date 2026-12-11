@@ -33,6 +33,13 @@ indices. Detached cleanup cancels it and joins its managed close before joining
 the invocation; an Open returning after detachment cannot execute.
 A lost persistent transport closes, but its handle keeps its index entry until
 disconnect, replacement or detachment, so no query falls through to another.
+Named dblink links also own a single-flight async state (`idle -> running -> ready -> sentinel -> idle`)
+under `connection.mu`: the async worker inherits `connection.command`, drops interrupted
+partial tuple batches before a terminal SQL error, and is joined via `connection.command`
+and `cancels.Wait()` inside `closeWire` before `raw.Close`. Overlapping async sends and
+synchronous `Execute` calls reject immediately while a flight is active or undrained, and
+local context cancellation in `GetResult` aborts only the local wait without disturbing
+the remote flight or closing the wire.
 
 Invalidation detaches reusable entries and marks active ones for retirement.
 Replacement selects the authoritative connection membership, including detached

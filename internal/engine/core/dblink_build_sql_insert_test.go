@@ -25,8 +25,8 @@ func TestDblinkInsertProviderIdentity(t *testing.T) {
 	if control.Version != "1.2" || !control.Superuser || control.Trusted || !control.Relocatable || control.Comment == nil || *control.Comment != "connect to other PostgreSQL databases from within a database" {
 		t.Fatal("stock control changed", control)
 	}
-	if len(ext.Members) != 17 || ext.Installation == nil || len(ext.Installation.Members) != 17 || len(ext.Installation.Declarations) != 17 || !ext.Installation.Valid() {
-		t.Fatal("dblink must own seventeen sealed declaration slots", ext)
+	if len(ext.Members) != 22 || ext.Installation == nil || len(ext.Installation.Members) != 22 || len(ext.Installation.Declarations) != 22 || !ext.Installation.Valid() {
+		t.Fatal("dblink must own twenty-two sealed declaration slots", ext)
 	}
 	if err := extension.StockDblink.ValidateExtension(view, ext); err != nil {
 		t.Fatal(err)

@@ -104,7 +104,7 @@ func functionColumnDefinitionsSQL(view catalog.Read, call expr.Expr, identifier 
 		if record.Procedure.Result == 2249 {
 			shape = record.ResultUsage().Type
 		}
-	case plan.InstalledXML2XPathTableExpr, plan.InstalledDblinkQueryExpr, plan.InstalledPgBuffercacheExpr:
+	case plan.InstalledXML2XPathTableExpr, plan.InstalledDblinkQueryExpr, plan.InstalledDblinkGetResultExpr, plan.InstalledPgBuffercacheExpr:
 		shape = call.ResultUsage().Type
 	case functions.JSONRecord:
 		if record.Defined {

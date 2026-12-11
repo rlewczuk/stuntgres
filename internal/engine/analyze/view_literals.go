@@ -1013,6 +1013,19 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		validate:   installedIdentityValidator(extension.ValidatePgsurgeryIdentity),
 		captureRef: true,
 	},
+	reflect.TypeFor[plan.InstalledDblinkGetResultExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
+				return err
+			}
+			return extension.ValidateDblinkGetResultCall(view, capture.Procedure, node.(plan.InstalledDblinkGetResultExpr).DblinkGetResult)
+		},
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkAsyncExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
 	reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {

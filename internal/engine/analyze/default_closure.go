@@ -525,9 +525,22 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if err != nil || operation != n.Operation {
 			return false
 		}
-	case plan.InstalledDblinkQueryExpr:
+	case plan.InstalledDblinkQueryExpr, plan.InstalledDblinkGetResultExpr:
 		// A query is a side-effecting set source, never a scalar default or check.
 		return false
+	case plan.InstalledDblinkAsyncExpr:
+		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
+			return false
+		}
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		if err != nil || extension.ValidateDblinkIdentity(view, current, n.Ref) != nil {
+			return false
+		}
+		call := n.DblinkAsync
+		call.RoutineReference = current
+		if extension.ValidateDblinkAsyncCall(view, current, call) != nil {
+			return false
+		}
 	case plan.InstalledDblinkConnectionExpr:
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false

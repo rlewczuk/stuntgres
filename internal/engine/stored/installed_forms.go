@@ -91,6 +91,13 @@ func init() {
 			validate:         installedValidator(ValidateInstalledCubeSpatial),
 			procedure:        installedProcedureResolver(currentCubeSpatialProcedure),
 		},
+		reflect.TypeFor[plan.InstalledDblinkAsyncExpr](): {
+			invalidReference: "stuntgres: invalid stored dblink reference",
+			deparseNamespace: "stuntgres: missing dblink namespace",
+			storedNamespace:  "stuntgres: missing dblink namespace",
+			customCall:       true,
+			validate:         installedValidator(ValidateInstalledDblinkAsync),
+		},
 		reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr](): {
 			invalidReference: "stuntgres: invalid stored dblink reference",
 			deparseNamespace: "stuntgres: missing dblink namespace",
@@ -125,6 +132,13 @@ func init() {
 			storedNamespace:  "stuntgres: missing dblink_get_pkey namespace",
 			customCall:       false,
 			validate:         installedValidator(ValidateInstalledDblinkGetPkey),
+		},
+		reflect.TypeFor[plan.InstalledDblinkGetResultExpr](): {
+			invalidReference: "",
+			deparseNamespace: "stuntgres: missing dblink namespace",
+			storedNamespace:  "stuntgres: missing dblink namespace",
+			customCall:       false,
+			validate:         installedValidator(ValidateInstalledDblinkGetResult),
 		},
 		reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
 			invalidReference: "",
@@ -503,6 +517,8 @@ func (args *installedCallArgs) children(wrapper plan.InstalledWrapper) []expr.Ex
 	case plan.InstalledDblinkGetPkeyExpr:
 		args[0] = n.Arg
 		return args[:1]
+	case plan.InstalledDblinkGetResultExpr:
+		return args[:copy(args[:], n.Args[:n.Count])]
 	case plan.InstalledDblinkQueryExpr:
 		return args[:copy(args[:], n.Args[:n.Count])]
 	case plan.InstalledEarthPointExpr:
@@ -569,6 +585,8 @@ func installedCustomCallSQL(
 	switch n := node.(type) {
 	case plan.InstalledAmcheckExpr:
 		return amcheckCallSQL(n, procedure, name, quote, child)
+	case plan.InstalledDblinkAsyncExpr:
+		return dblinkAsyncCallSQL(n, name, child)
 	case plan.InstalledDblinkBuildSQLDeleteExpr:
 		return dblinkDeleteCallSQL(n, name, child)
 	case plan.InstalledDblinkBuildSQLInsertExpr:

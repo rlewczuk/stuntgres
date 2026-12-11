@@ -26,6 +26,7 @@ type connection struct {
 	lost            bool // A dblink transport failed; its handle stays published until disconnect. Protected by mu.
 	abortDispatched bool // Only the active command; protected by mu.
 	activeCancel    context.CancelFunc
+	async           dblinkAsyncFlight // Protected by mu.
 	cancels         sync.WaitGroup
 	closeOnce       sync.Once
 	closeError      error
@@ -77,6 +78,12 @@ func (c *connection) Execute(ctx context.Context, sql string) ([]catalog.Externa
 // admit is the dblink-only authority fence after waiting for the wire. Other
 // consumers preserve the usual nil-results-on-error contract.
 func (c *connection) execute(ctx context.Context, sql string, admit func() error) ([]catalog.ExternalSQLResult, *sqlstate.Error, error) {
+	persistent := admit != nil && (c.dblink == dblinkDefault || c.dblink == dblinkNamed)
+	if persistent {
+		if err := c.checkAsyncOverlap(ctx, admit); err != nil {
+			return nil, nil, err
+		}
+	}
 	c.command.Lock()
 	retire := false
 	defer func() {
@@ -85,7 +92,11 @@ func (c *connection) execute(ctx context.Context, sql string, admit func() error
 			_ = c.closeWire(context.Background())
 		}
 	}()
-	persistent := admit != nil && (c.dblink == dblinkDefault || c.dblink == dblinkNamed)
+	if persistent {
+		if err := c.checkAsyncOverlap(ctx, admit); err != nil {
+			return nil, nil, err
+		}
+	}
 	wire, err := c.begin(ctx, persistent)
 	if err != nil {
 		if admit != nil {

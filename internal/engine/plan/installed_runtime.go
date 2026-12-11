@@ -27,6 +27,8 @@ type InstalledRuntime interface {
 
 	EvalInstalledCubeSpatial(InstalledCubeSpatialExpr) (sqltype.Value, error)
 
+	EvalDblinkAsync(InstalledDblinkAsyncExpr) (sqltype.Value, error)
+
 	EvalDblinkBuildSQLDelete(InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error)
 
 	EvalDblinkBuildSQLInsert(InstalledDblinkBuildSQLInsertExpr) (sqltype.Value, error)
@@ -37,6 +39,8 @@ type InstalledRuntime interface {
 
 	OpenDblinkGetPkey(InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error)
 	AdvanceDblinkGetPkey(InstalledDblinkGetPkeyExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
+
+	OpenDblinkGetResult(InstalledDblinkGetResultExpr) (expr.SourceCursor, error)
 
 	OpenDblinkQuery(InstalledDblinkQueryExpr) (expr.SourceCursor, error)
 

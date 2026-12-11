@@ -199,6 +199,9 @@ make check REFERENCE=1 RUN='^TestDblinkConnection.*$'
 make check REFERENCE=1 RACE=1 RUN='^TestReferenceDblinkConnection(Lifecycle|Security|Controls|Cleanup)$'
 make check REFERENCE=1 RUN='^TestReferenceDblinkQuery'
 make check RUN='^TestReferenceDblinkQuery'
+make check REFERENCE=1 RUN='^TestReferenceDblinkAsync'
+make check RUN='^TestReferenceDblinkAsync'
+make check REFERENCE=1 RACE=1 RUN='^TestReferenceDblinkAsync(Lifecycle|Cleanup|Controls)$'
 ```
 
 No discovery filter belongs in `connectionCase`. Full logical diagnostics and
