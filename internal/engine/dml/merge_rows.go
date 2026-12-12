@@ -363,17 +363,10 @@ func appendMergeAction(
 			if err != nil {
 				return err
 			}
-			if err := h.AcquireUpdateRow(b.Ref, old, mode, TupleWait{Operation: TupleLock}); err != nil {
-				return err
-			}
-			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode, WaitOp: TupleLock})
+			old, err = mergeUpdateRowLock(h, b.Ref, old, mode, TupleLock)
 			if err != nil {
 				return err
 			}
-			if !current.Live || current.Version.Version != old.Version {
-				return ErrTupleRecheck
-			}
-			old = current.Version
 			if err := h.PhysicalRowLock(b.Ref, old, mode); err != nil {
 				return err
 			}
@@ -413,17 +406,10 @@ func appendMergeAction(
 			return err
 		}
 		if keyChanged {
-			if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleUpdate}); err != nil {
-				return err
-			}
-			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: lock.ForUpdate, WaitOp: TupleUpdate})
+			old, err = mergeUpdateRowLock(h, b.Ref, old, lock.ForUpdate, TupleUpdate)
 			if err != nil {
 				return err
 			}
-			if !current.Live || current.Version.Version != old.Version {
-				return ErrTupleRecheck
-			}
-			old = current.Version
 		}
 		if err := ClaimUniqueRow(evaluation.Context, h, b.Ref, old); err != nil {
 			return err
@@ -449,6 +435,23 @@ func appendMergeAction(
 	result.Predecessors = append(result.Predecessors, predecessor)
 	result.Append(candidate)
 	return nil
+}
+
+// mergeUpdateRowLock takes the matched update row lock in mode for operation and
+// rechecks the exact admitted version. Dead or replaced targets request recheck.
+func mergeUpdateRowLock(h Host, ref ids.ObjectRef, old storage.RowVersion, mode lock.Mode, operation TupleOperation) (storage.RowVersion, error) {
+	wait := TupleWait{Operation: operation}
+	if err := h.AcquireUpdateRow(ref, old, mode, wait); err != nil {
+		return storage.RowVersion{}, err
+	}
+	current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode, WaitOp: operation})
+	if err != nil {
+		return storage.RowVersion{}, err
+	}
+	if !current.Live || current.Version.Version != old.Version {
+		return storage.RowVersion{}, ErrTupleRecheck
+	}
+	return current.Version, nil
 }
 
 func mergeFollowChainStrong(h Host, b analyze.Binding) (bool, error) {
