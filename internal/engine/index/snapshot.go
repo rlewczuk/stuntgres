@@ -322,7 +322,24 @@ func (snapshot *Snapshot) TransportRows(
 					return nil, err
 				}
 			}
-			if index.SQLIndex.Method == catalog.BloomMethod {
+			if index.SQLIndex.Method == catalog.GistMethod && indexHasLtreeArrayGiST(view, index.SQLIndex) {
+				rebuilt, err := ltreeArrayGiSTRoot(ctx, ltreeArrayGiSTRootInput{
+					View:       view,
+					Parent:     parent,
+					Definition: index.SQLIndex,
+					Entries:    entries,
+					Store:      store,
+					Generation: store.Generation,
+					Prefix:     len(store.Versions),
+					Ends:       store.Ends,
+					Old:        nil,
+				})
+				if err != nil {
+					return nil, err
+				}
+				rebuilt.Construction = transportConstruction(source.Root, source.Index, index)
+				roots[address] = rebuilt
+			} else if index.SQLIndex.Method == catalog.BloomMethod {
 				rebuilt, err := bloomRoot(ctx, bloomRootInput{
 					View:       view,
 					Parent:     parent,

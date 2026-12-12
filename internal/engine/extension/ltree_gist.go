@@ -24,7 +24,6 @@ const (
 	ltreeGiSTOptionsSlot    = ltreeGiSTConsistentSlot + 7
 	LtreeGiSTFamilySlot     = ltreeGiSTOptionsSlot + 1
 	LtreeGiSTClassSlot      = LtreeGiSTFamilySlot + 1
-	LtreeMemberCount        = LtreeGiSTClassSlot + 1
 )
 
 const (
@@ -183,7 +182,7 @@ func (p *ltreeProvider) stageGiSTProcedure(stage Stage, ext *catalog.Extension, 
 		Owner:           owner,
 		Result:          spec.result.oid(input, storage),
 		Volatility:      expr.Immutable,
-		Strict:          slot != ltreeGiSTOptionsSlot,
+		Strict:          slot != ltreeGiSTOptionsSlot && slot != ltreeArrayGiSTOptionsSlot,
 		Display:         spec.display(),
 		Installed:       ltreeGiSTRoutineDeclaration,
 		Implementation:  p,

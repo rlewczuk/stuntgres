@@ -97,6 +97,9 @@ func classSiglenRule(view catalog.Read, class sqltype.IndexClass) (siglenRule, b
 	if extension.LtreeGiSTHasOptions(view, class) {
 		return siglenRule{defaultValue: 8, min: 4, max: 2024, alignment: 4}, true
 	}
+	if extension.LtreeArrayGiSTHasOptions(view, class) {
+		return siglenRule{defaultValue: 28, min: 1, max: 2024, alignment: 1}, true
+	}
 	def, hasOptions, err := routine.ClassSiglenDefault(view, class)
 	if err != nil || !hasOptions {
 		return siglenRule{}, false
@@ -182,6 +185,9 @@ func bindAuthenticatedClassOptions(view catalog.Read, class sqltype.IndexClass, 
 	hasOptions := allowCaptured
 	if extension.LtreeGiSTHasOptions(view, class) {
 		rule = siglenRule{defaultValue: 8, min: 4, max: 2024, alignment: 4}
+		hasOptions = true
+	} else if extension.LtreeArrayGiSTHasOptions(view, class) {
+		rule = siglenRule{defaultValue: 28, min: 1, max: 2024, alignment: 1}
 		hasOptions = true
 	} else if !hasOptions {
 		var err error

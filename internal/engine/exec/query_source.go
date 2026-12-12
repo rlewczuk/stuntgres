@@ -31,41 +31,43 @@ const (
 // the occurrence bundle. Joined stages instead own flat admitted frames.
 // A nil visible mapping preserves the allocation-free all-occurrences path.
 type Source struct {
-	Kind                SourceKind
-	View                *visibility.View
-	Ref                 ids.ObjectRef
-	Anonymous           [][]sqltype.Value
-	PGSequences         *PGSequencesSource
-	Foreign             *ForeignQuerySource
-	BtreeGiSTIndexes    []CapturedBtreeGiSTIndex
-	btreeGiSTFilter     *plan.FilterNode // Exact filter chosen at top-level scan admission.
-	IntarrayGiSTIndexes []CapturedIntarrayGiSTIndex
-	TrigramIndexes      []CapturedTrigramIndex
-	trigramScan         *trigramScan
-	CatalogRoots        CatalogRootSet // Declared system catalog index roots for Anonymous.
-	Host                Host
-	Authority           *Authority
-	Sources             []*Source
-	Input               *Source
-	Layout              []int
-	Scratch             []sqltype.Value
-	Locks               *LockContext
-	Lineage             *QueryLockLineage
-	Barrier             bool                // A security_barrier view projects before outer qualification.
-	deferred            *deferredProjection // Follows NestedStage.
-	lent                bool                // Unevaluated fields of readers borrow rows of Flat.
-	Heap                HeapRows
-	Inheritance         InheritanceRows
-	Flat                FlatRows
-	Window              WindowRows
-	Nested              NestedQuery
-	Identity            SourceIdentity
-	Planner             SourcePlanner
-	stats               sourceStatistics
-	RowSecurity         SourceRowSecurity
-	Join                SourceJoin
-	Presence            SourcePresence
-	Manifest            SourceManifest
+	Kind                  SourceKind
+	View                  *visibility.View
+	Ref                   ids.ObjectRef
+	Anonymous             [][]sqltype.Value
+	PGSequences           *PGSequencesSource
+	Foreign               *ForeignQuerySource
+	BtreeGiSTIndexes      []CapturedBtreeGiSTIndex
+	btreeGiSTFilter       *plan.FilterNode // Exact filter chosen at top-level scan admission.
+	IntarrayGiSTIndexes   []CapturedIntarrayGiSTIndex
+	TrigramIndexes        []CapturedTrigramIndex
+	trigramScan           *trigramScan
+	LtreeArrayGiSTIndexes []CapturedLtreeArrayGiSTIndex
+	ltreeArrayGiSTScan    *ltreeArrayGiSTScan
+	CatalogRoots          CatalogRootSet // Declared system catalog index roots for Anonymous.
+	Host                  Host
+	Authority             *Authority
+	Sources               []*Source
+	Input                 *Source
+	Layout                []int
+	Scratch               []sqltype.Value
+	Locks                 *LockContext
+	Lineage               *QueryLockLineage
+	Barrier               bool                // A security_barrier view projects before outer qualification.
+	deferred              *deferredProjection // Follows NestedStage.
+	lent                  bool                // Unevaluated fields of readers borrow rows of Flat.
+	Heap                  HeapRows
+	Inheritance           InheritanceRows
+	Flat                  FlatRows
+	Window                WindowRows
+	Nested                NestedQuery
+	Identity              SourceIdentity
+	Planner               SourcePlanner
+	stats                 sourceStatistics
+	RowSecurity           SourceRowSecurity
+	Join                  SourceJoin
+	Presence              SourcePresence
+	Manifest              SourceManifest
 }
 
 // HeapRows holds the rows of a heap source (the zero Kind): the captured
@@ -319,6 +321,8 @@ func (s *Source) Close() {
 	s.IntarrayGiSTIndexes = nil
 	s.TrigramIndexes = nil
 	s.trigramScan = nil
+	s.LtreeArrayGiSTIndexes = nil
+	s.ltreeArrayGiSTScan = nil
 	s.CatalogRoots = nil
 	s.Inheritance.Pruner = nil
 	if s.Nested.Stage != nil {

@@ -41,7 +41,7 @@ func ltxtqueryRenamedOwner(t *testing.T) {
 		{"lquery member end", extension.LtreeLqueryMemberEnd, 90},
 		{"ltxtquery operator start", extension.LtreeLtxtqueryOperatorStart, 92},
 		{"ltxtquery member end", extension.LtreeLtxtqueryMemberEnd, 94},
-		{"member count", extension.LtreeMemberCount, 108},
+		{"member count", extension.LtreeMemberCount, 117},
 	} {
 		if bound.got != bound.want {
 			t.Fatal("ltree provider numeric bound", bound.name, bound.got, bound.want)
@@ -67,7 +67,7 @@ func ltxtqueryRenamedOwner(t *testing.T) {
 		{"ltxtquery operator start", extension.LtreeLtxtqueryOperatorStart, extension.LtreeLtxtqueryProcedureStart + 2},
 		{"ltxtquery member end", extension.LtreeLtxtqueryMemberEnd, extension.LtreeLtxtqueryOperatorStart + 2},
 		{"GiST storage type slot", extension.LtreeGiSTStorageTypeSlot, extension.LtreeLtxtqueryMemberEnd},
-		{"member count", extension.LtreeMemberCount, extension.LtreeGiSTClassSlot + 1},
+		{"member count", extension.LtreeMemberCount, extension.LtreeArrayGiSTClassSlot + 1},
 	} {
 		if bound.got != bound.want {
 			t.Fatal("ltree provider structural bound", bound.name, bound.got, bound.want)

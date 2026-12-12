@@ -30,7 +30,7 @@ func ValidatePrivateExpressions(
 		if len(rows) == 0 {
 			continue
 		}
-		retainOutputs := idx.SQLIndex.CheckedGiSTLeaf || idx.SQLIndex.Method == catalog.GinMethod
+		retainOutputs := idx.SQLIndex.CheckedGiSTLeaf || idx.SQLIndex.Method == catalog.GinMethod || indexHasLtreeArrayGiST(view, idx.SQLIndex)
 		if idx.SQLIndex.Predicate == nil && !retainOutputs {
 			derived := false
 			for _, key := range idx.SQLIndex.Keys {

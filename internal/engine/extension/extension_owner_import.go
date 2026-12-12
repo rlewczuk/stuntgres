@@ -172,13 +172,13 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			if err := validateInstalledDeclaration(view, d); err != nil {
 				return false, err
 			}
-			if stockLtree && origin.Declaration == LtreeGiSTClassSlot {
+			if stockLtree && (origin.Declaration == LtreeGiSTClassSlot || origin.Declaration == LtreeArrayGiSTClassSlot) {
 				class, ok := d.(*catalog.OperatorClass)
 				if !ok {
 					return invalid()
 				}
 				family, _ := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
-				if validateLtreeGiSTClassBindings(view, class, family) != nil {
+				if ValidateLtreeGiSTClassBindings(view, class, family) != nil {
 					return invalid()
 				}
 			}

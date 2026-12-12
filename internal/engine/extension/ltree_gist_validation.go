@@ -22,6 +22,9 @@ func ltreeGiSTDeclaration(d catalog.Descriptor, installation *catalog.Installati
 }
 
 func ltreeGiSTProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	if in.slot >= ltreeArrayGiSTConsistentSlot {
+		return ltreeArrayGiSTProcedureIdentity(in)
+	}
 	id := procedureIdentity{count: LtreeMemberCount, kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: in.slot != ltreeGiSTOptionsSlot}
 	if !isLtreeGiSTInstallation(in.ext) {
 		return id, false
@@ -70,15 +73,25 @@ func ltreeGiSTProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 // Unrelated classes do not acquire stock authority by sharing names or a family.
 func ValidateLtreeGiSTClassBindings(v catalog.Read, class *catalog.OperatorClass, family *catalog.OperatorFamily) error {
 	if class.Origin != nil && class.Origin.Installation != nil && class.Origin.Installation.Implementation == StockLtree {
+		if class.Origin.Declaration == LtreeArrayGiSTClassSlot {
+			return validateLtreeArrayGiSTClassBindings(v, class, family)
+		}
 		return validateLtreeGiSTClassBindings(v, class, family)
 	}
 	// The family and input still identify the released class if its origin
 	// was stripped. A custom class over the same input has a different address.
-	if family != nil && ltreeGiSTReleasedClass(family, class.Address()) {
+	if family != nil && (ltreeGiSTReleasedClass(family, class.Address()) || ltreeArrayGiSTReleasedClass(family, class.Address())) {
 		return errInvalidLtreeGiSTBinding
 	}
-	if input, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: class.InputType}); ok && ltreeGiSTReleasedClass(input, class.Address()) {
-		return errInvalidLtreeGiSTBinding
+	if input, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: class.InputType}); ok {
+		if ltreeGiSTReleasedClass(input, class.Address()) || ltreeArrayGiSTReleasedClass(input, class.Address()) {
+			return errInvalidLtreeGiSTBinding
+		}
+		if input.SQLType != nil && input.SQLType.IsArray() && input.SQLType.Element() != nil {
+			if elem, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(input.SQLType.Element().ID())}); ok && ltreeArrayGiSTReleasedClass(elem, class.Address()) {
+				return errInvalidLtreeArrayGiSTBinding
+			}
+		}
 	}
 	return nil
 }
@@ -217,7 +230,7 @@ func validateLtreeGiSTRecipe(v catalog.Read, ext *catalog.Extension, predecessor
 		class.Owner != base.Owner || family.Owner != base.Owner || array.Owner != base.Owner {
 		return errInvalidLtreeGiSTBinding
 	}
-	for slot := LtreeGiSTStorageTypeSlot; slot < LtreeMemberCount; slot++ {
+	for slot := LtreeGiSTStorageTypeSlot; slot <= LtreeGiSTClassSlot; slot++ {
 		d := v.Get(members[slot])
 		if d == nil || !ltreeGiSTDeclaration(d, installation, slot) || d.Address().ClassID != ltreeMemberClass(slot) ||
 			d.Name() != installation.Declarations[slot].Name() || d.Namespace() != ext.TargetNamespace || catalog.ExtensionMembership(d) != ext.Address() {
@@ -245,7 +258,10 @@ func validateLtreeGiSTRecipe(v catalog.Read, ext *catalog.Extension, predecessor
 			}
 		}
 	}
-	return validateLtreeGiSTStrategies(v, class, predecessorReplay)
+	if err := validateLtreeGiSTStrategies(v, class, predecessorReplay); err != nil {
+		return err
+	}
+	return validateLtreeArrayGiSTRecipe(v, ext, base, predecessorReplay)
 }
 
 func validateLtreeGiSTStrategies(v catalog.Read, class *catalog.OperatorClass, predecessorReplay bool) error {
@@ -361,6 +377,8 @@ func LtreeRecipeFamilyMember(v catalog.Read, family *catalog.OperatorFamily, d c
 				}
 			}
 		}
+	case LtreeArrayGiSTFamilySlot:
+		return ltreeArrayGiSTRecipeFamilyMember(installation, d)
 	}
 	return false
 }
@@ -434,5 +452,6 @@ func LtreeMissingLooseFamilyMembers(v catalog.Read, installation *catalog.Instal
 			}
 		}
 	}
+	missing = ltreeArrayGiSTMissingLooseFamilyMembers(v, installation, missing)
 	return missing
 }

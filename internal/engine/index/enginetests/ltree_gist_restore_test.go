@@ -32,7 +32,7 @@ func ltreeGiSTReadGraph(t *testing.T, view catalog.Read, parent *catalog.Relatio
 	ext, ok := view.Extension(class.Extension)
 	if !ok || ext.Name() != "ltree" || ext.Version != "1.3" || ext.TargetNamespace != class.Namespace() ||
 		ext.Installation != class.Origin.Installation || ext.Installation.Cohort != ext.Address() ||
-		ext.Installation.Provider != "ltree" || ext.Installation.Version != "1.3" || len(ext.Installation.Members) != 108 {
+		ext.Installation.Provider != "ltree" || ext.Installation.Version != "1.3" || len(ext.Installation.Members) != 117 {
 		t.Fatal("class lost the genuine ltree 1.3 installation", class, ext)
 	}
 	graph := ltreeGiSTGraph{class: class, installation: ext.Installation}

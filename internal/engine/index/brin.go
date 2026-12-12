@@ -106,6 +106,9 @@ func BuildRelationIndexRoot(
 	if method == catalog.BloomMethod {
 		return BuildBloomIndexRoot(evaluation, parent, index, store, true, capture)
 	}
+	if method == catalog.GistMethod && indexHasLtreeArrayGiST(evaluation.Catalog, index.SQLIndex) {
+		return BuildLtreeArrayGiSTIndexRoot(evaluation, parent, index, store, true, capture)
+	}
 	return BuildIndexRoot(evaluation, parent, index.SQLIndex, store, capture)
 }
 

@@ -99,6 +99,11 @@ func (s *Source) finishBtreeReadLeases() {
 		}
 	}
 	s.finishIntarrayGiSTReadLeases()
+	for _, index := range s.LtreeArrayGiSTIndexes {
+		if index.ReadLease != nil {
+			index.ReadLease.Close()
+		}
+	}
 }
 func (s *Stage) drainReadLeases() {
 	if !s.readSource || s.Source == nil || s.Source.Inheritance.Segments == nil {

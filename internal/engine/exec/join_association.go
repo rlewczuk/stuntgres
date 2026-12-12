@@ -258,6 +258,8 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		len(c.IntarrayGiSTIndexes) == 0 &&
 		len(c.TrigramIndexes) == 0 &&
 		c.trigramScan == nil &&
+		len(c.LtreeArrayGiSTIndexes) == 0 &&
+		c.ltreeArrayGiSTScan == nil &&
 		c.Locks == nil &&
 		c.Lineage == nil &&
 		c.Nested.Inherited.Mode == 0 &&

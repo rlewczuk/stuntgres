@@ -170,6 +170,9 @@ func RemapVacuumIndex(ctx context.Context, root *IndexRoot, old []RowVersion, c 
 	if root.Bloom != nil {
 		return remapVacuumBloom(ctx, root, old, c, store, generation)
 	}
+	if root.LtreeArrayGiST != nil {
+		return remapVacuumLtreeArrayGiST(ctx, root, old, c, store, generation)
+	}
 	if c.Positions == nil {
 		rebind := root.Hash != nil && (root.Hash.Generation != generation || root.Hash.Ends != c.Ends || !SameVersionRoot(c.Versions, old))
 		if !rebind {

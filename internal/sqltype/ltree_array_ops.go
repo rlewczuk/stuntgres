@@ -64,6 +64,46 @@ func (op LtreeArrayOperation) Validate(left, right, result *Descriptor) error {
 	return nil
 }
 
+// ValidateLtreeArrayKey enforces gist__ltree_ops leaf compression admission
+// without altering the datum. Whole SQL NULL is admitted; non-1D arrays and
+// NULL elements fail with PostgreSQL's compression SQLSTATEs.
+func ValidateLtreeArrayKey(ctx context.Context, value Value, expected *Descriptor) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if expected == nil || !expected.Concrete() || !expected.IsArray() || !expected.Element().IsLtree() {
+		return fmt.Errorf("invalid ltree array key descriptor")
+	}
+	if value.typ == nil || value.typ.BaseType() != expected {
+		return fmt.Errorf("foreign ltree array key type")
+	}
+	if value.null {
+		return nil
+	}
+	if value.array == nil {
+		return fmt.Errorf("missing ltree array payload")
+	}
+	if value.ArrayRank() > 1 {
+		return sqlstate.New("2202E", "array must be one-dimensional")
+	}
+	elem := expected.Element()
+	for _, entry := range value.array.elements {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.typ != elem {
+			return fmt.Errorf("foreign ltree array element")
+		}
+		if entry.null {
+			return sqlstate.New("22004", "array must not contain nulls")
+		}
+		if !entry.validLtree() {
+			return fmt.Errorf("invalid ltree array element payload")
+		}
+	}
+	return nil
+}
+
 func validateLtreeArray(ctx context.Context, value Value) error {
 	if value.array == nil {
 		return fmt.Errorf("missing ltree array payload")

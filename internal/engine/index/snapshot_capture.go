@@ -81,6 +81,22 @@ func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) 
 				root.Hash.Prefix != len(store.Versions)) {
 			return nil, ids.ErrCatalogReplaced
 		}
+		if root.LtreeArrayGiST != nil {
+			l := root.LtreeArrayGiST
+			if idx.SQLIndex.Method != catalog.GistMethod ||
+				l.Storage != store.IndexIdentity() ||
+				l.Generation != store.Generation ||
+				l.Ends != store.Ends ||
+				l.Prefix != len(store.Versions) ||
+				len(l.Columns) == 0 {
+				return nil, ids.ErrCatalogReplaced
+			}
+			for _, col := range l.Columns {
+				if len(col.Signatures) != len(root.Entries) {
+					return nil, ids.ErrCatalogReplaced
+				}
+			}
+		}
 		if root.Bloom != nil {
 			b := root.Bloom
 			if b.Storage != store.IndexIdentity() ||

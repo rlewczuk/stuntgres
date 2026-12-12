@@ -225,11 +225,20 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 	if err := p.stageLtxtquery(stage, ext, owner, types[1][0], types[2][0]); err != nil {
 		return err
 	}
-	return p.stageGiST(stage, ext, owner, [4]ids.OID{
+	if err := p.stageGiST(stage, ext, owner, [4]ids.OID{
 		ltreeGiSTPath:       ids.OID(types[1][0].ID()),
 		ltreeGiSTQuery:      ids.OID(types[0][0].ID()),
 		ltreeGiSTTextQuery:  ids.OID(types[2][0].ID()),
 		ltreeGiSTQueryArray: ids.OID(types[0][1].ID()),
+	}); err != nil {
+		return err
+	}
+	return p.stageArrayGiST(stage, ext, owner, [5]ids.OID{
+		ltreeArrayGiSTArray:      ids.OID(types[1][1].ID()),
+		ltreeArrayGiSTPath:       ids.OID(types[1][0].ID()),
+		ltreeArrayGiSTQuery:      ids.OID(types[0][0].ID()),
+		ltreeArrayGiSTTextQuery:  ids.OID(types[2][0].ID()),
+		ltreeArrayGiSTQueryArray: ids.OID(types[0][1].ID()),
 	})
 }
 

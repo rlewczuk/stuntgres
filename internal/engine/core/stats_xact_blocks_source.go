@@ -340,4 +340,7 @@ func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.So
 		capture := &source.IntarrayGiSTIndexes[i]
 		capture.ReadLease = e.captureReadLeaseLocked(scope, source, capture.Address)
 	}
+	for i := range source.LtreeArrayGiSTIndexes {
+		source.LtreeArrayGiSTIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.LtreeArrayGiSTIndexes[i].Address)
+	}
 }

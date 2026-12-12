@@ -200,9 +200,36 @@ func TestLqueryProviderIdentity(t *testing.T) {
 			if member.Kind != "operator_class" || member.Name != "gist_ltree_ops" || member.Signature != "gist" {
 				t.Fatal("GiST class owner role", member)
 			}
+		case extension.LtreeArrayGiSTFamilySlot:
+			if member.Kind != "operator_family" || member.Name != "gist__ltree_ops" || member.Signature != "gist" {
+				t.Fatal("array GiST family owner role", member)
+			}
+		case extension.LtreeArrayGiSTClassSlot:
+			if member.Kind != "operator_class" || member.Name != "gist__ltree_ops" || member.Signature != "gist" {
+				t.Fatal("array GiST class owner role", member)
+			}
 		default:
 			declaration := *member.Declaration
 			switch {
+			case declaration > extension.LtreeGiSTClassSlot && declaration < extension.LtreeArrayGiSTFamilySlot:
+				const internal = "pg_catalog.internal"
+				i := declaration - extension.LtreeGiSTClassSlot - 1
+				name := []string{
+					"_ltree_consistent", "_ltree_union", "_ltree_compress",
+					"_ltree_penalty", "_ltree_picksplit", "_ltree_same", "_ltree_gist_options",
+				}[i]
+				signature := []string{
+					internal + ", public.ltree[], smallint, pg_catalog.oid, " + internal,
+					internal + ", " + internal,
+					internal,
+					internal + ", " + internal + ", " + internal,
+					internal + ", " + internal,
+					"public.ltree_gist, public.ltree_gist, " + internal,
+					internal,
+				}[i]
+				if member.Kind != "procedure" || member.Name != name || member.Signature != signature {
+					t.Fatal("array GiST support owner role", member)
+				}
 			case declaration > extension.LtreeGiSTStorageArraySlot && declaration < extension.LtreeGiSTFamilySlot:
 				const internal = "pg_catalog.internal"
 				i := declaration - extension.LtreeGiSTStorageArraySlot - 1

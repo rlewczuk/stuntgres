@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/sqltype"
 )
 
 // The shared extraction program owns exact keys, not an ordering. These
@@ -68,6 +69,12 @@ func bindLogicalKeys(view catalog.Read, parent *catalog.Relation, d *catalog.Ind
 					o.intarrayLimits = make([]int, len(d.Keys))
 				}
 				o.intarrayLimits[i] = limit
+			}
+			if input, ok := extension.LtreeArrayGiSTBinding(view, class); ok {
+				if o.LtreeArrayInputs == nil {
+					o.LtreeArrayInputs = make([]*sqltype.Descriptor, len(d.Keys))
+				}
+				o.LtreeArrayInputs[i] = input
 			}
 		}
 		if key.Derived != nil {

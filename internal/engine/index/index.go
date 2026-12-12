@@ -21,14 +21,15 @@ import (
 )
 
 type Ordering struct {
-	Slots           []int
-	Comparisons     []sqltype.IndexComparison
-	Keys            []catalog.IndexKey
-	Derived         []expr.Expr
-	intarrayLimits  []int                        // Per-key leaf validation: zero off, -1 unbounded, positive distinct limit.
-	initializations []exec.RoutineInitialization // Operation-local, never captured catalog ordering.
-	parent          *catalog.Relation
-	input           sqltype.InputEnvironment // Borrowed operation-local environment; never captured in catalog/storage.
+	Slots            []int
+	Comparisons      []sqltype.IndexComparison
+	Keys             []catalog.IndexKey
+	Derived          []expr.Expr
+	intarrayLimits   []int                        // Per-key leaf validation: zero off, -1 unbounded, positive distinct limit.
+	LtreeArrayInputs []*sqltype.Descriptor        // Authenticated gist__ltree_ops key inputs, nil otherwise.
+	initializations  []exec.RoutineInitialization // Operation-local, never captured catalog ordering.
+	parent           *catalog.Relation
+	input            sqltype.InputEnvironment // Borrowed operation-local environment; never captured in catalog/storage.
 	// GroupingCompatible is captured at bind time, never resolved per row.
 	GroupingCompatible uint32
 }
@@ -315,6 +316,11 @@ func (o Ordering) FillKeys(values []sqltype.Value, keys []sqltype.Value, evaluat
 				}
 			}
 		}
+		if i < len(o.LtreeArrayInputs) && o.LtreeArrayInputs[i] != nil {
+			if err := sqltype.ValidateLtreeArrayKey(evaluation.Context, value, o.LtreeArrayInputs[i]); err != nil {
+				return err
+			}
+		}
 		keys[i] = value
 	}
 	return nil
@@ -389,6 +395,19 @@ func BuildIndexRoot(
 	}
 	if d.Method == catalog.GinMethod {
 		return ginRoot(evaluation.Context, evaluation.Catalog, parent, d, entries, newConstruction(d), evaluation.FunctionInput())
+	}
+	if d.Method == catalog.GistMethod && indexHasLtreeArrayGiST(evaluation.Catalog, d) {
+		return ltreeArrayGiSTRoot(evaluation.Context, ltreeArrayGiSTRootInput{
+			View:       evaluation.Catalog,
+			Parent:     parent,
+			Definition: d,
+			Entries:    entries,
+			Store:      store,
+			Generation: store.Generation,
+			Prefix:     len(store.Versions),
+			Ends:       store.Ends,
+			Old:        nil,
+		})
 	}
 	return NewLogicalIndexRoot(d, entries), nil
 }

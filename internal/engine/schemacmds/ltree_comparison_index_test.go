@@ -39,8 +39,8 @@ func TestLtreeComparisonIndexSupport(t *testing.T) {
 		t.Fatal("authentic symbolic owners failed import", err)
 	}
 	for _, slot := range []int{
-		extension.LtreeBtreeClassSlot, extension.LtreeHashClassSlot, extension.LtreeGiSTClassSlot,
-		extension.LtreeBtreeFamilySlot, extension.LtreeHashFamilySlot, extension.LtreeGiSTFamilySlot,
+		extension.LtreeBtreeClassSlot, extension.LtreeHashClassSlot, extension.LtreeGiSTClassSlot, extension.LtreeArrayGiSTClassSlot,
+		extension.LtreeBtreeFamilySlot, extension.LtreeHashFamilySlot, extension.LtreeGiSTFamilySlot, extension.LtreeArrayGiSTFamilySlot,
 	} {
 		bad := owners
 		bad.Members = append([]extension.MemberOwner(nil), owners.Members...)
@@ -75,7 +75,7 @@ func TestLtreeComparisonIndexSupport(t *testing.T) {
 			}
 		}
 	}
-	if classes != 3 || families != 3 {
+	if classes != 4 || families != 4 {
 		t.Fatal("missing owner roles", classes, families)
 	}
 	for _, method := range []ids.OID{403, 405} {

@@ -21,7 +21,7 @@ func TestLtreeLtxtqueryProviderOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	record, found, err := extension.DecodeOwners(strings.TrimSpace(strings.TrimPrefix(metadata, "-- ")))
-	if err != nil || !found || len(record.Members) != 111 {
+	if err != nil || !found || len(record.Members) != 120 {
 		t.Fatal("complete owner encoding", err)
 	}
 	if _, err := extension.ImportOwners(context.Background(), sv.WithState(catalog.CloneState(sv.State())), source.RoleStore.PublishedRead(&source.Catalog.Owner, sv), []extension.OwnerRecord{record}); err != nil {

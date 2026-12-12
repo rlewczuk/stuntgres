@@ -112,6 +112,7 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		source.Heap.BloomIndexes != nil ||
 		source.IntarrayGiSTIndexes != nil ||
 		source.TrigramIndexes != nil ||
+		source.LtreeArrayGiSTIndexes != nil ||
 		source.Planner.ScanDecision.Method == plan.BtreeGiSTCandidates ||
 		source.Heap.PartialMask != nil ||
 		source.Inheritance.Segments != nil ||

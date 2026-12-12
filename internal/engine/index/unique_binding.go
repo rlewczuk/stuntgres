@@ -140,7 +140,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parent.Address() || !idx.SQLIndex.Live {
 			continue
 		}
-		if idx.SQLIndex.Ready && idx.SQLIndex.RequiresInsertionOutput() {
+		if idx.SQLIndex.Ready && (idx.SQLIndex.RequiresInsertionOutput() || indexHasLtreeArrayGiST(view, idx.SQLIndex)) {
 			b.Checked = true
 			if !idx.SQLIndex.Unique && !idx.SQLIndex.IsExclusion() {
 				checkedNonunique = append(checkedNonunique, idx)

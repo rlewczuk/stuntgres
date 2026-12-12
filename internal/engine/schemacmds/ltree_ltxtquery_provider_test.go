@@ -11,7 +11,7 @@ import (
 func TestLtreeLtxtqueryProviderIdentity(t *testing.T) {
 	e, ext, _ := ltreeUnitInstalled(t)
 	view := e.CatalogRead()
-	if len(ext.Installation.Members) != 108 || len(ext.Installation.Declarations) != 108 || len(ext.Members) != 111 || extension.LtreeLtxtqueryProcedureStart != 90 || extension.LtreeLtxtqueryOperatorStart != 92 || extension.LtreeLtxtqueryMemberEnd != 94 || extension.LtreeLqueryMemberEnd != 90 {
+	if len(ext.Installation.Members) != 117 || len(ext.Installation.Declarations) != 117 || len(ext.Members) != 120 || extension.LtreeLtxtqueryProcedureStart != 90 || extension.LtreeLtxtqueryOperatorStart != 92 || extension.LtreeLtxtqueryMemberEnd != 94 || extension.LtreeLqueryMemberEnd != 90 {
 		t.Fatal("appended roles moved earlier members")
 	}
 	if err := extension.StockLtree.ValidateExtension(view, ext); err != nil {

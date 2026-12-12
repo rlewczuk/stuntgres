@@ -117,6 +117,28 @@ func (b *AlterIndexBuild) BaselineRoot(
 		root.Construction = b.Root.Construction
 		return root, nil
 	}
+	if index.SQLIndex.Method == catalog.GistMethod && indexHasLtreeArrayGiST(evaluation.Catalog, index.SQLIndex) {
+		parent, ok := evaluation.Catalog.Relation(index.SQLIndex.Parent)
+		if !ok {
+			return nil, ids.ErrCatalogReplaced
+		}
+		root, err := ltreeArrayGiSTRoot(ctx, ltreeArrayGiSTRootInput{
+			View:       evaluation.Catalog,
+			Parent:     parent,
+			Definition: index.SQLIndex,
+			Entries:    entries,
+			Store:      baseline,
+			Generation: baseline.Generation,
+			Prefix:     len(baseline.Versions),
+			Ends:       baseline.Ends,
+			Old:        b.Root,
+		})
+		if err != nil {
+			return nil, err
+		}
+		root.Construction = b.Root.Construction
+		return root, nil
+	}
 	return logicalIndexRoot(index.SQLIndex, entries, b.Root.Construction), nil
 }
 

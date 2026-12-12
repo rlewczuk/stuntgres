@@ -408,8 +408,8 @@ func ltreeGiSTControlsRejectOwners(t *testing.T, p *fixture.Pair, legacy string)
 	t.Helper()
 	current := ltreeGiSTControlsDump(t, p)
 	for _, tc := range []struct{ name, image string }{
-		{"incomplete_current_suffix", ltreeGiSTControlsTrimOwner(t, current, "108", 94, false)},
-		{"uncounted_partial_suffix", ltreeGiSTControlsTrimOwner(t, current, "108", 107, true)},
+		{"incomplete_current_suffix", ltreeGiSTControlsTrimOwner(t, current, "117", 94, false)},
+		{"uncounted_partial_suffix", ltreeGiSTControlsTrimOwner(t, current, "117", 116, true)},
 		{"incomplete_predecessor", ltreeGiSTControlsTrimOwner(t, legacy, "", 93, false)},
 		{"changed_new_sibling", legacy + "\nALTER OPERATOR FAMILY ltgi_prior.gist_ltree_ops USING gist RENAME TO changed_ltree_gist_ops;\n"},
 	} {

@@ -19,14 +19,15 @@ type IndexEntry struct {
 type IndexRoot struct {
 	// Construction is the immutable recipe of the last complete build.
 	// Incremental writes and transport must preserve it, including recipe debt.
-	Construction any          // Opaque index-owner provenance; never executable authority.
-	Entries      []IndexEntry // Ordered B-tree keys or unordered logical memberships.
-	Hash         *HashRoot
-	Brin         *BrinRoot
-	Bloom        *BloomRoot
-	Gin          *GinRoot
-	Membership   map[ids.RowID]ids.VersionID // Immutable; partial roots only.
-	RowEntries   map[ids.RowID]int           // Entry ordinals, only checked unique/exclusion expression keys.
+	Construction   any          // Opaque index-owner provenance; never executable authority.
+	Entries        []IndexEntry // Ordered B-tree keys or unordered logical memberships.
+	Hash           *HashRoot
+	Brin           *BrinRoot
+	Bloom          *BloomRoot
+	Gin            *GinRoot
+	LtreeArrayGiST *LtreeArrayGiSTRoot
+	Membership     map[ids.RowID]ids.VersionID // Immutable; partial roots only.
+	RowEntries     map[ids.RowID]int           // Entry ordinals, only checked unique/exclusion expression keys.
 	// Collisions retain additional genuine versions without replacing the
 	// ordinary one-version-per-row fast paths above.
 	MembershipVersions map[ids.VersionID]ids.RowID

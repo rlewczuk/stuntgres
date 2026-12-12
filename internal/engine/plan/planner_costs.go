@@ -17,6 +17,7 @@ const (
 	GINTrigramCandidates
 	GiSTTrigramCandidates
 	GiSTTrigramOrder
+	LtreeArrayGiSTCandidates
 )
 
 // ScanDecision owns only detached facts. Estimates are display-saturated only

@@ -122,6 +122,36 @@ func TransportCapturedIndexLayouts(
 			RetainIndexBuild(changes, lineage.Target, targetStore, root)
 			continue
 		}
+		if root.LtreeArrayGiST != nil {
+			for _, entry := range root.Entries {
+				if err := evaluation.Context.Err(); err != nil {
+					return nil, false, err
+				}
+				if entry.Position < 0 ||
+					entry.Position >= len(sourceStore.Versions) ||
+					sourceStore.Versions[entry.Position].Row != entry.Row ||
+					sourceStore.Versions[entry.Position].Version != entry.Version {
+					return nil, false, ids.ErrCatalogReplaced
+				}
+			}
+			next, err := ltreeArrayGiSTRoot(evaluation.Context, ltreeArrayGiSTRootInput{
+				View:       evaluation.Catalog,
+				Parent:     lineage.TargetParent,
+				Definition: lineage.Target.SQLIndex,
+				Entries:    root.Entries,
+				Store:      targetStore,
+				Generation: targetStore.Generation,
+				Prefix:     len(targetStore.Versions),
+				Ends:       targetStore.Ends,
+				Old:        root,
+			})
+			if err != nil {
+				return nil, false, err
+			}
+			next.Construction = transportConstruction(root, lineage.Source, lineage.Target)
+			RetainIndexBuild(changes, lineage.Target, targetStore, next)
+			continue
+		}
 		if root.Bloom != nil {
 			for _, entry := range root.Entries {
 				if err := evaluation.Context.Err(); err != nil {
@@ -437,6 +467,19 @@ func emptyIndexRoot(ctx context.Context, view catalog.Read, parent, index *catal
 	case catalog.GinMethod:
 		return ginRoot(ctx, view, parent, index.SQLIndex, nil, newConstruction(index.SQLIndex), sqltype.InputEnvironment{})
 	default:
+		if index.SQLIndex.Method == catalog.GistMethod && indexHasLtreeArrayGiST(view, index.SQLIndex) {
+			return ltreeArrayGiSTRoot(ctx, ltreeArrayGiSTRootInput{
+				View:       view,
+				Parent:     parent,
+				Definition: index.SQLIndex,
+				Entries:    nil,
+				Store:      store,
+				Generation: store.Generation,
+				Prefix:     0,
+				Ends:       store.Ends,
+				Old:        nil,
+			})
+		}
 		if err := bindIndexProvider(view, parent, index.SQLIndex); err != nil {
 			return nil, err
 		}

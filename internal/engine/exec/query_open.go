@@ -363,6 +363,13 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 		}
 		if candidates == nil {
+			candidates, err = ltreeArrayGiSTFilterCandidates(ctx, state, n, child.Source)
+			if err != nil {
+				child.Close()
+				return Stage{}, err
+			}
+		}
+		if candidates == nil {
 			candidates, err = catalogRootCandidates(ctx, state, n, &child)
 			if err != nil {
 				child.Close()

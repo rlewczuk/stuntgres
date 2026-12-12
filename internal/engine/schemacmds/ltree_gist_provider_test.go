@@ -25,7 +25,7 @@ const (
 	ltreeGiSTOptionsSlot         = 105
 	ltreeGiSTFamilySlot          = 106
 	ltreeGiSTClassSlot           = 107
-	ltreeGiSTEnd                 = 108
+	ltreeGiSTEnd                 = 117
 )
 
 var ltreeGiSTExtensionName = ids.NameKey{ClassID: ids.ExtensionClassID, Name: "ltree"}
@@ -58,8 +58,9 @@ func TestLtreeGiSTProviderIdentity(t *testing.T) {
 	if bound, err := routine.BindClassSupport(view, selected); err != nil || !bound.SameIdentity(selected) {
 		t.Fatal("installed GiST class did not bind", bound, err)
 	}
-	if _, ok := view.LookupOperatorClass(ext.TargetNamespace, ltreeGiSTMethod, "gist__ltree_ops"); ok {
-		t.Fatal("the separately owned array-input class was installed with scalar GiST")
+	if arrayClass, ok := view.LookupOperatorClass(ext.TargetNamespace, ltreeGiSTMethod, "gist__ltree_ops"); !ok ||
+		arrayClass.Address() == class.Address() || arrayClass.Family == class.Family || arrayClass.StorageType != class.StorageType {
+		t.Fatal("array-input GiST class must be distinct from scalar GiST while sharing ltree_gist storage", arrayClass)
 	}
 
 	recipe := ext.Installation
@@ -237,7 +238,7 @@ func TestLtreeGiSTProviderIdentity(t *testing.T) {
 	}
 	gotEdges := make(map[pgcatalog.DependEdge]int)
 	for _, edge := range edges {
-		if familyRows[edge.Dependent] || slices.Contains(recipe.Members[ltreeGiSTStorageSlot:], edge.Dependent) {
+		if familyRows[edge.Dependent] || slices.Contains(recipe.Members[ltreeGiSTStorageSlot:ltreeGiSTClassSlot+1], edge.Dependent) {
 			gotEdges[edge]++
 		}
 	}

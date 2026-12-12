@@ -648,6 +648,9 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 	if err := index.CaptureLogicalIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
+	if err := index.CaptureLtreeArrayGiSTIndexesLocked(in, leaf, source, mark); err != nil {
+		return err
+	}
 	if !scope.PlannerMethods.NoIndexScan && scope.PendingCatalog() == nil && !scope.QueryLockContext.RowMarked() &&
 		source.View != nil && source.View.Catalog().CatalogOwner() == &e.Catalog.Owner {
 		if err := index.CaptureBtreeXIDIndexesLocked(in, leaf, source, mark, scope.PlannerMethods.NoSeqScan); err != nil {
