@@ -285,34 +285,13 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		f.SetRowCount(processed)
 		f.SetFound(present)
 	case parser.PLCallSQL:
-		if len(outputs) != 0 && (!present || len(returned) != len(outputs)) {
-			return runtimeFailure(sqlstate.New("XX000", "procedure returned no output row"))
-		}
 		at := proc.PLOrigin{Position: in.Syntax.Pos, Action: action}
-		for i, output := range outputs {
-			// Publish each successful assignment immediately. Repeated/overlapping
-			// roots reread the current slot; a failed individual candidate publishes
-			// nothing and leaves preceding writes intact for an exception handler.
-			if e := h.AssignValue(f, output.Target, returned[i], at); e != nil {
-				return runtimeFailure(e)
-			}
+		if e := h.publishPLCallOutputs(f, outputs, returned, present, at); e != nil {
+			return runtimeFailure(e)
 		}
 	default:
-		if _, selecting := dml.StatementCTERoot(statement).(*parser.Select); selecting {
-			f.SetRowCount(processed)
-			f.SetFound(present)
-		} else {
-			f.SetRowCount(result.Count)
-			if plFoundSQL(statement) {
-				f.SetFound(result.Count != 0)
-			}
-		}
-		if hasDescriptor {
-			diagnostic := sqlstate.New("42601", "query has no destination for result data")
-			if _, selecting := dml.StatementCTERoot(statement).(*parser.Select); selecting {
-				diagnostic.Hint = "If you want to discard the results of a SELECT, use PERFORM instead."
-			}
-			return runtimeFailure(diagnostic)
+		if e := publishPLCommandStatus(f, statement, processed, present, result.Count, hasDescriptor); e != nil {
+			return runtimeFailure(e)
 		}
 	}
 	return nil
@@ -346,6 +325,31 @@ func plFoundSQL(statement parser.Statement) bool {
 	return false
 }
 
+// publishPLCommandStatus publishes a plain command's row-count/FOUND status and
+// then enforces the missing-destination rule. Status is written before the
+// diagnostic so a caught 42601 observes the already-updated frame.
+func publishPLCommandStatus(f *proc.PLFrame, statement parser.Statement, processed int64, present bool, count int64, hasDescriptor bool) error {
+	root := dml.StatementCTERoot(statement)
+	_, selecting := root.(*parser.Select)
+	if selecting {
+		f.SetRowCount(processed)
+		f.SetFound(present)
+	} else {
+		f.SetRowCount(count)
+		if plFoundSQL(statement) {
+			f.SetFound(count != 0)
+		}
+	}
+	if hasDescriptor {
+		diagnostic := sqlstate.New("42601", "query has no destination for result data")
+		if selecting {
+			diagnostic.Hint = "If you want to discard the results of a SELECT, use PERFORM instead."
+		}
+		return diagnostic
+	}
+	return nil
+}
+
 func validatePLCallOutputs(f *proc.PLFrame, outputs []analyze.PLCallOutput) error {
 	for _, output := range outputs {
 		if output.Target.Slot < 0 {
@@ -358,6 +362,22 @@ func validatePLCallOutputs(f *proc.PLFrame, outputs []analyze.PLCallOutput) erro
 		variable := f.Program.Variables[output.Target.Slot]
 		if variable.Constant {
 			return sqlstate.New("22005", fmt.Sprintf("variable %q is declared CONSTANT", variable.Name))
+		}
+	}
+	return nil
+}
+
+// publishPLCallOutputs copies a successful CALL row back into the caller's
+// destinations in output-formal order. Each successful assignment publishes
+// immediately: repeated/overlapping roots reread the current slot, and a failed
+// candidate leaves preceding writes intact for an exception handler.
+func (h *plHost) publishPLCallOutputs(f *proc.PLFrame, outputs []analyze.PLCallOutput, returned []sqltype.Value, present bool, at proc.PLOrigin) error {
+	if len(outputs) != 0 && (!present || len(returned) != len(outputs)) {
+		return sqlstate.New("XX000", "procedure returned no output row")
+	}
+	for i, output := range outputs {
+		if err := h.AssignValue(f, output.Target, returned[i], at); err != nil {
+			return err
 		}
 	}
 	return nil
