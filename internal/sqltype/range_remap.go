@@ -30,6 +30,25 @@ func (v Value) MapRange(target *Descriptor, mode RangeMapMode, leaf func(Value, 
 	if from.IsRange() && !v.validRange() || from.IsMultirange() && !v.validMultirangeShape() {
 		return Value{}, fmt.Errorf("invalid custom range mapping source")
 	}
+	subtype := to.RangeType().rangeSubtype
+	mapEndpoint := func(bound rangeBound) (Value, bool, error) {
+		original := *bound.value
+		mapped, err := leaf(original, subtype)
+		if err != nil {
+			return Value{}, false, err
+		}
+		if mapped.typ != subtype || mapped.null {
+			return Value{}, false, fmt.Errorf("foreign imported range endpoint")
+		}
+		if mode == RangeMapGeneration {
+			retagged := original
+			retagged.typ = mapped.typ
+			if !SameDatum(retagged, mapped) {
+				return Value{}, false, fmt.Errorf("comparison-changing generation-only range mapping")
+			}
+		}
+		return mapped, !SameDatum(mapped, original), nil
+	}
 	force := target != v.typ
 	mapDatum := func(datum rangeDatum) (rangeDatum, error) {
 		if datum.flags&rangeEmpty != 0 || datum.flags&(rangeLowerUnbounded|rangeUpperUnbounded) == rangeLowerUnbounded|rangeUpperUnbounded {
@@ -38,40 +57,18 @@ func (v Value) MapRange(target *Descriptor, mode RangeMapMode, leaf func(Value, 
 		var lower, upper Value
 		changed := force
 		if datum.flags&rangeLowerUnbounded == 0 {
-			mapped, err := leaf(*datum.lower.value, to.RangeType().rangeSubtype)
+			mapped, differs, err := mapEndpoint(datum.lower)
 			if err != nil {
 				return rangeDatum{}, err
 			}
-			if mapped.typ != to.RangeType().rangeSubtype || mapped.null {
-				return rangeDatum{}, fmt.Errorf("foreign imported range endpoint")
-			}
-			if mode == RangeMapGeneration {
-				original := *datum.lower.value
-				original.typ = mapped.typ
-				if !SameDatum(original, mapped) {
-					return rangeDatum{}, fmt.Errorf("comparison-changing generation-only range mapping")
-				}
-			}
-			lower = mapped
-			changed = changed || !SameDatum(mapped, *datum.lower.value)
+			lower, changed = mapped, changed || differs
 		}
 		if datum.flags&rangeUpperUnbounded == 0 {
-			mapped, err := leaf(*datum.upper.value, to.RangeType().rangeSubtype)
+			mapped, differs, err := mapEndpoint(datum.upper)
 			if err != nil {
 				return rangeDatum{}, err
 			}
-			if mapped.typ != to.RangeType().rangeSubtype || mapped.null {
-				return rangeDatum{}, fmt.Errorf("foreign imported range endpoint")
-			}
-			if mode == RangeMapGeneration {
-				original := *datum.upper.value
-				original.typ = mapped.typ
-				if !SameDatum(original, mapped) {
-					return rangeDatum{}, fmt.Errorf("comparison-changing generation-only range mapping")
-				}
-			}
-			upper = mapped
-			changed = changed || !SameDatum(mapped, *datum.upper.value)
+			upper, changed = mapped, changed || differs
 		}
 		if !changed {
 			return datum, nil
