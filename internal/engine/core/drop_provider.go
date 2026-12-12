@@ -170,35 +170,33 @@ func (p *DropProvider) SeedMayReference(a ids.ObjectAddress) bool {
 }
 
 func (p *DropProvider) Replace(d catalog.Descriptor) (failure error) {
-	if next, ok := d.(*catalog.Type); ok && !p.InternalRemoval {
-		if old, ok := p.RetirementDescriptor(d.Address()).(*catalog.Type); ok {
-			records, err := p.CaptureTypeProjection(old, next)
-			if err != nil {
-				return err
+	if !p.InternalRemoval {
+		var records []catalog.DroppedObject
+		switch next := d.(type) {
+		case *catalog.Type:
+			if old, ok := p.RetirementDescriptor(d.Address()).(*catalog.Type); ok {
+				captured, err := p.CaptureTypeProjection(old, next)
+				if err != nil {
+					return err
+				}
+				records = captured
 			}
-			defer func() {
-				if failure != nil || len(records) == 0 {
-					return
+		case *catalog.Relation:
+			if old, ok := p.RetirementDescriptor(d.Address()).(*catalog.Relation); ok {
+				if err := p.SepgsqlColumnRetirement(old, next); err != nil {
+					return err
 				}
-				if p.Stage != nil {
-					p.Stage.DropRecords = append(p.Stage.DropRecords, records...)
-				} else {
-					p.Prepared.RecordEffect(table.DropEffect{Dropped: records})
+				captured, err := p.CaptureRelationProjection(old, next)
+				if err != nil {
+					return err
 				}
-			}()
+				records = captured
+			}
 		}
-	}
-	if next, ok := d.(*catalog.Relation); ok && !p.InternalRemoval {
-		if old, ok := p.RetirementDescriptor(d.Address()).(*catalog.Relation); ok {
-			if err := p.SepgsqlColumnRetirement(old, next); err != nil {
-				return err
-			}
-			records, err := p.CaptureRelationProjection(old, next)
-			if err != nil {
-				return err
-			}
+		// Record projections only once the replacement has fully succeeded.
+		if len(records) != 0 {
 			defer func() {
-				if failure != nil || len(records) == 0 {
+				if failure != nil {
 					return
 				}
 				if p.Stage != nil {
