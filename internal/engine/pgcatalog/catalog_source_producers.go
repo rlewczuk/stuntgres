@@ -138,6 +138,7 @@ var producers = [...]Registration{
 	{StatGSSAPIOID, captureStatGSSAPI},
 	{ReplicationSlotsOID, capturePGReplicationSlots},
 	{StatReplicationSlotsOID, capturePGStatReplicationSlots},
+	{StatDatabaseConflictsOID, capturePGStatDatabaseConflicts},
 	{StatUserFunctionsOID, captureFunctionStatistics},
 	{StatXactUserFunctionsOID, captureXactFunctionStatistics},
 	{StatArchiverOID, capturePGStatArchiver},

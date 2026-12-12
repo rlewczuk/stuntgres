@@ -3,6 +3,7 @@ package view
 import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -30,7 +31,7 @@ func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission
 		}
 		authority := a
 		authority.State.CurrentUser = current.Owner
-		if stored.ViewOf(current).Invoker() {
+		if current.View != nil && stored.ViewOf(current).Invoker() {
 			authority.State.CurrentUser = invoker
 		}
 		source, ok := a.Catalog.Relation(layer.SourceRef.Address)
@@ -42,6 +43,19 @@ func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission
 		}
 		if err := check(authority, WriteTargetRequirement(stmt, layer, source)); err != nil {
 			return err
+		}
+		if current.VirtualView && current.View == nil {
+			if len(b.UsedColumns) != 0 {
+				if err := check(authority, analyze.Requirement{
+					Ref:           layer.SourceRef,
+					Relation:      source,
+					Privilege:     authorization.SelectPrivilege,
+					WholeRelation: true,
+				}); err != nil {
+					return err
+				}
+			}
+			continue
 		}
 		for occurrence := range stored.ViewOf(current).Sources() {
 			leaf, included, err := WriteSourceRequirementLeaf(a, b, current, layer, occurrence)

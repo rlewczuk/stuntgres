@@ -76,7 +76,7 @@ func (q *KeepQuery) ScalarStatsReadSuppressed(leaves []exec.Leaf, i int, mark pl
 		return false
 	}
 	oid := leaves[i].Relation.Address().ObjectID
-	if oid != pgcatalog.StatBGWriterOID && oid != pgcatalog.StatCheckpointerOID && oid != pgcatalog.StatXactUserFunctionsOID {
+	if oid != pgcatalog.StatBGWriterOID && oid != pgcatalog.StatCheckpointerOID && oid != pgcatalog.StatXactUserFunctionsOID && oid != pgcatalog.StatDatabaseConflictsOID {
 		return false
 	}
 	return exec.CatalogSourceFalse(q.Root, i, leaves[i].Ref)

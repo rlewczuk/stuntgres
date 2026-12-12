@@ -288,7 +288,7 @@ func describe(
 	// Virtual catalog views still undergo the existing semantic
 	// analysis. Reject only after predicates, assignments, RETURNING and
 	// parameters have bound, without ever requiring storage or evaluating writes.
-	if b.Relation != nil && b.Relation.VirtualView {
+	if b.Relation != nil && b.Relation.VirtualView && b.ViewWrite == nil {
 		switch stmt.(type) {
 		case *parser.Insert:
 			return b, pgcatalog.VirtualViewWriteError(b.Relation, "insert", b.Targets)
@@ -323,7 +323,7 @@ func describe(
 		// Auxiliary commands share this binder; borrow its completed original
 		// manifest, including bindings discovered after the auxiliary body.
 		mutation.Dependencies = b.Dependencies
-		if mutation.Relation.VirtualView {
+		if mutation.Relation.VirtualView && mutation.ViewWrite == nil {
 			switch definition.Statement.(type) {
 			case *parser.Insert:
 				return b, pgcatalog.VirtualViewWriteError(mutation.Relation, "insert", mutation.Targets)

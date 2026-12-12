@@ -57,6 +57,9 @@ type Input struct {
 	GSSAPISessions []GSSAPISession
 	// SubscriptionStats contains detached facts read through genuine owning keys.
 	SubscriptionStats map[ids.ObjectAddress]statistics.Fact
+	// DatabaseConflicts contains detached cumulative recovery-conflict vectors keyed
+	// by database OID, populated only when counter columns are demanded.
+	DatabaseConflicts map[ids.OID]statistics.DatabaseRecoveryConflicts
 	// TypeNamePath is the immutable effective lookup path paired with this
 	// statement capture. Domains requires it for format_type-compatible names.
 	TypeNamePath []ids.ObjectAddress
@@ -135,7 +138,7 @@ func KeyColumns(relation ids.OID) []int {
 		return []int{0, 1, 2, 3, 4}
 	case StatioAllIndexesOID, StatioSysIndexesOID, StatioUserIndexesOID:
 		return []int{0, 1, 3, 4}
-	case StatDatabaseOID:
+	case StatDatabaseOID, StatDatabaseConflictsOID:
 		return []int{0, 1}
 	case StatSubscriptionStatsOID:
 		return []int{StatSubscriptionStatsNameColumn}

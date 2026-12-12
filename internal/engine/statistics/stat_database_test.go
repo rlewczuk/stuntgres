@@ -1,7 +1,9 @@
 package statistics
 
 import (
+	"math"
 	"stuntgres/internal/engine/ids"
+	"sync"
 	"testing"
 	"time"
 )
@@ -113,4 +115,109 @@ func TestStatDatabaseDurations(t *testing.T) {
 	if total.SessionTime != 30*time.Millisecond || total.ActiveTime != 8*time.Millisecond || total.IdleTransactionTime != 6*time.Millisecond {
 		t.Fatal("disabled interval reconstructed", total)
 	}
+}
+
+func TestPGStatDatabaseConflictsProvider(t *testing.T) {
+	var domain ids.Domain
+	key := statDatabaseKey(&domain, 10)
+	peer := statDatabaseKey(&domain, 11)
+	relKey := Key{Object: domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20}), Category: Relation}
+	var p Provider
+	var w Writer
+	at := time.Unix(400, 0)
+	resetAt := at.Add(time.Second)
+
+	w.Add(&p, key, Fact{Database: DatabaseFact{Inserts: 7, Deadlocks: 3, ResetAt: resetAt}})
+	w.Flush(&p, at, true)
+	genBefore := p.Generation()
+
+	vec := DatabaseRecoveryConflicts{Tablespace: 2, Lock: 3, Snapshot: 5, BufferPin: 7, Deadlock: 11, ActiveLogicalSlot: 13}
+	if vec.Total() != 41 {
+		t.Fatalf("expected sum 41, got %d", vec.Total())
+	}
+	if err := p.SetDatabaseRecoveryConflicts(key, vec); err != nil {
+		t.Fatalf("valid set failed: %v", err)
+	}
+	if p.Generation() != genBefore {
+		t.Fatalf("setter bumped generation: %d -> %d", genBefore, p.Generation())
+	}
+	got := p.Read(key).Database
+	if got.RecoveryConflicts != vec || got.Inserts != 7 || got.Deadlocks != 3 || !got.ResetAt.Equal(resetAt) {
+		t.Fatalf("setter disturbed unrelated fields: %+v", got)
+	}
+	if p.Read(peer).Database.RecoveryConflicts != (DatabaseRecoveryConflicts{}) {
+		t.Fatalf("peer leaked: %+v", p.Read(peer).Database)
+	}
+
+	// Ordinary writer flush carries zero recovery vector and preserves installed conflicts.
+	w.Add(&p, key, Fact{Database: DatabaseFact{Inserts: 4, Deadlocks: 2}})
+	w.Flush(&p, at.Add(2*time.Second), true)
+	got = p.Read(key).Database
+	if got.RecoveryConflicts != vec || got.Inserts != 11 || got.Deadlocks != 5 {
+		t.Fatalf("ordinary flush clobbered installed conflicts: %+v", got)
+	}
+
+	// Additive merge adds all six fields individually.
+	var acc DatabaseFact
+	acc.Add(DatabaseFact{RecoveryConflicts: vec})
+	acc.Add(DatabaseFact{RecoveryConflicts: DatabaseRecoveryConflicts{Tablespace: 1, ActiveLogicalSlot: 2}})
+	if acc.RecoveryConflicts != (DatabaseRecoveryConflicts{Tablespace: 3, Lock: 3, Snapshot: 5, BufferPin: 7, Deadlock: 11, ActiveLogicalSlot: 15}) {
+		t.Fatalf("additive merge mismatch: %+v", acc.RecoveryConflicts)
+	}
+
+	// Validation and atomic rejection: negative, overflow, wrong category, retired key.
+	invalid := []DatabaseRecoveryConflicts{
+		{Tablespace: -1},
+		{Lock: -1},
+		{Snapshot: -1},
+		{BufferPin: -1},
+		{Deadlock: -1},
+		{ActiveLogicalSlot: -1},
+		{Tablespace: math.MaxInt64, ActiveLogicalSlot: 1},
+		{Lock: math.MaxInt64 - 5, Snapshot: 6},
+	}
+	for _, bad := range invalid {
+		if err := p.SetDatabaseRecoveryConflicts(key, bad); err == nil {
+			t.Fatalf("expected error for invalid vector %+v", bad)
+		}
+	}
+	if err := p.SetDatabaseRecoveryConflicts(relKey, vec); err == nil {
+		t.Fatal("expected error for non-Database category key")
+	}
+	if p.Read(key).Database.RecoveryConflicts != vec {
+		t.Fatalf("rejected calls mutated published vector: %+v", p.Read(key).Database.RecoveryConflicts)
+	}
+
+	// Zero-clear clears only the six counters, preserving unrelated fields and ResetAt.
+	if err := p.SetDatabaseRecoveryConflicts(key, DatabaseRecoveryConflicts{}); err != nil {
+		t.Fatalf("zero-clear failed: %v", err)
+	}
+	got = p.Read(key).Database
+	if got.RecoveryConflicts != (DatabaseRecoveryConflicts{}) || got.Inserts != 11 || got.Deadlocks != 5 || !got.ResetAt.Equal(resetAt) {
+		t.Fatalf("zero-clear disturbed unrelated fields: %+v", got)
+	}
+
+	// Retired key rejects setter.
+	p.Retire(peer)
+	if err := p.SetDatabaseRecoveryConflicts(peer, vec); err == nil {
+		t.Fatal("expected error on retired key")
+	}
+
+	// Concurrent set, read, and replace safety.
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range 50 {
+				v := DatabaseRecoveryConflicts{Tablespace: int64(id), Lock: int64(j)}
+				_ = p.SetDatabaseRecoveryConflicts(key, v)
+				_ = p.Read(key)
+				if j%25 == 0 {
+					p.Replace(at.Add(time.Duration(j)*time.Second), nil)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }

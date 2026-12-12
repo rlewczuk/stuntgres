@@ -39,4 +39,10 @@ const (
 	procPgShowAllFileSettings                       ids.OID = 3329
 	procPgIdentFileMappings                         ids.OID = 6250
 	procPgHbaFileRules                              ids.OID = 3401
+	procPgStatGetDbConflictTablespace               ids.OID = 3065
+	procPgStatGetDbConflictLock                     ids.OID = 3066
+	procPgStatGetDbConflictSnapshot                 ids.OID = 3067
+	procPgStatGetDbConflictBufferpin                ids.OID = 3068
+	procPgStatGetDbConflictStartupDeadlock          ids.OID = 3069
+	procPgStatGetDbConflictLogicalslot              ids.OID = 6309
 )

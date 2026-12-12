@@ -2,6 +2,8 @@
 package statistics
 
 import (
+	"errors"
+	"math"
 	"slices"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
@@ -51,12 +53,43 @@ type Fact struct {
 	Database                                                                                       DatabaseFact
 }
 
+// DatabaseRecoveryConflicts holds the six cumulative standby recovery-conflict
+// counters for one database, independent of ordinary lock deadlocks.
+type DatabaseRecoveryConflicts struct {
+	Tablespace        int64
+	Lock              int64
+	Snapshot          int64
+	BufferPin         int64
+	Deadlock          int64
+	ActiveLogicalSlot int64
+}
+
+func (c DatabaseRecoveryConflicts) Validate() error {
+	values := [...]int64{c.Tablespace, c.Lock, c.Snapshot, c.BufferPin, c.Deadlock, c.ActiveLogicalSlot}
+	var sum int64
+	for _, v := range values {
+		if v < 0 {
+			return errors.New("stuntgres: negative database recovery conflict counter")
+		}
+		if v > math.MaxInt64-sum {
+			return errors.New("stuntgres: database recovery conflict sum overflows int64")
+		}
+		sum += v
+	}
+	return nil
+}
+
+func (c DatabaseRecoveryConflicts) Total() int64 {
+	return c.Tablespace + c.Lock + c.Snapshot + c.BufferPin + c.Deadlock + c.ActiveLogicalSlot
+}
+
 // DatabaseFact contains cumulative database events, independent of relation
 // lifetime. ResetAt is an explicit statistics-reset event, not provider startup.
 type DatabaseFact struct {
 	Commits, Rollbacks, BlocksRead, BlocksHit                         int64
 	Returned, Fetched, Inserts, Updates, Deletes                      int64
-	Conflicts, TempFiles, TempBytes, Deadlocks                        int64
+	RecoveryConflicts                                                 DatabaseRecoveryConflicts
+	TempFiles, TempBytes, Deadlocks                                   int64
 	ChecksumFailures                                                  int64
 	ChecksumLastFailure, ResetAt                                      time.Time
 	ReadTime, WriteTime, SessionTime, ActiveTime, IdleTransactionTime time.Duration
@@ -74,7 +107,12 @@ func (a *DatabaseFact) Add(b DatabaseFact) {
 	a.Inserts += b.Inserts
 	a.Updates += b.Updates
 	a.Deletes += b.Deletes
-	a.Conflicts += b.Conflicts
+	a.RecoveryConflicts.Tablespace += b.RecoveryConflicts.Tablespace
+	a.RecoveryConflicts.Lock += b.RecoveryConflicts.Lock
+	a.RecoveryConflicts.Snapshot += b.RecoveryConflicts.Snapshot
+	a.RecoveryConflicts.BufferPin += b.RecoveryConflicts.BufferPin
+	a.RecoveryConflicts.Deadlock += b.RecoveryConflicts.Deadlock
+	a.RecoveryConflicts.ActiveLogicalSlot += b.RecoveryConflicts.ActiveLogicalSlot
 	a.TempFiles += b.TempFiles
 	a.TempBytes += b.TempBytes
 	a.Deadlocks += b.Deadlocks
@@ -163,6 +201,30 @@ func (p *Provider) Replace(at time.Time, facts map[Key]Fact) {
 	p.retired = nil
 	p.clearShared(at)
 	p.generation++
+}
+
+// SetDatabaseRecoveryConflicts atomically replaces the six published recovery
+// conflict counters for one database without altering unrelated counters,
+// ResetAt, generation, or pending writer deltas.
+func (p *Provider) SetDatabaseRecoveryConflicts(k Key, conflicts DatabaseRecoveryConflicts) error {
+	if k.Category != Database {
+		return errors.New("stuntgres: recovery conflicts require a database statistics key")
+	}
+	if err := conflicts.Validate(); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.keyRetired(k) {
+		return errors.New("stuntgres: database statistics key is retired")
+	}
+	if p.facts == nil {
+		p.facts = make(map[Key]Fact)
+	}
+	f := p.facts[k]
+	f.Database.RecoveryConflicts = conflicts
+	p.facts[k] = f
+	return nil
 }
 func merge(a, b Fact) Fact {
 	if b.Truncated {

@@ -1,7 +1,10 @@
 package core
 
 import (
+	"context"
+	"fmt"
 	"sort"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
@@ -64,6 +67,63 @@ func captureDatabaseStats(e *Engine, reader *statistics.Reader) {
 	reader.Capture(sources, time.Now().UTC().Truncate(time.Microsecond))
 }
 
+// SetDatabaseRecoveryConflicts validates and atomically replaces the six
+// published recovery-conflict counters for the exact catalog database name.
+// Lock order is shared Engine.Mu -> leaf target Provider.mu.
+func (e *Engine) SetDatabaseRecoveryConflicts(ctx context.Context, database string, conflicts statistics.DatabaseRecoveryConflicts) error {
+	if err := conflicts.Validate(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var desc *catalog.Database
+	for _, d := range catalog.OfKind[*catalog.Database](e.Catalog.Current().Descriptors()) {
+		if d.Name() == database {
+			desc = d
+			break
+		}
+	}
+	if desc == nil {
+		return fmt.Errorf("stuntgres: database %q does not exist", database)
+	}
+	var target *Engine
+	for _, candidate := range e.Cluster.Targets {
+		if candidate != nil && candidate.Catalog.DatabaseAddress() == desc.Address() {
+			target = candidate
+			break
+		}
+	}
+	if target == nil {
+		return fmt.Errorf("stuntgres: database %q target runtime is not registered", database)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return target.Statistics.SetDatabaseRecoveryConflicts(databaseStatsKey(target), conflicts)
+}
+
+func (r *catalogRuntime) databaseCumulativeStatisticsLocked(oid ids.OID, store *session.SettingsStore) (statistics.DatabaseFact, *Engine) {
+	reader := statsReader(r.auth.Session, store)
+	captureDatabaseStats(r.engine, reader)
+	if oid == 0 {
+		shared := r.engine.Cluster.DefaultTarget
+		return reader.Read(&shared.Statistics, sharedDatabaseStatsKey(shared), time.Time{}).Database, nil
+	}
+	for _, target := range r.engine.Cluster.Targets {
+		if target.Catalog.DatabaseAddress().ObjectID != oid {
+			continue
+		}
+		return reader.Read(&target.Statistics, databaseStatsKey(target), time.Time{}).Database, target
+	}
+	return statistics.DatabaseFact{}, nil
+}
+
 func (r *catalogRuntime) DatabaseStatistics(oid ids.OID) pgcatalog.DatabaseStatisticsFact {
 	// Standalone runtimes have no synchronous capture borrow. Keep membership
 	// authority through both the cumulative cut and live backend enumeration.
@@ -72,25 +132,16 @@ func (r *catalogRuntime) DatabaseStatistics(oid ids.OID) pgcatalog.DatabaseStati
 		defer r.engine.Mu.Unlock()
 	}
 	var result pgcatalog.DatabaseStatisticsFact
-	settings := r.settings
-	if settings == nil {
-		settings = r.auth.Session.Settings
+	store := r.settings
+	if store == nil {
+		store = r.auth.Session.Settings
 	}
-	settings.Mu.Lock()
-	result.Checksums = settings.TypedValue("data_checksums").Boolean
-	settings.Mu.Unlock()
-	reader := statsReader(r.auth.Session, settings)
-	captureDatabaseStats(r.engine, reader)
-	if oid == 0 {
-		shared := r.engine.Cluster.DefaultTarget
-		result.Cumulative = reader.Read(&shared.Statistics, sharedDatabaseStatsKey(shared), time.Time{}).Database
-		return result
-	}
-	for _, target := range r.engine.Cluster.Targets {
-		if target.Catalog.DatabaseAddress().ObjectID != oid {
-			continue
-		}
-		result.Cumulative = reader.Read(&target.Statistics, databaseStatsKey(target), time.Time{}).Database
+	store.Mu.Lock()
+	result.Checksums = store.TypedValue("data_checksums").Boolean
+	store.Mu.Unlock()
+	var target *Engine
+	result.Cumulative, target = r.databaseCumulativeStatisticsLocked(oid, store)
+	if target != nil {
 		target.sess.mu.Lock()
 		for _, s := range target.sess.byToken {
 			// Immutable publication identity: never acquire Session.Mu under sess.mu.
@@ -99,7 +150,6 @@ func (r *catalogRuntime) DatabaseStatistics(oid ids.OID) pgcatalog.DatabaseStati
 			}
 		}
 		target.sess.mu.Unlock()
-		break
 	}
 	return result
 }

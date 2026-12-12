@@ -513,3 +513,34 @@ The shared routine ALTER scenarios in `reference/query_core` check repeated
 native replay, a fresh independent Driver, retained results and actual emitted
 SQL on pinned PostgreSQL; see the [family testing guide](../reference/query_core/README.md#testing).
 These controls are native logical replacement, not PostgreSQL physical persistence.
+
+## Simulated database recovery conflicts
+
+```go
+type DatabaseRecoveryConflicts struct {
+	Tablespace        int64
+	Lock              int64
+	Snapshot          int64
+	BufferPin         int64
+	Deadlock          int64
+	ActiveLogicalSlot int64
+}
+
+func SetDatabaseRecoveryConflicts(ctx context.Context, db *sql.DB, database string, conflicts DatabaseRecoveryConflicts) error
+```
+
+- `SetDatabaseRecoveryConflicts` uses the same native unwrapped-pool and
+  host-authority rules as `Reset`, `Dump` and `Restore`. It does not depend on
+  the borrowed SQL role and grants no SQL `SELECT` or `EXECUTE` privileges.
+- `database` is an exact decoded catalog database name (including inactive or
+  `ALLOW_CONNECTIONS = false` databases) without borrowing a connection into
+  that database. Unknown names, negative fields, sums overflowing `int64`, or
+  pre-cancelled contexts reject atomically with ordinary Go errors.
+- Publication atomically replaces the six published recovery-conflict counters
+  backing `pg_stat_database_conflicts` and the derived `pg_stat_database.conflicts`
+  total without resetting unrelated counters, `stats_reset`, provider generation,
+  pending writer deltas, or existing session `Reader` snapshots. Passing an
+  all-zero vector clears only these six counters.
+- Monitoring history is runtime-only: `Dump` never serializes conflict counters,
+  and successful `Reset` or `Restore` clears the replaced database's conflict
+  history while leaving peer databases untouched.

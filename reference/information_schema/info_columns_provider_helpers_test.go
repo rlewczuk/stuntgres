@@ -54,6 +54,7 @@ func icProviderInventory(c *icCase) {
 		"pg_stat_bgwriter":                  strings.Fields("buffers_clean maxwritten_clean buffers_alloc stats_reset"),
 		"pg_stat_checkpointer":              strings.Fields("num_timed num_requested num_done restartpoints_timed restartpoints_req restartpoints_done write_time sync_time buffers_written slru_written stats_reset"),
 		"pg_stat_database":                  strings.Fields("datid datname numbackends xact_commit xact_rollback blks_read blks_hit tup_returned tup_fetched tup_inserted tup_updated tup_deleted conflicts temp_files temp_bytes deadlocks checksum_failures checksum_last_failure blk_read_time blk_write_time session_time active_time idle_in_transaction_time sessions sessions_abandoned sessions_fatal sessions_killed parallel_workers_to_launch parallel_workers_launched stats_reset"),
+		"pg_stat_database_conflicts":        strings.Fields("datid datname confl_tablespace confl_lock confl_snapshot confl_bufferpin confl_deadlock confl_active_logicalslot"),
 		"pg_stat_recovery_prefetch":         strings.Fields("stats_reset prefetch hit skip_init skip_new skip_fpw skip_rep wal_distance block_distance io_depth"),
 		"pg_stat_slru":                      strings.Fields("name blks_zeroed blks_hit blks_read blks_written blks_exists flushes truncates stats_reset"),
 		"pg_stat_ssl":                       strings.Fields("pid ssl version cipher bits client_dn client_serial issuer_dn"),
@@ -225,6 +226,7 @@ func icProviderInventory(c *icCase) {
 			views = append(views, "pg_stat_subscription_stats")
 			views = append(views, "pg_stat_progress_analyze")
 			views = append(views, "pg_stats_ext", "pg_stats_ext_exprs")
+			views = append(views, "pg_stat_database_conflicts")
 			for _, view := range views {
 				if view == table {
 					kind = "v"

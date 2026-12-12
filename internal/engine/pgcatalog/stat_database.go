@@ -85,7 +85,7 @@ func captureDatabaseStatistics(in Input) ([][]sqltype.Value, error) {
 			d.Inserts,
 			d.Updates,
 			d.Deletes,
-			d.Conflicts,
+			d.RecoveryConflicts.Total(),
 			d.TempFiles,
 			d.TempBytes,
 			d.Deadlocks,

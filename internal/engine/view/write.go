@@ -100,6 +100,8 @@ func StableViewSlot(source *catalog.Relation, leaf stored.ViewLeaf, frozen int) 
 	return 0, ids.ErrCatalogReplaced
 }
 
+const statDatabaseConflictsOID ids.OID = 12275
+
 func BindViewWrite(
 	owner *catalog.Owner,
 	view catalog.Read,
@@ -109,7 +111,12 @@ func BindViewWrite(
 	stmt parser.Statement,
 	consumed ...ids.ObjectRef,
 ) error {
-	if b.Relation == nil || b.Relation.RelationKind != catalog.ViewRelation {
+	if b.Relation == nil {
+		return nil
+	}
+	isVirtualConflicts := b.Relation.VirtualView &&
+		b.Relation.Address() == (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: statDatabaseConflictsOID})
+	if b.Relation.RelationKind != catalog.ViewRelation && !isVirtualConflicts {
 		return nil
 	}
 	operation := ""
@@ -122,6 +129,9 @@ func BindViewWrite(
 		operation = "delete"
 	default:
 		return nil
+	}
+	if isVirtualConflicts {
+		return bindVirtualDatabaseConflictsWrite(owner, view, b, stmt, operation)
 	}
 	w := &Write{Logical: *b}
 	w.Logical.ViewWrite = nil
@@ -378,6 +388,82 @@ func BindViewWrite(
 	return lowerViewWrite(owner, view, b, stmt)
 }
 
+func bindVirtualDatabaseConflictsWrite(
+	owner *catalog.Owner,
+	view catalog.Read,
+	b *analyze.Binding,
+	stmt parser.Statement,
+	operation string,
+) error {
+	d, ref := b.Relation, b.Ref
+	pgDatabaseAddr := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID}
+	pgDatabase, ok := view.Relation(pgDatabaseAddr)
+	if !ok {
+		return ids.ErrCatalogReplaced
+	}
+	pgDatabaseRef := owner.Domain.Ref(view.Epoch(), pgDatabaseAddr)
+	direct := [...]int{0, 1, -1, -1, -1, -1, -1, -1}
+	targets := append([]int(nil), b.Targets...)
+	for slot := range direct {
+		if direct[slot] < 0 {
+			for _, target := range targets {
+				if target == slot {
+					return viewComputedWriteError(d, operation, slot)
+				}
+			}
+		}
+	}
+	mapped := make([]int, len(targets))
+	for i, t := range targets {
+		if t < 0 || t >= len(direct) {
+			return ids.ErrCatalogReplaced
+		}
+		mapped[i] = direct[t]
+		for j, prior := range mapped[:i] {
+			if prior == mapped[i] {
+				partial := false
+				if b.Update != nil {
+					partial = len(b.Update.ArrayTargets) != 0 && b.Update.ArrayTargets[i] != nil && b.Update.ArrayTargets[j] != nil
+				} else {
+					partial = len(b.ArrayTargets) != 0 && b.ArrayTargets[i] != nil && b.ArrayTargets[j] != nil
+				}
+				if !partial {
+					return sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", pgDatabase.Columns[prior].Name))
+				}
+			}
+		}
+	}
+	outputs := make([]expr.Expr, len(d.Columns))
+	for i := range 2 {
+		col := pgDatabase.Columns[direct[i]]
+		outputs[i] = plan.ColumnExpr{
+			Info:   expr.Info{Usage: col.Usage, Property: expr.Properties{RowDependent: true}},
+			Origin: pgDatabaseRef,
+			Slot:   direct[i],
+			Scope:  1,
+			Frame:  1,
+		}
+	}
+	w := &Write{
+		Logical: *b,
+		Layers: []WriteLayer{{
+			Relation:       d,
+			Ref:            ref,
+			Targets:        mapped,
+			Source:         pgDatabase,
+			SourceRef:      pgDatabaseRef,
+			MainOccurrence: 0,
+		}},
+		BaseRelation: pgDatabase,
+		Ref:          pgDatabaseRef,
+		outputs:      outputs,
+	}
+	w.Logical.ViewWrite = nil
+	b.ViewWrite = ViewWriteSlotOf(w)
+	b.Targets = mapped
+	return lowerViewWrite(owner, view, b, stmt)
+}
+
 func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding, stmt parser.Statement) error {
 	w := ViewWriteOf(b.ViewWrite)
 	logicalWidth, physicalWidth := len(w.Logical.Relation.Columns), len(w.BaseRelation.Columns)
@@ -427,6 +513,18 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 					return nil, false, ids.ErrCatalogReplaced
 				}
 				output := w.outputs[c.Slot]
+				if output == nil {
+					op := "query"
+					switch stmt.(type) {
+					case *parser.Insert:
+						op = "INSERT"
+					case *parser.Update:
+						op = "UPDATE"
+					case *parser.Delete:
+						op = "DELETE"
+					}
+					return nil, false, sqlstate.New("0A000", fmt.Sprintf("referencing computed column %q in %s on view %q is unsupported", w.Logical.Relation.Columns[c.Slot].Name, op, w.Logical.Relation.Name()))
+				}
 				output, _, err := stored.RewriteViewExpression(view, output, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 					column, ok := child.(plan.ColumnExpr)
 					if !ok || !stored.SameViewRelation(column.Origin, w.Ref) || column.Frame != 1 {

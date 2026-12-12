@@ -195,3 +195,9 @@
 5100	min	11	12	1	0	0	0	a	false	false	false	false	i	s	1	0	5069	5069	\N	\N	\N	false	\N	aggregate_dummy	\N	false	\N
 1269	pg_column_size	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	23	2276	\N	\N	\N	false	\N	pg_column_size	\N	false	\N
 6316	pg_column_toast_chunk_id	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	26	2276	\N	\N	\N	false	\N	pg_column_toast_chunk_id	\N	false	\N
+3065	pg_stat_get_db_conflict_tablespace	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_tablespace	\N	false	\N
+3066	pg_stat_get_db_conflict_lock	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_lock	\N	false	\N
+3067	pg_stat_get_db_conflict_snapshot	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_snapshot	\N	false	\N
+3068	pg_stat_get_db_conflict_bufferpin	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_bufferpin	\N	false	\N
+3069	pg_stat_get_db_conflict_startup_deadlock	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_startup_deadlock	\N	false	\N
+6309	pg_stat_get_db_conflict_logicalslot	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_logicalslot	\N	false	\N

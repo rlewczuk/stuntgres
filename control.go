@@ -7,6 +7,7 @@ import (
 	"io"
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/statistics"
 )
 
 // withDatabaseTarget captures the immutable selected runtime and releases its
@@ -58,6 +59,41 @@ type IndexState struct {
 	// WaitingForWriters observes a frozen granted-writer cohort. Ready=false
 	// identifies the first cohort; Ready=true identifies the second cohort.
 	WaitingForWriters bool
+}
+
+// DatabaseRecoveryConflicts holds the six cumulative standby recovery-conflict
+// counters simulated for one database in pg_stat_database_conflicts and
+// aggregated in pg_stat_database.conflicts.
+type DatabaseRecoveryConflicts struct {
+	Tablespace        int64
+	Lock              int64
+	Snapshot          int64
+	BufferPin         int64
+	Deadlock          int64
+	ActiveLogicalSlot int64
+}
+
+// SetDatabaseRecoveryConflicts atomically replaces the six published recovery
+// conflict counters for the exact catalog database name. All six counters must
+// be nonnegative and their six-term sum must fit in int64. An all-zero vector
+// clears only these six counters without resetting unrelated statistics or
+// stats_reset. Like Reset, it requires an unwrapped native stuntgres pool and
+// uses host authority independent of any borrowed SQL role.
+func SetDatabaseRecoveryConflicts(ctx context.Context, db *sql.DB, database string, conflicts DatabaseRecoveryConflicts) error {
+	vector := statistics.DatabaseRecoveryConflicts{
+		Tablespace:        conflicts.Tablespace,
+		Lock:              conflicts.Lock,
+		Snapshot:          conflicts.Snapshot,
+		BufferPin:         conflicts.BufferPin,
+		Deadlock:          conflicts.Deadlock,
+		ActiveLogicalSlot: conflicts.ActiveLogicalSlot,
+	}
+	if err := vector.Validate(); err != nil {
+		return err
+	}
+	return withDatabaseTarget(ctx, db, func(e *core.Engine, _ *core.ControlSepgsqlAuthority) error {
+		return e.SetDatabaseRecoveryConflicts(ctx, database, vector)
+	})
 }
 
 // InspectIndex observes the exact decoded schema and index name, without a

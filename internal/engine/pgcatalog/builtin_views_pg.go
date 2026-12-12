@@ -26,6 +26,7 @@ var pgBuiltinViews = [...]builtinView{
 	{oid: ProgressAnalyzeOID, returnRule: ProgressAnalyzeRuleOID, parts: analyzeProgressViewParts(false), prettyParts: analyzeProgressViewParts(true)},
 	{oid: ProgressClusterOID, returnRule: ProgressClusterRuleOID, parts: clusterProgressViewParts(false), prettyParts: clusterProgressViewParts(true)},
 	{oid: StatDatabaseOID, returnRule: StatDatabaseRuleOID, parts: databaseStatisticsViewParts(false), prettyParts: databaseStatisticsViewParts(true)},
+	{oid: StatDatabaseConflictsOID, rules: 0, delete: true, writable: []int32{1, 2}, parts: databaseConflictsViewParts, prettyParts: databaseConflictsViewParts},
 	{oid: ShmemAllocationsOID, parts: shmemAllocationViewParts, prettyParts: shmemAllocationViewParts},
 	{oid: ShmemAllocationsNUMAOID, parts: shmemAllocationNUMAViewParts, prettyParts: shmemAllocationNUMAViewParts},
 	{oid: StatGSSAPIOID, parts: statGSSAPIViewParts, prettyParts: statGSSAPIViewParts},

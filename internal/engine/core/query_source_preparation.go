@@ -161,7 +161,7 @@ func (e *Engine) prepareQuerySourcesRelock(
 				}
 			}
 		}
-		if oid := leaf.Relation.Address().ObjectID; oid == pgcatalog.StatBGWriterOID || oid == pgcatalog.StatCheckpointerOID {
+		if oid := leaf.Relation.Address().ObjectID; oid == pgcatalog.StatBGWriterOID || oid == pgcatalog.StatCheckpointerOID || oid == pgcatalog.StatDatabaseConflictsOID {
 			uses := leaf.Uses
 			if uses == nil {
 				uses = []int{}

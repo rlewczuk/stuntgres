@@ -80,6 +80,18 @@ func restrictedStatsACLReconstructed(d catalog.Descriptor, bootstrap, stats auth
 			name, entries = "pg_stat_get_function_self_time", 0
 		case 6231:
 			name, entries = "pg_stat_get_subscription_stats", 0
+		case 3065:
+			name, entries = "pg_stat_get_db_conflict_tablespace", 0
+		case 3066:
+			name, entries = "pg_stat_get_db_conflict_lock", 0
+		case 3067:
+			name, entries = "pg_stat_get_db_conflict_snapshot", 0
+		case 3068:
+			name, entries = "pg_stat_get_db_conflict_bufferpin", 0
+		case 3069:
+			name, entries = "pg_stat_get_db_conflict_startup_deadlock", 0
+		case 6309:
+			name, entries = "pg_stat_get_db_conflict_logicalslot", 0
 		case 5052:
 			name = "pg_get_shmem_allocations"
 		case 4100:

@@ -303,8 +303,11 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// xid8 extrema aggregates add the released non-strict IMMUTABLE/parallel-safe
 	// XID8-to-XID8 prokind='a' declarations 5099 (max) and 5100 (min) with
 	// prosrc='aggregate_dummy'.
-	if len(facts) != 2328 {
-		t.Fatalf("released represented overloads: got %d, want 2328", len(facts))
+	// Database recovery-conflict monitoring adds six metadata-only strict
+	// STABLE/restricted unnamed OID-to-INT8 scalar declarations
+	// 3065/3066/3067/3068/3069/6309 with default PUBLIC EXECUTE.
+	if len(facts) != 2334 {
+		t.Fatalf("released represented overloads: got %d, want 2334", len(facts))
 	}
 	return facts
 }

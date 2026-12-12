@@ -38,11 +38,26 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 	case pgcatalog.StatXactUserFunctionsOID:
 		// VOLATILE target expressions survive ordinary projection pruning.
 		procedures, uses = []ids.OID{procPgStatGetXactFunctionCalls, procPgStatGetXactFunctionTotalTime, procPgStatGetXactFunctionSelfTime}, nil
+	case pgcatalog.StatDatabaseConflictsOID:
+		// Slots 0 (datid) and 1 (datname) are direct pg_database columns.
+		procedures = []ids.OID{
+			0,
+			0,
+			procPgStatGetDbConflictTablespace,
+			procPgStatGetDbConflictLock,
+			procPgStatGetDbConflictSnapshot,
+			procPgStatGetDbConflictBufferpin,
+			procPgStatGetDbConflictStartupDeadlock,
+			procPgStatGetDbConflictLogicalslot,
+		}
 	default:
 		return fmt.Errorf("stuntgres: invalid scalar statistics source")
 	}
 	if uses == nil {
 		for _, procedure := range procedures {
+			if procedure == 0 {
+				continue
+			}
 			if err := auth.Check(
 				access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
 			); err != nil {
@@ -54,6 +69,9 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 	for _, column := range uses {
 		if column < 0 || column >= len(procedures) {
 			return fmt.Errorf("stuntgres: invalid scalar statistics column demand")
+		}
+		if procedures[column] == 0 {
+			continue
 		}
 		if err := auth.Check(
 			access.Requirement{
@@ -125,6 +143,8 @@ func (e *Engine) openCatalogSourceAndUnlock(
 	switch oid {
 	case pgcatalog.StatBGWriterOID, pgcatalog.StatCheckpointerOID:
 		finish, err = c.captureStatBGWriterLocked()
+	case pgcatalog.StatDatabaseConflictsOID:
+		finish, err = c.captureStatDatabaseConflictsLocked()
 	case pgcatalog.StatArchiverOID, pgcatalog.StatSLRUOID, pgcatalog.StatWALOID:
 		finish, err = c.captureStatArchiverLocked()
 	case pgcatalog.ReplicationOriginStatusOID, pgcatalog.ReplicationSlotsOID:

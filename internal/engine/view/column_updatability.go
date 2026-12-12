@@ -82,6 +82,12 @@ func columnUpdatableEvent(
 	}
 	definition := stored.ViewOf(relation)
 	if definition == nil {
+		if relation.RelationKind == catalog.CatalogRelation {
+			if event == "UPDATE" {
+				return pgcatalog.BuiltinViewEvents(relation.Address().ObjectID, []int32{attribute})&4 != 0, nil
+			}
+			return pgcatalog.BuiltinViewEvents(relation.Address().ObjectID, nil)&16 != 0, nil
+		}
 		return false, nil
 	}
 	project, sourceNode, reason := stored.ViewUpdatabilityShape(relation)
