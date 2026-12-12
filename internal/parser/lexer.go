@@ -886,6 +886,14 @@ func (l *lexer) nextRaw() rawToken {
 	return token
 }
 
+// peekRaw returns the next raw token and keeps it cached for the next nextRaw
+// call, so contextual rules need not write the lookahead fields themselves.
+func (l *lexer) peekRaw() rawToken {
+	token := l.nextRaw()
+	l.lookahead, l.hasLookahead = token, true
+	return token
+}
+
 // Only a complete precision-literal continuation changes numeric tokenization.
 // Keep the raw tokens so even a large string is decoded once, without changing
 // returned-token depth, grammar state or the opener used by parser diagnostics.
@@ -1240,8 +1248,7 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 			case "elsif", "elseif":
 				switch l.previousToken {
 				case BEGIN, THEN, PL_THEN, ELSE, ';':
-					next := l.nextRaw()
-					l.lookahead, l.hasLookahead = next, true
+					next := l.peekRaw()
 					if next.code != '=' && next.code != '.' && next.code != '%' && next.lexeme.text != ":=" {
 						token.code = PL_ELSIF
 					}
@@ -1373,8 +1380,7 @@ func (l *lexer) lookaheadToken(token *rawToken) bool {
 // query words into their call-head tokens.
 func (l *lexer) keywordCallHeadToken(token *rawToken) {
 	if IdentityFunctionName(token.lexeme.text) && (token.code == IDENT || l.previousToken == int('.') || token.code == CURRENT_SCHEMA) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == '(' {
 			token.code = IDENTITY_FUNC
 			if token.lexeme.keyword != nil {
@@ -1383,8 +1389,7 @@ func (l *lexer) keywordCallHeadToken(token *rawToken) {
 		}
 	}
 	if (token.code == IDENT || l.previousToken == int('.')) && currentDateTimeOrdinaryName(token.lexeme.text) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = CURRENT_DATETIME_FUNC
 			if token.lexeme.keyword != nil {
@@ -1395,8 +1400,7 @@ func (l *lexer) keywordCallHeadToken(token *rawToken) {
 	// Keep qualified keyword identifiers distinct from actual call syntax.
 	// The grammar admits qualified OVERLAPS calls without erasing its category.
 	if token.code == OVERLAPS && l.previousToken != int(')') && l.previousToken != int('.') {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = SELECTED_FUNC
 		}
@@ -1404,8 +1408,7 @@ func (l *lexer) keywordCallHeadToken(token *rawToken) {
 	// JSON_OBJECT remains a column-name keyword outside actual call syntax.
 	// Quoted names retain exact spelling for ordinary signature resolution.
 	if strings.EqualFold(token.lexeme.text, "json_object") {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = SELECTED_FUNC
 		}
@@ -1419,8 +1422,7 @@ func (l *lexer) keywordCallHeadToken(token *rawToken) {
 	if token.lexeme.keyword != nil &&
 		l.previousToken != int('.') &&
 		(token.lexeme.text == "json_exists" || token.lexeme.text == "json_query" || token.lexeme.text == "json_value") {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = SQLJSON_QUERY_FUNC
 		}
@@ -1432,8 +1434,7 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 	if token.lexeme.keyword != nil && l.previousToken != int('.') {
 		switch token.lexeme.text {
 		case "xmlconcat", "xmlelement", "xmlforest", "xmlpi", "xmlroot":
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			if next.code == int('(') {
 				switch token.lexeme.text {
 				case "xmlconcat":
@@ -1479,8 +1480,7 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 			}
 		}
 		if token.lexeme.text == "xmlparse" || token.lexeme.text == "xmlserialize" || token.lexeme.text == "xmlexists" {
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			if next.code == int('(') {
 				if token.lexeme.text == "xmlparse" {
 					token.code = XML_PARSE
@@ -1509,8 +1509,7 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 				switch token.lexeme.text {
 				case "xmlnamespaces":
 					if !state.Passed && l.previousToken == int('(') {
-						next := l.nextRaw()
-						l.lookahead, l.hasLookahead = next, true
+						next := l.peekRaw()
 						if next.code == int('(') {
 							token.code = XML_NAMESPACES
 						}
@@ -1545,8 +1544,7 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 					}
 				case "preserve", "strip":
 					if state.Parse {
-						next := l.nextRaw()
-						l.lookahead, l.hasLookahead = next, true
+						next := l.peekRaw()
 						if next.lexeme.keyword != nil && next.lexeme.text == "whitespace" {
 							token.code = XML_SPACE
 						}
@@ -1576,8 +1574,7 @@ func (l *lexer) jsonKeywordToken(token *rawToken) {
 			if token.lexeme.text == "json" && (l.previousToken == IS || l.previousToken == NOT) {
 				token.code = JSON_PREDICATE
 			} else {
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == int('(') {
 					switch token.lexeme.text {
 					case "json":
@@ -1598,8 +1595,7 @@ func (l *lexer) jsonKeywordToken(token *rawToken) {
 	if token.lexeme.keyword == nil || l.previousToken == int('.') {
 		switch strings.ToLower(token.lexeme.text) {
 		case "json", "json_array", "json_scalar", "json_serialize":
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			if next.code == int('(') {
 				token.code = TX_TIME_FUNC
 				token.lexeme.resolutionOnly = true
@@ -1618,8 +1614,7 @@ func (l *lexer) jsonKeywordToken(token *rawToken) {
 		}
 	}
 	if token.lexeme.keyword != nil && (token.lexeme.text == "json_arrayagg" || token.lexeme.text == "json_objectagg") && l.previousToken != int('.') {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = JSON_ARRAYAGG
 			if token.lexeme.text == "json_objectagg" {
@@ -1642,8 +1637,7 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 		if !firstObjectInput {
 			switch token.lexeme.text {
 			case "with", "without":
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == UNIQUE {
 					token.code = JSON_WITH
 					if token.lexeme.text == "without" {
@@ -1655,8 +1649,7 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 					token.code = JSON_KEYS
 				}
 			case "format":
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.lexeme.keyword != nil && next.lexeme.text == "json" {
 					token.code = JSON_FORMAT
 				}
@@ -1669,8 +1662,7 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 					token.code = JSON_ENCODING
 				}
 			case "absent", "null":
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == ON &&
 					(len(l.jsonQueryDepths) == 0 || l.jsonQueryDepths[len(l.jsonQueryDepths)-1] != l.jsonParenDepth) &&
 					(len(l.jsonFunctionDepths) == 0 || l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] != l.jsonParenDepth) {
@@ -1691,24 +1683,21 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 		switch token.lexeme.text {
 		case "columns":
 			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == int('(') {
 					token.code = JSON_COLUMNS
 				}
 			}
 		case "nested":
 			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == STRING || next.lexeme.keyword != nil && next.lexeme.text == "path" {
 					token.code = JSON_NESTED
 				}
 			}
 		case "path":
 			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
-				next := l.nextRaw()
-				l.lookahead, l.hasLookahead = next, true
+				next := l.peekRaw()
 				if next.code == STRING {
 					token.code = JSON_PATH
 				}
@@ -1718,8 +1707,7 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 				token.code = JSON_PASSING
 			}
 		case "with", "without":
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			if next.lexeme.keyword != nil &&
 				(next.lexeme.text == "wrapper" || next.lexeme.text == "conditional" || next.lexeme.text == "unconditional" || next.code == ARRAY) {
 				token.code = JSON_WITH
@@ -1748,8 +1736,7 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 				token.code = JSON_QUOTES
 			}
 		case "keep", "omit", "empty", "error":
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			switch token.lexeme.text {
 			case "keep", "omit":
 				if next.lexeme.keyword != nil && next.lexeme.text == "quotes" {
@@ -1789,8 +1776,7 @@ func (l *lexer) identCallHeadToken(token *rawToken) {
 			strings.EqualFold(token.lexeme.text, "generate_series") ||
 			strings.EqualFold(token.lexeme.text, "generate_subscripts") ||
 			strings.EqualFold(token.lexeme.text, "unnest")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
 		}
@@ -1861,8 +1847,7 @@ func (l *lexer) identCallHeadToken(token *rawToken) {
 	// REPLACE and FORMAT are unreserved keywords outside call syntax.
 	// Preserve bare identifiers and output labels.
 	if token.lexeme.keyword != nil && (token.lexeme.text == "replace" || token.lexeme.text == "format") {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = SELECTED_FUNC
 		}
@@ -1931,8 +1916,7 @@ func (l *lexer) contextualWordToken(token *rawToken, routineResultType bool) {
 		}
 	case "operator":
 		if token.lexeme.keyword != nil {
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			if l.previousToken == CREATE || l.previousToken == ALTER || l.previousToken == DROP || l.extensionDDL && l.previousToken == ADD {
 				token.code = OPERATOR
 				l.operatorDDL = true
@@ -1943,14 +1927,12 @@ func (l *lexer) contextualWordToken(token *rawToken, routineResultType bool) {
 			}
 		}
 	case "left", "right":
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == '(' && l.previousToken != int('.') {
 			token.code = CHECK_FUNC
 		}
 	case "extract", "overlay", "position", "substring":
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == '(' {
 			if token.lexeme.keyword == nil || l.previousToken == int('.') {
 				token.code = CHECK_FUNC
@@ -2104,8 +2086,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	// ordinary scalar envelope for DEFAULTs and failure-only decorations.
 	if (token.code == IDENT || token.code == SELECTED_FUNC || token.code == CHECK_FUNC) &&
 		(strings.EqualFold(token.lexeme.text, "trunc") || strings.EqualFold(token.lexeme.text, "macaddr8_set7bit")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2119,15 +2100,13 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			strings.EqualFold(token.lexeme.text, "dmetaphone_alt") ||
 			strings.EqualFold(token.lexeme.text, "soundex") ||
 			strings.EqualFold(token.lexeme.text, "difference")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
 	}
 	if token.code == IDENT && (strings.EqualFold(token.lexeme.text, "int_array_enum") || strings.EqualFold(token.lexeme.text, "pgrowlocks")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2138,8 +2117,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	}
 	if token.code == SELECTED_FUNC &&
 		(NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2150,15 +2128,13 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			ArraySearchFunctionName(token.lexeme.text) ||
 			ArrayInspectFunctionName(token.lexeme.text) ||
 			arrayRandomFunctionName(token.lexeme.text)) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
 		}
 	}
 	if token.code == SELECTED_FUNC && (stringSplitFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "parse_ident")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
 		}
@@ -2178,8 +2154,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			token.lexeme.text == "gen_random_uuid" ||
 			token.lexeme.text == "uuidv4" ||
 			token.lexeme.text == "uuidv7") {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if l.err != nil {
 			return false
 		}
@@ -2198,8 +2173,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			uuidExtractFunctionName(token.lexeme.text) ||
 			NetworkFormatFunctionName(token.lexeme.text) ||
 			CommitTimestampFunctionName(token.lexeme.text)) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2211,8 +2185,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	}
 	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) &&
 		(VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2228,8 +2201,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			strings.EqualFold(token.lexeme.text, "pg_promote") ||
 			strings.EqualFold(token.lexeme.text, "pg_wal_replay_pause") ||
 			strings.EqualFold(token.lexeme.text, "pg_wal_replay_resume")) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2257,8 +2229,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	// Selected logarithm/root/bucket calls are scalar operands, including
 	// DEFAULTs, and retain ordinary failure-only aggregate decorations.
 	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && mathLogPowerFunction(token.lexeme.text) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2267,8 +2238,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	// frontier. Reuse the full argument/decorator grammar only for actual calls;
 	// bare names and every ordinary statement keep their existing tokens.
 	if l.securityLabelSyntax && (token.code == SELECTED_FUNC || token.code == CHECK_FUNC || token.code == STRING_FUNC) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
@@ -2276,8 +2246,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 	// Otherwise-unselected calls inside format arguments reach resolution only.
 	// Outside that actual call context, existing capability guards remain.
 	if l.formatDepth > 0 && token.code == IDENT && token.lexeme.keyword == nil && !ordinaryCastFunction(token.lexeme) {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
 			token.lexeme.resolutionOnly = true
@@ -2297,8 +2266,7 @@ func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier b
 	// VALUES remains a forbidden stored-expression wrapper. SELECT subqueries
 	// use the shared query AST and consumer binder diagnostics.
 	if l.indexExpression && token.code == int('(') {
-		next := l.nextRaw()
-		l.lookahead, l.hasLookahead = next, true
+		next := l.peekRaw()
 		if l.err != nil {
 			return false
 		}
@@ -2358,8 +2326,7 @@ func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier b
 			"generate_series",
 			"generate_subscripts",
 			"unnest":
-			next := l.nextRaw()
-			l.lookahead, l.hasLookahead = next, true
+			next := l.peekRaw()
 			forbiddenCall = next.code == int('(')
 		}
 		if forbiddenCall {
