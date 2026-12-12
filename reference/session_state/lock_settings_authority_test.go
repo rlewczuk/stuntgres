@@ -29,13 +29,19 @@ func TestReferenceLockSettingsAuthority(t *testing.T) {
 		s.run(fixture.Exec("RESET deadlock_timeout", 0))
 		query := "SET deadlock_timeout='2s'"
 		held, err := ordinary.conn.PrepareContext(s.p.Ctx, query)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer held.Close()
 		ordinary.lockReads(false, "1s")
-		execute := func(step fixture.Step) { fixture.RunStep(s.t, s.p.Ctx, fixture.HeldStatement{Executor:ordinary.conn, Statement:held, SQL:query}, ordinary.recorder, step) }
+		execute := func(step fixture.Step) {
+			fixture.RunStep(s.t, s.p.Ctx, fixture.HeldStatement{Executor: ordinary.conn, Statement: held, SQL: query}, ordinary.recorder, step)
+		}
 		execute(physicalError(query, denied, false, false))
 		for _, grantee := range []string{"lock_authority_login", "lock_authority_grantee"} {
-			if grantee == "lock_authority_grantee" { s.run(fixture.Exec("GRANT lock_authority_grantee TO lock_authority_login WITH INHERIT TRUE", 0)) }
+			if grantee == "lock_authority_grantee" {
+				s.run(fixture.Exec("GRANT lock_authority_grantee TO lock_authority_login WITH INHERIT TRUE", 0))
+			}
 			s.run(fixture.Exec("GRANT SET ON PARAMETER deadlock_timeout TO "+grantee, 0))
 			execute(fixture.Exec(query, 0))
 			ordinary.lockInventory(true, "2000", "session")

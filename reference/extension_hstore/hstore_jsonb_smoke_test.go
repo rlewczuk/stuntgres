@@ -26,7 +26,9 @@ func TestReferenceHstoreJSONBFeatureSmoke(t *testing.T) {
 			hstoreRun(t, p, b, c, hstoreJSONBSelect(b, "SELECT v FROM hs_jsonb_smoke_assign", []string{"v"}, [][]any{{`{"a": "1"}`}}, true))
 			q = "SELECT hstore_to_jsonb_loose($1::hstore) AS j"
 			stmt, err := c.PrepareContext(p.Ctx, q)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			defer stmt.Close()
 			hstoreRun(t, p, b, fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}, hstoreJSONBSelect(b, q, []string{"j"}, [][]any{{`{"a": 23450}`}}, false, "a=>2.345e+4"))
 			hstoreRun(t, p, b, c, hstoreJSONBSelect(b, "SELECT ('a=>1e131072'::hstore)::jsonb AS j", []string{"j"}, [][]any{{`{"a": "1e131072"}`}}, false))

@@ -38,7 +38,9 @@ func (s *physicalCase) tempTablespacesAbsent(names ...string) {
 func (s *physicalCase) tempTablespacesHeld(query string) *sql.Stmt {
 	s.t.Helper()
 	stmt, err := s.conn.PrepareContext(s.p.Ctx, query)
-	if err != nil { s.t.Fatal(err) }
+	if err != nil {
+		s.t.Fatal(err)
+	}
 	return stmt
 }
 
@@ -106,7 +108,9 @@ func tempTablespacesPhysical(t *testing.T) {
 		s.run(fixture.Exec("SET temp_tablespaces='pg_global'", 0))
 		const directory = "/tmp/stuntgres_temp_tablespaces_contract_absent/location"
 		d := physicalDiagnostic("0A000", "CREATE TABLESPACE physical locations are unsupported in embedded mode")
-		if s.pg { d = physicalDiagnostic("58P01", "directory \""+directory+"\" does not exist") }
+		if s.pg {
+			d = physicalDiagnostic("58P01", "directory \""+directory+"\" does not exist")
+		}
 		s.run(physicalError("CREATE TABLESPACE tt_physical LOCATION '"+directory+"'", d, false, false))
 		s.tablespaceAbsent("pg_tablespace", "spcname", "tt_physical")
 		s.run(physicalError("SET temp_tablespaces='tt_physical'", physicalDiagnostic("42704", `tablespace "tt_physical" does not exist`), false, false))

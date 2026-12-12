@@ -1,20 +1,12 @@
 package reference_test
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 )
 
-func localReferenceSelect(postgres bool, q, column, want string) fixture.Step {
-	s := fixture.Select(q, []string{column}, []string{"TEXT"}, [][]any{{want}})
-	s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		settingsTextMetadata(t, rows, postgres, strings.HasPrefix(q, "SELECT"))
-	}
-	return s
-}
 func TestReferenceSettingsLocalTransactions(t *testing.T) {
 	for _, prepared := range []bool{false, true} {
 		p := fixture.NewScenario(t)
@@ -79,9 +71,9 @@ func TestReferenceSettingsLocalTransactions(t *testing.T) {
 						if visible == "DEFAULT" {
 							visible = d
 						}
-						run(tx, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", visible))
-						run(tx, localReferenceSelect(backend.PG, "SELECT current_setting('application_name')", "current_setting", visible))
-						fixture.RunStep(t, p.Ctx, b, backend.Recorder, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", peer))
+						run(tx, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", visible))
+						run(tx, fixture.LocalReferenceSelect(backend.PG, "SELECT current_setting('application_name')", "current_setting", visible))
+						fixture.RunStep(t, p.Ctx, b, backend.Recorder, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", peer))
 						if commit {
 							err = tx.Commit()
 						} else {
@@ -97,7 +89,7 @@ func TestReferenceSettingsLocalTransactions(t *testing.T) {
 						if !commit {
 							end = "b"
 						}
-						run(a, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", end))
+						run(a, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", end))
 						// Restore captured baseline before reusing a pooled physical session.
 						fixture.RunStep(t, p.Ctx, a, backend.Recorder, fixture.Exec("RESET application_name", 0))
 					}
@@ -124,20 +116,20 @@ func TestReferenceSettingsLocalImplicit(t *testing.T) {
 			if len(notices) != before+1 || notices[before] != want {
 				t.Fatal(notices)
 			}
-			run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+			run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 			if prepared {
-				run(fixture.Prepared(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b")))
+				run(fixture.Prepared(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b")))
 			}
 			before = len(notices)
-			s = localReferenceSelect(backend.PG, "SELECT set_config('application_name','transient',true)", "set_config", "transient")
+			s = fixture.LocalReferenceSelect(backend.PG, "SELECT set_config('application_name','transient',true)", "set_config", "transient")
 			s.Prepared = prepared
 			run(s)
 			if len(notices) != before {
 				t.Fatal("function warned", notices)
 			}
-			run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+			run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 			if prepared {
-				run(fixture.Prepared(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b")))
+				run(fixture.Prepared(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b")))
 			}
 		}
 		before := len(notices)
@@ -160,14 +152,14 @@ func TestReferenceSettingsLocalImplicit(t *testing.T) {
 		if len(notices) != before+1 || notices[before] != warning {
 			t.Fatal("held LOCAL warning", notices[before:])
 		}
-		run(localReferenceSelect(backend.PG, "SHOW new.implicit", "new.implicit", ""))
-		run(localReferenceSelect(backend.PG, "SELECT set_config('new.function','transient',true)", "set_config", "transient"))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW new.implicit", "new.implicit", ""))
+		run(fixture.LocalReferenceSelect(backend.PG, "SELECT set_config('new.function','transient',true)", "set_config", "transient"))
 		before = len(notices)
-		run(fixture.Prepared(localReferenceSelect(backend.PG, "SELECT set_config('new.function','transient',true)", "set_config", "transient")))
+		run(fixture.Prepared(fixture.LocalReferenceSelect(backend.PG, "SELECT set_config('new.function','transient',true)", "set_config", "transient")))
 		if len(notices) != before {
 			t.Fatal("function SQL warning", notices[before:])
 		}
-		run(localReferenceSelect(backend.PG, "SHOW new.function", "new.function", ""))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW new.function", "new.function", ""))
 		original := strings.Repeat("a", 64)
 		clipped := strings.Repeat("a", 63)
 		run(fixture.Exec("SET client_min_messages=error", 0))
@@ -176,7 +168,7 @@ func TestReferenceSettingsLocalImplicit(t *testing.T) {
 		if len(notices) != before {
 			t.Fatal("warning ignored prior threshold", notices[before:])
 		}
-		run(localReferenceSelect(backend.PG, "SHOW client_min_messages", "client_min_messages", "error"))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW client_min_messages", "client_min_messages", "error"))
 		run(fixture.Exec("RESET client_min_messages", 0))
 		before = len(notices)
 		run(fixture.Prepared(fixture.Exec("SET LOCAL application_name='"+original+"'", 0)))
@@ -184,15 +176,15 @@ func TestReferenceSettingsLocalImplicit(t *testing.T) {
 		if len(notices) != before+2 || notices[before] != warning || notices[before+1] != truncation {
 			t.Fatal("transient normalization order", notices)
 		}
-		run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 		before = len(notices)
 		run(fixture.Prepared(fixture.Select("SELECT set_config('application_name',$1,true)", []string{"set_config"}, []string{"TEXT"}, [][]any{{clipped}}, original)))
 		if len(notices) != before+1 || notices[before] != truncation {
 			t.Fatal("function must emit only its normalizer NOTICE", notices)
 		}
-		run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 		run(fixture.Exec("RESET ALL", 0))
-		run(localReferenceSelect(backend.PG, "SHOW new.implicit", "new.implicit", ""))
+		run(fixture.LocalReferenceSelect(backend.PG, "SHOW new.implicit", "new.implicit", ""))
 	}
 }
 
@@ -243,14 +235,14 @@ func TestReferenceSettingsLocalFunctionsAndDefaults(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer tx.Rollback()
-				run(tx, localReferenceSelect(backend.PG, "SELECT set_config('application_name','s',false)", "set_config", "s"))
+				run(tx, fixture.LocalReferenceSelect(backend.PG, "SELECT set_config('application_name','s',false)", "set_config", "s"))
 				if equalDefault {
 					run(tx, fixture.Select("SELECT set_config('application_name',$1,true)", []string{"set_config"}, []string{"TEXT"}, [][]any{{d}}, d))
 				} else {
 					run(tx, fixture.Select("SELECT set_config('application_name',NULL,true)", []string{"set_config"}, []string{"TEXT"}, [][]any{{d}}))
 				}
 				run(tx, fixture.Exec("RESET ALL", 0))
-				run(tx, localReferenceSelect(backend.PG, "SELECT current_setting('application_name')", "current_setting", d))
+				run(tx, fixture.LocalReferenceSelect(backend.PG, "SELECT current_setting('application_name')", "current_setting", d))
 				if commit {
 					err = tx.Commit()
 				} else {
@@ -266,7 +258,7 @@ func TestReferenceSettingsLocalFunctionsAndDefaults(t *testing.T) {
 						want = d
 					}
 				}
-				run(c, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
+				run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
 			}
 		}
 		tx, err := c.BeginTx(p.Ctx, nil)
@@ -278,8 +270,8 @@ func TestReferenceSettingsLocalFunctionsAndDefaults(t *testing.T) {
 		if err = tx.Rollback(); err != nil {
 			t.Fatal(err)
 		}
-		fixture.RunStep(t, p.Ctx, c, backend.Recorder, localReferenceSelect(backend.PG, "SHOW new.rollback", "new.rollback", ""))
+		fixture.RunStep(t, p.Ctx, c, backend.Recorder, fixture.LocalReferenceSelect(backend.PG, "SHOW new.rollback", "new.rollback", ""))
 		fixture.RunStep(t, p.Ctx, c, backend.Recorder, fixture.Exec("RESET ALL", 0))
-		fixture.RunStep(t, p.Ctx, c, backend.Recorder, localReferenceSelect(backend.PG, "SHOW new.rollback", "new.rollback", ""))
+		fixture.RunStep(t, p.Ctx, c, backend.Recorder, fixture.LocalReferenceSelect(backend.PG, "SHOW new.rollback", "new.rollback", ""))
 	}
 }

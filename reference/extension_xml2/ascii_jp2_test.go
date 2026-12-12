@@ -26,7 +26,11 @@ func TestReferenceXML2ASCIIJP2(t *testing.T) {
 			xml2Both(t, p, b, c, xml2RawValues(xml2RawDocument(label, "é"), true, nil, nil, false))
 		}
 		for _, label := range []string{"ISO-2022-JP-2", "ISO2022JP2", "CSISO2022JP2", "iso-2022-jp-2"} {
-			for _, tc := range []struct { body, text string; valid bool; length float64 }{
+			for _, tc := range []struct {
+				body, text string
+				valid      bool
+				length     float64
+			}{
 				{"A", "A", true, 1},
 				{"\x1b(J\\~\x1b(B", "¥‾", false, 2},
 				{"\x1b$@$\"\x1b(B", "あ", false, 1},
@@ -62,7 +66,7 @@ func TestReferenceXML2ASCIIJP2(t *testing.T) {
 
 		// Actual stylesheet-shaped input is parsed as a document, not compiled
 		// or transformed. XPath selects its literal result node independently.
-		for _, tc := range []struct { label, body, text string }{
+		for _, tc := range []struct{ label, body, text string }{
 			{"ASCII", "A", "A"}, {"US-ASCII", "A", "A"},
 			{"ISO-2022-JP-2", "A", "A"},
 			{"ISO-2022-JP-2", "\x1b$(D+1\x1b(B", "é"},

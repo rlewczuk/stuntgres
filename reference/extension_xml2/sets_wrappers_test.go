@@ -222,17 +222,17 @@ func xml2SetsAggregate(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.
 	run("SET client_min_messages TO notice")
 	run("CREATE ROLE xml2_sets_aggregate_reader")
 	run("GRANT USAGE ON SCHEMA public TO xml2_sets_aggregate_reader")
-	run("CREATE AGGREGATE xml2_sets_fold("+types+") (SFUNC="+name+",STYPE=text,INITCOND='<r/>',COMBINEFUNC="+name+",PARALLEL=SAFE)")
+	run("CREATE AGGREGATE xml2_sets_fold(" + types + ") (SFUNC=" + name + ",STYPE=text,INITCOND='<r/>',COMBINEFUNC=" + name + ",PARALLEL=SAFE)")
 	defer func() {
 		run("RESET ROLE")
-		run("GRANT EXECUTE ON FUNCTION "+call.signature+" TO PUBLIC")
-		run("GRANT EXECUTE ON FUNCTION "+inner+" TO PUBLIC")
-		run("ALTER FUNCTION "+call.signature+" RESET ALL")
-		run("DROP AGGREGATE xml2_sets_fold("+types+")")
+		run("GRANT EXECUTE ON FUNCTION " + call.signature + " TO PUBLIC")
+		run("GRANT EXECUTE ON FUNCTION " + inner + " TO PUBLIC")
+		run("ALTER FUNCTION " + call.signature + " RESET ALL")
+		run("DROP AGGREGATE xml2_sets_fold(" + types + ")")
 	}()
 	// Support EXECUTE belongs to the aggregate owner. The selected SQL body
 	// still invokes its genuine inner kernel under the actual caller.
-	run("REVOKE EXECUTE ON FUNCTION "+call.signature+" FROM PUBLIC")
+	run("REVOKE EXECUTE ON FUNCTION " + call.signature + " FROM PUBLIC")
 	q := "SELECT xml2_sets_fold(" + operands + ") AS value FROM (VALUES(1),(2)) AS s(id)"
 	stmt, err := c.PrepareContext(p.Ctx, q)
 	if err != nil {
@@ -243,7 +243,7 @@ func xml2SetsAggregate(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.
 	caller := fixture.Select("SHOW client_min_messages", []string{"client_min_messages"}, []string{"TEXT"}, [][]any{{"notice"}})
 	for _, configured := range []bool{false, true} {
 		if configured {
-			run("ALTER FUNCTION "+call.signature+" SET client_min_messages = warning")
+			run("ALTER FUNCTION " + call.signature + " SET client_min_messages = warning")
 		}
 		run("SET ROLE xml2_sets_aggregate_reader")
 		outer := xml2Error("42501", "permission denied for function "+name)
@@ -268,7 +268,7 @@ func xml2SetsAggregate(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.
 		}
 		xml2Both(t, p, b, c, caller)
 		run("RESET ROLE")
-		run("REVOKE EXECUTE ON FUNCTION "+inner+" FROM PUBLIC")
+		run("REVOKE EXECUTE ON FUNCTION " + inner + " FROM PUBLIC")
 		run("SET ROLE xml2_sets_aggregate_reader")
 		denied := xml2SetsSQLContext(xml2Error("42501", "permission denied for function "+name), name)
 		err = stmt.QueryRowContext(p.Ctx, args...).Scan(new(any))
@@ -279,7 +279,7 @@ func xml2SetsAggregate(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.
 		xml2SetsNotices(t, notices)
 		xml2Both(t, p, b, c, caller)
 		run("RESET ROLE")
-		run("GRANT EXECUTE ON FUNCTION "+inner+" TO PUBLIC")
+		run("GRANT EXECUTE ON FUNCTION " + inner + " TO PUBLIC")
 		run("SET ROLE xml2_sets_aggregate_reader")
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, xml2SetValue(q, "<r><a>A</a></r>", args...))
 		run("RESET ROLE")

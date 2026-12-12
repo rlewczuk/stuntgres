@@ -4,7 +4,7 @@ Dual-mode scenarios for non-table authorization, routine/provider authority and
 large-object APIs. Table/column grants and defaults belong to
 [roles](../roles/README.md#testing); FDW wrapper/server grants to
 [tables](../tables/README.md#testing); descriptor positioning/truncation to
-[large_objects](../large_objects/README.md#testing).
+[extension_hstore](../extension_hstore/README.md#testing).
 
 ## Testing
 

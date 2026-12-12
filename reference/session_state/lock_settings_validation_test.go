@@ -51,7 +51,11 @@ func TestReferenceLockSettingsValidation(t *testing.T) {
 					step := fixture.Select(query, []string{"set_config"}, []string{"TEXT"}, [][]any{{"1s"}})
 					step.Prepared = prepared
 					s.run(step)
-				} else { step := fixture.Exec(query, 0); step.Prepared = prepared; s.run(step) }
+				} else {
+					step := fixture.Exec(query, 0)
+					step.Prepared = prepared
+					s.run(step)
+				}
 				s.lockInventory(prepared, "1000", "default")
 			}
 		}
@@ -74,9 +78,11 @@ func TestReferenceLockSettingsContexts(t *testing.T) {
 				s.run(fixture.Exec("INSERT INTO lock_settings_sentinel VALUES(7)", 1))
 				ordinary := s.login("lock_context_login")
 				for phase, actor := range []*physicalCase{s, ordinary, ordinary} {
-					if phase == 2 { s.run(fixture.Exec("GRANT SET ON PARAMETER "+d.name+" TO lock_context_login", 0)) }
+					if phase == 2 {
+						s.run(fixture.Exec("GRANT SET ON PARAMETER "+d.name+" TO lock_context_login", 0))
+					}
 					for _, prepared := range []bool{false, true} {
-						for _, query := range []string{"SET "+d.name+"=65", "SET "+d.name+"="+d.raw, "SET "+d.name+"='broken'", "SET "+d.name+"=DEFAULT", "RESET "+d.name} {
+						for _, query := range []string{"SET " + d.name + "=65", "SET " + d.name + "=" + d.raw, "SET " + d.name + "='broken'", "SET " + d.name + "=DEFAULT", "RESET " + d.name} {
 							actor.run(physicalError(query, lockContext(d.name, d.context), prepared, false))
 						}
 						actor.run(physicalError("SET "+d.name+"='1','2'", physicalDiagnostic("22023", fmt.Sprintf("SET %s takes only one argument", d.name)), prepared, false))

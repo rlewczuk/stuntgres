@@ -17,16 +17,22 @@ func tempTablespacesAuthority(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), fixture.Liveness)
 			defer cancel()
 			for _, q := range []string{"REVOKE CREATE ON TABLESPACE pg_global FROM tt_setting_login", "REVOKE CREATE ON TABLESPACE pg_default FROM tt_setting_login", "REVOKE USAGE,CREATE ON SCHEMA public FROM tt_setting_login"} {
-				if _, err := s.conn.ExecContext(ctx, q); err != nil { s.t.Error(err) }
+				if _, err := s.conn.ExecContext(ctx, q); err != nil {
+					s.t.Error(err)
+				}
 			}
 		}()
 		var database string
-		if err := s.conn.QueryRowContext(s.p.Ctx, "SELECT current_database()").Scan(&database); err != nil { s.t.Fatal(err) }
+		if err := s.conn.QueryRowContext(s.p.Ctx, "SELECT current_database()").Scan(&database); err != nil {
+			s.t.Fatal(err)
+		}
 		s.run(fixture.Exec("GRANT TEMP ON DATABASE "+`"`+database+`"`+" TO tt_setting_login", 0))
 		defer func() {
 			ctx, cancel := context.WithTimeout(context.Background(), fixture.Liveness)
 			defer cancel()
-			if _, err := s.conn.ExecContext(ctx, "REVOKE TEMP ON DATABASE "+`"`+database+`"`+" FROM tt_setting_login"); err != nil { s.t.Error(err) }
+			if _, err := s.conn.ExecContext(ctx, "REVOKE TEMP ON DATABASE "+`"`+database+`"`+" FROM tt_setting_login"); err != nil {
+				s.t.Error(err)
+			}
 		}()
 		ordinary := s.login("tt_setting_login")
 		defer ordinary.conn.Close()
@@ -36,10 +42,16 @@ func tempTablespacesAuthority(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), fixture.Liveness)
 			defer cancel()
 			names := []string{"tt_sentinel", "tt_granted", "tt_filtered", "tt_after_denied"}
-			for i := range 3 { names = append(names, fmt.Sprintf("tt_default_%d", i)) }
-			for i := range 4 { names = append(names, fmt.Sprintf("tt_mixed_filtered_%d", i)) }
+			for i := range 3 {
+				names = append(names, fmt.Sprintf("tt_default_%d", i))
+			}
+			for i := range 4 {
+				names = append(names, fmt.Sprintf("tt_mixed_filtered_%d", i))
+			}
 			for _, name := range names {
-				if _, err := ordinary.conn.ExecContext(ctx, "DROP TABLE IF EXISTS pg_temp."+name); err != nil { s.t.Error(err) }
+				if _, err := ordinary.conn.ExecContext(ctx, "DROP TABLE IF EXISTS pg_temp."+name); err != nil {
+					s.t.Error(err)
+				}
 			}
 		}()
 		ordinary.run(fixture.Exec("CREATE TEMP TABLE tt_sentinel(v INT)", 0))
@@ -70,7 +82,9 @@ func tempTablespacesAuthority(t *testing.T) {
 		ordinary.run(clientText("SELECT set_config('temp_tablespaces','pg_global, pg_default',false)", "set_config", "pg_global, pg_default"))
 		s.run(fixture.Exec("REVOKE CREATE ON TABLESPACE pg_global FROM tt_setting_login", 0))
 		ordinary.run(fixture.Exec("BEGIN", 0))
-		for i := range 4 { ordinary.run(fixture.Exec(fmt.Sprintf("CREATE TEMP TABLE tt_mixed_filtered_%d(v INT)", i), 0)) }
+		for i := range 4 {
+			ordinary.run(fixture.Exec(fmt.Sprintf("CREATE TEMP TABLE tt_mixed_filtered_%d(v INT)", i), 0))
+		}
 		ordinary.run(fixture.Exec("COMMIT", 0))
 		ordinary.tempTablespacesReads("pg_global, pg_default", "session")
 		ordinary.tempTablespacesSentinel()
@@ -85,7 +99,10 @@ func TestReferenceTempTablespacesAuthorityAndDiagnostics(t *testing.T) {
 			s.run(fixture.Exec("INSERT INTO tt_sentinel VALUES(73)", 1))
 			s.run(fixture.Exec("SET temp_tablespaces='pg_global'", 0))
 			for _, prepared := range []bool{false, true} {
-				for _, tc := range []struct{ input string; diagnostic fixture.Diagnostic }{
+				for _, tc := range []struct {
+					input      string
+					diagnostic fixture.Diagnostic
+				}{
 					{"missing", physicalDiagnostic("42704", `tablespace "missing" does not exist`)},
 					{`"a""b"`, physicalDiagnostic("42704", `tablespace "a"b" does not exist`)},
 					{`"unclosed`, clientInvalid("temp_tablespaces", `"unclosed`, "List syntax is invalid.", "")},

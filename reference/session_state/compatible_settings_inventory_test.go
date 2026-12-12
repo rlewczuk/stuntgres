@@ -66,7 +66,7 @@ func (s *physicalCase) compatibleMetadata(tc compatibleSetting, value, source st
 	step := fixture.Select("SELECT "+physicalColumnsSQL+" FROM pg_settings WHERE name="+physicalLiteral(tc.name), physicalColumns, physicalTypes, [][]any{compatibleMetadata(tc, value, source)})
 	step.Prepared = prepared
 	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
 	}
 	s.run(step)
 }

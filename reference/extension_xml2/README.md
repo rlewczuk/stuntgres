@@ -20,5 +20,16 @@ there is no package-private engine harness.
 
 ## Testing
 
-Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` uses `fixture.Main`.
-Family selector: `RUN='^TestReferenceXML2'`; add `REFERENCE=1` for the oracle.
+Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` uses
+`fixture.Main(m, fixture.WithLegacyCryptoProvider(), fixture.WithAlterSystemDisabled())`.
+Shared ownership and catalog helpers (`OwnershipScenario`, `fixture.CatalogQueryInt64`)
+live in [fixture](../fixture/README.md#helpers). XML mapping revokes PUBLIC USAGE
+on `public` before setup so database membership expectations stay independent of
+reset defaults.
+
+Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
+
+- XML2: `RUN='^TestReferenceXML2'`
+- Schema/database XML mapping: `RUN='^TestReferenceXMLMapScope'`
+- Ltree extension survivors: `RUN='^TestReferenceExtensionOwnershipLtree'`
+- Logical slots, replication origins and subscriptions: `RUN='^TestReference(LogicalSlot|PGReplication|ReplicationOrigin|PGSubscription|Subscription)'`

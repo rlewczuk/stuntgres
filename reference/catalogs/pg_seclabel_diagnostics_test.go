@@ -3,10 +3,10 @@ package reference_test
 import (
 	"database/sql"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
-	"strconv"
 
 	"stuntgres/reference/fixture"
 )
@@ -23,7 +23,11 @@ func TestReferencePgSeclabelDiagnostics(t *testing.T) {
 			for _, prepared := range []bool{false, true} {
 				s := fixture.ErrorDiagnostic(tc.query, want)
 				s.SelectRows, s.Prepared = true, prepared
-				if prepared { s.ErrorStage = "prepare" } else { s.ErrorStage = "execute" }
+				if prepared {
+					s.ErrorStage = "prepare"
+				} else {
+					s.ErrorStage = "execute"
+				}
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
 			}
 		}
@@ -69,7 +73,11 @@ func TestReferencePgSeclabelDiagnostics(t *testing.T) {
 				for _, prepared := range []bool{false, true} {
 					s := fixture.ErrorDiagnostic(tc.query, want)
 					s.Prepared = prepared
-					if prepared { s.ErrorStage = "prepare" } else { s.ErrorStage = "execute" }
+					if prepared {
+						s.ErrorStage = "prepare"
+					} else {
+						s.ErrorStage = "execute"
+					}
 					fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
 				}
 			})
@@ -91,7 +99,7 @@ func pgSeclabelSetup(t *testing.T, p *fixture.Pair, b fixture.Backend, x fixture
 }
 
 type pgSeclabelInventory struct {
-	object [3]sql.NullString
+	object     [3]sql.NullString
 	extensions [][6]string
 }
 
@@ -99,21 +107,37 @@ func pgSeclabelInventoryRead(t *testing.T, p *fixture.Pair, x fixture.Executor) 
 	t.Helper()
 	var got pgSeclabelInventory
 	rows, err := x.QueryContext(p.Ctx, "SELECT oid::text,relowner::text,relacl::text FROM pg_catalog.pg_class WHERE oid='public.sl_sentinel'::regclass")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer rows.Close()
-	if !rows.Next() { t.Fatal("missing sentinel identity", rows.Err()) }
-	if err := rows.Scan(&got.object[0], &got.object[1], &got.object[2]); err != nil { t.Fatal(err) }
-	if rows.Next() || rows.Err() != nil { t.Fatal("sentinel identity cardinality", rows.Err()) }
-	if err := rows.Close(); err != nil { t.Fatal(err) }
+	if !rows.Next() {
+		t.Fatal("missing sentinel identity", rows.Err())
+	}
+	if err := rows.Scan(&got.object[0], &got.object[1], &got.object[2]); err != nil {
+		t.Fatal(err)
+	}
+	if rows.Next() || rows.Err() != nil {
+		t.Fatal("sentinel identity cardinality", rows.Err())
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
 	rows, err = x.QueryContext(p.Ctx, "SELECT oid,extname,extowner,extnamespace,extrelocatable,extversion FROM pg_catalog.pg_extension ORDER BY extname")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer rows.Close()
 	for rows.Next() {
 		var row [6]string
-		if err := rows.Scan(&row[0], &row[1], &row[2], &row[3], &row[4], &row[5]); err != nil { t.Fatal(err) }
+		if err := rows.Scan(&row[0], &row[1], &row[2], &row[3], &row[4], &row[5]); err != nil {
+			t.Fatal(err)
+		}
 		got.extensions = append(got.extensions, row)
 	}
-	if err := rows.Err(); err != nil { t.Fatal(err) }
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return got
 }
 
@@ -154,7 +178,9 @@ func TestReferencePgSeclabelProviders(t *testing.T) {
 				for _, prepared := range []bool{false, true} {
 					q := "SECURITY LABEL ON " + target + " IS 'secret'"
 					x := fixture.Executor(c)
-					if prepared { x = pgSeclabelHeld(t, p, c, q) }
+					if prepared {
+						x = pgSeclabelHeld(t, p, c, q)
+					}
 					pgSeclabelError(t, p, b, x, q, pgSeclabelAbsent())
 				}
 				pgSeclabelUnchanged(t, p, b, c, before)

@@ -9,7 +9,11 @@ database-local or shared metadata lifetimes. Neighboring owners:
 - [information_schema](../information_schema/README.md): object metadata views.
 - [extensions](../extensions/README.md): extension registry and loadable-code boundaries.
 - [inheritance](../inheritance/README.md): inheritance links and optimizer statistics.
-- [triggers](../triggers/README.md): executable/event-trigger catalogs.
+- [ddl](../ddl/README.md): relation, attribute, constraint, index, matview and partition catalogs.
+- [triggers](../triggers/README.md): executable/event-trigger, rewrite/rules, depend and attrdef catalogs.
+- [pgstatstatements](../pgstatstatements/README.md): statement statistics, statio, sequence, memory, shmem, AIOS and file-settings catalogs.
+- [extension_xml2](../extension_xml2/README.md): logical slots, replication origins and subscriptions.
+- [monitoring](../monitoring/README.md): GSSAPI and wait-event monitoring views.
 
 ## Testing
 
@@ -22,11 +26,11 @@ The rules below apply to every catalog package.
 
 
 - Helpers: family scenario and assertion helpers live in the family's
-  `*_fixture_test.go` or `*_helpers_test.go` files (for example
-  `partitionInfoScenario`). Column vectors and helpers shared between catalog
-  packages live in `reference/fixture` (`catalog_columns.go`,
-  `pg_table_views_helpers.go`, `pg_catalog_helpers.go`, for example
-  `fixture.CatalogRelationsMetadata`).
+  `*_fixture_test.go` or `*_helpers_test.go` files. Column vectors and helpers
+  shared between catalog packages live in `reference/fixture`
+  (`catalog_columns.go`, `pg_table_views_helpers.go`, `pg_catalog_helpers.go`,
+  `catalog_shared.go`, for example `fixture.CatalogRelationsMetadata` and
+  `fixture.CatalogQueryInt64`).
 - Expected data comes from released inventories and published vectors, never
   from native output: literal REL_18 catalog tuples in the inventories. Admitting
   a type changes the shared TSV and every consumer, including
@@ -85,14 +89,10 @@ The rules below apply to every catalog package.
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - Node-tree payload templates: `RUN='^TestReferenceNodeTreeExactRepresentation'`
-- Relations and attributes: `RUN='^TestReference(PgClass|PGAttribute|Attrdef)'`
 - Types: `RUN='^TestReferencePG(Type|Enum|Range)'`
 - Routines: `RUN='^TestReferencePGProc'`
-- Dependencies: `RUN='^TestReferencePGDepend'`
-- Constraints: `RUN='^TestReferencePGConstraint'`
 - Publications: `RUN='^TestReference(PGPublication|Publication)'`
-- Subscriptions: `RUN='^TestReference(PGSubscription|Subscription)'`
-- Replication origins: `RUN='^TestReference(PGReplicationOrigin|ReplicationOrigin)'`
+- Security labels, HBA/ident/config and encodings: `RUN='^TestReference(PGSeclabel|PGShseclabel|PGHba|PGIdent|PGConfig|Encoding)'`
 
 Tree carriers are a representation boundary: PostgreSQL returns nodeToString
 trees; native returns immutable structural expressions and checked programs.

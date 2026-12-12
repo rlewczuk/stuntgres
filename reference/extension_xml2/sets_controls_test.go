@@ -86,7 +86,7 @@ func xml2SetsGuard(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn
 			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("DELETE FROM public.xml2_sets_guard WHERE id=2", 1))
 		}
 		for _, tc := range []struct {
-			doc, path string
+			doc, path  string
 			diagnostic fixture.Diagnostic
 		}{
 			{"<r/>", "/r/a", xml2SetsCheckError("2, <r/>, /r/a")},
@@ -99,7 +99,10 @@ func xml2SetsGuard(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn
 			read()
 		}
 	}
-	for _, tc := range []struct{ q string; d fixture.Diagnostic }{
+	for _, tc := range []struct {
+		q string
+		d fixture.Diagnostic
+	}{
 		{"INSERT INTO public.xml2_sets_guard VALUES(10,'<r>A</r>','.'),(11,'<r/>','.')", xml2SetsCheckError("11, <r/>, .")},
 		{"INSERT INTO public.xml2_sets_guard VALUES(12,'<r>A</r>','.'),(13,'<r/>','[')", xml2Compile("Invalid expression")},
 	} {
@@ -367,7 +370,12 @@ func xml2SetsControlReplay(t *testing.T, p *fixture.Pair, b fixture.Backend, c *
 			}
 		}
 	}
-	for _, target := range []struct{ control *sql.DB; conn *sql.Conn; backend fixture.Backend; notices *[]fixture.Diagnostic }{{p.Native, c, b, notices}, {control, dst, destination, &destinationNotices}} {
+	for _, target := range []struct {
+		control *sql.DB
+		conn    *sql.Conn
+		backend fixture.Backend
+		notices *[]fixture.Diagnostic
+	}{{p.Native, c, b, notices}, {control, dst, destination, &destinationNotices}} {
 		if err := stuntgres.Reset(p.Ctx, target.control); err != nil {
 			t.Fatal(err)
 		}

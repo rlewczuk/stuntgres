@@ -14,11 +14,17 @@ func TestReferenceXML2ASCIIJP2Diagnostics(t *testing.T) {
 		for _, fn := range []string{"xpath_string", "xpath_number", "xpath_bool"} {
 			q := "SELECT " + fn + "($1::text,$2::text) AS value"
 			stmt, err := c.PrepareContext(p.Ctx, q)
-			if err != nil { t.Fatal("parameterized prepare must be quiet", err) }
+			if err != nil {
+				t.Fatal("parameterized prepare must be quiet", err)
+			}
 			h := fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}
 			typ, healthy := "TEXT", any("12")
-			if fn == "xpath_number" { typ, healthy = "FLOAT4", float64(12) }
-			if fn == "xpath_bool" { typ, healthy = "BOOL", true }
+			if fn == "xpath_number" {
+				typ, healthy = "FLOAT4", float64(12)
+			}
+			if fn == "xpath_bool" {
+				typ, healthy = "BOOL", true
+			}
 			for _, doc := range []string{
 				xml2RawDocument("ASCII", "12"), xml2RawDocument("US-ASCII", "12"),
 				xml2RawDocument("ISO-2022-JP-2", "\x1b$(D+1\x1b(B"),
@@ -38,12 +44,16 @@ func TestReferenceXML2ASCIIJP2Diagnostics(t *testing.T) {
 				xml2RawDocument("ISO-2022-JP-2", "\x1bNi"),
 			} {
 				value := any(nil)
-				if fn == "xpath_bool" { value = false }
+				if fn == "xpath_bool" {
+					value = false
+				}
 				s := fixture.Select(q, []string{"value"}, []string{typ}, [][]any{{value}}, doc, "[")
 				xml2Both(t, p, b, c, s)
 				fixture.RunStep(t, p.Ctx, h, b.Recorder, s)
 			}
-			if err := stmt.Close(); err != nil { t.Fatal(err) }
+			if err := stmt.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
 		// Warning source windows precede the converter's replacement buffer.
 		// Full Detail is independently source-derived and qualified against

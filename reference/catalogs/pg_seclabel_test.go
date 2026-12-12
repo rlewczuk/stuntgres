@@ -116,20 +116,38 @@ func TestReferencePgSeclabelMetadata(t *testing.T) {
 		var want [][]any
 		for i, name := range pgSeclabelColumns {
 			oid, collation := int64(26), int64(0)
-			if i == 2 { oid = 23 }
-			if i > 2 { oid, collation = 25, 950 }
+			if i == 2 {
+				oid = 23
+			}
+			if i > 2 {
+				oid, collation = 25, 950
+			}
 			want = append(want, []any{int64(i + 1), name, oid, true, int64(-1), int64(0), collation})
 		}
 		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT attnum::int4,attname::text,atttypid::bigint,attnotnull,atttypmod,attndims,attcollation::bigint FROM pg_catalog.pg_attribute WHERE attrelid='pg_catalog.pg_seclabel'::regclass AND attnum>0 ORDER BY attnum", []string{"attnum", "attname", "atttypid", "attnotnull", "atttypmod", "attndims", "attcollation"}, []string{"INT4", "TEXT", "INT8", "BOOL", "INT4", "INT2", "INT8"}, want))
 		rows, err := c.QueryContext(p.Ctx, pgSeclabelSelect)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		types, err := rows.ColumnTypes()
-		if err != nil { rows.Close(); t.Fatal(err) }
-		if rows.Next() || rows.Err() != nil { rows.Close(); t.Fatal("expected clean empty EOF", rows.Err()) }
-		if err := rows.Close(); err != nil { t.Fatal(err) }
+		if err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		if rows.Next() || rows.Err() != nil {
+			rows.Close()
+			t.Fatal("expected clean empty EOF", rows.Err())
+		}
+		if err := rows.Close(); err != nil {
+			t.Fatal(err)
+		}
 		var names []string
-		for _, typ := range types { names = append(names, typ.Name()) }
-		if !reflect.DeepEqual(names, pgSeclabelColumns) { t.Fatal("retained metadata", names) }
+		for _, typ := range types {
+			names = append(names, typ.Name())
+		}
+		if !reflect.DeepEqual(names, pgSeclabelColumns) {
+			t.Fatal("retained metadata", names)
+		}
 		pgSeclabelEmpty(t, p, b, c)
 	})
 }

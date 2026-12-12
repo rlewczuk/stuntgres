@@ -91,6 +91,9 @@ func clientInitial(tc clientSetting, pg bool) string {
 			return "Etc/UTC"
 		case "default_text_search_config":
 			return "pg_catalog.english"
+		case "shared_preload_libraries":
+			// TestMain starts the oracle with this genuine preload; native stays default-empty.
+			return "pg_stat_statements"
 		}
 	}
 	return tc.initial
@@ -108,7 +111,9 @@ func (s *physicalCase) clientReads(tc clientSetting, value string, prepared bool
 		}
 		step := clientText(query, column, value)
 		step.Prepared = prepared
-		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, s.pg, column == "current_setting") }
+		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+			fixture.SettingsTextMetadata(t, rows, s.pg, column == "current_setting")
+		}
 		s.run(step)
 	}
 }
@@ -182,7 +187,7 @@ func (s *physicalCase) clientMetadata(tc clientSetting, prepared bool) {
 		s.t.Fatal(err)
 	}
 	defer rows.Close()
-	statisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
+	fixture.StatisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
 	if !rows.Next() {
 		s.t.Fatal("missing selected parameter", tc.name)
 	}
@@ -306,6 +311,8 @@ func clientMetadataRow(tc clientSetting, pg bool) []any {
 			source = "default"
 		case "transaction_isolation", "transaction_read_only", "transaction_deferrable":
 			source = "override"
+		case "shared_preload_libraries":
+			source = "command line"
 		}
 	}
 	return []any{tc.name, raw, unit, category, tc.description, extra, clientContext(tc.name), tc.kind, source, min, max, enums, boot, raw, nil, nil, false}

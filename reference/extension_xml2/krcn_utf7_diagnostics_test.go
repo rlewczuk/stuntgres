@@ -41,12 +41,18 @@ func TestReferenceXML2KRCNUTF7Diagnostics(t *testing.T) {
 		for _, fn := range []string{"xpath_string", "xpath_number", "xpath_bool"} {
 			q := "SELECT " + fn + "($1::text,$2::text) AS value"
 			stmt, err := c.PrepareContext(p.Ctx, q)
-			if err != nil { t.Fatal("parameterized prepare must be quiet", err) }
+			if err != nil {
+				t.Fatal("parameterized prepare must be quiet", err)
+			}
 			defer stmt.Close()
 			h := fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}
 			typ, healthy := "TEXT", any("12")
-			if fn == "xpath_number" { typ, healthy = "FLOAT4", float64(12) }
-			if fn == "xpath_bool" { typ, healthy = "BOOL", true }
+			if fn == "xpath_number" {
+				typ, healthy = "FLOAT4", float64(12)
+			}
+			if fn == "xpath_bool" {
+				typ, healthy = "BOOL", true
+			}
 			for _, tc := range xml2KRCNUTF7Cases()[:3] {
 				doc := xml2RawDocument(tc.label, tc.body)
 				xml2Failure(t, p, b, c, q, xml2Compile("Invalid expression"), false, doc, "[")
@@ -57,7 +63,9 @@ func TestReferenceXML2KRCNUTF7Diagnostics(t *testing.T) {
 			}
 			for _, doc := range xml2KRCNUTF7Malformed() {
 				value := any(nil)
-				if fn == "xpath_bool" { value = false }
+				if fn == "xpath_bool" {
+					value = false
+				}
 				// Parsing fails before compiling the bad XPath. Suppressed reader
 				// callbacks are not notices, errors or guessed SQLSTATEs.
 				s := fixture.Select(q, []string{"value"}, []string{typ}, [][]any{{value}}, doc, "[")
@@ -70,7 +78,9 @@ func TestReferenceXML2KRCNUTF7Diagnostics(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, h, b.Recorder, s)
 			}
 			fixture.RunStep(t, p.Ctx, h, b.Recorder, fixture.Select(q, []string{"value"}, []string{typ}, [][]any{{healthy}}, xml2RawDocument("UTF-7", "12"), "."))
-			if err := stmt.Close(); err != nil { t.Fatal(err) }
+			if err := stmt.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
 	})
 }

@@ -99,7 +99,7 @@ func (s *physicalCase) developerRead(tc developerSetting, value string, prepared
 		step := fixture.Select(query, []string{column}, []string{"TEXT"}, [][]any{{value}})
 		step.Prepared = prepared
 		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-			settingsTextMetadata(t, rows, s.pg, column == "current_setting")
+			fixture.SettingsTextMetadata(t, rows, s.pg, column == "current_setting")
 		}
 		s.run(step)
 	}
@@ -113,7 +113,7 @@ func (s *physicalCase) developerMetadata(tc developerSetting, value, source stri
 	step := fixture.Select("SELECT "+physicalColumnsSQL+" FROM pg_settings WHERE name='"+tc.name+"'", physicalColumns, physicalTypes, [][]any{want})
 	step.Prepared = prepared
 	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
 	}
 	s.run(step)
 }

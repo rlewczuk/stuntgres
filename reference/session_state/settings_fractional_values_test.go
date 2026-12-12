@@ -55,7 +55,7 @@ var settingsFractionalForms = []string{"SET %s = %s", "SET %s TO %s", "SET SESSI
 
 func settingsFractionalShow(postgres bool, name, want string) []fixture.Step {
 	return []fixture.Step{
-		localReferenceSelect(postgres, "SHOW "+name, name, want),
+		fixture.LocalReferenceSelect(postgres, "SHOW "+name, name, want),
 		fixture.Select("SELECT current_setting('"+name+"')", []string{"current_setting"}, []string{"TEXT"}, [][]any{{want}}),
 	}
 }
@@ -200,19 +200,19 @@ func TestReferenceSettingsFractionalSyntaxAndTypes(t *testing.T) {
 				run(settingsReferenceError("SET fractional.rate = 1.5, -2.5e1", "22023", "SET fractional.rate takes only one argument", "", ""))
 				run(fixture.Select("SELECT current_setting('fractional.rate', true)", []string{"current_setting"}, []string{"TEXT"}, [][]any{{nil}}))
 				run(fixture.Exec("SET work_mem = 1024.5", 0))
-				run(localReferenceSelect(backend.PG, "SHOW work_mem", "work_mem", "1MB"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW work_mem", "work_mem", "1MB"))
 				run(fixture.Exec("SET search_path = 1.5, public", 0))
-				run(localReferenceSelect(backend.PG, "SHOW search_path", "search_path", "1.5, public"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW search_path", "search_path", "1.5, public"))
 				run(fixture.Exec("SET log_statement_sample_rate = 0.5", 0))
-				run(localReferenceSelect(backend.PG, "SHOW log_statement_sample_rate", "log_statement_sample_rate", "0.5"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW log_statement_sample_rate", "log_statement_sample_rate", "0.5"))
 				// Numeric spelling does not bypass SET privileges.
 				run(fixture.Exec("CREATE ROLE fractional_user", 0))
 				run(fixture.Exec("SET ROLE fractional_user", 0))
 				run(settingsReferenceError("SET log_statement_sample_rate = 0.25", "42501", `permission denied to set parameter "log_statement_sample_rate"`, "", ""))
 				run(fixture.Exec("SET random_page_cost = 0.25", 0))
 				run(fixture.Exec("RESET ROLE", 0))
-				run(localReferenceSelect(backend.PG, "SHOW log_statement_sample_rate", "log_statement_sample_rate", "0.5"))
-				run(localReferenceSelect(backend.PG, "SHOW random_page_cost", "random_page_cost", "0.25"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW log_statement_sample_rate", "log_statement_sample_rate", "0.5"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW random_page_cost", "random_page_cost", "0.25"))
 				run(fixture.Exec("RESET ALL", 0))
 				run(fixture.Exec("DROP ROLE fractional_user", 0))
 			}

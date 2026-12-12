@@ -70,7 +70,7 @@ func TestReferenceSettingsFractionalLifecycle(t *testing.T) {
 				show("1.5")
 				// Sessions are isolated; placeholders exist only where assigned.
 				run(fixture.Exec("SET fractional.rate = 0.5", 0))
-				peerShow := localReferenceSelect(backend.PG, "SHOW random_page_cost", "random_page_cost", "4")
+				peerShow := fixture.LocalReferenceSelect(backend.PG, "SHOW random_page_cost", "random_page_cost", "4")
 				peerShow.Prepared = prepared
 				fixture.RunStep(t, p.Ctx, b, backend.Recorder, peerShow)
 				peerMissing := settingsReferenceError("SHOW fractional.rate", "42704", `unrecognized configuration parameter "fractional.rate"`, "", "")
@@ -111,7 +111,7 @@ func TestReferenceSettingsFractionalLifecycle(t *testing.T) {
 				run(fixture.Select("SELECT fractional_f()", []string{"fractional_f"}, []string{"TEXT"}, [][]any{{"2.5/-.5"}}))
 				run(fixture.Select("SELECT array_to_string(proconfig, ';') FROM pg_proc WHERE proname = 'fractional_f'", []string{"array_to_string"}, []string{"TEXT"}, [][]any{{"random_page_cost=2.5;fractional.rate=-.5"}}))
 				show("1.25")
-				run(localReferenceSelect(backend.PG, "SHOW fractional.rate", "fractional.rate", "0.5"))
+				run(fixture.LocalReferenceSelect(backend.PG, "SHOW fractional.rate", "fractional.rate", "0.5"))
 				run(settingsReferenceError("CREATE FUNCTION fractional_g() RETURNS int LANGUAGE sql SET random_page_cost = -1.5 AS $$SELECT 1$$", "22023", `-1.5 is outside the valid range for parameter "random_page_cost" (0 .. 1.79769e+308)`, "", ""))
 				run(fixture.Select("SELECT count(*) FROM pg_proc WHERE proname = 'fractional_g'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 				run(fixture.Exec("DROP FUNCTION fractional_f", 0))

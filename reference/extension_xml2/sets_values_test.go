@@ -62,7 +62,7 @@ func xml2SetsRows(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn)
 	q := "SELECT id,xpath_nodeset(doc,path) AS nodes,xpath_list(doc,path) AS list FROM xml2_sets_source"
 	for _, tc := range []struct {
 		suffix string
-		rows [][]any
+		rows   [][]any
 	}{
 		{" ORDER BY id", [][]any{{int64(1), xml2SetsNodes, "ABC,D&E"}, {int64(2), "", ""}, {int64(3), nil, nil}}},
 		{" WHERE xpath_list(doc,path)='ABC,D&E' ORDER BY id", [][]any{{int64(1), xml2SetsNodes, "ABC,D&E"}}},

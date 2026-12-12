@@ -41,14 +41,20 @@ func TestReferenceEventTriggerSettingEffects(t *testing.T) {
 					// Capture only generated IDs; the remaining catalog fields are literal.
 					for i, phase := range []string{"ddl_command_start", "sql_drop", "table_rewrite", "ddl_command_end"} {
 						var oid, owner, function int64
-						if err := c.QueryRowContext(p.Ctx, "SELECT oid,evtowner,evtfoid FROM pg_event_trigger WHERE evtname=$1", eventTriggerPhaseNames[i]).Scan(&oid, &owner, &function); err != nil { t.Fatal(err) }
-						if oid <= 0 || owner <= 0 || function <= 0 { t.Fatal("invalid trigger identity") }
+						if err := c.QueryRowContext(p.Ctx, "SELECT oid,evtowner,evtfoid FROM pg_event_trigger WHERE evtname=$1", eventTriggerPhaseNames[i]).Scan(&oid, &owner, &function); err != nil {
+							t.Fatal(err)
+						}
+						if oid <= 0 || owner <= 0 || function <= 0 {
+							t.Fatal("invalid trigger identity")
+						}
 						tags := any("{\"CREATE TABLE\",\"ALTER TABLE\",\"DROP TABLE\"}")
-						if i == 2 { tags = "{\"ALTER TABLE\"}" }
+						if i == 2 {
+							tags = "{\"ALTER TABLE\"}"
+						}
 						identities = append(identities, eventDDLIdentity{oid, owner, function, eventTriggerPhaseNames[i], phase, "O", tags})
 					}
 					d.catalog(c, identities...)
-					d.exec("SET event_triggers="+value)
+					d.exec("SET event_triggers=" + value)
 					eventSettingShow(d, value)
 					d.utility("CREATE TABLE et_setting_target(v integer)")
 					eventSettingPhases(d, value == "on", "CREATE TABLE", 1, 4)
@@ -93,25 +99,27 @@ func TestReferenceEventTriggerSettingModes(t *testing.T) {
 				var modes [][]any
 				for _, mode := range []struct{ label, command, stored string }{{"a", "ENABLE ALWAYS", "A"}, {"d", "DISABLE", "D"}, {"o", "ENABLE", "O"}, {"r", "ENABLE REPLICA", "R"}} {
 					for i, phase := range []string{"ddl_command_end", "ddl_command_start"} {
-						name := "et_mode_"+mode.label+map[int]string{0:"_end", 1:"_start"}[i]
+						name := "et_mode_" + mode.label + map[int]string{0: "_end", 1: "_start"}[i]
 						eventTriggerFunction(t, p, b, c, name, i+1, "RETURN;")
 						eventTriggerCreate(t, p, b, c, name, phase, "'CREATE TABLE'", name)
-						d.exec("ALTER EVENT TRIGGER "+name+" "+mode.command)
+						d.exec("ALTER EVENT TRIGGER " + name + " " + mode.command)
 						modes = append(modes, []any{name, mode.stored})
 					}
 				}
 				catalog := fixture.Select("SELECT evtname,evtenabled FROM pg_event_trigger ORDER BY evtname", []string{"evtname", "evtenabled"}, []string{"NAME", "CHAR"}, modes)
 				d.run(catalog)
-				d.exec("SET session_replication_role="+role)
+				d.exec("SET session_replication_role=" + role)
 				for _, value := range []string{"on", "off"} {
 					d.exec("SET event_triggers="+value, "CREATE TABLE et_modes_"+value+"(v integer)")
 					var rows [][]any
 					if value == "on" {
 						selected := "o"
-						if role == "replica" { selected = "r" }
+						if role == "replica" {
+							selected = "r"
+						}
 						for i, phase := range []string{"ddl_command_end", "ddl_command_start"} {
 							for _, label := range []string{"a", selected} {
-								name := "et_mode_"+label+map[int]string{0:"_end", 1:"_start"}[i]
+								name := "et_mode_" + label + map[int]string{0: "_end", 1: "_start"}[i]
 								rows = append(rows, eventTriggerRow(int64(i+1), name, phase, "CREATE TABLE"))
 							}
 						}
@@ -136,10 +144,10 @@ func TestReferenceEventTriggerSettingPrepared(t *testing.T) {
 		defer held.Statement.Close()
 		d.audit()
 		for _, value := range []string{"off", "on", "off"} {
-			d.exec("SET event_triggers="+value)
+			d.exec("SET event_triggers=" + value)
 			d.heldExec(held)
 			eventSettingPhases(d, value == "on", "ALTER TABLE", 1, 4)
-			d.clearAudit(map[bool]int64{true:2}[value == "on"])
+			d.clearAudit(map[bool]int64{true: 2}[value == "on"])
 			d.run(fixture.Exec("INSERT INTO et_held_setting DEFAULT VALUES", 1))
 			d.run(fixture.Select("SELECT v FROM et_held_setting", []string{"v"}, []string{"INT4"}, [][]any{{int64(7)}}))
 			d.run(fixture.Exec("DELETE FROM et_held_setting", 1))

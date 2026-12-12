@@ -25,7 +25,9 @@ func TestReferenceSecurityLabelEventBoundary(t *testing.T) {
 					s.ErrorStage = "execute"
 					if prepared {
 						statement, err := c.PrepareContext(p.Ctx, q)
-						if err != nil { t.Fatal("utility preparation", q, err) }
+						if err != nil {
+							t.Fatal("utility preparation", q, err)
+						}
 						defer statement.Close()
 						fixture.RegtypeAssertNotices(t, notices, nil)
 						fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: c, Statement: statement, SQL: q}, recorder, s)

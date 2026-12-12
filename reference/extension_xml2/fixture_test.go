@@ -8,7 +8,9 @@ import (
 	"stuntgres/reference/fixture"
 )
 
-func TestMain(m *testing.M) { os.Exit(fixture.Main(m)) }
+func TestMain(m *testing.M) {
+	os.Exit(fixture.Main(m, fixture.WithLegacyCryptoProvider(), fixture.WithAlterSystemDisabled()))
+}
 
 func xml2Case(t *testing.T, body func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn)) {
 	t.Helper()

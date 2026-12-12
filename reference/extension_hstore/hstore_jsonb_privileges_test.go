@@ -81,7 +81,11 @@ func TestReferenceHstoreJSONBPrivileges(t *testing.T) {
 			hstoreRun(t, p, b, c, fixture.Exec("INSERT INTO hs_jsonb_cast_acl VALUES (1,'a=>1'),(2,NULL)", 2))
 			hstoreRun(t, p, b, c, fixture.Exec("SET ROLE hs_jsonb_cast_actor", 0))
 			defer c.ExecContext(p.Ctx, "RESET ROLE")
-			type probe struct { query string; args []any; null bool }
+			type probe struct {
+				query string
+				args  []any
+				null  bool
+			}
 			probes := []probe{
 				{"SELECT ('a=>1'::hstore)::jsonb AS j", nil, false},
 				{"SELECT (NULL::hstore)::jsonb AS j", nil, true},
@@ -94,7 +98,9 @@ func TestReferenceHstoreJSONBPrivileges(t *testing.T) {
 			for i, probe := range probes {
 				var err error
 				held[i], err = c.PrepareContext(p.Ctx, probe.query)
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				defer held[i].Close()
 			}
 			hstoreRun(t, p, b, c, fixture.Exec("RESET ROLE", 0))

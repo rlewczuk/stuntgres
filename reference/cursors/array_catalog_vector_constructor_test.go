@@ -70,10 +70,10 @@ func TestReferenceArrayCatalogVectorConstructors(t *testing.T) {
 					"pg_typeof(a[2])::text AS second_type,a[1]::text AS first_text,a[2]::text AS second_text," +
 					"a[1] IS NULL AS first_null,a[2] IS NULL AS second_null FROM (SELECT %s AS a) AS s"
 				type frame struct {
-					name, outer string
+					name, outer   string
 					first, second any
-					n int64
-					args []any
+					n             int64
+					args          []any
 				}
 				row := func(f frame) []any {
 					return []any{f.outer, v + "[]", int64(1), fmt.Sprintf("[1:%d]", f.n), int64(1), f.n, f.n, f.n,
@@ -81,7 +81,7 @@ func TestReferenceArrayCatalogVectorConstructors(t *testing.T) {
 				}
 				literals := []struct {
 					expr string
-					f frame
+					f    frame
 				}{
 					{"ARRAY['7 8'::%[1]s]", frame{"singleton", `{"7 8"}`, "7 8", nil, 1, nil}},
 					{"ARRAY['7 8'::%[1]s,'9 10'::%[1]s]", frame{"equal", `{"7 8","9 10"}`, "7 8", "9 10", 2, nil}},
@@ -113,7 +113,7 @@ func TestReferenceArrayCatalogVectorConstructors(t *testing.T) {
 				}
 				for _, family := range []struct {
 					name, expr string
-					frames []frame
+					frames     []frame
 				}{
 					{"parameter_singleton", "ARRAY[$1::%[1]s]", single},
 					{"parameter_inferred", "ARRAY[$1::%[1]s,$2]", multiple},
@@ -173,8 +173,8 @@ func TestReferenceArrayCatalogVectorConstructors(t *testing.T) {
 		}
 		ordinary := []struct {
 			name, expr, typ, sqlType string
-			want []any
-			inner []any
+			want                     []any
+			inner                    []any
 		}{
 			{"scalar_null", "ARRAY[1,NULL,2]", "_INT4", "integer[]", []any{"{1,NULL,2}", "integer[]", int64(1), "[1:3]", int64(1), int64(3), int64(3), int64(3)}, nil},
 			{"text_unknown", "ARRAY['x','NULL',NULL]", "_TEXT", "text[]", []any{`{x,"NULL",NULL}`, "text[]", int64(1), "[1:3]", int64(1), int64(3), int64(3), int64(3)}, nil},
@@ -211,7 +211,7 @@ func TestReferenceArrayCatalogVectorConstructors(t *testing.T) {
 		}
 		for _, tc := range []struct {
 			name, query, code, message, position, hint string
-			analysis bool
+			analysis                                   bool
 		}{
 			{"ragged", "SELECT ARRAY[ARRAY[1],ARRAY[2,3]] FROM public.one", "2202E", "multidimensional arrays must have array expressions with matching dimensions", "", "", false},
 			{"null_subarray", "SELECT ARRAY[ARRAY[1],NULL::int[]] FROM public.one", "2202E", "multidimensional arrays must have array expressions with matching dimensions", "", "", false},

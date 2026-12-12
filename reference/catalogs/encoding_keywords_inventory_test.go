@@ -1,9 +1,9 @@
 package reference_test
 
 import (
- "strings"
- "testing"
- "stuntgres/reference/fixture"
+	"strings"
+	"stuntgres/reference/fixture"
+	"testing"
 )
 
 // Independent REL_18_6 src/include/parser/kwlist.h, PostgreSQL License:
@@ -506,34 +506,42 @@ yes U true
 zone U true`
 
 func encodingKeywordRows(t *testing.T) [][]any {
- t.Helper()
- descriptions := map[string]string{"U":"unreserved", "C":"unreserved (cannot be function or type name)", "T":"reserved (can be function or type name)", "R":"reserved"}
- rows := make([][]any, 0, 494)
- seen := map[string]bool{}
- for _, line := range strings.Split(encodingKeywordsRelease, "\n") {
-  f := strings.Fields(line)
-  if len(f) != 3 || seen[f[0]] { t.Fatal("invalid independent release row", line) }
-  seen[f[0]] = true
-  bare := f[2] == "true"
-  desc := "requires AS"
-  if bare { desc = "can be bare label" }
-  rows = append(rows, []any{f[0],f[1],bare,descriptions[f[1]],desc})
- }
- if len(rows) != 494 { t.Fatal("release inventory count",len(rows)) }
- return rows
+	t.Helper()
+	descriptions := map[string]string{"U": "unreserved", "C": "unreserved (cannot be function or type name)", "T": "reserved (can be function or type name)", "R": "reserved"}
+	rows := make([][]any, 0, 494)
+	seen := map[string]bool{}
+	for _, line := range strings.Split(encodingKeywordsRelease, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 || seen[f[0]] {
+			t.Fatal("invalid independent release row", line)
+		}
+		seen[f[0]] = true
+		bare := f[2] == "true"
+		desc := "requires AS"
+		if bare {
+			desc = "can be bare label"
+		}
+		rows = append(rows, []any{f[0], f[1], bare, descriptions[f[1]], desc})
+	}
+	if len(rows) != 494 {
+		t.Fatal("release inventory count", len(rows))
+	}
+	return rows
 }
 
 func TestReferenceEncodingKeywordsInventory(t *testing.T) {
- p := fixture.NewScenario(t)
- rows := encodingKeywordRows(t)
- for _, prepared := range []bool{false,true} {
-  for _, ordered := range []bool{false,true} {
-   query := "SELECT word,catcode,barelabel,catdesc,baredesc FROM pg_get_keywords()"
-   if ordered { query += " ORDER BY word" }
-   s := fixture.Select(query, []string{"word","catcode","barelabel","catdesc","baredesc"}, []string{"TEXT","CHAR","BOOL","TEXT","TEXT"}, rows)
-   s.Bag, s.Prepared = !ordered, prepared
-   p.Step(t,s)
-  }
- }
- p.Step(t,fixture.Select("SELECT word FROM pg_get_keywords() WHERE word IN ('date','bool','int4','jsonb','uuid','serial')", []string{"word"}, []string{"TEXT"}, nil))
+	p := fixture.NewScenario(t)
+	rows := encodingKeywordRows(t)
+	for _, prepared := range []bool{false, true} {
+		for _, ordered := range []bool{false, true} {
+			query := "SELECT word,catcode,barelabel,catdesc,baredesc FROM pg_get_keywords()"
+			if ordered {
+				query += " ORDER BY word"
+			}
+			s := fixture.Select(query, []string{"word", "catcode", "barelabel", "catdesc", "baredesc"}, []string{"TEXT", "CHAR", "BOOL", "TEXT", "TEXT"}, rows)
+			s.Bag, s.Prepared = !ordered, prepared
+			p.Step(t, s)
+		}
+	}
+	p.Step(t, fixture.Select("SELECT word FROM pg_get_keywords() WHERE word IN ('date','bool','int4','jsonb','uuid','serial')", []string{"word"}, []string{"TEXT"}, nil))
 }

@@ -1,11 +1,11 @@
 package reference_test
 
 import (
- "fmt"
- "strconv"
- "strings"
- "testing"
- "stuntgres/reference/fixture"
+	"fmt"
+	"strconv"
+	"strings"
+	"stuntgres/reference/fixture"
+	"testing"
 )
 
 // Independently transcribed from REL_18_6 encnames.c and pg_wchar.h:
@@ -94,48 +94,59 @@ windows949 38
 windows950 36`
 
 func TestReferenceEncodingKeywordsValues(t *testing.T) {
- p := fixture.NewScenario(t)
- for _, prepared := range []bool{false,true} {
-  var tuples []string
-  var want [][]any
-  for id, name := range strings.Fields(encodingCanonical) {
-   tuples = append(tuples,fmt.Sprintf("(%d,'%s'::name)",id,name))
-   want = append(want,[]any{int64(id),name,int64(id),name})
-  }
-  s := fixture.Select("SELECT id,encoding,pg_char_to_encoding(encoding) AS actual_id,pg_encoding_to_char(id) AS actual_name FROM (VALUES "+strings.Join(tuples,",")+") AS e(id,encoding) ORDER BY id", []string{"id","encoding","actual_id","actual_name"}, []string{"INT4","NAME","INT4","NAME"},want)
-  s.Prepared = prepared
-  p.Step(t,s)
-  tuples, want = nil,nil
-  for _, line := range strings.Split(encodingAliases,"\n") {
-   fields := strings.Fields(line)
-   id,err := strconv.Atoi(fields[1]); if err != nil { t.Fatal(err) }
-   tuples = append(tuples,"('"+fields[0]+"'::name)")
-   want = append(want,[]any{fields[0],int64(id)})
-  }
-  s = fixture.Select("SELECT encoding,pg_char_to_encoding(encoding) AS id FROM (VALUES "+strings.Join(tuples,",")+") AS e(encoding)", []string{"encoding","id"}, []string{"NAME","INT4"},want)
-  s.Prepared,s.Bag = prepared,true
-  p.Step(t,s)
-  for _, c := range []struct { input string; id int64 }{
-   {"",-1},{"not-an-encoding",-1},{"---",-1},{"UTF-8",6},{"u.t_f-8",6},{"Unicode",6},
-   {"UTF8"+strings.Repeat("-",60),6},{strings.Repeat("-",64)+"UTF8",-1},
-   // 59 ASCII bytes plus a 3-byte rune: the next rune crosses byte63.
-   {"UTF8"+strings.Repeat("-",55)+"界界",6},
-   // NAME keeps59 hyphens, one three-byte rune and U:63 bytes. Raw
-   // encoding lookup would incorrectly retain the entire UTF8 suffix.
-   {strings.Repeat("-",59)+"界UTF8",-1},
-  } {
-   s = fixture.Select("SELECT pg_char_to_encoding($1) AS id",[]string{"id"},[]string{"INT4"},[][]any{{c.id}},c.input)
-   s.Prepared = prepared; p.Step(t,s)
-  }
-  s = fixture.Select("SELECT $1::text::name AS clipped,pg_char_to_encoding($1::text) AS id",[]string{"clipped","id"},[]string{"NAME","INT4"},[][]any{{strings.Repeat("-",59)+"界U",int64(-1)}},strings.Repeat("-",59)+"界UTF8")
-  s.Prepared = prepared; p.Step(t,s)
-  s = fixture.Select("SELECT pg_char_to_encoding('UTF8'::text) AS text_id,pg_char_to_encoding('UTF8'::varchar) AS varchar_id,pg_char_to_encoding('UTF8'::name) AS name_id,pg_encoding_to_char(6::smallint) AS smallint_name",[]string{"text_id","varchar_id","name_id","smallint_name"},[]string{"INT4","INT4","INT4","NAME"},[][]any{{int64(6),int64(6),int64(6),"UTF8"}})
-  s.Prepared = prepared; p.Step(t,s)
-  for _, id := range []int64{-1,42,-2147483648,2147483647} {
-   s = fixture.Select("SELECT pg_encoding_to_char($1) AS encoding",[]string{"encoding"},[]string{"NAME"},[][]any{{""}},id)
-   s.Prepared = prepared; p.Step(t,s)
-  }
-  s = fixture.Select("SELECT pg_char_to_encoding(NULL) AS id,pg_encoding_to_char(NULL) AS encoding,pg_encoding_to_char(pg_char_to_encoding('UTF8')) AS roundtrip",[]string{"id","encoding","roundtrip"},[]string{"INT4","NAME","NAME"},[][]any{{nil,nil,"UTF8"}})
-  s.Prepared = prepared; p.Step(t,s)
- }
+	p := fixture.NewScenario(t)
+	for _, prepared := range []bool{false, true} {
+		var tuples []string
+		var want [][]any
+		for id, name := range strings.Fields(encodingCanonical) {
+			tuples = append(tuples, fmt.Sprintf("(%d,'%s'::name)", id, name))
+			want = append(want, []any{int64(id), name, int64(id), name})
+		}
+		s := fixture.Select("SELECT id,encoding,pg_char_to_encoding(encoding) AS actual_id,pg_encoding_to_char(id) AS actual_name FROM (VALUES "+strings.Join(tuples, ",")+") AS e(id,encoding) ORDER BY id", []string{"id", "encoding", "actual_id", "actual_name"}, []string{"INT4", "NAME", "INT4", "NAME"}, want)
+		s.Prepared = prepared
+		p.Step(t, s)
+		tuples, want = nil, nil
+		for _, line := range strings.Split(encodingAliases, "\n") {
+			fields := strings.Fields(line)
+			id, err := strconv.Atoi(fields[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			tuples = append(tuples, "('"+fields[0]+"'::name)")
+			want = append(want, []any{fields[0], int64(id)})
+		}
+		s = fixture.Select("SELECT encoding,pg_char_to_encoding(encoding) AS id FROM (VALUES "+strings.Join(tuples, ",")+") AS e(encoding)", []string{"encoding", "id"}, []string{"NAME", "INT4"}, want)
+		s.Prepared, s.Bag = prepared, true
+		p.Step(t, s)
+		for _, c := range []struct {
+			input string
+			id    int64
+		}{
+			{"", -1}, {"not-an-encoding", -1}, {"---", -1}, {"UTF-8", 6}, {"u.t_f-8", 6}, {"Unicode", 6},
+			{"UTF8" + strings.Repeat("-", 60), 6}, {strings.Repeat("-", 64) + "UTF8", -1},
+			// 59 ASCII bytes plus a 3-byte rune: the next rune crosses byte63.
+			{"UTF8" + strings.Repeat("-", 55) + "界界", 6},
+			// NAME keeps59 hyphens, one three-byte rune and U:63 bytes. Raw
+			// encoding lookup would incorrectly retain the entire UTF8 suffix.
+			{strings.Repeat("-", 59) + "界UTF8", -1},
+		} {
+			s = fixture.Select("SELECT pg_char_to_encoding($1) AS id", []string{"id"}, []string{"INT4"}, [][]any{{c.id}}, c.input)
+			s.Prepared = prepared
+			p.Step(t, s)
+		}
+		s = fixture.Select("SELECT $1::text::name AS clipped,pg_char_to_encoding($1::text) AS id", []string{"clipped", "id"}, []string{"NAME", "INT4"}, [][]any{{strings.Repeat("-", 59) + "界U", int64(-1)}}, strings.Repeat("-", 59)+"界UTF8")
+		s.Prepared = prepared
+		p.Step(t, s)
+		s = fixture.Select("SELECT pg_char_to_encoding('UTF8'::text) AS text_id,pg_char_to_encoding('UTF8'::varchar) AS varchar_id,pg_char_to_encoding('UTF8'::name) AS name_id,pg_encoding_to_char(6::smallint) AS smallint_name", []string{"text_id", "varchar_id", "name_id", "smallint_name"}, []string{"INT4", "INT4", "INT4", "NAME"}, [][]any{{int64(6), int64(6), int64(6), "UTF8"}})
+		s.Prepared = prepared
+		p.Step(t, s)
+		for _, id := range []int64{-1, 42, -2147483648, 2147483647} {
+			s = fixture.Select("SELECT pg_encoding_to_char($1) AS encoding", []string{"encoding"}, []string{"NAME"}, [][]any{{""}}, id)
+			s.Prepared = prepared
+			p.Step(t, s)
+		}
+		s = fixture.Select("SELECT pg_char_to_encoding(NULL) AS id,pg_encoding_to_char(NULL) AS encoding,pg_encoding_to_char(pg_char_to_encoding('UTF8')) AS roundtrip", []string{"id", "encoding", "roundtrip"}, []string{"INT4", "NAME", "NAME"}, [][]any{{nil, nil, "UTF8"}})
+		s.Prepared = prepared
+		p.Step(t, s)
+	}
 }

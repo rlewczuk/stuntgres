@@ -24,13 +24,19 @@ func (s *physicalCase) lockInventory(prepared bool, raw, source string) {
 	for _, d := range lockSettings {
 		var unit, extra any
 		value, origin := d.raw, "default"
-		if d.name == "deadlock_timeout" { unit, value, origin = "ms", raw, source }
-		if d.extra != "" { extra = d.extra }
+		if d.name == "deadlock_timeout" {
+			unit, value, origin = "ms", raw, source
+		}
+		if d.extra != "" {
+			extra = d.extra
+		}
 		want = append(want, []any{d.name, value, unit, "Lock Management", d.description, extra, d.context, "integer", origin, d.min, "2147483647", nil, d.raw, d.raw, nil, nil, false})
 	}
 	step := fixture.Select("SELECT "+physicalColumnsSQL+" FROM pg_settings WHERE "+lockPredicate+" ORDER BY name", physicalColumns, physicalTypes, want)
 	step.Prepared = prepared
-	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes) }
+	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+	}
 	s.run(step)
 }
 
@@ -38,18 +44,24 @@ func (s *physicalCase) lockReads(prepared bool, display string) {
 	s.t.Helper()
 	for _, d := range lockSettings {
 		value := d.show
-		if d.name == "deadlock_timeout" { value = display }
-		for _, query := range []struct{ sql, column string }{{"SHOW "+d.name, d.name}, {"SELECT current_setting("+physicalLiteral(d.name)+")", "current_setting"}} {
+		if d.name == "deadlock_timeout" {
+			value = display
+		}
+		for _, query := range []struct{ sql, column string }{{"SHOW " + d.name, d.name}, {"SELECT current_setting(" + physicalLiteral(d.name) + ")", "current_setting"}} {
 			step := clientText(query.sql, query.column, value)
 			step.Prepared = prepared
-			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, s.pg, query.column == "current_setting") }
+			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+				fixture.SettingsTextMetadata(t, rows, s.pg, query.column == "current_setting")
+			}
 			s.run(step)
 		}
 	}
 }
 
 func lockContext(name, context string) fixture.Diagnostic {
-	if context == "postmaster" { return physicalRestart(name) }
+	if context == "postmaster" {
+		return physicalRestart(name)
+	}
 	return physicalDiagnostic("55P02", fmt.Sprintf("parameter %q cannot be changed now", name))
 }
 
@@ -61,9 +73,13 @@ func (s *physicalCase) lockSentinel() {
 func (s *physicalCase) lockPeer() *physicalCase {
 	s.t.Helper()
 	pool := s.p.Memory
-	if s.pg { pool = s.p.Postgres }
+	if s.pg {
+		pool = s.p.Postgres
+	}
 	conn, err := pool.Conn(s.p.Ctx)
-	if err != nil { s.t.Fatal(err) }
+	if err != nil {
+		s.t.Fatal(err)
+	}
 	s.t.Cleanup(func() { conn.Close() })
 	return &physicalCase{s.t, s.p, conn, s.pg, s.recorder}
 }

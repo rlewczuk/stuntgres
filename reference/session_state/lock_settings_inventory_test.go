@@ -28,12 +28,14 @@ func TestReferenceLockSettingsInventory(t *testing.T) {
 		}
 		for _, query := range []struct{ sql, column string }{{"SHOW DEADLOCK_TIMEOUT", "deadlock_timeout"}, {"SELECT current_setting('DEADLOCK_TIMEOUT')", "current_setting"}} {
 			held, err := s.conn.PrepareContext(s.p.Ctx, query.sql)
-			if err != nil { s.t.Fatal(err) }
+			if err != nil {
+				s.t.Fatal(err)
+			}
 			s.run(clientText("SHOW deadlock_timeout", "deadlock_timeout", "1s"))
 			for _, tc := range []struct{ sql, want string }{{"SET deadlock_timeout='2s'", "2s"}, {"RESET deadlock_timeout", "1s"}} {
 				s.run(fixture.Exec(tc.sql, 0))
 				step := clientText(query.sql, query.column, tc.want)
-				fixture.RunStep(s.t, s.p.Ctx, fixture.HeldStatement{Executor:s.conn, Statement:held, SQL:query.sql}, s.recorder, step)
+				fixture.RunStep(s.t, s.p.Ctx, fixture.HeldStatement{Executor: s.conn, Statement: held, SQL: query.sql}, s.recorder, step)
 			}
 			held.Close()
 		}
@@ -44,7 +46,9 @@ func (s *physicalCase) lockAll(prepared bool) {
 	s.t.Helper()
 	query := "SHOW ALL"
 	stmt, err := s.conn.PrepareContext(s.p.Ctx, query)
-	if err != nil { s.t.Fatal(err) }
+	if err != nil {
+		s.t.Fatal(err)
+	}
 	defer stmt.Close()
 	var rows *sql.Rows
 	if prepared {
@@ -52,30 +56,50 @@ func (s *physicalCase) lockAll(prepared bool) {
 	} else {
 		rows, err = s.conn.QueryContext(s.p.Ctx, query)
 	}
-	if err != nil { s.t.Fatal(err) }
+	if err != nil {
+		s.t.Fatal(err)
+	}
 	defer rows.Close()
 	columns := []string{"name", "setting", "description"}
 	gotColumns, err := rows.Columns()
-	if err != nil || !reflect.DeepEqual(gotColumns, columns) { s.t.Fatal(gotColumns, err) }
+	if err != nil || !reflect.DeepEqual(gotColumns, columns) {
+		s.t.Fatal(gotColumns, err)
+	}
 	types, err := rows.ColumnTypes()
-	if err != nil || len(types) != len(columns) { s.t.Fatal(types, err) }
+	if err != nil || len(types) != len(columns) {
+		s.t.Fatal(types, err)
+	}
 	for i, typ := range types {
-		if typ.Name() != columns[i] || typ.DatabaseTypeName() != "TEXT" || typ.ScanType() != reflect.TypeFor[string]() { s.t.Fatal("SHOW ALL column", i, typ) }
+		if typ.Name() != columns[i] || typ.DatabaseTypeName() != "TEXT" || typ.ScanType() != reflect.TypeFor[string]() {
+			s.t.Fatal("SHOW ALL column", i, typ)
+		}
 		// SHOW utility columns are nonnullable, unlike pg_settings relation columns.
-		if nullable, known := typ.Nullable(); nullable || known == s.pg { s.t.Fatal("SHOW ALL nullability", typ.Name(), nullable, known) }
-		if length, known := typ.Length(); !known || length != math.MaxInt64 { s.t.Fatal("SHOW ALL length", typ.Name(), length, known) }
-		if precision, scale, known := typ.DecimalSize(); precision != 0 || scale != 0 || known { s.t.Fatal("SHOW ALL decimal size", typ.Name(), precision, scale, known) }
+		if nullable, known := typ.Nullable(); nullable || known == s.pg {
+			s.t.Fatal("SHOW ALL nullability", typ.Name(), nullable, known)
+		}
+		if length, known := typ.Length(); !known || length != math.MaxInt64 {
+			s.t.Fatal("SHOW ALL length", typ.Name(), length, known)
+		}
+		if precision, scale, known := typ.DecimalSize(); precision != 0 || scale != 0 || known {
+			s.t.Fatal("SHOW ALL decimal size", typ.Name(), precision, scale, known)
+		}
 	}
 	seen := map[string]bool{}
 	for rows.Next() {
 		var name, value, description string
-		if err := rows.Scan(&name, &value, &description); err != nil { s.t.Fatal(err) }
+		if err := rows.Scan(&name, &value, &description); err != nil {
+			s.t.Fatal(err)
+		}
 		for _, d := range lockSettings {
 			if name == d.name {
-				if seen[name] || value != d.show || description != d.description { s.t.Fatal("SHOW ALL", name, value, description) }
+				if seen[name] || value != d.show || description != d.description {
+					s.t.Fatal("SHOW ALL", name, value, description)
+				}
 				seen[name] = true
 			}
 		}
 	}
-	if err := rows.Err(); err != nil || len(seen) != 5 { s.t.Fatal("SHOW ALL inventory", seen, err) }
+	if err := rows.Err(); err != nil || len(seen) != 5 {
+		s.t.Fatal("SHOW ALL inventory", seen, err)
+	}
 }

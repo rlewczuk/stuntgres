@@ -40,14 +40,14 @@ func replicationReads(s *physicalCase, value, source string) {
 	} {
 		step := clientText(read.query, read.column, value)
 		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-			settingsTextMetadata(t, rows, s.pg, read.column == "current_setting")
+			fixture.SettingsTextMetadata(t, rows, s.pg, read.column == "current_setting")
 		}
 		s.run(step)
 	}
 	want := []any{"session_replication_role", value, nil, "Client Connection Defaults / Statement Behavior", "Sets the session's behavior for triggers and rewrite rules.", nil, "superuser", "enum", source, nil, nil, "{origin,replica,local}", "origin", "origin", nil, nil, false}
 	step := fixture.Select("SELECT "+physicalColumnsSQL+" FROM pg_settings WHERE name='session_replication_role'", physicalColumns, physicalTypes, [][]any{want})
 	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
 	}
 	s.run(step)
 }

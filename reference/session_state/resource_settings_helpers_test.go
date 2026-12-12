@@ -63,22 +63,35 @@ var resourceSettings = []resourceSetting{
 	{"work_mem", "user", "kB", "Memory", "integer", "4096", "4096", "4MB", "64", "2147483647", "", "Sets the maximum memory to be used for query workspaces.", "This much memory can be used by each internal sort operation and hash table before switching to temporary disk files."},
 }
 
-func resourceNullable(s string) any { if s == "" { return nil }; return s }
+func resourceNullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
 
 func (s *physicalCase) resourceInitial(d resourceSetting) (string, string, string) {
-	if s.pg && d.name == "max_prepared_transactions" { return "100", "100", "command line" }
-	if s.pg && (d.name == "shared_buffers" || d.name == "dynamic_shared_memory_type") { return d.raw, d.show, "configuration file" }
+	if s.pg && d.name == "max_prepared_transactions" {
+		return "100", "100", "command line"
+	}
+	if s.pg && (d.name == "shared_buffers" || d.name == "dynamic_shared_memory_type") {
+		return d.raw, d.show, "configuration file"
+	}
 	return d.raw, d.show, "default"
 }
 
 func (s *physicalCase) resourceValue(name, show, raw, source string, prepared bool) {
 	s.t.Helper()
-	for _, query := range []struct{ sql, column string }{{"SHOW "+name, strings.ToLower(name)}, {"SELECT current_setting($1)", "current_setting"}} {
+	for _, query := range []struct{ sql, column string }{{"SHOW " + name, strings.ToLower(name)}, {"SELECT current_setting($1)", "current_setting"}} {
 		args := []any(nil)
-		if query.column == "current_setting" { args = []any{name} }
+		if query.column == "current_setting" {
+			args = []any{name}
+		}
 		step := fixture.Select(query.sql, []string{query.column}, []string{"TEXT"}, [][]any{{show}}, args...)
 		step.Prepared = prepared
-		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, s.pg, query.column == "current_setting") }
+		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+			fixture.SettingsTextMetadata(t, rows, s.pg, query.column == "current_setting")
+		}
 		s.run(step)
 	}
 	step := fixture.Select("SELECT setting,source FROM pg_settings WHERE name=$1", []string{"setting", "source"}, []string{"TEXT", "TEXT"}, [][]any{{raw, source}}, strings.ToLower(name))
@@ -98,6 +111,8 @@ func resourceTempError(input string) fixture.Diagnostic {
 
 func resourcePredicate() string {
 	names := make([]string, len(resourceSettings))
-	for i, d := range resourceSettings { names[i] = physicalLiteral(d.name) }
-	return "name IN ("+strings.Join(names, ",")+")"
+	for i, d := range resourceSettings {
+		names[i] = physicalLiteral(d.name)
+	}
+	return "name IN (" + strings.Join(names, ",") + ")"
 }

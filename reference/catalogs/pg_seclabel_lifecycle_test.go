@@ -35,30 +35,48 @@ func TestReferencePgSeclabelLifecycle(t *testing.T) {
 		}
 
 		var dump bytes.Buffer
-		if err := stuntgres.Dump(p.Ctx, p.Native, &dump); err != nil { t.Fatal(err) }
+		if err := stuntgres.Dump(p.Ctx, p.Native, &dump); err != nil {
+			t.Fatal(err)
+		}
 		if dump.Len() == 0 || bytes.Contains(bytes.ToUpper(dump.Bytes()), []byte("SECURITY LABEL")) {
 			t.Fatal("dump must contain real user data and no fabricated assignments")
 		}
 		retained, err := b.DB.QueryContext(p.Ctx, pgSeclabelSelect)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		defer retained.Close()
 		columns, err := retained.ColumnTypes()
-		if err != nil || len(columns) != 5 { t.Fatal("retained descriptors", columns, err) }
-		if err := stuntgres.Reset(p.Ctx, p.Native); err != nil { t.Fatal(err) }
+		if err != nil || len(columns) != 5 {
+			t.Fatal("retained descriptors", columns, err)
+		}
+		if err := stuntgres.Reset(p.Ctx, p.Native); err != nil {
+			t.Fatal(err)
+		}
 		pgSeclabelIdentity(t, p, b, c)
 		pgSeclabelEmpty(t, p, b, c)
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, pgSeclabelMetadata(b, held.SQL))
 		pgSeclabelError(t, p, b, c, q, pgSeclabelAbsent())
 		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT relname::text FROM pg_catalog.pg_class WHERE relnamespace='public'::regnamespace AND relname='sl_sentinel'", []string{"relname"}, []string{"TEXT"}, nil))
-		if retained.Next() || retained.Err() != nil { t.Fatal("retained empty cursor", retained.Err()) }
-		if err := retained.Close(); err != nil { t.Fatal(err) }
+		if retained.Next() || retained.Err() != nil {
+			t.Fatal("retained empty cursor", retained.Err())
+		}
+		if err := retained.Close(); err != nil {
+			t.Fatal(err)
+		}
 		var names []string
 		for i, typ := range columns {
 			names = append(names, typ.Name())
-			if typ.DatabaseTypeName() != pgSeclabelTypes[i] { t.Fatal("retained type", i, typ) }
+			if typ.DatabaseTypeName() != pgSeclabelTypes[i] {
+				t.Fatal("retained type", i, typ)
+			}
 		}
-		if !reflect.DeepEqual(names, pgSeclabelColumns) { t.Fatal("retained names", names) }
-		if err := stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(dump.Bytes())); err != nil { t.Fatal(err) }
+		if !reflect.DeepEqual(names, pgSeclabelColumns) {
+			t.Fatal("retained names", names)
+		}
+		if err := stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(dump.Bytes())); err != nil {
+			t.Fatal(err)
+		}
 		pgSeclabelIdentity(t, p, b, c)
 		pgSeclabelSentinel(t, p, b, c)
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, pgSeclabelMetadata(b, held.SQL))
@@ -69,9 +87,13 @@ func TestReferencePgSeclabelLifecycle(t *testing.T) {
 		bad := append([]byte(nil), dump.Bytes()...)
 		bad = append(bad, []byte("\nCREATE TABLE public.sl_unpublished(v INT);\nSECURITY LABEL ON TABLE public.sl_sentinel IS 'secret';\n")...)
 		err = stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(bad))
-		if err == nil { t.Fatal("Restore accepted SECURITY LABEL") }
+		if err == nil {
+			t.Fatal("Restore accepted SECURITY LABEL")
+		}
 		want := pgSeclabelDiagnostic("0A000", "restore accepts only CREATE/ALTER/DROP SCHEMA, CREATE TABLE/SEQUENCE/VIEW/INDEX/POLICY/RULE, materialized extension dependency ALTER, row-security/existing-index/eligible NOT VALID ALTER TABLE, INSERT, deferred reference DEFAULT, database-local COMMENT, generated sequence ownership/state and SET SESSION AUTHORIZATION")
-		if got := fixture.ExtractDiagnostic(t, err); got != want { t.Fatalf("Restore diagnostic got=%#v want=%#v", got, want) }
+		if got := fixture.ExtractDiagnostic(t, err); got != want {
+			t.Fatalf("Restore diagnostic got=%#v want=%#v", got, want)
+		}
 		pgSeclabelIdentity(t, p, b, c)
 		pgSeclabelSentinel(t, p, b, c)
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, pgSeclabelMetadata(b, held.SQL))

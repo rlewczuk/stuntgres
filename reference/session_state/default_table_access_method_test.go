@@ -73,7 +73,7 @@ func defaultAMMetadata(s *physicalCase, custom, prepared bool) {
 	}
 	step := fixture.Select("SELECT "+physicalColumnsSQL+" FROM pg_settings WHERE name='default_table_access_method'", physicalColumns, physicalTypes, [][]any{want})
 	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
 	}
 	defaultAMRun(s, prepared, step)
 }
@@ -88,7 +88,7 @@ func TestReferenceDefaultTableAccessMethodValues(t *testing.T) {
 				defaultAMRun(s, prepared, fixture.Select("SELECT relam=2 AS builtin FROM pg_class WHERE oid='dam_base'::regclass", []string{"builtin"}, []string{"BOOL"}, [][]any{{true}}))
 				defaultAMSet(s, "settings_heap", prepared)
 				step := clientText("SELECT set_config('default_table_access_method','settings_heap',false)", "set_config", "settings_heap")
-				step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, s.pg, true) }
+				step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { fixture.SettingsTextMetadata(t, rows, s.pg, true) }
 				defaultAMRun(s, prepared, step)
 				s.clientReads(defaultAMSetting, "settings_heap", prepared)
 				defaultAMMetadata(s, true, prepared)

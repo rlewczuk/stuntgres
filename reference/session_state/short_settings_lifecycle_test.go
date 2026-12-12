@@ -23,17 +23,34 @@ func TestReferenceShortSettingsLifecycle(t *testing.T) {
 					continue
 				}
 				alternate := "on"
-				if strings.HasPrefix(d.name, "enable_") { alternate = "off" }
-				if d.name == "DateStyle" { alternate = "SQL, DMY" }
-				if d.name == "work_mem" { alternate = "1024" }
-				if d.name == "log_min_messages" { alternate = "error" }
-				altShow := alternate; if d.name == "work_mem" { altShow = "1MB" }
-				query := "SET "+d.name+"="+physicalLiteral(alternate)
-				held, err := s.conn.PrepareContext(s.p.Ctx, query); if err != nil { s.t.Fatal(err) }
+				if strings.HasPrefix(d.name, "enable_") {
+					alternate = "off"
+				}
+				if d.name == "DateStyle" {
+					alternate = "SQL, DMY"
+				}
+				if d.name == "work_mem" {
+					alternate = "1024"
+				}
+				if d.name == "log_min_messages" {
+					alternate = "error"
+				}
+				altShow := alternate
+				if d.name == "work_mem" {
+					altShow = "1MB"
+				}
+				query := "SET " + d.name + "=" + physicalLiteral(alternate)
+				held, err := s.conn.PrepareContext(s.p.Ctx, query)
+				if err != nil {
+					s.t.Fatal(err)
+				}
 				s.shortRead(d.name, show, raw, source, prepared) // Prepare is inert.
 				held.Close()
-				readQuery := "SELECT current_setting("+physicalLiteral(d.name)+")"
-				reader, err := s.conn.PrepareContext(s.p.Ctx, readQuery); if err != nil { s.t.Fatal(err) }
+				readQuery := "SELECT current_setting(" + physicalLiteral(d.name) + ")"
+				reader, err := s.conn.PrepareContext(s.p.Ctx, readQuery)
+				if err != nil {
+					s.t.Fatal(err)
+				}
 				s.developerExec("BEGIN", prepared)
 				s.developerExec(query, prepared)
 				s.developerExec("COMMIT", prepared)
@@ -70,12 +87,21 @@ func TestReferenceShortSettingsLifecycle(t *testing.T) {
 		// Materialized metadata belongs to native Rows, not the live store.
 		if !s.pg {
 			retained, err := s.conn.QueryContext(s.p.Ctx, "SELECT setting,source FROM pg_settings WHERE name='enable_seqscan'")
-			if err != nil { s.t.Fatal(err) }
+			if err != nil {
+				s.t.Fatal(err)
+			}
 			s.developerExec("SET enable_seqscan=off", false)
-			if !retained.Next() { s.t.Fatal(retained.Err()) }
+			if !retained.Next() {
+				s.t.Fatal(retained.Err())
+			}
 			var value, source string
-			if err := retained.Scan(&value, &source); err != nil || value != "on" || source != "default" { s.t.Fatal(value, source, err) }
-			if retained.Next() || retained.Err() != nil { s.t.Fatal(retained.Err()) }; retained.Close()
+			if err := retained.Scan(&value, &source); err != nil || value != "on" || source != "default" {
+				s.t.Fatal(value, source, err)
+			}
+			if retained.Next() || retained.Err() != nil {
+				s.t.Fatal(retained.Err())
+			}
+			retained.Close()
 			s.shortRead("enable_seqscan", "off", "off", "session", true)
 			s.shortControls(map[string][2]string{"enable_seqscan": {"off", "off"}})
 			s.shortRead("enable_seqscan", "off", "off", "session", true)
@@ -83,19 +109,49 @@ func TestReferenceShortSettingsLifecycle(t *testing.T) {
 		}
 		// Own exactly one physical borrower after closing the peer.
 		peer.conn.Close()
-		pool := s.p.Memory; if s.pg { pool = s.p.Postgres }
-		pool.SetMaxOpenConns(1); pool.SetMaxIdleConns(0); pool.SetMaxIdleConns(1)
-		for _, name := range []string{"enable_seqscan", "log_parser_stats"} { value := "on"; if name == "enable_seqscan" { value = "off" }; s.developerExec("SET "+name+"="+value, false) }
+		pool := s.p.Memory
+		if s.pg {
+			pool = s.p.Postgres
+		}
+		pool.SetMaxOpenConns(1)
+		pool.SetMaxIdleConns(0)
+		pool.SetMaxIdleConns(1)
+		for _, name := range []string{"enable_seqscan", "log_parser_stats"} {
+			value := "on"
+			if name == "enable_seqscan" {
+				value = "off"
+			}
+			s.developerExec("SET "+name+"="+value, false)
+		}
 		identity := fixture.SettingsPhysical(s.t, s.conn)
 		s.conn.Close()
-		conn, err := pool.Conn(s.p.Ctx); if err != nil { s.t.Fatal(err) }; s.conn = conn
-		if fixture.SettingsPhysical(s.t, conn) != identity { s.t.Fatal("physical connection not reused") }
+		conn, err := pool.Conn(s.p.Ctx)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		s.conn = conn
+		if fixture.SettingsPhysical(s.t, conn) != identity {
+			s.t.Fatal("physical connection not reused")
+		}
 		s.shortRead("enable_seqscan", "off", "off", "session", true)
 		s.shortRead("log_parser_stats", "on", "on", "session", true)
-		if err := conn.Raw(func(any) error { return driver.ErrBadConn }); !errors.Is(err, driver.ErrBadConn) { s.t.Fatal(err) }; conn.Close()
-		replacement, err := pool.Conn(s.p.Ctx); if err != nil { s.t.Fatal(err) }; defer replacement.Close(); s.conn = replacement
-		if fixture.SettingsPhysical(s.t, replacement) == identity { s.t.Fatal("physical connection not replaced") }
-		for _, d := range shortSettings { show, raw, source, _ := shortInitial(d, s.pg); s.shortRead(d.name, show, raw, source, true) }
+		if err := conn.Raw(func(any) error { return driver.ErrBadConn }); !errors.Is(err, driver.ErrBadConn) {
+			s.t.Fatal(err)
+		}
+		conn.Close()
+		replacement, err := pool.Conn(s.p.Ctx)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		defer replacement.Close()
+		s.conn = replacement
+		if fixture.SettingsPhysical(s.t, replacement) == identity {
+			s.t.Fatal("physical connection not replaced")
+		}
+		for _, d := range shortSettings {
+			show, raw, source, _ := shortInitial(d, s.pg)
+			s.shortRead(d.name, show, raw, source, true)
+		}
 		s.shortSentinel()
 	})
 }
@@ -105,18 +161,28 @@ func TestReferenceShortSettingsSimulationSmoke(t *testing.T) {
 		s.shortCreateSentinel()
 		s.developerExec("SET enable_seqscan=off", true)
 		s.shortRead("enable_seqscan", "off", "off", "session", true)
-		for _, name := range shortStages { s.developerExec("SET "+name+"=on", true) }
+		for _, name := range shortStages {
+			s.developerExec("SET "+name+"=on", true)
+		}
 		s.shortSnapshot([]string{"on", "on", "on", "off"}, []string{"session", "session", "session", "default"}, true)
 		s.run(physicalError("SET log_statement_stats=on", shortConflict("log_statement_stats"), true, false))
 		s.shortSnapshot([]string{"on", "on", "on", "off"}, []string{"session", "session", "session", "default"}, false)
-		for _, name := range shortStages { s.developerExec("SET "+name+"=off", true) }
+		for _, name := range shortStages {
+			s.developerExec("SET "+name+"=off", true)
+		}
 		s.developerExec("SET log_statement_stats=on", true)
 		s.shortRead("log_statement_stats", "on", "on", "session", true)
 		s.developerExec("RESET ALL", true)
-		for _, d := range shortSettings { if strings.HasPrefix(d.name, "enable_") || strings.HasSuffix(d.name, "_stats") { s.shortRead(d.name, d.show, d.boot, "default", true) } }
+		for _, d := range shortSettings {
+			if strings.HasPrefix(d.name, "enable_") || strings.HasSuffix(d.name, "_stats") {
+				s.shortRead(d.name, d.show, d.boot, "default", true)
+			}
+		}
 		s.run(physicalError("SET fsync='bogus'", developerContext(developerSetting{name: "fsync", context: "sighup"}), true, false))
 		fsyncValue, fsyncSource := "on", "default"
-		if s.pg { fsyncValue, fsyncSource = "off", "command line" }
+		if s.pg {
+			fsyncValue, fsyncSource = "off", "command line"
+		}
 		s.shortRead("fsync", fsyncValue, fsyncValue, fsyncSource, true)
 		s.developerExec("SET work_mem='1MB'", true)
 		s.shortRead("work_mem", "1MB", "1024", "session", true)

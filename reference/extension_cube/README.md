@@ -16,7 +16,9 @@ normalization.
 
 - Cube: `RUN='^TestReferenceCube'`
 - Earth: `RUN='^TestReferenceEarth'`
-- extension prerequisite closure: `RUN='^TestReferenceExtensionDependencies'`
+- Extension prerequisite closure: `RUN='^TestReferenceExtensionDependencies'`
+- Inner/composed joins and projection demand: `RUN='^TestReference(QueryJoins|ProjectionDemand)'`
+- Physical-session adapter, settings call-output labels and statistics settings: `RUN='^TestReference(Session(PhysicalControls|DecimalInteger|Reset|AdapterCancellation|ShowCommand)|Settings(CallOutput|Consumers|MigratedLocal|BooleanBytes)|StatisticsSettings)'`
 
 ### Cube fixtures
 

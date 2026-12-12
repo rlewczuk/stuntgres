@@ -26,10 +26,10 @@ func (s *physicalCase) tablespaceSentinel() {
 // ALTER and explicit-index cases cannot pass by relying on CREATE TABLE's guard.
 func TestReferenceDefaultTablespaceCreationEntrypoints(t *testing.T) {
 	cases := []struct {
-		name string
-		setup []string
-		query string
-		count int64
+		name   string
+		setup  []string
+		query  string
+		count  int64
 		absent []string
 	}{
 		{"table", nil, "CREATE TABLE ts_new(v INT)", 0, []string{"ts_new"}},
@@ -69,17 +69,23 @@ func TestReferenceDefaultTablespaceCreationEntrypoints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, global := range []bool{false, true} {
 				name := "empty"
-				if global { name = "global" }
+				if global {
+					name = "global"
+				}
 				t.Run(name, func(t *testing.T) {
 					physicalCases(t, nil, func(s *physicalCase) {
 						if tc.name == "schema" {
 							defer func() {
-								if _, err := s.conn.ExecContext(s.p.Ctx, "DROP SCHEMA IF EXISTS ts_schema CASCADE"); err != nil { s.t.Error(err) }
+								if _, err := s.conn.ExecContext(s.p.Ctx, "DROP SCHEMA IF EXISTS ts_schema CASCADE"); err != nil {
+									s.t.Error(err)
+								}
 							}()
 						}
 						s.run(fixture.Exec("CREATE TABLE ts_sentinel(v INT)", 0))
 						s.run(fixture.Exec("INSERT INTO ts_sentinel VALUES(73)", 1))
-						for _, q := range tc.setup { s.run(fixture.Exec(q, 0)) }
+						for _, q := range tc.setup {
+							s.run(fixture.Exec(q, 0))
+						}
 						if global {
 							s.run(fixture.Exec("SET default_tablespace='pg_global'", 0))
 							s.run(physicalError(tc.query, defaultTablespaceGlobal(), false, false))
@@ -88,12 +94,16 @@ func TestReferenceDefaultTablespaceCreationEntrypoints(t *testing.T) {
 								s.tablespaceAbsent("pg_type", "typname", object)
 								s.tablespaceAbsent("pg_constraint", "conname", object)
 							}
-							if tc.name == "schema" { s.tablespaceAbsent("pg_namespace", "nspname", "ts_schema") }
+							if tc.name == "schema" {
+								s.tablespaceAbsent("pg_namespace", "nspname", "ts_schema")
+							}
 							if tc.name == "alter-add-identity" {
 								s.run(fixture.Select("SELECT attidentity::text,atthasdef FROM pg_attribute WHERE attrelid='ts_identity'::regclass AND attname='v'", []string{"attidentity", "atthasdef"}, []string{"TEXT", "BOOL"}, [][]any{{"", false}}))
 								s.run(fixture.Select("SELECT count(*) FROM pg_attrdef WHERE adrelid='ts_identity'::regclass", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 							}
-						} else { s.run(fixture.Exec(tc.query, tc.count)) }
+						} else {
+							s.run(fixture.Exec(tc.query, tc.count))
+						}
 						s.tablespaceSentinel()
 					})
 				})
@@ -112,7 +122,9 @@ func TestReferenceDefaultTablespaceTemporaryAndPartitionDefaults(t *testing.T) {
 			"CREATE TABLE pg_temp.ts_qualified(v INT)", "CREATE INDEX ts_qualified_idx ON pg_temp.ts_qualified(v)",
 			"CREATE TEMP SEQUENCE ts_temp_seq", "CREATE TEMP VIEW ts_temp_view AS SELECT 1 AS v",
 			"CREATE OR REPLACE VIEW ts_existing AS SELECT 2 AS v", "CREATE DOMAIN ts_domain AS INT", "CREATE TYPE ts_enum AS ENUM('one')",
-		} { s.run(fixture.Exec(q, 0)) }
+		} {
+			s.run(fixture.Exec(q, 0))
+		}
 		s.run(fixture.Select("SELECT v FROM ts_existing", []string{"v"}, []string{"INT4"}, [][]any{{int64(2)}}))
 		s.run(fixture.Exec("INSERT INTO ts_temp VALUES(73)", 1))
 		s.run(fixture.Exec("SET default_tablespace='pg_default'", 0))

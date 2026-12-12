@@ -87,7 +87,7 @@ func TestReferenceSettingsLocalDiagnostics(t *testing.T) {
 		if errors.As(err, &state) {
 			t.Fatal("aborted Commit fabricated a SQLSTATE", err)
 		}
-		fixture.RunStep(t, p.Ctx, c, record, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+		fixture.RunStep(t, p.Ctx, c, record, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 		fixture.RunStep(t, p.Ctx, c, record, fixture.Exec("RESET application_name", 0))
 	}
 }
@@ -114,7 +114,7 @@ func TestReferenceSettingsLocalAliases(t *testing.T) {
 			defer tx.Rollback()
 			run(tx, fixture.Prepared(fixture.Exec("SET LOCAL SCHEMA 'local_path'", 0)))
 			run(tx, fixture.Select("SELECT current_schema", []string{"current_schema"}, []string{"NAME"}, [][]any{{"local_path"}}))
-			run(tx, localReferenceSelect(backend.PG, "SELECT v FROM t", "v", "local"))
+			run(tx, fixture.LocalReferenceSelect(backend.PG, "SELECT v FROM t", "v", "local"))
 			if commit {
 				err = tx.Commit()
 			} else {
@@ -123,11 +123,11 @@ func TestReferenceSettingsLocalAliases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			run(c, localReferenceSelect(backend.PG, "SELECT v FROM t", "v", "public"))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SELECT v FROM t", "v", "public"))
 		}
 		for _, tc := range []struct{ q, want string }{{"SET SCHEMA 'Mixed Name'", `"Mixed Name"`}, {"SET SESSION SCHEMA 'a,b'", `"a,b"`}, {"SET SCHEMA 'a\"b'", `"a""b"`}, {"SET SCHEMA ''", `""`}} {
 			run(c, fixture.Exec(tc.q, 0))
-			run(c, localReferenceSelect(backend.PG, "SHOW search_path", "search_path", tc.want))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW search_path", "search_path", tc.want))
 		}
 		for _, tc := range []struct{ q, token string }{{"SET SCHEMA public", "public"}, {"SET SCHEMA DEFAULT", "DEFAULT"}} {
 			s := fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "42601", Message: `syntax error at or near "` + tc.token + `"`, Position: "12"})
@@ -162,9 +162,9 @@ func TestReferenceSettingsLocalConsumers(t *testing.T) {
 			}
 			defer captured.Close()
 			run(tx, fixture.Exec("SET LOCAL standard_conforming_strings=off", 0))
-			run(tx, localReferenceSelect(backend.PG, `SELECT set_config('application_name','a\nb',false)`, "set_config", `a\x0ab`))
+			run(tx, fixture.LocalReferenceSelect(backend.PG, `SELECT set_config('application_name','a\nb',false)`, "set_config", `a\x0ab`))
 			// Unlike application_name, this string does not normalize control bytes.
-			run(tx, localReferenceSelect(backend.PG, `SELECT set_config('demo.literal','a\nb',false)`, "set_config", "a\nb"))
+			run(tx, fixture.LocalReferenceSelect(backend.PG, `SELECT set_config('demo.literal','a\nb',false)`, "set_config", "a\nb"))
 			rows, err := captured.QueryContext(p.Ctx)
 			if err != nil {
 				t.Fatal(err)
@@ -185,11 +185,11 @@ func TestReferenceSettingsLocalConsumers(t *testing.T) {
 			if err = tx.Rollback(); err != nil {
 				t.Fatal(err)
 			}
-			run(c, localReferenceSelect(backend.PG, "SHOW standard_conforming_strings", "standard_conforming_strings", "on"))
-			run(c, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", baseline))
-			run(c, localReferenceSelect(backend.PG, "SHOW demo.literal", "demo.literal", "b"))
-			run(c, localReferenceSelect(backend.PG, `SELECT set_config('demo.literal','a\nb',true)`, "set_config", `a\nb`))
-			run(c, localReferenceSelect(backend.PG, "SHOW demo.literal", "demo.literal", "b"))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW standard_conforming_strings", "standard_conforming_strings", "on"))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", baseline))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW demo.literal", "demo.literal", "b"))
+			run(c, fixture.LocalReferenceSelect(backend.PG, `SELECT set_config('demo.literal','a\nb',true)`, "set_config", `a\nb`))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW demo.literal", "demo.literal", "b"))
 			run(c, fixture.Exec("CREATE TABLE timeout_local(v TEXT)", 0))
 			peer, err := backend.DB.Conn(p.Ctx)
 			if err != nil {
@@ -215,8 +215,8 @@ func TestReferenceSettingsLocalConsumers(t *testing.T) {
 			if err = blocker.Rollback(); err != nil {
 				t.Fatal(err)
 			}
-			run(c, localReferenceSelect(backend.PG, "SHOW statement_timeout", "statement_timeout", "0"))
-			run(c, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", baseline))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW statement_timeout", "statement_timeout", "0"))
+			run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", baseline))
 			run(c, fixture.Exec("DROP TABLE timeout_local", 0))
 		}
 	}

@@ -10,14 +10,20 @@ import (
 func TestReferenceDefaultTablespaceLifecycle(t *testing.T) {
 	physicalCases(t, nil, func(s *physicalCase) {
 		pool := s.p.Memory
-		if s.pg { pool = s.p.Postgres }
+		if s.pg {
+			pool = s.p.Postgres
+		}
 		peer, err := pool.Conn(s.p.Ctx)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer peer.Close()
 		other := &physicalCase{s.t, s.p, peer, s.pg, s.recorder}
 		const heldSQL = "CREATE TABLE ts_transaction_held(v INT)"
 		held, err := s.conn.PrepareContext(s.p.Ctx, heldSQL)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer held.Close()
 		s.run(fixture.Exec("SET default_tablespace='pg_global'", 0))
 		s.tablespaceReads("pg_global", "session")
@@ -48,7 +54,9 @@ func TestReferenceDefaultTablespaceLifecycle(t *testing.T) {
 					s.tablespaceReads("pg_global", "session")
 					s.run(physicalError("CREATE TABLE ts_commit_blocked(v INT)", defaultTablespaceGlobal(), false, false))
 					s.run(fixture.Exec("RESET default_tablespace", 0))
-				} else { s.tablespaceReads("", "default") }
+				} else {
+					s.tablespaceReads("", "default")
+				}
 			}
 		}
 		fixture.RunStep(s.t, s.p.Ctx, fixture.HeldStatement{Executor: s.conn, Statement: held, SQL: heldSQL}, s.recorder, fixture.Exec(heldSQL, 0))
@@ -79,9 +87,11 @@ func defaultTablespacePhysical(t *testing.T) {
 		s.run(fixture.Exec("CREATE TABLE ts_sentinel(v INT)", 0))
 		s.run(fixture.Exec("INSERT INTO ts_sentinel VALUES(73)", 1))
 		const directory = "/tmp/stuntgres_tablespace_contract_absent/location"
-		query := "CREATE TABLESPACE ts_physical LOCATION '"+directory+"'"
+		query := "CREATE TABLESPACE ts_physical LOCATION '" + directory + "'"
 		d := physicalDiagnostic("0A000", "CREATE TABLESPACE physical locations are unsupported in embedded mode")
-		if s.pg { d = physicalDiagnostic("58P01", "directory \""+directory+"\" does not exist") }
+		if s.pg {
+			d = physicalDiagnostic("58P01", "directory \""+directory+"\" does not exist")
+		}
 		s.run(physicalError(query, d, false, false))
 		s.tablespaceAbsent("pg_tablespace", "spcname", "ts_physical")
 		s.run(physicalError("SET default_tablespace='ts_physical'", clientInvalid("default_tablespace", "ts_physical", "Tablespace \"ts_physical\" does not exist.", ""), false, false))

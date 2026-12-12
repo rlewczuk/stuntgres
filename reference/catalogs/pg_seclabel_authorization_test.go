@@ -88,8 +88,12 @@ func pgSeclabelTransactions(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 				pgSeclabelExec(t, p, b, c, begin, "SAVEPOINT sl_recover")
 				pgSeclabelEmpty(t, p, b, c)
 				want := pgSeclabelAbsent()
-				if q == held.SQL && q != "SECURITY LABEL ON TABLE public.sl_sentinel IS 'secret'" { want = pgSeclabelProvider("missing") }
-				if begin == "BEGIN READ ONLY" { want = pgSeclabelReadOnly() }
+				if q == held.SQL && q != "SECURITY LABEL ON TABLE public.sl_sentinel IS 'secret'" {
+					want = pgSeclabelProvider("missing")
+				}
+				if begin == "BEGIN READ ONLY" {
+					want = pgSeclabelReadOnly()
+				}
 				pgSeclabelError(t, p, b, x, q, want)
 				aborted := fixture.ErrorDiagnostic("SELECT count(*) FROM pg_catalog.pg_seclabel", pgSeclabelAborted())
 				aborted.SelectRows, aborted.ErrorStage = true, "execute"
@@ -106,7 +110,9 @@ func pgSeclabelTransactions(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 			pgSeclabelError(t, p, b, x, q, pgSeclabelAborted())
 			pgSeclabelExec(t, p, b, c, "ROLLBACK TO SAVEPOINT sl_recover")
 			want := pgSeclabelAbsent()
-			if q != "SECURITY LABEL ON TABLE public.sl_sentinel IS 'secret'" { want = pgSeclabelProvider("missing") }
+			if q != "SECURITY LABEL ON TABLE public.sl_sentinel IS 'secret'" {
+				want = pgSeclabelProvider("missing")
+			}
 			pgSeclabelError(t, p, b, x, q, want)
 			pgSeclabelExec(t, p, b, c, "ROLLBACK")
 			pgSeclabelSentinel(t, p, b, c)
@@ -120,11 +126,17 @@ func pgSeclabelTransactions(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 		ctx, cancel := context.WithCancel(p.Ctx)
 		cancel()
 		stmt, err := c.PrepareContext(ctx, q)
-		if stmt != nil { stmt.Close() }
-		if stmt != nil || !errors.Is(err, context.Canceled) { t.Fatalf("canceled Prepare handle=%v error=%v", stmt, err) }
+		if stmt != nil {
+			stmt.Close()
+		}
+		if stmt != nil || !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled Prepare handle=%v error=%v", stmt, err)
+		}
 		for _, x := range []fixture.Executor{c, held} {
 			result, err := x.ExecContext(ctx, q)
-			if result != nil || !errors.Is(err, context.Canceled) { t.Fatalf("canceled Exec result=%v error=%v", result, err) }
+			if result != nil || !errors.Is(err, context.Canceled) {
+				t.Fatalf("canceled Exec result=%v error=%v", result, err)
+			}
 		}
 		pgSeclabelError(t, p, b, held, q, pgSeclabelAbsent())
 	}

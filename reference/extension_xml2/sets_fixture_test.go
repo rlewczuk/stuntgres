@@ -14,7 +14,7 @@ const xml2SetsItems = "<i><a>A<b>B</b>C</a></i><i><a>D&amp;E</a></i>"
 
 type xml2SetCall struct {
 	name, signature, expression, healthy string
-	args []any
+	args                                 []any
 }
 
 func xml2SetCalls() []xml2SetCall {

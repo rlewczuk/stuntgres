@@ -137,7 +137,7 @@ func (s *physicalCase) loggingMetadata(tc loggingSetting, value, source string, 
 		s.t.Fatal(err)
 	}
 	defer rows.Close()
-	statisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
+	fixture.StatisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
 	if !rows.Next() {
 		s.t.Fatal("missing logging metadata", tc.name, rows.Err())
 	}

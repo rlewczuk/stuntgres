@@ -358,9 +358,9 @@ func TestReferenceDblinkAsyncMultiCommand(t *testing.T) {
 
 		s.run(s.asyncInt4(dblinkAsyncSendSQL, int64(1), name, "SET application_name = 'dba_cmd'"))
 		dblinkQueryError(s, dblinkAsyncGetFlag, fixture.Diagnostic{
-			Code:   "42804",
+			Code:    "42804",
 			Message: "function return row and query-specified return row do not match",
-			Detail: "Returned type text at ordinal position 1, but query expects integer.",
+			Detail:  "Returned type text at ordinal position 1, but query expects integer.",
 		}, name, false)
 		s.run(fixture.Select(dblinkAsyncGetFlag, []string{"n"}, []string{"INT4"}, nil, name, false))
 

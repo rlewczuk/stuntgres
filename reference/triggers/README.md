@@ -28,10 +28,14 @@ Inspect raw structural carriers independently from semantic deparse and executio
 
 Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` delegates to `fixture.Main`.
 Catalog helpers remain with `pg_trigger_*_test.go`; shared catalog helpers remain
-in `reference/fixture`.
+in `reference/fixture`. `pg_notify_helpers_test.go` owns `pg_notify` receiver/sender
+helpers (native `stuntgres.WaitForNotification` and bounded pgx `WaitForNotification`,
+with 100 ms terminal absence probes).
 
 Use `make check RUN='...'`, adding `REFERENCE=1` for the oracle.
 
 - Executable catalog: `RUN='^TestReferencePGTrigger'`
 - Event triggers: `RUN='^TestReference(EventTrigger|PGEventTriggerCatalog|ExtensionOwnershipCommandInspection)'`
 - DML-trigger lifecycle: `RUN='^TestReferenceTriggerDDL'`
+- Rewrite, rules, depend, attrdef and system-catalog index metadata: `RUN='^TestReference(PGRewrite|PGRules|PGDepend|Attrdef|SystemCatalogIndex)'`
+- Notification routines: `RUN='^TestReferencePGNotify'`

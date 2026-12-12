@@ -8,7 +8,8 @@ import (
 )
 
 // Independent released PostgreSQL expectations; never native descriptor output.
-type plannerCostSetting struct { name, kind, unit, boot, show, min, max, description, extra string }
+type plannerCostSetting struct{ name, kind, unit, boot, show, min, max, description, extra string }
+
 var plannerCostSettings = []plannerCostSetting{
 	{"cpu_index_tuple_cost", "real", "", "0.005", "0.005", "0", "1.79769e+308", "Sets the planner's estimate of the cost of processing each index entry during an index scan.", ""},
 	{"cpu_operator_cost", "real", "", "0.0025", "0.0025", "0", "1.79769e+308", "Sets the planner's estimate of the cost of processing each operator or function call.", ""},
@@ -27,13 +28,17 @@ var plannerCostSettings = []plannerCostSetting{
 
 func plannerCostNames() string {
 	names := make([]string, len(plannerCostSettings))
-	for i, d := range plannerCostSettings { names[i] = physicalLiteral(d.name) }
+	for i, d := range plannerCostSettings {
+		names[i] = physicalLiteral(d.name)
+	}
 	return strings.Join(names, ",")
 }
 
 func plannerCostBounds(d plannerCostSetting, value string) fixture.Diagnostic {
 	unit := ""
-	if d.unit != "" { unit = " " + d.unit }
+	if d.unit != "" {
+		unit = " " + d.unit
+	}
 	return physicalDiagnostic("22023", fmt.Sprintf("%s%s is outside the valid range for parameter %q (%s%s .. %s%s)", value, unit, d.name, d.min, unit, d.max, unit))
 }
 

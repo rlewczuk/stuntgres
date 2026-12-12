@@ -23,10 +23,15 @@ func rewriteScenario(t *testing.T, body func(rewriteCase)) {
 	})
 }
 
-func (d rewriteCase) run(s fixture.Step) { d.t.Helper(); fixture.RunStep(d.t, d.p.Ctx, d.c, d.b.Recorder, s) }
+func (d rewriteCase) run(s fixture.Step) {
+	d.t.Helper()
+	fixture.RunStep(d.t, d.p.Ctx, d.c, d.b.Recorder, s)
+}
 func (d rewriteCase) exec(queries ...string) {
 	d.t.Helper()
-	for _, q := range queries { d.run(fixture.Exec(q, 0)) }
+	for _, q := range queries {
+		d.run(fixture.Exec(q, 0))
+	}
 }
 func (d rewriteCase) alter(q string, prepared bool) {
 	d.t.Helper()
@@ -46,7 +51,9 @@ func (d rewriteCase) setup() {
 func (d rewriteCase) audit(table string, reason int64, tag string) {
 	d.t.Helper()
 	rows := [][]any{}
-	if reason != 0 { rows = [][]any{{true, reason, tag, true, true}} }
+	if reason != 0 {
+		rows = [][]any{{true, reason, tag, true, true}}
+	}
 	s := fixture.Select("SELECT target='"+table+"'::regclass AS correct_target,reason,tag,same_oid,same_reason FROM public.et_rw_audit", []string{"correct_target", "reason", "tag", "same_oid", "same_reason"}, []string{"BOOL", "INT4", "TEXT", "BOOL", "BOOL"}, rows)
 	d.run(s)
 	d.run(fixture.Prepared(s))

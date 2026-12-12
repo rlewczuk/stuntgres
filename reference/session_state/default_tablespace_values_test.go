@@ -32,11 +32,15 @@ func defaultTablespaceValues(t *testing.T) {
 		s.run(fixture.Select("SELECT tablespace FROM pg_indexes WHERE indexname='ts_sentinel_idx'", []string{"tablespace"}, []string{"NAME"}, [][]any{{nil}}))
 		const heldSQL = "CREATE INDEX ts_held_idx ON ts_sentinel(v)"
 		held, err := s.conn.PrepareContext(s.p.Ctx, heldSQL)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer held.Close()
 		const readSQL = "SELECT current_setting('default_tablespace')"
 		reader, err := s.conn.PrepareContext(s.p.Ctx, readSQL)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer reader.Close()
 		s.run(fixture.Exec("SET default_tablespace='pg_global'", 0))
 		s.tablespaceReads("pg_global", "session")
@@ -48,7 +52,9 @@ func defaultTablespaceValues(t *testing.T) {
 		s.tablespaceAbsent("pg_class", "relname", "ts_held_idx")
 		const resetSQL = "CREATE TABLE ts_after_reset(v INT)"
 		after, err := s.conn.PrepareContext(s.p.Ctx, resetSQL)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer after.Close()
 		s.run(fixture.Exec("RESET default_tablespace", 0))
 		s.tablespaceReads("", "default")
@@ -79,7 +85,9 @@ func defaultTablespaceAuthority(t *testing.T) {
 		ordinary.run(fixture.Exec("INSERT INTO ts_sentinel VALUES(73)", 1))
 		const query = "CREATE INDEX ts_authority_idx ON ts_sentinel(v)"
 		held, err := ordinary.conn.PrepareContext(s.p.Ctx, query)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer held.Close()
 		ordinary.run(fixture.Exec("SET default_tablespace='pg_global'", 0))
 		ordinary.run(clientText("SELECT set_config('default_tablespace','pg_global',false)", "set_config", "pg_global"))

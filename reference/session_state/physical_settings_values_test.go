@@ -35,7 +35,7 @@ func TestReferencePhysicalSettingsInventory(t *testing.T) {
 			step := fixture.Select("SELECT current_setting(NULL)", []string{"current_setting"}, []string{"TEXT"}, [][]any{{nil}})
 			step.Prepared = prepared
 			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-				settingsTextMetadata(t, rows, s.pg, true)
+				fixture.SettingsTextMetadata(t, rows, s.pg, true)
 			}
 			s.run(step)
 			for _, query := range []string{"SHOW physical_unknown", "SELECT current_setting('physical_unknown')"} {

@@ -83,7 +83,7 @@ func toastInquiryBasics(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql
 			{"pg_column_compression()", "pg_column_compression()"},
 			{"pg_column_compression(NULL,NULL)", "pg_column_compression(unknown, unknown)"},
 		} {
-			s := fixture.ImplicitError("SELECT "+call.sql, fixture.Diagnostic{Code: "42883", Message: "function "+call.signature+" does not exist", Hint: "No function matches the given name and argument types. You might need to add explicit type casts.", Position: fixture.Position(8)})
+			s := fixture.ImplicitError("SELECT "+call.sql, fixture.Diagnostic{Code: "42883", Message: "function " + call.signature + " does not exist", Hint: "No function matches the given name and argument types. You might need to add explicit type casts.", Position: fixture.Position(8)})
 			s.SelectRows, s.Prepared = true, prepared
 			if prepared {
 				s.ErrorStage = "prepare"

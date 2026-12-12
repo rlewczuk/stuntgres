@@ -15,7 +15,7 @@ import (
 
 type shortSetting struct {
 	name, kind, context, boot, show, category, description, extra string
-	unit, min, max, enums any
+	unit, min, max, enums                                         any
 }
 
 // Independent release metadata; 26 short spellings identify these 25 GUCs.
@@ -55,28 +55,40 @@ func shortInitial(d shortSetting, pg bool) (show, raw, source, boot string) {
 	show, raw, source, boot = d.show, d.boot, "default", d.boot
 	if pg {
 		switch d.name {
-		case "DateStyle": source = "client"
-		case "fsync": show, raw, source = "off", "off", "command line"
-		case "listen_addresses": show, raw, source = "*", "*", "configuration file"
-		case "max_connections", "shared_buffers": source = "configuration file"
-		case "unix_socket_directories": show, raw, boot = "/var/run/postgresql", "/var/run/postgresql", "/var/run/postgresql"
+		case "DateStyle":
+			source = "client"
+		case "fsync":
+			show, raw, source = "off", "off", "command line"
+		case "listen_addresses":
+			show, raw, source = "*", "*", "configuration file"
+		case "max_connections", "shared_buffers":
+			source = "configuration file"
+		case "unix_socket_directories":
+			show, raw, boot = "/var/run/postgresql", "/var/run/postgresql", "/var/run/postgresql"
 		}
 	}
 	return
 }
 func shortNames() string {
 	names := make([]string, len(shortSettings))
-	for i, d := range shortSettings { names[i] = physicalLiteral(d.name) }
+	for i, d := range shortSettings {
+		names[i] = physicalLiteral(d.name)
+	}
 	return strings.Join(names, ",")
 }
 func (s *physicalCase) shortRead(name, show, raw, source string, prepared bool) {
-	for _, q := range []struct{ sql, column string; args []any }{
+	for _, q := range []struct {
+		sql, column string
+		args        []any
+	}{
 		{"SHOW " + name, name, nil},
 		{"SELECT current_setting($1)", "current_setting", []any{strings.ToUpper(name)}},
 	} {
 		step := fixture.Select(q.sql, []string{q.column}, []string{"TEXT"}, [][]any{{show}}, q.args...)
 		step.Prepared = prepared
-		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, s.pg, q.column == "current_setting") }
+		step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+			fixture.SettingsTextMetadata(t, rows, s.pg, q.column == "current_setting")
+		}
 		s.run(step)
 	}
 	step := fixture.Select("SELECT setting,source FROM pg_settings WHERE name=$1", []string{"setting", "source"}, []string{"TEXT", "TEXT"}, [][]any{{raw, source}}, name)
@@ -90,64 +102,123 @@ func (s *physicalCase) shortMetadata(d shortSetting, prepared bool) {
 	var rows *sql.Rows
 	var err error
 	if prepared {
-		stmt, e := s.conn.PrepareContext(s.p.Ctx, query); if e != nil { s.t.Fatal(e) }; defer stmt.Close()
+		stmt, e := s.conn.PrepareContext(s.p.Ctx, query)
+		if e != nil {
+			s.t.Fatal(e)
+		}
+		defer stmt.Close()
 		rows, err = stmt.QueryContext(s.p.Ctx)
-	} else { rows, err = s.conn.QueryContext(s.p.Ctx, query) }
-	if err != nil { s.t.Fatal(err) }; defer rows.Close()
-	statisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
-	if !rows.Next() { s.t.Fatal("missing short metadata", d.name, rows.Err()) }
+	} else {
+		rows, err = s.conn.QueryContext(s.p.Ctx, query)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer rows.Close()
+	fixture.StatisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
+	if !rows.Next() {
+		s.t.Fatal("missing short metadata", d.name, rows.Err())
+	}
 	cells, dest := make([]any, 17), make([]any, 17)
-	for i := range cells { dest[i] = &cells[i] }
-	if err := rows.Scan(dest...); err != nil { s.t.Fatal(err) }
-	for i := range cells { cells[i] = fixture.Normalize(cells[i]) }
+	for i := range cells {
+		dest[i] = &cells[i]
+	}
+	if err := rows.Scan(dest...); err != nil {
+		s.t.Fatal(err)
+	}
+	for i := range cells {
+		cells[i] = fixture.Normalize(cells[i])
+	}
 	if s.pg && source == "configuration file" {
-		file, ok := cells[14].(string); line, valid := cells[15].(int64)
-		if !ok || !path.IsAbs(file) || path.Base(file) != "postgresql.conf" || !valid || line <= 0 { s.t.Fatal("configuration provenance", cells) }
+		file, ok := cells[14].(string)
+		line, valid := cells[15].(int64)
+		if !ok || !path.IsAbs(file) || path.Base(file) != "postgresql.conf" || !valid || line <= 0 {
+			s.t.Fatal("configuration provenance", cells)
+		}
 		want[14], want[15] = file, line
 	}
-	if !reflect.DeepEqual(cells, want) { s.t.Fatalf("%s metadata got %#v want %#v", d.name, cells, want) }
-	if rows.Next() || rows.Err() != nil { s.t.Fatal("metadata cardinality", rows.Err()) }
+	if !reflect.DeepEqual(cells, want) {
+		s.t.Fatalf("%s metadata got %#v want %#v", d.name, cells, want)
+	}
+	if rows.Next() || rows.Err() != nil {
+		s.t.Fatal("metadata cardinality", rows.Err())
+	}
 }
 func (s *physicalCase) shortVisible(allowed, prepared bool) {
 	var want [][]any
-	for _, d := range shortSettings { if allowed || d.name != "unix_socket_directories" { want = append(want, []any{d.name}) } }
+	for _, d := range shortSettings {
+		if allowed || d.name != "unix_socket_directories" {
+			want = append(want, []any{d.name})
+		}
+	}
 	step := fixture.Select("SELECT name FROM pg_settings WHERE name IN ("+shortNames()+") ORDER BY name", []string{"name"}, []string{"TEXT"}, want)
-	step.Prepared = prepared; s.run(step)
+	step.Prepared = prepared
+	s.run(step)
 	var rows *sql.Rows
 	var err error
 	if prepared {
-		stmt, e := s.conn.PrepareContext(s.p.Ctx, "SHOW ALL"); if e != nil { s.t.Fatal(e) }; defer stmt.Close()
+		stmt, e := s.conn.PrepareContext(s.p.Ctx, "SHOW ALL")
+		if e != nil {
+			s.t.Fatal(e)
+		}
+		defer stmt.Close()
 		rows, err = stmt.QueryContext(s.p.Ctx)
-	} else { rows, err = s.conn.QueryContext(s.p.Ctx, "SHOW ALL") }
-	if err != nil { s.t.Fatal(err) }; defer rows.Close()
+	} else {
+		rows, err = s.conn.QueryContext(s.p.Ctx, "SHOW ALL")
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer rows.Close()
 	columns, err := rows.Columns()
-	if err != nil || !reflect.DeepEqual(columns, []string{"name", "setting", "description"}) { s.t.Fatal(columns, err) }
+	if err != nil || !reflect.DeepEqual(columns, []string{"name", "setting", "description"}) {
+		s.t.Fatal(columns, err)
+	}
 	types, err := rows.ColumnTypes()
-	if err != nil || len(types) != 3 { s.t.Fatal(types, err) }
-	for _, typ := range types { if typ.DatabaseTypeName() != "TEXT" { s.t.Fatal(typ) } }
+	if err != nil || len(types) != 3 {
+		s.t.Fatal(types, err)
+	}
+	for _, typ := range types {
+		if typ.DatabaseTypeName() != "TEXT" {
+			s.t.Fatal(typ)
+		}
+	}
 	seen := map[string]bool{}
 	for rows.Next() {
 		var name, value, description string
-		if err := rows.Scan(&name, &value, &description); err != nil { s.t.Fatal(err) }
-		for _, d := range shortSettings { if name == d.name {
-			show, _, _, _ := shortInitial(d, s.pg)
-			if (!allowed && name == "unix_socket_directories") || seen[name] || value != show || description != d.description { s.t.Fatal("SHOW ALL", name, value, description) }
-			seen[name] = true
-		} }
+		if err := rows.Scan(&name, &value, &description); err != nil {
+			s.t.Fatal(err)
+		}
+		for _, d := range shortSettings {
+			if name == d.name {
+				show, _, _, _ := shortInitial(d, s.pg)
+				if (!allowed && name == "unix_socket_directories") || seen[name] || value != show || description != d.description {
+					s.t.Fatal("SHOW ALL", name, value, description)
+				}
+				seen[name] = true
+			}
+		}
 	}
-	if rows.Err() != nil || len(seen) != len(want) { s.t.Fatal("SHOW ALL membership", seen, rows.Err()) }
+	if rows.Err() != nil || len(seen) != len(want) {
+		s.t.Fatal("SHOW ALL membership", seen, rows.Err())
+	}
 }
 func shortConflict(name string) fixture.Diagnostic {
 	d := physicalDiagnostic("22023", fmt.Sprintf(`invalid value for parameter "%s": 1`, name))
 	d.Detail = `Cannot enable parameter when "log_statement_stats" is true.`
-	if name == "log_statement_stats" { d.Detail = `Cannot enable "log_statement_stats" when "log_parser_stats", "log_planner_stats", or "log_executor_stats" is true.` }
+	if name == "log_statement_stats" {
+		d.Detail = `Cannot enable "log_statement_stats" when "log_parser_stats", "log_planner_stats", or "log_executor_stats" is true.`
+	}
 	return d
 }
 func (s *physicalCase) shortSnapshot(values, sources []string, prepared bool) {
 	want := make([][]any, 4)
-	for i, name := range shortStats { want[i] = []any{name, values[i], sources[i]} }
+	for i, name := range shortStats {
+		want[i] = []any{name, values[i], sources[i]}
+	}
 	step := fixture.Select("SELECT name,setting,source FROM pg_settings WHERE name IN ('log_executor_stats','log_parser_stats','log_planner_stats','log_statement_stats') ORDER BY name", []string{"name", "setting", "source"}, []string{"TEXT", "TEXT", "TEXT"}, want)
-	step.Prepared = prepared; s.run(step)
+	step.Prepared = prepared
+	s.run(step)
 	s.shortSentinel()
 }
 func (s *physicalCase) shortSentinel() {
@@ -158,25 +229,41 @@ func (s *physicalCase) shortCreateSentinel() {
 	s.run(fixture.Exec("INSERT INTO short_sentinel VALUES(7),(11)", 2))
 }
 func (s *physicalCase) shortControls(overrides map[string][2]string) {
-	if s.pg { return }
+	if s.pg {
+		return
+	}
 	values := func() {
 		for _, d := range shortSettings {
 			show, raw, source, _ := shortInitial(d, false)
-			if override, ok := overrides[d.name]; ok { show, raw, source = override[0], override[1], "session" }
+			if override, ok := overrides[d.name]; ok {
+				show, raw, source = override[0], override[1], "session"
+			}
 			s.shortRead(d.name, show, raw, source, true)
 		}
 	}
 	values()
 	var dump bytes.Buffer
-	if err := stuntgres.Dump(s.p.Ctx, s.p.Native, &dump); err != nil { s.t.Fatal(err) }
-	for _, d := range shortSettings { if strings.Contains(dump.String(), "SET "+d.name) { s.t.Fatal("Dump serialized live setting", d.name) } }
-	if err := stuntgres.Restore(s.p.Ctx, s.p.Native, strings.NewReader("CREATE TABLE broken(")); err == nil { s.t.Fatal("invalid restore accepted") }
+	if err := stuntgres.Dump(s.p.Ctx, s.p.Native, &dump); err != nil {
+		s.t.Fatal(err)
+	}
+	for _, d := range shortSettings {
+		if strings.Contains(dump.String(), "SET "+d.name) {
+			s.t.Fatal("Dump serialized live setting", d.name)
+		}
+	}
+	if err := stuntgres.Restore(s.p.Ctx, s.p.Native, strings.NewReader("CREATE TABLE broken(")); err == nil {
+		s.t.Fatal("invalid restore accepted")
+	}
 	s.shortSentinel()
 	values()
-	if err := stuntgres.Reset(s.p.Ctx, s.p.Native); err != nil { s.t.Fatal(err) }
+	if err := stuntgres.Reset(s.p.Ctx, s.p.Native); err != nil {
+		s.t.Fatal(err)
+	}
 	s.run(fixture.Select("SELECT relname FROM pg_class WHERE relname='short_sentinel'", []string{"relname"}, []string{"NAME"}, nil))
 	values()
-	if err := stuntgres.Restore(s.p.Ctx, s.p.Native, bytes.NewReader(dump.Bytes())); err != nil { s.t.Fatal(err) }
+	if err := stuntgres.Restore(s.p.Ctx, s.p.Native, bytes.NewReader(dump.Bytes())); err != nil {
+		s.t.Fatal(err)
+	}
 	s.shortSentinel()
 	values()
 }

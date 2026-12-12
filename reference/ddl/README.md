@@ -1,8 +1,11 @@
 # reference/ddl
 
-Dual-mode scenarios for transactional catalog publication across DDL statements
-and session-owned query-derived tables. Type lifecycle belongs to
-[types](../types/README.md#testing); table actions to [alter](../alter/README.md#testing).
+Dual-mode scenarios for transactional catalog publication across DDL statements,
+session-owned query-derived tables, relation/attribute/constraint/index/matview/partition
+catalogs, administrative object comments, partitioned-index lifecycle and unread-view
+DDL invariants. Type lifecycle belongs to [types](../types/README.md#testing);
+table actions to [alter](../alter/README.md#testing); shared catalog rules to
+[catalogs](../catalogs/README.md#testing).
 
 ## Testing
 
@@ -17,3 +20,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Column-key publication: `RUN='^TestReferenceAlterAddColumnPrimaryKey'`
 - Conditional table actions: `RUN='^TestReferenceAlterTableIfExists'`
 - Session-owned CTAS: `RUN='^TestReferenceCreateTempTableAs'`
+- Relation, attribute, constraint, index, matview and partition catalogs: `RUN='^TestReference(PgClass|PGAttribute|CatalogRelations|PartitionInfo|PGConstraint|PGTableViews|PGIndexes|PGMatviews)'`
+- Administrative object comments: `RUN='^TestReferenceAdminComment'`
+- Partitioned index lifecycle: `RUN='^TestReferencePGIndex(Partitioned|InvalidForeignReplay|Empty)'`
+- Unread views across type/column DDL: `RUN='^TestReferenceAlterTypeUnreadView'`

@@ -31,7 +31,7 @@ func TestReferenceSettingsUtilitySnapshotOwnership(t *testing.T) {
 				} {
 					s := fixture.Select(tc.query, []string{tc.name}, []string{"TEXT"}, [][]any{{tc.value}})
 					s.Prepared = prepared
-					s.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t, rows, backend.PG, tc.nullable) }
+					s.CheckMetadata = func(t *testing.T, rows *sql.Rows) { fixture.SettingsTextMetadata(t, rows, backend.PG, tc.nullable) }
 					fixture.RunStep(t, p.Ctx, c, backend.Recorder, s)
 					e := fixture.Exec(tc.query, 0)
 					if tc.nullable {

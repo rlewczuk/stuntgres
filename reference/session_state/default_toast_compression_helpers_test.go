@@ -35,7 +35,7 @@ func toastRun(t *testing.T, p *fixture.Pair, b fixture.Backend, e fixture.Execut
 func toastText(pg bool, q, column string, value any) fixture.Step {
 	s := fixture.Select(q, []string{column}, []string{"TEXT"}, [][]any{{value}})
 	s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		settingsTextMetadata(t, rows, pg, strings.HasPrefix(q, "SELECT"))
+		fixture.SettingsTextMetadata(t, rows, pg, strings.HasPrefix(q, "SELECT"))
 	}
 	return s
 }
@@ -102,7 +102,9 @@ func toastPolicy(table, compression string) fixture.Step {
 }
 
 func toastDemand(pg bool, q string, value any, args ...any) fixture.Step {
-	if !pg { value = nil }
+	if !pg {
+		value = nil
+	}
 	s := toastInquiryText(q, value)
 	s.Args = args
 	return s

@@ -31,5 +31,5 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Transactional schemas: `RUN='^TestReferenceTransactionalSchema'`
 - Constraint modes/enforcement: `RUN='^TestReferenceConstraint'`
 - Clustering: `RUN='^TestReferenceCluster'`
-- The `unreadview` child package owns frozen and recreated views across type and column DDL:
-  `RUN='^TestReferenceAlterTypeUnreadView'`.
+- Frozen and recreated views across type and column DDL belong to
+  [ddl](../ddl/README.md#testing): `RUN='^TestReferenceAlterTypeUnreadView'`.

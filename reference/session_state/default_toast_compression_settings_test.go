@@ -79,8 +79,8 @@ func TestReferenceDefaultToastCompressionTransactions(t *testing.T) {
 		defer peer.Close()
 		for _, prepared := range []bool{false, true} {
 			for _, tc := range []struct {
-				commands []string
-				commit bool
+				commands     []string
+				commit       bool
 				visible, end string
 			}{
 				{[]string{"SET default_toast_compression=lz4"}, false, "lz4", "pglz"},

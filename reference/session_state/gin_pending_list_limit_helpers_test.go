@@ -29,7 +29,7 @@ func (s *physicalCase) ginState(display, raw, source string, prepared bool) {
 	}})
 	step.Prepared = prepared
 	step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-		statisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
+		fixture.StatisticsSettingsCheckMetadata(t, rows, s.pg, physicalColumns, physicalTypes)
 	}
 	s.run(step)
 }

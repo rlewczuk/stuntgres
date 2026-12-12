@@ -3,7 +3,8 @@
 Dual-mode scenarios for SQL and PL/pgSQL cursors, array consumers and JSON record
 expansion. Wire portals belong to [sessions](../sessions/README.md#testing);
 positioned DML to [dml](../dml/README.md#testing); general JSON operators to
-[binary_json_arrays](../binary_json_arrays/README.md#testing).
+[binary_json_arrays](../binary_json_arrays/README.md#testing); array transform
+families to [extension_hstore](../extension_hstore/README.md#testing).
 
 ## Testing
 

@@ -60,11 +60,19 @@ func TestReferenceHstoreJSONBMetadata(t *testing.T) {
 		check := s.CheckMetadata
 		s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
 			columns, err := rows.ColumnTypes()
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			nullable, known := columns[0].Nullable()
-			if nullable || known != !b.PG { t.Fatalf("NOT NULL metadata %v/%v", nullable, known) }
-			if b.PG { check(t, rows) }
-			if columns[0].DatabaseTypeName() != "JSONB" { t.Fatal("NOT NULL result type", columns[0].DatabaseTypeName()) }
+			if nullable || known != !b.PG {
+				t.Fatalf("NOT NULL metadata %v/%v", nullable, known)
+			}
+			if b.PG {
+				check(t, rows)
+			}
+			if columns[0].DatabaseTypeName() != "JSONB" {
+				t.Fatal("NOT NULL result type", columns[0].DatabaseTypeName())
+			}
 		}
 		hstoreRun(t, p, b, c, s)
 	})

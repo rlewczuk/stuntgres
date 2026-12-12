@@ -12,11 +12,11 @@ import (
 // not payload length. PostgreSQL has separate physical invariants, not parity.
 type pgssCounterWant struct {
 	hit, read, dirty, localHit, localRead, localDirty int64
-	records, bytes, planned, launched                int64
-	sharedRequests                                 int64
-	anySharedSplit                                 bool
-	pgShared, pgLocal, pgWAL                         bool
-	pgNoWAL, serial                                bool
+	records, bytes, planned, launched                 int64
+	sharedRequests                                    int64
+	anySharedSplit                                    bool
+	pgShared, pgLocal, pgWAL                          bool
+	pgNoWAL, serial                                   bool
 }
 
 func pgssCounterSetup(s *pgssScenario) {

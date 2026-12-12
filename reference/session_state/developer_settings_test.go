@@ -85,7 +85,7 @@ func TestReferenceDeveloperSettingsInventory(t *testing.T) {
 					step := fixture.Select("SELECT current_setting('"+name+"',true)", []string{"current_setting"}, []string{"TEXT"}, [][]any{{nil}})
 					step.Prepared = prepared
 					step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-						settingsTextMetadata(t, rows, user.pg, true)
+						fixture.SettingsTextMetadata(t, rows, user.pg, true)
 					}
 					user.run(step)
 					user.run(physicalError("SELECT current_setting($1,$2)", developerUnknown(name), prepared, true, name, false))

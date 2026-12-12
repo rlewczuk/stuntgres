@@ -27,7 +27,7 @@ func tempTablespacesPhaseSeed(s *physicalCase) {
 func tempTablespacesPhaseCalibrate(s *physicalCase, name string, prepared bool) bool {
 	s.t.Helper()
 	s.run(fixture.Exec("SAVEPOINT tt_phase_attempt", 0))
-	query := "CREATE TEMP TABLE "+name+"(v INT)"
+	query := "CREATE TEMP TABLE " + name + "(v INT)"
 	var result sql.Result
 	var err error
 	if prepared {
@@ -40,7 +40,9 @@ func tempTablespacesPhaseCalibrate(s *physicalCase, name string, prepared bool) 
 	success := err == nil
 	if success {
 		count, err := result.RowsAffected()
-		if err != nil || count != 0 { s.t.Fatalf("calibration affected=%d: %v", count, err) }
+		if err != nil || count != 0 {
+			s.t.Fatalf("calibration affected=%d: %v", count, err)
+		}
 	} else {
 		d := defaultTablespaceGlobal()
 		fixture.AssertDiagnostic(s.t, err, &d)
@@ -48,26 +50,38 @@ func tempTablespacesPhaseCalibrate(s *physicalCase, name string, prepared bool) 
 	}
 	s.run(fixture.Exec("RELEASE tt_phase_attempt", 0))
 	count := int64(0)
-	if success { count = 1 }
+	if success {
+		count = 1
+	}
 	s.run(fixture.Select("SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname="+physicalLiteral(name), []string{"count"}, []string{"INT8"}, [][]any{{count}}))
-	if !success { s.tempTablespacesAbsent(name) }
+	if !success {
+		s.tempTablespacesAbsent(name)
+	}
 	return success
 }
 
 func tempTablespacesPhaseExpected(s *physicalCase, name string, prepared, success bool) {
 	s.t.Helper()
 	s.run(fixture.Exec("SAVEPOINT tt_phase_attempt", 0))
-	query := "CREATE TEMP TABLE "+name+"(v INT)"
+	query := "CREATE TEMP TABLE " + name + "(v INT)"
 	step := fixture.Exec(query, 0)
-	if !success { step = physicalError(query, defaultTablespaceGlobal(), false, false) }
+	if !success {
+		step = physicalError(query, defaultTablespaceGlobal(), false, false)
+	}
 	step.Prepared = prepared
 	s.run(step)
-	if !success { s.run(fixture.Exec("ROLLBACK TO tt_phase_attempt", 0)) }
+	if !success {
+		s.run(fixture.Exec("ROLLBACK TO tt_phase_attempt", 0))
+	}
 	s.run(fixture.Exec("RELEASE tt_phase_attempt", 0))
 	count := int64(0)
-	if success { count = 1 }
+	if success {
+		count = 1
+	}
 	s.run(fixture.Select("SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname="+physicalLiteral(name), []string{"count"}, []string{"INT8"}, [][]any{{count}}))
-	if !success { s.tempTablespacesAbsent(name) }
+	if !success {
+		s.tempTablespacesAbsent(name)
+	}
 }
 
 func tempTablespacesIndexDefinitionPhases(t *testing.T, modes []bool) {
@@ -104,13 +118,23 @@ func tempTablespacesIndexDefinitionPhases(t *testing.T, modes []bool) {
 					for i := range 2 {
 						s.run(fixture.Exec("SAVEPOINT tt_phase_attempt", 0))
 						var err error
-						if prepared { _, err = held.ExecContext(s.p.Ctx) } else { _, err = s.conn.ExecContext(s.p.Ctx, query) }
-						if err == nil { s.t.Fatal("invalid access method unexpectedly created an index") }
+						if prepared {
+							_, err = held.ExecContext(s.p.Ctx)
+						} else {
+							_, err = s.conn.ExecContext(s.p.Ctx, query)
+						}
+						if err == nil {
+							s.t.Fatal("invalid access method unexpectedly created an index")
+						}
 						want := defaultTablespaceGlobal()
 						if i == 0 {
 							d := fixture.ExtractDiagnostic(s.t, err)
-							if d.Code == "42704" { firstDefault = true }
-							if firstDefault { want = tempTablespacesMissingMethod() }
+							if d.Code == "42704" {
+								firstDefault = true
+							}
+							if firstDefault {
+								want = tempTablespacesMissingMethod()
+							}
 						} else if !firstDefault {
 							want = tempTablespacesMissingMethod()
 						}
@@ -129,7 +153,7 @@ func tempTablespacesIndexDefinitionPhases(t *testing.T, modes []bool) {
 					s.tempTablespacesReads("pg_default, pg_global", "session")
 				})
 			})
-			for _, tc := range []struct { name, query string }{
+			for _, tc := range []struct{ name, query string }{
 				{"expression", "CREATE INDEX tt_phase_early ON tt_sentinel ((tt_missing_column + 1))"},
 				{"predicate", "CREATE INDEX tt_phase_early ON tt_sentinel(v) WHERE tt_missing_column > 0"},
 			} {
@@ -141,7 +165,7 @@ func tempTablespacesIndexDefinitionPhases(t *testing.T, modes []bool) {
 						firstDefault := tempTablespacesPhaseCalibrate(s, "tt_phase_before", prepared)
 						s.run(fixture.Exec("SAVEPOINT tt_phase_early", 0))
 						d := physicalDiagnostic("42703", `column "tt_missing_column" does not exist`)
-						d.Position = fixture.Position(strings.Index(tc.query, "tt_missing_column")+1)
+						d.Position = fixture.Position(strings.Index(tc.query, "tt_missing_column") + 1)
 						s.run(physicalError(tc.query, d, prepared, false))
 						s.run(fixture.Exec("ROLLBACK TO tt_phase_early", 0))
 						s.run(fixture.Exec("RELEASE tt_phase_early", 0))

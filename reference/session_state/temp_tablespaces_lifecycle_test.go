@@ -10,9 +10,13 @@ import (
 func tempTablespacesLifecycle(t *testing.T) {
 	physicalCases(t, nil, func(s *physicalCase) {
 		pool := s.p.Memory
-		if s.pg { pool = s.p.Postgres }
+		if s.pg {
+			pool = s.p.Postgres
+		}
 		peer, err := pool.Conn(s.p.Ctx)
-		if err != nil { s.t.Fatal(err) }
+		if err != nil {
+			s.t.Fatal(err)
+		}
 		defer peer.Close()
 		other := &physicalCase{s.t, s.p, peer, s.pg, s.recorder}
 		s.run(fixture.Exec("CREATE TEMP TABLE tt_sentinel(v INT)", 0))

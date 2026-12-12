@@ -4,33 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"math"
 	"reflect"
 	"strings"
 	"stuntgres"
+	"stuntgres/reference/fixture"
 	"testing"
 )
-
-func settingsDefinitionsForTest() []stuntgres.SettingDefinition {
-	return []stuntgres.SettingDefinition{
-		{Name: "demo.flag", Type: stuntgres.SettingBoolean, Default: "off", Description: "flag"},
-		{Name: "demo.text", Type: stuntgres.SettingString, Default: "seed", Description: "text"},
-		{Name: "demo.count", Type: stuntgres.SettingInteger, Default: "2", IntegerMin: -10, IntegerMax: 10, Description: "count"},
-		{Name: "demo.ratio", Type: stuntgres.SettingFloating, Default: "1", FloatMax: 10, Description: "ratio"},
-		{Name: "demo.mode", Type: stuntgres.SettingEnum, Default: "safe", EnumValues: []string{"safe", "fast"}, Description: "mode"},
-		{Name: "demo.memory", Type: stuntgres.SettingInteger, Unit: stuntgres.SettingKilobytes, Default: "1024", IntegerMax: math.MaxInt32, Description: "memory"},
-		{Name: "demo.bytes", Type: stuntgres.SettingInteger, Unit: stuntgres.SettingBytes, Default: "0", IntegerMax: math.MaxInt32, Description: "bytes"},
-		{Name: "demo.duration", Type: stuntgres.SettingInteger, Unit: stuntgres.SettingMilliseconds, Default: "1500", IntegerMax: math.MaxInt32, Description: "duration"},
-		{Name: "demo.real_time", Type: stuntgres.SettingFloating, Unit: stuntgres.SettingSeconds, Default: "1", FloatMax: 10, Description: "real time"},
-		{Name: "demo.fixed", Type: stuntgres.SettingString, Access: stuntgres.SettingReadOnly, Default: "locked", Description: "fixed"},
-		{Name: "demo.priv", Type: stuntgres.SettingBoolean, Access: stuntgres.SettingPrivileged, Default: "off", Description: "privileged"},
-	}
-}
 
 func settingsTestDriver(t *testing.T) *stuntgres.Driver {
 	t.Helper()
 	d := stuntgres.NewDriver()
-	for _, v := range settingsDefinitionsForTest() {
+	for _, v := range fixture.SettingsDefinitionsForTest() {
 		if err := d.RegisterSetting(v); err != nil {
 			t.Fatal(err)
 		}

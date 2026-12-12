@@ -39,13 +39,13 @@ func TestReferenceSessionPhysicalControlsAndPoolClosure(t *testing.T) {
 			if err = stuntgres.Reset(p.Ctx, p.Native); err != nil {
 				t.Fatal(err)
 			}
-			run(a, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-a"))
+			run(a, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-a"))
 			if err = stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(dump.Bytes())); err != nil {
 				t.Fatal(err)
 			}
 		}
-		run(a, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-a"))
-		run(b, fixture.Prepared(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-b")))
+		run(a, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-a"))
+		run(b, fixture.Prepared(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "session-b")))
 		run(a, fixture.Select("SELECT v FROM sentinel", []string{"v"}, []string{"INT4"}, [][]any{{int64(7)}}))
 		if fixture.SettingsPhysical(t, a) != first || fixture.SettingsPhysical(t, b) != second {
 			t.Fatal("controls replaced physical identity")

@@ -15,7 +15,10 @@ func TestReferenceEventTriggerSettingPhaseChanges(t *testing.T) {
 				d.exec("CREATE TABLE et_dynamic(v integer)")
 				d.run(fixture.Exec("INSERT INTO et_dynamic VALUES(7)", 1))
 				eventTriggerAuditSetup(t, p, b, c)
-				for _, phase := range []struct{ name, event, body string; seq int }{
+				for _, phase := range []struct {
+					name, event, body string
+					seq               int
+				}{
 					{"et_a_start", "ddl_command_start", "PERFORM set_config('event_triggers','off',false); RETURN;", 1},
 					{"et_z_start", "ddl_command_start", "RETURN;", 2},
 					{"et_drop", "sql_drop", "RETURN;", 3},
@@ -24,17 +27,23 @@ func TestReferenceEventTriggerSettingPhaseChanges(t *testing.T) {
 				} {
 					eventTriggerFunction(t, p, b, c, phase.name, phase.seq, phase.body)
 					tags := "'ALTER TABLE','DROP TABLE'"
-					if phase.event == "table_rewrite" { tags = "'ALTER TABLE'" }
+					if phase.event == "table_rewrite" {
+						tags = "'ALTER TABLE'"
+					}
 					eventTriggerCreate(t, p, b, c, phase.name, phase.event, tags, phase.name)
 				}
 				d.utility(command)
 				tag := "ALTER TABLE"
-				if command == "DROP TABLE et_dynamic" { tag = "DROP TABLE" }
+				if command == "DROP TABLE et_dynamic" {
+					tag = "DROP TABLE"
+				}
 				d.audit(eventTriggerRow(1, "et_a_start", "ddl_command_start", tag), eventTriggerRow(2, "et_z_start", "ddl_command_start", tag))
 				eventSettingShow(d, "off")
 				if tag == "ALTER TABLE" {
 					d.run(fixture.Select("SELECT v FROM et_dynamic", []string{"v"}, []string{"INT8"}, [][]any{{int64(7)}}))
-				} else { eventSettingTarget(d, "et_dynamic", 0) }
+				} else {
+					eventSettingTarget(d, "et_dynamic", 0)
+				}
 			})
 		})
 	}
@@ -43,7 +52,10 @@ func TestReferenceEventTriggerSettingPhaseChanges(t *testing.T) {
 			d := eventDDLCase{t, p, b, c, eventDDLRoute{}}
 			d.exec("CREATE TABLE et_dynamic(v integer)")
 			eventTriggerAuditSetup(t, p, b, c)
-			for _, phase := range []struct{ name, event, body string; seq int }{
+			for _, phase := range []struct {
+				name, event, body string
+				seq               int
+			}{
 				{"et_start", "ddl_command_start", "RETURN;", 1},
 				{"et_a_drop", "sql_drop", "PERFORM set_config('event_triggers','off',false); RETURN;", 2},
 				{"et_z_drop", "sql_drop", "RETURN;", 3},

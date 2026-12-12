@@ -10,8 +10,16 @@ import (
 // Independent literals: RFC1557/1922 repertoire framing, Unicode16 CNS1 facts,
 // RFC2152 UTF16/Base64 arithmetic, and the pinned reader qualification described
 // in internal/xml/data/README.md. These are not candidate-generated goldens.
-func xml2KRCNUTF7Cases() []struct { label, body, text string; valid bool; length float64 } {
-	return []struct { label, body, text string; valid bool; length float64 }{
+func xml2KRCNUTF7Cases() []struct {
+	label, body, text string
+	valid             bool
+	length            float64
+} {
+	return []struct {
+		label, body, text string
+		valid             bool
+		length            float64
+	}{
 		{"ISO-2022-KR", "\x1b$)C\x0eGQ\x0f", "한", false, 1},
 		{"ISO-2022-CN", "\x1b$)A\x0eVP\x0f", "中", false, 1},
 		{"UTF-7", "+AOk-", "é", true, 1},
@@ -45,9 +53,12 @@ func TestReferenceXML2KRCNUTF7(t *testing.T) {
 		for _, tc := range xml2KRCNUTF7Cases() {
 			labels := []string{tc.label}
 			switch tc.label {
-			case "ISO-2022-KR": labels = append(labels, "iso-2022-kr", "IsO-2022-Kr")
-			case "ISO-2022-CN": labels = append(labels, "iso-2022-cn", "IsO-2022-Cn")
-			case "UTF-7": labels = append(labels, "utf-7", "uTf-7")
+			case "ISO-2022-KR":
+				labels = append(labels, "iso-2022-kr", "IsO-2022-Kr")
+			case "ISO-2022-CN":
+				labels = append(labels, "iso-2022-cn", "IsO-2022-Cn")
+			case "UTF-7":
+				labels = append(labels, "utf-7", "uTf-7")
 			}
 			for _, label := range labels {
 				xml2Both(t, p, b, c, xml2RawValues(xml2RawDocument(label, tc.body), tc.valid, tc.text, tc.length, true))

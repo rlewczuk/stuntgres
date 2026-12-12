@@ -53,15 +53,15 @@ func TestReferenceSettingsLocalNoticeLifecycle(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						run(c, localReferenceSelect(backend.PG, "SHOW client_min_messages", "client_min_messages", baseline))
-						run(c, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+						run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW client_min_messages", "client_min_messages", baseline))
+						run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 						before = len(notices)
 						run(c, step)
 						count = 1 - count
 						if len(notices) != before+count || (count == 1 && notices[before] != want) {
 							t.Fatal("restored notice filtering", notices)
 						}
-						run(c, localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
+						run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "b"))
 					})
 				}
 			}
@@ -95,7 +95,7 @@ func TestReferenceSettingsLocalResetAllBatch(t *testing.T) {
 					{"batch.placeholder", "original", "changed", ""},
 				}
 				for _, s := range settings[:4] {
-					run(c, localReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.reset))
+					run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.reset))
 				}
 				for _, s := range settings {
 					run(c, fixture.Exec("SET "+s.name+"='"+s.original+"'", 0))
@@ -107,17 +107,17 @@ func TestReferenceSettingsLocalResetAllBatch(t *testing.T) {
 				defer tx.Rollback()
 				for _, s := range settings {
 					run(tx, fixture.Exec("SET LOCAL "+s.name+"='"+s.changed+"'", 0))
-					run(tx, localReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.changed))
+					run(tx, fixture.LocalReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.changed))
 				}
 				run(tx, fixture.Exec("RESET ALL", 0))
 				for _, s := range settings {
-					run(tx, localReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.reset))
+					run(tx, fixture.LocalReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.reset))
 				}
 				if err = tx.Rollback(); err != nil {
 					t.Fatal(err)
 				}
 				for _, s := range settings {
-					run(c, localReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.original))
+					run(c, fixture.LocalReferenceSelect(backend.PG, "SHOW "+s.name, s.name, s.original))
 				}
 				if len(notices) != 0 {
 					t.Fatal("explicit batch emitted notices", notices)
@@ -147,7 +147,7 @@ func TestReferenceSettingsLocalSQLControls(t *testing.T) {
 							defer c.ExecContext(p.Ctx, "ROLLBACK")
 							run(fixture.Exec("SET application_name='s'", 0))
 							run(fixture.Exec("SET LOCAL application_name='l'", 0))
-							run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "l"))
+							run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "l"))
 							if aborted {
 								run(settingsReferenceError("SET absent_setting='x'", "42704", `unrecognized configuration parameter "absent_setting"`, "", ""))
 								unreachable := settingsReferenceError("SET application_name='unreachable'", "25P02", "current transaction is aborted, commands ignored until end of transaction block", "", "")
@@ -165,12 +165,12 @@ func TestReferenceSettingsLocalSQLControls(t *testing.T) {
 							if !aborted && (end == "COMMIT" || end == "END WORK") {
 								want = "s"
 							}
-							run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
+							run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
 							if chain {
 								run(fixture.Exec("SET LOCAL application_name='n'", 0))
-								run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "n"))
+								run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "n"))
 								run(fixture.Exec("ROLLBACK", 0))
-								run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
+								run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
 							}
 							if prepared && aborted {
 								// The original aborted commands were direct even in the
@@ -179,16 +179,16 @@ func TestReferenceSettingsLocalSQLControls(t *testing.T) {
 								run(fixture.Exec("BEGIN", 0))
 								run(fixture.Exec("SET application_name='s'", 0))
 								run(fixture.Exec("SET LOCAL application_name='l'", 0))
-								run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "l"))
+								run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "l"))
 								fixture.RunStep(t, p.Ctx, c, record, settingsReferenceError("SET absent_setting='x'", "42704", `unrecognized configuration parameter "absent_setting"`, "", ""))
 								fixture.RunStep(t, p.Ctx, c, record, settingsReferenceError("SET application_name='unreachable'", "25P02", "current transaction is aborted, commands ignored until end of transaction block", "", ""))
 								run(fixture.Exec(q, 0))
-								run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
+								run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
 								if chain {
 									run(fixture.Exec("SET LOCAL application_name='n'", 0))
-									run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", "n"))
+									run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", "n"))
 									run(fixture.Exec("ROLLBACK", 0))
-									run(localReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
+									run(fixture.LocalReferenceSelect(backend.PG, "SHOW application_name", "application_name", want))
 								}
 							}
 							if len(notices) != 0 {

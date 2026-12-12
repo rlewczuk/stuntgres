@@ -3,7 +3,7 @@
 Dual-mode scenarios for mutable extension membership, ownership, relocation and
 survivors after detachment or origin retirement. Registry installation/removal
 belongs to [extensions](../extensions/README.md#testing); ltree survivor corpora
-belong to [extension_ownership_ltree](../extension_ownership_ltree/README.md#testing).
+belong to [extension_xml2](../extension_xml2/README.md#testing).
 
 Explicit sepgsql simulation is query compatibility, not kernel enforcement or an
 active PostgreSQL SELinux oracle. Ordinary/inactive PostgreSQL phases and

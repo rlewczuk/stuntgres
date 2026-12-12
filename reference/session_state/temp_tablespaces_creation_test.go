@@ -9,9 +9,9 @@ import (
 
 func TestReferenceTempTablespacesCreationEntrypoints(t *testing.T) {
 	cases := []struct {
-		name string
-		setup []string
-		query string
+		name   string
+		setup  []string
+		query  string
 		absent []string
 	}{
 		{"table", nil, "CREATE TEMP TABLE tt_new(v INT)", []string{"tt_new"}},
@@ -43,7 +43,9 @@ func TestReferenceTempTablespacesCreationEntrypoints(t *testing.T) {
 							physicalCases(t, nil, func(s *physicalCase) {
 								s.run(fixture.Exec("CREATE TEMP TABLE tt_sentinel(v INT)", 0))
 								s.run(fixture.Exec("INSERT INTO tt_sentinel VALUES(73)", 1))
-								for _, q := range tc.setup { s.run(fixture.Exec(q, 0)) }
+								for _, q := range tc.setup {
+									s.run(fixture.Exec(q, 0))
+								}
 								if global {
 									s.run(fixture.Exec("SET temp_tablespaces='pg_global'", 0))
 									s.run(physicalError(tc.query, defaultTablespaceGlobal(), prepared, false))
@@ -98,7 +100,9 @@ func tempTablespacesListSelection(t *testing.T) {
 			result, err := s.conn.ExecContext(s.p.Ctx, query)
 			if err == nil {
 				n, e := result.RowsAffected()
-				if e != nil || n != 0 { s.t.Fatalf("attempt %d affected=%d: %v", i, n, e) }
+				if e != nil || n != 0 {
+					s.t.Fatalf("attempt %d affected=%d: %v", i, n, e)
+				}
 				successes[i] = true
 			} else {
 				d := defaultTablespaceGlobal()
@@ -110,19 +114,27 @@ func tempTablespacesListSelection(t *testing.T) {
 		// Initial phase is random, but circular advancement and failed-CREATE
 		// consumption survive unchanged-setting savepoint rollback.
 		for i := 1; i < len(successes); i++ {
-			if successes[i] == successes[i-1] { s.t.Fatalf("expected alternating default/global selection, got %v", successes) }
+			if successes[i] == successes[i-1] {
+				s.t.Fatalf("expected alternating default/global selection, got %v", successes)
+			}
 		}
 		for i, success := range successes {
 			count := int64(0)
-			if success { count = 1 }
+			if success {
+				count = 1
+			}
 			s.run(fixture.Select(fmt.Sprintf("SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname='tt_cycle_%d'", i), []string{"count"}, []string{"INT8"}, [][]any{{count}}))
-			if !success { s.tempTablespacesAbsent(fmt.Sprintf("tt_cycle_%d", i)) }
+			if !success {
+				s.tempTablespacesAbsent(fmt.Sprintf("tt_cycle_%d", i))
+			}
 		}
 		s.run(fixture.Exec("COMMIT", 0))
 		s.tempTablespacesReads("pg_default, pg_global", "session")
 		s.run(fixture.Exec("BEGIN", 0))
 		s.run(clientText(`SELECT set_config('temp_tablespaces','pg_default, ""',false)`, "set_config", `pg_default, ""`))
-		for i := range 4 { s.run(fixture.Exec(fmt.Sprintf("CREATE TEMP TABLE tt_duplicate_%d(v INT)", i), 0)) }
+		for i := range 4 {
+			s.run(fixture.Exec(fmt.Sprintf("CREATE TEMP TABLE tt_duplicate_%d(v INT)", i), 0))
+		}
 		s.run(fixture.Exec("COMMIT", 0))
 	})
 }

@@ -11,8 +11,17 @@ The shared client and catalog-probe rules in
 
 - `hstore_helpers_test.go` owns scalar transport, metadata and full diagnostics.
   Family-local conversion, comparison and row helpers reuse those contracts.
+- `array_subquery_helpers_test.go` owns `ARRAY(SELECT ...)` scenario helpers;
+  `truncateSession` owns large-object positioning/truncation orchestration (bounded
+  sparse reads, separate cursor-sensitive statements, held `HeldStatement` witnesses,
+  destination-owned `RecordedNativePool` and `SessionCancelQuery`).
 - Compare unordered extraction results as bags with multiplicities.
 - Native replay uses the shared fixture controls and actual emitted SQL on PostgreSQL.
   Retained rows/metadata and held statements follow their public driver lifetimes.
 
-Family selector: `RUN='^TestReferenceHstore'`; add `REFERENCE=1` for the oracle.
+Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
+
+- Hstore: `RUN='^TestReferenceHstore'`
+- Array transforms: `RUN='^TestReferenceArrayTransform'`
+- `ARRAY(SELECT ...)` expressions: `RUN='^TestReferenceExprArraySubquery'`
+- Large-object seek/truncate: `RUN='^TestReferenceLargeObject(Seek|Truncate)'`

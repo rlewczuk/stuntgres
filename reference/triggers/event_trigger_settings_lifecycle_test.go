@@ -14,7 +14,9 @@ func TestReferenceEventTriggerSettingLifecycle(t *testing.T) {
 			d := eventDDLCase{t, p, b, c, eventDDLRoute{}}
 			eventTriggerPhases(t, p, b, c, "'CREATE TABLE'")
 			peer, err := b.DB.Conn(p.Ctx)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			defer peer.Close()
 			other := eventDDLCase{t, p, b, peer, eventDDLRoute{}}
 			d.exec("SET event_triggers=off")
@@ -30,7 +32,11 @@ func TestReferenceEventTriggerSettingLifecycle(t *testing.T) {
 			eventSettingShow(other, "on")
 		})
 	})
-	for _, tc := range []struct{ name, setting, end string; savepoint bool; retained bool }{
+	for _, tc := range []struct {
+		name, setting, end string
+		savepoint          bool
+		retained           bool
+	}{
 		{"session_rollback", "SET event_triggers=off", "ROLLBACK", false, false},
 		{"local_commit", "SET LOCAL event_triggers=off", "COMMIT", false, true},
 		{"local_rollback", "SET LOCAL event_triggers=off", "ROLLBACK", false, false},
@@ -43,7 +49,9 @@ func TestReferenceEventTriggerSettingLifecycle(t *testing.T) {
 				eventTriggerPhases(t, p, b, c, "'CREATE TABLE'")
 				eventSettingShow(d, "on")
 				d.exec("BEGIN")
-				if tc.savepoint { d.exec("SAVEPOINT setting_entry") }
+				if tc.savepoint {
+					d.exec("SAVEPOINT setting_entry")
+				}
 				d.exec(tc.setting)
 				eventSettingShow(d, "off")
 				d.utility("CREATE TABLE et_lifetime_silent(v integer)")
@@ -64,7 +72,9 @@ func TestReferenceEventTriggerSettingLifecycle(t *testing.T) {
 				d.exec(tc.end)
 				eventSettingShow(d, "on")
 				count := int64(0)
-				if tc.retained { count = 1 }
+				if tc.retained {
+					count = 1
+				}
 				eventSettingTarget(d, "et_lifetime_silent", count)
 				d.audit()
 				d.utility(fmt.Sprintf("CREATE TABLE et_lifetime_after_%s(v integer)", tc.name))

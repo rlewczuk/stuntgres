@@ -116,7 +116,7 @@ func (s *physicalCase) inventory(prepared bool) map[string]string {
 		s.t.Fatal(err)
 	}
 	defer rows.Close()
-	statisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
+	fixture.StatisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
 	values := make(map[string]string)
 	for i := 0; rows.Next(); i++ {
 		cells, dest := make([]any, len(physicalColumns)), make([]any, len(physicalColumns))
@@ -177,7 +177,7 @@ func (s *physicalCase) reads(values map[string]string, allowed, prepared bool) {
 			step := fixture.Select(query, []string{column}, []string{"TEXT"}, [][]any{{values[def.name]}})
 			step.Prepared = prepared
 			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
-				settingsTextMetadata(t, rows, s.pg, column == "current_setting")
+				fixture.SettingsTextMetadata(t, rows, s.pg, column == "current_setting")
 			}
 			s.run(step)
 		}

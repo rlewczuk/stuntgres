@@ -13,11 +13,15 @@ import (
 func TestReferenceDefaultTablespacePartitionIndexAttachment(t *testing.T) {
 	for _, ordinary := range []bool{false, true} {
 		actor := "superuser"
-		if ordinary { actor = "ordinary" }
+		if ordinary {
+			actor = "ordinary"
+		}
 		t.Run(actor, func(t *testing.T) {
 			for _, reuse := range []bool{false, true} {
 				name := "synthesize"
-				if reuse { name = "reuse" }
+				if reuse {
+					name = "reuse"
+				}
 				t.Run(name, func(t *testing.T) {
 					physicalCases(t, []string{"ts_attach_login"}, func(s *physicalCase) {
 						owner := s
@@ -30,9 +34,13 @@ func TestReferenceDefaultTablespacePartitionIndexAttachment(t *testing.T) {
 							"CREATE TABLE ts_attach_parent(v INT) PARTITION BY RANGE(v)",
 							"CREATE UNIQUE INDEX ts_attach_parent_idx ON ts_attach_parent(v)",
 							"CREATE TABLE ts_attach_child(v INT)",
-						} { owner.run(fixture.Exec(q, 0)) }
+						} {
+							owner.run(fixture.Exec(q, 0))
+						}
 						owner.run(fixture.Exec("INSERT INTO ts_attach_child VALUES(73)", 1))
-						if reuse { owner.run(fixture.Exec("CREATE UNIQUE INDEX ts_attach_existing ON ts_attach_child(v)", 0)) }
+						if reuse {
+							owner.run(fixture.Exec("CREATE UNIQUE INDEX ts_attach_existing ON ts_attach_child(v)", 0))
+						}
 						// Capture local identities without pinning PostgreSQL's allocator.
 						// Subsequent fixture steps assert relationships, not backend OID parity.
 						var parentIndex, existingIndex int64
@@ -71,7 +79,9 @@ func TestReferenceDefaultTablespacePartitionIndexAttachment(t *testing.T) {
 							owner.run(fixture.Select("SELECT inhparent=$1::oid AS same_parent,inhseqno FROM pg_inherits WHERE inhrelid=$2::oid", []string{"same_parent", "inhseqno"}, []string{"BOOL", "INT4"}, [][]any{{true, int64(1)}}, parentIndex, existingIndex))
 						}
 						owner.run(fixture.Select("SELECT v FROM ts_attach_child", []string{"v"}, []string{"INT4"}, [][]any{{int64(73)}}))
-						if ordinary { s.run(fixture.Exec("REVOKE USAGE,CREATE ON SCHEMA public FROM ts_attach_login", 0)) }
+						if ordinary {
+							s.run(fixture.Exec("REVOKE USAGE,CREATE ON SCHEMA public FROM ts_attach_login", 0))
+						}
 					})
 				})
 			}

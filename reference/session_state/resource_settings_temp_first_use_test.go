@@ -24,10 +24,14 @@ func resourceTemporarySourceInitialization(t *testing.T) {
 		for _, prepared := range []bool{false, true} {
 			// Streaming COPY has its own public pinned transport, not a prepared
 			// SQL execution route. Exercise that distinct source opening once.
-			if tc.name == "copy-to" && prepared { continue }
+			if tc.name == "copy-to" && prepared {
+				continue
+			}
 			t.Run(fmt.Sprintf("%s/prepared=%v", tc.name, prepared), func(t *testing.T) {
 				physicalCases(t, nil, func(s *physicalCase) {
-					if s.pg { return } // Populated PostgreSQL preservation cases remain shared.
+					if s.pg {
+						return
+					} // Populated PostgreSQL preservation cases remain shared.
 					if tc.name == "copy-to" {
 						resourceTemporaryCopyToInitialization(s)
 						return
@@ -38,7 +42,9 @@ func resourceTemporarySourceInitialization(t *testing.T) {
 					probe.run(fixture.Exec("SET temp_buffers=2048", 0))
 					probe.resourceValue("temp_buffers", "16MB", "2048", "session", false)
 					step := fixture.Exec(tc.query, 0)
-					if tc.name == "select" { step = fixture.Select(tc.query, []string{"v"}, []string{"INT4"}, [][]any{}) }
+					if tc.name == "select" {
+						step = fixture.Select(tc.query, []string{"v"}, []string{"INT4"}, [][]any{})
+					}
 					step.Prepared = prepared
 					probe.run(step)
 					// No other table-data operation intervenes: this rejection
@@ -65,28 +71,42 @@ func resourceTemporaryCopyToInitialization(s *physicalCase) {
 	checkValue := func(show, raw, source string) {
 		s.t.Helper()
 		var gotShow, gotRaw, gotSource string
-		if err := conn.QueryRowContext(s.p.Ctx, "SELECT current_setting('temp_buffers')").Scan(&gotShow); err != nil { s.t.Fatal(err) }
-		if err := conn.QueryRowContext(s.p.Ctx, "SELECT setting,source FROM pg_settings WHERE name='temp_buffers'").Scan(&gotRaw, &gotSource); err != nil { s.t.Fatal(err) }
-		if gotShow != show || gotRaw != raw || gotSource != source { s.t.Fatalf("COPY owner setting got %q/%q/%q want %q/%q/%q", gotShow, gotRaw, gotSource, show, raw, source) }
+		if err := conn.QueryRowContext(s.p.Ctx, "SELECT current_setting('temp_buffers')").Scan(&gotShow); err != nil {
+			s.t.Fatal(err)
+		}
+		if err := conn.QueryRowContext(s.p.Ctx, "SELECT setting,source FROM pg_settings WHERE name='temp_buffers'").Scan(&gotRaw, &gotSource); err != nil {
+			s.t.Fatal(err)
+		}
+		if gotShow != show || gotRaw != raw || gotSource != source {
+			s.t.Fatalf("COPY owner setting got %q/%q/%q want %q/%q/%q", gotShow, gotRaw, gotSource, show, raw, source)
+		}
 	}
 	checkError := func(err error, want fixture.Diagnostic) {
 		s.t.Helper()
-		if err == nil { s.t.Fatal("COPY owner assignment unexpectedly succeeded") }
-		if got := fixture.ExtractDiagnostic(s.t, err); !reflect.DeepEqual(got, want) { s.t.Fatalf("COPY owner diagnostic got %#v want %#v", got, want) }
+		if err == nil {
+			s.t.Fatal("COPY owner assignment unexpectedly succeeded")
+		}
+		if got := fixture.ExtractDiagnostic(s.t, err); !reflect.DeepEqual(got, want) {
+			s.t.Fatalf("COPY owner diagnostic got %#v want %#v", got, want)
+		}
 	}
 	fixture.LockExec(s.t, s.p.Ctx, conn, "CREATE TEMP TABLE resource_first_use(v integer)", 0)
 	fixture.LockExec(s.t, s.p.Ctx, conn, "SET temp_buffers=2048", 0)
 	checkValue("16MB", "2048", "session")
 	var out bytes.Buffer
 	result, err := stuntgres.CopyTo(s.p.Ctx, conn, "COPY resource_first_use TO STDOUT", &out)
-	if err != nil || result.Count != 0 || result.CommandTag != "COPY 0" || out.Len() != 0 { s.t.Fatal("empty COPY TO", result, out.String(), err) }
+	if err != nil || result.Count != 0 || result.CommandTag != "COPY 0" || out.Len() != 0 {
+		s.t.Fatal("empty COPY TO", result, out.String(), err)
+	}
 	_, err = conn.ExecContext(s.p.Ctx, "SET temp_buffers='8MB'")
 	checkError(err, resourceTempError("1024"))
 	checkValue("16MB", "2048", "session")
 	fixture.LockExec(s.t, s.p.Ctx, conn, "RESET temp_buffers", 0)
 	checkValue("8MB", "1024", "default")
 	held, err := conn.PrepareContext(s.p.Ctx, "SELECT set_config('temp_buffers',$1,false)")
-	if err != nil { s.t.Fatal(err) }
+	if err != nil {
+		s.t.Fatal(err)
+	}
 	defer held.Close()
 	var value string
 	checkError(held.QueryRowContext(s.p.Ctx, "1MB").Scan(&value), resourceTempError("128"))
@@ -101,7 +121,10 @@ func resourceTemporaryInitializedValidation(t *testing.T) {
 		// Current1024 intentionally differs from the captured initialized2048.
 		s.run(fixture.Exec("RESET temp_buffers", 0))
 		for _, prepared := range []bool{false, true} {
-			for _, tc := range []struct{ input string; diagnostic fixture.Diagnostic }{
+			for _, tc := range []struct {
+				input      string
+				diagnostic fixture.Diagnostic
+			}{
 				{"bogus", resourceInvalid("temp_buffers", "bogus")},
 				{"99", physicalDiagnostic("22023", `99 8kB is outside the valid range for parameter "temp_buffers" (100 8kB .. 1073741823 8kB)`)},
 				{"1MB", resourceTempError("128")},

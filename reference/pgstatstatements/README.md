@@ -26,6 +26,9 @@ observer/worker sessions and direct/prepared readers. Protocol consumers use the
 existing real server fixture and public frontend messages, not collector mocks.
 Expectations are independently specified; the backend loop is unfiltered.
 
-Follow [docs/TESTING.md](../../docs/TESTING.md).
-Family selector: `RUN='^TestReferencePgStatStatements'`;
-add `REFERENCE=1` for the oracle.
+Follow [docs/TESTING.md](../../docs/TESTING.md) and the shared catalog rules in
+[catalogs](../catalogs/README.md#testing).
+
+- Statement statistics: `RUN='^TestReferencePgStatStatements'`
+- Statio, sequence, backend memory, AIOS, file settings and shmem catalogs: `RUN='^TestReference(PGStatio|PGSequence|PGSequences|PGBackendMemory|PGAIOS|PGFileSettings|PGShmem)'`
+Add `REFERENCE=1` for the oracle.

@@ -23,7 +23,9 @@ func TestReferencePgSeclabelEvents(t *testing.T) {
 			defer cancel()
 			c.ExecContext(ctx, "ROLLBACK")
 			for _, q := range []string{"DROP EVENT TRIGGER IF EXISTS sl_event_start", "DROP EVENT TRIGGER IF EXISTS sl_event_end"} {
-				if _, err := b.DB.ExecContext(ctx, q); err != nil { t.Error("event cleanup", q, err) }
+				if _, err := b.DB.ExecContext(ctx, q); err != nil {
+					t.Error("event cleanup", q, err)
+				}
 			}
 		})
 		pgSeclabelSetup(t, p, b, c)
@@ -45,7 +47,9 @@ func TestReferencePgSeclabelEvents(t *testing.T) {
 				q := "SECURITY LABEL ON " + target + " IS 'secret'"
 				notices = nil
 				x := fixture.Executor(c)
-				if prepared { x = pgSeclabelHeld(t, p, c, q) }
+				if prepared {
+					x = pgSeclabelHeld(t, p, c, q)
+				}
 				fixture.RegtypeAssertNotices(t, notices, nil)
 				pgSeclabelError(t, p, b, x, q, pgSeclabelAbsent())
 				// Notice observation and the end callback's veto independently
@@ -75,7 +79,9 @@ func TestReferencePgSeclabelEvents(t *testing.T) {
 				query := "SECURITY LABEL FOR missing ON " + target + " IS NULL"
 				notices = nil
 				x := fixture.Executor(c)
-				if prepared { x = pgSeclabelHeld(t, p, c, query) }
+				if prepared {
+					x = pgSeclabelHeld(t, p, c, query)
+				}
 				pgSeclabelError(t, p, b, x, query, pgSeclabelProvider("missing"))
 				fixture.RegtypeAssertNotices(t, notices, nil)
 			}

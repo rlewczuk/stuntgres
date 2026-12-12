@@ -40,7 +40,9 @@ var presetDefinitions = []presetDefinition{
 
 var presetPredicate = func() string {
 	names := make([]string, len(presetDefinitions))
-	for i, d := range presetDefinitions { names[i] = physicalLiteral(d.name) }
+	for i, d := range presetDefinitions {
+		names[i] = physicalLiteral(d.name)
+	}
 	return "name IN (" + strings.Join(names, ",") + ")"
 }()
 
@@ -49,7 +51,10 @@ func presetDenied(name string) fixture.Diagnostic {
 }
 
 func presetNullable(value string) any {
-	if value == "" { return nil }; return value
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 // Runtime counts are independently range checked, not learned native goldens.
@@ -59,47 +64,92 @@ func (s *physicalCase) presetInventory(prepared bool) map[string]string {
 	var rows *sql.Rows
 	var err error
 	if prepared {
-		stmt, e := s.conn.PrepareContext(s.p.Ctx, query); if e != nil { s.t.Fatal(e) }; defer stmt.Close()
+		stmt, e := s.conn.PrepareContext(s.p.Ctx, query)
+		if e != nil {
+			s.t.Fatal(e)
+		}
+		defer stmt.Close()
 		rows, err = stmt.QueryContext(s.p.Ctx)
-	} else { rows, err = s.conn.QueryContext(s.p.Ctx, query) }
-	if err != nil { s.t.Fatal(err) }; defer rows.Close()
-	statisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
+	} else {
+		rows, err = s.conn.QueryContext(s.p.Ctx, query)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer rows.Close()
+	fixture.StatisticsSettingsCheckMetadata(s.t, rows, s.pg, physicalColumns, physicalTypes)
 	shown := map[string]string{}
 	for i := 0; rows.Next(); i++ {
-		if i >= len(presetDefinitions) { s.t.Fatal("extra preset row") }
+		if i >= len(presetDefinitions) {
+			s.t.Fatal("extra preset row")
+		}
 		d := presetDefinitions[i]
 		cells, dest := make([]any, 17), make([]any, 17)
-		for j := range cells { dest[j] = &cells[j] }
-		if err := rows.Scan(dest...); err != nil { s.t.Fatal(err) }
-		for j := range cells { cells[j] = fixture.Normalize(cells[j]) }
+		for j := range cells {
+			dest[j] = &cells[j]
+		}
+		if err := rows.Scan(dest...); err != nil {
+			s.t.Fatal(err)
+		}
+		for j := range cells {
+			cells[j] = fixture.Normalize(cells[j])
+		}
 		current, display, boot, min, max := d.current, d.shown, d.boot, d.min, d.max
 		if s.pg {
 			switch d.name {
-			case "data_checksums": current, display = "on", "on"
-			case "ssl_library": current, display, boot = "OpenSSL", "OpenSSL", "OpenSSL"
+			case "data_checksums":
+				current, display = "on", "on"
+			case "ssl_library":
+				current, display, boot = "OpenSSL", "OpenSSL", "OpenSSL"
 			case "server_version":
 				v, ok := cells[1].(string)
-				if !ok || !(v == "18.6" || strings.HasPrefix(v, "18.6 (")) { s.t.Fatalf("pinned version: %v", cells) }
+				if !ok || !(v == "18.6" || strings.HasPrefix(v, "18.6 (")) {
+					s.t.Fatalf("pinned version: %v", cells)
+				}
 				current, display, boot = v, v, v
-			case "server_version_num": current, display, boot, min, max = "180006", "180006", "180006", "180006", "180006"
+			case "server_version_num":
+				current, display, boot, min, max = "180006", "180006", "180006", "180006", "180006"
 			case "num_os_semaphores", "shared_memory_size", "shared_memory_size_in_huge_pages":
-				v, ok := cells[1].(string); n, err := strconv.ParseInt(v, 10, 32)
-				lower := int64(0); if d.name == "shared_memory_size" { lower = 1 }; if d.name == "shared_memory_size_in_huge_pages" { lower = -1 }
-				if !ok || err != nil || n < lower { s.t.Fatalf("runtime count: %v", cells) }
+				v, ok := cells[1].(string)
+				n, err := strconv.ParseInt(v, 10, 32)
+				lower := int64(0)
+				if d.name == "shared_memory_size" {
+					lower = 1
+				}
+				if d.name == "shared_memory_size_in_huge_pages" {
+					lower = -1
+				}
+				if !ok || err != nil || n < lower {
+					s.t.Fatalf("runtime count: %v", cells)
+				}
 				current, display = v, v
 				if d.name == "shared_memory_size" {
 					display = v + "MB"
-					if n%1048576 == 0 { display = strconv.FormatInt(n/1048576,10)+"TB" } else if n%1024 == 0 { display = strconv.FormatInt(n/1024,10)+"GB" }
+					if n%1048576 == 0 {
+						display = strconv.FormatInt(n/1048576, 10) + "TB"
+					} else if n%1024 == 0 {
+						display = strconv.FormatInt(n/1024, 10) + "GB"
+					}
 				}
 			}
 		}
-		reset := current; if d.name == "data_directory_mode" { reset = "448" }
-		var enums any; if d.name == "huge_pages_status" { enums = "{off,on,unknown}" }
-		want := []any{d.name,current,presetNullable(d.unit),"Preset Options",d.description,presetNullable(d.extra),"internal",d.kind,"default",presetNullable(min),presetNullable(max),enums,boot,reset,nil,nil,false}
-		if !reflect.DeepEqual(cells,want) { s.t.Fatalf("%s metadata got %#v want %#v",d.name,cells,want) }
+		reset := current
+		if d.name == "data_directory_mode" {
+			reset = "448"
+		}
+		var enums any
+		if d.name == "huge_pages_status" {
+			enums = "{off,on,unknown}"
+		}
+		want := []any{d.name, current, presetNullable(d.unit), "Preset Options", d.description, presetNullable(d.extra), "internal", d.kind, "default", presetNullable(min), presetNullable(max), enums, boot, reset, nil, nil, false}
+		if !reflect.DeepEqual(cells, want) {
+			s.t.Fatalf("%s metadata got %#v want %#v", d.name, cells, want)
+		}
 		shown[d.name] = display
 	}
-	if err := rows.Err(); err != nil || len(shown) != 20 { s.t.Fatalf("preset count=%d: %v",len(shown),err) }
+	if err := rows.Err(); err != nil || len(shown) != 20 {
+		s.t.Fatalf("preset count=%d: %v", len(shown), err)
+	}
 	return shown
 }
 
@@ -107,39 +157,66 @@ func (s *physicalCase) presetReads(values map[string]string, prepared bool) {
 	s.t.Helper()
 	for _, d := range presetDefinitions {
 		for _, q := range []string{"SHOW " + d.name, "SELECT current_setting(" + physicalLiteral(strings.ToUpper(d.name)) + ")"} {
-			column := "current_setting"; if strings.HasPrefix(q,"SHOW ") { column = d.name }
-			step := fixture.Select(q,[]string{column},[]string{"TEXT"},[][]any{{values[d.name]}})
+			column := "current_setting"
+			if strings.HasPrefix(q, "SHOW ") {
+				column = d.name
+			}
+			step := fixture.Select(q, []string{column}, []string{"TEXT"}, [][]any{{values[d.name]}})
 			step.Prepared = prepared
-			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) { settingsTextMetadata(t,rows,s.pg,column == "current_setting") }
+			step.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+				fixture.SettingsTextMetadata(t, rows, s.pg, column == "current_setting")
+			}
 			s.run(step)
-			count := int64(1); if column != "current_setting" { count = 0 }
-			exec := fixture.Exec(q,count); exec.Prepared = prepared; s.run(exec)
+			count := int64(1)
+			if column != "current_setting" {
+				count = 0
+			}
+			exec := fixture.Exec(q, count)
+			exec.Prepared = prepared
+			s.run(exec)
 		}
 	}
 	var rows *sql.Rows
 	var err error
 	if prepared {
-		stmt,e := s.conn.PrepareContext(s.p.Ctx,"SHOW ALL"); if e != nil { s.t.Fatal(e) }; defer stmt.Close()
-		rows,err = stmt.QueryContext(s.p.Ctx)
-	} else { rows,err = s.conn.QueryContext(s.p.Ctx,"SHOW ALL") }
-	if err != nil { s.t.Fatal(err) }; defer rows.Close()
+		stmt, e := s.conn.PrepareContext(s.p.Ctx, "SHOW ALL")
+		if e != nil {
+			s.t.Fatal(e)
+		}
+		defer stmt.Close()
+		rows, err = stmt.QueryContext(s.p.Ctx)
+	} else {
+		rows, err = s.conn.QueryContext(s.p.Ctx, "SHOW ALL")
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer rows.Close()
 	seen := map[string]bool{}
 	for rows.Next() {
-		var name,value,description string
-		if err := rows.Scan(&name,&value,&description); err != nil { s.t.Fatal(err) }
+		var name, value, description string
+		if err := rows.Scan(&name, &value, &description); err != nil {
+			s.t.Fatal(err)
+		}
 		for _, d := range presetDefinitions {
 			if name == d.name {
-				if seen[name] || value != values[name] || description != d.description { s.t.Fatal(name,value,description) }
+				if seen[name] || value != values[name] || description != d.description {
+					s.t.Fatal(name, value, description)
+				}
 				seen[name] = true
 			}
 		}
 	}
-	if err := rows.Err(); err != nil || len(seen) != 20 { s.t.Fatal(seen,err) }
+	if err := rows.Err(); err != nil || len(seen) != 20 {
+		s.t.Fatal(seen, err)
+	}
 }
 
 func (s *physicalCase) presetUnchanged(values map[string]string, application string) {
 	s.t.Helper()
-	if got := s.presetInventory(false); !reflect.DeepEqual(got,values) { s.t.Fatal("preset changed",got,values) }
-	s.run(fixture.Select("SELECT id,value FROM preset_sentinel ORDER BY id",[]string{"id","value"},[]string{"INT4","TEXT"},[][]any{{int64(1),"kept"},{int64(2),nil}}))
-	s.run(fixture.Select("SHOW application_name",[]string{"application_name"},[]string{"TEXT"},[][]any{{application}}))
+	if got := s.presetInventory(false); !reflect.DeepEqual(got, values) {
+		s.t.Fatal("preset changed", got, values)
+	}
+	s.run(fixture.Select("SELECT id,value FROM preset_sentinel ORDER BY id", []string{"id", "value"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "kept"}, {int64(2), nil}}))
+	s.run(fixture.Select("SHOW application_name", []string{"application_name"}, []string{"TEXT"}, [][]any{{application}}))
 }

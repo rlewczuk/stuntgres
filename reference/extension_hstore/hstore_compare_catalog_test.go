@@ -51,7 +51,7 @@ func hstoreComparisonCatalogChecks(schema string) []fixture.Step {
 	// 1.4--1.5 upgrades <= and >= to their proper inclusive estimators.
 	for _, tc := range []struct {
 		name, function, commutator, negator, restrictor, joiner string
-		equality                                              bool
+		equality                                                bool
 	}{
 		{"=", "eq", "=", "<>", "eqsel", "eqjoinsel", true},
 		{"<>", "ne", "<>", "=", "neqsel", "neqjoinsel", false},

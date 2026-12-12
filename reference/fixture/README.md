@@ -274,7 +274,12 @@ production dependency is involved.
   prepared and held-statement routes without package-local duplicate helpers.
   `extension_ownership_helpers.go` (`OwnershipScenario`, the survivor controls
   and snapshots) serves extension_ownership and
-  [extension_ownership_ltree](../extension_ownership_ltree/README.md#testing).
+  [extension_xml2](../extension_xml2/README.md#testing).
+- **Settings and catalog shared helpers.** `settings_shared.go` owns
+  `SettingsIntegralMetadata`, `SettingsTextMetadata`, `LocalReferenceSelect`,
+  `SettingsOptionsFlags`, `ReplicationSentinel`, `SettingsDefinitionsForTest`
+  and `StatisticsSettingsCheckMetadata`; `catalog_shared.go` owns
+  `CatalogQueryInt64`.
 - **Collections, binary and JSON shared ownership.** `array_agg_shared.go` owns
   `ArrayAggBoth`/`ArrayAggMetadata` for [cursors](../cursors/README.md#testing)
   and intagg in [binary_json_arrays](../binary_json_arrays/README.md#testing).

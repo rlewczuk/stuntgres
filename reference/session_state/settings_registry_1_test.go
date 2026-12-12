@@ -52,7 +52,7 @@ func TestReferenceSettingsPublicTypedSQL(t *testing.T) {
 			settingsRows(t, b, "SHOW demo.text", prepared, "demo.text", "seed")
 			sessionSet(t, a, "RESET ALL", prepared)
 			defaults := map[string]string{"demo.memory": "1MB", "demo.duration": "1500ms", "demo.real_time": "1s"}
-			for _, v := range settingsDefinitionsForTest() {
+			for _, v := range fixture.SettingsDefinitionsForTest() {
 				want := v.Default
 				if n, ok := defaults[v.Name]; ok {
 					want = n
@@ -379,7 +379,7 @@ func TestReferenceSettingsShowAllPlaceholdersAndLifecycle(t *testing.T) {
 	for _, def := range replicationSettings {
 		expected[def.name] = def.initial
 	}
-	for _, v := range settingsDefinitionsForTest() {
+	for _, v := range fixture.SettingsDefinitionsForTest() {
 		value := v.Default
 		switch v.Name {
 		case "demo.memory":
