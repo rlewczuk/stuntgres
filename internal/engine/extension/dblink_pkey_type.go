@@ -13,7 +13,8 @@ const (
 	dblinkPkeyTypeSlot      = 3
 	dblinkPkeyArraySlot     = 4
 	dblinkPkeyProcedureSlot = 5
-	dblinkMemberCount       = dblinkCursorFirstSlot + len(dblinkCursorMembers)
+	dblinkErrorSlot         = dblinkCursorFirstSlot + len(dblinkCursorMembers)
+	dblinkMemberCount       = dblinkErrorSlot + 1
 	dblinkPkeyTypeRole      = "dblink_pkey_results"
 )
 

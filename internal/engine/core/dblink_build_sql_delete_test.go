@@ -35,8 +35,8 @@ func TestDblinkBuildSQLDeleteProviderIdentity(t *testing.T) {
 	if control.Version != "1.2" || !control.Superuser || control.Trusted || !control.Relocatable || control.Comment == nil || *control.Comment != "connect to other PostgreSQL databases from within a database" {
 		t.Fatal("stock control changed", control)
 	}
-	if len(ext.Members) != 40 || ext.Installation == nil || len(ext.Installation.Members) != 40 || len(ext.Installation.Declarations) != 40 || !ext.Installation.Valid() {
-		t.Fatal("dblink must own forty sealed declaration slots", ext)
+	if len(ext.Members) != 41 || ext.Installation == nil || len(ext.Installation.Members) != 41 || len(ext.Installation.Declarations) != 41 || !ext.Installation.Valid() {
+		t.Fatal("dblink must own forty-one sealed declaration slots", ext)
 	}
 	if err := extension.StockDblink.ValidateExtension(view, ext); err != nil {
 		t.Fatal(err)

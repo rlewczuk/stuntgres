@@ -15,6 +15,7 @@ const (
 	DblinkSendQuery dblinkAsyncOperation = iota
 	DblinkIsBusy
 	DblinkCancelQuery
+	DblinkErrorMessage
 )
 
 func (op dblinkAsyncOperation) Name() string {
@@ -25,6 +26,8 @@ func (op dblinkAsyncOperation) Name() string {
 		return "dblink_is_busy"
 	case DblinkCancelQuery:
 		return "dblink_cancel_query"
+	case DblinkErrorMessage:
+		return "dblink_error_message"
 	}
 	return ""
 }
@@ -49,7 +52,7 @@ func (n DblinkAsync) Signature() string {
 }
 
 func (n DblinkAsync) ResultOID() uint32 {
-	if n.Operation == DblinkCancelQuery {
+	if n.Operation == DblinkCancelQuery || n.Operation == DblinkErrorMessage {
 		return 25
 	}
 	return 23
@@ -82,6 +85,8 @@ func bindDblinkAsync(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		call.Operation = DblinkIsBusy
 	case "dblink_cancel_query":
 		call.Operation = DblinkCancelQuery
+	case "dblink_error_message":
+		call.Operation = DblinkErrorMessage
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid dblink async binding")
 	}
@@ -93,7 +98,7 @@ func bindDblinkAsync(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	switch call.Operation {
 	case DblinkSendQuery:
 		valid = valid && call.Count == 2
-	case DblinkIsBusy, DblinkCancelQuery:
+	case DblinkIsBusy, DblinkCancelQuery, DblinkErrorMessage:
 		valid = valid && call.Count == 1
 	}
 	if valid {
@@ -139,11 +144,11 @@ func (n DblinkAsync) Children() []expr.Expr {
 }
 
 func (n DblinkAsync) ValidateArguments(children []expr.Expr) error {
-	valid := n.Count >= 1 && n.Count <= 2 && n.Operation <= DblinkCancelQuery
+	valid := n.Count >= 1 && n.Count <= 2 && n.Operation <= DblinkErrorMessage
 	switch n.Operation {
 	case DblinkSendQuery:
 		valid = valid && n.Count == 2
-	case DblinkIsBusy, DblinkCancelQuery:
+	case DblinkIsBusy, DblinkCancelQuery, DblinkErrorMessage:
 		valid = valid && n.Count == 1
 	}
 	if !valid || len(children) != n.Count {

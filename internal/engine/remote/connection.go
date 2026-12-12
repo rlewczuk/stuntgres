@@ -28,6 +28,7 @@ type connection struct {
 	lost            bool // A dblink transport failed; its handle stays published until disconnect. Protected by mu.
 	abortDispatched bool // Only the active command; protected by mu.
 	activeCancel    context.CancelFunc
+	lastError       string            // Last libpq-formatted error on this dblink handle; protected by mu.
 	async           dblinkAsyncFlight // Protected by mu.
 	cancels         sync.WaitGroup
 	closeOnce       sync.Once
@@ -115,6 +116,11 @@ func (c *connection) executeSQL(ctx context.Context, sql string, params []catalo
 			lost := c.lost
 			c.mu.Unlock()
 			if lost && c.check(ctx) == nil {
+				if persistent {
+					c.mu.Lock()
+					c.lastError = "no connection to the server\n"
+					c.mu.Unlock()
+				}
 				err = sqlstate.New("XX000", "could not send query: no connection to the server")
 			}
 		}
@@ -134,6 +140,9 @@ func (c *connection) executeSQL(ctx context.Context, sql string, params []catalo
 	}
 	var results []catalog.ExternalSQLResult
 	if admit != nil {
+		if persistent {
+			c.clearLastError()
+		}
 		results, err = c.executeDblink(ctx, wire, sql, persistent)
 	} else if parameterized {
 		executor, ok := c.raw.(catalog.ExternalSQLParameterizedConnection)
@@ -152,6 +161,9 @@ func (c *connection) executeSQL(ctx context.Context, sql string, params []catalo
 			!errors.As(err, &establishment) {
 			errors.As(err, &terminal)
 		}
+	}
+	if persistent {
+		c.recordSyncError(ctx, sql, terminal, err)
 	}
 	if persistent && (wire.Err() != nil || err != nil && (terminal == nil || EndsRemoteSession(terminal))) {
 		// Fence queued commands before surrendering command ownership. The

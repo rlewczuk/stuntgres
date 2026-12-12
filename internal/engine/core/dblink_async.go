@@ -115,6 +115,15 @@ func (s *StatementScope) dblinkAsync(
 			return sqltype.Value{}, err
 		}
 		return sqltype.String(n.Usage.Type, status), nil
+	case functions.DblinkErrorMessage:
+		msg, err := link.ErrorMessage(ctx)
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		if err := admit(); err != nil {
+			return sqltype.Value{}, err
+		}
+		return sqltype.String(n.Usage.Type, msg), nil
 	default:
 		return sqltype.Value{}, errors.New("stuntgres: invalid dblink async operation")
 	}

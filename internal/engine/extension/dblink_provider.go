@@ -95,6 +95,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
 		switch {
+		case slot == dblinkErrorSlot:
 		case slot >= dblinkCursorFirstSlot:
 			proc.Display.Source = dblinkCursorMembers[slot-dblinkCursorFirstSlot].name
 			proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
@@ -200,6 +201,9 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		); err != nil {
 			return err
 		}
+	}
+	if err := createProcedure(dblinkErrorSlot, "dblink_error_message", "25", 25, catalog.InstalledRoutineDeclaration{Parallel: 'r'}); err != nil {
+		return err
 	}
 	destination.Members = ext.Members
 	return nil
@@ -310,10 +314,12 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		member := dblinkNotifications[in.slot-dblinkNotifyFirstSlot]
 		id.name, id.signature, id.result = functions.DblinkNotifyName, member.signature, 2249
 		declaration = member.declaration
-	} else if in.slot >= dblinkCursorFirstSlot && in.slot < dblinkMemberCount {
+	} else if in.slot >= dblinkCursorFirstSlot && in.slot < dblinkErrorSlot {
 		member := dblinkCursorMembers[in.slot-dblinkCursorFirstSlot]
 		id.name, id.sqlName, id.signature, id.result = member.name, member.name, member.signature, ids.OID(member.result)
 		declaration = dblinkCursorDeclaration(member.returnsSet, member.rows)
+	} else if in.slot == dblinkErrorSlot {
+		id.name, id.sqlName, id.signature, id.result = "dblink_error_message", "dblink_error_message", "25", 25
 	} else {
 		return id, false
 	}

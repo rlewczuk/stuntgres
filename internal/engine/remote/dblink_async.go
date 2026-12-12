@@ -26,13 +26,13 @@ const dblinkAsyncCancelTimeout = 30 * time.Second
 // dblinkAsyncFlight holds the single-flight async state on a managed dblink
 // connection. All fields are protected by connection.mu.
 type dblinkAsyncFlight struct {
-	phase       dblinkAsyncPhase
-	done        chan struct{}
-	results     []catalog.ExternalSQLResult
-	terminal    *sqlstate.Error
-	lastErr     *sqlstate.Error
-	lostSession *sqlstate.Error
-	transport   error
+	phase        dblinkAsyncPhase
+	done         chan struct{}
+	results      []catalog.ExternalSQLResult
+	terminal     *sqlstate.Error
+	pendingError string
+	lostSession  *sqlstate.Error
+	transport    error
 }
 
 // DblinkAsyncResult is one drained item from an async dblink flight: either the
@@ -60,20 +60,24 @@ func (l DblinkQueryLink) check(ctx context.Context) error {
 	return nil
 }
 
-func (c *connection) asyncBusyNoticeLocked() string {
-	if (c.async.phase == dblinkAsyncReady && len(c.async.results) == 0 && c.async.terminal != nil) ||
-		(c.async.phase == dblinkAsyncSentinel && c.async.lastErr != nil) {
-		src := c.async.terminal
-		if src == nil {
-			src = c.async.lastErr
-		}
-		sev := src.Severity
-		if sev == "" {
-			sev = "ERROR"
-		}
-		return "could not send query: " + sev + ":  " + src.Message + "\nanother command is already in progress"
+func (c *connection) publishPendingErrorLocked() {
+	if c.async.pendingError != "" {
+		c.lastError += c.async.pendingError
+		c.async.pendingError = ""
 	}
-	return "could not send query: another command is already in progress"
+}
+
+func (c *connection) asyncBusyNoticeLocked() string {
+	c.lastError += "another command is already in progress\n"
+	return "could not send query: " + strings.TrimRight(c.lastError, "\n")
+}
+
+func (c *connection) asyncLostNoticeLocked() string {
+	if c.async.phase == dblinkAsyncIdle {
+		c.lastError = ""
+	}
+	c.lastError += "no connection to the server\n"
+	return "could not send query: " + strings.TrimRight(c.lastError, "\n")
 }
 
 // SendAsync dispatches one asynchronous SQL command on a named dblink handle.
@@ -86,8 +90,9 @@ func (l DblinkQueryLink) SendAsync(ctx context.Context, sql string, admit func()
 	c := l.connection
 	c.mu.Lock()
 	if c.lost {
+		notice := c.asyncLostNoticeLocked()
 		c.mu.Unlock()
-		return false, "could not send query: no connection to the server", nil
+		return false, notice, nil
 	}
 	if c.closing {
 		c.mu.Unlock()
@@ -118,9 +123,10 @@ func (l DblinkQueryLink) SendAsync(ctx context.Context, sql string, admit func()
 
 	c.mu.Lock()
 	if c.lost {
+		notice := c.asyncLostNoticeLocked()
 		c.mu.Unlock()
 		c.command.Unlock()
-		return false, "could not send query: no connection to the server", nil
+		return false, notice, nil
 	}
 	if c.closing {
 		c.mu.Unlock()
@@ -135,6 +141,7 @@ func (l DblinkQueryLink) SendAsync(ctx context.Context, sql string, admit func()
 	}
 	wire, wireCancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
+	c.lastError = ""
 	c.active = true
 	c.activeCancel = wireCancel
 	c.abortDispatched = false
@@ -192,6 +199,12 @@ func (c *connection) runAsync(wire context.Context, sql string, done chan struct
 	if terminal != nil && EndsRemoteSession(terminal) {
 		lostSession = terminal
 	}
+	var pendingError string
+	if terminal != nil {
+		pendingError = formatDblinkError(terminal, sql)
+	} else if transport != nil {
+		pendingError = formatTransportError(transport)
+	}
 	lostNow := wire.Err() != nil || transport != nil || lostSession != nil
 	if !lostNow && c.cursorOwned {
 		c.reconcileCursorOwnershipLocked()
@@ -206,7 +219,7 @@ func (c *connection) runAsync(wire context.Context, sql string, done chan struct
 	}
 	c.async.results = results
 	c.async.terminal = terminal
-	c.async.lastErr = terminal
+	c.async.pendingError = pendingError
 	c.async.lostSession = lostSession
 	c.async.transport = transport
 	if len(results) == 0 && terminal == nil && lostSession == nil && transport == nil {
@@ -235,16 +248,20 @@ func (c *connection) checkAsyncOverlap(ctx context.Context, admit func() error) 
 	if err := admit(); err != nil {
 		return err
 	}
-	if completed {
-		// Matches PostgreSQL dblink.c materializeQueryResult PG_CATCH(), which
-		// drains completed results before re-throwing XX000.
-		c.mu.Lock()
-		if (c.async.phase == dblinkAsyncReady || c.async.phase == dblinkAsyncSentinel) && !c.lost && !c.closing {
+	msg := "could not send query: another command is already in progress"
+	c.mu.Lock()
+	if c.async.phase != dblinkAsyncIdle && !c.lost && !c.closing {
+		c.lastError += "another command is already in progress\n"
+		msg = "could not send query: " + strings.TrimRight(c.lastError, "\n")
+		if completed && (c.async.phase == dblinkAsyncReady || c.async.phase == dblinkAsyncSentinel) {
+			// Matches PostgreSQL dblink.c materializeQueryResult PG_CATCH(), which
+			// drains completed results before re-throwing XX000.
+			c.publishPendingErrorLocked()
 			c.async = dblinkAsyncFlight{phase: dblinkAsyncIdle}
 		}
-		c.mu.Unlock()
 	}
-	return sqlstate.New("XX000", "could not send query: another command is already in progress")
+	c.mu.Unlock()
+	return sqlstate.New("XX000", msg)
 }
 
 // IsBusy reports whether an async command is still executing on the wire.
@@ -256,6 +273,9 @@ func (l DblinkQueryLink) IsBusy(ctx context.Context) (bool, error) {
 	c.mu.Lock()
 	busy := c.async.phase == dblinkAsyncRunning && !c.lost
 	closed := c.closing && !c.lost
+	if !busy && !closed && len(c.async.results) == 0 {
+		c.publishPendingErrorLocked()
+	}
 	c.mu.Unlock()
 	if closed {
 		return false, errors.New("stuntgres: external SQL connection is closed")
@@ -317,6 +337,7 @@ func (l DblinkQueryLink) GetResult(ctx context.Context) (DblinkAsyncResult, erro
 			if c.async.terminal != nil {
 				terminal := c.async.terminal
 				c.async.terminal = nil
+				c.publishPendingErrorLocked()
 				if c.async.lostSession == nil && c.async.transport == nil {
 					c.async.phase = dblinkAsyncSentinel
 				}
@@ -326,6 +347,8 @@ func (l DblinkQueryLink) GetResult(ctx context.Context) (DblinkAsyncResult, erro
 			if c.async.lostSession != nil {
 				lost := c.async.lostSession
 				c.async.lostSession = nil
+				c.publishPendingErrorLocked()
+				c.lastError += dblinkLostSessionSuffix
 				if c.async.transport == nil {
 					c.async.phase = dblinkAsyncSentinel
 				}
@@ -335,6 +358,7 @@ func (l DblinkQueryLink) GetResult(ctx context.Context) (DblinkAsyncResult, erro
 			if c.async.transport != nil {
 				transport := c.async.transport
 				c.async.transport = nil
+				c.publishPendingErrorLocked()
 				c.async.phase = dblinkAsyncSentinel
 				c.mu.Unlock()
 				return DblinkAsyncResult{}, transport

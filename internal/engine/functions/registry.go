@@ -191,7 +191,7 @@ var definitions = [...]Definition{
 	{Names: []string{DblinkUpdateName}, Installed: DblinkExtension, Bind: bindDblinkBuildSQLUpdate},
 	{Names: []string{"dblink_connect", "dblink_connect_u", "dblink_disconnect", "dblink_get_connections"}, Installed: DblinkExtension, Bind: bindDblinkConnection},
 	{Names: []string{"dblink"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkQuery},
-	{Names: []string{"dblink_send_query", "dblink_is_busy", "dblink_cancel_query"}, Installed: DblinkExtension, Bind: bindDblinkAsync},
+	{Names: []string{"dblink_send_query", "dblink_is_busy", "dblink_cancel_query", "dblink_error_message"}, Installed: DblinkExtension, Bind: bindDblinkAsync},
 	{Names: []string{"dblink_get_result"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkGetResult},
 	{Names: []string{"dblink_exec"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkConnection},
 	{Names: []string{"dblink_open", "dblink_close"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkCursor},

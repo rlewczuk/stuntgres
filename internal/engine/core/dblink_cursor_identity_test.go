@@ -21,8 +21,8 @@ func TestDblinkCursorIdentity(t *testing.T) {
 	e := engine.New()
 	installed := dblinkUnitInstall(t, e)
 	view := e.CatalogRead()
-	if len(installed.Members) != 40 || len(installed.Installation.Declarations) != 40 {
-		t.Fatal("dblink manifest must have 40 members", len(installed.Members))
+	if len(installed.Members) != 41 || len(installed.Installation.Declarations) != 41 {
+		t.Fatal("dblink manifest must have 41 members", len(installed.Members))
 	}
 	if err := extension.StockDblink.ValidateExtension(view, installed); err != nil {
 		t.Fatal(err)

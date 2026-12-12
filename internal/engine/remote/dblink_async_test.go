@@ -112,8 +112,9 @@ func TestDblinkAsyncLifecycle(t *testing.T) {
 		}
 		_, _, syncErr := link.Execute(ctx, "SELECT 1", func() error { return nil })
 		var se *sqlstate.Error
-		if !errors.As(syncErr, &se) || se.Code != "XX000" || se.Message != "could not send query: another command is already in progress" {
-			t.Fatalf("overlap sync Execute=%v, want XX000", syncErr)
+		const wantSyncOverlap = "could not send query: another command is already in progress\nanother command is already in progress"
+		if !errors.As(syncErr, &se) || se.Code != "XX000" || se.Message != wantSyncOverlap {
+			t.Fatalf("overlap sync Execute=%v, want XX000 %q", syncErr, wantSyncOverlap)
 		}
 
 		// Local GetResult ctx cancel aborts only the local wait, leaving remote flight intact.
@@ -132,18 +133,20 @@ func TestDblinkAsyncLifecycle(t *testing.T) {
 		if err != nil || res1.Empty || !res1.Result.Tuple || res1.Result.RowCount != 1 {
 			t.Fatalf("result 1=(%+v,%v)", res1, err)
 		}
-		// Still undrained: overlap must still reject.
+		// Still undrained: overlap must still reject and append to conn errorMessage.
 		sent, notice, err = link.SendAsync(ctx, "SELECT 1", nil)
-		if err != nil || sent || notice != "could not send query: another command is already in progress" {
+		const wantUndrainedOverlap = "could not send query: another command is already in progress\nanother command is already in progress\nanother command is already in progress"
+		if err != nil || sent || notice != wantUndrainedOverlap {
 			t.Fatalf("undrained SendAsync=(%t,%q,%v)", sent, notice, err)
 		}
 		res2, err := link.GetResult(ctx)
 		if err != nil || res2.Empty || res2.Result.Tuple || res2.Result.CommandTag != "INSERT 0 1" {
 			t.Fatalf("result 2=(%+v,%v)", res2, err)
 		}
-		// Sentinel not yet drained: overlap must still reject.
+		// Sentinel not yet drained: overlap must still reject and append to conn errorMessage.
 		sent, notice, err = link.SendAsync(ctx, "SELECT 1", nil)
-		if err != nil || sent || notice != "could not send query: another command is already in progress" {
+		const wantPreSentinelOverlap = "could not send query: another command is already in progress\nanother command is already in progress\nanother command is already in progress\nanother command is already in progress"
+		if err != nil || sent || notice != wantPreSentinelOverlap {
 			t.Fatalf("pre-sentinel SendAsync=(%t,%q,%v)", sent, notice, err)
 		}
 		res3, err := link.GetResult(ctx)

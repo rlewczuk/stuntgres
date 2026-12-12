@@ -95,6 +95,7 @@ func (c *connection) runCursorCommandLocked(ctx, wire context.Context, sql strin
 	if err := wire.Err(); err != nil {
 		return nil, nil, false, err
 	}
+	c.clearLastError()
 	results, err := c.executeDblink(ctx, wire, sql, true)
 	var terminal *sqlstate.Error
 	err = exec.ForeignCallbackError(err)
@@ -105,6 +106,7 @@ func (c *connection) runCursorCommandLocked(ctx, wire context.Context, sql strin
 			errors.As(err, &terminal)
 		}
 	}
+	c.recordSyncError(ctx, sql, terminal, err)
 	retire := false
 	if wire.Err() != nil || err != nil && (terminal == nil || EndsRemoteSession(terminal)) {
 		c.mu.Lock()
@@ -130,6 +132,9 @@ func (c *connection) beginCursorLocked(ctx context.Context) (context.Context, er
 		lost := c.lost
 		c.mu.Unlock()
 		if lost && c.check(ctx) == nil {
+			c.mu.Lock()
+			c.lastError = "no connection to the server\n"
+			c.mu.Unlock()
 			err = sqlstate.New("XX000", "could not send query: no connection to the server")
 		}
 		return nil, err

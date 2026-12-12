@@ -39,7 +39,11 @@ partial tuple batches before a terminal SQL error, and is joined via `connection
 and `cancels.Wait()` inside `closeWire` before `raw.Close`. Overlapping async sends and
 synchronous `Execute` calls reject immediately while a flight is active or undrained, and
 local context cancellation in `GetResult` aborts only the local wait without disturbing
-the remote flight or closing the wire.
+the remote flight or closing the wire. Each persistent dblink connection also tracks its
+libpq-formatted `lastError` under `connection.mu` (never serialized on Dump, cleared on
+idle sync/async command start): async errors stay in `async.pendingError` until `IsBusy`
+observes not-busy with no queued tuple results or `GetResult` drains the error, while
+`ErrorMessage` reads `lastError` non-destructively under `connection.mu` without wire I/O.
 
 Invalidation detaches reusable entries and marks active ones for retirement.
 Replacement selects the authoritative connection membership, including detached

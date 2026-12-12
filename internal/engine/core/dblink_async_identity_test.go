@@ -26,8 +26,8 @@ func TestDblinkAsyncIdentity(t *testing.T) {
 	installed := dblinkUnitInstall(t, e)
 	enginetest.Run(t, e, "CREATE TYPE da_identity_payload AS (label varchar(7))")
 	view := e.CatalogRead()
-	if len(installed.Members) != 40 || len(installed.Installation.Declarations) != 40 {
-		t.Fatal("dblink manifest must have 40 members", len(installed.Members))
+	if len(installed.Members) != 41 || len(installed.Installation.Declarations) != 41 {
+		t.Fatal("dblink manifest must have 41 members", len(installed.Members))
 	}
 	if err := extension.StockDblink.ValidateExtension(view, installed); err != nil {
 		t.Fatal(err)
