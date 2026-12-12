@@ -63,7 +63,7 @@ func (TypeProvider) Validate(view catalog.Read, descriptor catalog.Descriptor) e
 		if t.SQLType.ID() != sqltype.PgStatistic ||
 			t.Namespace().ObjectID != ids.PGCatalogNamespaceOID ||
 			t.Name() != "pg_statistic" ||
-			t.OwningRelation != (ids.ObjectAddress{}) {
+			t.OwningRelation != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 2619}) {
 			return fmt.Errorf("stuntgres: invalid catalog NULL row authority")
 		}
 		for i := range t.SQLType.CompositeLen() {

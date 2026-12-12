@@ -57,18 +57,17 @@ func TestCatalogIndexDefinitionsInventory(t *testing.T) {
 			t.Fatal("key count", d.Name, d.KeyCount())
 		}
 	}
-	if definitions != 123 || len(parents) != 63 || len(shared) != 11 || unique != 109 || primary != 61 || len(constraints) != 109 {
+	if definitions != 124 || len(parents) != 64 || len(shared) != 11 || unique != 110 || primary != 62 || len(constraints) != 110 {
 		t.Fatal("inventory", definitions, len(parents), len(shared), unique, primary, len(constraints))
 	}
-	// The release parents meet the registered producers: a registered parent
-	// has declarations, an unregistered one (pg_statistic today) has none, so
-	// a newly registered producer must be reconciled here.
+	// Every release catalog index parent is registered with a producer and
+	// matching index declarations.
 	for _, oid := range releaseCatalogIndexParents {
 		_, registered := pgcatalog.ProducerFor(oid)
 		if registered != pgcatalog.HasCatalogIndexes(oid) {
 			t.Fatal("release parent and producer registration disagree", oid, registered)
 		}
-		if !registered && oid != 2619 {
+		if !registered {
 			t.Fatal("unregistered release parent", oid)
 		}
 	}
@@ -99,7 +98,7 @@ func TestCatalogIndexBootstrapDescriptors(t *testing.T) {
 	for range view.Indexes() {
 		t.Fatal("a fresh engine walks no stored index")
 	}
-	if indexes != 123 {
+	if indexes != 124 {
 		t.Fatal("declared index descriptors", indexes)
 	}
 	for d := range pgcatalog.CatalogIndexDefinitions() {

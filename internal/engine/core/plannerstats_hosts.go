@@ -31,6 +31,10 @@ func (h *functionHost) RelationStatistics(clear, variadic bool, values []sqltype
 }
 
 // Statistics visitors share the catalog capture frontier and immutable facts.
+func (r *catalogRuntime) VisitStatistic(ctx context.Context, source *catalog.Relation, visit func([]sqltype.Value) error) error {
+	return plannerstats.VisitStatistic(ctx, r.auth, &r.engine.Storage, source, visit)
+}
+
 func (r *catalogRuntime) VisitAttributeStatistics(ctx context.Context, source *catalog.Relation, visit func([]sqltype.Value) error) error {
 	return plannerstats.VisitAttributes(ctx, r.auth, &r.engine.Storage, source, visit)
 }

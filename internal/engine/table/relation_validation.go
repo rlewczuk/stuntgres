@@ -319,6 +319,24 @@ func validateColumnTypes(v catalog.Read, r *catalog.Relation) error {
 				statsArray = c.Name == "most_common_elems"
 			}
 		}
+		if r.Address().ObjectID == pgcatalog.StatisticOID &&
+			r.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) &&
+			r.Name() == "pg_statistic" &&
+			!r.VirtualView &&
+			c.Usage.Type.ID() == sqltype.AnyArray {
+			switch r.Attributes[i] {
+			case 27:
+				statsArray = c.Name == "stavalues1"
+			case 28:
+				statsArray = c.Name == "stavalues2"
+			case 29:
+				statsArray = c.Name == "stavalues3"
+			case 30:
+				statsArray = c.Name == "stavalues4"
+			case 31:
+				statsArray = c.Name == "stavalues5"
+			}
+		}
 		catalogNull := r.RelationKind == catalog.CatalogRelation &&
 			c.Usage.CatalogNullUsage() &&
 			(r.Address().ObjectID == pgcatalog.AttributeOID && r.Attributes[i] == 25 && c.Name == "attmissingval" ||

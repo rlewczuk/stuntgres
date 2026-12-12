@@ -354,8 +354,8 @@ func TestCatalogIndexRootContents(t *testing.T) {
 		}
 		rb.Discard()
 	}
-	if checked != 123 {
-		t.Fatalf("checked %d definitions, want 123", checked)
+	if checked != 124 {
+		t.Fatalf("checked %d definitions, want 124", checked)
 	}
 	if !sawDuplicateNonunique || !sawZeroContypid || sawProcOverloads != 2 || !sawEnumSortOrders {
 		t.Fatalf("missing key witnesses: dup=%v zero=%v proc=%d enum=%v", sawDuplicateNonunique, sawZeroContypid, sawProcOverloads, sawEnumSortOrders)

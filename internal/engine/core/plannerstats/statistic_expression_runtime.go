@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
@@ -80,13 +79,13 @@ func statisticExpressionRow(read catalog.Read, rowType *sqltype.Descriptor, fact
 			return sqltype.Value{}, err
 		}
 		fields[21] = numberArray
-		if err := statisticExpressionSlot(read, rowType, fields, fact.Usage, slot, 1, 3, values); err != nil {
+		if err := statisticExpressionSlot(read, rowType, fields, fact.Usage, slot, 1, values); err != nil {
 			return sqltype.Value{}, err
 		}
 		slot++
 	}
 	if len(fact.Histogram) > 0 {
-		if err := statisticExpressionSlot(read, rowType, fields, fact.Usage, slot, 2, 1, fact.Histogram); err != nil {
+		if err := statisticExpressionSlot(read, rowType, fields, fact.Usage, slot, 2, fact.Histogram); err != nil {
 			return sqltype.Value{}, err
 		}
 	}
@@ -100,7 +99,6 @@ func statisticExpressionSlot(
 	usage sqltype.Usage,
 	slot int,
 	kind int64,
-	strategy int16,
 	values []sqltype.Value,
 ) error {
 	for _, value := range values {
@@ -113,32 +111,19 @@ func statisticExpressionSlot(
 	if err != nil {
 		return err
 	}
-	class, found, err := read.DefaultIndexClass(403, usage.Type)
+	operator, err := statisticSlotOperator(read, usage, int16(kind))
 	if err != nil {
 		return err
 	}
-	if !found && kind == 1 {
-		// MCV needs equality, not ordering. Equality-only types retain their
-		// genuine hash-family equality operator even without a btree class.
-		class, found, err = read.DefaultIndexClass(405, usage.Type)
-		if err != nil {
-			return err
-		}
-		strategy = 1
-	}
-	if !found {
-		return fmt.Errorf("stuntgres: unavailable statistic operator class")
-	}
-	member, found := read.FamilyOperator(ids.OID(class.FamilyOID()), ids.OID(class.InputOID()), ids.OID(class.InputOID()), strategy, 's')
-	if !found {
+	if operator == 0 {
 		return fmt.Errorf("stuntgres: unavailable statistic slot operator")
 	}
 	fields[6+slot], _ = sqltype.Integer(fields[6+slot].Type(), kind)
-	fields[11+slot], err = sqltype.OIDValue(fields[11+slot].Type(), uint32(member.Operator))
+	fields[11+slot], err = sqltype.OIDValue(fields[11+slot].Type(), uint32(operator))
 	if err != nil {
 		return err
 	}
-	fields[16+slot], err = sqltype.OIDValue(fields[16+slot].Type(), usage.Collation.ID)
+	fields[16+slot], err = sqltype.OIDValue(fields[16+slot].Type(), statisticSlotCollation(read, usage, int16(kind)))
 	if err != nil {
 		return err
 	}

@@ -95,7 +95,7 @@ func TestPGIndexesDescriptors(t *testing.T) {
 		t.Fatal(d.Security.ACL)
 	}
 	s := pgIndexesUnitCapture(t, c, enginetest.CatalogAuthorization(e, c))
-	if s.Ref != ref || s.Anonymous == nil || len(s.Anonymous) != 123 {
+	if s.Ref != ref || s.Anonymous == nil || len(s.Anonymous) != 124 {
 		t.Fatal("incorrect bootstrap index view", len(s.Anonymous))
 	}
 	if rows := pgIndexesUnitRows(t, s); len(rows) != 0 {

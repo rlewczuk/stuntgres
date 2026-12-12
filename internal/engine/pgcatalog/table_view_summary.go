@@ -43,7 +43,7 @@ func SummaryTable(oid ids.OID) bool {
 		ids.ParameterClassID,
 		826:
 		return true
-	case TSConfigMapOID, StatisticExtOID, StatisticExtDataOID:
+	case TSConfigMapOID, StatisticOID, StatisticExtOID, StatisticExtDataOID:
 		return true
 	}
 	return false

@@ -94,7 +94,7 @@ func indexStatsRows(t *testing.T, s *session.Session, q string) [][]any {
 func indexStatsBootstrapRows(t *testing.T, e *core.Engine, s *session.Session, view string) {
 	t.Helper()
 	rows := indexStatsRows(t, s, "SELECT * FROM "+view)
-	if len(rows) != 123 {
+	if len(rows) != 124 {
 		t.Fatal("complete bootstrap index inventory", view, len(rows))
 	}
 	read := e.CatalogRead()
@@ -110,7 +110,7 @@ func indexStatsBootstrapRows(t *testing.T, e *core.Engine, s *session.Session, v
 		}
 		seen[indexOID], parents[parentOID] = true, true
 	}
-	if len(parents) != 63 || !seen[2662] || !seen[2677] || !seen[6303] {
+	if len(parents) != 64 || !seen[2662] || !seen[2677] || !seen[6303] {
 		t.Fatal("complete local/shared bootstrap parents", view, len(parents), seen)
 	}
 }

@@ -75,6 +75,7 @@ func CatalogHasIndexes(oid ids.OID) bool {
 		ids.ForeignTableClassID,
 		PartitionedTableOID,
 		TSConfigMapOID,
+		StatisticOID,
 		StatisticExtOID,
 		StatisticExtDataOID,
 		ReplicationOriginOID,

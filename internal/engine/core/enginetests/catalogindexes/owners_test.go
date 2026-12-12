@@ -120,8 +120,8 @@ func TestCatalogIndexOwnerFamilies(t *testing.T) {
 		}
 	}
 	slices.Sort(parentOIDs)
-	if len(parentOIDs) != 63 {
-		t.Fatalf("expected 63 catalog parents, got %d", len(parentOIDs))
+	if len(parentOIDs) != 64 {
+		t.Fatalf("expected 64 catalog parents, got %d", len(parentOIDs))
 	}
 
 	// Representative catalogs that must be non-empty on the primary database.
@@ -130,7 +130,7 @@ func TestCatalogIndexOwnerFamilies(t *testing.T) {
 		1260: true, 1261: true, 1262: true, 1417: true, 1418: true, 2224: true,
 		2328: true, 2396: true, 2602: true, 2603: true, 2604: true, 2605: true,
 		2606: true, 2607: true, 2608: true, 2609: true, 2610: true, 2611: true,
-		2613: true, 2615: true, 2616: true, 2617: true, 2618: true, 2620: true,
+		2613: true, 2615: true, 2616: true, 2617: true, 2618: true, 2619: true, 2620: true,
 		2753: true, 2964: true, 2995: true, 3079: true, 3118: true, 3256: true,
 		3350: true, 3381: true, 3429: true, 3456: true, 3466: true, 3501: true,
 		3600: true, 3602: true, 3603: true, 6000: true, 6100: true, 6104: true,
@@ -179,8 +179,8 @@ func TestCatalogIndexOwnerFamilies(t *testing.T) {
 				}
 			}
 		}
-		if checked != 123 {
-			t.Fatalf("%s checked %d roots, want 123", target.name, checked)
+		if checked != 124 {
+			t.Fatalf("%s checked %d roots, want 124", target.name, checked)
 		}
 	}
 

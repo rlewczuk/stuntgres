@@ -63,6 +63,7 @@ func (e *Engine) initializeInitialPrivileges() error {
 			switch d.Name() {
 			case "pg_authid",
 				"pg_shadow",
+				"pg_statistic",
 				"pg_statistic_ext_data",
 				"pg_largeobject",
 				"pg_subscription",

@@ -82,6 +82,7 @@ func InitializeAttributes(d *catalog.Relation) {
 				PartitionedTableOID,
 				ids.TriggerClassID,
 				ids.EventTriggerClassID,
+				StatisticOID,
 				StatisticExtOID,
 				StatisticExtDataOID,
 				SubscriptionOID,

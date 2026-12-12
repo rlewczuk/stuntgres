@@ -11,8 +11,9 @@ imports core. Collected facts are distinct from cumulative monitoring.
   validation order, relation resolution and maintenance authorization, the
   relation lock, then a fenced record into the statement's private catalog
   journal. They return whether every argument was applied.
-- `VisitAttributes` and `VisitExtended` project the resolved statistics facts
-  of every visible relation into `pg_stats` and `pg_statistic_ext_data` rows.
+- `VisitStatistic`, `VisitAttributes` and `VisitExtended` project the resolved
+  statistics facts of every visible relation into `pg_statistic`, `pg_stats`
+  and `pg_statistic_ext_data` rows.
 - `VisitExtendedView` traverses current definitions for the two extended views.
   It attaches compatible generation-qualified local/inherited facts through the
   same resolver, retaining unbuilt expression identities with NULL summaries.

@@ -66,7 +66,7 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 	e := engine.New()
 	in := pgIndexCaptureInput(t, e)
 	rows := pgIndexCaptureRows(t, in)
-	if len(rows) != 123 {
+	if len(rows) != 124 {
 		t.Fatal("incorrect bootstrap index count", len(rows))
 	}
 	pgIndexCaptureAt(t, rows, 2662)
@@ -96,7 +96,7 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 			enginetest.Run(t, e, "CREATE INDEX pgi_capture_ix ON pgi_capture(n DESC) INCLUDE(payload)")
 			in = pgIndexCaptureInput(t, e)
 			rows := pgIndexCaptureRows(t, in)
-			if len(rows) != 124 {
+			if len(rows) != 125 {
 				t.Fatal("incorrect bootstrap and user index count", len(rows))
 			}
 			indexRef = enginetest.RoleTableRef(t, e, "pgi_capture_ix")
@@ -152,7 +152,7 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 		t.Fatal("admitted composed capture", err)
 	}
 	defer source.Close()
-	if len(source.Anonymous) != 124 {
+	if len(source.Anonymous) != 125 {
 		t.Fatal("composed capture lost index rows", len(source.Anonymous))
 	}
 	pgIndexCaptureAt(t, source.Anonymous, indexRef.Address.ObjectID)

@@ -42,6 +42,7 @@ func icProviderInventory(c *icCase) {
 		"pg_partitioned_table":              strings.Fields("partrelid partstrat partnatts partdefid partattrs partclass partcollation partexprs"),
 		"pg_event_trigger":                  strings.Fields("oid evtname evtevent evtowner evtfoid evtenabled evttags"),
 		"pg_attrdef":                        strings.Fields("oid adrelid adnum adbin"),
+		"pg_statistic":                      strings.Fields("starelid staattnum stainherit stanullfrac stawidth stadistinct stakind1 stakind2 stakind3 stakind4 stakind5 staop1 staop2 staop3 staop4 staop5 stacoll1 stacoll2 stacoll3 stacoll4 stacoll5 stanumbers1 stanumbers2 stanumbers3 stanumbers4 stanumbers5 stavalues1 stavalues2 stavalues3 stavalues4 stavalues5"),
 		"pg_statistic_ext":                  strings.Fields("oid stxrelid stxname stxnamespace stxowner stxkeys stxstattarget stxkind stxexprs"),
 		"pg_statistic_ext_data":             strings.Fields("stxoid stxdinherit stxdndistinct stxddependencies stxdmcv stxdexpr"),
 		"pg_stats":                          strings.Fields("schemaname tablename attname inherited null_frac avg_width n_distinct most_common_vals most_common_freqs histogram_bounds correlation most_common_elems most_common_elem_freqs elem_count_histogram range_length_histogram range_empty_frac range_bounds_histogram"),

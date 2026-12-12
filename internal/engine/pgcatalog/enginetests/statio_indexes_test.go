@@ -79,7 +79,7 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 		}
 		defer captured.Close()
 		rows := captured.Anonymous
-		if len(rows) != 123+len(want) {
+		if len(rows) != 124+len(want) {
 			t.Fatal("represented parent-kind membership", len(rows), want)
 		}
 		for _, row := range rows {

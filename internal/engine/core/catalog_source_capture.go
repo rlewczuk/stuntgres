@@ -160,6 +160,7 @@ func (e *Engine) openCatalogSourceAndUnlock(
 		pgcatalog.PublicationNamespaceOID,
 		pgcatalog.SubscriptionOID,
 		pgcatalog.SubscriptionRelOID,
+		pgcatalog.StatisticOID,
 		pgcatalog.StatisticExtDataOID,
 		pgcatalog.StatsOID,
 		pgcatalog.StatsExtOID,

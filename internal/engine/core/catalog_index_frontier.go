@@ -50,6 +50,7 @@ func catalogIndexKeyOnly(oid ids.OID) bool {
 		pgcatalog.ExtensionOID,
 		ids.ForeignTableClassID,
 		ids.PolicyClassID,
+		pgcatalog.StatisticOID,
 		pgcatalog.StatisticExtDataOID,
 		pgcatalog.ShseclabelOID,
 		pgcatalog.ReplicationOriginOID,
@@ -132,7 +133,8 @@ func (e *Engine) catalogIndexesOfLocked(view catalog.Read, parent ids.OID) ([]*c
 
 // catalogFrontierExtraLocked computes the additional frontier key components
 // beyond (State, Roles): sorted PeerStates for pg_shdepend, and resolved
-// RelationMetadata pointers in address order for pg_statistic_ext_data.
+// RelationMetadata pointers in address order for pg_statistic and
+// pg_statistic_ext_data.
 // Caller holds Engine.Mu.
 func (e *Engine) catalogFrontierExtraLocked(
 	ctx context.Context,
@@ -151,6 +153,22 @@ func (e *Engine) catalogFrontierExtraLocked(
 			peers[i] = catalogrt.PeerState{Database: db.Database, State: db.Catalog.State()}
 		}
 		return peers, nil, dbs, nil
+	case pgcatalog.StatisticOID:
+		var addrs []ids.ObjectAddress
+		for _, rel := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+			if err := ctx.Err(); err != nil {
+				return nil, nil, nil, err
+			}
+			addrs = append(addrs, rel.Address())
+		}
+		slices.SortFunc(addrs, func(a, b ids.ObjectAddress) int {
+			return cmp.Or(cmp.Compare(a.ClassID, b.ClassID), cmp.Compare(a.ObjectID, b.ObjectID), cmp.Compare(a.SubID, b.SubID))
+		})
+		stats := make([]*storage.RelationMetadata, len(addrs))
+		for i, addr := range addrs {
+			stats[i] = session.ResolveRelationMetadata(journal, e.Storage.RelationMetadata, addr)
+		}
+		return nil, stats, nil, nil
 	case pgcatalog.StatisticExtDataOID:
 		seen := make(map[ids.ObjectAddress]struct{})
 		var addrs []ids.ObjectAddress

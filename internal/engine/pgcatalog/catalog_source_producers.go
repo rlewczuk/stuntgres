@@ -47,6 +47,7 @@ var producers = [...]Registration{
 	{2616, capturePGOpclass},
 	{2617, capturePGOperator},
 	{2618, capturePGRewrite},
+	{StatisticOID, capturePGStatistic},
 	{ids.TriggerClassID, capturePGTrigger},
 	{2753, captureOperatorFamilies},
 	{2964, capturePGDBRoleSetting},

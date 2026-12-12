@@ -83,6 +83,7 @@ var sharedCaptureNames = map[ids.OID]string{
 	ids.PolicyClassID:                             "pg_policy",
 	pgcatalog.PoliciesOID:                         "pg_policies",
 	ids.TriggerClassID:                            "pg_trigger",
+	pgcatalog.StatisticOID:                        "pg_statistic",
 	pgcatalog.StatisticExtDataOID:                 "pg_statistic_ext_data",
 	pgcatalog.StatsOID:                            "pg_stats",
 	pgcatalog.StatsExtOID:                         "pg_stats_ext",
@@ -172,6 +173,7 @@ func (r Runtime) ValidateCapture(view catalog.Read, roles authorization.Read, re
 		oid == pgcatalog.ReplicationOriginStatusOID ||
 		oid == pgcatalog.PublicationOID ||
 		oid == pgcatalog.PublicationNamespaceOID ||
+		oid == pgcatalog.StatisticOID ||
 		oid == pgcatalog.StatisticExtDataOID ||
 		oid == pgcatalog.StatsOID ||
 		oid == pgcatalog.StatsExtOID ||

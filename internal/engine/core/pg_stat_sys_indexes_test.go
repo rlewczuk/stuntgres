@@ -110,7 +110,7 @@ func TestPGStatSysIndexesSourceSelection(t *testing.T) {
 				if column == 2 {
 					wantRows = 0
 				} else if column == 5 {
-					wantRows = 123 + 2 // Real pg_catalog indexes plus both information_schema indexes.
+					wantRows = 124 + 2 // Real pg_catalog indexes plus both information_schema indexes.
 				}
 				if err != nil || len(rows) != wantRows {
 					t.Fatal("filtered SYS source", rows, err)
