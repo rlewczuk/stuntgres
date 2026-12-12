@@ -131,63 +131,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node, de
 	case *plan.SortNode:
 		return openRetainedSortNode(ctx, state, n)
 	case *plan.ProjectNode:
-		// Admission belongs to this synchronous root opening, not the caller lifetime.
-		caller := state
-		admission, root := state.associationAdmission, state.associationRoot
-		defer func() {
-			caller.associationAdmission, caller.associationRoot = admission, root
-		}()
-		state.admitAssociation(n)
-		if n.RuleInvocation {
-			local := *state
-			local.Outer = state.Invocation
-			local.inheritAsyncAdmission(state)
-			state = &local
-		}
-		if !state.IdentityReads {
-			state.IdentityReads = QueryHasIdentityReads(n)
-		}
-		if err := captureQueryXmax(n, state.Source); err != nil {
-			return Stage{}, err
-		}
-		var owner *CTEInvocation
-		if n.CTEOwner {
-			state.membershipOwner()
-			owner = &CTEInvocation{Frame: n.Frame, Parent: state.Ctes, State: *state}
-			owner.State.inheritAsyncAdmission(state)
-			state.Ctes = owner
-		}
-		if n.Frame != 0 {
-			state.Frame = n.Frame
-		}
-		project, whole, lateral := state.project, state.whole, state.lateral
-		state.openProjectDemand(n)
-		defer func() { state.project, state.whole, state.lateral = project, whole, lateral }()
-		child, err := OpenNode(ctx, state, n.Child)
-		if err != nil {
-			if owner != nil {
-				_ = owner.Close()
-			}
-			return Stage{}, err
-		}
-		child.Columns = n.Schema()
-		child.Expressions = n.Expressions
-		child.Evaluation = state.Evaluation(nil)
-		child.Evaluation.Context = nil
-		if owner != nil {
-			finish := child.Finish
-			child.Finish = func() error {
-				var first error
-				if finish != nil {
-					first = finish()
-				}
-				if failure := owner.Close(); first == nil {
-					first = failure
-				}
-				return first
-			}
-		}
-		return child, nil
+		return openRetainedProjectNode(ctx, state, n)
 	default:
 		return Stage{}, fmt.Errorf("stuntgres: invalid logical query node")
 	}
@@ -643,6 +587,67 @@ func openRetainedSortNode(ctx context.Context, state *State, n *plan.SortNode) (
 	child.physicalScan = false // Sorted occurrence replay is not another heap scan.
 	child.projection = nil
 	return child, err
+}
+
+// openRetainedProjectNode is the *plan.ProjectNode case of openRetainedQueryNode.
+func openRetainedProjectNode(ctx context.Context, state *State, n *plan.ProjectNode) (Stage, error) {
+	// Admission belongs to this synchronous root opening, not the caller lifetime.
+	caller := state
+	admission, root := state.associationAdmission, state.associationRoot
+	defer func() {
+		caller.associationAdmission, caller.associationRoot = admission, root
+	}()
+	state.admitAssociation(n)
+	if n.RuleInvocation {
+		local := *state
+		local.Outer = state.Invocation
+		local.inheritAsyncAdmission(state)
+		state = &local
+	}
+	if !state.IdentityReads {
+		state.IdentityReads = QueryHasIdentityReads(n)
+	}
+	if err := captureQueryXmax(n, state.Source); err != nil {
+		return Stage{}, err
+	}
+	var owner *CTEInvocation
+	if n.CTEOwner {
+		state.membershipOwner()
+		owner = &CTEInvocation{Frame: n.Frame, Parent: state.Ctes, State: *state}
+		owner.State.inheritAsyncAdmission(state)
+		state.Ctes = owner
+	}
+	if n.Frame != 0 {
+		state.Frame = n.Frame
+	}
+	project, whole, lateral := state.project, state.whole, state.lateral
+	state.openProjectDemand(n)
+	defer func() { state.project, state.whole, state.lateral = project, whole, lateral }()
+	child, err := OpenNode(ctx, state, n.Child)
+	if err != nil {
+		if owner != nil {
+			_ = owner.Close()
+		}
+		return Stage{}, err
+	}
+	child.Columns = n.Schema()
+	child.Expressions = n.Expressions
+	child.Evaluation = state.Evaluation(nil)
+	child.Evaluation.Context = nil
+	if owner != nil {
+		finish := child.Finish
+		child.Finish = func() error {
+			var first error
+			if finish != nil {
+				first = finish()
+			}
+			if failure := owner.Close(); first == nil {
+				first = failure
+			}
+			return first
+		}
+	}
+	return child, nil
 }
 
 func openRelationSource(ctx context.Context, state *State, n *plan.SourceNode, deferSourceRead bool) (Stage, error) {
