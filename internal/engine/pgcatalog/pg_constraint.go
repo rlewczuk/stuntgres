@@ -143,34 +143,8 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			builder.boolean(row, 4, c.Deferrable)
-			builder.boolean(row, 5, c.InitiallyDeferred)
-			builder.oid(row, 10, c.Index.ObjectID)
-			builder.oid(row, 11, c.Parent)
-			builder.boolean(row, 16, c.IsLocal)
-			builder.boolean(row, 18, c.Parent == 0)
-			builder.boolean(row, 19, c.WithoutOverlaps)
-			if c.Parent != 0 {
-				builder.integer(row, 17, 1)
-			}
-			builder.keys(row, 20, c.Attributes)
-			if c.WithoutOverlaps {
-				operators := make([]sqltype.Value, len(c.Operators))
-				for i, op := range c.Operators {
-					inputs, err := op.OperatorInputs()
-					if err != nil {
-						return nil, err
-					}
-					id, err := ConstraintOperator(view, op.Name, inputs[0], inputs[1])
-					if err != nil {
-						return nil, err
-					}
-					operators[i], err = sqltype.OIDValue(types[26].Element(), uint32(id))
-					if err != nil {
-						return nil, err
-					}
-				}
-				builder.vector(row, 26, operators)
+			if err := builder.uniqueFields(view, row, c); err != nil {
+				return nil, err
 			}
 		}
 		for _, c := range table.Constraints.ForeignKeys {
@@ -178,36 +152,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			builder.boolean(row, 4, c.Deferrable)
-			builder.boolean(row, 5, c.InitiallyDeferred)
-			builder.boolean(row, 6, !c.NotEnforced)
-			builder.boolean(row, 7, !c.NotValid)
-			builder.boolean(row, 16, c.ParentOID == 0)
-			builder.boolean(row, 18, c.ParentOID == 0 && table.Partition == nil)
-			builder.boolean(row, 19, c.Period)
-			if c.ParentOID != 0 {
-				builder.integer(row, 17, 1)
-			}
-			builder.oid(row, 10, c.Index.ObjectID)
-			builder.oid(row, 11, c.ParentOID)
-			builder.oid(row, 12, c.Target.ObjectID)
-			row[13], err = constraintAction(types[13], c.UpdateAction)
-			if err != nil {
-				return nil, err
-			}
-			row[14], err = constraintAction(types[14], c.DeleteAction)
-			if err != nil {
-				return nil, err
-			}
-			match := "s"
-			if c.Full {
-				match = "f"
-			}
-			row[15] = sqltype.String(types[15], match)
-			builder.keys(row, 20, c.Attributes)
-			builder.keys(row, 21, c.Referenced)
-			builder.keys(row, 25, c.DeleteAttributes)
-			if err := builder.foreignOperators(ctx, in.Runtime, view, row, table, c); err != nil {
+			if err := builder.foreignKeyFields(ctx, in.Runtime, view, row, table, c); err != nil {
 				return nil, err
 			}
 		}
@@ -216,49 +161,9 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			builder.oid(row, 10, c.Index.ObjectID)
-			builder.boolean(row, 4, c.Deferrable)
-			builder.boolean(row, 5, c.InitiallyDeferred)
-			builder.oid(row, 11, c.Parent)
-			builder.boolean(row, 16, c.IsLocal)
-			if c.Parent != 0 {
-				builder.integer(row, 17, 1)
+			if err := builder.exclusionFields(ctx, in.Runtime, view, row, table, c); err != nil {
+				return nil, err
 			}
-			builder.boolean(row, 18, c.NoInherit)
-			index, ok := view.Relation(c.Index)
-			if !ok || index.SQLIndex == nil || len(index.SQLIndex.Keys) != len(c.Operators) {
-				return nil, fmt.Errorf("stuntgres: missing exclusion metadata provider")
-			}
-			keys := make([]sqltype.Value, len(c.Operators))
-			operators := make([]sqltype.Value, len(c.Operators))
-			for i, key := range index.SQLIndex.Keys {
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-				attribute, _, err := in.Runtime.IndexKey(table, key)
-				if err != nil {
-					return nil, err
-				}
-				keys[i], err = sqltype.Integer(types[20].Element(), int64(attribute))
-				if err != nil {
-					return nil, err
-				}
-				op := c.Operators[i]
-				inputs, err := op.OperatorInputs()
-				if err != nil {
-					return nil, err
-				}
-				id, err := ConstraintOperator(view, op.Name, inputs[0], inputs[1])
-				if err != nil {
-					return nil, err
-				}
-				operators[i], err = sqltype.OIDValue(types[26].Element(), uint32(id))
-				if err != nil {
-					return nil, err
-				}
-			}
-			builder.vector(row, 20, keys)
-			builder.vector(row, 26, operators)
 		}
 		if builder.err != nil {
 			return nil, builder.err
@@ -396,6 +301,117 @@ func (b *pgConstraintBuilder) checkKeys(ctx context.Context, runtime Runtime, ro
 		b.err = err
 	}
 	b.vector(row, 20, values)
+}
+
+func (b *pgConstraintBuilder) uniqueFields(view catalog.Read, row []sqltype.Value, c catalog.UniqueConstraint) error {
+	b.boolean(row, 4, c.Deferrable)
+	b.boolean(row, 5, c.InitiallyDeferred)
+	b.oid(row, 10, c.Index.ObjectID)
+	b.oid(row, 11, c.Parent)
+	b.boolean(row, 16, c.IsLocal)
+	b.boolean(row, 18, c.Parent == 0)
+	b.boolean(row, 19, c.WithoutOverlaps)
+	if c.Parent != 0 {
+		b.integer(row, 17, 1)
+	}
+	b.keys(row, 20, c.Attributes)
+	if !c.WithoutOverlaps {
+		return nil
+	}
+	operators := make([]sqltype.Value, len(c.Operators))
+	for i, op := range c.Operators {
+		value, err := b.operatorValue(view, op)
+		if err != nil {
+			return err
+		}
+		operators[i] = value
+	}
+	b.vector(row, 26, operators)
+	return nil
+}
+
+func (b *pgConstraintBuilder) foreignKeyFields(ctx context.Context, runtime Runtime, view catalog.Read, row []sqltype.Value, table *catalog.Relation, f catalog.ForeignKeyConstraint) error {
+	b.boolean(row, 4, f.Deferrable)
+	b.boolean(row, 5, f.InitiallyDeferred)
+	b.boolean(row, 6, !f.NotEnforced)
+	b.boolean(row, 7, !f.NotValid)
+	b.boolean(row, 16, f.ParentOID == 0)
+	b.boolean(row, 18, f.ParentOID == 0 && table.Partition == nil)
+	b.boolean(row, 19, f.Period)
+	if f.ParentOID != 0 {
+		b.integer(row, 17, 1)
+	}
+	b.oid(row, 10, f.Index.ObjectID)
+	b.oid(row, 11, f.ParentOID)
+	b.oid(row, 12, f.Target.ObjectID)
+	var err error
+	row[13], err = constraintAction(b.types[13], f.UpdateAction)
+	if err != nil {
+		return err
+	}
+	row[14], err = constraintAction(b.types[14], f.DeleteAction)
+	if err != nil {
+		return err
+	}
+	match := "s"
+	if f.Full {
+		match = "f"
+	}
+	row[15] = sqltype.String(b.types[15], match)
+	b.keys(row, 20, f.Attributes)
+	b.keys(row, 21, f.Referenced)
+	b.keys(row, 25, f.DeleteAttributes)
+	return b.foreignOperators(ctx, runtime, view, row, table, f)
+}
+
+func (b *pgConstraintBuilder) exclusionFields(ctx context.Context, runtime Runtime, view catalog.Read, row []sqltype.Value, table *catalog.Relation, c catalog.ExclusionConstraint) error {
+	b.oid(row, 10, c.Index.ObjectID)
+	b.boolean(row, 4, c.Deferrable)
+	b.boolean(row, 5, c.InitiallyDeferred)
+	b.oid(row, 11, c.Parent)
+	b.boolean(row, 16, c.IsLocal)
+	if c.Parent != 0 {
+		b.integer(row, 17, 1)
+	}
+	b.boolean(row, 18, c.NoInherit)
+	index, ok := view.Relation(c.Index)
+	if !ok || index.SQLIndex == nil || len(index.SQLIndex.Keys) != len(c.Operators) {
+		return fmt.Errorf("stuntgres: missing exclusion metadata provider")
+	}
+	keys := make([]sqltype.Value, len(c.Operators))
+	operators := make([]sqltype.Value, len(c.Operators))
+	for i, key := range index.SQLIndex.Keys {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		attribute, _, err := runtime.IndexKey(table, key)
+		if err != nil {
+			return err
+		}
+		keys[i], err = sqltype.Integer(b.types[20].Element(), int64(attribute))
+		if err != nil {
+			return err
+		}
+		operators[i], err = b.operatorValue(view, c.Operators[i])
+		if err != nil {
+			return err
+		}
+	}
+	b.vector(row, 20, keys)
+	b.vector(row, 26, operators)
+	return nil
+}
+
+func (b *pgConstraintBuilder) operatorValue(view catalog.Read, op sqltype.ExclusionOperator) (sqltype.Value, error) {
+	inputs, err := op.OperatorInputs()
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	id, err := ConstraintOperator(view, op.Name, inputs[0], inputs[1])
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return sqltype.OIDValue(b.types[26].Element(), uint32(id))
 }
 
 func constraintAction(typ *sqltype.Descriptor, action parser.ForeignKeyAction) (sqltype.Value, error) {
