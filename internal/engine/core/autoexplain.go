@@ -10,6 +10,7 @@ import (
 
 	"stuntgres/internal/engine/core/explain"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
@@ -55,6 +56,40 @@ func (f *autoExplainFrame) pause() {
 	if f != nil && !f.started.IsZero() {
 		f.elapsed += time.Since(f.started)
 		f.started = time.Time{}
+	}
+}
+
+// triggerInterval is the auto_explain interval of one trigger body: the shared
+// statement frame while the body runs and the observation record it contributes.
+// The zero value is inert; end balances exactly what begin acquired.
+type triggerInterval struct {
+	frame       *autoExplainFrame
+	observation *exec.Observation
+	index       int
+	started     time.Time
+	owns        bool
+}
+
+// beginTriggerInterval resumes the statement's auto_explain frame for one
+// trigger body unless a caller already owns the interval, and begins the
+// trigger's observation record. The caller defers end immediately.
+func (s *autoExplainState) beginTriggerInterval(oid ids.OID, name, relation string) (t triggerInterval) {
+	t.frame = s.frame
+	t.owns = t.frame != nil && t.frame.started.IsZero()
+	if t.owns {
+		t.frame.resume()
+	}
+	t.observation = s.autoExplainObservation()
+	t.index, t.started = t.observation.BeginTrigger(oid, name, relation)
+	return t
+}
+
+// end records the trigger observation, then pauses only the interval this call
+// resumed; a caller-owned interval keeps running.
+func (t triggerInterval) end() {
+	t.observation.EndTrigger(t.index, t.started)
+	if t.owns {
+		t.frame.pause()
 	}
 }
 

@@ -39,18 +39,7 @@ func (s *StatementScope) invokeNativeTrigger(
 	defer leavePolicy()
 	stats := s.beginStatsFunction(p.Procedure, statsFunctionLanguage(d), false)
 	defer func() { s.endStatsFunction(stats, err == nil) }()
-	auto := s.autoExp.frame
-	ownsInterval := auto != nil && auto.started.IsZero()
-	if ownsInterval {
-		auto.resume()
-	}
-	defer func() {
-		if ownsInterval {
-			auto.pause()
-		}
-	}()
-	observation := s.autoExp.autoExplainObservation()
-	index, started := observation.BeginTrigger(p.OID, p.Name, relation.Name())
-	defer func() { observation.EndTrigger(index, started) }()
+	interval := s.autoExp.beginTriggerInterval(p.OID, p.Name, relation.Name())
+	defer interval.end()
 	return nativetrig.Invoke(s.WriteHost(), d, relation, p, event, next, old, targets)
 }

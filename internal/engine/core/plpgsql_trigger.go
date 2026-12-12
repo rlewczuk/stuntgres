@@ -51,18 +51,7 @@ func (s *StatementScope) invokePLTrigger(
 	defer s.pushPLDiagnostic(diagnosticIdentity)()
 	stats := s.beginStatsFunction(read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), false)
 	defer func() { s.endStatsFunction(stats, err == nil) }()
-	auto := s.autoExp.frame
-	ownsInterval := auto != nil && auto.started.IsZero()
-	if ownsInterval {
-		auto.resume()
-	}
-	defer func() {
-		if ownsInterval {
-			auto.pause()
-		}
-	}()
-	observation := s.autoExp.autoExplainObservation()
-	index, started := observation.BeginTrigger(trigger.OID, trigger.Name, relation.Name())
-	defer func() { observation.EndTrigger(index, started) }()
+	interval := s.autoExp.beginTriggerInterval(trigger.OID, trigger.Name, relation.Name())
+	defer interval.end()
 	return s.newPLRun(d, f, read).Trigger(relation.RowType)
 }
