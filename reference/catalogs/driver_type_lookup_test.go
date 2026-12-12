@@ -136,6 +136,27 @@ func TestReferenceDriverPsycopgTypeLookup(t *testing.T) {
 	})
 }
 
+// Source: ged/ruby-pg, lib/pg/basic_type_registry.rb, tag v1.6.3.
+func TestReferenceDriverRubyPGTypeRegistry(t *testing.T) {
+	const q = "SELECT t.oid, t.typname, t.typelem, t.typdelim, ti.proname AS typinput FROM pg_type as t JOIN pg_proc as ti ON ti.oid = t.typinput"
+	cols := []string{"oid", "typname", "typelem", "typdelim", "typinput"}
+	types := []string{"OID", "NAME", "OID", "CHAR", "NAME"}
+	required := map[int64][]any{
+		16:   {int64(16), "bool", int64(0), ",", "boolin"},
+		23:   {int64(23), "int4", int64(0), ",", "int4in"},
+		25:   {int64(25), "text", int64(0), ",", "textin"},
+		1007: {int64(1007), "_int4", int64(23), ",", "array_in"},
+		1184: {int64(1184), "timestamptz", int64(0), ",", "timestamptz_in"},
+		1700: {int64(1700), "numeric", int64(0), ",", "numeric_in"},
+		3904: {int64(3904), "int4range", int64(0), ",", "range_in"},
+	}
+	pgTypeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+		for _, prepared := range []bool{false, true} {
+			driverCatalogSubset(t, p.Ctx, b, q, prepared, cols, types, required, nil)
+		}
+	})
+}
+
 // Source: rails/rails, activerecord/lib/active_record/connection_adapters/postgresql_adapter.rb (load_types_queries), tag v8.1.4.1.
 func TestReferenceDriverActiveRecordAdditionalTypes(t *testing.T) {
 	cols := []string{"oid", "typname", "typelem", "typdelim", "typinput", "rngsubtype", "typtype", "typbasetype"}

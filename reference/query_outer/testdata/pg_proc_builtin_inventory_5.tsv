@@ -204,3 +204,92 @@
 3952	brin_summarize_new_values	11	12	1	0	0	0	f	false	false	true	false	v	u	1	0	23	2205	\N	\N	\N	false	\N	brin_summarize_new_values	\N	false	\N
 3999	brin_summarize_range	11	12	1	0	0	0	f	false	false	true	false	v	u	2	0	23	2205 20	\N	\N	\N	false	\N	brin_summarize_range	\N	false	\N
 4014	brin_desummarize_range	11	12	1	0	0	0	f	false	false	true	false	v	u	2	0	2278	2205 20	\N	\N	\N	false	\N	brin_desummarize_range	\N	false	\N
+34	namein	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	19	2275	\N	\N	\N	false	\N	namein	\N	false	\N
+38	int2in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	21	2275	\N	\N	\N	false	\N	int2in	\N	false	\N
+42	int4in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	23	2275	\N	\N	\N	false	\N	int4in	\N	false	\N
+44	regprocin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	24	2275	\N	\N	\N	false	\N	regprocin	\N	false	\N
+46	textin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	25	2275	\N	\N	\N	false	\N	textin	\N	false	\N
+48	tidin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	27	2275	\N	\N	\N	false	\N	tidin	\N	false	\N
+50	xidin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	28	2275	\N	\N	\N	false	\N	xidin	\N	false	\N
+52	cidin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	29	2275	\N	\N	\N	false	\N	cidin	\N	false	\N
+86	pg_ddl_command_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	32	2275	\N	\N	\N	false	\N	pg_ddl_command_in	\N	false	\N
+109	unknownin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	705	2275	\N	\N	\N	false	\N	unknownin	\N	false	\N
+117	point_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	600	2275	\N	\N	\N	false	\N	point_in	\N	false	\N
+119	lseg_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	601	2275	\N	\N	\N	false	\N	lseg_in	\N	false	\N
+121	path_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	602	2275	\N	\N	\N	false	\N	path_in	\N	false	\N
+123	box_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	603	2275	\N	\N	\N	false	\N	box_in	\N	false	\N
+195	pg_node_tree_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	194	2275	\N	\N	\N	false	\N	pg_node_tree_in	\N	false	\N
+200	float4in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	700	2275	\N	\N	\N	false	\N	float4in	\N	false	\N
+214	float8in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	701	2275	\N	\N	\N	false	\N	float8in	\N	false	\N
+267	table_am_handler_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	269	2275	\N	\N	\N	false	\N	table_am_handler_in	\N	false	\N
+321	json_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	114	2275	\N	\N	\N	false	\N	json_in	\N	false	\N
+326	index_am_handler_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	325	2275	\N	\N	\N	false	\N	index_am_handler_in	\N	false	\N
+347	poly_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	604	2275	\N	\N	\N	false	\N	poly_in	\N	false	\N
+436	macaddr_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	829	2275	\N	\N	\N	false	\N	macaddr_in	\N	false	\N
+460	int8in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	20	2275	\N	\N	\N	false	\N	int8in	\N	false	\N
+750	array_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	2277	2275 26 23	\N	\N	\N	false	\N	array_in	\N	false	\N
+886	cash_in	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	790	2275	\N	\N	\N	false	\N	cash_in	\N	false	\N
+910	inet_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	869	2275	\N	\N	\N	false	\N	inet_in	\N	false	\N
+1031	aclitemin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	1033	2275	\N	\N	\N	false	\N	aclitemin	\N	false	\N
+1044	bpcharin	11	12	1	0	0	0	f	false	false	true	false	i	s	3	0	1042	2275 26 23	\N	\N	\N	false	\N	bpcharin	\N	false	\N
+1046	varcharin	11	12	1	0	0	0	f	false	false	true	false	i	s	3	0	1043	2275 26 23	\N	\N	\N	false	\N	varcharin	\N	false	\N
+1084	date_in	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	1082	2275	\N	\N	\N	false	\N	date_in	\N	false	\N
+1143	time_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	1083	2275 26 23	\N	\N	\N	false	\N	time_in	\N	false	\N
+1150	timestamptz_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	1184	2275 26 23	\N	\N	\N	false	\N	timestamptz_in	\N	false	\N
+1160	interval_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	1186	2275 26 23	\N	\N	\N	false	\N	interval_in	\N	false	\N
+1242	boolin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	16	2275	\N	\N	\N	false	\N	boolin	\N	false	\N
+1244	byteain	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	17	2275	\N	\N	\N	false	\N	byteain	\N	false	\N
+1245	charin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	18	2275	\N	\N	\N	false	\N	charin	\N	false	\N
+1267	cidr_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	650	2275	\N	\N	\N	false	\N	cidr_in	\N	false	\N
+1312	timestamp_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	1114	2275 26 23	\N	\N	\N	false	\N	timestamp_in	\N	false	\N
+1350	timetz_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	1266	2275 26 23	\N	\N	\N	false	\N	timetz_in	\N	false	\N
+1450	circle_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	718	2275	\N	\N	\N	false	\N	circle_in	\N	false	\N
+1490	line_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	628	2275	\N	\N	\N	false	\N	line_in	\N	false	\N
+1564	bit_in	11	12	1	0	0	0	f	false	false	true	false	i	s	3	0	1560	2275 26 23	\N	\N	\N	false	\N	bit_in	\N	false	\N
+1579	varbit_in	11	12	1	0	0	0	f	false	false	true	false	i	s	3	0	1562	2275 26 23	\N	\N	\N	false	\N	varbit_in	\N	false	\N
+1701	numeric_in	11	12	1	0	0	0	f	false	false	true	false	i	s	3	0	1700	2275 26 23	\N	\N	\N	false	\N	numeric_in	\N	false	\N
+1798	oidin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	26	2275	\N	\N	\N	false	\N	oidin	\N	false	\N
+2212	regprocedurein	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	2202	2275	\N	\N	\N	false	\N	regprocedurein	\N	false	\N
+2214	regoperin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	2203	2275	\N	\N	\N	false	\N	regoperin	\N	false	\N
+2216	regoperatorin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	2204	2275	\N	\N	\N	false	\N	regoperatorin	\N	false	\N
+2218	regclassin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	2205	2275	\N	\N	\N	false	\N	regclassin	\N	false	\N
+2220	regtypein	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	2206	2275	\N	\N	\N	false	\N	regtypein	\N	false	\N
+2290	record_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	2249	2275 26 23	\N	\N	\N	false	\N	record_in	\N	false	\N
+2292	cstring_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2275	2275	\N	\N	\N	false	\N	cstring_in	\N	false	\N
+2294	any_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2276	2275	\N	\N	\N	false	\N	any_in	\N	false	\N
+2296	anyarray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2277	2275	\N	\N	\N	false	\N	anyarray_in	\N	false	\N
+2298	void_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2278	2275	\N	\N	\N	false	\N	void_in	\N	false	\N
+2300	trigger_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	2279	2275	\N	\N	\N	false	\N	trigger_in	\N	false	\N
+2302	language_handler_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	2280	2275	\N	\N	\N	false	\N	language_handler_in	\N	false	\N
+2304	internal_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	2281	2275	\N	\N	\N	false	\N	internal_in	\N	false	\N
+2312	anyelement_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2283	2275	\N	\N	\N	false	\N	anyelement_in	\N	false	\N
+2597	domain_in	11	12	1	0	0	0	f	false	false	false	false	s	s	3	0	2276	2275 26 23	\N	\N	\N	false	\N	domain_in	\N	false	\N
+2777	anynonarray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2776	2275	\N	\N	\N	false	\N	anynonarray_in	\N	false	\N
+2893	xml_in	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	142	2275	\N	\N	\N	false	\N	xml_in	\N	false	\N
+2952	uuid_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	2950	2275	\N	\N	\N	false	\N	uuid_in	\N	false	\N
+3116	fdw_handler_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	3115	2275	\N	\N	\N	false	\N	fdw_handler_in	\N	false	\N
+3229	pg_lsn_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	3220	2275	\N	\N	\N	false	\N	pg_lsn_in	\N	false	\N
+3311	tsm_handler_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	3310	2275	\N	\N	\N	false	\N	tsm_handler_in	\N	false	\N
+3504	anyenum_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	3500	2275	\N	\N	\N	false	\N	anyenum_in	\N	false	\N
+3506	enum_in	11	12	1	0	0	0	f	false	false	true	false	s	s	2	0	3500	2275 26	\N	\N	\N	false	\N	enum_in	\N	false	\N
+3594	event_trigger_in	11	12	1	0	0	0	f	false	false	false	false	i	s	1	0	3838	2275	\N	\N	\N	false	\N	event_trigger_in	\N	false	\N
+3610	tsvectorin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	3614	2275	\N	\N	\N	false	\N	tsvectorin	\N	false	\N
+3612	tsqueryin	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	3615	2275	\N	\N	\N	false	\N	tsqueryin	\N	false	\N
+3736	regconfigin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	3734	2275	\N	\N	\N	false	\N	regconfigin	\N	false	\N
+3771	regdictionaryin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	3769	2275	\N	\N	\N	false	\N	regdictionaryin	\N	false	\N
+3806	jsonb_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	3802	2275	\N	\N	\N	false	\N	jsonb_in	\N	false	\N
+3832	anyrange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	3831	2275 26 23	\N	\N	\N	false	\N	anyrange_in	\N	false	\N
+3834	range_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	3831	2275 26 23	\N	\N	\N	false	\N	range_in	\N	false	\N
+4001	jsonpath_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	4072	2275	\N	\N	\N	false	\N	jsonpath_in	\N	false	\N
+4084	regnamespacein	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	4089	2275	\N	\N	\N	false	\N	regnamespacein	\N	false	\N
+4098	regrolein	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	4096	2275	\N	\N	\N	false	\N	regrolein	\N	false	\N
+4110	macaddr8_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	774	2275	\N	\N	\N	false	\N	macaddr8_in	\N	false	\N
+4193	regcollationin	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	4191	2275	\N	\N	\N	false	\N	regcollationin	\N	false	\N
+4226	anycompatiblemultirange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	4538	2275 26 23	\N	\N	\N	false	\N	anycompatiblemultirange_in	\N	false	\N
+4229	anymultirange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	4537	2275 26 23	\N	\N	\N	false	\N	anymultirange_in	\N	false	\N
+4231	multirange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	4537	2275 26 23	\N	\N	\N	false	\N	multirange_in	\N	false	\N
+5070	xid8in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5069	2275	\N	\N	\N	false	\N	xid8in	\N	false	\N
+5086	anycompatible_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5077	2275	\N	\N	\N	false	\N	anycompatible_in	\N	false	\N
+5088	anycompatiblearray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5078	2275	\N	\N	\N	false	\N	anycompatiblearray_in	\N	false	\N
+5092	anycompatiblenonarray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5079	2275	\N	\N	\N	false	\N	anycompatiblenonarray_in	\N	false	\N
+5094	anycompatiblerange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	5080	2275 26 23	\N	\N	\N	false	\N	anycompatiblerange_in	\N	false	\N

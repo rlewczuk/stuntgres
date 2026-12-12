@@ -309,8 +309,10 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// BRIN maintenance adds three strict VOLATILE/parallel-unsafe unnamed
 	// declarations: 3952 (regclass->int4), 3999 (regclass,int8->int4), and
 	// 4014 (regclass,int8->void).
-	if len(facts) != 2337 {
-		t.Fatalf("released represented overloads: got %d, want 2337", len(facts))
+	// Builtin type-input exposure adds 89 metadata-only parallel-safe internal
+	// declarations referenced by pg_type.typinput (no scalar providers).
+	if len(facts) != 2426 {
+		t.Fatalf("released represented overloads: got %d, want 2426", len(facts))
 	}
 	return facts
 }
