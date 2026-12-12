@@ -13,7 +13,7 @@ import (
 const (
 	LtreeLtxtqueryProcedureStart = LtreeLqueryMemberEnd
 	LtreeLtxtqueryOperatorStart  = LtreeLtxtqueryProcedureStart + int(sqltype.LtreeLtxtqueryOperationCount)
-	LtreeMemberCount             = LtreeLtxtqueryOperatorStart + int(sqltype.LtreeLtxtqueryOperationCount)
+	LtreeLtxtqueryMemberEnd      = LtreeLtxtqueryOperatorStart + int(sqltype.LtreeLtxtqueryOperationCount)
 )
 
 var ltreeLtxtqueryRecipes = [...]struct {

@@ -58,6 +58,7 @@ func (d *Description) RetireAnalysisTypeCastsForRebind(installedScalarAuthorityR
 					captured.Base.Type.IsLquery() ||
 					captured.Base.Type.IsLtree() ||
 					captured.Base.Type.IsLtxtquery() ||
+					captured.Base.Type.IsLtreeGiST() ||
 					captured.Base.Type.IsISN()) {
 				if captures == nil {
 					captures = make(map[analyze.PreparedTypeKey]analyze.TypeOccurrence)

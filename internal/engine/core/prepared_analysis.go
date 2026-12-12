@@ -119,7 +119,7 @@ func (analysis *Analysis) DefinitionsValid(read catalog.Read, env PreparedEnviro
 			if installedScalarAuthorityRebind &&
 				!current.SQLType.IsHstore() &&
 				!current.SQLType.IsLquery() &&
-				(!current.SQLType.IsLtree() && !current.SQLType.IsLtxtquery()) &&
+				(!current.SQLType.IsLtree() && !current.SQLType.IsLtxtquery() && !current.SQLType.IsLtreeGiST()) &&
 				!current.SQLType.IsEan13() &&
 				!current.SQLType.IsIsbn() &&
 				!current.SQLType.IsIsbn13() &&

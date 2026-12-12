@@ -11,7 +11,7 @@ import (
 func TestLtreeHierarchyProvider(t *testing.T) {
 	e, ext, _ := ltreeUnitInstalled(t)
 	view := e.CatalogRead()
-	if extension.LtreeMemberCount != 94 || len(ext.Installation.Declarations) != extension.LtreeMemberCount || len(ext.Installation.Members) != extension.LtreeMemberCount || len(ext.Members) != extension.LtreeMemberCount+3 || extension.LtreeHierarchyProcedureStart != 60 || extension.LtreeHierarchyOperatorStart != 62 || extension.LtreeHierarchyMemberEnd != 64 {
+	if extension.LtreeMemberCount != 108 || len(ext.Installation.Declarations) != extension.LtreeMemberCount || len(ext.Installation.Members) != extension.LtreeMemberCount || len(ext.Members) != extension.LtreeMemberCount+3 || extension.LtreeHierarchyProcedureStart != 60 || extension.LtreeHierarchyOperatorStart != 62 || extension.LtreeHierarchyMemberEnd != 64 {
 		t.Fatal("immutable recipe/current membership conflated or appended roles moved")
 	}
 	if err := extension.StockLtree.ValidateExtension(view, ext); err != nil {

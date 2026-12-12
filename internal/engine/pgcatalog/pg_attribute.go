@@ -138,13 +138,13 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 		}
 		for slot := range relation.Columns {
 			metadata := AttributeMetadata(relation, slot)
-			if definition := relation.SQLIndex; definition != nil && slot < len(definition.Keys) {
-				if storage := definition.Keys[slot].Class.StorageOID(); storage != 0 {
-					typ, exists := view.LookupType(sqltype.ID(storage))
+			if definition := relation.SQLIndex; definition != nil {
+				if storage := definition.StorageType(slot); storage != 0 {
+					typ, exists := view.LookupType(storage)
 					if !exists {
 						return nil, fmt.Errorf("stuntgres: missing index storage type")
 					}
-					metadata.TypeID, metadata.Facts, metadata.Typmod = storage, typ.AttributeFacts(), -1
+					metadata.TypeID, metadata.Facts, metadata.Typmod = uint32(storage), typ.AttributeFacts(), -1
 					metadata.Dimensions = 0
 					metadata.Facts.Storage = relation.ColumnStorage(slot).Storage
 				}

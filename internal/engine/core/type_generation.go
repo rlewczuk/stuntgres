@@ -66,7 +66,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 	if _, err := typedef.ReownDomainTypes(next, nil, false, routine.RangeTypeRebinder(ctx, next, nil), nil); err != nil {
 		return err
 	}
-	// Installed text codecs reject ordinary same-OID generation Retag.
+	// Nominal installed codecs reject ordinary same-OID generation Retag.
 	// Authorize only the exact published source pointer of a changed catalog-owned role,
 	// using the existing transient scalar-import seam for nested values/recipes.
 	imports := next.ScalarImports()
@@ -76,6 +76,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 			!typ.SQLType.IsLquery() &&
 			!typ.SQLType.IsLtree() &&
 			!typ.SQLType.IsLtxtquery() &&
+			!typ.SQLType.IsLtreeGiST() &&
 			!typ.SQLType.IsCitext() &&
 			!typ.SQLType.IsEan13() &&
 			!typ.SQLType.IsIsbn() &&
@@ -93,6 +94,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 				old.SQLType.IsLquery() && typ.SQLType.IsLquery() ||
 				old.SQLType.IsLtree() && typ.SQLType.IsLtree() ||
 				old.SQLType.IsLtxtquery() && typ.SQLType.IsLtxtquery() ||
+				old.SQLType.IsLtreeGiST() && typ.SQLType.IsLtreeGiST() && old.Origin == typ.Origin && typ.Origin.Valid(address) ||
 				old.SQLType.IsCitext() && typ.SQLType.IsCitext() ||
 				old.SQLType.IsEan13() && typ.SQLType.IsEan13() ||
 				old.SQLType.IsIsbn() && typ.SQLType.IsIsbn() ||

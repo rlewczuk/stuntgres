@@ -118,7 +118,10 @@ func (p *ltreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 	if err := validateLtreeLquery(v, ext); err != nil {
 		return err
 	}
-	return validateLtreeLtxtquery(v, ext, base)
+	if err := validateLtreeLtxtquery(v, ext, base); err != nil {
+		return err
+	}
+	return validateLtreeGiSTRecipe(v, ext, false)
 }
 
 func (p *ltreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
@@ -130,6 +133,9 @@ func ltreeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id.count = LtreeMemberCount
 	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count || ltreeMemberClass(in.slot) != ids.ProcedureClassID {
 		return id, false
+	}
+	if in.slot >= LtreeGiSTStorageInputSlot {
+		return ltreeGiSTProcedureIdentity(in)
 	}
 	if in.slot >= LtreePathProcedureStart && in.slot < LtreePathOperatorStart {
 		var err error

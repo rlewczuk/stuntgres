@@ -69,8 +69,8 @@ func (d *Descriptor) binaryArray(ctx context.Context, p []byte, typmod int32, en
 	if err = binaryOIDMismatch(d.element, uint32(oid), 0); err != nil {
 		return Value{}, 0, err
 	}
-	if d.element.IsGhstore() {
-		return Value{}, 0, d.element.missingBinaryProvider(false)
+	if d.element.BaseType().IsGhstore() || d.element.BaseType().IsLtreeGiST() {
+		return Value{}, 0, d.element.BaseType().missingBinaryProvider(false)
 	}
 	var shape [6]ArrayDimension
 	count := int64(1)
@@ -192,8 +192,8 @@ func (d *Descriptor) appendBinaryArray(ctx context.Context, dst []byte, v Value,
 	if v.array == nil {
 		return dst, fmt.Errorf("missing array payload")
 	}
-	if d.element.IsGhstore() {
-		return dst, d.element.missingBinaryProvider(true)
+	if d.element.BaseType().IsGhstore() || d.element.BaseType().IsLtreeGiST() {
+		return dst, d.element.BaseType().missingBinaryProvider(true)
 	}
 	flags := uint32(0)
 	for _, field := range v.array.elements {

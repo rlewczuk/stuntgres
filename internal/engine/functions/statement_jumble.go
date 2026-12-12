@@ -340,6 +340,8 @@ func (e OpaqueTypeIO) JumbleFields(s expr.StatementFields) {
 		s.JumbleText("functions.GtrgmIO")
 	} else if e.Datum.IsGhstore() {
 		s.JumbleText("functions.GhstoreIO")
+	} else if e.Datum.IsLtreeGiST() {
+		s.JumbleText("functions.LtreeGiSTIO")
 	} else {
 		s.JumbleText("functions.IntbigIO")
 	}

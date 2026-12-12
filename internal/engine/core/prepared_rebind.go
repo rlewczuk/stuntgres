@@ -112,7 +112,7 @@ func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(
 		if source == nil ||
 			!preparedLtreeArrayShape(source) &&
 				!source.IsHstore() &&
-				(!source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery()) &&
+				(!source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery() && !source.IsLtreeGiST()) &&
 				!source.IsEan13() &&
 				!source.IsIsbn() &&
 				!source.IsIsbn13() &&
@@ -229,7 +229,7 @@ func (e *Engine) retirePreparedInstalledScalarLiteralTemporalsLocked(
 			array, _, ok := expected.Analysis.capturedLtreeArray(auth.Catalog, source)
 			retired = ok && auth.Catalog.Get(array.Address()) == nil
 		} else if source != nil &&
-			(source.IsLquery() || source.IsLtree() || sameEnvironment && (source.IsHstore() || source.IsLtxtquery())) &&
+			(source.IsLquery() || source.IsLtree() || sameEnvironment && (source.IsHstore() || source.IsLtxtquery() || source.IsLtreeGiST())) &&
 			source.ID() == capture.TypeID {
 			address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(capture.TypeID)}
 			old := expected.Analysis.Types[address]

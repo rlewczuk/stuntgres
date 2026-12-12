@@ -279,7 +279,15 @@ func TestGiSTOptionCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	absent, err := index.BindClassOptions(view, class, nil)
-	if err != nil || !a.Explicit || a.Siglen != 32 || !b.Explicit || b.Siglen != 2024 || absent != (catalog.IndexClassOptions{}) {
+	effective := func(options catalog.IndexClassOptions) int64 {
+		t.Helper()
+		n, ok := index.EffectiveClassSiglen(view, catalog.IndexKey{Class: class, ClassOptions: options})
+		if !ok {
+			t.Fatal("missing tsvector options provider")
+		}
+		return n
+	}
+	if err != nil || !a.Explicit || a.Siglen != 32 || !b.Explicit || b.Siglen != 2024 || absent != (catalog.IndexClassOptions{}) || effective(a) != 32 || effective(b) != 2024 || effective(absent) != 124 {
 		t.Fatal(a, b, absent, err)
 	}
 	if siglen, hasOptions, err := routine.ClassSiglenDefault(view, class); err != nil || !hasOptions || siglen != 124 {
@@ -294,7 +302,7 @@ func TestGiSTOptionCapture(t *testing.T) {
 	if _, err := index.BindClassOptions(view, point, options("32")); err == nil {
 		t.Fatal("point acquired vector options")
 	}
-	if a.Siglen != 32 || b.Siglen != 2024 {
+	if a.Siglen != 32 || b.Siglen != 2024 || effective(a) != 32 || effective(b) != 2024 {
 		t.Fatal("capture mutated")
 	}
 	original, _ := view.OperatorClass(10072)
@@ -302,17 +310,23 @@ func TestGiSTOptionCapture(t *testing.T) {
 	alias.ObjectAddress.ObjectID, alias.ObjectName, alias.Default = 190001, "renamed_vector", false
 	state := catalog.CloneState(view.State())
 	state.SetDescriptor(alias.Address(), &alias)
-	captured, ok := catalog.NewRead(view.CatalogOwner(), state).IndexClass(alias.Address().ObjectID)
+	aliasView := catalog.NewRead(view.CatalogOwner(), state)
+	captured, ok := aliasView.IndexClass(alias.Address().ObjectID)
 	if !ok {
 		t.Fatal("missing alias")
 	}
-	if option, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err != nil || !option.Explicit || option.Siglen != 64 {
+	option, err := index.BindClassOptions(aliasView, captured, options("64"))
+	length, hasOptions := index.EffectiveClassSiglen(aliasView, catalog.IndexKey{Class: captured, ClassOptions: option})
+	if err != nil || !option.Explicit || option.Siglen != 64 || !hasOptions || length != 64 {
 		t.Fatal("options followed spelling instead of provider", option, err)
 	}
 	member, _ := view.FamilySupport(3655, 3614, 3614, 10)
 	state.RemoveDescriptor(member.Address())
-	if _, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err == nil {
+	if _, err := index.BindClassOptions(aliasView, captured, options("64")); err == nil {
 		t.Fatal("removed options provider was resurrected")
+	}
+	if _, ok := index.EffectiveClassSiglen(aliasView, catalog.IndexKey{Class: captured}); ok {
+		t.Fatal("removed options provider retained an effective default")
 	}
 }
 

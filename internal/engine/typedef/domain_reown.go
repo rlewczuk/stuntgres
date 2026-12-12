@@ -650,6 +650,14 @@ func reownDomainDatum(
 		})
 	}
 	if value.Type().BaseType().IsArray() && target.BaseType().IsArray() {
+		from, to := value.Type().BaseType().Element().BaseType(), target.BaseType().Element().BaseType()
+		if from.IsIntbigGkey() != to.IsIntbigGkey() || from.IsLtreeGiST() != to.IsLtreeGiST() {
+			return sqltype.Value{}, fmt.Errorf("stuntgres: foreign imported GiST key array element")
+		}
+		// Empty and NULL arrays have no elements to enforce import authority.
+		if from.IsLtreeGiST() && from != to && imports[from] != to {
+			return sqltype.Value{}, fmt.Errorf("stuntgres: unauthorized imported ltree_gist array element generation")
+		}
 		return value.MapArray(target, func(v sqltype.Value, t *sqltype.Descriptor) (sqltype.Value, error) {
 			return ReownDomainDatum(v, t, collation, imports, aclImport)
 		})
@@ -671,6 +679,7 @@ func reownDomainDatum(
 				!target.BaseType().IsGtrgm() &&
 				!target.BaseType().IsGiSTStorageKey() &&
 				!target.BaseType().IsGhstore() &&
+				!target.BaseType().IsLtreeGiST() &&
 				!target.BaseType().IsLquery() &&
 				!target.BaseType().IsLtree() &&
 				!target.BaseType().IsLtxtquery() &&
@@ -708,6 +717,8 @@ func reownDomainDatum(
 			physical = sqltype.Null(target.BaseType())
 		} else if physical.Type().IsGhstore() {
 			physical, err = physical.RemapGhstore(target.BaseType())
+		} else if physical.Type().IsLtreeGiST() {
+			physical, err = physical.RemapLtreeGiST(target.BaseType())
 		} else if physical.Type().IsLquery() {
 			physical, err = physical.RemapLquery(target.BaseType())
 		} else if physical.Type().IsLtxtquery() {
@@ -770,6 +781,7 @@ func reownDomainDatum(
 		!from.Type.IsGtrgm() &&
 		!from.Type.IsGiSTStorageKey() &&
 		!from.Type.IsGhstore() &&
+		!from.Type.IsLtreeGiST() &&
 		(!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) &&
 		!from.Type.IsCube() &&
 		!from.Type.IsCitext() &&

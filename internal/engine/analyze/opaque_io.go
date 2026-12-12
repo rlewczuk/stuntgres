@@ -24,12 +24,14 @@ func (b *Binder) bindSelectedOpaqueIO(raw parser.FunctionExpr, selected sqlCalla
 		typeSlot = extension.PgTrgmGtrgmTypeSlot
 	case extension.StockHstore:
 		typeSlot = extension.HstoreGistKeyTypeSlot
+	case extension.StockLtree:
+		typeSlot = extension.LtreeGiSTStorageTypeSlot
 	}
 	if typeSlot >= len(installation.Members) {
 		return nil, fmt.Errorf("stuntgres: missing opaque I/O type role")
 	}
 	base, ok := view.Type(installation.Members[typeSlot])
-	if !ok || (!base.SQLType.IsIntbigGkey() && !base.SQLType.IsGtrgm() && !base.SQLType.IsGhstore()) || !catalog.SameInstallation(base, installation) {
+	if !ok || (!base.SQLType.IsIntbigGkey() && !base.SQLType.IsGtrgm() && !base.SQLType.IsGhstore() && !base.SQLType.IsLtreeGiST()) || !catalog.SameInstallation(base, installation) {
 		return nil, fmt.Errorf("stuntgres: missing opaque I/O type role")
 	}
 	input, output, installed, err := catalog.InstalledTypeIO(view, base)

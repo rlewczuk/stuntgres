@@ -152,7 +152,7 @@ func ltreeSupportOwner(c *catalog.OperatorClass, hash bool, index int) ids.Objec
 	return c.Address()
 }
 
-// ValidateLtreeClassBindings checks the surviving released AMOP/AMPROC graph.
+// ValidateLtreeClassBindings checks the surviving B-tree and hash AMOP/AMPROC graph.
 // Current names and extension membership are not positions in that graph.
 func ValidateLtreeClassBindings(v catalog.Read, class *catalog.OperatorClass) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed ltree class binding") }
@@ -167,13 +167,13 @@ func ValidateLtreeClassBindings(v catalog.Read, class *catalog.OperatorClass) er
 	method, classSlot := ids.OID(403), LtreeBtreeClassSlot
 	strategies := cubeStrategies[:]
 	supportKinds, supportCount := [2]int{6}, 1
-	hash := class.Address() == members[LtreeHashClassSlot]
+	hash := class.Origin.Declaration == LtreeHashClassSlot
 	if hash {
 		method, classSlot = 405, LtreeHashClassSlot
 		strategies = strategies[:1]
 		supportKinds, supportCount = [2]int{7, 8}, 2
 	}
-	if class.Address() != members[classSlot] || class.Method != method {
+	if class.Origin.Declaration != classSlot || class.Address() != members[classSlot] || class.Method != method {
 		return invalid()
 	}
 	family, ok := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})

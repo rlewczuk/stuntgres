@@ -98,6 +98,17 @@ func TestExtensionOwnerV3DeclarationCount(t *testing.T) {
 		{"string", "cube", "1.5", `,"declarations":"56"`, -1},
 		{"wrong provider", "unaccent", "1.5", `,"declarations":56`, -1},
 		{"wrong version", "cube", "1.4", `,"declarations":56`, -1},
+		{"ltree current", "ltree", "1.3", `,"declarations":108`, 108},
+		{"ltree predecessor", "ltree", "1.3", "", 0},
+		{"ltree null", "ltree", "1.3", `,"declarations":null`, -1},
+		{"ltree duplicate", "ltree", "1.3", `,"declarations":108,"declarations":108`, -1},
+		{"ltree zero", "ltree", "1.3", `,"declarations":0`, -1},
+		{"ltree old recipe count", "ltree", "1.3", `,"declarations":94`, -1},
+		{"ltree wrong count", "ltree", "1.3", `,"declarations":109`, -1},
+		{"ltree wrong provider", "cube", "1.5", `,"declarations":108`, -1},
+		{"ltree wrong version", "ltree", "1.2", `,"declarations":108`, -1},
+		{"ltree noninteger", "ltree", "1.3", `,"declarations":108.0`, -1},
+		{"ltree string", "ltree", "1.3", `,"declarations":"108"`, -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			data := `{"name":"` + tt.provider + `","version":"` + tt.version +

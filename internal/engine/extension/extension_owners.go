@@ -41,6 +41,17 @@ type OwnerRecord struct {
 	Declarations int           `json:"declarations,omitempty"`
 }
 
+func countedOwnerRelease(name, version string) (catalog.ExtensionImplementation, int) {
+	switch {
+	case name == "cube" && version == StockCube.control.Version:
+		return StockCube, CubeMemberCount
+	case name == "ltree" && version == StockLtree.control.Version:
+		return StockLtree, LtreeMemberCount
+	default:
+		return nil, 0
+	}
+}
+
 func OwnerMetadata(view catalog.Read, roles authorization.Read, ext *catalog.Extension) (string, error) {
 	if ext == nil || !ext.Installation.Valid() {
 		return "", InvalidProviderDescriptor()
@@ -61,13 +72,13 @@ func InstallationOwnerMetadata(view catalog.Read, roles authorization.Read, inst
 		return "", InvalidProviderDescriptor()
 	}
 	record := OwnerRecord{Name: installation.Provider, Version: installation.Version, Members: make([]MemberOwner, 0)}
-	// Cube 1.5's recipe grew without changing the SQL extension version.
-	// Distinguish current records from the predecessor's uncounted records.
-	if installation.Implementation == StockCube && installation.Version == StockCube.control.Version {
-		if len(installation.Members) != CubeMemberCount {
+	// Some released recipes grew without changing the SQL extension version.
+	// Distinguish current records from their uncounted predecessors.
+	if implementation, count := countedOwnerRelease(record.Name, record.Version); installation.Implementation == implementation && count != 0 {
+		if len(installation.Members) != count {
 			return "", InvalidProviderDescriptor()
 		}
-		record.Declarations = CubeMemberCount
+		record.Declarations = count
 	}
 	if ext != nil {
 		ns, ok := view.Namespace(ext.TargetNamespace)
@@ -212,8 +223,8 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 		return invalid()
 	}
 	if value, ok := fields["declarations"]; ok {
-		if record.Name != "cube" || record.Version != StockCube.control.Version ||
-			json.Unmarshal(value, &record.Declarations) != nil || record.Declarations != CubeMemberCount {
+		_, count := countedOwnerRelease(record.Name, record.Version)
+		if count == 0 || json.Unmarshal(value, &record.Declarations) != nil || record.Declarations != count {
 			return invalid()
 		}
 	}

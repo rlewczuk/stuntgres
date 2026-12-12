@@ -63,6 +63,9 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		}
 		accepted = true
 	case StockLtree:
+		if slot == LtreeGiSTStorageTypeSlot || slot == LtreeGiSTStorageArraySlot {
+			return validateLtreeGiSTStorageOrigin(v, i, invalid)
+		}
 		for _, r := range ltreeRecipes {
 			if slot == r.slot && r.accept(t.SQLType) {
 				accepted = true
@@ -114,4 +117,42 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		}
 	}
 	return ValidateProviderHeader(v, t, ids.TypeClassID)
+}
+
+func validateLtreeGiSTStorageOrigin(v catalog.Read, i *catalog.Installation, invalid func() error) error {
+	if !isLtreeGiSTInstallation(i) {
+		return invalid()
+	}
+	var types [2]*catalog.Type
+	for index, slot := range [...]int{LtreeGiSTStorageTypeSlot, LtreeGiSTStorageArraySlot} {
+		t, ok := v.Type(i.Members[slot])
+		if !ok ||
+			!t.SQLType.Concrete() ||
+			!ltreeGiSTDeclaration(t, i, slot) ||
+			t.Owner.ID() == 0 ||
+			t.Owner != v.CatalogOwner().Principals.Principal(t.Owner.ID()) ||
+			t.ObjectRevision == 0 ||
+			t.OwningRelation != (ids.ObjectAddress{}) ||
+			t.Dimensions != 0 {
+			return invalid()
+		}
+		if err := ValidateProviderHeader(v, t, ids.TypeClassID); err != nil {
+			return err
+		}
+		if err := catalog.ValidateExtensionMembership(v, t); err != nil {
+			return err
+		}
+		types[index] = t
+	}
+	base, array := types[0], types[1]
+	if !base.SQLType.IsLtreeGiST() ||
+		!array.SQLType.IsArray() ||
+		array.SQLType.Element() != base.SQLType ||
+		array.SQLType.ID() != base.Array ||
+		array.Array != 0 ||
+		array.Namespace() != base.Namespace() ||
+		array.Owner != base.Owner {
+		return invalid()
+	}
+	return nil
 }

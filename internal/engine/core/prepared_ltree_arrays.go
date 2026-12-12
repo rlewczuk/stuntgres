@@ -10,7 +10,7 @@ import (
 // Shape is eligibility only; every import additionally proves both captured
 // declarations/dependencies and the genuine current installed association.
 func preparedLtreeArrayShape(d *sqltype.Descriptor) bool {
-	return d != nil && d.Concrete() && d.IsArray() && (d.Element().IsLtree() || d.Element().IsLquery())
+	return d != nil && d.Concrete() && d.IsArray() && (d.Element().IsLtree() || d.Element().IsLquery() || d.Element().IsLtreeGiST())
 }
 func (a *Analysis) capturedLtreeArray(read catalog.Read, source *sqltype.Descriptor) (*catalog.Type, *catalog.Type, bool) {
 	if a == nil || !preparedLtreeArrayShape(source) || a.Domain != read.CatalogOwner().Domain || a.Epoch != read.Epoch() {
@@ -68,6 +68,7 @@ func (a *Analysis) currentLtreeArray(read catalog.Read, source *sqltype.Descript
 	if !ok ||
 		scalar.SQLType.IsLtree() != oldScalar.SQLType.IsLtree() ||
 		scalar.SQLType.IsLquery() != oldScalar.SQLType.IsLquery() ||
+		scalar.SQLType.IsLtreeGiST() != oldScalar.SQLType.IsLtreeGiST() ||
 		array.SQLType.Element() != scalar.SQLType ||
 		scalar.Array != array.SQLType.ID() {
 		return nil, nil, false

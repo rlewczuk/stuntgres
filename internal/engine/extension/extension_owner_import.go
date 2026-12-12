@@ -57,8 +57,10 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
 			return invalid()
 		}
-		stockCube := implementation == StockCube && record.Name == "cube" && record.Version == StockCube.control.Version
-		if record.Declarations != 0 && (!stockCube || record.Declarations != CubeMemberCount) {
+		countedImplementation, count := countedOwnerRelease(record.Name, record.Version)
+		stockCube := countedImplementation == StockCube && implementation == StockCube
+		stockLtree := countedImplementation == StockLtree && implementation == StockLtree
+		if record.Declarations != 0 && (implementation != countedImplementation || record.Declarations != count) {
 			return invalid()
 		}
 		var ext *catalog.Extension
@@ -84,6 +86,14 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			return invalid()
 		}
 		legacyCube := stockCube && ext != nil && record.Declarations == 0
+		legacyLtree := stockLtree && record.Declarations == 0
+		var ltreeInstallation *catalog.Installation
+		if stockLtree && ext != nil {
+			if err := validateInstallationHeader(view, ext, StockLtree); err != nil {
+				return invalid()
+			}
+			ltreeInstallation = ext.Installation
+		}
 		var cohort ids.ObjectAddress
 		declarations := map[string]bool{}
 		ordinary := map[ids.ObjectAddress]bool{}
@@ -92,6 +102,9 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				return invalid()
 			}
 			if replay && member.Declaration == nil {
+				if legacyLtree && catalog.DescriptorOrigin(identities[ownerIdentityKey(member)]) != nil {
+					return invalid()
+				}
 				continue // Ordinary SQL creators have not necessarily run yet.
 			}
 			d := identities[ownerIdentityKey(member)]
@@ -118,7 +131,8 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				ordinary[d.Address()] = true
 				continue
 			}
-			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart {
+			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart ||
+				legacyLtree && *member.Declaration >= LtreeGiSTStorageTypeSlot {
 				return invalid()
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
@@ -130,6 +144,14 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				declarations[declarationKey] {
 				return invalid()
 			}
+			if stockLtree {
+				if ltreeInstallation == nil {
+					ltreeInstallation = origin.Installation
+				}
+				if origin.Installation != ltreeInstallation {
+					return invalid()
+				}
+			}
 			declarations[declarationKey] = true
 			if cohort == (ids.ObjectAddress{}) {
 				cohort = origin.Installation.Cohort
@@ -138,6 +160,16 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			}
 			if err := validateInstalledDeclaration(view, d); err != nil {
 				return false, err
+			}
+			if stockLtree && origin.Declaration == LtreeGiSTClassSlot {
+				class, ok := d.(*catalog.OperatorClass)
+				if !ok {
+					return invalid()
+				}
+				family, _ := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+				if validateLtreeGiSTClassBindings(view, class, family) != nil {
+					return invalid()
+				}
 			}
 			principal, oldACL, _ := access.DescriptorACL(d)
 			if principal == (authorization.PrincipalRef{}) {
@@ -249,6 +281,46 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 					return invalid()
 				}
 				seen[a] = true
+			}
+		}
+		if stockLtree {
+			if !ltreeInstallation.Valid() || ltreeInstallation.Version != record.Version ||
+				len(ltreeInstallation.Members) != LtreeMemberCount {
+				return invalid()
+			}
+			if ext == nil {
+				if _, present := view.Extension(ltreeInstallation.Cohort); present {
+					return invalid()
+				}
+			}
+			if legacyLtree && ext != nil {
+				// The current installer supplies the entire appended suffix;
+				// the record must describe all surviving predecessor members.
+				if err := validateLegacyLtreeGiST(view, ext); err != nil {
+					return invalid()
+				}
+				for _, a := range ltreeInstallation.Members[LtreeGiSTStorageTypeSlot:] {
+					if seen[a] {
+						return invalid()
+					}
+					seen[a] = true
+				}
+			} else if legacyLtree {
+				// A retired uncounted predecessor has no installer to supply an
+				// implicit suffix and must not retain any appended GiST member.
+				for _, a := range ltreeInstallation.Members[LtreeGiSTStorageTypeSlot:] {
+					if view.Get(a) != nil {
+						return invalid()
+					}
+				}
+			}
+			for slot, a := range ltreeInstallation.Members {
+				if d := view.Get(a); d != nil {
+					origin := catalog.DescriptorOrigin(d)
+					if !seen[a] || !origin.Valid(a) || origin.Installation != ltreeInstallation || origin.Declaration != slot {
+						return invalid()
+					}
+				}
 			}
 		}
 		// Missing survivor entries cannot silently erase authority or membership.

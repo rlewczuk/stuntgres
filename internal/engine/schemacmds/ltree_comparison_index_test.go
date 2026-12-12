@@ -38,7 +38,10 @@ func TestLtreeComparisonIndexSupport(t *testing.T) {
 	if _, err := extension.ImportOwners(context.Background(), view.WithState(imported), roles, []extension.OwnerRecord{owners}); err != nil {
 		t.Fatal("authentic symbolic owners failed import", err)
 	}
-	for _, slot := range []int{extension.LtreeBtreeClassSlot, extension.LtreeHashClassSlot, extension.LtreeBtreeFamilySlot, extension.LtreeHashFamilySlot} {
+	for _, slot := range []int{
+		extension.LtreeBtreeClassSlot, extension.LtreeHashClassSlot, extension.LtreeGiSTClassSlot,
+		extension.LtreeBtreeFamilySlot, extension.LtreeHashFamilySlot, extension.LtreeGiSTFamilySlot,
+	} {
 		bad := owners
 		bad.Members = append([]extension.MemberOwner(nil), owners.Members...)
 		for i := range bad.Members {
@@ -72,7 +75,7 @@ func TestLtreeComparisonIndexSupport(t *testing.T) {
 			}
 		}
 	}
-	if classes != 2 || families != 2 {
+	if classes != 3 || families != 3 {
 		t.Fatal("missing owner roles", classes, families)
 	}
 	for _, method := range []ids.OID{403, 405} {
@@ -369,6 +372,9 @@ func TestLtreeComparisonOwnerCodec(t *testing.T) {
 				changed.Declaration = new(extension.LtreeArrayProcedureStart)
 			case "kind":
 				changed.Kind = "type"
+				if member.Kind == "type" {
+					changed.Kind = "procedure"
+				}
 			case "signature":
 				changed.Signature = member.Signature + ", pg_catalog.boolean"
 			case "version":

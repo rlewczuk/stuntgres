@@ -245,6 +245,7 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 		u.Type.BaseType().IsGtrgm() ||
 		u.Type.BaseType().IsGiSTStorageKey() ||
 		u.Type.BaseType().IsGhstore() ||
+		u.Type.BaseType().IsLtreeGiST() ||
 		u.Type.BaseType().IsLquery() ||
 		u.Type.BaseType().IsLtree() ||
 		u.Type.BaseType().IsCitext() ||

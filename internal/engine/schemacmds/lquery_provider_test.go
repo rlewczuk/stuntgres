@@ -85,7 +85,8 @@ func TestLqueryProviderIdentity(t *testing.T) {
 		}
 	}
 	roles, err := extension.InstalledTypes(view, ext)
-	if err != nil || len(roles) != 3 || roles[0].Name != "lquery" || roles[0].Type != base || roles[1].Name != "ltree" || !roles[1].Type.SQLType.IsLtree() || roles[2].Name != "ltxtquery" || !roles[2].Type.SQLType.IsLtxtquery() {
+	if err != nil || len(roles) != 4 || roles[0].Name != "lquery" || roles[0].Type != base || roles[1].Name != "ltree" || !roles[1].Type.SQLType.IsLtree() || roles[2].Name != "ltxtquery" || !roles[2].Type.SQLType.IsLtxtquery() ||
+		roles[3].Name != "ltree_gist" || roles[3].Type != view.MustType(ext.Installation.Members[extension.LtreeGiSTStorageTypeSlot]) || !roles[3].Type.SQLType.IsLtreeGiST() {
 		t.Fatal("symbolic type roles", roles, err)
 	}
 	metadata, err := extension.OwnerMetadata(view, e.RoleStore.PublishedRead(&e.Catalog.Owner, view), ext)
@@ -175,15 +176,59 @@ func TestLqueryProviderIdentity(t *testing.T) {
 			if member.Kind != "operator_class" || member.Name != "hash_ltree_ops" || member.Signature != "hash" {
 				t.Fatal("hash class owner role", member)
 			}
+		case extension.LtreeGiSTStorageTypeSlot:
+			if member.Kind != "type" || member.Name != "ltree_gist" || member.Signature != "" {
+				t.Fatal("GiST storage owner role", member)
+			}
+		case extension.LtreeGiSTStorageArraySlot:
+			if member.Kind != "type" || member.Name != "_ltree_gist" || member.Signature != "" {
+				t.Fatal("GiST storage array owner role", member)
+			}
+		case extension.LtreeGiSTStorageInputSlot:
+			if member.Kind != "procedure" || member.Name != "ltree_gist_in" || member.Signature != "pg_catalog.cstring" {
+				t.Fatal("GiST storage input owner role", member)
+			}
+		case extension.LtreeGiSTStorageOutputSlot:
+			if member.Kind != "procedure" || member.Name != "ltree_gist_out" || member.Signature != "public.ltree_gist" {
+				t.Fatal("GiST storage output owner role", member)
+			}
+		case extension.LtreeGiSTFamilySlot:
+			if member.Kind != "operator_family" || member.Name != "gist_ltree_ops" || member.Signature != "gist" {
+				t.Fatal("GiST family owner role", member)
+			}
+		case extension.LtreeGiSTClassSlot:
+			if member.Kind != "operator_class" || member.Name != "gist_ltree_ops" || member.Signature != "gist" {
+				t.Fatal("GiST class owner role", member)
+			}
 		default:
 			declaration := *member.Declaration
 			switch {
+			case declaration > extension.LtreeGiSTStorageArraySlot && declaration < extension.LtreeGiSTFamilySlot:
+				const internal = "pg_catalog.internal"
+				i := declaration - extension.LtreeGiSTStorageArraySlot - 1
+				name := []string{
+					"ltree_consistent", "ltree_union", "ltree_compress", "ltree_decompress",
+					"ltree_penalty", "ltree_picksplit", "ltree_same", "ltree_gist_options",
+				}[i]
+				signature := []string{
+					internal + ", public.ltree, smallint, pg_catalog.oid, " + internal,
+					internal + ", " + internal,
+					internal,
+					internal,
+					internal + ", " + internal + ", " + internal,
+					internal + ", " + internal,
+					"public.ltree_gist, public.ltree_gist, " + internal,
+					internal,
+				}[i]
+				if member.Kind != "procedure" || member.Name != name || member.Signature != signature {
+					t.Fatal("GiST support owner role", member)
+				}
 			case declaration >= extension.LtreeLtxtqueryProcedureStart && declaration < extension.LtreeLtxtqueryOperatorStart:
 				index := declaration - extension.LtreeLtxtqueryProcedureStart
 				if member.Kind != "procedure" || member.Name != []string{"ltxtq_exec", "ltxtq_rexec"}[index] || member.Signature != []string{"public.ltree, public.ltxtquery", "public.ltxtquery, public.ltree"}[index] {
 					t.Fatal("mixed procedure owner role", member)
 				}
-			case declaration >= extension.LtreeLtxtqueryOperatorStart && declaration < extension.LtreeMemberCount:
+			case declaration >= extension.LtreeLtxtqueryOperatorStart && declaration < extension.LtreeLtxtqueryMemberEnd:
 				index := declaration - extension.LtreeLtxtqueryOperatorStart
 				if member.Kind != "operator" || member.Name != "@" || member.Signature != []string{"public.ltree, public.ltxtquery", "public.ltxtquery, public.ltree"}[index] {
 					t.Fatal("mixed operator owner role", member)

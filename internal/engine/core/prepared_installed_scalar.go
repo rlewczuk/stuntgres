@@ -15,7 +15,7 @@ func samePreparedInstalledScalar(read catalog.Read, old, current *catalog.Type) 
 		return false
 	}
 	source := old.SQLType
-	if !source.IsHstore() && !source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery() &&
+	if !source.IsHstore() && !source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery() && !source.IsLtreeGiST() &&
 		!source.IsEan13() && !source.IsIsbn() && !source.IsIsbn13() && !source.IsIsmn() &&
 		!source.IsIsmn13() && !source.IsIssn() && !source.IsIssn13() && !source.IsUpc() {
 		return false

@@ -761,6 +761,12 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 		return v, nil
 	}
 	if v.typ.BaseType().IsArray() {
+		if toEnum.IsArray() {
+			fromElem, toElem := fromEnum.Element().BaseType(), toEnum.Element().BaseType()
+			if (fromElem.IsLtreeGiST() || toElem.IsLtreeGiST()) && fromElem != toElem {
+				return Value{}, fmt.Errorf("incompatible ltree_gist array element declaration")
+			}
+		}
 		out, err := v.MapArray(d, func(element Value, target *Descriptor) (Value, error) { return element.Retag(target) })
 		if err == nil {
 			out.representation = v.representation
@@ -996,6 +1002,9 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	}
 	if d.IsIntbigGkey() {
 		return Value{}, sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
+	}
+	if d.IsLtreeGiST() {
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type ltree_gist")
 	}
 	if d.IsGtrgm() {
 		return Value{}, sqlstate.New("0A000", "cannot accept a value of type gtrgm")
@@ -1419,6 +1428,9 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsIntbigGkey() {
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
 	}
+	if d.IsLtreeGiST() {
+		return "", sqlstate.New("0A000", "cannot display a value of type ltree_gist")
+	}
 	if d.IsGtrgm() {
 		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
 	}
@@ -1749,6 +1761,8 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "", gistStorageKeyOutputError()
 	case installedGhstore:
 		return "", sqlstate.New("0A000", "cannot display a value of type ghstore")
+	case installedLtreeGiST:
+		return "", sqlstate.New("0A000", "cannot display a value of type ltree_gist")
 	case installedLquery:
 		text, err := d.lqueryOutput(ctx, v)
 		if err != nil {

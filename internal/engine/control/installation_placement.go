@@ -312,6 +312,14 @@ func (s *dumpScript) placeInstallation(
 			}
 			s.installation.optionalDrops = append(s.installation.optionalDrops, statement)
 		}
+	} else if recipe.Implementation == extension.StockLtree {
+		for _, missing := range extension.LtreeMissingLooseFamilyMembers(s.OriginalCatalog, recipe) {
+			statement, err := index.OperatorFamilyMemberDropSQL(Presenter{}, s.OriginalCatalog, missing.Family, missing.Member)
+			if err != nil {
+				return err
+			}
+			s.installation.optionalDrops = append(s.installation.optionalDrops, statement)
+		}
 	}
 	metadata, err := extension.InstallationOwnerMetadata(s.Catalog, s.DomainRoles, recipe, item.ext)
 	if err != nil {

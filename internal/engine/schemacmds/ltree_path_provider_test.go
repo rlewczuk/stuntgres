@@ -17,7 +17,7 @@ func TestLtreePathProviderIdentity(t *testing.T) {
 	e, ext, _ := ltreeUnitInstalled(t)
 	view := e.CatalogRead()
 	recipe := ext.Installation
-	if extension.LtreePathProcedureStart != 64 || extension.LtreePathOperatorStart != 83 || extension.LtreePathMemberEnd != 86 || len(recipe.Members) != 94 || len(recipe.Declarations) != 94 || len(ext.Members) != 97 {
+	if extension.LtreePathProcedureStart != 64 || extension.LtreePathOperatorStart != 83 || extension.LtreePathMemberEnd != 86 || len(recipe.Members) != 108 || len(recipe.Declarations) != 108 || len(ext.Members) != 111 {
 		t.Fatal("immutable recipe/current companion inventory moved incumbent roles")
 	}
 	if err := extension.StockLtree.ValidateExtension(view, ext); err != nil {

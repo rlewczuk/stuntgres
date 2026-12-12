@@ -54,19 +54,19 @@ func ltreeMemberClass(slot int) ids.OID {
 	if slot >= LtreeHierarchyOperatorStart && slot < LtreeHierarchyMemberEnd ||
 		slot >= LtreePathOperatorStart && slot < LtreePathMemberEnd ||
 		slot >= LtreeLqueryOperatorStart && slot < LtreeLqueryMemberEnd ||
-		slot >= LtreeLtxtqueryOperatorStart && slot < LtreeMemberCount {
+		slot >= LtreeLtxtqueryOperatorStart && slot < LtreeLtxtqueryMemberEnd {
 		return ids.OperatorClassID
 	}
-	if slot < LtreeArrayProcedureStart && slot%3 == 0 {
+	if slot < LtreeArrayProcedureStart && slot%3 == 0 || slot == LtreeGiSTStorageTypeSlot || slot == LtreeGiSTStorageArraySlot {
 		return ids.TypeClassID
 	}
 	if slot >= LtreeArrayOperatorStart && slot < LtreeComparisonProcedureStart || slot >= LtreeComparisonOperatorStart && slot < LtreeBtreeFamilySlot {
 		return ids.OperatorClassID
 	}
-	if slot == LtreeBtreeFamilySlot || slot == LtreeHashFamilySlot {
+	if slot == LtreeBtreeFamilySlot || slot == LtreeHashFamilySlot || slot == LtreeGiSTFamilySlot {
 		return ids.OperatorFamilyClassID
 	}
-	if slot == LtreeBtreeClassSlot || slot == LtreeHashClassSlot {
+	if slot == LtreeBtreeClassSlot || slot == LtreeHashClassSlot || slot == LtreeGiSTClassSlot {
 		return ids.OperatorClassCatalogID
 	}
 	return ids.ProcedureClassID

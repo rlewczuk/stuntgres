@@ -39,6 +39,10 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 				if extension.HstoreRecipeFamilyMember(c.Catalog, owner, d) {
 					return nil
 				}
+			case extension.StockLtree:
+				if extension.LtreeRecipeFamilyMember(c.Catalog, owner, d) {
+					return nil
+				}
 			default:
 				return nil
 			}

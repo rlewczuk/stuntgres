@@ -3,7 +3,6 @@ package index
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/sqltype"
 )
 
 // ConstructorColumnStorage predicts one newly constructed index attribute's
@@ -28,15 +27,13 @@ func ConstructorColumnStorage(view catalog.Read, parent, relation *catalog.Relat
 	} else {
 		value.Storage = input.AttributeFacts().Storage
 	}
-	if slot < len(definition.Keys) {
-		if oid := definition.Keys[slot].Class.StorageOID(); oid != 0 && sqltype.ID(oid) != input.ID() {
-			typ, ok := view.LookupType(sqltype.ID(oid))
-			if !ok {
-				return catalog.ColumnStorage{}, fmt.Errorf("stuntgres: missing index storage type")
-			}
-			// Only a genuinely different key type resets both policies.
-			value = catalog.ColumnStorage{Storage: typ.AttributeFacts().Storage}
+	if oid := definition.StorageType(slot); oid != 0 && oid != input.ID() {
+		typ, ok := view.LookupType(oid)
+		if !ok {
+			return catalog.ColumnStorage{}, fmt.Errorf("stuntgres: missing index storage type")
 		}
+		// Only a genuinely different key type resets both policies.
+		value = catalog.ColumnStorage{Storage: typ.AttributeFacts().Storage}
 	}
 	return value, nil
 }

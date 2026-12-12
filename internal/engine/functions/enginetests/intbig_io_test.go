@@ -135,6 +135,24 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 			if err != nil || !changed || retagged.(functions.OpaqueTypeIO).Datum != destination || node.Datum == destination {
 				t.Fatal("retag retained source generation or mutated source", retagged, changed, err)
 			}
+			foreignStorage, err := sqltype.LtreeGiST(destination.ID(), destination.Name(), destination.SQLName())
+			if err != nil {
+				t.Fatal(err)
+			}
+			foreignInfo, foreignChildren := node.Info, node.Children()
+			if slot == 4 {
+				foreignInfo.Usage = foreignStorage.Usage()
+			} else {
+				foreignChildren[0] = plan.LiteralExpr{Info: expr.Info{Usage: foreignStorage.Usage()}, Value: sqltype.Null(foreignStorage)}
+			}
+			if _, _, err := node.Retag(foreignInfo, foreignChildren, false, expr.Retag{Type: func(old *sqltype.Descriptor) *sqltype.Descriptor {
+				if old == node.Datum {
+					return foreignStorage
+				}
+				return old
+			}}); err == nil {
+				t.Fatal("retag changed the original installed I/O family")
+			}
 			text, _ := view.LookupType(sqltype.Text)
 			wrong := plan.LiteralExpr{Info: expr.Info{Usage: text.Usage()}, Value: sqltype.Null(text)}
 			if _, err := node.Rebuild(node.Info, []expr.Expr{wrong}); err == nil {

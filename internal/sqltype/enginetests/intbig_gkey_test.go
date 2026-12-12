@@ -2,6 +2,7 @@ package enginetests
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"testing"
@@ -94,4 +95,110 @@ func TestIntbigGkeyType(t *testing.T) {
 	// There is deliberately no public nonnull key constructor. The output
 	// branch's released rejection is implemented without fabricating a datum
 	// solely for a test; a public key producer belongs to the index leaf.
+}
+
+func TestLtreeGiSTStorageType(t *testing.T) {
+	storage, err := sqltype.LtreeGiST(65010, "renamed", "private.renamed")
+	if err != nil || !storage.IsLtreeGiST() || !storage.Concrete() || !storage.IsUserDefined() || storage.IsIntbigGkey() || storage.IsLtree() || storage.DatabaseName() != "LTREE_GIST" {
+		t.Fatal("nominal storage type", storage, err)
+	}
+	facts, ok := storage.PGTypeMetadata()
+	if !ok || facts.Length != -1 || facts.ByValue || facts.Alignment != "i" || facts.Storage != "p" || facts.Kind != "b" || facts.Category != "U" || facts.Receive != 0 || facts.Send != 0 {
+		t.Fatal("released storage metadata", facts)
+	}
+	null := sqltype.Null(storage)
+	if got, err := null.Retag(storage); err != nil || got != null {
+		t.Fatal("exact typed NULL generation did not retag", got, err)
+	}
+	equalOID, err := sqltype.LtreeGiST(storage.ID(), storage.Name(), storage.SQLName())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := null.Retag(equalOID); err == nil {
+		t.Fatal("ordinary retag accepted an equal-OID ltree_gist generation")
+	}
+	destination, err := sqltype.LtreeGiST(65020, "ltree_gist", "other.ltree_gist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := null.RemapLtreeGiST(destination); err != nil || got.Type() != destination || !got.IsNull() || null.Type() != storage {
+		t.Fatal("typed NULL remap lost destination identity", got, err)
+	}
+	foreign, err := sqltype.IntbigGkey(storage.ID(), storage.Name(), storage.SQLName())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := null.Retag(foreign); err == nil {
+		t.Fatal("same spelling and OID made unrelated opaque storage equivalent")
+	}
+	if _, err := null.RemapLtreeGiST(foreign); err == nil {
+		t.Fatal("remap conflated unrelated opaque storage")
+	}
+	array, err := sqltype.Array(65011, "_renamed", storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts, ok = array.PGTypeMetadata()
+	if !ok || facts.Storage != "x" || facts.Category != "A" || facts.Element != storage.ID() {
+		t.Fatal("generic reciprocal array facts", facts)
+	}
+	foreignArray, err := sqltype.Array(array.ID(), array.Name(), foreign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equalOIDArray, err := sqltype.Array(array.ID(), array.Name(), equalOID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqltype.Null(array).Retag(equalOIDArray); err == nil {
+		t.Fatal("NULL array retag accepted an equal-OID ltree_gist element generation")
+	}
+	for _, text := range []string{"{}", "{NULL}", "{NULL,NULL}"} {
+		got, err := array.Input(t.Context(), text, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if output, err := array.Output(t.Context(), got); err != nil || output != text {
+			t.Fatal("array round trip invoked nonexistent payload codec", output, err)
+		}
+		if data, err := array.AppendBinaryWithEnvironment(t.Context(), nil, got, sqltype.OutputEnvironment{}); data != nil || !reflect.DeepEqual(err, sqlstate.New("42883", "no binary output function available for type renamed")) {
+			t.Fatalf("binary array output of %q = %x, %v", text, data, err)
+		}
+		if _, err := got.Retag(foreignArray); err == nil {
+			t.Fatal("array retag conflated unrelated opaque storage")
+		}
+		if _, err := got.Retag(equalOIDArray); err == nil {
+			t.Fatal("array retag accepted an equal-OID ltree_gist element generation")
+		}
+	}
+	for _, words := range [][]uint32{
+		{0, 0, uint32(storage.ID())},
+		{1, 1, uint32(storage.ID()), 1, 1, ^uint32(0)},
+	} {
+		var data []byte
+		for _, word := range words {
+			data = binary.BigEndian.AppendUint32(data, word)
+		}
+		if value, err := array.BinaryInputWithEnvironment(t.Context(), data, -1, sqltype.InputEnvironment{}); value.Type() != nil || !reflect.DeepEqual(err, sqlstate.New("42883", "no binary input function available for type renamed")) {
+			t.Fatalf("binary array input of %x = %v, %v", data, value, err)
+		}
+	}
+	if err := array.CheckBinaryInput(); err != nil {
+		t.Fatalf("array binary input metadata check should defer element codec to non-NULL arrays: %v", err)
+	}
+	if err := array.CheckBinaryOutput(); err != nil {
+		t.Fatalf("array binary output metadata check should defer element codec to non-NULL arrays: %v", err)
+	}
+	want := sqlstate.New("0A000", "cannot accept a value of type ltree_gist")
+	for _, typ := range []*sqltype.Descriptor{storage, array} {
+		text := "foo"
+		if typ == array {
+			text = "{foo}"
+		}
+		got, err := typ.Input(t.Context(), text, -1)
+		var diagnostic *sqlstate.Error
+		if got.Type() != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
+			t.Fatal("wrong rejecting input diagnostic", got, diagnostic, err)
+		}
+	}
 }

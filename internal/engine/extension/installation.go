@@ -45,7 +45,12 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 			}
 		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockLtree {
-			if err := ValidateLtreeClassBindings(v, class); err != nil {
+			if class.Origin.Declaration == LtreeGiSTClassSlot {
+				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+				if err := validateLtreeGiSTClassBindings(v, class, family); err != nil {
+					return err
+				}
+			} else if err := ValidateLtreeClassBindings(v, class); err != nil {
 				return err
 			}
 		}

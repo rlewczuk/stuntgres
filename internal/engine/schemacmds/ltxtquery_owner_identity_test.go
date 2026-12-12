@@ -15,7 +15,8 @@ func ltxtqueryRenamedOwner(t *testing.T) {
 	}
 	view := e.CatalogRead()
 	roles, err := extension.InstalledTypes(view, ext)
-	if err != nil || len(roles) != 3 || roles[2].Name != "ltxtquery" || roles[2].Type.Name() != "label_query" {
+	if err != nil || len(roles) != 4 || roles[2].Name != "ltxtquery" || roles[2].Type.Name() != "label_query" ||
+		roles[3].Name != "ltree_gist" || roles[3].Type != view.MustType(ext.Installation.Members[extension.LtreeGiSTStorageTypeSlot]) || !roles[3].Type.SQLType.IsLtreeGiST() {
 		t.Fatal("renamed canonical role", roles, err)
 	}
 	metadata, err := extension.OwnerMetadata(view, e.RoleStore.PublishedRead(&e.Catalog.Owner, view), ext)
@@ -39,7 +40,8 @@ func ltxtqueryRenamedOwner(t *testing.T) {
 		{"hierarchy member end", extension.LtreeHierarchyMemberEnd, 64},
 		{"lquery member end", extension.LtreeLqueryMemberEnd, 90},
 		{"ltxtquery operator start", extension.LtreeLtxtqueryOperatorStart, 92},
-		{"member count", extension.LtreeMemberCount, 94},
+		{"ltxtquery member end", extension.LtreeLtxtqueryMemberEnd, 94},
+		{"member count", extension.LtreeMemberCount, 108},
 	} {
 		if bound.got != bound.want {
 			t.Fatal("ltree provider numeric bound", bound.name, bound.got, bound.want)
@@ -63,7 +65,9 @@ func ltxtqueryRenamedOwner(t *testing.T) {
 		{"lquery member end", extension.LtreeLqueryMemberEnd, extension.LtreeLqueryOperatorStart + 2},
 		{"ltxtquery procedure start", extension.LtreeLtxtqueryProcedureStart, extension.LtreeLqueryMemberEnd},
 		{"ltxtquery operator start", extension.LtreeLtxtqueryOperatorStart, extension.LtreeLtxtqueryProcedureStart + 2},
-		{"member count", extension.LtreeMemberCount, extension.LtreeLtxtqueryOperatorStart + 2},
+		{"ltxtquery member end", extension.LtreeLtxtqueryMemberEnd, extension.LtreeLtxtqueryOperatorStart + 2},
+		{"GiST storage type slot", extension.LtreeGiSTStorageTypeSlot, extension.LtreeLtxtqueryMemberEnd},
+		{"member count", extension.LtreeMemberCount, extension.LtreeGiSTClassSlot + 1},
 	} {
 		if bound.got != bound.want {
 			t.Fatal("ltree provider structural bound", bound.name, bound.got, bound.want)

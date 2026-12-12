@@ -90,7 +90,7 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole
 		if err := StockLtree.ValidateExtension(v, ext); err != nil {
 			return nil, err
 		}
-		roles := make([]installedTypeRole, len(ltreeRecipes))
+		roles := make([]installedTypeRole, len(ltreeRecipes)+1)
 		for i, recipe := range ltreeRecipes {
 			t, ok := v.Type(ext.Installation.Members[recipe.slot])
 			if !ok {
@@ -98,6 +98,11 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole
 			}
 			roles[i] = installedTypeRole{recipe.name, t}
 		}
+		storage, ok := v.Type(ext.Installation.Members[LtreeGiSTStorageTypeSlot])
+		if !ok || !storage.SQLType.IsLtreeGiST() || !catalog.SameInstallation(storage, ext.Installation) {
+			return nil, fmt.Errorf("stuntgres: missing installed ltree GiST storage role")
+		}
+		roles[len(ltreeRecipes)] = installedTypeRole{ltreeGiSTTypeName, storage}
 		return roles, nil
 	case "hstore":
 		if err := StockHstore.ValidateExtension(v, ext); err != nil {
@@ -156,6 +161,16 @@ func MemberTypeRole(v catalog.Read, ext *catalog.Extension, t *catalog.Type) (st
 		return "", err
 	}
 	for _, role := range roles {
+		if role.Type.SQLType.IsLtreeGiST() {
+			if t == role.Type {
+				return role.Name, nil
+			}
+			array := ext.Installation.Members[LtreeGiSTStorageArraySlot]
+			if t.Address() == array && v.Get(array) == t {
+				return role.Name + "[]", nil
+			}
+			continue
+		}
 		if t.Address() == role.Type.Address() && t.SQLType == role.Type.SQLType {
 			return role.Name, nil
 		}

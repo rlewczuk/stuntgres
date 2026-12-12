@@ -39,7 +39,7 @@ func (TypeProvider) Validate(view catalog.Read, descriptor catalog.Descriptor) e
 		if err := extension.ValidateTypeOrigin(view, t); err != nil {
 			return err
 		}
-	} else if t.SQLType.IsInstalledScalar() {
+	} else if t.SQLType.IsInstalledScalar() || t.SQLType.IsArray() && t.SQLType.Element().IsLtreeGiST() {
 		return fmt.Errorf("stuntgres: installed scalar type has no installation provenance")
 	}
 	if t.OwningRelation != (ids.ObjectAddress{}) {

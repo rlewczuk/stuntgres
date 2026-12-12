@@ -1,0 +1,27 @@
+CREATE SCHEMA "ltgi_retired" AUTHORIZATION "postgres";
+SET SESSION AUTHORIZATION 'postgres';
+CREATE SCHEMA "__stuntgres_install_0" AUTHORIZATION "postgres";
+SET SESSION AUTHORIZATION "postgres";
+CREATE EXTENSION "ltree" WITH SCHEMA "__stuntgres_install_0" VERSION '1.3';
+SET SESSION AUTHORIZATION postgres;
+ALTER EXTENSION "ltree" DROP TYPE "__stuntgres_install_0"."ltree";
+ALTER EXTENSION "ltree" DROP FUNCTION "__stuntgres_install_0"."ltree_in"(pg_catalog.cstring);
+ALTER EXTENSION "ltree" DROP FUNCTION "__stuntgres_install_0"."ltree_out"(__stuntgres_install_0.ltree);
+ALTER TYPE "__stuntgres_install_0"."ltree" RENAME TO "__stuntgres_type_1";
+CREATE SCHEMA "__stuntgres_array_identity";
+ALTER TYPE "__stuntgres_install_0"."__stuntgres_type_1" SET SCHEMA "__stuntgres_array_identity";
+ALTER TYPE "__stuntgres_array_identity"."__stuntgres_type_1" RENAME TO "ltree";
+ALTER TYPE "__stuntgres_array_identity"."ltree" SET SCHEMA "ltgi_retired";
+DROP SCHEMA "__stuntgres_array_identity";
+ALTER FUNCTION "__stuntgres_install_0"."ltree_in"(pg_catalog.cstring) SET SCHEMA "ltgi_retired";
+ALTER FUNCTION "__stuntgres_install_0"."ltree_out"(ltgi_retired.ltree) SET SCHEMA "ltgi_retired";
+DROP EXTENSION "ltree";
+DROP SCHEMA "__stuntgres_install_0";
+ALTER TYPE "ltgi_retired"."ltree" OWNER TO "postgres";
+ALTER FUNCTION "ltgi_retired"."ltree_in"(pg_catalog.cstring) OWNER TO "postgres";
+ALTER FUNCTION "ltgi_retired"."ltree_out"(ltgi_retired.ltree) OWNER TO "postgres";
+CREATE TABLE "public"."ltree_gist_retired" ("id" INTEGER, "p" "ltgi_retired"."ltree");
+INSERT INTO "public"."ltree_gist_retired" VALUES (1, CAST('Top.A' AS "ltgi_retired"."ltree"));
+INSERT INTO "public"."ltree_gist_retired" VALUES (2, CAST('' AS "ltgi_retired"."ltree"));
+INSERT INTO "public"."ltree_gist_retired" VALUES (3, CAST(NULL AS "ltgi_retired"."ltree"));
+-- stuntgres-extension-owners-v3 eyJuYW1lIjoibHRyZWUiLCJzY2hlbWEiOiIiLCJ2ZXJzaW9uIjoiMS4zIiwib3duZXIiOiIiLCJwcmVzZW50IjpmYWxzZSwibWVtYmVycyI6W3siZGVjbGFyYXRpb24iOjQsInZlcnNpb24iOiIxLjMiLCJzY2hlbWEiOiJsdGdpX3JldGlyZWQiLCJraW5kIjoicHJvY2VkdXJlIiwibmFtZSI6Imx0cmVlX2luIiwic2lnbmF0dXJlIjoicGdfY2F0YWxvZy5jc3RyaW5nIiwiZXh0ZW5zaW9uIjoiIiwib3duZXIiOiJwb3N0Z3JlcyIsImFjbCI6eyJleHBsaWNpdCI6ZmFsc2UsImVudHJpZXMiOltdfX0seyJkZWNsYXJhdGlvbiI6NSwidmVyc2lvbiI6IjEuMyIsInNjaGVtYSI6Imx0Z2lfcmV0aXJlZCIsImtpbmQiOiJwcm9jZWR1cmUiLCJuYW1lIjoibHRyZWVfb3V0Iiwic2lnbmF0dXJlIjoibHRnaV9yZXRpcmVkLmx0cmVlIiwiZXh0ZW5zaW9uIjoiIiwib3duZXIiOiJwb3N0Z3JlcyIsImFjbCI6eyJleHBsaWNpdCI6ZmFsc2UsImVudHJpZXMiOltdfX0seyJkZWNsYXJhdGlvbiI6MywidmVyc2lvbiI6IjEuMyIsInNjaGVtYSI6Imx0Z2lfcmV0aXJlZCIsImtpbmQiOiJ0eXBlIiwibmFtZSI6Imx0cmVlIiwic2lnbmF0dXJlIjoiIiwiZXh0ZW5zaW9uIjoiIiwib3duZXIiOiJwb3N0Z3JlcyIsImFjbCI6eyJleHBsaWNpdCI6ZmFsc2UsImVudHJpZXMiOltdfX1dfQ==

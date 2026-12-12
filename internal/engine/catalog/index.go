@@ -54,6 +54,21 @@ type IndexDefinition struct {
 // MethodIdentity is the declared SQL method, independent of its implementation.
 func (d *IndexDefinition) MethodIdentity() ids.OID { return d.MethodOID }
 
+// StorageType reports the catalog key type override, not the logical key
+// held by the index root. An operator class override precedes the AM default.
+func (d *IndexDefinition) StorageType(slot int) sqltype.ID {
+	if slot < 0 || slot >= len(d.Keys) {
+		return 0
+	}
+	if typ := d.Keys[slot].Class.StorageOID(); typ != 0 {
+		return sqltype.ID(typ)
+	}
+	if d.Method == HashMethod {
+		return sqltype.Int4
+	}
+	return 0
+}
+
 func (d *IndexDefinition) PublishState() (ready, valid, live bool) {
 	return d.Ready, d.Valid, d.Live
 }

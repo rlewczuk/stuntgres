@@ -183,6 +183,9 @@ func currentRenderingProcedure(view catalog.Read, node expr.Expr) (*catalog.Proc
 	case functions.LtreeLquery:
 		current, err := currentLtreeLquery(view, call)
 		return current, "stuntgres: missing ltree lquery namespace", true, err
+	case functions.OpaqueTypeIO:
+		current, err := currentOpaqueTypeIO(view, call)
+		return current, "stuntgres: missing opaque I/O namespace", true, err
 	}
 	if call, installed := citextStringCallOf(node); installed {
 		current, err := currentCitextString(view, call)

@@ -800,7 +800,7 @@ func (b *Binder) bindTypedLiteralExpr(r parser.TypedLiteralExpr) (expr.Expr, err
 	if err != nil {
 		return nil, err
 	}
-	if r.RequiresDomain && u.Type.BaseType().ID() != sqltype.XML && !u.Type.IsDomain() && !u.Type.IsLquery() && !u.Type.IsLtree() && !u.Type.IsLtxtquery() {
+	if r.RequiresDomain && u.Type.BaseType().ID() != sqltype.XML && !u.Type.IsDomain() && !u.Type.IsLquery() && !u.Type.IsLtree() && !u.Type.IsLtxtquery() && !u.Type.IsLtreeGiST() {
 		return nil, expr.ErrorAt("0A000", "typed literals are unsupported", rawType.Pos)
 	}
 	if found {
