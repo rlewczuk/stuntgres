@@ -452,54 +452,9 @@ func (e *Engine) bindDataStatementRelock(
 			foldPlanning.Environment.Private = auth.Session.Transactions.Catalog
 		}
 	}
-	if count != b.Parameters.Count {
-		return boundDataStatement{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, b.Parameters.Count)
-	}
-	canonical := make([]sqltype.Value, count)
-	evaluation := exec.Context{
-		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
-	}
-	scope.Domains.InputCatalog = auth.Catalog
-	scope.RoutineAuth = auth
-	scope.RoutineDependencies = b.Dependencies
-	for _, usage := range b.Parameters.Types {
-		if sqltype.ContainsDomainConstraints(usage.Type) {
-			evaluation.Input.DomainChecks = &evaluation
-			break
-		}
-	}
-	if count != 0 || scope.protocolOrZero().bind != nil {
-		if importFrame == nil {
-			return boundDataStatement{}, fmt.Errorf("stuntgres: missing parameter importer")
-		}
-		// Complete each parameter/member input before decoding the next one.
-		// CHECK recipes use this captured authority and run without Engine.mu.
-		captured := auth.Catalog
-		e.Mu.Unlock()
-		runtimeContext := scope.ActivateRuntime(ctx)
-		evaluation.Context = runtimeContext
-		err = importFrame(runtimeContext, b.Parameters, canonical, evaluation.FunctionInput())
-		evaluation.Context = ctx
-		e.Mu.Lock()
-		if err != nil {
-			return boundDataStatement{}, err
-		}
-		if err = scope.ValidateLockedRelation(); err != nil {
-			return boundDataStatement{}, err
-		}
-		auth, err = scope.statementAuthorizationLocked(stmt)
-		if err != nil {
-			return boundDataStatement{}, err
-		}
-		scope.RoutineAuth = auth
-		if err := typedef.ValidateCapturedInputBinding(captured, auth.Catalog, b.Dependencies); err != nil {
-			return boundDataStatement{}, err
-		}
-		for i, v := range canonical {
-			if v.Type() != b.Parameters.Types[i].Type {
-				return boundDataStatement{}, fmt.Errorf("stuntgres: invalid parameter frame")
-			}
-		}
+	canonical, auth, err := e.importDataParametersRelock(scope, stmt, ctx, b, auth, count, importFrame)
+	if err != nil {
+		return boundDataStatement{}, err
 	}
 	if p := scope.protocolOrZero().bind; p != nil && scope.explain == nil {
 		p.values = canonical
@@ -529,6 +484,74 @@ func (e *Engine) bindDataStatementRelock(
 		}
 	}
 	return boundDataStatement{b: b, auth: auth, canonical: canonical, candidate: candidate}, nil
+}
+
+// importDataParametersRelock validates the formal argument count, initializes
+// the statement's domain input state, and imports the canonical parameter frame.
+// The caller holds Engine.Mu on entry and on every return; the function releases
+// it only while it activates the statement runtime and the importer completes
+// parameter inputs. An extended-protocol Bind imports even with zero arguments,
+// so a nil importer is an error whenever the portal's Bind exists. It returns
+// the canonical frame and the authority refreshed after the unlocked import.
+func (e *Engine) importDataParametersRelock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	ctx context.Context,
+	b analyze.Binding,
+	auth AuthorizationView,
+	count int,
+	importFrame FrameImporter,
+) ([]sqltype.Value, AuthorizationView, error) {
+	if count != b.Parameters.Count {
+		return nil, AuthorizationView{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, b.Parameters.Count)
+	}
+	canonical := make([]sqltype.Value, count)
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
+	}
+	scope.Domains.InputCatalog = auth.Catalog
+	scope.RoutineAuth = auth
+	scope.RoutineDependencies = b.Dependencies
+	for _, usage := range b.Parameters.Types {
+		if sqltype.ContainsDomainConstraints(usage.Type) {
+			evaluation.Input.DomainChecks = &evaluation
+			break
+		}
+	}
+	if count != 0 || scope.protocolOrZero().bind != nil {
+		if importFrame == nil {
+			return nil, AuthorizationView{}, fmt.Errorf("stuntgres: missing parameter importer")
+		}
+		// Complete each parameter/member input before decoding the next one.
+		// CHECK recipes use this captured authority and run without Engine.mu.
+		captured := auth.Catalog
+		e.Mu.Unlock()
+		runtimeContext := scope.ActivateRuntime(ctx)
+		evaluation.Context = runtimeContext
+		err := importFrame(runtimeContext, b.Parameters, canonical, evaluation.FunctionInput())
+		evaluation.Context = ctx
+		e.Mu.Lock()
+		if err != nil {
+			return nil, AuthorizationView{}, err
+		}
+		if err = scope.ValidateLockedRelation(); err != nil {
+			return nil, AuthorizationView{}, err
+		}
+		auth, err = scope.statementAuthorizationLocked(stmt)
+		if err != nil {
+			return nil, AuthorizationView{}, err
+		}
+		scope.RoutineAuth = auth
+		if err := typedef.ValidateCapturedInputBinding(captured, auth.Catalog, b.Dependencies); err != nil {
+			return nil, AuthorizationView{}, err
+		}
+		for i, v := range canonical {
+			if v.Type() != b.Parameters.Types[i].Type {
+				return nil, AuthorizationView{}, fmt.Errorf("stuntgres: invalid parameter frame")
+			}
+		}
+	}
+	return canonical, auth, nil
 }
 
 // The caller owns Engine.mu. Every return releases it. Rule programs reuse this
