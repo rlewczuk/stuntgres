@@ -34,32 +34,12 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 	for i := range types {
 		types[i] = source.Columns[i].Usage.Type
 	}
-	count := 0
-	for _, descriptor := range view.Descriptors() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if table, ok := descriptor.(*catalog.Relation); ok {
-			count += len(table.Constraints.NotNull) + len(table.Constraints.Check) + len(table.Constraints.Unique) + len(table.Constraints.ForeignKeys) + len(
-				table.Constraints.Exclusion,
-			)
-			if table.Triggers != nil {
-				for i := range table.Triggers.Len() {
-					if table.Triggers.ConstraintOID(i) != 0 {
-						count++
-					}
-				}
-			}
-		}
-		if domain, ok := descriptor.(*catalog.Type); ok {
-			count += len(domain.DomainChecks)
-			if domain.DomainNotNull != nil {
-				count++
-			}
-		}
+	count, err := pgConstraintRowCount(ctx, view)
+	if err != nil {
+		return nil, err
 	}
 	rows := make([][]sqltype.Value, count)
-	values := make([]sqltype.Value, count*28)
+	values := make([]sqltype.Value, count*len(types))
 	builder := pgConstraintBuilder{types: types}
 	at := 0
 	for _, descriptor := range view.Descriptors() {
@@ -68,8 +48,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 		}
 		if domain, ok := descriptor.(*catalog.Type); ok {
 			if nn := domain.DomainNotNull; nn != nil {
-				row := values[at*28 : (at+1)*28 : (at+1)*28]
-				rows[at] = row
+				row := builder.allocateRow(rows, values, at)
 				at++
 				builder.initialize(row, domain.Namespace().ObjectID, 0, nn.OID, nn.Name, "n")
 				builder.oid(row, 9, domain.Address().ObjectID)
@@ -78,8 +57,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 				}
 			}
 			for _, check := range domain.DomainChecks {
-				row := values[at*28 : (at+1)*28 : (at+1)*28]
-				rows[at] = row
+				row := builder.allocateRow(rows, values, at)
 				at++
 				builder.initialize(row, domain.ObjectNamespace.ObjectID, 0, check.OID, check.Name, "c")
 				builder.oid(row, 9, domain.Address().ObjectID)
@@ -106,8 +84,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			if id == 0 || table.Address().ClassID != ids.RelationClassID || table.Address().ObjectID == 0 {
 				return nil, fmt.Errorf("stuntgres: invalid constraint owner identity")
 			}
-			row := values[at*28 : (at+1)*28 : (at+1)*28]
-			rows[at] = row
+			row := builder.allocateRow(rows, values, at)
 			at++
 			builder.initialize(row, table.Namespace().ObjectID, table.Address().ObjectID, id, name, kind)
 			return row, builder.err
@@ -293,9 +270,44 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 	return rows, nil
 }
 
+func pgConstraintRowCount(ctx context.Context, view catalog.Read) (int, error) {
+	count := 0
+	for _, descriptor := range view.Descriptors() {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		if table, ok := descriptor.(*catalog.Relation); ok {
+			count += len(table.Constraints.NotNull) + len(table.Constraints.Check) + len(table.Constraints.Unique) + len(table.Constraints.ForeignKeys) + len(
+				table.Constraints.Exclusion,
+			)
+			if table.Triggers != nil {
+				for i := range table.Triggers.Len() {
+					if table.Triggers.ConstraintOID(i) != 0 {
+						count++
+					}
+				}
+			}
+		}
+		if domain, ok := descriptor.(*catalog.Type); ok {
+			count += len(domain.DomainChecks)
+			if domain.DomainNotNull != nil {
+				count++
+			}
+		}
+	}
+	return count, nil
+}
+
 type pgConstraintBuilder struct {
 	types [28]*sqltype.Descriptor
 	err   error
+}
+
+func (b *pgConstraintBuilder) allocateRow(rows [][]sqltype.Value, values []sqltype.Value, at int) []sqltype.Value {
+	width := len(b.types)
+	row := values[at*width : (at+1)*width : (at+1)*width]
+	rows[at] = row
+	return row
 }
 
 func (b *pgConstraintBuilder) initialize(row []sqltype.Value, namespace, relation, id ids.OID, name, kind string) {
