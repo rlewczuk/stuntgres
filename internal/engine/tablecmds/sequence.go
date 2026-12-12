@@ -553,7 +553,7 @@ func dropSequences(scope *core.StatementScope, s *parser.DropSequence) (core.Res
 	for address := range checkStage.Removals() {
 		targets = append(targets, address)
 	}
-	changes.Dependencies = append(changes.Dependencies, session.DependencyObservation{Base: auth.Catalog.State(), Targets: targets})
+	changes.Dependencies = append(changes.Dependencies, session.NewDependencyObservation(auth.Catalog.CaptureDescriptorVersion(), targets))
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
 	scope.Catalog = changes
 	for _, removal := range checkStage.Removals() {

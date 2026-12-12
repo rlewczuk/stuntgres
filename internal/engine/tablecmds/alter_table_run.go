@@ -26,6 +26,7 @@ type alterTableCapture struct {
 	changes          *session.Journal
 	relationshipOnly bool
 	grantCatalog     *catalog.State
+	grantDescriptors catalog.DescriptorVersion
 	columnDropPath   []ids.ObjectAddress
 }
 
@@ -95,7 +96,9 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 	// but have no heap. The inheritance plan visits physical descendants with
 	// their own storage, validators and journal fences.
 	r.physicalRows = r.old.RelationKind.Stored() && !table.MetadataOnlyActions(actions)
-	r.grantCatalog = r.e.Catalog.State
+	committed := r.e.Catalog.Current()
+	r.grantCatalog = committed.State()
+	r.grantDescriptors = committed.CaptureDescriptorVersion()
 	if !r.relationshipOnly && r.physicalRows {
 		original := r.e.Storage.Relations[r.ref.Address]
 		r.store = r.e.PrivateStorageLocked(r.changes, r.ref.Address)

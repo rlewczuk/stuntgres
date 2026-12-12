@@ -118,12 +118,16 @@ func (e *Engine) fencePrivateCatalogLocked(c *session.Journal, epoch ids.Catalog
 		return catalog.Read{}, err
 	}
 	view := e.PrivateCatalogLocked(c)
-	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals); err != nil {
+	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals, nil); err != nil {
 		return catalog.Read{}, err
 	}
 	return view, nil
 }
 func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
+	return e.catalogPreflightLocked(c, nil)
+}
+
+func (e *Engine) catalogPreflightLocked(c *session.Journal, successors *[]session.DependencyObservation) error {
 	if c.ParameterWritten && c.ParameterIncarnation != e.Catalog.State.ParameterIncarnation() {
 		return ids.ErrCatalogReplaced
 	}
@@ -171,7 +175,7 @@ func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 	if err := e.catalogFencesCurrentLocked(c, FenceExtensionAuthority); err != nil {
 		return err
 	}
-	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals); err != nil {
+	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals, successors); err != nil {
 		return err
 	}
 	if err := e.catalogFencesCurrentLocked(c, fenceAlterTypeUse); err != nil {
@@ -272,17 +276,30 @@ func catalogDependencyPreflight(
 	current, candidate catalog.Read,
 	observations []session.DependencyObservation,
 	originals map[ids.ObjectAddress]catalog.Descriptor,
+	successors *[]session.DependencyObservation,
 ) error {
-	for _, observation := range observations {
-		if current.State() == observation.Base {
-			continue
-		}
-		for address, descriptor := range current.Descriptors() {
-			if descriptor == observation.Base.Get(address) {
-				continue
+	var checked []session.DependencyObservation
+	// Every observation in this pass reads the same candidate. Cache only the
+	// descriptor lookup, including absence. Every target check still runs in
+	// observation and committed-owner order.
+	var ownerByAddress map[ids.ObjectAddress]catalog.Descriptor
+	for i, observation := range observations {
+		targets := observation.Targets()
+		successor, certified, err := observation.CheckCommittedOwners(current, successors != nil, func(address ids.ObjectAddress, descriptor catalog.Descriptor) error {
+			owner, found := ownerByAddress[address]
+			if !found {
+				owner = candidate.Get(address)
+				if len(observations) > 1 {
+					if ownerByAddress == nil {
+						ownerByAddress = make(map[ids.ObjectAddress]catalog.Descriptor)
+					}
+					ownerByAddress[address] = owner
+				}
 			}
-			owner := candidate.Get(address)
-			for _, target := range observation.Targets {
+			if owner == nil {
+				return nil
+			}
+			for target := range targets {
 				if err := visitDefinitionProviders(candidate, owner, func(a ids.ObjectAddress) error {
 					if a == target {
 						return catalog.Conflict{}
@@ -424,7 +441,20 @@ func catalogDependencyPreflight(
 					}
 				}
 			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
+		if certified {
+			if checked == nil {
+				checked = slices.Clone(observations)
+			}
+			checked[i] = successor
+		}
+	}
+	if checked != nil {
+		*successors = checked
 	}
 	return nil
 }

@@ -81,8 +81,9 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 	var checked catalog.DescriptorVersion
 	var checkedBase catalog.DescriptorVersion
 	var checkedMark session.DescriptorEditMark
+	var dependencies []session.DependencyObservation
 	if err == nil {
-		err = e.CatalogPreflightLocked(changes)
+		err = e.catalogPreflightLocked(changes, &dependencies)
 		if err == nil {
 			// Capture the journal position first, then the private and committed
 			// versions it certifies. No fence receipt may outrun its mark.
@@ -113,6 +114,9 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 		err = e.validateCatalogStageGrantsLocked(scope, stage, e.PrivateCatalogLocked(scope.PendingCatalog()), installed)
 	}
 	if err == nil {
+		if dependencies != nil {
+			changes.Dependencies = dependencies
+		}
 		// Only complete admission certifies this exact checked private inventory
 		// over the committed base at that journal position. Replace values in the
 		// fresh slice, never parent/savepoint fence payloads; an identical receipt

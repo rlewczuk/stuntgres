@@ -240,7 +240,8 @@ func TestTriggerDDLAutoExtensions(t *testing.T) {
 	if err := low.Triggers.Validate(read, low); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.CatalogDependencyPreflight(read, read, []session.DependencyObservation{{Base: before.State(), Targets: []ids.ObjectAddress{ext.Address()}}}, nil); err == nil {
+	observations := []session.DependencyObservation{session.NewDependencyObservation(before.CaptureDescriptorVersion(), []ids.ObjectAddress{ext.Address()})}
+	if err := core.CatalogDependencyPreflight(read, read, observations, nil); err == nil {
 		t.Fatal("late automatic dependency was not fenced")
 	}
 	missing := p

@@ -330,7 +330,7 @@ func (p *DropProvider) observeIdentityDependencies(roots []ids.ObjectAddress) {
 		}
 	}
 	if p.Stage != nil {
-		p.Stage.SequenceState().ObserveIdentityDependencies(session.DependencyObservation{p.Stage.Base.State(), targets})
+		p.Stage.SequenceState().ObserveIdentityDependencies(session.NewDependencyObservation(p.Stage.Base.CaptureDescriptorVersion(), targets))
 		return
 	}
 	p.Prepared.RecordEffect(table.DropEffect{IdentityRoots: targets})

@@ -36,7 +36,7 @@ func TestTransactionalRoutineDependencyPreflight(t *testing.T) {
 			if family == "state-type" || family == "operator-type" {
 				provider = transactionalRoutineDescriptor(t, e, "txr_type")
 			}
-			base := e.CatalogRead().State()
+			base := e.CatalogRead().CaptureDescriptorVersion()
 			q := map[string]string{
 				"standard":      "CREATE FUNCTION txr_child() RETURNS integer RETURN txr_provider(2,3)",
 				"default":       "CREATE FUNCTION txr_child(x integer DEFAULT txr_provider(2,3)) RETURNS integer RETURN x",
@@ -55,7 +55,7 @@ func TestTransactionalRoutineDependencyPreflight(t *testing.T) {
 			current := currentRead.State()
 			candidate := catalog.CloneState(current)
 			candidate.RemoveDescriptor(provider.Address())
-			observations := []session.DependencyObservation{{Base: base, Targets: []ids.ObjectAddress{provider.Address()}}}
+			observations := []session.DependencyObservation{session.NewDependencyObservation(base, []ids.ObjectAddress{provider.Address()})}
 			if err := core.CatalogDependencyPreflight(currentRead, currentRead.WithState(candidate), observations, nil); err == nil {
 				t.Fatal("new surviving hard edge escaped retirement")
 			}
@@ -74,10 +74,11 @@ func TestTransactionalRoutineDependencyPreflight(t *testing.T) {
 			if err := core.CatalogDependencyPreflight(currentRead, currentRead.WithState(removed), observations, nil); err != nil {
 				t.Fatal("removed owner still fenced", err)
 			}
-			if err := core.CatalogDependencyPreflight(currentRead, currentRead.WithState(candidate), []session.DependencyObservation{{Base: current, Targets: []ids.ObjectAddress{provider.Address()}}}, nil); err != nil {
+			unchanged := []session.DependencyObservation{session.NewDependencyObservation(currentRead.CaptureDescriptorVersion(), []ids.ObjectAddress{provider.Address()})}
+			if err := core.CatalogDependencyPreflight(currentRead, currentRead.WithState(candidate), unchanged, nil); err != nil {
 				t.Fatal("unchanged committed survivor treated as late", err)
 			}
-			unrelated := []session.DependencyObservation{{Base: base, Targets: []ids.ObjectAddress{{ClassID: ids.ProcedureClassID, ObjectID: 999999}}}}
+			unrelated := []session.DependencyObservation{session.NewDependencyObservation(base, []ids.ObjectAddress{{ClassID: ids.ProcedureClassID, ObjectID: 999999}})}
 			if err := core.CatalogDependencyPreflight(currentRead, currentRead.WithState(candidate), unrelated, nil); err != nil {
 				t.Fatal("unrelated change fenced", err)
 			}
@@ -110,7 +111,8 @@ func TestTransactionalRoutineDependencyPreflight(t *testing.T) {
 		current.SetDescriptor(child.Address(), child)
 		candidate := catalog.CloneState(current)
 		candidate.RemoveDescriptor(target.Address())
-		if err := core.CatalogDependencyPreflight(read.WithState(current), read.WithState(candidate), []session.DependencyObservation{{Base: base, Targets: []ids.ObjectAddress{target.Address()}}}, nil); err != nil {
+		observations := []session.DependencyObservation{session.NewDependencyObservation(read.WithState(base).CaptureDescriptorVersion(), []ids.ObjectAddress{target.Address()})}
+		if err := core.CatalogDependencyPreflight(read.WithState(current), read.WithState(candidate), observations, nil); err != nil {
 			t.Fatal("reciprocal metadata became dependency", err)
 		}
 	})
@@ -133,7 +135,9 @@ func TestGroupDependencyRoutineRetirementPreflight(t *testing.T) {
 			parent := enginetest.PrimaryKeyUnitRelation(t, e, "txrg_parent")
 			other := enginetest.PrimaryKeyUnitRelation(t, e, "txrg_other")
 			provider := transactionalRoutineDescriptor(t, e, "txrg_provider")
-			base := e.CatalogRead().State()
+			baseRead := e.CatalogRead()
+			base := baseRead.State()
+			baseVersion := baseRead.CaptureDescriptorVersion()
 			enginetest.Run(t, e, "CREATE FUNCTION txrg_child(x integer DEFAULT txrg_provider(2,3)) RETURNS text LANGUAGE SQL "+body.sql)
 			read := e.CatalogRead()
 			current := read.State()
@@ -369,7 +373,7 @@ func TestGroupDependencyRoutineRetirementPreflight(t *testing.T) {
 					for _, control := range []string{"late", "before_overlay", "removed_owner", "unchanged", "rewired", "renamed_owner", "candidate_grouped", "candidate_grouped_key", "unrelated", "malformed_owner"} {
 						t.Run(control, func(t *testing.T) {
 							candidate := retire()
-							observations := []session.DependencyObservation{{Base: base, Targets: []ids.ObjectAddress{target.address}}}
+							original, observed := baseVersion, target.address
 							wantConflict := false
 							switch control {
 							case "late":
@@ -382,7 +386,7 @@ func TestGroupDependencyRoutineRetirementPreflight(t *testing.T) {
 							case "removed_owner":
 								candidate.RemoveDescriptor(child.Address())
 							case "unchanged":
-								observations[0].Base = current
+								original = read.CaptureDescriptorVersion()
 							case "rewired":
 								candidate.SetDescriptor(child.Address(), replacement)
 							case "renamed_owner":
@@ -397,11 +401,11 @@ func TestGroupDependencyRoutineRetirementPreflight(t *testing.T) {
 									candidate.RemoveDescriptor(target.address)
 								}
 								if control == "candidate_grouped_key" {
-									observations[0].Targets = []ids.ObjectAddress{candidateConstraint}
+									observed = candidateConstraint
 									wantConflict = true
 								}
 							case "unrelated":
-								observations[0].Targets = []ids.ObjectAddress{{ClassID: 2606, ObjectID: other.Constraints.Unique[0].OID}}
+								observed = ids.ObjectAddress{ClassID: 2606, ObjectID: other.Constraints.Unique[0].OID}
 							case "malformed_owner":
 								actions := make([]stored.RuleAction, program.Len())
 								for i := range actions {
@@ -428,6 +432,7 @@ func TestGroupDependencyRoutineRetirementPreflight(t *testing.T) {
 								candidate.SetDescriptor(child.Address(), &changed)
 								wantConflict = true
 							}
+							observations := []session.DependencyObservation{session.NewDependencyObservation(original, []ids.ObjectAddress{observed})}
 							err := core.CatalogDependencyPreflight(read, read.WithState(candidate), observations, nil)
 							if wantConflict {
 								var conflict catalog.Conflict

@@ -17,11 +17,11 @@ import (
 func TestSerialIncomingDefaultDependencyFence(t *testing.T) {
 	e := engine.New()
 	enginetest.Run(t, e, `CREATE SEQUENCE q`)
-	base := e.CatalogRead().State()
+	base := e.CatalogRead().CaptureDescriptorVersion()
 	target := roleTableRef(t, e, "q").Address
 	enginetest.Run(t, e, `CREATE TABLE t(id INT DEFAULT nextval('q'))`)
 	changes := session.NewJournal()
-	changes.Dependencies = append(changes.Dependencies, session.DependencyObservation{base, []ids.ObjectAddress{target}})
+	changes.Dependencies = append(changes.Dependencies, session.NewDependencyObservation(base, []ids.ObjectAddress{target}))
 	e.Mu.Lock()
 	err := e.CatalogPreflightLocked(changes)
 	e.Mu.Unlock()

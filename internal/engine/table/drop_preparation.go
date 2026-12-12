@@ -19,7 +19,7 @@ type DropEffect struct {
 	Missing        *sqlstate.Error    // emitted notice
 	RowType        ids.ObjectAddress  // removed row type
 	IdentityRoots  []ids.ObjectAddress
-	IdentityState  *catalog.State // nil: the preparation's base state
+	IdentityBase   catalog.DescriptorVersion // zero: the preparation's base
 	Index          ids.ObjectAddress
 	Layout         *index.LayoutLineage
 	Internal       bool // PERFORM_DELETION_INTERNAL on this removal operation.

@@ -111,13 +111,6 @@ func (c *StorageChange) MergeFills(fills map[int32]sqltype.Value, next *catalog.
 	c.Fills = merged
 }
 
-// DependencyObservation records the dependency targets a statement observed
-// in a catalog state, checked again at commit.
-type DependencyObservation struct {
-	Base    *catalog.State
-	Targets []ids.ObjectAddress
-}
-
 // NewJournal returns an empty shareable journal. Its leaf cache mutex shares
 // the journal's allocation; header-only copies retain that same mutex pointer.
 // A zero-value journal is only for unshared, externally serialized scratch use.

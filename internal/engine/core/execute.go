@@ -290,10 +290,12 @@ func (e *Engine) bindDataStatementRelock(
 		}
 		return boundDataStatement{}, err
 	}
+	statsStatement := stmt
 	if scope.explainWrapper(stmt) {
-		scope.beginStatementStatsLocked(scope.explain.wrapper, &b, uint32(auth.State.CurrentUser.ID()))
-	} else {
-		scope.beginStatementStatsLocked(stmt, &b, uint32(auth.State.CurrentUser.ID()))
+		statsStatement = scope.explain.wrapper
+	}
+	if err := scope.beginBoundStatementStatsLocked(statsStatement, &b, uint32(auth.State.CurrentUser.ID())); err != nil {
+		return boundDataStatement{}, err
 	}
 	if r := scope.sqlRoutine; r != nil && r.terminal {
 		r.resultPlan, err = ValidateSQLRoutineTerminal(stmt, b, r.result, auth, r.definition)

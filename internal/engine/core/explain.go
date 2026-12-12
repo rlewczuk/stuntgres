@@ -110,8 +110,10 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		description, err = e.describeBoundOperationRelock(scope, child, auth, &bound)
 	}
 	if err == nil {
-		scope.beginStatementStatsLocked(statement, &bound.Binding, uint32(auth.State.CurrentUser.ID()))
-		err = optionErr
+		err = scope.beginBoundStatementStatsLocked(statement, &bound.Binding, uint32(auth.State.CurrentUser.ID()))
+		if err == nil {
+			err = optionErr
+		}
 	}
 	if err == nil && count != description.Parameters.Count {
 		err = fmt.Errorf("stuntgres: got %d arguments, want %d", count, description.Parameters.Count)

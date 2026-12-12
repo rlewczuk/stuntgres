@@ -354,7 +354,7 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 		}
 	}
 	if len(dependencyTargets) != 0 {
-		r.changes.Dependencies = append(r.changes.Dependencies, session.DependencyObservation{r.grantCatalog, dependencyTargets})
+		r.changes.Dependencies = append(r.changes.Dependencies, session.NewDependencyObservation(r.grantDescriptors, dependencyTargets))
 	}
 	r.storageOwner = r.old
 	if accumulated, exists := r.changes.Storage[r.ref.Address]; r.physicalRows && exists {

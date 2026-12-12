@@ -323,8 +323,9 @@ func TestAlterTypeIdentityRefreshedDependencyFences(t *testing.T) {
 			if name == "plain-auto" {
 				sequence = roleTableRef(t, e, "q").Address
 			}
-			base := e.Catalog.State
-			old := base.MustRelation(sequence)
+			originalRead := e.CatalogRead()
+			base := originalRead.State()
+			old := originalRead.MustRelation(sequence)
 			current := *old
 			options := *old.Sequence
 			options.Increment = 3
@@ -336,7 +337,7 @@ func TestAlterTypeIdentityRefreshedDependencyFences(t *testing.T) {
 			changes.Originals[sequence] = &current
 			target := tableRef.Address
 			target.SubID = table.Attributes[0]
-			observationBase := base
+			observationBase := originalRead.CaptureDescriptorVersion()
 			switch name {
 			case "missing-original":
 				delete(changes.Originals, sequence)
@@ -346,8 +347,9 @@ func TestAlterTypeIdentityRefreshedDependencyFences(t *testing.T) {
 				later := current
 				e.Catalog.State.SetDescriptor(sequence, &later)
 			case "new-identity":
-				observationBase = catalog.CloneState(base)
-				observationBase.RemoveDescriptor(sequence)
+				withoutSequence := catalog.CloneState(base)
+				withoutSequence.RemoveDescriptor(sequence)
+				observationBase = originalRead.WithState(withoutSequence).CaptureDescriptorVersion()
 				changes.Originals[sequence] = nil
 			case "changed-check":
 				changed := *table
@@ -358,7 +360,7 @@ func TestAlterTypeIdentityRefreshedDependencyFences(t *testing.T) {
 				e.Catalog.State.SetDescriptor(tableRef.Address, &changed)
 				changes.Originals[tableRef.Address] = &changed
 			}
-			changes.Dependencies = append(changes.Dependencies, session.DependencyObservation{observationBase, []ids.ObjectAddress{target}})
+			changes.Dependencies = append(changes.Dependencies, session.NewDependencyObservation(observationBase, []ids.ObjectAddress{target}))
 			err := e.CatalogPreflightLocked(changes)
 			e.Mu.Unlock()
 			if name == "current" {

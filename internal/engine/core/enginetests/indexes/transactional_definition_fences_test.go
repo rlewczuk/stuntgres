@@ -82,7 +82,7 @@ func TestTransactionalDefinitionDependencyFences(t *testing.T) {
 				current.SetDescriptor(tc.descriptor.Address(), tc.descriptor)
 				candidate := current
 				candidate.RemoveDescriptor(tc.target)
-				observations := []session.DependencyObservation{{Base: &original, Targets: []ids.ObjectAddress{tc.target}}}
+				observations := []session.DependencyObservation{session.NewDependencyObservation(base.WithState(&original).CaptureDescriptorVersion(), []ids.ObjectAddress{tc.target})}
 				var conflict catalog.Conflict
 				if err := core.CatalogDependencyPreflight(base.WithState(&current), base.WithState(&candidate), observations, nil); !errors.As(err, &conflict) {
 					t.Fatal("retirement admitted new dangling incoming edge", err)

@@ -320,6 +320,7 @@ func (e *Engine) prepareCatalogPublish(
 		e.Catalog.Read(next),
 		s.Sequence.IdentityDependencyList(),
 		s.Sequence.IdentityOriginalMap(),
+		nil,
 	); err != nil {
 		return catalogPublishRoots{}, err
 	}
@@ -414,7 +415,7 @@ func (e *Engine) validateCatalogPublishLocked(
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {
-		err = catalogDependencyPreflight(e.Catalog.Current(), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap())
+		err = catalogDependencyPreflight(e.Catalog.Current(), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap(), nil)
 	}
 	if err == nil {
 		err = s.validateRoleCandidate(e.RoleStore.Published)

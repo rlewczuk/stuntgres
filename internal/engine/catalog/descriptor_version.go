@@ -59,6 +59,37 @@ func (v DescriptorVersion) Matches(current Read) bool {
 	return v.SameAuthority(current) && current.state.descriptors == v.descriptors
 }
 
+// ChangedDescriptors yields the descriptors present in current whose pointers
+// differ from the captured inventory, in current.Descriptors order. Only
+// reads from the same authority can use immutable backing to prune the walk.
+func (v DescriptorVersion) ChangedDescriptors(current Read) iter.Seq2[ids.ObjectAddress, Descriptor] {
+	if current.state == nil {
+		return func(func(ids.ObjectAddress, Descriptor) bool) {}
+	}
+	if v.SameAuthority(current) {
+		changed := current.state.descriptors.ChangedFrom(v.descriptors, func(a, b Descriptor) bool { return a == b })
+		return func(yield func(ids.ObjectAddress, Descriptor) bool) {
+			for address, descriptor := range changed {
+				// Catalog Get treats an absent entry and a stored nil alike.
+				if descriptor == nil && v.Get(address) == nil {
+					continue
+				}
+				if !yield(address, descriptor) {
+					return
+				}
+			}
+		}
+	}
+	all := current.Descriptors()
+	return func(yield func(ids.ObjectAddress, Descriptor) bool) {
+		for address, descriptor := range all {
+			if descriptor != v.Get(address) && !yield(address, descriptor) {
+				return
+			}
+		}
+	}
+}
+
 // DescriptorsToReconcile returns no entries only when current matches the exact
 // captured immutable inventory and owner/domain/epoch authority, or when it is
 // a stateless read with no descriptors to reconcile. Otherwise it returns the

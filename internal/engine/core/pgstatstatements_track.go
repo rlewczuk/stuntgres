@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 	"time"
 )
 
@@ -114,6 +115,18 @@ func statementStatsUtilityRequiresBinding(statement parser.Statement) bool {
 // statement for statistics text. Diagnostics keep using the full message.
 func (s *StatementScope) SetBatchStatementSpan(span parser.StatementSpan) {
 	s.stmtStats.batchSpan = span
+}
+
+// Bound jumbling runs in a fixed Engine.Mu window. Report an internal failure
+// through the caller's ordinary unlock and failed-statement cleanup path.
+func (s *StatementScope) beginBoundStatementStatsLocked(statement parser.Statement, b *analyze.Binding, userID uint32) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = sqlstate.New("XX000", "internal error while analyzing statement")
+		}
+	}()
+	s.beginStatementStatsLocked(statement, b, userID)
+	return nil
 }
 
 func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b *analyze.Binding, userID uint32) {

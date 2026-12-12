@@ -35,8 +35,9 @@ func (p *DropProvider) CaptureIdentitySequence(relation *catalog.Relation, attri
 		return err
 	}
 	p.Base = p.Stage.Base
-	p.IdentityDrop = identityDropCapture{Sequence: ref, Original: e.Catalog.State.Get(ref.Address)}
-	p.Stage.SequenceState().ObserveIdentityDependencies(session.DependencyObservation{e.Catalog.State, []ids.ObjectAddress{ref.Address}})
+	current := e.Catalog.Current()
+	p.IdentityDrop = identityDropCapture{Sequence: ref, Original: current.Get(ref.Address)}
+	p.Stage.SequenceState().ObserveIdentityDependencies(session.NewDependencyObservation(current.CaptureDescriptorVersion(), []ids.ObjectAddress{ref.Address}))
 	return nil
 }
 
@@ -79,8 +80,12 @@ func (e *Engine) captureIdentityDropDefinitionLocked(
 	provider.Base = fresh.Catalog
 	provider.Prepared.Discovery = fresh.Catalog
 	provider.identitySource = sequence
-	provider.Prepared.RecordEffect(table.DropEffect{IdentityRoots: []ids.ObjectAddress{ref.Address}, IdentityState: e.Catalog.State})
-	return identityDropCapture{Sequence: ref, Original: e.Catalog.State.Get(ref.Address)}, nil
+	current := e.Catalog.Current()
+	provider.Prepared.RecordEffect(table.DropEffect{
+		IdentityRoots: []ids.ObjectAddress{ref.Address},
+		IdentityBase:  current.CaptureDescriptorVersion(),
+	})
+	return identityDropCapture{Sequence: ref, Original: current.Get(ref.Address)}, nil
 }
 
 func ApplyIdentityDropTombstone(stage *CatalogStage, address ids.ObjectAddress) {

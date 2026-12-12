@@ -1,6 +1,7 @@
 package core
 
 import (
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/statistics"
@@ -41,4 +42,8 @@ func ScopeStatementCounters(s *StatementScope) statistics.StatementCounters {
 		return statistics.StatementCounters{}
 	}
 	return s.stmtStats.frame.execCounters
+}
+
+func SetStatementStatsTestBinding(s *StatementScope, b *analyze.Binding) {
+	s.sqlRoutineDemand().binding = b
 }

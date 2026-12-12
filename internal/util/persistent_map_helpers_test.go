@@ -29,7 +29,7 @@ func forcedGet[K comparable, V any](m PersistentMap[K, V], h hashFunc[K], k K) (
 		var zero V
 		return zero, false
 	}
-	return m.root.get(h(k), k)
+	return m.root.get(h(k), k, 0)
 }
 
 // checkTrie verifies the structural invariants: bitmaps agree with slice

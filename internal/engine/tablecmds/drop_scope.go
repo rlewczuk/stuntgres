@@ -233,11 +233,11 @@ func consumePreparedDrop(
 		case effect.RowType != (ids.ObjectAddress{}):
 			stage.DomainTargets = append(stage.DomainTargets, effect.RowType)
 		case len(effect.IdentityRoots) != 0:
-			state := effect.IdentityState
-			if state == nil {
-				state = prepared.Base.State()
+			version := effect.IdentityBase
+			if version == (catalog.DescriptorVersion{}) {
+				version = prepared.Base.CaptureDescriptorVersion()
 			}
-			stage.SequenceState().ObserveIdentityDependencies(session.DependencyObservation{state, effect.IdentityRoots})
+			stage.SequenceState().ObserveIdentityDependencies(session.NewDependencyObservation(version, effect.IdentityRoots))
 		case effect.Layout != nil:
 			provider.RecordIndexLayout(effect.Index, *effect.Layout)
 		case effect.SchemaDefaults != (ids.ObjectAddress{}):

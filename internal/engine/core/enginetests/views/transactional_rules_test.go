@@ -94,7 +94,8 @@ func TestTransactionalRulesDependencyPreflight(t *testing.T) {
 					candidate = catalog.CloneState(current)
 					candidate.SetDescriptor(sink.Address(), nil)
 				}
-				err = core.CatalogDependencyPreflight(auth.Catalog.WithState(current), auth.Catalog.WithState(candidate), []session.DependencyObservation{{Base: base, Targets: []ids.ObjectAddress{target}}}, nil)
+				observations := []session.DependencyObservation{session.NewDependencyObservation(auth.Catalog.CaptureDescriptorVersion(), []ids.ObjectAddress{target})}
+				err = core.CatalogDependencyPreflight(auth.Catalog.WithState(current), auth.Catalog.WithState(candidate), observations, nil)
 				var conflict catalog.Conflict
 				if control == "dependent" {
 					if !errors.As(err, &conflict) {

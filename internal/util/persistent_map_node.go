@@ -107,8 +107,8 @@ func pmapReplace[T any](s []T, i int, v T, inPlace bool) []T {
 	return s
 }
 
-func (n *pmapNode[K, V]) get(h uint64, k K) (V, bool) {
-	for shift := uint(0); ; shift += pmapLevelBits {
+func (n *pmapNode[K, V]) get(h uint64, k K, shift uint) (V, bool) {
+	for ; ; shift += pmapLevelBits {
 		if shift >= pmapCollisionShift {
 			for i := range n.entries {
 				if n.entries[i].key == k {
@@ -250,6 +250,48 @@ func (n *pmapNode[K, V]) each(yield func(K, V) bool) bool {
 	for _, child := range n.children {
 		if !child.each(yield) {
 			return false
+		}
+	}
+	return true
+}
+
+func (n *pmapNode[K, V]) eachChangedFrom(base *pmapNode[K, V], shift uint, equal func(V, V) bool, yield func(K, V) bool) bool {
+	if n == nil || n == base {
+		return true
+	}
+	if base == nil {
+		return n.each(yield)
+	}
+
+	// As in each, visit inline entries first (also the entire collision list).
+	// Start lookups at this node with the retained hashes, not at the root.
+	for i := range n.entries {
+		entry := &n.entries[i]
+		previous, found := base.get(entry.hash, entry.key, shift)
+		if (!found || !equal(entry.value, previous)) && !yield(entry.key, entry.value) {
+			return false
+		}
+	}
+	children := n.nodeMap
+	for _, child := range n.children {
+		bit := children & -children
+		children &^= bit
+		switch {
+		case base.nodeMap&bit != 0:
+			if !child.eachChangedFrom(base.children[pmapIndex(base.nodeMap, bit)], shift+pmapLevelBits, equal, yield) {
+				return false
+			}
+		case base.dataMap&bit != 0:
+			entry := &base.entries[pmapIndex(base.dataMap, bit)]
+			if !child.each(func(k K, v V) bool {
+				return k == entry.key && equal(v, entry.value) || yield(k, v)
+			}) {
+				return false
+			}
+		default:
+			if !child.each(yield) {
+				return false
+			}
 		}
 	}
 	return true

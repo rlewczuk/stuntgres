@@ -253,8 +253,10 @@ func extensionDropUnitRetirement(t *testing.T, e *core.Engine, ext *catalog.Exte
 func extensionDropUnitCaptured(t *testing.T, observations []session.DependencyObservation, target ids.ObjectAddress) {
 	t.Helper()
 	for _, observation := range observations {
-		if slices.Contains(observation.Targets, target) {
-			return
+		for address := range observation.Targets() {
+			if address == target {
+				return
+			}
 		}
 	}
 	t.Fatal("authentic provider omitted from retirement observation", target)
@@ -391,7 +393,7 @@ func TestExtensionDropPublicationCandidate(t *testing.T) {
 				current := e.CatalogRead()
 				candidate := catalog.CloneState(current.State())
 				for _, observation := range stage.Sequence.IdentityDependencyList() {
-					for _, address := range observation.Targets {
+					for address := range observation.Targets() {
 						candidate.RemoveDescriptor(address)
 					}
 				}

@@ -34,7 +34,7 @@ func (m PersistentMap[K, V]) Get(k K) (V, bool) {
 		var zero V
 		return zero, false
 	}
-	return m.root.get(pmapHash(k), k)
+	return m.root.get(pmapHash(k), k, 0)
 }
 
 // Set returns a version in which k maps to v. m itself is unchanged.
@@ -55,6 +55,15 @@ func (m PersistentMap[K, V]) All() iter.Seq2[K, V] {
 		if m.root != nil {
 			m.root.each(yield)
 		}
+	}
+}
+
+// ChangedFrom yields current entries whose key is absent from base or whose
+// value differs according to equal. It preserves current's All order and
+// never yields base-only entries. Shared immutable branches are unchanged.
+func (m PersistentMap[K, V]) ChangedFrom(base PersistentMap[K, V], equal func(V, V) bool) iter.Seq2[K, V] {
+	return func(yield func(K, V) bool) {
+		m.root.eachChangedFrom(base.root, 0, equal, yield)
 	}
 }
 

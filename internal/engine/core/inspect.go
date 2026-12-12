@@ -34,7 +34,7 @@ func CatalogDependencyPreflight(
 	observations []session.DependencyObservation,
 	originals map[ids.ObjectAddress]catalog.Descriptor,
 ) error {
-	return catalogDependencyPreflight(current, candidate, observations, originals)
+	return catalogDependencyPreflight(current, candidate, observations, originals, nil)
 }
 
 // CatalogDiscarded is catalogDiscarded.
