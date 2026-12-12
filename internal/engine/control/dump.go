@@ -91,6 +91,7 @@ type Capture struct {
 	Views                 []ownedStatement
 	viewRoutineNames      map[ids.OID]viewRoutineReplay
 	Indexes               []ownedStatement
+	BrinMaintenance       []BrinDumpState
 	ViewIndices           map[ids.OID]int
 	TableIndices          map[ids.OID]int
 	IndexIndices          map[ids.OID]int

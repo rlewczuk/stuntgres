@@ -15,6 +15,7 @@ type RootCandidate struct {
 	Ends          *storage.DeletionRoot
 	Length        int
 	routineSource *routineRootSource
+	Maintenance   *BrinIncarnation
 }
 
 func (c RootCandidate) Matches(store *storage.Relation) bool {

@@ -9,6 +9,7 @@ type FunctionHost interface {
 	AdvisoryRuntime
 	BackendRuntime
 	BlockingRuntime
+	BrinMaintenanceRuntime
 	FTSInspectionRuntime
 	GinMaintenanceRuntime
 	InputValidityRuntime

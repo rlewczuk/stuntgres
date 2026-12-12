@@ -201,3 +201,6 @@
 3068	pg_stat_get_db_conflict_bufferpin	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_bufferpin	\N	false	\N
 3069	pg_stat_get_db_conflict_startup_deadlock	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_startup_deadlock	\N	false	\N
 6309	pg_stat_get_db_conflict_logicalslot	11	12	1	0	0	0	f	false	false	true	false	s	r	1	0	20	26	\N	\N	\N	false	\N	pg_stat_get_db_conflict_logicalslot	\N	false	\N
+3952	brin_summarize_new_values	11	12	1	0	0	0	f	false	false	true	false	v	u	1	0	23	2205	\N	\N	\N	false	\N	brin_summarize_new_values	\N	false	\N
+3999	brin_summarize_range	11	12	1	0	0	0	f	false	false	true	false	v	u	2	0	23	2205 20	\N	\N	\N	false	\N	brin_summarize_range	\N	false	\N
+4014	brin_desummarize_range	11	12	1	0	0	0	f	false	false	true	false	v	u	2	0	2278	2205 20	\N	\N	\N	false	\N	brin_desummarize_range	\N	false	\N

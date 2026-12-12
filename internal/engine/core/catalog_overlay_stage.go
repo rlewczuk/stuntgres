@@ -248,6 +248,7 @@ func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session
 		}
 	}
 	for address, candidate := range stage.IndexesOrZero().Candidates {
+		candidate.OwnBrinIncarnation()
 		if index.JournalIndexesOrZero(changes).Candidates == nil {
 			index.JournalIndexes(changes).Candidates = make(map[ids.ObjectAddress]index.RootCandidate)
 		}

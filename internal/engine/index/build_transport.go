@@ -150,7 +150,7 @@ func RetainIndexBuild(changes *session.Journal, index *catalog.Relation, baselin
 		JournalIndexes(changes).Candidates = make(map[ids.ObjectAddress]RootCandidate)
 	}
 	JournalIndexes(changes).UniqueRoots[index.Address()] = root
-	JournalIndexes(changes).Candidates[index.Address()] = RootCandidate{
+	candidate := RootCandidate{
 		Index:      index,
 		Root:       root,
 		Storage:    baseline.IndexIdentity(),
@@ -158,6 +158,8 @@ func RetainIndexBuild(changes *session.Journal, index *catalog.Relation, baselin
 		Ends:       baseline.Ends,
 		Length:     len(baseline.Versions),
 	}
+	candidate.OwnBrinIncarnation()
+	JournalIndexes(changes).Candidates[index.Address()] = candidate
 }
 
 // Only pending executable index data needs row-coupled outputs. Plain rows keep

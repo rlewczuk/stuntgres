@@ -154,7 +154,7 @@ func (rt Runtime[A, H]) Amcheck(n plan.InstalledAmcheckExpr, oid uint32, flags [
 		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
 		if h.PendingCatalog() != nil {
 			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok &&
-				(!candidate.MatchesIndex(target, stored) || candidate.Root != root) {
+				(!candidate.MatchesIndex(target, stored) || candidate.EffectiveRoot() != root) {
 				err = ids.ErrCatalogReplaced
 			}
 		}

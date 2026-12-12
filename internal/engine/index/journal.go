@@ -34,7 +34,8 @@ func JournalIndexesOrZero(c *session.Journal) Journal {
 
 // clone copies the slot for a new journal. The journal is copy-on-write and
 // savepoint marks keep older journals, so the maps are copied, keeping nil
-// maps nil.
+// maps nil. Candidate maintenance cells deliberately remain shared: completed
+// BRIN maintenance follows the surviving storage incarnation, not SQL undo.
 func (j *Journal) clone() *Journal {
 	if j == nil {
 		return nil

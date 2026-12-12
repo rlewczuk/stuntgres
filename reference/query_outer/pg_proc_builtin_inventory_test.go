@@ -306,8 +306,11 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// Database recovery-conflict monitoring adds six metadata-only strict
 	// STABLE/restricted unnamed OID-to-INT8 scalar declarations
 	// 3065/3066/3067/3068/3069/6309 with default PUBLIC EXECUTE.
-	if len(facts) != 2334 {
-		t.Fatalf("released represented overloads: got %d, want 2334", len(facts))
+	// BRIN maintenance adds three strict VOLATILE/parallel-unsafe unnamed
+	// declarations: 3952 (regclass->int4), 3999 (regclass,int8->int4), and
+	// 4014 (regclass,int8->void).
+	if len(facts) != 2337 {
+		t.Fatalf("released represented overloads: got %d, want 2337", len(facts))
 	}
 	return facts
 }

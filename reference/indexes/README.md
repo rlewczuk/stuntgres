@@ -45,7 +45,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Operator classes: `RUN='^TestReferenceOperatorClass'`
 - Operator families: `RUN='^TestReferenceOperatorFamily'`
 - B-tree/hash: `RUN='^TestReference(Btree|HashIndex)'`
-- Other methods: `RUN='^TestReference(Bloom|BrinIndex|GiST|SPGiST|GIN)'`
+- Other methods: `RUN='^TestReference(Bloom|Brin|GiST|SPGiST|GIN)'`
 - Constraints: `RUN='^TestReference(Unique|PrimaryKey|Exclusion|UsingIndex)'`
 - Maintenance: `RUN='^TestReferenceIndexMaintenance'`
 - Transactional creation: `RUN='^TestReferenceTransactionalIndex'`

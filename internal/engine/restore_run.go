@@ -50,6 +50,7 @@ type restoreRun struct {
 
 	initialPrivileges *control.InitialPrivilegesMetadata
 	gin               restoreGin
+	brinWidths        map[string]index.BrinWidthReplay
 
 	sepgsql restoreSepgsql
 

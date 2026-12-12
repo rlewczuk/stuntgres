@@ -315,16 +315,16 @@ func brinProducedReplacement(t *testing.T) {
 			t.Fatal("destination provider accepted source catalog identity")
 		}
 	}
-	// Dump's sequence completion resets the private replay's CREATE INDEX
-	// effects. Exactly four live members/five predicates then run in admitted
-	// repair; locked remint must not run either recipe a second time.
-	if got := brinTruthCounts(t, target); got != [2]int64{counts[0] + 4, counts[1] + 5} {
+	// Sequence completion resets CREATE effects. Effective-width restoration
+	// and admitted destination-owner repair each scan four live members/five
+	// predicates. Locked remint must not execute either recipe again.
+	if got := brinTruthCounts(t, target); got != [2]int64{counts[0] + 8, counts[1] + 10} {
 		t.Fatal("replacement omitted repair or replayed recipes during locked remint", got, counts)
 	}
 	enginetest.Run(t, target, "INSERT INTO brin_truth VALUES(7,-11),(8,-6),(0,-200)")
 	maintained := brinTruthRoot(t, target)
 	a, b := brinBounds(t, maintained.Brin.Ranges[2].Keys[0])
-	if maintained == next || maintained.Brin.Prefix != 8 || a != 2 || b != 11 || maintained.Brin.Ranges[3].Summarized || brinTruthCounts(t, target) != [2]int64{counts[0] + 6, counts[1] + 8} {
+	if maintained == next || maintained.Brin.Prefix != 8 || a != 2 || b != 11 || maintained.Brin.Ranges[3].Summarized || brinTruthCounts(t, target) != [2]int64{counts[0] + 10, counts[1] + 13} {
 		t.Fatal("destination callable/partial publication did not maintain repaired summaries", maintained, a, b)
 	}
 	a, b = brinBounds(t, next.Brin.Ranges[2].Keys[0])

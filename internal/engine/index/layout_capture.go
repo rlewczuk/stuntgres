@@ -61,7 +61,10 @@ func CaptureLayouts(in LayoutCaptureInput) ([]LayoutCapture, error) {
 			if !pinned || candidate.Root != private || (!candidate.MatchesIndex(lineage.Source, sourceStore) && !candidate.MatchesIndex(lineage.Target, targetStore)) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			root = private
+			root = candidate.EffectiveRoot()
+			if root == nil {
+				return nil, ids.ErrCatalogReplaced
+			}
 		} else {
 			source, ok := in.Committed.Relation(address)
 			current := in.CommittedStore

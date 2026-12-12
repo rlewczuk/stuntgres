@@ -106,7 +106,7 @@ func (rt Runtime[A, H]) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, i
 		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
 		if h.PendingCatalog() != nil {
 			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok &&
-				(!candidate.MatchesIndex(target, store) || candidate.Root != root) {
+				(!candidate.MatchesIndex(target, store) || candidate.EffectiveRoot() != root) {
 				err = ids.ErrCatalogReplaced
 			}
 		}

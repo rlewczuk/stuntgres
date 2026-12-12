@@ -495,10 +495,10 @@ func PrepareIndexPublish(
 			produced = false
 		}
 		if produced {
-			if candidate.Root == nil || !candidate.MatchesIndex(index, relations[parent.Address()]) {
+			if candidate.EffectiveRoot() == nil || !candidate.MatchesIndex(index, relations[parent.Address()]) {
 				return nil, catalog.Conflict{}
 			}
-			root = candidate.Root
+			root = candidate.EffectiveRoot()
 		}
 		old, _ := current.Relation(a)
 		if roots != nil && root == nil && old != nil && old.SQLIndex.Ready && !intent {

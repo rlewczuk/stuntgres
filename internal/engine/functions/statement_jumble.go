@@ -299,6 +299,10 @@ func (EventTriggerDroppedObjects) JumbleFields(s expr.StatementFields) {
 func (EventTriggerRewrite) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.EventTriggerRewrite")
 }
+func (n BrinMaintenance) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("functions.BrinMaintenance")
+	s.JumbleUint64(uint64(n.Kind))
+}
 func (GinMaintenanceCall) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.GinMaintenanceCall")
 }

@@ -165,6 +165,9 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 	if err := c.captureGin(ctx); err != nil {
 		return nil, err
 	}
+	if err := c.collectBrinMaintenance(ctx); err != nil {
+		return nil, err
+	}
 	return c.Capture, nil
 }
 

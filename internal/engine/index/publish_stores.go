@@ -125,7 +125,7 @@ func PublishBuildStores(
 			out.Sources[a] = root
 		}
 		for a, candidate := range candidates {
-			out.Sources[a] = candidate.Root
+			out.Sources[a] = candidate.EffectiveRoot()
 		}
 	}
 	return out

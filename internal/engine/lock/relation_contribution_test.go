@@ -75,7 +75,7 @@ func TestRelationContributionOwnership(t *testing.T) {
 }
 
 func TestRelationContributionCheckpoint(t *testing.T) {
-	for _, mode := range []Mode{AccessShare, Share, RowExclusive, AccessExclusive} {
+	for _, mode := range []Mode{AccessShare, Share, RowExclusive, AccessExclusive, ShareUpdateExclusive} {
 		t.Run(deadlockMode(mode), func(t *testing.T) {
 			f := newLockFixture(t)
 			owner, peer := f.tx(), f.tx()

@@ -48,6 +48,7 @@ var dumpSections = [...]dumpSection{
 	{"sequence completion", emitDumpSequenceCompletion},
 	{"large objects", emitDumpLargeObjects},
 	{"materialized snapshots", emitDumpMaterializedSnapshots},
+	{"BRIN maintenance", emitDumpBrinMaintenance},
 	{"policies", emitDumpPolicies},
 	{"row security", emitDumpRowSecurity},
 	{"rules", emitDumpRules},

@@ -31,6 +31,7 @@ var restoreHooks = []control.Hook[*restoreRun]{
 	{Name: "partition: pending detach records", Decode: decodeRestorePendingDetach},
 	{Name: "initial privileges inventory", Decode: decodeRestoreInitialPrivileges},
 	{Name: "GIN split records", Decode: decodeRestoreGin},
+	{Name: "index: BRIN effective width", Decode: decodeRestoreBrinWidth},
 
 	// Before admission.
 	{Name: "comparison binding context", Before: beforeRestoreComparisonContext},
@@ -96,6 +97,7 @@ var restoreHooks = []control.Hook[*restoreRun]{
 	{Name: "partition: generated teardown extension", Prepare: prepareRestorePartitionTeardown},
 	{Name: "routine: checked PL admission", Prepare: prepareRestorePLChecked},
 	{Name: "GIN relational row capture", Prepare: prepareRestoreGinRow},
+	{Name: "index: BRIN effective width before maintenance", Prepare: prepareRestoreBrinWidth},
 
 	// After execution.
 	{Name: "comparison bound definition", After: afterRestoreComparisonContext},
@@ -131,6 +133,7 @@ var restoreHooks = []control.Hook[*restoreRun]{
 	{Name: "routine: SQL bodies", Finish: finishRestoreSQLRoutines},
 	{Name: "trigger: retained clone links", Finish: finishRestoreTriggerClones},
 	{Name: "statistics: extended facts", Finish: finishRestoreExtendedStatistics},
+	{Name: "index: remaining BRIN effective widths", Finish: finishRestoreBrinWidths},
 	// Pending membership is installed only after every ordinary repair completes.
 	{Name: "partition: pending detach membership", Finish: finishRestorePendingDetaches},
 	{Name: "initial privileges replacement", Finish: finishRestoreInitialPrivileges},

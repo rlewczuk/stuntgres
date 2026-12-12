@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/dump"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/largeobject"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
@@ -196,9 +197,10 @@ func CheckAlterTableDefault(s *parser.AlterTableDefault) error {
 	return nil
 }
 
-// CheckSelect admits only generated sequence, large object or origin state.
+// CheckSelect admits only generated sequence, large object, origin or BRIN state.
 func CheckSelect(s *parser.Select) error {
-	if !sequence.RestoresState(s) && !largeobject.RestoresBytes(s) && !RestoresReplicationOrigin(s) {
+	_, brin := index.BrinRestoreCall(s)
+	if !sequence.RestoresState(s) && !largeobject.RestoresBytes(s) && !RestoresReplicationOrigin(s) && !brin {
 		return sqlstate.New("0A000", "restore accepts only generated sequence or large object state")
 	}
 	return nil

@@ -2,6 +2,7 @@ package table
 
 import (
 	"context"
+	"iter"
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
@@ -39,6 +40,21 @@ type DumpRelation struct {
 	Identities          map[int32]catalog.ColumnIdentity
 	IdentitySequences   map[ids.ObjectAddress]sequence.Dump
 	GinReplay           bool // Pair emitted live-row ordinals to destination identities.
+}
+
+// VisibleSlots is the single emitted-row order and source-slot authority used
+// by both SQL row replay and compaction-aware index maintenance replay.
+func (t *DumpRelation) VisibleSlots(ctx context.Context) iter.Seq2[int, storage.RowVersion] {
+	return func(yield func(int, storage.RowVersion) bool) {
+		for slot, version := range t.Versions {
+			if ctx.Err() != nil {
+				return
+			}
+			if visibility.LiveVersion(version, t.Frontier, t.Ends, nil) && !yield(slot, version) {
+				return
+			}
+		}
+	}
 }
 
 // ColumnProvenance describes the actual emitted declaration, including retained
@@ -81,13 +97,7 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 	qualified := catalog.QuoteIdentifier(catalogView.Get(destination.Namespace()).Name()) + "." + catalog.QuoteIdentifier(destination.Name())
 	var line strings.Builder
 	ordinal := 0
-	for _, version := range t.Versions {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if !visibility.LiveVersion(version, t.Frontier, t.Ends, nil) {
-			continue
-		}
+	for _, version := range t.VisibleSlots(ctx) {
 		ordinal++
 		if t.GinReplay {
 			record := index.GinDumpRow{
@@ -247,7 +257,7 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 			return err
 		}
 	}
-	return nil
+	return ctx.Err()
 }
 
 // Stored regclass values need the actual replay name, not merely the table's

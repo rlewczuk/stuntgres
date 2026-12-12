@@ -80,6 +80,15 @@ owner-switching `SET SESSION AUTHORIZATION` directives, `CREATE` statements in
 dependency order, `INSERT`s with canonical literals, represented database-local
 comments, and sequence state. The output can also be replayed on PostgreSQL.
 
+BRIN snapshots retain effective range width separately from configured options.
+Native width comments are validated against actual staged BRIN definitions;
+PostgreSQL ignores those comments and accepts the accompanying canonical typed
+desummarize statements. Unknown coverage is translated through the exact emitted
+row order: any unknown retained contributor leaves its destination range unknown.
+Ranges with no emitted rows disappear. Restore repairs typed destination summaries
+before remint and preserves retained source results and destination TEMP objects.
+
+
 Historical `pg_init_privs` ACLs are preserved separately from current ACLs.
 When the dump-visible history differs from the canonical fresh bootstrap
 inventory, Dump emits a versioned native metadata comment containing the complete

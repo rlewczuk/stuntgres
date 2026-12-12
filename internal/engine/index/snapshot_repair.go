@@ -117,9 +117,33 @@ func (snapshot *Snapshot) Repair(
 		if err != nil {
 			return err
 		}
-		root, err := BuildRelationIndexRoot(evaluation, parent, index, method, store, nil)
+		build := index
+		if source.Root != nil && source.Root.Brin != nil {
+			build = BrinBuildWidth(index, source.Root.Brin.EffectivePagesPerRange)
+		}
+		root, err := BuildRelationIndexRoot(evaluation, parent, build, method, store, nil)
 		if err != nil {
 			return err
+		}
+		if root.Brin != nil && source.Root != nil && source.Root.Brin != nil {
+			positions := make(map[RowIdentity]int, len(store.Versions))
+			for slot, row := range store.Versions {
+				positions[RowIdentity{Row: row.Row, Version: row.Version}] = slot
+			}
+			width := root.Brin.EffectivePagesPerRange
+			for slot, row := range source.Store.Versions {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				position, retained := positions[RowIdentity{Row: row.Row, Version: row.Version}]
+				if !retained {
+					continue
+				}
+				ordinal := slot / source.Root.Brin.EffectivePagesPerRange
+				if ordinal >= len(source.Root.Brin.Ranges) || !source.Root.Brin.Ranges[ordinal].Summarized {
+					root.Brin.Ranges[position/width] = storage.BrinRange{}
+				}
+			}
 		}
 		schema := evaluation.Catalog.Get(parent.Namespace()).Name()
 		if err := ValidateUniqueRoot(ctx, parent, index, root, schema, evaluation.Output, &view, env, true, evaluation.FunctionInput()); err != nil {

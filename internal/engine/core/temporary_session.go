@@ -486,7 +486,7 @@ func (e *Engine) prepareTemporarySessionIndexes(stage *CatalogStage) (*temporary
 			if !ok || !produced || !candidate.MatchesIndex(idx, shape.Replacement) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			result.roots[address] = candidate.Root
+			result.roots[address] = candidate.EffectiveRoot()
 		}
 	}
 	return result, nil

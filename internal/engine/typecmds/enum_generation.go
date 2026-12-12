@@ -161,6 +161,7 @@ func adoptEnumGenerationsLocked(scope *core.StatementScope, changes *session.Jou
 	// Enum DDL records descriptors manually, so it must also adopt the real
 	// transported candidate and root into its cloned pending journal.
 	for address, candidate := range stage.IndexesOrZero().Candidates {
+		candidate.OwnBrinIncarnation()
 		owned := index.JournalIndexes(changes)
 		if owned.Candidates == nil {
 			owned.Candidates = make(map[ids.ObjectAddress]index.RootCandidate)

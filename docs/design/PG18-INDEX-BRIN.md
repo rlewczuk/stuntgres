@@ -115,9 +115,43 @@ Sequence state distinguishes admitted repair from prohibited recipe replay durin
 Successful private-write commit is checked against the installed root, separately
 from savepoint and full-rollback isolation.
 
-Dump retains the existing canonical CREATE INDEX followed by owner-correct
-ALTER INDEX SET replay. Restore therefore initially builds with the CREATE's
-default width before replaying configured intent; logical range partitions need
-not equal the source. Configured options, SQL identities, results, later
-maintenance and retained source rows survive the existing atomic native-control
-contracts.
+Dump retains canonical CREATE INDEX followed by owner-correct ALTER INDEX SET.
+It captures effective width independently in a validated native width comment,
+then emits canonical typed desummarize calls for translated unknown destination
+ranges. Translation uses exactly the emitted live-row traversal: any retained
+unknown contributor makes its destination range unknown; empty source coverage
+disappears. Admitted replacement repair rebuilds typed destination truth at the
+source effective width and reapplies unknown contributors through row identities.
+Locked remint only reowns this already-produced exact-slot root. Configured intent
+remains unchanged until a genuine rebuild adopts it.
+
+## Scalar maintenance and storage lifetime
+
+The three scalar controls use ordinary typed REGCLASS/BIGINT binding and released
+INT4/VOID results. They are strict, volatile and parallel-unsafe; preparing or
+describing a call never maintains storage. NULL is distinct from successful
+nonnull VOID. Live ownership (including inherited owner and superuser), rather
+than MAINTAIN privilege alone, admits the call.
+After address, kind and ownership admission, missing parent consistency reports
+42P01. Otherwise permitted invalid indexes return zero/nonNULL VOID without
+provider access. Valid indexes then apply ordinary parent TEMP storage admission:
+numeric references to another session's TEMP storage fail even for an empty
+parent or absent range. NULL suppresses these runtime guards.
+
+Summarize accepts ordinary blocks 0..4294967294 and the all-ranges sentinel
+4294967295; desummarize rejects that sentinel. Range addressing uses effective
+width and occupied authoritative slots, including incomplete tails. A block
+beyond the final slot can still select that occupied tail. Missing coverage
+succeeds without change. Summarization installs only missing summaries and counts
+actual installations; resummarization scans all retained authoritative versions,
+not only the caller's visible rows, to preserve older-snapshot safety.
+
+The live host obtains scoped parent-then-index ShareUpdateExclusive contributions,
+readmits authority after waits, evaluates detached as table owner with a restricted
+path outside Engine.Mu, then checks exact descriptor/storage/root predecessors
+before one immutable-root swap. It releases only its own lock contributions.
+Completed maintenance is nontransactional on every surviving storage incarnation,
+including READ ONLY calls, statement failure and savepoint rollback. A private
+CREATE/rebuild has transactional storage lifetime: its shared maintenance cell
+survives journal clones but disappears with that incarnation on rollback.
+Metadata-only overlays do not replace storage. Ordinary rows remain transactional.

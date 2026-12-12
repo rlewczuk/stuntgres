@@ -11,6 +11,9 @@ import (
 // journal reads the committed root. The caller holds Engine.mu over committed.
 func EffectiveRoot(committed map[ids.ObjectAddress]*storage.IndexRoot, journal *session.Journal, address ids.ObjectAddress) *storage.IndexRoot {
 	if journal != nil {
+		if candidate, ok := JournalIndexesOrZero(journal).Candidates[address]; ok {
+			return candidate.EffectiveRoot()
+		}
 		if root := JournalIndexesOrZero(journal).UniqueRoots[address]; root != nil {
 			return root
 		}
