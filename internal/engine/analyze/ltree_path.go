@@ -24,21 +24,9 @@ func (b *Binder) bindSelectedLtreePath(raw parser.FunctionExpr, selected sqlCall
 	}
 	var args [8]expr.Expr
 	var formals [8]*sqltype.Descriptor
-	properties := expr.Properties{Volatility: expr.Immutable}
-	for i := range count {
-		arg := selected.args[i]
-		if arg == nil {
-			operand, err := b.comparisonOperand(raw.Args[i])
-			if err != nil {
-				return nil, err
-			}
-			arg, err = b.CoerceConditional(operand, selected.Inputs[i], "function")
-			if err != nil {
-				return nil, err
-			}
-		}
-		args[i], formals[i] = arg, selected.Inputs[i].Type
-		properties = expr.MergeProperties(properties, arg.Properties())
+	properties, err := b.bindLtreeOperands(selected, raw, count, args[:count], formals[:count])
+	if err != nil {
+		return nil, err
 	}
 	member := extension.LtreePathProcedureStart + int(operation)
 	if selected, ok := extension.LtreePathProcedure(view, procedure); !ok || selected != operation {

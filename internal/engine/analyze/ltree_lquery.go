@@ -23,21 +23,9 @@ func (b *Binder) bindSelectedLtreeLquery(raw parser.FunctionExpr, selected sqlCa
 	}
 	var args [2]expr.Expr
 	var formals [2]*sqltype.Descriptor
-	properties := expr.Properties{Volatility: expr.Immutable}
-	for i := range 2 {
-		arg := selected.args[i]
-		if arg == nil {
-			operand, err := b.comparisonOperand(raw.Args[i])
-			if err != nil {
-				return nil, err
-			}
-			arg, err = b.CoerceConditional(operand, selected.Inputs[i], "function")
-			if err != nil {
-				return nil, err
-			}
-		}
-		args[i], formals[i] = arg, selected.Inputs[i].Type
-		properties = expr.MergeProperties(properties, arg.Properties())
+	properties, err := b.bindLtreeOperands(selected, raw, 2, args[:], formals[:])
+	if err != nil {
+		return nil, err
 	}
 	member := extension.LtreeLqueryProcedureStart + int(operation)
 	if selected, ok := extension.LtreeLqueryProcedure(view, procedure); !ok || selected != operation {
