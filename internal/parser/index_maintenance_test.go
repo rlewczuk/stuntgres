@@ -109,3 +109,53 @@ func TestIndexMaintenanceWholeInputDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestReindexGrammar(t *testing.T) {
+	// Optional DATABASE / SYSTEM target names and post-target CONCURRENTLY.
+	for _, tc := range []struct {
+		sql        string
+		kind       string
+		parts      int
+		concurrent bool
+	}{
+		{"REINDEX DATABASE", "database", 0, false},
+		{"REINDEX DATABASE CONCURRENTLY", "database", 0, true},
+		{"REINDEX (VERBOSE) SYSTEM", "system", 0, false},
+		{"REINDEX SYSTEM CONCURRENTLY", "system", 0, true},
+		{"REINDEX DATABASE mydb", "database", 1, false},
+		{"REINDEX SYSTEM mydb", "system", 1, false},
+		{"REINDEX SCHEMA public", "schema", 1, false},
+		{"REINDEX SCHEMA CONCURRENTLY public", "schema", 1, true},
+		{"REINDEX (concurrently false) INDEX CONCURRENTLY public.ix", "index", 2, true},
+	} {
+		stmts, err := Parse(tc.sql)
+		if err != nil || len(stmts) != 1 {
+			t.Fatalf("%s: unexpected parse error: %v", tc.sql, err)
+		}
+		r, ok := stmts[0].(*Reindex)
+		if !ok {
+			t.Fatalf("%s: expected *Reindex, got %T", tc.sql, stmts[0])
+		}
+		if r.Kind.Text != tc.kind || len(r.Name.Parts) != tc.parts || (r.Concurrent.Character != 0) != tc.concurrent {
+			t.Fatalf("%s: got %+v, want kind=%s parts=%d concurrent=%v", tc.sql, r, tc.kind, tc.parts, tc.concurrent)
+		}
+	}
+
+	// Qualified global names and missing required target names fail with 42601.
+	for _, tc := range []struct {
+		sql, msg, pos string
+	}{
+		{"REINDEX SCHEMA a.b", `syntax error at or near "."`, "17"},
+		{"REINDEX DATABASE a.b", `syntax error at or near "."`, "19"},
+		{"REINDEX SYSTEM a.b", `syntax error at or near "."`, "17"},
+		{"REINDEX INDEX", "syntax error at end of input", "14"},
+		{"REINDEX TABLE", "syntax error at end of input", "14"},
+		{"REINDEX SCHEMA", "syntax error at end of input", "15"},
+	} {
+		_, err := Parse(tc.sql)
+		var got *sqlstate.Error
+		if !errors.As(err, &got) || got.Code != "42601" || got.Message != tc.msg || got.Position != tc.pos {
+			t.Fatalf("%s: got %#v (%v), want 42601 %q @%s", tc.sql, got, err, tc.msg, tc.pos)
+		}
+	}
+}

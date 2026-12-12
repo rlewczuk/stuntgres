@@ -452,6 +452,8 @@ func transactionalIndexMaintenance(stmt parser.Statement) bool {
 		return true
 	case *parser.AlterIndex:
 		return s.Action == parser.AlterIndexActionRename || s.Action == parser.AlterIndexActionSet || s.Action == parser.AlterIndexActionReset
+	case *parser.Reindex:
+		return true
 	}
 	return false
 }

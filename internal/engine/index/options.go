@@ -186,53 +186,67 @@ func validateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 	return nil
 }
 
-// Validate malformed controls in input order before target/schema/ACL admission.
-// Earlier valid controls must not mask a later unknown or malformed option.
-func ValidateReindexOptions(s *parser.Reindex) error {
+// ReindexParams holds decoded REINDEX options after full input-order
+// validation. Duplicate options are last-wins; post-target CONCURRENTLY is
+// logically last and overrides an earlier (concurrently false).
+type ReindexParams struct {
+	Verbose       bool
+	Concurrent    bool
+	Tablespace    string
+	HasTablespace bool
+	ConcurrentPos parser.Position
+	TablespacePos parser.Position
+}
+
+// DecodeReindexOptions validates the complete REINDEX option list in input
+// order so earlier valid options never mask later unknown or malformed ones.
+func DecodeReindexOptions(s *parser.Reindex) (ReindexParams, error) {
+	var params ReindexParams
 	for _, o := range s.Options {
 		switch o.Name.Text {
-		case "verbose", "concurrently":
-			if _, ok := reindexBoolean(o.Value); !ok {
-				return sqlstate.New("42601", o.Name.Text+" requires a Boolean value")
+		case "verbose":
+			v, ok := reindexBoolean(o.Value)
+			if !ok {
+				return ReindexParams{}, sqlstate.New("42601", "verbose requires a Boolean value")
 			}
+			params.Verbose = v
+		case "concurrently":
+			v, ok := reindexBoolean(o.Value)
+			if !ok {
+				return ReindexParams{}, sqlstate.New("42601", "concurrently requires a Boolean value")
+			}
+			params.Concurrent = v
+			params.ConcurrentPos = o.Name.Pos
 		case "tablespace":
 			if !o.HasValue {
-				return sqlstate.New("42601", "tablespace requires a parameter")
+				return ReindexParams{}, sqlstate.New("42601", "tablespace requires a parameter")
 			}
+			params.Tablespace = indexOptionText(o.Value)
+			params.HasTablespace = true
+			params.TablespacePos = o.Name.Pos
 		default:
 			d := sqlstate.New("42601", fmt.Sprintf(`unrecognized REINDEX option "%s"`, o.Name.Text))
 			d.Position = strconv.Itoa(o.Name.Pos.Character)
-			return d
+			return ReindexParams{}, d
 		}
 	}
-	return nil
+	if s.Concurrent.Character != 0 {
+		params.Concurrent = true
+		params.ConcurrentPos = s.Concurrent
+	}
+	return params, nil
 }
 
-// Admission already validated the complete list. Keep valid capability rejection
-// at its established target phase, separately from malformed-control precedence.
-func ReindexControlError(s *parser.Reindex) error {
-	if s.Kind.Text != "index" && s.Kind.Text != "table" {
-		return capability("REINDEX target is unsupported", s.Kind.Pos)
-	}
-	for _, o := range s.Options {
-		switch o.Name.Text {
-		case "tablespace":
-			return capability("index tablespaces are unsupported", o.Name.Pos)
-		case "concurrently":
-			if enabled, _ := reindexBoolean(o.Value); enabled {
-				return capability("concurrent index operations are unsupported", o.Name.Pos)
-			}
-		}
-		return capability("REINDEX options are unsupported", o.Name.Pos)
-	}
-	if s.Concurrent.Character > 0 {
-		return capability("concurrent index operations are unsupported", s.Concurrent)
-	}
-	return nil
+// ValidateReindexOptions validates malformed controls in input order before
+// target/schema/ACL admission.
+func ValidateReindexOptions(s *parser.Reindex) error {
+	_, err := DecodeReindexOptions(s)
+	return err
 }
 
 // defGetBoolean is narrower than reloption parse_bool: only integer 0/1 or
-// Boolean true/false (including those exact string spellings) are accepted.
+// Boolean true/false/on/off (including exact case-insensitive string spellings)
+// are accepted.
 func reindexBoolean(v parser.Value) (bool, bool) {
 	switch v.Kind {
 	case parser.BooleanValue:
@@ -242,10 +256,10 @@ func reindexBoolean(v parser.Value) (bool, bool) {
 			return v.Integer == 1, true
 		}
 	case parser.StringValue:
-		if strings.EqualFold(v.Text, "true") {
+		if strings.EqualFold(v.Text, "true") || strings.EqualFold(v.Text, "on") {
 			return true, true
 		}
-		if strings.EqualFold(v.Text, "false") {
+		if strings.EqualFold(v.Text, "false") || strings.EqualFold(v.Text, "off") {
 			return false, true
 		}
 	}

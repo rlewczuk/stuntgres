@@ -120,14 +120,18 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 				}
 			}
 		case *parser.Reindex:
+			params, err := DecodeReindexOptions(s)
+			if err != nil {
+				return err
+			}
 			parent := d
 			if s.Kind.Text == "index" {
 				if d.RelationKind != catalog.IndexRelation {
 					return wrongKind(d, false)
 				}
 				parent = view.Catalog.MustRelation(d.SQLIndex.Parent)
-			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation &&
-				!(catalog.IsCatalogIndexParent(d) && s.Concurrent.Character != 0) {
+			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.MaterializedViewRelation &&
+				d.RelationKind != catalog.PartitionedRelation && !catalog.IsCatalogIndexParent(d) {
 				return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 			}
 			rights, err := view.Effective(env, ref.Domain().Ref(ref.Epoch, parent.Address()), false)
@@ -138,11 +142,30 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 				return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name()))
 			}
 			if catalog.IsCatalogIndex(d) || catalog.IsCatalogIndexParent(d) {
-				if s.Concurrent.Character != 0 {
+				if params.Concurrent {
 					return sqlstate.New("0A000", "cannot reindex system catalogs concurrently")
 				}
-				// The rebuild of a system catalog index is not wired to REINDEX.
-				return sqlstate.New("0A000", "reindexing system catalogs is unsupported")
+				if params.HasTablespace {
+					relName := d.Name()
+					if catalog.IsCatalogIndexParent(d) {
+						var firstOID ids.OID
+						for addr, idx := range catalog.OfKind[*catalog.Relation](view.Catalog.Descriptors()) {
+							if idx.SQLIndex == nil || idx.SQLIndex.Parent != d.Address() {
+								continue
+							}
+							if firstOID == 0 || addr.ObjectID < firstOID {
+								firstOID = addr.ObjectID
+								relName = idx.Name()
+							}
+						}
+					}
+					return sqlstate.New("0A000", fmt.Sprintf(`cannot move system relation "%s"`, relName))
+				}
+			} else if params.HasTablespace {
+				tsAddr := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
+				if tsAddr.ObjectID == 1664 {
+					return sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
+				}
 			}
 			if parent.Partition != nil {
 				return sqlstate.New("0A000", "partitioned indexes are unsupported")

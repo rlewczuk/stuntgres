@@ -2,21 +2,68 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 )
 
 func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
+	e := s.Engine()
 	if drop, ok := stmt.(*parser.DropIndex); ok && drop.Concurrent.Character != 0 {
 		if err := s.concurrentUtilityEligibility("DROP INDEX CONCURRENTLY", "subtransaction"); err != nil {
 			return err
 		}
 	}
-	e := s.Engine()
+	if reindex, ok := stmt.(*parser.Reindex); ok {
+		params, err := index.DecodeReindexOptions(reindex)
+		if err != nil {
+			return err
+		}
+		if params.Concurrent {
+			if err := s.concurrentUtilityEligibility("REINDEX CONCURRENTLY", "subtransaction"); err != nil {
+				return err
+			}
+		}
+		if params.HasTablespace {
+			e.Mu.Lock()
+			var tsErr error
+			if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
+				tsErr = ids.ErrCatalogReplaced
+			} else if auth, err := e.StatementAuthorizationLocked(s.Op, stmt); err != nil {
+				tsErr = err
+			} else if tsRef, err := schemadef.TablespaceRef(auth.View, params.Tablespace); err != nil {
+				tsErr = err
+			} else {
+				tsErr = schemadef.CheckAlterTablespaceCreate(auth.View, auth, tsRef)
+			}
+			e.Mu.Unlock()
+			if tsErr != nil {
+				return tsErr
+			}
+		}
+		global := reindex.Kind.Text == "schema" || reindex.Kind.Text == "database" || reindex.Kind.Text == "system"
+		if global {
+			if err := s.concurrentUtilityEligibility("REINDEX "+strings.ToUpper(reindex.Kind.Text), "subtransaction"); err != nil {
+				return err
+			}
+			if reindex.Kind.Text == "system" && params.Concurrent {
+				return sqlstate.New("0A000", "cannot reindex system catalogs concurrently")
+			}
+		}
+		if global || params.Concurrent {
+			if s.ReplacementRead {
+				e.ReplacementMu.RUnlock()
+				s.ReplacementRead = false
+			}
+			return nil
+		}
+	}
 	names, ifExists, drop, err := index.MaintenanceNames(stmt)
 	if err != nil {
 		return err
@@ -39,6 +86,11 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 	}
 	if err := g.CollectGroup(auth.View, auth, auth.Catalog, stmt, partitionReplayAllowed(s.Op, auth)); err != nil {
 		return fail(err)
+	}
+	if _, isReindex := stmt.(*parser.Reindex); isReindex && len(g.Parents) > 0 {
+		if table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, g.Descriptors[g.Parents[0].Address]) {
+			return fail(sqlstate.New("0A000", "cannot reindex temporary tables of other sessions"))
+		}
 	}
 	if v, ok := g.NeedsAttach(stmt); ok {
 		ref, err := e.ResolveRelationReference(auth, v.Partition, true)

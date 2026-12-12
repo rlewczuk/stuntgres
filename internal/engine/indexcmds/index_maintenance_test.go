@@ -163,7 +163,7 @@ func TestIndexMaintenanceAtomicFailuresAndStorageBoundaries(t *testing.T) {
 		enginetest.Run(t, e, q)
 	}
 	before := indexMaintenanceCapture(e)
-	for _, q := range []string{"DROP INDEX ix,missing", "DROP INDEX ix,t", "ALTER INDEX ix RENAME TO t", "ALTER INDEX ix SET(fillfactor=9)", "ALTER INDEX ix SET(fillfactor=80,deduplicate_items='bad')", "ALTER INDEX ix RESET(fillfactor=80)", "REINDEX (parallel -1) INDEX ix", "REINDEX (concurrently false) INDEX ix", "ALTER INDEX ix SET TABLESPACE pg_default", "ALTER INDEX ix ALTER COLUMN 1 SET STATISTICS 10"} {
+	for _, q := range []string{"DROP INDEX ix,missing", "DROP INDEX ix,t", "ALTER INDEX ix RENAME TO t", "ALTER INDEX ix SET(fillfactor=9)", "ALTER INDEX ix SET(fillfactor=80,deduplicate_items='bad')", "ALTER INDEX ix RESET(fillfactor=80)", "REINDEX (parallel -1) INDEX ix", "ALTER INDEX ix SET TABLESPACE pg_default", "ALTER INDEX ix ALTER COLUMN 1 SET STATISTICS 10"} {
 		_, err := enginetest.Execute(e, context.Background(), enginetest.Statement(t, q), nil)
 		if err == nil {
 			t.Fatal("invalid/unavailable request succeeded", q)

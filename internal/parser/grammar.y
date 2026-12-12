@@ -787,7 +787,8 @@ package parser
 %type <alterIndex> alter_index_head
 %type <indexOptions> maintenance_index_option_list reindex_options reindex_option_list
 %type <indexOption> maintenance_index_option reindex_option
-%type <tok> index_option_name reindex_kind maintenance_concurrent
+%type <tok> index_option_name maintenance_concurrent
+%type <objectName> reindex_opt_name
 %type <indexValue> maintenance_index_option_value
 %type <stmt> vacuum analyze cluster
 %type <vacuumOptions> vacuum_options vacuum_option_list vacuum_legacy
@@ -2682,8 +2683,12 @@ reindex_options: /* empty */ {$$=nil} | '(' reindex_option_list ')' {$$=$2} ;
 reindex_option_list: reindex_option {$$=[]IndexOption{*$1}} | reindex_option_list ',' reindex_option {$$=append($1,*$3)} ;
 reindex_option: col_label {$$=&IndexOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:Value{Kind:BooleanValue,Boolean:true,Text:"true",Pos:$1.pos}}}
  | col_label maintenance_index_option_value {$$=&IndexOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:$2,HasValue:true}} ;
-reindex_kind: name | TABLE ;
-reindex: REINDEX reindex_options reindex_kind maintenance_concurrent relation_name {if $3.text!="index"&&$3.text!="table"&&$3.text!="schema"&&$3.text!="database"&&$3.text!="system"{sqllex.(*lexer).syntax($3);return 1};$$=&Reindex{Name:$5,Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}} ;
+reindex_opt_name: /* empty */ {$$=ObjectName{}} | name {$$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}}} ;
+reindex: REINDEX reindex_options INDEX maintenance_concurrent relation_name {$$=&Reindex{Name:$5,Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}}
+ | REINDEX reindex_options TABLE maintenance_concurrent relation_name {$$=&Reindex{Name:$5,Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}}
+ | REINDEX reindex_options SCHEMA maintenance_concurrent name {$$=&Reindex{Name:ObjectName{Parts:[]Identifier{{Text:$5.text,Pos:$5.pos}}},Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}}
+ | REINDEX reindex_options DATABASE maintenance_concurrent reindex_opt_name {$$=&Reindex{Name:$5,Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}}
+ | REINDEX reindex_options SYSTEM maintenance_concurrent reindex_opt_name {$$=&Reindex{Name:$5,Kind:Identifier{Text:$3.text,Pos:$3.pos},Options:$2,Concurrent:$4.pos,Pos:$1.pos}} ;
 
 cluster: CLUSTER {$$=&Cluster{Pos:$1.pos}}
  | CLUSTER relation_name {$$=&Cluster{Table:$2,Pos:$1.pos}}

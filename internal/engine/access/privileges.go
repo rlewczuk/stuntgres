@@ -54,8 +54,11 @@ func PredefinedPrivileges(d catalog.Descriptor, principals []authorization.Princ
 	if !ok {
 		return 0
 	}
-	if r.VirtualView || r.RelationKind == catalog.CatalogRelation {
+	if r.VirtualView {
 		return rights & authorization.SelectPrivilege
+	}
+	if r.RelationKind == catalog.CatalogRelation {
+		return rights & (authorization.SelectPrivilege | authorization.MaintainPrivilege)
 	}
 	switch r.RelationKind {
 	case catalog.SequenceRelation:

@@ -134,7 +134,7 @@ func TestReferenceIndexMaintenanceMalformedOptionPrecedence(t *testing.T) {
 				if target.denied {
 					run(fixture.Exec("RESET ROLE", 0))
 				}
-				// Preserve independently intentional native admission ahead of controls.
+				// Malformed options are rejected before transaction/target checks on both backends.
 				for _, readOnly := range []bool{false, true} {
 					begin := "BEGIN"
 					if readOnly {
@@ -143,12 +143,6 @@ func TestReferenceIndexMaintenanceMalformedOptionPrecedence(t *testing.T) {
 					run(fixture.Exec(begin, 0))
 					q := "REINDEX (unknown) " + target.clause
 					want := fixture.Diagnostic{Code: "42601", Message: `unrecognized REINDEX option "unknown"`, Position: "10"}
-					if !b.PG {
-						want = fixture.Diagnostic{Code: "0A000", Message: "statement is unsupported in an explicit transaction"}
-						if readOnly {
-							want = fixture.Diagnostic{Code: "25006", Message: "cannot execute REINDEX in a read-only transaction"}
-						}
-					}
 					s := fixture.Prepared(fixture.ImplicitError(q, want))
 					s.ErrorStage = "execute"
 					run(s)

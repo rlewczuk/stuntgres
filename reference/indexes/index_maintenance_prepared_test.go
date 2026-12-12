@@ -61,18 +61,12 @@ func TestReferenceIndexMaintenancePreparedAdmission(t *testing.T) {
 					if r != nil {
 						t.Fatal("failed utility returned result", r)
 					}
-					if readOnly && (!b.PG || q == "DROP INDEX missing" || q == "ALTER INDEX missing RENAME TO fresh") {
-						tag := "REINDEX"
-						if q == "DROP INDEX missing" {
-							tag = "DROP INDEX"
-						}
+					if readOnly && (q == "DROP INDEX missing" || q == "ALTER INDEX missing RENAME TO fresh") {
+						tag := "DROP INDEX"
 						if q == "ALTER INDEX missing RENAME TO fresh" {
 							tag = "ALTER INDEX"
 						}
 						want := fixture.ControlsReferenceDiagnostic("25006", "cannot execute "+tag+" in a read-only transaction")
-						fixture.AssertDiagnostic(t, err, &want)
-					} else if !b.PG && (q == "REINDEX INDEX missing" || q == "REINDEX TABLE missing") {
-						want := fixture.ControlsReferenceDiagnostic("0A000", "statement is unsupported in an explicit transaction")
 						fixture.AssertDiagnostic(t, err, &want)
 					} else {
 						want := fixture.ControlsReferenceDiagnostic("42P01", `relation "missing" does not exist`)
@@ -98,11 +92,7 @@ func TestReferenceIndexMaintenanceTransactionalRollback(t *testing.T) {
 				run(fixture.Exec("INSERT INTO t VALUES(1)", 1))
 				run(fixture.Exec("CREATE INDEX ix ON t(n)", 0))
 				run(fixture.Exec("BEGIN", 0))
-				s := fixture.Exec(q, 0)
-				if !b.PG && (q == "REINDEX INDEX ix" || q == "REINDEX TABLE t") {
-					s = fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "statement is unsupported in an explicit transaction"})
-				}
-				run(fixture.Prepared(s))
+				run(fixture.Prepared(fixture.Exec(q, 0)))
 				run(fixture.Exec("ROLLBACK", 0))
 				run(fixture.Select("SELECT pg_get_indexdef('ix'::regclass)", []string{"pg_get_indexdef"}, []string{"TEXT"}, [][]any{{"CREATE INDEX ix ON public.t USING btree (n)"}}))
 				run(fixture.Select("SELECT n FROM t", []string{"n"}, []string{"INT4"}, [][]any{{int64(1)}}))

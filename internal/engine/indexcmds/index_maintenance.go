@@ -20,6 +20,20 @@ func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, 
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
+	var reindexParams index.ReindexParams
+	if r, ok := stmt.(*parser.Reindex); ok {
+		var err error
+		reindexParams, err = index.DecodeReindexOptions(r)
+		if err != nil {
+			return core.Result{}, err
+		}
+		if r.Kind.Text == "schema" || r.Kind.Text == "database" || r.Kind.Text == "system" {
+			return executeReindexGlobal(scope, r, reindexParams)
+		}
+		if reindexParams.Concurrent {
+			return executeReindexConcurrent(scope, r, reindexParams)
+		}
+	}
 	e.Mu.Lock()
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	g := scope.IndexesOrZero().Maintenance
@@ -77,6 +91,27 @@ func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, 
 			return fail(err)
 		}
 	}
+	if reindex && len(g.Parents) > 0 && catalog.IsCatalogIndexParent(g.Descriptors[g.Parents[0].Address]) {
+		parentOID := g.Parents[0].Address.ObjectID
+		indexAddrs := make([]ids.ObjectAddress, len(g.Indexes))
+		indexNames := make([]string, len(g.Indexes))
+		for i, ref := range g.Indexes {
+			indexAddrs[i] = ref.Address
+			indexNames[i] = g.Descriptors[ref.Address].Name()
+		}
+		e.Mu.Unlock()
+		if err := reindexSystemCatalog(scope, parentOID); err != nil {
+			return core.Result{}, err
+		}
+		for i, addr := range indexAddrs {
+			scope.RecordDDLCommand("REINDEX", addr)
+			if reindexParams.Verbose {
+				emitReindexInfo(scope, fmt.Sprintf(`index "%s" was reindexed`, indexNames[i]))
+			}
+		}
+		scope.CompleteUtility()
+		return core.Result{}, nil
+	}
 	var stage *core.CatalogStage
 	if drop != nil {
 		stage, err = beginIndexDropStage(scope, auth)
@@ -122,6 +157,9 @@ func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, 
 	if reindex {
 		for _, ref := range g.Indexes {
 			scope.RecordDDLCommand("REINDEX", ref.Address)
+			if reindexParams.Verbose {
+				emitReindexInfo(scope, fmt.Sprintf(`index "%s" was reindexed`, g.Descriptors[ref.Address].Name()))
+			}
 		}
 	}
 	scope.CompleteUtility()

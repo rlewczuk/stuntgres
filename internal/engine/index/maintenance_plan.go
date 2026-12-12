@@ -46,10 +46,9 @@ func MaintenanceNames(stmt parser.Statement) (names []parser.ObjectName, ifExist
 		if err := ValidateReindexOptions(v); err != nil {
 			return nil, false, false, err
 		}
-		if v.Kind.Text != "index" && v.Kind.Text != "table" {
-			return nil, false, false, ReindexControlError(v)
+		if v.Kind.Text == "index" || v.Kind.Text == "table" {
+			names = []parser.ObjectName{v.Name}
 		}
-		names = []parser.ObjectName{v.Name}
 	}
 	return names, ifExists, drop, nil
 }
@@ -201,7 +200,7 @@ func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) e
 			return capability("index statistics are unsupported", v.ActionPos)
 		}
 	case *parser.Reindex:
-		return ReindexControlError(v)
+		return nil
 	}
 	return nil
 }

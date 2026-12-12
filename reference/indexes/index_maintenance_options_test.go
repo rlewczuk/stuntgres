@@ -90,22 +90,22 @@ func TestReferenceIndexMaintenanceOptionControls(t *testing.T) {
 		{query: "REINDEX (verbose 'bad') INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: "verbose requires a Boolean value"}},
 		{query: "REINDEX (verbose '0') INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: "verbose requires a Boolean value"}},
 		{query: "REINDEX (tablespace) INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: "tablespace requires a parameter"}},
-		{query: "REINDEX (verbose false) INDEX ix", nativeMessage: "REINDEX options are unsupported", nativeToken: "verbose"},
-		{query: "REINDEX (verbose true) TABLE t", nativeMessage: "REINDEX options are unsupported", nativeToken: "verbose"},
-		{query: "REINDEX (concurrently false) INDEX ix", nativeMessage: "REINDEX options are unsupported", nativeToken: "concurrently"},
-		{query: "REINDEX (concurrently false) TABLE t", nativeMessage: "REINDEX options are unsupported", nativeToken: "concurrently"},
-		{query: "REINDEX (concurrently true) INDEX ix", nativeMessage: "concurrent index operations are unsupported", nativeToken: "concurrently"},
-		{query: "REINDEX (tablespace pg_default) INDEX ix", nativeMessage: "index tablespaces are unsupported", nativeToken: "tablespace"},
-		{query: "REINDEX (tablespace pg_default) TABLE t", nativeMessage: "index tablespaces are unsupported", nativeToken: "tablespace"},
+		{query: "REINDEX (verbose false) INDEX ix"},
+		{query: "REINDEX (verbose true) TABLE t"},
+		{query: "REINDEX (concurrently false) INDEX ix"},
+		{query: "REINDEX (concurrently false) TABLE t"},
+		{query: "REINDEX (concurrently true) INDEX ix"},
+		{query: "REINDEX (tablespace pg_default) INDEX ix"},
+		{query: "REINDEX (tablespace pg_default) TABLE t"},
 		{query: "REINDEX (parallel 0) INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: `unrecognized REINDEX option "parallel"`, Position: "10"}},
 		{query: "REINDEX (parallel -1) INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: `unrecognized REINDEX option "parallel"`, Position: "10"}},
-		{query: "REINDEX (verbose) INDEX ix", nativeMessage: "REINDEX options are unsupported", nativeToken: "verbose"},
-		{query: "REINDEX (concurrently) INDEX ix", nativeMessage: "concurrent index operations are unsupported", nativeToken: "concurrently"},
+		{query: "REINDEX (verbose) INDEX ix"},
+		{query: "REINDEX (concurrently) INDEX ix"},
 		{query: "REINDEX (verbose 'yes') INDEX ix", diagnostic: fixture.Diagnostic{Code: "42601", Message: "verbose requires a Boolean value"}},
-		{query: "REINDEX (verbose 0) INDEX ix", nativeMessage: "REINDEX options are unsupported", nativeToken: "verbose"},
+		{query: "REINDEX (verbose 0) INDEX ix"},
 		{query: "ALTER INDEX ei ALTER COLUMN 1 SET STATISTICS 10", nativeMessage: "index statistics are unsupported", nativeToken: "STATISTICS", statistics: true},
-		{query: "REINDEX DATABASE CURRENT_DATABASE", nativeMessage: "REINDEX target is unsupported", nativeToken: "DATABASE"},
-		{query: "REINDEX SYSTEM CURRENT_DATABASE", nativeMessage: "REINDEX target is unsupported", nativeToken: "SYSTEM"},
+		{query: "REINDEX DATABASE CURRENT_DATABASE"},
+		{query: "REINDEX SYSTEM CURRENT_DATABASE"},
 	}
 	for _, c := range cases {
 		for _, prepared := range []bool{false, true} {
@@ -162,9 +162,11 @@ func TestReferenceIndexMaintenanceOptionControls(t *testing.T) {
 						}
 						run(fixture.Select("SELECT attstattarget FROM pg_attribute WHERE attrelid='ei'::regclass AND attnum=1", []string{"attstattarget"}, []string{"INT2"}, [][]any{{target}}))
 					} else {
-						var after bytes.Buffer
-						if err := stuntgres.Dump(p.Ctx, p.Native, &after); err != nil || before.String() != after.String() {
-							t.Fatal("rejected option changed state", err, after.String())
+						if c.diagnostic.Code != "" || c.nativeMessage != "" {
+							var after bytes.Buffer
+							if err := stuntgres.Dump(p.Ctx, p.Native, &after); err != nil || before.String() != after.String() {
+								t.Fatal("rejected option changed state", err, after.String())
+							}
 						}
 						run(fixture.Select("SELECT pg_get_indexdef('ix'::regclass)", []string{"pg_get_indexdef"}, []string{"TEXT"}, [][]any{{"CREATE INDEX ix ON public.t USING btree (n)"}}))
 						run(fixture.Select("SELECT pg_get_indexdef('ei'::regclass)", []string{"pg_get_indexdef"}, []string{"TEXT"}, [][]any{{"CREATE INDEX ei ON public.t USING btree (((n + 1)))"}}))
@@ -187,10 +189,10 @@ func TestReferenceIndexMaintenanceCapabilityControls(t *testing.T) {
 		pgDiagnostic          fixture.Diagnostic
 	}{
 		{query: "ALTER INDEX ix SET TABLESPACE pg_default", message: "index tablespaces are unsupported", token: "TABLESPACE"},
-		{query: "REINDEX INDEX CONCURRENTLY ix", message: "concurrent index operations are unsupported", token: "CONCURRENTLY"},
-		{query: "REINDEX SCHEMA public", message: "REINDEX target is unsupported", token: "SCHEMA"},
-		{query: "REINDEX DATABASE stuntgres", message: "REINDEX target is unsupported", token: "DATABASE", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
-		{query: "REINDEX SYSTEM stuntgres", message: "REINDEX target is unsupported", token: "SYSTEM", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
+		{query: "REINDEX INDEX CONCURRENTLY ix"},
+		{query: "REINDEX SCHEMA public"},
+		{query: "REINDEX DATABASE stuntgres", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
+		{query: "REINDEX SYSTEM stuntgres", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
 		{query: "ALTER INDEX ix ALTER COLUMN 1 SET STATISTICS 10", message: "index statistics are unsupported", token: "STATISTICS", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: `cannot alter statistics on non-expression column "n" of index "ix"`, Hint: "Alter statistics on table column instead."}},
 	}
 	for _, c := range cases {
@@ -208,10 +210,10 @@ func TestReferenceIndexMaintenanceCapabilityControls(t *testing.T) {
 						}
 					}
 					s := fixture.Exec(c.query, 0)
-					if b.PG && c.pgDiagnostic.Code != "" {
+					if c.pgDiagnostic.Code != "" && (b.PG || c.message == "") {
 						s = fixture.ImplicitError(c.query, c.pgDiagnostic)
 					}
-					if !b.PG {
+					if !b.PG && c.message != "" {
 						s = fixture.ImplicitError(c.query, fixture.Diagnostic{Code: "0A000", Message: c.message, Position: fixture.Position(strings.Index(c.query, c.token) + 1)})
 					}
 					s.ErrorStage = "execute"
@@ -222,7 +224,7 @@ func TestReferenceIndexMaintenanceCapabilityControls(t *testing.T) {
 					if b.PG {
 						expected := [][]any{{nil, int64(0), "CREATE INDEX ix ON public.t USING btree (n)"}}
 						run(fixture.Select("SELECT reloptions::text,reltablespace::bigint,pg_get_indexdef(oid) FROM pg_class WHERE relname='ix'", []string{"reloptions", "reltablespace", "pg_get_indexdef"}, []string{"TEXT", "INT8", "TEXT"}, expected))
-					} else {
+					} else if c.message != "" || c.pgDiagnostic.Code != "" {
 						var after bytes.Buffer
 						if err := stuntgres.Dump(p.Ctx, p.Native, &after); err != nil || after.String() != before.String() {
 							t.Fatal("capability rejection changed state", err, after.String())

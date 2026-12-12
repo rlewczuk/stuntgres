@@ -332,6 +332,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		}
 	case *parser.Reindex:
 		t = indexUtility("REINDEX")
+		t.ReadOnlyExempt = true
 	case *parser.Vacuum:
 		t = Traits{tag: "VACUUM", Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.Cluster:
