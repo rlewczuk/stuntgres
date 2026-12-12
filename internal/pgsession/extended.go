@@ -165,23 +165,7 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 			defer stream.closeCommand()
 			var body []byte
 			sink := func(fields []session.ProtocolField) error {
-				if e := op.Context().Err(); e != nil {
-					return e
-				}
-				if logical, socketErr := s.writeNotices(op); logical != nil {
-					return logical
-				} else if socketErr != nil {
-					transportErr = socketErr
-					return socketErr
-				}
-				logicalErr, socketErr := s.writeFields(fields, &body)
-				if socketErr != nil {
-					transportErr = socketErr
-				}
-				if logicalErr != nil {
-					return logicalErr
-				}
-				return socketErr
+				return s.writeRow(op, &body, &transportErr, fields)
 			}
 			var execution core.ProtocolExecution
 			execution, err = scope.ExecuteProtocolPortal(name, uint32(max(limit, 0)), sink, stream, stream, s.copyHooks)

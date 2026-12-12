@@ -69,6 +69,32 @@ func (s *Session) writeFields(fields []session.ProtocolField, buffer *[]byte) (l
 	return nil, s.transport.Send('D', body)
 }
 
+// writeRow delivers one DataRow of borrowed fields after draining pending
+// notices. Cancellation comes first; a logical notice or size error is returned
+// immediately; a socket failure is latched in the caller's named transport error
+// before it is returned so it keeps precedence over execution errors. The
+// operation, reusable buffer and latch stay command-local; only writeFields may
+// retain the encoded body, and only until its synchronous Send returns.
+func (s *Session) writeRow(op *session.Operation, buffer *[]byte, transportErr *error, fields []session.ProtocolField) error {
+	if err := op.Context().Err(); err != nil {
+		return err
+	}
+	if logical, socketErr := s.writeNotices(op); logical != nil {
+		return logical
+	} else if socketErr != nil {
+		*transportErr = socketErr
+		return socketErr
+	}
+	logical, socketErr := s.writeFields(fields, buffer)
+	if socketErr != nil {
+		*transportErr = socketErr
+	}
+	if logical != nil {
+		return logical
+	}
+	return socketErr
+}
+
 func (s *Session) writeNotices(op *session.Operation) (logical, transport error) {
 	s.refreshEncoding()
 	for _, notice := range op.DetachNotices() {

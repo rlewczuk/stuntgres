@@ -112,23 +112,7 @@ func (s *Session) executeSimple(ctx context.Context, message Message) (transport
 			return e
 		}
 		row := func(fields []session.ProtocolField) error {
-			if e := op.Context().Err(); e != nil {
-				return e
-			}
-			if logical, socketErr := s.writeNotices(op); logical != nil {
-				return logical
-			} else if socketErr != nil {
-				transportErr = socketErr
-				return socketErr
-			}
-			logicalErr, socketErr := s.writeFields(fields, &buffer)
-			if socketErr != nil {
-				transportErr = socketErr
-			}
-			if logicalErr != nil {
-				return logicalErr
-			}
-			return socketErr
+			return s.writeRow(op, &buffer, &transportErr, fields)
 		}
 		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, s.copyHooks)
 		stream.release()
