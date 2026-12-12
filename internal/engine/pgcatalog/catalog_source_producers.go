@@ -152,6 +152,7 @@ var producers = [...]Registration{
 	{StatioAllIndexesOID, captureStatioIndexes},
 	{StatioUserIndexesOID, captureStatioIndexes},
 	{ProgressAnalyzeOID, captureAnalyzeProgress},
+	{StatioSysIndexesOID, captureStatioIndexes},
 	{16200, captureTablePrivileges},
 	{16201, captureDataTypePrivileges},
 	{16202, capturePGSettings},

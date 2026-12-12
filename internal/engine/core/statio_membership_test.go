@@ -132,10 +132,36 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 	if a := read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11}, Name: "pg_statio_user_indexes"}); a.ObjectID != pgcatalog.StatioUserIndexesOID {
 		t.Fatal("selected USER source missing", a)
 	}
-	// SYS remains owned by its separately scheduled part.
-	for _, name := range []string{"pg_statio_sys_indexes"} {
-		if a := read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11}, Name: name}); a != (ids.ObjectAddress{}) {
-			t.Fatal("out-of-scope sibling installed", name, a)
+	sysAddress := read.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11}, Name: "pg_statio_sys_indexes"})
+	if sysAddress.ObjectID != pgcatalog.StatioSysIndexesOID {
+		t.Fatal("selected SYS source missing", sysAddress)
+	}
+	sysSource := read.MustRelation(sysAddress)
+	if !pgcatalog.RegisteredSource(read, sysSource) || !sysSource.VirtualView || sysSource.History.HasIndexes || sysSource.RowType != 12207 {
+		t.Fatal("typed readonly SYS view", sysSource)
+	}
+	for i, column := range sysSource.Columns {
+		collation := uint32(0)
+		if i >= 2 && i <= 4 {
+			collation = 950
+		}
+		if !column.Nullable || !column.NullabilityKnown || column.Usage.Typmod != -1 || column.Usage.Collation.ID != collation || column.OriginTable != uint32(sysAddress.ObjectID) || column.OriginAttribute != int16(i+1) {
+			t.Fatal("SYS attribute metadata", i, column)
+		}
+	}
+	e.Mu.Lock()
+	sysCaptured, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, auth.Ref(sysAddress), sysSource, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sysCaptured.Close()
+	if len(sysCaptured.Anonymous) != system {
+		t.Fatal("SYS row count mismatch", len(sysCaptured.Anonymous), system)
+	}
+	for _, row := range sysCaptured.Anonymous {
+		schema, _ := row[2].Text()
+		if schema != "pg_catalog" && schema != "information_schema" && !strings.HasPrefix(schema, "pg_toast") {
+			t.Fatal("non-system row in SYS", row)
 		}
 	}
 	if err := scope.Finish(nil); err != nil {

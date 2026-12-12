@@ -11,8 +11,9 @@ import (
 
 const StatioAllIndexesOID ids.OID = 12358
 
-// StatioUserIndexesOID shares ALL's producer and transaction statistics Reader.
+// StatioUserIndexesOID and StatioSysIndexesOID share ALL's producer and transaction statistics Reader.
 const StatioUserIndexesOID ids.OID = 12359
+const StatioSysIndexesOID ids.OID = 12365
 
 type IndexBlockFact struct {
 	Read, Hit int64
@@ -61,8 +62,9 @@ func captureStatioIndexes(in Input) ([][]sqltype.Value, error) {
 		if !ok {
 			return nil, fmt.Errorf("stuntgres: missing index statistics namespace")
 		}
-		if in.Source.Address().ObjectID == StatioUserIndexesOID &&
-			(namespace.Name() == "pg_catalog" || namespace.Name() == "information_schema" || strings.HasPrefix(namespace.Name(), "pg_toast")) {
+		isSystem := namespace.Name() == "pg_catalog" || namespace.Name() == "information_schema" || strings.HasPrefix(namespace.Name(), "pg_toast")
+		if (in.Source.Address().ObjectID == StatioSysIndexesOID && !isSystem) ||
+			(in.Source.Address().ObjectID == StatioUserIndexesOID && isSystem) {
 			continue
 		}
 		parentID, err := sqltype.OIDValue(in.Source.Columns[0].Usage.Type, uint32(parent.Address().ObjectID))

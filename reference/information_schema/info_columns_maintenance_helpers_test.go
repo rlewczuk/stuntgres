@@ -16,6 +16,7 @@ func icMaintenanceInventory(inventory map[string][]string) {
 	inventory["pg_stat_sys_indexes"] = inventory["pg_stat_all_indexes"]
 	inventory["pg_stat_user_indexes"] = inventory["pg_stat_all_indexes"]
 	inventory["pg_statio_all_indexes"] = strings.Fields("relid indexrelid schemaname relname indexrelname idx_blks_read idx_blks_hit")
+	inventory["pg_statio_sys_indexes"] = inventory["pg_statio_all_indexes"]
 	inventory["pg_statio_user_indexes"] = inventory["pg_statio_all_indexes"]
 	inventory["pg_statio_all_tables"] = strings.Fields("relid schemaname relname heap_blks_read heap_blks_hit idx_blks_read idx_blks_hit toast_blks_read toast_blks_hit tidx_blks_read tidx_blks_hit")
 	inventory["pg_statio_sys_tables"] = strings.Fields("relid schemaname relname heap_blks_read heap_blks_hit idx_blks_read idx_blks_hit toast_blks_read toast_blks_hit tidx_blks_read tidx_blks_hit")

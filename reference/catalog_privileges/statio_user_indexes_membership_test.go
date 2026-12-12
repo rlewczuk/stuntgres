@@ -85,12 +85,10 @@ func TestReferenceStatioUserIndexesMembership(t *testing.T) {
 		if got := statioRows(t, p, b, c, "SELECT * FROM pg_statio_all_indexes WHERE relname='statio_user_member' AND "+system); len(got) != 0 {
 			t.Fatal("user in system category", got)
 		}
-		if b.PG {
-			actual := statioRows(t, p, b, c, "SELECT * FROM pg_statio_sys_indexes WHERE "+predicate+" ORDER BY indexrelname")
-			if !reflect.DeepEqual(actual, sys) {
-				t.Fatal("oracle named SYS category", actual, sys)
-			}
-		} // Native named SYS final cross-view proof is scheduler-staged, not an alias.
+		actual := statioRows(t, p, b, c, "SELECT * FROM pg_statio_sys_indexes WHERE "+predicate+" ORDER BY indexrelname")
+		if !reflect.DeepEqual(actual, sys) {
+			t.Fatal("named SYS category", actual, sys)
+		}
 		statioExec(t, p, b, c, "ROLLBACK")
 	})
 }

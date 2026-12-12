@@ -103,9 +103,7 @@ func statioUserCounterSequence(t *testing.T, p *fixture.Pair, b fixture.Backend,
 	vacuumRun(t, p, b, c, s)
 	vacuumRun(t, p, b, c, fixture.Prepared(s))
 	statioNamesFor(t, p, b, c, predicate+" AND (schemaname IN ('pg_catalog','information_schema') OR schemaname ~ '^pg_toast')")
-	if b.PG {
-		vacuumRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM pg_statio_sys_indexes WHERE "+predicate, []string{"n"}, []string{"INT8"}, [][]any{{int64(0)}}))
-	} // Native named SYS counterpart is explicitly scheduler-staged.
+	vacuumRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM pg_statio_sys_indexes WHERE "+predicate, []string{"n"}, []string{"INT8"}, [][]any{{int64(0)}}))
 	if !b.PG && statioUserPair(t, p, c, table+"_hash") != ([2]int64{}) {
 		t.Fatal("DDL manufactured access")
 	}

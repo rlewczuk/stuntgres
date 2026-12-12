@@ -133,7 +133,7 @@ func KeyColumns(relation ids.OID) []int {
 		return []int{0, 2}
 	case StatAllIndexesOID, StatSysIndexesOID, StatUserIndexesOID:
 		return []int{0, 1, 2, 3, 4}
-	case StatioAllIndexesOID, StatioUserIndexesOID:
+	case StatioAllIndexesOID, StatioSysIndexesOID, StatioUserIndexesOID:
 		return []int{0, 1, 3, 4}
 	case StatDatabaseOID:
 		return []int{0, 1}

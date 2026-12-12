@@ -63,7 +63,7 @@ func nonUpdatableViewError(d *catalog.Relation, operation string) error {
 	if d.Address().ObjectID == StatioSysTablesOID || d.Address().ObjectID == StatioUserTablesOID {
 		name = "pg_statio_all_tables"
 	}
-	if d.Address().ObjectID == StatioUserIndexesOID {
+	if d.Address().ObjectID == StatioSysIndexesOID || d.Address().ObjectID == StatioUserIndexesOID {
 		name = "pg_statio_all_indexes"
 	}
 	if d.Address().ObjectID == StatSysIndexesOID || d.Address().ObjectID == StatUserIndexesOID {

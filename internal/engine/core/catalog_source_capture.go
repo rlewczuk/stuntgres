@@ -179,6 +179,7 @@ func (e *Engine) openCatalogSourceAndUnlock(
 		pgcatalog.StatSysIndexesOID,
 		pgcatalog.StatUserIndexesOID,
 		pgcatalog.StatioAllIndexesOID,
+		pgcatalog.StatioSysIndexesOID,
 		pgcatalog.StatioUserIndexesOID,
 		pgcatalog.StatioAllTablesOID,
 		pgcatalog.StatioSysTablesOID,
