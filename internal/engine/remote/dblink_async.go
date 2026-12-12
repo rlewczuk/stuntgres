@@ -193,6 +193,9 @@ func (c *connection) runAsync(wire context.Context, sql string, done chan struct
 		lostSession = terminal
 	}
 	lostNow := wire.Err() != nil || transport != nil || lostSession != nil
+	if !lostNow && c.cursorOwned {
+		c.reconcileCursorOwnershipLocked()
+	}
 	c.mu.Lock()
 	cancel := c.activeCancel
 	c.active, c.activeCancel = false, nil

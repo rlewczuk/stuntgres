@@ -255,6 +255,20 @@ func (w *ExternalSQLWire) Cancel(ctx context.Context) error {
 	return w.conn.CancelRequest(ctx)
 }
 func (w *ExternalSQLWire) Info() stuntgres.ExternalSQLConnectionInfo { return w.info }
+
+// TransactionStatus observes pgconn's last genuine ReadyForQuery indicator
+// ('I', 'T', or 'E') without transport I/O or mutation.
+func (w *ExternalSQLWire) TransactionStatus() (byte, bool) {
+	if w == nil || w.conn == nil || w.conn.IsClosed() {
+		return 0, false
+	}
+	switch s := w.conn.TxStatus(); s {
+	case 'I', 'T', 'E':
+		return s, true
+	default:
+		return 0, false
+	}
+}
 func (w *ExternalSQLWire) Close(ctx context.Context) error {
 	w.closes.Add(1)
 	err := w.conn.Close(ctx)

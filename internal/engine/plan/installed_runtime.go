@@ -39,6 +39,9 @@ type InstalledRuntime interface {
 
 	EvalDblinkConnection(InstalledDblinkConnectionExpr) (sqltype.Value, error)
 
+	EvalDblinkCursor(InstalledDblinkCursorExpr) (sqltype.Value, error)
+	OpenDblinkFetch(InstalledDblinkFetchExpr) (expr.SourceCursor, error)
+
 	OpenDblinkGetPkey(InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error)
 	AdvanceDblinkGetPkey(InstalledDblinkGetPkeyExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
 

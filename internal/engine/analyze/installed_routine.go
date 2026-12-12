@@ -35,8 +35,8 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	crosstab := family == functions.TablefuncExtension && signature == ""
 	buffercache := family == functions.PgBuffercacheExtension && signature == ""
 	interval := family == functions.SegExtension && signature == ""
-	query := family == functions.DblinkExtension && (text == "dblink" || text == "dblink_get_result")
-	dblinkExec := family == functions.DblinkExtension && text == "dblink_exec" && signature == ""
+	query := family == functions.DblinkExtension && (text == "dblink" || text == "dblink_get_result" || text == "dblink_fetch")
+	dblinkExec := family == functions.DblinkExtension && (text == "dblink_exec" || text == "dblink_open" || text == "dblink_close") && signature == ""
 	if interval {
 		if _, selected := sqltype.SegIntervalKind(text); !selected {
 			return nil, nil
@@ -192,6 +192,14 @@ func (r installedExtensionRoutine) DblinkQuerySignature() string {
 
 func (r installedExtensionRoutine) DblinkExecSignature() string {
 	return string(r.procedure.Signature)
+}
+
+func (r installedExtensionRoutine) DblinkCursorDeclaration() (string, string) {
+	symbol, err := extension.ProcedureSymbol(r.catalog, r.procedure)
+	if err != nil {
+		return "", ""
+	}
+	return symbol, string(r.procedure.Signature)
 }
 
 func (r installedExtensionRoutine) Validate() error {
@@ -428,6 +436,26 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		}
 		b.dependency(ref, p.Revision())
 		return plan.InstalledDblinkGetResultExpr{DblinkGetResult: c, RoutineCapture: capture}, nil
+	case functions.DblinkFetch:
+		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
+			return nil, err
+		}
+		c.RoutineReference = p
+		if err := extension.ValidateDblinkFetchCall(r.catalog, p, c); err != nil {
+			return nil, err
+		}
+		if err := b.admitInstalledSRF(c.Pos); err != nil {
+			return nil, err
+		}
+		b.dependency(ref, p.Revision())
+		return plan.InstalledDblinkFetchExpr{DblinkFetch: c, RoutineCapture: capture}, nil
+	case functions.DblinkCursor:
+		c.RoutineReference = p
+		return r.attachInstalled(ref, call, installedAttachSpec{
+			validateID:   extension.ValidateDblinkIdentity,
+			validateCall: func() error { return extension.ValidateDblinkCursorCall(r.catalog, p, c) },
+			node:         plan.InstalledDblinkCursorExpr{DblinkCursor: c, RoutineCapture: capture},
+		})
 	case functions.DblinkAsync:
 		c.RoutineReference = p
 		return r.attachInstalled(ref, call, installedAttachSpec{

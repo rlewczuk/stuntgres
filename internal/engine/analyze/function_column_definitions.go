@@ -20,17 +20,18 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	xpathTable, isXPathTable := call.(plan.InstalledXML2XPathTableExpr)
 	dblink, isDblink := call.(plan.InstalledDblinkQueryExpr)
 	dblinkGetResult, isDblinkGetResult := call.(plan.InstalledDblinkGetResultExpr)
+	dblinkFetch, isDblinkFetch := call.(plan.InstalledDblinkFetchExpr)
 	buffercache, isBuffercache := call.(plan.InstalledPgBuffercacheExpr)
 	// Formal-derived tuples already own their shape, despite prorettype RECORD.
 	isRoutine = isRoutine && routine.Procedure.Result == 2249 && !routine.Procedure.RoutineDefinition().DerivedResult()
-	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isBuffercache) &&
+	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isDblinkFetch || isBuffercache) &&
 		call.ResultUsage().Type.ID() == sqltype.Record
 	if len(definitions) == 0 {
 		if isRecord && anonymous ||
 			JSONBRecordUnresolved(call) ||
 			isRoutine ||
 			isConnectby && !connectby.Defined ||
-			(isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isBuffercache) && anonymous {
+			(isCrosstab || isXPathTable || isDblink || isDblinkGetResult || isDblinkFetch || isBuffercache) && anonymous {
 			return nil, expr.ErrorAt("42601", `a column definition list is required for functions returning "record"`, raw.Pos)
 		}
 		return call, nil
@@ -59,6 +60,17 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 		dblinkGetResult.Property.DomainDependent = dblinkGetResult.Property.DomainDependent || domain
 		dblinkGetResult.Property.RuntimeDomainConversion = dblinkGetResult.Property.RuntimeDomainConversion || domain
 		return dblinkGetResult, nil
+	}
+	if isDblinkFetch {
+		shape, err := b.completeDblinkRecordDefinitions(definitions)
+		if err != nil {
+			return nil, err
+		}
+		dblinkFetch.Usage = shape.Usage()
+		domain := sqltype.ContainsDomainConstraints(shape)
+		dblinkFetch.Property.DomainDependent = dblinkFetch.Property.DomainDependent || domain
+		dblinkFetch.Property.RuntimeDomainConversion = dblinkFetch.Property.RuntimeDomainConversion || domain
+		return dblinkFetch, nil
 	}
 	if isJSONB {
 		usage, err := b.BindJSONBRecordDefinition(definitions)

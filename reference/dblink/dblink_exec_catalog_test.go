@@ -34,7 +34,7 @@ func TestReferenceDblinkExecSignatures(t *testing.T) {
 			[]string{"args", "result", "kind", "sets", "strict", "volatility", "parallel", "definer", "unnamed", "defaults", "symbol", "library", "language", "allowed", "installed"},
 			[]string{"TEXT", "INT8", "TEXT", "BOOL", "BOOL", "TEXT", "TEXT", "BOOL", "BOOL", "INT4", "TEXT", "TEXT", "TEXT", "BOOL", "BOOL"}, rows))
 		if !s.b.PG {
-			s.run(fixture.Select("SELECT count(*) AS n FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.refclassid=3079 AND d.deptype='e' AND e.extname='dblink'", []string{"n"}, []string{"INT8"}, [][]any{{int64(28)}}))
+			s.run(fixture.Select("SELECT count(*) AS n FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.refclassid=3079 AND d.deptype='e' AND e.extname='dblink'", []string{"n"}, []string{"INT8"}, [][]any{{int64(40)}}))
 		}
 		s.run(fixture.Select(`SELECT p.prorettype=t.oid AS result, a.typelem=t.oid AS element
 			FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace

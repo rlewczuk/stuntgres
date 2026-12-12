@@ -95,6 +95,9 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
 		switch {
+		case slot >= dblinkCursorFirstSlot:
+			proc.Display.Source = dblinkCursorMembers[slot-dblinkCursorFirstSlot].name
+			proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		case dblinkNotifySlot(slot):
 		case slot >= dblinkExecFirstSlot:
 			proc.Display.Source = "dblink_exec"
@@ -184,6 +187,17 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	}
 	for i, member := range dblinkNotifications {
 		if err := createProcedure(dblinkNotifyFirstSlot+i, functions.DblinkNotifyName, member.signature, 2249, member.declaration); err != nil {
+			return err
+		}
+	}
+	for i, member := range dblinkCursorMembers {
+		if err := createProcedure(
+			dblinkCursorFirstSlot+i,
+			member.name,
+			member.signature,
+			ids.OID(member.result),
+			dblinkCursorDeclaration(member.returnsSet, member.rows),
+		); err != nil {
 			return err
 		}
 	}
@@ -296,6 +310,10 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		member := dblinkNotifications[in.slot-dblinkNotifyFirstSlot]
 		id.name, id.signature, id.result = functions.DblinkNotifyName, member.signature, 2249
 		declaration = member.declaration
+	} else if in.slot >= dblinkCursorFirstSlot && in.slot < dblinkMemberCount {
+		member := dblinkCursorMembers[in.slot-dblinkCursorFirstSlot]
+		id.name, id.sqlName, id.signature, id.result = member.name, member.name, member.signature, ids.OID(member.result)
+		declaration = dblinkCursorDeclaration(member.returnsSet, member.rows)
 	} else {
 		return id, false
 	}

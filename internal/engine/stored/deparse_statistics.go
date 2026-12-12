@@ -62,6 +62,8 @@ func statisticsFunctionShape(node expr.Expr) (bool, error) {
 		plan.InstalledPgBuffercacheAggregateExpr,
 		plan.InstalledPgsurgeryExpr,
 		plan.InstalledDblinkAsyncExpr,
+		plan.InstalledDblinkCursorExpr,
+		plan.InstalledDblinkFetchExpr,
 		plan.InstalledDblinkConnectionExpr,
 		plan.InstalledDblinkGetResultExpr,
 		plan.InstalledDblinkQueryExpr,

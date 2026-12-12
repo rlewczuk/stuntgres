@@ -27,7 +27,7 @@ func TestReferenceDblinkConnectionSignatures(t *testing.T) {
 		s.run(fixture.Select("SELECT count(*) AS n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='dbc_ext' AND p.proname IN ('dblink_build_sql_insert','dblink_build_sql_update','dblink_build_sql_delete','dblink_get_pkey')", []string{"n"}, []string{"INT8"}, [][]any{{int64(4)}}))
 		s.run(fixture.Select("SELECT t.typarray=a.oid AS paired,a.typelem=t.oid AS element FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace JOIN pg_type a ON a.oid=t.typarray WHERE n.nspname='dbc_ext' AND t.typname='dblink_pkey_results'", []string{"paired", "element"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}))
 		if !s.b.PG {
-			s.run(fixture.Select("SELECT count(*) AS n FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.refclassid=3079 AND d.deptype='e' AND e.extname='dblink'", []string{"n"}, []string{"INT8"}, [][]any{{int64(28)}}))
+			s.run(fixture.Select("SELECT count(*) AS n FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.refclassid=3079 AND d.deptype='e' AND e.extname='dblink'", []string{"n"}, []string{"INT8"}, [][]any{{int64(40)}}))
 		}
 		if len(s.provider.Snapshot()) != 0 {
 			s.t.Fatal("catalog inspection/prepare opened transport")

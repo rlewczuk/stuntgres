@@ -134,6 +134,20 @@ func init() {
 			customCall:       true,
 			validate:         installedValidator(ValidateInstalledDblinkConnection),
 		},
+		reflect.TypeFor[plan.InstalledDblinkCursorExpr](): {
+			invalidReference: "stuntgres: invalid stored dblink reference",
+			deparseNamespace: "stuntgres: missing dblink namespace",
+			storedNamespace:  "stuntgres: missing dblink namespace",
+			customCall:       true,
+			validate:         installedValidator(ValidateInstalledDblinkCursor),
+		},
+		reflect.TypeFor[plan.InstalledDblinkFetchExpr](): {
+			invalidReference: "",
+			deparseNamespace: "stuntgres: missing dblink namespace",
+			storedNamespace:  "stuntgres: missing dblink namespace",
+			customCall:       false,
+			validate:         installedValidator(ValidateInstalledDblinkFetch),
+		},
 		reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr](): {
 			invalidReference: "",
 			deparseNamespace: "stuntgres: missing dblink_get_pkey namespace",
@@ -534,6 +548,8 @@ func (args *installedCallArgs) children(wrapper plan.InstalledWrapper) []expr.Ex
 		return args[:1]
 	case plan.InstalledDblinkGetResultExpr:
 		return args[:copy(args[:], n.Args[:n.Count])]
+	case plan.InstalledDblinkFetchExpr:
+		return args[:copy(args[:], n.Args[:n.Count])]
 	case plan.InstalledDblinkQueryExpr:
 		return args[:copy(args[:], n.Args[:n.Count])]
 	case plan.InstalledEarthPointExpr:
@@ -610,6 +626,8 @@ func installedCustomCallSQL(
 		return dblinkUpdateCallSQL(n, name, child)
 	case plan.InstalledDblinkConnectionExpr:
 		return dblinkConnectionCallSQL(n, name, child)
+	case plan.InstalledDblinkCursorExpr:
+		return dblinkCursorCallSQL(n, name, child)
 	case plan.InstalledPageinspectExpr:
 		return pageinspectCallSQL(n, procedure, name, quote, child)
 	case plan.InstalledPgFreespaceExpr:

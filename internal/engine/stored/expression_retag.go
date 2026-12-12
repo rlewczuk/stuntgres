@@ -719,6 +719,8 @@ var installedRetagSpecs = map[reflect.Type]installedRetagSpec{
 	reflect.TypeFor[plan.InstalledPgvisibilityExpr]():           {stock: stockProvider(extension.PgvisibilityProviderOf, extension.StockPgvisibility), missing: "stuntgres: missing remapped pg_visibility function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledPgsurgeryExpr]():              {stock: stockProvider(extension.PgsurgeryProviderOf, extension.StockPgsurgery), missing: "stuntgres: missing remapped pg_surgery function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledDblinkGetResultExpr]():        {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink_get_result function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkFetchExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink_fetch function", flags: retagSyncRef},
+	reflect.TypeFor[plan.InstalledDblinkCursorExpr]():           {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledDblinkAsyncExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledDblinkQueryExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink query function", flags: retagSyncRef},
 	reflect.TypeFor[plan.InstalledDblinkConnectionExpr]():       {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
@@ -920,6 +922,14 @@ func (w *retagWalker) applyInstalledRetag(node expr.Expr, proc *catalog.Procedur
 		n.Args, n.Procedure, n.Info = args, proc, w.info
 		return n, nil
 	case plan.InstalledDblinkGetResultExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledDblinkFetchExpr:
+		copy(n.Args[:], args)
+		n.Procedure, n.Info = proc, w.info
+		return n, nil
+	case plan.InstalledDblinkCursorExpr:
 		copy(n.Args[:], args)
 		n.Procedure, n.Info = proc, w.info
 		return n, nil

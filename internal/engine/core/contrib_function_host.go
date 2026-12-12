@@ -79,6 +79,23 @@ func (r contribRuntime) DblinkConnection(
 	return r.Host.scope().dblinkConnection(n, values, caller)
 }
 
+func (r contribRuntime) DblinkCursor(
+	n plan.InstalledDblinkCursorExpr,
+	values [4]sqltype.Value,
+	caller authorization.PrincipalRef,
+) (sqltype.Value, error) {
+	return r.Host.scope().dblinkCursor(n, values, caller)
+}
+
+func (r contribRuntime) DblinkFetch(
+	n plan.InstalledDblinkFetchExpr,
+	values [4]sqltype.Value,
+	caller authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+) ([]sqltype.Value, error) {
+	return r.Host.scope().dblinkFetch(n, values, caller, input)
+}
+
 func (r contribRuntime) DblinkGetResult(
 	n plan.InstalledDblinkGetResultExpr,
 	values [2]sqltype.Value,

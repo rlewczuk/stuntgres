@@ -66,6 +66,15 @@ type ExternalSQLConnectionStatus interface {
 	CheckClosed() (closed, known bool)
 }
 
+// ExternalSQLTransactionStatus is an optional passive observation of the last
+// genuine ReadyForQuery transaction status ('I', 'T', or 'E') at a drained
+// command boundary. TransactionStatus must not block, read, drain, dial, write,
+// query, or mutate the connection. Return known=false when closed, busy, or
+// unavailable. The engine serializes it with commands and physical Close.
+type ExternalSQLTransactionStatus interface {
+	TransactionStatus() (status byte, known bool)
+}
+
 // ExternalSQLParameterizedConnection is an optional capability on a host
 // connection. ExecuteParams binds one command's text-format parameters in
 // order, with Null distinct from empty Text. The endpoint infers parameter

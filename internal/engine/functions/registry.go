@@ -194,6 +194,8 @@ var definitions = [...]Definition{
 	{Names: []string{"dblink_send_query", "dblink_is_busy", "dblink_cancel_query"}, Installed: DblinkExtension, Bind: bindDblinkAsync},
 	{Names: []string{"dblink_get_result"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkGetResult},
 	{Names: []string{"dblink_exec"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkConnection},
+	{Names: []string{"dblink_open", "dblink_close"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkCursor},
+	{Names: []string{"dblink_fetch"}, Installed: DblinkExtension, CatalogSelect: true, Bind: bindDblinkFetch},
 	{Names: []string{DblinkNotifyName}, Installed: DblinkExtension, Bind: bindDblinkNotify},
 	{Names: []string{"pg_visibility_map", "pg_visibility", "pg_visibility_map_summary", "pg_check_visible", "pg_check_frozen", "pg_truncate_visibility_map"}, Installed: PgvisibilityExtension, Bind: bindPgvisibility, NamedCall: namedPgvisibility},
 	{Names: []string{"heap_force_freeze", "heap_force_kill"}, Installed: PgsurgeryExtension, Bind: bindPgsurgery, NamedCall: namedPgsurgery},

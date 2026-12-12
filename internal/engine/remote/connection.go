@@ -21,6 +21,8 @@ type connection struct {
 	dblink          dblinkConnectionKind
 	dblinkName      string // Canonical key for a named link; immutable after Open.
 	command         sync.Mutex
+	cursorOwned     bool // Protected by command.
+	cursorOpenCount int  // Protected by command.
 	mu              sync.Mutex
 	active, closing bool
 	lost            bool // A dblink transport failed; its handle stays published until disconnect. Protected by mu.
@@ -160,6 +162,9 @@ func (c *connection) executeSQL(ctx context.Context, sql string, params []catalo
 		c.lost = c.lost || retire
 		c.closing = true
 		c.mu.Unlock()
+	}
+	if persistent && c.cursorOwned && !retire {
+		c.reconcileCursorOwnershipLocked()
 	}
 	if admit != nil {
 		if err := ctx.Err(); err != nil {

@@ -1049,6 +1049,19 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
+	reflect.TypeFor[plan.InstalledDblinkFetchExpr](): {
+		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
+			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
+				return err
+			}
+			return extension.ValidateDblinkFetchCall(view, capture.Procedure, node.(plan.InstalledDblinkFetchExpr).DblinkFetch)
+		},
+		captureRef: true,
+	},
+	reflect.TypeFor[plan.InstalledDblinkCursorExpr](): {
+		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
+		captureRef: true,
+	},
 	reflect.TypeFor[plan.InstalledDblinkAsyncExpr](): {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,

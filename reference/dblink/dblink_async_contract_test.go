@@ -60,7 +60,7 @@ func TestReferenceDblinkAsyncSignatures(t *testing.T) {
 		if !s.b.PG {
 			s.run(fixture.Select(
 				"SELECT count(*) AS n FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.refclassid=3079 AND d.deptype='e' AND e.extname='dblink'",
-				[]string{"n"}, []string{"INT8"}, [][]any{{int64(28)}}))
+				[]string{"n"}, []string{"INT8"}, [][]any{{int64(40)}}))
 		}
 
 		for _, tc := range []struct{ q, message, pos string }{

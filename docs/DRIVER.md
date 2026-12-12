@@ -3033,7 +3033,12 @@ implement `ExternalSQLConnectionStatus.CheckClosed() (closed, known bool)`.
 The optional callback must be an immediate, passive observation of transport
 closure: no SQL, socket reads or writes, protocol consumption, or state changes.
 The engine serializes it with connection commands and Close. A missing or
-unsupported observation is SQL NULL, not proof of a healthy connection.
+unsupported observation is SQL NULL, not proof of a healthy connection. A host
+may also implement `ExternalSQLTransactionStatus.TransactionStatus() (status byte, known bool)`
+to report the last genuine ReadyForQuery indicator (`'I'`, `'T'`, or `'E'`) at
+drained command boundaries without transport I/O or mutation; absent or unknown
+status returns `*ExternalSQLUnavailableError` for ownership-sensitive cursor
+operations rather than assuming idle.
 
 Cancel may run concurrently with Execute. Successful dispatch does not imply
 cancellation: consume/join the original result and preserve its genuine error.
