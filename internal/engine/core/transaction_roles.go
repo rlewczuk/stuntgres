@@ -23,12 +23,6 @@ func (e *Engine) OperationRolesLocked(op *session.Operation) *access.RoleRecord 
 	return e.RoleStore.Published
 }
 
-// OperationRoleSettingsLocked borrows defaults from the same complete record
-// as the operation's principal authority. Caller holds Engine.mu.
-func (e *Engine) OperationRoleSettingsLocked(op *session.Operation) *access.RoleSettings {
-	return e.OperationRolesLocked(op).Settings
-}
-
 func (e *Engine) sessionRolesLocked(session *session.Session) *access.RoleRecord {
 	if session != nil && session.Transactions != nil {
 		if c := session.Transactions.Catalog; c != nil && c.Roles != nil {

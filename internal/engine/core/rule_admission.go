@@ -18,7 +18,7 @@ import (
 // This acquires the original ticket's locks, not data views or command effects.
 // Returned refs are local stored-data roots, not the target grant manifest:
 // foreign targets still acquire RX but have no heap for a data view to capture.
-func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser.Statement, program *view.RuleProgram) ([]ids.ObjectRef, error) {
+func (e *Engine) admitRuleCommandsRelock(scope *StatementScope, statement parser.Statement, program *view.RuleProgram) ([]ids.ObjectRef, error) {
 	commands, events := program.Commands, program.Events
 	var seen map[*plan.CTEDefinition]bool
 	expanded := false

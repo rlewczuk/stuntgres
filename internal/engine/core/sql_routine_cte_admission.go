@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/engine/view"
 )
 
-// The bound main/modifier bundle has passed AdmitRuleCommandsRelock's real
+// The bound main/modifier bundle has passed admitRuleCommandsRelock's real
 // grants and readmission. Install its exact statement occurrences, then admit
 // bound view/hierarchy targets through their incumbent owners. Enter held.
 // Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.

@@ -43,7 +43,7 @@ func (e *Engine) admitRuleCTEsRelock(scope *StatementScope, statement parser.Sta
 		program.Events = append(program.Events, rewrite.Events...)
 		normalized = append(normalized, rewrite)
 	}
-	refs, err := e.AdmitRuleCommandsRelock(scope, statement, &program)
+	refs, err := e.admitRuleCommandsRelock(scope, statement, &program)
 	if err != nil {
 		return nil, err
 	}

@@ -18,9 +18,9 @@ func (e *Engine) persistedDefinition(op *session.Operation, name string) (settin
 	return owner.LookupDefinition(e.Settings, name, true)
 }
 
-// PersistedSettingPermission checks only context and the operation's current
+// persistedSettingPermission checks only context and the operation's current
 // parameter authority. Callers repeat this after waits, outside publication locks.
-func (e *Engine) PersistedSettingPermission(op *session.Operation, name string) error {
+func (e *Engine) persistedSettingPermission(op *session.Operation, name string) error {
 	name = settings.FoldName(name)
 	if name == "role" {
 		return restrictedParameter(op, name)
@@ -52,7 +52,7 @@ func (e *Engine) PersistedSettingPermission(op *session.Operation, name string) 
 func (e *Engine) ValidatePersistedSetting(op *session.Operation, name string, input *string) (string, string, error) {
 	name = settings.FoldName(name)
 	if name == "role" {
-		if err := e.PersistedSettingPermission(op, name); err != nil {
+		if err := e.persistedSettingPermission(op, name); err != nil {
 			return "", "", err
 		}
 		if input == nil {
@@ -99,7 +99,7 @@ func (e *Engine) ValidatePersistedSetting(op *session.Operation, name string, in
 	if err != nil {
 		return "", "", err
 	}
-	if err = e.PersistedSettingPermission(op, name); err != nil {
+	if err = e.persistedSettingPermission(op, name); err != nil {
 		return "", "", err
 	}
 	if input == nil {
@@ -186,7 +186,7 @@ func (e *Engine) PersistedSettingCurrent(op *session.Operation, name string) (st
 // PersistedSettingResetAllowed differs deliberately from live RESET ALL: a
 // revoked grant leaves the administrator-authored scope entry intact.
 func (e *Engine) PersistedSettingResetAllowed(op *session.Operation, name string) (bool, error) {
-	err := e.PersistedSettingPermission(op, name)
+	err := e.persistedSettingPermission(op, name)
 	if err == nil {
 		return true, nil
 	}

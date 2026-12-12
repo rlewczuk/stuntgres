@@ -617,7 +617,7 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 	}
 	var refs []ids.ObjectRef
 	if err == nil {
-		refs, err = e.AdmitRuleCommandsRelock(s, action.Syntax(), &commands)
+		refs, err = e.admitRuleCommandsRelock(s, action.Syntax(), &commands)
 	}
 	if err == nil && len(commands.Commands) > 1 {
 		refs, err = s.admitSQLRoutineCTETargetsRelock(&commands, refs)

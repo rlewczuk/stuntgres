@@ -56,10 +56,10 @@ func (e *Engine) sequenceEnvironmentLocked(auth AuthorizationView) (sequence.Env
 	return result, nil
 }
 
-// SequenceObservationLocked captures what prepared sequence literals are
+// sequenceObservationLocked captures what prepared sequence literals are
 // analyzed and validated against. Caller holds Engine.mu; it computes the
 // effective path, so callers build it only for a statement with literals.
-func (e *Engine) SequenceObservationLocked(auth AuthorizationView) (sequence.Observation, error) {
+func (e *Engine) sequenceObservationLocked(auth AuthorizationView) (sequence.Observation, error) {
 	path, err := e.sequenceEnvironmentLocked(auth)
 	if err != nil {
 		return sequence.Observation{}, err
@@ -77,7 +77,7 @@ func (e *Engine) sequenceAnalysisLocked(auth AuthorizationView, constants []sequ
 	if len(constants) == 0 {
 		return sequence.Analysis{}, nil
 	}
-	o, err := e.SequenceObservationLocked(auth)
+	o, err := e.sequenceObservationLocked(auth)
 	if err != nil {
 		return sequence.Analysis{}, err
 	}
@@ -87,7 +87,7 @@ func (e *Engine) sequenceAnalysisValidLocked(auth AuthorizationView, analysis *s
 	if analysis == nil || len(analysis.Constants) == 0 {
 		return true, nil
 	}
-	o, err := e.SequenceObservationLocked(auth)
+	o, err := e.sequenceObservationLocked(auth)
 	if err != nil {
 		return false, err
 	}

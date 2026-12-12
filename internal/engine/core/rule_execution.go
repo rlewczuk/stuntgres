@@ -44,7 +44,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 	program, err := e.expandRuleProgramLocked(scope, stmt, b, auth)
 	var refs []ids.ObjectRef
 	if err == nil {
-		refs, err = e.AdmitRuleCommandsRelock(scope, stmt, &program)
+		refs, err = e.admitRuleCommandsRelock(scope, stmt, &program)
 	}
 	if err == nil && len(refs) != 0 {
 		_, err = scope.AcquireDataViewsLocked(e, refs)
