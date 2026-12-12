@@ -134,55 +134,10 @@ func (e *Engine) replaceCatalogContents(
 		}
 	}
 	var next *catalog.State
-	relationAddresses := make([]ids.ObjectAddress, 0, physical.DescriptorCount())
-	hasHierarchy := false
-	for a, d := range physical.Descriptors() {
-		if relation, ok := d.(*catalog.Relation); ok && catalog.HierarchyRelation(relation) {
-			hasHierarchy = true
-		}
-		if r, ok := d.(*catalog.Relation); ok && r.RelationKind.Stored() {
-			relationAddresses = append(relationAddresses, a)
-		}
-	}
-	relations := make(map[ids.ObjectAddress]*storage.Relation, len(relationAddresses))
+	relationAddresses, hasHierarchy := replacementRelationAddresses(physical)
+	var relations map[ids.ObjectAddress]*storage.Relation
 	var sequences map[ids.ObjectAddress]*storage.SequenceGenerator
 	var indexes *index.Snapshot
-	copyRows := func(owner *Engine) error {
-		source, frontier := owner.Storage.Relations, owner.Visibility.CommitSeq()
-		for _, a := range relationAddresses {
-			if source[a] == nil {
-				return fmt.Errorf("stuntgres: relation storage is missing")
-			}
-			relation, ok := owner.Catalog.Current().Relation(a)
-			if !ok {
-				return ids.ErrCatalogReplaced
-			}
-			heap, err := visibility.ResolveHeapAccess(owner.Catalog.Current(), relation.TableMethod)
-			if err != nil {
-				return err
-			}
-			selected, err := exec.SelectQuerySource(
-				ctx,
-				&exec.Source{Heap: exec.HeapRows{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()}},
-				frontier,
-				source[a].Ends,
-				nil,
-				heap,
-			)
-			if err != nil {
-				return err
-			}
-			versions := make([]storage.RowVersion, selected.Count())
-			for i := range versions {
-				versions[i] = selected.VersionAt(selected.RawIndex(i))
-			}
-			selected.Close()
-			relations[a] = &storage.Relation{Versions: versions, Auxiliary: source[a].Auxiliary}
-		}
-		var err error
-		indexes, err = owner.captureIndexSnapshot(ctx, physical, source, owner.Storage.IndexRoots, frontier)
-		return err
-	}
 	if replacement.CatalogOwner() == &e.Catalog.Owner {
 		e.ReplacementMu.Lock()
 		defer e.ReplacementMu.Unlock()
@@ -206,7 +161,8 @@ func (e *Engine) replaceCatalogContents(
 		}
 		next = catalog.CloneState(replacement.State())
 		originProgress := e.captureReplacementOriginProgressLocked(replacement)
-		if err := copyRows(e); err != nil {
+		relations, indexes, err = captureReplacementStorageLocked(ctx, e, physical, relationAddresses)
+		if err != nil {
 			return ChangeSet{}, err
 		}
 		var sequenceErr error
@@ -289,7 +245,7 @@ func (e *Engine) replaceCatalogContents(
 		source.Mu.Unlock()
 		return ChangeSet{}, ids.ErrCatalogReplaced
 	}
-	err = copyRows(source)
+	relations, indexes, err = captureReplacementStorageLocked(ctx, source, physical, relationAddresses)
 	if err == nil {
 		sequences, err = sequence.CopyGenerators(physical, source.Storage.Sequences)
 	}
@@ -392,6 +348,74 @@ func (e *Engine) replaceCatalogContents(
 	postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Current(), true, nil)
 	installed = next.Epoch()
 	return ChangeSet{Replacement: true}, nil
+}
+
+// replacementRelationAddresses returns the stored relation addresses of
+// physical and whether any relation participates in a partition hierarchy.
+func replacementRelationAddresses(physical catalog.Read) ([]ids.ObjectAddress, bool) {
+	addresses := make([]ids.ObjectAddress, 0, physical.DescriptorCount())
+	hasHierarchy := false
+	for a, d := range physical.Descriptors() {
+		relation, ok := d.(*catalog.Relation)
+		if !ok {
+			continue
+		}
+		if catalog.HierarchyRelation(relation) {
+			hasHierarchy = true
+		}
+		if relation.RelationKind.Stored() {
+			addresses = append(addresses, a)
+		}
+	}
+	return addresses, hasHierarchy
+}
+
+// captureReplacementStorageLocked copies the committed rows of addresses and
+// captures physical's index snapshot against one commit frontier. The owner's
+// Engine.Mu is held on entry and on every return.
+func captureReplacementStorageLocked(
+	ctx context.Context,
+	owner *Engine,
+	physical catalog.Read,
+	addresses []ids.ObjectAddress,
+) (map[ids.ObjectAddress]*storage.Relation, *index.Snapshot, error) {
+	stored, frontier := owner.Storage.Relations, owner.Visibility.CommitSeq()
+	relations := make(map[ids.ObjectAddress]*storage.Relation, len(addresses))
+	for _, a := range addresses {
+		if stored[a] == nil {
+			return nil, nil, fmt.Errorf("stuntgres: relation storage is missing")
+		}
+		relation, ok := owner.Catalog.Current().Relation(a)
+		if !ok {
+			return nil, nil, ids.ErrCatalogReplaced
+		}
+		heap, err := visibility.ResolveHeapAccess(owner.Catalog.Current(), relation.TableMethod)
+		if err != nil {
+			return nil, nil, err
+		}
+		selected, err := exec.SelectQuerySource(
+			ctx,
+			&exec.Source{Heap: exec.HeapRows{Committed: stored[a].Versions, Headers: stored[a].Headers, Repaired: stored[a].RepairedVersions()}},
+			frontier,
+			stored[a].Ends,
+			nil,
+			heap,
+		)
+		if err != nil {
+			return nil, nil, err
+		}
+		versions := make([]storage.RowVersion, selected.Count())
+		for i := range versions {
+			versions[i] = selected.VersionAt(selected.RawIndex(i))
+		}
+		selected.Close()
+		relations[a] = &storage.Relation{Versions: versions, Auxiliary: stored[a].Auxiliary}
+	}
+	indexes, err := owner.captureIndexSnapshot(ctx, physical, stored, owner.Storage.IndexRoots, frontier)
+	if err != nil {
+		return nil, nil, err
+	}
+	return relations, indexes, nil
 }
 
 // installForeignCatalogLockedInput carries the arguments of installForeignCatalogLocked.
