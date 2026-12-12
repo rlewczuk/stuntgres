@@ -10,6 +10,7 @@ var btreeGiSTScriptLines = map[string]struct{ operator, class int }{
 	"cash": {94, 1103}, "bit": {0, 1445}, "vbit": {0, 1468},
 	"date": {106, 952}, "time": {202, 857}, "timetz": {0, 881},
 	"timestamp": {214, 751}, "timestamptz": {226, 775}, "interval": {178, 1030},
+	"oid": {190, 298}, "macaddr": {0, 1171}, "inet": {0, 1529}, "cidr": {0, 1551},
 }
 
 // scriptType is the input type as the released script's parsed declaration
@@ -78,6 +79,19 @@ func (c btreeGiSTClassSpec) classContext() string {
 		shared, opPad, opEqPad = "time", "   ", "  "
 	case "interval":
 		funcPrefix, shared, decompress, opPad = "intv", "intv", "gbt_intv_decompress", " "
+	case "macaddr":
+		funcPrefix, shared, opPad = "macad", "macad", " "
+	case "inet":
+		opPad, opEqPad = "   ", "  "
+	case "cidr":
+		funcPrefix, shared, consistentArg = "inet", "inet", "inet"
+		opPad, opEqPad = "  (inet, inet)  ", " (inet, inet)  "
+	case "uuid":
+		script, line = "btree_gist--1.2--1.3.sql", 45
+		opPad, opEqPad = "   ", "  "
+	case "macaddr8":
+		script, line = "btree_gist--1.3--1.4.sql", 45
+		funcPrefix, shared, opPad = "macad8", "macad8", " "
 	}
 	return fmt.Sprintf(`SQL statement "CREATE OPERATOR CLASS gist_%[1]s_ops
 DEFAULT FOR TYPE %[2]s USING gist

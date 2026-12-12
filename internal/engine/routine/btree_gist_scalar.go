@@ -35,6 +35,8 @@ func btreeGiSTScalarInput(symbol string) (sqltype.ID, sqltype.ID, catalog.Proced
 		return sqltype.Timestamptz, sqltype.Interval, "1184,1184"
 	case "interval_dist":
 		return sqltype.Interval, sqltype.Interval, "1186,1186"
+	case "oid_dist":
+		return sqltype.Oid, sqltype.Oid, "26,26"
 	case "gist_translate_cmptype_btree":
 		return sqltype.Int4, sqltype.Int2, "23"
 	default:

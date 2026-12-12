@@ -181,3 +181,58 @@ func TestBtreeGiSTCompoundDistanceValues(t *testing.T) {
 		}
 	}
 }
+
+func TestBtreeGiSTNetworkDistanceValues(t *testing.T) {
+	types := make(map[sqltype.ID]*sqltype.Descriptor)
+	for _, typ := range sqltype.Builtins() {
+		types[typ.ID()] = typ
+	}
+	oidType := types[sqltype.Oid]
+	mkOID := func(n uint32) sqltype.Value {
+		t.Helper()
+		v, err := sqltype.OIDValue(oidType, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, tc := range []struct {
+		a, b, want uint32
+	}{
+		{0, 0, 0},
+		{10, 3, 7},
+		{0, math.MaxUint32, math.MaxUint32},
+		{math.MaxUint32, 0, math.MaxUint32},
+		{2147483648, 2147483647, 1},
+		{math.MaxUint32, math.MaxUint32, 0},
+	} {
+		left, right := mkOID(tc.a), mkOID(tc.b)
+		for _, pair := range [][2]sqltype.Value{{left, right}, {right, left}} {
+			v, err := sqltype.BtreeGiSTDistance(oidType, pair[0], pair[1])
+			got, decode := v.OID()
+			if v.Type() != oidType || got != tc.want || err != nil || decode != nil {
+				t.Fatalf("oid distance(%d, %d) = %d, %v, %v", tc.a, tc.b, got, err, decode)
+			}
+		}
+	}
+	for _, pair := range [][2]sqltype.Value{{sqltype.Null(oidType), mkOID(42)}, {mkOID(42), sqltype.Null(oidType)}, {sqltype.Null(oidType), sqltype.Null(oidType)}} {
+		v, err := sqltype.BtreeGiSTDistance(oidType, pair[0], pair[1])
+		if v.Type() != oidType || !v.IsNull() || err != nil {
+			t.Fatalf("oid strict NULL = %v, %v", v, err)
+		}
+	}
+	for _, id := range []sqltype.ID{sqltype.Inet, sqltype.Cidr, sqltype.Macaddr, sqltype.Macaddr8, sqltype.UUID} {
+		typ := types[id]
+		if _, err := sqltype.BtreeGiSTDistance(typ, sqltype.Null(typ), sqltype.Null(typ)); err == nil {
+			t.Fatalf("admitted non-distance network type %d", id)
+		}
+	}
+	// GiSTStorageKey length 32 acceptance and invalid-length rejection.
+	key32, err := sqltype.GiSTStorageKey(50000, "gbtreekey32", "gbtreekey32", 32)
+	if err != nil || !key32.IsGiSTStorageKey() || key32.PostgreSQLTypeLength() != 32 {
+		t.Fatalf("GiSTStorageKey(32) = %v, %v", key32, err)
+	}
+	if _, err := sqltype.GiSTStorageKey(50001, "gbtreekey64", "gbtreekey64", 64); err == nil {
+		t.Fatal("GiSTStorageKey admitted unsupported length 64")
+	}
+}

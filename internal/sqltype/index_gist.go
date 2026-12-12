@@ -86,7 +86,13 @@ func BindBtreeGiSTExclusion(u Usage, class IndexClass, strategy int16, member ui
 	}
 	base := u.Type.BaseType()
 	baseID := base.ID()
-	if baseID != class.input && !(class.input == Text && baseID == VarChar) && !(class.input == AnyEnum && base.IsEnum()) {
+	allowed := baseID == class.input ||
+		class.input == Text && baseID == VarChar ||
+		class.input == AnyEnum && base.IsEnum() ||
+		class.input == Inet && baseID == Cidr ||
+		class.input == Oid && (baseID == Regclass || baseID == Regtype || baseID == Regrole ||
+			IsOperatorAlias(baseID) || IsRoutineAlias(baseID) || IsRegObjectAlias(baseID) || IsRegTS(baseID))
+	if !allowed {
 		return ExclusionOperator{}, fmt.Errorf("invalid btree_gist exclusion member")
 	}
 	var name string
@@ -102,13 +108,16 @@ func BindBtreeGiSTExclusion(u Usage, class IndexClass, strategy int16, member ui
 	if err != nil {
 		return ExclusionOperator{}, err
 	}
-	operand := class.input
-	if class.input == AnyEnum {
+	operand, opInput := class.input, class.input
+	switch class.input {
+	case AnyEnum:
 		operand = baseID
+	case Cidr:
+		operand, opInput = Inet, Inet
 	}
 	return ExclusionOperator{
 		Name: name, Left: operand, Right: operand, usage: u, comparison: comparison,
-		operatorInputs: [2]ID{class.input, class.input}, member: member,
+		operatorInputs: [2]ID{opInput, opInput}, member: member,
 	}, nil
 }
 

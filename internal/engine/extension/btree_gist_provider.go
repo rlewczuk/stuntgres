@@ -46,7 +46,7 @@ func (p *btreeGiSTProvider) validateRecipe(v catalog.Read, e *catalog.Extension)
 	}
 	// The stage is still unpublished. Seal the dependency-owned family rows
 	// only after checking each released signature and dependency.
-	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 131+210)
+	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 168+269)
 	for _, slots := range btreeGiSTCatalog.classes {
 		class, ok := v.OperatorClass(e.Members[slots.class].ObjectID)
 		if !ok {
@@ -99,6 +99,13 @@ func (c btreeGiSTClassSpec) distanceFunc() string {
 	return c.suffix + "_dist"
 }
 
+func (c btreeGiSTClassSpec) searchType() ids.OID {
+	if c.input == 650 {
+		return 869
+	}
+	return c.input
+}
+
 var btreeGiSTClasses = [...]btreeGiSTClassSpec{
 	{"int2", 21, 1, [6]ids.OID{95, 522, 94, 524, 520, 519}, 1976, 0, ""},
 	{"int4", 23, 2, [6]ids.OID{97, 523, 96, 525, 521, 518}, 1976, 0, ""},
@@ -120,6 +127,12 @@ var btreeGiSTClasses = [...]btreeGiSTClassSpec{
 	{"timestamp", 1114, 3, [6]ids.OID{2062, 2063, 2060, 2065, 2064, 2061}, 1982, 1186, "ts_dist"},
 	{"timestamptz", 1184, 3, [6]ids.OID{1322, 1323, 1320, 1325, 1324, 1321}, 1982, 1186, "tstz_dist"},
 	{"interval", 1186, 5, [6]ids.OID{1332, 1333, 1330, 1335, 1334, 1331}, 1982, 1186, "interval_dist"},
+	{"oid", 26, 2, [6]ids.OID{609, 611, 607, 612, 610, 608}, 1989, 0, ""},
+	{"inet", 869, 3, [6]ids.OID{1203, 1204, 1201, 1206, 1205, 1202}, 0, 0, ""},
+	{"cidr", 650, 3, [6]ids.OID{1203, 1204, 1201, 1206, 1205, 1202}, 0, 0, ""},
+	{"macaddr", 829, 3, [6]ids.OID{1222, 1223, 1220, 1225, 1224, 1221}, 0, 0, ""},
+	{"macaddr8", 774, 3, [6]ids.OID{3364, 3365, 3362, 3367, 3366, 3363}, 0, 0, ""},
+	{"uuid", 2950, 5, [6]ids.OID{2974, 2976, 2972, 2977, 2975, 2973}, 0, 0, ""},
 }
 
 // Three declarations per key: storage type, input and output. The implicit
@@ -173,7 +186,7 @@ type btreeGiSTRecipe struct {
 var btreeGiSTCatalog = makeBtreeGiSTRecipe()
 
 func makeBtreeGiSTRecipe() btreeGiSTRecipe {
-	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+10*12+4*8+2*9+4+2+9)}
+	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+11*12+4*8+5*9+8+4+2+9+1)}
 	add := func(d btreeGiSTDeclaration) int {
 		slot := len(r.declarations)
 		r.declarations = append(r.declarations, d)
@@ -197,7 +210,7 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 	varFetch := proc("gbt_var_fetch", "", 0, 's', btreeGiSTInternal, btreeGiSTInternal)
 	translate := proc("gist_translate_cmptype_btree", "", 0, 's', 21, 23)
 	textClass := -1
-	var bitSlots, timeSlots, tsSlots *btreeGiSTClassSlots
+	var bitSlots, timeSlots, tsSlots, inetSlots *btreeGiSTClassSlots
 	for i, c := range btreeGiSTClasses {
 		if c.input == 25 {
 			textClass = i
@@ -218,25 +231,42 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
 			continue
 		}
-		prefix := c.suffix
-		switch c.suffix {
-		case "timestamp":
-			prefix = "ts"
-		case "timestamptz":
-			prefix = "tstz"
-		case "interval":
-			prefix = "intv"
+		if c.suffix == "cidr" {
+			s.support[1] = inetSlots.support[1]
+			s.support[2] = inetSlots.support[2]
+			s.support[3] = inetSlots.support[3]
+			s.support[4] = decompress
+			s.support[5] = inetSlots.support[5]
+			s.support[6] = inetSlots.support[6]
+			s.support[7] = inetSlots.support[7]
+			s.support[11] = inetSlots.support[11]
+			s.support[12] = translate
+			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
+			continue
 		}
 		parallel := byte('s')
 		if c.input == 16 {
 			parallel = 'u' // bool's 1.7 support declarations predate 1.8 sortsupport
 		}
+		fnPrefix, sortPrefix := c.suffix, c.suffix
+		switch c.suffix {
+		case "timestamp":
+			fnPrefix, sortPrefix = "ts", "ts"
+		case "timestamptz":
+			fnPrefix, sortPrefix = "tstz", "tstz"
+		case "interval":
+			fnPrefix, sortPrefix = "intv", "intv"
+		case "macaddr":
+			fnPrefix, sortPrefix = "macad", "macaddr"
+		case "macaddr8":
+			fnPrefix, sortPrefix = "macad8", "macad8"
+		}
 		support := func(number int, suffix string, result ids.OID, args ...ids.OID) {
-			p := parallel
+			p, stem := parallel, fnPrefix
 			if number == 11 {
-				p = 's'
+				p, stem = 's', sortPrefix
 			}
-			s.support[number] = proc("gbt_"+prefix+"_"+suffix, "", c.key, p, result, args...)
+			s.support[number] = proc("gbt_"+stem+"_"+suffix, "", c.key, p, result, args...)
 		}
 		support(1, "consistent", 16, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
 		switch {
@@ -299,7 +329,7 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 		}
 		if c.key == 4 {
 			s.support[4], s.support[9] = varDecompress, varFetch
-		} else {
+		} else if c.suffix != "inet" {
 			support(9, "fetch", btreeGiSTInternal, btreeGiSTInternal)
 		}
 		support(11, "sortsupport", 2278, btreeGiSTInternal)
@@ -312,6 +342,8 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			timeSlots = s
 		case "timestamp":
 			tsSlots = s
+		case "inet":
+			inetSlots = s
 		}
 	}
 	return r
@@ -365,8 +397,9 @@ func btreeGiSTProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 }
 
 type BtreeGiSTBindings struct {
-	Search   [6]ids.OID
-	Distance ids.OID
+	SearchInput ids.OID
+	Search      [6]ids.OID
+	Distance    ids.OID
 }
 
 // BtreeGiSTClassBindings authenticates a current class and its required
@@ -446,14 +479,15 @@ func btreeGiSTClassBindings(v catalog.Read, c *catalog.OperatorClass, fresh bool
 				}
 			}
 		}
-		var binding BtreeGiSTBindings
+		searchInput := spec.searchType()
+		binding := BtreeGiSTBindings{SearchInput: searchInput}
 		for strategy, oid := range spec.search {
 			number := int16(strategy + 1)
-			m, ok := v.FamilyOperator(c.Family, c.InputType, c.InputType, number, 's')
+			m, ok := v.FamilyOperator(c.Family, searchInput, searchInput, number, 's')
 			op, operatorExists := v.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: oid})
-			if ok && m.Number == number && m.Purpose == 's' && btreeGiSTOperatorMatches(c, m, oid, 0) &&
+			if ok && m.Number == number && m.Purpose == 's' && btreeGiSTOperatorMatches(c, m, searchInput, oid, 0) &&
 				operatorExists && op.Revision() != 0 && op.Namespace().ObjectID == ids.PGCatalogNamespaceOID &&
-				op.Left == spec.input && op.Right == spec.input && op.Result == 16 && available(m) {
+				op.Left == searchInput && op.Right == searchInput && op.Result == 16 && available(m) {
 				binding.Search[strategy] = oid
 			} else if fresh {
 				return invalid()
@@ -467,7 +501,7 @@ func btreeGiSTClassBindings(v catalog.Read, c *catalog.OperatorClass, fresh bool
 		sortFamily, sortExists := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: spec.sortFamily})
 		if present && m.Number == 15 && m.Purpose == 'o' && ok && btreeGiSTMember(op, i, slots.distanceOperator) &&
 			op.Left == spec.input && op.Right == spec.input && op.Result == spec.distanceResult() && op.Commutator == op.Address().ObjectID &&
-			op.Function == i.Members[slots.distance].ObjectID && btreeGiSTOperatorMatches(c, m, op.Address().ObjectID, spec.sortFamily) &&
+			op.Function == i.Members[slots.distance].ObjectID && btreeGiSTOperatorMatches(c, m, c.InputType, op.Address().ObjectID, spec.sortFamily) &&
 			sortExists && sortFamily.Method == 403 && catalog.OperatorFamilySeeded(sortFamily) &&
 			catalog.ValidateInstalledClassOrigin(v, op) == nil && (fresh || hasSupport(8)) && available(m) {
 			binding.Distance = op.Address().ObjectID
@@ -479,8 +513,8 @@ func btreeGiSTClassBindings(v catalog.Read, c *catalog.OperatorClass, fresh bool
 	return invalid()
 }
 
-func btreeGiSTOperatorMatches(c *catalog.OperatorClass, m *catalog.OperatorFamilyOperator, operator, sortFamily ids.OID) bool {
-	return m.Family == c.Family && m.Left == c.InputType && m.Right == c.InputType && m.Method == c.Method &&
+func btreeGiSTOperatorMatches(c *catalog.OperatorClass, m *catalog.OperatorFamilyOperator, input, operator, sortFamily ids.OID) bool {
+	return m.Family == c.Family && m.Left == input && m.Right == input && m.Method == c.Method &&
 		m.Operator == operator && m.SortFamily == sortFamily && m.InternalOwner == (ids.ObjectAddress{}) && m.Revision() != 0
 }
 

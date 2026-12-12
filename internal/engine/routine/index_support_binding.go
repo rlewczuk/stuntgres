@@ -783,7 +783,7 @@ func bindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 			// operator for this input can authorize the stock typed predicate.
 			selectedOID := selected.Address().ObjectID
 			if strategy != 0 && selectedOID != 0 && btreeGiST.Search[strategy-1] == selectedOID {
-				row, ok := view.FamilyOperator(fact.Family, fact.InputType, fact.InputType, strategy, 's')
+				row, ok := view.FamilyOperator(fact.Family, btreeGiST.SearchInput, btreeGiST.SearchInput, strategy, 's')
 				if ok && row.Operator == selectedOID {
 					if err := (OperatorProvider{}).Validate(view, selected); err != nil {
 						return sqltype.ExclusionOperator{}, err

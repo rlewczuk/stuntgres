@@ -75,7 +75,10 @@ func unwrapBtreeGiSTColumn(e expr.Expr) (ColumnExpr, sqltype.CoercionPlan, bool,
 			}
 			p := node.Properties()
 			dst, src := node.ResultUsage().Type, node.Child.ResultUsage().Type
-			if dst == nil || src == nil || dst.ID() != sqltype.Text || src.ID() != sqltype.VarChar ||
+			coercible := dst != nil && src != nil &&
+				((dst.ID() == sqltype.Text && src.ID() == sqltype.VarChar) ||
+					(dst.ID() == sqltype.Inet && src.ID() == sqltype.Cidr))
+			if !coercible ||
 				p.StageDependent || p.DomainDependent || p.RuntimeDomainConversion || p.Volatility != expr.Immutable {
 				return ColumnExpr{}, sqltype.CoercionPlan{}, false, false
 			}

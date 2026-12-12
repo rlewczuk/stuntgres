@@ -52,6 +52,10 @@ func BtreeGiSTRootCapture(view catalog.Read, parent, idx *catalog.Relation, root
 		if usage.Collation != (sqltype.CollationRef{}) && !usage.Collation.Valid() {
 			continue
 		}
+		bindings, err := extension.BtreeGiSTClassBindings(view, class)
+		if err != nil {
+			continue
+		}
 		var owned *sqltype.Descriptor
 		if class.InputType == ids.OID(sqltype.AnyEnum) {
 			if usage.Type == nil || !usage.Type.IsEnum() || usage.Type.IsDomain() {
@@ -60,20 +64,18 @@ func BtreeGiSTRootCapture(view catalog.Read, parent, idx *catalog.Relation, root
 			owned = usage.Type
 		} else {
 			var ok bool
-			owned, ok = view.LookupType(sqltype.ID(class.InputType))
+			owned, ok = view.LookupType(sqltype.ID(bindings.SearchInput))
 			if !ok || !owned.IsBuiltin() {
 				continue
 			}
-			if usage.Type != owned && !(class.InputType == ids.OID(sqltype.Text) && usage.Type.ID() == sqltype.VarChar && usage.Type.IsBuiltin()) {
+			if usage.Type != owned &&
+				!(class.InputType == ids.OID(sqltype.Text) && usage.Type.ID() == sqltype.VarChar && usage.Type.IsBuiltin()) &&
+				!((class.InputType == ids.OID(sqltype.Cidr) || class.InputType == ids.OID(sqltype.Inet)) && usage.Type.ID() == sqltype.Cidr && usage.Type.IsBuiltin()) {
 				continue
 			}
 		}
-		bindings, err := extension.BtreeGiSTClassBindings(view, class)
-		if err != nil {
-			continue
-		}
 		search := exec.BtreeGiSTSearchKey{Attribute: key.Attribute, Slot: slot, Ordinal: ordinal, Usage: usage, CompareType: owned}
-		if bindBtreeGiSTSearchProcedures(view, class.InputType, bindings.Search, &search) {
+		if bindBtreeGiSTSearchProcedures(view, bindings.SearchInput, bindings.Search, &search) {
 			capture.Keys = append(capture.Keys, search)
 		}
 	}

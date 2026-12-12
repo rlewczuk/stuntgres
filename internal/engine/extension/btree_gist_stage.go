@@ -171,8 +171,10 @@ func stageBtreeGiSTClass(stage Stage, e *catalog.Extension, owner authorization.
 		// Like CREATE OPERATOR CLASS without FAMILY, keep the existing family's
 		// ownership and membership. Only the new declarations belong to us.
 		existingOperators = make(map[operatorIdentity]bool)
+		searchInput := spec.searchType()
 		for _, m := range catalog.OfKind[*catalog.OperatorFamilyOperator](view.Descriptors()) {
-			if m.Family == familyAddress.ObjectID && m.Left == spec.input && m.Right == spec.input {
+			if m.Family == familyAddress.ObjectID &&
+				(m.Left == searchInput && m.Right == searchInput || m.Left == spec.input && m.Right == spec.input) {
 				existingOperators[operatorIdentity{m.Operator, m.Purpose}] = true
 			}
 		}
@@ -190,19 +192,19 @@ func stageBtreeGiSTClass(stage Stage, e *catalog.Extension, owner authorization.
 	if err := stage.Create(class); err != nil {
 		return err
 	}
-	addOperator := func(number int16, purpose byte, operator, sortFamily ids.OID) error {
+	addOperator := func(input ids.OID, number int16, purpose byte, operator, sortFamily ids.OID) error {
 		address, rev, err := newIdentity(ids.AccessMethodOperatorClassID)
 		if err != nil {
 			return err
 		}
 		member := &catalog.OperatorFamilyOperator{
-			ObjectAddress: address, ObjectRevision: rev, Family: class.Family, Left: spec.input, Right: spec.input,
+			ObjectAddress: address, ObjectRevision: rev, Family: class.Family, Left: input, Right: input,
 			Operator: operator, Method: class.Method, Number: number, Purpose: purpose, SortFamily: sortFamily,
 		}
-		if _, ok := view.FamilyOperator(class.Family, spec.input, spec.input, number, 's'); ok {
+		if _, ok := view.FamilyOperator(class.Family, input, input, number, 's'); ok {
 			return catalog.OperatorFamilyMemberCollision(member, false)
 		}
-		if _, ok := view.FamilyOperator(class.Family, spec.input, spec.input, number, 'o'); ok {
+		if _, ok := view.FamilyOperator(class.Family, input, input, number, 'o'); ok {
 			return catalog.OperatorFamilyMemberCollision(member, false)
 		}
 		if existingOperators[operatorIdentity{operator, purpose}] {
@@ -210,13 +212,14 @@ func stageBtreeGiSTClass(stage Stage, e *catalog.Extension, owner authorization.
 		}
 		return stage.Create(member)
 	}
+	searchInput := spec.searchType()
 	for i, operator := range spec.search {
-		if err := addOperator(int16(i+1), 's', operator, 0); err != nil {
+		if err := addOperator(searchInput, int16(i+1), 's', operator, 0); err != nil {
 			return err
 		}
 	}
 	if distance != 0 {
-		if err := addOperator(15, 'o', distance, spec.sortFamily); err != nil {
+		if err := addOperator(spec.input, 15, 'o', distance, spec.sortFamily); err != nil {
 			return err
 		}
 	}

@@ -14,7 +14,7 @@ func BtreeGiSTDistance(result *Descriptor, left, right Value) (Value, error) {
 		return Value{}, fmt.Errorf("stuntgres: invalid btree_gist distance operands")
 	}
 	switch left.typ.id {
-	case Int2, Int4, Int8, Float4, Float8, Money:
+	case Int2, Int4, Int8, Float4, Float8, Money, Oid:
 		if result != left.typ {
 			return Value{}, fmt.Errorf("stuntgres: invalid btree_gist distance operands")
 		}
@@ -84,6 +84,13 @@ func BtreeGiSTDistance(result *Descriptor, left, right Value) (Value, error) {
 	}
 	if left.null || right.null {
 		return Null(result), nil
+	}
+	if result.id == Oid {
+		a, b := left.oid, right.oid
+		if a < b {
+			a, b = b, a
+		}
+		return OIDValue(result, a-b)
 	}
 	if result.id == Int2 || result.id == Int4 || result.id == Int8 || result.id == Money {
 		a, b := left.integer, right.integer
