@@ -46,7 +46,7 @@ func (p *btreeGiSTProvider) validateRecipe(v catalog.Read, e *catalog.Extension)
 	}
 	// The stage is still unpublished. Seal the dependency-owned family rows
 	// only after checking each released signature and dependency.
-	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 90+146)
+	e.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, 131+210)
 	for _, slots := range btreeGiSTCatalog.classes {
 		class, ok := v.OperatorClass(e.Members[slots.class].ObjectID)
 		if !ok {
@@ -72,7 +72,7 @@ var btreeGiSTKeys = [...]struct {
 	name   string
 	length int16
 }{
-	{"gbtreekey2", 2}, {"gbtreekey4", 4}, {"gbtreekey8", 8}, {"gbtreekey16", 16}, {"gbtreekey_var", -1},
+	{"gbtreekey2", 2}, {"gbtreekey4", 4}, {"gbtreekey8", 8}, {"gbtreekey16", 16}, {"gbtreekey_var", -1}, {"gbtreekey32", 32},
 }
 
 type btreeGiSTClassSpec struct {
@@ -81,23 +81,45 @@ type btreeGiSTClassSpec struct {
 	key        int
 	search     [6]ids.OID
 	sortFamily ids.OID
+	distResult ids.OID
+	distFunc   string
+}
+
+func (c btreeGiSTClassSpec) distanceResult() ids.OID {
+	if c.distResult != 0 {
+		return c.distResult
+	}
+	return c.input
+}
+
+func (c btreeGiSTClassSpec) distanceFunc() string {
+	if c.distFunc != "" {
+		return c.distFunc
+	}
+	return c.suffix + "_dist"
 }
 
 var btreeGiSTClasses = [...]btreeGiSTClassSpec{
-	{"int2", 21, 1, [6]ids.OID{95, 522, 94, 524, 520, 519}, 1976},
-	{"int4", 23, 2, [6]ids.OID{97, 523, 96, 525, 521, 518}, 1976},
-	{"int8", 20, 3, [6]ids.OID{412, 414, 410, 415, 413, 411}, 1976},
-	{"float4", 700, 2, [6]ids.OID{622, 624, 620, 625, 623, 621}, 1970},
-	{"float8", 701, 3, [6]ids.OID{672, 673, 670, 675, 674, 671}, 1970},
-	{"numeric", 1700, 4, [6]ids.OID{1754, 1755, 1752, 1757, 1756, 1753}, 0},
-	{"bool", 16, 0, [6]ids.OID{58, 1694, 91, 1695, 59, 85}, 0},
-	{"text", 25, 4, [6]ids.OID{664, 665, 98, 667, 666, 531}, 0},
-	{"bpchar", 1042, 4, [6]ids.OID{1058, 1059, 1054, 1061, 1060, 1057}, 0},
-	{"bytea", 17, 4, [6]ids.OID{1957, 1958, 1955, 1960, 1959, 1956}, 0},
-	{"cash", 790, 3, [6]ids.OID{902, 904, 900, 905, 903, 901}, 2099},
-	{"bit", 1560, 4, [6]ids.OID{1786, 1788, 1784, 1789, 1787, 1785}, 0},
-	{"vbit", 1562, 4, [6]ids.OID{1806, 1808, 1804, 1809, 1807, 1805}, 0},
-	{"enum", 3500, 2, [6]ids.OID{3518, 3520, 3516, 3521, 3519, 3517}, 0},
+	{"int2", 21, 1, [6]ids.OID{95, 522, 94, 524, 520, 519}, 1976, 0, ""},
+	{"int4", 23, 2, [6]ids.OID{97, 523, 96, 525, 521, 518}, 1976, 0, ""},
+	{"int8", 20, 3, [6]ids.OID{412, 414, 410, 415, 413, 411}, 1976, 0, ""},
+	{"float4", 700, 2, [6]ids.OID{622, 624, 620, 625, 623, 621}, 1970, 0, ""},
+	{"float8", 701, 3, [6]ids.OID{672, 673, 670, 675, 674, 671}, 1970, 0, ""},
+	{"numeric", 1700, 4, [6]ids.OID{1754, 1755, 1752, 1757, 1756, 1753}, 0, 0, ""},
+	{"bool", 16, 0, [6]ids.OID{58, 1694, 91, 1695, 59, 85}, 0, 0, ""},
+	{"text", 25, 4, [6]ids.OID{664, 665, 98, 667, 666, 531}, 0, 0, ""},
+	{"bpchar", 1042, 4, [6]ids.OID{1058, 1059, 1054, 1061, 1060, 1057}, 0, 0, ""},
+	{"bytea", 17, 4, [6]ids.OID{1957, 1958, 1955, 1960, 1959, 1956}, 0, 0, ""},
+	{"cash", 790, 3, [6]ids.OID{902, 904, 900, 905, 903, 901}, 2099, 0, ""},
+	{"bit", 1560, 4, [6]ids.OID{1786, 1788, 1784, 1789, 1787, 1785}, 0, 0, ""},
+	{"vbit", 1562, 4, [6]ids.OID{1806, 1808, 1804, 1809, 1807, 1805}, 0, 0, ""},
+	{"enum", 3500, 2, [6]ids.OID{3518, 3520, 3516, 3521, 3519, 3517}, 0, 0, ""},
+	{"date", 1082, 2, [6]ids.OID{1095, 1096, 1093, 1098, 1097, 1094}, 1976, 23, "date_dist"},
+	{"time", 1083, 3, [6]ids.OID{1110, 1111, 1108, 1113, 1112, 1109}, 1982, 1186, "time_dist"},
+	{"timetz", 1266, 3, [6]ids.OID{1552, 1553, 1550, 1555, 1554, 1551}, 0, 0, ""},
+	{"timestamp", 1114, 3, [6]ids.OID{2062, 2063, 2060, 2065, 2064, 2061}, 1982, 1186, "ts_dist"},
+	{"timestamptz", 1184, 3, [6]ids.OID{1322, 1323, 1320, 1325, 1324, 1321}, 1982, 1186, "tstz_dist"},
+	{"interval", 1186, 5, [6]ids.OID{1332, 1333, 1330, 1335, 1334, 1331}, 1982, 1186, "interval_dist"},
 }
 
 // Three declarations per key: storage type, input and output. The implicit
@@ -151,7 +173,7 @@ type btreeGiSTRecipe struct {
 var btreeGiSTCatalog = makeBtreeGiSTRecipe()
 
 func makeBtreeGiSTRecipe() btreeGiSTRecipe {
-	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+6*12+4*8+2*9+4+2)}
+	r := btreeGiSTRecipe{declarations: make([]btreeGiSTDeclaration, 0, 3*len(btreeGiSTKeys)+4+10*12+4*8+2*9+4+2+9)}
 	add := func(d btreeGiSTDeclaration) int {
 		slot := len(r.declarations)
 		r.declarations = append(r.declarations, d)
@@ -175,7 +197,7 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 	varFetch := proc("gbt_var_fetch", "", 0, 's', btreeGiSTInternal, btreeGiSTInternal)
 	translate := proc("gist_translate_cmptype_btree", "", 0, 's', 21, 23)
 	textClass := -1
-	var bitSlots *btreeGiSTClassSlots
+	var bitSlots, timeSlots, tsSlots *btreeGiSTClassSlots
 	for i, c := range btreeGiSTClasses {
 		if c.input == 25 {
 			textClass = i
@@ -196,6 +218,15 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
 			continue
 		}
+		prefix := c.suffix
+		switch c.suffix {
+		case "timestamp":
+			prefix = "ts"
+		case "timestamptz":
+			prefix = "tstz"
+		case "interval":
+			prefix = "intv"
+		}
 		parallel := byte('s')
 		if c.input == 16 {
 			parallel = 'u' // bool's 1.7 support declarations predate 1.8 sortsupport
@@ -205,10 +236,41 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			if number == 11 {
 				p = 's'
 			}
-			s.support[number] = proc("gbt_"+c.suffix+"_"+suffix, "", c.key, p, result, args...)
+			s.support[number] = proc("gbt_"+prefix+"_"+suffix, "", c.key, p, result, args...)
 		}
 		support(1, "consistent", 16, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
-		if c.input == 1042 && textClass >= 0 {
+		switch {
+		case c.suffix == "timetz":
+			// gist_timetz_ops shares gbt_time_{union,penalty,picksplit,same,sortsupport}
+			// and omits both distance (8) and fetch (9, lossy compress).
+			s.support[2] = timeSlots.support[2]
+			support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
+			s.support[4] = decompress
+			s.support[5] = timeSlots.support[5]
+			s.support[6] = timeSlots.support[6]
+			s.support[7] = timeSlots.support[7]
+			s.support[11] = timeSlots.support[11]
+			s.support[12] = translate
+			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
+			continue
+		case c.suffix == "timestamptz":
+			// gist_timestamptz_ops shares gbt_ts_{union,penalty,picksplit,same,fetch,sortsupport}.
+			s.support[2] = tsSlots.support[2]
+			support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
+			s.support[4] = decompress
+			s.support[5] = tsSlots.support[5]
+			s.support[6] = tsSlots.support[6]
+			s.support[7] = tsSlots.support[7]
+			support(8, "distance", 701, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
+			s.distance = proc(c.distanceFunc(), "", c.key, 's', c.distanceResult(), c.input, c.input)
+			r.declarations[s.distance].scalarDistance = true
+			s.distanceOperator = add(btreeGiSTDeclaration{class: ids.OperatorClassID, name: "<->"})
+			s.support[9] = tsSlots.support[9]
+			s.support[11] = tsSlots.support[11]
+			s.support[12] = translate
+			s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
+			continue
+		case c.input == 1042 && textClass >= 0:
 			// gist_bpchar_ops shares gbt_text_{union,penalty,picksplit,same}.
 			t := &r.classes[textClass]
 			s.support[2] = t.support[2]
@@ -217,17 +279,21 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 			s.support[5] = t.support[5]
 			s.support[6] = t.support[6]
 			s.support[7] = t.support[7]
-		} else {
+		default:
 			support(2, "union", btreeGiSTKey, btreeGiSTInternal, btreeGiSTInternal)
 			support(3, "compress", btreeGiSTInternal, btreeGiSTInternal)
-			s.support[4] = decompress
+			if c.suffix == "interval" {
+				support(4, "decompress", btreeGiSTInternal, btreeGiSTInternal)
+			} else {
+				s.support[4] = decompress
+			}
 			support(5, "penalty", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
 			support(6, "picksplit", btreeGiSTInternal, btreeGiSTInternal, btreeGiSTInternal)
 			support(7, "same", btreeGiSTInternal, btreeGiSTKey, btreeGiSTKey, btreeGiSTInternal)
 		}
 		if c.sortFamily != 0 {
 			support(8, "distance", 701, btreeGiSTInternal, c.input, 21, 26, btreeGiSTInternal)
-			s.distance = proc(c.suffix+"_dist", "", c.key, 's', c.input, c.input, c.input)
+			s.distance = proc(c.distanceFunc(), "", c.key, 's', c.distanceResult(), c.input, c.input)
 			r.declarations[s.distance].scalarDistance = true
 			s.distanceOperator = add(btreeGiSTDeclaration{class: ids.OperatorClassID, name: "<->"})
 		}
@@ -239,8 +305,13 @@ func makeBtreeGiSTRecipe() btreeGiSTRecipe {
 		support(11, "sortsupport", 2278, btreeGiSTInternal)
 		s.support[12] = translate
 		s.class = add(btreeGiSTDeclaration{class: ids.OperatorClassCatalogID, name: name})
-		if c.suffix == "bit" {
+		switch c.suffix {
+		case "bit":
 			bitSlots = s
+		case "time":
+			timeSlots = s
+		case "timestamp":
+			tsSlots = s
 		}
 	}
 	return r
@@ -395,7 +466,7 @@ func btreeGiSTClassBindings(v catalog.Read, c *catalog.OperatorClass, fresh bool
 		op, ok := v.Operator(i.Members[slots.distanceOperator])
 		sortFamily, sortExists := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: spec.sortFamily})
 		if present && m.Number == 15 && m.Purpose == 'o' && ok && btreeGiSTMember(op, i, slots.distanceOperator) &&
-			op.Left == spec.input && op.Right == spec.input && op.Result == spec.input && op.Commutator == op.Address().ObjectID &&
+			op.Left == spec.input && op.Right == spec.input && op.Result == spec.distanceResult() && op.Commutator == op.Address().ObjectID &&
 			op.Function == i.Members[slots.distance].ObjectID && btreeGiSTOperatorMatches(c, m, op.Address().ObjectID, spec.sortFamily) &&
 			sortExists && sortFamily.Method == 403 && catalog.OperatorFamilySeeded(sortFamily) &&
 			catalog.ValidateInstalledClassOrigin(v, op) == nil && (fresh || hasSupport(8)) && available(m) {

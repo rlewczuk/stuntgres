@@ -119,7 +119,7 @@ func stageBtreeGiSTClass(stage Stage, e *catalog.Extension, owner authorization.
 		op := &catalog.Operator{
 			ObjectAddress: address, ObjectNamespace: e.TargetNamespace, Extension: e.Address(),
 			ObjectRevision: rev, ObjectName: "<->", Owner: owner, Left: spec.input, Right: spec.input,
-			Result: spec.input, Function: e.Members[slots.distance].ObjectID, Commutator: distance,
+			Result: spec.distanceResult(), Function: e.Members[slots.distance].ObjectID, Commutator: distance,
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
 			failure := sqlstate.New("42723", "operator <-> already exists")

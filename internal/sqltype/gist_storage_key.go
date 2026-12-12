@@ -14,7 +14,7 @@ func GiSTStorageKey(id ID, name, declaration string, length int16) (*Descriptor,
 		return nil, fmt.Errorf("invalid GiST storage key descriptor")
 	}
 	switch length {
-	case 2, 4, 8, 16, -1:
+	case 2, 4, 8, 16, 32, -1:
 		return &Descriptor{id: id, name: name, sql: declaration, database: strings.ToUpper(name), installed: installedGiSTStorageKey, gistKeyLength: length}, nil
 	default:
 		return nil, fmt.Errorf("invalid GiST storage key length")
