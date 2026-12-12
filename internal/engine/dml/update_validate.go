@@ -28,28 +28,14 @@ func validateMutationConstraints(h Host, b analyze.Binding, schema string, row [
 			return err
 		}
 	}
-	for i, column := range b.Relation.Columns {
-		if column.Nullable {
-			continue
-		}
-		value, err := table.LogicalColumnValue(b.Relation, i, row, eval)
-		if err != nil {
-			return err
-		}
-		if value.IsNull() {
-			return RowConstraintError(h, b, schema, column.Name, "", row)
-		}
+	violation, err := table.PhysicalRowViolation(b.Relation, row, eval)
+	if err != nil || violation == nil {
+		return err
 	}
-	if len(b.Relation.Constraints.Check) != 0 {
-		constraint, err := table.ValidateCheckRow(b.Relation, row, eval)
-		if err != nil {
-			return err
-		}
-		if constraint != nil {
-			return RowConstraintError(h, b, schema, "", constraint.Name, row)
-		}
+	if violation.Check != nil {
+		return RowConstraintError(h, b, schema, "", violation.Check.Name, row)
 	}
-	return nil
+	return RowConstraintError(h, b, schema, violation.Column, "", row)
 }
 
 // Physical generation/checks use the full physical proposal; diagnostic values
@@ -89,37 +75,19 @@ func validateInheritedMutationConstraints(
 	if err := h.Command().RLS.CheckProposal(proposal, eval); err != nil {
 		return err
 	}
-	diagnostic := func(column, check string) error {
-		// A copy keeps named off the heap on the success path.
-		failing := named
-		detail, err := h.RowDetail(&failing, physical.Values(storage.RowVersion{Values: row}), detailConstraint)
-		if err != nil {
-			return err
-		}
-		physicalSchema := schema
-		if name, ok := h.SchemaName(relation.Namespace()); ok {
-			physicalSchema = name
-		}
-		if check != "" {
-			return table.CheckDetailError(physicalSchema, relation.Name(), check, detail)
-		}
-		return table.NotNullDetailError(physicalSchema, relation.Name(), column, detail)
-	}
-	for i, column := range relation.Columns {
-		if !column.Nullable {
-			value, err := table.LogicalColumnValue(relation, i, row, eval)
-			if err != nil {
-				return err
-			}
-			if value.IsNull() {
-				return diagnostic(column.Name, "")
-			}
-		}
-	}
-	if constraint, err := table.ValidateCheckRow(relation, row, eval); err != nil {
+	violation, err := table.PhysicalRowViolation(relation, row, eval)
+	if err != nil || violation == nil {
 		return err
-	} else if constraint != nil {
-		return diagnostic("", constraint.Name)
 	}
-	return nil
+	// A copy keeps named off the heap on the success path.
+	failing := named
+	detail, err := h.RowDetail(&failing, physical.Values(storage.RowVersion{Values: row}), detailConstraint)
+	if err != nil {
+		return err
+	}
+	physicalSchema := schema
+	if name, ok := h.SchemaName(relation.Namespace()); ok {
+		physicalSchema = name
+	}
+	return violation.Diagnostic(physicalSchema, detail)
 }

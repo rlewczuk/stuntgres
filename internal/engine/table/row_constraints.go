@@ -26,8 +26,8 @@ func (v *RowViolation) Diagnostic(schema, detail string) error {
 }
 
 // PhysicalRowViolation checks NOT NULL columns, then CHECK constraints, for
-// ordinary insertion and isolated native replacement. It does not mutate the
-// row and returns nil when the row is valid.
+// ordinary insertion and UPDATE and for isolated native replacement. It does
+// not mutate the row and returns nil when the row is valid.
 func PhysicalRowViolation(relation *catalog.Relation, row []sqltype.Value, evaluation *exec.Context) (*RowViolation, error) {
 	for j, column := range relation.Columns {
 		if column.Nullable {
