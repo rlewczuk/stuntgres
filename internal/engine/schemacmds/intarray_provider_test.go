@@ -56,7 +56,9 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, ext); err != nil {
 		t.Fatal(err)
 	}
-	if ext.Version != "1.5" || len(ext.Members) != 51 || len(ext.Installation.Members) != 49 || base.Extension != ext.Address() || !base.SQLType.IsQueryInt() || base.Owner != ext.Owner {
+	if ext.Version != "1.5" || len(ext.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount ||
+		len(ext.Installation.Members) != extension.IntarrayMemberCount || len(ext.Installation.Declarations) != extension.IntarrayMemberCount ||
+		base.Extension != ext.Address() || !base.SQLType.IsQueryInt() || base.Owner != ext.Owner {
 		t.Fatal("installed identity", ext, base)
 	}
 	array, ok := view.LookupArray(base.SQLType)
@@ -91,11 +93,7 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 		if owner != ext.Owner {
 			t.Fatal("owner", address)
 		}
-		if member.Kind() == ids.TypeObject {
-			if err := (stored.TypeProvider{}).Validate(view, member); err != nil {
-				t.Fatal(err)
-			}
-		} else if err := (extension.CatalogProvider{address.ClassID}).Validate(view, member); err != nil {
+		if err := view.CatalogOwner().Provider(address.ClassID).Validate(view, member); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -113,7 +111,7 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 			arrayInternal = true
 		}
 	}
-	if len(members) != 51 || !arrayInternal || !members[arrayAddress] {
+	if len(members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount || !arrayInternal || !members[arrayAddress] {
 		t.Fatal("dependency ownership", members, arrayInternal)
 	}
 	for _, address := range ext.Members {
@@ -142,7 +140,8 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 		t.Fatal("owner metadata comments", records, err)
 	}
 	record := extensionOwnerRecipeOrder(records[0])
-	if record.Name != "intarray" || record.Schema != "public" || record.Version != "1.5" || record.Owner != "postgres" || len(record.Members) != 51 {
+	if record.Name != "intarray" || record.Schema != "public" || record.Version != "1.5" || record.Owner != "postgres" ||
+		len(record.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount {
 		t.Fatal("owner metadata", record)
 	}
 	for _, member := range record.Members {
@@ -152,6 +151,21 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 		}
 		if member.Owner != want {
 			t.Fatal("member owner", member)
+		}
+	}
+	for _, role := range [...]struct {
+		slot int
+		kind string
+		name string
+	}{
+		{extension.IntarrayGINQueryExtractSlot, "procedure", "ginint4_queryextract"},
+		{extension.IntarrayGINConsistentSlot, "procedure", "ginint4_consistent"},
+		{extension.IntarrayGINClassSlot, "operator_class", "gin__int_ops"},
+		{extension.IntarrayGINFamilySlot, "operator_family", "gin__int_ops"},
+	} {
+		member := record.Members[role.slot]
+		if member.Declaration == nil || *member.Declaration != role.slot || member.Kind != role.kind || member.Name != role.name || member.Extension != "intarray" {
+			t.Fatal("missing exact GIN owner record", role, member)
 		}
 	}
 }

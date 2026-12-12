@@ -322,6 +322,7 @@ func TestInfoRoutinesExtensionCompleteness(t *testing.T) {
 			"icount", "idx", "subarray", "subarray", "intset",
 			"sort", "sort", "sort_asc", "sort_desc", "uniq",
 			"boolop", "rboolop", "_int_matchsel",
+			"ginint4_queryextract", "ginint4_consistent",
 		}},
 		{"isn", catalog.CRoutineLanguage, []string{"ean13_in", "ean13_out", "isbn_in", "isn_out", "isbn_in", "ean13_out", "ismn_in", "isn_out", "ismn_in", "ean13_out", "issn_in", "isn_out", "issn_in", "ean13_out", "upc_in", "isn_out"}},
 		{"intagg", catalog.InternalRoutineLanguage, []string{"array_agg_transfn", "array_agg_finalfn", "aggregate_dummy", "array_unnest"}},

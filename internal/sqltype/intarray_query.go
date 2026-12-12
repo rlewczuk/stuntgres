@@ -62,26 +62,35 @@ func (op IntarrayQueryOperation) Eval(ctx context.Context, left, right Value, le
 func evaluateIntarrayQuery(ctx context.Context, elements []Value, query *queryIntPayload) (bool, error) {
 	lookup := intarrayQueryMembership{elements: elements, budget: 4 * len(elements)}
 	var inline [32]int
-	pending := inline[:0]
+	_, matched, err := walkIntarrayQuery(ctx, query, inline[:0], func(_ int, value int32) (bool, error) {
+		return lookup.contains(ctx, value)
+	})
+	return matched, err
+}
+
+// Both the scalar predicate and the GIN consistency callback walk the same
+// parsed program. Returning the slice lets posting scans reuse grown scratch
+// without forcing the scalar path's stack buffer onto the heap.
+func walkIntarrayQuery(ctx context.Context, query *queryIntPayload, pending []int, contains func(int, int32) (bool, error)) ([]int, bool, error) {
 	index := query.root
 	var matched bool
 	for steps := 0; index >= 0 || len(pending) != 0; steps++ {
 		if steps&255 == 0 {
 			if err := ctx.Err(); err != nil {
-				return false, err
+				return pending[:0], false, err
 			}
 		}
 		if index >= 0 {
 			node := query.nodes[index]
 			if !node.valid(index) {
-				return false, fmt.Errorf("invalid intarray query payload")
+				return pending[:0], false, fmt.Errorf("invalid intarray query payload")
 			}
 			switch node.op {
 			case 'v':
 				var err error
-				matched, err = lookup.contains(ctx, node.value)
+				matched, err = contains(index, node.value)
 				if err != nil {
-					return false, err
+					return pending[:0], false, err
 				}
 				index = -1
 			case '!':
@@ -109,7 +118,7 @@ func evaluateIntarrayQuery(ctx context.Context, elements []Value, query *queryIn
 			}
 		}
 	}
-	return matched, ctx.Err()
+	return pending[:0], matched, ctx.Err()
 }
 
 // Cheap probes stay allocation-free. Charge only comparisons past the small

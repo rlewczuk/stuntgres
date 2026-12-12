@@ -1,8 +1,6 @@
 package index
 
 import (
-	"context"
-
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
@@ -85,7 +83,7 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if !owns(p) || i > 0 && amcheckGinPostingCompare(postings[i-1], p) >= 0 {
+			if !owns(p) || i > 0 && ginPostingCompare(postings[i-1], p) >= 0 {
 				return corrupt()
 			}
 		}
@@ -158,7 +156,7 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 			key := entry.Keys[ordinal]
 			if !key.IsNull() {
 				nonNull++
-				found, err := amcheckGinHasPosting(ctx, column.NonNull, p)
+				found, err := ginHasPosting(ctx, column.NonNull, p)
 				if err != nil {
 					return err
 				}
@@ -197,7 +195,7 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 					return nil
 				}
 				seen[lo] = at + 1
-				found, err := amcheckGinHasPosting(ctx, column.Tokens[lo].Postings, p)
+				found, err := ginHasPosting(ctx, column.Tokens[lo].Postings, p)
 				if err != nil {
 					return err
 				}
@@ -303,41 +301,4 @@ func amcheckGinExtract(evaluation *exec.Context, binding sqltype.GinBinding, key
 		return err
 	}
 	return corrupt()
-}
-
-func amcheckGinPostingCompare(a, b storage.GinPosting) int {
-	if a.Row < b.Row {
-		return -1
-	}
-	if a.Row > b.Row {
-		return 1
-	}
-	if a.Version < b.Version {
-		return -1
-	}
-	if a.Version > b.Version {
-		return 1
-	}
-	if a.Position < b.Position {
-		return -1
-	}
-	if a.Position > b.Position {
-		return 1
-	}
-	return 0
-}
-func amcheckGinHasPosting(ctx context.Context, postings []storage.GinPosting, target storage.GinPosting) (bool, error) {
-	lo, hi := 0, len(postings)
-	for lo < hi {
-		if err := ctx.Err(); err != nil {
-			return false, err
-		}
-		mid := lo + (hi-lo)/2
-		if amcheckGinPostingCompare(postings[mid], target) < 0 {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return lo < len(postings) && postings[lo] == target, ctx.Err()
 }

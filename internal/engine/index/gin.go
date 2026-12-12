@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -33,6 +34,12 @@ func BindGinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexD
 		bindings[i], err = sqltype.BindGinTokens(KeyCollation(usage, key), class)
 		if err != nil {
 			return nil, err
+		}
+		if bindings[i].IsIntarray() {
+			base := usage.Type.BaseType()
+			if current, ok := view.LookupType(base.ID()); !ok || current != base {
+				return nil, fmt.Errorf("stuntgres: foreign GIN intarray base generation")
+			}
 		}
 		if comparison, ok := bindings[i].ElementComparison(); ok {
 			comparison, err = routine.CaptureComparisonSupports(view, comparison)
@@ -69,9 +76,16 @@ func RebindImportedGinKeys(ctx context.Context, view catalog.Read) error {
 			if !ok || !key.Class.SameIdentity(identity) {
 				return fmt.Errorf("stuntgres: invalid imported GIN class identity")
 			}
+			var importedQuery *sqltype.Descriptor
+			if prior := key.Class.GinIntarrayQueryType(); prior != nil {
+				importedQuery = view.State().ScalarImports()[prior]
+			}
 			class, err := routine.BindClassSupport(view, identity)
 			if err != nil {
 				return err
+			}
+			if importedQuery != nil && class.GinIntarrayQueryType() != importedQuery {
+				return fmt.Errorf("stuntgres: inconsistent imported GIN intarray query formal")
 			}
 			if class == key.Class {
 				continue
@@ -130,11 +144,11 @@ func MergeGinIndexRoot(
 	if err != nil {
 		return nil, err
 	}
-	if len(bindings) != len(old.Gin.Columns) {
+	if len(bindings) != len(old.Gin.Columns) || len(old.Gin.Pending) != 0 && len(bindings) != len(old.Gin.Pending) {
 		return nil, fmt.Errorf("stuntgres: GIN column count changed")
 	}
 	for i, binding := range bindings {
-		if !binding.Same(old.Gin.Columns[i].Binding) {
+		if !binding.Same(old.Gin.Columns[i].Binding) || len(old.Gin.Pending) != 0 && !binding.Same(old.Gin.Pending[i].Binding) {
 			return nil, fmt.Errorf("stuntgres: GIN binding changed")
 		}
 	}
@@ -364,4 +378,52 @@ func ginLexemeCandidates(
 		}
 	}
 	return out, ctx.Err()
+}
+
+func ginPostingCompare(a, b storage.GinPosting) int {
+	if a.Row < b.Row {
+		return -1
+	}
+	if a.Row > b.Row {
+		return 1
+	}
+	if a.Version < b.Version {
+		return -1
+	}
+	if a.Version > b.Version {
+		return 1
+	}
+	if a.Position < b.Position {
+		return -1
+	}
+	if a.Position > b.Position {
+		return 1
+	}
+	return 0
+}
+
+func ginHasPosting(ctx context.Context, postings []storage.GinPosting, target storage.GinPosting) (bool, error) {
+	lo, hi := 0, len(postings)
+	for lo < hi {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		mid := lo + (hi-lo)/2
+		if ginPostingCompare(postings[mid], target) < 0 {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo < len(postings) && postings[lo] == target, ctx.Err()
+}
+
+func ginUnionPortions(ctx context.Context, main, pending []storage.GinPosting) ([]storage.GinPosting, error) {
+	if len(main) == 0 {
+		return pending, ctx.Err()
+	}
+	if len(pending) == 0 {
+		return main, ctx.Err()
+	}
+	return storage.CombineGinPostings(ctx, main, pending, false)
 }

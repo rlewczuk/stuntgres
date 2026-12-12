@@ -69,6 +69,15 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 				return err
 			}
 		}
+		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin != nil && class.Origin.Installation.Implementation == StockIntarray &&
+			(class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot) {
+			// Current installation admission checks the declaration, not
+			// optional surviving family rows. A retired callback invalidates
+			// new class binding without revoking unrelated declarations.
+			if _, ok := intarrayGINClassInstallation(v, class); !ok {
+				return fmt.Errorf("stuntgres: invalid installed intarray GIN class declaration")
+			}
+		}
 	}
 	return nil
 }
@@ -86,6 +95,9 @@ func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implemen
 		ext.Installation.Cohort != ext.Address() ||
 		implementation.Versions().InstallPath(ext.Version) == nil {
 		return fmt.Errorf("stuntgres: invalid extension installation provenance")
+	}
+	if implementation == StockIntarray && !ValidIntarrayMemberCount(len(ext.Installation.Members)) {
+		return fmt.Errorf("stuntgres: invalid intarray installation recipe length")
 	}
 	return catalog.ValidateExtensionMembership(v, ext)
 }

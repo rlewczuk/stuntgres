@@ -36,7 +36,8 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 	newClass, _ := after.OperatorClass(ids.OID(old.OID()))
 	class := *newClass
 	class.ObjectName, class.ObjectNamespace, class.Owner, class.ObjectRevision = oldClass.ObjectName, oldClass.ObjectNamespace, oldClass.Owner, oldClass.ObjectRevision
-	if ginPresentationInstallation(oldClass.Origin) {
+	if ginPresentationInstallation(oldClass.Origin) ||
+		ginIntarrayMembershipChange(before, after, oldClass, newClass) && oldClass.Owner == newClass.Owner {
 		class.Extension = oldClass.Extension
 	}
 	if class != *oldClass {
@@ -47,7 +48,8 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 	newFamily, _ := after.OperatorFamily(address)
 	family := *newFamily
 	family.ObjectName, family.ObjectNamespace, family.Owner, family.ObjectRevision = oldFamily.ObjectName, oldFamily.ObjectNamespace, oldFamily.Owner, oldFamily.ObjectRevision
-	if ginPresentationInstallation(oldFamily.Origin) {
+	if ginPresentationInstallation(oldFamily.Origin) ||
+		ginIntarrayMembershipChange(before, after, oldFamily, newFamily) && oldFamily.Owner == newFamily.Owner {
 		family.Extension = oldFamily.Extension
 	}
 	if family != *oldFamily {
@@ -65,6 +67,20 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 	}
 	input, familyID := ids.OID(old.InputOID()), ids.OID(old.FamilyOID())
 	hstore := old.Support(1).Provider == sqltype.HstoreGinSupport
+	profile, profiled, err := ginTransitionProfile(before, after, oldClass, newClass)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	var move ginIntarraySchemaMove
+	if profile.Intarray {
+		move, err = ginIntarrayPresentationMove(before, after, oldClass, newClass, oldFamily, newFamily, profile.Strategies[ginIntarrayQueryOrdinal-1].Right)
+		if err != nil {
+			return sqltype.IndexClass{}, err
+		}
+	}
+	if profiled {
+		input = profile.Input
+	}
 	for slot := 1; slot <= 6; slot++ {
 		oldMember, oldOK := before.FamilySupport(familyID, input, input, int16(slot))
 		newMember, newOK := after.FamilySupport(familyID, input, input, int16(slot))
@@ -73,7 +89,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 		}
 		if oldOK {
 			routine := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oldMember.Function}
-			if !ginPresentationProcedure(before, after, routine, hstore) {
+			if !ginPresentationProcedure(before, after, routine, hstore, move) {
 				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed support authority")
 			}
 		}
@@ -91,7 +107,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 		if prior == (sqltype.IndexSearch{}) || next == (sqltype.IndexSearch{}) {
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search membership")
 		}
-		if installedSearch {
+		if installedSearch || profile.Intarray {
 			// Authentic installed operators/routines can share the same
 			// declaration across an admitted presentation revision.
 			prior.OperatorRevision = next.OperatorRevision
@@ -108,11 +124,17 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search membership")
 		}
 		operator := ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: oldMember.Operator}
-		if !ginPresentationOperator(before, after, operator, installedSearch) {
-			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed operator authority")
-		}
-		if installedSearch && !ginPresentationProcedure(before, after, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(prior.Routine)}, hstore) {
-			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search routine authority")
+		if profile.Intarray {
+			if !move.preservesSearch(before, after, operator, true) {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed operator authority")
+			}
+		} else {
+			if !ginPresentationOperator(before, after, operator, installedSearch) {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed operator authority")
+			}
+			if installedSearch && !ginPresentationProcedure(before, after, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(prior.Routine)}, hstore, move) {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: GIN presentation changed search routine authority")
+			}
 		}
 	}
 	return current, nil
@@ -239,16 +261,13 @@ func RebindGinPresentationRoot(
 	if err != nil {
 		return nil, err
 	}
-	if root == nil || root.Gin == nil || len(root.Gin.Columns) != len(bindings) {
+	if root == nil || root.Gin == nil ||
+		len(root.Gin.Columns) != len(bindings) || len(root.Gin.Pending) != 0 && len(root.Gin.Pending) != len(bindings) {
 		return nil, fmt.Errorf("stuntgres: missing GIN presentation predecessor")
 	}
-	same := true
-	for i, binding := range bindings {
-		same = same && binding.Same(root.Gin.Columns[i].Binding)
+	if ginRootHasBindings(root.Gin, bindings) {
+		return root, nil // A certified build candidate already uses target authority.
 	}
-	if same {
-		return root, nil
-	} // A certified build candidate already uses target authority.
 	prior, err := BindGinIndex(before, oldParent, oldIndex.SQLIndex)
 	if err != nil {
 		return nil, err
@@ -256,10 +275,10 @@ func RebindGinPresentationRoot(
 	if len(prior) != len(bindings) {
 		return nil, fmt.Errorf("stuntgres: GIN presentation changed key count")
 	}
+	if !ginRootHasBindings(root.Gin, prior) {
+		return nil, fmt.Errorf("stuntgres: foreign GIN presentation predecessor")
+	}
 	for i, binding := range prior {
-		if !binding.Same(root.Gin.Columns[i].Binding) {
-			return nil, fmt.Errorf("stuntgres: foreign GIN presentation predecessor")
-		}
 		class, err := ginPresentationClass(before, after, oldIndex.SQLIndex.Keys[i].Class)
 		if err != nil {
 			return nil, err
@@ -267,9 +286,7 @@ func RebindGinPresentationRoot(
 		if class != bindings[i].Class {
 			return nil, fmt.Errorf("stuntgres: inconsistent GIN presentation target")
 		}
-		comparison := bindings[i]
-		comparison.Class = binding.Class
-		if !comparison.Same(binding) {
+		if !bindings[i].SameTokenSemantics(binding) {
 			return nil, fmt.Errorf("stuntgres: GIN presentation changed token semantics")
 		}
 	}
@@ -287,6 +304,16 @@ func RebindGinPresentationRoot(
 		next.Construction = transportConstruction(root, oldIndex, index)
 	}
 	return &next, nil
+}
+
+func ginRootHasBindings(root *storage.GinRoot, bindings []sqltype.GinBinding) bool {
+	for i, binding := range bindings {
+		if !binding.Same(root.Columns[i].Binding) ||
+			len(root.Pending) != 0 && !binding.Same(root.Pending[i].Binding) {
+			return false
+		}
+	}
+	return true
 }
 
 // TransportGinPresentationOutputs follows a certified presentation-root

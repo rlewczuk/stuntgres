@@ -113,6 +113,7 @@ type dumpInstallation struct {
 	optionalDrops           []string
 	membershipStatements    []string
 	preservedSeedMembership map[ids.ObjectAddress]ids.ObjectAddress
+	intarrayGINFamilies     map[*catalog.Installation]*catalog.OperatorFamily
 	metadata                []string
 }
 
@@ -191,6 +192,9 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 		return nil, err
 	}
 	if err := s.separateForeignCastConsumers(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.prepareIntarrayGINFamilies(); err != nil {
 		return nil, err
 	}
 	if err := s.addDeclarationEdges(ctx); err != nil {

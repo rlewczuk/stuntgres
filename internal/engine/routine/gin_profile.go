@@ -1,6 +1,11 @@
 package routine
 
-import "stuntgres/internal/engine/ids"
+import (
+	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
+	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
+)
 
 // GinProfile is the immutable runtime authority for a native GIN family. It is
 // shared by support binding, retained replacement and presentation so the
@@ -21,6 +26,7 @@ type GinProfile struct {
 	Input      ids.OID
 	Supports   []GinProfileSupport
 	Strategies []GinProfileStrategy
+	Intarray   bool
 }
 
 var (
@@ -68,6 +74,51 @@ func LookupGinProfile(family ids.OID) (GinProfile, bool) {
 		}
 	}
 	return GinProfile{}, false
+}
+
+type ginIntarrayProfileSlots struct {
+	supports   [4]GinProfileSupport
+	strategies [5]GinProfileStrategy
+}
+
+// ResolveGinProfile returns the released profile for a builtin or the exact
+// current profile of the sealed intarray class. Other extensions may provide
+// GIN classes through different bindings.
+func ResolveGinProfile(view catalog.Read, class *catalog.OperatorClass) (GinProfile, bool, error) {
+	var slots ginIntarrayProfileSlots
+	return resolveGinProfile(view, class, &slots)
+}
+
+func resolveGinProfile(view catalog.Read, class *catalog.OperatorClass, slots *ginIntarrayProfileSlots) (GinProfile, bool, error) {
+	if class == nil || class.Method != 2742 {
+		return GinProfile{}, false, nil
+	}
+	if class.Origin != nil && class.Origin.Installation != nil && class.Origin.Installation.Implementation == extension.StockIntarray {
+		recipe, err := extension.IntarrayGINClassBindings(view, class)
+		if err != nil {
+			return GinProfile{}, false, err
+		}
+		slots.supports = [4]GinProfileSupport{
+			{1, recipe.Support[0], false}, {2, recipe.Support[1], true},
+			{3, recipe.Support[2], false}, {4, recipe.Support[3], false},
+		}
+		slots.strategies = [5]GinProfileStrategy{
+			{sqltype.GinIntarrayOverlap, 1007, 1007, recipe.Operators[0]},
+			{sqltype.GinIntarrayEqual, 2277, 2277, recipe.Operators[1]},
+			{sqltype.GinIntarrayContains, 1007, 1007, recipe.Operators[2]},
+			{sqltype.GinIntarrayContained, 1007, 1007, recipe.Operators[3]},
+			{sqltype.GinIntarrayMatch, 1007, recipe.QueryType, recipe.Operators[4]},
+		}
+		return GinProfile{Family: class.Family, Input: 1007, Supports: slots.supports[:], Strategies: slots.strategies[:], Intarray: true}, true, nil
+	}
+	profile, ok := LookupGinProfile(class.Family)
+	return profile, ok, nil
+}
+
+// InstalledSupport distinguishes the sealed intarray helpers from builtin
+// array extraction (slot 2) and the ordinary int4 comparator (slot 1).
+func (p GinProfile) InstalledSupport(slot int16) bool {
+	return p.Intarray && (slot == 3 || slot == 4)
 }
 
 // GinProfileSupportFor returns the declared support slot, if any.

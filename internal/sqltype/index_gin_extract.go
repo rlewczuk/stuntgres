@@ -26,7 +26,7 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 	if err := ctx.Err(); err != nil {
 		return GinExtraction{}, err
 	}
-	if v.typ != p.Usage.Type || slot != 2 && slot != 3 {
+	if v.typ != p.Usage.Type || slot != 2 && (slot != 3 || p.intarray) {
 		return GinExtraction{}, fmt.Errorf("foreign GIN extraction authority")
 	}
 	if p.Class.IsTrigramGin() && slot != 2 {

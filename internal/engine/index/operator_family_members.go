@@ -232,6 +232,9 @@ func stageOperatorMembers(
 			maximum = 1
 		} else if physical == catalog.GistMethod || physical == catalog.SpgistMethod {
 			maximum = 32767
+		} else if physical == catalog.GinMethod && !item.Function {
+			// GIN has no fixed strategy count; operator numbers are positive int16.
+			maximum = 32767
 		}
 		if item.Function {
 			kind = "function"

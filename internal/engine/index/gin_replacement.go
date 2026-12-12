@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -36,18 +37,11 @@ func rebindRetainedGin(
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, columns := range [2][]storage.GinColumn{root.Gin.Columns, root.Gin.Pending} {
-		if len(columns) != len(prior) && len(columns) != 0 {
-			return nil, nil, ids.ErrCatalogReplaced
-		}
-		for i, column := range columns {
-			if !prior[i].Same(column.Binding) {
-				return nil, nil, fmt.Errorf("stuntgres: stale retained GIN source binding")
-			}
-		}
-	}
-	if len(root.Gin.Columns) != len(prior) {
+	if len(root.Gin.Columns) != len(prior) || len(root.Gin.Pending) != 0 && len(root.Gin.Pending) != len(prior) {
 		return nil, nil, ids.ErrCatalogReplaced
+	}
+	if !ginRootHasBindings(root.Gin, prior) {
+		return nil, nil, fmt.Errorf("stuntgres: stale retained GIN source binding")
 	}
 	for _, binding := range prior {
 		typ, ok := after.LookupType(binding.Usage.Type.ID())
@@ -99,9 +93,7 @@ func rebindRetainedGin(
 		return nil, nil, err
 	}
 	for i, binding := range bindings {
-		comparison := binding
-		comparison.Class = prior[i].Class
-		if !comparison.Same(prior[i]) {
+		if !binding.SameTokenSemantics(prior[i]) {
 			return nil, nil, fmt.Errorf("stuntgres: retained GIN replacement changed token semantics")
 		}
 	}
@@ -188,7 +180,13 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 		return sqltype.IndexClass{}, err
 	}
 	input, familyID := ids.OID(old.InputOID()), ids.OID(old.FamilyOID())
-	profile, profiled := routine.LookupGinProfile(familyID)
+	profile, profiled, err := ginTransitionProfile(before, after, oldClass, newClass)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	if profile.Intarray && old.GinIntarrayQueryType() != current.GinIntarrayQueryType() {
+		return sqltype.IndexClass{}, fmt.Errorf("stuntgres: retained GIN replacement changed query_int generation")
+	}
 	if profiled {
 		input = profile.Input
 	}
@@ -206,6 +204,9 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 			required = needed
 			declared = routine.GinProfileSupport{Slot: slot, Routine: expected, Intrinsic: true}
 		}
+		if profile.Intarray && !required {
+			continue // Unselected loose support does not authorize this class.
+		}
 		left, leftOK := before.FamilySupport(familyID, input, input, slot)
 		right, rightOK := after.FamilySupport(familyID, input, input, slot)
 		if leftOK != rightOK || leftOK != required || leftOK && (*left != *right || left.Function != declared.Routine) {
@@ -214,7 +215,11 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 		if !required {
 			continue
 		}
-		if declared.Intrinsic {
+		if profile.InstalledSupport(slot) {
+			if err := retainedGinReplacementProcedure(before, after, declared.Routine, false); err != nil {
+				return sqltype.IndexClass{}, err
+			}
+		} else if declared.Intrinsic {
 			if err := retainedGinReplacementProcedure(before, after, declared.Routine, true); err != nil {
 				return sqltype.IndexClass{}, err
 			}
@@ -239,7 +244,8 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 		address := ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: left.Operator}
 		oldOperator, oldOK := before.Get(address).(*catalog.Operator)
 		newOperator, newOK := after.Get(address).(*catalog.Operator)
-		if !oldOK || !newOK || *oldOperator != *newOperator {
+		if !oldOK || !newOK || *oldOperator != *newOperator ||
+			profile.Intarray && oldOperator.Origin != nil && oldOperator != newOperator {
 			return fmt.Errorf("stuntgres: retained GIN replacement changed search operator")
 		}
 		if err := (routine.OperatorProvider{}).Validate(before, oldOperator); err != nil {

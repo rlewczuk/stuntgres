@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/sequence"
@@ -509,12 +510,17 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	// their staged presentation without Mu before publishing live-key wrappers.
 	var ginUpdates []index.GinPresentationKeyUpdate
 	for address, descriptor := range s.Descriptors() {
-		if s.Base.Get(address) == nil {
+		previous := s.Base.Get(address)
+		if previous == nil {
+			continue
+		}
+		origin := catalog.DescriptorOrigin(previous)
+		if !origin.Valid(address) {
 			continue
 		}
 		if typ, ok := descriptor.(*catalog.Type); ok {
 			old, _ := s.Base.Type(address)
-			if !hstoreTypeSuccessor(old, typ) {
+			if !hstoreTypeSuccessor(old, typ) && origin.Installation.Implementation != extension.StockIntarray {
 				continue
 			}
 		} else if !index.GinPresentationDescriptor(descriptor) {

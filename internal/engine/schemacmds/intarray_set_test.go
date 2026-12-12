@@ -20,11 +20,12 @@ import (
 func TestIntarraySetProviderIdentity(t *testing.T) {
 	e, ext, _ := intarrayUnitInstalled(t)
 	view := e.CatalogRead()
-	if len(ext.Members) != 51 || len(ext.Installation.Members) != 49 || len(ext.Installation.Declarations) != 49 {
+	if len(ext.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount ||
+		len(ext.Installation.Members) != extension.IntarrayMemberCount || len(ext.Installation.Declarations) != extension.IntarrayMemberCount {
 		t.Fatal("selected recipe boundaries")
 	}
 	names := []string{"_int_overlap", "_int_contains", "_int_contained", "intarray_push_elem", "intarray_push_array", "intarray_del_elem", "intset_subtract", "intset_union_elem", "_int_union", "_int_inter", "_int_overlap_sel", "_int_contains_sel", "_int_contained_sel", "_int_overlap_joinsel", "_int_contains_joinsel", "_int_contained_joinsel"}
-	for slot, address := range ext.Installation.Members {
+	for slot, address := range ext.Installation.Members[:extension.IntarrayQueryOperatorStart+2] {
 		class := ids.ProcedureClassID
 		if slot == 0 || slot == 3 {
 			class = ids.TypeClassID

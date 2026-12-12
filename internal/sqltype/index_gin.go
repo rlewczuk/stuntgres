@@ -55,6 +55,7 @@ type GinBinding struct {
 	element    *Descriptor
 	comparison Comparison
 	scalar     bool
+	intarray   bool
 	jsonb      ginJSONBProvider
 	hstore     bool
 }
@@ -74,6 +75,19 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 		}
 		p.hstore = true
 		return p, nil
+	}
+	if class.Support(3).Provider == IntarrayGINIndexSupport {
+		base := u.Type.BaseType()
+		p.element = base.Element()
+		if class.InputOID() != 1007 || class.StorageOID() != uint32(Int4) ||
+			base.ID() != 1007 || !base.IsArray() || p.element == nil || p.element.ID() != Int4 ||
+			!validIntarrayGINSupports(class) {
+			return GinBinding{}, fmt.Errorf("invalid intarray GIN token authority")
+		}
+		p.intarray = true
+		var err error
+		p.comparison, err = BindComparison(p.element, p.element, u.Collation, false)
+		return p, err
 	}
 	if class.InputOID() == 2277 {
 		p.element = u.Type.BaseType().Element()
@@ -118,9 +132,15 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 	return p, nil
 }
 func (p GinBinding) Same(other GinBinding) bool {
+	return p.Class == other.Class && p.SameTokenSemantics(other)
+}
+
+// SameTokenSemantics compares stored value-key semantics only. Its caller must
+// first certify the old and new class and probe capabilities in their owners.
+func (p GinBinding) SameTokenSemantics(other GinBinding) bool {
 	return p.Usage == other.Usage &&
-		p.Class == other.Class &&
 		p.element == other.element &&
+		p.intarray == other.intarray &&
 		p.scalar == other.scalar &&
 		p.jsonb == other.jsonb &&
 		p.hstore == other.hstore &&
@@ -130,6 +150,17 @@ func (p GinBinding) Same(other GinBinding) bool {
 func (p GinBinding) IsScalar() bool { return p.scalar }
 
 func (p GinBinding) IsHstore() bool { return p.hstore }
+
+func (p GinBinding) IsIntarray() bool { return p.intarray }
+
+// ArrayTokenType is the exact element generation for an array extractor,
+// including an installed intarray GIN class over a domain key.
+func (p GinBinding) ArrayTokenType() *Descriptor {
+	if p.scalar || p.Class.IsTrigramGin() {
+		return nil
+	}
+	return p.element
+}
 
 // IsJSONB reports the lexeme-provider discriminator. It grants no ordering or
 // SQL predicate authority; the scalar jsonb matcher remains the sole authority.
@@ -141,7 +172,7 @@ func (p GinBinding) JSONBPathOps() bool { return p.jsonb == ginJSONBPathOps }
 // WithElementComparison captures the default B-tree comparator selected for
 // array keys, whose GIN class has no explicit comparison support member.
 func (p GinBinding) WithElementComparison(comparison Comparison) (GinBinding, error) {
-	if p.scalar || p.Class.IsTrigramGin() || p.element == nil || comparison.left != p.comparison.left || comparison.right != p.comparison.right {
+	if p.scalar || p.intarray || p.Class.IsTrigramGin() || p.element == nil || comparison.left != p.comparison.left || comparison.right != p.comparison.right {
 		return GinBinding{}, fmt.Errorf("invalid GIN element comparison capture")
 	}
 	p.comparison = comparison
@@ -149,7 +180,7 @@ func (p GinBinding) WithElementComparison(comparison Comparison) (GinBinding, er
 }
 
 func (p GinBinding) ElementComparison() (Comparison, bool) {
-	return p.comparison, p.element != nil && !p.scalar && !p.Class.IsTrigramGin()
+	return p.comparison, p.element != nil && !p.scalar && !p.intarray && !p.Class.IsTrigramGin()
 }
 func (p GinBinding) Extract(ctx context.Context, v Value, emit func(GinToken) error) error {
 	return p.ExtractWithEnvironment(ctx, v, emit, InputEnvironment{})
@@ -239,12 +270,18 @@ func (p GinBinding) Compare(ctx context.Context, a, b GinToken, input InputEnvir
 	if a.Kind != GinOrdinary {
 		return 0, nil
 	}
-	if p.scalar || trigram || p.element == nil {
+	if p.intarray && (a.Element.typ != p.element || b.Element.typ != p.element || a.Element.null || b.Element.null) {
+		return 0, fmt.Errorf("foreign GIN intarray token")
+	}
+	if p.scalar || p.intarray || trigram || p.element == nil {
 		body, err := enterIndexSupport(input, p.Class.Support(1), 1)
 		if err != nil {
 			return 0, err
 		}
 		defer body.Leave()
+		if p.intarray {
+			return p.comparison.Compare(ctx, a.Element, b.Element, input)
+		}
 	}
 	if trigram {
 		return cmp.Compare(a.Element.integer, b.Element.integer), nil

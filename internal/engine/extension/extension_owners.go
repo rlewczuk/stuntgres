@@ -80,6 +80,12 @@ func InstallationOwnerMetadata(view catalog.Read, roles authorization.Read, inst
 		}
 		record.Declarations = count
 	}
+	if installation.Implementation == StockIntarray && installation.Version == StockIntarray.control.Version {
+		if !ValidIntarrayMemberCount(len(installation.Members)) {
+			return "", InvalidProviderDescriptor()
+		}
+		record.Declarations = len(installation.Members)
+	}
 	if ext != nil {
 		ns, ok := view.Namespace(ext.TargetNamespace)
 		if !ok {
@@ -223,8 +229,14 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 		return invalid()
 	}
 	if value, ok := fields["declarations"]; ok {
+		if json.Unmarshal(value, &record.Declarations) != nil {
+			return invalid()
+		}
 		_, count := countedOwnerRelease(record.Name, record.Version)
-		if count == 0 || json.Unmarshal(value, &record.Declarations) != nil || record.Declarations != count {
+		switch {
+		case count != 0 && record.Declarations == count:
+		case record.Name == "intarray" && record.Version == StockIntarray.control.Version && ValidIntarrayMemberCount(record.Declarations):
+		default:
 			return invalid()
 		}
 	}

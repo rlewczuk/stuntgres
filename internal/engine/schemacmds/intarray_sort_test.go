@@ -22,7 +22,8 @@ import (
 func TestIntarraySortProviderIdentity(t *testing.T) {
 	e, ext, _ := intarrayUnitInstalled(t)
 	view := e.CatalogRead()
-	if len(ext.Members) != 51 || len(ext.Installation.Members) != 49 || len(ext.Installation.Declarations) != 49 {
+	if len(ext.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount ||
+		len(ext.Installation.Members) != extension.IntarrayMemberCount || len(ext.Installation.Declarations) != extension.IntarrayMemberCount {
 		t.Fatal("closed sort recipe")
 	}
 	prefix := []string{"query_int", "bqarr_in", "bqarr_out", "intbig_gkey", "_intbig_in", "_intbig_out", "_int_overlap", "_int_contains", "_int_contained", "intarray_push_elem", "intarray_push_array", "intarray_del_elem", "intset_subtract", "intset_union_elem", "_int_union", "_int_inter", "_int_overlap_sel", "_int_contains_sel", "_int_contained_sel", "_int_overlap_joinsel", "_int_contains_joinsel", "_int_contained_joinsel", "&&", "@>", "<@", "+", "+", "-", "-", "|", "|", "&", "icount", "idx", "subarray", "subarray", "intset", "#", "#"}
@@ -71,7 +72,11 @@ func TestIntarraySortProviderIdentity(t *testing.T) {
 			func(p *catalog.Procedure) { p.Implementation = extension.StockSeg },
 			func(p *catalog.Procedure) { o := *p.Origin; o.Declaration = 37; p.Origin = &o },
 			func(p *catalog.Procedure) { o := *p.Origin; o.Declaration = 44; p.Origin = &o },
-			func(p *catalog.Procedure) { o := *p.Origin; o.Declaration = 49; p.Origin = &o },
+			func(p *catalog.Procedure) {
+				o := *p.Origin
+				o.Declaration = len(ext.Installation.Members)
+				p.Origin = &o
+			},
 			func(p *catalog.Procedure) {
 				o := *p.Origin
 				copied := *o.Installation

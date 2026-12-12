@@ -25,7 +25,7 @@ func validateCapturedIntarrayQuery(call functions.IntarrayQuery, captured *catal
 	}
 	member := extension.IntarrayQueryProcedureStart + int(call.Operation)
 	installation, ok := catalog.OriginInstallation(captured)
-	if !ok || installation.Implementation != extension.StockIntarray || len(installation.Members) != extension.IntarrayMemberCount ||
+	if !ok || installation.Implementation != extension.StockIntarray || !extension.ValidIntarrayMemberCount(len(installation.Members)) ||
 		int(call.Member) != member || captured.Origin.Declaration != member {
 		return invalid()
 	}

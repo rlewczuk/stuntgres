@@ -35,7 +35,31 @@ func BindingCurrent(base, current Read, claim BindingClaim) error {
 	return nil
 }
 
-func bindingDuplicate(claim BindingClaim) error {
+// OperatorFamilyMemberDuplicate reports the catalog uniqueness violation for
+// a colliding family slot, using the same identity as publication conflicts.
+func OperatorFamilyMemberDuplicate(d Descriptor, context string) error {
+	err := bindingDuplicate(BindingClaim{Key: DescriptorNameKey(d)})
+	err.Context = context
+	return err
+}
+
+// OperatorFamilyOperatorDuplicate reports a reused implementation in the same
+// family and purpose, even when its strategy number is different.
+func OperatorFamilyOperatorDuplicate(member *OperatorFamilyOperator, context string) error {
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23505",
+		Message:             `duplicate key value violates unique constraint "pg_amop_opr_fam_index"`,
+		Detail:              fmt.Sprintf("Key (amopopr, amoppurpose, amopfamily)=(%d, %c, %d) already exists.", member.Operator, member.Purpose, member.Family),
+		Context:             context,
+		Schema:              "pg_catalog",
+		Table:               "pg_amop",
+		Constraint:          "pg_amop_opr_fam_index",
+	}
+}
+
+func bindingDuplicate(claim BindingClaim) *sqlstate.Error {
 	key := claim.Key
 	// Renaming/moving a table diagnoses the relation uniqueness index, even
 	// when its reciprocal rowtype was the first canonical conflicting claim.

@@ -20,12 +20,26 @@ func bindGinSupport(
 		return class, fmt.Errorf("stuntgres: unowned GIN provider capture")
 	}
 	if pgTrgmInstalledIndexClass(fact) {
+		if captured.GinIntarrayQueryType() != nil {
+			return class, fmt.Errorf("stuntgres: unexpected GIN intarray query formal")
+		}
 		return bindTrigramGinSupport(view, class, captured, fact, family)
 	}
 	if isHstoreSearchClass(view, fact) {
+		if captured.GinIntarrayQueryType() != nil {
+			return class, fmt.Errorf("stuntgres: unexpected GIN intarray query formal")
+		}
 		return bindHstoreGinSupport(view, class, captured, fact, family)
 	}
-	if profile, ok := LookupGinProfile(fact.Family); ok {
+	var slots ginIntarrayProfileSlots
+	profile, ok, err := resolveGinProfile(view, fact, &slots)
+	if err != nil {
+		return class, err
+	}
+	if !profile.Intarray && captured.GinIntarrayQueryType() != nil {
+		return class, fmt.Errorf("stuntgres: unexpected GIN intarray query formal")
+	}
+	if ok {
 		return bindGinProfile(view, class, captured, fact, family, profile)
 	}
 	input := ids.OID(2277)
@@ -157,7 +171,7 @@ func bindGinProfile(
 		declared, required := profile.SupportFor(slot)
 		member, exists := view.FamilySupport(fact.Family, input, input, slot)
 		if !required {
-			if exists {
+			if exists || captured.Support(int(slot)) != (sqltype.IndexSupport{}) {
 				return class, fmt.Errorf("stuntgres: unexpected GIN support member")
 			}
 			continue
@@ -172,13 +186,24 @@ func bindGinProfile(
 			return class, fmt.Errorf("stuntgres: invalid GIN support member")
 		}
 		var support sqltype.IndexSupport
-		if declared.Intrinsic {
-			if expected, ok := catalog.GinSupportRoutine(fact.Family, slot); !ok || expected != declared.Routine {
-				return class, fmt.Errorf("stuntgres: invalid GIN support identity")
-			}
+		if installed := profile.InstalledSupport(slot); declared.Intrinsic || installed {
 			proc, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: declared.Routine})
-			if !ok || catalog.ValidateGinSupport(proc) != nil {
+			if !ok || proc.Revision() == 0 {
 				return class, fmt.Errorf("stuntgres: unavailable GIN support capability")
+			}
+			if declared.Intrinsic {
+				providerFamily := fact.Family
+				if profile.Intarray {
+					providerFamily = 2745 // The released builtin ginarrayextract.
+				}
+				if expected, ok := catalog.GinSupportRoutine(providerFamily, slot); !ok || expected != declared.Routine {
+					return class, fmt.Errorf("stuntgres: invalid GIN support identity")
+				}
+				if err := catalog.ValidateGinSupport(proc); err != nil {
+					return class, err
+				}
+			} else if proc.GinSupport != 0 {
+				return class, fmt.Errorf("stuntgres: unavailable installed GIN support capability")
 			}
 			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
 				return class, err
@@ -195,6 +220,9 @@ func bindGinProfile(
 				FamilyRevision:  uint64(family.Revision()),
 				RoutineRevision: uint64(proc.Revision()),
 			}
+			if installed {
+				support.Provider = sqltype.IntarrayGINIndexSupport
+			}
 		} else {
 			var err error
 			support, err = selectNativeIndexSupport(view, uint32(fact.Family), uint32(input), uint32(input), slot)
@@ -207,6 +235,9 @@ func bindGinProfile(
 			}
 			support.Class = uint32(fact.Address().ObjectID)
 			support.ClassRevision = uint64(fact.Revision())
+		}
+		if profile.Intarray {
+			support.Authority = fact.Origin.Installation.IndexAuthority()
 		}
 		prior := captured.Support(int(slot))
 		if prior != (sqltype.IndexSupport{}) && prior != support {
@@ -238,12 +269,18 @@ func bindGinProfile(
 			OperatorRevision: uint64(operatorFact.Revision()),
 		}
 		if procedure, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operatorFact.Function}); ok {
+			if profile.Intarray && procedure.Revision() == 0 {
+				return class, fmt.Errorf("stuntgres: unavailable GIN intarray search routine")
+			}
 			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
 				return class, err
 			}
 			search.Routine = uint32(operatorFact.Function)
 			search.RoutineRevision = uint64(procedure.Revision())
 		} else {
+			if profile.Intarray {
+				return class, fmt.Errorf("stuntgres: unavailable GIN intarray search routine")
+			}
 			if err := GinMetadataOnlyOperator(view, operatorFact); err != nil {
 				return class, err
 			}
@@ -255,6 +292,21 @@ func bindGinProfile(
 			return class, fmt.Errorf("stuntgres: stale GIN search capture")
 		}
 		class = class.WithSearch(ordinal, search)
+		if profile.Intarray && strategy.Number == sqltype.GinIntarrayMatch {
+			query, ok := view.LookupType(sqltype.ID(strategy.Right))
+			prior := captured.GinIntarrayQueryType()
+			if !ok || !query.IsQueryInt() || prior != nil && prior != query {
+				return class, fmt.Errorf("stuntgres: stale GIN intarray query formal")
+			}
+			class = class.WithGinIntarrayQueryType(query)
+		}
+	}
+	if profile.Intarray {
+		for ordinal := len(profile.Strategies) + 1; ordinal <= sqltype.IndexSearchSlots; ordinal++ {
+			if captured.Search(ordinal) != (sqltype.IndexSearch{}) {
+				return class, fmt.Errorf("stuntgres: stale GIN search capture")
+			}
+		}
 	}
 	return class, nil
 }

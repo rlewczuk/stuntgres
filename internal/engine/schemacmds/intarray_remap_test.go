@@ -103,7 +103,8 @@ func TestIntarraySetRemap(t *testing.T) {
 	}
 	tv := target.CatalogRead()
 	destination := tv.MustExtension(tv.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "intarray"}))
-	if destination.Installation == original.Installation || len(destination.Installation.Members) != 49 || tv.CatalogOwner().Domain == sv.CatalogOwner().Domain {
+	if destination.Installation == original.Installation || len(destination.Installation.Members) != len(original.Installation.Members) ||
+		len(destination.Members) != len(original.Members) || tv.CatalogOwner().Domain == sv.CatalogOwner().Domain {
 		t.Fatal("destination retained source installation")
 	}
 	displacedProcedure := false
@@ -151,6 +152,19 @@ func TestIntarraySetRemap(t *testing.T) {
 	}
 	if err := extension.StockIntarray.ValidateExtension(tv, destination); err != nil {
 		t.Fatal(err)
+	}
+	classAddress := destination.Installation.Members[extension.IntarrayGINClassSlot]
+	class, ok := tv.OperatorClass(classAddress.ObjectID)
+	if !ok || class.Origin.Installation != destination.Installation || class.Family != destination.Installation.Members[extension.IntarrayGINFamilySlot].ObjectID {
+		t.Fatal("missing destination GIN declaration or family", class)
+	}
+	bindings, err := extension.IntarrayGINClassBindings(tv, class)
+	if err != nil || bindings.QueryType != destination.Installation.Members[0].ObjectID || bindings.Operators[4] != destination.Installation.Members[extension.IntarrayQueryOperatorStart].ObjectID {
+		t.Fatal("destination GIN graph retained source operand or operator identities", bindings, err)
+	}
+	sourceClass, _ := sv.OperatorClass(original.Installation.Members[extension.IntarrayGINClassSlot].ObjectID)
+	if _, err := extension.IntarrayGINClassBindings(tv, sourceClass); err == nil {
+		t.Fatal("source GIN ownership crossed the catalog replacement")
 	}
 	if target.Catalog.State.Get(namespace.Address()) != namespace {
 		t.Fatal("destination TEMP authority displaced")

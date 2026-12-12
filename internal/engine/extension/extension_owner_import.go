@@ -60,13 +60,16 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		countedImplementation, count := countedOwnerRelease(record.Name, record.Version)
 		stockCube := countedImplementation == StockCube && implementation == StockCube
 		stockLtree := countedImplementation == StockLtree && implementation == StockLtree
-		if record.Declarations != 0 && (implementation != countedImplementation || record.Declarations != count) {
+		stockIntarray := implementation == StockIntarray && record.Name == "intarray" && record.Version == StockIntarray.control.Version
+		if record.Declarations != 0 &&
+			!(implementation == countedImplementation && record.Declarations == count) &&
+			!(stockIntarray && ValidIntarrayMemberCount(record.Declarations)) {
 			return invalid()
 		}
 		var ext *catalog.Extension
 		if record.Present {
 			ext, ok = view.Extension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: record.Name}))
-			if !ok || ext.Version != record.Version {
+			if !ok || ext.Version != record.Version || stockIntarray && !ext.Installation.Valid() {
 				return invalid()
 			}
 			ns, ok := view.Namespace(ext.TargetNamespace)
@@ -93,6 +96,10 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				return invalid()
 			}
 			ltreeInstallation = ext.Installation
+		}
+		legacyIntarray := stockIntarray && record.Declarations == 0
+		if stockIntarray && ext != nil && !legacyIntarray && record.Declarations != len(ext.Installation.Members) {
+			return invalid()
 		}
 		var cohort ids.ObjectAddress
 		declarations := map[string]bool{}
@@ -132,7 +139,8 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				continue
 			}
 			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart ||
-				legacyLtree && *member.Declaration >= LtreeGiSTStorageTypeSlot {
+				legacyLtree && *member.Declaration >= LtreeGiSTStorageTypeSlot ||
+				legacyIntarray && *member.Declaration >= IntarrayGINQueryExtractSlot {
 				return invalid()
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
@@ -151,6 +159,9 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				if origin.Installation != ltreeInstallation {
 					return invalid()
 				}
+			}
+			if stockIntarray && !legacyIntarray && record.Declarations != len(origin.Installation.Members) {
+				return invalid()
 			}
 			declarations[declarationKey] = true
 			if cohort == (ids.ObjectAddress{}) {
@@ -323,6 +334,19 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				}
 			}
 		}
+		if legacyIntarray && ext != nil {
+			// A genuine uncounted predecessor cannot name any new GIN role.
+			// Only the exact complete live installer suffix may be implicit.
+			if err := validateLegacyIntarrayGIN(view, ext); err != nil {
+				return invalid()
+			}
+			for _, a := range ext.Installation.Members[IntarrayGINQueryExtractSlot:] {
+				if seen[a] {
+					return invalid()
+				}
+				seen[a] = true
+			}
+		}
 		// Missing survivor entries cannot silently erase authority or membership.
 		for _, d := range view.Descriptors() {
 			origin := catalog.DescriptorOrigin(d)
@@ -365,6 +389,42 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		view.State().SetDescriptor(a, d)
 	}
 	return len(replacements) != 0, nil
+}
+
+func validateLegacyIntarrayGIN(view catalog.Read, ext *catalog.Extension) error {
+	if err := validateInstallationHeader(view, ext, StockIntarray); err != nil {
+		return err
+	}
+	i := ext.Installation
+	if !ValidIntarrayMemberCount(len(i.Members)) {
+		return InvalidProviderDescriptor()
+	}
+	class, ok := view.OperatorClass(i.Members[IntarrayGINClassSlot].ObjectID)
+	if !ok || !intarrayInstalledRole(class, i, IntarrayGINClassSlot) {
+		return InvalidProviderDescriptor()
+	}
+	if _, err := IntarrayGINClassBindings(view, class); err != nil {
+		return err
+	}
+	for slot := IntarrayGINQueryExtractSlot; slot < len(i.Members); slot++ {
+		live, released := view.Get(i.Members[slot]), i.Declarations[slot]
+		if released == nil || !intarrayInstalledRole(live, i, slot) || catalog.ExtensionMembership(live) != ext.Address() ||
+			live.Namespace() != ext.TargetNamespace || live.Name() != released.Name() {
+			return InvalidProviderDescriptor()
+		}
+		owner, acl, _ := access.DescriptorACL(live)
+		releasedOwner, releasedACL, _ := access.DescriptorACL(released)
+		if owner != releasedOwner || !authorization.EqualACL(acl, releasedACL) {
+			return InvalidProviderDescriptor()
+		}
+		if p, ok := live.(*catalog.Procedure); ok {
+			r, ok := released.(*catalog.Procedure)
+			if !ok || p.Comment != r.Comment || p.Cost != r.Cost || p.Rows != r.Rows || p.Transforms != r.Transforms {
+				return InvalidProviderDescriptor()
+			}
+		}
+	}
+	return nil
 }
 
 func importMemberAuthority(d catalog.Descriptor, owner authorization.PrincipalRef, acl authorization.ACLValue, synthetic bool) (catalog.Descriptor, error) {

@@ -32,7 +32,7 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if p != StockIntarray || ext.Name() != "intarray" || ext.Version != p.control.Version || len(ext.Members) != IntarrayMemberCount {
+	if p != StockIntarray || ext.Name() != "intarray" || ext.Version != p.control.Version || !ValidIntarrayMemberCount(len(ext.Members)) {
 		return invalid()
 	}
 	for group := range 2 {
@@ -131,7 +131,15 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if err := p.validateSort(v, ext); err != nil {
 		return err
 	}
-	return p.validateQuery(v, ext)
+	if err := p.validateQuery(v, ext); err != nil {
+		return err
+	}
+	class, ok := v.OperatorClass(ext.Members[IntarrayGINClassSlot].ObjectID)
+	if !ok || !intarrayInstalledRole(class, ext.Installation, IntarrayGINClassSlot) {
+		return invalid()
+	}
+	_, err := IntarrayGINClassBindings(v, class)
+	return err
 }
 
 func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
@@ -140,10 +148,10 @@ func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 
 func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
-	id.count = IntarrayMemberCount
-	if len(in.ext.Members) != id.count ||
+	id.count = len(in.ext.Members)
+	if !ValidIntarrayMemberCount(id.count) ||
 		in.slot < 0 ||
-		in.slot >= IntarrayQueryOperatorStart ||
+		in.slot >= IntarrayQueryOperatorStart && (in.slot < IntarrayGINQueryExtractSlot || in.slot > IntarrayGINConsistentSlot) ||
 		in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart ||
 		in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart ||
 		in.slot == 0 ||
@@ -153,7 +161,14 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	installed := catalog.InstalledRoutineDeclaration{}
-	if in.slot >= IntarrayQueryProcedureStart {
+	if in.slot >= IntarrayGINQueryExtractSlot {
+		spec := intarrayGINRoutines[in.slot-IntarrayGINQueryExtractSlot]
+		if in.ext.Declarations[in.slot].Name() != spec.name {
+			return id, false
+		}
+		id.name, id.signature, id.result = spec.name, spec.signature, spec.result
+		installed.Parallel = 's'
+	} else if in.slot >= IntarrayQueryProcedureStart {
 		var ok bool
 		id, ok = intarrayQueryProcedureIdentity(in, id)
 		if !ok {

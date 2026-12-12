@@ -27,6 +27,7 @@ type IndexClass struct {
 	search                    [IndexSearchSlots]IndexSearch
 	trigramStorage            *Descriptor
 	ginHstore, ginHstoreTexts *Descriptor
+	ginIntarrayQuery          *Descriptor
 }
 
 // OID is the released identity. Unowned B-tree diagnostic classes do not
@@ -71,6 +72,7 @@ func (c IndexClass) SameIdentity(other IndexClass) bool {
 	c.search, other.search = [IndexSearchSlots]IndexSearch{}, [IndexSearchSlots]IndexSearch{}
 	c.trigramStorage, other.trigramStorage = nil, nil
 	c.ginHstore, other.ginHstore, c.ginHstoreTexts, other.ginHstoreTexts = nil, nil, nil, nil
+	c.ginIntarrayQuery, other.ginIntarrayQuery = nil, nil
 	c.Name, other.Name, c.Family, other.Family = "", "", "", ""
 	return c == other
 }
@@ -419,6 +421,7 @@ const (
 	IsnIndexSupport
 	TrigramIndexSupport
 	HstoreGinSupport
+	IntarrayGINIndexSupport
 )
 
 // IndexAuthority is an opaque process-local installed-provider token. Owners

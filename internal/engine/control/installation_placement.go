@@ -59,6 +59,30 @@ func (s *dumpScript) placeInstallation(
 	}
 	argumentView := s.Catalog.WithState(arguments)
 	groups := map[string][]providerReplay{}
+	if family := s.installation.intarrayGINFamilies[recipe]; family != nil {
+		identity, err := extension.OwnerIdentity(s.Catalog, family)
+		if err != nil {
+			return err
+		}
+		owner, err := s.DomainRoles.Descriptor(family.Owner)
+		if err != nil {
+			return err
+		}
+		const kind = "OPERATOR FAMILY"
+		signature := catalog.ProcedureSignature(identity.Signature)
+		groups[kind] = append(groups[kind], providerReplay{
+			original:   providerKey{item.schema, recipe.Declarations[extension.IntarrayGINClassSlot].Name(), signature},
+			current:    providerKey{identity.Schema, identity.Name, signature},
+			arguments:  identity.Signature,
+			family:     routineProvider,
+			objectKind: kind,
+		})
+		statement, err := extension.MemberSQL(s.Catalog, family)
+		if err != nil {
+			return err
+		}
+		*authority = append(*authority, replayAlter(statement)+" OWNER TO "+catalog.QuoteIdentifier(owner.Name)+";\n")
+	}
 	for _, d := range recipe.Declarations {
 		if _, ok := d.(*catalog.Type); ok {
 			continue

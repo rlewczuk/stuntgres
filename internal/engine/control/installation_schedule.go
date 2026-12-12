@@ -286,6 +286,16 @@ func (p *installationSchedule) install(index int) error {
 		if err := p.script.stageInstallationFamilies(item); err != nil {
 			return err
 		}
+		if family := p.script.installation.intarrayGINFamilies[item.recipe]; family != nil {
+			declaration := item.recipe.Declarations[extension.IntarrayGINClassSlot]
+			identity, err := extension.OwnerIdentity(p.script.Catalog, family)
+			if err != nil {
+				return err
+			}
+			p.script.installation.statements = append(p.script.installation.statements,
+				"CREATE OPERATOR FAMILY "+catalog.QuoteIdentifier(item.schema)+"."+catalog.QuoteIdentifier(declaration.Name())+
+					" USING "+catalog.Identifier(identity.Signature)+";\n")
+		}
 		bootstrap := "postgres"
 		if p.script.bootstrapName != "" {
 			bootstrap = catalog.QuoteIdentifier(p.script.bootstrapName)

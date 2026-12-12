@@ -21,8 +21,21 @@ const (
 	IntarrayQueryProcedureStart = 44
 	IntarrayQueryEstimatorSlot  = 46
 	IntarrayQueryOperatorStart  = 47
-	IntarrayMemberCount         = 49
+	intarrayQueryOperatorEnd    = 49
+
+	IntarrayGINQueryExtractSlot = intarrayQueryOperatorEnd
+	IntarrayGINConsistentSlot   = IntarrayGINQueryExtractSlot + 1
+	IntarrayGINClassSlot        = IntarrayGINConsistentSlot + 1
+	IntarrayFixedMemberCount    = IntarrayGINClassSlot + 1
+	IntarrayGINFamilySlot       = IntarrayFixedMemberCount
+	IntarrayMemberCount         = IntarrayGINFamilySlot + 1 // Fresh family.
+	IntarrayCompanionCount      = 2
 )
+
+// ValidIntarrayMemberCount reports the two admitted released recipe lengths.
+func ValidIntarrayMemberCount(count int) bool {
+	return count == IntarrayFixedMemberCount || count == IntarrayMemberCount
+}
 
 var intarrayTypeNames = [2]string{"query_int", "intbig_gkey"}
 var intarrayIONames = [4]string{"bqarr_in", "bqarr_out", "_intbig_in", "_intbig_out"}
@@ -41,7 +54,12 @@ var intarrayIOContexts = [4]string{
 // The original query_int slots remain stable; generated companions are expanded
 // by the ordinary extension installation path, not declared as extra roles.
 func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	ext.Members = make([]ids.ObjectAddress, IntarrayMemberCount)
+	count := IntarrayFixedMemberCount
+	family := stage.LookupName(catalog.FamilyNameKey(ext.TargetNamespace, intarrayGINMethod, intarrayGINName))
+	if family == (ids.ObjectAddress{}) {
+		count = IntarrayMemberCount
+	}
+	ext.Members = make([]ids.ObjectAddress, count)
 	for i := range ext.Members {
 		class := ids.ProcedureClassID
 		if i < IntarraySetProcedureStart && i%3 == 0 {
@@ -49,8 +67,13 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		}
 		if i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart ||
 			i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart ||
-			i >= IntarrayQueryOperatorStart {
+			i >= IntarrayQueryOperatorStart && i < intarrayQueryOperatorEnd {
 			class = ids.OperatorClassID
+		}
+		if i == IntarrayGINClassSlot {
+			class = ids.OperatorClassCatalogID
+		} else if i == IntarrayGINFamilySlot {
+			class = ids.OperatorFamilyClassID
 		}
 		oid, err := stage.AllocateOID()
 		if err != nil {
@@ -175,5 +198,8 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err := p.stageSort(stage, ext, owner); err != nil {
 		return err
 	}
-	return p.stageQuery(stage, ext, owner)
+	if err := p.stageQuery(stage, ext, owner); err != nil {
+		return err
+	}
+	return p.stageGIN(stage, ext, owner, family)
 }
