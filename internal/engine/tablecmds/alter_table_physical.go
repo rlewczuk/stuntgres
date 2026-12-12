@@ -146,26 +146,33 @@ func finishAlterPhysical(
 	); err != nil {
 		return core.Result{}, err
 	}
+	// validateSelectedRows captures the selected validator's CHECK snapshots
+	// and validates the same visible image: selected history, then projected
+	// writes/deletes. scope, ends, frontier and projectedDeletes are current at
+	// call time; callers pass the versions and writes they selected.
+	validateSelectedRows := func(validator table.AlterRowValidator, selectedVersions, selectedWrites []storage.RowVersion) error {
+		if validator.Checks != nil {
+			if err := CaptureCheckSnapshots(scope, validator.Checks); err != nil {
+				return err
+			}
+		}
+		return table.ValidateAddedConstraintRows(
+			AlterRowEvaluation(scope, catalog.Read{}),
+			validator,
+			selectedVersions,
+			ends,
+			frontier,
+			selectedWrites,
+			projectedDeletes,
+		)
+	}
 	if work.validityOnly {
 		if scanValidator, scan := table.PlanAlterScan(old, next, schema, false, physicalRows, nil, nil, validatedChecks, validatedAttributes, nil, nil); scan {
 			if headers != nil {
 				captured := storage.Relation{Versions: versions, Ends: ends, Headers: headers}
 				versions = storage.VisibleHeapVersions(&captured, frontier)
 			}
-			if scanValidator.Checks != nil {
-				if err := CaptureCheckSnapshots(scope, scanValidator.Checks); err != nil {
-					return core.Result{}, err
-				}
-			}
-			if err := table.ValidateAddedConstraintRows(
-				AlterRowEvaluation(scope, catalog.Read{}),
-				scanValidator,
-				versions,
-				ends,
-				frontier,
-				projectedWrites,
-				projectedDeletes,
-			); err != nil {
+			if err := validateSelectedRows(scanValidator, versions, projectedWrites); err != nil {
 				return core.Result{}, err
 			}
 		}
@@ -319,20 +326,7 @@ func finishAlterPhysical(
 			versions = storage.VisibleHeapVersions(replacement, frontier)
 			projectedWrites = storage.EffectiveHeapRows(projectedWrites, replacement.Headers)
 		}
-		if scanValidator.Checks != nil {
-			if err := CaptureCheckSnapshots(scope, scanValidator.Checks); err != nil {
-				return core.Result{}, err
-			}
-		}
-		if err := table.ValidateAddedConstraintRows(
-			AlterRowEvaluation(scope, catalog.Read{}),
-			scanValidator,
-			versions,
-			ends,
-			frontier,
-			projectedWrites,
-			projectedDeletes,
-		); err != nil {
+		if err := validateSelectedRows(scanValidator, versions, projectedWrites); err != nil {
 			return core.Result{}, err
 		}
 	}
