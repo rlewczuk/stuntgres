@@ -253,8 +253,8 @@ func AttributeRow(
 		}
 	}
 	if definition := relation.SQLIndex; definition != nil && metadata.Number > 0 && !metadata.Dropped && int(metadata.Number) <= len(definition.Keys) {
-		if options := definition.Keys[metadata.Number-1].ClassOptions; options.Explicit {
-			row[22] = checked(foreignOptionsValue(source.Columns[22].Usage.Type, []catalog.ForeignOption{{Name: "siglen", Value: options.Text}}))
+		if options := definition.Keys[metadata.Number-1].ClassOptions; options.OptionName() != "" {
+			row[22] = checked(foreignOptionsValue(source.Columns[22].Usage.Type, []catalog.ForeignOption{{Name: options.OptionName(), Value: options.Text}}))
 		}
 	}
 	if relation.Foreign != nil && metadata.Number > 0 && !metadata.Dropped {

@@ -547,7 +547,8 @@ func testIntarrayGINLegacyOwnerReplay(t *testing.T) {
 			filtered.WriteString(line)
 			continue
 		}
-		if strings.Contains(s, "ginint4_queryextract") || strings.Contains(s, "ginint4_consistent") || strings.Contains(s, "gin__int_ops") {
+		if strings.Contains(s, "ginint4_queryextract") || strings.Contains(s, "ginint4_consistent") || strings.Contains(s, "gin__int_ops") ||
+			strings.Contains(s, "g_int_") || strings.Contains(s, "g_intbig_") || strings.Contains(s, "gist__int_ops") || strings.Contains(s, "gist__intbig_ops") {
 			continue
 		}
 		if s != "" {
@@ -560,11 +561,12 @@ func testIntarrayGINLegacyOwnerReplay(t *testing.T) {
 	}
 	legacy := record
 	legacy.Declarations = 0
+	const firstIndexSlot = extension.IntarrayQueryOperatorStart + 2
 	legacy.Members = slices.DeleteFunc(slices.Clone(record.Members), func(m extension.MemberOwner) bool {
-		return m.Declaration != nil && *m.Declaration >= extension.IntarrayGINQueryExtractSlot
+		return m.Declaration != nil && *m.Declaration >= firstIndexSlot
 	})
-	if len(legacy.Members) != len(record.Members)-4 {
-		t.Fatalf("expected 4 stripped GIN roles, got %d -> %d", len(record.Members), len(legacy.Members))
+	if wantStripped := extension.IntarrayMemberCount - firstIndexSlot; len(legacy.Members) != len(record.Members)-wantStripped {
+		t.Fatalf("expected %d stripped index roles, got %d -> %d", wantStripped, len(record.Members), len(legacy.Members))
 	}
 	legacyLine, err := marker.Line(extension.OwnersMarker, legacy)
 	if err != nil {

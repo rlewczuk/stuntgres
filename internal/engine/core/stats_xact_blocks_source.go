@@ -336,4 +336,8 @@ func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.So
 	for i := range source.TrigramIndexes {
 		source.TrigramIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.TrigramIndexes[i].Address)
 	}
+	for i := range source.IntarrayGiSTIndexes {
+		capture := &source.IntarrayGiSTIndexes[i]
+		capture.ReadLease = e.captureReadLeaseLocked(scope, source, capture.Address)
+	}
 }

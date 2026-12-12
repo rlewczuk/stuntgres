@@ -64,6 +64,7 @@ type Capture struct {
 	Operators             []*catalog.Operator
 	AccessMethods         []*catalog.AccessMethod
 	OperatorFamilies      []catalog.Descriptor
+	operatorFamilyDrops   []index.OperatorFamilyMemberDrop
 	OwnedRoutines         []*catalog.Procedure
 	Transforms            []*catalog.Transform
 	EventTriggers         []*catalog.EventTrigger

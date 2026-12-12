@@ -140,7 +140,7 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			}
 			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart ||
 				legacyLtree && *member.Declaration >= LtreeGiSTStorageTypeSlot ||
-				legacyIntarray && *member.Declaration >= IntarrayGINQueryExtractSlot {
+				legacyIntarray && *member.Declaration >= intarrayGiSTProcedureStart {
 				return invalid()
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
@@ -281,13 +281,12 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		}
 		cohorts[cohort] = true
 		if legacyCube {
-			// Only the installer can supply the entire appended GiST suffix
-			// for a predecessor record. The normal scan still requires every
-			// surviving declaration from that predecessor.
+			// Only the installer can supply the entire appended suffix for a
+			// predecessor. The normal scan still requires every old survivor.
 			if err := validateLegacyCubeGiST(view, ext); err != nil {
 				return invalid()
 			}
-			for _, a := range ext.Installation.Members[cubeGiSTProcedureStart:] {
+			for _, a := range ext.Installation.Members[cubeGiSTProcedureStart:CubeMemberCount] {
 				if seen[a] {
 					return invalid()
 				}
@@ -335,12 +334,15 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			}
 		}
 		if legacyIntarray && ext != nil {
-			// A genuine uncounted predecessor cannot name any new GIN role.
+			// A genuine uncounted predecessor cannot name any new GiST or GIN role.
 			// Only the exact complete live installer suffix may be implicit.
+			if err := validateLegacyIntarrayGiST(view, ext); err != nil {
+				return invalid()
+			}
 			if err := validateLegacyIntarrayGIN(view, ext); err != nil {
 				return invalid()
 			}
-			for _, a := range ext.Installation.Members[IntarrayGINQueryExtractSlot:] {
+			for _, a := range ext.Installation.Members[intarrayGiSTProcedureStart:] {
 				if seen[a] {
 					return invalid()
 				}
@@ -403,7 +405,7 @@ func validateLegacyIntarrayGIN(view catalog.Read, ext *catalog.Extension) error 
 	if !ok || !intarrayInstalledRole(class, i, IntarrayGINClassSlot) {
 		return InvalidProviderDescriptor()
 	}
-	if _, err := IntarrayGINClassBindings(view, class); err != nil {
+	if _, err := intarrayGINClassBindings(view, class, ext); err != nil {
 		return err
 	}
 	for slot := IntarrayGINQueryExtractSlot; slot < len(i.Members); slot++ {

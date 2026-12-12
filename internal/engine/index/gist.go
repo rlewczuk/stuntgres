@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/routine"
 )
 
@@ -45,8 +46,29 @@ func bindLogicalKeys(view catalog.Read, parent *catalog.Relation, d *catalog.Ind
 		if !admitted || !key.Class.Accepts(u.Type) || key.Desc || key.NullsFirst {
 			return o, fmt.Errorf("stuntgres: invalid logical index key")
 		}
-		if err := validateClassOptions(view, key); err != nil {
+		effectiveOption, err := validateClassOptions(view, key)
+		if err != nil {
 			return o, err
+		}
+		if d.Method == catalog.GistMethod {
+			var limit int
+			switch extension.IntarrayGiSTSupportKind(view, class, 3) {
+			case extension.IntarrayGiSTRange:
+				if effectiveOption == 0 {
+					// Without a live options member, compress still has its
+					// own default; an explicit capture was rejected above.
+					effectiveOption = defaultIntarrayGiSTNumranges
+				}
+				limit = int(2*effectiveOption - 1)
+			case extension.IntarrayGiSTSignature:
+				limit = -1
+			}
+			if limit != 0 {
+				if o.intarrayLimits == nil {
+					o.intarrayLimits = make([]int, len(d.Keys))
+				}
+				o.intarrayLimits[i] = limit
+			}
 		}
 		if key.Derived != nil {
 			if key.Derived.Definition == nil || key.Derived.Execution == nil {

@@ -195,7 +195,7 @@ func (s *candidateSelection) next(child *Stage) (int, bool) {
 	i := s.Occurrences[s.Position]
 	s.Position++
 	child.observeIndexedRead(s.BtreeRangeName)
-	if s.Position > s.Fetched && (s.Simple || s.Bloom != nil || s.Trigram != nil) {
+	if s.Position > s.Fetched && (s.Simple || s.Bloom != nil || s.Trigram != nil || s.IntarrayGiST != nil) {
 		if s.Simple {
 			s.Access.Record(0, 0, 1)
 		} else {

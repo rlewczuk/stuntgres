@@ -79,6 +79,11 @@ func TestIntarraySortProviderIdentity(t *testing.T) {
 			},
 			func(p *catalog.Procedure) {
 				o := *p.Origin
+				o.Declaration = extension.IntarrayMemberCount
+				p.Origin = &o
+			},
+			func(p *catalog.Procedure) {
+				o := *p.Origin
 				copied := *o.Installation
 				o.Installation = &copied
 				p.Origin = &o

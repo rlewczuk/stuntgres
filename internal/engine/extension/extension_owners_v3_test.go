@@ -109,6 +109,13 @@ func TestExtensionOwnerV3DeclarationCount(t *testing.T) {
 		{"ltree wrong version", "ltree", "1.2", `,"declarations":108`, -1},
 		{"ltree noninteger", "ltree", "1.3", `,"declarations":108.0`, -1},
 		{"ltree string", "ltree", "1.3", `,"declarations":"108"`, -1},
+		{"intarray current", "intarray", "1.5", `,"declarations":73`, 73},
+		{"intarray current reused family", "intarray", "1.5", `,"declarations":72`, 72},
+		{"intarray predecessor", "intarray", "1.5", "", 0},
+		{"intarray explicit zero", "intarray", "1.5", `,"declarations":0`, -1},
+		{"intarray explicit predecessor", "intarray", "1.5", `,"declarations":49`, -1},
+		{"intarray unknown count", "intarray", "1.5", `,"declarations":74`, -1},
+		{"intarray wrong version", "intarray", "1.4", `,"declarations":73`, -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			data := `{"name":"` + tt.provider + `","version":"` + tt.version +

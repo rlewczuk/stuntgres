@@ -51,9 +51,9 @@ func BloomRootCompatible(view catalog.Read, parent, index *catalog.Relation, car
 	return true
 }
 
-// CaptureBloomIndexesLocked shares the committed source frontier and mutex
-// authority with hash capture. A failed coverage proof always leaves a scan.
-func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
+// CaptureLogicalIndexesLocked borrows bloom and intarray GiST roots from the
+// same committed frontier as the heap prefix. The caller holds Engine.mu.
+func CaptureLogicalIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
 	if !in.Eligible ||
 		mark.Mode != 0 ||
 		source == nil ||
@@ -80,11 +80,23 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 	}
 	for indexAddress, carrier := range in.Roots {
 		index, ok := data.Catalog.Relation(indexAddress)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != address || !BloomRootCompatible(data.Catalog, leaf.Relation, index, carrier) {
+		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != address {
+			continue
+		}
+		if index.SQLIndex.Method != catalog.GistMethod && (carrier == nil || carrier.Bloom == nil) {
 			continue
 		}
 		live, ok := in.Live.Relation(indexAddress)
 		if !ok || !SameIndexKeySemantics(index, live) {
+			continue
+		}
+		if index.SQLIndex.Method == catalog.GistMethod {
+			if err := captureIntarrayGiSTIndexLocked(in.Factory, data.Catalog, leaf.Relation, index, carrier, source); err != nil {
+				return err
+			}
+			continue
+		}
+		if !BloomRootCompatible(data.Catalog, leaf.Relation, index, carrier) {
 			continue
 		}
 		root := carrier.Bloom
@@ -111,6 +123,9 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 		})
 	}
 	slices.SortFunc(source.Heap.BloomIndexes, func(a, b exec.CapturedBloomIndex) int {
+		return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID)
+	})
+	slices.SortFunc(source.IntarrayGiSTIndexes, func(a, b exec.CapturedIntarrayGiSTIndex) int {
 		return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID)
 	})
 	return nil

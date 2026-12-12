@@ -2,6 +2,7 @@ package schemacmds_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -78,6 +79,25 @@ func TestIntarrayProviderRemap(t *testing.T) {
 		if got, err := targetArray.Output(t.Context(), mapped); err != nil || got != text {
 			t.Fatal("destination array codec", got, err)
 		}
+	}
+	from, to := original.Installation.Members, installed.Installation.Members
+	sourceUnion, union := sourceView.MustProcedure(from[58]), view.MustProcedure(to[58])
+	sourceSame, same := sourceView.MustProcedure(from[63]), view.MustProcedure(to[63])
+	if sourceUnion.Signature != "2281,2281" || union.Signature != sourceUnion.Signature ||
+		sourceUnion.Result != before.Address().ObjectID || union.Result != after.Address().ObjectID ||
+		sourceSame.Signature != catalog.ProcedureSignature(fmt.Sprintf("%d,%d,2281", before.Address().ObjectID, before.Address().ObjectID)) ||
+		same.Signature != catalog.ProcedureSignature(fmt.Sprintf("%d,%d,2281", after.Address().ObjectID, after.Address().ObjectID)) {
+		t.Fatal("big GiST callback signatures/results did not retain their own installations", sourceUnion, union, sourceSame, same)
+	}
+	big, ok := view.IndexClass(to[68].ObjectID)
+	if !ok || big.StorageOID() != uint32(after.Address().ObjectID) || big.FamilyOID() != uint32(to[67].ObjectID) ||
+		extension.IntarrayGiSTSupportKind(view, big, 2) != extension.IntarrayGiSTSignature ||
+		extension.IntarrayGiSTSupportKind(view, big, 7) != extension.IntarrayGiSTSignature {
+		t.Fatal("big GiST class/support graph did not rebind to destination")
+	}
+	query, ok := extension.IntarrayGiSTStrategy(view, big, 20)
+	if !ok || query.Address() != to[47] || query.Right != to[0].ObjectID {
+		t.Fatal("GiST query strategy lost destination type/operator identities", query)
 	}
 	if err := engine.Reset(t.Context(), source); err != nil {
 		t.Fatal(err)

@@ -356,6 +356,13 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 		}
 		if candidates == nil {
+			candidates, err = intarrayGiSTFilterCandidates(ctx, state, n, child.Source)
+			if err != nil {
+				child.Close()
+				return Stage{}, err
+			}
+		}
+		if candidates == nil {
 			candidates, err = catalogRootCandidates(ctx, state, n, &child)
 			if err != nil {
 				child.Close()
@@ -390,7 +397,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 				return false, err
 			}
 			// Captured candidate ordinals belong to the child's previous rows.
-			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil || out.HashCandidates.Trigram != nil) {
+			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil || out.HashCandidates.Trigram != nil || out.HashCandidates.IntarrayGiST != nil) {
 				out.HashCandidates = nil
 			}
 		} else {

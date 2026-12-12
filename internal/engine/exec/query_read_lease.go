@@ -98,6 +98,7 @@ func (s *Source) finishBtreeReadLeases() {
 			index.ReadLease.Close()
 		}
 	}
+	s.finishIntarrayGiSTReadLeases()
 }
 func (s *Stage) drainReadLeases() {
 	if !s.readSource || s.Source == nil || s.Source.Inheritance.Segments == nil {

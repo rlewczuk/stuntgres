@@ -88,6 +88,7 @@ type dumpCollection struct {
 	*Capture
 	source                 Source
 	recreatedFamilyMembers map[ids.ObjectAddress]catalog.Descriptor
+	stockFamilyMembers     map[ids.ObjectAddress]bool
 }
 
 // Collect builds the builtin-schema preamble, then hands every descriptor of
@@ -160,6 +161,7 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 			return nil, err
 		}
 	}
+	c.finishOperatorFamilyCollection()
 	if err := c.captureGin(ctx); err != nil {
 		return nil, err
 	}

@@ -21,9 +21,9 @@ const (
 	IntarrayQueryProcedureStart = 44
 	IntarrayQueryEstimatorSlot  = 46
 	IntarrayQueryOperatorStart  = 47
-	intarrayQueryOperatorEnd    = 49
+	intarrayQueryOperatorEnd    = intarrayGiSTProcedureStart
 
-	IntarrayGINQueryExtractSlot = intarrayQueryOperatorEnd
+	IntarrayGINQueryExtractSlot = intarrayGiSTMemberCount
 	IntarrayGINConsistentSlot   = IntarrayGINQueryExtractSlot + 1
 	IntarrayGINClassSlot        = IntarrayGINConsistentSlot + 1
 	IntarrayFixedMemberCount    = IntarrayGINClassSlot + 1
@@ -62,18 +62,17 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	ext.Members = make([]ids.ObjectAddress, count)
 	for i := range ext.Members {
 		class := ids.ProcedureClassID
-		if i < IntarraySetProcedureStart && i%3 == 0 {
+		switch {
+		case i < IntarraySetProcedureStart && i%3 == 0:
 			class = ids.TypeClassID
-		}
-		if i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart ||
-			i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart ||
-			i >= IntarrayQueryOperatorStart && i < intarrayQueryOperatorEnd {
+		case i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart,
+			i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart,
+			i >= IntarrayQueryOperatorStart && i < intarrayQueryOperatorEnd:
 			class = ids.OperatorClassID
-		}
-		if i == IntarrayGINClassSlot {
-			class = ids.OperatorClassCatalogID
-		} else if i == IntarrayGINFamilySlot {
+		case i == intarrayGiSTRangeFamily || i == intarrayGiSTBigFamily || i == IntarrayGINFamilySlot:
 			class = ids.OperatorFamilyClassID
+		case i == intarrayGiSTRangeClass || i == intarrayGiSTBigClass || i == IntarrayGINClassSlot:
+			class = ids.OperatorClassCatalogID
 		}
 		oid, err := stage.AllocateOID()
 		if err != nil {
@@ -199,6 +198,9 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		return err
 	}
 	if err := p.stageQuery(stage, ext, owner); err != nil {
+		return err
+	}
+	if err := p.stageGiST(stage, ext, owner); err != nil {
 		return err
 	}
 	return p.stageGIN(stage, ext, owner, family)

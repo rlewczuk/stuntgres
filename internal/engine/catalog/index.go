@@ -18,9 +18,11 @@ type IndexKey struct {
 	ClassOptions     IndexClassOptions
 }
 
-// IndexClassOptions retains the sole native per-key option without shared
-// mutable storage. Absent options stay absent in catalogs and SQL replay.
+// IndexClassOptions is a comparable capture of the supplied option. The
+// zero value is absent; Text preserves spelling independently of Value.
 type IndexClassOptions struct {
+	Name     string
+	Value    int64
 	Siglen   int64
 	Text     string
 	Explicit bool
@@ -33,6 +35,16 @@ func (o IndexClassOptions) EffectiveSiglen() int64 {
 	return 124
 }
 
+func (o IndexClassOptions) OptionName() string {
+	if o.Name != "" {
+		return o.Name
+	}
+	if o.Explicit {
+		return "siglen"
+	}
+	return ""
+}
+
 type IndexDefinition struct {
 	Method             IndexMethod
 	Catalog            *CatalogIndexIdentity // Declared system catalog index provenance.
@@ -41,6 +53,7 @@ type IndexDefinition struct {
 	PartitionParent    ids.ObjectAddress
 	Keys               []IndexKey
 	Include            []int32
+	CheckedGiSTLeaf    bool // Enroll writes before RETURNING; not callback authority.
 	Unique             bool
 	NullsNotDistinct   bool
 	ReplicaIdentity    bool

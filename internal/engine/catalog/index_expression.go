@@ -18,12 +18,10 @@ func (d *IndexDefinition) HasRuntimeDomainConversion() bool {
 	return d.HasRuntimeDomainKeyConversion()
 }
 
-// Callable index recipes must run on the produced tuple before RETURNING.
-// Reuse the tracked insertion output so publication does not call them twice.
-// Plain-column non-GIN indexes retain their allocation-free insertion path.
-// GIN retains actual produced placement before RETURNING or later reloptions.
+// Callable index recipes and checked leaves must run on the produced tuple
+// before RETURNING. Publication reuses their outputs, including GIN placement.
 func (d *IndexDefinition) RequiresInsertionOutput() bool {
-	if d.Method == GinMethod || d.HasRuntimeDomainConversion() {
+	if d.CheckedGiSTLeaf || d.Method == GinMethod || d.HasRuntimeDomainConversion() {
 		return true
 	}
 	if d.Predicate != nil {

@@ -645,7 +645,7 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 	if err := index.CaptureHashIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
-	if err := index.CaptureBloomIndexesLocked(in, leaf, source, mark); err != nil {
+	if err := index.CaptureLogicalIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
 	if !scope.PlannerMethods.NoIndexScan && scope.PendingCatalog() == nil && !scope.QueryLockContext.RowMarked() &&

@@ -276,13 +276,15 @@ func remapDescriptor(
 				n.Signature = catalog.ProcedureSignature(strings.Join(parts, ","))
 			}
 		}
-		if SegProviderOf(&n) != nil || IntarrayProviderOf(&n) != nil || CitextProviderOf(&n) != nil {
-			// Provider validation owns these immutable formal signatures.
-			// Binary predicates remap installed inputs while retaining builtin BOOL.
+		intarray := IntarrayProviderOf(d) != nil
+		if SegProviderOf(&n) != nil || intarray || CitextProviderOf(&n) != nil {
+			// Intarray's big GiST union returns its installed key type from
+			// internal-only formals; its same callback uses the type in formals.
 			citextConversion := CitextProviderOf(d) == StockCitext && (d.Signature == "1042" || d.Signature == "16" || d.Signature == "869")
-			if d.Signature == "2275" || citextConversion {
+			if d.Signature == "2275" || citextConversion || intarray {
 				n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
-			} else {
+			}
+			if d.Signature != "2275" && !citextConversion {
 				parts := strings.Split(string(n.Signature), ",")
 				for i, part := range parts {
 					if oid, err := strconv.ParseUint(part, 10, 32); err == nil {

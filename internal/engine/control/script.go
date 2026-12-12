@@ -565,6 +565,9 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 // declarations and the operators' deferred link statements.
 func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID) error {
 	var err error
+	if err := s.renderOperatorFamilyDrops(); err != nil {
+		return err
+	}
 	// Omit only checks with their own later real ALTER declaration. The
 	// catalog and retained runtime domain metadata remain untouched.
 	domains := make(map[ids.OID]*catalog.Type, len(s.types.domainNodes))

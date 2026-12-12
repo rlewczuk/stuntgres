@@ -51,7 +51,7 @@ func BindGinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexD
 				return nil, err
 			}
 		}
-		if err := validateClassOptions(view, key); err != nil {
+		if _, err := validateClassOptions(view, key); err != nil {
 			return nil, err
 		}
 	}

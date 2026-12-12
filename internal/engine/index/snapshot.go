@@ -246,6 +246,20 @@ func (snapshot *Snapshot) TransportRows(
 					return nil, ids.ErrCatalogReplaced
 				}
 			}
+			// Checked plain intarray keys share their exact heap box. Once
+			// the source key/slot has been proved, the destination row owns
+			// the remapped array; do not recursively remint a second copy.
+			var plainSlots [32]int
+			var sourceSlots []int
+			if len(ordering.intarrayLimits) != 0 && len(ordering.Keys) <= len(plainSlots) {
+				sourceSlots = plainSlots[:len(ordering.Keys)]
+				for i, key := range source.Index.SQLIndex.Keys {
+					sourceSlots[i] = -1
+					if ordering.intarrayLimits[i] != 0 && ordering.Slots[i] >= 0 && key.Derived == nil {
+						sourceSlots[i] = slices.Index(source.Parent.Attributes, key.Attribute)
+					}
+				}
+			}
 			entries := make([]storage.IndexEntry, 0, min(len(source.Root.Entries), len(store.Versions)))
 			ginMainCount := 0
 			var pendingIdentities map[RowIdentity]bool
@@ -265,12 +279,27 @@ func (snapshot *Snapshot) TransportRows(
 				if !ok {
 					continue
 				}
+				row := &store.Versions[position]
+				var oldRow *storage.RowVersion
+				if sourceSlots != nil && entry.Position >= 0 && entry.Position < len(source.Store.Versions) {
+					previous := &source.Store.Versions[entry.Position]
+					if previous.Row == entry.Row && previous.Version == entry.Version {
+						oldRow = previous
+					}
+				}
 				keys := entry.Keys
 				copied := false
 				for i, value := range entry.Keys {
-					rebound, err := snapshot.Datum(value, usage[i].Type, collation, next.ACLItemImport())
-					if err != nil {
-						return nil, err
+					var rebound sqltype.Value
+					if oldRow != nil && sourceSlots[i] >= 0 && sourceSlots[i] < len(oldRow.Values) &&
+						oldRow.Values[sourceSlots[i]] == value && ordering.Slots[i] < len(row.Values) &&
+						row.Values[ordering.Slots[i]].Type() == usage[i].Type {
+						rebound = row.Values[ordering.Slots[i]]
+					} else {
+						rebound, err = snapshot.Datum(value, usage[i].Type, collation, next.ACLItemImport())
+						if err != nil {
+							return nil, err
+						}
 					}
 					if rebound != value {
 						if !copied {
@@ -280,7 +309,6 @@ func (snapshot *Snapshot) TransportRows(
 						keys[i] = rebound
 					}
 				}
-				row := store.Versions[position]
 				mapped := storage.IndexEntry{Keys: keys, Row: row.Row, Version: row.Version, Position: position}
 				entries = append(entries, mapped)
 				if source.Root.Gin != nil && ginGeneration == nil && !pendingIdentities[RowIdentity{Row: entry.Row, Version: entry.Version}] {

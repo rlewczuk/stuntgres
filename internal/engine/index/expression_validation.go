@@ -11,11 +11,9 @@ import (
 	"stuntgres/internal/engine/visibility"
 )
 
-// ValidatePrivateExpressions evaluates the derived keys and predicates of
-// view's ready, live indexes over the staged private rows, so derived-key
-// errors surface before the rows are installed rather than at COMMIT. Indexes
-// with runtime domain conversions and all GIN member versions retain actual
-// outputs for host-free publication and monotonic physical placement.
+// ValidatePrivateExpressions checks derived keys, predicates and checked leaves
+// before the staged private rows are installed rather than at COMMIT. Checked
+// leaves, runtime domain conversions and GIN retain actual insertion outputs.
 // The rows that gain outputs are cloned and written back into staged. Admission
 // owns the rows; view and the execution trees are immutable.
 func ValidatePrivateExpressions(
@@ -32,7 +30,8 @@ func ValidatePrivateExpressions(
 		if len(rows) == 0 {
 			continue
 		}
-		if idx.SQLIndex.Predicate == nil && idx.SQLIndex.Method != catalog.GinMethod {
+		retainOutputs := idx.SQLIndex.CheckedGiSTLeaf || idx.SQLIndex.Method == catalog.GinMethod
+		if idx.SQLIndex.Predicate == nil && !retainOutputs {
 			derived := false
 			for _, key := range idx.SQLIndex.Keys {
 				derived = derived || key.Derived != nil
@@ -41,24 +40,13 @@ func ValidatePrivateExpressions(
 				continue
 			}
 		}
-		pending := idx.SQLIndex.HasRuntimeDomainConversion() || idx.SQLIndex.Method == catalog.GinMethod
+		retainOutputs = retainOutputs || idx.SQLIndex.HasRuntimeDomainConversion()
 		var ordering Ordering
 		var hash storage.HashBinding
 		var preparation ExecutionPreparation
 		parent, ok := view.Relation(idx.SQLIndex.Parent)
 		if !ok {
 			return ids.ErrCatalogReplaced
-		}
-		if pending {
-			var err error
-			if idx.SQLIndex.Method == catalog.HashMethod {
-				hash, err = BindHashIndex(view, parent, idx.SQLIndex)
-			} else {
-				ordering, err = bindIndexKeys(view, parent, idx.SQLIndex)
-			}
-			if err != nil {
-				return err
-			}
 		}
 		copied := false
 		for i, row := range rows {
@@ -73,7 +61,20 @@ func ValidatePrivateExpressions(
 				// membership/key under the captured index semantics.
 				continue
 			}
-			if pending {
+			if retainOutputs {
+				if !copied {
+					// The statement's own outputs can satisfy the entire
+					// batch without binding a second key program.
+					var err error
+					if idx.SQLIndex.Method == catalog.HashMethod {
+						hash, err = BindHashIndex(view, parent, idx.SQLIndex)
+					} else {
+						ordering, err = bindIndexKeys(view, parent, idx.SQLIndex)
+					}
+					if err != nil {
+						return err
+					}
+				}
 				output, err := materializeIndexOutput(evaluation, &preparation, parent, idx, &ordering, &hash, row.Values)
 				if err != nil {
 					return err

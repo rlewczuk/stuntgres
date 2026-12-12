@@ -93,8 +93,7 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 				return err
 			}
 		}
-		definition.Keys[i].ClassOptions, err = BindClassOptions(view, definition.Keys[i].Class, s.Keys[i].Options)
-		if err != nil {
+		if err := bindDefinitionClassOptions(view, definition, i, s.Keys[i].Options); err != nil {
 			return err
 		}
 	}

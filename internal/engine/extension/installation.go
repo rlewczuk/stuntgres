@@ -54,6 +54,21 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 				return err
 			}
 		}
+		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockIntarray {
+			if class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot {
+				// Current installation admission checks the declaration, not
+				// optional surviving family rows. A retired callback invalidates
+				// new class binding without revoking unrelated declarations.
+				if _, ok := intarrayGINClassInstallation(v, class); !ok {
+					return fmt.Errorf("stuntgres: invalid installed intarray GIN class declaration")
+				}
+			} else {
+				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+				if err := ValidateIntarrayGiSTClassBindings(v, class, family); err != nil {
+					return err
+				}
+			}
+		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockIsn {
 			if err := ValidateIsnClassBindings(v, class); err != nil {
 				return err
@@ -67,15 +82,6 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockBtreeGin {
 			if _, err := BtreeGinClassBindings(v, class); err != nil {
 				return err
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin != nil && class.Origin.Installation.Implementation == StockIntarray &&
-			(class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot) {
-			// Current installation admission checks the declaration, not
-			// optional surviving family rows. A retired callback invalidates
-			// new class binding without revoking unrelated declarations.
-			if _, ok := intarrayGINClassInstallation(v, class); !ok {
-				return fmt.Errorf("stuntgres: invalid installed intarray GIN class declaration")
 			}
 		}
 	}

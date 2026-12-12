@@ -100,6 +100,9 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 		if err := extension.ValidateLtreeGiSTClassBindings(view, fact, family); err != nil {
 			return class, err
 		}
+		if err := extension.ValidateIntarrayGiSTClassBindings(view, fact, family); err != nil {
+			return class, err
+		}
 	}
 	if class.IsGiST() || class.IsSPGiST() {
 		return class, nil

@@ -182,11 +182,9 @@ func PrepareCreate(
 	}
 	// The released provider-options phase follows catalog name admission.
 	for i, raw := range s.Keys {
-		options, err := BindClassOptions(view, definition.Keys[i].Class, raw.Options)
-		if err != nil {
+		if err := bindDefinitionClassOptions(view, definition, i, raw.Options); err != nil {
 			return CreatePlan{}, err
 		}
-		definition.Keys[i].ClassOptions = options
 	}
 	definition.Unique, definition.NullsNotDistinct = s.Unique, s.NullsNotDistinct
 	if s.Unique && s.Concurrent.Character == 0 && !trusted {

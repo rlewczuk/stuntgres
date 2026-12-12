@@ -5,6 +5,7 @@ package parser
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -266,11 +267,12 @@ func numberValue(tok lexeme, sign string) Value {
 // stringify in decimal, while fractional or oversized tokens retain their text.
 func indexOptionNumber(tok lexeme, negative bool) lexeme {
 	value := numberValue(tok, "")
-	if value.Kind == IntegerValue && value.Integer <= 1<<31-1 {
+	if value.Kind == IntegerValue && value.Integer <= math.MaxInt32 {
+		n := value.Integer
 		if negative {
-			value.Integer = -value.Integer
+			n = -n
 		}
-		tok.text = strconv.FormatInt(value.Integer, 10)
+		tok.text = strconv.FormatInt(n, 10)
 	} else if negative {
 		tok.text = "-" + tok.text
 	}

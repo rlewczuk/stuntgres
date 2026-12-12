@@ -165,7 +165,7 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 				sql.WriteString(stored.CollationDisplayName(view, presented.Collation, presentation.Path))
 			}
 		}
-		if presented.ExplicitClass || presented.ClassOptions.Explicit {
+		if presented.ExplicitClass || presented.ClassOptions.OptionName() != "" {
 			class, exists := view.OperatorClass(ids.OID(presented.Class.OID()))
 			if !exists {
 				return "", fmt.Errorf("stuntgres: missing index operator class")
@@ -193,8 +193,13 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 				sql.WriteString(identifier(schema.Name()) + ".")
 			}
 			sql.WriteString(identifier(class.Name()))
-			if options := presented.ClassOptions; options.Explicit {
-				sql.WriteString(" (siglen='" + strings.ReplaceAll(options.Text, "'", "''") + "')")
+			if options := presented.ClassOptions; options.OptionName() != "" {
+				optionName := options.OptionName()
+				name := catalog.Identifier(optionName)
+				if !presentation.Dump {
+					name = identifier(optionName)
+				}
+				sql.WriteString(" (" + name + "='" + strings.ReplaceAll(options.Text, "'", "''") + "')")
 			}
 		}
 		if index.SQLIndex.Method == catalog.BtreeMethod {

@@ -156,6 +156,10 @@ func IntarrayGINClassRecipe(v catalog.Read, class *catalog.OperatorClass) (Intar
 // namespaces, and extension attachment can change without selecting a recipe.
 // Unrelated members of a reused family grant no capability to this class.
 func IntarrayGINClassBindings(v catalog.Read, class *catalog.OperatorClass) (IntarrayGINBindings, error) {
+	return intarrayGINClassBindings(v, class, nil)
+}
+
+func intarrayGINClassBindings(v catalog.Read, class *catalog.OperatorClass, predecessor *catalog.Extension) (IntarrayGINBindings, error) {
 	invalid := func() (IntarrayGINBindings, error) {
 		return IntarrayGINBindings{}, fmt.Errorf("stuntgres: invalid intarray GIN class binding")
 	}
@@ -164,10 +168,12 @@ func IntarrayGINClassBindings(v catalog.Read, class *catalog.OperatorClass) (Int
 		return invalid()
 	}
 	out := intarrayGINRecipe(i.Members)
-	query, ok := v.Type(i.Members[0])
-	if !ok || !intarrayInstalledRole(query, i, 0) || query.SQLType == nil || ids.OID(query.SQLType.ID()) != out.QueryType ||
-		!query.SQLType.IsQueryInt() || ValidateTypeOrigin(v, query) != nil || catalog.ValidateExtensionMembership(v, query) != nil {
-		return invalid()
+	if predecessor == nil || v.Get(i.Members[0]) != nil || !intarrayGiSTRetiredOperator(v, predecessor, IntarrayQueryOperatorStart) {
+		query, ok := v.Type(i.Members[0])
+		if !ok || !intarrayInstalledRole(query, i, 0) || query.SQLType == nil || ids.OID(query.SQLType.ID()) != out.QueryType ||
+			!query.SQLType.IsQueryInt() || ValidateTypeOrigin(v, query) != nil || catalog.ValidateExtensionMembership(v, query) != nil {
+			return invalid()
+		}
 	}
 	procedures := v.CatalogOwner().Provider(ids.ProcedureClassID)
 	if procedures == nil {
@@ -208,7 +214,13 @@ func IntarrayGINClassBindings(v catalog.Read, class *catalog.OperatorClass) (Int
 	for j, strategy := range intarrayGINStrategies {
 		want := strategy.member(out.QueryType, out.Operators[j], class.Family)
 		member, ok := v.FamilyOperator(want.Family, want.Left, want.Right, want.Number, want.Purpose)
-		if !ok || member.Address().ClassID != want.Address().ClassID || member.Address().ObjectID == 0 || member.Address().SubID != 0 || member.Revision() == 0 {
+		if !ok {
+			if predecessor != nil && strategy.operatorSlot >= 0 && intarrayGiSTRetiredOperator(v, predecessor, strategy.operatorSlot) {
+				continue
+			}
+			return invalid()
+		}
+		if member.Address().ClassID != want.Address().ClassID || member.Address().ObjectID == 0 || member.Address().SubID != 0 || member.Revision() == 0 {
 			return invalid()
 		}
 		want.ObjectAddress, want.ObjectRevision = member.ObjectAddress, member.ObjectRevision

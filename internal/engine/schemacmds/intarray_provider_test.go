@@ -141,7 +141,7 @@ func TestIntarrayProviderIdentity(t *testing.T) {
 	}
 	record := extensionOwnerRecipeOrder(records[0])
 	if record.Name != "intarray" || record.Schema != "public" || record.Version != "1.5" || record.Owner != "postgres" ||
-		len(record.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount {
+		record.Declarations != extension.IntarrayMemberCount || len(record.Members) != extension.IntarrayMemberCount+extension.IntarrayCompanionCount {
 		t.Fatal("owner metadata", record)
 	}
 	for _, member := range record.Members {

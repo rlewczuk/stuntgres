@@ -221,7 +221,7 @@ func associationCaptures(binding *core.PreparedBinding, leaves map[int]*plan.Sou
 		for _, path := range []string{
 			"Foreign", "PGSequences", "Input", "Nested.Root", "Nested.Inputs", "Nested.Stage", "Inheritance.Segments",
 			"Inheritance.Pruner", "RowSecurity.Program", "RowSecurity.Denied", "Heap.ReadLease", "Heap.PartialMask", "Heap.HashIndexes",
-			"Heap.BloomIndexes", "TrigramIndexes", "trigramScan", "Locks", "Lineage", "Nested.Inherited", "Manifest.Ref", "Manifest.Recipe", "Manifest.Checks",
+			"Heap.BloomIndexes", "IntarrayGiSTIndexes", "TrigramIndexes", "trigramScan", "Locks", "Lineage", "Nested.Inherited", "Manifest.Ref", "Manifest.Recipe", "Manifest.Checks",
 			"Identity.Provenance", "Identity.Versions", "Identity.VersionValid", "Join.Left", "Join.Right", "Join.Pairs", "Join.invocationLineage",
 			"Identity.PhysicalRefs", "Presence.Slots", "Identity.Occurrences", "Heap.Committed", "Heap.Own", "Heap.Repaired",
 			"Heap.Headers", "Identity.RawXmax", "Heap.Visible", "Heap.NeedsBirthFilter", "Flat.Values", "Layout", "Scratch",

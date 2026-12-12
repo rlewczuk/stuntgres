@@ -134,6 +134,9 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if err := p.validateQuery(v, ext); err != nil {
 		return err
 	}
+	if err := validateIntarrayGiSTRecipe(v, ext, false); err != nil {
+		return err
+	}
 	class, ok := v.OperatorClass(ext.Members[IntarrayGINClassSlot].ObjectID)
 	if !ok || !intarrayInstalledRole(class, ext.Installation, IntarrayGINClassSlot) {
 		return invalid()
@@ -151,7 +154,9 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id.count = len(in.ext.Members)
 	if !ValidIntarrayMemberCount(id.count) ||
 		in.slot < 0 ||
-		in.slot >= IntarrayQueryOperatorStart && (in.slot < IntarrayGINQueryExtractSlot || in.slot > IntarrayGINConsistentSlot) ||
+		in.slot >= IntarrayGINClassSlot ||
+		in.slot >= intarrayGiSTRangeFamily && in.slot < IntarrayGINQueryExtractSlot ||
+		in.slot >= IntarrayQueryOperatorStart && in.slot < intarrayQueryOperatorEnd ||
 		in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart ||
 		in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart ||
 		in.slot == 0 ||
@@ -168,6 +173,13 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		}
 		id.name, id.signature, id.result = spec.name, spec.signature, spec.result
 		installed.Parallel = 's'
+	} else if in.slot >= intarrayGiSTProcedureStart {
+		var ok bool
+		id, ok = intarrayGiSTProcedureIdentity(in, id)
+		if !ok {
+			return id, false
+		}
+		installed = intarrayGiSTSupportDeclaration
 	} else if in.slot >= IntarrayQueryProcedureStart {
 		var ok bool
 		id, ok = intarrayQueryProcedureIdentity(in, id)

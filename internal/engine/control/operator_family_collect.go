@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 )
 
 func isDumpOperatorFamily(d catalog.Descriptor) bool {
@@ -22,6 +23,20 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 			origin.Declaration == extension.IntarrayGINClassSlot {
 			// Keep this class only until the replay owner has selected its products.
 			c.OperatorFamilies = append(c.OperatorFamilies, class)
+		}
+		if f, ok := d.(*catalog.OperatorFamily); ok {
+			extension.VisitIntarrayGiSTLooseMembers(c.Catalog, f, func(stock catalog.Descriptor, left, right ids.OID, number int16, support, recreated bool) {
+				if stock != nil {
+					if c.stockFamilyMembers == nil {
+						c.stockFamilyMembers = make(map[ids.ObjectAddress]bool)
+					}
+					c.stockFamilyMembers[stock.Address()] = true
+				} else if recreated {
+					c.operatorFamilyDrops = append(c.operatorFamilyDrops, index.OperatorFamilyMemberDrop{
+						Family: f.Address(), Left: left, Right: right, Number: number, Function: support,
+					})
+				}
+			})
 		}
 		return nil
 	}
@@ -53,8 +68,15 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 					return nil
 				}
 			case extension.StockIntarray:
-				if owner.Origin.Declaration != extension.IntarrayGINFamilySlot {
+				if owner.Origin.Declaration == extension.IntarrayGINFamilySlot {
+					break
+				}
+				if !extension.IsIntarrayGiSTFamily(owner) {
 					return nil
+				}
+				internal := catalog.OperatorFamilyMemberOwner(d)
+				if internal.ClassID == ids.OperatorClassCatalogID && catalog.DescriptorOrigin(c.Catalog.Get(internal)) != nil {
+					return nil // The installed class creates its own INTERNAL members.
 				}
 			default:
 				return nil
@@ -143,5 +165,33 @@ func (s *dumpScript) prepareIntarrayGINFamilies() error {
 			return emitted[d.Address()]
 		})
 	}
+	return nil
+}
+
+func (c *dumpCollection) finishOperatorFamilyCollection() {
+	if len(c.stockFamilyMembers) != 0 {
+		c.OperatorFamilies = slices.DeleteFunc(c.OperatorFamilies, func(d catalog.Descriptor) bool {
+			return c.stockFamilyMembers[d.Address()]
+		})
+	}
+}
+
+// The installed family's final name exists in the installation prefix. Free
+// its released keys there; replacements and additions then use the ordinary
+// declaration graph (which can wait on user-owned routines, types and operators).
+func (s *dumpScript) renderOperatorFamilyDrops() error {
+	if len(s.operatorFamilyDrops) == 0 {
+		return nil
+	}
+	drops := make([]string, 0, len(s.operatorFamilyDrops))
+	for _, drop := range s.operatorFamilyDrops {
+		sql, err := drop.SQL(Presenter{}, s.Catalog)
+		if err != nil {
+			return err
+		}
+		drops = append(drops, sql)
+	}
+	slices.Sort(drops)
+	s.installation.statements = append(s.installation.statements, drops...)
 	return nil
 }

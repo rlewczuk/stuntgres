@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
@@ -148,6 +149,20 @@ func evolveIndexRevision(
 				return nil, err
 			}
 			definition.Keys[i] = reconstructed
+		}
+	}
+	// The TYPE expression queue can also enter here with the keys already
+	// rebound. Enroll from the final classes, independent of loose support.
+	if definition.Method == catalog.GistMethod {
+		checked := slices.ContainsFunc(definition.Keys, func(key catalog.IndexKey) bool {
+			return extension.IntarrayGiSTClassKind(view, key.Class) != 0
+		})
+		if checked != definition.CheckedGiSTLeaf {
+			if definition == index.SQLIndex {
+				next := *definition
+				definition = &next
+			}
+			definition.CheckedGiSTLeaf = checked
 		}
 	}
 	if err := bindIndexProvider(view, parent, definition); err != nil {

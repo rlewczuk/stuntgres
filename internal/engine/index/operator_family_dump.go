@@ -130,6 +130,33 @@ func OperatorFamilySupportDropSQL(p dump.Presenter, view catalog.Read, member ca
 	return fmt.Sprintf("ALTER OPERATOR FAMILY %s USING %s DROP FUNCTION %d (%s);\n",
 		familySQLName(view, family), catalog.Identifier(familyMethodName(view, family.Method)), member.Number, types), nil
 }
+
+// OperatorFamilyMemberDrop names a released member to remove after installation
+// but before replaying any new declarations at its key.
+type OperatorFamilyMemberDrop struct {
+	Family      ids.ObjectAddress
+	Left, Right ids.OID
+	Number      int16
+	Function    bool
+}
+
+func (d OperatorFamilyMemberDrop) SQL(p dump.Presenter, view catalog.Read) (string, error) {
+	f, ok := view.OperatorFamily(d.Family)
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing family dump owner")
+	}
+	args, err := familyDumpTypes(p, view, []ids.OID{d.Left, d.Right})
+	if err != nil {
+		return "", err
+	}
+	kind := "OPERATOR"
+	if d.Function {
+		kind = "FUNCTION"
+	}
+	return fmt.Sprintf("ALTER OPERATOR FAMILY %s USING %s DROP %s %d (%s);\n",
+		familySQLName(view, f), catalog.Identifier(familyMethodName(view, f.Method)), kind, d.Number, args), nil
+}
+
 func OperatorFamilyDumpStatements(
 	ctx context.Context,
 	p dump.Presenter,

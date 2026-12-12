@@ -25,6 +25,7 @@ type Ordering struct {
 	Comparisons     []sqltype.IndexComparison
 	Keys            []catalog.IndexKey
 	Derived         []expr.Expr
+	intarrayLimits  []int                        // Per-key leaf validation: zero off, -1 unbounded, positive distinct limit.
 	initializations []exec.RoutineInitialization // Operation-local, never captured catalog ordering.
 	parent          *catalog.Relation
 	input           sqltype.InputEnvironment // Borrowed operation-local environment; never captured in catalog/storage.
@@ -306,6 +307,13 @@ func (o Ordering) FillKeys(values []sqltype.Value, keys []sqltype.Value, evaluat
 		value, err := extractIndexKey(slot, expression, values, local)
 		if err != nil {
 			return err
+		}
+		if o.intarrayLimits != nil {
+			if limit := o.intarrayLimits[i]; limit != 0 {
+				if err := sqltype.ValidateIntarrayGiSTKey(local.Context, value, max(0, limit)); err != nil {
+					return err
+				}
+			}
 		}
 		keys[i] = value
 	}
