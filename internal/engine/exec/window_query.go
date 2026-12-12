@@ -30,31 +30,44 @@ func CompareWindowRows(ctx context.Context, keys []plan.SortKey, values []sqltyp
 		if err := sampleCheckpoint(ctx); err != nil {
 			return 0, err
 		}
-		left, right := values[a*width+i], values[b*width+i]
-		if left.IsNull() && right.IsNull() {
-			continue
-		}
-		if left.IsNull() || right.IsNull() {
-			if left.IsNull() == key.NullsFirst {
-				return -1, nil
-			}
-			return 1, nil
-		}
-		sign, err := key.Comparison.Compare(ctx, left, right, input)
+		sign, err := compareSortKey(ctx, key, values[a*width+i], values[b*width+i], input)
 		if err != nil {
 			return 0, err
 		}
-		if err := sampleCheckpoint(ctx); err != nil {
-			return 0, err
-		}
 		if sign != 0 {
-			if key.Desc {
-				sign = -sign
-			}
 			return sign, nil
 		}
 	}
 	return 0, sampleCheckpoint(ctx)
+}
+
+// compareSortKey orders one already-selected key for a caller-owned loop. A
+// zero sign means this key ties; the caller continues with its next key. The
+// caller owns its pre-key checkpoint, so this helper polls only after Compare.
+func compareSortKey(ctx context.Context, key plan.SortKey, left, right sqltype.Value, input sqltype.InputEnvironment) (int, error) {
+	if left.IsNull() && right.IsNull() {
+		return 0, nil
+	}
+	if left.IsNull() || right.IsNull() {
+		if left.IsNull() == key.NullsFirst {
+			return -1, nil
+		}
+		return 1, nil
+	}
+	sign, err := key.Comparison.Compare(ctx, left, right, input)
+	if err != nil {
+		return 0, err
+	}
+	if err := sampleCheckpoint(ctx); err != nil {
+		return 0, err
+	}
+	if sign == 0 {
+		return 0, nil
+	}
+	if key.Desc {
+		sign = -sign
+	}
+	return sign, nil
 }
 
 func evaluateWindowOffsets(ctx context.Context, state *State, spec plan.WindowSpec) (windowFrameOffsets, error) {

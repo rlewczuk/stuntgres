@@ -650,27 +650,11 @@ func CompareOrderedAggregateTuple(ctx context.Context, order []plan.SortKey, lef
 		if err := sampleCheckpoint(ctx); err != nil {
 			return 0, err
 		}
-		a, b := left[key.Cache], right[key.Cache]
-		if a.IsNull() && b.IsNull() {
-			continue
-		}
-		if a.IsNull() || b.IsNull() {
-			if a.IsNull() == key.NullsFirst {
-				return -1, nil
-			}
-			return 1, nil
-		}
-		sign, err := key.Comparison.Compare(ctx, a, b, env)
+		sign, err := compareSortKey(ctx, key, left[key.Cache], right[key.Cache], env)
 		if err != nil {
 			return 0, err
 		}
-		if err := sampleCheckpoint(ctx); err != nil {
-			return 0, err
-		}
 		if sign != 0 {
-			if key.Desc {
-				sign = -sign
-			}
 			return sign, nil
 		}
 	}
