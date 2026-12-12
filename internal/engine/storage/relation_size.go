@@ -198,13 +198,7 @@ func (a Allocation) includedSize(ctx context.Context, values []sqltype.Value, n 
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		slot := -1
-		for i, number := range a.Parent.Attributes {
-			if number == attribute {
-				slot = i
-				break
-			}
-		}
+		slot := a.Parent.IndexForAttribute(attribute)
 		if slot < 0 || slot >= len(values) {
 			return 0, fmt.Errorf("stuntgres: index allocation lost included attribute")
 		}
@@ -286,92 +280,107 @@ func (a Allocation) indexForks(ctx context.Context) (ForkSizes, error) {
 			}
 		}
 	}
+	n, err := a.privateIndexSize(ctx, s.Main)
+	if err != nil {
+		return ForkSizes{}, err
+	}
+	s.Main = n
+	return s, nil
+}
+
+// privateIndexSize adds journal-only produced memberships to total. Published
+// entries were already charged by the committed switch; BRIN summaries and
+// indexes without private rows add nothing.
+func (a Allocation) privateIndexSize(ctx context.Context, total int64) (int64, error) {
 	// Private DML owns produced memberships on rows; journal roots may
 	// already contain them. BRIN's unsummarized suffix owns no summary.
-	if a.Index.Brin == nil && (len(a.ParentOwn) != 0 || len(a.ParentStaged) != 0) {
-		staged, err := allocationStagedRows(ctx, a.ParentOwn, a.ParentStaged)
-		if err != nil {
-			return ForkSizes{}, err
-		}
-		seen := make(map[ids.VersionID]bool)
-		if a.Index.Hash != nil {
-			for _, bucket := range a.Index.Hash.Buckets {
-				for _, entry := range bucket {
-					seen[entry.Version] = true
-				}
-			}
-		} else {
-			for _, entry := range a.Index.Entries {
+	if a.Index.Brin != nil || (len(a.ParentOwn) == 0 && len(a.ParentStaged) == 0) {
+		return total, nil
+	}
+	staged, err := allocationStagedRows(ctx, a.ParentOwn, a.ParentStaged)
+	if err != nil {
+		return 0, err
+	}
+	seen := make(map[ids.VersionID]bool)
+	if a.Index.Hash != nil {
+		for _, bucket := range a.Index.Hash.Buckets {
+			for _, entry := range bucket {
 				seen[entry.Version] = true
 			}
 		}
-		for source, rows := range [2][]RowVersion{a.ParentOwn, a.ParentStaged} {
-			for _, row := range rows {
-				if source == 0 {
-					if version, found := staged[row.Row]; found && (a.ReplaceOwn || version == row.Version) {
-						continue
-					}
-				}
-				if err := ctx.Err(); err != nil {
-					return ForkSizes{}, err
-				}
-				if seen[row.Version] {
+	} else {
+		for _, entry := range a.Index.Entries {
+			seen[entry.Version] = true
+		}
+	}
+	for source, rows := range [2][]RowVersion{a.ParentOwn, a.ParentStaged} {
+		for _, row := range rows {
+			if source == 0 {
+				if version, found := staged[row.Row]; found && (a.ReplaceOwn || version == row.Version) {
 					continue
 				}
-				output, produced := row.IndexOutputs[a.Relation.Address()]
-				if produced && (output.Index == nil || output.Index.Address() != a.Relation.Address()) {
-					return ForkSizes{}, fmt.Errorf("stuntgres: foreign private index allocation output")
-				}
-				if produced && !output.Member {
-					continue
-				}
-				if a.Relation.SQLIndex.Predicate != nil && !produced {
-					return ForkSizes{}, fmt.Errorf("stuntgres: missing private index membership allocation")
-				}
-				n := int64(16)
-				if produced {
-					var err error
-					if a.Index.Hash != nil {
-						n, err = AddSize(n, cellSize(output.Key))
-					} else {
-						n, err = valuesSize(ctx, output.Keys, n)
-					}
-					if err != nil {
-						return ForkSizes{}, err
-					}
-				} else {
-					for _, key := range a.Relation.SQLIndex.Keys {
-						if key.Derived != nil || a.Parent == nil {
-							return ForkSizes{}, fmt.Errorf("stuntgres: missing private index key allocation")
-						}
-						slot := -1
-						for i, attribute := range a.Parent.Attributes {
-							if attribute == key.Attribute {
-								slot = i
-								break
-							}
-						}
-						if slot < 0 || slot >= len(row.Values) {
-							return ForkSizes{}, fmt.Errorf("stuntgres: missing private index key attribute")
-						}
-						var err error
-						n, err = AddSize(n, cellSize(row.Values[slot]))
-						if err != nil {
-							return ForkSizes{}, err
-						}
-					}
-				}
-				n, err = a.includedSize(ctx, row.Values, n)
-				if err != nil {
-					return ForkSizes{}, err
-				}
-				if err := add(n, nil); err != nil {
-					return ForkSizes{}, err
-				}
+			}
+			if err := ctx.Err(); err != nil {
+				return 0, err
+			}
+			if seen[row.Version] {
+				continue
+			}
+			output, produced := row.IndexOutputs[a.Relation.Address()]
+			if produced && (output.Index == nil || output.Index.Address() != a.Relation.Address()) {
+				return 0, fmt.Errorf("stuntgres: foreign private index allocation output")
+			}
+			if produced && !output.Member {
+				continue
+			}
+			if a.Relation.SQLIndex.Predicate != nil && !produced {
+				return 0, fmt.Errorf("stuntgres: missing private index membership allocation")
+			}
+			n, err := a.privateMemberSize(ctx, row.Values, output, produced)
+			if err != nil {
+				return 0, err
+			}
+			total, err = AddSize(total, n)
+			if err != nil {
+				return 0, err
 			}
 		}
 	}
-	return s, nil
+	return total, nil
+}
+
+// privateMemberSize sizes one private membership: a produced hash key or key
+// vector, otherwise parent values at the index's stable attribute slots, plus
+// included columns. Membership, identity and predicate checks already ran.
+func (a Allocation) privateMemberSize(ctx context.Context, values []sqltype.Value, output IndexOutput, produced bool) (int64, error) {
+	n := int64(16)
+	if produced {
+		var err error
+		if a.Index.Hash != nil {
+			n, err = AddSize(n, cellSize(output.Key))
+		} else {
+			n, err = valuesSize(ctx, output.Keys, n)
+		}
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		for _, key := range a.Relation.SQLIndex.Keys {
+			if key.Derived != nil || a.Parent == nil {
+				return 0, fmt.Errorf("stuntgres: missing private index key allocation")
+			}
+			slot := a.Parent.IndexForAttribute(key.Attribute)
+			if slot < 0 || slot >= len(values) {
+				return 0, fmt.Errorf("stuntgres: missing private index key attribute")
+			}
+			var err error
+			n, err = AddSize(n, cellSize(values[slot]))
+			if err != nil {
+				return 0, err
+			}
+		}
+	}
+	return a.includedSize(ctx, values, n)
 }
 
 func allocationEntryRow(ctx context.Context, rows []RowVersion, entry IndexEntry) (RowVersion, bool, error) {
