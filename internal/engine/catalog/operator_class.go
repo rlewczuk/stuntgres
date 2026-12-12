@@ -21,6 +21,30 @@ type OperatorClass struct {
 	Default                                bool
 }
 
+// IndexAuthority identifies the installation that sealed this seg GiST class.
+// Class and family presentation and current extension membership are mutable.
+func (d *OperatorClass) IndexAuthority() *sqltype.IndexAuthority {
+	if d == nil || d.Method != GistMethod.OID() || !d.Origin.Valid(d.Address()) {
+		return nil
+	}
+	o := d.Origin
+	i := o.Installation
+	if i.Provider != "seg" {
+		return nil
+	}
+	sealed, ok := i.Declarations[o.Declaration].(*OperatorClass)
+	if !ok || sealed.Method != d.Method || sealed.Family != d.Family ||
+		sealed.InputType != d.InputType || sealed.StorageType != d.StorageType || sealed.Default != d.Default {
+		return nil
+	}
+	input, ok := i.Declarations[0].(*Type)
+	if !ok || input.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: d.InputType}) ||
+		input.SQLType == nil || !input.SQLType.IsSeg() {
+		return nil
+	}
+	return i.IndexAuthority()
+}
+
 func (d *OperatorClass) Address() ids.ObjectAddress       { return d.ObjectAddress }
 func (d *OperatorClass) Namespace() ids.ObjectAddress     { return d.ObjectNamespace }
 func (d *OperatorClass) Revision() ids.DefinitionRevision { return d.ObjectRevision }
@@ -82,6 +106,10 @@ func (r Read) IndexClassForMethod(oid ids.OID, method *AccessMethod) (sqltype.In
 		return sqltype.IndexClass{}, false
 	}
 	physical, _ := method.IndexImplementation()
+	var authority *sqltype.IndexAuthority
+	if physical == GistMethod {
+		authority = d.IndexAuthority()
+	}
 	return sqltype.NewIndexClass(
 		sqltype.IndexClassDefinition{
 			OID:        uint32(oid),
@@ -91,6 +119,7 @@ func (r Read) IndexClassForMethod(oid ids.OID, method *AccessMethod) (sqltype.In
 			Storage:    uint32(d.StorageType),
 			Name:       d.Name(),
 			FamilyName: f.Name(),
+			Authority:  authority,
 			Hash:       physical == HashMethod,
 			GiST:       physical == GistMethod,
 			Brin:       physical == BrinMethod,

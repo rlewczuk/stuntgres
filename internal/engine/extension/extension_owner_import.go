@@ -60,9 +60,11 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		countedImplementation, count := countedOwnerRelease(record.Name, record.Version)
 		stockCube := countedImplementation == StockCube && implementation == StockCube
 		stockLtree := countedImplementation == StockLtree && implementation == StockLtree
+		stockSeg := implementation == StockSeg && record.Name == "seg" && record.Version == StockSeg.control.Version
 		stockIntarray := implementation == StockIntarray && record.Name == "intarray" && record.Version == StockIntarray.control.Version
 		if record.Declarations != 0 &&
 			!(implementation == countedImplementation && record.Declarations == count) &&
+			!(stockSeg && validSegMemberCount(record.Declarations)) &&
 			!(stockIntarray && ValidIntarrayMemberCount(record.Declarations)) {
 			return invalid()
 		}
@@ -90,12 +92,20 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		}
 		legacyCube := stockCube && ext != nil && record.Declarations == 0
 		legacyLtree := stockLtree && record.Declarations == 0
+		legacySeg := stockSeg && ext != nil && record.Declarations == 0
 		var ltreeInstallation *catalog.Installation
 		if stockLtree && ext != nil {
 			if err := validateInstallationHeader(view, ext, StockLtree); err != nil {
 				return invalid()
 			}
 			ltreeInstallation = ext.Installation
+		}
+		var segInstallation *catalog.Installation
+		if stockSeg && ext != nil {
+			segInstallation = ext.Installation
+			if !segInstallation.Valid() || segInstallation.Cohort != ext.Address() {
+				return invalid()
+			}
 		}
 		legacyIntarray := stockIntarray && record.Declarations == 0
 		if stockIntarray && ext != nil && !legacyIntarray && record.Declarations != len(ext.Installation.Members) {
@@ -140,7 +150,8 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			}
 			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart ||
 				legacyLtree && *member.Declaration >= LtreeGiSTStorageTypeSlot ||
-				legacyIntarray && *member.Declaration >= intarrayGiSTProcedureStart {
+				legacyIntarray && *member.Declaration >= intarrayGiSTProcedureStart ||
+				legacySeg && *member.Declaration >= segGiSTProcedureStart {
 				return invalid()
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
@@ -157,6 +168,13 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 					ltreeInstallation = origin.Installation
 				}
 				if origin.Installation != ltreeInstallation {
+					return invalid()
+				}
+			}
+			if stockSeg {
+				if segInstallation == nil {
+					segInstallation = origin.Installation
+				} else if segInstallation != origin.Installation {
 					return invalid()
 				}
 			}
@@ -257,6 +275,13 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				}
 			}
 		}
+		if stockSeg {
+			if _, ok := segGiSTClassDeclaration(segInstallation); !ok ||
+				record.Declarations != 0 && record.Declarations != len(segInstallation.Members) ||
+				record.Declarations == 0 && (ext == nil || len(segInstallation.Members) != SegMemberCount) {
+				return invalid()
+			}
+		}
 		if ext != nil {
 			if cohort == (ids.ObjectAddress{}) {
 				cohort = ext.Installation.Cohort
@@ -287,6 +312,19 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				return invalid()
 			}
 			for _, a := range ext.Installation.Members[cubeGiSTProcedureStart:CubeMemberCount] {
+				if seen[a] {
+					return invalid()
+				}
+				seen[a] = true
+			}
+		}
+		if legacySeg {
+			// Validate the omitted installer declarations in this candidate,
+			// including at final import after all SQL has run.
+			if err := validateLegacySegGiST(view, ext); err != nil {
+				return invalid()
+			}
+			for _, a := range ext.Installation.Members[segGiSTProcedureStart:] {
 				if seen[a] {
 					return invalid()
 				}

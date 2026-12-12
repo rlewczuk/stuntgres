@@ -69,6 +69,11 @@ func RemapReplacementIdentities(
 	for target, priority := range priorities {
 		next.SetDumpPriority(target, priority)
 	}
+	identities := replacementIdentityRemap{
+		mapping:        mapping,
+		originals:      catalog.NewRead(nil, next).CaptureDescriptorVersion(),
+		remapInstalled: descriptor,
+	}
 	originals := next.ResetMaps()
 	next.BeginBulkLoad(capacity)
 	err := func() error {
@@ -78,7 +83,7 @@ func RemapReplacementIdentities(
 			if dest, ok := mapping[a]; ok {
 				target = dest
 			}
-			remapped, err := remapReplacementDescriptor(current, mapping, a, target, d)
+			remapped, err := identities.relocateDescriptor(current, a, target, d)
 			if err != nil {
 				return err
 			}
@@ -120,14 +125,20 @@ func RemapReplacementIdentities(
 	return nil
 }
 
-// remapReplacementDescriptor relocates the descriptor kinds this package owns.
-// The caller delegates extension/catalog-owned descriptors to extension.RemapDescriptor.
-func remapReplacementDescriptor(
+type replacementIdentityRemap struct {
+	mapping        map[ids.ObjectAddress]ids.ObjectAddress
+	originals      catalog.DescriptorVersion
+	remapInstalled func(catalog.Descriptor) (catalog.Descriptor, error)
+}
+
+// relocateDescriptor relocates the descriptor kinds this package owns.
+// The caller delegates extension/catalog-owned descriptors to the shared remapper.
+func (remap *replacementIdentityRemap) relocateDescriptor(
 	current catalog.Read,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
 	a, target ids.ObjectAddress,
 	d catalog.Descriptor,
 ) (catalog.Descriptor, error) {
+	mapping := remap.mapping
 	switch r := d.(type) {
 	case *catalog.ReplicationOrigin:
 		n := *r
@@ -247,7 +258,7 @@ func remapReplacementDescriptor(
 			d = &n
 		}
 	case *catalog.Relation:
-		return remapReplacementRelation(current, mapping, a, target, r)
+		return remap.relocateRelation(current, a, target, r)
 	}
 	return d, nil
 }

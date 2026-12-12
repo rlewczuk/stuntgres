@@ -129,8 +129,8 @@ func segIntervalUnitCall(t *testing.T, e *core.Engine, ext *catalog.Extension, b
 func TestSegIntervalProviderIdentity(t *testing.T) {
 	e, _, ext, base := segProviderInstalled(t)
 	view := e.CatalogRead()
-	if len(ext.Installation.Members) != 19 || len(ext.Installation.Declarations) != 19 || len(ext.Members) != 20 {
-		t.Fatal("selected scalar recipe/current member count")
+	if len(ext.Installation.Members) != 26 || len(ext.Installation.Declarations) != 26 || len(ext.Members) != 27 {
+		t.Fatal("selected scalar prefix/current recipe and member count")
 	}
 	array := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
 	if array.Origin != nil || array.Extension != ext.Address() || array.SQLType.Element() != base.SQLType || !(base.Address().ObjectID < ext.Installation.Members[1].ObjectID && ext.Installation.Members[1].ObjectID < ext.Installation.Members[2].ObjectID && ext.Installation.Members[2].ObjectID < array.Address().ObjectID) {
@@ -244,6 +244,24 @@ func TestSegIntervalProviderPublication(t *testing.T) {
 	if e.CatalogRead().State() != before {
 		t.Fatal("partial publication")
 	}
+	t.Run("late_corrupt_gist_support", func(t *testing.T) {
+		stage := segProviderStage(t, e, op)
+		view := e.StageRead(stage)
+		ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "seg"}))
+		union := view.MustProcedure(ext.Installation.Members[20])
+		if union.Name() != "gseg_union" || union.Result != ext.Installation.Members[0].ObjectID {
+			t.Fatal("fixture did not reach the installed GiST suffix")
+		}
+		union.Result = 2281
+		if _, err := e.ValidateCatalogStage(t.Context(), stage); err == nil {
+			t.Fatal("late malformed GiST union admitted")
+		}
+		committed := e.CatalogRead()
+		if committed.State() != before || committed.Get(ext.Address()) != nil || committed.Get(union.Address()) != nil ||
+			committed.Get(ext.Installation.Members[25]) != nil {
+			t.Fatal("late rejection leaked extension, GiST support, or class")
+		}
+	})
 }
 
 func TestSegIntervalStoredIdentity(t *testing.T) {
@@ -276,12 +294,13 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 	newArray := sqltype.LookupArray(sqltype.ID(mapping[arrayAddress].ObjectID), array.Name(), newType)
 	types := map[*sqltype.Descriptor]*sqltype.Descriptor{base.SQLType: newType, array.SQLType: newArray}
 	next := catalog.CloneState(before.State())
+	remap := extension.DescriptorRemapper(t.Context(), mapping)
 	for source := range mapping {
 		next.UnbindName(catalog.DescriptorNameKey(before.Get(source)))
 		next.RemoveDescriptor(source)
 	}
 	for source, destination := range mapping {
-		descriptor := enginetest.Must(extension.RemapDescriptor(t.Context(), before.Get(source), mapping))
+		descriptor := enginetest.Must(remap(before.Get(source)))
 		if typ, ok := descriptor.(*catalog.Type); ok {
 			n := *typ
 			n.SQLType = types[typ.SQLType]
@@ -292,6 +311,18 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 		}
 		next.SetDescriptor(destination, descriptor)
 		next.BindName(catalog.DescriptorNameKey(descriptor), destination)
+	}
+	// Family rows are not extension members, but their type, operator and
+	// support links must follow the same reminted declarations.
+	for _, d := range before.Descriptors() {
+		switch d.(type) {
+		case *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
+			if n := enginetest.Must(remap(d)); n != d {
+				next.UnbindName(catalog.DescriptorNameKey(d))
+				next.SetDescriptor(d.Address(), n)
+				next.BindName(catalog.DescriptorNameKey(n), n.Address())
+			}
+		}
 	}
 	next.SetEpoch(next.Epoch() + 1)
 	next.SetScalarImports(types)
@@ -315,7 +346,7 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 		}
 		return old
 	}
-	procedure := extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil)
+	procedure := extension.ProcedureRemapper(remap, nil, nil)
 	mapper := stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: typeMapper, Procedure: procedure}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "same", Usage: call.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{selected}}
 	remapped, err := mapper.Query(query)

@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"stuntgres/internal/engine/catalog"
@@ -31,7 +32,8 @@ func (p *SegProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if p != StockSeg || ext.Name() != "seg" || ext.Version != p.control.Version || len(ext.Members) != SegMemberCount {
+	if p != StockSeg || ext.Name() != "seg" || ext.Version != p.control.Version || !validSegMemberCount(len(ext.Members)) ||
+		!slices.Equal(ext.Members, ext.Installation.Members) {
 		return invalid()
 	}
 	if ext.Members[0].ClassID != ids.TypeClassID || ext.Members[1].ClassID != ids.ProcedureClassID || ext.Members[2].ClassID != ids.ProcedureClassID {
@@ -70,7 +72,13 @@ func (p *SegProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 			return err
 		}
 	}
-	return p.validateInterval(v, ext, base)
+	if err := p.validateInterval(v, ext, base); err != nil {
+		return err
+	}
+	// The stage is still unpublished. Seal the dependency-owned family rows
+	// only after checking each released signature and dependency.
+	ext.Installation.FamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, segGiSTFamilyMemberCount)
+	return validateSegGiSTRecipe(v, ext, false)
 }
 
 func (p *SegProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {

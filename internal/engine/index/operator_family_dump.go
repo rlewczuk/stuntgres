@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
@@ -64,6 +65,7 @@ func OperatorFamilyDumpEvents(r dump.Resolver, view catalog.Read, descriptors []
 func familySQLName(view catalog.Read, f *catalog.OperatorFamily) string {
 	return catalog.QuoteIdentifier(view.Get(f.Namespace()).Name()) + "." + catalog.QuoteIdentifier(f.Name())
 }
+
 func familyDumpTypes(p dump.Presenter, view catalog.Read, args []ids.OID) (string, error) {
 	names := make([]string, len(args))
 	for i, id := range args {
@@ -210,7 +212,8 @@ func OperatorFamilyDumpStatements(
 			if err != nil {
 				return err
 			}
-			text = "ALTER OPERATOR FAMILY " + familySQLName(view, f) + " USING " + catalog.Identifier(familyMethodName(view, f.Method)) + " ADD " + item + ";\n"
+			target := familySQLName(view, f) + " USING " + catalog.Identifier(familyMethodName(view, f.Method))
+			text = "ALTER OPERATOR FAMILY " + target + " ADD " + item + ";\n"
 		default:
 			return fmt.Errorf("stuntgres: invalid family dump descriptor")
 		}

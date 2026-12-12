@@ -111,9 +111,14 @@ func (s *dumpScript) reconcileInstallationFamilies(item replayInstallation, base
 		}
 		if item.schema != dest || family.Name() != class.Name() {
 			// Park first: final names can overlap other script-entry names.
-			parked := "__stuntgres_family_" + strconv.FormatUint(uint64(class.Family), 10)
-			for reserved[parked] {
-				parked += "_"
+			// Use a deterministic serial rather than the raw family OID so
+			// canonical Dump bytes are invariant across Reset/Restore remints.
+			parked := ""
+			for serial := 1; ; serial++ {
+				parked = "__stuntgres_family_" + strconv.Itoa(serial)
+				if !reserved[parked] {
+					break
+				}
 			}
 			reserved[parked] = true
 			s.installation.statements = append(s.installation.statements,

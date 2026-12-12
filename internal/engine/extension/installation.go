@@ -54,6 +54,12 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 				return err
 			}
 		}
+		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockSeg {
+			family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+			if err := validateSegGiSTClassBindings(v, class, family, false); err != nil {
+				return err
+			}
+		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockIntarray {
 			if class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot {
 				// Current installation admission checks the declaration, not
@@ -104,6 +110,11 @@ func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implemen
 	}
 	if implementation == StockIntarray && !ValidIntarrayMemberCount(len(ext.Installation.Members)) {
 		return fmt.Errorf("stuntgres: invalid intarray installation recipe length")
+	}
+	if implementation == StockSeg {
+		if _, ok := segGiSTClassDeclaration(ext.Installation); !ok {
+			return invalidSegGiSTBinding()
+		}
 	}
 	return catalog.ValidateExtensionMembership(v, ext)
 }

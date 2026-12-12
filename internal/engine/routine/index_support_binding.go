@@ -55,6 +55,9 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 		}
 		return class, err
 	}
+	if err := extension.ValidateSegGiSTClassBindings(view, fact, family); err != nil {
+		return class, err
+	}
 	if class.IsGin() {
 		if err := (catalog.AccessMethodProvider{}).Validate(view, method); err != nil {
 			return class, err

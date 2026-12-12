@@ -1,22 +1,24 @@
 package catalogreplace
 
 import (
+	"fmt"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqltype"
 )
 
-// remapReplacementRelation returns relation r moved to target with its
+// relocateRelation returns relation r moved to target with its
 // inheritance, constraint, index, sequence and identity references moved
 // through mapping. The exact immutable catalog provider certified for
 // retained TEMP consumers stays as it is unless its namespace moved.
-func remapReplacementRelation(
+func (remap *replacementIdentityRemap) relocateRelation(
 	current catalog.Read,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
 	a, target ids.ObjectAddress,
 	r *catalog.Relation,
 ) (catalog.Descriptor, error) {
+	mapping := remap.mapping
 	if target == a && r.RelationKind == catalog.CatalogRelation && catalog.Descriptor(r) == current.State().Get(a) {
 		if _, moved := mapping[r.Namespace()]; !moved {
 			// Remapping unrelated imported identities must not copy
@@ -98,7 +100,11 @@ func remapReplacementRelation(
 		definition := *r.SQLIndex
 		definition.Keys = append([]catalog.IndexKey(nil), r.SQLIndex.Keys...)
 		for i := range definition.Keys {
-			definition.Keys[i].Class = remapReplacementClass(definition.Keys[i].Class, mapping)
+			class, err := remap.relocateClass(definition.Keys[i].Class)
+			if err != nil {
+				return nil, err
+			}
+			definition.Keys[i].Class = class
 		}
 		if destination, ok := mapping[ids.ObjectAddress{ClassID: 2601, ObjectID: definition.MethodOID}]; ok {
 			definition.MethodOID = destination.ObjectID
@@ -122,7 +128,11 @@ func remapReplacementRelation(
 		definition := *r.Partition
 		definition.Keys = append([]catalog.PartitionKeyEntry(nil), r.Partition.Keys...)
 		for i := range definition.Keys {
-			definition.Keys[i].Class = remapReplacementClass(definition.Keys[i].Class, mapping)
+			class, err := remap.relocateClass(definition.Keys[i].Class)
+			if err != nil {
+				return nil, err
+			}
+			definition.Keys[i].Class = class
 		}
 		n.Partition = &definition
 	}
@@ -150,12 +160,38 @@ func remapReplacementRelation(
 
 // Reconstruct the identity without transplanting support captured in the source
 // engine. The ordinary destination validation/rebuild binds its own members.
-func remapReplacementClass(class sqltype.IndexClass, mapping map[ids.ObjectAddress]ids.ObjectAddress) sqltype.IndexClass {
+func (remap *replacementIdentityRemap) relocateClass(class sqltype.IndexClass) (sqltype.IndexClass, error) {
 	if class.OID() == 0 {
-		return class
+		return class, nil
+	}
+	authority := class.IndexAuthority()
+	if class.IsGiST() || authority != nil {
+		address := ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class.OID())}
+		source, _ := remap.originals.Get(address).(*catalog.OperatorClass)
+		if source.IndexAuthority() != authority {
+			return sqltype.IndexClass{}, fmt.Errorf("stuntgres: inconsistent replacement index operator class capture")
+		}
+		if authority != nil {
+			if remap.remapInstalled == nil {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: missing replacement index operator class remapper")
+			}
+			// Share the same recipe memo as the class and its other declarations.
+			remapped, err := remap.remapInstalled(source)
+			if err != nil {
+				return sqltype.IndexClass{}, err
+			}
+			target, ok := remapped.(*catalog.OperatorClass)
+			if !ok {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: invalid remapped index operator class authority")
+			}
+			authority = target.IndexAuthority()
+			if authority == nil {
+				return sqltype.IndexClass{}, fmt.Errorf("stuntgres: invalid remapped index operator class authority")
+			}
+		}
 	}
 	move := func(kind ids.OID, id uint32) uint32 {
-		if destination, ok := mapping[ids.ObjectAddress{ClassID: kind, ObjectID: ids.OID(id)}]; ok {
+		if destination, ok := remap.mapping[ids.ObjectAddress{ClassID: kind, ObjectID: ids.OID(id)}]; ok {
 			return uint32(destination.ObjectID)
 		}
 		return id
@@ -167,6 +203,7 @@ func remapReplacementClass(class sqltype.IndexClass, mapping map[ids.ObjectAddre
 		Input:   move(ids.TypeClassID, class.InputOID()),
 		Storage: move(ids.TypeClassID, class.StorageOID()),
 		Name:    class.Name, FamilyName: class.Family,
-		Hash: class.IsHash(), GiST: class.IsGiST(), Brin: class.IsBrin(), SPGiST: class.IsSPGiST(), Bloom: class.IsBloom(), Gin: class.IsGin(),
-	})
+		Authority: authority,
+		Hash:      class.IsHash(), GiST: class.IsGiST(), Brin: class.IsBrin(), SPGiST: class.IsSPGiST(), Bloom: class.IsBloom(), Gin: class.IsGin(),
+	}), nil
 }

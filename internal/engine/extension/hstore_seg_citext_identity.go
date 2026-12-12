@@ -18,11 +18,14 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		id.count = CitextMemberCount
 	}
 	if in.p.Implementation == StockSeg {
-		id.count = SegMemberCount
+		if !validSegMemberCount(len(in.ext.Members)) {
+			return id, false
+		}
+		id.count = len(in.ext.Members)
 	}
 	if in.slot < 1 ||
 		in.slot >= id.count ||
-		in.p.Implementation == StockSeg && in.slot >= segIntervalOperatorStart ||
+		in.p.Implementation == StockSeg && (in.slot >= segIntervalOperatorStart && in.slot < segGiSTProcedureStart || in.slot >= segGiSTFamilySlot) ||
 		in.p.Implementation == StockCitext && citextOperatorSlot(in.slot) {
 		return id, false
 	}
@@ -44,21 +47,34 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 	id.signature, id.result = "2275", ids.OID(base.SQLType.ID())
 	switch in.p.Implementation {
 	case StockSeg:
-		id.name = "seg_in"
-		if in.slot == 2 {
-			id.name = "seg_out"
-		}
-		if in.slot >= segIntervalProcedureStart {
-			id.name = segIntervalMembers[in.slot-segIntervalProcedureStart].operation.Routine()
+		declaration := catalog.InstalledRoutineDeclaration{}
+		switch {
+		case in.slot >= segGiSTProcedureStart:
+			support := segGiSTSupports[in.slot-segGiSTProcedureStart]
+			seg := base.Address().ObjectID
+			var signature [segGiSTSignatureSize]byte
+			if in.p.Signature != catalog.ProcedureSignature(support.appendSignature(signature[:0], seg)) {
+				return id, false
+			}
+			id.name, id.signature, id.result = support.name, in.p.Signature, support.resultOID(seg)
+			declaration = segGiSTSupportDeclaration
+		case in.slot >= segIntervalProcedureStart:
+			operation := segIntervalMembers[in.slot-segIntervalProcedureStart].operation
+			id.name, id.signature, id.result = operation.Routine(), SegBinarySignature(base.SQLType.ID()), ids.OID(operation.ResultID())
+		case in.slot == 2:
+			id.name, id.signature, id.result = "seg_out", segSignature(base.SQLType.ID()), 2275
+		default:
+			id.name = "seg_in"
 		}
 		if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/seg", HasBinary: true}) ||
-			in.p.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+			in.p.Installed != declaration ||
 			in.p.Language != (ids.ObjectAddress{}) ||
 			in.p.SQLBody != nil ||
 			in.p.SQLDefaults != nil ||
 			len(in.p.Body) != 0 {
 			return id, false
 		}
+		return id, true
 	case StockCitext:
 		id.name = "citextin"
 		if in.slot == 2 {
@@ -67,8 +83,6 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 	}
 	if in.slot == 2 {
 		id.signature, id.result = QueryIntSignature(base.SQLType.ID()), 2275
-	} else if in.p.Implementation == StockSeg && in.slot >= segIntervalProcedureStart {
-		id.signature, id.result = SegBinarySignature(base.SQLType.ID()), ids.OID(sqltype.Bool)
 	} else if in.p.Implementation == StockCitext && in.slot >= CitextComparisonProcedureStart && in.slot < CitextComparisonOperatorStart {
 		id.name = CitextComparisonNames[in.slot-CitextComparisonProcedureStart]
 		id.signature, id.result = CitextComparisonSignature(base.SQLType.ID()), ids.OID(sqltype.Bool)

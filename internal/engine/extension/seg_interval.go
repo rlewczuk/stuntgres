@@ -14,10 +14,15 @@ import (
 )
 
 const (
-	segIntervalProcedureStart = 3
-	segIntervalOperatorStart  = 11
-	SegMemberCount            = 19
+	segIntervalProcedureStart  = 3
+	segIntervalOperatorStart   = 11
+	SegMemberCount             = segGiSTClassSlot + 1
+	segReusedFamilyMemberCount = segGiSTFamilySlot + 1
 )
+
+func validSegMemberCount(count int) bool {
+	return count == SegMemberCount || count == segReusedFamilyMemberCount
+}
 
 var segIntervalMembers = [...]struct {
 	operator          string

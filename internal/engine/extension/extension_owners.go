@@ -80,6 +80,12 @@ func InstallationOwnerMetadata(view catalog.Read, roles authorization.Read, inst
 		}
 		record.Declarations = count
 	}
+	if installation.Implementation == StockSeg && installation.Version == StockSeg.control.Version {
+		if _, ok := segGiSTClassDeclaration(installation); !ok {
+			return "", InvalidProviderDescriptor()
+		}
+		record.Declarations = len(installation.Members)
+	}
 	if installation.Implementation == StockIntarray && installation.Version == StockIntarray.control.Version {
 		if !ValidIntarrayMemberCount(len(installation.Members)) {
 			return "", InvalidProviderDescriptor()
@@ -235,6 +241,7 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 		_, count := countedOwnerRelease(record.Name, record.Version)
 		switch {
 		case count != 0 && record.Declarations == count:
+		case record.Name == "seg" && record.Version == StockSeg.control.Version && validSegMemberCount(record.Declarations):
 		case record.Name == "intarray" && record.Version == StockIntarray.control.Version && ValidIntarrayMemberCount(record.Declarations):
 		default:
 			return invalid()

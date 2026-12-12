@@ -58,7 +58,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 				return nil
 			}
 			switch installation.Implementation {
-			case extension.StockBtreeGiST, extension.StockPgTrgm:
+			case extension.StockBtreeGiST, extension.StockPgTrgm, extension.StockSeg:
 			case extension.StockHstore:
 				if extension.HstoreRecipeFamilyMember(c.Catalog, owner, d) {
 					return nil

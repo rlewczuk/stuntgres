@@ -16,6 +16,7 @@ type IndexClass struct {
 	input                     ID
 	oid                       uint32
 	method, family, storage   uint32
+	authority                 *IndexAuthority
 	enum                      bool
 	hash                      bool
 	gist                      bool
@@ -44,17 +45,21 @@ func (c IndexClass) InputOID() uint32 {
 	return uint32(c.input)
 }
 
+// IndexAuthority is the sealed installation token for a provider-owned class.
+func (c IndexClass) IndexAuthority() *IndexAuthority { return c.authority }
+
 // IndexClassDefinition contains catalog-selected identity and provider input.
 // Construction never resolves a class name or substitutes a builtin class.
 type IndexClassDefinition struct {
 	OID, Method, Family, Input, Storage  uint32
 	Name, FamilyName                     string
 	Hash, GiST, Brin, SPGiST, Bloom, Gin bool
+	Authority                            *IndexAuthority
 }
 
 func NewIndexClass(d IndexClassDefinition) IndexClass {
 	return IndexClass{Name: d.Name, Family: d.FamilyName, oid: d.OID,
-		method: d.Method, family: d.Family, storage: d.Storage,
+		method: d.Method, family: d.Family, storage: d.Storage, authority: d.Authority,
 		input: ID(d.Input), enum: d.Input == 3500, hash: d.Hash, gist: d.GiST, brin: d.Brin, spgist: d.SPGiST, bloom: d.Bloom, gin: d.Gin}
 }
 
@@ -65,8 +70,8 @@ func (c IndexClass) IsSPGiST() bool { return c.spgist }
 func (c IndexClass) IsBloom() bool  { return c.bloom }
 func (c IndexClass) IsGin() bool    { return c.gin }
 
-// SameIdentity compares the declared class, independently of the catalog
-// members captured for execution or current presentation names.
+// SameIdentity compares the declared class and its installation authority,
+// independently of captured execution members and current presentation names.
 func (c IndexClass) SameIdentity(other IndexClass) bool {
 	c.support, other.support = [6]IndexSupport{}, [6]IndexSupport{}
 	c.search, other.search = [IndexSearchSlots]IndexSearch{}, [IndexSearchSlots]IndexSearch{}

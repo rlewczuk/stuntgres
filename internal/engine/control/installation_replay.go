@@ -156,6 +156,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			reservedNames[d.Name()] = true
 		}
 	}
+	schedule.reservedNames = reservedNames
 	var process func(int) error
 	process = func(index int) error {
 		if schedule.completed[index] {

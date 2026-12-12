@@ -11,9 +11,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Stage installs the seg type, its array, I/O and eight predicate roles into
-// stage, owned by owner. Logical recipe slots remain fixed; the generated
-// array identity follows type/I/O and precedes predicate/operator identities.
+// Stage installs seg, its scalar routines/operators and its GiST class.
+// The generated array identity still follows I/O and precedes predicates;
+// it does not occupy a sealed declaration slot.
 func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	available, err := stage.DisplaceAssociatedArray(ext.TargetNamespace, "seg")
 	if err != nil {
@@ -22,7 +22,13 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 	if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, "seg") {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: `type "seg" already exists`, Context: segTypeContext}
 	}
-	ext.Members = make([]ids.ObjectAddress, SegMemberCount)
+	familyKey := catalog.FamilyNameKey(ext.TargetNamespace, segGiSTMethodOID, segGiSTClassName)
+	family := stage.LookupName(familyKey)
+	count := SegMemberCount
+	if family != (ids.ObjectAddress{}) {
+		count = segReusedFamilyMemberCount
+	}
+	ext.Members = make([]ids.ObjectAddress, count)
 	var arrayOID ids.OID
 	for i := range ext.Members {
 		if i == segIntervalProcedureStart {
@@ -32,10 +38,15 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 			}
 		}
 		class := ids.ProcedureClassID
-		if i == 0 {
+		switch {
+		case i == 0:
 			class = ids.TypeClassID
-		} else if i >= segIntervalOperatorStart {
+		case i >= segIntervalOperatorStart && i < segGiSTProcedureStart:
 			class = ids.OperatorClassID
+		case i == count-1:
+			class = ids.OperatorClassCatalogID
+		case i == segGiSTFamilySlot:
+			class = ids.OperatorFamilyClassID
 		}
 		oid, err := stage.AllocateOID()
 		if err != nil {
@@ -118,5 +129,8 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 			return err
 		}
 	}
-	return p.stageInterval(stage, ext, owner, typ)
+	if err := p.stageInterval(stage, ext, owner, typ); err != nil {
+		return err
+	}
+	return p.stageGiST(stage, ext, owner, ext.Members[0].ObjectID, family)
 }

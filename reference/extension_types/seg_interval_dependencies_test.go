@@ -89,6 +89,7 @@ func segIntervalDependencyIDs(t *testing.T, p *fixture.Pair, c *sql.Conn) [6]int
 func segIntervalDependencyVerify(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, reminted bool) {
 	t.Helper()
 	before := segIntervalDependencyRead(t, p, b, c)
+	gist := segIntervalDependencyGiSTRead(t, p, b, c)
 	var graph segIntervalDependencyGraph
 	detail := "view seg_interval_dependency_view depends on operator &&(seg,seg)"
 	if !reminted {
@@ -103,7 +104,7 @@ func segIntervalDependencyVerify(t *testing.T, p *fixture.Pair, b fixture.Backen
 	} else {
 		// Selective native remint is not order-preserving. Assert the complete
 		// released provider graph before predicting its first-reached rule.
-		graph = segIntervalDependencyGraphRead(t, p, b, c, before)
+		graph = segIntervalDependencyGraphRead(t, p, b, c, before, gist)
 		detail = "view seg_interval_dependency_view depends on " + graph.firstRuleParent(t)
 	}
 	// REL_18_6 dependency.c protects EXTENSION members even for an individual
@@ -125,13 +126,17 @@ func segIntervalDependencyVerify(t *testing.T, p *fixture.Pair, b fixture.Backen
 				t.Fatal("failed DROP changed selected catalog identities", before, after)
 			}
 			segIntervalDependencyRead(t, p, b, c)
+			afterGiST := segIntervalDependencyGiSTRead(t, p, b, c)
+			if afterGiST != gist {
+				t.Fatal("failed DROP changed GiST member addresses", gist, afterGiST)
+			}
 			if !reminted {
 				for _, step := range segIntervalConstructionChecks("public") {
 					segIntervalBoth(t, p, b, c, step)
 				}
 			}
 			if reminted {
-				if after := segIntervalDependencyGraphRead(t, p, b, c, before); after != graph {
+				if after := segIntervalDependencyGraphRead(t, p, b, c, before, afterGiST); after != graph {
 					t.Fatal("failed DROP changed provider graph identities", graph, after)
 				}
 			}
@@ -187,8 +192,8 @@ func TestReferenceSegIntervalDependencies(t *testing.T) {
 }
 
 // This graph is specific to the represented SEG provider and its one view.
-// Stock PostgreSQL has additional members; only the native independent-restore
-// phase uses this cut of nineteen scalar declarations and their generated array.
+// Stock PostgreSQL has additional members. Selected scalar and GiST edges
+// are exact there; only native independent restore asserts the full cut.
 type segIntervalDependencyAddress struct {
 	class, object, sub int64
 }
@@ -198,15 +203,70 @@ type segIntervalDependencyEdge struct {
 	kind                  string
 }
 
+type segIntervalDependencyGiST struct {
+	class, family segIntervalDependencyAddress
+	supports      [len(segGiSTSupports)]segIntervalDependencyAddress
+	amprocs       [len(segGiSTSupports)]segIntervalDependencyAddress
+	amops         [len(segGiSTStrategies)]segIntervalDependencyAddress
+}
+
+func segIntervalDependencyGiSTRead(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) segIntervalDependencyGiST {
+	t.Helper()
+	names := segGiSTCatalogNames{"public", "gist_seg_ops", "gist_seg_ops"}
+	names.familyChecks(func(s fixture.Step) { segIntervalBoth(t, p, b, c, s) })
+	ids := names.indexIDs(t, p, c)
+	g := segIntervalDependencyGiST{
+		class:  segIntervalDependencyAddress{2616, ids["class"], 0},
+		family: segIntervalDependencyAddress{2753, ids["family"], 0},
+	}
+	read := func(query string, catalog int64) []segIntervalDependencyAddress {
+		rows, err := c.QueryContext(p.Ctx, query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var addresses []segIntervalDependencyAddress
+		for rows.Next() {
+			address := segIntervalDependencyAddress{class: catalog}
+			if err := rows.Scan(&address.object); err != nil || address.object <= 0 {
+				t.Fatalf("invalid GiST dependent address %v (%v)", address, err)
+			}
+			addresses = append(addresses, address)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return addresses
+	}
+	ops := read("SELECT oid::bigint FROM pg_amop WHERE amopfamily="+names.family()+" ORDER BY amopstrategy", 2602)
+	procs := read("SELECT oid::bigint FROM pg_amproc WHERE amprocfamily="+names.family()+" ORDER BY amprocnum", 2603)
+	if len(ops) != len(g.amops) || len(procs) != len(g.amprocs) {
+		t.Fatal("unexpected strategy/support identity inventory", ops, procs)
+	}
+	copy(g.amops[:], ops)
+	copy(g.amprocs[:], procs)
+	for i, support := range segGiSTSupports {
+		address := segIntervalDependencyAddress{class: 1255}
+		if err := c.QueryRowContext(p.Ctx, "SELECT ("+support.procedure(names)+")::bigint").Scan(&address.object); err != nil || address.object <= 0 {
+			t.Fatalf("invalid %s address %v (%v)", support.name, address, err)
+		}
+		g.supports[i] = address
+	}
+	return g
+}
+
 type segIntervalDependencyGraph struct {
 	extension, scalar, input, output, array, rule, view segIntervalDependencyAddress
 	routines, operators                                 [8]segIntervalDependencyAddress
+	gist                                                segIntervalDependencyGiST
 }
 
 func (g segIntervalDependencyGraph) members() []segIntervalDependencyAddress {
 	members := []segIntervalDependencyAddress{g.scalar, g.input, g.output}
 	members = append(members, g.routines[:]...)
-	return append(members, g.operators[:]...)
+	members = append(members, g.operators[:]...)
+	members = append(members, g.gist.supports[:]...)
+	return append(members, g.gist.class, g.gist.family)
 }
 
 func (g segIntervalDependencyGraph) edges() []segIntervalDependencyEdge {
@@ -222,7 +282,7 @@ func (g segIntervalDependencyGraph) edges() []segIntervalDependencyEdge {
 		add(member, g.extension, "e")
 	}
 	// AdmitInstallationCompanions gives the genuine array e membership after
-	// sealing the nineteen scalar recipe roles; it is not another recipe slot.
+	// sealing the recipe roles; it is not another recipe slot.
 	add(g.array, g.extension, "e")
 	add(g.scalar, g.input, "n")
 	add(g.scalar, g.output, "n")
@@ -237,10 +297,27 @@ func (g segIntervalDependencyGraph) edges() []segIntervalDependencyEdge {
 	add(g.rule, g.scalar, "n")
 	add(g.rule, g.routines[5], "n")  // seg_overlap
 	add(g.rule, g.operators[5], "n") // &&
-	return edges                     // 52 edges: 20 e, 31 n, 1 i.
+	add(g.gist.class, g.scalar, "n")
+	add(g.gist.class, g.gist.family, "a")
+	for i, spec := range segGiSTSupports {
+		if spec.number == 1 || spec.number == 2 || spec.number == 7 {
+			add(g.gist.supports[i], g.scalar, "n")
+		}
+		if spec.typeEdge {
+			add(g.gist.amprocs[i], g.scalar, "n")
+		}
+		add(g.gist.amprocs[i], g.gist.supports[i], "n")
+		add(g.gist.amprocs[i], g.gist.class, "i")
+	}
+	// Strategy order is not the scalar declaration order.
+	for i, operator := range [...]int{0, 2, 5, 3, 1, 4, 6, 7} {
+		add(g.gist.amops[i], g.operators[operator], "a")
+		add(g.gist.amops[i], g.gist.family, "a")
+	}
+	return edges // 93 edges: 27 e, 43 n, 17 a, 6 i.
 }
 
-func segIntervalDependencyGraphRead(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, ids [6]int64) segIntervalDependencyGraph {
+func segIntervalDependencyGraphRead(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, ids [6]int64, gist segIntervalDependencyGiST) segIntervalDependencyGraph {
 	t.Helper()
 	g := segIntervalDependencyGraph{
 		extension: segIntervalDependencyAddress{3079, ids[5], 0},
@@ -250,6 +327,7 @@ func segIntervalDependencyGraphRead(t *testing.T, p *fixture.Pair, b fixture.Bac
 		array:     segIntervalDependencyAddress{class: 1247},
 		rule:      segIntervalDependencyAddress{class: 2618},
 		view:      segIntervalDependencyAddress{1259, ids[3], 0},
+		gist:      gist,
 	}
 	query := "SELECT 'public.seg_in(pg_catalog.cstring)'::regprocedure::oid::bigint," +
 		"'public.seg_out(public.seg)'::regprocedure::oid::bigint," +
@@ -270,6 +348,8 @@ func segIntervalDependencyGraphRead(t *testing.T, p *fixture.Pair, b fixture.Bac
 		t.Fatal("selected consumer identities do not match provider roles", ids, g)
 	}
 	targets := append(g.members(), g.extension, g.array)
+	targets = append(targets, g.gist.amops[:]...)
+	targets = append(targets, g.gist.amprocs[:]...)
 	seen := make(map[segIntervalDependencyAddress]bool)
 	for _, address := range append(append([]segIntervalDependencyAddress{}, targets...), g.rule, g.view) {
 		// Full addresses permit genuine cross-catalog OID collisions.
@@ -320,7 +400,7 @@ func segIntervalDependencyGraphRead(t *testing.T, p *fixture.Pair, b fixture.Bac
 		return []any{edge.dependent.class, edge.dependent.object, edge.dependent.sub, edge.referenced.class, edge.referenced.object, edge.referenced.sub, edge.kind}
 	}
 	var clauses []string
-	for _, class := range []int64{3079, 1247, 1255, 2617} {
+	for _, class := range []int64{3079, 1247, 1255, 2617, 2616, 2753, 2602, 2603} {
 		var objects []string
 		for _, address := range targets {
 			if address.class == class {
@@ -366,36 +446,40 @@ func (g segIntervalDependencyGraph) firstRuleParent(t *testing.T) string {
 			return uint32(a.sub) < uint32(b.sub)
 		})
 	}
-	seen := make(map[segIntervalDependencyAddress]bool)
-	var visit func(segIntervalDependencyAddress) (segIntervalDependencyAddress, bool)
-	visit = func(address segIntervalDependencyAddress) (segIntervalDependencyAddress, bool) {
-		if seen[address] {
+	owners := map[segIntervalDependencyAddress]segIntervalDependencyAddress{g.array: g.scalar, g.rule: g.view}
+	for _, address := range g.gist.amprocs {
+		owners[address] = g.gist.class
+	}
+	stack, completed := make(map[segIntervalDependencyAddress]bool), make(map[segIntervalDependencyAddress]bool)
+	entered := func(address segIntervalDependencyAddress) bool { return stack[address] || completed[address] }
+	var visit func(address, caller segIntervalDependencyAddress, kind string) (segIntervalDependencyAddress, bool)
+	visit = func(address, caller segIntervalDependencyAddress, kind string) (segIntervalDependencyAddress, bool) {
+		if entered(address) {
 			return segIntervalDependencyAddress{}, false
 		}
-		if address == g.array && !seen[g.scalar] {
-			// A->T is internal even though A also belongs to E. Released
-			// owner redirection enters T without stacking A; T can then
-			// visit A through the already asserted internal edge.
-			return visit(g.scalar)
+		if owner, internal := owners[address]; internal && !entered(owner) {
+			// Before stacking an internal child, enter its owner with the
+			// original caller. Loose AUTO references never reverse direction.
+			return visit(owner, caller, kind)
 		}
-		seen[address] = true // Includes the genuine type/I/O cycles.
-		for _, edge := range incoming[address] {
-			if edge.dependent == g.rule {
-				if edge.kind != "n" {
-					t.Fatal("rule reached through unexpected dependency", edge)
-				}
-				// R internally belongs to V. Released traversal redirects to
-				// V with this same caller, so this is V's diagnostic parent.
-				return address, true
+		if address == g.view {
+			if kind != "n" {
+				t.Fatal("view reached through unexpected dependency", caller, kind)
 			}
-			if parent, found := visit(edge.dependent); found {
+			return caller, true // The actual _RETURN rule redirects here.
+		}
+		stack[address] = true
+		defer delete(stack, address)
+		for _, edge := range incoming[address] {
+			if parent, found := visit(edge.dependent, address, edge.kind); found {
 				return parent, true
 			}
 		}
+		completed[address] = true
 		return segIntervalDependencyAddress{}, false
 	}
 	// E is the sole original root; do not premark/flatten all e members.
-	parent, found := visit(g.extension)
+	parent, found := visit(g.extension, segIntervalDependencyAddress{}, "")
 	if !found {
 		t.Fatal("complete SEG graph did not reach the consumer rule", g)
 	}

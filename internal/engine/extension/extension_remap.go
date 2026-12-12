@@ -252,6 +252,7 @@ func remapDescriptor(
 			IsnProviderOf(&n) != nil ||
 			n.RangeConstructor != nil ||
 			CubeProviderOf(&n) != nil ||
+			SegProviderOf(&n) != nil ||
 			EarthdistanceProviderOf(&n) != nil ||
 			pgTrgmProcedureUsesKeyType(d) ||
 			TablefuncProviderOf(&n) != nil ||
@@ -277,7 +278,7 @@ func remapDescriptor(
 			}
 		}
 		intarray := IntarrayProviderOf(d) != nil
-		if SegProviderOf(&n) != nil || intarray || CitextProviderOf(&n) != nil {
+		if intarray || CitextProviderOf(&n) != nil {
 			// Intarray's big GiST union returns its installed key type from
 			// internal-only formals; its same callback uses the type in formals.
 			citextConversion := CitextProviderOf(d) == StockCitext && (d.Signature == "1042" || d.Signature == "16" || d.Signature == "869")

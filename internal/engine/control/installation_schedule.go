@@ -97,6 +97,7 @@ type installationSchedule struct {
 	cubeDependency                 []int
 	createdSchemas                 []string
 	created                        map[string]bool
+	reservedNames                  map[string]bool
 }
 
 func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*installationSchedule, error) {

@@ -17,10 +17,11 @@ func TestFDWReplacementRemap(t *testing.T) {
 	for _, a := range []ids.ObjectAddress{w.Address(), s.Address(), m.Address(), handler, validator} {
 		mapping[a] = fdwUnitAddress(a.ClassID, a.ObjectID+1000)
 	}
+	identityRemap := replacementIdentityRemap{mapping: mapping}
 	for _, d := range []*catalog.ForeignObject{w, s, m} {
 		old := *d
 		old.Options = append([]catalog.ForeignOption(nil), d.Options...)
-		got, err := remapReplacementDescriptor(source.Catalog, mapping, d.Address(), mapping[d.Address()], d)
+		got, err := identityRemap.relocateDescriptor(source.Catalog, d.Address(), mapping[d.Address()], d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +46,7 @@ func TestFDWReplacementRemap(t *testing.T) {
 		}
 	}
 	table := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 92000), ObjectRevision: 1, RelationKind: catalog.ForeignRelation, Foreign: &catalog.ForeignTableDefinition{Server: s.Address(), Options: []catalog.ForeignOption{{Name: "table_name", Value: "real"}}, Columns: map[int32][]catalog.ForeignOption{3: {{Name: "column_name", Value: "note"}}}}}
-	got, err := remapReplacementRelation(source.Catalog, mapping, table.Address(), table.Address(), table)
+	got, err := identityRemap.relocateRelation(source.Catalog, table.Address(), table.Address(), table)
 	if err != nil {
 		t.Fatal(err)
 	}

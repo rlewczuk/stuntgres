@@ -32,7 +32,7 @@ func ValidateSegIntervalCall(v catalog.Read, proc *catalog.Procedure, call funct
 	if ext.Name() != "seg" ||
 		ext.Version != "1.4" ||
 		ext.Implementation != StockSeg ||
-		len(ext.Members) != SegMemberCount ||
+		!validSegMemberCount(len(ext.Members)) ||
 		int(op) >= len(segIntervalMembers) ||
 		ext.Members[segIntervalProcedureStart+int(op)] != proc.Address() ||
 		v.NameAddress(catalog.DescriptorNameKey(proc)) != proc.Address() ||
