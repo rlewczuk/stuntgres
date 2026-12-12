@@ -17,9 +17,12 @@ import tokenize
 # Match literals before comments, so comment delimiters inside strings survive.
 _C_TOKENS = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/'
 _GO_TOKENS = re.compile(r'`[^`]*`|' + _C_TOKENS)
+_JAVA_TOKENS = re.compile(r'"""(?:\\[\s\S]|[^"\\]|"(?!""))*"""|' + _C_TOKENS)
+_CPP_TOKENS = re.compile(r'R"([^\s()\\]{0,16})\([\s\S]*?\)\1"|' + _C_TOKENS)
 _C_TOKENS = re.compile(_C_TOKENS)
 _HASH_TOKENS = re.compile(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|\\[^\n]|#[^\n]*')
 _LANGUAGES = {".go": "go", ".c": "c", ".h": "c", ".y": "c",
+              ".java": "java", ".cpp": "cpp", ".hpp": "cpp",
               ".py": "python", ".sh": "hash"}
 
 
@@ -39,7 +42,8 @@ def count_lines(source, language):
                 lines[row - 1] = lines[row - 1][:start] + lines[row - 1][end:]
         stripped = "".join(lines)
     else:
-        tokens = {"go": _GO_TOKENS, "c": _C_TOKENS, "hash": _HASH_TOKENS}[language]
+        tokens = {"go": _GO_TOKENS, "c": _C_TOKENS, "java": _JAVA_TOKENS,
+                  "cpp": _CPP_TOKENS, "hash": _HASH_TOKENS}[language]
         def strip_comment(match):
             text = match.group()
             comment = text.startswith("#") if language == "hash" else text.startswith(("//", "/*"))
@@ -58,7 +62,7 @@ def source_language(path):
 
 def is_test(path):
     return (path.name.endswith("_test.go")
-            or bool(set(path.parts[:-1]) & {"reference", "smoke", "tests"})
+            or bool(set(path.parts[:-1]) & {"reference", "smoke", "test", "tests"})
             or (path.suffix == ".py" and
                 (path.name.startswith("test_") or path.name.endswith("_test.py"))))
 
@@ -111,7 +115,7 @@ def main(argv=None):
     except (OSError, subprocess.CalledProcessError, tokenize.TokenError, IndentationError) as error:
         parser.exit(1, f"code_stats: {error}\n")
     print("Tracked working-tree source; generated/vendor code included.")
-    print("Sources: Go, C/headers, yacc, Python, shell, Makefile; .cswd/.omp excluded.")
+    print("Sources: Go, C/C++/headers, Java, yacc, Python, shell, Makefile; .cswd/.omp excluded.")
     print(f"{'Category':<14} {'Files':>10} {'Total lines':>15} {'Code lines':>15}")
     for label, counts in (*stats.items(), ("overall", tuple(map(sum, zip(*stats.values()))))):
         print(f"{label.capitalize():<14} {counts[0]:>10,} {counts[1]:>15,} {counts[2]:>15,}")
