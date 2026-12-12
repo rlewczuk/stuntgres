@@ -82,7 +82,7 @@ func (s *NodeTreeGroupedSubstitution) node(root *NodeTreePayload, depth uint64) 
 		return nil, nil
 	}
 	if root.form == nodeTreeList {
-		return s.list(root, depth)
+		return rebuildNodeTreeList(root, depth, s.node)
 	}
 	if root.form == nodeTreeRecord && (root.kind == NodeTreeAggref || root.kind == NodeTreeGroupingFunc) {
 		index, _ := nodeTreeLexicalLevelField(root.kind)
@@ -123,53 +123,7 @@ func (s *NodeTreeGroupedSubstitution) node(root *NodeTreePayload, depth uint64) 
 	if root.kind == NodeTreeQuery {
 		depth++
 	}
-	var fields []NodeTreeField
-	for i, field := range root.fields {
-		if field.kind != nodeTreeChild || field.node == nil {
-			continue
-		}
-		next, err := s.node(field.node, depth)
-		if err != nil {
-			return nil, err
-		}
-		if next != field.node {
-			if fields == nil {
-				fields = slices.Clone(root.fields)
-			}
-			fields[i].node = next
-		}
-	}
-	if fields == nil {
-		return root, nil
-	}
-	if err := validateNodeTreeFields(root.kind, fields); err != nil {
-		return nil, err
-	}
-	next := *root
-	next.fields = fields
-	return &next, nil
-}
-
-func (s *NodeTreeGroupedSubstitution) list(root *NodeTreePayload, depth uint64) (*NodeTreePayload, error) {
-	var children []*NodeTreePayload
-	for i, child := range root.children {
-		next, err := s.node(child, depth)
-		if err != nil {
-			return nil, err
-		}
-		if next != child {
-			if children == nil {
-				children = slices.Clone(root.children)
-			}
-			children[i] = next
-		}
-	}
-	if children == nil {
-		return root, nil
-	}
-	next := *root
-	next.children = children
-	return &next, nil
+	return rebuildNodeTreeRecord(root, depth, s.node)
 }
 
 func (s *NodeTreeGroupedSubstitution) variable(root *NodeTreePayload, depth uint64) (*NodeTreePayload, error) {

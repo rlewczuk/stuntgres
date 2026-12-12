@@ -163,50 +163,9 @@ func (r nodeTreeVarRewrite) node(root *NodeTreePayload, depth uint64) (*NodeTree
 			}
 			depth++
 		}
-		var fields []NodeTreeField
-		for i, field := range root.fields {
-			if field.kind != nodeTreeChild || field.node == nil {
-				continue
-			}
-			next, err := r.node(field.node, depth)
-			if err != nil {
-				return nil, err
-			}
-			if next != field.node {
-				if fields == nil {
-					fields = slices.Clone(root.fields)
-				}
-				fields[i].node = next
-			}
-		}
-		if fields == nil {
-			return root, nil
-		}
-		if err := validateNodeTreeFields(root.kind, fields); err != nil {
-			return nil, err
-		}
-		next := *root
-		next.fields = fields
-		return &next, nil
+		return rebuildNodeTreeRecord(root, depth, r.node)
 	case nodeTreeList:
-		var children []*NodeTreePayload
-		for i, child := range root.children {
-			next, err := r.node(child, depth)
-			if err != nil {
-				return nil, err
-			}
-			if next != child {
-				if children == nil {
-					children = slices.Clone(root.children)
-				}
-				children[i] = next
-			}
-		}
-		if children != nil {
-			next := *root
-			next.children = children
-			return &next, nil
-		}
+		return rebuildNodeTreeList(root, depth, r.node)
 	}
 	return root, nil
 }
