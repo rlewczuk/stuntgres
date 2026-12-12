@@ -306,30 +306,8 @@ func (e *Engine) bindDataStatementRelock(
 	// Preserve the raw caller's capture group before attaching stored recipes.
 	// Rewrite metadata must not become caller-owned native lifetime provenance.
 	callerSequences, callerRegtypes := b.Prepared.SequenceConstants, b.Prepared.RegtypeConstants
-	if b.ViewWrite != nil {
-		e.Mu.Unlock()
-		w := view.ViewWriteOf(b.ViewWrite)
-		if w.Instead || w.BaseRelation.RelationKind != catalog.ViewRelation {
-			if err := scope.acquireViewWriteTarget(w); err != nil {
-				e.Mu.Lock()
-				return boundDataStatement{}, err
-			}
-		}
-		e.Mu.Lock()
-		auth, err = scope.statementAuthorizationLocked(stmt)
-		if err != nil {
-			return boundDataStatement{}, err
-		}
-		scope.RoutineAuth = auth
-		if err := scope.ValidateAdmissionNamesLocked(auth); err != nil {
-			return boundDataStatement{}, err
-		}
-		b.Storage = scope.LockedStorage
-		if err := e.attachViewWriteSourcesLocked(scope, &b); err != nil {
-			return boundDataStatement{}, err
-		}
-	}
-	if err := e.attachCTEViewTargetsRelock(scope, &b, true); err != nil {
+	auth, err = e.attachViewWriteTargetsRelock(scope, stmt, &b, auth)
+	if err != nil {
 		return boundDataStatement{}, err
 	}
 	if b.Resolvers.Regclass != nil {
@@ -486,6 +464,49 @@ func (e *Engine) bindDataStatementRelock(
 		}
 	}
 	return boundDataStatement{b: b, auth: auth, canonical: canonical, candidate: candidate}, nil
+}
+
+// attachViewWriteTargetsRelock waits for the admitted view-write target,
+// reauthorizes the statement, assigns its storage and attaches its sources,
+// then attaches any CTE view-write targets. The caller holds Engine.Mu on
+// entry and on every return; the function releases it while it resolves the
+// target and while that target wait runs. It returns the authority refreshed
+// after the wait, and attaches CTE targets even when the statement itself has
+// no view write.
+func (e *Engine) attachViewWriteTargetsRelock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b *analyze.Binding,
+	auth AuthorizationView,
+) (AuthorizationView, error) {
+	var err error
+	if b.ViewWrite != nil {
+		e.Mu.Unlock()
+		w := view.ViewWriteOf(b.ViewWrite)
+		if w.Instead || w.BaseRelation.RelationKind != catalog.ViewRelation {
+			if err := scope.acquireViewWriteTarget(w); err != nil {
+				e.Mu.Lock()
+				return AuthorizationView{}, err
+			}
+		}
+		e.Mu.Lock()
+		auth, err = scope.statementAuthorizationLocked(stmt)
+		if err != nil {
+			return AuthorizationView{}, err
+		}
+		scope.RoutineAuth = auth
+		if err := scope.ValidateAdmissionNamesLocked(auth); err != nil {
+			return AuthorizationView{}, err
+		}
+		b.Storage = scope.LockedStorage
+		if err := e.attachViewWriteSourcesLocked(scope, b); err != nil {
+			return AuthorizationView{}, err
+		}
+	}
+	if err := e.attachCTEViewTargetsRelock(scope, b, true); err != nil {
+		return AuthorizationView{}, err
+	}
+	return auth, nil
 }
 
 // importDataParametersRelock validates the formal argument count, initializes
