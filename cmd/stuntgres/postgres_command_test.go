@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -59,14 +61,35 @@ func TestServerPostgresCommand(t *testing.T) {
 }
 
 func testPostgresCommandPartialBind(t *testing.T) {
-	busy, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer busy.Close()
-	port := busy.Addr().(*net.TCPAddr).Port
-	p := launchPostgresTest(t, "", nil, postgresTestArgs(postgresTestDataDir(t), postgresTestSocketDir(t), "127.0.0.1,127.0.0.2", port)...)
-	p.waitLog(t, postgresTestReady)
+	dir, sockDir := postgresTestDataDir(t), postgresTestSocketDir(t)
+	var busy net.Listener
+	t.Cleanup(func() {
+		if busy != nil {
+			_ = busy.Close()
+		}
+	})
+	p, port, _ := launchPostgresTestReadyWithPicker(t, dir, "", nil, false,
+		func(t *testing.T, probeIPv6 bool) (int, bool) {
+			if busy != nil {
+				_ = busy.Close()
+				busy = nil
+			}
+			for range postgresTestPortProbeAttempts {
+				port, _ := postgresTestPort(t, probeIPv6)
+				ln, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+				if err != nil {
+					continue
+				}
+				busy = ln
+				return port, false
+			}
+			t.Fatal("could not bind busy listener for PartialBindWarns")
+			return 0, false
+		},
+		func(port int) []string {
+			return postgresTestArgs(dir, sockDir, "127.0.0.1,127.0.0.2", port)
+		},
+	)
 	warned := slices.ContainsFunc(p.lines, func(line string) bool {
 		return strings.Contains(line, "WARNING:  could not bind") && strings.Contains(line, busy.Addr().String())
 	})
@@ -166,12 +189,13 @@ func testPostgresCommandLifecycle(t *testing.T) {
 	conf := writeCLIConfig(t, dir, "postgresql.conf", `custom.file = discarded
    custom.file 'a # b ''c'' \'d\'' # trailing comment
 `)
-	port, ipv6 := postgresTestPort(t, true)
+	p, port, ipv6 := launchPostgresTestReady(t, dir, "", []string{"PGDATA=" + unusedDiscovery}, true, func(port int) []string {
+		return []string{
+			"-D", dir, "-c", "fsync=off", "-c", "max-connections=50", "-c", "custom.x=1",
+			"--listen-addresses=", "-h127.0.0.1,::1", "--port=1", "-p" + strconv.Itoa(port), "-k", sockDir,
+		}
+	})
 	socket := postgresTestSocket(sockDir, port)
-	p := launchPostgresTest(t, "", []string{"PGDATA=" + unusedDiscovery},
-		"-D", dir, "-c", "fsync=off", "-c", "max-connections=50", "-c", "custom.x=1",
-		"--listen-addresses=", "-h127.0.0.1,::1", "--port=1", "-p"+strconv.Itoa(port), "-k", sockDir)
-	p.waitLog(t, postgresTestReady)
 	started := []string{postgresTestStarting, postgresTestTCP("IPv4", "127.0.0.1", port)}
 	if ipv6 {
 		started = append(started, postgresTestTCP("IPv6", "::1", port))
@@ -215,10 +239,10 @@ func testPostgresCommandLifecycle(t *testing.T) {
 
 func testPostgresCommandFast(t *testing.T) {
 	dir, sockDir := postgresTestDataDir(t), postgresTestSocketDir(t)
-	port, _ := postgresTestPort(t, false)
+	p, port, _ := launchPostgresTestReady(t, dir, "", nil, false, func(port int) []string {
+		return postgresTestArgs(dir, sockDir, "127.0.0.1", port)
+	})
 	socket := postgresTestSocket(sockDir, port)
-	p := launchPostgresTest(t, "", nil, postgresTestArgs(dir, sockDir, "127.0.0.1", port)...)
-	p.waitLog(t, postgresTestReady)
 	c := postgresTestConnect(t, p.ctx, "127.0.0.1", port)
 	postgresTestExec(t, p.ctx, c, "BEGIN")
 	p.signal(t, syscall.SIGTERM)
@@ -238,10 +262,10 @@ func testPostgresCommandFast(t *testing.T) {
 
 func testPostgresCommandCorrupt(t *testing.T) {
 	dir, sockDir := postgresTestDataDir(t), postgresTestSocketDir(t)
-	port, _ := postgresTestPort(t, false)
+	p, port, _ := launchPostgresTestReady(t, dir, "", nil, false, func(port int) []string {
+		return postgresTestArgs(dir, sockDir, "127.0.0.1", port)
+	})
 	args := postgresTestArgs(dir, sockDir, "127.0.0.1", port)
-	p := launchPostgresTest(t, "", nil, args...)
-	p.waitLog(t, postgresTestReady)
 	p.signal(t, syscall.SIGINT)
 	p.finish(t, 0)
 
@@ -314,10 +338,11 @@ func TestServerPostgresCommandSmoke(t *testing.T) {
 	init.requireLifecycle(t, postgresTestStarting, postgresTestUnix(socket), postgresTestReady, postgresTestFast, postgresTestAborting, postgresTestStopped)
 	postgresTestAbsent(t, pidPath, socket, filepath.Join(other, "stuntgres.state"))
 
-	args := postgresTestArgs(dir, sockDir, "127.0.0.1", port)
-	tcp := launchPostgresTest(t, "", nil, args...)
-	tcp.waitLog(t, postgresTestReady)
-	c = postgresTestConnect(t, tcp.ctx, "127.0.0.1", port)
+	tcp, tcpPort, _ := launchPostgresTestReady(t, dir, "", nil, false, func(port int) []string {
+		return postgresTestArgs(dir, sockDir, "127.0.0.1", port)
+	})
+	tcpSocket := postgresTestSocket(sockDir, tcpPort)
+	c = postgresTestConnect(t, tcp.ctx, "127.0.0.1", tcpPort)
 	postgresTestValue(t, tcp.ctx, c, "SELECT value FROM init_data", 7)
 	t.Logf("Unix init, fast shutdown and TCP restart with restored row: %s", time.Since(start))
 
@@ -327,28 +352,30 @@ func TestServerPostgresCommandSmoke(t *testing.T) {
 	postgresTestValue(t, tcp.ctx, c, "SELECT value FROM init_data", 9)
 	tcp.signal(t, syscall.SIGTERM)
 	tcp.waitLog(t, postgresTestSmart)
-	postgresTestWaitForFence(t, tcp.ctx, "127.0.0.1", port)
+	postgresTestWaitForFence(t, tcp.ctx, "127.0.0.1", tcpPort)
 	tcp.signal(t, syscall.SIGQUIT)
 	tcp.finish(t, 0)
-	tcp.requireLifecycle(t, postgresTestStarting, postgresTestTCP("IPv4", "127.0.0.1", port), postgresTestUnix(socket),
+	tcp.requireLifecycle(t, postgresTestStarting, postgresTestTCP("IPv4", "127.0.0.1", tcpPort), postgresTestUnix(tcpSocket),
 		postgresTestReady, postgresTestSmart, postgresTestImmediate)
 	if got := strings.Count(init.logs()+tcp.logs(), postgresTestReady); got != 2 {
 		t.Fatalf("two-phase ready count = %d, want 2", got)
 	}
-	postgresTestAbsent(t, pidPath, socket)
+	postgresTestAbsent(t, pidPath, tcpSocket)
 
-	probe := launchPostgresTest(t, "", []string{"PGDATA=" + dir}, args[2:]...)
-	probe.waitLog(t, postgresTestReady)
-	c = postgresTestConnect(t, probe.ctx, "127.0.0.1", port)
+	probe, probePort, _ := launchPostgresTestReady(t, dir, "", []string{"PGDATA=" + dir}, false, func(port int) []string {
+		return postgresTestArgs(dir, sockDir, "127.0.0.1", port)[2:]
+	})
+	probeSocket := postgresTestSocket(sockDir, probePort)
+	c = postgresTestConnect(t, probe.ctx, "127.0.0.1", probePort)
 	postgresTestValue(t, probe.ctx, c, "SELECT value FROM init_data", 7)
 	if err := c.Close(probe.ctx); err != nil {
 		t.Fatal(err)
 	}
 	probe.signal(t, syscall.SIGINT)
 	probe.finish(t, 0)
-	probe.requireLifecycle(t, postgresTestStarting, postgresTestTCP("IPv4", "127.0.0.1", port), postgresTestUnix(socket),
+	probe.requireLifecycle(t, postgresTestStarting, postgresTestTCP("IPv4", "127.0.0.1", probePort), postgresTestUnix(probeSocket),
 		postgresTestReady, postgresTestFast, postgresTestAborting, postgresTestStopped)
-	postgresTestAbsent(t, pidPath, socket)
+	postgresTestAbsent(t, pidPath, probeSocket)
 }
 
 func TestServerPostgresCommandRetarget(t *testing.T) {
@@ -502,15 +529,77 @@ func (p *postgresTestProcess) nextLog(t *testing.T) (string, bool) {
 	return "", false
 }
 
-func (p *postgresTestProcess) waitLog(t *testing.T, message string) {
+func (p *postgresTestProcess) waitLogOrExit(t *testing.T, message string) bool {
 	t.Helper()
 	for line, ok := p.nextLog(t); ok; line, ok = p.nextLog(t) {
 		if strings.HasSuffix(line, "LOG:  "+message) {
-			return
+			return true
 		}
 	}
 	<-p.done
-	t.Fatalf("child exited (%v) before logging %q:\n%s", p.waitErr, message, p.logs())
+	return false
+}
+
+func (p *postgresTestProcess) waitLog(t *testing.T, message string) {
+	t.Helper()
+	if !p.waitLogOrExit(t, message) {
+		t.Fatalf("child exited (%v) before logging %q:\n%s", p.waitErr, message, p.logs())
+	}
+}
+
+func isPostgresTestBindConflict(logs string) bool {
+	return strings.Contains(logs, "could not bind TCP/IP address") &&
+		strings.Contains(logs, syscall.EADDRINUSE.Error())
+}
+
+func launchPostgresTestReady(
+	t *testing.T,
+	dataDir, cwd string,
+	env []string,
+	probeIPv6 bool,
+	buildArgs func(port int) []string,
+) (*postgresTestProcess, int, bool) {
+	t.Helper()
+	return launchPostgresTestReadyWithPicker(t, dataDir, cwd, env, probeIPv6, postgresTestPort, buildArgs)
+}
+
+func launchPostgresTestReadyWithPicker(
+	t *testing.T,
+	dataDir, cwd string,
+	env []string,
+	probeIPv6 bool,
+	pickPort func(t *testing.T, probeIPv6 bool) (int, bool),
+	buildArgs func(port int) []string,
+) (*postgresTestProcess, int, bool) {
+	t.Helper()
+	if pickPort == nil {
+		pickPort = postgresTestPort
+	}
+	_, stateErr := os.Stat(filepath.Join(dataDir, "stuntgres.state"))
+	if stateErr != nil && !errors.Is(stateErr, os.ErrNotExist) {
+		t.Fatal(stateErr)
+	}
+	hadState := stateErr == nil
+	for attempt := 1; attempt <= postgresTestStartMaxAttempts; attempt++ {
+		if attempt > 1 && !hadState && dataDir != "" {
+			for _, name := range []string{"PG_VERSION", "stuntgres.state"} {
+				if err := os.Remove(filepath.Join(dataDir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			}
+		}
+		port, ipv6 := pickPort(t, probeIPv6)
+		p := launchPostgresTest(t, cwd, env, buildArgs(port)...)
+		if p.waitLogOrExit(t, postgresTestReady) {
+			return p, port, ipv6
+		}
+		if attempt < postgresTestStartMaxAttempts && isPostgresTestBindConflict(p.logs()) {
+			continue
+		}
+		t.Fatalf("child exited (%v) before logging %q:\n%s", p.waitErr, postgresTestReady, p.logs())
+	}
+	t.Fatalf("postgres did not start after %d attempts", postgresTestStartMaxAttempts)
+	return nil, 0, false
 }
 
 func (p *postgresTestProcess) finish(t *testing.T, status int) {
@@ -636,26 +725,117 @@ func postgresTestSocketDir(t *testing.T) string {
 	return dir
 }
 
+const (
+	postgresTestDefaultLocalPortRangeLo = 32768
+	postgresTestDefaultLocalPortRangeHi = 60999
+	postgresTestNonEphemeralMinPort     = 10000
+	postgresTestNonEphemeralMaxPort     = 65534
+	postgresTestPortProbeAttempts       = 64
+	postgresTestStartMaxAttempts        = 10
+)
+
+func parsePostgresTestLocalPortRange(raw string) (lo, hi int, ok bool) {
+	fields := strings.Fields(raw)
+	if len(fields) != 2 {
+		return 0, 0, false
+	}
+	lo, err1 := strconv.Atoi(fields[0])
+	hi, err2 := strconv.Atoi(fields[1])
+	if err1 != nil || err2 != nil || lo < 1 || hi > 65535 || lo > hi {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+func nonEphemeralPostgresTestPortRanges(lo, hi int) [][2]int {
+	var ranges [][2]int
+	if highLo := max(postgresTestNonEphemeralMinPort, hi+1); highLo <= postgresTestNonEphemeralMaxPort {
+		ranges = append(ranges, [2]int{highLo, postgresTestNonEphemeralMaxPort})
+	}
+	if lowHi := min(postgresTestNonEphemeralMaxPort, lo-1); postgresTestNonEphemeralMinPort <= lowHi {
+		ranges = append(ranges, [2]int{postgresTestNonEphemeralMinPort, lowHi})
+	}
+	return ranges
+}
+
+func probePostgresTestIPv6(port int) (available, ok bool, err error) {
+	v6, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(port)))
+	if err == nil {
+		if closeErr := v6.Close(); closeErr != nil {
+			return false, false, closeErr
+		}
+		return true, true, nil
+	}
+	if errors.Is(err, syscall.EAFNOSUPPORT) || errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, syscall.EPROTONOSUPPORT) {
+		return false, true, nil
+	}
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return false, false, nil
+	}
+	return false, false, err
+}
+
 func postgresTestPort(t *testing.T, probeIPv6 bool) (int, bool) {
 	t.Helper()
-	v4, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	lo, hi := postgresTestDefaultLocalPortRangeLo, postgresTestDefaultLocalPortRangeHi
+	if raw, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
+		if parsedLo, parsedHi, ok := parsePostgresTestLocalPortRange(string(raw)); ok {
+			lo, hi = parsedLo, parsedHi
+		}
 	}
-	defer v4.Close()
-	port := v4.Addr().(*net.TCPAddr).Port
-	if !probeIPv6 {
-		return port, false
+	for _, r := range nonEphemeralPostgresTestPortRanges(lo, hi) {
+		span := r[1] - r[0] + 1
+		for range postgresTestPortProbeAttempts {
+			port := r[0] + rand.IntN(span)
+			v4, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+			if err != nil {
+				continue
+			}
+			ipv6 := false
+			if probeIPv6 {
+				var ok bool
+				ipv6, ok, err = probePostgresTestIPv6(port)
+				if err != nil {
+					_ = v4.Close()
+					t.Fatal(err)
+				}
+				if !ok {
+					_ = v4.Close()
+					continue
+				}
+			}
+			if err := v4.Close(); err != nil {
+				t.Fatal(err)
+			}
+			return port, ipv6
+		}
 	}
-	v6, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(port)))
-	if errors.Is(err, syscall.EAFNOSUPPORT) || errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, syscall.EPROTONOSUPPORT) {
-		return port, false
+	for range postgresTestPortProbeAttempts {
+		v4, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := v4.Addr().(*net.TCPAddr).Port
+		ipv6 := false
+		if probeIPv6 {
+			var ok bool
+			ipv6, ok, err = probePostgresTestIPv6(port)
+			if err != nil {
+				_ = v4.Close()
+				t.Fatal(err)
+			}
+			if !ok {
+				_ = v4.Close()
+				continue
+			}
+		}
+		if err := v4.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return port, ipv6
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	v6.Close()
-	return port, true
+	t.Fatal("could not find an available TCP port")
+	return 0, false
 }
 
 func postgresTestSocket(dir string, port int) string {
@@ -753,4 +933,159 @@ func postgresTestValue(t *testing.T, ctx context.Context, c *pgx.Conn, query str
 	if err := c.QueryRow(ctx, query).Scan(&got); err != nil || got != want {
 		t.Fatalf("%s = %d, %v; want %d", query, got, err, want)
 	}
+}
+
+func TestServerPostgresCommandPortAllocation(t *testing.T) {
+	t.Run("parse", func(t *testing.T) {
+		valid := []struct {
+			raw    string
+			lo, hi int
+		}{
+			{"32768\t60999\n", 32768, 60999},
+			{"1024 65535", 1024, 65535},
+			{"  49152   65535 \n", 49152, 65535},
+			{"1 1", 1, 1},
+		}
+		for _, tc := range valid {
+			lo, hi, ok := parsePostgresTestLocalPortRange(tc.raw)
+			if !ok || lo != tc.lo || hi != tc.hi {
+				t.Errorf("parsePostgresTestLocalPortRange(%q) = (%d, %d, %v), want (%d, %d, true)", tc.raw, lo, hi, ok, tc.lo, tc.hi)
+			}
+		}
+
+		invalid := []string{
+			"",
+			"32768",
+			"32768 60999 70000",
+			"abc 60999",
+			"32768 def",
+			"0 60999",
+			"32768 65536",
+			"60999 32768",
+		}
+		for _, raw := range invalid {
+			if lo, hi, ok := parsePostgresTestLocalPortRange(raw); ok {
+				t.Errorf("parsePostgresTestLocalPortRange(%q) = (%d, %d, true), want ok=false", raw, lo, hi)
+			}
+		}
+	})
+
+	t.Run("ranges", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			lo, hi int
+			want   [][2]int
+		}{
+			{"linux-default", 32768, 60999, [][2]int{{61000, 65534}, {10000, 32767}}},
+			{"covers-all", 1024, 65535, nil},
+			{"covers-bounds", 10000, 65534, nil},
+			{"below-min", 1024, 5000, [][2]int{{10000, 65534}}},
+			{"above-max", 65535, 65535, [][2]int{{10000, 65534}}},
+			{"only-low", 20000, 65534, [][2]int{{10000, 19999}}},
+			{"only-high", 1024, 60000, [][2]int{{60001, 65534}}},
+		}
+		for _, tc := range cases {
+			got := nonEphemeralPostgresTestPortRanges(tc.lo, tc.hi)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("%s: nonEphemeralPostgresTestPortRanges(%d, %d) = %v, want %v", tc.name, tc.lo, tc.hi, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("allocate", func(t *testing.T) {
+		lo, hi := postgresTestDefaultLocalPortRangeLo, postgresTestDefaultLocalPortRangeHi
+		if raw, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
+			if parsedLo, parsedHi, ok := parsePostgresTestLocalPortRange(string(raw)); ok {
+				lo, hi = parsedLo, parsedHi
+			}
+		}
+		hasNonEphemeral := len(nonEphemeralPostgresTestPortRanges(lo, hi)) > 0
+
+		for _, probeIPv6 := range []bool{false, true} {
+			for range 8 {
+				port, _ := postgresTestPort(t, probeIPv6)
+				if hasNonEphemeral {
+					if port < postgresTestNonEphemeralMinPort || port > postgresTestNonEphemeralMaxPort {
+						t.Fatalf("postgresTestPort(probeIPv6=%v) port = %d, want in [%d, %d]", probeIPv6, port, postgresTestNonEphemeralMinPort, postgresTestNonEphemeralMaxPort)
+					}
+					if port >= lo && port <= hi {
+						t.Fatalf("postgresTestPort(probeIPv6=%v) port = %d lies inside ephemeral range [%d, %d]", probeIPv6, port, lo, hi)
+					}
+				}
+				ln, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+				if err != nil {
+					t.Fatalf("allocated port 127.0.0.1:%d is not free to bind: %v", port, err)
+				}
+				_ = ln.Close()
+			}
+		}
+	})
+
+	t.Run("bindConflict", func(t *testing.T) {
+		positive := fmt.Sprintf(
+			`2026-12-14 11:32:48.754 CET [7172] FATAL:  could not create any TCP/IP sockets for listen_addresses "127.0.0.1": could not bind TCP/IP address "127.0.0.1:41343": listen tcp4 127.0.0.1:41343: bind: %s`,
+			syscall.EADDRINUSE.Error(),
+		)
+		if !isPostgresTestBindConflict(positive) {
+			t.Fatalf("isPostgresTestBindConflict(%q) = false, want true", positive)
+		}
+
+		negatives := []string{
+			"",
+			`FATAL:  syntax error in file "/tmp/postgresql.conf" line 3`,
+			`FATAL:  could not bind TCP/IP address "127.0.0.1:80": permission denied`,
+			fmt.Sprintf(`FATAL:  unrelated error: %s`, syscall.EADDRINUSE.Error()),
+		}
+		for _, log := range negatives {
+			if isPostgresTestBindConflict(log) {
+				t.Errorf("isPostgresTestBindConflict(%q) = true, want false", log)
+			}
+		}
+	})
+
+	t.Run("retryBindConflict", func(t *testing.T) {
+		busy, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer busy.Close()
+		busyPort := busy.Addr().(*net.TCPAddr).Port
+
+		dir, sockDir := postgresTestDataDir(t), postgresTestSocketDir(t)
+		const confBody = "custom.retry_preserved = 'kept'\n"
+		confPath := writeCLIConfig(t, dir, "postgresql.conf", confBody)
+
+		attempts := 0
+		p, port, _ := launchPostgresTestReadyWithPicker(t, dir, "", nil, false,
+			func(t *testing.T, probeIPv6 bool) (int, bool) {
+				attempts++
+				if attempts == 1 {
+					return busyPort, false
+				}
+				return postgresTestPort(t, probeIPv6)
+			},
+			func(port int) []string {
+				return postgresTestArgs(dir, sockDir, "127.0.0.1", port)
+			},
+		)
+		if attempts != 2 {
+			t.Fatalf("launchPostgresTestReadyWithPicker attempts = %d, want 2", attempts)
+		}
+		if port == busyPort {
+			t.Fatalf("port remained on occupied port %d", busyPort)
+		}
+		if got := postgresTestRead(t, confPath); got != confBody {
+			t.Fatalf("postgresql.conf = %q, want %q", got, confBody)
+		}
+		c := postgresTestConnect(t, p.ctx, "127.0.0.1", port)
+		var setting string
+		if err := c.QueryRow(p.ctx, "SELECT current_setting('custom.retry_preserved')").Scan(&setting); err != nil || setting != "kept" {
+			t.Fatalf("custom.retry_preserved = %q, err = %v; want %q", setting, err, "kept")
+		}
+		if err := c.Close(p.ctx); err != nil {
+			t.Fatal(err)
+		}
+		p.signal(t, syscall.SIGINT)
+		p.finish(t, 0)
+	})
 }
