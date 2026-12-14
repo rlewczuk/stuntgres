@@ -43,15 +43,7 @@ func bindFTS(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 	}
 	if !valid {
-		names := make([]string, len(operands))
-		for i, arg := range operands {
-			names[i] = "unknown"
-			if arg.Usage.Type != nil {
-				names[i] = b.DiagnosticTypeName(arg.Usage.Type)
-			}
-			names[i] = NamedArgumentType(raw, i, names[i])
-		}
-		return nil, ResolutionError(raw.Name, raw.Pos, names, false)
+		return nil, ResolutionError(raw.Name, raw.Pos, installedArgumentNames(b, raw, operands), false)
 	}
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
