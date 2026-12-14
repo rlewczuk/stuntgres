@@ -116,14 +116,7 @@ func (s *Session) executeSimple(ctx context.Context, message Message) (transport
 		}
 		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, s.copyHooks)
 		stream.release()
-		if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
-			transportErr = socketErr
-			if err == nil {
-				err = socketErr
-			}
-		} else if err == nil {
-			err = logical
-		}
+		err = s.flushActiveNotices(scope, err, &transportErr)
 		s.refreshEncoding()
 		err = op.CommandError(scope.Finish(err))
 		if !batch {

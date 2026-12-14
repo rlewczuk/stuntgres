@@ -190,14 +190,7 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 	if s.observer != nil {
 		s.observer.Step(message.Tag, stepTarget, stepName, provenance)
 	}
-	if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
-		transportErr = socketErr
-		if err == nil {
-			err = socketErr
-		}
-	} else if err == nil {
-		err = logical
-	}
+	err = s.flushActiveNotices(scope, err, &transportErr)
 	s.refreshEncoding()
 	err = op.CommandError(scope.Finish(err))
 	if stream != nil && stream.transportErr != nil {

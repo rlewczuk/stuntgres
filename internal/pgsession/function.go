@@ -49,14 +49,7 @@ func (s *Session) functionCommand(ctx context.Context, input *Input) error {
 	var transportErr error
 	if err == nil {
 		field, err = scope.CallProtocolFunction(input)
-		if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
-			transportErr = socketErr
-			if err == nil {
-				err = socketErr
-			}
-		} else if err == nil {
-			err = logical
-		}
+		err = s.flushActiveNotices(scope, err, &transportErr)
 		s.refreshEncoding()
 		err = scope.Finish(err)
 	}

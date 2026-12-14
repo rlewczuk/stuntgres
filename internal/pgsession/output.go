@@ -126,6 +126,26 @@ func (s *Session) writeActiveNotices(scope *core.StatementScope) (logical, trans
 	return err, nil
 }
 
+// flushActiveNotices drains pending notices for an active statement scope and
+// applies the shared error precedence: a socket failure always latches into
+// transportErr (even when priorErr is non-nil) and never clears an existing
+// latch on non-socket outcomes; the returned statement error prefers priorErr,
+// then socketErr, then logical notice error.
+func (s *Session) flushActiveNotices(scope *core.StatementScope, priorErr error, transportErr *error) error {
+	logical, socketErr := s.writeActiveNotices(scope)
+	if socketErr != nil {
+		*transportErr = socketErr
+		if priorErr == nil {
+			return socketErr
+		}
+		return priorErr
+	}
+	if priorErr == nil {
+		return logical
+	}
+	return priorErr
+}
+
 func (s *Session) notice(d sqlstate.Error) error {
 	body, err := s.codec.NoticeBody(d)
 	if err != nil {
