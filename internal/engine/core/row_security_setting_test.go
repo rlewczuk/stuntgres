@@ -54,8 +54,15 @@ func TestRowSecuritySettingProvenance(t *testing.T) {
 		t.Helper()
 		runtime := settingsRuntimeForTest(t, e, sess)
 		rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: runtime.Auth.Catalog, Roles: runtime.Auth.Roles, CatalogOwner: runtime.Auth.CatalogOwner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(runtime)}, capturePGSettings)
-		if err != nil || len(rows.Anonymous) != len(e.Settings.Order()) {
+		if err != nil || len(rows.Anonymous) != visibleSettingsCount(e.Settings) {
 			t.Fatal(rows, err)
+		}
+		for _, hidden := range []string{"default_with_oids", "is_superuser"} {
+			for _, row := range rows.Anonymous {
+				if got, _ := row[0].Text(); got == hidden {
+					t.Fatalf("hidden setting %q appeared in pg_settings", hidden)
+				}
+			}
 		}
 		row := settingsMetadataRow(t, rows.Anonymous, "row_security")
 		for index, want := range map[int]string{1: value, 8: source, 12: "on", 13: "off"} {
@@ -104,4 +111,14 @@ func settingsMetadataRow(t *testing.T, rows [][]sqltype.Value, name string) []sq
 	}
 	t.Fatalf("missing setting %s", name)
 	return nil
+}
+
+func visibleSettingsCount(registry settingspkg.Registry) int {
+	count := 0
+	for _, name := range registry.Order() {
+		if d, err := registry.Lookup(name); err == nil && !d.Flags.NoShowAll() {
+			count++
+		}
+	}
+	return count
 }

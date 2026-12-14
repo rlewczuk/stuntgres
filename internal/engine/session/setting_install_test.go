@@ -40,16 +40,33 @@ func TestSettingsShowAllRowsLocked(t *testing.T) {
 	registry := settings.NewRegistry(nil, false)
 	s := &SettingsStore{Values: map[string]string{"application_name": "app"}, Defaults: map[string]string{}}
 	rows, err := s.ShowAllRowsLocked(context.Background(), registry, typ, true)
-	if err != nil || len(rows) != len(registry.Order()) {
-		t.Fatal(len(rows), err)
+	var visible []string
+	for _, key := range registry.Order() {
+		d, err := registry.Lookup(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !d.Flags.NoShowAll() {
+			visible = append(visible, key)
+		}
 	}
-	for i, key := range registry.Order() {
+	if err != nil || len(rows) != len(visible) {
+		t.Fatal(len(rows), len(visible), err)
+	}
+	for i, key := range visible {
 		if name, _ := rows[i][0].Text(); name != settings.DisplayName(key) {
 			t.Fatalf("row %d name %q, want %q", i, name, settings.DisplayName(key))
 		}
 		if key == "application_name" {
 			if value, _ := rows[i][1].Text(); value != "app" {
 				t.Fatalf("application_name shows %q", value)
+			}
+		}
+	}
+	for _, hidden := range []string{"default_with_oids", "is_superuser"} {
+		for _, row := range rows {
+			if name, _ := row[0].Text(); settings.FoldName(name) == hidden {
+				t.Fatalf("hidden setting %q appeared in SHOW ALL", hidden)
 			}
 		}
 	}

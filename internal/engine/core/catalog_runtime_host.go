@@ -160,17 +160,11 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 	err = s.VisitDefinitionsLocked(r.registry, func(d settings.Definition) error {
 		d = s.StartupDefinitionLocked(d)
 		name := d.Name
-		if d.ReadRestricted && !readRestricted {
+		if d.Flags.NoShowAll() || (d.ReadRestricted && !readRestricted) {
 			return nil
 		}
 		value := s.TypedValue(name)
 		switch name {
-		case "is_superuser":
-			text, err := r.auth.settingValue(s, name)
-			if err != nil {
-				return err
-			}
-			value = settings.Value{Boolean: text == "on"}
 		case "transaction_isolation":
 			if s.CurrentIsolation != "" {
 				value = settings.Value{Text: s.CurrentIsolation}

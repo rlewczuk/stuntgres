@@ -78,6 +78,7 @@ func builtinMetadata(d Definition) Definition {
 		d.Category = "Statistics / Monitoring"
 	case "array_nulls",
 		"backslash_quote",
+		"default_with_oids",
 		"escape_string_warning",
 		"lo_compat_privileges",
 		"standard_conforming_strings",

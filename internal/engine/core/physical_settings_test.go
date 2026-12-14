@@ -105,9 +105,15 @@ func TestPhysicalSettingsReadAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		count := len(registry.Order())
-		if !allowed {
-			count -= len(restrictedNames)
+		count := 0
+		for _, name := range registry.Order() {
+			d, err := registry.Lookup(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !d.Flags.NoShowAll() && (allowed || !restrictedNames[name]) {
+				count++
+			}
 		}
 		if len(rows) != count {
 			t.Fatal(tc.role, "filtered registry size", len(rows), count)
@@ -119,14 +125,20 @@ func TestPhysicalSettingsReadAccess(t *testing.T) {
 				t.Fatal(tc.role, "aggregate name", err)
 			}
 			name = settings.FoldName(name)
-			if _, err := registry.Lookup(name); err != nil || seen[name] || restrictedNames[name] && !allowed {
+			d, err := registry.Lookup(name)
+			if err != nil || d.Flags.NoShowAll() || seen[name] || restrictedNames[name] && !allowed {
 				t.Fatal(tc.role, "unexpected aggregate member", name, err)
 			}
 			seen[name] = true
 		}
 		for _, name := range registry.Order() {
-			if seen[name] != (allowed || !restrictedNames[name]) {
-				t.Fatal(tc.role, "aggregate membership", name, seen[name])
+			d, err := registry.Lookup(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := !d.Flags.NoShowAll() && (allowed || !restrictedNames[name])
+			if seen[name] != want {
+				t.Fatal(tc.role, "aggregate membership", name, seen[name], want)
 			}
 		}
 		for name := range restrictedNames {

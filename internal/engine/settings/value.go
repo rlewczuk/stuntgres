@@ -121,27 +121,34 @@ func (d Definition) Parse(input string) (Value, error) {
 		return v, nil
 	case Boolean:
 		s := FoldName(input)
+		parsed := false
 		if s == "1" {
-			v.Boolean = true
-			return v, nil
-		}
-		if s == "0" {
-			return v, nil
-		}
-		if s != "" && s != "o" {
+			v.Boolean, parsed = true, true
+		} else if s == "0" {
+			parsed = true
+		} else if s != "" && s != "o" {
 			for _, word := range []string{"true", "yes", "on"} {
 				if strings.HasPrefix(word, s) {
-					v.Boolean = true
-					return v, nil
+					v.Boolean, parsed = true, true
+					break
 				}
 			}
-			for _, word := range []string{"false", "no", "off"} {
-				if strings.HasPrefix(word, s) {
-					return v, nil
+			if !parsed {
+				for _, word := range []string{"false", "no", "off"} {
+					if strings.HasPrefix(word, s) {
+						parsed = true
+						break
+					}
 				}
 			}
 		}
-		return v, parameterError(fmt.Sprintf(`parameter "%s" requires a Boolean value`, d.Name), "")
+		if !parsed {
+			return v, parameterError(fmt.Sprintf(`parameter "%s" requires a Boolean value`, d.Name), "")
+		}
+		if d.Name == "default_with_oids" && v.Boolean {
+			return Value{}, sqlstate.New("0A000", "tables declared WITH OIDS are not supported")
+		}
+		return v, nil
 	case Enum:
 		key := FoldName(input)
 		if d.Name == "auto_explain.log_level" && key == "debug" {

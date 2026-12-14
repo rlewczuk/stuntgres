@@ -22,6 +22,7 @@ func TestSettingFlagsMetadata(t *testing.T) {
 		{`constraint_exclusion cpu_index_tuple_cost cpu_operator_cost cpu_tuple_cost cursor_tuple_fraction effective_cache_size effective_io_concurrency enable_async_append enable_bitmapscan enable_distinct_reordering enable_gathermerge enable_group_by_reordering enable_hashagg enable_hashjoin enable_incremental_sort enable_indexonlyscan enable_indexscan enable_material enable_memoize enable_mergejoin enable_nestloop enable_parallel_append enable_parallel_hash enable_partition_pruning enable_partitionwise_aggregate enable_partitionwise_join enable_presorted_aggregate enable_self_join_elimination enable_seqscan enable_sort enable_tidscan from_collapse_limit geqo geqo_effort geqo_generations geqo_pool_size geqo_seed geqo_selection_bias geqo_threshold hash_mem_multiplier jit jit_above_cost jit_inline_above_cost jit_optimize_above_cost join_collapse_limit maintenance_io_concurrency max_parallel_workers max_parallel_workers_per_gather min_parallel_index_scan_size min_parallel_table_scan_size parallel_leader_participation parallel_setup_cost parallel_tuple_cost plan_cache_mode random_page_cost recursive_worktable_factor search_path seq_page_cost temp_buffers work_mem`, flagExplain},
 		{`data_checksums data_directory_mode num_os_semaphores shared_memory_size shared_memory_size_in_huge_pages wal_segment_size`, flagNotInSample | flagRuntimeComputed},
 		{`debug_parallel_query`, flagExplain | flagNotInSample},
+		{`default_with_oids`, flagNoShowAll | flagNotInSample},
 		{`is_superuser role session_authorization`, flagNoResetAll | flagNoShowAll | flagNotInSample},
 		{`seed`, flagNoReset | flagNoResetAll | flagNoShowAll | flagNotInSample},
 		{`transaction_deferrable transaction_isolation transaction_read_only`, flagNoReset | flagNoResetAll | flagNotInSample},
@@ -94,5 +95,8 @@ func TestSettingFlagsMetadata(t *testing.T) {
 	empty, err := Flags(0).Array(array)
 	if err != nil || empty.IsNull() || empty.ArrayLen() != 0 || empty.ArrayRank() != 0 {
 		t.Fatal(empty, err)
+	}
+	if Flags(0).NoShowAll() || !flagNoShowAll.NoShowAll() || !(flagNoShowAll | flagNotInSample).NoShowAll() {
+		t.Fatal("NoShowAll mismatch")
 	}
 }

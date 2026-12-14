@@ -61,7 +61,7 @@ func TestRowSecurityProviderLifecycle(t *testing.T) {
 				}
 				runtime := settingsRuntimeForTest(t, e, sess)
 				rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: runtime.Auth.Catalog, Roles: runtime.Auth.Roles, CatalogOwner: runtime.Auth.CatalogOwner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(runtime)}, capturePGSettings)
-				if err != nil || len(rows.Anonymous) != len(e.Settings.Order()) {
+				if err != nil || len(rows.Anonymous) != visibleSettingsCount(e.Settings) {
 					t.Fatal(rows, err)
 				}
 				row := settingsMetadataRow(t, rows.Anonymous, "row_security")

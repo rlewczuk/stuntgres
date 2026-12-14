@@ -101,6 +101,7 @@ var builtins = []Definition{
 	{Name: "allow_alter_system", Type: Boolean, Access: Sighup, BootDefault: "on", Description: "Allows running the ALTER SYSTEM command."},
 	{Name: "array_nulls", Type: Boolean, BootDefault: "on", Description: "Enables input of NULL elements in arrays."},
 	{Name: "backslash_quote", Type: Enum, BootDefault: "safe_encoding", EnumValues: []string{"safe_encoding", "on", "off"}, Normalize: normalizeBackslashQuote, Description: `Sets whether "\'" is allowed in string literals.`},
+	{Name: "default_with_oids", Type: Boolean, BootDefault: "off", Description: "Create new tables with OIDs by default."},
 	{Name: "escape_string_warning", Type: Boolean, BootDefault: "on", Description: "Warn about backslash escapes in ordinary string literals."},
 	{Name: "lo_compat_privileges", Type: Boolean, Access: Privileged, BootDefault: "off", Description: "Enables backward compatibility mode for privilege checks on large objects."},
 	{Name: "synchronize_seqscans", Type: Boolean, BootDefault: "on", Description: "Enables synchronized sequential scans."},

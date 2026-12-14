@@ -150,7 +150,7 @@ func (s *SettingsStore) ShowAllRowsLocked(
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if d.ReadRestricted && !readRestricted {
+		if d.Flags.NoShowAll() || (d.ReadRestricted && !readRestricted) {
 			return nil
 		}
 		rows = append(rows, []sqltype.Value{sqltype.String(typ, settings.DisplayName(key)), sqltype.String(typ, s.Value(key)), sqltype.String(typ, d.Description)})

@@ -16,6 +16,11 @@ const (
 
 const PlaceholderFlags = flagNoShowAll | flagNotInSample
 
+// NoShowAll reports whether the setting is hidden from SHOW ALL and pg_settings.
+func (f Flags) NoShowAll() bool {
+	return f&flagNoShowAll != 0
+}
+
 // Array constructs one owned TEXT[] in PostgreSQL's exposed label order.
 func (f Flags) Array(result *sqltype.Descriptor) (sqltype.Value, error) {
 	labels := [...]string{"EXPLAIN", "NO_RESET", "NO_RESET_ALL", "NO_SHOW_ALL", "NOT_IN_SAMPLE", "RUNTIME_COMPUTED"}
@@ -445,6 +450,8 @@ func builtinFlags(name string) Flags {
 		return flagNotInSample | flagRuntimeComputed
 	case "debug_parallel_query":
 		return flagExplain | flagNotInSample
+	case "default_with_oids":
+		return flagNoShowAll | flagNotInSample
 	case "is_superuser",
 		"role",
 		"session_authorization":

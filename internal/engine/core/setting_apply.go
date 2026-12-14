@@ -290,17 +290,6 @@ func (e *Engine) executeSetting(ctx context.Context, op *session.Operation, stmt
 		if err != nil {
 			return Result{}, err
 		}
-		for _, row := range rows {
-			name, _ := row[0].Text()
-			if name == "is_superuser" {
-				value, err := readAuth.settingValue(owner, name)
-				if err != nil {
-					return Result{}, err
-				}
-				row[1] = sqltype.String(typ, value)
-				break
-			}
-		}
 		return anonymousResult(settingColumns(typ, "name", "setting", "description"), rows, 0)
 	}
 	if !write && settings.FoldName(name) == "role" {

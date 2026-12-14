@@ -18,6 +18,7 @@ func TestCompatibleSettingsDefinitions(t *testing.T) {
 		{"allow_alter_system", "on", "Allows running the ALTER SYSTEM command.", "Can be set to off for environments where global configuration changes should be made using a different method.", Sighup},
 		{"array_nulls", "on", "Enables input of NULL elements in arrays.", "When turned on, unquoted NULL in an array input value means a null value; otherwise it is taken literally.", Session},
 		{"backslash_quote", "safe_encoding", `Sets whether "\'" is allowed in string literals.`, "", Session},
+		{"default_with_oids", "off", "Create new tables with OIDs by default.", "", Session},
 		{"escape_string_warning", "on", "Warn about backslash escapes in ordinary string literals.", "", Session},
 		{"lo_compat_privileges", "off", "Enables backward compatibility mode for privilege checks on large objects.", "Skips privilege checks when reading or modifying large objects, for compatibility with PostgreSQL releases prior to 9.0.", Privileged},
 		{"quote_all_identifiers", "off", "When generating SQL fragments, quote all identifiers.", "", Session},
@@ -74,5 +75,36 @@ func TestCompatibleBackslashQuoteNormalization(t *testing.T) {
 	}
 	if !reflect.DeepEqual(d.EnumValues, []string{"safe_encoding", "on", "off"}) {
 		t.Fatal(d.EnumValues)
+	}
+}
+
+func TestDefaultWithOids(t *testing.T) {
+	registry := NewRegistry(nil, false)
+	d, err := registry.Lookup("default_with_oids")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Flags.NoShowAll() {
+		t.Fatalf("default_with_oids flags = %v, want NoShowAll", d.Flags)
+	}
+	for _, input := range []string{"false", "FALSE", "off", "OFF", "no", "f", "n", "0"} {
+		v, err := d.Parse(input)
+		if err != nil || v.Boolean || d.Format(v) != "off" {
+			t.Fatalf("Parse(%q) = (%+v, %v), want off", input, v, err)
+		}
+	}
+	for _, input := range []string{"true", "TRUE", "on", "ON", "yes", "t", "y", "1"} {
+		_, err := d.Parse(input)
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != "tables declared WITH OIDS are not supported" {
+			t.Fatalf("Parse(%q) err = %v, want 0A000", input, err)
+		}
+	}
+	for _, input := range []string{"broken", "o", ""} {
+		_, err := d.Parse(input)
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "22023" {
+			t.Fatalf("Parse(%q) err = %v, want 22023", input, err)
+		}
 	}
 }
