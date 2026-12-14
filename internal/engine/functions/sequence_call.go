@@ -140,7 +140,7 @@ func BindSequenceCall(b Binder, r parser.CallExpr) (expr.Expr, error) {
 			node, err = b.CoerceArgument(Argument{Raw: raw}, CoercionRequest{Intent: DirectFormalArgument, Target: b.Type(id).Usage()})
 		}
 		if err != nil {
-			if d, ok := err.(*sqlstate.Error); ok && (d.Code == "42804" || d.Code == "42846") {
+			if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" {
 				return nil, sequenceSignatureError(b, r)
 			}
 			return nil, err

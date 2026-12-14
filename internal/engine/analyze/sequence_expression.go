@@ -14,12 +14,21 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error) {
-	if cast, ok := raw.(parser.RegclassExpr); ok {
-		return b.bindRegclass(cast.Child)
+func regclassStringLiteral(raw parser.Expr) (parser.LiteralExpr, bool) {
+	for {
+		cast, ok := raw.(parser.RegclassExpr)
+		if !ok {
+			break
+		}
+		raw = cast.Child
 	}
+	literal, ok := raw.(parser.LiteralExpr)
+	return literal, ok && literal.Value.Kind == parser.StringValue
+}
+
+func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error) {
 	typ := b.Type(sqltype.Regclass)
-	if literal, ok := raw.(parser.LiteralExpr); ok && literal.Value.Kind == parser.StringValue {
+	if literal, ok := regclassStringLiteral(raw); ok {
 		ref := ids.ObjectRef{}
 		found := false
 		var temporary ids.SessionToken
@@ -77,25 +86,17 @@ func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error)
 	if err != nil {
 		return nil, ids.ObjectRef{}, err
 	}
-	if node.ResultUsage().BaseUsage().Type != typ {
-		return nil, ids.ObjectRef{}, sqlstate.New("42804", "incompatible source and destination types")
-	}
 	if node.ResultUsage() == typ.Usage() {
 		return node, ids.ObjectRef{}, nil
 	}
-	coercionPlan, err := sqltype.PlanCoercion(node.ResultUsage(), typ.Usage(), sqltype.Implicit)
+	if err := b.CaptureTypeInput(typ); err != nil {
+		return nil, ids.ObjectRef{}, err
+	}
+	coerced, err := b.CoerceSelected(node, typ.Usage(), sqltype.Implicit, raw.SourcePosition(), raw)
 	if err != nil {
 		return nil, ids.ObjectRef{}, err
 	}
-	info, err := b.CollatedInfo(b.Info(typ.Usage(), raw.SourcePosition(), CoercionProperties(node, coercionPlan)), node)
-	if err != nil {
-		return nil, ids.ObjectRef{}, err
-	}
-	info, err = b.releaseCoercion(info, node, coercionPlan, sqltype.Implicit)
-	if err != nil {
-		return nil, ids.ObjectRef{}, err
-	}
-	return plan.CoercionExpr{Info: info, Child: node, Plan: coercionPlan, Mode: sqltype.Implicit}, ids.ObjectRef{}, nil
+	return coerced, ids.ObjectRef{}, nil
 }
 
 func SequenceInputError(err error, pos parser.Position, context string, parameter int) error {
