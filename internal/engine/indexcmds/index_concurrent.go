@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 )
 
@@ -116,54 +117,19 @@ func publishConcurrentIndexRoot(scope *core.StatementScope, syntax *parser.Creat
 		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), address)
 		namespace := auth.Catalog.Get(parent.Namespace()).Name()
 		e.Mu.Unlock()
-		evaluation := exec.Context{
-			EvalStatement: exec.EvalStatement{
-				Context: scope.ActivateRuntime(scope.Op.Context()),
-				Host:    core.HostOf(scope),
-				Input:   scope.Input,
-				Output:  scope.Output,
-				Catalog: auth.Catalog,
-			},
-			EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
-		}
-		evaluation.RoutineAuthority = &auth
-		method, err := exec.InitializeIndexMethod(&evaluation, next.SQLIndex.MethodIdentity())
-		if err != nil {
-			e.DiscardCatalogStage(stage)
-			return 0, err
-		}
-		root, err := index.BuildRelationIndexRoot(&evaluation, parent, &next, method, &snapshot, stage.Indexes().Progress.Capture(address))
-		if err == nil {
-			err = index.ValidateUniqueRoot(
-				scope.Op.Context(),
-				parent,
-				&next,
-				root,
-				namespace,
-				scope.Output,
-				&auth.View,
-				core.DisclosureEnv(&auth),
-				first,
-				evaluation.FunctionInput(),
-			)
-		}
-		if err != nil {
-			e.DiscardCatalogStage(stage)
-			return 0, err
-		}
-		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{
-			address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)},
-		}
-		err = stage.Replace(&next)
-		if err == nil {
-			var validated *core.ValidatedCatalogPublish
-			validated, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-			if err == nil {
-				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-			}
-		}
-		e.DiscardCatalogStage(stage)
-		if _, conflict := err.(catalog.Conflict); conflict {
+		retry, err := runConcurrentIndexBuildAttempt(concurrentIndexBuildAttempt{
+			scope:     scope,
+			stage:     stage,
+			auth:      &auth,
+			parent:    parent,
+			next:      &next,
+			address:   address,
+			store:     store,
+			snapshot:  &snapshot,
+			namespace: namespace,
+			first:     first,
+		})
+		if retry {
 			if err := scope.Op.Context().Err(); err != nil {
 				return 0, err
 			}
@@ -179,6 +145,87 @@ func publishConcurrentIndexRoot(scope *core.StatementScope, syntax *parser.Creat
 		}
 		return xmin, nil
 	}
+}
+
+type concurrentIndexBuildAttempt struct {
+	scope     *core.StatementScope
+	stage     *core.CatalogStage
+	auth      *core.AuthorizationView
+	parent    *catalog.Relation
+	next      *catalog.Relation
+	address   ids.ObjectAddress
+	store     *storage.Relation
+	snapshot  *storage.Relation
+	namespace string
+	first     bool
+}
+
+func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, error) {
+	e := attempt.scope.Engine()
+	defer e.DiscardCatalogStage(attempt.stage)
+
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: attempt.scope.ActivateRuntime(attempt.scope.Op.Context()),
+			Host:    core.HostOf(attempt.scope),
+			Input:   attempt.scope.Input,
+			Output:  attempt.scope.Output,
+			Catalog: attempt.auth.Catalog,
+		},
+		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+	}
+	evaluation.RoutineAuthority = attempt.auth
+	method, err := exec.InitializeIndexMethod(&evaluation, attempt.next.SQLIndex.MethodIdentity())
+	if err != nil {
+		return false, err
+	}
+	root, err := index.BuildRelationIndexRoot(
+		&evaluation,
+		attempt.parent,
+		attempt.next,
+		method,
+		attempt.snapshot,
+		attempt.stage.Indexes().Progress.Capture(attempt.address),
+	)
+	if err == nil {
+		err = index.ValidateUniqueRoot(
+			attempt.scope.Op.Context(),
+			attempt.parent,
+			attempt.next,
+			root,
+			attempt.namespace,
+			attempt.scope.Output,
+			&attempt.auth.View,
+			core.DisclosureEnv(attempt.auth),
+			attempt.first,
+			evaluation.FunctionInput(),
+		)
+	}
+	if err != nil {
+		return false, err
+	}
+	attempt.stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{
+		attempt.address: {
+			Root:       root,
+			Index:      attempt.next,
+			Storage:    attempt.store,
+			Generation: attempt.snapshot.Generation,
+			Ends:       attempt.snapshot.Ends,
+			Length:     len(attempt.snapshot.Versions),
+		},
+	}
+	err = attempt.stage.Replace(attempt.next)
+	if err == nil {
+		var validated *core.ValidatedCatalogPublish
+		validated, err = e.ValidateCatalogStage(attempt.scope.Op.Context(), attempt.stage)
+		if err == nil {
+			err = e.PublishConcurrentIndexPhase(attempt.scope, validated, core.PublishToken{Epoch: attempt.auth.Catalog.Epoch()})
+		}
+	}
+	if _, conflict := err.(catalog.Conflict); conflict {
+		return true, err
+	}
+	return false, err
 }
 
 func publishConcurrentIndexValid(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) error {

@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
@@ -510,54 +509,19 @@ func publishConcurrentReindexRoot(
 		namespace := auth.Catalog.Get(parent.Namespace()).Name()
 		e.Mu.Unlock()
 
-		evaluation := exec.Context{
-			EvalStatement: exec.EvalStatement{
-				Context: scope.ActivateRuntime(scope.Op.Context()),
-				Host:    core.HostOf(scope),
-				Input:   scope.Input,
-				Output:  scope.Output,
-				Catalog: auth.Catalog,
-			},
-			EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
-		}
-		evaluation.RoutineAuthority = &auth
-		method, err := exec.InitializeIndexMethod(&evaluation, next.SQLIndex.MethodIdentity())
-		if err != nil {
-			e.DiscardCatalogStage(stage)
-			return 0, err
-		}
-		root, err := index.BuildRelationIndexRoot(&evaluation, parent, &next, method, &snapshot, stage.Indexes().Progress.Capture(indexAddr))
-		if err == nil {
-			err = index.ValidateUniqueRoot(
-				scope.Op.Context(),
-				parent,
-				&next,
-				root,
-				namespace,
-				scope.Output,
-				&auth.View,
-				core.DisclosureEnv(&auth),
-				first,
-				evaluation.FunctionInput(),
-			)
-		}
-		if err != nil {
-			e.DiscardCatalogStage(stage)
-			return 0, err
-		}
-		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{
-			indexAddr: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)},
-		}
-		err = stage.Replace(&next)
-		if err == nil {
-			var validated *core.ValidatedCatalogPublish
-			validated, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-			if err == nil {
-				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-			}
-		}
-		e.DiscardCatalogStage(stage)
-		if _, conflict := err.(catalog.Conflict); conflict {
+		retry, err := runConcurrentIndexBuildAttempt(concurrentIndexBuildAttempt{
+			scope:     scope,
+			stage:     stage,
+			auth:      &auth,
+			parent:    parent,
+			next:      &next,
+			address:   indexAddr,
+			store:     store,
+			snapshot:  &snapshot,
+			namespace: namespace,
+			first:     first,
+		})
+		if retry {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return 0, ctxErr
 			}
