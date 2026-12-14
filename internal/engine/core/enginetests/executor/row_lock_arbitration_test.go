@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"stuntgres/internal/engine/core"
@@ -57,57 +58,78 @@ func TestRowLockRelationAuthority(t *testing.T) {
 func TestRowLockTimeouts(t *testing.T) {
 	for _, setting := range []string{"lock_timeout", "statement_timeout"} {
 		t.Run(setting, func(t *testing.T) {
-			e, a, b, _ := rowLockEngineFixture(t)
-			tuple := enginetest.RowLockCTID(t, a, "SELECT ctid::text FROM t WHERE id=1")
-			ar := enginetest.TransactionBegin(t, a)
-			enginetest.TransactionRows(t, a, "SELECT v FROM t WHERE id=1 FOR UPDATE", 10)
-			enginetest.SessionSQL(t, b, "SET "+setting+"='20ms'")
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			op, _, err := b.AcquireCommand(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ast := enginetest.Statement(t, "SELECT v FROM t WHERE id=1 FOR KEY SHARE")
-			done := make(chan deleteOutcome, 1)
-			go func() {
-				result, err := e.Execute(op, ast, 0, nil)
-				err = op.CommandError(err)
-				op.Done()
-				done <- deleteOutcome{result, err}
-				close(done)
-			}()
-			t.Cleanup(func() {
-				cancel()
-				select {
-				case remaining := <-done:
-					if remaining.result.Rows != nil {
-						remaining.result.Rows.Close()
-					}
-				case <-time.After(5 * time.Second):
-					t.Error("SQL timeout waiter did not join")
+			synctest.Test(t, func(t *testing.T) {
+				e, a, b, _ := rowLockEngineFixture(t)
+				tuple := enginetest.RowLockCTID(t, a, "SELECT ctid::text FROM t WHERE id=1")
+				ar := enginetest.TransactionBegin(t, a)
+				enginetest.TransactionRows(t, a, "SELECT v FROM t WHERE id=1 FOR UPDATE", 10)
+				enginetest.SessionSQL(t, b, "SET "+setting+"='20ms'")
+				ast := enginetest.Statement(t, "SELECT v FROM t WHERE id=1 FOR KEY SHARE")
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				op, _, err := b.AcquireCommand(ctx)
+				if err != nil {
+					t.Fatal(err)
 				}
+				done := make(chan deleteOutcome, 1)
+				go func() {
+					result, err := e.Execute(op, ast, 0, nil)
+					err = op.CommandError(err)
+					op.Done()
+					done <- deleteOutcome{result, err}
+					close(done)
+				}()
+				t.Cleanup(func() {
+					cancel()
+					select {
+					case remaining := <-done:
+						if remaining.result.Rows != nil {
+							remaining.result.Rows.Close()
+						}
+					case <-time.After(5 * time.Second):
+						t.Error("SQL timeout waiter did not join")
+					}
+				})
+				synctest.Wait()
+				if !rowLockPending(e, a.Transactions.Ticket, lock.ForKeyShare) {
+					t.Fatal("exact row request not queued")
+				}
+				var outcome deleteOutcome
+				select {
+				case outcome = <-done:
+				case <-ctx.Done():
+					t.Fatal("SQL timeout did not precede bounded caller deadline", ctx.Err())
+				}
+				code, message := "55P03", "canceling statement due to lock timeout"
+				if setting == "statement_timeout" {
+					code, message = "57014", "canceling statement due to statement timeout"
+				}
+				want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Context: `while locking tuple ` + tuple + ` in relation "t"`}
+				var diagnostic *sqlstate.Error
+				if !errors.As(outcome.err, &diagnostic) || *diagnostic != want {
+					t.Fatalf("diagnostic = %#v (%v), want %#v", diagnostic, outcome.err, want)
+				}
+				enginetest.SessionSQL(t, b, "RESET "+setting)
+				enginetest.TransactionEnd(t, a, ar, false)
+				enginetest.LockEmpty(t, e)
 			})
-			var outcome deleteOutcome
-			select {
-			case outcome = <-done:
-			case <-ctx.Done():
-				t.Fatal("SQL timeout did not precede bounded caller deadline", ctx.Err())
-			}
-			code, message := "55P03", "canceling statement due to lock timeout"
-			if setting == "statement_timeout" {
-				code, message = "57014", "canceling statement due to statement timeout"
-			}
-			want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Context: `while locking tuple ` + tuple + ` in relation "t"`}
-			var diagnostic *sqlstate.Error
-			if !errors.As(outcome.err, &diagnostic) || *diagnostic != want {
-				t.Fatalf("diagnostic = %#v (%v), want %#v", diagnostic, outcome.err, want)
-			}
-			enginetest.SessionSQL(t, b, "RESET "+setting)
-			enginetest.TransactionEnd(t, a, ar, false)
-			enginetest.LockEmpty(t, e)
 		})
 	}
+}
+
+func rowLockPending(e *core.Engine, holder *lock.Ticket, mode lock.Mode) bool {
+	lockState := e.Locks.Inspect()
+	for resource, entry := range lockState.Resources {
+		if resource.Row == 0 || entry.Holders[holder].Mode == 0 {
+			continue
+		}
+		for _, request := range entry.Pending {
+			if request.Mode == mode && !request.Terminal && request.Ticket != holder {
+				return true
+			}
+		}
+	}
+	return false
 }
 func TestRowLockDeadlock(t *testing.T) {
 	e, a, b, _ := rowLockEngineFixture(t)
