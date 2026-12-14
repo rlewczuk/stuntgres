@@ -2269,6 +2269,7 @@ const (
 	CommentFunction
 	CommentProcedure
 	CommentRoutine
+	CommentMaterializedView
 )
 
 type Comment struct {

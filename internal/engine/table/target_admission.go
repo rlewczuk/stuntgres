@@ -86,7 +86,7 @@ func TargetAdmission(stmt parser.Statement, execute bool) (Target, bool, error) 
 		return Target{Name: v.Name, Mode: lock.AccessExclusive, OwnerOnly: true, Rename: true, IfExists: v.IfExists}, true, nil
 	case *parser.Comment:
 		switch v.Kind {
-		case parser.CommentTable, parser.CommentView, parser.CommentForeignTable, parser.CommentColumn:
+		case parser.CommentTable, parser.CommentView, parser.CommentMaterializedView, parser.CommentForeignTable, parser.CommentColumn:
 			name := v.Name
 			if v.Kind == parser.CommentColumn {
 				if len(name.Parts) < 2 {

@@ -126,7 +126,7 @@ func PlanObjectComment(
 			return nil, sqlstate.New("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, relation.Name()))
 		}
 		triggerOID = oid
-	case parser.CommentTable, parser.CommentView, parser.CommentForeignTable, parser.CommentColumn:
+	case parser.CommentTable, parser.CommentView, parser.CommentMaterializedView, parser.CommentForeignTable, parser.CommentColumn:
 		ref = resolved
 		if ref.Domain() == nil {
 			return nil, fmt.Errorf("stuntgres: COMMENT relation lock is missing")
@@ -139,6 +139,10 @@ func PlanObjectComment(
 		if s.Kind == parser.CommentView {
 			if relation.RelationKind != catalog.ViewRelation {
 				return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, relation.Name()))
+			}
+		} else if s.Kind == parser.CommentMaterializedView {
+			if relation.RelationKind != catalog.MaterializedViewRelation {
+				return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a materialized view`, relation.Name()))
 			}
 		} else if s.Kind == parser.CommentForeignTable {
 			if relation.RelationKind != catalog.ForeignRelation {

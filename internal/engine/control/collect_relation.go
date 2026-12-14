@@ -236,8 +236,12 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 			},
 		)
 	}
-	if r.RelationKind == catalog.ViewRelation && r.Comment != "" {
-		sql += "COMMENT ON VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + " IS " + dump.CommentLiteral(r.Comment) + ";\n"
+	if r.Comment != "" && (r.RelationKind == catalog.ViewRelation || r.RelationKind == catalog.MaterializedViewRelation) {
+		keyword := "VIEW"
+		if r.RelationKind == catalog.MaterializedViewRelation {
+			keyword = "MATERIALIZED VIEW"
+		}
+		sql += "COMMENT ON " + keyword + " " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + " IS " + dump.CommentLiteral(r.Comment) + ";\n"
 	}
 	// Capture every source occurrence and expression dependency from the
 	// same immutable catalog used to render the definition. Attribute

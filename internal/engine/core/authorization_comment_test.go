@@ -42,6 +42,7 @@ func TestTrustedRestoreCommentAdmission(t *testing.T) {
 	}{
 		{"table", parser.CommentTable},
 		{"view", parser.CommentView},
+		{"materialized-view", parser.CommentMaterializedView},
 		{"foreign-table", parser.CommentForeignTable},
 		{"column", parser.CommentColumn},
 		{"schema", parser.CommentSchema},

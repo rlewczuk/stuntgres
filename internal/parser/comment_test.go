@@ -18,6 +18,8 @@ func TestCommentGrammar(t *testing.T) {
 		{`COMMENT ON TABLE T IS 'first'`, CommentTable, 1, "first", false},
 		{`COMMENT ON VIEW "s.dot"."view.dot" IS 'retained'`, CommentView, 2, "retained", false},
 		{`COMMENT ON VIEW v IS NULL`, CommentView, 1, "", true},
+		{`COMMENT ON MATERIALIZED VIEW "s.dot"."mv.dot" IS 'This is a materialized view'`, CommentMaterializedView, 2, "This is a materialized view", false},
+		{`COMMENT ON MATERIALIZED VIEW mv IS NULL`, CommentMaterializedView, 1, "", true},
 		{`COMMENT ON SEQUENCE "s.dot"."seq.dot" IS 'generator'`, CommentSequence, 2, "generator", false},
 		{`COMMENT ON SEQUENCE seq IS NULL`, CommentSequence, 1, "", true},
 		{`COMMENT ON COLUMN "s.dot"."t.dot"."c.dot" IS E'quote\' slash\\\n雪'`, CommentColumn, 3, "quote' slash\\\n雪", false},
@@ -37,7 +39,7 @@ func TestCommentGrammar(t *testing.T) {
 			t.Fatalf("%s: %#v", tc.query, c)
 		}
 	}
-	for _, q := range []string{`COMMENT ON TABLE t IS $1`, `COMMENT ON TABLE t IS 7`, `COMMENT ON TABLE t IS 'x' || 'y'`, `COMMENT ON TABLE IF EXISTS t IS 'x'`, `COMMENT ON TABLE a,b IS 'x'`, `COMMENT ON ROLE s.r IS 'x'`, `COMMENT ON TABLE t IS 'x' extra`} {
+	for _, q := range []string{`COMMENT ON TABLE t IS $1`, `COMMENT ON TABLE t IS 7`, `COMMENT ON TABLE t IS 'x' || 'y'`, `COMMENT ON TABLE IF EXISTS t IS 'x'`, `COMMENT ON TABLE a,b IS 'x'`, `COMMENT ON ROLE s.r IS 'x'`, `COMMENT ON TABLE t IS 'x' extra`, `COMMENT ON MATERIALIZED VIEW IF EXISTS mv IS 'x'`, `COMMENT ON MATERIALIZED VIEW mv IS 7`, `COMMENT ON MATERIALIZED VIEW mv 'bad'`} {
 		stmts, err := Parse("CREATE TABLE prefix(v INT);" + q)
 		var diagnostic *sqlstate.Error
 		if len(stmts) != 0 || !errors.As(err, &diagnostic) || diagnostic.Code != "42601" || diagnostic.Position == "" {

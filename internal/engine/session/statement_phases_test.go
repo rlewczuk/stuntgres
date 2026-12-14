@@ -117,7 +117,7 @@ func TestStatementPhases(t *testing.T) {
 	if !StatementTraits(&parser.Copy{From: true}).SnapshotTargetAdmission || StatementTraits(&parser.Copy{}).SnapshotTargetAdmission || !StatementTraits(&parser.Merge{}).SnapshotTargetAdmission || StatementTraits(&parser.Select{}).SnapshotTargetAdmission {
 		t.Fatal("snapshot target admission")
 	}
-	if !StatementTraits(&parser.Truncate{}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentColumn}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentView}).ReplacementRead || StatementTraits(&parser.Comment{Kind: parser.CommentSequence}).ReplacementRead || StatementTraits(&parser.CreateTable{}).ReplacementRead {
+	if !StatementTraits(&parser.Truncate{}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentColumn}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentView}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentMaterializedView}).ReplacementRead || StatementTraits(&parser.Comment{Kind: parser.CommentSequence}).ReplacementRead || StatementTraits(&parser.CreateTable{}).ReplacementRead {
 		t.Fatal("replacement reads")
 	}
 	for stmt, want := range map[parser.Statement]DescribeClass{

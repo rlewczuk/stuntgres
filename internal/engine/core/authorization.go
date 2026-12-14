@@ -207,6 +207,7 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 		switch comment.Kind {
 		case parser.CommentTable,
 			parser.CommentView,
+			parser.CommentMaterializedView,
 			parser.CommentForeignTable,
 			parser.CommentColumn,
 			parser.CommentSchema,
