@@ -245,35 +245,7 @@ func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 	// Replaced lexical targets retain their name/ACL/lock contexts, not a read
 	// occurrence. Actual rewritten targets and sources remain in this frontier.
 	// Dead SELECT definitions remain analysis-only and do not open providers.
-	leaves := b.QuerySources
-	rewrites := view.RuleCTEsOf(b.Rule.CTEs)
-targets:
-	for i := range scope.mutations {
-		mutation := scope.mutations[i]
-		if i == scope.ActiveMutation {
-			mutation = scope.StatementMutation
-		}
-		if mutation.LockedRef.Domain() != nil {
-			if len(rewrites) != 0 {
-				for _, definition := range b.CTEs {
-					if definition.Statement != mutation.Statement {
-						continue
-					}
-					if rewrite := rewrites[definition]; rewrite != nil && rewrite.Mutation != i {
-						continue targets
-					}
-				}
-			}
-			if len(leaves) == len(b.QuerySources) {
-				leaves = append([]exec.Leaf(nil), leaves...)
-			}
-			leaves = append(leaves, exec.Leaf{Ref: mutation.LockedRef, Relation: mutation.LockedDescriptor.(*catalog.Relation), Only: true})
-			leaves = append(leaves, mutation.InheritedTargets...)
-		}
-	}
-	if len(scope.mutations) == 0 && b.Ref.Domain() != nil {
-		leaves = append(append([]exec.Leaf(nil), leaves...), exec.Leaf{Ref: b.Ref, Relation: b.Relation})
-	}
+	leaves := cteMutationReadLeaves(scope, &admitted.binding)
 	collectAuth := auth
 	collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 	refs, err := e.QueryTableRefsLocked(collectAuth, auth.State.CurrentUser, leaves, normalizedRefs, scope.Op.Session.SessionToken, plan.RowMark{})
@@ -547,4 +519,51 @@ targets:
 		failure = finishModifiers()
 	}
 	return result, failure
+}
+
+func cteMutationReadLeaves(scope *StatementScope, b *analyze.Binding) []exec.Leaf {
+	leaves := b.QuerySources
+	rewrites := view.RuleCTEsOf(b.Rule.CTEs)
+	for i := range scope.mutations {
+		mutation := scope.mutations[i]
+		if i == scope.ActiveMutation {
+			mutation = scope.StatementMutation
+		}
+		if mutation.LockedRef.Domain() == nil || cteTargetReplacedByRewrite(b.CTEs, rewrites, mutation.Statement, i) {
+			continue
+		}
+		if len(leaves) == len(b.QuerySources) {
+			leaves = append([]exec.Leaf(nil), leaves...)
+		}
+		leaves = append(leaves, exec.Leaf{
+			Ref:      mutation.LockedRef,
+			Relation: mutation.LockedDescriptor.(*catalog.Relation),
+			Only:     true,
+		})
+		leaves = append(leaves, mutation.InheritedTargets...)
+	}
+	if len(scope.mutations) == 0 && b.Ref.Domain() != nil {
+		leaves = append(append([]exec.Leaf(nil), leaves...), exec.Leaf{Ref: b.Ref, Relation: b.Relation})
+	}
+	return leaves
+}
+
+func cteTargetReplacedByRewrite(
+	definitions []*plan.CTEDefinition,
+	rewrites map[*plan.CTEDefinition]*view.RuleCTECommand,
+	statement parser.Statement,
+	mutationIndex int,
+) bool {
+	if len(rewrites) == 0 {
+		return false
+	}
+	for _, definition := range definitions {
+		if definition.Statement != statement {
+			continue
+		}
+		if rewrite := rewrites[definition]; rewrite != nil && rewrite.Mutation != mutationIndex {
+			return true
+		}
+	}
+	return false
 }
