@@ -120,6 +120,62 @@ func TestBinaryStructured(t *testing.T) {
 	}
 	t.Run("SpecialNativeInvariant", binaryReviewSpecialNative)
 }
+func TestBinaryTSVector(t *testing.T) {
+	ctx := context.Background()
+	d := binaryUnitTypes()[TSVector]
+	repro := "00000003636174000001c003666174000002000200047261740000018005"
+	binaryUnitCase(t, d, repro, repro)
+
+	v, err := d.BinaryInputWithEnvironment(ctx, binaryUnitHex(t, repro), -1, InputEnvironment{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := d.Output(ctx, v); err != nil || text != `'cat':3A 'fat':2,4 'rat':5B` {
+		t.Fatalf("output=%q err=%v", text, err)
+	}
+
+	for _, tc := range []struct{ name, wire, code, message string }{
+		{"trailing byte", repro + "00", "22P03", "incorrect binary data format"},
+		{"truncated count", "000000", "08P01", "insufficient data left in message"},
+		{"unterminated word", "0000000161", "08P01", "invalid string in message"},
+		{"misordered positions", "000000016100000200020002", "XX000", "position information is misordered"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := d.BinaryInputWithEnvironment(ctx, binaryUnitHex(t, tc.wire), -1, InputEnvironment{})
+			var diagnostic *sqlstate.Error
+			want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+			if !errors.As(err, &diagnostic) || *diagnostic != want {
+				t.Fatalf("diagnostic=%#v err=%v", diagnostic, err)
+			}
+		})
+	}
+
+	binaryUnitCase(t, d, "00000000", "00000000")
+	empty, err := d.BinaryInputWithEnvironment(ctx, binaryUnitHex(t, "00000000"), -1, InputEnvironment{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := d.Output(ctx, empty); err != nil || text != "" {
+		t.Fatalf("empty output=%q err=%v", text, err)
+	}
+
+	// Lexemes are client-encoding data: receive converts to UTF-8 and send
+	// converts back, independent of the raw bytes carried in the value.
+	policy := clientPolicy(t, "LATIN1")
+	wire := binaryUnitHex(t, "00000001e9000000")
+	input := InputEnvironment{ByteTransport: true, Transport: policy}
+	latin, err := d.BinaryInputWithEnvironment(ctx, wire, -1, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := d.Output(ctx, latin); err != nil || text != `'é'` {
+		t.Fatalf("LATIN1 output=%q err=%v", text, err)
+	}
+	out, err := d.AppendBinaryWithEnvironment(ctx, nil, latin, OutputEnvironment{ByteTransport: true, Transport: policy})
+	if err != nil || !bytes.Equal(out, wire) {
+		t.Fatalf("LATIN1 send=%x err=%v, want %x", out, err, wire)
+	}
+}
 func TestBinaryNested(t *testing.T) {
 	types := binaryUnitTypes()
 	a, err := Array(50000, "_owned", types[Int4])

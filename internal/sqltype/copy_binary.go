@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/xml"
 )
@@ -231,6 +232,15 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 			v, err = d.jsonpathInput(ctx, text)
 		}
 		n = len(p)
+	case TSVector:
+		vector, consumed, parseErr := fts.ParseVectorBinary(ctx, p, func(raw string) (string, error) {
+			return env.DecodeTransport(ctx, raw)
+		})
+		if parseErr != nil {
+			return v, 0, parseErr
+		}
+		v, err = TSVectorValue(d, vector)
+		return v, consumed, err
 	case Numeric:
 		return d.binaryNumeric(p, typmod)
 	case Bit, VarBit:
@@ -361,6 +371,13 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 			return dst[:start], err
 		}
 		return dst, nil
+	case TSVector:
+		if !v.validFTS() {
+			return dst, fmt.Errorf("invalid tsvector payload")
+		}
+		return v.ftsVector.AppendBinary(ctx, dst, func(out []byte, word string) ([]byte, error) {
+			return env.AppendTransport(ctx, out, word)
+		})
 	case Numeric:
 		return appendBinaryNumeric(dst, v), nil
 	case Bit, VarBit:
