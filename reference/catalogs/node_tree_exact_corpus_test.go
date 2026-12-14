@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"stuntgres/reference/fixture"
 )
@@ -26,7 +25,7 @@ func nodeTreeCorpusCheck(t *testing.T, p *fixture.Pair, b fixture.Backend, corpu
 	ctx := context.WithValue(p.Ctx, fixture.RecorderKey{}, b.Recorder)
 	// A corpus may install its extensions in a schema of their own.
 	defer func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fixture.Liveness)
 		defer cancel()
 		if _, err := b.DB.ExecContext(ctx, "DROP SCHEMA IF EXISTS ext CASCADE"); err != nil {
 			t.Error(err)

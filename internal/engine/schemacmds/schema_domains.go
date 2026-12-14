@@ -61,43 +61,42 @@ func stageSchemaDomainsLocked(
 			return err
 		}
 	}
-	edges, err := core.DomainDependencyClosure(op.Context(), stage, stage.DomainTargets)
-	if err != nil {
-		return err
-	}
-	var details []string
-	for _, d := range contained {
-		label := stored.DependencyObject(stage.Base, d.Address(), stage.Drop.DependencyPath)
-		namespaceAddress := d.Namespace()
-		if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsRange() {
-			for _, schema := range schemas {
-				if schema.Address() == namespaceAddress {
-					break
-				}
-				companion := stage.Base.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.SQLType.MultirangeType().ID())})
-				if companion != nil && companion.Namespace() == schema.Address() {
-					namespaceAddress = schema.Address()
-					break
-				}
-			}
-		}
-		if extension, ok := d.(*catalog.Extension); ok {
-			namespaceAddress = extension.TargetNamespace
-		}
-		namespace := stage.Base.Get(namespaceAddress).Name()
-		details = append(details, label+" depends on schema "+catalog.DependencyIdentifier(namespace))
-		stage.Drop.SchemaCascadeNames = append(stage.Drop.SchemaCascadeNames, "drop cascades to "+label)
-		for _, edge := range edges {
-			root := edge.Root == d.Address()
-			if extension, ok := d.(*catalog.Extension); ok {
-				root = root || slices.Contains(extension.Members[:], edge.Root)
-			}
-			if root && !edge.Automatic {
-				details = append(details, edge.Label+" depends on "+stored.DependencyObject(stage.Base, edge.Target, stage.Drop.DependencyPath))
-			}
-		}
-	}
 	if !cascade {
+		edges, err := core.DomainDependencyClosure(op.Context(), stage, stage.DomainTargets)
+		if err != nil {
+			return err
+		}
+		var details []string
+		for _, d := range contained {
+			label := stored.DependencyObject(stage.Base, d.Address(), stage.Drop.DependencyPath)
+			namespaceAddress := d.Namespace()
+			if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsRange() {
+				for _, schema := range schemas {
+					if schema.Address() == namespaceAddress {
+						break
+					}
+					companion := stage.Base.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.SQLType.MultirangeType().ID())})
+					if companion != nil && companion.Namespace() == schema.Address() {
+						namespaceAddress = schema.Address()
+						break
+					}
+				}
+			}
+			if extension, ok := d.(*catalog.Extension); ok {
+				namespaceAddress = extension.TargetNamespace
+			}
+			namespace := stage.Base.Get(namespaceAddress).Name()
+			details = append(details, label+" depends on schema "+catalog.DependencyIdentifier(namespace))
+			for _, edge := range edges {
+				root := edge.Root == d.Address()
+				if extension, ok := d.(*catalog.Extension); ok {
+					root = root || slices.Contains(extension.Members[:], edge.Root)
+				}
+				if root && !edge.Automatic {
+					details = append(details, edge.Label+" depends on "+stored.DependencyObject(stage.Base, edge.Target, stage.Drop.DependencyPath))
+				}
+			}
+		}
 		message := "cannot drop desired object(s) because other objects depend on them"
 		if len(schemas) == 1 {
 			message = "cannot drop schema " + catalog.DependencyIdentifier(schemas[0].Name()) + " because other objects depend on it"
@@ -111,9 +110,13 @@ func stageSchemaDomainsLocked(
 			Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
 		}
 	}
+	for _, d := range contained {
+		label := stored.DependencyObject(stage.Base, d.Address(), stage.Drop.DependencyPath)
+		stage.Drop.SchemaCascadeNames = append(stage.Drop.SchemaCascadeNames, "drop cascades to "+label)
+	}
 	for _, d := range schemas {
 		stage.MarkDrop(d.Address(), catalog.DropProvenance{Original: true})
-		if err = stage.SelectDropRoot(e.Catalog.Domain.Ref(stage.Base.Epoch(), d.Address()), true); err != nil {
+		if err := stage.SelectDropRoot(e.Catalog.Domain.Ref(stage.Base.Epoch(), d.Address()), true); err != nil {
 			return err
 		}
 	}

@@ -37,6 +37,35 @@ type dropClosure struct {
 	procedureRootOrder     bool
 	compositeDefaultOrder  bool
 	mergedDescriptors      bool
+	unseeded               []dropClosureEntry
+	unseededReady          bool
+}
+
+type dropClosureEntry struct {
+	address    ids.ObjectAddress
+	descriptor catalog.Descriptor
+}
+
+func (dc *dropClosure) unseededEntries() []dropClosureEntry {
+	if !dc.unseededReady {
+		for a, descriptor := range dc.r.UnseededDescriptors() {
+			if dc.mergedDescriptors {
+				if replacement := dc.r.Replacement(a); replacement != nil {
+					descriptor = replacement
+				}
+			}
+			dc.unseeded = append(dc.unseeded, dropClosureEntry{address: a, descriptor: descriptor})
+		}
+		dc.unseededReady = true
+	}
+	return dc.unseeded
+}
+
+func (dc *dropClosure) edgeLabel(a ids.ObjectAddress) string {
+	if dc.seen[a] {
+		return ""
+	}
+	return stored.DependencyObject(dc.base, a, dc.path)
 }
 
 // Each address retains independent expansion and NORMAL provenance.
