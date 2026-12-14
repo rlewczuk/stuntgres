@@ -426,7 +426,7 @@ func (e *Engine) validateCatalogPublishLocked(
 	if err == nil {
 		err = catalog.ValidateDefaultACLs(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
 	}
-	if err == nil {
+	if err == nil && (s.InitialPrivilegeCount() != 0 || s.DescriptorCount() != 0 || s.RemovalCount() != 0 || len(s.Alter.final) != 0 || s.RoleCandidateRecord != nil) {
 		err = catalog.ValidateInitialPrivileges(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
 	}
 	if err == nil {

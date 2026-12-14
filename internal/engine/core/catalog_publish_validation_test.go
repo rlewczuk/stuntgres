@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -51,5 +52,43 @@ func TestPublishedCatalogTypeProviderScope(t *testing.T) {
 	same := *holder
 	if err := validate(&same); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestValidateCatalogStageSecurityLabelScope(t *testing.T) {
+	e := sepgsqlPhaseEngine(t)
+	enginetest.Run(t, e, "CREATE TABLE sec_scope_keep(v integer)")
+	enginetest.Run(t, e, "CREATE TABLE sec_scope_drop(v integer)")
+
+	read := e.CatalogRead()
+	keepRef := enginetest.RoleTableRef(t, e, "sec_scope_keep")
+	dropRef := enginetest.RoleTableRef(t, e, "sec_scope_drop")
+	dropRel := read.MustRelation(dropRef.Address)
+
+	keepKey := catalog.SecurityLabelKey{Object: keepRef.Address, Provider: "selinux"}
+	validRecord := &catalog.SecurityLabelRecord{Label: "S", PolicyID: "phase-owner", PolicyVersion: "1"}
+	invalidRecord := &catalog.SecurityLabelRecord{Label: "INVALID_CTX", PolicyID: "phase-owner", PolicyVersion: "1"}
+
+	// Label-only stage with an invalid label change must be rejected.
+	invalidStage := e.BeginCatalogStage(read)
+	invalidStage.RecordSecurityLabel(keepKey, invalidRecord)
+	if _, err := e.ValidateCatalogStage(context.Background(), invalidStage); err == nil {
+		t.Fatal("label-only stage accepted invalid security label")
+	}
+
+	// Label-only stage with a valid label change must pass.
+	validStage := e.BeginCatalogStage(read)
+	validStage.RecordSecurityLabel(keepKey, validRecord)
+	if _, err := e.ValidateCatalogStage(context.Background(), validStage); err != nil {
+		t.Fatalf("label-only stage rejected valid security label: %v", err)
+	}
+
+	// Stage with a descriptor removal and a label change must still run full
+	// ValidateSecurityLabels and reject a dangling label on the removed relation.
+	removalStage := e.BeginCatalogStage(read)
+	removalStage.RecordRawRemoval(dropRef, dropRel)
+	removalStage.RecordSecurityLabel(keepKey, validRecord)
+	if _, err := e.ValidateCatalogStage(context.Background(), removalStage); err == nil {
+		t.Fatal("stage with descriptor removal accepted dangling security label")
 	}
 }

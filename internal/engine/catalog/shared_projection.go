@@ -32,14 +32,14 @@ func (s *Store) RetainDatabasesLocked(next *State) {
 			next.BindName(DescriptorNameKey(descriptor), address)
 		}
 	}
-	for key, record := range next.SecurityLabels() {
+	for key, record := range next.sharedSecurityLabels.All() {
 		if key.Object.ClassID == ids.DatabaseClassID && key.Object.ObjectID != s.DatabaseAddress().ObjectID {
 			if retained := s.State.SecurityLabel(key); retained != record {
 				next.SetSecurityLabel(key, retained)
 			}
 		}
 	}
-	for key, record := range s.State.SecurityLabels() {
+	for key, record := range s.State.sharedSecurityLabels.All() {
 		if key.Object.ClassID == ids.DatabaseClassID && key.Object.ObjectID != s.DatabaseAddress().ObjectID &&
 			next.SecurityLabel(key) != record {
 			next.SetSecurityLabel(key, record)

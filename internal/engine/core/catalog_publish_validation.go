@@ -25,6 +25,9 @@ import (
 // defaults, generated columns) belong to relations and are checked for every
 // relation.
 func validatePublishedCatalog(read catalog.Read, current, next *catalog.State, s *CatalogStage) error {
+	if s.DescriptorCount() == 0 && s.RemovalCount() == 0 && len(s.DomainTargets) == 0 && len(s.Alter.final) == 0 {
+		return nil
+	}
 	typeReplaced := len(s.DomainTargets) != 0
 	staged := make([]ids.ObjectAddress, 0, s.DescriptorCount())
 	for address, d := range s.Descriptors() {

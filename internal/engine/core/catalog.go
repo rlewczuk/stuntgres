@@ -639,7 +639,11 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 		return nil, err
 	}
 	if s.SecurityLabelChangeCount() != 0 {
-		if err := catalog.ValidateSecurityLabels(read); err != nil {
+		if s.RemovalCount() == 0 && s.DescriptorCount() == 0 && len(s.Alter.final) == 0 {
+			if err := catalog.ValidateSecurityLabelChanges(read, s.SecurityLabelChanges()); err != nil {
+				return nil, err
+			}
+		} else if err := catalog.ValidateSecurityLabels(read); err != nil {
 			return nil, err
 		}
 	}

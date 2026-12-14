@@ -207,6 +207,7 @@ type State struct {
 	defaultACLs          map[DefaultACLKey]*DefaultACLRecord
 	initialPrivileges    map[ids.ObjectAddress]*InitialPrivilegeRecord
 	securityLabels       util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
+	sharedSecurityLabels util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
 	// Immutable seed comparison provenance, never live inventory/dependency data.
 	initialPrivilegeBaseline map[ids.ObjectAddress]*InitialPrivilegeRecord
 	// Sparse replay identity provenance for collision-remapped declarations.
@@ -332,6 +333,7 @@ func CloneState(s *State) *State {
 	n.defaultACLs = s.defaultACLs
 	n.initialPrivileges = s.initialPrivileges
 	n.securityLabels = s.securityLabels
+	n.sharedSecurityLabels = s.sharedSecurityLabels
 	n.initialPrivilegeBaseline = s.initialPrivilegeBaseline
 	n.operatorNames = s.operatorNames
 	n.procedureNames = s.procedureNames

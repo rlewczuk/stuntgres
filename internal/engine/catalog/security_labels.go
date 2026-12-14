@@ -38,18 +38,26 @@ func (s *State) SecurityLabelCount() int { return s.securityLabels.Len() }
 func (s *State) SetSecurityLabel(key SecurityLabelKey, record *SecurityLabelRecord) {
 	if record == nil {
 		s.securityLabels = s.securityLabels.Delete(key)
+		if sharedClass(key.Object) {
+			s.sharedSecurityLabels = s.sharedSecurityLabels.Delete(key)
+		}
 	} else {
 		s.securityLabels = s.securityLabels.Set(key, record)
+		if sharedClass(key.Object) {
+			s.sharedSecurityLabels = s.sharedSecurityLabels.Set(key, record)
+		}
 	}
 }
 func (s *State) OverlaySecurityLabels(base *State, changes map[SecurityLabelKey]*SecurityLabelRecord) {
 	s.securityLabels = base.securityLabels
+	s.sharedSecurityLabels = base.sharedSecurityLabels
 	for key, record := range changes {
 		s.SetSecurityLabel(key, record)
 	}
 }
 func (s *State) ClearSecurityLabels() {
 	s.securityLabels = util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]{}
+	s.sharedSecurityLabels = util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]{}
 }
 func (c *Candidate) ObserveSecurityLabel(key SecurityLabelKey) {
 	if _, ok := c.labelReads[key]; ok {
@@ -110,6 +118,9 @@ func (c *Candidate) securityLabelsUnchanged(current *State, namespaces []*Namesp
 			return false
 		}
 	}
+	if len(c.removals) == 0 {
+		return true
+	}
 	for key := range current.SecurityLabels() {
 		object := key.Object
 		object.SubID = 0
@@ -138,28 +149,23 @@ func (c *Candidate) RemoveSecurityLabels(object ids.ObjectAddress) {
 	}
 }
 func (s *State) sharedLabelsEqual(other *State) bool {
-	for key, record := range s.SecurityLabels() {
-		if sharedClass(key.Object) && other.SecurityLabel(key) != record {
-			return false
-		}
+	if s.sharedSecurityLabels == other.sharedSecurityLabels {
+		return true
 	}
-	for key, record := range other.SecurityLabels() {
-		if sharedClass(key.Object) && s.SecurityLabel(key) != record {
-			return false
-		}
+	if s.sharedSecurityLabels.Len() != other.sharedSecurityLabels.Len() {
+		return false
 	}
-	return true
+	return s.sharedSecurityLabels.Every(func(key SecurityLabelKey, record *SecurityLabelRecord) bool {
+		current, ok := other.sharedSecurityLabels.Get(key)
+		return ok && current == record
+	})
 }
 func (s *State) projectSharedLabels(source *State) {
-	for key := range s.SecurityLabels() {
-		if sharedClass(key.Object) {
-			s.SetSecurityLabel(key, nil)
-		}
+	for key := range s.sharedSecurityLabels.All() {
+		s.SetSecurityLabel(key, nil)
 	}
-	for key, record := range source.SecurityLabels() {
-		if sharedClass(key.Object) {
-			s.SetSecurityLabel(key, record)
-		}
+	for key, record := range source.sharedSecurityLabels.All() {
+		s.SetSecurityLabel(key, record)
 	}
 }
 
@@ -167,12 +173,12 @@ func (s *State) projectSharedLabels(source *State) {
 // associations while attaching a privately copied template. The new
 // database's generated label is added separately at publication.
 func (s *Store) InheritDatabaseSecurityLabelsLocked(next *State) {
-	for key := range next.SecurityLabels() {
+	for key := range next.sharedSecurityLabels.All() {
 		if key.Object.ClassID == ids.DatabaseClassID {
 			next.SetSecurityLabel(key, nil)
 		}
 	}
-	for key, record := range s.State.SecurityLabels() {
+	for key, record := range s.State.sharedSecurityLabels.All() {
 		if key.Object.ClassID == ids.DatabaseClassID {
 			next.SetSecurityLabel(key, record)
 		}

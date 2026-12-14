@@ -260,6 +260,7 @@ func (c *Candidate) State() *State {
 	}
 	next.initialPrivileges = overlayInitialPrivileges(base.initialPrivileges, c.initialPrivileges)
 	next.securityLabels = base.securityLabels
+	next.sharedSecurityLabels = base.sharedSecurityLabels
 	c.ApplySecurityLabels(base, next)
 	next.initialPrivilegeBaseline = base.initialPrivilegeBaseline
 	next.derived = base.derived

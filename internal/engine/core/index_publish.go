@@ -16,6 +16,9 @@ import (
 )
 
 func EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.ObjectAddress, transformations []index.ColumnTransformation) error {
+	if stage.DescriptorCount() == 0 && stage.RemovalCount() == 0 {
+		return nil
+	}
 	// Walk the base relations without allocating: an unrelated staged
 	// relation must not allocate an adapter/iterator/yield closure. The
 	// selector reads the stage itself, and a provider exists only for an
