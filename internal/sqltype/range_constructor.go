@@ -18,8 +18,60 @@ func RangeFromValuesWithEnvironment(ctx context.Context, d *Descriptor, lower, u
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
+	bits, err := parseRangeBoundFlags(flags)
+	if err != nil {
+		return Value{}, err
+	}
+	return d.rangeFromTypedBounds(ctx, lower, upper, bits, false, env)
+}
+
+// BuiltinRangeFromValues constructs a built-in range value from typed endpoints
+// without text round-tripping. NULL endpoints mean unbounded.
+func BuiltinRangeFromValues(ctx context.Context, d *Descriptor, lower, upper Value, flags string) (Value, error) {
+	return BuiltinRangeFromValuesWithEnvironment(ctx, d, lower, upper, flags, InputEnvironment{})
+}
+func BuiltinRangeFromValuesWithEnvironment(ctx context.Context, d *Descriptor, lower, upper Value, flags string, env InputEnvironment) (Value, error) {
+	if d == nil || d.customRange != nil || !d.IsRange() || d.rangeSubtype == nil {
+		return Value{}, fmt.Errorf("invalid builtin range constructor authority")
+	}
+	if err := ctx.Err(); err != nil {
+		return Value{}, err
+	}
+	bits, err := parseRangeBoundFlags(flags)
+	if err != nil {
+		return Value{}, err
+	}
+	if lower.Type() != d.rangeSubtype || upper.Type() != d.rangeSubtype {
+		return Value{}, fmt.Errorf("range constructor subtype mismatch")
+	}
+	datum := rangeDatum{flags: bits}
+	if lower.IsNull() {
+		datum.flags = datum.flags&^rangeLowerInclusive | rangeLowerUnbounded
+	} else {
+		datum.lower = d.builtinRangeBound(lower)
+	}
+	if upper.IsNull() {
+		datum.flags = datum.flags&^rangeUpperInclusive | rangeUpperUnbounded
+	} else {
+		datum.upper = d.builtinRangeBound(upper)
+	}
+	datum, err = d.canonicalRange(ctx, datum, false, env)
+	if err != nil {
+		return Value{}, err
+	}
+	return Value{typ: d, rangeDatum: datum}, nil
+}
+
+func (d *Descriptor) builtinRangeBound(v Value) rangeBound {
+	if d.rangeSubtype.id == Numeric {
+		return rangeBound{coefficient: v.text, magnitude: v.exponent, scale: v.scale, negative: v.negative, special: v.special}
+	}
+	return rangeBound{magnitude: v.integer}
+}
+
+func parseRangeBoundFlags(flags string) (uint8, error) {
 	if len(flags) != 2 || (flags[0] != '[' && flags[0] != '(') || (flags[1] != ']' && flags[1] != ')') {
-		return Value{}, &sqlstate.Error{
+		return 0, &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",
 			Code:                "42601",
@@ -34,7 +86,7 @@ func RangeFromValuesWithEnvironment(ctx context.Context, d *Descriptor, lower, u
 	if flags[1] == ']' {
 		bits |= rangeUpperInclusive
 	}
-	return d.rangeFromTypedBounds(ctx, lower, upper, bits, false, env)
+	return bits, nil
 }
 
 // Codecs and generated calls share validation before allocating their one

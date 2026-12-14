@@ -295,3 +295,15 @@
 5094	anycompatiblerange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	5080	2275 26 23	\N	\N	\N	false	\N	anycompatiblerange_in	\N	false	\N
 3313	bernoulli	11	12	1	0	0	0	f	false	false	true	false	v	s	1	0	3310	2281	\N	\N	\N	false	\N	tsm_bernoulli_handler	\N	false	\N
 3314	system	11	12	1	0	0	0	f	false	false	true	false	v	s	1	0	3310	2281	\N	\N	\N	false	\N	tsm_system_handler	\N	false	\N
+3840	int4range	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3904	23 23	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3841	int4range	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3904	23 23 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N
+3844	numrange	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3906	1700 1700	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3845	numrange	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3906	1700 1700 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N
+3933	tsrange	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3908	1114 1114	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3934	tsrange	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3908	1114 1114 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N
+3937	tstzrange	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3910	1184 1184	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3938	tstzrange	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3910	1184 1184 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N
+3941	daterange	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3912	1082 1082	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3942	daterange	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3912	1082 1082 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N
+3945	int8range	11	12	1	0	0	0	f	false	false	false	false	i	s	2	0	3926	20 20	\N	\N	\N	false	\N	range_constructor2	\N	false	\N
+3946	int8range	11	12	1	0	0	0	f	false	false	false	false	i	s	3	0	3926	20 20 25	\N	\N	\N	false	\N	range_constructor3	\N	false	\N

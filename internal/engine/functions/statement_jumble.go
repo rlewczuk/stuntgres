@@ -573,4 +573,8 @@ func (VisibilityInquiry) JumbleFields(s expr.StatementFields) {
 func (WALPosition) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.WALPosition") }
 func (WALSummary) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.WALSummary") }
 func (XMLMapping) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.XMLMapping") }
-func (XMLTable) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.XMLTable") }
+func (n RangeConstructor) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("functions.RangeConstructor")
+	s.JumbleText(n.Name)
+}
+func (XMLTable) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.XMLTable") }

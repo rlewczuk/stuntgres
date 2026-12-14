@@ -165,6 +165,7 @@ var definitions = [...]Definition{
 	{Names: arrayTransformNames[:], Bind: bindArrayTransform, ProbeCall: probeArrayTransform, ResultCall: arrayTransformCallResult, NamedCall: namedArrayTransform},
 	{Names: arraySearchNames[:], Bind: bindArraySearch, ProbeCall: probeArraySearch, ResultCall: arraySearchCallResult},
 	{Names: rangeInspectNames[:], Bind: bindRangeInspect, ProbeCall: probeRangeInspect, ResultCall: rangeInspectCallResult},
+	{Names: []string{"int4range", "int8range", "numrange", "tsrange", "tstzrange", "daterange"}, ExactSpelling: true, SharedGates: true, Bind: bindRangeConstructor},
 	{Names: textObjectNames[:], ExactSpelling: true, SharedGates: true, Bind: bindTextObject},
 	{Names: datetimeNames[:], ExactSpelling: true, SharedGates: true, Bind: bindDatetime},
 	{Names: datetimeMakeNames[:], ExactSpelling: true, SharedGates: true, OwnsLabels: true, Bind: bindDatetime, NamedCall: namedDatetimeMake},
