@@ -2,7 +2,9 @@ package fixture
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net"
@@ -358,6 +360,7 @@ type PostgresCommandFixture struct {
 	PG                             bool
 
 	binary, dataDir, logPath string
+	listenHost               string
 	args                     []string
 	oracle                   *testcontainers.DockerContainer
 	child                    *exec.Cmd
@@ -389,7 +392,7 @@ func RunServerPostgresCommand(t *testing.T, opts PostgresCommandOptions, run fun
 			f.start(t, f.User, f.Password, f.Database)
 		} else {
 			f.initNative(t)
-			f.startNativeInitial(t, opts.Config, allocateNativePort)
+			f.startNativeInitial(t, opts.Config, allocateNativeEndpoint)
 		}
 		if pg {
 			if f.Database != "postgres" {
@@ -496,7 +499,19 @@ func nonEphemeralPortRanges(lo, hi int) [][2]int {
 	return ranges
 }
 
-func allocateNativePort(t *testing.T) (int, string) {
+func nativeLoopbackHost() string {
+	var b [3]byte
+	if _, err := cryptorand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	// Avoid 127.0.0.1 (heavy ephemeral-port contention), .0 and .255 octets.
+	octet2 := 1 + int(b[0])%254
+	octet3 := int(b[1])
+	octet4 := 1 + int(b[2])%254
+	return fmt.Sprintf("127.%d.%d.%d", octet2, octet3, octet4)
+}
+
+func allocateNativePortOnHost(t *testing.T, host string) (int, string, error) {
 	t.Helper()
 	lo, hi := defaultLocalPortRangeLo, defaultLocalPortRangeHi
 	if raw, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
@@ -508,27 +523,53 @@ func allocateNativePort(t *testing.T) (int, string) {
 		span := r[1] - r[0] + 1
 		for range nativePortProbeAttempts {
 			port := r[0] + rand.IntN(span)
-			listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+			listener, err := net.Listen("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
 			if err != nil {
+				if errors.Is(err, syscall.EADDRNOTAVAIL) {
+					return 0, "", err
+				}
 				continue
 			}
 			addr := listener.Addr().String()
 			if err := listener.Close(); err != nil {
 				t.Fatal(err)
 			}
-			return port, addr
+			return port, addr, nil
 		}
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
 	if err != nil {
-		t.Fatal(err)
+		return 0, "", err
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	addr := listener.Addr().String()
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
+	return port, addr, nil
+}
+
+func allocateNativePort(t *testing.T) (int, string) {
+	t.Helper()
+	port, addr, err := allocateNativePortOnHost(t, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	return port, addr
+}
+
+func allocateNativeEndpoint(t *testing.T) (string, int, string) {
+	t.Helper()
+	host := nativeLoopbackHost()
+	port, addr, err := allocateNativePortOnHost(t, host)
+	if errors.Is(err, syscall.EADDRNOTAVAIL) {
+		host = "127.0.0.1"
+		port, addr, err = allocateNativePortOnHost(t, host)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host, port, addr
 }
 
 func isNativeBindConflict(attemptLog string) bool {
@@ -556,14 +597,18 @@ func (f *PostgresCommandFixture) initNative(t *testing.T) {
 func (f *PostgresCommandFixture) startNativeAttempt(t *testing.T, user, password, database string) (bool, error) {
 	t.Helper()
 	f.logStart = len(f.readLog(t))
-	args := append([]string{"-h", "127.0.0.1", "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
+	host := f.listenHost
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	args := append([]string{"-h", host, "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
 	pwfile := filepath.Join(filepath.Dir(f.dataDir), "password")
 	if err := os.WriteFile(pwfile, []byte(password+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	defer os.Remove(pwfile)
 	args = append([]string{"postgres", "-D", f.dataDir, "--username", user, "--pwfile", pwfile,
-		"--hba", "local all all trust", "--hba", "host all all 127.0.0.1/32 scram-sha-256"}, args...)
+		"--hba", "local all all trust", "--hba", "host all all 127.0.0.0/8 scram-sha-256"}, args...)
 	log, err := os.OpenFile(f.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
@@ -584,10 +629,10 @@ func (f *PostgresCommandFixture) startNativeAttempt(t *testing.T, user, password
 	})
 }
 
-func (f *PostgresCommandFixture) startNativeInitial(t *testing.T, configBody string, pickPort func(*testing.T) (int, string)) {
+func (f *PostgresCommandFixture) startNativeInitial(t *testing.T, configBody string, pickEndpoint func(*testing.T) (string, int, string)) {
 	t.Helper()
-	if pickPort == nil {
-		pickPort = allocateNativePort
+	if pickEndpoint == nil {
+		pickEndpoint = allocateNativeEndpoint
 	}
 	for attempt := 1; attempt <= nativeStartMaxAttempts; attempt++ {
 		if attempt > 1 {
@@ -595,7 +640,7 @@ func (f *PostgresCommandFixture) startNativeInitial(t *testing.T, configBody str
 				t.Fatal(err)
 			}
 		}
-		f.Port, f.Address = pickPort(t)
+		f.listenHost, f.Port, f.Address = pickEndpoint(t)
 		f.writeConfig(t, fmt.Sprintf("port = %d\n%s", f.Port, configBody))
 		exited, err := f.startNativeAttempt(t, f.User, f.Password, f.Database)
 		if !exited {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"strconv"
 	"syscall"
 	"testing"
 	"time"
@@ -68,6 +69,37 @@ func TestPostgresCommandLocalPortRange(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestPostgresCommandNativeLoopbackHost(t *testing.T) {
+	seen := make(map[string]struct{}, 64)
+	for i := 0; i < 64; i++ {
+		host := nativeLoopbackHost()
+		if host == "127.0.0.1" {
+			t.Fatalf("nativeLoopbackHost returned 127.0.0.1")
+		}
+		ip := net.ParseIP(host).To4()
+		if ip == nil {
+			t.Fatalf("nativeLoopbackHost returned invalid IPv4 address %q", host)
+		}
+		if ip[0] != 127 || ip[1] < 1 || ip[1] > 254 || ip[3] < 1 || ip[3] > 254 {
+			t.Fatalf("nativeLoopbackHost returned out-of-range loopback address %q", host)
+		}
+		seen[host] = struct{}{}
+	}
+	if len(seen) < 2 {
+		t.Fatalf("nativeLoopbackHost produced only %d distinct address across 64 calls", len(seen))
+	}
+	if runtime.GOOS == "linux" {
+		host := nativeLoopbackHost()
+		listener, err := net.Listen("tcp4", net.JoinHostPort(host, "0"))
+		if err != nil {
+			t.Fatalf("listen on %s:0 failed: %v", host, err)
+		}
+		if err := listener.Close(); err != nil {
+			t.Fatalf("close listener on %s: %v", host, err)
+		}
+	}
 }
 
 func TestPostgresCommandAllocateNativePort(t *testing.T) {
@@ -155,22 +187,22 @@ func TestPostgresCommandStartNativeInitialRetriesBindConflict(t *testing.T) {
 
 	attempts := 0
 	const configBody = "work_mem = '8MB'\n"
-	f.startNativeInitial(t, configBody, func(t *testing.T) (int, string) {
+	f.startNativeInitial(t, configBody, func(t *testing.T) (string, int, string) {
 		attempts++
 		if attempts == 1 {
-			return busyPort, busyAddr
+			return "127.0.0.1", busyPort, busyAddr
 		}
-		return allocateNativePort(t)
+		return allocateNativeEndpoint(t)
 	})
 	defer f.Stop(t)
 
 	if attempts != 2 {
 		t.Fatalf("startNativeInitial attempts = %d, want 2", attempts)
 	}
-	if f.Port == busyPort {
-		t.Fatalf("f.Port remained on occupied port %d", busyPort)
+	if f.Address == busyAddr {
+		t.Fatalf("f.Address remained on occupied address %s", busyAddr)
 	}
-	if wantAddr := fmt.Sprintf("127.0.0.1:%d", f.Port); f.Address != wantAddr {
+	if wantAddr := net.JoinHostPort(f.listenHost, strconv.Itoa(f.Port)); f.Address != wantAddr {
 		t.Fatalf("f.Address = %q, want %q", f.Address, wantAddr)
 	}
 	cfgBytes, err := os.ReadFile(f.ConfigFile)
