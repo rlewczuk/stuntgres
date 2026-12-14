@@ -54,13 +54,7 @@ func resetCatalogContents(ctx context.Context, e *core.Engine, origin controlOri
 	database := e.DatabaseName
 	e.Mu.Unlock()
 	fresh := NewWithSettings(nil, database, false)
-	if err := fresh.InstallForeignDefinitions(e.Foreign.Definitions()); err != nil {
-		return err
-	}
-	if err := fresh.InstallHostDefinitions(e.Catalog.HostRuntimes); err != nil {
-		return err
-	}
-	if err := fresh.InstallSepgsqlSimulation(e.Sepgsql, false); err != nil {
+	if err := fresh.InstallStageProviders(e, core.StageProvidersReplacement); err != nil {
 		return err
 	}
 	fresh.InitializeSepgsqlSeedLabels()

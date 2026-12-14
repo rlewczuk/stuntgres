@@ -169,13 +169,7 @@ func (e *Engine) restoreStage(clusterImage bool, firstOID ids.OID) (*Engine, err
 		return nil, err
 	}
 	stage.WALNames = e.WALNames
-	if err := stage.InstallForeignDefinitions(e.Foreign.Definitions()); err != nil {
-		return nil, err
-	}
-	if err := stage.InstallHostDefinitions(e.Catalog.HostRuntimes); err != nil {
-		return nil, err
-	}
-	if err := stage.InstallSepgsqlSimulation(e.Sepgsql, false); err != nil {
+	if err := stage.InstallStageProviders(e, StageProvidersReplacement); err != nil {
 		return nil, err
 	}
 	stage.TextSearchFiles = e.TextSearchFiles

@@ -123,13 +123,7 @@ func createDatabaseTarget(
 		seed.Once.Do(func() {
 			candidate, err := e.Factory(nil, options.Template, e.Visibility.TracksCommitTimestamps())
 			if err == nil {
-				err = candidate.InstallForeignDefinitions(e.Foreign.Definitions())
-			}
-			if err == nil {
-				err = candidate.InstallHostDefinitions(e.Catalog.HostRuntimes)
-			}
-			if err == nil {
-				err = candidate.InstallSepgsqlSimulation(e.Sepgsql, true)
+				err = candidate.InstallStageProviders(e, core.StageProvidersTemplate)
 			}
 			if candidate != nil {
 				candidate.TextSearchFiles = e.TextSearchFiles
