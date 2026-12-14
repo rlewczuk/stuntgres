@@ -85,7 +85,10 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 			!typ.SQLType.IsIsmn13() &&
 			!typ.SQLType.IsIssn() &&
 			!typ.SQLType.IsIssn13() &&
-			!typ.SQLType.IsUpc() {
+			!typ.SQLType.IsUpc() &&
+			!typ.SQLType.IsVector() &&
+			!typ.SQLType.IsHalfvec() &&
+			!typ.SQLType.IsSparsevec() {
 			continue
 		}
 		old, exists := stage.Base.Type(address)
@@ -103,7 +106,10 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 				old.SQLType.IsIsmn13() && typ.SQLType.IsIsmn13() ||
 				old.SQLType.IsIssn() && typ.SQLType.IsIssn() ||
 				old.SQLType.IsIssn13() && typ.SQLType.IsIssn13() ||
-				old.SQLType.IsUpc() && typ.SQLType.IsUpc()) ||
+				old.SQLType.IsUpc() && typ.SQLType.IsUpc() ||
+				old.SQLType.IsVector() && typ.SQLType.IsVector() ||
+				old.SQLType.IsHalfvec() && typ.SQLType.IsHalfvec() ||
+				old.SQLType.IsSparsevec() && typ.SQLType.IsSparsevec()) ||
 			old.SQLType == typ.SQLType ||
 			old.Extension != typ.Extension ||
 			old.Array != typ.Array {

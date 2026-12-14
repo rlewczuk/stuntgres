@@ -187,6 +187,8 @@ func TestReferenceAvailableExtensionsFiltering(t *testing.T) {
 				wantVersions = append(wantVersions, fileVersions[0])
 				wantAvailable = append(wantAvailable, postgresAvailable[0])
 				wantVersions = append(wantVersions, postgresVersions[0])
+				wantAvailable = append(wantAvailable, []any{"vector", "0.8.7", nil, "vector data type and ivfflat and hnsw access methods"})
+				wantVersions = append(wantVersions, []any{"vector", "0.8.7", false, true, false, true, nil, nil, "vector data type and ivfflat and hnsw access methods"})
 				availableExtensionsBoth(t, p, c, r, availableExtensionsStep("SELECT * FROM pg_available_extensions ORDER BY name", false, wantAvailable, pg))
 				availableExtensionsBoth(t, p, c, r, availableExtensionsStep("SELECT * FROM pg_available_extension_versions ORDER BY name,version", true, wantVersions, pg))
 			} else {

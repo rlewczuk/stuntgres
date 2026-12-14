@@ -150,6 +150,9 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		d.IsLtree() ||
 		d.IsLtxtquery() ||
 		d.IsCube() ||
+		d.IsVector() ||
+		d.IsHalfvec() ||
+		d.IsSparsevec() ||
 		d.IsISN() {
 		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "b", Category: "U", Modifier: -1}, true
 	}

@@ -120,7 +120,10 @@ func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(
 				!source.IsIsmn13() &&
 				!source.IsIssn() &&
 				!source.IsIssn13() &&
-				!source.IsUpc() {
+				!source.IsUpc() &&
+				!source.IsVector() &&
+				!source.IsHalfvec() &&
+				!source.IsSparsevec() {
 			continue
 		}
 		if !checked {

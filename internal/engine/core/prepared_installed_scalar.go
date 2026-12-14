@@ -17,7 +17,8 @@ func samePreparedInstalledScalar(read catalog.Read, old, current *catalog.Type) 
 	source := old.SQLType
 	if !source.IsHstore() && !source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery() && !source.IsLtreeGiST() &&
 		!source.IsEan13() && !source.IsIsbn() && !source.IsIsbn13() && !source.IsIsmn() &&
-		!source.IsIsmn13() && !source.IsIssn() && !source.IsIssn13() && !source.IsUpc() {
+		!source.IsIsmn13() && !source.IsIssn() && !source.IsIssn13() && !source.IsUpc() &&
+		!source.IsVector() && !source.IsHalfvec() && !source.IsSparsevec() {
 		return false
 	}
 	if err := extension.ValidateTypeOrigin(read, current); err != nil {

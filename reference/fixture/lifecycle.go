@@ -117,6 +117,11 @@ activate = 1
 			return err
 		}
 	}
+	if pgVector {
+		if err := provisionPgVector(ctx); err != nil {
+			return err
+		}
+	}
 	if err := referenceInstallTextSearchFiles(ctx); err != nil {
 		return err
 	}

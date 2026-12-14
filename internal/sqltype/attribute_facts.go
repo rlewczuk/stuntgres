@@ -44,6 +44,10 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 		f.Alignment = "d"
 		return f
 	}
+	if d.IsVector() || d.IsHalfvec() || d.IsSparsevec() {
+		f.Storage = "e"
+		return f
+	}
 	if d.IsGiSTStorageKey() {
 		if f.Length == -1 {
 			f.Storage = "x"

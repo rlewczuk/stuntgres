@@ -104,6 +104,12 @@ func SamePreparedTypeDefinition(old, current *Type) bool {
 		return b.IsIssn13()
 	case a.IsUpc():
 		return b.IsUpc()
+	case a.IsVector():
+		return b.IsVector()
+	case a.IsHalfvec():
+		return b.IsHalfvec()
+	case a.IsSparsevec():
+		return b.IsSparsevec()
 	}
 	return false
 }

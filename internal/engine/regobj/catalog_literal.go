@@ -50,7 +50,13 @@ func TypeDeclarationAt(view catalog.Read, reader catalog.DefinitionReader, u sql
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing domain namespace")
 	}
-	return catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(descriptor.Name()), nil
+	declaration := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(descriptor.Name())
+	// Installed scalar declarations render their exact modifier, as PostgreSQL's
+	// format_type does; a typmod-less declaration keeps only its name.
+	if u.Type.SupportsTypeModifiers() && u.Typmod >= 0 {
+		declaration += "(" + strconv.FormatInt(int64(u.Typmod), 10) + ")"
+	}
+	return declaration, nil
 }
 
 // Column declarations retain syntactic rank separately from array type identity.

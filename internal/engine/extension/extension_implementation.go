@@ -50,6 +50,11 @@ func EarthdistanceProviderOf(d *catalog.Procedure) *earthdistanceProvider {
 	return p
 }
 
+func VectorProviderOf(d *catalog.Procedure) *VectorProvider {
+	p, _ := d.Implementation.(*VectorProvider)
+	return p
+}
+
 func CitextProviderOf(d *catalog.Procedure) *citextProvider {
 	p, _ := d.Implementation.(*citextProvider)
 	return p

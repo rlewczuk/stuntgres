@@ -127,7 +127,10 @@ func (analysis *Analysis) DefinitionsValid(read catalog.Read, env PreparedEnviro
 				!current.SQLType.IsIsmn13() &&
 				!current.SQLType.IsIssn() &&
 				!current.SQLType.IsIssn13() &&
-				!current.SQLType.IsUpc() {
+				!current.SQLType.IsUpc() &&
+				!current.SQLType.IsVector() &&
+				!current.SQLType.IsHalfvec() &&
+				!current.SQLType.IsSparsevec() {
 				return false
 			}
 			old := analysis.Types[dep.Ref.Address]

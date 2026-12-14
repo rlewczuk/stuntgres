@@ -122,7 +122,7 @@ func ResolveTypeName(
 		u.Typmod = 1
 	}
 	if len(raw.Modifiers) > 0 {
-		if d.IsUserDefined() || d.IsDomain() {
+		if (d.IsUserDefined() || d.IsDomain()) && !d.SupportsTypeModifiers() {
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, catalog.ObjectNameText(object)))
 		}
 		if err := d.CheckModifierSupport(); err != nil {

@@ -126,6 +126,7 @@ func availableUnitExpected(t *testing.T, e *core.Engine, catalog catalog.Read, v
 			"xml2":               {"xml2", "1.2", nil, "XPath querying and XSLT"},
 			"tsm_system_rows":    {"tsm_system_rows", "1.0", nil, "TABLESAMPLE method which accepts number of rows as a limit"},
 			"tsm_system_time":    {"tsm_system_time", "1.0", nil, "TABLESAMPLE method which accepts time in milliseconds as a limit"},
+			"vector":             {"vector", "0.8.7", nil, "vector data type and ivfflat and hnsw access methods"},
 		}
 		if oid == 12085 {
 			expected["autoinc"] = []any{"autoinc", "1.0", false, true, false, true, nil, nil, "functions for autoincrementing fields"}
@@ -172,6 +173,7 @@ func availableUnitExpected(t *testing.T, e *core.Engine, catalog catalog.Read, v
 			expected["xml2"] = []any{"xml2", "1.2", false, true, false, false, nil, nil, "XPath querying and XSLT"}
 			expected["tsm_system_rows"] = []any{"tsm_system_rows", "1.0", false, true, true, true, nil, nil, "TABLESAMPLE method which accepts number of rows as a limit"}
 			expected["tsm_system_time"] = []any{"tsm_system_time", "1.0", false, true, true, true, nil, nil, "TABLESAMPLE method which accepts time in milliseconds as a limit"}
+			expected["vector"] = []any{"vector", "0.8.7", false, true, false, true, nil, nil, "vector data type and ivfflat and hnsw access methods"}
 			versions := make(map[string][]any, len(expected)+1)
 			for name, row := range expected {
 				versions[name+"\x00"+row[1].(string)] = row

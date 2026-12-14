@@ -202,5 +202,22 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 		err := w.fullDatum(v)
 		return w.at, err
 	}
+	switch d.installedKind() {
+	case installedVector:
+		if !v.validVector() {
+			return 0, nativeLayoutError()
+		}
+		return 8 + 4*len(v.installed.vector.Elements), nil
+	case installedHalfvec:
+		if !v.validHalfvec() {
+			return 0, nativeLayoutError()
+		}
+		return 8 + 2*len(v.installed.halfvec.Elements), nil
+	case installedSparsevec:
+		if !v.validSparsevec() {
+			return 0, nativeLayoutError()
+		}
+		return 16 + 8*len(v.installed.sparsevec.Indices), nil
+	}
 	return 0, fmt.Errorf("stuntgres: invalid datum layout for %s", d.DiagnosticName())
 }

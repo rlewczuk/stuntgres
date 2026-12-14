@@ -192,6 +192,8 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		id, ok = intarrayProcedureIdentity(in)
 	case StockHstore, StockSeg, StockCitext:
 		id, ok = hstoreSegCitextProcedureIdentity(in)
+	case StockVector:
+		id, ok = vectorProcedureIdentity(in)
 	case StockPgBuffercache:
 		id, ok = pgBuffercacheProcedureIdentity(in)
 	case StockPgPrewarm:

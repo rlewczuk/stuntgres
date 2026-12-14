@@ -76,6 +76,31 @@ func SameDatum(a, b Value) bool {
 		return true
 	case installedCitext:
 		return a.text == b.text
+	case installedVector:
+		if !a.validVector() || !b.validVector() || len(a.installed.vector.Elements) != len(b.installed.vector.Elements) {
+			return false
+		}
+		for i, element := range a.installed.vector.Elements {
+			if math.Float32bits(element) != math.Float32bits(b.installed.vector.Elements[i]) {
+				return false
+			}
+		}
+		return true
+	case installedHalfvec:
+		return a.validHalfvec() && b.validHalfvec() && slices.Equal(a.installed.halfvec.Elements, b.installed.halfvec.Elements)
+	case installedSparsevec:
+		if !a.validSparsevec() || !b.validSparsevec() ||
+			a.installed.sparsevec.Dim != b.installed.sparsevec.Dim ||
+			!slices.Equal(a.installed.sparsevec.Indices, b.installed.sparsevec.Indices) ||
+			len(a.installed.sparsevec.Values) != len(b.installed.sparsevec.Values) {
+			return false
+		}
+		for i, value := range a.installed.sparsevec.Values {
+			if math.Float32bits(value) != math.Float32bits(b.installed.sparsevec.Values[i]) {
+				return false
+			}
+		}
+		return true
 	case installedEAN13:
 		return a.validEan13() && b.validEan13() && a.integer == b.integer
 	case installedISBN:

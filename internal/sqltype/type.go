@@ -1061,6 +1061,9 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		d.IsLtxtquery() ||
 		d.IsCitext() ||
 		d.IsISN() ||
+		d.IsVector() ||
+		d.IsHalfvec() ||
+		d.IsSparsevec() ||
 		IsCharacter(d.id) ||
 		d.id == Char ||
 		d.id == Refcursor ||
@@ -1094,6 +1097,12 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		return d.cubeInput(ctx, text)
 	case installedCitext:
 		return Value{typ: d, text: text}, nil
+	case installedVector:
+		return d.vectorInput(ctx, text, typmod)
+	case installedHalfvec:
+		return d.halfvecInput(ctx, text, typmod)
+	case installedSparsevec:
+		return d.sparsevecInput(ctx, text, typmod)
 	}
 	if d.IsISN() {
 		if lifecycle, ok := env.DomainChecks.(ISNInputLifecycle); ok {
@@ -1483,6 +1492,12 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 		return d.cubeOutput(ctx, v, env)
 	case installedCitext:
 		return v.text, nil
+	case installedVector:
+		return d.vectorOutput(ctx, v)
+	case installedHalfvec:
+		return d.halfvecOutput(ctx, v)
+	case installedSparsevec:
+		return d.sparsevecOutput(ctx, v)
 	case installedEAN13:
 		return d.ean13Output(v)
 	case installedISBN:
@@ -1789,6 +1804,24 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "'" + text + "'", nil
 	case installedCitext:
 		return QuoteLiteral(v.text), nil
+	case installedVector:
+		text, err := d.vectorOutput(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		return "'" + text + "'", nil
+	case installedHalfvec:
+		text, err := d.halfvecOutput(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		return "'" + text + "'", nil
+	case installedSparsevec:
+		text, err := d.sparsevecOutput(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		return "'" + text + "'", nil
 	case installedEAN13:
 		text, err := d.ean13Output(v)
 		if err != nil {
@@ -2590,6 +2623,9 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 		}
 		return TimestampValue(p.target.Type, v.integer*microsPerDay)
 	case identity:
+		if !p.target.Type.IsArray() && p.target.Type.SupportsTypeModifiers() {
+			return vectorCheckTypmod(p.target.Type, v, p.target.Typmod)
+		}
 		if p.target.Type.IsArray() {
 			return p.sizeArray(ctx, v, input, output)
 		}

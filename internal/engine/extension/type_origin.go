@@ -57,6 +57,12 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		accepted = slot == 0 && t.SQLType.IsCube()
 	case StockCitext:
 		accepted = slot == 0 && t.SQLType.IsCitext()
+	case StockVector:
+		for _, recipe := range vectorRecipes {
+			if slot == recipe.slot {
+				accepted = recipe.accept(t.SQLType)
+			}
+		}
 	case StockTablefunc:
 		if err := validateTablefuncTypeOrigin(v, t); err != nil {
 			return err

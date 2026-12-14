@@ -96,6 +96,9 @@ func Array(id ID, name string, element *Descriptor) (*Descriptor, error) {
 			!element.IsMultirange() &&
 			!element.IsLtree() &&
 			!element.IsLquery() &&
+			!element.IsVector() &&
+			!element.IsHalfvec() &&
+			!element.IsSparsevec() &&
 			!element.IsIntbigGkey() &&
 			!element.IsGiSTStorageKey() &&
 			!element.IsGhstore() &&

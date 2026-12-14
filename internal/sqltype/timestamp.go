@@ -121,6 +121,9 @@ func (d *Descriptor) validTypmod(p int32) bool {
 	if d.IsArray() {
 		return d.element.validTypmod(p)
 	}
+	if d.SupportsTypeModifiers() {
+		return p == -1 || p >= 1 && p <= vectorKindMaxDim(d.installedKind())
+	}
 	return p == -1 ||
 		isBitString(d.id) && p >= 1 && p <= maximumBitLength ||
 		d.id == Interval && intervalTypmodValid(p) ||
@@ -162,6 +165,9 @@ func (u Usage) validCollation() bool {
 func (d *Descriptor) CheckModifierSupport() error {
 	if d.IsArray() {
 		return d.element.CheckModifierSupport()
+	}
+	if d.SupportsTypeModifiers() {
+		return nil
 	}
 	if d.IsUserDefined() || d.IsDomain() {
 		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
@@ -223,6 +229,9 @@ func (d *Descriptor) ResolveModifiers(modifiers ...int32) (Usage, *sqlstate.Erro
 	u := d.Usage()
 	if err := d.CheckModifierSupport(); err != nil {
 		return u, nil, err
+	}
+	if d.SupportsTypeModifiers() {
+		return d.vectorModifiers(modifiers)
 	}
 	if isBitString(d.id) {
 		u, err := d.bitModifiers(modifiers)

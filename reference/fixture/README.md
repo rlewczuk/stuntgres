@@ -182,6 +182,15 @@ not implicitly register native providers.
   image change, alternate server, host installation or silent provider skip is
   permitted. All provisioning shares the existing three-minute startup context;
   network/authentication/hash/dependency errors fail startup.
+- `WithPgVector()` provisions the genuine pgvector 0.8.7 extension files in
+  that same pinned 18.6 oracle. Startup requires the exact
+  `postgresql-18-pgvector=0.8.7-2.pgdg12+1` archive from signature-verified PGDG
+  metadata, verifies the archive against the SHA256 published in that
+  signature-verified metadata, audits its declared dependencies,
+  installs with the pinned server package unchanged (the module keeps
+  PostgreSQL-18 ABI compatibility across minors), and checks the package
+  version, `vector.control` default version and `vector.so`. It registers no
+  native extension and never skips provisioning.
 - `WithTextSearchFiles(files...)` copies a manifest of public `TextSearchFile`
   values before startup. The existing container lifecycle discovers its actual
   `pg_config --sharedir`, validates names/duplicates through public registration,

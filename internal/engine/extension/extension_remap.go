@@ -247,7 +247,8 @@ func remapDescriptor(
 		} else {
 			n.Aggregate = remapOwnedAggregate(d.Aggregate, n.Address(), mapping)
 		}
-		if HstoreProviderOf(&n) != nil ||
+		if VectorProviderOf(&n) != nil ||
+			HstoreProviderOf(&n) != nil ||
 			LtreeProviderOf(&n) != nil ||
 			IsnProviderOf(&n) != nil ||
 			n.RangeConstructor != nil ||

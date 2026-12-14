@@ -28,6 +28,9 @@ const (
 	installedISSN
 	installedISSN13
 	installedUPC
+	installedVector
+	installedHalfvec
+	installedSparsevec
 )
 
 // installedKind returns the installed kind of d; a nil descriptor has none.
@@ -90,6 +93,12 @@ func (d *Descriptor) WithIdentity(id ID, name, declaration string) (*Descriptor,
 		return Issn13(id, name, declaration)
 	case installedUPC:
 		return Upc(id, name, declaration)
+	case installedVector:
+		return Vector(id, name, declaration)
+	case installedHalfvec:
+		return Halfvec(id, name, declaration)
+	case installedSparsevec:
+		return Sparsevec(id, name, declaration)
 	}
 	return nil, fmt.Errorf("stuntgres: not an installed scalar type")
 }
@@ -100,6 +109,7 @@ var (
 	retagBeforeEnum = [...]installedKind{
 		installedHstore, installedCitext,
 		installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC,
+		installedVector, installedHalfvec, installedSparsevec,
 	}
 	retagAfterEnum = [...]installedKind{
 		installedSeg, installedQueryInt, installedIntbigGkey, installedGtrgm, installedGiSTStorageKey, installedGhstore, installedLtreeGiST,
@@ -171,6 +181,18 @@ func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Val
 		if !same || from != to || datum && !v.validUpc() {
 			return fmt.Errorf("incompatible upc generation")
 		}
+	case installedVector:
+		if !same || from != to || datum && !v.validVector() {
+			return fmt.Errorf("incompatible vector generation or payload")
+		}
+	case installedHalfvec:
+		if !same || from != to || datum && !v.validHalfvec() {
+			return fmt.Errorf("incompatible halfvec generation or payload")
+		}
+	case installedSparsevec:
+		if !same || from != to || datum && !v.validSparsevec() {
+			return fmt.Errorf("incompatible sparsevec generation or payload")
+		}
 	case installedSeg:
 		if !same || datum && !v.installed.seg.valid() {
 			return fmt.Errorf("incompatible seg payload")
@@ -232,4 +254,7 @@ type installedPayloads struct {
 	ltxtquery *ltxtqueryPayload
 	hstore    *hstorePayload
 	cube      *cubePayload
+	vector    *VectorDatum
+	halfvec   *HalfvecDatum
+	sparsevec *SparsevecDatum
 }

@@ -64,6 +64,7 @@ var stock = [...]StockExtension{
 	{Name: "uuid-ossp", Provider: StockUUIDOssp, Family: functions.UUIDOsspExtension},
 	{Name: "sslinfo", Provider: StockSSLInfo, Family: functions.SSLInfoExtension},
 	{Name: "pg_stat_statements", Provider: StockPgStatStatements, Family: functions.PgStatStatementsExtension},
+	{Name: "vector", Provider: StockVector},
 }
 
 // Stock returns the stock table. Callers must not modify it.

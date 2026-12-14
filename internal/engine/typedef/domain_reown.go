@@ -692,7 +692,10 @@ func reownDomainDatum(
 				!target.BaseType().IsIsmn13() &&
 				!target.BaseType().IsIssn() &&
 				!target.BaseType().IsIssn13() &&
-				!target.BaseType().IsUpc() {
+				!target.BaseType().IsUpc() &&
+				!target.BaseType().IsVector() &&
+				!target.BaseType().IsHalfvec() &&
+				!target.BaseType().IsSparsevec() {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: foreign imported scalar destination")
 		}
 		physical, err := value.BaseValue()
@@ -745,6 +748,12 @@ func reownDomainDatum(
 			physical, err = physical.RemapIssn13(target.BaseType())
 		} else if physical.Type().IsUpc() {
 			physical, err = physical.RemapUpc(target.BaseType())
+		} else if physical.Type().IsVector() {
+			physical, err = physical.RemapVector(target.BaseType())
+		} else if physical.Type().IsHalfvec() {
+			physical, err = physical.RemapHalfvec(target.BaseType())
+		} else if physical.Type().IsSparsevec() {
+			physical, err = physical.RemapSparsevec(target.BaseType())
 		} else {
 			physical, err = physical.RemapEnum(target.BaseType())
 		}
@@ -793,6 +802,9 @@ func reownDomainDatum(
 		!from.Type.IsIssn() &&
 		!from.Type.IsIssn13() &&
 		!from.Type.IsUpc() &&
+		!from.Type.IsVector() &&
+		!from.Type.IsHalfvec() &&
+		!from.Type.IsSparsevec() &&
 		from.Type.ID() != to.Type.ID()) ||
 		from.Typmod != to.Typmod ||
 		from.Collation != to.Collation {
