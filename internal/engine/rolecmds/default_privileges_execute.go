@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
@@ -115,37 +114,7 @@ func stageDefaultPrivilegesRelock(
 	for key, record := range updates {
 		defaultACLChangeLocked(e, changes, key, record)
 	}
-	if changes.RolesBase == nil {
-		changes.RolesBase = e.RoleStore.Published
-	}
-	changes.Roles = auth.RoleRecord.Advance()
-	if err := scope.AcquireJournalRoleDependenciesRelock(changes); err != nil {
-		return core.Result{}, err
-	}
-	fresh, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		return core.Result{}, err
-	}
-	if fresh.Revision != auth.Revision || !fresh.RoleRecord.SameAuthority(auth.RoleRecord) || !e.RoleStore.Published.SameAuthority(publishedRoles) {
-		return core.Result{}, catalog.Conflict{}
-	}
-	if err := e.CatalogPreflightLocked(changes); err != nil {
-		return core.Result{}, err
-	}
-	if err := scope.Op.Context().Err(); err != nil {
-		return core.Result{}, err
-	}
-	if err := reserveMixedACLRevisionLocked(e, changes); err != nil {
-		return core.Result{}, err
-	}
-	if err := e.AssignTransactionXIDLocked(scope.TxRef); err != nil {
-		return core.Result{}, err
-	}
-	scope.Catalog = changes
-	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
-	scope.CatalogAuthority.ACLRoles = auth.RoleRecord
-	scope.CatalogAuthority.ACLPublishedRoles = publishedRoles
-	return core.Result{}, nil
+	return core.Result{}, finalizeMixedACLJournalRelock(scope, changes, auth, publishedRoles)
 }
 
 func defaultACLChangeLocked(e *core.Engine, c *session.Journal, key catalog.DefaultACLKey, record *catalog.DefaultACLRecord) {

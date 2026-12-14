@@ -121,35 +121,5 @@ func stageObjectGrantRelock(
 	for address, change := range plan.Changed {
 		e.CatalogChangeLocked(changes, address, change.Descriptor)
 	}
-	if changes.RolesBase == nil {
-		changes.RolesBase = e.RoleStore.Published
-	}
-	changes.Roles = auth.RoleRecord.Advance()
-	if err := scope.AcquireJournalRoleDependenciesRelock(changes); err != nil {
-		return core.Result{}, err
-	}
-	fresh, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		return core.Result{}, err
-	}
-	if fresh.Revision != auth.Revision || !fresh.RoleRecord.SameAuthority(auth.RoleRecord) || !e.RoleStore.Published.SameAuthority(publishedRoles) {
-		return core.Result{}, catalog.Conflict{}
-	}
-	if err := e.CatalogPreflightLocked(changes); err != nil {
-		return core.Result{}, err
-	}
-	if err := scope.Op.Context().Err(); err != nil {
-		return core.Result{}, err
-	}
-	if err := reserveMixedACLRevisionLocked(e, changes); err != nil {
-		return core.Result{}, err
-	}
-	if err := e.AssignTransactionXIDLocked(scope.TxRef); err != nil {
-		return core.Result{}, err
-	}
-	scope.Catalog = changes
-	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
-	scope.CatalogAuthority.ACLRoles = auth.RoleRecord
-	scope.CatalogAuthority.ACLPublishedRoles = publishedRoles
-	return core.Result{}, nil
+	return core.Result{}, finalizeMixedACLJournalRelock(scope, changes, auth, publishedRoles)
 }
