@@ -109,6 +109,7 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 			}
 			source := auth.ReadCatalog().MustRelation(ref.Address)
 			if source.RelationKind != catalog.TableRelation &&
+				source.RelationKind != catalog.PartitionedRelation &&
 				source.RelationKind != catalog.ForeignRelation &&
 				source.RelationKind != catalog.ViewRelation &&
 				source.RelationKind != catalog.CompositeRelation {
