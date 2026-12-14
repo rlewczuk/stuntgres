@@ -154,6 +154,7 @@ func prewarmAdmissionDiagnostic(t *testing.T, count int64, err error, code, mess
 }
 
 func TestPgPrewarmStorageAdmission(t *testing.T) {
+	coreParallel(t)
 	t.Run("actual_catalog_producer", func(t *testing.T) {
 		e, _, n := prewarmOwnerEngine(t)
 		actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)

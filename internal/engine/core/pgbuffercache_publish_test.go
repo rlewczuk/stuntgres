@@ -12,6 +12,7 @@ import (
 )
 
 func TestPgBuffercachePublication(t *testing.T) {
+	coreParallel(t)
 	e := bufferUnitEngine(t)
 	for _, q := range []string{"CREATE TABLE buffer_publication(k integer)", "INSERT INTO buffer_publication VALUES(1)"} {
 		enginetest.Run(t, e, q)

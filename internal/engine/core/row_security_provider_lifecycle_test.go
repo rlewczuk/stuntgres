@@ -23,6 +23,7 @@ import (
 // option or PostgreSQL API. Drive the real setting publication/journal paths;
 // inspect their metadata and statement guard projections without map writes.
 func TestRowSecurityProviderLifecycle(t *testing.T) {
+	coreParallel(t)
 	for _, tc := range []struct {
 		name       string
 		value      string

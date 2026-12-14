@@ -17,6 +17,7 @@ import (
 // Each slot has its own scenario so that grants on sibling overloads cannot
 // accidentally authorize a replayed member with the wrong slot/signature.
 func TestReferenceAmcheckBtreeACLProvenance(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, overload := range amcheckOverloads {
 		for _, prepared := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s_%d/prepared_%t", overload.name, overload.arguments, prepared), func(t *testing.T) {

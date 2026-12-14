@@ -291,6 +291,7 @@ func TestCatalogStageAddressCollision(t *testing.T) {
 }
 
 func TestCatalogConcurrentReplacement(t *testing.T) {
+	coreParallel(t)
 	for _, self := range []bool{true, false} {
 		name := "foreign"
 		if self {

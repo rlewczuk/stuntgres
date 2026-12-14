@@ -32,7 +32,7 @@ func ObjectLockPending(t *testing.T, p *Pair, b Backend, waiter, holder int, cla
 			}
 		} else {
 			var observed bool
-			observed, stacks = nativeOperationStack(stacks, []byte("(*relationRequest).wait"), []byte("LockOperation"))
+			observed, stacks = nativeOperationStackForTest(t, stacks, []byte("(*relationRequest).wait"), []byte("LockOperation"))
 			if observed {
 				// A parked worker alone is not enough: require the exact real object tag,
 				// waiter mode and an actual granted blocker from the same manager.

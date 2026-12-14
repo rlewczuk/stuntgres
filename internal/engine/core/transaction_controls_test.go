@@ -528,6 +528,7 @@ func TestTransactionControlsNativeRoundTrip(t *testing.T) {
 	enginetest.TransactionRows(t, b, "SELECT v FROM t", 99)
 }
 func TestTransactionControlsStateMatrix(t *testing.T) {
+	coreParallel(t)
 	queries := []string{"BEGIN", "BEGIN WORK", "BEGIN TRANSACTION", "START TRANSACTION"}
 	for _, word := range []string{"COMMIT", "END", "ROLLBACK", "ABORT"} {
 		for _, optional := range []string{"", " WORK", " TRANSACTION"} {

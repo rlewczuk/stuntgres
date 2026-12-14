@@ -12,6 +12,7 @@ import (
 )
 
 func TestAnalyzeInheritedForeignPassFailure(t *testing.T) {
+	coreParallel(t)
 	for _, partition := range []bool{false, true} {
 		for _, prepared := range []bool{false, true} {
 			for _, failure := range []string{"mapping", "provider", "import", "negative_pages", "nan_pages", "infinite_pages", "nil_sampler", "sample_overflow", "sample_width", "sample_negative", "sample_nan", "sample_infinite", "population_overflow"} {

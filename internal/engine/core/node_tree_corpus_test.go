@@ -68,6 +68,7 @@ func corpusPayloads(t *testing.T, s *session.Session) map[string]string {
 // Every stored definition of the corpus must carry the payload PostgreSQL
 // stores for it.
 func TestNodeTreeExactRepresentationCorpus(t *testing.T) {
+	coreParallel(t)
 	for _, corpus := range nodeTreeCorpora(t) {
 		t.Run(corpus.Name, func(t *testing.T) {
 			s := enginetest.StartSession(t, engine.New(), nil)
@@ -110,6 +111,7 @@ var corpusReplayedOtherwise = map[string]bool{
 // into catalogs whose object identities differ gives equal labeled payloads, and
 // no payload keeps an identity its own catalog does not have.
 func TestNodeTreeExactRepresentationCorpusRestore(t *testing.T) {
+	coreParallel(t)
 	constraintDeps := regexp.MustCompile(`:constraintDeps \(o[^)]*\)`)
 	dependencies := func(payload string) []string {
 		return constraintDeps.FindAllString(payload, -1)

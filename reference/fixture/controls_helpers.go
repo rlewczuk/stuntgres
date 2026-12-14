@@ -422,7 +422,10 @@ func LockOperation(t *testing.T, ctx context.Context, call func(context.Context)
 			}
 		}
 	})
-	go func() { done <- call(ctx) }()
+	go func() {
+		defer TrackNativeWorker(t)()
+		done <- call(ctx)
+	}()
 	return func() RelationOutcome {
 		t.Helper()
 		o := LockResult(t, done, timeout+2*time.Second)

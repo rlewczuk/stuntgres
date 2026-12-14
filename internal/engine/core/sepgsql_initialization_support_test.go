@@ -20,6 +20,7 @@ import (
 )
 
 func TestSepgsqlSimulationInitializationSupport(t *testing.T) {
+	coreParallel(t)
 	t.Run("array_selected_entry_keeps_ordinary_and_closed_owners", func(t *testing.T) {
 		e := sepgsqlInitializationEngine(t)
 		_, scope, project, evaluation := sepgsqlInitializationBinding(t, e, "SELECT array_append($1::integer[],$2::integer),cardinality($1::integer[])")

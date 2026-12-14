@@ -94,6 +94,7 @@ func sepgsqlSupportType(t *testing.T, view catalog.Read, name string) *sqltype.D
 }
 
 func TestSepgsqlSimulationSupport(t *testing.T) {
+	coreParallel(t)
 	t.Run("actual_comparator_generations_and_alias", func(t *testing.T) {
 		e := sepgsqlSupportEngine(t)
 		enginetest.Run(t, e, "SECURITY LABEL ON FUNCTION hstore_cmp(hstore,hstore) IS 'S'")

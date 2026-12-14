@@ -35,6 +35,7 @@ func queryTemporarySource(t *testing.T, e *core.Engine) ids.ObjectAddress {
 }
 
 func TestQueryTableCreateOnCommitPrecedence(t *testing.T) {
+	coreParallel(t)
 	for _, persistence := range []string{"", "UNLOGGED "} {
 		for _, action := range []string{"PRESERVE ROWS", "DELETE ROWS", "DROP"} {
 			for _, prepared := range []bool{false, true} {

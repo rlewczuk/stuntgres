@@ -379,6 +379,7 @@ func snapshotLifecycleReplace(ctx context.Context, e *core.Engine, kind string) 
 }
 
 func TestSnapshotSyncNativeEpochImportRace(t *testing.T) {
+	coreParallel(t)
 	for _, kind := range []string{"reset", "restore"} {
 		t.Run(kind, func(t *testing.T) {
 			snapshotLifecycleSchedules(t, func(t *testing.T, order string) {
@@ -436,6 +437,7 @@ func (f *snapshotLifecycleFixture) assertNativeReplaced(t *testing.T) {
 }
 
 func TestSnapshotSyncNativeEpochCaptureRace(t *testing.T) {
+	coreParallel(t)
 	for _, kind := range []string{"reset", "restore"} {
 		t.Run(kind, func(t *testing.T) {
 			snapshotLifecycleSchedules(t, func(t *testing.T, order string) {

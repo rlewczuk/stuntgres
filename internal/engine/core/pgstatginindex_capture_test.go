@@ -182,6 +182,7 @@ func pgstatginindexCapturePlacement(t *testing.T, placement string) {
 }
 
 func TestPgstatginindexCaptureControls(t *testing.T) {
+	coreParallel(t)
 	ctx := context.Background()
 	source := engine.New()
 	for _, q := range []string{

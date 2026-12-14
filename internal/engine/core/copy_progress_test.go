@@ -32,6 +32,7 @@ func copyProgressFacts(t *testing.T, e *core.Engine, op *session.Operation) []pg
 }
 
 func TestCopyProgressActualInsertionBoundaries(t *testing.T) {
+	coreParallel(t)
 	for _, kind := range []string{"plain", "unique", "partition", "trigger"} {
 		for _, n := range []int{999, 1000} {
 			t.Run(fmt.Sprintf("%s/%d", kind, n), func(t *testing.T) {

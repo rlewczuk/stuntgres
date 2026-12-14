@@ -125,6 +125,7 @@ func evictionCancellationSnapshot(t *testing.T, e *core.Engine, observer *sessio
 }
 
 func TestPgBuffercacheEvictionCancellationReacquire(t *testing.T) {
+	coreParallel(t)
 	for _, tc := range []struct {
 		name  string
 		kind  functions.PgBuffercacheEvictionKind

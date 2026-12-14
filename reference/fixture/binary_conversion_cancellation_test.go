@@ -357,3 +357,63 @@ func TestReferenceFixtureExecutionPauseAuthority(t *testing.T) {
 		t.Fatal("unexpected resumed rows", result.Rows.Err())
 	}
 }
+
+func scopedNativeStackDecoy(started, release chan struct{}) {
+	close(started)
+	<-release
+}
+
+func TestReferenceFixtureNativeOperationStackScopedToTest(t *testing.T) {
+	decoyStarted := make(chan struct{})
+	decoyRelease := make(chan struct{})
+	decoyDone := make(chan struct{})
+	go func() {
+		defer close(decoyDone)
+		// Register under a different top-level test name to simulate a sibling
+		// parallel test's worker goroutine with the exact same stack frame.
+		prefix := currentGoroutinePrefix()
+		nativeWorkersMu.Lock()
+		nativeWorkers["TestOtherParallelSibling"] = map[string]int{prefix: 1}
+		nativeWorkersMu.Unlock()
+		defer func() {
+			nativeWorkersMu.Lock()
+			delete(nativeWorkers, "TestOtherParallelSibling")
+			nativeWorkersMu.Unlock()
+		}()
+		scopedNativeStackDecoy(decoyStarted, decoyRelease)
+	}()
+	<-decoyStarted
+	defer func() {
+		close(decoyRelease)
+		<-decoyDone
+	}()
+
+	stacks := make([]byte, 64<<10)
+	sym := []byte("fixture.scopedNativeStackDecoy")
+	if found, _ := nativeOperationStack(stacks, sym); !found {
+		t.Fatal("expected unscoped nativeOperationStack to see decoy goroutine")
+	}
+	if found, _ := nativeOperationStackForTest(t, stacks, sym); found {
+		t.Fatal("nativeOperationStackForTest matched another test's goroutine")
+	}
+
+	ownStarted := make(chan struct{})
+	ownRelease := make(chan struct{})
+	ownDone := make(chan struct{})
+	go func() {
+		defer close(ownDone)
+		defer TrackNativeWorker(t)()
+		scopedNativeStackDecoy(ownStarted, ownRelease)
+	}()
+	<-ownStarted
+	defer func() {
+		close(ownRelease)
+		<-ownDone
+	}()
+
+	t.Run("subtest", func(t *testing.T) {
+		if found, _ := nativeOperationStackForTest(t, stacks, sym); !found {
+			t.Fatal("nativeOperationStackForTest missed worker registered by parent test")
+		}
+	})
+}

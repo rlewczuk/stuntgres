@@ -15,6 +15,7 @@ import (
 )
 
 func TestPgPrewarmForkDirectedCapture(t *testing.T) {
+	coreParallel(t)
 	for _, tc := range []struct {
 		name, target string
 		setup        []string

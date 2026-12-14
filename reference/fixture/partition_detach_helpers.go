@@ -48,7 +48,7 @@ func VirtualCompletionPending(t *testing.T, p *Pair, b Backend, waiter, holder i
 				t.Fatal(err)
 			}
 		} else {
-			observed, stacks = nativeOperationStack(stacks, []byte("(*relationRequest).wait"), []byte("(*statementHost).WaitTransaction"), []byte("fixture.LockOperation.func"))
+			observed, stacks = nativeOperationStackForTest(t, stacks, []byte("(*relationRequest).wait"), []byte("(*statementHost).WaitTransaction"), []byte("fixture.LockOperation.func"))
 		}
 		if observed {
 			return

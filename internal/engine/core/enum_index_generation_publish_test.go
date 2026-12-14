@@ -73,6 +73,7 @@ func enumIndexGenerationPublicationFixture(t *testing.T, e *core.Engine, s *sess
 }
 
 func TestEnumIndexLayoutGenerationAtomicPublication(t *testing.T) {
+	coreParallel(t)
 	for _, statement := range []string{"enum", "column"} {
 		for _, veto := range []string{"none", "cancel", "epoch", "caller", "source-replaced", "source-generation", "source-ends", "source-length", "source-descriptor", "terminal"} {
 			t.Run(statement+"/"+veto, func(t *testing.T) {

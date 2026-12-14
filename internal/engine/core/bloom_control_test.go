@@ -19,6 +19,7 @@ import (
 )
 
 func TestBloomControlIdentity(t *testing.T) {
+	coreParallel(t)
 	source := bloomSetup(t)
 	for _, sql := range []string{
 		"CREATE SCHEMA bloom_control",

@@ -15,6 +15,7 @@ import (
 )
 
 func TestTypeLifecyclePreparedCapture(t *testing.T) {
+	coreParallel(t)
 	// Exercise admitted executable casts only. Nominal-only companion graphs
 	// are covered by generation closure and shared catalog/lifecycle scenarios.
 	for _, family := range []struct {

@@ -301,6 +301,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 }
 
 func TestPgPrewarmPublication(t *testing.T) {
+	coreParallel(t)
 	e, ref, n := prewarmOwnerEngine(t)
 	enginetest.Run(t, e, "VACUUM (FREEZE) prewarm_heap")
 	actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)

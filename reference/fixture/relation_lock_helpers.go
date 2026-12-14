@@ -142,7 +142,7 @@ func RelationLockPending(t *testing.T, p *Pair, b Backend, waiter, holder int, r
 		case <-poll.C:
 		}
 		var observed bool
-		observed, stacks = nativeOperationStack(stacks, []byte("(*relationRequest).wait"), []byte("LockOperation"))
+		observed, stacks = nativeOperationStackForTest(t, stacks, []byte("(*relationRequest).wait"), []byte("LockOperation"))
 		if observed {
 			return
 		}

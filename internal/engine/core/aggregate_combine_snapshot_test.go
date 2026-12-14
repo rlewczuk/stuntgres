@@ -203,6 +203,7 @@ func aggregateCombineWorkerInitializationSnapshot(t *testing.T) {
 }
 
 func TestAggregateParallelInvocationOwnership(t *testing.T) {
+	coreParallel(t)
 	for _, outcome := range []string{"success", "error", "cancel", "definer_cancel", "definer_child_cancel"} {
 		t.Run(outcome, func(t *testing.T) { aggregateParallelInvocationOutcome(t, outcome) })
 	}

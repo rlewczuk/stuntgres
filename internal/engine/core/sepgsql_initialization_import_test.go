@@ -70,6 +70,7 @@ func sepgsqlAssertImportInitialization(t *testing.T, stage *core.Engine, scope *
 }
 
 func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
+	coreParallel(t)
 	t.Run("actual_construction_default_and_constantwork", func(t *testing.T) {
 		stage, op := sepgsqlTrustedReplayOperation(t, sepgsqlInitializationEngine(t))
 		for _, query := range []string{

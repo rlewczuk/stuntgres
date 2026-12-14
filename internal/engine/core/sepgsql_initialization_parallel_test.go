@@ -57,6 +57,7 @@ func sepgsqlInitializationSource(t *testing.T, scope *core.StatementScope, evalu
 }
 
 func TestSepgsqlSimulationInitializationParallel(t *testing.T) {
+	coreParallel(t)
 	t.Run("arithmetic_keeps_real_fanout", func(t *testing.T) {
 		e := sepgsqlInitializationEngine(t)
 		enginetest.Run(t, e, "INSERT INTO init_owner_rows VALUES(1),(2),(3),(4)")

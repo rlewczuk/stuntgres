@@ -13,6 +13,7 @@ import (
 )
 
 func TestPgPrewarmSequence(t *testing.T) {
+	coreParallel(t)
 	e, _, n := prewarmOwnerEngine(t)
 	enginetest.Run(t, e, "CREATE UNLOGGED SEQUENCE prewarm_sequence")
 	ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "prewarm_sequence")

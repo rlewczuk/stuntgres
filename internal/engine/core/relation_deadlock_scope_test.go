@@ -43,6 +43,7 @@ func deadlockCommand(t *testing.T, e *core.Engine, s *session.Session, q string,
 }
 
 func TestRelationDeadlockDiagnosticsPreparation(t *testing.T) {
+	coreParallel(t)
 	for _, prepare := range []bool{false, true} {
 		for _, tc := range []struct{ create, query, token string }{
 			{"CREATE TABLE t(id INT,v INT)", "SELECT v FROM t", "t"},

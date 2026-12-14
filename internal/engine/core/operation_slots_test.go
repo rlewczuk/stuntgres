@@ -50,6 +50,7 @@ func TestOperationReplaySlot(t *testing.T) {
 }
 
 func TestOperationPartitionIndexReplayAuthority(t *testing.T) {
+	coreParallel(t)
 	for _, sql := range []string{
 		"CREATE INDEX replay_new ON ONLY public.replay_parent USING hash(v)",
 		"CREATE INDEX replay_new ON ONLY public.replay_parent USING btree(v)",

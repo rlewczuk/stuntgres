@@ -11,6 +11,7 @@ import (
 )
 
 func TestStatDatabaseSnapshotFirstAccess(t *testing.T) {
+	coreParallel(t)
 	for _, first := range []struct {
 		name, query string
 	}{

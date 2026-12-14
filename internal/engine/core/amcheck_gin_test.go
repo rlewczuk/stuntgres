@@ -210,6 +210,7 @@ func TestAmcheckGINTypedPostings(t *testing.T) {
 }
 
 func TestAmcheckGINLogicalCorruption(t *testing.T) {
+	coreParallel(t)
 	for _, pending := range []bool{false, true} {
 		name := "main"
 		if pending {

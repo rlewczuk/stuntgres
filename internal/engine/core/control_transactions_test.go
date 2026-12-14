@@ -18,6 +18,7 @@ import (
 )
 
 func TestControlTransactionsEndMatrix(t *testing.T) {
+	coreParallel(t)
 	for _, replacement := range []string{"reset", "restore"} {
 		for _, writer := range []bool{false, true} {
 			for _, state := range []string{"active", "stale_failure", "sql_failure"} {

@@ -14,6 +14,7 @@ import (
 )
 
 func TestPreparedInstalledScalarMembership(t *testing.T) {
+	coreParallel(t)
 	for _, tc := range []struct {
 		provider, family, input string
 		slot                    int

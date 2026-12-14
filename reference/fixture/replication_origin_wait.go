@@ -43,7 +43,7 @@ func ReplicationOriginDropWait(t *testing.T, p *Pair, b Backend, pid int, query 
 				t.Fatal("replication-origin DROP wait admission", err)
 			}
 		} else {
-			observed, stacks = nativeOperationStack(stacks, symbols...)
+			observed, stacks = nativeOperationStackForTest(t, stacks, symbols...)
 		}
 		if observed {
 			select {

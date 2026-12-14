@@ -50,6 +50,7 @@ func originPublicationPeer(t *testing.T, e *core.Engine) *core.Engine {
 }
 
 func TestReplicationOriginStateReplacementPublication(t *testing.T) {
+	coreParallel(t)
 	t.Run("final_latest_pending", originPublicationLatestPending)
 	for _, retained := range []int{9, 8} {
 		t.Run(fmt.Sprint(retained), func(t *testing.T) {

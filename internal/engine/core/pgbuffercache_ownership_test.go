@@ -66,6 +66,7 @@ func bufferUnitReleased(t *testing.T, source *exec.Source) {
 }
 
 func TestPgBuffercacheSourceOwnership(t *testing.T) {
+	coreParallel(t)
 	t.Run("two_sessions_and_same_session_aliases", func(t *testing.T) {
 		e := bufferUnitEngine(t)
 		for _, q := range []string{"CREATE TABLE buffer_pins(k integer)", "INSERT INTO buffer_pins VALUES(1),(2)"} {
@@ -214,6 +215,7 @@ func incomingVPCSource(t *testing.T, query string) (*core.StatementScope, expr.E
 }
 
 func TestSepgsqlSimulationIncomingVPC(t *testing.T) {
+	coreParallel(t)
 	for _, tc := range []struct {
 		name, query string
 		row         bool

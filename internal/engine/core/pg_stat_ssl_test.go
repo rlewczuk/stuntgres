@@ -78,6 +78,7 @@ func sslCoreWant(t *testing.T, rows [][]sqltype.Value, pid uint64, present bool)
 }
 
 func TestPGStatSSLSharedCapture(t *testing.T) {
+	coreParallel(t)
 	for _, mode := range []string{"none", "cache", "snapshot"} {
 		for _, first := range []string{"pg_stat_activity", "pg_stat_ssl"} {
 			for _, terminal := range []string{"COMMIT", "ROLLBACK"} {

@@ -30,6 +30,7 @@ func (r *parameterSharedGatedReader) Read(p []byte) (int, error) {
 }
 
 func TestParameterACLSharedReplacementFences(t *testing.T) {
+	coreParallel(t)
 	t.Run("private-reservation", parameterSharedReservationPublication)
 	t.Run("reader-unrelated-publication", parameterSharedUnrelatedReplacement)
 	for _, operation := range []string{"reset", "restore"} {

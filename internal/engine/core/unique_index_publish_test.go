@@ -306,6 +306,7 @@ func TestUniqueIndexPublicationRebuiltPredecessor(t *testing.T) {
 }
 
 func TestUniqueIndexPublicationStreaming(t *testing.T) {
+	coreParallel(t)
 	for _, attached := range []bool{false, true} {
 		for _, composite := range []bool{false, true} {
 			for _, nnd := range []bool{false, true} {

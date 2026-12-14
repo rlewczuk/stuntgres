@@ -14,6 +14,7 @@ import (
 )
 
 func TestAnalyzeInheritedForeignDetachedAuthority(t *testing.T) {
+	coreParallel(t)
 	for _, partition := range []bool{false, true} {
 		for _, phase := range []string{"negotiate", "acquire", "import"} {
 			for _, action := range []string{"cancel", "failure", "mapping", "server", "rights", "owner", "replace"} {

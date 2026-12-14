@@ -12,6 +12,8 @@ import (
 	"github.com/ngrok/sqlmw"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"os"
+	"runtime"
+	"strings"
 	"stuntgres"
 	"sync"
 	"testing"
@@ -70,7 +72,67 @@ func WithPasswordCheck() StartupOption {
 	return func() { passwordCheck = true }
 }
 
-// Tests run serially; one test can create multiple pairs before its cleanup.
+var serialQuickMode bool
+
+// WithSerialQuickMode disables top-level quick-mode test parallelism for a
+// package whose tests mutate process-global state (for example via t.Setenv).
+func WithSerialQuickMode() StartupOption {
+	return func() { serialQuickMode = true }
+}
+
+// SerialQuickMode opts a single top-level test out of quick-mode parallelism
+// (for example when it calls t.Chdir or t.Setenv). Call before NewScenario.
+func SerialQuickMode(t *testing.T) {
+	t.Helper()
+	quickParallelTests.Store(t, struct{}{})
+	t.Cleanup(func() { quickParallelTests.Delete(t) })
+}
+
+// QuickModeParallel opts a top-level test into bounded quick-mode parallelism
+// before it spawns subtests that each call NewScenario. No-op in oracle mode,
+// in subtests, or when WithSerialQuickMode / SerialQuickMode was used.
+func QuickModeParallel(t *testing.T) {
+	t.Helper()
+	enterQuickModeParallel(t, false)
+}
+
+var quickParallelTests sync.Map
+var quickModeSlotsOnce sync.Once
+var quickModeSlots chan struct{}
+
+func quickModeConcurrency() int {
+	n := runtime.GOMAXPROCS(0)
+	if n > 4 {
+		return 4
+	}
+	if n < 1 {
+		return 1
+	}
+	return n
+}
+
+func enterQuickModeParallel(t *testing.T, withPostgres bool) bool {
+	t.Helper()
+	if withPostgres || *Mode || serialQuickMode || strings.Contains(t.Name(), "/") {
+		return false
+	}
+	if _, loaded := quickParallelTests.LoadOrStore(t, struct{}{}); loaded {
+		return false
+	}
+	t.Parallel()
+	quickModeSlotsOnce.Do(func() {
+		quickModeSlots = make(chan struct{}, quickModeConcurrency())
+	})
+	quickModeSlots <- struct{}{}
+	t.Cleanup(func() {
+		<-quickModeSlots
+		quickParallelTests.Delete(t)
+	})
+	return true
+}
+
+// Oracle mode runs serially; quick mode runs top-level scenarios concurrently
+// under a bounded per-package semaphore unless WithSerialQuickMode is set.
 
 func Main(m *testing.M, options ...StartupOption) (code int) {
 	for _, option := range options {
@@ -152,6 +214,7 @@ const ScenarioBudget = 180 * time.Second
 
 func newFixture(t *testing.T, withPostgres, nativeRaw bool, configure func(*stuntgres.Driver) error) *Pair {
 	t.Helper()
+	enterQuickModeParallel(t, withPostgres)
 	if withPostgres {
 		if err := EnsureStarted(); err != nil {
 			t.Fatalf("reference startup: %v", err)

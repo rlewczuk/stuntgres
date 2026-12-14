@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"runtime"
+	"strings"
 	"stuntgres"
+	"sync"
 	"testing"
 	"time"
 )
@@ -56,7 +58,10 @@ func binaryConversionActiveCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn,
 			}
 		}
 	}()
-	go func() { done <- operation(ctx) }()
+	go func() {
+		defer TrackNativeWorker(t)()
+		done <- operation(ctx)
+	}()
 	select {
 	case <-entered:
 	case outcome := <-done:
@@ -121,7 +126,10 @@ func activeProviderCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn, query, 
 			}
 		}
 	}()
-	go func() { done <- operation(ctx) }()
+	go func() {
+		defer TrackNativeWorker(t)()
+		done <- operation(ctx)
+	}()
 	// GoroutineProfile truncates to 32 PCs. Real SQL executor decomposition can
 	// place the launcher below that frontier; retain both exact frame predicates
 	// with complete live stacks rather than admitting a different worker.
@@ -152,7 +160,7 @@ func activeProviderCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn, query, 
 				t.Fatal("conversion admission", err)
 			}
 		} else {
-			observed, stacks = nativeOperationStack(stacks, providerSymbol, workerSymbol)
+			observed, stacks = nativeOperationStackForTest(t, stacks, providerSymbol, workerSymbol)
 			if !observed {
 				// Stack(all=true) stops the world. Wait after each unsuccessful
 				// complete sample so observation cannot monopolize worker progress.
@@ -205,9 +213,94 @@ func activeProviderCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn, query, 
 	}
 }
 
+var (
+	nativeWorkersMu sync.Mutex
+	nativeWorkers   = map[string]map[string]int{}
+)
+
+func rootTestName(name string) string {
+	if i := strings.IndexByte(name, '/'); i >= 0 {
+		return name[:i]
+	}
+	return name
+}
+
+func currentGoroutinePrefix() string {
+	var own [64]byte
+	n := runtime.Stack(own[:], false)
+	fields := strings.Fields(string(own[:n]))
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[0] + " " + fields[1] + " "
+}
+
+// TrackNativeWorker registers the calling goroutine as owned by t's top-level
+// test so stack-based native admission helpers only match workers belonging to
+// the same test when quick-mode tests run concurrently.
+func TrackNativeWorker(t *testing.T) func() {
+	root := rootTestName(t.Name())
+	prefix := currentGoroutinePrefix()
+	if prefix == "" {
+		return func() {}
+	}
+	nativeWorkersMu.Lock()
+	set := nativeWorkers[root]
+	if set == nil {
+		set = map[string]int{}
+		nativeWorkers[root] = set
+	}
+	set[prefix]++
+	nativeWorkersMu.Unlock()
+	return func() {
+		nativeWorkersMu.Lock()
+		if set := nativeWorkers[root]; set != nil {
+			if set[prefix] <= 1 {
+				delete(set, prefix)
+			} else {
+				set[prefix]--
+			}
+			if len(set) == 0 {
+				delete(nativeWorkers, root)
+			}
+		}
+		nativeWorkersMu.Unlock()
+	}
+}
+
+func trackedWorkerPrefixes(t *testing.T) [][]byte {
+	root := rootTestName(t.Name())
+	nativeWorkersMu.Lock()
+	defer nativeWorkersMu.Unlock()
+	set := nativeWorkers[root]
+	if len(set) == 0 {
+		return nil
+	}
+	prefixes := make([][]byte, 0, len(set))
+	for p := range set {
+		prefixes = append(prefixes, []byte(p))
+	}
+	return prefixes
+}
+
+// nativeOperationStackForTest matches live frames from a worker goroutine
+// registered to t's top-level test, preventing cross-test matches under
+// quick-mode parallelism.
+func nativeOperationStackForTest(t *testing.T, stacks []byte, symbols ...[]byte) (bool, []byte) {
+	prefixes := trackedWorkerPrefixes(t)
+	if len(prefixes) == 0 {
+		return false, stacks[:0]
+	}
+	return nativeOperationStackFiltered(stacks, prefixes, symbols...)
+}
+
 // nativeOperationStack matches only live frames from one complete goroutine,
 // never creation metadata or frames belonging to an unrelated worker.
 func nativeOperationStack(stacks []byte, symbols ...[]byte) (bool, []byte) {
+	return nativeOperationStackFiltered(stacks, nil, symbols...)
+}
+
+func nativeOperationStackFiltered(stacks []byte, prefixes [][]byte, symbols ...[]byte) (bool, []byte) {
 	stacks = stacks[:cap(stacks)]
 	n := runtime.Stack(stacks, true)
 	for n == len(stacks) {
@@ -221,6 +314,22 @@ func nativeOperationStack(stacks []byte, symbols ...[]byte) (bool, []byte) {
 			end = len(remaining)
 		}
 		frames := remaining[:end]
+		if len(prefixes) != 0 {
+			owned := false
+			for _, prefix := range prefixes {
+				if bytes.HasPrefix(frames, prefix) {
+					owned = true
+					break
+				}
+			}
+			if !owned {
+				if end == len(remaining) {
+					break
+				}
+				remaining = remaining[end+2:]
+				continue
+			}
+		}
 		if created := bytes.Index(frames, []byte("\ncreated by ")); created >= 0 {
 			frames = frames[:created]
 		}
@@ -292,7 +401,7 @@ func nativeOperationRowWait(t *testing.T, ctx context.Context, completed <-chan 
 		default:
 		}
 		var observed bool
-		observed, stacks = nativeOperationStack(stacks, symbols...)
+		observed, stacks = nativeOperationStackForTest(t, stacks, symbols...)
 		if observed {
 			return
 		}

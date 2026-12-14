@@ -48,6 +48,7 @@ type sepgsqlRun func(fixture.Step)
 // contract. It never installs fake oracle functions or claims live SELinux parity.
 func sepgsqlCase(t *testing.T, ordinary func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn, sepgsqlRun), configure func(*stuntgres.SepgsqlSimulationConfig), active func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn, sepgsqlRun)) {
 	t.Helper()
+	fixture.QuickModeParallel(t)
 	t.Run("provider_independent", func(t *testing.T) {
 		p := fixture.NewScenario(t)
 		for _, backend := range p.Backends() {

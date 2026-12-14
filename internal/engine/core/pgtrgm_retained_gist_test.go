@@ -12,6 +12,7 @@ import (
 )
 
 func TestPgTrgmRetainedGiSTReplacement(t *testing.T) {
+	coreParallel(t)
 	const shifted = "CREATE SCHEMA replay_padding; CREATE EXTENSION pg_trgm; CREATE TABLE imported(n integer);"
 	for _, mode := range []string{"reset", "restore_shifted_installation", "same_authority"} {
 		t.Run(mode, func(t *testing.T) {

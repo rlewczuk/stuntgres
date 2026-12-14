@@ -77,6 +77,7 @@ func evictionUnitResult(t *testing.T, actual [3]int64, evicted, skipped int64) {
 }
 
 func TestPgBuffercacheEvictionSourceOwnership(t *testing.T) {
+	coreParallel(t)
 	for _, terminal := range []string{"early_close", "execution_error", "cancellation", "session_end"} {
 		t.Run(terminal, func(t *testing.T) {
 			e := bufferUnitEngine(t)

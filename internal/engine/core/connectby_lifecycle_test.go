@@ -121,6 +121,7 @@ func connectbyLifecycleExpression(t *testing.T, e *core.Engine, order string) (p
 }
 
 func TestConnectbyAdmittedExecutionOwnership(t *testing.T) {
+	coreParallel(t)
 	for _, phase := range []string{"success", "nested_failure", "nested_sort_cancel", "accumulated_traversal_cancel"} {
 		t.Run(phase, func(t *testing.T) {
 			e := engine.New()

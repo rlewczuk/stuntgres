@@ -15,6 +15,7 @@ import (
 )
 
 func TestPgStatStatementsCountersControls(t *testing.T) {
+	coreParallel(t)
 	for _, replacement := range []bool{false,true} {
 		t.Run(map[bool]string{false:"SQL_reset",true:"native_restore"}[replacement],func(t *testing.T) {
 			e := engine.New()

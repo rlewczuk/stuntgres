@@ -218,6 +218,7 @@ func TestPartialIndexUniquePublicationRebuiltBeforeDelta(t *testing.T) {
 }
 
 func TestPartialIndexUniquePublicationAdmissionMatrix(t *testing.T) {
+	coreParallel(t)
 	for _, composite := range []bool{false, true} {
 		for _, nnd := range []bool{false, true} {
 			for _, materialize := range []bool{false, true} {
@@ -258,6 +259,7 @@ func TestPartialIndexUniquePublicationAdmissionMatrix(t *testing.T) {
 }
 
 func TestPartialIndexUniquePublicationDisclosureCancellation(t *testing.T) {
+	coreParallel(t)
 	for _, materialize := range []bool{false, true} {
 		for _, mode := range []string{"none", "partial", "columns", "table"} {
 			for _, building := range []bool{false, true} {

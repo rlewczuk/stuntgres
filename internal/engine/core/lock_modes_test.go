@@ -14,6 +14,7 @@ import (
 )
 
 func TestLockModesPrivileges(t *testing.T) {
+	coreParallel(t)
 	modes := []string{"ACCESS SHARE", "ROW SHARE", "ROW EXCLUSIVE", "SHARE UPDATE EXCLUSIVE", "SHARE", "SHARE ROW EXCLUSIVE", "EXCLUSIVE", "ACCESS EXCLUSIVE"}
 	for _, right := range []struct {
 		name      string

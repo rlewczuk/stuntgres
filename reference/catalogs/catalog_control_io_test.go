@@ -10,9 +10,9 @@ import (
 )
 
 func TestReferenceCatalogControlsReleaseLocksDuringIO(t *testing.T) {
+	p := fixture.NewScenario(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	p := fixture.NewScenario(t)
 	fixture.CatalogControlSQLWitness(t, p)
 	d := p.NativeConnector.Driver().(*stuntgres.Driver)
 	db := fixture.CatalogControlPool(t, d, "reference/"+t.Name())

@@ -200,6 +200,7 @@ func TestPGStatSubscriptionStatsProvider(t *testing.T) {
 }
 
 func TestPGStatSubscriptionStatsSnapshots(t *testing.T) {
+	coreParallel(t)
 	for _, mode := range []string{"none", "cache", "snapshot"} {
 		for _, route := range []string{"direct", "held"} {
 			t.Run("NameFiltered/"+mode+"/"+route, func(t *testing.T) {

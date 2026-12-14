@@ -92,6 +92,7 @@ func (p *bufferTemplateFailure) Validate(view catalog.Read, descriptor catalog.D
 }
 
 func TestPgBuffercacheTemplateOwnership(t *testing.T) {
+	coreParallel(t)
 	// engine.New deliberately uses an unnamed database; this SQL template
 	// fixture needs a named owner rather than assuming a postgres database.
 	e := engine.NewWithSettings(nil, "buffer_template_source", false)

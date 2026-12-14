@@ -159,6 +159,7 @@ func bufferUnitFact(t *testing.T, e *core.Engine, s *session.Session, node ids.O
 }
 
 func TestPgBuffercacheReadAttribution(t *testing.T) {
+	coreParallel(t)
 	t.Run("actual_open_borrowed_invocation_and_rewind", func(t *testing.T) {
 		e := bufferUnitEngine(t)
 		enginetest.Run(t, e, "CREATE TABLE buffer_owner(k integer)")

@@ -75,6 +75,7 @@ func TestCheckReviewScalarInquiryStoredInvariants(t *testing.T) {
 }
 
 func TestCheckReviewScalarInquiryRowArgumentReplacement(t *testing.T) {
+	coreParallel(t)
 	for _, expr := range []string{"obj_description(a,'pg_class')", "obj_description(a)", "col_description(a,1)", "shobj_description(a,'pg_authid')"} {
 		for _, self := range []bool{false, true} {
 			name := "foreign/" + expr

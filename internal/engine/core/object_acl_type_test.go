@@ -158,6 +158,7 @@ func TestObjectACLTypeProvenance(t *testing.T) {
 // SetObjectACL is a private publication seam, distinct from SQL GRANT. The SQL
 // definitions below only construct real descriptors for that seam.
 func TestObjectACLTypeSetterProvenance(t *testing.T) {
+	coreParallel(t)
 	for _, kind := range []struct {
 		name       string
 		definition string

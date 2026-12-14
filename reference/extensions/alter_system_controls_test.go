@@ -54,6 +54,7 @@ func TestReferenceAlterSystemControls(t *testing.T) {
 }
 
 func TestReferenceAlterSystemFeatureSmoke(t *testing.T) {
+	fixture.SerialQuickMode(t)
 	alterSystemScenario(t,func(t *testing.T,s *alterSystemState) {
 		check := alterSystemHost(t,s)
 		held := loadHeld(t,s.p,s.a,"ALTER SYSTEM RESET ALL")

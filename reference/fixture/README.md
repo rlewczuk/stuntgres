@@ -70,7 +70,10 @@ The digest, not the tag, selects the image; the verified linux/amd64 child is
 ## Lifecycle and reset
 
 - Each package process owns one serialized container and one admin pool, torn down
-  before exit; packages never share a container. Bounds: startup 3 min,
+  before exit; packages never share a container. Oracle mode (`-reference=true` or
+  `withPostgres=true`) stays strictly serial; quick mode runs top-level scenarios
+  concurrently under a bounded per-package semaphore (`min(GOMAXPROCS, 4)`) unless
+  opted out with `WithSerialQuickMode()`. Bounds: startup 3 min,
   scenario and server fixture `ScenarioBudget` (180 s, a hang guard sized for
   parallel suites on a loaded machine), reset 15 s, termination 2 min.
 - Every pair owns a dedicated native `Driver`; its wrapped and control pools share
@@ -128,6 +131,13 @@ in `internal/engine/functions/`; neither side derives rules from SQL results.
 states whether it also configures native scenarios; physical oracle options do
 not implicitly register native providers.
 
+- `WithSerialQuickMode()` disables quick-mode top-level scenario parallelism for
+  packages whose tests mutate process-global state (such as `t.Setenv`). Call
+  `SerialQuickMode(t)` before `NewScenario(t)` to opt a single top-level test
+  out (for example when it calls `t.Chdir`). Call `QuickModeParallel(t)` before
+  spawning subtests when a top-level test calls `t.Run` before `NewScenario(t)`
+  so the top-level test still participates in the bounded quick-mode semaphore
+  while its subtests stay serial. Oracle mode is always serial.
 - `WithCommitTimestampTracking()` enables commit timestamps on the package's single
   oracle (used by `locking_transactions`; other packages stay default-off). It is
   not a session SET toggle and never a second container.

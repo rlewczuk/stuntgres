@@ -79,6 +79,7 @@ func prewarmLocatorFailure(t *testing.T, e *core.Engine, actor *session.Session,
 }
 
 func TestPgPrewarmPrivateLocator(t *testing.T) {
+	coreParallel(t)
  e, ref, _ := prewarmOwnerEngine(t)
  actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
  enginetest.SessionSQL(t, actor, "VACUUM (FREEZE) prewarm_heap")

@@ -225,6 +225,7 @@ func TestHostInvocationEnvironment(t *testing.T) {
 	}
 }
 func TestHostRestoreRemap(t *testing.T) {
+	coreParallel(t)
 	sourceCalls, targetCalls := 0, 0
 	source, p := hostOwnerEngine(t, func() error { sourceCalls++; return nil })
 	var script bytes.Buffer

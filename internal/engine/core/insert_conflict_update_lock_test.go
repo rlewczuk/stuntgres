@@ -86,6 +86,7 @@ func conflictUpdateWantError(t *testing.T, outcome conflictUpdateWorkerResult, c
 }
 
 func TestInsertConflictUpdateRowRecheck(t *testing.T) {
+	coreParallel(t)
 	t.Run("invisible_source", func(t *testing.T) {
 		e := engine.New()
 		holder := enginetest.StartSession(t, e, nil)

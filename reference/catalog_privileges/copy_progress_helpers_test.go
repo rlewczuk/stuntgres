@@ -185,6 +185,7 @@ func copyProgressStart(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.
 	ctx, cancel := context.WithCancel(p.Ctx)
 	r := &copyProgressRun{input: newCopyProgressInput(), done: make(chan copyProgressOutcome, 1), finished: make(chan struct{}), cancel: cancel}
 	go func() {
+		defer fixture.TrackNativeWorker(t)()
 		defer close(r.finished)
 		result, err := fixture.CopyFrom(ctx, c, b.PG, q, r.input)
 		r.done <- copyProgressOutcome{result, err}

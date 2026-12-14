@@ -15,6 +15,7 @@ import (
 // Real producers retain exact private storage and construction backing even when
 // publication creates locator-only clones of their destination descriptors.
 func TestPgPrewarmRewriteLocators(t *testing.T) {
+	coreParallel(t)
  for _, tc := range []struct { name string; setup []string; rewrite string }{
   {"physical_alter", []string{"CREATE TABLE prewarm_rewrite(k integer)", "INSERT INTO prewarm_rewrite SELECT generate_series(1,1000)"}, "ALTER TABLE prewarm_rewrite ALTER COLUMN k TYPE bigint USING k::bigint"},
   {"typed_alter", []string{"CREATE TYPE prewarm_rewrite_type AS(k integer)", "CREATE TABLE prewarm_rewrite OF prewarm_rewrite_type", "INSERT INTO prewarm_rewrite SELECT generate_series(1,1000)"}, "ALTER TYPE prewarm_rewrite_type ALTER ATTRIBUTE k TYPE bigint CASCADE"},

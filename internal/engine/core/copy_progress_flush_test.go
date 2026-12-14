@@ -14,6 +14,7 @@ import (
 )
 
 func TestCopyProgressFailedFlush(t *testing.T) {
+	coreParallel(t)
 	e := engine.New()
 	worker := enginetest.StartSession(t, e, nil)
 	enginetest.SessionSQL(t, worker, "CREATE TABLE t(v INT PRIMARY KEY)")
