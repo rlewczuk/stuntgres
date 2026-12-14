@@ -227,38 +227,29 @@ func StageMaterializedReplacementCurrent(x *CatalogStage, snapshot *catalog.Stat
 	return x.materializedReplacementCurrent(snapshot, stored)
 }
 
-// EngineMaterializedSourceFenceCurrent calls x.materializedSourceFenceCurrent.
-func EngineMaterializedSourceFenceCurrent(x *Engine, f materializedSourceFence) bool {
-	return x.materializedSourceFenceCurrent(f)
-}
-
-// MaterializedSourceFenceRef returns x.ref.
-func MaterializedSourceFenceRef(x *materializedSourceFence) ids.ObjectRef { return x.ref }
-
-// MaterializedSourceFenceRelation returns x.relation.
-func MaterializedSourceFenceRelation(x *materializedSourceFence) *catalog.Relation { return x.relation }
-
-// MaterializedSourceFenceStorage returns x.storage.
-func MaterializedSourceFenceStorage(x *materializedSourceFence) *storage.Relation { return x.storage }
-
-// MaterializedSourceFenceFields holds the materializedSourceFence fields tests set.
+// MaterializedSourceFenceFields holds the materialized-view source fence fields
+// observed from a journal or checked against the engine.
 type MaterializedSourceFenceFields struct {
 	Ref      ids.ObjectRef
 	Relation *catalog.Relation
 	Storage  *storage.Relation
 }
 
-// NewMaterializedSourceFence builds a materializedSourceFence from f.
-func NewMaterializedSourceFence(f MaterializedSourceFenceFields) materializedSourceFence {
-	return materializedSourceFence{ref: f.Ref, relation: f.Relation, storage: f.Storage}
+// EngineMaterializedSourceFenceCurrent calls x.materializedSourceFenceCurrent.
+func EngineMaterializedSourceFenceCurrent(x *Engine, f MaterializedSourceFenceFields) bool {
+	return x.materializedSourceFenceCurrent(materializedSourceFence{ref: f.Ref, relation: f.Relation, storage: f.Storage})
 }
 
-// MaterializedSourceFences returns c's materialized-view source fences.
-func MaterializedSourceFences(c *session.Journal) []materializedSourceFence {
-	var out []materializedSourceFence
+// MaterializedSourceFences returns c's materialized-view source fences in journal order.
+func MaterializedSourceFences(c *session.Journal) []MaterializedSourceFenceFields {
+	var out []MaterializedSourceFenceFields
 	for _, f := range c.Fences {
 		if fence, ok := f.(materializedSourceFence); ok {
-			out = append(out, fence)
+			out = append(out, MaterializedSourceFenceFields{
+				Ref:      fence.ref,
+				Relation: fence.relation,
+				Storage:  fence.storage,
+			})
 		}
 	}
 	return out

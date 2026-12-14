@@ -200,7 +200,7 @@ func TestMaterializedRefreshConcurrentRetainedSourceCapture(t *testing.T) {
 		t.Fatal("dedicated source fence not generated", sources)
 	}
 	fence := sources[0]
-	if core.MaterializedSourceFenceRef(&fence).Address != inner.Address() || core.MaterializedSourceFenceRelation(&fence) != snapshot.Catalog.Get(inner.Address()) || core.MaterializedSourceFenceStorage(&fence) != innerStorage {
+	if fence.Ref.Address != inner.Address() || fence.Relation != snapshot.Catalog.Get(inner.Address()) || fence.Storage != innerStorage {
 		t.Fatal("generated source fence retargeted", fence)
 	}
 	if _, strict := changes.Originals[inner.Address()]; strict {

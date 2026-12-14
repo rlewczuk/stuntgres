@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
@@ -61,17 +62,29 @@ func TestMaterializedRefreshConcurrentProducerSourceFences(t *testing.T) {
 	materializedConcurrentUnitIndex(t, e, old, "unit_u", "i", "")
 	old = e.Catalog.State.MustRelation(old.Address())
 	old = concurrentUnitReplace(t, e, old, refreshUnitRows(t, old, 1), false, true)
-	catalog := e.CatalogRead()
+	base := e.CatalogRead()
 	stored := e.Storage.Relations[old.Address()]
-	snapshot := &visibility.Data{Catalog: catalog, Committed: map[ids.ObjectAddress][]storage.RowVersion{old.Address(): stored.Versions}, SingleGeneration: stored}
-	fence := core.NewMaterializedSourceFence(core.MaterializedSourceFenceFields{Ref: e.Catalog.Domain.Ref(catalog.Epoch(), old.Address()), Relation: old, Storage: stored})
+	snapshot := &visibility.Data{Catalog: base, Committed: map[ids.ObjectAddress][]storage.RowVersion{old.Address(): stored.Versions}, SingleGeneration: stored}
+	fence := core.MaterializedSourceFenceFields{Ref: e.Catalog.Domain.Ref(base.Epoch(), old.Address()), Relation: old, Storage: stored}
 	current := concurrentUnitReplace(t, e, old, refreshUnitRows(t, old, 2), true, true)
+	stage := e.BeginCatalogStage(base)
+	defer e.DiscardCatalogStage(stage)
+	stage.QuerySources = []catalog.Descriptor{old}
+	stage.Slots.Materialized = &view.MaterializedStage{SourceView: snapshot}
 	e.Mu.Lock()
 	if !view.MaterializedSourceCurrent(snapshot, old, e.Catalog.State, e.Storage.Relations[old.Address()]) || !core.EngineMaterializedSourceFenceCurrent(e, fence) {
 		t.Fatal("compatible publication rejected captured source")
 	}
 	changes := session.NewJournal()
-	changes.Fences = []session.Fence{fence}
+	if got := core.MaterializedSourceFences(changes); got != nil {
+		t.Fatal("empty journal reported source fences", got)
+	}
+	if err := core.EngineCaptureCatalogStageLocked(e, stage, changes, e.Catalog.State, nil); err != nil {
+		t.Fatal("source fence capture", err)
+	}
+	if got := core.MaterializedSourceFences(changes); len(got) != 1 || got[0] != fence {
+		t.Fatal("captured source fence mismatch", got, fence)
+	}
 	clone := changes.Clone()
 	if err := e.CatalogPreflightLocked(clone); err != nil {
 		t.Fatal("source-only retained fence rejected", err)
