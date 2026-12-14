@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"net/url"
 	"os"
@@ -384,11 +385,12 @@ func RunServerPostgresCommand(t *testing.T, opts PostgresCommandOptions, run fun
 		f.Ctx = ctx
 		if pg {
 			f.initOracle(t)
+			f.writeConfig(t, fmt.Sprintf("port = %d\n%s", f.Port, opts.Config))
+			f.start(t, f.User, f.Password, f.Database)
 		} else {
 			f.initNative(t)
+			f.startNativeInitial(t, opts.Config, allocateNativePort)
 		}
-		f.writeConfig(t, fmt.Sprintf("port = %d\n%s", f.Port, opts.Config))
-		f.start(t, f.User, f.Password, f.Database)
 		if pg {
 			if f.Database != "postgres" {
 				// The oracle creates the named database after postmaster start.
@@ -460,21 +462,86 @@ func (f *PostgresCommandFixture) initOracle(t *testing.T) {
 	f.oracleCommand(t, "sh", "-ec", `printf '%s\n' 'host all all all scram-sha-256' >> "$1"`, "sh", filepath.Join(f.dataDir, "pg_hba.conf"))
 }
 
+const (
+	postgresReadyLog          = "LOG:  database system is ready to accept connections\n"
+	defaultLocalPortRangeLo   = 32768
+	defaultLocalPortRangeHi   = 60999
+	nativeNonEphemeralMinPort = 10000
+	nativeNonEphemeralMaxPort = 65534
+	nativePortProbeAttempts   = 64
+	nativeStartMaxAttempts    = 10
+)
+
+func parseLocalPortRange(raw string) (lo, hi int, ok bool) {
+	fields := strings.Fields(raw)
+	if len(fields) != 2 {
+		return 0, 0, false
+	}
+	lo, err1 := strconv.Atoi(fields[0])
+	hi, err2 := strconv.Atoi(fields[1])
+	if err1 != nil || err2 != nil || lo < 1 || hi > 65535 || lo > hi {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+func nonEphemeralPortRanges(lo, hi int) [][2]int {
+	var ranges [][2]int
+	if highLo := max(nativeNonEphemeralMinPort, hi+1); highLo <= nativeNonEphemeralMaxPort {
+		ranges = append(ranges, [2]int{highLo, nativeNonEphemeralMaxPort})
+	}
+	if lowHi := min(nativeNonEphemeralMaxPort, lo-1); nativeNonEphemeralMinPort <= lowHi {
+		ranges = append(ranges, [2]int{nativeNonEphemeralMinPort, lowHi})
+	}
+	return ranges
+}
+
+func allocateNativePort(t *testing.T) (int, string) {
+	t.Helper()
+	lo, hi := defaultLocalPortRangeLo, defaultLocalPortRangeHi
+	if raw, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
+		if parsedLo, parsedHi, ok := parseLocalPortRange(string(raw)); ok {
+			lo, hi = parsedLo, parsedHi
+		}
+	}
+	for _, r := range nonEphemeralPortRanges(lo, hi) {
+		span := r[1] - r[0] + 1
+		for range nativePortProbeAttempts {
+			port := r[0] + rand.IntN(span)
+			listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+			if err != nil {
+				continue
+			}
+			addr := listener.Addr().String()
+			if err := listener.Close(); err != nil {
+				t.Fatal(err)
+			}
+			return port, addr
+		}
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return port, addr
+}
+
+func isNativeBindConflict(attemptLog string) bool {
+	return strings.Contains(attemptLog, "could not bind TCP/IP address") &&
+		strings.Contains(attemptLog, syscall.EADDRINUSE.Error())
+}
+
 func (f *PostgresCommandFixture) initNative(t *testing.T) {
 	t.Helper()
 	root := t.TempDir()
 	f.dataDir = filepath.Join(root, "data")
 	f.ConfigFile = filepath.Join(root, "postgresql.conf")
 	f.logPath = filepath.Join(root, "postmaster.log")
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Port = listener.Addr().(*net.TCPAddr).Port
-	f.Address = listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
 		if f.child != nil {
 			_ = f.child.Process.Kill()
@@ -486,48 +553,81 @@ func (f *PostgresCommandFixture) initNative(t *testing.T) {
 	})
 }
 
-func (f *PostgresCommandFixture) start(t *testing.T, user, password, database string) {
+func (f *PostgresCommandFixture) startNativeAttempt(t *testing.T, user, password, database string) (bool, error) {
 	t.Helper()
 	f.logStart = len(f.readLog(t))
-	listen := "127.0.0.1"
-	if f.PG {
-		listen = "*"
+	args := append([]string{"-h", "127.0.0.1", "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
+	pwfile := filepath.Join(filepath.Dir(f.dataDir), "password")
+	if err := os.WriteFile(pwfile, []byte(password+"\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	args := append([]string{"-h", listen, "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
-	if f.PG {
-		// pg_ctl passes -o to a shell. Quote each real postgres argv token.
-		for i, arg := range args {
-			args[i] = "'" + strings.ReplaceAll(arg, "'", `'"'"'`) + "'"
-		}
-		out, err := authContainerCommand(f.Ctx, f.oracle, "gosu", "postgres", "pg_ctl", "-D", f.dataDir, "-l", f.logPath, "-w", "start", "-o", strings.Join(args, " "))
-		if err != nil {
-			t.Fatalf("oracle postgres startup: %v\n%s\n%s", err, out, f.readLog(t))
-		}
-	} else {
-		pwfile := filepath.Join(filepath.Dir(f.dataDir), "password")
-		if err := os.WriteFile(pwfile, []byte(password+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		defer os.Remove(pwfile)
-		args = append([]string{"postgres", "-D", f.dataDir, "--username", user, "--pwfile", pwfile,
-			"--hba", "local all all trust", "--hba", "host all all 127.0.0.1/32 scram-sha-256"}, args...)
-		log, err := os.OpenFile(f.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer log.Close()
-		cmd := exec.CommandContext(f.Ctx, f.binary, args...)
-		cmd.Env = append(os.Environ(), "POSTGRES_DB="+database, "STUNTGRES_BOOTSTRAP_DATABASE=",
-			"POSTGRES_PASSWORD=", "POSTGRES_PASSWORD_FILE=")
-		cmd.Stderr = log
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		done := make(chan error, 1)
-		f.child, f.done = cmd, done
-		go func() { done <- cmd.Wait() }()
+	defer os.Remove(pwfile)
+	args = append([]string{"postgres", "-D", f.dataDir, "--username", user, "--pwfile", pwfile,
+		"--hba", "local all all trust", "--hba", "host all all 127.0.0.1/32 scram-sha-256"}, args...)
+	log, err := os.OpenFile(f.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
 	}
-	f.waitLog(t, f.logStart, "LOG:  database system is ready to accept connections\n")
+	defer log.Close()
+	cmd := exec.CommandContext(f.Ctx, f.binary, args...)
+	cmd.Env = append(os.Environ(), "POSTGRES_DB="+database, "STUNTGRES_BOOTSTRAP_DATABASE=",
+		"POSTGRES_PASSWORD=", "POSTGRES_PASSWORD_FILE=")
+	cmd.Stderr = log
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	f.child, f.done = cmd, done
+	go func() { done <- cmd.Wait() }()
+	return f.pollOrExit(t, postgresReadyLog, func() bool {
+		return strings.Contains(f.readLog(t)[f.logStart:], postgresReadyLog)
+	})
+}
+
+func (f *PostgresCommandFixture) startNativeInitial(t *testing.T, configBody string, pickPort func(*testing.T) (int, string)) {
+	t.Helper()
+	if pickPort == nil {
+		pickPort = allocateNativePort
+	}
+	for attempt := 1; attempt <= nativeStartMaxAttempts; attempt++ {
+		if attempt > 1 {
+			if err := os.RemoveAll(f.dataDir); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.Port, f.Address = pickPort(t)
+		f.writeConfig(t, fmt.Sprintf("port = %d\n%s", f.Port, configBody))
+		exited, err := f.startNativeAttempt(t, f.User, f.Password, f.Database)
+		if !exited {
+			return
+		}
+		logs := f.readLog(t)
+		if attempt < nativeStartMaxAttempts && isNativeBindConflict(logs[f.logStart:]) {
+			continue
+		}
+		t.Fatalf("postgres exited before %q: %v\n%s", postgresReadyLog, err, logs)
+	}
+}
+
+func (f *PostgresCommandFixture) start(t *testing.T, user, password, database string) {
+	t.Helper()
+	if !f.PG {
+		if exited, err := f.startNativeAttempt(t, user, password, database); exited {
+			t.Fatalf("postgres exited before %q: %v\n%s", postgresReadyLog, err, f.readLog(t))
+		}
+		return
+	}
+	f.logStart = len(f.readLog(t))
+	args := append([]string{"-h", "*", "-k", f.SocketDir, "-c", "config_file=" + f.ConfigFile}, f.args...)
+	// pg_ctl passes -o to a shell. Quote each real postgres argv token.
+	for i, arg := range args {
+		args[i] = "'" + strings.ReplaceAll(arg, "'", `'"'"'`) + "'"
+	}
+	out, err := authContainerCommand(f.Ctx, f.oracle, "gosu", "postgres", "pg_ctl", "-D", f.dataDir, "-l", f.logPath, "-w", "start", "-o", strings.Join(args, " "))
+	if err != nil {
+		t.Fatalf("oracle postgres startup: %v\n%s\n%s", err, out, f.readLog(t))
+	}
+	f.waitLog(t, f.logStart, postgresReadyLog)
 }
 
 // DSN connects to this launch's published TCP listener.
@@ -653,21 +753,28 @@ func (f *PostgresCommandFixture) waitLog(t *testing.T, offset int, want string) 
 	})
 }
 
-func (f *PostgresCommandFixture) poll(t *testing.T, want string, ready func() bool) {
+func (f *PostgresCommandFixture) pollOrExit(t *testing.T, want string, ready func() bool) (bool, error) {
 	t.Helper()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		if ready() {
-			return
+			return false, nil
 		}
 		select {
 		case err := <-f.done:
 			f.child, f.done = nil, nil
-			t.Fatalf("postgres exited before %q: %v\n%s", want, err, f.readLog(t))
+			return true, err
 		case <-f.Ctx.Done():
 			t.Fatalf("waiting for %q: %v\n%s", want, f.Ctx.Err(), f.readLog(t))
 		case <-ticker.C:
 		}
+	}
+}
+
+func (f *PostgresCommandFixture) poll(t *testing.T, want string, ready func() bool) {
+	t.Helper()
+	if exited, err := f.pollOrExit(t, want, ready); exited {
+		t.Fatalf("postgres exited before %q: %v\n%s", want, err, f.readLog(t))
 	}
 }
