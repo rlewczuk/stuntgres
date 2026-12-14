@@ -2,10 +2,8 @@ package stored
 
 import (
 	"fmt"
-	"strings"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
@@ -25,24 +23,6 @@ func ValidateInstalledDblinkCursor(n plan.InstalledDblinkCursorExpr, view catalo
 	boundary := n.DblinkCursor
 	boundary.RoutineReference = p
 	return extension.ValidateDblinkCursorCall(view, p, boundary)
-}
-
-func dblinkCursorCallSQL(n plan.InstalledDblinkCursorExpr, name string, render func(expr.Expr) (string, error)) (string, error) {
-	var out strings.Builder
-	out.WriteString(name)
-	out.WriteByte('(')
-	for i, arg := range n.Children() {
-		if i != 0 {
-			out.WriteString(", ")
-		}
-		text, err := render(arg)
-		if err != nil {
-			return "", err
-		}
-		out.WriteString(text)
-	}
-	out.WriteByte(')')
-	return out.String(), nil
 }
 
 func ValidateInstalledDblinkFetch(n plan.InstalledDblinkFetchExpr, view catalog.Read) error {

@@ -2,10 +2,8 @@ package stored
 
 import (
 	"fmt"
-	"strings"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 )
@@ -24,22 +22,4 @@ func ValidateInstalledDblinkBuildSQLUpdate(n plan.InstalledDblinkBuildSQLUpdateE
 	boundary := n.DblinkBuildSQLUpdate
 	boundary.RoutineReference = p
 	return extension.ValidateDblinkBuildSQLUpdateCall(view, p, boundary)
-}
-
-func dblinkUpdateCallSQL(n plan.InstalledDblinkBuildSQLUpdateExpr, name string, render func(expr.Expr) (string, error)) (string, error) {
-	var out strings.Builder
-	out.WriteString(name)
-	out.WriteByte('(')
-	for i, arg := range n.Args {
-		if i != 0 {
-			out.WriteString(", ")
-		}
-		text, err := render(arg)
-		if err != nil {
-			return "", err
-		}
-		out.WriteString(text)
-	}
-	out.WriteByte(')')
-	return out.String(), nil
 }

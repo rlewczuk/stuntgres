@@ -617,17 +617,17 @@ func installedCustomCallSQL(
 	case plan.InstalledAmcheckExpr:
 		return amcheckCallSQL(n, procedure, name, quote, child)
 	case plan.InstalledDblinkAsyncExpr:
-		return dblinkAsyncCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Children(), child)
 	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		return dblinkDeleteCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Args[:], child)
 	case plan.InstalledDblinkBuildSQLInsertExpr:
-		return dblinkInsertCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Args[:], child)
 	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		return dblinkUpdateCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Args[:], child)
 	case plan.InstalledDblinkConnectionExpr:
-		return dblinkConnectionCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Children(), child)
 	case plan.InstalledDblinkCursorExpr:
-		return dblinkCursorCallSQL(n, name, child)
+		return installedCallListSQL(name, n.Children(), child)
 	case plan.InstalledPageinspectExpr:
 		return pageinspectCallSQL(n, procedure, name, quote, child)
 	case plan.InstalledPgFreespaceExpr:
@@ -646,4 +646,22 @@ func installedCustomCallSQL(
 		return pgvisibilityCallSQL(n, procedure, name, quote, child)
 	}
 	return "", errors.New("stuntgres: missing installed wrapper rendering")
+}
+
+func installedCallListSQL(name string, args []expr.Expr, render func(expr.Expr) (string, error)) (string, error) {
+	var out strings.Builder
+	out.WriteString(name)
+	out.WriteByte('(')
+	for i, arg := range args {
+		if i != 0 {
+			out.WriteString(", ")
+		}
+		text, err := render(arg)
+		if err != nil {
+			return "", err
+		}
+		out.WriteString(text)
+	}
+	out.WriteByte(')')
+	return out.String(), nil
 }
