@@ -48,12 +48,12 @@ func arrayStrictNullBindDefault(t *testing.T, e *core.Engine, op *session.Operat
 
 func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 	t.Run("stored_view_original_demand", arrayStrictNullStoredView)
-	t.Run("unsupported_default_math_remains_rejected", func(t *testing.T) {
+	t.Run("unsupported_default_function_remains_rejected", func(t *testing.T) {
 		e, op, scope := arrayStrictNullFixture(t)
-		text := "array_sample(NULL::integer[],abs(-1))"
+		text := "array_sample(NULL::integer[],random_normal()::integer)"
 		projection, _, _ := strictNullUnitBind(t, e, op, scope, text)
 		if _, _, _, err := arrayStrictNullBindDefault(t, e, op, scope, text, projection.ResultUsage()); err == nil || err.Error() != "stuntgres: functions are unsupported" {
-			t.Fatal("strict NULL closure widened the existing DEFAULT abs restriction", err)
+			t.Fatal("strict NULL closure widened the existing DEFAULT random_normal restriction", err)
 		}
 	})
 	t.Run("original_render_rebind_retag", func(t *testing.T) {

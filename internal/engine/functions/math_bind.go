@@ -22,9 +22,6 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	if b.DefaultConsumer() && !selectedLogPower(name) && name != "trunc" {
-		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
-	}
 	if name == "width_bucket" && len(raw.Args) == 2 {
 		return bindThresholdBucket(b, raw, visible)
 	}
@@ -53,9 +50,6 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			}
 			return bindMACUnary(b, raw, name, arg)
 		}
-	}
-	if b.DefaultConsumer() && !selectedLogPower(name) {
-		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
 	prepared := prepareMath(name)
 	var types numericTypes

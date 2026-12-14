@@ -90,8 +90,8 @@ func bindMathProvider(name string, result sqltype.Usage, args []sqltype.Usage, r
 	return sqltype.BindMath(name, result, args...)
 }
 
-// selectedLogPower reports the math names admitted in column DEFAULT
-// expressions; they also keep strict literal-NULL folding out of the
+// selectedLogPower reports the math names that use occurrence-sensitive
+// parameter inference and keep strict literal-NULL folding out of the
 // conditional planner.
 func selectedLogPower(name string) bool {
 	switch name {

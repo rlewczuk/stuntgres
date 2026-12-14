@@ -98,7 +98,7 @@ func ClosedRandomDefault(node expr.Expr) bool {
 			}
 		}
 		return true
-	case plan.CoercionExpr, plan.CollationExpr, plan.RowExpr, plan.FieldExpr,
+	case functions.Math, plan.CoercionExpr, plan.CollationExpr, plan.RowExpr, plan.FieldExpr,
 		plan.ArrayExpr, plan.SubscriptExpr, plan.ComparisonExpr,
 		plan.ArithmeticExpr, plan.BitwiseExpr, plan.LikeExpr, plan.NullTestExpr,
 		plan.TruthTestExpr, plan.LogicalExpr, plan.DistinctExpr,

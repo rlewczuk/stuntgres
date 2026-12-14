@@ -36,10 +36,6 @@ func selectedCallErrorBoth(t *testing.T, p *fixture.Pair, b fixture.Backend, c *
 	}
 }
 
-func selectedCallPosition(q, token string) string {
-	return strconv.Itoa(utf8.RuneCountInString(q[:strings.LastIndex(q, token)]) + 1)
-}
-
 func TestReferenceSelectedCallOperandsDiagnostics(t *testing.T) {
 	selectedCallScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		const hint = "No function matches the given name and argument types. You might need to add explicit type casts."
@@ -102,44 +98,35 @@ func TestReferenceSelectedCallOperandsDiagnostics(t *testing.T) {
 func TestReferenceSelectedCallOperandsBoundaries(t *testing.T) {
 	selectedCallScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		for i, tc := range []struct {
-			expression, typ, function string
-			want                      any
+			expression, typ string
+			want            any
 		}{
-			{"abs(-2)", "integer", "abs", int64(2)},
-			{"(abs(-2))", "integer", "abs", int64(2)},
-			{"abs(-2)::text", "text", "abs", "2"},
-			{"1+abs(-1)", "integer", "abs", int64(2)},
-			{"CAST(abs(-2) AS text)", "text", "abs", "2"},
-			{"(trunc(1.9))", "numeric", "trunc", "1"},
+			{"abs(-2)", "integer", int64(2)},
+			{"(abs(-2))", "integer", int64(2)},
+			{"abs(-2)::text", "text", "2"},
+			{"1+abs(-1)", "integer", int64(2)},
+			{"CAST(abs(-2) AS text)", "text", "2"},
+			{"(trunc(1.9))", "numeric", "1"},
 		} {
 			for _, prepared := range []bool{false, true} {
 				name := fmt.Sprintf("selected_default_%d_%v", i, prepared)
 				q := "CREATE TABLE " + name + "(v " + tc.typ + " DEFAULT " + tc.expression + ")"
-				if b.PG {
-					s := fixture.Exec(q, 0)
-					s.Prepared = prepared
-					selectedCallRun(t, p, b, c, s)
-					s = fixture.Exec("INSERT INTO "+name+" DEFAULT VALUES", 1)
-					s.Prepared = prepared
-					selectedCallRun(t, p, b, c, s)
-					typ := "INT4"
-					if tc.typ == "text" {
-						typ = "TEXT"
-					} else if tc.typ == "numeric" {
-						typ = "NUMERIC"
-					}
-					selectedCallRun(t, p, b, c, fixture.Select("SELECT v FROM "+name, []string{"v"}, []string{typ}, [][]any{{tc.want}}))
-				} else {
-					s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "functions are unsupported", Position: selectedCallPosition(q, tc.function)})
-					s.Prepared = prepared
-					s.ErrorStage = "execute"
-					selectedCallRun(t, p, b, c, s)
-					selectedCallRun(t, p, b, c, fixture.Select("SELECT count(*) FROM pg_class WHERE relname=$1 AND relnamespace='public'::regnamespace", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}, name))
+				s := fixture.Exec(q, 0)
+				s.Prepared = prepared
+				selectedCallRun(t, p, b, c, s)
+				s = fixture.Exec("INSERT INTO "+name+" DEFAULT VALUES", 1)
+				s.Prepared = prepared
+				selectedCallRun(t, p, b, c, s)
+				typ := "INT4"
+				if tc.typ == "text" {
+					typ = "TEXT"
+				} else if tc.typ == "numeric" {
+					typ = "NUMERIC"
 				}
+				selectedCallRun(t, p, b, c, fixture.Select("SELECT v FROM "+name, []string{"v"}, []string{typ}, [][]any{{tc.want}}))
 			}
 		}
-		// Existing logarithm/root and typed MAC trunc DEFAULT owners remain
-		// usable. Numeric trunc retains its separate unsupported boundary.
+		// Existing logarithm/root and typed MAC trunc DEFAULT owners remain usable.
 		selectedCallRun(t, p, b, c, fixture.Exec("CREATE TABLE selected_supported_defaults(a float8 DEFAULT ln(1::float8),b float8 DEFAULT sqrt(4::float8),c macaddr DEFAULT (trunc('08:00:2b:01:02:03'::macaddr)))", 0))
 		selectedCallRun(t, p, b, c, fixture.Exec("INSERT INTO selected_supported_defaults DEFAULT VALUES", 1))
 		selectedCallBoth(t, p, b, c, fixture.Select("SELECT a,b,c FROM selected_supported_defaults", []string{"a", "b", "c"}, []string{"FLOAT8", "FLOAT8", "MACADDR"}, [][]any{{float64(0), float64(2), "08:00:2b:00:00:00"}}))

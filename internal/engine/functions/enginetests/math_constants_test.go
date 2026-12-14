@@ -112,7 +112,9 @@ func TestMathConstantsPiConsumers(t *testing.T) {
 	}
 	b.Consumer.DefaultConsumer = true
 	raw := enginetest.Statement(t, "SELECT pi()").(*parser.Select).Targets[0]
-	if _, err := b.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext}); err == nil {
-		t.Fatal("widened default admission")
+	defaultNode, err := b.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
+	if err != nil {
+		t.Fatal("default consumer pi() bind", err)
 	}
+	assert(defaultNode, defaultNode.ResultUsage().Type)
 }
