@@ -122,3 +122,41 @@ func evaluateInsertLiteral(in *InsertInput, i int, row []sqltype.Value) error {
 	}
 	return nil
 }
+
+func insertValuesColumnSupplied(b *analyze.Binding, rowIndex, column int) bool {
+	supplied := b.Expressions[rowIndex]
+	for k, target := range b.Targets {
+		if target == column && k < len(supplied) && supplied[k] != nil && (len(b.ArrayTargets) == 0 || b.ArrayTargets[k] == nil) {
+			return true
+		}
+	}
+	return false
+}
+
+func applyInsertValuesAssignments(
+	read catalog.Read,
+	b *analyze.Binding,
+	rowIndex int,
+	expressions []expr.Expr,
+	row []sqltype.Value,
+	evaluation *exec.Context,
+) error {
+	for j, rawValue := range b.Insert.Rows[rowIndex] {
+		if b.Expressions[rowIndex][j] == nil {
+			continue
+		}
+		target := b.Targets[j]
+		var value sqltype.Value
+		var err error
+		if len(b.ArrayTargets) != 0 && b.ArrayTargets[j] != nil {
+			value, err = b.ArrayTargets[j].ApplyExpression(evaluation, row[target], expressions[j])
+		} else {
+			value, err = expressions[j].Eval(evaluation)
+		}
+		if err != nil {
+			return analyze.InsertValueError(read, err, b.Relation.Columns[target], rawValue, nil)
+		}
+		row[target] = value
+	}
+	return nil
+}

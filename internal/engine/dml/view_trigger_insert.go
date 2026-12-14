@@ -1,7 +1,6 @@
 package dml
 
 import (
-	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/view"
@@ -87,14 +86,7 @@ func viewTriggerInsert(h Host, in ViewTriggerCommand, state *exec.State, evaluat
 				if expression == nil {
 					continue
 				}
-				supplied := false
-				for k, target := range b.Targets {
-					if target == j && b.Expressions[i][k] != nil && (len(b.ArrayTargets) == 0 || b.ArrayTargets[k] == nil) {
-						supplied = true
-						break
-					}
-				}
-				if !supplied {
+				if !insertValuesColumnSupplied(&b, i, j) {
 					row[j], err = view.EvalBindingDefault(&b, evaluation, j, expression)
 					if err != nil {
 						inputActual.EndWork()
@@ -102,20 +94,9 @@ func viewTriggerInsert(h Host, in ViewTriggerCommand, state *exec.State, evaluat
 					}
 				}
 			}
-			for j, rawValue := range raw {
-				if b.Expressions[i][j] == nil {
-					continue
-				}
-				target := b.Targets[j]
-				if len(b.ArrayTargets) != 0 && b.ArrayTargets[j] != nil {
-					row[target], err = b.ArrayTargets[j].ApplyExpression(evaluation, row[target], in.Expressions[i][j])
-				} else {
-					row[target], err = in.Expressions[i][j].Eval(evaluation)
-				}
-				if err != nil {
-					inputActual.EndWork()
-					return analyze.InsertValueError(in.Catalog, err, b.Relation.Columns[target], rawValue, nil)
-				}
+			if err = applyInsertValuesAssignments(in.Catalog, &b, i, in.Expressions[i], row, evaluation); err != nil {
+				inputActual.EndWork()
+				return err
 			}
 		}
 		inputActual.EndWork()
