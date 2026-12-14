@@ -73,7 +73,7 @@ func PlanObjectComment(
 	target *ids.ObjectAddress,
 ) (catalog.Descriptor, error) {
 	var ref ids.ObjectRef
-	var triggerOID ids.OID
+	var triggerOID, constraintOID ids.OID
 	switch s.Kind {
 	case parser.CommentSchema:
 		a, ok := view.Catalog.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: s.Name.Parts[0].Text})
@@ -126,6 +126,18 @@ func PlanObjectComment(
 			return nil, sqlstate.New("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, relation.Name()))
 		}
 		triggerOID = oid
+	case parser.CommentConstraint:
+		ref = resolved
+		if ref.Domain() == nil {
+			return nil, fmt.Errorf("stuntgres: COMMENT relation lock is missing")
+		}
+		relation := view.Catalog.MustRelation(ref.Address)
+		name := s.Name.Parts[0].Text
+		oid, ok := catalog.ConstraintOIDByName(relation, name)
+		if !ok {
+			return nil, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" for table "%s" does not exist`, name, relation.Name()))
+		}
+		constraintOID = oid
 	case parser.CommentTable, parser.CommentView, parser.CommentMaterializedView, parser.CommentForeignTable, parser.CommentColumn:
 		ref = resolved
 		if ref.Domain() == nil {
@@ -178,8 +190,9 @@ func PlanObjectComment(
 		// Released object-address ownership reports the supplied name list,
 		// independently of the resolved descriptor's canonical local name.
 		requirement.OwnerName = &s.Name
-	case parser.CommentTrigger:
-		// pg_trigger ownership is the table's; PG names the relation.
+	case parser.CommentTrigger, parser.CommentConstraint:
+		// pg_trigger and pg_constraint ownership is the table's; PG names the
+		// relation in the denial text.
 		requirement.OwnerNoun = "relation"
 	case parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
 		// PG distinguishes the written routine kind in the denial text while
@@ -226,20 +239,28 @@ func PlanObjectComment(
 	case *catalog.Relation:
 		n := *d
 		n.ObjectRevision = stamp
-		if s.Kind == parser.CommentTrigger {
-			comments := make(map[ids.OID]string, len(d.TriggerComments)+1)
-			for oid, value := range d.TriggerComments {
+		if s.Kind == parser.CommentTrigger || s.Kind == parser.CommentConstraint {
+			stored, key := d.TriggerComments, triggerOID
+			if s.Kind == parser.CommentConstraint {
+				stored, key = d.ConstraintComments, constraintOID
+			}
+			comments := make(map[ids.OID]string, len(stored)+1)
+			for oid, value := range stored {
 				comments[oid] = value
 			}
 			if text == "" {
-				delete(comments, triggerOID)
+				delete(comments, key)
 			} else {
-				comments[triggerOID] = text
+				comments[key] = text
 			}
 			if len(comments) == 0 {
 				comments = nil
 			}
-			n.TriggerComments = comments
+			if s.Kind == parser.CommentTrigger {
+				n.TriggerComments = comments
+			} else {
+				n.ConstraintComments = comments
+			}
 		} else if ref.Address.SubID == 0 {
 			n.Comment = text
 		} else {
@@ -258,6 +279,9 @@ func PlanObjectComment(
 	if s.Kind == parser.CommentTrigger {
 		// The DDL command addresses the pg_trigger row, as ALTER TRIGGER does.
 		*target = ids.ObjectAddress{ClassID: ids.TriggerClassID, ObjectID: triggerOID}
+	} else if s.Kind == parser.CommentConstraint {
+		// The DDL command addresses the pg_constraint row.
+		*target = ids.ObjectAddress{ClassID: ids.ConstraintClassID, ObjectID: constraintOID}
 	} else {
 		*target = ref.Address
 	}

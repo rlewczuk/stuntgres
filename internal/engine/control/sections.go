@@ -53,6 +53,7 @@ var dumpSections = [...]dumpSection{
 	{"row security", emitDumpRowSecurity},
 	{"rules", emitDumpRules},
 	{"triggers", emitDumpTriggers},
+	{"constraint comments", emitDumpConstraintComments},
 	{"foreign defaults", emitDumpForeignDefaults},
 	{"attribute ranks", emitDumpAttributeRanks},
 	{"inherited column storage", emitDumpDeferredColumnStorage},

@@ -45,6 +45,7 @@ var restoreHooks = []control.Hook[*restoreRun]{
 	{Name: "table: staged foreign key", Before: beforeRestoreAttributeForeignKey},
 	{Name: "inheritance: inherited foreign key", Before: beforeRestoreInheritedForeignKey},
 	{Name: "table: physical self foreign key", Before: beforeRestorePhysicalSelfForeignKey},
+	{Name: "table: deferred constraint comment", Before: beforeRestoreDeferredConstraintComment},
 
 	// Admission: the statement allow-list.
 	{Name: "ALTER OWNER", Admit: restoreAdmitChecked(admitRestoreAlterOwner)},
@@ -128,6 +129,7 @@ var restoreHooks = []control.Hook[*restoreRun]{
 	{Name: "table: attribute retirements", Finish: finishRestoreAttributeRetirements},
 	{Name: "table: physical NOT NULL boundary at end", Finish: finishRestorePhysicalBoundary},
 	{Name: "table: foreign keys", Finish: finishRestoreForeignKeys},
+	{Name: "table: deferred constraint comments", Finish: finishRestoreConstraintComments},
 	{Name: "extension: owners", Finish: finishRestoreExtensionOwners},
 	{Name: "view: materialized snapshots", Finish: finishRestoreMaterializedSnapshots},
 	{Name: "routine: SQL bodies", Finish: finishRestoreSQLRoutines},

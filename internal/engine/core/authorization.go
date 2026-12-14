@@ -213,7 +213,8 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 			parser.CommentSchema,
 			parser.CommentSequence,
 			parser.CommentExtension,
-			parser.CommentTextSearchDictionary:
+			parser.CommentTextSearchDictionary,
+			parser.CommentConstraint:
 		default:
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore comment target")
 		}

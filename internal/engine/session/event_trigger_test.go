@@ -162,7 +162,7 @@ func TestEventTriggerClassification(t *testing.T) {
 	check(&parser.CreateLanguage{}, "", false)
 	check(&parser.AlterLanguage{}, "", false)
 	check(&parser.DropLanguage{}, "", false)
-	for _, kind := range []parser.CommentKind{parser.CommentView, parser.CommentMaterializedView, parser.CommentColumn, parser.CommentSchema, parser.CommentSequence, parser.CommentForeignTable, parser.CommentExtension, parser.CommentTextSearchDictionary, parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine} {
+	for _, kind := range []parser.CommentKind{parser.CommentView, parser.CommentMaterializedView, parser.CommentColumn, parser.CommentSchema, parser.CommentSequence, parser.CommentForeignTable, parser.CommentExtension, parser.CommentTextSearchDictionary, parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentConstraint, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine} {
 		check(&parser.Comment{Kind: kind}, "COMMENT", true)
 	}
 	check(&parser.Comment{Kind: parser.CommentRole}, "", false)

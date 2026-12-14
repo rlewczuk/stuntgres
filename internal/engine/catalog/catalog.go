@@ -100,8 +100,13 @@ type Relation struct {
 	// meaningful only while a payload or foreign-key trigger fact still owns
 	// the OID, so a dropped trigger's entry is inert and never reused.
 	TriggerComments map[ids.OID]string
-	Foreign         *ForeignTableDefinition
-	OnCommit        parser.OnCommitAction
+	// ConstraintComments is relation-owned COMMENT ON CONSTRAINT metadata keyed
+	// by the live pg_constraint OID. Writers copy the map before mutating; a
+	// key is meaningful only while a table or trigger-backed constraint still
+	// owns the OID, so a dropped constraint's entry is inert and never reused.
+	ConstraintComments map[ids.OID]string
+	Foreign            *ForeignTableDefinition
+	OnCommit           parser.OnCommitAction
 }
 
 // ColumnMetadata holds per-attribute metadata keyed by attribute number,

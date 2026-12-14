@@ -48,6 +48,7 @@ func TestTrustedRestoreCommentAdmission(t *testing.T) {
 		{"schema", parser.CommentSchema},
 		{"sequence", parser.CommentSequence},
 		{"extension", parser.CommentExtension},
+		{"constraint", parser.CommentConstraint},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			trusted, err := e.StatementAuthorizationLocked(op, &parser.Comment{Kind: tc.kind})

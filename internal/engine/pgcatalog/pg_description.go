@@ -108,6 +108,16 @@ func capturePGDescription(in Input) ([][]sqltype.Value, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// Constraints are relation-owned metadata too: their comments project as
+	// pg_constraint (2606) rows through the liveness-filtered walk.
+	if err := catalog.VisitConstraintComments(view, func(_ *catalog.Relation, oid ids.OID, text string) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return appendDescription(ids.ObjectAddress{ClassID: ids.ConstraintClassID, ObjectID: oid}, 0, text)
+	}); err != nil {
+		return nil, err
+	}
 	return rows, nil
 }
 

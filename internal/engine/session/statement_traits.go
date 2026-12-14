@@ -667,11 +667,11 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = Traits{tag: "COMMENT", modifyingTag: "COMMENT", eventTag: "COMMENT", EmptyDescription: true}
 		switch s.Kind {
 		case parser.CommentTable, parser.CommentView, parser.CommentMaterializedView, parser.CommentColumn, parser.CommentSchema, parser.CommentSequence, parser.CommentForeignTable, parser.CommentExtension, parser.CommentTextSearchDictionary,
-			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
+			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentConstraint, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
 			t.EventEligible = true
 		}
 		t.ExplicitUtility = !t.EventEligible && s.Kind != parser.CommentRole
-		t.ReplacementRead = s.Kind == parser.CommentTable || s.Kind == parser.CommentView || s.Kind == parser.CommentMaterializedView || s.Kind == parser.CommentForeignTable || s.Kind == parser.CommentColumn || s.Kind == parser.CommentIndex || s.Kind == parser.CommentTrigger
+		t.ReplacementRead = s.Kind == parser.CommentTable || s.Kind == parser.CommentView || s.Kind == parser.CommentMaterializedView || s.Kind == parser.CommentForeignTable || s.Kind == parser.CommentColumn || s.Kind == parser.CommentIndex || s.Kind == parser.CommentTrigger || s.Kind == parser.CommentConstraint
 	}
 	return t
 }

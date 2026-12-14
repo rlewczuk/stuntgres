@@ -758,37 +758,8 @@ func objectListLength(list string, n int, exact bool) error {
 func OwnedAddressByName(d *catalog.Relation, class ids.OID, name string) ids.OID {
 	switch class {
 	case 2606:
-		for _, x := range d.Constraints.NotNull {
-			if x.Name == name {
-				return x.OID
-			}
-		}
-		for _, x := range d.Constraints.Check {
-			if x.Name == name {
-				return x.OID
-			}
-		}
-		for _, x := range d.Constraints.Unique {
-			if x.Name == name {
-				return x.OID
-			}
-		}
-		for _, x := range d.Constraints.Exclusion {
-			if x.Name == name {
-				return x.OID
-			}
-		}
-		for _, x := range d.Constraints.ForeignKeys {
-			if x.Name == name {
-				return x.OID
-			}
-		}
-		if d.Triggers != nil {
-			for i := range d.Triggers.Len() {
-				if d.Triggers.ConstraintOID(i) != 0 && d.Triggers.ConstraintName(i) == name {
-					return d.Triggers.ConstraintOID(i)
-				}
-			}
+		if oid, ok := catalog.ConstraintOIDByName(d, name); ok {
+			return oid
 		}
 	case 2604:
 		for i, col := range d.Columns {

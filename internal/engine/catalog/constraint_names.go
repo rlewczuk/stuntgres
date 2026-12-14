@@ -33,69 +33,75 @@ func ConstraintNames(read Read, namespace ids.ObjectAddress, candidate *Relation
 			}
 		}
 		if relation, ok := descriptor.(*Relation); ok && relation.Namespace() == namespace {
-			for _, constraint := range relation.Constraints.NotNull {
-				names[constraint.Name] = true
-			}
-			for _, constraint := range relation.Constraints.Check {
-				names[constraint.Name] = true
-			}
-			for _, constraint := range relation.Constraints.Unique {
-				names[constraint.Name] = true
-			}
-			for _, constraint := range relation.Constraints.Exclusion {
-				names[constraint.Name] = true
-			}
-			for _, constraint := range relation.Constraints.ForeignKeys {
-				names[constraint.Name] = true
-			}
-			if relation.Triggers != nil {
-				for i := range relation.Triggers.Len() {
-					if relation.Triggers.ConstraintOID(i) != 0 {
-						names[relation.Triggers.ConstraintName(i)] = true
-					}
-				}
-			}
+			visitRelationConstraints(relation, func(name string, _ ids.OID) bool {
+				names[name] = true
+				return false
+			})
 		}
 	}
 	return names
 }
 
+// visitRelationConstraints visits every constraint fact of d, one (name, OID)
+// pair each: the five table-constraint slices in their fixed order, then the
+// trigger-backed facts. It is the single allocation-free definition of the
+// fact sources; the callback stops the walk by returning true. Generated
+// OID-zero table facts are visited because their relation-local name still
+// counts, while an ordinary trigger's zero constraint OID is not a fact.
+func visitRelationConstraints(d *Relation, visit func(name string, oid ids.OID) bool) {
+	for i := range d.Constraints.NotNull {
+		c := &d.Constraints.NotNull[i]
+		if visit(c.Name, c.OID) {
+			return
+		}
+	}
+	for i := range d.Constraints.Check {
+		c := &d.Constraints.Check[i]
+		if visit(c.Name, c.OID) {
+			return
+		}
+	}
+	for i := range d.Constraints.Unique {
+		c := &d.Constraints.Unique[i]
+		if visit(c.Name, c.OID) {
+			return
+		}
+	}
+	for i := range d.Constraints.Exclusion {
+		c := &d.Constraints.Exclusion[i]
+		if visit(c.Name, c.OID) {
+			return
+		}
+	}
+	for i := range d.Constraints.ForeignKeys {
+		c := &d.Constraints.ForeignKeys[i]
+		if visit(c.Name, c.OID) {
+			return
+		}
+	}
+	if d.Triggers == nil {
+		return
+	}
+	for i := range d.Triggers.Len() {
+		oid := d.Triggers.ConstraintOID(i)
+		if oid == 0 {
+			continue
+		}
+		if visit(d.Triggers.ConstraintName(i), oid) {
+			return
+		}
+	}
+}
+
 // Explicit names are relation-local and span every admitted constraint kind.
 // Keep this allocation-free lookup shared by NN additions and FK attachment.
 func RelationConstraintNameExists(d *Relation, name string) bool {
-	for _, c := range d.Constraints.NotNull {
-		if c.Name == name {
-			return true
-		}
-	}
-	for _, c := range d.Constraints.Check {
-		if c.Name == name {
-			return true
-		}
-	}
-	for _, c := range d.Constraints.Unique {
-		if c.Name == name {
-			return true
-		}
-	}
-	for _, c := range d.Constraints.Exclusion {
-		if c.Name == name {
-			return true
-		}
-	}
-	for _, c := range d.Constraints.ForeignKeys {
-		if c.Name == name {
-			return true
-		}
-	}
-	if d.Triggers != nil {
-		for i := range d.Triggers.Len() {
-			if d.Triggers.ConstraintOID(i) != 0 && d.Triggers.ConstraintName(i) == name {
-				return true
-			}
-		}
-	}
-	return false
+	found := false
+	visitRelationConstraints(d, func(candidate string, _ ids.OID) bool {
+		found = candidate == name
+		return found
+	})
+	return found
 }
 
 func GeneratedConstraintName(table, column, base string, used map[string]bool) string {

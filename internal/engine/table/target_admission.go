@@ -103,6 +103,10 @@ func TargetAdmission(stmt parser.Statement, execute bool) (Target, bool, error) 
 			// pg_trigger is relation-owned metadata in this engine: the table's
 			// descriptor replacement takes the same lock as COMMENT ON TABLE.
 			return Target{Name: v.Table, Mode: lock.ShareUpdateExclusive}, true, nil
+		case parser.CommentConstraint:
+			// pg_constraint is relation-owned metadata in this engine, so the
+			// admitted target is the relation whose descriptor is rewritten.
+			return Target{Name: v.Table, Mode: lock.ShareUpdateExclusive}, true, nil
 		}
 		return Target{}, false, nil
 	case *parser.AlterTable:

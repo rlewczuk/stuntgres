@@ -47,6 +47,19 @@ func commentTriggerRef(t *testing.T, e *core.Engine, table ids.ObjectRef, name s
 	return e.Catalog.Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TriggerClassID, ObjectID: oid}), oid
 }
 
+func commentConstraintRef(t *testing.T, e *core.Engine, table ids.ObjectRef, name string) (ids.ObjectRef, ids.OID) {
+	t.Helper()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	read := e.Catalog.Current()
+	relation := read.MustRelation(table.Address)
+	oid, ok := catalog.ConstraintOIDByName(relation, name)
+	if !ok {
+		t.Fatalf("constraint %q is not live on %s", name, relation.Name())
+	}
+	return e.Catalog.Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.ConstraintClassID, ObjectID: oid}), oid
+}
+
 // commentDescription reads the single objsubid 0 pg_description row of one
 // catalog object.
 func commentDescription(t *testing.T, e *core.Engine, op *session.Operation, class ids.OID, oid ids.OID) (string, bool) {
@@ -372,4 +385,147 @@ func TestCommentTriggerLiveness(t *testing.T) {
 		t.Fatalf("replaced trigger OID %d, want %d", replacedOID, secondOID)
 	}
 	commentWant(t, e, e.CatalogRead(), replacedRef, "second")
+}
+func TestCommentConstraintKinds(t *testing.T) {
+	e := engine.New()
+	op, done := enginetest.RoleOperation(t, e, "postgres")
+	defer done()
+	for _, q := range []string{
+		"CREATE TABLE comment_constraint_table(id integer CONSTRAINT comment_constraint_p PRIMARY KEY, v integer CONSTRAINT comment_constraint_c CHECK (v > 0), CONSTRAINT comment_constraint_u UNIQUE (v), CONSTRAINT \"Comment_Quoted\" CHECK (v < 100))",
+		"CREATE TABLE comment_constraint_foreign(id integer, CONSTRAINT comment_constraint_f FOREIGN KEY (id) REFERENCES comment_constraint_table(id))",
+	} {
+		enginetest.RoleExecute(t, e, op, q)
+	}
+	tableRef := commentObjectRef(t, e, ids.RelationClassID, "comment_constraint_table", "")
+	foreignRef := commentObjectRef(t, e, ids.RelationClassID, "comment_constraint_foreign", "")
+	primaryRef, primaryOID := commentConstraintRef(t, e, tableRef, "comment_constraint_p")
+	checkRef, checkOID := commentConstraintRef(t, e, tableRef, "comment_constraint_c")
+	uniqueRef, uniqueOID := commentConstraintRef(t, e, tableRef, "comment_constraint_u")
+	quotedRef, quotedOID := commentConstraintRef(t, e, tableRef, "Comment_Quoted")
+	fkRef, fkOID := commentConstraintRef(t, e, foreignRef, "comment_constraint_f")
+
+	old := e.CatalogRead()
+	tableDescriptor, ok := old.Find(tableRef.Address)
+	if !ok {
+		t.Fatal("missing constraint table descriptor")
+	}
+	tableRevision := tableDescriptor.Revision()
+	for _, q := range []string{
+		"COMMENT ON CONSTRAINT comment_constraint_p ON comment_constraint_table IS 'primary'",
+		"COMMENT ON CONSTRAINT comment_constraint_c ON comment_constraint_table IS 'check'",
+		"COMMENT ON CONSTRAINT comment_constraint_u ON comment_constraint_table IS 'unique'",
+		`COMMENT ON CONSTRAINT "Comment_Quoted" ON comment_constraint_table IS 'quoted'`,
+		"COMMENT ON CONSTRAINT comment_constraint_f ON comment_constraint_foreign IS 'foreign'",
+	} {
+		enginetest.RoleExecute(t, e, op, q)
+	}
+	for _, tc := range []struct {
+		name string
+		ref  ids.ObjectRef
+		oid  ids.OID
+		text string
+	}{
+		{"primary", primaryRef, primaryOID, "primary"},
+		{"check", checkRef, checkOID, "check"},
+		{"unique", uniqueRef, uniqueOID, "unique"},
+		{"quoted", quotedRef, quotedOID, "quoted"},
+		{"foreign", fkRef, fkOID, "foreign"},
+	} {
+		commentWant(t, e, e.CatalogRead(), tc.ref, tc.text)
+		commentWant(t, e, old, tc.ref, "")
+		if text, present := commentDescription(t, e, op, ids.ConstraintClassID, tc.oid); !present || text != tc.text {
+			t.Fatalf("%s constraint pg_description: %q %v want %q", tc.name, text, present, tc.text)
+		}
+	}
+	current := e.CatalogRead()
+	if stored := current.MustRelation(tableRef.Address).ConstraintComments[checkOID]; stored != "check" {
+		t.Fatalf("relation descriptor constraint comment: %q", stored)
+	}
+	if updated, drawn := current.Find(tableRef.Address); !drawn || updated.Revision() <= tableRevision {
+		t.Fatalf("relation revision did not advance: %v <= %d", updated, tableRevision)
+	}
+
+	// Replacement, NULL and empty removal.
+	for _, tc := range []struct {
+		set    string
+		ref    ids.ObjectRef
+		text   string
+		remove string
+	}{
+		{"COMMENT ON CONSTRAINT comment_constraint_c ON comment_constraint_table IS 'replacement'", checkRef, "replacement", "COMMENT ON CONSTRAINT comment_constraint_c ON comment_constraint_table IS NULL"},
+		{`COMMENT ON CONSTRAINT "Comment_Quoted" ON comment_constraint_table IS 'quoted replacement'`, quotedRef, "quoted replacement", `COMMENT ON CONSTRAINT "Comment_Quoted" ON comment_constraint_table IS ''`},
+	} {
+		enginetest.RoleExecute(t, e, op, tc.set)
+		commentWant(t, e, e.CatalogRead(), tc.ref, tc.text)
+		enginetest.RoleExecute(t, e, op, tc.remove)
+		commentWant(t, e, e.CatalogRead(), tc.ref, "")
+	}
+	// Re-issuing NULL on an uncommented constraint succeeds and changes nothing.
+	enginetest.RoleExecute(t, e, op, "COMMENT ON CONSTRAINT comment_constraint_u ON comment_constraint_table IS NULL")
+	commentWant(t, e, e.CatalogRead(), uniqueRef, "")
+
+	enginetest.RoleExecute(t, e, op, "CREATE ROLE comment_constraint_nonowner LOGIN")
+	nonowner, nonownerDone := enginetest.RoleOperation(t, e, "comment_constraint_nonowner")
+	defer nonownerDone()
+	for _, tc := range []struct {
+		query string
+		want  sqlstate.Error
+	}{
+		{"COMMENT ON CONSTRAINT missing ON comment_constraint_table IS NULL", commentObjectError("42704", `constraint "missing" for table "comment_constraint_table" does not exist`)},
+		{"COMMENT ON CONSTRAINT comment_constraint_c ON comment_constraint_foreign IS NULL", commentObjectError("42704", `constraint "comment_constraint_c" for table "comment_constraint_foreign" does not exist`)},
+		{"COMMENT ON CONSTRAINT comment_constraint_c ON comment_constraint_table IS 'bad'", commentObjectError("42501", "must be owner of relation comment_constraint_table")},
+		{"COMMENT ON CONSTRAINT comment_constraint_f ON comment_constraint_foreign IS 'bad'", commentObjectError("42501", "must be owner of relation comment_constraint_foreign")},
+	} {
+		commentObjectDiagnostic(t, e, nonowner, tc.query, tc.want)
+	}
+}
+
+func TestCommentConstraintLiveness(t *testing.T) {
+	e := engine.New()
+	op, done := enginetest.RoleOperation(t, e, "postgres")
+	defer done()
+	enginetest.RoleExecute(t, e, op, "CREATE TABLE comment_constraint_live(id integer, CONSTRAINT comment_constraint_live_c CHECK (id > 0))")
+	tableRef := commentObjectRef(t, e, ids.RelationClassID, "comment_constraint_live", "")
+	firstRef, firstOID := commentConstraintRef(t, e, tableRef, "comment_constraint_live_c")
+	enginetest.RoleExecute(t, e, op, "COMMENT ON CONSTRAINT comment_constraint_live_c ON comment_constraint_live IS 'first'")
+	commentWant(t, e, e.CatalogRead(), firstRef, "first")
+	if text, present := commentDescription(t, e, op, ids.ConstraintClassID, firstOID); !present || text != "first" {
+		t.Fatalf("live constraint pg_description: %q %v", text, present)
+	}
+
+	// Dropping the constraint leaves the map entry inert: the descriptor keeps
+	// the stored key, while both readback paths and pg_description omit it.
+	enginetest.RoleExecute(t, e, op, "ALTER TABLE comment_constraint_live DROP CONSTRAINT comment_constraint_live_c")
+	current := e.CatalogRead()
+	if stored := current.MustRelation(tableRef.Address).ConstraintComments[firstOID]; stored != "first" {
+		t.Fatalf("dropped constraint comment was not retained: %q", stored)
+	}
+	commentWant(t, e, current, firstRef, "")
+	if text, present := commentDescription(t, e, op, ids.ConstraintClassID, firstOID); present {
+		t.Fatalf("stale constraint pg_description row: %q", text)
+	}
+	visited := false
+	if err := catalog.VisitConstraintComments(current, func(*catalog.Relation, ids.OID, string) error {
+		visited = true
+		return nil
+	}); err != nil || visited {
+		t.Fatalf("stale constraint comment visited: %v %v", visited, err)
+	}
+
+	// A re-created constraint owns a new OID, inherits no text and never
+	// exposes the dropped map key.
+	enginetest.RoleExecute(t, e, op, "ALTER TABLE comment_constraint_live ADD CONSTRAINT comment_constraint_live_c CHECK (id > 0)")
+	secondRef, secondOID := commentConstraintRef(t, e, tableRef, "comment_constraint_live_c")
+	if secondOID == firstOID {
+		t.Fatalf("re-created constraint reused OID %d", firstOID)
+	}
+	commentWant(t, e, e.CatalogRead(), secondRef, "")
+	enginetest.RoleExecute(t, e, op, "COMMENT ON CONSTRAINT comment_constraint_live_c ON comment_constraint_live IS 'second'")
+	commentWant(t, e, e.CatalogRead(), secondRef, "second")
+	if text, present := commentDescription(t, e, op, ids.ConstraintClassID, secondOID); !present || text != "second" {
+		t.Fatalf("re-created constraint pg_description: %q %v", text, present)
+	}
+	if text, present := commentDescription(t, e, op, ids.ConstraintClassID, firstOID); present {
+		t.Fatalf("dropped constraint pg_description row resurfaced: %q", text)
+	}
 }

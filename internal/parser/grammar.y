@@ -1623,6 +1623,7 @@ comment: COMMENT ON TABLE relation_name IS comment_text { $$=&Comment{Kind:Comme
  | COMMENT ON DOMAIN standalone_type IS comment_text { $$=&Comment{Kind:CommentDomain,Type:$4,Text:$6.Text,Null:$6.Kind==NullValue,Pos:$1.pos} }
  | COMMENT ON INDEX relation_name IS comment_text { $$=&Comment{Kind:CommentIndex,Name:$4,Text:$6.Text,Null:$6.Kind==NullValue,Pos:$1.pos} }
  | COMMENT ON TRIGGER name ON relation_name IS comment_text { $$=&Comment{Kind:CommentTrigger,Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}},Table:$6,Text:$8.Text,Null:$8.Kind==NullValue,Pos:$1.pos} }
+ | COMMENT ON CONSTRAINT name ON relation_name IS comment_text { $$=&Comment{Kind:CommentConstraint,Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}},Table:$6,Text:$8.Text,Null:$8.Kind==NullValue,Pos:$1.pos} }
  | COMMENT ON grant_routine_kind grant_routine IS comment_text { $$=&Comment{Kind:commentRoutineKind($3),Routine:$4,Text:$6.Text,Null:$6.Kind==NullValue,Pos:$1.pos} }
  | COMMENT ON comment_excluded_kind relation_name IS comment_text { sqllex.(*lexer).deferUnsupported($3,"COMMENT object kind is unsupported"); $$=nil } ;
 comment_column_name: name { $$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}} }

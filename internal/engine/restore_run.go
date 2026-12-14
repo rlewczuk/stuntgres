@@ -101,11 +101,12 @@ type restoreAttributes struct {
 }
 type restorePhysical struct {
 	// Table, NOT NULL and foreign key captures.
-	pendingForeignKeys []table.RestoredForeignKeys
-	paired             *table.RestoredPhysicalNotNull
-	deferred           *table.RestoredPhysicalNotNull
-	indexes            map[ids.ObjectAddress]*catalog.Relation
-	foreignKeyProvider *table.RestoredPhysicalForeignKeyProvider
+	pendingForeignKeys         []table.RestoredForeignKeys
+	deferredConstraintComments []*parser.Comment
+	paired                     *table.RestoredPhysicalNotNull
+	deferred                   *table.RestoredPhysicalNotNull
+	indexes                    map[ids.ObjectAddress]*catalog.Relation
+	foreignKeyProvider         *table.RestoredPhysicalForeignKeyProvider
 }
 type restoreHistory struct {
 	// Inheritance captures.

@@ -39,6 +39,16 @@ func CommentText(view catalog.Read, roles authorization.Read, kind functions.Com
 		}); err != nil {
 			return "", err
 		}
+		// Constraint comments are relation-owned too; their candidates carry
+		// pg_constraint (2606) in the same tie-break.
+		if err := catalog.VisitConstraintComments(view, func(_ *catalog.Relation, constraintOID ids.OID, candidate string) error {
+			if ids.OID(oid) == constraintOID && (text == "" || ids.ConstraintClassID < class) {
+				text, class = candidate, ids.ConstraintClassID
+			}
+			return nil
+		}); err != nil {
+			return "", err
+		}
 	case functions.ColumnDescription:
 		sub, err := values[1].Integer()
 		if err != nil {
@@ -72,9 +82,13 @@ func CommentText(view catalog.Read, roles authorization.Read, kind functions.Com
 				class = ids.ProcedureClassID
 			case "pg_trigger":
 				class = ids.TriggerClassID
+			case "pg_constraint":
+				class = ids.ConstraintClassID
 			}
 			if class == ids.TriggerClassID {
 				text, _ = catalog.TriggerCommentText(view, ids.OID(oid))
+			} else if class == ids.ConstraintClassID {
+				text, _ = catalog.ConstraintCommentText(view, ids.OID(oid))
 			} else if class != 0 {
 				text = pgcatalog.DescriptorComment(view.Get(ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(oid)}), 0)
 			}

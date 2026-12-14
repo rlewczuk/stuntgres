@@ -230,3 +230,45 @@ func TestCommentTextSearchDictionaryGrammar(t *testing.T) {
 		}
 	}
 }
+
+func TestCommentConstraintGrammar(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		name  string
+		table string
+		text  string
+		null  bool
+	}{
+		{`COMMENT ON CONSTRAINT check_a ON check_demo IS 'This is a constraint'`, "check_a", "check_demo", "This is a constraint", false},
+		{`COMMENT ON CONSTRAINT "Check_B" ON public.check_demo IS NULL`, "Check_B", "public.check_demo", "", true},
+		{`COMMENT ON CONSTRAINT "c.dot" ON "s"."t" IS ''`, "c.dot", "s.t", "", false},
+	} {
+		statements, err := Parse(tc.query)
+		if err != nil || len(statements) != 1 {
+			t.Fatal(tc.query, statements, err)
+		}
+		c, ok := statements[0].(*Comment)
+		parts := make([]string, 0, len(c.Table.Parts))
+		if ok {
+			for _, part := range c.Table.Parts {
+				parts = append(parts, part.Text)
+			}
+		}
+		if !ok || c.Kind != CommentConstraint || len(c.Name.Parts) != 1 || c.Name.Parts[0].Text != tc.name ||
+			strings.Join(parts, ".") != tc.table || c.Text != tc.text || c.Null != tc.null || c.Pos.Offset != 0 {
+			t.Fatal("constraint comment syntax", tc, c)
+		}
+	}
+	for _, q := range []string{
+		`COMMENT ON CONSTRAINT IF EXISTS c ON t IS 'x'`,
+		`COMMENT ON CONSTRAINT c t IS 'x'`,
+		`COMMENT ON CONSTRAINT c ON t IS 7`,
+		`COMMENT ON CONSTRAINT c ON t IS 'x' extra`,
+	} {
+		statements, err := Parse("CREATE TABLE prefix(v INT);" + q)
+		var diagnostic *sqlstate.Error
+		if len(statements) != 0 || !errors.As(err, &diagnostic) || diagnostic.Code != "42601" || diagnostic.Position == "" {
+			t.Fatalf("%s: %v %#v", q, statements, err)
+		}
+	}
+}
