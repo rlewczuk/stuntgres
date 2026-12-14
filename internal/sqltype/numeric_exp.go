@@ -63,10 +63,10 @@ func (w *expScratch) multiply(out, a, b *expDecimal, scale int64) {
 	w.round(out, &w.product, a.exponent+b.exponent, scale)
 }
 
-func (w *expScratch) divideInt(out, a *expDecimal, divisor, scale int64) {
-	w.product.Set(&a.coefficient)
-	w.divisor.SetInt64(divisor)
-	shift := a.exponent + scale
+// divideRounded finishes rounded decimal division after the caller has populated
+// w.product with the signed dividend, w.divisor with a positive denominator, and
+// read all aliased input fields into shift.
+func (w *expScratch) divideRounded(out *expDecimal, shift, scale int64) {
 	if shift > 0 {
 		w.product.Mul(&w.product, w.tenPower(shift))
 	} else if shift < 0 {
@@ -81,6 +81,15 @@ func (w *expScratch) divideInt(out, a *expDecimal, divisor, scale int64) {
 		out.coefficient.Add(&out.coefficient, &w.twice)
 	}
 	out.exponent = -scale
+}
+
+// divideInt divides a by a positive integer divisor, rounded half away from
+// zero at scale. out and a may alias.
+func (w *expScratch) divideInt(out, a *expDecimal, divisor, scale int64) {
+	w.product.Set(&a.coefficient)
+	w.divisor.SetInt64(divisor)
+	shift := a.exponent + scale
+	w.divideRounded(out, shift, scale)
 }
 
 func (w *expScratch) add(out, b *expDecimal) {

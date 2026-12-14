@@ -15,20 +15,7 @@ func (w *expScratch) divide(out, a, b *expDecimal, scale int64) {
 		w.product.Neg(&w.product)
 	}
 	shift := a.exponent - b.exponent + scale
-	if shift > 0 {
-		w.product.Mul(&w.product, w.tenPower(shift))
-	} else if shift < 0 {
-		w.divisor.Mul(&w.divisor, w.tenPower(-shift))
-	}
-	sign := w.product.Sign()
-	out.coefficient.QuoRem(&w.product, &w.divisor, &w.remainder)
-	w.twice.Abs(&w.remainder)
-	w.twice.Lsh(&w.twice, 1)
-	if w.twice.Cmp(&w.divisor) >= 0 {
-		w.twice.SetInt64(int64(sign))
-		out.coefficient.Add(&out.coefficient, &w.twice)
-	}
-	out.exponent = -scale
+	w.divideRounded(out, shift, scale)
 }
 
 func (w *expScratch) weight(x *expDecimal) int64 {
