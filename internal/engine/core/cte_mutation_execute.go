@@ -2,7 +2,6 @@ package core
 
 import (
 	"fmt"
-	"slices"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
@@ -415,10 +414,7 @@ func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 				}
 				scope.triggers.deferProducers = command.execution.binding.Returning != nil
 				scope.triggers.deferredCommand = scope.triggers.effectCommand
-				start := 0
-				if scope.afterTriggers != nil && scope.afterTriggers.frames[scope.triggers.effectCommand] != nil {
-					start = len(scope.afterTriggers.frames[scope.triggers.effectCommand].producers)
-				}
+				start := scope.afterProducerCount()
 				e.Mu.Lock()
 				output, err := e.executeAdmittedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
 				if err != nil {
@@ -427,19 +423,8 @@ func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 				if err := dml.CompleteCTEMutation(commandOwner, command.definition, output.Count, output.Rows); err != nil {
 					return err
 				}
-				if scope.afterTriggers != nil {
-					if f := scope.afterTriggers.frames[scope.triggers.effectCommand]; f != nil && len(f.producers) > start {
-						pending := slices.Clone(f.producers[start:])
-						f.producers = f.producers[:start]
-						producer.CompleteMutation = func() error {
-							for _, event := range pending {
-								if err := scope.qualifyAfterProducer(event); err != nil {
-									return err
-								}
-							}
-							return nil
-						}
-					}
+				if complete := scope.detachAfterProducerCompletion(start); complete != nil {
+					producer.CompleteMutation = complete
 				}
 				e.Mu.Lock()
 				err = scope.RefreshRelationGrantsLocked()

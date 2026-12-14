@@ -346,6 +346,38 @@ func (s *StatementScope) qualifyAfterProducer(producer afterStatementProducer) e
 	return s.qualifyAfterStatementsFor(&producer.key)
 }
 
+func (s *StatementScope) afterProducerCount() int {
+	if s.afterTriggers == nil {
+		return 0
+	}
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
+	if f == nil {
+		return 0
+	}
+	return len(f.producers)
+}
+
+func (s *StatementScope) detachAfterProducerCompletion(start int) func() error {
+	if s.afterTriggers == nil {
+		return nil
+	}
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
+	if f == nil || len(f.producers) <= start {
+		return nil
+	}
+	pending := slices.Clone(f.producers[start:])
+	clear(f.producers[start:])
+	f.producers = f.producers[:start]
+	return func() error {
+		for _, event := range pending {
+			if err := s.qualifyAfterProducer(event); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
 func (s *StatementScope) qualifyAfterStatementsFor(key *afterStatementKey) error {
 	if s.afterTriggers == nil {
 		return nil
