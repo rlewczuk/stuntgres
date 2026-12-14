@@ -64,8 +64,9 @@ timer refers to the cluster weakly, not through a connection or catalog root.
 `catalogRuntime` implements `catalogrt.Host` for a `catalogrt.Runtime` capture.
 Implementations use subpackage types directly.
 
-Family-owned statement/stage slots are opaque to core. Each owner recovers its
-slot with one checked helper; nil means absent, never a typed nil.
+Family-owned stage slots (such as `CatalogStage.Slots.Extension`) are opaque to
+core; each owner recovers its slot with one checked helper, where nil means
+absent and never a typed nil. Statement slots on `StatementScope` are typed.
 
 ## Statement scope layout
 

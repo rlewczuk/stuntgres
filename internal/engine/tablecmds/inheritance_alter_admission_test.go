@@ -657,7 +657,7 @@ func TestInheritanceAlterAdmissionPreparedEffects(t *testing.T) {
 			if cooked.Constraints.NotNull[0].OID != 0 || cooked.Constraints.Check[0].OID != 0 {
 				t.Fatal("normal physical OID assignment mutated immutable preparation")
 			}
-			if _, consumed := tablecmds.ScopeDropsOrZero(command.scope).ConsumedColumns[drop]; !consumed || state.Stage == nil {
+			if !command.scope.DropConsumed(drop) || state.Stage == nil {
 				t.Fatal("sole pipeline did not consume actual DROP effects")
 			}
 			if e.CatalogRead().State() != before.State() {

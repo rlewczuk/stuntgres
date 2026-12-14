@@ -30,7 +30,6 @@ var (
 	RenameInheritanceColumnAndUnlock     = renameInheritanceColumnAndUnlock
 	RenameInheritanceConstraintAndUnlock = renameInheritanceConstraintAndUnlock
 	RetiredBase                          = retiredBase
-	ScopeDropsOrZero                     = scopeDropsOrZero
 	StageAddedUnique                     = stageAddedUnique
 	StageAlterIdentityTypes              = stageAlterIdentityTypes
 	StageDroppedConstraintIndexes        = stageDroppedConstraintIndexes

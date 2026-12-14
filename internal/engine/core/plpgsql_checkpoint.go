@@ -116,9 +116,7 @@ func checkpointPending(c, p *pendingState) {
 	c.afterTriggers = cloneAfterState(p.afterTriggers)
 	c.alterNames = maps.Clone(p.alterNames)
 	c.CatalogAuthority = p.CatalogAuthority.Clone()
-	if p.DropsSlot != nil {
-		c.DropsSlot = p.DropsSlot.CloneSlot()
-	}
+	c.consumedDrops = maps.Clone(p.consumedDrops)
 	c.ForeignKeysSlot = p.ForeignKeysSlot.Clone()
 }
 
@@ -273,7 +271,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 		} else {
 			s.indexesSlot = c.pending.indexesSlot
 		}
-		s.truncateSlot, s.DropsSlot, s.ForeignKeysSlot = c.truncate, c.pending.DropsSlot, c.pending.ForeignKeysSlot
+		s.truncateSlot, s.consumedDrops, s.ForeignKeysSlot = c.truncate, c.pending.consumedDrops, c.pending.ForeignKeysSlot
 		s.viewCreationSlot, s.MaterializedSlot = c.viewCreation, c.materialized
 		if s.foreignTablesSlot != nil {
 			s.foreignTablesSlot.holdPromotions = c.holdPromotions

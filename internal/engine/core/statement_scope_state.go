@@ -124,8 +124,8 @@ type lexicalState struct {
 	// values. A pointer slot xSlot stays nil until its first write through
 	// x(); reads use xOrZero(), which never allocates, so nil means all zero.
 	// Only the SQL routine scratch swaps slot pointers (protocol,
-	// presentation); nothing else resets a slot to nil. A slot that one
-	// family owns is an opaque StatementSlot (DropsSlot).
+	// presentation); nothing else resets a slot to nil. Statement slots on
+	// StatementScope are typed.
 	Inquiry          inquirySnapshot
 	prepared         preparedRebind
 	sqlRoutine       *sqlRoutineDemand
@@ -148,7 +148,7 @@ type pendingState struct {
 	multiEvents           []lock.MultiEvent
 	commit                session.CommitEffects
 	afterTriggers         *afterTriggerState
-	DropsSlot             StatementSlot
+	consumedDrops         map[*table.DropPreparation]struct{}
 	ForeignKeysSlot       *table.ForeignKeyCreation
 	foreignKeyActionsSlot *dml.ForeignKeyActionScope
 	indexesSlot           *index.Scope
@@ -301,12 +301,24 @@ type StatementScope struct {
 	foreignTablesSlot         *foreignTableScope
 }
 
-// StatementSlot is a statement slot that one family owns: StatementScope
-// holds it opaquely and the family recovers its type with one checked
-// helper. Core only keeps it across PL/pgSQL exception blocks: the
-// checkpoint saves CloneSlot() and a rollback restores the saved slot.
-type StatementSlot interface {
-	CloneSlot() StatementSlot
+// DropConsumed reports whether prepared has already been consumed by this statement.
+func (s *StatementScope) DropConsumed(prepared *table.DropPreparation) bool {
+	if s == nil || prepared == nil {
+		return false
+	}
+	_, ok := s.consumedDrops[prepared]
+	return ok
+}
+
+// MarkDropConsumed records prepared as consumed by this statement.
+func (s *StatementScope) MarkDropConsumed(prepared *table.DropPreparation) {
+	if s == nil || prepared == nil {
+		return
+	}
+	if s.consumedDrops == nil {
+		s.consumedDrops = make(map[*table.DropPreparation]struct{})
+	}
+	s.consumedDrops[prepared] = struct{}{}
 }
 
 type WriteStage struct {

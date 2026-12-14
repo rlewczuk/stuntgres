@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 )
@@ -55,6 +56,13 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			core.SetScopeIndexesSlot(s, &index.Scope{ExistingOutputs: map[ids.ObjectAddress]map[index.RowIdentity]storage.IndexOutput{a: {{Row: 1, Version: 1}: {}}}, ConstraintModes: index.ConstraintModes{ByConstraint: map[ids.OID]bool{1: false}, Events: []index.ConstraintEvent{{Row: 1, Version: 1}}}})
 			core.SetScopeNotificationEvents(s, []session.Notification{{}})
 			s.Op.Session.Settings.Values["application_name"] = "outer"
+			nilToMarkedDrop := &table.DropPreparation{}
+			preDrop := &table.DropPreparation{}
+			postDrop := &table.DropPreparation{}
+			afterRollbackDrop := &table.DropPreparation{}
+			if s.DropConsumed(nil) || s.DropConsumed(nilToMarkedDrop) {
+				t.Fatal("fresh scope reported consumed drop")
+			}
 			ref, command, frontier := s.TxRef, s.Owner.Command, e.Visibility.CommitSeq()
 			rowFrontier, versionFrontier := e.Storage.RowFrontier(), e.Storage.VersionFrontier()
 			mark, err := s.BeginPLException()
@@ -78,6 +86,11 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			core.SetScopeMultiEvents(s, append(core.ScopeMultiEvents(s), lock.MultiEvent{}))
 			core.SetScopeNotificationEvents(s, append(core.ScopeNotificationEvents(s), session.Notification{}))
 			s.Op.Session.Settings.Values["application_name"] = "inner"
+			s.MarkDropConsumed(nil)
+			s.MarkDropConsumed(nilToMarkedDrop)
+			if s.DropConsumed(nil) || !s.DropConsumed(nilToMarkedDrop) {
+				t.Fatal("consumed drop mark not recorded")
+			}
 			core.SetScopeEffectSerial(s, 9)
 			inner, err := s.BeginPLException()
 			if err != nil {
@@ -108,8 +121,8 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			if len(core.ScopeIndexesSlot(s).ExistingOutputs[a]) != 1 || core.ScopeIndexesSlot(s).ConstraintModes.ByConstraint[1] || len(core.ScopeIndexesSlot(s).ConstraintModes.Events) != 1 || len(core.ScopeMultiEvents(s)) != 0 || len(core.ScopeNotificationEvents(s)) != 1 {
 				t.Fatal("index/exclusion/notification suffix leaked")
 			}
-			if s.Op.Session.Settings.Values["application_name"] != "outer" || len(s.OwnWrites[a]) != 1 || s.OwnDeletes[a].Len() != 1 {
-				t.Fatal("settings/own read roots not restored")
+			if s.Op.Session.Settings.Values["application_name"] != "outer" || len(s.OwnWrites[a]) != 1 || s.OwnDeletes[a].Len() != 1 || s.DropConsumed(nilToMarkedDrop) {
+				t.Fatal("settings/own read roots or nil drops not restored")
 			}
 			if s.TxRef != ref || s.Owner.Command != command || e.Visibility.CommitSeq() != frontier || core.ScopeEffectSerial(s) != 9 || e.Storage.RowFrontier() != rowFrontier || e.Storage.VersionFrontier() != versionFrontier {
 				t.Fatal("checkpoint rewound/advanced snapshot or identity")
@@ -137,6 +150,38 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			}
 			if err := s.EndPLException(next, false, nil); err != nil {
 				t.Fatal(err)
+			}
+			if len(s.Owner.Savepoints) != 0 {
+				t.Fatal("internal mark leaked")
+			}
+			s.MarkDropConsumed(preDrop)
+			outerDrops, err := s.BeginPLException()
+			if err != nil {
+				t.Fatal(err)
+			}
+			innerDrops, err := s.BeginPLException()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.MarkDropConsumed(postDrop)
+			if !s.DropConsumed(preDrop) || !s.DropConsumed(postDrop) {
+				t.Fatal("live consumed drops missing before rollback")
+			}
+			if err := s.EndPLException(innerDrops, true, nil); err != nil {
+				t.Fatal(err)
+			}
+			if !s.DropConsumed(preDrop) || s.DropConsumed(postDrop) {
+				t.Fatal("inner rollback did not preserve pre-checkpoint key and undo post-checkpoint key")
+			}
+			s.MarkDropConsumed(afterRollbackDrop)
+			if !s.DropConsumed(afterRollbackDrop) {
+				t.Fatal("post-rollback mark not recorded")
+			}
+			if err := s.EndPLException(outerDrops, true, nil); err != nil {
+				t.Fatal(err)
+			}
+			if !s.DropConsumed(preDrop) || s.DropConsumed(postDrop) || s.DropConsumed(afterRollbackDrop) {
+				t.Fatal("outer rollback aliased inner checkpoint/rollback map")
 			}
 			if len(s.Owner.Savepoints) != 0 {
 				t.Fatal("internal mark leaked")

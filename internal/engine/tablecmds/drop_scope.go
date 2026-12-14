@@ -1,9 +1,6 @@
 package tablecmds
 
 import (
-	"fmt"
-	"maps"
-
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
@@ -156,13 +153,11 @@ func consumePreparedDrop(
 		!holdsColumnDropGrant(scope, ref) {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if _, consumed := scopeDropsOrZero(scope).ConsumedColumns[prepared]; consumed {
+	if scope.DropConsumed(prepared) {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if prepared.Prior != nil {
-		if _, consumed := scopeDropsOrZero(scope).ConsumedColumns[prepared.Prior]; !consumed {
-			return nil, ids.ErrCatalogReplaced
-		}
+	if prepared.Prior != nil && !scope.DropConsumed(prepared.Prior) {
+		return nil, ids.ErrCatalogReplaced
 	}
 	for _, grant := range prepared.Grants {
 		if !holdsColumnDropGrant(scope, grant) {
@@ -179,10 +174,7 @@ func consumePreparedDrop(
 	if err != nil {
 		return nil, err
 	}
-	if scopeDropsOrZero(scope).ConsumedColumns == nil {
-		scopeDrops(scope).ConsumedColumns = make(map[*table.DropPreparation]struct{})
-	}
-	scopeDrops(scope).ConsumedColumns[prepared] = struct{}{}
+	scope.MarkDropConsumed(prepared)
 	provider := core.StageDropProvider(scope.Op.Context(), stage, scope, changes, nil)
 	if err := provider.PrepareSepgsqlPreparedRetirements(prepared); err != nil {
 		return nil, err
@@ -260,46 +252,6 @@ func projectPreparedColumn(p *core.DropProvider, old, next *catalog.Relation) er
 	// Non-SQL physical retirement already separates metadata from the storage
 	// projector. This path retains its actual storage/lifetime checks.
 	return p.ProjectPreparedColumn(old, next)
-}
-
-// DropScope is the statement's DROP slot: prepared column drops already
-// consumed by this statement. StatementScope.DropsSlot holds it as an opaque
-// StatementSlot.
-type DropScope struct {
-	ConsumedColumns map[*table.DropPreparation]struct{}
-}
-
-// CloneSlot copies the slot for a PL/pgSQL exception checkpoint.
-func (d *DropScope) CloneSlot() core.StatementSlot {
-	owned := *d
-	owned.ConsumedColumns = maps.Clone(owned.ConsumedColumns)
-	return &owned
-}
-
-// dropScopeOf recovers the drops slot. Only DropScope is ever stored there;
-// meeting another type is a bug.
-func dropScopeOf(slot core.StatementSlot) *DropScope {
-	d, ok := slot.(*DropScope)
-	if !ok {
-		panic(fmt.Sprintf("stuntgres: unexpected drops slot %T", slot))
-	}
-	return d
-}
-
-// drops returns the statement's drops slot, allocating it on first use.
-func scopeDrops(s *core.StatementScope) *DropScope {
-	if s.DropsSlot == nil {
-		s.DropsSlot = new(DropScope)
-	}
-	return dropScopeOf(s.DropsSlot)
-}
-
-// dropsOrZero reads the drops slot; a nil slot reads as zero.
-func scopeDropsOrZero(s *core.StatementScope) DropScope {
-	if s.DropsSlot == nil {
-		return DropScope{}
-	}
-	return *dropScopeOf(s.DropsSlot)
 }
 
 // dropDiscoveryInput is the definition a prepared drop discovers dependents
