@@ -184,7 +184,7 @@ func scanRolePasswords(text string, standard bool) (log RolePasswordLog) {
 				continue
 			}
 		}
-		if !strings.EqualFold(t.lexeme.text, "password") || t.code == STRING || t.code == BITSTRING {
+		if !strings.EqualFold(t.lexeme.text, "password") || t.code == STRING || t.code == NSTRING || t.code == BITSTRING {
 			continue
 		}
 		if roleWord == 4 && head.rename && prior == TO {
@@ -196,7 +196,7 @@ func scanRolePasswords(text string, standard bool) (log RolePasswordLog) {
 			if (roleWord == 1 && roleNameBefore(next)) || (roleWord == 4 && head.inDatabase && (next.code == SET || next.code == RESET)) {
 				continue
 			}
-			if t.lexeme.keyword == nil && next.code != STRING && next.code != BITSTRING {
+			if t.lexeme.keyword == nil && next.code != STRING && next.code != NSTRING && next.code != BITSTRING {
 				// Quoted membership names are identifiers, not PASSWORD.
 				// A quoted introducer followed by a literal is still ambiguous.
 				continue
@@ -226,7 +226,7 @@ func roleNameBefore(next rawToken) bool {
 	switch next.code {
 	case 0, ';', WITH, IN, ROLE, GROUP, USER, ADMIN, SET, RESET, RENAME:
 		return true
-	case STRING, BITSTRING:
+	case STRING, NSTRING, BITSTRING:
 		return false
 	}
 	if next.lexeme.keyword != nil {

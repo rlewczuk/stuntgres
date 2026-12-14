@@ -122,7 +122,6 @@ func TestParserErrorBoundaries(t *testing.T) {
 		{"INSERT INTO t VALUES ($2147483648)", "42601"}, {"INSERT INTO t VALUES ($1junk)", "42601"},
 		{"INSERT INTO t VALUES (?)", "42601"}, {"INSERT INTO t VALUES (:name)", "42601"},
 		{"INSERT INTO t VALUES (1z)", "42601"},
-		{"INSERT INTO t VALUES (N'a')", "0A000"},
 
 		{"SELECT * FROM a.b.c", "0A000"}, {"SELECT * FROM public.", "42601"},
 		{"DELETE FROM t USING", "42601"},
@@ -899,6 +898,85 @@ func TestQueryCoreOrderOccurrencePosition(t *testing.T) {
 		order := statements[0].(*Select).Order
 		if order == nil || order.Keys[0].Expr.(ColumnExpr).Name.Parts[0].Text != "missing" || order.Keys[0].Pos.Offset != tc.offset || order.Keys[0].Pos.Character != tc.character {
 			t.Fatal(order, tc)
+		}
+	}
+}
+
+func TestNationalStringLiterals(t *testing.T) {
+	for _, tc := range []struct {
+		source, text string
+	}{
+		{`N'Rock'`, "Rock"},
+		{`n'Jazz'`, "Jazz"},
+		{`N''`, ""},
+		{`N'it''s ok'`, "it's ok"},
+		{`N'a\nb'`, `a\nb`},
+		{"N'a'\n'b'", "ab"},
+		{"n'a'\n  -- comment\n'b'", "ab"},
+	} {
+		for _, prefix := range []string{"SELECT ", "SELECT /*é*/ "} {
+			q := prefix + tc.source
+			statements, err := Parse(q)
+			if err != nil {
+				t.Fatalf("Parse(%q): %v", q, err)
+			}
+			sel := statements[0].(*Select)
+			lit, ok := sel.Targets[0].(TypedLiteralExpr)
+			if !ok {
+				t.Fatalf("Parse(%q): got %T, want TypedLiteralExpr", q, sel.Targets[0])
+			}
+			wantPos := Position{Offset: len(prefix), Character: len([]rune(prefix)) + 1}
+			if lit.Text != tc.text ||
+				lit.Pos != wantPos ||
+				lit.TypeName.Name != "bpchar" ||
+				lit.TypeName.Schema == nil ||
+				lit.TypeName.Schema.Text != "pg_catalog" ||
+				lit.TypeName.Schema.Pos != wantPos ||
+				!lit.TypeName.System ||
+				lit.TypeName.Pos != wantPos ||
+				len(lit.TypeName.Modifiers) != 0 {
+				t.Fatalf("Parse(%q): got %#v, want text=%q bpchar at %#v", q, lit, tc.text, wantPos)
+			}
+		}
+	}
+
+	// StandardConformingStrings = false enables backslash escapes, matching PostgreSQL.
+	statements, err := ParseWithOptions(`SELECT N'a\nb'`, Options{StandardConformingStrings: false})
+	if err != nil {
+		t.Fatalf("ParseWithOptions(standard_conforming_strings=off): %v", err)
+	}
+	lit := statements[0].(*Select).Targets[0].(TypedLiteralExpr)
+	if lit.Text != "a\nb" {
+		t.Fatalf("non-standard backslash escape: got %q, want %q", lit.Text, "a\nb")
+	}
+
+	// Invalid national string syntax.
+	for _, q := range []string{`SELECT N'a' 'b'`, `SELECT N'a`} {
+		got, err := Parse(q)
+		var sqlErr *sqlstate.Error
+		if !errors.As(err, &sqlErr) || sqlErr.Code != "42601" || got != nil {
+			t.Fatalf("Parse(%q) = %#v, %v; want 42601", q, got, err)
+		}
+	}
+
+	// N and n remain ordinary identifiers when not immediately followed by '.
+	statements, err = Parse("SELECT n, N FROM t")
+	if err != nil {
+		t.Fatalf("Parse identifiers n, N: %v", err)
+	}
+	sel := statements[0].(*Select)
+	if sel.Targets[0].(ColumnExpr).Name.Parts[0].Text != "n" ||
+		sel.Targets[1].(ColumnExpr).Name.Parts[0].Text != "n" {
+		t.Fatalf("expected ordinary identifiers n, N; got %#v", sel.Targets)
+	}
+
+	// U& without string/ident delimiter retains 0A000 behavior.
+	if got, err := Parse("SELECT U&1"); err == nil || got != nil {
+		t.Fatalf("Parse(U&1) = %#v, %v; want 0A000", got, err)
+	} else {
+		var sqlErr *sqlstate.Error
+		if !errors.As(err, &sqlErr) || sqlErr.Code != "0A000" {
+			t.Fatalf("Parse(U&1) error = %v; want 0A000", err)
 		}
 	}
 }

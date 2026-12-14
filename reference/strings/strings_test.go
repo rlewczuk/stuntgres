@@ -81,3 +81,57 @@ func TestReferenceStringLiteralTypedEscapes(t *testing.T) {
 		}
 	}
 }
+
+func TestReferenceStringLiteralNational(t *testing.T) {
+	p := fixture.NewScenario(t)
+	for _, backend := range p.Backends() {
+		t.Run(backend.Name, func(t *testing.T) {
+			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, s) }
+			repro := fixture.Select(
+				"SELECT N'Rock', n'Jazz', pg_typeof(N'Rock'), N'it''s ok'",
+				[]string{"bpchar", "bpchar", "pg_typeof", "bpchar"},
+				[]string{"BPCHAR", "BPCHAR", "REGTYPE", "BPCHAR"},
+				[][]any{{"Rock", "Jazz", "character", "it's ok"}},
+			)
+			repro.CheckRaw = func(t *testing.T, column, row int, value any) bool {
+				if repro.Types[column] != "REGTYPE" {
+					return false
+				}
+				fixture.RegtypeRaw(t, backend.PG, value)
+				return true
+			}
+			run(repro)
+			run(fixture.Prepared(repro))
+		})
+	}
+
+	edge := fixture.Select(
+		"SELECT N'a\\nb', N'', N'a'\n'b'",
+		[]string{"bpchar", "bpchar", "bpchar"},
+		[]string{"BPCHAR", "BPCHAR", "BPCHAR"},
+		[][]any{{`a\nb`, "", "ab"}},
+	)
+	p.Step(t, edge)
+	p.Step(t, fixture.Prepared(edge))
+
+	p.Step(t, fixture.Exec("CREATE TABLE t_genre (id int, name varchar(120))", 0))
+	p.Step(t, fixture.Exec("INSERT INTO t_genre VALUES (1, N'Rock'), (2, n'Jazz')", 2))
+	p.Step(t, fixture.Prepared(fixture.Exec("INSERT INTO t_genre VALUES (3, N'Blues'), (4, n'Folk')", 2)))
+	read := fixture.Select(
+		"SELECT id, name FROM t_genre ORDER BY id",
+		[]string{"id", "name"},
+		[]string{"INT4", "VARCHAR"},
+		[][]any{
+			{int64(1), "Rock"},
+			{int64(2), "Jazz"},
+			{int64(3), "Blues"},
+			{int64(4), "Folk"},
+		},
+	)
+	p.Step(t, read)
+	p.Step(t, fixture.Prepared(read))
+
+	sameLine := fixture.Error("SELECT N'a' 'b'", "42601")
+	p.Step(t, sameLine)
+	p.Step(t, fixture.Prepared(sameLine))
+}

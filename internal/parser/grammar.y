@@ -276,7 +276,7 @@ package parser
  vacuumTargets []VacuumTarget
  vacuumTarget VacuumTarget
 }
-%token <tok> IDENT NUMBER STRING BITSTRING PARAM
+%token <tok> IDENT NUMBER STRING NSTRING BITSTRING PARAM
 /* Parser-private numeric continuation for DATE literals, never a keyword. */
 %token <tok> DATE_MODIFIER_NUMBER
 /* Private bounded replay entry for destination-context INSERT cells. */
@@ -3340,6 +3340,7 @@ overlaps_row: ROW '(' ')' { $$=RowExpr{Explicit:true,Pos:$1.pos} }
  | '(' scalar_projection ',' row_fields ')' { $$=RowExpr{Fields:append([]Expr{$2},$4...),Pos:$1.pos} }
  | '(' DEFAULT ',' row_fields ')' { $$=RowExpr{Fields:append([]Expr{DefaultExpr{Pos:$2.pos}},$4...),Pos:$1.pos} } ;
 scalar_atom: value %prec NAME_LIST { $$=LiteralExpr{Value:$1} }
+ | NSTRING { $$=TypedLiteralExpr{TypeName:TypeName{Name:"bpchar",Schema:&Identifier{Text:"pg_catalog",Pos:$1.pos},System:true,Pos:$1.pos},Text:$1.text,Pos:$1.pos} }
  | grouped_primary { $$=$1.Expr }
  | grouped_primary array_subscripts { $$=SubscriptExpr{Base:$1.Expr,Subscripts:$2,Pos:$1.Pos} }
  | ARRAY array_bracket { n:=$2.(ArrayExpr);n.Pos=$1.pos;$$=n }

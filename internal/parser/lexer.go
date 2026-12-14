@@ -668,6 +668,14 @@ func (l *lexer) scan(v *sqlSymType) int {
 		if s == "nextval" || s == "currval" || s == "lastval" || s == "setval" {
 			token = SEQUENCE_FUNC
 		}
+	case (c == 'n' || c == 'N') && start+1 < len(l.input) && l.input[start+1] == '\'':
+		l.offset++
+		s, ok := l.stringLiteral(start, l.backslashEscapes)
+		if !ok {
+			return 0
+		}
+		l.current.text = s
+		token = NSTRING
 	case c == '\'' || (c == 'e' || c == 'E') && start+1 < len(l.input) && l.input[start+1] == '\'':
 		escape := c != '\''
 		if escape {
@@ -748,7 +756,7 @@ func (l *lexer) scan(v *sqlSymType) int {
 			l.offset++
 		}
 		raw := fold(l.input[start:l.offset])
-		if l.offset < len(l.input) && (raw == "n" && l.input[l.offset] == '\'' || raw == "u" && strings.HasPrefix(l.input[l.offset:], "&")) {
+		if l.offset < len(l.input) && raw == "u" && strings.HasPrefix(l.input[l.offset:], "&") {
 			l.fail("0A000", "special quoted syntax is unsupported")
 			return 0
 		}
