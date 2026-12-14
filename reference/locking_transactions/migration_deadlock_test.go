@@ -3,17 +3,18 @@ package reference_test
 import (
 	"context"
 	"database/sql"
-	"runtime"
 	"testing"
+	"time"
 
 	"stuntgres/reference/fixture"
 )
 
 const (
-	migrationDeadlockRead = "SELECT id, revision FROM chats_expanded WHERE id = 1"
-	migrationDeadlockDrop = "DROP VIEW IF EXISTS chats_expanded"
-	migrationDeadlockLock = "LOCK TABLE chats IN ACCESS EXCLUSIVE MODE"
-	migrationDeadlockView = "CREATE VIEW chats_expanded AS SELECT id, revision FROM chats"
+	migrationDeadlockLockTimeout = "1s"
+	migrationDeadlockRead        = "SELECT id, revision FROM chats_expanded WHERE id = 1"
+	migrationDeadlockDrop        = "DROP VIEW IF EXISTS chats_expanded"
+	migrationDeadlockLock        = "LOCK TABLE chats IN ACCESS EXCLUSIVE MODE"
+	migrationDeadlockView        = "CREATE VIEW chats_expanded AS SELECT id, revision FROM chats"
 )
 
 // Model Coder's 000609 transaction and lock order. The advisory lock replaces
@@ -26,7 +27,7 @@ DECLARE
 BEGIN
     LOOP
         BEGIN
-            PERFORM set_config('lock_timeout', '100ms', true);
+            PERFORM set_config('lock_timeout', '` + migrationDeadlockLockTimeout + `', true);
             ` + migrationDeadlockDrop + `;
             ` + migrationDeadlockLock + `;
             EXIT;
@@ -114,6 +115,8 @@ func migrationDeadlockScenario(t *testing.T, ctx context.Context, b fixture.Back
 		migrationDeadlockPersistent(t, ctx, b, reader, migration, observer, viewOID, chatsOID, prepared, readView)
 		return
 	}
+	fixture.LockExec(t, ctx, reader, "SET LOCAL deadlock_timeout = '"+relationDeadlockLong+"'", 0)
+	fixture.LockExec(t, ctx, migration, "SET LOCAL deadlock_timeout = '"+relationDeadlockLong+"'", 0)
 
 	readerPID := fixture.LockPID(t, ctx, reader)
 	migrationPID := fixture.LockPID(t, ctx, migration)
@@ -156,13 +159,15 @@ func migrationDeadlockScenario(t *testing.T, ctx context.Context, b fixture.Back
 
 	command := migrationDeadlockRetry
 	if scenario == migrationTimesOut {
-		fixture.LockExec(t, ctx, migration, "SET LOCAL lock_timeout = '100ms'", 0)
+		fixture.LockExec(t, ctx, migration, "SET LOCAL lock_timeout = '"+migrationDeadlockLockTimeout+"'", 0)
 		fixture.LockExec(t, ctx, migration, migrationDeadlockDrop, 0)
 		command = migrationDeadlockLock
 	}
 
 	awaitMigration, migrationDone := relationDeadlockExec(t, ctx, migration, command)
 	wait := func(closing bool, edge string) {
+		poll := time.NewTicker(time.Millisecond)
+		defer poll.Stop()
 		for {
 			var pending bool
 			if err := waitProbe.QueryRowContext(probeCtx, migrationPID, readerPID, chatsOID, viewOID, closing).Scan(&pending); err != nil {
@@ -176,9 +181,10 @@ func migrationDeadlockScenario(t *testing.T, ctx context.Context, b fixture.Back
 				t.Fatalf("migration ended before observing %s: %v", edge, awaitMigration().Err)
 			case <-readerDone:
 				t.Fatalf("reader ended before observing %s: %v", edge, awaitReader().Err)
-			default:
+			case <-probeCtx.Done():
+				t.Fatalf("timed out observing %s: %v", edge, probeCtx.Err())
+			case <-poll.C:
 			}
-			runtime.Gosched()
 		}
 	}
 	wait(false, "B's AccessExclusiveLock wait on chats behind A while B holds chats_expanded")
