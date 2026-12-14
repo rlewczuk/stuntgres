@@ -97,9 +97,10 @@ type PLInstruction struct {
 	ReturnNext  *plReturnNext
 }
 
-// plReturnNext is a checked whole-variable read, never an assignment target.
+// plReturnNext reads either the routine's output formals or a whole row variable.
 type plReturnNext struct {
-	Slot int
+	Outputs bool
+	Slot    int
 }
 type plWhile struct {
 	Condition *parser.Select
@@ -557,17 +558,7 @@ func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, 
 			instruction.Case, err = c.compileConditional(r, statement.Case, statement.Case.Search.Expression != nil, scopes)
 		case statement.Rethrow:
 		case statement.ReturnNext != nil:
-			if !c.definition.ReturnsSet {
-				return nil, parser.PLPositionError("42804", "cannot use RETURN NEXT in a non-SETOF function", statement.Pos)
-			}
-			if len(c.definition.OutputFormals) != 0 {
-				return nil, parser.PLPositionError(
-					"42804",
-					"RETURN NEXT cannot have a parameter in function with OUT parameters",
-					statement.ReturnNext.Expression.SourcePosition(),
-				)
-			}
-			instruction.ReturnNext, err = c.p.compileReturnNext(statement.ReturnNext.Expression, scopes)
+			instruction.ReturnNext, err = c.compileReturnNext(statement, scopes)
 		case statement.Return:
 			err = c.checkReturn(statement)
 		default:
@@ -921,6 +912,24 @@ func (p *PLProgram) ResolveTarget(raw parser.Expr, scopes []*PLBlock) (PLTarget,
 	return PLTarget{}, parser.PLPositionError("42704", fmt.Sprintf("variable %q does not exist", names[0]), raw.SourcePosition())
 }
 
+func (c *plCompiler) compileReturnNext(statement *parser.PLStatement, scopes []*PLBlock) (*plReturnNext, error) {
+	if !c.definition.ReturnsSet {
+		return nil, parser.PLPositionError("42804", "cannot use RETURN NEXT in a non-SETOF function", statement.Pos)
+	}
+	next := statement.ReturnNext
+	hasOutputs := len(c.definition.OutputFormals) != 0
+	if next.Expression == nil {
+		if !hasOutputs {
+			return nil, parser.PLPositionError("42601", `missing expression at or near ";"`, next.BareTerminator)
+		}
+		return &plReturnNext{Outputs: true}, nil
+	}
+	if hasOutputs {
+		return nil, parser.PLPositionError("42804", "RETURN NEXT cannot have a parameter in function with OUT parameters", next.Expression.SourcePosition())
+	}
+	return c.p.compileReturnNext(next.Expression, scopes)
+}
+
 func (p *PLProgram) compileReturnNext(raw parser.Expr, scopes []*PLBlock) (*plReturnNext, error) {
 	target, err := p.ResolveTarget(raw, scopes)
 	if err != nil {
@@ -1001,6 +1010,10 @@ func NewPLFrame(p *PLProgram, d *Definition, input *Frame, collation sqltype.Col
 		f.Searches = make([]PLSearch, p.SearchCount)
 	}
 	for i, v := range p.Variables[:p.FormalCount] {
+		if v.Record && d.ReturnsSet && len(d.OutputFormals) == 1 && i == d.OutputFormals[0] {
+			// Assignment or an INOUT argument establishes this record's shape.
+			continue
+		}
 		f.Values[i] = sqltype.Null(v.Usage.Type)
 	}
 	for formal, index := range d.FormalInputs {

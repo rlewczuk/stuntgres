@@ -44,19 +44,12 @@ func (r *PLRun) Invoke(input *Frame, collation sqltype.CollationRef) (sqltype.Va
 			return sqltype.Value{}, err
 		}
 		if len(d.OutputFormals) != 0 {
-			fields := make([]sqltype.Value, len(d.OutputFormals))
-			for i, formal := range d.OutputFormals {
-				fields[i] = f.Values[formal]
-			}
-			return sqltype.OwnedCompositeValue(d.Result.Type, fields)
+			return r.outputResult()
 		}
 		return sqltype.Value{}, nil
 	}
 	if len(d.OutputFormals) == 1 {
-		if d.Result.Type.IsDeferredRecord() {
-			return sqltype.RecordValue(d.Result.Type, f.Values[d.OutputFormals[0]])
-		}
-		return f.Values[d.OutputFormals[0]], nil
+		return r.outputResult()
 	}
 	if d.Void() {
 		return sqltype.VoidValue(d.Result.Type), nil
@@ -65,6 +58,23 @@ func (r *PLRun) Invoke(input *Frame, collation sqltype.CollationRef) (sqltype.Va
 		return sqltype.Value{}, r.missingReturn()
 	}
 	return result, nil
+}
+
+// outputResult reads the declaration's output formals from the current frame.
+func (r *PLRun) outputResult() (sqltype.Value, error) {
+	d := r.Definition
+	if d.DerivedResult() {
+		fields := make([]sqltype.Value, len(d.OutputFormals))
+		for i, formal := range d.OutputFormals {
+			fields[i] = r.Frame.Values[formal]
+		}
+		return sqltype.OwnedCompositeValue(d.Result.Type, fields)
+	}
+	value := r.Frame.Values[d.OutputFormals[0]]
+	if d.Result.Type.IsDeferredRecord() {
+		return sqltype.RecordValue(d.Result.Type, value)
+	}
+	return value, nil
 }
 
 func (r *PLRun) missingReturn() error {

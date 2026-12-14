@@ -157,6 +157,46 @@ func TestPLpgSQLReturnNextOutputAdmission(t *testing.T) {
 			}
 		})
 	}
+	t.Run("bare_output_projection", func(t *testing.T) {
+		const source = "BEGIN RETURN NEXT; END"
+		d, err := compile(source, "b")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.PL.ValidateDefinition(d); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			name   string
+			mutate func(*Definition, *PLInstruction)
+		}{
+			{"missing", func(_ *Definition, in *PLInstruction) { in.ReturnNext = nil }},
+			{"slot_zero", func(_ *Definition, in *PLInstruction) { in.ReturnNext = &plReturnNext{} }},
+			{"stray_slot", func(_ *Definition, in *PLInstruction) { in.ReturnNext.Slot = 1 }},
+			{"span", func(_ *Definition, in *PLInstruction) { in.Syntax.ReturnNext.Start = in.Syntax.Pos }},
+			{"terminator", func(_ *Definition, in *PLInstruction) { in.Syntax.ReturnNext.BareTerminator = in.Syntax.Pos }},
+			{"extra", func(_ *Definition, in *PLInstruction) { in.Query = &parser.Select{} }},
+			{"nonset", func(d *Definition, _ *PLInstruction) { d.ReturnsSet = false }},
+			{"no_outputs", func(d *Definition, _ *PLInstruction) {
+				formal := d.Formals[0]
+				formal.Mode = "i"
+				if err := d.SetFormals([]Formal{formal}); err != nil {
+					t.Fatal(err)
+				}
+			}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				d, err := compile(source, "b")
+				if err != nil {
+					t.Fatal(err)
+				}
+				tc.mutate(d, &d.PL.Root.Statements[0].Block.Statements[0])
+				if d.PL.ValidateDefinition(d) == nil {
+					t.Fatal("accepted forged bare RETURN NEXT")
+				}
+			})
+		}
+	})
 	t.Run("checked_output_projection", func(t *testing.T) {
 		// Changing only the formal mode preserves the checked slots, bindings,
 		// usages and source. The matching INOUT control is valid.

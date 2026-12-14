@@ -20,6 +20,19 @@ func (r *PLRun) appendReturnNext(in PLInstruction) error {
 		return fmt.Errorf("stuntgres: missing PL set result sink")
 	}
 	slot := in.ReturnNext.Slot
+	if in.ReturnNext.Outputs {
+		outputs := r.Definition.OutputFormals
+		if len(outputs) == 1 && r.Frame.Program.Variables[outputs[0]].Record {
+			slot = outputs[0]
+		} else {
+			value, err := r.outputResult()
+			if err != nil {
+				return err
+			}
+			*r.Values = append(*r.Values, value)
+			return nil
+		}
+	}
 	value := r.Frame.Values[slot]
 	source := value.Type()
 	if source == nil || source.IsDeferredRecord() {

@@ -2341,7 +2341,7 @@ pl_copy_dot: '.' {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
 pl_default: /* empty */ {$$=PLExpression{}} | DEFAULT pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} | PL_ASSIGN pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} | '=' pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} ;
 pl_statements: /* empty */ {sqllex.(*lexer).plStatementBoundaryPending=true;$$=nil}
  | pl_statements NULL ';' {sqllex.(*lexer).plStatementBoundaryPending=true;$$=$1}
- | pl_statements pl_statement ';' {l:=sqllex.(*lexer);if command:=$2.SQL;command!=nil{command.finishSQL(l.input,$2.Pos,$<tok>3)};if dynamic:=$2.Dynamic;dynamic!=nil{dynamic.finishDynamic($<tok>3.pos)};if diagnostics:=$2.Diagnostics;diagnostics!=nil{diagnostics.finishSource(l.input,$<tok>3.pos)};if loop:=$2.IntegerFor;loop!=nil{l.plCheckEndLabel(loop.Body.Label,loop.Body.EndLabel);if l.err!=nil{return 1}};l.plStatementBoundaryPending=true;$$=append($1,*$2)}
+ | pl_statements pl_statement ';' {l:=sqllex.(*lexer);if command:=$2.SQL;command!=nil{command.finishSQL(l.input,$2.Pos,$<tok>3)};if dynamic:=$2.Dynamic;dynamic!=nil{dynamic.finishDynamic($<tok>3.pos)};if diagnostics:=$2.Diagnostics;diagnostics!=nil{diagnostics.finishSource(l.input,$<tok>3.pos)};if loop:=$2.IntegerFor;loop!=nil{l.plCheckEndLabel(loop.Body.Label,loop.Body.EndLabel);if l.err!=nil{return 1}};if next:=$2.ReturnNext;next!=nil&&next.Expression==nil{next.BareTerminator=$<tok>3.pos};l.plStatementBoundaryPending=true;$$=append($1,*$2)}
  | pl_statements PL_RETURN_QUERY statement PL_RETURN_QUERY_END {l:=sqllex.(*lexer);next:=l.plSQLStatement($3);if l.err!=nil{return 1};next.Pos=$2.pos;next.SQL.finishSQL(l.input,next.Pos,$4);l.plStatementBoundaryPending=true;$$=append($1,next)} ;
 pl_statement: pl_block {$$=&PLStatement{Block:$1,Pos:$1.Pos}}
  | pl_static_statement {l:=sqllex.(*lexer);$$=cell(l.plSQLStatement($1));if l.err!=nil{return 1}}
@@ -2358,7 +2358,7 @@ pl_statement: pl_block {$$=&PLStatement{Block:$1,Pos:$1.Pos}}
  | pl_target '=' pl_expression {$$=sqllex.(*lexer).plAssignment($1,$2,$3)}
  | pl_target {sqllex.(*lexer).plBareTarget($1);return 1}
  | PL_RETURN pl_return_value {value:=sqllex.(*lexer).plBoundExpression($2,$1);$$=&PLStatement{Return:true,Expression:value.Expression,ExpressionStart:value.Start,ExpressionEnd:value.End,ExpressionDelimiter:value.Delimiter,Pos:$1.pos}}
- | PL_RETURN_NEXT pl_expression {$$=&PLStatement{ReturnNext:sqllex.(*lexer).plReturnNextExpression($2,$1),Pos:$1.pos}}
+ | PL_RETURN_NEXT pl_return_value {$$=&PLStatement{ReturnNext:sqllex.(*lexer).plReturnNextExpression($2,$1),Pos:$1.pos}}
  | pl_if_head pl_if_condition pl_statements pl_elsif_arms pl_else END IF {condition:=sqllex.(*lexer).plBoundExpression($2,$1);arms:=append([]PLArm{{Conditions:[]PLExpression{condition},Statements:$3}},$4...);$$=&PLStatement{If:&PLConditional{Arms:arms,HasElse:$5.HasElse,Else:$5.Else},Pos:$1.pos}}
  | PL_OPEN pl_target pl_open_tail {$3.Action=PLOpenCursor;$3.Variable=$2;$$=&PLStatement{Cursor:$3,Pos:$1.pos}}
  | FETCH pl_cursor_motion pl_cursor_from pl_target pl_fetch_into pl_cursor_targets {cursor:=sqllex.(*lexer).plCursorTargets(&PLCursorStatement{Action:PLFetchCursor,Variable:$4,Motion:*$2,Targets:$6},$5);$$=&PLStatement{Cursor:cursor,Pos:$1.pos}}

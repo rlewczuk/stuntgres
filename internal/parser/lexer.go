@@ -1207,7 +1207,7 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 					} else if returnNext {
 						token.code = PL_RETURN_NEXT
 						token.lexeme.plOperandEnd = next.lexeme.pos
-						l.plExpression = true
+						l.plExpression = l.offset >= len(l.input) || l.input[l.offset] != ';'
 					} else {
 						l.lookahead, l.hasLookahead = next, true
 						token.code = PL_RETURN

@@ -44,7 +44,7 @@ type PLStatement struct {
 	Target              Expr
 	Expression          Expr
 	Return              bool
-	ReturnNext          *PLExpression
+	ReturnNext          *PLReturnNext
 	Rethrow             bool
 	ExpressionStart     Position
 	ExpressionEnd       Position
@@ -637,6 +637,13 @@ type PLExpression struct {
 	End        Position
 	Delimiter  Position
 }
+
+// PLReturnNext retains the statement terminator for diagnostics when there is no operand.
+type PLReturnNext struct {
+	PLExpression
+	BareTerminator Position
+}
+
 type PLArm struct {
 	Conditions []PLExpression
 	Statements []PLStatement
@@ -663,10 +670,9 @@ func (l *lexer) plBoundExpression(raw PLExpression, predecessor lexeme) PLExpres
 	return raw
 }
 
-func (l *lexer) plReturnNextExpression(raw PLExpression, token lexeme) *PLExpression {
+func (l *lexer) plReturnNextExpression(raw PLExpression, token lexeme) *PLReturnNext {
 	token.pos = token.plOperandEnd
-	value := l.plBoundExpression(raw, token)
-	return &value
+	return &PLReturnNext{PLExpression: l.plBoundExpression(raw, token)}
 }
 
 func (l *lexer) plDelimitedExpression(raw PLExpression, predecessor, delimiter lexeme) PLExpression {

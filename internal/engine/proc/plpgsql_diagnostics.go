@@ -31,6 +31,9 @@ func (d *plDiagnosticDatums) expression(program *PLProgram, source string, start
 func (d *plDiagnosticDatums) target(program *PLProgram, source string, statement *parser.PLStatement, scopes []*PLBlock) error {
 	if statement.ReturnNext != nil {
 		value := statement.ReturnNext
+		if value.Expression == nil {
+			return nil
+		}
 		return d.expression(program, source, value.Start, value.End, scopes)
 	}
 	if statement.Target == nil {

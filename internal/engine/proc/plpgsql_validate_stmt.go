@@ -115,14 +115,25 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 func (c *plValidator) checkReturnNext(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	value := raw.ReturnNext
 	if !c.d.ReturnsSet ||
-		len(c.d.OutputFormals) != 0 ||
 		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.ReturnNext = nil }) ||
-		value.Expression == nil ||
 		!plSourceSpan(c.d.Source, value.Expression, value.Start, value.End, value.Delimiter) {
 		return invalidPLProgram()
 	}
+	if value.Expression == nil {
+		end := value.BareTerminator
+		if len(c.d.OutputFormals) == 0 || *instruction.ReturnNext != (plReturnNext{Outputs: true}) ||
+			value.Alias != (parser.Identifier{}) ||
+			end.Offset <= raw.Pos.Offset || end.Offset >= len(c.d.Source) || c.d.Source[end.Offset] != ';' ||
+			end.Character != raw.Pos.Character+utf8.RuneCountInString(c.d.Source[raw.Pos.Offset:end.Offset]) {
+			return invalidPLProgram()
+		}
+		return nil
+	}
+	if len(c.d.OutputFormals) != 0 || value.BareTerminator != (parser.Position{}) {
+		return invalidPLProgram()
+	}
 	checked, err := c.p.compileReturnNext(value.Expression, scopes)
-	if err != nil || checked.Slot != instruction.ReturnNext.Slot {
+	if err != nil || *checked != *instruction.ReturnNext {
 		return invalidPLProgram()
 	}
 	return nil

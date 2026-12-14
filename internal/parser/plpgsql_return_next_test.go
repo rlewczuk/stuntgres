@@ -36,7 +36,7 @@ func TestPLpgSQLReturnNextPositions(t *testing.T) {
 	for _, source := range []string{
 		"BEGIN RETURN NEXT r; END trailing",
 		"BEGIN RETURN NEXT r; END; SELECT 1",
-		"BEGIN RETURN NEXT; END",
+		"BEGIN RETURN NEXT; END trailing",
 		"BEGIN RETURN NEXT r garbage; END",
 	} {
 		if _, err := ParsePLpgSQL(source, PLReturnPolicy{}); err == nil {
@@ -49,6 +49,29 @@ func TestPLpgSQLReturnNextPositions(t *testing.T) {
 	}
 	if _, err := ParsePLpgSQL("DECLARE c refcursor; r record; BEGIN FETCH NEXT FROM c INTO r; MOVE NEXT FROM c; END", PLReturnPolicy{}); err != nil {
 		t.Fatal("cursor NEXT changed", err)
+	}
+}
+
+func TestPLpgSQLReturnNextWithoutOperand(t *testing.T) {
+	const source = "BEGIN RETURN /* α */ NEXT /* β */; RETURN; END"
+	block, err := ParsePLpgSQL(source, PLReturnPolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(block.Statements) != 2 || !block.Statements[1].Return {
+		t.Fatal("lost statement after bare NEXT")
+	}
+	in := block.Statements[0]
+	if in.ReturnNext == nil || in.ReturnNext.PLExpression != (PLExpression{}) || in.Return || in.Expression != nil {
+		t.Fatal("wrong bare NEXT variant", in)
+	}
+	want := strings.Index(source, "RETURN")
+	if in.Pos.Offset != want || in.Pos.Character != utf8.RuneCountInString(source[:want])+1 {
+		t.Fatal("wrong RETURN position", in.Pos)
+	}
+	terminator := strings.Index(source, ";")
+	if in.ReturnNext.BareTerminator != (Position{Offset: terminator, Character: utf8.RuneCountInString(source[:terminator]) + 1}) {
+		t.Fatal("wrong bare NEXT terminator", in.ReturnNext.BareTerminator)
 	}
 }
 
