@@ -99,15 +99,24 @@ func TestReferenceQueryLockCleanup(t *testing.T) {
 						}
 					} else {
 						setting := "lock_timeout"
-						budget := "30ms"
+						duration := "10ms"
 						state := "55P03"
 						if cause == "statement timeout" {
 							setting = "statement_timeout"
-							budget = "100ms"
+							duration = "100ms"
 							state = "57014"
 						}
-						fixture.LockExec(t, p.Ctx, reader, "SET LOCAL "+setting+"='"+budget+"'", 0)
-						out = fixture.RowQuery(p.Ctx, reader, q, prepared)
+						var target fixture.Executor = reader
+						if prepared {
+							stmt, err := reader.PrepareContext(p.Ctx, q)
+							if err != nil {
+								t.Fatalf("prepare before arming %s: %v", setting, err)
+							}
+							defer stmt.Close()
+							target = fixture.HeldStatement{Executor: reader, Statement: stmt, SQL: q}
+						}
+						fixture.LockExec(t, p.Ctx, reader, "SET LOCAL "+setting+"='"+duration+"'", 0)
+						out = fixture.RowQuery(p.Ctx, target, q, false)
 						terminal := fixture.QueryLockErrorOutcome(t, out, b.PG, "id", []int64{1})
 						referenceRowTimeoutDiagnostic(t, terminal, state, "canceling statement due to "+cause, "locking", tuple)
 					}
