@@ -409,7 +409,7 @@ func validateSequenceRelation(v catalog.Read, r *catalog.Relation) error {
 		}
 		if r.Sequence.Identity {
 			identity, exists := table.ColumnMeta.Identities[owned.SubID]
-			if !exists || identity.Sequence != r.Address() {
+			if table.Membership != nil || !exists || identity.Sequence != r.Address() {
 				return fmt.Errorf("stuntgres: inconsistent identity sequence ownership")
 			}
 		}
@@ -417,16 +417,11 @@ func validateSequenceRelation(v catalog.Read, r *catalog.Relation) error {
 	return nil
 }
 
-// validateColumnIdentities checks every identity column and its owned identity sequence.
+// validateColumnIdentities checks every identity column and the sequence owned by
+// its defining column.
 func validateColumnIdentities(v catalog.Read, r *catalog.Relation) error {
 	for attribute, identity := range r.ColumnMeta.Identities {
-		slot := -1
-		for i, live := range r.Attributes {
-			if live == attribute {
-				slot = i
-				break
-			}
-		}
+		slot := r.IndexForAttribute(attribute)
 		if slot < 0 || identity.Mode != parser.IdentityAlways && identity.Mode != parser.IdentityByDefault {
 			return fmt.Errorf("stuntgres: invalid column identity")
 		}
@@ -435,22 +430,57 @@ func validateColumnIdentities(v catalog.Read, r *catalog.Relation) error {
 		if column.Nullable || !column.NullabilityKnown || id != sqltype.Int2 && id != sqltype.Int4 && id != sqltype.Int8 {
 			return fmt.Errorf("stuntgres: invalid identity column type or nullability")
 		}
-		if _, exists := r.ColumnMeta.Defaults[attribute]; exists {
+		// A partition's ordinary default stays dormant while it inherits an
+		// identity. DETACH makes that default effective again.
+		if _, exists := r.ColumnMeta.Defaults[attribute]; exists && r.Membership == nil {
 			return fmt.Errorf("stuntgres: identity column has default")
 		}
+		owner, ownerAttribute := identitySequenceOwner(v, r, attribute, column, identity)
+		if owner == nil {
+			return fmt.Errorf("stuntgres: invalid inherited column identity")
+		}
 		sequence, exists := v.Relation(identity.Sequence)
-		owned := r.Address()
-		owned.SubID = attribute
+		owned := owner.Address()
+		owned.SubID = ownerAttribute
 		if !exists ||
+			sequence.RelationKind != catalog.SequenceRelation ||
 			sequence.Sequence == nil ||
 			!sequence.Sequence.Identity ||
 			sequence.Sequence.Owned != owned ||
-			sequence.Owner != r.Owner ||
-			sequence.Namespace() != r.Namespace() {
+			sequence.Owner != owner.Owner ||
+			sequence.Namespace() != owner.Namespace() {
 			return fmt.Errorf("stuntgres: invalid column identity sequence")
 		}
 	}
 	return nil
+}
+
+// identitySequenceOwner follows only consecutive partition links that agree on
+// the same live named column, generation mode and sequence.
+func identitySequenceOwner(v catalog.Read, r *catalog.Relation, attribute int32, column catalog.Column, identity catalog.ColumnIdentity) (*catalog.Relation, int32) {
+	if r.Membership == nil {
+		return r, attribute
+	}
+	seen := map[ids.ObjectAddress]bool{r.Address(): true}
+	for r.Membership != nil {
+		parent, exists := v.Relation(r.Membership.Parent)
+		if !exists || seen[parent.Address()] || parent.Partition == nil ||
+			!slices.Contains(parent.Partition.Children, r.Address()) {
+			return nil, 0
+		}
+		slot, exists := parent.Index[column.Name]
+		if !exists || slot < 0 || slot >= len(parent.Attributes) || slot >= len(parent.Columns) ||
+			parent.Columns[slot].Name != column.Name || parent.Columns[slot].Usage.Type != column.Usage.Type {
+			return nil, 0
+		}
+		attribute = parent.Attributes[slot]
+		if parent.ColumnMeta.Identities[attribute] != identity {
+			return nil, 0
+		}
+		seen[parent.Address()] = true
+		r = parent
+	}
+	return r, attribute
 }
 
 // validateColumnDefaults checks every column default's destination and that its stored

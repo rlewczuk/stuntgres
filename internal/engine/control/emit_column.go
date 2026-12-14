@@ -56,12 +56,12 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		}
 		line.WriteString(" GENERATED ALWAYS AS (" + text + ") " + definition.Kind.SQL())
 	}
-	if identity, exists := t.Identities[t.Attributes[i]]; exists {
+	identity := t.Identities[t.Attributes[i]]
+	if dumped, owned := t.IdentitySequences[identity.Sequence]; owned {
 		mode := "ALWAYS"
 		if identity.Mode == parser.IdentityByDefault {
 			mode = "BY DEFAULT"
 		}
-		dumped := t.IdentitySequences[identity.Sequence]
 		line.WriteString(" GENERATED " + mode + " AS IDENTITY (SEQUENCE NAME " + catalog.QuoteIdentifier(dumped.Schema) + "." + catalog.QuoteIdentifier(dumped.Name))
 		if !sequence.IdentityDumpDivergent(dumped.Options, c.Usage.Type.ID()) {
 			line.WriteString(" " + sequence.NumericSQL(dumped.Options))

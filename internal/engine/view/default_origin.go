@@ -13,6 +13,9 @@ func BindingDefaultOrigin(b *analyze.Binding, slot int) analyze.DefaultOrigin {
 	}
 	physical := PhysicalBinding(*b)
 	attribute := physical.Relation.Attributes[slot]
+	if _, identity := physical.Relation.ColumnMeta.Identities[attribute]; identity {
+		return analyze.DefaultOrigin{}
+	}
 	definition := physical.Relation.ColumnMeta.Defaults[attribute]
 	if definition.Expression == nil {
 		return analyze.DefaultOrigin{}

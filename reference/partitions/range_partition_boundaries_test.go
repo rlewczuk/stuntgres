@@ -107,7 +107,7 @@ func TestReferenceRangePartitionConstraintBoundaries(t *testing.T) {
 				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					q := "CREATE TABLE rp_combo(" + c.columns + ") PARTITION BY RANGE(k)"
-					if b.PG {
+					if b.PG || c.name == "identity" {
 						step := fixture.Exec(q, 0)
 						step.Prepared = route.prepared
 						run(step)

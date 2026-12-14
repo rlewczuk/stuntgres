@@ -50,10 +50,10 @@ func DetachKindError(view catalog.Read, d *catalog.Relation, opening bool) error
 	}
 }
 
-// StageDetach stages DETACH PARTITION of child from parent. Only
-// descriptors of the immediate edge are replaced. Stores, logical roots,
-// rowtype, stable attributes, local definitions and descendant edges are
-// shared. base is the catalog the stage began from. It holds nothing.
+// StageDetach stages DETACH PARTITION of child from parent. The immediate
+// edge changes and the detached branch loses inherited identities. Stores,
+// logical roots, rowtype, stable attributes, local definitions and descendant
+// edges are shared. base is the catalog the stage began from. It holds nothing.
 func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Relation) error {
 	if err := DetachMembership(parent, child); err != nil {
 		return err
@@ -70,6 +70,7 @@ func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Rela
 	}
 	nextChild := *child
 	nextChild.Membership = nil
+	nextChild.ColumnMeta.Identities = nil
 	nextChild.ObjectRevision++
 	nextChild.History.DetachPredecessor = nil
 	nextChild.History.DetachPublish = 0
@@ -135,6 +136,9 @@ func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Rela
 		if err := stage.Replace(&next); err != nil {
 			return err
 		}
+	}
+	if len(child.ColumnMeta.Identities) != 0 {
+		return stageDetachDescendantIdentities(stage, base, child)
 	}
 	// DETACH never validates/promotes an incomplete ONLY ancestor index merely
 	// because removing a branch makes its coverage complete.

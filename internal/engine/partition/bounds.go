@@ -34,7 +34,7 @@ func ValidateDescriptor(view catalog.Read, d *catalog.Relation) error {
 		return invalid()
 	}
 	if p := d.Partition; p != nil {
-		if len(p.Keys) == 0 || len(p.Keys) > 32 || len(d.ColumnMeta.Generations) != 0 || len(d.ColumnMeta.Identities) != 0 {
+		if len(p.Keys) == 0 || len(p.Keys) > 32 || len(d.ColumnMeta.Generations) != 0 {
 			return invalid()
 		}
 		if p.Strategy == parser.PartitionList && len(p.Keys) != 1 {

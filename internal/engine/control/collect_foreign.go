@@ -77,12 +77,12 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 		place.owner = owner.Name
 	}
 	var linked map[ids.ObjectAddress]sequence.Dump
-	if len(r.ColumnMeta.Identities) != 0 {
+	if r.Membership == nil && len(r.ColumnMeta.Identities) != 0 {
 		linked = make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
-	}
-	for _, identity := range r.ColumnMeta.Identities {
-		relation := c.Catalog.MustRelation(identity.Sequence)
-		linked[identity.Sequence] = sequence.Dump{Schema: c.Catalog.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
+		for _, identity := range r.ColumnMeta.Identities {
+			relation := c.Catalog.MustRelation(identity.Sequence)
+			linked[identity.Sequence] = sequence.Dump{Schema: c.Catalog.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
+		}
 	}
 	if c.ForeignTables == nil {
 		c.ForeignTables = make(map[ids.OID]table.DumpRelation)

@@ -19,6 +19,16 @@ import (
 	"stuntgres/internal/parser"
 )
 
+// Plain members must join before their parent inherits identity. Inheriting
+// siblings can only join afterwards.
+func dumpIdentityBefore(member, sibling *catalog.Relation) bool {
+	return len(member.ColumnMeta.Identities) == 0 && len(sibling.ColumnMeta.Identities) != 0
+}
+
+func dumpDefaultBefore(view catalog.Read, gap, sibling *catalog.Relation) bool {
+	return dumpIdentityBefore(gap, sibling) || exclusionDefaultBefore(view, gap, sibling)
+}
+
 func DumpPredecessors(r dump.Resolver, view catalog.Read, d *catalog.Relation, predecessors []ids.OID) ([]ids.OID, error) {
 	add := func(address ids.ObjectAddress) error {
 		id, err := r.Predecessor(view, address, d.Address())
@@ -37,7 +47,7 @@ func DumpPredecessors(r dump.Resolver, view catalog.Read, d *catalog.Relation, p
 		if d.Membership.DefaultBound {
 			parent := view.MustRelation(d.Membership.Parent)
 			for _, address := range parent.Partition.Children {
-				if address != d.Address() && !exclusionDefaultBefore(view, d, view.MustRelation(address)) {
+				if address != d.Address() && !dumpDefaultBefore(view, d, view.MustRelation(address)) {
 					if err := add(address); err != nil {
 						return nil, err
 					}
@@ -179,6 +189,15 @@ func DumpNeedsAttach(view catalog.Read, d *catalog.Relation) bool {
 	if d.Membership == nil {
 		return false
 	}
+	// ATTACH gives the branch its identity without changing existing
+	// partitions. PARTITION OF would give every later child that identity.
+	if d.Partition != nil && len(d.ColumnMeta.Identities) != 0 {
+		for _, address := range d.Partition.Children {
+			if len(view.MustRelation(address).ColumnMeta.Identities) == 0 {
+				return true
+			}
+		}
+	}
 	for _, c := range d.Constraints.Exclusion {
 		if c.Parent != 0 && c.NoInherit && !freshAdoptedAfterMembership(view, view.MustRelation(c.Index)) || c.Parent == 0 && !c.NoInherit {
 			return true
@@ -189,6 +208,17 @@ func DumpNeedsAttach(view catalog.Read, d *catalog.Relation) bool {
 		}
 	}
 	parent := view.MustRelation(d.Membership.Parent)
+	// An attached identity branch must precede its inheriting children.
+	// Declare all child indexes independently so ATTACH can adopt them.
+	// Otherwise PARTITION OF would defer the branch index until after
+	// child membership, while branch attachment already needs that index.
+	if len(parent.ColumnMeta.Identities) != 0 && DumpNeedsAttach(view, parent) {
+		for _, idx := range index.PartitionIndexDeclarationOrder(view, parent) {
+			if idx.SQLIndex.Constraint == nil && idx.SQLIndex.Valid {
+				return true
+			}
+		}
+	}
 	if (d.RelationKind == catalog.ForeignRelation || d.Membership.DefaultBound) && dumpForeignIndexTable(view, parent) {
 		return true
 	}

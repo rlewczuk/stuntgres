@@ -29,10 +29,13 @@ func DefaultDestination(node expr.Expr, target sqltype.Usage) expr.Expr {
 	}
 }
 
-// ColumnDefault returns the default expression of the column at slot, from the
-// column, then its type's default, then a domain NULL input, with its origin.
+// ColumnDefault returns an ordinary executable default, then its type's default
+// or a domain NULL input, with its origin. Identity generation is bound separately.
 func ColumnDefault(view catalog.Read, d *catalog.Relation, slot int) (expr.Expr, DefaultOrigin) {
 	attribute := d.Attributes[slot]
+	if _, identity := d.ColumnMeta.Identities[attribute]; identity {
+		return nil, DefaultOrigin{}
+	}
 	usage := d.Columns[slot].Usage
 	if definition, ok := d.ColumnMeta.Defaults[attribute]; ok {
 		return definition.Expression, DefaultOrigin{

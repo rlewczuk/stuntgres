@@ -188,6 +188,7 @@ func AttachSchema(ctx context.Context, view catalog.Read, parent, child *catalog
 		return nil, err
 	}
 	next := *child
+	next.ColumnMeta.Identities = inheritedColumnIdentities(parent, child)
 	// PostgreSQL turns matched existing NN/CHECK facts into inherited facts, but
 	// retains their identities and names. NN matching is by mapped attribute.
 	next.Constraints.NotNull = slices.Clone(child.Constraints.NotNull)

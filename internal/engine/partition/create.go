@@ -166,9 +166,17 @@ func StageCreate(
 	}
 	// Invalid keys/bounds and inherited definitions win over this declared
 	// implementation boundary; neither path publishes allocated auxiliaries.
-	d.Unsupported = len(child.ColumnMeta.Generations) != 0 || len(child.ColumnMeta.Identities) != 0
+	d.Unsupported = len(child.ColumnMeta.Generations) != 0
 	for _, element := range s.Elements {
-		if element.Column != nil && sequence.SerialTypeName(element.Column.TypeName) != "" {
+		if element.Column == nil {
+			continue
+		}
+		if sequence.SerialTypeName(element.Column.TypeName) != "" {
+			d.Unsupported = true
+		}
+		if parent != nil && slices.ContainsFunc(element.Column.Constraints, func(c parser.ColumnConstraint) bool {
+			return c.Identity != nil
+		}) {
 			d.Unsupported = true
 		}
 	}
@@ -316,6 +324,9 @@ func stageChild(
 	}
 	if err = table.StageCreateIdentities(h, auth, d, syntax); err != nil {
 		return nil, err
+	}
+	if len(d.ColumnMeta.Identities) == 0 {
+		d.ColumnMeta.Identities = inheritedColumnIdentities(parent, d)
 	}
 	auth = h.Recapture(auth, h.StageRead())
 	view = h.AccessView(auth)

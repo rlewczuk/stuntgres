@@ -38,8 +38,8 @@ type DumpRelation struct {
 	RecipePlaceholders  bool
 	RecipeComponent     ids.ObjectAddress
 	Identities          map[int32]catalog.ColumnIdentity
-	IdentitySequences   map[ids.ObjectAddress]sequence.Dump
-	GinReplay           bool // Pair emitted live-row ordinals to destination identities.
+	IdentitySequences   map[ids.ObjectAddress]sequence.Dump // Only sequences owned by this table.
+	GinReplay           bool                                // Pair emitted live-row ordinals to destination identities.
 }
 
 // VisibleSlots is the single emitted-row order and source-slot authority used

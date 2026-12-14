@@ -69,6 +69,39 @@ func TestIdentityCatalogReciprocalDefinitions(t *testing.T) {
 	}
 }
 
+func TestPartitionIdentityCatalogInheritedDefinitions(t *testing.T) {
+	e := engine.New()
+	for _, query := range []string{
+		"CREATE TABLE root(id int GENERATED ALWAYS AS IDENTITY, k int) PARTITION BY RANGE(k)",
+		"CREATE TABLE branch PARTITION OF root FOR VALUES FROM(1) TO(10) PARTITION BY RANGE(k)",
+		"CREATE TABLE leaf PARTITION OF branch FOR VALUES FROM(1) TO(10)",
+		"CREATE TABLE unrelated(id int GENERATED ALWAYS AS IDENTITY)",
+	} {
+		enginetest.Run(t, e, query)
+	}
+	read := e.CatalogRead()
+	root := read.MustRelation(roleTableRef(t, e, "root").Address)
+	leaf := read.MustRelation(roleTableRef(t, e, "leaf").Address)
+	unrelated := read.MustRelation(roleTableRef(t, e, "unrelated").Address)
+	identity := root.ColumnMeta.Identities[1]
+	if got := leaf.ColumnMeta.Identities[1]; got != identity || got.Sequence == (ids.ObjectAddress{}) {
+		t.Fatalf("leaf identity %+v, want root identity %+v", got, identity)
+	}
+	if err := core.RelationProvider.Validate(read, leaf); err != nil {
+		t.Fatal(err)
+	}
+	for _, forged := range []catalog.ColumnIdentity{
+		{Mode: parser.IdentityByDefault, Sequence: identity.Sequence},
+		unrelated.ColumnMeta.Identities[1],
+	} {
+		bad := *leaf
+		bad.ColumnMeta.Identities = map[int32]catalog.ColumnIdentity{1: forged}
+		if err := core.RelationProvider.Validate(read, &bad); err == nil {
+			t.Fatalf("accepted forged inherited identity %+v", forged)
+		}
+	}
+}
+
 func TestIdentityInsertOnlyAuthority(t *testing.T) {
 	e := engine.New()
 	op, done := roleOperation(t, e, "postgres")

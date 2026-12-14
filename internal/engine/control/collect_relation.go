@@ -369,16 +369,19 @@ func collectTableDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress,
 		c.Graph[dump.Event{OID: oid}] = dump.DeclarationEvents(combined)
 	}
 	c.TableIndices[oid] = len(c.Tables)
-	linked := make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
-	for _, identity := range r.ColumnMeta.Identities {
-		relation := c.source.State.MustRelation(identity.Sequence)
-		linked[identity.Sequence] = sequence.Dump{
-			Owner:   place.owner,
-			Schema:  ns.Name(),
-			Name:    relation.Name(),
-			Options: *relation.Sequence,
-			State:   *c.source.Sequences[identity.Sequence],
-			Comment: relation.Comment,
+	var linked map[ids.ObjectAddress]sequence.Dump
+	if r.Membership == nil && len(r.ColumnMeta.Identities) != 0 {
+		linked = make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
+		for _, identity := range r.ColumnMeta.Identities {
+			relation := c.source.State.MustRelation(identity.Sequence)
+			linked[identity.Sequence] = sequence.Dump{
+				Owner:   place.owner,
+				Schema:  ns.Name(),
+				Name:    relation.Name(),
+				Options: *relation.Sequence,
+				State:   *c.source.Sequences[identity.Sequence],
+				Comment: relation.Comment,
+			}
 		}
 	}
 	var versions []storage.RowVersion

@@ -35,6 +35,8 @@ Pruning never relaxes query locks, source authority or tuple visibility.
   allocating per row. Row generation and write movement retain DML's order.
 - Stable attributes, partition membership and constraint origins retain exact
   immediate-parent provenance, not same-name/global-OID inference.
+- Inherited identity columns use the defining column's sequence. Detaching a
+  branch clears its inherited identities and preserves its ordinary defaults.
 - Lock orchestration captures original identities, waits unlocked in the prescribed
   parent/candidate/default/descendant order, then rechecks authority before effects.
 - Adoption preserves provider/backing identities and complete coverage;

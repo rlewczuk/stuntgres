@@ -301,19 +301,11 @@ func foreignMembershipEdges(view catalog.Read, graph dump.Graph, declarations []
 			graph[event] = []dump.Event{declaration, {OID: d.Membership.Parent.ObjectID}}
 			graph[dump.Event{OID: declaration.OID, Phase: dump.TableCompletion}] = []dump.Event{event}
 		}
-		if d.Membership.DefaultBound {
-			parent := view.MustRelation(d.Membership.Parent)
-			for _, child := range parent.Partition.Children {
-				if child != d.Address() {
-					graph.Add(event, membershipEvent(view, view.MustRelation(child)))
-				}
-			}
-		}
+		attachmentTopology(view, graph, event, d, true)
 	}
 }
 
-// attachmentEdges orders each attached table after its declaration, its
-// parent, its own partitions and the other members of a default-bound parent.
+// attachmentEdges initializes the provisional membership dependencies.
 func attachmentEdges(view catalog.Read, graph dump.Graph, tables []table.DumpRelation) {
 	for _, t := range tables {
 		d := t.Descriptor
@@ -322,17 +314,35 @@ func attachmentEdges(view catalog.Read, graph dump.Graph, tables []table.DumpRel
 			continue
 		}
 		graph[event] = []dump.Event{{OID: d.Address().ObjectID}, {OID: d.Membership.Parent.ObjectID}}
-		if d.Partition != nil {
-			for _, child := range d.Partition.Children {
-				graph.Add(event, membershipEvent(view, view.MustRelation(child)))
+		attachmentTopology(view, graph, event, d, false)
+	}
+}
+
+// ATTACH inherits identity only on the immediate member. Rebuild plain
+// children first and delay inheriting children until the branch is attached.
+// Both the provisional graph and the final row-aware graph need these edges.
+func attachmentTopology(view catalog.Read, graph dump.Graph, event dump.Event, d *catalog.Relation, final bool) {
+	parent := view.MustRelation(d.Membership.Parent)
+	if len(d.ColumnMeta.Identities) != 0 {
+		graph.Add(event, membershipEvent(view, parent))
+	}
+	if d.Partition != nil {
+		if final && len(d.ColumnMeta.Identities) == 0 && !replayTopologyReady(view, d) {
+			graph.Add(event, dump.Event{OID: event.OID, Phase: dump.TableCompletion})
+		} else {
+			for _, address := range d.Partition.Children {
+				child := view.MustRelation(address)
+				if len(child.ColumnMeta.Identities) == 0 {
+					graph.Add(event, membershipEvent(view, child))
+				}
 			}
 		}
-		if d.Membership.DefaultBound {
-			parent := view.MustRelation(d.Membership.Parent)
-			for _, child := range parent.Partition.Children {
-				if child != d.Address() && !exclusionDefaultBefore(view, d, view.MustRelation(child)) {
-					graph.Add(event, membershipEvent(view, view.MustRelation(child)))
-				}
+	}
+	if d.Membership.DefaultBound {
+		for _, address := range parent.Partition.Children {
+			child := view.MustRelation(address)
+			if address != d.Address() && !dumpDefaultBefore(view, d, child) {
+				graph.Add(event, membershipEvent(view, child))
 			}
 		}
 	}
@@ -427,6 +437,11 @@ func markLateDeclarations(view catalog.Read, graph dump.Graph, declarations []du
 			descriptor.Membership != nil &&
 			!DumpNeedsAttach(view, descriptor) {
 			parent := view.MustRelation(descriptor.Membership.Parent)
+			// PARTITION OF installs membership during the declaration.
+			if len(descriptor.ColumnMeta.Identities) != 0 && DumpNeedsAttach(view, parent) {
+				graph.Add(event, membershipEvent(view, parent))
+				lateDeclarations[event.OID] = true
+			}
 			if freshReplayDelaysMembership(view, parent) {
 				lateDeclarations[event.OID] = true
 			}
@@ -857,23 +872,8 @@ func completionEdges(
 			if t.HasInvalidConstraints() && !src.checkAfterMembership {
 				graph.Add(event, dump.Event{OID: oid, Phase: dump.InvalidConstraints})
 			}
-			if t.Descriptor.Partition != nil {
-				if replayTopologyReady(view, t.Descriptor) {
-					for _, child := range t.Descriptor.Partition.Children {
-						graph.Add(event, membershipEvent(view, view.MustRelation(child)))
-					}
-				} else {
-					graph.Add(event, complete)
-				}
-			}
+			attachmentTopology(view, graph, event, t.Descriptor, true)
 			parent := view.MustRelation(t.Descriptor.Membership.Parent)
-			if t.Descriptor.Membership.DefaultBound {
-				for _, child := range parent.Partition.Children {
-					if child != t.Descriptor.Address() && !exclusionDefaultBefore(view, t.Descriptor, view.MustRelation(child)) {
-						graph.Add(event, membershipEvent(view, view.MustRelation(child)))
-					}
-				}
-			}
 			for _, idx := range indexes {
 				indexOID := idx.Address().ObjectID
 				backing := index.PartitionDumpIndexBacking(view, idx.Address(), t.Descriptor.Address())
@@ -998,9 +998,12 @@ func foreignBackingEdges(view catalog.Read, graph dump.Graph, indexes []*catalog
 				}
 				dependency := dump.Event{OID: backing.Address().ObjectID, Phase: dump.IndexAttachment}
 				if sets.autoBackings[backing.Address().ObjectID] {
-					if table.Membership.DefaultBound {
+					// When membership must follow the foreign member, capture the
+					// backing first and let ATTACH adopt it later.
+					if table.Membership.DefaultBound || dumpIdentityBefore(foreign, table) {
 						dependency = dump.Event{OID: backing.Address().ObjectID}
-						if table.Partition != nil {
+						// An identity branch must attach before its inheriting children.
+						if table.Partition != nil && len(table.ColumnMeta.Identities) == 0 {
 							graph.Add(membershipEvent(view, table), dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion})
 						}
 					} else {

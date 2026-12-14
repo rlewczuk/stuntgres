@@ -233,22 +233,24 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 			row.text(40, "NO")
 			row.text(41, "NEVER")
 			if identity, ok := relation.ColumnMeta.Identities[attribute]; ok {
-				sequence, ok := in.Catalog.Relation(identity.Sequence)
-				if !ok || sequence.Sequence == nil {
-					return nil, fmt.Errorf("stuntgres: missing columns identity sequence")
-				}
-				options := sequence.Sequence
 				row.text(34, "YES")
 				row.text(35, "BY DEFAULT")
 				if identity.Mode == parser.IdentityAlways {
 					row.text(35, "ALWAYS")
 				}
-				row.text(36, strconv.FormatInt(options.Start, 10))
-				row.text(37, strconv.FormatInt(options.Increment, 10))
-				row.text(38, strconv.FormatInt(options.Max, 10))
-				row.text(39, strconv.FormatInt(options.Min, 10))
-				if options.Cycle {
-					row.text(40, "YES")
+				if relation.Membership == nil {
+					sequence, ok := in.Catalog.Relation(identity.Sequence)
+					if !ok || sequence.Sequence == nil {
+						return nil, fmt.Errorf("stuntgres: missing columns identity sequence")
+					}
+					options := sequence.Sequence
+					row.text(36, strconv.FormatInt(options.Start, 10))
+					row.text(37, strconv.FormatInt(options.Increment, 10))
+					row.text(38, strconv.FormatInt(options.Max, 10))
+					row.text(39, strconv.FormatInt(options.Min, 10))
+					if options.Cycle {
+						row.text(40, "YES")
+					}
 				}
 			} else if generation, ok := relation.ColumnMeta.Generations[attribute]; ok {
 				text, err := in.Runtime.ColumnExpression(in.Context, in.Catalog, relation, generation.Expression)
@@ -257,7 +259,8 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 				}
 				row.text(41, "ALWAYS")
 				row.text(42, text)
-			} else if definition, ok := relation.ColumnMeta.Defaults[attribute]; ok {
+			}
+			if definition, ok := relation.ColumnMeta.Defaults[attribute]; ok {
 				text, err := in.Runtime.ColumnExpression(in.Context, in.Catalog, relation, definition.Expression)
 				if err != nil {
 					return nil, err
