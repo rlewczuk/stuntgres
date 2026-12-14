@@ -753,6 +753,10 @@ func (r Deparser) coercionExprSQL(
 		literal.Usage = n.Usage
 		return r.Literal(ctx, literal)
 	}
+	if literal, ok := n.Child.(plan.LiteralExpr); ok && n.ContextualTextLiteral && n.Mode == sqltype.Implicit {
+		literal.Usage = n.Usage
+		return r.Literal(ctx, literal)
+	}
 	if n.Mode == sqltype.Implicit && !showImplicit {
 		// Const coercions have type-owned annotations; casts of Vars for operator
 		// resolution are invisible in PostgreSQL presentation.
@@ -1170,20 +1174,24 @@ func (r Deparser) binarySQL(
 	ctx context.Context,
 	left, right expr.Expr, op string, precedence int, enclosing DeparseParent,
 ) (string, error) {
+	operandRenderer := r
+	if precedence >= 4 {
+		operandRenderer.ShowImplicit = true
+	}
 	var a, b string
 	var err error
 	if precedence == 4 {
-		a, err = r.comparisonOperandSQL(ctx, left, right)
+		a, err = operandRenderer.comparisonOperandSQL(ctx, left, right)
 	} else {
-		a, err = r.SQL(ctx, left, DeparseParent{Precedence: precedence, Operator: op})
+		a, err = operandRenderer.SQL(ctx, left, DeparseParent{Precedence: precedence, Operator: op})
 	}
 	if err != nil {
 		return "", err
 	}
 	if precedence == 4 {
-		b, err = r.comparisonOperandSQL(ctx, right, left)
+		b, err = operandRenderer.comparisonOperandSQL(ctx, right, left)
 	} else {
-		b, err = r.SQL(ctx, right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
+		b, err = operandRenderer.SQL(ctx, right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
 	}
 	if err != nil {
 		return "", err

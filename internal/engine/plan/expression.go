@@ -81,6 +81,10 @@ type CoercionExpr struct {
 	// XMLSerializeResult owns XMLSERIALIZE's ordinary implicit result
 	// conversion. Its child is the actual selected coercion, not raw syntax.
 	XMLSerializeResult bool
+	// ContextualTextLiteral marks an implicit varchar-to-text coercion around an
+	// untyped literal that was contextualized to varchar for stored CHECK replay,
+	// so deparsing presents it as a text literal ('...'::text) like PostgreSQL.
+	ContextualTextLiteral bool
 }
 
 // COLLATE changes analyzed usage only; values retain the same type and datum.

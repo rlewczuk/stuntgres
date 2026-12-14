@@ -88,13 +88,18 @@ func (b *Binder) bindComparisonOperandCandidates(
 	if err != nil {
 		return nil, err
 	}
-	if b.capturesReleaseScalar() {
-		for side, node := range [2]*expr.Expr{&l, &r} {
-			if contextual[side] {
-				if *node, err = b.releaseTextLiteral(*node); err != nil {
-					return nil, err
-				}
+	for side, node := range [2]*expr.Expr{&l, &r} {
+		if !contextual[side] {
+			continue
+		}
+		if b.capturesReleaseScalar() {
+			if *node, err = b.releaseTextLiteral(*node); err != nil {
+				return nil, err
 			}
+		}
+		if coercion, ok := (*node).(plan.CoercionExpr); ok && coercion.Mode == sqltype.Implicit {
+			coercion.ContextualTextLiteral = true
+			*node = coercion
 		}
 	}
 	input, err := b.ComparisonInfo(l, r)
