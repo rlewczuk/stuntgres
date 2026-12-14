@@ -134,6 +134,16 @@ func TestPGAggregateReleasedOwnership(t *testing.T) {
 	}
 	for _, want := range []catalog.AggregateDefinition{
 		{
+			Function: 2050, Kind: "n",
+			Functions:   [8]ids.OID{515, 0, 515},
+			FinalModify: "r", MovingFinalModify: "r", SortOperator: 1073, TransitionType: 2277,
+		},
+		{
+			Function: 2051, Kind: "n",
+			Functions:   [8]ids.OID{516, 0, 516},
+			FinalModify: "r", MovingFinalModify: "r", SortOperator: 1072, TransitionType: 2277,
+		},
+		{
 			Function: 5099, Kind: "n",
 			Functions:   [8]ids.OID{5097, 0, 5097},
 			FinalModify: "r", MovingFinalModify: "r", SortOperator: 5074, TransitionType: 5069,
@@ -148,7 +158,7 @@ func TestPGAggregateReleasedOwnership(t *testing.T) {
 			t.Fatalf("aggregate %d release seed got %+v want %+v", want.Function, got, want)
 		}
 	}
-	for _, id := range []ids.OID{2125, 2141, 2050, 2051, 6373, 6374, 2797, 2798, 3526, 3527, 3564, 3565, 4189, 4190, 3101, 3102, 3103, 3104, 2333, 2334} {
+	for _, id := range []ids.OID{2125, 2141, 6373, 6374, 2797, 2798, 3526, 3527, 3564, 3565, 4189, 4190, 3101, 3102, 3103, 3104, 2333, 2334} {
 		if _, exists := seen[id]; exists {
 			t.Fatal("unimplemented/scalar/helper aggregate admitted", id)
 		}

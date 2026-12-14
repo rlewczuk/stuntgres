@@ -7,12 +7,16 @@ import (
 	"strings"
 	"testing"
 
+	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
@@ -127,4 +131,49 @@ func insertSelectEvaluationFixture(t *testing.T, sql string) (analyze.Binding, *
 	relation := e.Catalog.State.MustRelation(ref.Address)
 	e.Mu.Unlock()
 	return analyze.Binding{Query: q, Relation: relation, Ref: ref, Targets: []int{0}}, source
+}
+
+// Array operands select the anyarray declaration and keep the argument's
+// physical array type, collapsing domains over arrays. Non-comparable element
+// types still bind; their comparison is demanded only when two inputs meet.
+func TestExtremaArraySignatures(t *testing.T) {
+	e := engine.New()
+	enginetest.Run(t, e, "CREATE DOMAIN extrema_names AS name[]")
+	b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
+	b.Clause.AggregateClause = "SELECT"
+	bind := func(call string) (plan.AggregateCall, sqltype.Usage) {
+		t.Helper()
+		raw := enginetest.Statement(t, "SELECT "+call).(*parser.Select).Targets[0]
+		bound, err := b.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
+		if err != nil {
+			t.Fatal(call, err)
+		}
+		aggregate := bound.(plan.AggregateExpr)
+		return b.Grouping.Aggregates[aggregate.Slot], aggregate.ResultUsage()
+	}
+	for _, tc := range []struct {
+		call, name string
+		element    sqltype.ID
+	}{
+		{"max(ARRAY[1,2])", "max", sqltype.Int4},
+		{"min(ARRAY['a'::name])", "min", sqltype.Name},
+		{"max('{a}'::extrema_names)", "max", sqltype.Name},
+		{"max(ARRAY['{}'::json])", "max", sqltype.JSON},
+	} {
+		t.Run(tc.call, func(t *testing.T) {
+			call, usage := bind(tc.call)
+			typ := usage.Type
+			if !typ.IsArray() || typ.IsDomain() || typ.Element().ID() != tc.element {
+				t.Fatalf("%s result type %v", tc.call, typ)
+			}
+			if call.Routine == (ids.ObjectRef{}) || call.Procedure == nil ||
+				call.Procedure.Name() != tc.name || call.Procedure.Signature != "2277" ||
+				call.Procedure.RoutineKind != catalog.AggregateRoutine {
+				t.Fatalf("%s selected routine %v %v", tc.call, call.Routine, call.Procedure)
+			}
+			if argument := call.Arguments[0].ResultUsage().Type; argument.ID() != typ.ID() {
+				t.Fatalf("%s argument type %v", tc.call, argument)
+			}
+		})
+	}
 }

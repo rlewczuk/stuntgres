@@ -4,8 +4,11 @@ package reference_test
 // defaults, and released pg_proc/pg_type/pg_operator identities. Never import
 // native definition records here. All 22 fields are explicit, including NULL seeds.
 // https://github.com/postgres/postgres/blob/REL_18_0/src/include/catalog/pg_aggregate.dat
-// The xid8 rows use the corresponding PostgreSQL REL_18_6 release definitions.
+// The xid8 and anyarray extrema rows use the corresponding PostgreSQL REL_18_6
+// release definitions.
 var pgAggregateReleased = [][]any{
+	{int64(2050), "n", int64(0), int64(515), int64(0), int64(515), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(1073), int64(2277), int64(0), int64(0), int64(0), nil, nil},                         // max(anyarray)
+	{int64(2051), "n", int64(0), int64(516), int64(0), int64(516), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(1072), int64(2277), int64(0), int64(0), int64(0), nil, nil},                         // min(anyarray)
 	{int64(2100), "n", int64(0), int64(2746), int64(3389), int64(2785), int64(2786), int64(2787), int64(2746), int64(3387), int64(3389), false, false, "r", "r", int64(0), int64(2281), int64(48), int64(2281), int64(48), nil, nil},   // avg(int8)
 	{int64(2101), "n", int64(0), int64(1963), int64(1964), int64(3324), int64(0), int64(0), int64(1963), int64(3571), int64(1964), false, false, "r", "r", int64(0), int64(1016), int64(0), int64(1016), int64(0), "{0,0}", "{0,0}"},   // avg(int4)
 	{int64(2102), "n", int64(0), int64(1962), int64(1964), int64(3324), int64(0), int64(0), int64(1962), int64(3570), int64(1964), false, false, "r", "r", int64(0), int64(1016), int64(0), int64(1016), int64(0), "{0,0}", "{0,0}"},   // avg(int2)
@@ -113,7 +116,7 @@ var pgAggregateReleased = [][]any{
 	{int64(2827), "n", int64(0), int64(2806), int64(2815), int64(3342), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(1022), int64(0), int64(0), int64(0), "{0,0,0,0,0,0}", nil},           // covar_pop
 	{int64(2828), "n", int64(0), int64(2806), int64(2816), int64(3342), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(1022), int64(0), int64(0), int64(0), "{0,0,0,0,0,0}", nil},           // covar_samp
 	{int64(2829), "n", int64(0), int64(2806), int64(2817), int64(3342), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(1022), int64(0), int64(0), int64(0), "{0,0,0,0,0,0}", nil},           // corr
-	{int64(2901), "n", int64(0), int64(2900), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(142), int64(0), int64(0), int64(0), nil, nil}, // xmlagg(xml), REL_18_6 pg_aggregate.dat
+	{int64(2901), "n", int64(0), int64(2900), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(142), int64(0), int64(0), int64(0), nil, nil},                              // xmlagg(xml), REL_18_6 pg_aggregate.dat
 	{int64(3175), "n", int64(0), int64(3173), int64(3174), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(2281), int64(0), int64(0), int64(0), nil, nil},                          // json_agg
 	{int64(3197), "n", int64(0), int64(3180), int64(3196), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(2281), int64(0), int64(0), int64(0), nil, nil},                          // json_object_agg
 	{int64(3267), "n", int64(0), int64(3265), int64(3266), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(2281), int64(0), int64(0), int64(0), nil, nil},                          // jsonb_agg
@@ -135,8 +138,8 @@ var pgAggregateReleased = [][]any{
 	{int64(4301), "n", int64(0), int64(4299), int64(4300), int64(0), int64(0), int64(0), int64(0), int64(0), int64(0), true, false, "r", "r", int64(0), int64(2281), int64(0), int64(0), int64(0), nil, nil},                           // range_agg(anyrange)
 	{int64(4389), "n", int64(0), int64(4388), int64(0), int64(4388), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(4537), int64(0), int64(0), int64(0), nil, nil},                          // range_intersect_agg(anymultirange)
 	{int64(4450), "n", int64(0), int64(4401), int64(0), int64(4401), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(3831), int64(0), int64(0), int64(0), nil, nil},                          // range_intersect_agg(anyrange)
-	{int64(5099), "n", int64(0), int64(5097), int64(0), int64(5097), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(5074), int64(5069), int64(0), int64(0), int64(0), nil, nil},                    // max(xid8)
-	{int64(5100), "n", int64(0), int64(5098), int64(0), int64(5098), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(5073), int64(5069), int64(0), int64(0), int64(0), nil, nil},                    // min(xid8)
+	{int64(5099), "n", int64(0), int64(5097), int64(0), int64(5097), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(5074), int64(5069), int64(0), int64(0), int64(0), nil, nil},                       // max(xid8)
+	{int64(5100), "n", int64(0), int64(5098), int64(0), int64(5098), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(5073), int64(5069), int64(0), int64(0), int64(0), nil, nil},                       // min(xid8)
 	{int64(6164), "n", int64(0), int64(1894), int64(0), int64(1894), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(21), int64(0), int64(0), int64(0), nil, nil},                            // bit_xor(int2)
 	{int64(6165), "n", int64(0), int64(1900), int64(0), int64(1900), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(23), int64(0), int64(0), int64(0), nil, nil},                            // bit_xor(int4)
 	{int64(6166), "n", int64(0), int64(1906), int64(0), int64(1906), int64(0), int64(0), int64(0), int64(0), int64(0), false, false, "r", "r", int64(0), int64(20), int64(0), int64(0), int64(0), nil, nil},                            // bit_xor(int8)

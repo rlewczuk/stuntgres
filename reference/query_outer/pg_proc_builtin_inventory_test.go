@@ -311,8 +311,11 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// 4014 (regclass,int8->void).
 	// Builtin type-input exposure adds 89 metadata-only parallel-safe internal
 	// declarations referenced by pg_type.typinput (no scalar providers).
-	if len(facts) != 2426 {
-		t.Fatalf("released represented overloads: got %d, want 2426", len(facts))
+	// Array extrema add the released non-strict IMMUTABLE/parallel-safe
+	// ANYARRAY-to-ANYARRAY aggregate declarations 2050 (max) and 2051 (min)
+	// with prosrc='aggregate_dummy'.
+	if len(facts) != 2428 {
+		t.Fatalf("released represented overloads: got %d, want 2428", len(facts))
 	}
 	return facts
 }

@@ -17,12 +17,12 @@ func TestReferenceExtremaMaxCapabilities(t *testing.T) {
 			query, typ, message string
 			value               any
 		}{
-			{"SELECT max('{z}'::name[]) FROM extrema_cap", "_NAME", "max for name[] is unsupported", []byte("{z}")},
-			{"SELECT max(NULL::name[]) FROM extrema_cap", "_NAME", "max for name[] is unsupported", nil},
-			{"SELECT max(NULL::extrema_cap_names) FROM extrema_cap", "_NAME", "max for name[] is unsupported", nil},
+			{"SELECT max('{z}'::name[]) FROM extrema_cap", "_NAME", "", extremaRawDatum(t, pg, "_NAME", "{z}")},
+			{"SELECT max(NULL::name[]) FROM extrema_cap", "_NAME", "", nil},
+			{"SELECT max(NULL::extrema_cap_names) FROM extrema_cap", "_NAME", "", nil},
 			{"SELECT max(NULL::pg_node_tree) FROM extrema_cap", "TEXT", "max for pg_node_tree is unsupported", nil},
 		} {
-			if pg {
+			if pg || tc.message == "" {
 				extremaResult(t, p, conn, recorder, pg, tc.query, []string{"max"}, []string{tc.typ}, [][]any{{tc.value}})
 			} else {
 				want := fixture.ControlsReferenceDiagnostic("0A000", tc.message)

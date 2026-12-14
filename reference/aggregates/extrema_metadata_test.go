@@ -82,9 +82,9 @@ func TestReferenceExtremaBoundaries(t *testing.T) {
 			query, typ, message, position string
 			rows                          [][]any
 		}{
-			{"SELECT min('{a,b}'::name[]),max('{z}'::name[]) FROM extrema_boundary", "_NAME", "min for name[] is unsupported", "8", [][]any{{[]byte("{a,b}"), []byte("{z}")}}},
-			{"SELECT min(NULL::name[]),max(NULL::name[]) FROM extrema_boundary", "_NAME", "min for name[] is unsupported", "8", [][]any{{nil, nil}}},
-			{"SELECT min(NULL::extrema_names),max(NULL::extrema_names) FROM extrema_boundary", "_NAME", "min for name[] is unsupported", "8", [][]any{{nil, nil}}},
+			{"SELECT min('{a,b}'::name[]),max('{z}'::name[]) FROM extrema_boundary", "_NAME", "", "", [][]any{{extremaRawDatum(t, pg, "_NAME", "{a,b}"), extremaRawDatum(t, pg, "_NAME", "{z}")}}},
+			{"SELECT min(NULL::name[]),max(NULL::name[]) FROM extrema_boundary", "_NAME", "", "", [][]any{{nil, nil}}},
+			{"SELECT min(NULL::extrema_names),max(NULL::extrema_names) FROM extrema_boundary", "_NAME", "", "", [][]any{{nil, nil}}},
 			{"SELECT min(NULL::pg_node_tree),max(NULL::pg_node_tree) FROM extrema_boundary", "TEXT", "min for pg_node_tree is unsupported", "8", [][]any{{nil, nil}}},
 			{"SELECT min(conbin),max(conbin) FROM pg_catalog.pg_constraint WHERE conrelid='extrema_boundary'::regclass", "TEXT", "min for pg_node_tree is unsupported", "8", [][]any{{tree, tree}}},
 			{"SELECT min(1),max(2)", "INT4", "", "", [][]any{{int64(1), int64(2)}}},

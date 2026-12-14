@@ -55,7 +55,11 @@ func buildExtremaCall(b AggregateBinder, raw parser.AggregateExpr, binding Windo
 	}
 	provider := newExtremaProvider(usage, comparison, operation == AggregateMax)
 	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, selected.ID())
+	formal := selected.ID()
+	if usage.Type != nil && usage.Type.IsArray() {
+		formal = sqltype.AnyArray
+	}
+	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formal)
 	if err != nil {
 		return AggregateCall{}, expr.Info{}, err
 	}
@@ -92,18 +96,22 @@ func resolveExtremaSignature(b Binder, raw parser.AggregateExpr, name parser.Obj
 	selected := b.Type(sqltype.Text)
 	if typ := operand.Usage.Type; typ != nil {
 		base := typ.BaseType()
-		switch base.ID() {
-		case sqltype.Int2, sqltype.Int4, sqltype.Int8, sqltype.Oid, sqltype.Float4, sqltype.Float8, sqltype.Numeric,
-			sqltype.Text, sqltype.BPChar, sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Bytea, sqltype.Xid8:
+		if base.IsArray() {
 			selected = base
-		case sqltype.VarChar, sqltype.Name, sqltype.Char:
-			selected = b.Type(sqltype.Text)
-		case sqltype.Regclass:
-			selected = b.Type(sqltype.Oid)
-		case sqltype.NameArray, sqltype.PgNodeTree:
-			return nil, expr.ErrorAt("0A000", raw.Name+" for "+base.DiagnosticName()+" is unsupported", raw.Pos)
-		default:
-			return nil, ResolutionError(name, raw.Pos, types, false)
+		} else {
+			switch base.ID() {
+			case sqltype.Int2, sqltype.Int4, sqltype.Int8, sqltype.Oid, sqltype.Float4, sqltype.Float8, sqltype.Numeric,
+				sqltype.Text, sqltype.BPChar, sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Bytea, sqltype.Xid8:
+				selected = base
+			case sqltype.VarChar, sqltype.Name, sqltype.Char:
+				selected = b.Type(sqltype.Text)
+			case sqltype.Regclass:
+				selected = b.Type(sqltype.Oid)
+			case sqltype.PgNodeTree:
+				return nil, expr.ErrorAt("0A000", raw.Name+" for "+base.DiagnosticName()+" is unsupported", raw.Pos)
+			default:
+				return nil, ResolutionError(name, raw.Pos, types, false)
+			}
 		}
 	}
 	return coerceConditional(b, operand, selected.Usage(), raw.Name)

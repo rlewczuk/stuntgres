@@ -450,6 +450,8 @@
 2047	timetz	11	12	1	0	0	0	f	false	false	true	false	s	s	1	0	1266	1083	\N	\N	\N	false	\N	time_timetz	\N	false	\N
 2048	isfinite	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	16	1114	\N	\N	\N	false	\N	timestamp_finite	\N	false	\N
 2049	to_char	11	12	1	0	0	0	f	false	false	true	false	s	s	2	0	25	1114 25	\N	\N	\N	false	\N	timestamp_to_char	\N	false	\N
+2050	max	11	12	1	0	0	0	a	false	false	false	false	i	s	1	0	2277	2277	\N	\N	\N	false	\N	aggregate_dummy	\N	false	\N
+2051	min	11	12	1	0	0	0	a	false	false	false	false	i	s	1	0	2277	2277	\N	\N	\N	false	\N	aggregate_dummy	\N	false	\N
 2052	timestamp_eq	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1114 1114	\N	\N	\N	false	\N	timestamp_eq	\N	false	\N
 2053	timestamp_ne	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1114 1114	\N	\N	\N	false	\N	timestamp_ne	\N	false	\N
 2054	timestamp_lt	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	1114 1114	\N	\N	\N	false	\N	timestamp_lt	\N	false	\N
