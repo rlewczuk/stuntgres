@@ -34,3 +34,8 @@ func Diagnostic(err error) *sqlstate.Error {
 	}
 	return &sqlstate.Error{Code: code, Message: message}
 }
+
+func fatalDiagnostic(d sqlstate.Error) sqlstate.Error {
+	d.Severity, d.SeverityUnlocalized = "FATAL", "FATAL"
+	return d
+}

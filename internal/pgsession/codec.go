@@ -41,8 +41,7 @@ func (c *TextCodec) ErrorBody(err error, fatal bool) ([]byte, error) {
 	}
 	copy := *d
 	if fatal {
-		copy.Severity = "FATAL"
-		copy.SeverityUnlocalized = "FATAL"
+		copy = fatalDiagnostic(copy)
 	}
 	body, conversionErr := c.encodedDiagnostic(copy, "ERROR")
 	if conversionErr == nil {

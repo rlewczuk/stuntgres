@@ -65,8 +65,7 @@ func (s *Session) Fatal(err error) {
 	if s.observer != nil {
 		err = s.observer.SelectSQLError(err)
 	}
-	fatal := *Diagnostic(err)
-	fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+	fatal := fatalDiagnostic(*Diagnostic(err))
 	_ = s.WriteSQLError(s.ctx, "", &fatal)
 }
 

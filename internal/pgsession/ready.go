@@ -66,8 +66,7 @@ func (s *Session) sendSettings(values []parameterValue) error {
 
 func (s *Session) SendReady() error {
 	if err := s.session.Check(s.ctx); err != nil {
-		fatal := *Diagnostic(err)
-		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+		fatal := fatalDiagnostic(*Diagnostic(err))
 		return &fatal
 	}
 	var state byte
@@ -128,8 +127,7 @@ func (s *Session) DrainNotifications() (<-chan struct{}, error) {
 		}
 		if conversionErr != nil {
 			s.Fatal(conversionErr)
-			fatal := *Diagnostic(conversionErr)
-			fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+			fatal := fatalDiagnostic(*Diagnostic(conversionErr))
 			return nil, &fatal
 		}
 		if err := s.transport.Send('A', body); err != nil {

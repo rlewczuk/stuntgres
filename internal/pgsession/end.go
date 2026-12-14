@@ -41,8 +41,7 @@ func WatchEnd(ctx context.Context, s *session.Session, hooks EndHooks) (<-chan e
 		if ctx.Err() != nil {
 			return
 		}
-		fatal := *Diagnostic(s.Check(context.Background()))
-		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+		fatal := fatalDiagnostic(*Diagnostic(s.Check(context.Background())))
 		if hooks.Terminate != nil {
 			hooks.Terminate(&fatal)
 		}
