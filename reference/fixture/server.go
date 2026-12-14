@@ -350,12 +350,40 @@ func (f *ServerFixture) start(t *testing.T, restore bool) {
 	}
 	args = append(args, f.args...)
 	f.startProcess(t, args)
-	f.Address = f.tcpReady(t)
+	f.SetAddress(f.tcpReady(t))
+}
+
+// SetAddress updates the fixture's native server listen address and DSN.
+func (f *ServerFixture) SetAddress(address string) {
+	f.Address = address
 	u := url.URL{Scheme: "postgres", Host: f.Address, Path: "/" + ServerDatabase, User: url.UserPassword(ServerUser, ServerPassword)}
 	q := u.Query()
 	q.Set("sslmode", "disable")
 	u.RawQuery = q.Encode()
 	f.DSN = u.String()
+}
+
+// SetAddressFromOutput extracts the bound TCP address from JSONL server startup
+// output, updates f.Address and f.DSN, and returns it.
+func (f *ServerFixture) SetAddressFromOutput(t *testing.T, output string) string {
+	t.Helper()
+	s := bufio.NewScanner(strings.NewReader(output))
+	s.Buffer(make([]byte, 4096), 16<<20)
+	for s.Scan() {
+		var e map[string]any
+		if err := json.Unmarshal([]byte(s.Text()), &e); err != nil {
+			continue
+		}
+		if addr, ok := eventListenAddress(e); ok {
+			f.SetAddress(addr)
+			return addr
+		}
+	}
+	if err := s.Err(); err != nil {
+		t.Fatalf("scan server startup output: %v\n%s", err, output)
+	}
+	t.Fatalf("server startup output missing listen address\n%s", output)
+	return ""
 }
 
 func (f *ServerFixture) startProcess(t *testing.T, args []string) {
@@ -401,19 +429,24 @@ func (f *ServerFixture) startProcess(t *testing.T, args []string) {
 	go func() { err := cmd.Wait(); f.readers.Wait(); f.done <- err }()
 }
 
+func eventListenAddress(e map[string]any) (string, bool) {
+	for _, key := range []string{"address", "listen"} {
+		if s, ok := e[key].(string); ok {
+			if _, _, err := net.SplitHostPort(s); err == nil {
+				return s, true
+			}
+		}
+	}
+	return "", false
+}
+
 func (f *ServerFixture) tcpReady(t *testing.T) string {
 	t.Helper()
 	var address string
 	f.WaitEvent(t, func(e map[string]any) bool {
-		for _, key := range []string{"address", "listen"} {
-			if s, ok := e[key].(string); ok {
-				if _, _, err := net.SplitHostPort(s); err == nil {
-					address = s
-					return true
-				}
-			}
-		}
-		return false
+		var ok bool
+		address, ok = eventListenAddress(e)
+		return ok
 	})
 	return address
 }

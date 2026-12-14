@@ -233,8 +233,11 @@ func TestReferenceServerDaemon(t *testing.T) {
 		return
 	}
 	f.Stop(t)
-	args := []string{"start", "-l", f.Address, "-u", f.Userfile, "-d", f.Dumpdir, "-L", f.Logdir, "-p", f.PIDFile}
-	serverCLIWant(t, f, args...)
+	startArgs := func(addr string) []string {
+		return []string{"start", "-l", addr, "-u", f.Userfile, "-d", f.Dumpdir, "-L", f.Logdir, "-p", f.PIDFile}
+	}
+	out := serverCLIWant(t, f, startArgs("127.0.0.1:0")...)
+	f.SetAddressFromOutput(t, out)
 	t.Cleanup(func() { f.RunCLI(t, "stop", "-p", f.PIDFile) })
 	w := serverAuthenticated(t, f.DSNFor(b))
 	serverScalar(t, w, "SELECT 42", "42")
@@ -254,7 +257,7 @@ func TestReferenceServerDaemon(t *testing.T) {
 	if _, e = os.Stat(fmt.Sprintf("/proc/%d", int(number))); e != nil {
 		t.Fatal(e)
 	}
-	out, e := f.RunCLI(t, args...)
+	out, e = f.RunCLI(t, startArgs(f.Address)...)
 	if e == nil {
 		t.Fatalf("conflicting daemon succeeded: %s", out)
 	}
@@ -272,12 +275,12 @@ func TestReferenceServerDaemon(t *testing.T) {
 		t.Fatal("daemon stop did not dump")
 	}
 	// A child that cannot bind must report failure, not readiness success.
-	listener, e := net.Listen("tcp", f.Address)
+	listener, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
 	defer listener.Close()
-	out, e = f.RunCLI(t, args...)
+	out, e = f.RunCLI(t, startArgs(listener.Addr().String())...)
 	if e == nil {
 		t.Fatalf("listen failure reported success: %s", out)
 	}
@@ -286,7 +289,8 @@ func TestReferenceServerDaemon(t *testing.T) {
 	}
 	listener.Close()
 	before := len(serverDumpFiles(t, f.Dumpdir, fixture.ServerDatabase))
-	serverCLIWant(t, f, "start", "-l", f.Address, "-u", f.Userfile, "-p", f.PIDFile)
+	out = serverCLIWant(t, f, "start", "-l", "127.0.0.1:0", "-u", f.Userfile, "-p", f.PIDFile)
+	f.SetAddressFromOutput(t, out)
 	withoutDump := serverAuthenticated(t, f.DSNFor(b))
 	serverCLIWant(t, f, "dump", "-p", f.PIDFile)
 	serverScalar(t, withoutDump, "SELECT 42", "42")
