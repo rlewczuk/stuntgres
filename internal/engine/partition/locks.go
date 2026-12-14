@@ -163,7 +163,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		if replayAllowed(s, d) {
 			return nil
 		}
-		if table.PartitionConstraintActions(d, s.Actions) {
+		if table.PartitionAlterActions(d, s.Actions) {
 			return nil
 		}
 		if table.HasRelationOptions(s.Actions) {

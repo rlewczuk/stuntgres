@@ -226,7 +226,7 @@ func inheritedNotNull(view catalog.Read, parents []catalog.InheritanceParent, na
 // order, and whether preparatory locks are needed before the targets are
 // visited.
 func PlanInheritanceAlter(view catalog.Read, root *catalog.Relation, raw *parser.AlterTable) (InheritanceAlterPlan, bool, error) {
-	if catalog.HierarchyRelation(root) && PartitionConstraintActions(root, raw.Actions) {
+	if catalog.HierarchyRelation(root) && PartitionAlterActions(root, raw.Actions) {
 		return planPartitionAlter(view, root, raw)
 	}
 	actions := raw.Actions

@@ -55,16 +55,8 @@ func InheritedAlterActions(
 					}
 				}
 			}
-			definition := *a.Definition
-			definition.Constraints = nil
-			for _, constraint := range a.Definition.Constraints {
-				if constraint.NotNull || constraint.Check != nil || constraint.Unique != nil || constraint.ForeignKey != nil {
-					continue
-				}
-				definition.Constraints = append(definition.Constraints, constraint)
-			}
 			if !existing {
-				a.Definition = &definition
+				a.Definition = inheritedColumnDefinition(a.Definition)
 				actions = append(actions, a)
 			}
 		case parser.DropColumn:
@@ -192,6 +184,19 @@ func InheritedAlterActions(
 	}
 	actions = append(actions, inheritedConstraintModes(state, old, graph)...)
 	return actions, graph, nil
+}
+
+// Inherited constraints travel as separate events from the column definition.
+func inheritedColumnDefinition(original *parser.Column) *parser.Column {
+	definition := *original
+	definition.Constraints = nil
+	for _, constraint := range original.Constraints {
+		if constraint.NotNull || constraint.Check != nil || constraint.Unique != nil || constraint.ForeignKey != nil {
+			continue
+		}
+		definition.Constraints = append(definition.Constraints, constraint)
+	}
+	return &definition
 }
 
 // FinishInheritanceAlterCandidate records next's inheritance provenance after

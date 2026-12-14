@@ -225,7 +225,7 @@ func finishAlterPhysical(
 		versions, ends = replacement.Versions, replacement.Ends
 		shape.Rewritten, shape.Frontier = true, frontier
 		shape.Snapshot, shape.HasSnapshot = nil, false
-	} else if !slices.Equal(storageOwner.Attributes, next.Attributes) {
+	} else if physicalRows && !slices.Equal(storageOwner.Attributes, next.Attributes) {
 		shape, projectedWrites, projectedDeletes, err = projectColumnShape(scope, storageOwner, next, store, shape, snapshot, snapshotExists)
 		if err != nil {
 			return core.Result{}, err

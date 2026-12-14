@@ -145,7 +145,7 @@ type AlterFinish struct {
 // flags, finishes the inheritance node and bumps the revision of a changed
 // candidate. A relationship-only statement stops before the no-op check.
 func FinishAlterCandidate(in AlterFinishInput) (AlterFinish, error) {
-	if catalog.HierarchyRelation(in.Old) && HasRelationOptions(in.Actions) && !PartitionConstraintActions(in.Old, in.Actions) {
+	if catalog.HierarchyRelation(in.Old) && HasRelationOptions(in.Actions) && !PartitionAlterActions(in.Old, in.Actions) {
 		return AlterFinish{}, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
 	}
 	next := in.Next

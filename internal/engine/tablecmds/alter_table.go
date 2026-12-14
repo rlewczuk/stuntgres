@@ -147,6 +147,13 @@ func AlterTableAndUnlock(
 			return core.Result{}, err
 		}
 	}
+	// Check the original list before dispatch uses the prepared actions.
+	// Relation options keep their ordered validation and final shape guard.
+	if scope.Inheritance.Alter == nil && catalog.HierarchyRelation(old) &&
+		slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return a.Action == parser.AddColumn }) &&
+		!table.HasRelationOptions(s.Actions) && !table.PartitionAlterActions(old, s.Actions) {
+		return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
+	}
 	work, destination, prepared := preparation.Actions, preparation.Destination, preparation.Types
 	if len(work) == 0 {
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
@@ -231,7 +238,7 @@ func AlterTableAndUnlock(
 		!table.RelationOptionsOnly(s.Actions) &&
 		(catalog.InheritanceParticipant(auth.Catalog, old) ||
 			table.HasRelationshipActions(s.Actions) ||
-			catalog.HierarchyRelation(old) && table.PartitionConstraintActions(old, s.Actions)) {
+			catalog.HierarchyRelation(old) && table.PartitionAlterActions(old, s.Actions)) {
 		return alterInheritanceAndUnlock(scope, auth, s, count, destination, prepared, preparation.AccessMethod, admittedAdds)
 	}
 	if scope.Inheritance.Alter == nil || !scope.Inheritance.Alter.Descendant {

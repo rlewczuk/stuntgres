@@ -3,16 +3,20 @@ package table
 import (
 	"fmt"
 	"slices"
+
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-// PartitionConstraintActions is deliberately a whole-list whitelist. Named DROP
-// is admitted only for this family's facts (or a genuinely missing name), never
-// as a back door to key, index or relationship propagation.
-func PartitionConstraintActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
+// PartitionAlterActions admits whole action lists to the hierarchy ALTER path.
+// Named DROP is limited to CHECK and NOT NULL constraints or a missing name.
+func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
+	if len(actions) == 1 && actions[0].Action == parser.AddColumn {
+		return partitionAddColumnShape(actions[0].Definition)
+	}
 	if len(actions) == 0 {
 		return false
 	}
@@ -58,6 +62,28 @@ func PartitionConstraintActions(root *catalog.Relation, actions []parser.AlterTa
 	return true
 }
 
+// partitionAddColumnShape admits one ordinary column with NOT NULL and a literal DEFAULT.
+func partitionAddColumnShape(definition *parser.Column) bool {
+	if definition == nil || len(definition.Constraints) != 2 || definition.Collation != nil ||
+		len(definition.ForeignOptions) != 0 || sequence.SerialTypeName(definition.TypeName) != "" {
+		return false
+	}
+	var notNull, hasDefault bool
+	for _, constraint := range definition.Constraints {
+		if constraint.EnforcementSet || constraint.DeferrabilitySet || constraint.InitiallySet || constraint.TimingError != "" {
+			return false
+		}
+		if constraint.NotNull {
+			notNull = true
+		}
+		switch constraint.Default.(type) {
+		case parser.LiteralExpr, parser.TypedLiteralExpr:
+			hasDefault = true
+		}
+	}
+	return notNull && hasDefault
+}
+
 // AlterGraph is statement-owned constraint scratch, not partition topology.
 // Only ordinary relations persist a TableInheritance; partitions persist exact
 // provenance on the constraint itself.
@@ -79,10 +105,10 @@ func AlterGraph(d *catalog.Relation) *catalog.TableInheritance {
 }
 
 func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.AlterTable) (InheritanceAlterPlan, bool, error) {
-	if !PartitionConstraintActions(root, raw.Actions) {
+	if !PartitionAlterActions(root, raw.Actions) {
 		return InheritanceAlterPlan{}, false, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
 	}
-	if err := partitionConstraintDirectGuard(root, raw.Actions); err != nil {
+	if err := partitionDirectAlterGuard(root, raw.Actions); err != nil {
 		return InheritanceAlterPlan{}, false, err
 	}
 	targets := InheritanceAlterOrder(view, root)
@@ -90,6 +116,10 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 		for _, a := range raw.Actions {
 			fresh := false
 			switch a.Action {
+			case parser.AddColumn:
+				if _, exists := root.Index[a.Definition.Name]; !exists {
+					return InheritanceAlterPlan{}, false, sqlstate.New("42P16", "column must be added to child tables too")
+				}
 			case parser.AddCheck:
 				fresh = !slices.ContainsFunc(root.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.Name == a.Check.Name.Text })
 			case parser.SetNotNull, parser.AddNotNull:
@@ -118,8 +148,11 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 	}, inheritancePreparatoryLocks(root, raw.Actions, raw.Only), nil
 }
 
-func partitionConstraintDirectGuard(root *catalog.Relation, actions []parser.AlterTableAction) error {
+func partitionDirectAlterGuard(root *catalog.Relation, actions []parser.AlterTableAction) error {
 	for _, a := range actions {
+		if a.Action == parser.AddColumn && root.Membership != nil {
+			return sqlstate.New("42809", "cannot add column to a partition")
+		}
 		if a.Action == parser.DropConstraint {
 			for _, c := range root.Constraints.Check {
 				if c.Name == a.Constraint.Text && catalog.ConstraintOrigin(c.PartitionOrigin).Count() != 0 {
@@ -148,6 +181,9 @@ func partitionInheritedActions(state *InheritanceAlterPlan, old *catalog.Relatio
 	var actions []parser.AlterTableAction
 	for _, a := range InheritanceParentActions(state, old) {
 		switch a.Action {
+		case parser.AddColumn:
+			a.Definition = inheritedColumnDefinition(a.Definition)
+			actions = append(actions, a)
 		case parser.SetStorage, parser.SetColumnStatistics:
 			if !state.Only {
 				actions = append(actions, a)

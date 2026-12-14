@@ -319,7 +319,7 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	}
 	var rowRewrite bool
 	r.rewrite, rowRewrite = table.AlterRewrites(r.transformations, r.storedReplacements, r.changedValues, perRowAdd, r.fills)
-	if r.old.RelationKind == catalog.ForeignRelation {
+	if r.old.RelationKind == catalog.ForeignRelation || r.old.RelationKind == catalog.PartitionedRelation {
 		r.rewrite, rowRewrite = false, false
 	}
 	if rowRewrite {
