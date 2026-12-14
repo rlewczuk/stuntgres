@@ -34,6 +34,7 @@ func TestCastImplementedInventory(t *testing.T) {
 		1182: 1082, 1183: 1083, 1270: 1266, 1115: 1114, 1185: 1184, 1187: 1186, 1231: 1700, 2951: 2950, 2210: 2205, 2211: 2206, 1008: 24, 2207: 2202, 4097: 4096, 4192: 4191, 4090: 4089, 1034: 1033, 1011: 28,
 		3735: 3734, 3770: 3769,
 		2201: 1790,
+		13247: 13248, 13245: 13246, 13242: 13243, 13255: 13256, 13253: 13254,
 		3643: 3614, 3905: 3904,
 		1561: 1560, 1563: 1562,
 		1041: 869, 651: 650, 1040: 829,
@@ -56,6 +57,12 @@ func TestCastImplementedInventory(t *testing.T) {
 			t.Errorf("duplicate concrete OID %d", d.ID())
 		}
 		seen[d.ID()] = true
+		if element, ok := arrayIDs[d.ID()]; ok {
+			if !d.IsArray() || d.Element().ID() != element || !d.Element().Concrete() {
+				t.Errorf("array %d lost element role %d", d.ID(), element)
+			}
+			continue
+		}
 		if d.namespace == "information_schema" {
 			base, ok := domains[d.name]
 			if !ok {
@@ -65,12 +72,6 @@ func TestCastImplementedInventory(t *testing.T) {
 			seenDomains[d.name] = true
 			if !d.IsDomain() || d.BaseType().ID() != base {
 				t.Errorf("domain %s lost base identity %d", d.name, base)
-			}
-			continue
-		}
-		if element, ok := arrayIDs[d.ID()]; ok {
-			if !d.IsArray() || d.Element().ID() != element || !d.Element().Concrete() {
-				t.Errorf("array %d lost element role %d", d.ID(), element)
 			}
 			continue
 		}

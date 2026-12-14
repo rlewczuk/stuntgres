@@ -37,7 +37,7 @@ func TestInfoTimeStampCatalogIdentity(t *testing.T) {
 		t.Fatal("builtin catalog authority", d)
 	}
 	array, ok := view.LookupType(d.Array)
-	if !ok || array.Element() != d.SQLType || array.Concrete() || array.ID() != d.SQLType.AssociatedArray() {
+	if !ok || array.Element() != d.SQLType || !array.Concrete() || !array.Usage().Valid() || array.ID() != d.SQLType.AssociatedArray() {
 		t.Fatal("array identity", array)
 	}
 	if err := (stored.TypeProvider{}).Validate(view, d); err != nil {

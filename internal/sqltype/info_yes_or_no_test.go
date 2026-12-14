@@ -37,7 +37,7 @@ func TestInfoYesOrNoBuiltinDescriptor(t *testing.T) {
 		t.Fatal("physical metadata", n, ok, d.PostgreSQLTypeLength())
 	}
 	a := types[d.AssociatedArray()]
-	if a == nil || a.ID() != 13255 || a.Element() != d || a.Concrete() || a.Usage().Valid() || a.NamespaceName() != d.NamespaceName() {
+	if a == nil || a.ID() != 13255 || a.Element() != d || !a.Concrete() || !a.IsArray() || !a.Usage().Valid() || a.Usage().Typmod != -1 || a.Usage().Collation != u.Collation || a.NamespaceName() != d.NamespaceName() {
 		t.Fatal("selected companion authority", a)
 	}
 	if n := Null(d); n.Type() != d || !n.IsNull() {

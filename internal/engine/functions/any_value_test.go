@@ -97,6 +97,15 @@ func TestAnyValueProviderDatums(t *testing.T) {
 					element, err = sqltype.RegTSValue(d.Element(), 42)
 				} else if d.Element().ID() == sqltype.ACLItem {
 					element, err = sqltype.ACLItemValue(d.Element(), aclAuthority, 20, 30, sqltype.ACLPrivilegeMask, sqltype.ACLPrivilegeMask)
+				} else if d.Element().ID() == 13243 {
+					// Checked domains carry validated inline datums; no fake evaluator.
+					physical, err := sqltype.Integer(d.Element().DomainBase().Type, 7)
+					if err != nil {
+						t.Fatal(err)
+					}
+					element, err = d.Element().Wrap(physical)
+				} else if d.Element().ID() == 13256 {
+					element, err = d.Element().Wrap(sqltype.String(d.Element().DomainBase().Type, "YES"))
 				} else {
 					element, err = d.Element().Input(ctx, inputs[d.Element().ID()][0], -1)
 				}

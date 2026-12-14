@@ -37,7 +37,7 @@ func infoYesOrNoUnitCatalog(t *testing.T, e *core.Engine, view catalog.Read) *ca
 		t.Fatal("selected namespace", namespace)
 	}
 	array, ok := view.LookupType(13255)
-	if !ok || array.Element() != d.SQLType || array.Concrete() || d.Array != 13255 {
+	if !ok || array.Element() != d.SQLType || !array.Concrete() || !array.Usage().Valid() || d.Array != 13255 {
 		t.Fatal("selected companion backlink", array)
 	}
 	if len(d.DomainChecks) != 1 {

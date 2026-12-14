@@ -33,8 +33,8 @@ func infoCharacterDataUnitCatalog(t *testing.T, e *core.Engine, view catalog.Rea
 		t.Fatal("selected namespace", namespace)
 	}
 	array, ok := view.LookupType(13245)
-	if !ok || array.Element() != d.SQLType || array.Concrete() || array.Usage().Valid() || d.Array != 13245 {
-		t.Fatal("lookup-only companion backlink", array)
+	if !ok || array.Element() != d.SQLType || !array.Concrete() || !array.Usage().Valid() || d.Array != 13245 {
+		t.Fatal("companion backlink", array)
 	}
 	if err := e.Catalog.Providers[ids.TypeClassID].Validate(view, d); err != nil {
 		t.Fatal(err)

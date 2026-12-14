@@ -22,8 +22,8 @@ func TestInfoCharacterDataBuiltinDescriptor(t *testing.T) {
 		t.Fatal("unlimited physical metadata", n, ok)
 	}
 	a := types[d.AssociatedArray()]
-	if a == nil || a.ID() != 13245 || a.Element() != d || a.Concrete() || a.Usage().Valid() || a.NamespaceName() != d.NamespaceName() {
-		t.Fatal("lookup-only companion authority", a)
+	if a == nil || a.ID() != 13245 || a.Element() != d || !a.Concrete() || !a.IsArray() || !a.Usage().Valid() || a.Usage().Typmod != -1 || a.Usage().Collation != u.Collation || a.NamespaceName() != d.NamespaceName() {
+		t.Fatal("companion authority", a)
 	}
 	ctx := context.Background()
 	for _, text := range []string{"ordinary", "", "tail  ", "é🙂", strings.Repeat("x", 80)} {

@@ -40,7 +40,7 @@ func infoCardinalNumberUnitCatalog(t *testing.T, e *core.Engine, view catalog.Re
 		t.Fatal("selected namespace", namespace)
 	}
 	array, ok := view.LookupType(13242)
-	if !ok || array.Element() != d.SQLType || array.Concrete() || d.Array != 13242 {
+	if !ok || array.Element() != d.SQLType || !array.Concrete() || !array.Usage().Valid() || d.Array != 13242 {
 		t.Fatal("selected companion backlink", array)
 	}
 	if len(d.DomainChecks) != 1 {

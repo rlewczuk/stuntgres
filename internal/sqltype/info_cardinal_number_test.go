@@ -44,7 +44,7 @@ func TestInfoCardinalNumberBuiltinDescriptor(t *testing.T) {
 		t.Fatal("domain catalog metadata", facts, ok)
 	}
 	a := types[d.AssociatedArray()]
-	if a == nil || a.ID() != 13242 || a.Element() != d || a.Concrete() || a.Usage().Valid() || a.NamespaceName() != d.NamespaceName() {
+	if a == nil || a.ID() != 13242 || a.Element() != d || !a.Concrete() || !a.IsArray() || !a.Usage().Valid() || a.Usage().Typmod != -1 || a.Usage().Collation != u.Collation || a.NamespaceName() != d.NamespaceName() {
 		t.Fatal("selected companion authority", a)
 	}
 	ctx := context.Background()

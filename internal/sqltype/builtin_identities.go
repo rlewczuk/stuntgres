@@ -704,11 +704,12 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			}
 			d.delimiter = d.element.Delimiter()
 			d.sql = d.element.SQLName() + "[]"
+			// A concrete domain's array is a value type; only lookup-only
+			// elements keep their arrays closed.
 			d.lookupOnly = d.element.ID() == Macaddr8 ||
 				IsOperatorAlias(d.element.ID()) ||
 				IsTransactionIdentifier(d.element.BaseType().ID()) && d.element.ID() != Xid && d.element.ID() != Xid8 ||
 				!d.element.Concrete() ||
-				d.element.IsDomain() && d.element.IsBuiltin() ||
 				!d.element.IsDomain() && !ArrayElementAdmitted(d.element.ID()) && !d.IsBuiltinInt4RangeCompanion()
 			if IsSnapshot(d.element.BaseType().ID()) {
 				d.lookupOnly = true

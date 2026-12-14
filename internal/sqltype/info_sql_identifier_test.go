@@ -17,8 +17,8 @@ func TestInfoSQLIdentifierBuiltinDescriptor(t *testing.T) {
 		t.Fatal("logical/base usage", u)
 	}
 	a := types[d.AssociatedArray()]
-	if a == nil || a.ID() != 13247 || a.Element() != d || a.Concrete() || a.Usage().Valid() || a.NamespaceName() != d.NamespaceName() {
-		t.Fatal("selected implicit array became executable", a)
+	if a == nil || a.ID() != 13247 || a.Element() != d || !a.Concrete() || !a.IsArray() || !a.Usage().Valid() || a.Usage().Typmod != -1 || a.Usage().Collation != u.Collation || a.NamespaceName() != d.NamespaceName() {
+		t.Fatal("selected implicit array is not executable", a)
 	}
 	n := Null(d)
 	physicalNull, err := n.BaseValue()
