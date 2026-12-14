@@ -47,7 +47,9 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		arguments = append(append([]parser.RoutineParameter(nil), arguments...), s.TableResult...)
 	}
 	formals := make([]proc.Formal, len(arguments))
-	resolve := func(raw parser.TypeName, result bool) (sqltype.Usage, error) {
+	// The result type has an empty formal mode.
+	resolve := func(raw parser.TypeName, formalMode string) (sqltype.Usage, error) {
+		setof := raw.Setof
 		raw.Setof = false
 		id, err := h.ResolveRegtype(auth, raw)
 		if err != nil {
@@ -63,8 +65,12 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 			return sqltype.Usage{}, err
 		}
 		typ, ok := h.DefinitionType(auth, sqltype.ID(id))
-		if bodyKind != proc.SQLBody && !s.Procedure && typ != nil && typ.BaseType().IsComposite() && !(result && bodyKind == proc.PLpgSQLBody && s.Result.Setof) {
-			return sqltype.Usage{}, expr.ErrorAt("0A000", "SQL functions require concrete scalar types", raw.Pos)
+		if bodyKind != proc.SQLBody && !s.Procedure && typ != nil && typ.BaseType().IsComposite() {
+			rowInput := formalMode == "i" && !setof && typ.IsComposite()
+			setResult := formalMode == "" && setof
+			if bodyKind != proc.PLpgSQLBody || (!rowInput && !setResult) {
+				return sqltype.Usage{}, expr.ErrorAt("0A000", "SQL functions require concrete scalar types", raw.Pos)
+			}
 		}
 		if !ok || !typ.Concrete() && !sqltype.IsPseudo(typ.ID()) {
 			return sqltype.Usage{}, expr.ErrorAt("0A000", "SQL functions require concrete types", raw.Pos)
@@ -86,7 +92,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		case parser.GrantRoutineArgumentModeTable:
 			mode = "t"
 		}
-		usage, failure := resolve(arg.Type, false)
+		usage, failure := resolve(arg.Type, mode)
 		if failure != nil {
 			return failure
 		}
@@ -129,7 +135,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		} else {
 			result = formals[layout.OutputFormals[0]].Usage
 			if s.ResultSpecified && s.TableResult == nil {
-				explicit, failure := resolve(resultSyntax, true)
+				explicit, failure := resolve(resultSyntax, "")
 				if failure != nil {
 					return failure
 				}
@@ -142,7 +148,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		return sqlstate.New("42P13", "function result type must be specified")
 	}
 	if result.Type == nil {
-		result, err = resolve(resultSyntax, true)
+		result, err = resolve(resultSyntax, "")
 		if err != nil {
 			return err
 		}
