@@ -45,6 +45,7 @@ Follow [docs/TESTING.md](../../docs/TESTING.md). `TestMain` uses default options
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - Object addresses: `RUN='^TestReferenceObjectAddress'`
+- Partition hierarchy column identity uses `RUN='^TestReferencePartitionRenameColumn'`.
 - Transactional definitions: `RUN='^TestReferenceTransactional(AccessMethodDefinitions|OperatorFamilyDefinitions|OperatorClassDefinitions|Definition)'`
 - Role lifecycle: `RUN='^TestReferenceRole'`
 - Database defaults: `RUN='^TestReferenceDatabaseSettings'`

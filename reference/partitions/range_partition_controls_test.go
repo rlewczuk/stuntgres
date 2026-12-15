@@ -43,11 +43,11 @@ func referenceRangeControlBody(t *testing.T, p *fixture.Pair, b fixture.Backend)
 	run(fixture.Exec("INSERT INTO rp_control_exclusion VALUES(6,42)", 1))
 	query := "SELECT k,payload FROM rp_control ORDER BY k NULLS LAST,payload"
 	want := fixture.Select(query, []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "parent"}, {int64(1), "parent"}, {int64(2), "leaf"}, {int64(5), "parent"}, {nil, "parent"}})
-	want.CheckMetadata = referenceRangeMetadata(b.PG, want.Columns, want.Types, []bool{true, true})
+	want.CheckMetadata = fixture.RangePartitionMetadata(b.PG, want.Columns, want.Types, []bool{true, true})
 	run(want)
 	check := func(db fixture.Executor, record *fixture.Recorder, pg bool, owner string) {
 		s := want
-		s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 		fixture.RunStep(t, p.Ctx, db, record, s)
 		fixture.RunStep(t, p.Ctx, db, record, fixture.Select("SELECT * FROM rp_control_exclusion", []string{"k", "payload"}, []string{"INT4", "INT4"}, [][]any{{int64(6), int64(42)}}))
 		fixture.RunStep(t, p.Ctx, db, record, fixture.ErrorDiagnostic("INSERT INTO rp_control_exclusion VALUES(7,42)", fixture.ExclusionReferenceConflict("rp_control_exclusion_leaf", "rp_control_exclusion_key", "payload", "42", "42")))
@@ -181,7 +181,7 @@ func referenceRangeControlBody(t *testing.T, p *fixture.Pair, b fixture.Backend)
 		want.Severity = "ERROR"
 		want.SeverityUnlocalized = "ERROR"
 		if c.token != "" {
-			want.Position = referenceRangePosition(script, c.suffix[strings.Index(c.suffix, c.token):])
+			want.Position = fixture.RangePartitionPosition(script, c.suffix[strings.Index(c.suffix, c.token):])
 		}
 		err := stuntgres.Restore(p.Ctx, p.Native, strings.NewReader(script))
 		fixture.AssertDiagnostic(t, err, &want)
@@ -308,7 +308,7 @@ func referenceRangeControlBody(t *testing.T, p *fixture.Pair, b fixture.Backend)
 }
 
 func TestReferenceRangePartitionControls(t *testing.T) {
-	referenceRangeScenario(t, referenceRangeControlBody)
+	fixture.RangePartitionScenario(t, referenceRangeControlBody)
 }
 
 type referenceRangeCancelEOF struct {

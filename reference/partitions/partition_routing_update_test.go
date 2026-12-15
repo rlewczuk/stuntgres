@@ -45,7 +45,7 @@ func TestReferencePartitionRoutingUpdate(t *testing.T) {
 					}
 					rows := func(query string, values [][]any) fixture.Step {
 						s := fixture.Select(query, []string{"id", "k", "visits"}, []string{"INT4", "INT4", "INT4"}, values)
-						s.CheckMetadata = referenceRangeMetadata(backend.PG, s.Columns, s.Types, []bool{true, true, true})
+						s.CheckMetadata = fixture.RangePartitionMetadata(backend.PG, s.Columns, s.Types, []bool{true, true, true})
 						return s
 					}
 					assertPlacement := func() {

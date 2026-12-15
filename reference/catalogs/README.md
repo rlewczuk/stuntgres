@@ -88,6 +88,8 @@ The rules below apply to every catalog package.
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
+- Partition definition introspection and key metadata use
+  `RUN='^TestReference(DeparsePartition|PGPartitionedTable)'`.
 - Node-tree payload templates: `RUN='^TestReferenceNodeTreeExactRepresentation'`
 - Types: `RUN='^TestReferencePG(Type|Enum|Range)'`
 - Routines: `RUN='^TestReferencePGProc'`

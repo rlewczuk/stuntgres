@@ -42,10 +42,10 @@ func TestReferenceHashPartitionDefinition(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE hp_expr(k INT) PARTITION BY HASH((k+1))", 0))
 		referenceHashChildren(run, "hp_expr", 4)
 		run(fixture.Exec("INSERT INTO hp_expr VALUES(0),(1),(2),(3)", 4))
-		run(referenceRangeRows("SELECT k FROM hp_expr_0", 0))
-		run(referenceRangeRows("SELECT k FROM hp_expr_1", 2))
-		run(referenceRangeRows("SELECT k FROM hp_expr_2", 1))
-		run(referenceRangeRows("SELECT k FROM hp_expr_3", 3))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_expr_0", 0))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_expr_1", 2))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_expr_2", 1))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_expr_3", 3))
 		var columns, keys []string
 		for i := range 33 {
 			columns = append(columns, fmt.Sprintf("k%d INT", i))
@@ -55,7 +55,7 @@ func TestReferenceHashPartitionDefinition(t *testing.T) {
 		referenceHashChildren(run, "hp_keys", 1)
 		run(fixture.Exec("INSERT INTO hp_keys DEFAULT VALUES", 1))
 		run(fixture.Select("SELECT count(*) FROM hp_keys_0", []string{"count"}, []string{"INT8"}, [][]any{{int64(1)}}))
-		run(referenceRangeError("CREATE TABLE hp_toomany("+strings.Join(columns, ",")+") PARTITION BY HASH("+strings.Join(keys, ",")+")", "54011", "cannot partition using more than 32 columns", fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("CREATE TABLE hp_toomany("+strings.Join(columns, ",")+") PARTITION BY HASH("+strings.Join(keys, ",")+")", "54011", "cannot partition using more than 32 columns", fixture.Diagnostic{}))
 	})
 }
 
@@ -70,11 +70,11 @@ func TestReferenceHashPartitionMixedModuli(t *testing.T) {
 			run(fixture.Exec(fmt.Sprintf("CREATE TABLE %s PARTITION OF hp_mix FOR VALUES WITH(MODULUS %d,REMAINDER %d)", bound.name, bound.m, bound.r), 0))
 		}
 		run(fixture.Exec("INSERT INTO hp_mix VALUES(NULL),(0),(1),(2),(3),(4),(17),(42),(-2147483648),(2147483647)", 10))
-		run(referenceRangeRows("SELECT k FROM hp_mix_a ORDER BY k", 3, 4, 2147483647))
-		run(referenceRangeRows("SELECT k FROM hp_mix_b ORDER BY k", -2147483648, 2, 42))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_mix_a ORDER BY k", 3, 4, 2147483647))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_mix_b ORDER BY k", -2147483648, 2, 42))
 		run(fixture.Select("SELECT k FROM hp_mix_c ORDER BY k NULLS FIRST", []string{"k"}, []string{"INT4"}, [][]any{{nil}, {int64(0)}, {int64(1)}}))
-		run(referenceRangeRows("SELECT k FROM hp_mix_d", 17))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_mix_d", 17))
 		run(fixture.Select("SELECT count(*) FROM hp_mix", []string{"count"}, []string{"INT8"}, [][]any{{int64(10)}}))
-		run(referenceRangeRows("SELECT k FROM ONLY hp_mix"))
+		run(fixture.RangePartitionRows("SELECT k FROM ONLY hp_mix"))
 	})
 }

@@ -31,7 +31,7 @@ func TestReferenceHashPartitionDiagnostics(t *testing.T) {
 			}
 			d := fixture.Diagnostic{Code: c.code, Message: c.message}
 			if c.token != "" {
-				d.Position = referenceRangePosition(q, c.token)
+				d.Position = fixture.RangePartitionPosition(q, c.token)
 			}
 			s := fixture.ImplicitError(q, d)
 			s.ErrorStage = "execute"
@@ -49,7 +49,7 @@ func TestReferenceHashPartitionDiagnostics(t *testing.T) {
 				value += "1"
 			}
 			q := "CREATE TABLE hp_bad PARTITION OF hp_diag FOR VALUES WITH(MODULUS " + value + ",REMAINDER 0)"
-			s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "42601", Message: `syntax error at or near "` + token + `"`, Position: referenceRangePosition(q, token)})
+			s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "42601", Message: `syntax error at or near "` + token + `"`, Position: fixture.RangePartitionPosition(q, token)})
 			s.ErrorStage = "execute"
 			if prepared {
 				s.ErrorStage = "prepare"
@@ -57,22 +57,22 @@ func TestReferenceHashPartitionDiagnostics(t *testing.T) {
 			run(s)
 		}
 		q := "CREATE TABLE hp_bad PARTITION OF hp_range FOR VALUES WITH(MODULUS 2,REMAINDER 0)"
-		run(referenceRangeError(q, "42P16", "invalid bound specification for a range partition", fixture.Diagnostic{Position: referenceRangePosition(q, "WITH")}))
-		run(referenceRangeError("CREATE TABLE hp_json(k JSON) PARTITION BY HASH(k)", "42704", `data type json has no default operator class for access method "hash"`, fixture.Diagnostic{Hint: "You must specify a hash operator class or define a default hash operator class for the data type."}))
+		run(fixture.RangePartitionError(q, "42P16", "invalid bound specification for a range partition", fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "WITH")}))
+		run(fixture.RangePartitionError("CREATE TABLE hp_json(k JSON) PARTITION BY HASH(k)", "42704", `data type json has no default operator class for access method "hash"`, fixture.Diagnostic{Hint: "You must specify a hash operator class or define a default hash operator class for the data type."}))
 		for _, c := range []struct{ old, new, detail string }{
 			{"4,REMAINDER 0", "6,REMAINDER 0", `The new modulus 6 is not divisible by 4, the modulus of existing partition "hp_old".`},
 			{"6,REMAINDER 0", "4,REMAINDER 0", `The new modulus 4 is not a factor of 6, the modulus of existing partition "hp_old".`},
 		} {
 			run(fixture.Exec("CREATE TABLE hp_factor(k INT) PARTITION BY HASH(k)", 0))
 			run(fixture.Exec("CREATE TABLE hp_old PARTITION OF hp_factor FOR VALUES WITH(MODULUS "+c.old+")", 0))
-			run(referenceRangeError("CREATE TABLE hp_new PARTITION OF hp_factor FOR VALUES WITH(MODULUS "+c.new+")", "42P17", "every hash partition modulus must be a factor of the next larger modulus", fixture.Diagnostic{Detail: c.detail}))
+			run(fixture.RangePartitionError("CREATE TABLE hp_new PARTITION OF hp_factor FOR VALUES WITH(MODULUS "+c.new+")", "42P17", "every hash partition modulus must be a factor of the next larger modulus", fixture.Diagnostic{Detail: c.detail}))
 			run(fixture.Exec("DROP TABLE hp_factor CASCADE", 0))
 		}
 		run(fixture.Exec("CREATE TABLE hp_overlap(k INT) PARTITION BY HASH(k)", 0))
 		run(fixture.Exec("CREATE TABLE hp_first PARTITION OF hp_overlap FOR VALUES WITH(MODULUS 4,REMAINDER 2)", 0))
 		run(fixture.Exec("CREATE TABLE hp_second PARTITION OF hp_overlap FOR VALUES WITH(MODULUS 4,REMAINDER 0)", 0))
 		q = "CREATE TABLE hp_new PARTITION OF hp_overlap FOR VALUES WITH(MODULUS 2,REMAINDER 0)"
-		run(referenceRangeError(q, "42P17", `partition "hp_new" would overlap partition "hp_second"`, fixture.Diagnostic{Position: referenceRangePosition(q, "WITH")}))
+		run(fixture.RangePartitionError(q, "42P17", `partition "hp_new" would overlap partition "hp_second"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "WITH")}))
 		// A valid retry proves failures did not reserve the child name.
 		run(fixture.Exec(strings.Replace(q, "MODULUS 2,REMAINDER 0", "MODULUS 4,REMAINDER 1", 1), 0))
 	})

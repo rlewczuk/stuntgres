@@ -52,7 +52,7 @@ func TestReferencePartitionExclusionConcurrency(t *testing.T) {
 				// Public native timeout proves admission reached a real wait before
 				// the owner can complete; no sleep or worker-order inference.
 				run(peer, fixture.Exec("SET lock_timeout='50ms'", 0))
-				run(peer, referenceRangeError(query, "55P03", "canceling statement due to lock timeout", fixture.Diagnostic{}))
+				run(peer, fixture.RangePartitionError(query, "55P03", "canceling statement due to lock timeout", fixture.Diagnostic{}))
 				run(peer, fixture.Exec("SET lock_timeout=0", 0))
 			}
 			if finish == "cancel" && !b.PG {
@@ -63,7 +63,7 @@ func TestReferencePartitionExclusionConcurrency(t *testing.T) {
 				}
 				// Do not use run: the prepared route must execute the held
 				// statement rather than prepare again under the short timer.
-				fixture.RunStep(t, p.Ctx, executor, b.Recorder, referenceRangeError(query, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{}))
+				fixture.RunStep(t, p.Ctx, executor, b.Recorder, fixture.RangePartitionError(query, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{}))
 				if err := timed.Raw(func(any) error { return driver.ErrBadConn }); err != driver.ErrBadConn {
 					t.Fatal("discard timed borrower", err)
 				}

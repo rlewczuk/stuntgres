@@ -10,7 +10,7 @@ import (
 
 func TestReferenceRangePartitionManualOwnedSequences(t *testing.T) {
 	fixture.SchemaReferenceCleanup(t, "rp_owned_wrong_schema")
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step) }
 		for _, query := range []string{
 			"CREATE SEQUENCE rp_owned_root_seq",
@@ -31,7 +31,7 @@ func TestReferenceRangePartitionManualOwnedSequences(t *testing.T) {
 				{"ALTER SEQUENCE rp_owned_root_seq OWNED BY rp_owned_root.missing", "42703", `column "missing" of relation "rp_owned_root" does not exist`},
 				{"ALTER SEQUENCE rp_owned_root_seq OWNED BY rp_owned_wrong_schema.rp_owned_other.payload", "55000", "sequence must be in same schema as table it is linked to"},
 			} {
-				step := referenceRangeError(tc.query, tc.code, tc.message, fixture.Diagnostic{})
+				step := fixture.RangePartitionError(tc.query, tc.code, tc.message, fixture.Diagnostic{})
 				step.Prepared = prepared
 				run(step)
 			}
@@ -86,10 +86,10 @@ func TestReferenceRangePartitionManualOwnedSequences(t *testing.T) {
 		run(fixture.Prepared(fixture.Exec("DROP TABLE rp_owned_middle", 0)))
 		run(fixture.Select("SELECT COUNT(*) FROM rp_owned_root", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 		run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_owned_middle' OR relname='rp_owned_leaf' OR relname='rp_owned_middle_seq'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
-		run(referenceRangeError("SELECT nextval('rp_owned_middle_seq')", "42P01", `relation "rp_owned_middle_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
+		run(fixture.RangePartitionError("SELECT nextval('rp_owned_middle_seq')", "42P01", `relation "rp_owned_middle_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
 		run(fixture.Select("SELECT nextval('rp_owned_root_seq')", []string{"nextval"}, []string{"INT8"}, [][]any{{int64(2)}}))
 		run(fixture.Prepared(fixture.Exec("DROP TABLE rp_owned_root", 0)))
 		run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_owned_root' OR relname='rp_owned_middle' OR relname='rp_owned_leaf' OR relname='rp_owned_root_seq' OR relname='rp_owned_middle_seq' OR relname='rp_owned_extra_seq'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
-		run(referenceRangeError("SELECT nextval('rp_owned_root_seq')", "42P01", `relation "rp_owned_root_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
+		run(fixture.RangePartitionError("SELECT nextval('rp_owned_root_seq')", "42P01", `relation "rp_owned_root_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
 	})
 }

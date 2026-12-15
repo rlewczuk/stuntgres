@@ -10,7 +10,7 @@ import (
 )
 
 func TestReferenceRangePartitionSelfRestoreControls(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step) }
 		for _, query := range []string{
 			"CREATE SEQUENCE rp_self_seq",
@@ -58,7 +58,7 @@ func TestReferenceRangePartitionSelfRestoreControls(t *testing.T) {
 				t.Fatal("self Restore semantic redump", err)
 			}
 			invalid := stream.String() + "garbage;"
-			diagnostic := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: `syntax error at or near "garbage"`, Position: referenceRangePosition(invalid, "garbage")}
+			diagnostic := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: `syntax error at or near "garbage"`, Position: fixture.RangePartitionPosition(invalid, "garbage")}
 			fixture.AssertDiagnostic(t, stuntgres.Restore(p.Ctx, p.Native, bytes.NewBufferString(invalid)), &diagnostic)
 			fixture.RunStep(t, p.Ctx, heldExecutor, b.Recorder, expected)
 			fixture.TableDDLColumnTypes(t, false, columns, expected.Columns, expected.Types, []bool{true, false})
@@ -100,8 +100,8 @@ func TestReferenceRangePartitionSelfRestoreControls(t *testing.T) {
 		expected.Rows = append(expected.Rows, []any{int64(3), int64(3)})
 		fixture.RunStep(t, p.Ctx, heldExecutor, b.Recorder, expected)
 		run(fixture.Select("SELECT payload FROM rp_self_coupled", []string{"payload"}, []string{"INT4"}, [][]any{{int64(4)}}))
-		run(referenceRangeError("INSERT INTO rp_self_root VALUES(4,7),(5,1)", "23505", `duplicate key value violates unique constraint "rp_self_unique"`, fixture.Diagnostic{Detail: "Key (payload)=(1) already exists.", Schema: "public", Table: "rp_self_leaf", Constraint: "rp_self_unique"}))
-		run(fixture.Prepared(referenceRangeError("INSERT INTO rp_self_root VALUES(4,0)", "23514", `new row for relation "rp_self_leaf" violates check constraint "rp_self_positive"`, fixture.Diagnostic{Detail: "Failing row contains (4, 0).", Schema: "public", Table: "rp_self_leaf", Constraint: "rp_self_positive"})))
+		run(fixture.RangePartitionError("INSERT INTO rp_self_root VALUES(4,7),(5,1)", "23505", `duplicate key value violates unique constraint "rp_self_unique"`, fixture.Diagnostic{Detail: "Key (payload)=(1) already exists.", Schema: "public", Table: "rp_self_leaf", Constraint: "rp_self_unique"}))
+		run(fixture.Prepared(fixture.RangePartitionError("INSERT INTO rp_self_root VALUES(4,0)", "23514", `new row for relation "rp_self_leaf" violates check constraint "rp_self_positive"`, fixture.Diagnostic{Detail: "Failing row contains (4, 0).", Schema: "public", Table: "rp_self_leaf", Constraint: "rp_self_positive"})))
 		fixture.RunStep(t, p.Ctx, heldExecutor, b.Recorder, expected)
 	})
 }

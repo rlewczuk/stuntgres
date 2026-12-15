@@ -63,7 +63,7 @@ func referencePruningComplexBody(t *testing.T, p *fixture.Pair, b fixture.Backen
 	} {
 		s := fixture.Select(query, []string{"k"}, []string{"INT4"}, c.rows, c.key)
 		s.Bag = true
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true})
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, s)
 	}
 }

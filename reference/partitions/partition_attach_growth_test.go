@@ -111,7 +111,7 @@ func partitionAttachReaderGrowth(t *testing.T) {
 				// Private manager units retain the actual wait/growth schedule.
 				run(fixture.Exec("ALTER TABLE pa_growth_parent ATTACH PARTITION pa_growth_candidate FOR VALUES FROM(1) TO(3)", 0))
 			}
-			fixture.RunStep(t, ctx, reader, b.Recorder, referenceRangeRows(query, 1, 21))
+			fixture.RunStep(t, ctx, reader, b.Recorder, fixture.RangePartitionRows(query, 1, 21))
 		})
 	}
 }

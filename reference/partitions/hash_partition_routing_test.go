@@ -67,10 +67,10 @@ func TestReferenceHashPartitionRouting(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE hp_inner PARTITION OF hp_middle FOR VALUES WITH(MODULUS 4,REMAINDER 0) PARTITION BY RANGE(payload)", 0))
 		run(fixture.Exec("CREATE TABLE hp_nested_leaf PARTITION OF hp_inner FOR VALUES FROM(0) TO(10)", 0))
 		run(fixture.Exec("INSERT INTO hp_outer VALUES(1,2)", 1))
-		run(referenceRangeRows("SELECT k FROM hp_nested_leaf", 1))
-		run(referenceRangeMiss("INSERT INTO hp_outer VALUES(2,2)", "hp_middle", "k", "2"))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_nested_leaf", 1))
+		run(fixture.RangePartitionMiss("INSERT INTO hp_outer VALUES(2,2)", "hp_middle", "k", "2"))
 		run(referenceRangeLeafMiss("INSERT INTO hp_nested_leaf VALUES(2,2)", "hp_nested_leaf", "2, 2"))
-		run(referenceRangeRows("SELECT k FROM hp_outer", 1))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_outer", 1))
 	})
 }
 
@@ -85,7 +85,7 @@ func TestReferenceHashPartitionMetadata(t *testing.T) {
 				want = [][]any{{int64(1), "one"}}
 			}
 			s := fixture.Select(q, []string{"k", "payload"}, []string{"INT4", "TEXT"}, want)
-			s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
 			run(s)
 		}
 	})

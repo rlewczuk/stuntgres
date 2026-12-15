@@ -127,9 +127,9 @@ func TestReferencePartitionExclusionAdoptionLifecycle(t *testing.T) {
 					fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: b.DB, Statement: queryStmt, SQL: querySQL}, b.Recorder, fixture.Select(querySQL, []string{"id"}, []string{"INT4"}, [][]any{{int64(1)}, {int64(2)}}))
 				}
 				check(true)
-				run(partitionConstraintEdge("pe_local", "pe_ex", "pe_mid"))
-				run(partitionConstraintEdge("pe_saved", "pe_local", "pe_leaf"))
-				run(referenceRangeError("ALTER TABLE pe_mid DROP CONSTRAINT pe_local", "42P16", `cannot drop inherited constraint "pe_local" of relation "pe_mid"`, fixture.Diagnostic{}))
+				run(fixture.PartitionConstraintEdge("pe_local", "pe_ex", "pe_mid"))
+				run(fixture.PartitionConstraintEdge("pe_saved", "pe_local", "pe_leaf"))
+				run(fixture.RangePartitionError("ALTER TABLE pe_mid DROP CONSTRAINT pe_local", "42P16", `cannot drop inherited constraint "pe_local" of relation "pe_mid"`, fixture.Diagnostic{}))
 				for range 2 {
 					run(fixture.Exec("ALTER TABLE pe_root DETACH PARTITION pe_mid", 0))
 					check(false)

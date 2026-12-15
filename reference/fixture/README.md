@@ -256,6 +256,17 @@ production dependency is involved.
 
 ## Helpers
 
+- **Partition scenarios.** `range_partition.go` shares RANGE backend routing,
+  diagnostic steps and column metadata across [partitions](../partitions/README.md),
+  [catalogs](../catalogs/README.md) and [object addresses](../object_address/README.md).
+  `partition_constraints.go` shares constraint diagnostics and index dependency
+  steps with [monitoring](../monitoring/README.md). `PartitionAttachReplay` runs
+  the dump stream on a pinned PostgreSQL connection and resets its session and
+  public schema before returning it.
+- **Concurrent detach.** `partition_detach_worker.go` shares the setup, graph
+  step and direct or held workers. `LeavePartitionDetachRelationsPending` holds
+  a repeatable-read snapshot until the committed pending edge and virtual wait
+  are observed, then cancels and joins the worker before releasing the snapshot.
 - **Statistics lifecycle.** `statistics_helpers.go` owns `StatisticsScenario`,
   `StatisticsExec`, `StatisticsClearSnapshot`, `StatisticsRetire`,
   `StatisticsReportingConn`, `StatisticsAwaitTableCount` and

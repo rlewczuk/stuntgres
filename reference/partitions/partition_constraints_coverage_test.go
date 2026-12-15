@@ -25,7 +25,7 @@ func TestReferencePartitionConstraintsCoverage(t *testing.T) {
 	for _, kind := range []string{"UNIQUE", "PRIMARY KEY"} {
 		partitionConstraintCase(t, "expression_"+kind, func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 			run := partitionConstraintRun(t, p, b, prepared)
-			run(referenceRangeError("CREATE TABLE pc_expr(k INT,"+kind+"(k)) PARTITION BY RANGE((k+1))", "0A000", "unsupported "+kind+" constraint with partition key definition", fixture.Diagnostic{Detail: kind + " constraints cannot be used when partition keys include expressions."}))
+			run(fixture.RangePartitionError("CREATE TABLE pc_expr(k INT,"+kind+"(k)) PARTITION BY RANGE((k+1))", "0A000", "unsupported "+kind+" constraint with partition key definition", fixture.Diagnostic{Detail: kind + " constraints cannot be used when partition keys include expressions."}))
 			run(fixture.Select("SELECT relname FROM pg_class WHERE relname='pc_expr'", []string{"relname"}, []string{"NAME"}, nil))
 		})
 	}
@@ -43,7 +43,7 @@ func TestReferencePartitionConstraintsCoverage(t *testing.T) {
 		run(fixture.Exec(`CREATE UNIQUE INDEX pc_good ON pc_root(k COLLATE "C")`, 0))
 		run(fixture.Exec("CREATE TABLE pc_leaf PARTITION OF pc_root DEFAULT", 0))
 		run(fixture.Exec("INSERT INTO pc_root VALUES('x',1)", 1))
-		run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES('x',2)", "pc_leaf", "pc_leaf_k_idx", "Key (k)=(x) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES('x',2)", "pc_leaf", "pc_leaf_k_idx", "Key (k)=(x) already exists."))
 	})
 }
 
@@ -55,7 +55,7 @@ func TestReferencePartitionConstraintsCoveragePrecedence(t *testing.T) {
 			run(partitionConstraintMissing("CREATE TABLE pc_mid PARTITION OF pc_root FOR VALUES FROM(1) TO(3) PARTITION BY RANGE(b)", "pc_mid", kind, "b"))
 			run(fixture.Select("SELECT relname FROM pg_class WHERE relname='pc_mid' OR relname='pc_mid_pkey' OR relname='pc_mid_a_key'", []string{"relname"}, []string{"NAME"}, nil))
 			run(fixture.Select("SELECT conname FROM pg_constraint WHERE conname='pc_mid_pkey' OR conname='pc_mid_a_key'", []string{"conname"}, []string{"NAME"}, nil))
-			run(referenceRangeError("CREATE TABLE pc_probe(v pc_mid)", "42704", `type "pc_mid" does not exist`, fixture.Diagnostic{Position: "25"}))
+			run(fixture.RangePartitionError("CREATE TABLE pc_probe(v pc_mid)", "42704", `type "pc_mid" does not exist`, fixture.Diagnostic{Position: "25"}))
 			run(fixture.Exec("CREATE TABLE pc_mid PARTITION OF pc_root FOR VALUES FROM(1) TO(3)", 0))
 			run(fixture.Exec("INSERT INTO pc_root VALUES(1,7)", 1))
 		})
@@ -66,7 +66,7 @@ func TestReferencePartitionConstraintsCoveragePrecedence(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE pc_mid PARTITION OF pc_root(CONSTRAINT pc_mid_key UNIQUE(b,payload)) FOR VALUES FROM(1) TO(3) PARTITION BY RANGE(b)", 0))
 		run(fixture.Exec("CREATE TABLE pc_leaf PARTITION OF pc_mid(CONSTRAINT pc_local UNIQUE(payload)) DEFAULT", 0))
 		run(fixture.Exec("INSERT INTO pc_root VALUES(1,1,'x')", 1))
-		run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(2,2,'x')", "pc_leaf", "pc_local", "Key (payload)=(x) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(2,2,'x')", "pc_leaf", "pc_local", "Key (payload)=(x) already exists."))
 	})
 }
 
@@ -91,14 +91,14 @@ func TestReferencePartitionConstraintsClones(t *testing.T) {
 		check("pc_root", "pc_key", "", true, 0, "I")
 		check("pc_mid", "pc_mid_pkey", "pc_key", false, 1, "I")
 		check("pc_leaf", "pc_leaf_pkey", "pc_mid_pkey", false, 1, "i")
-		run(partitionConstraintEdge("pc_mid_pkey", "pc_key", "pc_mid"))
-		run(partitionConstraintEdge("pc_leaf_pkey", "pc_mid_pkey", "pc_leaf"))
+		run(fixture.PartitionConstraintEdge("pc_mid_pkey", "pc_key", "pc_mid"))
+		run(fixture.PartitionConstraintEdge("pc_leaf_pkey", "pc_mid_pkey", "pc_leaf"))
 		run(fixture.Select("SELECT conname,conparentid=0::OID AS local_parent,conislocal,coninhcount FROM pg_constraint WHERE conname='pc_local'", []string{"conname", "local_parent", "conislocal", "coninhcount"}, []string{"NAME", "BOOL", "BOOL", "INT2"}, [][]any{{"pc_local", true, true, int64(0)}}))
 		run(fixture.Exec("ALTER INDEX pc_leaf_pkey RENAME TO pc_custom", 0))
 		check("pc_leaf", "pc_custom", "pc_mid_pkey", false, 1, "i")
 		run(fixture.Exec("CREATE TABLE pc_future PARTITION OF pc_mid FOR VALUES FROM(3) TO(5)", 0))
 		check("pc_future", "pc_future_pkey", "pc_mid_pkey", false, 1, "i")
 		run(fixture.Exec("INSERT INTO pc_root VALUES(1,1,'x'),(1,3,'y')", 2))
-		run(partitionConstraintDuplicate("INSERT INTO pc_mid VALUES(1,1,'z')", "pc_leaf", "pc_custom", "Key (a, b)=(1, 1) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_mid VALUES(1,1,'z')", "pc_leaf", "pc_custom", "Key (a, b)=(1, 1) already exists."))
 	})
 }

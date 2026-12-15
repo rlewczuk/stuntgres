@@ -93,7 +93,7 @@ func TestReferencePartitionAttachDiagnostics(t *testing.T) {
 						}
 						want := c.want
 						if c.token != "" {
-							want.Position = referenceRangePosition(q, c.token)
+							want.Position = fixture.RangePartitionPosition(q, c.token)
 						}
 						step := fixture.ImplicitError(q, want)
 						if c.ok {
@@ -132,7 +132,7 @@ func TestReferencePartitionAttachDiagnostics(t *testing.T) {
 					run(fixture.Select("SELECT last_value,is_called FROM pa_skip_seq", []string{"last_value", "is_called"}, []string{"INT8", "BOOL"}, [][]any{{int64(10), false}}))
 				}
 				bad := q + ", ADD COLUMN j INT"
-				run(fixture.ImplicitError(bad, fixture.Diagnostic{Code: "42601", Message: `syntax error at or near ","`, Position: referenceRangePosition(bad, ",")}))
+				run(fixture.ImplicitError(bad, fixture.Diagnostic{Code: "42601", Message: `syntax error at or near ","`, Position: fixture.RangePartitionPosition(bad, ",")}))
 			})
 		}
 	})

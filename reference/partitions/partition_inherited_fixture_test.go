@@ -102,7 +102,7 @@ func partitionInheritedMergeNotice(name string) fixture.Diagnostic {
 func (s *partitionInheritedCase) values(q string, rows [][]any, nullable []bool, args ...any) {
 	s.t.Helper()
 	step := fixture.Select(q, []string{"k", "a", "b"}, []string{"INT4", "INT4", "INT4"}, rows, args...)
-	step.CheckMetadata = referenceRangeMetadata(s.b.PG, step.Columns, step.Types, nullable)
+	step.CheckMetadata = fixture.RangePartitionMetadata(s.b.PG, step.Columns, step.Types, nullable)
 	s.run(step)
 }
 

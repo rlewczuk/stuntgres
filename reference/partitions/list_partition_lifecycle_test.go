@@ -20,7 +20,7 @@ func TestReferenceListPartitionAtomicity(t *testing.T) {
 		} {
 			run(fixture.Exec(q, 0))
 		}
-		run(referenceRangeMiss("INSERT INTO lp_atomic VALUES(1,'a'),(2,'b'),(7,'fail')", "lp_atomic", "k", "7"))
+		run(fixture.RangePartitionMiss("INSERT INTO lp_atomic VALUES(1,'a'),(2,'b'),(7,'fail')", "lp_atomic", "k", "7"))
 		run(fixture.Select("SELECT k,payload FROM lp_atomic", []string{"k", "payload"}, []string{"INT4", "TEXT"}, nil))
 		run(fixture.Exec("INSERT INTO lp_atomic VALUES(1,'a'),(2,'b')", 2))
 		run(fixture.Exec("CREATE TABLE lp_atomic_def PARTITION OF lp_atomic DEFAULT PARTITION BY LIST(payload)", 0))
@@ -28,7 +28,7 @@ func TestReferenceListPartitionAtomicity(t *testing.T) {
 		run(fixture.Exec("INSERT INTO lp_atomic VALUES(NULL,'n'),(7,'d')", 2))
 		for _, value := range []string{"NULL", "7"} {
 			q := "CREATE TABLE bad PARTITION OF lp_atomic FOR VALUES IN(" + value + ")"
-			run(referenceRangeError(q, "23514", `updated partition constraint for default partition "lp_atomic_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "lp_atomic_def"}))
+			run(fixture.RangePartitionError(q, "23514", `updated partition constraint for default partition "lp_atomic_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "lp_atomic_def"}))
 			referenceListAbsent(run, "bad")
 			run(fixture.Select("SELECT k,payload FROM lp_atomic ORDER BY k NULLS LAST", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "a"}, {int64(2), "b"}, {int64(7), "d"}, {nil, "n"}}))
 			run(fixture.Select("SELECT k FROM lp_atomic_deep ORDER BY k NULLS LAST", []string{"k"}, []string{"INT4"}, [][]any{{int64(7)}, {nil}}))
@@ -53,13 +53,13 @@ func TestReferenceListPartitionCancellation(t *testing.T) {
 				}
 			}
 			referenceListAbsent(run, "lp_wait_b")
-			run(referenceRangeRows("SELECT k FROM lp_wait"))
+			run(fixture.RangePartitionRows("SELECT k FROM lp_wait"))
 			tx, err := b.DB.BeginTx(p.Ctx, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, referenceRangeError("LOCK TABLE lp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.RangePartitionError("LOCK TABLE lp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
 			if err := tx.Rollback(); err != nil {
 				t.Fatal(err)
 			}
@@ -141,6 +141,6 @@ func TestReferenceListPartitionCancellation(t *testing.T) {
 		referenceListAbsent(run, "lp_wait_b")
 		run(fixture.Exec("CREATE TABLE lp_wait_b PARTITION OF lp_wait FOR VALUES IN(2)", 0))
 		run(fixture.Exec("INSERT INTO lp_wait VALUES(1),(2)", 2))
-		run(referenceRangeRows("SELECT k FROM lp_wait ORDER BY k", 1, 2))
+		run(fixture.RangePartitionRows("SELECT k FROM lp_wait ORDER BY k", 1, 2))
 	})
 }

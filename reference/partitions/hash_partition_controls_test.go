@@ -22,9 +22,9 @@ func TestReferenceHashPartitionControls(t *testing.T) {
 		check := func(db fixture.Executor, record *fixture.Recorder) {
 			apply := func(s fixture.Step) { s.Prepared = prepared; fixture.RunStep(t, p.Ctx, db, record, s) }
 			apply(fixture.Select("SELECT k,payload FROM hp_control ORDER BY k NULLS FIRST", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{nil, "null"}, {int64(1), "one"}, {int64(17), "seventeen"}, {int64(42), "answer"}}))
-			apply(referenceRangeRows("SELECT k FROM hp_control_4", 17))
-			apply(referenceRangeRows("SELECT k FROM hp_control_2", 42))
-			apply(referenceRangeRows("SELECT k FROM ONLY hp_control"))
+			apply(fixture.RangePartitionRows("SELECT k FROM hp_control_4", 17))
+			apply(fixture.RangePartitionRows("SELECT k FROM hp_control_2", 42))
+			apply(fixture.RangePartitionRows("SELECT k FROM ONLY hp_control"))
 		}
 		check(b.DB, b.Recorder)
 		if b.PG {
@@ -251,7 +251,7 @@ func TestReferenceHashPartitionIdentityReplay(t *testing.T) {
 			t.Fatal("regclass identity did not change")
 		}
 		check(b.DB, b.Recorder)
-		fixture.RunStep(t, p.Ctx, retainedTemporary, b.Recorder, referenceRangeRows("SELECT k FROM hp_retained", 71))
+		fixture.RunStep(t, p.Ctx, retainedTemporary, b.Recorder, fixture.RangePartitionRows("SELECT k FROM hp_retained", 71))
 		for _, name := range []string{"hp_enum", "hp_domain"} {
 			run(fixture.Exec("INSERT INTO "+name+" VALUES('calm',3)", 1))
 			r := (referenceHashOID(after["calm"]) + 0x49a0f4dd15e5a8e3) % 8

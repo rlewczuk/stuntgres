@@ -54,12 +54,12 @@ func partitionAttachValidationSnapshots(t *testing.T) {
 							own := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, owner, b.Recorder, s) }
 							own(fixture.Exec("BEGIN ISOLATION LEVEL "+isolation, 0))
 							defer owner.ExecContext(p.Ctx, "ROLLBACK")
-							own(referenceRangeRows("SELECT k FROM "+name, old))
+							own(fixture.RangePartitionRows("SELECT k FROM "+name, old))
 							parentRows := []int64(nil)
 							if defaultBranch {
 								parentRows = []int64{4}
 							}
-							own(referenceRangeRows("SELECT k FROM pa_snapshot_parent", parentRows...))
+							own(fixture.RangePartitionRows("SELECT k FROM pa_snapshot_parent", parentRows...))
 							run(fixture.Exec("INSERT INTO "+name+" VALUES("+late+")", 1))
 							own(fixture.Exec("SAVEPOINT before_attach", 0))
 							message := `partition constraint of relation "` + name + `" is violated by some row`
@@ -69,8 +69,8 @@ func partitionAttachValidationSnapshots(t *testing.T) {
 							s := fixture.ImplicitError("ALTER TABLE pa_snapshot_parent ATTACH PARTITION pa_snapshot_candidate FOR VALUES FROM(1) TO(3)", fixture.Diagnostic{Code: "23514", Message: message, Schema: "public", Table: name})
 							t.Run("validation", func(t *testing.T) { fixture.RunStep(t, p.Ctx, owner, b.Recorder, s) })
 							own(fixture.Exec("ROLLBACK TO SAVEPOINT before_attach", 0))
-							own(referenceRangeRows("SELECT k FROM "+name, old))
-							own(referenceRangeRows("SELECT k FROM pa_snapshot_parent", parentRows...))
+							own(fixture.RangePartitionRows("SELECT k FROM "+name, old))
+							own(fixture.RangePartitionRows("SELECT k FROM pa_snapshot_parent", parentRows...))
 							own(fixture.Exec("ROLLBACK", 0))
 							run(fixture.Select("SELECT relispartition FROM pg_class WHERE relname='pa_snapshot_candidate'", []string{"relispartition"}, []string{"BOOL"}, [][]any{{false}}))
 						})
@@ -115,13 +115,13 @@ func partitionAttachValidationSnapshots(t *testing.T) {
 					if change == "own_bad" {
 						own(fixture.ImplicitError(q, fixture.Diagnostic{Code: "23514", Message: `partition constraint of relation "pa_snapshot_candidate" is violated by some row`, Schema: "public", Table: "pa_snapshot_candidate"}))
 						own(fixture.Exec("ROLLBACK TO SAVEPOINT before_attach", 0))
-						own(referenceRangeRows("SELECT k FROM pa_snapshot_candidate ORDER BY k", want...))
+						own(fixture.RangePartitionRows("SELECT k FROM pa_snapshot_candidate ORDER BY k", want...))
 						own(fixture.Exec("ROLLBACK", 0))
 					} else {
 						own(fixture.Exec(q, 0))
-						own(referenceRangeRows("SELECT k FROM pa_snapshot_parent ORDER BY k", want...))
+						own(fixture.RangePartitionRows("SELECT k FROM pa_snapshot_parent ORDER BY k", want...))
 						own(fixture.Exec("COMMIT", 0))
-						run(referenceRangeRows("SELECT k FROM pa_snapshot_parent ORDER BY k", want...))
+						run(fixture.RangePartitionRows("SELECT k FROM pa_snapshot_parent ORDER BY k", want...))
 					}
 				})
 			}
@@ -151,7 +151,7 @@ func partitionAttachQueuedValidationSnapshot(t *testing.T) {
 				defer owner.Close()
 				fixture.RunStep(t, p.Ctx, owner, b.Recorder, fixture.Exec("BEGIN ISOLATION LEVEL REPEATABLE READ", 0))
 				defer owner.ExecContext(p.Ctx, "ROLLBACK")
-				fixture.RunStep(t, p.Ctx, owner, b.Recorder, referenceRangeRows("SELECT k FROM pa_snapshot_candidate", 1))
+				fixture.RunStep(t, p.Ctx, owner, b.Recorder, fixture.RangePartitionRows("SELECT k FROM pa_snapshot_candidate", 1))
 				fixture.RunStep(t, p.Ctx, writer, b.Recorder, fixture.Exec("INSERT INTO pa_snapshot_candidate VALUES(3)", 1))
 				ctx, cancel := context.WithTimeout(p.Ctx, fixture.Liveness)
 				defer cancel()

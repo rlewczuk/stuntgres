@@ -36,7 +36,7 @@ func TestReferencePartitionAttachSchema(t *testing.T) {
 						run(fixture.Exec("ALTER TABLE pa_schema_parent ATTACH PARTITION pa_schema_child FOR VALUES FROM(1) TO(5)", 0))
 						run(fixture.Select("SELECT * FROM pa_schema_parent", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}}))
 						child := fixture.Select("SELECT * FROM pa_schema_child", []string{"payload", "k"}, []string{"TEXT", "INT4"}, [][]any{{"one", int64(1)}})
-						child.CheckMetadata = referenceRangeMetadata(b.PG, child.Columns, child.Types, []bool{false, false})
+						child.CheckMetadata = fixture.RangePartitionMetadata(b.PG, child.Columns, child.Types, []bool{false, false})
 						run(child)
 						run(fixture.Exec("INSERT INTO pa_schema_parent(k) VALUES(3)", 1))
 						run(fixture.Exec("INSERT INTO pa_schema_child(payload) VALUES('own')", 1))

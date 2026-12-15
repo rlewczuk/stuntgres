@@ -17,7 +17,7 @@ func TestReferenceRangePartitionProviderRetirement(t *testing.T) {
 			name = "PhysicalClose"
 		}
 		t.Run(name, func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				owner, err := b.DB.Conn(p.Ctx)
 				if err != nil {
 					t.Fatal(err)
@@ -116,11 +116,11 @@ func TestReferenceRangePartitionProviderRetirement(t *testing.T) {
 				peerRun(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_retire_provider' OR relname='rp_retire_root' OR relname='rp_retire_mid' OR relname='rp_retire_leaf' OR relname='rp_retire_other' OR relname='rp_retire_leaf_v_key' OR relname='rp_retire_other_v_key' OR relname='rp_retire_index' OR relname='rp_retire_other_index' OR relname='rp_retire_seq' OR relname='rp_retire_view'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 				for _, relation := range []string{"rp_retire_root", "rp_retire_mid", "rp_retire_leaf", "rp_retire_other", "rp_retire_view"} {
 					q := "SELECT v FROM " + relation
-					step := referenceRangeError(q, "42P01", "relation \""+relation+"\" does not exist", fixture.Diagnostic{Position: "15"})
+					step := fixture.RangePartitionError(q, "42P01", "relation \""+relation+"\" does not exist", fixture.Diagnostic{Position: "15"})
 					step.SelectRows = true
 					peerRun(step)
 				}
-				peerRun(referenceRangeError("SELECT nextval('rp_retire_seq')", "42P01", `relation "rp_retire_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
+				peerRun(fixture.RangePartitionError("SELECT nextval('rp_retire_seq')", "42P01", `relation "rp_retire_seq" does not exist`, fixture.Diagnostic{Position: "16"}))
 				peerRun(fixture.Select("SELECT v FROM rp_retire_peer", []string{"v"}, []string{"INT4"}, [][]any{{int64(91)}}))
 				peerRun(fixture.Select("SELECT v FROM rp_retire_sentinel", []string{"v"}, []string{"INT4"}, [][]any{{int64(71)}}))
 				// Same names and unique values remain reusable after complete cleanup.

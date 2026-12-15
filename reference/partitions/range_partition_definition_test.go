@@ -9,7 +9,7 @@ import (
 func TestReferenceRangePartitionDefinition(t *testing.T) {
 	for _, prepared := range []bool{false, true} {
 		t.Run(fmt.Sprint(prepared), func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				run := func(s fixture.Step) { s.Prepared = prepared; fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 				cases := []struct {
 					name, columns, key, lower, upper, input, query string

@@ -7,7 +7,7 @@ import (
 )
 
 func TestReferencePartitionAddColumnHatchet(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) {
 			t.Helper()
 			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
@@ -28,7 +28,7 @@ func TestReferencePartitionAddColumnHatchet(t *testing.T) {
 }
 
 func TestReferencePartitionAddColumnHierarchy(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) {
 			t.Helper()
 			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
@@ -63,14 +63,14 @@ func TestReferencePartitionAddColumnHierarchy(t *testing.T) {
 			}
 		}
 
-		run(referenceRangeError("ALTER TABLE ONLY pac_root ADD COLUMN capacity INT NOT NULL DEFAULT 9",
+		run(fixture.RangePartitionError("ALTER TABLE ONLY pac_root ADD COLUMN capacity INT NOT NULL DEFAULT 9",
 			"42P16", "column must be added to child tables too", fixture.Diagnostic{}))
-		run(referenceRangeError("ALTER TABLE pac_leaf ADD COLUMN capacity INT NOT NULL DEFAULT 9",
+		run(fixture.RangePartitionError("ALTER TABLE pac_leaf ADD COLUMN capacity INT NOT NULL DEFAULT 9",
 			"42809", "cannot add column to a partition", fixture.Diagnostic{}))
 		checkHierarchy(run, false)
 
 		// The populated grandchild rejects the null fill after the other candidates are staged.
-		run(referenceRangeError("ALTER TABLE pac_root ADD COLUMN capacity INT NOT NULL DEFAULT NULL",
+		run(fixture.RangePartitionError("ALTER TABLE pac_root ADD COLUMN capacity INT NOT NULL DEFAULT NULL",
 			"23502", `column "capacity" of relation "pac_leaf" contains null values`,
 			fixture.Diagnostic{Schema: "public", Table: "pac_leaf", Column: "capacity"}))
 		checkHierarchy(run, false)
@@ -98,8 +98,8 @@ func TestReferencePartitionAddColumnHierarchy(t *testing.T) {
 WHERE conrelid='pac_leaf'::regclass AND contype='n' AND conkey::text='{4}'`,
 			[]string{"conislocal", "coninhcount", "conkey"}, []string{"BOOL", "INT2", "TEXT"},
 			[][]any{{false, int64(1), "{4}"}}))
-		run(referenceRangeError(alter, "42701", `column "capacity" of relation "pac_root" already exists`, fixture.Diagnostic{}))
-		run(referenceRangeError("INSERT INTO pac_root VALUES (2, 8, NULL)", "23502",
+		run(fixture.RangePartitionError(alter, "42701", `column "capacity" of relation "pac_root" already exists`, fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("INSERT INTO pac_root VALUES (2, 8, NULL)", "23502",
 			`null value in column "capacity" of relation "pac_empty" violates not-null constraint`,
 			fixture.Diagnostic{Schema: "public", Table: "pac_empty", Column: "capacity", Detail: "Failing row contains (2, 8, null)."}))
 		checkHierarchy(run, true)
@@ -117,7 +117,7 @@ WHERE conrelid='pac_leaf'::regclass AND contype='n' AND conkey::text='{4}'`,
 }
 
 func TestReferencePartitionAddColumnMixedActions(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) {
 			t.Helper()
 			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
@@ -129,7 +129,7 @@ func TestReferencePartitionAddColumnMixedActions(t *testing.T) {
 		if b.PG {
 			run(fixture.Exec(mixed, 0))
 		} else {
-			run(referenceRangeError(mixed, "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
+			run(fixture.RangePartitionError(mixed, "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
 		}
 		for _, node := range []string{"pac_mixed", "pac_mixed_leaf"} {
 			if b.PG {

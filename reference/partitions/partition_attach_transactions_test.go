@@ -33,22 +33,22 @@ func TestReferencePartitionAttachTransactions(t *testing.T) {
 							own(fixture.Exec("SAVEPOINT before_attach", 0))
 						}
 						own(fixture.Exec("ALTER TABLE pa_tx_parent ATTACH PARTITION pa_tx_candidate FOR VALUES FROM(1) TO(3)", 0))
-						own(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 21))
-						own(partitionConstraintEdge("pa_tx_candidate_k_key", "pa_tx_key", "pa_tx_candidate"))
-						run(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
+						own(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 21))
+						own(fixture.PartitionConstraintEdge("pa_tx_candidate_k_key", "pa_tx_key", "pa_tx_candidate"))
+						run(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
 						if finish == "commit" {
 							if err := tx.Commit(); err != nil {
 								t.Fatal(err)
 							}
-							run(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 21))
-							run(partitionConstraintDuplicate("INSERT INTO pa_tx_parent VALUES(1)", "pa_tx_candidate", "pa_tx_candidate_k_key", "Key (k)=(1) already exists."))
+							run(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 21))
+							run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_tx_parent VALUES(1)", "pa_tx_candidate", "pa_tx_candidate_k_key", "Key (k)=(1) already exists."))
 						} else {
 							if finish == "savepoint" {
 								own(fixture.Exec("ROLLBACK TO SAVEPOINT before_attach", 0))
-								own(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
+								own(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
 								// The candidate AX and newly created index disappear at
 								// the same canonical savepoint boundary, before outer end.
-								run(referenceRangeRows("SELECT k FROM pa_tx_candidate ORDER BY k", 1, 2))
+								run(fixture.RangePartitionRows("SELECT k FROM pa_tx_candidate ORDER BY k", 1, 2))
 								own(fixture.Exec("RELEASE SAVEPOINT before_attach", 0))
 								if err := tx.Commit(); err != nil {
 									t.Fatal(err)
@@ -58,12 +58,12 @@ func TestReferencePartitionAttachTransactions(t *testing.T) {
 									t.Fatal(err)
 								}
 							}
-							run(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
+							run(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 21))
 							run(fixture.Select("SELECT relispartition FROM pg_class WHERE relname='pa_tx_candidate'", []string{"relispartition"}, []string{"BOOL"}, [][]any{{false}}))
 							run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='pa_tx_candidate_k_key'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 							run(fixture.Exec("INSERT INTO pa_tx_candidate VALUES(8)", 1))
 							run(fixture.Exec("ALTER TABLE pa_tx_parent ATTACH PARTITION pa_tx_candidate FOR VALUES FROM(1) TO(10)", 0))
-							run(referenceRangeRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 8, 21))
+							run(fixture.RangePartitionRows("SELECT k FROM pa_tx_parent ORDER BY k", 1, 2, 8, 21))
 						}
 					})
 				}

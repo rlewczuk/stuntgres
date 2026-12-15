@@ -19,7 +19,7 @@ func TestReferenceRangePartitionCollationDependencies(t *testing.T) {
 		{"explicit_effective", "TEXT COLLATE rp_key_coll", "k COLLATE rp_key_coll", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 				for _, q := range []string{
 					`CREATE COLLATION rp_key_coll FROM pg_catalog."C"`,
@@ -67,7 +67,7 @@ func TestReferenceRangePartitionCollationDependencies(t *testing.T) {
 }
 
 func TestReferenceRangePartitionCollationTemporaryDependencies(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		owner, peer := fixture.LockConnections(t, p.Ctx, b.DB)
 		run := func(conn *sql.Conn, s fixture.Step) { fixture.RunStep(t, p.Ctx, conn, b.Recorder, s) }
 		for _, q := range []string{

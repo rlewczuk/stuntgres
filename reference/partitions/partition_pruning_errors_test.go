@@ -42,7 +42,7 @@ func TestReferencePartitionPruningErrors(t *testing.T) {
 		run(fixture.Exec("GRANT USAGE ON SCHEMA pp_private TO pp_reader", 0))
 		run(fixture.Exec("REVOKE USAGE ON SCHEMA pp_private FROM pp_reader", 0))
 		denied := func(query, message string, fields fixture.Diagnostic) {
-			s := referenceRangeError(query, "42501", message, fields)
+			s := fixture.RangePartitionError(query, "42501", message, fields)
 			s.ErrorStage = "" // Schema resolution and execution ACL checks have different frontiers.
 			s.SelectRows = true
 			run(s)

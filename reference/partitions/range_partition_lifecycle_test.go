@@ -11,7 +11,7 @@ import (
 )
 
 func TestReferenceRangePartitionLifecycle(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_tx(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_tx_a PARTITION OF rp_tx FOR VALUES FROM(1) TO(3)", 0))
@@ -23,8 +23,8 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 			}
 			defer tx.Rollback()
 			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.Prepared(fixture.Exec("INSERT INTO rp_tx VALUES(1),(3)", 2)))
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, referenceRangeRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
-			run(referenceRangeRows("SELECT k FROM rp_tx ORDER BY k"))
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
+			run(fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k"))
 			if commit {
 				err = tx.Commit()
 			} else {
@@ -34,7 +34,7 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		run(referenceRangeRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
+		run(fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
 		tx, err := b.DB.BeginTx(p.Ctx, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -42,17 +42,17 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 		defer tx.Rollback()
 		txrun := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, tx, b.Recorder, s) }
 		txrun(fixture.Exec("SAVEPOINT rp_before", 0))
-		txrun(referenceRangeMiss("INSERT INTO rp_tx VALUES(2),(4),(5)", "rp_tx", "k", "5"))
+		txrun(fixture.RangePartitionMiss("INSERT INTO rp_tx VALUES(2),(4),(5)", "rp_tx", "k", "5"))
 		s := fixture.ImplicitError("SELECT k FROM rp_tx", fixture.TransactionAborted())
 		s.SelectRows = true
 		txrun(s)
 		txrun(fixture.Exec("ROLLBACK TO rp_before", 0))
-		txrun(referenceRangeRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
+		txrun(fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k", 1, 3))
 		txrun(fixture.Prepared(fixture.Exec("INSERT INTO rp_tx VALUES($1),($2)", 2, 2, 4)))
 		if err := tx.Commit(); err != nil {
 			t.Fatal(err)
 		}
-		run(referenceRangeRows("SELECT k FROM rp_tx ORDER BY k", 1, 2, 3, 4))
+		run(fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k", 1, 2, 3, 4))
 		if !b.PG {
 			ctx, cancel := context.WithCancel(p.Ctx)
 			cancel()
@@ -62,7 +62,7 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 					t.Fatalf("precanceled result=%v error=%v", result, err)
 				}
 			}
-			run(referenceRangeRows("SELECT k FROM rp_tx ORDER BY k", 1, 2, 3, 4))
+			run(fixture.RangePartitionRows("SELECT k FROM rp_tx ORDER BY k", 1, 2, 3, 4))
 			run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_canceled'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 		}
 	})
@@ -72,7 +72,7 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 // cancellation is independently covered by production-phase engine units;
 // native hierarchy LOCK TABLE is an explicit capability boundary.
 func TestReferenceRangePartitionAdmittedCancellation(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_wait(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_wait_a PARTITION OF rp_wait FOR VALUES FROM(1) TO(3)", 0))
@@ -82,7 +82,7 @@ func TestReferenceRangePartitionAdmittedCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, referenceRangeError("LOCK TABLE rp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.RangePartitionError("LOCK TABLE rp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
 			if err := tx.Rollback(); err != nil {
 				t.Fatal(err)
 			}
@@ -170,12 +170,12 @@ func TestReferenceRangePartitionAdmittedCancellation(t *testing.T) {
 		}
 		fixture.RunStep(t, p.Ctx, waiter, b.Recorder, fixture.Exec("CREATE TABLE rp_wait_b PARTITION OF rp_wait FOR VALUES FROM(3) TO(5)", 0))
 		fixture.RunStep(t, p.Ctx, waiter, b.Recorder, fixture.Exec("INSERT INTO rp_wait VALUES(1),(3)", 2))
-		fixture.RunStep(t, p.Ctx, waiter, b.Recorder, referenceRangeRows("SELECT k FROM rp_wait ORDER BY k", 1, 3))
+		fixture.RunStep(t, p.Ctx, waiter, b.Recorder, fixture.RangePartitionRows("SELECT k FROM rp_wait ORDER BY k", 1, 3))
 	})
 }
 
 func TestReferenceRangePartitionDropClosure(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_drop(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_drop_mid PARTITION OF rp_drop DEFAULT PARTITION BY RANGE(k)", 0))
@@ -186,7 +186,7 @@ func TestReferenceRangePartitionDropClosure(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE rp_drop(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_drop_leaf PARTITION OF rp_drop DEFAULT", 0))
 		run(fixture.Exec("CREATE VIEW rp_drop_view AS SELECT * FROM rp_drop", 0))
-		run(referenceRangeError("DROP TABLE rp_drop RESTRICT", "2BP01", "cannot drop table rp_drop because other objects depend on it", fixture.Diagnostic{Detail: "view rp_drop_view depends on table rp_drop", Hint: "Use DROP ... CASCADE to drop the dependent objects too."}))
+		run(fixture.RangePartitionError("DROP TABLE rp_drop RESTRICT", "2BP01", "cannot drop table rp_drop because other objects depend on it", fixture.Diagnostic{Detail: "view rp_drop_view depends on table rp_drop", Hint: "Use DROP ... CASCADE to drop the dependent objects too."}))
 		run(fixture.Select("SELECT relname FROM pg_class WHERE relname='rp_drop' OR relname='rp_drop_leaf' OR relname='rp_drop_view' ORDER BY relname", []string{"relname"}, []string{"NAME"}, [][]any{{"rp_drop"}, {"rp_drop_leaf"}, {"rp_drop_view"}}))
 		run(fixture.Exec("DROP TABLE rp_drop CASCADE", 0))
 		run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_drop' OR relname='rp_drop_leaf' OR relname='rp_drop_view'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))

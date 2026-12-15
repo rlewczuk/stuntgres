@@ -51,7 +51,7 @@ func TestReferenceRangePartitionFailureOrder(t *testing.T) {
 			prepared bool
 		}{{"direct", false}, {"prepared", true}} {
 			t.Run(c.name+"/"+route.name, func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					run(fixture.Exec("CREATE SEQUENCE rp_order_seq START 10", 0))
 					run(fixture.Exec("CREATE TABLE rp_order(k BIGINT,j BIGINT,payload INT) PARTITION BY RANGE(k,j)", 0))
@@ -60,9 +60,9 @@ func TestReferenceRangePartitionFailureOrder(t *testing.T) {
 					q := "CREATE TABLE bad PARTITION OF rp_order(CONSTRAINT rp_order_bad_unique UNIQUE(payload),CONSTRAINT rp_order_bad_check CHECK(payload>0)) FOR VALUES FROM(" + c.lower + ") TO(" + c.upper + ")"
 					fields := fixture.Diagnostic{}
 					if c.token != "" {
-						fields.Position = referenceRangePosition(q, c.token)
+						fields.Position = fixture.RangePartitionPosition(q, c.token)
 					}
-					step := referenceRangeError(q, c.code, c.message, fields)
+					step := fixture.RangePartitionError(q, c.code, c.message, fields)
 					step.Prepared = route.prepared
 					run(step)
 					// last_value alone cannot distinguish an untouched START 10
@@ -78,7 +78,7 @@ func TestReferenceRangePartitionFailureOrder(t *testing.T) {
 						{"SELECT NULL::bad", "bad", "bad"},
 						{`SELECT NULL::"_bad"`, "_bad", `"_bad"`},
 					} {
-						run(fixture.ImplicitError(missing.sql, fixture.Diagnostic{Code: "42704", Message: `type "` + missing.name + `" does not exist`, Position: referenceRangePosition(missing.sql, missing.token)}))
+						run(fixture.ImplicitError(missing.sql, fixture.Diagnostic{Code: "42704", Message: `type "` + missing.name + `" does not exist`, Position: fixture.RangePartitionPosition(missing.sql, missing.token)}))
 					}
 					run(fixture.Select("SELECT COUNT(*) FROM pg_constraint WHERE conname='rp_order_bad_unique' OR conname='rp_order_bad_check'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 					run(fixture.Select("SELECT relname FROM pg_class WHERE relname='rp_order' OR relname='rp_order_def' ORDER BY relname", []string{"relname"}, []string{"NAME"}, [][]any{{"rp_order"}, {"rp_order_def"}}))

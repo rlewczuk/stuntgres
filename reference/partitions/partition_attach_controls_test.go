@@ -2,7 +2,6 @@ package reference_test
 
 import (
 	"bytes"
-	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -113,7 +112,7 @@ func TestReferencePartitionAttachControls(t *testing.T) {
 				t.Fatal("failed Restore changed live stream", err)
 			}
 			if p.Postgres != nil {
-				partitionAttachReplay(t, p, dump.String(), func(t *testing.T, p *fixture.Pair, x fixture.Executor, r *fixture.Recorder, pg bool) {
+				fixture.PartitionAttachReplay(t, p, dump.String(), func(t *testing.T, p *fixture.Pair, x fixture.Executor, r *fixture.Recorder, pg bool) {
 					partitionAttachControlState(t, p, x, r, pg)
 					partitionAttachControlFuture(t, p, x, r)
 				})
@@ -128,16 +127,16 @@ func partitionAttachControlState(t *testing.T, p *fixture.Pair, x fixture.Execut
 	for _, prepared := range []bool{false, true} {
 		s := fixture.Select("SELECT k,payload FROM pa_control_parent ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(8), "eight"}})
 		s.Prepared = prepared
-		s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{false, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{false, true})
 		run(s)
 		s = fixture.Select("SELECT * FROM pa_control_child", []string{"payload", "k"}, []string{"TEXT", "INT4"}, [][]any{{"one", int64(1)}})
 		s.Prepared = prepared
-		s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, false})
+		s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, false})
 		run(s)
 	}
-	run(partitionConstraintEdge("pa_control_existing", "pa_control_key", "pa_control_child"))
-	run(partitionConstraintEdge("pa_control_mid_key", "pa_control_key", "pa_control_mid"))
-	run(partitionConstraintEdge("pa_control_leaf_key", "pa_control_mid_key", "pa_control_leaf"))
+	run(fixture.PartitionConstraintEdge("pa_control_existing", "pa_control_key", "pa_control_child"))
+	run(fixture.PartitionConstraintEdge("pa_control_mid_key", "pa_control_key", "pa_control_mid"))
+	run(fixture.PartitionConstraintEdge("pa_control_leaf_key", "pa_control_mid_key", "pa_control_leaf"))
 	run(fixture.Select("SELECT last_value,is_called FROM pa_control_seq", []string{"last_value", "is_called"}, []string{"INT8", "BOOL"}, [][]any{{int64(2), false}}))
 	run(fixture.Select("SELECT c.relname,c.relowner=p.relowner AS same_owner FROM pg_class c JOIN pg_class p ON p.relname='pa_control_parent' WHERE c.relname='pa_control_child' OR c.relname='pa_control_mid' OR c.relname='pa_control_leaf' ORDER BY c.relname", []string{"relname", "same_owner"}, []string{"NAME", "BOOL"}, [][]any{{"pa_control_child", true}, {"pa_control_leaf", true}, {"pa_control_mid", true}}))
 	run(fixture.Select("SELECT conname,contype,conislocal,coninhcount FROM pg_constraint WHERE conrelid='pa_control_child'::regclass::OID ORDER BY conname", []string{"conname", "contype", "conislocal", "coninhcount"}, []string{"NAME", "CHAR", "BOOL", "INT2"}, [][]any{{"pa_control_check", "c", false, int64(1)}, {"pa_control_child_nn", "n", false, int64(1)}, {"pa_control_existing", "u", false, int64(1)}, {"pa_control_local", "c", true, int64(0)}}))
@@ -151,7 +150,7 @@ func partitionAttachControlFuture(t *testing.T, p *fixture.Pair, x fixture.Execu
 	run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, x, record, s) }
 	run(fixture.Exec("INSERT INTO pa_control_child(payload) VALUES('two')", 1))
 	run(fixture.Select("SELECT payload,k FROM pa_control_child ORDER BY k", []string{"payload", "k"}, []string{"TEXT", "INT4"}, [][]any{{"one", int64(1)}, {"two", int64(2)}}))
-	run(partitionConstraintDuplicate("INSERT INTO pa_control_parent(k) VALUES(1)", "pa_control_child", "pa_control_existing", "Key (k)=(1) already exists."))
+	run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_control_parent(k) VALUES(1)", "pa_control_child", "pa_control_existing", "Key (k)=(1) already exists."))
 	run(referenceRangeLeafMiss("INSERT INTO pa_control_child VALUES('outside',3)", "pa_control_child", "outside, 3"))
 	run(fixture.Exec("INSERT INTO pa_control_parent(k) VALUES(9)", 1))
 	run(fixture.Exec("INSERT INTO pa_control_mid(k) VALUES(10)", 1))
@@ -160,28 +159,6 @@ func partitionAttachControlFuture(t *testing.T, p *fixture.Pair, x fixture.Execu
 	run(fixture.Error("INSERT INTO pa_control_leaf(payload) VALUES('no key')", "23502"))
 	run(fixture.Error("INSERT INTO pa_control_child(payload,k) VALUES('',2)", "23514"))
 	run(fixture.Error("INSERT INTO pa_control_leaf VALUES(12,'eight')", "23514"))
-}
-
-func partitionAttachReplay(t *testing.T, p *fixture.Pair, stream string, check func(*testing.T, *fixture.Pair, fixture.Executor, *fixture.Recorder, bool)) {
-	t.Helper()
-	conn, err := p.Postgres.Conn(p.Ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fixture.Liveness)
-		defer cancel()
-		for _, q := range []string{"RESET ROLE", "RESET SESSION AUTHORIZATION", "RESET search_path", "DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := conn.ExecContext(ctx, q); err != nil {
-				t.Error(err)
-			}
-		}
-	}()
-	if _, err := conn.ExecContext(p.Ctx, stream); err != nil {
-		t.Fatal("PostgreSQL rejected actual attachment stream", err)
-	}
-	check(t, p, conn, p.PostgresRecord, true)
 }
 
 type partitionAttachReplayCase struct {
@@ -282,7 +259,7 @@ func partitionAttachIndexDependencies(t *testing.T, c partitionAttachReplayCase)
 			}
 			check(t, fresh, fresh.Memory, fresh.MemoryRecord, false)
 			if p.Postgres != nil {
-				partitionAttachReplay(t, p, dump.String(), check)
+				fixture.PartitionAttachReplay(t, p, dump.String(), check)
 			}
 		})
 	}
@@ -300,22 +277,22 @@ func partitionAttachIndexDependencyState(t *testing.T, p *fixture.Pair, x fixtur
 		rows = append(rows, []any{int64(2), "pa_phase_mid_k_idx", "good"})
 	}
 	run(fixture.Select("SELECT k,ref::TEXT,payload FROM pa_phase_root ORDER BY k", []string{"k", "ref", "payload"}, []string{"INT4", "TEXT", "TEXT"}, rows))
-	run(partitionConstraintIndexState("pa_phase_only", false))
+	run(fixture.PartitionConstraintIndexState("pa_phase_only", false))
 	run(fixture.Select("SELECT relispartition FROM pg_class WHERE relname='pa_phase_only'", []string{"relispartition"}, []string{"BOOL"}, [][]any{{false}}))
-	run(partitionConstraintIndexState("pa_phase_mid_k_idx", true))
-	run(partitionConstraintIndexState(partial, true))
-	run(partitionConstraintIndexState(inherited, true))
-	run(partitionConstraintIndexState("pa_phase_other_k_idx", true))
-	run(partitionConstraintEdge("pa_phase_mid_k_idx", "pa_phase_root_idx", "pa_phase_mid"))
-	run(partitionConstraintEdge(partial, "pa_phase_only", "pa_phase_leaf"))
-	run(partitionConstraintEdge(inherited, "pa_phase_mid_k_idx", "pa_phase_leaf"))
-	run(partitionConstraintEdge("pa_phase_other_k_idx", "pa_phase_mid_k_idx", "pa_phase_other"))
+	run(fixture.PartitionConstraintIndexState("pa_phase_mid_k_idx", true))
+	run(fixture.PartitionConstraintIndexState(partial, true))
+	run(fixture.PartitionConstraintIndexState(inherited, true))
+	run(fixture.PartitionConstraintIndexState("pa_phase_other_k_idx", true))
+	run(fixture.PartitionConstraintEdge("pa_phase_mid_k_idx", "pa_phase_root_idx", "pa_phase_mid"))
+	run(fixture.PartitionConstraintEdge(partial, "pa_phase_only", "pa_phase_leaf"))
+	run(fixture.PartitionConstraintEdge(inherited, "pa_phase_mid_k_idx", "pa_phase_leaf"))
+	run(fixture.PartitionConstraintEdge("pa_phase_other_k_idx", "pa_phase_mid_k_idx", "pa_phase_other"))
 	run(fixture.Select("SELECT count(*) FROM pg_index WHERE indrelid='pa_phase_mid'::regclass::OID", []string{"count"}, []string{"INT8"}, [][]any{{int64(2)}}))
 	run(fixture.Select("SELECT count(*) FROM pg_index WHERE indrelid='pa_phase_leaf'::regclass::OID", []string{"count"}, []string{"INT8"}, [][]any{{int64(2)}}))
 	run(fixture.Select("SELECT conname,conislocal,coninhcount,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='pa_phase_leaf'::regclass::OID AND conname='pa_phase_late'", []string{"conname", "conislocal", "coninhcount", "definition"}, []string{"NAME", "BOOL", "INT2", "TEXT"}, [][]any{{"pa_phase_late", true, int64(0), "CHECK ((payload <> 'old'::text)) NOT VALID"}}))
 	if c.localLeafKey {
 		run(fixture.Select("SELECT conname,conparentid::TEXT AS parent,conislocal,coninhcount FROM pg_constraint WHERE conrelid='pa_phase_leaf'::regclass::OID AND conname='pa_phase_leaf_local'", []string{"conname", "parent", "conislocal", "coninhcount"}, []string{"NAME", "TEXT", "BOOL", "INT2"}, [][]any{{"pa_phase_leaf_local", "0", true, int64(0)}}))
-		run(partitionConstraintDuplicate("INSERT INTO pa_phase_root VALUES(1,NULL,'good')", "pa_phase_leaf", partial, "Key (k)=(1) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_phase_root VALUES(1,NULL,'good')", "pa_phase_leaf", partial, "Key (k)=(1) already exists."))
 		run(fixture.Error("INSERT INTO pa_phase_leaf VALUES('old',NULL,1)", "23514"))
 	}
 	if c.onlyReferenceCheck {

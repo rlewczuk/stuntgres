@@ -20,11 +20,11 @@ func referenceRoutingConstraintTree(run func(fixture.Step)) {
 func referenceRoutingConstraintFailure(query, kind, proposed string) fixture.Step {
 	switch kind {
 	case "check":
-		return referenceRangeError(query, "23514", `new row for relation "pr_constraint_high" violates check constraint "pr_positive"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_positive", Detail: "Failing row contains (" + proposed + ")."})
+		return fixture.RangePartitionError(query, "23514", `new row for relation "pr_constraint_high" violates check constraint "pr_positive"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_positive", Detail: "Failing row contains (" + proposed + ")."})
 	case "not_null":
-		return referenceRangeError(query, "23502", `null value in column "payload" of relation "pr_constraint_high" violates not-null constraint`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Column: "payload", Detail: "Failing row contains (" + proposed + ")."})
+		return fixture.RangePartitionError(query, "23502", `null value in column "payload" of relation "pr_constraint_high" violates not-null constraint`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Column: "payload", Detail: "Failing row contains (" + proposed + ")."})
 	case "unique":
-		return referenceRangeError(query, "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(30) already exists."})
+		return fixture.RangePartitionError(query, "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(30) already exists."})
 	default:
 		panic("unknown routing constraint witness")
 	}
@@ -58,7 +58,7 @@ func TestReferencePartitionRoutingConstraints(t *testing.T) {
 			// Departure must precede source-only CHECK validation.
 			fixture.RunStep(t, p.Ctx, held, b.Recorder, fixture.Exec(query, 1, 10))
 			run(fixture.Exec("INSERT INTO pr_constraint VALUES(30,2,10)", 1))
-			run(referenceRangeError("INSERT INTO pr_constraint VALUES(40,4,10)", "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(10) already exists."}))
+			run(fixture.RangePartitionError("INSERT INTO pr_constraint VALUES(40,4,10)", "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(10) already exists."}))
 			run(fixture.Select("SELECT id,k,payload FROM pr_constraint ORDER BY id", []string{"id", "k", "payload"}, []string{"INT4", "INT4", "INT4"}, [][]any{{int64(10), int64(3), int64(10)}, {int64(20), int64(3), int64(30)}, {int64(30), int64(2), int64(10)}}))
 		})
 	})

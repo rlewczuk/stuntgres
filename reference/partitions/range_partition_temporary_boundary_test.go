@@ -6,7 +6,7 @@ import (
 )
 
 func TestReferenceRangePartitionTemporaryBoundary(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -28,7 +28,7 @@ func TestReferenceRangePartitionTemporaryBoundary(t *testing.T) {
 				query := tc.head + name + "(k INT) PARTITION BY RANGE(k)"
 				step := fixture.Exec(query, 0)
 				if !b.PG {
-					step = referenceRangeError(query, "0A000", "temporary partition definitions are unsupported", fixture.Diagnostic{Position: referenceRangePosition(query, "PARTITION")})
+					step = fixture.RangePartitionError(query, "0A000", "temporary partition definitions are unsupported", fixture.Diagnostic{Position: fixture.RangePartitionPosition(query, "PARTITION")})
 				}
 				step.Prepared = prepared
 				run(step)

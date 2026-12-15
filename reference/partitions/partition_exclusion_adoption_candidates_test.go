@@ -98,7 +98,7 @@ func TestReferencePartitionExclusionAdoptionCandidates(t *testing.T) {
 							run(fixture.Exec("SET CONSTRAINTS pe_ex IMMEDIATE", 0))
 							run(partitionExclusionIDs(1, 2))
 							target = "pe_local"
-							run(referenceRangeError("SET CONSTRAINTS pe_ex DEFERRED", "42809", `constraint "pe_ex" is not deferrable`, fixture.Diagnostic{}))
+							run(fixture.RangePartitionError("SET CONSTRAINTS pe_ex DEFERRED", "42809", `constraint "pe_ex" is not deferrable`, fixture.Diagnostic{}))
 							run(fixture.Exec("ROLLBACK TO before_conflict", 0))
 							run(fixture.Exec(q, 1))
 						}
@@ -130,14 +130,14 @@ func partitionAdoptionExplicitErrors(t *testing.T, p *fixture.Pair, b fixture.Ba
 	run(fixture.Exec("ALTER TABLE ONLY pe_root ADD CONSTRAINT pe_ex EXCLUDE USING gist("+partitionExclusionKeys+")", 0))
 	run(fixture.Exec("ALTER TABLE ONLY pe_root ADD CONSTRAINT pe_second EXCLUDE USING gist("+partitionExclusionKeys+")", 0))
 	run(fixture.Exec("ALTER TABLE pe_child ADD CONSTRAINT pe_wrong EXCLUDE USING gist(during WITH &&)", 0))
-	run(referenceRangeError("ALTER INDEX pe_ex ATTACH PARTITION pe_wrong", "42P17", `cannot attach index "pe_wrong" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: "The index definitions do not match."}))
+	run(fixture.RangePartitionError("ALTER INDEX pe_ex ATTACH PARTITION pe_wrong", "42P17", `cannot attach index "pe_wrong" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: "The index definitions do not match."}))
 	run(fixture.Exec("CREATE TABLE pe_other(id INT,tenant INET,during INT4RANGE,CONSTRAINT pe_unrelated EXCLUDE USING gist(during WITH &&))", 0))
-	run(referenceRangeError("ALTER INDEX pe_ex ATTACH PARTITION pe_unrelated", "55000", `cannot attach index "pe_unrelated" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: `Index "pe_unrelated" is not an index on any partition of table "pe_root".`}))
+	run(fixture.RangePartitionError("ALTER INDEX pe_ex ATTACH PARTITION pe_unrelated", "55000", `cannot attach index "pe_unrelated" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: `Index "pe_unrelated" is not an index on any partition of table "pe_root".`}))
 	run(fixture.Exec("ALTER TABLE pe_child ADD CONSTRAINT pe_local EXCLUDE USING gist("+partitionExclusionKeys+")", 0))
 	run(fixture.Exec("ALTER INDEX pe_ex ATTACH PARTITION pe_local", 0))
-	run(referenceRangeError("ALTER INDEX pe_ex ATTACH PARTITION pe_wrong", "55000", `cannot attach index "pe_wrong" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: `Another index is already attached for partition "pe_child".`}))
-	run(referenceRangeError("ALTER INDEX pe_second ATTACH PARTITION pe_local", "55000", `cannot attach index "pe_local" as a partition of index "pe_second"`, fixture.Diagnostic{Detail: `Index "pe_local" is already attached to another index.`}))
-	run(referenceRangeError("DROP INDEX pe_local", "2BP01", "cannot drop index pe_local because index pe_ex requires it", fixture.Diagnostic{Hint: "You can drop index pe_ex instead."}))
+	run(fixture.RangePartitionError("ALTER INDEX pe_ex ATTACH PARTITION pe_wrong", "55000", `cannot attach index "pe_wrong" as a partition of index "pe_ex"`, fixture.Diagnostic{Detail: `Another index is already attached for partition "pe_child".`}))
+	run(fixture.RangePartitionError("ALTER INDEX pe_second ATTACH PARTITION pe_local", "55000", `cannot attach index "pe_local" as a partition of index "pe_second"`, fixture.Diagnostic{Detail: `Index "pe_local" is already attached to another index.`}))
+	run(fixture.RangePartitionError("DROP INDEX pe_local", "2BP01", "cannot drop index pe_local because index pe_ex requires it", fixture.Diagnostic{Hint: "You can drop index pe_ex instead."}))
 	run(partitionAdoptionGraph([][]any{
 		partitionAdoptionRow("pe_child", "pe_local", "pe_ex", false, true, "i", true),
 		partitionAdoptionRow("pe_child", "pe_wrong", nil, true, true, "i", true),

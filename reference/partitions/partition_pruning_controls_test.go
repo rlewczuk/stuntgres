@@ -41,7 +41,7 @@ func referencePruningControlBody(t *testing.T, p *fixture.Pair, b fixture.Backen
 	check := func(db fixture.Executor, record *fixture.Recorder, pg bool) {
 		checkRun := func(s fixture.Step) { s.Prepared = prepared; fixture.RunStep(t, p.Ctx, db, record, s) }
 		s := want
-		s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 		checkRun(s)
 		referencePruningKeys(checkRun, pg, "SELECT k FROM pp_control WHERE k=1", int64(1), int64(1))
 		referencePruningKeys(checkRun, pg, "SELECT k FROM pp_control WHERE k=3", int64(3))
@@ -78,9 +78,9 @@ func referencePruningControlBody(t *testing.T, p *fixture.Pair, b fixture.Backen
 	defer stmt.Close()
 	held := fixture.HeldStatement{Executor: b.DB, Statement: stmt, SQL: heldQuery}
 	heldCheck := func(key int, keys ...int64) {
-		s := referenceRangeRows(heldQuery, keys...)
+		s := fixture.RangePartitionRows(heldQuery, keys...)
 		s.Args = []any{key}
-		s.CheckMetadata = referenceRangeMetadata(false, s.Columns, s.Types, []bool{true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(false, s.Columns, s.Types, []bool{true})
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, s)
 	}
 	heldCheck(1, 1, 1)

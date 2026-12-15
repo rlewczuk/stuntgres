@@ -20,9 +20,15 @@ genuine oracle producers; SQL objects are installed explicitly.
   publish pending writer work. Establish real setup baselines and observe
   ordinary publication independently before expecting a refreshed reader.
   Runtime statistics and collector history are not logical dump contents.
+- Concurrent detach uses the fixture's committed pending-edge and virtual
+  completion observers. Ordinary detach uses the parent AX fairness probe.
+  Prepare held statements before admission and join canceled workers before
+  inspecting the retained graph. Native replacement and replay controls stay
+  explicit phases of the shared SQL scenarios.
 - Shared helpers (`fixture.SettingsOptionsFlags`, `fixture.ReplicationSentinel`)
   live in [fixture](../fixture/README.md#helpers).
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - Monitoring and statistics families: `RUN='^TestReference(Backend|PGStat|SessionActivity|StatDatabase|StatsSnapshot|StatsReset|DatabaseDrop)'`
+- Partition detach lifecycle uses `RUN='^TestReferencePartitionDetach'`.

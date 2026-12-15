@@ -40,7 +40,7 @@ func TestReferencePartitionExclusionAtomicity(t *testing.T) {
 			partitionAdoptionRow("pe_low", "pe_local", "pe_ex", false, true, "i", true),
 			partitionAdoptionRow("pe_root", "pe_ex", nil, true, true, "I", true),
 		}))
-		run(partitionConstraintEdge("pe_local", "pe_ex", "pe_low"))
+		run(fixture.PartitionConstraintEdge("pe_local", "pe_ex", "pe_low"))
 		run(fixture.Select("SELECT d.deptype FROM pg_depend d JOIN pg_constraint c ON c.oid=d.objid JOIN pg_constraint p ON p.oid=c.conparentid WHERE d.classid='pg_constraint'::regclass::OID AND c.oid=$1::OID AND ((d.refclassid='pg_constraint'::regclass::OID AND d.refobjid=p.oid AND d.deptype='P') OR (d.refclassid='pg_class'::regclass::OID AND d.refobjid=c.conrelid AND d.deptype='S')) ORDER BY d.deptype", []string{"deptype"}, []string{"CHAR"}, [][]any{{"P"}, {"S"}}, oid))
 	})
 	partitionExclusionCase(t, "transaction_and_savepoint_rollback", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
@@ -75,8 +75,8 @@ func TestReferencePartitionExclusionAtomicity(t *testing.T) {
 				run(fixture.Exec("GRANT USAGE ON SCHEMA public TO "+actor, 0))
 			}
 			run(fixture.Exec("SET SESSION AUTHORIZATION "+actor, 0))
-			run(referenceRangeError("ALTER TABLE pe_root DROP CONSTRAINT pe_ex", "42501", "must be owner of table pe_root", fixture.Diagnostic{}))
-			run(referenceRangeError("INSERT INTO pe_root VALUES(1,'10.0.0.1','[1,5)')", "42501", "permission denied for table pe_root", fixture.Diagnostic{}))
+			run(fixture.RangePartitionError("ALTER TABLE pe_root DROP CONSTRAINT pe_ex", "42501", "must be owner of table pe_root", fixture.Diagnostic{}))
+			run(fixture.RangePartitionError("INSERT INTO pe_root VALUES(1,'10.0.0.1','[1,5)')", "42501", "permission denied for table pe_root", fixture.Diagnostic{}))
 			run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 			run(partitionExclusionGraph())
 			run(partitionExclusionIDs())
@@ -129,7 +129,7 @@ func TestReferencePartitionExclusionAtomicity(t *testing.T) {
 				}
 				defer timedStmt.Close()
 				fixture.RunStep(t, p.Ctx, timed, b.Recorder, fixture.Exec("SET statement_timeout='50ms'", 0))
-				fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: timed, Statement: timedStmt, SQL: q}, b.Recorder, referenceRangeError(q, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{}))
+				fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: timed, Statement: timedStmt, SQL: q}, b.Recorder, fixture.RangePartitionError(q, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{}))
 				if err := timed.Raw(func(any) error { return driver.ErrBadConn }); err != driver.ErrBadConn {
 					t.Fatal("discard timed borrower", err)
 				}

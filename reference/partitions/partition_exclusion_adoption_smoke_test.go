@@ -47,7 +47,7 @@ func TestReferencePartitionExclusionAdoptionFeatureSmoke(t *testing.T) {
 			apply := func(s fixture.Step) { s.Prepared = prepared; fixture.RunStep(t, p.Ctx, x, recorder, s) }
 			apply(partitionAdoptionGraph(rows))
 			s := fixture.Select("SELECT id,tenant,during FROM pe_root ORDER BY id", []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, [][]any{{int64(1), "10.0.0.1", "[1,5)"}, {int64(2), "10.0.0.129", "[1,5)"}, {int64(4), "10.0.0.2", "[3,7)"}})
-			s.CheckMetadata = referenceRangeMetadata(pg, []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, []bool{true, true, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(pg, []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, []bool{true, true, true})
 			apply(s)
 			apply(fixture.Select("SELECT relname FROM pg_class WHERE relname LIKE '__stuntgres_partition_replay_%' ORDER BY relname", []string{"relname"}, []string{"NAME"}, nil))
 			apply(fixture.Select("SELECT conname,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname IN ('pe_ex','pe_local','pe_saved') ORDER BY conname", []string{"conname", "definition"}, []string{"NAME", "TEXT"}, [][]any{

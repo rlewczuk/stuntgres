@@ -27,7 +27,7 @@ func TestReferenceRangePartitionOrderedDiagnostics(t *testing.T) {
 			prepared bool
 		}{{"direct", false}, {"prepared", true}} {
 			t.Run(c.name+"/"+route.name, func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					run(fixture.Exec("CREATE TABLE rp_order(a INT,b INT,payload INT) PARTITION BY RANGE(a,b)", 0))
 					// Deliberately create the higher range first: creation order
@@ -36,7 +36,7 @@ func TestReferenceRangePartitionOrderedDiagnostics(t *testing.T) {
 					run(fixture.Exec("CREATE TABLE rp_order_low PARTITION OF rp_order FOR VALUES FROM(0,0) TO(5,0)", 0))
 					run(fixture.Exec("INSERT INTO rp_order VALUES(1,0,7),(11,0,8)", 2))
 					q := "CREATE TABLE bad PARTITION OF rp_order(CONSTRAINT rp_order_bad_unique UNIQUE(payload),CONSTRAINT rp_order_bad_check CHECK(payload>0)) FOR VALUES FROM(" + c.lower + ") TO(" + c.upper + ")"
-					step := referenceRangeError(q, "42P17", c.message, fixture.Diagnostic{Detail: c.detail, Position: referenceRangePosition(q, c.token)})
+					step := fixture.RangePartitionError(q, "42P17", c.message, fixture.Diagnostic{Detail: c.detail, Position: fixture.RangePartitionPosition(q, c.token)})
 					step.Prepared = route.prepared
 					run(step)
 					run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='bad' OR relname='rp_order_bad_unique'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
@@ -44,7 +44,7 @@ func TestReferenceRangePartitionOrderedDiagnostics(t *testing.T) {
 						{"SELECT NULL::bad", "bad", "bad"},
 						{`SELECT NULL::"_bad"`, "_bad", `"_bad"`},
 					} {
-						run(fixture.ImplicitError(missing.sql, fixture.Diagnostic{Code: "42704", Message: `type "` + missing.name + `" does not exist`, Position: referenceRangePosition(missing.sql, missing.token)}))
+						run(fixture.ImplicitError(missing.sql, fixture.Diagnostic{Code: "42704", Message: `type "` + missing.name + `" does not exist`, Position: fixture.RangePartitionPosition(missing.sql, missing.token)}))
 					}
 					run(fixture.Select("SELECT COUNT(*) FROM pg_constraint WHERE conname='rp_order_bad_unique' OR conname='rp_order_bad_check'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 					run(fixture.Select("SELECT relname FROM pg_class WHERE relname='rp_order' OR relname='rp_order_high' OR relname='rp_order_low' ORDER BY relname", []string{"relname"}, []string{"NAME"}, [][]any{{"rp_order"}, {"rp_order_high"}, {"rp_order_low"}}))
@@ -52,7 +52,7 @@ func TestReferenceRangePartitionOrderedDiagnostics(t *testing.T) {
 					run(fixture.Select("SELECT * FROM rp_order_low", []string{"a", "b", "payload"}, []string{"INT4", "INT4", "INT4"}, [][]any{{int64(1), int64(0), int64(7)}}))
 					run(fixture.Select("SELECT * FROM rp_order_high", []string{"a", "b", "payload"}, []string{"INT4", "INT4", "INT4"}, [][]any{{int64(11), int64(0), int64(8)}}))
 					// The old gap remains uncovered, with no failed-child routing.
-					run(referenceRangeMiss("INSERT INTO rp_order VALUES(7,0,9)", "rp_order", "a, b", "7, 0"))
+					run(fixture.RangePartitionMiss("INSERT INTO rp_order VALUES(7,0,9)", "rp_order", "a, b", "7, 0"))
 					run(fixture.Exec("INSERT INTO rp_order VALUES(2,0,9),(12,0,10)", 2))
 					run(fixture.Select("SELECT * FROM rp_order_low ORDER BY a,b", []string{"a", "b", "payload"}, []string{"INT4", "INT4", "INT4"}, [][]any{{int64(1), int64(0), int64(7)}, {int64(2), int64(0), int64(9)}}))
 					run(fixture.Select("SELECT * FROM rp_order_high ORDER BY a,b", []string{"a", "b", "payload"}, []string{"INT4", "INT4", "INT4"}, [][]any{{int64(11), int64(0), int64(8)}, {int64(12), int64(0), int64(10)}}))

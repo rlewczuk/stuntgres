@@ -14,7 +14,7 @@ import (
 
 func TestReferenceRangePartitionDeferredControls(t *testing.T) {
 	fixture.RoleReferenceCleanup(t, []string{"rp_defer_owner"})
-	referenceRangeScenario(t, referenceRangeDeferredControlBody)
+	fixture.RangePartitionScenario(t, referenceRangeDeferredControlBody)
 }
 
 func referenceRangeDeferredControlBody(t *testing.T, p *fixture.Pair, b fixture.Backend) {
@@ -129,7 +129,7 @@ func referenceRangeDeferredControlBody(t *testing.T, p *fixture.Pair, b fixture.
 	if b.PG {
 		run(fixture.Exec(live, 0))
 	} else {
-		run(referenceRangeError(live, "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
+		run(fixture.RangePartitionError(live, "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
 	}
 	run(fixture.Prepared(fixture.Exec("INSERT INTO rp_defer_root(k) VALUES($1)", 1, 3)))
 	expected.Rows = append(expected.Rows, []any{int64(3), !b.PG, b.PG})

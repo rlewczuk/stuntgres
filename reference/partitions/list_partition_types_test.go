@@ -25,7 +25,7 @@ func TestReferenceListPartitionTypes(t *testing.T) {
 			run(fixture.Exec("INSERT INTO "+name+" VALUES("+c.input+")", int64(len(c.rows))))
 			run(fixture.Select("SELECT k FROM "+name+"_leaf ORDER BY k NULLS LAST", []string{"k"}, c.types, c.rows))
 		}
-		run(referenceRangeMiss("INSERT INTO lp_type_wide VALUES(9007199254740992)", "lp_type_wide", "k", "9007199254740992"))
+		run(fixture.RangePartitionMiss("INSERT INTO lp_type_wide VALUES(9007199254740992)", "lp_type_wide", "k", "9007199254740992"))
 		run(fixture.Exec("CREATE TYPE lp_color AS ENUM('red','green','blue')", 0))
 		run(fixture.Exec("CREATE DOMAIN lp_id AS BIGINT", 0))
 		for _, c := range []struct{ name, typ, bound, input, output string }{
@@ -53,7 +53,7 @@ func TestReferenceListPartitionMetadata(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE lp_meta_def PARTITION OF lp_meta DEFAULT", 0))
 		run(fixture.Exec("INSERT INTO lp_meta VALUES(1,'one'),(NULL,'null'),(9,'default')", 3))
 		s := fixture.Select("SELECT k,payload FROM lp_meta ORDER BY k NULLS LAST", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(9), "default"}, {nil, "null"}})
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, false})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, false})
 		run(s)
 		run(fixture.Select("SELECT relname,relkind,relispartition,relhassubclass FROM pg_class WHERE relname IN ('lp_meta','lp_meta_a','lp_meta_def') ORDER BY relname", []string{"relname", "relkind", "relispartition", "relhassubclass"}, []string{"NAME", "CHAR", "BOOL", "BOOL"}, [][]any{{"lp_meta", "p", false, true}, {"lp_meta_a", "r", true, false}, {"lp_meta_def", "r", true, false}}))
 		run(fixture.Select("SELECT c.relname,p.relname AS parent,i.inhseqno,i.inhdetachpending FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid JOIN pg_class p ON p.oid=i.inhparent WHERE p.relname='lp_meta' ORDER BY c.relname", []string{"relname", "parent", "inhseqno", "inhdetachpending"}, []string{"NAME", "NAME", "INT4", "BOOL"}, [][]any{{"lp_meta_a", "lp_meta", int64(1), false}, {"lp_meta_def", "lp_meta", int64(1), false}}))

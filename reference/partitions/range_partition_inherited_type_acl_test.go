@@ -9,7 +9,7 @@ import (
 func TestReferenceRangePartitionInheritedTypeACL(t *testing.T) {
 	fixture.RoleReferenceCleanup(t, []string{"rp_type_actor"})
 	fixture.SchemaReferenceCleanup(t, "rp_type_schema")
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -42,7 +42,7 @@ func TestReferenceRangePartitionInheritedTypeACL(t *testing.T) {
 			run(fixture.Exec("SET SESSION AUTHORIZATION rp_type_actor", 0))
 			run(fixture.Exec("SET search_path TO rp_type_schema,public", 0))
 			for _, prepared := range []bool{false, true} {
-				step := referenceRangeError("CREATE TABLE public.rp_type_usage_denied PARTITION OF public.rp_type_parent FOR VALUES FROM(10) TO(20)", "42501", "permission denied for type rp_type_state", fixture.Diagnostic{})
+				step := fixture.RangePartitionError("CREATE TABLE public.rp_type_usage_denied PARTITION OF public.rp_type_parent FOR VALUES FROM(10) TO(20)", "42501", "permission denied for type rp_type_state", fixture.Diagnostic{})
 				step.Prepared = prepared
 				run(step)
 			}
@@ -53,7 +53,7 @@ func TestReferenceRangePartitionInheritedTypeACL(t *testing.T) {
 			run(fixture.Exec("SET SESSION AUTHORIZATION rp_type_actor", 0))
 			run(fixture.Exec("SET search_path TO rp_type_schema,public", 0))
 			for _, prepared := range []bool{false, true} {
-				step := referenceRangeError("CREATE TABLE public.rp_domain_usage_denied PARTITION OF public.rp_type_parent FOR VALUES FROM(10) TO(20)", "42501", "permission denied for type rp_type_score", fixture.Diagnostic{})
+				step := fixture.RangePartitionError("CREATE TABLE public.rp_domain_usage_denied PARTITION OF public.rp_type_parent FOR VALUES FROM(10) TO(20)", "42501", "permission denied for type rp_type_score", fixture.Diagnostic{})
 				step.Prepared = prepared
 				run(step)
 			}
@@ -74,7 +74,7 @@ func TestReferenceRangePartitionInheritedTypeACL(t *testing.T) {
 			} {
 				for _, prepared := range []bool{false, true} {
 					t.Run(c.name+"/"+map[bool]string{false: "direct", true: "prepared"}[prepared], func(t *testing.T) {
-						step := referenceRangeError(c.query, "42501", "permission denied for schema rp_type_schema", fixture.Diagnostic{Position: c.position})
+						step := fixture.RangePartitionError(c.query, "42501", "permission denied for schema rp_type_schema", fixture.Diagnostic{Position: c.position})
 						step.Prepared = prepared
 						fixture.RunStep(t, p.Ctx, conn, b.Recorder, step)
 					})
@@ -82,7 +82,7 @@ func TestReferenceRangePartitionInheritedTypeACL(t *testing.T) {
 			}
 			run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 			run(fixture.Select("SELECT relname FROM pg_class WHERE relname='rp_type_usage_denied' OR relname='rp_domain_usage_denied' OR relname='rp_type_cast_denied' OR relname='rp_type_check_denied' OR relname='rp_type_key_denied'", []string{"relname"}, []string{"NAME"}, nil))
-			run(referenceRangeRows("SELECT k FROM public.rp_type_parent ORDER BY k", 1, 11))
+			run(fixture.RangePartitionRows("SELECT k FROM public.rp_type_parent ORDER BY k", 1, 11))
 		}
 	})
 }

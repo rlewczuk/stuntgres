@@ -31,7 +31,7 @@ func referenceListSmokeBody(t *testing.T, p *fixture.Pair, b fixture.Backend, pr
 	want := fixture.Select("SELECT k,payload FROM lp_smoke ORDER BY k NULLS LAST,payload", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "other"}, {int64(1), "x"}, {int64(7), "d"}, {nil, "n"}})
 	check := func(db fixture.Executor, recorder *fixture.Recorder, pg bool) {
 		s := want
-		s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 		fixture.RunStep(t, p.Ctx, db, recorder, s)
 		fixture.RunStep(t, p.Ctx, db, recorder, fixture.Select("SELECT k,payload FROM lp_smoke_ax", s.Columns, s.Types, [][]any{{int64(1), "x"}}))
 		fixture.RunStep(t, p.Ctx, db, recorder, fixture.Select("SELECT k,payload FROM lp_smoke_ad ORDER BY k NULLS LAST", s.Columns, s.Types, [][]any{{int64(1), "other"}, {nil, "n"}}))
@@ -41,9 +41,9 @@ func referenceListSmokeBody(t *testing.T, p *fixture.Pair, b fixture.Backend, pr
 	}
 	check(b.DB, b.Recorder, b.PG)
 	q := "CREATE TABLE bad PARTITION OF lp_smoke FOR VALUES IN(1)"
-	run(referenceRangeError(q, "42P17", `partition "bad" would overlap partition "lp_smoke_a"`, fixture.Diagnostic{Position: referenceRangePosition(q, "1)")}))
+	run(fixture.RangePartitionError(q, "42P17", `partition "bad" would overlap partition "lp_smoke_a"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "1)")}))
 	referenceListAbsent(run, "bad")
-	run(referenceRangeError("CREATE TABLE bad PARTITION OF lp_smoke FOR VALUES IN(7)", "23514", `updated partition constraint for default partition "lp_smoke_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "lp_smoke_def"}))
+	run(fixture.RangePartitionError("CREATE TABLE bad PARTITION OF lp_smoke FOR VALUES IN(7)", "23514", `updated partition constraint for default partition "lp_smoke_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "lp_smoke_def"}))
 	referenceListAbsent(run, "bad")
 	check(b.DB, b.Recorder, b.PG)
 	run(fixture.Exec("CREATE TABLE bad PARTITION OF lp_smoke FOR VALUES IN(8)", 0))
@@ -254,7 +254,7 @@ func TestReferenceListPartitionReplayBoundary(t *testing.T) {
 		q := "ALTER TABLE lp_replay ATTACH PARTITION lp_candidate FOR VALUES IN(8)"
 		run(fixture.Exec(q, 0))
 		run(fixture.Exec("INSERT INTO lp_replay VALUES(8,'attached')", 1))
-		run(referenceRangeRows("SELECT k FROM lp_candidate", 8))
+		run(fixture.RangePartitionRows("SELECT k FROM lp_candidate", 8))
 		run(fixture.Select("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid WHERE c.relname='lp_candidate' AND i.inhparent='lp_replay'::regclass::oid", []string{"relname"}, []string{"NAME"}, [][]any{{"lp_candidate"}}))
 		if b.PG {
 			return
@@ -292,7 +292,7 @@ func TestReferenceListPartitionReplayBoundary(t *testing.T) {
 			want := c.fields
 			want.Severity, want.SeverityUnlocalized = "ERROR", "ERROR"
 			if c.token != "" {
-				want.Position = referenceRangePosition(script, c.token)
+				want.Position = fixture.RangePartitionPosition(script, c.token)
 			}
 			fixture.AssertDiagnostic(t, stuntgres.Restore(p.Ctx, p.Native, strings.NewReader(script)), &want)
 			check()

@@ -29,7 +29,7 @@ func TestReferencePartitionRoutingResults(t *testing.T) {
 		read := fixture.HeldStatement{Executor: b.DB, Statement: reader, SQL: readSQL}
 		result := func(q string, rows [][]any, args ...any) fixture.Step {
 			s := fixture.Select(q, []string{"id", "k", "visits"}, []string{"INT4", "INT4", "INT4"}, rows, args...)
-			s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{false, false, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{false, false, true})
 			return s
 		}
 		for _, k := range []int64{3, 2, 4} {

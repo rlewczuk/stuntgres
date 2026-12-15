@@ -47,7 +47,7 @@ func TestReferenceRangePartitionDiagnostics(t *testing.T) {
 	for _, c := range cases {
 		for _, prepared := range []bool{false, true} {
 			t.Run(c.name+"/"+fmt.Sprint(prepared), func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					run(fixture.Exec("CREATE TABLE rp_diag(k INT,payload TEXT) PARTITION BY RANGE(k)", 0))
 					if c.setup != "" {
@@ -55,9 +55,9 @@ func TestReferenceRangePartitionDiagnostics(t *testing.T) {
 					}
 					fields := c.fields
 					if c.token != "" {
-						fields.Position = referenceRangePosition(c.sql, c.token)
+						fields.Position = fixture.RangePartitionPosition(c.sql, c.token)
 					}
-					s := referenceRangeError(c.sql, c.code, c.message, fields)
+					s := fixture.RangePartitionError(c.sql, c.code, c.message, fields)
 					s.Prepared = prepared
 					if prepared && c.name == "trailing" {
 						s.ErrorStage = "prepare"
@@ -75,11 +75,11 @@ func TestReferenceRangePartitionSentinelDiagnostics(t *testing.T) {
 	for _, sentinel := range []string{"MINVALUE", "MAXVALUE"} {
 		for _, prepared := range []bool{false, true} {
 			t.Run(sentinel+fmt.Sprint(prepared), func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					run(fixture.Exec("CREATE TABLE rp_pair(x INT,y INT) PARTITION BY RANGE(x,y)", 0))
 					q := "CREATE TABLE bad PARTITION OF rp_pair FOR VALUES FROM(" + sentinel + ",1) TO(MAXVALUE,MAXVALUE)"
-					s := referenceRangeError(q, "42804", "every bound following "+sentinel+" must also be "+sentinel, fixture.Diagnostic{Position: referenceRangePosition(q, "1)")})
+					s := fixture.RangePartitionError(q, "42804", "every bound following "+sentinel+" must also be "+sentinel, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "1)")})
 					s.Prepared = prepared
 					run(s)
 					run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='bad'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
@@ -92,13 +92,13 @@ func TestReferenceRangePartitionSentinelDiagnostics(t *testing.T) {
 func TestReferenceRangePartitionUtilityParameters(t *testing.T) {
 	for _, prepared := range []bool{false, true} {
 		t.Run(fmt.Sprint(prepared), func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 				run(fixture.Exec("CREATE TABLE rp_param(k INT) PARTITION BY RANGE(k)", 0))
 				q := "CREATE TABLE bad PARTITION OF rp_param FOR VALUES FROM($1) TO(3)"
 				// Utility expressions have no bind parameter namespace. PG Parse is
 				// predicted to accept this utility, with the failure at Execute.
-				s := referenceRangeError(q, "42P02", "there is no parameter $1", fixture.Diagnostic{Position: referenceRangePosition(q, "$1")})
+				s := fixture.RangePartitionError(q, "42P02", "there is no parameter $1", fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "$1")})
 				s.Prepared = prepared
 				run(s)
 				run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='bad'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
@@ -110,7 +110,7 @@ func TestReferenceRangePartitionUtilityParameters(t *testing.T) {
 func TestReferenceRangePartitionUtilityBoundArguments(t *testing.T) {
 	for _, prepared := range []bool{false, true} {
 		t.Run(fmt.Sprint(prepared), func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("CREATE TABLE rp_param(k INT) PARTITION BY RANGE(k)", 0))
 				q := "CREATE TABLE bad PARTITION OF rp_param FOR VALUES FROM($1) TO(3)"
 				// Pinned18 utility Describe supplies zero bind slots. Direct

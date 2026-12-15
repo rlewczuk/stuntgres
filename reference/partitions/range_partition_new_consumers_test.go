@@ -22,11 +22,11 @@ func TestReferenceRangePartitionInsertConflictBoundary(t *testing.T) {
 	for _, target := range []string{"rp_ext_root", "rp_ext_middle", "rp_ext_leaf"} {
 		for _, prepared := range []bool{false, true} {
 			t.Run(target+fmt.Sprint(prepared), func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					referenceRangeExtensionSetup(t, p, b)
 					run := func(step fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step) }
 					bad := "INSERT INTO " + target + "(k) VALUES(2) ON CONFLICT ON CONSTRAINT rp_ext_absent DO NOTHING"
-					step := referenceRangeError(bad, "42704", `constraint "rp_ext_absent" for table "`+target+`" does not exist`, fixture.Diagnostic{})
+					step := fixture.RangePartitionError(bad, "42704", `constraint "rp_ext_absent" for table "`+target+`" does not exist`, fixture.Diagnostic{})
 					step.Prepared = prepared
 					step.ErrorStage = "execute"
 					if prepared {
@@ -36,7 +36,7 @@ func TestReferenceRangePartitionInsertConflictBoundary(t *testing.T) {
 					query := "INSERT INTO " + target + "(k) VALUES(2) ON CONFLICT DO NOTHING"
 					step = fixture.Exec(query, 1)
 					if !b.PG {
-						step = referenceRangeError(query, "0A000", "ON CONFLICT on partition hierarchies is unsupported", fixture.Diagnostic{})
+						step = fixture.RangePartitionError(query, "0A000", "ON CONFLICT on partition hierarchies is unsupported", fixture.Diagnostic{})
 					}
 					step.Prepared = prepared
 					run(step)
@@ -66,13 +66,13 @@ func TestReferenceRangePartitionMergeBoundary(t *testing.T) {
 	for _, target := range []string{"rp_ext_root", "rp_ext_middle", "rp_ext_leaf"} {
 		for _, prepared := range []bool{false, true} {
 			t.Run(target+fmt.Sprint(prepared), func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					referenceRangeExtensionSetup(t, p, b)
 					run := fixture.MergeRun(t, p, b, prepared)
 					query := "MERGE INTO " + target + " AS t USING (VALUES(2)) AS s(k) ON t.k=s.k WHEN NOT MATCHED THEN INSERT(k) VALUES(s.k)"
 					step := fixture.Exec(query, 1)
 					if !b.PG {
-						step = referenceRangeError(query, "0A000", "merging partition hierarchies is unsupported", fixture.Diagnostic{})
+						step = fixture.RangePartitionError(query, "0A000", "merging partition hierarchies is unsupported", fixture.Diagnostic{})
 					}
 					step.Prepared = prepared
 					run(step)
@@ -93,7 +93,7 @@ func TestReferenceRangePartitionMergeBoundary(t *testing.T) {
 func TestReferenceRangePartitionCursorConsumer(t *testing.T) {
 	for _, prepared := range []bool{false, true} {
 		t.Run(fmt.Sprint(prepared), func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				referenceRangeExtensionSetup(t, p, b)
 				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("INSERT INTO rp_ext_root VALUES(2,12)", 1))
 				tx, err := b.DB.BeginTx(p.Ctx, nil)

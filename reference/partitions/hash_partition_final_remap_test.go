@@ -79,9 +79,9 @@ func TestReferenceHashPartitionFinalRemap(t *testing.T) {
 				want = [][]any{{int64(7)}}
 			}
 			run(fixture.Select(fmt.Sprintf("SELECT id FROM hp_final_%d WHERE id=7", r), []string{"id"}, []string{"INT4"}, want))
-			run(partitionConstraintIndexState(fmt.Sprintf("hp_final_idx_%d", r), true))
+			run(fixture.PartitionConstraintIndexState(fmt.Sprintf("hp_final_idx_%d", r), true))
 		}
-		run(partitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',7)", "hp_final_0", "hp_final_idx_0", "Key (id)=(7) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',7)", "hp_final_0", "hp_final_idx_0", "Key (id)=(7) already exists."))
 		run(fixture.Select("SELECT k::TEXT,id FROM hp_final", []string{"k", "id"}, []string{"TEXT", "INT4"}, [][]any{{"hp_final_ref", int64(7)}}))
 		run(fixture.Select("SELECT id FROM ONLY hp_final", []string{"id"}, []string{"INT4"}, nil))
 		var dump bytes.Buffer
@@ -91,10 +91,10 @@ func TestReferenceHashPartitionFinalRemap(t *testing.T) {
 			}
 		}
 		run(fixture.Exec("INSERT INTO hp_final VALUES('hp_final_ref',8)", 1))
-		run(partitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',8)", "hp_final_0", "hp_final_idx_0", "Key (id)=(8) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',8)", "hp_final_0", "hp_final_idx_0", "Key (id)=(8) already exists."))
 		run(fixture.Exec("INSERT INTO hp_final VALUES('0'::REGCLASS,9)", 1))
 		run(fixture.Select("SELECT "+expression+" AS partition_key,id FROM hp_final_2 WHERE id=9", []string{"partition_key", "id"}, []string{"INT4", "INT4"}, [][]any{{int64(2), int64(9)}}))
-		run(partitionConstraintDuplicate("INSERT INTO hp_final VALUES('0'::REGCLASS,9)", "hp_final_2", "hp_final_idx_2", "Key (id)=(9) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO hp_final VALUES('0'::REGCLASS,9)", "hp_final_2", "hp_final_idx_2", "Key (id)=(9) already exists."))
 		run(fixture.Select("SELECT id FROM hp_final_0 ORDER BY id", []string{"id"}, []string{"INT4"}, [][]any{{int64(7)}, {int64(8)}}))
 		if b.PG {
 			return
@@ -221,12 +221,12 @@ func TestReferenceHashPartitionFinalRemap(t *testing.T) {
 				want = [][]any{{int64(7)}}
 			}
 			apply(fixture.Select(fmt.Sprintf("SELECT id FROM hp_final_%d WHERE id=7", r), []string{"id"}, []string{"INT4"}, want))
-			apply(partitionConstraintIndexState(fmt.Sprintf("hp_final_idx_%d", r), true))
+			apply(fixture.PartitionConstraintIndexState(fmt.Sprintf("hp_final_idx_%d", r), true))
 		}
 		apply(fixture.Select("SELECT k::TEXT,id FROM hp_final", []string{"k", "id"}, []string{"TEXT", "INT4"}, [][]any{{"hp_final_ref", int64(7)}}))
 		apply(fixture.Select("SELECT id FROM ONLY hp_final", []string{"id"}, []string{"INT4"}, nil))
 		apply(fixture.Select("SELECT id FROM hp_final_0", []string{"id"}, []string{"INT4"}, nil))
-		apply(partitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',7)", "hp_final_2", "hp_final_idx_2", "Key (id)=(7) already exists."))
+		apply(fixture.PartitionConstraintDuplicate("INSERT INTO hp_final VALUES('hp_final_ref',7)", "hp_final_2", "hp_final_idx_2", "Key (id)=(7) already exists."))
 		apply(fixture.Exec("INSERT INTO hp_final VALUES('hp_final_ref',8)", 1))
 		apply(fixture.Select("SELECT id FROM hp_final_2 WHERE id=8", []string{"id"}, []string{"INT4"}, [][]any{{int64(8)}}))
 		// The old numeric identity selects CASE true/residue0. Reusing id7 in

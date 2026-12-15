@@ -45,22 +45,22 @@ func TestReferencePartitionConstraintsMultiKeyCollision(t *testing.T) {
 				[]string{"conname", "indnullsnotdistinct", "parent_name", "immediate", "backing", "conislocal", "coninhcount"},
 				[]string{"NAME", "BOOL", "NAME", "BOOL", "BOOL", "BOOL", "INT2"},
 				[][]any{{distinct, false, "pc_distinct", true, true, false, int64(1)}, {nnd, true, "pc_nnd", true, true, false, int64(1)}}))
-			apply(partitionConstraintEdge(distinct, "pc_distinct", table))
-			apply(partitionConstraintEdge(nnd, "pc_nnd", table))
+			apply(fixture.PartitionConstraintEdge(distinct, "pc_distinct", table))
+			apply(fixture.PartitionConstraintEdge(nnd, "pc_nnd", table))
 		}
 		check := func(db fixture.Executor, record *fixture.Recorder, pg bool) {
 			apply := applyTo(db, record)
 			checkKeys(apply)
 			checkChild(apply, "pc_leaf", "pc_leaf_distinct", "pc_leaf_nnd")
 			s := fixture.Select("SELECT k,payload FROM pc_root", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), nil}})
-			s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 			apply(s)
 			empty := fixture.Select("SELECT k,payload FROM pc_root WHERE FALSE", s.Columns, s.Types, nil)
 			empty.CheckMetadata = s.CheckMetadata
 			apply(empty)
 			// Only the NND key can reject this NULL-containing duplicate. The
 			// first DISTINCT key must not steal its current physical diagnostic.
-			apply(partitionConstraintDuplicate("INSERT INTO pc_root VALUES($1,$2)", "pc_leaf", "pc_leaf_nnd", "Key (k, payload)=(1, null) already exists.", 1, nil))
+			apply(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES($1,$2)", "pc_leaf", "pc_leaf_nnd", "Key (k, payload)=(1, null) already exists.", 1, nil))
 			apply(fixture.Select("SELECT k,payload FROM pc_leaf", s.Columns, s.Types, [][]any{{int64(1), nil}}))
 		}
 		future := func(db fixture.Executor, record *fixture.Recorder) {
@@ -68,7 +68,7 @@ func TestReferencePartitionConstraintsMultiKeyCollision(t *testing.T) {
 			apply(fixture.Exec("CREATE TABLE pc_future PARTITION OF pc_root FOR VALUES FROM(10) TO(20)", 0))
 			checkChild(apply, "pc_future", "pc_future_k_payload_key", "pc_future_k_payload_key1")
 			apply(fixture.Exec("INSERT INTO pc_root VALUES($1,$2)", 1, 11, nil))
-			apply(partitionConstraintDuplicate("INSERT INTO pc_root VALUES($1,$2)", "pc_future", "pc_future_k_payload_key1", "Key (k, payload)=(11, null) already exists.", 11, nil))
+			apply(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES($1,$2)", "pc_future", "pc_future_k_payload_key1", "Key (k, payload)=(11, null) already exists.", 11, nil))
 			apply(fixture.Select("SELECT k,payload FROM pc_root ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), nil}, {int64(11), nil}}))
 		}
 		check(b.DB, b.Recorder, b.PG)
@@ -230,9 +230,9 @@ func TestReferencePartitionConstraintsMultiKeyNestedOrder(t *testing.T) {
 				[][]any{{"pc_nested_l_k_b_payload_key", false, "pc_nested_m_k_b_payload_key", false, true, true}, {"pc_nested_l_k_b_payload_key1", true, "pc_nested_local_n", true, true, true}}))
 			apply(fixture.Select("SELECT c.conparentid=p.oid AS immediate FROM pg_constraint c JOIN pg_constraint p ON p.conname='pc_nested_d' WHERE c.conname='pc_nested_m_k_b_payload_key'",
 				[]string{"immediate"}, []string{"BOOL"}, [][]any{{true}}))
-			apply(partitionConstraintEdge("pc_nested_l_k_b_payload_key", "pc_nested_m_k_b_payload_key", "pc_nested_l"))
-			apply(partitionConstraintEdge("pc_nested_l_k_b_payload_key1", "pc_nested_local_n", "pc_nested_l"))
-			apply(partitionConstraintDuplicate("INSERT INTO pc_nested_r VALUES($1,$2,$3)", "pc_nested_l", "pc_nested_l_k_b_payload_key1", "Key (k, b, payload)=(1, 1, null) already exists.", 1, 1, nil))
+			apply(fixture.PartitionConstraintEdge("pc_nested_l_k_b_payload_key", "pc_nested_m_k_b_payload_key", "pc_nested_l"))
+			apply(fixture.PartitionConstraintEdge("pc_nested_l_k_b_payload_key1", "pc_nested_local_n", "pc_nested_l"))
+			apply(fixture.PartitionConstraintDuplicate("INSERT INTO pc_nested_r VALUES($1,$2,$3)", "pc_nested_l", "pc_nested_l_k_b_payload_key1", "Key (k, b, payload)=(1, 1, null) already exists.", 1, 1, nil))
 			apply(fixture.Select("SELECT k,b,payload FROM pc_nested_r", []string{"k", "b", "payload"}, []string{"INT4", "INT4", "TEXT"}, [][]any{{int64(1), int64(1), nil}}))
 		}
 		check(b.DB, b.Recorder)

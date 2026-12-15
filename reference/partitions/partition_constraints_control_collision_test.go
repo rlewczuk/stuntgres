@@ -35,15 +35,15 @@ func TestReferencePartitionConstraintsControlCollision(t *testing.T) {
 		check := func(db fixture.Executor, record *fixture.Recorder) {
 			apply := func(s fixture.Step) { s.Prepared = prepared; fixture.RunStep(t, p.Ctx, db, record, s) }
 			apply(fixture.Select("SELECT a,b,payload FROM pc_auto", []string{"a", "b", "payload"}, []string{"INT4", "INT4", "TEXT"}, [][]any{{int64(1), int64(1), "x"}}))
-			apply(partitionConstraintEdge("pc_auto_pkey", "pc_mid_pkey", "pc_leaf"))
-			apply(partitionConstraintEdge("pc_mid_pkey", "pc_leaf_pkey", "pc_mid"))
-			apply(partitionConstraintEdge("pc_manual_mid_idx", "pc_manual_root_idx", "pc_manual_mid"))
-			apply(partitionConstraintIndexState("pc_manual_root_idx", false))
-			apply(partitionConstraintIndexState("pc_manual_mid_idx", false))
+			apply(fixture.PartitionConstraintEdge("pc_auto_pkey", "pc_mid_pkey", "pc_leaf"))
+			apply(fixture.PartitionConstraintEdge("pc_mid_pkey", "pc_leaf_pkey", "pc_mid"))
+			apply(fixture.PartitionConstraintEdge("pc_manual_mid_idx", "pc_manual_root_idx", "pc_manual_mid"))
+			apply(fixture.PartitionConstraintIndexState("pc_manual_root_idx", false))
+			apply(fixture.PartitionConstraintIndexState("pc_manual_mid_idx", false))
 			apply(fixture.Select("SELECT count(*)::int4 AS n FROM pg_depend WHERE objid='pc_manual_b_idx'::regclass::OID AND deptype='P'", []string{"n"}, []string{"INT4"}, [][]any{{int64(0)}}))
 			apply(fixture.Select("SELECT c.conname,c.conparentid=p.oid AS immediate,c.conislocal,c.coninhcount FROM pg_constraint c JOIN pg_constraint p ON p.conname='pc_mid_pkey' WHERE c.conname='pc_auto_pkey'", []string{"conname", "immediate", "conislocal", "coninhcount"}, []string{"NAME", "BOOL", "BOOL", "INT2"}, [][]any{{"pc_auto_pkey", true, false, int64(1)}}))
-			apply(partitionConstraintDuplicate("INSERT INTO pc_auto VALUES(1,1,'fresh')", "pc_leaf", "pc_auto_pkey", "Key (a, b)=(1, 1) already exists."))
-			apply(partitionConstraintDuplicate("INSERT INTO pc_auto VALUES(2,2,'x')", "pc_leaf", "pc_local", "Key (payload)=(x) already exists."))
+			apply(fixture.PartitionConstraintDuplicate("INSERT INTO pc_auto VALUES(1,1,'fresh')", "pc_leaf", "pc_auto_pkey", "Key (a, b)=(1, 1) already exists."))
+			apply(fixture.PartitionConstraintDuplicate("INSERT INTO pc_auto VALUES(2,2,'x')", "pc_leaf", "pc_local", "Key (payload)=(x) already exists."))
 		}
 		check(b.DB, b.Recorder)
 		if b.PG {

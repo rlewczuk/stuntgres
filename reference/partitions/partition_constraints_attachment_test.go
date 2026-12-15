@@ -9,16 +9,16 @@ func TestReferencePartitionConstraintsAttachment(t *testing.T) {
 	partitionConstraintCase(t, "completion_and_repeat", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
 		partitionConstraintManualTree(run)
-		run(partitionConstraintIndexState("pc_root_idx", false))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
 		run(fixture.Exec("ALTER INDEX pc_root_idx ATTACH PARTITION pc_a_idx", 0))
-		run(partitionConstraintIndexState("pc_root_idx", false))
-		run(partitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
+		run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
 		run(fixture.Exec("ALTER INDEX pc_root_idx ATTACH PARTITION pc_b_idx", 0))
-		run(partitionConstraintIndexState("pc_root_idx", true))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", true))
 		run(fixture.Exec("ALTER INDEX pc_root_idx ATTACH PARTITION pc_a_idx", 0))
-		run(partitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
+		run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
 		run(fixture.Exec("INSERT INTO pc_root VALUES(1,'x'),(3,'x')", 2))
-		run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'x')", "pc_a", "pc_a_idx", "Key (k, payload)=(1, x) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'x')", "pc_a", "pc_a_idx", "Key (k, payload)=(1, x) already exists."))
 	})
 	partitionConstraintCase(t, "nested_validity", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
@@ -29,26 +29,26 @@ func TestReferencePartitionConstraintsAttachment(t *testing.T) {
 		run(fixture.Exec("CREATE UNIQUE INDEX pc_mid_idx ON ONLY pc_mid(a,b)", 0))
 		run(fixture.Exec("CREATE UNIQUE INDEX pc_leaf_idx ON pc_leaf(a,b)", 0))
 		run(fixture.Exec("ALTER INDEX pc_root_idx ATTACH PARTITION pc_mid_idx", 0))
-		run(partitionConstraintIndexState("pc_mid_idx", false))
-		run(partitionConstraintIndexState("pc_root_idx", false))
+		run(fixture.PartitionConstraintIndexState("pc_mid_idx", false))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
 		run(fixture.Exec("ALTER INDEX pc_mid_idx ATTACH PARTITION pc_leaf_idx", 0))
-		run(partitionConstraintIndexState("pc_mid_idx", true))
-		run(partitionConstraintIndexState("pc_root_idx", true))
-		run(partitionConstraintEdge("pc_leaf_idx", "pc_mid_idx", "pc_leaf"))
-		run(partitionConstraintEdge("pc_mid_idx", "pc_root_idx", "pc_mid"))
+		run(fixture.PartitionConstraintIndexState("pc_mid_idx", true))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", true))
+		run(fixture.PartitionConstraintEdge("pc_leaf_idx", "pc_mid_idx", "pc_leaf"))
+		run(fixture.PartitionConstraintEdge("pc_mid_idx", "pc_root_idx", "pc_mid"))
 	})
 	partitionConstraintCase(t, "childless_and_future_incomplete", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
 		run(fixture.Exec("CREATE TABLE pc_empty(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE UNIQUE INDEX pc_empty_idx ON ONLY pc_empty(k)", 0))
-		run(partitionConstraintIndexState("pc_empty_idx", true))
+		run(fixture.PartitionConstraintIndexState("pc_empty_idx", true))
 		partitionConstraintManualTree(run)
 		// ONLY leaves existing children unattached, not future children uncloned.
 		run(fixture.Exec("CREATE TABLE pc_future PARTITION OF pc_root FOR VALUES FROM(5) TO(7)", 0))
-		run(partitionConstraintIndexState("pc_root_idx", false))
-		run(partitionConstraintEdge("pc_future_k_payload_idx", "pc_root_idx", "pc_future"))
+		run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
+		run(fixture.PartitionConstraintEdge("pc_future_k_payload_idx", "pc_root_idx", "pc_future"))
 		run(fixture.Exec("INSERT INTO pc_root VALUES(5,'x')", 1))
-		run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(5,'x')", "pc_future", "pc_future_k_payload_idx", "Key (k, payload)=(5, x) already exists."))
+		run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(5,'x')", "pc_future", "pc_future_k_payload_idx", "Key (k, payload)=(5, x) already exists."))
 	})
 	partitionConstraintCase(t, "automatic_reuse", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
@@ -61,7 +61,7 @@ func TestReferencePartitionConstraintsAttachment(t *testing.T) {
 		}
 		run(fixture.Exec("CREATE UNIQUE INDEX pc_root_idx ON pc_root(k,payload)", 0))
 		run(fixture.Select("SELECT oid=$1::OID AS same FROM pg_class WHERE relname='pc_existing'", []string{"same"}, []string{"BOOL"}, [][]any{{true}}, oid))
-		run(partitionConstraintEdge("pc_existing", "pc_root_idx", "pc_a"))
+		run(fixture.PartitionConstraintEdge("pc_existing", "pc_root_idx", "pc_a"))
 		run(fixture.Select("SELECT relname FROM pg_class WHERE relname='pc_a_k_payload_idx'", []string{"relname"}, []string{"NAME"}, nil))
 	})
 }
@@ -89,11 +89,11 @@ func TestReferencePartitionConstraintsAttachmentDiagnostics(t *testing.T) {
 			case "key_order":
 				run(fixture.Exec("CREATE UNIQUE INDEX pc_wrong_idx ON pc_b(payload,k)", 0))
 			}
-			run(referenceRangeError("ALTER INDEX pc_root_idx ATTACH PARTITION "+c.child, c.state, `cannot attach index "`+c.child+`" as a partition of index "pc_root_idx"`, fixture.Diagnostic{Detail: c.detail}))
-			run(partitionConstraintIndexState("pc_root_idx", false))
-			run(partitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
+			run(fixture.RangePartitionError("ALTER INDEX pc_root_idx ATTACH PARTITION "+c.child, c.state, `cannot attach index "`+c.child+`" as a partition of index "pc_root_idx"`, fixture.Diagnostic{Detail: c.detail}))
+			run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
+			run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
 			run(fixture.Exec("INSERT INTO pc_root VALUES(1,'x'),(3,'y')", 2))
-			run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(3,'y')", "pc_b", "pc_b_idx", "Key (k, payload)=(3, y) already exists."))
+			run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(3,'y')", "pc_b", "pc_b_idx", "Key (k, payload)=(3, y) already exists."))
 		})
 	}
 }
@@ -128,11 +128,11 @@ func TestReferencePartitionConstraintsAttachmentEquivalence(t *testing.T) {
 			query := "ALTER INDEX pc_root_idx ATTACH PARTITION pc_child_idx"
 			if c.accept {
 				run(fixture.Exec(query, 0))
-				run(partitionConstraintEdge("pc_child_idx", "pc_root_idx", "pc_a"))
+				run(fixture.PartitionConstraintEdge("pc_child_idx", "pc_root_idx", "pc_a"))
 			} else {
-				run(referenceRangeError(query, "42P17", `cannot attach index "pc_child_idx" as a partition of index "pc_root_idx"`, fixture.Diagnostic{Detail: "The index definitions do not match."}))
+				run(fixture.RangePartitionError(query, "42P17", `cannot attach index "pc_child_idx" as a partition of index "pc_root_idx"`, fixture.Diagnostic{Detail: "The index definitions do not match."}))
 			}
-			run(partitionConstraintIndexState("pc_root_idx", c.accept))
+			run(fixture.PartitionConstraintIndexState("pc_root_idx", c.accept))
 		})
 	}
 }

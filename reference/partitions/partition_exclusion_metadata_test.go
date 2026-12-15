@@ -23,7 +23,7 @@ func TestReferencePartitionExclusionMetadata(t *testing.T) {
 		run(fixture.Select("SELECT pg_get_indexdef('pe_ex'::regclass::OID) AS definition", []string{"definition"}, []string{"TEXT"}, [][]any{{"CREATE INDEX pe_ex ON ONLY public.pe_root USING gist (tenant inet_ops, during)"}}))
 		// Actual typed columns, not cast-to-text substitutes, expose the API types.
 		s := fixture.Select("SELECT id,tenant,during FROM pe_root WHERE FALSE", []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, nil)
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true, true})
 		run(s)
 	})
 	partitionExclusionCase(t, "deferrable_clones", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {

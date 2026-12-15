@@ -21,7 +21,7 @@ func referencePruningHeld(t *testing.T, p *fixture.Pair, b fixture.Backend, tabl
 		}
 		s := fixture.Select(query, []string{"k"}, []string{"INT4"}, rows, binding)
 		s.Bag = true
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true})
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, s)
 	}
 }
@@ -43,9 +43,9 @@ func referencePruningPreparedBody(t *testing.T, p *fixture.Pair, b fixture.Backe
 	defer stmt.Close()
 	held := fixture.HeldStatement{Executor: b.DB, Statement: stmt, SQL: query}
 	check := func(key int, keys ...int64) {
-		s := referenceRangeRows(query, keys...)
+		s := fixture.RangePartitionRows(query, keys...)
 		s.Args = []any{key}
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true})
 		fixture.RunStep(t, p.Ctx, held, b.Recorder, s)
 	}
 	check(9)

@@ -73,7 +73,7 @@ func TestReferencePartitionInheritedConsumers(t *testing.T) {
 		values := func(rows [][]any, notnull bool) {
 			s.t.Helper()
 			step := fixture.Select(selectSQL, []string{"k", "a", "b"}, []string{"INT4", "INT4", "INT4"}, rows)
-			step.CheckMetadata = referenceRangeMetadata(s.b.PG, step.Columns, step.Types, []bool{true, !notnull, true})
+			step.CheckMetadata = fixture.RangePartitionMetadata(s.b.PG, step.Columns, step.Types, []bool{true, !notnull, true})
 			fixture.RunStep(s.t, s.p.Ctx, heldRead, s.recorder, step)
 		}
 		values(nil, false)

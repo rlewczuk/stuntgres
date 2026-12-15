@@ -20,7 +20,7 @@ func TestReferenceRangePartitionACL(t *testing.T) {
 func referenceRangePartitionACLCase(t *testing.T, prepared bool) {
 	fixture.RoleReferenceCleanup(t, []string{"rp_actor"})
 	fixture.SchemaReferenceCleanup(t, "rp_private")
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -46,11 +46,11 @@ func referenceRangePartitionACLCase(t *testing.T, prepared bool) {
 			run(fixture.Exec("GRANT USAGE ON SCHEMA public TO rp_actor", 0))
 		}
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_actor", 0))
-		s := referenceRangeError("CREATE TABLE rp_denied PARTITION OF rp_acl FOR VALUES FROM(3) TO(5)", "42501", "must be owner of table rp_acl", fixture.Diagnostic{})
+		s := fixture.RangePartitionError("CREATE TABLE rp_denied PARTITION OF rp_acl FOR VALUES FROM(3) TO(5)", "42501", "must be owner of table rp_acl", fixture.Diagnostic{})
 		s.Prepared = prepared
 		fixture.WithPublicSchemaOwner(t, p, b, "rp_actor", func() { run(s) })
 		for _, table := range []string{"rp_acl", "rp_acl_leaf"} {
-			s = referenceRangeError("SELECT * FROM "+table, "42501", "permission denied for table "+table, fixture.Diagnostic{})
+			s = fixture.RangePartitionError("SELECT * FROM "+table, "42501", "permission denied for table "+table, fixture.Diagnostic{})
 			s.Prepared = prepared
 			s.SelectRows = true
 			s.ErrorStage = "execute"
@@ -58,7 +58,7 @@ func referenceRangePartitionACLCase(t *testing.T, prepared bool) {
 				s.ErrorStage = "execute"
 			}
 			run(s)
-			s = referenceRangeError("INSERT INTO "+table+" VALUES(1,'denied')", "42501", "permission denied for table "+table, fixture.Diagnostic{})
+			s = fixture.RangePartitionError("INSERT INTO "+table+" VALUES(1,'denied')", "42501", "permission denied for table "+table, fixture.Diagnostic{})
 			s.Prepared = prepared
 			run(s)
 		}
@@ -72,34 +72,34 @@ func referenceRangePartitionACLCase(t *testing.T, prepared bool) {
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_actor", 0))
 		run(fixture.Prepared(fixture.Exec("INSERT INTO rp_acl VALUES(1,'parent')", 1)))
 		run(fixture.Prepared(fixture.Select("SELECT * FROM rp_acl", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "parent"}})))
-		s = referenceRangeError("SELECT * FROM rp_acl_leaf", "42501", "permission denied for table rp_acl_leaf", fixture.Diagnostic{})
+		s = fixture.RangePartitionError("SELECT * FROM rp_acl_leaf", "42501", "permission denied for table rp_acl_leaf", fixture.Diagnostic{})
 		s.SelectRows = true
 		run(s)
-		run(referenceRangeError("INSERT INTO rp_acl_leaf VALUES(2,'leaf')", "42501", "permission denied for table rp_acl_leaf", fixture.Diagnostic{}))
-		run(referenceRangeMiss("INSERT INTO rp_acl VALUES(5,'visible')", "rp_acl", "k", "5"))
+		run(fixture.RangePartitionError("INSERT INTO rp_acl_leaf VALUES(2,'leaf')", "42501", "permission denied for table rp_acl_leaf", fixture.Diagnostic{}))
+		run(fixture.RangePartitionMiss("INSERT INTO rp_acl VALUES(5,'visible')", "rp_acl", "k", "5"))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("REVOKE SELECT ON rp_acl FROM rp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_actor", 0))
-		run(referenceRangeError("INSERT INTO rp_acl VALUES(5,'private')", "23514", `no partition of relation "rp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "rp_acl"}))
+		run(fixture.RangePartitionError("INSERT INTO rp_acl VALUES(5,'private')", "23514", `no partition of relation "rp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "rp_acl"}))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("GRANT SELECT(k) ON rp_acl TO rp_actor", 0))
 		run(fixture.Exec("GRANT SELECT(k) ON rp_acl_expr TO rp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_actor", 0))
-		run(referenceRangeMiss("INSERT INTO rp_acl VALUES(5,'column')", "rp_acl", "k", "5"))
-		run(referenceRangeError("INSERT INTO rp_acl_expr VALUES(5)", "23514", `no partition of relation "rp_acl_expr" found for row`, fixture.Diagnostic{Schema: "public", Table: "rp_acl_expr"}))
+		run(fixture.RangePartitionMiss("INSERT INTO rp_acl VALUES(5,'column')", "rp_acl", "k", "5"))
+		run(fixture.RangePartitionError("INSERT INTO rp_acl_expr VALUES(5)", "23514", `no partition of relation "rp_acl_expr" found for row`, fixture.Diagnostic{Schema: "public", Table: "rp_acl_expr"}))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("GRANT SELECT ON rp_acl_expr TO rp_actor", 0))
 		run(fixture.Exec("REVOKE ALL ON rp_acl FROM rp_actor", 0))
 		run(fixture.Exec("REVOKE SELECT(k) ON rp_acl FROM rp_actor", 0))
 		run(fixture.Exec("GRANT SELECT,INSERT ON rp_acl_leaf TO rp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_actor", 0))
-		run(referenceRangeMiss("INSERT INTO rp_acl_expr VALUES(5)", "rp_acl_expr", "(k + 1)", "6"))
+		run(fixture.RangePartitionMiss("INSERT INTO rp_acl_expr VALUES(5)", "rp_acl_expr", "(k + 1)", "6"))
 		run(fixture.Exec("INSERT INTO rp_acl_leaf VALUES(2,'leaf')", 1))
 		run(fixture.Select("SELECT k FROM rp_acl_leaf ORDER BY k", []string{"k"}, []string{"INT4"}, [][]any{{int64(1)}, {int64(2)}}))
-		s = referenceRangeError("SELECT * FROM rp_acl", "42501", "permission denied for table rp_acl", fixture.Diagnostic{})
+		s = fixture.RangePartitionError("SELECT * FROM rp_acl", "42501", "permission denied for table rp_acl", fixture.Diagnostic{})
 		s.SelectRows = true
 		run(s)
-		run(referenceRangeError("CREATE TABLE rp_private.denied PARTITION OF rp_acl FOR VALUES FROM(3) TO(5)", "42501", "permission denied for schema rp_private", fixture.Diagnostic{Position: "14"}))
+		run(fixture.RangePartitionError("CREATE TABLE rp_private.denied PARTITION OF rp_acl FOR VALUES FROM(3) TO(5)", "42501", "permission denied for schema rp_private", fixture.Diagnostic{Position: "14"}))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 	})
 }
@@ -124,7 +124,7 @@ func TestReferenceRangePartitionQuotedKeyPrivacy(t *testing.T) {
 				}
 				t.Run(route, func(t *testing.T) {
 					fixture.RoleReferenceCleanup(t, []string{"rp_quoted_actor"})
-					referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+					fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 						conn, err := b.DB.Conn(p.Ctx)
 						if err != nil {
 							t.Fatal(err)
@@ -161,7 +161,7 @@ func TestReferenceRangePartitionQuotedKeyPrivacy(t *testing.T) {
 						}
 						hidden := func() {
 							for _, failure := range failures {
-								run(referenceRangeError(failure.query, "23514", `no partition of relation "`+failure.table+`" found for row`, fixture.Diagnostic{Schema: "public", Table: failure.table}))
+								run(fixture.RangePartitionError(failure.query, "23514", `no partition of relation "`+failure.table+`" found for row`, fixture.Diagnostic{Schema: "public", Table: failure.table}))
 							}
 						}
 						run(fixture.Exec("SET SESSION AUTHORIZATION rp_quoted_actor", 0))
@@ -170,13 +170,13 @@ func TestReferenceRangePartitionQuotedKeyPrivacy(t *testing.T) {
 						run(fixture.Exec("GRANT SELECT("+key.sql+") ON rp_quoted_root,rp_quoted_middle TO rp_quoted_actor", 0))
 						run(fixture.Exec("SET SESSION AUTHORIZATION rp_quoted_actor", 0))
 						for _, failure := range failures {
-							run(referenceRangeMiss(failure.query, failure.table, key.sql, failure.value))
+							run(fixture.RangePartitionMiss(failure.query, failure.table, key.sql, failure.value))
 						}
 						for _, target := range []string{"rp_quoted_root", "rp_quoted_middle"} {
 							visible := fixture.Select("SELECT "+key.sql+" AS k FROM "+target, []string{"k"}, []string{"INT4"}, [][]any{{int64(1)}})
-							visible.CheckMetadata = referenceRangeMetadata(b.PG, []string{"k"}, []string{"INT4"}, []bool{true})
+							visible.CheckMetadata = fixture.RangePartitionMetadata(b.PG, []string{"k"}, []string{"INT4"}, []bool{true})
 							run(visible)
-							denied := referenceRangeError("SELECT payload FROM "+target, "42501", "permission denied for table "+target, fixture.Diagnostic{})
+							denied := fixture.RangePartitionError("SELECT payload FROM "+target, "42501", "permission denied for table "+target, fixture.Diagnostic{})
 							denied.SelectRows = true
 							run(denied)
 						}
@@ -189,7 +189,7 @@ func TestReferenceRangePartitionQuotedKeyPrivacy(t *testing.T) {
 						// unchanged, regardless of named root or nested target.
 						for _, target := range []string{"rp_quoted_root", "rp_quoted_middle", "rp_quoted_leaf"} {
 							s := fixture.Select("SELECT "+key.sql+" AS k,payload FROM "+target, []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "kept"}})
-							s.CheckMetadata = referenceRangeMetadata(b.PG, []string{"k", "payload"}, []string{"INT4", "TEXT"}, []bool{true, true})
+							s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, []string{"k", "payload"}, []string{"INT4", "TEXT"}, []bool{true, true})
 							run(s)
 						}
 					})

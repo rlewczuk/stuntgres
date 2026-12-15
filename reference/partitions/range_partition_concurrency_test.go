@@ -10,7 +10,7 @@ import (
 )
 
 func TestReferenceRangePartitionDefaultWriterSerialization(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_serial(k INT,payload INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_serial_def PARTITION OF rp_serial DEFAULT PARTITION BY RANGE(payload)", 0))

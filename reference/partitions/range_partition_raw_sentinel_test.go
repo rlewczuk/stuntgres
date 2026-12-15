@@ -6,7 +6,7 @@ import (
 )
 
 func TestReferenceRangePartitionRawSentinelExpressions(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step) }
 		for _, prepared := range []bool{false, true} {
 			suffix := "direct"
@@ -44,7 +44,7 @@ func TestReferenceRangePartitionRawSentinelExpressions(t *testing.T) {
 			} {
 				leaf := "rp_raw_bad_" + tc.name + "_" + suffix
 				query := "CREATE TABLE " + leaf + " PARTITION OF " + root + " FOR VALUES FROM(" + tc.expression + ") TO(10)"
-				step := referenceRangeError(query, "0A000", "cannot use column reference in partition bound expression", fixture.Diagnostic{Position: referenceRangePosition(query, tc.token)})
+				step := fixture.RangePartitionError(query, "0A000", "cannot use column reference in partition bound expression", fixture.Diagnostic{Position: fixture.RangePartitionPosition(query, tc.token)})
 				step.Prepared = prepared
 				run(step)
 				run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='"+leaf+"'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))

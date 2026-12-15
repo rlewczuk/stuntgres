@@ -6,13 +6,13 @@ import (
 )
 
 func TestReferenceRangePartitionConsumers(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_source(k INT NOT NULL,payload TEXT) PARTITION BY RANGE(k)", 0))
 		for _, prepared := range []bool{false, true} {
 			s := fixture.Select("SELECT * FROM rp_source", []string{"k", "payload"}, []string{"INT4", "TEXT"}, nil)
 			s.Prepared = prepared
-			s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
 			run(s)
 		}
 		run(fixture.Exec("CREATE TABLE rp_source_a PARTITION OF rp_source FOR VALUES FROM(1) TO(3)", 0))
@@ -23,7 +23,7 @@ func TestReferenceRangePartitionConsumers(t *testing.T) {
 			for _, q := range []string{"SELECT * FROM rp_source ORDER BY k", "SELECT k,payload FROM (SELECT * FROM rp_source) s ORDER BY k"} {
 				s := fixture.Select(q, []string{"k", "payload"}, []string{"INT4", "TEXT"}, rows)
 				s.Prepared = prepared
-				s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
+				s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
 				run(s)
 			}
 			s := fixture.Select("SELECT COUNT(*),SUM(k) FROM rp_source", []string{"count", "sum"}, []string{"INT8", "INT8"}, [][]any{{int64(4), int64(10)}})
@@ -38,7 +38,7 @@ func TestReferenceRangePartitionConsumers(t *testing.T) {
 			for _, relation := range []string{"rp_source", "rp_source_a", "rp_source_b"} {
 				s = fixture.Select("SELECT k,payload FROM "+relation+" WHERE k=99", []string{"k", "payload"}, []string{"INT4", "TEXT"}, nil)
 				s.Prepared = prepared
-				s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
+				s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{false, true})
 				run(s)
 			}
 		}
@@ -57,7 +57,7 @@ func TestReferenceRangePartitionConsumers(t *testing.T) {
 }
 
 func TestReferenceRangePartitionHeldTopology(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_held(k INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE rp_held_a PARTITION OF rp_held FOR VALUES FROM(1) TO(3)", 0))
@@ -76,13 +76,13 @@ func TestReferenceRangePartitionHeldTopology(t *testing.T) {
 		write := fixture.HeldStatement{Executor: b.DB, Statement: insert, SQL: q}
 		reader := fixture.HeldStatement{Executor: b.DB, Statement: read, SQL: readQuery}
 		fixture.RunStep(t, p.Ctx, write, b.Recorder, fixture.Exec(q, 1, 1))
-		fixture.RunStep(t, p.Ctx, reader, b.Recorder, referenceRangeRows(readQuery, 1))
+		fixture.RunStep(t, p.Ctx, reader, b.Recorder, fixture.RangePartitionRows(readQuery, 1))
 		run(fixture.Exec("CREATE TABLE rp_held_b PARTITION OF rp_held FOR VALUES FROM(3) TO(5)", 0))
 		fixture.RunStep(t, p.Ctx, write, b.Recorder, fixture.Exec(q, 1, 3))
-		fixture.RunStep(t, p.Ctx, reader, b.Recorder, referenceRangeRows(readQuery, 1, 3))
+		fixture.RunStep(t, p.Ctx, reader, b.Recorder, fixture.RangePartitionRows(readQuery, 1, 3))
 		run(fixture.Exec("DROP TABLE rp_held_a", 0))
-		fixture.RunStep(t, p.Ctx, reader, b.Recorder, referenceRangeRows(readQuery, 3))
-		miss := referenceRangeMiss(q, "rp_held", "k", "1")
+		fixture.RunStep(t, p.Ctx, reader, b.Recorder, fixture.RangePartitionRows(readQuery, 3))
+		miss := fixture.RangePartitionMiss(q, "rp_held", "k", "1")
 		miss.Args = []any{1}
 		fixture.RunStep(t, p.Ctx, write, b.Recorder, miss)
 	})

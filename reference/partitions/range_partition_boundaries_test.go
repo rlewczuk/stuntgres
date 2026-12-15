@@ -25,7 +25,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 				run(fixture.Exec("CREATE TABLE rp_boundary(k INT,payload TEXT) PARTITION BY RANGE(k)", 0))
 				run(fixture.Exec("CREATE TABLE rp_boundary_a PARTITION OF rp_boundary FOR VALUES FROM(1) TO(3)", 0))
@@ -74,7 +74,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 						run(fixture.Prepared(fixture.Select("SELECT * FROM rp_boundary_b", names, types, rows[1:])))
 					}
 				} else {
-					s := referenceRangeError(c.sql, "0A000", c.message, fixture.Diagnostic{})
+					s := fixture.RangePartitionError(c.sql, "0A000", c.message, fixture.Diagnostic{})
 					s.SelectRows = c.query
 					if c.name == "lock" {
 						tx, err := b.DB.BeginTx(p.Ctx, nil)
@@ -104,7 +104,7 @@ func TestReferenceRangePartitionConstraintBoundaries(t *testing.T) {
 			prepared bool
 		}{{"direct", false}, {"prepared", true}} {
 			t.Run(c.name+"/"+route.name, func(t *testing.T) {
-				referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 					q := "CREATE TABLE rp_combo(" + c.columns + ") PARTITION BY RANGE(k)"
 					if b.PG || c.name == "identity" {
@@ -117,9 +117,9 @@ func TestReferenceRangePartitionConstraintBoundaries(t *testing.T) {
 							input = "INSERT INTO rp_combo DEFAULT VALUES"
 						}
 						run(fixture.Exec(input, 1))
-						run(referenceRangeRows("SELECT k FROM rp_combo", 1))
+						run(fixture.RangePartitionRows("SELECT k FROM rp_combo", 1))
 					} else {
-						step := referenceRangeError(q, "0A000", "partitioned table constraint combination is unsupported", fixture.Diagnostic{})
+						step := fixture.RangePartitionError(q, "0A000", "partitioned table constraint combination is unsupported", fixture.Diagnostic{})
 						step.Prepared = route.prepared
 						run(step)
 						run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_combo' OR relname='rp_combo_leaf' OR relname='rp_combo_k_seq'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
@@ -131,23 +131,23 @@ func TestReferenceRangePartitionConstraintBoundaries(t *testing.T) {
 }
 
 func TestReferenceRangePartitionHierarchyKeySafety(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE partitioned(k INT,b TEXT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE part PARTITION OF partitioned FOR VALUES FROM(0) TO(10)", 0))
 		run(fixture.Exec("INSERT INTO partitioned VALUES(1,'keep')", 1))
-		run(referenceRangeError("ALTER TABLE ONLY partitioned DROP b", "42P16", "cannot drop column from only the partitioned table when partitions exist", fixture.Diagnostic{Hint: "Do not specify the ONLY keyword."}))
-		run(referenceRangeError("ALTER TABLE partitioned DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "partitioned"`, fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("ALTER TABLE ONLY partitioned DROP b", "42P16", "cannot drop column from only the partitioned table when partitions exist", fixture.Diagnostic{Hint: "Do not specify the ONLY keyword."}))
+		run(fixture.RangePartitionError("ALTER TABLE partitioned DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "partitioned"`, fixture.Diagnostic{}))
 		run(fixture.Select("SELECT * FROM partitioned", []string{"k", "b"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "keep"}}))
 		// Non-key recursive ALTER is external to the selected native hierarchy
 		// mutation contract, but retains the original PostgreSQL assertion.
 		if b.PG {
 			run(fixture.Exec("ALTER TABLE partitioned DROP b", 0))
-			run(referenceRangeRows("SELECT * FROM part", 1))
+			run(fixture.RangePartitionRows("SELECT * FROM part", 1))
 		} else {
-			run(referenceRangeError("ALTER TABLE partitioned DROP b", "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
+			run(fixture.RangePartitionError("ALTER TABLE partitioned DROP b", "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
 		}
 		run(fixture.Exec("CREATE TABLE rp_expr_drop(k INT) PARTITION BY RANGE((k+1))", 0))
-		run(referenceRangeError("ALTER TABLE rp_expr_drop DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "rp_expr_drop"`, fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("ALTER TABLE rp_expr_drop DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "rp_expr_drop"`, fixture.Diagnostic{}))
 	})
 }

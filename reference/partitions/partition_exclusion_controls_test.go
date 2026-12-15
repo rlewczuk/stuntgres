@@ -42,7 +42,7 @@ func TestReferencePartitionExclusionControls(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer retained.Close()
-		referenceRangeMetadata(false, []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, []bool{true, true, true})(t, retained)
+		fixture.RangePartitionMetadata(false, []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, []bool{true, true, true})(t, retained)
 		if err := stuntgres.Reset(p.Ctx, p.Native); err != nil {
 			t.Fatal(err)
 		}

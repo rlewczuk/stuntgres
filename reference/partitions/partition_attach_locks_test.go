@@ -36,7 +36,7 @@ func TestReferencePartitionAttachLocks(t *testing.T) {
 							t.Fatal(err)
 						}
 						defer holder.Rollback()
-						fixture.RunStep(t, ctx, holder, b.Recorder, referenceRangeRows("SELECT k FROM pa_lock_candidate", 1))
+						fixture.RunStep(t, ctx, holder, b.Recorder, fixture.RangePartitionRows("SELECT k FROM pa_lock_candidate", 1))
 						worker, err := b.DB.Conn(ctx)
 						if err != nil {
 							t.Fatal(err)
@@ -112,7 +112,7 @@ func TestReferencePartitionAttachLocks(t *testing.T) {
 									}
 								}
 								if e != nil {
-									want := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55P03", Message: "canceling statement due to lock timeout", Position: referenceRangePosition("SELECT k FROM pa_lock_candidate", "pa_lock_candidate")}
+									want := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55P03", Message: "canceling statement due to lock timeout", Position: fixture.RangePartitionPosition("SELECT k FROM pa_lock_candidate", "pa_lock_candidate")}
 									fixture.AssertDiagnostic(t, e, &want)
 									break
 								}
@@ -174,7 +174,7 @@ func TestReferencePartitionAttachLocks(t *testing.T) {
 							fixture.RunStep(t, ctx, worker, b.Recorder, fixture.Select("SELECT relispartition FROM pg_class WHERE relname='pa_lock_candidate'", []string{"relispartition"}, []string{"BOOL"}, [][]any{{false}}))
 							fixture.RunStep(t, ctx, worker, b.Recorder, fixture.Exec(q, 0))
 						}
-						fixture.RunStep(t, ctx, worker, b.Recorder, referenceRangeRows("SELECT k FROM pa_lock_parent ORDER BY k", 1, 21))
+						fixture.RunStep(t, ctx, worker, b.Recorder, fixture.RangePartitionRows("SELECT k FROM pa_lock_parent ORDER BY k", 1, 21))
 						run(fixture.Exec("ALTER TABLE pa_lock_parent ATTACH PARTITION pa_lock_second FOR VALUES FROM(3) TO(5)", 0))
 					})
 				}

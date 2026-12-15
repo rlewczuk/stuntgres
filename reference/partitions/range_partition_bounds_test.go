@@ -6,13 +6,13 @@ import (
 )
 
 func TestReferenceRangePartitionBounds(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		run(fixture.Exec("CREATE TABLE rp_tuple(x INT,y BIGINT) PARTITION BY RANGE(x,y)", 0))
 		run(fixture.Prepared(fixture.Exec("CREATE TABLE rp_tuple_leaf PARTITION OF rp_tuple FOR VALUES FROM(1,2) TO(3,4)", 0)))
 		run(fixture.Exec("INSERT INTO rp_tuple VALUES(1,2),(1,999),(2,-999),(3,3)", 4))
 		for _, c := range []struct{ input, detail string }{{"(1,1)", "1, 1"}, {"(3,4)", "3, 4"}, {"(2,NULL)", "2, null"}, {"(NULL,2)", "null, 2"}} {
-			run(referenceRangeMiss("INSERT INTO rp_tuple VALUES"+c.input, "rp_tuple", "x, y", c.detail))
+			run(fixture.RangePartitionMiss("INSERT INTO rp_tuple VALUES"+c.input, "rp_tuple", "x, y", c.detail))
 		}
 		run(fixture.Exec("CREATE TABLE rp_tuple_def PARTITION OF rp_tuple DEFAULT", 0))
 		run(fixture.Prepared(fixture.Exec("INSERT INTO rp_tuple VALUES($1,$2)", 1, 2, nil)))

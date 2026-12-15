@@ -7,7 +7,7 @@ import (
 )
 
 func TestReferenceRangePartitionCheckMerge(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		var notices []fixture.Diagnostic
 		_, conn, record := fixture.NoticeReferencePool(t, p, b.PG, &notices)
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, conn, record, s) }
@@ -29,10 +29,10 @@ func TestReferenceRangePartitionCheckMerge(t *testing.T) {
 			}
 			run(fixture.Select("SELECT conname FROM pg_constraint WHERE conrelid='"+leaf+"'::regclass::OID AND contype='c'", []string{"conname"}, []string{"NAME"}, [][]any{{constraint}}))
 			run(fixture.Prepared(fixture.Exec("INSERT INTO "+parent+" VALUES($1)", 1, 1)))
-			failure := referenceRangeError("INSERT INTO "+parent+" VALUES(2),(0)", "23514", `new row for relation "`+leaf+`" violates check constraint "rp_merge_check"`, fixture.Diagnostic{Detail: "Failing row contains (0).", Schema: "public", Table: leaf, Constraint: constraint})
+			failure := fixture.RangePartitionError("INSERT INTO "+parent+" VALUES(2),(0)", "23514", `new row for relation "`+leaf+`" violates check constraint "rp_merge_check"`, fixture.Diagnostic{Detail: "Failing row contains (0).", Schema: "public", Table: leaf, Constraint: constraint})
 			failure.Prepared = route.prepared
 			run(failure)
-			run(referenceRangeRows("SELECT k FROM "+parent+" ORDER BY k", 1))
+			run(fixture.RangePartitionRows("SELECT k FROM "+parent+" ORDER BY k", 1))
 			for _, tc := range []struct {
 				name, definition, code, message string
 				mergedNotice                    bool
@@ -53,7 +53,7 @@ func TestReferenceRangePartitionCheckMerge(t *testing.T) {
 					message = `constraint "rp_merge_check" conflicts with inherited constraint on relation "` + child + `"`
 				}
 				notices = nil
-				step := referenceRangeError("CREATE TABLE "+child+" PARTITION OF "+parent+"(CONSTRAINT rp_merge_check "+tc.definition+") FOR VALUES FROM(10) TO(20)", tc.code, message, fixture.Diagnostic{})
+				step := fixture.RangePartitionError("CREATE TABLE "+child+" PARTITION OF "+parent+"(CONSTRAINT rp_merge_check "+tc.definition+") FOR VALUES FROM(10) TO(20)", tc.code, message, fixture.Diagnostic{})
 				step.Prepared = route.prepared
 				run(step)
 				var expected []fixture.Diagnostic
@@ -64,7 +64,7 @@ func TestReferenceRangePartitionCheckMerge(t *testing.T) {
 					t.Fatalf("%s/%s notices got %#v want %#v", route.name, tc.name, notices, expected)
 				}
 				run(fixture.Select("SELECT relname FROM pg_class WHERE relname='"+child+"'", []string{"relname"}, []string{"NAME"}, nil))
-				run(referenceRangeRows("SELECT k FROM "+parent+" ORDER BY k", 1))
+				run(fixture.RangePartitionRows("SELECT k FROM "+parent+" ORDER BY k", 1))
 			}
 		}
 	})

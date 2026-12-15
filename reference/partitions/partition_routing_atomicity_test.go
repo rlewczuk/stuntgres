@@ -44,7 +44,7 @@ func TestReferencePartitionRoutingAtomicity(t *testing.T) {
 				for _, executor := range []fixture.Executor{b.DB, held} {
 					var failure fixture.Step
 					if kind == "missing" {
-						failure = referenceRangeMiss(query, "pr_constraint", "k", "5")
+						failure = fixture.RangePartitionMiss(query, "pr_constraint", "k", "5")
 					} else {
 						failure = referenceRoutingConstraintFailure(query, kind, proposed)
 					}

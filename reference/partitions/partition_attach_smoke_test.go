@@ -44,10 +44,10 @@ func TestReferencePartitionAttachFeatureSmoke(t *testing.T) {
 						run(fixture.Exec(q, 0))
 					}
 					s := fixture.Select("SELECT k,payload FROM pa_smoke_parent ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(2), "two"}, {int64(3), "three"}})
-					s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
+					s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
 					run(s)
 					s = fixture.Select("SELECT * FROM pa_smoke_candidate ORDER BY k", []string{"payload", "k"}, []string{"TEXT", "INT4"}, [][]any{{"one", int64(1)}, {"two", int64(2)}})
-					s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
+					s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
 					run(s)
 					fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: b.DB, Statement: held, SQL: insertQuery}, b.Recorder, fixture.Exec(insertQuery, 1, 4, "four"))
 					run(referenceRangeLeafMiss("INSERT INTO pa_smoke_candidate VALUES('five',5)", "pa_smoke_candidate", "five, 5"))
@@ -76,10 +76,10 @@ func TestReferencePartitionAttachFeatureSmoke(t *testing.T) {
 						t.Fatal(err)
 					}
 					partitionAttachSmokeState(t, p, b.DB, b.Recorder, false)
-					run(partitionConstraintDuplicate("INSERT INTO pa_smoke_parent VALUES(1,'duplicate')", "pa_smoke_candidate", "pa_smoke_existing", "Key (k)=(1) already exists."))
+					run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_smoke_parent VALUES(1,'duplicate')", "pa_smoke_candidate", "pa_smoke_existing", "Key (k)=(1) already exists."))
 					run(referenceRangeLeafMiss("INSERT INTO pa_smoke_candidate VALUES('five',5)", "pa_smoke_candidate", "five, 5"))
 					if p.Postgres != nil {
-						partitionAttachReplay(t, p, dump.String(), partitionAttachSmokeState)
+						fixture.PartitionAttachReplay(t, p, dump.String(), partitionAttachSmokeState)
 					}
 				})
 			}
@@ -91,12 +91,12 @@ func partitionAttachSmokeState(t *testing.T, p *fixture.Pair, x fixture.Executor
 	t.Helper()
 	run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, x, record, s) }
 	s := fixture.Select("SELECT k,payload FROM pa_smoke_parent ORDER BY k NULLS LAST", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(2), "two"}, {int64(3), "three"}, {int64(4), "four"}, {int64(10), "ten"}, {nil, "null"}})
-	s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+	s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 	run(s)
 	run(fixture.Select("SELECT * FROM pa_smoke_candidate ORDER BY k", []string{"payload", "k"}, []string{"TEXT", "INT4"}, [][]any{{"one", int64(1)}, {"two", int64(2)}}))
 	run(fixture.Select("SELECT relname,relispartition FROM pg_class WHERE relname='pa_smoke_bad' OR relname='pa_smoke_conflict' ORDER BY relname", []string{"relname", "relispartition"}, []string{"NAME", "BOOL"}, [][]any{{"pa_smoke_bad", false}, {"pa_smoke_conflict", false}}))
-	run(partitionConstraintEdge("pa_smoke_existing", "pa_smoke_key", "pa_smoke_candidate"))
-	run(partitionConstraintEdge("pa_smoke_sibling_k_key", "pa_smoke_key", "pa_smoke_sibling"))
-	run(partitionConstraintEdge("pa_smoke_default_k_key", "pa_smoke_key", "pa_smoke_default"))
+	run(fixture.PartitionConstraintEdge("pa_smoke_existing", "pa_smoke_key", "pa_smoke_candidate"))
+	run(fixture.PartitionConstraintEdge("pa_smoke_sibling_k_key", "pa_smoke_key", "pa_smoke_sibling"))
+	run(fixture.PartitionConstraintEdge("pa_smoke_default_k_key", "pa_smoke_key", "pa_smoke_default"))
 	run(fixture.Select("SELECT k,payload FROM pa_smoke_bad ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(8), "eight"}, {int64(9), "nine"}}))
 }

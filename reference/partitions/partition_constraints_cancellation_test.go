@@ -15,9 +15,9 @@ func TestReferencePartitionConstraintsCancellation(t *testing.T) {
 		setup(fixture.Exec("INSERT INTO pc_root VALUES(1,'sentinel')", 1))
 		query := "ALTER TABLE pc_root DROP CONSTRAINT pc_root_pkey"
 		partitionConstraintBlockedCancellation(t, p, b, prepared, query)
-		setup(partitionConstraintEdge("pc_a_pkey", "pc_root_pkey", "pc_a"))
+		setup(fixture.PartitionConstraintEdge("pc_a_pkey", "pc_root_pkey", "pc_a"))
 		setup(fixture.Select("SELECT k,payload FROM pc_root", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "sentinel"}}))
-		setup(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'sentinel')", "pc_a", "pc_a_pkey", "Key (k, payload)=(1, sentinel) already exists."))
+		setup(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'sentinel')", "pc_a", "pc_a_pkey", "Key (k, payload)=(1, sentinel) already exists."))
 		setup(fixture.Exec(query, 0))
 		setup(fixture.Exec("INSERT INTO pc_root VALUES(1,'sentinel')", 1))
 	})
@@ -70,7 +70,7 @@ func partitionConstraintBlockedCancellation(t *testing.T, p *fixture.Pair, b fix
 		}
 	} else {
 		fixture.LockExec(t, p.Ctx, waiter, "SET statement_timeout='50ms'", 0)
-		step := referenceRangeError(query, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{})
+		step := fixture.RangePartitionError(query, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{})
 		fixture.RunStep(t, p.Ctx, executor, b.Recorder, step)
 		if statement != nil {
 			if err := statement.Close(); err != nil {
@@ -101,23 +101,23 @@ func TestReferencePartitionConstraintsIndexCancellation(t *testing.T) {
 			}
 			partitionConstraintBlockedCancellation(t, p, b, prepared, query)
 			run(fixture.Select("SELECT k,payload FROM pc_root", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "sentinel"}}))
-			run(partitionConstraintIndexState("pc_root_idx", false))
+			run(fixture.PartitionConstraintIndexState("pc_root_idx", false))
 			if operation == "drop" {
-				run(partitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
+				run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
 			} else {
 				run(fixture.Select("SELECT count(*)::int4 AS n FROM pg_depend WHERE objid='pc_a_idx'::regclass::OID AND deptype='P'", []string{"n"}, []string{"INT4"}, [][]any{{int64(0)}}))
 			}
 			if operation == "build" {
 				run(fixture.Select("SELECT relname FROM pg_class WHERE relname='pc_new_idx'", []string{"relname"}, []string{"NAME"}, nil))
 			}
-			run(partitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'sentinel')", "pc_a", "pc_a_idx", "Key (k, payload)=(1, sentinel) already exists."))
+			run(fixture.PartitionConstraintDuplicate("INSERT INTO pc_root VALUES(1,'sentinel')", "pc_a", "pc_a_idx", "Key (k, payload)=(1, sentinel) already exists."))
 			run(fixture.Exec(query, 0))
 			switch operation {
 			case "build":
-				run(partitionConstraintIndexState("pc_new_idx", true))
-				run(partitionConstraintEdge("pc_a_idx", "pc_new_idx", "pc_a"))
+				run(fixture.PartitionConstraintIndexState("pc_new_idx", true))
+				run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_new_idx", "pc_a"))
 			case "attach":
-				run(partitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
+				run(fixture.PartitionConstraintEdge("pc_a_idx", "pc_root_idx", "pc_a"))
 			case "drop":
 				run(fixture.Select("SELECT relname FROM pg_class WHERE relname='pc_root_idx' OR relname='pc_a_idx'", []string{"relname"}, []string{"NAME"}, nil))
 				run(fixture.Exec("INSERT INTO pc_root VALUES(1,'sentinel')", 1))

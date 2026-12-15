@@ -76,7 +76,7 @@ func TestReferencePartitionRoutingControls(t *testing.T) {
 				if c.table == "pr_constraint_high" {
 					nullable[2] = false
 				}
-				s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, nullable)
+				s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, nullable)
 				step(s)
 			}
 			for _, c := range []struct {
@@ -89,16 +89,16 @@ func TestReferencePartitionRoutingControls(t *testing.T) {
 				{"pr_control_h0", nil}, {"pr_control_h1", [][]any{{int64(70), int64(-1)}}}, {"pr_control_h2", [][]any{{int64(60), int64(2)}}}, {"pr_control_h3", nil},
 			} {
 				s := fixture.Select("SELECT id,k FROM "+c.table+" ORDER BY id", []string{"id", "k"}, []string{"INT4", "INT4"}, c.rows)
-				s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true, true})
+				s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true, true})
 				step(s)
 			}
 			step(fixture.Select("SELECT id,tenant,during FROM pe_low", []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, [][]any{{int64(80), "10.0.0.1", "[1,5)"}}))
 			step(fixture.Select("SELECT id FROM pe_other", []string{"id"}, []string{"INT4"}, nil))
-			step(referenceRangeError("INSERT INTO pr_constraint_low VALUES(90,3,90)", "23514", `new row for relation "pr_constraint_low" violates check constraint "pr_source"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_low", Constraint: "pr_source", Detail: "Failing row contains (90, 3, 90)."}))
+			step(fixture.RangePartitionError("INSERT INTO pr_constraint_low VALUES(90,3,90)", "23514", `new row for relation "pr_constraint_low" violates check constraint "pr_source"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_low", Constraint: "pr_source", Detail: "Failing row contains (90, 3, 90)."}))
 			step(referenceRangeLeafMiss("INSERT INTO pr_constraint_low VALUES(90,0,90)", "pr_constraint_low", "90, 0, 90"))
 			step(referenceRoutingConstraintFailure("INSERT INTO pr_constraint_high VALUES(90,3,NULL)", "not_null", "90, 3, null"))
 			step(referenceRoutingConstraintFailure("INSERT INTO pr_constraint_high VALUES(90,3,0)", "check", "90, 3, 0"))
-			step(referenceRangeError("INSERT INTO pr_constraint_high VALUES(90,3,10)", "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(10) already exists."}))
+			step(fixture.RangePartitionError("INSERT INTO pr_constraint_high VALUES(90,3,10)", "23505", `duplicate key value violates unique constraint "pr_high_payload"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_high", Constraint: "pr_high_payload", Detail: "Key (payload)=(10) already exists."}))
 			fixture.ExclusionReferenceRun(t, p, fixture.Backend{PG: pg, Recorder: recorder}, x, partitionExclusionConflict("INSERT INTO pe_root VALUES(90,'10.0.0.1','[3,7)')", "pe_low", "pe_low_tenant_during_excl", "10.0.0.1, [3,7)", "10.0.0.1, [1,5)"))
 		}
 		check(b.DB, b.Recorder, b.PG)
@@ -120,7 +120,7 @@ func TestReferencePartitionRoutingControls(t *testing.T) {
 		}
 		check(b.DB, b.Recorder, false)
 		want := fixture.Select(readSQL, []string{"id", "k", "payload"}, []string{"INT4", "INT4", "INT4"}, rangeRows)
-		want.CheckMetadata = referenceRangeMetadata(false, want.Columns, want.Types, []bool{true, true, true})
+		want.CheckMetadata = fixture.RangePartitionMetadata(false, want.Columns, want.Types, []bool{true, true, true})
 		fixture.RunStep(t, p.Ctx, fixture.HeldStatement{Executor: b.DB, Statement: readStmt, SQL: readSQL}, b.Recorder, want)
 		var oldRows [][]any
 		for retained.Next() {
@@ -180,7 +180,7 @@ func TestReferencePartitionRoutingControls(t *testing.T) {
 			check(oracle, p.PostgresRecord, true)
 		}
 		for _, failure := range []fixture.Step{
-			referenceRangeError("INSERT INTO pr_constraint_low VALUES(90,3,90);", "23514", `new row for relation "pr_constraint_low" violates check constraint "pr_source"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_low", Constraint: "pr_source", Detail: "Failing row contains (90, 3, 90)."}),
+			fixture.RangePartitionError("INSERT INTO pr_constraint_low VALUES(90,3,90);", "23514", `new row for relation "pr_constraint_low" violates check constraint "pr_source"`, fixture.Diagnostic{Schema: "public", Table: "pr_constraint_low", Constraint: "pr_source", Detail: "Failing row contains (90, 3, 90)."}),
 			referenceRangeLeafMiss("INSERT INTO pr_constraint_low VALUES(90,0,90);", "pr_constraint_low", "90, 0, 90"),
 		} {
 			bad := dump.String() + "\n" + failure.Query

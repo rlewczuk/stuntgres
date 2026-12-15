@@ -110,7 +110,7 @@ func partitionRegclassChecks(t *testing.T, run func(fixture.Step), pg bool) {
 			run(fixture.Select("SELECT conparentid=0::oid AS no_parent FROM pg_constraint WHERE conname='"+row.name+"'", []string{"no_parent"}, []string{"BOOL"}, [][]any{{true}}))
 		} else {
 			run(fixture.Select("SELECT c.conparentid=p.oid AS immediate FROM pg_constraint c JOIN pg_constraint p ON p.oid=c.conparentid WHERE c.conname='"+row.name+"' AND p.conname='"+row.parent+"'", []string{"immediate"}, []string{"BOOL"}, [][]any{{true}}))
-			run(partitionConstraintEdge(row.name, row.parent, row.table))
+			run(fixture.PartitionConstraintEdge(row.name, row.parent, row.table))
 		}
 	}
 	run(fixture.Select("SELECT k,b FROM pc_rr_root", []string{"k", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(2)}}))
@@ -118,7 +118,7 @@ func partitionRegclassChecks(t *testing.T, run func(fixture.Step), pg bool) {
 		{"INSERT INTO pc_rr_root VALUES(NULL,2)", "k", "null, 2"},
 		{"INSERT INTO pc_rr_mid VALUES(1,NULL)", "b", "1, null"},
 	} {
-		run(referenceRangeError(failure.query, "23502", "null value in column \""+failure.column+"\" of relation \"pc_rr_leaf\" violates not-null constraint", fixture.Diagnostic{Schema: "public", Table: "pc_rr_leaf", Column: failure.column, Detail: "Failing row contains (" + failure.row + ")."}))
+		run(fixture.RangePartitionError(failure.query, "23502", "null value in column \""+failure.column+"\" of relation \"pc_rr_leaf\" violates not-null constraint", fixture.Diagnostic{Schema: "public", Table: "pc_rr_leaf", Column: failure.column, Detail: "Failing row contains (" + failure.row + ")."}))
 		run(fixture.Select("SELECT k,b FROM pc_rr_root", []string{"k", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(2)}}))
 	}
 }

@@ -19,7 +19,7 @@ func TestReferenceRangePartitionInheritanceBoundaries(t *testing.T) {
 		{"physical_partition_parent", "INHERITS (rp_inherit_leaf)", "42809", `cannot inherit from partition "rp_inherit_leaf"`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+			fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 				run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 				for _, query := range []string{
 					"CREATE SEQUENCE rp_inherit_draw START 20",
@@ -66,7 +66,7 @@ func TestReferenceRangePartitionInheritanceBoundaries(t *testing.T) {
 						for _, prepared := range []bool{false, true} {
 							s := fixture.Select("SELECT k,payload FROM "+source.name+" ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, source.rows)
 							s.Prepared = prepared
-							s.CheckMetadata = referenceRangeMetadata(b.PG, []string{"k", "payload"}, []string{"INT4", "TEXT"}, []bool{true, true})
+							s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, []string{"k", "payload"}, []string{"INT4", "TEXT"}, []bool{true, true})
 							fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
 						}
 					}
@@ -80,18 +80,18 @@ func TestReferenceRangePartitionInheritanceBoundaries(t *testing.T) {
 					if !t.Run(route.name, func(t *testing.T) {
 						bad := "rp_inherit_bad_" + route.name
 						query := "CREATE TABLE " + bad + "(extra BIGINT DEFAULT nextval('rp_inherit_draw')) " + c.suffix
-						s := referenceRangeError(query, c.code, c.message, fixture.Diagnostic{})
+						s := fixture.RangePartitionError(query, c.code, c.message, fixture.Diagnostic{})
 						s.Prepared = route.prepared
 						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
 						unchanged(t)
 						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Select("SELECT relname FROM pg_class WHERE relname='"+bad+"' ORDER BY relname", []string{"relname"}, []string{"NAME"}, nil))
 						for _, typ := range []string{bad, "_" + bad} {
-							fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, referenceRangeError("SELECT NULL::\""+typ+"\"", "42704", `type "`+typ+`" does not exist`, fixture.Diagnostic{Position: "14"}))
+							fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.RangePartitionError("SELECT NULL::\""+typ+"\"", "42704", `type "`+typ+`" does not exist`, fixture.Diagnostic{Position: "14"}))
 						}
 						// Successful reuse independently proves no half-created
 						// child or row type blocks its exact destination name.
 						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("CREATE TABLE "+bad+"(probe INT)", 0))
-						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, referenceRangeRows("SELECT probe AS k FROM "+bad))
+						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.RangePartitionRows("SELECT probe AS k FROM "+bad))
 						fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Exec("DROP TABLE "+bad, 0))
 					}) {
 						return

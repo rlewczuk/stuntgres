@@ -50,7 +50,7 @@ func TestReferenceListPartitionDefinition(t *testing.T) {
 			{"ONLY lp", nil},
 		} {
 			s := fixture.Select("SELECT k,payload FROM "+c.table+" ORDER BY k NULLS LAST,payload", []string{"k", "payload"}, []string{"INT4", "TEXT"}, c.rows)
-			s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
+			s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
 			run(s)
 		}
 		run(fixture.Prepared(fixture.Exec("INSERT INTO lp VALUES($1,$2)", 1, 2, "bound")))
@@ -63,13 +63,13 @@ func TestReferenceListPartitionRouting(t *testing.T) {
 		run := partitionConstraintRun(t, p, b, prepared)
 		run(fixture.Exec("CREATE TABLE lp_route(k INT) PARTITION BY LIST(k)", 0))
 		run(fixture.Exec("CREATE TABLE lp_one PARTITION OF lp_route FOR VALUES IN(1)", 0))
-		run(referenceRangeMiss("INSERT INTO lp_route VALUES(7)", "lp_route", "k", "7"))
-		run(referenceRangeMiss("INSERT INTO lp_route VALUES(NULL)", "lp_route", "k", "null"))
+		run(fixture.RangePartitionMiss("INSERT INTO lp_route VALUES(7)", "lp_route", "k", "7"))
+		run(fixture.RangePartitionMiss("INSERT INTO lp_route VALUES(NULL)", "lp_route", "k", "null"))
 		run(fixture.Exec("CREATE TABLE lp_null PARTITION OF lp_route FOR VALUES IN(NULL)", 0))
 		run(fixture.Exec("INSERT INTO lp_route VALUES(NULL)", 1))
 		run(fixture.Select("SELECT k FROM lp_null", []string{"k"}, []string{"INT4"}, [][]any{{nil}}))
 		run(referenceRangeLeafMiss("INSERT INTO lp_one VALUES(2)", "lp_one", "2"))
-		run(referenceRangeRows("SELECT k FROM lp_one"))
+		run(fixture.RangePartitionRows("SELECT k FROM lp_one"))
 		run(fixture.Exec("CREATE TABLE lp_other(k INT) PARTITION BY LIST(k)", 0))
 		run(fixture.Exec("CREATE TABLE lp_other_def PARTITION OF lp_other DEFAULT", 0))
 		run(fixture.Exec("INSERT INTO lp_other VALUES(NULL),(7)", 2))
@@ -87,7 +87,7 @@ func TestReferenceListPartitionNesting(t *testing.T) {
 		} {
 			run(fixture.Exec(q, 0))
 		}
-		run(referenceRangeMiss("INSERT INTO lp_nest VALUES(1,'other')", "lp_mid", "payload", "other"))
+		run(fixture.RangePartitionMiss("INSERT INTO lp_nest VALUES(1,'other')", "lp_mid", "payload", "other"))
 		run(fixture.Exec("CREATE TABLE lp_mid_def PARTITION OF lp_mid DEFAULT", 0))
 		run(fixture.Exec("INSERT INTO lp_nest VALUES(1,'x'),(2,'other')", 2))
 		run(fixture.Select("SELECT k,payload FROM lp_x", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "x"}}))
@@ -99,6 +99,6 @@ func TestReferenceListPartitionNesting(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE lp_hash PARTITION OF lp_nest FOR VALUES IN(8) PARTITION BY HASH(k)", 0))
 		run(fixture.Exec("CREATE TABLE lp_hash_leaf PARTITION OF lp_hash FOR VALUES WITH(MODULUS 1,REMAINDER 0)", 0))
 		run(fixture.Exec("INSERT INTO lp_nest VALUES(8,'hash')", 1))
-		run(referenceRangeRows("SELECT k FROM lp_hash_leaf", 8))
+		run(fixture.RangePartitionRows("SELECT k FROM lp_hash_leaf", 8))
 	})
 }

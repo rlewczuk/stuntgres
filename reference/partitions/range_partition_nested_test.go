@@ -9,7 +9,7 @@ func referenceRangeNested(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 	run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 	run(fixture.Exec("CREATE TABLE rp_nested(k INT,payload INT) PARTITION BY RANGE(k)", 0))
 	run(fixture.Prepared(fixture.Exec("CREATE TABLE rp_mid PARTITION OF rp_nested FOR VALUES FROM(1) TO(5) PARTITION BY RANGE(payload)", 0)))
-	run(referenceRangeMiss("INSERT INTO rp_nested VALUES(1,10)", "rp_mid", "payload", "10"))
+	run(fixture.RangePartitionMiss("INSERT INTO rp_nested VALUES(1,10)", "rp_mid", "payload", "10"))
 	run(fixture.Exec("CREATE TABLE rp_deep PARTITION OF rp_mid FOR VALUES FROM(10) TO(20)", 0))
 	run(fixture.Exec("CREATE TABLE rp_mid_def PARTITION OF rp_mid DEFAULT", 0))
 	run(fixture.Exec("CREATE TABLE rp_outer_def PARTITION OF rp_nested DEFAULT PARTITION BY RANGE((payload+1))", 0))
@@ -23,7 +23,7 @@ func referenceRangeNested(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 	run(referenceRangeLeafMiss("INSERT INTO rp_deep VALUES(5,10)", "rp_deep", "5, 10"))
 	run(referenceRangeLeafMiss("INSERT INTO rp_mid VALUES(5,10)", "rp_mid", "5, 10"))
 	run(referenceRangeLeafMiss("INSERT INTO rp_mid_def VALUES(2,10)", "rp_mid_def", "2, 10"))
-	run(referenceRangeError("CREATE TABLE rp_new PARTITION OF rp_nested FOR VALUES FROM(5) TO(7)", "23514", `updated partition constraint for default partition "rp_outer_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "rp_outer_def"}))
+	run(fixture.RangePartitionError("CREATE TABLE rp_new PARTITION OF rp_nested FOR VALUES FROM(5) TO(7)", "23514", `updated partition constraint for default partition "rp_outer_def" would be violated by some row`, fixture.Diagnostic{Schema: "public", Table: "rp_outer_def"}))
 	run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_new'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 	run(fixture.Select("SELECT * FROM rp_nested ORDER BY k NULLS LAST,payload", []string{"k", "payload"}, []string{"INT4", "INT4"}, all))
 	// Dropping a DEFAULT descendant removes its rows, not a fake virtual store.
@@ -40,5 +40,5 @@ func referenceRangeNested(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 }
 
 func TestReferenceRangePartitionNested(t *testing.T) {
-	referenceRangeScenario(t, referenceRangeNested)
+	fixture.RangePartitionScenario(t, referenceRangeNested)
 }

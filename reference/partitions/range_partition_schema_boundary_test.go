@@ -7,7 +7,7 @@ import (
 )
 
 func TestReferenceRangePartitionCreateSchemaBoundary(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		for _, prepared := range []bool{false, true} {
 			suffix := "direct"
 			if prepared {
@@ -20,7 +20,7 @@ func TestReferenceRangePartitionCreateSchemaBoundary(t *testing.T) {
 			query := fmt.Sprintf("CREATE SCHEMA %s CREATE TABLE ordinary(k INT) CREATE TABLE virtual(k INT) PARTITION BY RANGE(k) CREATE TABLE leaf PARTITION OF virtual FOR VALUES FROM(nextval('public.%s')) TO(20)", schema, sequence)
 			step := fixture.Exec(query, 0)
 			if !b.PG {
-				step = referenceRangeError(query, "0A000", "partition definitions in CREATE SCHEMA are unsupported", fixture.Diagnostic{Position: referenceRangePosition(query, "PARTITION")})
+				step = fixture.RangePartitionError(query, "0A000", "partition definitions in CREATE SCHEMA are unsupported", fixture.Diagnostic{Position: fixture.RangePartitionPosition(query, "PARTITION")})
 			}
 			if prepared {
 				step = fixture.Prepared(step)

@@ -17,7 +17,7 @@ func TestReferencePartitionConstraintsCatalogMetadata(t *testing.T) {
 			{"SELECT indexrelid,indrelid,indisunique,indisprimary,indisvalid,indisready,indislive,indnullsnotdistinct FROM pg_index WHERE FALSE", []string{"indexrelid", "indrelid", "indisunique", "indisprimary", "indisvalid", "indisready", "indislive", "indnullsnotdistinct"}, []string{"OID", "OID", "BOOL", "BOOL", "BOOL", "BOOL", "BOOL", "BOOL"}},
 		} {
 			step := fixture.Select(catalog.query, catalog.names, catalog.types, nil)
-			step.CheckMetadata = referenceRangeMetadata(b.PG, catalog.names, catalog.types, make([]bool, len(catalog.names)))
+			step.CheckMetadata = fixture.RangePartitionMetadata(b.PG, catalog.names, catalog.types, make([]bool, len(catalog.names)))
 			run(step)
 		}
 	})

@@ -22,19 +22,19 @@ func TestReferencePartitionExclusionDefinition(t *testing.T) {
 	}
 	partitionExclusionCase(t, "non_equality", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
-		run(referenceRangeError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant inet_ops WITH &&,during WITH &&)) PARTITION BY RANGE(tenant)", "0A000", `cannot match partition key to index on column "tenant" using non-equal operator "&&"`, fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant inet_ops WITH &&,during WITH &&)) PARTITION BY RANGE(tenant)", "0A000", `cannot match partition key to index on column "tenant" using non-equal operator "&&"`, fixture.Diagnostic{}))
 	})
 	partitionExclusionCase(t, "expression_partition_key", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
-		run(referenceRangeError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant inet_ops WITH =,during WITH &&)) PARTITION BY RANGE((COALESCE(tenant,tenant)))", "0A000", "unsupported EXCLUDE constraint with partition key definition", fixture.Diagnostic{Detail: "EXCLUDE constraints cannot be used when partition keys include expressions."}))
+		run(fixture.RangePartitionError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant inet_ops WITH =,during WITH &&)) PARTITION BY RANGE((COALESCE(tenant,tenant)))", "0A000", "unsupported EXCLUDE constraint with partition key definition", fixture.Diagnostic{Detail: "EXCLUDE constraints cannot be used when partition keys include expressions."}))
 	})
 	partitionExclusionCase(t, "inet_requires_explicit_class", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
-		run(referenceRangeError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant WITH =,during WITH &&)) PARTITION BY RANGE(tenant)", "42704", `data type inet has no default operator class for access method "gist"`, fixture.Diagnostic{Hint: "You must specify an operator class for the index or define a default operator class for the data type."}))
+		run(fixture.RangePartitionError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(tenant WITH =,during WITH &&)) PARTITION BY RANGE(tenant)", "42704", `data type inet has no default operator class for access method "gist"`, fixture.Diagnostic{Hint: "You must specify an operator class for the index or define a default operator class for the data type."}))
 	})
 	partitionExclusionCase(t, "binding_before_coverage", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)
-		run(referenceRangeError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(during absent_ops WITH &&)) PARTITION BY RANGE(tenant)", "42704", `operator class "absent_ops" does not exist for access method "gist"`, fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("CREATE TABLE pe_bad(tenant INET,during INT4RANGE,EXCLUDE USING gist(during absent_ops WITH &&)) PARTITION BY RANGE(tenant)", "42704", `operator class "absent_ops" does not exist for access method "gist"`, fixture.Diagnostic{}))
 	})
 	partitionExclusionCase(t, "named_and_generated", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 		run := partitionConstraintRun(t, p, b, prepared)

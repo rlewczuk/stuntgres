@@ -15,7 +15,7 @@ func TestReferenceRangePartitionOwnerControls(t *testing.T) {
 	roles := []string{"rp_owned_a", "rp_owned_b", "rp_owned_c"}
 	fixture.RoleReferenceCleanup(t, roles)
 	fixture.SchemaReferenceCleanup(t, "rp_owned_a_schema", "rp_owned_b_schema", "rp_owned_c_schema")
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -63,7 +63,7 @@ func TestReferenceRangePartitionOwnerControls(t *testing.T) {
 		// provisioning. Native parent-only Restore authority is not a SQL privilege.
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_owned_b", 0))
 		for _, prepared := range []bool{false, true} {
-			step := referenceRangeError("CREATE TABLE rp_owned_b_schema.rp_owned_denied PARTITION OF public.rp_owned_gate FOR VALUES FROM(1) TO(3)", "42501", "must be owner of table rp_owned_gate", fixture.Diagnostic{})
+			step := fixture.RangePartitionError("CREATE TABLE rp_owned_b_schema.rp_owned_denied PARTITION OF public.rp_owned_gate FOR VALUES FROM(1) TO(3)", "42501", "must be owner of table rp_owned_gate", fixture.Diagnostic{})
 			step.Prepared = prepared
 			run(step)
 		}
@@ -76,7 +76,7 @@ func TestReferenceRangePartitionOwnerControls(t *testing.T) {
 		}
 		run(fixture.Exec("CREATE SEQUENCE rp_owned_a_schema.rp_owned_mismatch_seq", 0))
 		for _, prepared := range []bool{false, true} {
-			step := referenceRangeError("ALTER SEQUENCE rp_owned_a_schema.rp_owned_mismatch_seq OWNED BY rp_owned_a_schema.rp_owned_root.payload", "55000", "sequence must have same owner as table it is linked to", fixture.Diagnostic{})
+			step := fixture.RangePartitionError("ALTER SEQUENCE rp_owned_a_schema.rp_owned_mismatch_seq OWNED BY rp_owned_a_schema.rp_owned_root.payload", "55000", "sequence must have same owner as table it is linked to", fixture.Diagnostic{})
 			step.Prepared = prepared
 			run(step)
 		}
@@ -135,7 +135,7 @@ func TestReferenceRangePartitionOwnerControls(t *testing.T) {
 			t.Fatal(err)
 		}
 		check(destination, record)
-		fixture.RunStep(t, p.Ctx, destination, record, referenceRangeError("INSERT INTO rp_owned_a_schema.rp_owned_root VALUES(4,9),(2,7)", "23505", `duplicate key value violates unique constraint "rp_owned_payload_unique"`, fixture.Diagnostic{Detail: "Key (payload)=(7) already exists.", Schema: "rp_owned_c_schema", Table: "rp_owned_leaf", Constraint: "rp_owned_payload_unique"}))
+		fixture.RunStep(t, p.Ctx, destination, record, fixture.RangePartitionError("INSERT INTO rp_owned_a_schema.rp_owned_root VALUES(4,9),(2,7)", "23505", `duplicate key value violates unique constraint "rp_owned_payload_unique"`, fixture.Diagnostic{Detail: "Key (payload)=(7) already exists.", Schema: "rp_owned_c_schema", Table: "rp_owned_leaf", Constraint: "rp_owned_payload_unique"}))
 		check(destination, record)
 		if p.Postgres != nil {
 			oracle, err := p.Postgres.Conn(p.Ctx)

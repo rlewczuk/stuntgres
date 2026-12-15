@@ -40,9 +40,9 @@ func TestReferenceRangePartitionSchemaGrantExpansion(t *testing.T) {
 				// every backend. Declared logical/physical table columns additionally
 				// exercise the existing complete DDL metadata expectations.
 				rows := func(target string, values ...int64) fixture.Step {
-					s := referenceRangeRows("SELECT k FROM "+target+" ORDER BY k", values...)
+					s := fixture.RangePartitionRows("SELECT k FROM "+target+" ORDER BY k", values...)
 					if target != "rp_grant_view" && target != "rp_grant_materialized" {
-						s.CheckMetadata = referenceRangeMetadata(b.PG, []string{"k"}, []string{"INT4"}, []bool{true})
+						s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, []string{"k"}, []string{"INT4"}, []bool{true})
 					}
 					return s
 				}

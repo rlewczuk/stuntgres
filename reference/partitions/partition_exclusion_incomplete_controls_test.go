@@ -88,7 +88,7 @@ func TestReferencePartitionExclusionIncompleteControls(t *testing.T) {
 					rows = append(rows, []any{int64(3), "10.0.0.129", "10.0.0.129", "[1,5)"})
 				}
 				s := fixture.Select("SELECT id,tenant,site,during FROM pie_root ORDER BY id", []string{"id", "tenant", "site", "during"}, []string{"INT4", "INET", "INET", "INT4RANGE"}, rows)
-				s.CheckMetadata = referenceRangeMetadata(pg, []string{"id", "tenant", "site", "during"}, []string{"INT4", "INET", "INET", "INT4RANGE"}, []bool{true, true, true, true})
+				s.CheckMetadata = fixture.RangePartitionMetadata(pg, []string{"id", "tenant", "site", "during"}, []string{"INT4", "INET", "INET", "INT4RANGE"}, []bool{true, true, true, true})
 				apply(s)
 			}
 			future := func(x fixture.Executor, recorder *fixture.Recorder) {

@@ -14,14 +14,14 @@ func TestReferenceListPartitionOwnership(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE lp_second PARTITION OF lp_own FOR VALUES IN(2)", 0))
 		for _, c := range []struct{ values, owner, token string }{{"1", "lp_first", "1)"}, {"NULL", "lp_first", "NULL"}, {"2,1", "lp_second", "2,1"}, {"0+1", "lp_first", "0+1"}} {
 			q := "CREATE TABLE bad PARTITION OF lp_own FOR VALUES IN(" + c.values + ")"
-			run(referenceRangeError(q, "42P17", `partition "bad" would overlap partition "`+c.owner+`"`, fixture.Diagnostic{Position: referenceRangePosition(q, c.token)}))
+			run(fixture.RangePartitionError(q, "42P17", `partition "bad" would overlap partition "`+c.owner+`"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, c.token)}))
 			referenceListAbsent(run, "bad")
 		}
 		q := "CREATE TABLE bad PARTITION OF lp_own FOR VALUES IN(1,'no')"
-		run(referenceRangeError(q, "22P02", `invalid input syntax for type integer: "no"`, fixture.Diagnostic{Position: referenceRangePosition(q, "'no'")}))
+		run(fixture.RangePartitionError(q, "22P02", `invalid input syntax for type integer: "no"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "'no'")}))
 		run(fixture.Exec("CREATE SEQUENCE lp_draw START 10", 0))
 		q = "CREATE TABLE bad PARTITION OF lp_own FOR VALUES IN(1,nextval('lp_draw'))"
-		run(referenceRangeError(q, "42P17", `partition "bad" would overlap partition "lp_first"`, fixture.Diagnostic{Position: referenceRangePosition(q, "1,")}))
+		run(fixture.RangePartitionError(q, "42P17", `partition "bad" would overlap partition "lp_first"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "1,")}))
 		run(fixture.Select("SELECT last_value FROM lp_draw", []string{"last_value"}, []string{"INT8"}, [][]any{{int64(10)}}))
 		referenceListAbsent(run, "bad")
 		run(fixture.Exec("CREATE TABLE bad PARTITION OF lp_own FOR VALUES IN(10)", 0))
@@ -29,7 +29,7 @@ func TestReferenceListPartitionOwnership(t *testing.T) {
 		run(fixture.Select("SELECT k FROM lp_first ORDER BY k NULLS LAST", []string{"k"}, []string{"INT4"}, [][]any{{int64(1)}, {nil}}))
 		run(fixture.Exec("CREATE TABLE lp_own_def PARTITION OF lp_own DEFAULT", 0))
 		q = "CREATE TABLE bad_def PARTITION OF lp_own DEFAULT"
-		run(referenceRangeError(q, "42P17", `partition "bad_def" conflicts with existing default partition "lp_own_def"`, fixture.Diagnostic{Position: referenceRangePosition(q, "DEFAULT")}))
+		run(fixture.RangePartitionError(q, "42P17", `partition "bad_def" conflicts with existing default partition "lp_own_def"`, fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "DEFAULT")}))
 		referenceListAbsent(run, "bad_def")
 	})
 }
@@ -69,15 +69,15 @@ func TestReferenceListPartitionDiagnostics(t *testing.T) {
 				run(fixture.Exec("CREATE TABLE lp_diag(k INT) PARTITION BY LIST(k)", 0))
 				fields := fixture.Diagnostic{}
 				if c.token != "" {
-					fields.Position = referenceRangePosition(c.sql, c.token)
+					fields.Position = fixture.RangePartitionPosition(c.sql, c.token)
 				}
-				s := referenceRangeError(c.sql, c.code, c.message, fields)
+				s := fixture.RangePartitionError(c.sql, c.code, c.message, fields)
 				if c.syntax && prepared {
 					s.ErrorStage = "prepare"
 				}
 				run(s)
 				referenceListAbsent(run, "bad")
-				run(referenceRangeRows("SELECT k FROM lp_diag"))
+				run(fixture.RangePartitionRows("SELECT k FROM lp_diag"))
 			})
 		})
 	}
@@ -91,7 +91,7 @@ func TestReferenceListPartitionDiagnostics(t *testing.T) {
 				if strategy == "HASH" {
 					word = "hash"
 				}
-				run(referenceRangeError(q, "42P16", "invalid bound specification for a "+word+" partition", fixture.Diagnostic{Position: referenceRangePosition(q, "IN(")}))
+				run(fixture.RangePartitionError(q, "42P16", "invalid bound specification for a "+word+" partition", fixture.Diagnostic{Position: fixture.RangePartitionPosition(q, "IN(")}))
 				referenceListAbsent(run, "bad")
 			})
 		})

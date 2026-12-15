@@ -27,7 +27,7 @@ func TestReferenceHashPartitionNotValidRestore(t *testing.T) {
 			apply(fixture.Select("SELECT convalidated FROM pg_constraint WHERE conrelid='hp_nv_leaf'::REGCLASS::OID AND conname='hp_nv_old'", []string{"convalidated"}, []string{"BOOL"}, [][]any{{false}}))
 			apply(fixture.Select("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='hp_nv_leaf'::REGCLASS::OID AND conname='hp_nv_old'", []string{"definition"}, []string{"TEXT"}, [][]any{{"CHECK ((payload <> 'old'::text)) NOT VALID"}}))
 			for _, table := range []string{"hp_nv", "hp_nv_leaf"} {
-				apply(referenceRangeError("INSERT INTO "+table+" VALUES(2,'old')", "23514", `new row for relation "hp_nv_leaf" violates check constraint "hp_nv_old"`, fixture.Diagnostic{Schema: "public", Table: "hp_nv_leaf", Constraint: "hp_nv_old", Detail: "Failing row contains (2, old)."}))
+				apply(fixture.RangePartitionError("INSERT INTO "+table+" VALUES(2,'old')", "23514", `new row for relation "hp_nv_leaf" violates check constraint "hp_nv_old"`, fixture.Diagnostic{Schema: "public", Table: "hp_nv_leaf", Constraint: "hp_nv_old", Detail: "Failing row contains (2, old)."}))
 			}
 			apply(fixture.Select("SELECT k,payload FROM hp_nv_leaf", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "old"}}))
 		}

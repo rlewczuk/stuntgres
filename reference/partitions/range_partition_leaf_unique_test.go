@@ -6,7 +6,7 @@ import (
 )
 
 func TestReferenceRangePartitionLeafUnique(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		for _, route := range []struct {
 			name     string
@@ -26,7 +26,7 @@ func TestReferenceRangePartitionLeafUnique(t *testing.T) {
 			run(fixture.Select("SELECT conname FROM pg_constraint WHERE conrelid='"+first+"'::regclass::OID AND contype='u'", []string{"conname"}, []string{"NAME"}, [][]any{{constraint}}))
 			run(fixture.Select("SELECT conname FROM pg_constraint WHERE conrelid='"+parent+"'::regclass::OID AND contype='u'", []string{"conname"}, []string{"NAME"}, nil))
 			run(fixture.Exec("INSERT INTO "+parent+" VALUES(1,10),(3,20)", 2))
-			late := referenceRangeError("INSERT INTO "+parent+" VALUES(4,21),(2,10)", "23505", `duplicate key value violates unique constraint "`+constraint+`"`, fixture.Diagnostic{Detail: "Key (payload)=(10) already exists.", Schema: "public", Table: first, Constraint: constraint})
+			late := fixture.RangePartitionError("INSERT INTO "+parent+" VALUES(4,21),(2,10)", "23505", `duplicate key value violates unique constraint "`+constraint+`"`, fixture.Diagnostic{Detail: "Key (payload)=(10) already exists.", Schema: "public", Table: first, Constraint: constraint})
 			late.Prepared = route.prepared
 			run(late)
 			run(fixture.Select("SELECT * FROM "+parent+" ORDER BY k", []string{"k", "payload"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}, {int64(3), int64(20)}}))
@@ -38,7 +38,7 @@ func TestReferenceRangePartitionLeafUnique(t *testing.T) {
 }
 
 func TestReferenceRangePartitionLeafExclusion(t *testing.T) {
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 		for _, route := range []struct {
 			name     string

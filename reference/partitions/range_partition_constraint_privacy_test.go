@@ -13,7 +13,7 @@ import (
 // expectations, to be checked against the pinned oracle before production edits.
 func TestReferenceRangePartitionConstraintPrivacy(t *testing.T) {
 	fixture.RoleReferenceCleanup(t, []string{"rp_constraint_actor"})
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func TestReferenceRangePartitionConstraintPrivacy(t *testing.T) {
 						args = []any{"supplied-value", int64(9)}
 					}
 				}
-				s := referenceRangeError(query, "23514", `new row for relation "`+target+`" violates partition constraint`, fixture.Diagnostic{Schema: "public", Table: target, Detail: detail})
+				s := fixture.RangePartitionError(query, "23514", `new row for relation "`+target+`" violates partition constraint`, fixture.Diagnostic{Schema: "public", Table: target, Detail: detail})
 				s.Prepared, s.Args = prepared, args
 				run(s)
 			}
@@ -73,7 +73,7 @@ func TestReferenceRangePartitionConstraintPrivacy(t *testing.T) {
 		run(fixture.Exec("SET SESSION AUTHORIZATION rp_constraint_actor", 0))
 		for _, target := range []string{"rp_constraint_leaf", "rp_constraint_mid"} {
 			for _, prepared := range []bool{false, true} {
-				s := referenceRangeError("INSERT INTO "+target+"(k) VALUES(9)", "42501", "permission denied for table "+target, fixture.Diagnostic{})
+				s := fixture.RangePartitionError("INSERT INTO "+target+"(k) VALUES(9)", "42501", "permission denied for table "+target, fixture.Diagnostic{})
 				s.Prepared = prepared
 				run(s)
 			}
@@ -124,7 +124,7 @@ func TestReferenceRangePartitionConstraintPrivacy(t *testing.T) {
 // TestRangePartitionPhysicalConstraintPrivacy supplements private ACL manifests.
 func TestReferenceRangePartitionPhysicalConstraintPrivacy(t *testing.T) {
 	fixture.RoleReferenceCleanup(t, []string{"rp_physical_actor"})
-	referenceRangeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		conn, err := b.DB.Conn(p.Ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -262,7 +262,7 @@ func TestReferenceRangePartitionPhysicalConstraintPrivacy(t *testing.T) {
 							if c.selectSource {
 								query = "INSERT INTO " + c.target + "(" + columns + ") SELECT " + values
 							}
-							s := referenceRangeError(query, code, message, fields)
+							s := fixture.RangePartitionError(query, code, message, fields)
 							s.Prepared = prepared
 							if prepared {
 								s.Args = args

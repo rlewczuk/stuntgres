@@ -24,7 +24,7 @@ func TestReferencePartitionExclusionRows(t *testing.T) {
 		fixture.ExclusionReferenceRun(t, p, b, held, partitionExclusionConflict(q, "pe_low", "pe_low_tenant_during_excl", "10.0.0.1, [3,4)", "10.0.0.1, [1,5)", int64(6), "10.0.0.1", "[3,4)"))
 		run(partitionExclusionIDs(1, 3, 4, 5))
 		s := fixture.Select("SELECT id,tenant,during FROM pe_root ORDER BY id", []string{"id", "tenant", "during"}, []string{"INT4", "INET", "INT4RANGE"}, [][]any{{int64(1), "10.0.0.1", "[1,5)"}, {int64(3), "10.0.0.2", "[3,7)"}, {int64(4), "10.0.0.129", "[3,7)"}, {int64(5), "10.0.0.1", "[5,8)"}})
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true, true})
 		run(s)
 		run(partitionExclusionGraph())
 	})
@@ -34,7 +34,7 @@ func TestReferencePartitionExclusionRows(t *testing.T) {
 		run(fixture.Exec("INSERT INTO pe_root VALUES(1,'10.0.0.1','empty'),(2,'10.0.0.1','empty'),(3,'10.0.0.1',NULL),(4,'10.0.0.1',NULL),(5,NULL,'[1,5)'),(6,NULL,'[1,5)'),(7,'10.0.0.1','(0,4]'),(8,'10.0.0.1','[5,)')", 8))
 		run(partitionExclusionConflict("INSERT INTO pe_root VALUES(9,'10.0.0.1','(,2)')", "pe_low", "pe_low_tenant_during_excl", "10.0.0.1, (,2)", "10.0.0.1, [1,5)"))
 		s := fixture.Select("SELECT id,during FROM pe_root ORDER BY id", []string{"id", "during"}, []string{"INT4", "INT4RANGE"}, [][]any{{int64(1), "empty"}, {int64(2), "empty"}, {int64(3), nil}, {int64(4), nil}, {int64(5), "[1,5)"}, {int64(6), "[1,5)"}, {int64(7), "[1,5)"}, {int64(8), "[5,)"}})
-		s.CheckMetadata = referenceRangeMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
+		s.CheckMetadata = fixture.RangePartitionMetadata(b.PG, s.Columns, s.Types, []bool{true, true})
 		run(s)
 	})
 	for _, producer := range []string{"VALUES(2,'10.0.0.129','[1,5)'),(3,'10.0.0.1','[3,7)')", "SELECT id,tenant,during FROM pe_source ORDER BY id"} {

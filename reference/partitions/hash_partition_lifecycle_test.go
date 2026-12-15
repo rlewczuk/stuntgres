@@ -14,7 +14,7 @@ func TestReferenceHashPartitionAtomicity(t *testing.T) {
 		run(fixture.Exec("CREATE TABLE hp_atomic(k INT,payload TEXT) PARTITION BY HASH(k)", 0))
 		run(fixture.Exec("CREATE TABLE hp_atomic_leaf PARTITION OF hp_atomic FOR VALUES WITH(MODULUS 8,REMAINDER 0)", 0))
 		for _, suffix := range []string{"", " RETURNING k,payload"} {
-			s := referenceRangeMiss("INSERT INTO hp_atomic VALUES(1,'valid'),(17,'missing')"+suffix, "hp_atomic", "k", "17")
+			s := fixture.RangePartitionMiss("INSERT INTO hp_atomic VALUES(1,'valid'),(17,'missing')"+suffix, "hp_atomic", "k", "17")
 			s.SelectRows = suffix != ""
 			run(s)
 			run(fixture.Select("SELECT k,payload FROM hp_atomic", []string{"k", "payload"}, []string{"INT4", "TEXT"}, nil))
@@ -52,32 +52,32 @@ func TestReferenceHashPartitionAuthorization(t *testing.T) {
 		}
 		run(fixture.Exec("GRANT INSERT ON hp_acl_leaf TO hp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION hp_actor", 0))
-		run(referenceRangeError("CREATE TABLE hp_denied PARTITION OF hp_acl FOR VALUES WITH(MODULUS 8,REMAINDER 4)", "42501", "must be owner of table hp_acl", fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("CREATE TABLE hp_denied PARTITION OF hp_acl FOR VALUES WITH(MODULUS 8,REMAINDER 4)", "42501", "must be owner of table hp_acl", fixture.Diagnostic{}))
 		q := "CREATE TABLE hp_denied PARTITION OF hp_acl FOR VALUES WITH(REMAINDER 0)"
-		s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "42601", Message: "modulus for hash partition must be specified", Position: referenceRangePosition(q, "WITH")})
+		s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "42601", Message: "modulus for hash partition must be specified", Position: fixture.RangePartitionPosition(q, "WITH")})
 		s.ErrorStage = "execute"
 		if prepared {
 			s.ErrorStage = "prepare"
 		}
 		run(s)
-		run(referenceRangeError("INSERT INTO hp_acl VALUES(1,'denied')", "42501", "permission denied for table hp_acl", fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("INSERT INTO hp_acl VALUES(1,'denied')", "42501", "permission denied for table hp_acl", fixture.Diagnostic{}))
 		run(fixture.Exec("INSERT INTO hp_acl_leaf VALUES(1,'leaf')", 1))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("REVOKE INSERT ON hp_acl_leaf FROM hp_actor", 0))
 		run(fixture.Exec("GRANT INSERT ON hp_acl TO hp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION hp_actor", 0))
-		run(referenceRangeError("INSERT INTO hp_acl_leaf VALUES(1,'denied')", "42501", "permission denied for table hp_acl_leaf", fixture.Diagnostic{}))
+		run(fixture.RangePartitionError("INSERT INTO hp_acl_leaf VALUES(1,'denied')", "42501", "permission denied for table hp_acl_leaf", fixture.Diagnostic{}))
 		run(fixture.Exec("INSERT INTO hp_acl VALUES(1,'parent')", 1))
-		run(referenceRangeError("INSERT INTO hp_acl VALUES(17,'secret')", "23514", `no partition of relation "hp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "hp_acl"}))
+		run(fixture.RangePartitionError("INSERT INTO hp_acl VALUES(17,'secret')", "23514", `no partition of relation "hp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "hp_acl"}))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("GRANT SELECT(k) ON hp_acl TO hp_actor", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION hp_actor", 0))
-		run(referenceRangeMiss("INSERT INTO hp_acl VALUES(17,'visible')", "hp_acl", "k", "17"))
+		run(fixture.RangePartitionMiss("INSERT INTO hp_acl VALUES(17,'visible')", "hp_acl", "k", "17"))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 		run(fixture.Exec("ALTER TABLE hp_acl ENABLE ROW LEVEL SECURITY", 0))
 		run(fixture.Exec("CREATE POLICY hp_insert ON hp_acl FOR INSERT TO hp_actor WITH CHECK(true)", 0))
 		run(fixture.Exec("SET SESSION AUTHORIZATION hp_actor", 0))
-		run(referenceRangeError("INSERT INTO hp_acl VALUES(17,'hidden')", "23514", `no partition of relation "hp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "hp_acl"}))
+		run(fixture.RangePartitionError("INSERT INTO hp_acl VALUES(17,'hidden')", "23514", `no partition of relation "hp_acl" found for row`, fixture.Diagnostic{Schema: "public", Table: "hp_acl"}))
 		run(fixture.Exec("RESET SESSION AUTHORIZATION", 0))
 	})
 }
@@ -123,7 +123,7 @@ func TestReferenceHashPartitionCancellation(t *testing.T) {
 				t.Fatal(ack, err)
 			}
 			outcome := fixture.LockResult(t, done)
-			s := referenceRangeError(q, "57014", "canceling statement due to user request", fixture.Diagnostic{})
+			s := fixture.RangePartitionError(q, "57014", "canceling statement due to user request", fixture.Diagnostic{})
 			fixture.CheckDiagnostic(t, outcome.Err, s, "execute")
 			if outcome.Result != nil {
 				t.Fatal("canceled CREATE published a result")
@@ -147,7 +147,7 @@ func TestReferenceHashPartitionCancellation(t *testing.T) {
 				_ = armed.Close()
 			})
 			fixture.LockExec(t, p.Ctx, waiter, "SET statement_timeout='50ms'", 0)
-			s := referenceRangeError(q, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{})
+			s := fixture.RangePartitionError(q, "57014", "canceling statement due to statement timeout", fixture.Diagnostic{})
 			fixture.RunStep(t, p.Ctx, executor, b.Recorder, s)
 			// A fresh SQL command can itself hit the armed timeout under load.
 			// Discard the timed borrower instead of racing SET against its clock.
@@ -175,9 +175,9 @@ func TestReferenceHashPartitionCancellation(t *testing.T) {
 		run(fixture.Select("SELECT relname FROM pg_class WHERE relname='hp_cancel_new'", []string{"relname"}, []string{"NAME"}, nil))
 		run(fixture.Exec("CREATE TYPE hp_cancel_new AS (probe INT)", 0))
 		run(fixture.Exec("DROP TYPE hp_cancel_new", 0))
-		run(referenceRangeRows("SELECT k FROM hp_cancel", 1))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_cancel", 1))
 		fixture.RunStep(t, p.Ctx, executor, b.Recorder, fixture.Exec(q, 0))
 		run(fixture.Exec("INSERT INTO hp_cancel VALUES(17)", 1))
-		run(referenceRangeRows("SELECT k FROM hp_cancel_new", 17))
+		run(fixture.RangePartitionRows("SELECT k FROM hp_cancel_new", 17))
 	})
 }

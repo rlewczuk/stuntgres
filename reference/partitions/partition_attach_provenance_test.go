@@ -50,7 +50,7 @@ func partitionAttachConstraintProvenance(t *testing.T) {
 						}
 						check(t, p, b.DB, b.Recorder, false)
 						if p.Postgres != nil {
-							partitionAttachReplay(t, p, dump.String(), check)
+							fixture.PartitionAttachReplay(t, p, dump.String(), check)
 						}
 					}
 				})

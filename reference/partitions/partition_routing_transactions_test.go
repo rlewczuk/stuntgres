@@ -21,7 +21,7 @@ func TestReferencePartitionRoutingTransactions(t *testing.T) {
 				original := [][]any{{int64(10), int64(2)}, {int64(20), int64(4)}}
 				query := "SELECT id,k FROM pr_tx ORDER BY id"
 				// An implicit late failure leaves a usable connection and all rows intact.
-				run(referenceRangeMiss("UPDATE pr_tx SET k=k+1", "pr_tx", "k", "5"))
+				run(fixture.RangePartitionMiss("UPDATE pr_tx SET k=k+1", "pr_tx", "k", "5"))
 				run(rows(query, original))
 				tx, err := b.DB.BeginTx(p.Ctx, nil)
 				if err != nil {
@@ -44,8 +44,8 @@ func TestReferencePartitionRoutingTransactions(t *testing.T) {
 					step(fixture.Exec("SAVEPOINT before_move", 0))
 				}
 				if outcome == "error" || outcome == "savepoint" {
-					step(referenceRangeMiss("UPDATE pr_tx SET k=k+1", "pr_tx", "k", "5"))
-					step(referenceRangeError("SELECT id,k FROM pr_tx", "25P02", "current transaction is aborted, commands ignored until end of transaction block", fixture.Diagnostic{}))
+					step(fixture.RangePartitionMiss("UPDATE pr_tx SET k=k+1", "pr_tx", "k", "5"))
+					step(fixture.RangePartitionError("SELECT id,k FROM pr_tx", "25P02", "current transaction is aborted, commands ignored until end of transaction block", fixture.Diagnostic{}))
 					if outcome == "savepoint" {
 						step(fixture.Exec("ROLLBACK TO before_move", 0))
 						step(rows(query, [][]any{{int64(10), int64(2)}, {int64(20), int64(4)}, {int64(30), int64(3)}}))

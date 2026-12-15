@@ -42,6 +42,6 @@ func referencePruningKeys(run func(fixture.Step), pg bool, query string, keys ..
 	}
 	s := fixture.Select(query, []string{"k"}, []string{"INT4"}, rows)
 	s.Bag = true
-	s.CheckMetadata = referenceRangeMetadata(pg, s.Columns, s.Types, []bool{true})
+	s.CheckMetadata = fixture.RangePartitionMetadata(pg, s.Columns, s.Types, []bool{true})
 	run(s)
 }

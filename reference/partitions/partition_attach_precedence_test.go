@@ -65,7 +65,7 @@ func partitionAttachBoundPrecedence(t *testing.T) {
 						q := "ALTER TABLE pa_parent ATTACH PARTITION " + candidate + " FOR VALUES FROM(" + c.lower + ") TO(" + c.upper + ")"
 						want := c.want
 						if c.token != "" {
-							want.Position = referenceRangePosition(q, c.token)
+							want.Position = fixture.RangePartitionPosition(q, c.token)
 						}
 						s := fixture.ImplicitError(q, want)
 						s.Prepared = prepared

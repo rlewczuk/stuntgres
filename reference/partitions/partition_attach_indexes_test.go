@@ -55,8 +55,8 @@ func TestReferencePartitionAttachIndexes(t *testing.T) {
 					if c.reuse {
 						childIndex = "pa_index_existing"
 					}
-					run(partitionConstraintEdge(childIndex, parent, "pa_index_child"))
-					run(partitionConstraintIndexState(childIndex, true))
+					run(fixture.PartitionConstraintEdge(childIndex, parent, "pa_index_child"))
+					run(fixture.PartitionConstraintIndexState(childIndex, true))
 					if c.child != "" {
 						run(fixture.Select("SELECT oid=$1::OID AS same FROM pg_class WHERE relname='pa_index_existing'", []string{"same"}, []string{"BOOL"}, [][]any{{true}}, oid))
 					}
@@ -71,7 +71,7 @@ func TestReferencePartitionAttachIndexes(t *testing.T) {
 					if c.child != "" {
 						enforcing = "pa_index_existing"
 					} // Earlier equivalent-key local authority wins disclosure.
-					run(partitionConstraintDuplicate("INSERT INTO pa_index_root VALUES(1,'one',7)", "pa_index_child", enforcing, "Key (k, payload)=(1, one) already exists."))
+					run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_index_root VALUES(1,'one',7)", "pa_index_child", enforcing, "Key (k, payload)=(1, one) already exists."))
 					if c.root != "" {
 						run(fixture.Select("SELECT c.conparentid=p.oid AS immediate,c.conislocal,c.coninhcount FROM pg_constraint c JOIN pg_constraint p ON p.conname='pa_index_root_key' WHERE c.conindid='"+childIndex+"'::regclass::OID", []string{"immediate", "conislocal", "coninhcount"}, []string{"BOOL", "BOOL", "INT2"}, [][]any{{true, false, int64(1)}}))
 					}
@@ -119,7 +119,7 @@ func partitionAttachIndexBuildFailures(t *testing.T) {
 						run(fixture.Exec("DELETE FROM pa_build_child", 2))
 						run(fixture.Exec("INSERT INTO pa_build_child VALUES(1,'one')", 1))
 						run(fixture.Exec(q, 0))
-						run(partitionConstraintEdge("pa_build_child_k_payload_key", "pa_build_key", "pa_build_child"))
+						run(fixture.PartitionConstraintEdge("pa_build_child_k_payload_key", "pa_build_key", "pa_build_child"))
 						run(fixture.Select("SELECT relispartition FROM pg_class WHERE relname='pa_build_invalid'", []string{"relispartition"}, []string{"BOOL"}, [][]any{{false}}))
 						run(fixture.Select("SELECT indisvalid FROM pg_index WHERE indexrelid='pa_build_invalid'::regclass::OID", []string{"indisvalid"}, []string{"BOOL"}, [][]any{{false}}))
 					}
@@ -139,11 +139,11 @@ func partitionAttachNestedIndexes(t *testing.T) {
 			run(fixture.Exec("CREATE TABLE pa_tree_leaf PARTITION OF pa_tree_mid DEFAULT", 0))
 			run(fixture.Exec("INSERT INTO pa_tree_leaf VALUES(9,1)", 1))
 			run(fixture.Exec("ALTER TABLE pa_tree_root ATTACH PARTITION pa_tree_mid FOR VALUES FROM(1) TO(3)", 0))
-			run(partitionConstraintEdge("pa_tree_mid_key", "pa_tree_key", "pa_tree_mid"))
-			run(partitionConstraintEdge("pa_tree_leaf_pkey", "pa_tree_mid_key", "pa_tree_leaf"))
-			run(partitionConstraintIndexState("pa_tree_key", true))
-			run(partitionConstraintIndexState("pa_tree_mid_key", true))
-			run(partitionConstraintDuplicate("INSERT INTO pa_tree_root VALUES(1,9)", "pa_tree_leaf", "pa_tree_leaf_pkey", "Key (k, j)=(1, 9) already exists."))
+			run(fixture.PartitionConstraintEdge("pa_tree_mid_key", "pa_tree_key", "pa_tree_mid"))
+			run(fixture.PartitionConstraintEdge("pa_tree_leaf_pkey", "pa_tree_mid_key", "pa_tree_leaf"))
+			run(fixture.PartitionConstraintIndexState("pa_tree_key", true))
+			run(fixture.PartitionConstraintIndexState("pa_tree_mid_key", true))
+			run(fixture.PartitionConstraintDuplicate("INSERT INTO pa_tree_root VALUES(1,9)", "pa_tree_leaf", "pa_tree_leaf_pkey", "Key (k, j)=(1, 9) already exists."))
 		})
 	}
 }

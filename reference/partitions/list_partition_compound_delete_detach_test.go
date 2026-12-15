@@ -31,16 +31,16 @@ func TestReferenceListPartitionCompoundDeletePendingSource(t *testing.T) {
 			}
 			targetOne, targetTwo := []any{int64(1)}, []any{int64(2)}
 
-			reader := detachConcurrentConn(t, p, b)
-			pid := detachConcurrentPID(t, p, b, reader)
+			reader := fixture.PartitionDetachConn(t, p, b)
+			pid := fixture.PartitionDetachPID(t, p, b, reader)
 			blocker, err := reader.BeginTx(p.Ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer blocker.Rollback()
 			listCompoundDeleteRun(t, p, b, blocker)(sourceRows("dc_source", keep, pending))
-			w := detachConcurrentStart(t, p, b, "ALTER TABLE dc_source DETACH PARTITION dc_source_pending CONCURRENTLY", false)
-			fixture.PartitionDetachPending(t, p, b, "dc_source", "dc_source_pending", w.pid, pid, w.finished)
+			w := fixture.StartPartitionDetachWorker(t, p, b, "ALTER TABLE dc_source DETACH PARTITION dc_source_pending CONCURRENTLY", false)
+			fixture.PartitionDetachPending(t, p, b, "dc_source", "dc_source_pending", w.PID, pid, w.Finished)
 
 			for _, trial := range []struct{ name, query string }{
 				{"using", "DELETE FROM dc_target d USING dc_source s WHERE s.id=d.id"},
@@ -66,8 +66,8 @@ func TestReferenceListPartitionCompoundDeletePendingSource(t *testing.T) {
 			if err := blocker.Commit(); err != nil {
 				t.Fatal(err)
 			}
-			detachConcurrentSuccess(t, w.join())
-			run(detachConcurrentGraph("dc_source", "dc_source_pending", false, false))
+			fixture.AssertPartitionDetachSuccess(t, w.Join())
+			run(fixture.PartitionDetachGraph("dc_source", "dc_source_pending", false, false))
 			run(sourceRows("dc_source", keep))
 			run(sourceRows("dc_source_pending", pending))
 		})
