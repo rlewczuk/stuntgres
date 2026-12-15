@@ -116,9 +116,7 @@ func PrepareCreate(
 	}
 	partialConcurrent := s.Concurrent.Character != 0 && s.Predicate != nil
 	if partialConcurrent && (s.Unique || physical != catalog.BtreeMethod ||
-		parent.RelationKind != catalog.TableRelation ||
-		(parent.Persistence != "" && parent.Persistence != "logged") ||
-		catalog.HierarchyRelation(parent) || catalog.InheritanceParticipant(view, parent)) {
+		parent.RelationKind != catalog.TableRelation) {
 		return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
 	}
 	if len(s.Options) != 0 {
