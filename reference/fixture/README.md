@@ -259,8 +259,10 @@ production dependency is involved.
 - **Partition scenarios.** `range_partition.go` shares RANGE backend routing,
   diagnostic steps and column metadata across [partitions](../partitions/README.md),
   [catalogs](../catalogs/README.md) and [object addresses](../object_address/README.md).
-  `partition_constraints.go` shares constraint diagnostics and index dependency
-  steps with [monitoring](../monitoring/README.md). `PartitionAttachReplay` runs
+  `partition_constraints.go` shares the constraint case/run routes, diagnostics
+  and index dependency steps among [partitions](../partitions/README.md),
+  [ddl](../ddl/README.md) and [monitoring](../monitoring/README.md).
+  `PartitionAttachReplay` runs
   the dump stream on a pinned PostgreSQL connection and resets its session and
   public schema before returning it.
 - **Concurrent detach.** `partition_detach_worker.go` shares the setup, graph

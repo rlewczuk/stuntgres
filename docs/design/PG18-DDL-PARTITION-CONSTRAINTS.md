@@ -201,7 +201,7 @@ NULL arrays retain their owning type; different-target, uncaptured and numeric
 coercion casts and the PostgreSQL deparse/pretty branch remain unchanged.
 
 New shared public definitions belong in
-`reference/partitions/partition_constraints_regclass_references_test.go`:
+`reference/ddl/partition_constraints_regclass_references_test.go`:
 `TestReferencePartitionConstraintsRegclassReferences` and
 `TestReferencePartitionConstraintsRegclassControls`. They independently cover
 UNIQUE and PRIMARY KEY root/intermediate virtual backings, scalar/opaque array

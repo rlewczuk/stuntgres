@@ -6,8 +6,8 @@ import (
 )
 
 func TestReferencePartitionConstraintsCatalogMetadata(t *testing.T) {
-	partitionConstraintCase(t, "empty_narrow_catalog_fields", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
-		run := partitionConstraintRun(t, p, b, prepared)
+	fixture.PartitionConstraintCase(t, "empty_narrow_catalog_fields", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
+		run := fixture.PartitionConstraintRun(t, p, b, prepared)
 		for _, catalog := range []struct {
 			query        string
 			names, types []string

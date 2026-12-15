@@ -1,5 +1,31 @@
 package fixture
 
+import "testing"
+
+func PartitionConstraintCase(t *testing.T, name string, body func(*testing.T, *Pair, Backend, bool)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		for _, route := range []struct {
+			name     string
+			prepared bool
+		}{{"direct", false}, {"prepared", true}} {
+			t.Run(route.name, func(t *testing.T) {
+				RangePartitionScenario(t, func(t *testing.T, p *Pair, b Backend) {
+					body(t, p, b, route.prepared)
+				})
+			})
+		}
+	})
+}
+
+func PartitionConstraintRun(t *testing.T, p *Pair, b Backend, prepared bool) func(Step) {
+	t.Helper()
+	return func(s Step) {
+		s.Prepared = prepared
+		RunStep(t, p.Ctx, b.DB, b.Recorder, s)
+	}
+}
+
 func PartitionConstraintDuplicate(query, leaf, index, detail string, args ...any) Step {
 	s := RangePartitionError(query, "23505", "duplicate key value violates unique constraint \""+index+"\"", Diagnostic{
 		Detail: detail, Schema: "public", Table: leaf, Constraint: index,

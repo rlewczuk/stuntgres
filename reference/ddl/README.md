@@ -21,6 +21,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Conditional table actions: `RUN='^TestReferenceAlterTableIfExists'`
 - Session-owned CTAS: `RUN='^TestReferenceCreateTempTableAs'`
 - Relation, attribute, constraint, index, matview and partition catalogs: `RUN='^TestReference(PgClass|PGAttribute|CatalogRelations|PartitionInfo|PGConstraint|PGTableViews|PGIndexes|PGMatviews)'`
+- Partition constraint catalogs and stored regclass references: `RUN='^TestReferencePartitionConstraints(CatalogMetadata|NonuniqueCatalog|IncompleteReuse|Regclass(References|Controls))$'`; partition constraint DDL scenarios remain in [partitions](../partitions/README.md#testing).
 - Administrative object comments: `RUN='^TestReferenceAdminComment'`
 - Partitioned index lifecycle: `RUN='^TestReferencePGIndex(Partitioned|InvalidForeignReplay|Empty)'`
 - Unread views across type/column DDL: `RUN='^TestReferenceAlterTypeUnreadView'`

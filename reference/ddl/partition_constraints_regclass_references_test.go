@@ -13,8 +13,8 @@ import (
 // Keep SQL oracle discovery separate from the native-control definition: the
 // postgres core subtests need no successful native Dump to reach their checks.
 func TestReferencePartitionConstraintsRegclassReferences(t *testing.T) {
-	partitionConstraintCase(t, "stored_virtual_backings", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
-		run := partitionConstraintRun(t, p, b, prepared)
+	fixture.PartitionConstraintCase(t, "stored_virtual_backings", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
+		run := fixture.PartitionConstraintRun(t, p, b, prepared)
 		partitionRegclassSetup(run)
 		before := partitionRegclassIDs(t, p.Ctx, b.DB, false)
 		partitionRegclassRename(run)
@@ -187,8 +187,8 @@ func partitionRegclassRequireIDs(t *testing.T, want, got map[string]int64) {
 }
 
 func TestReferencePartitionConstraintsRegclassControls(t *testing.T) {
-	partitionConstraintCase(t, "stored_virtual_backings", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
-		run := partitionConstraintRun(t, p, b, prepared)
+	fixture.PartitionConstraintCase(t, "stored_virtual_backings", func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
+		run := fixture.PartitionConstraintRun(t, p, b, prepared)
 		partitionRegclassSetup(run)
 		partitionRegclassRename(run)
 		partitionRegclassChecks(t, run, b.PG)

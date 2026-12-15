@@ -8,27 +8,11 @@ import (
 // Every new witness has the same case/route/backend shape. Selecting /././postgres
 // runs only the independently expected oracle body, without changing the definition.
 func partitionConstraintCase(t *testing.T, name string, body func(*testing.T, *fixture.Pair, fixture.Backend, bool)) {
-	t.Helper()
-	t.Run(name, func(t *testing.T) {
-		for _, route := range []struct {
-			name     string
-			prepared bool
-		}{{"direct", false}, {"prepared", true}} {
-			t.Run(route.name, func(t *testing.T) {
-				fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
-					body(t, p, b, route.prepared)
-				})
-			})
-		}
-	})
+	fixture.PartitionConstraintCase(t, name, body)
 }
 
 func partitionConstraintRun(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) func(fixture.Step) {
-	t.Helper()
-	return func(s fixture.Step) {
-		s.Prepared = prepared
-		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
-	}
+	return fixture.PartitionConstraintRun(t, p, b, prepared)
 }
 
 func partitionConstraintMissing(query, table, kind, column string) fixture.Step {
