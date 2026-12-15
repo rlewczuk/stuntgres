@@ -73,6 +73,14 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		v, err = d.enumInput(text, env)
 		return v, len(p), err
 	}
+	if d.id == Macaddr {
+		if len(p) < 6 {
+			return v, 0, binaryByteShort()
+		}
+		address := uint64(p[0])<<40 | uint64(p[1])<<32 | uint64(p[2])<<24 | uint64(p[3])<<16 | uint64(p[4])<<8 | uint64(p[5])
+		v, err = MACADDRValue(d, address)
+		return v, 6, err
+	}
 	size := 0
 	switch d.id {
 	case Bool, Char:
@@ -356,6 +364,13 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		return binary64(dst, math.Float64bits(v.circlePayload().radius)), nil
 	case UUID:
 		return append(dst, v.uuid[:]...), nil
+	case Macaddr:
+		address, err := v.MACADDR()
+		if err != nil {
+			return dst, err
+		}
+		dst = binary16(dst, uint16(address>>32))
+		return binary32(dst, uint32(address)), nil
 	case Refcursor, Text, VarChar, BPChar, Name, JSON:
 		return env.AppendTransport(ctx, dst, v.text)
 	case Bytea:
@@ -453,7 +468,7 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 		d.IsInstalledScalar() {
 		return sqlstate.New("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
 	}
-	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr || d.id == Macaddr8 || d.id == Lseg || d.IsBuiltinTextStorageCompanion() {
+	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr8 || d.id == Lseg || d.IsBuiltinTextStorageCompanion() {
 		return d.unsupportedBinaryProvider(output)
 	}
 	return nil

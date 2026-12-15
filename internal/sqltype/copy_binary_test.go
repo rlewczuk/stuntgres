@@ -83,6 +83,38 @@ func TestBinaryScalar(t *testing.T) {
 		})
 	}
 }
+func TestBinaryMacaddr(t *testing.T) {
+	ctx := context.Background()
+	d := binaryUnitTypes()[Macaddr]
+	binaryUnitCase(t, d, "08002b010203", "08002b010203")
+	v, err := d.BinaryInputWithEnvironment(ctx, binaryUnitHex(t, "08002b010203"), -1, InputEnvironment{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if address, err := v.MACADDR(); err != nil || address != 0x08002b010203 {
+		t.Fatal("received address", address, err)
+	}
+	for n := 0; n <= 5; n++ {
+		_, err := d.BinaryInputWithEnvironment(ctx, make([]byte, n), -1, InputEnvironment{})
+		var diagnostic *sqlstate.Error
+		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "08P01", Message: "no data left in message"}
+		if !errors.As(err, &diagnostic) || *diagnostic != want {
+			t.Fatalf("%d-byte payload: diagnostic=%#v err=%v", n, diagnostic, err)
+		}
+	}
+	_, err = d.BinaryInputWithEnvironment(ctx, binaryUnitHex(t, "08002b01020300"), -1, InputEnvironment{})
+	var diagnostic *sqlstate.Error
+	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P03", Message: "incorrect binary data format"}
+	if !errors.As(err, &diagnostic) || *diagnostic != want {
+		t.Fatal("trailing byte", diagnostic, err)
+	}
+	for _, err := range []error{d.CheckBinaryInputDeclaration(), d.CheckBinaryInput(), d.CheckBinaryOutput()} {
+		if err != nil {
+			t.Fatal("binary boundary", err)
+		}
+	}
+}
+
 func TestBinaryTemporal(t *testing.T) {
 	types := binaryUnitTypes()
 	for _, tc := range []struct {

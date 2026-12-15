@@ -257,9 +257,8 @@ func TestMACADDRDescriptor(t *testing.T) {
 	if text, err := array.Output(t.Context(), value); err != nil || text != "{08:00:2b:01:02:03,NULL}" {
 		t.Fatal("array output", text, err)
 	}
-	for _, err := range []error{d.CheckBinaryInput(), d.CheckBinaryOutput()} {
-		var diagnostic *sqlstate.Error
-		if !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" {
+	for _, err := range []error{d.CheckBinaryInputDeclaration(), d.CheckBinaryInput(), d.CheckBinaryOutput()} {
+		if err != nil {
 			t.Fatal("binary boundary", err)
 		}
 	}
