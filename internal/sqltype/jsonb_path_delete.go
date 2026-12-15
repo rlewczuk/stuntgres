@@ -24,13 +24,5 @@ func (p BinaryPlan) jsonbPathDelete(ctx context.Context, document, path Value) (
 	if !changed {
 		return document, nil
 	}
-	payload := &jsonbPayload{root: root}
-	text, err := jsonbOutput(ctx, &payload.root)
-	if err != nil {
-		return Value{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return Value{}, err
-	}
-	return Value{typ: p.result.Type, text: text, payload: payload}, nil
+	return jsonbTopLevelResult(ctx, p.result.Type, root)
 }

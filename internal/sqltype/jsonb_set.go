@@ -117,15 +117,7 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 	if !changed {
 		return values[0], nil
 	}
-	payload := &jsonbPayload{root: root}
-	text, err := jsonbOutput(ctx, &payload.root)
-	if err != nil {
-		return Value{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return Value{}, err
-	}
-	return Value{typ: p.result.Type, text: text, payload: payload}, nil
+	return jsonbTopLevelResult(ctx, p.result.Type, root)
 }
 
 func jsonbSetTreatmentError() error {

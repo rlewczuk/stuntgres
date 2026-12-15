@@ -99,7 +99,7 @@ func (p BinaryPlan) jsonbConcat(ctx context.Context, left, right Value) (Value, 
 			}
 		}
 	}
-	return p.jsonbTopLevelResult(ctx, root)
+	return jsonbTopLevelResult(ctx, p.result.Type, root)
 }
 
 func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value, error) {
@@ -208,7 +208,7 @@ func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value
 		}
 		root.items = items
 	}
-	return p.jsonbTopLevelResult(ctx, root)
+	return jsonbTopLevelResult(ctx, p.result.Type, root)
 }
 
 func jsonbDeleteStringMatch(ctx context.Context, item jsonbNode, key string) (bool, error) {
@@ -219,7 +219,7 @@ func jsonbDeleteStringMatch(ctx context.Context, item jsonbNode, key string) (bo
 	return order == 0, err
 }
 
-func (p BinaryPlan) jsonbTopLevelResult(ctx context.Context, root jsonbNode) (Value, error) {
+func jsonbTopLevelResult(ctx context.Context, typ *Descriptor, root jsonbNode) (Value, error) {
 	payload := &jsonbPayload{root: root}
 	text, err := jsonbOutput(ctx, &payload.root)
 	if err != nil {
@@ -228,5 +228,5 @@ func (p BinaryPlan) jsonbTopLevelResult(ctx context.Context, root jsonbNode) (Va
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, payload: payload}, nil
+	return Value{typ: typ, text: text, payload: payload}, nil
 }

@@ -21,15 +21,7 @@ func jsonbStripNullsValue(ctx context.Context, target Value, arrays bool) (Value
 	if !changed {
 		return target, nil
 	}
-	payload := &jsonbPayload{root: root}
-	text, err := jsonbOutput(ctx, &payload.root)
-	if err != nil {
-		return Value{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return Value{}, err
-	}
-	return Value{typ: target.typ, text: text, payload: payload}, nil
+	return jsonbTopLevelResult(ctx, target.typ, root)
 }
 
 type jsonbStripFrame struct {
