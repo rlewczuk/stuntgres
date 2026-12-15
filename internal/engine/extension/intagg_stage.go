@@ -55,8 +55,8 @@ func (p *intaggProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			proc.Aggregate = &catalog.OwnedAggregate{
 				Definition: intaggDefinition(oid, state, final),
 				Helpers: [2]catalog.RoutineIdentity{
-					{state, ext.TargetNamespace.ObjectID, IntaggMembers[0].Name, IntaggMembers[0].Signature},
-					{final, ext.TargetNamespace.ObjectID, IntaggMembers[1].Name, IntaggMembers[1].Signature},
+					{ID: state, Namespace: ext.TargetNamespace.ObjectID, Name: IntaggMembers[0].Name, Signature: IntaggMembers[0].Signature},
+					{ID: final, Namespace: ext.TargetNamespace.ObjectID, Name: IntaggMembers[1].Name, Signature: IntaggMembers[1].Signature},
 				},
 			}
 		}

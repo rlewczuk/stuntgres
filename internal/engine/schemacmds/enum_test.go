@@ -42,7 +42,7 @@ func TestEnumCatalogStagingAndAuthority(t *testing.T) {
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(op)
 		if err == nil {
-			err = typedef.StageCreateEnumLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: e.BeginCatalogStage(auth.Catalog)}}}, auth, raw.(*parser.CreateEnum))
+			err = typedef.StageCreateEnumLocked(typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: e.BeginCatalogStage(auth.Catalog)}}}, auth, raw.(*parser.CreateEnum))
 		}
 		e.Mu.Unlock()
 		var diagnostic *sqlstate.Error
@@ -89,7 +89,7 @@ func TestEnumCatalogStagingAndAuthority(t *testing.T) {
 	dependent := enginetest.Statement(t, "CREATE DOMAIN public.consumer AS public.mood").(*parser.CreateDomain)
 	e.Mu.Lock()
 	consumer := e.BeginCatalogStage(auth.Catalog)
-	err = typedef.StageCreateDomainLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: consumer}}}, auth, dependent, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
+	err = typedef.StageCreateDomainLocked(typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: consumer}}}, auth, dependent, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal("PUBLIC USAGE did not admit distinct consumer", err)
@@ -110,7 +110,7 @@ func TestEnumCatalogStagingAndAuthority(t *testing.T) {
 	auth.State.CurrentUser = reader
 	e.Mu.Lock()
 	denied := e.BeginCatalogStage(auth.Catalog)
-	err = typedef.StageCreateDomainLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: denied}}}, auth, dependent, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
+	err = typedef.StageCreateDomainLocked(typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: denied}}}, auth, dependent, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
 	e.Mu.Unlock()
 	domainUnitDiagnostic(t, err, "42501", "permission denied for type mood")
 	if denied.DescriptorCount() != 0 {

@@ -37,7 +37,7 @@ func pgDependUnitAddress(class, id ids.OID, sub int32) ids.ObjectAddress {
 	return ids.ObjectAddress{ClassID: class, ObjectID: id, SubID: sub}
 }
 func pgDependUnitEdge(c, id ids.OID, sub int32, rc, rid ids.OID, rs int32, kind byte) pgcatalog.DependEdge {
-	return pgcatalog.DependEdge{pgDependUnitAddress(c, id, sub), pgDependUnitAddress(rc, rid, rs), kind}
+	return pgcatalog.DependEdge{Dependent: pgDependUnitAddress(c, id, sub), Referenced: pgDependUnitAddress(rc, rid, rs), DepType: kind}
 }
 func pgDependUnitBag(t *testing.T, got, want []pgcatalog.DependEdge) {
 	t.Helper()
@@ -75,7 +75,7 @@ func pgDependUnitBootstrap(t *testing.T, view catalog.Read) []pgcatalog.DependEd
 	languageAddress := pgDependUnitAddress(2612, language.ObjectID, 0)
 	want := []pgcatalog.DependEdge{
 		pgDependUnitEdge(1255, 13230, 0, 2615, 13229, 0, 'n'),
-		{languageAddress, extensionAddress, 'e'},
+		{Dependent: languageAddress, Referenced: extensionAddress, DepType: 'e'},
 		pgDependUnitEdge(2618, pgcatalog.ProgressCopyRuleOID, 0, 1259, pgcatalog.ProgressCopyOID, 0, 'i'),
 		pgDependUnitEdge(2618, pgcatalog.ProgressCreateIndexRuleOID, 0, 1259, pgcatalog.ProgressCreateIndexOID, 0, 'i'),
 		pgDependUnitEdge(2618, pgcatalog.ProgressAnalyzeRuleOID, 0, 1259, pgcatalog.ProgressAnalyzeOID, 0, 'i'),
@@ -98,7 +98,7 @@ func pgDependUnitBootstrap(t *testing.T, view catalog.Read) []pgcatalog.DependEd
 			t.Fatal("missing bootstrap handler", declaration)
 		}
 		handlerAddress := pgDependUnitAddress(1255, handler.ObjectID, 0)
-		want = append(want, pgcatalog.DependEdge{handlerAddress, extensionAddress, 'e'}, pgcatalog.DependEdge{languageAddress, handlerAddress, 'n'})
+		want = append(want, pgcatalog.DependEdge{Dependent: handlerAddress, Referenced: extensionAddress, DepType: 'e'}, pgcatalog.DependEdge{Dependent: languageAddress, Referenced: handlerAddress, DepType: 'n'})
 	}
 	seed := func(class ids.OID, name, signature string) ids.ObjectAddress {
 		t.Helper()
@@ -110,8 +110,8 @@ func pgDependUnitBootstrap(t *testing.T, view catalog.Read) []pgcatalog.DependEd
 	}
 	template := seed(3764, "snowball", "")
 	want = append(want,
-		pgcatalog.DependEdge{template, seed(1255, "dsnowball_init", "2281"), 'n'},
-		pgcatalog.DependEdge{template, seed(1255, "dsnowball_lexize", "2281,2281,2281,2281"), 'n'},
+		pgcatalog.DependEdge{Dependent: template, Referenced: seed(1255, "dsnowball_init", "2281"), DepType: 'n'},
+		pgcatalog.DependEdge{Dependent: template, Referenced: seed(1255, "dsnowball_lexize", "2281,2281,2281,2281"), DepType: 'n'},
 	)
 	for _, declaration := range []struct {
 		dictionary, configuration string
@@ -149,12 +149,12 @@ func pgDependUnitBootstrap(t *testing.T, view catalog.Read) []pgcatalog.DependEd
 		dictionary := seed(3600, declaration.dictionary, "")
 		configuration := seed(3602, declaration.configuration, "")
 		want = append(want,
-			pgcatalog.DependEdge{dictionary, template, 'n'},
-			pgcatalog.DependEdge{configuration, dictionary, 'n'},
+			pgcatalog.DependEdge{Dependent: dictionary, Referenced: template, DepType: 'n'},
+			pgcatalog.DependEdge{Dependent: configuration, Referenced: dictionary, DepType: 'n'},
 		)
 	}
-	want = append(want, pgcatalog.DependEdge{seed(3602, "hindi", ""), seed(3600, "english_stem", ""), 'n'})
-	want = append(want, pgcatalog.DependEdge{seed(3602, "russian", ""), seed(3600, "english_stem", ""), 'n'})
+	want = append(want, pgcatalog.DependEdge{Dependent: seed(3602, "hindi", ""), Referenced: seed(3600, "english_stem", ""), DepType: 'n'})
+	want = append(want, pgcatalog.DependEdge{Dependent: seed(3602, "russian", ""), Referenced: seed(3600, "english_stem", ""), DepType: 'n'})
 	return want
 }
 
@@ -369,14 +369,14 @@ func TestPGDependDomainCheckDependencies(t *testing.T) {
 		}
 		var want []pgcatalog.DependEdge
 		if present {
-			want = []pgcatalog.DependEdge{{owner, procedure, 'n'}}
+			want = []pgcatalog.DependEdge{{Dependent: owner, Referenced: procedure, DepType: 'n'}}
 		}
 		pgDependUnitBag(t, got, want)
 	}
 	assertEdges(before, true)
 	stage := e.BeginCatalogStage(before)
 	defer e.DiscardCatalogStage(stage)
-	if err := (typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{CatalogStage: stage}}}).RemoveDomainCheck(domain, check.OID); err != nil {
+	if err := (typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{CatalogStage: stage}}}).RemoveDomainCheck(domain, check.OID); err != nil {
 		t.Fatal(err)
 	}
 	domainUnitPublish(t, e, stage)

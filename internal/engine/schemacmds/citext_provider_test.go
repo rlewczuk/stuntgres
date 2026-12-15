@@ -56,7 +56,7 @@ func citextUnitInstalled(t *testing.T) (*core.Engine, *catalog.Extension, *catal
 func TestCitextProviderIdentity(t *testing.T) {
 	e, ext, base := citextUnitInstalled(t)
 	view := e.CatalogRead()
-	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, ext); err != nil {
+	if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(view, ext); err != nil {
 		t.Fatal(err)
 	}
 	if ext.Version != "1.8" || len(ext.Members) != extension.CitextMemberCount+1 || len(ext.Installation.Members) != extension.CitextMemberCount || base.Extension != ext.Address() || !base.SQLType.IsCitext() || base.Owner != ext.Owner {
@@ -90,7 +90,7 @@ func TestCitextProviderIdentity(t *testing.T) {
 			if err := (stored.TypeProvider{}).Validate(view, member); err != nil {
 				t.Fatal(err)
 			}
-		} else if err := (extension.CatalogProvider{address.ClassID}).Validate(view, member); err != nil {
+		} else if err := (extension.CatalogProvider{Class: address.ClassID}).Validate(view, member); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -321,7 +321,7 @@ func TestCitextProviderConflicts(t *testing.T) {
 			bad.Members = slices.Clone(ext.Members)
 			candidate.SetDescriptor(bad.Address(), &bad)
 			corrupt(candidate, &bad)
-			if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(e.Catalog.Read(candidate), &bad); err == nil {
+			if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(e.Catalog.Read(candidate), &bad); err == nil {
 				t.Fatal("invalid manifest accepted")
 			}
 			if !slices.Equal(original, ext.Members) {
@@ -332,7 +332,7 @@ func TestCitextProviderConflicts(t *testing.T) {
 		if mapped.Members[1] == ext.Members[1] || !slices.Equal(original, ext.Members) {
 			t.Fatal("remapping aliased source membership")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(e.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(e.CatalogRead(), ext); err != nil {
 			t.Fatal("original manifest damaged", err)
 		}
 	})
@@ -360,7 +360,7 @@ func TestCitextProviderImport(t *testing.T) {
 		if imported.SQLType == base.SQLType || imported.SQLType.ID() == base.SQLType.ID() {
 			t.Fatal("setup failed to exercise a genuine retained-TEMP OID collision")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 			t.Fatal(err)
 		}
 		if target.Catalog.State.Get(namespace.Address()) != namespace || target.Catalog.State.Get(unaccent.Address()) != unaccent {
@@ -404,7 +404,7 @@ func TestCitextProviderImport(t *testing.T) {
 		if target.Catalog.State.Get(namespace.Address()) != namespace || target.Catalog.State.Get(unaccent.Address()) != nil {
 			t.Fatal("original TEMP provider failed retirement after import")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 			t.Fatal("persistent imported provider damaged by TEMP retirement", err)
 		}
 	})

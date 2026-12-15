@@ -55,7 +55,7 @@ func cubeUnitInstalled(t *testing.T) (*core.Engine, *catalog.Extension, *catalog
 func TestCubeProviderIdentity(t *testing.T) {
 	e, ext, base := cubeUnitInstalled(t)
 	view := e.CatalogRead()
-	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, ext); err != nil {
+	if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(view, ext); err != nil {
 		t.Fatal(err)
 	}
 	if ext.Version != "1.5" || len(ext.Members) != 57 || len(ext.Installation.Members) != 56 || base.Extension != ext.Address() || !base.SQLType.IsCube() || base.Owner != ext.Owner {
@@ -86,7 +86,7 @@ func TestCubeProviderIdentity(t *testing.T) {
 		case ids.TypeClassID:
 			err = (stored.TypeProvider{}).Validate(view, member)
 		case ids.ProcedureClassID:
-			err = (extension.CatalogProvider{ids.ProcedureClassID}).Validate(view, member)
+			err = (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(view, member)
 		case ids.OperatorClassID:
 			err = (routine.OperatorProvider{}).Validate(view, member)
 		case ids.OperatorClassCatalogID:
@@ -399,7 +399,7 @@ func TestCubeProviderConflicts(t *testing.T) {
 			bad.Members = slices.Clone(ext.Members)
 			candidate.SetDescriptor(bad.Address(), &bad)
 			corrupt(candidate, &bad)
-			if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(e.Catalog.Read(candidate), &bad); err == nil {
+			if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(e.Catalog.Read(candidate), &bad); err == nil {
 				t.Fatal("invalid manifest accepted")
 			}
 			if !slices.Equal(original, ext.Members) {
@@ -410,7 +410,7 @@ func TestCubeProviderConflicts(t *testing.T) {
 		if mapped.Members[1] == ext.Members[1] || !slices.Equal(original, ext.Members) {
 			t.Fatal("remapping aliased source membership")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(e.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(e.CatalogRead(), ext); err != nil {
 			t.Fatal("original manifest damaged", err)
 		}
 	})
@@ -461,7 +461,7 @@ func TestCubeProviderControls(t *testing.T) {
 		if imported.SQLType == base.SQLType || imported.SQLType.ID() == base.SQLType.ID() {
 			t.Fatal("setup failed to exercise a genuine retained-TEMP OID collision")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 			t.Fatal(err)
 		}
 		sourceExt := source.Catalog.State.MustExtension(source.Catalog.State.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "cube"}))
@@ -501,7 +501,7 @@ func TestCubeProviderControls(t *testing.T) {
 		if target.Catalog.State.Get(namespace.Address()) != namespace || target.Catalog.State.Get(unaccent.Address()) != nil {
 			t.Fatal("original TEMP provider failed retirement after import")
 		}
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 			t.Fatal("persistent imported provider damaged by TEMP retirement", err)
 		}
 	})

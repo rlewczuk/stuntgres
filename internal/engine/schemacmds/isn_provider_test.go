@@ -60,7 +60,7 @@ func TestIsnProviderIdentity(t *testing.T) {
 	if roles, err := extension.InstalledTypes(view, ext); err != nil || len(roles) != 8 || roles[0].Name != "ean13" || roles[0].Type != base || roles[1].Name != "isbn" || !roles[1].Type.SQLType.IsIsbn() || roles[2].Name != "isbn13" || !roles[2].Type.SQLType.IsIsbn13() || roles[3].Name != "ismn" || !roles[3].Type.SQLType.IsIsmn() || roles[4].Name != "ismn13" || !roles[4].Type.SQLType.IsIsmn13() || roles[5].Name != "issn" || !roles[5].Type.SQLType.IsIssn() || roles[6].Name != "issn13" || !roles[6].Type.SQLType.IsIssn13() {
 		t.Fatal("installed ownership roles", roles, err)
 	}
-	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, ext); err != nil {
+	if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(view, ext); err != nil {
 		t.Fatal(err)
 	}
 	if ext.Version != "1.3" || len(ext.Members) != extension.IsnMemberCount+8 || len(ext.Installation.Members) != extension.IsnMemberCount || base.Extension != ext.Address() || !base.SQLType.IsEan13() || base.Owner != ext.Owner {
@@ -309,7 +309,7 @@ func TestIsnProviderImport(t *testing.T) {
 			if imported.SQLType == base.SQLType || imported.SQLType.ID() == base.SQLType.ID() {
 				t.Fatal("setup failed to exercise a genuine retained-TEMP OID collision")
 			}
-			if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+			if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 				t.Fatal(err)
 			}
 			if roles, err := extension.InstalledTypes(target.CatalogRead(), ext); err != nil || len(roles) != 8 || roles[slot/3].Name != family || roles[slot/3].Type != imported || imported.Name() != "moved" || imported.SQLType.SQLName() != "isn_import_dst.moved" {
@@ -382,7 +382,7 @@ func TestIsnProviderImport(t *testing.T) {
 			if target.Catalog.State.Get(namespace.Address()) != namespace || target.Catalog.State.Get(retainedExtension.Address()) != nil || target.Catalog.State.Get(collision.Address()) != nil {
 				t.Fatal("original TEMP provider failed retirement after import")
 			}
-			if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
+			if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(target.CatalogRead(), ext); err != nil {
 				t.Fatal("persistent imported provider damaged by TEMP retirement", err)
 			}
 		})

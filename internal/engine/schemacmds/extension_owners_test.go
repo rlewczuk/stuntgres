@@ -252,12 +252,12 @@ func TestPgcryptoControlRemap(t *testing.T) {
 	}
 	view := e.Catalog.Read(next)
 	remapped := next.MustExtension(mapping[ext.Address()])
-	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, remapped); err != nil {
+	if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(view, remapped); err != nil {
 		t.Fatal("remapped extension", err)
 	}
 	for i, original := range ext.Members {
 		proc := next.MustProcedure(mapping[original])
-		if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(view, proc); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(view, proc); err != nil {
 			t.Fatal("remapped procedure", err)
 		}
 		old := before.MustProcedure(original)

@@ -66,7 +66,7 @@ func TestDaitchMokotoffProviderIdentity(t *testing.T) {
 		}
 		delete(expected, key)
 		addresses[address] = true
-		if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(view, member); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(view, member); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -74,7 +74,7 @@ func TestDaitchMokotoffProviderIdentity(t *testing.T) {
 		t.Fatal("missing selected members", expected)
 	}
 	for _, d := range []catalog.Descriptor{ext, proc} {
-		if err := (extension.CatalogProvider{d.Address().ClassID}).Validate(view, d); err != nil {
+		if err := (extension.CatalogProvider{Class: d.Address().ClassID}).Validate(view, d); err != nil {
 			t.Fatal(err)
 		}
 	}

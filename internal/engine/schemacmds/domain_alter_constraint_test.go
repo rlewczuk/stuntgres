@@ -211,7 +211,7 @@ func TestDomainAlterConstraintGenerations(t *testing.T) {
 		t.Fatal("container generations/bounds/NULLs lost")
 	}
 	drop := e.BeginCatalogStage(current)
-	if err := (typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{CatalogStage: drop}}}).RemoveDomainCheck(newD, newD.DomainChecks[0].OID); err != nil {
+	if err := (typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{CatalogStage: drop}}}).RemoveDomainCheck(newD, newD.DomainChecks[0].OID); err != nil {
 		t.Fatal(err)
 	}
 	drop.DomainAlterState().Ctx = context.Background()

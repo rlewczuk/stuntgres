@@ -35,7 +35,7 @@ func domainUnitStage(t *testing.T, e *core.Engine, op *session.Operation, q stri
 		auth, err = e.AuthorizationLocked(op)
 		if err == nil {
 			stage = e.BeginCatalogStage(auth.Catalog)
-			err = typedef.StageCreateEnumLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, enum)
+			err = typedef.StageCreateEnumLocked(typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, enum)
 		}
 	} else {
 		stage, err = schemacmds.StageSchemaLocked(e, op, ast, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
@@ -237,7 +237,7 @@ func TestDomainBaseUsageAndOwnerAuthorizationInternal(t *testing.T) {
 		denied := enginetest.Statement(t, "CREATE DOMAIN public.denied AS public.a").(*parser.CreateDomain)
 		e.Mu.Lock()
 		stage = e.BeginCatalogStage(auth.Catalog)
-		err := typedef.StageCreateDomainLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, denied, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
+		err := typedef.StageCreateDomainLocked(typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, denied, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
 		e.Mu.Unlock()
 		domainUnitDiagnostic(t, err, "42501", "permission denied for type a")
 		if e.CatalogRead().State() != before || stage.DescriptorCount() != 0 {
@@ -281,7 +281,7 @@ func TestDomainDeclarationClausesAtomicInternal(t *testing.T) {
 	auth := enginetest.CatalogAuthorization(e, e.CatalogRead())
 	var dependencies []access.RoleDependency
 	access.DescriptorRoleDependencies(d, d.Owner, &dependencies)
-	if len(dependencies) == 0 || (rolecmds.RoleHost{core.DDLHost{E: e}}).DescribeRoleDependency(auth, dependencies[0]) != "owner of type nullable" {
+	if len(dependencies) == 0 || (rolecmds.RoleHost{DDLHost: core.DDLHost{E: e}}).DescribeRoleDependency(auth, dependencies[0]) != "owner of type nullable" {
 		t.Fatal("domain role dependency", dependencies)
 	}
 }

@@ -249,7 +249,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 			for _, descriptor := range view.Catalog.Descriptors() {
 				p, ok := descriptor.(*catalog.Procedure)
 				if ok && p.Namespace() == namespace && p.Name() == name && p.RoutineKind == catalog.ProcedureRoutine {
-					selected = catalog.RoutineIdentity{p.Address().ObjectID, p.Namespace().ObjectID, p.Name(), p.Signature}
+					selected = catalog.RoutineIdentity{ID: p.Address().ObjectID, Namespace: p.Namespace().ObjectID, Name: p.Name(), Signature: p.Signature}
 					count++
 				}
 			}

@@ -45,7 +45,7 @@ func TestIntaggProviderManifest(t *testing.T) {
 			t.Fatal("member identity", proc)
 		}
 		addresses[address] = true
-		if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(view, proc); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(view, proc); err != nil {
 			t.Fatal(err)
 		}
 		for _, mutate := range []func(*catalog.Procedure){

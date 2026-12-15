@@ -105,7 +105,7 @@ func databaseAlterExplicitPublication(t *testing.T) {
 			}
 			publicationOp := op
 			if route == "copied-operation" {
-				copied := *op
+				copied := session.Operation{Self: op, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 				publicationOp = &copied
 			}
 			_, err = e.ReplaceCatalogInOperation(ctx, stage, stage.CatalogRead(), publicationOp)

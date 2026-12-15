@@ -104,7 +104,7 @@ func TestExtensionVersionManifest(t *testing.T) {
 	for _, version := range []string{"1.0", "missing", "1.1"} {
 		bad := *candidate
 		bad.Version = version
-		if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(staged, &bad); err == nil {
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(staged, &bad); err == nil {
 			t.Fatal("wrong-version manifest admitted", version)
 		}
 	}

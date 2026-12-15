@@ -287,9 +287,9 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 					}
 					// Map the actual original declaration and its paired selected ref;
 					// no old OID can resolve in this relocated catalog.
-					mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ids.ExtensionClassID, 900000, 0}}
+					mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 900000, SubID: 0}}
 					for i, a := range ext.Members {
-						mapping[a] = ids.ObjectAddress{ids.ProcedureClassID, ids.OID(900001 + i), 0}
+						mapping[a] = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(900001 + i), SubID: 0}
 					}
 					state := catalog.CloneState(evaluation.Catalog.State())
 					for a := range mapping {

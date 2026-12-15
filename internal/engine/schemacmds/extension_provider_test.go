@@ -454,7 +454,7 @@ func TestExtensionProviderRelabelIdentity(t *testing.T) {
 			if symbol, err := extension.ProcedureSymbol(current, &renamed); err != nil || symbol != want {
 				t.Fatal(symbol, err)
 			}
-			if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(current, &renamed); err != nil {
+			if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(current, &renamed); err != nil {
 				t.Fatal("relabel rejected", err)
 			}
 			copy := *ext
@@ -475,14 +475,14 @@ func TestExtensionProviderRelabelIdentity(t *testing.T) {
 			detachedExt.Members = slices.Delete(slices.Clone(ext.Members), slot, slot+1)
 			state.SetDescriptor(detachedExt.Address(), &detachedExt)
 			state.SetDescriptor(detached.Address(), &detached)
-			if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(current, &detached); err != nil {
+			if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(current, &detached); err != nil {
 				t.Fatal("incumbent detached metadata rejected", err)
 			}
 			if symbol, err := extension.ProcedureSymbol(current, &detached); err != nil || symbol != want {
 				t.Fatal("genuine detached provider lost immutable capability", symbol, err)
 			}
 			detached.Strict = !detached.Strict
-			if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(current, &detached); err == nil {
+			if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(current, &detached); err == nil {
 				t.Fatal("forged detached declaration accepted")
 			}
 			if view.Get(original.Address()) != original || ext.TargetNamespace != original.Namespace() {

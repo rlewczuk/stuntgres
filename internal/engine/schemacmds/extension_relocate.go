@@ -67,7 +67,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	}
 	moved := make(map[ids.ObjectAddress]bool)
 	routines := RoutineHost{base}
-	types := typecmds.TypeHost{tablecmds.TableHost{base}}
+	types := typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: base}}
 	for _, a := range old.Members {
 		if err := h.Context().Err(); err != nil {
 			return err

@@ -27,7 +27,7 @@ func TestCubeTransformProviderIdentity(t *testing.T) {
 		if !ok || address.ObjectID == 0 || p.Result != ids.OID(base.SQLType.ID()) || p.Extension != ext.Address() || p.Owner != ext.Owner {
 			t.Fatal("transform identity", name, p)
 		}
-		if err := (extension.CatalogProvider{ids.ProcedureClassID}).Validate(view, p); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(view, p); err != nil {
 			t.Fatal(err)
 		}
 		for _, corrupt := range []func(*catalog.Procedure){

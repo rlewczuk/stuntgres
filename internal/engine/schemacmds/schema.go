@@ -366,7 +366,7 @@ func stageSchemaLocked(
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	host := core.DDLHost{E: e, Op: op, CatalogStage: stage}
-	typeHost, routineHost, schemaHost := typecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
+	typeHost, routineHost, schemaHost := typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: host}}, RoutineHost{host}, SchemaHost{host}
 	switch s := stmt.(type) {
 	case *parser.AlterStatisticsRename:
 		err = schemadef.StageRenameStatistics(schemaHost, auth, s)
