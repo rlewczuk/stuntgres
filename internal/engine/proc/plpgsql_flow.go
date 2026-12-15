@@ -15,3 +15,11 @@ type PLFlow struct {
 	Kind   plFlowKind
 	Target *plControl
 }
+
+func (f PLFlow) continues(target *plControl) bool {
+	return f.Kind == PLNormal || f.Kind == PLContinue && f.Target == target
+}
+
+func (f PLFlow) exits(target *plControl) bool {
+	return f.Kind == PLExit && f.Target == target
+}

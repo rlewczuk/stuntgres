@@ -60,10 +60,10 @@ func (r *PLRun) consumeQuery(in PLInstruction, rows PLRows, iterated *bool) (val
 		if err != nil {
 			return value, flow, err
 		}
-		if flow.Kind == PLNormal || flow.Kind == PLContinue && flow.Target == owner {
+		if flow.continues(owner) {
 			continue
 		}
-		if flow.Kind == PLExit && flow.Target == owner {
+		if flow.exits(owner) {
 			return value, PLFlow{}, nil
 		}
 		return value, flow, nil

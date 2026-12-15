@@ -71,8 +71,8 @@ func (r *PLRun) executePLIntegerFor(in PLInstruction) (value sqltype.Value, flow
 		if err != nil {
 			return value, flow, err
 		}
-		if flow.Kind != PLNormal && !(flow.Kind == PLContinue && flow.Target == loop.Body.Control) {
-			if flow.Kind == PLExit && flow.Target == loop.Body.Control {
+		if !flow.continues(loop.Body.Control) {
+			if flow.exits(loop.Body.Control) {
 				flow = PLFlow{}
 			}
 			r.Frame.SetFound(iterated)
