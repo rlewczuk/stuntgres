@@ -6,8 +6,6 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-
-	"stuntgres/internal/sqlstate"
 )
 
 func (r installedExtensionRoutine) attachPgrowlocks(call functions.Pgrowlocks, ref ids.ObjectRef) (expr.Expr, error) {
@@ -15,13 +13,7 @@ func (r installedExtensionRoutine) attachPgrowlocks(call functions.Pgrowlocks, r
 	if err := extension.ValidatePgrowlocksIdentity(r.catalog, r.procedure, ref); err != nil {
 		return nil, err
 	}
-	if b.Params.ExecuteParameters {
-		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", call.Pos)
-	}
-	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-	}
-	if err := b.AdmitSetReturning(call.Pos); err != nil {
+	if err := b.admitInstalledSRF(call.Pos); err != nil {
 		return nil, err
 	}
 	b.dependency(ref, r.procedure.Revision())

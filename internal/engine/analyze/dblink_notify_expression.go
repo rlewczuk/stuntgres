@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -17,13 +16,7 @@ func (r installedExtensionRoutine) attachDblinkNotify(call functions.DblinkNotif
 	if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 		return nil, err
 	}
-	if b.Params.ExecuteParameters {
-		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", call.Pos)
-	}
-	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
-	}
-	if err := b.AdmitSetReturning(call.Pos); err != nil {
+	if err := b.admitInstalledSRF(call.Pos); err != nil {
 		return nil, err
 	}
 	outputs := p.OutputDeclaration()
