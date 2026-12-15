@@ -131,19 +131,12 @@ func (p *PgstattupleProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		proc.ACL, _, err = authorization.ChangeObjectACL(
-			context.Background(),
-			roles,
-			proc.ACL,
-			owner,
-			owner,
-			[]authorization.ACLGrantee{{Role: scan}},
-			authorization.ExecutePrivilege,
-			false,
-			false,
-			false,
-			false,
-		)
+		proc.ACL, _, err = authorization.ChangeObjectACL(context.Background(), roles, proc.ACL, authorization.ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []authorization.ACLGrantee{{Role: scan}},
+			Privileges: authorization.ExecutePrivilege,
+		})
 		if err != nil {
 			return err
 		}

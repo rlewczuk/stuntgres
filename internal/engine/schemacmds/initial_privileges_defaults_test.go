@@ -343,8 +343,13 @@ func pgInitPrivsProviderDefaultExplicitEmpty(t *testing.T) {
 	defer e.DiscardCatalogStage(emptyStage)
 	input := emptyStage.Base.State().DefaultACL(key)
 	emptyStage.ObserveDefault(key)
-	revoked, changed, err := authorization.ChangeObjectACL(op.Context(), auth.Roles, input.ACL, owner, owner,
-		[]authorization.ACLGrantee{{Public: true}}, authorization.ExecutePrivilege, false, true, false, false)
+	revoked, changed, err := authorization.ChangeObjectACL(op.Context(), auth.Roles, input.ACL, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Public: true}},
+		Privileges: authorization.ExecutePrivilege,
+		Revoke:     true,
+	})
 	if err != nil || changed || !revoked.Explicit || len(revoked.Entries) != 0 {
 		t.Fatal("PUBLIC revoke synthesized baseline from explicit-empty ACL", revoked, changed, err)
 	}

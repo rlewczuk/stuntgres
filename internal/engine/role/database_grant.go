@@ -90,19 +90,16 @@ func PlanDatabaseGrant(
 	if available == 0 {
 		return nil, warnings, nil
 	}
-	acl, changed, err := authorization.ChangeObjectACL(
-		ctx,
-		view.Roles,
-		baseline,
-		db.Owner,
-		source,
-		grantees,
-		available,
-		s.GrantOption,
-		s.Revoke,
-		s.OptionOnly,
-		s.Cascade,
-	)
+	acl, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, baseline, authorization.ACLChange{
+		Owner:       db.Owner,
+		Grantor:     source,
+		Grantees:    grantees,
+		Privileges:  available,
+		GrantOption: s.GrantOption,
+		Revoke:      s.Revoke,
+		OptionOnly:  s.OptionOnly,
+		Cascade:     s.Cascade,
+	})
 	if err != nil || !changed && db.ACL.Explicit {
 		return nil, warnings, err
 	}

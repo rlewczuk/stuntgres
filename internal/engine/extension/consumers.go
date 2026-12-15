@@ -90,19 +90,13 @@ func stageConsumers(
 					return err
 				}
 			}
-			baseline, _, err = authorization.ChangeObjectACL(
-				ctx,
-				stage.Roles(),
-				baseline,
-				owner,
-				owner,
-				[]authorization.ACLGrantee{grantee},
-				event.Privileges,
-				false,
-				event.Revoke,
-				false,
-				false,
-			)
+			baseline, _, err = authorization.ChangeObjectACL(ctx, stage.Roles(), baseline, authorization.ACLChange{
+				Owner:      owner,
+				Grantor:    owner,
+				Grantees:   []authorization.ACLGrantee{grantee},
+				Privileges: event.Privileges,
+				Revoke:     event.Revoke,
+			})
 			if err != nil {
 				return err
 			}

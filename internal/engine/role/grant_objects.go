@@ -68,19 +68,16 @@ func changeNonRelationGrant(
 	if available == 0 {
 		return nil, warning, nil
 	}
-	nextACL, changed, err := authorization.ChangeObjectACL(
-		ctx,
-		view.Roles,
-		baseline,
-		owner,
-		source,
-		grantees,
-		available,
-		s.GrantOption,
-		s.Revoke,
-		s.OptionOnly,
-		s.Cascade,
-	)
+	nextACL, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, baseline, authorization.ACLChange{
+		Owner:       owner,
+		Grantor:     source,
+		Grantees:    grantees,
+		Privileges:  available,
+		GrantOption: s.GrantOption,
+		Revoke:      s.Revoke,
+		OptionOnly:  s.OptionOnly,
+		Cascade:     s.Cascade,
+	})
 	if err != nil {
 		return nil, warning, err
 	}

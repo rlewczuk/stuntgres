@@ -174,8 +174,13 @@ func (h *extensionHost) RoutineCreationACLWithoutPublic(owner authorization.Prin
 	if !acl.Explicit {
 		acl = authorization.DefaultBaseline(owner, authorization.DefaultRoutines, false)
 	}
-	acl, _, err := authorization.ChangeObjectACL(h.Op.Context(), h.Auth.Roles, acl, owner, owner,
-		[]authorization.ACLGrantee{{Public: true}}, authorization.ExecutePrivilege, false, true, false, false)
+	acl, _, err := authorization.ChangeObjectACL(h.Op.Context(), h.Auth.Roles, acl, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Public: true}},
+		Privileges: authorization.ExecutePrivilege,
+		Revoke:     true,
+	})
 	return acl, err
 }
 func (h *extensionHost) DisplaceAssociatedArray(namespace ids.ObjectAddress, name string) (bool, error) {

@@ -17,16 +17,38 @@ func TestObjectRevokeOptionOnly(t *testing.T) {
 		grantUnitEntry(b, a, SelectPrivilege, 0),
 	}}
 	before := slices.Clone(old.Entries)
-	next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, false)
+	next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+	})
 	want := []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege|UpdatePrivilege, UpdatePrivilege), before[1]}
 	if err != nil || !changed || !next.Explicit || !slices.Equal(next.Entries, want) || !slices.Equal(old.Entries, before) {
 		t.Fatal("option-only changed use/origin/snapshot", next, changed, err, old)
 	}
-	quiet, changed, err := ChangeObjectACL(context.Background(), roles, next, owner, owner, []ACLGrantee{{Role: a}, {Role: reader}}, SelectPrivilege, false, true, true, true)
+	quiet, changed, err := ChangeObjectACL(context.Background(), roles, next, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}, {Role: reader}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	if err != nil || changed || !slices.Equal(quiet.Entries, want) {
 		t.Fatal("repeated or missing attributed options changed", quiet, changed, err)
 	}
-	plain, changed, err := ChangeObjectACL(context.Background(), roles, next, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, true)
+	plain, changed, err := ChangeObjectACL(context.Background(), roles, next, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		Cascade:    true,
+	})
 	want[0] = grantUnitEntry(owner, a, UpdatePrivilege, UpdatePrivilege)
 	if err != nil || !changed || !slices.Equal(plain.Entries, want) || ACLRights(plain, owner, []PrincipalRef{a}, TableGrantPrivileges, false) != SelectPrivilege|UpdatePrivilege {
 		t.Fatal("plain removal lost independent origin", plain, changed, err)
@@ -40,7 +62,15 @@ func TestObjectRevokeNoopDefaults(t *testing.T) {
 	old := MaterializeRelationACL(ACLValue{}, owner)
 	old.Entries = append(old.Entries, ACLEntry{Grantor: owner, Grantee: public, Privileges: SelectPrivilege})
 	for _, grantee := range []ACLGrantee{public, {Role: owner}, {Role: a}} {
-		next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{grantee}, SelectPrivilege, false, true, true, true)
+		next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{grantee},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: true,
+			Cascade:    true,
+		})
 		if err != nil || changed || !reflect.DeepEqual(next, old) {
 			t.Fatal("effect-free option-only", grantee, next, changed, err)
 		}
@@ -49,7 +79,15 @@ func TestObjectRevokeNoopDefaults(t *testing.T) {
 	// the owner's implicit options. PUBLIC use is independent of delegation.
 	old.Entries[0].GrantOptions = SelectPrivilege
 	old.Entries = append(old.Entries, grantUnitEntry(owner, a, SelectPrivilege, 0))
-	next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: owner}}, SelectPrivilege, false, true, true, true)
+	next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: owner}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	if err != nil || !changed || next.Entries[0].Privileges != TableGrantPrivileges || next.Entries[0].GrantOptions != 0 || next.Entries[2].Privileges != SelectPrivilege {
 		t.Fatal("owner implicit options lost", next, changed, err)
 	}
@@ -69,13 +107,28 @@ func TestObjectRevokeCascade(t *testing.T) {
 	}}
 	before := slices.Clone(old.Entries)
 	for _, optionOnly := range []bool{false, true} {
-		next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, optionOnly, false)
+		next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{{Role: a}},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: optionOnly,
+		})
 		var diagnostic *sqlstate.Error
 		wantError := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "dependent privileges exist", Hint: "Use CASCADE to revoke them too."}
 		if changed || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, wantError) || !reflect.DeepEqual(next, old) {
 			t.Fatal("RESTRICT did not return original ACL", next, changed, err)
 		}
-		next, changed, err = ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, optionOnly, true)
+		next, changed, err = ChangeObjectACL(context.Background(), roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{{Role: a}},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: optionOnly,
+			Cascade:    true,
+		})
 		var want []ACLEntry
 		if optionOnly {
 			want = []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, 0)}
@@ -96,7 +149,15 @@ func TestObjectRevokeAlternateSupport(t *testing.T) {
 			grantUnitEntry(a, reader, SelectPrivilege, 0),
 			grantUnitEntry(owner, b, SelectPrivilege, SelectPrivilege),
 		}}
-		next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+		next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{{Role: a}},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: true,
+			Cascade:    true,
+		})
 		want := []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, 0), old.Entries[1]}
 		if options != 0 {
 			want = append(want, old.Entries[2])
@@ -113,7 +174,15 @@ func TestObjectRevokeAlternateSupport(t *testing.T) {
 			grantUnitEntry(owner, b, SelectPrivilege, SelectPrivilege),
 			grantUnitEntry(a, reader, SelectPrivilege, 0),
 		}}
-		next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+		next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{{Role: a}},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: true,
+			Cascade:    true,
+		})
 		want := []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, 0), old.Entries[1]}
 		if inherit {
 			want = append(want, old.Entries[2])
@@ -136,7 +205,15 @@ func TestObjectRevokeSelectiveBits(t *testing.T) {
 		{Grantor: a, Grantee: ACLGrantee{Public: true}, Privileges: both},
 	}}
 	before := slices.Clone(old.Entries)
-	next, changed, err := ChangeObjectACL(context.Background(), roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+	next, changed, err := ChangeObjectACL(context.Background(), roles, old, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	want := []ACLEntry{
 		grantUnitEntry(owner, a, both, UpdatePrivilege),
 		grantUnitEntry(a, b, UpdatePrivilege, UpdatePrivilege),
@@ -167,7 +244,15 @@ func TestObjectRevokeCancellation(t *testing.T) {
 	// checkpoint, including recursion after the private upstream mutation.
 	ctx, cancel := context.WithCancel(context.Background())
 	counter := &cancelAtErrCheck{Context: ctx, cancel: cancel, at: 1 << 30}
-	_, changed, err := ChangeObjectACL(counter, roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+	_, changed, err := ChangeObjectACL(counter, roles, old, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	cancel()
 	if err != nil || !changed || counter.checks.Load() < 3 {
 		t.Fatal("cascade calibration", changed, err, counter.checks.Load())
@@ -175,7 +260,15 @@ func TestObjectRevokeCancellation(t *testing.T) {
 	for at := int32(1); at <= counter.checks.Load(); at++ {
 		ctx, cancel := context.WithCancel(context.Background())
 		checkpoint := &cancelAtErrCheck{Context: ctx, cancel: cancel, at: at}
-		next, changed, err := ChangeObjectACL(checkpoint, roles, old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+		next, changed, err := ChangeObjectACL(checkpoint, roles, old, ACLChange{
+			Owner:      owner,
+			Grantor:    owner,
+			Grantees:   []ACLGrantee{{Role: a}},
+			Privileges: SelectPrivilege,
+			Revoke:     true,
+			OptionOnly: true,
+			Cascade:    true,
+		})
 		cancel()
 		if !errors.Is(err, context.Canceled) || changed || !reflect.DeepEqual(next, old) || !slices.Equal(old.Entries, before) {
 			t.Fatal("canceled cascade published/mutated", at, next, changed, err, old)
@@ -188,7 +281,15 @@ func TestObjectRevokeOriginalTableSource(t *testing.T) {
 	roles := grantUnitRead(owner)
 	table := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, SelectPrivilege)}}
 	column := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(a, reader, SelectPrivilege, 0)}}
-	next, changed, err := ChangeObjectACL(context.Background(), roles, table, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, true, true)
+	next, changed, err := ChangeObjectACL(context.Background(), roles, table, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	if err != nil || !changed || next.Entries[0].GrantOptions != 0 {
 		t.Fatal(next, changed, err)
 	}

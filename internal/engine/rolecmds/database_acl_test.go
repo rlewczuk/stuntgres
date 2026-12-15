@@ -78,27 +78,61 @@ func TestDatabaseACLDelegationCancellation(t *testing.T) {
 	db := e.Catalog.State.MustDatabase(catalog.CurrentDatabaseAddress)
 	baseline := authorization.MaterializeDatabaseACL(db.ACL, db.Owner)
 	roles := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.CatalogRead())
-	delegated, _, err := authorization.ChangeObjectACL(context.Background(), roles, baseline, owner, owner, []authorization.ACLGrantee{{Role: source}}, authorization.DatabasePrivileges, true, false, false, false)
+	delegated, _, err := authorization.ChangeObjectACL(context.Background(), roles, baseline, authorization.ACLChange{
+		Owner:       owner,
+		Grantor:     owner,
+		Grantees:    []authorization.ACLGrantee{{Role: source}},
+		Privileges:  authorization.DatabasePrivileges,
+		GrantOption: true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf, _, err := authorization.ChangeObjectACL(context.Background(), roles, delegated, owner, source, []authorization.ACLGrantee{{Role: target}}, authorization.DatabasePrivileges, false, false, false, false)
+	leaf, _, err := authorization.ChangeObjectACL(context.Background(), roles, delegated, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    source,
+		Grantees:   []authorization.ACLGrantee{{Role: target}},
+		Privileges: authorization.DatabasePrivileges,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := authorization.ACLValue{Explicit: leaf.Explicit, Entries: append([]authorization.ACLEntry(nil), leaf.Entries...)}
-	if _, _, err := authorization.ChangeObjectACL(context.Background(), roles, leaf, owner, owner, []authorization.ACLGrantee{{Role: source}}, authorization.DatabasePrivileges, false, true, true, false); err == nil {
+	if _, _, err := authorization.ChangeObjectACL(context.Background(), roles, leaf, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Role: source}},
+		Privileges: authorization.DatabasePrivileges,
+		Revoke:     true,
+		OptionOnly: true,
+	}); err == nil {
 		t.Fatal("RESTRICT accepted dependent database grants")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := authorization.ChangeObjectACL(ctx, roles, leaf, owner, owner, []authorization.ACLGrantee{{Role: source}}, authorization.DatabasePrivileges, false, true, true, true); !errors.Is(err, context.Canceled) {
+	if _, _, err := authorization.ChangeObjectACL(ctx, roles, leaf, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Role: source}},
+		Privileges: authorization.DatabasePrivileges,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	}); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled cascade", err)
 	}
 	if !authorization.EqualACL(leaf, before) {
 		t.Fatal("failed mutation touched source ACL")
 	}
-	next, changed, err := authorization.ChangeObjectACL(context.Background(), roles, leaf, owner, owner, []authorization.ACLGrantee{{Role: source}}, authorization.DatabasePrivileges, false, true, true, true)
+	next, changed, err := authorization.ChangeObjectACL(context.Background(), roles, leaf, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Role: source}},
+		Privileges: authorization.DatabasePrivileges,
+		Revoke:     true,
+		OptionOnly: true,
+		Cascade:    true,
+	})
 	if err != nil || !changed {
 		t.Fatal("cascade", changed, err)
 	}

@@ -85,19 +85,12 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 		return err
 	}
 	monitor := stage.CurrentRead().CatalogOwner().Principals.Principal(3373)
-	p.ACL, _, err = authorization.ChangeObjectACL(
-		context.Background(),
-		stage.Roles(),
-		p.ACL,
-		owner,
-		owner,
-		[]authorization.ACLGrantee{{Role: monitor}},
-		authorization.ExecutePrivilege,
-		false,
-		false,
-		false,
-		false,
-	)
+	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Role: monitor}},
+		Privileges: authorization.ExecutePrivilege,
+	})
 	if err != nil {
 		return err
 	}

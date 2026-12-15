@@ -118,19 +118,16 @@ func PlanGrant(
 				Entries:  []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Role: d.Owner}, Privileges: authorization.UsagePrivilege}},
 			}
 		}
-		acl, aclChanged, er := authorization.ChangeObjectACL(
-			ctx,
-			view.Roles,
-			baseline,
-			d.Owner,
-			source,
-			grantees,
-			available,
-			s.GrantOption,
-			s.Revoke,
-			s.OptionOnly,
-			s.Cascade,
-		)
+		acl, aclChanged, er := authorization.ChangeObjectACL(ctx, view.Roles, baseline, authorization.ACLChange{
+			Owner:       d.Owner,
+			Grantor:     source,
+			Grantees:    grantees,
+			Privileges:  available,
+			GrantOption: s.GrantOption,
+			Revoke:      s.Revoke,
+			OptionOnly:  s.OptionOnly,
+			Cascade:     s.Cascade,
+		})
 		if er != nil {
 			return nil, warnings, er
 		}

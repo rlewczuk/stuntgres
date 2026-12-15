@@ -16,19 +16,14 @@ func OwnedACL(ctx context.Context, roles Read, acl ACLValue, owner PrincipalRef,
 		if entry.Grantee.Public || !sources[entry.Grantee.Role] {
 			continue
 		}
-		candidate, different, err := ChangeObjectACL(
-			ctx,
-			roles,
-			next,
-			owner,
-			entry.Grantor,
-			[]ACLGrantee{entry.Grantee},
-			entry.Privileges|entry.GrantOptions,
-			false,
-			true,
-			false,
-			true,
-		)
+		candidate, different, err := ChangeObjectACL(ctx, roles, next, ACLChange{
+			Owner:      owner,
+			Grantor:    entry.Grantor,
+			Grantees:   []ACLGrantee{entry.Grantee},
+			Privileges: entry.Privileges | entry.GrantOptions,
+			Revoke:     true,
+			Cascade:    true,
+		})
 		if err != nil {
 			return acl, false, err
 		}
@@ -51,7 +46,14 @@ func OwnedACL(ctx context.Context, roles Read, acl ACLValue, owner PrincipalRef,
 		if mask == 0 {
 			continue
 		}
-		candidate, different, err := ChangeObjectACL(ctx, roles, next, owner, entry.Grantor, []ACLGrantee{entry.Grantee}, mask, false, true, false, true)
+		candidate, different, err := ChangeObjectACL(ctx, roles, next, ACLChange{
+			Owner:      owner,
+			Grantor:    entry.Grantor,
+			Grantees:   []ACLGrantee{entry.Grantee},
+			Privileges: mask,
+			Revoke:     true,
+			Cascade:    true,
+		})
 		if err != nil {
 			return acl, false, err
 		}

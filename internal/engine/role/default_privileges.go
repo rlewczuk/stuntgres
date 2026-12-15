@@ -121,7 +121,16 @@ func DefaultPrivilegesPlan(
 			} else {
 				acl = authorization.DefaultBaseline(creator, class, schema != (ids.ObjectAddress{}))
 			}
-			next, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, acl, creator, creator, grantees, mask, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+			next, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, acl, authorization.ACLChange{
+				Owner:       creator,
+				Grantor:     creator,
+				Grantees:    grantees,
+				Privileges:  mask,
+				GrantOption: s.GrantOption,
+				Revoke:      s.Revoke,
+				OptionOnly:  s.OptionOnly,
+				Cascade:     s.Cascade,
+			})
 			if err != nil {
 				return nil, err
 			}

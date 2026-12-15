@@ -122,15 +122,31 @@ func TestObjectGrantSingleSourceAndImmutableOrigins(t *testing.T) {
 		t.Fatal("same source table/column options", source, available, sourceErr)
 	}
 	before := slices.Clone(old.Entries)
-	next, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), old, owner, a, []ACLGrantee{{Role: reader}}, SelectPrivilege, false, false, false, false)
+	next, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), old, ACLChange{
+		Owner:      owner,
+		Grantor:    a,
+		Grantees:   []ACLGrantee{{Role: reader}},
+		Privileges: SelectPrivilege,
+	})
 	if err != nil || !changed || !slices.Equal(old.Entries, before) || next.Entries[2].Grantor != a {
 		t.Fatal(next, changed, err, old)
 	}
-	next, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), next, owner, b, []ACLGrantee{{Role: reader}}, SelectPrivilege, false, false, false, false)
+	next, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), next, ACLChange{
+		Owner:      owner,
+		Grantor:    b,
+		Grantees:   []ACLGrantee{{Role: reader}},
+		Privileges: SelectPrivilege,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), next, owner, a, []ACLGrantee{{Role: reader}}, SelectPrivilege, false, true, false, false)
+	next, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), next, ACLChange{
+		Owner:      owner,
+		Grantor:    a,
+		Grantees:   []ACLGrantee{{Role: reader}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	})
 	if err != nil || ACLRights(next, owner, []PrincipalRef{reader}, SelectPrivilege, false) != SelectPrivilege {
 		t.Fatal("independent origin removed", next, err)
 	}
@@ -139,35 +155,71 @@ func TestObjectGrantSingleSourceAndImmutableOrigins(t *testing.T) {
 func TestObjectGrantPerACLCircularityAndRestrict(t *testing.T) {
 	owner, a, b, reader := grantUnitRoles()
 	chain := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, SelectPrivilege), grantUnitEntry(a, b, SelectPrivilege, SelectPrivilege), grantUnitEntry(b, reader, SelectPrivilege, 0)}}
-	_, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), chain, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, false)
+	_, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), chain, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	})
 	var diagnostic *sqlstate.Error
 	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "dependent privileges exist", Hint: "Use CASCADE to revoke them too."}
 	if changed || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal(changed, err)
 	}
-	_, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), chain, owner, b, []ACLGrantee{{Role: a}}, SelectPrivilege, true, false, false, false)
+	_, _, err = ChangeObjectACL(context.Background(), grantUnitRead(owner), chain, ACLChange{
+		Owner:       owner,
+		Grantor:     b,
+		Grantees:    []ACLGrantee{{Role: a}},
+		Privileges:  SelectPrivilege,
+		GrantOption: true,
+	})
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "0LP01" {
 		t.Fatal("circular backgrant", err)
 	}
 	alternate := ACLValue{Explicit: true, Entries: append(slices.Clone(chain.Entries), grantUnitEntry(owner, b, SelectPrivilege, SelectPrivilege))}
-	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), alternate, owner, b, []ACLGrantee{{Role: a}}, SelectPrivilege, true, false, false, false); err != nil {
+	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), alternate, ACLChange{
+		Owner:       owner,
+		Grantor:     b,
+		Grantees:    []ACLGrantee{{Role: a}},
+		Privileges:  SelectPrivilege,
+		GrantOption: true,
+	}); err != nil {
 		t.Fatal("same ACL independent support", err)
 	}
 	// The table option is only a source-selection input. It cannot support a
 	// column ACL's circularity check, nor impose a cross-ACL RESTRICT graph.
 	table := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, SelectPrivilege)}}
 	column := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(a, reader, SelectPrivilege, 0)}}
-	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), table, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, false); err != nil {
+	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), table, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	}); err != nil {
 		t.Fatal("invented cross-ACL dependency", err)
 	}
 	if ACLRights(column, PrincipalRef{}, []PrincipalRef{reader}, SelectPrivilege, false) != SelectPrivilege {
 		t.Fatal("downstream column use lost")
 	}
-	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), column, owner, a, []ACLGrantee{{Role: b}}, SelectPrivilege, true, false, false, false); err == nil {
+	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), column, ACLChange{
+		Owner:       owner,
+		Grantor:     a,
+		Grantees:    []ACLGrantee{{Role: b}},
+		Privileges:  SelectPrivilege,
+		GrantOption: true,
+	}); err == nil {
 		t.Fatal("table options used for column circularity")
 	}
 	alternate = ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, SelectPrivilege), grantUnitEntry(b, a, SelectPrivilege, SelectPrivilege), grantUnitEntry(a, reader, SelectPrivilege, 0)}}
-	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), alternate, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, false); err != nil {
+	if _, _, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), alternate, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	}); err != nil {
 		t.Fatal("alternate origin support ignored", err)
 	}
 }
@@ -175,13 +227,24 @@ func TestObjectGrantPerACLCircularityAndRestrict(t *testing.T) {
 func TestObjectGrantACLNoopAndCancellation(t *testing.T) {
 	owner, a, _, reader := grantUnitRoles()
 	old := ACLValue{Explicit: true, Entries: []ACLEntry{grantUnitEntry(owner, a, SelectPrivilege, SelectPrivilege)}}
-	next, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), old, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, true, false, false, false)
+	next, changed, err := ChangeObjectACL(context.Background(), grantUnitRead(owner), old, ACLChange{
+		Owner:       owner,
+		Grantor:     owner,
+		Grantees:    []ACLGrantee{{Role: a}},
+		Privileges:  SelectPrivilege,
+		GrantOption: true,
+	})
 	if err != nil || changed || !slices.Equal(next.Entries, old.Entries) {
 		t.Fatal(next, changed, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	next, changed, err = ChangeObjectACL(ctx, grantUnitRead(owner), old, owner, a, []ACLGrantee{{Role: reader}}, SelectPrivilege, false, false, false, false)
+	next, changed, err = ChangeObjectACL(ctx, grantUnitRead(owner), old, ACLChange{
+		Owner:      owner,
+		Grantor:    a,
+		Grantees:   []ACLGrantee{{Role: reader}},
+		Privileges: SelectPrivilege,
+	})
 	if !errors.Is(err, context.Canceled) || changed || !slices.Equal(next.Entries, old.Entries) {
 		t.Fatal(next, changed, err)
 	}
@@ -196,12 +259,24 @@ func TestObjectGrantInheritedAlternateSupport(t *testing.T) {
 		grantUnitEntry(owner, b, SelectPrivilege, SelectPrivilege),
 		grantUnitEntry(a, reader, SelectPrivilege, 0),
 	}}
-	next, changed, err := ChangeObjectACL(context.Background(), roles, acl, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, false)
+	next, changed, err := ChangeObjectACL(context.Background(), roles, acl, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	})
 	if err != nil || !changed || ACLRights(next, owner, []PrincipalRef{reader}, SelectPrivilege, false) != SelectPrivilege {
 		t.Fatal("inherited same-ACL alternate support lost", next, changed, err)
 	}
 	roles.state.edges[0].Inherit = false
-	if _, _, err := ChangeObjectACL(context.Background(), roles, acl, owner, owner, []ACLGrantee{{Role: a}}, SelectPrivilege, false, true, false, false); err == nil {
+	if _, _, err := ChangeObjectACL(context.Background(), roles, acl, ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []ACLGrantee{{Role: a}},
+		Privileges: SelectPrivilege,
+		Revoke:     true,
+	}); err == nil {
 		t.Fatal("disabled inheritance supported dependent grants")
 	}
 }

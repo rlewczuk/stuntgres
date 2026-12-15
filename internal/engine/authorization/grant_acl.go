@@ -158,40 +158,46 @@ func checkACLGrantCycle(ctx context.Context, roles Read, acl ACLValue, owner, so
 	return nil
 }
 
-func ChangeObjectACL(
-	ctx context.Context,
-	roles Read,
-	old ACLValue,
-	owner, source PrincipalRef,
-	grantees []ACLGrantee,
-	mask Privileges,
-	option, revoke, optionOnly, cascade bool,
-) (ACLValue, bool, error) {
-	if mask == 0 {
+// ACLChange is one GRANT or REVOKE of Privileges on one object's ACL, made by
+// Grantor for each of Grantees in order.
+type ACLChange struct {
+	Owner       PrincipalRef // object owner; ends grant-option support chains
+	Grantor     PrincipalRef // grantor whose entries are added or reduced
+	Grantees    []ACLGrantee // processed in order; cycles are checked in this order
+	Privileges  Privileges   // zero makes the change a no-op
+	GrantOption bool         // GRANT ... WITH GRANT OPTION; ignored when Revoke
+	Revoke      bool         // REVOKE instead of GRANT
+	OptionOnly  bool         // REVOKE GRANT OPTION FOR; only with Revoke
+	Cascade     bool         // REVOKE ... CASCADE; only with Revoke, else dependents fail 2BP01
+}
+
+// ChangeObjectACL applies change to old and reports whether the ACL changed.
+func ChangeObjectACL(ctx context.Context, roles Read, old ACLValue, change ACLChange) (ACLValue, bool, error) {
+	if change.Privileges == 0 {
 		return old, false, nil
 	}
 	needsChange := false
-	for _, grantee := range grantees {
+	for _, grantee := range change.Grantees {
 		if err := ctx.Err(); err != nil {
 			return old, false, err
 		}
 		found := false
 		for _, entry := range old.Entries {
-			if entry.Grantor != source || entry.Grantee != grantee {
+			if entry.Grantor != change.Grantor || entry.Grantee != grantee {
 				continue
 			}
 			found = true
-			if revoke {
-				if optionOnly {
-					needsChange = needsChange || entry.GrantOptions&mask != 0
+			if change.Revoke {
+				if change.OptionOnly {
+					needsChange = needsChange || entry.GrantOptions&change.Privileges != 0
 				} else {
-					needsChange = needsChange || entry.Privileges&mask != 0
+					needsChange = needsChange || entry.Privileges&change.Privileges != 0
 				}
 			} else {
-				needsChange = needsChange || entry.Privileges&mask != mask || option && entry.GrantOptions&mask != mask
+				needsChange = needsChange || entry.Privileges&change.Privileges != change.Privileges || change.GrantOption && entry.GrantOptions&change.Privileges != change.Privileges
 			}
 		}
-		if !revoke && !found {
+		if !change.Revoke && !found {
 			needsChange = true
 		}
 	}
@@ -200,39 +206,39 @@ func ChangeObjectACL(
 	}
 	// Check cycles against each preceding private update, preserving input order.
 	candidate := ACLValue{Explicit: true, Entries: slices.Clone(old.Entries)}
-	for _, grantee := range grantees {
+	for _, grantee := range change.Grantees {
 		if err := ctx.Err(); err != nil {
 			return old, false, err
 		}
-		if !revoke && option {
-			if err := checkACLGrantCycle(ctx, roles, candidate, owner, source, grantee, mask); err != nil {
+		if !change.Revoke && change.GrantOption {
+			if err := checkACLGrantCycle(ctx, roles, candidate, change.Owner, change.Grantor, grantee, change.Privileges); err != nil {
 				return old, false, err
 			}
 		}
 		found := -1
 		for i, entry := range candidate.Entries {
-			if entry.Grantor == source && entry.Grantee == grantee {
+			if entry.Grantor == change.Grantor && entry.Grantee == grantee {
 				found = i
 				break
 			}
 		}
-		if revoke {
+		if change.Revoke {
 			if found < 0 {
 				continue
 			}
 			entry := &candidate.Entries[found]
-			removed := entry.GrantOptions & mask
-			if !optionOnly {
-				entry.Privileges &^= mask
+			removed := entry.GrantOptions & change.Privileges
+			if !change.OptionOnly {
+				entry.Privileges &^= change.Privileges
 			}
-			entry.GrantOptions &^= mask
-			if !grantee.Public && removed != 0 && grantee.Role != owner {
-				if cascade {
-					if err := cascadeACLBits(ctx, roles, &candidate, owner, grantee.Role, removed); err != nil {
+			entry.GrantOptions &^= change.Privileges
+			if !grantee.Public && removed != 0 && grantee.Role != change.Owner {
+				if change.Cascade {
+					if err := cascadeACLBits(ctx, roles, &candidate, change.Owner, grantee.Role, removed); err != nil {
 						return old, false, err
 					}
 				} else {
-					options, err := scopedACLGrantOptions(ctx, roles, candidate, owner, grantee.Role, removed)
+					options, err := scopedACLGrantOptions(ctx, roles, candidate, change.Owner, grantee.Role, removed)
 					if err != nil {
 						return old, false, err
 					}
@@ -254,15 +260,15 @@ func ChangeObjectACL(
 				}
 			}
 		} else if found < 0 {
-			entry := ACLEntry{Grantor: source, Grantee: grantee, Privileges: mask}
-			if option {
-				entry.GrantOptions = mask
+			entry := ACLEntry{Grantor: change.Grantor, Grantee: grantee, Privileges: change.Privileges}
+			if change.GrantOption {
+				entry.GrantOptions = change.Privileges
 			}
 			candidate.Entries = append(candidate.Entries, entry)
 		} else {
-			candidate.Entries[found].Privileges |= mask
-			if option {
-				candidate.Entries[found].GrantOptions |= mask
+			candidate.Entries[found].Privileges |= change.Privileges
+			if change.GrantOption {
+				candidate.Entries[found].GrantOptions |= change.Privileges
 			}
 		}
 	}

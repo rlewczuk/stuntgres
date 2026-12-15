@@ -28,5 +28,11 @@ func cleanupInitialACL(
 			mask |= entry.Privileges | entry.GrantOptions
 		}
 	}
-	return authorization.ChangeObjectACL(ctx, roles, acl, owner, owner, grantees, mask, false, true, false, false)
+	return authorization.ChangeObjectACL(ctx, roles, acl, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   grantees,
+		Privileges: mask,
+		Revoke:     true,
+	})
 }

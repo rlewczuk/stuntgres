@@ -110,19 +110,12 @@ func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension
 	if err != nil {
 		return err
 	}
-	p.ACL, _, err = authorization.ChangeObjectACL(
-		context.Background(),
-		stage.Roles(),
-		p.ACL,
-		owner,
-		owner,
-		[]authorization.ACLGrantee{{Role: monitor}},
-		authorization.ExecutePrivilege,
-		false,
-		false,
-		false,
-		false,
-	)
+	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, authorization.ACLChange{
+		Owner:      owner,
+		Grantor:    owner,
+		Grantees:   []authorization.ACLGrantee{{Role: monitor}},
+		Privileges: authorization.ExecutePrivilege,
+	})
 	if err != nil {
 		return err
 	}

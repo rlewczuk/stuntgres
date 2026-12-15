@@ -337,19 +337,16 @@ func relationGrantChange(
 					materialized = authorization.MaterializeRelationACL(originalTable, relation.Owner)
 				}
 			}
-			nextTable, tableChanged, err = authorization.ChangeObjectACL(
-				ctx,
-				view.Roles,
-				materialized,
-				relation.Owner,
-				source,
-				req.grantees,
-				available,
-				s.GrantOption,
-				s.Revoke,
-				s.OptionOnly,
-				s.Cascade,
-			)
+			nextTable, tableChanged, err = authorization.ChangeObjectACL(ctx, view.Roles, materialized, authorization.ACLChange{
+				Owner:       relation.Owner,
+				Grantor:     source,
+				Grantees:    req.grantees,
+				Privileges:  available,
+				GrantOption: s.GrantOption,
+				Revoke:      s.Revoke,
+				OptionOnly:  s.OptionOnly,
+				Cascade:     s.Cascade,
+			})
 		}
 		if err != nil {
 			return ObjectGrantChange{}, false, err
@@ -449,19 +446,16 @@ func relationGrantChange(
 		if column.sub <= 0 {
 			continue
 		}
-		next, didChange, err := authorization.ChangeObjectACL(
-			ctx,
-			view.Roles,
-			old,
-			relation.Owner,
-			source,
-			req.grantees,
-			available,
-			s.GrantOption,
-			s.Revoke,
-			s.OptionOnly,
-			s.Cascade,
-		)
+		next, didChange, err := authorization.ChangeObjectACL(ctx, view.Roles, old, authorization.ACLChange{
+			Owner:       relation.Owner,
+			Grantor:     source,
+			Grantees:    req.grantees,
+			Privileges:  available,
+			GrantOption: s.GrantOption,
+			Revoke:      s.Revoke,
+			OptionOnly:  s.OptionOnly,
+			Cascade:     s.Cascade,
+		})
 		if err != nil {
 			return ObjectGrantChange{}, false, err
 		}
