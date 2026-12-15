@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/visibility"
-	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -303,13 +302,10 @@ func AttachFrontier(
 }
 
 // CheckAttachTarget rejects ATTACH PARTITION on a relation that is not
-// partitioned, then HASH attachment outside a Restore replay.
-func CheckAttachTarget(parent *catalog.Relation, replay bool) error {
+// partitioned.
+func CheckAttachTarget(parent *catalog.Relation) error {
 	if parent.Partition == nil {
 		return attachKindError(parent)
-	}
-	if parent.Partition.Strategy == parser.PartitionHash && !replay {
-		return sqlstate.New("0A000", "hash partition attachment is unsupported")
 	}
 	return nil
 }

@@ -14,10 +14,10 @@ import (
 	"testing"
 )
 
-// TestReferenceRangePartitionMigratedTableCoreSmoke preserves the mixed direct /
-// prepared route union from smoke/TestTableCoreSmoke. PostgreSQL portals finish
-// before DROP; the native driver cursor independently retains its old snapshot.
-func TestReferenceRangePartitionMigratedTableCoreSmoke(t *testing.T) {
+// TestReferenceTableCoreMigratedSmoke preserves the mixed direct / prepared
+// route union from smoke/TestTableCoreSmoke. PostgreSQL portals finish before
+// DROP; the native driver cursor independently retains its old snapshot.
+func TestReferenceTableCoreMigratedSmoke(t *testing.T) {
 	p := fixture.NewScenario(t)
 	nativeDSN := "reference/" + t.Name()
 	var emitted string

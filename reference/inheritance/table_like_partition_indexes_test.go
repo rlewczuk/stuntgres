@@ -7,7 +7,7 @@ import (
 	"stuntgres/reference/fixture"
 )
 
-func TestReferencePartitionLikeIndexes(t *testing.T) {
+func TestReferenceTableLikePartitionIndexes(t *testing.T) {
 	fixture.TableLikeScenario(t, func(_ *testing.T, _ *fixture.Pair, _ fixture.Backend, _ *sql.Conn, _ bool, run func(fixture.Step)) {
 		run(fixture.Exec("CREATE TABLE parent (id int, s text) PARTITION BY RANGE (id)", 0))
 		run(fixture.Exec("CREATE INDEX p_idx ON parent(id)", 0))
