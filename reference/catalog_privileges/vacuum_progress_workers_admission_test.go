@@ -3,6 +3,7 @@ package reference_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"reflect"
 	"runtime"
 	"strings"
@@ -226,7 +227,8 @@ func vacuumProgressNotCompleted(t *testing.T, p *fixture.Pair, b fixture.Backend
 
 func vacuumProgressSurvivors(t *testing.T, p *fixture.Pair, b fixture.Backend, c fixture.Executor, table string) {
 	t.Helper()
+	last := int64(vacuumProgressVersions - 1)
 	vacuumRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM "+table, []string{"n"}, []string{"INT8"}, [][]any{{int64(vacuumProgressVersions / 2)}}))
-	vacuumRun(t, p, b, c, fixture.Select("SELECT id,payload FROM "+table+" WHERE id IN (0,1,2,3,262141,262142,262143) ORDER BY id", []string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "v"}, {int64(3), "v"}, {int64(262141), "v"}, {int64(262143), "v"}}))
+	vacuumRun(t, p, b, c, fixture.Select(fmt.Sprintf("SELECT id,payload FROM %s WHERE id IN (0,1,2,3,%d,%d,%d) ORDER BY id", table, last-2, last-1, last), []string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "v"}, {int64(3), "v"}, {last - 2, "v"}, {last, "v"}}))
 	vacuumRun(t, p, b, c, fixture.Select("SELECT indexrelid='"+table+"_id'::regclass AS id_index,indexrelid='"+table+"_payload'::regclass AS payload_index,indisvalid,indisready FROM pg_index WHERE indrelid='"+table+"'::regclass ORDER BY id_index DESC", []string{"id_index", "payload_index", "indisvalid", "indisready"}, []string{"BOOL", "BOOL", "BOOL", "BOOL"}, [][]any{{true, false, true, true}, {false, true, true, true}}))
 }

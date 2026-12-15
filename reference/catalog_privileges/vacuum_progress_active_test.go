@@ -3,6 +3,7 @@ package reference_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"math"
 	"runtime"
 	"strconv"
@@ -15,7 +16,7 @@ import (
 )
 
 const vacuumProgressQuery = "SELECT * FROM pg_catalog.pg_stat_progress_vacuum WHERE pid=$1"
-const vacuumProgressVersions = 262144
+const vacuumProgressVersions = 65536
 
 type vacuumProgressSnapshot struct {
 	pid, datid int64
@@ -101,7 +102,7 @@ func vacuumProgressWorkload(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Count != vacuumProgressVersions || result.CommandTag != "COPY 262144" {
+	if result.Count != vacuumProgressVersions || result.CommandTag != "COPY "+strconv.Itoa(vacuumProgressVersions) {
 		t.Fatalf("seed COPY result %+v", result)
 	}
 	// Flush the actual COPY writer before returning its stream borrower.
@@ -111,9 +112,10 @@ func vacuumProgressWorkload(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 	if err := stream.Close(); err != nil {
 		t.Fatal(err)
 	}
+	last := int64(vacuumProgressVersions - 1)
 	vacuumRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM "+table, []string{"n"}, []string{"INT8"}, [][]any{{int64(vacuumProgressVersions)}}))
-	vacuumRun(t, p, b, c, fixture.Select("SELECT id,payload FROM "+table+" WHERE id IN (0,1,262142,262143) ORDER BY id",
-		[]string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(0), payload}, {int64(1), payload}, {int64(262142), payload}, {int64(262143), payload}}))
+	vacuumRun(t, p, b, c, fixture.Select(fmt.Sprintf("SELECT id,payload FROM %s WHERE id IN (0,1,%d,%d) ORDER BY id", table, last-1, last),
+		[]string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(0), payload}, {int64(1), payload}, {last - 1, payload}, {last, payload}}))
 	copyProgressExec(t, p.Ctx, c, "CREATE INDEX "+table+"_id ON "+table+"(id)")
 	copyProgressExec(t, p.Ctx, c, "CREATE INDEX "+table+"_payload ON "+table+"(payload)")
 	// Both real, valid indexes exist before the committed half deletion.
@@ -122,8 +124,8 @@ func vacuumProgressWorkload(t *testing.T, p *fixture.Pair, b fixture.Backend, c 
 		[][]any{{true, false, true, true}, {false, true, true, true}}))
 	vacuumRun(t, p, b, c, fixture.Exec("DELETE FROM "+table+" WHERE id % 2 = 0", vacuumProgressVersions/2))
 	vacuumRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM "+table, []string{"n"}, []string{"INT8"}, [][]any{{int64(vacuumProgressVersions / 2)}}))
-	vacuumRun(t, p, b, c, fixture.Select("SELECT id,payload FROM "+table+" WHERE id IN (0,1,2,3,262141,262142,262143) ORDER BY id",
-		[]string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), payload}, {int64(3), payload}, {int64(262141), payload}, {int64(262143), payload}}))
+	vacuumRun(t, p, b, c, fixture.Select(fmt.Sprintf("SELECT id,payload FROM %s WHERE id IN (0,1,2,3,%d,%d,%d) ORDER BY id", table, last-2, last-1, last),
+		[]string{"id", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), payload}, {int64(3), payload}, {last - 2, payload}, {last, payload}}))
 	if b.PG {
 		copyProgressExec(t, p.Ctx, c, "SELECT pg_stat_force_next_flush()")
 	}
@@ -157,7 +159,7 @@ func vacuumProgressLaunch(t *testing.T, p *fixture.Pair, b fixture.Backend, work
 	}
 	if b.PG && len(controls) == 0 {
 		copyProgressExec(t, p.Ctx, worker, "SET vacuum_cost_limit=20")
-		copyProgressExec(t, p.Ctx, worker, "SET vacuum_cost_delay='1ms'")
+		copyProgressExec(t, p.Ctx, worker, "SET vacuum_cost_delay='4ms'")
 	}
 	ctx, cancel := context.WithCancel(p.Ctx)
 	if control.pause != nil {

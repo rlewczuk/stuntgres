@@ -178,9 +178,16 @@ func TestReferenceVacuumProgressActiveTargets(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { stmt.Close() })
-		r := vacuumProgressLaunch(t, p, b, worker, "vacuum_targets_a,vacuum_targets_b")
+		pause, controls := vacuumProgressNativeHold(b)
+		r := vacuumProgressLaunch(t, p, b, worker, "vacuum_targets_a,vacuum_targets_b", controls...)
+		if pause != nil {
+			vacuumProgressHeld(t, p, pause, r)
+		}
 		first := vacuumProgressObserve(t, p, stmt, a, r)
 		vacuumProgressVisible(t, first, a, b.PG)
+		if pause != nil {
+			pause.Resume()
+		}
 		vacuumProgressObserveTarget(t, p, stmt, a, second, r)
 		vacuumProgressCancel(t, p, b, observer, a.pid, "vacuum_targets_b", r.cancel, func() error { err := <-r.done; r.joined = true; return err })
 		vacuumCount(t, p.Ctx, observer, "vacuum_targets_a", 1)
