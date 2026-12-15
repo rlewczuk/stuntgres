@@ -254,7 +254,7 @@ func replayExtensionMatches(e *core.Engine, view catalog.Read, record *partition
 			return false
 		}
 	}
-	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, idx := range view.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.Parent != record.Target.Address && idx.SQLIndex.Parent != record.Gap.Address {
 			continue
 		}

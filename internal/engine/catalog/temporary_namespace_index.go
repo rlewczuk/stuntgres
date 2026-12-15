@@ -12,11 +12,6 @@ import (
 // RemoveDescriptor and Candidate.State keep the map equal to the matching
 // descriptor entries; copies share it like the descriptor map.
 
-func temporaryNamespace(d Descriptor) (*Namespace, bool) {
-	n, ok := d.(*Namespace)
-	return n, ok && n.Temporary != (ids.SessionToken{})
-}
-
 // TemporaryNamespaces iterates, in unspecified order, the namespaces that
 // belong to a session.
 func (r Read) TemporaryNamespaces() iter.Seq2[ids.ObjectAddress, *Namespace] {

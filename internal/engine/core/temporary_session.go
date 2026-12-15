@@ -456,7 +456,7 @@ func (e *Engine) prepareTemporarySessionIndexes(stage *CatalogStage) (*temporary
 		}
 		parents[address] = true
 	}
-	for address, index := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+	for address, index := range next.Relations() {
 		if index.SQLIndex == nil || !parents[index.SQLIndex.Parent] || !index.SQLIndex.Ready {
 			continue
 		}

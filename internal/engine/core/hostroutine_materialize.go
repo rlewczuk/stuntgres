@@ -82,7 +82,7 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 		}
 		return false
 	}
-	for _, pair := range catalog.OfKind[*catalog.Transform](read.Descriptors()) {
+	for _, pair := range read.Transforms() {
 		if !selected(pair.Language) {
 			continue
 		}
@@ -199,7 +199,7 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 			if !definition.Bootstrap || from.ObjectID == 0 && to.ObjectID == 0 {
 				continue
 			}
-			for _, language := range catalog.OfKind[*catalog.Language](read.Descriptors()) {
+			for _, language := range read.Languages() {
 				if language.Host != runtime || !selected(language.Address()) {
 					continue
 				}

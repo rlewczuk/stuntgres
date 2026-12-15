@@ -24,7 +24,7 @@ func capturePGStatisticExt(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	rows := make([][]sqltype.Value, 0)
-	for _, d := range catalog.OfKind[*catalog.Statistics](in.Catalog.Descriptors()) {
+	for _, d := range in.Catalog.StatisticsDescriptors() {
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}

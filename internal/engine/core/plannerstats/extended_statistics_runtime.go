@@ -2,7 +2,6 @@ package plannerstats
 
 import (
 	"context"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
@@ -20,7 +19,7 @@ func VisitExtended[A CatalogAuthority](
 	visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error,
 ) error {
 	read := auth.Access().Catalog
-	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
+	for _, relation := range read.Relations() {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

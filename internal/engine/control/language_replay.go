@@ -18,7 +18,7 @@ func (s *dumpScript) prepareLanguageReplay() error {
 	s.providers.languageReplayNames = make(map[ids.ObjectAddress]string)
 	reserved := map[string]bool{"internal": true, "c": true, "sql": true, "plpgsql": true}
 	var languages []*catalog.Language
-	for _, d := range catalog.OfKind[*catalog.Language](s.Catalog.Descriptors()) {
+	for _, d := range s.Catalog.Languages() {
 		languages = append(languages, d)
 		reserved[d.Name()] = true
 	}

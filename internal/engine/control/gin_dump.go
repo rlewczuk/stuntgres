@@ -9,7 +9,7 @@ import (
 )
 
 func (c *dumpCollection) captureGin(ctx context.Context) error {
-	for _, target := range catalog.OfKind[*catalog.Relation](c.OriginalCatalog.Descriptors()) {
+	for _, target := range c.OriginalCatalog.Relations() {
 		if target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
 			continue
 		}

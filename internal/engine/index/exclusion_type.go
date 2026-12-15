@@ -28,7 +28,7 @@ func RebindExclusionOperators(view catalog.Read, parent *catalog.Relation, defin
 // The catalog replacement path invokes this after its existing expression remap.
 func RebindImportedExclusions(view catalog.Read) error {
 	next := view.State()
-	for address, parent := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+	for address, parent := range next.Relations() {
 		var replacement *catalog.Relation
 		for i, constraint := range parent.Constraints.Exclusion {
 			index, ok := next.Relation(constraint.Index)

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"stuntgres/internal/workadmission"
 )
@@ -38,6 +39,8 @@ type Context struct {
 	routineSourceError     error                // Invalid explicit source transfer; never repaired from a live host.
 	routineSource          routineSourceBinding // Explicit live source attachment, never a closed proof.
 	pgBuffercacheOccupied  bool                 // Admitted occupied-only scan for this pg_buffercache_pages() stage.
+	xmlNoticeOwner         *Context             // Guards xmlNoticeFn against value copies of Context.
+	xmlNoticeFn            func(sqlstate.Error) // Cached bound callback for presentedOutput.
 }
 
 // EvalFrame is the current row frame: scope/frame numbers, the current and old

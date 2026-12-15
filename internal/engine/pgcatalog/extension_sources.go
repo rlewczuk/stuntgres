@@ -43,38 +43,62 @@ func captureExtensionCatalog(in Input) ([][]sqltype.Value, error) {
 				return nil, fmt.Errorf("stuntgres: foreign procedure source type")
 			}
 		}
-	}
-	descriptors := make([]catalog.Descriptor, 0)
-	for _, d := range view.Descriptors() {
-		if d.Address().ClassID != source.Address().ObjectID {
-			continue
-		}
-		if procedure, ok := d.(*catalog.Procedure); ok {
+		var procs []*catalog.Procedure
+		for _, d := range view.Descriptors() {
+			p, ok := d.(*catalog.Procedure)
+			if !ok {
+				continue
+			}
 			if in.Keep.Rejects(procedureOIDColumn, func() (sqltype.Value, error) {
-				return sqltype.OIDValue(source.Columns[procedureOIDColumn].Usage.Type, uint32(procedure.Address().ObjectID))
+				return sqltype.OIDValue(source.Columns[procedureOIDColumn].Usage.Type, uint32(p.Address().ObjectID))
 			}) || in.Keep.Rejects(procedureNameColumn, func() (sqltype.Value, error) {
-				return sqltype.String(source.Columns[procedureNameColumn].Usage.Type, procedure.Name()), nil
+				return sqltype.String(source.Columns[procedureNameColumn].Usage.Type, p.Name()), nil
 			}) || in.Keep.Rejects(procedureNamespaceColumn, func() (sqltype.Value, error) {
-				return sqltype.OIDValue(source.Columns[procedureNamespaceColumn].Usage.Type, uint32(procedure.Namespace().ObjectID))
+				return sqltype.OIDValue(source.Columns[procedureNamespaceColumn].Usage.Type, uint32(p.Namespace().ObjectID))
 			}) {
 				continue
 			}
+			procs = append(procs, p)
 		}
-		descriptors = append(descriptors, d)
+		sort.Slice(procs, func(i, j int) bool { return procs[i].Address().ObjectID < procs[j].Address().ObjectID })
+		var nullRow [procedureColumnCount]sqltype.Value
+		for i := range nullRow {
+			nullRow[i] = sqltype.Null(source.Columns[i].Usage.Type)
+		}
+		rows := make([][]sqltype.Value, len(procs))
+		values := make([]sqltype.Value, len(procs)*procedureColumnCount)
+		argVectors := make(map[catalog.ProcedureSignature]sqltype.Value, min(len(procs), 64))
+		for i, procedure := range procs {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			base := i * procedureColumnCount
+			row := values[base : base+procedureColumnCount : base+procedureColumnCount]
+			if err := fillProcedureRow(row, &nullRow, in, procedure, argVectors); err != nil {
+				return nil, err
+			}
+			rows[i] = row
+		}
+		return rows, nil
+	}
+	descriptors := make([]catalog.Descriptor, 0)
+	if source.Address().ObjectID == ids.ExtensionClassID {
+		for _, ext := range view.Extensions() {
+			descriptors = append(descriptors, ext)
+		}
+	} else {
+		for _, d := range view.Descriptors() {
+			if d.Address().ClassID != source.Address().ObjectID {
+				continue
+			}
+			descriptors = append(descriptors, d)
+		}
 	}
 	sort.Slice(descriptors, func(i, j int) bool { return descriptors[i].Address().ObjectID < descriptors[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(descriptors))
 	for _, descriptor := range descriptors {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		if procedure, ok := descriptor.(*catalog.Procedure); ok {
-			row, err := procedureRow(in, procedure)
-			if err != nil {
-				return nil, err
-			}
-			rows = append(rows, row)
-			continue
 		}
 		row := make([]sqltype.Value, len(source.Columns))
 		var valueErr error
@@ -157,7 +181,10 @@ func procedureArgumentVector(ctx context.Context, vector *sqltype.Descriptor, si
 	if text != "" {
 		count = strings.Count(text, ",") + 1
 	}
-	elements := make([]sqltype.Value, count)
+	var elements []sqltype.Value
+	if count != 0 {
+		elements = make([]sqltype.Value, count)
+	}
 	for i := range elements {
 		if err := ctx.Err(); err != nil {
 			return sqltype.Value{}, err

@@ -44,7 +44,7 @@ func RowRewriteError(view catalog.Read, source *catalog.Relation) error {
 	}
 	var consumer *catalog.Relation
 	var column string
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if !table.RelationKind.Stored() {
 			continue
 		}

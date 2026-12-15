@@ -289,7 +289,7 @@ func InheritedRecipeConnected(view catalog.Read, target, start ids.ObjectAddress
 
 func CapturedGenerationReplayPlan(view catalog.Read) (map[ids.ObjectAddress]*DumpRelation, error) {
 	hasGeneratedInheritance := false
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if table.Inheritance != nil && len(table.ColumnMeta.Generations) != 0 {
 			if namespace, ok := view.Namespace(table.Namespace()); ok && namespace.Temporary == (ids.SessionToken{}) {
 				hasGeneratedInheritance = true
@@ -301,7 +301,7 @@ func CapturedGenerationReplayPlan(view catalog.Read) (map[ids.ObjectAddress]*Dum
 		return nil, nil
 	}
 	var tables []DumpRelation
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if table.RelationKind != catalog.TableRelation || table.Partition != nil || table.Membership != nil {
 			continue
 		}

@@ -190,7 +190,7 @@ func VacuumWork(
 func vacuumChildren(view catalog.Read, parent ids.ObjectAddress) []*catalog.Relation {
 	children := catalog.InheritanceChildren(view, parent)
 	partitionChildren := false
-	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, child := range view.Relations() {
 		if child.Membership != nil && child.Membership.Parent == parent {
 			children = append(children, child)
 			partitionChildren = true

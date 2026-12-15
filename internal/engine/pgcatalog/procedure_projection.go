@@ -53,15 +53,12 @@ var procedureColumnTypes = [procedureColumnCount]sqltype.ID{
 	sqltype.PgNodeTree, 1009, 1034,
 }
 
-func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
+func fillProcedureRow(row []sqltype.Value, nullRow *[procedureColumnCount]sqltype.Value, in Input, d *catalog.Procedure, argVectors map[catalog.ProcedureSignature]sqltype.Value) error {
 	ctx, view, source := in.Context, in.Catalog, in.Source
 	if !d.Display.Valid() {
-		return nil, fmt.Errorf("stuntgres: invalid routine declaration display")
+		return fmt.Errorf("stuntgres: invalid routine declaration display")
 	}
-	row := make([]sqltype.Value, procedureColumnCount)
-	for i := range row {
-		row[i] = sqltype.Null(source.Columns[i].Usage.Type)
-	}
+	copy(row, nullRow[:])
 	var valueErr error
 	integer := func(i int, n int64) {
 		var err error
@@ -91,7 +88,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	integer(procResult, int64(d.Result))
 	languageAddress, languageErr := catalog.ProcedureLanguageAddress(view, d)
 	if languageErr != nil {
-		return nil, languageErr
+		return languageErr
 	}
 	integer(procLanguage, int64(languageAddress.ObjectID))
 	vol := "v"
@@ -108,7 +105,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	} else if d.Aggregate != nil && d.DynamicCallable() {
 		parallel = "u"
 		if d.Aggregate.Parallel == 's' || d.Aggregate.Parallel == 'r' {
-			parallel = string(d.Aggregate.Parallel)
+			parallel = asciiByteString(d.Aggregate.Parallel)
 		}
 	} else if d.Builtin != nil {
 		switch d.Builtin.Parallel {
@@ -119,13 +116,13 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		}
 	}
 	if d.Installed.Parallel != 0 {
-		parallel = string(d.Installed.Parallel)
+		parallel = asciiByteString(d.Installed.Parallel)
 	}
 	if d.Parallel != 0 {
-		parallel = string(d.Parallel)
+		parallel = asciiByteString(d.Parallel)
 	}
 	text(procParallel, parallel)
-	text(procKind, string(d.RoutineKind))
+	text(procKind, asciiByteString(byte(d.RoutineKind)))
 	text(procSource, d.Display.Source)
 	if d.Display.HasBinary {
 		text(procBinary, d.Display.Binary)
@@ -133,16 +130,31 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	var err error
 	row[procSupport], err = sqltype.RegprocValue(source.Columns[procSupport].Usage.Type, uint32(d.Display.Support))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	boolean(procLeakproof, d.Display.Leakproof)
 	variadic, err := ProcedureVariadic(d)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	row[procArgTypes], err = procedureArgumentVector(ctx, source.Columns[procArgTypes].Usage.Type, d.Signature)
-	if err != nil {
-		return nil, err
+	if argVectors != nil {
+		if cached, ok := argVectors[d.Signature]; ok {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			row[procArgTypes] = cached
+		} else {
+			row[procArgTypes], err = procedureArgumentVector(ctx, source.Columns[procArgTypes].Usage.Type, d.Signature)
+			if err != nil {
+				return err
+			}
+			argVectors[d.Signature] = row[procArgTypes]
+		}
+	} else {
+		row[procArgTypes], err = procedureArgumentVector(ctx, source.Columns[procArgTypes].Usage.Type, d.Signature)
+		if err != nil {
+			return err
+		}
 	}
 	row[procAllArgTypes], row[procArgModes], err = procedureFormalArrays(
 		ctx,
@@ -153,11 +165,11 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		row[procArgTypes],
 	)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	names, err := ProcedureNameProjection(view, d)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if names.present {
 		elements := make([]sqltype.Value, names.count)
@@ -170,7 +182,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 			elements,
 		)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if installation, ok := catalog.OriginInstallation(d); ok &&
@@ -178,7 +190,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		(installation.Provider == "pgrowlocks" ||
 			installation.Provider == "intagg" && d.RoutineKind == catalog.FunctionRoutine && d.Signature == "1007" && d.Result == 23) {
 		if err := validateInstalledProcedureOwner(view, d); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	boolean(procReturnsSet, d.ReturnsSet())
@@ -187,18 +199,18 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	integer(procNDefaults, procedureDefaultCount(d))
 	row[procArgDefaults], row[procSQLBody], err = in.Runtime.RoutineTrees(ctx, view, d, source.Columns[procArgDefaults].Usage.Type)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if d.Display.TransformTypes.Len() != 0 {
 		elements := make([]sqltype.Value, d.Display.TransformTypes.Len())
 		for i := range elements {
 			id := d.Display.TransformTypes.At(i)
 			if _, ok := view.LookupType(sqltype.ID(id)); !ok {
-				return nil, fmt.Errorf("stuntgres: missing routine transform type")
+				return fmt.Errorf("stuntgres: missing routine transform type")
 			}
 			elements[i], err = sqltype.OIDValue(source.Columns[procTransformTypes].Usage.Type.Element(), uint32(id))
 			if err != nil {
-				return nil, err
+				return err
 			}
 		}
 		row[procTransformTypes], err = sqltype.OwnedArrayValue(
@@ -207,7 +219,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 			elements,
 		)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	floating(procCost, float64(d.CostEstimate()))
@@ -223,19 +235,19 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 			elements,
 		)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	acl, err := in.Runtime.ObjectACL(view, d.Address())
 	if err != nil {
-		return nil, err
+		return err
 	}
 	row[procACL], err = ClassACL(in.CatalogOwner, in.Roles, source.Columns[procACL].Usage.Type, acl)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if valueErr != nil {
-		return nil, valueErr
+		return valueErr
 	}
-	return row, nil
+	return nil
 }

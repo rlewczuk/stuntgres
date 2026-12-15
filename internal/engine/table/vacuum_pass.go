@@ -48,7 +48,7 @@ func (c *VacuumCapture) CaptureIndexesLocked(
 ) error {
 	c.Attached, c.IndexCount = 0, 0
 	view := catalog.NewRead(owner, c.Catalog)
-	for a, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for a, idx := range view.Relations() {
 		if idx.SQLIndex != nil && idx.SQLIndex.Parent == c.Relation.Address() {
 			c.Attached++
 			if root := roots[a]; root != nil {

@@ -91,7 +91,7 @@ func ValidateMaintenance(st Stage, base catalog.Read, current *catalog.State, re
 	}
 	for parent, count := range st.Sets {
 		actual := 0
-		for address, d := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+		for address, d := range current.Relations() {
 			if d.SQLIndex == nil || d.SQLIndex.Parent != parent {
 				continue
 			}

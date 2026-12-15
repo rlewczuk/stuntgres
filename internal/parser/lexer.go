@@ -8,6 +8,15 @@ import (
 	"unicode/utf8"
 )
 
+func countRunes(s string) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return i + utf8.RuneCountInString(s[i:])
+		}
+	}
+	return len(s)
+}
+
 func (l *lexer) policyOptionError(option lexeme) {
 	l.failAt("42601", `unrecognized row security option "`+option.text+`"`, option.pos.Offset)
 	l.err.(*sqlstate.Error).Hint = "Only PERMISSIVE or RESTRICTIVE policies are supported currently."
@@ -309,9 +318,9 @@ func (l *lexer) skip(allowBlock bool) bool {
 			}
 			if l.options.LineComment != nil {
 				if start >= l.commentPositionOffset {
-					l.commentPositionCharacters += utf8.RuneCountInString(l.input[l.commentPositionOffset:start])
+					l.commentPositionCharacters += countRunes(l.input[l.commentPositionOffset:start])
 				} else {
-					l.commentPositionCharacters = utf8.RuneCountInString(l.input[:start])
+					l.commentPositionCharacters = countRunes(l.input[:start])
 				}
 				l.commentPositionOffset = start
 				if err := l.options.LineComment(l.input[start:l.offset], Position{Offset: start, Character: l.commentPositionCharacters + 1}); err != nil {
@@ -611,7 +620,7 @@ func (l *lexer) scan(v *sqlSymType) int {
 		return 0
 	}
 	start := l.offset
-	l.positionCharacters += utf8.RuneCountInString(l.input[l.positionOffset:start])
+	l.positionCharacters += countRunes(l.input[l.positionOffset:start])
 	l.positionOffset = start
 	l.current = lexeme{pos: Position{Offset: start, Character: l.positionCharacters + 1}}
 	if start == len(l.input) {
@@ -1058,7 +1067,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	v.tok = token.lexeme
 	if l.plMode {
 		l.plPriorTokenEnd = l.plLastTokenEnd
-		l.plLastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + utf8.RuneCountInString(l.input[token.lexeme.pos.Offset:token.end])}
+		l.plLastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + countRunes(l.input[token.lexeme.pos.Offset:token.end])}
 	}
 	if token.code == int('(') && l.temporalLead {
 		l.temporalModifier = true

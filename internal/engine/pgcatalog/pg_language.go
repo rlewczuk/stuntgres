@@ -20,7 +20,7 @@ func capturePGLanguage(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	var languages []*catalog.Language
-	for _, language := range catalog.OfKind[*catalog.Language](view.Descriptors()) {
+	for _, language := range view.Languages() {
 		languages = append(languages, language)
 	}
 	sort.Slice(languages, func(i, j int) bool { return languages[i].Address().ObjectID < languages[j].Address().ObjectID })

@@ -2,6 +2,7 @@ package exec
 
 import (
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -22,9 +23,19 @@ func (c *Context) presentedOutput() sqltype.OutputEnvironment {
 	// this evaluation's unspecialized diagnostic owner, not literal/parameter
 	// provenance or a callback retained in a cursor's output snapshot.
 	if input := c.Input; input.XMLInput != nil {
-		output.XMLNotice = input.XMLInput.XMLInputWarning
+		if c.xmlNoticeOwner != c {
+			c.xmlNoticeOwner = c
+			c.xmlNoticeFn = c.deliverXMLNotice
+		}
+		output.XMLNotice = c.xmlNoticeFn
 	}
 	return output
+}
+
+func (c *Context) deliverXMLNotice(err sqlstate.Error) {
+	if c.Input.XMLInput != nil {
+		c.Input.XMLInput.XMLInputWarning(err)
+	}
 }
 
 // XML value mapping alone borrows live binary and zone settings on demand.

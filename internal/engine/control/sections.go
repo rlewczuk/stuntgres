@@ -188,7 +188,7 @@ func emitDumpOptionalSupportDrops(_ context.Context, s *dumpScript, w *dumpWrite
 // Replay options separately so canonical CREATE stays within its own capability.
 func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var indexes []*catalog.Relation
-	for _, r := range catalog.OfKind[*catalog.Relation](s.OriginalCatalog.Descriptors()) {
+	for _, r := range s.OriginalCatalog.Relations() {
 		if r.SQLIndex == nil || len(r.StorageOptions.Base) == 0 {
 			continue
 		}

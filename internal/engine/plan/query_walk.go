@@ -522,8 +522,13 @@ func VisitCTEQuery(node Node, visit func(Node), expression func(expr.Expr), incl
 	if node == nil {
 		return
 	}
-	visit(node)
-	QueryExpressions(node, func(bound expr.Expr) {
+	var walkNode func(Node)
+	walkSubquery := func(n expr.Expr) {
+		if s, ok := n.(SubqueryExpr); ok {
+			walkNode(s.QueryPlan.Root)
+		}
+	}
+	walkExpr := func(bound expr.Expr) {
 		if bound == nil {
 			return
 		}
@@ -531,15 +536,19 @@ func VisitCTEQuery(node Node, visit func(Node), expression func(expr.Expr), incl
 			return
 		}
 		expression(bound)
-		WalkExpression(bound, func(n expr.Expr) {
-			if s, ok := n.(SubqueryExpr); ok {
-				VisitCTEQuery(s.QueryPlan.Root, visit, expression, includeDefinitions)
-			}
-		})
-	})
-	left, right := QueryInputs(node)
-	VisitCTEQuery(left, visit, expression, includeDefinitions)
-	VisitCTEQuery(right, visit, expression, includeDefinitions)
+		WalkExpression(bound, walkSubquery)
+	}
+	walkNode = func(cur Node) {
+		if cur == nil {
+			return
+		}
+		visit(cur)
+		QueryExpressions(cur, walkExpr)
+		left, right := QueryInputs(cur)
+		walkNode(left)
+		walkNode(right)
+	}
+	walkNode(node)
 }
 
 // Logical inputs exclude expression-owned queries. Consumers visit those at

@@ -47,7 +47,7 @@ func RemapRetiredConstraints(domain *ids.Domain, next *catalog.State, previous m
 		return fmt.Errorf("stuntgres: retired inheritance namespace exhausted")
 	}
 	runtimeArchive++
-	for address, tbl := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+	for address, tbl := range next.Relations() {
 		if tbl.Inheritance == nil {
 			continue
 		}

@@ -23,8 +23,15 @@ func Walk(node Expr, children func(Expr, func(Expr)), visit func(Expr)) {
 	if node == nil {
 		return
 	}
-	visit(node)
-	children(node, func(child Expr) { Walk(child, children, visit) })
+	var walk func(Expr)
+	walk = func(n Expr) {
+		if n == nil {
+			return
+		}
+		visit(n)
+		children(n, walk)
+	}
+	walk(node)
 }
 
 // Map applies child to every non-nil child of node. Only when some child
@@ -71,29 +78,42 @@ func Substitute(node Composite, info Info, children []Expr) (Expr, error) {
 
 func mapChildren(node Composite, order []int, child func(Expr) (Expr, bool, error), rebuild func(Info, []Expr) (Expr, error)) (Expr, bool, error) {
 	children := node.Children()
-	if order == nil {
-		order = make([]int, len(children))
-		for i := range order {
-			order[i] = i
-		}
-	}
 	var mapped []Expr
-	for _, i := range order {
-		original := children[i]
-		if original == nil {
-			continue
+	if order == nil {
+		for i, original := range children {
+			if original == nil {
+				continue
+			}
+			next, changed, err := child(original)
+			if err != nil {
+				return nil, false, err
+			}
+			if !changed {
+				continue
+			}
+			if mapped == nil {
+				mapped = append([]Expr(nil), children...)
+			}
+			mapped[i] = next
 		}
-		next, changed, err := child(original)
-		if err != nil {
-			return nil, false, err
+	} else {
+		for _, i := range order {
+			original := children[i]
+			if original == nil {
+				continue
+			}
+			next, changed, err := child(original)
+			if err != nil {
+				return nil, false, err
+			}
+			if !changed {
+				continue
+			}
+			if mapped == nil {
+				mapped = append([]Expr(nil), children...)
+			}
+			mapped[i] = next
 		}
-		if !changed {
-			continue
-		}
-		if mapped == nil {
-			mapped = append([]Expr(nil), children...)
-		}
-		mapped[i] = next
 	}
 	if mapped == nil {
 		return node, false, nil

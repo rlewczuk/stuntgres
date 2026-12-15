@@ -142,6 +142,47 @@ func ClassPersistence(catalog catalog.Read, relation *catalog.Relation) string {
 	return "p"
 }
 
+const asciiBytes = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f" +
+	"\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f" +
+	" !\"#$%&'()*+,-./0123456789:;<=>?@" +
+	"ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`" +
+	"abcdefghijklmnopqrstuvwxyz{|}~\x7f"
+
+func asciiByteString(b byte) string {
+	if b < 128 {
+		return asciiBytes[b : b+1]
+	}
+	return string(b)
+}
+
+type classACLCache struct {
+	entries [2]authorization.ACLEntry
+	values  [2]sqltype.Value
+	count   int
+}
+
+func (c *classACLCache) lookup(owner *catalog.Owner, roles authorization.Read, array *sqltype.Descriptor, acl authorization.ACLValue) (sqltype.Value, error) {
+	if c == nil || !acl.Explicit || len(acl.Entries) != 1 {
+		return ClassACL(owner, roles, array, acl)
+	}
+	entry := acl.Entries[0]
+	for i := range c.count {
+		if c.entries[i] == entry {
+			return c.values[i], nil
+		}
+	}
+	val, err := ClassACL(owner, roles, array, acl)
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	if c.count < len(c.entries) {
+		c.entries[c.count] = entry
+		c.values[c.count] = val
+		c.count++
+	}
+	return val, nil
+}
+
 func ClassRow(in Input, relation *catalog.Relation) ([]sqltype.Value, error) {
 	hasTriggers := relation.HasTriggers()
 	if !hasTriggers {
@@ -152,10 +193,14 @@ func ClassRow(in Input, relation *catalog.Relation) ([]sqltype.Value, error) {
 			}
 		}
 	}
-	return classRow(in, relation, hasTriggers)
+	row := make([]sqltype.Value, 34)
+	if err := fillClassRow(row, in, relation, hasTriggers, nil); err != nil {
+		return nil, err
+	}
+	return row, nil
 }
 
-func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype.Value, error) {
+func fillClassRow(row []sqltype.Value, in Input, relation *catalog.Relation, hasTriggers bool, aclCache *classACLCache) error {
 	ctx, view, roles, source := in.Context, in.Catalog, in.Roles, in.Source
 	var failure error
 	checked := func(value sqltype.Value, err error) sqltype.Value {
@@ -219,10 +264,10 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 			}
 		}
 	}
-	replica := string(byte(relation.EffectiveReplicaIdentity()))
-	acl, err := ClassACL(in.CatalogOwner, roles, source.Columns[31].Usage.Type, relation.Security.ACL)
+	replica := asciiByteString(byte(relation.EffectiveReplicaIdentity()))
+	acl, err := aclCache.lookup(in.CatalogOwner, roles, source.Columns[31].Usage.Type, relation.Security.ACL)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	options := sqltype.Null(source.Columns[32].Usage.Type)
 	if relation.View != nil && len(relation.View.Options()) != 0 {
@@ -258,50 +303,48 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 		if !ok || parent.Partition == nil ||
 			relation.Membership.Strategy != parent.Partition.Strategy ||
 			relation.Membership.ReleaseTree.RecipeKind() != sqltype.NodeTreeRecipePartition {
-			return nil, fmt.Errorf("stuntgres: invalid captured partition bound owner")
+			return fmt.Errorf("stuntgres: invalid captured partition bound owner")
 		}
 		bound = checked(sqltype.Tree(bound.Type(), partitionBoundTree{membership: relation.Membership, keys: parent.Partition.Keys}))
 	}
-	row := []sqltype.Value{
-		oid(0, uint32(relation.Address().ObjectID)),
-		text(1, relation.Name()),
-		oid(2, uint32(relation.Namespace().ObjectID)),
-		oid(3, uint32(relation.RowType)),
-		oid(4, uint32(relation.OfType.ObjectID)),
-		oid(5, uint32(relation.Owner.ID())),
-		oid(6, method),
-		oid(7, uint32(relation.EffectiveStorageLocator(view))),
-		oid(8, tablespace),
-		integer(9, pages),
-		checked(sqltype.Float(source.Columns[10].Usage.Type, tuples)),
-		integer(11, allVisible),
-		integer(12, allFrozen),
-		oid(13, 0),
-		boolean(14, relation.History.HasIndexes),
-		boolean(15, shared),
-		text(16, ClassPersistence(view, relation)),
-		text(17, kind),
-		integer(18, int64(relation.ColumnMeta.HighWater)),
-		integer(19, int64(len(relation.Constraints.Check))),
-		boolean(20, relation.HasRules() || relation.View != nil || relation.RelationKind == catalog.CatalogRelation && kind == "v"),
-		boolean(21, hasTriggers),
-		boolean(22, relation.History.HasSubclasses),
-		boolean(23, relation.Security.RLSEnabled),
-		boolean(24, relation.Security.RLSForced),
-		boolean(25, relation.RelationKind != catalog.MaterializedViewRelation || relation.Populated),
-		text(26, replica),
-		boolean(27, relation.Membership != nil || relation.SQLIndex != nil && relation.SQLIndex.PartitionParent != (ids.ObjectAddress{})),
-		oid(28, 0),
-		checked(sqltype.XIDValue(source.Columns[29].Usage.Type, frozenXID)),
-		checked(sqltype.XIDValue(source.Columns[30].Usage.Type, 0)),
-		acl,
-		options,
-		bound,
-	}
+	row[0] = oid(0, uint32(relation.Address().ObjectID))
+	row[1] = text(1, relation.Name())
+	row[2] = oid(2, uint32(relation.Namespace().ObjectID))
+	row[3] = oid(3, uint32(relation.RowType))
+	row[4] = oid(4, uint32(relation.OfType.ObjectID))
+	row[5] = oid(5, uint32(relation.Owner.ID()))
+	row[6] = oid(6, method)
+	row[7] = oid(7, uint32(relation.EffectiveStorageLocator(view)))
+	row[8] = oid(8, tablespace)
+	row[9] = integer(9, pages)
+	row[10] = checked(sqltype.Float(source.Columns[10].Usage.Type, tuples))
+	row[11] = integer(11, allVisible)
+	row[12] = integer(12, allFrozen)
+	row[13] = oid(13, 0)
+	row[14] = boolean(14, relation.History.HasIndexes)
+	row[15] = boolean(15, shared)
+	row[16] = text(16, ClassPersistence(view, relation))
+	row[17] = text(17, kind)
+	row[18] = integer(18, int64(relation.ColumnMeta.HighWater))
+	row[19] = integer(19, int64(len(relation.Constraints.Check)))
+	row[20] = boolean(20, relation.HasRules() || relation.View != nil || relation.RelationKind == catalog.CatalogRelation && kind == "v")
+	row[21] = boolean(21, hasTriggers)
+	row[22] = boolean(22, relation.History.HasSubclasses)
+	row[23] = boolean(23, relation.Security.RLSEnabled)
+	row[24] = boolean(24, relation.Security.RLSForced)
+	row[25] = boolean(25, relation.RelationKind != catalog.MaterializedViewRelation || relation.Populated)
+	row[26] = text(26, replica)
+	row[27] = boolean(27, relation.Membership != nil || relation.SQLIndex != nil && relation.SQLIndex.PartitionParent != (ids.ObjectAddress{}))
+	row[28] = oid(28, 0)
+	row[29] = checked(sqltype.XIDValue(source.Columns[29].Usage.Type, frozenXID))
+	row[30] = checked(sqltype.XIDValue(source.Columns[30].Usage.Type, 0))
+	row[31] = acl
+	row[32] = options
+	row[33] = bound
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
-	return row, failure
+	return failure
 }
 
 // ClassACL encodes a stored ACL as an aclitem[] cell; an absent ACL is NULL.
@@ -312,7 +355,10 @@ func ClassACL(owner *catalog.Owner, roles authorization.Read, array *sqltype.Des
 	if !roles.BelongsTo(owner.Principals) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: foreign catalog ACL authority")
 	}
-	elements := make([]sqltype.Value, len(acl.Entries))
+	var elements []sqltype.Value
+	if len(acl.Entries) != 0 {
+		elements = make([]sqltype.Value, len(acl.Entries))
+	}
 	for i, entry := range acl.Entries {
 		if _, err := roles.Descriptor(entry.Grantor); err != nil {
 			return sqltype.Value{}, err

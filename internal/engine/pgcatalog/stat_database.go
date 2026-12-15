@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/sqltype"
@@ -136,7 +135,7 @@ func captureDatabaseStatistics(in Input) ([][]sqltype.Value, error) {
 	if err := appendDatabase(0, ""); err != nil {
 		return nil, err
 	}
-	for _, database := range catalog.OfKind[*catalog.Database](in.Catalog.Descriptors()) {
+	for _, database := range in.Catalog.Databases() {
 		if err := appendDatabase(database.Address().ObjectID, database.Name()); err != nil {
 			return nil, err
 		}

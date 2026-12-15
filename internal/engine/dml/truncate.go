@@ -46,7 +46,7 @@ func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) 
 	var logicalTargets map[ids.ObjectAddress]truncateFKTarget
 	for discoverLogicalTargets := true; ; discoverLogicalTargets = false {
 		result = result[:0]
-		for address, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for address, d := range view.Relations() {
 			alreadySelected := selected[address] != 0
 			var first truncateFKTarget
 			for _, fk := range d.Constraints.ForeignKeys {

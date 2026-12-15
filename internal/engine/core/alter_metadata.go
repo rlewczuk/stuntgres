@@ -127,7 +127,7 @@ func AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, pa
 		}
 	}
 	count := 0
-	for _, idx := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+	for _, idx := range current.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parent {
 			continue
 		}

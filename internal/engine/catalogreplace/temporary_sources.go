@@ -22,7 +22,7 @@ const TemporaryInheritanceReplacementError = "stuntgres: catalog replacement wit
 // substitute that source. The root runs it at preallocation and at final
 // replacement admission, together with the typed-table check.
 func CheckTemporaryRelationSourcesLocked(current *catalog.State) error {
-	for _, table := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+	for _, table := range current.Relations() {
 		if table.Inheritance == nil {
 			continue
 		}

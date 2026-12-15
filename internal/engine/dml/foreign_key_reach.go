@@ -19,7 +19,7 @@ func ForeignKeyReach(
 	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
 ) ([]ForeignKeyJob, map[ids.ObjectRef]lock.Mode, error) {
 	relevant := false
-	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, child := range view.Relations() {
 		for _, f := range child.Constraints.ForeignKeys {
 			if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 				continue
@@ -52,7 +52,7 @@ func ForeignKeyReach(
 	again := true
 	for again {
 		again = false
-		for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for _, child := range view.Relations() {
 			for _, f := range child.Constraints.ForeignKeys {
 				if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 					continue
@@ -92,7 +92,7 @@ func ForeignKeyReach(
 	}
 	var jobs []ForeignKeyJob
 	modes := make(map[ids.ObjectRef]lock.Mode)
-	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, child := range view.Relations() {
 		for _, f := range child.Constraints.ForeignKeys {
 			if f.NotEnforced || isPartitionForeignKeyDeclaration(child, f) {
 				continue

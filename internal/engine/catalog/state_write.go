@@ -52,43 +52,151 @@ func (s *State) replaceDescriptor(a ids.ObjectAddress, old, d Descriptor) {
 func (s *State) updateDerivedIndexes(a ids.ObjectAddress, old, next Descriptor) {
 	x := &s.derived
 	s.updateDefaultClasses(old, next)
-	x.eventTriggers = reindex(x.eventTriggers, old, next, ofKind[*EventTrigger])
-	x.subscriptions = reindex(x.subscriptions, old, next, ofKind[*Subscription])
-	x.replicationOrigins = reindex(x.replicationOrigins, old, next, ofKind[*ReplicationOrigin])
-	x.publications = reindex(x.publications, old, next, ofKind[*Publication])
-	x.publicationRelations = reindex(x.publicationRelations, old, next, ofKind[*PublicationRelation])
-	x.publicationNamespaces = reindex(x.publicationNamespaces, old, next, ofKind[*PublicationNamespace])
-	s.updateForeignKeyActionOwners(old, next)
-	s.updateExtensionMembers(a, old, next)
-	x.temporaryNamespaces = reindex(x.temporaryNamespaces, old, next, temporaryNamespace)
-	s.updateShared(a, next)
-}
-
-// reindex returns the kind index m after the descriptor at one address changed
-// from old to next (either may be nil). selected picks the descriptors m holds.
-// Old's entry leaves unless next is selected at the same address; next's entry
-// is set unless m already holds exactly next, which keeps m's version.
-func reindex[T interface {
-	comparable
-	Descriptor
-}](m util.PersistentMap[ids.ObjectAddress, T], old, next Descriptor, selected func(Descriptor) (T, bool)) util.PersistentMap[ids.ObjectAddress, T] {
-	a, was := selected(old)
-	b, is := selected(next)
-	if was && (!is || a.Address() != b.Address()) {
-		m = m.Delete(a.Address())
-	}
-	if is {
-		if current, found := m.Get(b.Address()); !found || current != b {
-			m = m.Set(b.Address(), b)
+	if old != nil && old != next {
+		switch d := old.(type) {
+		case *EventTrigger:
+			if d != nil {
+				x.eventTriggers = x.eventTriggers.Delete(d.Address())
+			}
+		case *Subscription:
+			if d != nil {
+				x.subscriptions = x.subscriptions.Delete(d.Address())
+			}
+		case *ReplicationOrigin:
+			if d != nil {
+				x.replicationOrigins = x.replicationOrigins.Delete(d.Address())
+			}
+		case *Publication:
+			if d != nil {
+				x.publications = x.publications.Delete(d.Address())
+			}
+		case *PublicationRelation:
+			if d != nil {
+				x.publicationRelations = x.publicationRelations.Delete(d.Address())
+			}
+		case *PublicationNamespace:
+			if d != nil {
+				x.publicationNamespaces = x.publicationNamespaces.Delete(d.Address())
+			}
+		case *Extension:
+			if d != nil {
+				x.extensions = x.extensions.Delete(a)
+			}
+		case *ForeignObject:
+			if d != nil {
+				x.foreignObjects = x.foreignObjects.Delete(a)
+			}
+		case *Namespace:
+			if d != nil {
+				x.namespaces = x.namespaces.Delete(a)
+				if d.Temporary != (ids.SessionToken{}) {
+					x.temporaryNamespaces = x.temporaryNamespaces.Delete(d.Address())
+				}
+			}
+		case *Language:
+			if d != nil {
+				x.languages = x.languages.Delete(a)
+			}
+		case *Transform:
+			if d != nil {
+				x.transforms = x.transforms.Delete(a)
+			}
+		case *Statistics:
+			if d != nil {
+				x.statistics = x.statistics.Delete(a)
+			}
+		case *LargeObject:
+			if d != nil {
+				x.largeObjects = x.largeObjects.Delete(a)
+			}
+		case *Database:
+			if d != nil {
+				x.databases = x.databases.Delete(a)
+			}
+		case *Tablespace:
+			if d != nil {
+				x.tablespaces = x.tablespaces.Delete(a)
+			}
+		case *Parameter:
+			if d != nil {
+				x.parameters = x.parameters.Delete(a)
+			}
 		}
 	}
-	return m
-}
-
-// ofKind selects the descriptors of kind T for reindex.
-func ofKind[T Descriptor](d Descriptor) (T, bool) {
-	t, ok := d.(T)
-	return t, ok
+	if next != nil && old != next {
+		switch d := next.(type) {
+		case *EventTrigger:
+			if d != nil {
+				x.eventTriggers = x.eventTriggers.Set(d.Address(), d)
+			}
+		case *Subscription:
+			if d != nil {
+				x.subscriptions = x.subscriptions.Set(d.Address(), d)
+			}
+		case *ReplicationOrigin:
+			if d != nil {
+				x.replicationOrigins = x.replicationOrigins.Set(d.Address(), d)
+			}
+		case *Publication:
+			if d != nil {
+				x.publications = x.publications.Set(d.Address(), d)
+			}
+		case *PublicationRelation:
+			if d != nil {
+				x.publicationRelations = x.publicationRelations.Set(d.Address(), d)
+			}
+		case *PublicationNamespace:
+			if d != nil {
+				x.publicationNamespaces = x.publicationNamespaces.Set(d.Address(), d)
+			}
+		case *Extension:
+			if d != nil {
+				x.extensions = x.extensions.Set(a, d)
+			}
+		case *ForeignObject:
+			if d != nil {
+				x.foreignObjects = x.foreignObjects.Set(a, d)
+			}
+		case *Namespace:
+			if d != nil {
+				x.namespaces = x.namespaces.Set(a, d)
+				if d.Temporary != (ids.SessionToken{}) {
+					x.temporaryNamespaces = x.temporaryNamespaces.Set(d.Address(), d)
+				}
+			}
+		case *Language:
+			if d != nil {
+				x.languages = x.languages.Set(a, d)
+			}
+		case *Transform:
+			if d != nil {
+				x.transforms = x.transforms.Set(a, d)
+			}
+		case *Statistics:
+			if d != nil {
+				x.statistics = x.statistics.Set(a, d)
+			}
+		case *LargeObject:
+			if d != nil {
+				x.largeObjects = x.largeObjects.Set(a, d)
+			}
+		case *Database:
+			if d != nil {
+				x.databases = x.databases.Set(a, d)
+			}
+		case *Tablespace:
+			if d != nil {
+				x.tablespaces = x.tablespaces.Set(a, d)
+			}
+		case *Parameter:
+			if d != nil {
+				x.parameters = x.parameters.Set(a, d)
+			}
+		}
+	}
+	s.updateForeignKeyActionOwners(old, next)
+	s.updateExtensionMembers(a, old, next)
+	s.updateShared(a, next)
 }
 
 // RemoveDescriptor deletes the descriptor at a.

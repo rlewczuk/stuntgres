@@ -83,7 +83,7 @@ func (e *Engine) SetDatabaseRecoveryConflicts(ctx context.Context, database stri
 		return err
 	}
 	var desc *catalog.Database
-	for _, d := range catalog.OfKind[*catalog.Database](e.Catalog.Current().Descriptors()) {
+	for _, d := range e.Catalog.Current().Databases() {
 		if d.Name() == database {
 			desc = d
 			break

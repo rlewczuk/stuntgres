@@ -37,7 +37,7 @@ func KeepTriggers(list []Trigger, targets []ids.ObjectAddress) []Trigger {
 
 // TriggerParent finds the owning relation of an exact attached trigger identity.
 func TriggerParent(read catalog.Read, address ids.ObjectAddress) (*catalog.Relation, Trigger) {
-	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
+	for _, relation := range read.Relations() {
 		for _, t := range TriggersOf(relation) {
 			if address == (ids.ObjectAddress{ClassID: 2620, ObjectID: t.OID()}) {
 				return relation, t

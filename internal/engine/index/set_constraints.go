@@ -16,7 +16,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 	for i := range path.Count() {
 		namespace := path.At(i)
 		matched := false
-		for _, parent := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for _, parent := range view.Relations() {
 			if parent.Namespace() != namespace || parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation {
 				continue
 			}
@@ -103,7 +103,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 func SelectInheritedConstraints(view catalog.Read, selected map[ids.OID]bool) {
 	for changed := true; changed; {
 		changed = false
-		for _, parent := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for _, parent := range view.Relations() {
 			for _, c := range parent.Constraints.Exclusion {
 				if c.Parent != 0 && selected[c.Parent] && !selected[c.OID] {
 					selected[c.OID] = true

@@ -155,7 +155,7 @@ func (e *Engine) catalogFrontierExtraLocked(
 		return peers, nil, dbs, nil
 	case pgcatalog.StatisticOID:
 		var addrs []ids.ObjectAddress
-		for _, rel := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for _, rel := range view.Relations() {
 			if err := ctx.Err(); err != nil {
 				return nil, nil, nil, err
 			}
@@ -172,7 +172,7 @@ func (e *Engine) catalogFrontierExtraLocked(
 	case pgcatalog.StatisticExtDataOID:
 		seen := make(map[ids.ObjectAddress]struct{})
 		var addrs []ids.ObjectAddress
-		for _, stat := range catalog.OfKind[*catalog.Statistics](view.Descriptors()) {
+		for _, stat := range view.StatisticsDescriptors() {
 			if err := ctx.Err(); err != nil {
 				return nil, nil, nil, err
 			}

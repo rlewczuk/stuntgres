@@ -14,7 +14,7 @@ import (
 func emitDumpReplicaIdentity(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var relations []*catalog.Relation
 	selected := make(map[ids.ObjectAddress]string)
-	for _, r := range catalog.OfKind[*catalog.Relation](s.OriginalCatalog.Descriptors()) {
+	for _, r := range s.OriginalCatalog.Relations() {
 		if r.SQLIndex != nil && r.SQLIndex.ReplicaIdentity {
 			selected[r.SQLIndex.Parent] = r.Name()
 		}

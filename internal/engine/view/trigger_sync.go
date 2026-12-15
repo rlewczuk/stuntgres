@@ -249,7 +249,7 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 		visited[address] = true
 		return nil
 	}
-	for _, relation := range catalog.OfKind[*catalog.Relation](read.Descriptors()) {
+	for _, relation := range read.Relations() {
 		if err := sync(relation); err != nil {
 			return err
 		}

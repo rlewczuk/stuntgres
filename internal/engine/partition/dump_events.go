@@ -19,7 +19,7 @@ import (
 // roots also stay absent while ATTACH could consume the wrong physical backing.
 func dumpLateIndexTables(view catalog.Read) map[ids.ObjectAddress]bool {
 	late := make(map[ids.ObjectAddress]bool)
-	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, idx := range view.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.Constraint != nil {
 			continue
 		}
@@ -262,7 +262,7 @@ func protectedBackingEdges(ctx context.Context, view catalog.Read, graph dump.Gr
 			}
 			// Actual replay OIDs follow these declarations, not source OIDs:
 			// each parent consumes its captured backing before detached rivals.
-			for _, candidate := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+			for _, candidate := range view.Relations() {
 				if !dumpOrdinaryIndexReplay(candidate) || candidate.SQLIndex.Parent != child.Address() ||
 					!candidate.SQLIndex.Ready || !candidate.SQLIndex.Live || sets.autoBackings[candidate.Address().ObjectID] {
 					continue
@@ -930,7 +930,7 @@ func indexAttachmentEdges(graph dump.Graph, indexes []*catalog.Relation, sets in
 		table := view.MustRelation(idx.SQLIndex.Parent)
 		graph.Add(dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion}, dump.Event{OID: idx.Address().ObjectID})
 	}
-	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, idx := range view.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) {
 			continue
 		}

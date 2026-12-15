@@ -414,7 +414,7 @@ func remapParentConstraintReferences(
 	constraintMapping map[ids.ObjectAddress]ids.ObjectAddress,
 	triggerMapping map[ids.OID]ids.OID,
 ) error {
-	for address, d := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+	for address, d := range next.Relations() {
 		if !d.HasTriggers() {
 			continue
 		}
@@ -441,7 +441,7 @@ func remapParentConstraintReferences(
 			next.SetDescriptor(address, &copy)
 		}
 	}
-	for _, table := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+	for _, table := range next.Relations() {
 		if len(table.Constraints.Unique) == 0 && len(table.Constraints.Exclusion) == 0 && len(table.Constraints.ForeignKeys) == 0 {
 			continue
 		}
@@ -491,7 +491,7 @@ func remapParentConstraintReferences(
 		}
 	}
 	if len(constraintMapping) != 0 {
-		for address, parent := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+		for address, parent := range next.Relations() {
 			if len(stored.RulesOf(parent)) == 0 {
 				continue
 			}

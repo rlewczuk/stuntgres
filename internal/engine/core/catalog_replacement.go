@@ -182,7 +182,7 @@ func (e *Engine) replaceCatalogContents(
 		}
 		if hasHierarchy {
 			candidate := e.Catalog.Read(next)
-			for _, relation := range catalog.OfKind[*catalog.Relation](next.Descriptors()) {
+			for _, relation := range next.Relations() {
 				if catalog.HierarchyRelation(relation) {
 					if err := partition.ValidateDescriptor(candidate, relation); err != nil {
 						return ChangeSet{}, err

@@ -69,13 +69,13 @@ func (e *Engine) CaptureClusterImageLocked() (ClusterImage, []*Engine, error) {
 	}
 	view := targets[0].Catalog.Current()
 	roles := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
-	for _, d := range catalog.OfKind[*catalog.Tablespace](view.Descriptors()) {
+	for _, d := range view.Tablespaces() {
 		if err := access.ValidateACL(roles, d); err != nil {
 			return ClusterImage{}, nil, err
 		}
 		image.Tablespaces = append(image.Tablespaces, d.ClusterImage())
 	}
-	for _, d := range catalog.OfKind[*catalog.Parameter](view.Descriptors()) {
+	for _, d := range view.Parameters() {
 		if err := access.ValidateACL(roles, d); err != nil {
 			return ClusterImage{}, nil, err
 		}

@@ -40,7 +40,7 @@ func analyzeTargets(s *core.StatementScope, raw *parser.Analyze) ([]analyzeTarge
 	}
 	var targets []analyzeTarget
 	if len(raw.Targets) == 0 {
-		for _, relation := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+		for _, relation := range auth.Catalog.Relations() {
 			if (table.VacuumHeap(relation) || relation.Partition != nil) &&
 				!table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, relation) {
 				allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, relation)

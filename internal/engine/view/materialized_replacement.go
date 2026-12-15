@@ -149,7 +149,7 @@ func CheckMaterializedRows(d *catalog.Relation, rows [][]sqltype.Value) error {
 // MaterializedIndexCount counts the indexes of parent in base.
 func MaterializedIndexCount(base catalog.Read, parent ids.ObjectAddress) int {
 	count := 0
-	for _, index := range catalog.OfKind[*catalog.Relation](base.Descriptors()) {
+	for _, index := range base.Relations() {
 		if index.SQLIndex != nil && index.SQLIndex.Parent == parent {
 			count++
 		}

@@ -345,7 +345,7 @@ func (receipt *RestoredInheritedForeignKey) Unchanged(view catalog.Read) bool {
 		return false
 	}
 	seen := 0
-	for address, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for address, index := range view.Relations() {
 		if index.SQLIndex == nil || index.SQLIndex.Parent != target.Address() {
 			continue
 		}

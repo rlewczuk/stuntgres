@@ -14,7 +14,7 @@ import (
 // not wait for unrelated keys, omitted TEMP objects, or synthetic catalog nodes.
 func PhysicalNotNullDumpDependencies(r dump.Resolver, view catalog.Read, graph dump.Graph) error {
 	var deferred map[ids.ObjectAddress]*catalog.Relation
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if len(table.Constraints.PhysicalNotNull) == 0 {
 			continue
 		}
@@ -39,7 +39,7 @@ func PhysicalNotNullDumpDependencies(r dump.Resolver, view catalog.Read, graph d
 	if len(deferred) == 0 {
 		return nil
 	}
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, relation := range view.Relations() {
 		event := dump.Event{OID: relation.Address().ObjectID}
 		if _, emitted := graph[event]; !emitted {
 			continue

@@ -52,7 +52,7 @@ func RebuildAlterForeignKeys(h ddl.Host, parent *catalog.Relation, transformatio
 		return parent, nil
 	}
 	view := h.StageRead()
-	for _, old := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, old := range view.Relations() {
 		if len(old.Constraints.ForeignKeys) == 0 {
 			continue
 		}

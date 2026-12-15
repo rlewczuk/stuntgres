@@ -33,7 +33,7 @@ func stageReplicaIdentity(e *core.Engine, stage *core.CatalogStage, old *catalog
 	}
 	next := *old
 	next.ReplicaIdentity = action.ReplicaIdentity
-	for _, idx := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, idx := range view.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.Parent != old.Address() {
 			continue
 		}

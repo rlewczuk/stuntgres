@@ -190,7 +190,7 @@ func reindexRelationConcurrent(
 		oldIndexRefs = []ids.ObjectRef{singleIdxRef}
 	} else {
 		var all []*catalog.Relation
-		for _, idx := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+		for _, idx := range auth.Catalog.Relations() {
 			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
 				continue
 			}
@@ -718,7 +718,7 @@ func remapSwappedIndexConstraintsLocked(
 		}
 	}
 
-	for _, rel := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, rel := range view.Relations() {
 		if rel.Address() == parent.Address() || len(rel.Constraints.ForeignKeys) == 0 {
 			continue
 		}

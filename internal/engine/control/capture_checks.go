@@ -36,12 +36,12 @@ func (scope DumpScope) CheckPortable(state *catalog.State) error {
 	if scope != FixtureDump {
 		var orphan *catalog.Relation
 		selected := make(map[ids.ObjectAddress]bool)
-		for _, relation := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+		for _, relation := range state.Relations() {
 			if relation.SQLIndex != nil && relation.SQLIndex.ReplicaIdentity {
 				selected[relation.SQLIndex.Parent] = true
 			}
 		}
-		for _, relation := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+		for _, relation := range state.Relations() {
 			if relation.ReplicaIdentity == parser.ReplicaIdentityIndex && !selected[relation.Address()] &&
 				state.MustNamespace(relation.Namespace()).Temporary == (ids.SessionToken{}) &&
 				(orphan == nil || relation.Address().ObjectID < orphan.Address().ObjectID) {
@@ -55,7 +55,7 @@ func (scope DumpScope) CheckPortable(state *catalog.State) error {
 	}
 	var invalid *catalog.Relation
 	var invalidSchema string
-	for _, index := range catalog.OfKind[*catalog.Relation](state.Descriptors()) {
+	for _, index := range state.Relations() {
 		if index.SQLIndex == nil {
 			continue
 		}

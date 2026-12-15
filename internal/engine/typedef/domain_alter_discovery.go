@@ -92,7 +92,7 @@ func DomainUsesAt(view catalog.Read, target ids.ObjectAddress, path []ids.Object
 		}
 	}
 	var relations []*catalog.Relation
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, relation := range view.Relations() {
 		relations = append(relations, relation)
 	}
 	slices.SortFunc(relations, func(a, b *catalog.Relation) int {

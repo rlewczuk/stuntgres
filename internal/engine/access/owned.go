@@ -46,7 +46,7 @@ func OwnershipRelationLocks(view catalog.Read, roots []ids.ObjectAddress, policy
 			}
 		}
 	}
-	for a, r := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for a, r := range view.Relations() {
 		if r.SQLIndex != nil && group[r.SQLIndex.Parent] {
 			group[a] = true
 		}
@@ -59,7 +59,7 @@ func OwnershipRelationLocks(view catalog.Read, roots []ids.ObjectAddress, policy
 		}
 	}
 	if len(policySources) != 0 {
-		for a, r := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+		for a, r := range view.Relations() {
 			if group[a] {
 				continue
 			}

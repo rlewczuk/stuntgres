@@ -28,7 +28,7 @@ func TypedClosure(view catalog.Read, source ids.ObjectAddress) map[ids.ObjectAdd
 			visit(child)
 		}
 	}
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if table.OfType == source {
 			visit(table)
 		}
@@ -41,7 +41,7 @@ func TypedClosure(view catalog.Read, source ids.ObjectAddress) map[ids.ObjectAdd
 	for _, descriptor := range result {
 		rowTypes = append(rowTypes, descriptor.(*catalog.Relation).RowType)
 	}
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if !table.RelationKind.Stored() || result[table.Address()] != nil {
 			continue
 		}
@@ -77,7 +77,7 @@ func TypedPropagationOrder(view catalog.Read, source ids.ObjectAddress) []*catal
 			selectTable(child)
 		}
 	}
-	for _, table := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, table := range view.Relations() {
 		if table.OfType == source {
 			selectTable(table)
 		}

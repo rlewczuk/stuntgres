@@ -23,7 +23,7 @@ type ExternalRequirement struct {
 func ExternalRequirements(view catalog.Read, dblink, postgres *catalog.ExternalSQLProviderDefinition) []ExternalRequirement {
 	var required []ExternalRequirement
 	dblinkRequired, postgresRequired := false, false
-	for _, descriptor := range view.Descriptors() {
+	for _, descriptor := range view.UnseededDescriptors() {
 		if installation, ok := catalog.OriginInstallation(descriptor); ok && installation.Provider == "dblink" {
 			dblinkRequired = true
 		}

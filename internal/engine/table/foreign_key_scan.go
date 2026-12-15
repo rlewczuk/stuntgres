@@ -95,7 +95,7 @@ func ResolveAlterForeignKeys(child *catalog.Relation, scheduled []AlterForeignKe
 // address declares or is referenced by, in view's descriptor order.
 func ReferencingForeignKeys(view catalog.Read, address ids.ObjectAddress) []ForeignKeyCheck {
 	var checks []ForeignKeyCheck
-	for _, child := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, child := range view.Relations() {
 		for _, f := range child.Constraints.ForeignKeys {
 			if f.NotValid || child.Address() != address && f.Target != address {
 				continue

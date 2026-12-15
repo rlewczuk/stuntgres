@@ -17,7 +17,7 @@ import (
 )
 
 func HasHashPartition(snapshot *catalog.State) bool {
-	for _, relation := range catalog.OfKind[*catalog.Relation](snapshot.Descriptors()) {
+	for _, relation := range snapshot.Relations() {
 		if relation.Partition != nil && relation.Partition.Strategy == parser.PartitionHash {
 			return true
 		}

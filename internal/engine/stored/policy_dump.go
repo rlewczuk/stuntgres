@@ -13,7 +13,7 @@ import (
 
 func PolicyDumpGroups(ctx context.Context, view catalog.Read, roles authorization.Read) ([]dump.Group, error) {
 	var groups []dump.Group
-	for _, d := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, d := range view.Relations() {
 		if len(d.Security.Policies) == 0 {
 			continue
 		}

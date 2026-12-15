@@ -56,7 +56,7 @@ func foreignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]i
 func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32, withPeriod bool) (*catalog.Relation, error) {
 	var found *catalog.Relation
 	var deferred, temporal error
-	for _, index := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, index := range view.Relations() {
 		if index.SQLIndex == nil {
 			continue
 		}

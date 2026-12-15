@@ -36,12 +36,8 @@ func capturePGNamespace(in Input) ([][]sqltype.Value, error) {
 	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign namespace owner authority")
 	}
-	count := 0
-	for range catalog.OfKind[*catalog.Namespace](view.Descriptors()) {
-		count++
-	}
-	rows := make([][]sqltype.Value, 0, count)
-	for address, ns := range catalog.OfKind[*catalog.Namespace](view.Descriptors()) {
+	rows := make([][]sqltype.Value, 0, view.NamespaceCount())
+	for address, ns := range view.Namespaces() {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

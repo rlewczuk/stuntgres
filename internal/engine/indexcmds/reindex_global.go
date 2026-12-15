@@ -180,7 +180,7 @@ func selectReindexGlobalTargetsLocked(
 	nsAddr ids.ObjectAddress,
 	params index.ReindexParams,
 ) (targets []ids.ObjectRef, skippedConcurrentSystem, skippedTablespaceSystem bool, err error) {
-	for _, d := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+	for _, d := range auth.Catalog.Relations() {
 		if d.VirtualView || d.Foreign != nil {
 			continue
 		}
@@ -263,7 +263,7 @@ func reindexGlobalSystemTable(
 		return nil
 	}
 	var indexRefs []ids.ObjectRef
-	for addr, idx := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+	for addr, idx := range auth.Catalog.Relations() {
 		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
 			continue
 		}
@@ -351,7 +351,7 @@ func reindexSingleTableOrdinary(
 		}
 		indexRefs = []ids.ObjectRef{singleIdxRef}
 	} else {
-		for addr, idx := range catalog.OfKind[*catalog.Relation](auth.Catalog.Descriptors()) {
+		for addr, idx := range auth.Catalog.Relations() {
 			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
 				continue
 			}

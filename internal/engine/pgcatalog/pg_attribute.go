@@ -120,7 +120,10 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 			count += 6
 		}
 	}
+	const attributeColumns = 25
 	rows := make([][]sqltype.Value, 0, count)
+	values := make([]sqltype.Value, count*attributeColumns)
+	at := 0
 	for _, relation := range view.Relations() {
 		if rejected(relation) {
 			continue
@@ -129,8 +132,10 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			row, err := AttributeRow(in.CatalogOwner, roles, source, relation, metadata)
-			if err != nil {
+			base := at * attributeColumns
+			row := values[base : base+attributeColumns : base+attributeColumns]
+			at++
+			if err := fillAttributeRow(row, in.CatalogOwner, roles, source, relation, metadata); err != nil {
 				return err
 			}
 			rows = append(rows, row)
@@ -159,31 +164,8 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 			}
 		}
 		if HasSystemAttributes(view, relation) {
-			for _, system := range [...]struct {
-				name   string
-				oid    uint32
-				number int32
-				length int16
-				byval  bool
-				align  string
-			}{
-				{"tableoid", 26, -6, 4, true, "i"},
-				{"cmax", 29, -5, 4, true, "i"},
-				{"xmax", 28, -4, 4, true, "i"},
-				{"cmin", 29, -3, 4, true, "i"},
-				{"xmin", 28, -2, 4, true, "i"},
-				{"ctid", 27, -1, 6, false, "s"},
-			} {
-				metadata := catalog.AttributeMetadata{
-					Name:    system.name,
-					TypeID:  system.oid,
-					Number:  system.number,
-					Facts:   sqltype.PostgreSQLAttributeFacts{Length: system.length, ByValue: system.byval, Alignment: system.align, Storage: "p"},
-					Typmod:  -1,
-					NotNull: true,
-					Local:   true,
-				}
-				if err := appendRow(metadata); err != nil {
+			for i := range systemAttributeMetadata {
+				if err := appendRow(systemAttributeMetadata[i]); err != nil {
 					return nil, err
 				}
 			}
@@ -192,12 +174,35 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 	return rows, nil
 }
 
+var systemAttributeMetadata = [6]catalog.AttributeMetadata{
+	{Name: "tableoid", TypeID: 26, Number: -6, Facts: sqltype.PostgreSQLAttributeFacts{Length: 4, ByValue: true, Alignment: "i", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+	{Name: "cmax", TypeID: 29, Number: -5, Facts: sqltype.PostgreSQLAttributeFacts{Length: 4, ByValue: true, Alignment: "i", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+	{Name: "xmax", TypeID: 28, Number: -4, Facts: sqltype.PostgreSQLAttributeFacts{Length: 4, ByValue: true, Alignment: "i", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+	{Name: "cmin", TypeID: 29, Number: -3, Facts: sqltype.PostgreSQLAttributeFacts{Length: 4, ByValue: true, Alignment: "i", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+	{Name: "xmin", TypeID: 28, Number: -2, Facts: sqltype.PostgreSQLAttributeFacts{Length: 4, ByValue: true, Alignment: "i", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+	{Name: "ctid", TypeID: 27, Number: -1, Facts: sqltype.PostgreSQLAttributeFacts{Length: 6, ByValue: false, Alignment: "s", Storage: "p"}, Typmod: -1, NotNull: true, Local: true},
+}
+
 func AttributeRow(
 	owner *catalog.Owner,
 	roles authorization.Read,
 	source, relation *catalog.Relation,
 	metadata catalog.AttributeMetadata,
 ) ([]sqltype.Value, error) {
+	row := make([]sqltype.Value, 25)
+	if err := fillAttributeRow(row, owner, roles, source, relation, metadata); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+func fillAttributeRow(
+	row []sqltype.Value,
+	owner *catalog.Owner,
+	roles authorization.Read,
+	source, relation *catalog.Relation,
+	metadata catalog.AttributeMetadata,
+) error {
 	var failure error
 	checked := func(value sqltype.Value, err error) sqltype.Value {
 		if failure == nil {
@@ -216,33 +221,31 @@ func AttributeRow(
 			acl = checked(ClassACL(owner, roles, source.Columns[21].Usage.Type, value))
 		}
 	}
-	row := []sqltype.Value{
-		oid(0, uint32(relation.Address().ObjectID)),
-		text(1, metadata.Name),
-		oid(2, metadata.TypeID),
-		integer(3, int64(metadata.Facts.Length)),
-		integer(4, int64(metadata.Number)),
-		integer(5, int64(metadata.Typmod)),
-		integer(6, int64(metadata.Dimensions)),
-		boolean(7, metadata.Facts.ByValue),
-		text(8, metadata.Facts.Alignment),
-		text(9, metadata.Facts.Storage),
-		text(10, metadata.Compression),
-		boolean(11, metadata.NotNull),
-		boolean(12, metadata.HasDefault),
-		boolean(13, false),
-		text(14, metadata.Identity),
-		text(15, metadata.Generated),
-		boolean(16, metadata.Dropped),
-		boolean(17, metadata.Local),
-		integer(18, metadata.Inheritance),
-		oid(19, metadata.Collation),
-		null(20),
-		acl,
-		null(22),
-		null(23),
-		sqltype.CatalogResultNull(source.Columns[24].Usage),
-	}
+	row[0] = oid(0, uint32(relation.Address().ObjectID))
+	row[1] = text(1, metadata.Name)
+	row[2] = oid(2, metadata.TypeID)
+	row[3] = integer(3, int64(metadata.Facts.Length))
+	row[4] = integer(4, int64(metadata.Number))
+	row[5] = integer(5, int64(metadata.Typmod))
+	row[6] = integer(6, int64(metadata.Dimensions))
+	row[7] = boolean(7, metadata.Facts.ByValue)
+	row[8] = text(8, metadata.Facts.Alignment)
+	row[9] = text(9, metadata.Facts.Storage)
+	row[10] = text(10, metadata.Compression)
+	row[11] = boolean(11, metadata.NotNull)
+	row[12] = boolean(12, metadata.HasDefault)
+	row[13] = boolean(13, false)
+	row[14] = text(14, metadata.Identity)
+	row[15] = text(15, metadata.Generated)
+	row[16] = boolean(16, metadata.Dropped)
+	row[17] = boolean(17, metadata.Local)
+	row[18] = integer(18, metadata.Inheritance)
+	row[19] = oid(19, metadata.Collation)
+	row[20] = null(20)
+	row[21] = acl
+	row[22] = null(22)
+	row[23] = null(23)
+	row[24] = sqltype.CatalogResultNull(source.Columns[24].Usage)
 	if metadata.Number > 0 && !metadata.Dropped {
 		configuration := relation.ColumnMeta.Statistics[metadata.Number]
 		if configuration.TargetSet {
@@ -260,5 +263,5 @@ func AttributeRow(
 	if relation.Foreign != nil && metadata.Number > 0 && !metadata.Dropped {
 		row[23] = checked(foreignOptionsValue(source.Columns[23].Usage.Type, relation.Foreign.Columns[metadata.Number]))
 	}
-	return row, failure
+	return failure
 }

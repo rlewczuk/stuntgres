@@ -232,6 +232,16 @@ type derivedIndexes struct {
 	publications           util.PersistentMap[ids.ObjectAddress, *Publication]
 	publicationRelations   util.PersistentMap[ids.ObjectAddress, *PublicationRelation]
 	publicationNamespaces  util.PersistentMap[ids.ObjectAddress, *PublicationNamespace]
+	extensions             util.PersistentMap[ids.ObjectAddress, *Extension]
+	foreignObjects         util.PersistentMap[ids.ObjectAddress, *ForeignObject]
+	namespaces             util.PersistentMap[ids.ObjectAddress, *Namespace]
+	languages              util.PersistentMap[ids.ObjectAddress, *Language]
+	transforms             util.PersistentMap[ids.ObjectAddress, *Transform]
+	statistics             util.PersistentMap[ids.ObjectAddress, *Statistics]
+	largeObjects           util.PersistentMap[ids.ObjectAddress, *LargeObject]
+	databases              util.PersistentMap[ids.ObjectAddress, *Database]
+	tablespaces            util.PersistentMap[ids.ObjectAddress, *Tablespace]
+	parameters             util.PersistentMap[ids.ObjectAddress, *Parameter]
 	foreignKeyActionOwners foreignKeyActionIndex
 	extensionMembers       util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress] // See extension_member_index.go.
 	temporaryNamespaces    util.PersistentMap[ids.ObjectAddress, *Namespace]

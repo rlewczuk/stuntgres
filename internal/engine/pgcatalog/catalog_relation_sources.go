@@ -26,7 +26,9 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 		}
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
+	const indexColumns = 21
 	rows := make([][]sqltype.Value, 0, len(relations))
+	values := make([]sqltype.Value, len(relations)*indexColumns)
 	var captureErr error
 
 	oid := func(i int, n uint32) sqltype.Value {
@@ -45,38 +47,37 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 		return value
 	}
 	boolean := func(i int, b bool) sqltype.Value { return sqltype.Boolean(source.Columns[i].Usage.Type, b) }
-	for _, relation := range relations {
+	for idx, relation := range relations {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if relation.SQLIndex != nil {
-			facts, err := in.Runtime.IndexMetadata(
-				ctx,
-				view,
-				relation,
-				[6]*sqltype.Descriptor{
-					source.Columns[15].Usage.Type,
-					source.Columns[16].Usage.Type,
-					source.Columns[17].Usage.Type,
-					source.Columns[18].Usage.Type,
-					source.Columns[19].Usage.Type,
-					source.Columns[20].Usage.Type,
-				},
-			)
-			if err != nil {
-				return nil, err
-			}
-			rows = append(rows, []sqltype.Value{
-				oid(0, uint32(facts.IndexRelID)), oid(1, uint32(facts.IndRelID)),
-				integer(2, facts.IndNatts), integer(3, facts.IndNKeyAtts),
-				boolean(4, facts.IndIsUnique), boolean(5, facts.IndNullsNotDistinct),
-				boolean(6, facts.IndIsPrimary), boolean(7, facts.IndIsExclusion),
-				boolean(8, facts.IndImmediate), boolean(9, facts.IndIsClustered),
-				boolean(10, facts.IndIsValid), boolean(11, facts.IndCheckXmin),
-				boolean(12, facts.IndIsReady), boolean(13, facts.IndIsLive), boolean(14, facts.IndIsReplIdent),
-				facts.IndKey, facts.IndCollation, facts.IndClass, facts.IndOption, facts.IndexExpressions, facts.Predicate,
-			})
+		facts, err := in.Runtime.IndexMetadata(
+			ctx,
+			view,
+			relation,
+			[6]*sqltype.Descriptor{
+				source.Columns[15].Usage.Type,
+				source.Columns[16].Usage.Type,
+				source.Columns[17].Usage.Type,
+				source.Columns[18].Usage.Type,
+				source.Columns[19].Usage.Type,
+				source.Columns[20].Usage.Type,
+			},
+		)
+		if err != nil {
+			return nil, err
 		}
+		base := idx * indexColumns
+		row := values[base : base+indexColumns : base+indexColumns]
+		row[0], row[1] = oid(0, uint32(facts.IndexRelID)), oid(1, uint32(facts.IndRelID))
+		row[2], row[3] = integer(2, facts.IndNatts), integer(3, facts.IndNKeyAtts)
+		row[4], row[5] = boolean(4, facts.IndIsUnique), boolean(5, facts.IndNullsNotDistinct)
+		row[6], row[7] = boolean(6, facts.IndIsPrimary), boolean(7, facts.IndIsExclusion)
+		row[8], row[9] = boolean(8, facts.IndImmediate), boolean(9, facts.IndIsClustered)
+		row[10], row[11] = boolean(10, facts.IndIsValid), boolean(11, facts.IndCheckXmin)
+		row[12], row[13], row[14] = boolean(12, facts.IndIsReady), boolean(13, facts.IndIsLive), boolean(14, facts.IndIsReplIdent)
+		row[15], row[16], row[17], row[18], row[19], row[20] = facts.IndKey, facts.IndCollation, facts.IndClass, facts.IndOption, facts.IndexExpressions, facts.Predicate
+		rows = append(rows, row)
 		if captureErr != nil {
 			return nil, captureErr
 		}
@@ -167,7 +168,6 @@ func capturePGClass(in Input) ([][]sqltype.Value, error) {
 		return nil, ctx.Err()
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
-	rows := make([][]sqltype.Value, 0, len(relations))
 	// Derive FK-side metadata once for this capture, not once per catalog row.
 	var foreignKeyTriggers map[ids.ObjectAddress]bool
 	for fact := range catalog.ForeignKeyTriggerFacts(view) {
@@ -180,15 +180,20 @@ func capturePGClass(in Input) ([][]sqltype.Value, error) {
 		foreignKeyTriggers[fact.Relation] = true
 	}
 
-	for _, relation := range relations {
+	const classColumns = 34
+	rows := make([][]sqltype.Value, len(relations))
+	values := make([]sqltype.Value, len(relations)*classColumns)
+	var aclCache classACLCache
+	for i, relation := range relations {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		row, err := classRow(in, relation, relation.HasTriggers() || foreignKeyTriggers[relation.Address()])
-		if err != nil {
+		base := i * classColumns
+		row := values[base : base+classColumns : base+classColumns]
+		if err := fillClassRow(row, in, relation, relation.HasTriggers() || foreignKeyTriggers[relation.Address()], &aclCache); err != nil {
 			return nil, err
 		}
-		rows = append(rows, row)
+		rows[i] = row
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

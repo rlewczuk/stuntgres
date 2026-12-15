@@ -22,7 +22,7 @@ type replayInstallation struct {
 
 func (s *dumpScript) installations() ([]replayInstallation, error) {
 	cohorts := map[ids.ObjectAddress]replayInstallation{}
-	for _, ext := range catalog.OfKind[*catalog.Extension](s.Catalog.Descriptors()) {
+	for _, ext := range s.Catalog.Extensions() {
 		if !ext.Installation.Valid() {
 			return nil, extension.InvalidProviderDescriptor()
 		}

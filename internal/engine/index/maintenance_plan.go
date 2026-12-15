@@ -128,7 +128,7 @@ func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment
 			g.Descriptors[parent] = current.MustRelation(parent)
 			if v.Kind.Text == "table" {
 				g.IndexSets = map[ids.ObjectAddress]int{parent: 0}
-				for address, index := range catalog.OfKind[*catalog.Relation](current.Descriptors()) {
+				for address, index := range current.Relations() {
 					if index.SQLIndex == nil || index.SQLIndex.Parent != parent {
 						continue
 					}

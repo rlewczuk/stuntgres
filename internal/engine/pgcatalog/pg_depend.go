@@ -152,12 +152,15 @@ func capturePGDepend(in Input) ([][]sqltype.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := make([][]sqltype.Value, 0, len(edges))
-	for _, edge := range edges {
+	const dependColumns = 7
+	rows := make([][]sqltype.Value, len(edges))
+	values := make([]sqltype.Value, len(edges)*dependColumns)
+	for idx, edge := range edges {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		row := make([]sqltype.Value, 7)
+		base := idx * dependColumns
+		row := values[base : base+dependColumns : base+dependColumns]
 		for i, n := range [6]int64{
 			int64(edge.Dependent.ClassID),
 			int64(edge.Dependent.ObjectID),
@@ -175,8 +178,8 @@ func capturePGDepend(in Input) ([][]sqltype.Value, error) {
 				return nil, err
 			}
 		}
-		row[6] = sqltype.String(source.Columns[6].Usage.Type, string(edge.DepType))
-		rows = append(rows, row)
+		row[6] = sqltype.String(source.Columns[6].Usage.Type, asciiByteString(byte(edge.DepType)))
+		rows[idx] = row
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

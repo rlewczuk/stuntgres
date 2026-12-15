@@ -197,6 +197,69 @@ func (r Read) Relations() iter.Seq2[ids.ObjectAddress, *Relation] { return r.sta
 // Indexes is Relations for the indexes of stored relations.
 func (r Read) Indexes() iter.Seq2[ids.ObjectAddress, *Relation] { return r.state.Indexes() }
 
+func (s *State) Extensions() iter.Seq2[ids.ObjectAddress, *Extension] {
+	return s.derived.extensions.All()
+}
+func (r Read) Extensions() iter.Seq2[ids.ObjectAddress, *Extension] {
+	return r.state.derived.extensions.All()
+}
+func (s *State) ForeignObjects() iter.Seq2[ids.ObjectAddress, *ForeignObject] {
+	return s.derived.foreignObjects.All()
+}
+func (r Read) ForeignObjects() iter.Seq2[ids.ObjectAddress, *ForeignObject] {
+	return r.state.derived.foreignObjects.All()
+}
+func (s *State) Namespaces() iter.Seq2[ids.ObjectAddress, *Namespace] {
+	return s.derived.namespaces.All()
+}
+func (r Read) Namespaces() iter.Seq2[ids.ObjectAddress, *Namespace] {
+	return r.state.derived.namespaces.All()
+}
+func (s *State) NamespaceCount() int { return s.derived.namespaces.Len() }
+func (r Read) NamespaceCount() int   { return r.state.derived.namespaces.Len() }
+func (s *State) Languages() iter.Seq2[ids.ObjectAddress, *Language] {
+	return s.derived.languages.All()
+}
+func (r Read) Languages() iter.Seq2[ids.ObjectAddress, *Language] {
+	return r.state.derived.languages.All()
+}
+func (s *State) Transforms() iter.Seq2[ids.ObjectAddress, *Transform] {
+	return s.derived.transforms.All()
+}
+func (r Read) Transforms() iter.Seq2[ids.ObjectAddress, *Transform] {
+	return r.state.derived.transforms.All()
+}
+func (s *State) StatisticsDescriptors() iter.Seq2[ids.ObjectAddress, *Statistics] {
+	return s.derived.statistics.All()
+}
+func (r Read) StatisticsDescriptors() iter.Seq2[ids.ObjectAddress, *Statistics] {
+	return r.state.derived.statistics.All()
+}
+func (s *State) LargeObjects() iter.Seq2[ids.ObjectAddress, *LargeObject] {
+	return s.derived.largeObjects.All()
+}
+func (r Read) LargeObjects() iter.Seq2[ids.ObjectAddress, *LargeObject] {
+	return r.state.derived.largeObjects.All()
+}
+func (s *State) Databases() iter.Seq2[ids.ObjectAddress, *Database] {
+	return s.derived.databases.All()
+}
+func (r Read) Databases() iter.Seq2[ids.ObjectAddress, *Database] {
+	return r.state.derived.databases.All()
+}
+func (s *State) Tablespaces() iter.Seq2[ids.ObjectAddress, *Tablespace] {
+	return s.derived.tablespaces.All()
+}
+func (r Read) Tablespaces() iter.Seq2[ids.ObjectAddress, *Tablespace] {
+	return r.state.derived.tablespaces.All()
+}
+func (s *State) Parameters() iter.Seq2[ids.ObjectAddress, *Parameter] {
+	return s.derived.parameters.All()
+}
+func (r Read) Parameters() iter.Seq2[ids.ObjectAddress, *Parameter] {
+	return r.state.derived.parameters.All()
+}
+
 // RelationDescriptors is Relations as descriptors, for walks that take a
 // descriptor iterator but only use relations.
 func (r Read) RelationDescriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {

@@ -216,7 +216,7 @@ func (s *StatementScope) beginDiscardTemporaryLocked(closeCursors bool) (*Catalo
 	}
 	base := auth.Catalog
 	owned := make(map[ids.ObjectAddress]bool)
-	for address, ns := range catalog.OfKind[*catalog.Namespace](base.Descriptors()) {
+	for address, ns := range base.Namespaces() {
 		if ns.Temporary == session.SessionToken {
 			owned[address] = true
 		}

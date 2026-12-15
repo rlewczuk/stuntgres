@@ -29,7 +29,7 @@ func DatabaseTemplateCatalog(view catalog.Read, retainTemporary bool) (catalog.R
 }
 
 func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExtension bool) (catalog.Read, error) {
-	for _, extension := range catalog.OfKind[*catalog.Extension](view.Descriptors()) {
+	for _, extension := range view.Extensions() {
 		namespace, ok := view.Namespace(extension.TargetNamespace)
 		if !ok {
 			return catalog.Read{}, fmt.Errorf("stuntgres: extension namespace is missing")
