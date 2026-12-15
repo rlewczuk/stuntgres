@@ -2,7 +2,8 @@ package ddl
 
 import (
 	"strconv"
-	"unicode/utf8"
+
+	"stuntgres/internal/engine/catalog"
 )
 
 // GeneratedRelationName chooses the name PostgreSQL generates for an implicit
@@ -14,21 +15,8 @@ func GeneratedRelationName(table, column, baseLabel string, used func(string) bo
 		if suffix != 0 {
 			label += strconv.Itoa(suffix)
 		}
-		left, right := len(table), len(column)
-		for left+right > 63-len(label)-2 {
-			if left > right {
-				left--
-			} else {
-				right--
-			}
-		}
-		for left > 0 && left < len(table) && !utf8.RuneStart(table[left]) {
-			left--
-		}
-		for right > 0 && right < len(column) && !utf8.RuneStart(column[right]) {
-			right--
-		}
-		name := table[:left] + "_" + column[:right] + "_" + label
+		clippedTable, clippedColumn := catalog.ClipGeneratedNameParts(table, column, 63-len(label)-2)
+		name := clippedTable + "_" + clippedColumn + "_" + label
 		if !used(name) {
 			return name
 		}

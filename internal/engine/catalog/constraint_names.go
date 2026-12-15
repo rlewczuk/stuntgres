@@ -104,6 +104,29 @@ func RelationConstraintNameExists(d *Relation, name string) bool {
 	return found
 }
 
+// ClipGeneratedNameParts trims table and column to fit within budget bytes
+// while preserving UTF-8 rune boundaries, reducing the right side on ties.
+func ClipGeneratedNameParts(table, column string, budget int) (string, string) {
+	if budget < 0 {
+		budget = 0
+	}
+	left, right := len(table), len(column)
+	for left+right > budget {
+		if left > right {
+			left--
+		} else {
+			right--
+		}
+	}
+	for left > 0 && left < len(table) && !utf8.RuneStart(table[left]) {
+		left--
+	}
+	for right > 0 && right < len(column) && !utf8.RuneStart(column[right]) {
+		right--
+	}
+	return table[:left], column[:right]
+}
+
 func GeneratedConstraintName(table, column, base string, used map[string]bool) string {
 	suffix := 0
 	if base == "" { // A collision on an already-complete name starts at _1.
@@ -114,27 +137,14 @@ func GeneratedConstraintName(table, column, base string, used map[string]bool) s
 		if suffix != 0 {
 			label += strconv.Itoa(suffix)
 		}
-		left, right := len(table), len(column)
 		separators := 1
 		if column != "" {
 			separators++
 		}
-		for left+right > 63-len(label)-separators {
-			if left > right {
-				left--
-			} else {
-				right--
-			}
-		}
-		for left > 0 && left < len(table) && !utf8.RuneStart(table[left]) {
-			left--
-		}
-		for right > 0 && right < len(column) && !utf8.RuneStart(column[right]) {
-			right--
-		}
-		name := table[:left] + "_"
+		clippedTable, clippedColumn := ClipGeneratedNameParts(table, column, 63-len(label)-separators)
+		name := clippedTable + "_"
 		if column != "" {
-			name += column[:right] + "_"
+			name += clippedColumn + "_"
 		}
 		name += label
 		if !used[name] {
