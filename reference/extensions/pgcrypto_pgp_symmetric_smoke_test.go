@@ -16,10 +16,14 @@ func TestReferencePgcryptoPGPSymmetricFeatureSmoke(t *testing.T) {
 		}
 		profile := symProfile{cipher: 9, wrap: 7, digest: 8, mode: 3, session: true, compression: 2}
 		options := symOptions(profile)
+		// Randomized 33-byte AES-256 session keys decrypt byte 0 to 10 (Twofish,
+		// also a 32-byte key) with 1/256 probability under a wrong key, causing
+		// PostgreSQL and stuntgres to report "Unsupported cipher algorithm".
+		wrongKeyPacket := symBuild("smoke-password", pgpRFCLiteral(string(input), "", 'b'), profile, "")
 		for _, prepared := range []bool{false, true} {
 			packet := symEncrypt(t, p, c, prepared, true, input, "smoke-password", &options, profile, 'b', input, 1024)
 			symDecrypt(t, p, c, r, packet, "smoke-password", input, false, nil)
-			pgpNoLeak(t, p, c, prepared, "SELECT pgp_sym_decrypt_bytea($1::bytea,$2::text)", "Wrong key or corrupt data", packet, "incorrect")
+			pgpNoLeak(t, p, c, prepared, "SELECT pgp_sym_decrypt_bytea($1::bytea,$2::text)", "Wrong key or corrupt data", wrongKeyPacket, "incorrect")
 			symDecrypt(t, p, c, r, symBase64(t, symZIP64), "key", []byte("Secret message"), true, nil)
 			symDecrypt(t, p, c, r, symBase64(t, symZIP64), "key", []byte("Secret message"), false, nil)
 			convert := "unicode-mode=1,convert-crlf=1,s2k-count=1024"
