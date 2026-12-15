@@ -6,6 +6,89 @@ import (
 	"stuntgres/reference/fixture"
 )
 
+func TestReferencePartitionAddColumnNullable(t *testing.T) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+		run := func(step fixture.Step) {
+			t.Helper()
+			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
+		}
+		run(fixture.Exec("CREATE TABLE p (k int) PARTITION BY RANGE(k)", 0))
+		run(fixture.Exec("CREATE TABLE c PARTITION OF p FOR VALUES FROM (0) TO (2)", 0))
+		run(fixture.Exec("INSERT INTO p VALUES (1)", 1))
+		run(fixture.Exec("ALTER TABLE p ADD COLUMN scope text", 0))
+		run(fixture.Exec("ALTER TABLE p ADD COLUMN filter_id uuid", 0))
+		run(fixture.Select("SELECT k, scope IS NULL AS missing_scope, filter_id IS NULL AS missing_filter FROM c",
+			[]string{"k", "missing_scope", "missing_filter"}, []string{"INT4", "BOOL", "BOOL"},
+			[][]any{{int64(1), true, true}}))
+
+		const filterID = "123e4567-e89b-12d3-a456-426614174000"
+		run(fixture.Exec("INSERT INTO p (k, scope, filter_id) VALUES (0, 'event', '"+filterID+"')", 1))
+		run(fixture.Exec("INSERT INTO p (k) VALUES (1)", 1))
+		for _, table := range []string{"p", "c"} {
+			run(fixture.Select("SELECT k, scope, filter_id FROM "+table+" ORDER BY k",
+				[]string{"k", "scope", "filter_id"}, []string{"INT4", "TEXT", "UUID"},
+				[][]any{{int64(0), "event", filterID}, {int64(1), nil, nil}, {int64(1), nil, nil}}))
+		}
+	})
+}
+
+func TestReferencePartitionAddColumnNullableHierarchy(t *testing.T) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+		run := func(step fixture.Step) {
+			t.Helper()
+			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
+		}
+		run(fixture.Exec("CREATE TABLE pac_nullable_root (k int) PARTITION BY RANGE (k)", 0))
+		run(fixture.Exec("ALTER TABLE pac_nullable_root ADD COLUMN scope text", 0))
+		run(fixture.Exec("CREATE TABLE pac_nullable_empty PARTITION OF pac_nullable_root FOR VALUES FROM (0) TO (10)", 0))
+		run(fixture.Exec("CREATE TABLE pac_nullable_branch PARTITION OF pac_nullable_root FOR VALUES FROM (10) TO (20) PARTITION BY RANGE (k)", 0))
+		run(fixture.Exec("CREATE TABLE pac_nullable_leaf PARTITION OF pac_nullable_branch FOR VALUES FROM (10) TO (20)", 0))
+		run(fixture.Exec("INSERT INTO pac_nullable_root (k, scope) VALUES (11, 'event')", 1))
+
+		nodes := []string{"pac_nullable_root", "pac_nullable_empty", "pac_nullable_branch", "pac_nullable_leaf"}
+		checkHierarchy := func(run func(fixture.Step), added bool) {
+			t.Helper()
+			columns, types := []string{"k", "scope"}, []string{"INT4", "TEXT"}
+			row := []any{int64(11), "event"}
+			if added {
+				columns, types = append(columns, "capacity"), append(types, "INT4")
+				row = append(row, nil)
+			}
+			for _, node := range nodes {
+				var rows [][]any
+				if node != "pac_nullable_empty" {
+					rows = [][]any{row}
+				}
+				run(fixture.Select("SELECT * FROM "+node+" ORDER BY k", columns, types, rows))
+			}
+		}
+		checkHierarchy(run, false)
+
+		const alter = "ALTER TABLE pac_nullable_root ADD COLUMN capacity int NULL"
+		tx, err := b.DB.BeginTx(p.Ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		inTx := func(step fixture.Step) {
+			t.Helper()
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, step)
+		}
+		inTx(fixture.Prepared(fixture.Exec(alter, 0)))
+		checkHierarchy(inTx, true)
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		checkHierarchy(run, false)
+
+		run(fixture.Exec(alter, 0))
+		checkHierarchy(run, true)
+		run(fixture.RangePartitionError("ALTER TABLE pac_nullable_leaf ADD COLUMN leaf_only int NULL",
+			"42809", "cannot add column to a partition", fixture.Diagnostic{}))
+		checkHierarchy(run, true)
+	})
+}
+
 func TestReferencePartitionAddColumnHatchet(t *testing.T) {
 	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(step fixture.Step) {

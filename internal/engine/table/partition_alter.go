@@ -15,7 +15,7 @@ import (
 // Named DROP is limited to CHECK and NOT NULL constraints or a missing name.
 func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
 	if len(actions) == 1 && actions[0].Action == parser.AddColumn {
-		return partitionAddColumnShape(actions[0].Definition)
+		return partitionAddColumnShape(root.RelationKind, actions[0].Definition)
 	}
 	if len(actions) == 0 {
 		return false
@@ -62,26 +62,38 @@ func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAc
 	return true
 }
 
-// partitionAddColumnShape admits one ordinary column with NOT NULL and a literal DEFAULT.
-func partitionAddColumnShape(definition *parser.Column) bool {
-	if definition == nil || len(definition.Constraints) != 2 || definition.Collation != nil ||
+// partitionAddColumnShape admits nullable columns without defaults on local
+// tables and columns with NOT NULL and a literal DEFAULT.
+func partitionAddColumnShape(kind catalog.RelationKind, definition *parser.Column) bool {
+	if definition == nil || definition.Collation != nil ||
 		len(definition.ForeignOptions) != 0 || sequence.SerialTypeName(definition.TypeName) != "" {
 		return false
 	}
-	var notNull, hasDefault bool
+	var notNull, literalDefault bool
 	for _, constraint := range definition.Constraints {
 		if constraint.EnforcementSet || constraint.DeferrabilitySet || constraint.InitiallySet || constraint.TimingError != "" {
+			return false
+		}
+		if constraint.Check != nil || constraint.Unique != nil || constraint.ForeignKey != nil ||
+			constraint.Identity != nil || constraint.Generation != nil {
 			return false
 		}
 		if constraint.NotNull {
 			notNull = true
 		}
 		switch constraint.Default.(type) {
+		case nil:
 		case parser.LiteralExpr, parser.TypedLiteralExpr:
-			hasDefault = true
+			literalDefault = true
+		default:
+			return false
 		}
 	}
-	return notNull && hasDefault
+	// An explicit NULL declaration has no constraint kind or default.
+	if !notNull && !literalDefault {
+		return kind == catalog.TableRelation || kind == catalog.PartitionedRelation
+	}
+	return len(definition.Constraints) == 2 && notNull && literalDefault
 }
 
 // AlterGraph is statement-owned constraint scratch, not partition topology.
