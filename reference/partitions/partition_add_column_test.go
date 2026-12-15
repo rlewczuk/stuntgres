@@ -1,10 +1,79 @@
 package reference_test
 
 import (
+	"reflect"
 	"testing"
+	"time"
 
 	"stuntgres/reference/fixture"
 )
+
+func TestReferencePartitionAddColumnMultiple(t *testing.T) {
+	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+		var notices []fixture.Diagnostic
+		_, conn, record := fixture.NoticeReferencePool(t, p, b.PG, &notices)
+		run := func(step fixture.Step) {
+			t.Helper()
+			fixture.RunStep(t, p.Ctx, conn, record, step)
+		}
+		run(fixture.Exec("CREATE TABLE p (k int) PARTITION BY RANGE(k)", 0))
+		run(fixture.Exec("CREATE TABLE c PARTITION OF p FOR VALUES FROM (0) TO (2)", 0))
+		run(fixture.Exec("INSERT INTO p VALUES (1)", 1))
+		run(fixture.Exec("ALTER TABLE p ADD COLUMN external_id uuid, ADD COLUMN inserted_at timestamptz", 0))
+		const id = "123e4567-e89b-12d3-a456-426614174000"
+		stamp := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+		run(fixture.Exec("INSERT INTO p (k, external_id, inserted_at) VALUES (0, '"+id+"', '2025-01-02 03:04:05+00')", 1))
+		cols, types := []string{"k", "external_id", "inserted_at"}, []string{"INT4", "UUID", "TIMESTAMPTZ"}
+		rows := [][]any{{int64(0), id, stamp}, {int64(1), nil, nil}}
+		for _, table := range []string{"p", "c"} {
+			run(fixture.Select("SELECT * FROM "+table+" ORDER BY k", cols, types, rows))
+			for _, prepared := range []bool{false, true} {
+				fixture.TableDDLMetadata(t, p.Ctx, conn, b.PG, prepared, "SELECT * FROM "+table, cols, types, []bool{true, true, true}, 2)
+			}
+		}
+		for _, route := range []string{"direct", "prepared"} {
+			name := "pack_" + route
+			run(fixture.Exec("CREATE TABLE "+name+" (k int) PARTITION BY RANGE(k)", 0))
+			run(fixture.Exec("CREATE TABLE "+name+"_leaf PARTITION OF "+name+" FOR VALUES FROM (0) TO (5)", 0))
+			run(fixture.Exec("INSERT INTO "+name+" VALUES (1)", 1))
+			do := run
+			if route == "prepared" {
+				do = func(step fixture.Step) { run(fixture.Prepared(step)) }
+			}
+			alter := "ALTER TABLE " + name + " ADD COLUMN note text, ADD COLUMN n int NOT NULL DEFAULT 7, ADD COLUMN label text NOT NULL DEFAULT 'x'"
+			notices = nil
+			do(fixture.Exec(alter, 0))
+			if len(notices) != 0 {
+				t.Fatal("unexpected notices", notices)
+			}
+			shapeCols := []string{"k", "note", "n", "label"}
+			shapeTypes := []string{"INT4", "TEXT", "INT4", "TEXT"}
+			shapeRows := [][]any{{int64(1), nil, int64(7), "x"}}
+			for _, table := range []string{name, name + "_leaf"} {
+				run(fixture.Select("SELECT * FROM "+table, shapeCols, shapeTypes, shapeRows))
+				for _, queryPrepared := range []bool{false, true} {
+					fixture.TableDDLMetadata(t, p.Ctx, conn, b.PG, queryPrepared, "SELECT * FROM "+table, shapeCols, shapeTypes, []bool{true, true, false, false}, 1)
+				}
+			}
+			skip := "ALTER TABLE " + name + " ADD COLUMN IF NOT EXISTS note text, ADD COLUMN extra int NOT NULL DEFAULT 9, ADD COLUMN IF NOT EXISTS n int"
+			notices = nil
+			do(fixture.Exec(skip, 0))
+			want := []fixture.Diagnostic{
+				{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42701", Message: `column "note" of relation "` + name + `" already exists, skipping`},
+				{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42701", Message: `column "n" of relation "` + name + `" already exists, skipping`},
+			}
+			if !reflect.DeepEqual(notices, want) {
+				t.Fatalf("notices got %#v want %#v", notices, want)
+			}
+			finalCols, finalTypes := append(shapeCols, "extra"), append(shapeTypes, "INT4")
+			finalRows := [][]any{{int64(1), nil, int64(7), "x", int64(9)}}
+			for _, table := range []string{name, name + "_leaf"} {
+				run(fixture.Select("SELECT * FROM "+table, finalCols, finalTypes, finalRows))
+				fixture.TableDDLMetadata(t, p.Ctx, conn, b.PG, route == "prepared", "SELECT * FROM "+table, finalCols, finalTypes, []bool{true, true, false, false, false}, 1)
+			}
+		}
+	})
+}
 
 func TestReferencePartitionAddColumnNullable(t *testing.T) {
 	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {

@@ -12,13 +12,20 @@ import (
 )
 
 // PartitionAlterActions admits whole action lists to the hierarchy ALTER path.
-// Named DROP is limited to CHECK and NOT NULL constraints or a missing name.
+// A list of ordinary ADD COLUMN actions is admitted when each definition fits
+// the single-column shape; mixed lists stay outside that boundary. Named DROP
+// is limited to CHECK and NOT NULL constraints or a missing name.
 func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
-	if len(actions) == 1 && actions[0].Action == parser.AddColumn {
-		return partitionAddColumnShape(root.RelationKind, actions[0].Definition)
-	}
 	if len(actions) == 0 {
 		return false
+	}
+	if actions[0].Action == parser.AddColumn {
+		for _, a := range actions {
+			if a.Action != parser.AddColumn || !partitionAddColumnShape(root.RelationKind, a.Definition) {
+				return false
+			}
+		}
+		return true
 	}
 	names := map[string]bool{}
 	for _, c := range root.Constraints.Check {
