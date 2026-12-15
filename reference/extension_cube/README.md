@@ -1,6 +1,7 @@
 # reference/extension_cube
 
-Dual-mode scenarios for the `cube` and `earth` extension types.
+Dual-mode scenarios for the `cube` and `earth` extension types, composed queries,
+and row-lock behavior in joins and views.
 Other extension types belong to [extension_types](../extension_types/README.md#testing).
 
 ## Testing
@@ -18,7 +19,19 @@ normalization.
 - Earth: `RUN='^TestReferenceEarth'`
 - Extension prerequisite closure: `RUN='^TestReferenceExtensionDependencies'`
 - Inner/composed joins and projection demand: `RUN='^TestReference(QueryJoins|ProjectionDemand)'`
+- Run row locks, query locks and queued mutation timeouts with `RUN='^TestReference(RowLock|QueryLock|QueryLimitMigratedLock|TransactionIsolationQueuedConflictTimeout)'`.
+  The `RowLock` prefix also selects the acquisition and lifetime family in
+  [cursors](../cursors/README.md#testing).
 - Physical-session adapter, settings call-output labels and statistics settings: `RUN='^TestReference(Session(PhysicalControls|DecimalInteger|Reset|AdapterCancellation|ShowCommand)|Settings(CallOutput|Consumers|MigratedLocal|BooleanBytes)|StatisticsSettings)'`
+
+### Query lock fixtures
+
+Use the row and query lock helpers for direct and prepared result checks,
+statement positions and retained view targets. For a queued UPDATE or DELETE,
+prepare before arming `statement_timeout` and keep the conflicting transaction
+open until the timeout. Check the diagnostic against the operation, captured
+tuple and relation. Cancel and join workers before closing rows and statements
+or returning connection borrowers.
 
 ### Cube fixtures
 

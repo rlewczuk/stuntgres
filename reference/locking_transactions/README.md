@@ -1,9 +1,11 @@
 # reference/locking_transactions
 
-Dual-mode transaction, isolation, savepoint, two-phase completion and lock scenarios.
+Dual-mode transaction, isolation, two-phase completion and lock scenarios.
 Session lock views, signals and default-off commit timestamps belong to
-[sessions](../sessions/README.md#testing); SQL cursors to
-[cursors](../cursors/README.md#testing); timeouts to
+[sessions](../sessions/README.md#testing). Row-lock acquisition, waits and
+lifetime belong to [cursors](../cursors/README.md#testing). Query locks and queued
+mutation timeouts belong to [extension_cube](../extension_cube/README.md#testing).
+Session transaction controls and savepoints belong to
 [session_state](../session_state/README.md#testing).
 
 ## Testing
@@ -13,8 +15,8 @@ Follow [docs/TESTING.md](../../docs/TESTING.md).
 - `TestMain` is `fixture.Main(m, fixture.WithCommitTimestampTracking())`, the only
   package with commit timestamps on; native scenario engines inherit the mode.
 - Helpers: `advisory_session_helpers_test.go`, `advisory_xact_helpers_test.go`,
-  `pgrowlocks_helpers_test.go`, `query_lock_migration_helpers_test.go`,
-  `serializable_helpers_test.go`, `transaction_identity_helpers_test.go`.
+  `pgrowlocks_helpers_test.go`, `serializable_helpers_test.go`,
+  `transaction_identity_helpers_test.go`.
 - **Waits.** Observe the actual server wait before releasing or canceling:
   `fixture.LockWaitBehind` and `fixture.LockPID`, or narrow `pg_locks` and
   `pg_blocking_pids` queries. Worker start, elapsed sleep or `SHOW` output never
@@ -63,7 +65,8 @@ Follow [docs/TESTING.md](../../docs/TESTING.md).
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - All transaction families (control, Go `Tx`, raw handles, visibility): `RUN='^TestReferenceTransaction'`
-- Transaction control and CHAIN: `RUN='^TestReferenceTransactionControls'`
+- Run the native transaction control round trip and its SQL witnesses with
+  `RUN='^TestReferenceTransactionControlsNativeRoundTrip$'`
 - Isolation levels, read-only, conflicts: `RUN='^TestReferenceTransactionIsolation'`
 - Transaction settings: `RUN='^TestReferenceTransactionSettings'`
 - Transaction identity functions: `RUN='^TestReferenceTransactionIdentity'`
@@ -71,12 +74,10 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - Snapshot synchronization: `RUN='^TestReferenceSnapshotSync'`
 - Legacy bigint snapshot values, identities and consumers: `RUN='^TestReferenceLegacySnapshot'`
 - Commit timestamps: `RUN='^TestReferenceCommitTime'`
-- Savepoints: `RUN='^TestReferenceSavepoints'`
 - Serializable isolation: `RUN='^TestReferenceSerializable'`
 - Prepared transactions: `RUN='^TestReference(PreparedTransaction|SessionMessagesPreparedOriginReuse)'`
 - Prepared transaction metadata view: `RUN='^TestReferencePreparedXactsView'`
-- Relation locks and deadlocks: `RUN='^TestReference(LockModes|RelationLock|RelationDeadlock|SmokeRelation)'`
-- Row locks: `RUN='^TestReference(RowLock|QueryLock|QueryLimitMigratedLock)'`
+- Relation locks and deadlocks: `RUN='^TestReference(LockModes|RelationLock|RelationDeadlock|SmokeRelation|PartitionExplicitLock)'`
 - `pgrowlocks`: `RUN='^TestReferencePgrowlocks'`
 - Session advisory locks: `RUN='^TestReferenceAdvisorySession'`
 - Transaction advisory locks: `RUN='^TestReferenceAdvisoryXact'`

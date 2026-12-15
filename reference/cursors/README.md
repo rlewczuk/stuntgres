@@ -1,7 +1,8 @@
 # reference/cursors
 
 Dual-mode scenarios for SQL and PL/pgSQL cursors, array consumers and JSON record
-expansion. Wire portals belong to [sessions](../sessions/README.md#testing);
+expansion, plus row-lock acquisition, waits and lifetime across execution.
+Wire portals belong to [sessions](../sessions/README.md#testing);
 positioned DML to [dml](../dml/README.md#testing); general JSON operators to
 [binary_json_arrays](../binary_json_arrays/README.md#testing); array transform
 families to [extension_hstore](../extension_hstore/README.md#testing).
@@ -24,10 +25,16 @@ Follow [docs/TESTING.md](../../docs/TESTING.md).
   SQL-prepared write cancellation in `sessions`. After changing it, run
   `RUN='^TestReference(SQLCursorCancellation|SQLCursorHoldCancellation|SQLPreparedCanceledWrite)$'`
   in both modes.
+- Use `fixture.RowWait` and `fixture.LockWaitBehind` to witness PostgreSQL
+  waiter and holder relationships. Native caller deadlines witness conflicts.
+  SQL timeout diagnostics distinguish row waits from relation waits. Join
+  workers before returning their transaction borrowers.
 
 Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - SQL cursors: `RUN='^TestReferenceSQLCursor'`
+- Run row-lock acquisition and lifetime with
+  `RUN='^TestReferenceRowLock(WaitContext|LifetimeSavepoints|Independence|FailingFirst|Controls|KeyControl|Matrix|DMLModes|RelationWaitPosition)$'`
 - Cursor catalog: `RUN='^TestReferencePGCursors'`
 - PL/pgSQL cursors: `RUN='^TestReferencePLpgSQLCursor'`
 - Array families: `RUN='^TestReferenceArray'`
