@@ -233,20 +233,8 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 			return sqltype.Value{}, err
 		}
 	}
-	state := State{
-		Source:     c.Query.Source,
-		SourceMode: c.Query.subquerySourceMode(),
-		Parameters: c.Parameters,
-		Input:      c.Input,
-		Output:     c.Output,
-		Locking:    c.Query.Locking,
-		Outer:      c,
-		Ctes:       c.Query.Ctes,
-		hashOwner:  c.Query.membershipOwner(),
-	}
-	state.inheritAsyncAdmission(c.Query)
-	state.sharedReads = c.Query.sharedReads
-	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
+	state := c.Query.nested(nestedQuery{kind: nestedSubquery, frame: c})
+	stage, err := OpenQueryProjectStage(c.Context, state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -254,10 +242,10 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 		err = state.finishInvocation(&stage, err)
 	}()
 	if e.JSONArray != nil {
-		return c.subqueryJSONArray(e, &state, &stage)
+		return c.subqueryJSONArray(e, state, &stage)
 	}
 	if e.Array != nil {
-		return c.subqueryArray(e, &state, &stage)
+		return c.subqueryArray(e, state, &stage)
 	}
 	if e.Kind == parser.SubqueryExists && e.PresenceOnly {
 		_, present, failure := stage.NextOccurrence(c.Context)
@@ -365,20 +353,8 @@ type subqueryMembership struct {
 }
 
 func (c *Context) subqueryMembership(e plan.SubqueryExpr) (membership *subqueryMembership, err error) {
-	state := State{
-		Source:     c.Query.Source,
-		SourceMode: c.Query.subquerySourceMode(),
-		Parameters: c.Parameters,
-		Input:      c.Input,
-		Output:     c.Output,
-		Locking:    c.Query.Locking,
-		Outer:      c,
-		Ctes:       c.Query.Ctes,
-		hashOwner:  c.Query.membershipOwner(),
-	}
-	state.inheritAsyncAdmission(c.Query)
-	state.sharedReads = c.Query.sharedReads
-	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
+	state := c.Query.nested(nestedQuery{kind: nestedSubquery, frame: c})
+	stage, err := OpenQueryProjectStage(c.Context, state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {
 		return nil, err
 	}

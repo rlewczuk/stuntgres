@@ -19,29 +19,7 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 	if restricted := state.restricted[n]; restricted != nil {
 		project = restricted
 	}
-	innerState := &State{
-		Source:        state.Source,
-		SourceMode:    state.subquerySourceMode(),
-		Parameters:    state.Parameters,
-		Input:         state.Input,
-		Output:        state.Output,
-		Locking:       state.Locking,
-		IdentityReads: state.IdentityReads,
-		Outer:         state.Outer,
-		Invocation:    state.Invocation,
-		foreignOwner:  state.foreignOwner,
-		Ctes:          state.Ctes,
-		Retain:        state.Retain,
-		hashOwner:     state.membershipOwner(),
-	}
-	if n.Lateral && state.Invocation != nil {
-		// The borrowed caller frame already links to its lexical ancestors.
-		// Keep it outside the child's distinct frame, without duplicating it.
-		innerState.Outer = state.Invocation
-	}
-	innerState.inheritAsyncAdmission(state)
-	state.enclose(innerState, state.whole)
-	innerState.sharedReads = state.sharedReads || n.CTE != nil && n.CTE.References > 1
+	innerState := state.nested(nestedQuery{kind: nestedDerived, lateral: n.Lateral, sharedCTE: n.CTE != nil && n.CTE.References > 1, whole: state.whole})
 	inner, err := OpenQueryProjectStage(ctx, innerState, project)
 	if err != nil {
 		return Stage{}, err

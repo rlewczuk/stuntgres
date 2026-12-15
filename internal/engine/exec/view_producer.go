@@ -221,20 +221,7 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 			if !ok {
 				return false, fmt.Errorf("stuntgres: view lacks final projection")
 			}
-			innerState := &State{
-				Source:        source.Nested.Inputs,
-				SourceMode:    state.SourceMode,
-				Locking:       source.Locks.RowMarked(),
-				IdentityReads: state.IdentityReads,
-				Input:         state.Input,
-				Output:        state.Output,
-				inherited:     source.Nested.Inherited,
-				Retain:        state.Retain || state.SourceMode == SourceBorrowed,
-				hashOwner:     state.membershipOwner(),
-			}
-			innerState.inheritAsyncAdmission(state)
-			state.enclose(innerState, whole)
-			innerState.sharedReads = state.sharedReads
+			innerState := state.nested(nestedQuery{kind: nestedView, view: source, whole: whole})
 			innerState.buffercacheView = buffercacheView
 			innerState.buffercacheOccupied = buffercacheOccupied
 			inner, err := OpenNode(ctx, innerState, project)

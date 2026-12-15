@@ -384,20 +384,7 @@ func openSetArmScratch(
 	schema []catalog.Column,
 	scratch []sqltype.Value,
 ) (SetArm, error) {
-	innerState := &State{
-		Source:     state.Source,
-		SourceMode: state.subquerySourceMode(),
-		Parameters: state.Parameters,
-		Input:      state.Input,
-		Output:     state.Output,
-		Locking:    state.Locking,
-		Outer:      state.Outer,
-		Ctes:       state.Ctes,
-		hashOwner:  state.membershipOwner(),
-	}
-	innerState.inheritAsyncAdmission(state)
-	innerState.sharedReads = state.sharedReads
-	innerState.foreignOwner = state.foreignOwner
+	innerState := state.nested(nestedQuery{kind: nestedSetArm})
 	inner, err := OpenQueryProjectStage(ctx, innerState, project)
 	if err != nil {
 		return SetArm{}, err

@@ -83,6 +83,79 @@ func (s *State) membershipOwner() *State {
 	return s.hashOwner
 }
 
+type nestedKind uint8
+
+const (
+	nestedSubquery nestedKind = iota // expression subquery or UPDATE tuple source (A1–A3)
+	nestedSetArm                     // set-operation arm (B)
+	nestedDerived                    // FROM subquery (C)
+	nestedView                       // view body (D)
+)
+
+// nestedQuery is how a nested query's State differs from its parent's.
+type nestedQuery struct {
+	kind      nestedKind
+	frame     *Context // nestedSubquery: the evaluation that runs it
+	lateral   bool     // nestedDerived: n.Lateral
+	sharedCTE bool     // nestedDerived: n.CTE != nil && n.CTE.References > 1
+	view      *Source  // nestedView: the view source whose Nested body runs
+	whole     bool     // nestedDerived, nestedView: the reader demand passed to enclose
+}
+
+// nested returns the State of a query nested in s's query: an expression
+// subquery or UPDATE tuple source evaluated in q.frame over s's captured
+// source (nestedSubquery); a set-operation arm over s (nestedSetArm); a FROM
+// subquery over s, optionally with the lateral outer frame (nestedDerived); or
+// a view body over q.view's nested inputs (nestedView).
+func (s *State) nested(q nestedQuery) *State {
+	inner := &State{
+		Source:     s.Source,
+		SourceMode: s.subquerySourceMode(),
+		Parameters: s.Parameters,
+		Input:      s.Input,
+		Output:     s.Output,
+		Locking:    s.Locking,
+		Outer:      s.Outer,
+		Ctes:       s.Ctes,
+		hashOwner:  s.membershipOwner(),
+	}
+	switch q.kind {
+	case nestedSubquery:
+		inner.Parameters = q.frame.Parameters
+		inner.Input = q.frame.Input
+		inner.Output = q.frame.Output
+		inner.Outer = q.frame
+	case nestedSetArm:
+		inner.foreignOwner = s.foreignOwner
+	case nestedDerived:
+		inner.IdentityReads = s.IdentityReads
+		if q.lateral && s.Invocation != nil {
+			// The borrowed caller frame already links to its lexical ancestors.
+			// Keep it outside the child's distinct frame, without duplicating it.
+			inner.Outer = s.Invocation
+		}
+		inner.Invocation = s.Invocation
+		inner.foreignOwner = s.foreignOwner
+		inner.Retain = s.Retain
+	case nestedView:
+		inner.Source = q.view.Nested.Inputs
+		inner.SourceMode = s.SourceMode
+		inner.Parameters = nil
+		inner.Locking = q.view.Locks.RowMarked()
+		inner.IdentityReads = s.IdentityReads
+		inner.Outer = nil
+		inner.Ctes = nil
+		inner.inherited = q.view.Nested.Inherited
+		inner.Retain = s.Retain || s.SourceMode == SourceBorrowed
+	}
+	inner.inheritAsyncAdmission(s)
+	if q.kind == nestedDerived || q.kind == nestedView {
+		s.enclose(inner, q.whole)
+	}
+	inner.sharedReads = s.sharedReads || q.sharedCTE
+	return inner
+}
+
 func (s *State) ReleaseMemberships() {
 	if s.hashOwner != nil && s.hashOwner != s {
 		return
