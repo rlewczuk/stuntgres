@@ -153,6 +153,9 @@ func partitionCascadeTargets(h FinishHost, view catalog.Read, job *ForeignKeyJob
 	if len(leaves) == 0 {
 		return leaves, nil
 	}
+	if job.Child.Partition == nil || job.Child.Partition.Strategy != parser.PartitionList {
+		return leaves, nil
+	}
 	key := job.Child.Partition.Keys[0]
 	if key.Derived != nil {
 		return leaves, nil

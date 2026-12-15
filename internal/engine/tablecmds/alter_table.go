@@ -109,6 +109,10 @@ func AlterTableAndUnlock(
 		recordParent = true
 		return executePartitionConstraintDropAndUnlock(scope, auth, old, s)
 	}
+	if catalog.HierarchyRelation(old) && table.PartitionForeignKeyDropActions(old, s.Actions) {
+		recordParent = true
+		return executePartitionForeignKeyDropAndUnlock(scope, auth, old, s)
+	}
 	if len(s.Actions) == 0 {
 		return fail(fmt.Errorf("stuntgres: empty ALTER TABLE"))
 	}

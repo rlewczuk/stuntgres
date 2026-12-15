@@ -220,7 +220,7 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		if f.InitiallyDeferred && !f.Deferrable {
 			return fmt.Errorf("stuntgres: invalid foreign-key timing")
 		}
-		if (child.RelationKind != catalog.TableRelation && !listForeignKeyRoot(child)) ||
+		if (child.RelationKind != catalog.TableRelation && !partitionForeignKeyRoot(child)) ||
 			f.OID == 0 ||
 			f.Name == "" ||
 			len(f.Name) > 63 ||
@@ -260,7 +260,7 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		}
 		names[f.Name] = true
 		parent, ok := view.Relation(f.Target)
-		if !ok || (parent.RelationKind != catalog.TableRelation && !listForeignKeyRoot(parent)) {
+		if !ok || (parent.RelationKind != catalog.TableRelation && !partitionForeignKeyRoot(parent)) {
 			return fmt.Errorf("stuntgres: missing foreign-key target")
 		}
 		if err := validatePartitionForeignKey(view, child, parent, f); err != nil {

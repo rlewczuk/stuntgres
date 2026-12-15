@@ -590,7 +590,8 @@ func (s *StatementScope) acquireTargetDescendants(stmt parser.Statement, ref ids
 		err = s.ObservePartitionRelationLocked(ref)
 		if action, ok := stmt.(*parser.AlterTable); ok && err == nil {
 			d, exists := e.PrivateCatalogLocked(s.PendingCatalog()).Relation(ref.Address)
-			partitionDrop = exists && catalog.HierarchyRelation(d) && index.PartitionConstraintDropActions(d, action.Actions)
+			partitionDrop = exists && catalog.HierarchyRelation(d) &&
+				(index.PartitionConstraintDropActions(d, action.Actions) || table.PartitionForeignKeyDropActions(d, action.Actions))
 		}
 	}
 	e.Mu.Unlock()

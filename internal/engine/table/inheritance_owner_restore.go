@@ -29,7 +29,7 @@ func CaptureInheritedOwner(view access.View, created ids.ObjectRef, owner author
 	return captureTableOwner(view, created, owner, false)
 }
 
-// CapturePartitionForeignKeyOwner pairs an empty LIST root created under
+// CapturePartitionForeignKeyOwner pairs an empty partition root created under
 // restore authority with the owner of its pending inline FK declarations.
 func CapturePartitionForeignKeyOwner(view access.View, created ids.ObjectRef, owner authorization.PrincipalRef) (RestoredInheritedOwner, error) {
 	return captureTableOwner(view, created, owner, true)
@@ -62,7 +62,7 @@ func captureTableOwner(view access.View, created ids.ObjectRef, owner authorizat
 
 func ownerReplayTable(tbl *catalog.Relation, partitionForeignKey bool) bool {
 	if partitionForeignKey {
-		return listForeignKeyRoot(tbl) && len(tbl.Partition.Children) == 0
+		return partitionForeignKeyRoot(tbl) && len(tbl.Partition.Children) == 0
 	}
 	return tbl.RelationKind == catalog.TableRelation && tbl.Partition == nil && tbl.Membership == nil
 }

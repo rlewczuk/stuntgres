@@ -193,8 +193,11 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	for _, strategy := range []parser.PartitionStrategy{parser.PartitionRange, parser.PartitionHash} {
 		root.Partition.Strategy = strategy
 		for _, relation := range []*catalog.Relation{root, leaf} {
-			assertBlocked(simple, relation, false)
-			assertBlocked(using, relation, false)
+			for _, command := range []*parser.Delete{simple, using} {
+				if err := WriteExtensionBoundary(read, command, relation, false); err != nil {
+					t.Fatalf("%v DELETE rejected for %d: %v", strategy, relation.Address().ObjectID, err)
+				}
+			}
 		}
 	}
 	root.Partition.Strategy = parser.PartitionList

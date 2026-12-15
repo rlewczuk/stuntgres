@@ -54,11 +54,11 @@ type Boundary struct {
 }
 
 // CheckCreateForeignKeys preserves the early boundary diagnostic for CREATE
-// forms outside the supported LIST parent declaration.
+// forms outside the supported partitioned parent declaration.
 func CheckCreateForeignKeys(s *parser.CreateTable) error {
 	for _, element := range s.Elements {
 		if foreign := element.ForeignKey; foreign != nil &&
-			(s.PartitionOf != nil || s.PartitionBy == nil || s.PartitionBy.Strategy != parser.PartitionList || !table.ListForeignKeyDeclaration(foreign)) {
+			(s.PartitionOf != nil || s.PartitionBy == nil || !table.PartitionForeignKeyDeclaration(foreign)) {
 			return table.PartitionForeignKeysUnsupported()
 		}
 		if element.Column != nil {
