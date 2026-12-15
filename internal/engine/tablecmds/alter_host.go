@@ -60,7 +60,12 @@ func (h AlterHost) BindDefault(a ddl.Authority, relation *catalog.Relation, colu
 	binder := core.NewExpressionBinder(h.Op.Context(), h.E, h.Scope.Input, h.Op, nil)
 	binder.Query.Auth = &auth
 	binder.Consumer.DefaultTemporary = auth.Catalog.MustNamespace(relation.Namespace()).Temporary
-	return binder.BindDefault(raw, column)
+	node, err := binder.BindColumnDefault(raw, column)
+	if err == nil && h.Scope != nil {
+		// Row fills use the statement input, not a binder-private copy.
+		h.Scope.Input = binder.Input
+	}
+	return node, err
 }
 
 func (h AlterHost) BindGeneration(a ddl.Authority, relation *catalog.Relation, slot int, raw parser.Expr) (catalog.ColumnGeneration, error) {

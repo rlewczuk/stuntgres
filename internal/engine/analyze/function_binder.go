@@ -41,6 +41,9 @@ func (b *Binder) AnalyzeFilter(filter parser.Expr) error {
 }
 
 func (b *Binder) DefaultConsumer() bool { return b.Consumer.DefaultConsumer }
+func (b *Binder) ColumnDefaultConsumer() bool {
+	return b.Consumer.DefaultConsumer && b.Consumer.ColumnDefault
+}
 
 // The probe passes no label, so selectCommonUsage never fails; operands only
 // contribute their usages.
@@ -201,13 +204,16 @@ func (b *Binder) JSONReturningType(raw parser.TypeName) (sqltype.Usage, error) {
 }
 
 // SequenceArgument shares regclass input, with its prepared sequence-literal
-// capture, with explicit regclass casts. A column DEFAULT admits only a
-// non-NULL captured literal provider.
+// capture, with explicit regclass casts. A column DEFAULT rejects a NULL or
+// uncaptured literal provider and admits a closed runtime regclass provider.
 func (b *Binder) SequenceArgument(raw parser.Expr) (expr.Expr, ids.ObjectRef, error) {
 	node, ref, err := b.bindRegclass(raw)
 	if err == nil && b.Consumer.DefaultConsumer {
-		literal, ok := node.(plan.LiteralExpr)
-		if !ok || literal.Value.IsNull() || ref == (ids.ObjectRef{}) {
+		if literal, ok := node.(plan.LiteralExpr); ok {
+			if literal.Value.IsNull() || ref == (ids.ObjectRef{}) {
+				return nil, ref, expr.ErrorAt("0A000", "unsupported sequence DEFAULT argument", parser.ExpressionStart(raw))
+			}
+		} else if !b.Consumer.ColumnDefault {
 			return nil, ref, expr.ErrorAt("0A000", "unsupported sequence DEFAULT argument", parser.ExpressionStart(raw))
 		}
 	}

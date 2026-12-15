@@ -29,7 +29,7 @@ func bindCreateDefaults(b *analyze.Binder, columns []catalog.Column, declaration
 		if raw == nil {
 			continue
 		}
-		node, err := b.BindDefault(raw, columns[slot])
+		node, err := b.BindColumnDefault(raw, columns[slot])
 		if err != nil {
 			return nil, err
 		}

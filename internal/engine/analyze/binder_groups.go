@@ -62,7 +62,10 @@ type parameterState struct {
 // check, policy, index, partition, materialized view) and records the
 // snapshot demands found while binding it.
 type ConsumerContext struct {
-	DefaultConsumer  bool
+	DefaultConsumer bool
+	// ColumnDefault narrows a table column DEFAULT among the broader default
+	// consumers (domain, routine, statistics) for runtime regclass providers.
+	ColumnDefault    bool
 	RoutineDefault   bool
 	CallArguments    bool
 	DefaultTemporary ids.SessionToken

@@ -115,22 +115,78 @@ func ClosedSequenceDefault(node expr.Expr) bool {
 	case plan.FieldExpr:
 		return ClosedSequenceDefault(n.Base)
 	case functions.SequenceCall:
-		if n.Name != "nextval" ||
-			n.Identity ||
-			len(n.Args) != 1 ||
-			n.Ref == (ids.ObjectRef{}) ||
-			n.ResultUsage().Type.ID() != sqltype.Int8 ||
+		return closedSequenceCall(n)
+	}
+	return false
+}
+
+// closedSequenceCall admits a captured literal nextval exactly as before, plus
+// a zero-Ref nextval/currval/setval whose runtime regclass provider and
+// auxiliary arguments are closed stable trees. The binder's actual shape
+// governs volatility (currval is Stable there, the other calls Volatile).
+func closedSequenceCall(n functions.SequenceCall) bool {
+	if n.Identity || n.ResultUsage().Type == nil || n.ResultUsage().Type.ID() != sqltype.Int8 {
+		return false
+	}
+	if n.Ref != (ids.ObjectRef{}) {
+		if n.Name != "nextval" || len(n.Args) != 1 ||
 			n.Properties() != (expr.Properties{Volatility: expr.Volatile}) {
 			return false
 		}
 		literal, ok := n.Args[0].(plan.LiteralExpr)
-		if !ok || literal.Value.IsNull() || literal.ResultUsage().Type.ID() != sqltype.Regclass || literal.Properties() != (expr.Properties{}) {
+		if !ok || literal.Value.IsNull() ||
+			literal.ResultUsage().Type == nil || literal.ResultUsage().Type.ID() != sqltype.Regclass ||
+			literal.Properties() != (expr.Properties{}) {
 			return false
 		}
 		text, err := literal.Value.Text()
 		return err == nil && text == strconv.FormatUint(uint64(n.Ref.Address.ObjectID), 10)
 	}
-	return false
+	expected := expr.Properties{Volatility: expr.Volatile}
+	count := 1
+	switch n.Name {
+	case "nextval", "setval":
+	case "currval":
+		expected.Volatility = expr.Stable
+	default:
+		return false
+	}
+	if n.Name == "setval" {
+		count = len(n.Args)
+		if count != 2 && count != 3 {
+			return false
+		}
+	}
+	if len(n.Args) != count || n.Properties() != expected {
+		return false
+	}
+	for i, arg := range n.Args {
+		if arg == nil || !closedSequenceArgument(arg) {
+			return false
+		}
+		want := sqltype.Regclass
+		if i == 1 {
+			want = sqltype.Int8
+		} else if i == 2 {
+			want = sqltype.Bool
+		}
+		if arg.ResultUsage().Type == nil || arg.ResultUsage().Type.ID() != want {
+			return false
+		}
+		if i == 0 {
+			if _, literal := arg.(plan.LiteralExpr); literal {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func closedSequenceArgument(node expr.Expr) bool {
+	p := node.Properties()
+	return p.Volatility <= expr.Stable &&
+		!p.RowDependent && !p.ParameterDependent && !p.StageDependent &&
+		!p.DomainDependent && !p.RuntimeDomainConversion
 }
 
 // ClosedRegclassDefault reports whether node is a closed regclass default:

@@ -33,6 +33,7 @@ func (b *accessSpecialEligibilityBinder) AnalyzeArgument(parser.Expr, AnalysisRe
 }
 func (b *accessSpecialEligibilityBinder) AnalyzeFilter(parser.Expr) error { return nil }
 func (b *accessSpecialEligibilityBinder) DefaultConsumer() bool           { return false }
+func (b *accessSpecialEligibilityBinder) ColumnDefaultConsumer() bool     { return false }
 func (b *accessSpecialEligibilityBinder) BuiltinVisible(parser.ObjectName) (bool, error) {
 	return true, nil
 }

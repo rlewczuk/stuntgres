@@ -12,6 +12,16 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// BindColumnDefault binds a table column's DEFAULT expression. Unlike other
+// default consumers, column DEFAULTs capture the statement snapshot and
+// element input that runtime regclass sequence providers require.
+func (b *Binder) BindColumnDefault(raw parser.Expr, column catalog.Column) (expr.Expr, error) {
+	previous := b.Consumer.ColumnDefault
+	b.Consumer.ColumnDefault = true
+	defer func() { b.Consumer.ColumnDefault = previous }()
+	return b.BindDefault(raw, column)
+}
+
 func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr, error) {
 	// Recursive binding carries this consumer policy through Boolean and
 	// comparison children, preserving their ordinary diagnostic order.

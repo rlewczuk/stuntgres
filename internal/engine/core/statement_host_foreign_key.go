@@ -284,6 +284,14 @@ func (h *statementHost) PlanForeignKeyActionInput(
 	if err == nil && binder.Consumer.VisibilitySnapshot {
 		err = e.captureVisibilitySnapshotLocked(s)
 	}
+	if err == nil {
+		for _, origin := range plan.DefaultOrigins {
+			if origin.Definition.CatalogSnapshot {
+				err = e.CaptureCommentSnapshotLocked(s)
+				break
+			}
+		}
+	}
 	e.Mu.Unlock()
 	if err != nil {
 		return err

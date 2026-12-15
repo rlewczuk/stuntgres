@@ -53,9 +53,12 @@ type Binder interface {
 	// context and discards it. Scalar functions use it to report FILTER
 	// errors in PostgreSQL's order before rejecting the decoration.
 	AnalyzeFilter(parser.Expr) error
-	// DefaultConsumer reports whether a column DEFAULT expression is being
-	// bound. Families outside the admitted DEFAULT set reject themselves.
+	// DefaultConsumer reports whether a DEFAULT expression is being bound.
+	// Families outside the admitted DEFAULT set reject themselves.
 	DefaultConsumer() bool
+	// ColumnDefaultConsumer reports whether a table column DEFAULT is being
+	// bound, where runtime regclass sequence providers are admitted.
+	ColumnDefaultConsumer() bool
 	// ArrayType returns the array type of an element type as the binding
 	// catalog (or the statement's definition stage) declares it.
 	ArrayType(element *sqltype.Descriptor) (*sqltype.Descriptor, bool)
@@ -144,8 +147,8 @@ type Binder interface {
 	ValidateSQLJSONDefault(parser.Expr, expr.Expr) error
 	// SequenceArgument binds a sequence call's regclass provider input. It
 	// owns prepared sequence-literal capture (held constants keep their
-	// captured identity) and, in a column DEFAULT, requires a non-NULL
-	// captured literal. ref is zero unless the input is such a literal.
+	// captured identity); in a column DEFAULT a literal must be non-NULL and
+	// captured, while non-literal runtime providers carry ref zero.
 	SequenceArgument(parser.Expr) (node expr.Expr, ref ids.ObjectRef, err error)
 	// SequenceTemporary returns the TEMP provenance captured with ref by
 	// SequenceArgument. In a column DEFAULT it validates that provider for

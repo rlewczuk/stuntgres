@@ -100,8 +100,24 @@ func (x SequenceCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 // so no shared call gates apply.
 func BindSequenceCall(b Binder, r parser.CallExpr) (expr.Expr, error) {
 	name := r.Name.Parts[len(r.Name.Parts)-1].Text
-	if b.DefaultConsumer() && (name != "nextval" || len(r.Args) != 1) {
-		return nil, expr.ErrorAt("0A000", "functions are unsupported", r.SourcePosition())
+	if b.DefaultConsumer() {
+		if !b.ColumnDefaultConsumer() {
+			if name != "nextval" || len(r.Args) != 1 {
+				return nil, expr.ErrorAt("0A000", "functions are unsupported", r.SourcePosition())
+			}
+		} else {
+			validArity := name == "nextval" && len(r.Args) == 1 ||
+				name == "currval" && len(r.Args) == 1 ||
+				name == "setval" && (len(r.Args) == 2 || len(r.Args) == 3)
+			if !validArity {
+				return nil, expr.ErrorAt("0A000", "functions are unsupported", r.SourcePosition())
+			}
+			// Literal currval/setval defaults keep their historical rejection;
+			// runtime regclass providers remain admissible.
+			if (name == "currval" || name == "setval") && len(r.Args) != 0 && writtenSequenceLiteral(r.Args[0]) {
+				return nil, expr.ErrorAt("0A000", "functions are unsupported", r.SourcePosition())
+			}
+		}
 	}
 	visible, err := b.BuiltinVisible(r.Name)
 	if err != nil {
@@ -132,6 +148,11 @@ func BindSequenceCall(b Binder, r parser.CallExpr) (expr.Expr, error) {
 		var err error
 		if i == 0 {
 			node, ref, err = b.SequenceArgument(raw)
+			if err == nil && b.ColumnDefaultConsumer() && (name == "currval" || name == "setval") {
+				if _, literal := b.ConstantValue(node); literal || ref != (ids.ObjectRef{}) {
+					return nil, expr.ErrorAt("0A000", "functions are unsupported", r.SourcePosition())
+				}
+			}
 		} else {
 			id := sqltype.Int8
 			if i == 2 {
@@ -211,4 +232,18 @@ func sequenceSignatureError(b Binder, r parser.CallExpr) error {
 		}
 	}
 	return ResolutionError(r.Name, r.SourcePosition(), names, false)
+}
+
+// writtenSequenceLiteral reports literal syntax, including casts around a
+// literal, without evaluating or folding an expression.
+func writtenSequenceLiteral(raw parser.Expr) bool {
+	switch r := raw.(type) {
+	case parser.LiteralExpr, parser.TypedLiteralExpr:
+		return true
+	case parser.RegclassExpr:
+		return writtenSequenceLiteral(r.Child)
+	case parser.CastExpr:
+		return writtenSequenceLiteral(r.Child)
+	}
+	return false
 }
