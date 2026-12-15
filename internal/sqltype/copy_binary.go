@@ -81,6 +81,12 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		v, err = MACADDRValue(d, address)
 		return v, 6, err
 	}
+	if d.id == Path {
+		return d.binaryPath(ctx, p)
+	}
+	if d.id == Polygon {
+		return d.binaryPolygon(ctx, p)
+	}
 	size := 0
 	switch d.id {
 	case Bool, Char:
@@ -107,10 +113,12 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		size = 4
 	case Int8, Xid8, PgLSN, Float8, Money, Time, Timetz, Timestamp, Timestamptz:
 		size = 8
-	case UUID, Interval:
+	case UUID, Interval, Point:
 		size = 16
-	case Circle:
+	case Circle, Line:
 		size = 24
+	case Lseg, Box:
+		size = 32
 	}
 	if size > len(p) {
 		if size == 1 {
@@ -145,6 +153,31 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		v = float4FromBits(d, binary.BigEndian.Uint32(p))
 	case Float8:
 		v.floating = math.Float64frombits(binary.BigEndian.Uint64(p))
+	case Point:
+		v = pointValue(d, math.Float64frombits(binary.BigEndian.Uint64(p)), math.Float64frombits(binary.BigEndian.Uint64(p[8:])))
+	case Line, Lseg, Box:
+		// LINE carries A, B and C; LSEG and BOX carry both endpoints in wire
+		// order. Only BOX normalizes corners on receive.
+		var coordinates [4]float64
+		count := 4
+		if d.id == Line {
+			count = 3
+		}
+		for i := range count {
+			coordinates[i] = math.Float64frombits(binary.BigEndian.Uint64(p[8*i:]))
+		}
+		if d.id == Line {
+			if boxFuzzyEqual(coordinates[0], 0) && boxFuzzyEqual(coordinates[1], 0) {
+				return v, 0, sqlstate.New("22P03", "invalid line specification: A and B cannot both be zero")
+			}
+		} else if d.id == Box {
+			for i := range 2 {
+				if compareFloats(coordinates[i], coordinates[i+2]) < 0 {
+					coordinates[i], coordinates[i+2] = coordinates[i+2], coordinates[i]
+				}
+			}
+		}
+		v.payload = &geometryPayload{coordinates: coordinates}
 	case Circle:
 		v.payload = circleDatum{
 			math.Float64frombits(binary.BigEndian.Uint64(p)),
@@ -266,6 +299,77 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 	}
 	return
 }
+
+// binaryGeometryPointCount applies PostgreSQL's varlena limit to an untrusted
+// path/polygon point count and refuses to size an allocation the payload cannot
+// fill. PostgreSQL reads the count before the points, so short data is reported
+// only once a point is read.
+func binaryGeometryPointCount(ctx context.Context, r *binarySlice, limit int32, message string) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	count, err := r.int32()
+	if err != nil {
+		return 0, err
+	}
+	if count <= 0 || count >= limit {
+		return 0, sqlstate.New("22P03", message)
+	}
+	if int64(count) > int64(len(r.data)-r.at)/16 {
+		return 0, binaryShort()
+	}
+	return int(count), nil
+}
+
+// PostgreSQL 18.6 path_recv reads a closed byte, the int32 count and the
+// points; its bound is (INT_MAX - offsetof(PATH, p)) / sizeof(Point), where
+// offsetof(PATH, p) is 16 and sizeof(Point) is 16.
+func (d *Descriptor) binaryPath(ctx context.Context, p []byte) (Value, int, error) {
+	if len(p) == 0 {
+		return Value{}, 0, binaryByteShort()
+	}
+	r := binarySlice{data: p, at: 1}
+	count, err := binaryGeometryPointCount(ctx, &r, 134217726, `invalid number of points in external "path" value`)
+	if err != nil {
+		return Value{}, 0, err
+	}
+	points := make([][2]float64, count)
+	for i := range points {
+		if err := ctx.Err(); err != nil {
+			return Value{}, 0, err
+		}
+		if points[i][0], err = r.float8(); err != nil {
+			return Value{}, 0, err
+		}
+		if points[i][1], err = r.float8(); err != nil {
+			return Value{}, 0, err
+		}
+	}
+	return Value{typ: d, payload: &pathPayload{closed: p[0] != 0, points: points}}, r.at, nil
+}
+
+// path_recv normalizes the closed flag; poly_recv instead bounds its count by
+// (INT_MAX - offsetof(POLYGON, p)) / sizeof(Point), where the offset is 40.
+func (d *Descriptor) binaryPolygon(ctx context.Context, p []byte) (Value, int, error) {
+	r := binarySlice{data: p}
+	count, err := binaryGeometryPointCount(ctx, &r, 134217725, `invalid number of points in external "polygon" value`)
+	if err != nil {
+		return Value{}, 0, err
+	}
+	points := make([]polygonPoint, count)
+	for i := range points {
+		if err := ctx.Err(); err != nil {
+			return Value{}, 0, err
+		}
+		if points[i].x, err = r.float8(); err != nil {
+			return Value{}, 0, err
+		}
+		if points[i].y, err = r.float8(); err != nil {
+			return Value{}, 0, err
+		}
+	}
+	return Value{typ: d, payload: &polygonPayload{points: points}}, r.at, nil
+}
 func binary16(dst []byte, n uint16) []byte { return binary.BigEndian.AppendUint16(dst, n) }
 func binary32(dst []byte, n uint32) []byte { return binary.BigEndian.AppendUint32(dst, n) }
 func binary64(dst []byte, n uint64) []byte { return binary.BigEndian.AppendUint64(dst, n) }
@@ -362,6 +466,44 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		dst = binary64(dst, math.Float64bits(v.circlePayload().x))
 		dst = binary64(dst, math.Float64bits(v.circlePayload().y))
 		return binary64(dst, math.Float64bits(v.circlePayload().radius)), nil
+	case Point:
+		x, y := pointCoordinates(v)
+		return binary64(binary64(dst, math.Float64bits(x)), math.Float64bits(y)), nil
+	case Line, Lseg, Box:
+		if v.geometryPayload() == nil {
+			return dst, fmt.Errorf("missing geometry payload")
+		}
+		coordinates := v.geometryPayload().coordinates
+		count := 4
+		if d.id == Line {
+			count = 3
+		}
+		for _, n := range coordinates[:count] {
+			dst = binary64(dst, math.Float64bits(n))
+		}
+		return dst, nil
+	case Path:
+		if v.pathPayload() == nil || len(v.pathPayload().points) == 0 {
+			return dst, fmt.Errorf("missing PATH payload")
+		}
+		closed := byte(0)
+		if v.pathPayload().closed {
+			closed = 1
+		}
+		dst = binary32(append(dst, closed), uint32(len(v.pathPayload().points)))
+		for _, point := range v.pathPayload().points {
+			dst = binary64(binary64(dst, math.Float64bits(point[0])), math.Float64bits(point[1]))
+		}
+		return dst, nil
+	case Polygon:
+		if !v.validPolygon() {
+			return dst, fmt.Errorf("invalid polygon payload")
+		}
+		dst = binary32(dst, uint32(len(v.polygonPayload().points)))
+		for _, point := range v.polygonPayload().points {
+			dst = binary64(binary64(dst, math.Float64bits(point.x)), math.Float64bits(point.y))
+		}
+		return dst, nil
 	case UUID:
 		return append(dst, v.uuid[:]...), nil
 	case Macaddr:
@@ -468,7 +610,7 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 		d.IsInstalledScalar() {
 		return sqlstate.New("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
 	}
-	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr8 || d.id == Lseg || d.IsBuiltinTextStorageCompanion() {
+	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr8 || d.IsBuiltinTextStorageCompanion() {
 		return d.unsupportedBinaryProvider(output)
 	}
 	return nil

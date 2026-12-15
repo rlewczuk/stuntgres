@@ -171,7 +171,9 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		session.ProtocolFunctionInput,
 	); err != nil {
 		var diagnostic *sqlstate.Error
-		if errors.As(err, &diagnostic) && diagnostic.Code == "22P03" {
+		// Only the whole-buffer check names the argument; a receive function's
+		// own 22P03 keeps its PostgreSQL wording.
+		if errors.As(err, &diagnostic) && diagnostic.Code == "22P03" && diagnostic.Message == "incorrect binary data format" {
 			copy := *diagnostic
 			copy.Message = fmt.Sprintf("incorrect binary data format in function argument %d", len(log.Parameters))
 			err = &copy

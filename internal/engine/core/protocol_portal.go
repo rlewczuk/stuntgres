@@ -205,7 +205,9 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 				if slot == 0 || p.context.Parameters[slot-1].Decoded {
 					slot++
 				}
-				if copy.Code == "22P03" {
+				// Only the whole-buffer check names the parameter; a receive
+				// function's own 22P03 keeps its PostgreSQL wording.
+				if copy.Code == "22P03" && copy.Message == "incorrect binary data format" {
 					copy.Message = fmt.Sprintf("incorrect binary data format in bind parameter %d", slot)
 				}
 				label := "unnamed portal"

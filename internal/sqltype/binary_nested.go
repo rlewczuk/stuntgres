@@ -29,6 +29,13 @@ func (r *binarySlice) int32() (int32, error) {
 	}
 	return int32(binary.BigEndian.Uint32(p)), nil
 }
+func (r *binarySlice) float8() (float64, error) {
+	p, err := r.take(8)
+	if err != nil {
+		return 0, err
+	}
+	return math.Float64frombits(binary.BigEndian.Uint64(p)), nil
+}
 func (r *binarySlice) field() (p []byte, isNull bool, err error) {
 	n, err := r.int32()
 	if err != nil {

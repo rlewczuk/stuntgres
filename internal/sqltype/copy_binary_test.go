@@ -3,8 +3,10 @@ package sqltype
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"math"
 	"stuntgres/internal/sqlstate"
 	"testing"
 )
@@ -386,5 +388,143 @@ func binaryReviewNestedRegressions(t *testing.T) {
 	}
 	if err := binaryOIDMismatch(types[Int4], 50010, 0); err != nil {
 		t.Fatal("user OID permissiveness changed", err)
+	}
+}
+
+func binaryGeometryFloats(values ...float64) []byte {
+	out := make([]byte, 0, 8*len(values))
+	for _, n := range values {
+		out = binary.BigEndian.AppendUint64(out, math.Float64bits(n))
+	}
+	return out
+}
+func binaryGeometryCount(n uint32) []byte { return binary.BigEndian.AppendUint32(nil, n) }
+func binaryGeometryPath(closed byte, values ...float64) []byte {
+	out := append([]byte{closed}, binaryGeometryCount(uint32(len(values)/2))...)
+	return append(out, binaryGeometryFloats(values...)...)
+}
+func binaryGeometryPolygon(values ...float64) []byte {
+	return append(binaryGeometryCount(uint32(len(values)/2)), binaryGeometryFloats(values...)...)
+}
+func binaryGeometryUnitCase(t *testing.T, d *Descriptor, input, want []byte) {
+	t.Helper()
+	binaryUnitCase(t, d, hex.EncodeToString(input), hex.EncodeToString(want))
+}
+func binaryGeometryUnitError(t *testing.T, d *Descriptor, input []byte, code, message string) {
+	t.Helper()
+	_, err := d.BinaryInputWithEnvironment(context.Background(), input, -1, InputEnvironment{})
+	var diagnostic *sqlstate.Error
+	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	if !errors.As(err, &diagnostic) || *diagnostic != want {
+		t.Fatalf("%s %x: diagnostic %#v, want %s / %s", d.name, input, diagnostic, code, message)
+	}
+}
+func TestBinaryGeometry(t *testing.T) {
+	types := binaryUnitTypes()
+	ctx := context.Background()
+	nan := math.Float64frombits(0x7ff8000000000001)
+	negativeZero := math.Copysign(0, -1)
+	for _, tc := range []struct {
+		name        string
+		id          ID
+		input, want []byte
+	}{
+		{"point", Point, binaryGeometryFloats(1, 2), binaryGeometryFloats(1, 2)},
+		{"line", Line, binaryGeometryFloats(1, -1, 0), binaryGeometryFloats(1, -1, 0)},
+		{"lseg", Lseg, binaryGeometryFloats(1, 2, 3, 4), binaryGeometryFloats(1, 2, 3, 4)},
+		// BOX alone normalizes corners; float8_lt treats NaN as greater than any number.
+		{"box reorder", Box, binaryGeometryFloats(1, 2, 3, 4), binaryGeometryFloats(3, 4, 1, 2)},
+		{"box ordered", Box, binaryGeometryFloats(3, 4, 1, 2), binaryGeometryFloats(3, 4, 1, 2)},
+		{"box NaN high", Box, binaryGeometryFloats(nan, 3, 1, 2), binaryGeometryFloats(nan, 3, 1, 2)},
+		{"box NaN low", Box, binaryGeometryFloats(1, 3, nan, 2), binaryGeometryFloats(nan, 3, 1, 2)},
+		{"box signed zero", Box, binaryGeometryFloats(negativeZero, 2, 0, 0), binaryGeometryFloats(negativeZero, 2, 0, 0)},
+		{"path closed", Path, binaryGeometryPath(1, 1, 2, 3, 4), binaryGeometryPath(1, 1, 2, 3, 4)},
+		{"path open", Path, binaryGeometryPath(0, 1, 2, 3, 4), binaryGeometryPath(0, 1, 2, 3, 4)},
+		{"path flag closes", Path, binaryGeometryPath(2, 1, 2, 3, 4), binaryGeometryPath(1, 1, 2, 3, 4)},
+		{"polygon", Polygon, binaryGeometryPolygon(1, 2, 3, 4, 5, 1), binaryGeometryPolygon(1, 2, 3, 4, 5, 1)},
+		{"circle unchanged", Circle, binaryGeometryFloats(1, 2, 3), binaryGeometryFloats(1, 2, 3)},
+	} {
+		t.Run(tc.name, func(t *testing.T) { binaryGeometryUnitCase(t, types[tc.id], tc.input, tc.want) })
+	}
+	// Received variable-length payloads own their point slices.
+	for _, tc := range []struct {
+		id   ID
+		wire []byte
+	}{{Path, binaryGeometryPath(1, 1, 2, 3, 4)}, {Polygon, binaryGeometryPolygon(1, 2, 3, 4, 5, 1)}} {
+		d := types[tc.id]
+		payload := append([]byte(nil), tc.wire...)
+		v, err := d.BinaryInputWithEnvironment(ctx, payload, -1, InputEnvironment{})
+		if err != nil {
+			t.Fatal(tc.id, err)
+		}
+		want, err := d.AppendBinaryWithEnvironment(ctx, nil, v, OutputEnvironment{})
+		if err != nil {
+			t.Fatal(tc.id, err)
+		}
+		for i := range payload {
+			payload[i] ^= 0xff
+		}
+		got, err := d.AppendBinaryWithEnvironment(ctx, nil, v, OutputEnvironment{})
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatal("value borrowed mutable input", tc.id, err)
+		}
+	}
+	for _, tc := range []struct {
+		name, code, message string
+		id                  ID
+		input               []byte
+	}{
+		{"point short", "08P01", "insufficient data left in message", Point, binaryGeometryFloats(1)[:7]},
+		{"line short", "08P01", "insufficient data left in message", Line, binaryGeometryFloats(1, -1)[:15]},
+		{"lseg short", "08P01", "insufficient data left in message", Lseg, binaryGeometryFloats(1, 2, 3)[:23]},
+		{"box short", "08P01", "insufficient data left in message", Box, binaryGeometryFloats(1, 2, 3, 4)[:31]},
+		{"path empty", "08P01", "no data left in message", Path, nil},
+		{"path without count", "08P01", "insufficient data left in message", Path, []byte{1}},
+		{"path short points", "08P01", "insufficient data left in message", Path, binaryGeometryPath(1, 1, 2, 3, 4)[:len(binaryGeometryPath(1, 1, 2, 3, 4))-1]},
+		{"path zero points", "22P03", `invalid number of points in external "path" value`, Path, binaryGeometryPath(1)},
+		{"path negative points", "22P03", `invalid number of points in external "path" value`, Path, append([]byte{1}, binaryGeometryCount(0xffffffff)...)},
+		{"path at limit", "22P03", `invalid number of points in external "path" value`, Path, append([]byte{1}, binaryGeometryCount(134217726)...)},
+		{"path below limit short", "08P01", "insufficient data left in message", Path, append([]byte{1}, binaryGeometryCount(134217725)...)},
+		{"polygon empty", "08P01", "insufficient data left in message", Polygon, nil},
+		{"polygon short points", "08P01", "insufficient data left in message", Polygon, binaryGeometryPolygon(1, 2, 3, 4)[:len(binaryGeometryPolygon(1, 2, 3, 4))-1]},
+		{"polygon zero points", "22P03", `invalid number of points in external "polygon" value`, Polygon, binaryGeometryPolygon()},
+		{"polygon negative points", "22P03", `invalid number of points in external "polygon" value`, Polygon, binaryGeometryCount(0xffffffff)},
+		{"polygon at limit", "22P03", `invalid number of points in external "polygon" value`, Polygon, binaryGeometryCount(134217725)},
+		{"polygon below limit short", "08P01", "insufficient data left in message", Polygon, binaryGeometryCount(134217724)},
+		{"line zero", "22P03", "invalid line specification: A and B cannot both be zero", Line, binaryGeometryFloats(0, 0, 1)},
+		{"line fuzzy zero", "22P03", "invalid line specification: A and B cannot both be zero", Line, binaryGeometryFloats(1e-7, -1e-6, 1)},
+		{"point trailing byte", "22P03", "incorrect binary data format", Point, append(binaryGeometryFloats(1, 2), 0)},
+		{"line trailing byte", "22P03", "incorrect binary data format", Line, append(binaryGeometryFloats(1, -1, 0), 0)},
+	} {
+		t.Run(tc.name, func(t *testing.T) { binaryGeometryUnitError(t, types[tc.id], tc.input, tc.code, tc.message) })
+	}
+	// An untrusted count must not size an allocation before the payload proves it.
+	for _, tc := range []struct {
+		name string
+		id   ID
+	}{
+		{"path", Path}, {"polygon", Polygon},
+	} {
+		t.Run(tc.name+"/absent points do not allocate", func(t *testing.T) {
+			d := types[tc.id]
+			count := binaryGeometryCount(1)
+			if tc.id == Path {
+				count = append([]byte{1}, count...)
+			}
+			large := append([]byte(nil), count...)
+			large = append(large[:len(large)-1], 0x07, 0xff, 0xff, 0xfd)
+			allocations := func(payload []byte) float64 {
+				return testing.AllocsPerRun(5, func() {
+					_, err := d.BinaryInputWithEnvironment(ctx, payload, -1, InputEnvironment{})
+					var diagnostic *sqlstate.Error
+					if !errors.As(err, &diagnostic) || diagnostic.Code != "08P01" {
+						t.Fatal(err)
+					}
+				})
+			}
+			if smallAllocs, largeAllocs := allocations(count), allocations(large); largeAllocs > smallAllocs {
+				t.Fatal("allocation grew with absent announced points", smallAllocs, largeAllocs)
+			}
+		})
 	}
 }

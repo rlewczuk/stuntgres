@@ -208,7 +208,7 @@ func TestLsegExactReplay(t *testing.T) {
 }
 
 func TestLsegCapabilities(t *testing.T) {
-	types, ctx := testTypes(), context.Background()
+	types := testTypes()
 	d := types[Lseg]
 	if equal, order := ComparisonCapabilities(d); equal || order {
 		t.Fatal("default capabilities", equal, order)
@@ -240,11 +240,9 @@ func TestLsegCapabilities(t *testing.T) {
 			t.Fatal("hash grouping admitted", op)
 		}
 	}
-	lsegUnitError(t, d.CheckBinaryInputDeclaration(), "0A000", "binary input is not supported for type lseg")
-	lsegUnitError(t, d.CheckBinaryInput(), "0A000", "binary input is not supported for type lseg")
-	lsegUnitError(t, d.CheckBinaryOutput(), "0A000", "binary output is not supported for type lseg")
-	_, err := d.BinaryInputWithEnvironment(ctx, nil, -1, InputEnvironment{})
-	lsegUnitError(t, err, "0A000", "binary input is not supported for type lseg")
-	_, err = d.AppendBinaryWithEnvironment(ctx, nil, boxUnitInput(t, d, "1,4,3,2"), OutputEnvironment{})
-	lsegUnitError(t, err, "0A000", "binary output is not supported for type lseg")
+	for _, err := range []error{d.CheckBinaryInputDeclaration(), d.CheckBinaryInput(), d.CheckBinaryOutput()} {
+		if err != nil {
+			t.Fatal("lseg binary provider", err)
+		}
+	}
 }
