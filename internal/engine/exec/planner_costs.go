@@ -104,39 +104,6 @@ func admitScan(root plan.Node, source *Source, topLevel bool) {
 			source.btreeGiSTFilter = filter
 		}
 	}
-	source.trigramScan = nil
-	if len(source.TrigramIndexes) != 0 && source.Kind == sourceHeap && source.Sources == nil && !source.Locks.RowMarked() {
-		if host := source.LiveHost(); host != nil {
-			if auth, _, err := host.RoutineAdmission(); err == nil {
-				q := TrigramQueryFor(root, methods)
-				if q.Source != nil && q.Source.Ref == source.Ref {
-					decision, scan := ChooseTrigramScan(source.Planner.ScanDecision, q, auth, methods, source.TrigramIndexes)
-					source.Planner.ScanDecision = decision
-					if scan.strategy != 0 {
-						source.trigramScan = &scan
-					}
-				}
-			}
-		}
-	}
-	source.ltreeArrayGiSTScan = nil
-	if source.Planner.ScanDecision.Method == plan.FullScan &&
-		len(source.LtreeArrayGiSTIndexes) != 0 &&
-		source.Kind == sourceHeap &&
-		source.Sources == nil &&
-		!source.Locks.RowMarked() &&
-		source.Heap.PartialMask == nil {
-		if host := source.LiveHost(); host != nil {
-			if auth, _, err := host.RoutineAdmission(); err == nil {
-				if filter == nil {
-					filter = BtreeGiSTQueryFilter(root)
-				}
-				decision, scan := ChooseLtreeArrayGiSTScan(source.Planner.ScanDecision, filter, source.Ref, 1, frame, auth, methods, source.LtreeArrayGiSTIndexes)
-				source.Planner.ScanDecision = decision
-				if scan.strategy != 0 {
-					source.ltreeArrayGiSTScan = &scan
-				}
-			}
-		}
-	}
+	source.admitTrigramScan(root, methods)
+	source.admitLtreeArrayGiSTScan(root, filter, frame, methods)
 }

@@ -8,9 +8,34 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
+
+func (s *Source) admitTrigramScan(root plan.Node, methods settings.PlannerMethods) {
+	s.trigramScan = nil
+	if len(s.TrigramIndexes) == 0 || s.Kind != sourceHeap || s.Sources != nil || s.Locks.RowMarked() {
+		return
+	}
+	host := s.LiveHost()
+	if host == nil {
+		return
+	}
+	auth, _, err := host.RoutineAdmission()
+	if err != nil {
+		return
+	}
+	q := TrigramQueryFor(root, methods)
+	if q.Source == nil || q.Source.Ref != s.Ref {
+		return
+	}
+	decision, scan := ChooseTrigramScan(s.Planner.ScanDecision, q, auth, methods, s.TrigramIndexes)
+	s.Planner.ScanDecision = decision
+	if scan.strategy != 0 {
+		s.trigramScan = &scan
+	}
+}
 
 func trigramFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, source *Source) (*candidateSelection, error) {
 	if source == nil || source != state.Source || source.trigramScan == nil || source.trigramScan.filter != n {

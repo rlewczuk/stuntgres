@@ -118,6 +118,34 @@ func ChooseLtreeArrayGiSTScan(
 	return current, ltreeArrayGiSTScan{}
 }
 
+func (s *Source) admitLtreeArrayGiSTScan(root plan.Node, filter *plan.FilterNode, frame uint32, methods settings.PlannerMethods) {
+	s.ltreeArrayGiSTScan = nil
+	if s.Planner.ScanDecision.Method != plan.FullScan ||
+		len(s.LtreeArrayGiSTIndexes) == 0 ||
+		s.Kind != sourceHeap ||
+		s.Sources != nil ||
+		s.Locks.RowMarked() ||
+		s.Heap.PartialMask != nil {
+		return
+	}
+	host := s.LiveHost()
+	if host == nil {
+		return
+	}
+	auth, _, err := host.RoutineAdmission()
+	if err != nil {
+		return
+	}
+	if filter == nil {
+		filter = BtreeGiSTQueryFilter(root)
+	}
+	decision, scan := ChooseLtreeArrayGiSTScan(s.Planner.ScanDecision, filter, s.Ref, 1, frame, auth, methods, s.LtreeArrayGiSTIndexes)
+	s.Planner.ScanDecision = decision
+	if scan.strategy != 0 {
+		s.ltreeArrayGiSTScan = &scan
+	}
+}
+
 func ltreeArrayGiSTFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, source *Source) (*candidateSelection, error) {
 	state.CapturePlannerAdmission()
 	if state.Methods.NoIndexScan ||
