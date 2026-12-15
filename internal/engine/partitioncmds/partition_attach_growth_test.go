@@ -306,7 +306,7 @@ func partitionAttachUnitDescendantAdmission(t *testing.T) {
 
 func sessionStart(t *testing.T, e *core.Engine, p settings.SessionDefaultProvider) *session.Session {
 	t.Helper()
-	s, err := enginetest.OpenSession(context.Background(), e, session.SessionStart{ID: ids.SessionID(testSessionID.Add(1)), Defaults: p})
+	s, err := enginetest.OpenSession(context.Background(), e, session.SessionStart{ID: enginetest.NextSessionID(), Defaults: p})
 	if err != nil {
 		t.Fatal(err)
 	}

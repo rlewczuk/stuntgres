@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -217,7 +216,7 @@ func withPublicSchemaUnitOwner(t *testing.T, e *core.Engine, owner string, body 
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess, err := enginetest.OpenSession(context.Background(), e, session.SessionStart{ID: ids.SessionID(testSessionID.Add(1))}, login)
+	sess, err := enginetest.OpenSession(context.Background(), e, session.SessionStart{ID: enginetest.NextSessionID()}, login)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,5 +251,3 @@ func withPublicSchemaUnitOwner(t *testing.T, e *core.Engine, owner string, body 
 	enginetest.RoleExecute(t, e, admin, "ALTER SCHEMA public OWNER TO "+quote(owner))
 	body()
 }
-
-var testSessionID atomic.Uint64
