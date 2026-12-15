@@ -14,35 +14,35 @@ func (w *releaseDatumWriter) geometryDatum(v Value) error {
 		}
 		return word(math.Float64frombits(uint64(v.integer)))
 	case Line, Lseg, Box:
-		if v.geometry == nil {
+		if v.geometryPayload() == nil {
 			return fmt.Errorf("invalid PostgreSQL geometry Const")
 		}
 		n := 4
 		if v.typ.BaseType().id == Line {
 			n = 3
 		}
-		for _, f := range v.geometry.coordinates[:n] {
+		for _, f := range v.geometryPayload().coordinates[:n] {
 			if err := word(f); err != nil {
 				return err
 			}
 		}
 	case Circle:
-		if err := word(v.circle.x); err != nil {
+		if err := word(v.circlePayload().x); err != nil {
 			return err
 		}
-		if err := word(v.circle.y); err != nil {
+		if err := word(v.circlePayload().y); err != nil {
 			return err
 		}
-		return word(v.circle.radius)
+		return word(v.circlePayload().radius)
 	case Path:
-		if v.path == nil {
+		if v.pathPayload() == nil {
 			return fmt.Errorf("invalid PostgreSQL path Const")
 		}
-		if err := w.word(4, uint64(len(v.path.points))); err != nil {
+		if err := w.word(4, uint64(len(v.pathPayload().points))); err != nil {
 			return err
 		}
 		closed := uint64(0)
-		if v.path.closed {
+		if v.pathPayload().closed {
 			closed = 1
 		}
 		if err := w.word(4, closed); err != nil {
@@ -51,7 +51,7 @@ func (w *releaseDatumWriter) geometryDatum(v Value) error {
 		if err := w.word(4, 0); err != nil {
 			return err
 		}
-		for _, point := range v.path.points {
+		for _, point := range v.pathPayload().points {
 			if err := word(point[0]); err != nil {
 				return err
 			}
@@ -63,7 +63,7 @@ func (w *releaseDatumWriter) geometryDatum(v Value) error {
 		if !v.validPolygon() {
 			return fmt.Errorf("invalid PostgreSQL polygon Const")
 		}
-		points := v.polygon.points
+		points := v.polygonPayload().points
 		if err := w.word(4, uint64(len(points))); err != nil {
 			return err
 		}

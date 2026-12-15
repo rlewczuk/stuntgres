@@ -70,7 +70,7 @@ func TestJSONBEachValuesAndPrivateCursors(t *testing.T) {
 				var text any
 				if !v.IsNull() {
 					if name == "jsonb_each" {
-						if v.jsonb == nil {
+						if v.jsonbPayload() == nil {
 							t.Fatal("missing real JSONB payload")
 						}
 						text, err = v.Type().Output(ctx, v)
@@ -81,7 +81,7 @@ func TestJSONBEachValuesAndPrivateCursors(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if key == "o" && name == "jsonb_each" && &v.jsonb.root.fields[0] != &input.jsonb.root.fields[3].value.fields[0] {
+				if key == "o" && name == "jsonb_each" && &v.jsonbPayload().root.fields[0] != &input.jsonbPayload().root.fields[3].value.fields[0] {
 					t.Fatal("nested payload copied")
 				}
 				got = append(got, []any{key, text})

@@ -17,8 +17,8 @@ func (v Value) OwnedHstoreEntries(ctx context.Context, descriptor *Descriptor) (
 	if descriptor == nil || !descriptor.IsHstore() || v.typ != descriptor || v.null || !v.validHstore() {
 		return nil, fmt.Errorf("invalid hstore projection generation")
 	}
-	entries := make([]HstoreEntry, len(v.installed.hstore.pairs))
-	for i, p := range v.installed.hstore.pairs {
+	entries := make([]HstoreEntry, len(v.hstorePayload().pairs))
+	for i, p := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

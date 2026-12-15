@@ -80,14 +80,14 @@ func ValidateLtreeArrayKey(ctx context.Context, value Value, expected *Descripto
 	if value.null {
 		return nil
 	}
-	if value.array == nil {
+	if value.arrayPayload() == nil {
 		return fmt.Errorf("missing ltree array payload")
 	}
 	if value.ArrayRank() > 1 {
 		return sqlstate.New("2202E", "array must be one-dimensional")
 	}
 	elem := expected.Element()
-	for _, entry := range value.array.elements {
+	for _, entry := range value.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -105,13 +105,13 @@ func ValidateLtreeArrayKey(ctx context.Context, value Value, expected *Descripto
 }
 
 func validateLtreeArray(ctx context.Context, value Value) error {
-	if value.array == nil {
+	if value.arrayPayload() == nil {
 		return fmt.Errorf("missing ltree array payload")
 	}
 	if value.ArrayRank() > 1 {
 		return sqlstate.New("2202E", "array must be one-dimensional")
 	}
-	for _, entry := range value.array.elements {
+	for _, entry := range value.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -164,10 +164,10 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 				return Value{}, err
 			}
 		}
-		for _, query := range b.array.elements {
+		for _, query := range b.arrayPayload().elements {
 			if a.typ.IsArray() {
-				for _, path := range a.array.elements {
-					matched, err := scratch.query(ctx, path.installed.ltree, query.installed.lquery)
+				for _, path := range a.arrayPayload().elements {
+					matched, err := scratch.query(ctx, path.ltreePayload(), query.lqueryPayload())
 					if err != nil {
 						return Value{}, err
 					}
@@ -176,7 +176,7 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 					}
 				}
 			} else {
-				matched, err := scratch.query(ctx, a.installed.ltree, query.installed.lquery)
+				matched, err := scratch.query(ctx, a.ltreePayload(), query.lqueryPayload())
 				if err != nil {
 					return Value{}, err
 				}
@@ -190,7 +190,7 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 	if err := validateLtreeArray(ctx, a); err != nil {
 		return Value{}, err
 	}
-	for _, path := range a.array.elements {
+	for _, path := range a.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
@@ -198,13 +198,13 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 		var err error
 		switch op {
 		case LtreeArrayAncestor, ltreeArrayAncestorReverse, LtreeArrayFirstAncestor:
-			matched = ltreeAncestor(path.installed.ltree, b.installed.ltree)
+			matched = ltreeAncestor(path.ltreePayload(), b.ltreePayload())
 		case ltreeArrayDescendant, ltreeArrayDescendantReverse, LtreeArrayFirstDescendant:
-			matched = ltreeAncestor(b.installed.ltree, path.installed.ltree)
+			matched = ltreeAncestor(b.ltreePayload(), path.ltreePayload())
 		case LtreeArrayQuery, LtreeArrayQueryReverse, LtreeArrayFirstQuery:
-			matched, err = scratch.query(ctx, path.installed.ltree, b.installed.lquery)
+			matched, err = scratch.query(ctx, path.ltreePayload(), b.lqueryPayload())
 		case LtreeArrayTextQuery, ltreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
-			matched, err = scratch.textQuery(ctx, path.installed.ltree, b.installed.ltxtquery)
+			matched, err = scratch.textQuery(ctx, path.ltreePayload(), b.ltxtqueryPayload())
 		}
 		if err != nil {
 			return Value{}, err

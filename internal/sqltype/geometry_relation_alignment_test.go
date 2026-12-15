@@ -105,7 +105,7 @@ func TestGeometryAlignmentPredicates(t *testing.T) {
 		}
 	}
 	// BOX NaN exactness is local to each raw corner, never a renormalization.
-	a := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{math.NaN(), 1, 0, 0}}}
+	a := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{math.NaN(), 1, 0, 0}}}
 	for _, tc := range []struct {
 		coords [4]float64
 		want   bool
@@ -114,13 +114,13 @@ func TestGeometryAlignmentPredicates(t *testing.T) {
 		{[4]float64{math.NaN(), 1.0000005, 0, 0}, false},
 		{[4]float64{math.NaN(), 1, 0, 0.0000005}, true},
 	} {
-		b := Value{typ: types[Box], geometry: &geometryPayload{coordinates: tc.coords}}
+		b := Value{typ: types[Box], payload: &geometryPayload{coordinates: tc.coords}}
 		if got, err := boxSame(a, b); err != nil || got != tc.want {
 			t.Fatal("corner sameness", tc, got, err)
 		}
 	}
-	a.geometry = &geometryPayload{coordinates: [4]float64{-1, -1, 0, 0}}
-	b := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{0, 0, -1, -1}}}
+	a.payload = &geometryPayload{coordinates: [4]float64{-1, -1, 0, 0}}
+	b := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{0, 0, -1, -1}}}
 	if got, err := boxSame(a, b); err != nil || got {
 		t.Fatal("raw inverted corners normalized", got, err)
 	}

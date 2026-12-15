@@ -86,11 +86,11 @@ func TestFTSRankTypedPlan(t *testing.T) {
 					if _, err := plan.Evaluate(t.Context(), bad); err == nil {
 						t.Fatal("missing array payload")
 					}
-					array := *values[0].array
+					array := *values[0].arrayPayload()
 					array.elements = append([]Value(nil), array.elements...)
 					array.elements[0] = Null(foreign[Float4])
 					bad = values
-					bad[0].array = &array
+					bad[0].payload = &array
 					if _, err := plan.Evaluate(t.Context(), bad); err == nil {
 						t.Fatal("foreign array datum")
 					}
@@ -98,10 +98,10 @@ func TestFTSRankTypedPlan(t *testing.T) {
 						nil, {{Lower: 1, Length: 3}}, {{Lower: 1, Length: 0}}, {{Lower: 1, Length: -1}},
 						{{Lower: 1<<31 - 1, Length: 2}}, make([]ArrayDimension, 7),
 					} {
-						array := *values[0].array
+						array := *values[0].arrayPayload()
 						array.dimensions = dimensions
 						bad = values
-						bad[0].array = &array
+						bad[0].payload = &array
 						if _, err := plan.Evaluate(t.Context(), bad); err == nil {
 							t.Fatal("invalid physical rank array shape", dimensions)
 						}

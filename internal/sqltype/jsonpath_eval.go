@@ -83,13 +83,13 @@ func executeJSONPath(
 	env JSONPathEnvironment,
 	emit func(jsonpathItem) (bool, error),
 ) (jsonpathExecStatus, error) {
-	if document.jsonb == nil || path.jsonpath == nil || path.jsonpath.root == nil || variables.jsonb == nil {
+	if document.jsonbPayload() == nil || path.jsonpathPayload() == nil || path.jsonpathPayload().root == nil || variables.jsonbPayload() == nil {
 		return jsonpathExecStatus{}, fmt.Errorf("missing JSONPath executor payload")
 	}
 	if err := ctx.Err(); err != nil {
 		return jsonpathExecStatus{}, err
 	}
-	if variables.jsonb.root.kind != jsonbObject {
+	if variables.jsonbPayload().root.kind != jsonbObject {
 		return jsonpathExecStatus{}, &sqlstate.Error{
 			Severity:            "ERROR",
 			SeverityUnlocalized: "ERROR",
@@ -100,9 +100,9 @@ func executeJSONPath(
 	}
 	e := jsonpathExecutor{
 		ctx:      ctx,
-		root:     &document.jsonb.root,
-		vars:     &variables.jsonb.root,
-		strict:   path.jsonpath.strict,
+		root:     &document.jsonbPayload().root,
+		vars:     &variables.jsonbPayload().root,
+		strict:   path.jsonpathPayload().strict,
 		input:    env.Input,
 		notice:   env.Notice,
 		timezone: env.Timezone,
@@ -114,7 +114,7 @@ func (e *jsonpathExecutor) execute(path Value, emit func(jsonpathItem) (bool, er
 	// Reserve separate bases for the document, vars object and typed bindings.
 	e.nextOrigin = uint64(len(e.bindings)) + 2
 	root := jsonpathItem{jsonbNode: e.root}
-	stopped, err := e.walk(path.jsonpath.root, root, jsonpathScope{current: root, last: -1}, emit)
+	stopped, err := e.walk(path.jsonpathPayload().root, root, jsonpathScope{current: root, last: -1}, emit)
 	if s, ok := err.(*jsonpathStructuralError); ok {
 		return jsonpathExecStatus{jsonpathSuppressibleStop, s.diagnostic}, nil
 	}

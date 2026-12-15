@@ -16,13 +16,13 @@ func (w *releaseDatumWriter) catalogVector(v Value) error {
 	if err := w.word(4, uint64(d.element.id)); err != nil {
 		return err
 	}
-	if err := w.word(4, uint64(len(v.array.elements))); err != nil {
+	if err := w.word(4, uint64(len(v.arrayPayload().elements))); err != nil {
 		return err
 	}
 	if err := w.word(4, 0); err != nil {
 		return err
 	}
-	for _, value := range v.array.elements {
+	for _, value := range v.arrayPayload().elements {
 		if value.null || value.typ != d.element {
 			return fmt.Errorf("invalid PostgreSQL catalog vector element")
 		}
@@ -34,14 +34,14 @@ func (w *releaseDatumWriter) catalogVector(v Value) error {
 }
 
 func (w *releaseDatumWriter) queryIntDatum(v Value) error {
-	if v.installed.queryInt == nil {
+	if v.queryIntPayload() == nil {
 		return fmt.Errorf("invalid PostgreSQL query_int Const")
 	}
-	if err := w.word(4, uint64(len(v.installed.queryInt.nodes))); err != nil {
+	if err := w.word(4, uint64(len(v.queryIntPayload().nodes))); err != nil {
 		return err
 	}
 	// The native immutable arena and released ITEM array are both postfix.
-	for i, node := range v.installed.queryInt.nodes {
+	for i, node := range v.queryIntPayload().nodes {
 		if err := w.ctx.Err(); err != nil {
 			return err
 		}

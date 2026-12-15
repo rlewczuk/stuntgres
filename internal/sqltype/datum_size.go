@@ -129,7 +129,7 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 	if d.IsCatalogVector() {
 		return catalogVectorDatumSize(ctx, v)
 	}
-	if d.IsArray() || v.statisticArray != nil {
+	if d.IsArray() || v.statisticArrayPayload() != nil {
 		return arrayDatumSize(ctx, v)
 	}
 	if d.IsRange() {
@@ -148,32 +148,32 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 	case Text, VarChar, BPChar, Bytea, JSON, Refcursor:
 		return 4 + len(v.text), nil
 	case XML:
-		if v.xml == nil {
+		if v.xmlPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return 4 + len(v.xml.result.Original()), nil
+		return 4 + len(v.xmlPayload().result.Original()), nil
 	case Bit, VarBit:
 		return 8 + (len(v.text)+7)/8, nil
 	case Path:
-		if v.path == nil {
+		if v.pathPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return 16 + 16*len(v.path.points), nil
+		return 16 + 16*len(v.pathPayload().points), nil
 	case Polygon:
-		if v.polygon == nil {
+		if v.polygonPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return 40 + 16*len(v.polygon.points), nil
+		return 40 + 16*len(v.polygonPayload().points), nil
 	case PgSnapshot, TxidSnapshot:
-		if v.snapshot == nil {
+		if v.snapshotPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return 24 + 8*len(v.snapshot.members), nil
+		return 24 + 8*len(v.snapshotPayload().members), nil
 	case PgNDistinct, PgDependencies, PgMCVList:
-		if v.statistics == nil {
+		if v.statisticsPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return 4 + len(v.statistics.binary), nil
+		return 4 + len(v.statisticsPayload().binary), nil
 	case PgNodeTree:
 		n, err := v.NodeTreePayloadSize(ctx)
 		if err != nil {
@@ -184,14 +184,14 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 		}
 		return int(4 + n), nil
 	case TSVector:
-		return v.ftsVector.DatumSize(ctx)
+		return v.ftsVectorPayload().DatumSize(ctx)
 	case TSQuery:
-		return v.ftsQuery.DatumSize(ctx)
+		return v.ftsQueryPayload().DatumSize(ctx)
 	case JSONPath:
-		if v.jsonpath == nil {
+		if v.jsonpathPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		return jsonpathDatumSize(ctx, v.jsonpath.root, 8)
+		return jsonpathDatumSize(ctx, v.jsonpathPayload().root, 8)
 	case Numeric, Inet, Cidr, JSONB:
 		w := nativeDatumWriter{ctx: ctx}
 		err := w.fullDatum(v)
@@ -207,17 +207,17 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 		if !v.validVector() {
 			return 0, nativeLayoutError()
 		}
-		return 8 + 4*len(v.installed.vector.Elements), nil
+		return 8 + 4*len(v.vectorPayload().Elements), nil
 	case installedHalfvec:
 		if !v.validHalfvec() {
 			return 0, nativeLayoutError()
 		}
-		return 8 + 2*len(v.installed.halfvec.Elements), nil
+		return 8 + 2*len(v.halfvecPayload().Elements), nil
 	case installedSparsevec:
 		if !v.validSparsevec() {
 			return 0, nativeLayoutError()
 		}
-		return 16 + 8*len(v.installed.sparsevec.Indices), nil
+		return 16 + 8*len(v.sparsevecPayload().Indices), nil
 	}
 	return 0, fmt.Errorf("stuntgres: invalid datum layout for %s", d.DiagnosticName())
 }

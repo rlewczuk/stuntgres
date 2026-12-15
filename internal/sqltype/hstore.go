@@ -204,13 +204,13 @@ func (d *Descriptor) ownedHstore(ctx context.Context, pairs []hstorePair) (Value
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: d, installed: installedPayloads{hstore: &hstorePayload{pairs: pairs}}}, nil
+	return Value{typ: d, payload: &hstorePayload{pairs: pairs}}, nil
 }
 
 // Logical constructors publish canonical immutable pairs. The output-only
 // native reader also publishes immutable pairs, retaining physical order.
 func (v Value) validHstore() bool {
-	return v.installed.hstore != nil
+	return v.hstorePayload() != nil
 }
 
 func (d *Descriptor) hstoreOutput(ctx context.Context, v Value) (string, error) {
@@ -219,7 +219,7 @@ func (d *Descriptor) hstoreOutput(ctx context.Context, v Value) (string, error) 
 	}
 	var out strings.Builder
 	size := 0
-	for i, pair := range v.installed.hstore.pairs {
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
@@ -250,7 +250,7 @@ func (d *Descriptor) hstoreOutput(ctx context.Context, v Value) (string, error) 
 		out.WriteByte('"')
 		return nil
 	}
-	for i, pair := range v.installed.hstore.pairs {
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
@@ -304,7 +304,7 @@ func (v Value) HstoreArray(ctx context.Context, source, result *Descriptor, matr
 	if !v.validHstore() {
 		return Value{}, fmt.Errorf("invalid hstore payload")
 	}
-	n := len(v.installed.hstore.pairs)
+	n := len(v.hstorePayload().pairs)
 	if uint64(n) > uint64(1<<31-2)/2 {
 		return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
 	}
@@ -313,7 +313,7 @@ func (v Value) HstoreArray(ctx context.Context, source, result *Descriptor, matr
 	}
 	elements := make([]Value, 2*n)
 	text := result.Element()
-	for i, pair := range v.installed.hstore.pairs {
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}

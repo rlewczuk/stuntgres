@@ -24,7 +24,7 @@ func TestRangeMoreConstruction(t *testing.T) {
 		got, err := plan.Evaluate(ctx, [2]Value{finite})
 		if err != nil { t.Fatal(err) }
 		inspectUnitOutput(t, got, family.output)
-		if got.typ != m || got.null || len(got.multirange.members) != 1 || got.multirange.members[0] != finite.rangeDatum { t.Fatal("constructor changed canonical datum") }
+		if got.typ != m || got.null || len(got.multirangePayload().members) != 1 || got.multirangePayload().members[0] != finite.rangeDatum { t.Fatal("constructor changed canonical datum") }
 		for _, input := range []string{"empty", "(,)"} {
 			value := inspectUnitInput(t, r, input)
 			result, err := plan.Evaluate(ctx, [2]Value{value})
@@ -34,7 +34,7 @@ func TestRangeMoreConstruction(t *testing.T) {
 			inspectUnitOutput(t, result, want)
 		}
 		null, err := plan.Evaluate(ctx, [2]Value{Null(r)})
-		if err != nil || null.typ != m || !null.null || null.multirange != nil { t.Fatal("strict NULL", err) }
+		if err != nil || null.typ != m || !null.null || null.multirangePayload() != nil { t.Fatal("strict NULL", err) }
 		if _, err := BindRangeInspect(RangeConstruct, fresh[family.m].Usage(), r.Usage()); err == nil { t.Fatal("foreign result") }
 		if _, err := plan.Evaluate(ctx, [2]Value{Null(fresh[family.r])}); err == nil { t.Fatal("foreign input") }
 		if _, err := BindRangeInspect(RangeConstruct, m.Usage(), r.Usage(), r.Usage()); err == nil { t.Fatal("binary constructor") }
@@ -58,13 +58,13 @@ func TestRangeMoreCursor(t *testing.T) {
 		if err != nil { t.Fatal(err) }
 		second, err := OpenMultirange(ctx, m.Usage(), r.Usage(), value)
 		if err != nil { t.Fatal(err) }
-		if first.payload != value.multirange || second.payload != first.payload { t.Fatal("cursor copied immutable payload") }
+		if first.payload != value.multirangePayload() || second.payload != first.payload { t.Fatal("cursor copied immutable payload") }
 		for i, want := range []string{"[1,4)", "[8,9)"} {
 			x, ok, err := first.Next(ctx)
-			if err != nil || !ok || x.typ != r || x.rangeDatum != value.multirange.members[i] { t.Fatal(x, ok, err) }
+			if err != nil || !ok || x.typ != r || x.rangeDatum != value.multirangePayload().members[i] { t.Fatal(x, ok, err) }
 			inspectUnitOutput(t, x, want)
 		}
-		if x, ok, err := second.Next(ctx); err != nil || !ok || x.rangeDatum != value.multirange.members[0] { t.Fatal("shared progress", x, ok, err) }
+		if x, ok, err := second.Next(ctx); err != nil || !ok || x.rangeDatum != value.multirangePayload().members[0] { t.Fatal("shared progress", x, ok, err) }
 		for range 2 { if x, ok, err := first.Next(ctx); err != nil || ok || !x.null || x.typ != r || first.payload != nil { t.Fatal("exhaustion", x, ok, err) } }
 		second.Close(); second.Close()
 		if _, ok, err := second.Next(ctx); err != nil || ok { t.Fatal("close", ok, err) }

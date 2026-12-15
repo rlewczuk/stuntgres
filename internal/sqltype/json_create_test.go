@@ -89,7 +89,7 @@ func TestJSONCreateTypedPayload(t *testing.T) {
 	if got := jsonCreateUnit(t, ToJSON, types[JSON], []Value{wrapped}, false, OutputEnvironment{}); got.text != `{"f1":[[1,null],[1,1]],"f2":"é\"\\\n"}` {
 		t.Fatal(got.text)
 	}
-	if array.ArrayDimension(0).Lower != -2 || row.CompositeField(0).array != array.array || wrapped.composite != row.composite {
+	if array.ArrayDimension(0).Lower != -2 || row.CompositeField(0).arrayPayload() != array.arrayPayload() || wrapped.compositePayload() != row.compositePayload() {
 		t.Fatal("converted input mutated")
 	}
 }
@@ -102,7 +102,7 @@ func TestJSONCreateStructuralSharingAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := jsonCreateUnit(t, JSONBBuildArray, types[JSONB], []Value{embedded}, false, OutputEnvironment{})
-	if &got.jsonb.root.items[0].fields[0] != &embedded.jsonb.root.fields[0] {
+	if &got.jsonbPayload().root.items[0].fields[0] != &embedded.jsonbPayload().root.fields[0] {
 		t.Fatal("embedded immutable subtree cloned")
 	}
 	numeric, err := types[Numeric].Input(ctx, "12.340", -1)
@@ -110,7 +110,7 @@ func TestJSONCreateStructuralSharingAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = jsonCreateUnit(t, ToJSONB, types[JSONB], []Value{numeric}, false, OutputEnvironment{})
-	if got.jsonb.root.number.scale != 3 || got.jsonb.root.number.digits != numeric.text || got.text != "12.340" {
+	if got.jsonbPayload().root.number.scale != 3 || got.jsonbPayload().root.number.digits != numeric.text || got.text != "12.340" {
 		t.Fatal("numeric structure lost", got)
 	}
 	for _, kind := range []JSONCreateKind{JSONBuildObject, JSONBBuildObject} {

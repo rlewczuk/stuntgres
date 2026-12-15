@@ -9,72 +9,72 @@ func (v Value) LogicalSize() int64 {
 	if v.null {
 		return 16
 	}
-	if v.jsonb != nil {
-		return 16 + logicalJSONSize(v.jsonb.root)
+	if v.jsonbPayload() != nil {
+		return 16 + logicalJSONSize(v.jsonbPayload().root)
 	}
 	size := int64(16 + len(v.text))
-	if v.array != nil {
-		size += int64(8 * len(v.array.dimensions))
-		for _, element := range v.array.elements {
+	if v.arrayPayload() != nil {
+		size += int64(8 * len(v.arrayPayload().dimensions))
+		for _, element := range v.arrayPayload().elements {
 			size += element.LogicalSize()
 		}
 	}
-	if v.composite != nil {
-		for _, field := range v.composite.fields {
+	if v.compositePayload() != nil {
+		for _, field := range v.compositePayload().fields {
 			size += field.LogicalSize()
 		}
 	}
-	if v.xml != nil {
-		size += int64(len(v.xml.result.Original()))
+	if v.xmlPayload() != nil {
+		size += int64(len(v.xmlPayload().result.Original()))
 	}
-	if v.multirange != nil {
-		for _, member := range v.multirange.members {
+	if v.multirangePayload() != nil {
+		for _, member := range v.multirangePayload().members {
 			size += logicalRangeSize(member)
 		}
 	}
 	if v.typ != nil && v.typ.BaseType().IsRange() {
 		size += logicalRangeSize(v.rangeDatum)
 	}
-	if v.installed.queryInt != nil {
-		size += int64(16 * len(v.installed.queryInt.nodes))
+	if v.queryIntPayload() != nil {
+		size += int64(16 * len(v.queryIntPayload().nodes))
 	}
-	if v.installed.lquery != nil {
-		size += int64(len(v.installed.lquery.text))
+	if v.lqueryPayload() != nil {
+		size += int64(len(v.lqueryPayload().text))
 	}
-	if v.installed.ltree != nil {
-		size += int64(len(v.installed.ltree.text))
+	if v.ltreePayload() != nil {
+		size += int64(len(v.ltreePayload().text))
 	}
-	if v.installed.ltxtquery != nil {
-		size += int64(len(v.installed.ltxtquery.text))
+	if v.ltxtqueryPayload() != nil {
+		size += int64(len(v.ltxtqueryPayload().text))
 	}
-	if v.installed.hstore != nil {
-		for _, pair := range v.installed.hstore.pairs {
+	if v.hstorePayload() != nil {
+		for _, pair := range v.hstorePayload().pairs {
 			size += int64(16 + len(pair.key) + len(pair.value))
 		}
 	}
-	if v.ftsVector != nil {
-		size += int64(len(v.ftsVector.String()))
+	if v.ftsVectorPayload() != nil {
+		size += int64(len(v.ftsVectorPayload().String()))
 	}
-	if v.ftsQuery != nil {
-		size += int64(len(v.ftsQuery.String()))
+	if v.ftsQueryPayload() != nil {
+		size += int64(len(v.ftsQueryPayload().String()))
 	}
-	if v.installed.cube != nil {
-		size += int64(8 * len(v.installed.cube.coordinates))
+	if v.cubePayload() != nil {
+		size += int64(8 * len(v.cubePayload().coordinates))
 	}
-	if v.geometry != nil {
+	if v.geometryPayload() != nil {
 		size += 32
 	}
-	if v.path != nil {
-		size += int64(16 * len(v.path.points))
+	if v.pathPayload() != nil {
+		size += int64(16 * len(v.pathPayload().points))
 	}
-	if v.polygon != nil {
-		size += int64(16 * len(v.polygon.points))
+	if v.polygonPayload() != nil {
+		size += int64(16 * len(v.polygonPayload().points))
 	}
-	if v.snapshot != nil {
-		size += 16 + int64(8*len(v.snapshot.members))
+	if v.snapshotPayload() != nil {
+		size += 16 + int64(8*len(v.snapshotPayload().members))
 	}
-	if v.statistics != nil {
-		size += int64(len(v.statistics.binary) + len(v.statistics.display))
+	if v.statisticsPayload() != nil {
+		size += int64(len(v.statisticsPayload().binary) + len(v.statisticsPayload().display))
 	}
 	return size
 }

@@ -193,14 +193,14 @@ func (d *Descriptor) queryIntInput(ctx context.Context, text string) (Value, err
 	if len(values) != 1 {
 		return Value{}, queryIntSyntax()
 	}
-	return Value{typ: d, installed: installedPayloads{queryInt: &queryIntPayload{nodes: nodes, root: values[0]}}}, nil
+	return Value{typ: d, payload: &queryIntPayload{nodes: nodes, root: values[0]}}, nil
 }
 
 func (v Value) validQueryInt() bool {
-	return v.installed.queryInt != nil &&
-		len(v.installed.queryInt.nodes) > 0 &&
-		v.installed.queryInt.root == len(v.installed.queryInt.nodes)-1 &&
-		v.installed.queryInt.nodes[v.installed.queryInt.root].valid(v.installed.queryInt.root)
+	return v.queryIntPayload() != nil &&
+		len(v.queryIntPayload().nodes) > 0 &&
+		v.queryIntPayload().root == len(v.queryIntPayload().nodes)-1 &&
+		v.queryIntPayload().nodes[v.queryIntPayload().root].valid(v.queryIntPayload().root)
 }
 
 func (n queryIntNode) valid(index int) bool {
@@ -225,7 +225,7 @@ func (d *Descriptor) queryIntOutput(ctx context.Context, v Value) (string, error
 		wrap  bool
 	}
 	var buffer [32]visit
-	stack := append(buffer[:0], visit{node: v.installed.queryInt.root})
+	stack := append(buffer[:0], visit{node: v.queryIntPayload().root})
 	var out strings.Builder
 	var integer [12]byte
 	for steps := 0; len(stack) > 0; steps++ {
@@ -236,7 +236,7 @@ func (d *Descriptor) queryIntOutput(ctx context.Context, v Value) (string, error
 		}
 		at := len(stack) - 1
 		current := &stack[at]
-		node := v.installed.queryInt.nodes[current.node]
+		node := v.queryIntPayload().nodes[current.node]
 		if !node.valid(current.node) {
 			return "", fmt.Errorf("invalid query_int node")
 		}
@@ -250,17 +250,17 @@ func (d *Descriptor) queryIntOutput(ctx context.Context, v Value) (string, error
 			} else if node.op == '!' {
 				out.WriteByte('!')
 				current.stage = 3
-				stack = append(stack, visit{node: node.right, wrap: v.installed.queryInt.nodes[node.right].op != 'v'})
+				stack = append(stack, visit{node: node.right, wrap: v.queryIntPayload().nodes[node.right].op != 'v'})
 			} else {
 				current.stage = 1
-				stack = append(stack, visit{node: node.left, wrap: v.installed.queryInt.nodes[node.left].op == '|'})
+				stack = append(stack, visit{node: node.left, wrap: v.queryIntPayload().nodes[node.left].op == '|'})
 			}
 		} else if current.stage == 1 {
 			out.WriteByte(' ')
 			out.WriteByte(node.op)
 			out.WriteByte(' ')
 			current.stage = 3
-			stack = append(stack, visit{node: node.right, wrap: v.installed.queryInt.nodes[node.right].op == '|'})
+			stack = append(stack, visit{node: node.right, wrap: v.queryIntPayload().nodes[node.right].op == '|'})
 		} else {
 			if current.wrap {
 				out.WriteString(" )")

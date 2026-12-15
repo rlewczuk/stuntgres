@@ -155,7 +155,7 @@ func (arguments MultirangeArguments) ConstructWithEnvironment(ctx context.Contex
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: arguments.descriptor, multirange: &multirangePayload{members: data}}, nil
+	return Value{typ: arguments.descriptor, payload: &multirangePayload{members: data}}, nil
 }
 
 // MultirangeFromArray borrows the immutable array's leaf slice only during
@@ -173,8 +173,8 @@ func MultirangeFromArrayWithEnvironment(ctx context.Context, d *Descriptor, v Va
 	if v.IsNull() {
 		return Null(d), nil
 	}
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing variadic multirange array payload")
 	}
-	return MultirangeFromValuesWithEnvironment(ctx, d, v.array.elements, env)
+	return MultirangeFromValuesWithEnvironment(ctx, d, v.arrayPayload().elements, env)
 }

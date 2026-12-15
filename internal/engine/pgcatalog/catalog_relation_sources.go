@@ -20,8 +20,10 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	var relations []*catalog.Relation
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
-		relations = append(relations, relation)
+	for _, relation := range view.Relations() {
+		if relation.SQLIndex != nil {
+			relations = append(relations, relation)
+		}
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))
@@ -92,7 +94,7 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, relation := range view.Relations() {
 		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
@@ -147,8 +149,22 @@ func capturePGClass(in Input) ([][]sqltype.Value, error) {
 	}
 	ctx, view := in.Context, in.Catalog
 	var relations []*catalog.Relation
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, relation := range view.Relations() {
+		if in.Keep.Rejects(classOIDColumn, func() (sqltype.Value, error) {
+			return sqltype.OIDValue(in.Source.Columns[classOIDColumn].Usage.Type, uint32(relation.Address().ObjectID))
+		}) || in.Keep.Rejects(classNameColumn, func() (sqltype.Value, error) {
+			return sqltype.String(in.Source.Columns[classNameColumn].Usage.Type, relation.Name()), nil
+		}) || in.Keep.Rejects(classNamespaceColumn, func() (sqltype.Value, error) {
+			return sqltype.OIDValue(in.Source.Columns[classNamespaceColumn].Usage.Type, uint32(relation.Namespace().ObjectID))
+		}) || in.Keep.Rejects(classKindColumn, func() (sqltype.Value, error) {
+			return sqltype.String(in.Source.Columns[classKindColumn].Usage.Type, ClassKind(view, relation)), nil
+		}) {
+			continue
+		}
 		relations = append(relations, relation)
+	}
+	if len(relations) == 0 {
+		return nil, ctx.Err()
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(relations))
@@ -167,13 +183,6 @@ func capturePGClass(in Input) ([][]sqltype.Value, error) {
 	for _, relation := range relations {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		if in.Keep.Rejects(classOIDColumn, func() (sqltype.Value, error) {
-			return sqltype.OIDValue(in.Source.Columns[classOIDColumn].Usage.Type, uint32(relation.Address().ObjectID))
-		}) || in.Keep.Rejects(classNameColumn, func() (sqltype.Value, error) {
-			return sqltype.String(in.Source.Columns[classNameColumn].Usage.Type, relation.Name()), nil
-		}) {
-			continue
 		}
 		row, err := classRow(in, relation, relation.HasTriggers() || foreignKeyTriggers[relation.Address()])
 		if err != nil {
@@ -194,7 +203,7 @@ func capturePGRewrite(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source
 	var relations []*catalog.Relation
-	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {
+	for _, relation := range view.Relations() {
 		relations = append(relations, relation)
 	}
 	sort.Slice(relations, func(i, j int) bool { return relations[i].Address().ObjectID < relations[j].Address().ObjectID })

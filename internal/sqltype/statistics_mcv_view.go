@@ -16,10 +16,10 @@ type statisticsMCVPayload struct {
 type StatisticsMCVView struct{ payload *statisticsMCVPayload }
 
 func (v Value) StatisticsMCV() (StatisticsMCVView, error) {
-	if v.IsNull() || !v.validStatistics() || v.statistics.kind != PgMCVList || v.statistics.mcv == nil {
+	if v.IsNull() || !v.validStatistics() || v.statisticsPayload().kind != PgMCVList || v.statisticsPayload().mcv == nil {
 		return StatisticsMCVView{}, fmt.Errorf("MCV list has no typed construction")
 	}
-	return StatisticsMCVView{payload: v.statistics.mcv}, nil
+	return StatisticsMCVView{payload: v.statisticsPayload().mcv}, nil
 }
 
 func (v StatisticsMCVView) Width() int {

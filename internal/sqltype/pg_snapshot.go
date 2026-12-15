@@ -63,13 +63,13 @@ func SnapshotValue(d *Descriptor, s *Snapshot) (Value, error) {
 	if d == nil || !IsSnapshot(d.id) || !d.Concrete() || s == nil || uint32(s.xmin) == 0 || uint32(s.xmax) == 0 || s.xmax < s.xmin {
 		return Value{}, fmt.Errorf("invalid snapshot value")
 	}
-	return Value{typ: d, snapshot: s}, nil
+	return Value{typ: d, payload: s}, nil
 }
 func (v Value) Snapshot() (*Snapshot, error) {
-	if v.typ == nil || !IsSnapshot(v.typ.BaseType().id) || v.null || v.snapshot == nil {
+	if v.typ == nil || !IsSnapshot(v.typ.BaseType().id) || v.null || v.snapshotPayload() == nil {
 		return nil, fmt.Errorf("invalid snapshot value")
 	}
-	return v.snapshot, nil
+	return v.snapshotPayload(), nil
 }
 
 // scanSnapshotUint matches base-ten strtou64, including unsigned negation and
@@ -139,5 +139,5 @@ func (d *Descriptor) snapshotInput(text string) (Value, error) {
 		}
 		pos++
 	}
-	return Value{typ: d, snapshot: &Snapshot{xmin, xmax, members}}, nil
+	return Value{typ: d, payload: &Snapshot{xmin, xmax, members}}, nil
 }

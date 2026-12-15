@@ -62,5 +62,5 @@ func (a *XMLAggregateValue) Finalize(ctx context.Context) (Value, error) {
 	if a.first.typ != nil {
 		return a.first, nil
 	}
-	return Value{typ: a.typ, xml: &xmlPayload{result: r}}, nil
+	return Value{typ: a.typ, payload: &xmlPayload{result: r}}, nil
 }

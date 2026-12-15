@@ -15,15 +15,15 @@ func nativeStructured(ctx context.Context, d *Descriptor, p string) (Value, erro
 		var root jsonbNode
 		root, err = nativeJSONB(ctx, p)
 		if err == nil {
-			v.jsonb = &jsonbPayload{root: root}
-			v.text, err = jsonbOutput(ctx, &v.jsonb.root)
+			v.payload = &jsonbPayload{root: root}
+			v.text, err = jsonbOutput(ctx, &v.jsonbPayload().root)
 		}
 	case JSONPath:
 		return nativeJSONPath(ctx, d, p)
 	case TSVector:
-		v.ftsVector, err = fts.ReadNativeVector(ctx, p)
+		v.payload, err = fts.ReadNativeVector(ctx, p)
 	case TSQuery:
-		v.ftsQuery, err = fts.ReadNativeQuery(ctx, p)
+		v.payload, err = fts.ReadNativeQuery(ctx, p)
 	case PgSnapshot:
 		if len(p) < 20 {
 			return Value{}, nativeLayoutError()
@@ -39,12 +39,12 @@ func nativeStructured(ctx context.Context, d *Descriptor, p string) (Value, erro
 			}
 			members[i] = native64(p[20+i*8:])
 		}
-		v.snapshot = &Snapshot{xmin: native64(p[4:]), xmax: native64(p[12:]), members: members}
+		v.payload = &Snapshot{xmin: native64(p[4:]), xmax: native64(p[12:]), members: members}
 	case Circle:
 		if len(p) != 24 {
 			return Value{}, nativeLayoutError()
 		}
-		v.circle = circleDatum{x: math.Float64frombits(native64(p)), y: math.Float64frombits(native64(p[8:])), radius: math.Float64frombits(native64(p[16:]))}
+		v.payload = circleDatum{x: math.Float64frombits(native64(p)), y: math.Float64frombits(native64(p[8:])), radius: math.Float64frombits(native64(p[16:]))}
 	case Path:
 		if len(p) < 12 {
 			return Value{}, nativeLayoutError()
@@ -60,7 +60,7 @@ func nativeStructured(ctx context.Context, d *Descriptor, p string) (Value, erro
 			}
 			points[i] = [2]float64{math.Float64frombits(native64(p[12+i*16:])), math.Float64frombits(native64(p[20+i*16:]))}
 		}
-		v.path = &pathPayload{closed: native32(p[4:]) != 0, points: points}
+		v.payload = &pathPayload{closed: native32(p[4:]) != 0, points: points}
 	case Polygon:
 		if len(p) < 36 {
 			return Value{}, nativeLayoutError()
@@ -76,7 +76,7 @@ func nativeStructured(ctx context.Context, d *Descriptor, p string) (Value, erro
 			}
 			points[i] = polygonPoint{x: math.Float64frombits(native64(p[36+i*16:])), y: math.Float64frombits(native64(p[44+i*16:]))}
 		}
-		v.polygon = &polygonPayload{points: points}
+		v.payload = &polygonPayload{points: points}
 	default:
 		return Value{}, nativeLayoutError()
 	}

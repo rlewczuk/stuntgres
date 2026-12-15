@@ -16,7 +16,7 @@ func xmlConstructed(d *Descriptor, result xml.Result, err error) (Value, error) 
 	if d == nil || d.id != XML || !d.Concrete() || !result.Valid() {
 		return Value{}, fmt.Errorf("invalid generated XML value")
 	}
-	return Value{typ: d, xml: &xmlPayload{result: result}}, nil
+	return Value{typ: d, payload: &xmlPayload{result: result}}, nil
 }
 func XMLText(ctx context.Context, d *Descriptor, text string, comment bool) (Value, error) {
 	var result xml.Result

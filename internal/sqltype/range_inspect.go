@@ -87,10 +87,10 @@ func IsEmptyRangeOrMultirange(v Value) (bool, error) {
 		return v.rangeDatum.flags&rangeEmpty != 0, nil
 	}
 	if base.IsMultirange() {
-		if v.multirange == nil {
+		if v.multirangePayload() == nil {
 			return false, fmt.Errorf("missing multirange payload")
 		}
-		return len(v.multirange.members) == 0, nil
+		return len(v.multirangePayload().members) == 0, nil
 	}
 	return false, fmt.Errorf("type %s is not a range or multirange type", v.typ.Name())
 }
@@ -200,7 +200,7 @@ func (p RangeInspectPlan) EvaluateWithEnvironment(ctx context.Context, values [2
 	// construction of the final scalar or enclosing range.
 	first, last := &values[0].rangeDatum, &values[0].rangeDatum
 	if p.input.IsMultirange() {
-		payload := values[0].multirange
+		payload := values[0].multirangePayload()
 		if payload == nil {
 			return Value{}, fmt.Errorf("missing multirange inspection payload")
 		}

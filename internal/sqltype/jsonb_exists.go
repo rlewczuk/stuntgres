@@ -62,20 +62,20 @@ func jsonbExists(ctx context.Context, root *jsonbNode, key string) (bool, error)
 }
 
 func (p BinaryPlan) jsonbExistence(ctx context.Context, document, request Value) (Value, error) {
-	if document.jsonb == nil {
+	if document.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("invalid JSONB payload")
 	}
-	if document.jsonb.root.kind > jsonbObject {
+	if document.jsonbPayload().root.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB root kind")
 	}
 	if p.name == "?" {
-		found, err := jsonbExists(ctx, &document.jsonb.root, request.text)
+		found, err := jsonbExists(ctx, &document.jsonbPayload().root, request.text)
 		if err != nil {
 			return Value{}, err
 		}
 		return Boolean(p.result.Type, found), nil
 	}
-	if request.array == nil {
+	if request.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing array payload")
 	}
 	all := p.name == "?&"
@@ -89,7 +89,7 @@ func (p BinaryPlan) jsonbExistence(ctx context.Context, document, request Value)
 		if key.null {
 			continue
 		}
-		found, err := jsonbExists(ctx, &document.jsonb.root, key.text)
+		found, err := jsonbExists(ctx, &document.jsonbPayload().root, key.text)
 		if err != nil {
 			return Value{}, err
 		}

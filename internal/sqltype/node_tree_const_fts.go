@@ -6,15 +6,15 @@ func (w *releaseDatumWriter) ftsDatum(v Value) error {
 	var size int
 	var err error
 	if v.typ.BaseType().id == TSVector {
-		if v.ftsVector == nil {
+		if v.ftsVectorPayload() == nil {
 			return fmt.Errorf("invalid PostgreSQL tsvector Const")
 		}
-		size, err = v.ftsVector.WritePostgresDatum(w.ctx, nil)
+		size, err = v.ftsVectorPayload().WritePostgresDatum(w.ctx, nil)
 	} else {
-		if v.ftsQuery == nil {
+		if v.ftsQueryPayload() == nil {
 			return fmt.Errorf("invalid PostgreSQL tsquery Const")
 		}
-		size, err = v.ftsQuery.WritePostgresDatum(w.ctx, nil)
+		size, err = v.ftsQueryPayload().WritePostgresDatum(w.ctx, nil)
 	}
 	if err != nil {
 		return err
@@ -26,9 +26,9 @@ func (w *releaseDatumWriter) ftsDatum(v Value) error {
 	if w.data != nil {
 		var actual int
 		if v.typ.BaseType().id == TSVector {
-			actual, err = v.ftsVector.WritePostgresDatum(w.ctx, w.data[at:at+size])
+			actual, err = v.ftsVectorPayload().WritePostgresDatum(w.ctx, w.data[at:at+size])
 		} else {
-			actual, err = v.ftsQuery.WritePostgresDatum(w.ctx, w.data[at:at+size])
+			actual, err = v.ftsQueryPayload().WritePostgresDatum(w.ctx, w.data[at:at+size])
 		}
 		if err != nil {
 			return err

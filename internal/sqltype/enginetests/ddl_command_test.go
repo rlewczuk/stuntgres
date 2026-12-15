@@ -31,12 +31,12 @@ func TestDDLCommandQueryOwnership(t *testing.T) {
 	if v != copy {
 		t.Fatal("caller mutation changed owned datum")
 	}
-	backing := reflect.ValueOf(v).FieldByName("ddlCommand").Pointer()
+	backing := reflect.ValueOf(v).FieldByName("payload").Elem().Pointer()
 	if backing == 0 {
 		t.Fatal("opaque command has no immutable backing")
 	}
 	next, err := v.Retag(fresh)
-	if err != nil || next.IsNull() || !next.ValidResult(fresh.Usage()) || reflect.ValueOf(next).FieldByName("ddlCommand").Pointer() != backing {
+	if err != nil || next.IsNull() || !next.ValidResult(fresh.Usage()) || reflect.ValueOf(next).FieldByName("payload").Elem().Pointer() != backing {
 		t.Fatal("reownership lost immutable payload", err)
 	}
 	for _, forged := range []*sqltype.Descriptor{sqltype.LookupOnly(32, "pg_ddl_command", 0), func() *sqltype.Descriptor { c := *d; return &c }()} {

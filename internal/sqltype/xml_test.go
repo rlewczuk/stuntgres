@@ -22,7 +22,7 @@ func TestXMLSQLValueOwnership(t *testing.T) {
 		t.Fatal(empty, err)
 	}
 	invalid := Value{typ: d}
-	zero := Value{typ: d, xml: &xmlPayload{}}
+	zero := Value{typ: d, payload: &xmlPayload{}}
 	for _, v := range []Value{invalid, zero} {
 		if v.ValidResult(d.Usage()) || SameDatum(v, v) {
 			t.Fatal("unaccepted XML admitted")
@@ -39,13 +39,13 @@ func TestXMLSQLValueOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved := v.xml
+	saved := v.xmlPayload()
 	copied := v
-	if !SameDatum(v, copied) || copied.xml != saved || unsafe.StringData(saved.result.Original()) != unsafe.StringData(input) {
+	if !SameDatum(v, copied) || copied.xmlPayload() != saved || unsafe.StringData(saved.result.Original()) != unsafe.StringData(input) {
 		t.Fatal("copy lost accepted backing")
 	}
 	retagged, err := v.Retag(foreign[XML])
-	if err != nil || retagged.xml != saved || !retagged.ValidResult(foreign[XML].Usage()) {
+	if err != nil || retagged.xmlPayload() != saved || !retagged.ValidResult(foreign[XML].Usage()) {
 		t.Fatal(retagged, err)
 	}
 	same, err := v.SamePayload(ctx, retagged)
@@ -73,7 +73,7 @@ func TestXMLSQLValueOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrapped, err := domain.Wrap(v)
-	if err != nil || wrapped.xml != saved || !wrapped.ValidResult(domain.Usage()) {
+	if err != nil || wrapped.xmlPayload() != saved || !wrapped.ValidResult(domain.Usage()) {
 		t.Fatal(wrapped, err)
 	}
 	base, err := wrapped.BaseValue()
@@ -92,13 +92,13 @@ func TestXMLSQLValueOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leftBacking, rightBacking := left.xml, right.xml
+	leftBacking, rightBacking := left.xmlPayload(), right.xmlPayload()
 	for _, cancelAt := range []int{2, 4} {
 		base, cancel := context.WithCancel(ctx)
 		interrupted := &stringTrimCancellationContext{Context: base, cancel: cancel, cancelAt: cancelAt}
 		same, err := left.SamePayload(interrupted, right)
 		cancel()
-		if same || !errors.Is(err, context.Canceled) || left.xml != leftBacking || right.xml != rightBacking {
+		if same || !errors.Is(err, context.Canceled) || left.xmlPayload() != leftBacking || right.xmlPayload() != rightBacking {
 			t.Fatal("payload comparison cancellation changed accepted state", same, err)
 		}
 	}
@@ -108,10 +108,10 @@ func TestXMLSQLValueOwnership(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := d.Input(canceled, "<broken>", -1); !errors.Is(err, context.Canceled) || v.xml != saved {
+	if _, err := d.Input(canceled, "<broken>", -1); !errors.Is(err, context.Canceled) || v.xmlPayload() != saved {
 		t.Fatal("canceled attempt changed accepted backing", err)
 	}
-	if _, err := d.Input(ctx, "<broken>", -1); err == nil || v.xml != saved {
+	if _, err := d.Input(ctx, "<broken>", -1); err == nil || v.xmlPayload() != saved {
 		t.Fatal("rejected attempt changed backing", err)
 	}
 	for _, mode := range []XMLMode{XMLContent, XMLDocument} {
@@ -148,7 +148,7 @@ func TestXMLSQLLiteral(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		backing := value.xml
+		backing := value.xmlPayload()
 		literal, err := d.SQLLiteral(ctx, value)
 		prefix := "XMLPARSE(CONTENT '"
 		if mode == XMLDocument {
@@ -162,7 +162,7 @@ func TestXMLSQLLiteral(t *testing.T) {
 		// backslashes; both the original and accepted parse mode must survive replay.
 		decoded := strings.ReplaceAll(literal[len(prefix):len(literal)-2], "''", "'")
 		replayed, err := XMLInput(ctx, d, decoded, mode, InputEnvironment{})
-		if err != nil || replayed.xml.result.Original() != original || replayed.xml.result.RequestedMode() != mode {
+		if err != nil || replayed.xmlPayload().result.Original() != original || replayed.xmlPayload().result.RequestedMode() != mode {
 			t.Fatal("literal roundtrip lost spelling or mode", err)
 		}
 		chunks := (len(original) + 4095) / 4096
@@ -174,7 +174,7 @@ func TestXMLSQLLiteral(t *testing.T) {
 			if failed != "" || !errors.Is(err, context.Canceled) || interrupted.calls < cancelAt {
 				t.Fatal("literal count/emission cancellation", len(failed), err)
 			}
-			if value.xml != backing || value.xml.result.Original() != original {
+			if value.xmlPayload() != backing || value.xmlPayload().result.Original() != original {
 				t.Fatal("literal cancellation mutated accepted value")
 			}
 		}

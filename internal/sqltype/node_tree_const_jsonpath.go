@@ -18,17 +18,17 @@ var releaseJSONPathKinds = map[string]byte{
 }
 
 func (w *releaseDatumWriter) jsonpath(v Value) error {
-	if v.jsonpath == nil || v.jsonpath.root == nil {
+	if v.jsonpathPayload() == nil || v.jsonpathPayload().root == nil {
 		return fmt.Errorf("invalid PostgreSQL JSONPath Const")
 	}
 	header := uint64(1)
-	if !v.jsonpath.strict {
+	if !v.jsonpathPayload().strict {
 		header |= 0x80000000
 	}
 	if err := w.word(4, header); err != nil {
 		return err
 	}
-	_, err := w.jsonpathNode(v.jsonpath.root, w.at)
+	_, err := w.jsonpathNode(v.jsonpathPayload().root, w.at)
 	return err
 }
 func (w *releaseDatumWriter) jsonpathNode(n *jsonpathNode, origin int) (int, error) {

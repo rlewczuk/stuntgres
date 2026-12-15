@@ -136,7 +136,7 @@ func captureTableStatistics(in Input) ([][]sqltype.Value, error) {
 	rows := make([][]sqltype.Value, 0)
 	var descriptors []*catalog.Relation
 	indexes := make(map[ids.ObjectAddress][]ids.ObjectAddress)
-	for _, d := range catalog.OfKind[*catalog.Relation](in.Catalog.Descriptors()) {
+	for _, d := range in.Catalog.Relations() {
 		if d.SQLIndex != nil {
 			indexes[d.SQLIndex.Parent] = append(indexes[d.SQLIndex.Parent], d.Address())
 		}

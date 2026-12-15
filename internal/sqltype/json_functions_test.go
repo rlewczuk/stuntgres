@@ -99,7 +99,7 @@ func TestJSONKeysOrderDecodeAndCursorOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if id == JSONB && (cursor.payload != v.jsonb || cursor.keys != nil) {
+		if id == JSONB && (cursor.payload != v.jsonbPayload() || cursor.keys != nil) {
 			t.Fatal("copied canonical payload")
 		}
 		var got []string
@@ -339,19 +339,19 @@ func TestJSONTypeJSONBDirectRoot(t *testing.T) {
 		{`{"zz":1,"a":2}`, "object", -1},
 	} {
 		value := jsonFunctionUnitInput(t, types[JSONB], tc.input)
-		payload := value.jsonb
+		payload := value.jsonbPayload()
 		// Cached display is not the operation's authority: providers must retain
 		// and inspect the authenticated immutable root, not serialize or parse it.
 		value.text = ""
 		kind, _ := BindBinary("jsonb_typeof", types[Text].Usage(), types[JSONB].Usage())
 		got, err := kind.Evaluate(context.Background(), value)
-		if err != nil || got.text != tc.kind || value.jsonb != payload {
+		if err != nil || got.text != tc.kind || value.jsonbPayload() != payload {
 			t.Fatal(got, err)
 		}
 		if tc.length >= 0 {
 			length, _ := BindBinary("jsonb_array_length", types[Int4].Usage(), types[JSONB].Usage())
 			got, err := length.Evaluate(context.Background(), value)
-			if err != nil || got.integer != tc.length || value.jsonb != payload {
+			if err != nil || got.integer != tc.length || value.jsonbPayload() != payload {
 				t.Fatal(got, err)
 			}
 		}

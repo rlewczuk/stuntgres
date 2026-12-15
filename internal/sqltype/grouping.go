@@ -177,22 +177,22 @@ func (g Grouping) EqualWithBoundary(ctx context.Context, a, b Value, boundary Gr
 		}
 	}
 	if g.element != nil {
-		if a.array == nil || b.array == nil {
+		if a.arrayPayload() == nil || b.arrayPayload() == nil {
 			return false, fmt.Errorf("missing grouping array payload")
 		}
-		if len(a.array.dimensions) != len(b.array.dimensions) {
+		if len(a.arrayPayload().dimensions) != len(b.arrayPayload().dimensions) {
 			return false, nil
 		}
-		for i, dim := range a.array.dimensions {
+		for i, dim := range a.arrayPayload().dimensions {
 			if err := ctx.Err(); err != nil {
 				return false, err
 			}
-			if dim != b.array.dimensions[i] {
+			if dim != b.arrayPayload().dimensions[i] {
 				return false, nil
 			}
 		}
-		for i, value := range a.array.elements {
-			equal, err := g.element.EqualWithBoundary(ctx, value, b.array.elements[i], boundary)
+		for i, value := range a.arrayPayload().elements {
+			equal, err := g.element.EqualWithBoundary(ctx, value, b.arrayPayload().elements[i], boundary)
 			if err != nil || !equal {
 				return equal, err
 			}
@@ -296,7 +296,7 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 		}
 		// An all-NaN point equals every cube of this dimension. Coordinates
 		// cannot participate in a hash compatible with released equality.
-		integerHash(uint64(v.installed.cube.dimension))
+		integerHash(uint64(v.cubePayload().dimension))
 		return h, ctx.Err()
 	}
 	if v.typ.IsEnum() {
@@ -304,18 +304,18 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 		return h, ctx.Err()
 	}
 	if g.element != nil {
-		if v.array == nil {
+		if v.arrayPayload() == nil {
 			return 0, fmt.Errorf("missing grouping array payload")
 		}
-		integerHash(uint64(len(v.array.dimensions)))
-		for _, dim := range v.array.dimensions {
+		integerHash(uint64(len(v.arrayPayload().dimensions)))
+		for _, dim := range v.arrayPayload().dimensions {
 			if err := ctx.Err(); err != nil {
 				return 0, err
 			}
 			integerHash(uint64(int64(dim.Lower)))
 			integerHash(uint64(dim.Length))
 		}
-		for _, value := range v.array.elements {
+		for _, value := range v.arrayPayload().elements {
 			key, err := g.element.HashWithBoundary(ctx, value, boundary)
 			if err != nil {
 				return 0, err
@@ -335,10 +335,10 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 			byteHash(b)
 		}
 	case JSONB:
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return 0, fmt.Errorf("missing JSONB payload")
 		}
-		return hashJSONB(ctx, &v.jsonb.root, h)
+		return hashJSONB(ctx, &v.jsonbPayload().root, h)
 	case PgNodeTree:
 		// Preserve the logical descriptor for PrepareKey's generation check.
 		v.typ = g.usage.Type

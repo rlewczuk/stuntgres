@@ -53,7 +53,7 @@ func catalogVectorValue(d *Descriptor, elements []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v.array.elements = slices.Clone(elements)
+	v.arrayPayload().elements = slices.Clone(elements)
 	return v, nil
 }
 
@@ -65,7 +65,7 @@ func OwnedCatalogVectorValue(d *Descriptor, elements []Value) (Value, error) {
 }
 
 func (v Value) validCatalogVectorPayload() bool {
-	return v.array != nil && len(v.array.dimensions) == 1 && v.array.dimensions[0] == (ArrayDimension{Lower: 0, Length: int32(len(v.array.elements))})
+	return v.arrayPayload() != nil && len(v.arrayPayload().dimensions) == 1 && v.arrayPayload().dimensions[0] == (ArrayDimension{Lower: 0, Length: int32(len(v.arrayPayload().elements))})
 }
 
 // CatalogInt2Vector and CatalogOIDVector construct from captured numeric facts,
@@ -174,15 +174,15 @@ func vectorInputError(code, name, suffix string) error {
 }
 
 func (d *Descriptor) catalogVectorOutput(ctx context.Context, v Value) (string, error) {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return "", fmt.Errorf("missing catalog vector payload")
 	}
 	width := 7
 	if d.id == OidVector {
 		width = 11
 	}
-	buffer := make([]byte, 0, len(v.array.elements)*width)
-	for i, element := range v.array.elements {
+	buffer := make([]byte, 0, len(v.arrayPayload().elements)*width)
+	for i, element := range v.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}

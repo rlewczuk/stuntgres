@@ -115,7 +115,7 @@ func FTSHeadlineResult(ctx context.Context, result *Descriptor, document *fts.He
 	if err != nil {
 		return Value{}, err
 	}
-	text, err := document.Headline(ctx, query.ftsQuery, parsed)
+	text, err := document.Headline(ctx, query.ftsQueryPayload(), parsed)
 	if err != nil {
 		return Value{}, err
 	}

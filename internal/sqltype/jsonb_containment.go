@@ -9,10 +9,10 @@ import (
 )
 
 func (p BinaryPlan) jsonbContainment(ctx context.Context, left, right Value) (Value, error) {
-	if left.jsonb == nil || right.jsonb == nil {
+	if left.jsonbPayload() == nil || right.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("invalid JSONB payload")
 	}
-	a, b := &left.jsonb.root, &right.jsonb.root
+	a, b := &left.jsonbPayload().root, &right.jsonbPayload().root
 	if p.name == "<@" {
 		a, b = b, a
 	}

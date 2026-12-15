@@ -9,7 +9,7 @@ func relationValuePosition(ctx context.Context, a, b Value, name string) (bool, 
 	if a.typ.id == Box {
 		// Component writes preserve raw high/low corners. Do not normalize or
 		// compute area: positions compare only their selected endpoints.
-		x, y := a.geometry.coordinates, b.geometry.coordinates
+		x, y := a.geometryPayload().coordinates, b.geometryPayload().coordinates
 		switch name {
 		case "<<":
 			return x[0]+1e-6 < y[2], nil
@@ -34,11 +34,11 @@ func relationValuePosition(ctx context.Context, a, b Value, name string) (bool, 
 		}
 	}
 	if a.typ.id == Polygon {
-		x, err := relationPolygonBounds(ctx, a.polygon.points)
+		x, err := relationPolygonBounds(ctx, a.polygonPayload().points)
 		if err != nil {
 			return false, err
 		}
-		y, err := relationPolygonBounds(ctx, b.polygon.points)
+		y, err := relationPolygonBounds(ctx, b.polygonPayload().points)
 		if err != nil {
 			return false, err
 		}

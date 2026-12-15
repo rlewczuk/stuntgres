@@ -17,18 +17,18 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 	if v.null || other.null {
 		return v.null == other.null, nil
 	}
-	if v.ddlCommand != nil || other.ddlCommand != nil {
+	if v.ddlCommandPayload() != nil || other.ddlCommandPayload() != nil {
 		return v.typ != nil && other.typ != nil && v.typ.ID() == PgDDLCommand && other.typ.ID() == PgDDLCommand &&
 			v.ValidResult(v.typ.Usage()) && other.ValidResult(other.typ.Usage()) &&
-			v.ddlCommand != nil && other.ddlCommand != nil &&
-			v.ddlCommand.command == other.ddlCommand.command, nil
+			v.ddlCommandPayload() != nil && other.ddlCommandPayload() != nil &&
+			v.ddlCommandPayload().command == other.ddlCommandPayload().command, nil
 	}
-	if v.xml != nil || other.xml != nil || v.typ != nil && v.typ.BaseType().id == XML || other.typ != nil && other.typ.BaseType().id == XML {
+	if v.xmlPayload() != nil || other.xmlPayload() != nil || v.typ != nil && v.typ.BaseType().id == XML || other.typ != nil && other.typ.BaseType().id == XML {
 		if !v.validXML() || !other.validXML() {
 			return false, nil
 		}
-		if v.xml != other.xml {
-			a, b := v.xml.result, other.xml.result
+		if v.xmlPayload() != other.xmlPayload() {
+			a, b := v.xmlPayload().result, other.xmlPayload().result
 			if a.RequestedMode() != b.RequestedMode() || a.EffectiveMode() != b.EffectiveMode() || len(a.Original()) != len(b.Original()) {
 				return false, nil
 			}
@@ -45,24 +45,24 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 				}
 			}
 		}
-		v.xml, other.xml = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.statisticArray != nil || other.statisticArray != nil {
-		if !v.validStatisticResult() || !other.validStatisticResult() || v.statisticArray == nil || other.statisticArray == nil {
+	if v.statisticArrayPayload() != nil || other.statisticArrayPayload() != nil {
+		if !v.validStatisticResult() || !other.validStatisticResult() || v.statisticArrayPayload() == nil || other.statisticArrayPayload() == nil {
 			return false, nil
 		}
-		a, b := v.statisticArray, other.statisticArray
+		a, b := v.statisticArrayPayload(), other.statisticArrayPayload()
 		if a.element.Type.ID() != b.element.Type.ID() || a.element.Typmod != b.element.Typmod || a.element.Collation != b.element.Collation {
 			return false, nil
 		}
-		v.statisticArray, other.statisticArray = nil, nil
+		v.payload, other.payload = a.array, b.array
 	}
 	if v.typ != nil && other.typ != nil && (v.typ.BaseType().IsSeg() || other.typ.BaseType().IsSeg()) {
 		if !v.typ.BaseType().IsSeg() ||
 			!other.typ.BaseType().IsSeg() ||
-			!v.installed.seg.valid() ||
-			!other.installed.seg.valid() ||
-			v.installed.seg != other.installed.seg {
+			!v.segPayload().valid() ||
+			!other.segPayload().valid() ||
+			v.segPayload() != other.segPayload() {
 			return false, nil
 		}
 	}
@@ -80,45 +80,45 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		v.float4Raw, other.float4Raw = 0, 0
 		v.float4RawValid, other.float4RawValid = false, false
 	}
-	if v.installed.hstore != nil || other.installed.hstore != nil {
-		if !v.validHstore() || !other.validHstore() || len(v.installed.hstore.pairs) != len(other.installed.hstore.pairs) {
+	if v.hstorePayload() != nil || other.hstorePayload() != nil {
+		if !v.validHstore() || !other.validHstore() || len(v.hstorePayload().pairs) != len(other.hstorePayload().pairs) {
 			return false, nil
 		}
-		for i, pair := range v.installed.hstore.pairs {
+		for i, pair := range v.hstorePayload().pairs {
 			if i&255 == 0 {
 				if err := ctx.Err(); err != nil {
 					return false, err
 				}
 			}
-			if pair != other.installed.hstore.pairs[i] {
+			if pair != other.hstorePayload().pairs[i] {
 				return false, nil
 			}
 		}
-		v.installed.hstore, other.installed.hstore = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.installed.lquery != nil || other.installed.lquery != nil {
-		if !v.validLquery() || !other.validLquery() || v.installed.lquery.text != other.installed.lquery.text {
+	if v.lqueryPayload() != nil || other.lqueryPayload() != nil {
+		if !v.validLquery() || !other.validLquery() || v.lqueryPayload().text != other.lqueryPayload().text {
 			return false, nil
 		}
-		v.installed.lquery, other.installed.lquery = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.installed.ltxtquery != nil || other.installed.ltxtquery != nil {
-		if !v.validLtxtquery() || !other.validLtxtquery() || v.installed.ltxtquery.text != other.installed.ltxtquery.text {
+	if v.ltxtqueryPayload() != nil || other.ltxtqueryPayload() != nil {
+		if !v.validLtxtquery() || !other.validLtxtquery() || v.ltxtqueryPayload().text != other.ltxtqueryPayload().text {
 			return false, nil
 		}
-		v.installed.ltxtquery, other.installed.ltxtquery = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.installed.ltree != nil || other.installed.ltree != nil {
-		if !v.validLtree() || !other.validLtree() || v.installed.ltree.text != other.installed.ltree.text {
+	if v.ltreePayload() != nil || other.ltreePayload() != nil {
+		if !v.validLtree() || !other.validLtree() || v.ltreePayload().text != other.ltreePayload().text {
 			return false, nil
 		}
-		v.installed.ltree, other.installed.ltree = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.statistics != nil || other.statistics != nil {
-		if !v.validStatistics() || !other.validStatistics() || !sameStatistics(v.statistics, other.statistics) {
+	if v.statisticsPayload() != nil || other.statisticsPayload() != nil {
+		if !v.validStatistics() || !other.validStatistics() || !sameStatistics(v.statisticsPayload(), other.statisticsPayload()) {
 			return false, nil
 		}
-		v.statistics, other.statistics = nil, nil
+		v.payload, other.payload = nil, nil
 	}
 	v.typ, other.typ = nil, nil
 	v.representation, other.representation = datumRepresentation{}, datumRepresentation{}
@@ -129,26 +129,38 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 	if !v.sameGeometry(other) {
 		return false, nil
 	}
-	v.geometry, other.geometry = nil, nil
-	if v.path != nil || other.path != nil {
+	switch v.payload.(type) {
+	case circleDatum, *geometryPayload:
+		v.payload = nil
+	}
+	switch other.payload.(type) {
+	case circleDatum, *geometryPayload:
+		other.payload = nil
+	}
+	if v.pathPayload() != nil || other.pathPayload() != nil {
 		if !samePath(v, other) {
 			return false, nil
 		}
-		v.path, other.path = nil, nil
+		v.payload, other.payload = nil, nil
 	}
-	if v.ftsVector != nil || other.ftsVector != nil || v.ftsQuery != nil || other.ftsQuery != nil {
+	if v.ftsVectorPayload() != nil || other.ftsVectorPayload() != nil || v.ftsQueryPayload() != nil || other.ftsQueryPayload() != nil {
 		same, err := v.sameFTS(ctx, other)
 		if err != nil || !same {
 			return same, err
 		}
-		v.ftsVector, other.ftsVector, v.ftsQuery, other.ftsQuery = nil, nil, nil, nil
+		v.payload, other.payload = nil, nil
 	}
 	if v == other {
 		return true, nil
 	}
-	leftArray, rightArray := v.array, other.array
-	leftRecord, rightRecord := v.composite, other.composite
-	v.array, other.array, v.composite, other.composite = nil, nil, nil, nil
+	leftArray, rightArray := v.arrayPayload(), other.arrayPayload()
+	leftRecord, rightRecord := v.compositePayload(), other.compositePayload()
+	if leftArray != nil || leftRecord != nil {
+		v.payload = nil
+	}
+	if rightArray != nil || rightRecord != nil {
+		other.payload = nil
+	}
 	if v != other {
 		return false, nil
 	}

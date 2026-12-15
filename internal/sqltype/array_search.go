@@ -244,7 +244,7 @@ func (p ArraySearchPlan) Evaluate(ctx context.Context, args []Value, env InputEn
 					changed = true
 					if i > 0 {
 						survivors = make([]Value, i)
-						copy(survivors, a.array.elements[:i])
+						copy(survivors, a.arrayPayload().elements[:i])
 					}
 				}
 			} else if changed {

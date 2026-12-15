@@ -20,7 +20,20 @@ func ReownDomainTypes(
 	rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error),
 	retained map[sqltype.ID]*sqltype.Descriptor,
 ) (bool, error) {
-	return reownDomainTypes(next, mapping, importing, rangeOrdering, retained, next.Descriptors())
+	roots := next.Descriptors()
+	if !importing && len(mapping) == 0 {
+		seededTypeChanged := false
+		for a, d := range next.UnseededDescriptors() {
+			if _, ok := d.(*catalog.Type); ok && next.SeedMayReference(a) {
+				seededTypeChanged = true
+				break
+			}
+		}
+		if !seededTypeChanged {
+			roots = next.UnseededDescriptors()
+		}
+	}
+	return reownDomainTypes(next, mapping, importing, rangeOrdering, retained, roots)
 }
 
 // domainReowner is one reownDomainTypes call: the catalog state whose type descriptors it

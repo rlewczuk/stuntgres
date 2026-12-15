@@ -169,7 +169,7 @@ func (p FTSVectorPlan) ValidateValues(ctx context.Context, values [3]Value) erro
 			if v.typ.id == TSVector && !v.validFTS() {
 				return fmt.Errorf("invalid vector payload")
 			}
-			if v.typ.IsArray() && v.array == nil {
+			if v.typ.IsArray() && v.arrayPayload() == nil {
 				return fmt.Errorf("invalid vector array payload")
 			}
 		}
@@ -180,7 +180,7 @@ func (p FTSVectorPlan) ValidateValues(ctx context.Context, values [3]Value) erro
 		return fmt.Errorf("invalid vector plan authority")
 	}
 	if p.operation == FTSArrayToVector && !values[0].null {
-		array := values[0].array
+		array := values[0].arrayPayload()
 		product := int64(1)
 		if len(array.dimensions) == 0 {
 			product = 0
@@ -225,7 +225,7 @@ func (p FTSVectorPlan) Evaluate(ctx context.Context, values [3]Value) (Value, er
 			return Null(p.result), nil
 		}
 	}
-	source := values[0].ftsVector
+	source := values[0].ftsVectorPayload()
 	result := Value{typ: p.result}
 	var err error
 	selector := func(index int) func(int) (string, bool) {
@@ -240,7 +240,7 @@ func (p FTSVectorPlan) Evaluate(ctx context.Context, values [3]Value) (Value, er
 	}
 	switch p.operation {
 	case FTSArrayToVector:
-		result.ftsVector, err = fts.ArrayVector(ctx, values[0].ArrayLen(), selector(0))
+		result.payload, err = fts.ArrayVector(ctx, values[0].ArrayLen(), selector(0))
 	case FTSVectorLength:
 		result.integer = int64(source.LexemeCount())
 	case FTSSetWeight, FTSSetSelectedWeight:
@@ -250,16 +250,16 @@ func (p FTSVectorPlan) Evaluate(ctx context.Context, values [3]Value) (Value, er
 			return Value{}, err
 		}
 		if p.operation == FTSSetWeight {
-			result.ftsVector, err = source.SetWeight(ctx, w)
+			result.payload, err = source.SetWeight(ctx, w)
 		} else {
-			result.ftsVector, err = source.SetSelectedWeight(ctx, w, values[2].ArrayLen(), selector(2))
+			result.payload, err = source.SetSelectedWeight(ctx, w, values[2].ArrayLen(), selector(2))
 		}
 	case FTSStrip:
-		result.ftsVector, err = source.Strip(ctx)
+		result.payload, err = source.Strip(ctx)
 	case FTSDelete:
-		result.ftsVector, err = source.Delete(ctx, 1, func(int) (string, bool) { return values[1].text, true })
+		result.payload, err = source.Delete(ctx, 1, func(int) (string, bool) { return values[1].text, true })
 	case FTSDeleteArray:
-		result.ftsVector, err = source.Delete(ctx, values[1].ArrayLen(), selector(1))
+		result.payload, err = source.Delete(ctx, values[1].ArrayLen(), selector(1))
 	case FTSFilter:
 		var mask byte
 		for i := range values[1].ArrayLen() {
@@ -278,7 +278,7 @@ func (p FTSVectorPlan) Evaluate(ctx context.Context, values [3]Value) (Value, er
 			}
 			mask |= 1 << w
 		}
-		result.ftsVector, err = source.Filter(ctx, mask)
+		result.payload, err = source.Filter(ctx, mask)
 	case FTSVectorToArray:
 		elements := make([]Value, source.LexemeCount())
 		for i := range elements {

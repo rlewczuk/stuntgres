@@ -38,14 +38,14 @@ func (p *cubePayload) isPoint() bool {
 }
 
 func (v Value) validCube() bool {
-	if v.installed.cube == nil || v.installed.cube.dimension < 0 || v.installed.cube.dimension > 100 {
+	if v.cubePayload() == nil || v.cubePayload().dimension < 0 || v.cubePayload().dimension > 100 {
 		return false
 	}
-	n := v.installed.cube.dimension
-	if !v.installed.cube.point {
+	n := v.cubePayload().dimension
+	if !v.cubePayload().point {
 		n *= 2
 	}
-	return len(v.installed.cube.coordinates) == n
+	return len(v.cubePayload().coordinates) == n
 }
 func (v Value) RemapCube(target *Descriptor) (Value, error) {
 	if !v.typ.IsCube() || !target.IsCube() || !v.null && !v.validCube() {
@@ -283,7 +283,7 @@ func (d *Descriptor) cubeInput(ctx context.Context, text string) (Value, error) 
 	}
 	coordinates := make([]float64, count)
 	copy(coordinates, scratch[:count])
-	return Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: n, point: point, coordinates: coordinates}}}, nil
+	return Value{typ: d, payload: &cubePayload{dimension: n, point: point, coordinates: coordinates}}, nil
 }
 func (d *Descriptor) cubeOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	if v.typ != d || v.null || !v.validCube() {
@@ -295,7 +295,7 @@ func (d *Descriptor) cubeOutput(ctx context.Context, v Value, env OutputEnvironm
 func cubeStoredOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	var out strings.Builder
 	corners := 1
-	if !v.installed.cube.isPoint() {
+	if !v.cubePayload().isPoint() {
 		corners = 2
 	}
 	for corner := range corners {
@@ -303,14 +303,14 @@ func cubeStoredOutput(ctx context.Context, v Value, env OutputEnvironment) (stri
 			out.WriteByte(',')
 		}
 		out.WriteByte('(')
-		for i := range v.installed.cube.dimension {
+		for i := range v.cubePayload().dimension {
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
 			if i > 0 {
 				out.WriteString(", ")
 			}
-			out.WriteString(floatOutputWithEnvironment(v.installed.cube.coordinates[corner*v.installed.cube.dimension+i], Float8, env))
+			out.WriteString(floatOutputWithEnvironment(v.cubePayload().coordinates[corner*v.cubePayload().dimension+i], Float8, env))
 		}
 		out.WriteByte(')')
 	}

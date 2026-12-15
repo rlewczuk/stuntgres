@@ -47,7 +47,7 @@ func (op LtreeLqueryOperation) Eval(ctx context.Context, left, right Value, left
 		return Null(result), nil
 	}
 	var scratch ltreeMatchScratch
-	matched, err := scratch.query(ctx, left.installed.ltree, right.installed.lquery)
+	matched, err := scratch.query(ctx, left.ltreePayload(), right.lqueryPayload())
 	if err != nil {
 		return Value{}, err
 	}

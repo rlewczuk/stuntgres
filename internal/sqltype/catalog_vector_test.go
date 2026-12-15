@@ -130,7 +130,7 @@ func TestCatalogVectorRepresentation(t *testing.T) {
 			}
 		}
 		for _, dims := range [][]ArrayDimension{nil, {{Lower: 1, Length: 3}}, {{Lower: 0, Length: 1}, {Lower: 0, Length: 3}}} {
-			if _, err := ArrayValue(d, dims, v.array.elements); err == nil {
+			if _, err := ArrayValue(d, dims, v.arrayPayload().elements); err == nil {
 				t.Fatal("invalid vector shape admitted", dims)
 			}
 		}
@@ -167,7 +167,7 @@ func TestCatalogVectorGeneration(t *testing.T) {
 		for _, input := range []string{"", "1 2 3"} {
 			v := vectorUnitInput(t, old[id], input)
 			same, err := v.MapArray(old[id], func(v Value, _ *Descriptor) (Value, error) { return v, nil })
-			if err != nil || same.array != v.array {
+			if err != nil || same.arrayPayload() != v.arrayPayload() {
 				t.Fatal("identity mapping copied payload", err)
 			}
 			mapped, err := v.Retag(next[id])
@@ -196,10 +196,10 @@ func TestCatalogVectorGeneration(t *testing.T) {
 		}
 		owned := []Value{v.ArrayElement(0), v.ArrayElement(1)}
 		transferred, err := OwnedCatalogVectorValue(old[id], owned)
-		if err != nil || &transferred.array.elements[0] != &owned[0] {
+		if err != nil || &transferred.arrayPayload().elements[0] != &owned[0] {
 			t.Fatal("ownership transfer copied", err)
 		}
-		invalid := Value{typ: old[id], array: &arrayPayload{}}
+		invalid := Value{typ: old[id], payload: &arrayPayload{}}
 		if invalid.ValidResult(old[id].Usage()) {
 			t.Fatal("invalid result shape")
 		}
@@ -314,10 +314,10 @@ func TestCatalogVectorArrayCoercion(t *testing.T) {
 			t.Fatal(tc, got, err)
 		}
 		if tc.relabel {
-			if got.ArrayRank() != 1 || got.ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 0}) || got.array != empty.array {
+			if got.ArrayRank() != 1 || got.ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 0}) || got.arrayPayload() != empty.arrayPayload() {
 				t.Fatal("binary lowering lost immutable empty header", tc, got)
 			}
-		} else if got.ArrayRank() != 0 || got.array == empty.array {
+		} else if got.ArrayRank() != 0 || got.arrayPayload() == empty.arrayPayload() {
 			t.Fatal("element conversion retained special empty header", tc, got)
 		}
 		if empty.ArrayRank() != 1 || empty.ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 0}) {
@@ -469,7 +469,7 @@ func TestCatalogVectorComparisonValidation(t *testing.T) {
 			{dimensions: []ArrayDimension{{Lower: 0, Length: 1}}, elements: []Value{Null(d.Element())}},
 			{dimensions: []ArrayDimension{{Lower: 0, Length: 1}}, elements: []Value{foreignElement}},
 		} {
-			malformed := Value{typ: d, array: &payload}
+			malformed := Value{typ: d, payload: &payload}
 			for _, other := range []Value{empty, valid} {
 				if _, err := ordering.Compare(ctx, malformed, other, InputEnvironment{}); err == nil {
 					t.Fatal("malformed left vector admitted", id, payload)

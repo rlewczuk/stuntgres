@@ -48,13 +48,13 @@ func (v Value) RangeBounds() (RangeBounds, error) {
 }
 
 func (v Value) MultirangeLen() int {
-	if v.null || v.multirange == nil {
+	if v.null || v.multirangePayload() == nil {
 		return 0
 	}
-	return len(v.multirange.members)
+	return len(v.multirangePayload().members)
 }
 func (v Value) MultirangeMember(i int) Value {
-	return Value{typ: v.typ.BaseType().multirangeRange, rangeDatum: v.multirange.members[i]}
+	return Value{typ: v.typ.BaseType().multirangeRange, rangeDatum: v.multirangePayload().members[i]}
 }
 
 // VisitRangeEndpoints visits only present immutable leaves. Domains preserve the

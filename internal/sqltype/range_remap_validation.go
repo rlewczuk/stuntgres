@@ -79,10 +79,10 @@ func (v Value) ValidateMappedRanges(ctx context.Context) error {
 		if d.IsRange() {
 			return validate(v.rangeDatum)
 		}
-		if v.multirange == nil {
+		if v.multirangePayload() == nil {
 			return fmt.Errorf("invalid mapped multirange payload")
 		}
-		for _, member := range v.multirange.members {
+		for _, member := range v.multirangePayload().members {
 			if err := validate(member); err != nil {
 				return err
 			}

@@ -101,14 +101,14 @@ func (p PolygonPlan) Evaluate(ctx context.Context, values [2]Value) (Value, erro
 	var match bool
 	var err error
 	if p.operation == PolygonSame {
-		match, err = polygonSame(ctx, values[0].polygon.points, values[1].polygon.points)
+		match, err = polygonSame(ctx, values[0].polygonPayload().points, values[1].polygonPayload().points)
 	} else {
 		polygon, point := values[0], values[1]
 		if p.operation == PointContainedPolygon {
 			polygon, point = point, polygon
 		}
 		x, y := pointCoordinates(point)
-		match, err = polygonContains(ctx, polygon.polygon.points, x, y)
+		match, err = polygonContains(ctx, polygon.polygonPayload().points, x, y)
 	}
 	if err != nil {
 		return Value{}, err

@@ -412,7 +412,7 @@ func TestPGPartitionedTableCaptureOwnership(t *testing.T) {
 		t.Fatal("captured vector element generation")
 	}
 	vectorBacking := func(value sqltype.Value) [2]uintptr {
-		payload := reflect.ValueOf(value).FieldByName("array")
+		payload := reflect.ValueOf(value).FieldByName("payload").Elem()
 		return [2]uintptr{payload.Pointer(), payload.Elem().FieldByName("elements").Pointer()}
 	}
 	var backing [3][2]uintptr

@@ -9,7 +9,7 @@ var emptyConstructedMultirange multirangePayload
 
 func constructMultirange(result *Descriptor, member rangeDatum) Value {
 	if member.flags&rangeEmpty != 0 {
-		return Value{typ: result, multirange: &emptyConstructedMultirange}
+		return Value{typ: result, payload: &emptyConstructedMultirange}
 	}
 	// The payload and its one canonical member share a single publication.
 	publication := &struct {
@@ -17,7 +17,7 @@ func constructMultirange(result *Descriptor, member rangeDatum) Value {
 		member  [1]rangeDatum
 	}{member: [1]rangeDatum{member}}
 	publication.payload.members = publication.member[:]
-	return Value{typ: result, multirange: &publication.payload}
+	return Value{typ: result, payload: &publication.payload}
 }
 
 func MultirangeUnnestResult(input *Descriptor) *Descriptor {
@@ -47,10 +47,10 @@ func OpenMultirange(ctx context.Context, input Usage, result Usage, value Value)
 	}
 	cursor := MultirangeCursor{result: result.Type}
 	if !value.null {
-		if value.multirange == nil {
+		if value.multirangePayload() == nil {
 			return MultirangeCursor{}, fmt.Errorf("missing multirange cursor payload")
 		}
-		cursor.payload = value.multirange
+		cursor.payload = value.multirangePayload()
 	}
 	return cursor, nil
 }

@@ -9,7 +9,7 @@ import (
 func TestJSONPathMethodsRetainedNodes(t *testing.T) {
 	types := testTypes()
 	values := navigateValues(t, types, `[{"a":1,"b":2},{"a":3}]`, `$[*].keyvalue()`, `{}`, false)
-	before, err := jsonbOutput(context.Background(), &values[0].jsonb.root)
+	before, err := jsonbOutput(context.Background(), &values[0].jsonbPayload().root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestJSONPathMethodsRetainedNodes(t *testing.T) {
 			t.Fatal("retained node mutated", i, text, err)
 		}
 	}
-	after, err := jsonbOutput(context.Background(), &values[0].jsonb.root)
+	after, err := jsonbOutput(context.Background(), &values[0].jsonbPayload().root)
 	if err != nil || after != before {
 		t.Fatal("input mutated", after, err)
 	}
@@ -52,7 +52,7 @@ func TestJSONPathMethodsIsolation(t *testing.T) {
 	types := testTypes()
 	p := navigatePlan(t, types)
 	values := navigateValues(t, types, `[{"a":1,"b":2},{"a":1,"b":2}]`, `$[0,0,1].keyvalue()`, `{}`, false)
-	root, path := values[0].jsonb, values[1].jsonpath
+	root, path := values[0].jsonbPayload(), values[1].jsonpathPayload()
 	// Compare identity relationships, not allocator values across invocations.
 	var wg sync.WaitGroup
 	for range 12 {
@@ -81,7 +81,7 @@ func TestJSONPathMethodsIsolation(t *testing.T) {
 					return
 				}
 				v, err := p.Evaluate(context.Background(), values, JSONPathEnvironment{})
-				if err != nil || v.jsonb == nil {
+				if err != nil || v.jsonbPayload() == nil {
 					t.Error("plan execution", err)
 					return
 				}
@@ -89,7 +89,7 @@ func TestJSONPathMethodsIsolation(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if values[0].jsonb != root || values[1].jsonpath != path {
+	if values[0].jsonbPayload() != root || values[1].jsonpathPayload() != path {
 		t.Fatal("replaced immutable payload")
 	}
 	printed, err := printJSONPath(context.Background(), path)

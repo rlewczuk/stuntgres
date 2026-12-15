@@ -183,7 +183,7 @@ func (v Value) ValidResult(u Usage) bool {
 	if v.typ == u.Type && u.CatalogNullUsage() {
 		return v.validStatisticResult()
 	}
-	if v.typ == u.Type && u.QueryNullUsage() && v.typ.ID() == PgDDLCommand && v.ddlCommand != nil && !v.null {
+	if v.typ == u.Type && u.QueryNullUsage() && v.typ.ID() == PgDDLCommand && v.ddlCommandPayload() != nil && !v.null {
 		return true
 	}
 	if v.typ == u.Type && v.null && u.QueryNullUsage() {
@@ -202,7 +202,7 @@ func (v Value) ValidResult(u Usage) bool {
 	case base.id == XML:
 		return v.validXML()
 	case base.IsSeg():
-		return v.installed.seg.valid()
+		return v.segPayload().valid()
 	case base.IsGtrgm():
 		return false
 	case base.IsCatalogVector():

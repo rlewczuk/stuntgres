@@ -108,7 +108,7 @@ func StatisticsValue(d *Descriptor, items []StatisticsItem) (Value, error) {
 		}
 	}
 	out.WriteByte('}')
-	return Value{typ: d, statistics: &statisticsPayload{kind: d.id, binary: string(data), display: out.String()}}, nil
+	return Value{typ: d, payload: &statisticsPayload{kind: d.id, binary: string(data), display: out.String()}}, nil
 }
 
 // StatisticsMCVValue validates and freezes the released linux/amd64 serialized
@@ -212,10 +212,10 @@ func StatisticsMCVValue(d *Descriptor, data []byte) (Value, error) {
 			}
 		}
 	}
-	return Value{typ: d, statistics: &statisticsPayload{kind: d.id, binary: string(data)}}, nil
+	return Value{typ: d, payload: &statisticsPayload{kind: d.id, binary: string(data)}}, nil
 }
 func (v Value) validStatistics() bool {
-	return v.typ != nil && v.statistics != nil && v.statistics.kind == v.typ.BaseType().id && IsStatisticsType(v.statistics.kind)
+	return v.typ != nil && v.statisticsPayload() != nil && v.statisticsPayload().kind == v.typ.BaseType().id && IsStatisticsType(v.statisticsPayload().kind)
 }
 func (d *Descriptor) statisticsOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -225,9 +225,9 @@ func (d *Descriptor) statisticsOutput(ctx context.Context, v Value, env OutputEn
 		return "", fmt.Errorf("invalid statistics payload")
 	}
 	if d.id == PgMCVList {
-		return byteaOutput(v.statistics.binary, env.ByteaOutput)
+		return byteaOutput(v.statisticsPayload().binary, env.ByteaOutput)
 	}
-	return v.statistics.display, nil
+	return v.statisticsPayload().display, nil
 }
 
 // StatisticsSend reuses the immutable serialized payload as a BYTEA datum.
@@ -239,5 +239,5 @@ func (v Value) StatisticsSend(ctx context.Context, result *Descriptor) (Value, e
 	if !v.validStatistics() || v.IsNull() {
 		return Value{}, fmt.Errorf("invalid statistics send value")
 	}
-	return Binary(result, v.statistics.binary)
+	return Binary(result, v.statisticsPayload().binary)
 }

@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -66,7 +67,7 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 			return invalid()
 		}
 		implementation, registered := v.CatalogOwner().Extensions[d.Name()]
-		if !registered || implementation.Versions().InstallPath(d.Version) == nil || d.Namespace() != (ids.ObjectAddress{}) {
+		if !registered || !implementation.Versions().CanInstall(d.Version) || d.Namespace() != (ids.ObjectAddress{}) {
 			return invalid()
 		}
 		if _, ok := v.Namespace(d.TargetNamespace); !ok {
@@ -120,11 +121,7 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 		if !ok {
 			return invalid()
 		}
-		found := false
-		for _, member := range parent.Members {
-			found = found || member == a
-		}
-		if !found {
+		if !slices.Contains(parent.Members, a) {
 			return invalid()
 		}
 	}

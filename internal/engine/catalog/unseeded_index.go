@@ -55,6 +55,12 @@ func (s *State) unseededDescriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {
 	return s.unseeded.All()
 }
 
+// UnseededDescriptors iterates the unseeded entries present when it is called,
+// each once, like Descriptors.
+func (s *State) UnseededDescriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {
+	return s.unseededDescriptors()
+}
+
 // UnseededDescriptors iterates the descriptors that are not as a builtin seed
 // installed them, in unspecified order.
 func (r Read) UnseededDescriptors() iter.Seq2[ids.ObjectAddress, Descriptor] {
@@ -74,6 +80,10 @@ func (r Read) Unseeded(a ids.ObjectAddress) bool {
 // SeedMayReference reports whether a seeded descriptor may reference a: only
 // objects within the seed's OID ceiling can be. For a state never seeded every
 // descriptor is unseeded, so the answer does not matter.
+func (s *State) SeedMayReference(a ids.ObjectAddress) bool {
+	return a.ObjectID <= s.seedCeiling
+}
+
 func (r Read) SeedMayReference(a ids.ObjectAddress) bool {
-	return a.ObjectID <= r.state.seedCeiling
+	return r.state.SeedMayReference(a)
 }

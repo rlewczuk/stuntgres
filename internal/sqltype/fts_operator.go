@@ -182,30 +182,30 @@ func (p FTSPlan) Evaluate(ctx context.Context, values [3]Value) (Value, error) {
 	}
 	result := Value{typ: p.result}
 	var err error
-	a, b := values[0].ftsQuery, values[1].ftsQuery
+	a, b := values[0].ftsQueryPayload(), values[1].ftsQueryPayload()
 	switch p.operation {
 	case FTSAnd:
-		result.ftsQuery, err = a.And(ctx, b)
+		result.payload, err = a.And(ctx, b)
 	case ftsOr:
-		result.ftsQuery, err = a.Or(ctx, b)
+		result.payload, err = a.Or(ctx, b)
 	case FTSNot:
-		result.ftsQuery, err = a.Not(ctx)
+		result.payload, err = a.Not(ctx)
 	case ftsPhrase, FTSPhraseDistance:
 		distance := int32(1)
 		if p.operation == FTSPhraseDistance {
 			distance = int32(values[2].integer)
 		}
-		result.ftsQuery, err = a.Phrase(ctx, b, distance)
+		result.payload, err = a.Phrase(ctx, b, distance)
 	case ftsContains:
 		result.boolean, err = a.Contains(ctx, b)
 	case ftsContained:
 		result.boolean, err = b.Contains(ctx, a)
 	case FTSConcat:
-		result.ftsVector, err = values[0].ftsVector.Concat(ctx, values[1].ftsVector)
+		result.payload, err = values[0].ftsVectorPayload().Concat(ctx, values[1].ftsVectorPayload())
 	case FTSMatchVQ:
-		result.boolean, err = values[0].ftsVector.Match(ctx, values[1].ftsQuery)
+		result.boolean, err = values[0].ftsVectorPayload().Match(ctx, values[1].ftsQueryPayload())
 	case FTSMatchQV:
-		result.boolean, err = values[1].ftsVector.Match(ctx, values[0].ftsQuery)
+		result.boolean, err = values[1].ftsVectorPayload().Match(ctx, values[0].ftsQueryPayload())
 	}
 	if err != nil {
 		return Value{}, err
@@ -237,7 +237,7 @@ func (p FTSPlan) EvaluateNormalizedMatch(ctx context.Context, vector, query Valu
 	if vector.null || query.null {
 		return Null(p.result), nil
 	}
-	ok, err := vector.ftsVector.Match(ctx, query.ftsQuery)
+	ok, err := vector.ftsVectorPayload().Match(ctx, query.ftsQueryPayload())
 	if err != nil {
 		return Value{}, err
 	}

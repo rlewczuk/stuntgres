@@ -21,10 +21,10 @@ func releaseLabelCRC(s string) uint32 {
 func releaseLabelFlags(flags byte) byte { return (flags&1)<<2 | flags&2 | (flags&4)>>2 }
 
 func (w *releaseDatumWriter) lqueryDatum(v Value) error {
-	if v.installed.lquery == nil {
+	if v.lqueryPayload() == nil {
 		return fmt.Errorf("invalid PostgreSQL lquery Const")
 	}
-	p := v.installed.lquery
+	p := v.lqueryPayload()
 	origin := w.at - 4
 	firstgood, global := 0, uint64(0)
 	prefix := true
@@ -116,10 +116,10 @@ func (w *releaseDatumWriter) lqueryDatum(v Value) error {
 	return nil
 }
 func (w *releaseDatumWriter) ltxtqueryDatum(v Value) error {
-	if v.installed.ltxtquery == nil {
+	if v.ltxtqueryPayload() == nil {
 		return fmt.Errorf("invalid PostgreSQL ltxtquery Const")
 	}
-	p := v.installed.ltxtquery
+	p := v.ltxtqueryPayload()
 	if err := w.word(4, uint64(len(p.nodes))); err != nil {
 		return err
 	}

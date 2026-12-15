@@ -122,7 +122,7 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 			return Null(p.result), nil
 		}
 	}
-	a, b := values[0].circle, values[1].circle
+	a, b := values[0].circlePayload(), values[1].circlePayload()
 	if p.operation == CircleRadius {
 		return Float(p.result, a.radius)
 	}

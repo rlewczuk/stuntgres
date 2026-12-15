@@ -141,11 +141,11 @@ func (p FTSQueryPlan) Evaluate(ctx context.Context, values [3]Value) (Value, err
 	var err error
 	switch p.operation {
 	case FTSNumNode:
-		result.integer = int64(values[0].ftsQuery.NodeCount())
+		result.integer = int64(values[0].ftsQueryPayload().NodeCount())
 	case FTSQueryTree:
-		result.text, err = values[0].ftsQuery.IndexableTree(ctx)
+		result.text, err = values[0].ftsQueryPayload().IndexableTree(ctx)
 	case FTSRewrite:
-		result.ftsQuery, err = values[0].ftsQuery.Rewrite(ctx, values[1].ftsQuery, values[2].ftsQuery)
+		result.payload, err = values[0].ftsQueryPayload().Rewrite(ctx, values[1].ftsQueryPayload(), values[2].ftsQueryPayload())
 	default:
 		return Value{}, fmt.Errorf("SQL rewrite requires statement runtime")
 	}
@@ -159,7 +159,7 @@ func (v Value) EmptyTSQuery() (bool, error) {
 	if v.typ == nil || v.typ.id != TSQuery || v.null || !v.validFTS() {
 		return false, fmt.Errorf("invalid tsquery value")
 	}
-	return v.ftsQuery.Empty(), nil
+	return v.ftsQueryPayload().Empty(), nil
 }
 
 // FTSRewriteRules is an owner-checked bridge, not a raw query-payload accessor.
@@ -173,7 +173,7 @@ func NewFTSRewriteRules(ctx context.Context, initial Value, result *Descriptor) 
 	if result == nil || result.id != TSQuery || initial.typ != result || initial.null || !initial.validFTS() {
 		return nil, fmt.Errorf("invalid rewrite result authority")
 	}
-	workspace, err := fts.NewRewriteWorkspace(ctx, initial.ftsQuery)
+	workspace, err := fts.NewRewriteWorkspace(ctx, initial.ftsQueryPayload())
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (r *FTSRewriteRules) Apply(target, substitute Value) error {
 	if target.null || substitute.null {
 		return nil
 	}
-	return r.workspace.ApplyRule(target.ftsQuery, substitute.ftsQuery)
+	return r.workspace.ApplyRule(target.ftsQueryPayload(), substitute.ftsQueryPayload())
 }
 
 // Empty exposes only checked accumulator state, never the mutable query arena.
@@ -207,5 +207,5 @@ func (r *FTSRewriteRules) Finish() (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: r.owner, ftsQuery: q}, nil
+	return Value{typ: r.owner, payload: q}, nil
 }

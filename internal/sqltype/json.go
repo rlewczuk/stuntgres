@@ -165,7 +165,7 @@ func (d *Descriptor) scanJSON(ctx context.Context, text string, scan *jsonScanRe
 				if err != nil {
 					return Value{}, err
 				}
-				return Value{typ: d, text: output, jsonb: payload}, nil
+				return Value{typ: d, text: output, payload: payload}, nil
 			}
 			return Value{typ: d, text: text}, nil
 		}

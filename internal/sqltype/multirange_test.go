@@ -142,7 +142,7 @@ func TestMultirangeOwnershipAndValidation(t *testing.T) {
 			t.Fatal("foreign literal admitted")
 		}
 		reminted, err := v.Retag(foreign)
-		if err != nil || reminted.typ != foreign || reminted.multirange != v.multirange {
+		if err != nil || reminted.typ != foreign || reminted.multirangePayload() != v.multirangePayload() {
 			t.Fatal("payload-copying retag", err)
 		}
 		if _, err := v.Retag(testTypes()[Int4]); err == nil {
@@ -150,7 +150,7 @@ func TestMultirangeOwnershipAndValidation(t *testing.T) {
 		}
 		empty, _ := d.Input(ctx, "{}", -1)
 		otherEmpty, _ := d.Input(ctx, "{empty}", -1)
-		if empty.multirange == nil || !SameDatum(empty, otherEmpty) || SameDatum(empty, Null(d)) {
+		if empty.multirangePayload() == nil || !SameDatum(empty, otherEmpty) || SameDatum(empty, Null(d)) {
 			t.Fatal("empty/NULL distinction")
 		}
 		if literal, err := d.SQLLiteral(ctx, Null(d)); err != nil || literal != "NULL" {
@@ -159,7 +159,7 @@ func TestMultirangeOwnershipAndValidation(t *testing.T) {
 		if _, err := d.Output(ctx, Null(d)); err == nil {
 			t.Fatal("NULL output admitted")
 		}
-		first, second := v.multirange.members[0], v.multirange.members[1]
+		first, second := v.multirangePayload().members[0], v.multirangePayload().members[1]
 		for _, payload := range []*multirangePayload{
 			nil,
 			{[]rangeDatum{{flags: rangeEmpty}}},
@@ -168,7 +168,7 @@ func TestMultirangeOwnershipAndValidation(t *testing.T) {
 			{[]rangeDatum{{lower: rangeBound{magnitude: 5}, upper: rangeBound{magnitude: 1}, flags: rangeLowerInclusive}}},
 			{[]rangeDatum{{flags: 128}}},
 		} {
-			bad := Value{typ: d, multirange: payload}
+			bad := Value{typ: d, payload: payload}
 			if _, err := d.Output(ctx, bad); err == nil || SameDatum(bad, bad) {
 				t.Fatal("invalid payload admitted", payload, err)
 			}
@@ -180,7 +180,7 @@ func TestMultirangeOwnershipAndValidation(t *testing.T) {
 			}
 		}
 		mergeable, _ := d.multirangeRange.Input(ctx, "[3,8)", -1)
-		bad := Value{typ: d, multirange: &multirangePayload{[]rangeDatum{first, mergeable.rangeDatum, second}}}
+		bad := Value{typ: d, payload: &multirangePayload{[]rangeDatum{first, mergeable.rangeDatum, second}}}
 		if bad.validMultirange() {
 			t.Fatal("adjacent members admitted")
 		}
@@ -236,7 +236,7 @@ func TestMultirangeDomainGeneration(t *testing.T) {
 			t.Fatal(err)
 		}
 		retag, err := v.Retag(foreign)
-		if err != nil || retag.multirange != v.multirange || retag.Type() != foreign {
+		if err != nil || retag.multirangePayload() != v.multirangePayload() || retag.Type() != foreign {
 			t.Fatal("nested generation payload remap", err)
 		}
 		out, err := foreign.Output(ctx, retag)

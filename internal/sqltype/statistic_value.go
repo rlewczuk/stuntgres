@@ -9,7 +9,10 @@ import (
 
 // statisticArrayPayload is a catalog-result-only typed container. There need
 // not be a catalog array type for its element (notably an array-valued column).
-type statisticArrayPayload struct{ element Usage }
+type statisticArrayPayload struct {
+	element Usage
+	array   *arrayPayload
+}
 
 func StatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value, error) {
 	return ownedStatisticArrayValue(slot, element, slices.Clone(dimensions), slices.Clone(elements))
@@ -32,7 +35,7 @@ func ownedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []Arra
 			return Value{}, fmt.Errorf("foreign statistic array element")
 		}
 	}
-	return Value{typ: slot, array: &arrayPayload{dimensions: dimensions, elements: elements}, statisticArray: &statisticArrayPayload{element: element}}, nil
+	return Value{typ: slot, payload: &statisticArrayPayload{element: element, array: &arrayPayload{dimensions: dimensions, elements: elements}}}, nil
 }
 func ParseStatisticArray(ctx context.Context, slot *Descriptor, element Usage, text string, env InputEnvironment) (Value, error) {
 	if err := ctx.Err(); err != nil {
@@ -48,16 +51,16 @@ func ParseStatisticArray(ctx context.Context, slot *Descriptor, element Usage, t
 	if err != nil {
 		return Value{}, err
 	}
-	return ownedStatisticArrayValue(slot, element, v.array.dimensions, v.array.elements)
+	return ownedStatisticArrayValue(slot, element, v.arrayPayload().dimensions, v.arrayPayload().elements)
 }
 
 // StatisticArrayUsage exposes element authority; shape and elements use the
 // ordinary immutable ArrayRank/ArrayDimension/ArrayElement accessors.
 func (v Value) StatisticArrayUsage() (Usage, bool) {
-	if v.null || v.typ == nil || v.typ.ID() != AnyArray || !v.typ.Usage().CatalogNullUsage() || v.statisticArray == nil {
+	if v.null || v.typ == nil || v.typ.ID() != AnyArray || !v.typ.Usage().CatalogNullUsage() || v.statisticArrayPayload() == nil {
 		return Usage{}, false
 	}
-	return v.statisticArray.element, true
+	return v.statisticArrayPayload().element, true
 }
 
 // MapStatisticArray translates every retained typed element and its usage.
@@ -101,7 +104,7 @@ func (v Value) MapStatisticArray(target *Descriptor, transform func(Value, Usage
 		}
 		elements[i] = next
 	}
-	return ownedStatisticArrayValue(target, destination, slices.Clone(v.array.dimensions), elements)
+	return ownedStatisticArrayValue(target, destination, slices.Clone(v.arrayPayload().dimensions), elements)
 }
 
 // StatisticRowValue freezes the fixed released pg_statistic result shape.
@@ -110,7 +113,7 @@ func StatisticRowValue(d *Descriptor, fields []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	value.composite.fields = slices.Clone(fields)
+	value.compositePayload().fields = slices.Clone(fields)
 	return value, nil
 }
 
@@ -127,7 +130,7 @@ func OwnedStatisticRowValue(d *Descriptor, fields []Value) (Value, error) {
 	if !validStatisticRowFields(fields) {
 		return Value{}, fmt.Errorf("invalid statistic row slots")
 	}
-	return Value{typ: d, composite: &compositePayload{fields: fields, shape: d}}, nil
+	return Value{typ: d, payload: &compositePayload{fields: fields, shape: d}}, nil
 }
 
 // StatisticRowsValue freezes a one-dimensional array of authentic statistic rows.
@@ -136,7 +139,7 @@ func StatisticRowsValue(d *Descriptor, rows []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	value.array.elements = slices.Clone(rows)
+	value.arrayPayload().elements = slices.Clone(rows)
 	return value, nil
 }
 
@@ -154,7 +157,7 @@ func OwnedStatisticRowsValue(d *Descriptor, rows []Value) (Value, error) {
 	if len(rows) > 0 {
 		dims = []ArrayDimension{{Lower: 1, Length: int32(len(rows))}}
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: dims, elements: rows}}, nil
+	return Value{typ: d, payload: &arrayPayload{dimensions: dims, elements: rows}}, nil
 }
 
 func (v Value) validStatisticResult() bool {
@@ -166,11 +169,11 @@ func (v Value) validStatisticResult() bool {
 	}
 	switch v.typ.ID() {
 	case AnyArray:
-		p := v.statisticArray
-		if p == nil || v.array == nil || !p.element.Valid() {
+		p := v.statisticArrayPayload()
+		if p == nil || v.arrayPayload() == nil || !p.element.Valid() {
 			return false
 		}
-		for _, element := range v.array.elements {
+		for _, element := range v.arrayPayload().elements {
 			if !element.ValidResult(p.element) {
 				return false
 			}
@@ -180,23 +183,23 @@ func (v Value) validStatisticResult() bool {
 		if !v.validCompositePayload() {
 			return false
 		}
-		for i, field := range v.composite.fields {
+		for i, field := range v.compositePayload().fields {
 			if !field.ValidResult(v.typ.CompositeMember(i).Usage) {
 				return false
 			}
 		}
-		return validStatisticRowFields(v.composite.fields)
+		return validStatisticRowFields(v.compositePayload().fields)
 	case PgStatisticArray:
-		if v.array == nil || len(v.array.dimensions) > 1 {
+		if v.arrayPayload() == nil || len(v.arrayPayload().dimensions) > 1 {
 			return false
 		}
-		if len(v.array.elements) == 0 {
-			return len(v.array.dimensions) == 0
+		if len(v.arrayPayload().elements) == 0 {
+			return len(v.arrayPayload().dimensions) == 0
 		}
-		if len(v.array.dimensions) != 1 || v.array.dimensions[0] != (ArrayDimension{1, int32(len(v.array.elements))}) {
+		if len(v.arrayPayload().dimensions) != 1 || v.arrayPayload().dimensions[0] != (ArrayDimension{1, int32(len(v.arrayPayload().elements))}) {
 			return false
 		}
-		for _, row := range v.array.elements {
+		for _, row := range v.arrayPayload().elements {
 			if row.null || !row.ValidResult(v.typ.Element().Usage()) {
 				return false
 			}
@@ -228,10 +231,10 @@ func (v Value) retagStatistic(d *Descriptor) (Value, error) {
 }
 
 func (v Value) statisticArrayOutput(ctx context.Context, env OutputEnvironment) (string, error) {
-	if !v.validStatisticResult() || v.statisticArray == nil {
+	if !v.validStatisticResult() || v.statisticArrayPayload() == nil {
 		return "", fmt.Errorf("invalid statistic anyarray output")
 	}
-	return arrayPayloadOutput(ctx, v, v.statisticArray.element.Type, env, false)
+	return arrayPayloadOutput(ctx, v, v.statisticArrayPayload().element.Type, env, false)
 }
 
 // These are expression-result rows, not arbitrary pg_statistic input tuples.
@@ -270,7 +273,7 @@ func validStatisticRowFields(fields []Value) bool {
 		if !ok || values.ArrayRank() != 1 || values.ArrayDimension(0).Lower != 1 || values.ArrayLen() == 0 {
 			return false
 		}
-		for _, value := range values.array.elements {
+		for _, value := range values.arrayPayload().elements {
 			if value.null {
 				return false
 			}
@@ -285,7 +288,7 @@ func validStatisticRowFields(fields []Value) bool {
 			return false
 		}
 		sum := float64(0)
-		for _, number := range numbers.array.elements {
+		for _, number := range numbers.arrayPayload().elements {
 			frequency, err := number.Float()
 			if err != nil || math.IsNaN(frequency) || frequency <= 0 || frequency > 1 {
 				return false

@@ -9,7 +9,7 @@ import (
 
 func hstoreText(v Value) bool { return v.typ != nil && v.typ.ID() == Text && !v.typ.IsDomain() }
 func hstoreTexts(v Value) bool {
-	return v.typ != nil && v.typ.ID() == TextArray && v.typ.Concrete() && v.typ.IsArray() && v.typ.Element().ID() == Text && (v.null || v.array != nil)
+	return v.typ != nil && v.typ.ID() == TextArray && v.typ.Concrete() && v.typ.IsArray() && v.typ.Element().ID() == Text && (v.null || v.arrayPayload() != nil)
 }
 
 // HstoreFromText shares immutable text strings, never an encoded hstore input.
@@ -100,17 +100,17 @@ func (d *Descriptor) HstoreFromArray(ctx context.Context, input Value) (Value, e
 
 // findHstore distinguishes a missing key from a present NULL-valued pair.
 func (v Value) findHstore(key string) (hstorePair, bool) {
-	lo, hi := 0, len(v.installed.hstore.pairs)
+	lo, hi := 0, len(v.hstorePayload().pairs)
 	for lo < hi {
 		mid := lo + (hi-lo)/2
-		if hstoreKeyCompare(v.installed.hstore.pairs[mid].key, key) < 0 {
+		if hstoreKeyCompare(v.hstorePayload().pairs[mid].key, key) < 0 {
 			lo = mid + 1
 		} else {
 			hi = mid
 		}
 	}
-	if lo < len(v.installed.hstore.pairs) && v.installed.hstore.pairs[lo].key == key {
-		return v.installed.hstore.pairs[lo], true
+	if lo < len(v.hstorePayload().pairs) && v.hstorePayload().pairs[lo].key == key {
+		return v.hstorePayload().pairs[lo], true
 	}
 	return hstorePair{}, false
 }

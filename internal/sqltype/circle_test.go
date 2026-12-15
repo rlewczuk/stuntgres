@@ -97,9 +97,11 @@ func TestCircleDatumIdentity(t *testing.T) {
 			t.Fatal("collapsed representation", text)
 		}
 	}
-	nan := Value{typ: d, circle: circleDatum{math.Float64frombits(0x7ff8000000000001), 0, 1}}
+	nan := Value{typ: d, payload: circleDatum{math.Float64frombits(0x7ff8000000000001), 0, 1}}
 	other := nan
-	other.circle.x = math.Float64frombits(0x7ff8000000000002)
+	c := other.circlePayload()
+	c.x = math.Float64frombits(0x7ff8000000000002)
+	other.payload = c
 	if !SameDatum(nan, nan) || SameDatum(nan, other) {
 		t.Fatal("NaN payload identity")
 	}

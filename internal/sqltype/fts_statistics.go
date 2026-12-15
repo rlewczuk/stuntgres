@@ -17,7 +17,7 @@ func (v Value) AccumulateFTSStatistics(ctx context.Context, mask byte, into fts.
 	if !v.validFTS() {
 		return fmt.Errorf("invalid statistics vector payload")
 	}
-	return v.ftsVector.AccumulateStatistics(ctx, mask, into)
+	return v.ftsVectorPayload().AccumulateStatistics(ctx, mask, into)
 }
 func FTSStatisticsRows(ctx context.Context, counts fts.Statistics, result *Descriptor) ([]Value, error) {
 	if result == nil || !result.IsComposite() || result.ID() != Record || result.CompositeLen() != 3 {

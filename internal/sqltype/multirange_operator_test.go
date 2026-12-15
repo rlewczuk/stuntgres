@@ -24,27 +24,27 @@ func TestMultirangeOperatorSetsAndImmutability(t *testing.T) {
 			{rangeDifference, "{(,)}", "{[1,3),[7,9)}", "{(,1),[3,7),[9,)}"},
 		} {
 			a, b := inspectUnitInput(t, d, tc.a), inspectUnitInput(t, d, tc.b)
-			beforeA, beforeB := slices.Clone(a.multirange.members), slices.Clone(b.multirange.members)
+			beforeA, beforeB := slices.Clone(a.multirangePayload().members), slices.Clone(b.multirangePayload().members)
 			p := operatorUnitPlan(t, tc.op, d, d)
 			got, err := p.Evaluate(ctx, [2]Value{a, b})
 			if err != nil {
 				t.Fatal(err)
 			}
 			inspectUnitOutput(t, got, tc.w)
-			if !slices.Equal(a.multirange.members, beforeA) || !slices.Equal(b.multirange.members, beforeB) {
+			if !slices.Equal(a.multirangePayload().members, beforeA) || !slices.Equal(b.multirangePayload().members, beforeB) {
 				t.Fatal("mutated published operands")
 			}
 			// A second execution may not overwrite a previously returned result buffer.
-			retained := slices.Clone(got.multirange.members)
+			retained := slices.Clone(got.multirangePayload().members)
 			if _, err := p.Evaluate(ctx, [2]Value{b, a}); err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(retained, got.multirange.members) {
+			if !slices.Equal(retained, got.multirangePayload().members) {
 				t.Fatal("reused result storage")
 			}
-			if len(got.multirange.members) > 0 {
-				got.multirange.members[0] = rangeDatum{flags: rangeEmpty}
-				if !slices.Equal(a.multirange.members, beforeA) || !slices.Equal(b.multirange.members, beforeB) {
+			if len(got.multirangePayload().members) > 0 {
+				got.multirangePayload().members[0] = rangeDatum{flags: rangeEmpty}
+				if !slices.Equal(a.multirangePayload().members, beforeA) || !slices.Equal(b.multirangePayload().members, beforeB) {
 					t.Fatal("result aliases operand buffer")
 				}
 			}
@@ -81,7 +81,7 @@ func TestMultirangeOperatorBoundedCancellation(t *testing.T) {
 			lo := int64(i)*4 + offset
 			members[i] = rangeDatum{lower: rangeBound{magnitude: lo}, upper: rangeBound{magnitude: lo + 1}, flags: rangeLowerInclusive}
 		}
-		return Value{typ: d, multirange: &multirangePayload{members}}
+		return Value{typ: d, payload: &multirangePayload{members}}
 	}
 	a, b := makeMembers(0), makeMembers(2)
 	for _, op := range []RangeOperator{RangeContains, rangeOverlap, RangeUnion, rangeIntersection, rangeDifference} {

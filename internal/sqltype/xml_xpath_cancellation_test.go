@@ -51,12 +51,12 @@ func TestXMLXPathConversionCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backing := source.xml
+	backing := source.xmlPayload()
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 		for _, final := range []bool{false, true} {
 			ctx := &xpathConversionContext{Context: context.Background(), final: final, cause: cause}
 			got, err := XMLXPath(ctx, types[143], "/r/a", source, Value{}, false, InputEnvironment{}, OutputEnvironment{})
-			if !ctx.admitted || !errors.Is(err, cause) || got.typ != nil || source.xml != backing {
+			if !ctx.admitted || !errors.Is(err, cause) || got.typ != nil || source.xmlPayload() != backing {
 				t.Fatal("conversion/final-publication cancellation", ctx.admitted, got, err)
 			}
 			healthy, err := XMLXPath(context.Background(), types[143], "/r/a", source, Value{}, false, InputEnvironment{}, OutputEnvironment{})

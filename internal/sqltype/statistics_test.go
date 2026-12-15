@@ -105,7 +105,7 @@ func TestStatisticsTypeOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 		equivalent, err := StatisticsValue(types[tc.id], []StatisticsItem{{append([]int16(nil), attrs...), tc.value}})
-		if err != nil || equivalent.statistics == v.statistics || !SameDatum(v, equivalent) {
+		if err != nil || equivalent.statisticsPayload() == v.statisticsPayload() || !SameDatum(v, equivalent) {
 			t.Fatal("independent equivalent statistics datum identity", err)
 		}
 		distinct, err := StatisticsValue(types[tc.id], []StatisticsItem{{[]int16{1, 3}, tc.value}})
@@ -118,7 +118,7 @@ func TestStatisticsTypeOutput(t *testing.T) {
 			t.Fatal(got, tc.want, err)
 		}
 		retag, err := v.Retag(fresh[tc.id])
-		if err != nil || retag.statistics != v.statistics {
+		if err != nil || retag.statisticsPayload() != v.statisticsPayload() {
 			t.Fatal("immutable backing copied", err)
 		}
 		same, err := v.SamePayload(t.Context(), retag)
@@ -142,7 +142,7 @@ func TestStatisticsTypeOutput(t *testing.T) {
 			t.Fatal("I/O function send payload", raw, err)
 		}
 		b[0] = 0
-		if v.statistics.binary[0] == 0 {
+		if v.statisticsPayload().binary[0] == 0 {
 			t.Fatal("send leaked immutable bytes")
 		}
 	}

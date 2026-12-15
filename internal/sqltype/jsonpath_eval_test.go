@@ -140,7 +140,7 @@ func TestJSONPathNavigateSuppression(t *testing.T) {
 	values := navigateValues(t, types, `[{"x":1},{},{"x":3}]`, `strict $[*].x`, `{}`, true)
 	var nodes []*jsonbNode
 	status, err := executeJSONPath(context.Background(), values[0], values[1], values[2], JSONPathEnvironment{}, func(n jsonpathItem) (bool, error) { nodes = append(nodes, n.jsonbNode); return true, nil })
-	if err != nil || status.kind != jsonpathSuppressibleStop || status.diagnostic == nil || len(nodes) != 1 || nodes[0] != &values[0].jsonb.root.items[0].fields[0].value {
+	if err != nil || status.kind != jsonpathSuppressibleStop || status.diagnostic == nil || len(nodes) != 1 || nodes[0] != &values[0].jsonbPayload().root.items[0].fields[0].value {
 		t.Fatal(status, err, nodes)
 	}
 	v, err := p.Evaluate(context.Background(), values, JSONPathEnvironment{})
@@ -218,7 +218,7 @@ func TestJSONPathNavigateStateIsolation(t *testing.T) {
 	types := testTypes()
 	p := navigatePlan(t, types)
 	values := navigateValues(t, types, `[["a","A"],["b"]]`, `$[*][last]?(@ like_regex "a" flag "i")`, `{}`, false)
-	root, path := values[0].jsonb, values[1].jsonpath
+	root, path := values[0].jsonbPayload(), values[1].jsonpathPayload()
 	var wg sync.WaitGroup
 	for range 12 {
 		wg.Go(func() {
@@ -232,7 +232,7 @@ func TestJSONPathNavigateStateIsolation(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if values[0].jsonb != root || values[1].jsonpath != path {
+	if values[0].jsonbPayload() != root || values[1].jsonpathPayload() != path {
 		t.Fatal("replaced shared payload")
 	}
 	text, err := printJSONPath(context.Background(), path)

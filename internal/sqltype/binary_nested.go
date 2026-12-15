@@ -189,24 +189,24 @@ func appendBinaryField(ctx context.Context, dst []byte, v Value, env OutputEnvir
 	return dst, nil
 }
 func (d *Descriptor) appendBinaryArray(ctx context.Context, dst []byte, v Value, env OutputEnvironment) ([]byte, error) {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return dst, fmt.Errorf("missing array payload")
 	}
 	if d.element.BaseType().IsGhstore() || d.element.BaseType().IsLtreeGiST() {
 		return dst, d.element.BaseType().missingBinaryProvider(true)
 	}
 	flags := uint32(0)
-	for _, field := range v.array.elements {
+	for _, field := range v.arrayPayload().elements {
 		if field.null {
 			flags = 1
 			break
 		}
 	}
-	dst = binary32(binary32(binary32(dst, uint32(len(v.array.dimensions))), flags), uint32(d.element.id))
-	for _, dim := range v.array.dimensions {
+	dst = binary32(binary32(binary32(dst, uint32(len(v.arrayPayload().dimensions))), flags), uint32(d.element.id))
+	for _, dim := range v.arrayPayload().dimensions {
 		dst = binary32(binary32(dst, uint32(dim.Length)), uint32(dim.Lower))
 	}
-	for _, field := range v.array.elements {
+	for _, field := range v.arrayPayload().elements {
 		if field.typ != d.element {
 			return dst, fmt.Errorf("foreign array element generation")
 		}
@@ -222,8 +222,8 @@ func (d *Descriptor) appendBinaryComposite(ctx context.Context, dst []byte, v Va
 	if !v.validCompositePayload() {
 		return dst, fmt.Errorf("invalid composite payload")
 	}
-	dst = binary32(dst, uint32(len(v.composite.fields)))
-	for i, field := range v.composite.fields {
+	dst = binary32(dst, uint32(len(v.compositePayload().fields)))
+	for i, field := range v.compositePayload().fields {
 		dst = binary32(dst, uint32(d.composite.members[i].Usage.Type.id))
 		var err error
 		dst, err = appendBinaryField(ctx, dst, field, env)
@@ -370,14 +370,14 @@ func (d *Descriptor) binaryMultirange(ctx context.Context, p []byte, env InputEn
 	if err != nil {
 		return Value{}, 0, err
 	}
-	return Value{typ: d, multirange: &multirangePayload{members}}, r.at, nil
+	return Value{typ: d, payload: &multirangePayload{members}}, r.at, nil
 }
 func (d *Descriptor) appendBinaryMultirange(ctx context.Context, dst []byte, v Value, env OutputEnvironment) ([]byte, error) {
 	if err := v.validateMultirange(ctx); err != nil {
 		return dst, err
 	}
-	dst = binary32(dst, uint32(len(v.multirange.members)))
-	for _, member := range v.multirange.members {
+	dst = binary32(dst, uint32(len(v.multirangePayload().members)))
+	for _, member := range v.multirangePayload().members {
 		start := len(dst)
 		dst = binary32(dst, 0)
 		var err error

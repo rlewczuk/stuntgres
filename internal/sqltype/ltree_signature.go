@@ -41,12 +41,12 @@ func AddLtreeArraySignature(ctx context.Context, dst []byte, value Value, expect
 	if value.null {
 		return nil
 	}
-	if value.array == nil {
+	if value.arrayPayload() == nil {
 		return fmt.Errorf("missing ltree array payload")
 	}
 	siglen := len(dst)
 	elem := expected.Element()
-	for i, entry := range value.array.elements {
+	for i, entry := range value.arrayPayload().elements {
 		if i&63 == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -55,7 +55,7 @@ func AddLtreeArraySignature(ctx context.Context, dst []byte, value Value, expect
 		if entry.typ != elem || entry.null || !entry.validLtree() {
 			return fmt.Errorf("invalid ltree array element payload")
 		}
-		path := entry.installed.ltree
+		path := entry.ltreePayload()
 		for j, span := range path.labels {
 			if j&63 == 0 {
 				if err := ctx.Err(); err != nil {
@@ -160,7 +160,7 @@ func CompileLtreeArrayProbe(ctx context.Context, strategy int16, rhs Value, sigl
 		if !rhs.typ.BaseType().IsLtree() || !rhs.validLtree() {
 			return LtreeArrayProbe{}, false, nil
 		}
-		path := rhs.installed.ltree
+		path := rhs.ltreePayload()
 		if len(path.labels) != 0 {
 			probe.allBits = make([]uint32, len(path.labels))
 			for i, span := range path.labels {
@@ -177,7 +177,7 @@ func CompileLtreeArrayProbe(ctx context.Context, strategy int16, rhs Value, sigl
 		if !rhs.typ.BaseType().IsLquery() || !rhs.validLquery() {
 			return LtreeArrayProbe{}, false, nil
 		}
-		qp, err := compileLtreeLqueryProbe(ctx, rhs.installed.lquery, siglen)
+		qp, err := compileLtreeLqueryProbe(ctx, rhs.lqueryPayload(), siglen)
 		if err != nil {
 			return LtreeArrayProbe{}, false, err
 		}
@@ -187,7 +187,7 @@ func CompileLtreeArrayProbe(ctx context.Context, strategy int16, rhs Value, sigl
 		if !rhs.typ.BaseType().IsLtxtquery() || !rhs.validLtxtquery() {
 			return LtreeArrayProbe{}, false, nil
 		}
-		tq := rhs.installed.ltxtquery
+		tq := rhs.ltxtqueryPayload()
 		probe.txtNodes = make([]ltreeTxtProbeNode, len(tq.nodes))
 		for i, n := range tq.nodes {
 			if i&63 == 0 {
@@ -206,14 +206,14 @@ func CompileLtreeArrayProbe(ctx context.Context, strategy int16, rhs Value, sigl
 		return probe, true, nil
 	case 16, 17:
 		base := rhs.typ.BaseType()
-		if !base.Concrete() || !base.IsArray() || !base.Element().IsLquery() || rhs.array == nil {
+		if !base.Concrete() || !base.IsArray() || !base.Element().IsLquery() || rhs.arrayPayload() == nil {
 			return LtreeArrayProbe{}, false, nil
 		}
 		if rhs.ArrayRank() > 1 {
 			return LtreeArrayProbe{}, false, nil
 		}
 		elem := base.Element()
-		for i, entry := range rhs.array.elements {
+		for i, entry := range rhs.arrayPayload().elements {
 			if i&63 == 0 {
 				if err := ctx.Err(); err != nil {
 					return LtreeArrayProbe{}, false, err
@@ -223,13 +223,13 @@ func CompileLtreeArrayProbe(ctx context.Context, strategy int16, rhs Value, sigl
 				return LtreeArrayProbe{}, false, nil
 			}
 		}
-		if len(rhs.array.elements) == 0 {
+		if len(rhs.arrayPayload().elements) == 0 {
 			probe.empty = true
 			return probe, true, nil
 		}
-		probe.queries = make([]ltreeLqueryProbe, len(rhs.array.elements))
-		for i, entry := range rhs.array.elements {
-			qp, err := compileLtreeLqueryProbe(ctx, entry.installed.lquery, siglen)
+		probe.queries = make([]ltreeLqueryProbe, len(rhs.arrayPayload().elements))
+		for i, entry := range rhs.arrayPayload().elements {
+			qp, err := compileLtreeLqueryProbe(ctx, entry.lqueryPayload(), siglen)
 			if err != nil {
 				return LtreeArrayProbe{}, false, err
 			}

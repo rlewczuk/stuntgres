@@ -14,7 +14,7 @@ func TestJSONBPrettyPayloadOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	value := jsonbSetUnitInput(t, types[JSONB], `{"zz":0,"a":[{},true,"x\n"],"zz":2}`)
-	before, err := jsonbOutput(ctx, &value.jsonb.root)
+	before, err := jsonbOutput(ctx, &value.jsonbPayload().root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,13 +23,13 @@ func TestJSONBPrettyPayloadOwnership(t *testing.T) {
 	const want = "{\n    \"a\": [\n        {\n        },\n        true,\n        \"x\\n\"\n    ],\n    \"zz\": 2\n}"
 	for range 2 {
 		got, err := plan.Evaluate(ctx, value)
-		if err != nil || got.typ != types[Text] || got.null || got.text != want || got.jsonb != nil {
+		if err != nil || got.typ != types[Text] || got.null || got.text != want || got.jsonbPayload() != nil {
 			t.Fatalf("result=%v error=%v", got, err)
 		}
 		if value != original {
 			t.Fatal("mutated input value")
 		}
-		after, err := jsonbOutput(ctx, &value.jsonb.root)
+		after, err := jsonbOutput(ctx, &value.jsonbPayload().root)
 		if err != nil || after != before {
 			t.Fatal("mutated payload", after, err)
 		}
@@ -38,7 +38,7 @@ func TestJSONBPrettyPayloadOwnership(t *testing.T) {
 	if err != nil || null != Null(types[Text]) {
 		t.Fatal("untyped NULL", null, err)
 	}
-	for _, bad := range []Value{{typ: types[JSONB]}, {typ: types[JSONB], jsonb: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
+	for _, bad := range []Value{{typ: types[JSONB]}, {typ: types[JSONB], payload: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
 		got, err := plan.Evaluate(ctx, bad)
 		if err == nil || got != (Value{}) {
 			t.Fatal("invalid payload published result", got, err)
@@ -71,7 +71,7 @@ func TestJSONBPrettyCancellationCheckpoints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			value := jsonbSetUnitInput(t, types[JSONB], tc.source)
 			original := value
-			baseline, err := jsonbOutput(ctx, &value.jsonb.root)
+			baseline, err := jsonbOutput(ctx, &value.jsonbPayload().root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -91,7 +91,7 @@ func TestJSONBPrettyCancellationCheckpoints(t *testing.T) {
 					t.Fatal("mutated input")
 				}
 			}
-			after, err := jsonbOutput(ctx, &value.jsonb.root)
+			after, err := jsonbOutput(ctx, &value.jsonbPayload().root)
 			if err != nil || after != baseline {
 				t.Fatal("cancellation mutated payload", err)
 			}

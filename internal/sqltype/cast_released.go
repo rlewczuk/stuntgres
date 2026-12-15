@@ -243,10 +243,10 @@ func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnv
 		}
 		return Value{typ: target, integer: roundTimestamp(n, p.target.Typmod)}, nil
 	case jsonbScalarConversion:
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return Value{}, fmt.Errorf("missing JSONB payload")
 		}
-		node := v.jsonb.root
+		node := v.jsonbPayload().root
 		if node.kind == jsonbNull {
 			return Null(target), nil
 		}
@@ -277,7 +277,7 @@ func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnv
 		if v.rangeDatum.flags != rangeEmpty {
 			members = []rangeDatum{v.rangeDatum}
 		}
-		return Value{typ: target, multirange: &multirangePayload{members: members}}, nil
+		return Value{typ: target, payload: &multirangePayload{members: members}}, nil
 	}
 	return Value{}, fmt.Errorf("invalid released coercion")
 }

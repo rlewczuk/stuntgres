@@ -48,7 +48,7 @@ func TestJSONBDescriptorPayloadAndNormalization(t *testing.T) {
 			t.Fatal("canonical representation identity", err)
 		}
 		reminted, err := v.Retag(fresh[JSONB])
-		if err != nil || reminted.jsonb != v.jsonb {
+		if err != nil || reminted.jsonbPayload() != v.jsonbPayload() {
 			t.Fatal("retag copied payload", err)
 		}
 		if out, err := fresh[JSONB].Output(ctx, reminted); err != nil || out != tc.want {
@@ -77,7 +77,7 @@ func TestJSONBDescriptorPayloadAndNormalization(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrapped, err := domain.Wrap(base)
-	if err != nil || wrapped.jsonb != base.jsonb {
+	if err != nil || wrapped.jsonbPayload() != base.jsonbPayload() {
 		t.Fatal("domain copied payload", err)
 	}
 	array, err := ArrayValue(types[3807], []ArrayDimension{{Lower: 1, Length: 2}}, []Value{base, Null(d)})
@@ -85,7 +85,7 @@ func TestJSONBDescriptorPayloadAndNormalization(t *testing.T) {
 		t.Fatal(err)
 	}
 	reminted, err := array.Retag(fresh[3807])
-	if err != nil || reminted.array.elements[0].jsonb != base.jsonb || reminted.array.elements[0].typ != fresh[JSONB] {
+	if err != nil || reminted.arrayPayload().elements[0].jsonbPayload() != base.jsonbPayload() || reminted.arrayPayload().elements[0].typ != fresh[JSONB] {
 		t.Fatal("array remint lost payload ownership", err)
 	}
 	if _, err := PlanCoercion(types[Unknown].Usage(), d.Usage(), Assignment); err == nil {
@@ -320,7 +320,7 @@ func TestJSONBInputRenderingCancellationDoesNotPublish(t *testing.T) {
 		t.Fatal("calibration input", err)
 	}
 	render := &groupingCancelContext{Context: context.Background(), at: int(^uint(0) >> 1)}
-	if out, err := jsonbOutput(render, &v.jsonb.root); err != nil || out != input {
+	if out, err := jsonbOutput(render, &v.jsonbPayload().root); err != nil || out != input {
 		t.Fatal("calibration rendering", err)
 	}
 	cancel := &groupingCancelContext{Context: context.Background(), at: count.calls - render.calls + 3}

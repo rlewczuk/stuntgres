@@ -311,8 +311,8 @@ func TestPGForeignDataWrapperOwnership(t *testing.T) {
 	retained := pgfdwRows(t, old)[0]
 	saved := slices.Clone(retained)
 	rowBacking := &retained[0]
-	optionsBacking := reflect.ValueOf(retained[6]).FieldByName("array").Pointer()
-	aclBacking := reflect.ValueOf(retained[5]).FieldByName("array").Pointer()
+	optionsBacking := reflect.ValueOf(retained[6]).FieldByName("payload").Elem().Pointer()
+	aclBacking := reflect.ValueOf(retained[5]).FieldByName("payload").Elem().Pointer()
 	oldRecord := core.CatalogRuntimeFieldsOf(old.Runtime).Auth.RoleRecord
 	oldType := retained[6].Type()
 	state := catalog.CloneState(f.state)
@@ -327,7 +327,7 @@ func TestPGForeignDataWrapperOwnership(t *testing.T) {
 	fresh := pgfdwInput(t, f, state)
 	current := pgfdwRows(t, fresh)[0]
 	pgfdwOptions(t, current[6], []string{"replacement=new"})
-	if current[5].IsNull() || current[5].ArrayLen() != 0 || reflect.ValueOf(current[6]).FieldByName("array").Pointer() == optionsBacking {
+	if current[5].IsNull() || current[5].ArrayLen() != 0 || reflect.ValueOf(current[6]).FieldByName("payload").Elem().Pointer() == optionsBacking {
 		t.Fatal("new definition did not own new array backing")
 	}
 	// A fresh engine is an actual replacement generation, not equal OID authority.
@@ -337,7 +337,7 @@ func TestPGForeignDataWrapperOwnership(t *testing.T) {
 		t.Fatal("captured owner/generation changed")
 	}
 	pgfdwOptions(t, retained[6], []string{"password=private=é🙂", "empty="})
-	if !reflect.DeepEqual(retained, saved) || &retained[0] != rowBacking || retained[6].Type() != oldType || reflect.ValueOf(retained[6]).FieldByName("array").Pointer() != optionsBacking || reflect.ValueOf(retained[5]).FieldByName("array").Pointer() != aclBacking || f.wrapper.Options[0].Value != "private=é🙂" {
+	if !reflect.DeepEqual(retained, saved) || &retained[0] != rowBacking || retained[6].Type() != oldType || reflect.ValueOf(retained[6]).FieldByName("payload").Elem().Pointer() != optionsBacking || reflect.ValueOf(retained[5]).FieldByName("payload").Elem().Pointer() != aclBacking || f.wrapper.Options[0].Value != "private=é🙂" {
 		t.Fatal("retained immutable array/type/backing changed")
 	}
 }

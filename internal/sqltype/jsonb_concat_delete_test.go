@@ -110,14 +110,14 @@ func TestJSONBConcatDeleteTypedContracts(t *testing.T) {
 				if !errors.As(err, &d) || *d != want || got != (Value{}) {
 					t.Fatal(got, err, want)
 				}
-			} else if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonb == nil {
+			} else if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonbPayload() == nil {
 				t.Fatal(got, err, tc.want)
 			}
 			for _, v := range []Value{left, right} {
-				if v.jsonb == nil {
+				if v.jsonbPayload() == nil {
 					continue
 				}
-				text, err := jsonbOutput(context.Background(), &v.jsonb.root)
+				text, err := jsonbOutput(context.Background(), &v.jsonbPayload().root)
 				if err != nil || text != v.text {
 					t.Fatal("input mutated", text, err)
 				}
@@ -136,15 +136,15 @@ func TestJSONBConcatDeleteImmutableSharing(t *testing.T) {
 	if err != nil || got.text != `{"a": [3], "b": [2]}` {
 		t.Fatal(got, err)
 	}
-	if &got.jsonb.root.fields[0] == &right.jsonb.root.fields[0] {
+	if &got.jsonbPayload().root.fields[0] == &right.jsonbPayload().root.fields[0] {
 		t.Fatal("top level storage borrowed")
 	}
-	if &got.jsonb.root.fields[0].value.items[0] != &right.jsonb.root.fields[0].value.items[0] || &got.jsonb.root.fields[1].value.items[0] != &left.jsonb.root.fields[1].value.items[0] {
+	if &got.jsonbPayload().root.fields[0].value.items[0] != &right.jsonbPayload().root.fields[0].value.items[0] || &got.jsonbPayload().root.fields[1].value.items[0] != &left.jsonbPayload().root.fields[1].value.items[0] {
 		t.Fatal("immutable children copied")
 	}
 	deletion := jsonbConcatDeleteUnitPlan(t, types, "-", Text)
 	got, err = deletion.Evaluate(ctx, left, String(types[Text], "a"))
-	if err != nil || got.text != `{"b": [2]}` || &got.jsonb.root.fields[0].value.items[0] != &left.jsonb.root.fields[1].value.items[0] {
+	if err != nil || got.text != `{"b": [2]}` || &got.jsonbPayload().root.fields[0].value.items[0] != &left.jsonbPayload().root.fields[1].value.items[0] {
 		t.Fatal("deletion subtree sharing", got, err)
 	}
 	for _, tc := range []struct {
@@ -183,7 +183,7 @@ func TestJSONBConcatDeletePhaseCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wideObject := Value{typ: types[JSONB], text: text, jsonb: &jsonbPayload{root: root}}
+	wideObject := Value{typ: types[JSONB], text: text, payload: &jsonbPayload{root: root}}
 	for _, tc := range []struct {
 		name   string
 		rhs    ID
@@ -208,7 +208,7 @@ func TestJSONBConcatDeletePhaseCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) || got != (Value{}) {
 			t.Fatal("cancellation published value", got, err, cancel.calls)
 		}
-		out, err := jsonbOutput(ctx, &tc.source.jsonb.root)
+		out, err := jsonbOutput(ctx, &tc.source.jsonbPayload().root)
 		if err != nil || out != tc.source.text {
 			t.Fatal("cancellation mutated input", err)
 		}

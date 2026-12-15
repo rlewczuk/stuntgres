@@ -189,7 +189,7 @@ func TestRangeInspectHullAndSealedStorage(t *testing.T) {
 	for _, id := range []ID{Int4Multirange, Int8Multirange, NumMultirange} {
 		d := types[id]
 		v := inspectUnitInput(t, d, "{[8,9),empty,[1,3),[2,4)}")
-		before := slices.Clone(v.multirange.members)
+		before := slices.Clone(v.multirangePayload().members)
 		for op := RangeLower; op <= RangeMerge; op++ {
 			result := RangeInspectResult(op, d)
 			p, err := BindRangeInspect(op, result.Usage(), d.Usage())
@@ -203,7 +203,7 @@ func TestRangeInspectHullAndSealedStorage(t *testing.T) {
 			if op == RangeMerge {
 				inspectUnitOutput(t, got, "[1,9)")
 			}
-			if !slices.Equal(before, v.multirange.members) {
+			if !slices.Equal(before, v.multirangePayload().members) {
 				t.Fatal("sealed storage mutation")
 			}
 			if allocations := testing.AllocsPerRun(100, func() {

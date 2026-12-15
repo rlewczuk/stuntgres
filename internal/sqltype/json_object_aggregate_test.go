@@ -251,12 +251,12 @@ func TestJSONObjectAggregateBorrowedValuesAndCanonicalization(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if &s.writer.tree.frames[0].node.fields[0].value.fields[0] != &j.jsonb.root.fields[0] {
+	if &s.writer.tree.frames[0].node.fields[0].value.fields[0] != &j.jsonbPayload().root.fields[0] {
 		t.Fatal("typed JSONB payload copied instead of borrowed")
 	}
-	before := append([]jsonbEntry(nil), j.jsonb.root.fields...)
+	before := append([]jsonbEntry(nil), j.jsonbPayload().root.fields...)
 	jsonObjectUnitOutput(t, p, s, `{"b": {"a": null, "z": 1}, "z": {"a": null, "z": 1}, "aa": {"a": null, "z": 1}, "é": {"a": null, "z": 1}}`)
-	if !reflect.DeepEqual(j.jsonb.root.fields, before) {
+	if !reflect.DeepEqual(j.jsonbPayload().root.fields, before) {
 		t.Fatal("borrowed JSONB payload mutated")
 	}
 	one, _ := Integer(types[Int4], 1)
@@ -284,7 +284,7 @@ func TestJSONObjectAggregateBorrowedValuesAndCanonicalization(t *testing.T) {
 		}
 		jsonObjectUnitOutput(t, p, s, want)
 	}
-	if row.CompositeField(0).array != array.array || array.ArrayDimension(0).Lower != 5 || !array.ArrayElement(1).null {
+	if row.CompositeField(0).arrayPayload() != array.arrayPayload() || array.ArrayDimension(0).Lower != 5 || !array.ArrayElement(1).null {
 		t.Fatal("borrowed structured input mutated")
 	}
 }
@@ -361,7 +361,7 @@ func TestJSONObjectAggregateCanceledSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cap(first.array.elements) != 1 || &first.array.elements[0] != &items.values()[0] {
+	if cap(first.arrayPayload().elements) != 1 || &first.arrayPayload().elements[0] != &items.values()[0] {
 		t.Fatal("snapshot did not share a capacity-limited element prefix")
 	}
 	p := jsonObjectUnitPlan(t, types[Text], array, types[JSONB], false)
@@ -383,7 +383,7 @@ func TestJSONObjectAggregateCanceledSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if &first.array.elements[0] != &second.array.elements[0] {
+	if &first.arrayPayload().elements[0] != &second.arrayPayload().elements[0] {
 		t.Fatal("append with spare capacity did not preserve shared backing")
 	}
 	if first.ArrayLen() != 1 || first.ArrayDimension(0).Length != 1 || first.ArrayElement(0) != one {

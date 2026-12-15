@@ -21,20 +21,20 @@ func (g Grouping) PrepareKey(ctx context.Context, v Value) (Value, error) {
 	}
 	if g.element != nil {
 		var elements []Value
-		for i, old := range v.array.elements {
+		for i, old := range v.arrayPayload().elements {
 			next, err := g.element.PrepareKey(ctx, old)
 			if err != nil {
 				return Value{}, err
 			}
 			if next != old && elements == nil {
-				elements = slices.Clone(v.array.elements)
+				elements = slices.Clone(v.arrayPayload().elements)
 			}
 			if elements != nil {
 				elements[i] = next
 			}
 		}
 		if elements != nil {
-			v.array = &arrayPayload{dimensions: v.array.dimensions, elements: elements}
+			v.payload = &arrayPayload{dimensions: v.arrayPayload().dimensions, elements: elements}
 		}
 		return v, ctx.Err()
 	}

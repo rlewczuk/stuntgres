@@ -79,7 +79,7 @@ func (p Comparison) EqualValues(ctx context.Context, a, b Value, input InputEnvi
 		sign, err := p.Compare(ctx, a, b, input)
 		return sign == 0, err
 	}
-	if a.array == nil || b.array == nil {
+	if a.arrayPayload() == nil || b.arrayPayload() == nil {
 		return false, fmt.Errorf("missing array payload")
 	}
 	if a.ArrayRank() != b.ArrayRank() {
@@ -116,7 +116,7 @@ func (p Comparison) EqualValues(ctx context.Context, a, b Value, input InputEnvi
 }
 
 func (p Comparison) compareArrays(ctx context.Context, a, b Value, input InputEnvironment) (int, error) {
-	if a.array == nil || b.array == nil {
+	if a.arrayPayload() == nil || b.arrayPayload() == nil {
 		return 0, fmt.Errorf("missing array payload")
 	}
 	if p.left.BaseType().IsCatalogVector() {
@@ -124,11 +124,11 @@ func (p Comparison) compareArrays(ctx context.Context, a, b Value, input InputEn
 			if !value.validCatalogVectorPayload() {
 				return 0, fmt.Errorf("invalid catalog vector comparison shape")
 			}
-			for i := range value.array.elements {
+			for i := range value.arrayPayload().elements {
 				if err := ctx.Err(); err != nil {
 					return 0, err
 				}
-				element := &value.array.elements[i]
+				element := &value.arrayPayload().elements[i]
 				if element.typ != value.typ.BaseType().element || element.null {
 					return 0, fmt.Errorf("invalid catalog vector comparison element")
 				}
@@ -143,8 +143,8 @@ func (p Comparison) compareArrays(ctx context.Context, a, b Value, input InputEn
 			return 0, err
 		}
 		return compareOIDVectorWords(ctx, a.ArrayLen(), b.ArrayLen(),
-			func(i int) uint64 { return uint64(a.array.elements[i].oid) },
-			func(i int) uint64 { return uint64(b.array.elements[i].oid) })
+			func(i int) uint64 { return uint64(a.arrayPayload().elements[i].oid) },
+			func(i int) uint64 { return uint64(b.arrayPayload().elements[i].oid) })
 	}
 	if err := p.element.demandOrdering(input); err != nil {
 		return 0, err

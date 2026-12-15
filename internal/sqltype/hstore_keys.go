@@ -52,7 +52,7 @@ func (v Value) HstoreContains(ctx context.Context, source, result *Descriptor, s
 	if v.null || subset.null {
 		return Null(result), nil
 	}
-	for _, pair := range subset.installed.hstore.pairs {
+	for _, pair := range subset.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
@@ -78,8 +78,8 @@ func (v Value) HstoreKeyValues(ctx context.Context, source, result *Descriptor, 
 	if v.null {
 		return Null(result), nil
 	}
-	elements := make([]Value, len(v.installed.hstore.pairs))
-	for i, pair := range v.installed.hstore.pairs {
+	elements := make([]Value, len(v.hstorePayload().pairs))
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}

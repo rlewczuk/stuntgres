@@ -52,7 +52,7 @@ func TestJSONBRecordConversion(t *testing.T) {
 		if got := jsonbRecordUnitOutput(t, pair, v); got != tc.want {
 			t.Fatalf("%s got=%q want=%q", tc.input, got, tc.want)
 		}
-		if tc.input == `{}` && v.composite != base.composite {
+		if tc.input == `{}` && v.compositePayload() != base.compositePayload() {
 			t.Fatal("unchanged base copied")
 		}
 		if got := jsonbRecordUnitOutput(t, pair, base); got != "(9,keep)" {
@@ -64,7 +64,7 @@ func TestJSONBRecordConversion(t *testing.T) {
 		t.Fatal("all-null payload lost", v, err)
 	}
 	v, err = JSONBPopulateRecord(ctx, pair.Usage(), Null(pair), Null(types[JSONB]), InputEnvironment{})
-	if err != nil || !v.IsNull() || v.composite != nil {
+	if err != nil || !v.IsNull() || v.compositePayload() != nil {
 		t.Fatal("whole NULL lost", v, err)
 	}
 	for _, input := range []string{`null`, `[]`, `1`, `"x"`} {
@@ -157,11 +157,11 @@ func TestJSONBRecordArraysDomains(t *testing.T) {
 			t.Fatal(got, tc.array)
 		}
 		if !v.CompositeField(2).IsNull() {
-			node, err := jsonbExtractField(ctx, &doc.jsonb.root, "j")
+			node, err := jsonbExtractField(ctx, &doc.jsonbPayload().root, "j")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if &node.fields[0].value.items[0] != &v.CompositeField(2).jsonb.root.fields[0].value.items[0] {
+			if &node.fields[0].value.items[0] != &v.CompositeField(2).jsonbPayload().root.fields[0].value.items[0] {
 				t.Fatal("immutable child nodes copied")
 			}
 		}
@@ -200,7 +200,7 @@ func TestJSONBRecordArraysDomains(t *testing.T) {
 	}
 	before := rule.calls
 	v, err := JSONBPopulateRecord(ctx, row.Usage(), old, jsonbRecordUnitInput(t, types[JSONB], `{}`), env)
-	if err != nil || v.composite != old.composite || rule.calls != before {
+	if err != nil || v.compositePayload() != old.compositePayload() || rule.calls != before {
 		t.Fatal("retained valid base rechecked/copied", err, rule.calls, before)
 	}
 }
@@ -216,14 +216,14 @@ func TestJSONBRecordCancellation(t *testing.T) {
 	for i := range items {
 		items[i] = jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: "1"}}
 	}
-	doc := Value{typ: types[JSONB], jsonb: &jsonbPayload{root: jsonbNode{kind: jsonbObject, fields: []jsonbEntry{{key: "a", value: jsonbNode{kind: jsonbArray, items: items}}}}}}
+	doc := Value{typ: types[JSONB], payload: &jsonbPayload{root: jsonbNode{kind: jsonbObject, fields: []jsonbEntry{{key: "a", value: jsonbNode{kind: jsonbArray, items: items}}}}}}
 	ctx := &jsonCreateWorkContext{Context: context.Background(), remaining: 30}
 	v, err := JSONBPopulateRecord(ctx, row.Usage(), Null(row), doc, InputEnvironment{})
 	if !errors.Is(err, context.Canceled) || v.typ != nil || InputSoftError(err) {
 		t.Fatal("conversion cancellation swallowed/published", v, err)
 	}
 	ctx = &jsonCreateWorkContext{Context: context.Background(), remaining: 40}
-	doc.jsonb = &jsonbPayload{root: jsonbNode{kind: jsonbArray, items: []jsonbNode{doc.jsonb.root, doc.jsonb.root}}}
+	doc.payload = &jsonbPayload{root: jsonbNode{kind: jsonbArray, items: []jsonbNode{doc.jsonbPayload().root, doc.jsonbPayload().root}}}
 	rows, err := JSONBPopulateRecordset(ctx, "jsonb_populate_recordset", row.Usage(), Null(row), doc, InputEnvironment{})
 	if !errors.Is(err, context.Canceled) || rows != nil {
 		t.Fatal("recordset cancellation published", rows, err)

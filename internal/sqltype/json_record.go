@@ -433,7 +433,7 @@ func (d *jsonRecordDocument) convert(ctx context.Context, node int, usage Usage,
 					child.node = at
 				}
 				child.base = Null(member.Usage.Type)
-				if !f.base.null && f.base.composite != nil {
+				if !f.base.null && f.base.compositePayload() != nil {
 					child.base = f.base.CompositeField(i)
 				}
 			} else {

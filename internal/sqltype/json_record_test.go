@@ -270,7 +270,7 @@ func testJSONRecordBinaryOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Type() != target || got.composite == base.composite {
+	if got.Type() != target || got.compositePayload() == base.compositePayload() {
 		t.Fatal("output did not own its declared field tags", got)
 	}
 	for i, original := range before {
@@ -304,8 +304,8 @@ func testJSONRecordBinaryOutput(t *testing.T) {
 		t.Fatal("accepted a foreign argument occurrence")
 	}
 	corrupt := base
-	corrupt.composite = &compositePayload{fields: append([]Value(nil), before...)}
-	corrupt.composite.fields[0] = String(fresh[VarChar], "xyz")
+	corrupt.payload = &compositePayload{fields: append([]Value(nil), before...)}
+	corrupt.compositePayload().fields[0] = String(fresh[VarChar], "xyz")
 	cursor.plan.result = target.Usage()
 	if _, ok, err := cursor.finish(corrupt); err == nil || ok {
 		t.Fatal("reconciliation hid a foreign source member generation")

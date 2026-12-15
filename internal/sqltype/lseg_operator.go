@@ -7,10 +7,10 @@ import (
 )
 
 func lsegPredicate(op ComparisonOperator, a, b Value) (bool, error) {
-	if a.geometry == nil || b.geometry == nil {
+	if a.geometryPayload() == nil || b.geometryPayload() == nil {
 		return false, fmt.Errorf("missing LSEG payload")
 	}
-	x, y := &a.geometry.coordinates, &b.geometry.coordinates
+	x, y := &a.geometryPayload().coordinates, &b.geometryPayload().coordinates
 	if op == CompareEqual || op == CompareNotEqual {
 		equal := pointSame(x[0], x[1], y[0], y[1]) && pointSame(x[2], x[3], y[2], y[3])
 		if op == CompareNotEqual {

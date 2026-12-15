@@ -58,7 +58,7 @@ func TestJSONWorkAdmissionRefusalAndClassPrecision(t *testing.T) {
 			return err
 		}},
 		{workadmission.WorkJSONBContainment, func(ctx context.Context) error {
-			_, err := jsonbContains(ctx, &document.jsonb.root, &document.jsonb.root)
+			_, err := jsonbContains(ctx, &document.jsonbPayload().root, &document.jsonbPayload().root)
 			return err
 		}},
 		{workadmission.WorkJSONBObjectExpand, func(ctx context.Context) error {
@@ -71,7 +71,7 @@ func TestJSONWorkAdmissionRefusalAndClassPrecision(t *testing.T) {
 			return err
 		}},
 		{workadmission.WorkJSONBArrayExpand, func(ctx context.Context) error {
-			c := JSONBElementCursor{result: types[JSONB], payload: array.jsonb}
+			c := JSONBElementCursor{result: types[JSONB], payload: array.jsonbPayload()}
 			defer c.Close()
 			v, ok, err := c.Next(ctx)
 			if err != nil && (ok || v != (Value{}) || c.index != 0) {
@@ -80,18 +80,18 @@ func TestJSONWorkAdmissionRefusalAndClassPrecision(t *testing.T) {
 			return err
 		}},
 		{workadmission.WorkJSONBExistence, func(ctx context.Context) error {
-			_, err := jsonbExists(ctx, &document.jsonb.root, "a")
+			_, err := jsonbExists(ctx, &document.jsonbPayload().root, "a")
 			return err
 		}},
 		{workadmission.WorkJSONBPathDelete, func(ctx context.Context) error {
-			_, changed, err := jsonbSetPath(ctx, document.jsonb.root, path, jsonbNode{}, false, jsonbDelete)
+			_, changed, err := jsonbSetPath(ctx, document.jsonbPayload().root, path, jsonbNode{}, false, jsonbDelete)
 			if err != nil && changed {
 				t.Fatal("published refused mutation")
 			}
 			return err
 		}},
 		{workadmission.WorkJSONBPretty, func(ctx context.Context) error {
-			text, err := jsonbPrettyOutput(ctx, &document.jsonb.root)
+			text, err := jsonbPrettyOutput(ctx, &document.jsonbPayload().root)
 			if err != nil && text != "" {
 				t.Fatal("partial pretty output")
 			}
@@ -146,7 +146,7 @@ func TestJSONWorkAdmissionProcessingIsolation(t *testing.T) {
 	}
 	document := jsonFunctionUnitInput(t, types[JSONB], `{"a":1}`)
 	path := jsonFunctionUnitInput(t, types[1009], `{a}`)
-	if _, _, err := jsonbSetPath(ctx, document.jsonb.root, path, jsonbNode{kind: jsonbNull}, true, jsonbReplace); err != nil {
+	if _, _, err := jsonbSetPath(ctx, document.jsonbPayload().root, path, jsonbNode{kind: jsonbNull}, true, jsonbReplace); err != nil {
 		t.Fatal("replacement consumed deletion credit", err)
 	}
 	c := JSONBElementCursor{result: types[JSONB]}
@@ -165,7 +165,7 @@ func TestJSONWorkAdmissionCancellationAndCursorOwnership(t *testing.T) {
 		return nil
 	}))
 	input := jsonFunctionUnitInput(t, types[JSONB], `[{"a":1}]`)
-	c := JSONBElementCursor{result: types[JSONB], payload: input.jsonb}
+	c := JSONBElementCursor{result: types[JSONB], payload: input.jsonbPayload()}
 	if v, ok, err := c.Next(ctx); err != context.Canceled || ok || v != (Value{}) || c.index != 0 {
 		t.Fatal("cancellation published or advanced", v, ok, err)
 	}
@@ -202,7 +202,7 @@ func TestJSONWorkAdmissionJSONBStripTraversalAndCopy(t *testing.T) {
 			return nil
 		}))
 		owned, err := p.Evaluate(ctx, input, Boolean(types[Bool], true))
-		if err != nil || grants == 0 || owned.jsonb == nil {
+		if err != nil || grants == 0 || owned.jsonbPayload() == nil {
 			t.Fatal("actual traversal was not admitted", grants, err)
 		}
 		// Locate every actual grant dynamically: callback counts are not a
@@ -238,10 +238,10 @@ func TestJSONWorkAdmissionJSONBStripTraversalAndCopy(t *testing.T) {
 				}
 			}
 		}
-		if text, err := jsonbOutput(background, &input.jsonb.root); err != nil || text != original.text {
+		if text, err := jsonbOutput(background, &input.jsonbPayload().root); err != nil || text != original.text {
 			t.Fatal("admission mutated published input", text, err)
 		}
-		if text, err := jsonbOutput(background, &owned.jsonb.root); err != nil || text != owned.text {
+		if text, err := jsonbOutput(background, &owned.jsonbPayload().root); err != nil || text != owned.text {
 			t.Fatal("later refusals damaged accepted output", text, err)
 		}
 		// Attaching a policy without runtime activation is inert.

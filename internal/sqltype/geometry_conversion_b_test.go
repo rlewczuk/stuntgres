@@ -34,28 +34,28 @@ func TestGeometryConversionBEdges(t *testing.T) {
 	y := Value{typ: types[Float8], floating: bits[1]}
 	assertPoint(evaluate(PointCoordinates, x, y), bits[0], bits[1])
 	for _, radius := range []float64{-1, math.NaN(), math.Inf(1)} {
-		circle := Value{typ: types[Circle], circle: circleDatum{x: bits[0], y: bits[1], radius: radius}}
+		circle := Value{typ: types[Circle], payload: circleDatum{x: bits[0], y: bits[1], radius: radius}}
 		assertPoint(evaluate(pointCircle, circle), bits[0], bits[1])
 	}
 	segment := evaluate(lsegPoints, point, point)
-	for i, n := range segment.geometry.coordinates {
+	for i, n := range segment.geometryPayload().coordinates {
 		if math.Float64bits(n) != math.Float64bits(bits[i%2]) {
 			t.Fatal("segment bits changed")
 		}
 	}
-	raw := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{-2, -3, 4, 5}}}
+	raw := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{-2, -3, 4, 5}}}
 	diagonal := evaluate(lsegBox, raw)
-	if diagonal.geometry != raw.geometry || diagonal.geometry.coordinates != raw.geometry.coordinates {
+	if diagonal.geometryPayload() != raw.geometryPayload() || diagonal.geometryPayload().coordinates != raw.geometryPayload().coordinates {
 		t.Fatal("raw diagonal normalized or copied")
 	}
 	for _, text := range []string{"((2,3))", "((0,0),(1,1))", "((0,0),(0,0),(6,0))", "((0,0),(1,1),(0,0))", "((-0,-NaN),(5e-324,Infinity))"} {
 		polygon := circleUnitInput(t, types[Polygon], text)
 		path := evaluate(pathPolygon, polygon)
-		if !path.path.closed || len(path.path.points) != len(polygon.polygon.points) {
+		if !path.pathPayload().closed || len(path.pathPayload().points) != len(polygon.polygonPayload().points) {
 			t.Fatal("closure or vertex count")
 		}
-		for i, p := range polygon.polygon.points {
-			if math.Float64bits(path.path.points[i][0]) != math.Float64bits(p.x) || math.Float64bits(path.path.points[i][1]) != math.Float64bits(p.y) {
+		for i, p := range polygon.polygonPayload().points {
+			if math.Float64bits(path.pathPayload().points[i][0]) != math.Float64bits(p.x) || math.Float64bits(path.pathPayload().points[i][1]) != math.Float64bits(p.y) {
 				t.Fatal("path vertex bits/order")
 			}
 		}
@@ -73,7 +73,7 @@ func TestGeometryConversionBEdges(t *testing.T) {
 			{[4]float64{8, 10, 2, 4}, 5, 7},
 			{[4]float64{math.Copysign(0, -1), 0, math.Copysign(0, -1), 0}, math.Copysign(0, -1), 0},
 		} {
-			v := Value{typ: types[op.Formal(0)], geometry: &geometryPayload{coordinates: tc.coordinates}}
+			v := Value{typ: types[op.Formal(0)], payload: &geometryPayload{coordinates: tc.coordinates}}
 			assertPoint(evaluate(op, v), tc.x, tc.y)
 		}
 	}

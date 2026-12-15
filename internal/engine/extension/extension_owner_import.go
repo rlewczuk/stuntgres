@@ -54,7 +54,7 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			return false, err
 		}
 		implementation, ok := view.CatalogOwner().Extensions[record.Name]
-		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
+		if !ok || !implementation.Versions().CanInstall(record.Version) {
 			return invalid()
 		}
 		countedImplementation, count := countedOwnerRelease(record.Name, record.Version)

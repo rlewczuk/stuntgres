@@ -50,7 +50,7 @@ func TestJSONPathArithmeticOperands(t *testing.T) {
 	values := navigateValues(t, types, `[1.20,-2.00]`, `+$`, `{}`, false)
 	index := 0
 	status, err := executeJSONPath(context.Background(), values[0], values[1], values[2], JSONPathEnvironment{}, func(item jsonpathItem) (bool, error) {
-		if item.jsonbNode != &values[0].jsonb.root.items[index] {
+		if item.jsonbNode != &values[0].jsonbPayload().root.items[index] {
 			t.Fatal("unary plus copied numeric input")
 		}
 		index++
@@ -130,7 +130,7 @@ func TestJSONPathArithmeticStateIsolation(t *testing.T) {
 	plan := navigatePlan(t, types)
 	// Filter the restored positive values, not the inner unary-minus operand.
 	values := navigateValues(t, types, `[1.20,2.30]`, `(-(-$[*]))?(@ + $n > 3)`, `{"n":2}`, false)
-	root, path, vars := values[0].jsonb, values[1].jsonpath, values[2].jsonb
+	root, path, vars := values[0].jsonbPayload(), values[1].jsonpathPayload(), values[2].jsonbPayload()
 	original := root.root.items[0].number
 	var workers sync.WaitGroup
 	for range 12 {
@@ -145,7 +145,7 @@ func TestJSONPathArithmeticStateIsolation(t *testing.T) {
 		})
 	}
 	workers.Wait()
-	if values[0].jsonb != root || values[1].jsonpath != path || values[2].jsonb != vars || root.root.items[0].number != original {
+	if values[0].jsonbPayload() != root || values[1].jsonpathPayload() != path || values[2].jsonbPayload() != vars || root.root.items[0].number != original {
 		t.Fatal("mutated shared arithmetic input")
 	}
 	text, err := printJSONPath(context.Background(), path)

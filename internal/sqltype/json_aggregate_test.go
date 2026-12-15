@@ -75,10 +75,10 @@ func TestJSONArrayAggregateStructuredConversion(t *testing.T) {
 			s,err:=p.Init(ctx,OutputEnvironment{});if err!=nil{t.Fatal(err)}
 			for _, value:=range tc.values {if err=p.Advance(ctx,s,value);err!=nil{t.Fatal(err)}}
 			v,err:=p.Finalize(ctx,s);want:=tc.json;if id==JSONB{want=tc.binary}
-			if err!=nil||v.text!=want||v.typ!=types[id]||id==JSONB&&v.jsonb==nil{t.Fatalf("conversion got %q want %q err=%v",v.text,want,err)}
+			if err!=nil||v.text!=want||v.typ!=types[id]||id==JSONB&&v.jsonbPayload()==nil{t.Fatalf("conversion got %q want %q err=%v",v.text,want,err)}
 		}
 	}
-	if row.CompositeField(0).array!=first.array||first.ArrayDimension(0).Lower!=-2{t.Fatal("borrowed input changed")}
+	if row.CompositeField(0).arrayPayload()!=first.arrayPayload()||first.ArrayDimension(0).Lower!=-2{t.Fatal("borrowed input changed")}
 }
 
 func TestJSONArrayAggregateSQLJSONCoercion(t *testing.T) {

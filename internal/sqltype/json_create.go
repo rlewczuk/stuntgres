@@ -136,7 +136,7 @@ func (p JSONCreatePlan) Apply(ctx context.Context, values []Value, variadic bool
 			if array.null {
 				return Null(p.result.Type), nil
 			}
-			if array.array == nil {
+			if array.arrayPayload() == nil {
 				return Value{}, fmt.Errorf("missing JSON variadic payload")
 			}
 			count = array.ArrayLen()
@@ -264,7 +264,7 @@ func (w *jsonCreateWriter) binaryValue(ctx context.Context, root jsonbNode) (Val
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: w.result, text: text, jsonb: payload}, nil
+	return Value{typ: w.result, text: text, payload: payload}, nil
 }
 
 func (w *jsonCreateWriter) separator(sep string) {
@@ -330,14 +330,14 @@ func (w *jsonCreateWriter) scalar(v Value) error {
 		if err != nil {
 			return err
 		}
-		w.tree.add(parsed.jsonb.root)
+		w.tree.add(parsed.jsonbPayload().root)
 		return nil
 	case JSONB:
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return fmt.Errorf("missing embedded JSONB payload")
 		}
 		if w.binary {
-			w.tree.add(v.jsonb.root)
+			w.tree.add(v.jsonbPayload().root)
 			return nil
 		}
 		return w.raw(v.text)
@@ -427,7 +427,7 @@ func (w *jsonCreateWriter) value(v Value, pretty bool) error {
 				}
 				f.kind, f.length = jsonbObject, d.CompositeLen()
 			} else {
-				if f.value.array == nil {
+				if f.value.arrayPayload() == nil {
 					return fmt.Errorf("missing JSON array payload")
 				}
 				f.kind = jsonbArray

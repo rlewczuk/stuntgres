@@ -52,7 +52,7 @@ func TestJSONPathPayloadAndCanonicalization(t *testing.T) {
 			t.Fatal(literal, err)
 		}
 		copy, err := v.Retag(fresh[JSONPath])
-		if err != nil || copy.jsonpath != v.jsonpath {
+		if err != nil || copy.jsonpathPayload() != v.jsonpathPayload() {
 			t.Fatal("retag copied parse", err)
 		}
 		if _, err := v.Text(); err == nil {
@@ -92,7 +92,7 @@ func TestJSONPathParsedStructureAndComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := v.jsonpath
+	p := v.jsonpathPayload()
 	n := p.root
 	if !p.strict || n.kind != "variable" || n.text != "a" || n.next.kind != "key" || n.next.text != "x" {
 		t.Fatal("mode/root/key structure")
@@ -114,7 +114,7 @@ func TestJSONPathParsedStructureAndComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrapped, err := domain.Wrap(v)
-	if err != nil || wrapped.jsonpath != p {
+	if err != nil || wrapped.jsonpathPayload() != p {
 		t.Fatal("domain ownership", err)
 	}
 	base, err := wrapped.BaseValue()
@@ -127,7 +127,7 @@ func TestJSONPathParsedStructureAndComposition(t *testing.T) {
 	}
 	fresh := testTypes()
 	retagged, err := array.Retag(fresh[4073])
-	if err != nil || retagged.array.elements[0].jsonpath != p || retagged.array.elements[0].typ != fresh[JSONPath] {
+	if err != nil || retagged.arrayPayload().elements[0].jsonpathPayload() != p || retagged.arrayPayload().elements[0].typ != fresh[JSONPath] {
 		t.Fatal("array ownership", err)
 	}
 	if _, err := BindGrouping(d.Usage()); err == nil {
@@ -208,7 +208,7 @@ func TestJSONPathCancellationAndDepth(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &groupingCancelContext{Context: ctx, at: 100}
-	if _, err := printJSONPath(c, v.jsonpath); !errors.Is(err, context.Canceled) {
+	if _, err := printJSONPath(c, v.jsonpathPayload()); !errors.Is(err, context.Canceled) {
 		t.Fatal("renderer cancellation", err)
 	}
 }

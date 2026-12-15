@@ -26,7 +26,7 @@ func TestCastImplementedImmutability(t *testing.T) {
 		t.Fatal(err)
 	}
 	same, err := identity.Apply(ctx, source, input, output)
-	if err != nil || same.array != source.array || same.Type() != source.Type() {
+	if err != nil || same.arrayPayload() != source.arrayPayload() || same.Type() != source.Type() {
 		t.Fatal("identity copied immutable payload", same, err)
 	}
 	conversion, err := PlanCoercion(types[1007].Usage(), types[1000].Usage(), Explicit)
@@ -38,10 +38,10 @@ func TestCastImplementedImmutability(t *testing.T) {
 		t.Fatal(err)
 	}
 	castUnitOutput(t, changed, output, "[0:2]={t,NULL,f}")
-	if changed.array == source.array || changed.ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 3}) {
+	if changed.arrayPayload() == source.arrayPayload() || changed.ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 3}) {
 		t.Fatal("changed array lost independent payload/bounds")
 	}
-	for _, v := range changed.array.elements {
+	for _, v := range changed.arrayPayload().elements {
 		if v.Type() != types[Bool] {
 			t.Fatal("mapped leaf retained foreign source type", v.Type())
 		}
@@ -53,23 +53,23 @@ func TestCastImplementedImmutability(t *testing.T) {
 		t.Fatal(err)
 	}
 	mapped, err := widening.Apply(ctx, empty, input, output)
-	if err != nil || mapped.Type() != types[1016] || mapped.array != empty.array {
+	if err != nil || mapped.Type() != types[1016] || mapped.arrayPayload() != empty.arrayPayload() {
 		t.Fatal("empty mapping copied an unchanged payload", mapped, err)
 	}
 	castUnitOutput(t, mapped, output, "{}")
 	text := castUnitValue(t, types[1009], "[0:2]={00000000000000000000000000000001,NULL,bad}", input)
-	original := text.array
+	original := text.arrayPayload()
 	uuid, err := PlanCoercion(types[1009].Usage(), types[2951].Usage(), Explicit)
 	if err != nil {
 		t.Fatal(err)
 	}
 	failed, err := uuid.Apply(ctx, text, input, output)
 	castUnitError(t, err, "22P02", `invalid input syntax for type uuid: "bad"`)
-	if failed.Type() != nil || text.array != original {
+	if failed.Type() != nil || text.arrayPayload() != original {
 		t.Fatal("failed map published partial result or replaced source")
 	}
 	castUnitOutput(t, text, output, "[0:2]={00000000000000000000000000000001,NULL,bad}")
-	for _, v := range text.array.elements {
+	for _, v := range text.arrayPayload().elements {
 		if v.Type() != types[Text] {
 			t.Fatal("failed conversion retagged source member")
 		}
@@ -90,7 +90,7 @@ func TestCastImplementedImmutability(t *testing.T) {
 		t.Fatal(err)
 	}
 	tupleAgain, err := tupleIdentity.Apply(ctx, tuple, input, output)
-	if err != nil || tupleAgain.composite != tuple.composite {
+	if err != nil || tupleAgain.compositePayload() != tuple.compositePayload() {
 		t.Fatal("record identity copied/retagged shape", err)
 	}
 	castUnitOutput(t, tupleAgain, output, "(1,)")

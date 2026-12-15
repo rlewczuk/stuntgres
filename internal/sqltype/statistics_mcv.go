@@ -209,7 +209,7 @@ func StatisticsMCVBuild(ctx context.Context, descriptor *Descriptor, usages []Us
 		}
 		backing.items[i] = item
 	}
-	result.statistics.mcv = backing
+	result.statisticsPayload().mcv = backing
 	if err = ctx.Err(); err != nil {
 		return Value{}, err
 	}

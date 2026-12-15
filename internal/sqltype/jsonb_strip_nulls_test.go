@@ -31,13 +31,13 @@ func TestJSONBStripNullsValues(t *testing.T) {
 				want = tc.arrays
 			}
 			got, err := p.Evaluate(ctx, source, Boolean(d[Bool], arrays))
-			if err != nil || got.typ != d[JSONB] || got.null || got.text != want || got.jsonb == nil {
+			if err != nil || got.typ != d[JSONB] || got.null || got.text != want || got.jsonbPayload() == nil {
 				t.Fatalf("source=%q flag=%v got=%q want=%q error=%v", tc.source, arrays, got.text, want, err)
 			}
 			if source != original {
 				t.Fatal("mutated original value")
 			}
-			if text, err := jsonbOutput(ctx, &source.jsonb.root); err != nil || text != original.text {
+			if text, err := jsonbOutput(ctx, &source.jsonbPayload().root); err != nil || text != original.text {
 				t.Fatal("mutated original tree", text, err)
 			}
 			if want == source.text && got != source {
@@ -62,19 +62,19 @@ func TestJSONBStripNullsCopyOnWrite(t *testing.T) {
 		if err != nil || got.text != `{"edit": {"v": 1}, "keep": {"a": [1, 2]}}` {
 			t.Fatal(got.text, err)
 		}
-		if got.jsonb == v.jsonb || &got.jsonb.root.fields[0] == &v.jsonb.root.fields[0] {
+		if got.jsonbPayload() == v.jsonbPayload() || &got.jsonbPayload().root.fields[0] == &v.jsonbPayload().root.fields[0] {
 			t.Fatal("changed root reused mutable slice")
 		}
-		if &got.jsonb.root.fields[0].value.fields[0] == &v.jsonb.root.fields[1].value.fields[0] {
+		if &got.jsonbPayload().root.fields[0].value.fields[0] == &v.jsonbPayload().root.fields[1].value.fields[0] {
 			t.Fatal("changed child reused mutable slice")
 		}
-		if &got.jsonb.root.fields[1].value.fields[0] != &v.jsonb.root.fields[2].value.fields[0] {
+		if &got.jsonbPayload().root.fields[1].value.fields[0] != &v.jsonbPayload().root.fields[2].value.fields[0] {
 			t.Fatal("unchanged subtree was copied")
 		}
 		if v != original {
 			t.Fatal("mutated input cache or ownership")
 		}
-		if text, err := jsonbOutput(ctx, &v.jsonb.root); err != nil || text != before {
+		if text, err := jsonbOutput(ctx, &v.jsonbPayload().root); err != nil || text != before {
 			t.Fatal("mutated published input", text, err)
 		}
 	}
@@ -128,7 +128,7 @@ func TestJSONBStripNullsDescriptorAuthority(t *testing.T) {
 			t.Fatal("unowned SQL NULL", got, err)
 		}
 	}
-	for _, bad := range []Value{{typ: d[JSONB]}, {typ: d[JSONB], jsonb: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
+	for _, bad := range []Value{{typ: d[JSONB]}, {typ: d[JSONB], payload: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
 		got, err := p.Evaluate(context.Background(), bad, Boolean(d[Bool], true))
 		if err == nil || got != (Value{}) {
 			t.Fatal("invalid payload published result", got, err)
@@ -164,7 +164,7 @@ func TestJSONBStripNullsCancellationCheckpoints(t *testing.T) {
 					t.Fatalf("checkpoint=%d result=%v error=%v", at, got, err)
 				}
 			}
-			if text, err := jsonbOutput(ctx, &value.jsonb.root); err != nil || text != original.text {
+			if text, err := jsonbOutput(ctx, &value.jsonbPayload().root); err != nil || text != original.text {
 				t.Fatal("cancellation mutated original tree", err)
 			}
 		})
@@ -190,10 +190,10 @@ func TestJSONBStripNullsOutputCheckpoints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			value := jsonbSetUnitInput(t, d[JSONB], tc.source)
 			active := &groupingCancelContext{Context: ctx, at: tc.at}
-			if text, err := jsonbOutput(active, &value.jsonb.root); text != "" || !errors.Is(err, context.Canceled) || active.calls != tc.at {
+			if text, err := jsonbOutput(active, &value.jsonbPayload().root); text != "" || !errors.Is(err, context.Canceled) || active.calls != tc.at {
 				t.Fatal("writer phase published output", tc.name, text, err, active.calls)
 			}
-			if text, err := jsonbOutput(ctx, &value.jsonb.root); err != nil || text != tc.want {
+			if text, err := jsonbOutput(ctx, &value.jsonbPayload().root); err != nil || text != tc.want {
 				t.Fatal("writer changed canonical output", text, err)
 			}
 		})

@@ -123,10 +123,10 @@ func TestJSONBPathDeleteTypedContracts(t *testing.T) {
 				if !errors.As(err, &d) || *d != want || got != (Value{}) {
 					t.Fatal(got, err, want)
 				}
-			} else if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonb == nil {
+			} else if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonbPayload() == nil {
 				t.Fatal(got, err, tc.want)
 			}
-			out, err := jsonbOutput(context.Background(), &source.jsonb.root)
+			out, err := jsonbOutput(context.Background(), &source.jsonbPayload().root)
 			if err != nil || out != source.text {
 				t.Fatal("source mutated", out, err)
 			}
@@ -154,7 +154,7 @@ func TestJSONBPathDeleteImmutableSharing(t *testing.T) {
 	if err != nil || got.text != `{"a": {"x": [2]}, "b": [3]}` {
 		t.Fatal(got.text, err)
 	}
-	old, changed := source.jsonb.root, got.jsonb.root
+	old, changed := source.jsonbPayload().root, got.jsonbPayload().root
 	if &old.fields[0] == &changed.fields[0] || &old.fields[0].value.fields[0] == &changed.fields[0].value.fields[0] || &old.fields[0].value.fields[0].value.items[1] == &changed.fields[0].value.fields[0].value.items[0] {
 		t.Fatal("changed ancestors borrowed")
 	}
@@ -187,7 +187,7 @@ func TestJSONBPathDeleteIterativeDepthAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := Value{typ: types[JSONB], text: text, jsonb: &jsonbPayload{root: root}}
+	source := Value{typ: types[JSONB], text: text, payload: &jsonbPayload{root: root}}
 	path, err := OwnedArrayValue(types[1009], []ArrayDimension{{Lower: -4, Length: int32(depth)}}, steps)
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestJSONBPathDeleteIterativeDepthAndCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) || got != (Value{}) {
 			t.Fatal("cancellation published value", got, err, cancel.calls)
 		}
-		out, err := jsonbOutput(ctx, &tc.source.jsonb.root)
+		out, err := jsonbOutput(ctx, &tc.source.jsonbPayload().root)
 		if err != nil || out != tc.source.text {
 			t.Fatal("cancellation mutated source", err)
 		}

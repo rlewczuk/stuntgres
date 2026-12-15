@@ -24,13 +24,13 @@ type XMLInputDiagnostics interface {
 type xmlPayload struct{ result xml.Result }
 
 func (v Value) validXML() bool {
-	return v.typ != nil && v.typ.BaseType().id == XML && v.xml != nil && v.xml.result.Valid()
+	return v.typ != nil && v.typ.BaseType().id == XML && v.xmlPayload() != nil && v.xmlPayload().result.Valid()
 }
 func (v Value) XML() (xml.Result, error) {
 	if v.null || !v.validXML() {
 		return xml.Result{}, fmt.Errorf("not an XML value")
 	}
-	return v.xml.result, nil
+	return v.xmlPayload().result, nil
 }
 
 // XMLInput validates explicit-mode characters without retaining the environment.
@@ -55,7 +55,7 @@ func xmlInput(ctx context.Context, d *Descriptor, text string, opts xml.Options,
 	if err != nil {
 		return Value{}, xmlInputError(err, env)
 	}
-	return Value{typ: d, xml: &xmlPayload{result: result}}, nil
+	return Value{typ: d, payload: &xmlPayload{result: result}}, nil
 }
 func xmlWarnings(events []xml.Diagnostic, env InputEnvironment) {
 	if env.XMLInput == nil {

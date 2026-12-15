@@ -25,8 +25,8 @@ func TestLsegInputOutput(t *testing.T) {
 		if out, err := d.Output(ctx, v); err != nil || out != "[(1,4),(3,2)]" {
 			t.Fatal(input, out, err)
 		}
-		if v.geometry.coordinates != [4]float64{1, 4, 3, 2} {
-			t.Fatal("endpoint order changed", v.geometry.coordinates)
+		if v.geometryPayload().coordinates != [4]float64{1, 4, 3, 2} {
+			t.Fatal("endpoint order changed", v.geometryPayload().coordinates)
 		}
 	}
 	for _, tc := range [][2]string{{"3,2,1,4", "[(3,2),(1,4)]"}, {"0,0,0,0", "[(0,0),(0,0)]"}, {"-0,-0,-0,-0", "[(-0,-0),(-0,-0)]"}, {"0x1p0,0x1p2,3,2", "[(1,4),(3,2)]"}} {
@@ -127,19 +127,19 @@ func TestLsegComponents(t *testing.T) {
 	bound := func(i int32) []ArraySubscriptValue { return []ArraySubscriptValue{{Upper: i, HasUpper: true}} }
 	for _, i := range []int32{-1, 0, 1, 2} {
 		got, err := ArrayFetch(ctx, v, bound(i))
-		if err != nil || got.Type() != point || got.IsNull() != (i < 0 || i > 1) || got.geometry != nil {
+		if err != nil || got.Type() != point || got.IsNull() != (i < 0 || i > 1) || got.geometryPayload() != nil {
 			t.Fatal("inline POINT fetch", i, got, err)
 		}
 		if !got.IsNull() {
 			x, y := pointCoordinates(got)
-			if x != v.geometry.coordinates[i*2] || y != v.geometry.coordinates[i*2+1] {
+			if x != v.geometryPayload().coordinates[i*2] || y != v.geometryPayload().coordinates[i*2+1] {
 				t.Fatal(i, x, y)
 			}
 		}
 	}
 	rhs := boxUnitInput(t, point, "(-5,-6)")
 	changed, err := ArraySetElement(ctx, v, bound(0), rhs)
-	if err != nil || changed.geometry == v.geometry {
+	if err != nil || changed.geometryPayload() == v.geometryPayload() {
 		t.Fatal("copy-on-write", err)
 	}
 	if out, err := d.Output(ctx, changed); err != nil || out != "[(-5,-6),(3,2)]" {
@@ -178,7 +178,7 @@ func TestLsegExactReplay(t *testing.T) {
 			t.Fatal("payload identity", err)
 		}
 		retagged, err := v.Retag(testTypes()[Lseg])
-		if err != nil || retagged.geometry != v.geometry {
+		if err != nil || retagged.geometryPayload() != v.geometryPayload() {
 			t.Fatal("retag copied payload", err)
 		}
 	}
@@ -194,10 +194,10 @@ func TestLsegExactReplay(t *testing.T) {
 		t.Fatal("signed-zero identity erased")
 	}
 	for i := range 4 {
-		x := Value{typ: d, geometry: &geometryPayload{}}
-		y := Value{typ: d, geometry: &geometryPayload{}}
-		x.geometry.coordinates[i] = math.Float64frombits(0x7ff8000000000001)
-		y.geometry.coordinates[i] = math.Float64frombits(0x7ff8000000000002)
+		x := Value{typ: d, payload: &geometryPayload{}}
+		y := Value{typ: d, payload: &geometryPayload{}}
+		x.geometryPayload().coordinates[i] = math.Float64frombits(0x7ff8000000000001)
+		y.geometryPayload().coordinates[i] = math.Float64frombits(0x7ff8000000000002)
 		if SameDatum(x, y) {
 			t.Fatal("NaN payload identity erased", i)
 		}

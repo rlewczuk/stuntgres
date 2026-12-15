@@ -46,22 +46,22 @@ func VectorValue(d *Descriptor, elements []float32) (Value, error) {
 		return Value{}, fmt.Errorf("invalid vector payload")
 	}
 	datum.Elements = slices.Clone(elements)
-	return Value{typ: d, installed: installedPayloads{vector: &datum}}, nil
+	return Value{typ: d, payload: &datum}, nil
 }
 
 func (v Value) VectorDatum() (VectorDatum, error) {
 	if v.typ == nil || !v.typ.BaseType().IsVector() || v.null || !v.validVector() {
 		return VectorDatum{}, fmt.Errorf("invalid vector payload")
 	}
-	return *v.installed.vector, nil
+	return *v.vectorPayload(), nil
 }
 
 func (v Value) validVector() bool {
-	return v.installed.vector != nil && v.installed.vector.valid()
+	return v.vectorPayload() != nil && v.vectorPayload().valid()
 }
 
 func vectorValue(d *Descriptor, elements []float32) Value {
-	return Value{typ: d, installed: installedPayloads{vector: &VectorDatum{Elements: elements}}}
+	return Value{typ: d, payload: &VectorDatum{Elements: elements}}
 }
 
 // SupportsTypeModifiers reports whether d owns a SQL type-modifier provider for
@@ -188,7 +188,7 @@ func (d *Descriptor) vectorOutput(ctx context.Context, v Value) (string, error) 
 	if v.typ != d || v.null || !v.validVector() {
 		return "", fmt.Errorf("invalid vector payload")
 	}
-	return denseVectorOutput(v.installed.vector.Elements, appendShortestFloat), nil
+	return denseVectorOutput(v.vectorPayload().Elements, appendShortestFloat), nil
 }
 
 // vectorCheckTypmod enforces the declared dimension at assignment. The same-type
@@ -198,20 +198,20 @@ func vectorCheckTypmod(d *Descriptor, v Value, typmod int32) (Value, error) {
 	dim := 0
 	switch base.installedKind() {
 	case installedVector:
-		if v.installed.vector == nil {
+		if v.vectorPayload() == nil {
 			return Value{}, fmt.Errorf("invalid vector payload")
 		}
-		dim = len(v.installed.vector.Elements)
+		dim = len(v.vectorPayload().Elements)
 	case installedHalfvec:
-		if v.installed.halfvec == nil {
+		if v.halfvecPayload() == nil {
 			return Value{}, fmt.Errorf("invalid halfvec payload")
 		}
-		dim = len(v.installed.halfvec.Elements)
+		dim = len(v.halfvecPayload().Elements)
 	case installedSparsevec:
-		if v.installed.sparsevec == nil {
+		if v.sparsevecPayload() == nil {
 			return Value{}, fmt.Errorf("invalid sparsevec payload")
 		}
-		dim = int(v.installed.sparsevec.Dim)
+		dim = int(v.sparsevecPayload().Dim)
 	}
 	if typmod < 0 {
 		return v, nil

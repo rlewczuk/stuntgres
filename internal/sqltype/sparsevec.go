@@ -58,22 +58,22 @@ func SparsevecValue(d *Descriptor, dim int32, indices []int32, values []float32)
 	}
 	datum.Indices = slices.Clone(indices)
 	datum.Values = slices.Clone(values)
-	return Value{typ: d, installed: installedPayloads{sparsevec: &datum}}, nil
+	return Value{typ: d, payload: &datum}, nil
 }
 
 func (v Value) SparsevecDatum() (SparsevecDatum, error) {
 	if v.typ == nil || !v.typ.BaseType().IsSparsevec() || v.null || !v.validSparsevec() {
 		return SparsevecDatum{}, fmt.Errorf("invalid sparsevec payload")
 	}
-	return *v.installed.sparsevec, nil
+	return *v.sparsevecPayload(), nil
 }
 
 func (v Value) validSparsevec() bool {
-	return v.installed.sparsevec != nil && v.installed.sparsevec.valid()
+	return v.sparsevecPayload() != nil && v.sparsevecPayload().valid()
 }
 
 func sparsevecValue(d *Descriptor, dim int32, indices []int32, values []float32) Value {
-	return Value{typ: d, installed: installedPayloads{sparsevec: &SparsevecDatum{Dim: dim, Indices: indices, Values: values}}}
+	return Value{typ: d, payload: &SparsevecDatum{Dim: dim, Indices: indices, Values: values}}
 }
 
 // scanIntegerSubject returns the end of the longest strtol integer prefix.
@@ -240,7 +240,7 @@ func (d *Descriptor) sparsevecOutput(ctx context.Context, v Value) (string, erro
 	if v.typ != d || v.null || !v.validSparsevec() {
 		return "", fmt.Errorf("invalid sparsevec payload")
 	}
-	s := v.installed.sparsevec
+	s := v.sparsevecPayload()
 	var out strings.Builder
 	out.Grow(15 + len(s.Indices)*24)
 	out.WriteByte('{')

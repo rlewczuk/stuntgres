@@ -16,7 +16,7 @@ func TestLineInputOutput(t *testing.T) {
 		if err != nil || out != tc[1] {
 			t.Fatal(tc, out, err)
 		}
-		if math.Float64bits(v.geometry.coordinates[3]) != 0 {
+		if math.Float64bits(v.geometryPayload().coordinates[3]) != 0 {
 			t.Fatal("unused coordinate is not positive zero")
 		}
 	}
@@ -97,7 +97,7 @@ func TestLineDatum(t *testing.T) {
 	}
 	a := boxUnitInput(t, d, "{1,-0,-0}")
 	b, err := a.Retag(testTypes()[Line])
-	if err != nil || b.geometry != a.geometry || !b.sameGeometry(a) {
+	if err != nil || b.geometryPayload() != a.geometryPayload() || !b.sameGeometry(a) {
 		t.Fatal("retag changed immutable bits", err)
 	}
 }

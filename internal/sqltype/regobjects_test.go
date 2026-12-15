@@ -38,7 +38,7 @@ func TestRegObjectAliasDatum(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := value.ObjectOID()
-			if err != nil || got != id || value.text != "" || value.tree != nil {
+			if err != nil || got != id || value.text != "" || value.treePayload() != nil {
 				t.Fatal("noncanonical inline alias", value, err)
 			}
 			cmp, err := order.Compare(ctx, previous, value, InputEnvironment{})

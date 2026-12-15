@@ -105,7 +105,7 @@ func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implemen
 		ext.Installation.Provider != ext.Name() ||
 		ext.Installation.Version != ext.Version ||
 		ext.Installation.Cohort != ext.Address() ||
-		implementation.Versions().InstallPath(ext.Version) == nil {
+		!implementation.Versions().CanInstall(ext.Version) {
 		return fmt.Errorf("stuntgres: invalid extension installation provenance")
 	}
 	if implementation == StockIntarray && !ValidIntarrayMemberCount(len(ext.Installation.Members)) {

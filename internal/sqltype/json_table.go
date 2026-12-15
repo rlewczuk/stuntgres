@@ -36,13 +36,13 @@ func (p JSONTableInvocation) Select(ctx context.Context, document, path Value, t
 	if document.null {
 		return nil, nil
 	}
-	if document.jsonb == nil || path.jsonpath == nil {
+	if document.jsonbPayload() == nil || path.jsonpathPayload() == nil {
 		return nil, fmt.Errorf("missing JSON_TABLE row payload")
 	}
 	executor := jsonpathExecutor{
 		ctx:      ctx,
-		root:     &document.jsonb.root,
-		strict:   path.jsonpath.strict,
+		root:     &document.jsonbPayload().root,
+		strict:   path.jsonpathPayload().strict,
 		bindings: p.bindings,
 		input:    env.Input,
 		notice:   env.Notice,
@@ -58,7 +58,7 @@ func (p JSONTableInvocation) Select(ctx context.Context, document, path Value, t
 		if err != nil {
 			return false, err
 		}
-		rows = append(rows, Value{typ: p.plan.jsonb.Type, text: text, jsonb: &jsonbPayload{root: *node}})
+		rows = append(rows, Value{typ: p.plan.jsonb.Type, text: text, payload: &jsonbPayload{root: *node}})
 		return true, ctx.Err()
 	})
 	if err != nil {

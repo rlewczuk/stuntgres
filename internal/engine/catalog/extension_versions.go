@@ -66,6 +66,9 @@ func (v ExtensionVersions) Path(from, to string) []string {
 	if !v.hasVersion(from) {
 		return nil
 	}
+	if from == to {
+		return []string{from}
+	}
 	queue := []string{from}
 	predecessor := map[string]string{from: ""}
 	for len(queue) != 0 {
@@ -93,9 +96,26 @@ func (v ExtensionVersions) Path(from, to string) []string {
 	return nil
 }
 
+// CanInstall reports whether target has an install path from any base version.
+func (v ExtensionVersions) CanInstall(target string) bool {
+	if slices.Contains(v.Bases, target) {
+		return true
+	}
+	if len(v.Edges) == 0 {
+		return false
+	}
+	return v.InstallPath(target) != nil
+}
+
 // InstallPath chooses a real base plus the fewest update scripts; graph-only
 // sources do not become installable simply by appearing in an edge.
 func (v ExtensionVersions) InstallPath(target string) []string {
+	if slices.Contains(v.Bases, target) {
+		return []string{target}
+	}
+	if len(v.Edges) == 0 {
+		return nil
+	}
 	var best []string
 	bases := slices.Clone(v.Bases)
 	slices.Sort(bases)
@@ -110,7 +130,7 @@ func (v ExtensionVersions) InstallPath(target string) []string {
 func (v ExtensionVersions) Installable() []string {
 	var result []string
 	for _, name := range v.Vertices() {
-		if v.InstallPath(name) != nil {
+		if v.CanInstall(name) {
 			result = append(result, name)
 		}
 	}
@@ -134,7 +154,7 @@ func (v ExtensionVersions) Validate(defaultVersion string) error {
 		}
 		edges[edge] = true
 	}
-	if ExtensionNameDetail(defaultVersion, true) != "" || v.InstallPath(defaultVersion) == nil {
+	if ExtensionNameDetail(defaultVersion, true) != "" || !v.CanInstall(defaultVersion) {
 		return fmt.Errorf("stuntgres: extension default is not installable")
 	}
 	return nil

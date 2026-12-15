@@ -157,8 +157,8 @@ func (p TemporalPeriodComparison) CoveredBy(ctx context.Context, target Value, p
 			if v.rangeDatum.flags&rangeEmpty == 0 {
 				members = append(members, v.rangeDatum)
 			}
-		} else if v.multirange != nil {
-			members = append(members, v.multirange.members...)
+		} else if v.multirangePayload() != nil {
+			members = append(members, v.multirangePayload().members...)
 		}
 	}
 	if !seen {
@@ -180,10 +180,10 @@ func (p TemporalPeriodComparison) CoveredBy(ctx context.Context, target Value, p
 		}
 		return false, nil
 	}
-	if child.multirange == nil || len(child.multirange.members) == 0 {
+	if child.multirangePayload() == nil || len(child.multirangePayload().members) == 0 {
 		return true, nil
 	}
-	for _, want := range child.multirange.members {
+	for _, want := range child.multirangePayload().members {
 		covered := false
 		for _, m := range merged {
 			ok, err := p.rangeType.rangeContains(ctx, m, want, env)

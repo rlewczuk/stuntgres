@@ -72,7 +72,7 @@ func TestJSONBContainmentProvider(t *testing.T) {
 					}
 				}
 				foreign := testTypes()[JSONB]
-				if _, err := plan.Evaluate(ctx, Value{typ: foreign, jsonb: a.jsonb}, right); err == nil {
+				if _, err := plan.Evaluate(ctx, Value{typ: foreign, payload: a.jsonbPayload()}, right); err == nil {
 					t.Fatal("foreign runtime owner accepted")
 				}
 				if _, err := plan.Evaluate(ctx, Value{typ: types[JSONB]}, right); err == nil {
@@ -84,7 +84,7 @@ func TestJSONBContainmentProvider(t *testing.T) {
 					t.Fatal("NULL bypassed cancellation", got, err)
 				}
 			}
-			if !reflect.DeepEqual(a.jsonb, beforeA.jsonb) || !reflect.DeepEqual(b.jsonb, beforeB.jsonb) {
+			if !reflect.DeepEqual(a.jsonbPayload(), beforeA.jsonbPayload()) || !reflect.DeepEqual(b.jsonbPayload(), beforeB.jsonbPayload()) {
 				t.Fatal("containment mutated inputs")
 			}
 		})
@@ -168,8 +168,8 @@ func TestJSONBContainmentCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, shape := range shapes {
-		a := Value{typ: types[JSONB], jsonb: &jsonbPayload{root: shape[0]}}
-		b := Value{typ: types[JSONB], jsonb: &jsonbPayload{root: shape[1]}}
+		a := Value{typ: types[JSONB], payload: &jsonbPayload{root: shape[0]}}
+		b := Value{typ: types[JSONB], payload: &jsonbPayload{root: shape[1]}}
 		beforeA, err := types[JSONB].Output(ctx, a)
 		if err != nil {
 			t.Fatal(err)

@@ -86,11 +86,11 @@ func TestArrayPayloadOwnershipAndValidation(t *testing.T) {
 		t.Fatal(text, err)
 	}
 	copied := value
-	if copied.array != value.array || !SameDatum(copied, value) {
+	if copied.arrayPayload() != value.arrayPayload() || !SameDatum(copied, value) {
 		t.Fatal("copy reconstructed payload")
 	}
 	independently, err := d.Input(context.Background(), text, -1)
-	if err != nil || independently.array == value.array || !SameDatum(independently, value) {
+	if err != nil || independently.arrayPayload() == value.arrayPayload() || !SameDatum(independently, value) {
 		t.Fatal("structural identity", err)
 	}
 	empty, err := ArrayValue(d, nil, nil)
@@ -233,11 +233,11 @@ func TestArrayDelegatedDelimiterAndNestedDomain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rebound.Type() != freshArray || rebound.ArrayElement(0).Type() != freshWhole || rebound.ArrayElement(0).ArrayElement(0).Type() != fresh[Int4] || rebound.ArrayElement(1).Type() != freshWhole || value.ArrayElement(0).Type() != whole || rebound.array == value.array {
+	if rebound.Type() != freshArray || rebound.ArrayElement(0).Type() != freshWhole || rebound.ArrayElement(0).ArrayElement(0).Type() != fresh[Int4] || rebound.ArrayElement(1).Type() != freshWhole || value.ArrayElement(0).Type() != whole || rebound.arrayPayload() == value.arrayPayload() {
 		t.Fatal("recursive generation reownership")
 	}
 	unchanged, err := rebound.Retag(freshArray)
-	if err != nil || unchanged != rebound || unchanged.array != rebound.array || unchanged.ArrayElement(0).array != rebound.ArrayElement(0).array {
+	if err != nil || unchanged != rebound || unchanged.arrayPayload() != rebound.arrayPayload() || unchanged.ArrayElement(0).arrayPayload() != rebound.ArrayElement(0).arrayPayload() {
 		t.Fatal("unchanged value or nested payload rebuilt", err)
 	}
 	ordering, err := BindOrdering(nested.Usage())

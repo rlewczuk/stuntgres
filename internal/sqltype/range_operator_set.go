@@ -151,7 +151,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 		}
 		return Value{typ: p.result, rangeDatum: x}, nil
 	}
-	aa, bb := a.multirange.members, b.multirange.members
+	aa, bb := a.multirangePayload().members, b.multirangePayload().members
 	if len(aa) == 0 {
 		if p.operation == RangeUnion {
 			return b, nil
@@ -315,7 +315,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 			}
 		}
 	}
-	return Value{typ: p.result, multirange: &multirangePayload{out}}, ctx.Err()
+	return Value{typ: p.result, payload: &multirangePayload{out}}, ctx.Err()
 }
 
 // Delay the sole writable member buffer until an operation actually emits a

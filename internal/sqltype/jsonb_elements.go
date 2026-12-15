@@ -52,17 +52,17 @@ func (p JSONBElementsPlan) Open(ctx context.Context, value Value) (JSONBElementC
 	if value.null {
 		return c, nil
 	}
-	if value.jsonb == nil {
+	if value.jsonbPayload() == nil {
 		return JSONBElementCursor{}, fmt.Errorf("invalid JSONB payload")
 	}
-	if value.jsonb.root.kind != jsonbArray {
+	if value.jsonbPayload().root.kind != jsonbArray {
 		message := "cannot extract elements from a scalar"
-		if value.jsonb.root.kind == jsonbObject {
+		if value.jsonbPayload().root.kind == jsonbObject {
 			message = "cannot extract elements from an object"
 		}
 		return JSONBElementCursor{}, sqlstate.New("22023", message)
 	}
-	c.payload = value.jsonb
+	c.payload = value.jsonbPayload()
 	if err := ctx.Err(); err != nil {
 		return JSONBElementCursor{}, err
 	}
@@ -101,6 +101,6 @@ func (c *JSONBElementCursor) Next(ctx context.Context) (Value, bool, error) {
 	if c.text {
 		return String(c.result, text), true, nil
 	}
-	return Value{typ: c.result, text: text, jsonb: &jsonbPayload{root: *n}}, true, nil
+	return Value{typ: c.result, text: text, payload: &jsonbPayload{root: *n}}, true, nil
 }
 func (c *JSONBElementCursor) Close() { *c = JSONBElementCursor{} }

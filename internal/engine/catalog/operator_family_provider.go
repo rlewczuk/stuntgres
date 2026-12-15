@@ -214,7 +214,11 @@ func duplicateFamilyOperator(v Read, d *OperatorFamilyOperator, native NativeAcc
 	case HashAccessMethod, BloomAccessMethod:
 		strategies = 1
 	default:
-		for _, other := range v.Descriptors() {
+		descriptors := v.Descriptors()
+		if !v.SeedMayReference(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family}) {
+			descriptors = v.UnseededDescriptors()
+		}
+		for _, other := range descriptors {
 			if duplicate(other) {
 				return true
 			}

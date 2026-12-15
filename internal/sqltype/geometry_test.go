@@ -41,7 +41,7 @@ func TestBoxInputOutput(t *testing.T) {
 		}
 	}
 	negative := boxUnitInput(t, d, "-0,-0,-0,-0")
-	for _, n := range negative.geometry.coordinates {
+	for _, n := range negative.geometryPayload().coordinates {
 		if !math.Signbit(n) {
 			t.Fatal("normalization erased signed zero")
 		}
@@ -52,7 +52,7 @@ func TestBoxInputOutput(t *testing.T) {
 	}
 	foreign := testTypes()[Box]
 	retagged, err := negative.Retag(foreign)
-	if err != nil || retagged.geometry != negative.geometry {
+	if err != nil || retagged.geometryPayload() != negative.geometryPayload() {
 		t.Fatal("retag copied/changed immutable payload", err)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())

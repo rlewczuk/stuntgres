@@ -20,7 +20,7 @@ func TestJSONPathIntegerDecimalNumeric(t *testing.T) {
 		{`"12345678901234567890.123400"`, `$.decimal()`, `[12345678901234567890.123400]`},
 	} {
 		values := navigateValues(t, types, tc.doc, tc.path, `{}`, false)
-		root := values[0].jsonb
+		root := values[0].jsonbPayload()
 		before, err := jsonbOutput(context.Background(), &root.root)
 		if err != nil {
 			t.Fatal(err)
@@ -30,7 +30,7 @@ func TestJSONPathIntegerDecimalNumeric(t *testing.T) {
 			t.Fatal(tc.path, got.text, err, tc.want)
 		}
 		after, err := jsonbOutput(context.Background(), &root.root)
-		if err != nil || before != after || values[0].jsonb != root {
+		if err != nil || before != after || values[0].jsonbPayload() != root {
 			t.Fatal("operand mutated", after, err)
 		}
 	}
@@ -59,11 +59,11 @@ func TestJSONPathIntegerDecimalOwnership(t *testing.T) {
 	types := testTypes()
 	plan := navigatePlan(t, types)
 	values := navigateValues(t, types, `[1.25,-1.25]`, `$[*].decimal(3,1)`, `{}`, false)
-	payload := values[1].jsonpath
+	payload := values[1].jsonpathPayload()
 	method := payload.root.next.next
 	left, right := method.left, method.right
 	leftValue, rightValue := left.number, right.number
-	root := values[0].jsonb
+	root := values[0].jsonbPayload()
 	var nodes []*jsonbNode
 	_, err := executeJSONPath(context.Background(), values[0], values[1], values[2], JSONPathEnvironment{}, func(item jsonpathItem) (bool, error) {
 		nodes = append(nodes, item.jsonbNode)
@@ -87,7 +87,7 @@ func TestJSONPathIntegerDecimalOwnership(t *testing.T) {
 			t.Fatal(got.text, err)
 		}
 	}
-	if values[0].jsonb != root || values[1].jsonpath != payload || method.left != left || method.right != right || !reflect.DeepEqual(left.number, leftValue) || !reflect.DeepEqual(right.number, rightValue) {
+	if values[0].jsonbPayload() != root || values[1].jsonpathPayload() != payload || method.left != left || method.right != right || !reflect.DeepEqual(left.number, leftValue) || !reflect.DeepEqual(right.number, rightValue) {
 		t.Fatal("accepted backing changed")
 	}
 	for i, want := range []string{"1.3", "-1.3"} {
@@ -140,7 +140,7 @@ func TestJSONPathIntegerDecimalCancellation(t *testing.T) {
 			t.Fatal(method, err)
 		}
 		e := jsonpathExecutor{ctx: ctx}
-		_, err = e.numericMethod(values[1].jsonpath.root.next, &values[0].jsonb.root)
+		_, err = e.numericMethod(values[1].jsonpathPayload().root.next, &values[0].jsonbPayload().root)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatal("provider canceled", method, err)
 		}

@@ -62,7 +62,7 @@ func nativeArray(ctx context.Context, d *Descriptor, view nativeDatumView, state
 		values[i] = v
 		at = next
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: dims, elements: values, nativeElement: element}}, nil
+	return Value{typ: d, payload: &arrayPayload{dimensions: dims, elements: values, nativeElement: element}}, nil
 }
 func nativeComposite(ctx context.Context, d *Descriptor, view nativeDatumView, state nativeDatumState) (Value, error) {
 	p := view.compositeAllocation()
@@ -137,7 +137,7 @@ func nativeComposite(ctx context.Context, d *Descriptor, view nativeDatumView, s
 		fields[attribute.Output] = v
 		at = next
 	}
-	return Value{typ: d, composite: &compositePayload{fields: fields, shape: d}}, nil
+	return Value{typ: d, payload: &compositePayload{fields: fields, shape: d}}, nil
 }
 func nativeRange(ctx context.Context, d *Descriptor, view nativeDatumView, state nativeDatumState) (Value, error) {
 	p := view.allocation
@@ -225,7 +225,7 @@ func (w *datumTextWriter) nativeValue(v Value) error {
 	case d.IsMultirange():
 		return w.nativeMultirange(d, v)
 	case d.IsArray() && !d.IsCatalogVector():
-		return w.array(v, v.array.nativeElement)
+		return w.array(v, v.arrayPayload().nativeElement)
 	case d.IsComposite():
 		w.bounded = true
 		return w.composite(v)
@@ -264,21 +264,21 @@ func nativeScalarOutput(ctx context.Context, d *Descriptor, v Value, env OutputE
 	case d.IsCube():
 		return cubeStoredOutput(ctx, v, env)
 	case d.IsSeg():
-		return nativeSegOutput(ctx, v.installed.seg)
+		return nativeSegOutput(ctx, v.segPayload())
 	case d.IsLtree():
-		return v.installed.ltree.text, nil
+		return v.ltreePayload().text, nil
 	case d.IsLquery():
-		return v.installed.lquery.text, nil
+		return v.lqueryPayload().text, nil
 	case d.IsLtxtquery():
-		return v.installed.ltxtquery.text, nil
+		return v.ltxtqueryPayload().text, nil
 	case d.IsISN():
 		return nativeISNOutput(d, v)
 	case d.ID() == ACLItem:
 		return aclitemStoredOutput(v.aclitem, env)
-	case d.ID() == Polygon && len(v.polygon.points) == 0:
+	case d.ID() == Polygon && len(v.polygonPayload().points) == 0:
 		return "()", nil
-	case d.ID() == Path && len(v.path.points) == 0:
-		if v.path.closed {
+	case d.ID() == Path && len(v.pathPayload().points) == 0:
+		if v.pathPayload().closed {
 			return "()", nil
 		}
 		return "[]", nil

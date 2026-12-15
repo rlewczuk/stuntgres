@@ -97,7 +97,7 @@ func (p GinBinding) PrepareIntarrayQuery(ctx context.Context, strategy int, v Va
 		if err := validateIntarray(ctx, v); err != nil {
 			return GinIntarrayQuery{}, err
 		}
-		elements := v.array.elements
+		elements := v.arrayPayload().elements
 		if len(elements) != 0 {
 			q.keys = make([]int32, 0, min(16, len(elements)))
 			seen := make(map[int32]struct{})
@@ -114,14 +114,14 @@ func (p GinBinding) PrepareIntarrayQuery(ctx context.Context, strategy int, v Va
 		}
 		return q, ctx.Err()
 	}
-	if v.installed.queryInt != nil && len(v.installed.queryInt.nodes) == 0 {
+	if v.queryIntPayload() != nil && len(v.queryIntPayload().nodes) == 0 {
 		q.noCandidates = true
 		return q, ctx.Err()
 	}
 	if !v.validQueryInt() {
 		return GinIntarrayQuery{}, fmt.Errorf("invalid intarray query payload")
 	}
-	q.program = v.installed.queryInt
+	q.program = v.queryIntPayload()
 	if err := q.extractProgramKeys(ctx); err != nil {
 		return GinIntarrayQuery{}, err
 	}

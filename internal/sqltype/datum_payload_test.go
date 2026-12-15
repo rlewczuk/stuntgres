@@ -19,15 +19,15 @@ func TestValueSamePayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	array := Value{typ: arrayType, array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 2}}, elements: []Value{one, Null(types[Int4])}}}
-	reownedArray := Value{typ: reownedArrayType, array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 2}}, elements: []Value{retagged, Null(foreign[Int4])}}}
+	array := Value{typ: arrayType, payload: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 2}}, elements: []Value{one, Null(types[Int4])}}}
+	reownedArray := Value{typ: reownedArrayType, payload: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 2}}, elements: []Value{retagged, Null(foreign[Int4])}}}
 	changedArray := reownedArray
-	changedArray.array = &arrayPayload{dimensions: reownedArray.array.dimensions, elements: []Value{{typ: foreign[Int4], integer: 2}, Null(foreign[Int4])}}
+	changedArray.payload = &arrayPayload{dimensions: reownedArray.arrayPayload().dimensions, elements: []Value{{typ: foreign[Int4], integer: 2}, Null(foreign[Int4])}}
 	recordType := compositeForTest(t, 50000, CompositeMember{Attribute: 1, Name: "items", Usage: arrayType.Usage()}, CompositeMember{Attribute: 2, Name: "k", Usage: types[Int4].Usage()})
 	reownedRecordType := compositeForTest(t, 60000, CompositeMember{Attribute: 1, Name: "items", Usage: reownedArrayType.Usage()}, CompositeMember{Attribute: 2, Name: "k", Usage: foreign[Int4].Usage()})
-	record := Value{typ: recordType, composite: &compositePayload{fields: []Value{array, one}}}
-	reownedRecord := Value{typ: reownedRecordType, composite: &compositePayload{fields: []Value{reownedArray, retagged}}}
-	changedRecord := Value{typ: reownedRecord.typ, composite: &compositePayload{fields: []Value{changedArray, retagged}}}
+	record := Value{typ: recordType, payload: &compositePayload{fields: []Value{array, one}}}
+	reownedRecord := Value{typ: reownedRecordType, payload: &compositePayload{fields: []Value{reownedArray, retagged}}}
+	changedRecord := Value{typ: reownedRecord.typ, payload: &compositePayload{fields: []Value{changedArray, retagged}}}
 	enumType, err := EnumWithMembers(45000, "mood", "mood", []EnumMember{{ID: 1, Label: "old", SortOrder: 1}})
 	if err != nil {
 		t.Fatal(err)

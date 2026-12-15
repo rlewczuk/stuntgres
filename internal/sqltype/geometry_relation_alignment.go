@@ -9,7 +9,7 @@ func relationAlignment(left, right Value, name string) (bool, error) {
 			axis = 1
 		}
 		if left.typ.id == Line {
-			return math.Abs(left.geometry.coordinates[axis]) <= 1e-6, nil
+			return math.Abs(left.geometryPayload().coordinates[axis]) <= 1e-6, nil
 		}
 		s := relationValueSegment(left)
 		// Horizontal segments compare Y; vertical segments compare X.

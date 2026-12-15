@@ -38,7 +38,7 @@ func TestStringIdentParse(t *testing.T) {
 			t.Fatal(v.ArrayDimensions())
 		}
 		for i, want := range tc.elements {
-			got := v.array.elements[i]
+			got := v.arrayPayload().elements[i]
 			part, err := got.Text()
 			if err != nil || got.Type() != text || got.IsNull() || part != want {
 				t.Fatal(i, got, err, want)

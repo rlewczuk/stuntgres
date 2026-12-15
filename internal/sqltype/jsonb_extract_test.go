@@ -24,7 +24,7 @@ func TestJSONBExtractStructuralWorker(t *testing.T) {
 	} {
 		doc := jsonbSetUnitInput(t, types[JSONB], tc.doc)
 		path := jsonbSetUnitInput(t, types[1009], tc.path)
-		original := append([]Value(nil), path.array.elements...)
+		original := append([]Value(nil), path.arrayPayload().elements...)
 		// Structural traversal must not depend on reparsing the output cache.
 		doc.text = "not JSON"
 		for _, text := range []bool{false, true} {
@@ -49,7 +49,7 @@ func TestJSONBExtractStructuralWorker(t *testing.T) {
 				}
 			}
 		}
-		if !slices.Equal(path.array.elements, original) {
+		if !slices.Equal(path.arrayPayload().elements, original) {
 			t.Fatal("mutated path")
 		}
 	}
@@ -57,7 +57,7 @@ func TestJSONBExtractStructuralWorker(t *testing.T) {
 	original := doc
 	path := []Value{String(types[Text], "a")}
 	got, err := extractJSONB(ctx, doc, path, types[JSONB])
-	if err != nil || got.text != `[{"b": 7}]` || &got.jsonb.root.items[0] != &doc.jsonb.root.fields[0].value.items[0] || doc != original {
+	if err != nil || got.text != `[{"b": 7}]` || &got.jsonbPayload().root.items[0] != &doc.jsonbPayload().root.fields[0].value.items[0] || doc != original {
 		t.Fatal("lost immutable subtree sharing", got, err)
 	}
 	whole, err := extractJSONB(ctx, doc, nil, types[JSONB])
@@ -103,7 +103,7 @@ func TestJSONBExtractPlanValidation(t *testing.T) {
 		t.Fatal("foreign array-path text result")
 	}
 	path := jsonbSetUnitInput(t, types[1009], "{a}")
-	for _, doc := range []Value{Value{typ: types[JSONB]}, Value{typ: types[JSONB], jsonb: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
+	for _, doc := range []Value{Value{typ: types[JSONB]}, Value{typ: types[JSONB], payload: &jsonbPayload{root: jsonbNode{kind: 255}}}} {
 		if _, err := plan.Evaluate(ctx, []Value{doc, path}); err == nil {
 			t.Fatal("invalid payload accepted")
 		}
@@ -117,7 +117,7 @@ func TestJSONBExtractPlanValidation(t *testing.T) {
 	if _, err := plan.Evaluate(ctx, []Value{Null(types[JSONB]), Null(foreign[1009])}); err == nil {
 		t.Fatal("foreign NULL path")
 	}
-	path.array.elements[0] = Null(foreign[Text])
+	path.arrayPayload().elements[0] = Null(foreign[Text])
 	if _, err := plan.Evaluate(ctx, []Value{Null(types[JSONB]), path}); err == nil {
 		t.Fatal("foreign NULL element before strictness")
 	}
@@ -170,7 +170,7 @@ func TestJSONBExtractIndexAndCancellation(t *testing.T) {
 		node = jsonbNode{kind: jsonbArray, items: []jsonbNode{node}}
 		path[i] = String(types[Text], "0")
 	}
-	doc := Value{typ: types[JSONB], jsonb: &jsonbPayload{root: node}}
+	doc := Value{typ: types[JSONB], payload: &jsonbPayload{root: node}}
 	got, err := extractJSONB(ctx, doc, path, types[Text])
 	if err != nil || got.text != "leaf" {
 		t.Fatal(got, err)
@@ -179,13 +179,13 @@ func TestJSONBExtractIndexAndCancellation(t *testing.T) {
 	if got, err := extractJSONB(cancel, doc, path, types[JSONB]); got != (Value{}) || !errors.Is(err, context.Canceled) {
 		t.Fatal("deep cancellation", got, err)
 	}
-	large := Value{typ: types[JSONB], jsonb: &jsonbPayload{root: jsonbNode{kind: jsonbArray, items: []jsonbNode{{kind: jsonbString, text: strings.Repeat("x", 8*jsonbWorkChunk)}}}}}
+	large := Value{typ: types[JSONB], payload: &jsonbPayload{root: jsonbNode{kind: jsonbArray, items: []jsonbNode{{kind: jsonbString, text: strings.Repeat("x", 8*jsonbWorkChunk)}}}}}
 	cancel = &groupingCancelContext{Context: ctx, at: 5}
 	if got, err := extractJSONB(cancel, large, []Value{String(types[Text], "0")}, types[JSONB]); got != (Value{}) || !errors.Is(err, context.Canceled) {
 		t.Fatal("output cancellation", got, err)
 	}
 	for _, i := range []int64{math.MinInt32, math.MaxInt32} {
-		if jsonbExtractItem(&large.jsonb.root, i) != nil {
+		if jsonbExtractItem(&large.jsonbPayload().root, i) != nil {
 			t.Fatal("index overflow", i)
 		}
 	}

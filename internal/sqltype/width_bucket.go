@@ -35,7 +35,7 @@ func BindWidthBucketThreshold(result, scalar, array Usage, ref CollationRef, con
 }
 
 func (p MathPlan) thresholdBucket(ctx context.Context, operand, thresholds Value, input InputEnvironment) (Value, error) {
-	if thresholds.array == nil {
+	if thresholds.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing threshold array payload")
 	}
 	if thresholds.ArrayRank() > 1 {

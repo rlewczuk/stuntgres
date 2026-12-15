@@ -208,5 +208,5 @@ func nativeJSONPath(ctx context.Context, d *Descriptor, p string) (Value, error)
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: d, jsonpath: payload, text: text}, nil
+	return Value{typ: d, payload: payload, text: text}, nil
 }

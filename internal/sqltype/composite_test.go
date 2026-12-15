@@ -138,7 +138,7 @@ func TestCompositeDescriptorOwnership(t *testing.T) {
 		}
 		nulls := []Value{Null(b[Int4]), Null(b[Void]), Null(b[VarChar])}
 		empty, err := OwnedCompositeValue(shape, nulls)
-		if err != nil || empty.Type() != shape || empty.IsNull() || empty.CompositeLen() != 3 || &empty.composite.fields[0] != &nulls[0] {
+		if err != nil || empty.Type() != shape || empty.IsNull() || empty.CompositeLen() != 3 || &empty.compositePayload().fields[0] != &nulls[0] {
 			t.Fatal("owned empty-result fields were copied or collapsed", err)
 		}
 		for i, member := range []CompositeMember{shape.CompositeMember(0), shape.CompositeMember(1), shape.CompositeMember(2)} {
@@ -188,7 +188,7 @@ func TestCompositePayloadOwnership(t *testing.T) {
 	}
 	owned := []Value{Null(b[Text])}
 	ownedValue, err := OwnedCompositeValue(d, owned)
-	if err != nil || &ownedValue.composite.fields[0] != &owned[0] {
+	if err != nil || &ownedValue.compositePayload().fields[0] != &owned[0] {
 		t.Fatal("owned builder copied", err)
 	}
 	for _, fields := range [][]Value{nil, {Value{}}, {Null(compositeBuiltins()[Text])}, {Null(b[Text]), Null(b[Text])}} {
@@ -199,7 +199,7 @@ func TestCompositePayloadOwnership(t *testing.T) {
 	empty := compositeForTest(t, 50100)
 	zero := compositeInputForTest(t, empty, "()")
 	one := compositeInputForTest(t, d, "()")
-	if zero.IsNull() || one.IsNull() || zero.composite == nil || zero.CompositeLen() != 0 || one.CompositeLen() != 1 || !one.CompositeField(0).IsNull() || one.CompositeField(0).Type() != b[Text] {
+	if zero.IsNull() || one.IsNull() || zero.compositePayload() == nil || zero.CompositeLen() != 0 || one.CompositeLen() != 1 || !one.CompositeField(0).IsNull() || one.CompositeField(0).Type() != b[Text] {
 		t.Fatal("NULL/empty payload collapsed")
 	}
 	if SameDatum(zero, Null(empty)) || SameDatum(zero, one) || SameDatum(Value{}, Value{}) {
@@ -211,7 +211,7 @@ func TestCompositePayloadOwnership(t *testing.T) {
 	if _, err := (Value{typ: d}).Retag(d); err == nil {
 		t.Fatal("missing payload retagged")
 	}
-	if _, err := (Value{typ: d, composite: &compositePayload{fields: []Value{Null(compositeBuiltins()[Text])}}}).Retag(d); err == nil {
+	if _, err := (Value{typ: d, payload: &compositePayload{fields: []Value{Null(compositeBuiltins()[Text])}}}).Retag(d); err == nil {
 		t.Fatal("foreign payload retagged")
 	}
 }
@@ -227,7 +227,7 @@ func TestCompositeStableAttributeMapping(t *testing.T) {
 	}
 	rename := compositeForTest(t, 50000, CompositeMember{1, "renamed", b[Text].Usage()}, CompositeMember{7, "b", b[Int4].Usage()})
 	renamed, err := v.Retag(rename)
-	if err != nil || renamed.composite != v.composite || renamed.Type() != rename {
+	if err != nil || renamed.compositePayload() != v.compositePayload() || renamed.Type() != rename {
 		t.Fatal("rename copied payload", err)
 	}
 	target := compositeForTest(t, 50000, CompositeMember{7, "b", b[Int4].Usage()}, CompositeMember{9, "new", b[Text].Usage()})
@@ -240,7 +240,7 @@ func TestCompositeStableAttributeMapping(t *testing.T) {
 	}
 	empty := compositeForTest(t, 50000)
 	dropped, err := v.Retag(empty)
-	if err != nil || dropped.IsNull() || dropped.composite == nil || compositeOutputForTest(t, dropped) != "()" {
+	if err != nil || dropped.IsNull() || dropped.compositePayload() == nil || compositeOutputForTest(t, dropped) != "()" {
 		t.Fatal("drop projection", err)
 	}
 	other := compositeForTest(t, 51000, CompositeMember{1, "a", b[Text].Usage()}, CompositeMember{7, "b", b[Int4].Usage()})
@@ -248,7 +248,7 @@ func TestCompositeStableAttributeMapping(t *testing.T) {
 		t.Fatal("Retag changed logical ID")
 	}
 	imported, err := v.MapComposite(other, identity)
-	if err != nil || imported.composite != v.composite {
+	if err != nil || imported.compositePayload() != v.compositePayload() {
 		t.Fatal("authorized descriptor-only import copied", err)
 	}
 	failure := errors.New("child transformation")

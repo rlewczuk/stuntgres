@@ -52,9 +52,9 @@ func TestIntarrayGiSTKeyValidation(t *testing.T) {
 			original := tc.key
 			var elements []Value
 			var dimensions []ArrayDimension
-			if original.array != nil {
-				elements = slices.Clone(original.array.elements)
-				dimensions = slices.Clone(original.array.dimensions)
+			if original.arrayPayload() != nil {
+				elements = slices.Clone(original.arrayPayload().elements)
+				dimensions = slices.Clone(original.arrayPayload().dimensions)
 			}
 			err := ValidateIntarrayGiSTKey(t.Context(), tc.key, tc.limit)
 			var diagnostic *sqlstate.Error
@@ -62,8 +62,8 @@ func TestIntarrayGiSTKeyValidation(t *testing.T) {
 				(!errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message) {
 				t.Fatalf("got %v, want %s %q", err, tc.code, tc.message)
 			}
-			if tc.key != original || original.array != nil &&
-				(!slices.Equal(elements, original.array.elements) || !slices.Equal(dimensions, original.array.dimensions)) {
+			if tc.key != original || original.arrayPayload() != nil &&
+				(!slices.Equal(elements, original.arrayPayload().elements) || !slices.Equal(dimensions, original.arrayPayload().dimensions)) {
 				t.Fatal("validation changed the original typed key or its backing")
 			}
 		})
@@ -71,7 +71,7 @@ func TestIntarrayGiSTKeyValidation(t *testing.T) {
 
 	foreign := *types[Int4]
 	bad := input("{1}")
-	bad.array.elements[0], err = Integer(&foreign, 1)
+	bad.arrayPayload().elements[0], err = Integer(&foreign, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

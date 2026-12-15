@@ -159,18 +159,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign type owner authority")
 	}
-	count := 0
-	for _, descriptor := range view.Descriptors() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if d, ok := descriptor.(*catalog.Type); ok && pgTypeAdmitted(view, d) {
-			count++
-		}
-	}
-	rows := make([][]sqltype.Value, count)
-	values := make([]sqltype.Value, count*len(pgTypeColumnIDs))
-	next := 0
+	matched := make([]*catalog.Type, 0)
 	for address, descriptor := range view.Descriptors() {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -181,6 +170,24 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 		}
 		if address != d.Address() {
 			return nil, fmt.Errorf("stuntgres: invalid type address authority")
+		}
+		if in.Keep.Rejects(typeOIDColumn, func() (sqltype.Value, error) {
+			return sqltype.OIDValue(source.Columns[typeOIDColumn].Usage.Type, uint32(d.SQLType.ID()))
+		}) || in.Keep.Rejects(typeNameColumn, func() (sqltype.Value, error) {
+			return sqltype.String(source.Columns[typeNameColumn].Usage.Type, d.Name()), nil
+		}) || in.Keep.Rejects(typeNamespaceColumn, func() (sqltype.Value, error) {
+			return sqltype.OIDValue(source.Columns[typeNamespaceColumn].Usage.Type, uint32(d.Namespace().ObjectID))
+		}) {
+			continue
+		}
+		matched = append(matched, d)
+	}
+	rows := make([][]sqltype.Value, len(matched))
+	values := make([]sqltype.Value, len(matched)*len(pgTypeColumnIDs))
+	next := 0
+	for _, d := range matched {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 		if err := in.Runtime.ValidateType(view, d); err != nil {
 			return nil, err
@@ -280,7 +287,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 				}
 			case sqltype.ACLItemArray:
 				var acl authorization.ACLValue
-				acl, err = in.Runtime.ObjectACL(view, address)
+				acl, err = in.Runtime.ObjectACL(view, d.Address())
 				if err == nil {
 					row[i], err = ClassACL(in.CatalogOwner, roles, column.Usage.Type, acl)
 				}

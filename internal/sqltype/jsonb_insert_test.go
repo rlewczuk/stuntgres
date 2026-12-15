@@ -59,7 +59,7 @@ func TestJSONBInsertTypedContracts(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || got.text != tc.want || got.typ != d[JSONB] || got.jsonb == nil || p.result.Typmod != -1 {
+			if err != nil || got.text != tc.want || got.typ != d[JSONB] || got.jsonbPayload() == nil || p.result.Typmod != -1 {
 				t.Fatal(got, err, tc.want)
 			}
 		})
@@ -141,14 +141,14 @@ func TestJSONBInsertImmutableSharing(t *testing.T) {
 	if err != nil || got.text != `{"a": {"x": [{"q": [3.00]}, 1]}, "b": [2]}` {
 		t.Fatal(got.text, err)
 	}
-	old, next := source.jsonb.root, got.jsonb.root
+	old, next := source.jsonbPayload().root, got.jsonbPayload().root
 	if &old.fields[0] == &next.fields[0] || &old.fields[0].value.fields[0] == &next.fields[0].value.fields[0] || &old.fields[0].value.fields[0].value.items[0] == &next.fields[0].value.fields[0].value.items[0] {
 		t.Fatal("changed path borrows mutable slices")
 	}
 	if &old.fields[1].value.items[0] != &next.fields[1].value.items[0] {
 		t.Fatal("untouched subtree cloned")
 	}
-	if &replacement.jsonb.root.fields[0] != &next.fields[0].value.fields[0].value.items[0].fields[0] {
+	if &replacement.jsonbPayload().root.fields[0] != &next.fields[0].value.fields[0].value.items[0].fields[0] {
 		t.Fatal("replacement subtree cloned")
 	}
 	values[3] = Boolean(d[Bool], true)
@@ -157,7 +157,7 @@ func TestJSONBInsertImmutableSharing(t *testing.T) {
 		t.Fatal(second.text, err)
 	}
 	for _, value := range []Value{source, replacement, got} {
-		text, err := jsonbOutput(context.Background(), &value.jsonb.root)
+		text, err := jsonbOutput(context.Background(), &value.jsonbPayload().root)
 		if err != nil || text != value.text {
 			t.Fatal("input/prior result mutated", text, err)
 		}
@@ -184,7 +184,7 @@ func TestJSONBInsertIterativeDepthAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := Value{typ: d[JSONB], text: text, jsonb: &jsonbPayload{root: root}}
+	source := Value{typ: d[JSONB], text: text, payload: &jsonbPayload{root: root}}
 	path, err := OwnedArrayValue(d[1009], []ArrayDimension{{Lower: -4, Length: depth + 1}}, steps)
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestJSONBInsertIterativeDepthAndCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) || got != (Value{}) {
 			t.Fatal("cancellation published value", got, err, cancel.calls)
 		}
-		text, err := jsonbOutput(ctx, &tc.source.jsonb.root)
+		text, err := jsonbOutput(ctx, &tc.source.jsonbPayload().root)
 		if err != nil || text != tc.source.text {
 			t.Fatal("cancellation mutated source", err)
 		}

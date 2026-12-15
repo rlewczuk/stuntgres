@@ -357,8 +357,8 @@ func TestPGForeignServerOwnership(t *testing.T) {
 	}
 	saved := slices.Clone(retained)
 	rowBacking := &retained[0]
-	optionsBacking := reflect.ValueOf(retained[7]).FieldByName("array").Pointer()
-	aclBacking := reflect.ValueOf(retained[6]).FieldByName("array").Pointer()
+	optionsBacking := reflect.ValueOf(retained[7]).FieldByName("payload").Elem().Pointer()
+	aclBacking := reflect.ValueOf(retained[6]).FieldByName("payload").Elem().Pointer()
 	oldRecord := core.CatalogRuntimeFieldsOf(old.Runtime).Auth.RoleRecord
 	oldType := retained[7].Type()
 	state := catalog.CloneState(f.state)
@@ -398,7 +398,7 @@ func TestPGForeignServerOwnership(t *testing.T) {
 	if got, _ := retained[3].OID(); got != uint32(f.wrapper.Address().ObjectID) {
 		t.Fatal("retained wrapper relationship", got)
 	}
-	if current[6].IsNull() || current[6].ArrayLen() != 0 || reflect.ValueOf(current[7]).FieldByName("array").Pointer() == optionsBacking {
+	if current[6].IsNull() || current[6].ArrayLen() != 0 || reflect.ValueOf(current[7]).FieldByName("payload").Elem().Pointer() == optionsBacking {
 		t.Fatal("new definition did not own new array backing")
 	}
 	// A fresh engine is an actual replacement generation, not equal OID authority.
@@ -408,7 +408,7 @@ func TestPGForeignServerOwnership(t *testing.T) {
 		t.Fatal("captured owner/generation changed")
 	}
 	pgfsOptions(t, retained[7], []string{"password=server-secret", "empty="})
-	if !reflect.DeepEqual(retained, saved) || &retained[0] != rowBacking || retained[7].Type() != oldType || reflect.ValueOf(retained[7]).FieldByName("array").Pointer() != optionsBacking || reflect.ValueOf(retained[6]).FieldByName("array").Pointer() != aclBacking || f.server.Options[0].Value != "server-secret" {
+	if !reflect.DeepEqual(retained, saved) || &retained[0] != rowBacking || retained[7].Type() != oldType || reflect.ValueOf(retained[7]).FieldByName("payload").Elem().Pointer() != optionsBacking || reflect.ValueOf(retained[6]).FieldByName("payload").Elem().Pointer() != aclBacking || f.server.Options[0].Value != "server-secret" {
 		t.Fatal("retained immutable array/type/backing changed")
 	}
 }

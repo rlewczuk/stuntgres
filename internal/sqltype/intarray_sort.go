@@ -95,7 +95,7 @@ func (op IntarraySortOperation) Eval(ctx context.Context, arguments []Value, for
 		descending = desc
 	}
 	elements := make([]Value, array.ArrayLen())
-	for i, element := range array.array.elements {
+	for i, element := range array.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
@@ -148,7 +148,7 @@ func intarrayAdjacentUnique(ctx context.Context, array Value) (Value, error) {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		if array.array.elements[i].integer != array.array.elements[i-1].integer {
+		if array.arrayPayload().elements[i].integer != array.arrayPayload().elements[i-1].integer {
 			count++
 		}
 	}
@@ -156,14 +156,14 @@ func intarrayAdjacentUnique(ctx context.Context, array Value) (Value, error) {
 		return array, nil
 	}
 	elements := make([]Value, count)
-	elements[0] = array.array.elements[0]
+	elements[0] = array.arrayPayload().elements[0]
 	next := 1
 	for i := 1; i < array.ArrayLen(); i++ {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		if array.array.elements[i].integer != array.array.elements[i-1].integer {
-			elements[next] = array.array.elements[i]
+		if array.arrayPayload().elements[i].integer != array.arrayPayload().elements[i-1].integer {
+			elements[next] = array.arrayPayload().elements[i]
 			next++
 		}
 	}

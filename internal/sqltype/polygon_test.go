@@ -86,7 +86,7 @@ func TestPolygonInputOutput(t *testing.T) {
 	if !ok || m.Length != -1 || m.Alignment != "d" || m.Storage != "x" || m.Element != 0 || m.Subscript != 0 || m.Input != 347 || m.Output != 348 || m.Receive != 2486 || m.Send != 2487 {
 		t.Fatal(m, ok)
 	}
-	for _, invalid := range []Value{{typ: d}, {typ: d, polygon: &polygonPayload{}}} {
+	for _, invalid := range []Value{{typ: d}, {typ: d, payload: &polygonPayload{}}} {
 		if _, err := d.Output(ctx, invalid); err == nil {
 			t.Fatal("missing output payload")
 		}
@@ -113,11 +113,11 @@ func TestPolygonDatumIdentity(t *testing.T) {
 	d := testTypes()[Polygon]
 	v := polygonUnitInput(t, d, "0,0,1,0,0,1")
 	copy := v
-	if copy.polygon != v.polygon || !SameDatum(v, copy) {
+	if copy.polygonPayload() != v.polygonPayload() || !SameDatum(v, copy) {
 		t.Fatal("value copy must share immutable payload")
 	}
 	independent := polygonUnitInput(t, d, "0,0,1,0,0,1")
-	if independent.polygon == v.polygon || !SameDatum(v, independent) {
+	if independent.polygonPayload() == v.polygonPayload() || !SameDatum(v, independent) {
 		t.Fatal("independent input ownership")
 	}
 	for _, text := range []string{"-0,0,1,0,0,1", "0,0,1,0,0,1.0000001", "1,0,0,1,0,0", "0,0,1,0,0,1,0,0"} {
@@ -127,13 +127,13 @@ func TestPolygonDatumIdentity(t *testing.T) {
 	}
 	bits := []uint64{0x3fb999999999999b, 1, 1 << 63, 0x7ff0000000000000}
 	precise := polygonUnitInput(t, d, "0.10000000000000002,5e-324,-0,Infinity")
-	for i, p := range precise.polygon.points {
+	for i, p := range precise.polygonPayload().points {
 		if math.Float64bits(p.x) != bits[2*i] || math.Float64bits(p.y) != bits[2*i+1] {
 			t.Fatal("coordinate bits", i, p)
 		}
 	}
-	a := Value{typ: d, polygon: &polygonPayload{points: []polygonPoint{{math.Float64frombits(0x7ff8000000000001), 0}}}}
-	b := Value{typ: d, polygon: &polygonPayload{points: []polygonPoint{{math.Float64frombits(0x7ff8000000000002), 0}}}}
+	a := Value{typ: d, payload: &polygonPayload{points: []polygonPoint{{math.Float64frombits(0x7ff8000000000001), 0}}}}
+	b := Value{typ: d, payload: &polygonPayload{points: []polygonPoint{{math.Float64frombits(0x7ff8000000000002), 0}}}}
 	if !SameDatum(a, a) || SameDatum(a, b) {
 		t.Fatal("NaN bit identity")
 	}

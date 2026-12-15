@@ -158,10 +158,10 @@ func (p *PartitionHash) HashWithEnvironment(ctx context.Context, v Value, seed u
 	case Numeric:
 		return partitionHashNumeric(ctx, v, seed)
 	case JSONB:
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return 0, fmt.Errorf("missing JSONB partition key")
 		}
-		return partitionHashJSONB(ctx, &v.jsonb.root, seed)
+		return partitionHashJSONB(ctx, &v.jsonbPayload().root, seed)
 	default:
 		return 0, sqlstate.New("0A000", "partition hash operator class is unsupported")
 	}

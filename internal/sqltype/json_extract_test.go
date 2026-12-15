@@ -24,7 +24,7 @@ func TestJSONExtractTypedWorker(t *testing.T) {
 	} {
 		doc := jsonbSetUnitInput(t, types[JSON], tc.doc)
 		path := jsonbSetUnitInput(t, types[1009], tc.path)
-		original := append([]Value(nil), path.array.elements...)
+		original := append([]Value(nil), path.arrayPayload().elements...)
 		for _, op := range []string{"#>", "#>>"} {
 			result := types[JSON]
 			want := tc.raw
@@ -42,7 +42,7 @@ func TestJSONExtractTypedWorker(t *testing.T) {
 					t.Fatalf("%s %s %s got=%v err=%v want=%q null=%t", tc.doc, op, tc.path, got, err, want, isnull)
 				}
 			}
-			if !slices.Equal(path.array.elements, original) {
+			if !slices.Equal(path.arrayPayload().elements, original) {
 				t.Fatal("path mutation")
 			}
 		}

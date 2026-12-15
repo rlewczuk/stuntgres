@@ -84,10 +84,10 @@ func geometryConcatCount(left, right int) (int, error) {
 
 func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, error) {
 	if p.right.id == Path {
-		if a.path.closed || b.path.closed {
+		if a.pathPayload().closed || b.pathPayload().closed {
 			return Null(p.result), nil
 		}
-		n, err := geometryConcatCount(len(a.path.points), len(b.path.points))
+		n, err := geometryConcatCount(len(a.pathPayload().points), len(b.pathPayload().points))
 		if err != nil {
 			return Value{}, err
 		}
@@ -96,13 +96,13 @@ func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, erro
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
-			if i < len(a.path.points) {
-				points[i] = a.path.points[i]
+			if i < len(a.pathPayload().points) {
+				points[i] = a.pathPayload().points[i]
 			} else {
-				points[i] = b.path.points[i-len(a.path.points)]
+				points[i] = b.pathPayload().points[i-len(a.pathPayload().points)]
 			}
 		}
-		return Value{typ: p.result, path: &pathPayload{points: points}}, nil
+		return Value{typ: p.result, payload: &pathPayload{points: points}}, nil
 	}
 	u, v := pointCoordinates(b)
 	switch p.left.id {
@@ -114,7 +114,7 @@ func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, erro
 		}
 		return pointValue(p.result, x, y), nil
 	case Box:
-		coords := a.geometry.coordinates
+		coords := a.geometryPayload().coordinates
 		for i := range 2 {
 			x, y, err := geometryTransformPoint(p.operator, coords[2*i], coords[2*i+1], u, v)
 			if err != nil {
@@ -129,10 +129,10 @@ func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, erro
 				}
 			}
 		}
-		return Value{typ: p.result, geometry: &geometryPayload{coordinates: coords}}, nil
+		return Value{typ: p.result, payload: &geometryPayload{coordinates: coords}}, nil
 	case Path:
-		points := make([][2]float64, len(a.path.points))
-		for i, point := range a.path.points {
+		points := make([][2]float64, len(a.pathPayload().points))
+		for i, point := range a.pathPayload().points {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
@@ -142,9 +142,9 @@ func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, erro
 			}
 			points[i] = [2]float64{x, y}
 		}
-		return Value{typ: p.result, path: &pathPayload{closed: a.path.closed, points: points}}, nil
+		return Value{typ: p.result, payload: &pathPayload{closed: a.pathPayload().closed, points: points}}, nil
 	case Circle:
-		center := a.circle
+		center := a.circlePayload()
 		x, y, err := geometryTransformPoint(p.operator, center.x, center.y, u, v)
 		if err != nil {
 			return Value{}, err
@@ -160,7 +160,7 @@ func (p Arithmetic) geometryBinary(ctx context.Context, a, b Value) (Value, erro
 				return Value{}, err
 			}
 		}
-		return Value{typ: p.result, circle: circleDatum{x, y, radius}}, nil
+		return Value{typ: p.result, payload: circleDatum{x, y, radius}}, nil
 	}
 	panic("invalid bound geometric arithmetic")
 }

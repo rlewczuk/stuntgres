@@ -54,7 +54,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 	// enum transport path; ordinary layout capture keeps exact Usage equality.
 	enumGeneration := temporaryOnly
 	hstoreGeneration := false
-	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+	for address, typ := range catalog.OfKind[*catalog.Type](stage.Descriptors()) {
 		if !typ.SQLType.IsEnum() {
 			continue
 		}
@@ -71,7 +71,7 @@ func (e *Engine) reownStagedTypeGenerationsLocked(ctx context.Context, stage *Ca
 	// using the existing transient scalar-import seam for nested values/recipes.
 	imports := next.ScalarImports()
 	authorized := false
-	for address, typ := range catalog.OfKind[*catalog.Type](next.Descriptors()) {
+	for address, typ := range catalog.OfKind[*catalog.Type](view.UnseededDescriptors()) {
 		if !typ.SQLType.IsHstore() &&
 			!typ.SQLType.IsLquery() &&
 			!typ.SQLType.IsLtree() &&

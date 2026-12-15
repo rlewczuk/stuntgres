@@ -20,14 +20,14 @@ func TestXMLXPathArrayOwnership(t *testing.T) {
 	if err != nil || !v.ValidResult(types[143].Usage()) || v.ArrayRank() != 1 || v.ArrayDimension(0) != (ArrayDimension{1, 2}) {
 		t.Fatal(v, err)
 	}
-	backing := v.array
-	xmlBacking := v.ArrayElement(0).xml
+	backing := v.arrayPayload()
+	xmlBacking := v.ArrayElement(0).xmlPayload()
 	copied, err := v.Retag(foreign[143])
-	if err != nil || !copied.ValidResult(foreign[143].Usage()) || copied.ArrayElement(0).Type() != foreign[XML] || copied.ArrayElement(0).xml != xmlBacking {
+	if err != nil || !copied.ValidResult(foreign[143].Usage()) || copied.ArrayElement(0).Type() != foreign[XML] || copied.ArrayElement(0).xmlPayload() != xmlBacking {
 		t.Fatal("retag", copied, err)
 	}
 	same, err := v.MapArray(types[143], func(element Value, d *Descriptor) (Value, error) { return element, nil })
-	if err != nil || same.array != backing || !SameDatum(same, v) {
+	if err != nil || same.arrayPayload() != backing || !SameDatum(same, v) {
 		t.Fatal("identity mapping replaced backing", err)
 	}
 	for _, path := range []string{"/missing", `""`, "1 div 3"} {
@@ -68,13 +68,13 @@ func TestXMLXPathArrayOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrapped, err := d.Wrap(v)
-	if err != nil || !wrapped.ValidResult(d.Usage()) || wrapped.array != backing {
+	if err != nil || !wrapped.ValidResult(d.Usage()) || wrapped.arrayPayload() != backing {
 		t.Fatal("domain backing", err)
 	}
 	cancel, stop := context.WithCancel(ctx)
 	stop()
 	result, err := XMLXPath(cancel, types[143], "/r", source, Value{}, false, InputEnvironment{}, OutputEnvironment{})
-	if !errors.Is(err, context.Canceled) || result.typ != nil || v.array != backing || v.ArrayElement(0).xml != xmlBacking {
+	if !errors.Is(err, context.Canceled) || result.typ != nil || v.arrayPayload() != backing || v.ArrayElement(0).xmlPayload() != xmlBacking {
 		t.Fatal("failed publication changed accepted payload", result, err)
 	}
 }

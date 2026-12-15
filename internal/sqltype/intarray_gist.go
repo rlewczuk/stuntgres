@@ -29,11 +29,11 @@ func ValidateIntarrayGiSTKey(ctx context.Context, value Value, maxDistinct int) 
 	if err := validateIntarray(ctx, base); err != nil {
 		return err
 	}
-	if maxDistinct == 0 || len(base.array.elements) <= maxDistinct {
+	if maxDistinct == 0 || len(base.arrayPayload().elements) <= maxDistinct {
 		return nil
 	}
 	distinct := make(map[int32]struct{})
-	for _, element := range base.array.elements {
+	for _, element := range base.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

@@ -297,11 +297,11 @@ func (d *Descriptor) lqueryInput(ctx context.Context, text string) (Value, error
 	if oversized {
 		return Value{}, lqueryError("54000", "lquery level is too large", "Total size of level exceeds the maximum allowed (65535 bytes).")
 	}
-	return Value{typ: d, installed: installedPayloads{lquery: &lqueryPayload{text: out.String(), levels: index, alternatives: alternatives}}}, nil
+	return Value{typ: d, payload: &lqueryPayload{text: out.String(), levels: index, alternatives: alternatives}}, nil
 }
 
 func (v Value) validLquery() bool {
-	return v.installed.lquery != nil && v.installed.lquery.text != "" && len(v.installed.lquery.levels) != 0
+	return v.lqueryPayload() != nil && v.lqueryPayload().text != "" && len(v.lqueryPayload().levels) != 0
 }
 
 func (d *Descriptor) lqueryOutput(ctx context.Context, v Value) (string, error) {
@@ -311,7 +311,7 @@ func (d *Descriptor) lqueryOutput(ctx context.Context, v Value) (string, error) 
 	if v.typ != d || v.null || !v.validLquery() {
 		return "", fmt.Errorf("invalid lquery payload")
 	}
-	return v.installed.lquery.text, nil
+	return v.lqueryPayload().text, nil
 }
 
 // RemapLquery is reserved for an explicit, source-authorized catalog import.

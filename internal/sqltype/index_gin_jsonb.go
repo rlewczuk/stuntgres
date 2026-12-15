@@ -244,7 +244,7 @@ func jsonbTextQuery(v Value) bool {
 }
 
 func jsonbTextArrayQuery(v Value) bool {
-	if v.typ == nil || v.array == nil || !v.typ.BaseType().IsArray() {
+	if v.typ == nil || v.arrayPayload() == nil || !v.typ.BaseType().IsArray() {
 		return false
 	}
 	element := v.typ.BaseType().Element()
@@ -295,11 +295,11 @@ func (p GinBinding) ExtractJSONBQueryWithEnvironment(
 	defer body.Leave()
 	switch strategy {
 	case 7:
-		if v.typ != p.Usage.Type || v.jsonb == nil {
+		if v.typ != p.Usage.Type || v.jsonbPayload() == nil {
 			return false, fmt.Errorf("stuntgres: foreign GIN jsonb query")
 		}
 		count := 0
-		err := walkJSONB(ctx, p.jsonb, &v.jsonb.root, func(token GinToken) error {
+		err := walkJSONB(ctx, p.jsonb, &v.jsonbPayload().root, func(token GinToken) error {
 			count++
 			return emit(token)
 		})

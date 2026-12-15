@@ -27,7 +27,7 @@ func nativeMultirange(ctx context.Context, d *Descriptor, view nativeDatumView, 
 	n := int(native32(p[4:]))
 	members := []rangeDatum(nil)
 	if n == 0 {
-		return Value{typ: d, multirange: &multirangePayload{members: members}}, nil
+		return Value{typ: d, payload: &multirangePayload{members: members}}, nil
 	}
 	if n > (len(p)-4)/5 {
 		return Value{}, nativeLayoutError()
@@ -72,14 +72,14 @@ func nativeMultirange(ctx context.Context, d *Descriptor, view nativeDatumView, 
 			return Value{}, err
 		}
 	}
-	return Value{typ: d, multirange: &multirangePayload{members: members}}, nil
+	return Value{typ: d, payload: &multirangePayload{members: members}}, nil
 }
 func (w *datumTextWriter) nativeMultirange(d *Descriptor, v Value) error {
 	r := d.multirangeRange
 	if r.customRange == nil {
 		// Built-in bounds cannot contain containers. Keep their direct
 		// append path rather than allocate a separate string per member.
-		text, err := nativeBuiltinMultirangeOutput(w.ctx, r, v.multirange.members, *w.env)
+		text, err := nativeBuiltinMultirangeOutput(w.ctx, r, v.multirangePayload().members, *w.env)
 		if err != nil {
 			return err
 		}
@@ -88,7 +88,7 @@ func (w *datumTextWriter) nativeMultirange(d *Descriptor, v Value) error {
 	}
 	w.bounded = true
 	w.byte('{')
-	for i, member := range v.multirange.members {
+	for i, member := range v.multirangePayload().members {
 		if err := w.ctx.Err(); err != nil {
 			return err
 		}

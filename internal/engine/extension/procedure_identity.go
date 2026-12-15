@@ -118,7 +118,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	}
 	ext := p.Origin.Installation
 	implementation, registered := v.CatalogOwner().Extensions[ext.Name()]
-	if !registered || implementation != p.Implementation || implementation != ext.Implementation || implementation.Versions().InstallPath(ext.Version) == nil {
+	if !registered || implementation != p.Implementation || implementation != ext.Implementation || !implementation.Versions().CanInstall(ext.Version) {
 		return invalid()
 	}
 	slot := p.Origin.Declaration

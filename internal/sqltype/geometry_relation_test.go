@@ -66,7 +66,7 @@ func TestGeometryRelationSignatures(t *testing.T) {
 func TestGeometryRelationLinear(t *testing.T) {
 	types := testTypes()
 	cross := relationUnitEvaluate(t, types, "#", Lseg, Lseg, "[(0,0),(2,0)]", "[(1,-1),(1,1)]")
-	if relationValuePoint(cross) != (relationPoint{1, 0}) || cross.geometry != nil {
+	if relationValuePoint(cross) != (relationPoint{1, 0}) || cross.geometryPayload() != nil {
 		t.Fatal("inline crossing", cross)
 	}
 	for _, name := range []string{"#", "?#"} {
@@ -76,7 +76,7 @@ func TestGeometryRelationLinear(t *testing.T) {
 		}
 	}
 	raw := relationUnitEvaluate(t, types, "#", Box, Box, "(2,2),(0,0)", "(4,2),(2.0000005,0)")
-	if raw.IsNull() || raw.geometry.coordinates != ([4]float64{2, 2, 2.0000005, 0}) {
+	if raw.IsNull() || raw.geometryPayload().coordinates != ([4]float64{2, 2, 2.0000005, 0}) {
 		t.Fatal("raw intersection normalized", raw)
 	}
 	exact := relationUnitEvaluate(t, types, "<@", Point, Box, "(2.0000005,1)", "(2,2),(0,0)")
@@ -166,7 +166,7 @@ func TestGeometryRelationPathPolygon(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || v != (Value{}) {
 		t.Fatal("nested traversal cancellation", v, err)
 	}
-	if a.polygon.points[0] != (polygonPoint{0, 0}) || b.polygon.points[0] != (polygonPoint{.5, 3}) {
+	if a.polygonPayload().points[0] != (polygonPoint{0, 0}) || b.polygonPayload().points[0] != (polygonPoint{.5, 3}) {
 		t.Fatal("published input mutated")
 	}
 }

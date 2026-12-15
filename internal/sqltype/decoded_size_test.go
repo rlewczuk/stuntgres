@@ -31,14 +31,14 @@ func TestLogicalDatumSize(t *testing.T) {
 	if got := json.LogicalSize(); got != 83 {
 		t.Fatal("JSON logical charge", got)
 	}
-	jsonPayload := json.jsonb
-	nestedBacking := &json.jsonb.root.fields[0].value.items[0]
+	jsonPayload := json.jsonbPayload()
+	nestedBacking := &json.jsonbPayload().root.fields[0].value.items[0]
 	before := array
 	for range 3 {
 		if array.LogicalSize() != 60 || !SameDatum(array, before) {
 			t.Fatal("accounting mutated immutable backing")
 		}
-		if json.LogicalSize() != 83 || json.jsonb != jsonPayload || &json.jsonb.root.fields[0].value.items[0] != nestedBacking {
+		if json.LogicalSize() != 83 || json.jsonbPayload() != jsonPayload || &json.jsonbPayload().root.fields[0].value.items[0] != nestedBacking {
 			t.Fatal("accounting replaced immutable nested JSONB backing")
 		}
 	}
@@ -71,7 +71,7 @@ func TestLogicalDatumSizeJSONB(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Save the actual accepted owners/backing, not just equal text.
-			payload, root := value.jsonb, value.jsonb.root
+			payload, root := value.jsonbPayload(), value.jsonbPayload().root
 			textBacking := unsafe.StringData(value.text)
 			uncached := value
 			uncached.text = ""
@@ -81,16 +81,16 @@ func TestLogicalDatumSizeJSONB(t *testing.T) {
 					t.Fatal("logical structure/cache charge", value.LogicalSize(), fresh.LogicalSize(), uncached.LogicalSize(), want)
 				}
 			}
-			if value.jsonb != payload || value.text != tc.canonical || unsafe.StringData(value.text) != textBacking {
+			if value.jsonbPayload() != payload || value.text != tc.canonical || unsafe.StringData(value.text) != textBacking {
 				t.Fatal("accounting replaced immutable owner or display backing")
 			}
-			if len(root.fields) != len(value.jsonb.root.fields) || len(root.items) != len(value.jsonb.root.items) {
+			if len(root.fields) != len(value.jsonbPayload().root.fields) || len(root.items) != len(value.jsonbPayload().root.items) {
 				t.Fatal("accounting changed structural shape")
 			}
-			if len(root.fields) > 0 && &root.fields[0] != &value.jsonb.root.fields[0] || len(root.items) > 0 && &root.items[0] != &value.jsonb.root.items[0] {
+			if len(root.fields) > 0 && &root.fields[0] != &value.jsonbPayload().root.fields[0] || len(root.items) > 0 && &root.items[0] != &value.jsonbPayload().root.items[0] {
 				t.Fatal("accounting replaced structural backing")
 			}
-			if cmp, err := compareJSONB(context.Background(), &value.jsonb.root, &fresh.jsonb.root, true); err != nil || cmp != 0 {
+			if cmp, err := compareJSONB(context.Background(), &value.jsonbPayload().root, &fresh.jsonbPayload().root, true); err != nil || cmp != 0 {
 				t.Fatal("accounting mutated canonical payload", cmp, err)
 			}
 		})

@@ -262,8 +262,8 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	if p.args[0].Type.ID() == JSONB && (p.name == "#>" || p.name == "#>>") && values[1].array != nil {
-		if err := validateJSONBExtractPath(ctx, values[1].array.elements, p.args[1].Type.element); err != nil {
+	if p.args[0].Type.ID() == JSONB && (p.name == "#>" || p.name == "#>>") && values[1].arrayPayload() != nil {
+		if err := validateJSONBExtractPath(ctx, values[1].arrayPayload().elements, p.args[1].Type.element); err != nil {
 			return Value{}, err
 		}
 	}
@@ -305,10 +305,10 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 	case "json_typeof", "jsonb_typeof":
 		return p.jsonScalar(ctx, a)
 	case "jsonb_pretty":
-		if a.jsonb == nil {
+		if a.jsonbPayload() == nil {
 			return Value{}, fmt.Errorf("invalid JSONB payload")
 		}
-		text, err := jsonbPrettyOutput(ctx, &a.jsonb.root)
+		text, err := jsonbPrettyOutput(ctx, &a.jsonbPayload().root)
 		if err != nil {
 			return Value{}, err
 		}
@@ -322,17 +322,17 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 		}
 		return Integer(p.result.Type, count)
 	case "jsonb_array_length":
-		if a.jsonb == nil {
+		if a.jsonbPayload() == nil {
 			return Value{}, fmt.Errorf("invalid JSONB payload")
 		}
-		switch a.jsonb.root.kind {
+		switch a.jsonbPayload().root.kind {
 		case jsonbObject:
 			return Value{}, sqlstate.New("22023", "cannot get array length of a non-array")
 		case jsonbArray:
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
-			return Integer(p.result.Type, int64(len(a.jsonb.root.items)))
+			return Integer(p.result.Type, int64(len(a.jsonbPayload().root.items)))
 		case jsonbNull, jsonbString, jsonbNumber, jsonbBoolean:
 			return Value{}, sqlstate.New("22023", "cannot get array length of a scalar")
 		default:

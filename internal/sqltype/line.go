@@ -39,7 +39,7 @@ func (d *Descriptor) lineInput(text string, env InputEnvironment) (Value, error)
 	if boxFuzzyEqual(c[0], 0) && boxFuzzyEqual(c[1], 0) {
 		return Value{}, sqlstate.New("22P02", "invalid line specification: A and B cannot both be zero")
 	}
-	return Value{typ: d, geometry: &geometryPayload{coordinates: c}}, nil
+	return Value{typ: d, payload: &geometryPayload{coordinates: c}}, nil
 }
 
 // Reuse the ordinary float8 arithmetic checks, including subnormal underflow.
@@ -98,14 +98,14 @@ func (d *Descriptor) lineFromPointsWithCode(p [4]float64, code string) (Value, e
 			c = [4]float64{m, -1, intercept, 0}
 		}
 	}
-	return Value{typ: d, geometry: &geometryPayload{coordinates: c}}, nil
+	return Value{typ: d, payload: &geometryPayload{coordinates: c}}, nil
 }
 
 func lineEqual(a, b Value) (bool, error) {
-	if a.geometry == nil || b.geometry == nil {
+	if a.geometryPayload() == nil || b.geometryPayload() == nil {
 		return false, fmt.Errorf("missing LINE payload")
 	}
-	x, y := a.geometry.coordinates, b.geometry.coordinates
+	x, y := a.geometryPayload().coordinates, b.geometryPayload().coordinates
 	for i := range 3 {
 		if math.IsNaN(x[i]) || math.IsNaN(y[i]) {
 			return compareFloats(x[0], y[0]) == 0 && compareFloats(x[1], y[1]) == 0 && compareFloats(x[2], y[2]) == 0, nil

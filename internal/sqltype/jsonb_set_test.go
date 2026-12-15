@@ -79,7 +79,7 @@ func TestJSONBSetTypedContracts(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonb == nil {
+			if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonbPayload() == nil {
 				t.Fatal(got, err, tc.want)
 			}
 			out, err := types[JSONB].Output(ctx, source)
@@ -117,14 +117,14 @@ func TestJSONBSetImmutableSharing(t *testing.T) {
 	if err != nil || got.text != `{"a": {"x": {"q": [3.00]}}, "b": [2]}` {
 		t.Fatal(got.text, err)
 	}
-	old, new := source.jsonb.root, got.jsonb.root
+	old, new := source.jsonbPayload().root, got.jsonbPayload().root
 	if &old.fields[0] == &new.fields[0] || &old.fields[0].value.fields[0] == &new.fields[0].value.fields[0] {
 		t.Fatal("changed ancestor storage borrowed")
 	}
 	if &old.fields[1].value.items[0] != &new.fields[1].value.items[0] {
 		t.Fatal("untouched subtree cloned")
 	}
-	if &replacement.jsonb.root.fields[0] != &new.fields[0].value.fields[0].value.fields[0] {
+	if &replacement.jsonbPayload().root.fields[0] != &new.fields[0].value.fields[0].value.fields[0] {
 		t.Fatal("replacement subtree cloned")
 	}
 	if source.text != `{"a": {"x": [1]}, "b": [2]}` || replacement.text != `{"q": [3.00]}` {
@@ -179,7 +179,7 @@ func TestJSONBSetIterativeDepthAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := Value{typ: types[JSONB], text: text, jsonb: &jsonbPayload{root: root}}
+	source := Value{typ: types[JSONB], text: text, payload: &jsonbPayload{root: root}}
 	path, err := OwnedArrayValue(types[1009], []ArrayDimension{{Lower: -4, Length: int32(depth)}}, steps)
 	if err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestJSONBSetIterativeDepthAndCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) || got != (Value{}) {
 			t.Fatal("cancellation published value", got, err, cancel.calls)
 		}
-		out, err := jsonbOutput(ctx, &tc.source.jsonb.root)
+		out, err := jsonbOutput(ctx, &tc.source.jsonbPayload().root)
 		if err != nil || out != tc.source.text {
 			t.Fatal("cancellation mutated source", err)
 		}

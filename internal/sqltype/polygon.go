@@ -14,14 +14,16 @@ import (
 type polygonPoint struct{ x, y float64 }
 type polygonPayload struct{ points []polygonPoint }
 
-func (v Value) validPolygon() bool { return v.polygon != nil && len(v.polygon.points) != 0 }
+func (v Value) validPolygon() bool {
+	return v.polygonPayload() != nil && len(v.polygonPayload().points) != 0
+}
 
 func (v Value) samePolygon(other Value) bool {
-	if !v.validPolygon() || !other.validPolygon() || len(v.polygon.points) != len(other.polygon.points) {
+	if !v.validPolygon() || !other.validPolygon() || len(v.polygonPayload().points) != len(other.polygonPayload().points) {
 		return false
 	}
-	for i, p := range v.polygon.points {
-		q := other.polygon.points[i]
+	for i, p := range v.polygonPayload().points {
+		q := other.polygonPayload().points[i]
 		if math.Float64bits(p.x) != math.Float64bits(q.x) || math.Float64bits(p.y) != math.Float64bits(q.y) {
 			return false
 		}
@@ -99,7 +101,7 @@ func (d *Descriptor) polygonInput(ctx context.Context, text string) (Value, erro
 	if s.pos != len(text) {
 		return Value{}, invalid()
 	}
-	return Value{typ: d, polygon: &polygonPayload{points: points}}, nil
+	return Value{typ: d, payload: &polygonPayload{points: points}}, nil
 }
 
 func (d *Descriptor) polygonOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
@@ -112,9 +114,9 @@ func (d *Descriptor) formatPolygon(ctx context.Context, v Value, env OutputEnvir
 		return "", fmt.Errorf("invalid polygon payload")
 	}
 	var out strings.Builder
-	out.Grow(len(v.polygon.points) * 8)
+	out.Grow(len(v.polygonPayload().points) * 8)
 	out.WriteByte('(')
-	for i, p := range v.polygon.points {
+	for i, p := range v.polygonPayload().points {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}

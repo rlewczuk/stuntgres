@@ -112,6 +112,12 @@ func (c *Candidate) RecordInitialPrivilege(address ids.ObjectAddress, kind byte,
 func (c *Candidate) InitialPrivileges() iter.Seq2[ids.ObjectAddress, *InitialPrivilegeRecord] {
 	return maps.All(c.initialPrivileges)
 }
+func (c *Candidate) InitialPrivilegeAddresses() iter.Seq[ids.ObjectAddress] {
+	return maps.Keys(c.initialPrivileges)
+}
+func (c *Candidate) DescriptorAddresses() iter.Seq[ids.ObjectAddress] {
+	return maps.Keys(c.descriptors)
+}
 func (c *Candidate) InitialReads() iter.Seq2[ids.ObjectAddress, *InitialPrivilegeRecord] {
 	return maps.All(c.initialReads)
 }
@@ -235,17 +241,70 @@ func InitialPrivilegeMask(view Read, address ids.ObjectAddress) (authorization.P
 	return 0, fmt.Errorf("stuntgres: unsupported initial privilege address")
 }
 
+func ValidateInitialPrivilege(roles authorization.Read, view Read, address ids.ObjectAddress, record *InitialPrivilegeRecord) error {
+	if record == nil || (record.PrivType != 'i' && record.PrivType != 'e') || !record.ACL.Explicit || len(record.ACL.Entries) == 0 {
+		return fmt.Errorf("stuntgres: invalid initial privilege record")
+	}
+	mask, err := InitialPrivilegeMask(view, address)
+	if err != nil {
+		return err
+	}
+	return authorization.ValidateACL(roles, record.ACL, mask)
+}
+
 func ValidateInitialPrivileges(roles authorization.Read, view Read) error {
 	for address, record := range view.State().InitialPrivileges() {
-		if record == nil || (record.PrivType != 'i' && record.PrivType != 'e') || !record.ACL.Explicit || len(record.ACL.Entries) == 0 {
-			return fmt.Errorf("stuntgres: invalid initial privilege record")
-		}
-		mask, err := InitialPrivilegeMask(view, address)
-		if err != nil {
+		if err := ValidateInitialPrivilege(roles, view, address, record); err != nil {
 			return err
 		}
-		if err := authorization.ValidateACL(roles, record.ACL, mask); err != nil {
-			return err
+	}
+	return nil
+}
+
+// ValidateInitialPrivilegeDelta checks only initial privilege records affected
+// by changedPrivs and changedDescriptors when roles have not changed relative
+// to an already-validated base state.
+func ValidateInitialPrivilegeDelta(
+	roles authorization.Read,
+	view Read,
+	changedPrivs iter.Seq[ids.ObjectAddress],
+	changedDescriptors iter.Seq[ids.ObjectAddress],
+) error {
+	state := view.State()
+	if changedPrivs != nil {
+		for address := range changedPrivs {
+			if record, ok := state.initialPrivileges[address]; ok {
+				if err := ValidateInitialPrivilege(roles, view, address, record); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if changedDescriptors != nil {
+		var changedRelations map[ids.OID]struct{}
+		for address := range changedDescriptors {
+			if record, ok := state.initialPrivileges[address]; ok {
+				if err := ValidateInitialPrivilege(roles, view, address, record); err != nil {
+					return err
+				}
+			}
+			if address.ClassID == ids.RelationClassID {
+				if changedRelations == nil {
+					changedRelations = make(map[ids.OID]struct{})
+				}
+				changedRelations[address.ObjectID] = struct{}{}
+			}
+		}
+		if len(changedRelations) != 0 {
+			for address, record := range state.initialPrivileges {
+				if address.ClassID == ids.RelationClassID && address.SubID != 0 {
+					if _, ok := changedRelations[address.ObjectID]; ok {
+						if err := ValidateInitialPrivilege(roles, view, address, record); err != nil {
+							return err
+						}
+					}
+				}
+			}
 		}
 	}
 	return nil

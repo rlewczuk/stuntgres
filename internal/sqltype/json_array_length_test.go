@@ -64,7 +64,7 @@ func TestJSONArrayLengthProvider(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					compare, err := compareJSONB(ctx, &v.jsonb.root, &fresh.jsonb.root, false)
+					compare, err := compareJSONB(ctx, &v.jsonbPayload().root, &fresh.jsonbPayload().root, false)
 					if err != nil || compare != 0 {
 						t.Fatal("immutable payload changed", compare, err)
 					}
@@ -139,7 +139,7 @@ func TestJSONArrayLengthDescriptorContracts(t *testing.T) {
 			if _, err := p.Evaluate(ctx, Value{typ: types[id]}); err == nil {
 				t.Fatal("missing payload produced success")
 			}
-			if _, err := p.Evaluate(ctx, Value{typ: types[id], jsonb: &jsonbPayload{root: jsonbNode{kind: 255}}}); err == nil {
+			if _, err := p.Evaluate(ctx, Value{typ: types[id], payload: &jsonbPayload{root: jsonbNode{kind: 255}}}); err == nil {
 				t.Fatal("invalid root produced success")
 			}
 		}

@@ -132,11 +132,11 @@ func (p BinaryCoercionPlan) Apply(ctx context.Context, value Value) (Value, erro
 		}
 		return Value{typ: p.target, network: value.network}, nil
 	case binaryCoercionPoints:
-		if value.geometry == nil {
+		if value.geometryPayload() == nil {
 			return Value{}, binaryValueUnsupported()
 		}
 		// BOX input normalization is not part of a binary relabel.
-		return Value{typ: p.target, geometry: value.geometry}, nil
+		return Value{typ: p.target, payload: value.geometryPayload()}, nil
 	case binaryCoercionTriple:
 		return binaryGeometryTriple(value, p.target)
 	}

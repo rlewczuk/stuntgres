@@ -237,11 +237,11 @@ func (p GeometryRelationPlan) Evaluate(ctx context.Context, values [2]Value) (Va
 		}
 		switch v.typ.id {
 		case Box, Lseg, Line:
-			if v.geometry == nil {
+			if v.geometryPayload() == nil {
 				return Value{}, fmt.Errorf("missing geometry relation payload")
 			}
 		case Path:
-			if v.path == nil || len(v.path.points) == 0 {
+			if v.pathPayload() == nil || len(v.pathPayload().points) == 0 {
 				return Value{}, fmt.Errorf("missing PATH payload")
 			}
 		case Polygon:
@@ -290,13 +290,13 @@ func (p GeometryRelationPlan) Evaluate(ctx context.Context, values [2]Value) (Va
 	}
 	if p.Name() == "#" || p.Name() == "##" {
 		if p.result.id == Box {
-			x, y := a.geometry.coordinates, b.geometry.coordinates
+			x, y := a.geometryPayload().coordinates, b.geometryPayload().coordinates
 			if !relationBoxOverlap(x, y) {
 				return Null(p.result), nil
 			}
 			return Value{
-				typ:      p.result,
-				geometry: &geometryPayload{coordinates: [4]float64{relationMin(x[0], y[0]), relationMin(x[1], y[1]), relationMax(x[2], y[2]), relationMax(x[3], y[3])}},
+				typ:     p.result,
+				payload: &geometryPayload{coordinates: [4]float64{relationMin(x[0], y[0]), relationMin(x[1], y[1]), relationMax(x[2], y[2]), relationMax(x[3], y[3])}},
 			}, nil
 		}
 		point, valid, err := relationValueClosest(a, b, p.Name() == "#")
@@ -319,11 +319,11 @@ func relationValuePoint(v Value) relationPoint {
 	return relationPoint{x, y}
 }
 func relationValueSegment(v Value) relationSegment {
-	c := v.geometry.coordinates
+	c := v.geometryPayload().coordinates
 	return relationSegment{{c[0], c[1]}, {c[2], c[3]}}
 }
 func relationValueLine(v Value) relationLine {
-	c := v.geometry.coordinates
+	c := v.geometryPayload().coordinates
 	return relationLine{c[0], c[1], c[2]}
 }
 func relationValueClosest(a, b Value, intersection bool) (relationPoint, bool, error) {
@@ -341,7 +341,7 @@ func relationValueClosest(a, b Value, intersection bool) (relationPoint, bool, e
 		point := relationValuePoint(a)
 		switch b.typ.id {
 		case Box:
-			q, d, err = relationBoxPoint(b.geometry.coordinates, point)
+			q, d, err = relationBoxPoint(b.geometryPayload().coordinates, point)
 		case Lseg:
 			q, d, err = relationSegmentPoint(relationValueSegment(b), point)
 		case Line:
@@ -350,7 +350,7 @@ func relationValueClosest(a, b Value, intersection bool) (relationPoint, bool, e
 	case Lseg:
 		s := relationValueSegment(a)
 		if b.typ.id == Box {
-			q, d, err = relationBoxSegment(b.geometry.coordinates, s, true)
+			q, d, err = relationBoxSegment(b.geometryPayload().coordinates, s, true)
 		} else {
 			t := relationValueSegment(b)
 			x, e := relationSlope(s[0], s[1], false)
@@ -400,30 +400,30 @@ func relationValueDistance(ctx context.Context, a, b Value) (float64, bool, erro
 		case Point:
 			d, err = relationDistance(q, relationValuePoint(b))
 		case Box:
-			_, d, err = relationBoxPoint(b.geometry.coordinates, q)
+			_, d, err = relationBoxPoint(b.geometryPayload().coordinates, q)
 		case Lseg:
 			_, d, err = relationSegmentPoint(relationValueSegment(b), q)
 		case Line:
 			_, d, err = relationLinePoint(relationValueLine(b), q)
 		case Path:
-			d, err = relationPathPointDistance(ctx, b.path, q)
+			d, err = relationPathPointDistance(ctx, b.pathPayload(), q)
 		case Polygon:
-			d, err = relationPolygonPointDistance(ctx, b.polygon.points, q)
+			d, err = relationPolygonPointDistance(ctx, b.polygonPayload().points, q)
 		case Circle:
-			d, err = relationDistance(q, relationPoint{b.circle.x, b.circle.y})
+			d, err = relationDistance(q, relationPoint{b.circlePayload().x, b.circlePayload().y})
 			if err == nil {
-				d, err = checkedFloatingBinary(ArithmeticSubtract, Float8, d, b.circle.radius)
+				d, err = checkedFloatingBinary(ArithmeticSubtract, Float8, d, b.circlePayload().radius)
 				if d < 0 {
 					d = 0
 				}
 			}
 		}
 	case Box:
-		x, e := geometryMidpoint(a.geometry.coordinates)
+		x, e := geometryMidpoint(a.geometryPayload().coordinates)
 		if e != nil {
 			return 0, false, e
 		}
-		y, e := geometryMidpoint(b.geometry.coordinates)
+		y, e := geometryMidpoint(b.geometryPayload().coordinates)
 		if e != nil {
 			return 0, false, e
 		}
@@ -436,19 +436,19 @@ func relationValueDistance(ctx context.Context, a, b Value) (float64, bool, erro
 		case Line:
 			_, d, err = relationSegmentToLine(s, relationValueLine(b))
 		case Box:
-			_, d, err = relationBoxSegment(b.geometry.coordinates, s, false)
+			_, d, err = relationBoxSegment(b.geometryPayload().coordinates, s, false)
 		}
 	case Line:
 		d, err = relationLineDistance(relationValueLine(a), relationValueLine(b))
 	case Path:
-		return relationPaths(ctx, a.path, b.path, false)
+		return relationPaths(ctx, a.pathPayload(), b.pathPayload(), false)
 	case Polygon:
 		if b.typ.id == Polygon {
-			d, err = relationPolygonDistance(ctx, a.polygon.points, b.polygon.points)
+			d, err = relationPolygonDistance(ctx, a.polygonPayload().points, b.polygonPayload().points)
 		} else {
-			d, err = relationPolygonPointDistance(ctx, a.polygon.points, relationPoint{b.circle.x, b.circle.y})
+			d, err = relationPolygonPointDistance(ctx, a.polygonPayload().points, relationPoint{b.circlePayload().x, b.circlePayload().y})
 			if err == nil {
-				d, err = checkedFloatingBinary(ArithmeticSubtract, Float8, d, b.circle.radius)
+				d, err = checkedFloatingBinary(ArithmeticSubtract, Float8, d, b.circlePayload().radius)
 				if d < 0 {
 					d = 0
 				}
@@ -472,23 +472,23 @@ func relationValuePredicate(ctx context.Context, a, b Value, name string) (bool,
 			q := relationValuePoint(a)
 			switch b.typ.id {
 			case Box:
-				return relationInBox(b.geometry.coordinates, q), nil
+				return relationInBox(b.geometryPayload().coordinates, q), nil
 			case Lseg:
 				return relationOnSegment(relationValueSegment(b), q)
 			case Line:
 				return relationOnLine(relationValueLine(b), q)
 			case Path:
-				return relationPathContains(ctx, b.path, q)
+				return relationPathContains(ctx, b.pathPayload(), q)
 			case Circle:
-				d, err := relationDistance(q, relationPoint{b.circle.x, b.circle.y})
-				return d <= b.circle.radius, err
+				d, err := relationDistance(q, relationPoint{b.circlePayload().x, b.circlePayload().y})
+				return d <= b.circlePayload().radius, err
 			}
 		case Box:
-			return relationBoxContains(b.geometry.coordinates, a.geometry.coordinates), nil
+			return relationBoxContains(b.geometryPayload().coordinates, a.geometryPayload().coordinates), nil
 		case Lseg:
 			s := relationValueSegment(a)
 			if b.typ.id == Box {
-				return relationInBox(b.geometry.coordinates, s[0]) && relationInBox(b.geometry.coordinates, s[1]), nil
+				return relationInBox(b.geometryPayload().coordinates, s[0]) && relationInBox(b.geometryPayload().coordinates, s[1]), nil
 			}
 			hit, err := relationOnLine(relationValueLine(b), s[0])
 			if err != nil || !hit {
@@ -496,19 +496,19 @@ func relationValuePredicate(ctx context.Context, a, b Value, name string) (bool,
 			}
 			return relationOnLine(relationValueLine(b), s[1])
 		case Polygon:
-			return relationPolygonContains(ctx, b.polygon.points, a.polygon.points)
+			return relationPolygonContains(ctx, b.polygonPayload().points, a.polygonPayload().points)
 		}
 	}
 	switch a.typ.id {
 	case Box:
-		return relationBoxOverlap(a.geometry.coordinates, b.geometry.coordinates), nil
+		return relationBoxOverlap(a.geometryPayload().coordinates, b.geometryPayload().coordinates), nil
 	case Polygon:
-		return relationPolygonOverlap(ctx, a.polygon.points, b.polygon.points)
+		return relationPolygonOverlap(ctx, a.polygonPayload().points, b.polygonPayload().points)
 	case Lseg:
 		s := relationValueSegment(a)
 		switch b.typ.id {
 		case Box:
-			return relationBoxSegmentIntersects(b.geometry.coordinates, s)
+			return relationBoxSegmentIntersects(b.geometryPayload().coordinates, s)
 		case Line:
 			_, hit, err := relationSegmentLineIntersection(s, relationValueLine(b))
 			return hit, err
@@ -521,7 +521,7 @@ func relationValuePredicate(ctx context.Context, a, b Value, name string) (bool,
 			_, hit, err := relationLineIntersection(relationValueLine(a), relationValueLine(b))
 			return hit, err
 		}
-		edges := relationBoxEdges(b.geometry.coordinates)
+		edges := relationBoxEdges(b.geometryPayload().coordinates)
 		for _, i := range [4]int{0, 1, 3, 2} {
 			_, hit, err := relationSegmentLineIntersection(edges[i], relationValueLine(a))
 			if err != nil || hit {
@@ -530,7 +530,7 @@ func relationValuePredicate(ctx context.Context, a, b Value, name string) (bool,
 		}
 		return false, nil
 	case Path:
-		_, hit, err := relationPaths(ctx, a.path, b.path, true)
+		_, hit, err := relationPaths(ctx, a.pathPayload(), b.pathPayload(), true)
 		return hit, err
 	}
 	return false, fmt.Errorf("invalid geometry relation predicate")

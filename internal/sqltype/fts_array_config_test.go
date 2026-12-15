@@ -21,13 +21,13 @@ func TestFTSArrayConfigTypedAuthority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before := v.array
+		before := v.arrayPayload()
 		out, err := p.Evaluate(ctx, [3]Value{v})
 		if err != nil || out.Type() != types[TSVector] || out.IsNull() {
 			t.Fatal("constructor authority", err)
 		}
 		text, err := out.Type().Output(ctx, out)
-		if err != nil || text != tc.want || v.array != before {
+		if err != nil || text != tc.want || v.arrayPayload() != before {
 			t.Fatal(text, err)
 		}
 		input, err := types[1009].Output(ctx, v)
@@ -42,8 +42,8 @@ func TestFTSArrayConfigTypedAuthority(t *testing.T) {
 	for _, bad := range []Value{
 		Null(foreign[1009]),
 		{typ: types[1009]},
-		{typ: types[1009], array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 1}}}},
-		{typ: types[1009], array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 1}}, elements: []Value{String(foreign[Text], "a")}}},
+		{typ: types[1009], payload: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 1}}}},
+		{typ: types[1009], payload: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 1}}, elements: []Value{String(foreign[Text], "a")}}},
 	} {
 		if _, err := p.Evaluate(ctx, [3]Value{bad}); err == nil {
 			t.Fatal("invalid array authority/payload admitted", bad)
@@ -115,18 +115,18 @@ func TestFTSArrayConfigTypedCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := append([]Value{}, source.array.elements...)
+	before := append([]Value{}, source.arrayPayload().elements...)
 	p, err := BindFTSVector(FTSArrayToVector, types[TSVector].Usage(), [3]Usage{types[1009].Usage()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := &vectorFunctionCancelContext{Context: context.Background(), remaining: 5}
 	out, err := p.Evaluate(ctx, [3]Value{source})
-	if out.Type() != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(before, source.array.elements) {
+	if out.Type() != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(before, source.arrayPayload().elements) {
 		t.Fatal("typed interior cancellation/ownership", out, err)
 	}
 	out, err = p.Evaluate(context.Background(), [3]Value{source})
-	if err != nil || out.IsNull() || out.ftsVector.LexemeCount() != len(values) {
+	if err != nil || out.IsNull() || out.ftsVectorPayload().LexemeCount() != len(values) {
 		t.Fatal("typed recovery", err)
 	}
 }

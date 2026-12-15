@@ -12,7 +12,7 @@ func publishHstoreUpdate(ctx context.Context, source *Descriptor, pairs []hstore
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: source, installed: installedPayloads{hstore: &hstorePayload{pairs: pairs}}}, nil
+	return Value{typ: source, payload: &hstorePayload{pairs: pairs}}, nil
 }
 
 // HstoreConcat merges immutable pairs, taking the entire right pair on conflict.
@@ -29,7 +29,7 @@ func (v Value) HstoreConcat(ctx context.Context, source *Descriptor, right Value
 	if v.null || right.null {
 		return Null(source), nil
 	}
-	a, b := v.installed.hstore.pairs, right.installed.hstore.pairs
+	a, b := v.hstorePayload().pairs, right.hstorePayload().pairs
 	if len(a) == 0 {
 		return right, nil
 	}
@@ -92,8 +92,8 @@ func (v Value) HstoreDelete(ctx context.Context, source *Descriptor, key Value) 
 	if _, found := v.findHstore(key.text); !found {
 		return v, nil
 	}
-	out := make([]hstorePair, 0, len(v.installed.hstore.pairs)-1)
-	for _, pair := range v.installed.hstore.pairs {
+	out := make([]hstorePair, 0, len(v.hstorePayload().pairs)-1)
+	for _, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
@@ -118,28 +118,28 @@ func (v Value) HstoreDeleteHstore(ctx context.Context, source *Descriptor, right
 	if v.null || right.null {
 		return Null(source), nil
 	}
-	if len(v.installed.hstore.pairs) == 0 || len(right.installed.hstore.pairs) == 0 {
+	if len(v.hstorePayload().pairs) == 0 || len(right.hstorePayload().pairs) == 0 {
 		return v, nil
 	}
 	var out []hstorePair
 	j := 0
-	for i, pair := range v.installed.hstore.pairs {
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		for j < len(right.installed.hstore.pairs) && hstoreKeyCompare(right.installed.hstore.pairs[j].key, pair.key) < 0 {
+		for j < len(right.hstorePayload().pairs) && hstoreKeyCompare(right.hstorePayload().pairs[j].key, pair.key) < 0 {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
 			j++
 		}
-		remove := j < len(right.installed.hstore.pairs) &&
-			right.installed.hstore.pairs[j].key == pair.key &&
-			right.installed.hstore.pairs[j].null == pair.null &&
-			(pair.null || right.installed.hstore.pairs[j].value == pair.value)
+		remove := j < len(right.hstorePayload().pairs) &&
+			right.hstorePayload().pairs[j].key == pair.key &&
+			right.hstorePayload().pairs[j].null == pair.null &&
+			(pair.null || right.hstorePayload().pairs[j].value == pair.value)
 		if remove && out == nil {
-			out = make([]hstorePair, i, len(v.installed.hstore.pairs)-1)
-			copy(out, v.installed.hstore.pairs[:i])
+			out = make([]hstorePair, i, len(v.hstorePayload().pairs)-1)
+			copy(out, v.hstorePayload().pairs[:i])
 		} else if !remove && out != nil {
 			out = append(out, pair)
 		}
@@ -203,7 +203,7 @@ func (v Value) hstoreSelectKeys(ctx context.Context, source *Descriptor, keys Va
 	if v.null || keys.null {
 		return Null(source), nil
 	}
-	if len(v.installed.hstore.pairs) == 0 {
+	if len(v.hstorePayload().pairs) == 0 {
 		return v, nil
 	}
 	requests, err := hstoreUpdateKeys(ctx, keys)
@@ -212,10 +212,10 @@ func (v Value) hstoreSelectKeys(ctx context.Context, source *Descriptor, keys Va
 	}
 	var out []hstorePair
 	if retain {
-		out = make([]hstorePair, 0, min(len(requests), len(v.installed.hstore.pairs)))
+		out = make([]hstorePair, 0, min(len(requests), len(v.hstorePayload().pairs)))
 	}
 	j := 0
-	for i, pair := range v.installed.hstore.pairs {
+	for i, pair := range v.hstorePayload().pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
@@ -231,8 +231,8 @@ func (v Value) hstoreSelectKeys(ctx context.Context, source *Descriptor, keys Va
 				out = append(out, pair)
 			}
 		} else if found && out == nil {
-			out = make([]hstorePair, i, len(v.installed.hstore.pairs)-1)
-			copy(out, v.installed.hstore.pairs[:i])
+			out = make([]hstorePair, i, len(v.hstorePayload().pairs)-1)
+			copy(out, v.hstorePayload().pairs[:i])
 		} else if !found && out != nil {
 			out = append(out, pair)
 		}

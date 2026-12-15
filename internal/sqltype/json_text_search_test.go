@@ -38,7 +38,7 @@ func TestJSONTextSearchFilters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := value.jsonb
+			before := value.jsonbPayload()
 			got, err := ParseJSONTextSearchFlags(t.Context(), value)
 			if tc.code == "" {
 				if err != nil || got != tc.flags {
@@ -53,7 +53,7 @@ func TestJSONTextSearchFilters(t *testing.T) {
 					t.Fatal(d.Hint)
 				}
 			}
-			if value.jsonb != before {
+			if value.jsonbPayload() != before {
 				t.Fatal("filter payload replaced")
 			}
 		})

@@ -49,7 +49,7 @@ func TestGeometryMeasureArithmeticOrder(t *testing.T) {
 		t.Fatal("open path arithmetic was reached", got, err)
 	}
 	// Raw inverted BOX corners must be consumed, not normalized as fresh input.
-	raw := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{-2, 4, 2, 0}}}
+	raw := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{-2, 4, 2, 0}}}
 	got, err = measureUnitPlan(t, types, AreaBox).Evaluate(ctx, [2]Value{raw})
 	if err != nil || got.floating != -16 {
 		t.Fatal("raw box normalized", got, err)
@@ -98,7 +98,7 @@ func TestGeometryMeasureCancellation(t *testing.T) {
 	for i := range points {
 		points[i] = [2]float64{float64(i), 1}
 	}
-	v := Value{typ: types[Path], path: &pathPayload{closed: true, points: points}}
+	v := Value{typ: types[Path], payload: &pathPayload{closed: true, points: points}}
 	ctx := &measureCancelContext{Context: context.Background(), remaining: 4}
 	got, err := measureUnitPlan(t, types, AreaPath).Evaluate(ctx, [2]Value{v})
 	if !errors.Is(err, context.Canceled) || got != (Value{}) {
@@ -108,7 +108,7 @@ func TestGeometryMeasureCancellation(t *testing.T) {
 		t.Fatal("did not traverse to cancellation")
 	}
 	// The cancelled computation must not mutate the published input payload.
-	for i, point := range v.path.points {
+	for i, point := range v.pathPayload().points {
 		if point != ([2]float64{float64(i), 1}) {
 			t.Fatal("input changed", i, point)
 		}
@@ -123,7 +123,7 @@ func TestGeometryMeasureCenterBits(t *testing.T) {
 		{0xfff8000000000001, 0x7ff8000000001234},
 		{0x3fb999999999999b, 1},
 	} {
-		v := Value{typ: types[Circle], circle: circleDatum{x: math.Float64frombits(bits[0]), y: math.Float64frombits(bits[1]), radius: -2}}
+		v := Value{typ: types[Circle], payload: circleDatum{x: math.Float64frombits(bits[0]), y: math.Float64frombits(bits[1]), radius: -2}}
 		original := v
 		got, err := measureUnitPlan(t, types, centerCircle).Evaluate(ctx, [2]Value{v})
 		if err != nil {
@@ -159,7 +159,7 @@ func TestGeometryMeasureBoxLineKernel(t *testing.T) {
 			t.Fatal(tc, got, err)
 		}
 	}
-	raw := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{0, 0, 1, 2}}}
+	raw := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{0, 0, 1, 2}}}
 	for _, tc := range []struct {
 		op   GeometryMeasure
 		want float64
@@ -174,13 +174,13 @@ func TestGeometryMeasureBoxLineKernel(t *testing.T) {
 		{1e308, 6, -1e308, 2},
 		{math.Copysign(0, -1), 0, math.Float64frombits(0xfff8000000000001), math.SmallestNonzeroFloat64},
 	} {
-		a := Value{typ: types[Box], geometry: &geometryPayload{coordinates: coordinates}}
+		a := Value{typ: types[Box], payload: &geometryPayload{coordinates: coordinates}}
 		got, err := measureUnitPlan(t, types, diagonalBox).Evaluate(ctx, [2]Value{a})
-		if err != nil || got.Type() != types[Lseg] || got.geometry != a.geometry {
+		if err != nil || got.Type() != types[Lseg] || got.geometryPayload() != a.geometryPayload() {
 			t.Fatal("diagonal payload/authority", got, err)
 		}
 		for i, v := range coordinates {
-			if math.Float64bits(got.geometry.coordinates[i]) != math.Float64bits(v) {
+			if math.Float64bits(got.geometryPayload().coordinates[i]) != math.Float64bits(v) {
 				t.Fatal("diagonal changed coordinate", i)
 			}
 		}
@@ -300,21 +300,21 @@ func TestGeometryMeasurePathClosureBits(t *testing.T) {
 		{0x8000000000000000, 1},
 	}
 	for _, closed := range []bool{false, true} {
-		source := Value{typ: types[Path], path: &pathPayload{closed: closed, points: points}}
+		source := Value{typ: types[Path], payload: &pathPayload{closed: closed, points: points}}
 		for _, op := range []GeometryMeasure{closePath, openPath} {
 			plan := measureUnitPlan(t, types, op)
 			got, err := plan.Evaluate(context.Background(), [2]Value{source})
 			wantClosed := op == closePath
-			if err != nil || got.Type() != types[Path] || got.path.closed != wantClosed || source.path.closed != closed {
+			if err != nil || got.Type() != types[Path] || got.pathPayload().closed != wantClosed || source.pathPayload().closed != closed {
 				t.Fatal("closure/source authority", op, got, err)
 			}
-			if len(got.path.points) != len(points) || &got.path.points[0] != &source.path.points[0] {
+			if len(got.pathPayload().points) != len(points) || &got.pathPayload().points[0] != &source.pathPayload().points[0] {
 				t.Fatal("closure copied immutable points")
 			}
-			if (got.path == source.path) != (closed == wantClosed) {
+			if (got.pathPayload() == source.pathPayload()) != (closed == wantClosed) {
 				t.Fatal("idempotent conversion did not reuse original header")
 			}
-			for i, point := range got.path.points {
+			for i, point := range got.pathPayload().points {
 				for axis := range point {
 					if math.Float64bits(point[axis]) != wantBits[i][axis] {
 						t.Fatal("coordinate bits changed", i, axis)
@@ -322,7 +322,7 @@ func TestGeometryMeasurePathClosureBits(t *testing.T) {
 				}
 			}
 			again, err := plan.Evaluate(context.Background(), [2]Value{got})
-			if err != nil || again.path != got.path {
+			if err != nil || again.pathPayload() != got.pathPayload() {
 				t.Fatal("repeated conversion allocated header", err)
 			}
 		}
@@ -374,7 +374,7 @@ func TestGeometryMeasurePathLengthOrderCancellation(t *testing.T) {
 	// Closed traversal must evaluate last->first before the cancelable adjacent
 	// loop. Open traversal instead reaches cancellation before any segment.
 	for _, closed := range []bool{false, true} {
-		v := Value{typ: types[Path], path: &pathPayload{closed: closed, points: points}}
+		v := Value{typ: types[Path], payload: &pathPayload{closed: closed, points: points}}
 		ctx := &measureCancelContext{Context: context.Background(), remaining: 1}
 		got, err := plan.Evaluate(ctx, [2]Value{v})
 		if closed {
@@ -382,7 +382,7 @@ func TestGeometryMeasurePathLengthOrderCancellation(t *testing.T) {
 		} else if !errors.Is(err, context.Canceled) {
 			t.Fatal("open loop did not observe cancellation", err)
 		}
-		if got != (Value{}) || v.path.closed != closed || v.path.points[0][0] != -1e308 {
+		if got != (Value{}) || v.pathPayload().closed != closed || v.pathPayload().points[0][0] != -1e308 {
 			t.Fatal("failure published or mutated source")
 		}
 	}

@@ -137,7 +137,7 @@ func TestArrayRetagCheckedIdentityAndReownership(t *testing.T) {
 				t.Fatal("source mutated or element generation not reowned")
 			}
 		}
-		if value.ArrayLen() != 0 && owned.array == value.array {
+		if value.ArrayLen() != 0 && owned.arrayPayload() == value.arrayPayload() {
 			t.Fatal("different element generations shared element buffer")
 		}
 	}

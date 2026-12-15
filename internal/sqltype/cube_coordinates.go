@@ -16,7 +16,7 @@ func CubeCoordinate(ctx context.Context, d *Descriptor, value Value, operation C
 	if !d.IsCube() || value.typ != d || value.null || !value.validCube() {
 		return 0, fmt.Errorf("invalid cube inquiry operand")
 	}
-	p := value.installed.cube
+	p := value.cubePayload()
 	switch operation {
 	case CubeLowerCoordinate, CubeUpperCoordinate:
 		if index <= 0 || int64(index) > int64(p.dimension) {

@@ -110,7 +110,7 @@ func TestStatisticExpressionValueGenerationAndImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slot, err := StatisticArrayValue(from[2277], from[Text].Usage(), concrete.ArrayDimensions(), concrete.array.elements)
+	slot, err := StatisticArrayValue(from[2277], from[Text].Usage(), concrete.ArrayDimensions(), concrete.arrayPayload().elements)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestStatisticExpressionValueGenerationAndImport(t *testing.T) {
 	if _, err := StatisticRowsValue(to[10028], []Value{row}); err == nil {
 		t.Fatal("foreign row array accepted")
 	}
-	if _, err := StatisticArrayValue(to[2277], to[Text].Usage(), concrete.ArrayDimensions(), concrete.array.elements); err == nil {
+	if _, err := StatisticArrayValue(to[2277], to[Text].Usage(), concrete.ArrayDimensions(), concrete.arrayPayload().elements); err == nil {
 		t.Fatal("foreign concrete element usage accepted")
 	}
 	bad := Value{typ: from[2277]}
@@ -225,7 +225,7 @@ func TestStatisticExpressionValueSlotValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slot, err := StatisticArrayValue(types[2277], types[Int4].Usage(), values.ArrayDimensions(), values.array.elements)
+	slot, err := StatisticArrayValue(types[2277], types[Int4].Usage(), values.ArrayDimensions(), values.arrayPayload().elements)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,6 +283,6 @@ func TestAttributeStatisticsArrayElementContainer(t *testing.T) {
 	if err!=nil||first.Type()!=from[1007]||first.ArrayLen()!=2 {t.Fatal(first,err)}
 	mapped,err:=value.MapStatisticArray(to[2277],func(element Value,u Usage)(Value,Usage,error){v,err:=element.Retag(to[u.Type.ID()]);u.Type=to[u.Type.ID()];return v,u,err})
 	if err!=nil||mapped.ArrayElement(0).Type()!=to[1007]||mapped.ArrayElement(0).ArrayElement(0).Type()!=to[Int4] {t.Fatal("nested remint",err)}
-	if _,err=StatisticArrayValue(to[2277],to[1007].Usage(),value.ArrayDimensions(),value.array.elements);err==nil {t.Fatal("foreign nested elements admitted")}
+	if _,err=StatisticArrayValue(to[2277],to[1007].Usage(),value.ArrayDimensions(),value.arrayPayload().elements);err==nil {t.Fatal("foreign nested elements admitted")}
 	if _,err=Array(48000,"illegal",from[1007]);err==nil {t.Fatal("catalog result expanded general array admission")}
 }

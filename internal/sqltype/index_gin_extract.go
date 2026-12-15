@@ -61,7 +61,7 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 		return result, nil
 	}
 	if p.element != nil {
-		if v.array == nil {
+		if v.arrayPayload() == nil {
 			return GinExtraction{}, fmt.Errorf("invalid GIN array payload")
 		}
 		for i := range v.ArrayLen() {
@@ -75,7 +75,7 @@ func (p GinBinding) PrepareExtract(ctx context.Context, v Value, input InputEnvi
 		return result, nil
 	}
 	if p.jsonb != ginJSONBNone {
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return GinExtraction{}, fmt.Errorf("invalid JSONB GIN payload")
 		}
 		result.jsonb = p.jsonb
@@ -93,13 +93,13 @@ func (p GinExtraction) Emit(ctx context.Context, emit func(GinToken) error) erro
 		return emit(GinToken{Kind: GinNullItem})
 	}
 	if p.hstore {
-		if len(p.value.installed.hstore.pairs) == 0 {
+		if len(p.value.hstorePayload().pairs) == 0 {
 			if err := emit(GinToken{Kind: GinEmptyItem}); err != nil {
 				return err
 			}
 			return ctx.Err()
 		}
-		return walkHstoreGinPairs(ctx, p.value.installed.hstore.pairs, emit)
+		return walkHstoreGinPairs(ctx, p.value.hstorePayload().pairs, emit)
 	}
 	if p.scalar {
 		return emit(GinToken{Element: p.value})
@@ -136,10 +136,10 @@ func (p GinExtraction) Emit(ctx context.Context, emit func(GinToken) error) erro
 			}
 		}
 	} else if p.jsonb != ginJSONBNone {
-		if p.value.jsonb == nil {
+		if p.value.jsonbPayload() == nil {
 			return fmt.Errorf("invalid JSONB GIN payload")
 		}
-		return walkJSONB(ctx, p.jsonb, &p.value.jsonb.root, emit)
+		return walkJSONB(ctx, p.jsonb, &p.value.jsonbPayload().root, emit)
 	} else {
 		if p.lexemes.Count() == 0 {
 			return emit(GinToken{Kind: GinEmptyItem})

@@ -57,13 +57,13 @@ func Tree(d *Descriptor, tree StructuralTree) (Value, error) {
 	if root == nil || root.form == 0 {
 		return Value{}, fmt.Errorf("missing checked PostgreSQL node-tree payload")
 	}
-	return Value{typ: d, tree: &treePayload{value: tree, exact: root}}, nil
+	return Value{typ: d, payload: &treePayload{value: tree, exact: root}}, nil
 }
 func (v Value) Tree() (StructuralTree, error) {
-	if v.typ == nil || v.typ.ID() != PgNodeTree || v.null || v.tree == nil {
+	if v.typ == nil || v.typ.ID() != PgNodeTree || v.null || v.treePayload() == nil {
 		return nil, fmt.Errorf("not a structural tree value")
 	}
-	return v.tree.value, nil
+	return v.treePayload().value, nil
 }
 
 func canonicalTreeType(d *Descriptor) bool {
@@ -71,8 +71,8 @@ func canonicalTreeType(d *Descriptor) bool {
 }
 
 func (v Value) validNodeTree() bool {
-	if v.tree != nil {
-		return v.tree.exact != nil
+	if v.treePayload() != nil {
+		return v.treePayload().exact != nil
 	}
 	return v.treeKey
 }
@@ -80,15 +80,15 @@ func (v Value) validNodeTree() bool {
 // ExactNodeTree retains the authentic payload across value copies, grouping
 // preparation and domains. SQL NULL and grouping-only statistics lack it.
 func (v Value) ExactNodeTree() *NodeTreePayload {
-	if v.typ == nil || v.null || v.tree == nil || !canonicalTreeType(v.typ.BaseType()) {
+	if v.typ == nil || v.null || v.treePayload() == nil || !canonicalTreeType(v.typ.BaseType()) {
 		return nil
 	}
-	return v.tree.exact
+	return v.treePayload().exact
 }
 
 // StatisticsRetainedTree identifies the isolated grouping-only replay datum.
 func (v Value) StatisticsRetainedTree() (string, bool) {
-	if v.typ == nil || v.null || v.tree != nil || !v.treeKey || !canonicalTreeType(v.typ.BaseType()) {
+	if v.typ == nil || v.null || v.treePayload() != nil || !v.treeKey || !canonicalTreeType(v.typ.BaseType()) {
 		return "", false
 	}
 	return v.text, true

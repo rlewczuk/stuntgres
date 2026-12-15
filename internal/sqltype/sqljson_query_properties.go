@@ -6,10 +6,10 @@ func SQLJSONPathMutable(path Value, names []string, usages []Usage) bool {
 	if path.null {
 		return false
 	}
-	if path.jsonpath == nil {
+	if path.jsonpathPayload() == nil {
 		return true
 	}
-	strict := path.jsonpath.strict
+	strict := path.jsonpathPayload().strict
 	var walk func(*jsonpathNode, byte, byte) (byte, bool)
 	walk = func(n *jsonpathNode, incoming, current byte) (byte, bool) {
 		if n == nil {
@@ -82,6 +82,6 @@ func SQLJSONPathMutable(path Value, names []string, usages []Usage) bool {
 		}
 		return category, mutable
 	}
-	_, mutable := walk(path.jsonpath.root, 0, 0)
+	_, mutable := walk(path.jsonpathPayload().root, 0, 0)
 	return mutable
 }

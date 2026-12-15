@@ -97,7 +97,7 @@ func TestCastDefinitionFloat4RawBits(t *testing.T) {
 		t.Fatal(err)
 	}
 	mapped, err := v.Retag(foreign[array.id])
-	if err != nil || mapped.array.elements[0].float4Bits() != 0x7f800001 {
+	if err != nil || mapped.arrayPayload().elements[0].float4Bits() != 0x7f800001 {
 		t.Fatal("array remapping lost raw leaf", err)
 	}
 	recordType := compositeForTest(t, 61000, CompositeMember{1, "raw", types[Float4].Usage()})

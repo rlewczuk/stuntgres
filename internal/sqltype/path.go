@@ -84,7 +84,7 @@ func (d *Descriptor) pathInput(text string) (Value, error) {
 	if s.pos != len(text) {
 		return Value{}, invalid()
 	}
-	return Value{typ: d, path: &pathPayload{closed: !open, points: points}}, nil
+	return Value{typ: d, payload: &pathPayload{closed: !open, points: points}}, nil
 }
 
 func pathOutput(v Value, env OutputEnvironment) (string, error) {
@@ -94,16 +94,16 @@ func pathOutput(v Value, env OutputEnvironment) (string, error) {
 // Exact logical persistence differs from SQL display only for signed NaNs.
 // The geometric input scanner admits their sign; canonical float output hides it.
 func formatPath(v Value, env OutputEnvironment, exact bool) (string, error) {
-	if v.path == nil || len(v.path.points) == 0 {
+	if v.pathPayload() == nil || len(v.pathPayload().points) == 0 {
 		return "", fmt.Errorf("missing PATH payload")
 	}
 	var b strings.Builder
-	if v.path.closed {
+	if v.pathPayload().closed {
 		b.WriteByte('(')
 	} else {
 		b.WriteByte('[')
 	}
-	for i, p := range v.path.points {
+	for i, p := range v.pathPayload().points {
 		if i != 0 {
 			b.WriteByte(',')
 		}
@@ -113,7 +113,7 @@ func formatPath(v Value, env OutputEnvironment, exact bool) (string, error) {
 		b.WriteString(geometryCoordinateOutput(p[1], env, exact))
 		b.WriteByte(')')
 	}
-	if v.path.closed {
+	if v.pathPayload().closed {
 		b.WriteByte(')')
 	} else {
 		b.WriteByte(']')
@@ -131,12 +131,12 @@ func geometryCoordinateOutput(n float64, env OutputEnvironment, exact bool) stri
 }
 
 func samePath(a, b Value) bool {
-	if a.path == nil || b.path == nil || a.path.closed != b.path.closed || len(a.path.points) != len(b.path.points) {
+	if a.pathPayload() == nil || b.pathPayload() == nil || a.pathPayload().closed != b.pathPayload().closed || len(a.pathPayload().points) != len(b.pathPayload().points) {
 		return false
 	}
-	for i, p := range a.path.points {
+	for i, p := range a.pathPayload().points {
 		for j, n := range p {
-			if math.Float64bits(n) != math.Float64bits(b.path.points[i][j]) {
+			if math.Float64bits(n) != math.Float64bits(b.pathPayload().points[i][j]) {
 				return false
 			}
 		}
@@ -145,10 +145,10 @@ func samePath(a, b Value) bool {
 }
 
 func pathPredicate(op ComparisonOperator, a, b Value) (bool, error) {
-	if a.path == nil || b.path == nil || len(a.path.points) == 0 || len(b.path.points) == 0 {
+	if a.pathPayload() == nil || b.pathPayload() == nil || len(a.pathPayload().points) == 0 || len(b.pathPayload().points) == 0 {
 		return false, fmt.Errorf("missing PATH payload")
 	}
-	x, y := len(a.path.points), len(b.path.points)
+	x, y := len(a.pathPayload().points), len(b.pathPayload().points)
 	switch op {
 	case CompareEqual:
 		return x == y, nil

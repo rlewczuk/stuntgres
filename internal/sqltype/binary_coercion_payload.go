@@ -36,21 +36,21 @@ func binaryTextValid(ctx context.Context, text string) error {
 func binaryGeometryTriple(v Value, target *Descriptor) (Value, error) {
 	var triple [4]float64
 	if v.typ.id == Line {
-		if v.geometry == nil {
+		if v.geometryPayload() == nil {
 			return Value{}, binaryValueUnsupported()
 		}
-		triple = v.geometry.coordinates
+		triple = v.geometryPayload().coordinates
 	} else {
-		triple[0], triple[1], triple[2] = v.circle.x, v.circle.y, v.circle.radius
+		triple[0], triple[1], triple[2] = v.circlePayload().x, v.circlePayload().y, v.circlePayload().radius
 	}
 	if target.id == Circle {
-		return Value{typ: target, circle: circleDatum{triple[0], triple[1], triple[2]}}, nil
+		return Value{typ: target, payload: circleDatum{triple[0], triple[1], triple[2]}}, nil
 	}
 	if boxFuzzyEqual(triple[0], 0) && boxFuzzyEqual(triple[1], 0) {
 		return Value{}, binaryValueUnsupported()
 	}
 	if v.typ.id == Line {
-		return Value{typ: target, geometry: v.geometry}, nil
+		return Value{typ: target, payload: v.geometryPayload()}, nil
 	}
-	return Value{typ: target, geometry: &geometryPayload{coordinates: triple}}, nil
+	return Value{typ: target, payload: &geometryPayload{coordinates: triple}}, nil
 }

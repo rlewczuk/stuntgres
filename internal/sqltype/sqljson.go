@@ -172,7 +172,7 @@ func (p SQLJSONPlan) Apply(ctx context.Context, values []Value, env OutputEnviro
 		if err != nil {
 			return Value{}, err
 		}
-		return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+		return Value{typ: p.result.Type, text: text, payload: payload}, nil
 	}
 	return Value{typ: p.result.Type, text: w.text.String()}, nil
 }

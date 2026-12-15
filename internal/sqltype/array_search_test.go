@@ -190,7 +190,7 @@ func TestArraySearchImmutability(t *testing.T) {
 			args = append(args, one)
 		}
 		got, err := p.Evaluate(context.Background(), args, InputEnvironment{})
-		if err != nil || got.array != a.array {
+		if err != nil || got.arrayPayload() != a.arrayPayload() {
 			t.Fatal("no-change copied payload", name, err)
 		}
 		args[1] = one
@@ -198,7 +198,7 @@ func TestArraySearchImmutability(t *testing.T) {
 			args[2] = nine
 		}
 		got, err = p.Evaluate(context.Background(), args, InputEnvironment{})
-		if err != nil || got.array == a.array {
+		if err != nil || got.arrayPayload() == a.arrayPayload() {
 			t.Fatal("changed result aliased source", name, err)
 		}
 		text, err := a.Type().Output(context.Background(), a)
@@ -218,8 +218,8 @@ func TestArraySearchImmutability(t *testing.T) {
 	if err != nil || empty.IsNull() || empty.ArrayRank() != 0 || empty.ArrayLen() != 0 {
 		t.Fatal(empty, err)
 	}
-	if empty.array.elements != nil || cap(empty.array.elements) != 0 {
-		t.Fatalf("all-removed result retained survivor storage: len=%d cap=%d", len(empty.array.elements), cap(empty.array.elements))
+	if empty.arrayPayload().elements != nil || cap(empty.arrayPayload().elements) != 0 {
+		t.Fatalf("all-removed result retained survivor storage: len=%d cap=%d", len(empty.arrayPayload().elements), cap(empty.arrayPayload().elements))
 	}
 }
 

@@ -38,11 +38,11 @@ func ConstructArray(ctx context.Context, d *Descriptor, children []Value, multid
 			continue
 		}
 		if dims == nil {
-			dims = v.array.dimensions
+			dims = v.arrayPayload().dimensions
 			if len(dims) >= 6 {
 				return Value{}, sqlstate.New("54000", "number of array dimensions (7) exceeds the maximum allowed (6)")
 			}
-		} else if !slices.Equal(dims, v.array.dimensions) {
+		} else if !slices.Equal(dims, v.arrayPayload().dimensions) {
 			return Value{}, sqlstate.New("2202E", "multidimensional arrays must have array expressions with matching dimensions")
 		}
 		if size > math.MaxInt32-v.ArrayLen() {
@@ -61,7 +61,7 @@ func ConstructArray(ctx context.Context, d *Descriptor, children []Value, multid
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		elements = append(elements, v.array.elements...)
+		elements = append(elements, v.arrayPayload().elements...)
 	}
 	shape := make([]ArrayDimension, len(dims)+1)
 	shape[0] = ArrayDimension{1, int32(len(children))}
@@ -102,14 +102,14 @@ func ArrayFetch(ctx context.Context, v Value, indices []ArraySubscriptValue) (Va
 	} else {
 		null = ResultNull(v.Type().BaseType().Element().Usage())
 	}
-	if v.IsNull() || v.array == nil {
+	if v.IsNull() || v.arrayPayload() == nil {
 		return null, nil
 	}
-	offset, ok := arrayOffset(v.array.dimensions, indices)
+	offset, ok := arrayOffset(v.arrayPayload().dimensions, indices)
 	if !ok {
 		return null, nil
 	}
-	return v.array.elements[offset], nil
+	return v.arrayPayload().elements[offset], nil
 }
 
 // PostgreSQL's MaxArraySize uses its eight-byte Datum, not Go's Value size.
@@ -176,10 +176,10 @@ func arrayRectangle(ctx context.Context, v Value, selected []ArrayDimension, ele
 			return err
 		}
 		offset := 0
-		for i, d := range v.array.dimensions {
+		for i, d := range v.arrayPayload().dimensions {
 			offset = offset*int(d.Length) + int(coords[i]-d.Lower)
 		}
-		elements[at] = v.array.elements[offset]
+		elements[at] = v.arrayPayload().elements[offset]
 		for i := len(selected) - 1; i >= 0; i-- {
 			coords[i]++
 			if int64(coords[i]) < int64(selected[i].Lower)+int64(selected[i].Length) {
@@ -207,11 +207,11 @@ func ArraySlice(ctx context.Context, v Value, bounds []ArraySubscriptValue) (Val
 	if d.id == Box || d.id == Lseg || d.id == Point {
 		return Value{}, sqlstate.New("0A000", "slices of fixed-length arrays not implemented")
 	}
-	if v.ArrayLen() == 0 || len(bounds) > len(v.array.dimensions) {
+	if v.ArrayLen() == 0 || len(bounds) > len(v.arrayPayload().dimensions) {
 		return OwnedArrayValue(d, nil, nil)
 	}
-	selected := make([]ArrayDimension, len(v.array.dimensions))
-	for i, dim := range v.array.dimensions {
+	selected := make([]ArrayDimension, len(v.arrayPayload().dimensions))
+	for i, dim := range v.arrayPayload().dimensions {
 		lower, upper := int64(dim.Lower), int64(dim.Lower)+int64(dim.Length)-1
 		if i < len(bounds) {
 			b := bounds[i]
@@ -274,21 +274,21 @@ func ArraySetElement(ctx context.Context, v Value, bounds []ArraySubscriptValue,
 		}
 		return OwnedArrayValue(d, dims, []Value{rhs})
 	}
-	if len(bounds) != len(v.array.dimensions) {
+	if len(bounds) != len(v.arrayPayload().dimensions) {
 		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
-	if offset, ok := arrayOffset(v.array.dimensions, bounds); ok {
-		elements := slices.Clone(v.array.elements)
+	if offset, ok := arrayOffset(v.arrayPayload().dimensions, bounds); ok {
+		elements := slices.Clone(v.arrayPayload().elements)
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
 		elements[offset] = rhs
-		return OwnedArrayValue(d, v.array.dimensions, elements)
+		return OwnedArrayValue(d, v.arrayPayload().dimensions, elements)
 	}
 	if len(bounds) != 1 {
 		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
-	old := v.array.dimensions[0]
+	old := v.arrayPayload().dimensions[0]
 	lower, upper := int64(old.Lower), int64(old.Lower)+int64(old.Length)-1
 	index := int64(bounds[0].Upper)
 	if index < lower {
@@ -308,9 +308,9 @@ func ArraySetElement(ctx context.Context, v Value, bounds []ArraySubscriptValue,
 	elements := make([]Value, size)
 	oldStart := int(int64(old.Lower) - lower)
 	replacement := int(index - lower)
-	copy(elements[oldStart:], v.array.elements)
+	copy(elements[oldStart:], v.arrayPayload().elements)
 	elements[replacement] = rhs
-	gapStart, gapEnd := oldStart+len(v.array.elements), replacement
+	gapStart, gapEnd := oldStart+len(v.arrayPayload().elements), replacement
 	if replacement < oldStart {
 		gapStart, gapEnd = replacement+1, oldStart
 	}
@@ -383,21 +383,21 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 		}
 		shape := make([]ArrayDimension, len(dims))
 		copy(shape, dims)
-		elements := slices.Clone(rhs.array.elements[:required])
+		elements := slices.Clone(rhs.arrayPayload().elements[:required])
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
 		return OwnedArrayValue(d, shape, elements)
 	}
 
-	rank := len(v.array.dimensions)
+	rank := len(v.arrayPayload().dimensions)
 	if len(bounds) > rank {
 		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	var storage [6]ArrayDimension
 	selected := storage[:rank]
-	finalDimension := v.array.dimensions[0]
-	for i, old := range v.array.dimensions {
+	finalDimension := v.arrayPayload().dimensions[0]
+	for i, old := range v.arrayPayload().dimensions {
 		lower, upper := int64(old.Lower), int64(old.Lower)+int64(old.Length)-1
 		if i < len(bounds) {
 			b := bounds[i]
@@ -430,7 +430,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 	}
 	// Only one-dimensional enlargement changes the owned destination shape.
 	// Unchanged dimensions are already valid immutable payload metadata.
-	enlarged := rank == 1 && finalDimension != v.array.dimensions[0]
+	enlarged := rank == 1 && finalDimension != v.arrayPayload().dimensions[0]
 	size := v.ArrayLen()
 	if enlarged {
 		check := [1]ArrayDimension{finalDimension}
@@ -449,17 +449,17 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 	if rhs.ArrayLen() < required {
 		return Value{}, sqlstate.New("2202E", "source array too small")
 	}
-	shape := v.array.dimensions
+	shape := v.arrayPayload().dimensions
 	if enlarged {
 		shape = []ArrayDimension{finalDimension}
 	}
 	elements := make([]Value, size)
 	if rank == 1 {
-		oldStart := int(int64(v.array.dimensions[0].Lower) - int64(shape[0].Lower))
-		copy(elements[oldStart:], v.array.elements)
+		oldStart := int(int64(v.arrayPayload().dimensions[0].Lower) - int64(shape[0].Lower))
+		copy(elements[oldStart:], v.arrayPayload().elements)
 		start := int(int64(selected[0].Lower) - int64(shape[0].Lower))
-		copy(elements[start:start+required], rhs.array.elements[:required])
-		gapStart, gapEnd := oldStart+len(v.array.elements), start
+		copy(elements[start:start+required], rhs.arrayPayload().elements[:required])
+		gapStart, gapEnd := oldStart+len(v.arrayPayload().elements), start
 		if start+required < oldStart {
 			gapStart, gapEnd = start+required, oldStart
 		}
@@ -470,7 +470,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 			elements[i] = Null(d.Element())
 		}
 	} else {
-		copy(elements, v.array.elements)
+		copy(elements, v.arrayPayload().elements)
 		var coords [6]int32
 		for i, s := range selected {
 			coords[i] = s.Lower
@@ -484,7 +484,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 			for i, s := range shape {
 				offset = offset*int(s.Length) + int(coords[i]-s.Lower)
 			}
-			copy(elements[offset:offset+width], rhs.array.elements[at:at+width])
+			copy(elements[offset:offset+width], rhs.arrayPayload().elements[at:at+width])
 			for i := rank - 2; i >= 0; i-- {
 				coords[i]++
 				if int64(coords[i]) < int64(selected[i].Lower)+int64(selected[i].Length) {

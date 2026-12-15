@@ -140,10 +140,10 @@ func (p BinaryPlan) jsonScalar(ctx context.Context, value Value) (Value, error) 
 		}
 		kind = jsonTokenKind(l.kind)
 	case "jsonb_typeof":
-		if value.jsonb == nil {
+		if value.jsonbPayload() == nil {
 			return Value{}, fmt.Errorf("invalid JSONB payload")
 		}
-		kind = jsonbRootKind(value.jsonb.root.kind)
+		kind = jsonbRootKind(value.jsonbPayload().root.kind)
 	default:
 		return Value{}, fmt.Errorf("invalid JSON scalar operation")
 	}
@@ -206,17 +206,17 @@ func (p JSONKeysPlan) Open(ctx context.Context, value Value) (JSONKeyCursor, err
 		}
 		cursor.keys = scan.keys
 	} else {
-		if value.jsonb == nil {
+		if value.jsonbPayload() == nil {
 			return JSONKeyCursor{}, fmt.Errorf("invalid JSONB payload")
 		}
-		if value.jsonb.root.kind != jsonbObject {
+		if value.jsonbPayload().root.kind != jsonbObject {
 			message := "cannot call jsonb_object_keys on a scalar"
-			if value.jsonb.root.kind == jsonbArray {
+			if value.jsonbPayload().root.kind == jsonbArray {
 				message = "cannot call jsonb_object_keys on an array"
 			}
 			return JSONKeyCursor{}, sqlstate.New("22023", message)
 		}
-		cursor.payload = value.jsonb
+		cursor.payload = value.jsonbPayload()
 	}
 	if err := ctx.Err(); err != nil {
 		return JSONKeyCursor{}, err

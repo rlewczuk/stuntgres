@@ -80,10 +80,10 @@ func (p JSONEachPlan) Open(ctx context.Context, value Value) (JSONEachCursor, er
 		return cursor, nil
 	}
 	if p.input.Type.ID() == JSONB {
-		if value.jsonb == nil {
+		if value.jsonbPayload() == nil {
 			return JSONEachCursor{}, fmt.Errorf("invalid JSONB payload")
 		}
-		if value.jsonb.root.kind != jsonbObject {
+		if value.jsonbPayload().root.kind != jsonbObject {
 			return JSONEachCursor{}, sqlstate.New("22023", "cannot call "+p.name+" on a non-object")
 		}
 		cursor.document = value
@@ -107,8 +107,8 @@ func (c *JSONEachCursor) Next(ctx context.Context) (Value, bool, error) {
 	if c.result == nil {
 		return Value{}, false, fmt.Errorf("closed JSON each cursor")
 	}
-	if c.document.jsonb != nil {
-		fields := c.document.jsonb.root.fields
+	if c.document.jsonbPayload() != nil {
+		fields := c.document.jsonbPayload().root.fields
 		if c.index == len(fields) {
 			return Null(c.result), false, nil
 		}

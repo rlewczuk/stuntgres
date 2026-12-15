@@ -30,7 +30,7 @@ func TestJSONBRecordResultPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := plan.Apply(context.Background(), value, InputEnvironment{})
-	if err != nil || result.typ != target || result.composite != value.composite || value.typ != source || result.CompositeField(0) != integer || result.CompositeField(1) != value.CompositeField(1) {
+	if err != nil || result.typ != target || result.compositePayload() != value.compositePayload() || value.typ != source || result.CompositeField(0) != integer || result.CompositeField(1) != value.CompositeField(1) {
 		t.Fatal("ordinal relabel copied/reordered/modified immutable payload", result, err)
 	}
 	if null, err := plan.Apply(context.Background(), Null(source), InputEnvironment{}); err != nil || !null.IsNull() || null.Type() != target {
@@ -117,7 +117,7 @@ func TestJSONBRecordResultPlan(t *testing.T) {
 			if err != nil || text != tc.want {
 				t.Fatal("carrier or source typmod changed", text, err)
 			}
-			if (result.composite == input.composite) != tc.shared || input.CompositeField(0) != tc.value {
+			if (result.compositePayload() == input.compositePayload()) != tc.shared || input.CompositeField(0) != tc.value {
 				t.Fatal("binary return changed source ownership or copied label-only payload")
 			}
 			cancelled, cancel := context.WithCancel(context.Background())

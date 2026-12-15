@@ -12,8 +12,8 @@ import (
 func TestGeometryConversionCEdges(t *testing.T) {
 	types, ctx := testTypes(), context.Background()
 	bits := [4]float64{math.Copysign(0, -1), math.SmallestNonzeroFloat64, math.Float64frombits(0xfff8000000000042), -3}
-	box := Value{typ: types[Box], geometry: &geometryPayload{coordinates: bits}}
-	original := box.geometry.coordinates
+	box := Value{typ: types[Box], payload: &geometryPayload{coordinates: bits}}
+	original := box.geometryPayload().coordinates
 	got, err := conversionUnitPlan(t, types, polygonBox).Evaluate(ctx, [2]Value{box})
 	if err != nil {
 		t.Fatal(err)
@@ -21,11 +21,11 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	want := []polygonPoint{{bits[2], bits[3]}, {bits[2], bits[1]}, {bits[0], bits[1]}, {bits[0], bits[3]}}
 	assertVertices := func(got Value, want []polygonPoint) {
 		t.Helper()
-		if got.typ != types[Polygon] || !got.validPolygon() || len(got.polygon.points) != len(want) {
+		if got.typ != types[Polygon] || !got.validPolygon() || len(got.polygonPayload().points) != len(want) {
 			t.Fatal("polygon count/type")
 		}
 		for i, p := range want {
-			q := got.polygon.points[i]
+			q := got.polygonPayload().points[i]
 			if math.Float64bits(p.x) != math.Float64bits(q.x) || math.Float64bits(p.y) != math.Float64bits(q.y) {
 				t.Fatalf("vertex %d bits/order", i)
 			}
@@ -33,11 +33,11 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	}
 	assertVertices(got, want)
 	for i, f := range original {
-		if math.Float64bits(box.geometry.coordinates[i]) != math.Float64bits(f) {
+		if math.Float64bits(box.geometryPayload().coordinates[i]) != math.Float64bits(f) {
 			t.Fatal("BOX mutated")
 		}
 	}
-	inverted := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{-2, -3, 4, 5}}}
+	inverted := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{-2, -3, 4, 5}}}
 	got, err = conversionUnitPlan(t, types, polygonBox).Evaluate(ctx, [2]Value{inverted})
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	for _, points := range [][][2]float64{
 		{{bits[0], bits[2]}}, {{0, 0}, {1, 1}}, {{0, 0}, {0, 0}, {6, 0}}, {{0, 0}, {1, 1}, {0, 0}}, {{bits[0], bits[1]}, {bits[2], bits[3]}},
 	} {
-		path := Value{typ: types[Path], path: &pathPayload{closed: true, points: points}}
+		path := Value{typ: types[Path], payload: &pathPayload{closed: true, points: points}}
 		want := make([]polygonPoint, len(points))
 		for i, p := range points {
 			want[i] = polygonPoint{p[0], p[1]}
@@ -56,53 +56,53 @@ func TestGeometryConversionCEdges(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertVertices(got, want)
-		for i, p := range path.path.points {
+		for i, p := range path.pathPayload().points {
 			if math.Float64bits(p[0]) != math.Float64bits(want[i].x) || math.Float64bits(p[1]) != math.Float64bits(want[i].y) {
 				t.Fatal("PATH mutated")
 			}
 		}
 	}
-	open := Value{typ: types[Path], path: &pathPayload{closed: false, points: [][2]float64{{0, 0}, {1, 1}, {0, 0}}}}
+	open := Value{typ: types[Path], payload: &pathPayload{closed: false, points: [][2]float64{{0, 0}, {1, 1}, {0, 0}}}}
 	_, err = conversionUnitPlan(t, types, PolygonPath).Evaluate(ctx, [2]Value{open})
 	circleUnitError(t, err, "22023", "open path cannot be converted to polygon")
 	circlePlan := conversionUnitPlan(t, types, polygonCirclePoints)
 	circleCall := func(n int64, c circleDatum) (Value, error) {
-		return circlePlan.Evaluate(ctx, [2]Value{{typ: types[Int4], integer: n}, {typ: types[Circle], circle: c}})
+		return circlePlan.Evaluate(ctx, [2]Value{{typ: types[Int4], integer: n}, {typ: types[Circle], payload: c}})
 	}
 	for _, n := range []int64{2, 3, 4, 5, 12} {
 		v, err := circleCall(n, circleDatum{radius: 1})
-		if err != nil || len(v.polygon.points) != int(n) {
+		if err != nil || len(v.polygonPayload().points) != int(n) {
 			t.Fatal("circle count", n, err)
 		}
-		first := v.polygon.points[0]
+		first := v.polygonPayload().points[0]
 		if first.x != -1 || first.y != 0 {
 			t.Fatal("first vertex")
 		}
 		// Independent geometric witnesses, not the implementation's trig formula:
 		// leftmost start, upper-half traversal, unit radius, exact n4 axis order.
-		if n > 2 && v.polygon.points[1].y <= 0 {
+		if n > 2 && v.polygonPayload().points[1].y <= 0 {
 			t.Fatal("upper half-plane traversal")
 		}
-		for _, p := range v.polygon.points {
+		for _, p := range v.polygonPayload().points {
 			if math.Abs(math.Hypot(p.x, p.y)-1) > 1e-14 {
 				t.Fatal("not on circle")
 			}
 		}
 		if n == 4 {
 			for i, xy := range [][2]float64{{-1, 0}, {0, 1}, {1, 0}, {0, -1}} {
-				p := v.polygon.points[i]
+				p := v.polygonPayload().points[i]
 				if math.Abs(p.x-xy[0]) > 1e-14 || math.Abs(p.y-xy[1]) > 1e-14 {
 					t.Fatal("four-point order")
 				}
 			}
-			if v.polygon.points[1].x == 0 || v.polygon.points[2].y == 0 || v.polygon.points[3].x == 0 {
+			if v.polygonPayload().points[1].x == 0 || v.polygonPayload().points[2].y == 0 || v.polygonPayload().points[3].x == 0 {
 				t.Fatal("trig residual snapped")
 			}
 		}
 	}
 	for _, c := range []circleDatum{{x: 2, y: 3, radius: 2}, {radius: -1}} {
 		v, err := circleCall(4, c)
-		if err != nil || v.polygon.points[0].x != c.x-c.radius || v.polygon.points[0].y != c.y {
+		if err != nil || v.polygonPayload().points[0].x != c.x-c.radius || v.polygonPayload().points[0].y != c.y {
 			t.Fatal("center/negative radius", v, err)
 		}
 	}
@@ -132,18 +132,18 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	circleUnitError(t, err, "22003", "value out of range: overflow")
 	for _, radius := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		v, err := circleCall(2, circleDatum{radius: radius})
-		if err != nil || !math.IsNaN(v.polygon.points[0].y) {
+		if err != nil || !math.IsNaN(v.polygonPayload().points[0].y) {
 			t.Fatal("nonfinite propagation", err)
 		}
 		if math.IsNaN(radius) {
-			if !math.IsNaN(v.polygon.points[0].x) {
+			if !math.IsNaN(v.polygonPayload().points[0].x) {
 				t.Fatal("NaN x")
 			}
-		} else if v.polygon.points[0].x != -radius {
+		} else if v.polygonPayload().points[0].x != -radius {
 			t.Fatal("infinite x sign")
 		}
 	}
-	_, err = conversionUnitPlan(t, types, polygonCircle).Evaluate(ctx, [2]Value{{typ: types[Circle], circle: circleDatum{}}})
+	_, err = conversionUnitPlan(t, types, polygonCircle).Evaluate(ctx, [2]Value{{typ: types[Circle], payload: circleDatum{}}})
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Context != "SQL function \"polygon\" statement 1" {
 		t.Fatal("unary wrapper context", err)
@@ -154,7 +154,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	}{
 		{polygonBox, Value{typ: types[Box]}},
 		{PolygonPath, Value{typ: types[Path]}},
-		{PolygonPath, Value{typ: types[Path], path: &pathPayload{closed: true}}},
+		{PolygonPath, Value{typ: types[Path], payload: &pathPayload{closed: true}}},
 	} {
 		v, err := conversionUnitPlan(t, types, tc.op).Evaluate(ctx, [2]Value{tc.value})
 		var state interface{ SQLState() string }
@@ -166,8 +166,8 @@ func TestGeometryConversionCEdges(t *testing.T) {
 		op     GeometryConversion
 		values [2]Value
 	}{
-		{PolygonPath, [2]Value{{typ: types[Path], path: &pathPayload{closed: true, points: [][2]float64{{0, 0}, {1, 1}, {2, 0}}}}}},
-		{polygonCirclePoints, [2]Value{{typ: types[Int4], integer: 12}, {typ: types[Circle], circle: circleDatum{radius: 1}}}},
+		{PolygonPath, [2]Value{{typ: types[Path], payload: &pathPayload{closed: true, points: [][2]float64{{0, 0}, {1, 1}, {2, 0}}}}}},
+		{polygonCirclePoints, [2]Value{{typ: types[Int4], integer: 12}, {typ: types[Circle], payload: circleDatum{radius: 1}}}},
 	} {
 		cancel := &arrayOrderCancelContext{Context: ctx, remaining: 3}
 		v, err := conversionUnitPlan(t, types, tc.op).Evaluate(cancel, tc.values)

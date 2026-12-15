@@ -41,7 +41,7 @@ func validatePublishedCatalog(read catalog.Read, current, next *catalog.State, s
 		}
 	}
 	if typeReplaced {
-		for _, descriptor := range next.Descriptors() {
+		for _, descriptor := range read.UnseededDescriptors() {
 			if err := validateTypeUsers(read, descriptor); err != nil {
 				return err
 			}

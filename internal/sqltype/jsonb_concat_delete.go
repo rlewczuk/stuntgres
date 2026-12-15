@@ -8,10 +8,10 @@ import (
 )
 
 func (p BinaryPlan) jsonbConcat(ctx context.Context, left, right Value) (Value, error) {
-	if left.jsonb == nil || right.jsonb == nil {
+	if left.jsonbPayload() == nil || right.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB concatenation payload")
 	}
-	a, b := left.jsonb.root, right.jsonb.root
+	a, b := left.jsonbPayload().root, right.jsonbPayload().root
 	if a.kind > jsonbObject || b.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB concatenation root")
 	}
@@ -103,10 +103,10 @@ func (p BinaryPlan) jsonbConcat(ctx context.Context, left, right Value) (Value, 
 }
 
 func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value, error) {
-	if document.jsonb == nil {
+	if document.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB deletion payload")
 	}
-	root := document.jsonb.root
+	root := document.jsonbPayload().root
 	if root.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB deletion root")
 	}
@@ -228,5 +228,5 @@ func (p BinaryPlan) jsonbTopLevelResult(ctx context.Context, root jsonbNode) (Va
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+	return Value{typ: p.result.Type, text: text, payload: payload}, nil
 }

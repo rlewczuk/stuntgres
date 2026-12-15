@@ -118,26 +118,26 @@ func (p FTSRankPlan) ValidateValues(ctx context.Context, values [4]Value) error 
 				return fmt.Errorf("invalid rank FTS payload")
 			}
 			if v.typ.id == Float4Array {
-				if v.array == nil {
+				if v.arrayPayload() == nil {
 					return fmt.Errorf("invalid rank array payload")
 				}
 				product := int64(1)
-				if len(v.array.dimensions) == 0 {
+				if len(v.arrayPayload().dimensions) == 0 {
 					product = 0
 				}
-				if len(v.array.dimensions) > 6 {
+				if len(v.arrayPayload().dimensions) > 6 {
 					return fmt.Errorf("invalid rank array rank")
 				}
-				for _, dim := range v.array.dimensions {
+				for _, dim := range v.arrayPayload().dimensions {
 					if dim.Length <= 0 || int64(dim.Lower)+int64(dim.Length)-1 >= 1<<31-1 || product > int64(1<<31-1)/int64(dim.Length) {
 						return fmt.Errorf("invalid rank array dimensions")
 					}
 					product *= int64(dim.Length)
 				}
-				if product != int64(len(v.array.elements)) {
+				if product != int64(len(v.arrayPayload().elements)) {
 					return fmt.Errorf("invalid rank array shape")
 				}
-				for _, element := range v.array.elements {
+				for _, element := range v.arrayPayload().elements {
 					if err := ctx.Err(); err != nil {
 						return err
 					}
@@ -167,7 +167,7 @@ func (p FTSRankPlan) Evaluate(ctx context.Context, values [4]Value) (Value, erro
 	weights := [4]float32{.1, .2, .4, 1}
 	vectorIndex := 0
 	if p.operation.Weighted {
-		array := values[0].array
+		array := values[0].arrayPayload()
 		if len(array.dimensions) != 1 {
 			return Value{}, sqlstate.New("2202E", "array of weight must be one-dimensional")
 		}
@@ -197,7 +197,7 @@ func (p FTSRankPlan) Evaluate(ctx context.Context, values [4]Value) (Value, erro
 	if p.operation.Normalized {
 		normalization = int32(values[p.operation.Arity()-1].integer)
 	}
-	value, err := values[vectorIndex].ftsVector.Rank(ctx, values[vectorIndex+1].ftsQuery, weights, normalization, p.operation.Density)
+	value, err := values[vectorIndex].ftsVectorPayload().Rank(ctx, values[vectorIndex+1].ftsQueryPayload(), weights, normalization, p.operation.Density)
 	if err != nil {
 		return Value{}, err
 	}

@@ -55,12 +55,12 @@ func TestIntarraySetValues(t *testing.T) {
 		if tc.op <= IntarrayContained {
 			result = boolean
 		}
-		leftElements, leftDimensions := slices.Clone(left.array.elements), slices.Clone(left.array.dimensions)
+		leftElements, leftDimensions := slices.Clone(left.arrayPayload().elements), slices.Clone(left.arrayPayload().dimensions)
 		var rightElements []Value
 		var rightDimensions []ArrayDimension
-		if right.array != nil {
-			rightElements = slices.Clone(right.array.elements)
-			rightDimensions = slices.Clone(right.array.dimensions)
+		if right.arrayPayload() != nil {
+			rightElements = slices.Clone(right.arrayPayload().elements)
+			rightDimensions = slices.Clone(right.arrayPayload().dimensions)
 		}
 		value, err := tc.op.Eval(t.Context(), left, right, array, right.typ, result)
 		if err != nil {
@@ -70,19 +70,19 @@ func TestIntarraySetValues(t *testing.T) {
 		if err != nil || text != tc.want {
 			t.Fatal(tc, text, err)
 		}
-		if !reflect.DeepEqual(left.array.elements, leftElements) || !reflect.DeepEqual(left.array.dimensions, leftDimensions) || right.array != nil && (!reflect.DeepEqual(right.array.elements, rightElements) || !reflect.DeepEqual(right.array.dimensions, rightDimensions)) {
+		if !reflect.DeepEqual(left.arrayPayload().elements, leftElements) || !reflect.DeepEqual(left.arrayPayload().dimensions, leftDimensions) || right.arrayPayload() != nil && (!reflect.DeepEqual(right.arrayPayload().elements, rightElements) || !reflect.DeepEqual(right.arrayPayload().dimensions, rightDimensions)) {
 			t.Fatal("kernel mutated borrowed backing", tc)
 		}
-		if value.array != nil && value.array != left.array && value.array != right.array && value.ArrayLen() != 0 {
-			old := value.array.elements[0]
-			value.array.elements[0] = Null(integer)
-			if !reflect.DeepEqual(left.array.elements, leftElements) || right.array != nil && !reflect.DeepEqual(right.array.elements, rightElements) {
+		if value.arrayPayload() != nil && value.arrayPayload() != left.arrayPayload() && value.arrayPayload() != right.arrayPayload() && value.ArrayLen() != 0 {
+			old := value.arrayPayload().elements[0]
+			value.arrayPayload().elements[0] = Null(integer)
+			if !reflect.DeepEqual(left.arrayPayload().elements, leftElements) || right.arrayPayload() != nil && !reflect.DeepEqual(right.arrayPayload().elements, rightElements) {
 				t.Fatal("output aliases operand elements", tc)
 			}
-			value.array.elements[0] = old
+			value.arrayPayload().elements[0] = old
 			if value.ArrayRank() != 0 {
-				value.array.dimensions[0].Lower++
-				if !reflect.DeepEqual(left.array.dimensions, leftDimensions) || right.array != nil && !reflect.DeepEqual(right.array.dimensions, rightDimensions) {
+				value.arrayPayload().dimensions[0].Lower++
+				if !reflect.DeepEqual(left.arrayPayload().dimensions, leftDimensions) || right.arrayPayload() != nil && !reflect.DeepEqual(right.arrayPayload().dimensions, rightDimensions) {
 					t.Fatal("output aliases operand dimensions", tc)
 				}
 			}

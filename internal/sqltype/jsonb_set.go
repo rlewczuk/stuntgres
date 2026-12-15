@@ -62,7 +62,7 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 	if values[0].null || values[1].null || values[3].null || p.count == 4 && values[2].null {
 		return Null(p.result.Type), nil
 	}
-	if values[0].jsonb == nil || values[1].array == nil {
+	if values[0].jsonbPayload() == nil || values[1].arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB replacement payload")
 	}
 	mode := jsonbReplace
@@ -102,12 +102,12 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 		}
 	}
 	if !values[2].null {
-		if values[2].jsonb == nil {
+		if values[2].jsonbPayload() == nil {
 			return Value{}, fmt.Errorf("missing JSONB replacement payload")
 		}
-		replacement = values[2].jsonb.root
+		replacement = values[2].jsonbPayload().root
 	}
-	root, changed, err := jsonbSetPath(ctx, values[0].jsonb.root, values[1], replacement, create, mode)
+	root, changed, err := jsonbSetPath(ctx, values[0].jsonbPayload().root, values[1], replacement, create, mode)
 	if err != nil {
 		return Value{}, err
 	}
@@ -125,7 +125,7 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+	return Value{typ: p.result.Type, text: text, payload: payload}, nil
 }
 
 func jsonbSetTreatmentError() error {

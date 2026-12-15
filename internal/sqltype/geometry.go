@@ -32,11 +32,11 @@ func (d *Descriptor) SubscriptElement() *Descriptor {
 }
 
 func (v Value) sameGeometry(other Value) bool {
-	if v.geometry == nil || other.geometry == nil {
-		return v.geometry == other.geometry
+	if v.geometryPayload() == nil || other.geometryPayload() == nil {
+		return v.geometryPayload() == other.geometryPayload()
 	}
-	for i, n := range v.geometry.coordinates {
-		if math.Float64bits(n) != math.Float64bits(other.geometry.coordinates[i]) {
+	for i, n := range v.geometryPayload().coordinates {
+		if math.Float64bits(n) != math.Float64bits(other.geometryPayload().coordinates[i]) {
 			return false
 		}
 	}
@@ -127,7 +127,7 @@ func (d *Descriptor) geometryInput(text string, env InputEnvironment) (Value, er
 			}
 		}
 	}
-	return Value{typ: d, geometry: &geometryPayload{coordinates: coordinates}}, nil
+	return Value{typ: d, payload: &geometryPayload{coordinates: coordinates}}, nil
 }
 
 func (d *Descriptor) geometryOutput(v Value, env OutputEnvironment) (string, error) {
@@ -141,10 +141,10 @@ func (d *Descriptor) formatGeometry(v Value, env OutputEnvironment, exact bool) 
 		x, y := pointCoordinates(v)
 		return "(" + geometryCoordinateOutput(x, env, exact) + "," + geometryCoordinateOutput(y, env, exact) + ")", nil
 	}
-	if v.geometry == nil {
+	if v.geometryPayload() == nil {
 		return "", fmt.Errorf("missing geometry payload")
 	}
-	c := v.geometry.coordinates
+	c := v.geometryPayload().coordinates
 	if d.id == Line {
 		return "{" + floatOutputWithEnvironment(c[0], Float8, env) + "," + floatOutputWithEnvironment(c[1], Float8, env) + "," + floatOutputWithEnvironment(
 			c[2],
@@ -167,10 +167,10 @@ func (d *Descriptor) formatGeometry(v Value, env OutputEnvironment, exact bool) 
 func boxFuzzyEqual(a, b float64) bool { return a == b || math.Abs(a-b) <= 1e-6 }
 
 func boxArea(v Value) (float64, error) {
-	if v.geometry == nil {
+	if v.geometryPayload() == nil {
 		return 0, fmt.Errorf("missing BOX payload")
 	}
-	c := v.geometry.coordinates
+	c := v.geometryPayload().coordinates
 	width, height := c[0]-c[2], c[1]-c[3]
 	if math.IsInf(width, 0) && !math.IsInf(c[0], 0) && !math.IsInf(c[2], 0) || math.IsInf(height, 0) && !math.IsInf(c[1], 0) && !math.IsInf(c[3], 0) {
 		return 0, sqlstate.New("22003", "value out of range: overflow")
@@ -210,10 +210,10 @@ func boxPredicate(op ComparisonOperator, a, b Value) (bool, error) {
 }
 
 func boxSame(a, b Value) (bool, error) {
-	if a.geometry == nil || b.geometry == nil {
+	if a.geometryPayload() == nil || b.geometryPayload() == nil {
 		return false, fmt.Errorf("missing BOX payload")
 	}
-	x, y := a.geometry.coordinates, b.geometry.coordinates
+	x, y := a.geometryPayload().coordinates, b.geometryPayload().coordinates
 	return pointSame(x[0], x[1], y[0], y[1]) && pointSame(x[2], x[3], y[2], y[3]), nil
 }
 
@@ -222,11 +222,11 @@ func geometryPairFetch(v Value, bounds []ArraySubscriptValue) (Value, error) {
 	if v.null || len(bounds) != 1 || bounds[0].UpperNull || bounds[0].Upper < 0 || bounds[0].Upper > 1 {
 		return Null(d.geometry.point), nil
 	}
-	if v.geometry == nil {
+	if v.geometryPayload() == nil {
 		return Value{}, fmt.Errorf("missing geometry payload")
 	}
 	i := int(bounds[0].Upper) * 2
-	return pointValue(d.geometry.point, v.geometry.coordinates[i], v.geometry.coordinates[i+1]), nil
+	return pointValue(d.geometry.point, v.geometryPayload().coordinates[i], v.geometryPayload().coordinates[i+1]), nil
 }
 
 func geometryPairSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice bool) (Value, error) {
@@ -244,10 +244,10 @@ func geometryPairSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice boo
 	if i < 0 || i > 1 {
 		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
-	if v.geometry == nil || rhs.typ.BaseType().id != Point {
+	if v.geometryPayload() == nil || rhs.typ.BaseType().id != Point {
 		return Value{}, fmt.Errorf("invalid geometry component assignment")
 	}
-	payload := *v.geometry
+	payload := *v.geometryPayload()
 	payload.coordinates[i*2], payload.coordinates[i*2+1] = pointCoordinates(rhs)
-	return Value{typ: v.typ.BaseType(), geometry: &payload}, nil
+	return Value{typ: v.typ.BaseType(), payload: &payload}, nil
 }

@@ -88,9 +88,9 @@ func TestGeometryTransformCoordinates(t *testing.T) {
 	types := testTypes()
 	p, _ := BindArithmetic(ArithmeticAdd, types[Circle], types[Point], types[Circle])
 	radius := math.Copysign(0, -1)
-	a := Value{typ: types[Circle], circle: circleDatum{1, 2, radius}}
+	a := Value{typ: types[Circle], payload: circleDatum{1, 2, radius}}
 	v, err := p.Binary(context.Background(), a, pointValue(types[Point], 3, 4), InputEnvironment{})
-	if err != nil || math.Float64bits(v.circle.radius) != math.Float64bits(radius) || a.circle.x != 1 {
+	if err != nil || math.Float64bits(v.circlePayload().radius) != math.Float64bits(radius) || a.circlePayload().x != 1 {
 		t.Fatal(v, err)
 	}
 	v, err = p.Binary(context.Background(), Null(types[Circle]), pointValue(types[Point], 0, 0), InputEnvironment{})
@@ -103,34 +103,34 @@ func TestGeometryTransformCorners(t *testing.T) {
 	types := testTypes()
 	zero := math.Copysign(0, -1)
 	for _, coords := range [][4]float64{{-5, -6, 1, 2}, {zero, 0, 0, zero}, {0, math.NaN(), math.NaN(), 1}} {
-		a := Value{typ: types[Box], geometry: &geometryPayload{coordinates: coords}}
+		a := Value{typ: types[Box], payload: &geometryPayload{coordinates: coords}}
 		p, _ := BindArithmetic(ArithmeticMultiply, types[Box], types[Point], types[Box])
 		v, err := p.Binary(context.Background(), a, pointValue(types[Point], 1, 0), InputEnvironment{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v.geometry == a.geometry {
+		if v.geometryPayload() == a.geometryPayload() {
 			t.Fatal("reused BOX payload")
 		}
 		for i := range coords {
-			if math.Float64bits(a.geometry.coordinates[i]) != math.Float64bits(coords[i]) {
+			if math.Float64bits(a.geometryPayload().coordinates[i]) != math.Float64bits(coords[i]) {
 				t.Fatal("mutated BOX")
 			}
 		}
-		if compareFloats(v.geometry.coordinates[0], v.geometry.coordinates[2]) < 0 || compareFloats(v.geometry.coordinates[1], v.geometry.coordinates[3]) < 0 {
+		if compareFloats(v.geometryPayload().coordinates[0], v.geometryPayload().coordinates[2]) < 0 || compareFloats(v.geometryPayload().coordinates[1], v.geometryPayload().coordinates[3]) < 0 {
 			t.Fatal("unnormalized BOX")
 		}
 	}
 	// Zero multiplication preserves signs through the checked operations, then
 	// equal axis values swap exactly as box_construct does.
-	a := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{zero, zero, 0, 0}}}
+	a := Value{typ: types[Box], payload: &geometryPayload{coordinates: [4]float64{zero, zero, 0, 0}}}
 	p, _ := BindArithmetic(ArithmeticDivide, types[Box], types[Point], types[Box])
 	v, err := p.Binary(context.Background(), a, pointValue(types[Point], 1, 0), InputEnvironment{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Signbit(v.geometry.coordinates[0]) || !math.Signbit(v.geometry.coordinates[2]) {
-		t.Fatal("equal-axis tie did not swap", v.geometry.coordinates)
+	if math.Signbit(v.geometryPayload().coordinates[0]) || !math.Signbit(v.geometryPayload().coordinates[2]) {
+		t.Fatal("equal-axis tie did not swap", v.geometryPayload().coordinates)
 	}
 }
 
@@ -138,10 +138,10 @@ func TestGeometryTransformPaths(t *testing.T) {
 	types := testTypes()
 	ctx := context.Background()
 	points := [][2]float64{{1, 2}, {1, 2}, {3, 4}}
-	a := Value{typ: types[Path], path: &pathPayload{closed: true, points: points}}
+	a := Value{typ: types[Path], payload: &pathPayload{closed: true, points: points}}
 	p, _ := BindArithmetic(ArithmeticMultiply, types[Path], types[Point], types[Path])
 	v, err := p.Binary(ctx, a, pointValue(types[Point], 0, 2), InputEnvironment{})
-	if err != nil || !v.path.closed || !reflect.DeepEqual(v.path.points, [][2]float64{{-4, 2}, {-4, 2}, {-8, 6}}) {
+	if err != nil || !v.pathPayload().closed || !reflect.DeepEqual(v.pathPayload().points, [][2]float64{{-4, 2}, {-4, 2}, {-8, 6}}) {
 		t.Fatal(v, err)
 	}
 	if !reflect.DeepEqual(points, [][2]float64{{1, 2}, {1, 2}, {3, 4}}) {
@@ -152,12 +152,12 @@ func TestGeometryTransformPaths(t *testing.T) {
 	if err != nil || !v.null || v.typ != types[Path] {
 		t.Fatal(v, err)
 	}
-	a.path = &pathPayload{points: points}
+	a.payload = &pathPayload{points: points}
 	v, err = p.Binary(ctx, a, a, InputEnvironment{})
-	if err != nil || v.path.closed || len(v.path.points) != 6 {
+	if err != nil || v.pathPayload().closed || len(v.pathPayload().points) != 6 {
 		t.Fatal(v, err)
 	}
-	v.path.points[0][0] = 99
+	v.pathPayload().points[0][0] = 99
 	if points[0][0] != 1 {
 		t.Fatal("concat aliases operand")
 	}
@@ -180,7 +180,7 @@ func TestGeometryTransformPaths(t *testing.T) {
 	}
 	p, _ = BindArithmetic(ArithmeticDivide, types[Path], types[Point], types[Path])
 	points = [][2]float64{{0, 0}, {1e308, 1}}
-	a.path = &pathPayload{points: points}
+	a.payload = &pathPayload{points: points}
 	_, err = p.Binary(ctx, a, pointValue(types[Point], .5, 0), InputEnvironment{})
 	if err == nil || points[0] != ([2]float64{0, 0}) || points[1] != ([2]float64{1e308, 1}) {
 		t.Fatal("failed traversal changed source", err)
@@ -235,7 +235,7 @@ func TestGeometryTransformCancellation(t *testing.T) {
 	for i := range points {
 		points[i] = [2]float64{float64(i), 1}
 	}
-	a := Value{typ: types[Path], path: &pathPayload{points: points}}
+	a := Value{typ: types[Path], payload: &pathPayload{points: points}}
 	for _, concat := range []bool{false, true} {
 		right := pointValue(types[Point], 1, 2)
 		op := ArithmeticMultiply

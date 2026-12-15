@@ -277,7 +277,7 @@ func nativeDatumPayload(d *Descriptor, p string) (Value, error) {
 		for i := range n {
 			g.coordinates[i] = math.Float64frombits(native64(p[i*8:]))
 		}
-		v.geometry = g
+		v.payload = g
 	case Macaddr, Macaddr8:
 		for i := range len(p) {
 			v.integer = int64(uint64(v.integer)<<8 | uint64(p[i]))

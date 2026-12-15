@@ -14,7 +14,7 @@ func TestPointInputOutput(t *testing.T) {
 		{"1.0000000000000002,5e-324", "(1.0000000000000002,5e-324)"},
 	} {
 		v := boxUnitInput(t, d, tc[0])
-		if v.geometry != nil {
+		if v.geometryPayload() != nil {
 			t.Fatal("point allocated geometry payload")
 		}
 		if out, err := d.Output(ctx, v); err != nil || out != tc[1] {

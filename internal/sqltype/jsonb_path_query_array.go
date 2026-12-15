@@ -46,7 +46,7 @@ func (p JSONBPathQueryArrayPlan) Evaluate(ctx context.Context, values []Value, e
 			return Null(p.result.Type), nil
 		}
 	}
-	if values[0].jsonb == nil || values[1].jsonpath == nil || values[2].jsonb == nil {
+	if values[0].jsonbPayload() == nil || values[1].jsonpathPayload() == nil || values[2].jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONPath array payload")
 	}
 	root := jsonbNode{kind: jsonbArray}
@@ -68,5 +68,5 @@ func (p JSONBPathQueryArrayPlan) Evaluate(ctx context.Context, values []Value, e
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, jsonb: &jsonbPayload{root: root}}, nil
+	return Value{typ: p.result.Type, text: text, payload: &jsonbPayload{root: root}}, nil
 }

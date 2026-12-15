@@ -9,7 +9,7 @@ func (v Value) RequiresCircleConstructorReplay() bool {
 	}
 	d := v.typ.BaseType()
 	if d.id == Circle {
-		return v.circle.radius < 0
+		return v.circlePayload().radius < 0
 	}
 	if d.IsComposite() {
 		for i := range v.CompositeLen() {

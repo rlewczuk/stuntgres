@@ -42,22 +42,22 @@ func HalfvecValue(d *Descriptor, elements []uint16) (Value, error) {
 		return Value{}, fmt.Errorf("invalid halfvec payload")
 	}
 	datum.Elements = slices.Clone(elements)
-	return Value{typ: d, installed: installedPayloads{halfvec: &datum}}, nil
+	return Value{typ: d, payload: &datum}, nil
 }
 
 func (v Value) HalfvecDatum() (HalfvecDatum, error) {
 	if v.typ == nil || !v.typ.BaseType().IsHalfvec() || v.null || !v.validHalfvec() {
 		return HalfvecDatum{}, fmt.Errorf("invalid halfvec payload")
 	}
-	return *v.installed.halfvec, nil
+	return *v.halfvecPayload(), nil
 }
 
 func (v Value) validHalfvec() bool {
-	return v.installed.halfvec != nil && v.installed.halfvec.valid()
+	return v.halfvecPayload() != nil && v.halfvecPayload().valid()
 }
 
 func halfvecValue(d *Descriptor, elements []uint16) Value {
-	return Value{typ: d, installed: installedPayloads{halfvec: &HalfvecDatum{Elements: elements}}}
+	return Value{typ: d, payload: &HalfvecDatum{Elements: elements}}
 }
 
 // roundHalfvec rounds a parsed binary32 element and reports the released
@@ -99,7 +99,7 @@ func (d *Descriptor) halfvecOutput(ctx context.Context, v Value) (string, error)
 	if v.typ != d || v.null || !v.validHalfvec() {
 		return "", fmt.Errorf("invalid halfvec payload")
 	}
-	return denseVectorOutput(v.installed.halfvec.Elements, func(dst []byte, half uint16) []byte {
+	return denseVectorOutput(v.halfvecPayload().Elements, func(dst []byte, half uint16) []byte {
 		return appendShortestFloat(dst, halfToFloat32(half))
 	}), nil
 }

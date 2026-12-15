@@ -11,7 +11,7 @@ import (
 // textObjectPairCount validates the common text-array shapes before key checks.
 func textObjectPairCount(inputs []Value) (int, error) {
 	for _, v := range inputs {
-		if v.array == nil {
+		if v.arrayPayload() == nil {
 			return 0, fmt.Errorf("missing JSON object array payload")
 		}
 	}
@@ -111,7 +111,7 @@ func (p BinaryPlan) textObject(ctx context.Context, inputs []Value) (Value, erro
 		if err != nil {
 			return Value{}, err
 		}
-		return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+		return Value{typ: p.result.Type, text: text, payload: payload}, nil
 	}
 	out.WriteByte('}')
 	return Value{typ: p.result.Type, text: out.String()}, nil

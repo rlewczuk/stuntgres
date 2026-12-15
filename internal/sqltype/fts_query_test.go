@@ -110,7 +110,7 @@ func TestFTSQueryFunctionsTypedRules(t *testing.T) {
 		}
 	}
 	result, err := rules.Finish()
-	if err != nil || result.ftsQuery.String() != "'c'" || initial.ftsQuery.String() != "'a'" {
+	if err != nil || result.ftsQueryPayload().String() != "'c'" || initial.ftsQueryPayload().String() != "'a'" {
 		t.Fatal(result, err)
 	}
 	foreign := testTypes()[TSQuery]
@@ -140,7 +140,7 @@ func TestFTSQueryFunctionsTypedRules(t *testing.T) {
 		}
 	}
 	result, err = rules.Finish()
-	if err != nil || !result.ftsQuery.Empty() || initial.ftsQuery.String() != "'a'" {
+	if err != nil || !result.ftsQueryPayload().Empty() || initial.ftsQueryPayload().String() != "'a'" {
 		t.Fatal("empty substitute is deletion", err)
 	}
 }

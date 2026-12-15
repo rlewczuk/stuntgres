@@ -147,7 +147,7 @@ func TestCatalogVectorCompanionValues(t *testing.T) {
 						t.Fatal("vector identity/NULL", example.text, i)
 					}
 					if leaf.IsNull() {
-						if leaf.array != nil {
+						if leaf.arrayPayload() != nil {
 							t.Fatal("NULL vector carries payload")
 						}
 						continue
@@ -186,7 +186,7 @@ func TestCatalogVectorCompanionValues(t *testing.T) {
 					t.Fatal("NULL/empty framing conflated")
 				}
 			}
-			if text, err := d.SQLLiteral(t.Context(), null); err != nil || text != "NULL" || null.array != nil {
+			if text, err := d.SQLLiteral(t.Context(), null); err != nil || text != "NULL" || null.arrayPayload() != nil {
 				t.Fatal("whole NULL framing", text, err)
 			}
 			children := []Value{vectorUnitInput(t, vector, "7 8"), vectorUnitInput(t, vector, "9"), vectorUnitInput(t, vector, ""), Null(vector)}
@@ -238,19 +238,19 @@ func companionMalformedLeaves(t *testing.T, vector, foreign *Descriptor) map[str
 		"missing":           {typ: vector},
 		"foreign":           vectorUnitInput(t, foreign, "7 8"),
 		"foreign-NULL":      Null(foreign),
-		"NULL-with-payload": {typ: vector, null: true, array: valid.array},
+		"NULL-with-payload": {typ: vector, null: true, payload: valid.arrayPayload()},
 		"NULL-with-datum":   {typ: vector, null: true, integer: 7},
-		"rank-zero":         {typ: vector, array: &arrayPayload{elements: valid.array.elements}},
-		"rank-two":          {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, 1}, {0, 2}}, elements: valid.array.elements}},
-		"lower-one":         {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{1, 2}}, elements: valid.array.elements}},
-		"wrong-length":      {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, 1}}, elements: valid.array.elements}},
-		"negative-length":   {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, -1}}, elements: valid.array.elements}},
-		"NULL-number":       {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), Null(vector.Element())}}},
-		"foreign-number":    {typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), vectorUnitInput(t, foreign.Element(), "8")}}},
+		"rank-zero":         {typ: vector, payload: &arrayPayload{elements: valid.arrayPayload().elements}},
+		"rank-two":          {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, 1}, {0, 2}}, elements: valid.arrayPayload().elements}},
+		"lower-one":         {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{1, 2}}, elements: valid.arrayPayload().elements}},
+		"wrong-length":      {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, 1}}, elements: valid.arrayPayload().elements}},
+		"negative-length":   {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, -1}}, elements: valid.arrayPayload().elements}},
+		"NULL-number":       {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), Null(vector.Element())}}},
+		"foreign-number":    {typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), vectorUnitInput(t, foreign.Element(), "8")}}},
 	}
 	if vector.ID() == Int2Vector {
 		for name, n := range map[string]int64{"smallint-high": 32768, "smallint-low": -32769} {
-			leaves[name] = Value{typ: vector, array: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), {typ: vector.Element(), integer: n}}}}
+			leaves[name] = Value{typ: vector, payload: &arrayPayload{dimensions: []ArrayDimension{{0, 2}}, elements: []Value{valid.ArrayElement(0), {typ: vector.Element(), integer: n}}}}
 		}
 	}
 	return leaves
@@ -271,7 +271,7 @@ func TestCatalogVectorCompanionValidation(t *testing.T) {
 					elements := []Value{good}
 					before := slices.Clone(dims)
 					value, err := build(d, dims, elements)
-					if err == nil || value.Type() != nil || value.array != nil || elements[0] != good || !slices.Equal(dims, before) {
+					if err == nil || value.Type() != nil || value.arrayPayload() != nil || elements[0] != good || !slices.Equal(dims, before) {
 						t.Fatal("invalid outer shape published or mutated", dims, value, err)
 					}
 				}
@@ -281,13 +281,13 @@ func TestCatalogVectorCompanionValidation(t *testing.T) {
 					for _, build := range []func(*Descriptor, []ArrayDimension, []Value) (Value, error){ArrayValue, OwnedArrayValue} {
 						dims, elements := []ArrayDimension{{-2, 2}}, []Value{good, bad}
 						value, err := build(d, dims, elements)
-						if err == nil || value.Type() != nil || value.array != nil || elements[0] != good || elements[1] != bad || dims[0] != (ArrayDimension{-2, 2}) {
+						if err == nil || value.Type() != nil || value.arrayPayload() != nil || elements[0] != good || elements[1] != bad || dims[0] != (ArrayDimension{-2, 2}) {
 							t.Fatal("malformed late vector leaf published or changed inputs", value, err)
 						}
 					}
 					children := []Value{good, bad}
 					value, err := ConstructArray(t.Context(), d, children, false)
-					if err == nil || value.Type() != nil || value.array != nil || children[0] != good || children[1] != bad {
+					if err == nil || value.Type() != nil || value.arrayPayload() != nil || children[0] != good || children[1] != bad {
 						t.Fatal("constructor admitted malformed vector leaf", value, err)
 					}
 				})
@@ -304,7 +304,7 @@ func TestCatalogVectorCompanionOwnership(t *testing.T) {
 			leaf, empty := vectorUnitInput(t, vector, "7 8"), vectorUnitInput(t, vector, "")
 			dims, elements := []ArrayDimension{{-2, 2}}, []Value{leaf, empty}
 			borrowed, err := ArrayValue(d, dims, elements)
-			if err != nil || &borrowed.array.dimensions[0] == &dims[0] || &borrowed.array.elements[0] == &elements[0] || borrowed.ArrayElement(0).array != leaf.array || borrowed.ArrayElement(1).array != empty.array {
+			if err != nil || &borrowed.arrayPayload().dimensions[0] == &dims[0] || &borrowed.arrayPayload().elements[0] == &elements[0] || borrowed.ArrayElement(0).arrayPayload() != leaf.arrayPayload() || borrowed.ArrayElement(1).arrayPayload() != empty.arrayPayload() {
 				t.Fatal("borrowed outer copy / nested sharing", err)
 			}
 			dims[0] = ArrayDimension{99, 2}
@@ -317,13 +317,13 @@ func TestCatalogVectorCompanionOwnership(t *testing.T) {
 			ownedDims, ownedElements := []ArrayDimension{{3, 2}}, []Value{leaf, empty}
 			dimensionBacking, elementBacking := &ownedDims[0], &ownedElements[0]
 			owned, err := OwnedArrayValue(d, ownedDims, ownedElements)
-			if err != nil || &owned.array.dimensions[0] != dimensionBacking || &owned.array.elements[0] != elementBacking || owned.ArrayElement(0).array != leaf.array || owned.ArrayElement(1).array != empty.array {
+			if err != nil || &owned.arrayPayload().dimensions[0] != dimensionBacking || &owned.arrayPayload().elements[0] != elementBacking || owned.ArrayElement(0).arrayPayload() != leaf.arrayPayload() || owned.ArrayElement(1).arrayPayload() != empty.arrayPayload() {
 				t.Fatal("owned buffers not transferred once", err)
 			}
 			children := []Value{leaf, empty, Null(vector)}
 			childBacking := &children[0]
 			constructed, err := ConstructArray(t.Context(), d, children, false)
-			if err != nil || &constructed.array.elements[0] != childBacking || constructed.ArrayElement(0).array != leaf.array || constructed.ArrayElement(1).array != empty.array || constructed.ArrayDimension(0) != (ArrayDimension{1, 3}) {
+			if err != nil || &constructed.arrayPayload().elements[0] != childBacking || constructed.ArrayElement(0).arrayPayload() != leaf.arrayPayload() || constructed.ArrayElement(1).arrayPayload() != empty.arrayPayload() || constructed.ArrayDimension(0) != (ArrayDimension{1, 3}) {
 				t.Fatal("constructor transfer / nested sharing", err)
 			}
 			canceled, cancel := context.WithCancel(t.Context())
@@ -331,7 +331,7 @@ func TestCatalogVectorCompanionOwnership(t *testing.T) {
 			untransferred := []Value{leaf, empty, Null(vector)}
 			before := slices.Clone(untransferred)
 			result, err := ConstructArray(canceled, d, untransferred, false)
-			if !errors.Is(err, context.Canceled) || result.Type() != nil || result.array != nil || !slices.Equal(untransferred, before) || untransferred[0].array != leaf.array || untransferred[1].array != empty.array {
+			if !errors.Is(err, context.Canceled) || result.Type() != nil || result.arrayPayload() != nil || !slices.Equal(untransferred, before) || untransferred[0].arrayPayload() != leaf.arrayPayload() || untransferred[1].arrayPayload() != empty.arrayPayload() {
 				t.Fatal("canceled constructor published or consumed children", err)
 			}
 			if text, err := d.Output(t.Context(), borrowed); err != nil || text != `[-2:-1]={"7 8",""}` {
@@ -347,17 +347,17 @@ func TestCatalogVectorCompanionGeneration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, input := range []string{`[-2:1]={"7 8",9,"",NULL}`, `{{"7 8",9},{"",NULL}}`, `{}`} {
 				value := vectorUnitInput(t, old[tc.id], input)
-				oldPayload := value.array
-				oldDims, oldElements := slices.Clone(value.array.dimensions), slices.Clone(value.array.elements)
+				oldPayload := value.arrayPayload()
+				oldDims, oldElements := slices.Clone(value.arrayPayload().dimensions), slices.Clone(value.arrayPayload().elements)
 				same, err := value.MapArray(old[tc.id], func(v Value, _ *Descriptor) (Value, error) { return v, nil })
-				if err != nil || same.array != oldPayload || same.Type() != old[tc.id] {
+				if err != nil || same.arrayPayload() != oldPayload || same.Type() != old[tc.id] {
 					t.Fatal("identity map copied payload", err)
 				}
 				mapped, err := value.Retag(next[tc.id])
 				if err != nil || mapped.Type() != next[tc.id] || !slices.Equal(mapped.ArrayDimensions(), oldDims) || mapped.ArrayLen() != value.ArrayLen() {
 					t.Fatal("outer generation/shape", mapped, err)
 				}
-				if value.ArrayLen() > 0 && (&mapped.array.elements[0] == &value.array.elements[0] || mapped.array == oldPayload) {
+				if value.ArrayLen() > 0 && (&mapped.arrayPayload().elements[0] == &value.arrayPayload().elements[0] || mapped.arrayPayload() == oldPayload) {
 					t.Fatal("generation remint reused old element buffer")
 				}
 				for i := range mapped.ArrayLen() {
@@ -366,7 +366,7 @@ func TestCatalogVectorCompanionGeneration(t *testing.T) {
 						t.Fatal("vector generation/NULL", i)
 					}
 					if leaf.IsNull() {
-						if leaf.array != nil {
+						if leaf.arrayPayload() != nil {
 							t.Fatal("reminted NULL acquired payload")
 						}
 						continue
@@ -379,12 +379,12 @@ func TestCatalogVectorCompanionGeneration(t *testing.T) {
 							t.Fatal("numeric generation closure", i, j)
 						}
 					}
-					if leaf.ArrayLen() > 0 && &leaf.array.elements[0] == &previous.array.elements[0] {
+					if leaf.ArrayLen() > 0 && &leaf.arrayPayload().elements[0] == &previous.arrayPayload().elements[0] {
 						t.Fatal("numeric remint reused old backing")
 					}
 				}
 				back, err := mapped.Retag(old[tc.id])
-				if err != nil || !SameDatum(value, back) || value.array != oldPayload || !slices.Equal(value.array.dimensions, oldDims) || !slices.Equal(value.array.elements, oldElements) {
+				if err != nil || !SameDatum(value, back) || value.arrayPayload() != oldPayload || !slices.Equal(value.arrayPayload().dimensions, oldDims) || !slices.Equal(value.arrayPayload().elements, oldElements) {
 					t.Fatal("remint changed original or roundtrip", err)
 				}
 				if output, err := next[tc.id].Output(t.Context(), mapped); err != nil || output != input {
@@ -392,7 +392,7 @@ func TestCatalogVectorCompanionGeneration(t *testing.T) {
 				}
 			}
 			wholeNull, err := Null(old[tc.id]).Retag(next[tc.id])
-			if err != nil || wholeNull.Type() != next[tc.id] || !wholeNull.IsNull() || wholeNull.array != nil {
+			if err != nil || wholeNull.Type() != next[tc.id] || !wholeNull.IsNull() || wholeNull.arrayPayload() != nil {
 				t.Fatal("whole NULL generation", err)
 			}
 			value := vectorUnitInput(t, old[tc.id], `{"7 8",9,"",NULL}`)
@@ -403,11 +403,11 @@ func TestCatalogVectorCompanionGeneration(t *testing.T) {
 				}
 				return v, nil
 			})
-			if err != nil || changed.array == value.array || &changed.array.elements[0] == &value.array.elements[0] || &changed.array.dimensions[0] != &value.array.dimensions[0] || changed.ArrayElement(0).array != replacement.array {
+			if err != nil || changed.arrayPayload() == value.arrayPayload() || &changed.arrayPayload().elements[0] == &value.arrayPayload().elements[0] || &changed.arrayPayload().dimensions[0] != &value.arrayPayload().dimensions[0] || changed.ArrayElement(0).arrayPayload() != replacement.arrayPayload() {
 				t.Fatal("changed map ownership", err)
 			}
 			for i := 1; i < value.ArrayLen(); i++ {
-				if changed.ArrayElement(i) != value.ArrayElement(i) || changed.ArrayElement(i).array != value.ArrayElement(i).array {
+				if changed.ArrayElement(i) != value.ArrayElement(i) || changed.ArrayElement(i).arrayPayload() != value.ArrayElement(i).arrayPayload() {
 					t.Fatal("unchanged immutable leaf cloned", i)
 				}
 			}
@@ -424,7 +424,7 @@ func TestCatalogVectorCompanionMappingFailure(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d, vector := types[tc.id], types[tc.vector]
 			value := vectorUnitInput(t, d, `{"7 8",9}`)
-			payload := value.array
+			payload := value.arrayPayload()
 			dims, elements := slices.Clone(payload.dimensions), slices.Clone(payload.elements)
 			replacement := vectorUnitInput(t, vector, "2 3 4")
 			failure := errors.New("late vector mapping failure")
@@ -438,7 +438,7 @@ func TestCatalogVectorCompanionMappingFailure(t *testing.T) {
 					}
 					return v, nil
 				})
-				if !errors.Is(err, failure) || result.Type() != nil || result.array != nil {
+				if !errors.Is(err, failure) || result.Type() != nil || result.arrayPayload() != nil {
 					t.Fatal("late callback failure published", result, err)
 				}
 				for name, bad := range companionMalformedLeaves(t, vector, foreign[tc.vector]) {
@@ -452,20 +452,20 @@ func TestCatalogVectorCompanionMappingFailure(t *testing.T) {
 							}
 							return v, nil
 						})
-						if err == nil || result.Type() != nil || result.array != nil {
+						if err == nil || result.Type() != nil || result.arrayPayload() != nil {
 							t.Fatal("malformed callback leaf published", result, err)
 						}
 						// A forged source with an identity callback must not use
 						// SameDatum or the unchanged-map fast path to bypass checks.
-						forged := Value{typ: d, array: &arrayPayload{dimensions: []ArrayDimension{{1, 2}}, elements: []Value{elements[0], bad}}}
+						forged := Value{typ: d, payload: &arrayPayload{dimensions: []ArrayDimension{{1, 2}}, elements: []Value{elements[0], bad}}}
 						result, err = forged.MapArray(d, func(v Value, _ *Descriptor) (Value, error) { return v, nil })
-						if err == nil || result.Type() != nil || result.array != nil || forged.ArrayElement(0) != elements[0] || forged.ArrayElement(1) != bad {
+						if err == nil || result.Type() != nil || result.arrayPayload() != nil || forged.ArrayElement(0) != elements[0] || forged.ArrayElement(1) != bad {
 							t.Fatal("identity map admitted malformed nested payload", err)
 						}
 					})
 				}
 			}
-			if value.array != payload || !slices.Equal(payload.dimensions, dims) || !slices.Equal(payload.elements, elements) {
+			if value.arrayPayload() != payload || !slices.Equal(payload.dimensions, dims) || !slices.Equal(payload.elements, elements) {
 				t.Fatal("failed mapping mutated source backing")
 			}
 			if output, err := d.Output(t.Context(), value); err != nil || output != `{"7 8",9}` {

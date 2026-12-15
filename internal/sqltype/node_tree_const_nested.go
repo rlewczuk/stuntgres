@@ -17,11 +17,11 @@ func releaseAlignment(d *Descriptor) int {
 
 func (w *releaseDatumWriter) array(v Value) error {
 	d := v.typ.BaseType()
-	if v.array == nil || d.element == nil {
+	if v.arrayPayload() == nil || d.element == nil {
 		return fmt.Errorf("invalid PostgreSQL array Const")
 	}
 	origin := w.at - 4
-	dims, values := v.array.dimensions, v.array.elements
+	dims, values := v.arrayPayload().dimensions, v.arrayPayload().elements
 	nulls := false
 	for _, value := range values {
 		if err := w.ctx.Err(); err != nil {
@@ -114,7 +114,7 @@ func (w *releaseDatumWriter) packedMember(origin int, v Value) error {
 
 func (w *releaseDatumWriter) composite(v Value) error {
 	d := v.typ.BaseType()
-	if v.composite == nil || len(v.composite.fields) != len(d.composite.members) {
+	if v.compositePayload() == nil || len(v.compositePayload().fields) != len(d.composite.members) {
 		return fmt.Errorf("invalid PostgreSQL composite Const")
 	}
 	origin := w.at - 4
@@ -125,11 +125,11 @@ func (w *releaseDatumWriter) composite(v Value) error {
 			return err
 		}
 		natts = max(natts, member.Attribute)
-		if v.composite.fields[i].typ != member.Usage.Type {
+		if v.compositePayload().fields[i].typ != member.Usage.Type {
 			return fmt.Errorf("foreign PostgreSQL composite field")
 		}
-		nulls = nulls || v.composite.fields[i].null
-		varwidth = varwidth || !v.composite.fields[i].null && member.Usage.Type.AttributeFacts().Length < 0
+		nulls = nulls || v.compositePayload().fields[i].null
+		varwidth = varwidth || !v.compositePayload().fields[i].null && member.Usage.Type.AttributeFacts().Length < 0
 	}
 	// Gaps are retained dropped attributes and therefore NULL bitmap members.
 	nulls = nulls || int(natts) != len(d.composite.members)
@@ -172,7 +172,7 @@ func (w *releaseDatumWriter) composite(v Value) error {
 		}
 		if w.data != nil {
 			for i, member := range d.composite.members {
-				if !v.composite.fields[i].null {
+				if !v.compositePayload().fields[i].null {
 					n := int(member.Attribute) - 1
 					w.data[bitmap+n/8] |= 1 << uint(n%8)
 				}
@@ -185,7 +185,7 @@ func (w *releaseDatumWriter) composite(v Value) error {
 	if w.data != nil {
 		w.data[hoff] = byte(w.at - origin)
 	}
-	for _, field := range v.composite.fields {
+	for _, field := range v.compositePayload().fields {
 		if err := w.ctx.Err(); err != nil {
 			return err
 		}
@@ -230,12 +230,12 @@ func (w *releaseDatumWriter) rangeValue(v Value) error {
 	return w.word(1, uint64(v.rangeDatum.flags))
 }
 func (w *releaseDatumWriter) multirangeValue(v Value) error {
-	if v.multirange == nil {
+	if v.multirangePayload() == nil {
 		return fmt.Errorf("invalid PostgreSQL multirange Const")
 	}
 	d := v.typ.BaseType()
 	origin := w.at - 4
-	n := len(v.multirange.members)
+	n := len(v.multirangePayload().members)
 	if err := w.word(4, uint64(d.id)); err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func (w *releaseDatumWriter) multirangeValue(v Value) error {
 	if err != nil {
 		return err
 	}
-	for _, member := range v.multirange.members {
+	for _, member := range v.multirangePayload().members {
 		if err := w.word(1, uint64(member.flags)); err != nil {
 			return err
 		}
@@ -279,21 +279,21 @@ func (w *releaseDatumWriter) multirangeValue(v Value) error {
 	return nil
 }
 func (w *releaseDatumWriter) ltree(v Value) error {
-	if v.installed.ltree == nil {
+	if v.ltreePayload() == nil {
 		return fmt.Errorf("invalid PostgreSQL ltree Const")
 	}
 	origin := w.at - 4
-	if err := w.word(2, uint64(len(v.installed.ltree.labels))); err != nil {
+	if err := w.word(2, uint64(len(v.ltreePayload().labels))); err != nil {
 		return err
 	}
 	if err := w.align(origin, 8); err != nil {
 		return err
 	}
-	for _, span := range v.installed.ltree.labels {
+	for _, span := range v.ltreePayload().labels {
 		if err := w.word(2, uint64(span.end-span.start)); err != nil {
 			return err
 		}
-		if err := w.text(v.installed.ltree.text[span.start:span.end]); err != nil {
+		if err := w.text(v.ltreePayload().text[span.start:span.end]); err != nil {
 			return err
 		}
 		if err := w.align(origin, 8); err != nil {

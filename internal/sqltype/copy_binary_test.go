@@ -247,7 +247,7 @@ func binaryReviewSpecialNative(t *testing.T) {
 					if !actual.validRange() || actual.rangeDatum != textual.rangeDatum {
 						t.Fatal("binary/text range identity", actual)
 					}
-				} else if !actual.validMultirange() || len(actual.multirange.members) != 1 || actual.multirange.members[0] != textual.multirange.members[0] {
+				} else if !actual.validMultirange() || len(actual.multirangePayload().members) != 1 || actual.multirangePayload().members[0] != textual.multirangePayload().members[0] {
 					t.Fatal("binary/text multirange identity", actual)
 				}
 				out, err := nested.d.Output(ctx, actual)

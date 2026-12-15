@@ -103,10 +103,10 @@ func (p RangeAggregate) AdvanceWithEnvironment(ctx context.Context, s *RangeAggr
 		}
 		return ctx.Err()
 	}
-	if v.multirange == nil {
+	if v.multirangePayload() == nil {
 		return fmt.Errorf("invalid multirange aggregate datum")
 	}
-	incoming := v.multirange.members
+	incoming := v.multirangePayload().members
 	if p.operation == RangeAggregateUnion {
 		s.members = slices.Grow(s.members, len(incoming))
 		for len(incoming) != 0 {
@@ -207,7 +207,7 @@ func (p RangeAggregate) finalize(ctx context.Context, s *RangeAggregateState, en
 					return Value{}, err
 				}
 			}
-			result = Value{typ: p.result, multirange: &multirangePayload{members: members}}
+			result = Value{typ: p.result, payload: &multirangePayload{members: members}}
 		}
 	}
 	if err := ctx.Err(); err != nil {

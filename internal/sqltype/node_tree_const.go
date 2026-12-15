@@ -174,14 +174,14 @@ func (w *releaseDatumWriter) cubeValue(v Value) error {
 	if !v.validCube() {
 		return fmt.Errorf("invalid PostgreSQL cube Const")
 	}
-	header := uint64(v.installed.cube.dimension)
-	if v.installed.cube.point {
+	header := uint64(v.cubePayload().dimension)
+	if v.cubePayload().point {
 		header |= 0x80000000
 	}
 	if err := w.word(4, header); err != nil {
 		return err
 	}
-	for _, coordinate := range v.installed.cube.coordinates {
+	for _, coordinate := range v.cubePayload().coordinates {
 		if err := w.word(8, releaseFloat8Bits(coordinate)); err != nil {
 			return err
 		}
@@ -269,25 +269,25 @@ func (w *releaseDatumWriter) datum(v Value) error {
 		return w.word(int(d.AttributeFacts().Length), bits)
 	}
 	if d.IsSeg() {
-		if !v.installed.seg.valid() {
+		if !v.segPayload().valid() {
 			return fmt.Errorf("invalid PostgreSQL seg Const")
 		}
-		if err := w.word(4, uint64(v.installed.seg.LowerBits)); err != nil {
+		if err := w.word(4, uint64(v.segPayload().LowerBits)); err != nil {
 			return err
 		}
-		if err := w.word(4, uint64(v.installed.seg.UpperBits)); err != nil {
+		if err := w.word(4, uint64(v.segPayload().UpperBits)); err != nil {
 			return err
 		}
-		if err := w.word(1, uint64(v.installed.seg.LowerDigits)); err != nil {
+		if err := w.word(1, uint64(v.segPayload().LowerDigits)); err != nil {
 			return err
 		}
-		if err := w.word(1, uint64(v.installed.seg.UpperDigits)); err != nil {
+		if err := w.word(1, uint64(v.segPayload().UpperDigits)); err != nil {
 			return err
 		}
-		if err := w.word(1, uint64(v.installed.seg.LowerMarker)); err != nil {
+		if err := w.word(1, uint64(v.segPayload().LowerMarker)); err != nil {
 			return err
 		}
-		return w.word(1, uint64(v.installed.seg.UpperMarker))
+		return w.word(1, uint64(v.segPayload().UpperMarker))
 	}
 	switch d.id {
 	case Float8:
@@ -309,7 +309,7 @@ func (w *releaseDatumWriter) datum(v Value) error {
 		if !v.validXML() {
 			return fmt.Errorf("invalid PostgreSQL XML Const")
 		}
-		return w.text(v.xml.result.Original())
+		return w.text(v.xmlPayload().result.Original())
 	case Bit, VarBit:
 		if err := w.word(4, uint64(len(v.text))); err != nil {
 			return err
@@ -343,19 +343,19 @@ func (w *releaseDatumWriter) datum(v Value) error {
 		}
 		return nil
 	case PgSnapshot, TxidSnapshot:
-		if v.snapshot == nil {
+		if v.snapshotPayload() == nil {
 			return fmt.Errorf("invalid PostgreSQL snapshot Const")
 		}
-		if err := w.word(4, uint64(len(v.snapshot.members))); err != nil {
+		if err := w.word(4, uint64(len(v.snapshotPayload().members))); err != nil {
 			return err
 		}
-		if err := w.word(8, v.snapshot.xmin); err != nil {
+		if err := w.word(8, v.snapshotPayload().xmin); err != nil {
 			return err
 		}
-		if err := w.word(8, v.snapshot.xmax); err != nil {
+		if err := w.word(8, v.snapshotPayload().xmax); err != nil {
 			return err
 		}
-		for _, n := range v.snapshot.members {
+		for _, n := range v.snapshotPayload().members {
 			if err := w.word(8, n); err != nil {
 				return err
 			}

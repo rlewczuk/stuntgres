@@ -71,7 +71,7 @@ func HstorePopulateRecord(ctx context.Context, base Value, source *Descriptor, r
 	if !base.null && !base.validCompositePayload() {
 		return Value{}, fmt.Errorf("invalid hstore record payload")
 	}
-	if !base.null && len(replacements.installed.hstore.pairs) == 0 {
+	if !base.null && len(replacements.hstorePayload().pairs) == 0 {
 		if original.IsDeferredRecord() {
 			return RecordValue(original, base)
 		}
@@ -102,7 +102,7 @@ func HstorePopulateRecord(ctx context.Context, base Value, source *Descriptor, r
 		}
 		if fields == nil {
 			fields = make([]Value, shape.CompositeLen())
-			copy(fields, base.composite.fields)
+			copy(fields, base.compositePayload().fields)
 		}
 		fields[i] = value
 	}

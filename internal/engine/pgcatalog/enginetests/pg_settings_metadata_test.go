@@ -137,7 +137,7 @@ func TestPGSettingsProducerOwnership(t *testing.T) {
 	if got, err := second[0][11].ArrayElement(0).Text(); err != nil || got != "changed" {
 		t.Fatal("fresh capture did not observe changed input", got, err)
 	}
-	if reflect.ValueOf(array).FieldByName("array").Pointer() == reflect.ValueOf(second[0][11]).FieldByName("array").Pointer() {
+	if reflect.ValueOf(array).FieldByName("payload").Elem().Pointer() == reflect.ValueOf(second[0][11]).FieldByName("payload").Elem().Pointer() {
 		t.Fatal("captures share mutable array backing")
 	}
 	check(array)

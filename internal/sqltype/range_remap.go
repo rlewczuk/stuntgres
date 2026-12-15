@@ -90,15 +90,15 @@ func (v Value) MapRange(target *Descriptor, mode RangeMapMode, leaf func(Value, 
 	}
 	var members []rangeDatum
 	if force {
-		members = make([]rangeDatum, len(v.multirange.members))
+		members = make([]rangeDatum, len(v.multirangePayload().members))
 	}
-	for i, datum := range v.multirange.members {
+	for i, datum := range v.multirangePayload().members {
 		mapped, err := mapDatum(datum)
 		if err != nil {
 			return Value{}, err
 		}
 		if members == nil && mapped != datum {
-			members = append([]rangeDatum(nil), v.multirange.members...)
+			members = append([]rangeDatum(nil), v.multirangePayload().members...)
 		}
 		if members != nil {
 			members[i] = mapped
@@ -107,5 +107,5 @@ func (v Value) MapRange(target *Descriptor, mode RangeMapMode, leaf func(Value, 
 	if members == nil && !force {
 		return v, nil
 	}
-	return Value{typ: target, multirange: &multirangePayload{members: members}}, nil
+	return Value{typ: target, payload: &multirangePayload{members: members}}, nil
 }

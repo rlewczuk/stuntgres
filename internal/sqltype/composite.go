@@ -176,7 +176,7 @@ func CompositeValue(d *Descriptor, fields []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	v.composite.fields = slices.Clone(fields)
+	v.compositePayload().fields = slices.Clone(fields)
 	return v, nil
 }
 func OwnedCompositeValue(d *Descriptor, fields []Value) (Value, error) {
@@ -188,21 +188,21 @@ func OwnedCompositeValue(d *Descriptor, fields []Value) (Value, error) {
 			return Value{}, fmt.Errorf("foreign composite field generation")
 		}
 	}
-	return Value{typ: d, composite: &compositePayload{fields: fields, shape: d}}, nil
+	return Value{typ: d, payload: &compositePayload{fields: fields, shape: d}}, nil
 }
 func (v Value) CompositeLen() int {
-	if v.null || v.composite == nil {
+	if v.null || v.compositePayload() == nil {
 		return 0
 	}
-	return len(v.composite.fields)
+	return len(v.compositePayload().fields)
 }
-func (v Value) CompositeField(i int) Value { return v.composite.fields[i] }
+func (v Value) CompositeField(i int) Value { return v.compositePayload().fields[i] }
 
 func (v Value) validCompositePayload() bool {
-	if v.typ == nil || !v.typ.BaseType().IsComposite() || v.composite == nil || len(v.composite.fields) != v.typ.BaseType().CompositeLen() {
+	if v.typ == nil || !v.typ.BaseType().IsComposite() || v.compositePayload() == nil || len(v.compositePayload().fields) != v.typ.BaseType().CompositeLen() {
 		return false
 	}
-	for i, field := range v.composite.fields {
+	for i, field := range v.compositePayload().fields {
 		if field.typ != v.typ.BaseType().composite.members[i].Usage.Type {
 			return false
 		}
@@ -222,7 +222,7 @@ func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descripto
 			return ResultNull(target.Usage()), nil
 		}
 		var fields []Value
-		for i, old := range v.composite.fields {
+		for i, old := range v.compositePayload().fields {
 			next, err := transform(old, target.CompositeMember(i).Usage.Type)
 			if err != nil {
 				return Value{}, err
@@ -231,7 +231,7 @@ func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descripto
 				return Value{}, fmt.Errorf("invalid mapped statistic field")
 			}
 			if next != old && fields == nil {
-				fields = slices.Clone(v.composite.fields)
+				fields = slices.Clone(v.compositePayload().fields)
 			}
 			if fields != nil {
 				fields[i] = next
@@ -265,7 +265,7 @@ func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descripto
 				return Value{}, fmt.Errorf("missing composite transformation")
 			}
 			var err error
-			next, err = transform(v.composite.fields[at], member.Usage.Type)
+			next, err = transform(v.compositePayload().fields[at], member.Usage.Type)
 			if err != nil {
 				return Value{}, err
 			}
@@ -275,8 +275,8 @@ func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descripto
 		} else {
 			next = Null(member.Usage.Type)
 		}
-		if fields == nil && (!found || at != i || next.typ != v.composite.fields[i].typ || next != v.composite.fields[i] && !SameDatum(next, v.composite.fields[i])) {
-			fields = slices.Clone(v.composite.fields)
+		if fields == nil && (!found || at != i || next.typ != v.compositePayload().fields[i].typ || next != v.compositePayload().fields[i] && !SameDatum(next, v.compositePayload().fields[i])) {
+			fields = slices.Clone(v.compositePayload().fields)
 		}
 		if fields != nil {
 			fields[i] = next
@@ -284,7 +284,7 @@ func (v Value) MapComposite(target *Descriptor, transform func(Value, *Descripto
 	}
 	v.typ = target
 	if fields != nil {
-		v.composite = &compositePayload{fields: fields}
+		v.payload = &compositePayload{fields: fields}
 	}
 	return v, nil
 }
@@ -435,11 +435,11 @@ func (d *Descriptor) compositeOutput(ctx context.Context, v Value, env OutputEnv
 }
 
 func (w *datumTextWriter) composite(v Value) error {
-	if v.composite == nil {
+	if v.compositePayload() == nil {
 		return fmt.Errorf("missing composite payload")
 	}
 	w.byte('(')
-	for i, field := range v.composite.fields {
+	for i, field := range v.compositePayload().fields {
 		if err := w.ctx.Err(); err != nil {
 			return err
 		}

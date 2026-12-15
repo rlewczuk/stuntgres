@@ -19,14 +19,14 @@ func TestPathDatum(t *testing.T) {
 		}
 	}
 	copy := a
-	if copy.path != a.path || !SameDatum(a, copy) {
+	if copy.pathPayload() != a.pathPayload() || !SameDatum(a, copy) {
 		t.Fatal("Value copy changed immutable payload")
 	}
 	reowned, err := a.Retag(testTypes()[Path])
-	if err != nil || reowned.path != a.path {
+	if err != nil || reowned.pathPayload() != a.pathPayload() {
 		t.Fatal("Retag copied or lost immutable payload", err)
 	}
-	if math.Float64bits(a.path.points[0][0]) != math.Float64bits(math.Copysign(0, -1)) {
+	if math.Float64bits(a.pathPayload().points[0][0]) != math.Float64bits(math.Copysign(0, -1)) {
 		t.Fatal("signed zero lost")
 	}
 	separate := boxUnitInput(t, d, "[(-0,2),(3,4),(3,4)]")
@@ -36,7 +36,7 @@ func TestPathDatum(t *testing.T) {
 	if _, err := (Value{typ: d}).Retag(d); err == nil {
 		t.Fatal("missing payload admitted")
 	}
-	if _, err := (Value{typ: d, path: &pathPayload{}}).Retag(d); err == nil {
+	if _, err := (Value{typ: d, payload: &pathPayload{}}).Retag(d); err == nil {
 		t.Fatal("empty payload admitted")
 	}
 }

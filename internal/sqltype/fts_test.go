@@ -32,7 +32,7 @@ func TestFTSTypedValue(t *testing.T) {
 		if err != nil || copy.Type() != fresh {
 			t.Fatal(copy, err)
 		}
-		if v.ftsVector != copy.ftsVector || v.ftsQuery != copy.ftsQuery {
+		if v.ftsVectorPayload() != copy.ftsVectorPayload() || v.ftsQueryPayload() != copy.ftsQueryPayload() {
 			t.Fatal("retag copied payload")
 		}
 		other, err := d.Input(ctx, "'a'", -1)
@@ -53,9 +53,9 @@ func TestFTSTypedValue(t *testing.T) {
 		}
 		zero := Value{typ: d}
 		if id == TSVector {
-			zero.ftsVector = new(fts.Vector)
+			zero.payload = new(fts.Vector)
 		} else {
-			zero.ftsQuery = new(fts.Query)
+			zero.payload = new(fts.Query)
 		}
 		if _, err := d.Output(ctx, zero); err == nil {
 			t.Fatal("zero payload output")

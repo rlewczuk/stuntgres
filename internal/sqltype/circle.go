@@ -194,5 +194,5 @@ func (d *Descriptor) circleInput(text string) (Value, error) {
 	if s.pos != len(text) {
 		return Value{}, circleSyntax(text)
 	}
-	return Value{typ: d, circle: circleDatum{x, y, radius}}, nil
+	return Value{typ: d, payload: circleDatum{x, y, radius}}, nil
 }

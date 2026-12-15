@@ -89,7 +89,7 @@ func (op IntarraySliceOperation) Eval(ctx context.Context, arguments []Value, fo
 		return OwnedArrayValue(result, []ArrayDimension{{Lower: 1, Length: 1}}, []Value{arguments[0]})
 	}
 	array := arguments[0]
-	if array.array == nil {
+	if array.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing intarray payload")
 	}
 	if op == IntarrayIcount {
@@ -100,7 +100,7 @@ func (op IntarraySliceOperation) Eval(ctx context.Context, arguments []Value, fo
 		return Value{}, err
 	}
 	if op == IntarrayIdx {
-		for i, element := range array.array.elements {
+		for i, element := range array.arrayPayload().elements {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}

@@ -45,7 +45,7 @@ func CubeDimensionCount(d *Descriptor, value Value) (int, error) {
 	if !d.IsCube() || value.typ != d || value.null || !value.validCube() {
 		return 0, fmt.Errorf("invalid cube inquiry operand")
 	}
-	return value.installed.cube.dimension, nil
+	return value.cubePayload().dimension, nil
 }
 
 // CubeInfo reports dimension and geometric point status, not the raw storage
@@ -55,7 +55,7 @@ func CubeInfo(d *Descriptor, value Value) (dimension int, point bool, err error)
 	if err != nil {
 		return 0, false, err
 	}
-	return dimension, value.installed.cube.isPoint(), nil
+	return dimension, value.cubePayload().isPoint(), nil
 }
 
 // ConstructCube builds a payload directly from already-coerced formal values.
@@ -80,7 +80,7 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 	for i, arg := range args {
 		valid := arg.typ != nil && arg.typ.ID() == Float8
 		if operation == CubeArray || operation == CubeArrays {
-			valid = arg.typ != nil && arg.typ.IsArray() && arg.typ.Element().ID() == Float8 && (arg.null || arg.array != nil)
+			valid = arg.typ != nil && arg.typ.IsArray() && arg.typ.Element().ID() == Float8 && (arg.null || arg.arrayPayload() != nil)
 		} else if (operation == CubeExtend || operation == CubeExtendPair) && i == 0 {
 			valid = arg.typ == d && (arg.null || arg.validCube())
 		}
@@ -136,7 +136,7 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 			}
 		}
 	case CubeExtend, CubeExtendPair:
-		base := args[0].installed.cube
+		base := args[0].cubePayload()
 		n, point = base.dimension+1, base.point
 		if n > 100 {
 			return Value{}, cubeConstructionLimit("can't extend cube")
@@ -164,5 +164,5 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 	}
 	owned := make([]float64, coordinates)
 	copy(owned, scratch[:coordinates])
-	return Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: n, point: point, coordinates: owned}}}, nil
+	return Value{typ: d, payload: &cubePayload{dimension: n, point: point, coordinates: owned}}, nil
 }

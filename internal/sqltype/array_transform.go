@@ -322,7 +322,7 @@ func (p ArraySortPlan) Evaluate(ctx context.Context, a Value, descending, nullsF
 		return Value{}, err
 	}
 	s := arrayBlockSorter{
-		ctx: ctx, values: slices.Clone(a.array.elements), width: a.ArrayLen() / int(a.ArrayDimension(0).Length),
+		ctx: ctx, values: slices.Clone(a.arrayPayload().elements), width: a.ArrayLen() / int(a.ArrayDimension(0).Length),
 		leaf: p.leaf, input: input, descending: descending, nullsFirst: nullsFirst, scalar: a.ArrayRank() == 1,
 	}
 	sort.Sort(&s)

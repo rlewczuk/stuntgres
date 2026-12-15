@@ -12,29 +12,29 @@ func catalogVectorDatumSize(ctx context.Context, v Value) (int, error) {
 	if !v.validCatalogVectorPayload() {
 		return 0, nativeLayoutError()
 	}
-	return 24 + len(v.array.elements)*int(d.element.PostgreSQLTypeLength()), nil
+	return 24 + len(v.arrayPayload().elements)*int(d.element.PostgreSQLTypeLength()), nil
 }
 
 // Arrays flatten/detoast elements and use nominal alignment, not tuple short
 // packing. ARR_OVERHEAD_* includes dimensions, lower bounds and a NULL bitmap.
 // construct_md_array aligns occupied length after every non-NULL element.
 func arrayDatumSize(ctx context.Context, v Value) (int, error) {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return 0, nativeLayoutError()
 	}
-	n := 16 + 8*len(v.array.dimensions)
+	n := 16 + 8*len(v.arrayPayload().dimensions)
 	nulls := false
-	for _, e := range v.array.elements {
+	for _, e := range v.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
 		nulls = nulls || e.null
 	}
 	if nulls {
-		n += (len(v.array.elements) + 7) / 8
+		n += (len(v.arrayPayload().elements) + 7) / 8
 	}
 	n = datumAlign(n, 8)
-	for _, e := range v.array.elements {
+	for _, e := range v.arrayPayload().elements {
 		if e.null {
 			continue
 		}
@@ -50,21 +50,21 @@ func arrayDatumSize(ctx context.Context, v Value) (int, error) {
 // HeapTupleHeaderData ends at byte 23. Gaps in the stable attribute numbers
 // represent dropped attributes and consume NULL bitmap bits, not datum bytes.
 func compositeDatumSize(ctx context.Context, v Value) (int, error) {
-	if v.composite == nil {
+	if v.compositePayload() == nil {
 		return 0, nativeLayoutError()
 	}
-	d := v.composite.shape
+	d := v.compositePayload().shape
 	if d == nil {
 		d = v.typ
 	}
 	d = d.BaseType()
-	if d == nil || d.composite == nil || len(v.composite.fields) != len(d.composite.members) {
+	if d == nil || d.composite == nil || len(v.compositePayload().fields) != len(d.composite.members) {
 		return 0, nativeLayoutError()
 	}
 	members := d.composite.members
 	natts, nulls := 0, false
 	for i, member := range members {
-		nulls = nulls || int(member.Attribute) != i+1 || v.composite.fields[i].null
+		nulls = nulls || int(member.Attribute) != i+1 || v.compositePayload().fields[i].null
 		natts = max(natts, int(member.Attribute))
 	}
 	n := 23
@@ -76,7 +76,7 @@ func compositeDatumSize(ctx context.Context, v Value) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		e := v.composite.fields[i]
+		e := v.compositePayload().fields[i]
 		if e.null {
 			continue
 		}
@@ -142,14 +142,14 @@ func rangeDatumSize(ctx context.Context, d *Descriptor, r rangeDatum, n int, fla
 }
 
 func multirangeDatumSize(ctx context.Context, v Value) (int, error) {
-	if v.multirange == nil {
+	if v.multirangePayload() == nil {
 		return 0, nativeLayoutError()
 	}
 	d := v.typ.BaseType().multirangeRange
-	count := len(v.multirange.members)
+	count := len(v.multirangePayload().members)
 	alignment := datumAlignment(d.rangeSubtype)
 	n := datumAlign(12+4*max(count-1, 0)+count, alignment)
-	for _, r := range v.multirange.members {
+	for _, r := range v.multirangePayload().members {
 		s, err := rangeDatumSize(ctx, d, r, 0, false)
 		if err != nil {
 			return 0, err
@@ -166,33 +166,33 @@ func labelDatumSize(ctx context.Context, v Value) (int, error) {
 	n := 0
 	switch {
 	case d.IsLtree():
-		if v.installed.ltree == nil {
+		if v.ltreePayload() == nil {
 			return 0, nativeLayoutError()
 		}
 		n = 8
-		for _, label := range v.installed.ltree.labels {
+		for _, label := range v.ltreePayload().labels {
 			if err := ctx.Err(); err != nil {
 				return 0, err
 			}
 			n += datumAlign(2+label.end-label.start, 8)
 		}
 	case d.IsLquery():
-		if v.installed.lquery == nil {
+		if v.lqueryPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		n = 16 + 16*len(v.installed.lquery.levels)
-		for _, label := range v.installed.lquery.alternatives {
+		n = 16 + 16*len(v.lqueryPayload().levels)
+		for _, label := range v.lqueryPayload().alternatives {
 			if err := ctx.Err(); err != nil {
 				return 0, err
 			}
 			n += 8 + datumAlign(label.end-label.start, 8)
 		}
 	case d.IsLtxtquery():
-		if v.installed.ltxtquery == nil {
+		if v.ltxtqueryPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		n = 8 + 12*len(v.installed.ltxtquery.nodes)
-		for _, item := range v.installed.ltxtquery.nodes {
+		n = 8 + 12*len(v.ltxtqueryPayload().nodes)
+		for _, item := range v.ltxtqueryPayload().nodes {
 			if err := ctx.Err(); err != nil {
 				return 0, err
 			}
@@ -201,10 +201,10 @@ func labelDatumSize(ctx context.Context, v Value) (int, error) {
 			}
 		}
 	case d.IsQueryInt():
-		if v.installed.queryInt == nil {
+		if v.queryIntPayload() == nil {
 			return 0, nativeLayoutError()
 		}
-		n = 8 + 8*len(v.installed.queryInt.nodes)
+		n = 8 + 8*len(v.queryIntPayload().nodes)
 	}
 	return n, ctx.Err()
 }

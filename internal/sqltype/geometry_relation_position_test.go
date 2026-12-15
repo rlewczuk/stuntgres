@@ -156,11 +156,11 @@ func TestGeometryPositionPredicates(t *testing.T) {
 	}
 	// Raw BOX component replacement must not be undone by predicate evaluation.
 	a := circleUnitInput(t, types[Box], "(2,2),(0,0)")
-	a.geometry = &geometryPayload{coordinates: [4]float64{-5, -6, 0, 0}}
+	a.payload = &geometryPayload{coordinates: [4]float64{-5, -6, 0, 0}}
 	for _, op := range []string{"<<", "<<|"} {
 		p := relationUnitPlan(t, types, op, Box, Box)
 		v, err := p.Evaluate(context.Background(), [2]Value{a, circleUnitInput(t, types[Box], "(0,0),(-1,-1)")})
-		if err != nil || !v.boolean || a.geometry.coordinates != ([4]float64{-5, -6, 0, 0}) {
+		if err != nil || !v.boolean || a.geometryPayload().coordinates != ([4]float64{-5, -6, 0, 0}) {
 			t.Fatal("raw corners", v, err)
 		}
 	}
@@ -221,13 +221,13 @@ func TestGeometryPositionPlanAuthority(t *testing.T) {
 	}
 	p := relationUnitPlan(t, types, "<<", Polygon, Polygon)
 	values := [2]Value{circleUnitInput(t, types[Polygon], "((0,0),(1,1),(2,2),(3,3))"), circleUnitInput(t, types[Polygon], "((5,5),(6,6))")}
-	before := [2][]polygonPoint{slices.Clone(values[0].polygon.points), slices.Clone(values[1].polygon.points)}
+	before := [2][]polygonPoint{slices.Clone(values[0].polygonPayload().points), slices.Clone(values[1].polygonPayload().points)}
 	ctx := &measureCancelContext{Context: context.Background(), remaining: 3}
 	if v, err := p.Evaluate(ctx, values); !errors.Is(err, context.Canceled) || v != (Value{}) {
 		t.Fatal("bounds traversal cancellation", v, err)
 	}
 	for i := range values {
-		if !slices.Equal(values[i].polygon.points, before[i]) {
+		if !slices.Equal(values[i].polygonPayload().points, before[i]) {
 			t.Fatal("position evaluation mutated input")
 		}
 	}

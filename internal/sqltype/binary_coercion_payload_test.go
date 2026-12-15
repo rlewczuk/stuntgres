@@ -84,7 +84,7 @@ func TestCastDefinitionBinaryPayload(t *testing.T) {
 	t.Run("geometry", func(t *testing.T) {
 		v := input(Lseg, "[(0,1),(3,4)]")
 		box := castBinaryUnitApply(t, v, types[Box])
-		if box.geometry != v.geometry || box.geometry.coordinates != [4]float64{0, 1, 3, 4} {
+		if box.geometryPayload() != v.geometryPayload() || box.geometryPayload().coordinates != [4]float64{0, 1, 3, 4} {
 			t.Fatal("BOX input normalization replaced raw pair order")
 		}
 		back := castBinaryUnitApply(t, box, types[Lseg])
@@ -93,14 +93,14 @@ func TestCastDefinitionBinaryPayload(t *testing.T) {
 		}
 		line := input(Line, "{2,3,4}")
 		circle := castBinaryUnitApply(t, line, types[Circle])
-		if circle.circle != (circleDatum{2, 3, 4}) {
+		if circle.circlePayload() != (circleDatum{2, 3, 4}) {
 			t.Fatal("LINE triple was normalized", circle)
 		}
 		if !SameDatum(line, castBinaryUnitApply(t, circle, types[Line])) {
 			t.Fatal("triple roundtrip changed payload")
 		}
 		// Signed-zero and NaN payloads are words, not geometric equality.
-		raw := Value{typ: types[Line], geometry: &geometryPayload{coordinates: [4]float64{math.Float64frombits(0x7ff8000000000001), math.Copysign(0, -1), math.Inf(1)}}}
+		raw := Value{typ: types[Line], payload: &geometryPayload{coordinates: [4]float64{math.Float64frombits(0x7ff8000000000001), math.Copysign(0, -1), math.Inf(1)}}}
 		if !SameDatum(raw, castBinaryUnitApply(t, castBinaryUnitApply(t, raw, types[Circle]), types[Line])) {
 			t.Fatal("triple mapping changed IEEE payloads")
 		}
@@ -211,7 +211,7 @@ func TestCastDefinitionNegativeCircleBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	circle, err := p.Apply(ctx, source)
-	if err != nil || circle.circle != (circleDatum{1, 2, -3}) || !circle.RequiresCircleConstructorReplay() {
+	if err != nil || circle.circlePayload() != (circleDatum{1, 2, -3}) || !circle.RequiresCircleConstructorReplay() {
 		t.Fatalf("signed radius changed or replay lost: %v, %v", circle, err)
 	}
 	if text, err := types[Circle].Output(ctx, circle); err != nil || text != "<(1,2),-3>" {

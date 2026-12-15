@@ -46,9 +46,21 @@ func captureExtensionCatalog(in Input) ([][]sqltype.Value, error) {
 	}
 	descriptors := make([]catalog.Descriptor, 0)
 	for _, d := range view.Descriptors() {
-		if d.Address().ClassID == source.Address().ObjectID {
-			descriptors = append(descriptors, d)
+		if d.Address().ClassID != source.Address().ObjectID {
+			continue
 		}
+		if procedure, ok := d.(*catalog.Procedure); ok {
+			if in.Keep.Rejects(procedureOIDColumn, func() (sqltype.Value, error) {
+				return sqltype.OIDValue(source.Columns[procedureOIDColumn].Usage.Type, uint32(procedure.Address().ObjectID))
+			}) || in.Keep.Rejects(procedureNameColumn, func() (sqltype.Value, error) {
+				return sqltype.String(source.Columns[procedureNameColumn].Usage.Type, procedure.Name()), nil
+			}) || in.Keep.Rejects(procedureNamespaceColumn, func() (sqltype.Value, error) {
+				return sqltype.OIDValue(source.Columns[procedureNamespaceColumn].Usage.Type, uint32(procedure.Namespace().ObjectID))
+			}) {
+				continue
+			}
+		}
+		descriptors = append(descriptors, d)
 	}
 	sort.Slice(descriptors, func(i, j int) bool { return descriptors[i].Address().ObjectID < descriptors[j].Address().ObjectID })
 	rows := make([][]sqltype.Value, 0, len(descriptors))
@@ -57,11 +69,6 @@ func captureExtensionCatalog(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		if procedure, ok := descriptor.(*catalog.Procedure); ok {
-			if in.Keep.Rejects(procedureOIDColumn, func() (sqltype.Value, error) {
-				return sqltype.OIDValue(source.Columns[procedureOIDColumn].Usage.Type, uint32(procedure.Address().ObjectID))
-			}) {
-				continue
-			}
 			row, err := procedureRow(in, procedure)
 			if err != nil {
 				return nil, err

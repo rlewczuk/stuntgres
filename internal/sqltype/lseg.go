@@ -59,5 +59,5 @@ func (d *Descriptor) lsegInput(text string) (Value, error) {
 	if s.pos != len(text) {
 		return Value{}, lsegSyntax(text)
 	}
-	return Value{typ: d, geometry: &geometryPayload{coordinates: coordinates}}, nil
+	return Value{typ: d, payload: &geometryPayload{coordinates: coordinates}}, nil
 }

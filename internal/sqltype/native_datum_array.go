@@ -7,13 +7,13 @@ import (
 
 func (w *nativeDatumWriter) array(v Value) error {
 	d := v.typ.BaseType()
-	if v.array == nil || d.element == nil {
+	if v.arrayPayload() == nil || d.element == nil {
 		return fmt.Errorf("invalid native array")
 	}
 	// Origin includes the omitted outer varlena header.
 	origin := w.at - 4
-	dims := v.array.dimensions
-	values := v.array.elements
+	dims := v.arrayPayload().dimensions
+	values := v.arrayPayload().elements
 	nullable := false
 	for _, e := range values {
 		if err := w.ctx.Err(); err != nil {
@@ -96,14 +96,14 @@ func (w *nativeDatumWriter) cubeDatum(v Value) error {
 	if !v.validCube() {
 		return fmt.Errorf("invalid native cube")
 	}
-	header := uint64(v.installed.cube.dimension)
-	if v.installed.cube.point {
+	header := uint64(v.cubePayload().dimension)
+	if v.cubePayload().point {
 		header |= 0x80000000
 	}
 	if err := w.word(4, header); err != nil {
 		return err
 	}
-	for _, c := range v.installed.cube.coordinates {
+	for _, c := range v.cubePayload().coordinates {
 		if err := w.word(8, math.Float64bits(c)); err != nil {
 			return err
 		}
@@ -115,7 +115,7 @@ func (w *nativeDatumWriter) hstoreDatum(v Value) error {
 	if !v.validHstore() {
 		return fmt.Errorf("invalid native hstore")
 	}
-	pairs := v.installed.hstore.pairs
+	pairs := v.hstorePayload().pairs
 	if err := w.word(4, uint64(len(pairs))|0x80000000); err != nil {
 		return err
 	}

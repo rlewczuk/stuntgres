@@ -77,10 +77,10 @@ func (c *HstoreRowsCursor) Next(ctx context.Context) (Value, bool, error) {
 	if result == nil {
 		return Value{}, false, nil
 	}
-	if c.value.null || c.value.installed.hstore == nil || c.index == len(c.value.installed.hstore.pairs) {
+	if c.value.null || c.value.hstorePayload() == nil || c.index == len(c.value.hstorePayload().pairs) {
 		return Null(result), false, nil
 	}
-	pair := &c.value.installed.hstore.pairs[c.index]
+	pair := &c.value.hstorePayload().pairs[c.index]
 	c.index++
 	if c.plan.kind == HstoreRowKeys {
 		return String(result, pair.key), true, nil

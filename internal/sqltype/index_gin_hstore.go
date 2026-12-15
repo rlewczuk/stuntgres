@@ -123,25 +123,25 @@ func (p GinBinding) ExtractHstoreQueryWithEnvironment(
 		if err := v.checkHstore(formal); err != nil {
 			return false, err
 		}
-		if err := walkHstoreGinPairs(ctx, v.installed.hstore.pairs, emit); err != nil {
+		if err := walkHstoreGinPairs(ctx, v.hstorePayload().pairs, emit); err != nil {
 			return false, err
 		}
-		return len(v.installed.hstore.pairs) == 0, nil
+		return len(v.hstorePayload().pairs) == 0, nil
 	case 9:
 		if err := emit(GinToken{Tag: 'K', Lexeme: v.text}); err != nil {
 			return false, err
 		}
 		return false, ctx.Err()
 	default: // 10 ?| and 11 ?&
-		if v.array == nil {
+		if v.arrayPayload() == nil {
 			return false, fmt.Errorf("stuntgres: invalid GIN hstore query array payload")
 		}
 		emitted := false
-		for i := range v.array.elements {
+		for i := range v.arrayPayload().elements {
 			if err := ctx.Err(); err != nil {
 				return false, err
 			}
-			element := &v.array.elements[i]
+			element := &v.arrayPayload().elements[i]
 			if element.null {
 				continue
 			}

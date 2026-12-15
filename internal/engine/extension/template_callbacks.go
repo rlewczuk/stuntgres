@@ -59,17 +59,17 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 	switch installation.Implementation {
 	case StockUnaccent:
 		templateSlot, helperSlot, members = 4, 2, 6
-		if UnaccentTemplateProviderOf(d) != StockUnaccent || StockUnaccent.Versions().InstallPath(installation.Version) == nil {
+		if UnaccentTemplateProviderOf(d) != StockUnaccent || !StockUnaccent.Versions().CanInstall(installation.Version) {
 			return InvalidProviderDescriptor()
 		}
 	case StockDictInt:
 		templateSlot, helperSlot, members = 2, 0, 4
-		if DictIntTemplateProviderOf(d) != StockDictInt || StockDictInt.Versions().InstallPath(installation.Version) == nil {
+		if DictIntTemplateProviderOf(d) != StockDictInt || !StockDictInt.Versions().CanInstall(installation.Version) {
 			return InvalidProviderDescriptor()
 		}
 	case StockDictXsyn:
 		templateSlot, helperSlot, members = 2, 0, 4
-		if DictXsynTemplateProviderOf(d) != StockDictXsyn || StockDictXsyn.Versions().InstallPath(installation.Version) == nil {
+		if DictXsynTemplateProviderOf(d) != StockDictXsyn || !StockDictXsyn.Versions().CanInstall(installation.Version) {
 			return InvalidProviderDescriptor()
 		}
 	default:

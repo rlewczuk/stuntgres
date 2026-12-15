@@ -33,10 +33,10 @@ func TestJSONPathNumericMethodsNumeric(t *testing.T) {
 		{`"1.234567890123456789"`,`$.double()`,`[1.23456789012346]`},
 	} {
 		values := navigateValues(t,types,tc.doc,tc.path,`{}`,false)
-		before := values[0].jsonb.root
+		before := values[0].jsonbPayload().root
 		got,err := plan.Evaluate(context.Background(),values,JSONPathEnvironment{})
 		if err != nil || got.text != tc.want { t.Fatal(tc.path,got.text,err,tc.want) }
-		if !reflect.DeepEqual(before,values[0].jsonb.root) { t.Fatal("mutated operand") }
+		if !reflect.DeepEqual(before,values[0].jsonbPayload().root) { t.Fatal("mutated operand") }
 	}
 	for _, method := range []string{"ceiling","floor"} {
 		doc := strings.Repeat("9",131072)+".1"
@@ -69,7 +69,7 @@ func TestJSONPathNumericMethodsOwnership(t *testing.T) {
 	plan := navigatePlan(t,types)
 	for _,method := range []string{"abs","floor","ceiling","number","double"} {
 		values := navigateValues(t,types,`[-1.2300,9007199254740993]`,`$[*].`+method+`()`,`{}`,false)
-		root,path := values[0].jsonb,values[1].jsonpath
+		root,path := values[0].jsonbPayload(),values[1].jsonpathPayload()
 		ast := *path.root.next.next
 		var nodes []*jsonbNode
 		_,err := executeJSONPath(context.Background(),values[0],values[1],values[2],JSONPathEnvironment{},func(item jsonpathItem)(bool,error){ nodes=append(nodes,item.jsonbNode);return true,nil })
@@ -87,7 +87,7 @@ func TestJSONPathNumericMethodsOwnership(t *testing.T) {
 			got,err:=plan.Evaluate(context.Background(),bad,JSONPathEnvironment{})
 			if err!=nil || got.text!=`[1]` {t.Fatal(got.text,err)}
 		}
-		if values[0].jsonb!=root || values[1].jsonpath!=path || !reflect.DeepEqual(ast,*path.root.next.next) {t.Fatal("accepted backing changed")}
+		if values[0].jsonbPayload()!=root || values[1].jsonpathPayload()!=path || !reflect.DeepEqual(ast,*path.root.next.next) {t.Fatal("accepted backing changed")}
 		for i,node:=range nodes {got,err:=jsonbOutput(context.Background(),node);if err!=nil || got!=retained[i] {t.Fatal("retained output changed",got,err)}}
 	}
 }
@@ -126,7 +126,7 @@ func TestJSONPathNumericMethodsCancellation(t *testing.T) {
 		_,err:=plan.Evaluate(ctx,values,JSONPathEnvironment{})
 		if !errors.Is(err,context.Canceled) {t.Fatal(method,err)}
 		e:=jsonpathExecutor{ctx:ctx}
-		_,err=e.numericMethod(values[1].jsonpath.root.next,&values[0].jsonb.root)
+		_,err=e.numericMethod(values[1].jsonpathPayload().root.next,&values[0].jsonbPayload().root)
 		if !errors.Is(err,context.Canceled) {t.Fatal(method,err)}
 	}
 	if _,err:=jsonpathDoubleInput(ctx,"0x"+strings.Repeat("1",jsonbWorkChunk*2));!errors.Is(err,context.Canceled) {t.Fatal(err)}

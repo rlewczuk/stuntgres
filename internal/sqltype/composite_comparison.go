@@ -120,8 +120,8 @@ func (p *compositeComparison) Equal(other *compositeComparison) bool {
 // when ordering is false. Only ordering mode promises the sign of that value.
 // Whole-value SQL NULL strictness belongs to ComparisonPredicate, not records.
 func (p Comparison) compareComposites(ctx context.Context, a, b Value, input InputEnvironment, ordering bool) (int, error) {
-	if a.composite == nil ||
-		b.composite == nil ||
+	if a.compositePayload() == nil ||
+		b.compositePayload() == nil ||
 		p.composite == nil ||
 		a.CompositeLen() != p.left.BaseType().CompositeLen() ||
 		b.CompositeLen() != p.right.BaseType().CompositeLen() {

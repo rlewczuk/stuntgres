@@ -117,8 +117,8 @@ func ArrayValue(d *Descriptor, dimensions []ArrayDimension, elements []Value) (V
 	if err != nil {
 		return Value{}, err
 	}
-	value.array.dimensions = slices.Clone(dimensions)
-	value.array.elements = slices.Clone(elements)
+	value.arrayPayload().dimensions = slices.Clone(dimensions)
+	value.arrayPayload().elements = slices.Clone(elements)
 	return value, nil
 }
 
@@ -174,7 +174,7 @@ func (b ArrayElementBuffer) Snapshot(dimensions []ArrayDimension) (Value, error)
 	if err := checkArrayShape(b.typ, dimensions, len(elements)); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: b.typ, array: &arrayPayload{
+	return Value{typ: b.typ, payload: &arrayPayload{
 		dimensions: slices.Clone(dimensions),
 		elements:   elements[:len(elements):len(elements)],
 	}}, nil
@@ -186,7 +186,7 @@ func EmptyACLArrayValue(d *Descriptor) (Value, error) {
 	if d == nil || !d.Concrete() || d.ID() != ACLItemArray || !d.IsArray() || d.Element().ID() != ACLItem {
 		return Value{}, fmt.Errorf("invalid empty ACL array descriptor")
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 0}}}}, nil
+	return Value{typ: d, payload: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 0}}}}, nil
 }
 func ownedArray(d *Descriptor, dimensions []ArrayDimension, elements []Value) (Value, error) {
 	if err := checkArrayShape(d, dimensions, len(elements)); err != nil {
@@ -198,7 +198,7 @@ func ownedArray(d *Descriptor, dimensions []ArrayDimension, elements []Value) (V
 			return Value{}, err
 		}
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
+	return Value{typ: d, payload: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
 }
 
 func checkArrayElement(expected *Descriptor, vector bool, element Value) error {
@@ -261,7 +261,7 @@ func validCatalogVectorArrayElement(v Value, expected *Descriptor) bool {
 	if !v.validCatalogVectorPayload() {
 		return false
 	}
-	for _, number := range v.array.elements {
+	for _, number := range v.arrayPayload().elements {
 		if number.typ != expected.element || number.null ||
 			expected.id == Int2Vector && (number.integer < math.MinInt16 || number.integer > math.MaxInt16) {
 			return false
@@ -270,28 +270,28 @@ func validCatalogVectorArrayElement(v Value, expected *Descriptor) bool {
 	return true
 }
 func (v Value) ArrayLen() int {
-	if v.null || v.array == nil {
+	if v.null || v.arrayPayload() == nil {
 		return 0
 	}
-	return len(v.array.elements)
+	return len(v.arrayPayload().elements)
 }
-func (v Value) ArrayElement(i int) Value { return v.array.elements[i] }
+func (v Value) ArrayElement(i int) Value { return v.arrayPayload().elements[i] }
 func (v Value) ArrayDimensions() []ArrayDimension {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return nil
 	}
-	return slices.Clone(v.array.dimensions)
+	return slices.Clone(v.arrayPayload().dimensions)
 }
 
 // ArrayRank and ArrayDimension inspect immutable dimensions without cloning.
 // ArrayDimension requires an index in [0, ArrayRank()), like ArrayElement.
 func (v Value) ArrayRank() int {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return 0
 	}
-	return len(v.array.dimensions)
+	return len(v.arrayPayload().dimensions)
 }
-func (v Value) ArrayDimension(i int) ArrayDimension { return v.array.dimensions[i] }
+func (v Value) ArrayDimension(i int) ArrayDimension { return v.arrayPayload().dimensions[i] }
 
 // MapArray retains the original immutable payload if every element/descriptor is
 // unchanged, otherwise owns one new element buffer. The callback is internal
@@ -305,7 +305,7 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 			return ResultNull(d.Usage()), nil
 		}
 		var rows []Value
-		for i, old := range v.array.elements {
+		for i, old := range v.arrayPayload().elements {
 			next, err := transform(old, d.Element())
 			if err != nil {
 				return Value{}, err
@@ -314,7 +314,7 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 				return Value{}, fmt.Errorf("invalid mapped statistic row")
 			}
 			if next != old && rows == nil {
-				rows = slices.Clone(v.array.elements)
+				rows = slices.Clone(v.arrayPayload().elements)
 			}
 			if rows != nil {
 				rows[i] = next
@@ -332,14 +332,14 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 	if v.null {
 		return Null(d), nil
 	}
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing array payload")
 	}
 	if d.BaseType().IsCatalogVector() && (v.ArrayRank() != 1 || v.ArrayDimension(0).Lower != 0 || v.ArrayDimension(0).Length != int32(v.ArrayLen())) {
 		return Value{}, fmt.Errorf("invalid catalog vector mapping dimensions")
 	}
 	var elements []Value
-	for i, old := range v.array.elements {
+	for i, old := range v.arrayPayload().elements {
 		next, err := transform(old, d.BaseType().element)
 		if err != nil {
 			return Value{}, err
@@ -351,7 +351,7 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 			return Value{}, fmt.Errorf("invalid mapped catalog vector element")
 		}
 		if next != old && (next.typ != old.typ || !SameDatum(next, old)) && elements == nil {
-			elements = slices.Clone(v.array.elements)
+			elements = slices.Clone(v.arrayPayload().elements)
 		}
 		if elements != nil {
 			elements[i] = next
@@ -361,10 +361,10 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 		v.typ = d
 		return v, nil
 	}
-	if err := checkArrayShape(d.BaseType(), v.array.dimensions, len(elements)); err != nil {
+	if err := checkArrayShape(d.BaseType(), v.arrayPayload().dimensions, len(elements)); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: v.array.dimensions, elements: elements}}, nil
+	return Value{typ: d, payload: &arrayPayload{dimensions: v.arrayPayload().dimensions, elements: elements}}, nil
 }
 
 // arrayElementRelabel classifies the selected SQL operation, not whether mapping
@@ -649,7 +649,7 @@ func (d *Descriptor) arrayInput(ctx context.Context, text string, typmod int32, 
 	if err != nil {
 		return Value{}, err
 	}
-	return ownedArray(d, v.array.dimensions, v.array.elements)
+	return ownedArray(d, v.arrayPayload().dimensions, v.arrayPayload().elements)
 }
 func readArrayPayload(ctx context.Context, element *Descriptor, text string, typmod int32, env InputEnvironment) (Value, error) {
 	p := arrayReader{ctx: ctx, input: text, elementType: element, typmod: typmod, environment: env}
@@ -711,7 +711,7 @@ func readArrayPayload(ctx context.Context, element *Descriptor, text string, typ
 	if p.at != len(text) {
 		return Value{}, p.malformed("Junk after closing right brace.")
 	}
-	return Value{array: &arrayPayload{dimensions: dimensions, elements: p.elements}}, nil
+	return Value{payload: &arrayPayload{dimensions: dimensions, elements: p.elements}}, nil
 }
 func (d *Descriptor) arrayOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	return arrayPayloadOutput(ctx, v, d.element, env, false)
@@ -730,7 +730,7 @@ func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, e
 		case Polygon:
 			return elementType.formatPolygon(ctx, element, env, true)
 		case Circle:
-			return formatCircle(element.circle, env, true), nil
+			return formatCircle(element.circlePayload(), env, true), nil
 		default:
 			return elementType.formatGeometry(element, env, true)
 		}
@@ -738,7 +738,7 @@ func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, e
 }
 
 func arrayPayloadOutputUsing(ctx context.Context, v Value, elementType *Descriptor, env OutputEnvironment, output func(context.Context, Value, OutputEnvironment) (string, error)) (string, error) {
-	if v.array != nil && len(v.array.elements) == 0 {
+	if v.arrayPayload() != nil && len(v.arrayPayload().elements) == 0 {
 		return "{}", nil
 	}
 	var text strings.Builder
@@ -750,20 +750,20 @@ func arrayPayloadOutputUsing(ctx context.Context, v Value, elementType *Descript
 }
 
 func (w *datumTextWriter) array(v Value, elementType *Descriptor) error {
-	if v.array == nil {
+	if v.arrayPayload() == nil {
 		return fmt.Errorf("missing array payload")
 	}
-	if len(v.array.elements) == 0 {
+	if len(v.arrayPayload().elements) == 0 {
 		w.text("{}")
 		return w.err
 	}
 	custom := false
-	for _, dim := range v.array.dimensions {
+	for _, dim := range v.arrayPayload().dimensions {
 		custom = custom || dim.Lower != 1
 	}
 	if custom {
 		var integer [32]byte
-		for _, dim := range v.array.dimensions {
+		for _, dim := range v.arrayPayload().dimensions {
 			w.byte('[')
 			w.digits(strconv.AppendInt(integer[:0], int64(dim.Lower), 10))
 			w.byte(':')
@@ -778,20 +778,20 @@ func (w *datumTextWriter) array(v Value, elementType *Descriptor) error {
 	var dimension func(int) error
 	dimension = func(rank int) error {
 		w.byte('{')
-		for i := range int(v.array.dimensions[rank].Length) {
+		for i := range int(v.arrayPayload().dimensions[rank].Length) {
 			if err := w.ctx.Err(); err != nil {
 				return err
 			}
 			if i != 0 {
 				w.byte(delimiter)
 			}
-			if rank+1 < len(v.array.dimensions) {
+			if rank+1 < len(v.arrayPayload().dimensions) {
 				if err := dimension(rank + 1); err != nil {
 					return err
 				}
 				continue
 			}
-			element := v.array.elements[index]
+			element := v.arrayPayload().elements[index]
 			index++
 			if element.null {
 				w.text("NULL")

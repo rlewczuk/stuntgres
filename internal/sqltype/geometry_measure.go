@@ -138,28 +138,28 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 	var err error
 	switch p.operation {
 	case isClosedPath, isOpenPath, closePath, openPath, lengthPath, nPointsPath:
-		if a.path == nil || len(a.path.points) == 0 {
+		if a.pathPayload() == nil || len(a.pathPayload().points) == 0 {
 			return Value{}, fmt.Errorf("missing PATH payload")
 		}
 		switch p.operation {
 		case isClosedPath, isOpenPath:
-			closed := a.path.closed
+			closed := a.pathPayload().closed
 			if p.operation == isOpenPath {
 				closed = !closed
 			}
 			return Value{typ: p.result, boolean: closed}, nil
 		case nPointsPath:
-			return Value{typ: p.result, integer: int64(len(a.path.points))}, nil
+			return Value{typ: p.result, integer: int64(len(a.pathPayload().points))}, nil
 		case closePath, openPath:
 			closed := p.operation == closePath
-			if a.path.closed == closed {
+			if a.pathPayload().closed == closed {
 				return a, nil
 			}
 			// Published coordinates are immutable; only the closure header changes.
-			return Value{typ: p.result, path: &pathPayload{closed: closed, points: a.path.points}}, nil
+			return Value{typ: p.result, payload: &pathPayload{closed: closed, points: a.pathPayload().points}}, nil
 		case lengthPath:
-			points := a.path.points
-			if a.path.closed {
+			points := a.pathPayload().points
+			if a.pathPayload().closed {
 				last, first := points[len(points)-1], points[0]
 				n, err = geometryDistance(last[0], last[1], first[0], first[1])
 				if err != nil {
@@ -182,28 +182,28 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 			}
 		}
 	case NPointsPolygon:
-		if a.polygon == nil || len(a.polygon.points) == 0 {
+		if a.polygonPayload() == nil || len(a.polygonPayload().points) == 0 {
 			return Value{}, fmt.Errorf("missing POLYGON payload")
 		}
-		return Value{typ: p.result, integer: int64(len(a.polygon.points))}, nil
+		return Value{typ: p.result, integer: int64(len(a.polygonPayload().points))}, nil
 	case lengthLseg:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing LSEG payload")
 		}
-		c := a.geometry.coordinates
+		c := a.geometryPayload().coordinates
 		n, err = geometryDistance(c[0], c[1], c[2], c[3])
 	case WidthBox, heightBox, diagonalBox:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
 		if p.operation == diagonalBox {
-			return Value{typ: p.result, geometry: a.geometry}, nil
+			return Value{typ: p.result, payload: a.geometryPayload()}, nil
 		}
 		axis := 0
 		if p.operation == heightBox {
 			axis = 1
 		}
-		n, err = checkedFloatingBinary(ArithmeticSubtract, Float8, a.geometry.coordinates[axis], a.geometry.coordinates[axis+2])
+		n, err = checkedFloatingBinary(ArithmeticSubtract, Float8, a.geometryPayload().coordinates[axis], a.geometryPayload().coordinates[axis+2])
 	case SlopePoints:
 		x1, y1 := pointCoordinates(a)
 		x2, y2 := pointCoordinates(values[1])
@@ -225,38 +225,38 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 	case AreaBox:
 		n, err = boxArea(a)
 	case AreaCircle:
-		n, err = circleArea(a.circle.radius)
+		n, err = circleArea(a.circlePayload().radius)
 	case diameterCircle:
-		n, err = checkedFloatingBinary(ArithmeticMultiply, Float8, a.circle.radius, 2)
+		n, err = checkedFloatingBinary(ArithmeticMultiply, Float8, a.circlePayload().radius, 2)
 	case centerCircle:
-		return pointValue(p.result, a.circle.x, a.circle.y), nil
+		return pointValue(p.result, a.circlePayload().x, a.circlePayload().y), nil
 	case CenterBox:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
-		center, err := geometryMidpoint(a.geometry.coordinates)
+		center, err := geometryMidpoint(a.geometryPayload().coordinates)
 		if err != nil {
 			return Value{}, err
 		}
 		return pointValue(p.result, center[0], center[1]), nil
 	case AreaPath:
-		if a.path == nil || len(a.path.points) == 0 {
+		if a.pathPayload() == nil || len(a.pathPayload().points) == 0 {
 			return Value{}, fmt.Errorf("missing PATH payload")
 		}
-		if !a.path.closed {
+		if !a.pathPayload().closed {
 			return Null(p.result), nil
 		}
 		// Preserve path_area's sequential checked operations. Regrouping cross
 		// products can hide an intermediate overflow or underflow.
-		for i, point := range a.path.points {
+		for i, point := range a.pathPayload().points {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
 			j := i + 1
-			if j == len(a.path.points) {
+			if j == len(a.pathPayload().points) {
 				j = 0
 			}
-			next := a.path.points[j]
+			next := a.pathPayload().points[j]
 			product, err := checkedFloatingBinary(ArithmeticMultiply, Float8, point[0], next[1])
 			if err != nil {
 				return Value{}, err

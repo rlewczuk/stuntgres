@@ -17,7 +17,7 @@ func NativeMembershipHistoryReplay(view catalog.Read, records []extension.OwnerR
 	origin := catalog.DescriptorOrigin(root)
 	for _, record := range records {
 		implementation, ok := view.CatalogOwner().Extensions[record.Name]
-		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
+		if !ok || !implementation.Versions().CanInstall(record.Version) {
 			continue
 		}
 		for _, member := range record.Members {

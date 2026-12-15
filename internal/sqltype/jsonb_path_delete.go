@@ -8,13 +8,13 @@ import (
 )
 
 func (p BinaryPlan) jsonbPathDelete(ctx context.Context, document, path Value) (Value, error) {
-	if document.jsonb == nil || path.array == nil {
+	if document.jsonbPayload() == nil || path.arrayPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB deletion payload")
 	}
 	if err := util.ExecutionCheckpoint(ctx, "jsonb.path_delete"); err != nil {
 		return Value{}, err
 	}
-	root, changed, err := jsonbSetPath(ctx, document.jsonb.root, path, jsonbNode{}, false, jsonbDelete)
+	root, changed, err := jsonbSetPath(ctx, document.jsonbPayload().root, path, jsonbNode{}, false, jsonbDelete)
 	if err != nil {
 		return Value{}, err
 	}
@@ -32,5 +32,5 @@ func (p BinaryPlan) jsonbPathDelete(ctx context.Context, document, path Value) (
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+	return Value{typ: p.result.Type, text: text, payload: payload}, nil
 }

@@ -23,7 +23,7 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		return invalid()
 	}
 	i := t.Origin.Installation
-	if v.CatalogOwner().Extensions[i.Provider] != i.Implementation || i.Implementation == nil || i.Implementation.Versions().InstallPath(i.Version) == nil {
+	if v.CatalogOwner().Extensions[i.Provider] != i.Implementation || i.Implementation == nil || !i.Implementation.Versions().CanInstall(i.Version) {
 		return invalid()
 	}
 	slot := t.Origin.Declaration

@@ -8,11 +8,11 @@ import "slices"
 // and offset is an aligned flat element offset with offset+size <= ArrayLen().
 // Proper subslices own their buffers; the full-rank immutable value is shared.
 func (v Value) ArrayForeachSlice(rank, offset, size int) Value {
-	if rank == len(v.array.dimensions) {
+	if rank == len(v.arrayPayload().dimensions) {
 		return v
 	}
-	return Value{typ: v.typ, array: &arrayPayload{
-		dimensions: slices.Clone(v.array.dimensions[len(v.array.dimensions)-rank:]),
-		elements:   slices.Clone(v.array.elements[offset : offset+size]),
+	return Value{typ: v.typ, payload: &arrayPayload{
+		dimensions: slices.Clone(v.arrayPayload().dimensions[len(v.arrayPayload().dimensions)-rank:]),
+		elements:   slices.Clone(v.arrayPayload().elements[offset : offset+size]),
 	}}
 }

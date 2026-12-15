@@ -125,7 +125,7 @@ func TestCubeSpatialPlan(t *testing.T) {
 				t.Fatal("typed strict NULL", v, err)
 			}
 		}
-		for _, values := range [][2]Value{{Null(foreign), Null(d)}, {Value{typ: d}, Null(d)}, {Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: 101}}}, Null(d)}, {Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: 1, point: true}}}, Null(d)}} {
+		for _, values := range [][2]Value{{Null(foreign), Null(d)}, {Value{typ: d}, Null(d)}, {Value{typ: d, payload: &cubePayload{dimension: 101}}, Null(d)}, {Value{typ: d, payload: &cubePayload{dimension: 1, point: true}}, Null(d)}} {
 			if _, err := p.Evaluate(context.Background(), values); err == nil {
 				t.Fatal("foreign/invalid payload admitted")
 			}
@@ -143,7 +143,7 @@ func TestCubeSpatialPlan(t *testing.T) {
 		t.Fatal("zero plan admitted")
 	}
 	a, b := cubeSpatialUnitInput(t, d, "(3,-0),(1,4)"), cubeSpatialUnitInput(t, d, "(9,8)")
-	before := append([]float64(nil), a.installed.cube.coordinates...)
+	before := append([]float64(nil), a.cubePayload().coordinates...)
 	p, _ := BindCubeSpatial(CubeDistance, types[Float8].Usage(), d.Usage(), d.Usage())
 	if allocations := testing.AllocsPerRun(100, func() {
 		if _, err := p.Evaluate(context.Background(), [2]Value{a, b}); err != nil {
@@ -152,7 +152,7 @@ func TestCubeSpatialPlan(t *testing.T) {
 	}); allocations != 0 {
 		t.Fatalf("cube arithmetic allocated %g", allocations)
 	}
-	if !reflect.DeepEqual(before, a.installed.cube.coordinates) || !math.Signbit(a.installed.cube.coordinates[1]) {
+	if !reflect.DeepEqual(before, a.cubePayload().coordinates) || !math.Signbit(a.cubePayload().coordinates[1]) {
 		t.Fatal("arithmetic mutated payload")
 	}
 }

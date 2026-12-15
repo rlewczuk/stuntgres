@@ -96,10 +96,17 @@ func (k Keep) Rejects(column int, cell func() (sqltype.Value, error)) bool {
 
 // Key columns whose producers skip rows by Input.Keep.
 const (
-	attributeRelationColumn = 0 // pg_attribute.attrelid
-	classOIDColumn          = 0 // pg_class.oid
-	classNameColumn         = 1 // pg_class.relname
-	procedureOIDColumn      = 0 // pg_proc.oid
+	attributeRelationColumn  = 0  // pg_attribute.attrelid
+	classOIDColumn           = 0  // pg_class.oid
+	classNameColumn          = 1  // pg_class.relname
+	classNamespaceColumn     = 2  // pg_class.relnamespace
+	classKindColumn          = 17 // pg_class.relkind
+	procedureOIDColumn       = 0  // pg_proc.oid
+	procedureNameColumn      = 1  // pg_proc.proname
+	procedureNamespaceColumn = 2  // pg_proc.pronamespace
+	typeOIDColumn            = 0  // pg_type.oid
+	typeNameColumn           = 1  // pg_type.typname
+	typeNamespaceColumn      = 2  // pg_type.typnamespace
 
 	StatSubscriptionStatsNameColumn = 1 // pg_stat_subscription_stats.subname (catalog-owned)
 
@@ -119,7 +126,7 @@ func KeyColumns(relation ids.OID) []int {
 	case AttributeOID:
 		return []int{attributeRelationColumn}
 	case ClassOID:
-		return []int{classOIDColumn, classNameColumn}
+		return []int{classOIDColumn, classNameColumn, classNamespaceColumn, classKindColumn}
 	case StatAllTablesOID,
 		StatSysTablesOID,
 		StatUserTablesOID,
@@ -143,7 +150,9 @@ func KeyColumns(relation ids.OID) []int {
 	case StatSubscriptionStatsOID:
 		return []int{StatSubscriptionStatsNameColumn}
 	case ids.ProcedureClassID:
-		return []int{procedureOIDColumn}
+		return []int{procedureOIDColumn, procedureNameColumn, procedureNamespaceColumn}
+	case TypeOID:
+		return []int{typeOIDColumn, typeNameColumn, typeNamespaceColumn}
 	case InfoRoutinesOID:
 		return []int{infoRoutinesSpecificSchemaColumn, infoRoutinesSpecificNameColumn, infoRoutinesSchemaColumn}
 	case InfoParametersOID:

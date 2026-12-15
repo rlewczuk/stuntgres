@@ -136,7 +136,7 @@ func (d *Descriptor) multirangeInput(ctx context.Context, input string, env Inpu
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: d, multirange: &multirangePayload{members}}, nil
+	return Value{typ: d, payload: &multirangePayload{members}}, nil
 }
 
 // normalizeRangeMembers consumes writable owned storage. Codecs and aggregate
@@ -287,14 +287,14 @@ func (d *Descriptor) rangesSeparated(ctx context.Context, a, b rangeDatum, env I
 // subtype provider. Structural comparison and catalog import run under locks;
 // destination ordering/normalization is certified separately before publication.
 func (v Value) validMultirangeShape() bool {
-	if v.typ == nil || v.null || v.multirange == nil {
+	if v.typ == nil || v.null || v.multirangePayload() == nil {
 		return false
 	}
 	d := v.typ.BaseType()
 	if !d.validMultirangeAuthority() {
 		return false
 	}
-	for _, member := range v.multirange.members {
+	for _, member := range v.multirangePayload().members {
 		if member.flags&rangeEmpty != 0 || !d.RangeType().validRangeDatum(member) {
 			return false
 		}
@@ -305,7 +305,7 @@ func (v Value) validMultirangeShape() bool {
 func (v Value) validMultirange() bool { return v.validateMultirange(context.Background()) == nil }
 
 func (v Value) validateMultirange(ctx context.Context) error {
-	if v.typ == nil || v.null || v.multirange == nil {
+	if v.typ == nil || v.null || v.multirangePayload() == nil {
 		return fmt.Errorf("invalid multirange datum")
 	}
 	d := v.typ.BaseType()
@@ -313,7 +313,7 @@ func (v Value) validateMultirange(ctx context.Context) error {
 	if !d.validMultirangeAuthority() {
 		return fmt.Errorf("invalid multirange authority")
 	}
-	for i, member := range v.multirange.members {
+	for i, member := range v.multirangePayload().members {
 		if i&255 == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -323,14 +323,14 @@ func (v Value) validateMultirange(ctx context.Context) error {
 			return fmt.Errorf("invalid multirange member")
 		}
 		if i > 0 {
-			cmp, err := r.compareRanges(ctx, v.multirange.members[i-1], member, InputEnvironment{})
+			cmp, err := r.compareRanges(ctx, v.multirangePayload().members[i-1], member, InputEnvironment{})
 			if err != nil {
 				return err
 			}
 			if cmp >= 0 {
 				return fmt.Errorf("unordered multirange member")
 			}
-			separated, err := r.rangesSeparated(ctx, v.multirange.members[i-1], member, InputEnvironment{})
+			separated, err := r.rangesSeparated(ctx, v.multirangePayload().members[i-1], member, InputEnvironment{})
 			if err != nil {
 				return err
 			}
@@ -348,7 +348,7 @@ func (v Value) multirangeOutput(ctx context.Context, env OutputEnvironment) (str
 	}
 	var out strings.Builder
 	out.WriteByte('{')
-	for i, member := range v.multirange.members {
+	for i, member := range v.multirangePayload().members {
 		if i&255 == 0 {
 			if err := ctx.Err(); err != nil {
 				return "", err

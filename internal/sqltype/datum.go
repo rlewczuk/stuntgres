@@ -18,7 +18,7 @@ func SameDatum(a, b Value) bool {
 		if a.null || b.null {
 			return a.null == b.null
 		}
-		return a.ddlCommand.command == b.ddlCommand.command
+		return a.ddlCommandPayload().command == b.ddlCommandPayload().command
 	}
 	if a.typ == nil || a.typ != b.typ || !a.typ.Concrete() && !a.typ.Usage().CatalogNullUsage() {
 		return false
@@ -34,26 +34,26 @@ func SameDatum(a, b Value) bool {
 		return err == nil && same
 	}
 	if IsStatisticsType(a.typ.BaseType().id) {
-		return a.validStatistics() && b.validStatistics() && sameStatistics(a.statistics, b.statistics)
+		return a.validStatistics() && b.validStatistics() && sameStatistics(a.statisticsPayload(), b.statisticsPayload())
 	}
 	switch a.typ.BaseType().installedKind() {
 	case installedSeg:
-		return a.installed.seg.valid() && b.installed.seg.valid() && a.installed.seg == b.installed.seg
+		return a.segPayload().valid() && b.segPayload().valid() && a.segPayload() == b.segPayload()
 	case installedQueryInt:
 		return a.validQueryInt() && b.validQueryInt() &&
-			(a.installed.queryInt == b.installed.queryInt || slices.Equal(a.installed.queryInt.nodes, b.installed.queryInt.nodes))
+			(a.queryIntPayload() == b.queryIntPayload() || slices.Equal(a.queryIntPayload().nodes, b.queryIntPayload().nodes))
 	case installedLquery:
-		return a.validLquery() && b.validLquery() && a.installed.lquery.text == b.installed.lquery.text
+		return a.validLquery() && b.validLquery() && a.lqueryPayload().text == b.lqueryPayload().text
 	case installedLtxtquery:
-		return a.validLtxtquery() && b.validLtxtquery() && a.installed.ltxtquery.text == b.installed.ltxtquery.text
+		return a.validLtxtquery() && b.validLtxtquery() && a.ltxtqueryPayload().text == b.ltxtqueryPayload().text
 	case installedLtree:
-		return a.validLtree() && b.validLtree() && a.installed.ltree.text == b.installed.ltree.text
+		return a.validLtree() && b.validLtree() && a.ltreePayload().text == b.ltreePayload().text
 	case installedHstore:
-		if !a.validHstore() || !b.validHstore() || len(a.installed.hstore.pairs) != len(b.installed.hstore.pairs) {
+		if !a.validHstore() || !b.validHstore() || len(a.hstorePayload().pairs) != len(b.hstorePayload().pairs) {
 			return false
 		}
-		for i, pair := range a.installed.hstore.pairs {
-			if pair != b.installed.hstore.pairs[i] {
+		for i, pair := range a.hstorePayload().pairs {
+			if pair != b.hstorePayload().pairs[i] {
 				return false
 			}
 		}
@@ -62,14 +62,14 @@ func SameDatum(a, b Value) bool {
 		if !a.validCube() || !b.validCube() {
 			return false
 		}
-		if a.installed.cube == b.installed.cube {
+		if a.cubePayload() == b.cubePayload() {
 			return true
 		}
-		if a.installed.cube.dimension != b.installed.cube.dimension || a.installed.cube.point != b.installed.cube.point {
+		if a.cubePayload().dimension != b.cubePayload().dimension || a.cubePayload().point != b.cubePayload().point {
 			return false
 		}
-		for i, coordinate := range a.installed.cube.coordinates {
-			if math.Float64bits(coordinate) != math.Float64bits(b.installed.cube.coordinates[i]) {
+		for i, coordinate := range a.cubePayload().coordinates {
+			if math.Float64bits(coordinate) != math.Float64bits(b.cubePayload().coordinates[i]) {
 				return false
 			}
 		}
@@ -77,26 +77,26 @@ func SameDatum(a, b Value) bool {
 	case installedCitext:
 		return a.text == b.text
 	case installedVector:
-		if !a.validVector() || !b.validVector() || len(a.installed.vector.Elements) != len(b.installed.vector.Elements) {
+		if !a.validVector() || !b.validVector() || len(a.vectorPayload().Elements) != len(b.vectorPayload().Elements) {
 			return false
 		}
-		for i, element := range a.installed.vector.Elements {
-			if math.Float32bits(element) != math.Float32bits(b.installed.vector.Elements[i]) {
+		for i, element := range a.vectorPayload().Elements {
+			if math.Float32bits(element) != math.Float32bits(b.vectorPayload().Elements[i]) {
 				return false
 			}
 		}
 		return true
 	case installedHalfvec:
-		return a.validHalfvec() && b.validHalfvec() && slices.Equal(a.installed.halfvec.Elements, b.installed.halfvec.Elements)
+		return a.validHalfvec() && b.validHalfvec() && slices.Equal(a.halfvecPayload().Elements, b.halfvecPayload().Elements)
 	case installedSparsevec:
 		if !a.validSparsevec() || !b.validSparsevec() ||
-			a.installed.sparsevec.Dim != b.installed.sparsevec.Dim ||
-			!slices.Equal(a.installed.sparsevec.Indices, b.installed.sparsevec.Indices) ||
-			len(a.installed.sparsevec.Values) != len(b.installed.sparsevec.Values) {
+			a.sparsevecPayload().Dim != b.sparsevecPayload().Dim ||
+			!slices.Equal(a.sparsevecPayload().Indices, b.sparsevecPayload().Indices) ||
+			len(a.sparsevecPayload().Values) != len(b.sparsevecPayload().Values) {
 			return false
 		}
-		for i, value := range a.installed.sparsevec.Values {
-			if math.Float32bits(value) != math.Float32bits(b.installed.sparsevec.Values[i]) {
+		for i, value := range a.sparsevecPayload().Values {
+			if math.Float32bits(value) != math.Float32bits(b.sparsevecPayload().Values[i]) {
 				return false
 			}
 		}
@@ -127,30 +127,30 @@ func SameDatum(a, b Value) bool {
 		if !a.validCompositePayload() || !b.validCompositePayload() {
 			return false
 		}
-		if a.composite == b.composite {
+		if a.compositePayload() == b.compositePayload() {
 			return true
 		}
-		for i, field := range a.composite.fields {
-			if !SameDatum(field, b.composite.fields[i]) {
+		for i, field := range a.compositePayload().fields {
+			if !SameDatum(field, b.compositePayload().fields[i]) {
 				return false
 			}
 		}
 		return true
 	}
 	if a.typ.BaseType().IsArray() {
-		if a.array == nil || b.array == nil {
+		if a.arrayPayload() == nil || b.arrayPayload() == nil {
 			return false
 		}
-		if len(a.array.dimensions) != len(b.array.dimensions) || len(a.array.elements) != len(b.array.elements) {
+		if len(a.arrayPayload().dimensions) != len(b.arrayPayload().dimensions) || len(a.arrayPayload().elements) != len(b.arrayPayload().elements) {
 			return false
 		}
-		for i, dim := range a.array.dimensions {
-			if dim != b.array.dimensions[i] {
+		for i, dim := range a.arrayPayload().dimensions {
+			if dim != b.arrayPayload().dimensions[i] {
 				return false
 			}
 		}
-		for i, element := range a.array.elements {
-			if !SameDatum(element, b.array.elements[i]) {
+		for i, element := range a.arrayPayload().elements {
+			if !SameDatum(element, b.arrayPayload().elements[i]) {
 				return false
 			}
 		}
@@ -166,14 +166,14 @@ func SameDatum(a, b Value) bool {
 			}
 			return v.validMultirange()
 		}
-		if !valid(a) || !valid(b) || len(a.multirange.members) != len(b.multirange.members) {
+		if !valid(a) || !valid(b) || len(a.multirangePayload().members) != len(b.multirangePayload().members) {
 			return false
 		}
-		if a.multirange == b.multirange {
+		if a.multirangePayload() == b.multirangePayload() {
 			return true
 		}
-		for i, member := range a.multirange.members {
-			if !sameRangeDatum(member, b.multirange.members[i]) {
+		for i, member := range a.multirangePayload().members {
+			if !sameRangeDatum(member, b.multirangePayload().members[i]) {
 				return false
 			}
 		}
@@ -183,15 +183,15 @@ func SameDatum(a, b Value) bool {
 	case Point:
 		return math.Float64bits(a.floating) == math.Float64bits(b.floating) && a.integer == b.integer
 	case Box, Line, Lseg:
-		return a.geometry != nil && b.geometry != nil && a.sameGeometry(b)
+		return a.geometryPayload() != nil && b.geometryPayload() != nil && a.sameGeometry(b)
 	case Path:
 		return samePath(a, b)
 	case Polygon:
 		return a.samePolygon(b)
 	case Circle:
-		return math.Float64bits(a.circle.x) == math.Float64bits(b.circle.x) &&
-			math.Float64bits(a.circle.y) == math.Float64bits(b.circle.y) &&
-			math.Float64bits(a.circle.radius) == math.Float64bits(b.circle.radius)
+		return math.Float64bits(a.circlePayload().x) == math.Float64bits(b.circlePayload().x) &&
+			math.Float64bits(a.circlePayload().y) == math.Float64bits(b.circlePayload().y) &&
+			math.Float64bits(a.circlePayload().radius) == math.Float64bits(b.circlePayload().radius)
 	case TSVector, TSQuery:
 		if !a.validFTS() || !b.validFTS() {
 			return false
@@ -208,33 +208,33 @@ func SameDatum(a, b Value) bool {
 	case Inet, Cidr:
 		return a.network.valid(a.typ.BaseType().id == Cidr) && b.network.valid(b.typ.BaseType().id == Cidr) && a.network == b.network
 	case PgSnapshot, TxidSnapshot:
-		if a.snapshot == nil || b.snapshot == nil {
+		if a.snapshotPayload() == nil || b.snapshotPayload() == nil {
 			return false
 		}
-		if a.snapshot == b.snapshot {
+		if a.snapshotPayload() == b.snapshotPayload() {
 			return true
 		}
-		if a.snapshot.xmin != b.snapshot.xmin || a.snapshot.xmax != b.snapshot.xmax || len(a.snapshot.members) != len(b.snapshot.members) {
+		if a.snapshotPayload().xmin != b.snapshotPayload().xmin || a.snapshotPayload().xmax != b.snapshotPayload().xmax || len(a.snapshotPayload().members) != len(b.snapshotPayload().members) {
 			return false
 		}
-		for i, id := range a.snapshot.members {
-			if id != b.snapshot.members[i] {
+		for i, id := range a.snapshotPayload().members {
+			if id != b.snapshotPayload().members[i] {
 				return false
 			}
 		}
 		return true
 	case XML:
-		return a.validXML() && b.validXML() && a.xml == b.xml
+		return a.validXML() && b.validXML() && a.xmlPayload() == b.xmlPayload()
 	case JSONPath:
-		return a.jsonpath != nil && b.jsonpath != nil && a.text == b.text
+		return a.jsonpathPayload() != nil && b.jsonpathPayload() != nil && a.text == b.text
 	case JSONB:
-		if a.jsonb == nil || b.jsonb == nil {
+		if a.jsonbPayload() == nil || b.jsonbPayload() == nil {
 			return false
 		}
-		n, err := compareJSONB(context.Background(), &a.jsonb.root, &b.jsonb.root, true)
+		n, err := compareJSONB(context.Background(), &a.jsonbPayload().root, &b.jsonbPayload().root, true)
 		return err == nil && n == 0
 	case PgNodeTree:
-		return a.tree == b.tree
+		return a.treePayload() == b.treePayload()
 	case Interval:
 		return a.months == b.months && a.days == b.days && a.integer == b.integer
 	case Oid, Xid, Cid:

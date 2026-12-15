@@ -103,7 +103,7 @@ func (p SQLJSONQueryPlan) Evaluate(
 	if document.null || path.null {
 		return SQLJSONQueryOutcome{Value: Null(p.result.Type)}, nil
 	}
-	if document.jsonb == nil || path.jsonpath == nil {
+	if document.jsonbPayload() == nil || path.jsonpathPayload() == nil {
 		return SQLJSONQueryOutcome{}, fmt.Errorf("missing SQL/JSON query payload")
 	}
 	var local [8]jsonpathBinding
@@ -145,10 +145,10 @@ func (p SQLJSONQueryPlan) bindings(ctx context.Context, passing []Value, output 
 			temporals = append(temporals, base)
 			item.temporal = &temporals[len(temporals)-1]
 		} else if !base.null && base.typ.ID() == JSONB {
-			if base.jsonb == nil {
+			if base.jsonbPayload() == nil {
 				return nil, fmt.Errorf("missing PASSING JSONB payload")
 			}
-			item.jsonbNode = &base.jsonb.root
+			item.jsonbNode = &base.jsonbPayload().root
 		} else {
 			writer := jsonCreateWriter{ctx: ctx, env: output, result: p.jsonb.Type, binary: true}
 			if err := writer.value(base, false); err != nil {
@@ -171,8 +171,8 @@ func (p SQLJSONQueryPlan) evaluate(
 	input := env.Input
 	executor := jsonpathExecutor{
 		ctx:      ctx,
-		root:     &document.jsonb.root,
-		strict:   path.jsonpath.strict,
+		root:     &document.jsonbPayload().root,
+		strict:   path.jsonpathPayload().strict,
 		bindings: bindings,
 		input:    input,
 		notice:   env.Notice,
@@ -202,7 +202,7 @@ func (p SQLJSONQueryPlan) evaluate(
 		if count < 2 {
 			count++
 		}
-		return p.kind != "json_exists" || path.jsonpath.strict, ctx.Err()
+		return p.kind != "json_exists" || path.jsonpathPayload().strict, ctx.Err()
 	})
 	if err != nil {
 		return SQLJSONQueryOutcome{}, err

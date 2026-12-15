@@ -335,7 +335,7 @@ func (p RangeOperatorPlan) EvaluateWithEnvironment(ctx context.Context, values [
 }
 func operatorMembers(v *Value, kind rangeOperandKind, single *[1]rangeDatum) []rangeDatum {
 	if kind == rangeMultiOperand {
-		return v.multirange.members
+		return v.multirangePayload().members
 	}
 	if v.rangeDatum.flags&rangeEmpty != 0 {
 		return nil

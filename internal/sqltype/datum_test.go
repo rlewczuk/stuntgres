@@ -83,7 +83,7 @@ func TestIntarrayQueryDatumIdentity(t *testing.T) {
 	}
 	first := input(typ, "1 & !2")
 	second := input(typ, "(1&!2)")
-	if first.installed.queryInt == second.installed.queryInt || !SameDatum(first, second) {
+	if first.queryIntPayload() == second.queryIntPayload() || !SameDatum(first, second) {
 		t.Fatal("equal compiled queries from independent inputs must match")
 	}
 	for _, other := range []Value{

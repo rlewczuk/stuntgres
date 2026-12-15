@@ -50,10 +50,10 @@ func (op IntarraySetOperation) Validate(left, right, result *Descriptor) error {
 }
 
 func validateIntarray(ctx context.Context, value Value) error {
-	if value.array == nil {
+	if value.arrayPayload() == nil {
 		return fmt.Errorf("missing intarray payload")
 	}
-	for _, entry := range value.array.elements {
+	for _, entry := range value.arrayPayload().elements {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -102,9 +102,9 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 			n = right.ArrayLen()
 		}
 		elements := make([]Value, left.ArrayLen()+n)
-		copy(elements, left.array.elements)
+		copy(elements, left.arrayPayload().elements)
 		if rightType.IsArray() {
-			copy(elements[left.ArrayLen():], right.array.elements)
+			copy(elements[left.ArrayLen():], right.arrayPayload().elements)
 		} else {
 			elements[left.ArrayLen()] = right
 		}
@@ -112,7 +112,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 	}
 	if op == IntarrayDeleteElem {
 		count := 0
-		for _, v := range left.array.elements {
+		for _, v := range left.arrayPayload().elements {
 			if v.integer != right.integer {
 				count++
 			}
@@ -121,7 +121,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 			return left, nil
 		}
 		elements := make([]Value, 0, count)
-		for _, v := range left.array.elements {
+		for _, v := range left.arrayPayload().elements {
 			if v.integer != right.integer {
 				elements = append(elements, v)
 			}
@@ -153,7 +153,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 	}
 	sorted := func(v Value) []int32 {
 		data := make([]int32, v.ArrayLen())
-		for i, entry := range v.array.elements {
+		for i, entry := range v.arrayPayload().elements {
 			data[i] = int32(entry.integer)
 		}
 		slices.Sort(data)

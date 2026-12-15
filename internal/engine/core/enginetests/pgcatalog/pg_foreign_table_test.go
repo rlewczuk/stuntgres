@@ -409,7 +409,7 @@ func TestPGForeignTableCancellationAndRetention(t *testing.T) {
 	old := pgftInput(t, f, f.state)
 	retained := pgftRow(t, pgftRows(t, old), f.table.Address().ObjectID)
 	saved, backing, typ := slices.Clone(retained), &retained[0], retained[2].Type()
-	arrayBacking := reflect.ValueOf(retained[2]).FieldByName("array").Pointer()
+	arrayBacking := reflect.ValueOf(retained[2]).FieldByName("payload").Elem().Pointer()
 	metadata := slices.Clone(old.Source.Columns)
 	state := catalog.CloneState(f.state)
 	table, definition := *f.table, *f.table.Foreign
@@ -430,7 +430,7 @@ func TestPGForeignTableCancellationAndRetention(t *testing.T) {
 	}
 	pgfsOptions(t, current[2], []string{"replacement=new"})
 	pgfsOptions(t, retained[2], []string{"remote=private=value", "empty=", "unicode=é🙂"})
-	if !reflect.DeepEqual(retained, saved) || &retained[0] != backing || retained[2].Type() != typ || reflect.ValueOf(retained[2]).FieldByName("array").Pointer() != arrayBacking || !reflect.DeepEqual(metadata, old.Source.Columns) || old.Catalog.Get(f.table.Address()) != f.table || f.table.Foreign.Options[0].Value != "private=value" {
+	if !reflect.DeepEqual(retained, saved) || &retained[0] != backing || retained[2].Type() != typ || reflect.ValueOf(retained[2]).FieldByName("payload").Elem().Pointer() != arrayBacking || !reflect.DeepEqual(metadata, old.Source.Columns) || old.Catalog.Get(f.table.Address()) != f.table || f.table.Foreign.Options[0].Value != "private=value" {
 		t.Fatal("retained actual rows/metadata changed")
 	}
 }

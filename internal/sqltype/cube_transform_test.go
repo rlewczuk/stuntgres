@@ -63,8 +63,8 @@ func TestCubeTransformValues(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v, err := TransformCube(context.Background(), d, tc.op, tc.args)
-			if err != nil || v.Type() != d || v.installed.cube.point != tc.point || !reflect.DeepEqual(v.installed.cube.coordinates, tc.want) {
-				t.Fatalf("result %#v, %v; want %v point %v", v.installed.cube, err, tc.want, tc.point)
+			if err != nil || v.Type() != d || v.cubePayload().point != tc.point || !reflect.DeepEqual(v.cubePayload().coordinates, tc.want) {
+				t.Fatalf("result %#v, %v; want %v point %v", v.cubePayload(), err, tc.want, tc.point)
 			}
 			wantDimension := len(tc.want)
 			if !tc.point {
@@ -75,7 +75,7 @@ func TestCubeTransformValues(t *testing.T) {
 			}
 			if tc.name == "empty_box" || tc.name == "coincident_box" {
 				_, point, err := CubeInfo(d, v)
-				if err != nil || !point || v.installed.cube.point {
+				if err != nil || !point || v.cubePayload().point {
 					t.Fatal("geometric inquiry changed storage flag", err)
 				}
 				want := "()"
@@ -83,7 +83,7 @@ func TestCubeTransformValues(t *testing.T) {
 					want = "(1)"
 				}
 				text, err := d.Output(context.Background(), v)
-				if err != nil || text != want || v.installed.cube.point {
+				if err != nil || text != want || v.cubePayload().point {
 					t.Fatal("geometric output changed storage flag", text, err)
 				}
 			}
@@ -99,12 +99,12 @@ func TestCubeTransformValues(t *testing.T) {
 	}
 	for _, n := range []int64{100, 101, 2147483647} {
 		v, err := TransformCube(context.Background(), d, CubeEnlarge, append([]Value{cube("()")}, enlarge(1, n)...))
-		if err != nil || v.installed.cube.dimension != 100 || v.installed.cube.coordinates[99] != -1 || v.installed.cube.coordinates[199] != 1 {
+		if err != nil || v.cubePayload().dimension != 100 || v.cubePayload().coordinates[99] != -1 || v.cubePayload().coordinates[199] != 1 {
 			t.Fatal("clamped dimensions", n, err)
 		}
 	}
 	v, err := TransformCube(context.Background(), d, CubeSubset, []Value{cube("1"), array("{" + strings.Repeat("1,", 99) + "1}")})
-	if err != nil || v.installed.cube.dimension != 100 || !v.installed.cube.point {
+	if err != nil || v.cubePayload().dimension != 100 || !v.cubePayload().point {
 		t.Fatal("100 repeated dimensions", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestCubeTransformDiagnostics(t *testing.T) {
 		v, err := TransformCube(context.Background(), d, CubeSubset, []Value{cube("1"), array(tc.indexes)})
 		var got *sqlstate.Error
 		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message, Detail: tc.detail}
-		if !errors.As(err, &got) || !reflect.DeepEqual(got, want) || v.installed.cube != nil || v.Type() != nil {
+		if !errors.As(err, &got) || !reflect.DeepEqual(got, want) || v.cubePayload() != nil || v.Type() != nil {
 			t.Fatalf("diagnostic %v %#v", err, v)
 		}
 	}
@@ -131,36 +131,36 @@ func TestCubeTransformDiagnostics(t *testing.T) {
 func TestCubeTransformIEEE(t *testing.T) {
 	d, cube, array, enlarge := cubeTransformInputs(t)
 	input := cube("(-0,0.10000000000000002)")
-	before := append([]float64(nil), input.installed.cube.coordinates...)
+	before := append([]float64(nil), input.cubePayload().coordinates...)
 	v, err := TransformCube(context.Background(), d, CubeSubset, []Value{input, array("{2,1}")})
-	if err != nil || math.Float64bits(v.installed.cube.coordinates[0]) != 0x3fb999999999999b || math.Float64bits(v.installed.cube.coordinates[1]) != 1<<63 {
+	if err != nil || math.Float64bits(v.cubePayload().coordinates[0]) != 0x3fb999999999999b || math.Float64bits(v.cubePayload().coordinates[1]) != 1<<63 {
 		t.Fatal("exact bits", v, err)
 	}
 	for i, x := range before {
-		if math.Float64bits(input.installed.cube.coordinates[i]) != math.Float64bits(x) {
+		if math.Float64bits(input.cubePayload().coordinates[i]) != math.Float64bits(x) {
 			t.Fatal("mutated input")
 		}
 	}
 	zeroBox := cube("(-0,1),(0,2)")
 	zero, err := TransformCube(context.Background(), d, CubeSubset, []Value{zeroBox, array("{1}")})
-	if err != nil || zero.installed.cube.point || !zero.installed.cube.isPoint() || math.Float64bits(zero.installed.cube.coordinates[0]) != 1<<63 || math.Float64bits(zero.installed.cube.coordinates[1]) != 0 {
+	if err != nil || zero.cubePayload().point || !zero.cubePayload().isPoint() || math.Float64bits(zero.cubePayload().coordinates[0]) != 1<<63 || math.Float64bits(zero.cubePayload().coordinates[1]) != 0 {
 		t.Fatal("signed-zero subset storage", err)
 	}
 	if text, err := d.Output(context.Background(), zero); err != nil || text != "(-0)" {
 		t.Fatal("signed-zero geometric output", text, err)
 	}
 	nan, err := TransformCube(context.Background(), d, CubeSubset, []Value{cube("(NaN,1),(NaN,2)"), array("{1}")})
-	if err != nil || nan.installed.cube.point || nan.installed.cube.isPoint() || !math.IsNaN(nan.installed.cube.coordinates[0]) || !math.IsNaN(nan.installed.cube.coordinates[1]) {
+	if err != nil || nan.cubePayload().point || nan.cubePayload().isPoint() || !math.IsNaN(nan.cubePayload().coordinates[0]) || !math.IsNaN(nan.cubePayload().coordinates[1]) {
 		t.Fatal("NaN subset geometry", err)
 	}
 	for _, r := range []float64{math.NaN(), math.Inf(-1)} {
 		v, err := TransformCube(context.Background(), d, CubeEnlarge, append([]Value{cube("(1),(2)")}, enlarge(r, 3)...))
-		if err != nil || v.installed.cube.dimension != 1 || v.installed.cube.point || !math.IsNaN(v.installed.cube.coordinates[0]) || !math.IsNaN(v.installed.cube.coordinates[1]) {
+		if err != nil || v.cubePayload().dimension != 1 || v.cubePayload().point || !math.IsNaN(v.cubePayload().coordinates[0]) || !math.IsNaN(v.cubePayload().coordinates[1]) {
 			t.Fatal("NaN bounds", v, err)
 		}
 	}
 	v, err = TransformCube(context.Background(), d, CubeEnlarge, append([]Value{cube("(1),(2)")}, enlarge(math.Inf(1), 2)...))
-	if err != nil || v.installed.cube.dimension != 2 || !math.IsInf(v.installed.cube.coordinates[0], -1) || !math.IsInf(v.installed.cube.coordinates[3], 1) {
+	if err != nil || v.cubePayload().dimension != 2 || !math.IsInf(v.cubePayload().coordinates[0], -1) || !math.IsInf(v.cubePayload().coordinates[3], 1) {
 		t.Fatal("infinite bounds", err)
 	}
 	for _, tc := range []struct {
@@ -169,12 +169,12 @@ func TestCubeTransformIEEE(t *testing.T) {
 		want float64
 	}{{"NaN", "1", false, 1}, {"1", "NaN", true, 0}} {
 		v, err := TransformCube(context.Background(), d, CubeUnion, []Value{cube(tc.a), cube(tc.b)})
-		if err != nil || math.IsNaN(v.installed.cube.coordinates[0]) != tc.nan || !tc.nan && v.installed.cube.coordinates[0] != tc.want {
+		if err != nil || math.IsNaN(v.cubePayload().coordinates[0]) != tc.nan || !tc.nan && v.cubePayload().coordinates[0] != tc.want {
 			t.Fatal("ordered NaN union", err, v)
 		}
 	}
 	v, err = TransformCube(context.Background(), d, CubeEnlarge, append([]Value{cube("1.7e308")}, enlarge(-1e308, 1)...))
-	if err != nil || !math.IsInf(v.installed.cube.coordinates[0], 1) {
+	if err != nil || !math.IsInf(v.cubePayload().coordinates[0], 1) {
 		t.Fatal("direct average overflow", v, err)
 	}
 }
@@ -183,12 +183,12 @@ func TestCubeTransformIdentity(t *testing.T) {
 	d, cube, array, _ := cubeTransformInputs(t)
 	input := cube("(1),(2)")
 	v, err := TransformCube(context.Background(), d, CubeSubset, []Value{input, array("{1}")})
-	if err != nil || v.installed.cube == input.installed.cube || &v.installed.cube.coordinates[0] == &input.installed.cube.coordinates[0] {
+	if err != nil || v.cubePayload() == input.cubePayload() || &v.cubePayload().coordinates[0] == &input.cubePayload().coordinates[0] {
 		t.Fatal("borrowed payload", err)
 	}
 	foreign := cubeUnitType(t, d.ID())
 	remapped, err := v.RemapCube(foreign)
-	if err != nil || remapped.Type() != foreign || v.Type() != d || input.installed.cube.coordinates[0] != 1 || input.installed.cube.coordinates[1] != 2 {
+	if err != nil || remapped.Type() != foreign || v.Type() != d || input.cubePayload().coordinates[0] != 1 || input.cubePayload().coordinates[1] != 2 {
 		t.Fatal("immutable remap", err)
 	}
 	for _, tc := range []struct {
@@ -199,7 +199,7 @@ func TestCubeTransformIdentity(t *testing.T) {
 		{foreign, CubeSubset, []Value{input, array("{1}")}},
 		{nil, CubeSubset, []Value{input, array("{1}")}},
 		{testTypes()[Int4], CubeUnion, []Value{input, input}},
-		{d, CubeUnion, []Value{{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: 1, point: false}}}, input}},
+		{d, CubeUnion, []Value{{typ: d, payload: &cubePayload{dimension: 1, point: false}}, input}},
 		{d, CubeScalar, []Value{input}},
 		{d, CubeUnion, []Value{input}},
 		{d, CubeUnion, []Value{Null(d), Null(foreign)}},
@@ -217,7 +217,7 @@ func TestCubeTransformIdentity(t *testing.T) {
 		{foreign, input},
 		{testTypes()[Int4], input},
 		{d, Null(d)},
-		{d, Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: 1, point: false}}}},
+		{d, Value{typ: d, payload: &cubePayload{dimension: 1, point: false}}},
 	} {
 		if _, err := CubeDimensionCount(tc.descriptor, tc.value); err == nil {
 			t.Fatal("invalid dimension inquiry accepted")

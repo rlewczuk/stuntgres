@@ -138,12 +138,12 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 	case Float8:
 		v.floating = math.Float64frombits(binary.BigEndian.Uint64(p))
 	case Circle:
-		v.circle = circleDatum{
+		v.payload = circleDatum{
 			math.Float64frombits(binary.BigEndian.Uint64(p)),
 			math.Float64frombits(binary.BigEndian.Uint64(p[8:])),
 			math.Float64frombits(binary.BigEndian.Uint64(p[16:])),
 		}
-		if v.circle.radius < 0 {
+		if v.circlePayload().radius < 0 {
 			err = sqlstate.New("22P03", "invalid radius in external \"circle\" value")
 		}
 	case UUID:
@@ -351,9 +351,9 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 	case Float8:
 		return binary64(dst, math.Float64bits(v.floating)), nil
 	case Circle:
-		dst = binary64(dst, math.Float64bits(v.circle.x))
-		dst = binary64(dst, math.Float64bits(v.circle.y))
-		return binary64(dst, math.Float64bits(v.circle.radius)), nil
+		dst = binary64(dst, math.Float64bits(v.circlePayload().x))
+		dst = binary64(dst, math.Float64bits(v.circlePayload().y))
+		return binary64(dst, math.Float64bits(v.circlePayload().radius)), nil
 	case UUID:
 		return append(dst, v.uuid[:]...), nil
 	case Refcursor, Text, VarChar, BPChar, Name, JSON:
@@ -375,7 +375,7 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		if !v.validFTS() {
 			return dst, fmt.Errorf("invalid tsvector payload")
 		}
-		return v.ftsVector.AppendBinary(ctx, dst, func(out []byte, word string) ([]byte, error) {
+		return v.ftsVectorPayload().AppendBinary(ctx, dst, func(out []byte, word string) ([]byte, error) {
 			return env.AppendTransport(ctx, out, word)
 		})
 	case Numeric:
@@ -388,7 +388,7 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		if !v.validStatistics() {
 			return dst, fmt.Errorf("invalid statistics payload")
 		}
-		return append(dst, v.statistics.binary...), nil
+		return append(dst, v.statisticsPayload().binary...), nil
 	case PgNodeTree:
 		text, err := d.OutputWithEnvironment(ctx, v, env)
 		if err != nil {

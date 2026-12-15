@@ -20,7 +20,7 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 	}
 	i := o.Installation
 	implementation := v.CatalogOwner().Extensions[i.Provider]
-	if implementation == nil || implementation != i.Implementation || implementation.Versions().InstallPath(i.Version) == nil {
+	if implementation == nil || implementation != i.Implementation || !implementation.Versions().CanInstall(i.Version) {
 		return invalid()
 	}
 	if err := ValidateExtensionMembership(v, d); err != nil {

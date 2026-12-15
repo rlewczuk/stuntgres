@@ -13,7 +13,7 @@ func TSVectorValue(d *Descriptor, vector *fts.Vector) (Value, error) {
 	if d == nil || d.ID() != TSVector || !vector.Valid() {
 		return Value{}, fmt.Errorf("invalid tsvector result authority")
 	}
-	return Value{typ: d, ftsVector: vector}, nil
+	return Value{typ: d, payload: vector}, nil
 }
 
 // TSQueryValue wraps a constructed immutable arena without text re-input.
@@ -21,7 +21,7 @@ func TSQueryValue(d *Descriptor, query *fts.Query) (Value, error) {
 	if d == nil || d.ID() != TSQuery || !query.Valid() {
 		return Value{}, fmt.Errorf("invalid tsquery result authority")
 	}
-	return Value{typ: d, ftsQuery: query}, nil
+	return Value{typ: d, payload: query}, nil
 }
 
 // LexicalArray projects internal dictionary metadata at the SQL boundary only.
@@ -56,13 +56,13 @@ func (d *Descriptor) ftsInput(ctx context.Context, text string, input InputEnvir
 		if err != nil {
 			return Value{}, err
 		}
-		v.ftsVector = payload
+		v.payload = payload
 	} else {
 		payload, err := fts.ParseQuery(ctx, text)
 		if err != nil {
 			return Value{}, err
 		}
-		v.ftsQuery = payload
+		v.payload = payload
 		if payload.Empty() && input.FTS != nil {
 			input.FTS.EmptyQuery(ctx, text)
 		}
@@ -71,23 +71,23 @@ func (d *Descriptor) ftsInput(ctx context.Context, text string, input InputEnvir
 }
 func (v Value) validFTS() bool {
 	return v.typ != nil &&
-		((v.typ.BaseType().id == TSVector && v.ftsVector.Valid() && v.ftsQuery == nil) ||
-			(v.typ.BaseType().id == TSQuery && v.ftsQuery.Valid() && v.ftsVector == nil))
+		((v.typ.BaseType().id == TSVector && v.ftsVectorPayload().Valid() && v.ftsQueryPayload() == nil) ||
+			(v.typ.BaseType().id == TSQuery && v.ftsQueryPayload().Valid() && v.ftsVectorPayload() == nil))
 }
 func (d *Descriptor) ftsOutput(v Value) (string, error) {
 	if v.typ != d || v.null || !v.validFTS() {
 		return "", fmt.Errorf("invalid FTS payload")
 	}
 	if d.id == TSVector {
-		return v.ftsVector.String(), nil
+		return v.ftsVectorPayload().String(), nil
 	}
-	return v.ftsQuery.String(), nil
+	return v.ftsQueryPayload().String(), nil
 }
 func (a Value) sameFTS(ctx context.Context, b Value) (bool, error) {
-	if a.ftsVector != nil || b.ftsVector != nil {
-		return a.ftsVector.Equal(ctx, b.ftsVector)
+	if a.ftsVectorPayload() != nil || b.ftsVectorPayload() != nil {
+		return a.ftsVectorPayload().Equal(ctx, b.ftsVectorPayload())
 	}
-	return a.ftsQuery.Equal(ctx, b.ftsQuery)
+	return a.ftsQueryPayload().Equal(ctx, b.ftsQueryPayload())
 }
 
 // TSVectorLexemeView projects canonical immutable strings, without exposing the
@@ -100,5 +100,5 @@ func TSVectorLexemes(v Value, expected *Descriptor) (TSVectorLexemeView, error) 
 	if expected == nil || !expected.Concrete() || expected.BaseType().ID() != TSVector || v.typ != expected || v.null || !v.validFTS() {
 		return TSVectorLexemeView{}, fmt.Errorf("invalid tsvector lexeme authority")
 	}
-	return TSVectorLexemeView{vector: v.ftsVector}, nil
+	return TSVectorLexemeView{vector: v.ftsVectorPayload()}, nil
 }

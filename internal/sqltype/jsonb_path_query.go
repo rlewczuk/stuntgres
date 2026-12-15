@@ -69,7 +69,7 @@ func (p BinaryPlan) EvaluateJSONPath(ctx context.Context, operands []Value, env 
 	consumer := jsonbPathConsumer{result: p.result, args: p.args}
 	values := [4]Value{
 		document, path,
-		{typ: p.args[2].Type, text: "{}", jsonb: &jsonbPathOperatorVars},
+		{typ: p.args[2].Type, text: "{}", payload: &jsonbPathOperatorVars},
 		Boolean(p.args[3].Type, true),
 	}
 	if p.name == "@?" {
@@ -95,7 +95,7 @@ func (p jsonbPathConsumer) validate(ctx context.Context, values []Value) (bool, 
 			return true, nil
 		}
 	}
-	if values[0].jsonb == nil || values[1].jsonpath == nil || values[1].jsonpath.root == nil || values[2].jsonb == nil {
+	if values[0].jsonbPayload() == nil || values[1].jsonpathPayload() == nil || values[1].jsonpathPayload().root == nil || values[2].jsonbPayload() == nil {
 		return false, fmt.Errorf("missing JSONPath consumer payload")
 	}
 	return false, nil
@@ -109,7 +109,7 @@ func (p jsonbPathConsumer) output(ctx context.Context, n *jsonbNode) (Value, err
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: p.result.Type, text: text, jsonb: &jsonbPayload{root: *n}}, nil
+	return Value{typ: p.result.Type, text: text, payload: &jsonbPayload{root: *n}}, nil
 }
 
 func (p JSONBPathExistsPlan) Evaluate(ctx context.Context, values []Value, env JSONPathEnvironment) (Value, error) {
@@ -124,7 +124,7 @@ func (p JSONBPathExistsPlan) Evaluate(ctx context.Context, values []Value, env J
 	status, err := executeJSONPath(ctx, values[0], values[1], values[2], env, func(jsonpathItem) (bool, error) {
 		found = true
 		// Strict existence must demand the tail, including ordinary errors.
-		return values[1].jsonpath.strict, ctx.Err()
+		return values[1].jsonpathPayload().strict, ctx.Err()
 	})
 	if err != nil {
 		return Value{}, err

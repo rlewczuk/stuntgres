@@ -25,17 +25,17 @@ func JSONBPopulateRecord(ctx context.Context, destination Usage, base, document 
 	if document.null {
 		return base, nil
 	}
-	if document.jsonb == nil {
+	if document.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("invalid JSONB payload")
 	}
-	if document.jsonb.root.kind != jsonbObject {
+	if document.jsonbPayload().root.kind != jsonbObject {
 		shape := "a scalar"
-		if document.jsonb.root.kind == jsonbArray {
+		if document.jsonbPayload().root.kind == jsonbArray {
 			shape = "an array"
 		}
 		return Value{}, sqlstate.New("22023", "cannot call populate_composite on "+shape)
 	}
-	return populateJSONBField(ctx, destination, base, &document.jsonb.root, env, "")
+	return populateJSONBField(ctx, destination, base, &document.jsonbPayload().root, env, "")
 }
 
 // JSONBPopulateRecordset validates every row privately before making any row
@@ -50,10 +50,10 @@ func JSONBPopulateRecordset(ctx context.Context, name string, destination Usage,
 	if document.null {
 		return nil, nil
 	}
-	if document.jsonb == nil {
+	if document.jsonbPayload() == nil {
 		return nil, fmt.Errorf("invalid JSONB payload")
 	}
-	root := &document.jsonb.root
+	root := &document.jsonbPayload().root
 	if root.kind != jsonbArray {
 		return nil, sqlstate.New("22023", "cannot call "+name+" on a non-array")
 	}
@@ -102,7 +102,7 @@ func populateJSONBField(ctx context.Context, u Usage, base Value, node *jsonbNod
 		if err != nil {
 			return Value{}, err
 		}
-		return Value{typ: d, text: text, jsonb: &jsonbPayload{root: *node}}, nil
+		return Value{typ: d, text: text, payload: &jsonbPayload{root: *node}}, nil
 	}
 	if d.id == JSON {
 		text, err := jsonbOutput(ctx, node)
@@ -151,7 +151,7 @@ func populateJSONBField(ctx context.Context, u Usage, base Value, node *jsonbNod
 					continue
 				}
 				fields = make([]Value, d.CompositeLen())
-				copy(fields, base.composite.fields)
+				copy(fields, base.compositePayload().fields)
 			}
 			fields[i] = next
 		}

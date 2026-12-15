@@ -22,17 +22,17 @@ type DeferredRow struct {
 // never enters storage, a grouping, a codec or a finalized result.
 func Deferred(row *DeferredRow, field int) Value {
 	row.carrier.deferred = row
-	return Value{integer: int64(field), jsonpath: &row.carrier}
+	return Value{integer: int64(field), payload: &row.carrier}
 }
 
-func (v *Value) IsDeferred() bool { return v.typ == nil && v.jsonpath != nil }
+func (v *Value) IsDeferred() bool { return v.typ == nil && v.jsonpathPayload() != nil }
 
 // DeferredRow returns the cell's row and field; row is nil for a SQL datum.
 func (v *Value) DeferredRow() (row *DeferredRow, field int) {
 	if !v.IsDeferred() {
 		return nil, 0
 	}
-	return v.jsonpath.deferred, int(v.integer)
+	return v.jsonpathPayload().deferred, int(v.integer)
 }
 
 // ResolveDeferred evaluates the cell; a SQL datum is returned unchanged.

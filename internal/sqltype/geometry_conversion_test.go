@@ -101,7 +101,7 @@ func TestGeometryConversionKernel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 2 {
-		if math.Float64bits(box.geometry.coordinates[i*2]) != math.Float64bits(point.floating) || math.Float64bits(box.geometry.coordinates[i*2+1]) != uint64(point.integer) {
+		if math.Float64bits(box.geometryPayload().coordinates[i*2]) != math.Float64bits(point.floating) || math.Float64bits(box.geometryPayload().coordinates[i*2+1]) != uint64(point.integer) {
 			t.Fatal("point bits lost")
 		}
 	}
@@ -110,7 +110,7 @@ func TestGeometryConversionKernel(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err := conversionUnitPlan(t, types, BoxCircle).Evaluate(ctx, [2]Value{negative})
-	if err != nil || raw.geometry.coordinates[0] >= raw.geometry.coordinates[2] {
+	if err != nil || raw.geometryPayload().coordinates[0] >= raw.geometryPayload().coordinates[2] {
 		t.Fatal("negative radius normalized", raw, err)
 	}
 	_, err = conversionUnitPlan(t, types, circleBox).Evaluate(ctx, [2]Value{circleUnitInput(t, types[Box], "(1e308,1e308),(1e308,1e308)")})

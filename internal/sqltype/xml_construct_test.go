@@ -19,14 +19,14 @@ func TestXMLProduceSQLValueOwnership(t *testing.T) {
 	if err != nil || !accepted.ValidResult(d.Usage()) {
 		t.Fatal(accepted, err)
 	}
-	backing := accepted.xml
+	backing := accepted.xmlPayload()
 	characters := unsafe.StringData(backing.result.Original())
 	copied := accepted
-	if !SameDatum(accepted, copied) || copied.xml != backing {
+	if !SameDatum(accepted, copied) || copied.xmlPayload() != backing {
 		t.Fatal("copy lost genuine generated backing")
 	}
 	retagged, err := accepted.Retag(foreign[XML])
-	if err != nil || retagged.xml != backing {
+	if err != nil || retagged.xmlPayload() != backing {
 		t.Fatal("retag", err)
 	}
 	domain, err := Domain(99001, "xml_produce_domain", "xml_produce_domain", d.Usage(), false)
@@ -34,7 +34,7 @@ func TestXMLProduceSQLValueOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrapped, err := domain.Wrap(accepted)
-	if err != nil || wrapped.xml != backing {
+	if err != nil || wrapped.xmlPayload() != backing {
 		t.Fatal("domain", err)
 	}
 	equal, err := accepted.SamePayload(ctx, retagged)
@@ -49,7 +49,7 @@ func TestXMLProduceSQLValueOwnership(t *testing.T) {
 	if err != nil || output != "&lt;&amp;\x01" {
 		t.Fatal(output, err)
 	}
-	if accepted.xml != backing || unsafe.StringData(backing.result.Original()) != characters || !SameDatum(accepted, copied) {
+	if accepted.xmlPayload() != backing || unsafe.StringData(backing.result.Original()) != characters || !SameDatum(accepted, copied) {
 		t.Fatal("subsequent operation changed accepted backing")
 	}
 	if bad, err := xmlConstructed(d, xml.Result{}, nil); err == nil || bad.validXML() {
@@ -76,7 +76,7 @@ func TestXMLProduceSQLMapping(t *testing.T) {
 		t.Fatal("typed XML output", mapped, err)
 	}
 	concat, err := XMLConcat(ctx, d, []Value{input})
-	if err != nil || concat.xml.result.Original() != "\n<a/>" {
+	if err != nil || concat.xmlPayload().result.Original() != "\n<a/>" {
 		t.Fatal("raw concat body", concat, err)
 	}
 	bad, err := XMLRoot(ctx, d, input, new(`x" y`), xml.RootPreserve)
@@ -151,7 +151,7 @@ func TestXMLProduceSQLMappingCancellation(t *testing.T) {
 			t.Fatal(err)
 		}
 		retained := array
-		backing := array.array
+		backing := array.arrayPayload()
 		first := &backing.elements[0]
 		for _, run := range []string{"characters", "element", "forest"} {
 			t.Run(fmt.Sprintf("sparse=%t/%s", sparse, run), func(t *testing.T) {
@@ -169,10 +169,10 @@ func TestXMLProduceSQLMappingCancellation(t *testing.T) {
 				case "forest":
 					generated, err = XMLForest(ctx, d, []string{"f"}, []Value{array}, OutputEnvironment{})
 				}
-				if !errors.Is(err, context.Canceled) || !errors.Is(underlying.Err(), context.Canceled) || ctx.remaining > 0 || mapped != "" || generated.typ != nil || generated.xml != nil {
+				if !errors.Is(err, context.Canceled) || !errors.Is(underlying.Err(), context.Canceled) || ctx.remaining > 0 || mapped != "" || generated.typ != nil || generated.xmlPayload() != nil {
 					t.Fatal("partial mapping publication", mapped, generated, err, ctx.remaining)
 				}
-				if !SameDatum(array, retained) || array.array != backing || &backing.elements[0] != first || len(backing.dimensions) != 1 || backing.dimensions[0] != (ArrayDimension{Lower: 1, Length: int32(len(elements))}) {
+				if !SameDatum(array, retained) || array.arrayPayload() != backing || &backing.elements[0] != first || len(backing.dimensions) != 1 || backing.dimensions[0] != (ArrayDimension{Lower: 1, Length: int32(len(elements))}) {
 					t.Fatal("source array ownership changed")
 				}
 				for i, element := range backing.elements {
@@ -207,7 +207,7 @@ func TestXMLProduceSQLMappingCancellation(t *testing.T) {
 			got, err = XMLForest(ctx, d, names, values, OutputEnvironment{})
 		}
 		cancel()
-		if !errors.Is(err, context.Canceled) || got.typ != nil || got.xml != nil {
+		if !errors.Is(err, context.Canceled) || got.typ != nil || got.xmlPayload() != nil {
 			t.Fatal("NULL operand traversal", run, got, err)
 		}
 	}
@@ -241,7 +241,7 @@ func TestXMLProduceSQLMappingCompletionCancellation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := tc.value
-			xmlBacking, arrayBacking := source.xml, source.array
+			xmlBacking, arrayBacking := source.xmlPayload(), source.arrayPayload()
 			text, textBacking := source.text, unsafe.StringData(source.text)
 			var xmlCharacters *byte
 			if xmlBacking != nil {
@@ -255,7 +255,7 @@ func TestXMLProduceSQLMappingCompletionCancellation(t *testing.T) {
 			}
 			unchanged := func() {
 				t.Helper()
-				if !SameDatum(source, tc.value) || source.xml != xmlBacking || source.array != arrayBacking || source.text != text || unsafe.StringData(source.text) != textBacking {
+				if !SameDatum(source, tc.value) || source.xmlPayload() != xmlBacking || source.arrayPayload() != arrayBacking || source.text != text || unsafe.StringData(source.text) != textBacking {
 					t.Fatal("mapping changed source backing")
 				}
 				if xmlBacking != nil && (xmlBacking.result.Original() != tc.want || unsafe.StringData(xmlBacking.result.Original()) != xmlCharacters || xmlBacking.result.RequestedMode() != XMLContent || xmlBacking.result.EffectiveMode() != XMLContent) {

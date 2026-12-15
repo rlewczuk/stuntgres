@@ -155,31 +155,31 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 	case polygonBox, PolygonPath, polygonCircle, polygonCirclePoints:
 		return p.polygonConversion(ctx, values)
 	case lsegBox:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
-		return Value{typ: p.result, geometry: a.geometry}, nil
+		return Value{typ: p.result, payload: a.geometryPayload()}, nil
 	case PointCoordinates:
 		return pointValue(p.result, a.floating, values[1].floating), nil
 	case pointCircle:
-		return pointValue(p.result, a.circle.x, a.circle.y), nil
+		return pointValue(p.result, a.circlePayload().x, a.circlePayload().y), nil
 	case pathPolygon:
 		if !a.validPolygon() {
 			return Value{}, fmt.Errorf("missing polygon payload")
 		}
-		points := make([][2]float64, len(a.polygon.points))
-		for i, v := range a.polygon.points {
+		points := make([][2]float64, len(a.polygonPayload().points))
+		for i, v := range a.polygonPayload().points {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
 			points[i] = [2]float64{v.x, v.y}
 		}
-		return Value{typ: p.result, path: &pathPayload{closed: true, points: points}}, nil
+		return Value{typ: p.result, payload: &pathPayload{closed: true, points: points}}, nil
 	case PointBox, pointLseg:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing geometry payload")
 		}
-		center, err := geometryMidpoint(a.geometry.coordinates)
+		center, err := geometryMidpoint(a.geometryPayload().coordinates)
 		if err != nil {
 			return Value{}, err
 		}
@@ -204,9 +204,9 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 		if !a.validPolygon() {
 			return Value{}, fmt.Errorf("missing polygon payload")
 		}
-		first := a.polygon.points[0]
+		first := a.polygonPayload().points[0]
 		c = [4]float64{first.x, first.y, first.x, first.y}
-		for _, v := range a.polygon.points[1:] {
+		for _, v := range a.polygonPayload().points[1:] {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
@@ -224,28 +224,28 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 			}
 		}
 	case BoxCircle:
-		delta, err := checkedFloatingBinary(ArithmeticDivide, Float8, a.circle.radius, math.Sqrt2)
+		delta, err := checkedFloatingBinary(ArithmeticDivide, Float8, a.circlePayload().radius, math.Sqrt2)
 		if err != nil {
 			return Value{}, err
 		}
-		for i, center := range [2]float64{a.circle.x, a.circle.y} {
+		for i, center := range [2]float64{a.circlePayload().x, a.circlePayload().y} {
 			c[i], err = checkedFloatingBinary(ArithmeticAdd, Float8, center, delta)
 			if err != nil {
 				return Value{}, err
 			}
 		}
-		for i, center := range [2]float64{a.circle.x, a.circle.y} {
+		for i, center := range [2]float64{a.circlePayload().x, a.circlePayload().y} {
 			c[i+2], err = checkedFloatingBinary(ArithmeticSubtract, Float8, center, delta)
 			if err != nil {
 				return Value{}, err
 			}
 		}
 	case boundBox:
-		if a.geometry == nil || values[1].geometry == nil {
+		if a.geometryPayload() == nil || values[1].geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
-		c = a.geometry.coordinates
-		other := values[1].geometry.coordinates
+		c = a.geometryPayload().coordinates
+		other := values[1].geometryPayload().coordinates
 		for i := range 2 {
 			if compareFloats(c[i], other[i]) <= 0 {
 				c[i] = other[i]
@@ -256,12 +256,12 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 		}
 	case circlePoint:
 		x, y := pointCoordinates(a)
-		return Value{typ: p.result, circle: circleDatum{x: x, y: y, radius: values[1].floating}}, nil
+		return Value{typ: p.result, payload: circleDatum{x: x, y: y, radius: values[1].floating}}, nil
 	case circleBox:
-		if a.geometry == nil {
+		if a.geometryPayload() == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
-		c = a.geometry.coordinates
+		c = a.geometryPayload().coordinates
 		var center [2]float64
 		for i := range 2 {
 			n, err := checkedFloatingBinary(ArithmeticAdd, Float8, c[i], c[i+2])
@@ -277,7 +277,7 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 		if err != nil {
 			return Value{}, err
 		}
-		return Value{typ: p.result, circle: circleDatum{x: center[0], y: center[1], radius: radius}}, nil
+		return Value{typ: p.result, payload: circleDatum{x: center[0], y: center[1], radius: radius}}, nil
 	case circlePolygon, pointPolygon:
 		center, err := polygonConversionCircle(ctx, a)
 		if err != nil {
@@ -286,9 +286,9 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 		if p.operation == pointPolygon {
 			return pointValue(p.result, center.x, center.y), nil
 		}
-		return Value{typ: p.result, circle: center}, nil
+		return Value{typ: p.result, payload: center}, nil
 	}
-	return Value{typ: p.result, geometry: &geometryPayload{coordinates: c}}, nil
+	return Value{typ: p.result, payload: &geometryPayload{coordinates: c}}, nil
 }
 
 // PostgreSQL poly_center computes the complete enclosing circle, including
@@ -298,7 +298,7 @@ func polygonConversionCircle(ctx context.Context, a Value) (circleDatum, error) 
 		return circleDatum{}, fmt.Errorf("missing polygon payload")
 	}
 	var center circleDatum
-	for _, v := range a.polygon.points {
+	for _, v := range a.polygonPayload().points {
 		if err := ctx.Err(); err != nil {
 			return circleDatum{}, err
 		}
@@ -312,7 +312,7 @@ func polygonConversionCircle(ctx context.Context, a Value) (circleDatum, error) 
 			return circleDatum{}, err
 		}
 	}
-	n := float64(len(a.polygon.points))
+	n := float64(len(a.polygonPayload().points))
 	var err error
 	center.x, err = checkedFloatingBinary(ArithmeticDivide, Float8, center.x, n)
 	if err != nil {
@@ -322,7 +322,7 @@ func polygonConversionCircle(ctx context.Context, a Value) (circleDatum, error) 
 	if err != nil {
 		return circleDatum{}, err
 	}
-	for _, v := range a.polygon.points {
+	for _, v := range a.polygonPayload().points {
 		if err := ctx.Err(); err != nil {
 			return circleDatum{}, err
 		}

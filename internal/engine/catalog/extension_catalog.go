@@ -269,23 +269,7 @@ func ExtensionMembership(d Descriptor) ids.ObjectAddress {
 // ValidateExtensionMembership checks the reciprocal direct-member edge.
 func ValidateExtensionMembership(view Read, d Descriptor) error {
 	if ext, ok := d.(*Extension); ok {
-		seen := make(map[ids.ObjectAddress]bool, len(ext.Members))
-		for _, address := range ext.Members {
-			if seen[address] {
-				return fmt.Errorf("stuntgres: duplicate extension member")
-			}
-			seen[address] = true
-			member := view.Get(address)
-			if member == nil || ExtensionMembership(member) != ext.Address() {
-				return fmt.Errorf("stuntgres: invalid reciprocal extension member")
-			}
-		}
-		for address, claimed := range view.extensionClaims() {
-			if claimed == ext.Address() && !seen[address] {
-				return fmt.Errorf("stuntgres: missing reciprocal extension membership")
-			}
-		}
-		return nil
+		return validateExtensionObjectMembership(view, ext)
 	}
 	address := ExtensionMembership(d)
 	if address == (ids.ObjectAddress{}) {
@@ -295,10 +279,34 @@ func ValidateExtensionMembership(view Read, d Descriptor) error {
 	if !ok {
 		return fmt.Errorf("stuntgres: missing extension member owner")
 	}
+	target := d.Address()
 	for _, member := range ext.Members {
-		if member == d.Address() {
+		if member == target {
 			return nil
 		}
 	}
 	return fmt.Errorf("stuntgres: missing reciprocal extension membership")
+}
+
+func validateExtensionObjectMembership(view Read, ext *Extension) error {
+	extAddress := ext.Address()
+	seen := make(map[ids.ObjectAddress]struct{}, len(ext.Members))
+	for _, address := range ext.Members {
+		if _, dup := seen[address]; dup {
+			return fmt.Errorf("stuntgres: duplicate extension member")
+		}
+		seen[address] = struct{}{}
+		member := view.Get(address)
+		if member == nil || ExtensionMembership(member) != extAddress {
+			return fmt.Errorf("stuntgres: invalid reciprocal extension member")
+		}
+	}
+	for address, claimed := range view.extensionClaims() {
+		if claimed == extAddress {
+			if _, ok := seen[address]; !ok {
+				return fmt.Errorf("stuntgres: missing reciprocal extension membership")
+			}
+		}
+	}
+	return nil
 }

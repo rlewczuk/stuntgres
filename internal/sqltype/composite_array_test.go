@@ -15,7 +15,7 @@ func TestCompositeArrayEvolution(t *testing.T) {
 	input := `[0:2]={"(7,x)",NULL,"(9,y)"}`
 	value := compositeInputForTest(t, array, input)
 	same, err := value.Retag(array)
-	if err != nil || same.array != value.array {
+	if err != nil || same.arrayPayload() != value.arrayPayload() {
 		t.Fatal("unchanged array copied", err)
 	}
 	next := compositeForTest(t, 50000, CompositeMember{2, "id", b[Int4].Usage()}, CompositeMember{9, "note", b[Text].Usage()})

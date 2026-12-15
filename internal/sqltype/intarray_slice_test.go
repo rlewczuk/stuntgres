@@ -49,20 +49,20 @@ func TestIntarraySliceValues(t *testing.T) {
 		result := array
 		if tc.op == IntarrayIcount || tc.op == IntarrayIdx { result = integer }
 		if tc.op == IntarrayIntset { args[0],formals[0] = number(tc.start),integer }
-		elements, dimensions := slices.Clone(left.array.elements),slices.Clone(left.array.dimensions)
+		elements, dimensions := slices.Clone(left.arrayPayload().elements),slices.Clone(left.arrayPayload().dimensions)
 		value,err := tc.op.Eval(t.Context(),args[:tc.op.Arity()],formals[:tc.op.Arity()],result)
 		if err != nil { t.Fatal(tc,err) }
 		text,err := result.Output(t.Context(),value)
 		if err != nil || text != tc.want || value.Type() != result { t.Fatal(tc,text,err) }
-		if !reflect.DeepEqual(left.array.elements,elements) || !reflect.DeepEqual(left.array.dimensions,dimensions) { t.Fatal("borrowed input mutated",tc) }
-		if value.array != nil {
+		if !reflect.DeepEqual(left.arrayPayload().elements,elements) || !reflect.DeepEqual(left.arrayPayload().dimensions,dimensions) { t.Fatal("borrowed input mutated",tc) }
+		if value.arrayPayload() != nil {
 			if value.ArrayLen() == 0 {
 				if value.ArrayRank() != 0 { t.Fatal("noncanonical empty shape") }
 			} else {
-				if value.ArrayRank() != 1 || value.ArrayDimension(0) != (ArrayDimension{Lower:1,Length:int32(value.ArrayLen())}) || value.array == left.array || left.ArrayLen() != 0 && &value.array.elements[0] == &left.array.elements[0] { t.Fatal("result not independently owned and flat",tc) }
-				value.array.elements[0] = Null(integer)
-				value.array.dimensions[0].Lower = 99
-				if !reflect.DeepEqual(left.array.elements,elements) || !reflect.DeepEqual(left.array.dimensions,dimensions) { t.Fatal("result aliases source",tc) }
+				if value.ArrayRank() != 1 || value.ArrayDimension(0) != (ArrayDimension{Lower:1,Length:int32(value.ArrayLen())}) || value.arrayPayload() == left.arrayPayload() || left.ArrayLen() != 0 && &value.arrayPayload().elements[0] == &left.arrayPayload().elements[0] { t.Fatal("result not independently owned and flat",tc) }
+				value.arrayPayload().elements[0] = Null(integer)
+				value.arrayPayload().dimensions[0].Lower = 99
+				if !reflect.DeepEqual(left.arrayPayload().elements,elements) || !reflect.DeepEqual(left.arrayPayload().dimensions,dimensions) { t.Fatal("result aliases source",tc) }
 			}
 		}
 	}
@@ -110,7 +110,7 @@ func TestIntarraySliceCancellation(t *testing.T) {
 	one,_ := Integer(integer,1)
 	zero,_ := Integer(integer,0)
 	missing,_ := Integer(integer,99)
-	elements,dimensions := slices.Clone(left.array.elements),slices.Clone(left.array.dimensions)
+	elements,dimensions := slices.Clone(left.arrayPayload().elements),slices.Clone(left.arrayPayload().dimensions)
 	for op := IntarrayIcount; op < IntarraySliceOperationCount; op++ {
 		args := [3]Value{left,one,zero}
 		formals := [3]*Descriptor{array,integer,integer}
@@ -128,7 +128,7 @@ func TestIntarraySliceCancellation(t *testing.T) {
 			ctx := &intarraySliceCancelContext{Context:t.Context(),remaining:at}
 			value,err := op.Eval(ctx,args[:op.Arity()],formals[:op.Arity()],result)
 			if !errors.Is(err,context.Canceled) || value != (Value{}) { t.Fatal("canceled kernel returned a value",op,at,err) }
-			if !reflect.DeepEqual(left.array.elements,elements) || !reflect.DeepEqual(left.array.dimensions,dimensions) { t.Fatal("canceled kernel mutated source") }
+			if !reflect.DeepEqual(left.arrayPayload().elements,elements) || !reflect.DeepEqual(left.arrayPayload().dimensions,dimensions) { t.Fatal("canceled kernel mutated source") }
 		}
 		if op != IntarrayIntset {
 			empty,err := array.Input(t.Context(),"{}",-1)

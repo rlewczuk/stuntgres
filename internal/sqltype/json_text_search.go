@@ -24,10 +24,10 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if filter.typ == nil || filter.typ.BaseType().id != JSONB || filter.null || filter.jsonb == nil {
+	if filter.typ == nil || filter.typ.BaseType().id != JSONB || filter.null || filter.jsonbPayload() == nil {
 		return 0, fmt.Errorf("invalid JSONB text search filter")
 	}
-	root := &filter.jsonb.root
+	root := &filter.jsonbPayload().root
 	if root.kind == jsonbObject {
 		return 0, sqlstate.New("22023", "wrong flag type, only arrays and scalars are allowed")
 	}
@@ -106,10 +106,10 @@ func WalkJSONTextSearch(ctx context.Context, document Value, flags JSONTextSearc
 		}
 		return walkJSONTextSearch(ctx, document.text, flags, visit)
 	case JSONB:
-		if document.jsonb == nil {
+		if document.jsonbPayload() == nil {
 			return fmt.Errorf("invalid JSONB text search document")
 		}
-		return walkJSONBTextSearch(ctx, &document.jsonb.root, flags, visit)
+		return walkJSONBTextSearch(ctx, &document.jsonbPayload().root, flags, visit)
 	default:
 		return fmt.Errorf("invalid JSON text search document")
 	}

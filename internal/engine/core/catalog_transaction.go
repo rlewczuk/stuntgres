@@ -59,7 +59,7 @@ func (e *Engine) preparePrivateCatalog(ctx context.Context, c *session.Journal, 
 func (e *Engine) validatePrivateCatalog(ctx context.Context, c *session.Journal, view catalog.Read) (*catalog.State, error) {
 	descriptors := maps.All(c.Descriptors)
 	if c.DomainChanged {
-		descriptors = view.Descriptors()
+		descriptors = view.UnseededDescriptors()
 	}
 	for a, d := range descriptors {
 		if d == nil {
@@ -74,14 +74,20 @@ func (e *Engine) validatePrivateCatalog(ctx context.Context, c *session.Journal,
 		if p == nil {
 			return nil, fmt.Errorf("stuntgres: unregistered catalog class")
 		}
-		if err := catalog.ValidateExtensionMembership(view, d); err != nil {
-			return nil, err
-		}
 		if view.SeedIdentical(d) {
 			continue
 		}
+		if err := catalog.ValidateExtensionMembership(view, d); err != nil {
+			return nil, err
+		}
 		// Originals are the published predecessors, fenced current above.
-		if err := catalog.ValidateRevision(p, view, c.Originals[a], d); err != nil {
+		// Unchanged descriptors visited during a domain-change sweep retain
+		// themselves as their own predecessor.
+		old := c.Originals[a]
+		if _, changed := c.Descriptors[a]; !changed {
+			old = d
+		}
+		if err := catalog.ValidateRevision(p, view, old, d); err != nil {
 			return nil, err
 		}
 	}
@@ -166,8 +172,14 @@ func (e *Engine) catalogPreflightLocked(c *session.Journal, successors *[]sessio
 	if err := catalog.ValidateDefaultACLs(read, view); err != nil {
 		return err
 	}
-	if err := catalog.ValidateInitialPrivileges(read, view); err != nil {
-		return err
+	if roles != e.RoleStore.Published || len(c.RetiredRoles) != 0 {
+		if err := catalog.ValidateInitialPrivileges(read, view); err != nil {
+			return err
+		}
+	} else {
+		if err := catalog.ValidateInitialPrivilegeDelta(read, view, maps.Keys(c.InitialPrivileges.Current), maps.Keys(c.Descriptors)); err != nil {
+			return err
+		}
 	}
 	if err := e.catalogReadPreflightLocked(c); err != nil {
 		return err

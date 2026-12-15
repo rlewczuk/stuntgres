@@ -54,7 +54,7 @@ func jsonbExtractResult(ctx context.Context, doc Value, node *jsonbNode, result 
 		if node.kind == jsonbString {
 			return String(result, node.text), nil
 		}
-	} else if node == &doc.jsonb.root {
+	} else if node == &doc.jsonbPayload().root {
 		return doc, nil
 	}
 	text, err := jsonbOutput(ctx, node)
@@ -64,7 +64,7 @@ func jsonbExtractResult(ctx context.Context, doc Value, node *jsonbNode, result 
 	if result.ID() == Text {
 		return String(result, text), nil
 	}
-	return Value{typ: result, text: text, jsonb: &jsonbPayload{root: *node}}, nil
+	return Value{typ: result, text: text, payload: &jsonbPayload{root: *node}}, nil
 }
 
 func validateJSONBExtractPath(ctx context.Context, path []Value, element *Descriptor) error {
@@ -82,10 +82,10 @@ func validateJSONBExtractPath(ctx context.Context, path []Value, element *Descri
 }
 
 func extractJSONB(ctx context.Context, doc Value, path []Value, result *Descriptor) (Value, error) {
-	if doc.jsonb == nil {
+	if doc.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("invalid JSONB payload")
 	}
-	node := &doc.jsonb.root
+	node := &doc.jsonbPayload().root
 	if node.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB extraction node")
 	}
@@ -122,18 +122,18 @@ func extractJSONB(ctx context.Context, doc Value, path []Value, result *Descript
 }
 
 func (p BinaryPlan) jsonbExtraction(ctx context.Context, doc, request Value) (Value, error) {
-	if doc.jsonb == nil {
+	if doc.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("invalid JSONB payload")
 	}
-	node := &doc.jsonb.root
+	node := &doc.jsonbPayload().root
 	if node.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB extraction node")
 	}
 	if p.name == "#>" || p.name == "#>>" {
-		if request.array == nil {
+		if request.arrayPayload() == nil {
 			return Value{}, fmt.Errorf("missing JSONB extraction path payload")
 		}
-		return extractJSONB(ctx, doc, request.array.elements, p.result.Type)
+		return extractJSONB(ctx, doc, request.arrayPayload().elements, p.result.Type)
 	}
 	var err error
 	if request.typ.ID() == Text {

@@ -39,7 +39,7 @@ func TestIntarraySortValues(t *testing.T) {
 	} {
 		for op := IntarraySort; op < IntarraySortOperationCount; op++ {
 			original := input(array, tc.source)
-			externalElements, externalDimensions := slices.Clone(original.array.elements), slices.Clone(original.array.dimensions)
+			externalElements, externalDimensions := slices.Clone(original.arrayPayload().elements), slices.Clone(original.arrayPayload().dimensions)
 			left, err := ArrayValue(array, externalDimensions, externalElements)
 			if err != nil {
 				t.Fatal(err)
@@ -48,7 +48,7 @@ func TestIntarraySortValues(t *testing.T) {
 				externalElements[0] = Null(array.Element())
 				externalDimensions[0].Lower = 99
 			}
-			if !reflect.DeepEqual(left.array, original.array) {
+			if !reflect.DeepEqual(left.arrayPayload(), original.arrayPayload()) {
 				t.Fatal("ArrayValue borrowed caller buffers")
 			}
 			args := [2]Value{left, input(text, "dEsC")}
@@ -68,7 +68,7 @@ func TestIntarraySortValues(t *testing.T) {
 			if err != nil || got != want || value.Type() != array {
 				t.Fatal(op, tc, got, err)
 			}
-			if !reflect.DeepEqual(left.array, original.array) {
+			if !reflect.DeepEqual(left.arrayPayload(), original.arrayPayload()) {
 				t.Fatal("kernel mutated borrowed input")
 			}
 			unchanged := left.ArrayLen() < 2 || op == IntarrayUniq && tc.source == tc.uniq
@@ -77,12 +77,12 @@ func TestIntarraySortValues(t *testing.T) {
 					t.Fatal("no-op lost immutable input identity")
 				}
 			} else {
-				if value.array == left.array || &value.array.elements[0] == &left.array.elements[0] || &value.array.dimensions[0] == &left.array.dimensions[0] {
+				if value.arrayPayload() == left.arrayPayload() || &value.arrayPayload().elements[0] == &left.arrayPayload().elements[0] || &value.arrayPayload().dimensions[0] == &left.arrayPayload().dimensions[0] {
 					t.Fatal("changed result aliases borrowed buffers")
 				}
-				value.array.elements[0] = Null(array.Element())
-				value.array.dimensions[0].Lower = 99
-				if !reflect.DeepEqual(left.array, original.array) {
+				value.arrayPayload().elements[0] = Null(array.Element())
+				value.arrayPayload().dimensions[0].Lower = 99
+				if !reflect.DeepEqual(left.arrayPayload(), original.arrayPayload()) {
 					t.Fatal("result mutation reached input")
 				}
 			}
@@ -125,10 +125,10 @@ func TestIntarraySortValues(t *testing.T) {
 		}
 		badElement := *array.Element()
 		broken := args[0]
-		payload := *broken.array
+		payload := *broken.arrayPayload()
 		payload.elements = slices.Clone(payload.elements)
 		payload.elements[0].typ = &badElement
-		broken.array = &payload
+		broken.payload = &payload
 		badArgs := args
 		badArgs[0] = broken
 		if _, err := op.Eval(t.Context(), badArgs[:n], formals[:n], array); err == nil {
@@ -172,7 +172,7 @@ func TestIntarraySortValues(t *testing.T) {
 	}
 	t.Run("cancellation", func(t *testing.T) {
 		left := input(array, "{4,4,3,3,2,2,1,1}")
-		beforeElements, beforeDimensions := slices.Clone(left.array.elements), slices.Clone(left.array.dimensions)
+		beforeElements, beforeDimensions := slices.Clone(left.arrayPayload().elements), slices.Clone(left.arrayPayload().dimensions)
 		for op := IntarraySort; op < IntarraySortOperationCount; op++ {
 			args := []Value{left, input(text, "ASC")}
 			formals := []*Descriptor{array, text}
@@ -184,7 +184,7 @@ func TestIntarraySortValues(t *testing.T) {
 				if !errors.Is(err, context.Canceled) || v != (Value{}) {
 					t.Fatal("canceled kernel returned result", op, at, err)
 				}
-				if !reflect.DeepEqual(left.array.elements, beforeElements) || !reflect.DeepEqual(left.array.dimensions, beforeDimensions) {
+				if !reflect.DeepEqual(left.arrayPayload().elements, beforeElements) || !reflect.DeepEqual(left.arrayPayload().dimensions, beforeDimensions) {
 					t.Fatal("cancellation mutated input")
 				}
 			}

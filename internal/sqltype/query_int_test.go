@@ -118,13 +118,13 @@ func TestQueryIntIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := append([]queryIntNode(nil), v.installed.queryInt.nodes...)
+	before := append([]queryIntNode(nil), v.queryIntPayload().nodes...)
 	retagged, err := v.Retag(same)
-	if err != nil || retagged.installed.queryInt != v.installed.queryInt || retagged.Type() != same {
+	if err != nil || retagged.queryIntPayload() != v.queryIntPayload() || retagged.Type() != same {
 		t.Fatal("same identity must share immutable payload", err)
 	}
 	mapped, err := v.RemapQueryInt(foreign)
-	if err != nil || mapped.installed.queryInt != v.installed.queryInt || mapped.Type() != foreign || !reflect.DeepEqual(before, v.installed.queryInt.nodes) {
+	if err != nil || mapped.queryIntPayload() != v.queryIntPayload() || mapped.Type() != foreign || !reflect.DeepEqual(before, v.queryIntPayload().nodes) {
 		t.Fatal("authorized import mutated/copied datum", err)
 	}
 	for _, value := range []Value{v, Null(d)} {
@@ -138,7 +138,7 @@ func TestQueryIntIdentity(t *testing.T) {
 			t.Fatal("import NULL/value", err)
 		}
 	}
-	for _, bad := range []Value{{typ: d}, {typ: d, installed: installedPayloads{queryInt: &queryIntPayload{}}}, {typ: d, installed: installedPayloads{queryInt: &queryIntPayload{nodes: []queryIntNode{{op: '!', right: 0}}}}}} {
+	for _, bad := range []Value{{typ: d}, {typ: d, payload: &queryIntPayload{}}, {typ: d, payload: &queryIntPayload{nodes: []queryIntNode{{op: '!', right: 0}}}}} {
 		if _, err := bad.Retag(same); err == nil {
 			t.Fatal("invalid payload retagged")
 		}

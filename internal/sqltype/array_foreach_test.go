@@ -29,17 +29,17 @@ func TestArrayForeachSlice(t *testing.T) {
 			t.Fatal("wrong trailing shape/value/generation", tc, text, err)
 		}
 		if tc.rank == v.ArrayRank() {
-			if slice.array != v.array {
+			if slice.arrayPayload() != v.arrayPayload() {
 				t.Fatal("whole immutable slice copied")
 			}
-		} else if slice.array == v.array || &slice.array.elements[0] == &v.array.elements[tc.offset] || &slice.array.dimensions[0] == &v.array.dimensions[v.ArrayRank()-tc.rank] {
+		} else if slice.arrayPayload() == v.arrayPayload() || &slice.arrayPayload().elements[0] == &v.arrayPayload().elements[tc.offset] || &slice.arrayPayload().dimensions[0] == &v.arrayPayload().dimensions[v.ArrayRank()-tc.rank] {
 			t.Fatal("proper slice leaked borrowed buffers")
 		}
 	}
 	first := v.ArrayForeachSlice(1, 0, 2)
 	last := v.ArrayForeachSlice(1, 6, 2)
-	last.array.elements[0] = Null(d.Element())
-	last.array.dimensions[0].Lower = 99
+	last.arrayPayload().elements[0] = Null(d.Element())
+	last.arrayPayload().dimensions[0].Lower = 99
 	text, err := d.Output(ctx, first)
 	if err != nil || text != "[5:6]={1,2}" || v.ArrayDimension(2).Lower != 5 || v.ArrayElement(6).IsNull() {
 		t.Fatal("later delivery changed retained slice/source", text, err)

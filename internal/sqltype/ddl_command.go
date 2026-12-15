@@ -25,5 +25,5 @@ func DDLCommandValue(d *Descriptor, command DDLCommand) (Value, error) {
 		command.SpecialKind != "" && (command.ClassID != 0 || command.ObjectID != 0 || command.SubID != 0) {
 		return Value{}, fmt.Errorf("invalid DDL command address")
 	}
-	return Value{typ: d, ddlCommand: &ddlCommandPayload{command: command}}, nil
+	return Value{typ: d, payload: &ddlCommandPayload{command: command}}, nil
 }

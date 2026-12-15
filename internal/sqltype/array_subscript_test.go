@@ -124,7 +124,7 @@ func TestArraySubscriptImmutableAssignments(t *testing.T) {
 	}
 	arraySubscriptOutput(t, updated, "{}")
 	same, err := ArraySetSlice(ctx, original, []ArraySubscriptValue{arraySliceBound(1, 2)}, Null(d))
-	if err != nil || same.array != original.array {
+	if err != nil || same.arrayPayload() != original.arrayPayload() {
 		t.Fatal("NULL slice RHS copied/replaced immutable input", err)
 	}
 	_, err = ArraySetElement(ctx, matrix, []ArraySubscriptValue{arrayElementBound(3), arrayElementBound(1)}, rhs)
@@ -201,7 +201,7 @@ func TestArrayConstructionRankCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Type() != d || value.ArrayLen() != 0 || len(value.array.dimensions) != 0 {
+	if value.Type() != d || value.ArrayLen() != 0 || len(value.arrayPayload().dimensions) != 0 {
 		t.Fatal("all-empty construction lost canonical typed shape")
 	}
 	arraySubscriptOutput(t, value, "{}")
@@ -245,7 +245,7 @@ func TestArrayElementwiseCoercionContexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	same, err := identity.Apply(ctx, input, InputEnvironment{}, OutputEnvironment{})
-	if err != nil || same.array != input.array {
+	if err != nil || same.arrayPayload() != input.arrayPayload() {
 		t.Fatal("identity allocated/copies", err)
 	}
 	first, _ := PlanCoercion(from.Usage(), to.Usage(), Implicit)
@@ -275,15 +275,15 @@ func TestArraySubscriptSliceOwnershipAndGaps(t *testing.T) {
 			t.Fatal(err)
 		}
 		arraySubscriptOutput(t, value, tc.want)
-		for _, cell := range value.array.elements {
+		for _, cell := range value.arrayPayload().elements {
 			if cell.Type() != d.Element() {
 				t.Fatal("uninitialized gap or wrong generation")
 			}
 		}
-		if value.array == original.array || &value.array.elements[0] == &original.array.elements[0] || &value.array.elements[0] == &rhs.array.elements[0] {
+		if value.arrayPayload() == original.arrayPayload() || &value.arrayPayload().elements[0] == &original.arrayPayload().elements[0] || &value.arrayPayload().elements[0] == &rhs.arrayPayload().elements[0] {
 			t.Fatal("mutation aliases source elements")
 		}
-		if tc.lower == 0 && tc.upper == 1 && &value.array.dimensions[0] != &original.array.dimensions[0] {
+		if tc.lower == 0 && tc.upper == 1 && &value.arrayPayload().dimensions[0] != &original.arrayPayload().dimensions[0] {
 			t.Fatal("no-enlargement unnecessarily replaced immutable dimensions")
 		}
 		arraySubscriptOutput(t, original, "[0:2]={1,NULL,3}")
@@ -296,7 +296,7 @@ func TestArraySubscriptSliceOwnershipAndGaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	arraySubscriptOutput(t, value, "[-1:0][3:4]={{1,7},{3,8}}")
-	if &value.array.dimensions[0] != &matrix.array.dimensions[0] || value.array == matrix.array {
+	if &value.arrayPayload().dimensions[0] != &matrix.arrayPayload().dimensions[0] || value.arrayPayload() == matrix.arrayPayload() {
 		t.Fatal("no-enlargement ownership changed")
 	}
 	arraySubscriptOutput(t, matrix, "[-1:0][3:4]={{1,NULL},{3,4}}")
@@ -308,7 +308,7 @@ func TestArraySubscriptSliceOwnershipAndGaps(t *testing.T) {
 			t.Fatal(err)
 		}
 		arraySubscriptOutput(t, value, "[2:3]={7,NULL}")
-		if value.ArrayElement(1).Type() != d.Element() || &value.array.elements[0] == &source.array.elements[0] {
+		if value.ArrayElement(1).Type() != d.Element() || &value.arrayPayload().elements[0] == &source.arrayPayload().elements[0] {
 			t.Fatal("empty replacement did not own exact typed cells")
 		}
 		arraySubscriptOutput(t, source, "[0:2]={7,NULL,9}")
@@ -326,7 +326,7 @@ func TestArraySubscriptSliceOwnershipAndGaps(t *testing.T) {
 			t.Fatal(err)
 		}
 		arraySubscriptOutput(t, value, tc.want)
-		for _, cell := range value.array.elements {
+		for _, cell := range value.arrayPayload().elements {
 			if cell.Type() != d.Element() {
 				t.Fatal("element enlargement left untyped gap")
 			}
@@ -369,7 +369,7 @@ func TestArraySubscriptSliceValidationPrecedence(t *testing.T) {
 				t.Fatal(err)
 			}
 			arraySubscriptOutput(t, value, "{}")
-			if len(value.array.dimensions) != 0 || len(value.array.elements) != 0 {
+			if len(value.arrayPayload().dimensions) != 0 || len(value.arrayPayload().elements) != 0 {
 				t.Fatal("zero span not canonical")
 			}
 		}

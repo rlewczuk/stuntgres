@@ -55,7 +55,7 @@ func (d *Descriptor) jsonpathInput(ctx context.Context, text string) (Value, err
 	if err != nil {
 		return Value{}, err
 	}
-	return Value{typ: d, text: output, jsonpath: p}, nil
+	return Value{typ: d, text: output, payload: p}, nil
 }
 func jsonpathPriority(n *jsonpathNode) int {
 	switch n.kind {

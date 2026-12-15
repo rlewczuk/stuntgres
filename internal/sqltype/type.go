@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -612,44 +611,29 @@ func buildBuiltins() []*Descriptor {
 // Zero Value is invalid, not NULL. Scalars stay inline; only structural tree
 // values own a pointer to an immutable payload. Value remains comparable.
 type Value struct {
-	typ             *Descriptor
+	// Pointer-bearing prefix (ordered first so GC ptrdata ends after rangeDatum):
+	typ        *Descriptor
+	text       string
+	payload    any
+	aclitem    aclitemDatum
+	rangeDatum rangeDatum
+	// Pointer-free scalar suffix (never scanned by GC):
+	integer         int64
+	floating        float64
+	exponent, scale int64
+	oid             uint32
+	west            int32
+	float4Raw       uint32 // Authoritative binary-created REAL word; floating is presentation/arithmetic.
+	months, days    int32
+	uuid            [16]byte
+	network         networkDatum
 	representation  datumRepresentation
 	null            bool
-	integer         int64
-	west            int32
-	oid             uint32
-	floating        float64
-	float4Raw       uint32 // Authoritative binary-created REAL word; floating is presentation/arithmetic.
 	float4RawValid  bool
 	boolean         bool
-	text            string
-	exponent, scale int64
 	negative        bool
 	special         uint8
-	uuid            [16]byte
-	months, days    int32
-	tree            *treePayload
 	treeKey         bool // text is an immutable prepared structural equality/output key.
-	array           *arrayPayload
-	composite       *compositePayload
-	jsonb           *jsonbPayload
-	xml             *xmlPayload
-	jsonpath        *jsonpathPayload
-	rangeDatum      rangeDatum
-	multirange      *multirangePayload
-	network         networkDatum
-	aclitem         aclitemDatum
-	installed       installedPayloads
-	ftsVector       *fts.Vector
-	ftsQuery        *fts.Query
-	geometry        *geometryPayload
-	path            *pathPayload
-	circle          circleDatum
-	polygon         *polygonPayload
-	snapshot        *Snapshot
-	statistics      *statisticsPayload
-	statisticArray  *statisticArrayPayload
-	ddlCommand      *ddlCommandPayload
 }
 
 func (v Value) Type() *Descriptor { return v.typ }
@@ -698,19 +682,19 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 			return Value{}, fmt.Errorf("incompatible domain base constraints")
 		}
 	}
-	if !v.null && d.BaseType().id == JSONB && v.jsonb == nil {
+	if !v.null && d.BaseType().id == JSONB && v.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB payload")
 	}
-	if !v.null && d.BaseType().id == JSONPath && v.jsonpath == nil {
+	if !v.null && d.BaseType().id == JSONPath && v.jsonpathPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONPath payload")
 	}
 	if !v.null && IsFTS(d.BaseType().id) && !v.validFTS() {
 		return Value{}, fmt.Errorf("missing FTS payload")
 	}
-	if !v.null && (d.BaseType().id == Box || d.BaseType().id == Line || d.BaseType().id == Lseg) && v.geometry == nil {
+	if !v.null && (d.BaseType().id == Box || d.BaseType().id == Line || d.BaseType().id == Lseg) && v.geometryPayload() == nil {
 		return Value{}, fmt.Errorf("missing geometry payload")
 	}
-	if !v.null && d.BaseType().id == Path && (v.path == nil || len(v.path.points) == 0) {
+	if !v.null && d.BaseType().id == Path && (v.pathPayload() == nil || len(v.pathPayload().points) == 0) {
 		return Value{}, fmt.Errorf("missing PATH payload")
 	}
 	if !v.null && d.BaseType().id == Polygon && !v.validPolygon() {
@@ -755,7 +739,7 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 		return Value{}, fmt.Errorf("invalid catalog vector payload")
 	}
 	if v.typ == d {
-		if !v.null && d.BaseType().IsArray() && v.array == nil {
+		if !v.null && d.BaseType().IsArray() && v.arrayPayload() == nil {
 			return Value{}, fmt.Errorf("missing array payload")
 		}
 		return v, nil
@@ -1465,8 +1449,8 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsArray() {
 		return d.arrayOutput(ctx, v, env)
 	}
-	if d.IsDeferredRecord() && v.composite != nil && v.composite.shape != nil {
-		v.typ = v.composite.shape
+	if d.IsDeferredRecord() && v.compositePayload() != nil && v.compositePayload().shape != nil {
+		v.typ = v.compositePayload().shape
 		return v.typ.OutputWithEnvironment(ctx, v, env)
 	}
 	if d.IsComposite() {
@@ -1529,7 +1513,7 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	case Box, Point, Line, Lseg:
 		return d.geometryOutput(v, env)
 	case Circle:
-		return circleOutput(v.circle, env), nil
+		return circleOutput(v.circlePayload(), env), nil
 	case TSVector, TSQuery:
 		return d.ftsOutput(v)
 	case Tid:
@@ -1553,10 +1537,10 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 		if v.treeKey {
 			return v.text, nil
 		}
-		if v.tree == nil {
+		if v.treePayload() == nil {
 			return "", fmt.Errorf("missing structural tree payload")
 		}
-		return v.tree.output(ctx)
+		return v.treePayload().output(ctx)
 	case Void:
 		return "", nil
 	case Oid, Xid, Cid:
@@ -1669,12 +1653,12 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	case Refcursor, Text, BPChar, VarChar, Name, JSON, CString:
 		return v.text, nil
 	case JSONB:
-		if v.jsonb == nil {
+		if v.jsonbPayload() == nil {
 			return "", fmt.Errorf("missing JSONB payload")
 		}
 		return v.text, nil
 	case JSONPath:
-		if v.jsonpath == nil {
+		if v.jsonpathPayload() == nil {
 			return "", fmt.Errorf("missing JSONPath payload")
 		}
 		return v.text, nil
@@ -1877,17 +1861,17 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		}
 		return "'" + text + "'", nil
 	case Circle:
-		if v.circle.radius < 0 {
-			return circleConstructorLiteral(v.circle), nil
+		if v.circlePayload().radius < 0 {
+			return circleConstructorLiteral(v.circlePayload()), nil
 		}
-		return "'" + circleOutput(v.circle, OutputEnvironment{}) + "'", nil
+		return "'" + circleOutput(v.circlePayload(), OutputEnvironment{}) + "'", nil
 	case TSVector, TSQuery:
 		text, err := d.ftsOutput(v)
 		if err != nil {
 			return "", err
 		}
 		if d.id == TSQuery {
-			text, err = v.ftsQuery.InputText(ctx)
+			text, err = v.ftsQueryPayload().InputText(ctx)
 			if err != nil {
 				return "", err
 			}
@@ -2593,7 +2577,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 		// PostgreSQL's array_map normalizes special empty headers for an
 		// evaluated element expression, unlike a binary relabel. An already
 		// rank-zero empty payload remains immutable and can be shared.
-		if v.array != nil && len(v.array.dimensions) != 0 && len(v.array.elements) == 0 && !p.element.arrayElementRelabel() {
+		if v.arrayPayload() != nil && len(v.arrayPayload().dimensions) != 0 && len(v.arrayPayload().elements) == 0 && !p.element.arrayElementRelabel() {
 			return ownedArray(p.target.Type, nil, nil)
 		}
 		return v.MapArray(p.target.Type, func(element Value, _ *Descriptor) (Value, error) {
@@ -3114,28 +3098,28 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 		if !a.validLtree() || !b.validLtree() {
 			return 0, fmt.Errorf("invalid ltree comparison payload")
 		}
-		return compareLtree(ctx, a.installed.ltree, b.installed.ltree)
+		return compareLtree(ctx, a.ltreePayload(), b.ltreePayload())
 	}
 	if p.left.IsHstore() {
 		if !a.validHstore() || !b.validHstore() {
 			return 0, fmt.Errorf("invalid hstore comparison payload")
 		}
-		return compareHstore(ctx, a.installed.hstore, b.installed.hstore)
+		return compareHstore(ctx, a.hstorePayload(), b.hstorePayload())
 	}
 	if p.left.IsCube() {
 		if !a.validCube() || !b.validCube() {
 			return 0, fmt.Errorf("invalid cube comparison payload")
 		}
-		return compareCube(a.installed.cube, b.installed.cube), nil
+		return compareCube(a.cubePayload(), b.cubePayload()), nil
 	}
 	if p.left.IsRange() {
 		return p.left.compareRangeValues(ctx, a.rangeDatum, b.rangeDatum, input)
 	}
 	if p.left.IsMultirange() {
-		if a.multirange == nil || b.multirange == nil {
+		if a.multirangePayload() == nil || b.multirangePayload() == nil {
 			return 0, fmt.Errorf("missing multirange comparison payload")
 		}
-		return p.left.multirangeRange.compareMultirangeValues(ctx, a.multirange.members, b.multirange.members, input)
+		return p.left.multirangeRange.compareMultirangeValues(ctx, a.multirangePayload().members, b.multirangePayload().members, input)
 	}
 	if p.left.IsEnum() {
 		if _, err := p.left.enumOutput(a); err != nil {
@@ -3153,10 +3137,10 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 		return 0, nil
 	}
 	if p.left.id == JSONB {
-		if a.jsonb == nil || b.jsonb == nil {
+		if a.jsonbPayload() == nil || b.jsonbPayload() == nil {
 			return 0, fmt.Errorf("missing JSONB payload")
 		}
-		return compareJSONB(ctx, &a.jsonb.root, &b.jsonb.root, false)
+		return compareJSONB(ctx, &a.jsonbPayload().root, &b.jsonbPayload().root, false)
 	}
 	if p.left.id == PgNodeTree {
 		// Reuse the represented binary TEXT conversion, including prepared

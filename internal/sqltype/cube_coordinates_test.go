@@ -41,12 +41,12 @@ func TestCubeCoordinates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before := append([]float64(nil), v.installed.cube.coordinates...)
+		before := append([]float64(nil), v.cubePayload().coordinates...)
 		got, err := CubeCoordinate(ctx, d, v, tc.op, tc.index)
 		if err != nil || got != tc.want {
 			t.Fatalf("%s op=%d index=%d: %v, %v", tc.text, tc.op, tc.index, got, err)
 		}
-		if !reflect.DeepEqual(before, v.installed.cube.coordinates) && len(before) != 0 {
+		if !reflect.DeepEqual(before, v.cubePayload().coordinates) && len(before) != 0 {
 			t.Fatal("mutated source")
 		}
 	}
@@ -54,7 +54,7 @@ func TestCubeCoordinates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, invalid := range []Value{Null(d), {}, {typ: d}, {typ: cubeUnitType(t, d.ID()), installed: installedPayloads{cube: v.installed.cube}}} {
+	for _, invalid := range []Value{Null(d), {}, {typ: d}, {typ: cubeUnitType(t, d.ID()), payload: v.cubePayload()}} {
 		if _, err := CubeCoordinate(ctx, d, invalid, CubeRawCoordinate, 1); err == nil {
 			t.Fatal("invalid payload accepted")
 		}

@@ -8,10 +8,10 @@ import (
 )
 
 func jsonbStripNullsValue(ctx context.Context, target Value, arrays bool) (Value, error) {
-	if target.jsonb == nil {
+	if target.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB stripping payload")
 	}
-	root, changed, err := jsonbStripNulls(ctx, &target.jsonb.root, arrays)
+	root, changed, err := jsonbStripNulls(ctx, &target.jsonbPayload().root, arrays)
 	if err != nil {
 		return Value{}, err
 	}
@@ -29,7 +29,7 @@ func jsonbStripNullsValue(ctx context.Context, target Value, arrays bool) (Value
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	return Value{typ: target.typ, text: text, jsonb: payload}, nil
+	return Value{typ: target.typ, text: text, payload: payload}, nil
 }
 
 type jsonbStripFrame struct {

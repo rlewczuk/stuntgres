@@ -73,7 +73,7 @@ func TestJSONBObjectProviderShapesAndValues(t *testing.T) {
 			if err != nil || text != tc.want || got.Type() != result {
 				t.Fatal(text, tc.want, err)
 			}
-			if got.jsonb == nil || got.jsonb.root.kind != jsonbObject {
+			if got.jsonbPayload() == nil || got.jsonbPayload().root.kind != jsonbObject {
 				t.Fatal("missing structural object payload")
 			}
 			independent, err := result.Input(context.Background(), tc.want, -1)
@@ -241,7 +241,7 @@ func TestJSONBObjectProviderCancellationAndReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := p.Evaluate(ctx, empty)
-	if err != nil || got.text != "{}" || got.jsonb == nil || got.jsonb.root.kind != jsonbObject {
+	if err != nil || got.text != "{}" || got.jsonbPayload() == nil || got.jsonbPayload().root.kind != jsonbObject {
 		t.Fatal("empty payload/recovery", got, err)
 	}
 	after, err := array.Output(ctx, value)

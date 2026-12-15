@@ -24,19 +24,19 @@ func TestArrayTransformKernels(t *testing.T) {
 	a := input("[-1:1][5:6]={{1,2},{3,NULL},{5,6}}")
 	v, err := ArrayReverse(ctx, a)
 	check(v, err, "[-1:1][5:6]={{5,6},{3,NULL},{1,2}}")
-	if v.array == a.array || &v.array.elements[0] == &a.array.elements[0] {
+	if v.arrayPayload() == a.arrayPayload() || &v.arrayPayload().elements[0] == &a.arrayPayload().elements[0] {
 		t.Fatal("changed result retained mutable element buffer")
 	}
 	v, err = ArrayTrim(ctx, a, 1)
 	check(v, err, "{{1,2},{3,NULL}}")
 	v, err = ArrayTrim(ctx, a, 0)
 	check(v, err, "{{1,2},{3,NULL},{5,6}}")
-	if v.array == a.array {
+	if v.arrayPayload() == a.arrayPayload() {
 		t.Fatal("trim failed to rebase")
 	}
 	v, err = ArrayTrim(ctx, a, 3)
 	check(v, err, "{}")
-	if v.array.elements != nil || v.array.dimensions != nil {
+	if v.arrayPayload().elements != nil || v.arrayPayload().dimensions != nil {
 		t.Fatal("empty retained backing buffers")
 	}
 	v, err = ArrayCat(ctx, input("[5:6]={1,2}"), input("[-2:-1][5:6]={{3,4},{5,6}}"))
@@ -69,7 +69,7 @@ func TestArrayTransformKernels(t *testing.T) {
 	}
 	for _, f := range []func() (Value, error){func() (Value, error) { return ArrayReverse(ctx, singleton) }, func() (Value, error) { return ArrayTrim(ctx, singleton, 0) }, func() (Value, error) { return ArrayCat(ctx, singleton, Null(array)) }, func() (Value, error) { return plan.Evaluate(ctx, singleton, false, false, InputEnvironment{}) }} {
 		v, err := f()
-		if err != nil || v.array != singleton.array {
+		if err != nil || v.arrayPayload() != singleton.arrayPayload() {
 			t.Fatal("no-op copied payload", err)
 		}
 		if n := testing.AllocsPerRun(20, func() {
@@ -127,7 +127,7 @@ func TestArrayTransformSortAuthority(t *testing.T) {
 	for _, s := range []string{"{}", "{NULL}"} {
 		a := arraySearchUnitInput(t, json, s)
 		v, err := jp.Evaluate(ctx, a, false, false, InputEnvironment{})
-		if err != nil || v.array != a.array {
+		if err != nil || v.arrayPayload() != a.arrayPayload() {
 			t.Fatal(v, err)
 		}
 	}
@@ -147,7 +147,7 @@ func TestArrayTransformSortAuthority(t *testing.T) {
 	for _, source := range []string{"{}", `{"(2)"}`, `{{"(2)","(1)"}}`} {
 		a := arraySearchUnitInput(t, composites, source)
 		v, err := cp.Evaluate(ctx, a, false, false, InputEnvironment{})
-		if err != nil || v.array != a.array {
+		if err != nil || v.arrayPayload() != a.arrayPayload() {
 			t.Fatal("shape-only composite sort copied or demanded comparison", source, err)
 		}
 	}
@@ -186,7 +186,7 @@ func TestArrayTransformDomainPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range filled.ArrayLen() {
-		if filled.ArrayElement(i).Type() != domain || filled.ArrayElement(i).array != leaf.array {
+		if filled.ArrayElement(i).Type() != domain || filled.ArrayElement(i).arrayPayload() != leaf.arrayPayload() {
 			t.Fatal("fill copied immutable domain leaf or lost identity")
 		}
 	}
@@ -194,7 +194,7 @@ func TestArrayTransformDomainPayload(t *testing.T) {
 	if err != nil || pushed.ArrayLen() != 3 || !pushed.ArrayElement(2).IsNull() || pushed.ArrayElement(2).Type() != domain {
 		t.Fatal(pushed, err)
 	}
-	if filled.ArrayLen() != 2 || filled.ArrayElement(0).array != physical.array {
+	if filled.ArrayLen() != 2 || filled.ArrayElement(0).arrayPayload() != physical.arrayPayload() {
 		t.Fatal("push mutated original domain array")
 	}
 	other := testTypes()

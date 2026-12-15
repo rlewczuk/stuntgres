@@ -72,8 +72,8 @@ func (p JSONExtractPlan) Evaluate(ctx context.Context, values []Value) (Value, e
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	if p.document.Type.ID() == JSONB && p.variadic && values[1].array != nil {
-		if err := validateJSONBExtractPath(ctx, values[1].array.elements, p.path.Type.element); err != nil {
+	if p.document.Type.ID() == JSONB && p.variadic && values[1].arrayPayload() != nil {
+		if err := validateJSONBExtractPath(ctx, values[1].arrayPayload().elements, p.path.Type.element); err != nil {
 			return Value{}, err
 		}
 	}
@@ -84,10 +84,10 @@ func (p JSONExtractPlan) Evaluate(ctx context.Context, values []Value) (Value, e
 	}
 	path := values[1:]
 	if p.variadic {
-		if values[1].array == nil {
+		if values[1].arrayPayload() == nil {
 			return Value{}, fmt.Errorf("missing JSON extraction path payload")
 		}
-		path = values[1].array.elements
+		path = values[1].arrayPayload().elements
 	}
 	if p.document.Type.ID() == JSONB {
 		return extractJSONB(ctx, values[0], path, p.result.Type)
@@ -293,10 +293,10 @@ func jsonExtractArrayCount(l jsonLexer) (int, error) {
 func (p BinaryPlan) jsonExtraction(ctx context.Context, a, b Value) (Value, error) {
 	switch p.name {
 	case "#>", "#>>":
-		if b.array == nil {
+		if b.arrayPayload() == nil {
 			return Value{}, fmt.Errorf("missing JSON extraction path payload")
 		}
-		return extractJSON(ctx, a, b.array.elements, p.result.Type, true, true)
+		return extractJSON(ctx, a, b.arrayPayload().elements, p.result.Type, true, true)
 	}
 	if b.typ.ID() == Text {
 		return extractJSON(ctx, a, []Value{b}, p.result.Type, true, false)

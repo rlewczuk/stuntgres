@@ -18,10 +18,10 @@ func (w *nativeDatumWriter) jsonbDatum(v Value) error {
 // released selects constructor JEntry offset checkpoints without changing the
 // established native statistics dictionary encoding.
 func (w *nativeDatumWriter) jsonbDatumMode(v Value, released bool) error {
-	if v.jsonb == nil {
+	if v.jsonbPayload() == nil {
 		return fmt.Errorf("invalid native JSONB")
 	}
-	root := &v.jsonb.root
+	root := &v.jsonbPayload().root
 	scalar := root.kind != jsonbArray && root.kind != jsonbObject
 	stack := []nativeJSONFrame{{node: root, scalar: scalar, parentEntry: -1}}
 	origin := w.at
