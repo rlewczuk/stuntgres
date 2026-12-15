@@ -94,7 +94,7 @@ func BeginFoldPublish(
 			(owner.Environment.RoleStamp != env.RoleStamp || owner.Environment.Principal != env.Principal || owner.Environment.RowSecurity != env.RowSecurity)
 		dependenciesValid := FoldDependenciesValid(read, env, owner.Current().Dependencies)
 		if roleChanged || owner.Analysis != nil && (owner.Environment.Discard != env.Discard || !owner.Analysis.FoldsValid(read, env) || !dependenciesValid) {
-			all := roleChanged || owner.Environment.Discard != env.Discard || !owner.Analysis.FoldEnvironmentValid(env) || !dependenciesValid
+			all := roleChanged || owner.Environment.Discard != env.Discard || !owner.Analysis.environmentMatches(env) || !dependenciesValid
 			owner.Invalidate(all)
 		}
 	}

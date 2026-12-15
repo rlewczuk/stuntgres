@@ -88,7 +88,7 @@ func (e *Engine) preparedEnvironmentAtPathLocked(auth AuthorizationView, path se
 func (e *Engine) preparedInstalledScalarAuthorityRebindLocked(auth AuthorizationView, expected *Description, path sequence.Environment) bool {
 	return expected != nil &&
 		expected.PlanGeneration == auth.Session.DiscardPlansGeneration &&
-		expected.Analysis.DefinitionsValid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false), true)
+		expected.Analysis.definitionsValid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false), analysisValidityInstalledScalarAuthorityRebind)
 }
 
 // Caller holds Engine.mu. Only the exact prepared source cell can authorize a
@@ -215,7 +215,7 @@ func (e *Engine) retirePreparedInstalledScalarLiteralTemporalsLocked(
 	}
 	analysis := expected.Analysis
 	environment := e.preparedEnvironmentAtPathLocked(auth, path, false)
-	sameEnvironment := analysis.EnvironmentValid(environment)
+	sameEnvironment := analysis.environmentValid(environment)
 	selectedRetirement := analysis.Domain == environment.Domain &&
 		analysis.Epoch == environment.Epoch &&
 		analysis.Session == environment.Session &&

@@ -21,9 +21,13 @@ func ScopeSQLExecuteImporter(x *StatementScope, raw *parser.ExecuteSQL, utilityI
 	return x.sqlExecuteImporter(raw, utilityInput)
 }
 
-// EnginePreparedAnalysisDefinitionsValidLocked calls Analysis.DefinitionsValid.
+// EnginePreparedAnalysisDefinitionsValidLocked calls Analysis.definitionsValid.
 func EnginePreparedAnalysisDefinitionsValidLocked(x *Engine, auth AuthorizationView, analysis *Analysis, path sequence.Environment, installedScalarAuthorityRebind bool) bool {
-	return analysis.DefinitionsValid(auth.Catalog, x.preparedEnvironmentAtPathLocked(auth, path, false), installedScalarAuthorityRebind)
+	mode := analysisValidityReuse
+	if installedScalarAuthorityRebind {
+		mode = analysisValidityInstalledScalarAuthorityRebind
+	}
+	return analysis.definitionsValid(auth.Catalog, x.preparedEnvironmentAtPathLocked(auth, path, false), mode)
 }
 
 // EnginePreparedAnalysisLocked calls x.preparedAnalysisLocked.

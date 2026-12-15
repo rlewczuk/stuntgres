@@ -59,9 +59,8 @@ type Analysis struct {
 	NeedsReanalysis   bool // A granted definition evolved after this attempt resolved names.
 }
 
-func (a *Analysis) EnvironmentValid(env PreparedEnvironment) bool {
+func (a *Analysis) environmentMatches(env PreparedEnvironment) bool {
 	return a != nil &&
-		!a.NeedsReanalysis &&
 		a.Domain == env.Domain &&
 		a.Epoch == env.Epoch &&
 		a.Session == env.Session &&
@@ -69,24 +68,29 @@ func (a *Analysis) EnvironmentValid(env PreparedEnvironment) bool {
 		a.Namespace == env.Namespace &&
 		sequence.SameEnvironment(a.Path, env.Path)
 }
-func (a *Analysis) Valid(read catalog.Read, env PreparedEnvironment) bool {
-	return a.DefinitionsValid(read, env, false)
+
+func (a *Analysis) environmentValid(env PreparedEnvironment) bool {
+	return a.environmentMatches(env) && !a.NeedsReanalysis
 }
-func (a *Analysis) FoldEnvironmentValid(env PreparedEnvironment) bool {
-	if a == nil {
-		return false
-	}
-	checked := *a
-	checked.NeedsReanalysis = false
-	return checked.EnvironmentValid(env)
+
+type analysisValidityMode uint8
+
+const (
+	analysisValidityReuse analysisValidityMode = iota
+	analysisValidityInstalledScalarAuthorityRebind
+)
+
+func (a *Analysis) Valid(read catalog.Read, env PreparedEnvironment) bool {
+	return a.definitionsValid(read, env, analysisValidityReuse)
 }
 
 // The rebind mode validates nominal installed-scalar occurrences only, never
 // reuse. Owner/ACL changes still require fresh analysis and authority checks.
-func (analysis *Analysis) DefinitionsValid(read catalog.Read, env PreparedEnvironment, installedScalarAuthorityRebind bool) bool {
-	if !analysis.EnvironmentValid(env) {
+func (analysis *Analysis) definitionsValid(read catalog.Read, env PreparedEnvironment, mode analysisValidityMode) bool {
+	if !analysis.environmentValid(env) {
 		return false
 	}
+	installedScalarAuthorityRebind := mode == analysisValidityInstalledScalarAuthorityRebind
 	for pair, observed := range analysis.Casts {
 		current, _ := read.Cast(pair.Source, pair.Target)
 		if current != observed {
@@ -159,7 +163,7 @@ func (a *Analysis) acceptedFoldsValid(read catalog.Read, env PreparedEnvironment
 }
 
 func (a *Analysis) foldsValid(read catalog.Read, env PreparedEnvironment, accepted bool) bool {
-	if !a.EnvironmentValid(env) {
+	if !a.environmentValid(env) {
 		return false
 	}
 	for pair, observed := range a.Casts {
