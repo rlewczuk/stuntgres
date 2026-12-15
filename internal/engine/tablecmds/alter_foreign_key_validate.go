@@ -10,7 +10,7 @@ import (
 // candidate view, as the operation's authority over view. Selected VALIDATE
 // identities join newly introduced and value-changed keys; the ordinary Finish
 // checker remains responsible for ongoing write enforcement.
-func validateForeignKeys(s *core.StatementScope, view catalog.Read, checks []table.ForeignKeyCheck) error {
+func ValidateForeignKeys(s *core.StatementScope, view catalog.Read, checks []table.ForeignKeyCheck) error {
 	auth, err := core.OperationAuthorization(s.Op)
 	if err != nil {
 		return err

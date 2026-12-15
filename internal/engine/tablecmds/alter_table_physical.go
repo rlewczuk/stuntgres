@@ -468,7 +468,7 @@ func validateAlterPhysical(scope *core.StatementScope, phase core.AlterMetadataP
 	if len(checks) == 0 {
 		return nil
 	}
-	if err = validateForeignKeys(scope, auth.Catalog, checks); err != nil {
+	if err = ValidateForeignKeys(scope, auth.Catalog, checks); err != nil {
 		return err
 	}
 	return nil

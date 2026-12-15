@@ -20,7 +20,7 @@ func PartitionForeignKeysUnsupported() error {
 
 // PartitionForeignKeyDeclaration is the bounded CREATE TABLE declaration shape.
 func PartitionForeignKeyDeclaration(raw *parser.ForeignKeyConstraint) bool {
-	return len(raw.Columns) > 1 && !raw.Full && !raw.Deferrable && !raw.InitiallyDeferred && !raw.NotValid && !raw.NotEnforced &&
+	return len(raw.Columns) >= 1 && !raw.Full && !raw.Deferrable && !raw.InitiallyDeferred && !raw.NotValid && !raw.NotEnforced &&
 		raw.DeleteAction == parser.ForeignKeyCascade && raw.UpdateAction == parser.ForeignKeyNoAction
 }
 
@@ -28,14 +28,14 @@ func partitionForeignKeyStrategySupported(strategy parser.PartitionStrategy) boo
 	return strategy == parser.PartitionList || strategy == parser.PartitionRange || strategy == parser.PartitionHash
 }
 
-func partitionForeignKeyRoot(d *catalog.Relation) bool {
+func PartitionForeignKeyRoot(d *catalog.Relation) bool {
 	return d.RelationKind == catalog.PartitionedRelation && d.Membership == nil && d.Partition != nil &&
 		partitionForeignKeyStrategySupported(d.Partition.Strategy) && (d.Inheritance == nil || len(d.Inheritance.Parents) == 0)
 }
 
 func partitionForeignKeyLeaf(view catalog.Read, parent, leaf *catalog.Relation) bool {
 	return leaf.RelationKind == catalog.TableRelation && leaf.Partition == nil && leaf.Membership != nil &&
-		leaf.Membership.Parent == parent.Address() && partitionForeignKeyRoot(parent) &&
+		leaf.Membership.Parent == parent.Address() && PartitionForeignKeyRoot(parent) &&
 		leaf.Membership.Strategy == parent.Partition.Strategy && !leaf.Membership.DetachPending &&
 		view.MustNamespace(leaf.Namespace()).Temporary == (ids.SessionToken{})
 }
@@ -45,7 +45,7 @@ func partitionForeignKeyLeaf(view catalog.Read, parent, leaf *catalog.Relation) 
 // Missing names stay for the executor's ordinary IF EXISTS diagnostics; any
 // existing non-root constraint keeps its previous path and diagnostics.
 func PartitionForeignKeyDropActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
-	if !partitionForeignKeyRoot(root) || len(actions) == 0 {
+	if !PartitionForeignKeyRoot(root) || len(actions) == 0 {
 		return false
 	}
 	selected := false
@@ -257,7 +257,7 @@ func comparePartitionRangeLower(ctx context.Context, keys []catalog.PartitionKey
 // StagePartitionForeignKeyChild clones the two sides independently after the
 // new partition's physical backing indexes have been staged.
 func StagePartitionForeignKeyChild(h Host, parent *catalog.Relation, address ids.ObjectAddress) error {
-	if !partitionForeignKeyRoot(parent) {
+	if !PartitionForeignKeyRoot(parent) {
 		return nil
 	}
 	view := h.StageRead()
@@ -319,6 +319,64 @@ func StagePartitionForeignKeyChild(h Host, parent *catalog.Relation, address ids
 		}
 	}
 	return nil
+}
+
+// PartitionForeignKeyAttachRoot is one root whose ShareRowExclusive grant
+// freezes part of the partition foreign-key graph of an ATTACH PARTITION.
+// Target marks a referenced root whose descendants are locked too.
+type PartitionForeignKeyAttachRoot struct {
+	Address ids.ObjectAddress
+	Target  bool
+}
+
+// PartitionForeignKeyAttachRoots collects the referenced target roots and
+// incoming mutating owner roots of attaching a leaf to parent, ordered by
+// address. Missing referenced relations are a replaced catalog.
+func PartitionForeignKeyAttachRoots(view catalog.Read, parent *catalog.Relation) ([]PartitionForeignKeyAttachRoot, error) {
+	var roots []PartitionForeignKeyAttachRoot
+	add := func(address ids.ObjectAddress, target bool) {
+		for i := range roots {
+			if roots[i].Address == address {
+				roots[i].Target = roots[i].Target || target
+				return
+			}
+		}
+		roots = append(roots, PartitionForeignKeyAttachRoot{Address: address, Target: target})
+	}
+	for _, foreign := range parent.Constraints.ForeignKeys {
+		if foreign.ParentOID != 0 {
+			continue
+		}
+		if _, ok := view.Relation(foreign.Target); !ok {
+			return nil, ids.ErrCatalogReplaced
+		}
+		add(foreign.Target, true)
+	}
+	for address := range view.IncomingForeignKeyActionOwners(parent.Address()) {
+		add(address, false)
+	}
+	slices.SortFunc(roots, func(a, b PartitionForeignKeyAttachRoot) int {
+		return ids.CompareObjectID(a.Address, b.Address)
+	})
+	return roots, nil
+}
+
+// PartitionForeignKeyAttachChecks returns the newly staged check clones of
+// leaf in root declaration order. Passing leaf without clones yields none.
+func PartitionForeignKeyAttachChecks(parent, leaf *catalog.Relation) []ForeignKeyCheck {
+	var checks []ForeignKeyCheck
+	for _, root := range parent.Constraints.ForeignKeys {
+		if root.ParentOID != 0 {
+			continue
+		}
+		for _, clone := range leaf.Constraints.ForeignKeys {
+			if clone.ParentOID == root.OID && clone.TriggerOIDs[2] != 0 {
+				checks = append(checks, ForeignKeyCheck{Child: leaf, Key: clone})
+				break
+			}
+		}
+	}
+	return checks
 }
 
 func stagePartitionActionForeignKey(h Host, view catalog.Read, owner, target, leaf *catalog.Relation, root catalog.ForeignKeyConstraint) (catalog.ForeignKeyConstraint, error) {
@@ -413,12 +471,12 @@ func validatePartitionForeignKey(view catalog.Read, child, target *catalog.Relat
 		return nil
 	}
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid partition foreign-key provenance") }
-	if len(f.Attributes) < 2 || f.Full || f.NotEnforced || f.NotValid || f.Deferrable ||
+	if len(f.Attributes) < 1 || f.Full || f.NotEnforced || f.NotValid || f.Deferrable ||
 		f.UpdateAction != parser.ForeignKeyNoAction || f.DeleteAction != parser.ForeignKeyCascade {
 		return invalid()
 	}
 	if f.ParentOID == 0 {
-		if !partitionForeignKeyRoot(child) || !partitionForeignKeyRoot(target) || child.Address() == target.Address() {
+		if !PartitionForeignKeyRoot(child) || !PartitionForeignKeyRoot(target) || child.Address() == target.Address() {
 			return invalid()
 		}
 		for _, address := range child.Partition.Children {
@@ -446,7 +504,7 @@ func validatePartitionForeignKey(view catalog.Read, child, target *catalog.Relat
 	if child.Partition != nil {
 		parent, ok := view.Relation(root.Target)
 		backing, found := view.Relation(f.Index)
-		if !ok || !partitionForeignKeyRoot(parent) || !partitionForeignKeyLeaf(view, parent, target) ||
+		if !ok || !PartitionForeignKeyRoot(parent) || !partitionForeignKeyLeaf(view, parent, target) ||
 			!slices.Contains(parent.Partition.Children, target.Address()) || !found || backing.SQLIndex == nil ||
 			backing.SQLIndex.PartitionParent != root.Index || !slices.Equal(root.Attributes, f.Attributes) ||
 			!samePartitionForeignKeyAttributes(parent, target, root.Referenced, f.Referenced) {
@@ -454,7 +512,7 @@ func validatePartitionForeignKey(view catalog.Read, child, target *catalog.Relat
 		}
 	} else {
 		parent := view.MustRelation(child.Membership.Parent)
-		if !partitionForeignKeyRoot(parent) || !partitionForeignKeyLeaf(view, parent, child) || !slices.Contains(parent.Partition.Children, child.Address()) ||
+		if !PartitionForeignKeyRoot(parent) || !partitionForeignKeyLeaf(view, parent, child) || !slices.Contains(parent.Partition.Children, child.Address()) ||
 			root.Target != f.Target || root.Index != f.Index || !slices.Equal(root.Referenced, f.Referenced) ||
 			!samePartitionForeignKeyAttributes(parent, child, root.Attributes, f.Attributes) {
 			return invalid()

@@ -92,8 +92,26 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 			}
 		}
 	}
-	// Existing FK execution boundaries precede publication.
-	if table.HasPartitionForeignKeys(view, parent) || table.HasPartitionForeignKeys(view, child) {
+	// Existing FK execution boundaries precede publication. A supported
+	// top-level root parent may carry root FKs and incoming mutating owners;
+	// only a plain permanent table leaf is attached.
+	if table.HasPartitionForeignKeys(view, parent) {
+		if !table.PartitionForeignKeyRoot(parent) {
+			return table.PartitionForeignKeysUnsupported()
+		}
+		for _, foreign := range parent.Constraints.ForeignKeys {
+			if foreign.ParentOID == 0 && foreign.Target == child.Address() {
+				return sqlstate.New("0A000", fmt.Sprintf(`cannot attach table "%s" as a partition because it is referenced by foreign key "%s"`, child.Name(), foreign.Name))
+			}
+		}
+		if child.RelationKind == catalog.ForeignRelation {
+			return sqlstate.New("42809", "foreign key constraints are not supported on foreign tables")
+		}
+		if child.RelationKind != catalog.TableRelation || child.Partition != nil {
+			return table.PartitionForeignKeysUnsupported()
+		}
+	}
+	if table.HasPartitionForeignKeys(view, child) {
 		return table.PartitionForeignKeysUnsupported()
 	}
 	for _, owner := range view.Relations() {

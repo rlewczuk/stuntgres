@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 )
 
@@ -73,4 +74,26 @@ func partitionAttachCapture(
 	}
 	_, err := tablecmds.AcquirePartitionValidationViewsLocked(scope, e, refs)
 	return err
+}
+
+// lockAttachForeignKeys freezes the referenced target roots and incoming
+// mutating owner roots of parent before the attach restages its catalog stage.
+func lockAttachForeignKeys(scope *core.StatementScope, view catalog.Read, parent *catalog.Relation) error {
+	roots, err := table.PartitionForeignKeyAttachRoots(view, parent)
+	if err != nil {
+		return err
+	}
+	domain := scope.Engine().Catalog.Domain
+	for _, root := range roots {
+		ref := domain.Ref(view.Epoch(), root.Address)
+		if err := scope.AcquirePartitionLock(ref, lock.ShareRowExclusive); err != nil {
+			return err
+		}
+		if root.Target {
+			if err := scope.AcquirePartitionDescendants(ref, lock.ShareRowExclusive); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

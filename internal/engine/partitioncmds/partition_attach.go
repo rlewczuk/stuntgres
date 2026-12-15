@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 )
@@ -101,6 +102,16 @@ func AttachPartitionAndUnlock(
 	if err = scope.AcquirePartitionDescendants(candidate, lock.AccessExclusive); err != nil {
 		return core.Result{}, err
 	}
+	catalog, _, err = partitionAttachRelation(scope, candidate)
+	if err != nil {
+		return core.Result{}, err
+	}
+	if current, ok := catalog.Relation(parent.Address()); !ok || current != parent {
+		return core.Result{}, ids.ErrCatalogReplaced
+	}
+	if err = lockAttachForeignKeys(scope, catalog, parent); err != nil {
+		return core.Result{}, err
+	}
 
 	// Capture the actual grant-time catalog, not the pre-wait index/provider set.
 	// Evaluated datums survive this refresh and are never transformed twice.
@@ -153,10 +164,27 @@ func AttachPartitionAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	err = partition.StageIndexChildren(tablecmds.NewTableHost(e, op, stage), auth, parent, child.Address(), true)
+	h := tablecmds.NewTableHost(e, op, stage)
+	err = partition.StageIndexChildren(h, auth, parent, child.Address(), true)
+	var checks []table.ForeignKeyCheck
+	if err == nil {
+		stagedParent := stage.StageRead().MustRelation(parent.Address())
+		if err = table.StagePartitionForeignKeyChild(h, stagedParent, child.Address()); err == nil {
+			stagedLeaf := stage.StageRead().MustRelation(child.Address())
+			checks = table.PartitionForeignKeyAttachChecks(stagedParent, stagedLeaf)
+		}
+	}
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
+	}
+	if err = scope.AcquireDefinitionProviders(stage); err != nil {
+		return core.Result{}, err
+	}
+	if len(checks) != 0 {
+		if err = tablecmds.ValidateForeignKeys(scope, stage.StageRead(), checks); err != nil {
+			return core.Result{}, err
+		}
 	}
 	if _, err = e.ValidateCatalogStage(op.Context(), stage); err != nil {
 		return core.Result{}, err

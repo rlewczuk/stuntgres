@@ -63,8 +63,12 @@ func CheckCreateForeignKeys(s *parser.CreateTable) error {
 		}
 		if element.Column != nil {
 			for _, constraint := range element.Column.Constraints {
-				if constraint.ForeignKey != nil {
-					return table.PartitionForeignKeysUnsupported()
+				if foreign := constraint.ForeignKey; foreign != nil {
+					normalized := *foreign
+					normalized.Columns = []parser.Identifier{{Text: element.Column.Name, Pos: element.Column.Pos}}
+					if s.PartitionOf != nil || s.PartitionBy == nil || !table.PartitionForeignKeyDeclaration(&normalized) {
+						return table.PartitionForeignKeysUnsupported()
+					}
 				}
 			}
 		}

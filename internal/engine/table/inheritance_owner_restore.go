@@ -62,7 +62,7 @@ func captureTableOwner(view access.View, created ids.ObjectRef, owner authorizat
 
 func ownerReplayTable(tbl *catalog.Relation, partitionForeignKey bool) bool {
 	if partitionForeignKey {
-		return partitionForeignKeyRoot(tbl) && len(tbl.Partition.Children) == 0
+		return PartitionForeignKeyRoot(tbl) && len(tbl.Partition.Children) == 0
 	}
 	return tbl.RelationKind == catalog.TableRelation && tbl.Partition == nil && tbl.Membership == nil
 }

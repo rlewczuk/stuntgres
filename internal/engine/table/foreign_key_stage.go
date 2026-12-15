@@ -40,7 +40,7 @@ func stageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		return fmt.Errorf("stuntgres: missing foreign-key parent")
 	}
 	if partitionedCreate {
-		if !partitionForeignKeyRoot(child) || !partitionForeignKeyRoot(parent) || child.Address() == parent.Address() || !PartitionForeignKeyDeclaration(&raw) {
+		if !PartitionForeignKeyRoot(child) || !PartitionForeignKeyRoot(parent) || child.Address() == parent.Address() || !PartitionForeignKeyDeclaration(&raw) {
 			return PartitionForeignKeysUnsupported()
 		}
 	} else if catalog.HierarchyRelation(child) || catalog.HierarchyRelation(parent) {
