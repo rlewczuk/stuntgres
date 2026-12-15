@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
@@ -92,7 +93,7 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	}
 	s.Expected = &description
 	if !nestedTupleStatement(query) {
-		return q.Close(q.queryError(sqlstate.New("42P11", "cannot open "+RoutineCommandTag(query)+" query as cursor")))
+		return q.Close(q.queryError(sqlstate.New("42P11", "cannot open "+session.StatementTraits(query).RoutineCommandTag()+" query as cursor")))
 	}
 	finishCommand, err := s.BeginRoutineCommand()
 	if err != nil {

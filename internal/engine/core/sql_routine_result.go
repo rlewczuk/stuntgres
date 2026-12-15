@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -55,26 +54,6 @@ func sqlRoutineSimpleTerminal(statement parser.Statement, b analyze.Binding) boo
 		}
 	})
 	return simple
-}
-
-func RoutineCommandTag(statement parser.Statement) string {
-	// Query-table creation completes with SELECT, but SPI diagnostics use
-	// its semantic command identity (including normalized SELECT INTO).
-	if _, ok := statement.(*parser.CreateQueryTable); ok {
-		return session.StatementTraits(statement).ModifyingTag()
-	}
-	if transaction, ok := statement.(*parser.TransactionControl); ok {
-		switch transaction.Kind {
-		case parser.KindCommit:
-			return "COMMIT"
-		case parser.KindStart:
-			return "BEGIN"
-		case parser.KindRollback:
-			return "ROLLBACK"
-		}
-	}
-	tag, _, _, _ := session.StatementTraits(statement).Completion(session.TxIdle)
-	return tag
 }
 
 func SQLRoutineFinalError(result sqltype.Usage, names ...func(sqltype.ID) string) error {

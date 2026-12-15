@@ -27,6 +27,15 @@ func ReadOnlyRefusal(stmt parser.Statement, readOnly bool) error {
 	return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 }
 
+// NonVolatileUtilityRefusal refuses a utility statement in a non-volatile
+// function. Optimizable statements reach analysis before the read-only check.
+func NonVolatileUtilityRefusal(stmt parser.Statement) error {
+	if parser.Optimizable(stmt) {
+		return nil
+	}
+	return sqlstate.New("0A000", StatementTraits(stmt).RoutineCommandTag()+" is not allowed in a non-volatile function")
+}
+
 // ExplicitUtilityRefusal refuses an ExplicitUtility that the root did not
 // exempt: block-only utilities inside a block, and any other in an explicit
 // transaction. The caller supplies the utility's logical block status.

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -293,12 +294,7 @@ func (c *connectbyCommand[A]) NestedCommand(statement parser.Statement) (bool, e
 	}
 	// Utility plans are not executed (or execution-validated) in read-only
 	// SPI. Optimizable commands must still undergo normal analysis first.
-	switch statement.(type) {
-	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-	default:
-		return false, sqlstate.New("0A000", c.spi.NestedCommandTag(statement)+" is not allowed in a non-volatile function")
-	}
-	return false, nil
+	return false, session.NonVolatileUtilityRefusal(statement)
 }
 
 func (c *connectbyCommand[A]) NestedAnalyzed(parser.Statement) error { return nil }

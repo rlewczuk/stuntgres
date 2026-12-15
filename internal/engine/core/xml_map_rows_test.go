@@ -103,7 +103,7 @@ func TestXMLMapRowsCommandTags(t *testing.T) {
 			if err != nil || len(statements) != 1 {
 				t.Fatalf("parse command: statements=%d error=%v", len(statements), err)
 			}
-			if got := core.RoutineCommandTag(statements[0]); got != tc.want {
+			if got := session.StatementTraits(statements[0]).RoutineCommandTag(); got != tc.want {
 				t.Fatalf("semantic SPI tag for %T: got %q want %q", statements[0], got, tc.want)
 			}
 			if created, ok := statements[0].(*parser.CreateQueryTable); ok && !created.NoData {

@@ -194,7 +194,7 @@ func settingActionEligibility(d settings.Definition, input *string, action sessi
 // ExecSetVariableStmt. set_config reaches the named guard in applySetting.
 func parallelSettingCommandEligibility(ctx context.Context, stmt parser.Statement) error {
 	if exec.InParallelOperation(ctx) {
-		return sqlstate.New("25000", "cannot execute "+RoutineCommandTag(stmt)+" during a parallel operation")
+		return sqlstate.New("25000", "cannot execute "+session.StatementTraits(stmt).RoutineCommandTag()+" during a parallel operation")
 	}
 	return nil
 }

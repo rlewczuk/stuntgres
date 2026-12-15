@@ -77,6 +77,10 @@ type Traits struct {
 	// tag is the completion tag without its row count. It is empty for a
 	// statement that Execute refuses as unsupported.
 	tag string
+	// routineTag overrides the completion tag as the command name in SPI and
+	// routine diagnostics. It is empty when Completion(TxIdle) names the same
+	// command.
+	routineTag string
 	// Counted: the completion tag ends with the row count.
 	Counted bool
 	// InsertTag: the completion tag has the form "INSERT 0 n".
@@ -88,6 +92,17 @@ type Traits struct {
 	// modifyingTagSuffix is formatted only by the accessor.
 	modifyingTag       string
 	modifyingTagSuffix string
+	// parallelUtility: PostgreSQL utility.c denies the statement parallel-mode
+	// permission (REL_18_6). Parallel execution prohibits reached writes even
+	// when support declarations claim SAFE; unlike transaction read-only mode,
+	// TEMP writes are not exempt, and backend-local utility state need not be
+	// synchronized with workers. This is separate from ModifyingTag's
+	// read-only-transaction meaning and is checked before ordinary command
+	// lookup and effects.
+	parallelUtility bool
+	// RestrictedCommand names the command in "cannot execute %s within
+	// security-restricted operation". It is empty when the statement is allowed.
+	RestrictedCommand string
 	// ReadOnlyExempt: a read-only transaction skips the utility refusal for
 	// the statement; data statements check their own targets.
 	ReadOnlyExempt bool
@@ -168,6 +183,24 @@ func (t Traits) ModifyingTag() string {
 	return t.modifyingTag + t.modifyingTagSuffix
 }
 
+// RoutineCommandTag names the command in SPI and routine diagnostics.
+// It uses the completion tag base unless the command identity differs from it.
+func (t Traits) RoutineCommandTag() string {
+	if t.routineTag != "" {
+		return t.routineTag
+	}
+	tag, _, _, _ := t.Completion(TxIdle)
+	return tag
+}
+
+// ParallelRefusalTag names the command refused during a parallel operation.
+func (t Traits) ParallelRefusalTag() string {
+	if t.parallelUtility {
+		return t.RoutineCommandTag()
+	}
+	return t.ModifyingTag()
+}
+
 // EventCommand returns the command tag that event triggers see for the
 // statement and whether it fires command events. The tag is classified from
 // syntax, before any affected object is resolved.
@@ -208,6 +241,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.Copy:
 		// Protocol stream execution shares this count; embedded Execute retains CopyBoundary.
 		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: s.From, ReplacementRead: true}
+		t.parallelUtility = s.From
 		if s.From {
 			t.modifyingTag = "COPY FROM"
 		}
@@ -226,6 +260,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 				t.tag, t.Counted = QueryCreationUtilityTag(s.Form), false
 			}
 		}
+		t.routineTag = t.modifyingTag
 	case *parser.ForeignDDL:
 		t = Traits{EventEligible: true, Describe: DescribeOperation, EmptyDescription: true}
 		t.tag, t.foreignAction, t.foreignSuffix = foreignDDLTagParts(s)
@@ -252,9 +287,9 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.DropTablespace:
 		t = outsideBlockUtility("DROP TABLESPACE")
 	case *parser.Load:
-		t = Traits{tag: "LOAD", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "LOAD", parallelUtility: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.SecurityLabel:
-		t = Traits{tag: "SECURITY LABEL", modifyingTag: "SECURITY LABEL", eventTag: "SECURITY LABEL", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "SECURITY LABEL", parallelUtility: true, modifyingTag: "SECURITY LABEL", eventTag: "SECURITY LABEL", Describe: DescribeOperation, EmptyDescription: true}
 		// REL_18_6 routes SecLabelStmt through ProcessUtilitySlow only
 		// for EventTriggerSupportsObjectType targets. Subscription is
 		// deliberately eligible despite using shared-object label storage.
@@ -334,12 +369,12 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = indexUtility("REINDEX")
 		t.ReadOnlyExempt = true
 	case *parser.Vacuum:
-		t = Traits{tag: "VACUUM", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "VACUUM", parallelUtility: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.Cluster:
-		t = Traits{tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true, TransactionalSchemaUtility: len(s.Table.Parts) != 0,
+		t = Traits{tag: "CLUSTER", parallelUtility: true, modifyingTag: "CLUSTER", ReadOnlyExempt: true, TransactionalSchemaUtility: len(s.Table.Parts) != 0,
 			Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.Analyze:
-		t = Traits{tag: "ANALYZE", SnapshotStatement: true, ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "ANALYZE", parallelUtility: true, SnapshotStatement: true, ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.CreateView:
 		t = schemaAfterSnapshot("CREATE VIEW")
 	case *parser.AlterView:
@@ -574,23 +609,23 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t = explicitUtility("GRANT ROLE")
 		}
 	case *parser.RoleSelection:
-		t = Traits{tag: "SET", EmptyDescription: true}
+		t = Traits{tag: "SET", parallelUtility: true, EmptyDescription: true}
 		if s.ResetCommand {
 			t.tag = "RESET"
 		}
 	case *parser.SessionAuthorization:
-		t = Traits{tag: "SET", ExplicitUtility: true, EmptyDescription: true}
+		t = Traits{tag: "SET", parallelUtility: true, ExplicitUtility: true, EmptyDescription: true}
 		if s.ResetCommand {
 			t.tag = "RESET"
 		}
 	case *parser.SetConstraints:
-		t = Traits{tag: "SET CONSTRAINTS", Describe: DescribeEmpty, EmptyDescription: true}
+		t = Traits{tag: "SET CONSTRAINTS", parallelUtility: true, Describe: DescribeEmpty, EmptyDescription: true}
 	case *parser.Set:
-		t = Traits{tag: "SET", EmptyDescription: true}
+		t = Traits{tag: "SET", parallelUtility: true, EmptyDescription: true}
 	case *parser.TransactionCharacteristics:
-		t = Traits{tag: "SET", Describe: DescribeEmpty, EmptyDescription: true}
+		t = Traits{tag: "SET", parallelUtility: true, Describe: DescribeEmpty, EmptyDescription: true}
 	case *parser.Reset:
-		t = Traits{tag: "RESET", EmptyDescription: true}
+		t = Traits{tag: "RESET", parallelUtility: true, EmptyDescription: true}
 	case *parser.TransactionControl:
 		switch s.Kind {
 		case parser.KindStart:
@@ -598,6 +633,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			if s.StartKeyword {
 				t.tag = "START TRANSACTION"
 			}
+			t.routineTag = "BEGIN"
 		case parser.KindCommit:
 			t.tag, t.AbortedTag = "COMMIT", "ROLLBACK"
 		case parser.KindRollback:
@@ -609,6 +645,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		case parser.KindRollbackPrepared:
 			t.tag = "ROLLBACK PREPARED"
 		}
+		t.parallelUtility = s.Kind == parser.KindPrepareTransaction || s.Kind == parser.KindCommitPrepared || s.Kind == parser.KindRollbackPrepared
 	case *parser.SavepointControl:
 		switch s.Kind {
 		case parser.CreateSavepoint:
@@ -619,36 +656,36 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "RELEASE"
 		}
 	case *parser.PrepareSQL:
-		t = Traits{tag: "PREPARE", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "PREPARE", parallelUtility: true, RestrictedCommand: "PREPARE", Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.ExecuteSQL:
 		// Successful execution still classifies the resolved body's command.
 		// The outer utility needs its own tag for pre-lookup admission errors.
-		t = Traits{tag: "EXECUTE", Describe: DescribeOperation}
+		t = Traits{tag: "EXECUTE", parallelUtility: true, Describe: DescribeOperation}
 	case *parser.DeallocateSQL:
-		t = Traits{tag: "DEALLOCATE", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "DEALLOCATE", parallelUtility: true, RestrictedCommand: "DEALLOCATE", Describe: DescribeOperation, EmptyDescription: true}
 		if s.All {
 			t.tag = "DEALLOCATE ALL"
 		}
 	case *parser.DeclareCursor:
-		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true, SnapshotStatement: true, ProtocolPlanned: true}
+		t = Traits{tag: "DECLARE CURSOR", parallelUtility: true, ReadOnlyExempt: true, SnapshotStatement: true, ProtocolPlanned: true}
 	case *parser.FetchCursor:
-		t = Traits{tag: "FETCH", Counted: true, ReadOnlyExempt: true, Describe: DescribeOperation}
+		t = Traits{tag: "FETCH", parallelUtility: true, Counted: true, ReadOnlyExempt: true, Describe: DescribeOperation}
 		if s.Move {
 			t.tag = "MOVE"
 		}
 	case *parser.CloseCursor:
-		t = Traits{tag: "CLOSE CURSOR", ReadOnlyExempt: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "CLOSE CURSOR", parallelUtility: true, RestrictedCommand: "CLOSE", ReadOnlyExempt: true, Describe: DescribeOperation, EmptyDescription: true}
 		if s.All {
 			t.tag = "CLOSE CURSOR ALL"
 		}
 	case *parser.Listen:
-		t = Traits{tag: "LISTEN", Describe: DescribeEmpty}
+		t = Traits{tag: "LISTEN", parallelUtility: true, RestrictedCommand: "LISTEN", Describe: DescribeEmpty}
 	case *parser.Unlisten:
-		t = Traits{tag: "UNLISTEN", Describe: DescribeEmpty}
+		t = Traits{tag: "UNLISTEN", parallelUtility: true, RestrictedCommand: "UNLISTEN", Describe: DescribeEmpty}
 	case *parser.Notify:
-		t = Traits{tag: "NOTIFY", Describe: DescribeEmpty}
+		t = Traits{tag: "NOTIFY", parallelUtility: true, Describe: DescribeEmpty}
 	case *parser.Discard:
-		t = Traits{ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{parallelUtility: true, RestrictedCommand: "DISCARD", ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
 		switch s.Category {
 		case parser.DiscardAll:
 			t.tag = "DISCARD ALL"
@@ -663,6 +700,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = Traits{tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE", ReplacementRead: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.LockTable:
 		t = Traits{tag: "LOCK TABLE", EmptyDescription: true}
+		t.parallelUtility = s.Mode > parser.LockRowExclusive
 	case *parser.Comment:
 		t = Traits{tag: "COMMENT", modifyingTag: "COMMENT", eventTag: "COMMENT", EmptyDescription: true}
 		switch s.Kind {

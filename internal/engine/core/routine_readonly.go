@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 )
@@ -18,7 +19,7 @@ import (
 // Keep this stricter all-statement contract separate from ts_rewrite's gate.
 func routineReadOnlyViolation(statement parser.Statement, read catalog.Read, sources []exec.Leaf, query *plan.Query) string {
 	if parser.ModifyingStatement(statement) {
-		return RoutineCommandTag(statement)
+		return session.StatementTraits(statement).RoutineCommandTag()
 	}
 	var active map[ids.ObjectAddress]bool
 	var mode lock.Mode

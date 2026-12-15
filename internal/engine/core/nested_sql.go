@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -164,7 +165,7 @@ func (h *statementHost) NestedReadOnlyViolation(statement parser.Statement) stri
 }
 
 func (h *statementHost) NestedCommandTag(statement parser.Statement) string {
-	return RoutineCommandTag(statement)
+	return session.StatementTraits(statement).RoutineCommandTag()
 }
 
 // activateNestedSource borrows the saved outer frontier, not its fixed set
@@ -208,7 +209,7 @@ func nestedTupleStatement(statement parser.Statement) bool {
 }
 func nestedReadOnlyViolation(statement parser.Statement) string {
 	if parser.ModifyingStatement(statement) {
-		return RoutineCommandTag(statement)
+		return session.StatementTraits(statement).RoutineCommandTag()
 	}
 	if parser.HasModifyingCTE(statement) {
 		return "SELECT"

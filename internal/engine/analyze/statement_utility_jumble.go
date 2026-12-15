@@ -29,12 +29,10 @@ func utilityAnalyzedChild(statement parser.Statement) parser.Statement {
 	case *parser.Call:
 		return s
 	case *parser.Explain:
-		switch child := s.Statement.(type) {
-		case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-			return child
-		default:
-			return utilityAnalyzedChild(s.Statement)
+		if parser.Optimizable(s.Statement) {
+			return s.Statement
 		}
+		return utilityAnalyzedChild(s.Statement)
 	}
 	return nil
 }

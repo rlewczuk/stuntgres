@@ -41,6 +41,13 @@ func ModifyingStatement(statement Statement) bool {
 	return false
 }
 
+// Optimizable reports whether statement is one of PostgreSQL's optimizable
+// (planned) statements: SELECT or a modifying statement.
+func Optimizable(statement Statement) bool {
+	_, selecting := statement.(*Select)
+	return selecting || ModifyingStatement(statement)
+}
+
 func HasModifyingCTE(statement Statement) bool {
 	for _, definition := range StatementWith(statement) {
 		if ModifyingStatement(definition.Query) {

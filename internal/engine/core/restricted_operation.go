@@ -38,20 +38,7 @@ func restrictedStatement(op *session.Operation, statement parser.Statement) erro
 		}
 		return nil
 	}
-	tag := ""
 	switch s := statement.(type) {
-	case *parser.CloseCursor:
-		tag = "CLOSE"
-	case *parser.PrepareSQL:
-		tag = "PREPARE"
-	case *parser.DeallocateSQL:
-		tag = "DEALLOCATE"
-	case *parser.Listen:
-		tag = "LISTEN"
-	case *parser.Unlisten:
-		tag = "UNLISTEN"
-	case *parser.Discard:
-		tag = "DISCARD"
 	case *parser.RoleSelection:
 		return restrictedParameter(op, "role")
 	case *parser.SessionAuthorization:
@@ -70,9 +57,10 @@ func restrictedStatement(op *session.Operation, statement parser.Statement) erro
 		if s.Hold {
 			return sqlstate.New("42501", "cannot create a cursor WITH HOLD within security-restricted operation")
 		}
-	}
-	if tag != "" {
-		return sqlstate.New("42501", fmt.Sprintf("cannot execute %s within security-restricted operation", tag))
+	default:
+		if name := session.StatementTraits(statement).RestrictedCommand; name != "" {
+			return sqlstate.New("42501", fmt.Sprintf("cannot execute %s within security-restricted operation", name))
+		}
 	}
 	return nil
 }

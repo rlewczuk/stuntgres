@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
@@ -61,11 +62,7 @@ func (s *StatementScope) routineUtilityEligibility(statement parser.Statement) e
 	if !r.policy.readOnly && !r.readOnlySPI {
 		return nil
 	}
-	switch statement.(type) {
-	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-		return nil
-	}
-	return sqlstate.New("0A000", RoutineCommandTag(statement)+" is not allowed in a non-volatile function")
+	return session.NonVolatileUtilityRefusal(statement)
 }
 
 func (s *StatementScope) routineReadOnlyEligibility(statement parser.Statement, read catalog.Read, sources []exec.Leaf, query *plan.Query) error {

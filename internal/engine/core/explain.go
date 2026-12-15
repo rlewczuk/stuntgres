@@ -29,14 +29,6 @@ func explainChildPosition(statement parser.Statement) parser.Position {
 	return parser.Position{}
 }
 
-func explainSupportedChild(statement parser.Statement) bool {
-	switch statement.(type) {
-	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-		return true
-	}
-	return false
-}
-
 // newExplainRenderer starts a renderer over scope's statement host.
 func newExplainRenderer(scope *StatementScope, auth AuthorizationView, options explain.Options) (*explain.Renderer, error) {
 	return explain.NewRenderer((*statementHost)(scope), auth, options)
@@ -55,7 +47,7 @@ func (e *Engine) explainSchemaLocked(format string) []catalog.Column {
 
 func (e *Engine) describeExplain(scope *StatementScope, statement *parser.Explain) (Description, error) {
 	child := explainChild(statement)
-	if !explainSupportedChild(child) {
+	if !parser.Optimizable(child) {
 		return Description{}, explain.Error("0A000", "EXPLAIN for this statement is not supported", explainChildPosition(child))
 	}
 	e.Mu.Lock()
@@ -82,7 +74,7 @@ func (e *Engine) describeExplain(scope *StatementScope, statement *parser.Explai
 
 func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain, count int, importFrame FrameImporter) (Result, error) {
 	child := explainChild(statement)
-	if !explainSupportedChild(child) {
+	if !parser.Optimizable(child) {
 		return Result{}, explain.Error("0A000", "EXPLAIN for this statement is not supported", explainChildPosition(child))
 	}
 	options, optionErr := explain.Options{}, error(nil)

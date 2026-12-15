@@ -65,7 +65,7 @@ func (s *StatementScope) xmlMappingStatement(
 		if err := s.xmlMappingPrepare(statement, read); err != nil {
 			return exec.SPIStatementDiagnostic(err, text)
 		}
-		return sqlstate.New("42P11", "cannot open "+RoutineCommandTag(statement)+" query as cursor")
+		return sqlstate.New("42P11", "cannot open "+session.StatementTraits(statement).RoutineCommandTag()+" query as cursor")
 	}
 	view, refs := s.View, s.rlsDataRefs
 	restore := s.ActivateSQLRoutine(nil, read)
@@ -97,7 +97,7 @@ func (s *StatementScope) xmlMappingStatement(
 	s.Expected = &description
 	tag := nestedReadOnlyViolation(statement)
 	if tag == "" && !tuple {
-		tag = RoutineCommandTag(statement)
+		tag = session.StatementTraits(statement).RoutineCommandTag()
 	}
 	if tag != "" {
 		return exec.SPIStatementDiagnostic(sqlstate.New("0A000", tag+" is not allowed in a non-volatile function"), text)

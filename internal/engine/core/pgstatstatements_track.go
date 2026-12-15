@@ -58,15 +58,8 @@ func (s *statementStatsState) statementStatsLocation(position int) int {
 	return position - s.offset
 }
 
-func optimizableStatement(statement parser.Statement) bool {
-	switch statement.(type) {
-	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-		return true
-	}
-	return false
-}
 func statementStatsUtilityStatement(statement parser.Statement) bool {
-	if optimizableStatement(statement) {
+	if parser.Optimizable(statement) {
 		return false
 	}
 	switch statement.(type) {
@@ -134,7 +127,7 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 	if frame != nil && frame.admitted {
 		return
 	}
-	utility := !optimizableStatement(statement)
+	utility := !parser.Optimizable(statement)
 	if utility && s.protocolOrZero().bind != nil {
 		// Utility parameters may be prepared at Bind, but the command itself
 		// has not run (notably CALL). Admit it only at actual Execute.

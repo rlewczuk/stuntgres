@@ -348,39 +348,12 @@ func (e *Engine) retainTransactionSnapshotLocked(t *session.TransactionOwner) er
 }
 
 // Parallel execution prohibits reached writes even when support declarations
-// claim SAFE. Unlike transaction read-only mode, TEMP writes are not exempt,
-// and backend-local utility state need not be synchronized with workers.
-// Keep the released utility permission boundary here, separate from ModifyingTag's
-// read-only-transaction meaning, before ordinary command lookup and effects.
+// claim SAFE. DO and SHOW remain allowed; commands reached inside DO check here.
 func (s *StatementScope) parallelExecutionEligibility(stmt parser.Statement) error {
 	if !exec.InParallelOperation(s.executionContext()) {
 		return nil
 	}
-	tag := session.StatementTraits(stmt).ModifyingTag()
-	switch command := stmt.(type) {
-	case *parser.Set, *parser.Reset, *parser.TransactionCharacteristics, *parser.RoleSelection, *parser.SessionAuthorization,
-		*parser.PrepareSQL, *parser.ExecuteSQL, *parser.DeallocateSQL, *parser.Discard,
-		*parser.DeclareCursor, *parser.FetchCursor, *parser.CloseCursor,
-		*parser.Listen, *parser.Unlisten, *parser.Notify, *parser.SetConstraints,
-		*parser.Load, *parser.SecurityLabel, *parser.Vacuum, *parser.Cluster, *parser.Analyze:
-		// REL_18_6 utility.c denies these utilities parallel-mode permission.
-		// DO and SHOW remain allowed; commands reached inside DO check here.
-		tag = RoutineCommandTag(stmt)
-	case *parser.Copy:
-		if command.From {
-			// Parallel utility diagnostics use COPY, not the read-only COPY FROM tag.
-			tag = RoutineCommandTag(stmt)
-		}
-	case *parser.LockTable:
-		if command.Mode > parser.LockRowExclusive {
-			tag = RoutineCommandTag(stmt)
-		}
-	case *parser.TransactionControl:
-		switch command.Kind {
-		case parser.KindPrepareTransaction, parser.KindCommitPrepared, parser.KindRollbackPrepared:
-			tag = RoutineCommandTag(stmt)
-		}
-	}
+	tag := session.StatementTraits(stmt).ParallelRefusalTag()
 	if tag != "" {
 		return sqlstate.New("25000", "cannot execute "+tag+" during a parallel operation")
 	}
@@ -418,8 +391,9 @@ func (s *StatementScope) concurrentUtilityEligibility(command, subtransactionLab
 }
 
 func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
-	if !session.StatementTraits(stmt).ExplicitUtility ||
-		session.StatementTraits(stmt).TransactionalSchemaUtility ||
+	traits := session.StatementTraits(stmt)
+	if !traits.ExplicitUtility ||
+		traits.TransactionalSchemaUtility ||
 		transactionalIndexMaintenance(stmt) ||
 		transactionalRoleUtility(stmt) ||
 		s.partitionIndexTransaction(stmt) {

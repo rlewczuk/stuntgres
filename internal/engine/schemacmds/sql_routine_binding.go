@@ -46,7 +46,7 @@ func BindSQLRoutineLocked(
 		_, calling := statement.(*parser.Call)
 		if !sqlRoutineDataCommand(statement) || d.SQL.Standard && calling {
 			if d.SQL.Standard {
-				return last, resultPlan, sqlstate.New("0A000", core.RoutineCommandTag(statement)+" is not yet supported in unquoted SQL function body")
+				return last, resultPlan, sqlstate.New("0A000", session.StatementTraits(statement).RoutineCommandTag()+" is not yet supported in unquoted SQL function body")
 			}
 			// Transaction statements are syntactically valid in quoted bodies;
 			// PostgreSQL rejects them only when reached at execution.
