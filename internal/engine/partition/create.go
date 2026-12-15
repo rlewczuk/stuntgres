@@ -227,6 +227,14 @@ func stageChild(
 	}
 	d.Persistence = string(syntax.Persistence)
 	d.RelationKind = kind
+	optionsKind := kind
+	if syntax.PartitionBy != nil {
+		optionsKind = catalog.PartitionedRelation
+	}
+	d.StorageOptions, err = table.CreateRelationOptions(optionsKind, syntax.Options)
+	if err != nil {
+		return nil, err
+	}
 	if kind != catalog.ForeignRelation {
 		d.TableMethod = parent.TableMethod
 	}

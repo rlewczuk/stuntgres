@@ -188,10 +188,38 @@ func TestRelationOptionsTransformationOrder(t *testing.T) {
 		})
 	}
 	// Preserve the partition-parent gate between base and TOAST processing.
-	_, err := RelationOptionsCandidate(&catalog.Relation{Partition: &catalog.PartitionDefinition{}}, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: []parser.IndexOption{toastName, relationOptionUnit("fillfactor", "80")}})
 	wantPartition := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot specify storage parameters for a partitioned table", Hint: "Specify storage parameters for its leaf partitions instead."}
+	_, err := RelationOptionsCandidate(&catalog.Relation{Partition: &catalog.PartitionDefinition{}}, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: []parser.IndexOption{toastName, relationOptionUnit("fillfactor", "80")}})
 	if !reflect.DeepEqual(err, wantPartition) {
 		t.Fatalf("partition gate diagnostic = %#v, want %#v", err, wantPartition)
+	}
+	// The partitioned-table gate precedes base value and duplicate validation
+	// for both partition children and partitioned roots, after structural checks.
+	for _, old := range []*catalog.Relation{
+		{Partition: &catalog.PartitionDefinition{}},
+		{RelationKind: catalog.PartitionedRelation},
+	} {
+		for _, tc := range []struct {
+			name    string
+			options []parser.IndexOption
+		}{
+			{"bogus value", []parser.IndexOption{relationOptionUnit("bogus", "1")}},
+			{"out of bounds", []parser.IndexOption{relationOptionUnit("fillfactor", "9")}},
+			{"duplicate", []parser.IndexOption{relationOptionUnit("fillfactor", "80"), relationOptionUnit("fillfactor", "90")}},
+		} {
+			_, err := RelationOptionsCandidate(old, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: tc.options})
+			if !reflect.DeepEqual(err, wantPartition) {
+				t.Fatalf("partition gate %s = %#v, want %#v", tc.name, err, wantPartition)
+			}
+		}
+		_, err := RelationOptionsCandidate(old, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: []parser.IndexOption{unknownNamespace, relationOptionUnit("fillfactor", "9")}})
+		if !reflect.DeepEqual(err, namespaceError) {
+			t.Fatalf("partition namespace diagnostic = %#v, want %#v", err, namespaceError)
+		}
+		_, err = RelationOptionsCandidate(old, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: []parser.IndexOption{relationOptionUnit("a=b", "1"), relationOptionUnit("fillfactor", "9")}})
+		if !reflect.DeepEqual(err, nameError) {
+			t.Fatalf("partition name diagnostic = %#v, want %#v", err, nameError)
+		}
 	}
 }
 

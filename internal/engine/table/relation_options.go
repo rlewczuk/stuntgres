@@ -167,19 +167,32 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 			}
 		}
 	}
-	transform := func(previous []catalog.RelationOption, namespace string) ([]catalog.RelationOption, error) {
-		if !reset {
-			// Finish this namespace's structural transformation before checking
-			// values. Other namespaces' names belong to their own later pass.
-			for _, o := range action.Options {
-				if o.Namespace != "" && o.Namespace != "toast" {
-					return nil, sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
-				}
-				if o.Namespace == namespace && strings.Contains(o.Name.Text, "=") {
-					return nil, sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
-				}
+	// Finish this namespace's structural transformation before checking values.
+	// Other namespaces' names belong to their own later pass.
+	checkStructure := func(namespace string) error {
+		if reset {
+			return nil
+		}
+		for _, o := range action.Options {
+			if o.Namespace != "" && o.Namespace != "toast" {
+				return sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
+			}
+			if o.Namespace == namespace && strings.Contains(o.Name.Text, "=") {
+				return sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
 			}
 		}
+		return nil
+	}
+	partitionedStorageError := func() *sqlstate.Error {
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             "cannot specify storage parameters for a partitioned table",
+			Hint:                "Specify storage parameters for its leaf partitions instead.",
+		}
+	}
+	transform := func(previous []catalog.RelationOption, namespace string) ([]catalog.RelationOption, error) {
 		var additions []catalog.RelationOption
 		for i, o := range action.Options {
 			if o.Namespace != namespace {
@@ -231,18 +244,26 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 		}
 		return next, nil
 	}
+	partitioned := old.Partition != nil || old.RelationKind == catalog.PartitionedRelation
+	if err := checkStructure(""); err != nil {
+		return nil, err
+	}
+	if !reset && partitioned && slices.ContainsFunc(action.Options, func(o parser.IndexOption) bool {
+		return o.Namespace == ""
+	}) {
+		// Partitioned tables reject base-namespace presence before validating
+		// its values or duplicates, but after the structural namespace/name pass.
+		return nil, partitionedStorageError()
+	}
 	base, err := transform(old.StorageOptions.Base, "")
 	if err != nil {
 		return nil, err
 	}
-	if old.Partition != nil && len(base) > 0 {
-		return nil, &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42809",
-			Message:             "cannot specify storage parameters for a partitioned table",
-			Hint:                "Specify storage parameters for its leaf partitions instead.",
-		}
+	if partitioned && len(base) > 0 {
+		return nil, partitionedStorageError()
+	}
+	if err := checkStructure("toast"); err != nil {
+		return nil, err
 	}
 	toast, err := transform(old.StorageOptions.Toast, "toast")
 	if err != nil {
@@ -254,4 +275,18 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 	next := *old
 	next.StorageOptions = catalog.RelationOptions{Base: base, Toast: toast}
 	return &next, nil
+}
+
+// CreateRelationOptions validates the initial storage options of a new relation
+// of kind through the ordinary ALTER TABLE SET path.
+func CreateRelationOptions(kind catalog.RelationKind, options []parser.IndexOption) (catalog.RelationOptions, error) {
+	if len(options) == 0 {
+		return catalog.RelationOptions{}, nil
+	}
+	candidate := &catalog.Relation{RelationKind: kind}
+	next, err := RelationOptionsCandidate(candidate, parser.AlterTableAction{Action: parser.SetRelationOptions, Options: options})
+	if err != nil {
+		return catalog.RelationOptions{}, err
+	}
+	return next.StorageOptions, nil
 }

@@ -197,6 +197,10 @@ func StageCreateTable(
 		return err
 	}
 	d.RelationKind = kind
+	d.StorageOptions, err = CreateRelationOptions(kind, s.Options)
+	if err != nil {
+		return err
+	}
 	materializeCreateColumnStorage(d, b)
 	d.Persistence = string(s.Persistence)
 	if kind == catalog.TableRelation {

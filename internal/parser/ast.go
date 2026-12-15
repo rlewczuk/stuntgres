@@ -858,6 +858,7 @@ type CreateTable struct {
 	OnCommitPos Position
 	PartitionBy *PartitionKey
 	PartitionOf *PartitionParent
+	Options     []IndexOption
 }
 
 type PartitionStrategy uint8

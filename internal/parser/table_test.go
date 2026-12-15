@@ -130,6 +130,72 @@ func TestTableCoreTypeTailSourceLocations(t *testing.T) {
 	}
 }
 
+func TestTableCoreRelOptions(t *testing.T) {
+	query := "CREATE TABLE t(id int) WITH (fillfactor = 80, toast.autovacuum_enabled = FALSE, parallel_workers)"
+	statements, err := Parse(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(sub string) Position {
+		i := strings.Index(query, sub)
+		return Position{Offset: i, Character: i + 1}
+	}
+	got := statements[0].(*CreateTable).Options
+	want := []IndexOption{
+		{
+			Name:     Identifier{Text: "fillfactor", Pos: at("fillfactor")},
+			Value:    Value{Kind: IntegerValue, Integer: 80, Text: "80", Pos: at("80")},
+			HasValue: true,
+		},
+		{
+			Namespace: "toast",
+			Name:      Identifier{Text: "autovacuum_enabled", Pos: at("autovacuum_enabled")},
+			Value:     Value{Kind: BooleanValue, Text: "false", Pos: at("FALSE")},
+			HasValue:  true,
+		},
+		{
+			Name:  Identifier{Text: "parallel_workers", Pos: at("parallel_workers")},
+			Value: Value{Kind: BooleanValue, Boolean: true, Text: "true", Pos: at("parallel_workers")},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("options = %+v, want %+v", got, want)
+	}
+	for _, q := range []string{
+		"CREATE TABLE t(id int) WITHOUT OIDS",
+		"CREATE TEMP TABLE t(id int) WITH (fillfactor=80)",
+		"CREATE UNLOGGED TABLE IF NOT EXISTS t(id int) WITH (fillfactor=80)",
+		"CREATE TABLE t OF typ WITH (fillfactor=80)",
+		"CREATE TABLE t PARTITION OF p FOR VALUES FROM (0) TO (10) WITH (fillfactor=80)",
+	} {
+		statements, err := Parse(q)
+		if err != nil {
+			t.Fatal(q, err)
+		}
+		table := statements[0].(*CreateTable)
+		if strings.Contains(q, "WITHOUT OIDS") {
+			if len(table.Options) != 0 {
+				t.Fatal(q, table.Options)
+			}
+			continue
+		}
+		if len(table.Options) != 1 || table.Options[0].Name.Text != "fillfactor" {
+			t.Fatal(q, table.Options)
+		}
+	}
+	for _, q := range []string{
+		"CREATE TABLE t(id int) WITH ()",
+		"CREATE TABLE t(id int) WITH OIDS",
+		"CREATE TABLE t(id int) WITHOUT NOTHING",
+	} {
+		_, err := Parse(q)
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "42601" {
+			t.Fatal(q, err)
+		}
+	}
+}
+
 func TestTableCoreFloatTimestampModifierCoexistence(t *testing.T) {
 	q := `/*é*/ CREATE TABLE t(a FLOAT(24),b U&"time\0073tamp"(-1),c FLOAT(25),d TIMESTAMP(3) WITHOUT TIME ZONE,e "timestamp"(7),f DOUBLE PRECISION)`
 	statements, err := Parse(q)

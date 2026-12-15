@@ -25,6 +25,7 @@ func (j *StatementJumble) utilityTableStatementFields(node any, anchor *int) boo
 			j.number(uint64(n.OnCommit))
 			j.utilitySyntax(n.PartitionBy, anchor)
 			j.utilitySyntax(n.PartitionOf, anchor)
+			utilitySlice(j, n.Options, anchor)
 		}
 	case *parser.AlterTableAttachPartition:
 		if utilityNode(j, n, "AlterTableAttachPartition") {
