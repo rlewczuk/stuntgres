@@ -24,11 +24,7 @@ func ConstructScopeMappingSchema(ctx context.Context, s MappingScopeSchema) (Map
 		return MappingSchemaResult{}, fmt.Errorf("incomplete XML mapping scope identity")
 	}
 	m := RowMapping{}
-	m.append(ctx, "<xsd:schema\n    xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"")
-	if s.Options.TargetNamespace != "" {
-		m.append(ctx, "\n    targetNamespace=\"", s.Options.TargetNamespace, "\"\n    elementFormDefault=\"qualified\"")
-	}
-	m.append(ctx, ">\n\n")
+	m.appendSchemaOpening(ctx, s.Options.TargetNamespace)
 	seen := make(map[MappingTypeName]bool, len(s.Types))
 	for i, t := range s.Types {
 		if i%256 == 0 {
@@ -98,11 +94,5 @@ func ConstructScopeMappingSchema(ctx context.Context, s MappingScopeSchema) (Map
 		m.append(ctx, "/>\n")
 	}
 	m.append(ctx, "  </xsd:", group, ">\n</xsd:complexType>\n\n", `<xsd:element name="`, mapped, `" type="`, top, `"/>`, "\n\n</xsd:schema>")
-	if m.err != nil {
-		return MappingSchemaResult{}, m.err
-	}
-	if err := ctx.Err(); err != nil {
-		return MappingSchemaResult{}, err
-	}
-	return MappingSchemaResult{result: Result{original: m.buffer.String(), requested: Content, effective: Content, valid: true}, checked: true}, nil
+	return m.checkedSchema(ctx)
 }

@@ -158,6 +158,28 @@ func (s MappingSchemaResult) Result() Result {
 	return s.result
 }
 
+// appendSchemaOpening writes the opening XSD schema framing with an optional
+// target namespace and qualified element form.
+func (m *RowMapping) appendSchemaOpening(ctx context.Context, targetNamespace string) {
+	m.append(ctx, "<xsd:schema\n    xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"")
+	if targetNamespace != "" {
+		m.append(ctx, "\n    targetNamespace=\"", targetNamespace, "\"\n    elementFormDefault=\"qualified\"")
+	}
+	m.append(ctx, ">\n\n")
+}
+
+// checkedSchema adopts the completed buffer, preserving the first recorded
+// mapping error ahead of cancellation.
+func (m *RowMapping) checkedSchema(ctx context.Context) (MappingSchemaResult, error) {
+	if m.err != nil {
+		return MappingSchemaResult{}, m.err
+	}
+	if err := ctx.Err(); err != nil {
+		return MappingSchemaResult{}, err
+	}
+	return MappingSchemaResult{result: Result{original: m.buffer.String(), requested: Content, effective: Content, valid: true}, checked: true}, nil
+}
+
 func ConstructMappingSchema(ctx context.Context, s MappingSchema) (MappingSchemaResult, error) {
 	if err := ctx.Err(); err != nil {
 		return MappingSchemaResult{}, err
@@ -188,11 +210,7 @@ func ConstructMappingSchema(ctx context.Context, s MappingSchema) (MappingSchema
 		}
 	}
 	m := RowMapping{}
-	m.append(ctx, "<xsd:schema\n    xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"")
-	if s.Options.TargetNamespace != "" {
-		m.append(ctx, "\n    targetNamespace=\"", s.Options.TargetNamespace, "\"\n    elementFormDefault=\"qualified\"")
-	}
-	m.append(ctx, ">\n\n")
+	m.appendSchemaOpening(ctx, s.Options.TargetNamespace)
 	for i, t := range s.Types {
 		if i%256 == 0 {
 			if err := ctx.Err(); err != nil {
@@ -260,13 +278,7 @@ func ConstructMappingSchema(ctx context.Context, s MappingSchema) (MappingSchema
 		)
 	}
 	m.append(ctx, `<xsd:element name="`, root, `" type="`, top, `"/>`, "\n\n</xsd:schema>")
-	if m.err != nil {
-		return MappingSchemaResult{}, m.err
-	}
-	if err := ctx.Err(); err != nil {
-		return MappingSchemaResult{}, err
-	}
-	return MappingSchemaResult{result: Result{original: m.buffer.String(), requested: Content, effective: Content, valid: true}, checked: true}, nil
+	return m.checkedSchema(ctx)
 }
 
 func (m *RowMapping) schemaType(ctx context.Context, t MappingSchemaType, hex bool) error {
