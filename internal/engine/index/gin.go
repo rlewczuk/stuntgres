@@ -380,28 +380,6 @@ func ginLexemeCandidates(
 	return out, ctx.Err()
 }
 
-func ginPostingCompare(a, b storage.GinPosting) int {
-	if a.Row < b.Row {
-		return -1
-	}
-	if a.Row > b.Row {
-		return 1
-	}
-	if a.Version < b.Version {
-		return -1
-	}
-	if a.Version > b.Version {
-		return 1
-	}
-	if a.Position < b.Position {
-		return -1
-	}
-	if a.Position > b.Position {
-		return 1
-	}
-	return 0
-}
-
 func ginHasPosting(ctx context.Context, postings []storage.GinPosting, target storage.GinPosting) (bool, error) {
 	lo, hi := 0, len(postings)
 	for lo < hi {
@@ -409,7 +387,7 @@ func ginHasPosting(ctx context.Context, postings []storage.GinPosting, target st
 			return false, err
 		}
 		mid := lo + (hi-lo)/2
-		if ginPostingCompare(postings[mid], target) < 0 {
+		if postings[mid].Compare(target) < 0 {
 			lo = mid + 1
 		} else {
 			hi = mid

@@ -83,7 +83,7 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if !owns(p) || i > 0 && ginPostingCompare(postings[i-1], p) >= 0 {
+			if !owns(p) || i > 0 && postings[i-1].Compare(p) >= 0 {
 				return corrupt()
 			}
 		}

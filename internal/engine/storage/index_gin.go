@@ -34,23 +34,23 @@ type ginTuple struct {
 	posting GinPosting
 }
 
-func compareGinPosting(a, b GinPosting) int {
-	if a.Row < b.Row {
+func (p GinPosting) Compare(other GinPosting) int {
+	if p.Row < other.Row {
 		return -1
 	}
-	if a.Row > b.Row {
+	if p.Row > other.Row {
 		return 1
 	}
-	if a.Version < b.Version {
+	if p.Version < other.Version {
 		return -1
 	}
-	if a.Version > b.Version {
+	if p.Version > other.Version {
 		return 1
 	}
-	if a.Position < b.Position {
+	if p.Position < other.Position {
 		return -1
 	}
-	if a.Position > b.Position {
+	if p.Position > other.Position {
 		return 1
 	}
 	return 0
@@ -72,7 +72,7 @@ func sortGinTuples(ctx context.Context, tuples []ginTuple, binding sqltype.GinBi
 					if err != nil {
 						return err
 					}
-					take = c < 0 || c == 0 && compareGinPosting(tuples[i].posting, tuples[j].posting) <= 0
+					take = c < 0 || c == 0 && tuples[i].posting.Compare(tuples[j].posting) <= 0
 				}
 				if take {
 					scratch[k] = tuples[i]
@@ -200,7 +200,7 @@ func mergeGinPostings(ctx context.Context, old, added []GinPosting, ended map[id
 		if ended[p.Version] == p.Row {
 			continue
 		}
-		for j < len(added) && compareGinPosting(added[j], p) < 0 {
+		for j < len(added) && added[j].Compare(p) < 0 {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
@@ -539,7 +539,7 @@ func sortGinPostings(ctx context.Context, postings []GinPosting) error {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if j == end || i < mid && compareGinPosting(postings[i], postings[j]) <= 0 {
+				if j == end || i < mid && postings[i].Compare(postings[j]) <= 0 {
 					scratch[k] = postings[i]
 					i++
 				} else {
@@ -574,7 +574,7 @@ func CombineGinPostings(ctx context.Context, left, right []GinPosting, intersect
 			}
 			break
 		}
-		c := compareGinPosting(left[i], right[j])
+		c := left[i].Compare(right[j])
 		if c == 0 {
 			out = append(out, left[i])
 			i++
@@ -682,10 +682,10 @@ func siftGinPostingCursor(ctx context.Context, heap []ginPostingCursor, at int) 
 			return err
 		}
 		child := at*2 + 1
-		if child+1 < len(heap) && compareGinPosting(heap[child+1].postings[0], heap[child].postings[0]) < 0 {
+		if child+1 < len(heap) && heap[child+1].postings[0].Compare(heap[child].postings[0]) < 0 {
 			child++
 		}
-		if compareGinPosting(head, heap[child].postings[0]) <= 0 {
+		if head.Compare(heap[child].postings[0]) <= 0 {
 			break
 		}
 		heap[at] = heap[child]
