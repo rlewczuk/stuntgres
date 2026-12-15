@@ -78,7 +78,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 	}
 	target, transition := "", false
 	if err == nil && helper != nil {
-		target, transition, err = s.sepgsqlBodyDecision(auth, helper, false, nil)
+		target, transition, err = s.sepgsqlBodyDecision(auth, helper, nil)
 	}
 	e.Mu.Unlock()
 	if err == nil && !stage.dictionaryInitialization.owned {
@@ -89,10 +89,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 		s.RestoreSepgsqlObservations(mark)
 		return sqltype.RoutineBodyToken{}, mark, err
 	}
-	if !transition {
-		return sqltype.RoutineBodyToken{}, mark, nil
-	}
-	return h.Op.Session.Sepgsql.Enter(target), mark, nil
+	return s.enterSepgsqlTarget(target, transition), mark, nil
 }
 
 func (h DDLHost) AbortDictionaryInitialization(mark access.SepgsqlObservationMark) {

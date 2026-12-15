@@ -286,7 +286,7 @@ func (e *Engine) AuthorityView(v access.View) AuthorizationView {
 func (e *Engine) operationAuthority(op *session.Operation, v access.View) AuthorizationView {
 	s := op.Session
 	auth := e.AuthorityView(v)
-	if e.Sepgsql != nil && s.Sepgsql != nil && !e.IsRestoreStage() {
+	if e.sepgsqlSubjectActive(s) {
 		subject, generation, frame, depth := s.Sepgsql.PhaseSnapshot()
 		auth.Sepgsql = access.SepgsqlAuthority{
 			Policy:      e.Sepgsql,

@@ -25,7 +25,7 @@ func (s *StatementScope) initializeIndexMethodLocked(read catalog.Read, method *
 		return 0, fmt.Errorf("stuntgres: missing access method factory owner")
 	}
 	e := s.Engine()
-	if e.Sepgsql != nil {
+	if e.Sepgsql != nil && !e.IsRestoreStage() {
 		if s.Op == nil || s.Op.Session == nil || ActiveScopeOfLease(s.Op.Lease) != s {
 			return 0, fmt.Errorf("stuntgres: missing access method factory operation")
 		}
@@ -47,16 +47,14 @@ func (s *StatementScope) initializeIndexMethodLocked(read catalog.Read, method *
 		target, transition := "", false
 		if err == nil {
 			auth.Recapture(read)
-			target, transition, err = s.sepgsqlBodyDecision(auth, handler, false, nil)
+			target, transition, err = s.sepgsqlBodyDecision(auth, handler, nil)
 		}
 		if err != nil {
 			s.RestoreSepgsqlObservations(mark)
 			return 0, err
 		}
-		if transition {
-			token := s.Op.Session.Sepgsql.Enter(target)
-			defer token.Leave()
-		}
+		token := s.enterSepgsqlTarget(target, transition)
+		defer token.Leave()
 	}
 	implementation, ok := method.IndexImplementation()
 	if !ok {

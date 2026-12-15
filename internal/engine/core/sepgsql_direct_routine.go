@@ -15,36 +15,18 @@ func (h *statementHost) EnterDirectRoutine(original *catalog.Procedure, ref ids.
 	if err := s.Active(); err != nil {
 		return sqltype.RoutineBodyToken{}, err
 	}
-	e := s.Engine()
-	if e.Sepgsql == nil {
-		return sqltype.RoutineBodyToken{}, nil
+	return s.enterSepgsqlBody(func(read catalog.Read) (*catalog.Procedure, error) {
+		return currentDirectRoutine(read, original, ref)
+	}, nil)
+}
+
+func currentDirectRoutine(read catalog.Read, original *catalog.Procedure, ref ids.ObjectRef) (*catalog.Procedure, error) {
+	if original == nil || ref.Address != original.Address() || ref.Domain() != read.Domain() || ref.Epoch != read.Epoch() {
+		return nil, ids.ErrCatalogReplaced
 	}
-	mark := s.MarkSepgsqlObservations()
-	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
-	var current *catalog.Procedure
-	if err == nil {
-		if original == nil || ref.Address != original.Address() || ref.Domain() != auth.Catalog.Domain() || ref.Epoch != auth.Catalog.Epoch() {
-			err = ids.ErrCatalogReplaced
-		} else {
-			var ok bool
-			current, ok = auth.Catalog.Procedure(ref.Address)
-			if !ok || !routine.SameRoutineDeclaration(current, original) {
-				err = fmt.Errorf("stuntgres: stale direct routine callback")
-			}
-		}
+	current, ok := read.Procedure(ref.Address)
+	if !ok || !routine.SameRoutineDeclaration(current, original) {
+		return nil, fmt.Errorf("stuntgres: stale direct routine callback")
 	}
-	target, transition := "", false
-	if err == nil {
-		target, transition, err = s.sepgsqlBodyDecision(auth, current, false, nil)
-	}
-	e.Mu.Unlock()
-	if err != nil {
-		s.RestoreSepgsqlObservations(mark)
-		return sqltype.RoutineBodyToken{}, err
-	}
-	if !transition {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	return s.Op.Session.Sepgsql.Enter(target), nil
+	return current, nil
 }

@@ -10,28 +10,11 @@ func (h *statementHost) EnterIndexSupportCallback(callback catalog.IndexRoutineC
 	if err := s.Active(); err != nil {
 		return sqltype.RoutineBodyToken{}, err
 	}
-	e := s.Engine()
-	if e.Sepgsql == nil {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	mark := s.MarkSepgsqlObservations()
-	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
-	if err == nil {
-		err = callback.Validate(auth.Catalog)
-	}
-	target, transition := "", false
-	if err == nil {
-		current, _ := auth.Catalog.Procedure(callback.Reference.Address)
-		target, transition, err = s.sepgsqlBodyDecision(auth, current, false, nil)
-	}
-	e.Mu.Unlock()
-	if err != nil {
-		s.RestoreSepgsqlObservations(mark)
-		return sqltype.RoutineBodyToken{}, err
-	}
-	if !transition {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	return s.Op.Session.Sepgsql.Enter(target), nil
+	return s.enterSepgsqlBody(func(read catalog.Read) (*catalog.Procedure, error) {
+		if err := callback.Validate(read); err != nil {
+			return nil, err
+		}
+		current, _ := read.Procedure(callback.Reference.Address)
+		return current, nil
+	}, nil)
 }

@@ -330,9 +330,55 @@ func (s *StatementScope) invokeSepgsql(d *catalog.Procedure, frame *proc.Frame, 
 	return sqltype.Value{}, fmt.Errorf("stuntgres: unknown sepgsql declaration capability")
 }
 
+// sepgsqlSubjectActive reports whether views built for session s carry sepgsql
+// authority, and so whether routine-body entry makes a sepgsql decision.
+// A restore stage replays without one.
+func (e *Engine) sepgsqlSubjectActive(s *session.Session) bool {
+	return e.Sepgsql != nil && s.Sepgsql != nil && !e.IsRestoreStage()
+}
+
+// sepgsqlBodyAdmission is one entry site's check while Engine.Mu is held: it
+// validates the site against read and returns the procedure whose native body
+// is entered. It runs no kernel and takes no lock.
+type sepgsqlBodyAdmission func(read catalog.Read) (*catalog.Procedure, error)
+
+// enterSepgsqlTarget enters a decided trusted transition; zero token without one.
+func (s *StatementScope) enterSepgsqlTarget(target string, transition bool) sqltype.RoutineBodyToken {
+	if !transition {
+		return sqltype.RoutineBodyToken{}
+	}
+	return s.Op.Session.Sepgsql.Enter(target)
+}
+
+// enterSepgsqlBody is the one unlocked entry into a native routine body under
+// simulated sepgsql. Callers that need a live statement check Active first.
+func (s *StatementScope) enterSepgsqlBody(admit sepgsqlBodyAdmission, aggregate *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
+	e := s.Engine()
+	if !e.sepgsqlSubjectActive(s.Op.Session) {
+		return sqltype.RoutineBodyToken{}, nil
+	}
+	mark := s.MarkSepgsqlObservations()
+	e.Mu.Lock()
+	auth, err := s.RoutineAuthorizationLocked()
+	var d *catalog.Procedure
+	if err == nil {
+		d, err = admit(auth.Catalog)
+	}
+	target, transition := "", false
+	if err == nil {
+		target, transition, err = s.sepgsqlBodyDecision(auth, d, aggregate)
+	}
+	e.Mu.Unlock()
+	if err != nil {
+		s.RestoreSepgsqlObservations(mark)
+		return sqltype.RoutineBodyToken{}, err
+	}
+	return s.enterSepgsqlTarget(target, transition), nil
+}
+
 // enterSepgsqlRoutine checks a trusted entry without SQL-user substitution.
 func (s *StatementScope) enterSepgsqlRoutine(d *catalog.Procedure) (func(), error) {
-	token, err := s.enterSepgsqlBody(d, false, nil)
+	token, err := s.enterSepgsqlBody(func(catalog.Read) (*catalog.Procedure, error) { return d, nil }, nil)
 	if err != nil || !token.Active() {
 		return nil, err
 	}
@@ -340,41 +386,19 @@ func (s *StatementScope) enterSepgsqlRoutine(d *catalog.Procedure) (func(), erro
 }
 func (h *statementHost) EnterNativeRoutine(d *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
 	// Actual body entry is separate from serial expression admission.
-	return h.scope().enterSepgsqlBody(d, false, nil)
+	return h.scope().enterSepgsqlBody(func(catalog.Read) (*catalog.Procedure, error) { return d, nil }, nil)
 }
 func (h *statementHost) EnterNativeAggregateSupport(aggregate, support *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
 	if aggregate == nil {
 		return sqltype.RoutineBodyToken{}, fmt.Errorf("stuntgres: missing aggregate support owner")
 	}
-	return h.scope().enterSepgsqlBody(support, false, aggregate)
-}
-func (s *StatementScope) enterSepgsqlBody(d *catalog.Procedure, execute bool, aggregate *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
-	e, op := s.Engine(), s.Op
-	if e.Sepgsql == nil || op.Session.Sepgsql == nil || e.IsRestoreStage() {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	mark := s.MarkSepgsqlObservations()
-	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(op)
-	target, transition := "", false
-	if err == nil {
-		target, transition, err = s.sepgsqlBodyDecision(auth, d, execute, aggregate)
-	}
-	e.Mu.Unlock()
-	if err != nil {
-		s.RestoreSepgsqlObservations(mark)
-		return sqltype.RoutineBodyToken{}, err
-	}
-	if !transition {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	return op.Session.Sepgsql.Enter(target), nil
+	return h.scope().enterSepgsqlBody(func(catalog.Read) (*catalog.Procedure, error) { return support, nil }, aggregate)
 }
 
 // sepgsqlBodyDecision uses only a caller-authenticated current view while Mu is
 // held. Ordinary and genuine candidate dictionary owners share this decision,
 // but only those owners may choose the view. No kernel executes under Mu.
-func (s *StatementScope) sepgsqlBodyDecision(auth AuthorizationView, d *catalog.Procedure, execute bool, aggregate *catalog.Procedure) (string, bool, error) {
+func (s *StatementScope) sepgsqlBodyDecision(auth AuthorizationView, d *catalog.Procedure, aggregate *catalog.Procedure) (string, bool, error) {
 	var err error
 	if aggregate != nil {
 		_, d, err = exec.ValidateAggregateSupportMembership(auth.Catalog, auth.Roles, aggregate, d)
@@ -383,11 +407,6 @@ func (s *StatementScope) sepgsqlBodyDecision(auth AuthorizationView, d *catalog.
 	}
 	if err != nil {
 		return "", false, err
-	}
-	if execute {
-		if err = auth.View.SepgsqlCheck(d.Address(), sepgsql.Permission("db_procedure", "execute")); err != nil {
-			return "", false, err
-		}
 	}
 	if routine.FmgrBuiltin(d) {
 		return "", false, nil

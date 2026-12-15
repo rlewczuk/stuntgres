@@ -93,18 +93,15 @@ func (s *StatementScope) EnterStagedDictionaryInit(
 	e.Mu.Lock()
 	auth, _, err := s.stagedDictionaryInitLocked(stage, d, t, p)
 	target, transition := "", false
-	if err == nil && e.Sepgsql != nil && !e.IsRestoreStage() {
-		target, transition, err = s.sepgsqlBodyDecision(auth, p, false, nil)
+	if err == nil && e.sepgsqlSubjectActive(s.Op.Session) {
+		target, transition, err = s.sepgsqlBodyDecision(auth, p, nil)
 	}
 	e.Mu.Unlock()
 	if err != nil {
 		s.RestoreSepgsqlObservations(mark)
 		return sqltype.RoutineBodyToken{}, err
 	}
-	if !transition {
-		return sqltype.RoutineBodyToken{}, nil
-	}
-	return s.Op.Session.Sepgsql.Enter(target), nil
+	return s.enterSepgsqlTarget(target, transition), nil
 }
 
 // InitializeStagedDictionary runs the script's actual initialization outside
