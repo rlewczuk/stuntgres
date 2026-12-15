@@ -100,28 +100,14 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 		}
 		return int(a.offset) - int(b.offset)
 	})
-	h.LockEngine()
-	auth, err := h.RoutineAuthorizationLocked()
-	if err == nil {
-		err = pgsurgeryAuthority(auth, n)
-	}
-	var target *catalog.Relation
-	var store *storage.Relation
-	if err == nil {
-		target, _, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	if err == nil {
-		store = h.PrivateStorageLocked(target.Address())
-	}
-	epoch := h.CatalogEpochLocked()
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgsurgeryAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetOwnStorage, authority)
 	if err != nil {
 		return err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.RowExclusive, &contribution); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.RowExclusive, &contribution); err != nil {
 		return err
 	}
 	// Empty arrays still perform target, method and owner admission.
@@ -137,29 +123,22 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 				end++
 			}
 		}
-		writes, deletes := h.ColumnProjectionRoots(target.Address())
+		writes, deletes := h.ColumnProjectionRoots(t.target.Address())
 		owners, err := h.LockHeapStatisticsCohort()
 		if err != nil {
 			return err
 		}
-		auth, err = h.RoutineAuthorizationLocked()
+		auth, err := readmitRelationTargetLocked(h, t, authority)
 		if err == nil {
-			err = pgsurgeryAuthority(auth, n)
-		}
-		if err == nil &&
-			(auth.Access().Catalog.Epoch() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
-			err = ids.ErrCatalogReplaced
-		}
-		if err == nil {
-			h.MarkTemporaryTargetLocked(ref)
-			err = pgsurgeryTarget(auth, target)
+			h.MarkTemporaryTargetLocked(t.ref)
+			err = pgsurgeryTarget(auth, t.target)
 		}
 		var notices []sqlstate.Error
 		if err == nil && at < end {
-			if store == nil {
+			if t.store == nil {
 				err = ids.ErrCatalogReplaced
 			} else {
-				facts := h.HeapStatisticsFactsLocked(owners, store, target.Address(), writes, deletes)
+				facts := h.HeapStatisticsFactsLocked(owners, t.store, t.target.Address(), writes, deletes)
 				rows := make(map[ids.VersionID]storage.RowVersion, min(len(facts), end-at, 65535))
 				var maxBlock uint32
 				var anySlot bool
@@ -182,8 +161,8 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 						rows[fact.Version.Version] = fact.Version
 					}
 				}
-				if store.Headers != nil {
-					for version := range store.Headers.Versions.All() {
+				if t.store.Headers != nil {
+					for version := range t.store.Headers.Versions.All() {
 						coordinate(version)
 					}
 				}
@@ -192,7 +171,7 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 				}
 				var selected []storage.RowVersion
 				if !anySlot || tids[at].block > maxBlock {
-					notice("22023", fmt.Sprintf("skipping block %d for relation %q because the block number is out of range", tids[at].block, target.Name()))
+					notice("22023", fmt.Sprintf("skipping block %d for relation %q because the block number is out of range", tids[at].block, t.target.Name()))
 				} else {
 					var last ids.VersionID
 					for _, tid := range tids[at:end] {
@@ -202,13 +181,13 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 						}
 						row, exists := rows[version]
 						skip := func(reason string) {
-							notice("00000", fmt.Sprintf("skipping tid (%d, %d) for relation %q because %s", tid.block, tid.offset, target.Name(), reason))
+							notice("00000", fmt.Sprintf("skipping tid (%d, %d) for relation %q because %s", tid.block, tid.offset, t.target.Name(), reason))
 						}
 						if !valid || tid.offset > maxOffset {
 							skip("the item number is out of range")
 							continue
 						}
-						header := store.Headers.Header(version)
+						header := t.store.Headers.Header(version)
 						switch header.Slot {
 						case storage.HeapSlotRedirect:
 							_, offset, _ := storage.LogicalTID(header.Redirect)
@@ -236,19 +215,19 @@ func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, inp
 				}
 				if err == nil && len(selected) != 0 {
 					var next *storage.HeapHeaderRoot
-					if store.Generation == ^uint64(0) {
+					if t.store.Generation == ^uint64(0) {
 						err = fmt.Errorf("stuntgres: heap generation exhausted")
 					} else if n.Operation == functions.PgsurgeryKill {
-						next = storage.KillHeapHeaders(store.Headers, selected)
+						next = storage.KillHeapHeaders(t.store.Headers, selected)
 					} else {
-						next, err = storage.RepairHeapHeaders(store.Headers, selected)
+						next, err = storage.RepairHeapHeaders(t.store.Headers, selected)
 					}
 					if err == nil {
-						store.Headers = next
-						store.Generation++
+						t.store.Headers = next
+						t.store.Generation++
 						if n.Operation == functions.PgsurgeryKill {
-							if root := h.PgvisibilityMapLocked(target, store); root != nil && !root.Invalidated {
-								h.SetPgvisibilityMapLocked(target, store, nil)
+							if root := h.PgvisibilityMapLocked(t.target, t.store); root != nil && !root.Invalidated {
+								h.SetPgvisibilityMapLocked(t.target, t.store, nil)
 							}
 						}
 					}

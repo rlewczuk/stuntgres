@@ -145,98 +145,62 @@ func (rt Runtime[A, H]) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqlty
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
-	epoch := auth.Access().Catalog.Epoch()
-	h.LockEngine()
-	auth, err = h.RoutineAuthorizationLocked()
-	if err == nil && auth.Access().Catalog.Epoch() != epoch {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		err = pgstattupleAuthority(auth, n)
-	}
-	var target, parent *catalog.Relation
-	var store *storage.Relation
-	if err == nil {
-		target, parent, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	if err == nil {
-		address := target.Address()
-		if parent != nil {
-			address = parent.Address()
-		}
-		store = h.PrivateStorageLocked(address)
-	}
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgstattupleAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetTableStorage, authority)
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.AccessShare, &contribution); err != nil {
 		return storage.HeapStatistics{}, err
 	}
 	// Only the caller's stage is reachable here. No peer Admission is taken.
-	address := target.Address()
-	if parent != nil {
-		address = parent.Address()
-	}
+	address, _ := t.storeAddress()
 	writes, deletes := h.ColumnProjectionRoots(address)
 	owners, err := h.LockHeapStatisticsCohort()
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
-	auth, err = h.RoutineAuthorizationLocked()
-	if err == nil && auth.Access().Catalog.Epoch() != epoch {
-		err = ids.ErrCatalogReplaced
-	}
+	auth, err = readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgstattupleAuthority(auth, n)
-	}
-	if err == nil &&
-		(auth.Access().Catalog.Get(target.Address()) != target ||
-			h.PrivateStorageLocked(address) != store ||
-			parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = PgstattupleTargetCheckable(auth.Access().Catalog, target, h.Operation().Session.SessionToken, n.Kind)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = PgstattupleTargetCheckable(auth.Access().Catalog, t.target, h.Operation().Session.SessionToken, n.Kind)
 	}
 	var facts []storage.HeapTupleFact
 	var indexCapture index.PgstattupleStatsCapture
 	if err == nil {
 		switch {
-		case target.Sequence != nil:
-			generator := h.EngineStorageLocked().Sequences[target.Address()]
-			if pending := h.PendingCatalog(); pending != nil && pending.Generators[target.Address()] != nil {
-				generator = pending.Generators[target.Address()]
+		case t.target.Sequence != nil:
+			generator := h.EngineStorageLocked().Sequences[t.target.Address()]
+			if pending := h.PendingCatalog(); pending != nil && pending.Generators[t.target.Address()] != nil {
+				generator = pending.Generators[t.target.Address()]
 			}
 			if generator == nil {
 				err = ids.ErrCatalogReplaced
 			}
-		case target.SQLIndex != nil:
-			if store == nil {
+		case t.target.SQLIndex != nil:
+			if t.store == nil {
 				err = ids.ErrCatalogReplaced
 				break
 			}
-			root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
-			physicalWrites := h.HeapStatisticsPrivateWritesLocked(owners, store, address, writes)
+			root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), t.target.Address())
+			physicalWrites := h.HeapStatisticsPrivateWritesLocked(owners, t.store, address, writes)
 			indexCapture = index.PgstattupleStatsCapture{
-				Index:    target,
-				Parent:   parent,
+				Index:    t.target,
+				Parent:   t.parent,
 				Root:     root,
-				Store:    *store,
+				Store:    *t.store,
 				Writes:   physicalWrites,
 				Deletes:  deletes,
 				Frontier: h.CommitSequenceLocked(),
 			}
 		default:
-			if store == nil {
+			if t.store == nil {
 				err = ids.ErrCatalogReplaced
 				break
 			}
-			facts = h.HeapStatisticsFactsLocked(owners, store, address, writes, deletes)
+			facts = h.HeapStatisticsFactsLocked(owners, t.store, address, writes, deletes)
 		}
 	}
 	h.UnlockHeapStatisticsCohort(owners)
@@ -245,11 +209,11 @@ func (rt Runtime[A, H]) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqlty
 	}
 	var stats storage.HeapStatistics
 	switch {
-	case target.Sequence != nil:
+	case t.target.Sequence != nil:
 		// One genuine generator has one fixed-shape physical state tuple:
 		// header, null bitmap, aligned Last and Called datum slots.
 		stats, err = storage.HeapStatisticsLayout(h.Operation().Context(), 1, 0, 48, 0, false)
-	case target.SQLIndex != nil:
+	case t.target.SQLIndex != nil:
 		stats, err = index.CaptureTupleStatistics(h.Operation().Context(), indexCapture, n.Kind == functions.HeapStatisticsPages)
 	default:
 		stats, err = storage.CaptureHeapStatistics(h.Operation().Context(), facts, h.TransactionRef(), n.Kind == functions.HeapStatisticsApprox)
@@ -263,10 +227,10 @@ func (rt Runtime[A, H]) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqlty
 		err = pgstattupleAuthority(auth, n)
 	}
 	valid := err == nil &&
-		h.CatalogEpochLocked() == epoch &&
-		auth.Access().Catalog.Get(target.Address()) == target &&
-		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent) &&
-		h.PrivateStorageLocked(address) == store
+		h.CatalogEpochLocked() == t.epoch &&
+		auth.Access().Catalog.Get(t.target.Address()) == t.target &&
+		(t.parent == nil || auth.Access().Catalog.Get(t.parent.Address()) == t.parent) &&
+		h.PrivateStorageLocked(address) == t.store
 	h.UnlockEngine()
 	if err != nil {
 		return storage.HeapStatistics{}, err

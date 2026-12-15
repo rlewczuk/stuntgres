@@ -105,48 +105,25 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	if err := h.Active(); err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
-	h.LockEngine()
-	auth, err := h.RoutineAuthorizationLocked()
-	if err == nil {
-		err = pgvisibilityAuthority(auth, n)
-	}
-	var target *catalog.Relation
-	var store *storage.Relation
-	if err == nil {
-		target, _, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	if err == nil {
-		store = h.PrivateStorageLocked(target.Address())
-	}
-	epoch := h.CatalogEpochLocked()
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgvisibilityAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetOwnStorage, authority)
 	if err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.AccessShare, &contribution); err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
-	writes, deletes := h.ColumnProjectionRoots(target.Address())
+	writes, deletes := h.ColumnProjectionRoots(t.target.Address())
 	owners, err := h.LockHeapStatisticsCohort()
 	if err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
-	auth, err = h.RoutineAuthorizationLocked()
-	if err == nil && auth.Access().Catalog.Epoch() != epoch {
-		err = ids.ErrCatalogReplaced
-	}
+	auth, err := readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgvisibilityAuthority(auth, n)
-	}
-	if err == nil && (auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = pgvisibilityTargetCheckable(auth.Access().Catalog, target)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = pgvisibilityTargetCheckable(auth.Access().Catalog, t.target)
 	}
 	if err == nil && n.Kind.Block() && (block < 0 || block > 4294967294) {
 		err = sqlstate.New("22023", "invalid block number")
@@ -158,16 +135,16 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	var root *storage.VisibilityRoot
 	foreign := false
 	if err == nil {
-		root = h.PgvisibilityMapLocked(target, store)
-		if namespace, ok := auth.Access().Catalog.Namespace(target.Namespace()); ok {
+		root = h.PgvisibilityMapLocked(t.target, t.store)
+		if namespace, ok := auth.Access().Catalog.Namespace(t.target.Namespace()); ok {
 			foreign = namespace.Temporary != (ids.SessionToken{}) && namespace.Temporary != h.Operation().Session.SessionToken
 		}
-		if store != nil {
-			snapshot = *store
-			facts = h.HeapStatisticsFactsLocked(owners, store, target.Address(), writes, deletes)
+		if t.store != nil {
+			snapshot = *t.store
+			facts = h.HeapStatisticsFactsLocked(owners, t.store, t.target.Address(), writes, deletes)
 			horizon = h.PgvisibilityHorizonLocked(owners)
 			checkHorizon = h.PgvisibilityCheckHorizonLocked()
-		} else if target.RelationKind != catalog.CatalogRelation {
+		} else if t.target.RelationKind != catalog.CatalogRelation {
 			err = ids.ErrCatalogReplaced
 		}
 	}
@@ -180,8 +157,8 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	}
 	var heap storage.VisibilityMap
 	var prepared storage.PreparedVisibilityFacts
-	if store == nil {
-		bytes, failure := h.PgvisibilityCatalogBytes(ref, target)
+	if t.store == nil {
+		bytes, failure := h.PgvisibilityCatalogBytes(t.ref, t.target)
 		err = failure
 		if err == nil {
 			heap, err = storage.CatalogVisibility(bytes)
@@ -201,7 +178,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 			if facts[i].LinePointerOnly {
 				continue
 			}
-			resource, failure := exec.TupleResource(ref, facts[i].Version, snapshot.Headers)
+			resource, failure := exec.TupleResource(t.ref, facts[i].Version, snapshot.Headers)
 			if failure != nil {
 				return storage.VisibilityMap{}, nil, failure
 			}
@@ -233,7 +210,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	var publish *storage.VisibilityRoot
 	if root != nil && root.Invalidated {
 		result = storage.SuppressedVisibility(heap)
-	} else if store != nil {
+	} else if t.store != nil {
 		if root != nil && root.Basis.Same(&snapshot, facts) {
 			// A READ sufficiency frontier cannot erase a physical marked claim
 			// before a consistency check independently tests its tuple truth.
@@ -277,20 +254,20 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		err = pgvisibilityAuthority(auth, n)
 	}
 	valid := err == nil &&
-		h.CatalogEpochLocked() == epoch &&
-		auth.Access().Catalog.Get(target.Address()) == target &&
-		h.PrivateStorageLocked(target.Address()) == store
-	if valid && store != nil {
-		valid = storage.SameVersionRoot(snapshot.Versions, store.Versions) &&
-			snapshot.Ends == store.Ends &&
-			snapshot.Retained == store.Retained &&
-			snapshot.Discarded == store.Discarded &&
-			snapshot.Headers == store.Headers &&
-			snapshot.Generation == store.Generation &&
-			snapshot.Maintenance.FrozenXID == store.Maintenance.FrozenXID
+		h.CatalogEpochLocked() == t.epoch &&
+		auth.Access().Catalog.Get(t.target.Address()) == t.target &&
+		h.PrivateStorageLocked(t.target.Address()) == t.store
+	if valid && t.store != nil {
+		valid = storage.SameVersionRoot(snapshot.Versions, t.store.Versions) &&
+			snapshot.Ends == t.store.Ends &&
+			snapshot.Retained == t.store.Retained &&
+			snapshot.Discarded == t.store.Discarded &&
+			snapshot.Headers == t.store.Headers &&
+			snapshot.Generation == t.store.Generation &&
+			snapshot.Maintenance.FrozenXID == t.store.Maintenance.FrozenXID
 		if valid {
-			latest := h.HeapStatisticsFactsLocked(owners, store, target.Address(), writes, deletes)
-			latest = storage.PrepareVisibilityFacts(latest, store.Headers)
+			latest := h.HeapStatisticsFactsLocked(owners, t.store, t.target.Address(), writes, deletes)
+			latest = storage.PrepareVisibilityFacts(latest, t.store.Headers)
 			valid = storage.SameVisibilityFacts(facts, latest) && (!n.Kind.Check() || h.PgvisibilityCheckHorizonLocked() == checkHorizon)
 			if h.PgvisibilityHorizonLocked(owners) != horizon {
 				publish = nil
@@ -298,7 +275,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		}
 	}
 	if valid {
-		if current := h.PgvisibilityMapLocked(target, store); current != root {
+		if current := h.PgvisibilityMapLocked(t.target, t.store); current != root {
 			// Truncation or removal of the modeled map fences the result. A
 			// sound root installed meanwhile by a peer capture only supersedes
 			// this capture's publication; its facts are unchanged.
@@ -313,7 +290,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil && publish != nil {
-		h.SetPgvisibilityMapLocked(target, store, publish)
+		h.SetPgvisibilityMapLocked(t.target, t.store, publish)
 	}
 	h.UnlockHeapStatisticsCohort(owners)
 	if err != nil {

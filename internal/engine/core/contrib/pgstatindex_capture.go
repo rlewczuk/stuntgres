@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/engine/routine"
@@ -53,68 +52,39 @@ func (rt Runtime[A, H]) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, i
 	if err != nil {
 		return
 	}
-	resolvedEpoch := auth.Access().Catalog.Epoch()
-	h.LockEngine()
-	auth, err = h.RoutineAuthorizationLocked()
-	if err == nil && auth.Access().Catalog.Epoch() != resolvedEpoch {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		err = pgstattupleStatsAuthority(auth, n)
-	}
-	var target, parent *catalog.Relation
-	var store *storage.Relation
-	if err == nil {
-		target, parent, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	if err == nil && parent != nil {
-		store = h.PrivateStorageLocked(parent.Address())
-	}
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgstattupleStatsAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetIndexTableStorage, authority)
 	if err != nil {
 		return
 	}
-	ref := h.CatalogDomain().Ref(auth.Access().Catalog.Epoch(), target.Address())
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err = h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
+	if err = h.AcquireRelationContribution(t.ref, lock.AccessShare, &contribution); err != nil {
 		return
 	}
 	h.LockOwnerEngine()
-	auth, err = h.RoutineAuthorizationLocked()
-	if err == nil && auth.Access().Catalog.Epoch() != resolvedEpoch {
-		err = ids.ErrCatalogReplaced
-	}
+	auth, err = readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgstattupleStatsAuthority(auth, n)
-	}
-	if err == nil && (ref.Domain() != h.CatalogDomain() || ref.Epoch != auth.Access().Catalog.Epoch() || auth.Access().Catalog.Get(target.Address()) != target) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil && parent != nil && (auth.Access().Catalog.Get(parent.Address()) != parent || h.PrivateStorageLocked(parent.Address()) != store) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = pgstattupleStatsTargetCheckable(auth.Access().Catalog, target, h.Operation().Session.SessionToken, n.Operation)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = pgstattupleStatsTargetCheckable(auth.Access().Catalog, t.target, h.Operation().Session.SessionToken, n.Operation)
 	}
 	var capture index.PgstattupleStatsCapture
-	if err == nil && store == nil {
+	if err == nil && t.store == nil {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {
-		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
+		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), t.target.Address())
 		if h.PendingCatalog() != nil {
-			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok &&
-				(!candidate.MatchesIndex(target, store) || candidate.EffectiveRoot() != root) {
+			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[t.target.Address()]; ok &&
+				(!candidate.MatchesIndex(t.target, t.store) || candidate.EffectiveRoot() != root) {
 				err = ids.ErrCatalogReplaced
 			}
 		}
-		capture = index.PgstattupleStatsCapture{Index: target, Parent: parent, Root: root}
+		capture = index.PgstattupleStatsCapture{Index: t.target, Parent: t.parent, Root: root}
 		if n.Operation == functions.BtreeStats {
-			writes, deletes := h.ColumnProjectionRoots(parent.Address())
-			capture.Store, capture.Writes, capture.Deletes, capture.Frontier = *store, writes, deletes, h.CommitSequenceLocked()
-			capture.Store.IndexSource = store.IndexIdentity()
+			writes, deletes := h.ColumnProjectionRoots(t.parent.Address())
+			capture.Store, capture.Writes, capture.Deletes, capture.Frontier = *t.store, writes, deletes, h.CommitSequenceLocked()
+			capture.Store.IndexSource = t.store.IndexIdentity()
 		}
 	}
 	h.UnlockOwnerEngine()
@@ -127,10 +97,10 @@ func (rt Runtime[A, H]) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, i
 		return
 	}
 	h.LockEngine()
-	valid := h.CatalogEpochLocked() == ref.Epoch &&
-		h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target &&
-		h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent &&
-		h.PrivateStorageLocked(parent.Address()) == store
+	valid := h.CatalogEpochLocked() == t.ref.Epoch &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(t.target.Address()) == t.target &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(t.parent.Address()) == t.parent &&
+		h.PrivateStorageLocked(t.parent.Address()) == t.store
 	h.UnlockEngine()
 	if !valid {
 		err = ids.ErrCatalogReplaced

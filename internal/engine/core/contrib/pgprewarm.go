@@ -64,53 +64,34 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 	if err := h.Active(); err != nil {
 		return 0, err
 	}
-	h.LockEngine()
-	auth, err := h.RoutineAuthorizationLocked()
-	if err == nil {
-		err = pgPrewarmAuthority(auth, n)
-	}
-	var target, parent *catalog.Relation
-	if err == nil {
-		target, parent, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	epoch := h.CatalogEpochLocked()
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgPrewarmAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetNoStorage, authority)
 	if err != nil {
 		return 0, err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
 	var tableLock, targetLock lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&tableLock)
 	defer h.LockManager().ReleaseRelation(&targetLock)
-	if parent != nil {
-		if err := h.AcquireRelationContribution(h.CatalogDomain().Ref(epoch, parent.Address()), lock.AccessShare, &tableLock); err != nil {
+	if t.parent != nil {
+		if err := h.AcquireRelationContribution(h.CatalogDomain().Ref(t.epoch, t.parent.Address()), lock.AccessShare, &tableLock); err != nil {
 			return 0, err
 		}
 	}
-	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &targetLock); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.AccessShare, &targetLock); err != nil {
 		return 0, err
 	}
 	h.LockOwnerEngine()
-	auth, err = h.RoutineAuthorizationLocked()
+	auth, err := readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgPrewarmAuthority(auth, n)
-	}
-	if err == nil &&
-		(h.CatalogEpochLocked() != epoch ||
-			auth.Access().Catalog.Get(target.Address()) != target ||
-			parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
-		err = ids.ErrCatalogReplaced
+		err = pgPrewarmSelect(auth, t.target, t.parent)
 	}
 	if err == nil {
-		err = pgPrewarmSelect(auth, target, parent)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = pgFreespaceTargetCheckable(auth.Access().Catalog, t.target)
 	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = pgFreespaceTargetCheckable(auth.Access().Catalog, target)
-	}
-	address := target.Address()
-	if parent != nil {
-		address = parent.Address()
+	address := t.target.Address()
+	if t.parent != nil {
+		address = t.parent.Address()
 	}
 	store := h.PrivateStorageLocked(address)
 	var generation uint64
@@ -127,22 +108,22 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 	local := false
 	if err == nil {
 		switch {
-		case target.Sequence != nil:
-			generator = h.SequenceGeneratorLocked(target.Address())
+		case t.target.Sequence != nil:
+			generator = h.SequenceGeneratorLocked(t.target.Address())
 			if generator == nil {
 				err = ids.ErrCatalogReplaced
 			}
-		case target.SQLIndex != nil:
-			allocation = h.RelationAllocationLocked(auth.Access().Catalog, target)
-			if !allocation.Allocated || allocation.Index == nil || allocation.Parent != parent || store == nil {
+		case t.target.SQLIndex != nil:
+			allocation = h.RelationAllocationLocked(auth.Access().Catalog, t.target)
+			if !allocation.Allocated || allocation.Index == nil || allocation.Parent != t.parent || store == nil {
 				err = ids.ErrCatalogReplaced
 			}
-		case target.RelationKind == catalog.CatalogRelation:
+		case t.target.RelationKind == catalog.CatalogRelation:
 		default:
 			if store == nil {
 				err = ids.ErrCatalogReplaced
 			} else if request.Fork == 0 {
-				view, local, err = h.RelationDataViewLocked(ref)
+				view, local, err = h.RelationDataViewLocked(t.ref)
 			}
 		}
 	}
@@ -160,9 +141,9 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 	var main int64
 	if request.Fork == 0 {
 		switch {
-		case target.Sequence != nil:
+		case t.target.Sequence != nil:
 			main = 1
-		case target.SQLIndex != nil:
+		case t.target.SQLIndex != nil:
 			forks, failure := allocation.Forks(ctx)
 			err = failure
 			if err == nil {
@@ -171,16 +152,16 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 					main++
 				}
 			}
-		case target.RelationKind == catalog.CatalogRelation:
+		case t.target.RelationKind == catalog.CatalogRelation:
 			var payload int64
-			payload, err = h.PgvisibilityCatalogBytes(ref, target)
+			payload, err = h.PgvisibilityCatalogBytes(t.ref, t.target)
 			if err == nil {
 				var layout storage.FreespaceLayout
 				layout, err = storage.FreespacePayload(ctx, payload)
 				main = layout.Blocks
 			}
 		default:
-			source, failure := exec.CaptureSource(ctx, view, ref)
+			source, failure := exec.CaptureSource(ctx, view, t.ref)
 			err = failure
 			if err == nil {
 				var payload int64
@@ -218,21 +199,21 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 	switch request.Fork {
 	case 0:
 	case 1, 2:
-		if target.SQLIndex != nil || target.Sequence != nil || target.RelationKind == catalog.CatalogRelation {
+		if t.target.SQLIndex != nil || t.target.Sequence != nil || t.target.RelationKind == catalog.CatalogRelation {
 			present = false
 		} else {
 			blocks, present = auxiliary.Fork(request.Fork)
 		}
 	case 3:
-		persistence := target.Persistence
-		if target.Sequence != nil {
-			persistence = target.Sequence.Persistence
+		persistence := t.target.Persistence
+		if t.target.Sequence != nil {
+			persistence = t.target.Sequence.Persistence
 		}
-		if parent != nil {
-			persistence = parent.Persistence
+		if t.parent != nil {
+			persistence = t.parent.Persistence
 		}
 		present, blocks = persistence == "unlogged", 0
-		if target.SQLIndex != nil || target.Sequence != nil {
+		if t.target.SQLIndex != nil || t.target.Sequence != nil {
 			blocks = 1
 		}
 	default:
@@ -258,10 +239,10 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 			err = pgPrewarmAuthority(auth, n)
 		}
 		valid := err == nil &&
-			h.CatalogEpochLocked() == epoch &&
-			auth.Access().Catalog.Get(target.Address()) == target &&
+			h.CatalogEpochLocked() == t.epoch &&
+			auth.Access().Catalog.Get(t.target.Address()) == t.target &&
 			h.PrivateStorageLocked(address) == store &&
-			(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
+			(t.parent == nil || auth.Access().Catalog.Get(t.parent.Address()) == t.parent)
 		if valid && store != nil {
 			valid = store.Generation == generation &&
 				storage.SameVersionRoot(store.Versions, roots) &&
@@ -270,20 +251,20 @@ func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, req
 				store.Auxiliary == auxiliary
 		}
 		if valid && generator != nil {
-			valid = h.SequenceGeneratorLocked(target.Address()) == generator
+			valid = h.SequenceGeneratorLocked(t.target.Address()) == generator
 		}
-		if valid && target.SQLIndex != nil {
-			current := h.RelationAllocationLocked(auth.Access().Catalog, target)
+		if valid && t.target.SQLIndex != nil {
+			current := h.RelationAllocationLocked(auth.Access().Catalog, t.target)
 			valid = current.Index == allocation.Index
 		}
 		if err == nil && !valid {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil {
-			err = pgPrewarmSelect(auth, target, parent)
+			err = pgPrewarmSelect(auth, t.target, t.parent)
 		}
 		if err == nil && block <= last {
-			err = h.PrewarmBlockLocked(ref, request.Fork, block)
+			err = h.PrewarmBlockLocked(t.ref, request.Fork, block)
 		}
 		h.UnlockOwnerEngine()
 		if err != nil {

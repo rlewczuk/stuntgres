@@ -122,10 +122,11 @@ func capturePgFreespace[A Authority](
 	if err := h.Active(); err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
+	authority := func(auth A) error { return pgFreespaceAuthority(auth, n, purpose) }
 	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
-		err = pgFreespaceAuthority(auth, n, purpose)
+		err = authority(auth)
 	}
 	var target, parent *catalog.Relation
 	var store *storage.Relation
@@ -171,28 +172,24 @@ func capturePgFreespace[A Authority](
 	if err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
+	t := relationTarget{
+		ref:     h.CatalogDomain().Ref(epoch, target.Address()),
+		epoch:   epoch,
+		target:  target,
+		parent:  parent,
+		storage: targetTableStorage,
+		store:   store,
+	}
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.AccessShare, &contribution); err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
 	h.LockOwnerEngine()
-	auth, err = h.RoutineAuthorizationLocked()
+	auth, err = readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgFreespaceAuthority(auth, n, purpose)
-	}
-	valid := err == nil &&
-		auth.Access().Catalog.Epoch() == epoch &&
-		auth.Access().Catalog.Get(target.Address()) == target &&
-		h.PrivateStorageLocked(address) == store &&
-		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
-	if err == nil && !valid {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = pgFreespaceTargetCheckable(auth.Access().Catalog, target)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = pgFreespaceTargetCheckable(auth.Access().Catalog, t.target)
 	}
 	if err == nil && purpose == pgFreespaceScalarProbe && (block < 0 || block > 4294967294) {
 		err = sqlstate.New("22023", "invalid block number")
@@ -202,22 +199,22 @@ func capturePgFreespace[A Authority](
 	var allocation storage.Allocation
 	if err == nil {
 		switch {
-		case target.Sequence != nil:
-			if generator == nil || h.SequenceGeneratorLocked(target.Address()) != generator {
+		case t.target.Sequence != nil:
+			if generator == nil || h.SequenceGeneratorLocked(t.target.Address()) != generator {
 				err = ids.ErrCatalogReplaced
 			}
-		case target.SQLIndex != nil:
-			allocation = h.RelationAllocationLocked(auth.Access().Catalog, target)
-			if !allocation.Allocated || allocation.Index == nil || allocation.Parent != parent || store == nil {
+		case t.target.SQLIndex != nil:
+			allocation = h.RelationAllocationLocked(auth.Access().Catalog, t.target)
+			if !allocation.Allocated || allocation.Index == nil || allocation.Parent != t.parent || t.store == nil {
 				err = ids.ErrCatalogReplaced
 			}
-		case target.RelationKind == catalog.CatalogRelation:
+		case t.target.RelationKind == catalog.CatalogRelation:
 			// Registered catalog producer capture follows below with no mutex held.
 		default:
-			if store == nil {
+			if t.store == nil {
 				err = ids.ErrCatalogReplaced
 			} else {
-				view, local, err = h.RelationDataViewLocked(ref)
+				view, local, err = h.RelationDataViewLocked(t.ref)
 			}
 		}
 	}
@@ -231,9 +228,9 @@ func capturePgFreespace[A Authority](
 	var result storage.FreespaceLayout
 	ctx := h.Operation().Context()
 	switch {
-	case target.Sequence != nil:
+	case t.target.Sequence != nil:
 		result, err = storage.FreespacePayload(ctx, 52)
-	case target.SQLIndex != nil:
+	case t.target.SQLIndex != nil:
 		forks, failure := allocation.Forks(ctx)
 		err = failure
 		if err == nil {
@@ -242,14 +239,14 @@ func capturePgFreespace[A Authority](
 				result.Blocks++
 			}
 		}
-	case target.RelationKind == catalog.CatalogRelation:
-		payload, failure := h.PgvisibilityCatalogBytes(ref, target)
+	case t.target.RelationKind == catalog.CatalogRelation:
+		payload, failure := h.PgvisibilityCatalogBytes(t.ref, t.target)
 		err = failure
 		if err == nil {
 			result, err = storage.FreespacePayload(ctx, payload)
 		}
 	default:
-		source, failure := exec.CaptureSource(ctx, view, ref)
+		source, failure := exec.CaptureSource(ctx, view, t.ref)
 		err = failure
 		if err == nil {
 			var payload int64
@@ -283,15 +280,15 @@ func capturePgFreespace[A Authority](
 	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
-		err = pgFreespaceAuthority(auth, n, purpose)
+		err = authority(auth)
 	}
-	valid = err == nil &&
-		h.CatalogEpochLocked() == epoch &&
-		auth.Access().Catalog.Get(target.Address()) == target &&
-		h.PrivateStorageLocked(address) == store &&
-		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
-	if target.Sequence != nil {
-		valid = valid && h.SequenceGeneratorLocked(target.Address()) == generator
+	valid := err == nil &&
+		h.CatalogEpochLocked() == t.epoch &&
+		auth.Access().Catalog.Get(t.target.Address()) == t.target &&
+		h.PrivateStorageLocked(address) == t.store &&
+		(t.parent == nil || auth.Access().Catalog.Get(t.parent.Address()) == t.parent)
+	if t.target.Sequence != nil {
+		valid = valid && h.SequenceGeneratorLocked(t.target.Address()) == generator
 	}
 	h.UnlockEngine()
 	if err != nil {

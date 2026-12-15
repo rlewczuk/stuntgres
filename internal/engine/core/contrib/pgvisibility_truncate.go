@@ -22,53 +22,32 @@ func (rt Runtime[A, H]) PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, o
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.LockEngine()
-	auth, err := h.RoutineAuthorizationLocked()
-	if err == nil {
-		err = pgvisibilityAuthority(auth, n)
-	}
-	var target *catalog.Relation
-	var store *storage.Relation
-	if err == nil {
-		target, _, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
-	}
-	if err == nil {
-		store = h.PrivateStorageLocked(target.Address())
-	}
-	epoch := h.CatalogEpochLocked()
-	h.UnlockEngine()
+	authority := func(auth A) error { return pgvisibilityAuthority(auth, n) }
+	t, err := captureRelationTarget(h, oid, targetOwnStorage, authority)
 	if err != nil {
 		return err
 	}
-	ref := h.CatalogDomain().Ref(epoch, target.Address())
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.AccessExclusive, &contribution); err != nil {
+	if err := h.AcquireRelationContribution(t.ref, lock.AccessExclusive, &contribution); err != nil {
 		return err
 	}
 	h.LockEngine()
-	auth, err = h.RoutineAuthorizationLocked()
+	auth, err := readmitRelationTargetLocked(h, t, authority)
 	if err == nil {
-		err = pgvisibilityAuthority(auth, n)
+		h.MarkTemporaryTargetLocked(t.ref)
+		err = pgvisibilityTargetCheckable(auth.Access().Catalog, t.target)
 	}
-	if err == nil &&
-		(h.CatalogEpochLocked() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		h.MarkTemporaryTargetLocked(ref)
-		err = pgvisibilityTargetCheckable(auth.Access().Catalog, target)
-	}
-	if err == nil && store == nil && target.RelationKind != catalog.CatalogRelation {
+	if err == nil && t.store == nil && t.target.RelationKind != catalog.CatalogRelation {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {
 		err = h.Operation().Context().Err()
 	}
 	if err == nil {
-		current := h.PgvisibilityMapLocked(target, store)
+		current := h.PgvisibilityMapLocked(t.target, t.store)
 		if current == nil || !current.Invalidated {
-			h.SetPgvisibilityMapLocked(target, store, storage.EmptyVisibilityRoot())
+			h.SetPgvisibilityMapLocked(t.target, t.store, storage.EmptyVisibilityRoot())
 		}
 	}
 	h.UnlockEngine()
