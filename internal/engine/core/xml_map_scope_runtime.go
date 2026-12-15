@@ -13,6 +13,56 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+func (h *statementHost) readmitXMLMappingScopes(
+	c *exec.Context,
+	auth AuthorizationView,
+	scopes []xmlMappingScope,
+) (AuthorizationView, error) {
+	s := h.scope()
+	ctx := s.Op.Context()
+	// Lock and readmit selected metadata against one coherent refreshed catalog
+	// and role view. A producer/readmission error is never omission.
+	for i := range scopes {
+		for j, rel := range scopes[i].relations {
+			if err := ctx.Err(); err != nil {
+				return auth, err
+			}
+			read, current, err := s.lockXMLMappingRelation(auth.Catalog, rel)
+			if err != nil {
+				return auth, err
+			}
+			fresh, err := h.xmlMappingScopeAuthority(c)
+			if err != nil {
+				return auth, err
+			}
+			if fresh.Catalog != read {
+				return auth, ids.ErrCatalogReplaced
+			}
+			if current.Namespace() != scopes[i].namespace.Address() || !xmlMappingScopeRelation(current) {
+				return auth, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", rel.Address().ObjectID))
+			}
+			ns, ok := fresh.Catalog.Namespace(current.Namespace())
+			if !ok {
+				return auth, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, scopes[i].namespace.Name()))
+			}
+			if err := fresh.CanUse(fresh.View.Ref(ns.Address())); err != nil {
+				return auth, err
+			}
+			allowed, err := fresh.View.RelationPrivilege(ctx, fresh.State.CurrentUser.ID(), current, 0, false, authorization.SelectPrivilege, 0)
+			if err != nil {
+				return auth, err
+			}
+			if !allowed {
+				return auth, sqlstate.New("42501", "permission denied for table "+current.Name())
+			}
+			auth = fresh
+			scopes[i].namespace = ns
+			scopes[i].relations[j] = current
+		}
+	}
+	return auth, nil
+}
+
 func (h *statementHost) xmlScopeMapping(
 	c *exec.Context,
 	op functions.XMLMappingOperation,
@@ -57,45 +107,9 @@ func (h *statementHost) xmlScopeMapping(
 	if err != nil {
 		return value, err
 	}
-	// Lock and readmit selected metadata against one coherent refreshed catalog
-	// and role view. A producer/readmission error is never omission.
-	for i := range scopes {
-		for j, rel := range scopes[i].relations {
-			if err := ctx.Err(); err != nil {
-				return value, err
-			}
-			read, current, err := s.lockXMLMappingRelation(auth.Catalog, rel)
-			if err != nil {
-				return value, err
-			}
-			fresh, err := h.xmlMappingScopeAuthority(c)
-			if err != nil {
-				return value, err
-			}
-			if fresh.Catalog != read {
-				return value, ids.ErrCatalogReplaced
-			}
-			if current.Namespace() != scopes[i].namespace.Address() || !xmlMappingScopeRelation(current) {
-				return value, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", rel.Address().ObjectID))
-			}
-			ns, ok := fresh.Catalog.Namespace(current.Namespace())
-			if !ok {
-				return value, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, scopes[i].namespace.Name()))
-			}
-			if err := fresh.CanUse(fresh.View.Ref(ns.Address())); err != nil {
-				return value, err
-			}
-			allowed, err := fresh.View.RelationPrivilege(ctx, fresh.State.CurrentUser.ID(), current, 0, false, authorization.SelectPrivilege, 0)
-			if err != nil {
-				return value, err
-			}
-			if !allowed {
-				return value, sqlstate.New("42501", "permission denied for table "+current.Name())
-			}
-			auth = fresh
-			scopes[i].namespace = ns
-			scopes[i].relations[j] = current
-		}
+	auth, err = h.readmitXMLMappingScopes(c, auth, scopes)
+	if err != nil {
+		return value, err
 	}
 	name := auth.Catalog.MustDatabase(catalog.CurrentDatabaseAddress).Name()
 	if op.SchemaScope() {
