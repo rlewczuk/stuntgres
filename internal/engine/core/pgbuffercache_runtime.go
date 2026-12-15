@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 )
@@ -10,13 +12,16 @@ import (
 // Only detached scalar occupancy leaves Engine.Mu. Iteration synthesizes unused
 // slots lazily, with no retained scope, catalog root, engine or source lease.
 type logicalBufferSnapshot struct {
-	capacity    int64
-	rows        map[int64]logicalBufferRow
-	width       int
-	memberTypes []*sqltype.Descriptor
-	nulls       []sqltype.Value
-	slab        []sqltype.Value
-	slabPos     int
+	capacity     int64
+	rows         map[int64]logicalBufferRow
+	occupiedOnly bool
+	occupiedIDs  []int64
+	width        int
+	memberTypes  []*sqltype.Descriptor
+	nulls        []sqltype.Value
+	falseBool    sqltype.Value
+	slab         []sqltype.Value
+	slabPos      int
 }
 
 const logicalBufferSlabRows = 256
@@ -29,6 +34,9 @@ func (s *logicalBufferSnapshot) init(shape *sqltype.Descriptor) {
 		t := shape.CompositeMember(i).Usage.Type
 		s.memberTypes[i] = t
 		s.nulls[i] = sqltype.Null(t)
+	}
+	if s.width > 6 {
+		s.falseBool = sqltype.Boolean(s.memberTypes[6], false)
 	}
 }
 
@@ -47,6 +55,14 @@ func (s *logicalBufferSnapshot) allocFields(remaining int64) []sqltype.Value {
 }
 
 func (r contribRuntime) PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	return r.pgBuffercache(result, false)
+}
+
+func (r contribRuntime) PgBuffercacheOccupied(result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	return r.pgBuffercache(result, true)
+}
+
+func (r contribRuntime) pgBuffercache(result *sqltype.Descriptor, occupiedOnly bool) (expr.SourceCursor, error) {
 	host := r.Host
 	if err := host.Active(); err != nil {
 		return expr.SourceCursor{}, err
@@ -57,6 +73,10 @@ func (r contribRuntime) PgBuffercache(result *sqltype.Descriptor) (expr.SourceCu
 	e.Mu.Unlock()
 	if err != nil {
 		return expr.SourceCursor{}, err
+	}
+	snapshot.occupiedOnly = occupiedOnly
+	if occupiedOnly && len(snapshot.rows) > 0 {
+		snapshot.occupiedIDs = slices.Sorted(maps.Keys(snapshot.rows))
 	}
 	snapshot.init(result)
 	return expr.NewSourceCursor(expr.SourceCursor{Type: result, State: &snapshot, Advance: nextLogicalBuffer}), nil
@@ -88,13 +108,23 @@ func nextLogicalBuffer(ctx context.Context, cursor *expr.SourceCursor) (sqltype.
 		return sqltype.Value{}, false, err
 	}
 	snapshot := cursor.State.(*logicalBufferSnapshot)
-	id := int64(cursor.Position) + 1
-	if id > snapshot.capacity {
-		return sqltype.Value{}, false, nil
+	var id, remaining int64
+	if snapshot.occupiedOnly {
+		if cursor.Position >= len(snapshot.occupiedIDs) {
+			return sqltype.Value{}, false, nil
+		}
+		id = snapshot.occupiedIDs[cursor.Position]
+		remaining = int64(len(snapshot.occupiedIDs) - cursor.Position)
+	} else {
+		id = int64(cursor.Position) + 1
+		if id > snapshot.capacity {
+			return sqltype.Value{}, false, nil
+		}
+		remaining = snapshot.capacity - id + 1
 	}
 	cursor.Position++
 	shape := cursor.Type
-	fields := snapshot.allocFields(snapshot.capacity - id + 1)
+	fields := snapshot.allocFields(remaining)
 	copy(fields, snapshot.nulls)
 	var err error
 	fields[0], err = sqltype.Integer(snapshot.memberTypes[0], id)
@@ -131,7 +161,7 @@ func nextLogicalBuffer(ctx context.Context, cursor *expr.SourceCursor) (sqltype.
 				return sqltype.Value{}, false, err
 			}
 		}
-		fields[6] = sqltype.Boolean(snapshot.memberTypes[6], false)
+		fields[6] = snapshot.falseBool
 	}
 	value, err := sqltype.OwnedCompositeValue(shape, fields)
 	return value, err == nil, err

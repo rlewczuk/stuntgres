@@ -31,6 +31,7 @@ type ContribRuntime interface {
 	ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error
 	DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error)
 	PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error)
+	PgBuffercacheOccupied(result *sqltype.Descriptor) (expr.SourceCursor, error)
 	PgBuffercacheNUMA(result *sqltype.Descriptor) (expr.SourceCursor, error)
 	PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) ([3]int64, error)
 	PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (functions.PgBuffercacheCounts, error)

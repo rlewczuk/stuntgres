@@ -230,6 +230,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		if state.associationFilter(n) {
 			proof := plan.JoinAssociationProof{Plain: state.associationPlain, AdmittedCall: state.associationCall}
 			if associated := plan.AssociateJoinPrefix(join, n.Predicate, proof); associated != nil {
+				defer admitPgBuffercacheOccupied(state, n.Child, n.Predicate, 0, evaluation.Frame)()
 				defer qualifyInputs(state, n.Child, n.Predicate)()
 				return OpenNode(ctx, state, associated)
 			}
@@ -248,15 +249,18 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 				// execution filters left rows before the join. EPQ instead
 				// retains its captured, identity-keyed topology even after
 				// its physical locking frontier has been cleared.
+				defer admitPgBuffercacheOccupied(state, n.Child, n.Predicate, 0, evaluation.Frame)()
 				defer qualifyInputs(state, n.Child, n.Predicate)()
 				return OpenNode(ctx, state, restricted)
 			}
 		}
 	}
 	AdmitPGSequencesPredicate(n.Child, state.Source, n.Predicate, 0, evaluation.Frame)
+	restoreBuffercache := admitPgBuffercacheOccupied(state, n.Child, n.Predicate, 0, evaluation.Frame)
 	restore := qualifyInputs(state, n.Child, n.Predicate)
 	child, err := openQueryNode(ctx, state, n.Child, true)
 	restore()
+	restoreBuffercache()
 	if err != nil {
 		return Stage{}, err
 	}

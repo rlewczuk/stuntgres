@@ -180,11 +180,16 @@ func CompositeValue(d *Descriptor, fields []Value) (Value, error) {
 	return v, nil
 }
 func OwnedCompositeValue(d *Descriptor, fields []Value) (Value, error) {
-	if !d.Concrete() || !d.BaseType().IsComposite() || len(fields) != d.BaseType().CompositeLen() {
+	if !d.Concrete() {
 		return Value{}, fmt.Errorf("invalid composite payload descriptor or arity")
 	}
+	base := d.BaseType()
+	if !base.IsComposite() || len(fields) != len(base.composite.members) {
+		return Value{}, fmt.Errorf("invalid composite payload descriptor or arity")
+	}
+	members := base.composite.members
 	for i, field := range fields {
-		if field.typ != d.BaseType().composite.members[i].Usage.Type {
+		if field.typ != members[i].Usage.Type {
 			return Value{}, fmt.Errorf("foreign composite field generation")
 		}
 	}
@@ -199,11 +204,17 @@ func (v Value) CompositeLen() int {
 func (v Value) CompositeField(i int) Value { return v.compositePayload().fields[i] }
 
 func (v Value) validCompositePayload() bool {
-	if v.typ == nil || !v.typ.BaseType().IsComposite() || v.compositePayload() == nil || len(v.compositePayload().fields) != v.typ.BaseType().CompositeLen() {
+	payload := v.compositePayload()
+	if v.typ == nil || payload == nil {
 		return false
 	}
-	for i, field := range v.compositePayload().fields {
-		if field.typ != v.typ.BaseType().composite.members[i].Usage.Type {
+	base := v.typ.BaseType()
+	if !base.IsComposite() || len(payload.fields) != len(base.composite.members) {
+		return false
+	}
+	members := base.composite.members
+	for i, field := range payload.fields {
+		if field.typ != members[i].Usage.Type {
 			return false
 		}
 	}

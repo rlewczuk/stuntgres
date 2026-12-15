@@ -210,6 +210,8 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 	if node != nil {
 		restricted = state.restricted[node]
 	}
+	buffercacheView := state.buffercacheView
+	buffercacheOccupied := buffercacheView[source]
 	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
 		if source.Nested.Stage == nil {
 			project, ok := source.Nested.Root.(*plan.ProjectNode)
@@ -233,6 +235,8 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 			innerState.inheritAsyncAdmission(state)
 			state.enclose(innerState, whole)
 			innerState.sharedReads = state.sharedReads
+			innerState.buffercacheView = buffercacheView
+			innerState.buffercacheOccupied = buffercacheOccupied
 			inner, err := OpenNode(ctx, innerState, project)
 			if err != nil {
 				return false, err

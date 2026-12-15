@@ -129,5 +129,8 @@ func (r installedRuntime) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (
 	if n.Kind == functions.PgBuffercacheNUMA {
 		return host.Contrib().PgBuffercacheNUMA(shape)
 	}
+	if c.pgBuffercacheOccupied {
+		return host.Contrib().PgBuffercacheOccupied(shape)
+	}
 	return host.Contrib().PgBuffercache(shape)
 }

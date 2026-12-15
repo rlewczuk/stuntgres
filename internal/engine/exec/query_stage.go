@@ -63,6 +63,8 @@ type State struct {
 	sharedReads                     bool                            // A CTE with several readers shares these captured producers.
 	restricted                      map[plan.Node]*plan.ProjectNode // Execution-private roots of FROM leaves; see restrictInputs.
 	reduced                         map[*plan.JoinNode]bool         // Outer joins that a strict outer conjunct makes inner.
+	buffercacheOccupied             map[*plan.FunctionFromNode]bool
+	buffercacheView                 map[*Source]map[*plan.FunctionFromNode]bool
 }
 
 func (s *State) subquerySourceMode() SourceMode {

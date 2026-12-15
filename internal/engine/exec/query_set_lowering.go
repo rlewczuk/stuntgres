@@ -104,6 +104,7 @@ func OpenFunctionFromNode(ctx context.Context, state *State, n *plan.FunctionFro
 	evaluation := state.Evaluation(nil)
 	evaluation.Context = nil
 	evaluation.Frame = n.Frame
+	evaluation.pgBuffercacheOccupied = state.buffercacheOccupied[n]
 	if state.Invocation != nil && state.Invocation.Scope == evaluation.Scope && state.Invocation.Frame == n.Frame {
 		evaluation.Row = state.Invocation.Row
 		evaluation.PresenceSlots = state.Invocation.PresenceSlots

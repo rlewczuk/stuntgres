@@ -37,6 +37,7 @@ type Context struct {
 	indexPublish           catalog.Read         // Explicit guarded host-internal publication origin only.
 	routineSourceError     error                // Invalid explicit source transfer; never repaired from a live host.
 	routineSource          routineSourceBinding // Explicit live source attachment, never a closed proof.
+	pgBuffercacheOccupied  bool                 // Admitted occupied-only scan for this pg_buffercache_pages() stage.
 }
 
 // EvalFrame is the current row frame: scope/frame numbers, the current and old
