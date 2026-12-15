@@ -47,6 +47,7 @@ func dtpRoutineWhere(schema, identity string) string {
 }
 
 func TestReferenceDataTypePrivilegesRoutines(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	dtpScenario(t, func(t *testing.T, p *fixture.Pair, _ fixture.Backend, c *sql.Conn, run func(fixture.Step)) {
 		for _, q := range []string{"CREATE DOMAIN dtp_rdomain AS integer[]", "CREATE TYPE dtp_rtype AS (a integer)", "CREATE SEQUENCE dtp_no_execution"} {
 			run(fixture.Exec(q, 0))

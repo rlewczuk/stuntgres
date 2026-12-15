@@ -9,6 +9,7 @@ import (
 )
 
 func TestReferenceXML2SetsWrappers(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, call := range xml2SetCalls() {
 		if call.name == "nodes4" || call.name == "list3" {
 			continue // These are the kernels, not SQL wrappers.

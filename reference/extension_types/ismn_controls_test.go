@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceIsmnControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	runISNControlPhases(t, isnControlPhases{
 		name: "ismn", valid: "M123456785", invalid: "M123456780",
 		message: `invalid check digit for ISMN number: "M123456780", should be 5`, private: "M999999997",

@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceIsbn13Controls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	runISNControlPhases(t, isnControlPhases{
 		name: "isbn13", valid: "123456789X", invalid: "1234567890",
 		message: isbnFailures[0].message, private: "9791000000008",

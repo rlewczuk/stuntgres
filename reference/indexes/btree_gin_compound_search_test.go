@@ -8,6 +8,7 @@ import (
 )
 
 func TestReferenceBtreeGINCompoundSearch(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct {
 		name, sqltype, dbtype, class, boundary, lower, upper, away, detail string
 		width                                                              int64

@@ -31,7 +31,7 @@ from collections import defaultdict
 from pathlib import Path
 
 LOGGER = "reference/fixture/zz_steplog_tmp.go"
-FIXTURE = "reference/fixture/fixture.go"
+FIXTURE_DIR = "reference/fixture"
 RUNSTEP = ("func RunStep(t *testing.T, ctx context.Context, db Executor, recorder *Recorder, s Step) Observed {\n"
            "\tt.Helper()\n")
 BEGIN = "func referenceBegin(ctx context.Context, query string, args []driver.NamedValue) (*Recorder, *Operation) {\n"
@@ -101,23 +101,30 @@ func stepLogSQL(query string, args any) {
 '''
 
 
+def fixture_go_files(root):
+    return sorted(p for p in (root / FIXTURE_DIR).glob("*.go") if p.name != Path(LOGGER).name)
+
+
 def install(root):
-    fixture = root / FIXTURE
-    src = fixture.read_text()
-    if RUNSTEP_HOOK in src or (root / LOGGER).exists():
+    files = fixture_go_files(root)
+    if (root / LOGGER).exists() or any(RUNSTEP_HOOK in p.read_text() or BEGIN_HOOK in p.read_text() for p in files):
         sys.exit("step logger already installed")
-    if src.count(RUNSTEP) != 1 or src.count(BEGIN) != 1:
-        sys.exit("fixture.go hook points changed; update scripts/perf_steplog")
-    src = src.replace(RUNSTEP, RUNSTEP + RUNSTEP_HOOK).replace(BEGIN, BEGIN + BEGIN_HOOK)
-    fixture.write_text(src)
+    runstep_hits = [p for p in files if p.read_text().count(RUNSTEP) == 1]
+    begin_hits = [p for p in files if p.read_text().count(BEGIN) == 1]
+    if len(runstep_hits) != 1 or len(begin_hits) != 1:
+        sys.exit("fixture hook points changed; update scripts/perf_steplog")
+    for path, target, hook in ((runstep_hits[0], RUNSTEP, RUNSTEP_HOOK), (begin_hits[0], BEGIN, BEGIN_HOOK)):
+        path.write_text(path.read_text().replace(target, target + hook))
     (root / LOGGER).write_text(LOGGER_SOURCE)
     print("installed; run tests with STEPLOG=<file>, then `perf_steplog remove`")
 
 
 def remove(root):
-    fixture = root / FIXTURE
-    src = fixture.read_text().replace(RUNSTEP_HOOK, "").replace(BEGIN_HOOK, "")
-    fixture.write_text(src)
+    for path in fixture_go_files(root):
+        src = path.read_text()
+        cleaned = src.replace(RUNSTEP_HOOK, "").replace(BEGIN_HOOK, "")
+        if cleaned != src:
+            path.write_text(cleaned)
     (root / LOGGER).unlink(missing_ok=True)
     print("removed")
 

@@ -18,6 +18,7 @@ type ownershipClassCase struct {
 // Every represented ALTER EXTENSION member grammar family has a public witness.
 // Each leaf owns a fresh scenario and rolls back global definitions on failure.
 func TestReferenceExtensionOwnershipMemberClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("template", ownershipInstalledTemplateClass)
 	t.Run("configuration_authority", ownershipConfigurationAuthority)
 	t.Run("parser_authority", ownershipParserAuthority)

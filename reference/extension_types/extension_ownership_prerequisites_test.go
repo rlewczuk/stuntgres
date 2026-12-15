@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceExtensionOwnershipPrerequisites(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("sealed_old_and_new_cohorts", ownershipPrerequisiteCohorts)
 	for _, s := range []string{"eo_cube", "eo_earth", "eo_moved"} {
 		fixture.SchemaReferenceCleanup(t, s)

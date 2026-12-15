@@ -116,6 +116,23 @@ class StepLogTests(unittest.TestCase):
             self.assertEqual(Path(fixture, "fixture.go").read_text(), original)
             self.assertFalse(Path(d, steplog.LOGGER).exists())
 
+    def test_install_remove_split_fixture_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixture = Path(d, "reference/fixture")
+            fixture.mkdir(parents=True)
+            step_orig = "package fixture\n\n" + steplog.RUNSTEP + "\treturn Observed{}\n}\n"
+            rec_orig = "package fixture\n\n" + steplog.BEGIN + "\treturn nil, nil\n}\n"
+            Path(fixture, "step_runner.go").write_text(step_orig)
+            Path(fixture, "recorder.go").write_text(rec_orig)
+            run(steplog.main, ["install", "--root", d])
+            self.assertIn(steplog.RUNSTEP + steplog.RUNSTEP_HOOK, Path(fixture, "step_runner.go").read_text())
+            self.assertIn(steplog.BEGIN + steplog.BEGIN_HOOK, Path(fixture, "recorder.go").read_text())
+            self.assertTrue(Path(d, steplog.LOGGER).exists())
+            run(steplog.main, ["remove", "--root", d])
+            self.assertEqual(Path(fixture, "step_runner.go").read_text(), step_orig)
+            self.assertEqual(Path(fixture, "recorder.go").read_text(), rec_orig)
+            self.assertFalse(Path(d, steplog.LOGGER).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

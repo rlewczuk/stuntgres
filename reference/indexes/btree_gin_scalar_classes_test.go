@@ -6,6 +6,7 @@ import (
 )
 
 func TestReferenceBtreeGINScalarClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "scalar_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

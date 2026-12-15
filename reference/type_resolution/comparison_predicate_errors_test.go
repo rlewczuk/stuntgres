@@ -37,6 +37,7 @@ func TestReferenceComparisonPredicateErrorsRanges(t *testing.T) {
 }
 
 func TestReferenceComparisonPredicateErrorsArrays(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	comparisonPredicateErrors(t, "Arrays")
 }
 

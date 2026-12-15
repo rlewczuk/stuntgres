@@ -12,6 +12,7 @@ import (
 )
 
 func TestReferenceVacuumProgressActiveWorkers(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, prepared := range []bool{false, true} {
 		route := "direct"
 		if prepared {

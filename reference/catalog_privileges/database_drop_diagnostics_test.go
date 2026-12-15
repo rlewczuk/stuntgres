@@ -8,6 +8,7 @@ import (
 )
 
 func TestReferenceDatabaseDropDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	// Independent REL_18_6 gram.y/DropdbStmt and dbcommands.c/dropdb
 	// expectations: missing is execution-time, IF EXISTS only suppresses missing,
 	// owner precedes template/current, and read-only precedes transaction refusal.

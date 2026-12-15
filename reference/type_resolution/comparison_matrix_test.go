@@ -210,6 +210,7 @@ func comparisonDemandRoutes(t *testing.T, p *fixture.Pair, b fixture.Backend, q,
 // released operator at all) is witnessed by one rotating spelling and filter
 // on both routes, see comparison_negative_plan_test.go.
 func comparisonMatrix(t *testing.T, family string) {
+	fixture.QuickModeParallel(t)
 	comparisonAssertMatrixRotation(t, family)
 	for left, typ := range comparisonConcrete {
 		if typ.family != family {

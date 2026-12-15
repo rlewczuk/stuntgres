@@ -135,6 +135,7 @@ func intarraySetNativeFailures(t *testing.T, p *fixture.Pair, b fixture.Backend,
 }
 
 func TestReferenceIntarraySetControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, phase := range []string{"round_trip", "failed_replacement"} {
 		t.Run(phase, func(t *testing.T) {
 			intarrayScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {

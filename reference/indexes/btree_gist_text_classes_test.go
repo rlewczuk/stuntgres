@@ -26,6 +26,7 @@ const textGiSTClassNames = `('gist_bpchar_ops','gist_bytea_ops','gist_text_ops')
 const textGiSTClassFilter = `c.opcmethod=783 AND c.opcnamespace=$1::regnamespace AND c.opcname IN ` + textGiSTClassNames
 
 func TestReferenceBtreeGiSTTextClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "text_gist_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

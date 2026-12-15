@@ -10,6 +10,7 @@ import (
 // Release expectations: REL_18_6 btree_gin.control, btree_gin--1.0.sql and
 // btree_gin--1.1--1.2.sql. Allocated identifiers are checked relationally.
 func TestReferenceBtreeGINCompoundClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "compound_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

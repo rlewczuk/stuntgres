@@ -163,6 +163,7 @@ func (op ownershipLtreePathOperation) values() []ownershipLtreePathValue {
 }
 
 func TestReferenceExtensionOwnershipLtreePathQuerySurvivors(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for index, op := range ownershipLtreePathOperations() {
 		t.Run(fmt.Sprintf("%02d_%s", index, op.name), func(t *testing.T) {
 			for _, foreign := range []bool{false, true} {

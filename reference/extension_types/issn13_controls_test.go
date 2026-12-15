@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceIssn13Controls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("roundtrip", func(t *testing.T) {
 	issn13Scenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }

@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceGreekSnowballMorphology(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, table := range [][][3]string{greekMorphologyCorpus0, greekMorphologyCorpus1, greekMorphologyCorpus2, greekMorphologyCorpus3, greekMorphologyCorpus4, greekMorphologyCorpus5, greekMorphologyCorpus6, greekMorphologyComposition, greekMorphologySequential} {
 		for start := 0; start < len(table); start += 24 {
 			end := start + 24

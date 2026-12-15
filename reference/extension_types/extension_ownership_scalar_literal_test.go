@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceExtensionOwnershipScalarLiteralCaptures(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	// These independent samples retain the existing scalar-family formatting
 	// expectations; the private proof additionally compares packed datum payloads.
 	for _, tc := range []struct{ provider, family, input, output, in, out string }{

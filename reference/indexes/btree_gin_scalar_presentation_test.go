@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceBtreeGINScalarPresentation(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, kind := range []string{"CLASS", "FAMILY", "EXTENSION"} {
 		t.Run(kind, func(t *testing.T) {
 			fixture.RoleReferenceCleanup(t, []string{"scalar_present_owner"})

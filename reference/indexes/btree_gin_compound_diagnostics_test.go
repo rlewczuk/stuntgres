@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceBtreeGINCompoundDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ name, clause, code, message string }{
 		{"missing", "INDEX compound_bad ON compound_diag USING gin(m missing_ops)", "42704", `operator class "missing_ops" does not exist for access method "gin"`},
 		{"qualified_missing", "INDEX compound_bad ON compound_diag USING gin(m public.missing_ops)", "42704", `operator class "public.missing_ops" does not exist for access method "gin"`},

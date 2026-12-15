@@ -92,6 +92,7 @@ type networkErrorReader struct{ err error }
 func (r networkErrorReader) Read([]byte) (int, error) { return 0, r.err }
 
 func TestReferenceBtreeGINNetworkControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, relocated := range []bool{false, true} {
 		name := "original"
 		if relocated {

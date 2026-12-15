@@ -14,6 +14,7 @@ import (
 // NIImportOOAffixes, not native results. Root must resolve the initially
 // source-grounded complete diagnostic fields against the pinned oracle.
 func TestReferenceIspellMalformedReaders(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	type readerCase struct {
 		name, dictionary, affix string
 		message, text           string

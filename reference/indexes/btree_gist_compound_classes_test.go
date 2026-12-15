@@ -28,6 +28,7 @@ const compoundGiSTClassNames = `('gist_bit_ops','gist_cash_ops','gist_enum_ops',
 const compoundGiSTClassFilter = `c.opcmethod=783 AND c.opcnamespace=$1::regnamespace AND c.opcname IN ` + compoundGiSTClassNames
 
 func TestReferenceBtreeGiSTCompoundClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "compound_gist_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

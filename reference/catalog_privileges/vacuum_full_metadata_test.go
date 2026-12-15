@@ -64,6 +64,7 @@ func TestReferenceVacuumFullKinds(t *testing.T) {
 }
 
 func TestReferenceVacuumFullMetadata(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	fullVacuumCases(t, func(f *fullVacuumCase) {
 		f.run(fixture.Exec("CREATE TABLE full_meta(id INT)", 0))
 		f.run(fixture.Exec("INSERT INTO full_meta VALUES(1),(2),(3)", 3))

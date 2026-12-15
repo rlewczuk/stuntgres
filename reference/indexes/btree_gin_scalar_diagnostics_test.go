@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceBtreeGINScalarDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ name, keys, code, message string }{
 		{"missing", "i scalar_missing_ops", "42704", `operator class "scalar_missing_ops" does not exist for access method "gin"`},
 		{"qualified_missing", "i public.scalar_missing_ops", "42704", `operator class "public.scalar_missing_ops" does not exist for access method "gin"`},

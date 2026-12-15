@@ -201,6 +201,7 @@ func xml2SetsMixedIndexes(t *testing.T, p *fixture.Pair, b fixture.Backend, c *s
 }
 
 func TestReferenceXML2SetsControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", `xml2 sets "schema`} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

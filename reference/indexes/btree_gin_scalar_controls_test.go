@@ -69,6 +69,7 @@ func scalarRelocate(run func(fixture.Step)) {
 	}
 }
 func TestReferenceBtreeGINScalarControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, relocated := range []bool{false, true} {
 		name := "original"
 		if relocated {

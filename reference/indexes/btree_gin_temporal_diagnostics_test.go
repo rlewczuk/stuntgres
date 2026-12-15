@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceBtreeGINTemporalDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ name, keys, code, message string }{
 		{"missing", "d temporal_missing_ops", "42704", `operator class "temporal_missing_ops" does not exist for access method "gin"`},
 		{"qualified_missing", "d public.temporal_missing_ops", "42704", `operator class "public.temporal_missing_ops" does not exist for access method "gin"`},

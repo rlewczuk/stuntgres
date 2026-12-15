@@ -49,6 +49,7 @@ func textRetain(t *testing.T, p *fixture.Pair, b fixture.Backend, conn *sql.Conn
 }
 
 func TestReferenceBtreeGINTextControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, relocated := range []bool{false, true} {
 		name := "original"
 		if relocated {

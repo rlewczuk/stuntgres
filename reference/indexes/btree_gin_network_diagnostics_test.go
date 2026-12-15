@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceBtreeGINNetworkDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ name, clause, code, message string }{
 		{"missing", "INDEX network_bad ON network_diag USING gin(n network_missing_ops)", "42704", `operator class "network_missing_ops" does not exist for access method "gin"`},
 		{"qualified_missing", "INDEX network_bad ON network_diag USING gin(n public.network_missing_ops)", "42704", `operator class "public.network_missing_ops" does not exist for access method "gin"`},

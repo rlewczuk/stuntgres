@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceVacuumFullMetadataRetention(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct {
 		name          string
 		owner         bool

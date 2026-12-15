@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceComparisonDistinctParameters(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for left, lt := range comparisonConcrete {
 		// These three types have catalog/expression routes, not arbitrary textual
 		// input. Their DISTINCT occurrences are exercised by the finite source route.

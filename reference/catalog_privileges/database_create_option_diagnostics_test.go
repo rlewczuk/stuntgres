@@ -9,6 +9,7 @@ import (
 )
 
 func TestReferenceDatabaseCreateOptionDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	// Expectations follow REL_18_6 createdb: written-order option recognition,
 	// then encoding/provider/limit validation, then owner and actor checks.
 	quotedName := "dc_option_a\"b\\c"

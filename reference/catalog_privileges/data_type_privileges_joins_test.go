@@ -20,6 +20,7 @@ func dtpCheckRoutineJoins(t *testing.T, p *fixture.Pair, c *sql.Conn, run func(f
 }
 
 func TestReferenceDataTypePrivilegesJoins(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	dtpScenario(t,func(t *testing.T,p *fixture.Pair,_ fixture.Backend,c *sql.Conn,run func(fixture.Step)){
 		for _,q := range []string{
 			"CREATE TABLE dtp_join_table(a integer,b text,c integer[])","ALTER TABLE dtp_join_table DROP COLUMN b","ALTER TABLE dtp_join_table ADD COLUMN d text",

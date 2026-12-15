@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceSubscriptionOptionConflicts(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ options, message string }{
 		{"slot_name=NONE", "subscription with slot_name = NONE must also set enabled = false"},
 		{"slot_name=NONE,enabled=true", "slot_name = NONE and enabled = true are mutually exclusive options"},

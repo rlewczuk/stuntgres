@@ -132,6 +132,7 @@ func ownershipLtreeStep(b fixture.Backend, index int, renamed, direct bool, kind
 // graph shared by both native destinations. Per-operation value, declaration and
 // dependency assertions retain the same disjoint corpus partition.
 func TestReferenceExtensionOwnershipLtreeArraySurvivors(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, foreign := range []bool{false, true} {
 		state := "detached"
 		if foreign {

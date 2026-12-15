@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceDatabaseAlterDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	cases := []struct {
 		name, query, code, message, positionToken string
 		last                                      bool

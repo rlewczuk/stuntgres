@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceBtreeGINTextDiagnostics(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct{ name, keys, code, message string }{
 		{"missing", "t missing_ops", "42704", `operator class "missing_ops" does not exist for access method "gin"`},
 		{"qualified_missing", "t public.missing_ops", "42704", `operator class "public.missing_ops" does not exist for access method "gin"`},

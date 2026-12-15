@@ -24,6 +24,7 @@ const (
 )
 
 func TestReferenceLtreeGiSTControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	fixture.SchemaReferenceCleanup(t, "ltgi_ctl", "__stuntgres_install_0", "__stuntgres_array_identity", "__stuntgres_array_identity_0", "__stuntgres_array_identity_1", "__stuntgres_array_identity_2")
 	p := fixture.NewScenario(t)
 	var emitted string

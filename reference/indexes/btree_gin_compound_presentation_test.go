@@ -10,6 +10,7 @@ import (
 )
 
 func TestReferenceBtreeGINCompoundPresentation(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, kind := range []string{"CLASS", "FAMILY", "EXTENSION"} {
 		t.Run(kind, func(t *testing.T) {
 			// Cleanup is LIFO: remove installed objects and granted schemas before

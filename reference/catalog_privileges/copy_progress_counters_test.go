@@ -74,6 +74,7 @@ func TestReferenceCopyProgressCounters(t *testing.T) {
 }
 
 func TestReferenceCopyProgressTriggers(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, kind := range []string{"trigger", "partition_unique"} {
 		t.Run(kind, func(t *testing.T) {
 			copyProgressScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {

@@ -94,6 +94,7 @@ const copyProgressPrettyDefinition = ` SELECT s.pid,
      LEFT JOIN pg_database d ON s.datid = d.oid;`
 
 func TestReferenceCopyProgressFrom(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, key := range []string{" PRIMARY KEY", ""} {
 		t.Run("key="+key, func(t *testing.T) {
 			copyProgressScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {

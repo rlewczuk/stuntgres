@@ -9,6 +9,7 @@ import (
 )
 
 func TestReferenceBasqueSnowballMorphology(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for i, count := range []int{109, 295, 19} {
 		if len(basqueSuffixGoldens[i].pairs) != count {
 			t.Fatalf("%s: require %d independent witnesses", basqueSuffixGoldens[i].name, count)

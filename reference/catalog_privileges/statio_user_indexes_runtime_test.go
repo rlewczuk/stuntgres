@@ -168,6 +168,7 @@ func statioUserCounterSequence(t *testing.T, p *fixture.Pair, b fixture.Backend,
 }
 
 func TestReferenceStatioUserIndexesCounters(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	copyProgressScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		statioUserCounterSequence(t, p, b, "statio_user_counters")
 	})

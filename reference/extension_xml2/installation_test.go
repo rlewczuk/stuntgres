@@ -21,6 +21,7 @@ func xml2NoticeExec(t *testing.T, p *fixture.Pair, b fixture.Backend, q string, 
 }
 
 func TestReferenceXML2Installation(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	fixture.RoleReferenceCleanup(t, []string{"xml2_probe_user"})
 	fixture.SchemaReferenceCleanup(t, "xml2_probe_schema")
 	xml2InstallationCollisions(t)

@@ -11,6 +11,7 @@ import (
 // implementation carriers of operator syntax. Their normal edges are separate
 // from the analysis lifetime manifest and from mutable extension membership.
 func TestReferenceExtensionOwnershipConsumerDependencies(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct {
 		name, origin, signature, query, typ string
 		value                               any

@@ -47,6 +47,7 @@ func isnConversionControlCheck(t *testing.T, p *fixture.Pair, b fixture.Backend,
 }
 
 func TestReferenceIsnConversionControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	isnConversionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		run := isnConversionRun(t, p, b, c)
 		isnConversionControlSetup(run)

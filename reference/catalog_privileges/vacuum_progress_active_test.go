@@ -294,6 +294,7 @@ func vacuumProgressNativeStack(workers ...string) bool {
 }
 
 func TestReferenceVacuumProgressActive(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, cancelWork := range []bool{false, true} {
 		name := "success"
 		if cancelWork {

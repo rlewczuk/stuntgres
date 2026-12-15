@@ -85,6 +85,7 @@ func comparisonFiniteResult(left, right, l, r, op int) any {
 var comparisonBetweenForms = []string{"BETWEEN", "NOT BETWEEN", "BETWEEN ASYMMETRIC", "NOT BETWEEN ASYMMETRIC", "BETWEEN SYMMETRIC", "NOT BETWEEN SYMMETRIC"}
 
 func comparisonBetween(t *testing.T, family string) {
+	fixture.QuickModeParallel(t)
 	for left, typ := range comparisonConcrete {
 		if typ.family != family {
 			continue

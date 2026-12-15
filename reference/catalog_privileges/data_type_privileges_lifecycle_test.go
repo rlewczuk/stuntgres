@@ -83,6 +83,7 @@ func TestReferenceDataTypePrivilegesLifecycle(t *testing.T) {
 }
 
 func TestReferenceDataTypePrivilegesControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	dtpScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, run func(fixture.Step)) {
 		ddl := []string{
 			"CREATE DOMAIN dtp_control_domain AS varchar(7)",
@@ -139,6 +140,7 @@ func TestReferenceDataTypePrivilegesControls(t *testing.T) {
 }
 
 func TestReferenceDataTypePrivilegesFeatureSmoke(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	dtpScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, run func(fixture.Step)) {
 		for _, q := range []string{"CREATE DOMAIN dtp_smoke_domain AS varchar(7)", "CREATE TYPE dtp_smoke_composite AS (x integer,y varchar(7),z integer[])", "CREATE TYPE dtp_smoke_unused AS ENUM ('a','b')", "CREATE TABLE dtp_smoke_table(a integer,b varchar(7),c dtp_smoke_domain,d integer[][])"} {
 			run(fixture.Exec(q, 0))

@@ -75,6 +75,7 @@ func xml2Retained(t *testing.T, rows *sql.Rows) {
 }
 
 func TestReferenceXML2Controls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("Public", func(t *testing.T) {
 		fixture.RoleReferenceCleanup(t, []string{"xml2_probe_user", "xml2_probe_denied", "xml2_provider_owner"})
 		xml2Case(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {

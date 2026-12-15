@@ -37,6 +37,7 @@ func yiddishSaved(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn)
 }
 
 func TestReferenceYiddishSnowballControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("stock-options", yiddishStockOptions)
 	t.Run("stock-identities", yiddishStockIdentities)
 	t.Run("extension-membership", yiddishMembershipControls)

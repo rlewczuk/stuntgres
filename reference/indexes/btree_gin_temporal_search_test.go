@@ -7,6 +7,7 @@ import (
 )
 
 func TestReferenceBtreeGINTemporalSearch(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range temporalCases {
 		t.Run(tc.typ, func(t *testing.T) {
 			classBackends(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {

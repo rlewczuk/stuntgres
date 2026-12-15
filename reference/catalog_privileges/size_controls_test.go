@@ -12,7 +12,7 @@ import (
 	"testing/iotest"
 )
 
-func sizeStored(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, controls bool) {
+func sizeStored(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 	t.Helper()
 	run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
 	run(fixture.Exec("CREATE TABLE size_saved(id integer,s text,i bigint,n numeric,b bigint DEFAULT pg_size_bytes('1 MB'),p text DEFAULT pg_size_pretty(1024::bigint),q text DEFAULT pg_size_pretty(10.5000::numeric),z text DEFAULT pg_size_pretty(NULL::bigint),w text DEFAULT pg_size_pretty(NULL::numeric),g text GENERATED ALWAYS AS (pg_size_pretty(i)) STORED,CONSTRAINT size_saved_check CHECK(pg_size_bytes(s)=1048576))", 0))
@@ -79,7 +79,7 @@ func sizeStored(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, c
 		fixture.RunStep(t, p.Ctx, x, recorder, fixture.Select("SELECT b,p,q,z,w,g FROM size_saved_view ORDER BY id", names, types, [][]any{want, want}))
 	}
 	assertSaved(c, b.Recorder)
-	if !controls || b.PG {
+	if b.PG {
 		return
 	}
 	var dump bytes.Buffer
@@ -182,12 +182,8 @@ func sizeStored(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, c
 	run(fixture.Select("SELECT b,p,q FROM size_replay", []string{"b", "p", "q"}, []string{"INT8", "TEXT", "TEXT"}, [][]any{{int64(1048576), "1024 bytes", nil}}))
 }
 
-func TestReferenceSizeStored(t *testing.T) {
-	sizeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) { sizeStored(t, p, b, c, false) })
-}
-
 func TestReferenceSizeControls(t *testing.T) {
-	sizeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) { sizeStored(t, p, b, c, true) })
+	sizeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) { sizeStored(t, p, b, c) })
 }
 
 func TestReferenceSizeFeatureSmoke(t *testing.T) {
@@ -211,6 +207,6 @@ func TestReferenceSizeFeatureSmoke(t *testing.T) {
 			}
 		}
 		sizeAtomicity(t, p, b, c)
-		sizeStored(t, p, b, c, true)
+		sizeStored(t, p, b, c)
 	})
 }

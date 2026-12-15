@@ -85,6 +85,7 @@ func ownershipLtreeHierarchyStep(index, pair int, renamed, direct, prepared bool
 }
 
 func TestReferenceExtensionOwnershipLtreeHierarchySurvivors(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, foreign := range []bool{false, true} {
 		state := "detached"
 		if foreign {

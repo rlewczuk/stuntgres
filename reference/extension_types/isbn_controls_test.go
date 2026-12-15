@@ -15,6 +15,7 @@ import (
 )
 
 func TestReferenceIsbnControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	ean13Scenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
 		prefix := "CREATE EXTENSION isn; CREATE TABLE isbn_staged(e ean13,v isbn); INSERT INTO isbn_staged VALUES('9780123456786','123456789X'); INSERT INTO isbn_staged VALUES('9780123456786',"

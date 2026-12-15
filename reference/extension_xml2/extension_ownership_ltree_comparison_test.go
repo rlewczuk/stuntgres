@@ -92,6 +92,7 @@ func ownershipLtreeComparisonStep(index int, relocated, prepared bool, null int)
 // Each leaf shares one complete genuine comparison/index source graph across
 // both destinations. Disjoint three-routine groups bound values and metadata.
 func TestReferenceExtensionOwnershipLtreeComparisonSurvivors(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, foreign := range []bool{false, true} {
 		state := "detached"
 		if foreign {

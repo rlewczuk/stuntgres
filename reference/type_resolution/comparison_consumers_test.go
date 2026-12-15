@@ -11,6 +11,7 @@ import (
 // SOME is the released grammar synonym of ANY, so the two alternate by cell;
 // ALL always runs. Catalog CHAR values bind once per query, as in BETWEEN.
 func TestReferenceComparisonConsumers(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	arrayRoutes := map[int]bool{}
 	for _, candidate := range comparisonConcrete {
 		if candidate.element >= 0 {

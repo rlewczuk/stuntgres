@@ -14,6 +14,7 @@ import (
 )
 
 func TestReferenceBtreeGINCompoundControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, presentation := range []bool{false, true} {
 		name := "original"
 		if presentation {

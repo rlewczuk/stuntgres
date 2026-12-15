@@ -206,6 +206,7 @@ func TestReferenceLtxtqueryControls(t *testing.T) {
 	})
 }
 func TestReferenceLtxtqueryRecreation(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	ltxtqueryRenameMove(t)
 	ltreeScenario(t,func(t *testing.T,p *fixture.Pair,b fixture.Backend,c *sql.Conn) {
 		ltreeInstall(t,p,b,c)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestReferenceExtensionOwnershipControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("stock_absence_controls", ownershipStockAbsenceControls)
 	t.Run("generated_array_membership", ownershipArrayMembershipControls)
 	t.Run("earth_scalar_survivors", ownershipEarthScalarSurvivors)

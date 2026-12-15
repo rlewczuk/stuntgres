@@ -45,6 +45,7 @@ func (w *copyProgressOutput) Write(data []byte) (int, error) {
 func (w *copyProgressOutput) release() { w.once.Do(func() { close(w.stop) }) }
 
 func TestReferenceCopyProgressOutput(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, tc := range []struct {
 		name, query, format string
 		queryOutput         bool

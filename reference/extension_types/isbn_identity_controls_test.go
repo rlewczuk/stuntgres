@@ -12,6 +12,7 @@ import (
 )
 
 func TestReferenceIsbnIdentityControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, cycle := range []bool{false, true} {
 		name := "independent_moves"
 		if cycle {

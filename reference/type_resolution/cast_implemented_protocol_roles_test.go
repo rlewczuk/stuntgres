@@ -40,6 +40,7 @@ func castRoleImportError(name string, format int16, pg bool) *fixture.Diagnostic
 	return d
 }
 func TestReferenceCastImplementedProtocolRoles(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	// One listener/userfile/setup/connection per backend, not per role or pair.
 	f := fixture.NewServerFixture(t)
 	for _, b := range f.Backends() {

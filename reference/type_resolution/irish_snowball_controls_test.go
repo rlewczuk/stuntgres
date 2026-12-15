@@ -32,6 +32,7 @@ func irishSaved(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 }
 
 func TestReferenceIrishSnowballControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	t.Run("stock-options", irishStockOptionControls)
 	t.Run("stock-cycles", irishSnowballSeedCycles)
 	t.Run("simple-cycle", irishSimpleSeedCycle)

@@ -75,6 +75,7 @@ func temporalRelocate(run func(fixture.Step)) {
 }
 
 func TestReferenceBtreeGINTemporalControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, relocated := range []bool{false, true} {
 		name := "original"
 		if relocated {

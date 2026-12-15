@@ -75,6 +75,7 @@ func TestReferenceDictionaryExtensionControls(t *testing.T) {
 }
 
 func TestReferenceUnaccentDictionaryControls(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	dictionaryExtensionControls(t, true)
 }
 

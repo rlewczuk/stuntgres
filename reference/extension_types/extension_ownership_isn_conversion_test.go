@@ -15,6 +15,7 @@ import (
 // The upstream script has additional cast/function members; discovery below is
 // setup-only so both backends retain their actual conversion implementation.
 func TestReferenceExtensionOwnershipISNConversions(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, state := range []string{"one_detached", "both_detached", "foreign", "origin_absent"} {
 		t.Run(state, func(t *testing.T) {
 			fixture.SchemaReferenceCleanup(t, "eo_isn")

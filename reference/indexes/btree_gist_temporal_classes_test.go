@@ -33,6 +33,7 @@ const temporalGiSTClassNames = `('gist_date_ops','gist_interval_ops','gist_time_
 const temporalGiSTClassFilter = `c.opcmethod=783 AND c.opcnamespace=$1::regnamespace AND c.opcname IN ` + temporalGiSTClassNames
 
 func TestReferenceBtreeGiSTTemporalClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "temporal_gist_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {

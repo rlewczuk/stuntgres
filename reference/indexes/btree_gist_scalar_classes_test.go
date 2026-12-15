@@ -33,6 +33,7 @@ const scalarGiSTKeyNames = `('gbtreekey2','gbtreekey4','gbtreekey8','gbtreekey16
 const scalarGiSTClassFilter = `c.opcmethod=783 AND c.opcnamespace=$1::regnamespace AND c.opcname IN ` + scalarGiSTClassNames
 
 func TestReferenceBtreeGiSTScalarClasses(t *testing.T) {
+	fixture.QuickModeParallel(t)
 	for _, schema := range []string{"public", "scalar_gist_classes_alt"} {
 		t.Run(schema, func(t *testing.T) {
 			if schema != "public" {
