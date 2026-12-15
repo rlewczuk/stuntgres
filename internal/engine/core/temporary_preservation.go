@@ -216,88 +216,8 @@ func (e *Engine) preserveTemporaryRelock(
 	}
 	next.SetOperatorNames(operators.Index)
 	next.SetProcedureNames(procedures.Index)
-	// These consumers originate in the captured destination, not the import.
-	// Verify their principal provenance without applying source-name mapping.
-	targetProcedure := e.retainedRoutineProcedureRemapper(current)
-	for address, descriptor := range temporary {
-		if statistics, ok := descriptor.(*catalog.Statistics); ok {
-			// Genuine destination TEMP recipes keep object addresses, but every
-			// expression/input/provider reference must join the new epoch too.
-			relation := statistics.Relation.Address
-			if statistics.Relation.Domain() != current.Domain() || statistics.Relation.Epoch != current.Epoch() ||
-				temporary[relation] == nil && next.Get(relation) != current.Get(relation) {
-				return fmt.Errorf("stuntgres: catalog replacement with incompatible live temporary statistics dependencies is unsupported")
-			}
-			view := e.Catalog.Read(next)
-			remap := func(ref ids.ObjectRef) ids.ObjectRef { ref.Epoch = next.Epoch(); return ref }
-			typ := func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }
-			collation := stored.NewRoutineRemapContext(ctx, view, nil, typ, targetProcedure, false).Collation
-			replacement, err := stored.RemapStatisticsExpressions(view, statistics, remap, typ, targetProcedure, collation)
-			if err != nil {
-				return err
-			}
-			next.SetDescriptor(address, replacement)
-			if err := (catalog.StatisticsProvider{}).Validate(view, replacement); err != nil {
-				return err
-			}
-			continue
-		}
-		relation, ok := descriptor.(*catalog.Relation)
-		if !ok || relation.View == nil && len(relation.Security.Policies) == 0 && len(stored.RulesOf(relation)) == 0 && !relation.HasTriggers() {
-			continue
-		}
-		view := e.Catalog.Read(next)
-		remap := func(ref ids.ObjectRef) ids.ObjectRef { ref.Epoch = next.Epoch(); return ref }
-		typ := func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }
-		// Replacement preflight certified these exact TEMP providers. They
-		// enter the candidate after imported expressions have been remapped,
-		// so advance their frozen definition refs without applying import IDs.
-		if len(relation.Security.Policies) != 0 {
-			replacement, err := stored.RemapPolicies(view, relation, nil, remap, typ, nil, targetProcedure)
-			if err != nil {
-				return err
-			}
-			relation = replacement
-		}
-		if len(stored.RulesOf(relation)) != 0 {
-			replacement, err := stored.RemapRules(view, relation, nil, remap, typ, nil, targetProcedure)
-			if err != nil {
-				return err
-			}
-			relation = replacement
-		}
-		if relation.View != nil {
-			original := stored.ViewOf(relation)
-			retained := true
-			for ref, captured := range original.References() {
-				if procedure, ok := captured.(*catalog.Procedure); ok {
-					if _, err := targetProcedure(procedure); err != nil {
-						return err
-					}
-				}
-				retained = retained && stored.ViewReferenceValid(view, relation, ref)
-			}
-			// Preserve the exact contextual TEMP lifetime when its original
-			// references already bridge this candidate. Only a real lifetime
-			// conversion requires a new presentation/consumer descriptor.
-			if !retained {
-				definition, err := stored.RemapView(view, original, nil, remap, typ, nil, targetProcedure)
-				if err != nil {
-					return err
-				}
-				copy := *relation
-				copy.View = stored.ViewPayload(definition)
-				relation = &copy
-			}
-		}
-		if relation.HasTriggers() {
-			replacement, err := stored.RemapTriggers(view, relation, nil, remap, typ, nil, targetProcedure)
-			if err != nil {
-				return err
-			}
-			relation = replacement
-		}
-		next.SetDescriptor(address, relation)
+	if err := e.remapRetainedTemporaryDescriptorsLocked(ctx, current, next, temporary); err != nil {
+		return err
 	}
 	previous := make(map[ids.ObjectAddress]catalog.Descriptor, next.DescriptorCount())
 	for address, descriptor := range next.Descriptors() {
@@ -341,6 +261,112 @@ func (e *Engine) preserveTemporaryRelock(
 		}
 	}
 	return nil
+}
+
+// Called under Engine.Mu after procedure installation; it never locks.
+func (e *Engine) remapRetainedTemporaryDescriptorsLocked(
+	ctx context.Context,
+	current catalog.Read,
+	next *catalog.State,
+	temporary map[ids.ObjectAddress]catalog.Descriptor,
+) error {
+	// These consumers originate in the captured destination, not the import.
+	// Verify their principal provenance without applying source-name mapping.
+	targetProcedure := e.retainedRoutineProcedureRemapper(current)
+	remap := func(ref ids.ObjectRef) ids.ObjectRef { ref.Epoch = next.Epoch(); return ref }
+	typ := func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }
+	for address, descriptor := range temporary {
+		if statistics, ok := descriptor.(*catalog.Statistics); ok {
+			// Genuine destination TEMP recipes keep object addresses, but every
+			// expression/input/provider reference must join the new epoch too.
+			relation := statistics.Relation.Address
+			if statistics.Relation.Domain() != current.Domain() || statistics.Relation.Epoch != current.Epoch() ||
+				temporary[relation] == nil && next.Get(relation) != current.Get(relation) {
+				return fmt.Errorf("stuntgres: catalog replacement with incompatible live temporary statistics dependencies is unsupported")
+			}
+			view := e.Catalog.Read(next)
+			collation := stored.NewRoutineRemapContext(ctx, view, nil, typ, targetProcedure, false).Collation
+			replacement, err := stored.RemapStatisticsExpressions(view, statistics, remap, typ, targetProcedure, collation)
+			if err != nil {
+				return err
+			}
+			next.SetDescriptor(address, replacement)
+			if err := (catalog.StatisticsProvider{}).Validate(view, replacement); err != nil {
+				return err
+			}
+			continue
+		}
+		relation, ok := descriptor.(*catalog.Relation)
+		if !ok || relation.View == nil && len(relation.Security.Policies) == 0 && len(stored.RulesOf(relation)) == 0 && !relation.HasTriggers() {
+			continue
+		}
+		view := e.Catalog.Read(next)
+		replacement, err := remapRetainedTemporaryRelation(view, relation, remap, typ, targetProcedure)
+		if err != nil {
+			return err
+		}
+		next.SetDescriptor(address, replacement)
+	}
+	return nil
+}
+
+// Pure relation transformation; uses no Engine state or lock.
+func remapRetainedTemporaryRelation(
+	view catalog.Read,
+	relation *catalog.Relation,
+	remap func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	targetProcedure catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
+	// Replacement preflight certified these exact TEMP providers. They
+	// enter the candidate after imported expressions have been remapped,
+	// so advance their frozen definition refs without applying import IDs.
+	if len(relation.Security.Policies) != 0 {
+		replacement, err := stored.RemapPolicies(view, relation, nil, remap, typ, nil, targetProcedure)
+		if err != nil {
+			return nil, err
+		}
+		relation = replacement
+	}
+	if len(stored.RulesOf(relation)) != 0 {
+		replacement, err := stored.RemapRules(view, relation, nil, remap, typ, nil, targetProcedure)
+		if err != nil {
+			return nil, err
+		}
+		relation = replacement
+	}
+	if relation.View != nil {
+		original := stored.ViewOf(relation)
+		retained := true
+		for ref, captured := range original.References() {
+			if procedure, ok := captured.(*catalog.Procedure); ok {
+				if _, err := targetProcedure(procedure); err != nil {
+					return nil, err
+				}
+			}
+			retained = retained && stored.ViewReferenceValid(view, relation, ref)
+		}
+		// Preserve the exact contextual TEMP lifetime when its original
+		// references already bridge this candidate. Only a real lifetime
+		// conversion requires a new presentation/consumer descriptor.
+		if !retained {
+			definition, err := stored.RemapView(view, original, nil, remap, typ, nil, targetProcedure)
+			if err != nil {
+				return nil, err
+			}
+			updated := *relation
+			updated.View = stored.ViewPayload(definition)
+			relation = &updated
+		}
+	}
+	if relation.HasTriggers() {
+		replacement, err := stored.RemapTriggers(view, relation, nil, remap, typ, nil, targetProcedure)
+		if err != nil {
+			return nil, err
+		}
+		relation = replacement
+	}
+	return relation, nil
 }
 
 // Called under Engine.mu at preallocation and final replacement admission.
