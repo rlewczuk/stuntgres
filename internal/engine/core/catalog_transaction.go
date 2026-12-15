@@ -57,28 +57,24 @@ func (e *Engine) preparePrivateCatalog(ctx context.Context, c *session.Journal, 
 }
 
 func (e *Engine) validatePrivateCatalog(ctx context.Context, c *session.Journal, view catalog.Read) (*catalog.State, error) {
-	descriptors := maps.All(c.Descriptors)
-	if c.DomainChanged {
-		descriptors = view.UnseededDescriptors()
-	}
-	for a, d := range descriptors {
+	validateOne := func(a ids.ObjectAddress, d catalog.Descriptor) error {
 		if d == nil {
-			continue
+			return nil
 		}
 		if old, ok := c.Originals[a].(*catalog.Subscription); ok {
 			if next, ok := d.(*catalog.Subscription); ok && next.ReplicationOriginID != old.ReplicationOriginID {
-				return nil, fmt.Errorf("stuntgres: immutable subscription replication origin identity")
+				return fmt.Errorf("stuntgres: immutable subscription replication origin identity")
 			}
 		}
 		p := e.Catalog.Provider(a.ClassID)
 		if p == nil {
-			return nil, fmt.Errorf("stuntgres: unregistered catalog class")
-		}
-		if view.SeedIdentical(d) {
-			continue
+			return fmt.Errorf("stuntgres: unregistered catalog class")
 		}
 		if err := catalog.ValidateExtensionMembership(view, d); err != nil {
-			return nil, err
+			return err
+		}
+		if view.SeedIdentical(d) {
+			return nil
 		}
 		// Originals are the published predecessors, fenced current above.
 		// Unchanged descriptors visited during a domain-change sweep retain
@@ -87,8 +83,50 @@ func (e *Engine) validatePrivateCatalog(ctx context.Context, c *session.Journal,
 		if _, changed := c.Descriptors[a]; !changed {
 			old = d
 		}
-		if err := catalog.ValidateRevision(p, view, old, d); err != nil {
-			return nil, err
+		return catalog.ValidateRevision(p, view, old, d)
+	}
+	if !c.DomainChanged {
+		for a, d := range c.Descriptors {
+			if err := validateOne(a, d); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		for a, d := range view.UnseededDescriptors() {
+			if err := validateOne(a, d); err != nil {
+				return nil, err
+			}
+		}
+		// Seed-identical descriptors are already validated with their seed,
+		// except reciprocal extension membership if a seeded extension or
+		// claim was affected in this transaction.
+		checkedExt := make(map[ids.ObjectAddress]bool)
+		checkSeededExt := func(extAddr ids.ObjectAddress) error {
+			if extAddr == (ids.ObjectAddress{}) || checkedExt[extAddr] || view.Unseeded(extAddr) {
+				return nil
+			}
+			checkedExt[extAddr] = true
+			if ext := view.Get(extAddr); ext != nil {
+				return catalog.ValidateExtensionMembership(view, ext)
+			}
+			return nil
+		}
+		for a, extAddr := range view.ExtensionClaims() {
+			if !view.Unseeded(a) {
+				if d := view.Get(a); d != nil {
+					if err := catalog.ValidateExtensionMembership(view, d); err != nil {
+						return nil, err
+					}
+				}
+			}
+			if err := checkSeededExt(extAddr); err != nil {
+				return nil, err
+			}
+		}
+		for _, orig := range c.Originals {
+			if err := checkSeededExt(catalog.ExtensionMembership(orig)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := catalog.ValidateReplicationOrigins(view); err != nil {

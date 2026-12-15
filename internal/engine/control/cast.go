@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func isDumpCast(d catalog.Descriptor) bool { _, ok := d.(*catalog.Cast); return ok }
 func collectCastDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	return (catalog.CastProvider{}).Validate(c.Catalog, d)
 }

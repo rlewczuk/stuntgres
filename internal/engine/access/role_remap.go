@@ -81,7 +81,11 @@ func (s *RoleStore) ValidateReplacementACLsLocked(owner *catalog.Owner, view cat
 	if err := catalog.ValidateInitialPrivileges(roles, view); err != nil {
 		return err
 	}
-	for _, d := range next.Descriptors() {
+	descriptors := next.Descriptors()
+	if owner != nil && owner.Principals == &s.Domain {
+		descriptors = view.UnseededDescriptors()
+	}
+	for _, d := range descriptors {
 		if err := ValidateACL(roles, d); err != nil {
 			return err
 		}

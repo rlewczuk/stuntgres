@@ -426,13 +426,8 @@ func (e *Engine) validateCatalogPublishLocked(
 	if err == nil {
 		err = catalog.ValidateDefaultACLs(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
 	}
-	if err == nil && (s.InitialPrivilegeCount() != 0 || s.DescriptorCount() != 0 || s.RemovalCount() != 0 || len(s.Alter.final) != 0 || s.RoleCandidateRecord != nil) {
-		roleRead := s.roleRead(e.RoleStore.Published, e.Catalog.Read(next))
-		if s.RoleCandidateRecord != nil || s.RemovalCount() != 0 || len(s.Alter.final) != 0 {
-			err = catalog.ValidateInitialPrivileges(roleRead, e.Catalog.Read(next))
-		} else {
-			err = catalog.ValidateInitialPrivilegeDelta(roleRead, e.Catalog.Read(next), s.InitialPrivilegeAddresses(), s.DescriptorAddresses())
-		}
+	if err == nil {
+		err = validateStageInitialPrivileges(s, e.Catalog.Current().State(), e.Catalog.Read(next), s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)))
 	}
 	if err == nil {
 		for _, d := range s.Descriptors() {

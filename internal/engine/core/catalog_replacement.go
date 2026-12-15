@@ -121,7 +121,7 @@ func (e *Engine) replaceCatalogContents(
 	if err != nil {
 		return ChangeSet{}, err
 	}
-	for _, d := range replacement.Descriptors() {
+	for _, d := range replacement.UnseededDescriptors() {
 		p := e.Catalog.Provider(d.Address().ClassID)
 		if p == nil {
 			return ChangeSet{}, fmt.Errorf("stuntgres: unregistered catalog class %d", d.Address().ClassID)
@@ -131,6 +131,24 @@ func (e *Engine) replaceCatalogContents(
 		}
 		if err := catalog.Validate(p, replacement, d); err != nil {
 			return ChangeSet{}, err
+		}
+	}
+	checkedSeededExt := map[ids.ObjectAddress]bool{}
+	for a, extAddr := range replacement.ExtensionClaims() {
+		if !replacement.Unseeded(a) {
+			if d := replacement.Get(a); d != nil {
+				if err := catalog.ValidateExtensionMembership(replacement, d); err != nil {
+					return ChangeSet{}, err
+				}
+			}
+		}
+		if extAddr != (ids.ObjectAddress{}) && !checkedSeededExt[extAddr] && !replacement.Unseeded(extAddr) {
+			checkedSeededExt[extAddr] = true
+			if ext := replacement.Get(extAddr); ext != nil {
+				if err := catalog.ValidateExtensionMembership(replacement, ext); err != nil {
+					return ChangeSet{}, err
+				}
+			}
 		}
 	}
 	var next *catalog.State
@@ -353,13 +371,9 @@ func (e *Engine) replaceCatalogContents(
 // replacementRelationAddresses returns the stored relation addresses of
 // physical and whether any relation participates in a partition hierarchy.
 func replacementRelationAddresses(physical catalog.Read) ([]ids.ObjectAddress, bool) {
-	addresses := make([]ids.ObjectAddress, 0, physical.DescriptorCount())
+	var addresses []ids.ObjectAddress
 	hasHierarchy := false
-	for a, d := range physical.Descriptors() {
-		relation, ok := d.(*catalog.Relation)
-		if !ok {
-			continue
-		}
+	for a, relation := range physical.Relations() {
 		if catalog.HierarchyRelation(relation) {
 			hasHierarchy = true
 		}
@@ -534,10 +548,11 @@ func (e *Engine) installForeignCatalogLocked(ctx context.Context, in installFore
 // replacementACLsLocked validates the default ACLs and every descriptor ACL of
 // a replacement catalog and returns the revision frontier it needs.
 func (e *Engine) replacementACLsLocked(next *catalog.State) (ids.DefinitionRevision, error) {
-	if err := e.RoleStore.ValidateReplacementACLsLocked(&e.Catalog.Owner, e.Catalog.Read(next), next); err != nil {
+	read := e.Catalog.Read(next)
+	if err := e.RoleStore.ValidateReplacementACLsLocked(&e.Catalog.Owner, read, next); err != nil {
 		return 0, err
 	}
-	return catalog.RevisionFrontier(e.Catalog.NextRevision(), next.Descriptors()), nil
+	return catalog.RevisionFrontier(max(e.Catalog.NextRevision(), 2), read.UnseededDescriptors()), nil
 }
 
 // installReplacementLockedInput carries the arguments of installReplacementLocked.

@@ -34,11 +34,14 @@ func (s *dumpScript) templateProviderReplays() ([]providerReplay, error) {
 		if !ok {
 			return nil, extension.InvalidProviderDescriptor()
 		}
+		if s.Catalog.SeedIdentical(seed) {
+			continue
+		}
 		if err := add(seed, providerKey{ns.Name(), fixed.name, ""}); err != nil {
 			return nil, err
 		}
 	}
-	for _, d := range catalog.OfKind[*catalog.TSTemplate](s.Catalog.Descriptors()) {
+	for _, d := range catalog.OfKind[*catalog.TSTemplate](s.Catalog.UnseededDescriptors()) {
 		if !d.Snowball() {
 			continue
 		}

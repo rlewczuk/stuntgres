@@ -41,7 +41,9 @@ func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExten
 	next := catalog.CloneState(view.State())
 	operators := catalog.OperatorIndexEdit{Index: view.State().OperatorNames()}
 	procedures := catalog.ProcedureIndexEdit{Index: view.State().ProcedureNames()}
-	for a, d := range view.Descriptors() {
+	removedCount := 0
+	hasTemporaryNamespace := false
+	for a, d := range view.UnseededDescriptors() {
 		sharedPeer := false
 		switch shared := d.(type) {
 		case *catalog.Subscription:
@@ -52,18 +54,44 @@ func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExten
 			}
 		}
 		ns, isNamespace := d.(*catalog.Namespace)
-		parent, hasParent := view.Namespace(d.Namespace())
-		if namespace := catalog.OperatorFamilyNamespace(view, d); namespace != (ids.ObjectAddress{}) {
+		if isNamespace && ns.Temporary != (ids.SessionToken{}) {
+			hasTemporaryNamespace = true
+		}
+		nsAddr := d.Namespace()
+		var parent *catalog.Namespace
+		var hasParent bool
+		if nsAddr != (ids.ObjectAddress{}) &&
+			nsAddr.ObjectID != ids.PGCatalogNamespaceOID &&
+			nsAddr.ObjectID != ids.PublicNamespaceOID &&
+			nsAddr.ObjectID != ids.PGToastNamespaceOID {
+			parent, hasParent = view.Namespace(nsAddr)
+		}
+		if namespace := catalog.OperatorFamilyNamespace(view, d); namespace != (ids.ObjectAddress{}) &&
+			namespace.ObjectID != ids.PGCatalogNamespaceOID &&
+			namespace.ObjectID != ids.PublicNamespaceOID &&
+			namespace.ObjectID != ids.PGToastNamespaceOID {
 			parent, hasParent = view.Namespace(namespace)
 		}
 		if sharedPeer || !retainTemporary && (isNamespace && ns.Temporary != (ids.SessionToken{}) || hasParent && parent.Temporary != (ids.SessionToken{})) {
 			operators.Replace(d, nil)
 			procedures.Replace(d, nil)
 			next.RemoveDescriptor(a)
+			removedCount++
 		}
 	}
+	if removedCount == 0 && !hasTemporaryNamespace {
+		return view.WithState(next), nil
+	}
 	for key, a := range view.Names() {
-		parent, hasParent := view.Namespace(key.Namespace)
+		var parent *catalog.Namespace
+		var hasParent bool
+		if !retainTemporary && hasTemporaryNamespace &&
+			key.Namespace != (ids.ObjectAddress{}) &&
+			key.Namespace.ObjectID != ids.PGCatalogNamespaceOID &&
+			key.Namespace.ObjectID != ids.PublicNamespaceOID &&
+			key.Namespace.ObjectID != ids.PGToastNamespaceOID {
+			parent, hasParent = view.Namespace(key.Namespace)
+		}
 		if view.Get(a) != nil && next.Get(a) == nil || !retainTemporary && hasParent && parent.Temporary != (ids.SessionToken{}) {
 			next.UnbindName(key)
 		}
@@ -71,7 +99,7 @@ func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExten
 	next.SetOperatorNames(operators.Index)
 	next.SetProcedureNames(procedures.Index)
 	catalog.PruneNamespaceDefaults(view.State(), next, nil)
-	if next.InitialPrivilegeCount() != 0 {
+	if removedCount != 0 && next.InitialPrivilegeCount() != 0 {
 		records := make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord, next.InitialPrivilegeCount())
 		for address, record := range next.InitialPrivileges() {
 			object := address
@@ -82,11 +110,13 @@ func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExten
 		}
 		next.SetInitialPrivileges(records)
 	}
-	for key := range next.SecurityLabels() {
-		object := key.Object
-		object.SubID = 0
-		if next.Get(object) == nil {
-			next.SetSecurityLabel(key, nil)
+	if removedCount != 0 {
+		for key := range next.SecurityLabels() {
+			object := key.Object
+			object.SubID = 0
+			if next.Get(object) == nil {
+				next.SetSecurityLabel(key, nil)
+			}
 		}
 	}
 	return view.WithState(next), nil

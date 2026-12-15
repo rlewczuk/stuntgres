@@ -28,7 +28,7 @@ func (s *dumpScript) installations() ([]replayInstallation, error) {
 		}
 		cohorts[ext.Address()] = replayInstallation{recipe: ext.Installation, ext: ext}
 	}
-	for _, d := range s.Catalog.Descriptors() {
+	for _, d := range s.Catalog.UnseededDescriptors() {
 		if temporaryDumpObject(s.Catalog.State(), d) {
 			continue
 		}
@@ -147,16 +147,23 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		return err
 	}
 	var deferred []installationPlacement
-	reservedNames := map[string]bool{}
-	for _, d := range s.Catalog.Descriptors() {
-		reservedNames[d.Name()] = true
-	}
-	for _, item := range items {
-		for _, d := range item.recipe.Declarations {
+	var reservedNames map[string]bool
+	ensureReservedNames := func() map[string]bool {
+		if reservedNames != nil {
+			return reservedNames
+		}
+		reservedNames = make(map[string]bool, s.Catalog.DescriptorCount())
+		for _, d := range s.Catalog.Descriptors() {
 			reservedNames[d.Name()] = true
 		}
+		for _, item := range items {
+			for _, d := range item.recipe.Declarations {
+				reservedNames[d.Name()] = true
+			}
+		}
+		schedule.reservedNames = reservedNames
+		return reservedNames
 	}
-	schedule.reservedNames = reservedNames
 	var process func(int) error
 	process = func(index int) error {
 		if schedule.completed[index] {
@@ -198,6 +205,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		ensureReservedNames()
 		if err := s.reconcileInstallationFamilies(item, baseline, reservedNames); err != nil {
 			return err
 		}

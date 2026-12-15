@@ -639,17 +639,13 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 		return nil, err
 	}
 	if s.SecurityLabelChangeCount() != 0 {
-		if s.RemovalCount() == 0 && s.DescriptorCount() == 0 && len(s.Alter.final) == 0 {
-			if err := catalog.ValidateSecurityLabelChanges(read, s.SecurityLabelChanges()); err != nil {
-				return nil, err
-			}
-		} else if err := catalog.ValidateSecurityLabels(read); err != nil {
+		if err := validateStageSecurityLabels(s, s.Base.State(), read); err != nil {
 			return nil, err
 		}
 	}
 	if s.InitialPrivilegeCount() != 0 {
 		e.Mu.Lock()
-		err = catalog.ValidateInitialPrivileges(s.roleRead(e.sessionRolesLocked(s.Authorization.Session), read), read)
+		err = validateStageInitialPrivileges(s, s.Base.State(), read, s.roleRead(e.sessionRolesLocked(s.Authorization.Session), read))
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err

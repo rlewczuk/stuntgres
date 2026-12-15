@@ -37,7 +37,7 @@ func seedDictionaryOptionDelta(d *catalog.TSDictionary) string {
 func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 	var out []providerReplay
 	originalNS := s.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
-	for _, d := range catalog.OfKind[*catalog.TSConfiguration](s.Catalog.Descriptors()) {
+	for _, d := range catalog.OfKind[*catalog.TSConfiguration](s.Catalog.UnseededDescriptors()) {
 		if !d.Seeded() {
 			continue
 		}
@@ -66,39 +66,29 @@ func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 // Fresh Restore starts with all bootstrap seeds. Retire missing identities before
 // either configuration or dictionary name moves can reuse their canonical names.
 func (s *dumpScript) snowballSeedRetirements(ctx context.Context, defaults iter.Seq[catalog.Descriptor]) ([]string, error) {
-	presentDictionaries, presentConfigurations := map[string]bool{}, map[string]bool{}
-	for _, descriptor := range s.Catalog.Descriptors() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		switch d := descriptor.(type) {
-		case *catalog.TSDictionary:
-			if d.Seeded() {
-				presentDictionaries[d.SeedName()] = true
-			}
-		case *catalog.TSConfiguration:
-			if d.Seeded() {
-				presentConfigurations[d.SeedName()] = true
-			}
-		}
-	}
 	var dictionaries []*catalog.TSDictionary
 	var configurations []*catalog.TSConfiguration
 	absent := map[ids.ObjectAddress]bool{}
 	missingConfiguration := false
+	presentConfigurations := map[string]bool{}
 	for descriptor := range defaults {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		present := s.Catalog.Get(descriptor.Address())
 		switch d := descriptor.(type) {
 		case *catalog.TSDictionary:
-			if !presentDictionaries[d.SeedName()] {
+			if cur, ok := present.(*catalog.TSDictionary); !ok || !cur.Seeded() || cur.SeedName() != d.SeedName() {
 				dictionaries = append(dictionaries, d)
 				absent[d.Address()] = true
 			}
 		case *catalog.TSConfiguration:
 			configurations = append(configurations, d)
-			missingConfiguration = missingConfiguration || !presentConfigurations[d.SeedName()]
+			if cur, ok := present.(*catalog.TSConfiguration); ok && cur.Seeded() && cur.SeedName() == d.SeedName() {
+				presentConfigurations[d.SeedName()] = true
+			} else {
+				missingConfiguration = true
+			}
 		}
 	}
 	if len(dictionaries) == 0 && !missingConfiguration {

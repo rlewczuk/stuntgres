@@ -157,11 +157,14 @@ func takeReplacementTablespaces(next *catalog.State) ([2]*catalog.Tablespace, er
 // retainTablespaceAuthorityLocked composes candidate names with latest committed
 // destination OWNER/ACL. It reserves no frontier and installs nothing publicly.
 func (e *Engine) retainTablespaceAuthorityLocked(next *catalog.State, image [2]*catalog.Tablespace) error {
-	revision := catalog.RevisionFrontier(e.Catalog.NextRevision(), next.Descriptors())
+	var revision ids.DefinitionRevision
 	for _, candidate := range image {
 		current := e.Catalog.State.Get(candidate.Address()).(*catalog.Tablespace)
 		descriptor := current
 		if candidate.Name() != current.Name() {
+			if revision == 0 {
+				revision = catalog.RevisionFrontier(max(e.Catalog.NextRevision(), 2), e.Catalog.Read(next).UnseededDescriptors())
+			}
 			if revision == ids.DefinitionRevision(^uint64(0)) {
 				return fmt.Errorf("stuntgres: catalog definition revision exhausted")
 			}

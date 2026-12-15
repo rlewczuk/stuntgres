@@ -18,6 +18,14 @@ type rangeReplayCreation struct {
 }
 
 func (p *installationTypeReplay) freshTypeLabel(prefix string) string {
+	if p.reservedNames == nil {
+		p.reservedNames = make(map[string]bool)
+		for _, d := range p.source.Descriptors() {
+			if _, ok := d.(*catalog.Type); ok {
+				p.reservedNames[d.Name()] = true
+			}
+		}
+	}
 	for {
 		p.serial++
 		name := prefix + strconv.FormatUint(p.serial, 10)

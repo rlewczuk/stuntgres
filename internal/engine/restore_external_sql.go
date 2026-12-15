@@ -39,7 +39,7 @@ func finishRestoreExternalRequirements(r *restoreRun, ctx context.Context, _ *se
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	for _, d := range r.stage.Catalog.State.Descriptors() {
+	for _, d := range r.stage.Catalog.Current().UnseededDescriptors() {
 		if installation, installed := catalog.OriginInstallation(d); installed &&
 			(installation.Provider == "dblink" || installation.Provider == "postgres_fdw") &&
 			!r.prerequisites.externalRequirements[externalRequirementKey{kind: installation.Provider}] {

@@ -23,11 +23,16 @@ import (
 func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 	c := s.Capture
 	bootstrap := c.OriginalRoles.BootstrapRef()
-	stats, _ := c.OriginalRoles.Lookup("pg_read_all_stats")
-	monitor, _ := c.OriginalRoles.Lookup("pg_monitor")
+	stats, hasStats := c.OriginalRoles.Lookup("pg_read_all_stats")
+	monitor, hasMonitor := c.OriginalRoles.Lookup("pg_monitor")
+	_, hasDBOwner := c.OriginalRoles.Lookup("pg_database_owner")
 	var statements []string
 	s.acls.types = make(map[ids.OID][]string)
-	for _, d := range c.OriginalCatalog.Descriptors() {
+	descriptors := c.OriginalCatalog.Descriptors()
+	if hasStats && hasMonitor && hasDBOwner {
+		descriptors = c.OriginalCatalog.UnseededDescriptors()
+	}
+	for _, d := range descriptors {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

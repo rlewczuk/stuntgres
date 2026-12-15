@@ -36,18 +36,29 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 		nodes[d.Address()] = node
 		return node, nil
 	}
-	for _, d := range s.Catalog.Descriptors() {
-		if catalog.ExtensionMembership(d) == (ids.ObjectAddress{}) {
-			continue
+	addMember := func(d catalog.Descriptor) error {
+		if d == nil || catalog.ExtensionMembership(d) == (ids.ObjectAddress{}) {
+			return nil
 		}
 		node, err := ensure(d)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, companion := range node.closure {
 			if _, err := ensure(companion); err != nil {
-				return nil, err
+				return err
 			}
+		}
+		return nil
+	}
+	for address := range s.Catalog.ExtensionClaims() {
+		if err := addMember(s.Catalog.Get(address)); err != nil {
+			return nil, err
+		}
+	}
+	for _, d := range s.Catalog.UnseededDescriptors() {
+		if err := addMember(d); err != nil {
+			return nil, err
 		}
 	}
 	ordered := make([]*membershipReplayNode, 0, len(nodes))

@@ -39,7 +39,7 @@ func (e *Engine) remapPreparedCatalog(
 	// memoizes private declarations. A later provider COW copy would otherwise
 	// look like a foreign-source declaration to that same strict source policy.
 	var foreignOriginals []*catalog.Procedure
-	for _, procedure := range catalog.OfKind[*catalog.Procedure](state.Descriptors()) {
+	for _, procedure := range catalog.OfKind[*catalog.Procedure](sourceCatalog.UnseededDescriptors()) {
 		if procedure.Foreign != nil {
 			foreignOriginals = append(foreignOriginals, procedure)
 		}
@@ -238,7 +238,11 @@ func (e *Engine) restoreStage(clusterImage bool, firstOID ids.OID) (*Engine, err
 		}
 		stage.Catalog.State.SetDescriptor(mapped.Address(), &mapped)
 	}
-	stage.Catalog.InstallRevisionFrontierLocked(catalog.RevisionFrontier(stage.Catalog.NextRevision(), stage.Catalog.State.Descriptors()))
+	nextRevision := max(stage.Catalog.NextRevision(), 2)
+	for _, repair := range tablespaceRepairs {
+		nextRevision, _ = catalog.AdvanceRevisionFrontier(nextRevision, repair.Original)
+	}
+	stage.Catalog.InstallRevisionFrontierLocked(nextRevision)
 	return stage, nil
 }
 

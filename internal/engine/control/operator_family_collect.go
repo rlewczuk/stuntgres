@@ -10,13 +10,6 @@ import (
 	"stuntgres/internal/engine/index"
 )
 
-func isDumpOperatorFamily(d catalog.Descriptor) bool {
-	switch d.(type) {
-	case *catalog.OperatorClass, *catalog.OperatorFamily, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
-		return true
-	}
-	return false
-}
 func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	if origin := catalog.DescriptorOrigin(d); origin != nil {
 		if class, ok := d.(*catalog.OperatorClass); ok && origin.Installation.Implementation == extension.StockIntarray &&

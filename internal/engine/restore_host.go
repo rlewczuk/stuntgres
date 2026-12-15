@@ -33,7 +33,7 @@ func finishRestoreHostRequirements(r *restoreRun, ctx context.Context, _ *sessio
 	if len(r.prerequisites.hostRequirements) != 0 && (r.prerequisites.hostAbsences == nil || !r.prerequisites.hostAbsences.applied) {
 		return fmt.Errorf("stuntgres: unconsumed host pair absence boundary")
 	}
-	for _, descriptor := range r.stage.Catalog.State.Descriptors() {
+	for _, descriptor := range r.stage.Catalog.Current().UnseededDescriptors() {
 		var runtime *hostroutine.Runtime
 		switch d := descriptor.(type) {
 		case *catalog.Language:

@@ -32,18 +32,12 @@ func newInstallationTypeReplay(source catalog.Read, ctx context.Context) *instal
 		ctx:           ctx,
 		nextType:      ^sqltype.ID(0),
 		nextNamespace: ^ids.OID(0),
-		reservedNames: map[string]bool{},
 		constructors:  map[sqltype.ID][]*catalog.Procedure{},
 	}
-	for _, d := range source.Descriptors() {
-		switch d := d.(type) {
-		case *catalog.Type:
-			p.reservedNames[d.Name()] = true
-		case *catalog.Procedure:
-			if d.RangeConstructor != nil && d.RangeConstructor.Type != nil {
-				if family := d.RangeConstructor.Type.RangeType(); family != nil {
-					p.constructors[family.ID()] = append(p.constructors[family.ID()], d)
-				}
+	for _, d := range source.UnseededDescriptors() {
+		if proc, ok := d.(*catalog.Procedure); ok && proc.RangeConstructor != nil && proc.RangeConstructor.Type != nil {
+			if family := proc.RangeConstructor.Type.RangeType(); family != nil {
+				p.constructors[family.ID()] = append(p.constructors[family.ID()], proc)
 			}
 		}
 	}

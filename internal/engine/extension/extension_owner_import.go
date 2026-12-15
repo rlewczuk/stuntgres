@@ -36,14 +36,32 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 	}
 	invalid := func() (bool, error) { return false, fmt.Errorf("stuntgres: invalid extension owner metadata") }
 	identities := map[string]catalog.Descriptor{}
-	for _, d := range view.Descriptors() {
+	indexed := map[ids.ObjectAddress]bool{}
+	indexDescriptor := func(d catalog.Descriptor) bool {
+		if d == nil || indexed[d.Address()] {
+			return true
+		}
+		indexed[d.Address()] = true
 		m, err := OwnerIdentity(view, d)
 		if err == nil {
 			key := ownerIdentityKey(m)
 			if identities[key] != nil {
-				return invalid()
+				return false
 			}
 			identities[key] = d
+		}
+		return true
+	}
+	for _, d := range view.UnseededDescriptors() {
+		if !indexDescriptor(d) {
+			return invalid()
+		}
+	}
+	for addr := range view.ExtensionClaims() {
+		if !indexed[addr] {
+			if !indexDescriptor(view.Get(addr)) {
+				return invalid()
+			}
 		}
 	}
 	replacements := map[ids.ObjectAddress]catalog.Descriptor{}

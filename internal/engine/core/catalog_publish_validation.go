@@ -3,6 +3,7 @@ package core
 import (
 	"slices"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
@@ -116,4 +117,66 @@ func validateStoredDefinitions(read catalog.Read, relation *catalog.Relation) er
 		}
 	}
 	return nil
+}
+
+// validateStageInitialPrivileges validates initial privileges incrementally when
+// roles are unchanged and no existing relation's columns were altered/removed.
+func validateStageInitialPrivileges(s *CatalogStage, base *catalog.State, next catalog.Read, roles authorization.Read) error {
+	if s.RoleCandidateRecord != nil || len(s.Alter.final) != 0 || base == nil {
+		return catalog.ValidateInitialPrivileges(roles, next)
+	}
+	for address, d := range s.Descriptors() {
+		prev := base.Get(address)
+		if prev == nil {
+			continue
+		}
+		if prevRel, ok := prev.(*catalog.Relation); ok {
+			nextRel, okNext := d.(*catalog.Relation)
+			if !okNext || nextRel.RelationKind != prevRel.RelationKind || !slices.Equal(nextRel.Attributes, prevRel.Attributes) {
+				return catalog.ValidateInitialPrivileges(roles, next)
+			}
+		}
+		if rec := next.State().InitialPrivilege(address); rec != nil {
+			if err := catalog.ValidateInitialPrivilege(roles, next, address, rec); err != nil {
+				return err
+			}
+		}
+	}
+	for address := range s.Removals() {
+		prev := base.Get(address)
+		if prev == nil {
+			continue
+		}
+		if _, ok := prev.(*catalog.Relation); ok {
+			return catalog.ValidateInitialPrivileges(roles, next)
+		}
+		if rec := next.State().InitialPrivilege(address); rec != nil {
+			if err := catalog.ValidateInitialPrivilege(roles, next, address, rec); err != nil {
+				return err
+			}
+		}
+	}
+	for address, rec := range s.InitialPrivileges() {
+		if rec == nil {
+			continue
+		}
+		if err := catalog.ValidateInitialPrivilege(roles, next, address, rec); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStageSecurityLabels validates security labels incrementally when the
+// stage does not alter or remove any previously published descriptor.
+func validateStageSecurityLabels(s *CatalogStage, base *catalog.State, next catalog.Read) error {
+	if base == nil || s.RemovalCount() != 0 || len(s.Alter.final) != 0 {
+		return catalog.ValidateSecurityLabels(next)
+	}
+	for address := range s.Descriptors() {
+		if base.Get(address) != nil {
+			return catalog.ValidateSecurityLabels(next)
+		}
+	}
+	return catalog.ValidateSecurityLabelChanges(next, s.SecurityLabelChanges())
 }

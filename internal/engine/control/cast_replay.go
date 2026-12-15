@@ -116,7 +116,7 @@ rows:
 	walk := func(event dump.Event, node expr.Expr) {
 		walkMember(castConsumer{Event: event}, node)
 	}
-	for _, descriptor := range s.Catalog.Descriptors() {
+	for _, descriptor := range s.Catalog.UnseededDescriptors() {
 		switch d := descriptor.(type) {
 		case *catalog.Relation:
 			if v := stored.ViewOf(d); v != nil {

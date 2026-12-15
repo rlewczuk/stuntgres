@@ -13,7 +13,6 @@ import (
 	"stuntgres/internal/engine/table"
 )
 
-func isDumpForeign(d catalog.Descriptor) bool        { _, ok := d.(*catalog.ForeignObject); return ok }
 func isDumpForeignRelation(r *catalog.Relation) bool { return r.Foreign != nil }
 
 func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress, d catalog.Descriptor) error {

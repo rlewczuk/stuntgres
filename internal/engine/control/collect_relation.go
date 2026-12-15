@@ -25,8 +25,8 @@ type relationDumpContext struct {
 	owner     string
 }
 
-// dumpRelationCollector is one entry of the relation Collect table. As in
-// dumpCollectors, the first matching entry handles the relation.
+// dumpRelationCollector is one entry of the relation Collect table. The first
+// matching entry handles the relation.
 type dumpRelationCollector struct {
 	name    string // for tests and error context only
 	matches func(*catalog.Relation) bool

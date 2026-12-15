@@ -31,6 +31,12 @@ func (s *State) updateExtensionMembers(a ids.ObjectAddress, old, next Descriptor
 	}
 }
 
+// ExtensionClaims iterates, in unspecified order, the addresses of the
+// descriptors that claim an extension membership, with that extension.
+func (r Read) ExtensionClaims() iter.Seq2[ids.ObjectAddress, ids.ObjectAddress] {
+	return r.extensionClaims()
+}
+
 // extensionClaims iterates, in unspecified order, the addresses of the
 // descriptors that claim an extension membership, with that extension.
 func (r Read) extensionClaims() iter.Seq2[ids.ObjectAddress, ids.ObjectAddress] {

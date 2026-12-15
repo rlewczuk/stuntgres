@@ -56,7 +56,7 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 		}, true)
 		return failure
 	}
-	for _, descriptor := range s.Catalog.Descriptors() {
+	for _, descriptor := range s.Catalog.UnseededDescriptors() {
 		if ns, ok := s.Catalog.Namespace(descriptor.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}

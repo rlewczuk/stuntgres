@@ -138,7 +138,7 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 	}
 	// Recipe-owned pg_amop/pg_amproc rows are not extension members. Index
 	// their live identities before collecting ordinary family mutations.
-	for _, d := range source.State.Descriptors() {
+	for _, d := range source.Catalog.UnseededDescriptors() {
 		var recipe *catalog.Installation
 		if ext, ok := d.(*catalog.Extension); ok {
 			recipe = ext.Installation
@@ -156,7 +156,19 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 			c.recreatedFamilyMembers[address] = member
 		}
 	}
-	for a, d := range source.State.Descriptors() {
+	seenSeededExt := map[ids.ObjectAddress]bool{}
+	for _, extAddr := range source.Catalog.ExtensionClaims() {
+		if seenSeededExt[extAddr] || source.Catalog.Unseeded(extAddr) {
+			continue
+		}
+		seenSeededExt[extAddr] = true
+		if ext := source.State.Get(extAddr); ext != nil {
+			if err := c.collect(ctx, extAddr, ext); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for a, d := range source.Catalog.UnseededDescriptors() {
 		if err := c.collect(ctx, a, d); err != nil {
 			return nil, err
 		}
@@ -171,97 +183,87 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 	return c.Capture, nil
 }
 
-// dumpCollector is one entry of Dump's Collect table. The first entry whose
-// matches accepts a descriptor collects it; later entries never see it.
-type dumpCollector struct {
-	name    string // for tests and error context only
-	matches func(catalog.Descriptor) bool
-	collect func(context.Context, *dumpCollection, ids.ObjectAddress, catalog.Descriptor) error
-}
-
-// dumpCollectors lists the descriptor kinds Dump accepts, in check order.
-// A descriptor no entry matches is an unsupported kind.
-var dumpCollectors = [...]dumpCollector{
-	{"transform", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.Transform); return ok }, func(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-		pair := d.(*catalog.Transform)
-		if err := (catalog.TransformProvider{}).Validate(c.Catalog, pair); err != nil {
-			return err
-		}
-		c.Transforms = append(c.Transforms, pair)
-		return nil
-	}},
-	{"foreign object", isDumpForeign, collectForeignDump},
-	{"relation", isDumpRelation, collectRelationDump},
-	{"database", isDumpDatabase, collectDatabaseDump},
-	{"parameter", isDumpParameter, collectParameterDump},
-	{"tablespace", isDumpTablespace, collectTablespaceDump},
-	{"language", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.Language); return ok }, collectLanguageDump},
-	{"event trigger", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.EventTrigger); return ok }, collectEventTriggerDump},
-	{"subscription", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.Subscription); return ok }, collectSubscriptionDump},
-	{"replication origin", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.ReplicationOrigin); return ok }, collectReplicationOriginDump},
-	{"publication", isDumpPublication, collectPublicationDump},
-	{"large object", isDumpLargeObject, collectLargeObjectDump},
-	{"access method", isDumpAccessMethod, collectAccessMethodDump},
-	{"operator family", isDumpOperatorFamily, collectOperatorFamilyDump},
-	{"operator", isDumpOperator, collectOperatorDump},
-	{"cast", isDumpCast, collectCastDump},
-	{"procedure", isDumpProcedure, collectProcedureDump},
-	{"parser", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.TSParser); return ok }, collectParserDump},
-	{"configuration", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.TSConfiguration); return ok }, collectConfigurationDump},
-	{"text search", isDumpTextSearch, collectTextSearchDump},
-	{"extension", isDumpExtension, collectExtensionDump},
-	{"type", isDumpType, collectTypeDump},
-	{"collation", isDumpCollation, collectCollationDump},
-	{"conversion", isDumpConversion, collectConversionDump},
-	{"statistics", func(d catalog.Descriptor) bool { _, ok := d.(*catalog.Statistics); return ok }, collectStatisticsDump},
-	{"namespace", isDumpNamespace, collectNamespaceDump},
-}
-
 func temporaryDumpObject(state *catalog.State, d catalog.Descriptor) bool {
 	if ns, ok := d.(*catalog.Namespace); ok {
 		return ns.Temporary != (ids.SessionToken{})
 	}
-	ns, ok := state.Namespace(d.Namespace())
+	nsAddr := d.Namespace()
+	if nsAddr == (ids.ObjectAddress{}) || nsAddr.ObjectID == ids.PGCatalogNamespaceOID || nsAddr.ObjectID == ids.PublicNamespaceOID || nsAddr.ObjectID == ids.PGToastNamespaceOID {
+		return false
+	}
+	ns, ok := state.Namespace(nsAddr)
 	return ok && ns.Temporary != (ids.SessionToken{})
 }
 
-// collect hands one descriptor to the first matching Collect entry.
+// collect hands one descriptor to its Collect handler.
 // Objects in temporary namespaces are never dumped.
 func (c *dumpCollection) collect(ctx context.Context, a ids.ObjectAddress, d catalog.Descriptor) error {
 	if temporaryDumpObject(c.source.State, d) {
 		return nil
 	}
-	for _, collector := range dumpCollectors {
-		if collector.matches(d) {
-			return collector.collect(ctx, c, a, d)
+	switch d := d.(type) {
+	case *catalog.Procedure:
+		return collectProcedureDump(ctx, c, a, d)
+	case *catalog.Operator:
+		return collectOperatorDump(ctx, c, a, d)
+	case *catalog.Type:
+		return collectTypeDump(ctx, c, a, d)
+	case *catalog.Relation:
+		return collectRelationDump(ctx, c, a, d)
+	case *catalog.Cast:
+		return collectCastDump(ctx, c, a, d)
+	case *catalog.Collation:
+		return collectCollationDump(ctx, c, a, d)
+	case *catalog.Conversion:
+		return collectConversionDump(ctx, c, a, d)
+	case *catalog.OperatorClass, *catalog.OperatorFamily, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
+		return collectOperatorFamilyDump(ctx, c, a, d)
+	case *catalog.TSTemplate, *catalog.TSDictionary:
+		return collectTextSearchDump(ctx, c, a, d)
+	case *catalog.TSConfiguration:
+		return collectConfigurationDump(ctx, c, a, d)
+	case *catalog.TSParser:
+		return collectParserDump(ctx, c, a, d)
+	case *catalog.Namespace:
+		return collectNamespaceDump(ctx, c, a, d)
+	case *catalog.AccessMethod:
+		return collectAccessMethodDump(ctx, c, a, d)
+	case *catalog.Extension:
+		return collectExtensionDump(ctx, c, a, d)
+	case *catalog.Language:
+		return collectLanguageDump(ctx, c, a, d)
+	case *catalog.Database:
+		return collectDatabaseDump(ctx, c, a, d)
+	case *catalog.Tablespace:
+		return collectTablespaceDump(ctx, c, a, d)
+	case *catalog.Parameter:
+		return collectParameterDump(ctx, c, a, d)
+	case *catalog.LargeObject:
+		return collectLargeObjectDump(ctx, c, a, d)
+	case *catalog.ForeignObject:
+		return collectForeignDump(ctx, c, a, d)
+	case *catalog.Transform:
+		if err := (catalog.TransformProvider{}).Validate(c.Catalog, d); err != nil {
+			return err
 		}
+		c.Transforms = append(c.Transforms, d)
+		return nil
+	case *catalog.EventTrigger:
+		return collectEventTriggerDump(ctx, c, a, d)
+	case *catalog.Subscription:
+		return collectSubscriptionDump(ctx, c, a, d)
+	case *catalog.ReplicationOrigin:
+		return collectReplicationOriginDump(ctx, c, a, d)
+	case *catalog.Publication, *catalog.PublicationRelation, *catalog.PublicationNamespace:
+		return collectPublicationDump(ctx, c, a, d)
+	case *catalog.Statistics:
+		return collectStatisticsDump(ctx, c, a, d)
+	default:
+		if d.Kind() == ids.NamespaceObject {
+			return collectNamespaceDump(ctx, c, a, d)
+		}
+		return fmt.Errorf("stuntgres: unsupported catalog descriptor kind")
 	}
-	return fmt.Errorf("stuntgres: unsupported catalog descriptor kind")
-}
-
-func isDumpRelation(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Relation)
-	return ok
-}
-
-func isDumpDatabase(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Database)
-	return ok
-}
-
-func isDumpParameter(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Parameter)
-	return ok
-}
-
-func isDumpTablespace(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Tablespace)
-	return ok
-}
-
-func isDumpLargeObject(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.LargeObject)
-	return ok
 }
 
 func collectLargeObjectDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
@@ -275,46 +277,6 @@ func collectLargeObjectDump(_ context.Context, c *dumpCollection, _ ids.ObjectAd
 	c.LargeObjects = append(c.LargeObjects, object)
 	return nil
 }
-
-func isDumpOperator(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Operator)
-	return ok
-}
-
-func isDumpProcedure(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Procedure)
-	return ok
-}
-
-func isDumpTextSearch(d catalog.Descriptor) bool {
-	switch d.(type) {
-	case *catalog.TSTemplate, *catalog.TSDictionary:
-		return true
-	}
-	return false
-}
-
-func isDumpExtension(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Extension)
-	return ok
-}
-
-func isDumpType(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Type)
-	return ok
-}
-
-func isDumpCollation(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Collation)
-	return ok
-}
-
-func isDumpConversion(d catalog.Descriptor) bool {
-	_, ok := d.(*catalog.Conversion)
-	return ok
-}
-
-func isDumpNamespace(d catalog.Descriptor) bool { return d.Kind() == ids.NamespaceObject }
 
 func collectDatabaseDump(context.Context, *dumpCollection, ids.ObjectAddress, catalog.Descriptor) error {
 	return nil // Destination attachment authority is never serialized.
@@ -411,6 +373,16 @@ func collectProcedureDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 		return c.collectProvider(t)
 	}
 	if t.Builtin != nil {
+		if c.Catalog.SeedIdentical(t) &&
+			t.Owner == c.source.Bootstrap &&
+			t.Parallel == 0 &&
+			t.Rows == 0 &&
+			!t.SecurityDefiner &&
+			t.Configuration == nil &&
+			t.Namespace().ObjectID == ids.PGCatalogNamespaceOID &&
+			(t.Cost == 0 || t.Cost == routine.BuiltinRoutineCost(t.Builtin)) {
+			return nil
+		}
 		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
 			return err
 		}
@@ -574,7 +546,6 @@ func collectConversionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 	return nil
 }
 
-func isDumpAccessMethod(d catalog.Descriptor) bool { _, ok := d.(*catalog.AccessMethod); return ok }
 func collectAccessMethodDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	method := d.(*catalog.AccessMethod)
 	if err := catalog.Validate(catalog.AccessMethodProvider{}, c.Catalog, method); err != nil {

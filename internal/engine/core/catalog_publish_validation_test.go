@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
@@ -90,5 +91,84 @@ func TestValidateCatalogStageSecurityLabelScope(t *testing.T) {
 	removalStage.RecordSecurityLabel(keepKey, validRecord)
 	if _, err := e.ValidateCatalogStage(context.Background(), removalStage); err == nil {
 		t.Fatal("stage with descriptor removal accepted dangling security label")
+	}
+}
+
+func TestRestoreStageTerminalRevisionFrontier(t *testing.T) {
+	e := engine.New()
+	const terminal = ids.DefinitionRevision(^uint64(0))
+	addr := ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: catalog.BuiltinTablespaces[0].OID}
+	ts := *e.Catalog.State.Get(addr).(*catalog.Tablespace)
+	ts.ObjectRevision = terminal
+	e.Catalog.State.SetDescriptor(addr, &ts)
+
+	stage, err := e.RestoreStage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stage.Catalog.NextRevision(); got != terminal {
+		t.Fatalf("RestoreStage NextRevision() = %d, want terminal %d", got, terminal)
+	}
+}
+
+func TestValidateAndPublishCatalogStageInitialPrivileges(t *testing.T) {
+	e := engine.New()
+	enginetest.Run(t, e, "CREATE TABLE initpriv_scope(v integer)")
+
+	read := e.CatalogRead()
+	ref := enginetest.RoleTableRef(t, e, "initpriv_scope")
+	rel := read.MustRelation(ref.Address)
+	owner := e.RoleStore.Read(&e.Catalog.Owner, read, e.RoleStore.Published).BootstrapRef()
+	publicGrantee := authorization.ACLGrantee{Public: true}
+
+	validACL := authorization.ACLValue{
+		Explicit: true,
+		Entries: []authorization.ACLEntry{{
+			Grantee:    publicGrantee,
+			Grantor:    owner,
+			Privileges: authorization.SelectPrivilege,
+		}},
+	}
+	invalidMaskACL := authorization.ACLValue{
+		Explicit: true,
+		Entries: []authorization.ACLEntry{{
+			Grantee:    publicGrantee,
+			Grantor:    owner,
+			Privileges: authorization.ExecutePrivilege,
+		}},
+	}
+
+	// Fast path: invalid initial privilege mask is rejected by ValidateCatalogStage.
+	invalidStage := e.BeginCatalogStage(read)
+	invalidStage.RecordInitialPrivilege(ref.Address, 'e', invalidMaskACL)
+	if _, err := e.ValidateCatalogStage(context.Background(), invalidStage); err == nil {
+		t.Fatal("ValidateCatalogStage accepted invalid initial privilege mask")
+	}
+
+	// Fast path: valid initial privilege passes ValidateCatalogStage and PublishCatalogStage.
+	validStage := e.BeginCatalogStage(read)
+	validStage.RecordInitialPrivilege(ref.Address, 'e', validACL)
+	prepared, err := e.ValidateCatalogStage(context.Background(), validStage)
+	if err != nil {
+		t.Fatalf("ValidateCatalogStage rejected valid initial privilege: %v", err)
+	}
+	if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: read.Epoch()}); err != nil {
+		t.Fatalf("PublishCatalogStage rejected valid initial privilege: %v", err)
+	}
+	if e.CatalogRead().State().InitialPrivilege(ref.Address) == nil {
+		t.Fatal("published catalog missing recorded initial privilege")
+	}
+
+	// Fallback path: removing the relation without removing its initial privilege
+	// must be rejected on publish via full initial-privilege validation.
+	after := e.CatalogRead()
+	removalStage := e.BeginCatalogStage(after)
+	removalStage.RecordRawRemoval(ref, rel)
+	preparedRemoval, err := e.ValidateCatalogStage(context.Background(), removalStage)
+	if err == nil {
+		_, err = enginetest.PublishCatalog(e, preparedRemoval, core.PublishToken{Epoch: after.Epoch()})
+	}
+	if err == nil {
+		t.Fatal("ValidateCatalogStage/PublishCatalogStage accepted dangling initial privilege after relation removal")
 	}
 }
