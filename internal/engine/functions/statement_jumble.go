@@ -561,6 +561,7 @@ func (TriggerBuiltin) JumbleFields(s expr.StatementFields) { s.JumbleText("funct
 func (TriggerDepth) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.TriggerDepth") }
 func (TypeInquiry) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.TypeInquiry") }
 func (UUIDExtract) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.UUIDExtract") }
+func (UUIDSend) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.UUIDSend") }
 func (UUIDGeneration) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.UUIDGeneration") }
 func (VerifyHeapam) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.VerifyHeapam") }
 func (VersionInformation) JumbleFields(s expr.StatementFields) {

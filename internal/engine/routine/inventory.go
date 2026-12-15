@@ -1614,6 +1614,7 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{3421, ids.PGCatalogNamespaceOID, "sha384", "17"}, catalog.FunctionRoutine, 17, true, expr.Immutable, 's', false, 0, 0, functions.BinaryRoutineProvider, nil},
 	{catalog.RoutineIdentity{3422, ids.PGCatalogNamespaceOID, "sha512", "17"}, catalog.FunctionRoutine, 17, true, expr.Immutable, 's', false, 0, 0, functions.BinaryRoutineProvider, nil},
 	{catalog.RoutineIdentity{3432, ids.PGCatalogNamespaceOID, "gen_random_uuid", ""}, catalog.FunctionRoutine, 2950, true, expr.Volatile, 's', false, 0, 0, functions.UUIDRoutineProvider, nil},
+	{catalog.RoutineIdentity{2962, ids.PGCatalogNamespaceOID, "uuid_send", "2950"}, catalog.FunctionRoutine, 17, true, expr.Immutable, 's', false, 0, 0, functions.UUIDRoutineProvider, nil},
 	{catalog.RoutineIdentity{3445, ids.PGCatalogNamespaceOID, "pg_import_system_collations", "4089"}, catalog.FunctionRoutine, 23, true, expr.Volatile, 'u', false, 0, 0, functions.CatalogRoutineProvider, nil},
 	{catalog.RoutineIdentity{3448, ids.PGCatalogNamespaceOID, "pg_collation_actual_version", "26"}, catalog.FunctionRoutine, 25, true, expr.Volatile, 's', false, 0, 0, functions.CatalogRoutineProvider, nil},
 	{catalog.RoutineIdentity{3461, ids.PGCatalogNamespaceOID, "make_timestamp", "23,23,23,23,23,701"}, catalog.FunctionRoutine, 1114, true, expr.Immutable, 's', false, 0, 0, functions.DatetimeRoutineProvider, nil},

@@ -70,6 +70,7 @@ var irBuiltinFacts3 = []irBuiltinFact{
 	{2958, "uuid_gt", "uuid_gt", "INTERNAL", "INVOKER"},
 	{2959, "uuid_ne", "uuid_ne", "INTERNAL", "INVOKER"},
 	{2960, "uuid_cmp", "uuid_cmp", "INTERNAL", "INVOKER"},
+	{2962, "uuid_send", "uuid_send", "INTERNAL", "INVOKER"},
 	{2963, "uuid_hash", "uuid_hash", "INTERNAL", "INVOKER"},
 	{2971, "text", "booltext", "INTERNAL", "INVOKER"},
 	{2981, "record_eq", "record_eq", "INTERNAL", "INVOKER"},

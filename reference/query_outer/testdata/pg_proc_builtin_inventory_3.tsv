@@ -271,6 +271,7 @@
 2958	uuid_gt	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	2950 2950	\N	\N	\N	false	\N	uuid_gt	\N	false	\N
 2959	uuid_ne	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	16	2950 2950	\N	\N	\N	false	\N	uuid_ne	\N	false	\N
 2960	uuid_cmp	11	12	1	0	0	0	f	false	true	true	false	i	s	2	0	23	2950 2950	\N	\N	\N	false	\N	uuid_cmp	\N	false	\N
+2962	uuid_send	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	17	2950	\N	\N	\N	false	\N	uuid_send	\N	false	\N
 2963	uuid_hash	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	23	2950	\N	\N	\N	false	\N	uuid_hash	\N	false	\N
 2971	text	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	25	16	\N	\N	\N	false	\N	booltext	\N	false	\N
 2981	record_eq	11	12	1	0	0	0	f	false	false	true	false	i	s	2	0	16	2249 2249	\N	\N	\N	false	\N	record_eq	\N	false	\N

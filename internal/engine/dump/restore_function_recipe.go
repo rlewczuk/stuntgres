@@ -74,7 +74,7 @@ func RestoreFunctionRecipe(r parser.FunctionExpr) bool {
 	case "age", "isfinite", "overlaps", "date_trunc", "date_bin", "timezone", "date_add", "date_subtract":
 	case "justify_days", "justify_hours", "justify_interval":
 	case "make_date", "make_time", "make_timestamp", "make_timestamptz", "make_interval":
-	case "gen_random_uuid", "uuidv4", "uuidv7", "uuid_extract_timestamp", "uuid_extract_version":
+	case "gen_random_uuid", "uuidv4", "uuidv7", "uuid_send", "uuid_extract_timestamp", "uuid_extract_version":
 	case "abbrev", "host", "family", "masklen", "inet_same_family", "broadcast", "hostmask", "netmask", "network", "inet_merge", "set_masklen":
 	case "format", "concat", "concat_ws", "quote_ident", "quote_literal", "quote_nullable", "pg_client_encoding":
 	case "convert",

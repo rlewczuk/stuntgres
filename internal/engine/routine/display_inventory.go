@@ -1575,6 +1575,7 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	2958: {Language: catalog.InternalRoutineLanguage, Source: "uuid_gt"},
 	2959: {Language: catalog.InternalRoutineLanguage, Source: "uuid_ne"},
 	2960: {Language: catalog.InternalRoutineLanguage, Source: "uuid_cmp"},
+	2962: {Language: catalog.InternalRoutineLanguage, Source: "uuid_send"},
 	2963: {Language: catalog.InternalRoutineLanguage, Source: "uuid_hash"},
 	2971: {Language: catalog.InternalRoutineLanguage, Source: "booltext"},
 	2981: {Language: catalog.InternalRoutineLanguage, Source: "record_eq"},

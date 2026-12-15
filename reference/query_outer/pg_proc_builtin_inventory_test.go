@@ -314,8 +314,8 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// Array extrema add the released non-strict IMMUTABLE/parallel-safe
 	// ANYARRAY-to-ANYARRAY aggregate declarations 2050 (max) and 2051 (min)
 	// with prosrc='aggregate_dummy'.
-	if len(facts) != 2430 {
-		t.Fatalf("released represented overloads: got %d, want 2430", len(facts))
+	if len(facts) != 2431 {
+		t.Fatalf("released represented overloads: got %d, want 2431", len(facts))
 	}
 	return facts
 }
