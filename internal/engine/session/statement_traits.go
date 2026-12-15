@@ -298,7 +298,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t.EarlyStandaloneUtility = s.Mode == parser.DetachConcurrent
 	case *parser.AlterTableRenameConstraint:
 		t = schemaDefinition("ALTER TABLE")
-		t.Describe, t.EmptyDescription = DescribeEmpty, false
+		t.Describe = DescribeEmpty
 	case *parser.CreateRange, *parser.CreateEnum:
 		t = eventDefinition("CREATE TYPE")
 	case *parser.CreateComposite:
