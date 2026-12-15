@@ -345,9 +345,7 @@ func partitionAdoptionInterleavedFreshRecipe(t *testing.T, p *fixture.Pair, b fi
 	run(fixture.Exec("INSERT INTO pe_mid VALUES(3,'10.0.0.200','[3,7)')", 1))
 }
 
-// Establish empty invalidity before the admitted RANGE final membership.
-// LIST/HASH final TABLE ATTACH is an existing unimplemented adjacent surface,
-// not enabled by adoption. No trailing INDEX ATTACH may silently promote it.
+// Establish empty invalidity before RANGE attachment. No trailing INDEX ATTACH may promote it.
 func partitionAdoptionEmptyInvalidCompetingRecipe(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
 	run := partitionConstraintRun(t, p, b, prepared)
 	const definition = "EXCLUDE USING btree(tenant WITH =,id WITH =)"

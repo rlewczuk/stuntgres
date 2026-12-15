@@ -228,9 +228,6 @@ func TestReferencePartitionExclusionAdoptionDetachedFreshRecipe(t *testing.T) {
 		})
 	}
 	partitionExclusionCase(t, "equivalent_stale_and_retained_invalid_interleaving", partitionAdoptionInterleavedFreshRecipe)
-	// Final TABLE ATTACH is admitted only for RANGE. LIST/HASH target
-	// construction/replay remains covered by dropped_invalid_fresh_child below;
-	// this adoption cutover does not broaden their final ATTACH SQL surface.
 	partitionExclusionCase(t, "competing_empty_invalid_parent_RANGE", partitionAdoptionEmptyInvalidCompetingRecipe)
 	for _, method := range []string{"RANGE", "LIST", "HASH"} {
 		for _, covered := range []bool{false, true} {

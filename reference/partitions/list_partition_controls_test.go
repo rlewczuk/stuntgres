@@ -252,14 +252,13 @@ func TestReferenceListPartitionReplayBoundary(t *testing.T) {
 		run(fixture.Exec("INSERT INTO lp_replay VALUES(1,'one'),(7,'default')", 2))
 		referenceListReplayLocalCheck(t, p, b.DB, b.Recorder)
 		q := "ALTER TABLE lp_replay ATTACH PARTITION lp_candidate FOR VALUES IN(8)"
+		run(fixture.Exec(q, 0))
+		run(fixture.Exec("INSERT INTO lp_replay VALUES(8,'attached')", 1))
+		run(referenceRangeRows("SELECT k FROM lp_candidate", 8))
+		run(fixture.Select("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid WHERE c.relname='lp_candidate' AND i.inhparent='lp_replay'::regclass::oid", []string{"relname"}, []string{"NAME"}, [][]any{{"lp_candidate"}}))
 		if b.PG {
-			run(fixture.Exec(q, 0))
-			run(fixture.Exec("INSERT INTO lp_replay VALUES(8,'attached')", 1))
-			run(referenceRangeRows("SELECT k FROM lp_candidate", 8))
 			return
 		}
-		run(referenceRangeError(q, "0A000", "list partition attachment is unsupported", fixture.Diagnostic{}))
-		run(fixture.Select("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid WHERE c.relname='lp_candidate'", []string{"relname"}, []string{"NAME"}, nil))
 		var dump bytes.Buffer
 		if err := stuntgres.Dump(p.Ctx, p.Native, &dump); err != nil {
 			t.Fatal(err)
@@ -274,7 +273,7 @@ func TestReferenceListPartitionReplayBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		check := func() {
-			run(fixture.Select("SELECT k,payload FROM lp_replay ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(7), "default"}}))
+			run(fixture.Select("SELECT k,payload FROM lp_replay ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(7), "default"}, {int64(8), "attached"}}))
 			var redump bytes.Buffer
 			if err := stuntgres.Dump(p.Ctx, p.Native, &redump); err != nil || redump.String() != dump.String() {
 				t.Fatalf("restore changed retained catalog: %v\n%s", err, redump.String())
@@ -328,7 +327,7 @@ func TestReferenceListPartitionReplayBoundary(t *testing.T) {
 			if _, err := oracle.ExecContext(p.Ctx, dump.String()); err != nil {
 				t.Fatal("PostgreSQL rejected actual private LIST replay", err)
 			}
-			fixture.RunStep(t, p.Ctx, oracle, p.PostgresRecord, fixture.Select("SELECT k,payload FROM lp_replay ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(7), "default"}}))
+			fixture.RunStep(t, p.Ctx, oracle, p.PostgresRecord, fixture.Select("SELECT k,payload FROM lp_replay ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "one"}, {int64(7), "default"}, {int64(8), "attached"}}))
 			referenceListReplayLocalCheck(t, p, oracle, p.PostgresRecord)
 		}
 	})

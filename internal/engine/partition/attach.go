@@ -303,16 +303,13 @@ func AttachFrontier(
 }
 
 // CheckAttachTarget rejects ATTACH PARTITION on a relation that is not
-// partitioned, then LIST/HASH attachment outside a Restore replay.
+// partitioned, then HASH attachment outside a Restore replay.
 func CheckAttachTarget(parent *catalog.Relation, replay bool) error {
 	if parent.Partition == nil {
 		return attachKindError(parent)
 	}
 	if parent.Partition.Strategy == parser.PartitionHash && !replay {
 		return sqlstate.New("0A000", "hash partition attachment is unsupported")
-	}
-	if parent.Partition.Strategy == parser.PartitionList && !replay {
-		return sqlstate.New("0A000", "list partition attachment is unsupported")
 	}
 	return nil
 }
