@@ -316,14 +316,6 @@ func TestReferenceCastImplementedInventory(t *testing.T) {
 				if v.family == "" || v.category == "" || v.kind == "" {
 					t.Fatalf("unclassified inventory role %+v", v)
 				}
-				if v.name == "pg_snapshot" && !b.PG {
-					// The executable descriptor is guarded independently in sqltype.
-					// Native pg_type population is a separate, existing catalog gap.
-					q := "SELECT CAST($1 AS pg_snapshot) AS v"
-					fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, castResultStep(t, q, v, v.output, b.PG, v.seed))
-					// One real executable-value witness; no second route product.
-					continue
-				}
 				identity := comparisonSQLString(castInventoryIdentity(v)) + "::regtype"
 				if len(expressions)+3 > 32 {
 					flush()

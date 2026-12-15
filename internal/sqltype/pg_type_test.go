@@ -43,6 +43,10 @@ func TestPGTypeBuiltinFacts(t *testing.T) {
 		{1020, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "A", Element: Box, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
 		{2276, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{4, true, "i", "p"}, Kind: "p", Category: "P", Input: 2294, Output: 2295, Modifier: -1}},
 		{2281, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{8, true, "d", "p"}, Kind: "p", Category: "P", Input: 2304, Output: 2305, Modifier: -1}},
+		{TxidSnapshot, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "U", Input: 2939, Output: 2940, Receive: 2941, Send: 2942, Modifier: -1}},
+		{2949, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "A", Element: TxidSnapshot, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
+		{PgSnapshot, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "U", Input: 5055, Output: 5056, Receive: 5057, Send: 5058, Modifier: -1}},
+		{5039, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "A", Element: PgSnapshot, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
 	} {
 		got, ok := types[c.id].PGTypeMetadata()
 		if !ok || got != c.want {

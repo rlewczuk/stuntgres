@@ -240,6 +240,10 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		f = PGTypeMetadata{Kind: "b", Category: "U", Input: 5070, Output: 5081, Receive: 5082, Send: 5083}
 	case PgLSN:
 		f = PGTypeMetadata{Kind: "b", Category: "U", Input: 3229, Output: 3230, Receive: 3238, Send: 3239}
+	case TxidSnapshot:
+		f = PGTypeMetadata{Kind: "b", Category: "U", Input: 2939, Output: 2940, Receive: 2941, Send: 2942}
+	case PgSnapshot:
+		f = PGTypeMetadata{Kind: "b", Category: "U", Input: 5055, Output: 5056, Receive: 5057, Send: 5058}
 	case JSON:
 		f = PGTypeMetadata{Kind: "b", Category: "U", Input: 321, Output: 322, Receive: 323, Send: 324}
 	case XML:
