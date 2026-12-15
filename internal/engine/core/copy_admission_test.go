@@ -328,7 +328,7 @@ func TestCopyTextCopiedReservation(t *testing.T) {
 	if err := core.ScopeReserveCopy(scope); err != nil {
 		t.Fatal(err)
 	}
-	copied := *scope
+	copied := core.StatementScope{Owner: scope.Owner, Op: scope.Op, TxRef: scope.TxRef, CommandID: scope.CommandID, LockTicket: scope.LockTicket}
 	core.ScopeReleaseCopyReservation(&copied)
 	if scope.Owner.CopyLease != core.ScopeLeaseRef(scope) {
 		t.Fatal("copied scope released reservation")

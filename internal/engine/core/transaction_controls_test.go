@@ -306,7 +306,7 @@ func TestTransactionControlsCountersAndReferences(t *testing.T) {
 	ref := a.Transactions.Ref
 	foreignRef := enginetest.TransactionBegin(t, b)
 	op := enginetest.TransactionOperation(t, a)
-	copyOp := *op
+	copyOp := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	foreign := enginetest.TransactionOperation(t, b)
 	for _, bad := range []*session.Operation{nil, &copyOp, foreign} {
 		if _, err := e.Commit(bad, ref); err == nil {
@@ -616,7 +616,7 @@ func TestTransactionControlsMissingOperationAuthority(t *testing.T) {
 	enginetest.SessionSQL(t, a, "INSERT INTO t VALUES(1)")
 	ref, ticket, command := a.Transactions.Ref, a.Transactions.Ticket, a.Transactions.Command
 	op := enginetest.TransactionOperation(t, a)
-	nonmember := *op
+	nonmember := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	nonmember.Self = &nonmember
 	assertError := func(err error) {
 		t.Helper()

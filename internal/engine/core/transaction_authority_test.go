@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -57,7 +58,7 @@ func TestTransactionCopiedScopeStageViewAndSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	copyScope := *scope
+	copyScope := core.StatementScope{Owner: scope.Owner, Op: scope.Op, TxRef: scope.TxRef, CommandID: scope.CommandID, LockTicket: scope.LockTicket}
 	if err = copyScope.Finish(nil); err == nil {
 		t.Fatal("copied scope released owner serialization")
 	}

@@ -168,7 +168,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 			}
 			defer done()
 			auth := core.EngineBootstrapAuthorization(e, family.Owner)
-			host := schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
+			host := schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 			err = index.StageAlterOperatorFamily(host, auth, &parser.AlterOperatorFamily{Action: parser.AlterOperatorFamilyActionDrop, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: family.Name()}}}, Method: parser.Identifier{Text: "btree"}, Items: []parser.OperatorFamilyItem{
 				{Function: function, Number: "1", Association: []parser.TypeName{{Name: "integer"}}},
 				{Function: function, Number: "2", Association: []parser.TypeName{{Name: "integer"}}},
@@ -194,7 +194,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 		auth := core.EngineBootstrapAuthorization(e, family.Owner)
 		core.SetAuthorizationPathPrefix(&auth, family.Namespace())
 		auth.CatalogOwner = nil // Actual stale-authority rejection in referencePath/CanUse.
-		err = (schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}).CheckFamilyMemberDrop(auth, support.Address())
+		err = (schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}).CheckFamilyMemberDrop(auth, support.Address())
 		if err == nil || err.Error() != "stuntgres: foreign or stale authorization object" {
 			t.Fatalf("dependency-path error = %#v", err)
 		}
@@ -217,7 +217,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 		}
 		defer done()
 		cancel() // No timer, worker or scheduling-dependent cancellation window.
-		err = (schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}).CheckFamilyMemberDrop(core.EngineBootstrapAuthorization(e, family.Owner), support.Address())
+		err = (schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}).CheckFamilyMemberDrop(core.EngineBootstrapAuthorization(e, family.Owner), support.Address())
 		if err != context.Canceled {
 			t.Fatalf("closure error = %#v, want original context.Canceled", err)
 		}

@@ -51,36 +51,39 @@ func TestQueryJoinsPrivateVisibilityAndRepeatableRead(t *testing.T) {
 func TestQueryJoinsSecondLeafLockAndCancellation(t *testing.T) {
 	for _, prepare := range []bool{false, true} {
 		for _, cancelled := range []bool{false, true} {
-			e := engine.New()
-			holder := enginetest.StartSession(t, e, nil)
-			reader := enginetest.StartSession(t, e, nil)
-			for _, q := range []string{"CREATE TABLE a(k INT)", "CREATE TABLE b(k INT)", "INSERT INTO a VALUES(1)", "INSERT INTO b VALUES(1)"} {
-				enginetest.SessionSQL(t, holder, q)
-			}
-			tx := enginetest.TransactionBegin(t, holder)
-			enginetest.SessionSQL(t, holder, "LOCK TABLE b IN ACCESS EXCLUSIVE MODE")
-			ctx, cancel := context.WithCancel(context.Background())
-			done := enginetest.LockAsync(e, reader, ctx, "SELECT a.k FROM a JOIN b USING(k)", prepare)
-			enginetest.LockPending(t, e, 1)
-			aref := enginetest.CatalogRef(t, e, e.CatalogRead(), "a")
-			bref := enginetest.CatalogRef(t, e, e.CatalogRead(), "b")
-			lockState := e.Locks.Inspect()
-			first := lockState.Resources[lock.Resource{ObjectRef: aref}]
-			second := lockState.Resources[lock.Resource{ObjectRef: bref}]
-			admitted := first != nil && len(first.Holders) == 1 && second != nil && len(second.Pending) == 1
-			if !admitted {
-				t.Fatal("second-leaf wait did not retain first grant")
-			}
-			if cancelled {
-				cancel()
-				enginetest.LockAwait(t, done, context.Canceled)
-			}
-			enginetest.TransactionEnd(t, holder, tx, false)
-			if !cancelled {
-				enginetest.LockAwait(t, done, nil)
-				cancel()
-			}
-			enginetest.LockEmpty(t, e)
+			func() {
+				e := engine.New()
+				holder := enginetest.StartSession(t, e, nil)
+				reader := enginetest.StartSession(t, e, nil)
+				for _, q := range []string{"CREATE TABLE a(k INT)", "CREATE TABLE b(k INT)", "INSERT INTO a VALUES(1)", "INSERT INTO b VALUES(1)"} {
+					enginetest.SessionSQL(t, holder, q)
+				}
+				tx := enginetest.TransactionBegin(t, holder)
+				enginetest.SessionSQL(t, holder, "LOCK TABLE b IN ACCESS EXCLUSIVE MODE")
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				done := enginetest.LockAsync(e, reader, ctx, "SELECT a.k FROM a JOIN b USING(k)", prepare)
+				enginetest.LockPending(t, e, 1)
+				aref := enginetest.CatalogRef(t, e, e.CatalogRead(), "a")
+				bref := enginetest.CatalogRef(t, e, e.CatalogRead(), "b")
+				lockState := e.Locks.Inspect()
+				first := lockState.Resources[lock.Resource{ObjectRef: aref}]
+				second := lockState.Resources[lock.Resource{ObjectRef: bref}]
+				admitted := first != nil && len(first.Holders) == 1 && second != nil && len(second.Pending) == 1
+				if !admitted {
+					t.Fatal("second-leaf wait did not retain first grant")
+				}
+				if cancelled {
+					cancel()
+					enginetest.LockAwait(t, done, context.Canceled)
+				}
+				enginetest.TransactionEnd(t, holder, tx, false)
+				if !cancelled {
+					enginetest.LockAwait(t, done, nil)
+					cancel()
+				}
+				enginetest.LockEmpty(t, e)
+			}()
 		}
 	}
 }

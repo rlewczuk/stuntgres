@@ -30,7 +30,7 @@ func TestFDWCatalogOverlay(t *testing.T) {
 	e := engine.New()
 	base := e.CatalogRead()
 	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
-	wrapper := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: 40000}, ObjectRevision: 1, ObjectName: "unit_wrapper", Owner: owner, Options: []catalog.ForeignOption{{"a", "1"}}}
+	wrapper := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: 40000}, ObjectRevision: 1, ObjectName: "unit_wrapper", Owner: owner, Options: []catalog.ForeignOption{{Name: "a", Value: "1"}}}
 	server := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.ForeignServerClassID, ObjectID: 40001}, ObjectRevision: 1, ObjectName: "unit_server", Owner: owner, Wrapper: wrapper.Address()}
 	server.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.UsagePrivilege}}}
 	mapping := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.ForeignMappingClassID, ObjectID: 40002}, ObjectRevision: 1, Server: server.Address(), MappedRole: owner, MappedName: "postgres"}
@@ -118,7 +118,7 @@ func TestFDWCatalogOverlay(t *testing.T) {
 	alter := e.BeginCatalogStage(e.CatalogRead())
 	next := *wrapper
 	next.ObjectRevision++
-	next.Options = []catalog.ForeignOption{{"a", "candidate"}}
+	next.Options = []catalog.ForeignOption{{Name: "a", Value: "candidate"}}
 	if err = alter.Replace(&next); err != nil {
 		t.Fatal(err)
 	}

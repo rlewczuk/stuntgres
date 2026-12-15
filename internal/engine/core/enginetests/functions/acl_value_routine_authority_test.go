@@ -90,13 +90,13 @@ func TestACLValueRoutineOriginalAuthority(t *testing.T) {
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing selected original declaration", captured, err)
 			}
-			address := ids.ObjectAddress{ids.ProcedureClassID, tc.oid, 0}
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid, SubID: 0}
 			declaration := captured.Builtin
-			identity := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, catalog.ProcedureSignature(tc.signature)}
+			identity := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: catalog.ProcedureSignature(tc.signature)}
 			if declaration.Identity != identity || declaration.Kind != catalog.FunctionRoutine || declaration.Result != tc.result || !declaration.Strict || declaration.Volatility != tc.volatility || declaration.Parallel != 's' || declaration.ReturnsSet != tc.set || declaration.Defaults != 0 || declaration.Variadic != 0 || declaration.Providers != tc.provider {
 				t.Fatal("independent released full-IN declaration", declaration)
 			}
-			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ids.NamespaceClassID, 11, 0}) || captured.Name() != tc.name || string(captured.Signature) != tc.signature || captured.Result != tc.result || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != tc.volatility || captured.Revision() == 0 || len(captured.Body) != 0 {
+			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11, SubID: 0}) || captured.Name() != tc.name || string(captured.Signature) != tc.signature || captured.Result != tc.result || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != tc.volatility || captured.Revision() == 0 || len(captured.Body) != 0 {
 				t.Fatal("selected owned descriptor/no SQL helper body", captured)
 			}
 			original := append([]catalog.ExpressionDependency(nil), binder.Dependencies...)

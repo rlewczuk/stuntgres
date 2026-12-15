@@ -101,7 +101,7 @@ func TestExtensionProviderIdentity(t *testing.T) {
 	bad := *ext
 	bad.Members = slices.Clone(ext.Members)
 	bad.Members[1] = bad.Members[0]
-	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, &bad); err == nil {
+	if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(view, &bad); err == nil {
 		t.Fatal("duplicate members accepted")
 	}
 }

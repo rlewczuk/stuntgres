@@ -202,7 +202,7 @@ func TestStatementHostPrepareReplacement(t *testing.T) {
 	if err := scope.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
-	copied := *scope
+	copied := core.StatementScope{Owner: scope.Owner, Op: scope.Op, TxRef: scope.TxRef, CommandID: scope.CommandID, LockTicket: scope.LockTicket}
 	wantErrorText(t, copied.WriteHost().PrepareReplacement(b.Ref, old), "stuntgres: foreign or missing write stage")
 	scope.ForeignKeyActionAuth = &core.AuthorizationView{}
 	wantErrorText(t, scope.WriteHost().PrepareReplacement(b.Ref, old), "stuntgres: inactive statement scope")

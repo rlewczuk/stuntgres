@@ -37,7 +37,7 @@ func TestNotificationQueueAccountingPublication(t *testing.T) {
 			p := core.EnginePrepareNotificationPublication(e, sender, nil, events)
 			e.Mu.Lock()
 			oldHead := core.DatabaseClusterNotificationHead(e.Cluster)
-			oldState := core.PayloadNotifications(core.PayloadOf(remote)).State
+			oldState := core.PayloadNotificationsRef(core.PayloadOf(remote)).State
 			switch change {
 			case "head":
 				core.SetDatabaseClusterNotificationHead(e.Cluster, &session.NotificationQueuePosition{})
@@ -89,7 +89,7 @@ func TestNotificationQueueAccountingPublication(t *testing.T) {
 			e.Mu.Unlock()
 			t.Fatal("page fraction", got)
 		}
-		localState, remoteState := core.PayloadNotifications(core.PayloadOf(local)).State, core.PayloadNotifications(core.PayloadOf(remote)).State
+		localState, remoteState := core.PayloadNotificationsRef(core.PayloadOf(local)).State, core.PayloadNotificationsRef(core.PayloadOf(remote)).State
 		if localState.Pending == nil || remoteState.Pending != nil || remoteState.Ready.Back != nil || !remoteState.Unread || !core.PayloadNotificationsRef(core.PayloadOf(remote)).Used.Load() {
 			e.Mu.Unlock()
 			t.Fatal("foreign payload or missing cursor")
@@ -98,14 +98,14 @@ func TestNotificationQueueAccountingPublication(t *testing.T) {
 		// Cursor-only outer rollback releases a foreign hold even without Pending.
 		core.FinishNotificationBoundary(remote.Transactions)
 		e.Mu.Lock()
-		if core.PayloadNotifications(core.PayloadOf(remote)).State.Unread || core.EngineNotificationQueueUsageLocked(e) != 1.0/1048576 {
+		if core.PayloadNotificationsRef(core.PayloadOf(remote)).State.Unread || core.EngineNotificationQueueUsageLocked(e) != 1.0/1048576 {
 			e.Mu.Unlock()
 			t.Fatal("one release cleared another hold")
 		}
 		e.Mu.Unlock()
 		core.FinishNotificationBoundary(local.Transactions)
 		e.Mu.Lock()
-		if core.EngineNotificationQueueUsageLocked(e) != 0 || core.PayloadNotifications(core.PayloadOf(local)).State.Ready.Back == nil {
+		if core.EngineNotificationQueueUsageLocked(e) != 0 || core.PayloadNotificationsRef(core.PayloadOf(local)).State.Ready.Back == nil {
 			e.Mu.Unlock()
 			t.Fatal("Ready counted as backend pending")
 		}
@@ -117,14 +117,14 @@ func TestNotificationQueueAccountingPublication(t *testing.T) {
 		p = core.EnginePrepareNotificationPublication(e, sender, nil, events)
 		e.Mu.Lock()
 		core.EngineInstallNotificationPublicationLocked(e, p)
-		held := core.PayloadNotifications(core.PayloadOf(local)).State.Position
+		held := core.PayloadNotificationsRef(core.PayloadOf(local)).State.Position
 		usage := core.EngineNotificationQueueUsageLocked(e)
 		e.Mu.Unlock()
 		if _, ok, _, err := core.EnginePollNotification(e, local, nil); err != nil || !ok {
 			t.Fatal(ok, err)
 		}
 		e.Mu.Lock()
-		if !core.PayloadNotifications(core.PayloadOf(local)).State.Unread || core.PayloadNotifications(core.PayloadOf(local)).State.Position != held || core.EngineNotificationQueueUsageLocked(e) != usage {
+		if !core.PayloadNotificationsRef(core.PayloadOf(local)).State.Unread || core.PayloadNotificationsRef(core.PayloadOf(local)).State.Position != held || core.EngineNotificationQueueUsageLocked(e) != usage {
 			e.Mu.Unlock()
 			t.Fatal("Ready dequeue changed hold")
 		}
@@ -196,14 +196,14 @@ func TestNotificationQueueAccountingControls(t *testing.T) {
 	ref := enginetest.TransactionBegin(t, sender)
 	sender.Transactions.NotificationEvents = notificationAccountingBatch()
 	enginetest.TransactionEnd(t, sender, ref, true)
-	head, root := core.DatabaseClusterNotificationHead(e.Cluster), core.PayloadNotifications(core.PayloadOf(receiver)).State
+	head, root := core.DatabaseClusterNotificationHead(e.Cluster), core.PayloadNotificationsRef(core.PayloadOf(receiver)).State
 	if head == nil || root == nil || !root.Unread {
 		t.Fatal("missing committed roots")
 	}
 	if err := engine.Reset(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
-	if core.DatabaseClusterNotificationHead(e.Cluster) != head || core.PayloadNotifications(core.PayloadOf(receiver)).State != root || core.EngineNotificationQueueUsageLocked(e) != 1.0/1048576 {
+	if core.DatabaseClusterNotificationHead(e.Cluster) != head || core.PayloadNotificationsRef(core.PayloadOf(receiver)).State != root || core.EngineNotificationQueueUsageLocked(e) != 1.0/1048576 {
 		t.Fatal("catalog replacement changed live ephemeral roots")
 	}
 	fresh := engine.New()

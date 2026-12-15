@@ -29,7 +29,7 @@ func TestSessionPayloadHoldsRootResources(t *testing.T) {
 	if err := p.PreparedSQL.EndSession(peer.SessionToken, session.CleanClose); err == nil || p.PreparedSQL.Lookup("owned") != definition {
 		t.Fatal("foreign session could end prepared registry", err)
 	}
-	if core.PayloadNotifications(p).Session != s || core.EngineOf(core.PayloadNotifications(p).Session) != e {
+	if core.PayloadNotificationsRef(p).Session != s || core.EngineOf(core.PayloadNotificationsRef(p).Session) != e {
 		t.Fatal("payload listener is not bound to its session and the session's engine")
 	}
 	s.RequestEnd(session.CleanClose)
@@ -42,7 +42,7 @@ func TestSessionPayloadHoldsRootResources(t *testing.T) {
 	if core.PayloadOf(s) != p {
 		t.Fatal("session end replaced the payload")
 	}
-	if !core.PayloadNotifications(p).Ended {
+	if !core.PayloadNotificationsRef(p).Ended {
 		t.Fatal("session end did not end the payload listener")
 	}
 }

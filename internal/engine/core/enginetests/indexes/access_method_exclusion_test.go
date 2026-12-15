@@ -35,7 +35,7 @@ func TestAccessMethodExclusionDescriptorPrecedence(t *testing.T) {
 				defer e.DiscardCatalogStage(stage)
 				raw := &parser.ExclusionConstraint{Index: parser.CreateIndex{Method: selectedName, Keys: []parser.IndexKey{{Column: parser.Identifier{Text: "n"}}}}, Operators: []parser.ObjectName{ddlHostName("=")}}
 				e.Mu.Lock()
-				err := index.StageExclusion(tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, sqltype.InputEnvironment{}, &catalog.Relation{}, raw, false)
+				err := index.StageExclusion(tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, sqltype.InputEnvironment{}, &catalog.Relation{}, raw, false)
 				e.Mu.Unlock()
 				code, message := "42704", `access method "`+selectedName+`" does not exist`
 				if kind == "native_gin" {
@@ -83,7 +83,7 @@ func TestAccessMethodExclusionDescriptorPrecedence(t *testing.T) {
 			}
 			stage := e.BeginCatalogStage(before)
 			defer e.DiscardCatalogStage(stage)
-			h := tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
+			h := tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 			typ, _ := before.LookupType(sqltype.Int4)
 			raw := &parser.ExclusionConstraint{
 				Name:      parser.Identifier{Text: "am_exclusion_backing"},

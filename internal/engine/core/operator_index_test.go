@@ -24,7 +24,7 @@ func assertOperatorIndex(t *testing.T, state *catalog.State) {
 	want := make(map[catalog.OperatorNameKey]map[ids.ObjectAddress]bool)
 	for address, descriptor := range state.Descriptors() {
 		if operator, ok := descriptor.(*catalog.Operator); ok {
-			key := catalog.OperatorNameKey{operator.Namespace(), operator.Name()}
+			key := catalog.OperatorNameKey{Namespace: operator.Namespace(), Name: operator.Name()}
 			if want[key] == nil {
 				want[key] = make(map[ids.ObjectAddress]bool)
 			}
@@ -79,7 +79,7 @@ func TestUserOperatorIndexCopyOnWrite(t *testing.T) {
 	other := indexUnitOperator(90002, namespace, "#?#")
 	base := enginetest.CatalogStateFixture(0, map[ids.ObjectAddress]catalog.Descriptor{first.Address(): first, other.Address(): other}, map[ids.NameKey]ids.ObjectAddress{catalog.DescriptorNameKey(first): first.Address(), catalog.DescriptorNameKey(other): other.Address()})
 	base.SetOperatorNames(catalog.RebuildOperatorNames(base.Descriptors()))
-	key := catalog.OperatorNameKey{namespace, first.Name()}
+	key := catalog.OperatorNameKey{Namespace: namespace, Name: first.Name()}
 	// This unpublished fixture deliberately retains capacity and a sentinel
 	// outside its length: append must not overwrite a sibling's backing array.
 	backing := make([]ids.ObjectAddress, 4)
@@ -107,7 +107,7 @@ func TestUserOperatorIndexCopyOnWrite(t *testing.T) {
 	if backing[1] != other.Address() {
 		t.Fatal("child append overwrote shared spare capacity")
 	}
-	untouched := catalog.OperatorNameKey{namespace, other.Name()}
+	untouched := catalog.OperatorNameKey{Namespace: namespace, Name: other.Name()}
 	if &child.OperatorNames().Buckets[untouched][0] != &base.OperatorNames().Buckets[untouched][0] {
 		t.Fatal("untouched bucket copied")
 	}

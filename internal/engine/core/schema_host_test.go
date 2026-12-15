@@ -28,7 +28,7 @@ func TestDDLHostStageSchemaTableKeepsAuthority(t *testing.T) {
 	defer e.Mu.Unlock()
 	stage := e.BeginCatalogStage(auth.Catalog)
 	defer e.DiscardCatalogStage(stage)
-	h := schemacmds.SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
+	h := schemacmds.SchemaHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 	oid, err := h.AllocateOID()
 	if err != nil {
 		t.Fatal(err)

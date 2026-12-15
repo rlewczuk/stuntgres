@@ -20,9 +20,6 @@ func EngineExecuteSetting(x *Engine, op *session.Operation, stmt parser.Statemen
 	return x.executeSetting(op.Context(), op, stmt, count, implicit)
 }
 
-// PayloadNotifications returns x.notifications.
-func PayloadNotifications(x *sessionPayload) session.NotificationListener { return x.notifications }
-
 // PayloadNotificationsRef returns &x.notifications.
 func PayloadNotificationsRef(x *sessionPayload) *session.NotificationListener {
 	return &x.notifications

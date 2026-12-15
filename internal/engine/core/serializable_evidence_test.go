@@ -103,7 +103,7 @@ func TestSerializableEvidenceRejectsForeignStaleAndInvalidBeforeMutation(t *test
 	for _, kind := range []string{"foreign", "stale", "subobject", "row", "version", "transaction"} {
 		bad := ref
 		event := [1]visibility.SerializableWrite{{Row: 1, Version: 1}}
-		s := *scope
+		s := core.StatementScope{Owner: scope.Owner, Op: scope.Op, TxRef: scope.TxRef, CommandID: scope.CommandID, LockTicket: scope.LockTicket}
 		switch kind {
 		case "foreign":
 			bad = (&ids.Domain{}).Ref(bad.Epoch, bad.Address)

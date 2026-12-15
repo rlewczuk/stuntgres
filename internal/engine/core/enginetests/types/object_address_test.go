@@ -31,7 +31,7 @@ func TestObjectAddressAuthority(t *testing.T) {
 		}
 		if relation, ok := descriptor.(*catalog.Relation); ok {
 			for _, sub := range relation.Attributes {
-				column, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{1259, address.ObjectID, sub}, ids.SessionToken{})
+				column, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{ClassID: 1259, ObjectID: address.ObjectID, SubID: sub}, ids.SessionToken{})
 				if err != nil || !column.Found || len(column.Names) != 3 {
 					t.Fatal("column authority", address, sub, column, err)
 				}
@@ -43,21 +43,21 @@ func TestObjectAddressAuthority(t *testing.T) {
 		t.Fatal("released routine count", len(released))
 	}
 	for _, routine := range released {
-		identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{1255, routine.ID, 0}, ids.SessionToken{})
+		identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{ClassID: 1255, ObjectID: routine.ID, SubID: 0}, ids.SessionToken{})
 		if err != nil || !identity.Found || len(identity.Names) != 2 || identity.Names[1] != routine.Name {
 			t.Fatal("lookup-only routine authority", routine, identity, err)
 		}
 	}
 	for i := range sqltype.CastMetadataCount() {
 		fact, _ := sqltype.CastMetadataAt(i)
-		identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{2605, ids.OID(fact.OID), 0}, ids.SessionToken{})
+		identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{ClassID: 2605, ObjectID: ids.OID(fact.OID), SubID: 0}, ids.SessionToken{})
 		if err != nil || !identity.Found || len(identity.Names) != 1 || len(identity.Args) != 1 {
 			t.Fatal("cast owner", fact, identity, err)
 		}
 	}
 	for i := range sqltype.IndexClassMetadataCount() {
 		fact, _ := sqltype.IndexClassMetadataAt(i)
-		for _, a := range []ids.ObjectAddress{{2616, ids.OID(fact.OID), 0}, {2753, ids.OID(fact.Family), 0}} {
+		for _, a := range []ids.ObjectAddress{{ClassID: 2616, ObjectID: ids.OID(fact.OID), SubID: 0}, {ClassID: 2753, ObjectID: ids.OID(fact.Family), SubID: 0}} {
 			identity, err := regobj.IdentifyAddress(view, roles, nil, a, ids.SessionToken{})
 			if err != nil || !identity.Found || len(identity.Names) != 3 {
 				t.Fatal("index owner", fact, a, identity, err)
@@ -72,7 +72,7 @@ func objectAddressUnitRelation(t *testing.T) (*core.Engine, catalog.Read, *catal
 	view := e.CatalogRead()
 	view = view.WithState(catalog.CloneState(view.State()))
 	integer, _ := view.LookupType(sqltype.Int4)
-	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{1259, 48001, 0}, ObjectNamespace: ids.ObjectAddress{2615, 2200, 0}, ObjectName: "address_unit", ObjectRevision: 1, RelationKind: catalog.TableRelation, Columns: []catalog.Column{{Name: "a", Usage: integer.Usage()}, {Name: "c", Usage: integer.Usage()}}, Attributes: []int32{1, 3}, ColumnMeta: catalog.ColumnMetadata{HighWater: 3, Dropped: map[int32]catalog.AttributeMetadata{2: {Name: "........pg.dropped.2........", Number: 2, Dropped: true}}}}
+	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: 1259, ObjectID: 48001, SubID: 0}, ObjectNamespace: ids.ObjectAddress{ClassID: 2615, ObjectID: 2200, SubID: 0}, ObjectName: "address_unit", ObjectRevision: 1, RelationKind: catalog.TableRelation, Columns: []catalog.Column{{Name: "a", Usage: integer.Usage()}, {Name: "c", Usage: integer.Usage()}}, Attributes: []int32{1, 3}, ColumnMeta: catalog.ColumnMetadata{HighWater: 3, Dropped: map[int32]catalog.AttributeMetadata{2: {Name: "........pg.dropped.2........", Number: 2, Dropped: true}}}}
 	view.State().SetDescriptor(d.Address(), d)
 	view.State().BindName(catalog.DescriptorNameKey(d), d.Address())
 	return e, view, d
@@ -84,7 +84,7 @@ func TestObjectAddressIdentity(t *testing.T) {
 		sub  int32
 		name string
 	}{{1, "a"}, {3, "c"}, {2, "........pg.dropped.2........"}, {65538, "........pg.dropped.2........"}, {2147483647, "ctid"}, {-6, "tableoid"}} {
-		identity, err := regobj.IdentifyAddress(view, roles, []ids.ObjectAddress{d.Namespace()}, ids.ObjectAddress{1259, d.Address().ObjectID, tc.sub}, ids.SessionToken{})
+		identity, err := regobj.IdentifyAddress(view, roles, []ids.ObjectAddress{d.Namespace()}, ids.ObjectAddress{ClassID: 1259, ObjectID: d.Address().ObjectID, SubID: tc.sub}, ids.SessionToken{})
 		if err != nil || !identity.Found || identity.Names[2] != tc.name || identity.Name != "address_unit" {
 			t.Fatal(tc, identity, err)
 		}
@@ -103,7 +103,7 @@ func TestObjectAddressIdentity(t *testing.T) {
 		class, id ids.OID
 		name      string
 	}{{2606, 48010, "nn"}, {2606, 48011, "ck"}, {2606, 48012, "uk"}, {2606, 48013, "pk"}, {2606, 48014, "fk"}, {2606, 48015, "ex"}, {2604, 48016, "a"}, {2604, 48017, "c"}, {2618, 48018, "rule_unit"}, {3256, 48019, "policy_unit"}, {2618, 48022, "_RETURN"}} {
-		a := ids.ObjectAddress{tc.class, tc.id, 0}
+		a := ids.ObjectAddress{ClassID: tc.class, ObjectID: tc.id, SubID: 0}
 		identity, err := regobj.IdentifyAddress(view, roles, nil, a, ids.SessionToken{})
 		if err != nil || !identity.Found || identity.Names[2] != tc.name || regobj.OwnedAddressByName(d, tc.class, tc.name) != tc.id {
 			t.Fatal("owned definition roundtrip", tc, identity, err)
@@ -117,7 +117,7 @@ func TestObjectAddressIdentity(t *testing.T) {
 	}
 	typ := &catalog.Type{SQLType: domain, ObjectNamespace: d.Namespace(), DomainChecks: []catalog.DomainCheckConstraint{{OID: 48021, Name: "domain_ck"}}}
 	view.State().SetDescriptor(typ.Address(), typ)
-	identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{2606, 48021, 0}, ids.SessionToken{})
+	identity, err := regobj.IdentifyAddress(view, roles, nil, ids.ObjectAddress{ClassID: 2606, ObjectID: 48021, SubID: 0}, ids.SessionToken{})
 	if err != nil || !identity.Found || identity.Kind != "domain constraint" || !reflect.DeepEqual(identity.Args, []string{"domain_ck"}) {
 		t.Fatal(identity, err)
 	}

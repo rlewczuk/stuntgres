@@ -17,7 +17,7 @@ func notificationAwaitWait(t *testing.T, s *session.Session, ctx context.Context
 	t.Helper()
 	for ctx.Err() == nil {
 		core.EngineOf(s).Mu.Lock()
-		waiting := core.PayloadNotifications(core.PayloadOf(s)).Wake != nil
+		waiting := core.PayloadNotificationsRef(core.PayloadOf(s)).Wake != nil
 		core.EngineOf(s).Mu.Unlock()
 		if waiting {
 			return
@@ -70,7 +70,7 @@ func TestNotificationSessionLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			retired := core.PayloadNotifications(core.PayloadOf(receiver)).Ended && core.PayloadNotifications(core.PayloadOf(receiver)).State == nil && core.EngineNotifications(e)[receiver.SessionToken] == nil
+			retired := core.PayloadNotificationsRef(core.PayloadOf(receiver)).Ended && core.PayloadNotificationsRef(core.PayloadOf(receiver)).State == nil && core.EngineNotifications(e)[receiver.SessionToken] == nil
 			e.Mu.Unlock()
 			if !retired {
 				t.Fatal("physical recipient state retained")
@@ -104,7 +104,7 @@ func TestNotificationSessionLifecycle(t *testing.T) {
 			t.Fatal("repeat detach", err)
 		}
 		e.Mu.Lock()
-		retired := core.PayloadNotifications(core.PayloadOf(s)).Ended && core.PayloadNotifications(core.PayloadOf(s)).State == nil && core.EngineNotifications(e)[s.SessionToken] == nil
+		retired := core.PayloadNotificationsRef(core.PayloadOf(s)).Ended && core.PayloadNotificationsRef(core.PayloadOf(s)).State == nil && core.EngineNotifications(e)[s.SessionToken] == nil
 		e.Mu.Unlock()
 		if !retired {
 			t.Fatal("detach retained queue/registration")
@@ -126,11 +126,11 @@ func TestNotificationReceiveOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := core.PayloadNotifications(core.PayloadOf(receiver)).State
+	original := core.PayloadNotificationsRef(core.PayloadOf(receiver)).State
 	cancel()
 	got, err := core.EngineOf(receiver).WaitForNotification(op)
 	op.Done()
-	if !errors.Is(err, context.Canceled) || got != (session.Notification{}) || core.PayloadNotifications(core.PayloadOf(receiver)).State != original {
+	if !errors.Is(err, context.Canceled) || got != (session.Notification{}) || core.PayloadNotificationsRef(core.PayloadOf(receiver)).State != original {
 		t.Fatal("cancellation consumed ready data", got, err)
 	}
 	if got := notificationUnitReceive(t, receiver); got.Payload != "retained" {
@@ -195,7 +195,7 @@ func TestNotificationReceiveOwnership(t *testing.T) {
 		t.Fatal("lost queue batch", seen)
 	}
 	e.Mu.Lock()
-	queue := core.PayloadNotifications(core.PayloadOf(receiver)).State.Ready
+	queue := core.PayloadNotificationsRef(core.PayloadOf(receiver)).State.Ready
 	e.Mu.Unlock()
 	if queue.Front != nil || queue.Back != nil || queue.Offset != 0 {
 		t.Fatal("consumed links retained a batch")
@@ -214,7 +214,7 @@ func TestNotificationBatchOwnership(t *testing.T) {
 	}
 	enginetest.TransactionEnd(t, sender, ref, true)
 	e.Mu.Lock()
-	left, right := core.PayloadNotifications(core.PayloadOf(a)).State.Ready.Back, core.PayloadNotifications(core.PayloadOf(b)).State.Ready.Back
+	left, right := core.PayloadNotificationsRef(core.PayloadOf(a)).State.Ready.Back, core.PayloadNotificationsRef(core.PayloadOf(b)).State.Ready.Back
 	shared := left != nil && right != nil && left != right && &left.Batch[0] == &right.Batch[0]
 	e.Mu.Unlock()
 	if !shared {

@@ -213,7 +213,7 @@ func TestTransactionReferencesCountersAndPrecancel(t *testing.T) {
 			t.Fatal("foreign ref")
 		}
 	}
-	copyOp := *op
+	copyOp := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	for _, bad := range []*session.Operation{nil, &copyOp, enginetest.TransactionOperation(t, b)} {
 		if _, err := e.Commit(bad, ref); err == nil {
 			t.Fatal("foreign/copy operation")

@@ -39,7 +39,7 @@ func plUnitTypeStage(t *testing.T, e *core.Engine, op *session.Operation, q stri
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	host := typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
+	host := typecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
 	switch s := syntax.(type) {
 	case *parser.CreateDomain:
 		err = typedef.StageCreateDomainLocked(host, auth, s, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
@@ -453,7 +453,7 @@ func plUnitAssignmentQueryOrigins(t *testing.T) {
 		var stage *core.CatalogStage
 		if err == nil {
 			stage = e.BeginCatalogStage(auth.Catalog)
-			err = routine.StageCreateFunction(schemacmds.RoutineHost{core.DDLHost{E: e, Op: s.Op, CatalogStage: stage}}, auth, raw, sqltype.InputEnvironment{})
+			err = routine.StageCreateFunction(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: s.Op, CatalogStage: stage}}, auth, raw, sqltype.InputEnvironment{})
 		}
 		e.Mu.Unlock()
 		if err != nil {

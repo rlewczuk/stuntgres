@@ -78,7 +78,7 @@ func TestNotificationPublicationAtomicity(t *testing.T) {
 				if catalog {
 					changes = session.NewJournal()
 				}
-				original, frontier, root := e.Catalog.State, e.Visibility.CommitSeq(), core.PayloadNotifications(core.PayloadOf(receiver)).State
+				original, frontier, root := e.Catalog.State, e.Visibility.CommitSeq(), core.PayloadNotificationsRef(core.PayloadOf(receiver)).State
 				head := core.DatabaseClusterNotificationHead(e.Cluster)
 				switch failure {
 				case "cancel":
@@ -96,7 +96,7 @@ func TestNotificationPublicationAtomicity(t *testing.T) {
 					if err == nil {
 						t.Fatal("failed preflight published")
 					}
-					if core.PayloadNotifications(core.PayloadOf(receiver)).State != root || e.Catalog.State != original || e.Visibility.CommitSeq() != frontier || core.DatabaseClusterNotificationHead(e.Cluster) != head {
+					if core.PayloadNotificationsRef(core.PayloadOf(receiver)).State != root || e.Catalog.State != original || e.Visibility.CommitSeq() != frontier || core.DatabaseClusterNotificationHead(e.Cluster) != head {
 						t.Fatal("partial catalog/notification installation")
 					}
 					return
@@ -155,7 +155,7 @@ func TestNotificationPublicationRoots(t *testing.T) {
 			notificationUnitListen(t, r)
 			ref := enginetest.TransactionBegin(t, s)
 			s.Transactions.NotificationEvents = []session.Notification{{PID: uint64(s.SessionToken.ID()), Channel: "unit", Payload: "after"}}
-			replacement := *core.PayloadNotifications(core.PayloadOf(r)).State
+			replacement := *core.PayloadNotificationsRef(core.PayloadOf(r)).State
 			replacement.Ready = replacement.Ready.Append([]session.Notification{{PID: 999, Channel: "unit", Payload: "before"}})
 			ctx := &notificationRootContext{Context: context.Background(), engine: e, resource: core.PayloadNotificationsRef(core.PayloadOf(r)), replacement: &replacement}
 			op := enginetest.TransactionOperation(t, s)
@@ -176,7 +176,7 @@ func TestNotificationPublicationRoots(t *testing.T) {
 				}
 			}
 			e.Mu.Lock()
-			queue := core.PayloadNotifications(core.PayloadOf(r)).State.Ready
+			queue := core.PayloadNotificationsRef(core.PayloadOf(r)).State.Ready
 			e.Mu.Unlock()
 			if queue.Front != nil || queue.Back != nil {
 				t.Fatal("retry duplicated delivery")
@@ -193,9 +193,9 @@ func TestNotificationPublicationRoots(t *testing.T) {
 			e.Mu.Lock()
 			switch change {
 			case "busy":
-				core.PayloadNotificationsRef(core.PayloadOf(r)).Busy = !core.PayloadNotifications(core.PayloadOf(r)).Busy
+				core.PayloadNotificationsRef(core.PayloadOf(r)).Busy = !core.PayloadNotificationsRef(core.PayloadOf(r)).Busy
 			case "dequeue":
-				next := *core.PayloadNotifications(core.PayloadOf(r)).State
+				next := *core.PayloadNotificationsRef(core.PayloadOf(r)).State
 				core.PayloadNotificationsRef(core.PayloadOf(r)).State = &next
 			case "registration":
 				delete(core.EngineNotifications(e), r.SessionToken)
@@ -258,7 +258,7 @@ func TestNotificationIdentityAndAssignment(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if core.EngineNotifications(e) != nil || core.PayloadNotifications(core.PayloadOf(s)).State != nil || core.PayloadNotifications(core.PayloadOf(s)).Wake != nil {
+	if core.EngineNotifications(e) != nil || core.PayloadNotificationsRef(core.PayloadOf(s)).State != nil || core.PayloadNotificationsRef(core.PayloadOf(s)).Wake != nil {
 		t.Fatal("unused feature allocated queue state")
 	}
 	before := e.Visibility.LastAssignedXID()
@@ -356,8 +356,8 @@ func TestNotificationPreparedOriginProgress(t *testing.T) {
 				}
 			}
 			e.Mu.Lock()
-			_, kept := core.PayloadNotifications(core.PayloadOf(finisher)).State.Channels["unit"]
-			_, stolen := core.PayloadNotifications(core.PayloadOf(finisher)).State.Channels["origin-only"]
+			_, kept := core.PayloadNotificationsRef(core.PayloadOf(finisher)).State.Channels["unit"]
+			_, stolen := core.PayloadNotificationsRef(core.PayloadOf(finisher)).State.Channels["origin-only"]
 			e.Mu.Unlock()
 			if !kept || stolen {
 				t.Fatal("detached completion changed finisher subscriptions")

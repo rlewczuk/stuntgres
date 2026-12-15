@@ -33,7 +33,7 @@ func TestCompositeExprFieldAndNull(t *testing.T) {
 	e := engine.New()
 	view := e.CatalogRead()
 	integer, _ := view.LookupType(sqltype.Int4)
-	shape, err := sqltype.RecordShape([]sqltype.CompositeMember{{1, "f1", integer.Usage()}, {7, "f2", integer.Usage()}})
+	shape, err := sqltype.RecordShape([]sqltype.CompositeMember{{Attribute: 1, Name: "f1", Usage: integer.Usage()}, {Attribute: 7, Name: "f2", Usage: integer.Usage()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,11 +142,11 @@ func TestCompositeExprAssignmentPaths(t *testing.T) {
 	e := engine.New()
 	b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
 	integer := b.Type(sqltype.Int4)
-	pair, err := sqltype.Composite(50000, "pair", "pair", 50001, []sqltype.CompositeMember{{1, "i", integer.Usage()}, {7, "j", integer.Usage()}})
+	pair, err := sqltype.Composite(50000, "pair", "pair", 50001, []sqltype.CompositeMember{{Attribute: 1, Name: "i", Usage: integer.Usage()}, {Attribute: 7, Name: "j", Usage: integer.Usage()}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	outer, err := sqltype.Composite(50002, "outer_pair", "outer_pair", 50003, []sqltype.CompositeMember{{3, "p", pair.Usage()}, {8, "n", integer.Usage()}})
+	outer, err := sqltype.Composite(50002, "outer_pair", "outer_pair", 50003, []sqltype.CompositeMember{{Attribute: 3, Name: "p", Usage: pair.Usage()}, {Attribute: 8, Name: "n", Usage: integer.Usage()}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -577,7 +577,7 @@ func (r Runtime) ForeignKeyComparisons(
 	}
 	comparisons := make([]pgcatalog.ForeignKeyComparison, len(bound))
 	for i, comparison := range bound {
-		comparisons[i] = pgcatalog.ForeignKeyComparison{comparison.Child, comparison.Parent, comparison.Comparison}
+		comparisons[i] = pgcatalog.ForeignKeyComparison{Child: comparison.Child, Parent: comparison.Parent, Comparison: comparison.Comparison}
 	}
 	return comparisons, nil
 }

@@ -187,8 +187,8 @@ func TestSavepointsOperationAuthority(t *testing.T) {
 	controlsRequire(t, a, "BEGIN")
 	controlsRequire(t, a, "SAVEPOINT s")
 	op := enginetest.TransactionOperation(t, a)
-	copyOp := *op
-	missing := *op
+	copyOp := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
+	missing := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	missing.Self = &missing
 	done := enginetest.TransactionOperation(t, a)
 	done.Done()

@@ -19,7 +19,7 @@ import (
 func identityMultiUnitTuple(e *core.Engine, row ids.RowID) lock.MultiTuple {
 	resource := blockingUnitResource(e)
 	resource.Row = row
-	return lock.MultiTuple{resource, ids.VersionID(row)}
+	return lock.MultiTuple{Resource: resource, Version: ids.VersionID(row)}
 }
 func identityMultiGrant(t *testing.T, e *core.Engine, owner *lock.Ticket, tuple lock.MultiTuple, mode lock.Mode) {
 	t.Helper()

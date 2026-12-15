@@ -53,11 +53,11 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, invalid := range [][]pgcatalog.Registration{
-		{{1247, capturePGType}, {1247, capturePGAttribute}},
-		{{pgcatalog.StatioAllIndexesOID, capturePGType}, {pgcatalog.ProgressVacuumOID, capturePGAttribute}},
-		{{pgcatalog.LocksOID, capturePGType}},
-		{{12048, capturePGType}},
-		{{1247, nil}},
+		{{OID: 1247, Produce: capturePGType}, {OID: 1247, Produce: capturePGAttribute}},
+		{{OID: pgcatalog.StatioAllIndexesOID, Produce: capturePGType}, {OID: pgcatalog.ProgressVacuumOID, Produce: capturePGAttribute}},
+		{{OID: pgcatalog.LocksOID, Produce: capturePGType}},
+		{{OID: 12048, Produce: capturePGType}},
+		{{OID: 1247, Produce: nil}},
 	} {
 		if validateCatalogSourceProducers(invalid) == nil {
 			t.Fatal("ambiguous or missing dispatch ownership accepted")

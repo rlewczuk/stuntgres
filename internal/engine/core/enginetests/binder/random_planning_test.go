@@ -80,7 +80,7 @@ func TestRandomBinderRetainsStrictNullChildren(t *testing.T) {
 				t.Fatal("binding discarded row dependence")
 			}
 			captured, err := routine.ExpressionRoutineDescriptor(call)
-			address := ids.ObjectAddress{ids.ProcedureClassID, tc.oid, 0}
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid, SubID: 0}
 			if err != nil || captured == nil || captured.Address() != address || string(captured.Signature) != tc.signature || captured.Builtin == nil || !captured.Strict || captured.Volatility != expr.Volatile {
 				t.Fatal("full selected strict volatile declaration", captured, err)
 			}

@@ -81,12 +81,12 @@ func TestDriverBatchOwnerPromotionAndAdmission(t *testing.T) {
 	}
 	enginetest.TransactionRows(t, b, "SELECT v FROM t")
 	first := m.scope
-	copy := *first
+	copy := core.StatementScope{Owner: first.Owner, Op: first.Op, TxRef: first.TxRef, CommandID: first.CommandID, LockTicket: first.LockTicket}
 	if _, err := copy.NextStatement(); err == nil {
 		t.Fatal("copied scope authority")
 	}
 	originalOperation := m.scope.Op
-	copiedOperation := *originalOperation
+	copiedOperation := session.Operation{Self: originalOperation.Self, Session: originalOperation.Session, Ctx: originalOperation.Ctx, Lease: originalOperation.Lease, ReplaySlot: originalOperation.ReplaySlot}
 	m.scope.Op = &copiedOperation
 	_, foreignErr := m.scope.NextStatement()
 	m.scope.Op = originalOperation

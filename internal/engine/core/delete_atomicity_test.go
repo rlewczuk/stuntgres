@@ -201,7 +201,7 @@ func TestDeleteCoreStageAuthority(t *testing.T) {
 	scope, b, source := deleteProbeScope(t, s)
 	version := source.Heap.Committed[0]
 	candidate := visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: version.Row, Version: version.Version, Ordinal: 0}
-	copiedScope := *scope
+	copiedScope := core.StatementScope{Owner: scope.Owner, Op: scope.Op, TxRef: scope.TxRef, CommandID: scope.CommandID, LockTicket: scope.LockTicket}
 	if err := core.ScopeAcquireRow(&copiedScope, candidate); err == nil {
 		t.Fatal("copied scope acquired a row")
 	}

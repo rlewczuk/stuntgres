@@ -224,7 +224,7 @@ func TestSessionTransferDrainAndOrder(t *testing.T) {
 	if _, err = op.Attach(session.ResourceKind(255), &sessionOwner{fn: func(ids.SessionToken, session.EndReason) error { return nil }}); err == nil {
 		t.Fatal("unknown kind")
 	}
-	copyOp := *op
+	copyOp := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	copyOp.Done()
 	if _, err = e.Describe(&copyOp, enginetest.Statement(t, "SHOW application_name")); err == nil {
 		t.Fatal("copied lease")

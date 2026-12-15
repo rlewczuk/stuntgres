@@ -173,7 +173,7 @@ func TestOperationPartitionIndexReplayAuthority(t *testing.T) {
 			}
 			healthy := func() { check("prior authority", op, auth, raw, d, true) }
 			healthy()
-			copied := *op
+			copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 			check("copied", &copied, auth, raw, d, false)
 			copied.Self = &copied
 			check("self-restamped", &copied, auth, raw, d, false)

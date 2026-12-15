@@ -113,7 +113,7 @@ func CatalogSourceTemporaryOwner(auth AuthorizationView) ids.SessionToken {
 func (r *catalogRuntime) CursorCount() int { return len(r.cursors.Entries) }
 func (r *catalogRuntime) VisitCursors(visit func(pgcatalog.CursorFact) error) error {
 	for name, cursor := range r.cursors.Entries {
-		if err := visit(pgcatalog.CursorFact{name, cursor.statement, cursor.hold, cursor.scroll, cursor.created}); err != nil {
+		if err := visit(pgcatalog.CursorFact{Name: name, Statement: cursor.statement, Hold: cursor.hold, Scroll: cursor.scroll, Created: cursor.created}); err != nil {
 			return err
 		}
 	}

@@ -195,10 +195,10 @@ func TestStatementTimeoutAdmissionAuthority(t *testing.T) {
 			case "foreign":
 				target = engine.New()
 			case "copied":
-				copied := *op
+				copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 				op = &copied
 			case "forged_member":
-				copied := *op
+				copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 				copied.Self = &copied
 				op = &copied
 			case "forged_self":

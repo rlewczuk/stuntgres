@@ -325,7 +325,7 @@ func TestArrayRandomStrictNullOriginalAuthority(t *testing.T) {
 	before := arrayStrictNullSnapshot(t, call)
 	manifest := append([]catalog.ExpressionDependency(nil), binder.Dependencies...)
 	captured, err := routine.ExpressionRoutineDescriptor(node)
-	if err != nil || captured == nil || captured.Address() != (ids.ObjectAddress{ids.ProcedureClassID, 6216, 0}) || string(captured.Signature) != "2277,23" || captured.Result != 2277 || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Volatile || captured.Builtin == nil || !exec.StrictScalarRoutine(captured) {
+	if err != nil || captured == nil || captured.Address() != (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 6216, SubID: 0}) || string(captured.Signature) != "2277,23" || captured.Result != 2277 || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Volatile || captured.Builtin == nil || !exec.StrictScalarRoutine(captured) {
 		t.Fatal("selected array_sample IN(anyarray,integer) strict volatile scalar declaration", captured, err)
 	}
 	builtin := captured.Builtin
