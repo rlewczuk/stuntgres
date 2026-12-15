@@ -4,10 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"runtime"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
+	"time"
 )
 
 func inheritanceQueryLocks(t *testing.T, body func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn, *sql.Conn, bool)) {
@@ -44,55 +43,65 @@ func inheritanceQueryWait(t *testing.T, p *fixture.Pair, b fixture.Backend, hold
 		fixture.RowWait(t, ctx, waiter, holder)
 		return
 	}
-	profiles := make([]runtime.StackRecord, 128)
 	var early <-chan fixture.RelationOutcome
 	if len(completed) != 0 {
 		early = completed[0]
 	}
-	for ctx.Err() == nil {
+	failEarly := func(out fixture.RelationOutcome) {
+		if out.Err != nil {
+			t.Fatalf("inheritance scanner exited before row-lock park: %v", out.Err)
+		}
+		var values []int64
+		if out.Rows != nil {
+			for out.Rows.Next() {
+				var value int64
+				if err := out.Rows.Scan(&value); err != nil {
+					t.Fatal("early scanner row", err)
+				}
+				values = append(values, value)
+			}
+			err := out.Rows.Err()
+			out.Rows.Close()
+			if err != nil {
+				t.Fatal("early scanner rows", err)
+			}
+		}
+		t.Fatalf("inheritance scanner completed before row-lock park: returnedRows=%t values=%v", out.Rows != nil, values)
+	}
+	stacks := make([]byte, 64<<10)
+	symbols := [][]byte{[]byte("(*relationRequest).wait"), []byte("LockOperation")}
+	var poll *time.Timer
+	defer func() {
+		if poll != nil {
+			poll.Stop()
+		}
+	}()
+	for {
 		select {
 		case out := <-early:
-			if out.Err != nil {
-				t.Fatalf("inheritance scanner exited before row-lock park: %v", out.Err)
-			}
-			var values []int64
-			if out.Rows != nil {
-				for out.Rows.Next() {
-					var value int64
-					if err := out.Rows.Scan(&value); err != nil {
-						t.Fatal("early scanner row", err)
-					}
-					values = append(values, value)
-				}
-				err := out.Rows.Err()
-				out.Rows.Close()
-				if err != nil {
-					t.Fatal("early scanner rows", err)
-				}
-			}
-			t.Fatalf("inheritance scanner completed before row-lock park: returnedRows=%t values=%v", out.Rows != nil, values)
+			failEarly(out)
+		case <-ctx.Done():
+			t.Fatalf("native inheritance lock request did not park: %v\n%s", ctx.Err(), stacks)
 		default:
 		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
+		var observed bool
+		observed, stacks = fixture.NativeOperationStackForTest(t, stacks, symbols...)
+		if observed {
+			return
 		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			for {
-				frame, more := frames.Next()
-				if strings.Contains(frame.Function, ".(*relationRequest).wait") {
-					return
-				}
-				if !more {
-					break
-				}
-			}
+		if poll == nil {
+			poll = time.NewTimer(time.Millisecond)
+		} else {
+			poll.Reset(time.Millisecond)
 		}
-		runtime.Gosched()
+		select {
+		case out := <-early:
+			failEarly(out)
+		case <-ctx.Done():
+			t.Fatalf("native inheritance lock request did not park: %v\n%s", ctx.Err(), stacks)
+		case <-poll.C:
+		}
 	}
-	t.Fatal("native inheritance lock request did not park", ctx.Err())
 }
 
 func TestReferenceInheritanceQueryRowMarks(t *testing.T) {

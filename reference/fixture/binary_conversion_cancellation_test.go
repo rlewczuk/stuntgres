@@ -393,8 +393,8 @@ func TestReferenceFixtureNativeOperationStackScopedToTest(t *testing.T) {
 	if found, _ := nativeOperationStack(stacks, sym); !found {
 		t.Fatal("expected unscoped nativeOperationStack to see decoy goroutine")
 	}
-	if found, _ := nativeOperationStackForTest(t, stacks, sym); found {
-		t.Fatal("nativeOperationStackForTest matched another test's goroutine")
+	if found, _ := NativeOperationStackForTest(t, stacks, sym); found {
+		t.Fatal("NativeOperationStackForTest matched another test's goroutine")
 	}
 
 	ownStarted := make(chan struct{})
@@ -412,8 +412,8 @@ func TestReferenceFixtureNativeOperationStackScopedToTest(t *testing.T) {
 	}()
 
 	t.Run("subtest", func(t *testing.T) {
-		if found, _ := nativeOperationStackForTest(t, stacks, sym); !found {
-			t.Fatal("nativeOperationStackForTest missed worker registered by parent test")
+		if found, _ := NativeOperationStackForTest(t, stacks, sym); !found {
+			t.Fatal("NativeOperationStackForTest missed worker registered by parent test")
 		}
 	})
 }

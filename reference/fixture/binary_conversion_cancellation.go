@@ -289,6 +289,13 @@ func trackedWorkerPrefixes(t *testing.T) [][]byte {
 	return prefixes
 }
 
+// NativeOperationStackForTest matches live frames from a worker goroutine
+// registered to t's top-level test, preventing cross-test matches under
+// quick-mode parallelism.
+func NativeOperationStackForTest(t *testing.T, stacks []byte, symbols ...[]byte) (bool, []byte) {
+	return nativeOperationStackForTest(t, stacks, symbols...)
+}
+
 // nativeOperationStackForTest matches live frames from a worker goroutine
 // registered to t's top-level test, preventing cross-test matches under
 // quick-mode parallelism.
