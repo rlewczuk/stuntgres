@@ -149,3 +149,10 @@ tests the Python tools.
 - `scripts/perf_steplog install|remove|subset|same` installs a temporary
   `fixture.RunStep`/SQL logger (never commit it) and proves that a test dedupe
   keeps every step (`subset`) or that a refactor changes none (`same`).
+
+`make quickcheck` lists the slowest packages first (`QUICKCHECK_FIRST` in the
+`Makefile`) and then `./...`, so heavy packages late in the alphabet do not start
+last and form the tail; every package still runs once. After packages change,
+refresh the list from `perf_suite_report` (largest CPU first). Slow runs mostly
+come from other full suites on the shared host, not from the code: take the
+verification lock above and check `uptime` before timing.

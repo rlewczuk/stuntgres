@@ -22,13 +22,37 @@ build:
 fmtcheck:
 	@python3 scripts/fmtcheck
 
+# Slowest test packages, largest CPU first. go test starts packages in
+# command-line order and ./... is alphabetical, so heavy reference packages late
+# in the alphabet would start last and form the tail of the run. Naming them
+# first only changes scheduling: ./... still lists every package, go test drops
+# the duplicates, and an entry without tests is skipped. Refresh the list from
+# scripts/perf_suite_report (see docs/DEVELOPMENT.md, Performance tools).
+QUICKCHECK_FIRST = \
+	reference/extensions \
+	reference/indexes \
+	reference/type_resolution \
+	reference/extension_types \
+	reference/catalog_privileges \
+	reference/extension_xml2 \
+	internal/engine/core \
+	reference/views \
+	reference/tables \
+	reference/roles \
+	reference/sessions \
+	reference/extension_ownership \
+	reference/alter \
+	reference/object_grants \
+	reference/triggers
+QUICKCHECK_PACKAGES = $(foreach d,$(QUICKCHECK_FIRST),$(if $(wildcard $(d)/*_test.go),./$(d))) ./...
+
 # Full-project verification: uncached units, legacy smoke and quick reference tests.
 # Fixed quick mode; use check for development selections, not this target.
 # -timeout=0 disables Go's implicit deadline; callers own command timeouts.
 quickcheck: fmtcheck
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
-	go test -count=1 -timeout=0 ./...
+	go test -count=1 -timeout=0 $(QUICKCHECK_PACKAGES)
 
 # Full quick-mode suite with the race detector; no PostgreSQL container.
 racecheck:
