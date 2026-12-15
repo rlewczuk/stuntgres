@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreForeignKeyMode(r *restoreRun, comment string, position parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreForeignKeyMode(comment string, position parser.Position) (bool, error) {
 	record, recognized, err := stored.DecodeForeignKeyMode(comment)
 	if err != nil || !recognized {
 		return recognized, err

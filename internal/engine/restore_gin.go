@@ -26,7 +26,7 @@ type restoreGin struct {
 	identities map[[2]string]map[int]index.RowIdentity
 }
 
-func decodeRestoreGin(r *restoreRun, comment string, pos parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreGin(comment string, pos parser.Position) (bool, error) {
 	record, found, err := index.DecodeGinIndex(comment)
 	if found {
 		if err == nil {
@@ -58,7 +58,7 @@ func ginRestoreRelation(view catalog.Read, schema, name string) *catalog.Relatio
 	}
 	return nil
 }
-func prepareRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.Statement) error {
+func (r *restoreRun) prepareRestoreGinRow(op *session.Operation, statement parser.Statement) error {
 	insertion, ok := statement.(*parser.Insert)
 	if !ok {
 		return nil
@@ -90,7 +90,7 @@ func prepareRestoreGinRow(r *restoreRun, op *session.Operation, statement parser
 	}
 	return nil
 }
-func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreGinRow(op *session.Operation, statement parser.Statement, _ control.Outcome) error {
 	insertion, ok := statement.(*parser.Insert)
 	if !ok {
 		return nil
@@ -136,7 +136,7 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 	rows[record.Ordinal] = identity
 	return op.Context().Err()
 }
-func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreGin(ctx context.Context, op *session.Operation) error {
 	if len(r.gin.indexes) == 0 && len(r.gin.rows) == 0 {
 		return ctx.Err()
 	}

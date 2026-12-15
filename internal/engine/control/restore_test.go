@@ -63,37 +63,37 @@ func (h *driverHost) Publish(context.Context, *session.Operation) error {
 
 // driverHooks is one entry for every phase. Statement 1 is consumed before
 // admission and statement 2 by admission; afterErr fails the after step.
-func driverHooks(t *testing.T, want Outcome, afterErr error) []Hook[*driverRun] {
-	return []Hook[*driverRun]{{
+func driverHooks(t *testing.T, run *driverRun, want Outcome, afterErr error) []Hook {
+	return []Hook{{
 		Name: "every phase",
-		Decode: func(r *driverRun, comment string, _ parser.Position) (bool, error) {
-			r.record("decode %s", strings.TrimSpace(strings.TrimPrefix(comment, "--")))
+		Decode: func(comment string, _ parser.Position) (bool, error) {
+			run.record("decode %s", strings.TrimSpace(strings.TrimPrefix(comment, "--")))
 			return true, nil
 		},
-		Before: func(r *driverRun, _ *session.Operation, _ parser.Statement) (bool, error) {
-			r.record("before %d", r.index)
-			return r.index == 1, nil
+		Before: func(_ *session.Operation, _ parser.Statement) (bool, error) {
+			run.record("before %d", run.index)
+			return run.index == 1, nil
 		},
-		Admit: func(r *driverRun, _ *session.Operation, _ parser.Statement) (Admission, error) {
-			r.record("admit %d", r.index)
-			if r.index == 2 {
+		Admit: func(_ *session.Operation, _ parser.Statement) (Admission, error) {
+			run.record("admit %d", run.index)
+			if run.index == 2 {
 				return Consumed, nil
 			}
 			return Admitted, nil
 		},
-		Prepare: func(r *driverRun, _ *session.Operation, _ parser.Statement) error {
-			r.record("prepare %d", r.index)
+		Prepare: func(_ *session.Operation, _ parser.Statement) error {
+			run.record("prepare %d", run.index)
 			return nil
 		},
-		After: func(r *driverRun, _ *session.Operation, _ parser.Statement, outcome Outcome) error {
+		After: func(_ *session.Operation, _ parser.Statement, outcome Outcome) error {
 			if outcome != want {
 				t.Errorf("after saw outcome %v, want %v", outcome, want)
 			}
-			r.record("after %d", r.index)
+			run.record("after %d", run.index)
 			return afterErr
 		},
-		Finish: func(r *driverRun, _ context.Context, _ *session.Operation) error {
-			r.record("finish")
+		Finish: func(_ context.Context, _ *session.Operation) error {
+			run.record("finish")
 			return nil
 		},
 	}}
@@ -112,7 +112,7 @@ func TestRestoreDriverOrder(t *testing.T) {
 	run := new(driverRun)
 	created := ids.ObjectRef{Address: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 16384}}
 	host := &driverHost{run: run, created: created}
-	if err := Restore(context.Background(), host, driverHooks(t, Outcome{Created: created}, nil), run, strings.NewReader(driverScript)); err != nil {
+	if err := Restore(context.Background(), host, driverHooks(t, run, Outcome{Created: created}, nil), strings.NewReader(driverScript)); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 	assertDriverTrace(t, run.ran,
@@ -127,7 +127,7 @@ func TestRestoreDriverFailureSkipsPublish(t *testing.T) {
 	failure := errors.New("after failed")
 	run := new(driverRun)
 	host := &driverHost{run: run}
-	err := Restore(context.Background(), host, driverHooks(t, Outcome{}, failure), run, strings.NewReader(driverScript))
+	err := Restore(context.Background(), host, driverHooks(t, run, Outcome{}, failure), strings.NewReader(driverScript))
 	if !errors.Is(err, failure) {
 		t.Fatalf("Restore error = %v, want %v", err, failure)
 	}
@@ -139,7 +139,7 @@ func TestRestoreDriverFailureSkipsPublish(t *testing.T) {
 	failure = errors.New("execute failed")
 	run = new(driverRun)
 	host = &driverHost{run: run, executeErr: failure}
-	if err := Restore(context.Background(), host, driverHooks(t, Outcome{}, nil), run, strings.NewReader(driverScript)); !errors.Is(err, failure) {
+	if err := Restore(context.Background(), host, driverHooks(t, run, Outcome{}, nil), strings.NewReader(driverScript)); !errors.Is(err, failure) {
 		t.Fatalf("Restore error = %v, want %v", err, failure)
 	}
 	assertDriverTrace(t, run.ran,
@@ -150,7 +150,7 @@ func TestRestoreDriverFailureSkipsPublish(t *testing.T) {
 	failure = errors.New("publish failed")
 	run = new(driverRun)
 	host = &driverHost{run: run, publishErr: failure}
-	if err := Restore(context.Background(), host, nil, run, strings.NewReader("")); !errors.Is(err, failure) {
+	if err := Restore(context.Background(), host, nil, strings.NewReader("")); !errors.Is(err, failure) {
 		t.Fatalf("Restore error = %v, want %v", err, failure)
 	}
 	assertDriverTrace(t, run.ran, "begin 0", "start", "publish", "end")
@@ -159,7 +159,7 @@ func TestRestoreDriverFailureSkipsPublish(t *testing.T) {
 func TestRestoreDriverRejectsUnhandledStatement(t *testing.T) {
 	run := new(driverRun)
 	host := &driverHost{run: run}
-	err := Restore(context.Background(), host, []Hook[*driverRun]{{Name: "no admission"}}, run, strings.NewReader("SELECT 1;"))
+	err := Restore(context.Background(), host, []Hook{{Name: "no admission"}}, strings.NewReader("SELECT 1;"))
 	var state *sqlstate.Error
 	if !errors.As(err, &state) || state.Code != "0A000" || state.Message != rejection {
 		t.Fatalf("Restore error = %v, want 0A000 %q", err, rejection)
@@ -170,13 +170,13 @@ func TestRestoreDriverRejectsUnhandledStatement(t *testing.T) {
 func TestRestoreDriverStopsBeforeStart(t *testing.T) {
 	failure := errors.New("start failed")
 	run := new(driverRun)
-	if err := Restore(context.Background(), &driverHost{run: run, startErr: failure}, nil, run, strings.NewReader("SELECT 1;")); !errors.Is(err, failure) {
+	if err := Restore(context.Background(), &driverHost{run: run, startErr: failure}, nil, strings.NewReader("SELECT 1;")); !errors.Is(err, failure) {
 		t.Fatalf("Restore error = %v, want %v", err, failure)
 	}
 	assertDriverTrace(t, run.ran, "begin 1", "start")
 
 	run = new(driverRun)
-	if err := Restore(context.Background(), &driverHost{run: run}, nil, run, strings.NewReader("SELECT (;")); err == nil {
+	if err := Restore(context.Background(), &driverHost{run: run}, nil, strings.NewReader("SELECT (;")); err == nil {
 		t.Fatal("Restore accepted a malformed script")
 	}
 	assertDriverTrace(t, run.ran)
@@ -184,7 +184,7 @@ func TestRestoreDriverStopsBeforeStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	run = new(driverRun)
-	if err := Restore(ctx, &driverHost{run: run}, nil, run, strings.NewReader("SELECT 1;")); !errors.Is(err, context.Canceled) {
+	if err := Restore(ctx, &driverHost{run: run}, nil, strings.NewReader("SELECT 1;")); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Restore error = %v, want %v", err, context.Canceled)
 	}
 	assertDriverTrace(t, run.ran)

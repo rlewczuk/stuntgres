@@ -134,5 +134,5 @@ func restoreCatalogStage(ctx context.Context, e, stage *core.Engine, src io.Read
 		controlOrigin:     origin,
 		sepgsql:           restoreSepgsql{authority: authority},
 	}
-	return control.Restore(ctx, &restoreHost{target: e, run: run}, restoreHooks, run, src)
+	return control.Restore(ctx, &restoreHost{target: e, run: run}, restoreHooks(run), src)
 }

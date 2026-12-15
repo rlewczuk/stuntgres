@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreHostRequirement(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreHostRequirement(comment string, _ parser.Position) (bool, error) {
 	requirement, recognized, err := hostroutine.DecodeRequirement(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -26,7 +26,7 @@ func decodeRestoreHostRequirement(r *restoreRun, comment string, _ parser.Positi
 	r.prerequisites.hostRequirements[requirement.Provider] = true
 	return true, nil
 }
-func finishRestoreHostRequirements(r *restoreRun, ctx context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestoreHostRequirements(ctx context.Context, _ *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

@@ -57,7 +57,7 @@ func ginRestoreIdentityFixture(t *testing.T, incumbents int, routed bool) (*rest
 func ginRestoreIdentityExecute(t *testing.T, r *restoreRun, op *session.Operation, insertion *parser.Insert) core.RestoreInsertCapture {
 	t.Helper()
 	r.cur = restoreStatement{}
-	if err := prepareRestoreGinRow(r, op, insertion); err != nil {
+	if err := r.prepareRestoreGinRow(op, insertion); err != nil {
 		t.Fatal(err)
 	}
 	outcome, err := r.execute(op, insertion)
@@ -73,7 +73,7 @@ func ginRestoreIdentityExecute(t *testing.T, r *restoreRun, op *session.Operatio
 	if !accepted || row != actual.Row || version != actual.Version {
 		t.Fatal("receipt is not the actual accepted destination occurrence", row, version)
 	}
-	if err := afterRestoreGinRow(r, op, insertion, outcome); err != nil {
+	if err := r.afterRestoreGinRow(op, insertion, outcome); err != nil {
 		t.Fatal(err)
 	}
 	return capture
@@ -172,14 +172,14 @@ func TestGINMaintenanceRestoreIdentityCapture(t *testing.T) {
 			var hookError error
 			allocations := testing.AllocsPerRun(100, func() {
 				delete(r.gin.identities[key], 1)
-				if err := prepareRestoreGinRow(r, op, insertion); err != nil {
+				if err := r.prepareRestoreGinRow(op, insertion); err != nil {
 					hookError = err
 					return
 				}
 				// Reuse a genuine producer receipt while measuring only its two
 				// consumers, excluding SQL binding/publication and output-map growth.
 				r.cur.ginInsert = capture
-				if err := afterRestoreGinRow(r, op, insertion, control.Outcome{}); err != nil {
+				if err := r.afterRestoreGinRow(op, insertion, control.Outcome{}); err != nil {
 					hookError = err
 				}
 			})
@@ -249,7 +249,7 @@ func TestGINMaintenanceRestoreIdentityAtomic(t *testing.T) {
 	for _, failure := range []string{"wrong-store", "wrong-ref", "foreign-domain", "wrong-epoch", "update", "failed-insert", "stale-receipt", "wrong-statement"} {
 		t.Run("producer-protocol/"+failure, func(t *testing.T) {
 			r, op, insertion := ginRestoreIdentityFixture(t, 1, false)
-			if err := prepareRestoreGinRow(r, op, insertion); err != nil {
+			if err := r.prepareRestoreGinRow(op, insertion); err != nil {
 				t.Fatal(err)
 			}
 			executed := parser.Statement(insertion)
@@ -276,7 +276,7 @@ func TestGINMaintenanceRestoreIdentityAtomic(t *testing.T) {
 				t.Fatal("real producer was not reached", executeErr)
 			}
 			if failure == "stale-receipt" {
-				if err := afterRestoreGinRow(r, op, insertion, outcome); err != nil {
+				if err := r.afterRestoreGinRow(op, insertion, outcome); err != nil {
 					t.Fatal(err)
 				}
 				record := r.gin.rowPairs[insertion]
@@ -286,7 +286,7 @@ func TestGINMaintenanceRestoreIdentityAtomic(t *testing.T) {
 			if failure == "wrong-statement" {
 				r.cur.ginInsert.Statement = statement(t, "INSERT INTO public.gin_restore_rows VALUES(1,'{2}')").(*parser.Insert)
 			}
-			if err := afterRestoreGinRow(r, op, insertion, outcome); err == nil {
+			if err := r.afterRestoreGinRow(op, insertion, outcome); err == nil {
 				t.Fatal("invalid/stale producer receipt acquired ordinal authority")
 			}
 			if _, _, accepted := r.cur.ginInsert.Identity(); accepted || core.OperationReplayOrZero(op).Statement.GinInsert != nil {

@@ -12,7 +12,7 @@ import (
 
 // The bounded canonical replay form must resolve one selected-database
 // subscription before its typed function can mutate even the isolated engine.
-func beforeRestoreReplicationOrigin(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestoreReplicationOrigin(_ *session.Operation, stmt parser.Statement) (bool, error) {
 	selected, ok := stmt.(*parser.Select)
 	if !ok || !control.RestoresReplicationOrigin(selected) || selected.From == nil {
 		return false, nil

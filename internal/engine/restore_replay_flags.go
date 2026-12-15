@@ -12,7 +12,7 @@ import (
 // admitted Restore statement. restoreRun.execute clears defaultReplay,
 // partitionAttach and commentAuthority after execution; tableDestination
 // and insertAuthority stay set until the next statement's prepare.
-func prepareRestoreReplayFlags(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
+func (r *restoreRun) prepareRestoreReplayFlags(op *session.Operation, stmt parser.Statement) error {
 	replay := core.OperationReplay(op)
 	_, insert := stmt.(*parser.Insert)
 	replay.Ambient = core.ReplayAmbient{TableDestination: restoreTableDestination(stmt) || r.cur.attributeConstruction, InsertAuthority: insert}

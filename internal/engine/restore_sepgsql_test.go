@@ -76,7 +76,7 @@ func TestRestoreSepgsqlRetiredColumns(t *testing.T) {
 			if tc.canceled {
 				cancel()
 			}
-			err = finishRestoreSepgsql(r, ctx, op)
+			err = r.finishRestoreSepgsql(ctx, op)
 			if !tc.valid {
 				if err == nil || e.CatalogRead().State() != before.State() || before.State().SecurityLabel(key) != nil {
 					t.Fatal("rejected import published catalog state", err)

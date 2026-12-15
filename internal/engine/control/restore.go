@@ -38,7 +38,7 @@ type Host interface {
 // Before, Admit and Prepare entries, executes the statement and walks the
 // After entries; then it walks the Finish entries and publishes. The first
 // error stops the replay and skips publication.
-func Restore[R any](ctx context.Context, host Host, hooks []Hook[R], run R, src io.Reader) error {
+func Restore(ctx context.Context, host Host, hooks []Hook, src io.Reader) error {
 	data, err := io.ReadAll(contextReader{ctx, src})
 	if err != nil {
 		return err
@@ -50,7 +50,7 @@ func Restore[R any](ctx context.Context, host Host, hooks []Hook[R], run R, src 
 	statements, err := parser.ParseWithOptions(
 		source,
 		parser.Options{Context: ctx, StandardConformingStrings: true, NotNullInheritReplay: true, LineComment: func(comment string, position parser.Position) error {
-			return decodeComment(hooks, run, comment, position)
+			return decodeComment(hooks, comment, position)
 		}},
 	)
 	if err != nil {
@@ -66,32 +66,32 @@ func Restore[R any](ctx context.Context, host Host, hooks []Hook[R], run R, src 
 	defer end()
 	for index, stmt := range statements {
 		host.Statement(index)
-		consumed, err := runBefore(hooks, run, op, stmt)
+		consumed, err := runBefore(hooks, op, stmt)
 		if err != nil {
 			return err
 		}
 		if consumed {
 			continue
 		}
-		admission, err := runAdmit(hooks, run, op, stmt)
+		admission, err := runAdmit(hooks, op, stmt)
 		if err != nil {
 			return err
 		}
 		if admission == Consumed {
 			continue
 		}
-		if err := runPrepare(hooks, run, op, stmt); err != nil {
+		if err := runPrepare(hooks, op, stmt); err != nil {
 			return err
 		}
 		outcome, err := host.Execute(op, stmt)
 		if err != nil {
 			return err
 		}
-		if err := runAfter(hooks, run, op, stmt, outcome); err != nil {
+		if err := runAfter(hooks, op, stmt, outcome); err != nil {
 			return err
 		}
 	}
-	if err := runFinish(ctx, hooks, run, op); err != nil {
+	if err := runFinish(ctx, hooks, op); err != nil {
 		return err
 	}
 	return host.Publish(ctx, op)

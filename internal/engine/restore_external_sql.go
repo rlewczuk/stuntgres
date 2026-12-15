@@ -16,7 +16,7 @@ type externalRequirementKey struct {
 	handler catalog.ForeignFunctionName
 }
 
-func decodeRestoreExternalRequirement(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreExternalRequirement(comment string, _ parser.Position) (bool, error) {
 	required, recognized, err := fdw.DecodeExternalRequirement(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -35,7 +35,7 @@ func decodeRestoreExternalRequirement(r *restoreRun, comment string, _ parser.Po
 	return true, nil
 }
 
-func finishRestoreExternalRequirements(r *restoreRun, ctx context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestoreExternalRequirements(ctx context.Context, _ *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

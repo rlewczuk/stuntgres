@@ -23,7 +23,7 @@ import (
 
 // beforeRestorePhysicalBoundary rejects a statement that interrupts a
 // physical NOT NULL repair sequence.
-func beforeRestorePhysicalBoundary(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestorePhysicalBoundary(_ *session.Operation, stmt parser.Statement) (bool, error) {
 	if r.physical.paired != nil && !r.physical.paired.Admits(stmt) {
 		return false, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
@@ -33,7 +33,7 @@ func beforeRestorePhysicalBoundary(r *restoreRun, _ *session.Operation, stmt par
 // beforeRestorePhysicalConstructor recognizes an ALTER TABLE that builds a
 // physical NOT NULL constructor, or the deferred primary key that completes
 // one.
-func beforeRestorePhysicalConstructor(r *restoreRun, op *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestorePhysicalConstructor(op *session.Operation, stmt parser.Statement) (bool, error) {
 	alteration, ok := stmt.(*parser.AlterTable)
 	if !ok {
 		return false, nil
@@ -55,7 +55,7 @@ func beforeRestorePhysicalConstructor(r *restoreRun, op *session.Operation, stmt
 
 // beforeRestoreDeferredPhysicalOwner keeps a deferred physical primary key
 // across one owner directive and drops it at any other statement.
-func beforeRestoreDeferredPhysicalOwner(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestoreDeferredPhysicalOwner(_ *session.Operation, stmt parser.Statement) (bool, error) {
 	if directive, ok := stmt.(*parser.SessionAuthorization); ok &&
 		directive.OwnerDirective &&
 		!directive.Default &&
@@ -70,7 +70,7 @@ func beforeRestoreDeferredPhysicalOwner(r *restoreRun, _ *session.Operation, stm
 
 // beforeRestorePhysicalIndexBase keeps the catalog a CREATE INDEX starts
 // from, to find the index it creates.
-func beforeRestorePhysicalIndexBase(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestorePhysicalIndexBase(_ *session.Operation, stmt parser.Statement) (bool, error) {
 	if _, ok := stmt.(*parser.CreateIndex); ok {
 		r.cur.physicalIndexBase = r.stage.CatalogRead()
 	}
@@ -81,7 +81,7 @@ func beforeRestorePhysicalIndexBase(r *restoreRun, _ *session.Operation, stmt pa
 // provider: it keeps it across one owner directive, captures a
 // self-referencing foreign key (consuming the statement), or prepares a
 // competing unique constraint. Any other statement drops the provider.
-func beforeRestorePhysicalSelfForeignKey(r *restoreRun, op *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestorePhysicalSelfForeignKey(op *session.Operation, stmt parser.Statement) (bool, error) {
 	if r.physical.foreignKeyProvider == nil {
 		return false, nil
 	}
@@ -118,7 +118,7 @@ func beforeRestorePhysicalSelfForeignKey(r *restoreRun, op *session.Operation, s
 
 // afterRestorePhysicalConstructor captures the physical NOT NULL repairs
 // the constructor's statement started.
-func afterRestorePhysicalConstructor(r *restoreRun, op *session.Operation, _ parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestorePhysicalConstructor(op *session.Operation, _ parser.Statement, _ control.Outcome) error {
 	if r.cur.physicalConstructor == nil {
 		return nil
 	}
@@ -129,7 +129,7 @@ func afterRestorePhysicalConstructor(r *restoreRun, op *session.Operation, _ par
 
 // afterRestorePhysicalForeignKeyProvider captures the unique constraint a
 // following physical self-referencing foreign key may use.
-func afterRestorePhysicalForeignKeyProvider(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestorePhysicalForeignKeyProvider(op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	alteration, ok := stmt.(*parser.AlterTable)
 	if !ok ||
 		len(alteration.Actions) != 1 ||
@@ -149,7 +149,7 @@ func afterRestorePhysicalForeignKeyProvider(r *restoreRun, op *session.Operation
 }
 
 // afterRestorePhysicalImportIndex records the index a CREATE INDEX made.
-func afterRestorePhysicalImportIndex(r *restoreRun, _ *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestorePhysicalImportIndex(_ *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	creation, ok := stmt.(*parser.CreateIndex)
 	if !ok {
 		return nil
@@ -162,7 +162,7 @@ func afterRestorePhysicalImportIndex(r *restoreRun, _ *session.Operation, stmt p
 
 // afterRestoreForeignKeys captures inline declarations for binding at finish,
 // retaining the logical declarer of a paired bootstrap CREATE.
-func afterRestoreForeignKeys(r *restoreRun, op *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
+func (r *restoreRun) afterRestoreForeignKeys(op *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
 	if owner, ok := stmt.(*parser.AlterOwner); ok && owner.Kind == parser.AlterOwnerKindTable && r.cur.ownerPair.PartitionForeignKey() {
 		// Admission has matched the immediately preceding CREATE's pair,
 		// and that CREATE appended the last pending declaration.
@@ -199,7 +199,7 @@ func afterRestoreForeignKeys(r *restoreRun, op *session.Operation, stmt parser.S
 }
 
 // afterRestoreDefault validates a deferred DEFAULT alteration.
-func afterRestoreDefault(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreDefault(op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	if alteration, ok := stmt.(*parser.AlterTableDefault); ok {
 		return tablecmds.ValidateRestoredDefault(r.stage, op, alteration)
 	}
@@ -215,7 +215,7 @@ func afterRestoreDefault(r *restoreRun, op *session.Operation, stmt parser.State
 
 // finishRestorePhysicalBoundary rejects a script that ends inside a
 // physical NOT NULL repair sequence.
-func finishRestorePhysicalBoundary(r *restoreRun, _ context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestorePhysicalBoundary(_ context.Context, _ *session.Operation) error {
 	if r.physical.paired != nil {
 		return sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
@@ -223,7 +223,7 @@ func finishRestorePhysicalBoundary(r *restoreRun, _ context.Context, _ *session.
 }
 
 // finishRestoreForeignKeys binds every captured foreign key.
-func finishRestoreForeignKeys(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreForeignKeys(ctx context.Context, op *session.Operation) error {
 	modes := make([]stored.ForeignKeyModeReplay, 0, len(r.triggers.foreignKeyModes))
 	for _, entry := range r.triggers.foreignKeyModes {
 		modes = append(modes, entry.Record)

@@ -177,7 +177,7 @@ func (r *restoreRun) admitAttributeDefinition(op *session.Operation, s *parser.A
 
 // Valid foreign keys use the incumbent deferred-target/finish binder. Their
 // portable SQL runs after rows; native capture preserves that same final state.
-func beforeRestoreAttributeForeignKey(r *restoreRun, op *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestoreAttributeForeignKey(op *session.Operation, stmt parser.Statement) (bool, error) {
 	s, ok := stmt.(*parser.AlterTable)
 	if !ok || len(s.Actions) != 1 || s.Actions[0].Action != parser.AddForeignKey {
 		return false, nil
@@ -221,7 +221,7 @@ func beforeRestoreAttributeForeignKey(r *restoreRun, op *session.Operation, stmt
 	return true, nil
 }
 
-func afterRestoreAttributeConstructor(r *restoreRun, _ *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
+func (r *restoreRun) afterRestoreAttributeConstructor(_ *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
 	if foreign, ok := stmt.(*parser.ForeignDDL); ok && foreign.Action == "create" && foreign.Kind == "table" && foreign.Table != nil {
 		stmt = foreign.Table
 	}
@@ -278,7 +278,7 @@ func (r *restoreRun) admitForeignAttributeOptions(op *session.Operation, s *pars
 	return nil
 }
 
-func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreAttributeDefinition(_ *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	pair := r.cur.attributeAdd
 	if pair == nil {
 		return nil
@@ -305,7 +305,7 @@ func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt p
 	return nil
 }
 
-func finishRestoreAttributeRetirements(r *restoreRun, _ context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestoreAttributeRetirements(_ context.Context, _ *session.Operation) error {
 	if len(r.attributes.pairs.Drops)+len(r.attributes.pairs.Adds)+len(r.attributes.pairs.Constraints)+len(r.attributes.pairs.Creates)+len(
 		r.attributes.pairs.Detaches,
 	)+len(

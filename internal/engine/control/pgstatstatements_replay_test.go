@@ -44,14 +44,14 @@ func TestPgStatStatementsInstallationReplayConsumers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			hooks := []Hook[struct{}]{
-				{Name: "authorization", Admit: AdmitKind[struct{}, *parser.SessionAuthorization]},
-				{Name: "extension", Admit: AdmitKind[struct{}, *parser.CreateExtension]},
-				{Name: "membership", Admit: AdmitExtension[struct{}]},
-				{Name: "consumer retirement", Admit: AdmitStatement[struct{}](CheckDropView)},
+			hooks := []Hook{
+				{Name: "authorization", Admit: AdmitKind[*parser.SessionAuthorization]},
+				{Name: "extension", Admit: AdmitKind[*parser.CreateExtension]},
+				{Name: "membership", Admit: AdmitExtension},
+				{Name: "consumer retirement", Admit: AdmitStatement(CheckDropView)},
 			}
 			for _, statement := range statements {
-				if answer, err := runAdmit(hooks, struct{}{}, nil, statement); err != nil || answer != Admitted {
+				if answer, err := runAdmit(hooks, nil, statement); err != nil || answer != Admitted {
 					t.Fatal("installation prelude cannot reach normal replay execution", statement, answer, err)
 				}
 			}

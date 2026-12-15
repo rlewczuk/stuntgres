@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreAuxiliaryForks(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreAuxiliaryForks(comment string, _ parser.Position) (bool, error) {
 	record, recognized, err := storage.DecodeAuxiliaryForkSnapshot(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -16,7 +16,7 @@ func decodeRestoreAuxiliaryForks(r *restoreRun, comment string, _ parser.Positio
 	r.statistics.auxiliaryForks = append(r.statistics.auxiliaryForks, record)
 	return true, nil
 }
-func finishRestoreAuxiliaryForks(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreAuxiliaryForks(ctx context.Context, op *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

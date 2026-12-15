@@ -31,7 +31,7 @@ func TestRestoreAdmitsForeignDefaultRepair(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			admission, err := restoreAdmitForeignDDL(new(restoreRun), nil, statements[0])
+			admission, err := new(restoreRun).restoreAdmitForeignDDL(nil, statements[0])
 			if tc.fail {
 				if err == nil {
 					t.Fatal("unsupported foreign replay shape admitted", admission)
@@ -73,11 +73,11 @@ func TestRestoreAdmitsExtensionReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			answer := control.NotHandled
-			for _, hook := range restoreHooks {
+			for _, hook := range restoreHooks(new(restoreRun)) {
 				if hook.Admit == nil {
 					continue
 				}
-				answer, err = hook.Admit(new(restoreRun), nil, statements[0])
+				answer, err = hook.Admit(nil, statements[0])
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -114,7 +114,7 @@ func TestRestoreAdmitsSepgsqlLabels(t *testing.T) {
 			if tc.requirement {
 				r.sepgsql.requirement = &control.SepgsqlRequirement{ID: "policy", Version: "1", Database: "source"}
 			}
-			got, err := admitRestoreSepgsqlLabel(r, nil, statements[0])
+			got, err := r.admitRestoreSepgsqlLabel(nil, statements[0])
 			want := control.NotHandled
 			if tc.admitted {
 				want = control.Admitted

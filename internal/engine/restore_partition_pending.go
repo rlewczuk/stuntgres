@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestorePendingDetach(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestorePendingDetach(comment string, _ parser.Position) (bool, error) {
 	record, recognized, err := partition.DecodePendingDetach(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -17,6 +17,6 @@ func decodeRestorePendingDetach(r *restoreRun, comment string, _ parser.Position
 	return true, nil
 }
 
-func finishRestorePendingDetaches(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestorePendingDetaches(ctx context.Context, op *session.Operation) error {
 	return partitioncmds.ImportPendingDetaches(r.stage, ctx, op, r.partitions.pendingDetaches)
 }

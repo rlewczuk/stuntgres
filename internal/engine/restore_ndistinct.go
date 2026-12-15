@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreExtendedStatistics(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreExtendedStatistics(comment string, _ parser.Position) (bool, error) {
 	relation, recognized, err := storage.DecodeRelationStatisticsSnapshot(comment)
 	if err != nil {
 		return recognized, err
@@ -33,7 +33,7 @@ func decodeRestoreExtendedStatistics(r *restoreRun, comment string, _ parser.Pos
 	return true, nil
 }
 
-func finishRestoreExtendedStatistics(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreExtendedStatistics(ctx context.Context, op *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

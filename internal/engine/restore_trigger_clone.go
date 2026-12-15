@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreTriggerClone(r *restoreRun, comment string, position parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreTriggerClone(comment string, position parser.Position) (bool, error) {
 	record, recognized, err := stored.DecodeTriggerClone(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -19,7 +19,7 @@ func decodeRestoreTriggerClone(r *restoreRun, comment string, position parser.Po
 	return true, nil
 }
 
-func afterRestoreTriggerClone(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreTriggerClone(op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	trigger, ok := stmt.(*parser.CreateTrigger)
 	if !ok {
 		return nil
@@ -39,6 +39,6 @@ func afterRestoreTriggerClone(r *restoreRun, op *session.Operation, stmt parser.
 	return nil
 }
 
-func finishRestoreTriggerClones(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreTriggerClones(ctx context.Context, op *session.Operation) error {
 	return viewcmds.ImportTriggerCloneLinks(r.stage, ctx, op, r.triggers.cloneCaptures)
 }

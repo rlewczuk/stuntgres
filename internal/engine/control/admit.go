@@ -8,10 +8,10 @@ import (
 )
 
 // Admit adapters for Restore's statement allow-list. The caller's hook table
-// keeps the order; these entries never read the caller's run state R.
+// keeps the order; these entries never read the caller's run state.
 
 // AdmitKind admits every statement of kind T unchecked.
-func AdmitKind[R any, T parser.Statement](_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitKind[T parser.Statement](_ *session.Operation, stmt parser.Statement) (Admission, error) {
 	if _, ok := stmt.(T); ok {
 		return Admitted, nil
 	}
@@ -20,8 +20,8 @@ func AdmitKind[R any, T parser.Statement](_ R, _ *session.Operation, stmt parser
 
 // AdmitStatement admits a statement of kind T that check accepts. check reads
 // only the statement.
-func AdmitStatement[R any, T parser.Statement](check func(T) error) func(R, *session.Operation, parser.Statement) (Admission, error) {
-	return func(_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitStatement[T parser.Statement](check func(T) error) func(*session.Operation, parser.Statement) (Admission, error) {
+	return func(_ *session.Operation, stmt parser.Statement) (Admission, error) {
 		s, ok := stmt.(T)
 		if !ok {
 			return NotHandled, nil
@@ -34,7 +34,7 @@ func AdmitStatement[R any, T parser.Statement](check func(T) error) func(R, *ses
 }
 
 // AdmitSchemaObject admits the schema-level object DDL.
-func AdmitSchemaObject[R any](_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitSchemaObject(_ *session.Operation, stmt parser.Statement) (Admission, error) {
 	switch stmt.(type) {
 	case *parser.AlterTablespaceRename:
 		return Admitted, nil
@@ -82,7 +82,7 @@ func AdmitSchemaObject[R any](_ R, _ *session.Operation, stmt parser.Statement) 
 }
 
 // AdmitOperator admits operator DDL.
-func AdmitOperator[R any](_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitOperator(_ *session.Operation, stmt parser.Statement) (Admission, error) {
 	switch stmt.(type) {
 	case *parser.CreateAccessMethod:
 		return Admitted, nil
@@ -105,7 +105,7 @@ func AdmitOperator[R any](_ R, _ *session.Operation, stmt parser.Statement) (Adm
 // AdmitExtension replays the installation planner's real membership, placement,
 // release and retirement operations. Ordinary execution still resolves every
 // object and enforces ownership, dependencies and registered provider authority.
-func AdmitExtension[R any](_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitExtension(_ *session.Operation, stmt parser.Statement) (Admission, error) {
 	switch stmt.(type) {
 	case *parser.AlterExtension, *parser.AlterExtensionUpdate, *parser.DropExtension:
 		return Admitted, nil
@@ -116,7 +116,7 @@ func AdmitExtension[R any](_ R, _ *session.Operation, stmt parser.Statement) (Ad
 // AdmitRelationIdentity admits the qualified parent operations used to replay
 // associated-array and trigger-constraint names. Protected rowtypes are never
 // altered independently; admitted statements still execute ordinary staged DDL.
-func AdmitRelationIdentity[R any](_ R, _ *session.Operation, stmt parser.Statement) (Admission, error) {
+func AdmitRelationIdentity(_ *session.Operation, stmt parser.Statement) (Admission, error) {
 	switch s := stmt.(type) {
 	case *parser.AlterTableRenameTable:
 		if !s.IfExists && len(s.Name.Parts) == 2 && !stagesTemporary("", s.Name) {

@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreBrinWidth(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreBrinWidth(comment string, _ parser.Position) (bool, error) {
 	record, recognized, err := index.DecodeBrinWidth(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -27,7 +27,7 @@ func decodeRestoreBrinWidth(r *restoreRun, comment string, _ parser.Position) (b
 	return true, nil
 }
 
-func prepareRestoreBrinWidth(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
+func (r *restoreRun) prepareRestoreBrinWidth(op *session.Operation, stmt parser.Statement) error {
 	s, ok := stmt.(*parser.Select)
 	if !ok {
 		return nil
@@ -45,7 +45,7 @@ func prepareRestoreBrinWidth(r *restoreRun, op *session.Operation, stmt parser.S
 	return nil
 }
 
-func finishRestoreBrinWidths(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreBrinWidths(ctx context.Context, op *session.Operation) error {
 	names := make([]string, 0, len(r.brinWidths))
 	for name := range r.brinWidths {
 		names = append(names, name)

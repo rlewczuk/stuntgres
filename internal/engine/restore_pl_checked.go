@@ -16,7 +16,7 @@ type restorePLChecked struct {
 	pairs   map[*parser.CreateFunction]routine.PLCheckedReplay
 }
 
-func decodeRestorePLChecked(r *restoreRun, comment string, position parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestorePLChecked(comment string, position parser.Position) (bool, error) {
 	record, recognized, err := routine.DecodePLChecked(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -25,7 +25,7 @@ func decodeRestorePLChecked(r *restoreRun, comment string, position parser.Posit
 	return true, nil
 }
 
-func prepareRestorePLChecked(r *restoreRun, op *session.Operation, statement parser.Statement) error {
+func (r *restoreRun) prepareRestorePLChecked(op *session.Operation, statement parser.Statement) error {
 	create, ok := statement.(*parser.CreateFunction)
 	if !ok {
 		return nil
@@ -54,7 +54,7 @@ func prepareRestorePLChecked(r *restoreRun, op *session.Operation, statement par
 	return nil
 }
 
-func afterRestorePLChecked(r *restoreRun, _ *session.Operation, statement parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestorePLChecked(_ *session.Operation, statement parser.Statement, _ control.Outcome) error {
 	create, ok := statement.(*parser.CreateFunction)
 	if !ok {
 		return nil
@@ -69,7 +69,7 @@ func afterRestorePLChecked(r *restoreRun, _ *session.Operation, statement parser
 	return nil
 }
 
-func finishRestorePLChecked(r *restoreRun, _ context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestorePLChecked(_ context.Context, _ *session.Operation) error {
 	if len(r.plChecked.pairs) != 0 {
 		return fmt.Errorf("stuntgres: unconsumed checked PL replay metadata")
 	}

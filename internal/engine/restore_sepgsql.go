@@ -16,7 +16,7 @@ type restoreSepgsql struct {
 	authority   *core.ControlSepgsqlAuthority
 }
 
-func decodeRestoreSepgsqlRequirement(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreSepgsqlRequirement(comment string, _ parser.Position) (bool, error) {
 	requirement, recognized, err := control.DecodeSepgsqlRequirement(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -30,7 +30,7 @@ func decodeRestoreSepgsqlRequirement(r *restoreRun, comment string, _ parser.Pos
 	r.sepgsql.requirement = requirement
 	return true, nil
 }
-func admitRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser.Statement) (control.Admission, error) {
+func (r *restoreRun) admitRestoreSepgsqlLabel(_ *session.Operation, stmt parser.Statement) (control.Admission, error) {
 	label, ok := stmt.(*parser.SecurityLabel)
 	if !ok || r.sepgsql.requirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
 		return control.NotHandled, nil
@@ -38,7 +38,7 @@ func admitRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser.S
 	return control.Admitted, nil
 }
 
-func prepareRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser.Statement) error {
+func (r *restoreRun) prepareRestoreSepgsqlLabel(_ *session.Operation, stmt parser.Statement) error {
 	label, ok := stmt.(*parser.SecurityLabel)
 	if !ok {
 		return nil
@@ -51,7 +51,7 @@ func prepareRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser
 	}
 	return nil
 }
-func finishRestoreSepgsql(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreSepgsql(ctx context.Context, op *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import (
 // keeps only the stage execution of marked statements and the authorization
 // capture.
 
-func decodeRestoreComparisonContext(r *restoreRun, comment string, position parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreComparisonContext(comment string, position parser.Position) (bool, error) {
 	return r.comparison.Decode(comment, position)
 }
 
@@ -25,7 +25,7 @@ func pairRestoreComparisonContext(r *restoreRun) error {
 
 // beforeRestoreComparisonContext runs a marked SET or RESET itself, so no
 // later entry sees it.
-func beforeRestoreComparisonContext(r *restoreRun, op *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestoreComparisonContext(op *session.Operation, stmt parser.Statement) (bool, error) {
 	execute, err := r.comparison.Before(r.cur.index, stmt, r.stage.CatalogRead())
 	if err != nil || !execute {
 		return false, err
@@ -34,7 +34,7 @@ func beforeRestoreComparisonContext(r *restoreRun, op *session.Operation, stmt p
 	return true, err
 }
 
-func afterRestoreComparisonContext(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreComparisonContext(op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	check, ok := r.comparison.After()
 	if !ok {
 		return nil
@@ -46,7 +46,7 @@ func afterRestoreComparisonContext(r *restoreRun, op *session.Operation, stmt pa
 	return nil
 }
 
-func finishRestoreComparisonContext(r *restoreRun, _ context.Context, _ *session.Operation) error {
+func (r *restoreRun) finishRestoreComparisonContext(_ context.Context, _ *session.Operation) error {
 	return r.comparison.Finish()
 }
 

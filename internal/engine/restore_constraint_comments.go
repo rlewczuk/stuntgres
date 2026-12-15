@@ -14,7 +14,7 @@ import (
 // comment's script position. Matching uses the captured pending declaration,
 // not a catalog lookup, so an ordinary constraint comment still executes in
 // place.
-func beforeRestoreDeferredConstraintComment(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
+func (r *restoreRun) beforeRestoreDeferredConstraintComment(_ *session.Operation, stmt parser.Statement) (bool, error) {
 	comment, ok := stmt.(*parser.Comment)
 	if !ok || comment.Kind != parser.CommentConstraint {
 		return false, nil
@@ -53,11 +53,11 @@ func restoreCommentNamesRelation(read catalog.Read, relation *catalog.Relation, 
 // finishRestoreConstraintComments replays the comments deferred until the
 // foreign keys they address have bound. It runs directly after
 // finishRestoreForeignKeys.
-func finishRestoreConstraintComments(r *restoreRun, _ context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreConstraintComments(_ context.Context, op *session.Operation) error {
 	comments := r.physical.deferredConstraintComments
 	r.physical.deferredConstraintComments = nil
 	for _, comment := range comments {
-		if err := prepareRestoreReplayFlags(r, op, comment); err != nil {
+		if err := r.prepareRestoreReplayFlags(op, comment); err != nil {
 			return err
 		}
 		if _, err := r.execute(op, comment); err != nil {

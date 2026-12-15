@@ -21,7 +21,7 @@ type hostAbsenceState struct {
 	applied  bool
 }
 
-func decodeRestoreHostAbsences(r *restoreRun, comment string, position parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreHostAbsences(comment string, position parser.Position) (bool, error) {
 	record, recognized, err := hostroutine.DecodePairAbsences(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -87,7 +87,7 @@ func pairRestoreHostAbsences(r *restoreRun) error {
 	}
 	return nil
 }
-func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement parser.Statement, _ control.Outcome) error {
+func (r *restoreRun) afterRestoreHostAbsences(op *session.Operation, statement parser.Statement, _ control.Outcome) error {
 	record := r.prerequisites.hostAbsences
 	if record == nil || record.boundary != statement {
 		return nil

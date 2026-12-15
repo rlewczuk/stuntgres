@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func decodeRestoreInitialPrivileges(r *restoreRun, comment string, _ parser.Position) (bool, error) {
+func (r *restoreRun) decodeRestoreInitialPrivileges(comment string, _ parser.Position) (bool, error) {
 	metadata, recognized, err := control.DecodeInitialPrivileges(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -23,7 +23,7 @@ func decodeRestoreInitialPrivileges(r *restoreRun, comment string, _ parser.Posi
 	return true, nil
 }
 
-func finishRestoreInitialPrivileges(r *restoreRun, ctx context.Context, op *session.Operation) error {
+func (r *restoreRun) finishRestoreInitialPrivileges(ctx context.Context, op *session.Operation) error {
 	if r.initialPrivileges == nil {
 		return ctx.Err()
 	}

@@ -27,16 +27,16 @@ import (
 // Restore's statement allow-list: one admit entry per statement kind. A
 // kind no entry admits is rejected with control's rejection text.
 
-type restoreAdmitFunc = func(*restoreRun, *session.Operation, parser.Statement) (control.Admission, error)
+type restoreAdmitFunc = func(*session.Operation, parser.Statement) (control.Admission, error)
 
 // restoreAdmitChecked admits a statement of kind T that check accepts.
-func restoreAdmitChecked[T parser.Statement](check func(*restoreRun, *session.Operation, T) error) restoreAdmitFunc {
-	return func(r *restoreRun, op *session.Operation, stmt parser.Statement) (control.Admission, error) {
+func restoreAdmitChecked[T parser.Statement](check func(*session.Operation, T) error) restoreAdmitFunc {
+	return func(op *session.Operation, stmt parser.Statement) (control.Admission, error) {
 		s, ok := stmt.(T)
 		if !ok {
 			return control.NotHandled, nil
 		}
-		if err := check(r, op, s); err != nil {
+		if err := check(op, s); err != nil {
 			return control.NotHandled, err
 		}
 		return control.Admitted, nil
@@ -45,13 +45,13 @@ func restoreAdmitChecked[T parser.Statement](check func(*restoreRun, *session.Op
 
 // restoreAdmitReplayed consumes a statement of kind T that replay applied
 // itself; it does not execute.
-func restoreAdmitReplayed[T parser.Statement](replay func(*restoreRun, *session.Operation, T) error) restoreAdmitFunc {
-	return func(r *restoreRun, op *session.Operation, stmt parser.Statement) (control.Admission, error) {
+func restoreAdmitReplayed[T parser.Statement](replay func(*session.Operation, T) error) restoreAdmitFunc {
+	return func(op *session.Operation, stmt parser.Statement) (control.Admission, error) {
 		s, ok := stmt.(T)
 		if !ok {
 			return control.NotHandled, nil
 		}
-		if err := replay(r, op, s); err != nil {
+		if err := replay(op, s); err != nil {
 			return control.NotHandled, err
 		}
 		return control.Consumed, nil
@@ -60,7 +60,7 @@ func restoreAdmitReplayed[T parser.Statement](replay func(*restoreRun, *session.
 
 // Only the ordinary validated creation setting is part of the dump language.
 // It grants no replay privilege and cannot smuggle other session configuration.
-func admitRestoreTableMethodSetting(_ *restoreRun, _ *session.Operation, s *parser.Set) error {
+func (*restoreRun) admitRestoreTableMethodSetting(_ *session.Operation, s *parser.Set) error {
 	if s.Name.Text != "default_table_access_method" || s.Local || s.Default || s.FromCurrent || s.Interval != nil || len(s.Values) != 1 {
 		return sqlstate.New("0A000", "restore accepts only explicit table access method creation settings")
 	}
@@ -69,7 +69,7 @@ func admitRestoreTableMethodSetting(_ *restoreRun, _ *session.Operation, s *pars
 
 // restoreAdmitForeignDDL admits declarations, owner transfers and the selected
 // deferred default repairs. Binding validates each repair's actual eligibility.
-func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.Statement) (control.Admission, error) {
+func (r *restoreRun) restoreAdmitForeignDDL(op *session.Operation, stmt parser.Statement) (control.Admission, error) {
 	s, ok := stmt.(*parser.ForeignDDL)
 	if !ok {
 		return control.NotHandled, nil
@@ -83,7 +83,7 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 			return control.Admitted, nil
 		case "table":
 			if s.Table != nil {
-				if err := admitRestoreCreateTable(r, op, s.Table); err != nil {
+				if err := r.admitRestoreCreateTable(op, s.Table); err != nil {
 					return control.NotHandled, err
 				}
 				return control.Admitted, nil
@@ -138,7 +138,7 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 		len(s.TableActions) == 0 &&
 		len(s.ColumnOptions) == 0 &&
 		s.NewName.Text == "" {
-		return control.AdmitRelationIdentity(r, op, s.Inner)
+		return control.AdmitRelationIdentity(op, s.Inner)
 	}
 	if s.Action == "alter" && s.Kind == "table" && len(s.TableActions) != 0 && s.TableActions[0].Column.Text != "" && len(s.TableActions[0].Options) != 0 {
 		if err := r.admitForeignAttributeOptions(op, s); err != nil {
@@ -174,7 +174,7 @@ func restoreForeignDefault(s *parser.ForeignDDL) *parser.AlterTableDefault {
 
 // admitRestoreAlterOwner admits captured installed-type ownership or pairs an
 // ALTER OWNER with the exact fresh type or ordinary table its directive created.
-func admitRestoreAlterOwner(r *restoreRun, op *session.Operation, s *parser.AlterOwner) error {
+func (r *restoreRun) admitRestoreAlterOwner(op *session.Operation, s *parser.AlterOwner) error {
 	if s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTablespace {
 		return nil // Ordinary execution, under the real replay actor.
 	}
@@ -258,7 +258,7 @@ func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *par
 
 // admitRestoreCreateTable captures and strips the table's foreign keys
 // (bound at finish), then runs control's CREATE TABLE check.
-func admitRestoreCreateTable(r *restoreRun, op *session.Operation, s *parser.CreateTable) error {
+func (r *restoreRun) admitRestoreCreateTable(op *session.Operation, s *parser.CreateTable) error {
 	if declarations := table.ForeignKeyDeclarations(s); len(declarations) != 0 {
 		var err error
 		r.cur.pending, err = tablecmds.CaptureRestoredForeignKeys(r.stage, op, declarations)
@@ -273,7 +273,7 @@ func admitRestoreCreateTable(r *restoreRun, op *session.Operation, s *parser.Cre
 // admitRestoreAlterTable admits a physical constructor, row-security actions,
 // a valid CHECK (with inherited repair authority where needed), or the
 // restorable constraint forms.
-func admitRestoreAlterTable(r *restoreRun, op *session.Operation, s *parser.AlterTable) error {
+func (r *restoreRun) admitRestoreAlterTable(op *session.Operation, s *parser.AlterTable) error {
 	if len(s.Actions) == 1 && s.Actions[0].Action == parser.SetAccessMethod && !s.IfExists && !s.Only && len(s.Name.Parts) == 2 {
 		return nil // Only represented method completion; ordinary eligibility and providers apply.
 	}
@@ -313,7 +313,7 @@ func admitRestoreAlterTable(r *restoreRun, op *session.Operation, s *parser.Alte
 
 // admitRestoreDetachPartition captures the teardown a later generated DROP
 // TABLE completes.
-func admitRestoreDetachPartition(r *restoreRun, op *session.Operation, s *parser.AlterTableDetachPartition) error {
+func (r *restoreRun) admitRestoreDetachPartition(op *session.Operation, s *parser.AlterTableDetachPartition) error {
 	if s.Mode != parser.DetachOrdinary || s.IfExists || s.Only || len(s.Name.Parts) != 2 || len(s.Partition.Parts) != 2 {
 		return sqlstate.New("0A000", "restore accepts only unconditional qualified partition detachments")
 	}
@@ -328,7 +328,7 @@ func admitRestoreDetachPartition(r *restoreRun, op *session.Operation, s *parser
 }
 
 // admitRestoreDropTable admits only a generated partition replay teardown.
-func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropTable) error {
+func (r *restoreRun) admitRestoreDropTable(op *session.Operation, s *parser.DropTable) error {
 	if _, paired := r.attributes.pairs.Teardowns[s]; paired {
 		return r.admitAttributeHelperTeardown(op, s)
 	}
@@ -345,7 +345,7 @@ func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropT
 
 // admitRestoreAlterSequence admits OWNED BY, or an identity configuration
 // the restored column matches.
-func admitRestoreAlterSequence(r *restoreRun, op *session.Operation, s *parser.AlterSequence) error {
+func (r *restoreRun) admitRestoreAlterSequence(op *session.Operation, s *parser.AlterSequence) error {
 	if s.Action == parser.AlterSequenceActionEmpty && len(s.Options) == 1 && s.Options[0].Name == "owned" {
 		return nil
 	}
@@ -355,7 +355,7 @@ func admitRestoreAlterSequence(r *restoreRun, op *session.Operation, s *parser.A
 // admitRestoreSessionAuthorization admits owner directives and DEFAULT.
 // A DEFAULT immediately before a captured table creation is its administrator
 // switch; other DEFAULT directives end the open generation recipes.
-func admitRestoreSessionAuthorization(r *restoreRun, _ *session.Operation, s *parser.SessionAuthorization) error {
+func (r *restoreRun) admitRestoreSessionAuthorization(_ *session.Operation, s *parser.SessionAuthorization) error {
 	if s.Default {
 		next := r.cur.index + 1
 		pairedCreation := false
@@ -374,7 +374,7 @@ func admitRestoreSessionAuthorization(r *restoreRun, _ *session.Operation, s *pa
 
 // replayRestoreCatalogUpdate applies a generated retired-constraint,
 // attribute-rank, index-policy or ACL repair. NN modes use ordinary ALTER.
-func replayRestoreCatalogUpdate(r *restoreRun, op *session.Operation, s *parser.Update) error {
+func (r *restoreRun) replayRestoreCatalogUpdate(op *session.Operation, s *parser.Update) error {
 	var err error
 	if table.RestoreCatalogName(s.Name, "pg_attribute") {
 		for _, assignment := range s.Assignments {
@@ -412,7 +412,7 @@ func replayRestoreCatalogUpdate(r *restoreRun, op *session.Operation, s *parser.
 // replayRestorePhysicalNotNull applies one physical NOT NULL repair; the
 // last one hands its relation to a foreign key provider and may defer a
 // primary key.
-func replayRestorePhysicalNotNull(r *restoreRun, op *session.Operation, s *parser.Delete) error {
+func (r *restoreRun) replayRestorePhysicalNotNull(op *session.Operation, s *parser.Delete) error {
 	if err := tablecmds.RestorePhysicalNotNull(r.stage, op, s, r.physical.paired); err != nil {
 		return err
 	}

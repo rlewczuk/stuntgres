@@ -77,7 +77,7 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 		Name: target("public"), Constraint: parser.Identifier{Text: "temporary"},
 		NewName: parser.Identifier{Text: "actual"},
 	}
-	answer, err := control.AdmitRelationIdentity(struct{}{}, nil, &constraint)
+	answer, err := control.AdmitRelationIdentity(nil, &constraint)
 	if err != nil || answer != control.Admitted {
 		t.Fatal("constraint rename did not reach ordinary staged execution", answer, err)
 	}
@@ -93,7 +93,7 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 		t.Run("constraint/"+name, func(t *testing.T) {
 			s := constraint
 			mutate(&s)
-			if answer, err := control.AdmitRelationIdentity(struct{}{}, nil, &s); err == nil || answer != control.NotHandled {
+			if answer, err := control.AdmitRelationIdentity(nil, &s); err == nil || answer != control.NotHandled {
 				t.Fatal("unsupported constraint rename admitted", answer, err)
 			}
 		})
@@ -102,8 +102,8 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 		Table: target("public"), Name: parser.Identifier{Text: "temporary"},
 		Target: parser.Identifier{Text: "actual"}, Action: parser.AlterTriggerActionRename,
 	}
-	admitTrigger := control.AdmitStatement[struct{}](control.CheckAlterTrigger)
-	if answer, err := admitTrigger(struct{}{}, nil, &trigger); err != nil || answer != control.Admitted {
+	admitTrigger := control.AdmitStatement(control.CheckAlterTrigger)
+	if answer, err := admitTrigger(nil, &trigger); err != nil || answer != control.Admitted {
 		t.Fatal("trigger rename did not reach ordinary staged execution", answer, err)
 	}
 	for name, mutate := range map[string]func(*parser.AlterTrigger){
@@ -118,21 +118,21 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 		t.Run("trigger/"+name, func(t *testing.T) {
 			s := trigger
 			mutate(&s)
-			if answer, err := admitTrigger(struct{}{}, nil, &s); err == nil || answer != control.NotHandled {
+			if answer, err := admitTrigger(nil, &s); err == nil || answer != control.NotHandled {
 				t.Fatal("unsupported trigger lifecycle admitted", answer, err)
 			}
 		})
 	}
 	dependency := trigger
 	dependency.Action = parser.AlterTriggerActionDepends
-	if answer, err := admitTrigger(struct{}{}, nil, &dependency); err != nil || answer != control.Admitted {
+	if answer, err := admitTrigger(nil, &dependency); err != nil || answer != control.Admitted {
 		t.Fatal("positive extension metadata admission changed", answer, err)
 	}
 	other := &parser.AlterTable{Name: target("public"), Actions: []parser.AlterTableAction{{Action: parser.DropConstraint, Constraint: constraint.Constraint}}}
-	if answer, err := control.AdmitRelationIdentity(struct{}{}, nil, other); err != nil || answer != control.NotHandled {
+	if answer, err := control.AdmitRelationIdentity(nil, other); err != nil || answer != control.NotHandled {
 		t.Fatal("constraint rename admitted generic ALTER TABLE", answer, err)
 	}
-	if answer, err := admitTrigger(struct{}{}, nil, other); err != nil || answer != control.NotHandled {
+	if answer, err := admitTrigger(nil, other); err != nil || answer != control.NotHandled {
 		t.Fatal("trigger rename admitted generic ALTER TABLE", answer, err)
 	}
 }

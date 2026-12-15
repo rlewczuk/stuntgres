@@ -23,7 +23,7 @@ func TestRestoreAdmitsInsertTargetIndirection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parse %q: %v", tc.sql, err)
 		}
-		answer, err := AdmitStatement[*hookRun](func(s *parser.Insert) error { return CheckInsert(s) })(new(hookRun), nil, statements[0])
+		answer, err := AdmitStatement(func(s *parser.Insert) error { return CheckInsert(s) })(nil, statements[0])
 		if tc.fail {
 			if err == nil {
 				t.Fatalf("%q admitted as %v, want an error", tc.sql, answer)
@@ -37,7 +37,7 @@ func TestRestoreAdmitsInsertTargetIndirection(t *testing.T) {
 }
 
 func TestRestoreLanguageDDLAdmission(t *testing.T) {
-	hooks := []Hook[struct{}]{{Name: "schema objects", Admit: AdmitSchemaObject[struct{}]}}
+	hooks := []Hook{{Name: "schema objects", Admit: AdmitSchemaObject}}
 	for _, sql := range []string{
 		"CREATE TRUSTED LANGUAGE replay_language HANDLER pg_catalog.plpgsql_call_handler",
 		"CREATE OR REPLACE TRUSTED LANGUAGE replay_language HANDLER pg_catalog.plpgsql_call_handler INLINE pg_catalog.plpgsql_inline_handler VALIDATOR pg_catalog.plpgsql_validator",
@@ -49,7 +49,7 @@ func TestRestoreLanguageDDLAdmission(t *testing.T) {
 		if err != nil || len(statements) != 1 {
 			t.Fatal(sql, statements, err)
 		}
-		answer, err := runAdmit(hooks, struct{}{}, nil, statements[0])
+		answer, err := runAdmit(hooks, nil, statements[0])
 		if err != nil || answer != Admitted {
 			t.Fatal("supported language lifecycle bypassed central restore admission", sql, answer, err)
 		}
@@ -58,13 +58,13 @@ func TestRestoreLanguageDDLAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answer, err := runAdmit(hooks, struct{}{}, nil, statements[0]); err == nil || answer != NotHandled {
+	if answer, err := runAdmit(hooks, nil, statements[0]); err == nil || answer != NotHandled {
 		t.Fatal("language admission authorized runtime execution", answer, err)
 	}
 }
 
 func TestPgStatStatementsInstallationReplayViewAdmission(t *testing.T) {
-	hooks := []Hook[struct{}]{{Name: "DROP VIEW", Admit: AdmitStatement[struct{}](CheckDropView)}}
+	hooks := []Hook{{Name: "DROP VIEW", Admit: AdmitStatement(CheckDropView)}}
 	for _, tc := range []struct {
 		sql      string
 		admitted bool
@@ -85,7 +85,7 @@ func TestPgStatStatementsInstallationReplayViewAdmission(t *testing.T) {
 			if err != nil || len(statements) != 1 {
 				t.Fatal(statements, err)
 			}
-			answer, err := runAdmit(hooks, struct{}{}, nil, statements[0])
+			answer, err := runAdmit(hooks, nil, statements[0])
 			if tc.admitted {
 				if err != nil || answer != Admitted {
 					t.Fatal("qualified ordinary consumer retirement rejected", answer, err)
@@ -100,7 +100,7 @@ func TestPgStatStatementsInstallationReplayViewAdmission(t *testing.T) {
 // The standalone default AST carries the relation-level IF EXISTS marker, but
 // restore keeps admitting only the plain shapes the engine's dump emits.
 func TestRestoreAlterTableDefaultAdmission(t *testing.T) {
-	hooks := []Hook[struct{}]{{Name: "ALTER TABLE DEFAULT", Admit: AdmitStatement[struct{}](CheckAlterTableDefault)}}
+	hooks := []Hook{{Name: "ALTER TABLE DEFAULT", Admit: AdmitStatement(CheckAlterTableDefault)}}
 	for _, tc := range []struct {
 		sql      string
 		admitted bool
@@ -117,7 +117,7 @@ func TestRestoreAlterTableDefaultAdmission(t *testing.T) {
 			if err != nil || len(statements) != 1 {
 				t.Fatal(statements, err)
 			}
-			answer, err := runAdmit(hooks, struct{}{}, nil, statements[0])
+			answer, err := runAdmit(hooks, nil, statements[0])
 			if tc.admitted {
 				if err != nil || answer != Admitted {
 					t.Fatal("plain default alteration rejected by restore admission", answer, err)

@@ -11,7 +11,7 @@ import (
 // emitted by the dump renderer. Catalog membership is not overload resolution
 // or permission to execute: the ordinary binder must select a genuine owned
 // constructor whenever the occurrence is not an incumbent static recipe.
-func admitRestoreInsert(r *restoreRun, _ *session.Operation, s *parser.Insert) error {
+func (r *restoreRun) admitRestoreInsert(_ *session.Operation, s *parser.Insert) error {
 	r.stage.Mu.Lock()
 	defer r.stage.Mu.Unlock()
 	view := r.stage.Catalog.Current()
