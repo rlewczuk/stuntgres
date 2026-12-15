@@ -61,6 +61,18 @@ func equalityPreferred(id ID) bool {
 	// REL_18_6 pg_type.dat: VARBIT is the preferred type of bit-string category V.
 	return id == Inet || id == Oid || id == Text || id == Float8 || id == Bool || id == Timestamptz || id == Interval || id == VarBit
 }
+func knownOperandScore(candidate, input [2]ID, known [2]bool, allowPreferred bool) int {
+	score := 0
+	for i := range 2 {
+		if !known[i] {
+			continue
+		}
+		if candidate[i] == input[i] || allowPreferred && equalityCategory(candidate[i]) == equalityCategory(input[i]) && equalityPreferred(candidate[i]) {
+			score++
+		}
+	}
+	return score
+}
 func equalityImplicit(from, to ID) bool {
 	if from == to {
 		return true
@@ -185,23 +197,15 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 	if s, ok := choose(); ok {
 		return s, nil
 	}
+	inputs := [2]ID{l, r}
+	knownInputs := [2]bool{left != nil, right != nil}
 	for phase := range 2 {
 		best := -1
 		for i, s := range equalitySignatures {
 			if !active[i] {
 				continue
 			}
-			score := 0
-			for j, id := range [...]ID{s.Left, s.Right} {
-				source, known := l, left != nil
-				if j == 1 {
-					source, known = r, right != nil
-				}
-				if known && (id == source || phase == 1 && equalityCategory(id) == equalityCategory(source) && equalityPreferred(id)) {
-					score++
-				}
-			}
-			if score > best {
+			if score := knownOperandScore([2]ID{s.Left, s.Right}, inputs, knownInputs, phase == 1); score > best {
 				best = score
 			}
 		}
@@ -209,17 +213,7 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 			if !active[i] {
 				continue
 			}
-			score := 0
-			for j, id := range [...]ID{s.Left, s.Right} {
-				source, known := l, left != nil
-				if j == 1 {
-					source, known = r, right != nil
-				}
-				if known && (id == source || phase == 1 && equalityCategory(id) == equalityCategory(source) && equalityPreferred(id)) {
-					score++
-				}
-			}
-			if score < best {
+			if knownOperandScore([2]ID{s.Left, s.Right}, inputs, knownInputs, phase == 1) < best {
 				active[i] = false
 				count--
 			}
