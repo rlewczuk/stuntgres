@@ -111,6 +111,7 @@ func describe(
 ) (Binding, error) {
 	b := Binding{}
 	binder := NewBinder(ctx, host, input, expected)
+	binder.Query.Auth = auth
 	binder.PL = lexical
 	binder.Target.RuleNamespace = rule
 	binder.Params.NoParameters = rule != nil
@@ -132,7 +133,6 @@ func describe(
 		binder.SeedParameters(initial[0])
 	}
 	binder.Query.lockAdmission = admission
-	binder.Query.Auth = auth
 	if err := host.CaptureEnumOperationInput(auth, &binder.Input); err != nil {
 		return b, err
 	}
