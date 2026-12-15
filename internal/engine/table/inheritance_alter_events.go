@@ -71,9 +71,11 @@ func InheritanceParentActions(state *InheritanceAlterPlan, old *catalog.Relation
 				a.Action != parser.DropNotNull {
 				continue
 			}
-			if a.Action == parser.SetStorage || a.Action == parser.SetColumnStatistics || !slices.ContainsFunc(actions, func(previous parser.AlterTableAction) bool {
-				return previous.Action == a.Action && inheritanceEventName(previous) == inheritanceEventName(a)
-			}) {
+			if a.Action == parser.SetStorage || a.Action == parser.SetColumnStatistics ||
+				a.Action == parser.SetColumnDefault || a.Action == parser.DropColumnDefault ||
+				!slices.ContainsFunc(actions, func(previous parser.AlterTableAction) bool {
+					return previous.Action == a.Action && inheritanceEventName(previous) == inheritanceEventName(a)
+				}) {
 				actions = append(actions, a)
 			}
 			if event.Validation {

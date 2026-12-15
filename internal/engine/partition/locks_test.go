@@ -228,17 +228,32 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 func TestConsumerBoundaryAlterDefaultList(t *testing.T) {
 	root := &catalog.Relation{RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
 	leaf := &catalog.Relation{RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910201}}}
+	foreign := &catalog.Relation{RelationKind: catalog.ForeignRelation, Membership: &catalog.PartitionMembership{Parent: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910202}}}
 	plain := &catalog.Relation{RelationKind: catalog.TableRelation}
 	statement := &parser.AlterTable{Actions: []parser.AlterTableAction{{Action: parser.SetColumnDefault}, {Action: parser.DropColumnDefault}}}
+	mixed := &parser.AlterTable{Actions: []parser.AlterTableAction{
+		{Action: parser.AddColumn, Definition: &parser.Column{Name: "extra"}},
+		{Action: parser.SetColumnDefault, Column: parser.Identifier{Text: "a"}},
+	}}
 	replay := func(parser.Statement, *catalog.Relation) bool { return false }
 	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "altering partition hierarchies is unsupported"}
-	for _, d := range []*catalog.Relation{root, leaf} {
-		diagnostic, ok := ConsumerBoundary(catalog.Read{}, statement, d, replay).(*sqlstate.Error)
-		if !ok || *diagnostic != want {
-			t.Fatalf("boundary on %v = %#v, want %#v", d.RelationKind, diagnostic, want)
+	for _, d := range []*catalog.Relation{root, leaf, plain} {
+		if err := ConsumerBoundary(catalog.Read{}, statement, d, replay); err != nil {
+			t.Fatalf("non-foreign default list on %v refused: %v", d.RelationKind, err)
 		}
 	}
-	if err := ConsumerBoundary(catalog.Read{}, statement, plain, replay); err != nil {
-		t.Fatalf("ordinary table default list refused: %v", err)
+	for _, tc := range []struct {
+		name      string
+		statement *parser.AlterTable
+		relation  *catalog.Relation
+	}{
+		{"foreign_default", statement, foreign},
+		{"mixed_add_column_default", mixed, root},
+		{"mixed_leaf_add_column_default", mixed, leaf},
+	} {
+		diagnostic, ok := ConsumerBoundary(catalog.Read{}, tc.statement, tc.relation, replay).(*sqlstate.Error)
+		if !ok || *diagnostic != want {
+			t.Fatalf("%s boundary = %#v, want %#v", tc.name, diagnostic, want)
+		}
 	}
 }

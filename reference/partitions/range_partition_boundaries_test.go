@@ -17,7 +17,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 		{"delete_leaf", "DELETE FROM rp_boundary_a", "deleting from partition hierarchies is unsupported", 1, false},
 		{"row_lock", "SELECT * FROM rp_boundary ORDER BY k FOR UPDATE", "", 0, true},
 		{"lock", "LOCK TABLE rp_boundary IN ACCESS SHARE MODE", "", 0, false},
-		{"alter_default", "ALTER TABLE rp_boundary ALTER payload SET DEFAULT 'fresh'", "altering partition hierarchies is unsupported", 0, false},
+		{"alter_default", "ALTER TABLE rp_boundary ALTER payload SET DEFAULT 'fresh'", "", 0, false},
 		{"alter_rename", "ALTER TABLE rp_boundary RENAME COLUMN payload TO label", "", 0, false},
 		{"alter_type", "ALTER TABLE rp_boundary ALTER payload TYPE VARCHAR(20)", "altering partition hierarchies is unsupported", 0, false},
 		{"index", "CREATE INDEX rp_boundary_index ON rp_boundary(payload)", "", 0, false},

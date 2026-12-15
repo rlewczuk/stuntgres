@@ -208,7 +208,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		}
 		message = "altering partition hierarchies is unsupported"
 	case *parser.AlterTableDefault:
-		if !replayAllowed(s, d) {
+		if d.RelationKind == catalog.ForeignRelation && (replayAllowed == nil || !replayAllowed(s, d)) {
 			message = "altering partition hierarchies is unsupported"
 		}
 	case *parser.AlterTableSetSchema:

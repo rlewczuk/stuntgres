@@ -8,8 +8,8 @@ import (
 )
 
 // alterDefaultListScenario runs one shared body per backend and per prepared
-// mode. No expectation here is backend-specific except the documented native
-// partition-hierarchy boundary in TestReferenceAlterDefaultListPartitionBoundary.
+// mode. Shared expectations belong in the scenario body; the documented native
+// partition-hierarchy boundaries live in TestReferenceAlterDefaultListPartitionControls.
 func alterDefaultListScenario(t *testing.T, prepared bool, scenario func(t *testing.T, p *fixture.Pair, b fixture.Backend, run func(fixture.Step))) {
 	t.Helper()
 	p := fixture.NewScenario(t)
@@ -241,40 +241,29 @@ func TestReferenceAlterDefaultListPartitionBoundary(t *testing.T) {
 			alterDefaultListScenario(t, prepared, func(t *testing.T, p *fixture.Pair, b fixture.Backend, run func(fixture.Step)) {
 				run(fixture.Exec("CREATE TABLE pp(a INT,b INT) PARTITION BY RANGE(a)", 0))
 				run(fixture.Exec("CREATE TABLE pp1 PARTITION OF pp FOR VALUES FROM (0) TO (10)", 0))
-				if b.PG {
-					run(fixture.Exec("ALTER TABLE pp ALTER COLUMN b SET DEFAULT 7, ALTER COLUMN a SET DEFAULT 0", 0))
-					run(alterDefaultListAttrs("pp", [][]any{{"a", true}, {"b", true}}))
-					run(alterDefaultListAttrs("pp1", [][]any{{"a", true}, {"b", true}}))
-					run(fixture.Exec("INSERT INTO pp DEFAULT VALUES", 1))
-					run(fixture.Select("SELECT a,b FROM pp", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(0), int64(7)}}))
-					run(fixture.Exec("ALTER TABLE pp ALTER COLUMN a DROP DEFAULT, ALTER COLUMN b DROP DEFAULT", 0))
-					run(alterDefaultListAttrs("pp", [][]any{{"a", false}, {"b", false}}))
-					run(alterDefaultListAttrs("pp1", [][]any{{"a", false}, {"b", false}}))
-					return
-				}
-				// Documented native divergence: default actions stay outside the
-				// partition-hierarchy contract even inside an action list.
-				failure := fixture.ImplicitError("ALTER TABLE pp ALTER COLUMN b SET DEFAULT 7, ALTER COLUMN a SET DEFAULT 0", fixture.Diagnostic{Code: "0A000", Message: "altering partition hierarchies is unsupported"})
-				failure.ErrorStage = "execute"
-				run(failure)
+				run(fixture.Exec("ALTER TABLE pp ALTER COLUMN b SET DEFAULT 7, ALTER COLUMN a SET DEFAULT 0", 0))
+				run(alterDefaultListAttrs("pp", [][]any{{"a", true}, {"b", true}}))
+				run(alterDefaultListAttrs("pp1", [][]any{{"a", true}, {"b", true}}))
+				run(alterDefaultListExpressions("pp", [][]any{{"0"}, {"7"}}))
+				run(alterDefaultListExpressions("pp1", [][]any{{"0"}, {"7"}}))
+				run(fixture.Exec("INSERT INTO pp DEFAULT VALUES", 1))
+				run(fixture.Select("SELECT a,b FROM pp", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(0), int64(7)}}))
+				// SET ACCESS METHOD is root-only metadata; the default still recurses.
+				run(fixture.Exec("ALTER TABLE pp SET ACCESS METHOD heap, ALTER COLUMN b SET DEFAULT 9", 0))
+				run(alterDefaultListAttrs("pp", [][]any{{"a", true}, {"b", true}}))
+				run(alterDefaultListAttrs("pp1", [][]any{{"a", true}, {"b", true}}))
+				run(alterDefaultListExpressions("pp", [][]any{{"0"}, {"9"}}))
+				run(alterDefaultListExpressions("pp1", [][]any{{"0"}, {"9"}}))
+				run(fixture.Exec("INSERT INTO pp DEFAULT VALUES", 1))
+				run(fixture.Select("SELECT a,b FROM pp ORDER BY b", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(0), int64(7)}, {int64(0), int64(9)}}))
+				run(fixture.Exec("ALTER TABLE pp ALTER COLUMN a DROP DEFAULT, ALTER COLUMN b DROP DEFAULT", 0))
 				run(alterDefaultListAttrs("pp", [][]any{{"a", false}, {"b", false}}))
 				run(alterDefaultListAttrs("pp1", [][]any{{"a", false}, {"b", false}}))
+				run(alterDefaultListExpressions("pp", nil))
+				run(alterDefaultListExpressions("pp1", nil))
 				run(fixture.Select("SELECT count(*) AS n FROM pg_attrdef WHERE adrelid IN ('pp'::regclass,'pp1'::regclass)", []string{"n"}, []string{"INT8"}, [][]any{{int64(0)}}))
 				run(fixture.Exec("INSERT INTO pp VALUES(1,2)", 1))
-				run(fixture.Select("SELECT a,b FROM pp", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(2)}}))
-				// The default-only list above is rejected by partition.ConsumerBoundary
-				// at admission. This mixed list bypasses that boundary because SET
-				// ACCESS METHOD short-circuits it (partition/locks.go), so only the
-				// executor guard in AlterTableAndUnlock produces the 0A000. "Nothing
-				// applied" here is that guard's public witness.
-				mixed := fixture.ImplicitError("ALTER TABLE pp SET ACCESS METHOD heap, ALTER COLUMN b SET DEFAULT 7", fixture.Diagnostic{Code: "0A000", Message: "altering partition hierarchies is unsupported"})
-				mixed.ErrorStage = "execute"
-				run(mixed)
-				run(alterDefaultListAttrs("pp", [][]any{{"a", false}, {"b", false}}))
-				run(alterDefaultListAttrs("pp1", [][]any{{"a", false}, {"b", false}}))
-				run(fixture.Select("SELECT count(*) AS n FROM pg_attrdef WHERE adrelid IN ('pp'::regclass,'pp1'::regclass)", []string{"n"}, []string{"INT8"}, [][]any{{int64(0)}}))
-				run(fixture.Exec("INSERT INTO pp VALUES(3,4)", 1))
-				run(fixture.Select("SELECT a,b FROM pp WHERE a=3", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(3), int64(4)}}))
+				run(fixture.Select("SELECT a,b FROM pp ORDER BY a,b", []string{"a", "b"}, []string{"INT4", "INT4"}, [][]any{{int64(0), int64(7)}, {int64(0), int64(9)}, {int64(1), int64(2)}}))
 			})
 		})
 	}

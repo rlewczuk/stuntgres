@@ -9,8 +9,6 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
-
-	"stuntgres/internal/sqlstate"
 )
 
 // The owner-authorized AX grant protects identity; publication changes only the
@@ -50,9 +48,6 @@ func AlterDefaultAndUnlock(
 	if err := scope.ConstraintPendingPreflight(auth.Catalog, old.Address(), "ALTER TABLE"); err != nil {
 		return fail(err)
 	}
-	if catalog.HierarchyRelation(old) && old.RelationKind != catalog.ForeignRelation && !core.PartitionDefaultReplayAllowed(e, op, auth, s) {
-		return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
-	}
 	slot, err := table.AlterDefaultColumn(old, s)
 	if err != nil {
 		return fail(err)
@@ -63,7 +58,8 @@ func AlterDefaultAndUnlock(
 			scope.RecordDDLCommand("ALTER TABLE", ref.Address)
 		}
 	}()
-	if catalog.InheritanceParticipant(auth.Catalog, old) {
+	if catalog.InheritanceParticipant(auth.Catalog, old) ||
+		catalog.HierarchyRelation(old) && old.RelationKind != catalog.ForeignRelation {
 		return alterInheritanceDefaultAndUnlock(scope, auth, s, old)
 	}
 	var definition catalog.ColumnDefault

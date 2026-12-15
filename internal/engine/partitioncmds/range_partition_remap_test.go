@@ -261,11 +261,14 @@ func TestRangePartitionPublicationDeferredRestoreAndCancellation(t *testing.T) {
 	}
 	enginetest.RoleExecute(t, target, targetOp, "SET SESSION AUTHORIZATION named_owner")
 	enginetest.RoleExecute(t, target, targetOp, "INSERT INTO root(k) VALUES(2)")
-	enginetest.RoleError(t, target, targetOp, "ALTER TABLE root ALTER COLUMN payload SET DEFAULT 'alternate'::REGCLASS", "0A000", "altering partition hierarchies is unsupported", "")
+	enginetest.RoleExecute(t, target, targetOp, "ALTER TABLE root ALTER COLUMN payload SET DEFAULT 'alternate'::REGCLASS")
+	enginetest.RoleExecute(t, target, targetOp, "INSERT INTO root(k) VALUES(3)")
 	enginetest.RoleExecute(t, target, targetOp, "SET SESSION AUTHORIZATION postgres")
-	enginetest.RoleError(t, target, targetOp, "ALTER TABLE root ALTER COLUMN payload SET DEFAULT 'alternate'::REGCLASS", "0A000", "altering partition hierarchies is unsupported", "")
-	if !reflect.DeepEqual(enginetest.Tuples(enginetest.RoleExecute(t, target, targetOp, "SELECT k,payload='target'::REGCLASS FROM root ORDER BY k")), [][]driver.Value{{int64(1), true}, {int64(2), true}}) {
-		t.Fatal("ordinary hierarchy ALTER bypass changed defaults")
+	enginetest.RoleExecute(t, target, targetOp, "INSERT INTO root(k) VALUES(4)")
+	enginetest.RoleExecute(t, target, targetOp, "ALTER TABLE root ALTER COLUMN payload SET DEFAULT 'target'::REGCLASS")
+	enginetest.RoleExecute(t, target, targetOp, "INSERT INTO root(k) VALUES(5)")
+	if !reflect.DeepEqual(enginetest.Tuples(enginetest.RoleExecute(t, target, targetOp, "SELECT k,payload='target'::REGCLASS FROM root ORDER BY k")), [][]driver.Value{{int64(1), true}, {int64(2), true}, {int64(3), false}, {int64(4), false}, {int64(5), true}}) {
+		t.Fatal("ordinary hierarchy ALTER did not update defaults")
 	}
 	if err := engine.Restore(context.Background(), target, strings.NewReader("nonsense")); err == nil {
 		t.Fatal("malformed replay accepted")

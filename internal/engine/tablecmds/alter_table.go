@@ -84,15 +84,14 @@ func AlterTableAndUnlock(
 	if err := scope.ConstraintPendingPreflight(auth.Catalog, old.Address(), "ALTER TABLE"); err != nil {
 		return fail(err)
 	}
-	// A default action addresses the hierarchy itself, so every list containing
-	// one retains the standalone partition boundary even when its other actions
-	// are individually admitted.
-	if old.RelationKind != catalog.ForeignRelation && catalog.HierarchyRelation(old) {
-		for _, action := range s.Actions {
-			if action.Action == parser.SetColumnDefault || action.Action == parser.DropColumnDefault {
-				return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
-			}
-		}
+	// A default action addresses the hierarchy itself; outside the partition
+	// shape whitelist it keeps the hierarchy boundary even when another action
+	// short-circuited admission.
+	if catalog.HierarchyRelation(old) &&
+		slices.ContainsFunc(s.Actions, func(action parser.AlterTableAction) bool {
+			return action.Action == parser.SetColumnDefault || action.Action == parser.DropColumnDefault
+		}) && !table.PartitionAlterActions(old, s.Actions) {
+		return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
 	}
 	if s.Only && scope.Inheritance.Alter == nil && !catalog.HierarchyRelation(old) {
 		s = table.OnlySetNotNull(auth.Catalog, old, s)

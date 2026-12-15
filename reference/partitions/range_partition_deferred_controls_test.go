@@ -126,12 +126,8 @@ func referenceRangeDeferredControlBody(t *testing.T, p *fixture.Pair, b fixture.
 		}
 	}
 	live := "ALTER TABLE rp_defer_root ALTER payload SET DEFAULT 'rp_defer_other'::REGCLASS"
-	if b.PG {
-		run(fixture.Exec(live, 0))
-	} else {
-		run(fixture.RangePartitionError(live, "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
-	}
+	run(fixture.Exec(live, 0))
 	run(fixture.Prepared(fixture.Exec("INSERT INTO rp_defer_root(k) VALUES($1)", 1, 3)))
-	expected.Rows = append(expected.Rows, []any{int64(3), !b.PG, b.PG})
+	expected.Rows = append(expected.Rows, []any{int64(3), false, true})
 	run(expected)
 }

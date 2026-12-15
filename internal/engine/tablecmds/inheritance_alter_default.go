@@ -66,21 +66,21 @@ func alterInheritanceDefaultAndUnlock(
 			return core.Result{}, err
 		}
 		store := e.PrivateStorageLocked(scope.PendingCatalog(), old.Address())
-		if store == nil {
-			if old.RelationKind == catalog.ForeignRelation {
-				e.Mu.Unlock()
-				if err := stage.Replace(next); err != nil {
-					return core.Result{}, err
-				}
-				continue
-			}
+		if store == nil && old.RelationKind != catalog.ForeignRelation && old.RelationKind != catalog.PartitionedRelation {
 			e.Mu.Unlock()
 			return core.Result{}, ids.ErrCatalogReplaced
 		}
-		length, generation, ends := len(store.Versions), store.Generation, store.Ends
-		e.Mu.Unlock()
-		if err := stage.AlterRelation(op.Context(), ref, next, store, store, length, generation, ends); err != nil {
-			return core.Result{}, err
+		if store == nil {
+			e.Mu.Unlock()
+			if err := stage.Replace(next); err != nil {
+				return core.Result{}, err
+			}
+		} else {
+			length, generation, ends := len(store.Versions), store.Generation, store.Ends
+			e.Mu.Unlock()
+			if err := stage.AlterRelation(op.Context(), ref, next, store, store, length, generation, ends); err != nil {
+				return core.Result{}, err
+			}
 		}
 		if raw.Action == parser.DropDefault {
 			if previous, present := old.ColumnMeta.Defaults[old.Attributes[childSlot]]; present {

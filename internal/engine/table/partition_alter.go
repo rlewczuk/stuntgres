@@ -58,6 +58,10 @@ func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAc
 		case parser.SetNotNull, parser.DropNotNull:
 		case parser.ValidateConstraint, parser.AlterConstraint, parser.AlterConstraintInherit, parser.AlterConstraintEnforcement, parser.AlterConstraintTiming:
 			// Resolve kind and missing-name diagnostics at the actual misc phase.
+		case parser.SetColumnDefault, parser.DropColumnDefault:
+			if root.RelationKind == catalog.ForeignRelation {
+				return false
+			}
 		case parser.DropConstraint:
 			if catalog.RelationConstraintNameExists(root, a.Constraint.Text) && !names[a.Constraint.Text] {
 				return false
@@ -204,6 +208,10 @@ func partitionInheritedActions(state *InheritanceAlterPlan, old *catalog.Relatio
 			a.Definition = inheritedColumnDefinition(a.Definition)
 			actions = append(actions, a)
 		case parser.SetStorage, parser.SetColumnStatistics:
+			if !state.Only {
+				actions = append(actions, a)
+			}
+		case parser.SetColumnDefault, parser.DropColumnDefault:
 			if !state.Only {
 				actions = append(actions, a)
 			}
