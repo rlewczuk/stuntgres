@@ -12,7 +12,6 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -299,6 +298,38 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			}
 		}()
 	}
+	estimates, err := r.nodeChildren(tree, root, left, right, estimates, synthetic)
+	if err != nil {
+		return nil, err
+	}
+	in := nodeInputs{estimates: estimates, sourceRows: float64(1000)}
+	if err := r.renderNode(tree, root, &in); err != nil {
+		return nil, err
+	}
+	r.discoverSubplans(root)
+	if err := r.nodeVerboseOutput(tree, root); err != nil {
+		return nil, err
+	}
+	estimate, err := r.nodeEstimate(tree, root, in)
+	if err != nil {
+		return nil, err
+	}
+	accessMethod := r.nodeAccessMethodLabel(root)
+	r.nodeAccessMethodDetails(tree, accessMethod)
+	if r.options.Debug && !slices.Contains(synthetic, root) {
+		if err := r.captureDebug(tree, root); err != nil {
+			return nil, err
+		}
+	}
+	tree.estimate = estimate
+	for _, child := range tree.children {
+		tree.unknownEstimate = tree.unknownEstimate || child.unknownEstimate
+	}
+	return tree, nil
+}
+
+func (r *Renderer) nodeChildren(tree *Tree, root, left, right plan.Node, estimates []plan.ExplainEstimate, synthetic []plan.Node) ([]plan.ExplainEstimate, error) {
+	recursive, isRecursive := root.(*plan.RecursiveUnionNode)
 	for _, child := range []plan.Node{left, right} {
 		if child == nil {
 			continue
@@ -321,434 +352,62 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			r.scope.worktables[recursive.Definition] = min(plan.ExplainEstimateLimit, max(0, childTree.estimate.Rows*r.host.Operation().RecursiveWorktableFactor))
 		}
 	}
-	sourceRows := float64(1000)
-	detail := func(label string, expression expr.Expr, context plan.Node) error {
-		if expression == nil {
-			return nil
-		}
-		text, err := r.expression(context, expression)
-		if err == nil {
-			tree.details = append(tree.details, label+": "+text)
-			r.property(tree, label, text)
-		}
-		return err
+	return estimates, nil
+}
+
+func (r *Renderer) nodeVerboseOutput(tree *Tree, root plan.Node) error {
+	if !r.options.Verbose {
+		return nil
 	}
-	list := func(label string, expressions []expr.Expr, context plan.Node) error {
-		if len(expressions) == 0 {
-			return nil
-		}
-		parts, err := r.expressionParts(context, expressions)
-		if err == nil {
-			tree.details = append(tree.details, label+": "+strings.Join(parts, ", "))
-			r.property(tree, label, parts)
-		}
-		return err
-	}
-	switch n := root.(type) {
-	case *plan.NamedRelationScanNode:
-		tree.label = "Named Tuplestore Scan on " + catalog.Identifier(n.RangeName)
-		tree.nodeType = "Named Tuplestore Scan"
-		r.property(tree, "Tuplestore Name", n.Name)
-	case *plan.SourceNode:
-		r.scope.occurrences[n.Occurrence] = n
-		relation, ok := r.scope.auth.Catalog.Relation(n.Ref.Address)
-		if !ok {
-			return nil, ids.ErrCatalogReplaced
-		}
-		tree.scanTarget = r.objectName(relation.Namespace(), relation.Name())
-		tree.nodeType = "Logical Scan"
-		r.relationProperties(tree, relation, n.RangeName)
-		if n.RangeName != "" && n.RangeName != relation.Name() {
-			tree.scanTarget += " AS " + catalog.Identifier(n.RangeName)
-		}
-		tree.label = "Logical Scan on " + tree.scanTarget
-		var err error
-		var inheritedPopulation bool
-		sourceRows, inheritedPopulation, err = r.sourceStatistics(tree, n, relation)
-		if err != nil {
-			return nil, err
-		}
-		if err := r.sourceDetails(tree, n, relation); err != nil {
-			return nil, err
-		}
-		if relation.Foreign != nil {
-			tree.label = "Foreign Scan on " + tree.scanTarget
-			tree.nodeType = "Foreign Scan"
-			if r.Observation == nil {
-				var providerRows float64
-				providerRows, err = r.foreignScanRelock(tree, n, relation)
-				if err != nil {
-					return nil, err
-				}
-				// The provider plans this foreign relation's local contribution.
-				// A retained inherited population already covers the whole source.
-				if !inheritedPopulation {
-					sourceRows = providerRows
-				}
-			} else {
-				tree.unknownEstimate = true
-			}
-		}
-		for _, child := range tree.children {
-			estimates = append(estimates, child.estimate)
-			sourceRows = child.estimate.Rows
-		}
-	case *plan.SingletonNode:
-		tree.label = "Singleton"
-		tree.nodeType = "Singleton"
-	case *plan.ValuesNode:
-		tree.label = "Values"
-		tree.nodeType = "Values"
-		if r.options.Verbose {
-			for _, row := range n.Rows {
-				parts, err := r.valueParts(root, row)
-				if err != nil {
-					return nil, err
-				}
-				tree.details = append(tree.details, "Output: "+strings.Join(parts, ", "))
-				r.repeated(tree, "Values", parts)
-			}
-		}
-	case *plan.FilterNode:
-		tree.label = "Filter"
-		tree.nodeType = "Filter"
-		if err := detail("Filter", n.Predicate, n.Child); err != nil {
-			return nil, err
-		}
-	case *plan.SortNode:
-		tree.label = "Sort"
-		tree.nodeType = "Sort"
-		keys, err := r.sortKeyParts(n.Child, n.Keys)
-		if err != nil {
-			return nil, err
-		}
-		tree.details = append(tree.details, "Sort Key: "+strings.Join(keys, ", "))
-		r.property(tree, "Sort Key", keys)
-	case *plan.ProjectNode:
-		tree.label = "Project"
-		tree.nodeType = "Project"
-		if r.options.Verbose {
-			if err := list("Output", n.Expressions, n.Child); err != nil {
-				return nil, err
-			}
-		}
-	case *plan.EvaluationNode:
-		tree.label = "Evaluate"
-		tree.nodeType = "Evaluate"
-		if err := list("Expressions", n.Expressions, n.Child); err != nil {
-			return nil, err
-		}
-	case *plan.AggregateNode:
-		tree.label = "Aggregate"
-		tree.nodeType = "Aggregate"
-		if len(n.Keys) > 0 {
-			method := "hash grouping"
-			if r.host.AdmittedPlannerMethods().NoHashAgg {
-				method = "equality grouping"
-			}
-			tree.details = append(tree.details, "Method: "+method)
-			r.property(tree, "Method", method)
-		}
-		if err := list("Group Key", n.Keys, n.Child); err != nil {
-			return nil, err
-		}
-		if n.Sets != nil {
-			sets := make([]string, len(n.Sets))
-			for i, set := range n.Sets {
-				keys := make([]expr.Expr, len(set))
-				for j, key := range set {
-					keys[j] = n.Keys[key]
-				}
-				parts, err := r.expressionParts(n.Child, keys)
-				if err != nil {
-					return nil, err
-				}
-				sets[i] = "(" + strings.Join(parts, ", ") + ")"
-				r.repeated(tree, "Grouping Sets", parts)
-			}
-			tree.details = append(tree.details, "Grouping Sets: "+strings.Join(sets, ", "))
-		}
-		for _, call := range n.Calls {
-			text, err := r.aggregateCall(n.Child, call)
-			if err != nil {
-				return nil, err
-			}
-			tree.details = append(tree.details, "Aggregate: "+text)
-			r.repeated(tree, "Aggregate", text)
-		}
-	case *plan.DistinctNode:
-		tree.label = "Distinct"
-		tree.nodeType = "Distinct"
-		method := "hash deduplication"
-		if r.host.AdmittedPlannerMethods().NoHashAgg {
-			method = "equality deduplication"
-		}
-		tree.details = append(tree.details, "Method: "+method)
-		r.property(tree, "Method", method)
-		if err := list("Distinct Key", n.Expressions, n.Child); err != nil {
-			return nil, err
-		}
-	case *plan.DistinctOnNode:
-		tree.label = "Distinct On"
-		tree.nodeType = "Distinct On"
-		if err := list("Distinct On Key", n.Expressions, n.Child); err != nil {
-			return nil, err
-		}
-	case *plan.JoinNode:
-		kind := "Inner"
-		switch n.Kind {
-		case parser.JoinLeft:
-			kind = "Left"
-		case parser.JoinRight:
-			kind = "Right"
-		case parser.JoinFull:
-			kind = "Full"
-		default:
-			if n.Predicate == nil {
-				kind = "Cross"
-			}
-		}
-		tree.label = kind + " Join"
-		tree.nodeType = "Join"
-		r.property(tree, "Join Type", kind)
-		method := "nested-loop"
-		if !r.host.AdmittedPlannerMethods().NoHashJoin && exec.HashJoinEligible(n, r.scope.frame, r.scope.auth.Catalog) {
-			method = "hash-assisted"
-		}
-		tree.details = append(tree.details, "Method: "+method)
-		r.property(tree, "Method", method)
-		if n.CorrelatedRight {
-			tree.details = append(tree.details, "Lateral: correlated right input")
-			r.property(tree, "Lateral", "correlated right input")
-		}
-		if err := detail("Join Condition", n.Predicate, root); err != nil {
-			return nil, err
-		}
-	case *plan.DerivedNode:
-		tree.label = "Derived Scan"
-		tree.nodeType = "Derived Scan"
-		if n.CTE != nil {
-			tree.label = "CTE Scan on " + catalog.Identifier(n.CTE.Name)
-			tree.nodeType = "CTE Scan"
-			r.property(tree, "CTE Name", n.CTE.Name)
-			if !n.CTE.Folded() {
-				producer, err := r.cte(n.CTE, n.Query)
-				if err != nil {
-					return nil, err
-				}
-				// Producer work contributes once at command level.
-				estimates = append(estimates[:0], plan.ExplainEstimate{Rows: producer.estimate.Rows})
-			}
-		}
-		if alias := explainDerivedAlias(n); alias != "" {
-			tree.details = append(tree.details, "Alias: "+catalog.Identifier(alias))
-			r.property(tree, "Alias", alias)
-		}
-	case *plan.WorktableScanNode:
-		tree.label = "Worktable Scan on " + catalog.Identifier(explainDerivedAlias(&n.DerivedNode))
-		tree.nodeType = "Worktable Scan"
-		r.property(tree, "CTE Name", n.CTE.Name)
-		r.property(tree, "Alias", explainDerivedAlias(&n.DerivedNode))
-		if rows, ok := r.scope.worktables[n.CTE]; ok {
-			sourceRows = rows
-		}
-	case *plan.SetNode:
-		tree.label = strings.ToUpper(n.Operation)
-		tree.nodeType = "Set"
-		r.property(tree, "Operation", strings.ToUpper(n.Operation))
-		r.property(tree, "All", n.All)
-		if n.All {
-			tree.label += " ALL"
-		}
-	case *plan.RecursiveUnionNode:
-		tree.label = "Recursive Union"
-		tree.nodeType = "Recursive Union"
-		r.property(tree, "All", n.All)
-		if n.All {
-			tree.label += " ALL"
-		}
-		if n.Search != nil {
-			if n.Search.Syntax == nil {
-				return nil, fmt.Errorf("stuntgres: missing EXPLAIN search recipe")
-			}
-			direction := "DEPTH FIRST"
-			if n.Search.Syntax.Breadth {
-				direction = "BREADTH FIRST"
-			}
-			tree.details = append(
-				tree.details,
-				"SEARCH: "+direction+" BY "+explainIdentifiers(n.Search.Syntax.Keys)+" SET "+catalog.Identifier(n.Search.Syntax.Sequence.Text),
-			)
-			if r.options.Structured() {
-				keys := make([]string, len(n.Search.Syntax.Keys))
-				for i, key := range n.Search.Syntax.Keys {
-					keys[i] = key.Text
-				}
-				r.property(tree, "Search", map[string]any{"Direction": direction, "Keys": keys, "Sequence": n.Search.Syntax.Sequence.Text})
-			}
-		}
-		if n.Cycle != nil {
-			if n.Cycle.Syntax == nil {
-				return nil, fmt.Errorf("stuntgres: missing EXPLAIN cycle recipe")
-			}
-			mark, err := r.expression(root, n.Cycle.Mark)
-			if err != nil {
-				return nil, err
-			}
-			fallback, err := r.expression(root, n.Cycle.Fallback)
-			if err != nil {
-				return nil, err
-			}
-			tree.details = append(
-				tree.details,
-				"CYCLE: "+explainIdentifiers(n.Cycle.Syntax.Keys)+" SET "+catalog.Identifier(
-					n.Cycle.Syntax.Mark.Text,
-				)+" TO "+mark+" DEFAULT "+fallback+" USING "+catalog.Identifier(
-					n.Cycle.Syntax.Path.Text,
-				),
-			)
-			if r.options.Structured() {
-				keys := make([]string, len(n.Cycle.Syntax.Keys))
-				for i, key := range n.Cycle.Syntax.Keys {
-					keys[i] = key.Text
-				}
-				r.property(
-					tree,
-					"Cycle",
-					map[string]any{"Keys": keys, "Mark": n.Cycle.Syntax.Mark.Text, "Value": mark, "Default": fallback, "Path": n.Cycle.Syntax.Path.Text},
-				)
-			}
-		}
-	case *plan.LimitNode:
-		tree.label = "Limit"
-		tree.nodeType = "Limit"
-		r.property(tree, "With Ties", n.WithTies)
-		if n.WithTies {
-			tree.label += " WITH TIES"
-		}
-		if err := detail("Offset", n.Offset, n.Child); err != nil {
-			return nil, err
-		}
-		if err := detail("Count", n.Count, n.Child); err != nil {
-			return nil, err
-		}
-	case *plan.RowLockNode:
-		tree.label = "Row Lock"
-		tree.nodeType = "Row Lock"
-		for i, mark := range n.Marks {
-			if mark.Mode == 0 {
-				continue
-			}
-			mode := map[lock.Mode]string{
-				lock.ForUpdate:      "FOR UPDATE",
-				lock.ForNoKeyUpdate: "FOR NO KEY UPDATE",
-				lock.ForShare:       "FOR SHARE",
-				lock.ForKeyShare:    "FOR KEY SHARE",
-			}[mark.Mode]
-			wait := "WAIT"
-			if mark.Wait == parser.RowLockNowait {
-				wait = "NOWAIT"
-			} else if mark.Wait == parser.RowLockSkip {
-				wait = "SKIP LOCKED"
-			}
-			target := fmt.Sprintf("source %d", i+1)
-			if source := r.scope.occurrences[i]; source != nil {
-				target = catalog.Identifier(source.RangeName)
-			}
-			tree.details = append(tree.details, mode+" OF "+target+" "+wait)
-			if r.options.Structured() {
-				rawTarget := ""
-				if source := r.scope.occurrences[i]; source != nil {
-					rawTarget = source.RangeName
-				}
-				r.repeated(tree, "Row Marks", map[string]any{"Mode": mode, "Source": i + 1, "Alias": rawTarget, "Wait": wait})
-			}
-		}
-	case *plan.WindowNode:
-		tree.label = "Window"
-		tree.nodeType = "Window"
-		for i, call := range n.Calls {
-			if call.AnalysisOnly {
-				continue
-			}
-			text, err := r.windowCall(n, i)
-			if err != nil {
-				return nil, err
-			}
-			tree.details = append(tree.details, "Window: "+text)
-			r.repeated(tree, "Window", text)
-		}
-	case *plan.FunctionFromNode:
-		tree.label = "Function Scan"
-		tree.nodeType = "Function Scan"
-		if n.Ordinality {
-			tree.details = append(tree.details, "Ordinality: true")
-			r.property(tree, "Ordinality", true)
-		}
-		if n.Correlated {
-			tree.details = append(tree.details, "Lateral: correlated function input")
-			r.property(tree, "Lateral", "correlated function input")
-		}
-		context := root
-		if n.Correlated && r.scope.frames[n.Frame] != nil {
-			context = r.scope.frames[n.Frame]
-		}
-		if err := list("Functions", n.Calls, context); err != nil {
-			return nil, err
-		}
-	case *plan.SetProjectNode:
-		tree.label = "Set Project"
-		tree.nodeType = "Set Project"
-		if err := list("Functions", n.Calls, n.Child); err != nil {
-			return nil, err
-		}
+	switch root.(type) {
+	case *plan.ProjectNode, *plan.ValuesNode, *plan.SourceNode:
 	default:
-		return nil, fmt.Errorf("stuntgres: invalid logical EXPLAIN node")
-	}
-	r.discoverSubplans(root)
-	if r.options.Verbose {
-		switch root.(type) {
-		case *plan.ProjectNode, *plan.ValuesNode, *plan.SourceNode:
-		default:
-			outputs := make([]string, 0, len(root.Schema()))
-			for i := range root.Schema() {
-				if explainPrivateSlot(root, i) {
-					continue
-				}
-				text, ok, err := r.slot(root, i)
-				if err != nil {
-					return nil, err
-				}
-				if !ok {
-					return nil, fmt.Errorf("stuntgres: missing EXPLAIN output slot")
-				}
-				outputs = append(outputs, text)
+		outputs := make([]string, 0, len(root.Schema()))
+		for i := range root.Schema() {
+			if explainPrivateSlot(root, i) {
+				continue
 			}
-			tree.details = append(tree.details, "Output: "+strings.Join(outputs, ", "))
-			r.property(tree, "Output", outputs)
+			text, ok, err := r.slot(root, i)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("stuntgres: missing EXPLAIN output slot")
+			}
+			outputs = append(outputs, text)
 		}
+		tree.details = append(tree.details, "Output: "+strings.Join(outputs, ", "))
+		r.property(tree, "Output", outputs)
 	}
-	estimate, err := plan.EstimateExplainNode(root, estimates, sourceRows)
+	return nil
+}
+
+func (r *Renderer) nodeEstimate(tree *Tree, root plan.Node, in nodeInputs) (plan.ExplainEstimate, error) {
+	estimate, err := plan.EstimateExplainNode(root, in.estimates, in.sourceRows)
 	if err != nil {
-		return nil, err
+		return plan.ExplainEstimate{}, err
 	}
-	if filter, ok := root.(*plan.FilterNode); ok && len(estimates) != 0 {
-		estimate, err = r.filterEstimateRelock(filter.Child, filter.Predicate, estimate, estimates[0].Rows)
+	if filter, ok := root.(*plan.FilterNode); ok && len(in.estimates) != 0 {
+		estimate, err = r.filterEstimateRelock(filter.Child, filter.Predicate, estimate, in.estimates[0].Rows)
 		if err != nil {
-			return nil, err
+			return plan.ExplainEstimate{}, err
 		}
 	}
 	if tree.restriction != nil {
 		inputRows := estimate.Rows
 		estimate, err = plan.EstimateExplainNode(&plan.FilterNode{Predicate: tree.restriction}, []plan.ExplainEstimate{estimate}, 0)
 		if err != nil {
-			return nil, err
+			return plan.ExplainEstimate{}, err
 		}
 		estimate, err = r.filterEstimateRelock(root, tree.restriction, estimate, inputRows)
 		if err != nil {
-			return nil, err
+			return plan.ExplainEstimate{}, err
 		}
 	}
+	return estimate, nil
+}
+
+func (r *Renderer) nodeAccessMethodLabel(root plan.Node) string {
 	var accessMethod string
 	switch {
 	case root == r.scope.trigramQuery.Order && r.scope.scanDecision.Method == plan.GiSTTrigramOrder:
@@ -769,30 +428,54 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			accessMethod = "Full Scan"
 		}
 	}
-	if accessMethod != "" {
-		firstDetail := len(tree.details)
-		tree.details = append(tree.details, "Access Method: "+accessMethod)
-		r.property(tree, "Access Method", accessMethod)
-		if accessMethod != "Full Scan" {
-			tree.details = append(tree.details, "Index: "+r.scope.scanDecision.IndexName)
-			r.property(tree, "Index", r.scope.scanDecision.IndexName)
-		}
-		if r.options.Costs && r.scope.scanDecision.Method != plan.BtreeGiSTCandidates {
-			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scope.scanDecision.Cost()))
-			r.property(tree, "CPU Cost", r.scope.scanDecision.Cost())
-		}
-		tree.scanDetails = len(tree.details) - firstDetail
+	return accessMethod
+}
+
+func (r *Renderer) nodeAccessMethodDetails(tree *Tree, accessMethod string) {
+	if accessMethod == "" {
+		return
 	}
-	if r.options.Debug && !slices.Contains(synthetic, root) {
-		if err := r.captureDebug(tree, root); err != nil {
-			return nil, err
-		}
+	firstDetail := len(tree.details)
+	tree.details = append(tree.details, "Access Method: "+accessMethod)
+	r.property(tree, "Access Method", accessMethod)
+	if accessMethod != "Full Scan" {
+		tree.details = append(tree.details, "Index: "+r.scope.scanDecision.IndexName)
+		r.property(tree, "Index", r.scope.scanDecision.IndexName)
 	}
-	tree.estimate = estimate
-	for _, child := range tree.children {
-		tree.unknownEstimate = tree.unknownEstimate || child.unknownEstimate
+	if r.options.Costs && r.scope.scanDecision.Method != plan.BtreeGiSTCandidates {
+		tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scope.scanDecision.Cost()))
+		r.property(tree, "CPU Cost", r.scope.scanDecision.Cost())
 	}
-	return tree, nil
+	tree.scanDetails = len(tree.details) - firstDetail
+}
+
+type nodeInputs struct {
+	estimates  []plan.ExplainEstimate
+	sourceRows float64
+}
+
+func (r *Renderer) detailProperty(tree *Tree, label string, expression expr.Expr, context plan.Node) error {
+	if expression == nil {
+		return nil
+	}
+	text, err := r.expression(context, expression)
+	if err == nil {
+		tree.details = append(tree.details, label+": "+text)
+		r.property(tree, label, text)
+	}
+	return err
+}
+
+func (r *Renderer) listProperty(tree *Tree, label string, expressions []expr.Expr, context plan.Node) error {
+	if len(expressions) == 0 {
+		return nil
+	}
+	parts, err := r.expressionParts(context, expressions)
+	if err == nil {
+		tree.details = append(tree.details, label+": "+strings.Join(parts, ", "))
+		r.property(tree, label, parts)
+	}
+	return err
 }
 
 func explainDerivedAlias(node *plan.DerivedNode) string {
