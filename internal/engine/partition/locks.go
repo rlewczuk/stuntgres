@@ -191,25 +191,15 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 			return nil
 		}
 		if table.PartitionAlterActions(d, s.Actions) {
-			return nil
+			return table.PartitionDropColumnDiagnostics(d, s)
 		}
 		if table.HasRelationOptions(s.Actions) {
 			// Prepare private candidates, then retain the executor's unsupported
 			// shape guard before any journal transfer. This is not propagation.
 			return nil
 		}
-		for _, action := range s.Actions {
-			if action.Action != parser.DropColumn {
-				continue
-			}
-			if s.Only && d.Partition != nil && len(d.Partition.Children) != 0 {
-				err := sqlstate.New("42P16", "cannot drop column from only the partitioned table when partitions exist")
-				err.Hint = "Do not specify the ONLY keyword."
-				return err
-			}
-			if slot, ok := d.Index[action.Column.Text]; ok && keyUsesAttribute(d, d.Attributes[slot]) {
-				return sqlstate.New("42P16", fmt.Sprintf(`cannot drop column "%s" because it is part of the partition key of relation "%s"`, action.Column.Text, d.Name()))
-			}
+		if err := table.PartitionDropColumnDiagnostics(d, s); err != nil {
+			return err
 		}
 		message = "altering partition hierarchies is unsupported"
 	case *parser.AlterTableDefault:
@@ -223,25 +213,6 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		return sqlstate.New("0A000", message)
 	}
 	return nil
-}
-
-func keyUsesAttribute(d *catalog.Relation, attribute int32) bool {
-	if d.Partition == nil {
-		return false
-	}
-	for _, key := range d.Partition.Keys {
-		if key.Attribute == attribute {
-			return true
-		}
-		if key.Derived != nil {
-			for _, ref := range key.Derived.Dependencies {
-				if ref.Address.ClassID == ids.RelationClassID && ref.Address.ObjectID == d.Address().ObjectID && ref.Address.SubID == attribute {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }
 
 // The stored defining arrays/key providers remain identical. Only an appended

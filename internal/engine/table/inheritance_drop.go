@@ -56,6 +56,17 @@ func (p *InheritanceAlterPlan) ColumnDropMultiple(base catalog.Read, target ids.
 		return false
 	}
 	name := source.Columns[slot].Name
+	if p.Partition {
+		for _, child := range p.Targets {
+			if child.Address() == p.Root.Address() || child.Membership == nil {
+				continue
+			}
+			if _, exists := child.Index[name]; exists {
+				return true
+			}
+		}
+		return false
+	}
 	rootSlot, exists := p.Root.Index[name]
 	if !exists {
 		return false

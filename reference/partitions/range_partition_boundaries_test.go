@@ -130,14 +130,9 @@ func TestReferenceRangePartitionHierarchyKeySafety(t *testing.T) {
 		run(fixture.RangePartitionError("ALTER TABLE ONLY partitioned DROP b", "42P16", "cannot drop column from only the partitioned table when partitions exist", fixture.Diagnostic{Hint: "Do not specify the ONLY keyword."}))
 		run(fixture.RangePartitionError("ALTER TABLE partitioned DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "partitioned"`, fixture.Diagnostic{}))
 		run(fixture.Select("SELECT * FROM partitioned", []string{"k", "b"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "keep"}}))
-		// Non-key recursive ALTER is external to the selected native hierarchy
-		// mutation contract, but retains the original PostgreSQL assertion.
-		if b.PG {
-			run(fixture.Exec("ALTER TABLE partitioned DROP b", 0))
-			run(fixture.RangePartitionRows("SELECT * FROM part", 1))
-		} else {
-			run(fixture.RangePartitionError("ALTER TABLE partitioned DROP b", "0A000", "altering partition hierarchies is unsupported", fixture.Diagnostic{}))
-		}
+		run(fixture.Exec("ALTER TABLE partitioned DROP b", 0))
+		run(fixture.RangePartitionRows("SELECT * FROM partitioned", 1))
+		run(fixture.RangePartitionRows("SELECT * FROM part", 1))
 		run(fixture.Exec("CREATE TABLE rp_expr_drop(k INT) PARTITION BY RANGE((k+1))", 0))
 		run(fixture.RangePartitionError("ALTER TABLE rp_expr_drop DROP k CASCADE", "42P16", `cannot drop column "k" because it is part of the partition key of relation "rp_expr_drop"`, fixture.Diagnostic{}))
 	})

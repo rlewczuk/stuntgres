@@ -12,16 +12,23 @@ import (
 )
 
 // PartitionAlterActions admits whole action lists to the hierarchy ALTER path.
-// A list of ordinary ADD COLUMN actions is admitted when each definition fits
-// the single-column shape; mixed lists stay outside that boundary. Named DROP
-// is limited to CHECK and NOT NULL constraints or a missing name.
+// A list of ordinary ADD COLUMN actions and/or DROP COLUMN actions is admitted
+// when every ADD definition fits the single-column shape; mixed lists with
+// other actions stay outside that boundary. Named DROP is limited to CHECK and
+// NOT NULL constraints or a missing name.
 func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
 	if len(actions) == 0 {
 		return false
 	}
-	if actions[0].Action == parser.AddColumn {
+	if actions[0].Action == parser.AddColumn || actions[0].Action == parser.DropColumn {
 		for _, a := range actions {
-			if a.Action != parser.AddColumn || !partitionAddColumnShape(root.RelationKind, a.Definition) {
+			switch a.Action {
+			case parser.AddColumn:
+				if !partitionAddColumnShape(root.RelationKind, a.Definition) {
+					return false
+				}
+			case parser.DropColumn:
+			default:
 				return false
 			}
 		}
@@ -157,9 +164,66 @@ func AlterGraph(d *catalog.Relation) *catalog.TableInheritance {
 	return g
 }
 
+// PartitionDropColumnDiagnostics reports the partition-specific DROP COLUMN
+// diagnostics shared by consumer admission and planning. Absent names start the
+// ordinary 42703/IF EXISTS notice path; an existing inherited column on a direct
+// partition is rejected first, then a partition-key column, then ONLY with
+// children.
+func PartitionDropColumnDiagnostics(root *catalog.Relation, raw *parser.AlterTable) error {
+	for _, a := range raw.Actions {
+		if a.Action != parser.DropColumn {
+			continue
+		}
+		slot, exists := root.Index[a.Column.Text]
+		if !exists {
+			continue
+		}
+		if root.Membership != nil {
+			return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited column "%s"`, a.Column.Text))
+		}
+		if err := partitionKeyDropDiagnostic(root, a.Column.Text, root.Attributes[slot]); err != nil {
+			return err
+		}
+		if raw.Only && root.Partition != nil && len(root.Partition.Children) != 0 {
+			err := sqlstate.New("42P16", "cannot drop column from only the partitioned table when partitions exist")
+			err.Hint = "Do not specify the ONLY keyword."
+			return err
+		}
+	}
+	return nil
+}
+
+// partitionDescendantDropColumnDiagnostics rejects a propagated DROP COLUMN
+// when the receiving partition node forms part of its own partition key.
+func partitionDescendantDropColumnDiagnostics(node *catalog.Relation, actions []parser.AlterTableAction) error {
+	for _, a := range actions {
+		if a.Action != parser.DropColumn {
+			continue
+		}
+		slot, exists := node.Index[a.Column.Text]
+		if !exists {
+			continue
+		}
+		if err := partitionKeyDropDiagnostic(node, a.Column.Text, node.Attributes[slot]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func partitionKeyDropDiagnostic(node *catalog.Relation, column string, attribute int32) error {
+	if !catalog.PartitionKeyDependsOn(node, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: node.Address().ObjectID, SubID: attribute}) {
+		return nil
+	}
+	return sqlstate.New("42P16", fmt.Sprintf(`cannot drop column "%s" because it is part of the partition key of relation "%s"`, column, node.Name()))
+}
+
 func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.AlterTable) (InheritanceAlterPlan, bool, error) {
 	if !PartitionAlterActions(root, raw.Actions) {
 		return InheritanceAlterPlan{}, false, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
+	}
+	if err := PartitionDropColumnDiagnostics(root, raw); err != nil {
+		return InheritanceAlterPlan{}, false, err
 	}
 	if err := partitionDirectAlterGuard(root, raw.Actions); err != nil {
 		return InheritanceAlterPlan{}, false, err
@@ -237,6 +301,10 @@ func partitionInheritedActions(state *InheritanceAlterPlan, old *catalog.Relatio
 		case parser.AddColumn:
 			a.Definition = inheritedColumnDefinition(a.Definition)
 			actions = append(actions, a)
+		case parser.DropColumn:
+			if !state.Only {
+				actions = append(actions, a)
+			}
 		case parser.SetStorage, parser.SetColumnStatistics:
 			if !state.Only {
 				actions = append(actions, a)
@@ -276,6 +344,9 @@ func partitionInheritedActions(state *InheritanceAlterPlan, old *catalog.Relatio
 				}
 			}
 		}
+	}
+	if err := partitionDescendantDropColumnDiagnostics(old, actions); err != nil {
+		return nil, nil, err
 	}
 	return actions, graph, nil
 }

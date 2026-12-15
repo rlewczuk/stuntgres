@@ -46,20 +46,24 @@ func InheritanceParentActions(state *InheritanceAlterPlan, old *catalog.Relation
 		for _, event := range state.Events[parent] {
 			a := event.Action
 			if a.Action == parser.DropColumn || a.Action == parser.DropNotNull || a.Action == parser.DropConstraint {
-				var origins []catalog.InheritanceOrigin
-				if a.Action == parser.DropConstraint {
-					origins = graph.Checks[a.Constraint.Text].Origins
-				} else if slot, ok := old.Index[a.Column.Text]; ok {
-					if a.Action == parser.DropColumn {
-						origins = graph.Columns[old.Attributes[slot]].Origins
-					} else {
-						origins = graph.NotNull[old.Attributes[slot]].Origins
+				reached := a.Action == parser.DropColumn && state.Partition &&
+					old.Membership != nil && old.Membership.Parent == parent
+				if !reached {
+					var origins []catalog.InheritanceOrigin
+					if a.Action == parser.DropConstraint {
+						origins = graph.Checks[a.Constraint.Text].Origins
+					} else if slot, ok := old.Index[a.Column.Text]; ok {
+						if a.Action == parser.DropColumn {
+							origins = graph.Columns[old.Attributes[slot]].Origins
+						} else {
+							origins = graph.NotNull[old.Attributes[slot]].Origins
+						}
 					}
+					reached = slices.ContainsFunc(origins, func(origin catalog.InheritanceOrigin) bool {
+						return origin.Parent == parent &&
+							((a.Action == parser.DropColumn && origin.Attribute == event.Attribute) || (a.Action != parser.DropColumn && origin.Constraint == event.Constraint))
+					})
 				}
-				reached := slices.ContainsFunc(origins, func(origin catalog.InheritanceOrigin) bool {
-					return origin.Parent == parent &&
-						((a.Action == parser.DropColumn && origin.Attribute == event.Attribute) || (a.Action != parser.DropColumn && origin.Constraint == event.Constraint))
-				})
 				if !reached {
 					continue
 				}
