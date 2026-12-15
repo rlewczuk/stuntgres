@@ -98,14 +98,16 @@ func LeafUniqueAddActions(root *catalog.Relation, actions []parser.AlterTableAct
 	return true
 }
 
-// partitionAddColumnShape admits nullable columns without defaults on local
-// tables and columns with NOT NULL and a literal DEFAULT.
+// partitionAddColumnShape admits local table and partitioned-table columns with
+// any DEFAULT expression, nullable or NOT NULL, and nullable columns without a
+// default. Foreign targets retain their narrow NOT NULL literal-DEFAULT
+// admission; other constraint shapes keep their boundaries.
 func partitionAddColumnShape(kind catalog.RelationKind, definition *parser.Column) bool {
 	if definition == nil || definition.Collation != nil ||
 		len(definition.ForeignOptions) != 0 || sequence.SerialTypeName(definition.TypeName) != "" {
 		return false
 	}
-	var notNull, literalDefault bool
+	var notNull, hasDefault, literalDefault bool
 	for _, constraint := range definition.Constraints {
 		if constraint.EnforcementSet || constraint.DeferrabilitySet || constraint.InitiallySet || constraint.TimingError != "" {
 			return false
@@ -117,19 +119,22 @@ func partitionAddColumnShape(kind catalog.RelationKind, definition *parser.Colum
 		if constraint.NotNull {
 			notNull = true
 		}
-		switch constraint.Default.(type) {
-		case nil:
-		case parser.LiteralExpr, parser.TypedLiteralExpr:
-			literalDefault = true
-		default:
-			return false
+		if constraint.Default != nil {
+			hasDefault = true
+			switch constraint.Default.(type) {
+			case parser.LiteralExpr, parser.TypedLiteralExpr:
+				literalDefault = true
+			}
 		}
 	}
-	// An explicit NULL declaration has no constraint kind or default.
-	if !notNull && !literalDefault {
-		return kind == catalog.TableRelation || kind == catalog.PartitionedRelation
+	if kind != catalog.TableRelation && kind != catalog.PartitionedRelation {
+		return len(definition.Constraints) == 2 && notNull && literalDefault
 	}
-	return len(definition.Constraints) == 2 && notNull && literalDefault
+	// An explicit NULL declaration has no constraint kind or default.
+	if hasDefault {
+		return true
+	}
+	return !notNull
 }
 
 // AlterGraph is statement-owned constraint scratch, not partition topology.
