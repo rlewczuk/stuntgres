@@ -110,16 +110,19 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 			}
 		})
 	}
-	for _, source := range []string{
-		"ALTER FOREIGN TABLE public.f ADD COLUMN extra integer",
-		"ALTER FOREIGN TABLE public.f ADD COLUMN extra integer OPTIONS(force_null 'true')",
-		"ALTER FOREIGN TABLE public.f OPTIONS(SET filename '/x'),ADD COLUMN extra integer",
-		"ALTER FOREIGN TABLE public.f ALTER COLUMN txt SET DEFAULT 'x'",
-		"ALTER FOREIGN TABLE public.f OWNER TO CURRENT_USER",
-		"ALTER FOREIGN TABLE public.f RENAME TO other",
+	for _, tc := range []struct {
+		source      string
+		unsupported bool
+	}{
+		{"ALTER FOREIGN TABLE public.f ADD COLUMN extra integer", true},
+		{"ALTER FOREIGN TABLE public.f ADD COLUMN extra integer OPTIONS(force_null 'true')", true},
+		{"ALTER FOREIGN TABLE public.f OPTIONS(SET filename '/x'),ADD COLUMN extra integer", true},
+		{"ALTER FOREIGN TABLE public.f ALTER COLUMN txt SET DEFAULT 'x'", true},
+		{"ALTER FOREIGN TABLE public.f OWNER TO CURRENT_USER", true},
+		{"ALTER FOREIGN TABLE public.f RENAME TO other", false},
 	} {
-		t.Run(source, func(t *testing.T) {
-			raw := parse(source)
+		t.Run(tc.source, func(t *testing.T) {
+			raw := parse(tc.source)
 			if _, ok, err := TargetAdmission(raw, true); ok || err != nil {
 				t.Fatal("non-option command acquired metadata admission", ok, err)
 			}
@@ -127,9 +130,14 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 			if admitted == raw {
 				t.Fatal("structural/default command escaped its ordinary projection")
 			}
-			var diagnostic *sqlstate.Error
-			if err := partition.ConsumerBoundary(catalog.Read{}, admitted, leaf, replay); !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != "altering partition hierarchies is unsupported" {
-				t.Fatal("ordinary hierarchy boundary changed", err)
+			err := partition.ConsumerBoundary(catalog.Read{}, admitted, leaf, replay)
+			if tc.unsupported {
+				var diagnostic *sqlstate.Error
+				if !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != "altering partition hierarchies is unsupported" {
+					t.Fatal("ordinary hierarchy boundary changed", err)
+				}
+			} else if err != nil {
+				t.Fatal("foreign partition rename rejected", err)
 			}
 		})
 	}

@@ -87,37 +87,40 @@ func TestReferencePgClassPartitions(t *testing.T) {
 		check(a, false)
 		fixture.PGClassExec(t, p, b, a, "COMMIT")
 		check(peer, false)
-		rename := "ALTER TABLE pc18_bound_leaf RENAME TO pc18_bound_renamed"
+		before := cases[1].tree
+		var old *sql.Rows
+		var descriptions []*sql.ColumnType
 		if b.PG {
-			var before string
 			if err := b.DB.QueryRowContext(p.Ctx, "SELECT relpartbound FROM pg_class WHERE relname='pc18_bound_leaf'").Scan(&before); err != nil {
 				t.Fatal(err)
 			}
-			fixture.PGClassExec(t, p, b, b.DB, rename)
-			pgClassCheck(t, p, b, b.DB, fixture.Select("SELECT relname,relpartbound FROM pg_class WHERE relname='pc18_bound_renamed'", []string{"relname", "relpartbound"}, []string{"NAME", "PG_NODE_TREE"}, [][]any{{"pc18_bound_renamed", before}}))
-			fixture.PGClassExec(t, p, b, b.DB, "DROP TABLE pc18_bound_renamed")
-		}
-		if !b.PG {
-			old, err := b.DB.QueryContext(p.Ctx, "SELECT relpartbound FROM pg_class WHERE relname='pc18_bound_leaf'")
+		} else {
+			var err error
+			old, err = b.DB.QueryContext(p.Ctx, "SELECT relpartbound FROM pg_class WHERE relname='pc18_bound_leaf'")
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer old.Close()
-			descriptions, err := old.ColumnTypes()
+			descriptions, err = old.ColumnTypes()
 			if err != nil {
 				t.Fatal(err)
 			}
-			unsupported := fixture.ImplicitError(rename, fixture.Diagnostic{Code: "0A000", Message: "altering partition hierarchies is unsupported"})
-			unsupported.ErrorStage = "execute"
-			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, unsupported)
-			probe := "SELECT relpartbound FROM pg_class WHERE relname='pc18_bound_leaf'"
-			pgClassCheck(t, p, b, b.DB, fixture.Select(probe, []string{"relpartbound"}, []string{"PG_NODE_TREE"}, [][]any{{cases[1].tree}}))
-			dump := fixture.ViewDump(t, p)
-			fixture.PGClassExec(t, p, b, b.DB, "DROP TABLE pc18_bound_leaf")
-			pgClassCheck(t, p, b, b.DB, fixture.Select(probe, []string{"relpartbound"}, []string{"PG_NODE_TREE"}, nil))
+		}
+		fixture.PGClassExec(t, p, b, b.DB, "ALTER TABLE pc18_bound_leaf RENAME TO pc18_bound_renamed")
+		renamed := fixture.Select("SELECT relname,relpartbound FROM pg_class WHERE relname='pc18_bound_renamed'", []string{"relname", "relpartbound"}, []string{"NAME", "PG_NODE_TREE"}, [][]any{{"pc18_bound_renamed", before}})
+		pgClassCheck(t, p, b, b.DB, renamed)
+		var dump []byte
+		if !b.PG {
+			dump = fixture.ViewDump(t, p)
+		}
+		fixture.PGClassExec(t, p, b, b.DB, "DROP TABLE pc18_bound_renamed")
+		if !b.PG {
+			absent := renamed
+			absent.Rows = nil
+			pgClassCheck(t, p, b, b.DB, absent)
 			fixture.ViewRestore(t, p, dump)
-			pgClassCheck(t, p, b, b.DB, fixture.Select(probe, []string{"relpartbound"}, []string{"PG_NODE_TREE"}, [][]any{{cases[1].tree}}))
-			pgClassRetained(t, old, descriptions, []string{"relpartbound"}, []string{"PG_NODE_TREE"}, []any{cases[1].tree})
+			pgClassCheck(t, p, b, b.DB, renamed)
+			pgClassRetained(t, old, descriptions, []string{"relpartbound"}, []string{"PG_NODE_TREE"}, []any{before})
 		}
 	})
 }
