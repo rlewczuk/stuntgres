@@ -293,3 +293,5 @@
 5088	anycompatiblearray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5078	2275	\N	\N	\N	false	\N	anycompatiblearray_in	\N	false	\N
 5092	anycompatiblenonarray_in	11	12	1	0	0	0	f	false	false	true	false	i	s	1	0	5079	2275	\N	\N	\N	false	\N	anycompatiblenonarray_in	\N	false	\N
 5094	anycompatiblerange_in	11	12	1	0	0	0	f	false	false	true	false	s	s	3	0	5080	2275 26 23	\N	\N	\N	false	\N	anycompatiblerange_in	\N	false	\N
+3313	bernoulli	11	12	1	0	0	0	f	false	false	true	false	v	s	1	0	3310	2281	\N	\N	\N	false	\N	tsm_bernoulli_handler	\N	false	\N
+3314	system	11	12	1	0	0	0	f	false	false	true	false	v	s	1	0	3310	2281	\N	\N	\N	false	\N	tsm_system_handler	\N	false	\N

@@ -75,8 +75,15 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 		if err != nil {
 			return nil, err
 		}
+		seed := n.Sample.Seed
+		if seed != nil {
+			seed, _, err = rewrite(seed)
+			if err != nil {
+				return nil, err
+			}
+		}
 		copy, sample := *n, *n.Sample
-		sample.Argument, sample.Correlations = argument, rebased
+		sample.Argument, sample.Seed, sample.Correlations = argument, seed, rebased
 		copy.Sample = &sample
 		return &copy, nil
 	case *plan.JoinNode:

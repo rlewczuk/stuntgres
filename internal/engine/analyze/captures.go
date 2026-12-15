@@ -185,6 +185,7 @@ const (
 	ViewDistinctOnLiteral
 	ViewFunctionLiteral
 	ViewSampleLiteral
+	ViewSampleSeed
 	ViewSampleHandler
 )
 

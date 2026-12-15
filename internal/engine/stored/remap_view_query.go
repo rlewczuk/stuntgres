@@ -237,6 +237,9 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		if n.Sample != nil {
 			sample := *n.Sample
 			sample.Handler, sample.Argument = ref(sample.Handler), w.expression(sample.Argument)
+			if sample.Seed != nil {
+				sample.Seed = w.expression(sample.Seed)
+			}
 			if w.err == nil {
 				sample.Procedure, w.err = m.procedure(sample.Procedure)
 			}

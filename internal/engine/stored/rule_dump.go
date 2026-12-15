@@ -346,7 +346,14 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 			if err != nil {
 				return "", err
 			}
-			name += " TABLESAMPLE " + action.policy.identifier(namespace.Name()) + "." + action.policy.identifier(procedure.Name()) + "(" + count + ")"
+			name += " TABLESAMPLE " + action.policy.identifier(namespace.Name()) + "." + action.policy.identifier(procedure.Name()) + " (" + count + ")"
+			if n.Sample.Seed != nil {
+				seed, err := ruleExpressionSQL(ctx, view, n.Sample.Seed, action, root)
+				if err != nil {
+					return "", err
+				}
+				name += " REPEATABLE (" + seed + ")"
+			}
 		}
 		return name, nil
 	case *plan.JoinNode:

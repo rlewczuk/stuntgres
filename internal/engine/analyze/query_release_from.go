@@ -120,8 +120,12 @@ func (b *Binder) captureReleaseFrom(raw parser.FromItem, root plan.Node, ns *Que
 				if err != nil {
 					return err
 				}
+				var repeatable *sqltype.NodeTreePayload
+				if source.Sample.Seed != nil {
+					repeatable = releaseExpression(source.Sample.Seed)
+				}
 				rte.sample, err = sqltype.NewNodeTreeNode(sqltype.NodeTreeTableSampleClause,
-					sqltype.NodeTreeUint(uint64(source.Sample.Handler.Address.ObjectID)), sqltype.NodeTreeChild(arguments), sqltype.NodeTreeChild(nil))
+					sqltype.NodeTreeUint(uint64(source.Sample.Handler.Address.ObjectID)), sqltype.NodeTreeChild(arguments), sqltype.NodeTreeChild(repeatable))
 				if err != nil {
 					return err
 				}

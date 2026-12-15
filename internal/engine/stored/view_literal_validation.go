@@ -324,11 +324,16 @@ func (v *View) walkLiteralRoots(visit func(parser.Expr, analyze.ViewLiteralPath,
 					}
 					return nil
 				}
-				if !ok || source.Sample == nil || len(raw.Sample.Arguments) != 1 || raw.Sample.Repeatable != nil {
+				if !ok || source.Sample == nil || len(raw.Sample.Arguments) != 1 || (raw.Sample.Repeatable != nil) != (source.Sample.Seed != nil) {
 					return fmt.Errorf("stuntgres: invalid frozen sampling source")
 				}
 				if err := validate(raw.Sample.Arguments[0], analyze.ViewSampleLiteral, source.Occurrence); err != nil {
 					return err
+				}
+				if raw.Sample.Repeatable != nil {
+					if err := validate(raw.Sample.Repeatable, analyze.ViewSampleSeed, source.Occurrence); err != nil {
+						return err
+					}
 				}
 				path := analyze.ViewLiteralPath{Query: frame, Clause: analyze.ViewSampleHandler, Target: source.Occurrence}
 				ordinal := 0

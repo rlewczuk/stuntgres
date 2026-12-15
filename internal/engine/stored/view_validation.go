@@ -430,6 +430,9 @@ func validateSourceNode(read catalog.Read, definition *View, n *plan.SourceNode,
 		if _, err := definition.sampleSourceProcedure(read, path, n); err != nil {
 			return err
 		}
+		if n.Sample.Seed != nil && (n.Sample.Seed.ResultUsage().Type == nil || n.Sample.Seed.ResultUsage().Type.ID() != sqltype.Float8) {
+			return fmt.Errorf("stuntgres: invalid view sampling seed type")
+		}
 	}
 	leaf := definition.parts.Sources[n.Occurrence]
 	source, ok := read.Relation(leaf.Ref.Address)

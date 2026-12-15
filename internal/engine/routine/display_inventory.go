@@ -146,6 +146,8 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	3116: {Language: catalog.InternalRoutineLanguage, Source: "fdw_handler_in"},
 	3229: {Language: catalog.InternalRoutineLanguage, Source: "pg_lsn_in"},
 	3311: {Language: catalog.InternalRoutineLanguage, Source: "tsm_handler_in"},
+	3313: {Language: catalog.InternalRoutineLanguage, Source: "tsm_bernoulli_handler"},
+	3314: {Language: catalog.InternalRoutineLanguage, Source: "tsm_system_handler"},
 	3504: {Language: catalog.InternalRoutineLanguage, Source: "anyenum_in"},
 	3506: {Language: catalog.InternalRoutineLanguage, Source: "enum_in"},
 	3594: {Language: catalog.InternalRoutineLanguage, Source: "event_trigger_in"},

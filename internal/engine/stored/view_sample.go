@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 func (v *View) sampleProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
@@ -45,12 +46,18 @@ func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteral
 	if !ok || !routine.SameRoutineDeclaration(procedure, source.Sample.Procedure) {
 		return nil, ids.ErrCatalogReplaced
 	}
-	argumentType, err := extension.SamplingArgumentType(read, procedure)
+	recipe, err := extension.SamplingRecipeOf(read, procedure)
 	if err != nil {
 		return nil, err
 	}
-	if source.Sample.Argument == nil || source.Sample.Argument.ResultUsage().Type == nil || source.Sample.Argument.ResultUsage().Type.ID() != argumentType {
+	if source.Sample.Argument == nil || source.Sample.Argument.ResultUsage().Type == nil || source.Sample.Argument.ResultUsage().Type.ID() != recipe.Argument {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen sampling argument")
+	}
+	if source.Sample.Seed != nil && (source.Sample.Seed.ResultUsage().Type == nil || source.Sample.Seed.ResultUsage().Type.ID() != sqltype.Float8) {
+		return nil, fmt.Errorf("stuntgres: mismatched frozen sampling seed")
+	}
+	if source.Sample.Seed != nil && !recipe.Repeatable() {
+		return nil, fmt.Errorf("stuntgres: sampling seed on a non-repeatable method")
 	}
 	for _, dependency := range v.parts.Dependencies {
 		if dependency.Ref == ref && dependency.Revision != 0 && dependency.Purpose == catalog.DefinitionDependency {
@@ -77,7 +84,7 @@ func (v *QueryRenderer) sampleSQL(ctx context.Context, read catalog.Read, source
 	if raw == nil && source.Sample == nil {
 		return "", nil
 	}
-	if raw == nil || source.Sample == nil || len(raw.Arguments) != 1 || raw.Repeatable != nil {
+	if raw == nil || source.Sample == nil || len(raw.Arguments) != 1 || (raw.Repeatable != nil) != (source.Sample.Seed != nil) {
 		return "", fmt.Errorf("stuntgres: invalid frozen sampling syntax")
 	}
 	path := analyze.ViewLiteralPath{Query: v.Frame, Clause: analyze.ViewSampleHandler, Target: source.Occurrence}
@@ -94,5 +101,14 @@ func (v *QueryRenderer) sampleSQL(ctx context.Context, read catalog.Read, source
 	if err != nil {
 		return "", err
 	}
-	return " TABLESAMPLE " + name + "(" + count + ")", nil
+	text := " TABLESAMPLE " + name + " (" + count + ")"
+	if raw.Repeatable == nil {
+		return text, nil
+	}
+	path.Clause = analyze.ViewSampleSeed
+	seed, err := v.ExpressionSQL(ctx, read, raw.Repeatable, path)
+	if err != nil {
+		return "", err
+	}
+	return text + " REPEATABLE (" + seed + ")", nil
 }

@@ -49,6 +49,7 @@ type TableSample struct {
 	Handler      ids.ObjectRef
 	Procedure    *catalog.Procedure
 	Argument     expr.Expr
+	Seed         expr.Expr
 	Correlations []FunctionCorrelation
 }
 

@@ -3,11 +3,14 @@ package exec
 import (
 	"context"
 	"fmt"
+	"math"
+	"math/rand/v2"
 
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -15,7 +18,7 @@ import (
 // method table. The pure method is not another pg_proc invocation and retains
 // neither an evaluator nor the handler's temporary trusted subject.
 type sampleRoutine struct {
-	selectRows func(context.Context, *Stage, *Stage, sqltype.Value) error
+	selectRows func(context.Context, *Stage, *Stage, sqltype.Value, uint32, *rand.Rand) error
 }
 
 func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (sampleRoutine, error) {
@@ -37,11 +40,11 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	if err != nil {
 		return sampleRoutine{}, err
 	}
-	argumentType, err := extension.SamplingArgumentType(evaluation.Catalog, procedure)
+	recipe, err := extension.SamplingRecipeOf(evaluation.Catalog, procedure)
 	if err != nil {
 		return sampleRoutine{}, err
 	}
-	if sample.Argument == nil || sample.Argument.ResultUsage().Type == nil || sample.Argument.ResultUsage().Type.ID() != argumentType {
+	if sample.Argument == nil || sample.Argument.ResultUsage().Type == nil || sample.Argument.ResultUsage().Type.ID() != recipe.Argument {
 		return sampleRoutine{}, fmt.Errorf("stuntgres: invalid sampling argument recipe")
 	}
 	site := DirectRoutineInitializationSite{
@@ -63,24 +66,38 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	// though the pointer is NULL. STRICT therefore still invokes the handler.
 	// nodeSamplescan retains its returned table before evaluating SQL arguments;
 	// raw scan methods and rescans are not further handler invocations.
-	if argumentType == sqltype.Float8 {
+	switch recipe.Kind {
+	case extension.SamplingRows:
+		return sampleRoutine{selectRows: selectSampleCount}, nil
+	case extension.SamplingTime:
 		return sampleRoutine{selectRows: selectSampleDuration}, nil
+	case extension.SamplingBernoulli:
+		return sampleRoutine{selectRows: selectSamplePercentBernoulli}, nil
+	case extension.SamplingSystem:
+		return sampleRoutine{selectRows: selectSamplePercentSystem}, nil
+	default:
+		return sampleRoutine{}, fmt.Errorf("stuntgres: unsupported sampling method")
 	}
-	return sampleRoutine{selectRows: selectSampleCount}, nil
 }
 
-func selectSampleCount(ctx context.Context, out, child *Stage, value sqltype.Value) error {
+func selectSampleCount(ctx context.Context, out, child *Stage, value sqltype.Value, _ uint32, rng *rand.Rand) error {
 	count, err := value.Integer()
 	if err != nil {
 		return err
 	}
-	return selectSampleRows(ctx, out, child, count)
+	if count < 0 {
+		return sqlstate.New("2202H", "sample size must not be negative")
+	}
+	return selectSampleRows(ctx, out, child, count, rng)
 }
 
-func selectSampleDuration(ctx context.Context, out, child *Stage, value sqltype.Value) error {
+func selectSampleDuration(ctx context.Context, out, child *Stage, value sqltype.Value, _ uint32, _ *rand.Rand) error {
 	millis, err := value.Float()
 	if err != nil {
 		return err
+	}
+	if millis < 0 || math.IsNaN(millis) {
+		return sqlstate.New("2202H", "sample collection time must not be negative")
 	}
 	// Nonzero time sampling consumes the initialized child and its read lease.
 	if millis != 0 {

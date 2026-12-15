@@ -27,8 +27,8 @@ func TestSystemTimeProviderIdentity(t *testing.T) {
 		return read, read.MustProcedure(installation.Members[0])
 	}
 	read, procedure := create()
-	if typ, err := extension.SamplingArgumentType(read, procedure); err != nil || typ != sqltype.Float8 {
-		t.Fatal(err)
+	if recipe, err := extension.SamplingRecipeOf(read, procedure); err != nil || recipe.Argument != sqltype.Float8 || recipe.Kind != extension.SamplingTime || recipe.Repeatable() {
+		t.Fatal(err, recipe)
 	}
 	if name, err := extension.ProcedureInstallationName(read, procedure); err != nil || name != "system_time" {
 		t.Fatal(name, err)
@@ -53,13 +53,13 @@ func TestSystemTimeProviderIdentity(t *testing.T) {
 		forged := *procedure
 		change(&forged)
 		read.State().SetDescriptor(procedure.Address(), &forged)
-		if _, err := extension.SamplingArgumentType(read, &forged); err == nil {
+		if _, err := extension.SamplingRecipeOf(read, &forged); err == nil {
 			t.Fatal("forged sampling capability admitted", forged)
 		}
 		read.State().SetDescriptor(procedure.Address(), procedure)
 	}
 	foreign, _ := create()
-	if _, err := extension.SamplingArgumentType(foreign, procedure); err == nil {
+	if _, err := extension.SamplingRecipeOf(foreign, procedure); err == nil {
 		t.Fatal("foreign catalog authority admitted")
 	}
 	moved := *procedure
@@ -70,10 +70,10 @@ func TestSystemTimeProviderIdentity(t *testing.T) {
 	read.State().UnbindName(catalog.DescriptorNameKey(procedure))
 	read.State().SetDescriptor(procedure.Address(), &moved)
 	read.State().BindName(catalog.DescriptorNameKey(&moved), moved.Address())
-	if typ, err := extension.SamplingArgumentType(read, &moved); err != nil || typ != sqltype.Float8 {
+	if recipe, err := extension.SamplingRecipeOf(read, &moved); err != nil || recipe.Argument != sqltype.Float8 || recipe.Kind != extension.SamplingTime {
 		t.Fatal("genuine rename/relocation lost capability", err)
 	}
-	if _, err := extension.SamplingArgumentType(read, procedure); err == nil {
+	if _, err := extension.SamplingRecipeOf(read, procedure); err == nil {
 		t.Fatal("stale original descriptor admitted")
 	}
 }

@@ -202,9 +202,13 @@ func (w *queryExprWalker) walkNode(node Node) (Node, bool) {
 	case *SourceNode:
 		if n.Sample != nil {
 			argument, _ := w.expr(n.Sample.Argument)
+			seed := n.Sample.Seed
+			if seed != nil {
+				seed, _ = w.expr(seed)
+			}
 			if w.changed && w.err == nil {
 				copy, sample := *n, *n.Sample
-				sample.Argument = argument
+				sample.Argument, sample.Seed = argument, seed
 				copy.Sample = &sample
 				return &copy, true
 			}

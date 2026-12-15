@@ -2,7 +2,6 @@ package exec
 
 import (
 	"context"
-	"math"
 	"math/rand/v2"
 	"sort"
 
@@ -28,12 +27,25 @@ func openSampleStage(ctx context.Context, state *State, n *plan.SourceNode) (Sta
 	if err != nil {
 		return Stage{}, err
 	}
+	// Without REPEATABLE PostgreSQL selects one random seed per plan start and
+	// reuses it across rescans; a REPEATABLE expression is evaluated on every
+	// scan and converted with hashfloat8. The reservoir RNG is only consumed by
+	// the stock rows/time methods, which do not accept REPEATABLE.
+	base := rand.Uint32()
+	seed := func(ctx context.Context) (uint32, error) {
+		return sampleSeed(ctx, state, n.Sample, base)
+	}
+	scanSeed, err := seed(ctx)
+	if err != nil {
+		return Stage{}, err
+	}
+	rng := rand.New(rand.NewPCG(uint64(scanSeed), uint64(scanSeed)^0x9e3779b97f4a7c15))
 	child, err := initializeRelationSource(ctx, state, n)
 	if err != nil {
 		return Stage{}, err
 	}
 	out := Stage{Source: child.Source, Columns: n.Schema(), Finish: child.Close, Pending: child.Pending}
-	if err := method.selectRows(ctx, &out, &child, value); err != nil {
+	if err := method.selectRows(ctx, &out, &child, value, scanSeed, rng); err != nil {
 		_ = out.Close()
 		return Stage{}, err
 	}
@@ -49,8 +61,13 @@ func openSampleStage(ctx context.Context, state *State, n *plan.SourceNode) (Sta
 		if err != nil {
 			return false, err
 		}
+		scanSeed, err := seed(ctx)
+		if err != nil {
+			return false, err
+		}
+		rng := rand.New(rand.NewPCG(uint64(scanSeed), uint64(scanSeed)^0x9e3779b97f4a7c15))
 		out.Done = false
-		return true, method.selectRows(ctx, out, &child, value)
+		return true, method.selectRows(ctx, out, &child, value, scanSeed, rng)
 	}
 	return out, nil
 }
@@ -65,30 +82,36 @@ func sampleArgument(ctx context.Context, state *State, sample *plan.TableSample)
 	if value.IsNull() {
 		return sqltype.Value{}, sqlstate.New("2202H", "TABLESAMPLE parameter cannot be null")
 	}
-	if value.Type().ID() == sqltype.Float8 {
-		millis, err := value.Float()
-		if err != nil {
-			return sqltype.Value{}, err
-		}
-		if millis < 0 || math.IsNaN(millis) {
-			return sqltype.Value{}, sqlstate.New("2202H", "sample collection time must not be negative")
-		}
-	} else {
-		count, err := value.Integer()
-		if err != nil {
-			return sqltype.Value{}, err
-		}
-		if count < 0 {
-			return sqltype.Value{}, sqlstate.New("2202H", "sample size must not be negative")
-		}
-	}
 	return value, sampleCheckpoint(ctx)
+}
+
+// sampleSeed evaluates a REPEATABLE expression at scan start and converts it
+// with PostgreSQL's hashfloat8, which canonicalizes both signed zeros and every
+// NaN. Without REPEATABLE the stage's one random uint32 seed is reused.
+func sampleSeed(ctx context.Context, state *State, sample *plan.TableSample, random uint32) (uint32, error) {
+	if sample.Seed == nil {
+		return random, nil
+	}
+	evaluation := state.Evaluation(ctx)
+	value, err := sample.Seed.Eval(&evaluation)
+	evaluation.Context = nil
+	if err != nil {
+		return 0, err
+	}
+	if value.IsNull() {
+		return 0, sqlstate.New("2202G", "TABLESAMPLE REPEATABLE parameter cannot be null")
+	}
+	seed, err := value.Float()
+	if err != nil {
+		return 0, err
+	}
+	return sampleSeedHash(seed), nil
 }
 
 // Reservoir entries are visible Stage occurrences, never raw version offsets.
 // The finite visible population bounds every conversion and allocation. No
 // physical heap-block distribution or cross-execution seed is promised here.
-func selectSampleRows(ctx context.Context, out, child *Stage, count int64) error {
+func selectSampleRows(ctx context.Context, out, child *Stage, count int64, rng *rand.Rand) error {
 	out.Selection, out.CacheOccurrences, out.OrderValues = nil, nil, nil
 	out.Permutation = nil
 	out.scanRange, out.scanStart, out.scanEnd = false, 0, 0
@@ -152,7 +175,7 @@ func selectSampleRows(ctx context.Context, out, child *Stage, count int64) error
 			}
 			slot := i - start
 			if slot >= kept {
-				slot = rand.IntN(slot + 1)
+				slot = rng.IntN(slot + 1)
 			}
 			if slot < kept {
 				out.Selection[base+slot] = child.Index(i)

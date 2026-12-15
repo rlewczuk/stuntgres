@@ -123,6 +123,8 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{3116, ids.PGCatalogNamespaceOID, "fdw_handler_in", "2275"}, catalog.FunctionRoutine, 3115, false, expr.Immutable, 's', false, 0, 0, 0, nil},
 	{catalog.RoutineIdentity{3229, ids.PGCatalogNamespaceOID, "pg_lsn_in", "2275"}, catalog.FunctionRoutine, 3220, true, expr.Immutable, 's', false, 0, 0, 0, nil},
 	{catalog.RoutineIdentity{3311, ids.PGCatalogNamespaceOID, "tsm_handler_in", "2275"}, catalog.FunctionRoutine, 3310, false, expr.Immutable, 's', false, 0, 0, 0, nil},
+	{catalog.RoutineIdentity{3313, ids.PGCatalogNamespaceOID, "bernoulli", "2281"}, catalog.FunctionRoutine, 3310, true, expr.Volatile, 's', false, 0, 0, 0, nil},
+	{catalog.RoutineIdentity{3314, ids.PGCatalogNamespaceOID, "system", "2281"}, catalog.FunctionRoutine, 3310, true, expr.Volatile, 's', false, 0, 0, 0, nil},
 	{catalog.RoutineIdentity{3504, ids.PGCatalogNamespaceOID, "anyenum_in", "2275"}, catalog.FunctionRoutine, 3500, true, expr.Immutable, 's', false, 0, 0, 0, nil},
 	{catalog.RoutineIdentity{3506, ids.PGCatalogNamespaceOID, "enum_in", "2275,26"}, catalog.FunctionRoutine, 3500, true, expr.Stable, 's', false, 0, 0, 0, nil},
 	{catalog.RoutineIdentity{3594, ids.PGCatalogNamespaceOID, "event_trigger_in", "2275"}, catalog.FunctionRoutine, 3838, false, expr.Immutable, 's', false, 0, 0, 0, nil},
