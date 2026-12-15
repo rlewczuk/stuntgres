@@ -69,8 +69,7 @@ func TestReferenceRangePartitionLifecycle(t *testing.T) {
 }
 
 // PostgreSQL has observable server lock admission. Native queue/default-scan
-// cancellation is independently covered by production-phase engine units;
-// native hierarchy LOCK TABLE is an explicit capability boundary.
+// cancellation is independently covered by production-phase engine units.
 func TestReferenceRangePartitionAdmittedCancellation(t *testing.T) {
 	fixture.RangePartitionScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
@@ -82,7 +81,7 @@ func TestReferenceRangePartitionAdmittedCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.RangePartitionError("LOCK TABLE rp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.Exec("LOCK TABLE rp_wait IN ACCESS EXCLUSIVE MODE", 0))
 			if err := tx.Rollback(); err != nil {
 				t.Fatal(err)
 			}

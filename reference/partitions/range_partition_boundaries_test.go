@@ -16,7 +16,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 		{"delete_parent", "DELETE FROM rp_boundary", "deleting from partition hierarchies is unsupported", 2, false},
 		{"delete_leaf", "DELETE FROM rp_boundary_a", "deleting from partition hierarchies is unsupported", 1, false},
 		{"row_lock", "SELECT * FROM rp_boundary ORDER BY k FOR UPDATE", "", 0, true},
-		{"lock", "LOCK TABLE rp_boundary IN ACCESS SHARE MODE", "locking partition hierarchies is unsupported", 0, false},
+		{"lock", "LOCK TABLE rp_boundary IN ACCESS SHARE MODE", "", 0, false},
 		{"alter_default", "ALTER TABLE rp_boundary ALTER payload SET DEFAULT 'fresh'", "altering partition hierarchies is unsupported", 0, false},
 		{"alter_rename", "ALTER TABLE rp_boundary RENAME COLUMN payload TO label", "", 0, false},
 		{"alter_type", "ALTER TABLE rp_boundary ALTER payload TYPE VARCHAR(20)", "altering partition hierarchies is unsupported", 0, false},
@@ -31,7 +31,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 				run(fixture.Exec("CREATE TABLE rp_boundary_a PARTITION OF rp_boundary FOR VALUES FROM(1) TO(3)", 0))
 				run(fixture.Exec("CREATE TABLE rp_boundary_b PARTITION OF rp_boundary FOR VALUES FROM(3) TO(5)", 0))
 				run(fixture.Exec("INSERT INTO rp_boundary VALUES(1,'a'),(3,'b')", 2))
-				if b.PG || c.name == "update_parent" || c.name == "update_leaf" || c.name == "alter_rename" || c.name == "row_lock" || c.name == "index" {
+				if b.PG || c.message == "" {
 					if c.name == "lock" {
 						tx, err := b.DB.BeginTx(p.Ctx, nil)
 						if err != nil {
@@ -73,22 +73,13 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 						run(fixture.Select("SELECT * FROM rp_boundary_a", names, types, rows[:1]))
 						run(fixture.Prepared(fixture.Select("SELECT * FROM rp_boundary_b", names, types, rows[1:])))
 					}
+					if c.name == "lock" {
+						run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_boundary_index'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
+					}
 				} else {
 					s := fixture.RangePartitionError(c.sql, "0A000", c.message, fixture.Diagnostic{})
 					s.SelectRows = c.query
-					if c.name == "lock" {
-						tx, err := b.DB.BeginTx(p.Ctx, nil)
-						if err != nil {
-							t.Fatal(err)
-						}
-						defer tx.Rollback()
-						fixture.RunStep(t, p.Ctx, tx, b.Recorder, s)
-						if err := tx.Rollback(); err != nil {
-							t.Fatal(err)
-						}
-					} else {
-						run(s)
-					}
+					run(s)
 					run(fixture.Select("SELECT * FROM rp_boundary ORDER BY k", []string{"k", "payload"}, []string{"INT4", "TEXT"}, [][]any{{int64(1), "a"}, {int64(3), "b"}}))
 					run(fixture.Select("SELECT COUNT(*) FROM pg_class WHERE relname='rp_boundary_index'", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}))
 				}

@@ -173,15 +173,7 @@ func TestReferenceVacuumF7ExpansionAuthority(t *testing.T) {
 						h := vacuumHeld(t, p, worker, q)
 						vacuumRun(t, p, b, holder, fixture.Exec("BEGIN", 0))
 						defer holder.ExecContext(p.Ctx, "ROLLBACK")
-						nativePartitionBoundary := blocked == "partition_only_work" && !b.PG
-						if nativePartitionBoundary {
-							// Existing LOCK partition setup is not a VACUUM capability. Keep the
-							// real PG holder and supplement native with canonical manager coverage.
-							vacuumRun(t, p, b, holder, fixture.ImplicitError("LOCK TABLE ONLY "+target+" IN "+mode+" MODE", fixture.Diagnostic{Code: "0A000", Message: "locking partition hierarchies is unsupported"}))
-							vacuumRun(t, p, b, holder, fixture.Exec("ROLLBACK", 0))
-						} else {
-							vacuumRun(t, p, b, holder, fixture.Exec("LOCK TABLE ONLY "+target+" IN "+mode+" MODE", 0))
-						}
+						vacuumRun(t, p, b, holder, fixture.Exec("LOCK TABLE ONLY "+target+" IN "+mode+" MODE", 0))
 						notices = nil
 						if held {
 							fixture.RunStep(t, p.Ctx, h, rec, fixture.Exec(q, 0))
@@ -201,9 +193,9 @@ func TestReferenceVacuumF7ExpansionAuthority(t *testing.T) {
 						case "omitted_work":
 							childCount = 1
 						case "partition_only_work":
-							want = []fixture.Diagnostic{vacuumPhaseWarning("01000", `VACUUM ONLY of partitioned table "expansion_partition" has no effect`)}
-							if !nativePartitionBoundary {
-								want = append(want, vacuumPhaseWarning("55P03", `skipping vacuum of "expansion_partition" --- lock not available`))
+							want = []fixture.Diagnostic{
+								vacuumPhaseWarning("01000", `VACUUM ONLY of partitioned table "expansion_partition" has no effect`),
+								vacuumPhaseWarning("55P03", `skipping vacuum of "expansion_partition" --- lock not available`),
 							}
 						}
 						vacuumPhaseNotices(t, notices, want)

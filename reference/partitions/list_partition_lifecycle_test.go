@@ -59,7 +59,7 @@ func TestReferenceListPartitionCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.RangePartitionError("LOCK TABLE lp_wait IN ACCESS EXCLUSIVE MODE", "0A000", "locking partition hierarchies is unsupported", fixture.Diagnostic{}))
+			fixture.RunStep(t, p.Ctx, tx, b.Recorder, fixture.Exec("LOCK TABLE lp_wait IN ACCESS EXCLUSIVE MODE", 0))
 			if err := tx.Rollback(); err != nil {
 				t.Fatal(err)
 			}

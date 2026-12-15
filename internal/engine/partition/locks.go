@@ -106,8 +106,6 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 	}
 	message := ""
 	switch s := statement.(type) {
-	case *parser.LockTable:
-		message = "locking partition hierarchies is unsupported"
 	case *parser.CreateIndex:
 		if d.Partition != nil && !s.Unique {
 			method, ok := read.LookupAccessMethod(s.Method)

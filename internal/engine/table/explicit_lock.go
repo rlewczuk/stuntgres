@@ -56,9 +56,6 @@ func CheckExplicitLock(v access.View, env access.Environment, ref ids.ObjectRef,
 		alternatives |= authorization.SelectPrivilege
 	}
 	if rights&alternatives != 0 {
-		if catalog.HierarchyRelation(d) {
-			return sqlstate.New("0A000", "locking partition hierarchies is unsupported")
-		}
 		return nil
 	}
 	kind := "table"
