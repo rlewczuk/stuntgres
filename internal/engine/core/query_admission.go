@@ -431,20 +431,10 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					captureForeign,
 				)
 				if err == nil && program == nil {
-					err = e.captureQueryIndexesLocked(scope, leaf, source, mark, len(leaves) == 1)
+					err = e.captureTableQueryIndexesLocked(scope, leaf, source, mark, catalogView, locks, len(leaves) == 1)
 					if err != nil {
 						source.Close()
 						source = nil
-					} else {
-						if source.Inheritance.Segments == nil {
-							source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
-						}
-						if len(leaves) == 1 && source.Heap.PartialMask == nil && !locks.RowMarked() && scope.PendingCatalog() == nil && scope.catalogKeep != nil {
-							query := exec.TrigramQueryFor(scope.catalogKeep.Root, scope.PlannerMethods)
-							if query.Source != nil && query.Source.Ref == leaf.Ref {
-								index.CaptureTrigramIndexesLocked(e.queryIndexCaptureLocked(scope), leaf, source, mark)
-							}
-						}
 					}
 				}
 			case catalog.ViewRelation:
@@ -659,6 +649,22 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 	}
 	if single && scope.PlannerMethods.NoSeqScan && !scope.PlannerMethods.NoIndexScan {
 		return index.CaptureBtreeGiSTIndexesLocked(in, leaf, source, mark)
+	}
+	return nil
+}
+
+func (e *Engine) captureTableQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, catalogView *visibility.View, locks *exec.LockContext, single bool) error {
+	if err := e.captureQueryIndexesLocked(scope, leaf, source, mark, single); err != nil {
+		return err
+	}
+	if source.Inheritance.Segments == nil {
+		source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
+	}
+	if single && source.Heap.PartialMask == nil && !locks.RowMarked() && scope.PendingCatalog() == nil && scope.catalogKeep != nil {
+		query := exec.TrigramQueryFor(scope.catalogKeep.Root, scope.PlannerMethods)
+		if query.Source != nil && query.Source.Ref == leaf.Ref {
+			index.CaptureTrigramIndexesLocked(e.queryIndexCaptureLocked(scope), leaf, source, mark)
+		}
 	}
 	return nil
 }
