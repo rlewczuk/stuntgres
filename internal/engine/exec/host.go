@@ -106,10 +106,6 @@ type Host interface {
 	// Engine.mu, read session state or have side effects (advisory locks,
 	// XID assignment, sequence calls, notices).
 
-	// Authenticated installed ISN invocation/input lifecycle.
-	InitializeIsn() error
-	// Reached pg_trgm C initialization.
-	InitializePgTrgm() error
 	// FunctionHost returns the value host-backed function nodes assert to
 	// their declared Runtime: a pointer conversion, never an allocation or
 	// nil. Detached expr.Context.FunctionHost lookup returns nil instead.
@@ -145,7 +141,6 @@ type Host interface {
 		assignmentPlanning, constantPlanning bool,
 		initialized RoutineInitializationCall,
 	) ([]sqltype.Value, error)
-	OpenExtensionPaths(c *Context, n plan.ExtensionPathsExpr, name string) ([]sqltype.Value, error)
 
 	// Presentation is the statement's formatter set: a pointer conversion,
 	// never an allocation or nil.

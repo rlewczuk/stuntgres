@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"context"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -8,6 +9,12 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// ExtensionPathsRuntime evaluates the extension update paths snapshot,
+// implemented by core's statementHost.
+type ExtensionPathsRuntime interface {
+	OpenExtensionPaths(ctx context.Context, n plan.ExtensionPathsExpr, name string) ([]sqltype.Value, error)
+}
 
 // OpenExtensionPaths lists every ordered version pair of the named extension
 // with its update path (NULL when no path exists).
@@ -39,11 +46,11 @@ func (r installedRuntime) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqlty
 			Detail:              detail,
 		}
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(ExtensionPathsRuntime)
+	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing extension paths snapshot")
 	}
-	return host.OpenExtensionPaths(c, n, name)
+	return host.OpenExtensionPaths(c.Context, n, name)
 }
 
 func (r installedRuntime) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error) {

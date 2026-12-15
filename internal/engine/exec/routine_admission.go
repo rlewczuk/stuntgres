@@ -216,8 +216,8 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		return err
 	}
 	if c.ClosedEvaluation == nil && captured.Implementation == extension.StockIsn && captured.Display.Language == catalog.CRoutineLanguage {
-		host := c.LiveHost()
-		if host == nil {
+		host, ok := c.LiveHost().(IsnRuntime)
+		if !ok {
 			return fmt.Errorf("stuntgres: ISN module lacks execution authority")
 		}
 		if err := host.InitializeIsn(); err != nil {
