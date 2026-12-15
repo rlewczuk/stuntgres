@@ -176,8 +176,8 @@ var pgBuiltinViews = [...]builtinView{
 	{oid: StatXactAllTablesOID, parts: xactTableStatisticsViewParts()},
 	{oid: StatXactSysTablesOID, parts: sysTableStatisticsViewParts(xactTableStatisticsColumns, "pg_stat_xact_all_tables", false), prettyParts: sysTableStatisticsViewParts(xactTableStatisticsColumns, "pg_stat_xact_all_tables", true)},
 	{oid: StatXactUserTablesOID, parts: userTableStatisticsViewParts(xactTableStatisticsColumns, "pg_stat_xact_all_tables", false), prettyParts: userTableStatisticsViewParts(xactTableStatisticsColumns, "pg_stat_xact_all_tables", true)},
-	{oid: StatXactUserFunctionsOID, parts: xactFunctionStatisticsViewParts(false), prettyParts: xactFunctionStatisticsViewParts(true)},
-	{oid: StatUserFunctionsOID, parts: functionStatisticsViewParts(false), prettyParts: functionStatisticsViewParts(true)},
+	{oid: StatXactUserFunctionsOID, parts: functionStatisticsViewParts(false, "pg_stat_get_xact_function_calls", "pg_stat_get_xact_function_total_time", "pg_stat_get_xact_function_self_time"), prettyParts: functionStatisticsViewParts(true, "pg_stat_get_xact_function_calls", "pg_stat_get_xact_function_total_time", "pg_stat_get_xact_function_self_time")},
+	{oid: StatUserFunctionsOID, parts: functionStatisticsViewParts(false, "pg_stat_get_function_calls", "pg_stat_get_function_total_time", "pg_stat_get_function_self_time"), prettyParts: functionStatisticsViewParts(true, "pg_stat_get_function_calls", "pg_stat_get_function_total_time", "pg_stat_get_function_self_time")},
 	// pg_catalog.pg_stat_all_tables — REL_18_6 system_views.sql; pinned 18.6 display.
 	{oid: StatAllTablesOID, rules: 0, delete: false, writable: nil, parts: []builtinViewPart{
 		viewText(" SELECT "), viewIdentifier("c"), viewText("."), viewIdentifier("oid"), viewText(" AS "), viewIdentifier("relid"), viewText(",\n"),

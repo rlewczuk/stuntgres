@@ -1,16 +1,16 @@
 package pgcatalog
 
 // Released LEFT JOIN definition; display does not expose callable getters.
-func functionStatisticsViewParts(pretty bool) []builtinViewPart {
+func functionStatisticsViewParts(pretty bool, callsGetter, totalTimeGetter, selfTimeGetter string) []builtinViewPart {
 	parts := []builtinViewPart{
 		viewText(" SELECT "), viewIdentifier("p"), viewText("."), viewIdentifier("oid"), viewText(" AS "), viewIdentifier("funcid"), viewText(",\n"),
 		viewText("    "), viewIdentifier("n"), viewText("."), viewIdentifier("nspname"), viewText(" AS "), viewIdentifier("schemaname"), viewText(",\n"),
 		viewText("    "), viewIdentifier("p"), viewText("."), viewIdentifier("proname"), viewText(" AS "), viewIdentifier("funcname"), viewText(",\n"),
 	}
 	for i, field := range []struct{ routine, column string }{
-		{"pg_stat_get_function_calls", "calls"},
-		{"pg_stat_get_function_total_time", "total_time"},
-		{"pg_stat_get_function_self_time", "self_time"},
+		{callsGetter, "calls"},
+		{totalTimeGetter, "total_time"},
+		{selfTimeGetter, "self_time"},
 	} {
 		parts = append(
 			parts,
@@ -57,7 +57,7 @@ func functionStatisticsViewParts(pretty bool) []builtinViewPart {
 			viewText(" <> 12::"),
 			viewType("oid"),
 			viewText(" AND "),
-			viewRoutine("pg_stat_get_function_calls", "26"),
+			viewRoutine(callsGetter, "26"),
 			viewText("("),
 			viewIdentifier("p"),
 			viewText("."),
@@ -95,7 +95,7 @@ func functionStatisticsViewParts(pretty bool) []builtinViewPart {
 		viewText(" <> (12)::"),
 		viewType("oid"),
 		viewText(") AND ("),
-		viewRoutine("pg_stat_get_function_calls", "26"),
+		viewRoutine(callsGetter, "26"),
 		viewText("("),
 		viewIdentifier("p"),
 		viewText("."),
