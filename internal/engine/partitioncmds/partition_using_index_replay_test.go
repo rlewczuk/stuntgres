@@ -69,8 +69,11 @@ func TestPartitionDetachUsingIndexReplayAuthority(t *testing.T) {
 	}
 	origin := core.OperationReplayOrZero(op).Execution.PartitionUsingIndex
 	core.OperationReplay(op).Execution.PartitionUsingIndex = nil
-	if err := partition.ConsumerBoundary(auth.Catalog, raw, child, core.PartitionReplayAllowed(op, auth)); err == nil {
-		t.Fatal("public hierarchy ADD USING INDEX admitted")
+	if core.PartitionUsingIndexReplayAllowed(op, auth, raw, child) {
+		t.Fatal("public hierarchy ADD USING INDEX retained private origin")
+	}
+	if err := partition.ConsumerBoundary(auth.Catalog, raw, child, core.PartitionReplayAllowed(op, auth)); err != nil {
+		t.Fatalf("plain leaf ADD USING INDEX boundary = %v", err)
 	}
 	core.OperationReplay(op).Execution.PartitionUsingIndex = origin
 	next := catalog.CloneState(e.Catalog.State)

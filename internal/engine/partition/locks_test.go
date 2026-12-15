@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -255,5 +256,94 @@ func TestConsumerBoundaryAlterDefaultList(t *testing.T) {
 		if !ok || *diagnostic != want {
 			t.Fatalf("%s boundary = %#v, want %#v", tc.name, diagnostic, want)
 		}
+	}
+}
+
+func TestConsumerBoundaryLeafUniqueActions(t *testing.T) {
+	parent := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 920201}
+	root := &catalog.Relation{RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
+	intermediate := &catalog.Relation{RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}, Membership: &catalog.PartitionMembership{Parent: parent}}
+	leaf := &catalog.Relation{RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: parent}}
+	plain := &catalog.Relation{RelationKind: catalog.TableRelation}
+	foreign := &catalog.Relation{RelationKind: catalog.ForeignRelation, Membership: &catalog.PartitionMembership{Parent: parent}}
+	inherited := &catalog.Relation{RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: parent}, Inheritance: &catalog.TableInheritance{}}
+	unique := parser.AlterTableAction{Action: parser.AddUnique, Unique: &parser.UniqueConstraint{Columns: []parser.Identifier{{Text: "payload"}}}}
+	primary := parser.AlterTableAction{Action: parser.AddUnique, Unique: &parser.UniqueConstraint{Primary: true, Columns: []parser.Identifier{{Text: "payload"}}}}
+	using := parser.AlterTableAction{Action: parser.AddUsingIndex, UsingIndex: &parser.UsingIndexConstraint{Name: parser.Identifier{Text: "plu_idx"}, Index: parser.Identifier{Text: "plu_idx"}}}
+	foreignKey := parser.AlterTableAction{Action: parser.AddForeignKey, ForeignKey: &parser.ForeignKeyConstraint{}}
+	alter := func(actions ...parser.AlterTableAction) *parser.AlterTable {
+		return &parser.AlterTable{Actions: actions}
+	}
+	replay := func(parser.Statement, *catalog.Relation) bool { return false }
+	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "altering partition hierarchies is unsupported"}
+	legal := []struct {
+		name    string
+		actions []parser.AlterTableAction
+	}{
+		{"unique", []parser.AlterTableAction{unique}},
+		{"primary_key", []parser.AlterTableAction{primary}},
+		{"using_index", []parser.AlterTableAction{using}},
+		{"unique_and_using_index", []parser.AlterTableAction{unique, using}},
+		{"two_unique", []parser.AlterTableAction{unique, primary}},
+	}
+	for _, tc := range legal {
+		t.Run("accept_"+tc.name, func(t *testing.T) {
+			statement := alter(tc.actions...)
+			if !table.LeafUniqueAddActions(leaf, tc.actions) {
+				t.Fatal("plain leaf key addition not recognized")
+			}
+			if err := ConsumerBoundary(catalog.Read{}, statement, leaf, replay); err != nil {
+				t.Fatalf("leaf key addition refused: %v", err)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name     string
+		relation *catalog.Relation
+	}{
+		{"root", root},
+		{"intermediate", intermediate},
+		{"foreign_leaf", foreign},
+		{"inherited_leaf", inherited},
+	} {
+		t.Run("relation_"+tc.name, func(t *testing.T) {
+			actions := []parser.AlterTableAction{unique}
+			if table.LeafUniqueAddActions(tc.relation, actions) {
+				t.Fatal("non-plain-leaf relation admitted as local key")
+			}
+			diagnostic, ok := ConsumerBoundary(catalog.Read{}, alter(actions...), tc.relation, replay).(*sqlstate.Error)
+			if !ok || *diagnostic != want {
+				t.Fatalf("boundary = %#v, want %#v", diagnostic, want)
+			}
+		})
+	}
+	t.Run("plain_table", func(t *testing.T) {
+		actions := []parser.AlterTableAction{unique}
+		if table.LeafUniqueAddActions(plain, actions) {
+			t.Fatal("ordinary table admitted as partition leaf")
+		}
+		if err := ConsumerBoundary(catalog.Read{}, alter(actions...), plain, replay); err != nil {
+			t.Fatalf("ordinary table ALTER changed: %v", err)
+		}
+	})
+	for _, tc := range []struct {
+		name    string
+		actions []parser.AlterTableAction
+	}{
+		{"non_key", []parser.AlterTableAction{foreignKey}},
+		{"mixed_key_foreign", []parser.AlterTableAction{unique, foreignKey}},
+		{"unique_missing_constraint", []parser.AlterTableAction{{Action: parser.AddUnique}}},
+		{"using_index_missing_constraint", []parser.AlterTableAction{{Action: parser.AddUsingIndex}}},
+		{"empty", nil},
+	} {
+		t.Run("refuse_"+tc.name, func(t *testing.T) {
+			if table.LeafUniqueAddActions(leaf, tc.actions) {
+				t.Fatal("non-key action list admitted as local key")
+			}
+			diagnostic, ok := ConsumerBoundary(catalog.Read{}, alter(tc.actions...), leaf, replay).(*sqlstate.Error)
+			if !ok || *diagnostic != want {
+				t.Fatalf("boundary = %#v, want %#v", diagnostic, want)
+			}
+		})
 	}
 }

@@ -73,6 +73,31 @@ func PartitionAlterActions(root *catalog.Relation, actions []parser.AlterTableAc
 	return true
 }
 
+// LeafUniqueAddActions admits a local key addition to a plain partition leaf.
+// The leaf creates its own constraint and backing index through the ordinary
+// ALTER TABLE pipeline; no parent constraint or descendant is touched.
+func LeafUniqueAddActions(root *catalog.Relation, actions []parser.AlterTableAction) bool {
+	if root == nil || len(actions) == 0 || root.RelationKind != catalog.TableRelation ||
+		root.Membership == nil || root.Partition != nil || root.Inheritance != nil {
+		return false
+	}
+	for _, action := range actions {
+		switch action.Action {
+		case parser.AddUnique:
+			if action.Unique == nil {
+				return false
+			}
+		case parser.AddUsingIndex:
+			if action.UsingIndex == nil {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // partitionAddColumnShape admits nullable columns without defaults on local
 // tables and columns with NOT NULL and a literal DEFAULT.
 func partitionAddColumnShape(kind catalog.RelationKind, definition *parser.Column) bool {

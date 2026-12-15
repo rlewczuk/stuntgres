@@ -46,6 +46,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - [Hierarchy column rename](../object_address/README.md#testing) uses
   `RUN='^TestReferencePartitionRenameColumn'`.
 - Partitioned UNIQUE/PRIMARY KEY: `RUN='^TestReferencePartitionConstraints'`
+- Partition leaf local key ALTER: `RUN='^TestReferencePartitionLeafAlterUnique'`
 - Partitioned exclusion constraints: `RUN='^TestReferencePartitionExclusion'`
 - Constraint timing propagation: `RUN='^TestReferenceDeferredConstraintPropagation'`
 - Inherited partition constraints: `RUN='^TestReferencePartitionInherited'`

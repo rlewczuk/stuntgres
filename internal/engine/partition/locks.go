@@ -185,6 +185,11 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		if replayAllowed(s, d) {
 			return nil
 		}
+		if table.LeafUniqueAddActions(d, s.Actions) {
+			// A plain leaf's local key constraint uses the ordinary constraint
+			// pipeline and never propagates through the partition hierarchy.
+			return nil
+		}
 		if table.PartitionAlterActions(d, s.Actions) {
 			return nil
 		}
