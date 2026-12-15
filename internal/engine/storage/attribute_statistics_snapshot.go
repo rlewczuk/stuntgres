@@ -463,24 +463,12 @@ func EncodeAttributeStatisticsSnapshot(r AttributeStatisticsSnapshot) (string, e
 }
 func DecodeAttributeStatisticsSnapshot(comment string) (AttributeStatisticsSnapshot, bool, error) {
 	var r AttributeStatisticsSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-attribute-statistics-", attributeStatisticsSnapshotMarker, false)
+	matched, err := decodeStrictSnapshotPayload(comment, "stuntgres-attribute-statistics-", attributeStatisticsSnapshotMarker, &r)
 	if !matched {
 		return r, false, nil
 	}
-	invalid := func() (AttributeStatisticsSnapshot, bool, error) {
+	if err != nil || r.Validate() != nil {
 		return r, true, fmt.Errorf("stuntgres: invalid attribute statistics snapshot")
-	}
-	if !versionOK || err != nil {
-		return invalid()
-	}
-	if err = validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
-		return invalid()
-	}
-	if err = marker.DecodeStrict(data, &r); err != nil {
-		return invalid()
-	}
-	if err = r.Validate(); err != nil {
-		return invalid()
 	}
 	return r, true, nil
 }

@@ -1,9 +1,7 @@
 package storage
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -160,24 +158,12 @@ func EncodeRelationStatisticsSnapshot(r RelationStatisticsSnapshot) (string, err
 }
 func DecodeRelationStatisticsSnapshot(comment string) (RelationStatisticsSnapshot, bool, error) {
 	var r RelationStatisticsSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-relation-statistics-", relationStatisticsSnapshotMarker, false)
+	matched, err := decodeStrictSnapshotPayload(comment, "stuntgres-relation-statistics-", relationStatisticsSnapshotMarker, &r)
 	if !matched {
 		return r, false, nil
 	}
-	invalid := func() (RelationStatisticsSnapshot, bool, error) {
+	if err != nil || r.Validate() != nil {
 		return r, true, fmt.Errorf("stuntgres: invalid relation statistics snapshot")
-	}
-	if !versionOK || err != nil {
-		return invalid()
-	}
-	if err = validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
-		return invalid()
-	}
-	if err = marker.DecodeStrict(data, &r); err != nil {
-		return invalid()
-	}
-	if err = r.Validate(); err != nil {
-		return invalid()
 	}
 	return r, true, nil
 }

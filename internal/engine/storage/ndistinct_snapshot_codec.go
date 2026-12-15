@@ -60,6 +60,26 @@ func validateSnapshotJSON(d *json.Decoder) error {
 	return err
 }
 
+func decodeStrictSnapshotPayload(comment, prefix, kind string, out any) (bool, error) {
+	data, matched, versionOK, err := marker.Payload(comment, prefix, kind, false)
+	if !matched {
+		return false, nil
+	}
+	if !versionOK || err != nil {
+		if err == nil {
+			err = fmt.Errorf("invalid snapshot marker")
+		}
+		return true, err
+	}
+	if err = validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
+		return true, err
+	}
+	if err = marker.DecodeStrict(data, out); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
 // DecodeExtendedStatisticsSnapshot only accepts genuine native line comments.
 // The retained marker keeps existing column-only dump bytes unchanged.
 func DecodeExtendedStatisticsSnapshot(comment string) (ExtendedStatisticsSnapshot, bool, error) {

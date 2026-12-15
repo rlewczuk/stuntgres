@@ -1,9 +1,7 @@
 package storage
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -94,24 +92,12 @@ func EncodeAuxiliaryForkSnapshot(r AuxiliaryForkSnapshot) (string, error) {
 }
 func DecodeAuxiliaryForkSnapshot(comment string) (AuxiliaryForkSnapshot, bool, error) {
 	var record AuxiliaryForkSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-auxiliary-forks-", AuxiliaryForkSnapshotMarker, false)
+	matched, err := decodeStrictSnapshotPayload(comment, "stuntgres-auxiliary-forks-", AuxiliaryForkSnapshotMarker, &record)
 	if !matched {
 		return record, false, nil
 	}
-	invalid := func() (AuxiliaryForkSnapshot, bool, error) {
+	if err != nil || record.Validate() != nil {
 		return record, true, fmt.Errorf("stuntgres: invalid auxiliary fork snapshot")
-	}
-	if !versionOK || err != nil {
-		return invalid()
-	}
-	if err := validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
-		return invalid()
-	}
-	if err := marker.DecodeStrict(data, &record); err != nil {
-		return invalid()
-	}
-	if err := record.Validate(); err != nil {
-		return invalid()
 	}
 	return record, true, nil
 }
