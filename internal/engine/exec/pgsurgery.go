@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
@@ -18,16 +19,12 @@ func (r installedRuntime) EvalPgsurgery(n plan.InstalledPgsurgeryExpr) (sqltype.
 	// The initialization receipt belongs to the selected expression, not the
 	// current descriptor substituted below for the physical surgery kernel.
 	info := n.Info
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_surgery reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.Pgsurgery
-	boundary.RoutineReference = current
-	if err := extension.ValidatePgsurgeryCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_surgery reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.Pgsurgery
+			boundary.RoutineReference = current
+			return extension.ValidatePgsurgeryCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

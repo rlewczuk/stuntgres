@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
@@ -14,16 +15,12 @@ func (r installedRuntime) EvalDblinkConnection(n plan.InstalledDblinkConnectionE
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.DblinkConnection
-	boundary.RoutineReference = current
-	if err := extension.ValidateDblinkConnectionCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.DblinkConnection
+			boundary.RoutineReference = current
+			return extension.ValidateDblinkConnectionCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

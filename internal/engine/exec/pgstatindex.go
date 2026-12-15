@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -16,17 +17,13 @@ func (r installedRuntime) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsE
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pgstatindex reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.PgstattupleStats
-	boundary.RoutineReference = current
-	if err := extension.ValidatePgstattupleStatsCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
 	// EXECUTE precedes child evaluation and STRICT NULL, including dynamic NULL.
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pgstatindex reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.PgstattupleStats
+			boundary.RoutineReference = current
+			return extension.ValidatePgstattupleStatsCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

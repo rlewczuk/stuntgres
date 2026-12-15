@@ -25,16 +25,12 @@ func (r installedRuntime) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) 
 	if err := EvaluationContext(c); err != nil {
 		return values, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_freespace reference")
-	if err != nil {
-		return values, err
-	}
-	boundary := n.PgFreespace
-	boundary.RoutineReference = current
-	if err := extension.ValidatePgFreespaceCall(view, current, boundary); err != nil {
-		return values, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_freespace reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.PgFreespace
+			boundary.RoutineReference = current
+			return extension.ValidatePgFreespaceCall(view, current, boundary)
+		})
 	if err != nil {
 		return values, err
 	}

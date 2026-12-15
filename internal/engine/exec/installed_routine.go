@@ -49,3 +49,25 @@ func admitInstalledRoutine(c *Context, procedure *catalog.Procedure) (RoutineAcc
 	}
 	return auth, current, nil
 }
+
+// admitInstalledCall is the admission prologue of an installed contrib call:
+// storedInstalledRoutine, then validate against the domain catalog and the
+// current stored descriptor, then admitInstalledRoutine. validate is called
+// once, before admission, and never retained.
+func admitInstalledCall(
+	c *Context,
+	procedure *catalog.Procedure,
+	call expr.RoutineReference,
+	ref ids.ObjectRef,
+	invalid string,
+	validate func(view catalog.Read, current *catalog.Procedure) error,
+) (RoutineAccess, *catalog.Procedure, error) {
+	view, current, err := storedInstalledRoutine(c, procedure, call, ref, invalid)
+	if err != nil {
+		return RoutineAccess{}, nil, err
+	}
+	if err := validate(view, current); err != nil {
+		return RoutineAccess{}, nil, err
+	}
+	return admitInstalledRoutine(c, procedure)
+}

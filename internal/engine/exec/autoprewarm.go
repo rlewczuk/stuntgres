@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -17,16 +18,12 @@ func (r installedRuntime) EvalAutoprewarm(n plan.InstalledAutoprewarmExpr) (sqlt
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed autoprewarm reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.Autoprewarm
-	boundary.RoutineReference = current
-	if err := extension.ValidateAutoprewarmCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed autoprewarm reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.Autoprewarm
+			boundary.RoutineReference = current
+			return extension.ValidateAutoprewarmCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

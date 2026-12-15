@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -16,16 +17,12 @@ func (r installedRuntime) EvalPgstattuple(n plan.InstalledPgstattupleExpr) (sqlt
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pgstattuple reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.Pgstattuple
-	boundary.RoutineReference = current
-	if err := extension.ValidatePgstattupleCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pgstattuple reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.Pgstattuple
+			boundary.RoutineReference = current
+			return extension.ValidatePgstattupleCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

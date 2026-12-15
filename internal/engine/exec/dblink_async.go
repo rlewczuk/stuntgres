@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
@@ -16,16 +17,12 @@ func (r installedRuntime) EvalDblinkAsync(n plan.InstalledDblinkAsyncExpr) (sqlt
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink async reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.DblinkAsync
-	boundary.RoutineReference = current
-	if err := extension.ValidateDblinkAsyncCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink async reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.DblinkAsync
+			boundary.RoutineReference = current
+			return extension.ValidateDblinkAsyncCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -70,16 +67,12 @@ func (r installedRuntime) OpenDblinkGetResult(n plan.InstalledDblinkGetResultExp
 		}
 		c = &local
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink_get_result reference")
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	boundary := n.DblinkGetResult
-	boundary.RoutineReference = current
-	if err := extension.ValidateDblinkGetResultCall(view, current, boundary); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink_get_result reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.DblinkGetResult
+			boundary.RoutineReference = current
+			return extension.ValidateDblinkGetResultCall(view, current, boundary)
+		})
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

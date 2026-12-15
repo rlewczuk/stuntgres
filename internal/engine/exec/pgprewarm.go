@@ -2,6 +2,7 @@ package exec
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
@@ -15,23 +16,12 @@ func (r installedRuntime) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_prewarm reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	boundary := n.PgPrewarm
-	boundary.RoutineReference = current
-	if err := extension.ValidatePgPrewarmCall(view, current, boundary); err != nil {
-		return sqltype.Value{}, err
-	}
-	auth, dependencies, err := RoutineAdmissionAuthority(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
-		return sqltype.Value{}, err
-	}
-	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_prewarm reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			boundary := n.PgPrewarm
+			boundary.RoutineReference = current
+			return extension.ValidatePgPrewarmCall(view, current, boundary)
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -111,7 +101,7 @@ func (r installedRuntime) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.
 		return sqltype.Value{}, err
 	}
 	// Body admission reacquires current authority; argument values never retain it.
-	auth, dependencies, err = RoutineInvocationAuthority(c)
+	auth, dependencies, err := RoutineInvocationAuthority(c)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

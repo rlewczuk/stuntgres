@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
@@ -15,16 +16,12 @@ func (c *Context) OpenDblinkNotify(n plan.InstalledDblinkNotifyExpr) (expr.Sourc
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink_get_notify reference")
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	call := n.DblinkNotify
-	call.RoutineReference = current
-	if err := extension.ValidateDblinkNotifyCall(view, current, call); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	auth, current, err := admitInstalledRoutine(c, n.Procedure)
+	auth, current, err := admitInstalledCall(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink_get_notify reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			call := n.DblinkNotify
+			call.RoutineReference = current
+			return extension.ValidateDblinkNotifyCall(view, current, call)
+		})
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

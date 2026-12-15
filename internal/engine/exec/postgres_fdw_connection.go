@@ -22,18 +22,17 @@ func (r installedRuntime) postgresFDWConnectionArgument(n *plan.PostgresFDWConne
 		return sqltype.Value{}, err
 	}
 	captured := n.RoutineReference.(*catalog.Procedure)
-	view, current, err := storedInstalledRoutine(c, captured, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed postgres_fdw connection reference")
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	operation, err := extension.StockPostgresFDW.ConnectionOperation(view, current)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	if operation != n.Operation {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: mismatched installed postgres_fdw connection operation")
-	}
-	auth, current, err := admitInstalledRoutine(c, captured)
+	auth, current, err := admitInstalledCall(c, captured, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed postgres_fdw connection reference",
+		func(view catalog.Read, current *catalog.Procedure) error {
+			operation, err := extension.StockPostgresFDW.ConnectionOperation(view, current)
+			if err != nil {
+				return err
+			}
+			if operation != n.Operation {
+				return fmt.Errorf("stuntgres: mismatched installed postgres_fdw connection operation")
+			}
+			return nil
+		})
 	if err != nil {
 		return sqltype.Value{}, err
 	}
