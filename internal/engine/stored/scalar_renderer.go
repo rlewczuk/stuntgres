@@ -890,6 +890,13 @@ func (r ScalarRenderer) arithmeticExprSQL(
 	return "(" + left + " " + operator + " " + right + ")", nil
 }
 
+func canonicalComparisonOperator(name string) (sqltype.ComparisonOperator, bool) {
+	if name == "!=" {
+		return 0, false
+	}
+	return analyze.ComparisonOperator(name)
+}
+
 // comparisonExprSQL is the plan.ComparisonExpr case of ScalarRenderer.SQL.
 func (r ScalarRenderer) comparisonExprSQL(
 	ctx context.Context,
@@ -900,21 +907,8 @@ func (r ScalarRenderer) comparisonExprSQL(
 	if u.Type.ID() != sqltype.Bool || n.Left == nil || n.Right == nil {
 		return "", fmt.Errorf("stuntgres: invalid default predicate")
 	}
-	var operator sqltype.ComparisonOperator
-	switch n.Operator {
-	case "=":
-		operator = sqltype.CompareEqual
-	case "<>":
-		operator = sqltype.CompareNotEqual
-	case "<":
-		operator = sqltype.CompareLess
-	case "<=":
-		operator = sqltype.CompareLessEqual
-	case ">":
-		operator = sqltype.CompareGreater
-	case ">=":
-		operator = sqltype.CompareGreaterEqual
-	default:
+	operator, ok := canonicalComparisonOperator(n.Operator)
+	if !ok {
 		return "", fmt.Errorf("stuntgres: invalid default comparison")
 	}
 	ref, conflict := n.Predicate.InputCollation()

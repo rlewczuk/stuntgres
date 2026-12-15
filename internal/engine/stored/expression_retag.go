@@ -1867,21 +1867,8 @@ func (w *retagWalker) comparisonExpr(ch retagChildren, n plan.ComparisonExpr, no
 		return node, false, w.err
 	}
 	if w.changed && w.err == nil {
-		var operator sqltype.ComparisonOperator
-		switch n.Operator {
-		case "=":
-			operator = sqltype.CompareEqual
-		case "<>":
-			operator = sqltype.CompareNotEqual
-		case "<":
-			operator = sqltype.CompareLess
-		case "<=":
-			operator = sqltype.CompareLessEqual
-		case ">":
-			operator = sqltype.CompareGreater
-		case ">=":
-			operator = sqltype.CompareGreaterEqual
-		default:
+		operator, ok := canonicalComparisonOperator(n.Operator)
+		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: invalid default comparison")
 		}
 		n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, w.typ, ref, conflict)
