@@ -67,7 +67,7 @@ func (s *Source) Read(ctx context.Context) ([]Row, error) {
 					continue
 				}
 				pattern := field[0].Text[1:]
-				_, err = sqltype.CompilePGRegex(ctx, pattern, sqltype.PGRegexOptions{}, collation)
+				_, err = sqltype.CompilePGRegex(ctx, pattern, sqltype.PGRegexOptions{}, collation.CaseMode())
 				if err != nil {
 					var diagnostic *sqlstate.Error
 					if !errors.As(err, &diagnostic) || diagnostic.Code != "2201B" {

@@ -199,7 +199,7 @@ func likeTrigramKeys(ctx context.Context, pattern string) ([]uint32, error) {
 // The existing regex compiler owns the language and its diagnostics. Only
 // a straight-line literal/anchor program proves any necessary keys here.
 func regexTrigramKeys(ctx context.Context, pattern string, fold bool, collation CollationRef) ([]uint32, error) {
-	p, err := CompilePGRegex(ctx, pattern, PGRegexOptions{CaseInsensitive: fold}, collation)
+	p, err := CompilePGRegex(ctx, pattern, PGRegexOptions{CaseInsensitive: fold}, collation.CaseMode())
 	if err != nil {
 		if failed := ctx.Err(); failed != nil {
 			return nil, failed

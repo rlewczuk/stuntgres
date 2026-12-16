@@ -64,7 +64,7 @@ func TestCopyFilterProviderProvenance(t *testing.T) {
 	if !errors.As(err, &d) || d.Code != "22000" || InputSoftError(err) {
 		t.Fatal("binary range gained text-save authority", err)
 	}
-	_, err = CompilePGRegex(ctx, "(", PGRegexOptions{}, CollationRef{ID: 100, Derivation: Default})
+	_, err = CompilePGRegex(ctx, "(", PGRegexOptions{}, CollationRef{ID: 100, Derivation: Default}.CaseMode())
 	if !errors.As(err, &d) || d.Code != "2201B" || InputSoftError(err) {
 		t.Fatal("SQL regex gained JSONPath input authority", err)
 	}

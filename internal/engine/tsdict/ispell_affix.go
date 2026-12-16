@@ -449,7 +449,7 @@ func (b *ispellCompiler) addAffix(ctx context.Context, flag string, bits uint8, 
 			if !suffix {
 				pattern = "^" + mask
 			}
-			program, err := sqltype.CompilePGRegex(ctx, pattern, sqltype.PGRegexOptions{}, sqltype.CollationRef{ID: 950})
+			program, err := sqltype.CompilePGRegex(ctx, pattern, sqltype.PGRegexOptions{}, sqltype.CollationRef{ID: 950}.CaseMode())
 			if err != nil {
 				return err
 			}

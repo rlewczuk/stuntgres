@@ -4,6 +4,8 @@ import (
 	"context"
 	"unicode/utf8"
 	"unsafe"
+
+	"stuntgres/internal/sqltype/unicode16"
 )
 
 // PGRegexOptions supplies external operator defaults. Leading PostgreSQL
@@ -24,14 +26,14 @@ type PGRegexMatch struct {
 	Captures []PGRegexSpan
 }
 
-func CompilePGRegex(ctx context.Context, pattern string, options PGRegexOptions, collation CollationRef) (*PGRegexProgram, error) {
-	return compilePGRegexBudget(ctx, pattern, options, collation, pgRegexMemoryLimit, false)
+func CompilePGRegex(ctx context.Context, pattern string, options PGRegexOptions, caseMode unicode16.CaseMode) (*PGRegexProgram, error) {
+	return compilePGRegexBudget(ctx, pattern, options, caseMode, pgRegexMemoryLimit, false)
 }
 func compilePGRegexBudget(
 	ctx context.Context,
 	pattern string,
 	options PGRegexOptions,
-	collation CollationRef,
+	caseMode unicode16.CaseMode,
 	limit int,
 	validate bool,
 ) (*PGRegexProgram, error) {
@@ -43,10 +45,10 @@ func compilePGRegexBudget(
 	if err := budget.reserve(len(pattern)); err != nil {
 		return nil, err
 	}
-	if err := budget.reserve(int(unsafe.Sizeof(PGRegexProgram{}))); err != nil {
+	if err := budget.reserve(pgRegexHeaderBytes); err != nil {
 		return nil, err
 	}
-	p := &PGRegexProgram{collation: collation, options: options}
+	p := &PGRegexProgram{caseMode: caseMode, options: options}
 	s := pgRegexParser{program: p, budget: &budget, work: &work}
 	if options.Mode == pgRegexQuote && (options.Expanded || options.NewlineStop || options.NewlineAnchor) {
 		return nil, pgRegexCompileError("invalid argument to regex function")
@@ -145,7 +147,7 @@ func compilePGRegexBudget(
 			if err = p.compileClassRanges(&budget); err != nil {
 				return nil, err
 			}
-			budget.used = int(unsafe.Sizeof(PGRegexProgram{})) + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(
+			budget.used = pgRegexHeaderBytes + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(
 				unsafe.Sizeof(pgRegexClassEntry{}),
 			) + cap(
 				p.classRanges,
@@ -156,7 +158,7 @@ func compilePGRegexBudget(
 			)
 			budget.runtime = true
 			budget.work = nil
-			p.budget = budget
+			p.limit = budget.limit
 			p.compiledBytes = budget.used
 			return p, ctx.Err()
 		case "open":

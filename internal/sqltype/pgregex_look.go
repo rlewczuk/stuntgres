@@ -10,27 +10,27 @@ type pgRegexLookFrame struct {
 	negative, behind                   bool
 }
 
-func (p *PGRegexProgram) pushLook(w *pgRegexWork, source string, i pgRegexInst, pos int) error {
+func (p *PGRegexProgram) pushLook(m *PGRegexMatcher, w *pgRegexWork, source string, i pgRegexInst, pos int) error {
 	f := pgRegexLookFrame{
-		base:         len(p.lookScratch),
-		scan:         len(p.lookScratch),
+		base:         len(m.lookScratch),
+		scan:         len(m.lookScratch),
 		end:          pos,
 		pos:          pos,
 		continuation: i.x,
 		negative:     i.value == '!' || i.value == '!'+256,
 		behind:       i.value >= 256,
 	}
-	if err := pgRegexPush(&p.budget, &p.lookFrames, f); err != nil {
+	if err := pgRegexPush(&m.budget, &m.lookFrames, f); err != nil {
 		return err
 	}
 	if !f.behind {
-		return pgRegexPush(&p.budget, &p.lookScratch, pgRegexLookState{i.y, pos})
+		return pgRegexPush(&m.budget, &m.lookScratch, pgRegexLookState{i.y, pos})
 	}
 	for at := 0; ; {
 		if err := w.step(); err != nil {
 			return err
 		}
-		if err := pgRegexPush(&p.budget, &p.lookScratch, pgRegexLookState{i.y, at}); err != nil {
+		if err := pgRegexPush(&m.budget, &m.lookScratch, pgRegexLookState{i.y, at}); err != nil {
 			return err
 		}
 		if at == pos {
@@ -41,40 +41,40 @@ func (p *PGRegexProgram) pushLook(w *pgRegexWork, source string, i pgRegexInst, 
 	}
 	return nil
 }
-func (p *PGRegexProgram) lookInsert(w *pgRegexWork, f pgRegexLookFrame, state pgRegexLookState) error {
-	for at := f.base; at < len(p.lookScratch); at++ {
+func (p *PGRegexProgram) lookInsert(m *PGRegexMatcher, w *pgRegexWork, f pgRegexLookFrame, state pgRegexLookState) error {
+	for at := f.base; at < len(m.lookScratch); at++ {
 		if err := w.step(); err != nil {
 			return err
 		}
-		if p.lookScratch[at] == state {
+		if m.lookScratch[at] == state {
 			return nil
 		}
 	}
-	return pgRegexPush(&p.budget, &p.lookScratch, state)
+	return pgRegexPush(&m.budget, &m.lookScratch, state)
 }
-func (p *PGRegexProgram) evaluateLook(w *pgRegexWork, source string, i pgRegexInst, pos int) (bool, error) {
-	p.lookScratch = p.lookScratch[:0]
-	p.lookFrames = p.lookFrames[:0]
-	if err := p.pushLook(w, source, i, pos); err != nil {
+func (p *PGRegexProgram) evaluateLook(m *PGRegexMatcher, w *pgRegexWork, source string, i pgRegexInst, pos int) (bool, error) {
+	m.lookScratch = m.lookScratch[:0]
+	m.lookFrames = m.lookFrames[:0]
+	if err := p.pushLook(m, w, source, i, pos); err != nil {
 		return false, err
 	}
-	for len(p.lookFrames) > 0 {
+	for len(m.lookFrames) > 0 {
 		if err := w.step(); err != nil {
 			return false, err
 		}
-		top := len(p.lookFrames) - 1
-		f := p.lookFrames[top]
-		finished, matched := f.scan == len(p.lookScratch), false
+		top := len(m.lookFrames) - 1
+		f := m.lookFrames[top]
+		finished, matched := f.scan == len(m.lookScratch), false
 		if !finished {
-			state := p.lookScratch[f.scan]
-			p.lookFrames[top].scan++
+			state := m.lookScratch[f.scan]
+			m.lookFrames[top].scan++
 			inst := p.code[state.pc]
 			if inst.op == pgRegexAccept {
 				matched = !f.behind || state.pos == f.end
 				finished = matched
 			} else if inst.op == pgRegexLook {
 				// Save the consuming parent's next PC in the child continuation.
-				if err := p.pushLook(w, source, inst, state.pos); err != nil {
+				if err := p.pushLook(m, w, source, inst, state.pos); err != nil {
 					return false, err
 				}
 				continue
@@ -82,7 +82,7 @@ func (p *PGRegexProgram) evaluateLook(w *pgRegexWork, source string, i pgRegexIn
 				nextpos, yes := state.pos, true
 				switch inst.op {
 				case pgRegexSplit:
-					if err := p.lookInsert(w, f, pgRegexLookState{inst.y, state.pos}); err != nil {
+					if err := p.lookInsert(m, w, f, pgRegexLookState{inst.y, state.pos}); err != nil {
 						return false, err
 					}
 				case pgRegexTag, pgRegexReset, pgRegexProgressBegin, pgRegexProgressEnd:
@@ -102,7 +102,7 @@ func (p *PGRegexProgram) evaluateLook(w *pgRegexWork, source string, i pgRegexIn
 					}
 				}
 				if yes {
-					if err := p.lookInsert(w, f, pgRegexLookState{inst.x, nextpos}); err != nil {
+					if err := p.lookInsert(m, w, f, pgRegexLookState{inst.x, nextpos}); err != nil {
 						return false, err
 					}
 				}
@@ -112,14 +112,14 @@ func (p *PGRegexProgram) evaluateLook(w *pgRegexWork, source string, i pgRegexIn
 			continue
 		}
 		result := matched != f.negative
-		p.lookScratch = p.lookScratch[:f.base]
-		p.lookFrames = p.lookFrames[:top]
+		m.lookScratch = m.lookScratch[:f.base]
+		m.lookFrames = m.lookFrames[:top]
 		if top == 0 {
 			return result, w.ctx.Err()
 		}
 		if result {
-			parent := p.lookFrames[top-1]
-			if err := p.lookInsert(w, parent, pgRegexLookState{f.continuation, f.pos}); err != nil {
+			parent := m.lookFrames[top-1]
+			if err := p.lookInsert(m, w, parent, pgRegexLookState{f.continuation, f.pos}); err != nil {
 				return false, err
 			}
 		}

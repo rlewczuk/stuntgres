@@ -76,8 +76,8 @@ func TestRegexpSubstrNullAndReset(t *testing.T) {
 		b := a
 		b[i] = Null(a[i].Type())
 		v, err := p.Evaluate(context.Background(), b, &state)
-		if err != nil || !v.IsNull() || v.Type().ID() != Text || state.program != nil {
-			t.Fatal(i, v, err, state.program)
+		if err != nil || !v.IsNull() || v.Type().ID() != Text || state.matcher != nil {
+			t.Fatal(i, v, err, state.matcher)
 		}
 	}
 	v, err := p.Evaluate(context.Background(), a, &state)
@@ -85,7 +85,7 @@ func TestRegexpSubstrNullAndReset(t *testing.T) {
 		t.Fatal(v, err)
 	}
 	state.Reset()
-	if state.program != nil {
+	if state.matcher != nil {
 		t.Fatal("reset retained program")
 	}
 }
@@ -105,8 +105,8 @@ func TestRegexpSubstrDiagnostics(t *testing.T) {
 		state := PGRegexExecution{}
 		_, err := p.Evaluate(context.Background(), a, &state)
 		var d *sqlstate.Error
-		if !errors.As(err, &d) || d.Code != c.code || d.Message != c.msg || d.Hint != "" || d.Position != "" || state.program != nil {
-			t.Fatal(err, state.program)
+		if !errors.As(err, &d) || d.Code != c.code || d.Message != c.msg || d.Hint != "" || d.Position != "" || state.matcher != nil {
+			t.Fatal(err, state.matcher)
 		}
 	}
 }
@@ -117,7 +117,7 @@ func TestRegexpSubstrDemandAndOwnership(t *testing.T) {
 	if err != nil || first.text != "🙂" {
 		t.Fatal(first, err)
 	}
-	match, err := state.program.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
+	match, err := state.matcher.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
 	if err != nil || match.Captures != nil || match.Whole != (PGRegexSpan{2, 6}) {
 		t.Fatal(match, err)
 	}
@@ -128,7 +128,7 @@ func TestRegexpSubstrDemandAndOwnership(t *testing.T) {
 	}
 	state.Reset()
 	bad, c := regexpUnitPlan(t, "regexp_substr", "a", "[", 2147483647)
-	if _, err := bad.Evaluate(context.Background(), c, &state); err == nil || state.program != nil {
+	if _, err := bad.Evaluate(context.Background(), c, &state); err == nil || state.matcher != nil {
 		t.Fatal(err)
 	}
 	if first.text != "🙂" {
@@ -161,8 +161,9 @@ func (c *substrActualCancelContext) Err() error {
 			step = step || strings.HasSuffix(frame.Function, ".(*pgRegexWork).step")
 			tagged = tagged || strings.HasSuffix(frame.Function, ".(*PGRegexProgram).matchPGRegexTagged")
 			provider = provider || strings.Contains(frame.Function, "compilePGRegex") ||
-				strings.Contains(frame.Function, "resolveProgram") ||
-				strings.Contains(frame.Function, "PGRegexProgram).")
+				strings.Contains(frame.Function, "resolveMatcher") ||
+				strings.Contains(frame.Function, "PGRegexProgram).") ||
+				strings.Contains(frame.Function, "PGRegexMatcher).")
 			if !more {
 				break
 			}
@@ -208,8 +209,8 @@ func TestRegexpSubstrCancellation(t *testing.T) {
 			default:
 			}
 			v, err := p.Evaluate(ctx, a, &state)
-			if !errors.Is(err, context.Canceled) || !ctx.entered || v != (Value{}) || state.program != nil {
-				t.Fatal("actual regexp_substr cancellation", err, ctx.entered, v, state.program)
+			if !errors.Is(err, context.Canceled) || !ctx.entered || v != (Value{}) || state.matcher != nil {
+				t.Fatal("actual regexp_substr cancellation", err, ctx.entered, v, state.matcher)
 			}
 			select {
 			case <-base.Done():
@@ -228,7 +229,7 @@ func TestRegexpSubstrCancellation(t *testing.T) {
 				if want != nil && v.text != want.(string) {
 					t.Fatal("same-plan recovery value", v, want)
 				}
-				if state.program != nil && (state.program.matchWork.ctx != nil || state.program.budget.work != nil) {
+				if state.matcher != nil && (state.matcher.matchWork.ctx != nil || state.matcher.budget.work != nil) {
 					t.Fatal("recovered program retained execution context")
 				}
 			}

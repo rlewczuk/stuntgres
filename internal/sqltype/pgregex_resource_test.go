@@ -53,7 +53,7 @@ func TestPGRegexInFlightCompilationCancellation(t *testing.T) {
 	} {
 		t.Run(tc.phase, func(t *testing.T) {
 			ctx := &pgRegexPhaseContext{Context: context.Background(), phase: tc.phase, poll: tc.poll}
-			if _, err := CompilePGRegex(ctx, tc.pattern, PGRegexOptions{}, CollationRef{ID: 950}); !errors.Is(err, context.Canceled) || !ctx.entered {
+			if _, err := CompilePGRegex(ctx, tc.pattern, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode()); !errors.Is(err, context.Canceled) || !ctx.entered {
 				t.Fatal(err, ctx.entered)
 			}
 		})
@@ -72,10 +72,11 @@ func TestPGRegexInFlightMatchCancellation(t *testing.T) {
 		{"(*PGRegexProgram).matchBackreference", `^(a{255}a{255}a{255}a{255}a{255})\1$`, strings.Repeat("a", 2550), true},
 	} {
 		t.Run(tc.phase+tc.pattern, func(t *testing.T) {
-			p, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950})
+			program, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 			if err != nil {
 				t.Fatal(err)
 			}
+			p := program.NewMatcher()
 			ctx := &pgRegexPhaseContext{Context: context.Background(), phase: tc.phase, poll: true}
 			if _, err = p.Match(ctx, tc.source, tc.captures); !errors.Is(err, context.Canceled) || !ctx.entered {
 				t.Fatal(err, ctx.entered)
@@ -89,14 +90,15 @@ func TestPGRegexInFlightMatchCancellation(t *testing.T) {
 }
 func TestPGRegexBudgetsAndReplacement(t *testing.T) {
 	collation := CollationRef{ID: 950}
-	if _, err := compilePGRegexBudget(context.Background(), "a", PGRegexOptions{}, collation, 1, false); err == nil {
+	if _, err := compilePGRegexBudget(context.Background(), "a", PGRegexOptions{}, collation.CaseMode(), 1, false); err == nil {
 		t.Fatal("compile allowance ignored")
 	}
 	for _, pattern := range []string{"a", "(a)", "(?=a)a"} {
-		p, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, collation)
+		program, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, collation.CaseMode())
 		if err != nil {
 			t.Fatal(err)
 		}
+		p := program.NewMatcher()
 		p.budget.limit = p.budget.used + 1
 		_, err = p.Match(context.Background(), "a", true)
 		var e *sqlstate.Error
@@ -127,10 +129,11 @@ func TestPGRegexBudgetsAndReplacement(t *testing.T) {
 }
 func TestPGRegexDeepLookaroundContinuations(t *testing.T) {
 	pattern := strings.Repeat("(?=", 5000) + "a" + strings.Repeat(")", 5000) + "a"
-	p, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: 950})
+	program, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := program.NewMatcher()
 	got, err := p.Match(context.Background(), "a", false)
 	if err != nil || !got.Matched {
 		t.Fatal(got, err)
@@ -139,7 +142,7 @@ func TestPGRegexDeepLookaroundContinuations(t *testing.T) {
 
 func TestPGRegexRangeClosureCancellation(t *testing.T) {
 	ctx := &pgRegexPhaseContext{Context: context.Background(), phase: "(*PGRegexProgram).compileClassRanges", poll: true}
-	if _, err := CompilePGRegex(ctx, `(?i)[A-\uffff]`, PGRegexOptions{}, CollationRef{ID: 811}); !errors.Is(err, context.Canceled) || !ctx.entered {
+	if _, err := CompilePGRegex(ctx, `(?i)[A-\uffff]`, PGRegexOptions{}, CollationRef{ID: 811}.CaseMode()); !errors.Is(err, context.Canceled) || !ctx.entered {
 		t.Fatal("range closure compilation did not cancel in its primitive poll", err, ctx.entered)
 	}
 	// The same execution owner must drop failed compilation and recover.
@@ -157,10 +160,11 @@ func TestPGRegexRangeClosureCancellation(t *testing.T) {
 }
 
 func TestPGRegexLookaroundBudgetOwnership(t *testing.T) {
-	p, err := CompilePGRegex(context.Background(), `(?=a*$)a`, PGRegexOptions{}, CollationRef{ID: 950})
+	program, err := CompilePGRegex(context.Background(), `(?=a*$)a`, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := program.NewMatcher()
 	if got, err := p.Match(context.Background(), "a", false); err != nil || !got.Matched {
 		t.Fatal(got, err)
 	}
@@ -177,10 +181,11 @@ func TestPGRegexLookaroundBudgetOwnership(t *testing.T) {
 
 func TestPGRegexCompiledRangeClosures(t *testing.T) {
 	const pattern = `(?i)[A-Z][ǅ-ǅ][σ-σ]`
-	p, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: 811})
+	program, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: 811}.CaseMode())
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := program.NewMatcher()
 	if len(p.classes) != 3 {
 		t.Fatal("expected three independent range constructors", p.classes)
 	}
@@ -200,7 +205,7 @@ func TestPGRegexCompiledRangeClosures(t *testing.T) {
 			}
 		}
 	}
-	owned := int(unsafe.Sizeof(PGRegexProgram{})) + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(unsafe.Sizeof(pgRegexClassEntry{})) + cap(p.classRanges)*int(unsafe.Sizeof(pgRegexRange{})) + cap(p.preferences)
+	owned := pgRegexHeaderBytes + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(unsafe.Sizeof(pgRegexClassEntry{})) + cap(p.classRanges)*int(unsafe.Sizeof(pgRegexRange{})) + cap(p.preferences)
 	if p.budget.used != owned {
 		t.Fatal("compiled range storage absent from persistent budget", p.budget.used, owned)
 	}
@@ -232,9 +237,9 @@ func TestPGRegexRangeClosureConstructionBudget(t *testing.T) {
 		work := pgRegexWork{ctx: context.Background()}
 		budget := pgRegexBudget{limit: limit, work: &work}
 		p := PGRegexProgram{
-			options:   PGRegexOptions{CaseInsensitive: true},
-			collation: CollationRef{ID: 811},
-			classes:   []pgRegexClassEntry{{lo: 'A', hi: 'Z'}},
+			options:  PGRegexOptions{CaseInsensitive: true},
+			caseMode: CollationRef{ID: 811}.CaseMode(),
+			classes:  []pgRegexClassEntry{{lo: 'A', hi: 'Z'}},
 		}
 		err := p.compileClassRanges(&budget)
 		if limit == 48*width-1 {

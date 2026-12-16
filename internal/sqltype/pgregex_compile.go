@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype/unicode16"
 )
 
 const pgRegexMemoryLimit = 64 << 20
@@ -138,26 +139,31 @@ type pgRegexFrame struct {
 	quantified     bool
 }
 
-// PGRegexProgram has immutable instructions and execution-local reusable scratch.
-// An owning execution must not call Match concurrently. No input is retained.
+// PGRegexProgram is an immutable compiled program; safe to share between goroutines.
+// No input is retained.
 type PGRegexProgram struct {
-	code                                    []pgRegexInst
-	classes                                 []pgRegexClassEntry
-	classRanges                             []pgRegexRange
-	start                                   int
-	collation                               CollationRef
-	compiledBytes                           int
-	capture                                 bool
-	captures                                int
-	backrefs                                bool
-	options                                 PGRegexOptions
-	newlineStop, newlineAnchor              bool
-	preference                              int8
+	code                       []pgRegexInst
+	classes                    []pgRegexClassEntry
+	classRanges                []pgRegexRange
+	start                      int
+	caseMode                   unicode16.CaseMode
+	compiledBytes, limit       int
+	capture                    bool
+	captures                   int
+	backrefs                   bool
+	options                    PGRegexOptions
+	newlineStop, newlineAnchor bool
+	preference                 int8
+	preferences                []int8
+	progress                   int
+}
+
+// PGRegexMatcher is one owner's execution state for a program; never used concurrently.
+type PGRegexMatcher struct {
+	*PGRegexProgram
 	spans                                   []PGRegexSpan
 	lookScratch                             []pgRegexLookState
 	lookFrames                              []pgRegexLookFrame
-	preferences                             []int8
-	progress                                int
 	budget                                  pgRegexBudget
 	matchWork                               pgRegexWork
 	current, next, stack                    []int

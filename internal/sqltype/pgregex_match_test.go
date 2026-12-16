@@ -51,10 +51,11 @@ func TestPGRegexCaptureVectors(t *testing.T) {
 		{"abcdefghijj", `(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10`, PGRegexSpan{0, 11}, []PGRegexSpan{{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {7, 8}, {8, 9}, {9, 10}}},
 	} {
 		t.Run(tc.pattern+"/"+tc.source, func(t *testing.T) {
-			p, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950})
+			program, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 			if err != nil {
 				t.Fatal(err)
 			}
+			p := program.NewMatcher()
 			for frame := 0; frame < 2; frame++ {
 				got, err := p.Match(context.Background(), tc.source, true)
 				if err != nil || !got.Matched {
@@ -91,10 +92,11 @@ func TestPGRegexBoolResultDemand(t *testing.T) {
 	}
 }
 func TestPGRegexCharacterBoundarySpans(t *testing.T) {
-	p, err := CompilePGRegex(context.Background(), `(🙂)(é?)`, PGRegexOptions{}, CollationRef{ID: 950})
+	program, err := CompilePGRegex(context.Background(), `(🙂)(é?)`, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := program.NewMatcher()
 	got, err := p.Match(context.Background(), "x🙂éz", true)
 	if err != nil || !got.Matched || got.Whole != (PGRegexSpan{1, 7}) || !reflect.DeepEqual(got.Captures, []PGRegexSpan{{1, 5}, {5, 7}}) {
 		t.Fatal(got, err)

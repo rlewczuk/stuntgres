@@ -34,13 +34,13 @@ func (s *PGRegexExecution) normalize(ctx context.Context, pattern, escape string
 // SQL SIMILAR's anchored translation selects its separator capture, or the
 // whole input when no separator exists. Its wrapper contract stays separate.
 func (s *PGRegexExecution) match(ctx context.Context, canonical, source string, collation CollationRef) (bool, int, int, error) {
-	program, err := s.resolveProgram(ctx, canonical, PGRegexOptions{}, collation)
+	matcher, err := s.resolveMatcher(ctx, canonical, PGRegexOptions{}, collation)
 	if err != nil {
 		return false, -1, -1, err
 	}
 	// Capture-free anchored extraction returns the source directly. It needs
 	// only acceptance, not the POSIX frontend's selected whole-match span.
-	result, err := program.Match(ctx, source, program.HasCapture())
+	result, err := matcher.Match(ctx, source, matcher.HasCapture())
 	if err != nil {
 		s.Reset()
 	}
@@ -198,7 +198,7 @@ func (p SimilarSubstringPlan) Evaluate(ctx context.Context, args [3]Value, state
 		return Null(p.result.Type), nil
 	}
 	if start < 0 {
-		if state.program.HasCapture() {
+		if state.matcher.HasCapture() {
 			return Null(p.result.Type), nil
 		}
 		start, end = 0, len(args[0].text)

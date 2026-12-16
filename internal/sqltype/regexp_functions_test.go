@@ -96,19 +96,20 @@ func TestRegexpFunctionsOriginalStart(t *testing.T) {
 		state := PGRegexExecution{}
 		_, err := plan.Evaluate(context.Background(), values, &state)
 		var diagnostic *sqlstate.Error
-		if !errors.As(err, &diagnostic) || diagnostic.Code != "2201B" || state.program != nil {
-			t.Fatal(name, err, state.program)
+		if !errors.As(err, &diagnostic) || diagnostic.Code != "2201B" || state.matcher != nil {
+			t.Fatal(name, err, state.matcher)
 		}
 	}
-	program, err := CompilePGRegex(context.Background(), "(🙂)", PGRegexOptions{}, CollationRef{ID: 950})
+	program, err := CompilePGRegex(context.Background(), "(🙂)", PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 	if err != nil {
 		t.Fatal(err)
 	}
-	match, err := program.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
+	matcher := program.NewMatcher()
+	match, err := matcher.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
 	if err != nil || match.Whole != (PGRegexSpan{2, 6}) || match.Captures != nil {
 		t.Fatal(match, err)
 	}
-	boolean, err := program.Match(context.Background(), "é🙂x", false)
+	boolean, err := matcher.Match(context.Background(), "é🙂x", false)
 	if err != nil || !boolean.Matched || boolean.Whole != (PGRegexSpan{-1, -1}) || boolean.Captures != nil {
 		t.Fatal(boolean, err)
 	}
@@ -189,8 +190,8 @@ func TestRegexpFunctionsOwnership(t *testing.T) {
 func TestRegexpFunctionsBudget(t *testing.T) {
 	p, a := regexpUnitPlan(t, "regexp_replace", "a", "a", strings.Repeat("x", 1024*1024), "g")
 	state := PGRegexExecution{limit: 256 * 1024}
-	if _, err := p.Evaluate(context.Background(), a, &state); err == nil || state.program != nil || state.limit != 256*1024 {
-		t.Fatal(err, state.program, state.limit)
+	if _, err := p.Evaluate(context.Background(), a, &state); err == nil || state.matcher != nil || state.limit != 256*1024 {
+		t.Fatal(err, state.matcher, state.limit)
 	}
 	q, b := regexpUnitPlan(t, "regexp_count", "a", "a")
 	v, err := q.Evaluate(context.Background(), b, &state)
@@ -213,8 +214,8 @@ func TestRegexpFunctionsLoopCancellation(t *testing.T) {
 		state := PGRegexExecution{}
 		ctx := &regexpConsumerPhaseContext{Context: context.Background(), phase: tc.phase, poll: tc.poll}
 		_, err := p.Evaluate(ctx, a, &state)
-		if !errors.Is(err, context.Canceled) || !ctx.entered || state.program != nil {
-			t.Fatal(tc.name, err, ctx.entered, state.program)
+		if !errors.Is(err, context.Canceled) || !ctx.entered || state.matcher != nil {
+			t.Fatal(tc.name, err, ctx.entered, state.matcher)
 		}
 		q, b := regexpUnitPlan(t, "regexp_count", "aba", "a")
 		v, err := q.Evaluate(context.Background(), b, &state)
@@ -240,7 +241,7 @@ func (c *regexpConsumerPhaseContext) Err() error {
 		frame, more := frames.Next()
 		found = found || strings.Contains(frame.Function, c.phase)
 		polled = polled || strings.Contains(frame.Function, "(*pgRegexWork).step")
-		provider = provider || strings.Contains(frame.Function, "compilePGRegex") || strings.Contains(frame.Function, "resolveProgram") || strings.Contains(frame.Function, "PGRegexProgram).")
+		provider = provider || strings.Contains(frame.Function, "compilePGRegex") || strings.Contains(frame.Function, "resolveMatcher") || strings.Contains(frame.Function, "PGRegexProgram).") || strings.Contains(frame.Function, "PGRegexMatcher).")
 		if !more {
 			break
 		}

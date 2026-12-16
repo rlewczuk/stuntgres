@@ -5,12 +5,12 @@ import (
 	"unicode/utf8"
 )
 
-func (p *PGRegexProgram) Match(ctx context.Context, source string, wantCaptures bool) (PGRegexMatch, error) {
+func (m *PGRegexMatcher) Match(ctx context.Context, source string, wantCaptures bool) (PGRegexMatch, error) {
 	demand := pgRegexBoolean
 	if wantCaptures {
 		demand = pgRegexCaptures
 	}
-	return p.MatchFrom(ctx, source, 0, demand)
+	return m.MatchFrom(ctx, source, 0, demand)
 }
 
 type pgRegexDemand uint8
@@ -22,24 +22,24 @@ const (
 )
 
 // MatchFrom searches the original source, retaining preceding assertion context.
-func (p *PGRegexProgram) MatchFrom(ctx context.Context, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
+func (m *PGRegexMatcher) MatchFrom(ctx context.Context, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
 	if start < 0 || start > len(source) || start < len(source) && !utf8.RuneStart(source[start]) {
 		return PGRegexMatch{Whole: PGRegexSpan{-1, -1}}, ctx.Err()
 	}
 	if err := ctx.Err(); err != nil {
 		return PGRegexMatch{}, err
 	}
-	p.matchWork = pgRegexWork{ctx: ctx}
-	p.budget.work = &p.matchWork
-	defer func() { p.budget.work = nil; p.matchWork.ctx = nil }()
-	if demand != pgRegexBoolean || p.backrefs {
-		result, err := p.matchPGRegexTagged(&p.matchWork, source, start, demand)
+	m.matchWork = pgRegexWork{ctx: ctx}
+	m.budget.work = &m.matchWork
+	defer func() { m.budget.work = nil; m.matchWork.ctx = nil }()
+	if demand != pgRegexBoolean || m.backrefs {
+		result, err := m.PGRegexProgram.matchPGRegexTagged(m, &m.matchWork, source, start, demand)
 		if demand == pgRegexBoolean {
 			result.Whole, result.Captures = PGRegexSpan{-1, -1}, nil
 		}
 		return result, err
 	}
-	yes, err := p.matchPGRegexStates(&p.matchWork, source, start)
+	yes, err := m.PGRegexProgram.matchPGRegexStates(m, &m.matchWork, source, start)
 	return PGRegexMatch{Matched: yes, Whole: PGRegexSpan{-1, -1}}, err
 }
 func (p *PGRegexProgram) assertion(op pgRegexOp, source string, pos int) bool {
@@ -76,49 +76,49 @@ func (p *PGRegexProgram) assertion(op pgRegexOp, source string, pos int) bool {
 	}
 	return false
 }
-func (p *PGRegexProgram) nextGeneration(w *pgRegexWork) error {
-	p.generation++
-	if p.generation == 0 {
-		for i := range p.seen {
+func (p *PGRegexProgram) nextGeneration(m *PGRegexMatcher, w *pgRegexWork) error {
+	m.generation++
+	if m.generation == 0 {
+		for i := range m.seen {
 			if err := w.step(); err != nil {
 				return err
 			}
-			p.seen[i] = 0
+			m.seen[i] = 0
 		}
-		p.generation = 1
+		m.generation = 1
 	}
 	return nil
 }
-func (p *PGRegexProgram) closurePGRegex(w *pgRegexWork, source string, pos, pc int, list *[]int) error {
-	p.stack = p.stack[:0]
-	p.stack = append(p.stack, pc)
-	for len(p.stack) > 0 {
+func (p *PGRegexProgram) closurePGRegex(m *PGRegexMatcher, w *pgRegexWork, source string, pos, pc int, list *[]int) error {
+	m.stack = m.stack[:0]
+	m.stack = append(m.stack, pc)
+	for len(m.stack) > 0 {
 		if err := w.step(); err != nil {
 			return err
 		}
-		pc = p.stack[len(p.stack)-1]
-		p.stack = p.stack[:len(p.stack)-1]
-		if p.seen[pc] == p.generation {
+		pc = m.stack[len(m.stack)-1]
+		m.stack = m.stack[:len(m.stack)-1]
+		if m.seen[pc] == m.generation {
 			continue
 		}
-		p.seen[pc] = p.generation
+		m.seen[pc] = m.generation
 		i := p.code[pc]
 		switch i.op {
 		case pgRegexSplit:
-			p.stack = append(p.stack, i.x, i.y)
+			m.stack = append(m.stack, i.x, i.y)
 		case pgRegexTag, pgRegexReset, pgRegexProgressBegin, pgRegexProgressEnd:
-			p.stack = append(p.stack, i.x)
+			m.stack = append(m.stack, i.x)
 		case pgRegexLook:
-			yes, err := p.evaluateLook(w, source, i, pos)
+			yes, err := p.evaluateLook(m, w, source, i, pos)
 			if err != nil {
 				return err
 			}
 			if yes {
-				p.stack = append(p.stack, i.x)
+				m.stack = append(m.stack, i.x)
 			}
 		case pgRegexBegin, pgRegexEnd, pgRegexAbsoluteBegin, pgRegexAbsoluteEnd, pgRegexWordBegin, pgRegexWordEnd, pgRegexWordBoundary, pgRegexNotWordBoundary:
 			if p.assertion(i.op, source, pos) {
-				p.stack = append(p.stack, i.x)
+				m.stack = append(m.stack, i.x)
 			}
 		default:
 			*list = append(*list, pc)
@@ -137,42 +137,42 @@ func (p *PGRegexProgram) freshBooleanScratchFits() bool {
 	n, stack := p.booleanStateSizes()
 	states := pgRegexGrowCapacity(0, n)
 	scratch := (2*states+pgRegexGrowCapacity(0, stack))*pgRegexIntBytes + states*4 // seen: uint32
-	return !p.backrefs && scratch <= p.budget.limit-p.compiledBytes
+	return !p.backrefs && scratch <= p.limit-p.compiledBytes
 }
 
-func (p *PGRegexProgram) matchPGRegexStates(w *pgRegexWork, source string, start int) (bool, error) {
+func (p *PGRegexProgram) matchPGRegexStates(m *PGRegexMatcher, w *pgRegexWork, source string, start int) (bool, error) {
 	var err error
 	n, stack := p.booleanStateSizes()
-	p.current, err = pgRegexGrow(&p.budget, p.current, n)
+	m.current, err = pgRegexGrow(&m.budget, m.current, n)
 	if err != nil {
 		return false, err
 	}
-	p.next, err = pgRegexGrow(&p.budget, p.next, n)
+	m.next, err = pgRegexGrow(&m.budget, m.next, n)
 	if err != nil {
 		return false, err
 	}
-	p.stack, err = pgRegexGrow(&p.budget, p.stack, stack)
+	m.stack, err = pgRegexGrow(&m.budget, m.stack, stack)
 	if err != nil {
 		return false, err
 	}
-	p.seen, err = pgRegexGrow(&p.budget, p.seen, n)
+	m.seen, err = pgRegexGrow(&m.budget, m.seen, n)
 	if err != nil {
 		return false, err
 	}
-	p.seen = p.seen[:n]
-	p.current = p.current[:0]
-	p.next = p.next[:0]
-	if err = p.nextGeneration(w); err != nil {
+	m.seen = m.seen[:n]
+	m.current = m.current[:0]
+	m.next = m.next[:0]
+	if err = p.nextGeneration(m, w); err != nil {
 		return false, err
 	}
 	for pos := start; ; {
 		if err = w.step(); err != nil {
 			return false, err
 		}
-		if err = p.closurePGRegex(w, source, pos, p.start, &p.current); err != nil {
+		if err = p.closurePGRegex(m, w, source, pos, p.start, &m.current); err != nil {
 			return false, err
 		}
-		for _, pc := range p.current {
+		for _, pc := range m.current {
 			if err = w.step(); err != nil {
 				return false, err
 			}
@@ -185,11 +185,11 @@ func (p *PGRegexProgram) matchPGRegexStates(w *pgRegexWork, source string, start
 		}
 		r, width := utf8.DecodeRuneInString(source[pos:])
 		nextpos := pos + width
-		p.next = p.next[:0]
-		if err = p.nextGeneration(w); err != nil {
+		m.next = m.next[:0]
+		if err = p.nextGeneration(m, w); err != nil {
 			return false, err
 		}
-		for _, pc := range p.current {
+		for _, pc := range m.current {
 			if err = w.step(); err != nil {
 				return false, err
 			}
@@ -199,12 +199,12 @@ func (p *PGRegexProgram) matchPGRegexStates(w *pgRegexWork, source string, start
 				return false, e
 			}
 			if yes {
-				if err = p.closurePGRegex(w, source, nextpos, i.x, &p.next); err != nil {
+				if err = p.closurePGRegex(m, w, source, nextpos, i.x, &m.next); err != nil {
 					return false, err
 				}
 			}
 		}
-		p.current, p.next = p.next, p.current
+		m.current, m.next = m.next, m.current
 		pos = nextpos
 	}
 }
@@ -225,62 +225,62 @@ func pgRegexStateHash(w *pgRegexWork, record []int) (uint64, error) {
 	}
 	return h, nil
 }
-func (p *PGRegexProgram) taggedTable(w *pgRegexWork, stride int) error {
-	old := p.table
-	count := len(p.tagged) / stride
+func (p *PGRegexProgram) taggedTable(m *PGRegexMatcher, w *pgRegexWork, stride int) error {
+	old := m.table
+	count := len(m.tagged) / stride
 	if len(old) > 0 && count*2 < len(old) {
 		return nil
 	}
 	n := max(16, len(old)*2)
-	if n > p.budget.limit/pgRegexIntBytes {
+	if n > m.budget.limit/pgRegexIntBytes {
 		return pgRegexRuntimeError()
 	}
-	if err := p.budget.reserve(n * pgRegexIntBytes); err != nil {
+	if err := m.budget.reserve(n * pgRegexIntBytes); err != nil {
 		return err
 	}
 	table := make([]int, n)
 	for id := range count {
-		record := p.tagged[id*stride : (id+1)*stride]
+		record := m.tagged[id*stride : (id+1)*stride]
 		hash, err := pgRegexStateHash(w, record)
 		if err != nil {
-			p.budget.used -= n * pgRegexIntBytes
+			m.budget.used -= n * pgRegexIntBytes
 			return err
 		}
 		slot := int(hash & uint64(n-1))
 		for table[slot] != 0 {
 			if err := w.step(); err != nil {
-				p.budget.used -= n * pgRegexIntBytes
+				m.budget.used -= n * pgRegexIntBytes
 				return err
 			}
 			slot = (slot + 1) & (n - 1)
 		}
 		table[slot] = id + 1
 	}
-	p.budget.used -= cap(old) * pgRegexIntBytes
-	p.table = table
+	m.budget.used -= cap(old) * pgRegexIntBytes
+	m.table = table
 	return nil
 }
-func (p *PGRegexProgram) taggedInsert(w *pgRegexWork, record []int) error {
+func (p *PGRegexProgram) taggedInsert(m *PGRegexMatcher, w *pgRegexWork, record []int) error {
 	stride := len(record)
-	if err := p.taggedTable(w, stride); err != nil {
+	if err := p.taggedTable(m, w, stride); err != nil {
 		return err
 	}
 	hash, err := pgRegexStateHash(w, record)
 	if err != nil {
 		return err
 	}
-	slot := int(hash & uint64(len(p.table)-1))
-	for p.table[slot] != 0 {
+	slot := int(hash & uint64(len(m.table)-1))
+	for m.table[slot] != 0 {
 		if err := w.step(); err != nil {
 			return err
 		}
-		id := p.table[slot] - 1
+		id := m.table[slot] - 1
 		same := true
 		for k, v := range record {
 			if err := w.step(); err != nil {
 				return err
 			}
-			if p.tagged[id*stride+k] != v {
+			if m.tagged[id*stride+k] != v {
 				same = false
 				break
 			}
@@ -288,24 +288,24 @@ func (p *PGRegexProgram) taggedInsert(w *pgRegexWork, record []int) error {
 		if same {
 			return nil
 		}
-		slot = (slot + 1) & (len(p.table) - 1)
+		slot = (slot + 1) & (len(m.table) - 1)
 	}
-	next, err := pgRegexGrow(&p.budget, p.tagged, len(p.tagged)+stride)
+	next, err := pgRegexGrow(&m.budget, m.tagged, len(m.tagged)+stride)
 	if err != nil {
 		return err
 	}
-	p.tagged = next
-	id := len(p.tagged) / stride
+	m.tagged = next
+	id := len(m.tagged) / stride
 	for _, v := range record {
 		if err := w.step(); err != nil {
 			return err
 		}
-		p.tagged = append(p.tagged, v)
+		m.tagged = append(m.tagged, v)
 	}
-	p.table[slot] = id + 1
+	m.table[slot] = id + 1
 	return nil
 }
-func (p *PGRegexProgram) betterPGRegex(w *pgRegexWork, a, b []int) (bool, error) {
+func (p *PGRegexProgram) betterPGRegex(m *PGRegexMatcher, w *pgRegexWork, a, b []int) (bool, error) {
 	if a[2] != b[2] {
 		if p.preference < 0 {
 			return a[2] < b[2], nil
@@ -317,7 +317,7 @@ func (p *PGRegexProgram) betterPGRegex(w *pgRegexWork, a, b []int) (bool, error)
 		if err := w.step(); err != nil {
 			return false, err
 		}
-		comparison, err := p.comparePGRegexHistory(w, a[base+rank], b[base+rank], pref)
+		comparison, err := p.comparePGRegexHistory(m, w, a[base+rank], b[base+rank], pref)
 		if err != nil {
 			return false, err
 		}
@@ -336,7 +336,7 @@ func (p *PGRegexProgram) betterPGRegex(w *pgRegexWork, a, b []int) (bool, error)
 	}
 	return false, nil
 }
-func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
+func (p *PGRegexProgram) matchPGRegexTagged(m *PGRegexMatcher, w *pgRegexWork, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
 	wantCaptures := demand == pgRegexCaptures
 	captureBase := 3
 	rankBase := captureBase + 2*p.captures
@@ -344,52 +344,52 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 	historyBase := progressBase + p.progress
 	stride := historyBase + len(p.preferences)
 	var err error
-	p.current, err = pgRegexGrow(&p.budget, p.current, stride)
+	m.current, err = pgRegexGrow(&m.budget, m.current, stride)
 	if err != nil {
 		return PGRegexMatch{}, err
 	}
-	p.current = p.current[:stride]
+	m.current = m.current[:stride]
 	for search := start; ; {
-		for k := range p.current {
+		for k := range m.current {
 			if err = w.step(); err != nil {
 				return PGRegexMatch{}, err
 			}
-			p.current[k] = -1
+			m.current[k] = -1
 		}
 		for k := historyBase; k < stride; k++ {
-			p.current[k] = 0
+			m.current[k] = 0
 		}
-		p.histories = p.histories[:0]
-		for k := range p.historyTable {
+		m.histories = m.histories[:0]
+		for k := range m.historyTable {
 			if err = w.step(); err != nil {
 				return PGRegexMatch{}, err
 			}
-			p.historyTable[k] = 0
+			m.historyTable[k] = 0
 		}
-		for k := range p.table {
+		for k := range m.table {
 			if err = w.step(); err != nil {
 				return PGRegexMatch{}, err
 			}
-			p.table[k] = 0
+			m.table[k] = 0
 		}
-		p.current[0], p.current[1], p.current[2] = p.start, search, 0
-		p.tagged = p.tagged[:0]
-		if err = p.taggedInsert(w, p.current); err != nil {
+		m.current[0], m.current[1], m.current[2] = p.start, search, 0
+		m.tagged = m.tagged[:0]
+		if err = p.taggedInsert(m, w, m.current); err != nil {
 			return PGRegexMatch{}, err
 		}
 		best := -1
-		for id := 0; id < len(p.tagged)/stride; id++ {
+		for id := 0; id < len(m.tagged)/stride; id++ {
 			if err = w.step(); err != nil {
 				return PGRegexMatch{}, err
 			}
 			offset := id * stride
-			for k := range p.current {
+			for k := range m.current {
 				if err = w.step(); err != nil {
 					return PGRegexMatch{}, err
 				}
-				p.current[k] = p.tagged[offset+k]
+				m.current[k] = m.tagged[offset+k]
 			}
-			pc, pos := p.current[0], p.current[1]
+			pc, pos := m.current[0], m.current[1]
 			i := p.code[pc]
 			if i.op == pgRegexAccept {
 				if demand == pgRegexBoolean {
@@ -398,7 +398,7 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 				if best < 0 {
 					best = id
 				} else {
-					better, e := p.betterPGRegex(w, p.current, p.tagged[best*stride:(best+1)*stride])
+					better, e := p.betterPGRegex(m, w, m.current, m.tagged[best*stride:(best+1)*stride])
 					if e != nil {
 						return PGRegexMatch{}, e
 					}
@@ -408,48 +408,48 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 				}
 				continue
 			}
-			nextpos, nextchar, yes := pos, p.current[2], true
+			nextpos, nextchar, yes := pos, m.current[2], true
 			switch i.op {
 			case pgRegexSplit:
-				p.current[0] = i.y
-				if err = p.taggedInsert(w, p.current); err != nil {
+				m.current[0] = i.y
+				if err = p.taggedInsert(m, w, m.current); err != nil {
 					return PGRegexMatch{}, err
 				}
 			case pgRegexTag:
 				at := captureBase + int(i.value)
-				p.current[at] = pos
+				m.current[at] = pos
 				if int(i.value) >= 2*p.captures {
-					p.current[at] = nextchar
+					m.current[at] = nextchar
 				}
 				if i.value%2 == 0 {
-					p.current[at+1] = -1
+					m.current[at+1] = -1
 				} else if wantCaptures && int(i.value) >= 2*p.captures {
 					rank := (int(i.value) - 2*p.captures - 1) / 2
-					history, e := p.appendPGRegexHistory(w, p.current[historyBase+rank], p.current[at]-p.current[at-1])
+					history, e := p.appendPGRegexHistory(m, w, m.current[historyBase+rank], m.current[at]-m.current[at-1])
 					if e != nil {
 						return PGRegexMatch{}, e
 					}
-					p.current[historyBase+rank] = history
+					m.current[historyBase+rank] = history
 				}
 			case pgRegexReset:
 				for k := i.captureLo; k < i.captureHi; k++ {
 					if err = w.step(); err != nil {
 						return PGRegexMatch{}, err
 					}
-					p.current[captureBase+2*k], p.current[captureBase+2*k+1] = -1, -1
+					m.current[captureBase+2*k], m.current[captureBase+2*k+1] = -1, -1
 				}
 				for k := i.lo; k < i.hi; k++ {
 					if err = w.step(); err != nil {
 						return PGRegexMatch{}, err
 					}
-					p.current[rankBase+2*k], p.current[rankBase+2*k+1] = -1, -1
+					m.current[rankBase+2*k], m.current[rankBase+2*k+1] = -1, -1
 				}
 			case pgRegexProgressBegin:
-				p.current[progressBase+int(i.value)] = nextchar
+				m.current[progressBase+int(i.value)] = nextchar
 			case pgRegexProgressEnd:
-				began := p.current[progressBase+int(i.value)]
+				began := m.current[progressBase+int(i.value)]
 				if began == nextchar {
-					if i.hi != 0 || p.current[rankBase+2*i.lo] != nextchar {
+					if i.hi != 0 || m.current[rankBase+2*i.lo] != nextchar {
 						yes = false
 					} else {
 						i.x = i.y
@@ -458,14 +458,14 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 			case pgRegexBegin, pgRegexEnd, pgRegexAbsoluteBegin, pgRegexAbsoluteEnd, pgRegexWordBegin, pgRegexWordEnd, pgRegexWordBoundary, pgRegexNotWordBoundary:
 				yes = p.assertion(i.op, source, pos)
 			case pgRegexLook:
-				yes, err = p.evaluateLook(w, source, i, pos)
+				yes, err = p.evaluateLook(m, w, source, i, pos)
 				if err != nil {
 					return PGRegexMatch{}, err
 				}
 			case pgRegexBackref:
 				at := captureBase + 2*(int(i.value)-1)
 				var consumed int
-				yes, nextpos, consumed, err = p.matchBackreference(w, source, p.current[at], p.current[at+1], pos)
+				yes, nextpos, consumed, err = p.matchBackreference(w, source, m.current[at], m.current[at+1], pos)
 				if err != nil {
 					return PGRegexMatch{}, err
 				}
@@ -484,8 +484,8 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 				}
 			}
 			if yes {
-				p.current[0], p.current[1], p.current[2] = i.x, nextpos, nextchar
-				if err = p.taggedInsert(w, p.current); err != nil {
+				m.current[0], m.current[1], m.current[2] = i.x, nextpos, nextchar
+				if err = p.taggedInsert(m, w, m.current); err != nil {
 					return PGRegexMatch{}, err
 				}
 			}
@@ -494,21 +494,21 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 			return PGRegexMatch{}, err
 		}
 		if best >= 0 {
-			record := p.tagged[best*stride : (best+1)*stride]
+			record := m.tagged[best*stride : (best+1)*stride]
 			result := PGRegexMatch{Matched: true, Whole: PGRegexSpan{search, record[1]}}
 			if wantCaptures && p.captures > 0 {
-				p.spans, err = pgRegexGrow(&p.budget, p.spans, p.captures)
+				m.spans, err = pgRegexGrow(&m.budget, m.spans, p.captures)
 				if err != nil {
 					return PGRegexMatch{}, err
 				}
-				p.spans = p.spans[:p.captures]
-				for k := range p.spans {
+				m.spans = m.spans[:p.captures]
+				for k := range m.spans {
 					if err = w.step(); err != nil {
 						return PGRegexMatch{}, err
 					}
-					p.spans[k] = PGRegexSpan{record[captureBase+2*k], record[captureBase+2*k+1]}
+					m.spans[k] = PGRegexSpan{record[captureBase+2*k], record[captureBase+2*k+1]}
 				}
-				result.Captures = p.spans
+				result.Captures = m.spans
 			}
 			return result, w.ctx.Err()
 		}

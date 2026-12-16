@@ -58,7 +58,7 @@ type jsonpathExecutor struct {
 	ctx        context.Context
 	root, vars *jsonbNode
 	strict     bool
-	regex      map[*jsonpathNode]*PGRegexProgram
+	regex      map[*jsonpathNode]*PGRegexMatcher
 	identities map[jsonpathObject]int64
 	nextID     int64
 	nextOrigin uint64

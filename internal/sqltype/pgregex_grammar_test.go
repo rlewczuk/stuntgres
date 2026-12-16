@@ -33,10 +33,11 @@ func TestPGRegexModesAtomsConstraints(t *testing.T) {
 }
 func pgRegexAssertBool(t *testing.T, source, pattern string, provider uint32, want bool) {
 	t.Helper()
-	p, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: provider})
+	program, err := CompilePGRegex(context.Background(), pattern, PGRegexOptions{}, CollationRef{ID: provider}.CaseMode())
 	if err != nil {
 		t.Fatal(pattern, err)
 	}
+	p := program.NewMatcher()
 	for _, captures := range []bool{false, true} {
 		got, err := p.Match(context.Background(), source, captures)
 		if err != nil || got.Matched != want {
@@ -98,7 +99,7 @@ func TestPGRegexCanonicalDiagnostics(t *testing.T) {
 		{`\q`, `invalid escape \ sequence`}, {`[\A]`, `invalid escape \ sequence`}, {`\1`, "invalid backreference number"}, {`(a\1)`, "invalid backreference number"}, {`(a)(?=\1)`, "invalid backreference number"}, {`(?<=(a)\1)b`, "invalid backreference number"},
 		{"*a", "quantifier operand invalid"}, {"a**", "quantifier operand invalid"}, {"^*", "quantifier operand invalid"}, {"(?=a)*", "quantifier operand invalid"}, {"(?z)a", "invalid embedded option"}, {"a(?i)b", "quantifier operand invalid"}, {"(?i:a)", "invalid embedded option"}, {"***?a", "invalid regexp (reg version 0.8)"},
 	} {
-		_, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950})
+		_, err := CompilePGRegex(context.Background(), tc.pattern, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 		var e *sqlstate.Error
 		if !errors.As(err, &e) || e.Code != "2201B" || e.Message != "invalid regular expression: "+tc.reason {
 			t.Fatal(tc, err)

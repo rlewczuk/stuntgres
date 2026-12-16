@@ -9,17 +9,17 @@ import (
 	"testing"
 )
 
-func similarTestProgram(t *testing.T, pattern, escape string, collation uint32) *PGRegexProgram {
+func similarTestProgram(t *testing.T, pattern, escape string, collation uint32) *PGRegexMatcher {
 	t.Helper()
 	canonical, err := translateSimilar(context.Background(), pattern, escape)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: collation})
+	program, err := CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: collation}.CaseMode())
 	if err != nil {
 		t.Fatalf("compile %q (%q): %v", pattern, canonical, err)
 	}
-	return p
+	return program.NewMatcher()
 }
 func TestSimilarMatchRegularGrammar(t *testing.T) {
 	for _, tc := range []struct {
@@ -116,7 +116,7 @@ func TestSimilarCompilerDiagnostics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950})
+		_, err = CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode())
 		var state *sqlstate.Error
 		if !errors.As(err, &state) || state.Code != "2201B" || state.Message != "invalid regular expression: "+tc.reason {
 			t.Fatal(tc, err)
@@ -126,7 +126,7 @@ func TestSimilarCompilerDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950}); err == nil {
+	if _, err = CompilePGRegex(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode()); err == nil {
 		t.Fatal("open capture backreference accepted")
 	}
 }
@@ -135,7 +135,7 @@ func TestSimilarBudgetsAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = compilePGRegexBudget(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950}, 1, false)
+	_, err = compilePGRegexBudget(context.Background(), canonical, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode(), 1, false)
 	var state *sqlstate.Error
 	if !errors.As(err, &state) || state.Message != "invalid regular expression: regular expression is too complex" {
 		t.Fatal(err)
@@ -153,12 +153,12 @@ func TestSimilarBudgetsAndCancellation(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err = CompilePGRegex(canceled, canonical, PGRegexOptions{}, CollationRef{ID: 950}); !errors.Is(err, context.Canceled) {
+	if _, err = CompilePGRegex(canceled, canonical, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode()); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	ctx := &likeCountingContext{Context: context.Background()}
 	canonical = "^(?:" + strings.Repeat("a", 20000) + ")$"
-	if _, err = CompilePGRegex(ctx, canonical, PGRegexOptions{}, CollationRef{ID: 950}); !errors.Is(err, context.Canceled) {
+	if _, err = CompilePGRegex(ctx, canonical, PGRegexOptions{}, CollationRef{ID: 950}.CaseMode()); !errors.Is(err, context.Canceled) {
 		t.Fatal(err, ctx.calls)
 	}
 	for _, pattern := range []string{"%", `#"%#"`, `#"a+#"#1`} {

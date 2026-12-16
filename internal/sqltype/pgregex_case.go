@@ -9,7 +9,7 @@ func (p *PGRegexProgram) literalEqual(pattern, source rune) bool {
 	if !p.options.CaseInsensitive {
 		return pattern == source
 	}
-	mode := p.collation.CaseMode()
+	mode := p.caseMode
 	return source == unicode16.SimpleCase(pattern, unicode16.Lower, mode) || source == unicode16.SimpleCase(pattern, unicode16.Upper, mode)
 }
 func (p *PGRegexProgram) backrefEqual(captured, source rune) bool {
@@ -19,7 +19,7 @@ func (p *PGRegexProgram) backrefEqual(captured, source rune) bool {
 	if !p.options.CaseInsensitive {
 		return false
 	}
-	mode := p.collation.CaseMode()
+	mode := p.caseMode
 	return unicode16.SimpleCase(captured, unicode16.Lower, mode) == unicode16.SimpleCase(source, unicode16.Lower, mode)
 }
 func (p *PGRegexProgram) matchCharacter(w *pgRegexWork, i pgRegexInst, r rune) (bool, error) {

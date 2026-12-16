@@ -30,7 +30,7 @@ func validateJSONPathRegex(ctx context.Context, pattern, flags string) (uint8, e
 		ctx,
 		pattern,
 		PGRegexOptions{CaseInsensitive: bits&1 != 0},
-		CollationRef{ID: 100, Derivation: Default},
+		CollationRef{ID: 100, Derivation: Default}.CaseMode(),
 		pgRegexMemoryLimit,
 		true,
 	)

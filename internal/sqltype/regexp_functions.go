@@ -344,8 +344,8 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		}
 		return
 	}
-	var program *PGRegexProgram
-	program, err = state.resolveProgram(ctx, args[1].text, options, p.collation)
+	var matcher *PGRegexMatcher
+	matcher, err = state.resolveMatcher(ctx, args[1].text, options, p.collation)
 	if err != nil {
 		return
 	}
@@ -353,14 +353,14 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	// Consumer allocations share the matcher allowance, including growth peaks.
 	owned := 0
 	reserve := func(size int) error {
-		if e := program.budget.reserve(size); e != nil {
+		if e := matcher.budget.reserve(size); e != nil {
 			return e
 		}
 		owned += size
 		return nil
 	}
-	defer func() { program.budget.used -= owned; program.budget.work = nil }()
-	program.budget.work = &work
+	defer func() { matcher.budget.used -= owned; matcher.budget.work = nil }()
+	matcher.budget.work = &work
 	source := args[0].text
 	pos := 0
 	char := int64(1)
@@ -390,10 +390,10 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	}
 	var fields []Value
 	appendValue := func(dst *[]Value, v Value) error {
-		program.budget.work = &work
-		before := program.budget.used
-		next, e := pgRegexGrow(&program.budget, *dst, len(*dst)+1)
-		owned += program.budget.used - before
+		matcher.budget.work = &work
+		before := matcher.budget.used
+		next, e := pgRegexGrow(&matcher.budget, *dst, len(*dst)+1)
+		owned += matcher.budget.used - before
 		if e != nil {
 			return e
 		}
@@ -450,10 +450,10 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	}
 	var output []byte
 	appendText := func(s string) error {
-		program.budget.work = &work
-		before := program.budget.used
-		next, e := pgRegexGrow(&program.budget, output, len(output)+len(s))
-		owned += program.budget.used - before
+		matcher.budget.work = &work
+		before := matcher.budget.used
+		next, e := pgRegexGrow(&matcher.budget, output, len(output)+len(s))
+		owned += matcher.budget.used - before
 		if e != nil {
 			return e
 		}
@@ -474,8 +474,8 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 			return
 		}
 		var m PGRegexMatch
-		m, err = program.MatchFrom(ctx, source, pos, demand)
-		program.budget.work = &work
+		m, err = matcher.MatchFrom(ctx, source, pos, demand)
+		matcher.budget.work = &work
 		if err != nil {
 			return
 		}

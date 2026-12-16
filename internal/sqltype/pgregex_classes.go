@@ -59,7 +59,7 @@ func (p *PGRegexProgram) compileClassRanges(b *pgRegexBudget) error {
 		if err := pgRegexPush(b, &p.classRanges, pgRegexRange{e.lo, e.hi}); err != nil {
 			return err
 		}
-		err := unicode16.WalkSimpleCaseRange(e.lo, e.hi, p.collation.CaseMode(), func(lower, upper rune) error {
+		err := unicode16.WalkSimpleCaseRange(e.lo, e.hi, p.caseMode, func(lower, upper rune) error {
 			if err := b.work.step(); err != nil {
 				return err
 			}
@@ -138,7 +138,7 @@ func sortPGRegexRanges(w *pgRegexWork, ranges []pgRegexRange) error {
 func (p *PGRegexProgram) classMember(r rune, k pgRegexClassKind) bool {
 	alpha := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
 	digit := r >= '0' && r <= '9'
-	mode := p.collation.CaseMode()
+	mode := p.caseMode
 	unicodeMode := mode != unicode16.ASCII
 	if unicodeMode {
 		switch k {

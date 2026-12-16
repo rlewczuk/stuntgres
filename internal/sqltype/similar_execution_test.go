@@ -32,18 +32,19 @@ func similarExecutionBudgetFixture(t *testing.T) PGRegexExecution {
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := compilePGRegexBudget(ctx, canonical, PGRegexOptions{}, collation, 64<<10, false)
+	program, err := compilePGRegexBudget(ctx, canonical, PGRegexOptions{}, collation.CaseMode(), 64<<10, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	matched, _, _, err := similarTestMatch(program, ctx, "a")
+	matcher := program.NewMatcher()
+	matched, _, _, err := similarTestMatch(matcher, ctx, "a")
 	if err != nil || !matched {
 		t.Fatal(matched, err)
 	}
-	if program.budget.used <= len(canonical) || program.budget.used > program.budget.limit {
-		t.Fatal("fixture must own accounted IR and scratch", program.budget)
+	if matcher.budget.used <= len(canonical) || matcher.budget.used > matcher.budget.limit {
+		t.Fatal("fixture must own accounted IR and scratch", matcher.budget)
 	}
-	return PGRegexExecution{pattern: "a", escape: "#", translated: canonical, translationValid: true, canonical: canonical, collation: collation, program: program, limit: 64 << 10}
+	return PGRegexExecution{pattern: "a", escape: "#", translated: canonical, translationValid: true, canonical: canonical, collation: collation, matcher: matcher, limit: 64 << 10}
 }
 
 func TestPGRegexExecutionReplacementOwnership(t *testing.T) {
@@ -53,7 +54,7 @@ func TestPGRegexExecutionReplacementOwnership(t *testing.T) {
 			oldCanonical := state.canonical
 			staleProgram, staleCanonical, staleTranslation := false, false, false
 			admission := &similarReplacementAdmissionContext{Context: context.Background(), observe: func() {
-				staleProgram = state.program != nil
+				staleProgram = state.matcher != nil
 				// Collation-only recompilation retains the same already-accounted canonical
 				// input; every different-pattern replacement must drop stale cache aliases.
 				staleCanonical = state.canonical != ""
@@ -110,8 +111,8 @@ func TestPGRegexExecutionReplacementBudget(t *testing.T) {
 		if err != nil || !matched {
 			t.Fatal("recovery", matched, err)
 		}
-		if s.program.budget.limit != s.memoryLimit() || s.program.budget.used > s.memoryLimit() || s.program.budget.used <= len(canonical) {
-			t.Fatal("canonical/IR/scratch ownership not covered", s.program.budget)
+		if s.matcher.budget.limit != s.memoryLimit() || s.matcher.budget.used > s.memoryLimit() || s.matcher.budget.used <= len(canonical) {
+			t.Fatal("canonical/IR/scratch ownership not covered", s.matcher.budget)
 		}
 	}
 	complexError := func(t *testing.T, err error, runtime bool) {
@@ -131,7 +132,7 @@ func TestPGRegexExecutionReplacementBudget(t *testing.T) {
 	t.Run("normalization", func(t *testing.T) {
 		s := similarExecutionBudgetFixture(t)
 		canonical, err := s.normalize(ctx, "b", "#")
-		if err != nil || s.program != nil || s.canonical != "" {
+		if err != nil || s.matcher != nil || s.canonical != "" {
 			t.Fatal("normalization retained old program", err)
 		}
 		if _, _, _, err = s.match(ctx, canonical, "b", collation); err != nil {
@@ -145,7 +146,7 @@ func TestPGRegexExecutionReplacementBudget(t *testing.T) {
 		if _, _, _, err := s.match(ctx, canonical, "a", CollationRef{ID: 950, Derivation: Default}); err != nil {
 			t.Fatal(err)
 		}
-		if s.translated != s.canonical || s.program.budget.limit != s.limit || s.program.budget.used > s.limit {
+		if s.translated != s.canonical || s.matcher.budget.limit != s.limit || s.matcher.budget.used > s.limit {
 			t.Fatal("recompiled ownership", s)
 		}
 		recovery(t, &s)
@@ -188,13 +189,14 @@ func TestPGRegexExecutionReplacementBudget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		program, err := compilePGRegexBudget(ctx, canonical, PGRegexOptions{}, collation, s.limit, false)
+		program, err := compilePGRegexBudget(ctx, canonical, PGRegexOptions{}, collation.CaseMode(), s.limit, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.limit = program.budget.used
-		program.budget.limit = s.limit
-		s.program, s.canonical, s.collation = program, canonical, collation
+		matcher := program.NewMatcher()
+		s.limit = matcher.budget.used
+		matcher.budget.limit = s.limit
+		s.matcher, s.canonical, s.collation = matcher, canonical, collation
 		limit := s.limit
 		_, _, _, err = s.match(ctx, canonical, "aaaa", collation)
 		complexError(t, err, true)
@@ -286,7 +288,7 @@ func TestSimilarSubstringCaptureFreeBudgetAndScratchReuse(t *testing.T) {
 	if err != nil || value.null || value.text != source {
 		t.Fatal("capture-free production extraction under bounded allowance", value, err)
 	}
-	program := state.program
+	program := state.matcher
 	if program == nil || program.HasCapture() {
 		t.Fatal("capture-free extraction lost its compiled program")
 	}
@@ -300,7 +302,7 @@ func TestSimilarSubstringCaptureFreeBudgetAndScratchReuse(t *testing.T) {
 	if allocated != 0 {
 		t.Fatalf("capture-free production extraction allocates %v times per reuse", allocated)
 	}
-	if state.program != program || program.budget.used != used {
+	if state.matcher != program || program.budget.used != used {
 		t.Fatal("capture-free reuse replaced the program or grew its scratch")
 	}
 	if len(program.tagged) != 0 || len(program.table) != 0 {
@@ -317,7 +319,7 @@ func TestSimilarSubstringCaptureFreeBudgetAndScratchReuse(t *testing.T) {
 	if err != nil || value.null || value.text != source {
 		t.Fatal("longer capture-free production extraction", value, err)
 	}
-	if state.program != program || program.budget.used != used {
+	if state.matcher != program || program.budget.used != used {
 		t.Fatal("longer capture-free source grew program scratch")
 	}
 }

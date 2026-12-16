@@ -13,7 +13,7 @@ import (
 type ispellNormalization struct {
 	ctx      context.Context
 	d        *IspellDictionary
-	matchers map[*sqltype.PGRegexProgram]*sqltype.PGRegexProgram
+	matchers map[*sqltype.PGRegexProgram]*sqltype.PGRegexMatcher
 }
 
 func (d *IspellDictionary) find(word, flag string, compound uint8) (bool, error) {
@@ -49,7 +49,7 @@ func (r *ispellNormalization) condition(a *ispellAffix, word string) (bool, erro
 	}
 	if a.program != nil {
 		if r.matchers == nil {
-			r.matchers = make(map[*sqltype.PGRegexProgram]*sqltype.PGRegexProgram)
+			r.matchers = make(map[*sqltype.PGRegexProgram]*sqltype.PGRegexMatcher)
 		}
 		matcher := r.matchers[a.program]
 		if matcher == nil {
