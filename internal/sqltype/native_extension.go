@@ -11,142 +11,174 @@ import (
 )
 
 func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, state nativeDatumState) (Value, error) {
-	p := view.allocation
-	v := Value{typ: d}
-	switch d.installedKind() {
-	case installedCitext:
-		if !view.complete() {
-			return Value{}, nativeLayoutError()
-		}
-		v.text = view.payload
-	case installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC:
-		if len(p) != 8 {
-			return Value{}, nativeLayoutError()
-		}
-		n := native64(p)
-		if n > 19999999999999 {
-			return Value{}, sqlstate.New("22003", fmt.Sprintf("value \"%d\" is out of range for EAN13/UPC/ISxN type", n>>1))
-		}
-		v.integer = int64(n)
-	case installedCube:
-		if len(p) < 4 {
-			return Value{}, nativeLayoutError()
-		}
-		header := native32(p)
-		n := int(header & 0x7fffffff)
-		count := n
-		if header&0x80000000 == 0 {
-			count *= 2
-		}
-		if count > (len(p)-4)/8 {
-			return Value{}, nativeLayoutError()
-		}
-		coords := make([]float64, count)
-		for i := range coords {
-			if err := ctx.Err(); err != nil {
-				return Value{}, err
-			}
-			coords[i] = math.Float64frombits(native64(p[4+i*8:]))
-		}
-		v.payload = &cubePayload{dimension: n, point: header&0x80000000 != 0, coordinates: coords}
-	case installedHstore:
-		h, err := nativeHstore(ctx, view, state)
-		if err != nil {
-			return Value{}, err
-		}
-		v.payload = h
-	case installedSeg:
-		if len(p) != 12 {
-			return Value{}, nativeLayoutError()
-		}
-		v.payload = SegDatum{LowerBits: native32(p), UpperBits: native32(p[4:]), LowerDigits: p[8], UpperDigits: p[9], LowerMarker: p[10], UpperMarker: p[11]}
-	case installedLtree:
-		if len(p) < 4 {
-			return Value{}, nativeLayoutError()
-		}
-		n := int(native16(p))
-		at := 4
-		var out strings.Builder
-		for i := range n {
-			if err := ctx.Err(); err != nil {
-				return Value{}, err
-			}
-			if at > len(p)-2 {
-				return Value{}, nativeLayoutError()
-			}
-			size := int(native16(p[at:]))
-			if size > len(p)-at-2 {
-				return Value{}, nativeLayoutError()
-			}
-			if i > 0 {
-				out.WriteByte('.')
-			}
-			out.WriteString(p[at+2 : at+2+size])
-			at += (2 + size + 7) & -8
-		}
-		v.payload = &ltreePayload{text: out.String()}
-	case installedLquery:
-		text, err := nativeLquery(ctx, p)
-		if err != nil {
-			return Value{}, err
-		}
-		v.payload = &lqueryPayload{text: text}
-	case installedLtxtquery:
-		text, err := nativeLtxtquery(ctx, p)
-		if err != nil {
-			return Value{}, err
-		}
-		v.payload = &ltxtqueryPayload{text: text}
-	case installedQueryInt:
-		if len(p) < 4 {
-			return Value{}, nativeLayoutError()
-		}
-		n := int(int32(native32(p)))
-		if n == 0 {
-			return Value{}, sqlstate.New("22023", "empty query")
-		}
-		if n < 0 || n > (len(p)-4)/8 {
-			return Value{}, nativeLayoutError()
-		}
-		nodes := make([]queryIntNode, n)
-		stack := make([]int, 0, n)
-		for i := range n {
-			if err := ctx.Err(); err != nil {
-				return Value{}, err
-			}
-			at := 4 + i*8
-			kind := native16(p[at:])
-			node := queryIntNode{op: 'v', value: int32(native32(p[at+4:]))}
-			if kind == 3 {
-				node.op = byte(node.value)
-				if len(stack) < 1 {
-					return Value{}, nativeLayoutError()
-				}
-				node.right = stack[len(stack)-1]
-				stack = stack[:len(stack)-1]
-				if node.op != '!' {
-					if (node.op != '&' && node.op != '|') || len(stack) < 1 {
-						return Value{}, nativeLayoutError()
-					}
-					node.left = stack[len(stack)-1]
-					stack = stack[:len(stack)-1]
-				}
-			} else if kind != 2 {
-				return Value{}, nativeLayoutError()
-			}
-			nodes[i] = node
-			stack = append(stack, i)
-		}
-		if len(stack) != 1 {
-			return Value{}, nativeLayoutError()
-		}
-		v.payload = &queryIntPayload{nodes: nodes, root: stack[0]}
-	default:
-		return Value{}, fmt.Errorf("stuntgres: missing native datum reader for %s", d.Name())
+	if c := d.installedCodec(); c != nil && c.native != nil {
+		return c.native(ctx, d, view, state)
 	}
+	return Value{}, fmt.Errorf("stuntgres: missing native datum reader for %s", d.Name())
+}
+
+func nativeCitext(_ context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	v := Value{typ: d}
+	if !view.complete() {
+		return Value{}, nativeLayoutError()
+	}
+	v.text = view.payload
 	return v, nil
 }
-func nativeHstore(ctx context.Context, view nativeDatumView, state nativeDatumState) (*hstorePayload, error) {
+func nativeISN(_ context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	if len(p) != 8 {
+		return Value{}, nativeLayoutError()
+	}
+	n := native64(p)
+	if n > 19999999999999 {
+		return Value{}, sqlstate.New("22003", fmt.Sprintf("value \"%d\" is out of range for EAN13/UPC/ISxN type", n>>1))
+	}
+	v.integer = int64(n)
+	return v, nil
+}
+func nativeCube(ctx context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	if len(p) < 4 {
+		return Value{}, nativeLayoutError()
+	}
+	header := native32(p)
+	n := int(header & 0x7fffffff)
+	count := n
+	if header&0x80000000 == 0 {
+		count *= 2
+	}
+	if count > (len(p)-4)/8 {
+		return Value{}, nativeLayoutError()
+	}
+	coords := make([]float64, count)
+	for i := range coords {
+		if err := ctx.Err(); err != nil {
+			return Value{}, err
+		}
+		coords[i] = math.Float64frombits(native64(p[4+i*8:]))
+	}
+	v.payload = &cubePayload{dimension: n, point: header&0x80000000 != 0, coordinates: coords}
+	return v, nil
+}
+func nativeHstore(ctx context.Context, d *Descriptor, view nativeDatumView, state nativeDatumState) (Value, error) {
+	v := Value{typ: d}
+	h, err := nativeHstorePayload(ctx, view, state)
+	if err != nil {
+		return Value{}, err
+	}
+	v.payload = h
+	return v, nil
+}
+func nativeSeg(_ context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	if len(p) != 12 {
+		return Value{}, nativeLayoutError()
+	}
+	v.payload = SegDatum{LowerBits: native32(p), UpperBits: native32(p[4:]), LowerDigits: p[8], UpperDigits: p[9], LowerMarker: p[10], UpperMarker: p[11]}
+	return v, nil
+}
+func nativeLtree(ctx context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	if len(p) < 4 {
+		return Value{}, nativeLayoutError()
+	}
+	n := int(native16(p))
+	at := 4
+	var out strings.Builder
+	for i := range n {
+		if err := ctx.Err(); err != nil {
+			return Value{}, err
+		}
+		if at > len(p)-2 {
+			return Value{}, nativeLayoutError()
+		}
+		size := int(native16(p[at:]))
+		if size > len(p)-at-2 {
+			return Value{}, nativeLayoutError()
+		}
+		if i > 0 {
+			out.WriteByte('.')
+		}
+		out.WriteString(p[at+2 : at+2+size])
+		at += (2 + size + 7) & -8
+	}
+	v.payload = &ltreePayload{text: out.String()}
+	return v, nil
+}
+func nativeLquery(ctx context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	text, err := nativeLqueryText(ctx, p)
+	if err != nil {
+		return Value{}, err
+	}
+	v.payload = &lqueryPayload{text: text}
+	return v, nil
+}
+func nativeLtxtquery(ctx context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	text, err := nativeLtxtqueryText(ctx, p)
+	if err != nil {
+		return Value{}, err
+	}
+	v.payload = &ltxtqueryPayload{text: text}
+	return v, nil
+}
+func nativeQueryInt(ctx context.Context, d *Descriptor, view nativeDatumView, _ nativeDatumState) (Value, error) {
+	p := view.allocation
+	v := Value{typ: d}
+	if len(p) < 4 {
+		return Value{}, nativeLayoutError()
+	}
+	n := int(int32(native32(p)))
+	if n == 0 {
+		return Value{}, sqlstate.New("22023", "empty query")
+	}
+	if n < 0 || n > (len(p)-4)/8 {
+		return Value{}, nativeLayoutError()
+	}
+	nodes := make([]queryIntNode, n)
+	stack := make([]int, 0, n)
+	for i := range n {
+		if err := ctx.Err(); err != nil {
+			return Value{}, err
+		}
+		at := 4 + i*8
+		kind := native16(p[at:])
+		node := queryIntNode{op: 'v', value: int32(native32(p[at+4:]))}
+		if kind == 3 {
+			node.op = byte(node.value)
+			if len(stack) < 1 {
+				return Value{}, nativeLayoutError()
+			}
+			node.right = stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if node.op != '!' {
+				if (node.op != '&' && node.op != '|') || len(stack) < 1 {
+					return Value{}, nativeLayoutError()
+				}
+				node.left = stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+			}
+		} else if kind != 2 {
+			return Value{}, nativeLayoutError()
+		}
+		nodes[i] = node
+		stack = append(stack, i)
+	}
+	if len(stack) != 1 {
+		return Value{}, nativeLayoutError()
+	}
+	v.payload = &queryIntPayload{nodes: nodes, root: stack[0]}
+	return v, nil
+}
+func nativeHstorePayload(ctx context.Context, view nativeDatumView, state nativeDatumState) (*hstorePayload, error) {
 	p := view.allocation
 	if len(p) < 4 {
 		return nil, nativeLayoutError()
@@ -274,7 +306,7 @@ func nativeTreeModifiers(out *strings.Builder, flags byte) {
 		}
 	}
 }
-func nativeLquery(ctx context.Context, p string) (string, error) {
+func nativeLqueryText(ctx context.Context, p string) (string, error) {
 	if len(p) < 12 {
 		return "", nativeLayoutError()
 	}
@@ -343,7 +375,7 @@ func nativeLquery(ctx context.Context, p string) (string, error) {
 	}
 	return out.String(), nil
 }
-func nativeLtxtquery(ctx context.Context, p string) (string, error) {
+func nativeLtxtqueryText(ctx context.Context, p string) (string, error) {
 	if len(p) < 4 {
 		return "", nativeLayoutError()
 	}

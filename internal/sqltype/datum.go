@@ -36,87 +36,8 @@ func SameDatum(a, b Value) bool {
 	if IsStatisticsType(a.typ.BaseType().id) {
 		return a.validStatistics() && b.validStatistics() && sameStatistics(a.statisticsPayload(), b.statisticsPayload())
 	}
-	switch a.typ.BaseType().installedKind() {
-	case installedSeg:
-		return a.segPayload().valid() && b.segPayload().valid() && a.segPayload() == b.segPayload()
-	case installedQueryInt:
-		return a.validQueryInt() && b.validQueryInt() &&
-			(a.queryIntPayload() == b.queryIntPayload() || slices.Equal(a.queryIntPayload().nodes, b.queryIntPayload().nodes))
-	case installedLquery:
-		return a.validLquery() && b.validLquery() && a.lqueryPayload().text == b.lqueryPayload().text
-	case installedLtxtquery:
-		return a.validLtxtquery() && b.validLtxtquery() && a.ltxtqueryPayload().text == b.ltxtqueryPayload().text
-	case installedLtree:
-		return a.validLtree() && b.validLtree() && a.ltreePayload().text == b.ltreePayload().text
-	case installedHstore:
-		if !a.validHstore() || !b.validHstore() || len(a.hstorePayload().pairs) != len(b.hstorePayload().pairs) {
-			return false
-		}
-		for i, pair := range a.hstorePayload().pairs {
-			if pair != b.hstorePayload().pairs[i] {
-				return false
-			}
-		}
-		return true
-	case installedCube:
-		if !a.validCube() || !b.validCube() {
-			return false
-		}
-		if a.cubePayload() == b.cubePayload() {
-			return true
-		}
-		if a.cubePayload().dimension != b.cubePayload().dimension || a.cubePayload().point != b.cubePayload().point {
-			return false
-		}
-		for i, coordinate := range a.cubePayload().coordinates {
-			if math.Float64bits(coordinate) != math.Float64bits(b.cubePayload().coordinates[i]) {
-				return false
-			}
-		}
-		return true
-	case installedCitext:
-		return a.text == b.text
-	case installedVector:
-		if !a.validVector() || !b.validVector() || len(a.vectorPayload().Elements) != len(b.vectorPayload().Elements) {
-			return false
-		}
-		for i, element := range a.vectorPayload().Elements {
-			if math.Float32bits(element) != math.Float32bits(b.vectorPayload().Elements[i]) {
-				return false
-			}
-		}
-		return true
-	case installedHalfvec:
-		return a.validHalfvec() && b.validHalfvec() && slices.Equal(a.halfvecPayload().Elements, b.halfvecPayload().Elements)
-	case installedSparsevec:
-		if !a.validSparsevec() || !b.validSparsevec() ||
-			a.sparsevecPayload().Dim != b.sparsevecPayload().Dim ||
-			!slices.Equal(a.sparsevecPayload().Indices, b.sparsevecPayload().Indices) ||
-			len(a.sparsevecPayload().Values) != len(b.sparsevecPayload().Values) {
-			return false
-		}
-		for i, value := range a.sparsevecPayload().Values {
-			if math.Float32bits(value) != math.Float32bits(b.sparsevecPayload().Values[i]) {
-				return false
-			}
-		}
-		return true
-	case installedEAN13:
-		return a.validEan13() && b.validEan13() && a.integer == b.integer
-	case installedISBN:
-		return a.validIsbn() && b.validIsbn() && a.integer == b.integer
-	case installedISBN13:
-		return a.validIsbn13() && b.validIsbn13() && a.integer == b.integer
-	case installedISMN:
-		return a.validIsmn() && b.validIsmn() && a.integer == b.integer
-	case installedISMN13:
-		return a.validIsmn13() && b.validIsmn13() && a.integer == b.integer
-	case installedISSN:
-		return a.validIssn() && b.validIssn() && a.integer == b.integer
-	case installedISSN13:
-		return a.validIssn13() && b.validIssn13() && a.integer == b.integer
-	case installedUPC:
-		return a.validUpc() && b.validUpc() && a.integer == b.integer
+	if c := a.typ.BaseType().installedCodec(); c != nil && c.sameDatum != nil {
+		return c.sameDatum(a, b)
 	}
 	if a.typ.BaseType().IsEnum() {
 		d := a.typ.BaseType()
@@ -266,6 +187,106 @@ func SameDatum(a, b Value) bool {
 	default:
 		return false
 	}
+}
+
+func sameSeg(a, b Value) bool {
+	return a.segPayload().valid() && b.segPayload().valid() && a.segPayload() == b.segPayload()
+}
+func sameQueryInt(a, b Value) bool {
+	return a.validQueryInt() && b.validQueryInt() &&
+		(a.queryIntPayload() == b.queryIntPayload() || slices.Equal(a.queryIntPayload().nodes, b.queryIntPayload().nodes))
+}
+func sameLquery(a, b Value) bool {
+	return a.validLquery() && b.validLquery() && a.lqueryPayload().text == b.lqueryPayload().text
+}
+func sameLtxtquery(a, b Value) bool {
+	return a.validLtxtquery() && b.validLtxtquery() && a.ltxtqueryPayload().text == b.ltxtqueryPayload().text
+}
+func sameLtree(a, b Value) bool {
+	return a.validLtree() && b.validLtree() && a.ltreePayload().text == b.ltreePayload().text
+}
+func sameHstore(a, b Value) bool {
+	if !a.validHstore() || !b.validHstore() || len(a.hstorePayload().pairs) != len(b.hstorePayload().pairs) {
+		return false
+	}
+	for i, pair := range a.hstorePayload().pairs {
+		if pair != b.hstorePayload().pairs[i] {
+			return false
+		}
+	}
+	return true
+}
+func sameCube(a, b Value) bool {
+	if !a.validCube() || !b.validCube() {
+		return false
+	}
+	if a.cubePayload() == b.cubePayload() {
+		return true
+	}
+	if a.cubePayload().dimension != b.cubePayload().dimension || a.cubePayload().point != b.cubePayload().point {
+		return false
+	}
+	for i, coordinate := range a.cubePayload().coordinates {
+		if math.Float64bits(coordinate) != math.Float64bits(b.cubePayload().coordinates[i]) {
+			return false
+		}
+	}
+	return true
+}
+func sameCitext(a, b Value) bool {
+	return a.text == b.text
+}
+func sameVector(a, b Value) bool {
+	if !a.validVector() || !b.validVector() || len(a.vectorPayload().Elements) != len(b.vectorPayload().Elements) {
+		return false
+	}
+	for i, element := range a.vectorPayload().Elements {
+		if math.Float32bits(element) != math.Float32bits(b.vectorPayload().Elements[i]) {
+			return false
+		}
+	}
+	return true
+}
+func sameHalfvec(a, b Value) bool {
+	return a.validHalfvec() && b.validHalfvec() && slices.Equal(a.halfvecPayload().Elements, b.halfvecPayload().Elements)
+}
+func sameSparsevec(a, b Value) bool {
+	if !a.validSparsevec() || !b.validSparsevec() ||
+		a.sparsevecPayload().Dim != b.sparsevecPayload().Dim ||
+		!slices.Equal(a.sparsevecPayload().Indices, b.sparsevecPayload().Indices) ||
+		len(a.sparsevecPayload().Values) != len(b.sparsevecPayload().Values) {
+		return false
+	}
+	for i, value := range a.sparsevecPayload().Values {
+		if math.Float32bits(value) != math.Float32bits(b.sparsevecPayload().Values[i]) {
+			return false
+		}
+	}
+	return true
+}
+func sameEan13(a, b Value) bool {
+	return a.validEan13() && b.validEan13() && a.integer == b.integer
+}
+func sameIsbn(a, b Value) bool {
+	return a.validIsbn() && b.validIsbn() && a.integer == b.integer
+}
+func sameIsbn13(a, b Value) bool {
+	return a.validIsbn13() && b.validIsbn13() && a.integer == b.integer
+}
+func sameIsmn(a, b Value) bool {
+	return a.validIsmn() && b.validIsmn() && a.integer == b.integer
+}
+func sameIsmn13(a, b Value) bool {
+	return a.validIsmn13() && b.validIsmn13() && a.integer == b.integer
+}
+func sameIssn(a, b Value) bool {
+	return a.validIssn() && b.validIssn() && a.integer == b.integer
+}
+func sameIssn13(a, b Value) bool {
+	return a.validIssn13() && b.validIssn13() && a.integer == b.integer
+}
+func sameUpc(a, b Value) bool {
+	return a.validUpc() && b.validUpc() && a.integer == b.integer
 }
 
 func sameRangeDatum(a, b rangeDatum) bool {

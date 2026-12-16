@@ -113,6 +113,33 @@ func datumAlignment(d *Descriptor) int {
 }
 func datumAlign(n, alignment int) int { return (n + alignment - 1) & -alignment }
 
+func citextDatumSize(_ context.Context, v Value) (int, error) {
+	return 4 + len(v.text), nil
+}
+func fullDatumSize(ctx context.Context, v Value) (int, error) {
+	w := nativeDatumWriter{ctx: ctx}
+	err := w.fullDatum(v)
+	return w.at, err
+}
+func vectorDatumSize(_ context.Context, v Value) (int, error) {
+	if !v.validVector() {
+		return 0, nativeLayoutError()
+	}
+	return 8 + 4*len(v.vectorPayload().Elements), nil
+}
+func halfvecDatumSize(_ context.Context, v Value) (int, error) {
+	if !v.validHalfvec() {
+		return 0, nativeLayoutError()
+	}
+	return 8 + 2*len(v.halfvecPayload().Elements), nil
+}
+func sparsevecDatumSize(_ context.Context, v Value) (int, error) {
+	if !v.validSparsevec() {
+		return 0, nativeLayoutError()
+	}
+	return 16 + 8*len(v.sparsevecPayload().Indices), nil
+}
+
 func flatDatumSize(ctx context.Context, v Value) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -138,11 +165,8 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 	if d.IsMultirange() {
 		return multirangeDatumSize(ctx, v)
 	}
-	if d.IsCitext() {
-		return 4 + len(v.text), nil
-	}
-	if d.IsLtree() || d.IsLquery() || d.IsLtxtquery() || d.IsQueryInt() {
-		return labelDatumSize(ctx, v)
+	if c := d.installedCodec(); c != nil && c.datumSize != nil {
+		return c.datumSize(ctx, v)
 	}
 	switch d.id {
 	case Text, VarChar, BPChar, Bytea, JSON, Refcursor:
@@ -196,28 +220,6 @@ func flatDatumSize(ctx context.Context, v Value) (int, error) {
 		w := nativeDatumWriter{ctx: ctx}
 		err := w.fullDatum(v)
 		return w.at, err
-	}
-	if d.IsCube() || d.IsHstore() {
-		w := nativeDatumWriter{ctx: ctx}
-		err := w.fullDatum(v)
-		return w.at, err
-	}
-	switch d.installedKind() {
-	case installedVector:
-		if !v.validVector() {
-			return 0, nativeLayoutError()
-		}
-		return 8 + 4*len(v.vectorPayload().Elements), nil
-	case installedHalfvec:
-		if !v.validHalfvec() {
-			return 0, nativeLayoutError()
-		}
-		return 8 + 2*len(v.halfvecPayload().Elements), nil
-	case installedSparsevec:
-		if !v.validSparsevec() {
-			return 0, nativeLayoutError()
-		}
-		return 16 + 8*len(v.sparsevecPayload().Indices), nil
 	}
 	return 0, fmt.Errorf("stuntgres: invalid datum layout for %s", d.DiagnosticName())
 }

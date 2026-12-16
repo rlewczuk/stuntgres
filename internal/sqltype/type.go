@@ -984,20 +984,8 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		}
 		defer body.Leave()
 	}
-	if d.IsIntbigGkey() {
-		return Value{}, sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
-	}
-	if d.IsLtreeGiST() {
-		return Value{}, sqlstate.New("0A000", "cannot accept a value of type ltree_gist")
-	}
-	if d.IsGtrgm() {
-		return Value{}, sqlstate.New("0A000", "cannot accept a value of type gtrgm")
-	}
-	if d.IsGiSTStorageKey() {
-		return Value{}, d.gistStorageKeyInputError(env)
-	}
-	if d.IsGhstore() {
-		return Value{}, sqlstate.New("0A000", "cannot accept a value of type ghstore")
+	if c := d.installedCodec(); c != nil && c.noIO {
+		return c.input(d, ctx, text, typmod, env)
 	}
 	if d.IsCatalogVector() {
 		if err := ValidateTextInput(text); err != nil {
@@ -1036,18 +1024,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		return XMLInput(ctx, d, text, env.XMLMode, env)
 	}
 	if IsFTS(d.id) ||
-		d.IsSeg() ||
-		d.IsHstore() ||
-		d.IsCube() ||
-		d.IsQueryInt() ||
-		d.IsLquery() ||
-		d.IsLtree() ||
-		d.IsLtxtquery() ||
-		d.IsCitext() ||
-		d.IsISN() ||
-		d.IsVector() ||
-		d.IsHalfvec() ||
-		d.IsSparsevec() ||
+		d.IsInstalledScalar() ||
 		IsCharacter(d.id) ||
 		d.id == Char ||
 		d.id == Refcursor ||
@@ -1064,50 +1041,8 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	if d.IsEnum() {
 		return d.enumInput(text, env)
 	}
-	switch d.installedKind() {
-	case installedSeg:
-		return d.segInput(ctx, text)
-	case installedHstore:
-		return d.hstoreInput(ctx, text)
-	case installedQueryInt:
-		return d.queryIntInput(ctx, text)
-	case installedLquery:
-		return d.lqueryInput(ctx, text)
-	case installedLtxtquery:
-		return d.ltxtqueryInput(ctx, text)
-	case installedLtree:
-		return d.ltreeInput(ctx, text)
-	case installedCube:
-		return d.cubeInput(ctx, text)
-	case installedCitext:
-		return Value{typ: d, text: text}, nil
-	case installedVector:
-		return d.vectorInput(ctx, text, typmod)
-	case installedHalfvec:
-		return d.halfvecInput(ctx, text, typmod)
-	case installedSparsevec:
-		return d.sparsevecInput(ctx, text, typmod)
-	}
-	if d.IsISN() {
-		if lifecycle, ok := env.DomainChecks.(ISNInputLifecycle); ok {
-			var err error
-			env.IsnWeak, err = lifecycle.PrepareIsnInput(ctx, d)
-			if err != nil {
-				return Value{}, err
-			}
-		}
-	}
-	switch d.installedKind() {
-	case installedEAN13:
-		return d.ean13Input(text, env.IsnWeak)
-	case installedISBN, installedISBN13:
-		return d.isbnInput(text, env.IsnWeak)
-	case installedISMN, installedISMN13:
-		return d.ismnInput(text, env.IsnWeak)
-	case installedISSN, installedISSN13:
-		return d.issnInput(text, env.IsnWeak)
-	case installedUPC:
-		return d.upcInput(text, env.IsnWeak)
+	if c := d.installedCodec(); c != nil {
+		return c.input(d, ctx, text, typmod, env)
 	}
 	if d.IsRange() {
 		return d.rangeInput(ctx, text, env)
@@ -1418,20 +1353,8 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.id == PgDDLCommand {
 		return "", sqlstate.New("0A000", "cannot display a value of type pg_ddl_command")
 	}
-	if d.IsIntbigGkey() {
-		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
-	}
-	if d.IsLtreeGiST() {
-		return "", sqlstate.New("0A000", "cannot display a value of type ltree_gist")
-	}
-	if d.IsGtrgm() {
-		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
-	}
-	if d.IsGiSTStorageKey() {
-		return "", gistStorageKeyOutputError()
-	}
-	if d.IsGhstore() {
-		return "", sqlstate.New("0A000", "cannot display a value of type ghstore")
+	if c := d.installedCodec(); c != nil && c.noIO {
+		return c.output(d, ctx, v, env)
 	}
 	if d.IsDomain() {
 		v.typ = d.BaseType()
@@ -1459,45 +1382,8 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsEnum() {
 		return d.enumOutput(v)
 	}
-	switch d.installedKind() {
-	case installedSeg:
-		return d.segOutput(ctx, v)
-	case installedHstore:
-		return d.hstoreOutput(ctx, v)
-	case installedQueryInt:
-		return d.queryIntOutput(ctx, v)
-	case installedLquery:
-		return d.lqueryOutput(ctx, v)
-	case installedLtxtquery:
-		return d.ltxtqueryOutput(ctx, v)
-	case installedLtree:
-		return d.ltreeOutput(ctx, v)
-	case installedCube:
-		return d.cubeOutput(ctx, v, env)
-	case installedCitext:
-		return v.text, nil
-	case installedVector:
-		return d.vectorOutput(ctx, v)
-	case installedHalfvec:
-		return d.halfvecOutput(ctx, v)
-	case installedSparsevec:
-		return d.sparsevecOutput(ctx, v)
-	case installedEAN13:
-		return d.ean13Output(v)
-	case installedISBN:
-		return d.isbnOutput(v)
-	case installedISBN13:
-		return d.isbn13Output(v)
-	case installedISMN:
-		return d.ismnOutput(v)
-	case installedISMN13:
-		return d.ismn13Output(v)
-	case installedISSN:
-		return d.issnOutput(v)
-	case installedISSN13:
-		return d.issn13Output(v)
-	case installedUPC:
-		return d.upcOutput(v)
+	if c := d.installedCodec(); c != nil {
+		return c.output(d, ctx, v, env)
 	}
 	if d.IsRange() {
 		return v.rangeOutput(ctx, env)
@@ -1733,113 +1619,18 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		}
 		return QuoteLiteral(text), nil
 	}
-	switch d.installedKind() {
-	case installedSeg:
-		text, err := d.segOutput(ctx, v)
+	if c := d.installedCodec(); c != nil {
+		if c.sqlLiteral != nil {
+			return c.sqlLiteral(d, v)
+		}
+		text, err := c.output(d, ctx, v, OutputEnvironment{})
 		if err != nil {
 			return "", err
+		}
+		if c.literal == literalEscaped {
+			return QuoteLiteral(text), nil
 		}
 		return "'" + text + "'", nil
-	case installedHstore:
-		text, err := d.hstoreOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return QuoteLiteral(text), nil
-	case installedQueryInt:
-		text, err := d.queryIntOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedIntbigGkey:
-		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
-	case installedGtrgm:
-		return "", sqlstate.New("0A000", "cannot display a value of type gtrgm")
-	case installedGiSTStorageKey:
-		return "", gistStorageKeyOutputError()
-	case installedGhstore:
-		return "", sqlstate.New("0A000", "cannot display a value of type ghstore")
-	case installedLtreeGiST:
-		return "", sqlstate.New("0A000", "cannot display a value of type ltree_gist")
-	case installedLquery:
-		text, err := d.lqueryOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedLtxtquery:
-		text, err := d.ltxtqueryOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedLtree:
-		text, err := d.ltreeOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedCube:
-		text, err := d.cubeOutput(ctx, v, OutputEnvironment{})
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedCitext:
-		return QuoteLiteral(v.text), nil
-	case installedVector:
-		text, err := d.vectorOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedHalfvec:
-		text, err := d.halfvecOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedSparsevec:
-		text, err := d.sparsevecOutput(ctx, v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedEAN13:
-		text, err := d.ean13Output(v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedISBN:
-		text, err := d.isbnOutput(v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedISBN13:
-		text, err := d.isbn13Output(v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedISMN:
-		text, err := d.ismnOutput(v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedISMN13:
-		text, err := d.ismn13Output(v)
-		if err != nil {
-			return "", err
-		}
-		return "'" + text + "'", nil
-	case installedISSN, installedISSN13:
-		return d.issnSQLLiteral(v)
-	case installedUPC:
-		return d.upcSQLLiteral(v)
 	}
 	switch d.id {
 	case Path:
