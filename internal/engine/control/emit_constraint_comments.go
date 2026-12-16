@@ -21,7 +21,7 @@ type constraintComment struct {
 // constraint is no longer live, are skipped.
 func emitDumpConstraintComments(_ context.Context, s *dumpScript, w *dumpWriter) error {
 	var comments []constraintComment
-	if err := catalog.VisitConstraintComments(s.Catalog, func(d *catalog.Relation, oid ids.OID, text string) error {
+	if err := catalog.VisitConstraintComments(s.catalog, func(d *catalog.Relation, oid ids.OID, text string) error {
 		relation, ok := s.dumpConstraintRelation(d.Address().ObjectID)
 		if !ok {
 			return nil
@@ -60,9 +60,9 @@ func emitDumpConstraintComments(_ context.Context, s *dumpScript, w *dumpWriter)
 // dumpConstraintRelation returns the captured declaration of a relation this
 // dump recreates; comments on any other relation have no replayed target.
 func (s *dumpScript) dumpConstraintRelation(oid ids.OID) (table.DumpRelation, bool) {
-	if index, ok := s.TableIndices[oid]; ok {
-		return s.Tables[index], true
+	if index, ok := s.tableIndices[oid]; ok {
+		return s.tables[index], true
 	}
-	relation, ok := s.ForeignTables[oid]
+	relation, ok := s.foreignTables[oid]
 	return relation, ok
 }

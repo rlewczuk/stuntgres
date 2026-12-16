@@ -63,7 +63,7 @@ func TestSnowballTurkishSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(changed.Address(), &changed)
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil || len(providers) != 30 {
 		t.Fatal("actual dictionary replay inventory", providers, err)

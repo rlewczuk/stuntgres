@@ -10,8 +10,8 @@ import (
 // prerequisite events in the ordinary graph as identity barriers, not members.
 func (s *dumpScript) orderExtensionTypes(ctx context.Context) error {
 	extensions := make(dump.Graph)
-	for event, predecessors := range s.Graph {
-		if _, ok := s.Catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); ok {
+	for event, predecessors := range s.graph {
+		if _, ok := s.catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); ok {
 			extensions[event] = predecessors
 		}
 	}
@@ -24,13 +24,13 @@ func (s *dumpScript) orderExtensionTypes(ctx context.Context) error {
 	}
 	for i, event := range order {
 		if i > 0 {
-			s.Graph[event] = append(s.Graph[event], order[i-1])
+			s.graph[event] = append(s.graph[event], order[i-1])
 		}
 	}
 	last := order[len(order)-1]
-	for event := range s.Graph {
+	for event := range s.graph {
 		if _, ok := extensions[event]; !ok {
-			s.Graph[event] = append(s.Graph[event], last)
+			s.graph[event] = append(s.graph[event], last)
 		}
 	}
 	return nil

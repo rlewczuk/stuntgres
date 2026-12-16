@@ -39,7 +39,7 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 	}
 	if r.Inheritance != nil {
 		for _, edge := range r.Inheritance.Parents {
-			parent := s.OriginalCatalog.MustRelation(edge.Relation)
+			parent := s.originalCatalog.MustRelation(edge.Relation)
 			for number := int32(1); number <= parent.ColumnMeta.HighWater; number++ {
 				if parent.HasAttribute(number) {
 					appendUnique(identity(parent, number))
@@ -77,7 +77,7 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 			if other.Relation != r.Address() {
 				continue
 			}
-			for _, child := range catalog.InheritanceChildren(s.OriginalCatalog, r.Address()) {
+			for _, child := range catalog.InheritanceChildren(s.originalCatalog, r.Address()) {
 				a := slices.ContainsFunc(participants, func(slot attributeSlot) bool { return slot.Relation == child.Address() })
 				b := slices.ContainsFunc(others, func(slot attributeSlot) bool { return slot.Relation == child.Address() })
 				if a != b {
@@ -97,7 +97,7 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 	for _, r := range ordered {
 		byAddress[r.Address()] = r
 	}
-	identity := func(r *catalog.Relation) string { return s.OriginalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
+	identity := func(r *catalog.Relation) string { return s.originalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
 	seen := make(map[ids.ObjectAddress]bool)
 	for _, root := range ordered {
 		if seen[root.Address()] {
@@ -122,7 +122,7 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 					queue = append(queue, edge.Relation)
 				}
 			}
-			for _, child := range catalog.InheritanceChildren(s.OriginalCatalog, address) {
+			for _, child := range catalog.InheritanceChildren(s.originalCatalog, address) {
 				queue = append(queue, child.Address())
 			}
 		}
@@ -196,17 +196,17 @@ func (s *dumpScript) installAttributeScheduleGraph() {
 		dependencies := make(map[ids.ObjectAddress][]dump.Event)
 		for _, r := range plan.relations {
 			event := dump.Event{OID: r.Address().ObjectID}
-			for _, pred := range s.Graph[event] {
+			for _, pred := range s.graph[event] {
 				address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pred.OID}
 				if s.attributes.schedules[address] != plan {
 					dependencies[r.Address()] = append(dependencies[r.Address()], pred)
 				}
 			}
-			s.Graph[event] = nil
+			s.graph[event] = nil
 		}
 		// Existing consumers need the completed attribute layout, not just the
 		// empty shell. Completion repairs can themselves depend on those users.
-		for event, pred := range s.Graph {
+		for event, pred := range s.graph {
 			address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID}
 			if event.Phase == dump.Declaration && s.attributes.schedules[address] == plan {
 				continue
@@ -216,40 +216,40 @@ func (s *dumpScript) installAttributeScheduleGraph() {
 					pred[i] = plan.ready
 				}
 			}
-			s.Graph[event] = pred
+			s.graph[event] = pred
 		}
 		var previous dump.Event
 		for i, op := range plan.simulation.Operations {
 			event := attributeOperationEvent(op, i)
-			if _, ok := s.Graph[event]; !ok {
-				s.Graph[event] = nil
+			if _, ok := s.graph[event]; !ok {
+				s.graph[event] = nil
 			}
 			if i != 0 {
-				s.Graph.Add(event, previous)
+				s.graph.Add(event, previous)
 			}
 			if op.Kind == 'a' || op.Kind == 'c' && len(op.Locals) != 0 {
 				for _, pred := range dependencies[op.Relation] {
-					s.Graph.Add(event, pred)
+					s.graph.Add(event, pred)
 				}
 			}
 			previous = event
 		}
 		for _, r := range plan.relations {
 			completion := dump.Event{OID: r.Address().ObjectID, Phase: dump.AttributeCompletion}
-			s.Graph.Add(completion, plan.ready)
+			s.graph.Add(completion, plan.ready)
 			for _, pred := range dependencies[r.Address()] {
-				s.Graph.Add(completion, pred)
+				s.graph.Add(completion, pred)
 			}
 			checks := dump.Event{OID: r.Address().ObjectID, Phase: dump.AttributeCompletion, Step: 1}
-			s.Graph.Add(checks, plan.ready)
+			s.graph.Add(checks, plan.ready)
 			for _, pred := range dependencies[r.Address()] {
-				s.Graph.Add(checks, pred)
+				s.graph.Add(checks, pred)
 			}
-			s.Graph.Add(completion, checks)
+			s.graph.Add(completion, checks)
 			if r.Inheritance != nil {
 				for _, edge := range r.Inheritance.Parents {
-					s.Graph.Add(dump.Event{OID: edge.Relation.ObjectID, Phase: dump.AttributeCompletion, Step: 1}, checks)
-					s.Graph.Add(completion, dump.Event{OID: edge.Relation.ObjectID, Phase: dump.AttributeCompletion})
+					s.graph.Add(dump.Event{OID: edge.Relation.ObjectID, Phase: dump.AttributeCompletion, Step: 1}, checks)
+					s.graph.Add(completion, dump.Event{OID: edge.Relation.ObjectID, Phase: dump.AttributeCompletion})
 				}
 			}
 		}
@@ -261,20 +261,20 @@ func (s *dumpScript) finishAttributeScheduleGraph() {
 		completion := dump.Event{OID: address.ObjectID, Phase: dump.AttributeCompletion}
 		for _, phase := range []dump.Phase{dump.Rows, dump.TableCompletion, dump.Defaults, dump.InheritanceRecipes, dump.InheritanceChecks, dump.InvalidConstraints} {
 			event := dump.Event{OID: address.ObjectID, Phase: phase}
-			if _, exists := s.Graph[event]; exists {
-				s.Graph.Add(event, completion)
+			if _, exists := s.graph[event]; exists {
+				s.graph.Add(event, completion)
 			}
 		}
-		s.Graph.Add(completion, plan.ready)
-		r := s.OriginalCatalog.MustRelation(address)
+		s.graph.Add(completion, plan.ready)
+		r := s.originalCatalog.MustRelation(address)
 		for _, fk := range r.Constraints.ForeignKeys {
-			if fk.ParentOID != 0 || fk.NotValid || table.PhysicalSelfForeignKeyDeferred(r, fk) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, r, &fk) {
+			if fk.ParentOID != 0 || fk.NotValid || table.PhysicalSelfForeignKeyDeferred(r, fk) || table.InheritedForeignKeyDeferred(s.originalCatalog, r, &fk) {
 				continue
 			}
 			final := dump.Event{OID: address.ObjectID, Phase: dump.AttributeCompletion, Step: 2}
-			s.Graph.Add(final, completion)
-			for i := range s.Tables {
-				s.Graph.Add(final, dump.Event{OID: s.Tables[i].Descriptor.Address().ObjectID, Phase: dump.Rows})
+			s.graph.Add(final, completion)
+			for i := range s.tables {
+				s.graph.Add(final, dump.Event{OID: s.tables[i].Descriptor.Address().ObjectID, Phase: dump.Rows})
 			}
 			break
 		}
@@ -311,11 +311,11 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 				line.WriteString(", ")
 			}
 			parent := s.attributes.schedules[op.Relation].models[edge.Relation]
-			line.WriteString(catalog.QuoteIdentifier(s.OriginalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()))
+			line.WriteString(catalog.QuoteIdentifier(s.originalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()))
 		}
 		line.WriteString(")")
 	}
-	foreign, err := foreignTableClause(s.Catalog, t.Descriptor)
+	foreign, err := foreignTableClause(s.catalog, t.Descriptor)
 	if err != nil {
 		return "", err
 	}
@@ -331,7 +331,7 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 		return s.emitHelperOperation(ctx, w, plan, op, event)
 	}
 	t := s.table(event.OID)
-	t.Descriptor = s.Catalog.MustRelation(address)
+	t.Descriptor = s.catalog.MustRelation(address)
 	var line strings.Builder
 	line.WriteString("ALTER TABLE " + catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name) + " ADD COLUMN ")
 	if i := t.Descriptor.IndexForAttribute(op.Number); i >= 0 {
@@ -349,7 +349,7 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 
 func emitDumpAttributeCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
-	t.Descriptor = s.Catalog.MustRelation(t.Descriptor.Address())
+	t.Descriptor = s.catalog.MustRelation(t.Descriptor.Address())
 	if err := s.emitStagedTableConstraints(ctx, w, &t, event.Step); err != nil {
 		return err
 	}

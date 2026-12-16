@@ -20,7 +20,7 @@ type foreignDefaultStatement struct {
 // whose retained recipes conflict inside their one CREATE FOREIGN TABLE;
 // independent foreign-only deferral must never enable ordinary DeferDefaults.
 func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
-	for _, r := range s.Catalog.Relations() {
+	for _, r := range s.catalog.Relations() {
 		if r.Foreign == nil {
 			continue
 		}
@@ -36,7 +36,7 @@ func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
 		}
 		oid := r.Address().ObjectID
 		for attribute, definition := range r.ColumnMeta.Defaults {
-			if !s.ForeignDefaults[oid][attribute] {
+			if !s.foreignDefaults[oid][attribute] {
 				replayCasts(definition.Expression, collect)
 			}
 		}
@@ -49,7 +49,7 @@ func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
 		if len(conflicts) == 0 {
 			continue
 		}
-		selected := s.ForeignDefaults[oid]
+		selected := s.foreignDefaults[oid]
 		for attribute, definition := range r.ColumnMeta.Defaults {
 			affected := false
 			replayCasts(definition.Expression, func(d catalog.Cast) {
@@ -65,23 +65,23 @@ func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
 		if len(selected) == 0 {
 			continue // Indivisible generation/CHECK conflicts remain errors.
 		}
-		if s.ForeignDefaults == nil {
-			s.ForeignDefaults = make(map[ids.OID]map[int32]bool)
+		if s.foreignDefaults == nil {
+			s.foreignDefaults = make(map[ids.OID]map[int32]bool)
 		}
-		s.ForeignDefaults[oid] = selected
+		s.foreignDefaults[oid] = selected
 		c := dumpCollection{Capture: s.Capture}
 		edges, err := c.tableDumpPredecessors(r, &table.DumpRelation{DeferredDefinitions: selected})
 		if err != nil {
 			return err
 		}
-		server, err := (Resolver{}).Predecessor(s.Catalog, r.Foreign.Server, r.Address())
+		server, err := (Resolver{}).Predecessor(s.catalog, r.Foreign.Server, r.Address())
 		if err != nil {
 			return err
 		}
 		if !slices.Contains(edges.inline, server) {
 			edges.inline = append(edges.inline, server)
 		}
-		s.Graph[dump.Event{OID: oid}] = dump.DeclarationEvents(edges.inline)
+		s.graph[dump.Event{OID: oid}] = dump.DeclarationEvents(edges.inline)
 	}
 	return nil
 }

@@ -20,8 +20,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Schema is one ordinary namespace Dump creates.
-type Schema struct {
+// capturedSchema is one ordinary namespace Dump creates.
+type capturedSchema struct {
 	Name, Owner string
 	Configured  bool
 }
@@ -35,78 +35,103 @@ type ownedStatement struct {
 // schemaComment is a schema comment that differs from its baseline.
 type schemaComment struct{ Name, Text string }
 
-// Capture is everything Dump reads from the engine. The root fills it under
+// `Capture` is everything Dump reads from the engine. The root fills it under
 // Engine.mu and hands it over: after the unlock Dump reads only the capture,
 // sorting and completing it in place, and the root never reads it again.
 type Capture struct {
+	captureReads
+	captureObjects
+	captureSnapshots
+	capturePositions
+	captureOrder
+}
+
+// captureReads is copied from Source once in collection, read-only afterwards.
+type captureReads struct {
 	scope         DumpScope
 	bootstrapName string // Captured name for cluster-owned bootstrap directives.
-	// Catalog binds private key names until the terminal renames;
-	// OriginalCatalog keeps the captured names for later definitions and
+	// catalog binds private key names until the terminal renames;
+	// originalCatalog keeps the captured names for later definitions and
 	// values.
-	Catalog, OriginalCatalog   catalog.Read
-	OriginalRoles, DomainRoles authorization.Read
-	ConstraintReplay           *partition.ConstraintReplay
-	ACLOutput                  regobj.ACLItemOutput
-	InitialPrivileges          *InitialPrivilegesMetadata
-	ExternalRequirements       []fdw.ExternalRequirement
+	catalog, originalCatalog   catalog.Read
+	originalRoles, domainRoles authorization.Read
+	constraintReplay           *partition.ConstraintReplay
+	aclOutput                  regobj.ACLItemOutput
+	externalRequirements       []fdw.ExternalRequirement
+	originProgress             map[ids.OID]uint64
+}
 
-	// Preamble reconstructs bootstrap identity changes before ordinary
+// captureObjects is what the collectors found, rendered into sections.
+type captureObjects struct {
+	// preamble reconstructs bootstrap identity changes before ordinary
 	// namespaces are created.
-	Preamble              []string
-	Tablespaces           []*catalog.Tablespace // Renamed fixed-OID builtins only.
-	Schemas               []Schema
-	SchemaComments        []schemaComment
-	Sequences             []sequence.Dump
-	Domains               []*catalog.Type
-	Collations            []*catalog.Collation
-	Conversions           []*catalog.Conversion
-	Operators             []*catalog.Operator
-	AccessMethods         []*catalog.AccessMethod
-	OperatorFamilies      []catalog.Descriptor
+	preamble              []string
+	tablespaces           []*catalog.Tablespace // Renamed fixed-OID builtins only.
+	schemas               []capturedSchema
+	schemaComments        []schemaComment
+	sequenceDumps         []sequence.Dump
+	domains               []*catalog.Type
+	collations            []*catalog.Collation
+	conversions           []*catalog.Conversion
+	operators             []*catalog.Operator
+	accessMethods         []*catalog.AccessMethod
+	operatorFamilies      []catalog.Descriptor
 	operatorFamilyDrops   []index.OperatorFamilyMemberDrop
-	OwnedRoutines         []*catalog.Procedure
-	Transforms            []*catalog.Transform
-	EventTriggers         []*catalog.EventTrigger
-	Subscriptions         []*catalog.Subscription
-	ReplicationOrigins    []*catalog.ReplicationOrigin
-	OriginProgress        map[ids.OID]uint64
-	Publications          []*catalog.Publication
-	PublicationRelations  []*catalog.PublicationRelation
-	PublicationNamespaces []*catalog.PublicationNamespace
-	Dictionaries          []*catalog.TSDictionary
-	Templates             []*catalog.TSTemplate
-	Configurations        []*catalog.TSConfiguration
-	Parsers               []*catalog.TSParser
-	Statistics            []*catalog.Statistics
-	ExtendedStatistics    []storage.ExtendedStatisticsSnapshot
-	AttributeStatistics   []storage.AttributeStatisticsSnapshot
-	RelationStatistics    []storage.RelationStatisticsSnapshot
-	AuxiliaryForks        []storage.AuxiliaryForkSnapshot
-	GinIndexes            []index.GinDumpIndex
-	Providers             []providerReplay
-	Tables                []table.DumpRelation
-	LargeObjects          []*catalog.LargeObject // Separate class-local order, outside Graph's numeric keys.
-	Materialized          []table.DumpRelation
-	Views                 []ownedStatement
+	ownedRoutines         []*catalog.Procedure
+	transforms            []*catalog.Transform
+	eventTriggers         []*catalog.EventTrigger
+	subscriptions         []*catalog.Subscription
+	replicationOrigins    []*catalog.ReplicationOrigin
+	publications          []*catalog.Publication
+	publicationRelations  []*catalog.PublicationRelation
+	publicationNamespaces []*catalog.PublicationNamespace
+	dictionaries          []*catalog.TSDictionary
+	templates             []*catalog.TSTemplate
+	configurations        []*catalog.TSConfiguration
+	parsers               []*catalog.TSParser
+	statistics            []*catalog.Statistics
+	ginIndexes            []index.GinDumpIndex
+	providerReplays       []providerReplay
+	tables                []table.DumpRelation
+	largeObjects          []*catalog.LargeObject // Separate class-local order, outside graph's numeric keys.
+	materialized          []table.DumpRelation
+	views                 []ownedStatement
 	viewRoutineNames      map[ids.OID]viewRoutineReplay
-	Indexes               []ownedStatement
-	BrinMaintenance       []BrinDumpState
-	ViewIndices           map[ids.OID]int
-	TableIndices          map[ids.OID]int
-	IndexIndices          map[ids.OID]int
-	Composites            map[ids.OID]*catalog.Relation
-	Graph                 dump.Graph
-	ForeignDeclarations   map[ids.OID]dump.Statement
-	// ForeignTables retains declaration metadata only; never heap rows/frontiers.
-	ForeignTables map[ids.OID]table.DumpRelation
-	// Foreign defaults replay after every provider/name phase, independently
+	indexes               []ownedStatement
+	brinMaintenance       []brinDumpState
+	composites            map[ids.OID]*catalog.Relation
+	foreignDeclarations   map[ids.OID]dump.Statement
+	// foreignTables retains declaration metadata only; never heap rows/frontiers.
+	foreignTables map[ids.OID]table.DumpRelation
+}
+
+// captureSnapshots is taken by CaptureDump after collection.
+type captureSnapshots struct {
+	extendedStatistics  []storage.ExtendedStatisticsSnapshot
+	attributeStatistics []storage.AttributeStatisticsSnapshot
+	relationStatistics  []storage.RelationStatisticsSnapshot
+	auxiliaryForks      []storage.AuxiliaryForkSnapshot
+	initialPrivileges   *InitialPrivilegesMetadata
+}
+
+// capturePositions maps OID to position in tables, views and indexes.
+type capturePositions struct {
+	viewIndices  map[ids.OID]int
+	tableIndices map[ids.OID]int
+	indexIndices map[ids.OID]int
+}
+
+// captureOrder is the dependency graph and deferral sets that collection
+// starts and Dump completes.
+type captureOrder struct {
+	graph dump.Graph
+	// foreignDefaults replay after every provider/name phase, independently
 	// of ordinary table deferral and without physical rows or storage.
-	ForeignDefaults map[ids.OID]map[int32]bool
+	foreignDefaults map[ids.OID]map[int32]bool
 	// Deferral removes only eligible definitions' edges. Inline consumers keep
 	// their prerequisites, including providers shared with deferred defaults.
-	InlinePredecessors map[ids.OID][]ids.OID
-	DeferDefaults      bool
+	inlinePredecessors map[ids.OID][]ids.OID
+	deferDefaults      bool
 }
 
 // Dump orders a captured catalog and writes it to dst as a SQL script. It
@@ -115,7 +140,7 @@ type Capture struct {
 func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	// Enable exact literal rendering, but bootstrap only if an emitted value
 	// actually needs raw replay. Declared REAL columns alone require no helper.
-	ctx = regobj.Float4DumpContext(regobj.ACLItemOutputContext(ctx, capture.ACLOutput))
+	ctx = regobj.Float4DumpContext(regobj.ACLItemOutputContext(ctx, capture.aclOutput))
 	script, err := buildDumpScript(ctx, capture)
 	if err != nil {
 		return err
@@ -124,8 +149,8 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if len(script.storedGroups.foreignKeyModes) != 0 {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
-	if policy := capture.Catalog.CatalogOwner().Sepgsql; policy != nil {
-		requirement, err := captureSepgsqlRequirement(ctx, capture.OriginalCatalog)
+	if policy := capture.catalog.CatalogOwner().Sepgsql; policy != nil {
+		requirement, err := captureSepgsqlRequirement(ctx, capture.originalCatalog)
 		if err != nil {
 			return err
 		}
@@ -137,18 +162,18 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 			return err
 		}
 	}
-	for _, runtime := range capture.Catalog.CatalogOwner().HostRuntimes {
+	for _, runtime := range capture.catalog.CatalogOwner().HostRuntimes {
 		if err := w.emit(runtime.ReplayComment()); err != nil {
 			return err
 		}
 	}
-	for _, required := range capture.ExternalRequirements {
+	for _, required := range capture.externalRequirements {
 		if err := w.emit(required.Comment()); err != nil {
 			return err
 		}
 	}
 	if script.casts.rawFloat4 {
-		final, exists := capture.Catalog.Cast(sqltype.Xid, sqltype.Float4)
+		final, exists := capture.catalog.Cast(sqltype.Xid, sqltype.Float4)
 		if !exists || final.Method != "b" || script.casts.rawFinalDeferred {
 			if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 				return err

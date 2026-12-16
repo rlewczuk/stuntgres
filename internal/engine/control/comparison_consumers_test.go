@@ -51,12 +51,12 @@ func TestComparisonBindingDeclarationSites(t *testing.T) {
 			state := catalog.NewState(1)
 			state.SetDescriptor(relation.Address(), relation)
 			script := dumpScript{Capture: &Capture{}}
-			script.Catalog = catalog.NewRead(nil, state)
-			script.TableIndices = map[ids.OID]int{oid: 0}
-			script.Tables = []table.DumpRelation{{Descriptor: relation, Recipes: tc.recipes, RecipePlaceholders: tc.placeholders}}
+			script.catalog = catalog.NewRead(nil, state)
+			script.tableIndices = map[ids.OID]int{oid: 0}
+			script.tables = []table.DumpRelation{{Descriptor: relation, Recipes: tc.recipes, RecipePlaceholders: tc.placeholders}}
 			if tc.deferred {
-				script.DeferDefaults = true
-				script.Tables[0].DeferredDefinitions = map[int32]bool{1: true}
+				script.deferDefaults = true
+				script.tables[0].DeferredDefinitions = map[int32]bool{1: true}
 			}
 			got := map[string]castConsumer{}
 			err := script.visitBindingConsumers(func(site castConsumer, owner authorization.PrincipalRef, node expr.Expr) error {

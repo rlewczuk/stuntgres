@@ -84,17 +84,17 @@ func TestFDWDumpDeferredDefaults(t *testing.T) {
 					source.State.SetDescriptor(relation.Address(), relation)
 					source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 				}
-				capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), DeferDefaults: alreadyDeferred}
+				capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles}, captureOrder: captureOrder{graph: make(dump.Graph), deferDefaults: alreadyDeferred}}
 				collection := &dumpCollection{Capture: capture, source: source}
 				if err := collectForeignRelationDump(context.Background(), collection, consumer.Address(), consumer, relationDumpContext{}); err != nil {
 					t.Fatal(err)
 				}
-				if capture.DeferDefaults != alreadyDeferred {
+				if capture.deferDefaults != alreadyDeferred {
 					t.Fatal("foreign collection changed ordinary default deferral")
 				}
 				if inline || shared {
 					found := false
-					for _, predecessor := range capture.Graph[dump.Event{OID: consumer.Address().ObjectID}] {
+					for _, predecessor := range capture.graph[dump.Event{OID: consumer.Address().ObjectID}] {
 						if predecessor == (dump.Event{OID: provider.Address().ObjectID}) {
 							found = true
 						}

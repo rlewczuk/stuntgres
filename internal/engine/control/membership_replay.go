@@ -24,11 +24,11 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 		if node := nodes[d.Address()]; node != nil {
 			return node, nil
 		}
-		closure, err := catalog.ExtensionMemberClosure(s.Catalog, d)
+		closure, err := catalog.ExtensionMemberClosure(s.catalog, d)
 		if err != nil {
 			return nil, err
 		}
-		sql, err := extension.MemberSQL(s.Catalog, d)
+		sql, err := extension.MemberSQL(s.catalog, d)
 		if err != nil {
 			return nil, err
 		}
@@ -51,12 +51,12 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 		}
 		return nil
 	}
-	for address := range s.Catalog.ExtensionClaims() {
-		if err := addMember(s.Catalog.Get(address)); err != nil {
+	for address := range s.catalog.ExtensionClaims() {
+		if err := addMember(s.catalog.Get(address)); err != nil {
 			return nil, err
 		}
 	}
-	for _, d := range s.Catalog.UnseededDescriptors() {
+	for _, d := range s.catalog.UnseededDescriptors() {
 		if err := addMember(d); err != nil {
 			return nil, err
 		}
@@ -86,7 +86,7 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 			continue
 		}
 		if have != (ids.ObjectAddress{}) {
-			ext, ok := s.Catalog.Extension(have)
+			ext, ok := s.catalog.Extension(have)
 			if !ok {
 				return nil, extension.InvalidProviderDescriptor()
 			}
@@ -96,7 +96,7 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 			}
 		}
 		if want != (ids.ObjectAddress{}) {
-			ext, ok := s.Catalog.Extension(want)
+			ext, ok := s.catalog.Extension(want)
 			if !ok {
 				return nil, extension.InvalidProviderDescriptor()
 			}

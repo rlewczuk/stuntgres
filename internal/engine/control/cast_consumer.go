@@ -81,8 +81,8 @@ func replayCasts(node expr.Expr, add func(catalog.Cast)) bool {
 // Move only affected members to the existing real ALTER statement phases.
 func (s *dumpScript) separateCastConsumers() error {
 	var moved, generationSeeds map[ids.ObjectAddress]bool
-	for i := range s.Tables {
-		t := &s.Tables[i]
+	for i := range s.tables {
+		t := &s.tables[i]
 		type pair struct{ source, target sqltype.ID }
 		seen := make(map[pair]catalog.Cast)
 		conflicts := make(map[pair]bool)
@@ -128,7 +128,7 @@ func (s *dumpScript) separateCastConsumers() error {
 					t.DeferredDefinitions = make(map[int32]bool)
 				}
 				t.DeferredDefinitions[attribute] = true
-				s.DeferDefaults = true
+				s.deferDefaults = true
 			}
 		}
 		for _, c := range t.Descriptor.Constraints.Check {
@@ -141,10 +141,10 @@ func (s *dumpScript) separateCastConsumers() error {
 		}
 	}
 	if len(generationSeeds) != 0 {
-		table.PrepareGenerationPlaceholders(s.OriginalCatalog, s.Tables, generationSeeds)
+		table.PrepareGenerationPlaceholders(s.originalCatalog, s.tables, generationSeeds)
 	}
-	for i := range s.Tables {
-		t := &s.Tables[i]
+	for i := range s.tables {
+		t := &s.tables[i]
 		if !moved[t.Descriptor.Address()] && !(len(generationSeeds) != 0 && t.RecipePlaceholders) {
 			continue
 		}
@@ -153,7 +153,7 @@ func (s *dumpScript) separateCastConsumers() error {
 		}
 	}
 	s.casts.deferredDomainChecks = make(map[ids.OID]map[string]bool)
-	for _, domain := range s.Domains {
+	for _, domain := range s.domains {
 		oid := domain.Address().ObjectID
 		type pair struct{ source, target sqltype.ID }
 		seen := make(map[pair]catalog.Cast)
@@ -191,24 +191,24 @@ func (s *dumpScript) separateCastConsumers() error {
 }
 
 func (s *dumpScript) addSeparatedCheckEvents() error {
-	for i := range s.Tables {
-		t := &s.Tables[i]
+	for i := range s.tables {
+		t := &s.tables[i]
 		event := dump.Event{OID: t.Descriptor.Address().ObjectID, Phase: dump.InheritanceChecks}
 		recursive := false
 		for _, check := range t.Descriptor.Constraints.Check {
-			if check.NotValid || !t.DeferredChecks[check.Name] || !table.DumpCheckDeclaration(s.OriginalCatalog, t.Descriptor, check) {
+			if check.NotValid || !t.DeferredChecks[check.Name] || !table.DumpCheckDeclaration(s.originalCatalog, t.Descriptor, check) {
 				continue
 			}
-			s.Graph.Add(event, dump.Event{OID: event.OID})
+			s.graph.Add(event, dump.Event{OID: event.OID})
 			recursive = recursive || !t.RecipePlaceholders && !check.NoInherit
 			add := func(address ids.ObjectAddress) error {
-				oid, err := predecessor(s.Catalog, address, t.Descriptor.Address())
+				oid, err := predecessor(s.catalog, address, t.Descriptor.Address())
 				if err == nil && oid != 0 {
-					s.Graph.Add(event, dump.Event{OID: oid})
+					s.graph.Add(event, dump.Event{OID: oid})
 				}
 				return err
 			}
-			if err := regobj.ClassReplayReferences(s.Catalog, check.Expression, add); err != nil {
+			if err := regobj.ClassReplayReferences(s.catalog, check.Expression, add); err != nil {
 				return err
 			}
 			for _, dependency := range check.Dependencies {
@@ -216,21 +216,21 @@ func (s *dumpScript) addSeparatedCheckEvents() error {
 					return err
 				}
 			}
-			s.Graph.Add(dump.Event{OID: event.OID, Phase: dump.Rows}, event)
+			s.graph.Add(dump.Event{OID: event.OID, Phase: dump.Rows}, event)
 		}
-		if recursive && catalog.InheritanceHasChildren(s.OriginalCatalog, t.Descriptor.Address()) {
+		if recursive && catalog.InheritanceHasChildren(s.originalCatalog, t.Descriptor.Address()) {
 			// Use the ordinary executor's inheritance propagation. All intended
 			// descendants exist before ADD, and no affected row precedes CHECK.
 			seen := make(map[ids.ObjectAddress]bool)
 			var require func(*catalog.Relation)
 			require = func(parent *catalog.Relation) {
-				for _, child := range catalog.InheritanceChildren(s.OriginalCatalog, parent.Address()) {
+				for _, child := range catalog.InheritanceChildren(s.originalCatalog, parent.Address()) {
 					if seen[child.Address()] {
 						continue
 					}
 					seen[child.Address()] = true
-					s.Graph.Add(event, dump.Event{OID: child.Address().ObjectID})
-					s.Graph.Add(dump.Event{OID: child.Address().ObjectID, Phase: dump.Rows}, event)
+					s.graph.Add(event, dump.Event{OID: child.Address().ObjectID})
+					s.graph.Add(dump.Event{OID: child.Address().ObjectID, Phase: dump.Rows}, event)
 					require(child)
 				}
 			}
@@ -256,16 +256,16 @@ func (s *dumpScript) emitCastConsumer(w *dumpWriter, site castConsumer, owner st
 func (s *dumpScript) addSeparatedDomainCheckEvents() error {
 	for oid, names := range s.casts.deferredDomainChecks {
 		event := dump.Event{OID: oid, Phase: dump.DomainChecks}
-		s.Graph.Add(event, dump.Event{OID: oid})
-		for other := range s.Graph {
+		s.graph.Add(event, dump.Event{OID: oid})
+		for other := range s.graph {
 			if other.Phase == dump.TableCompletion {
-				s.Graph.Add(event, other)
+				s.graph.Add(event, other)
 			}
 		}
 		add := func(address ids.ObjectAddress) error {
-			provider, err := predecessor(s.Catalog, address, ids.ObjectAddress{})
+			provider, err := predecessor(s.catalog, address, ids.ObjectAddress{})
 			if err == nil && provider != 0 {
-				s.Graph.Add(event, dump.Event{OID: provider})
+				s.graph.Add(event, dump.Event{OID: provider})
 			}
 			return err
 		}
@@ -273,7 +273,7 @@ func (s *dumpScript) addSeparatedDomainCheckEvents() error {
 			if !names[check.Name] {
 				continue
 			}
-			if err := regobj.ClassReplayReferences(s.Catalog, check.Expression, add); err != nil {
+			if err := regobj.ClassReplayReferences(s.catalog, check.Expression, add); err != nil {
 				return err
 			}
 			for _, dependency := range check.Dependencies {
@@ -296,11 +296,11 @@ func (s *dumpScript) rebuildTableDeclarationEdges(t *table.DumpRelation) error {
 	}
 	oid := t.Descriptor.Address().ObjectID
 	predecessors := edges.inline
-	if s.InlinePredecessors == nil {
-		s.InlinePredecessors = make(map[ids.OID][]ids.OID)
+	if s.inlinePredecessors == nil {
+		s.inlinePredecessors = make(map[ids.OID][]ids.OID)
 	}
-	s.InlinePredecessors[oid] = edges.inline
-	if !s.DeferDefaults {
+	s.inlinePredecessors[oid] = edges.inline
+	if !s.deferDefaults {
 		predecessors = slices.Clone(predecessors)
 		for _, predecessor := range edges.deferred {
 			if !slices.Contains(predecessors, predecessor) {
@@ -308,6 +308,6 @@ func (s *dumpScript) rebuildTableDeclarationEdges(t *table.DumpRelation) error {
 			}
 		}
 	}
-	s.Graph[dump.Event{OID: oid}] = dump.DeclarationEvents(predecessors)
+	s.graph[dump.Event{OID: oid}] = dump.DeclarationEvents(predecessors)
 	return nil
 }

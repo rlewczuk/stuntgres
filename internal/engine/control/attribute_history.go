@@ -38,20 +38,20 @@ func attributeConsumerEvent(r *catalog.Relation) dump.Event {
 func (s *dumpScript) prepareAttributeHistory() error {
 	h := &attributeHistory{names: make(map[attributeSlot]string), origins: make(map[attributeSlot]attributeSlot), shared: make(map[attributeSlot][]attributeSlot)}
 	s.attributes.history = h
-	relations := make([]*catalog.Relation, 0, len(s.Tables)+len(s.ForeignTables))
+	relations := make([]*catalog.Relation, 0, len(s.tables)+len(s.foreignTables))
 	usedNames := make(map[string]bool)
-	for _, r := range s.OriginalCatalog.Relations() {
+	for _, r := range s.originalCatalog.Relations() {
 		for _, c := range r.Columns {
 			usedNames[c.Name] = true
 		}
 	}
-	for i := range s.Tables {
-		relations = append(relations, s.Tables[i].Descriptor)
+	for i := range s.tables {
+		relations = append(relations, s.tables[i].Descriptor)
 	}
-	for _, t := range s.ForeignTables {
+	for _, t := range s.foreignTables {
 		relations = append(relations, t.Descriptor)
 	}
-	identity := func(r *catalog.Relation) string { return s.OriginalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
+	identity := func(r *catalog.Relation) string { return s.originalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
 	slices.SortFunc(relations, func(a, b *catalog.Relation) int { return strings.Compare(identity(a), identity(b)) })
 	h.relations = relations
 	// Dropped source names/origins no longer exist. Choose a deterministic
@@ -79,7 +79,7 @@ func (s *dumpScript) prepareAttributeHistory() error {
 			}
 			var candidates []attributeSlot
 			for _, address := range parents {
-				parent := s.OriginalCatalog.MustRelation(address)
+				parent := s.originalCatalog.MustRelation(address)
 				for parentNumber := range parent.ColumnMeta.Dropped {
 					candidate := attributeSlot{parent.Address(), parentNumber}
 					if !used[candidate] {
@@ -88,7 +88,7 @@ func (s *dumpScript) prepareAttributeHistory() error {
 				}
 			}
 			slices.SortFunc(candidates, func(a, b attributeSlot) int {
-				if order := strings.Compare(identity(s.OriginalCatalog.MustRelation(a.Relation)), identity(s.OriginalCatalog.MustRelation(b.Relation))); order != 0 {
+				if order := strings.Compare(identity(s.originalCatalog.MustRelation(a.Relation)), identity(s.originalCatalog.MustRelation(b.Relation))); order != 0 {
 					return order
 				}
 				return int(a.Number - b.Number)
@@ -120,7 +120,7 @@ func (s *dumpScript) prepareAttributeHistory() error {
 			name := h.names[source]
 			if name == "" {
 				hash := fnv.New64a()
-				_, _ = hash.Write([]byte(identity(s.OriginalCatalog.MustRelation(source.Relation))))
+				_, _ = hash.Write([]byte(identity(s.originalCatalog.MustRelation(source.Relation))))
 				base := attributePlaceholderStem + strconv.FormatUint(hash.Sum64(), 16) + "_" + strconv.Itoa(int(source.Number))
 				name = base
 				for collision := 1; usedNames[name]; collision++ {
@@ -144,18 +144,18 @@ func (s *dumpScript) addAttributeRetirementEvents() {
 			continue
 		}
 		event := dump.Event{OID: source.Relation.ObjectID, Phase: dump.AttributeRetirement}
-		s.Graph.Add(event, dump.Event{OID: source.Relation.ObjectID})
-		s.Graph.Add(attributeConsumerEvent(s.OriginalCatalog.MustRelation(source.Relation)), event)
+		s.graph.Add(event, dump.Event{OID: source.Relation.ObjectID})
+		s.graph.Add(attributeConsumerEvent(s.originalCatalog.MustRelation(source.Relation)), event)
 		for _, slot := range participants {
-			s.Graph.Add(event, dump.Event{OID: slot.Relation.ObjectID})
-			s.Graph.Add(attributeConsumerEvent(s.OriginalCatalog.MustRelation(slot.Relation)), event)
+			s.graph.Add(event, dump.Event{OID: slot.Relation.ObjectID})
+			s.graph.Add(attributeConsumerEvent(s.originalCatalog.MustRelation(slot.Relation)), event)
 		}
 		// A child not participating in this synthetic retired origin must be
 		// created after retirement, so it cannot inherit an extra physical slot.
-		for _, child := range catalog.InheritanceChildren(s.OriginalCatalog, source.Relation) {
+		for _, child := range catalog.InheritanceChildren(s.originalCatalog, source.Relation) {
 			participates := slices.ContainsFunc(participants, func(slot attributeSlot) bool { return slot.Relation == child.Address() })
 			if !participates {
-				s.Graph.Add(dump.Event{OID: child.Address().ObjectID}, event)
+				s.graph.Add(dump.Event{OID: child.Address().ObjectID}, event)
 			}
 		}
 	}
@@ -177,7 +177,7 @@ func (s *dumpScript) emitLocalAttributeRetirements(w *dumpWriter, r *catalog.Rel
 		if len(s.attributes.history.shared[slot]) != 0 {
 			continue
 		}
-		qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+		qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 		if err := s.emitRetiredStorage(w, r, number); err != nil {
 			return err
 		}
@@ -189,12 +189,12 @@ func (s *dumpScript) emitLocalAttributeRetirements(w *dumpWriter, r *catalog.Rel
 }
 
 func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	r := s.OriginalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
-	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+	r := s.originalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
+	qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 	if schedule := s.attributes.schedules[r.Address()]; schedule != nil && event.Step != 0 {
 		op := schedule.events[event]
 		model := schedule.models[op.Relation]
-		qualified = catalog.QuoteIdentifier(s.OriginalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
+		qualified = catalog.QuoteIdentifier(s.originalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
 		for _, participant := range op.Participants {
 			if err := s.emitRetiredStorage(w, schedule.models[participant.Relation], participant.Number); err != nil {
 				return err
@@ -220,7 +220,7 @@ func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWrit
 			return err
 		}
 		for _, participant := range s.attributes.history.shared[slot] {
-			if err := s.emitRetiredStorage(w, s.OriginalCatalog.MustRelation(participant.Relation), participant.Number); err != nil {
+			if err := s.emitRetiredStorage(w, s.originalCatalog.MustRelation(participant.Relation), participant.Number); err != nil {
 				return err
 			}
 		}

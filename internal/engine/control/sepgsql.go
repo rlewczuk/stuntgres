@@ -133,7 +133,7 @@ func captureSepgsqlRequirement(ctx context.Context, view catalog.Read) (SepgsqlR
 	return out, ctx.Err()
 }
 func emitDumpSepgsql(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	view := s.OriginalCatalog
+	view := s.originalCatalog
 	policy := view.CatalogOwner().Sepgsql
 	if policy == nil {
 		return nil

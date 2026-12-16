@@ -30,23 +30,23 @@ func collectPublicationDump(ctx context.Context, c *dumpCollection, _ ids.Object
 	}
 	switch d := d.(type) {
 	case *catalog.Publication:
-		if err := (catalog.PublicationProvider{}).Validate(c.Catalog, d); err != nil {
+		if err := (catalog.PublicationProvider{}).Validate(c.catalog, d); err != nil {
 			return err
 		}
-		if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
+		if err := access.ValidateACL(c.originalRoles, d); err != nil {
 			return err
 		}
-		c.Publications = append(c.Publications, d)
+		c.publications = append(c.publications, d)
 	case *catalog.PublicationRelation:
-		if err := (catalog.PublicationRelationProvider{}).Validate(c.Catalog, d); err != nil {
+		if err := (catalog.PublicationRelationProvider{}).Validate(c.catalog, d); err != nil {
 			return err
 		}
-		c.PublicationRelations = append(c.PublicationRelations, d)
+		c.publicationRelations = append(c.publicationRelations, d)
 	case *catalog.PublicationNamespace:
-		if err := (catalog.PublicationNamespaceProvider{}).Validate(c.Catalog, d); err != nil {
+		if err := (catalog.PublicationNamespaceProvider{}).Validate(c.catalog, d); err != nil {
 			return err
 		}
-		c.PublicationNamespaces = append(c.PublicationNamespaces, d)
+		c.publicationNamespaces = append(c.publicationNamespaces, d)
 	default:
 		return fmt.Errorf("stuntgres: invalid publication dump descriptor")
 	}
@@ -57,11 +57,11 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(s.Publications) == 0 && len(s.PublicationRelations) == 0 && len(s.PublicationNamespaces) == 0 {
+	if len(s.publications) == 0 && len(s.publicationRelations) == 0 && len(s.publicationNamespaces) == 0 {
 		return nil
 	}
-	read := s.OriginalCatalog
-	bootstrap, err := s.OriginalRoles.Descriptor(read.CatalogOwner().Principals.Principal(10))
+	read := s.originalCatalog
+	bootstrap, err := s.originalRoles.Descriptor(read.CatalogOwner().Principals.Principal(10))
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 	// Keep explicit edges, including redundant schema-covered edges. Expanding
 	// effective tables would lose dynamic membership and absent column lists.
 	tables := make(map[ids.ObjectAddress][]string)
-	for _, m := range s.PublicationRelations {
+	for _, m := range s.publicationRelations {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 		tables[m.Publication] = append(tables[m.Publication], b.String())
 	}
 	schemas := make(map[ids.ObjectAddress][]string)
-	for _, m := range s.PublicationNamespaces {
+	for _, m := range s.publicationNamespaces {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -125,17 +125,17 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 		schemas[m.Publication] = append(schemas[m.Publication], catalog.QuoteIdentifier(ns.Name()))
 	}
 	var replay []publicationReplay
-	for _, p := range s.Publications {
+	for _, p := range s.publications {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if err := (catalog.PublicationProvider{}).Validate(read, p); err != nil {
 			return err
 		}
-		if err := access.ValidateACL(s.OriginalRoles, p); err != nil {
+		if err := access.ValidateACL(s.originalRoles, p); err != nil {
 			return err
 		}
-		owner, err := s.OriginalRoles.Descriptor(p.Owner)
+		owner, err := s.originalRoles.Descriptor(p.Owner)
 		if err != nil {
 			return err
 		}

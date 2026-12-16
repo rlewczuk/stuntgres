@@ -56,15 +56,15 @@ func dumpRowsAuthorityFixture(t *testing.T) (*dumpScript, dump.Event) {
 	}
 	event := dump.Event{OID: relation.Address().ObjectID, Phase: dump.Rows}
 	return &dumpScript{Capture: &Capture{
-		OriginalCatalog: source.Catalog,
-		Tables:          []table.DumpRelation{captured},
-		TableIndices:    map[ids.OID]int{event.OID: 0},
+		captureReads:     captureReads{originalCatalog: source.Catalog},
+		captureObjects:   captureObjects{tables: []table.DumpRelation{captured}},
+		capturePositions: capturePositions{tableIndices: map[ids.OID]int{event.OID: 0}},
 	}}, event
 }
 
 func TestDumpRowsAuthority(t *testing.T) {
 	script, event := dumpRowsAuthorityFixture(t)
-	before := script.Tables[0]
+	before := script.tables[0]
 	descriptor := *before.Descriptor
 	var out bytes.Buffer
 	w := dumpWriter{ctx: context.Background(), dst: &out, currentOwner: "prior_owner"}
@@ -75,7 +75,7 @@ func TestDumpRowsAuthority(t *testing.T) {
 	if out.String() != want || w.currentOwner != before.Owner {
 		t.Fatalf("captured visible row replay = %q owner=%q, want %q", out.String(), w.currentOwner, want)
 	}
-	if !reflect.DeepEqual(before, script.Tables[0]) || !reflect.DeepEqual(descriptor, *before.Descriptor) {
+	if !reflect.DeepEqual(before, script.tables[0]) || !reflect.DeepEqual(descriptor, *before.Descriptor) {
 		t.Fatal("row replay changed captured data, table identity or owner/ACL metadata")
 	}
 	const dependent = "CREATE VIEW public.dependent AS SELECT 1;\n"
@@ -95,9 +95,9 @@ func TestDumpRowsAuthorityEmptyAndCanceled(t *testing.T) {
 			defer cancel()
 			switch mode {
 			case "empty":
-				script.Tables[0].Versions = nil
+				script.tables[0].Versions = nil
 			case "invisible":
-				script.Tables[0].Frontier = 0
+				script.tables[0].Frontier = 0
 			case "canceled":
 				cancel()
 			}
@@ -158,7 +158,7 @@ func TestDumpRowsAuthorityCastWindow(t *testing.T) {
 	}
 	const owner = "SET SESSION AUTHORIZATION 'postgres';\n"
 	want := owner + create + "INSERT INTO \"public\".\"saved_rows\" VALUES (7);\n" + drop
-	if out.String() != want || w.currentOwner != script.Tables[0].Owner {
+	if out.String() != want || w.currentOwner != script.tables[0].Owner {
 		t.Fatal("row replay crossed its event cast window or leaked authority", out.String(), w.currentOwner)
 	}
 }

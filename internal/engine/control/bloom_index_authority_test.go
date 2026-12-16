@@ -22,10 +22,10 @@ func TestBloomDumpIndexAuthority(t *testing.T) {
 	}
 	state.SetDescriptor(descriptor.Address(), descriptor)
 	view := catalog.NewRead(&catalog.Owner{}, state)
-	script := &dumpScript{Capture: &Capture{
-		Catalog: view, OriginalCatalog: view,
-		ConstraintReplay: &partition.ConstraintReplay{Occupied: make(map[ids.ObjectAddress]map[string]bool)},
-	}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{
+		catalog: view, originalCatalog: view,
+		constraintReplay: &partition.ConstraintReplay{Occupied: make(map[ids.ObjectAddress]map[string]bool)},
+	}}}
 	const definition = "CREATE INDEX bloom_index ON public.t USING bloom(i);\n"
 	index := ownedStatement{Owner: "Owned 'role", SQL: definition}
 	const restored = "SET SESSION AUTHORIZATION 'Owned ''role';\n"
@@ -36,7 +36,7 @@ func TestBloomDumpIndexAuthority(t *testing.T) {
 		if err := emitDumpIndex(script, &w, descriptor.Address().ObjectID, index); err != nil {
 			t.Fatal(err)
 		}
-		if out.String() != want || w.currentOwner != index.Owner || !script.ConstraintReplay.Occupied[descriptor.Namespace()][descriptor.Name()] {
+		if out.String() != want || w.currentOwner != index.Owner || !script.constraintReplay.Occupied[descriptor.Namespace()][descriptor.Name()] {
 			t.Fatalf("index definition authority = %q owner=%q, want %q", out.String(), w.currentOwner, want)
 		}
 		const dependent = "CREATE VIEW public.v AS SELECT 1;\n"
@@ -67,7 +67,7 @@ func TestBloomDumpIndexOptionsAuthority(t *testing.T) {
 	}
 	descriptor.StorageOptions.Base = []catalog.RelationOption{{Name: "length", Text: "7", Kind: catalog.RelationOptionInteger, Integer: 7}}
 	source.State.SetDescriptor(descriptor.Address(), descriptor)
-	script := &dumpScript{Capture: &Capture{OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{originalCatalog: source.Catalog, domainRoles: source.DomainRoles}}}
 	var out bytes.Buffer
 	w := dumpWriter{ctx: context.Background(), dst: &out, currentOwner: "postgres"}
 	if err := emitDumpIndexOptions(context.Background(), script, &w); err != nil {

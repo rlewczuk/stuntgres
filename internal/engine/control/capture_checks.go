@@ -20,12 +20,6 @@ const (
 	ClusterFinalDatabaseDump
 )
 
-// CheckPortable rejects catalog state not representable by the supported SQL
-// stream before any writer output.
-func CheckPortable(state *catalog.State) error {
-	return FixtureDump.CheckPortable(state)
-}
-
 func (scope DumpScope) CheckPortable(state *catalog.State) error {
 	if catalog.NewRead(nil, state).HasMultiplePersistentDefaults() {
 		return fmt.Errorf("stuntgres: multiple default operator classes cannot be dumped")

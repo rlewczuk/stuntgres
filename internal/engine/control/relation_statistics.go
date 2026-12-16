@@ -6,7 +6,7 @@ import (
 )
 
 func emitDumpRelationStatistics(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range s.RelationStatistics {
+	for _, record := range s.relationStatistics {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

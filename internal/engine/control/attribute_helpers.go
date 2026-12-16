@@ -57,12 +57,12 @@ func (s *dumpScript) attributeModels(component []*catalog.Relation) ([]*catalog.
 		}
 		slices.Sort(orphaned)
 		hash := fnv.New64a()
-		_, _ = hash.Write([]byte(s.OriginalCatalog.Get(source.Namespace()).Name() + "." + source.Name()))
+		_, _ = hash.Write([]byte(s.originalCatalog.Get(source.Namespace()).Name() + "." + source.Name()))
 		base := attributeHelperStem + strconv.FormatUint(hash.Sum64(), 16)
 		name := base
 		for n := 1; ; n++ {
 			key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: source.Namespace(), Name: name}
-			if s.OriginalCatalog.NameAddress(key) == (ids.ObjectAddress{}) && !used[key] {
+			if s.originalCatalog.NameAddress(key) == (ids.ObjectAddress{}) && !used[key] {
 				used[key] = true
 				break
 			}
@@ -107,14 +107,14 @@ func (s *dumpScript) attributeModels(component []*catalog.Relation) ([]*catalog.
 
 func (s *dumpScript) emitHelperOperation(ctx context.Context, w *dumpWriter, plan *attributeSchedule, op attributeOperation, event dump.Event) error {
 	model := plan.models[op.Relation]
-	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
+	qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
 	switch op.Kind {
 	case 'c':
 		return w.emit("CREATE TABLE " + qualified + " ();\n")
 	case 'n':
 		parent := plan.models[op.Helper]
 		return w.emit(
-			"ALTER TABLE " + qualified + " NO INHERIT " + catalog.QuoteIdentifier(s.OriginalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
+			"ALTER TABLE " + qualified + " NO INHERIT " + catalog.QuoteIdentifier(s.originalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
 				parent.Name(),
 			) + ";\n",
 		)

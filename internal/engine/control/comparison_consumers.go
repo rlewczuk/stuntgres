@@ -56,8 +56,8 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 		}, true)
 		return failure
 	}
-	for _, descriptor := range s.Catalog.UnseededDescriptors() {
-		if ns, ok := s.Catalog.Namespace(descriptor.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
+	for _, descriptor := range s.catalog.UnseededDescriptors() {
+		if ns, ok := s.catalog.Namespace(descriptor.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}
 		event := dump.Event{OID: descriptor.Address().ObjectID}
@@ -82,23 +82,23 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 					}
 				}
 			}
-			at, tableExists := s.TableIndices[event.OID]
+			at, tableExists := s.tableIndices[event.OID]
 			for attribute, def := range d.ColumnMeta.Defaults {
 				site := castConsumer{Event: event}
 				if tableExists {
-					provenance := s.Tables[at].ColumnProvenance(attribute)
-					if !provenance.ExplicitDefault && !(s.DeferDefaults && s.Tables[at].DeferredDefinitions[attribute]) {
+					provenance := s.tables[at].ColumnProvenance(attribute)
+					if !provenance.ExplicitDefault && !(s.deferDefaults && s.tables[at].DeferredDefinitions[attribute]) {
 						continue
 					}
 					if !provenance.Local {
 						site.Attribute = attribute
 					}
 				}
-				if tableExists && s.DeferDefaults && s.Tables[at].DeferredDefinitions[attribute] {
+				if tableExists && s.deferDefaults && s.tables[at].DeferredDefinitions[attribute] {
 					site.Event.Phase = dump.Defaults
 					site.Attribute = attribute
 				}
-				if d.Foreign != nil && s.ForeignDefaults[event.OID][attribute] {
+				if d.Foreign != nil && s.foreignDefaults[event.OID][attribute] {
 					site.Attribute = attribute
 					site.ForeignDefault = true
 				}
@@ -110,8 +110,8 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 			for attribute, generation := range d.ColumnMeta.Generations {
 				site := castConsumer{Event: event}
 				if tableExists {
-					provenance := s.Tables[at].ColumnProvenance(attribute)
-					if s.Tables[at].RecipePlaceholders {
+					provenance := s.tables[at].ColumnProvenance(attribute)
+					if s.tables[at].RecipePlaceholders {
 						site.Event.Phase = dump.InheritanceRecipes
 						site.Attribute = attribute
 					} else if !provenance.Local || !provenance.ExplicitGeneration {
@@ -124,14 +124,14 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 				}
 			}
 			for _, check := range d.Constraints.Check {
-				if !table.DumpCheckDeclaration(s.OriginalCatalog, d, check) {
+				if !table.DumpCheckDeclaration(s.originalCatalog, d, check) {
 					continue
 				}
 				site := castConsumer{Event: event}
 				if check.NotValid {
 					site.Event.Phase = dump.InvalidConstraints
 					site.Check = check.Name
-				} else if tableExists && s.Tables[at].DeferredChecks[check.Name] {
+				} else if tableExists && s.tables[at].DeferredChecks[check.Name] {
 					site.Event.Phase = dump.InheritanceChecks
 					site.Check = check.Name
 				}
@@ -196,13 +196,13 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 
 func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 	err := s.visitBindingConsumers(func(site castConsumer, owner authorization.PrincipalRef, node expr.Expr) error {
-		namespace, err := stored.ComparisonBindingNamespace(s.Catalog, node, func(procedure *catalog.Procedure) error {
-			oid, err := predecessor(s.Catalog, procedure.Address(), ids.ObjectAddress{})
+		namespace, err := stored.ComparisonBindingNamespace(s.catalog, node, func(procedure *catalog.Procedure) error {
+			oid, err := predecessor(s.catalog, procedure.Address(), ids.ObjectAddress{})
 			if err != nil {
 				return err
 			}
-			if _, ordered := s.Graph[site.Event]; ordered && oid != 0 {
-				s.Graph.Add(site.Event, dump.Event{OID: oid})
+			if _, ordered := s.graph[site.Event]; ordered && oid != 0 {
+				s.graph.Add(site.Event, dump.Event{OID: oid})
 			}
 			return nil
 		})
@@ -212,7 +212,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 		if namespace == (ids.ObjectAddress{}) {
 			return nil
 		}
-		if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner, namespace); err != nil {
+		if err := checkComparisonNamespace(ctx, s.catalog, s.domainRoles, owner, namespace); err != nil {
 			return err
 		}
 		if old := s.casts.comparisonBindings[site]; old != nil {
@@ -225,12 +225,12 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 			s.casts.comparisonBindings = make(map[castConsumer]*dump.DefinitionBinding)
 		}
 		s.casts.comparisonBindings[site] = &dump.DefinitionBinding{CubeNamespace: namespace}
-		oid, err := predecessor(s.Catalog, namespace, ids.ObjectAddress{})
+		oid, err := predecessor(s.catalog, namespace, ids.ObjectAddress{})
 		if err != nil {
 			return err
 		}
-		if _, ordered := s.Graph[site.Event]; ordered && oid != 0 {
-			s.Graph.Add(site.Event, dump.Event{OID: oid})
+		if _, ordered := s.graph[site.Event]; ordered && oid != 0 {
+			s.graph.Add(site.Event, dump.Event{OID: oid})
 		}
 		return nil
 	})
@@ -242,11 +242,11 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 			if group.Binding == nil {
 				continue
 			}
-			owner, exists := s.DomainRoles.Lookup(group.Owner)
+			owner, exists := s.domainRoles.Lookup(group.Owner)
 			if !exists {
 				return invalidComparisonContext()
 			}
-			if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner.Ref, group.Binding.CubeNamespace); err != nil {
+			if err := checkComparisonNamespace(ctx, s.catalog, s.domainRoles, owner.Ref, group.Binding.CubeNamespace); err != nil {
 				return err
 			}
 		}
@@ -255,5 +255,5 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 }
 
 func (s *dumpScript) emitBound(w *dumpWriter, site castConsumer, sql string) error {
-	return w.emitDefinition(s.Catalog, dump.Statement{SQL: sql, Binding: s.casts.comparisonBindings[site]})
+	return w.emitDefinition(s.catalog, dump.Statement{SQL: sql, Binding: s.casts.comparisonBindings[site]})
 }

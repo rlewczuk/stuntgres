@@ -51,7 +51,7 @@ type providerReplay struct {
 }
 
 func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
-	ns, ok := c.Catalog.Namespace(p.Namespace())
+	ns, ok := c.catalog.Namespace(p.Namespace())
 	if !ok {
 		return fmt.Errorf("stuntgres: missing provider namespace")
 	}
@@ -71,7 +71,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		// multirange constructor to its parent range's CREATE TYPE event.
 		r.original = r.current
 		var err error
-		r.readyAfter, err = (Resolver{}).Predecessor(c.Catalog, catalog.RangeConstructorOwner(p), p.Address())
+		r.readyAfter, err = (Resolver{}).Predecessor(c.catalog, catalog.RangeConstructorOwner(p), p.Address())
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		r.original = providerKey{ns.Name(), name, signature}
 	} else if p.SnowballHelper != catalog.NoSnowballHelper {
 		name, signature := p.SnowballHelper.Declaration()
-		originalNS := c.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+		originalNS := c.catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 		r.original = providerKey{originalNS.Name(), name, signature}
 	} else if p.HostHandler != nil {
 		name := p.HostHandler.HandlerName()
@@ -116,7 +116,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		if !ok {
 			return fmt.Errorf("stuntgres: missing released provider identity")
 		}
-		originalNS, ok := c.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
+		originalNS, ok := c.catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
 		if !ok {
 			return fmt.Errorf("stuntgres: missing released provider namespace")
 		}
@@ -129,7 +129,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		r.ownerChanged = false
 	}
 	if r.ownerChanged {
-		owner, err := c.DomainRoles.Descriptor(p.Owner)
+		owner, err := c.domainRoles.Descriptor(p.Owner)
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 			if err != nil {
 				return fmt.Errorf("stuntgres: invalid provider signature: %w", err)
 			}
-			_, ok := c.Catalog.LookupType(sqltype.ID(id))
+			_, ok := c.catalog.LookupType(sqltype.ID(id))
 			if !ok {
 				return fmt.Errorf("stuntgres: missing provider argument type")
 			}
@@ -153,11 +153,11 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 			if args.Len() != 0 {
 				args.WriteString(", ")
 			}
-			args.WriteString(regobj.TypeSpelling(c.Catalog, nil, ids.OID(id)))
+			args.WriteString(regobj.TypeSpelling(c.catalog, nil, ids.OID(id)))
 		}
 		r.arguments = args.String()
 	}
-	c.Providers = append(c.Providers, r)
+	c.providerReplays = append(c.providerReplays, r)
 	return nil
 }
 
@@ -412,7 +412,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 	var early []providerReplay
 	var hostProviders []providerReplay
 	byEvent := make(map[ids.OID][]providerReplay)
-	for _, p := range s.Providers {
+	for _, p := range s.providerReplays {
 		if p.hostConversion {
 			hostProviders = append(hostProviders, p)
 			continue
@@ -425,7 +425,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 	}
 	s.providers.eventStatements = make(map[ids.OID][]string, len(byEvent))
 	for oid, providers := range byEvent {
-		if _, exists := s.Graph[dump.Event{OID: oid}]; !exists {
+		if _, exists := s.graph[dump.Event{OID: oid}]; !exists {
 			return fmt.Errorf("stuntgres: missing generated provider declaration event")
 		}
 		statements, err := planProviderReplay(providers)
@@ -447,7 +447,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 		return err
 	}
 	statements = append(statements, configurationStatements...)
-	retirements, err := s.snowballSeedRetirements(ctx, s.Catalog.SnowballSeedDefaults())
+	retirements, err := s.snowballSeedRetirements(ctx, s.catalog.SnowballSeedDefaults())
 	if err != nil {
 		return err
 	}

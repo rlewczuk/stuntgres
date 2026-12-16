@@ -32,21 +32,21 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 	if oid, err := predecessor(view, cast.Address(), ids.ObjectAddress{}); err != nil || oid != cast.OID {
 		t.Fatal("ordinary cast member must depend on its actual SQL creator", oid, err)
 	}
-	s := &dumpScript{Capture: &Capture{Catalog: view, Graph: make(dump.Graph)}, events: dumpEvents{declarations: make(map[ids.OID]dump.Statement)}}
+	s := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: view}, captureOrder: captureOrder{graph: make(dump.Graph)}}, events: dumpEvents{declarations: make(map[ids.OID]dump.Statement)}}
 	if err := s.castEvents(); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := s.Graph[dump.Event{OID: cast.OID}]; !exists {
+	if _, exists := s.graph[dump.Event{OID: cast.OID}]; !exists {
 		t.Fatal("ordinary cast membership suppressed its SQL creator event")
 	}
-	if predecessors := s.Graph[dump.Event{OID: cast.OID}]; len(predecessors) != 0 {
+	if predecessors := s.graph[dump.Event{OID: cast.OID}]; len(predecessors) != 0 {
 		t.Fatal("builtin endpoints acquired a creator or mutable membership edge", predecessors)
 	}
 	// A missing endpoint is a real corrupt source, not an implicit builtin
 	// creator or a dependency satisfied by the receiving extension.
 	incomplete := catalog.CloneState(view.State())
 	incomplete.RemoveDescriptor(fdwUnitAddress(ids.TypeClassID, ids.OID(cast.Target)))
-	broken := &dumpScript{Capture: &Capture{Catalog: view.WithState(incomplete), Graph: make(dump.Graph)}}
+	broken := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: view.WithState(incomplete)}, captureOrder: captureOrder{graph: make(dump.Graph)}}}
 	if err := broken.castEvents(); err == nil {
 		t.Fatal("ordinary cast with a missing endpoint acquired a replay event")
 	}

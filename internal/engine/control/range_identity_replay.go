@@ -55,7 +55,7 @@ func (s *dumpScript) beforeTypeCreate(root, companion *catalog.Type) (typedef.Ty
 	for {
 		p.serial++
 		schema = "__stuntgres_range_work_" + strconv.FormatUint(p.serial, 10)
-		if s.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
+		if s.catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
 			break
 		}
 	}
@@ -118,7 +118,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		}
 		statements = append(
 			statements,
-			"ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(parent.Namespace()).Name())+";\n",
+			"ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.catalog.MustNamespace(parent.Namespace()).Name())+";\n",
 		)
 	}
 	// All five constructors have genuine INTERNAL dependencies on the live
@@ -128,14 +128,14 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 	if len(procedures) != 5 {
 		return fmt.Errorf("stuntgres: incomplete generated range constructor family")
 	}
-	bootstrap := s.DomainRoles.BootstrapRef()
-	if _, err := s.DomainRoles.Descriptor(bootstrap); err != nil {
+	bootstrap := s.domainRoles.BootstrapRef()
+	if _, err := s.domainRoles.Descriptor(bootstrap); err != nil {
 		return fmt.Errorf("stuntgres: missing bootstrap routine owner")
 	}
 	var moves []providerReplay
 	forms := map[catalog.RangeConstructorForm]bool{}
 	for _, procedure := range procedures {
-		if err := catalog.ValidateRangeConstructor(s.Catalog, procedure); err != nil {
+		if err := catalog.ValidateRangeConstructor(s.catalog, procedure); err != nil {
 			return err
 		}
 		constructor := procedure.RangeConstructor
@@ -147,11 +147,11 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		if constructor.Type.IsMultirange() {
 			canonical = creation.coordinates.Companion.Name
 		}
-		identity, err := extension.OwnerIdentity(s.Catalog, procedure)
+		identity, err := extension.OwnerIdentity(s.catalog, procedure)
 		if err != nil {
 			return err
 		}
-		owner, err := s.DomainRoles.Descriptor(procedure.Owner)
+		owner, err := s.domainRoles.Descriptor(procedure.Owner)
 		if err != nil {
 			return err
 		}

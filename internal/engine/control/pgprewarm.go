@@ -6,7 +6,7 @@ import (
 )
 
 func emitDumpAuxiliaryForks(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range s.AuxiliaryForks {
+	for _, record := range s.auxiliaryForks {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

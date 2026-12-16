@@ -13,7 +13,7 @@ import (
 // prepareHostReplay diffs genuine source declarations against the immutable
 // destination bootstrap inventory. No callback or source numeric OID is emitted.
 func (s *dumpScript) prepareHostReplay() error {
-	view := s.Catalog
+	view := s.catalog
 	if len(view.CatalogOwner().HostRuntimes) == 0 {
 		return nil
 	}

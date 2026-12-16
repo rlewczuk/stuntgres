@@ -51,7 +51,7 @@ func emitRelationColumnStorage(s *dumpScript, w *dumpWriter, r *catalog.Relation
 	if s.attributes.deferredColumnStorage[r.Address()] {
 		return nil
 	}
-	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+	qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 	for i, column := range r.Columns {
 		value := r.ColumnStorage(i)
 		// Inherited constructors can carry nondefault policies. Explicit default
@@ -84,7 +84,7 @@ func emitDumpDeferredColumnStorage(ctx context.Context, s *dumpScript, w *dumpWr
 		}
 	}
 	identity := func(r *catalog.Relation) string {
-		return catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+		return catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 	}
 	slices.SortFunc(relations, func(a, b *catalog.Relation) int { return strings.Compare(identity(a), identity(b)) })
 	if len(relations) == 0 {
@@ -135,7 +135,7 @@ func (s *dumpScript) emitRetiredStorage(w *dumpWriter, r *catalog.Relation, numb
 	if s.retiredAttributeType(r, number) == "pg_catalog.int4" {
 		return nil
 	}
-	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+	qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 	return emitColumnProperties(
 		w,
 		qualified,
@@ -148,13 +148,13 @@ func (s *dumpScript) emitRetiredStorage(w *dumpWriter, r *catalog.Relation, numb
 
 func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error {
 	indexes := make([]*catalog.Relation, 0)
-	for _, r := range s.OriginalCatalog.Relations() {
-		if r.SQLIndex != nil && !catalog.IsCatalogIndex(r) && !temporaryDumpObject(s.OriginalCatalog.State(), r) {
+	for _, r := range s.originalCatalog.Relations() {
+		if r.SQLIndex != nil && !catalog.IsCatalogIndex(r) && !temporaryDumpObject(s.originalCatalog.State(), r) {
 			indexes = append(indexes, r)
 		}
 	}
 	identity := func(r *catalog.Relation) string {
-		return catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+		return catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 	}
 	slices.SortFunc(indexes, func(a, b *catalog.Relation) int {
 		if identity(a) < identity(b) {
@@ -167,7 +167,7 @@ func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error
 	})
 	authority := false
 	for _, r := range indexes {
-		parent := s.OriginalCatalog.MustRelation(r.SQLIndex.Parent)
+		parent := s.originalCatalog.MustRelation(r.SQLIndex.Parent)
 		// CREATE derives simple attribute labels from the current parent names.
 		// A table rename does not rename attributes of existing indexes. Include
 		// duplicate and expression labels conservatively instead of rebinding.
@@ -233,7 +233,7 @@ func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error
 		for i := range r.Columns {
 			value := r.ColumnStorage(i)
 			if !s.attributes.deferredColumnStorage[parent.Address()] {
-				predicted, err := index.ConstructorColumnStorage(s.OriginalCatalog, parent, r, i)
+				predicted, err := index.ConstructorColumnStorage(s.originalCatalog, parent, r, i)
 				if err != nil {
 					return err
 				}

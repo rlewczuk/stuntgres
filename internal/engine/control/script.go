@@ -153,7 +153,7 @@ type dumpAttributes struct {
 func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error) {
 	s := &dumpScript{Capture: capture}
 	var err error
-	slices.SortFunc(s.Tablespaces, func(a, b *catalog.Tablespace) int {
+	slices.SortFunc(s.tablespaces, func(a, b *catalog.Tablespace) int {
 		if a.Address().ObjectID < b.Address().ObjectID {
 			return -1
 		}
@@ -162,7 +162,7 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 		}
 		return 0
 	})
-	for _, tablespace := range s.Tablespaces {
+	for _, tablespace := range s.tablespaces {
 		for _, builtin := range catalog.BuiltinTablespaces {
 			if builtin.OID == tablespace.Address().ObjectID {
 				s.tablespaceStatements = append(
@@ -173,19 +173,19 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 			}
 		}
 	}
-	if s.storedGroups.policies, err = stored.PolicyDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.policies, err = stored.PolicyDumpGroups(ctx, s.originalCatalog, s.originalRoles); err != nil {
 		return nil, err
 	}
-	if s.storedGroups.rules, err = stored.RuleDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.rules, err = stored.RuleDumpGroups(ctx, s.originalCatalog, s.originalRoles); err != nil {
 		return nil, err
 	}
-	if s.storedGroups.triggers, err = stored.TriggerDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.triggers, err = stored.TriggerDumpGroups(ctx, s.originalCatalog, s.originalRoles); err != nil {
 		return nil, err
 	}
-	if s.storedGroups.foreignKeyModes, err = stored.ForeignKeyModeRecords(ctx, s.OriginalCatalog); err != nil {
+	if s.storedGroups.foreignKeyModes, err = stored.ForeignKeyModeRecords(ctx, s.originalCatalog); err != nil {
 		return nil, err
 	}
-	if s.storedGroups.security, err = stored.RowSecurityDumpGroups(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.storedGroups.security, err = stored.RowSecurityDumpGroups(ctx, s.catalog, s.domainRoles); err != nil {
 		return nil, err
 	}
 	if err := s.separateCastConsumers(); err != nil {
@@ -219,7 +219,7 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 	if err := s.renderDeclarations(ctx, viewOrder); err != nil {
 		return nil, err
 	}
-	s.sequences.creation, s.sequences.completion = sequence.DumpStatements(s.Sequences)
+	s.sequences.creation, s.sequences.completion = sequence.DumpStatements(s.sequenceDumps)
 	if s.largeObjectRecords, err = prepareLargeObjectDump(ctx, s.Capture); err != nil {
 		return nil, err
 	}
@@ -245,23 +245,23 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 // and every referenced provider exist after the ordinary event/name phases.
 // Render now so even a late default failure precedes the first output byte.
 func (s *dumpScript) renderForeignDefaults(ctx context.Context) error {
-	if len(s.ForeignDefaults) == 0 {
+	if len(s.foreignDefaults) == 0 {
 		return nil
 	}
 	for _, event := range s.events.order {
-		selected := s.ForeignDefaults[event.OID]
+		selected := s.foreignDefaults[event.OID]
 		if event.Phase != dump.Declaration || len(selected) == 0 {
 			continue
 		}
-		r := s.OriginalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
-		namespace := s.OriginalCatalog.Get(r.Namespace())
+		r := s.originalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
+		namespace := s.originalCatalog.Get(r.Namespace())
 		qualified := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(r.Name())
 		for i, column := range r.Columns {
 			attribute := r.Attributes[i]
 			if !selected[attribute] {
 				continue
 			}
-			text, err := stored.DefaultSQL(ctx, s.OriginalCatalog, r.ColumnMeta.Defaults[attribute].Expression)
+			text, err := stored.DefaultSQL(ctx, s.originalCatalog, r.ColumnMeta.Defaults[attribute].Expression)
 			if err != nil {
 				return err
 			}
@@ -277,36 +277,36 @@ func (s *dumpScript) renderForeignDefaults(ctx context.Context) error {
 // addDeclarationEdges adds the domain, operator and SQL routine declarations
 // to the graph and rewrites relation predecessors to their column sources.
 func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
-	s.types.domainNodes = make(map[ids.OID]*catalog.Type, len(s.Domains))
-	for _, method := range s.AccessMethods {
+	s.types.domainNodes = make(map[ids.OID]*catalog.Type, len(s.domains))
+	for _, method := range s.accessMethods {
 		event := dump.Event{OID: method.Address().ObjectID}
-		s.Graph[event] = nil
+		s.graph[event] = nil
 		for _, dependency := range catalog.AccessMethodDependencies(method) {
-			id, err := (Resolver{}).Predecessor(s.Catalog, dependency.Address, method.Address())
+			id, err := (Resolver{}).Predecessor(s.catalog, dependency.Address, method.Address())
 			if err != nil {
 				return err
 			}
 			if id != 0 {
-				s.Graph[event] = append(s.Graph[event], dump.Event{OID: id})
+				s.graph[event] = append(s.graph[event], dump.Event{OID: id})
 			}
 		}
 	}
-	for _, d := range s.Domains {
+	for _, d := range s.domains {
 		id := d.Address().ObjectID
 		s.types.domainNodes[id] = d
-		s.Graph[dump.Event{OID: id}] = nil
+		s.graph[dump.Event{OID: id}] = nil
 		for _, dependency := range catalog.RangeDependencies(d) {
-			predecessor, err := (Resolver{}).Predecessor(s.Catalog, dependency, d.Address())
+			predecessor, err := (Resolver{}).Predecessor(s.catalog, dependency, d.Address())
 			if err != nil {
 				return err
 			}
 			if predecessor != 0 {
-				s.Graph[dump.Event{OID: id}] = append(s.Graph[dump.Event{OID: id}], dump.Event{OID: predecessor})
+				s.graph[dump.Event{OID: id}] = append(s.graph[dump.Event{OID: id}], dump.Event{OID: predecessor})
 			}
 		}
 		if d.SQLType.IsDomain() {
 			predecessor, err := Resolver{}.Predecessor(
-				s.Catalog,
+				s.catalog,
 				ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.SQLType.DomainBase().Type.ID())},
 				d.Address(),
 			)
@@ -314,17 +314,17 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 				return err
 			}
 			if predecessor != 0 {
-				s.Graph[dump.Event{OID: id}] = []dump.Event{{OID: predecessor}}
+				s.graph[dump.Event{OID: id}] = []dump.Event{{OID: predecessor}}
 			}
 			if d.DomainDefault != nil {
 				for _, dependency := range d.DomainDefault.Dependencies {
-					predecessor, err := Resolver{}.Predecessor(s.Catalog, dependency.Address, d.Address())
+					predecessor, err := Resolver{}.Predecessor(s.catalog, dependency.Address, d.Address())
 					if err != nil {
 						return err
 					}
 					event, dependencyEvent := dump.Event{OID: id}, dump.Event{OID: predecessor}
-					if predecessor != 0 && !slices.Contains(s.Graph[event], dependencyEvent) {
-						s.Graph[event] = append(s.Graph[event], dependencyEvent)
+					if predecessor != 0 && !slices.Contains(s.graph[event], dependencyEvent) {
+						s.graph[event] = append(s.graph[event], dependencyEvent)
 					}
 				}
 			}
@@ -333,14 +333,14 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 					continue
 				}
 				for _, dependency := range check.Dependencies {
-					predecessor, err := Resolver{}.Predecessor(s.Catalog, dependency.Ref.Address, d.Address())
+					predecessor, err := Resolver{}.Predecessor(s.catalog, dependency.Ref.Address, d.Address())
 					if err != nil {
 						return err
 					}
 					event := dump.Event{OID: id}
 					dependencyEvent := dump.Event{OID: predecessor}
-					if predecessor != 0 && !slices.Contains(s.Graph[event], dependencyEvent) {
-						s.Graph[event] = append(s.Graph[event], dependencyEvent)
+					if predecessor != 0 && !slices.Contains(s.graph[event], dependencyEvent) {
+						s.graph[event] = append(s.graph[event], dependencyEvent)
 					}
 				}
 			}
@@ -348,15 +348,15 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 		// Resolve genuine codec identities in the captured catalog, not the
 		// presentation-only type generations used to render final names.
 		var dependencyErr error
-		if err := pgcatalog.VisitTypeProcedureDependencies(ctx, s.OriginalCatalog, s.OriginalCatalog.MustType(d.Address()), func(address ids.ObjectAddress) bool {
-			predecessor, err := (Resolver{}).Predecessor(s.Catalog, address, d.Address())
+		if err := pgcatalog.VisitTypeProcedureDependencies(ctx, s.originalCatalog, s.originalCatalog.MustType(d.Address()), func(address ids.ObjectAddress) bool {
+			predecessor, err := (Resolver{}).Predecessor(s.catalog, address, d.Address())
 			if err != nil {
 				dependencyErr = err
 				return false
 			}
 			event, dependencyEvent := dump.Event{OID: id}, dump.Event{OID: predecessor}
-			if predecessor != 0 && !slices.Contains(s.Graph[event], dependencyEvent) {
-				s.Graph[event] = append(s.Graph[event], dependencyEvent)
+			if predecessor != 0 && !slices.Contains(s.graph[event], dependencyEvent) {
+				s.graph[event] = append(s.graph[event], dependencyEvent)
 			}
 			return true
 		}); err != nil {
@@ -366,16 +366,16 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 			return dependencyErr
 		}
 	}
-	if err := index.OperatorFamilyDumpEvents(Resolver{}, s.Catalog, s.OperatorFamilies, s.Graph); err != nil {
+	if err := index.OperatorFamilyDumpEvents(Resolver{}, s.catalog, s.operatorFamilies, s.graph); err != nil {
 		return err
 	}
-	if err := routine.OperatorDumpDependencies(Resolver{}, s.Catalog, s.Operators, s.Graph); err != nil {
+	if err := routine.OperatorDumpDependencies(Resolver{}, s.catalog, s.operators, s.graph); err != nil {
 		return err
 	}
 	// Reconstruct final links, not allocation history: asymmetric links remain
 	// in CREATE, reciprocal defined links finish in endpoint-local ALTER events.
-	routine.OperatorDumpEvents(s.Catalog, s.Operators, s.Graph)
-	if err := routine.RoutineDumpEvents(Resolver{}, s.Catalog, s.OwnedRoutines, s.Graph); err != nil {
+	routine.OperatorDumpEvents(s.catalog, s.operators, s.graph)
+	if err := routine.RoutineDumpEvents(Resolver{}, s.catalog, s.ownedRoutines, s.graph); err != nil {
 		return err
 	}
 	if err := s.castEvents(); err != nil {
@@ -384,18 +384,18 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 	if err := s.transformEvents(); err != nil {
 		return err
 	}
-	for event, predecessors := range s.Graph {
+	for event, predecessors := range s.graph {
 		id := event.OID
-		relation, ok := s.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id})
+		relation, ok := s.catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id})
 		if !ok {
 			continue
 		}
-		columns, err := ColumnPredecessors(s.Catalog, relation, dump.DeclarationIDs(predecessors))
+		columns, err := ColumnPredecessors(s.catalog, relation, dump.DeclarationIDs(predecessors))
 		if err != nil {
 			return err
 		}
 		if relation.TableMethod != 0 {
-			method, ok := s.Catalog.AccessMethod(relation.TableMethod)
+			method, ok := s.catalog.AccessMethod(relation.TableMethod)
 			if !ok {
 				return fmt.Errorf("stuntgres: missing table method declaration")
 			}
@@ -403,13 +403,13 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 				columns = append(columns, method.Address().ObjectID)
 			}
 		}
-		s.Graph[event] = dump.DeclarationEvents(columns)
-		if inline, ok := s.InlinePredecessors[id]; ok {
-			inline, err = ColumnPredecessors(s.Catalog, relation, inline)
+		s.graph[event] = dump.DeclarationEvents(columns)
+		if inline, ok := s.inlinePredecessors[id]; ok {
+			inline, err = ColumnPredecessors(s.catalog, relation, inline)
 			if err != nil {
 				return err
 			}
-			s.InlinePredecessors[id] = inline
+			s.inlinePredecessors[id] = inline
 		}
 	}
 	return nil
@@ -419,35 +419,35 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 // the seeded ones a changed catalog must recreate.
 func (s *dumpScript) renderTypeStatements(ctx context.Context) error {
 	var err error
-	if s.seeds.collationStatements, err = typedef.CollationDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Collations); err != nil {
+	if s.seeds.collationStatements, err = typedef.CollationDumpStatements(ctx, s.catalog, s.domainRoles, s.collations); err != nil {
 		return err
 	}
-	if s.seeds.statements, err = typedef.CollationSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.seeds.statements, err = typedef.CollationSeedDumpStatements(ctx, s.catalog, s.domainRoles); err != nil {
 		return err
 	}
-	if s.seeds.conversionStatements, s.seeds.conversionSchemas, err = typedef.ConversionDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Conversions); err != nil {
+	if s.seeds.conversionStatements, s.seeds.conversionSchemas, err = typedef.ConversionDumpStatements(ctx, s.catalog, s.domainRoles, s.conversions); err != nil {
 		return err
 	}
-	if s.seeds.conversionSeeds, err = typedef.ConversionSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.seeds.conversionSeeds, err = typedef.ConversionSeedDumpStatements(ctx, s.catalog, s.domainRoles); err != nil {
 		return err
 	}
-	s.seeds.familySeeds, s.seeds.familySeedFinal, err = index.OperatorFamilySeedDumpStatements(ctx, s.Catalog, s.DomainRoles, s.OperatorFamilies)
+	s.seeds.familySeeds, s.seeds.familySeedFinal, err = index.OperatorFamilySeedDumpStatements(ctx, s.catalog, s.domainRoles, s.operatorFamilies)
 	return err
 }
 
 // order sorts the declarations, decides default deferral, adds the later
 // phases and sorts every event. It returns the declaration order.
 func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
-	if s.DeferDefaults {
-		for oid, predecessors := range s.InlinePredecessors {
+	if s.deferDefaults {
+		for oid, predecessors := range s.inlinePredecessors {
 			event := dump.Event{OID: oid}
 			deferred := dump.DeclarationEvents(predecessors)
-			for _, dependency := range s.Graph[event] {
+			for _, dependency := range s.graph[event] {
 				if dependency.Phase == dump.TransformCompletion {
 					deferred = append(deferred, dependency)
 				}
 			}
-			s.Graph[event] = deferred
+			s.graph[event] = deferred
 		}
 	}
 	if err := s.orderExtensionTypes(ctx); err != nil {
@@ -456,47 +456,47 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 	// Capture collision-remap provenance from the same immutable snapshot as
 	// the graph, before any dump-private naming substitutions.
 	var priorities map[ids.OID]ids.OID
-	for address, priority := range s.OriginalCatalog.State().DumpPriorities() {
-		if _, emitted := s.Graph[dump.Event{OID: address.ObjectID}]; emitted {
+	for address, priority := range s.originalCatalog.State().DumpPriorities() {
+		if _, emitted := s.graph[dump.Event{OID: address.ObjectID}]; emitted {
 			if priorities == nil {
 				priorities = make(map[ids.OID]ids.OID)
 			}
 			priorities[address.ObjectID] = priority
 		}
 	}
-	if err := table.PhysicalNotNullDumpDependencies(Resolver{}, s.OriginalCatalog, s.Graph); err != nil {
+	if err := table.PhysicalNotNullDumpDependencies(Resolver{}, s.originalCatalog, s.graph); err != nil {
 		return nil, err
 	}
-	routine.NormalizeOperatorDumpPredecessors(s.Catalog, s.Graph)
-	declarationOrder, err := dump.Order(ctx, s.Graph, priorities)
-	if err != nil && !s.DeferDefaults && ctx.Err() == nil && len(s.InlinePredecessors) != 0 {
-		for oid, predecessors := range s.InlinePredecessors {
+	routine.NormalizeOperatorDumpPredecessors(s.catalog, s.graph)
+	declarationOrder, err := dump.Order(ctx, s.graph, priorities)
+	if err != nil && !s.deferDefaults && ctx.Err() == nil && len(s.inlinePredecessors) != 0 {
+		for oid, predecessors := range s.inlinePredecessors {
 			event := dump.Event{OID: oid}
 			deferred := dump.DeclarationEvents(predecessors)
-			for _, dependency := range s.Graph[event] {
+			for _, dependency := range s.graph[event] {
 				if dependency.Phase == dump.TransformCompletion {
 					deferred = append(deferred, dependency)
 				}
 			}
-			s.Graph[event] = deferred
+			s.graph[event] = deferred
 		}
-		if err := table.PhysicalNotNullDumpDependencies(Resolver{}, s.OriginalCatalog, s.Graph); err != nil {
+		if err := table.PhysicalNotNullDumpDependencies(Resolver{}, s.originalCatalog, s.graph); err != nil {
 			return nil, err
 		}
-		routine.NormalizeOperatorDumpPredecessors(s.Catalog, s.Graph)
-		declarationOrder, err = dump.Order(ctx, s.Graph, priorities)
-		s.DeferDefaults = err == nil
+		routine.NormalizeOperatorDumpPredecessors(s.catalog, s.graph)
+		declarationOrder, err = dump.Order(ctx, s.graph, priorities)
+		s.deferDefaults = err == nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	for i := range s.Tables {
-		if err := s.Tables[i].PrepareInheritedRecipes(s.OriginalCatalog); err != nil {
+	for i := range s.tables {
+		if err := s.tables[i].PrepareInheritedRecipes(s.originalCatalog); err != nil {
 			return nil, err
 		}
 	}
 	s.installAttributeScheduleGraph()
-	declarationOrder, err = dump.Order(ctx, s.Graph, priorities)
+	declarationOrder, err = dump.Order(ctx, s.graph, priorities)
 	if err != nil {
 		return nil, err
 	}
@@ -506,23 +506,23 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 	// NOT VALID CHECK must finish before its conflicting final row exists.
 	phaseDeclarations := make([]dump.Event, 0, len(viewOrder))
 	for _, oid := range viewOrder {
-		if _, statistics := s.Catalog.Statistics(ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid}); statistics {
+		if _, statistics := s.catalog.Statistics(ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid}); statistics {
 			continue
 		}
-		if _, cast := s.Catalog.Descriptor(ids.ObjectAddress{ClassID: ids.CastClassID, ObjectID: oid}); !cast {
+		if _, cast := s.catalog.Descriptor(ids.ObjectAddress{ClassID: ids.CastClassID, ObjectID: oid}); !cast {
 			phaseDeclarations = append(phaseDeclarations, dump.Event{OID: oid})
 		}
 	}
 	if err := partition.DumpEvents(
 		ctx,
 		Resolver{},
-		s.OriginalCatalog,
-		s.Graph,
+		s.originalCatalog,
+		s.graph,
 		phaseDeclarations,
-		s.Tables,
-		s.IndexIndices,
-		s.ConstraintReplay,
-		s.DeferDefaults,
+		s.tables,
+		s.indexIndices,
+		s.constraintReplay,
+		s.deferDefaults,
 	); err != nil {
 		return nil, err
 	}
@@ -530,11 +530,11 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 	if err := s.addSeparatedCheckEvents(); err != nil {
 		return nil, err
 	}
-	s.events.invalidReplay, err = partition.InvalidDumpEvents(Resolver{}, s.OriginalCatalog, s.Graph, s.IndexIndices, s.Tables)
+	s.events.invalidReplay, err = partition.InvalidDumpEvents(Resolver{}, s.originalCatalog, s.graph, s.indexIndices, s.tables)
 	if err != nil {
 		return nil, err
 	}
-	if err := regobj.DomainInvalidDumpEvents(ctx, Resolver{}, s.Catalog, s.Graph, s.types.domainNodes); err != nil {
+	if err := regobj.DomainInvalidDumpEvents(ctx, Resolver{}, s.catalog, s.graph, s.types.domainNodes); err != nil {
 		return nil, err
 	}
 	if err := s.addSeparatedDomainCheckEvents(); err != nil {
@@ -550,12 +550,12 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 	if err := s.prepareComparisonBindings(ctx); err != nil {
 		return nil, err
 	}
-	routine.NormalizeOperatorDumpPredecessors(s.Catalog, s.Graph)
-	lateRows := partition.ForeignKeyReplayRows(s.OriginalCatalog, s.Tables)
-	if err := partition.CompleteEmptyInvalidDumpEvents(ctx, s.OriginalCatalog, s.Graph, priorities, lateRows, s.IndexIndices, s.events.invalidReplay); err != nil {
+	routine.NormalizeOperatorDumpPredecessors(s.catalog, s.graph)
+	lateRows := partition.ForeignKeyReplayRows(s.originalCatalog, s.tables)
+	if err := partition.CompleteEmptyInvalidDumpEvents(ctx, s.originalCatalog, s.graph, priorities, lateRows, s.indexIndices, s.events.invalidReplay); err != nil {
 		return nil, err
 	}
-	if s.events.order, err = dump.OrderWithLateRows(ctx, s.Graph, priorities, lateRows); err != nil {
+	if s.events.order, err = dump.OrderWithLateRows(ctx, s.graph, priorities, lateRows); err != nil {
 		return nil, err
 	}
 	return viewOrder, nil
@@ -593,19 +593,19 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	if s.events.declarations, err = typedef.MixedDumpStatements(
 		ctx,
 		Presenter{},
-		s.Catalog,
-		s.DomainRoles,
+		s.catalog,
+		s.domainRoles,
 		viewOrder,
 		domains,
-		s.Composites,
+		s.composites,
 		replay,
 		s.beforeTypeCreate,
 		s.ordinaryTypeArrayReplay,
 	); err != nil {
 		return err
 	}
-	for oid, statement := range s.ForeignDeclarations {
-		if _, foreign := s.ForeignTables[oid]; foreign {
+	for oid, statement := range s.foreignDeclarations {
+		if _, foreign := s.foreignTables[oid]; foreign {
 			statement.SQL, err = s.foreignTableDeclaration(ctx, oid)
 			if err != nil {
 				return err
@@ -617,59 +617,59 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		statement.Owner = s.bootstrapOwner()
 		s.events.declarations[oid] = statement
 	}
-	for _, template := range s.Templates {
-		declaration, err := extension.TemplateDumpStatement(s.Catalog, template)
+	for _, template := range s.templates {
+		declaration, err := extension.TemplateDumpStatement(s.catalog, template)
 		if err != nil {
 			return err
 		}
 		s.events.declarations[template.Address().ObjectID] = declaration
 	}
-	for _, dictionary := range s.Dictionaries {
-		declaration, err := extension.DictionaryDumpStatement(s.Catalog, s.DomainRoles, dictionary)
+	for _, dictionary := range s.dictionaries {
+		declaration, err := extension.DictionaryDumpStatement(s.catalog, s.domainRoles, dictionary)
 		if err != nil {
 			return err
 		}
 		s.events.declarations[dictionary.Address().ObjectID] = declaration
 	}
-	for _, statistics := range s.Statistics {
-		declaration, err := statisticsDumpStatement(s.Catalog, s.DomainRoles, statistics)
+	for _, statistics := range s.statistics {
+		declaration, err := statisticsDumpStatement(s.catalog, s.domainRoles, statistics)
 		if err != nil {
 			return err
 		}
 		s.events.declarations[statistics.Address().ObjectID] = declaration
 	}
-	for _, parser := range s.Parsers {
-		declaration, err := parserDumpStatement(s.Catalog, parser)
+	for _, parser := range s.parsers {
+		declaration, err := parserDumpStatement(s.catalog, parser)
 		if err != nil {
 			return err
 		}
 		declaration.Owner = s.bootstrapOwner()
 		s.events.declarations[parser.Address().ObjectID] = declaration
 	}
-	for _, config := range s.Configurations {
-		declaration, err := configurationDumpStatement(s.Catalog, s.DomainRoles, config)
+	for _, config := range s.configurations {
+		declaration, err := configurationDumpStatement(s.catalog, s.domainRoles, config)
 		if err != nil {
 			return err
 		}
 		s.events.declarations[config.Address().ObjectID] = declaration
 	}
-	for _, pair := range s.Transforms {
-		declaration, err := routine.TransformDumpStatement(s.Catalog, pair, pair.Runtime != nil)
+	for _, pair := range s.transforms {
+		declaration, err := routine.TransformDumpStatement(s.catalog, pair, pair.Runtime != nil)
 		if err != nil {
 			return err
 		}
 		declaration.Owner = s.bootstrapOwner()
 		s.events.declarations[pair.Address().ObjectID] = declaration
 	}
-	for _, d := range s.OwnedRoutines {
-		declaration, err := routine.RoutineDumpStatement(Presenter{}, s.Catalog, s.DomainRoles, d)
+	for _, d := range s.ownedRoutines {
+		declaration, err := routine.RoutineDumpStatement(Presenter{}, s.catalog, s.domainRoles, d)
 		if err != nil {
 			return err
 		}
 		s.events.declarations[d.Address().ObjectID] = declaration
 	}
-	for _, method := range s.AccessMethods {
-		text, err := index.AccessMethodSQL(s.Catalog, method)
+	for _, method := range s.accessMethods {
+		text, err := index.AccessMethodSQL(s.catalog, method)
 		if err != nil {
 			return err
 		}
@@ -678,10 +678,10 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	if err := s.castDeclarations(); err != nil {
 		return err
 	}
-	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.OperatorFamilies, s.events.declarations); err != nil {
+	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.catalog, s.domainRoles, s.operatorFamilies, s.events.declarations); err != nil {
 		return err
 	}
-	for _, family := range s.OperatorFamilies {
+	for _, family := range s.operatorFamilies {
 		oid := family.Address().ObjectID
 		if declaration, ok := s.events.declarations[oid]; ok {
 			declaration.Owner = s.bootstrapOwner()
@@ -692,8 +692,8 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 		// Keep the graph event so ordinary consumers can still depend on it.
 		s.events.declarations[oid] = dump.Statement{Owner: s.bootstrapOwner()}
 	}
-	s.seeds.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.Operators, s.events.declarations)
-	for _, operator := range s.Operators {
+	s.seeds.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.catalog, s.domainRoles, s.operators, s.events.declarations)
+	for _, operator := range s.operators {
 		oid := operator.Address().ObjectID
 		if declaration, ok := s.events.declarations[oid]; ok {
 			declaration.Owner = s.bootstrapOwner()

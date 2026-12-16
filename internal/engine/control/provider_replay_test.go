@@ -141,9 +141,9 @@ func TestProviderReplayEmissionPrerequisites(t *testing.T) {
 	ctx := context.Background()
 	source, _, _, _ := fdwUnitSource()
 	s := &dumpScript{Capture: &Capture{
-		Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
-		Views:       []ownedStatement{{"postgres", "CREATE EXTENSION dependency;\n"}, {"postgres", "CREATE EXTENSION dependent;\n"}},
-		ViewIndices: map[ids.OID]int{10: 0, 20: 1},
+		captureReads:     captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog},
+		captureObjects:   captureObjects{views: []ownedStatement{{"postgres", "CREATE EXTENSION dependency;\n"}, {"postgres", "CREATE EXTENSION dependent;\n"}}},
+		capturePositions: capturePositions{viewIndices: map[ids.OID]int{10: 0, 20: 1}},
 	}, events: dumpEvents{order: []dump.Event{{OID: 10}, {OID: 20}, {OID: 30}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: "", 20: ""}, statements: []string{"CREATE EXTENSION dependency;\n", "CREATE EXTENSION dependent;\n", "ALTER FUNCTION public.digest(text,text) RENAME TO digest_new;\n"}, metadata: []string{"-- dependency owners\n", "-- dependent owners\n"}}}
 	w := &dumpWriter{ctx: ctx, dst: &out}
 	if err := emitDumpProviderReplay(ctx, s, w); err != nil {
@@ -192,9 +192,9 @@ func TestProviderReplayInstalledTypeOrdering(t *testing.T) {
 			alter := "ALTER FUNCTION isbn_src.isn_out(" + argument + ") RENAME TO moved_output;\n"
 			source, _, _, _ := fdwUnitSource()
 			s := &dumpScript{Capture: &Capture{
-				Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
-				Views:       []ownedStatement{{"postgres", "CREATE EXTENSION isn SCHEMA isbn_src;\n"}},
-				ViewIndices: map[ids.OID]int{10: 0},
+				captureReads:     captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog},
+				captureObjects:   captureObjects{views: []ownedStatement{{"postgres", "CREATE EXTENSION isn SCHEMA isbn_src;\n"}}},
+				capturePositions: capturePositions{viewIndices: map[ids.OID]int{10: 0}},
 			}, events: dumpEvents{order: []dump.Event{{OID: 10}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: ""}, statements: []string{"CREATE EXTENSION isn SCHEMA isbn_src;\n", schedule, alter}, metadata: []string{"-- member owners\n"}}}
 			w := &dumpWriter{ctx: ctx, dst: &out}
 			if err := emitDumpProviderReplay(ctx, s, w); err != nil {
@@ -245,11 +245,11 @@ func TestProviderReplayRejectsExplicitACL(t *testing.T) {
 	p.ACL.Explicit = true
 	source.State.SetDescriptor(p.Address(), p)
 	source.State.BindName(catalog.DescriptorNameKey(p), p.Address())
-	c := &dumpCollection{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, source: source}
-	if err := c.collectProvider(p); err != nil || len(c.Providers) != 1 {
+	c := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, source: source}
+	if err := c.collectProvider(p); err != nil || len(c.providerReplays) != 1 {
 		t.Fatalf("valid explicit ACL provider capture=%v", err)
 	}
-	if c.Providers[0].current.name != "abs" {
+	if c.providerReplays[0].current.name != "abs" {
 		t.Fatal("ACL capture changed provider identity")
 	}
 	broken := *p
@@ -352,11 +352,11 @@ func TestProviderReplayInternalIdentityArguments(t *testing.T) {
 	handler.Owner = recipient.Ref
 	source.State.SetDescriptor(handler.Address(), handler)
 	source.State.BindName(catalog.DescriptorNameKey(handler), handler.Address())
-	collection := &dumpCollection{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, source: source}
+	collection := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, source: source}
 	if err := collectProcedureDump(context.Background(), collection, handler.Address(), handler); err != nil {
 		t.Fatal(err)
 	}
-	statements, err := planProviderReplay(collection.Providers)
+	statements, err := planProviderReplay(collection.providerReplays)
 	want := []string{"ALTER FUNCTION \"pg_catalog\".\"bthandler\"(pg_catalog.internal) OWNER TO \"pg_monitor\";\n"}
 	if err != nil || !slices.Equal(statements, want) {
 		t.Fatalf("internal identity replay=%q, %v; want %q", statements, err, want)
@@ -368,11 +368,11 @@ func TestProviderReplayInternalIdentityArguments(t *testing.T) {
 	missingSource := source
 	missingSource.State = missing
 	missingSource.Catalog = source.Catalog.WithState(missing)
-	broken := &dumpCollection{Capture: &Capture{Catalog: missingSource.Catalog, DomainRoles: source.DomainRoles}, source: missingSource}
+	broken := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: missingSource.Catalog, domainRoles: source.DomainRoles}}, source: missingSource}
 	if err := collectProcedureDump(context.Background(), broken, handler.Address(), handler); err == nil || err.Error() != "stuntgres: missing provider argument type" {
 		t.Fatalf("missing internal identity accepted: %v", err)
 	}
-	if len(broken.Providers) != 0 {
+	if len(broken.providerReplays) != 0 {
 		t.Fatal("missing identity entered replay")
 	}
 }
@@ -409,22 +409,22 @@ func TestProviderReplayCanonicalMetadataCapture(t *testing.T) {
 		original := seed
 		source.State.SetDescriptor(original.Address(), &original)
 		source.State.BindName(catalog.DescriptorNameKey(&original), original.Address())
-		c := &dumpCollection{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, source: source}
+		c := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, source: source}
 		if err := collectProcedureDump(context.Background(), c, original.Address(), &original); err != nil {
 			t.Fatal(err)
 		}
-		unchanged, err := planProviderReplay(c.Providers)
+		unchanged, err := planProviderReplay(c.providerReplays)
 		if err != nil || len(unchanged) != 0 {
 			t.Fatalf("seed cost became a patch: %q, %v", unchanged, err)
 		}
 		patched := original
 		patched.Parallel, patched.Cost = 'r', 9
 		source.State.SetDescriptor(patched.Address(), &patched)
-		c.Providers = nil
+		c.providerReplays = nil
 		if err := collectProcedureDump(context.Background(), c, patched.Address(), &patched); err != nil {
 			t.Fatal(err)
 		}
-		got, err := planProviderReplay(c.Providers)
+		got, err := planProviderReplay(c.providerReplays)
 		want := []string{
 			"ALTER FUNCTION \"pg_catalog\".\"abs\"(integer) PARALLEL RESTRICTED;\n",
 			"ALTER FUNCTION \"pg_catalog\".\"abs\"(integer) COST 9;\n",
@@ -457,11 +457,11 @@ func TestProviderReplayNativeIndexCanonicalMetadata(t *testing.T) {
 				t.Helper()
 				source.State.SetDescriptor(p.Address(), p)
 				source.State.BindName(catalog.DescriptorNameKey(p), p.Address())
-				c := &dumpCollection{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, source: source}
+				c := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, source: source}
 				if err := collectProcedureDump(context.Background(), c, p.Address(), p); err != nil {
 					t.Fatal(err)
 				}
-				statements, err := planProviderReplay(c.Providers)
+				statements, err := planProviderReplay(c.providerReplays)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -516,7 +516,7 @@ func TestProviderReplayPLHandlerMetadata(t *testing.T) {
 		state.SetDescriptor(address, &patched)
 	}
 	current := source.Catalog.WithState(state)
-	c := &dumpCollection{Capture: &Capture{Catalog: current, DomainRoles: source.DomainRoles}, source: source}
+	c := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: current, domainRoles: source.DomainRoles}}, source: source}
 	for _, kind := range []catalog.PLHandler{catalog.PLCallHandler, catalog.PLInlineHandler, catalog.PLValidator} {
 		name, signature, _ := kind.Declaration()
 		address := current.NameAddress(ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID), Name: name, Signature: string(signature)})
@@ -524,10 +524,10 @@ func TestProviderReplayPLHandlerMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(c.Providers) != 0 {
+	if len(c.providerReplays) != 0 {
 		t.Fatal("installed handlers entered builtin provider replay")
 	}
-	script := &dumpScript{Capture: &Capture{Catalog: current, OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: current, originalCatalog: source.Catalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -557,8 +557,11 @@ func TestProviderReplayConstructorDeclarationBoundary(t *testing.T) {
 	source := snowballUnitSource(t)
 	p := replayProvider("public", "custom_range", "public", "custom_range")
 	p.cost, p.parallel, p.readyAfter = 9, 'r', 99000
-	s := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Providers: []providerReplay{p},
-		Graph: dump.Graph{dump.Event{OID: 99000}: nil}}, events: dumpEvents{order: []dump.Event{{OID: 99000}}}}
+	s := &dumpScript{Capture: &Capture{
+		captureReads:   captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles},
+		captureObjects: captureObjects{providerReplays: []providerReplay{p}},
+		captureOrder:   captureOrder{graph: dump.Graph{dump.Event{OID: 99000}: nil}},
+	}, events: dumpEvents{order: []dump.Event{{OID: 99000}}}}
 	if err := s.prepareProviderReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -579,7 +582,7 @@ func TestProviderReplayConstructorDeclarationBoundary(t *testing.T) {
 	if created < 0 || owned <= created || metadata <= owned {
 		t.Fatalf("constructor metadata did not follow real creation and current owner finalization: %q", text)
 	}
-	delete(s.Graph, dump.Event{OID: 99000})
+	delete(s.graph, dump.Event{OID: 99000})
 	if err := s.prepareProviderReplay(context.Background()); err == nil {
 		t.Fatal("constructor with missing installation event accepted")
 	}
@@ -592,11 +595,11 @@ func TestProviderReplayForeignMetadata(t *testing.T) {
 	patched := *original
 	patched.Parallel, patched.Cost = 'r', 9
 	source.State.SetDescriptor(patched.Address(), &patched)
-	c := &dumpCollection{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, source: source}
+	c := &dumpCollection{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, source: source}
 	if err := collectProcedureDump(context.Background(), c, patched.Address(), &patched); err != nil {
 		t.Fatal(err)
 	}
-	got, err := planProviderReplay(c.Providers)
+	got, err := planProviderReplay(c.providerReplays)
 	want := []string{
 		"ALTER FUNCTION \"cap\"\"schema\".\"actual\"\"validator\"(pg_catalog.text[], pg_catalog.oid) PARALLEL RESTRICTED;\n",
 		"ALTER FUNCTION \"cap\"\"schema\".\"actual\"\"validator\"(pg_catalog.text[], pg_catalog.oid) COST 9;\n",

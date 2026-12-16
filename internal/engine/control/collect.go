@@ -21,9 +21,9 @@ import (
 )
 
 // Source is what the Collect tables read: the capture's catalog and role
-// reads, the generation recipe plan, and locked engine state. The root fills
-// it under Engine.mu and calls CaptureDump inside that window; it never outlives
-// the window.
+// reads, the generation recipe plan, and locked engine state. Its reads become
+// the capture's captureReads. The root fills it under Engine.mu and calls
+// CaptureDump inside that window; it never outlives the window.
 type Source struct {
 	Scope DumpScope
 	// Catalog, OriginalCatalog, the two role reads, ConstraintReplay and
@@ -55,27 +55,27 @@ type Source struct {
 // initial privileges inventory. The root calls it once, under Engine.mu;
 // nothing else fills a Capture.
 func CaptureDump(ctx context.Context, source Source) (*Capture, error) {
-	capture, err := Collect(ctx, source)
+	capture, err := collectCapture(ctx, source)
 	if err != nil {
 		return nil, err
 	}
-	capture.ExtendedStatistics, err = storage.CaptureExtendedStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
+	capture.extendedStatistics, err = storage.CaptureExtendedStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
 	if err != nil {
 		return nil, err
 	}
-	capture.AttributeStatistics, err = storage.CaptureAttributeStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
+	capture.attributeStatistics, err = storage.CaptureAttributeStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
 	if err != nil {
 		return nil, err
 	}
-	capture.RelationStatistics, err = storage.CaptureRelationStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata)
+	capture.relationStatistics, err = storage.CaptureRelationStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata)
 	if err != nil {
 		return nil, err
 	}
-	capture.AuxiliaryForks, err = storage.CaptureAuxiliaryForkSnapshots(ctx, source.OriginalCatalog, source.Relations)
+	capture.auxiliaryForks, err = storage.CaptureAuxiliaryForkSnapshots(ctx, source.OriginalCatalog, source.Relations)
 	if err != nil {
 		return nil, err
 	}
-	capture.InitialPrivileges, err = CaptureInitialPrivileges(ctx, source.OriginalCatalog, source.OriginalRoles)
+	capture.initialPrivileges, err = CaptureInitialPrivileges(ctx, source.OriginalCatalog, source.OriginalRoles)
 	if err != nil {
 		return nil, err
 	}
@@ -91,10 +91,10 @@ type dumpCollection struct {
 	stockFamilyMembers     map[ids.ObjectAddress]bool
 }
 
-// Collect builds the builtin-schema preamble, then hands every descriptor of
-// source.State to the Collect tables and returns the filled capture. ctx
+// collectCapture builds the builtin-schema preamble, then hands every descriptor of
+// source.State to the collectCapture tables and returns the filled capture. ctx
 // carries the ACL output context the renderers read.
-func Collect(ctx context.Context, source Source) (*Capture, error) {
+func collectCapture(ctx context.Context, source Source) (*Capture, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -116,23 +116,31 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 	}
 	c := &dumpCollection{
 		Capture: &Capture{
-			scope:                source.Scope,
-			bootstrapName:        bootstrapName,
-			Catalog:              source.Catalog,
-			OriginalCatalog:      source.OriginalCatalog,
-			OriginalRoles:        source.OriginalRoles,
-			DomainRoles:          source.DomainRoles,
-			ConstraintReplay:     source.ConstraintReplay,
-			ACLOutput:            source.ACLOutput,
-			Preamble:             preamble,
-			Tables:               make([]table.DumpRelation, 0),
-			ViewIndices:          make(map[ids.OID]int),
-			TableIndices:         make(map[ids.OID]int),
-			IndexIndices:         make(map[ids.OID]int),
-			Composites:           make(map[ids.OID]*catalog.Relation),
-			Graph:                make(dump.Graph),
-			OriginProgress:       source.OriginProgress,
-			ExternalRequirements: fdw.ExternalRequirements(source.Catalog, source.Foreign.DblinkProvider(), source.Foreign.PostgresFDWProvider()),
+			captureReads: captureReads{
+				scope:                source.Scope,
+				bootstrapName:        bootstrapName,
+				catalog:              source.Catalog,
+				originalCatalog:      source.OriginalCatalog,
+				originalRoles:        source.OriginalRoles,
+				domainRoles:          source.DomainRoles,
+				constraintReplay:     source.ConstraintReplay,
+				aclOutput:            source.ACLOutput,
+				originProgress:       source.OriginProgress,
+				externalRequirements: fdw.ExternalRequirements(source.Catalog, source.Foreign.DblinkProvider(), source.Foreign.PostgresFDWProvider()),
+			},
+			captureObjects: captureObjects{
+				preamble:   preamble,
+				tables:     make([]table.DumpRelation, 0),
+				composites: make(map[ids.OID]*catalog.Relation),
+			},
+			capturePositions: capturePositions{
+				viewIndices:  make(map[ids.OID]int),
+				tableIndices: make(map[ids.OID]int),
+				indexIndices: make(map[ids.OID]int),
+			},
+			captureOrder: captureOrder{
+				graph: make(dump.Graph),
+			},
 		},
 		source: source,
 	}
@@ -243,10 +251,10 @@ func (c *dumpCollection) collect(ctx context.Context, a ids.ObjectAddress, d cat
 	case *catalog.ForeignObject:
 		return collectForeignDump(ctx, c, a, d)
 	case *catalog.Transform:
-		if err := (catalog.TransformProvider{}).Validate(c.Catalog, d); err != nil {
+		if err := (catalog.TransformProvider{}).Validate(c.catalog, d); err != nil {
 			return err
 		}
-		c.Transforms = append(c.Transforms, d)
+		c.transforms = append(c.transforms, d)
 		return nil
 	case *catalog.EventTrigger:
 		return collectEventTriggerDump(ctx, c, a, d)
@@ -268,13 +276,13 @@ func (c *dumpCollection) collect(ctx context.Context, a ids.ObjectAddress, d cat
 
 func collectLargeObjectDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	object := d.(*catalog.LargeObject)
-	if err := catalog.Validate(catalog.LargeObjectProvider{}, c.Catalog, object); err != nil {
+	if err := catalog.Validate(catalog.LargeObjectProvider{}, c.catalog, object); err != nil {
 		return err
 	}
-	if err := access.ValidateACL(c.OriginalRoles, object); err != nil {
+	if err := access.ValidateACL(c.originalRoles, object); err != nil {
 		return err
 	}
-	c.LargeObjects = append(c.LargeObjects, object)
+	c.largeObjects = append(c.largeObjects, object)
 	return nil
 }
 
@@ -283,19 +291,19 @@ func collectDatabaseDump(context.Context, *dumpCollection, ids.ObjectAddress, ca
 }
 
 func collectParameterDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-	provider := c.Catalog.CatalogOwner().Provider(ids.ParameterClassID)
+	provider := c.catalog.CatalogOwner().Provider(ids.ParameterClassID)
 	if provider == nil {
 		return fmt.Errorf("stuntgres: missing parameter catalog provider")
 	}
-	if err := catalog.Validate(provider, c.Catalog, d); err != nil {
+	if err := catalog.Validate(provider, c.catalog, d); err != nil {
 		return err
 	}
-	return access.ValidateACL(c.OriginalRoles, d)
+	return access.ValidateACL(c.originalRoles, d)
 }
 
 func collectTablespaceDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Tablespace)
-	if err := catalog.Validate(catalog.TablespaceProvider{}, c.Catalog, t); err != nil {
+	if err := catalog.Validate(catalog.TablespaceProvider{}, c.catalog, t); err != nil {
 		return err
 	}
 	if c.scope != FixtureDump {
@@ -303,7 +311,7 @@ func collectTablespaceDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 	}
 	for _, builtin := range catalog.BuiltinTablespaces {
 		if t.Address().ObjectID == builtin.OID && t.Name() != builtin.Name {
-			c.Tablespaces = append(c.Tablespaces, t)
+			c.tablespaces = append(c.tablespaces, t)
 			break
 		}
 	}
@@ -312,7 +320,7 @@ func collectTablespaceDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 
 func collectLanguageDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.Language)
-	if err := catalog.Validate(catalog.LanguageProvider{}, c.Catalog, d); err != nil {
+	if err := catalog.Validate(catalog.LanguageProvider{}, c.catalog, d); err != nil {
 		return err
 	}
 	return nil
@@ -320,32 +328,32 @@ func collectLanguageDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddre
 
 func collectOperatorDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Operator)
-	dumped, err := routine.OperatorDumped(c.Catalog, t)
+	dumped, err := routine.OperatorDumped(c.catalog, t)
 	if dumped {
-		c.Operators = append(c.Operators, t)
+		c.operators = append(c.operators, t)
 	}
 	return err
 }
 
 func collectProcedureDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	if catalog.DescriptorOrigin(d) != nil {
-		return (stored.ProcedureProvider{}).Validate(c.Catalog, d)
+		return (stored.ProcedureProvider{}).Validate(c.catalog, d)
 	}
 	t := d.(*catalog.Procedure)
 	if t.HostHandler != nil || t.HostConversion != nil {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.RangeConstructor != nil {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.PLHandler != catalog.NoPLHandler {
-		if err := catalog.ValidatePLHandler(c.Catalog, t); err != nil {
+		if err := catalog.ValidatePLHandler(c.catalog, t); err != nil {
 			return err
 		}
 		if t.Owner != c.source.Bootstrap || t.ACL.Explicit {
@@ -354,26 +362,26 @@ func collectProcedureDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 		return c.collectProvider(t)
 	}
 	if t.SnowballHelper != catalog.NoSnowballHelper {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.DynamicCallable() {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
-		c.OwnedRoutines = append(c.OwnedRoutines, t)
+		c.ownedRoutines = append(c.ownedRoutines, t)
 		return nil
 	}
 	if t.Foreign != nil {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.Builtin != nil {
-		if c.Catalog.SeedIdentical(t) &&
+		if c.catalog.SeedIdentical(t) &&
 			t.Owner == c.source.Bootstrap &&
 			t.Parallel == 0 &&
 			t.Rows == 0 &&
@@ -383,19 +391,19 @@ func collectProcedureDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 			(t.Cost == 0 || t.Cost == routine.BuiltinRoutineCost(t.Builtin)) {
 			return nil
 		}
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.AccessMethod != catalog.NoAccessMethod && t.Origin == nil || t.BrinSupport != 0 || t.GinSupport != 0 {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
 	}
 	if t.Conversion.Name() != "" {
-		if err := catalog.Validate(stored.ProcedureProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.ProcedureProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 		return c.collectProvider(t)
@@ -404,7 +412,7 @@ func collectProcedureDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 }
 
 func collectTextSearchDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-	if err := catalog.Validate(extension.CatalogProvider{Class: d.Address().ClassID}, c.Catalog, d); err != nil {
+	if err := catalog.Validate(extension.CatalogProvider{Class: d.Address().ClassID}, c.catalog, d); err != nil {
 		return err
 	}
 	if catalog.DescriptorOrigin(d) != nil {
@@ -415,47 +423,47 @@ func collectTextSearchDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 		if d.Seeded() {
 			return nil
 		}
-		c.Templates = append(c.Templates, d)
+		c.templates = append(c.templates, d)
 		event := dump.Event{OID: d.Address().ObjectID}
-		c.Graph[event] = nil
+		c.graph[event] = nil
 		for _, address := range [3]ids.ObjectAddress{d.Namespace(), d.Init, d.Lexize} {
 			if address == (ids.ObjectAddress{}) {
 				continue
 			}
-			oid, err := predecessor(c.Catalog, address, d.Address())
+			oid, err := predecessor(c.catalog, address, d.Address())
 			if err != nil {
 				return err
 			}
 			dependency := dump.Event{OID: oid}
-			if oid != 0 && oid != event.OID && !slices.Contains(c.Graph[event], dependency) {
-				c.Graph[event] = append(c.Graph[event], dependency)
+			if oid != 0 && oid != event.OID && !slices.Contains(c.graph[event], dependency) {
+				c.graph[event] = append(c.graph[event], dependency)
 			}
 		}
 	case *catalog.TSDictionary:
 		if d.Seeded() {
 			return nil
 		}
-		c.Dictionaries = append(c.Dictionaries, d)
+		c.dictionaries = append(c.dictionaries, d)
 		event := dump.Event{OID: d.Address().ObjectID}
-		c.Graph[event] = nil
-		oid, err := predecessor(c.Catalog, d.Template, d.Address())
+		c.graph[event] = nil
+		oid, err := predecessor(c.catalog, d.Template, d.Address())
 		if err != nil {
 			return err
 		}
 		if oid != 0 {
-			c.Graph[event] = []dump.Event{{OID: oid}}
+			c.graph[event] = []dump.Event{{OID: oid}}
 		}
-		normalizer, err := extension.ThesaurusReplayNormalizer(c.Catalog, d)
+		normalizer, err := extension.ThesaurusReplayNormalizer(c.catalog, d)
 		if err != nil {
 			return err
 		}
 		if normalizer != nil {
-			oid, err := predecessor(c.Catalog, normalizer.Address(), d.Address())
+			oid, err := predecessor(c.catalog, normalizer.Address(), d.Address())
 			if err != nil {
 				return err
 			}
 			if oid != 0 {
-				c.Graph[event] = append(c.Graph[event], dump.Event{OID: oid})
+				c.graph[event] = append(c.graph[event], dump.Event{OID: oid})
 			}
 		}
 	}
@@ -464,15 +472,15 @@ func collectTextSearchDump(_ context.Context, c *dumpCollection, _ ids.ObjectAdd
 
 func collectExtensionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Extension)
-	if err := catalog.Validate(extension.CatalogProvider{Class: ids.ExtensionClassID}, c.Catalog, t); err != nil {
+	if err := catalog.Validate(extension.CatalogProvider{Class: ids.ExtensionClassID}, c.catalog, t); err != nil {
 		return err
 	}
-	ns := c.Catalog.MustNamespace(t.TargetNamespace)
+	ns := c.catalog.MustNamespace(t.TargetNamespace)
 	if ns.Temporary != (ids.SessionToken{}) {
 		return fmt.Errorf("stuntgres: temporary extension installation is not portable")
 	}
 	for _, a := range t.Members {
-		member := c.Catalog.Get(a)
+		member := c.catalog.Get(a)
 		if member == nil {
 			return extension.InvalidProviderDescriptor()
 		}
@@ -483,39 +491,39 @@ func collectExtensionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 			return fmt.Errorf("stuntgres: temporary extension membership is not portable")
 		}
 	}
-	principal, err := c.DomainRoles.Descriptor(t.Owner)
+	principal, err := c.domainRoles.Descriptor(t.Owner)
 	if err != nil {
 		return err
 	}
 	text := ""
-	c.Graph[dump.Event{OID: t.Address().ObjectID}] = nil
-	required, err := catalog.ExtensionPrerequisites(c.Catalog, t)
+	c.graph[dump.Event{OID: t.Address().ObjectID}] = nil
+	required, err := catalog.ExtensionPrerequisites(c.catalog, t)
 	if err != nil {
 		return err
 	}
 	for _, predecessor := range required {
-		c.Graph[dump.Event{OID: t.Address().ObjectID}] = append(c.Graph[dump.Event{OID: t.Address().ObjectID}], dump.Event{OID: predecessor.ObjectID})
+		c.graph[dump.Event{OID: t.Address().ObjectID}] = append(c.graph[dump.Event{OID: t.Address().ObjectID}], dump.Event{OID: predecessor.ObjectID})
 	}
-	c.ViewIndices[t.Address().ObjectID] = len(c.Views)
-	c.Views = append(c.Views, ownedStatement{principal.Name, text})
+	c.viewIndices[t.Address().ObjectID] = len(c.views)
+	c.views = append(c.views, ownedStatement{principal.Name, text})
 	return nil
 }
 
 func collectTypeDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Type)
 	if t.SQLType.IsMultirange() && t.SQLType.IsUserDefined() {
-		return catalog.Validate(stored.TypeProvider{}, c.Catalog, t)
+		return catalog.Validate(stored.TypeProvider{}, c.catalog, t)
 	}
-	if err := catalog.Validate(stored.TypeProvider{}, c.Catalog, t); err != nil {
+	if err := catalog.Validate(stored.TypeProvider{}, c.catalog, t); err != nil {
 		return err
 	}
 	if catalog.DescriptorOrigin(t) != nil {
 		return nil
 	}
 	if t.SQLType.IsUserDefined() && !t.SQLType.IsComposite() {
-		c.Domains = append(c.Domains, t)
+		c.domains = append(c.domains, t)
 	} else if t.SQLType.IsArray() {
-		if err := catalog.Validate(stored.TypeProvider{}, c.Catalog, t); err != nil {
+		if err := catalog.Validate(stored.TypeProvider{}, c.catalog, t); err != nil {
 			return err
 		}
 	} else if t.Namespace().ObjectID != ids.PGCatalogNamespaceOID && t.Namespace().ObjectID != 13229 && t.OwningRelation == (ids.ObjectAddress{}) {
@@ -526,33 +534,33 @@ func collectTypeDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, 
 
 func collectCollationDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Collation)
-	if err := catalog.Validate(catalog.CollationProvider{}, c.Catalog, t); err != nil {
+	if err := catalog.Validate(catalog.CollationProvider{}, c.catalog, t); err != nil {
 		return err
 	}
 	if !t.Seeded() {
-		c.Collations = append(c.Collations, t)
+		c.collations = append(c.collations, t)
 	}
 	return nil
 }
 
 func collectConversionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	t := d.(*catalog.Conversion)
-	if err := catalog.Validate(catalog.ConversionProvider{}, c.Catalog, t); err != nil {
+	if err := catalog.Validate(catalog.ConversionProvider{}, c.catalog, t); err != nil {
 		return err
 	}
 	if !t.Seeded() {
-		c.Conversions = append(c.Conversions, t)
+		c.conversions = append(c.conversions, t)
 	}
 	return nil
 }
 
 func collectAccessMethodDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
 	method := d.(*catalog.AccessMethod)
-	if err := catalog.Validate(catalog.AccessMethodProvider{}, c.Catalog, method); err != nil {
+	if err := catalog.Validate(catalog.AccessMethodProvider{}, c.catalog, method); err != nil {
 		return err
 	}
 	if !catalog.AccessMethodSeeded(method) && method.Origin == nil {
-		c.AccessMethods = append(c.AccessMethods, method)
+		c.accessMethods = append(c.accessMethods, method)
 	}
 	return nil
 }
@@ -562,22 +570,22 @@ func collectNamespaceDump(_ context.Context, c *dumpCollection, a ids.ObjectAddr
 	if valid && ns.Temporary != (ids.SessionToken{}) {
 		return nil
 	}
-	if err := catalog.Validate(catalog.NamespaceProvider{}, c.Catalog, d); err != nil {
+	if err := catalog.Validate(catalog.NamespaceProvider{}, c.catalog, d); err != nil {
 		return err
 	}
 	if valid && ns.Comment != catalog.NamespaceCommentBaseline(a.ObjectID) {
-		c.SchemaComments = append(c.SchemaComments, schemaComment{ns.Name(), ns.Comment})
+		c.schemaComments = append(c.schemaComments, schemaComment{ns.Name(), ns.Comment})
 	}
 	if valid && a.ObjectID != ids.PublicNamespaceOID && a.ObjectID != ids.PGCatalogNamespaceOID && a.ObjectID != ids.PGToastNamespaceOID && a.ObjectID != 13229 {
-		role, err := c.DomainRoles.Descriptor(ns.Owner)
+		role, err := c.domainRoles.Descriptor(ns.Owner)
 		if err != nil {
 			return err
 		}
 		_, configured := c.source.Foreign.NamespaceName(a)
-		for _, runtime := range c.Catalog.CatalogOwner().HostRuntimes {
+		for _, runtime := range c.catalog.CatalogOwner().HostRuntimes {
 			configured = configured || runtime.ConfiguredNamespace(ns.Name())
 		}
-		c.Schemas = append(c.Schemas, Schema{Name: ns.Name(), Owner: role.Name, Configured: configured})
+		c.schemas = append(c.schemas, capturedSchema{Name: ns.Name(), Owner: role.Name, Configured: configured})
 	}
 	return nil
 }

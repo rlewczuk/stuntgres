@@ -17,12 +17,12 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		return nil
 	}
 	table := item.Table
-	schema := catalog.QuoteIdentifier(s.Catalog.Get(table.Namespace()).Name())
+	schema := catalog.QuoteIdentifier(s.catalog.Get(table.Namespace()).Name())
 	target := schema + "." + catalog.QuoteIdentifier(table.Name())
-	used := s.ConstraintReplay.Occupied[table.Namespace()]
+	used := s.constraintReplay.Occupied[table.Namespace()]
 	if used == nil {
 		used = make(map[string]bool)
-		s.ConstraintReplay.Occupied[table.Namespace()] = used
+		s.constraintReplay.Occupied[table.Namespace()] = used
 	}
 	group := item.Fresh
 	scratch := schema + "." + catalog.QuoteIdentifier(group.Scratch)
@@ -31,7 +31,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		if err != nil {
 			return err
 		}
-		key, err := partition.KeySQL(ctx, s.Catalog, table)
+		key, err := partition.KeySQL(ctx, s.catalog, table)
 		if err != nil {
 			return err
 		}
@@ -45,9 +45,9 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		// Both child constructors clone the indexes actually ready at this point.
 		// Reserve their complete native sequence with the shared name owner.
 		for _, name := range []string{group.InvalidChild, group.InvalidGap} {
-			for _, idx := range index.PartitionIndexDeclarationOrder(s.ConstraintReplay.Original, table) {
-				if used[s.ConstraintReplay.Temporary[idx.Address()]] || used[idx.Name()] {
-					group.TransientIndexes = append(group.TransientIndexes, s.ConstraintReplay.ReserveCloneName(idx, name))
+			for _, idx := range index.PartitionIndexDeclarationOrder(s.constraintReplay.Original, table) {
+				if used[s.constraintReplay.Temporary[idx.Address()]] || used[idx.Name()] {
+					group.TransientIndexes = append(group.TransientIndexes, s.constraintReplay.ReserveCloneName(idx, name))
 				}
 			}
 		}
@@ -60,12 +60,12 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 				create.WriteString(", ")
 			}
 			create.WriteString(catalog.QuoteIdentifier(column.Name))
-			if err := writeDumpColumnType(s.Catalog, column, nil, &create); err != nil {
+			if err := writeDumpColumnType(s.catalog, column, nil, &create); err != nil {
 				return err
 			}
 		}
 		create.WriteString(")")
-		key, err := partition.KeySQL(ctx, s.Catalog, group.Parent)
+		key, err := partition.KeySQL(ctx, s.catalog, group.Parent)
 		if err != nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		}
 	}
 	for j, idx := range group.Guards {
-		definition, err := index.DefinitionSQL(ctx, s.Catalog, s.Catalog.MustRelation(idx.Address()), index.Presentation{Dump: true, Exclusion: true})
+		definition, err := index.DefinitionSQL(ctx, s.catalog, s.catalog.MustRelation(idx.Address()), index.Presentation{Dump: true, Exclusion: true})
 		if err != nil {
 			return err
 		}
@@ -92,8 +92,8 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		used[group.GuardSeeds[j]] = true
 	}
 	for j, idx := range group.Indexes {
-		projected := s.Catalog.MustRelation(idx.Address())
-		definition, err := index.DefinitionSQL(ctx, s.Catalog, projected, index.Presentation{Dump: true, Exclusion: true})
+		projected := s.catalog.MustRelation(idx.Address())
+		definition, err := index.DefinitionSQL(ctx, s.catalog, projected, index.Presentation{Dump: true, Exclusion: true})
 		if err != nil {
 			return err
 		}
@@ -111,12 +111,12 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		if group.InvalidChild != "" {
 			// Keep the new root's automatic spelling until the invalid child is
 			// dropped. Its capture therefore cannot be refreshed by unrelated renames.
-			group.Created[j] = s.ConstraintReplay.ReserveCloneName(idx, table.Name())
+			group.Created[j] = s.constraintReplay.ReserveCloneName(idx, table.Name())
 			if group.InvalidSeeds[j] == "" {
 				group.TransientIndexes = append(
 					group.TransientIndexes,
-					s.ConstraintReplay.ReserveCloneName(idx, group.InvalidChild),
-					s.ConstraintReplay.ReserveCloneName(idx, group.InvalidGap),
+					s.constraintReplay.ReserveCloneName(idx, group.InvalidChild),
+					s.constraintReplay.ReserveCloneName(idx, group.InvalidGap),
 				)
 			}
 		}
@@ -127,7 +127,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		}
 	}
 	if group.InvalidChild == "" {
-		if err := w.emit(s.ConstraintReplay.CreationRenames(s.Catalog, group.Indexes, event)); err != nil {
+		if err := w.emit(s.constraintReplay.CreationRenames(s.catalog, group.Indexes, event)); err != nil {
 			return err
 		}
 	}
@@ -135,10 +135,10 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func emitFreshExclusionCompletion(s *dumpScript, w *dumpWriter, item partition.InvalidReplay, group *partition.FreshReplay) error {
-	schema := catalog.QuoteIdentifier(s.Catalog.Get(item.Table.Namespace()).Name())
+	schema := catalog.QuoteIdentifier(s.catalog.Get(item.Table.Namespace()).Name())
 	scratch := schema + "." + catalog.QuoteIdentifier(group.Scratch)
 	target := schema + "." + catalog.QuoteIdentifier(item.Table.Name())
-	used := s.ConstraintReplay.Occupied[item.Table.Namespace()]
+	used := s.constraintReplay.Occupied[item.Table.Namespace()]
 	if group.InvalidChild != "" {
 		child := schema + "." + catalog.QuoteIdentifier(group.InvalidChild)
 		if err := w.emit("DROP TABLE " + child + ";\n"); err != nil {
@@ -153,7 +153,7 @@ func emitFreshExclusionCompletion(s *dumpScript, w *dumpWriter, item partition.I
 			delete(used, name)
 		}
 		for j, idx := range group.Indexes {
-			if err := w.emit(s.ConstraintReplay.RenameCreated(s.Catalog, idx, group.Created[j])); err != nil {
+			if err := w.emit(s.constraintReplay.RenameCreated(s.catalog, idx, group.Created[j])); err != nil {
 				return err
 			}
 		}

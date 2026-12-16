@@ -106,7 +106,7 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 					t.Fatal("missing immutable defaults", language)
 				}
 			}
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+			script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 			lines, err := script.snowballSeedRetirements(t.Context(), source.Catalog.SnowballSeedDefaults())
 			if err != nil || strings.Join(lines, "") != tc.want {
 				t.Fatal("exact ordered absence prelude", lines, tc.want, err)
@@ -139,7 +139,7 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 				source.State.RemoveDescriptor(d.Address())
 			}
 		}
-		script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
+		script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}}
 		lines, err := script.snowballSeedRetirements(t.Context(), source.Catalog.SnowballSeedDefaults())
 		want := "ALTER TEXT SEARCH CONFIGURATION \"pg_catalog\".\"english\" DROP MAPPING IF EXISTS FOR \"asciiword\", \"word\", \"hword_part\", \"hword_asciipart\", \"asciihword\", \"hword\";\n" +
 			"ALTER TEXT SEARCH CONFIGURATION \"pg_catalog\".\"hindi\" DROP MAPPING IF EXISTS FOR \"asciiword\", \"hword_asciipart\", \"asciihword\";\n" +

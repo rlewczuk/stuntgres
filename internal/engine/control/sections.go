@@ -73,10 +73,10 @@ var dumpSections = [...]dumpSection{
 }
 
 func emitDumpInitialPrivileges(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	if s.InitialPrivileges == nil {
+	if s.initialPrivileges == nil {
 		return nil
 	}
-	comment, err := s.InitialPrivileges.Comment()
+	comment, err := s.initialPrivileges.Comment()
 	if err != nil {
 		return err
 	}
@@ -84,14 +84,14 @@ func emitDumpInitialPrivileges(_ context.Context, s *dumpScript, w *dumpWriter) 
 }
 
 func emitDumpRoutineDirective(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	if len(s.OwnedRoutines) == 0 {
+	if len(s.ownedRoutines) == 0 {
 		return nil
 	}
 	return w.emit(routine.RestoreDirective + "\n")
 }
 
 func emitDumpPreamble(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.Preamble)
+	return emitDumpLines(w, s.preamble)
 }
 
 func emitDumpTablespaceNames(ctx context.Context, s *dumpScript, w *dumpWriter) error {
@@ -99,8 +99,8 @@ func emitDumpTablespaceNames(ctx context.Context, s *dumpScript, w *dumpWriter) 
 }
 
 func emitDumpSchemas(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	sort.Slice(s.Schemas, func(i, j int) bool { return s.Schemas[i].Name < s.Schemas[j].Name })
-	for _, schema := range s.Schemas {
+	sort.Slice(s.schemas, func(i, j int) bool { return s.schemas[i].Name < s.schemas[j].Name })
+	for _, schema := range s.schemas {
 		prefix := "CREATE SCHEMA "
 		if schema.Configured {
 			prefix += "IF NOT EXISTS "
@@ -140,8 +140,8 @@ func emitDumpOperatorFamilySeeds(_ context.Context, s *dumpScript, w *dumpWriter
 }
 
 func emitDumpSchemaComments(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	sort.Slice(s.SchemaComments, func(i, j int) bool { return s.SchemaComments[i].Name < s.SchemaComments[j].Name })
-	for _, c := range s.SchemaComments {
+	sort.Slice(s.schemaComments, func(i, j int) bool { return s.schemaComments[i].Name < s.schemaComments[j].Name })
+	for _, c := range s.schemaComments {
 		literal := "NULL"
 		if c.Text != "" {
 			literal = dump.CommentLiteral(c.Text)
@@ -188,18 +188,18 @@ func emitDumpOptionalSupportDrops(_ context.Context, s *dumpScript, w *dumpWrite
 // Replay options separately so canonical CREATE stays within its own capability.
 func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var indexes []*catalog.Relation
-	for _, r := range s.OriginalCatalog.Relations() {
+	for _, r := range s.originalCatalog.Relations() {
 		if r.SQLIndex == nil || len(r.StorageOptions.Base) == 0 {
 			continue
 		}
-		ns, ok := s.OriginalCatalog.Namespace(r.Namespace())
+		ns, ok := s.originalCatalog.Namespace(r.Namespace())
 		if !ok || ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}
 		indexes = append(indexes, r)
 	}
 	slices.SortFunc(indexes, func(a, b *catalog.Relation) int {
-		if order := strings.Compare(s.OriginalCatalog.Get(a.Namespace()).Name(), s.OriginalCatalog.Get(b.Namespace()).Name()); order != 0 {
+		if order := strings.Compare(s.originalCatalog.Get(a.Namespace()).Name(), s.originalCatalog.Get(b.Namespace()).Name()); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Name(), b.Name())
@@ -208,7 +208,7 @@ func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) err
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		owner, err := s.DomainRoles.Descriptor(r.Owner)
+		owner, err := s.domainRoles.Descriptor(r.Owner)
 		if err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) err
 			return err
 		}
 		w.currentOwner = ""
-		qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+		qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 		if err := w.emit("ALTER INDEX " + qualified + " SET (" + index.OptionsSQL(r.StorageOptions.Base) + ");\n"); err != nil {
 			return err
 		}
@@ -234,14 +234,14 @@ func emitDumpSequenceCompletion(_ context.Context, s *dumpScript, w *dumpWriter)
 }
 
 func emitDumpMaterializedSnapshots(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	slices.SortFunc(s.Materialized, func(a, b table.DumpRelation) int {
+	slices.SortFunc(s.materialized, func(a, b table.DumpRelation) int {
 		if order := strings.Compare(a.Schema, b.Schema); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
-	for i := range s.Materialized {
-		if err := view.EmitMaterializedSnapshot(ctx, &s.Materialized[i], s.OriginalCatalog, w.emit); err != nil {
+	for i := range s.materialized {
+		if err := view.EmitMaterializedSnapshot(ctx, &s.materialized[i], s.originalCatalog, w.emit); err != nil {
 			return err
 		}
 	}
@@ -249,23 +249,23 @@ func emitDumpMaterializedSnapshots(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func emitDumpPolicies(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.storedGroups.policies)
+	return emitDumpGroups(s.catalog, w, s.storedGroups.policies)
 }
 
 func emitDumpRowSecurity(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.storedGroups.security)
+	return emitDumpGroups(s.catalog, w, s.storedGroups.security)
 }
 
 // emitDumpRules writes user rules post-data: importing ordinary INSERT rows
 // must not rewrite fixture data before every relation and original stored
 // row exists.
 func emitDumpRules(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.storedGroups.rules)
+	return emitDumpGroups(s.catalog, w, s.storedGroups.rules)
 }
 
 // Trigger definitions follow saved data so Restore never transforms rows twice.
 func emitDumpTriggers(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.storedGroups.triggers)
+	return emitDumpGroups(s.catalog, w, s.storedGroups.triggers)
 }
 
 func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -305,11 +305,11 @@ func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) er
 func emitDumpAttributeRanks(_ context.Context, s *dumpScript, w *dumpWriter) error {
 	rankAuthority := false
 	for _, event := range s.events.order {
-		index, exists := s.TableIndices[event.OID]
+		index, exists := s.tableIndices[event.OID]
 		if event.Phase != dump.Declaration || !exists {
 			continue
 		}
-		table := s.Tables[index]
+		table := s.tables[index]
 		inheritance := table.Descriptor.Inheritance
 		if inheritance == nil {
 			continue
@@ -324,7 +324,7 @@ func emitDumpAttributeRanks(_ context.Context, s *dumpScript, w *dumpWriter) err
 				}
 				rankAuthority = true
 			}
-			qualified := catalog.QuoteIdentifier(s.Catalog.Get(table.Descriptor.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name)
+			qualified := catalog.QuoteIdentifier(s.catalog.Get(table.Descriptor.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name)
 			if err := w.emit(
 				fmt.Sprintf(
 					"UPDATE pg_catalog.pg_attribute SET attndims=%d WHERE attrelid=%s::regclass AND attname=%s;\n",
@@ -366,7 +366,7 @@ func emitDumpRawCodecCompletion(_ context.Context, s *dumpScript, w *dumpWriter)
 	if !s.casts.rawFloat4 || !s.casts.rawHelper {
 		return nil
 	}
-	final, exists := s.Catalog.Cast(sqltype.Xid, sqltype.Float4)
+	final, exists := s.catalog.Cast(sqltype.Xid, sqltype.Float4)
 	if err := w.forceOwner(w.bootstrapOwner()); err != nil {
 		return err
 	}

@@ -63,7 +63,7 @@ func TestInstallationReplayAbsentAndRepeatedProvider(t *testing.T) {
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	replayCohort(t, source, 50000, "detached_", false, true)
 	replayCohort(t, source, 60000, "current_", true, false)
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestProviderReplayMethodIdentityCycles(t *testing.T) {
 func TestInstallationReplaySeededAbsence(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 	ext := *source.Catalog.MustExtension(recipe.Cohort)
 	ext.Members = append(ext.Members, root.Address())
 	source.State.SetDescriptor(ext.Address(), &ext)
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}}
 	statements, err := script.finalMembershipReplay()
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +215,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	source.Catalog = store.Current()
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.Catalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 				next.SetDescriptor(handler.Address(), &handler)
 			}
 			view := source.Catalog.WithState(next)
-			changed := &dumpScript{Capture: &Capture{Catalog: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+			changed := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: view, originalCatalog: view, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 			items, err := changed.installations()
 			if err != nil || len(items) != 1 {
 				t.Fatal("genuine relocated seed cohort", items, err)
@@ -271,7 +271,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			if err != nil || !slices.Equal(preamble, []string{"ALTER SCHEMA \"pg_catalog\" RENAME TO \"moved_catalog\";\n"}) {
 				t.Fatal("authentic relocated namespace preamble", preamble, err)
 			}
-			changed.Preamble = preamble
+			changed.preamble = preamble
 			var out bytes.Buffer
 			writer := &dumpWriter{ctx: context.Background(), dst: &out}
 			for _, section := range dumpSections {
@@ -316,7 +316,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			ext.Comment = tc.comment
 			next.SetDescriptor(ext.Address(), &ext)
 			view := source.Catalog.WithState(next)
-			changed := &dumpScript{Capture: &Capture{Catalog: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+			changed := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: view, originalCatalog: view, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 			if err := changed.prepareInstallationReplay(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -340,7 +340,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		mapped := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(state), DomainRoles: roles.Read(target.Principal(10))}}
+		mapped := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog.WithState(state), domainRoles: roles.Read(target.Principal(10))}}}
 		current := item
 		current.ext = state.Get(item.ext.Address()).(*catalog.Extension)
 		if !mapped.unchangedSeedInstallation(current) {
@@ -375,7 +375,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			if change != "absent" {
 				candidate.ext = &ext
 			}
-			changed := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(next), DomainRoles: source.DomainRoles}}
+			changed := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog.WithState(next), domainRoles: source.DomainRoles}}}
 			if changed.unchangedSeedInstallation(candidate) {
 				t.Fatal("actual seed delta mistaken for unchanged bootstrap", change)
 			}
@@ -398,7 +398,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 					suffix = " COST 9.25;\n"
 				}
 				next.SetDescriptor(current.Address(), &current)
-				changed := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(next), OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+				changed := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog.WithState(next), originalCatalog: source.Catalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}}}
 				if changed.unchangedSeedInstallation(item) {
 					t.Fatal("current handler estimates mistaken for unchanged seed")
 				}
@@ -431,7 +431,7 @@ func TestInstallationReplayRawCastOrdering(t *testing.T) {
 	declaration := dump.Event{OID: cast.OID}
 	consumer := dump.Event{OID: 80000}
 	graph := dump.Graph{installation: nil, declaration: {installation}, consumer: {installation}}
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, Graph: graph}, casts: dumpCasts{rawFloat4: true}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}, captureOrder: captureOrder{graph: graph}}, casts: dumpCasts{rawFloat4: true}}
 	if err := script.prepareCastWindows(); err != nil {
 		t.Fatal(err)
 	}

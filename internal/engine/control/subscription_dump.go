@@ -15,23 +15,23 @@ type subscriptionReplay struct{ owner, sql, finalSQL string }
 
 func collectSubscriptionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.Subscription)
-	if d.Database != c.Catalog.CatalogOwner().DatabaseAddress() {
+	if d.Database != c.catalog.CatalogOwner().DatabaseAddress() {
 		return nil
 	}
-	if err := (catalog.SubscriptionProvider{}).Validate(c.Catalog, d); err != nil {
+	if err := (catalog.SubscriptionProvider{}).Validate(c.catalog, d); err != nil {
 		return err
 	}
-	if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
+	if err := access.ValidateACL(c.originalRoles, d); err != nil {
 		return err
 	}
-	c.Subscriptions = append(c.Subscriptions, d)
+	c.subscriptions = append(c.subscriptions, d)
 	return nil
 }
 func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
-	if len(s.Subscriptions) == 0 {
+	if len(s.subscriptions) == 0 {
 		return nil
 	}
-	bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.CatalogOwner().Principals.Principal(10))
+	bootstrap, err := s.originalRoles.Descriptor(s.originalCatalog.CatalogOwner().Principals.Principal(10))
 	if err != nil {
 		return err
 	}
@@ -40,8 +40,8 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 	}
 	// Reserve final and implicit-slot creation names before allocating staging
 	// names. Several definitions may share an origin after ordinary renames.
-	reserved := make(map[string]string, 3*len(s.Subscriptions))
-	for _, d := range s.Subscriptions {
+	reserved := make(map[string]string, 3*len(s.subscriptions))
+	for _, d := range s.subscriptions {
 		if reserved[d.Name()] == "" {
 			reserved[d.Name()] = catalog.QuoteIdentifier(d.Name())
 		}
@@ -49,18 +49,18 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 			reserved[d.SlotName] = catalog.QuoteIdentifier(d.SlotName)
 		}
 	}
-	slices.SortFunc(s.Subscriptions, func(a, b *catalog.Subscription) int {
+	slices.SortFunc(s.subscriptions, func(a, b *catalog.Subscription) int {
 		return strings.Compare(reserved[a.Name()], reserved[b.Name()])
 	})
 	serial := 0
-	for _, d := range s.Subscriptions {
+	for _, d := range s.subscriptions {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := (catalog.SubscriptionProvider{}).Validate(s.OriginalCatalog, d); err != nil {
+		if err := (catalog.SubscriptionProvider{}).Validate(s.originalCatalog, d); err != nil {
 			return err
 		}
-		owner, err := s.OriginalRoles.Descriptor(d.Owner)
+		owner, err := s.originalRoles.Descriptor(d.Owner)
 		if err != nil {
 			return err
 		}

@@ -68,7 +68,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 			}
 			p.names.Associate(parent)
 			originalCount := len(p.names.Names)
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, types: dumpTypes{installationReplay: p}}
+			script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}, types: dumpTypes{installationReplay: p}}
 			var statements []string
 			if err := script.replayArrayName("public", parent, test.target, &statements); err != nil {
 				t.Fatal(err)
@@ -119,7 +119,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 					source.State.BindName(catalog.DescriptorNameKey(typ), typ.Address())
 				}
 				model := newInstallationTypeReplay(source.Catalog, context.Background())
-				script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, types: dumpTypes{installationReplay: model}}
+				script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}, types: dumpTypes{installationReplay: model}}
 				schedule, err := script.newInstallationSchedule(nil)
 				if err != nil {
 					t.Fatal(err)

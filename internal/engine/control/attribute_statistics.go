@@ -6,7 +6,7 @@ import (
 )
 
 func emitDumpAttributeStatistics(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range s.AttributeStatistics {
+	for _, record := range s.attributeStatistics {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

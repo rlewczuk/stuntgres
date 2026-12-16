@@ -12,7 +12,7 @@ import (
 
 func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddress, raw catalog.Descriptor) error {
 	d := raw.(*catalog.TSConfiguration)
-	if err := (catalog.TSConfigurationProvider{}).Validate(c.Catalog, d); err != nil {
+	if err := (catalog.TSConfigurationProvider{}).Validate(c.catalog, d); err != nil {
 		return err
 	}
 	// Current extension membership is restored only after ordinary creators.
@@ -21,7 +21,7 @@ func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.Obje
 		return nil
 	}
 	event := dump.Event{OID: d.Address().ObjectID}
-	c.Graph[event] = nil
+	c.graph[event] = nil
 	for _, a := range d.Dependencies() {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -29,21 +29,21 @@ func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.Obje
 		if a.ClassID == ids.NamespaceClassID {
 			continue
 		}
-		oid, err := predecessor(c.Catalog, a, d.Address())
+		oid, err := predecessor(c.catalog, a, d.Address())
 		if err != nil {
 			return err
 		}
 		if oid != 0 {
-			c.Graph[event] = append(c.Graph[event], dump.Event{OID: oid})
+			c.graph[event] = append(c.graph[event], dump.Event{OID: oid})
 		}
 	}
 	if !d.Seeded() {
-		seed, ok := c.Catalog.TSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})
+		seed, ok := c.catalog.TSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})
 		if ok && seed.Revision() != 1 {
-			c.Graph[event] = append(c.Graph[event], dump.Event{OID: 3748})
+			c.graph[event] = append(c.graph[event], dump.Event{OID: 3748})
 		}
 	}
-	c.Configurations = append(c.Configurations, d)
+	c.configurations = append(c.configurations, d)
 	return nil
 }
 func configurationDumpStatement(view catalog.Read, roles authorization.Read, d *catalog.TSConfiguration) (dump.Statement, error) {

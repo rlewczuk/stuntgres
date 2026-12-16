@@ -22,14 +22,14 @@ type replayInstallation struct {
 
 func (s *dumpScript) installations() ([]replayInstallation, error) {
 	cohorts := map[ids.ObjectAddress]replayInstallation{}
-	for _, ext := range s.Catalog.Extensions() {
+	for _, ext := range s.catalog.Extensions() {
 		if !ext.Installation.Valid() {
 			return nil, extension.InvalidProviderDescriptor()
 		}
 		cohorts[ext.Address()] = replayInstallation{recipe: ext.Installation, ext: ext}
 	}
-	for _, d := range s.Catalog.UnseededDescriptors() {
-		if temporaryDumpObject(s.Catalog.State(), d) {
+	for _, d := range s.catalog.UnseededDescriptors() {
+		if temporaryDumpObject(s.catalog.State(), d) {
 			continue
 		}
 		origin := catalog.DescriptorOrigin(d)
@@ -84,7 +84,7 @@ func (s *dumpScript) canonicalInstallationCatalog(ctx context.Context, item repl
 	if len(item.recipe.Declarations) != len(item.recipe.Members) {
 		return catalog.Read{}, fmt.Errorf("stuntgres: incomplete installation replay recipe")
 	}
-	state := catalog.CloneState(s.Catalog.State())
+	state := catalog.CloneState(s.catalog.State())
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ^ids.OID(0)}
 	for state.Get(namespace) != nil {
 		namespace.ObjectID--
@@ -108,7 +108,7 @@ func (s *dumpScript) canonicalInstallationCatalog(ctx context.Context, item repl
 		}
 		state.SetDescriptor(d.Address(), d)
 	}
-	return s.Catalog.WithState(state), nil
+	return s.catalog.WithState(state), nil
 }
 
 func replayAlter(sql string) string { return "ALTER " + sql }
@@ -120,7 +120,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		return err
 	}
 	s.installation.extensionMetadata = make(map[ids.OID]string)
-	s.types.installationReplay = newInstallationTypeReplay(s.Catalog, ctx)
+	s.types.installationReplay = newInstallationTypeReplay(s.catalog, ctx)
 	installedProviders := map[string]bool{"plpgsql": true}
 	seededPresent := false
 	for _, item := range items {
@@ -129,7 +129,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			break
 		}
 	}
-	if !seededPresent && s.Catalog.CatalogOwner().Extensions["plpgsql"] == extension.StockPLpgSQL {
+	if !seededPresent && s.catalog.CatalogOwner().Extensions["plpgsql"] == extension.StockPLpgSQL {
 		s.installation.statements = append(s.installation.statements, "DROP EXTENSION plpgsql;\n")
 		installedProviders["plpgsql"] = false
 	}
@@ -152,8 +152,8 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		if reservedNames != nil {
 			return reservedNames
 		}
-		reservedNames = make(map[string]bool, s.Catalog.DescriptorCount())
-		for _, d := range s.Catalog.Descriptors() {
+		reservedNames = make(map[string]bool, s.catalog.DescriptorCount())
+		for _, d := range s.catalog.Descriptors() {
 			reservedNames[d.Name()] = true
 		}
 		for _, item := range items {
@@ -219,10 +219,10 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			if detached[d.Address()] {
 				continue
 			}
-			if !standaloneMissing && s.Catalog.Get(d.Address()) == nil {
+			if !standaloneMissing && s.catalog.Get(d.Address()) == nil {
 				continue
 			}
-			if _, ok := d.(*catalog.Language); ok && s.Catalog.Get(d.Address()) == nil {
+			if _, ok := d.(*catalog.Language); ok && s.catalog.Get(d.Address()) == nil {
 				receiverCleanup = true
 			}
 			sql, err := extension.MemberSQL(baseline, baseline.Get(d.Address()))
@@ -258,7 +258,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		serial := 0
 		for _, d := range recipe.Declarations {
 			typ, ok := d.(*catalog.Type)
-			if !ok || typ.SQLType.IsArray() || s.Catalog.Get(d.Address()) == nil {
+			if !ok || typ.SQLType.IsArray() || s.catalog.Get(d.Address()) == nil {
 				continue
 			}
 			name := ""
@@ -349,7 +349,7 @@ func emitDumpInstallationCompletion(ctx context.Context, s *dumpScript, w *dumpW
 // membership, identity, planner metadata or owner/ACL delta takes real replay.
 func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 	ext, recipe := item.ext, item.recipe
-	bootstrap := s.DomainRoles.BootstrapRef()
+	bootstrap := s.domainRoles.BootstrapRef()
 	if ext == nil ||
 		recipe.Provider != "plpgsql" ||
 		ext.Name() != recipe.Provider ||
@@ -360,7 +360,7 @@ func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 		return false
 	}
 	for _, original := range recipe.Declarations {
-		current := s.Catalog.Get(original.Address())
+		current := s.catalog.Get(original.Address())
 		if current == nil ||
 			current.Name() != original.Name() ||
 			current.Namespace() != original.Namespace() ||

@@ -15,10 +15,10 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 		if class, ok := d.(*catalog.OperatorClass); ok && origin.Installation.Implementation == extension.StockIntarray &&
 			origin.Declaration == extension.IntarrayGINClassSlot {
 			// Keep this class only until the replay owner has selected its products.
-			c.OperatorFamilies = append(c.OperatorFamilies, class)
+			c.operatorFamilies = append(c.operatorFamilies, class)
 		}
 		if f, ok := d.(*catalog.OperatorFamily); ok {
-			extension.VisitIntarrayGiSTLooseMembers(c.Catalog, f, func(stock catalog.Descriptor, left, right ids.OID, number int16, support, recreated bool) {
+			extension.VisitIntarrayGiSTLooseMembers(c.catalog, f, func(stock catalog.Descriptor, left, right ids.OID, number int16, support, recreated bool) {
 				if stock != nil {
 					if c.stockFamilyMembers == nil {
 						c.stockFamilyMembers = make(map[ids.ObjectAddress]bool)
@@ -44,7 +44,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 		family = d.Family
 	}
 	if family != 0 {
-		owner, ok := c.Catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
+		owner, ok := c.catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
 		if ok && catalog.DescriptorOrigin(owner) != nil {
 			installation, genuine := catalog.OriginInstallation(owner)
 			if !genuine {
@@ -53,11 +53,11 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 			switch installation.Implementation {
 			case extension.StockBtreeGiST, extension.StockPgTrgm, extension.StockSeg:
 			case extension.StockHstore:
-				if extension.HstoreRecipeFamilyMember(c.Catalog, owner, d) {
+				if extension.HstoreRecipeFamilyMember(c.catalog, owner, d) {
 					return nil
 				}
 			case extension.StockLtree:
-				if extension.LtreeRecipeFamilyMember(c.Catalog, owner, d) {
+				if extension.LtreeRecipeFamilyMember(c.catalog, owner, d) {
 					return nil
 				}
 			case extension.StockIntarray:
@@ -68,7 +68,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 					return nil
 				}
 				internal := catalog.OperatorFamilyMemberOwner(d)
-				if internal.ClassID == ids.OperatorClassCatalogID && catalog.DescriptorOrigin(c.Catalog.Get(internal)) != nil {
+				if internal.ClassID == ids.OperatorClassCatalogID && catalog.DescriptorOrigin(c.catalog.Get(internal)) != nil {
 					return nil // The installed class creates its own INTERNAL members.
 				}
 			default:
@@ -76,21 +76,21 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 			}
 		}
 		if ok {
-			if ns, ok := c.Catalog.Namespace(owner.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
+			if ns, ok := c.catalog.Namespace(owner.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 				return nil
 			}
 		}
 	}
 	if class, ok := d.(*catalog.OperatorClass); ok {
-		if err := catalog.Validate(catalog.OperatorClassProvider{}, c.Catalog, class); err != nil {
+		if err := catalog.Validate(catalog.OperatorClassProvider{}, c.catalog, class); err != nil {
 			return err
 		}
 		if !catalog.OperatorClassSeeded(class) || catalog.OperatorClassSeedModified(class) {
-			c.OperatorFamilies = append(c.OperatorFamilies, class)
+			c.operatorFamilies = append(c.operatorFamilies, class)
 		}
 		return nil
 	}
-	if err := catalog.Validate(catalog.OperatorFamilyProvider{Class: d.Address().ClassID}, c.Catalog, d); err != nil {
+	if err := catalog.Validate(catalog.OperatorFamilyProvider{Class: d.Address().ClassID}, c.catalog, d); err != nil {
 		return err
 	}
 	include := !catalog.OperatorFamilySeeded(d)
@@ -98,7 +98,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 		include = include || catalog.OperatorFamilySeedModified(family)
 	}
 	if include {
-		c.OperatorFamilies = append(c.OperatorFamilies, d)
+		c.operatorFamilies = append(c.operatorFamilies, d)
 	}
 	return nil
 }
@@ -108,12 +108,12 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 // number for different types, keep their own independent declaration events.
 func (s *dumpScript) prepareIntarrayGINFamilies() error {
 	var emitted map[ids.ObjectAddress]bool
-	for _, d := range s.OperatorFamilies {
+	for _, d := range s.operatorFamilies {
 		class, ok := d.(*catalog.OperatorClass)
 		if !ok || class.Origin == nil {
 			continue
 		}
-		bindings, family, err := extension.IntarrayGINClassRecipe(s.Catalog, class)
+		bindings, family, err := extension.IntarrayGINClassRecipe(s.catalog, class)
 		if err != nil {
 			return err
 		}
@@ -133,12 +133,12 @@ func (s *dumpScript) prepareIntarrayGINFamilies() error {
 			{20, 1007, bindings.QueryType, bindings.Operators[4]},
 		}
 		for _, strategy := range strategies {
-			if member, ok := s.Catalog.FamilyOperator(class.Family, strategy.left, strategy.right, strategy.number, 's'); ok && member.Operator == strategy.operator {
+			if member, ok := s.catalog.FamilyOperator(class.Family, strategy.left, strategy.right, strategy.number, 's'); ok && member.Operator == strategy.operator {
 				emitted[member.Address()] = true
 			}
 		}
 		for i, function := range bindings.Support {
-			if member, ok := s.Catalog.FamilySupport(class.Family, 1007, 1007, int16(i+1)); ok && member.Function == function {
+			if member, ok := s.catalog.FamilySupport(class.Family, 1007, 1007, int16(i+1)); ok && member.Function == function {
 				emitted[member.Address()] = true
 			}
 		}
@@ -154,7 +154,7 @@ func (s *dumpScript) prepareIntarrayGINFamilies() error {
 		}
 	}
 	if len(emitted) != 0 {
-		s.OperatorFamilies = slices.DeleteFunc(s.OperatorFamilies, func(d catalog.Descriptor) bool {
+		s.operatorFamilies = slices.DeleteFunc(s.operatorFamilies, func(d catalog.Descriptor) bool {
 			return emitted[d.Address()]
 		})
 	}
@@ -163,7 +163,7 @@ func (s *dumpScript) prepareIntarrayGINFamilies() error {
 
 func (c *dumpCollection) finishOperatorFamilyCollection() {
 	if len(c.stockFamilyMembers) != 0 {
-		c.OperatorFamilies = slices.DeleteFunc(c.OperatorFamilies, func(d catalog.Descriptor) bool {
+		c.operatorFamilies = slices.DeleteFunc(c.operatorFamilies, func(d catalog.Descriptor) bool {
 			return c.stockFamilyMembers[d.Address()]
 		})
 	}
@@ -178,7 +178,7 @@ func (s *dumpScript) renderOperatorFamilyDrops() error {
 	}
 	drops := make([]string, 0, len(s.operatorFamilyDrops))
 	for _, drop := range s.operatorFamilyDrops {
-		sql, err := drop.SQL(Presenter{}, s.Catalog)
+		sql, err := drop.SQL(Presenter{}, s.catalog)
 		if err != nil {
 			return err
 		}

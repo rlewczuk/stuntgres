@@ -30,7 +30,7 @@ func (s *dumpScript) installationDependencies(items []replayInstallation) ([][]i
 	for i, item := range items {
 		selected := map[string]int{}
 		if item.ext != nil {
-			required, err := catalog.ExtensionPrerequisites(s.Catalog, item.ext)
+			required, err := catalog.ExtensionPrerequisites(s.catalog, item.ext)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -107,7 +107,7 @@ func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*insta
 	}
 	// Namespace preamble renames run before provider replay. Retain the
 	// initialized catalog identity, not its possibly obsolete bootstrap name.
-	catalogNamespace, ok := s.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	catalogNamespace, ok := s.catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if !ok || catalogNamespace.Temporary != (ids.SessionToken{}) {
 		return nil, fmt.Errorf("stuntgres: installation catalog namespace is not portable")
 	}
@@ -153,7 +153,7 @@ func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*insta
 	for i := range items {
 		fixedTarget := ""
 		if items[i].ext != nil && !items[i].recipe.Implementation.Control().Relocatable {
-			namespace, ok := s.Catalog.Namespace(items[i].ext.TargetNamespace)
+			namespace, ok := s.catalog.Namespace(items[i].ext.TargetNamespace)
 			if !ok || namespace.Temporary != (ids.SessionToken{}) {
 				return nil, fmt.Errorf("stuntgres: nonrelocatable installation target is not portable")
 			}
@@ -172,7 +172,7 @@ func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*insta
 				items[i].schema, items[i].retainedSchema = schedule.catalogSchema, true
 			}
 			for _, address := range items[i].recipe.Members {
-				if current := s.Catalog.Get(address); current != nil && current.Namespace().ObjectID == ids.PGCatalogNamespaceOID {
+				if current := s.catalog.Get(address); current != nil && current.Namespace().ObjectID == ids.PGCatalogNamespaceOID {
 					items[i].schema, items[i].retainedSchema = schedule.catalogSchema, true
 				}
 			}
@@ -206,7 +206,7 @@ func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*insta
 				return nil, fmt.Errorf("stuntgres: conflicting nonrelocatable prerequisite creation namespace")
 			}
 			items[dependency].schema = schema
-			items[dependency].retainedSchema = s.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) != (ids.ObjectAddress{})
+			items[dependency].retainedSchema = s.catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) != (ids.ObjectAddress{})
 			break
 		}
 	}
@@ -214,7 +214,7 @@ func (s *dumpScript) newInstallationSchedule(items []replayInstallation) (*insta
 }
 func (p *installationSchedule) schema(prefix string) string {
 	name := prefix
-	for serial := 0; p.names[name] || p.script.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name}) != (ids.ObjectAddress{}); serial++ {
+	for serial := 0; p.names[name] || p.script.catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name}) != (ids.ObjectAddress{}); serial++ {
 		name = prefix + "_" + strconv.Itoa(serial)
 	}
 	p.names[name] = true
@@ -248,7 +248,7 @@ func (p *installationSchedule) install(index int) error {
 	if item.recipe.Provider != "plpgsql" {
 		owner := p.script.bootstrapOwner()
 		if item.ext != nil {
-			role, err := p.script.DomainRoles.Descriptor(item.ext.Owner)
+			role, err := p.script.domainRoles.Descriptor(item.ext.Owner)
 			if err != nil {
 				return err
 			}
@@ -259,7 +259,7 @@ func (p *installationSchedule) install(index int) error {
 		// immutable declaration origins. Reproduce the oldest surviving release.
 		for _, version := range item.recipe.Implementation.Versions().InstallPath(item.recipe.Version) {
 			found := false
-			for _, d := range p.script.Catalog.Descriptors() {
+			for _, d := range p.script.catalog.Descriptors() {
 				origin := catalog.DescriptorOrigin(d)
 				if origin.Valid(d.Address()) && origin.Installation.Cohort == item.recipe.Cohort && origin.Installation.Version == version {
 					initial = version
@@ -289,7 +289,7 @@ func (p *installationSchedule) install(index int) error {
 		}
 		if family := p.script.installation.intarrayGINFamilies[item.recipe]; family != nil {
 			declaration := item.recipe.Declarations[extension.IntarrayGINClassSlot]
-			identity, err := extension.OwnerIdentity(p.script.Catalog, family)
+			identity, err := extension.OwnerIdentity(p.script.catalog, family)
 			if err != nil {
 				return err
 			}
@@ -357,7 +357,7 @@ func (p *installationSchedule) placePrerequisite(index int, schema string) error
 	if schema == p.catalogSchema {
 		return fmt.Errorf("stuntgres: declaration prerequisite cannot move into pg_catalog")
 	}
-	if !p.created[schema] && p.script.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
+	if !p.created[schema] && p.script.catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
 		p.script.installation.statements = append(p.script.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 		p.created[schema] = true
 		p.createdSchemas = append(p.createdSchemas, schema)
@@ -379,7 +379,7 @@ func (p *installationSchedule) installTemporary(name string) error {
 	if p.temporary[name] {
 		return nil
 	}
-	implementation, ok := p.script.Catalog.CatalogOwner().Extensions[name]
+	implementation, ok := p.script.catalog.CatalogOwner().Extensions[name]
 	if !ok {
 		return fmt.Errorf("stuntgres: missing registered replay prerequisite %q", name)
 	}
@@ -409,7 +409,7 @@ func (p *installationSchedule) finish(index int) {
 		delete(p.active, p.items[index].recipe.Provider)
 		p.currentSchema[index] = ""
 	} else {
-		p.currentSchema[index] = p.script.Catalog.MustNamespace(p.items[index].ext.TargetNamespace).Name()
+		p.currentSchema[index] = p.script.catalog.MustNamespace(p.items[index].ext.TargetNamespace).Name()
 	}
 }
 func (p *installationSchedule) retireTemporary() {

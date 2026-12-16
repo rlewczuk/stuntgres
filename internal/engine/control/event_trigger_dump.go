@@ -19,22 +19,22 @@ type eventTriggerReplay struct {
 
 // Render and validate against the captured authorities before any output byte.
 func (s *dumpScript) prepareEventTriggers(ctx context.Context) error {
-	read := s.OriginalCatalog
-	for _, d := range s.EventTriggers {
+	read := s.originalCatalog
+	for _, d := range s.eventTriggers {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if err := (catalog.EventTriggerProvider{}).Validate(read, d); err != nil {
 			return err
 		}
-		if err := access.ValidateACL(s.OriginalRoles, d); err != nil {
+		if err := access.ValidateACL(s.originalRoles, d); err != nil {
 			return err
 		}
-		owner, err := s.OriginalRoles.Descriptor(d.Owner)
+		owner, err := s.originalRoles.Descriptor(d.Owner)
 		if err != nil {
 			return err
 		}
-		if !owner.Superuser && (s.scope == FixtureDump || d.Owner != s.OriginalRoles.BootstrapRef()) {
+		if !owner.Superuser && (s.scope == FixtureDump || d.Owner != s.originalRoles.BootstrapRef()) {
 			return fmt.Errorf("stuntgres: dump cannot serialize event trigger %q owned by non-superuser %q", d.Name(), owner.Name)
 		}
 		function, ok := read.Get(d.Function.Address).(*catalog.Procedure)
@@ -106,12 +106,12 @@ func emitDumpEventTriggers(ctx context.Context, s *dumpScript, w *dumpWriter) er
 
 func collectEventTriggerDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.EventTrigger)
-	if err := (catalog.EventTriggerProvider{}).Validate(c.Catalog, d); err != nil {
+	if err := (catalog.EventTriggerProvider{}).Validate(c.catalog, d); err != nil {
 		return err
 	}
-	if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
+	if err := access.ValidateACL(c.originalRoles, d); err != nil {
 		return err
 	}
-	c.EventTriggers = append(c.EventTriggers, d)
+	c.eventTriggers = append(c.eventTriggers, d)
 	return nil
 }

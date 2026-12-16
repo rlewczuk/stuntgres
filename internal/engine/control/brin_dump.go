@@ -13,8 +13,8 @@ import (
 	"stuntgres/internal/engine/table"
 )
 
-// BrinDumpState owns only immutable captured metadata and translated addresses.
-type BrinDumpState struct {
+// brinDumpState owns only immutable captured metadata and translated addresses.
+type brinDumpState struct {
 	Width   index.BrinWidthReplay
 	Owner   string
 	Unknown []int
@@ -29,29 +29,29 @@ func (c *dumpCollection) collectBrinMaintenance(ctx context.Context) error {
 		if root == nil || root.Brin == nil {
 			continue
 		}
-		descriptor, ok := c.OriginalCatalog.Relation(address)
+		descriptor, ok := c.originalCatalog.Relation(address)
 		if !ok || descriptor.SQLIndex == nil || descriptor.SQLIndex.Method != catalog.BrinMethod || temporaryDumpObject(c.source.State, descriptor) {
 			continue
 		}
 		if tables == nil {
-			tables = make(map[ids.ObjectAddress]*table.DumpRelation, len(c.Tables)+len(c.Materialized))
-			for i := range c.Tables {
-				tables[c.Tables[i].Descriptor.Address()] = &c.Tables[i]
+			tables = make(map[ids.ObjectAddress]*table.DumpRelation, len(c.tables)+len(c.materialized))
+			for i := range c.tables {
+				tables[c.tables[i].Descriptor.Address()] = &c.tables[i]
 			}
-			for i := range c.Materialized {
-				tables[c.Materialized[i].Descriptor.Address()] = &c.Materialized[i]
+			for i := range c.materialized {
+				tables[c.materialized[i].Descriptor.Address()] = &c.materialized[i]
 			}
 		}
 		t := tables[descriptor.SQLIndex.Parent]
 		if t == nil {
 			return fmt.Errorf("stuntgres: missing BRIN dump parent")
 		}
-		owner, err := c.DomainRoles.Descriptor(descriptor.Owner)
+		owner, err := c.domainRoles.Descriptor(descriptor.Owner)
 		if err != nil {
 			return err
 		}
 		width := root.Brin.EffectivePagesPerRange
-		state := BrinDumpState{Width: index.BrinWidthReplay{Schema: c.OriginalCatalog.Get(descriptor.Namespace()).Name(), Name: descriptor.Name(), Width: width}, Owner: owner.Name}
+		state := brinDumpState{Width: index.BrinWidthReplay{Schema: c.originalCatalog.Get(descriptor.Namespace()).Name(), Name: descriptor.Name(), Width: width}, Owner: owner.Name}
 		stored := c.source.Relations[descriptor.SQLIndex.Parent]
 		var positions map[index.RowIdentity]int
 		if stored != nil && stored.Headers != nil {
@@ -88,14 +88,14 @@ func (c *dumpCollection) collectBrinMaintenance(ctx context.Context) error {
 			state.Unknown = append(state.Unknown, ordinal*width)
 		}
 		slices.Sort(state.Unknown)
-		c.BrinMaintenance = append(c.BrinMaintenance, state)
+		c.brinMaintenance = append(c.brinMaintenance, state)
 	}
 	return ctx.Err()
 }
 
 func emitDumpBrinMaintenance(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	slices.SortFunc(s.BrinMaintenance, func(a, b BrinDumpState) int { return strings.Compare(a.Width.Qualified(), b.Width.Qualified()) })
-	for _, state := range s.BrinMaintenance {
+	slices.SortFunc(s.brinMaintenance, func(a, b brinDumpState) int { return strings.Compare(a.Width.Qualified(), b.Width.Qualified()) })
+	for _, state := range s.brinMaintenance {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

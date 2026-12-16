@@ -22,21 +22,21 @@ import (
 // All strings are rendered from the immutable capture before writer I/O.
 func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 	c := s.Capture
-	bootstrap := c.OriginalRoles.BootstrapRef()
-	stats, hasStats := c.OriginalRoles.Lookup("pg_read_all_stats")
-	monitor, hasMonitor := c.OriginalRoles.Lookup("pg_monitor")
-	_, hasDBOwner := c.OriginalRoles.Lookup("pg_database_owner")
+	bootstrap := c.originalRoles.BootstrapRef()
+	stats, hasStats := c.originalRoles.Lookup("pg_read_all_stats")
+	monitor, hasMonitor := c.originalRoles.Lookup("pg_monitor")
+	_, hasDBOwner := c.originalRoles.Lookup("pg_database_owner")
 	var statements []string
 	s.acls.types = make(map[ids.OID][]string)
-	descriptors := c.OriginalCatalog.Descriptors()
+	descriptors := c.originalCatalog.Descriptors()
 	if hasStats && hasMonitor && hasDBOwner {
-		descriptors = c.OriginalCatalog.UnseededDescriptors()
+		descriptors = c.originalCatalog.UnseededDescriptors()
 	}
 	for _, d := range descriptors {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if temporaryDumpObject(c.OriginalCatalog.State(), d) {
+		if temporaryDumpObject(c.originalCatalog.State(), d) {
 			continue
 		}
 		owner, acl, _ := access.DescriptorACL(d)
@@ -52,7 +52,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			// Only the captured alias image carries explicit shared authority.
 			// Canonical-name ordinary dumps retain destination OWNER/ACL instead.
 			renamed := false
-			for _, tablespace := range c.Tablespaces {
+			for _, tablespace := range c.tablespaces {
 				if tablespace.Address() == d.Address() {
 					renamed = true
 					break
@@ -75,7 +75,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				continue
 			}
 			table, column = "pg_type", "typacl"
-			locator = "oid=" + dump.CommentLiteral(regobj.TypeSpelling(c.OriginalCatalog, nil, d.Address().ObjectID)) + "::pg_catalog.regtype"
+			locator = "oid=" + dump.CommentLiteral(regobj.TypeSpelling(c.originalCatalog, nil, d.Address().ObjectID)) + "::pg_catalog.regtype"
 		case *catalog.Relation:
 			if d.RelationKind == catalog.CatalogRelation &&
 				d.Address().ObjectID != pgcatalog.ShmemAllocationsOID &&
@@ -93,10 +93,10 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			if restrictedStatsACLReconstructed(d, bootstrap, stats.Ref) {
 				continue
 			}
-			if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
+			if err := access.ValidateACL(c.originalRoles, d); err != nil {
 				return err
 			}
-			ns, ok := c.OriginalCatalog.Namespace(d.Namespace())
+			ns, ok := c.originalCatalog.Namespace(d.Namespace())
 			if !ok {
 				return fmt.Errorf("stuntgres: missing ACL relation namespace")
 			}
@@ -168,7 +168,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				!routine.RestrictedBackupControlRoutine(d.Address().ObjectID) {
 				continue
 			}
-			ns, ok := c.OriginalCatalog.Namespace(d.Namespace())
+			ns, ok := c.originalCatalog.Namespace(d.Namespace())
 			if !ok {
 				return fmt.Errorf("stuntgres: missing ACL routine namespace")
 			}
@@ -182,7 +182,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 					if args.Len() > 0 {
 						args.WriteString(", ")
 					}
-					args.WriteString(regobj.TypeSpelling(c.OriginalCatalog, nil, ids.OID(id)))
+					args.WriteString(regobj.TypeSpelling(c.originalCatalog, nil, ids.OID(id)))
 				}
 			}
 			table, column = "pg_proc", "proacl"
@@ -208,7 +208,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 		default:
 			continue
 		}
-		if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
+		if err := access.ValidateACL(c.originalRoles, d); err != nil {
 			return err
 		}
 		literal, err := objectACLLiteral(ctx, c, acl)
@@ -231,7 +231,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			}
 		}
 		if ownerColumn != "" {
-			role, err := c.OriginalRoles.Descriptor(owner)
+			role, err := c.originalRoles.Descriptor(owner)
 			if err != nil {
 				return err
 			}
@@ -253,13 +253,13 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				s.acls.installation = append(s.acls.installation, statement)
 			}
 		case "pg_type":
-			anchor, err := (Resolver{}).Predecessor(c.OriginalCatalog, d.Address(), ids.ObjectAddress{})
+			anchor, err := (Resolver{}).Predecessor(c.originalCatalog, d.Address(), ids.ObjectAddress{})
 			if err != nil {
 				return err
 			}
 			installed := catalog.DescriptorOrigin(d) != nil
 			if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsArray() {
-				element := c.OriginalCatalog.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.SQLType.Element().ID())})
+				element := c.originalCatalog.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.SQLType.Element().ID())})
 				installed = installed || catalog.DescriptorOrigin(element) != nil
 			}
 			if installed {
@@ -300,7 +300,7 @@ func namespaceACLReconstructed(c *Capture, d *catalog.Namespace, bootstrap autho
 	owner := bootstrap
 	switch d.Address().ObjectID {
 	case ids.PublicNamespaceOID:
-		role, ok := c.OriginalRoles.Lookup("pg_database_owner")
+		role, ok := c.originalRoles.Lookup("pg_database_owner")
 		if !ok {
 			return false
 		}
@@ -365,15 +365,15 @@ func objectACLLiteral(ctx context.Context, c *Capture, acl authorization.ACLValu
 	if len(acl.Entries) == 0 {
 		return emptyObjectACLExpression, nil
 	}
-	array, ok := c.OriginalCatalog.LookupType(sqltype.ACLItemArray)
+	array, ok := c.originalCatalog.LookupType(sqltype.ACLItemArray)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing ACL array type")
 	}
-	value, err := pgcatalog.ClassACL(c.OriginalCatalog.CatalogOwner(), c.OriginalRoles, array, acl)
+	value, err := pgcatalog.ClassACL(c.originalCatalog.CatalogOwner(), c.originalRoles, array, acl)
 	if err != nil {
 		return "", err
 	}
-	text, err := array.OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{ACLItem: c.ACLOutput})
+	text, err := array.OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{ACLItem: c.aclOutput})
 	if err != nil {
 		return "", err
 	}

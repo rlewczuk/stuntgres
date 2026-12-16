@@ -17,7 +17,7 @@ func TestPgStatStatementsInstallationReplayConsumers(t *testing.T) {
 	for _, schema := range []string{"__stuntgres_install_0", "retained_雪"} {
 		t.Run(schema, func(t *testing.T) {
 			recipe := catalog.NewInstallation(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: 50000}, "pg_stat_statements", "1.12", extension.StockPgStatStatements, nil)
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+			script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 			item := replayInstallation{recipe: recipe, schema: schema, retainedSchema: true}
 			schedule, err := script.newInstallationSchedule([]replayInstallation{item})
 			if err != nil {

@@ -32,8 +32,10 @@ func TestInheritanceColumnStorageSchedule(t *testing.T) {
 		source.State.SetDescriptor(r.Address(), r)
 	}
 	parent.ColumnMeta.Storage = map[int32]catalog.ColumnStorage{1: {Storage: "e", Compression: "p"}}
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
-		Tables: []table.DumpRelation{{Descriptor: parent}, {Descriptor: child}, {Descriptor: unrelated}}}}
+	script := &dumpScript{Capture: &Capture{
+		captureReads:   captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog},
+		captureObjects: captureObjects{tables: []table.DumpRelation{{Descriptor: parent}, {Descriptor: child}, {Descriptor: unrelated}}},
+	}}
 	if err := script.prepareAttributeHistory(); err != nil {
 		t.Fatal(err)
 	}

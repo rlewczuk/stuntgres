@@ -20,26 +20,26 @@ type largeObjectDump struct {
 // Render every owner/ACL before writer I/O, using the existing role-aware
 // ACL codec. The payload remains the captured immutable sparse value.
 func prepareLargeObjectDump(ctx context.Context, c *Capture) ([]largeObjectDump, error) {
-	if len(c.LargeObjects) == 0 {
+	if len(c.largeObjects) == 0 {
 		return nil, nil
 	}
-	array, ok := c.OriginalCatalog.LookupType(sqltype.ACLItemArray)
+	array, ok := c.originalCatalog.LookupType(sqltype.ACLItemArray)
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing ACL array type")
 	}
-	out := make([]largeObjectDump, 0, len(c.LargeObjects))
-	for _, d := range c.LargeObjects {
-		owner, err := c.OriginalRoles.Descriptor(d.Owner)
+	out := make([]largeObjectDump, 0, len(c.largeObjects))
+	for _, d := range c.largeObjects {
+		owner, err := c.originalRoles.Descriptor(d.Owner)
 		if err != nil {
 			return nil, err
 		}
-		value, err := pgcatalog.ClassACL(c.OriginalCatalog.CatalogOwner(), c.OriginalRoles, array, d.ACL)
+		value, err := pgcatalog.ClassACL(c.originalCatalog.CatalogOwner(), c.originalRoles, array, d.ACL)
 		if err != nil {
 			return nil, err
 		}
 		literal := "NULL"
 		if !value.IsNull() {
-			text, err := array.OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{ACLItem: c.ACLOutput})
+			text, err := array.OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{ACLItem: c.aclOutput})
 			if err != nil {
 				return nil, err
 			}

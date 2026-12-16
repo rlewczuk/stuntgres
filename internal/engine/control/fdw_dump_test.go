@@ -138,7 +138,7 @@ func fdwUnitValidator(source *Source, w *catalog.ForeignObject) *catalog.Procedu
 	return proc
 }
 func fdwUnitDump(source Source, dst io.Writer) error {
-	if err := CheckPortable(source.State); err != nil {
+	if err := FixtureDump.CheckPortable(source.State); err != nil {
 		return err
 	}
 	// Follow the real locked capture preparation: generation recipes and ACL
@@ -156,7 +156,7 @@ func fdwUnitDump(source Source, dst io.Writer) error {
 		return err
 	}
 	source.Catalog, source.ConstraintReplay = partition.ConstraintDumpCatalog(Resolver{}, source.OriginalCatalog)
-	capture, err := Collect(ctx, source)
+	capture, err := collectCapture(ctx, source)
 	if err != nil {
 		return err
 	}
@@ -272,7 +272,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	relation.ColumnMeta = catalog.ColumnMetadata{HighWater: 3, Dropped: map[int32]catalog.AttributeMetadata{2: {Number: 2, Dropped: true, Local: true, Facts: facts}}}
 	source.State.SetDescriptor(relation.Address(), relation)
 	source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
-	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
+	capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles}, captureOrder: captureOrder{graph: make(dump.Graph)}}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectForeignRelationDump(context.Background(), collection, relation.Address(), relation, relationDumpContext{}); err != nil {
 		t.Fatal(err)

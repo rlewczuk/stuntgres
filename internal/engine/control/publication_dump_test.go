@@ -47,7 +47,7 @@ func publicationDumpFixture(t *testing.T) (*Capture, *catalog.Publication, *cata
 		ids.PublicationRelationClassID:  catalog.PublicationRelationProvider{},
 		ids.PublicationNamespaceClassID: catalog.PublicationNamespaceProvider{},
 	}}, state)
-	capture := &Capture{Catalog: read, OriginalCatalog: read, OriginalRoles: roles.Read(owner), DomainRoles: roles.Read(owner)}
+	capture := &Capture{captureReads: captureReads{catalog: read, originalCatalog: read, originalRoles: roles.Read(owner), domainRoles: roles.Read(owner)}}
 	collection := &dumpCollection{Capture: capture}
 	for _, d := range descriptors {
 		if isDumpPublication(d) {
@@ -76,11 +76,11 @@ func TestPublicationDumpDeterministicDefinitions(t *testing.T) {
 	// Provider enumeration order and unrelated numeric allocation order have no
 	// authority over the canonical publication section.
 	reordered := *capture
-	reordered.Publications = slices.Clone(capture.Publications)
-	reordered.PublicationRelations = slices.Clone(capture.PublicationRelations)
-	reordered.PublicationNamespaces = slices.Clone(capture.PublicationNamespaces)
-	slices.Reverse(reordered.Publications)
-	slices.Reverse(reordered.PublicationRelations)
+	reordered.publications = slices.Clone(capture.publications)
+	reordered.publicationRelations = slices.Clone(capture.publicationRelations)
+	reordered.publicationNamespaces = slices.Clone(capture.publicationNamespaces)
+	slices.Reverse(reordered.publications)
+	slices.Reverse(reordered.publicationRelations)
 	second := &dumpScript{Capture: &reordered}
 	if err := second.preparePublications(context.Background()); err != nil {
 		t.Fatal(err)
@@ -106,12 +106,12 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	capture, p, mapping, relation := publicationDumpFixture(t)
 	columnBacking := &mapping.Columns[0]
 	attributeBacking := &relation.Attributes[0]
-	next := catalog.CloneState(capture.OriginalCatalog.State())
+	next := catalog.CloneState(capture.originalCatalog.State())
 	replacement := *p
 	replacement.ObjectRevision++
 	replacement.Insert = false
 	replacement.Update = true
-	replacement.Owner = capture.OriginalCatalog.CatalogOwner().Principals.Principal(10)
+	replacement.Owner = capture.originalCatalog.CatalogOwner().Principals.Principal(10)
 	next.SetDescriptor(p.Address(), &replacement)
 	r := *relation
 	r.ObjectRevision++
@@ -124,8 +124,8 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	m.ObjectRevision++
 	m.SetColumns([]int32{7})
 	next.SetDescriptor(m.Address(), &m)
-	current := catalog.NewRead(capture.OriginalCatalog.CatalogOwner(), next)
-	if capture.OriginalCatalog.Get(p.Address()) != p || capture.OriginalCatalog.Get(mapping.Address()) != mapping || capture.OriginalCatalog.Get(relation.Address()) != relation {
+	current := catalog.NewRead(capture.originalCatalog.CatalogOwner(), next)
+	if capture.originalCatalog.Get(p.Address()) != p || capture.originalCatalog.Get(mapping.Address()) != mapping || capture.originalCatalog.Get(relation.Address()) != relation {
 		t.Fatal("replacement changed captured descriptor authority")
 	}
 	if &mapping.Columns[0] != columnBacking || &relation.Attributes[0] != attributeBacking || !slices.Equal(mapping.Columns, []int32{2, 7}) || relation.Columns[0].Name != "first" {
@@ -135,7 +135,7 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	if err := old.preparePublications(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	fresh := &Capture{Catalog: current, OriginalCatalog: current, OriginalRoles: capture.OriginalRoles, DomainRoles: capture.DomainRoles}
+	fresh := &Capture{captureReads: captureReads{catalog: current, originalCatalog: current, originalRoles: capture.originalRoles, domainRoles: capture.domainRoles}}
 	collection := &dumpCollection{Capture: fresh}
 	for a, d := range next.Descriptors() {
 		if isDumpPublication(d) {
@@ -153,7 +153,7 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	}
 	// The absent list remains absent as the table grows. The original explicit
 	// list retains both stable attributes; the replacement selects only attr 7.
-	if capture.PublicationRelations[0] != mapping || !mapping.ColumnsSpecified || fresh.PublicationRelations == nil {
+	if capture.publicationRelations[0] != mapping || !mapping.ColumnsSpecified || fresh.publicationRelations == nil {
 		t.Fatal("captured membership identity was reconstructed or lost")
 	}
 	if current.Get(p.Address()) != &replacement || current.Get(mapping.Address()) != &m || current.Get(relation.Address()) != &r {
@@ -167,16 +167,16 @@ func TestPublicationDumpPreflightRejectsInvalidAuthority(t *testing.T) {
 			capture, p, mapping, _ := publicationDumpFixture(t)
 			switch failure {
 			case "unknown owner":
-				p.Owner = capture.OriginalCatalog.CatalogOwner().Principals.Principal(999999)
+				p.Owner = capture.originalCatalog.CatalogOwner().Principals.Principal(999999)
 			case "foreign owner":
 				p.Owner = new(authorization.Domain).Principal(10)
 			case "invalid option":
 				p.GeneratedColumns = 'x'
 			case "stale mapping":
 				copy := *mapping
-				capture.PublicationRelations[0] = &copy
+				capture.publicationRelations[0] = &copy
 			case "orphan capture":
-				capture.Publications = nil
+				capture.publications = nil
 			}
 			script := &dumpScript{Capture: capture}
 			if err := script.preparePublications(context.Background()); err == nil {
@@ -193,9 +193,9 @@ func TestPublicationDumpCanceledCaptureAndEmission(t *testing.T) {
 	capture, p, _, _ := publicationDumpFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	empty := &Capture{Catalog: capture.Catalog, OriginalRoles: capture.OriginalRoles}
-	if err := collectPublicationDump(ctx, &dumpCollection{Capture: empty}, p.Address(), p); !errors.Is(err, context.Canceled) || len(empty.Publications) != 0 {
-		t.Fatalf("canceled collection = %v, %#v", err, empty.Publications)
+	empty := &Capture{captureReads: captureReads{catalog: capture.catalog, originalRoles: capture.originalRoles}}
+	if err := collectPublicationDump(ctx, &dumpCollection{Capture: empty}, p.Address(), p); !errors.Is(err, context.Canceled) || len(empty.publications) != 0 {
+		t.Fatalf("canceled collection = %v, %#v", err, empty.publications)
 	}
 	script := &dumpScript{Capture: capture}
 	if err := script.preparePublications(ctx); !errors.Is(err, context.Canceled) || script.publicationReplay != nil {

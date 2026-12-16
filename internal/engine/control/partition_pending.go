@@ -6,7 +6,7 @@ import (
 )
 
 func emitDumpPendingDetaches(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range partition.PendingDetachRecords(s.OriginalCatalog) {
+	for _, record := range partition.PendingDetachRecords(s.originalCatalog) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

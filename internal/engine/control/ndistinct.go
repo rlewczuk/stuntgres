@@ -6,7 +6,7 @@ import (
 )
 
 func emitDumpExtendedStatistics(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range s.ExtendedStatistics {
+	for _, record := range s.extendedStatistics {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

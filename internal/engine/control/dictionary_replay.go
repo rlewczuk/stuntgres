@@ -13,10 +13,10 @@ import (
 func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 	providers := make([]providerReplay, 0, 5)
 	add := func(d *catalog.TSDictionary, original providerKey, owner authorization.PrincipalRef) error {
-		if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(s.Catalog, d); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(s.catalog, d); err != nil {
 			return err
 		}
-		ns, ok := s.Catalog.Namespace(d.Namespace())
+		ns, ok := s.catalog.Namespace(d.Namespace())
 		if !ok {
 			return extension.InvalidProviderDescriptor()
 		}
@@ -29,7 +29,7 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 			}
 		}
 		if r.ownerChanged {
-			role, err := s.DomainRoles.Descriptor(d.Owner)
+			role, err := s.domainRoles.Descriptor(d.Owner)
 			if err != nil {
 				return err
 			}
@@ -38,24 +38,24 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 		providers = append(providers, r)
 		return nil
 	}
-	if s.Catalog.CatalogOwner() == nil || s.Catalog.CatalogOwner().Principals == nil {
+	if s.catalog.CatalogOwner() == nil || s.catalog.CatalogOwner().Principals == nil {
 		return nil, extension.InvalidProviderDescriptor()
 	}
 	// Namespace replay runs first, so the initialized dictionary already follows
 	// its released namespace identity to that namespace's captured name. Its
 	// current namespace may differ if the dictionary itself was moved.
-	originalNS, ok := s.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	originalNS, ok := s.catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if !ok {
 		return nil, extension.InvalidProviderDescriptor()
 	}
-	for _, dictionary := range catalog.OfKind[*catalog.TSDictionary](s.Catalog.UnseededDescriptors()) {
+	for _, dictionary := range catalog.OfKind[*catalog.TSDictionary](s.catalog.UnseededDescriptors()) {
 		if !dictionary.Seeded() {
 			continue
 		}
 		if err := add(
 			dictionary,
 			providerKey{originalNS.Name(), dictionary.SeedName(), ""},
-			s.Catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID),
+			s.catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID),
 		); err != nil {
 			return nil, err
 		}

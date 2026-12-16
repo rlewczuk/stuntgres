@@ -14,20 +14,20 @@ import (
 func emitDumpReplicaIdentity(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var relations []*catalog.Relation
 	selected := make(map[ids.ObjectAddress]string)
-	for _, r := range s.OriginalCatalog.Relations() {
+	for _, r := range s.originalCatalog.Relations() {
 		if r.SQLIndex != nil && r.SQLIndex.ReplicaIdentity {
 			selected[r.SQLIndex.Parent] = r.Name()
 		}
 		if r.ReplicaIdentity == 0 || r.ReplicaIdentity == parser.ReplicaIdentityDefault {
 			continue
 		}
-		ns, ok := s.OriginalCatalog.Namespace(r.Namespace())
+		ns, ok := s.originalCatalog.Namespace(r.Namespace())
 		if ok && ns.Temporary == (ids.SessionToken{}) {
 			relations = append(relations, r)
 		}
 	}
 	slices.SortFunc(relations, func(a, b *catalog.Relation) int {
-		if order := strings.Compare(s.OriginalCatalog.Get(a.Namespace()).Name(), s.OriginalCatalog.Get(b.Namespace()).Name()); order != 0 {
+		if order := strings.Compare(s.originalCatalog.Get(a.Namespace()).Name(), s.originalCatalog.Get(b.Namespace()).Name()); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Name(), b.Name())
@@ -49,14 +49,14 @@ func emitDumpReplicaIdentity(ctx context.Context, s *dumpScript, w *dumpWriter) 
 			}
 			option = "USING INDEX " + catalog.QuoteIdentifier(name)
 		}
-		owner, err := s.DomainRoles.Descriptor(r.Owner)
+		owner, err := s.domainRoles.Descriptor(r.Owner)
 		if err != nil {
 			return err
 		}
 		if err := w.setOwner(owner.Name); err != nil {
 			return err
 		}
-		qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
+		qualified := catalog.QuoteIdentifier(s.originalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
 		if err := w.emit("ALTER TABLE " + qualified + " REPLICA IDENTITY " + option + ";\n"); err != nil {
 			return err
 		}

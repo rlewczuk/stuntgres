@@ -52,7 +52,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 				source.State.SetDescriptor(relation.Address(), relation)
 				source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 			}
-			capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), TableIndices: make(map[ids.OID]int)}
+			capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles}, capturePositions: capturePositions{tableIndices: make(map[ids.OID]int)}, captureOrder: captureOrder{graph: make(dump.Graph)}}
 			collection := &dumpCollection{Capture: capture, source: source}
 			ctx := context.Background()
 			for _, object := range []*catalog.ForeignObject{wrapper, server} {
@@ -67,15 +67,15 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 			if err := collectForeignRelationDump(ctx, collection, child.Address(), child, place); err != nil {
 				t.Fatal(err)
 			}
-			declarations, err := dump.Order(ctx, capture.Graph, nil)
+			declarations, err := dump.Order(ctx, capture.graph, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, replay := partition.ConstraintDumpCatalog(Resolver{}, source.Catalog)
-			if err := partition.DumpEvents(ctx, Resolver{}, source.Catalog, capture.Graph, dump.DeclarationEvents(dump.DeclarationIDs(declarations)), capture.Tables, nil, replay, false); err != nil {
+			if err := partition.DumpEvents(ctx, Resolver{}, source.Catalog, capture.graph, dump.DeclarationEvents(dump.DeclarationIDs(declarations)), capture.tables, nil, replay, false); err != nil {
 				t.Fatal(err)
 			}
-			order, err := dump.Order(ctx, capture.Graph, nil)
+			order, err := dump.Order(ctx, capture.graph, nil)
 			if err != nil {
 				t.Fatal("hierarchy graph is not closed", err)
 			}
@@ -92,7 +92,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 			if _, exists := position[childCompletion]; !exists || position[childCompletion] <= position[childDeclaration] || position[parentCompletion] <= position[childCompletion] || position[childDeclaration] <= position[dump.Event{OID: parent.Address().ObjectID}] {
 				t.Fatal("parent/member declaration and completion order lost", order)
 			}
-			statement := capture.ForeignDeclarations[child.Address().ObjectID]
+			statement := capture.foreignDeclarations[child.Address().ObjectID]
 			script := &dumpScript{Capture: capture}
 			if err := script.prepareAttributeHistory(); err != nil {
 				t.Fatal(err)
@@ -117,7 +117,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 					t.Fatal("foreign attachment lost its captured bound", text, err)
 				}
 			}
-			if len(capture.Tables) != 1 || capture.Tables[0].Descriptor != parent || source.Relations[child.Address()] != nil {
+			if len(capture.tables) != 1 || capture.tables[0].Descriptor != parent || source.Relations[child.Address()] != nil {
 				t.Fatal("foreign declaration became physical capture state")
 			}
 		})
@@ -154,7 +154,7 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 		source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 	}
 	source.Sequences = map[ids.ObjectAddress]*storage.SequenceGenerator{seq.Address(): {Last: 23, Called: true}}
-	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
+	capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles}, captureOrder: captureOrder{graph: make(dump.Graph)}}
 	collection := &dumpCollection{Capture: capture, source: source}
 	ctx := context.Background()
 	for _, object := range []*catalog.ForeignObject{wrapper, server} {
@@ -170,20 +170,20 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 	if err := collectSequenceDump(ctx, collection, seq.Address(), seq, relationDumpContext{namespace: source.Catalog.MustNamespace(seq.Namespace()), owner: "postgres"}); err != nil {
 		t.Fatal(err)
 	}
-	order, err := dump.Order(ctx, capture.Graph, nil)
+	order, err := dump.Order(ctx, capture.graph, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !capture.Graph.DependsOn(dump.Event{OID: consumer.Address().ObjectID}, dump.Event{OID: owner.Address().ObjectID}, make(map[dump.Event]bool)) {
+	if !capture.graph.DependsOn(dump.Event{OID: consumer.Address().ObjectID}, dump.Event{OID: owner.Address().ObjectID}, make(map[dump.Event]bool)) {
 		t.Fatal("identity consumer did not wait for its actual foreign owner", order)
 	}
-	if _, separate := capture.Graph[dump.Event{OID: seq.Address().ObjectID}]; separate {
+	if _, separate := capture.graph[dump.Event{OID: seq.Address().ObjectID}]; separate {
 		t.Fatal("inline identity sequence acquired a separate declaration event")
 	}
 	if got, err := (Resolver{}).Predecessor(source.Catalog, seq.Address(), owner.Address()); err != nil || got != 0 {
 		t.Fatal("identity owner's self reference became a cycle", got, err)
 	}
-	creation, completion := sequence.DumpStatements(capture.Sequences)
+	creation, completion := sequence.DumpStatements(capture.sequenceDumps)
 	if strings.Contains(strings.Join(creation, ""), "CREATE SEQUENCE") || !strings.Contains(strings.Join(completion, ""), "SELECT setval('\"public\".\"identity_sequence\"',23,true);") {
 		t.Fatal("identity sequence creation or saved generator state was lost")
 	}

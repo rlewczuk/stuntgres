@@ -25,10 +25,10 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 		return nil
 	}
 	if s.casts.rawFloat4 {
-		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method != "b" && final.OID == oid {
+		if final, ok := s.catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method != "b" && final.OID == oid {
 			return nil
 		}
-		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" && final.OID == oid && s.casts.rawHelper {
+		if final, ok := s.catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" && final.OID == oid && s.casts.rawHelper {
 			if err := w.setOwner(w.bootstrapOwner()); err != nil {
 				return err
 			}
@@ -39,7 +39,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 		}
 	}
 	if declaration, exists := s.events.declarations[oid]; exists {
-		r, foreign := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+		r, foreign := s.originalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 		foreign = foreign && r.Foreign != nil
 		if foreign {
 			declaration.FollowingSQL = ""
@@ -52,12 +52,12 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 		}
 		return nil
 	}
-	if position, isIndex := s.IndexIndices[oid]; isIndex {
-		return emitDumpIndex(s, w, oid, s.Indexes[position])
+	if position, isIndex := s.indexIndices[oid]; isIndex {
+		return emitDumpIndex(s, w, oid, s.indexes[position])
 	}
-	if index, isView := s.ViewIndices[oid]; isView {
-		view := s.Views[index]
-		relation, _ := s.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+	if index, isView := s.viewIndices[oid]; isView {
+		view := s.views[index]
+		relation, _ := s.catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 		scopedMethod := relation != nil && relation.RelationKind == catalog.MaterializedViewRelation && relation.TableMethod != 2
 		if scopedMethod {
 			if err := emitCreateTableMethod(s, w, relation); err != nil {
@@ -95,7 +95,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 				return err
 			}
 		}
-		if r, ok := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); ok &&
+		if r, ok := s.originalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); ok &&
 			r.RelationKind == catalog.MaterializedViewRelation {
 			if err := emitRelationColumnStorage(s, w, r); err != nil {
 				return err
@@ -142,7 +142,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 			return err
 		}
 		w.currentOwner = ""
-		if err := w.emitDefinition(s.Catalog, declaration); err != nil {
+		if err := w.emitDefinition(s.catalog, declaration); err != nil {
 			return err
 		}
 		if err := s.emitTypeReplayEpilogue(w, oid); err != nil {
@@ -151,9 +151,9 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 		if err := w.setOwner(declaration.Owner); err != nil {
 			return err
 		}
-		for _, d := range s.Statistics {
+		for _, d := range s.statistics {
 			if d.Address().ObjectID == oid && d.TargetSet {
-				name := catalog.QuoteIdentifier(s.Catalog.MustNamespace(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
+				name := catalog.QuoteIdentifier(s.catalog.MustNamespace(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
 				return w.emit(fmt.Sprintf("ALTER STATISTICS %s SET STATISTICS %d;\n", name, d.Target))
 			}
 		}
@@ -169,10 +169,10 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 		if err := w.setOwner(w.bootstrapOwner()); err != nil {
 			return err
 		}
-		if err := w.emitDefinition(s.Catalog, declaration); err != nil {
+		if err := w.emitDefinition(s.catalog, declaration); err != nil {
 			return err
 		}
-		qualified, err := regobj.TypeDeclaration(s.Catalog, typ.SQLType.Usage())
+		qualified, err := regobj.TypeDeclaration(s.catalog, typ.SQLType.Usage())
 		if err != nil {
 			return err
 		}
@@ -191,7 +191,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 	if err := w.setOwner(declaration.Owner); err != nil {
 		return err
 	}
-	if err := w.emitDefinition(s.Catalog, declaration); err != nil {
+	if err := w.emitDefinition(s.catalog, declaration); err != nil {
 		return err
 	}
 	return s.emitTypeReplayEpilogue(w, oid)
@@ -214,34 +214,34 @@ func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx ownedStatement
 		return err
 	}
 	// All following cleanup and dependent events use the captured owner again.
-	original := s.OriginalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+	original := s.originalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 	if original.SQLIndex != nil && original.SQLIndex.Constraint != nil && original.SQLIndex.Constraint.Primary {
-		parent := s.OriginalCatalog.MustRelation(original.SQLIndex.Parent)
+		parent := s.originalCatalog.MustRelation(original.SQLIndex.Parent)
 		for i := range parent.Constraints.Unique {
 			if parent.Constraints.Unique[i].Index == original.Address() {
-				if err := table.EmitPhysicalPrimaryCleanup(s.OriginalCatalog, parent, &parent.Constraints.Unique[i], w.emit, w.setBootstrap); err != nil {
+				if err := table.EmitPhysicalPrimaryCleanup(s.originalCatalog, parent, &parent.Constraints.Unique[i], w.emit, w.setBootstrap); err != nil {
 					return err
 				}
-				if err := table.EmitPhysicalSelfForeignKeys(s.OriginalCatalog, parent, idx.Owner, true, w.emit, w.setOwner); err != nil {
+				if err := table.EmitPhysicalSelfForeignKeys(s.originalCatalog, parent, idx.Owner, true, w.emit, w.setOwner); err != nil {
 					return err
 				}
-				if err := table.EmitPhysicalCompetingUniques(s.OriginalCatalog, parent, idx.Owner, true, w.emit, w.setOwner); err != nil {
+				if err := table.EmitPhysicalCompetingUniques(s.originalCatalog, parent, idx.Owner, true, w.emit, w.setOwner); err != nil {
 					return err
 				}
 				break
 			}
 		}
 	}
-	if index.PartitionReplayVirtualUniqueRoot(s.OriginalCatalog, original) != nil {
-		if err := w.emit(s.ConstraintReplay.VirtualUniqueRenames(s.OriginalCatalog, original)); err != nil {
+	if index.PartitionReplayVirtualUniqueRoot(s.originalCatalog, original) != nil {
+		if err := w.emit(s.constraintReplay.VirtualUniqueRenames(s.originalCatalog, original)); err != nil {
 			return err
 		}
 	}
-	descriptor := s.Catalog.Get(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
-	if s.ConstraintReplay.Occupied[descriptor.Namespace()] == nil {
-		s.ConstraintReplay.Occupied[descriptor.Namespace()] = make(map[string]bool)
+	descriptor := s.catalog.Get(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+	if s.constraintReplay.Occupied[descriptor.Namespace()] == nil {
+		s.constraintReplay.Occupied[descriptor.Namespace()] = make(map[string]bool)
 	}
-	s.ConstraintReplay.Occupied[descriptor.Namespace()][descriptor.Name()] = true
+	s.constraintReplay.Occupied[descriptor.Namespace()][descriptor.Name()] = true
 	return nil
 }
 
@@ -249,9 +249,9 @@ func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx ownedStatement
 // its declaration: owner transfer, inherited defaults, NOT NULL and key
 // repairs, typed attachment, renames and comments.
 func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.DumpRelation) error {
-	t.Descriptor = s.Catalog.MustRelation(t.Descriptor.Address())
+	t.Descriptor = s.catalog.MustRelation(t.Descriptor.Address())
 	independentPhysical := t.Descriptor.RelationKind == catalog.TableRelation &&
-		(t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.Catalog, t.Descriptor))
+		(t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.catalog, t.Descriptor))
 	scopedMethod := independentPhysical && t.Descriptor.TableMethod != 2
 	if scopedMethod {
 		if err := emitCreateTableMethod(s, w, t.Descriptor); err != nil {
@@ -342,7 +342,7 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 	if err := w.emit(dumpRelationOptionsSQL(qualified, t.Descriptor.StorageOptions)); err != nil {
 		return err
 	}
-	if err := t.EmitInheritedDefaults(ctx, s.OriginalCatalog, s.DeferDefaults, func(attribute int32, sql string) error {
+	if err := t.EmitInheritedDefaults(ctx, s.originalCatalog, s.deferDefaults, func(attribute int32, sql string) error {
 		site := castConsumer{Event: dump.Event{OID: t.Descriptor.Address().ObjectID}, Attribute: attribute}
 		if s.attributes.schedules[t.Descriptor.Address()] != nil {
 			site.Event.Phase = dump.AttributeCompletion
@@ -354,25 +354,25 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 	if err := t.EmitNoInheritNotNull(w.emit, w.setOwner); err != nil {
 		return err
 	}
-	if err := t.EmitPhysicalNotNull(s.OriginalCatalog, w.emit, w.setOwner, w.setBootstrap); err != nil {
+	if err := t.EmitPhysicalNotNull(s.originalCatalog, w.emit, w.setOwner, w.setBootstrap); err != nil {
 		return err
 	}
-	if err := table.EmitPhysicalSelfForeignKeys(s.OriginalCatalog, t.Descriptor, t.Owner, false, w.emit, w.setOwner); err != nil {
+	if err := table.EmitPhysicalSelfForeignKeys(s.originalCatalog, t.Descriptor, t.Owner, false, w.emit, w.setOwner); err != nil {
 		return err
 	}
-	if err := table.EmitPhysicalCompetingUniques(s.OriginalCatalog, t.Descriptor, t.Owner, false, w.emit, w.setOwner); err != nil {
+	if err := table.EmitPhysicalCompetingUniques(s.originalCatalog, t.Descriptor, t.Owner, false, w.emit, w.setOwner); err != nil {
 		return err
 	}
 	if attachAfterCreate {
-		source := s.Catalog.MustType(t.Descriptor.OfType)
-		namespace := s.Catalog.Get(source.ObjectNamespace).Name()
+		source := s.catalog.MustType(t.Descriptor.OfType)
+		namespace := s.catalog.Get(source.ObjectNamespace).Name()
 		if err := w.emit(
 			"ALTER TABLE " + qualified + " OF " + catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(source.Name()) + ";\n",
 		); err != nil {
 			return err
 		}
 	}
-	renames, err := s.ConstraintReplay.TableRenames(s.Catalog, t.Descriptor)
+	renames, err := s.constraintReplay.TableRenames(s.catalog, t.Descriptor)
 	if err != nil {
 		return err
 	}
@@ -397,10 +397,10 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 // Independent physical declarations use a scoped creation setting, preserving
 // the exact CREATE/OWNER pair even when the owner lacks schema USAGE.
 func emitCreateTableMethod(s *dumpScript, w *dumpWriter, relation *catalog.Relation) error {
-	if err := catalog.ValidateRelationTableMethod(s.Catalog, relation); err != nil {
+	if err := catalog.ValidateRelationTableMethod(s.catalog, relation); err != nil {
 		return err
 	}
-	actual, ok := s.Catalog.AccessMethod(relation.TableMethod)
+	actual, ok := s.catalog.AccessMethod(relation.TableMethod)
 	if !ok {
 		return fmt.Errorf("stuntgres: missing table method during dump")
 	}
@@ -411,15 +411,15 @@ func emitCreateTableMethod(s *dumpScript, w *dumpWriter, relation *catalog.Relat
 // setting. Repair only a represented choice that differs from their constructor.
 func emitTableMethod(s *dumpScript, w *dumpWriter, relation *catalog.Relation) error {
 	if relation.RelationKind != catalog.PartitionedRelation &&
-		(relation.RelationKind != catalog.TableRelation || relation.Membership == nil || partition.DumpNeedsAttach(s.Catalog, relation)) {
+		(relation.RelationKind != catalog.TableRelation || relation.Membership == nil || partition.DumpNeedsAttach(s.catalog, relation)) {
 		return nil
 	}
-	if err := catalog.ValidateRelationTableMethod(s.Catalog, relation); err != nil {
+	if err := catalog.ValidateRelationTableMethod(s.catalog, relation); err != nil {
 		return err
 	}
 	var inherited ids.OID
-	if relation.Membership != nil && !partition.DumpNeedsAttach(s.Catalog, relation) {
-		inherited = s.Catalog.MustRelation(relation.Membership.Parent).TableMethod
+	if relation.Membership != nil && !partition.DumpNeedsAttach(s.catalog, relation) {
+		inherited = s.catalog.MustRelation(relation.Membership.Parent).TableMethod
 	}
 	if inherited == 0 && relation.RelationKind == catalog.TableRelation {
 		inherited = 2
@@ -429,13 +429,13 @@ func emitTableMethod(s *dumpScript, w *dumpWriter, relation *catalog.Relation) e
 	}
 	method := "DEFAULT"
 	if relation.TableMethod != 0 {
-		actual, ok := s.Catalog.AccessMethod(relation.TableMethod)
+		actual, ok := s.catalog.AccessMethod(relation.TableMethod)
 		if !ok {
 			return fmt.Errorf("stuntgres: missing table method during dump")
 		}
 		method = catalog.QuoteIdentifier(actual.Name())
 	}
-	name := catalog.QuoteIdentifier(s.Catalog.MustNamespace(relation.Namespace()).Name()) + "." + catalog.QuoteIdentifier(relation.Name())
+	name := catalog.QuoteIdentifier(s.catalog.MustNamespace(relation.Namespace()).Name()) + "." + catalog.QuoteIdentifier(relation.Name())
 	return w.emit("ALTER TABLE " + name + " SET ACCESS METHOD " + method + ";\n")
 }
 
@@ -475,7 +475,7 @@ func dumpRelationOptionsSQL(qualified string, options catalog.RelationOptions) s
 func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelation, attachAfterCreate bool) (string, error) {
 	qualified := catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name)
 	var line strings.Builder
-	if t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.Catalog, t.Descriptor) {
+	if t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.catalog, t.Descriptor) {
 		typed := t.Descriptor.OfType != (ids.ObjectAddress{}) && !attachAfterCreate
 		hasElements := !typed ||
 			len(t.Columns) != 0 ||
@@ -492,8 +492,8 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 		}
 		line.WriteString(prefix + qualified)
 		if typed {
-			source := s.Catalog.MustType(t.Descriptor.OfType)
-			namespace := s.Catalog.Get(source.ObjectNamespace).Name()
+			source := s.catalog.MustType(t.Descriptor.OfType)
+			namespace := s.catalog.Get(source.ObjectNamespace).Name()
 			line.WriteString(" OF " + catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(source.Name()))
 		}
 		if hasElements {
@@ -509,7 +509,7 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 					continue
 				}
 				if _, inherited := s.attributes.history.origins[slot]; inherited &&
-					(t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.Catalog, t.Descriptor)) {
+					(t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.catalog, t.Descriptor)) {
 					continue
 				}
 				if localElements > 0 {
@@ -540,7 +540,7 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 				if constraint.NotValid {
 					continue
 				}
-				if inheritance.Columns[constraint.Attribute].Local || !table.DumpNotNullDeclaration(s.OriginalCatalog, t.Descriptor, constraint.Attribute) {
+				if inheritance.Columns[constraint.Attribute].Local || !table.DumpNotNullDeclaration(s.originalCatalog, t.Descriptor, constraint.Attribute) {
 					continue
 				}
 				if localElements > 0 {
@@ -555,10 +555,10 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			if c.NotValid || t.DeferredChecks[c.Name] {
 				continue
 			}
-			if !table.DumpCheckDeclaration(s.OriginalCatalog, t.Descriptor, c) {
+			if !table.DumpCheckDeclaration(s.originalCatalog, t.Descriptor, c) {
 				continue
 			}
-			text, err := (stored.ScalarRenderer{Owner: t.Descriptor, CheckReplayPrecision: true}).SQL(ctx, s.Catalog, c.Expression)
+			text, err := (stored.ScalarRenderer{Owner: t.Descriptor, CheckReplayPrecision: true}).SQL(ctx, s.catalog, c.Expression)
 			if err != nil {
 				return "", err
 			}
@@ -575,19 +575,19 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			if table.PhysicalPrimaryDeferred(t.Descriptor, &c) {
 				continue
 			}
-			idx, ok := s.Catalog.Relation(c.Index)
+			idx, ok := s.catalog.Relation(c.Index)
 			if !ok {
 				return "", fmt.Errorf("stuntgres: missing unique dump index")
 			}
-			if _, moved, err := table.PhysicalCompetingIndexSource(s.OriginalCatalog, idx); err != nil {
+			if _, moved, err := table.PhysicalCompetingIndexSource(s.originalCatalog, idx); err != nil {
 				return "", err
 			} else if moved {
 				continue
 			}
-			if index.PartitionReplaySeparateConstraint(s.Catalog, idx) {
+			if index.PartitionReplaySeparateConstraint(s.catalog, idx) {
 				continue
 			}
-			text, err := (stored.Deparser{Catalog: s.Catalog}).UniqueConstraintSQL(t.Descriptor, &c)
+			text, err := (stored.Deparser{Catalog: s.catalog}).UniqueConstraintSQL(t.Descriptor, &c)
 			if err != nil {
 				return "", err
 			}
@@ -601,14 +601,14 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			if c.Parent != 0 && !c.NoInherit {
 				continue
 			}
-			idx, ok := s.Catalog.Relation(c.Index)
+			idx, ok := s.catalog.Relation(c.Index)
 			if !ok {
 				return "", fmt.Errorf("stuntgres: missing exclusion dump index")
 			}
-			if index.PartitionReplayFreshOrigin(s.Catalog, idx) != nil || index.PartitionReplaySeparateConstraint(s.Catalog, idx) {
+			if index.PartitionReplayFreshOrigin(s.catalog, idx) != nil || index.PartitionReplaySeparateConstraint(s.catalog, idx) {
 				continue
 			}
-			text, err := index.DefinitionSQL(ctx, s.Catalog, idx, index.Presentation{Dump: true, Exclusion: true})
+			text, err := index.DefinitionSQL(ctx, s.catalog, idx, index.Presentation{Dump: true, Exclusion: true})
 			if err != nil {
 				return "", err
 			}
@@ -619,10 +619,10 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			line.WriteString("CONSTRAINT " + catalog.QuoteIdentifier(c.Name) + " " + text)
 		}
 		for _, f := range t.Descriptor.Constraints.ForeignKeys {
-			if f.ParentOID != 0 || f.NotValid || table.PhysicalSelfForeignKeyDeferred(t.Descriptor, f) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, t.Descriptor, &f) {
+			if f.ParentOID != 0 || f.NotValid || table.PhysicalSelfForeignKeyDeferred(t.Descriptor, f) || table.InheritedForeignKeyDeferred(s.originalCatalog, t.Descriptor, &f) {
 				continue
 			}
-			text, err := (stored.Deparser{Catalog: s.Catalog}).ForeignKeyConstraintSQL(t.Descriptor, f)
+			text, err := (stored.Deparser{Catalog: s.catalog}).ForeignKeyConstraintSQL(t.Descriptor, f)
 			if err != nil {
 				return "", err
 			}
@@ -642,18 +642,18 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 				if i > 0 {
 					line.WriteString(", ")
 				}
-				parent := s.Catalog.MustRelation(address)
-				namespace := s.Catalog.Get(parent.Namespace()).Name()
+				parent := s.catalog.MustRelation(address)
+				namespace := s.catalog.Get(parent.Namespace()).Name()
 				line.WriteString(catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(parent.Name()))
 			}
 			line.WriteString(")")
 		}
 	} else {
 		var deferred map[int32]bool
-		if s.DeferDefaults || t.Descriptor.Foreign != nil {
+		if s.deferDefaults || t.Descriptor.Foreign != nil {
 			deferred = t.DeferredDefinitions
 		}
-		definition, err := partition.ChildSQL(ctx, s.Catalog, t.Descriptor, qualified, deferred)
+		definition, err := partition.ChildSQL(ctx, s.catalog, t.Descriptor, qualified, deferred)
 		if err != nil {
 			return "", err
 		}
@@ -667,11 +667,11 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 			line.WriteString(definition)
 		}
 	}
-	key, err := partition.KeySQL(ctx, s.Catalog, t.Descriptor)
+	key, err := partition.KeySQL(ctx, s.catalog, t.Descriptor)
 	if err != nil {
 		return "", err
 	}
-	foreign, err := foreignTableClause(s.Catalog, t.Descriptor)
+	foreign, err := foreignTableClause(s.catalog, t.Descriptor)
 	if err != nil {
 		return "", err
 	}

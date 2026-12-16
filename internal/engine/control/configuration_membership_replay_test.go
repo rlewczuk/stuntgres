@@ -27,15 +27,15 @@ func TestConfigurationMembershipOrdinaryReplay(t *testing.T) {
 	next := *ext
 	next.Members = append(slices.Clone(ext.Members), configuration.Address())
 	source.State.SetDescriptor(next.Address(), &next)
-	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
+	capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}, captureOrder: captureOrder{graph: make(dump.Graph)}}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectConfigurationDump(context.Background(), collection, configuration.Address(), configuration); err != nil {
 		t.Fatal(err)
 	}
-	if len(capture.Configurations) != 1 || capture.Configurations[0] != configuration {
+	if len(capture.configurations) != 1 || capture.configurations[0] != configuration {
 		t.Fatal("membership suppressed ordinary creator")
 	}
-	if _, ok := capture.Graph[dump.Event{OID: configuration.Address().ObjectID}]; !ok {
+	if _, ok := capture.graph[dump.Event{OID: configuration.Address().ObjectID}]; !ok {
 		t.Fatal("configuration lost its own dependency event")
 	}
 	statement, err := configurationDumpStatement(source.Catalog, source.DomainRoles, configuration)

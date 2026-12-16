@@ -39,7 +39,7 @@ func (s *dumpScript) placeInstallation(
 		if !ok {
 			continue
 		}
-		current, ok := s.Catalog.Type(d.Address())
+		current, ok := s.catalog.Type(d.Address())
 		if !ok || typ.SQLType.IsArray() {
 			continue
 		}
@@ -52,19 +52,19 @@ func (s *dumpScript) placeInstallation(
 	arguments := catalog.CloneState(baseline.State())
 	for _, d := range recipe.Declarations {
 		if _, ok := d.(*catalog.Type); ok {
-			if current := s.Catalog.Get(d.Address()); current != nil {
+			if current := s.catalog.Get(d.Address()); current != nil {
 				arguments.SetDescriptor(d.Address(), current)
 			}
 		}
 	}
-	argumentView := s.Catalog.WithState(arguments)
+	argumentView := s.catalog.WithState(arguments)
 	groups := map[string][]providerReplay{}
 	if family := s.installation.intarrayGINFamilies[recipe]; family != nil {
-		identity, err := extension.OwnerIdentity(s.Catalog, family)
+		identity, err := extension.OwnerIdentity(s.catalog, family)
 		if err != nil {
 			return err
 		}
-		owner, err := s.DomainRoles.Descriptor(family.Owner)
+		owner, err := s.domainRoles.Descriptor(family.Owner)
 		if err != nil {
 			return err
 		}
@@ -77,7 +77,7 @@ func (s *dumpScript) placeInstallation(
 			family:     routineProvider,
 			objectKind: kind,
 		})
-		statement, err := extension.MemberSQL(s.Catalog, family)
+		statement, err := extension.MemberSQL(s.catalog, family)
 		if err != nil {
 			return err
 		}
@@ -87,14 +87,14 @@ func (s *dumpScript) placeInstallation(
 		if _, ok := d.(*catalog.Type); ok {
 			continue
 		}
-		current := s.Catalog.Get(d.Address())
+		current := s.catalog.Get(d.Address())
 		// Missing declarations still attached to a retiring origin need no
 		// identity replay: DROP EXTENSION removes that genuine residual graph.
 		// Its generated argument types may lawfully be absent from the source.
 		if current == nil && (placement.headerRetired || !placement.standaloneMissing) {
 			continue
 		}
-		selectedView := s.Catalog
+		selectedView := s.catalog
 		selected := current
 		if selected == nil {
 			selectedView = argumentView
@@ -184,7 +184,7 @@ func (s *dumpScript) placeInstallation(
 			}
 		}
 		if d.Namespace() != (ids.ObjectAddress{}) {
-			ns := s.Catalog.MustNamespace(current.Namespace()).Name()
+			ns := s.catalog.MustNamespace(current.Namespace()).Name()
 			if d.Name() != current.Name() {
 				return fmt.Errorf("stuntgres: declaration has no represented rename owner")
 			}
@@ -231,13 +231,13 @@ func (s *dumpScript) placeInstallation(
 		if !ok {
 			continue
 		}
-		current, ok := s.Catalog.Get(released.Address()).(*catalog.Language)
+		current, ok := s.catalog.Get(released.Address()).(*catalog.Language)
 		if !ok {
 			continue
 		}
 		missingHandler := false
 		for _, route := range [...]ids.ObjectAddress{released.Call, released.Inline, released.Validator} {
-			if route != (ids.ObjectAddress{}) && s.Catalog.Get(route) == nil {
+			if route != (ids.ObjectAddress{}) && s.catalog.Get(route) == nil {
 				missingHandler = true
 				break
 			}
@@ -249,7 +249,7 @@ func (s *dumpScript) placeInstallation(
 		if parked := s.providers.languageReplayNames[current.Address()]; parked != "" {
 			language.ObjectName = parked
 		}
-		statement, err := routine.LanguageDumpStatement(s.Catalog, &language, true)
+		statement, err := routine.LanguageDumpStatement(s.catalog, &language, true)
 		if err != nil {
 			return err
 		}
@@ -259,7 +259,7 @@ func (s *dumpScript) placeInstallation(
 	if placement.receiverCleanup && item.ext != nil {
 		// Classes without standalone DDL retire through a real extension owner.
 		var choices []string
-		for name, implementation := range s.Catalog.CatalogOwner().Extensions {
+		for name, implementation := range s.catalog.CatalogOwner().Extensions {
 			if name != recipe.Provider && !installedProviders[name] && len(implementation.Control().Requires) == 0 {
 				if _, ok := implementation.(extension.Installer); ok {
 					choices = append(choices, name)
@@ -279,7 +279,7 @@ func (s *dumpScript) placeInstallation(
 		)
 		assigned := map[ids.ObjectAddress]bool{}
 		for _, d := range recipe.Declarations {
-			if s.Catalog.Get(d.Address()) != nil || assigned[d.Address()] {
+			if s.catalog.Get(d.Address()) != nil || assigned[d.Address()] {
 				continue
 			}
 			sql, err := extension.MemberSQL(argumentView, argumentView.Get(d.Address()))
@@ -302,7 +302,7 @@ func (s *dumpScript) placeInstallation(
 	// The source already proved no surviving dependency on these deletions.
 	for i := len(recipe.Declarations) - 1; i >= 0; i-- {
 		d := recipe.Declarations[i]
-		if !placement.standaloneMissing || retiredMissing || s.Catalog.Get(d.Address()) != nil {
+		if !placement.standaloneMissing || retiredMissing || s.catalog.Get(d.Address()) != nil {
 			continue
 		}
 		if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsArray() {
@@ -318,7 +318,7 @@ func (s *dumpScript) placeInstallation(
 		s.installation.statements = append(s.installation.statements, "DROP EXTENSION "+extName+";\n")
 		installedProviders[recipe.Provider] = false
 	} else if item.ext != nil {
-		target := s.Catalog.MustNamespace(item.ext.TargetNamespace).Name()
+		target := s.catalog.MustNamespace(item.ext.TargetNamespace).Name()
 		if recipe.Provider != "plpgsql" && target != item.schema {
 			s.installation.statements = append(s.installation.statements, "ALTER EXTENSION "+extName+" SET SCHEMA "+catalog.QuoteIdentifier(target)+";\n")
 		}
@@ -326,26 +326,26 @@ func (s *dumpScript) placeInstallation(
 		installedProviders[recipe.Provider] = true
 	}
 	if recipe.Implementation == extension.StockHstore {
-		for _, member := range extension.HstoreMissingOptionalSupport(s.OriginalCatalog, recipe) {
+		for _, member := range extension.HstoreMissingOptionalSupport(s.originalCatalog, recipe) {
 			if member.Number == 0 {
 				continue
 			}
-			statement, err := index.OperatorFamilySupportDropSQL(Presenter{}, s.OriginalCatalog, member)
+			statement, err := index.OperatorFamilySupportDropSQL(Presenter{}, s.originalCatalog, member)
 			if err != nil {
 				return err
 			}
 			s.installation.optionalDrops = append(s.installation.optionalDrops, statement)
 		}
 	} else if recipe.Implementation == extension.StockLtree {
-		for _, missing := range extension.LtreeMissingLooseFamilyMembers(s.OriginalCatalog, recipe) {
-			statement, err := index.OperatorFamilyMemberDropSQL(Presenter{}, s.OriginalCatalog, missing.Family, missing.Member)
+		for _, missing := range extension.LtreeMissingLooseFamilyMembers(s.originalCatalog, recipe) {
+			statement, err := index.OperatorFamilyMemberDropSQL(Presenter{}, s.originalCatalog, missing.Family, missing.Member)
 			if err != nil {
 				return err
 			}
 			s.installation.optionalDrops = append(s.installation.optionalDrops, statement)
 		}
 	}
-	metadata, err := extension.InstallationOwnerMetadata(s.Catalog, s.DomainRoles, recipe, item.ext)
+	metadata, err := extension.InstallationOwnerMetadata(s.catalog, s.domainRoles, recipe, item.ext)
 	if err != nil {
 		return err
 	}
@@ -354,7 +354,7 @@ func (s *dumpScript) placeInstallation(
 		s.installation.metadata = append(s.installation.metadata, extensionCommentSQL(item.ext))
 	}
 	for _, d := range recipe.Declarations {
-		current := s.Catalog.Get(d.Address())
+		current := s.catalog.Get(d.Address())
 		if current == nil {
 			continue
 		}
@@ -370,11 +370,11 @@ func (s *dumpScript) placeInstallation(
 		if owner.ID() == 0 {
 			continue
 		}
-		role, err := s.DomainRoles.Descriptor(owner)
+		role, err := s.domainRoles.Descriptor(owner)
 		if err != nil {
 			return err
 		}
-		sql, err := extension.MemberSQL(s.Catalog, current)
+		sql, err := extension.MemberSQL(s.catalog, current)
 		if err != nil {
 			return err
 		}

@@ -50,7 +50,7 @@ func TestTemplateProviderReplaySeedIdentity(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(address, &current)
 	source.State.BindName(catalog.DescriptorNameKey(&current), address)
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}}
 	providers, err := script.templateProviderReplays()
 	if err != nil {
 		t.Fatal(err)
@@ -94,12 +94,12 @@ func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	next := *ext
 	next.Members = append(slices.Clone(ext.Members), template.Address())
 	source.State.SetDescriptor(next.Address(), &next)
-	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
+	capture := &Capture{captureReads: captureReads{catalog: source.Catalog, originalCatalog: source.OriginalCatalog, domainRoles: source.DomainRoles, originalRoles: source.OriginalRoles}, captureOrder: captureOrder{graph: make(dump.Graph)}}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectTextSearchDump(context.Background(), collection, template.Address(), &template); err != nil {
 		t.Fatal(err)
 	}
-	if len(capture.Templates) != 1 || capture.Templates[0] != &template {
+	if len(capture.templates) != 1 || capture.templates[0] != &template {
 		t.Fatal("current membership suppressed ordinary template creator")
 	}
 	predecessor, err := (Resolver{}).Predecessor(source.Catalog, template.Address(), fdwUnitAddress(ids.TSDictionaryClassID, 70001))

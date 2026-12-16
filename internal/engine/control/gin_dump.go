@@ -9,13 +9,13 @@ import (
 )
 
 func (c *dumpCollection) captureGin(ctx context.Context) error {
-	for _, target := range c.OriginalCatalog.Relations() {
+	for _, target := range c.originalCatalog.Relations() {
 		if target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
 			continue
 		}
 		record, err := index.CaptureGinSplit(
 			ctx,
-			c.OriginalCatalog,
+			c.originalCatalog,
 			target,
 			c.source.IndexRoots[target.Address()],
 			c.source.Relations[target.SQLIndex.Parent],
@@ -24,12 +24,12 @@ func (c *dumpCollection) captureGin(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		c.GinIndexes = append(c.GinIndexes, record)
-		if table, ok := c.TableIndices[target.SQLIndex.Parent.ObjectID]; ok {
-			c.Tables[table].GinReplay = true
+		c.ginIndexes = append(c.ginIndexes, record)
+		if table, ok := c.tableIndices[target.SQLIndex.Parent.ObjectID]; ok {
+			c.tables[table].GinReplay = true
 		}
 	}
-	slices.SortFunc(c.GinIndexes, func(a, b index.GinDumpIndex) int {
+	slices.SortFunc(c.ginIndexes, func(a, b index.GinDumpIndex) int {
 		if order := strings.Compare(a.Schema, b.Schema); order != 0 {
 			return order
 		}
@@ -38,7 +38,7 @@ func (c *dumpCollection) captureGin(ctx context.Context) error {
 	return ctx.Err()
 }
 func emitDumpGin(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, record := range s.GinIndexes {
+	for _, record := range s.ginIndexes {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

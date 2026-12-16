@@ -13,24 +13,24 @@ import (
 
 func collectReplicationOriginDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.ReplicationOrigin)
-	if err := (catalog.ReplicationOriginProvider{}).Validate(c.Catalog, d); err != nil {
+	if err := (catalog.ReplicationOriginProvider{}).Validate(c.catalog, d); err != nil {
 		return err
 	}
 	if c.scope == ClusterDatabaseDump && d.Subscription == (ids.ObjectAddress{}) {
 		return nil
 	}
-	if subscription, ok := c.Catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.Catalog.CatalogOwner().DatabaseAddress() {
+	if subscription, ok := c.catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.catalog.CatalogOwner().DatabaseAddress() {
 		return nil
 	}
-	c.ReplicationOrigins = append(c.ReplicationOrigins, d)
+	c.replicationOrigins = append(c.replicationOrigins, d)
 	return nil
 }
 func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	slices.SortFunc(s.ReplicationOrigins, func(a, b *catalog.ReplicationOrigin) int { return strings.Compare(a.Name(), b.Name()) })
+	slices.SortFunc(s.replicationOrigins, func(a, b *catalog.ReplicationOrigin) int { return strings.Compare(a.Name(), b.Name()) })
 	ownerSet := false
 	emit := func(sql string) error {
 		if !ownerSet {
-			bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.CatalogOwner().Principals.Principal(10))
+			bootstrap, err := s.originalRoles.Descriptor(s.originalCatalog.CatalogOwner().Principals.Principal(10))
 			if err != nil {
 				return err
 			}
@@ -44,17 +44,17 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 		}
 		return w.emit(sql)
 	}
-	for _, d := range s.ReplicationOrigins {
+	for _, d := range s.replicationOrigins {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, subscription := s.OriginalCatalog.Get(d.Subscription).(*catalog.Subscription); subscription {
+		if _, subscription := s.originalCatalog.Get(d.Subscription).(*catalog.Subscription); subscription {
 			continue
 		}
 		if err := emit("SELECT pg_catalog.pg_replication_origin_create(" + dump.CommentLiteral(d.Name()) + ");\n"); err != nil {
 			return err
 		}
-		if value, active := s.OriginProgress[d.Address().ObjectID]; active {
+		if value, active := s.originProgress[d.Address().ObjectID]; active {
 			if err := emit(
 				fmt.Sprintf("SELECT pg_catalog.pg_replication_origin_advance(%s, '%X/%X'::pg_catalog.pg_lsn);\n", dump.CommentLiteral(d.Name()), value>>32, uint32(value)),
 			); err != nil {
@@ -65,16 +65,16 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 	// Subscription creation itself recreates its canonical origin. Repair only
 	// missing registrations or active logical progress, keeping ordinary dumps
 	// byte-stable and independent of both replay allocation passes.
-	for _, subscription := range s.Subscriptions {
-		origin, _ := s.OriginalCatalog.Get(
-			s.OriginalCatalog.NameAddress(catalog.ReplicationOriginNameKey(subscription.ReplicationOriginName())),
+	for _, subscription := range s.subscriptions {
+		origin, _ := s.originalCatalog.Get(
+			s.originalCatalog.NameAddress(catalog.ReplicationOriginNameKey(subscription.ReplicationOriginName())),
 		).(*catalog.ReplicationOrigin)
 		suffix := " FROM pg_catalog.pg_subscription WHERE subname = " + dump.CommentLiteral(subscription.Name()) + ";\n"
 		if origin == nil {
 			if err := emit("SELECT pg_catalog.pg_replication_origin_drop('pg_' || oid::pg_catalog.text)" + suffix); err != nil {
 				return err
 			}
-		} else if value, active := s.OriginProgress[origin.Address().ObjectID]; active {
+		} else if value, active := s.originProgress[origin.Address().ObjectID]; active {
 			if err := emit(
 				fmt.Sprintf(
 					"SELECT pg_catalog.pg_replication_origin_advance('pg_' || oid::pg_catalog.text, '%X/%X'::pg_catalog.pg_lsn)",

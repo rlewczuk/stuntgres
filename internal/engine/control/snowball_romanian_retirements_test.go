@@ -94,7 +94,7 @@ func TestSnowballRomanianSeedRetirements(t *testing.T) {
 					}
 				}
 			}
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
+			script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}}
 			// These are actual installer-produced immutable descriptors, retained
 			// before mutation, as owner.seed retains them in the composed engine.
 			snapshot := func(reverse bool) iter.Seq[catalog.Descriptor] {

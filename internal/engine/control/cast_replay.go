@@ -65,7 +65,7 @@ func (s *dumpScript) prepareCastWindows() error {
 	requests := make(map[castConsumer][]catalog.Cast)
 	var failure error
 rows:
-	for _, relations := range [][]table.DumpRelation{s.Tables, s.Materialized} {
+	for _, relations := range [][]table.DumpRelation{s.tables, s.materialized} {
 		for _, relation := range relations {
 			for _, version := range relation.Versions {
 				if !visibility.LiveVersion(version, relation.Frontier, relation.Ends, nil) {
@@ -116,7 +116,7 @@ rows:
 	walk := func(event dump.Event, node expr.Expr) {
 		walkMember(castConsumer{Event: event}, node)
 	}
-	for _, descriptor := range s.Catalog.UnseededDescriptors() {
+	for _, descriptor := range s.catalog.UnseededDescriptors() {
 		switch d := descriptor.(type) {
 		case *catalog.Relation:
 			if v := stored.ViewOf(d); v != nil {
@@ -126,7 +126,7 @@ rows:
 				event := dump.Event{OID: d.Address().ObjectID}
 				for attribute, definition := range d.ColumnMeta.Defaults {
 					site := castConsumer{Event: event}
-					if s.ForeignDefaults[event.OID][attribute] {
+					if s.foreignDefaults[event.OID][attribute] {
 						site.Attribute = attribute
 						site.ForeignDefault = true
 					}
@@ -139,11 +139,11 @@ rows:
 					walk(event, check.Expression)
 				}
 			}
-			if at, ok := s.TableIndices[d.Address().ObjectID]; ok {
-				t := &s.Tables[at]
+			if at, ok := s.tableIndices[d.Address().ObjectID]; ok {
+				t := &s.tables[at]
 				for attribute, definition := range t.Defaults {
 					site := castConsumer{Event: dump.Event{OID: d.Address().ObjectID}}
-					if s.DeferDefaults && t.DeferredDefinitions[attribute] {
+					if s.deferDefaults && t.DeferredDefinitions[attribute] {
 						site.Event.Phase = dump.Defaults
 						site.Attribute = attribute
 					}
@@ -160,7 +160,7 @@ rows:
 					walkMember(site, generation.Expression)
 				}
 				for _, check := range d.Constraints.Check {
-					if !table.DumpCheckDeclaration(s.OriginalCatalog, d, check) {
+					if !table.DumpCheckDeclaration(s.originalCatalog, d, check) {
 						continue
 					}
 					site := castConsumer{Event: dump.Event{OID: d.Address().ObjectID}}
@@ -226,7 +226,7 @@ rows:
 	postponed := make(map[pair]bool)
 	for _, required := range requests {
 		for _, d := range required {
-			if final, exists := s.Catalog.Cast(d.Source, d.Target); exists && !sameReplayCast(final, &d) {
+			if final, exists := s.catalog.Cast(d.Source, d.Target); exists && !sameReplayCast(final, &d) {
 				if final.Origin != nil {
 					return fmt.Errorf("stuntgres: historical cast conflicts with installed extension")
 				}
@@ -245,18 +245,18 @@ rows:
 		}
 		for _, d := range required {
 			if postponed[pair{d.Source, d.Target}] {
-				if final, ok := s.Catalog.Cast(d.Source, d.Target); ok {
+				if final, ok := s.catalog.Cast(d.Source, d.Target); ok {
 					s.casts.lateForeign[final.OID] = true
 				}
 			}
 		}
 	}
-	for _, final := range catalog.OfKind[*catalog.Cast](s.Catalog.Descriptors()) {
+	for _, final := range catalog.OfKind[*catalog.Cast](s.catalog.Descriptors()) {
 		if final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.casts.lateForeign[final.OID] {
 			continue
 		}
 		for oid := range s.casts.lateForeign {
-			if s.Graph.DependsOn(dump.Event{OID: final.OID}, dump.Event{OID: oid}, make(map[dump.Event]bool)) {
+			if s.graph.DependsOn(dump.Event{OID: final.OID}, dump.Event{OID: oid}, make(map[dump.Event]bool)) {
 				s.casts.lateForeign[final.OID] = true
 				postponed[pair{final.Source, final.Target}] = true
 				break
@@ -269,28 +269,28 @@ rows:
 		sort.SliceStable(required, func(i, j int) bool { return required[i].Method != "f" && required[j].Method == "f" })
 		for _, d := range required {
 			if d.GeneratedRange != (ids.ObjectAddress{}) {
-				actual, ok := s.Catalog.Cast(d.Source, d.Target)
+				actual, ok := s.catalog.Cast(d.Source, d.Target)
 				if !ok || !sameReplayCast(actual, &d) {
 					return fmt.Errorf("stuntgres: stale generated range cast")
 				}
-				if err := (catalog.CastProvider{}).Validate(s.Catalog, actual); err != nil {
+				if err := (catalog.CastProvider{}).Validate(s.catalog, actual); err != nil {
 					return err
 				}
 				if !site.ForeignDefault {
-					oid, err := predecessor(s.Catalog, d.GeneratedRange, ids.ObjectAddress{})
+					oid, err := predecessor(s.catalog, d.GeneratedRange, ids.ObjectAddress{})
 					if err != nil {
 						return err
 					}
-					s.Graph.Add(event, dump.Event{OID: oid})
+					s.graph.Add(event, dump.Event{OID: oid})
 				}
 				continue
 			}
-			final, exists := s.Catalog.Cast(d.Source, d.Target)
+			final, exists := s.catalog.Cast(d.Source, d.Target)
 			if exists && final.Origin != nil {
 				if !sameReplayCast(final, &d) || final.InputCast != d.InputCast || final.ResultCast != d.ResultCast {
 					return fmt.Errorf("stuntgres: stale extension cast replay")
 				}
-				if err := (catalog.CastProvider{}).Validate(s.Catalog, final); err != nil {
+				if err := (catalog.CastProvider{}).Validate(s.catalog, final); err != nil {
 					return err
 				}
 				continue
@@ -304,37 +304,37 @@ rows:
 			}
 			if exists && sameReplayCast(final, &d) && !postponed[pair{d.Source, d.Target}] && !(raw && d.Method != "b") {
 				if !site.ForeignDefault {
-					s.Graph.Add(event, dump.Event{OID: final.OID})
+					s.graph.Add(event, dump.Event{OID: final.OID})
 				}
 				continue
 			}
-			declaration, err := castDumpStatement(s.Catalog, &d)
+			declaration, err := castDumpStatement(s.catalog, &d)
 			if err != nil {
 				return err
 			}
-			source, _ := s.Catalog.LookupType(d.Source)
-			target, _ := s.Catalog.LookupType(d.Target)
-			x, err := (Presenter{}).ColumnDeclaration(s.Catalog, catalog.Column{Usage: source.Usage()})
+			source, _ := s.catalog.LookupType(d.Source)
+			target, _ := s.catalog.LookupType(d.Target)
+			x, err := (Presenter{}).ColumnDeclaration(s.catalog, catalog.Column{Usage: source.Usage()})
 			if err != nil {
 				return err
 			}
-			y, err := (Presenter{}).ColumnDeclaration(s.Catalog, catalog.Column{Usage: target.Usage()})
+			y, err := (Presenter{}).ColumnDeclaration(s.catalog, catalog.Column{Usage: target.Usage()})
 			if err != nil {
 				return err
 			}
 			s.casts.windows[site] = append(s.casts.windows[site], castReplay{Cast: d, SQL: declaration.SQL, Drop: "DROP CAST (" + x + " AS " + y + ");\n", Raw: raw})
 			for _, dependency := range catalog.CastDependencies(&d) {
-				predecessor, err := predecessor(s.Catalog, dependency, ids.ObjectAddress{})
+				predecessor, err := predecessor(s.catalog, dependency, ids.ObjectAddress{})
 				if err != nil {
 					return err
 				}
 				if predecessor != 0 && !site.ForeignDefault {
-					s.Graph.Add(event, dump.Event{OID: predecessor})
+					s.graph.Add(event, dump.Event{OID: predecessor})
 				}
 			}
 			if exists {
 				if !site.ForeignDefault {
-					s.Graph.Add(dump.Event{OID: final.OID}, event)
+					s.graph.Add(dump.Event{OID: final.OID}, event)
 				}
 				if raw && final.Method == "b" {
 					s.casts.rawFinalDeferred = true
@@ -343,16 +343,16 @@ rows:
 		}
 	}
 	if s.casts.rawFloat4 && !s.casts.rawFinalDeferred {
-		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" {
-			for event := range s.Graph {
+		if final, ok := s.catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" {
+			for event := range s.graph {
 				// Installation barriers are emitted in the prefix, before raw
 				// codec state. Making them wait for this ordinary CAST creates
 				// a cycle through the CAST's own installation predecessor.
-				if _, installation := s.Catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); installation {
+				if _, installation := s.catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); installation {
 					continue
 				}
 				if event.OID != final.OID {
-					s.Graph.Add(event, dump.Event{OID: final.OID})
+					s.graph.Add(event, dump.Event{OID: final.OID})
 				}
 			}
 		}

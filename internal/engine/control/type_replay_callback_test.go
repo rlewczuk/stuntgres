@@ -91,7 +91,7 @@ func rangeReplayCallbackSource(t *testing.T) (Source, *catalog.Type, *catalog.Ty
 
 func TestTypeReplayCallbackRangeCreation(t *testing.T) {
 	source, root, multi := rangeReplayCallbackSource(t)
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, types: dumpTypes{installationReplay: newInstallationTypeReplay(source.Catalog, context.Background()), replayEpilogues: map[ids.OID]string{}, rangeCreations: map[ids.OID]*rangeReplayCreation{}}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}, types: dumpTypes{installationReplay: newInstallationTypeReplay(source.Catalog, context.Background()), replayEpilogues: map[ids.OID]string{}, rangeCreations: map[ids.OID]*rangeReplayCreation{}}}
 	collection := &dumpCollection{Capture: script.Capture, source: source}
 	for _, procedure := range script.types.installationReplay.constructors[root.SQLType.ID()] {
 		if err := collectProcedureDump(context.Background(), collection, procedure.Address(), procedure); err != nil {
@@ -117,15 +117,15 @@ func TestTypeReplayCallbackRangeCreation(t *testing.T) {
 	if !strings.Contains(epilogue, "SET SCHEMA \"public\"") || !strings.Contains(epilogue, "SET SCHEMA \"pg_catalog\"") || !strings.Contains(epilogue, "RENAME TO \"retained_constructor\"") || !strings.Contains(epilogue, "OWNER TO \"pg_read_all_stats\"") || !strings.HasSuffix(epilogue, "DROP SCHEMA "+catalog.QuoteIdentifier(creation.schema)+";\n") {
 		t.Fatal("separate parents, mutable constructors, authority or retirement lost", epilogue)
 	}
-	if strings.Contains(epilogue, "CREATE FUNCTION") || len(collection.OwnedRoutines) != 0 || len(collection.Providers) != 5 {
+	if strings.Contains(epilogue, "CREATE FUNCTION") || len(collection.ownedRoutines) != 0 || len(collection.providerReplays) != 5 {
 		t.Fatal("generated constructors acquired a standalone declaration or lost their metadata records")
 	}
-	for _, provider := range collection.Providers {
+	for _, provider := range collection.providerReplays {
 		if provider.readyAfter != root.Address().ObjectID || provider.original != provider.current || provider.ownerChanged || provider.owner != "" {
 			t.Fatal("constructor metadata acquired an early event, identity mover or second owner", provider)
 		}
 	}
-	metadata, err := planProviderReplay(collection.Providers)
+	metadata, err := planProviderReplay(collection.providerReplays)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestTypeReplayCallbackRelationBoundary(t *testing.T) {
 		source.State.SetDescriptor(descriptor.Address(), descriptor)
 		source.State.BindName(catalog.DescriptorNameKey(descriptor), descriptor.Address())
 	}
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, types: dumpTypes{installationReplay: newInstallationTypeReplay(source.Catalog, context.Background()), replayEpilogues: map[ids.OID]string{}}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog}}, types: dumpTypes{installationReplay: newInstallationTypeReplay(source.Catalog, context.Background()), replayEpilogues: map[ids.OID]string{}}}
 	declarations, err := typedef.MixedDumpStatements(context.Background(), Presenter{}, source.Catalog, source.DomainRoles, []ids.OID{relation.Address().ObjectID}, nil, nil, script.types.installationReplay.names, script.beforeTypeCreate, script.ordinaryTypeArrayReplay)
 	if err != nil {
 		t.Fatal(err)

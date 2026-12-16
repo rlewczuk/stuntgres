@@ -153,11 +153,11 @@ func emitDumpEvents(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 // table returns a copy of the captured table record for oid; emitters may
 // adjust the copy without changing the capture.
 func (s *dumpScript) table(oid ids.OID) table.DumpRelation {
-	if t, ok := s.ForeignTables[oid]; ok {
-		t.DeferredDefinitions = s.ForeignDefaults[oid]
+	if t, ok := s.foreignTables[oid]; ok {
+		t.DeferredDefinitions = s.foreignDefaults[oid]
 		return t
 	}
-	return s.Tables[s.TableIndices[oid]]
+	return s.tables[s.tableIndices[oid]]
 }
 
 // dumpBootstrapOwner replays post-data phases as the existing bootstrap
@@ -170,7 +170,7 @@ func dumpTableOwner(s *dumpScript, event dump.Event) string { return s.table(eve
 // constraints as bootstrap and others as the table owner.
 func dumpInvalidConstraintOwner(s *dumpScript, event dump.Event) string {
 	t := s.table(event.OID)
-	if catalog.InheritanceParticipant(s.OriginalCatalog, t.Descriptor) {
+	if catalog.InheritanceParticipant(s.originalCatalog, t.Descriptor) {
 		return s.bootstrapOwner()
 	}
 	return t.Owner
@@ -181,20 +181,20 @@ func dumpEventRelation(view catalog.Read, event dump.Event) *catalog.Relation {
 }
 
 func emitDumpRename(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	return w.emit(s.ConstraintReplay.FinalRenameSQL(dumpEventRelation(s.OriginalCatalog, event)))
+	return w.emit(s.constraintReplay.FinalRenameSQL(dumpEventRelation(s.originalCatalog, event)))
 }
 
 func emitDumpIndexAttachment(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	return w.emit(partition.IndexDumpAttachmentSQL(s.OriginalCatalog, dumpEventRelation(s.OriginalCatalog, event)))
+	return w.emit(partition.IndexDumpAttachmentSQL(s.originalCatalog, dumpEventRelation(s.originalCatalog, event)))
 }
 
 func emitDumpTableAttachment(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	descriptor := dumpEventRelation(s.OriginalCatalog, event)
-	text, err := partition.AttachDumpSQL(ctx, s.OriginalCatalog, descriptor)
+	descriptor := dumpEventRelation(s.originalCatalog, event)
+	text, err := partition.AttachDumpSQL(ctx, s.originalCatalog, descriptor)
 	if err != nil {
 		return err
 	}
-	text += s.ConstraintReplay.MembershipRenames(s.Catalog, descriptor, event)
+	text += s.constraintReplay.MembershipRenames(s.catalog, descriptor, event)
 	return w.emit(text)
 }
 
@@ -205,7 +205,7 @@ func emitDumpInvalidIndex(ctx context.Context, s *dumpScript, w *dumpWriter, eve
 			return err
 		}
 	}
-	text, err := item.SQL(ctx, s.OriginalCatalog, event.Phase)
+	text, err := item.SQL(ctx, s.originalCatalog, event.Phase)
 	if err != nil {
 		return err
 	}
@@ -229,7 +229,7 @@ func emitDumpDefaults(ctx context.Context, s *dumpScript, w *dumpWriter, event d
 		member.Defaults = map[int32]catalog.ColumnDefault{attribute: definition}
 		site := castConsumer{Event: event, Attribute: attribute}
 		if err := s.emitCastConsumer(w, site, t.Owner, func(emit func(string) error) error {
-			return member.EmitDeferredDefaults(ctx, s.OriginalCatalog, emit)
+			return member.EmitDeferredDefaults(ctx, s.originalCatalog, emit)
 		}); err != nil {
 			return err
 		}
@@ -244,10 +244,10 @@ func emitDumpRows(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.
 	t := s.table(event.OID)
 	if t.Owner == w.bootstrapOwner() && w.currentOwner == t.Owner {
 		// The established bootstrap authority already reconstructs these rows.
-		return t.EmitRows(ctx, s.OriginalCatalog, w.emit)
+		return t.EmitRows(ctx, s.originalCatalog, w.emit)
 	}
 	started := false
-	if err := t.EmitRows(ctx, s.OriginalCatalog, func(text string) error {
+	if err := t.EmitRows(ctx, s.originalCatalog, func(text string) error {
 		if !started {
 			// Captured ownership does not imply schema USAGE. Reconstruct
 			// data as the authenticated restorer without changing owner/ACLs.
@@ -274,11 +274,11 @@ func emitDumpInvalidConstraints(ctx context.Context, s *dumpScript, w *dumpWrite
 	descriptor.Constraints.Check = nil
 	base := t
 	base.Descriptor = &descriptor
-	if err := base.EmitInvalidConstraints(ctx, s.OriginalCatalog, w.emit); err != nil {
+	if err := base.EmitInvalidConstraints(ctx, s.originalCatalog, w.emit); err != nil {
 		return err
 	}
 	for _, check := range table.OrderedChecks(t.Descriptor) {
-		if !check.NotValid || !table.DumpCheckDeclaration(s.OriginalCatalog, t.Descriptor, check) {
+		if !check.NotValid || !table.DumpCheckDeclaration(s.originalCatalog, t.Descriptor, check) {
 			continue
 		}
 		member := t
@@ -288,7 +288,7 @@ func emitDumpInvalidConstraints(ctx context.Context, s *dumpScript, w *dumpWrite
 		member.Descriptor = &d
 		member.NotNullConstraints = nil
 		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, dumpInvalidConstraintOwner(s, event), func(emit func(string) error) error {
-			return member.EmitInvalidConstraints(ctx, s.OriginalCatalog, emit)
+			return member.EmitInvalidConstraints(ctx, s.originalCatalog, emit)
 		}); err != nil {
 			return err
 		}
@@ -308,7 +308,7 @@ func emitDumpInheritanceRecipes(ctx context.Context, s *dumpScript, w *dumpWrite
 		d.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{attribute: generation}
 		member.Descriptor = &d
 		if err := s.emitCastConsumer(w, castConsumer{Event: event, Attribute: attribute}, t.Owner, func(emit func(string) error) error {
-			return member.EmitInheritedGenerations(ctx, s.OriginalCatalog, emit)
+			return member.EmitInheritedGenerations(ctx, s.originalCatalog, emit)
 		}); err != nil {
 			return err
 		}
@@ -319,7 +319,7 @@ func emitDumpInheritanceRecipes(ctx context.Context, s *dumpScript, w *dumpWrite
 func emitDumpInheritanceChecks(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
 	for _, check := range table.OrderedChecks(t.Descriptor) {
-		if !t.DeferredChecks[check.Name] || !table.DumpCheckDeclaration(s.OriginalCatalog, t.Descriptor, check) {
+		if !t.DeferredChecks[check.Name] || !table.DumpCheckDeclaration(s.originalCatalog, t.Descriptor, check) {
 			continue
 		}
 		member := t
@@ -332,9 +332,9 @@ func emitDumpInheritanceChecks(ctx context.Context, s *dumpScript, w *dumpWriter
 		}
 		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, owner, func(emit func(string) error) error {
 			only := !t.RecipePlaceholders &&
-				catalog.InheritanceParticipant(s.OriginalCatalog, t.Descriptor) &&
-				(check.NoInherit || !catalog.InheritanceHasChildren(s.OriginalCatalog, t.Descriptor.Address()))
-			return member.EmitInheritedChecks(ctx, s.OriginalCatalog, only, emit)
+				catalog.InheritanceParticipant(s.originalCatalog, t.Descriptor) &&
+				(check.NoInherit || !catalog.InheritanceHasChildren(s.originalCatalog, t.Descriptor.Address()))
+			return member.EmitInheritedChecks(ctx, s.originalCatalog, only, emit)
 		}); err != nil {
 			return err
 		}
@@ -344,15 +344,15 @@ func emitDumpInheritanceChecks(ctx context.Context, s *dumpScript, w *dumpWriter
 
 func emitDumpInheritedForeignKeys(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
-	return t.EmitInheritedForeignKeys(s.OriginalCatalog, w.emit)
+	return t.EmitInheritedForeignKeys(s.originalCatalog, w.emit)
 }
 
 func emitDumpRetiredConstraints(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
-	if err := t.EmitRetiredConstraints(s.OriginalCatalog, false, w.emit, w.setBootstrap); err != nil {
+	if err := t.EmitRetiredConstraints(s.originalCatalog, false, w.emit, w.setBootstrap); err != nil {
 		return err
 	}
-	return t.EmitRetiredConstraints(s.OriginalCatalog, true, w.emit, w.setBootstrap)
+	return t.EmitRetiredConstraints(s.originalCatalog, true, w.emit, w.setBootstrap)
 }
 
 func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
@@ -361,7 +361,7 @@ func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, eve
 		if !check.NotValid && !s.casts.deferredDomainChecks[event.OID][check.Name] {
 			continue
 		}
-		text, err := typedef.DomainCheckDumpStatement(ctx, Presenter{}, s.Catalog, domain, check)
+		text, err := typedef.DomainCheckDumpStatement(ctx, Presenter{}, s.catalog, domain, check)
 		if err != nil {
 			return err
 		}

@@ -18,9 +18,9 @@ func isDumpForeignRelation(r *catalog.Relation) bool { return r.Foreign != nil }
 func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress, d catalog.Descriptor) error {
 	object := d.(*catalog.ForeignObject)
 	if object.Origin != nil {
-		return (catalog.ForeignCatalogProvider{Class: object.Address().ClassID}).Validate(c.Catalog, object)
+		return (catalog.ForeignCatalogProvider{Class: object.Address().ClassID}).Validate(c.catalog, object)
 	}
-	statement, err := fdw.DumpObject(c.Catalog, c.DomainRoles, object, bootstrapOwner(c.bootstrapName))
+	statement, err := fdw.DumpObject(c.catalog, c.domainRoles, object, bootstrapOwner(c.bootstrapName))
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,7 @@ func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddres
 		if dependency == (ids.ObjectAddress{}) {
 			continue
 		}
-		oid, err := (Resolver{}).Predecessor(c.Catalog, dependency, a)
+		oid, err := (Resolver{}).Predecessor(c.catalog, dependency, a)
 		if err != nil {
 			return err
 		}
@@ -46,18 +46,18 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	if err != nil {
 		return err
 	}
-	statement, err := fdw.DumpTable(ctx, c.Catalog, c.DomainRoles, r, "", bootstrapOwner(c.bootstrapName))
+	statement, err := fdw.DumpTable(ctx, c.catalog, c.domainRoles, r, "", bootstrapOwner(c.bootstrapName))
 	if err != nil {
 		return err
 	}
 	if len(edges.deferredDefinitions) != 0 {
-		if c.ForeignDefaults == nil {
-			c.ForeignDefaults = make(map[ids.OID]map[int32]bool)
+		if c.foreignDefaults == nil {
+			c.foreignDefaults = make(map[ids.OID]map[int32]bool)
 		}
-		c.ForeignDefaults[a.ObjectID] = edges.deferredDefinitions
+		c.foreignDefaults[a.ObjectID] = edges.deferredDefinitions
 	}
 	predecessors := edges.inline
-	server, err := (Resolver{}).Predecessor(c.Catalog, r.Foreign.Server, a)
+	server, err := (Resolver{}).Predecessor(c.catalog, r.Foreign.Server, a)
 	if err != nil {
 		return err
 	}
@@ -66,10 +66,10 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	}
 	c.addForeignDeclaration(a.ObjectID, statement, dump.DeclarationEvents(predecessors))
 	if place.namespace == nil {
-		place.namespace = c.Catalog.MustNamespace(r.Namespace())
+		place.namespace = c.catalog.MustNamespace(r.Namespace())
 	}
 	if place.owner == "" {
-		owner, err := c.DomainRoles.Descriptor(r.Owner)
+		owner, err := c.domainRoles.Descriptor(r.Owner)
 		if err != nil {
 			return err
 		}
@@ -79,14 +79,14 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	if r.Membership == nil && len(r.ColumnMeta.Identities) != 0 {
 		linked = make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
 		for _, identity := range r.ColumnMeta.Identities {
-			relation := c.Catalog.MustRelation(identity.Sequence)
-			linked[identity.Sequence] = sequence.Dump{Schema: c.Catalog.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
+			relation := c.catalog.MustRelation(identity.Sequence)
+			linked[identity.Sequence] = sequence.Dump{Schema: c.catalog.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
 		}
 	}
-	if c.ForeignTables == nil {
-		c.ForeignTables = make(map[ids.OID]table.DumpRelation)
+	if c.foreignTables == nil {
+		c.foreignTables = make(map[ids.OID]table.DumpRelation)
 	}
-	c.ForeignTables[a.ObjectID] = table.DumpRelation{
+	c.foreignTables[a.ObjectID] = table.DumpRelation{
 		Owner:               place.owner,
 		Schema:              place.namespace.Name(),
 		Name:                r.Name(),
@@ -103,16 +103,16 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	}
 	// The declaration installs the complete logical relation. Hierarchy
 	// completion waits for it, not a nonexistent foreign row-storage phase.
-	c.Graph[dump.Event{OID: a.ObjectID, Phase: dump.TableCompletion}] = []dump.Event{{OID: a.ObjectID}}
+	c.graph[dump.Event{OID: a.ObjectID, Phase: dump.TableCompletion}] = []dump.Event{{OID: a.ObjectID}}
 	return nil
 }
 
 func (c *dumpCollection) addForeignDeclaration(oid ids.OID, statement dump.Statement, predecessors []dump.Event) {
-	if c.ForeignDeclarations == nil {
-		c.ForeignDeclarations = make(map[ids.OID]dump.Statement)
+	if c.foreignDeclarations == nil {
+		c.foreignDeclarations = make(map[ids.OID]dump.Statement)
 	}
-	c.ForeignDeclarations[oid] = statement
-	c.Graph[dump.Event{OID: oid}] = predecessors
+	c.foreignDeclarations[oid] = statement
+	c.graph[dump.Event{OID: oid}] = predecessors
 }
 
 func foreignTableClause(view catalog.Read, r *catalog.Relation) (string, error) {
@@ -127,7 +127,7 @@ func foreignTableClause(view catalog.Read, r *catalog.Relation) (string, error) 
 }
 
 func emitDumpForeignTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	if _, foreign := s.ForeignTables[event.OID]; !foreign {
+	if _, foreign := s.foreignTables[event.OID]; !foreign {
 		return nil
 	}
 	t := s.table(event.OID)
@@ -137,7 +137,7 @@ func emitDumpForeignTableCompletion(ctx context.Context, s *dumpScript, w *dumpW
 	if err := emitRelationColumnStorage(s, w, t.Descriptor); err != nil {
 		return err
 	}
-	if err := t.EmitInheritedDefaults(ctx, s.OriginalCatalog, true, func(attribute int32, text string) error {
+	if err := t.EmitInheritedDefaults(ctx, s.originalCatalog, true, func(attribute int32, text string) error {
 		site := castConsumer{Event: dump.Event{OID: event.OID}, Attribute: attribute}
 		if s.attributes.schedules[t.Descriptor.Address()] != nil {
 			site.Event.Phase = dump.AttributeCompletion

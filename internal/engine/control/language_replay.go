@@ -18,7 +18,7 @@ func (s *dumpScript) prepareLanguageReplay() error {
 	s.providers.languageReplayNames = make(map[ids.ObjectAddress]string)
 	reserved := map[string]bool{"internal": true, "c": true, "sql": true, "plpgsql": true}
 	var languages []*catalog.Language
-	for _, d := range s.Catalog.Languages() {
+	for _, d := range s.catalog.Languages() {
 		languages = append(languages, d)
 		reserved[d.Name()] = true
 	}
@@ -85,7 +85,7 @@ func (s *dumpScript) prepareLanguageReplay() error {
 				continue
 			}
 		}
-		statement, err := routine.LanguageDumpStatement(s.Catalog, d, baseline)
+		statement, err := routine.LanguageDumpStatement(s.catalog, d, baseline)
 		if err != nil {
 			return err
 		}

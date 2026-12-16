@@ -27,14 +27,14 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		if t.Descriptor.Foreign != nil {
 			options = t.Descriptor.Foreign.Columns[t.Attributes[i]]
 		}
-		if err := writeDumpColumnType(s.Catalog, c, options, line); err != nil {
+		if err := writeDumpColumnType(s.catalog, c, options, line); err != nil {
 			return err
 		}
 	}
 	if definition, exists := t.Defaults[t.Attributes[i]]; exists &&
 		provenance.ExplicitDefault &&
-		!((s.DeferDefaults || t.Descriptor.Foreign != nil) && t.DeferredDefinitions[t.Attributes[i]]) {
-		text, err := stored.DefaultSQL(ctx, s.Catalog, definition.Expression)
+		!((s.deferDefaults || t.Descriptor.Foreign != nil) && t.DeferredDefinitions[t.Attributes[i]]) {
+		text, err := stored.DefaultSQL(ctx, s.catalog, definition.Expression)
 		if err != nil {
 			return err
 		}
@@ -49,7 +49,7 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		text := "NULL"
 		if !t.RecipePlaceholders {
 			var err error
-			text, err = (stored.ScalarRenderer{Owner: t.Descriptor}).SQL(ctx, s.Catalog, definition.Expression)
+			text, err = (stored.ScalarRenderer{Owner: t.Descriptor}).SQL(ctx, s.catalog, definition.Expression)
 			if err != nil {
 				return err
 			}
@@ -68,7 +68,7 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		}
 		line.WriteString(")")
 	}
-	if !c.Nullable && table.DumpNotNullDeclaration(s.OriginalCatalog, t.Descriptor, t.Attributes[i]) {
+	if !c.Nullable && table.DumpNotNullDeclaration(s.originalCatalog, t.Descriptor, t.Attributes[i]) {
 		for _, constraint := range t.NotNullConstraints {
 			if constraint.Attribute == t.Attributes[i] && !constraint.NotValid {
 				line.WriteString(" CONSTRAINT " + catalog.QuoteIdentifier(constraint.Name) + " NOT NULL")

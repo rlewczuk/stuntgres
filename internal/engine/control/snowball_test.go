@@ -464,7 +464,7 @@ func TestSnowballSeedReplay(t *testing.T) {
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
 	source.State.SetDescriptor(moved.Address(), &moved)
 	source.State.BindName(catalog.DescriptorNameKey(&moved), moved.Address())
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil {
 		t.Fatal(err)
@@ -513,7 +513,7 @@ func TestSnowballSeedReplay(t *testing.T) {
 	if err := collection.collectProvider(&renamedInit); err != nil {
 		t.Fatal(err)
 	}
-	helperLines, err := planProviderReplay(collection.Providers)
+	helperLines, err := planProviderReplay(collection.providerReplays)
 	if err != nil || len(helperLines) != 1 || helperLines[0] != "ALTER FUNCTION \"pg_catalog\".\"dsnowball_init\"(pg_catalog.internal) RENAME TO \"saved_snowball_init\";\n" {
 		t.Fatal("canonical allocated helper replay", helperLines, err)
 	}
@@ -576,7 +576,7 @@ func TestSnowballGreekSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(changed.Address(), &changed)
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil || len(providers) != 30 {
 		t.Fatal("actual Greek dictionary replay inventory", providers, err)

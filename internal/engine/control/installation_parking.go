@@ -16,7 +16,7 @@ func (s *dumpScript) parkCubeNames(item replayInstallation, baseline catalog.Rea
 	groups := map[string][]providerReplay{}
 	serial := 0
 	for _, d := range item.recipe.Declarations {
-		if s.Catalog.Get(d.Address()) == nil {
+		if s.catalog.Get(d.Address()) == nil {
 			continue
 		}
 		kind := ""

@@ -37,12 +37,12 @@ func qualifiedReplayFamily(schema, name string, method *catalog.AccessMethod) st
 
 func (s *dumpScript) stageInstallationFamilies(item replayInstallation) error {
 	for _, class := range adoptedInstallationFamilies(item.recipe) {
-		method, ok := s.Catalog.AccessMethod(class.Method)
+		method, ok := s.catalog.AccessMethod(class.Method)
 		if !ok {
 			return fmt.Errorf("stuntgres: missing adopted family method")
 		}
-		if family, ok := s.Catalog.OperatorFamily(familyAddress(class.Family)); ok {
-			if temporaryDumpObject(s.Catalog.State(), family) || catalog.OperatorFamilySeeded(family) || family.Origin != nil || s.installation.recreatedFamilies[class.Family] {
+		if family, ok := s.catalog.OperatorFamily(familyAddress(class.Family)); ok {
+			if temporaryDumpObject(s.catalog.State(), family) || catalog.OperatorFamilySeeded(family) || family.Origin != nil || s.installation.recreatedFamilies[class.Family] {
 				return fmt.Errorf("stuntgres: adopted operator family has no standalone replay identity")
 			}
 			if s.installation.recreatedFamilies == nil {
@@ -64,7 +64,7 @@ func (s *dumpScript) reconcileInstallationFamilies(item replayInstallation, base
 	for _, member := range slices.SortedFunc(maps.Values(item.recipe.FamilyMembers), func(a, b catalog.Descriptor) int {
 		return cmp.Compare(a.Address().ObjectID, b.Address().ObjectID)
 	}) {
-		if catalog.SameOperatorFamilyMember(member, s.Catalog.Get(member.Address())) || catalog.OperatorFamilyMemberOwner(member) != (ids.ObjectAddress{}) {
+		if catalog.SameOperatorFamilyMember(member, s.catalog.Get(member.Address())) || catalog.OperatorFamilyMemberOwner(member) != (ids.ObjectAddress{}) {
 			// Internally owned supports retire with the class, not via ALTER FAMILY.
 			continue
 		}
@@ -97,15 +97,15 @@ func (s *dumpScript) reconcileInstallationFamilies(item replayInstallation, base
 		s.installation.statements = append(s.installation.statements, sql)
 	}
 	for _, class := range adopted {
-		family, exists := s.Catalog.OperatorFamily(familyAddress(class.Family))
+		family, exists := s.catalog.OperatorFamily(familyAddress(class.Family))
 		if !exists {
 			// No current consumer can depend on a missing family. Defer its
 			// cleanup until after the recipe's missing classes retire.
 			continue
 		}
-		method, _ := s.Catalog.AccessMethod(class.Method)
-		dest := s.Catalog.MustNamespace(family.Namespace()).Name()
-		owner, err := s.DomainRoles.Descriptor(family.Owner)
+		method, _ := s.catalog.AccessMethod(class.Method)
+		dest := s.catalog.MustNamespace(family.Namespace()).Name()
+		owner, err := s.domainRoles.Descriptor(family.Owner)
 		if err != nil {
 			return err
 		}
@@ -138,8 +138,8 @@ func (s *dumpScript) reconcileInstallationFamilies(item replayInstallation, base
 
 func (s *dumpScript) retireMissingInstallationFamilies(item replayInstallation) {
 	for _, class := range adoptedInstallationFamilies(item.recipe) {
-		if _, ok := s.Catalog.OperatorFamily(familyAddress(class.Family)); !ok {
-			method, _ := s.Catalog.AccessMethod(class.Method)
+		if _, ok := s.catalog.OperatorFamily(familyAddress(class.Family)); !ok {
+			method, _ := s.catalog.AccessMethod(class.Method)
 			s.installation.statements = append(s.installation.statements,
 				"DROP OPERATOR FAMILY "+qualifiedReplayFamily(item.schema, class.Name(), method)+";\n")
 		}

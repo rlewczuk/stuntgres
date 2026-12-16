@@ -79,7 +79,7 @@ func TestDictionaryProviderReplayRelocatedNamespace(t *testing.T) {
 					"ALTER TEXT SEARCH DICTIONARY \"public\".\"renamed_simple\" OWNER TO \"pg_monitor\";\n",
 				}
 			}
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+			script := &dumpScript{Capture: &Capture{captureReads: captureReads{catalog: source.Catalog, domainRoles: source.DomainRoles}}}
 			providers, err := script.dictionaryProviderReplays()
 			if err != nil {
 				t.Fatal(err)
