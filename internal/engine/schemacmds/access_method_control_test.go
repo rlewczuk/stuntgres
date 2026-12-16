@@ -244,7 +244,7 @@ func TestAccessMethodCaptureReplacement(t *testing.T) {
 	}
 	inserted := storage.RowVersion{Row: 5, Version: 5, Values: []sqltype.Value{dv(0)}}
 	delta := &index.RowPublish{Store: store, Root: store.Versions, Next: append(append([]storage.RowVersion(nil), store.Versions...), inserted), Writes: []storage.RowVersion{inserted}, SingleSlot: -1}
-	maintained, err := index.MergeIndexRoot(evaluation, destinationParent, destinationIndex, root.Entries, delta, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
+	maintained, err := index.MergeIndexRoot(evaluation, index.KeyCheck{Parent: destinationParent, Index: destinationIndex}, root.Entries, delta, false, true)
 	if err != nil || len(maintained.Entries) != 5 || maintained.Entries[0].Row != 5 || maintained.Entries[0].Version != 5 || len(root.Entries) != 4 || root.Entries[0].Row != 2 {
 		t.Fatal("foreign maintained/retained root", maintained, err)
 	}

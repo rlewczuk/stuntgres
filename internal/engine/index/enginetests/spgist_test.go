@@ -173,7 +173,7 @@ func TestSPGiSTLogicalMembership(t *testing.T) {
 			idx := &catalog.Relation{SQLIndex: def}
 			publication := &index.RowPublish{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
 			interrupted := &exec.Context{EvalStatement: exec.EvalStatement{Catalog: view, Context: &spgistInterruptContext{Context: ctx, remaining: 2}}}
-			if failed, err := index.MergeIndexRoot(interrupted, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil); failed != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(root.Entries, want) {
+			if failed, err := index.MergeIndexRoot(interrupted, index.KeyCheck{Parent: parent, Index: idx, Schema: "public"}, root.Entries, publication, true, true); failed != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(root.Entries, want) {
 				t.Fatal("interrupted merge changed predecessor", failed, err)
 			}
 			interrupted = &exec.Context{EvalStatement: exec.EvalStatement{Catalog: view, Context: &spgistInterruptContext{Context: ctx, remaining: 2}}}
@@ -184,14 +184,14 @@ func TestSPGiSTLogicalMembership(t *testing.T) {
 			if err != nil || empty == nil || len(empty.Entries) != 0 {
 				t.Fatal("empty membership", empty, err)
 			}
-			unchanged, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublish{SingleSlot: -1}, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
+			unchanged, err := index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx, Schema: "public"}, root.Entries, &index.RowPublish{SingleSlot: -1}, true, true)
 			if err != nil || unchanged != nil || !reflect.DeepEqual(root.Entries, want) {
 				t.Fatal("no-op replaced predecessor", unchanged, err)
 			}
-			deleted, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublish{
+			deleted, err := index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx, Schema: "public"}, root.Entries, &index.RowPublish{
 				SingleSlot: -1,
 				Deletion:   &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}},
-			}, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
+			}, true, true)
 			if err != nil || deleted == nil || !reflect.DeepEqual(deleted.Entries, want[1:]) || !reflect.DeepEqual(root.Entries, want) {
 				t.Fatal("deletion-only membership changed predecessor", deleted, err)
 			}
@@ -207,7 +207,7 @@ func TestSPGiSTLogicalMembership(t *testing.T) {
 			if err != nil || nulls == nil || !reflect.DeepEqual(nulls.Entries, nullWant) {
 				t.Fatal("all-NULL membership lost typed duplicates", nulls, err)
 			}
-			next, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
+			next, err := index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx, Schema: "public"}, root.Entries, publication, true, true)
 			if err != nil {
 				t.Fatal(err)
 			}

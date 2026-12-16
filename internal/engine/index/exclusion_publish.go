@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
@@ -32,58 +31,34 @@ func ValidateWithoutOverlapsEntry(parent, index *catalog.Relation, keys []sqltyp
 	return sqlstate.New("23514", fmt.Sprintf(`empty WITHOUT OVERLAPS value found in column "%s" in relation "%s"`, colName, parent.Name()))
 }
 
-func ValidateExclusionPair(
+func (c KeyCheck) exclusionPair(
 	ctx context.Context,
-	parent, index *catalog.Relation,
 	previous, current storage.IndexEntry,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
-	input sqltype.InputEnvironment,
 ) error {
-	if previous.Row == current.Row || !index.SQLIndex.NullsNotDistinct && (UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys)) {
+	if previous.Row == current.Row || !c.Index.SQLIndex.NullsNotDistinct && (UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys)) {
 		return nil
 	}
-	match, err := exclusionKeysMatch(ctx, index.SQLIndex, previous.Keys, current.Keys, input)
+	match, err := exclusionKeysMatch(ctx, c.Index.SQLIndex, previous.Keys, current.Keys, c.Input)
 	if err != nil || !match {
 		return err
 	}
-	allowed := env == nil // Trusted publication has no SQL principal.
-	var catalog catalog.Read
-	if view != nil {
-		catalog = view.Catalog
-		if env != nil {
-			ref := catalog.CatalogOwner().Domain.Ref(catalog.Epoch(), parent.Address())
-			allowed, err = UniqueKeyDetailAllowed(*view, env, ref, index.SQLIndex.Keys)
-			if err != nil {
-				return err
-			}
-		}
+	allowed, read, err := c.detailAllowed()
+	if err != nil {
+		return err
 	}
 	key, existing := current.Keys, previous.Keys
-	if building {
+	if c.Building {
 		key, existing = previous.Keys, current.Keys
 	}
-	return ExclusionDiagnostic(ctx, parent, index, key, existing, schema, output, allowed, building, catalog)
+	return ExclusionDiagnostic(ctx, c.Parent, c.Index, key, existing, c.Schema, c.Output, allowed, c.Building, read)
 }
-func ValidateExclusionRoot(
-	ctx context.Context,
-	parent, index *catalog.Relation,
-	root *storage.IndexRoot,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
-	input sqltype.InputEnvironment,
-) error {
+
+func (c KeyCheck) exclusionRoot(ctx context.Context, root *storage.IndexRoot) error {
 	if root == nil {
 		return ctx.Err()
 	}
 	if root.Hash == nil {
-		return validateExclusionEntries(ctx, parent, index, root.Entries, schema, output, view, env, building, input)
+		return c.exclusionEntries(ctx, root.Entries)
 	}
 	var leftKey, rightKey [1]sqltype.Value
 	for _, bucket := range root.Hash.Buckets {
@@ -93,7 +68,7 @@ func ValidateExclusionRoot(
 			for _, prior := range bucket[:i] {
 				rightKey[0] = prior.Key
 				right := storage.IndexEntry{Row: prior.Row, Version: prior.Version, Keys: rightKey[:]}
-				if err := ValidateExclusionPair(ctx, parent, index, right, left, schema, output, view, env, building, input); err != nil {
+				if err := c.exclusionPair(ctx, right, left); err != nil {
 					return err
 				}
 			}
@@ -102,32 +77,22 @@ func ValidateExclusionRoot(
 	return ctx.Err()
 }
 
-func validateExclusionEntries(
-	ctx context.Context,
-	parent, index *catalog.Relation,
-	entries []storage.IndexEntry,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
-	input sqltype.InputEnvironment,
-) error {
+func (c KeyCheck) exclusionEntries(ctx context.Context, entries []storage.IndexEntry) error {
 	for i, current := range entries {
-		if index.SQLIndex.IsWithoutOverlaps() {
-			if err := ValidateWithoutOverlapsEntry(parent, index, current.Keys); err != nil {
+		if c.Index.SQLIndex.IsWithoutOverlaps() {
+			if err := ValidateWithoutOverlapsEntry(c.Parent, c.Index, current.Keys); err != nil {
 				return err
 			}
 		}
 		start := 0
-		if index.SQLIndex.Method == catalog.BtreeMethod {
+		if c.Index.SQLIndex.Method == catalog.BtreeMethod {
 			start = max(0, i-1)
 		}
 		for _, previous := range entries[start:i] {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := ValidateExclusionPair(ctx, parent, index, previous, current, schema, output, view, env, building, input); err != nil {
+			if err := c.exclusionPair(ctx, previous, current); err != nil {
 				return err
 			}
 		}

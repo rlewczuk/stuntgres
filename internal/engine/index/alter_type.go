@@ -181,7 +181,16 @@ func ValidateAlterIndexBuilds(
 				return err
 			}
 			if index.SQLIndex.Valid || index.SQLIndex.Constraint != nil {
-				if err := ValidateUniqueRoot(ctx, parent, index, root, schema, output, &view, env, true, local.FunctionInput()); err != nil {
+				if err := (KeyCheck{
+					Parent:   parent,
+					Index:    index,
+					Schema:   schema,
+					Output:   output,
+					View:     &view,
+					Env:      env,
+					Building: true,
+					Input:    local.FunctionInput(),
+				}).Root(ctx, root); err != nil {
 					return err
 				}
 			}

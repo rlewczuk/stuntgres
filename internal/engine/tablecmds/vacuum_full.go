@@ -165,18 +165,16 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 				if !ok {
 					return ids.ErrCatalogReplaced
 				}
-				if err := index.ValidateUniqueRoot(
-					s.Op.Context(),
-					capture.Relation,
-					idx,
-					root,
-					namespace.Name(),
-					evaluation.Output,
-					&ownerAuth.View,
-					core.DisclosureEnv(&ownerAuth),
-					true,
-					evaluation.FunctionInput(),
-				); err != nil {
+				if err := (index.KeyCheck{
+					Parent:   capture.Relation,
+					Index:    idx,
+					Schema:   namespace.Name(),
+					Output:   evaluation.Output,
+					View:     &ownerAuth.View,
+					Env:      core.DisclosureEnv(&ownerAuth),
+					Building: true,
+					Input:    evaluation.FunctionInput(),
+				}).Root(s.Op.Context(), root); err != nil {
 					return err
 				}
 				roots[address] = root

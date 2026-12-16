@@ -203,7 +203,7 @@ func MergeBloomIndexRoot(
 	if old != nil {
 		entries = old.Entries
 	}
-	merged, err := MergeIndexRoot(evaluation, parent, index, entries, p, reconstruct, materialize, false, "", sqltype.OutputEnvironment{}, nil, nil)
+	merged, err := MergeIndexRoot(evaluation, KeyCheck{Parent: parent, Index: index}, entries, p, reconstruct, materialize)
 	if err != nil || !materialize {
 		return nil, err
 	}

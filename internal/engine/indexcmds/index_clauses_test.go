@@ -139,7 +139,7 @@ func TestIndexClausesRootAttributes(t *testing.T) {
 	successor.Base = 1
 	successor.Version = 4
 	successor.Values = []sqltype.Value{integer(1), integer(2), sqltype.String(types[sqltype.Text], "changed")}
-	merged, err := index.MergeIndexRoot(&exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: ctx}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, parent, idx, root.Entries, &index.RowPublish{Writes: []storage.RowVersion{successor}}, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
+	merged, err := index.MergeIndexRoot(&exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: ctx}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, index.KeyCheck{Parent: parent, Index: idx}, root.Entries, &index.RowPublish{Writes: []storage.RowVersion{successor}}, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,12 @@ func TestIndexClausesUniquePayload(t *testing.T) {
 		if len(root.Entries) != 2 || len(root.Entries[0].Keys) != 1 {
 			t.Fatal(root)
 		}
-		err = index.ValidateUniqueRoot(ctx, parent, idx, root, "public", sqltype.OutputEnvironment{}, &access.View{Catalog: operatorFamilyTestRead()}, nil, false, sqltype.InputEnvironment{})
+		err = (index.KeyCheck{
+			Parent: parent,
+			Index:  idx,
+			Schema: "public",
+			View:   &access.View{Catalog: operatorFamilyTestRead()},
+		}).Root(ctx, root)
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Code != "23505" || diagnostic.Detail != "Key (a)=(1) already exists." {
 			t.Fatal("INCLUDE weakened actual unique root", err)

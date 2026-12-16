@@ -146,7 +146,16 @@ func (snapshot *Snapshot) Repair(
 			}
 		}
 		schema := evaluation.Catalog.Get(parent.Namespace()).Name()
-		if err := ValidateUniqueRoot(ctx, parent, index, root, schema, evaluation.Output, &view, env, true, evaluation.FunctionInput()); err != nil {
+		if err := (KeyCheck{
+			Parent:   parent,
+			Index:    index,
+			Schema:   schema,
+			Output:   evaluation.Output,
+			View:     &view,
+			Env:      env,
+			Building: true,
+			Input:    evaluation.FunctionInput(),
+		}).Root(ctx, root); err != nil {
 			return err
 		}
 		// Transport needs pre-remint row/version identities. Candidate storage

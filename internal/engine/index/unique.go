@@ -346,74 +346,21 @@ func UniqueDiagnostic(
 	return d
 }
 
-// ValidateUniqueRoot always uses view's catalog for support binding. A nil env,
-// not a nil view, marks trusted publication without a SQL disclosure principal.
-func ValidateUniqueRoot(
-	ctx context.Context,
-	parent, index *catalog.Relation,
-	root *storage.IndexRoot,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
-	input sqltype.InputEnvironment,
-) error {
-	d := index.SQLIndex
-	if d.HasExclusion() {
-		return ValidateExclusionRoot(ctx, parent, index, root, schema, output, view, env, building, input)
-	}
-	if !d.Unique {
-		return nil
-	}
-	ordering, err := BindIndexOrdering(view.Catalog, parent, d)
-	if err != nil {
-		return err
-	}
-	if env != nil && view.Catalog.CatalogOwner().Sepgsql != nil && input.IndexSupport == nil {
-		return fmt.Errorf("stuntgres: missing unique validation support owner")
-	}
-	ordering.input = input
-	return ValidateUniqueEntries(ctx, parent, index, root.Entries, schema, output, view, env, building, ordering)
-}
-
-func ValidateUniqueEntries(
-	ctx context.Context,
-	parent, index *catalog.Relation,
-	entries []storage.IndexEntry,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
-	ordering Ordering,
-) error {
-	if index.SQLIndex.HasExclusion() {
-		return validateExclusionEntries(ctx, parent, index, entries, schema, output, view, env, building, ordering.input)
-	}
+func (c KeyCheck) uniqueEntries(ctx context.Context, entries []storage.IndexEntry, ordering Ordering) error {
 	for i := 1; i < len(entries); i++ {
-		if err := validateUniquePair(ctx, parent, index, entries[i-1], entries[i], schema, output, view, env, building, ordering); err != nil {
+		if err := c.uniquePair(ctx, entries[i-1], entries[i], ordering); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateUniquePair(
+func (c KeyCheck) uniquePair(
 	ctx context.Context,
-	parent, index *catalog.Relation,
 	previous, current storage.IndexEntry,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
-	building bool,
 	ordering Ordering,
 ) error {
-	d := index.SQLIndex
-	if d.HasExclusion() {
-		return ValidateExclusionPair(ctx, parent, index, previous, current, schema, output, view, env, building, ordering.input)
-	}
+	d := c.Index.SQLIndex
 	if !d.Unique || !d.NullsNotDistinct && UniqueHasNull(current.Keys) {
 		return nil
 	}
@@ -422,25 +369,17 @@ func validateUniquePair(
 		return err
 	}
 	if cmp == 0 {
-		allowed := env == nil // Trusted publication has no SQL principal.
-		if env != nil {
-			ref := view.Catalog.CatalogOwner().Domain.Ref(view.Catalog.Epoch(), parent.Address())
-			allowed, err = UniqueKeyDetailAllowed(*view, env, ref, d.Keys)
-			if err != nil {
-				return err
-			}
+		allowed, read, err := c.detailAllowed()
+		if err != nil {
+			return err
 		}
 		key := current.Keys
-		if building {
+		if c.Building {
 			// Report an actual earlier comparator tuple for builds, not a
 			// normalized equality value. Validation reports the candidate.
 			key = previous.Keys
 		}
-		var catalog catalog.Read
-		if view != nil {
-			catalog = view.Catalog
-		}
-		return UniqueDiagnostic(ctx, parent, index, key, schema, output, allowed, building, catalog)
+		return UniqueDiagnostic(ctx, c.Parent, c.Index, key, c.Schema, c.Output, allowed, c.Building, read)
 	}
 	return nil
 }

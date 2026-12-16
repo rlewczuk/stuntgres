@@ -20,7 +20,6 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqltype"
 )
 
 type concurrentUnitSink struct{ calls, bytes int }
@@ -349,7 +348,13 @@ func TestConcurrentIndexU1U6DetachedCandidateSourceAndFinalVeto(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := index.ValidateUniqueRoot(context.Background(), parent, &next, root, "public", sqltype.OutputEnvironment{}, &access.View{Catalog: base}, nil, true, sqltype.InputEnvironment{}); err != nil {
+			if err := (index.KeyCheck{
+				Parent:   parent,
+				Index:    &next,
+				Schema:   "public",
+				View:     &access.View{Catalog: base},
+				Building: true,
+			}).Root(context.Background(), root); err != nil {
 				t.Fatal(err)
 			}
 			stage := e.BeginCatalogStage(base)

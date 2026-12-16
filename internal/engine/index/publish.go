@@ -719,18 +719,16 @@ func PrepareIndexPublish(
 			}
 			if index.SQLIndex.IsExclusion() {
 				namespace := next.MustNamespace(parent.Namespace())
-				if err := ValidateExclusionRoot(
-					ctx,
-					parent,
-					index,
-					root,
-					namespace.Name(),
-					output,
-					&indexView,
-					env,
-					rebuild && !runtime,
-					evaluation.FunctionInput(),
-				); err != nil {
+				if err := (KeyCheck{
+					Parent:   parent,
+					Index:    index,
+					Schema:   namespace.Name(),
+					Output:   output,
+					View:     &indexView,
+					Env:      env,
+					Building: rebuild && !runtime,
+					Input:    evaluation.FunctionInput(),
+				}).Root(ctx, root); err != nil {
 					return nil, err
 				}
 			}
@@ -763,7 +761,16 @@ func PrepareIndexPublish(
 					return nil, err
 				}
 				ordering.BorrowSupport(evaluation)
-				if err := ValidateUniqueEntries(ctx, parent, index, entries, namespace.Name(), output, &indexView, env, !runtime, ordering); err != nil {
+				if err := (KeyCheck{
+					Parent:   parent,
+					Index:    index,
+					Schema:   namespace.Name(),
+					Output:   output,
+					View:     &indexView,
+					Env:      env,
+					Building: !runtime,
+					Input:    ordering.input,
+				}).entries(ctx, entries, ordering); err != nil {
 					return nil, err
 				}
 			}
@@ -777,7 +784,14 @@ func PrepareIndexPublish(
 				schema = next.MustNamespace(parent.Namespace()).Name()
 			}
 			reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-			merged, err := MergeIndexRoot(evaluation, parent, index, entries, &publications[i], reconstruct, materialize, false, schema, output, &indexView, env)
+			merged, err := MergeIndexRoot(evaluation, KeyCheck{
+				Parent: parent,
+				Index:  index,
+				Schema: schema,
+				Output: output,
+				View:   &indexView,
+				Env:    env,
+			}, entries, &publications[i], reconstruct, materialize)
 			if err != nil {
 				return nil, err
 			}

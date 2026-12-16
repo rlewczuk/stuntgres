@@ -188,18 +188,16 @@ func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, 
 		attempt.stage.Indexes().Progress.Capture(attempt.address),
 	)
 	if err == nil {
-		err = index.ValidateUniqueRoot(
-			attempt.scope.Op.Context(),
-			attempt.parent,
-			attempt.next,
-			root,
-			attempt.namespace,
-			attempt.scope.Output,
-			&attempt.auth.View,
-			core.DisclosureEnv(attempt.auth),
-			attempt.first,
-			evaluation.FunctionInput(),
-		)
+		err = (index.KeyCheck{
+			Parent:   attempt.parent,
+			Index:    attempt.next,
+			Schema:   attempt.namespace,
+			Output:   attempt.scope.Output,
+			View:     &attempt.auth.View,
+			Env:      core.DisclosureEnv(attempt.auth),
+			Building: attempt.first,
+			Input:    evaluation.FunctionInput(),
+		}).Root(attempt.scope.Op.Context(), root)
 	}
 	if err != nil {
 		return false, err

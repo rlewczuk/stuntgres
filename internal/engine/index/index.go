@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -495,16 +494,13 @@ func BuildIndexEntries(
 
 func MergeIndexRoot(
 	evaluation *exec.Context,
-	parent, index *catalog.Relation,
+	check KeyCheck,
 	old []storage.IndexEntry,
 	p *RowPublish,
-	reconstruct, materialize, building bool,
-	schema string,
-	output sqltype.OutputEnvironment,
-	view *access.View,
-	env access.Environment,
+	reconstruct, materialize bool,
 ) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
+	parent, index := check.Parent, check.Index
 	d := index.SQLIndex
 	if d.Method == catalog.BrinMethod {
 		return nil, fmt.Errorf("stuntgres: BRIN requires summary publication")
@@ -521,9 +517,12 @@ func MergeIndexRoot(
 	if err != nil {
 		return nil, err
 	}
+	// Callers leave Input zero; the merge validates with the support its
+	// ordering borrowed.
+	check.Input = o.input
 	if len(added) == 0 && len(ended) == 0 {
 		if validate {
-			if err := ValidateUniqueEntries(ctx, parent, index, old, schema, output, view, env, building, o); err != nil {
+			if err := check.entries(ctx, old, o); err != nil {
 				return nil, err
 			}
 		}
@@ -545,7 +544,7 @@ func MergeIndexRoot(
 		entries = append(entries, added...)
 		root := logicalIndexRoot(d, entries, nil)
 		if validate {
-			if err := ValidateExclusionRoot(ctx, parent, index, root, schema, output, view, env, building, o.input); err != nil {
+			if err := check.exclusionRoot(ctx, root); err != nil {
 				return nil, err
 			}
 		}
@@ -565,7 +564,7 @@ func MergeIndexRoot(
 	havePrevious := false
 	accept := func(entry storage.IndexEntry) error {
 		if havePrevious && validate {
-			if err := validateUniquePair(ctx, parent, index, previous, entry, schema, output, view, env, building, o); err != nil {
+			if err := check.pair(ctx, previous, entry, o); err != nil {
 				return err
 			}
 		}

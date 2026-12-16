@@ -347,7 +347,12 @@ func TestMaterializedRefreshConcurrentMatch(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = index.ValidateUniqueEntries(context.Background(), d, first, entries, "public", sqltype.OutputEnvironment{}, &access.View{Catalog: e.CatalogRead()}, nil, false, ordering)
+			err = (index.KeyCheck{
+				Parent: d,
+				Index:  first,
+				Schema: "public",
+				View:   &access.View{Catalog: e.CatalogRead()},
+			}).Root(context.Background(), &storage.IndexRoot{Entries: entries})
 			violation := phase == "unmatched_null" || phase == "all_keys" || phase == "not_distinct_null_key"
 			if violation {
 				materializedConcurrentUnitError(t, err, "23505", `duplicate key value violates unique constraint "unit_u"`)

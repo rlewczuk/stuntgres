@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/sqltype"
 )
 
 // RemintBase is the engine state RemintStorage reads. The caller captures it
@@ -196,18 +195,13 @@ func RemintStorage(
 			}
 			schema = namespace.Name()
 		}
-		if err := ValidateUniqueRoot(
-			ctx,
-			parent,
-			idx,
-			root,
-			schema,
-			sqltype.OutputEnvironment{},
-			&validationView,
-			nil,
-			true,
-			sqltype.InputEnvironment{},
-		); err != nil {
+		if err := (KeyCheck{
+			Parent:   parent,
+			Index:    idx,
+			Schema:   schema,
+			View:     &validationView,
+			Building: true,
+		}).Root(ctx, root); err != nil {
 			return nil, 0, 0, err
 		}
 	}

@@ -110,18 +110,16 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 			}
 		}
 		schema := view.Get(parent.Namespace()).Name()
-		if err := index.ValidateUniqueRoot(
-			scope.Op.Context(),
-			parent,
-			idx,
-			full,
-			schema,
-			scope.Output,
-			&indexAuth.View,
-			DisclosureEnv(&indexAuth),
-			building,
-			evaluation.FunctionInput(),
-		); err != nil {
+		if err := (index.KeyCheck{
+			Parent:   parent,
+			Index:    idx,
+			Schema:   schema,
+			Output:   scope.Output,
+			View:     &indexAuth.View,
+			Env:      DisclosureEnv(&indexAuth),
+			Building: building,
+			Input:    evaluation.FunctionInput(),
+		}).Root(scope.Op.Context(), full); err != nil {
 			return err
 		}
 		build := &index.AlterIndexBuild{Index: idx, Root: full, Store: visible}

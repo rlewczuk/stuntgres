@@ -11,8 +11,8 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
-	"stuntgres/internal/sqltype"
 )
 
 func TestExclusionDisclosure(t *testing.T) {
@@ -81,7 +81,14 @@ func TestExclusionDisclosure(t *testing.T) {
 						label := "(" + strings.Join([]string{key, "b"}, ", ") + ")"
 						detail = "Key " + label + "=(x, 2)" + middle + label + "=(x, 2)."
 					}
-					err := index.ValidateExclusionPair(context.Background(), parent, idx, previous, current, "public", sqltype.OutputEnvironment{}, &auth.View, core.DisclosureEnv(&auth), building, sqltype.InputEnvironment{})
+					err := (index.KeyCheck{
+						Parent:   parent,
+						Index:    idx,
+						Schema:   "public",
+						View:     &auth.View,
+						Env:      core.DisclosureEnv(&auth),
+						Building: building,
+					}).Root(context.Background(), &storage.IndexRoot{Entries: []storage.IndexEntry{previous, current}})
 					enginetest.Diagnostic(t, err, sqlstate.Error{Code: "23P01", Message: message, Detail: detail, Schema: "public", Table: "t", Constraint: "ex"})
 				}
 			})

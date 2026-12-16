@@ -156,7 +156,7 @@ func TestGiSTLogicalMembership(t *testing.T) {
 			}
 			idx := &catalog.Relation{SQLIndex: def}
 			publication := &index.RowPublish{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
-			next, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
+			next, err := index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx, Schema: "public"}, root.Entries, publication, true, true)
 			if err != nil {
 				t.Fatal(err)
 			}

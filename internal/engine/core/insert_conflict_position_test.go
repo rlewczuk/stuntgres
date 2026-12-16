@@ -94,7 +94,7 @@ func TestInsertConflictIndexPositionHints(t *testing.T) {
 				if err := index.PrepareRowPublish(&p, f.e.Catalog.Domain, scope.TxRef, true); err != nil {
 					t.Fatal(err)
 				}
-				next, err := index.MergeIndexRoot(&exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, f.parent, f.index, root.Entries, &p, false, true, false, "public", scope.Output, nil, nil)
+				next, err := index.MergeIndexRoot(&exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, index.KeyCheck{Parent: f.parent, Index: f.index, Schema: "public", Output: scope.Output}, root.Entries, &p, false, true)
 				if err != nil {
 					t.Fatal(err)
 				}

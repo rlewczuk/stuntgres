@@ -123,7 +123,7 @@ func TestPgsurgeryFreezeIndexVersionsDelta(t *testing.T) {
 			if method == catalog.HashMethod {
 				merged, err = index.MergeHashIndexRoot(eval, parent, idx, old, publication, true, true)
 			} else {
-				merged, err = index.MergeIndexRoot(eval, parent, idx, old.Entries, publication, true, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
+				merged, err = index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx}, old.Entries, publication, true, true)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -187,7 +187,7 @@ func TestPgsurgeryFreezeIndexVersionsDelta(t *testing.T) {
 				if method == catalog.HashMethod {
 					retired, err = index.MergeHashIndexRoot(eval, parent, idx, merged, p, false, true)
 				} else {
-					retired, err = index.MergeIndexRoot(eval, parent, idx, merged.Entries, p, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
+					retired, err = index.MergeIndexRoot(eval, index.KeyCheck{Parent: parent, Index: idx}, merged.Entries, p, false, true)
 				}
 				if err != nil {
 					t.Fatal(err)
