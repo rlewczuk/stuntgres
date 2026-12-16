@@ -47,11 +47,11 @@ func TestAlterGeneratedExpressionParser(t *testing.T) {
 		if token == 0 {
 			break
 		}
-		if token == CHECK_FUNC || token == GENERATION_OVER || l.generationDepth != 0 {
+		if token == CHECK_FUNC || token == GENERATION_OVER || l.generation.depth != 0 {
 			t.Fatal("ordinary UPDATE destination leaked generation mode", value)
 		}
 	}
-	if l.err != nil || l.generationPending || l.generationCompletedRestriction != nil {
+	if l.err != nil || l.generation.pending || l.generation.completedRestriction != nil {
 		t.Fatal("ordinary destination retained generation scratch", l.err)
 	}
 }

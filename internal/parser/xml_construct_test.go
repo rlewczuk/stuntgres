@@ -61,15 +61,15 @@ func TestXMLProduceLexicalOwnership(t *testing.T){
  }{if _,err:=Parse(q);err!=nil{t.Fatal(q,err)}}
  for _,state:=range []xmlLexical{{Parse:true},{Serialize:true},{Exists:true},{Table:true},{Construct:"xmlconcat"},{Construct:"xmlelement"},{Construct:"xmlforest"},{Construct:"xmlpi"},{Construct:"xmlroot"},{}}{
   for _,word:=range []string{"content","document"}{
-   l:=lexer{input:word,previousToken:int('('),xmlDepths:[]xmlLexical{state}};var value sqlSymType
+   l:=lexer{input:word,previousToken:int('('),nesting:constructNesting{xmlDepths:[]xmlLexical{state}}};var value sqlSymType
    code:=l.Lex(&value);if (code==XML_MODE)!=(state.Parse||state.Serialize){t.Fatal("mode ownership",state,word,code)}
   }
   for _,word:=range []string{"preserve","strip"}{
-   l:=lexer{input:word+" whitespace",previousToken:int('('),xmlDepths:[]xmlLexical{state}};var value sqlSymType
+   l:=lexer{input:word+" whitespace",previousToken:int('('),nesting:constructNesting{xmlDepths:[]xmlLexical{state}}};var value sqlSymType
    first:=l.Lex(&value);second:=l.Lex(&value)
    if (first==XML_SPACE)!=state.Parse||(second==XML_WHITESPACE)!=state.Parse{t.Fatal("whitespace ownership",state,word,first,second)}
   }
-  state.Target=true;l:=lexer{input:"indent",xmlDepths:[]xmlLexical{state}};var value sqlSymType
+  state.Target=true;l:=lexer{input:"indent",nesting:constructNesting{xmlDepths:[]xmlLexical{state}}};var value sqlSymType
   if code:=l.Lex(&value);(code==XML_INDENT)!=state.Serialize{t.Fatal("indent ownership",state,code)}
  }
  if _,err:=Parse(`SELECT content,document,preserve,strip,whitespace,indent`);err!=nil{t.Fatal("separate parse",err)}

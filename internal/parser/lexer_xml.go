@@ -21,10 +21,10 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 				}
 			}
 		}
-		if len(l.xmlDepths) > 0 {
-			state := &l.xmlDepths[len(l.xmlDepths)-1]
+		if len(l.nesting.xmlDepths) > 0 {
+			state := &l.nesting.xmlDepths[len(l.nesting.xmlDepths)-1]
 			if state.Construct != "" {
-				if l.jsonParenDepth == state.Depth {
+				if l.nesting.jsonParenDepth == state.Depth {
 					switch token.lexeme.text {
 					case "name":
 						if l.previousToken == int('(') && (state.Construct == "xmlelement" || state.Construct == "xmlpi") {
@@ -62,8 +62,8 @@ func (l *lexer) xmlKeywordToken(token *rawToken) {
 				}
 			}
 		}
-		if len(l.xmlDepths) > 0 && l.jsonParenDepth == l.xmlDepths[len(l.xmlDepths)-1].Depth {
-			state := &l.xmlDepths[len(l.xmlDepths)-1]
+		if len(l.nesting.xmlDepths) > 0 && l.nesting.jsonParenDepth == l.nesting.xmlDepths[len(l.nesting.xmlDepths)-1].Depth {
+			state := &l.nesting.xmlDepths[len(l.nesting.xmlDepths)-1]
 			if state.Exists || state.Table {
 				if token.lexeme.text == "passing" && !state.Passed {
 					switch l.previousToken {

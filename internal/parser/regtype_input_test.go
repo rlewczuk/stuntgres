@@ -70,7 +70,7 @@ func TestDecodedTypeKeywordAdmission(t *testing.T) {
 
 func TestDecodedGenericTypeKeywordCategories(t *testing.T) {
 	for _, keyword := range keywords {
-		lexer := &lexer{typeInputMode: true}
+		lexer := &lexer{typeInput: typeInputState{mode: true}}
 		token := lexeme{text: keyword.word, raw: keyword.word, keyword: &keyword, pos: Position{Character: 1}}
 		raw := inputColumnType(lexer, token)
 		admitted := keyword.typeFunctionName() || standaloneType(raw).System
@@ -78,7 +78,7 @@ func TestDecodedGenericTypeKeywordCategories(t *testing.T) {
 			t.Fatal("generic decoded type category", keyword.word, keyword.category, lexer.err)
 		}
 	}
-	quoted := &lexer{typeInputMode: true}
+	quoted := &lexer{typeInput: typeInputState{mode: true}}
 	inputColumnType(quoted, lexeme{text: "none", raw: `"none"`, pos: Position{Character: 1}})
 	if quoted.err != nil {
 		t.Fatal("quoted generic type category", quoted.err)

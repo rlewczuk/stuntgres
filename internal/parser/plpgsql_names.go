@@ -19,7 +19,7 @@ func VisitPLCompoundNames(source string, start, end Position, parts *[3]Identifi
 		input: source[:end.Offset], offset: start.Offset,
 		positionOffset: start.Offset, positionCharacters: start.Character - 1,
 		options: Options{StandardConformingStrings: true},
-		plMode:  true,
+		pl:      plLexerState{mode: true},
 	}}
 	for {
 		first := s.next()
@@ -113,8 +113,8 @@ const (
 // Only PL name positions discard the SQL token code. Captured SQL, scalar
 // operands and declaration types still use the ordinary SQL grammar.
 func (l *lexer) plNameToken(token *rawToken) {
-	context := l.plNextName
-	l.plNextName = 0
+	context := l.pl.nextName
+	l.pl.nextName = 0
 	if context == 0 {
 		context = l.plImplicitNameContext(*token)
 		if context == 0 {
@@ -134,7 +134,7 @@ func (l *lexer) plNameToken(token *rawToken) {
 	switch context {
 	case plNameOrQuery:
 		if plForQueryHead(token.code) {
-			hint := &l.plForSourceHint
+			hint := &l.pl.forSourceHint
 			if token.lexeme.pos == hint.keyword.Pos && (hint.rejected.Pos.Character == 0 || hint.namedSuffix()) &&
 				(token.code == SELECT || token.code == VALUES && hint.open.Character != 0) {
 				token.code = PL_FOR_ACTUALS
@@ -150,7 +150,7 @@ func (l *lexer) plNameToken(token *rawToken) {
 		}
 		// Defer the SQL ColId check until PL has checked target writability.
 		if !token.lexeme.keyword.columnName() {
-			l.plInvalidAssignKeyword = token.lexeme.raw
+			l.pl.invalidAssignKeyword = token.lexeme.raw
 		}
 	case plNameOrCursorValue:
 		switch l.plNameContinuation(*token) {
@@ -167,10 +167,10 @@ func (l *lexer) plNameToken(token *rawToken) {
 }
 
 func (l *lexer) plImplicitNameContext(token rawToken) plNameContext {
-	if l.plExpression {
+	if l.pl.expression {
 		return 0
 	}
-	if l.plDeclaring {
+	if l.pl.declaring {
 		if l.previousToken == DECLARE || l.previousToken == ';' {
 			return plNameRequired
 		}
@@ -179,7 +179,7 @@ func (l *lexer) plImplicitNameContext(token rawToken) plNameContext {
 		}
 		return 0
 	}
-	if !l.plClosingLoop && l.plStatementStart() {
+	if !l.pl.closingLoop && l.plStatementStart() {
 		return plNameOrStatement
 	}
 	switch l.previousToken {
@@ -207,7 +207,7 @@ func plForQueryHead(code int) bool {
 }
 
 func (l *lexer) plForCursorAhead(first rawToken) bool {
-	if hint := &l.plForSourceHint; hint.keyword.Pos == first.lexeme.pos {
+	if hint := &l.pl.forSourceHint; hint.keyword.Pos == first.lexeme.pos {
 		return hint.rejected.Pos.Character == 0 || hint.open.Character == 0 && hint.rejected.Text == "." ||
 			hint.open.Character != 0 && first.code != SELECT && first.code != VALUES
 	}

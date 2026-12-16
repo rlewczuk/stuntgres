@@ -99,7 +99,7 @@ func (l *lexer) plDynamicUsing(q *PLDynamicStatement, using lexeme, values []PLE
 		} else {
 			l.syntax(token.lexeme)
 		}
-		l.plBoundaryHit = 0
+		l.pl.boundaryHit = 0
 		return q
 	}
 	q.Using = values

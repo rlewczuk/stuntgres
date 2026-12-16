@@ -151,12 +151,12 @@ func TestParseScratchFullReset(t *testing.T) {
 	for _, input := range []string{"integer", "integer trailing"} {
 		t.Run("type/"+input, func(t *testing.T) {
 			p := seededParseScratch()
-			l := &lexer{input: input, options: Options{Context: context.Background(), StandardConformingStrings: true}, typeInputEntry: true, typeInputMode: true}
+			l := &lexer{input: input, options: Options{Context: context.Background(), StandardConformingStrings: true}, typeInput: typeInputState{entry: true, mode: true}}
 			result := parseWithScratch(p, l)
 			requireScratchZero(t, p)
 			if input == "integer" {
-				if result != 0 || l.err != nil || l.typeInputResult.Name != "int4" || !l.typeInputResult.System {
-					t.Fatal(result, l.err, l.typeInputResult)
+				if result != 0 || l.err != nil || l.typeInput.result.Name != "int4" || !l.typeInput.result.System {
+					t.Fatal(result, l.err, l.typeInput.result)
 				}
 			} else {
 				if result == 0 {
@@ -177,7 +177,7 @@ func TestParseScratchFullReset(t *testing.T) {
 		input := `"` + strings.Repeat("a", 64) + `"`
 		p := seededParseScratch()
 		notices := 0
-		l := &lexer{input: input, options: Options{Context: ctx, StandardConformingStrings: true}, typeInputEntry: true, typeInputMode: true, typeInputNotice: func(sqlstate.Error) { notices++; cancel() }}
+		l := &lexer{input: input, options: Options{Context: ctx, StandardConformingStrings: true}, typeInput: typeInputState{entry: true, mode: true, notice: func(sqlstate.Error) { notices++; cancel() }}}
 		parseWithScratch(p, l)
 		requireScratchZero(t, p)
 		if notices != 1 || l.err != context.Canceled {
@@ -198,7 +198,7 @@ func TestParseScratchFullReset(t *testing.T) {
 			input := strings.Repeat("a", 64)
 			l := &lexer{input: "SELECT " + input, options: Options{Notice: func(sqlstate.Error) { panic(sentinel) }}}
 			if typeMode {
-				l = &lexer{input: input, typeInputEntry: true, typeInputMode: true, typeInputNotice: func(sqlstate.Error) { panic(sentinel) }}
+				l = &lexer{input: input, typeInput: typeInputState{entry: true, mode: true, notice: func(sqlstate.Error) { panic(sentinel) }}}
 			}
 			p := seededParseScratch()
 			func() {

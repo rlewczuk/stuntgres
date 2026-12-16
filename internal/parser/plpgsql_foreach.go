@@ -6,8 +6,8 @@ package parser
 // admission error instead of an earlier eager scalar-grammar error. No token or
 // AST from this probe is returned to executable parsing.
 func (l *lexer) plForeachDiagnostic() bool {
-	origin := l.plForeachSource
-	if origin.Character == 0 || l.plBoundary != plLoopBoundary {
+	origin := l.pl.foreachSource
+	if origin.Character == 0 || l.pl.boundary != plLoopBoundary {
 		return false
 	}
 	probe := lexer{input: l.input, offset: origin.Offset, positionOffset: origin.Offset, positionCharacters: origin.Character - 1, options: l.options}

@@ -32,7 +32,6 @@ type lexer struct {
 	// Scanner/lookahead reuse current; this records only tokens returned to yacc.
 	previousToken       int
 	beforePreviousToken int
-	plClosingLoop       bool // Immediately after END LOOP, not an opening LOOP.
 	// Contextual role payload words are not global SQL keywords.
 	roleHead int
 	// Operator definition options share type syntax, including SETOF, without
@@ -44,17 +43,11 @@ type lexer struct {
 	securityLabelSyntax    bool
 	securityLabelModifiers bool // Pending syntax-only generic modifier entry.
 	// SQL EXTRACT admits a field word, not an ordinary scalar call head.
-	extractField        bool
-	jsonParenDepth      int
-	jsonAggregateDepths []int
-	xmlDepths           []xmlLexical
-	jsonQueryDepths     []int
-	jsonFunctionDepths  []int
-	jsonTableDepths     []int
-	jsonObjectFirst     bool // Empty/member/legacy disambiguation starts with an ordinary operand.
-	err                 error
-	statements          []Statement
-	statementSpans      []StatementSpan
+	extractField   bool
+	nesting        constructNesting
+	err            error
+	statements     []Statement
+	statementSpans []StatementSpan
 	// Exact grammar row-end evidence bounds private INSERT scalar replay.
 	queryRowEnd       int
 	insertScalarEntry bool
@@ -62,48 +55,10 @@ type lexer struct {
 	viewQuery         bool // Actual CREATE VIEW body enables check-option lookahead.
 	ruleDefinition    bool // Rule actions use ordinary query expressions, not standalone VALUES replay.
 	insertScalarEnd   int
-	typeInputEntry    bool
-	typeInputMode     bool
-	typeInputResult   TypeName
-	typeInputNotice   func(sqlstate.Error)
+	typeInput         typeInputState
 	options           Options
-	routineBodyDepth  int // SQL-standard body input syntax; never changes outer prewalk policy.
-	// Only declaration-level formal types reinterpret SETOF; defaults remain SQL.
-	routineFormalDepth    int
-	routineFormalBrackets int
-	routineFormalDefault  bool
-	// Actual returns_word arms only the next token; ordinary RETURNS names do not.
-	routineResultType          bool
-	plEntry, plMode            bool
-	plResult                   *PLBlock
-	plExpression               bool
-	plDeclaring                bool // DECLARE through BEGIN, excluding SQL/default expressions.
-	plNextName                 plNameContext
-	plThen                     bool
-	plReturnPolicy             PLReturnPolicy
-	plReturnPending            bool
-	plBoundary                 plExpressionBoundary
-	plBoundaryDepth            int
-	plBoundaryTokens           int
-	plBoundaryHit              int
-	plLastTokenEnd             Position
-	plPriorTokenEnd            Position
-	plForeachSource            Position // Failure-only delimiter provenance; never executable syntax.
-	plAfterForeach             bool
-	plAssignmentHead           lexeme
-	plInvalidAssignKeyword     string
-	plCapture                  *PLIntoStatement
-	plSQL                      *PLSQLStatement
-	plReturnQueryDepth         int
-	plReturnQueryEnd           bool // Raw SQL delimiter, EOF or scanner failure reached.
-	plTargetsEntry             bool
-	plTargetsResult            []Expr
-	plStatementBoundaryPending bool
-	plUnknownHead              lexeme // Failure-only SQL-statement terminator provenance.
-	plIntegerHeader            bool
-	plIntegerReversePending    bool
-	plForSourceHint            plForSourceHint
-	plDiagnosticsHead          bool
+	routine           routineScanState
+	pl                plLexerState
 	// The raw scanner defaults to standard strings; only explicit parse options
 	// enable legacy backslash escapes and prohibit Unicode string openers.
 	backslashEscapes bool
@@ -119,17 +74,7 @@ type lexer struct {
 	temporalPendingIndex int
 	temporalPendingCount int
 	rawUnicode           bool
-	floatPrecision       bool
-	characterPrecision   bool
-	characterGeneric     bool
-	bitModifier          bool // Bit modifiers retain nonsimple arithmetic for provider diagnostics.
-	// Temporal keyword forms retain their unsigned-Iconst grammar; generic
-	// descriptor modifiers retain numeric spellings for subsequent int4 input.
-	temporalLead        bool
-	temporalModifier    bool
-	genericModifier     bool
-	dateLiteralModifier bool // Distinguishes raw DATE precision from cast operands.
-	multipleModifiers   bool
+	modifiers            typeModifierState
 	// CHECK and policy conditions admit existing selected scalar operand calls.
 	// Depth changes only for tokens returned to yacc, never raw lookahead.
 	checkPending bool
@@ -138,15 +83,9 @@ type lexer struct {
 	policyExpression bool
 	// Entered by an actual format call-head reduction, not a format-named
 	// declaration. Only returned nested parentheses alter argument depth.
-	formatDepth                                           int
-	indexExpression                                       bool
-	generationPending                                     bool
-	generationDepth                                       int
-	generationModePos                                     Position
-	generationPrevious                                    lexeme
-	generationRestriction, generationCompletedRestriction *GenerationRestriction
-	generationWindowPending                               bool
-	generationWindowDepth                                 int
+	formatDepth     int
+	indexExpression bool
+	generation      generationScanState
 
 	tempIntoOffsets []int // Modifier byte offsets plus one; zero marks a lowered site.
 }
@@ -275,8 +214,8 @@ func truncateName(s string) string {
 
 func (l *lexer) identifierName(s string) string {
 	clipped := truncateName(s)
-	if clipped != s && l.typeInputNotice != nil {
-		l.typeInputNotice(
+	if clipped != s && l.typeInput.notice != nil {
+		l.typeInput.notice(
 			sqlstate.Error{
 				Severity:            "NOTICE",
 				SeverityUnlocalized: "NOTICE",
@@ -737,7 +676,7 @@ func (l *lexer) scan(v *sqlSymType) int {
 			l.fail("42601", "parameter number too large")
 			return 0
 		}
-		if n == 0 && !l.plMode {
+		if n == 0 && !l.pl.mode {
 			l.fail("42P02", "there is no parameter $0")
 			return 0
 		}
@@ -759,7 +698,7 @@ func (l *lexer) scan(v *sqlSymType) int {
 		}
 		l.current.text = l.input[start:l.offset]
 		token = NUMBER
-		l.current.generic = l.genericModifier
+		l.current.generic = l.modifiers.generic
 	case initial(c):
 		for l.offset < len(l.input) && continuation(l.input[l.offset]) {
 			l.offset++
@@ -891,7 +830,7 @@ func (l *lexer) nextRaw() rawToken {
 		return token
 	}
 	returnQuery := l.inPLReturnQuery()
-	if returnQuery && l.plReturnQueryEnd {
+	if returnQuery && l.pl.returnQueryEnd {
 		return rawToken{lexeme: lexeme{pos: l.current.pos}, end: l.offset}
 	}
 	var v sqlSymType
@@ -982,22 +921,22 @@ func (l *lexer) filterUnicodeToken(token rawToken) rawToken {
 }
 
 func (l *lexer) Lex(v *sqlSymType) int {
-	routineResultType := l.routineResultType
-	l.routineResultType = false
+	routineResultType := l.routine.resultType
+	l.routine.resultType = false
 	if l.err != nil {
 		return 0
 	}
-	if l.plEntry {
-		l.plEntry = false
+	if l.pl.entry {
+		l.pl.entry = false
 		return PL_ENTRY
 	}
-	if l.plTargetsEntry {
-		l.plTargetsEntry = false
-		l.plNextName = plNameRequired
+	if l.pl.targetsEntry {
+		l.pl.targetsEntry = false
+		l.pl.nextName = plNameRequired
 		return PL_TARGETS_ENTRY
 	}
-	if l.typeInputEntry {
-		l.typeInputEntry = false
+	if l.typeInput.entry {
+		l.typeInput.entry = false
 		return TYPE_INPUT
 	}
 	if l.securityLabelModifiers {
@@ -1013,11 +952,11 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	}
 	returnAt := l.current.pos
 	token := l.nextRaw()
-	if l.plMode && token.lexeme.pos == l.plForSourceHint.rejected.Pos && l.plForSourceHint.namedSuffix() {
+	if l.pl.mode && token.lexeme.pos == l.pl.forSourceHint.rejected.Pos && l.pl.forSourceHint.namedSuffix() {
 		// A named actual with a suffix is invalid on both interpretations.
 		// Keep the already-scanned suffix position for the cursor diagnostic,
 		// and let lexical binding choose it or the named-operator SQL error.
-		for token.code != 0 && token.lexeme.pos.Offset < l.plForSourceHint.loop.Offset {
+		for token.code != 0 && token.lexeme.pos.Offset < l.pl.forSourceHint.loop.Offset {
 			token = l.nextRaw()
 		}
 	}
@@ -1028,7 +967,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if returnQuery && l.err != nil {
 		return 0
 	}
-	if l.plMode || l.plNextName != 0 {
+	if l.pl.mode || l.pl.nextName != 0 {
 		l.plNameToken(&token)
 		if l.err != nil {
 			return 0
@@ -1060,30 +999,30 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		return 0
 	}
 	l.trackStatementContext(&token)
-	if l.plMode && token.code == ';' {
-		token.lexeme.plOperandEnd = l.plLastTokenEnd
+	if l.pl.mode && token.code == ';' {
+		token.lexeme.plOperandEnd = l.pl.lastTokenEnd
 	}
 	l.current = token.lexeme
 	v.tok = token.lexeme
-	if l.plMode {
-		l.plPriorTokenEnd = l.plLastTokenEnd
-		l.plLastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + countRunes(l.input[token.lexeme.pos.Offset:token.end])}
+	if l.pl.mode {
+		l.pl.priorTokenEnd = l.pl.lastTokenEnd
+		l.pl.lastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + countRunes(l.input[token.lexeme.pos.Offset:token.end])}
 	}
-	if token.code == int('(') && l.temporalLead {
-		l.temporalModifier = true
+	if token.code == int('(') && l.modifiers.temporalLead {
+		l.modifiers.temporal = true
 	}
 	if token.code == int(')') || token.code == int(',') || token.code == int(';') {
-		l.temporalModifier = false
+		l.modifiers.temporal = false
 		if token.code != int(',') {
-			l.genericModifier = false
-			l.dateLiteralModifier = false
-			l.multipleModifiers = false
+			l.modifiers.generic = false
+			l.modifiers.dateLiteral = false
+			l.modifiers.multiple = false
 		}
 	}
-	l.temporalLead = token.code == TIMESTAMP ||
+	l.modifiers.temporalLead = token.code == TIMESTAMP ||
 		token.code == TIME ||
 		token.code == IDENT && columnType(token.lexeme).Quoted && (token.lexeme.text == "timestamp" || token.lexeme.text == "time")
-	l.plClosingLoop = token.code == PL_LOOP && l.previousToken == END
+	l.pl.closingLoop = token.code == PL_LOOP && l.previousToken == END
 	l.beforePreviousToken = l.previousToken
 	l.previousToken = token.code
 	if returnQuery && token.code == ';' {
@@ -1097,7 +1036,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 // plStatementToken applies the PL/pgSQL statement-head rules: GET DIAGNOSTICS, DECLARE/BEGIN, CALL, PERFORM and
 // the SQL statements a PL statement captures, INTO targets, integer FOR and assignment heads.
 func (l *lexer) plStatementToken(token *rawToken) {
-	if l.plDiagnosticsHead {
+	if l.pl.diagnosticsHead {
 		if !quotedIdentifierLexeme(token.lexeme) {
 			switch token.lexeme.text {
 			case "current":
@@ -1106,36 +1045,36 @@ func (l *lexer) plStatementToken(token *rawToken) {
 				token.code = PL_STACKED
 			case "diagnostics":
 				token.code = PL_DIAGNOSTICS
-				l.plDiagnosticsHead = false
+				l.pl.diagnosticsHead = false
 			}
 		}
 	}
-	if l.plMode && !l.plExpression {
+	if l.pl.mode && !l.pl.expression {
 		switch token.code {
 		case DECLARE:
-			l.plDeclaring = true
+			l.pl.declaring = true
 		case BEGIN:
-			l.plDeclaring = false
+			l.pl.declaring = false
 		}
 	}
-	if l.plMode && !l.plExpression && token.code == CALL && !l.plStatementStart() {
+	if l.pl.mode && !l.pl.expression && token.code == CALL && !l.plStatementStart() {
 		token.code = IDENT
 	}
-	if l.plMode && !l.plExpression && token.code != PL_NAME && l.plStatementStart() {
+	if l.pl.mode && !l.pl.expression && token.code != PL_NAME && l.plStatementStart() {
 		perform := token.code == IDENT && token.lexeme.text == "perform" && !quotedIdentifierLexeme(token.lexeme)
 		switch {
 		case token.lexeme.text == "get" && !quotedIdentifierLexeme(token.lexeme):
 			token.code = PL_GET
-			l.plDiagnosticsHead = true
+			l.pl.diagnosticsHead = true
 		case perform:
 			token.code = SELECT
 			l.plBeginCapture(*token)
-			if l.plCapture != nil {
-				at := l.plCapture.IntoStart.Offset
+			if l.pl.capture != nil {
+				at := l.pl.capture.IntoStart.Offset
 				l.scannerError("syntax error", at, at+4)
 			}
-			if l.plSQL != nil {
-				l.plSQL.Kind = PLPerformSQL
+			if l.pl.sql != nil {
+				l.pl.sql.Kind = PLPerformSQL
 			}
 		case token.code == SELECT ||
 			token.code == VALUES ||
@@ -1151,24 +1090,24 @@ func (l *lexer) plStatementToken(token *rawToken) {
 			l.plBeginCommand(*token)
 		}
 	}
-	if l.plCapture != nil && token.lexeme.pos.Offset == l.plCapture.IntoStart.Offset {
-		for token.code != 0 && token.lexeme.pos.Offset < l.plCapture.TargetsEnd.Offset {
+	if l.pl.capture != nil && token.lexeme.pos.Offset == l.pl.capture.IntoStart.Offset {
+		for token.code != 0 && token.lexeme.pos.Offset < l.pl.capture.TargetsEnd.Offset {
 			*token = l.nextRaw()
 		}
 	}
-	if l.plMode {
-		if l.plIntegerReversePending {
-			l.plIntegerReversePending = false
+	if l.pl.mode {
+		if l.pl.integerReversePending {
+			l.pl.integerReversePending = false
 			if !quotedIdentifierLexeme(token.lexeme) && token.lexeme.text == "reverse" {
 				token.code = PL_REVERSE
 			}
 		}
-		if l.plIntegerHeader && token.code == IN && l.previousToken != '.' {
-			l.plIntegerHeader = false
-			l.plIntegerReversePending = true
+		if l.pl.integerHeader && token.code == IN && l.previousToken != '.' {
+			l.pl.integerHeader = false
+			l.pl.integerReversePending = true
 		}
-		if l.plAssignmentHead.pos.Character != 0 && (token.code == '=' || token.lexeme.text == ":=" || token.code == ';') {
-			l.plAssignmentHead = lexeme{}
+		if l.pl.assignmentHead.pos.Character != 0 && (token.code == '=' || token.lexeme.text == ":=" || token.code == ';') {
+			l.pl.assignmentHead = lexeme{}
 		}
 		*token = l.plExpressionToken(*token)
 	}
@@ -1177,17 +1116,17 @@ func (l *lexer) plStatementToken(token *rawToken) {
 // plKeywordToken applies the RETURN policy and turns PL/pgSQL words (RETURN NEXT/QUERY, EXECUTE, STRICT, RAISE,
 // ELSIF, loop and cursor words) into their tokens. It returns false when Lex must return 0.
 func (l *lexer) plKeywordToken(token *rawToken) bool {
-	if l.plReturnPending {
-		l.plReturnPending = false
+	if l.pl.returnPending {
+		l.pl.returnPending = false
 		if token.code == ';' {
-			l.plExpression = false
+			l.pl.expression = false
 		}
-		if token.code != ';' && l.plReturnPolicy.Code != "" {
-			l.failAt(l.plReturnPolicy.Code, l.plReturnPolicy.Message, token.lexeme.pos.Offset)
+		if token.code != ';' && l.pl.returnPolicy.Code != "" {
+			l.failAt(l.pl.returnPolicy.Code, l.pl.returnPolicy.Message, token.lexeme.pos.Offset)
 			return false
 		}
 	}
-	if l.plMode && !l.plExpression && token.code != PL_NAME {
+	if l.pl.mode && !l.pl.expression && token.code != PL_NAME {
 		quoted := quotedIdentifierLexeme(token.lexeme)
 		if token.code == FOR {
 			integer, reverse := l.plIntegerForAhead()
@@ -1196,13 +1135,13 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 			}
 			if integer {
 				token.code = PL_INTEGER_FOR
-				l.plIntegerHeader = true
+				l.pl.integerHeader = true
 			} else if reverse.Character != 0 {
 				l.failAt("42601", "cannot specify REVERSE in query FOR loop", reverse.Offset)
 				return false
 			}
 		}
-		if !quoted && !l.plClosingLoop && (token.lexeme.keyword != nil || token.code == IDENT) {
+		if !quoted && !l.pl.closingLoop && (token.lexeme.keyword != nil || token.code == IDENT) {
 			switch token.lexeme.text {
 			case "return":
 				if l.previousToken != END {
@@ -1224,12 +1163,12 @@ func (l *lexer) plKeywordToken(token *rawToken) bool {
 					} else if returnNext {
 						token.code = PL_RETURN_NEXT
 						token.lexeme.plOperandEnd = next.lexeme.pos
-						l.plExpression = l.offset >= len(l.input) || l.input[l.offset] != ';'
+						l.pl.expression = l.offset >= len(l.input) || l.input[l.offset] != ';'
 					} else {
 						l.lookahead, l.hasLookahead = next, true
 						token.code = PL_RETURN
-						l.plReturnPending = true
-						l.plExpression = true
+						l.pl.returnPending = true
+						l.pl.expression = true
 					}
 				}
 			case "execute":
@@ -1584,10 +1523,10 @@ func (l *lexer) contextualWordToken(token *rawToken, routineResultType bool) {
 		}
 	case "setof":
 		if token.lexeme.keyword != nil && l.previousToken != int('.') &&
-			(routineResultType || l.typeInputMode && l.previousToken == 0 ||
+			(routineResultType || l.typeInput.mode && l.previousToken == 0 ||
 				l.operatorDDL && l.previousToken == int('=') ||
-				l.previousToken == RETURNING && (len(l.jsonAggregateDepths) > 0 || len(l.jsonFunctionDepths) > 0) ||
-				l.routineFormalDepth > 0 && l.jsonParenDepth == l.routineFormalDepth && !l.routineFormalDefault) {
+				l.previousToken == RETURNING && (len(l.nesting.jsonAggregateDepths) > 0 || len(l.nesting.jsonFunctionDepths) > 0) ||
+				l.routine.formalDepth > 0 && l.nesting.jsonParenDepth == l.routine.formalDepth && !l.routine.formalDefault) {
 			token.code = SETOF_TYPE
 		}
 	case "aggregate":
@@ -1759,7 +1698,7 @@ func (l *lexer) contextualWordToken(token *rawToken, routineResultType bool) {
 // scalarCallHeadToken promotes scalar call heads to SELECTED_FUNC, CHECK_FUNC or TX_TIME_FUNC where their context
 // admits them. It returns false when Lex must return 0.
 func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool) bool {
-	if l.dateLiteralModifier && token.code == NUMBER {
+	if l.modifiers.dateLiteral && token.code == NUMBER {
 		token.code = DATE_MODIFIER_NUMBER
 	}
 	// MAC helper calls (including trunc's existing numeric owner) use the
@@ -1824,7 +1763,7 @@ func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool
 			l.checkDepth > 0 ||
 			l.policyExpression ||
 			l.indexExpression ||
-			l.generationDepth > 0 ||
+			l.generation.depth > 0 ||
 			binaryScalarFunction(token.lexeme.text) ||
 			indexPropertyCallName(token.lexeme.text) ||
 			datetimeFunctionName(token.lexeme.text) ||
@@ -1954,7 +1893,7 @@ func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier b
 			token.code = INDEX_SUBQUERY_OPEN
 		}
 	}
-	if l.generationDepth > 0 && !extractFieldIdentifier {
+	if l.generation.depth > 0 && !extractFieldIdentifier {
 		forbiddenCall := false
 		switch token.lexeme.text {
 		case "json_object_agg_unique",
@@ -2069,49 +2008,49 @@ func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier b
 			case "generate_series", "generate_subscripts", "unnest":
 				code, message = "0A000", "set-returning functions are not allowed in column generation expressions"
 			}
-			if l.generationRestriction == nil {
-				l.generationRestriction = &GenerationRestriction{code, message, token.lexeme.pos}
+			if l.generation.restriction == nil {
+				l.generation.restriction = &GenerationRestriction{code, message, token.lexeme.pos}
 			}
 		}
-		if token.lexeme.text == "over" && token.lexeme.keyword != nil && l.generationPrevious.raw == ")" {
+		if token.lexeme.text == "over" && token.lexeme.keyword != nil && l.generation.previous.raw == ")" {
 			token.code = GENERATION_OVER
-			l.generationWindowPending = true
+			l.generation.windowPending = true
 		}
-		if token.lexeme.text == "partition" && token.lexeme.keyword != nil && l.generationWindowDepth == l.generationDepth && l.generationPrevious.raw == "(" {
+		if token.lexeme.text == "partition" && token.lexeme.keyword != nil && l.generation.windowDepth == l.generation.depth && l.generation.previous.raw == "(" {
 			token.code = GENERATION_PARTITION
 		}
 		if token.code == int('(') {
-			l.generationDepth++
-			if l.generationWindowPending {
-				l.generationWindowDepth = l.generationDepth
-				l.generationWindowPending = false
+			l.generation.depth++
+			if l.generation.windowPending {
+				l.generation.windowDepth = l.generation.depth
+				l.generation.windowPending = false
 			}
 		}
 		if token.code == int(')') {
-			l.generationDepth--
-			if l.generationDepth < l.generationWindowDepth {
-				l.generationWindowDepth = 0
+			l.generation.depth--
+			if l.generation.depth < l.generation.windowDepth {
+				l.generation.windowDepth = 0
 			}
-			if l.generationDepth == 0 {
-				l.generationCompletedRestriction = l.generationRestriction
+			if l.generation.depth == 0 {
+				l.generation.completedRestriction = l.generation.restriction
 			}
 		}
-	} else if l.generationPending {
+	} else if l.generation.pending {
 		// SET expression may instead name an ordinary UPDATE destination. Only
 		// the immediately following AS belongs to the generation ALTER marker.
-		if l.generationPrevious.text == "expression" && token.code != AS {
-			l.generationPending = false
+		if l.generation.previous.text == "expression" && token.code != AS {
+			l.generation.pending = false
 		}
 		if token.code == ALWAYS || token.code == BY {
-			l.generationModePos = token.lexeme.pos
+			l.generation.modePos = token.lexeme.pos
 		}
-		if token.code == int('(') && l.generationPrevious.text == "as" {
-			l.generationDepth = 1
-			l.generationPending = false
-			l.generationRestriction = nil
+		if token.code == int('(') && l.generation.previous.text == "as" {
+			l.generation.depth = 1
+			l.generation.pending = false
+			l.generation.restriction = nil
 		}
 		if token.code == IDENTITY {
-			l.generationPending = false
+			l.generation.pending = false
 		}
 	}
 	return true
@@ -2120,10 +2059,10 @@ func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier b
 // trackStatementContext updates the per-statement lexer state from the classified token: CHECK, format and paren
 // depths, role options, statement end, routine formals, XMLTABLE columns, operator DDL and PL heads.
 func (l *lexer) trackStatementContext(token *rawToken) {
-	if token.code == GENERATED || token.lexeme.keyword != nil && token.lexeme.text == "expression" && l.generationPrevious.text == "set" {
-		l.generationPending = true
+	if token.code == GENERATED || token.lexeme.keyword != nil && token.lexeme.text == "expression" && l.generation.previous.text == "set" {
+		l.generation.pending = true
 	}
-	l.generationPrevious = token.lexeme
+	l.generation.previous = token.lexeme
 	if l.checkDepth > 0 {
 		switch token.code {
 		case int('('):
@@ -2183,42 +2122,42 @@ func (l *lexer) trackStatementContext(token *rawToken) {
 		l.operatorDDL = false
 		l.extensionDDL = false
 		if l.securityLabelSyntax {
-			l.routineResultType = false
-			l.routineFormalDepth = 0
-			l.routineFormalBrackets = 0
-			l.routineFormalDefault = false
+			l.routine.resultType = false
+			l.routine.formalDepth = 0
+			l.routine.formalBrackets = 0
+			l.routine.formalDefault = false
 		}
 		l.securityLabelSyntax = false
 		l.securityLabelModifiers = false
 		l.viewQuery = false
 	}
-	if l.routineFormalDepth > 0 && l.jsonParenDepth == l.routineFormalDepth {
+	if l.routine.formalDepth > 0 && l.nesting.jsonParenDepth == l.routine.formalDepth {
 		switch token.code {
 		case '[':
-			l.routineFormalBrackets++
+			l.routine.formalBrackets++
 		case ']':
-			l.routineFormalBrackets--
+			l.routine.formalBrackets--
 		case DEFAULT, '=':
-			l.routineFormalDefault = true
+			l.routine.formalDefault = true
 		case ',':
-			if l.routineFormalBrackets == 0 {
-				l.routineFormalDefault = false
+			if l.routine.formalBrackets == 0 {
+				l.routine.formalDefault = false
 			}
 		case ')':
-			l.routineFormalDepth = 0
-			l.routineFormalDefault = false
+			l.routine.formalDepth = 0
+			l.routine.formalDefault = false
 		}
 	}
-	if len(l.xmlDepths) > 0 {
-		state := &l.xmlDepths[len(l.xmlDepths)-1]
-		if state.Table && state.Passed && !state.Columns && state.Depth == l.jsonParenDepth {
+	if len(l.nesting.xmlDepths) > 0 {
+		state := &l.nesting.xmlDepths[len(l.nesting.xmlDepths)-1]
+		if state.Table && state.Passed && !state.Columns && state.Depth == l.nesting.jsonParenDepth {
 			switch token.code {
 			case XML_PASSING, BY, XML_PASS_KIND:
 			default:
 				state.DocumentStarted = true
 			}
 		}
-		if state.Table && state.Columns && state.Depth == l.jsonParenDepth {
+		if state.Table && state.Columns && state.Depth == l.nesting.jsonParenDepth {
 			switch token.code {
 			case XML_COLUMNS, ',':
 				state.ColumnStage = 1
@@ -2232,24 +2171,24 @@ func (l *lexer) trackStatementContext(token *rawToken) {
 		}
 	}
 	if token.code == int('(') {
-		l.jsonParenDepth++
+		l.nesting.jsonParenDepth++
 	} else if token.code == int(')') {
-		if len(l.xmlDepths) > 0 && l.xmlDepths[len(l.xmlDepths)-1].Depth == l.jsonParenDepth {
-			l.xmlDepths = l.xmlDepths[:len(l.xmlDepths)-1]
+		if len(l.nesting.xmlDepths) > 0 && l.nesting.xmlDepths[len(l.nesting.xmlDepths)-1].Depth == l.nesting.jsonParenDepth {
+			l.nesting.xmlDepths = l.nesting.xmlDepths[:len(l.nesting.xmlDepths)-1]
 		}
-		if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
-			l.jsonTableDepths = l.jsonTableDepths[:len(l.jsonTableDepths)-1]
+		if len(l.nesting.jsonTableDepths) > 0 && l.nesting.jsonTableDepths[len(l.nesting.jsonTableDepths)-1] == l.nesting.jsonParenDepth {
+			l.nesting.jsonTableDepths = l.nesting.jsonTableDepths[:len(l.nesting.jsonTableDepths)-1]
 		}
-		if len(l.jsonFunctionDepths) > 0 && l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] == l.jsonParenDepth {
-			l.jsonFunctionDepths = l.jsonFunctionDepths[:len(l.jsonFunctionDepths)-1]
+		if len(l.nesting.jsonFunctionDepths) > 0 && l.nesting.jsonFunctionDepths[len(l.nesting.jsonFunctionDepths)-1] == l.nesting.jsonParenDepth {
+			l.nesting.jsonFunctionDepths = l.nesting.jsonFunctionDepths[:len(l.nesting.jsonFunctionDepths)-1]
 		}
-		if len(l.jsonQueryDepths) > 0 && l.jsonQueryDepths[len(l.jsonQueryDepths)-1] == l.jsonParenDepth {
-			l.jsonQueryDepths = l.jsonQueryDepths[:len(l.jsonQueryDepths)-1]
+		if len(l.nesting.jsonQueryDepths) > 0 && l.nesting.jsonQueryDepths[len(l.nesting.jsonQueryDepths)-1] == l.nesting.jsonParenDepth {
+			l.nesting.jsonQueryDepths = l.nesting.jsonQueryDepths[:len(l.nesting.jsonQueryDepths)-1]
 		}
-		if len(l.jsonAggregateDepths) > 0 && l.jsonAggregateDepths[len(l.jsonAggregateDepths)-1] == l.jsonParenDepth {
-			l.jsonAggregateDepths = l.jsonAggregateDepths[:len(l.jsonAggregateDepths)-1]
+		if len(l.nesting.jsonAggregateDepths) > 0 && l.nesting.jsonAggregateDepths[len(l.nesting.jsonAggregateDepths)-1] == l.nesting.jsonParenDepth {
+			l.nesting.jsonAggregateDepths = l.nesting.jsonAggregateDepths[:len(l.nesting.jsonAggregateDepths)-1]
 		}
-		l.jsonParenDepth--
+		l.nesting.jsonParenDepth--
 	}
 	l.extractField = token.code == int('(') && l.previousToken == EXTRACT
 	// operator_def_arg accepts reserved words as String nodes, independently
@@ -2261,21 +2200,21 @@ func (l *lexer) trackStatementContext(token *rawToken) {
 	if l.previousToken == OPERATOR && token.lexeme.keyword != nil && token.lexeme.text == "class" {
 		token.code = OPCLASS
 	}
-	if l.plMode && l.plAfterForeach && token.code != ';' {
-		l.plAfterForeach = false
+	if l.pl.mode && l.pl.afterForeach && token.code != ';' {
+		l.pl.afterForeach = false
 		if token.code == PL_NAME || token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
-			l.plAssignmentHead = token.lexeme
+			l.pl.assignmentHead = token.lexeme
 		}
 	}
-	if l.plMode {
+	if l.pl.mode {
 		if token.code == '=' || token.lexeme.text == ":=" {
-			l.plUnknownHead = lexeme{}
+			l.pl.unknownHead = lexeme{}
 		}
-		if l.plStatementBoundaryPending {
-			l.plStatementBoundaryPending = false
-			l.plUnknownHead = lexeme{}
+		if l.pl.statementBoundaryPending {
+			l.pl.statementBoundaryPending = false
+			l.pl.unknownHead = lexeme{}
 			if token.code == PL_NAME || token.code == IDENT || token.code == KW_U || token.code == CLUSTER || token.code == KW_C || token.code == KW_T {
-				l.plUnknownHead = token.lexeme
+				l.pl.unknownHead = token.lexeme
 			}
 		}
 	}
@@ -2444,12 +2383,12 @@ func (l *lexer) integerToken(start int) bool {
 				// but not a longer identifier/separator suffix. Signed
 				// exponents also need the real_junk match beyond the sign.
 				if realJunkEnd == exponentEnd && exponentEnd >= end {
-					if l.genericModifier {
+					if l.modifiers.generic {
 						l.offset = exponentEnd
 						l.current.numeric = true
 						return true
 					}
-					if l.floatPrecision || l.temporalModifier {
+					if l.modifiers.floatPrecision || l.modifiers.temporal {
 						l.failAt("42601", "syntax error at or near \""+l.input[start:exponentEnd]+"\"", start)
 						return false
 					}
@@ -2523,7 +2462,7 @@ func (l *lexer) floatNumericSyntax(start int) bool {
 	}
 	if junk {
 		l.failAt("42601", "trailing junk after numeric literal at or near \""+l.input[start:end]+"\"", start)
-	} else if l.genericModifier || !l.floatPrecision && !l.temporalModifier {
+	} else if l.modifiers.generic || !l.modifiers.floatPrecision && !l.modifiers.temporal {
 		l.offset = end
 		l.current.numeric = true
 		return true

@@ -22,7 +22,7 @@ func (l *lexer) plIntegerForAhead() (integer bool, reverse Position) {
 	probe := *l
 	probe.options.Notice = nil
 	probe.options.LineComment = nil
-	probe.typeInputNotice = nil
+	probe.typeInput.notice = nil
 	depth := 0
 	in, first := false, false
 	previous := 0
@@ -69,7 +69,7 @@ func (l *lexer) plIntegerForAhead() (integer bool, reverse Position) {
 				if previous != '.' && plWord(token, "loop") {
 					if hint.keyword.Text != "" {
 						hint.loop = token.lexeme.pos
-						l.plForSourceHint = hint
+						l.pl.forSourceHint = hint
 					}
 					return false, reverse
 				}

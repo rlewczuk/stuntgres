@@ -1092,13 +1092,13 @@ package parser
 %type <row> execute_arguments execute_argument_list
 %%
 script: separators optional_statements { sqllex.(*lexer).recordLeadingSeparators($1) }
- | TYPE_INPUT standalone_type { sqllex.(*lexer).typeInputResult = standaloneDeclaration($2) }
- | TYPE_INPUT SETOF_TYPE standalone_type { typ:=standaloneDeclaration($3);typ.Setof=true;sqllex.(*lexer).typeInputResult=typ }
- | PL_ENTRY pl_block pl_final_semicolon { sqllex.(*lexer).plResult = $2 }
- | PL_TARGETS_ENTRY pl_cursor_targets { sqllex.(*lexer).plTargetsResult = $2 } ;
+ | TYPE_INPUT standalone_type { sqllex.(*lexer).typeInput.result = standaloneDeclaration($2) }
+ | TYPE_INPUT SETOF_TYPE standalone_type { typ:=standaloneDeclaration($3);typ.Setof=true;sqllex.(*lexer).typeInput.result=typ }
+ | PL_ENTRY pl_block pl_final_semicolon { sqllex.(*lexer).pl.result = $2 }
+ | PL_TARGETS_ENTRY pl_cursor_targets { sqllex.(*lexer).pl.targetsResult = $2 } ;
 standalone_type: type { $$=$1 }
  | standalone_type '.' col_label { $$=appendStandalonePart($1,$3) }
- | standalone_type '(' { if len($1.Parts)<3 {sqllex.(*lexer).syntax($2);return 1};if sqllex.(*lexer).securityLabelSyntax {sqllex.(*lexer).securityLabelModifiers=true} else {sqllex.(*lexer).characterGeneric=true;sqllex.(*lexer).genericModifier=true;sqllex.(*lexer).multipleModifiers=true;sqllex.(*lexer).bitModifier=true} } generic_modifiers ')' { $$=$1;$$.Modifiers=$4.Modifiers }
+ | standalone_type '(' { if len($1.Parts)<3 {sqllex.(*lexer).syntax($2);return 1};if sqllex.(*lexer).securityLabelSyntax {sqllex.(*lexer).securityLabelModifiers=true} else {sqllex.(*lexer).modifiers.characterGeneric=true;sqllex.(*lexer).modifiers.generic=true;sqllex.(*lexer).modifiers.multiple=true;sqllex.(*lexer).modifiers.bit=true} } generic_modifiers ')' { $$=$1;$$.Modifiers=$4.Modifiers }
  | standalone_type '[' ']' { $$=$1;$$.ArrayBounds=append($$.ArrayBounds,0) }
  | standalone_type '[' NUMBER ']' { n,ok:=sequenceInteger(sqllex,$3,"");if !ok{return 1};$$=$1;$$.ArrayBounds=append($$.ArrayBounds,securityLabelArrayBound(sqllex,int32(n))) }
  | standalone_type ARRAY { $$=$1;$$.ArrayBounds=append($$.ArrayBounds,0) }
@@ -1588,7 +1588,7 @@ sequence_option: AS type { $$=&SequenceOption{Name:"as",Type:$2,Pos:$1.pos} }
  | OWNED BY comment_column_name { $$=&SequenceOption{Name:"owned",Owned:$3,Pos:$1.pos} } ;
 identity_mode: ALWAYS { $$=IdentityAlways } | BY DEFAULT { $$=IdentityByDefault } ;
 identity_definition: GENERATED identity_mode AS IDENTITY identity_options { $$=&IdentityDefinition{Mode:$2,Options:$5,Pos:$1.pos} } ;
-generation_definition: GENERATED identity_mode AS '(' scalar_projection ')' generation_kind { if $2!=IdentityAlways {l:=sqllex.(*lexer);l.failAt("42601","for a generated column, GENERATED ALWAYS must be specified",l.generationModePos.Offset);return 1};expression:=$5;if restriction:=sqllex.(*lexer).generationCompletedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&GenerationDefinition{Expression:expression,Mode:$2,Kind:GenerationDefinitionKind($7.text),Pos:$1.pos,ModePos:sqllex.(*lexer).generationModePos} } ;
+generation_definition: GENERATED identity_mode AS '(' scalar_projection ')' generation_kind { if $2!=IdentityAlways {l:=sqllex.(*lexer);l.failAt("42601","for a generated column, GENERATED ALWAYS must be specified",l.generation.modePos.Offset);return 1};expression:=$5;if restriction:=sqllex.(*lexer).generation.completedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&GenerationDefinition{Expression:expression,Mode:$2,Kind:GenerationDefinitionKind($7.text),Pos:$1.pos,ModePos:sqllex.(*lexer).generation.modePos} } ;
 generation_kind: /* empty */ { $$=lexeme{} } | KW_U { if $1.text!="stored" && $1.text!="virtual" {sqllex.(*lexer).syntax($1);return 1};$$=$1 } ;
 generation_expression_word: KW_U { if $1.text!="expression" {sqllex.(*lexer).syntax($1);return 1};$$=$1 } ;
 identity_options: /* empty */ { $$=nil } | '(' identity_option_list ')' { $$=$2 } ;
@@ -1672,8 +1672,8 @@ security_label_aggregate: security_label_signature_head routine_arguments_start 
 security_label_arguments: /* empty */ {$$=nil} | security_label_argument_list {$$=$1} ;
 security_label_argument_list: security_label_argument {$$=[]GrantRoutineArgument{*$1}}
  | security_label_argument_list ',' security_label_argument {$$=append($1,*$3)} ;
-security_label_type_head: TYPE {sqllex.(*lexer).routineResultType=true;$$=$1}
- | DOMAIN {sqllex.(*lexer).routineResultType=true;$$=$1} ;
+security_label_type_head: TYPE {sqllex.(*lexer).routine.resultType=true;$$=$1}
+ | DOMAIN {sqllex.(*lexer).routine.resultType=true;$$=$1} ;
 security_label_type: standalone_type {$$=$1}
  | SETOF_TYPE standalone_type {$$=$2;$$.Setof=true} ;
 security_label_routine_type: security_label_type {$$=$1}
@@ -2333,7 +2333,7 @@ pl_declaration_list: /* empty */ {$$=nil}
 pl_declaration: PL_NAME pl_constant pl_type column_collation pl_not_null pl_default {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Constant:$2,Type:*$3,Collation:$4,NotNull:$5.text!="",NotNullPos:$5.pos,Default:$6.Expression,DefaultStart:$6.Start,DefaultEnd:$6.End,DefaultDelimiter:$6.Delimiter}}
  | PL_NAME PL_ALIAS pl_for_target_head pl_target {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Alias:$4}}
  | PL_NAME cursor_scroll CURSOR pl_cursor_arguments pl_cursor_for pl_cursor_query {query:=sqllex.(*lexer).plBoundCursorQuery($6,$5);$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Cursor:&PLCursorDeclaration{Scroll:CursorScroll($2),Arguments:$4,Query:query.Query,QueryStart:query.Start,QueryEnd:query.End,QueryDelimiter:query.Delimiter}}} ;
-pl_for_target_head: FOR {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+pl_for_target_head: FOR {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_constant: /* empty */ {$$=false} | PL_CONSTANT {$$=true} ;
 pl_not_null: /* empty */ {$$=lexeme{}} | NOT NULL {$$=$1} ;
 pl_type: declared_type {$$=&PLType{Type:$1}}
@@ -2341,12 +2341,12 @@ pl_type: declared_type {$$=&PLType{Type:$1}}
  | pl_copy_name '%' PL_ROW_COPY {$$=&PLType{Copy:$1,Row:true}} ;
 pl_copy_name: PL_NAME {$$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}}}
  | pl_copy_name pl_copy_dot PL_NAME {$$=$1;$$.Parts=append($$.Parts,Identifier{Text:$3.text,Pos:$3.pos})} ;
-pl_copy_dot: '.' {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+pl_copy_dot: '.' {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_default: /* empty */ {$$=PLExpression{}} | DEFAULT pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} | PL_ASSIGN pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} | '=' pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} ;
-pl_statements: /* empty */ {sqllex.(*lexer).plStatementBoundaryPending=true;$$=nil}
- | pl_statements NULL ';' {sqllex.(*lexer).plStatementBoundaryPending=true;$$=$1}
- | pl_statements pl_statement ';' {l:=sqllex.(*lexer);if command:=$2.SQL;command!=nil{command.finishSQL(l.input,$2.Pos,$<tok>3)};if dynamic:=$2.Dynamic;dynamic!=nil{dynamic.finishDynamic($<tok>3.pos)};if diagnostics:=$2.Diagnostics;diagnostics!=nil{diagnostics.finishSource(l.input,$<tok>3.pos)};if loop:=$2.IntegerFor;loop!=nil{l.plCheckEndLabel(loop.Body.Label,loop.Body.EndLabel);if l.err!=nil{return 1}};if next:=$2.ReturnNext;next!=nil&&next.Expression==nil{next.BareTerminator=$<tok>3.pos};l.plStatementBoundaryPending=true;$$=append($1,*$2)}
- | pl_statements PL_RETURN_QUERY statement PL_RETURN_QUERY_END {l:=sqllex.(*lexer);next:=l.plSQLStatement($3);if l.err!=nil{return 1};next.Pos=$2.pos;next.SQL.finishSQL(l.input,next.Pos,$4);l.plStatementBoundaryPending=true;$$=append($1,next)} ;
+pl_statements: /* empty */ {sqllex.(*lexer).pl.statementBoundaryPending=true;$$=nil}
+ | pl_statements NULL ';' {sqllex.(*lexer).pl.statementBoundaryPending=true;$$=$1}
+ | pl_statements pl_statement ';' {l:=sqllex.(*lexer);if command:=$2.SQL;command!=nil{command.finishSQL(l.input,$2.Pos,$<tok>3)};if dynamic:=$2.Dynamic;dynamic!=nil{dynamic.finishDynamic($<tok>3.pos)};if diagnostics:=$2.Diagnostics;diagnostics!=nil{diagnostics.finishSource(l.input,$<tok>3.pos)};if loop:=$2.IntegerFor;loop!=nil{l.plCheckEndLabel(loop.Body.Label,loop.Body.EndLabel);if l.err!=nil{return 1}};if next:=$2.ReturnNext;next!=nil&&next.Expression==nil{next.BareTerminator=$<tok>3.pos};l.pl.statementBoundaryPending=true;$$=append($1,*$2)}
+ | pl_statements PL_RETURN_QUERY statement PL_RETURN_QUERY_END {l:=sqllex.(*lexer);next:=l.plSQLStatement($3);if l.err!=nil{return 1};next.Pos=$2.pos;next.SQL.finishSQL(l.input,next.Pos,$4);l.pl.statementBoundaryPending=true;$$=append($1,next)} ;
 pl_statement: pl_block {$$=&PLStatement{Block:$1,Pos:$1.Pos}}
  | pl_static_statement {l:=sqllex.(*lexer);$$=cell(l.plSQLStatement($1));if l.err!=nil{return 1}}
  | pl_dynamic {$$=&PLStatement{Dynamic:$1,Pos:$1.Start}}
@@ -2371,7 +2371,7 @@ pl_statement: pl_block {$$=&PLStatement{Block:$1,Pos:$1.Pos}}
  | pl_label PL_INTEGER_FOR pl_integer_targets pl_integer_range pl_statements END PL_LOOP pl_end_label {$4.Targets=$3.Targets;$4.TargetCommas=$3.TargetCommas;at:=$4.Upper.Delimiter;if $4.Step.Expression!=nil{at=$4.Step.Delimiter};$4.Body=&PLBlock{Label:$1,EndLabel:$8,IsLoop:true,Statements:$5,Pos:at};$$=&PLStatement{IntegerFor:$4,Pos:$2.pos}}
  | pl_label pl_for_target_head pl_target pl_for_in pl_target pl_cursor_actuals PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);name,ok:=$3.(ColumnExpr);if !ok||len(name.Name.Parts)!=1{l.failAt("42601","invalid cursor FOR loop variable",$3.SourcePosition().Offset);return 1};$6.Action=PLForCursor;$6.Variable=$5;$6.LoopName=name.Name.Parts[0];$6.Loop=l.plLoop($1,$8,$11,$7.pos);$$=&PLStatement{Cursor:$6,Pos:$2.pos};if l.err!=nil{return 1}}
  | pl_label pl_for_target_head pl_query_loop_header PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);$$=l.plForQueryStatement($3,$1,$5,$8,$2,$4);if l.err!=nil{return 1}}
- | pl_label PL_FOREACH pl_foreach_targets pl_foreach_slice IN pl_foreach_array pl_expression PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);loop:=$4;loop.Targets=$3.Targets;loop.TargetCommas=$3.TargetCommas;loop.Source=l.plBoundExpression($7,$6);loop.Body=l.plLoop($1,$9,$12,$8.pos);l.plAfterForeach=true;$$=&PLStatement{Foreach:loop,Pos:$2.pos};if l.err!=nil{return 1}}
+ | pl_label PL_FOREACH pl_foreach_targets pl_foreach_slice IN pl_foreach_array pl_expression PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);loop:=$4;loop.Targets=$3.Targets;loop.TargetCommas=$3.TargetCommas;loop.Source=l.plBoundExpression($7,$6);loop.Body=l.plLoop($1,$9,$12,$8.pos);l.pl.afterForeach=true;$$=&PLStatement{Foreach:loop,Pos:$2.pos};if l.err!=nil{return 1}}
  | pl_label PL_LOOP pl_statements END PL_LOOP pl_end_label {$$=&PLStatement{Loop:sqllex.(*lexer).plLoop($1,$3,$6,$2.pos),Pos:$2.pos};if sqllex.(*lexer).err!=nil{return 1}}
  | pl_label pl_while_head pl_integer_operand PL_LOOP pl_statements END PL_LOOP pl_end_label {l:=sqllex.(*lexer);condition:=l.plDelimitedExpression($3,$2,$4);$$=&PLStatement{While:&PLWhile{Condition:condition,Body:l.plLoop($1,$5,$8,$4.pos)},Pos:$2.pos};if l.err!=nil{return 1}}
  | pl_transfer_kind pl_end_label pl_transfer_when {value:=$3;$$=&PLStatement{Transfer:&PLTransfer{Continue:$1.text=="continue",Label:$2,Alias:value.Alias},Expression:value.Expression,ExpressionStart:value.Start,ExpressionEnd:value.End,ExpressionDelimiter:value.Delimiter,Pos:$1.pos}}
@@ -2392,8 +2392,8 @@ pl_dynamic: pl_dynamic_command {$$=$1}
  | pl_dynamic pl_dynamic_into pl_dynamic_strict pl_foreach_targets {$$=sqllex.(*lexer).plDynamicInto($1,$2,$4,$3);if sqllex.(*lexer).err!=nil{return 1}} ;
 pl_dynamic_using: USING {sqllex.(*lexer).plBeginExpression(plDynamicUsingBoundary);$$=$1}
  | PL_DYNAMIC_USING {sqllex.(*lexer).plBeginExpression(plDynamicUsingBoundary);$$=$1} ;
-pl_dynamic_into: INTO {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} | PL_DYNAMIC_INTO {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
-pl_dynamic_strict: /* empty */ {$$=false} | PL_STRICT {sqllex.(*lexer).plNextName=plNameRequired;$$=true} ;
+pl_dynamic_into: INTO {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} | PL_DYNAMIC_INTO {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
+pl_dynamic_strict: /* empty */ {$$=false} | PL_STRICT {sqllex.(*lexer).pl.nextName=plNameRequired;$$=true} ;
 pl_dynamic_comma: PL_DYNAMIC_COMMA {sqllex.(*lexer).plBeginExpression(plDynamicUsingBoundary);$$=$1} ;
 pl_dynamic_values: pl_expression {$$=[]PLExpression{$1}}
  | pl_dynamic_values pl_dynamic_comma pl_expression {$$=append($1,sqllex.(*lexer).plBoundExpression($3,$2))} ;
@@ -2402,9 +2402,9 @@ pl_transfer_when: /* empty */ {$$=PLExpression{}}
  | pl_transfer_when_head pl_transfer_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} ;
 pl_transfer_when_head: WHEN {sqllex.(*lexer).plBeginExpression(plSemicolonBoundary);$$=$1} ;
 pl_while_head: PL_WHILE {sqllex.(*lexer).plBeginExpression(plLoopBoundary);$$=$1} ;
-pl_transfer_expression: pl_expression_start projection_item {l:=sqllex.(*lexer);l.plExpression=false;$$=l.plParsedExpression($2.Targets[0]);$$.Alias=$2.Labels[0]} ;
-pl_expression: pl_expression_start scalar_projection {l:=sqllex.(*lexer);l.plExpression=false;$$=l.plParsedExpression($2)} ;
-pl_expression_start: /* empty */ {sqllex.(*lexer).plExpression=true} ;
+pl_transfer_expression: pl_expression_start projection_item {l:=sqllex.(*lexer);l.pl.expression=false;$$=l.plParsedExpression($2.Targets[0]);$$.Alias=$2.Labels[0]} ;
+pl_expression: pl_expression_start scalar_projection {l:=sqllex.(*lexer);l.pl.expression=false;$$=l.plParsedExpression($2)} ;
+pl_expression_start: /* empty */ {sqllex.(*lexer).pl.expression=true} ;
 pl_raise_body: STRING pl_raise_arguments pl_raise_options {$$=&PLRaise{Form:PLRaiseFormat,Format:$1.text,Arguments:$2,Options:$3}}
  | pl_condition pl_raise_options {form:=PLRaiseCondition;if $1.Code!=""{form=PLRaiseSQLState};$$=&PLRaise{Form:form,Condition:$1,Options:$2}}
  | pl_raise_using pl_raise_option_list {$$=&PLRaise{Form:PLRaiseUsing,Options:$2}} ;
@@ -2423,7 +2423,7 @@ pl_raise_option: pl_raise_option_name pl_option_assign pl_expression {$1.Value=s
 pl_assert_head: PL_ASSERT {sqllex.(*lexer).plBeginExpression(plMessageBoundary);$$=$1} ;
 pl_assert_message: /* empty */ {$$=PLExpression{}}
  | pl_message_comma pl_expression {$$=sqllex.(*lexer).plBoundExpression($2,$1)} ;
-pl_if_condition: pl_expression PL_THEN {sqllex.(*lexer).plThen=false;$$=$1} ;
+pl_if_condition: pl_expression PL_THEN {sqllex.(*lexer).pl.then=false;$$=$1} ;
 pl_if_head: IF {sqllex.(*lexer).plBeginExpression(plThenBoundary);$$=$1} ;
 pl_elsif_head: PL_ELSIF {sqllex.(*lexer).plBeginExpression(plThenBoundary);$$=$1} ;
 pl_when_head: WHEN {sqllex.(*lexer).plBeginExpression(plWhenItemBoundary);$$=$1}
@@ -2438,7 +2438,7 @@ pl_else: /* empty */ {$$=plElse{}}
 pl_case_arms: pl_case_arm {$$=[]PLArm{$1}}
  | pl_case_arms pl_case_arm {$$=append($1,$2)} ;
 pl_case_arm: pl_case_condition pl_statements {$$=PLArm{Conditions:$1,Statements:$2}} ;
-pl_case_condition: pl_when_head pl_when_items PL_THEN {l:=sqllex.(*lexer);l.plThen=false;conditions:=$2;conditions[0]=l.plBoundExpression(conditions[0],$1);$$=conditions} ;
+pl_case_condition: pl_when_head pl_when_items PL_THEN {l:=sqllex.(*lexer);l.pl.then=false;conditions:=$2;conditions[0]=l.plBoundExpression(conditions[0],$1);$$=conditions} ;
 pl_when_items: pl_expression {$$=[]PLExpression{$1}}
  | pl_when_items pl_when_separator pl_expression {$$=append($1,sqllex.(*lexer).plBoundExpression($3,$2))} ;
 pl_target: pl_name {$$=ColumnExpr{Name:ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}},Pos:$1.pos}}
@@ -2448,7 +2448,7 @@ pl_target: pl_name {$$=ColumnExpr{Name:ObjectName{Parts:[]Identifier{{Text:$1.te
 pl_name: PL_NAME | pl_ordinary_name {l:=sqllex.(*lexer);if _,ok:=plCompoundIdentifier(rawToken{code:IDENT,lexeme:$1},false);!ok{l.syntax($1);return 1};$$=$1} ;
 pl_ordinary_name: IDENT | SELECTED_FUNC | KW_U | CLUSTER | XML | KW_C | KW_T | RETURN_BODY | PL_SLICE | FIRST | SECOND
  | ROUTINE_CALLED | ROUTINE_COST | ROUTINE_SUPPORT | ROUTINE_PARALLEL | ROUTINE_SECURITY | ROUTINE_EXTERNAL | ROUTINE_TRANSFORM ;
-pl_name_separator: ',' {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+pl_name_separator: ',' {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_foreach_target: pl_name {$$=ColumnExpr{Name:ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}},Pos:$1.pos}}
  | PARAM {$$=ParameterExpr{Number:sqllex.(*lexer).parameter($1.text),Pos:$1.pos}}
  | pl_foreach_target '.' col_label {$$=FieldExpr{Base:$1,Field:Identifier{Text:$3.text,Pos:$3.pos},Pos:$1.SourcePosition()}} ;
@@ -2456,13 +2456,13 @@ pl_foreach_targets: pl_foreach_target {$$=&PLForeach{Targets:[]Expr{$1}}}
  | pl_foreach_targets pl_name_separator pl_foreach_target {$$=$1;$$.Targets=append($$.Targets,$3);$$.TargetCommas=append($$.TargetCommas,$2.pos)} ;
 pl_cursor_arguments: /* empty */ {$$=nil}
  | pl_cursor_argument_open pl_cursor_argument_list ')' {$$=$2} ;
-pl_cursor_argument_open: '(' {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+pl_cursor_argument_open: '(' {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_cursor_argument_list: pl_cursor_argument {$$=[]PLDeclaration{*$1}}
  | pl_cursor_argument_list pl_name_separator pl_cursor_argument {$$=append($1,*$3)} ;
 pl_cursor_argument: PL_NAME pl_type {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:*$2}} ;
 pl_cursor_for: FOR | IS ;
-pl_cursor_query: pl_expression_start query_select {l:=sqllex.(*lexer);l.plExpression=false;$$=plCursorQuery{Query:$2,End:l.plPriorTokenEnd,Delimiter:l.current.pos}} ;
-pl_for_in: IN {sqllex.(*lexer).plNextName=plNameOrQuery;$$=$1} ;
+pl_cursor_query: pl_expression_start query_select {l:=sqllex.(*lexer);l.pl.expression=false;$$=plCursorQuery{Query:$2,End:l.pl.priorTokenEnd,Delimiter:l.current.pos}} ;
+pl_for_in: IN {sqllex.(*lexer).pl.nextName=plNameOrQuery;$$=$1} ;
 pl_query_loop_header: pl_target pl_for_in pl_query_loop_source {$$=sqllex.(*lexer).plQueryLoopHeader($3,plForTargets{Targets:[]Expr{$1}},$2)}
  | pl_for_target_list pl_for_in pl_query_loop_source {$$=sqllex.(*lexer).plQueryLoopHeader($3,$1,$2)}
  | pl_target pl_name_separator pl_for_in pl_query_loop_source {$4.TrailingComma=$2.pos;$$=sqllex.(*lexer).plQueryLoopHeader($4,plForTargets{Targets:[]Expr{$1}},$3)}
@@ -2480,7 +2480,7 @@ pl_integer_targets: pl_target {$$=plForTargets{Targets:[]Expr{$1}}}
  | pl_for_target_list {$$=$1} ;
 pl_integer_in: IN {sqllex.(*lexer).plBeginExpression(plRangeLowerBoundary);$$=$1} ;
 pl_integer_reverse: /* empty */ {$$=lexeme{}} | PL_REVERSE {$$=$1} ;
-pl_integer_operand: pl_expression_start projection_item {sqllex.(*lexer).plExpression=false;$$=PLExpression{Expression:$2.Targets[0],Alias:$2.Labels[0]}} ;
+pl_integer_operand: pl_expression_start projection_item {sqllex.(*lexer).pl.expression=false;$$=PLExpression{Expression:$2.Targets[0],Alias:$2.Labels[0]}} ;
 pl_integer_lower: pl_integer_in pl_integer_reverse pl_integer_operand DOT_DOT {l:=sqllex.(*lexer);predecessor:=$1;if $2.pos.Character!=0{predecessor=$2};$$=&PLIntegerFor{Lower:l.plDelimitedExpression($3,predecessor,$4),Reverse:$2.pos.Character!=0,ReversePos:$2.pos};l.plBeginExpression(plRangeUpperBoundary)} ;
 pl_integer_upper: pl_integer_lower pl_integer_operand {$1.Upper=$2;$$=$1} ;
 pl_integer_step: pl_integer_upper PL_BY {l:=sqllex.(*lexer);$1.Upper=l.plDelimitedExpression($1.Upper,lexeme{pos:$1.Lower.Delimiter},$2);l.plBeginExpression(plLoopBoundary);$$=$1} ;
@@ -2488,25 +2488,25 @@ pl_integer_range: pl_integer_upper PL_LOOP {$1.Upper=sqllex.(*lexer).plDelimited
  | pl_integer_step pl_integer_operand PL_LOOP {$1.Step=sqllex.(*lexer).plDelimitedExpression($2,lexeme{pos:$1.Upper.Delimiter},$3);$$=$1} ;
 pl_foreach_slice: /* empty */ {$$=&PLForeach{}}
  | PL_SLICE NUMBER {$$=sqllex.(*lexer).plForeachSlice($1,$2);if sqllex.(*lexer).err!=nil{return 1}} ;
-pl_foreach_array: ARRAY {l:=sqllex.(*lexer);l.plForeachSource=$1.pos;l.plBeginExpression(plLoopBoundary);$$=$1} ;
+pl_foreach_array: ARRAY {l:=sqllex.(*lexer);l.pl.foreachSource=$1.pos;l.plBeginExpression(plLoopBoundary);$$=$1} ;
 pl_open_tail: pl_cursor_actuals {$$=$1}
  | cursor_scroll FOR pl_cursor_query {query:=sqllex.(*lexer).plBoundCursorQuery($3,$2);$$=&PLCursorStatement{Scroll:CursorScroll($1),Query:query.Query,QueryStart:query.Start,QueryEnd:query.End,QueryDelimiter:query.Delimiter}}
  | cursor_scroll FOR EXECUTE pl_expression pl_using {command:=sqllex.(*lexer).plBoundExpression($4,$3);$$=&PLCursorStatement{Scroll:CursorScroll($1),Command:command.Expression,CommandStart:command.Start,CommandEnd:command.End,CommandDelimiter:command.Delimiter,Using:$5}} ;
 pl_cursor_actuals: /* empty */ {$$=&PLCursorStatement{ArgumentsStart:sqllex.(*lexer).current.pos}}
  | pl_cursor_actual_open pl_cursor_actual_list ')' {$2[0]=sqllex.(*lexer).plBoundCursorActual($2[0],$1);$$=&PLCursorStatement{Arguments:$2,HasArguments:true,ArgumentsStart:$1.pos,ArgumentsEnd:$3.pos}} ;
-pl_cursor_actual_open: '(' {l:=sqllex.(*lexer);l.plExpression=true;l.plNextName=plNameOrCursorValue;$$=$1} ;
-pl_cursor_actual_separator: ',' {l:=sqllex.(*lexer);l.plExpression=true;l.plNextName=plNameOrCursorValue;$$=$1} ;
+pl_cursor_actual_open: '(' {l:=sqllex.(*lexer);l.pl.expression=true;l.pl.nextName=plNameOrCursorValue;$$=$1} ;
+pl_cursor_actual_separator: ',' {l:=sqllex.(*lexer);l.pl.expression=true;l.pl.nextName=plNameOrCursorValue;$$=$1} ;
 pl_cursor_actual_list: pl_cursor_actual {$$=[]PLCursorActual{*$1}}
  | pl_cursor_actual_list pl_cursor_actual_separator pl_cursor_actual {*$3=sqllex.(*lexer).plBoundCursorActual(*$3,$2);$3.Separator=$2.pos;$$=append($1,*$3)} ;
 pl_cursor_actual: pl_expression {$$=cell(sqllex.(*lexer).plCursorActual($1))}
  | PL_NAME EQUALS_GREATER pl_expression {$$=cell(sqllex.(*lexer).plNamedCursorActual($1,$3,$2))} ;
 pl_using: /* empty */ {$$=nil} | USING pl_using_values {$2[0]=sqllex.(*lexer).plBoundExpression($2[0],$1);$$=$2} ;
 pl_using_values: pl_expression {$$=[]PLExpression{$1}} | pl_using_values ',' pl_expression {$$=append($1,sqllex.(*lexer).plBoundExpression($3,$2))} ;
-pl_fetch_into: INTO {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+pl_fetch_into: INTO {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_cursor_targets: pl_target {$$=[]Expr{$1}} | pl_cursor_targets pl_name_separator pl_target {$$=append($1,$3)} ;
 pl_cursor_from: /* empty */ {$$=lexeme{}}
- | FROM {sqllex.(*lexer).plNextName=plNameRequired;$$=$1}
- | IN {sqllex.(*lexer).plNextName=plNameRequired;$$=$1} ;
+ | FROM {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1}
+ | IN {sqllex.(*lexer).pl.nextName=plNameRequired;$$=$1} ;
 pl_cursor_motion: /* empty */ {$$=&PLCursorMotion{}}
  | PL_NEXT {$$=&PLCursorMotion{}}
  | PL_PRIOR {$$=&PLCursorMotion{Direction:CursorBackward}}
@@ -2521,19 +2521,19 @@ pl_cursor_motion: /* empty */ {$$=&PLCursorMotion{}}
  | ALL {$$=&PLCursorMotion{All:true,Counted:true}}
  | FORWARD ALL {$$=&PLCursorMotion{All:true,Counted:true}}
  | BACKWARD ALL {$$=&PLCursorMotion{Direction:CursorBackward,All:true,Counted:true}} ;
-routine_return_head: RETURN_BODY {sqllex.(*lexer).routineBodyDepth++;$$=$1} ;
-routine_atomic_head: BEGIN ATOMIC_BODY {sqllex.(*lexer).routineBodyDepth++;$$=$1} ;
-standard_routine_body: routine_return_head target {sqllex.(*lexer).routineBodyDepth--;$$=routineStandardBody{Statements:[]Statement{&Select{Targets:[]Expr{$2},RoutineReturn:true,Pos:$1.pos}},Return:true}}
- | routine_atomic_head routine_body_list END {sqllex.(*lexer).routineBodyDepth--;$$=routineStandardBody{Statements:$2}} ;
+routine_return_head: RETURN_BODY {sqllex.(*lexer).routine.bodyDepth++;$$=$1} ;
+routine_atomic_head: BEGIN ATOMIC_BODY {sqllex.(*lexer).routine.bodyDepth++;$$=$1} ;
+standard_routine_body: routine_return_head target {sqllex.(*lexer).routine.bodyDepth--;$$=routineStandardBody{Statements:[]Statement{&Select{Targets:[]Expr{$2},RoutineReturn:true,Pos:$1.pos}},Return:true}}
+ | routine_atomic_head routine_body_list END {sqllex.(*lexer).routine.bodyDepth--;$$=routineStandardBody{Statements:$2}} ;
 routine_body_list: /* empty */ {$$=make([]Statement,0)}
  | routine_body_list ';' {$$=$1}
  | routine_body_list routine_body_statement ';' {$$=append($1,$2)} ;
 routine_body_statement: nontransaction_statement {$$=$1}
  | transaction_common {$$=$1}
  | COMMIT opt_transaction opt_chain {$$=&TransactionControl{Kind:KindCommit,Chain:$3,Pos:$1.pos}}
- | routine_return_head target {sqllex.(*lexer).routineBodyDepth--;$$=&Select{Targets:[]Expr{$2},RoutineReturn:true,Pos:$1.pos}} ;
+ | routine_return_head target {sqllex.(*lexer).routine.bodyDepth--;$$=&Select{Targets:[]Expr{$2},RoutineReturn:true,Pos:$1.pos}} ;
 function_arguments: routine_arguments_start optional_function_arguments {$$=$2} ;
-routine_arguments_start: /* empty */ {l:=sqllex.(*lexer);l.routineFormalDepth=l.jsonParenDepth;l.routineFormalDefault=false} ;
+routine_arguments_start: /* empty */ {l:=sqllex.(*lexer);l.routine.formalDepth=l.nesting.jsonParenDepth;l.routine.formalDefault=false} ;
 optional_function_arguments: /* empty */ {$$=nil} | function_declaration_argument_list {$$=$1} ;
 function_declaration_argument_list: function_declaration_argument {$$=[]RoutineParameter{*$1}}
  | function_declaration_argument_list ',' function_declaration_argument {$$=append($1,*$3)} ;
@@ -2547,7 +2547,7 @@ function_result: /* empty */ {$$=&routineResult{}}
 table_function_columns: table_function_column {$$=[]RoutineParameter{*$1}}
  | table_function_columns ',' table_function_column {$$=append($1,*$3)} ;
 table_function_column: grant_parameter_name declared_type {$$=&RoutineParameter{GrantRoutineArgument:GrantRoutineArgument{Mode:GrantRoutineArgumentModeTable,Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Pos:$1.pos}}} ;
-returns_word: RETURNS_CLAUSE {sqllex.(*lexer).routineResultType=true;$$=$1} ;
+returns_word: RETURNS_CLAUSE {sqllex.(*lexer).routine.resultType=true;$$=$1} ;
 create_operator: CREATE OPERATOR operator_name '(' operator_options ')' {$$=&CreateOperator{Name:$3,Options:$5,Pos:$1.pos}} ;
 operator_name: operator_symbol {$$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}}}
  | name '.' operator_symbol {$$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos},{Text:$3.text,Pos:$3.pos}}}} ;
@@ -2968,7 +2968,7 @@ alter_selected_action: DROP optional_column drop_target drop_mode { $$=&AlterTab
  | ALTER optional_column name SET '(' maintenance_index_option_list ')' {$$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:SetColumnOptions,Options:$6,Pos:$1.pos}}
  | ALTER optional_column name RESET '(' maintenance_index_option_list ')' {$$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:ResetColumnOptions,Options:$6,Pos:$1.pos}}
  | ALTER optional_column name SET KW_U column_property_value {kind:=SetStorage;switch $5.text {case "storage":case "compression":kind=SetCompression;case "expression":sqllex.(*lexer).syntax($6);return 1;default:sqllex.(*lexer).syntax($5);return 1};$$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:kind,Property:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER optional_column name SET KW_U AS '(' scalar_projection ')' { if $5.text!="expression" {sqllex.(*lexer).syntax($5);return 1};expression:=$8;if restriction:=sqllex.(*lexer).generationCompletedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:SetExpression,Generation:&GenerationDefinition{Expression:expression,Pos:$5.pos},Pos:$1.pos} }
+ | ALTER optional_column name SET KW_U AS '(' scalar_projection ')' { if $5.text!="expression" {sqllex.(*lexer).syntax($5);return 1};expression:=$8;if restriction:=sqllex.(*lexer).generation.completedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:SetExpression,Generation:&GenerationDefinition{Expression:expression,Pos:$5.pos},Pos:$1.pos} }
  | ALTER optional_column name DROP generation_expression_word { $$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:DropExpression,Pos:$1.pos} }
  | ALTER optional_column name DROP generation_expression_word IF EXISTS { $$=&AlterTableAction{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:DropExpression,IfExists:true,Pos:$1.pos} }
  | alter_constraint {$$=$1}
@@ -3048,9 +3048,9 @@ declared_type_base: INTEGER { $$=TypeName{Name:"integer",Pos:$1.pos} }
  | TEXT %prec TYPE_NAME { $$=TypeName{Name:"text",Pos:$1.pos} }
  | BOOLEAN { $$=TypeName{Name:"boolean",Pos:$1.pos} }
  | type_name %prec TYPE_NAME { $$=inputColumnType(sqllex,$1) }
- | temporal_type { $$=$1;$$.System=sqllex.(*lexer).typeInputMode||sqllex.(*lexer).operatorDDL||sqllex.(*lexer).securityLabelSyntax }
- | interval_type { $$=$1;$$.System=sqllex.(*lexer).typeInputMode||sqllex.(*lexer).operatorDDL||sqllex.(*lexer).securityLabelSyntax }
- | type_modifier_head generic_modifiers ')' { if sqllex.(*lexer).floatPrecision { $$=$2;$$.Pos=$1.Pos;sqllex.(*lexer).floatPrecision=false } else { $$=$1;$$.Modifiers=$2.Modifiers };sqllex.(*lexer).characterPrecision=false;sqllex.(*lexer).characterGeneric=false;sqllex.(*lexer).bitModifier=false }
+ | temporal_type { $$=$1;$$.System=sqllex.(*lexer).typeInput.mode||sqllex.(*lexer).operatorDDL||sqllex.(*lexer).securityLabelSyntax }
+ | interval_type { $$=$1;$$.System=sqllex.(*lexer).typeInput.mode||sqllex.(*lexer).operatorDDL||sqllex.(*lexer).securityLabelSyntax }
+ | type_modifier_head generic_modifiers ')' { if sqllex.(*lexer).modifiers.floatPrecision { $$=$2;$$.Pos=$1.Pos;sqllex.(*lexer).modifiers.floatPrecision=false } else { $$=$1;$$.Modifiers=$2.Modifiers };sqllex.(*lexer).modifiers.characterPrecision=false;sqllex.(*lexer).modifiers.characterGeneric=false;sqllex.(*lexer).modifiers.bit=false }
  | DOUBLE_TYPE PRECISION_TYPE {$$=TypeName{Name:"double precision",Pos:$1.pos}}
  | CHARACTER_TYPE VARYING_TYPE {$$=TypeName{Name:"character varying",Pos:$1.pos}}
  | NCHAR_TYPE VARYING_TYPE {$$=TypeName{Name:"varchar",System:true,Pos:$1.pos}}
@@ -3080,7 +3080,7 @@ type_modifier_head: type_name '(' {var ok bool;$$,ok=typeModifierHead(sqllex,$1,
 generic_modifiers: generic_precision_modifiers {$$=$1}
  | SECURITY_LABEL_MODIFIERS execute_argument_list {$$=securityLabelTypeModifiers($2)} ;
 generic_precision_modifiers: generic_precision {$$=$1}
- | generic_precision_modifiers ',' {if !sqllex.(*lexer).multipleModifiers {sqllex.(*lexer).syntax($2);return 1}} generic_precision {$$=$1;$$.Modifiers=append($$.Modifiers,$4.Modifiers...) } ;
+ | generic_precision_modifiers ',' {if !sqllex.(*lexer).modifiers.multiple {sqllex.(*lexer).syntax($2);return 1}} generic_precision {$$=$1;$$.Modifiers=append($$.Modifiers,$4.Modifiers...) } ;
 /* Keep keyword tokens in these productions: a temporal_keyword reduction would
  * compete with setting_word on modifier and zone continuations. */
 temporal_type: TIMESTAMP %prec TYPE_NAME { $$=TypeName{Name:$1.text,Pos:$1.pos} }
@@ -3119,14 +3119,14 @@ interval_second_fields: SECOND %prec TYPE_NAME {$$=intervalField(4096,$1.pos)}
  * evaluated arithmetic. Chains and parentheses therefore need no value tree. */
 generic_precision: generic_modifier_atom {$$=$1}
  | generic_precision bit_modifier_operator generic_modifier_atom {$$=$1;$$.Modifiers[0]=TypeModifier{NonSimple:true,Pos:$1.Modifiers[0].Pos}} ;
-bit_modifier_operator: bit_modifier_symbol {if !sqllex.(*lexer).bitModifier {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
+bit_modifier_operator: bit_modifier_symbol {if !sqllex.(*lexer).modifiers.bit {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 bit_modifier_symbol: '+' {$$=$1} | '-' {$$=$1} | '*' {$$=$1} | '/' {$$=$1} | '%' {$$=$1} | '^' {$$=$1} ;
-generic_modifier_atom: NUMBER {var ok bool;if sqllex.(*lexer).floatPrecision {$$,ok=floatType(sqllex,lexeme{text:"float"},$1)} else {$$,ok=temporalPrecision(sqllex,$1,false)};if !ok{return 1}}
- | '-' {if sqllex.(*lexer).floatPrecision || sqllex.(*lexer).characterPrecision {sqllex.(*lexer).syntax($1);return 1}} NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$3,true);if !ok{return 1};$$.Modifiers[0].Pos=$1.pos}
- | '+' {if sqllex.(*lexer).floatPrecision || sqllex.(*lexer).characterPrecision {sqllex.(*lexer).syntax($1);return 1}} NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$3,false);if !ok{return 1};$$.Modifiers[0].UnaryPlus=true;$$.Modifiers[0].NonSimple=sqllex.(*lexer).bitModifier;$$.Modifiers[0].Pos=$1.pos}
- | STRING {if !sqllex.(*lexer).characterGeneric {sqllex.(*lexer).syntax($1);return 1};$$=TypeName{Modifiers:[]TypeModifier{{Raw:$1.text,Pos:$1.pos}}}}
- | name {if !sqllex.(*lexer).characterGeneric {sqllex.(*lexer).syntax($1);return 1};$$=TypeName{Modifiers:[]TypeModifier{{Raw:$1.text,Pos:$1.pos}}}}
- | '(' {if !sqllex.(*lexer).bitModifier {sqllex.(*lexer).syntax($1);return 1}} generic_precision ')' {$$=$3} ;
+generic_modifier_atom: NUMBER {var ok bool;if sqllex.(*lexer).modifiers.floatPrecision {$$,ok=floatType(sqllex,lexeme{text:"float"},$1)} else {$$,ok=temporalPrecision(sqllex,$1,false)};if !ok{return 1}}
+ | '-' {if sqllex.(*lexer).modifiers.floatPrecision || sqllex.(*lexer).modifiers.characterPrecision {sqllex.(*lexer).syntax($1);return 1}} NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$3,true);if !ok{return 1};$$.Modifiers[0].Pos=$1.pos}
+ | '+' {if sqllex.(*lexer).modifiers.floatPrecision || sqllex.(*lexer).modifiers.characterPrecision {sqllex.(*lexer).syntax($1);return 1}} NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$3,false);if !ok{return 1};$$.Modifiers[0].UnaryPlus=true;$$.Modifiers[0].NonSimple=sqllex.(*lexer).modifiers.bit;$$.Modifiers[0].Pos=$1.pos}
+ | STRING {if !sqllex.(*lexer).modifiers.characterGeneric {sqllex.(*lexer).syntax($1);return 1};$$=TypeName{Modifiers:[]TypeModifier{{Raw:$1.text,Pos:$1.pos}}}}
+ | name {if !sqllex.(*lexer).modifiers.characterGeneric {sqllex.(*lexer).syntax($1);return 1};$$=TypeName{Modifiers:[]TypeModifier{{Raw:$1.text,Pos:$1.pos}}}}
+ | '(' {if !sqllex.(*lexer).modifiers.bit {sqllex.(*lexer).syntax($1);return 1}} generic_precision ')' {$$=$3} ;
 nullability: /* empty */ { $$ = nil }
  | column_constraints { $$=$1 }
  | column_suffix { sqllex.(*lexer).capability($1,unsupportedSuffixes,"column constraints are unsupported"); return 1 }
@@ -3288,7 +3288,7 @@ insert_scalar_cell: scalar { $$=$1 }
 scalar: scalar_atom { $$=$1 }
  | field_value { $$=$1 }
  | relation_star { $$=$1 }
- | scalar GENERATION_OVER '(' generation_window_spec ')' { restriction:=GenerationRestriction{Code:"42P20",Message:"window functions are not allowed in column generation expressions",Pos:$1.SourcePosition()};l:=sqllex.(*lexer);if l.generationRestriction==nil {l.generationRestriction=&restriction} else {*l.generationRestriction=restriction};if l.generationDepth==0 {l.generationCompletedRestriction=l.generationRestriction};$$=ForbiddenGenerationExpr{restriction} }
+ | scalar GENERATION_OVER '(' generation_window_spec ')' { restriction:=GenerationRestriction{Code:"42P20",Message:"window functions are not allowed in column generation expressions",Pos:$1.SourcePosition()};l:=sqllex.(*lexer);if l.generation.restriction==nil {l.generation.restriction=&restriction} else {*l.generation.restriction=restriction};if l.generation.depth==0 {l.generation.completedRestriction=l.generation.restriction};$$=ForbiddenGenerationExpr{restriction} }
  | select_with_parens %prec NAME_LIST { $$=SubqueryExpr{Kind:SubqueryScalar,Query:$1.Query,Pos:$1.Pos} }
  | EXISTS select_with_parens %prec NAME_LIST { $$=SubqueryExpr{Kind:SubqueryExists,Query:$2.Query,Pos:$1.pos} }
  | overlaps_row %prec NAME_LIST { $$=$1 }
@@ -3417,7 +3417,7 @@ check_function_head: CHECK_FUNC '(' {$$=$1;sqllex.(*lexer).formatCallHead($1)} ;
 /* Ordinary checked scalar calls retain failure-only FILTER/OVER decorations
  * for resolution, without changing their lexical or argument admission. */
 check_function_call: check_function_head function_args ')' {call,ok:=selectedScalarCall(sqllex,$1,$2);if !ok{return 1};$$=call}
- | name '.' check_function_head function_args ')' { l:=sqllex.(*lexer);if restriction:=l.generationRestriction;restriction!=nil && restriction.Pos==$3.pos {restriction.Pos=$1.pos};$$=FunctionExpr{Name:ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos},{Text:$3.text,Pos:$3.pos}}},Args:$4.Args,ArgNames:$4.ArgNames,Variadic:$4.Variadic,ResolutionOnly:$3.resolutionOnly,Pos:$1.pos} }
+ | name '.' check_function_head function_args ')' { l:=sqllex.(*lexer);if restriction:=l.generation.restriction;restriction!=nil && restriction.Pos==$3.pos {restriction.Pos=$1.pos};$$=FunctionExpr{Name:ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos},{Text:$3.text,Pos:$3.pos}}},Args:$4.Args,ArgNames:$4.ArgNames,Variadic:$4.Variadic,ResolutionOnly:$3.resolutionOnly,Pos:$1.pos} }
  | check_function_call FILTER '(' WHERE target_or ')' {call:=$1.(FunctionExpr);if call.Filter!=nil||call.Window!=nil {sqllex.(*lexer).syntax($2);return 1};call.Filter=$5;$$=call}
  | check_function_call over_clause {call:=$1.(FunctionExpr);if call.Window!=nil {sqllex.(*lexer).syntax($2.token);return 1};call.Window=$2.spec;$$=call} ;
 /* Selected ordinary time and enum calls carry failure-only modifiers to resolution.
@@ -3465,7 +3465,7 @@ cast_function: name '(' { if !sqllex.(*lexer).castFunction($1,$2) { return 1 }; 
  | ordinary_call_keyword '(' { if !sqllex.(*lexer).castFunction($1,$2) { return 1 }; $$=$1 } ;
 /* Qualified calls and precision literals share their opener so a function-call
  * shift cannot consume the precision before the literal STRING continuation. */
-qualified_call_head: name '.' col_label '(' {$$=TypeName{Name:$3.text,Quoted:columnType($3).Quoted,Schema:&Identifier{Text:$1.text,Pos:$1.pos},Pos:$1.pos,Parts:[]Identifier{{Text:$1.text,Pos:$1.pos},{Text:$3.text,Pos:$3.pos}}};if $1.text=="pg_catalog" && ($3.text=="timestamptz" || $3.text=="timetz") && sqllex.(*lexer).temporalLiteralAhead() {sqllex.(*lexer).genericModifier=true;sqllex.(*lexer).dateLiteralModifier=true}} ;
+qualified_call_head: name '.' col_label '(' {$$=TypeName{Name:$3.text,Quoted:columnType($3).Quoted,Schema:&Identifier{Text:$1.text,Pos:$1.pos},Pos:$1.pos,Parts:[]Identifier{{Text:$1.text,Pos:$1.pos},{Text:$3.text,Pos:$3.pos}}};if $1.text=="pg_catalog" && ($3.text=="timestamptz" || $3.text=="timetz") && sqllex.(*lexer).temporalLiteralAhead() {sqllex.(*lexer).modifiers.generic=true;sqllex.(*lexer).modifiers.dateLiteral=true}} ;
 date_literal_precision: DATE_MODIFIER_NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$1,false);if !ok{return 1}}
  | '-' DATE_MODIFIER_NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$2,true);if !ok{return 1};$$.Modifiers[0].Pos=$1.pos}
  | '+' DATE_MODIFIER_NUMBER {var ok bool;$$,ok=temporalPrecision(sqllex,$2,false);if !ok{return 1};$$.Modifiers[0].UnaryPlus=true;$$.Modifiers[0].Pos=$1.pos} ;
@@ -3904,8 +3904,8 @@ aggregate_call: cast_function target_or ')' { $$=ordinaryCall(columnType($1),[]E
  | json_objectagg_head target_or ':' target_or json_format json_object_null_policy json_unique_policy json_returning ')' { options:=*$8;options.Input=$5;options.Absent=$6.Absent;options.NullPos=$6.NullPos;options.Unique=$7.Unique;options.UniquePos=$7.UniquePos;$$=AggregateExpr{Name:"json_objectagg",Args:[]Expr{$2,$4},JSON:&options,Pos:$1.pos} }
  | qualified_call_head VARIADIC target_or ')' { $$=modifiedOrdinaryCall($1,[]Expr{$3},false,false,false,true,nil) } ;
 /* Declaration names followed by '(' are not SQL/JSON call scopes. */
-json_arrayagg_head: JSON_ARRAYAGG '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
-json_objectagg_head: JSON_OBJECTAGG '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
+json_arrayagg_head: JSON_ARRAYAGG '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
+json_objectagg_head: JSON_OBJECTAGG '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
 /* Shared c_expr family: postfix casts and compound operators require grouping. */
 c_expression: scalar_atom { $$=$1 }
  | field_value { $$=$1 }
@@ -3935,9 +3935,9 @@ json_null_policy: /* empty */ { $$=&JSONAggregateOptions{Absent:true} }
  | JSON_NULL ON NULL { $$=&JSONAggregateOptions{NullPos:$1.pos} } ;
 json_returning: /* empty */ { $$=&JSONAggregateOptions{} }
  | RETURNING json_return_type json_format { typ:=$2;$$=&JSONAggregateOptions{Returning:&typ,Output:$3,ReturningPos:$1.pos} } ;
-xml_parse_head: XML_PARSE '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Parse:true});$$=$1} ;
-xml_serialize_head: XML_SERIALIZE '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Serialize:true});$$=$1} ;
-xml_exists_head: XML_EXISTS '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Exists:true});$$=$1} ;
+xml_parse_head: XML_PARSE '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Parse:true});$$=$1} ;
+xml_serialize_head: XML_SERIALIZE '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Serialize:true});$$=$1} ;
+xml_exists_head: XML_EXISTS '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Exists:true});$$=$1} ;
 xml_passing: /* empty */ {$$=lexeme{}} | BY XML_PASS_KIND {$$=$2} ;
 xml_mode: XML_MODE {$$=$1} ;
 xml_whitespace: /* empty */ {$$=lexeme{}} | XML_SPACE XML_WHITESPACE {$$=$1} ;
@@ -3951,11 +3951,11 @@ xml_expression: xml_parse_head xml_mode target_or xml_whitespace ')' {$$=XMLPars
  | xml_pi_head XML_NAME col_label ')' {$$=XMLConstructExpr{Kind:XMLPI,Name:Identifier{Text:$3.text,Pos:$3.pos},Pos:$1.pos}}
  | xml_pi_head XML_NAME col_label ',' target_or ')' {$$=XMLConstructExpr{Kind:XMLPI,Name:Identifier{Text:$3.text,Pos:$3.pos},Args:[]Expr{$5},Pos:$1.pos}}
  | xml_root_head target_or ',' XML_VERSION xml_version xml_standalone ')' {$$=XMLConstructExpr{Kind:XMLRoot,Args:[]Expr{$2},Version:$5,VersionPos:$4.pos,Standalone:$6.Kind,StandalonePos:$6.Pos,Pos:$1.pos}} ;
-xml_concat_head: XML_CONCAT '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Construct:$1.text});$$=$1} ;
-xml_element_head: XML_ELEMENT '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Construct:$1.text});$$=$1} ;
-xml_forest_head: XML_FOREST '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Construct:$1.text});$$=$1} ;
-xml_pi_head: XML_PI '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Construct:$1.text});$$=$1} ;
-xml_root_head: XML_ROOT '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Construct:$1.text});$$=$1} ;
+xml_concat_head: XML_CONCAT '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Construct:$1.text});$$=$1} ;
+xml_element_head: XML_ELEMENT '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Construct:$1.text});$$=$1} ;
+xml_forest_head: XML_FOREST '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Construct:$1.text});$$=$1} ;
+xml_pi_head: XML_PI '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Construct:$1.text});$$=$1} ;
+xml_root_head: XML_ROOT '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Construct:$1.text});$$=$1} ;
 xml_element_tail: /* empty */ {$$=&XMLConstructExpr{}}
  | ',' xml_args {$$=&XMLConstructExpr{Args:append([]Expr(nil),$2...)}}
  | ',' xml_attributes_head xml_named_list ')' {$$=&XMLConstructExpr{Named:append([]XMLNamedOperand(nil),$3...)}}
@@ -3970,11 +3970,11 @@ xml_standalone: /* empty */ {$$=xmlStandaloneOption{}}
  | ',' XML_STANDALONE XML_YES {$$=xmlStandaloneOption{Kind:2,Pos:$2.pos}}
  | ',' XML_STANDALONE NO {$$=xmlStandaloneOption{Kind:3,Pos:$2.pos}} ;
 json_return_type: type { $$=$1 } | SETOF_TYPE type { $$=$2;$$.Setof=true } ;
-sqljson_array_head: SQLJSON_ARRAY '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
-sqljson_object_head: SQLJSON_OBJECT '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);l.jsonObjectFirst=true;$$=$1 } ;
-sqljson_parse_head: SQLJSON_PARSE '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
-sqljson_scalar_head: SQLJSON_SCALAR '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
-sqljson_serialize_head: SQLJSON_SERIALIZE '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
+sqljson_array_head: SQLJSON_ARRAY '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
+sqljson_object_head: SQLJSON_OBJECT '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);l.nesting.jsonObjectFirst=true;$$=$1 } ;
+sqljson_parse_head: SQLJSON_PARSE '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
+sqljson_scalar_head: SQLJSON_SCALAR '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
+sqljson_serialize_head: SQLJSON_SERIALIZE '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);$$=$1 } ;
 sqljson_constructor: sqljson_array_head sqljson_optional_values json_null_policy json_returning ')' {
  n:=*$2;n.Kind=SQLJSONExprKind($1.text);n.Pos=$1.pos;n.Absent=$3.Absent;n.NullPos=$3.NullPos;n.Returning=$4.Returning;n.Output=$4.Output;$$=n
  }
@@ -4008,7 +4008,7 @@ json_keys: /* empty */ { $$=lexeme{} }
  | JSON_KEYS { $$=$1 } ;
 json_predicate_kind: /* empty */ { $$=lexeme{} }
  | JSON_KIND { $$=$1 } ;
-sqljson_query_head: SQLJSON_QUERY_FUNC '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);l.jsonFunctionDepths=append(l.jsonFunctionDepths,l.jsonParenDepth);$$=$1 } ;
+sqljson_query_head: SQLJSON_QUERY_FUNC '(' { l:=sqllex.(*lexer);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);l.nesting.jsonFunctionDepths=append(l.nesting.jsonFunctionDepths,l.nesting.jsonParenDepth);$$=$1 } ;
 sqljson_query: sqljson_query_head target_or json_format ',' target_or sqljson_passing json_returning sqljson_wrapper sqljson_quotes sqljson_behaviors ')' {
  l:=sqllex.(*lexer)
  if $1.text=="json_exists" && $7.Returning!=nil {l.syntax(lexeme{raw:"RETURNING",pos:$7.ReturningPos});return 1}
@@ -4050,7 +4050,7 @@ sqljson_behavior: JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind($1
  | JSON_EMPTY JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind("empty "+$2.text),Pos:$1.pos} }
  | JSON_ERROR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindError,Pos:$1.pos} }
  | DEFAULT target_or { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindDefaultExpression,Default:$2,Pos:$1.pos} } ;
-xml_table_head: XML_TABLE '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Table:true});$$=$1} ;
+xml_table_head: XML_TABLE '(' {l:=sqllex.(*lexer);l.nesting.xmlDepths=append(l.nesting.xmlDepths,xmlLexical{Depth:l.nesting.jsonParenDepth,Table:true});$$=$1} ;
 xml_table: xml_table_head xml_namespaces c_expression XML_PASSING xml_passing c_expression xml_passing XML_COLUMNS xml_table_columns ')' {
  $$=&XMLTable{Namespaces:$2,Row:$3,Document:$6,Columns:$9,Pos:$1.pos}
 } ;
@@ -4069,13 +4069,13 @@ xml_table_option: XML_PATH default_target {$$=XMLTableOption{Kind:"path",Value:$
  | DEFAULT default_target {$$=XMLTableOption{Kind:"default",Value:$2,Pos:$1.pos}}
  | NULL {$$=XMLTableOption{Kind:"null",Pos:$1.pos}}
  | NOT NULL {$$=XMLTableOption{Kind:"not null",Pos:$1.pos}} ;
-json_table_head: JSON_TABLE_FUNC '(' {l:=sqllex.(*lexer);l.jsonTableDepths=append(l.jsonTableDepths,l.jsonParenDepth);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);l.jsonFunctionDepths=append(l.jsonFunctionDepths,l.jsonParenDepth);$$=$1} ;
+json_table_head: JSON_TABLE_FUNC '(' {l:=sqllex.(*lexer);l.nesting.jsonTableDepths=append(l.nesting.jsonTableDepths,l.nesting.jsonParenDepth);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);l.nesting.jsonFunctionDepths=append(l.nesting.jsonFunctionDepths,l.nesting.jsonParenDepth);$$=$1} ;
 json_table: json_table_head target_or json_format ',' target_or json_path_name sqljson_passing json_table_columns sqljson_behaviors ')' {
  if $9.Empty.Kind!=SQLJSONBehaviorKindDefault {sqllex.(*lexer).syntax(lexeme{raw:"EMPTY",pos:$9.Empty.BranchPos});return 1}
  $$=&JSONTable{Document:$2,Input:$3,Path:$5,PathPos:sqllex.(*lexer).jsonTablePathPosition($4.pos),PathName:$6,Passing:$7,Columns:$8,Error:$9.Error,Pos:$1.pos}
 } ;
 json_path_name: /* empty */ {$$=nil} | AS name {$$=&Identifier{Text:$2.text,Pos:$2.pos}} ;
-json_columns_head: JSON_COLUMNS '(' {l:=sqllex.(*lexer);l.jsonTableDepths=append(l.jsonTableDepths,l.jsonParenDepth);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);l.jsonFunctionDepths=append(l.jsonFunctionDepths,l.jsonParenDepth);$$=$1} ;
+json_columns_head: JSON_COLUMNS '(' {l:=sqllex.(*lexer);l.nesting.jsonTableDepths=append(l.nesting.jsonTableDepths,l.nesting.jsonParenDepth);l.nesting.jsonAggregateDepths=append(l.nesting.jsonAggregateDepths,l.nesting.jsonParenDepth);l.nesting.jsonFunctionDepths=append(l.nesting.jsonFunctionDepths,l.nesting.jsonParenDepth);$$=$1} ;
 json_table_columns: json_columns_head json_table_column_list ')' {$$=$2} ;
 json_table_column_list: json_table_column {$$=[]JSONTableColumn{*$1}} | json_table_column_list ',' json_table_column {$$=append($1,*$3)} ;
 json_column_path: /* empty */ {$$=nil} | JSON_PATH STRING {$$=LiteralExpr{Value:Value{Kind:StringValue,Text:$2.text,Pos:$2.pos}}} ;

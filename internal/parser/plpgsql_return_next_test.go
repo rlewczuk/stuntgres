@@ -185,7 +185,7 @@ func TestPLpgSQLReturnNextDotOperands(t *testing.T) {
 			t.Fatal("wrong numeric operand provenance", operand)
 		}
 	}
-	l := lexer{input: "RETURN NEXT /* α */ ..", plMode: true}
+	l := lexer{input: "RETURN NEXT /* α */ ..", pl: plLexerState{mode: true}}
 	var value sqlSymType
 	if code := l.Lex(&value); code != PL_RETURN_NEXT || l.err != nil {
 		t.Fatal("range punctuation became compound RETURN", code, l.err)

@@ -3,7 +3,7 @@ package parser
 // Statement-head recognition must not steal lookahead from the empty grammar
 // entries that open cursor and query-FOR SQL expressions.
 func (l *lexer) plStatementStart() bool {
-	if l.plDeclaring {
+	if l.pl.declaring {
 		return false
 	}
 	switch l.previousToken {
@@ -44,7 +44,7 @@ func (l *lexer) plNameContinuation(first rawToken) int {
 // plBeginCapture probes raw tokens only. SQL is still consumed by its ordinary
 // grammar; only the structurally complete procedural destination is omitted.
 func (l *lexer) plBeginCapture(first rawToken) {
-	l.plExpression = true
+	l.pl.expression = true
 	probe := lexer{
 		input:              l.input,
 		offset:             first.lexeme.pos.Offset,
@@ -68,7 +68,7 @@ func (l *lexer) plBeginCapture(first rawToken) {
 			}
 			into = t.lexeme.pos
 			t = probe.nextRaw()
-			l.plCapture, t = l.plReadIntoTargets(&probe, t, first.lexeme.pos, into)
+			l.pl.capture, t = l.plReadIntoTargets(&probe, t, first.lexeme.pos, into)
 			if l.err != nil {
 				return
 			}
@@ -93,11 +93,11 @@ func (l *lexer) plBeginCapture(first rawToken) {
 		l.err = probe.err
 		return
 	}
-	if l.plCapture == nil {
-		l.plSQL = &PLSQLStatement{Query: nil, Start: first.lexeme.pos, End: delimiter, Delimiter: delimiter, Text: l.input[first.lexeme.pos.Offset:delimiter.Offset]}
+	if l.pl.capture == nil {
+		l.pl.sql = &PLSQLStatement{Query: nil, Start: first.lexeme.pos, End: delimiter, Delimiter: delimiter, Text: l.input[first.lexeme.pos.Offset:delimiter.Offset]}
 		return
 	}
-	raw := l.plCapture
+	raw := l.pl.capture
 	// The delimiter also bounds trailing trivia and suffix INTO targets.
 	raw.End = delimiter
 	raw.Delimiter = delimiter
@@ -110,12 +110,12 @@ func (l *lexer) plBeginCapture(first rawToken) {
 
 // Utilities use their ordinary grammar without procedural INTO stripping.
 func (l *lexer) plBeginCommand(first rawToken) {
-	l.plExpression = true
+	l.pl.expression = true
 	kind := PLCommandSQL
 	if first.code == CALL {
 		kind = PLCallSQL
 	}
-	l.plSQL = &PLSQLStatement{Kind: kind, Start: first.lexeme.pos}
+	l.pl.sql = &PLSQLStatement{Kind: kind, Start: first.lexeme.pos}
 }
 
 func plSQLHead(code int) bool {
@@ -153,26 +153,26 @@ func plSQLHead(code int) bool {
 }
 
 func (l *lexer) plSQLStatement(query Statement) PLStatement {
-	if raw := l.plCapture; raw != nil {
+	if raw := l.pl.capture; raw != nil {
 		raw.Query = query
-		l.plCapture = nil
-		l.plExpression = false
+		l.pl.capture = nil
+		l.pl.expression = false
 		return PLStatement{Into: raw, Pos: raw.Start}
 	}
-	raw := l.plSQL
+	raw := l.pl.sql
 	if raw == nil {
 		l.failAt("42601", "invalid embedded SQL statement", l.current.pos.Offset)
 		return PLStatement{}
 	}
 	raw.Query = query
-	l.plSQL = nil
-	l.plExpression = false
+	l.pl.sql = nil
+	l.pl.expression = false
 	return PLStatement{SQL: raw, Pos: raw.Start}
 }
 
 // RETURN QUERY starts ordinary SQL without PL INTO capture or CALL copyback.
 func (l *lexer) plBeginReturnQuery(first rawToken, at Position) bool {
-	if l.plReturnPolicy.ForbidStaticReturnQuery {
+	if l.pl.returnPolicy.ForbidStaticReturnQuery {
 		// Looking for EXECUTE can encounter a malformed first SQL token.
 		// Non-set admission takes priority over that SQL scanner error.
 		l.err = nil
@@ -188,34 +188,34 @@ func (l *lexer) plBeginReturnQuery(first rawToken, at Position) bool {
 	}
 	// RETURN QUERY is not the head of the embedded SQL statement.
 	l.roleHead = 0
-	l.plExpression = true
-	l.plSQL = &PLSQLStatement{Kind: PLReturnQuerySQL, Start: first.lexeme.pos}
-	l.plReturnQueryDepth, l.plReturnQueryEnd = 0, false
+	l.pl.expression = true
+	l.pl.sql = &PLSQLStatement{Kind: PLReturnQuerySQL, Start: first.lexeme.pos}
+	l.pl.returnQueryDepth, l.pl.returnQueryEnd = 0, false
 	l.trackPLReturnQueryRaw(first)
 	return l.err == nil
 }
 
 func (l *lexer) inPLReturnQuery() bool {
-	return l.plSQL != nil && l.plSQL.Kind == PLReturnQuerySQL
+	return l.pl.sql != nil && l.pl.sql.Kind == PLReturnQuerySQL
 }
 
 // Count each scanner token once, before SQL lookahead can reinterpret it.
 // PostgreSQL uses one depth for both kinds of grouping punctuation.
 func (l *lexer) trackPLReturnQueryRaw(token rawToken) {
 	if l.err != nil {
-		l.plReturnQueryEnd = true
+		l.pl.returnQueryEnd = true
 		return
 	}
 	switch token.code {
 	case '(', '[':
-		l.plReturnQueryDepth++
+		l.pl.returnQueryDepth++
 	case ')', ']':
-		l.plReturnQueryDepth--
+		l.pl.returnQueryDepth--
 	case ';', 0:
-		l.plReturnQueryEnd = true
+		l.pl.returnQueryEnd = true
 	}
-	if l.plReturnQueryDepth < 0 || l.plReturnQueryEnd && l.plReturnQueryDepth != 0 {
-		l.plReturnQueryEnd = true
+	if l.pl.returnQueryDepth < 0 || l.pl.returnQueryEnd && l.pl.returnQueryDepth != 0 {
+		l.pl.returnQueryEnd = true
 		l.scannerError("mismatched parentheses", token.lexeme.pos.Offset, token.end)
 	} else if token.code == 0 {
 		l.failAt("42601", `missing ";" at end of SQL statement`, token.lexeme.pos.Offset)
@@ -226,9 +226,9 @@ func (l *lexer) trackPLReturnQueryRaw(token rawToken) {
 // Finish scanning only the unread operand so a capture error takes precedence.
 func (l *lexer) plReturnQueryError() error {
 	sqlErr := l.err
-	if !l.plReturnQueryEnd {
+	if !l.pl.returnQueryEnd {
 		l.err = nil
-		for !l.plReturnQueryEnd {
+		for !l.pl.returnQueryEnd {
 			l.nextRaw()
 		}
 		if l.err != nil {
@@ -297,14 +297,14 @@ func (l *lexer) plReadIntoTargets(probe *lexer, t rawToken, head, into Position)
 		positionOffset:     start.Offset,
 		positionCharacters: start.Character - 1,
 		options:            l.options,
-		plTargetsEntry:     true,
+		pl:                 plLexerState{targetsEntry: true},
 	}
 	if parseLexer(&targets) != 0 || targets.err != nil {
 		l.err = targets.err
 		return nil, t
 	}
 	return &PLIntoStatement{
-		Targets:      targets.plTargetsResult,
+		Targets:      targets.pl.targetsResult,
 		Separators:   separators,
 		Strict:       strict,
 		Start:        head,

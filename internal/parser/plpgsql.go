@@ -165,7 +165,7 @@ func (q *PLQueryLoop) RejectedCursorArity(source string, expected int) (at Posit
 		return Position{}, false
 	}
 	start := open.Offset + 1
-	probe := lexer{input: source[:end.Offset], offset: start, positionOffset: start, positionCharacters: open.Character, plMode: true}
+	probe := lexer{input: source[:end.Offset], offset: start, positionOffset: start, positionCharacters: open.Character, pl: plLexerState{mode: true}}
 	depth, count := 0, 1
 	for {
 		token := probe.nextRaw()
@@ -194,19 +194,19 @@ func (q *PLQueryLoop) RejectedCursorArity(source string, expected int) (at Posit
 }
 
 func (l *lexer) plForSQLSource(query Statement) *PLQueryLoop {
-	l.plExpression = false
-	raw := &PLQueryLoop{Query: query, End: l.plPriorTokenEnd, Delimiter: l.current.pos}
-	if hint := l.plForSourceHint; hint.loop == raw.Delimiter && hint.rejected.Pos.Character != 0 {
+	l.pl.expression = false
+	raw := &PLQueryLoop{Query: query, End: l.pl.priorTokenEnd, Delimiter: l.current.pos}
+	if hint := l.pl.forSourceHint; hint.loop == raw.Delimiter && hint.rejected.Pos.Character != 0 {
 		raw.rejectedCursor = hint
-		l.plForSourceHint = plForSourceHint{}
+		l.pl.forSourceHint = plForSourceHint{}
 	}
 	return raw
 }
 
 func (l *lexer) plAmbiguousForSource(head lexeme, cursor *PLCursorStatement) *PLQueryLoop {
-	hint := l.plForSourceHint
+	hint := l.pl.forSourceHint
 	if !hint.namedSuffix() {
-		l.plForSourceHint = plForSourceHint{}
+		l.pl.forSourceHint = plForSourceHint{}
 	}
 	name := Identifier{Text: head.text, Pos: head.pos}
 	cursor.Action = PLForCursor
@@ -282,7 +282,7 @@ func VisitPLQueryLoopTargets(source string, start Position, loop *PLQueryLoop, p
 	s := plCompoundScanner{lexer: lexer{
 		input: source[:loop.End.Offset], offset: start.Offset,
 		positionOffset: start.Offset, positionCharacters: start.Character - 1,
-		options: Options{StandardConformingStrings: true}, plMode: true,
+		options: Options{StandardConformingStrings: true}, pl: plLexerState{mode: true},
 	}}
 	if token := s.next(); token.code != FOR || token.lexeme.pos != start {
 		return errPLQueryLoopTargetSource
@@ -535,49 +535,49 @@ const (
 )
 
 func (l *lexer) plBeginExpression(boundary plExpressionBoundary) {
-	l.plBoundary = boundary
-	l.plBoundaryDepth, l.plBoundaryTokens, l.plBoundaryHit = 0, 0, 0
-	l.plExpression = true
-	l.plThen = boundary == plThenBoundary || boundary == plWhenItemBoundary
+	l.pl.boundary = boundary
+	l.pl.boundaryDepth, l.pl.boundaryTokens, l.pl.boundaryHit = 0, 0, 0
+	l.pl.expression = true
+	l.pl.then = boundary == plThenBoundary || boundary == plWhenItemBoundary
 }
 
 // Only parentheses/brackets protect procedural delimiters. SQL CASE nesting
 // does not: the ordinary scalar grammar must reject an incomplete expression
 // when the first depth-zero procedural terminal reaches it.
 func (l *lexer) plExpressionToken(token rawToken) rawToken {
-	if l.plBoundary == plNoBoundary {
+	if l.pl.boundary == plNoBoundary {
 		return token
 	}
-	if l.plBoundaryDepth == 0 {
+	if l.pl.boundaryDepth == 0 {
 		code := 0
 		switch {
-		case (l.plBoundary == plDynamicCommandBoundary || l.plBoundary == plDynamicUsingBoundary) && token.code == INTO:
+		case (l.pl.boundary == plDynamicCommandBoundary || l.pl.boundary == plDynamicUsingBoundary) && token.code == INTO:
 			code = PL_DYNAMIC_INTO
-		case l.plBoundary == plDynamicCommandBoundary && token.code == USING:
+		case l.pl.boundary == plDynamicCommandBoundary && token.code == USING:
 			code = PL_DYNAMIC_USING
-		case l.plBoundary == plDynamicUsingBoundary && token.code == ',':
+		case l.pl.boundary == plDynamicUsingBoundary && token.code == ',':
 			code = PL_DYNAMIC_COMMA
-		case (l.plBoundary == plDynamicCommandBoundary || l.plBoundary == plDynamicUsingBoundary) && token.code == ';':
+		case (l.pl.boundary == plDynamicCommandBoundary || l.pl.boundary == plDynamicUsingBoundary) && token.code == ';':
 			code = ';'
-		case l.plBoundary == plRangeLowerBoundary && token.code == DOT_DOT:
+		case l.pl.boundary == plRangeLowerBoundary && token.code == DOT_DOT:
 			code = DOT_DOT
-		case l.plBoundary == plRangeUpperBoundary && l.previousToken != '.' && token.lexeme.keyword != nil && token.lexeme.text == "by":
+		case l.pl.boundary == plRangeUpperBoundary && l.previousToken != '.' && token.lexeme.keyword != nil && token.lexeme.text == "by":
 			code = PL_BY
-		case token.code == THEN && (l.plBoundary == plThenBoundary || l.plBoundary == plWhenItemBoundary):
+		case token.code == THEN && (l.pl.boundary == plThenBoundary || l.pl.boundary == plWhenItemBoundary):
 			code = PL_THEN
-		case token.code == WHEN && l.plBoundary == plWhenBoundary:
+		case token.code == WHEN && l.pl.boundary == plWhenBoundary:
 			code = PL_WHEN
-		case token.code == ',' && l.plBoundary == plWhenItemBoundary:
+		case token.code == ',' && l.pl.boundary == plWhenItemBoundary:
 			code = PL_WHEN_COMMA
-		case token.code == ',' && (l.plBoundary == plMessageBoundary || l.plBoundary == plOptionBoundary):
+		case token.code == ',' && (l.pl.boundary == plMessageBoundary || l.pl.boundary == plOptionBoundary):
 			code = PL_MESSAGE_COMMA
-		case token.code == USING && l.plBoundary == plMessageBoundary:
+		case token.code == USING && l.pl.boundary == plMessageBoundary:
 			code = PL_RAISE_USING
-		case token.code == ';' && (l.plBoundary == plMessageBoundary || l.plBoundary == plOptionBoundary):
+		case token.code == ';' && (l.pl.boundary == plMessageBoundary || l.pl.boundary == plOptionBoundary):
 			code = ';'
-		case token.code == ';' && l.plBoundary == plSemicolonBoundary:
+		case token.code == ';' && l.pl.boundary == plSemicolonBoundary:
 			code = ';'
-		case (l.plBoundary == plLoopBoundary || l.plBoundary == plRangeUpperBoundary) &&
+		case (l.pl.boundary == plLoopBoundary || l.pl.boundary == plRangeUpperBoundary) &&
 			l.previousToken != '.' &&
 			(token.lexeme.keyword != nil || token.code == IDENT) &&
 			!quotedIdentifierLexeme(token.lexeme) &&
@@ -586,22 +586,22 @@ func (l *lexer) plExpressionToken(token rawToken) rawToken {
 		}
 		if code != 0 {
 			token.code = code
-			token.lexeme.plOperandEnd = l.plLastTokenEnd
+			token.lexeme.plOperandEnd = l.pl.lastTokenEnd
 			if code == PL_LOOP {
-				l.plForeachSource = Position{}
+				l.pl.foreachSource = Position{}
 			}
-			l.plBoundaryHit, l.plBoundary = code, plNoBoundary
-			l.plExpression = false
+			l.pl.boundaryHit, l.pl.boundary = code, plNoBoundary
+			l.pl.expression = false
 			return token
 		}
 	}
-	l.plBoundaryTokens++
+	l.pl.boundaryTokens++
 	switch token.code {
 	case '(', '[':
-		l.plBoundaryDepth++
+		l.pl.boundaryDepth++
 	case ')', ']':
-		if l.plBoundaryDepth > 0 {
-			l.plBoundaryDepth--
+		if l.pl.boundaryDepth > 0 {
+			l.pl.boundaryDepth--
 		}
 	}
 	return token
@@ -656,7 +656,7 @@ type PLConditional struct {
 }
 
 func (l *lexer) plParsedExpression(raw Expr) PLExpression {
-	return PLExpression{Expression: raw, End: l.plPriorTokenEnd, Delimiter: l.current.pos}
+	return PLExpression{Expression: raw, End: l.pl.priorTokenEnd, Delimiter: l.current.pos}
 }
 
 // The predecessor is supplied by grammar, so transparent grouping in the SQL
@@ -686,7 +686,7 @@ func (l *lexer) plSourceStart(end, delimiter Position, predecessor lexeme) Posit
 		input: l.input[:delimiter.Offset], offset: predecessor.pos.Offset,
 		positionOffset: predecessor.pos.Offset, positionCharacters: predecessor.pos.Character - 1,
 		options: Options{StandardConformingStrings: true},
-		plMode:  true,
+		pl:      plLexerState{mode: true},
 	}
 	probe.nextRaw()
 	first := probe.nextRaw()
@@ -715,39 +715,39 @@ func ParsePLpgSQL(source string, returns PLReturnPolicy) (*PLBlock, error) {
 	if offset := strings.IndexByte(source, 0); offset >= 0 {
 		return nil, PLPositionError("42601", "NUL in SQL", Position{Offset: offset, Character: utf8.RuneCountInString(source[:offset]) + 1})
 	}
-	l := &lexer{input: source, options: Options{StandardConformingStrings: true}, plEntry: true, plMode: true, plReturnPolicy: returns}
+	l := &lexer{input: source, options: Options{StandardConformingStrings: true}, pl: plLexerState{entry: true, mode: true, returnPolicy: returns}}
 	if parseLexer(l) != 0 || l.err != nil {
 		if l.inPLReturnQuery() {
 			return nil, l.plReturnQueryError()
 		}
 		if diagnostic, ok := l.err.(*sqlstate.Error); ok && diagnostic.Code == "42601" {
 			copy := *diagnostic
-			if l.plBoundaryHit != 0 && l.previousToken == l.plBoundaryHit {
-				if l.plBoundaryTokens == 0 {
+			if l.pl.boundaryHit != 0 && l.previousToken == l.pl.boundaryHit {
+				if l.pl.boundaryTokens == 0 {
 					copy.Message = fmt.Sprintf("missing expression at or near %q", strings.ToUpper(l.current.text))
 				} else {
 					copy.Message = "syntax error at end of input"
-					copy.Position = strconv.Itoa(l.plPriorTokenEnd.Character)
+					copy.Position = strconv.Itoa(l.pl.priorTokenEnd.Character)
 				}
 				return nil, &copy
 			}
-			if l.plThen && (l.current.text == ";" || l.current.text == "") {
+			if l.pl.then && (l.current.text == ";" || l.current.text == "") {
 				copy.Message = "missing \"THEN\" at end of SQL expression"
 				return nil, &copy
 			}
-			if l.plBoundary == plLoopBoundary && (l.current.text == ";" || l.current.text == "") {
+			if l.pl.boundary == plLoopBoundary && (l.current.text == ";" || l.current.text == "") {
 				copy.Message = "missing \"LOOP\" at end of SQL expression"
 				return nil, &copy
 			}
-			if l.plExpression && l.current.text == ";" {
+			if l.pl.expression && l.current.text == ";" {
 				copy.Message = "syntax error at end of input"
-				copy.Position = strconv.Itoa(l.plPriorTokenEnd.Character)
+				copy.Position = strconv.Itoa(l.pl.priorTokenEnd.Character)
 				return nil, &copy
 			}
 		}
 		return nil, l.err
 	}
-	return l.plResult, nil
+	return l.pl.result, nil
 }
 
 func (l *lexer) plBlock(label Identifier, declarations []PLDeclaration, statements []PLStatement, end Identifier, pos Position) *PLBlock {
@@ -784,8 +784,8 @@ func (l *lexer) plBareTarget(target Expr) {
 
 func (l *lexer) plAssignment(target Expr, operator lexeme, value PLExpression) *PLStatement {
 	value = l.plBoundExpression(value, operator)
-	head := l.plInvalidAssignKeyword
-	l.plInvalidAssignKeyword = ""
+	head := l.pl.invalidAssignKeyword
+	l.pl.invalidAssignKeyword = ""
 	return &PLStatement{
 		Target: target, Expression: value.Expression, Pos: target.SourcePosition(),
 		ExpressionStart: value.Start, ExpressionEnd: value.End, ExpressionDelimiter: value.Delimiter,

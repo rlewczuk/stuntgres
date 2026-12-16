@@ -166,11 +166,11 @@ func parseWithOptions(query string, options Options, readonlyRecipe bool) ([]Sta
 func (l *lexer) validateInsertValues(values *ValuesQuery) bool {
 	// Stored procedural SQL and rule actions retain full expression syntax;
 	// their binders resolve lexical/pseudo rows rather than input-only cells.
-	if l.ruleDefinition || l.plMode {
+	if l.ruleDefinition || l.pl.mode {
 		return true
 	}
 	replay := &lexer{input: l.input, offset: values.Pos.Offset + len("values"), options: l.options,
-		backslashEscapes: l.backslashEscapes, insertScalarEntry: true, insertScalarEnd: values.rowEnd, routineBodyDepth: l.routineBodyDepth}
+		backslashEscapes: l.backslashEscapes, insertScalarEntry: true, insertScalarEnd: values.rowEnd, routine: routineScanState{bodyDepth: l.routine.bodyDepth}}
 	if parseLexer(replay) != 0 || replay.err != nil {
 		l.err = replay.err
 		return false
@@ -457,7 +457,7 @@ func (l *lexer) syntax(tok lexeme) {
 }
 
 func (l *lexer) Error(_ string) {
-	if l.err == nil && l.plMode {
+	if l.err == nil && l.pl.mode {
 		if l.inPLReturnQuery() {
 			tok := l.current
 			if l.previousToken == ';' {
@@ -472,8 +472,8 @@ func (l *lexer) Error(_ string) {
 		if l.plForeachDiagnostic() {
 			return
 		}
-		if l.plAssignmentHead.pos.Character != 0 {
-			l.syntax(l.plAssignmentHead)
+		if l.pl.assignmentHead.pos.Character != 0 {
+			l.syntax(l.pl.assignmentHead)
 			return
 		}
 	}
@@ -582,8 +582,8 @@ func ordinaryCastFunction(callee lexeme) bool {
 func (l *lexer) castFunction(callee, opener lexeme) bool {
 	if ordinaryCastFunction(callee) {
 		if (callee.text == "date" || callee.text == "timestamptz" || callee.text == "timetz") && l.temporalLiteralAhead() {
-			l.genericModifier = true
-			l.dateLiteralModifier = true
+			l.modifiers.generic = true
+			l.modifiers.dateLiteral = true
 		}
 		return true
 	}
@@ -719,14 +719,14 @@ func floatType(l sqlLexer, name, precision lexeme) (TypeName, bool) {
 	if n <= 24 {
 		raw.Name = "float4"
 	}
-	if l.(*lexer).typeInputMode || l.(*lexer).securityLabelSyntax {
+	if l.(*lexer).typeInput.mode || l.(*lexer).securityLabelSyntax {
 		raw.System = true
 	}
 	return raw, true
 }
 
 func temporalPrecision(l sqlLexer, tok lexeme, negative bool) (TypeName, bool) {
-	if l.(*lexer).characterPrecision && (negative || tok.numeric) {
+	if l.(*lexer).modifiers.characterPrecision && (negative || tok.numeric) {
 		l.(*lexer).syntax(tok)
 		return TypeName{}, false
 	}
@@ -786,7 +786,7 @@ func typeModifierHead(l sqlLexer, tok, open lexeme, qualified bool) (TypeName, b
 		l.(*lexer).syntax(open)
 		return TypeName{}, false
 	}
-	if l.(*lexer).typeInputMode || l.(*lexer).operatorDDL || l.(*lexer).securityLabelSyntax {
+	if l.(*lexer).typeInput.mode || l.(*lexer).operatorDDL || l.(*lexer).securityLabelSyntax {
 		raw = inputColumnType(l, tok)
 		if qualified ||
 			raw.Quoted ||
@@ -803,49 +803,49 @@ func typeModifierHead(l sqlLexer, tok, open lexeme, qualified bool) (TypeName, b
 				l.(*lexer).securityLabelModifiers = true
 				return raw, true
 			}
-			l.(*lexer).characterGeneric = true
-			l.(*lexer).genericModifier = true
-			l.(*lexer).multipleModifiers = true
-			l.(*lexer).bitModifier = true
+			l.(*lexer).modifiers.characterGeneric = true
+			l.(*lexer).modifiers.generic = true
+			l.(*lexer).modifiers.multiple = true
+			l.(*lexer).modifiers.bit = true
 			return raw, true
 		}
 	}
 	if raw.Name == "bit" || raw.Name == "varbit" || raw.Name == "bit varying" {
-		l.(*lexer).bitModifier = true
-		l.(*lexer).characterGeneric = true
-		l.(*lexer).genericModifier = true
-		l.(*lexer).multipleModifiers = true
+		l.(*lexer).modifiers.bit = true
+		l.(*lexer).modifiers.characterGeneric = true
+		l.(*lexer).modifiers.generic = true
+		l.(*lexer).modifiers.multiple = true
 		return raw, true
 	}
 	if qualified {
 		// Only catalog resolution can distinguish a builtin-spelled user domain.
-		l.(*lexer).genericModifier = true
-		l.(*lexer).multipleModifiers = true
+		l.(*lexer).modifiers.generic = true
+		l.(*lexer).modifiers.multiple = true
 		return raw, true
 	}
 	if tok.keyword != nil && tok.text == "float" {
-		l.(*lexer).floatPrecision = true
+		l.(*lexer).modifiers.floatPrecision = true
 		return raw, true
 	}
 	if !raw.Quoted && (raw.Name == "char" || raw.Name == "character" || raw.Name == "varchar" || raw.Name == "character varying") {
-		l.(*lexer).characterPrecision = true
-		l.(*lexer).multipleModifiers = false
+		l.(*lexer).modifiers.characterPrecision = true
+		l.(*lexer).modifiers.multiple = false
 		return raw, true
 	}
 	if raw.Name == "bpchar" || raw.Name == "varchar" || raw.Name == "text" || raw.Name == "name" || raw.Quoted && raw.Name == "char" {
-		l.(*lexer).characterGeneric = true
-		l.(*lexer).genericModifier = true
-		l.(*lexer).multipleModifiers = true
+		l.(*lexer).modifiers.characterGeneric = true
+		l.(*lexer).modifiers.generic = true
+		l.(*lexer).modifiers.multiple = true
 		return raw, true
 	}
 	if raw.Name == "timestamptz" || raw.Name == "timetz" {
-		l.(*lexer).multipleModifiers = false
+		l.(*lexer).modifiers.multiple = false
 		return raw, true
 	}
 	switch raw.Name {
 	case "smallserial", "serial2", "serial", "serial4", "bigserial", "serial8":
-		l.(*lexer).genericModifier = true
-		l.(*lexer).multipleModifiers = true
+		l.(*lexer).modifiers.generic = true
+		l.(*lexer).modifiers.multiple = true
 		return raw, true
 	}
 	switch raw.Name {
@@ -874,8 +874,8 @@ func typeModifierHead(l sqlLexer, tok, open lexeme, qualified bool) (TypeName, b
 		l.(*lexer).failAt("0A000", "type modifiers are unsupported", open.pos.Offset)
 		return TypeName{}, false
 	}
-	l.(*lexer).genericModifier = true
-	l.(*lexer).multipleModifiers = raw.Name != "bytea" && raw.Name != "date" && raw.Name != "timestamp" && raw.Name != "time"
+	l.(*lexer).modifiers.generic = true
+	l.(*lexer).modifiers.multiple = raw.Name != "bytea" && raw.Name != "date" && raw.Name != "timestamp" && raw.Name != "time"
 	return raw, true
 }
 

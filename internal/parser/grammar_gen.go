@@ -22387,24 +22387,24 @@ sqldefault:
 	case 2:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).typeInputResult = standaloneDeclaration(sqlDollar[2].typ)
+			sqllex.(*lexer).typeInput.result = standaloneDeclaration(sqlDollar[2].typ)
 		}
 	case 3:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			typ := standaloneDeclaration(sqlDollar[3].typ)
 			typ.Setof = true
-			sqllex.(*lexer).typeInputResult = typ
+			sqllex.(*lexer).typeInput.result = typ
 		}
 	case 4:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqllex.(*lexer).plResult = sqlDollar[2].plBlock
+			sqllex.(*lexer).pl.result = sqlDollar[2].plBlock
 		}
 	case 5:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).plTargetsResult = sqlDollar[2].row
+			sqllex.(*lexer).pl.targetsResult = sqlDollar[2].row
 		}
 	case 6:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -22426,10 +22426,10 @@ sqldefault:
 			if sqllex.(*lexer).securityLabelSyntax {
 				sqllex.(*lexer).securityLabelModifiers = true
 			} else {
-				sqllex.(*lexer).characterGeneric = true
-				sqllex.(*lexer).genericModifier = true
-				sqllex.(*lexer).multipleModifiers = true
-				sqllex.(*lexer).bitModifier = true
+				sqllex.(*lexer).modifiers.characterGeneric = true
+				sqllex.(*lexer).modifiers.generic = true
+				sqllex.(*lexer).modifiers.multiple = true
+				sqllex.(*lexer).modifiers.bit = true
 			}
 		}
 	case 9:
@@ -24419,14 +24419,14 @@ sqldefault:
 		{
 			if sqlDollar[2].identityMode != IdentityAlways {
 				l := sqllex.(*lexer)
-				l.failAt("42601", "for a generated column, GENERATED ALWAYS must be specified", l.generationModePos.Offset)
+				l.failAt("42601", "for a generated column, GENERATED ALWAYS must be specified", l.generation.modePos.Offset)
 				return 1
 			}
 			expression := sqlDollar[5].expr
-			if restriction := sqllex.(*lexer).generationCompletedRestriction; restriction != nil {
+			if restriction := sqllex.(*lexer).generation.completedRestriction; restriction != nil {
 				expression = ForbiddenGenerationExpr{*restriction}
 			}
-			sqlVAL.generation = &GenerationDefinition{Expression: expression, Mode: sqlDollar[2].identityMode, Kind: GenerationDefinitionKind(sqlDollar[7].tok.text), Pos: sqlDollar[1].tok.pos, ModePos: sqllex.(*lexer).generationModePos}
+			sqlVAL.generation = &GenerationDefinition{Expression: expression, Mode: sqlDollar[2].identityMode, Kind: GenerationDefinitionKind(sqlDollar[7].tok.text), Pos: sqlDollar[1].tok.pos, ModePos: sqllex.(*lexer).generation.modePos}
 		}
 	case 558:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -24903,13 +24903,13 @@ sqldefault:
 	case 675:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineResultType = true
+			sqllex.(*lexer).routine.resultType = true
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 676:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineResultType = true
+			sqllex.(*lexer).routine.resultType = true
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 677:
@@ -28448,7 +28448,7 @@ sqldefault:
 	case 1316:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1317:
@@ -28500,7 +28500,7 @@ sqldefault:
 	case 1326:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1327:
@@ -28526,13 +28526,13 @@ sqldefault:
 	case 1331:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
 		{
-			sqllex.(*lexer).plStatementBoundaryPending = true
+			sqllex.(*lexer).pl.statementBoundaryPending = true
 			sqlVAL.plStatements = nil
 		}
 	case 1332:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqllex.(*lexer).plStatementBoundaryPending = true
+			sqllex.(*lexer).pl.statementBoundaryPending = true
 			sqlVAL.plStatements = sqlDollar[1].plStatements
 		}
 	case 1333:
@@ -28557,7 +28557,7 @@ sqldefault:
 			if next := sqlDollar[2].plStatement.ReturnNext; next != nil && next.Expression == nil {
 				next.BareTerminator = sqlDollar[3].tok.pos
 			}
-			l.plStatementBoundaryPending = true
+			l.pl.statementBoundaryPending = true
 			sqlVAL.plStatements = append(sqlDollar[1].plStatements, *sqlDollar[2].plStatement)
 		}
 	case 1334:
@@ -28570,7 +28570,7 @@ sqldefault:
 			}
 			next.Pos = sqlDollar[2].tok.pos
 			next.SQL.finishSQL(l.input, next.Pos, sqlDollar[4].tok)
-			l.plStatementBoundaryPending = true
+			l.pl.statementBoundaryPending = true
 			sqlVAL.plStatements = append(sqlDollar[1].plStatements, next)
 		}
 	case 1335:
@@ -28744,7 +28744,7 @@ sqldefault:
 			loop.TargetCommas = sqlDollar[3].plForeach.TargetCommas
 			loop.Source = l.plBoundExpression(sqlDollar[7].plExpression, sqlDollar[6].tok)
 			loop.Body = l.plLoop(sqlDollar[1].plIdentifier, sqlDollar[9].plStatements, sqlDollar[12].plIdentifier, sqlDollar[8].tok.pos)
-			l.plAfterForeach = true
+			l.pl.afterForeach = true
 			sqlVAL.plStatement = &PLStatement{Foreach: loop, Pos: sqlDollar[2].tok.pos}
 			if l.err != nil {
 				return 1
@@ -28891,13 +28891,13 @@ sqldefault:
 	case 1383:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1384:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1385:
@@ -28908,7 +28908,7 @@ sqldefault:
 	case 1386:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.desc = true
 		}
 	case 1387:
@@ -28963,7 +28963,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plExpression = false
+			l.pl.expression = false
 			sqlVAL.plExpression = l.plParsedExpression(sqlDollar[2].selectStmt.Targets[0])
 			sqlVAL.plExpression.Alias = sqlDollar[2].selectStmt.Labels[0]
 		}
@@ -28971,13 +28971,13 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plExpression = false
+			l.pl.expression = false
 			sqlVAL.plExpression = l.plParsedExpression(sqlDollar[2].expr)
 		}
 	case 1398:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
 		{
-			sqllex.(*lexer).plExpression = true
+			sqllex.(*lexer).pl.expression = true
 		}
 	case 1399:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -29095,7 +29095,7 @@ sqldefault:
 	case 1419:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).plThen = false
+			sqllex.(*lexer).pl.then = false
 			sqlVAL.plExpression = sqlDollar[1].plExpression
 		}
 	case 1420:
@@ -29184,7 +29184,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plThen = false
+			l.pl.then = false
 			conditions := sqlDollar[2].plExpressions
 			conditions[0] = l.plBoundExpression(conditions[0], sqlDollar[1].tok)
 			sqlVAL.plExpressions = conditions
@@ -29237,7 +29237,7 @@ sqldefault:
 	case 1462:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1463:
@@ -29280,7 +29280,7 @@ sqldefault:
 	case 1470:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1471:
@@ -29302,13 +29302,13 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plExpression = false
-			sqlVAL.plQuery = plCursorQuery{Query: sqlDollar[2].selectStmt, End: l.plPriorTokenEnd, Delimiter: l.current.pos}
+			l.pl.expression = false
+			sqlVAL.plQuery = plCursorQuery{Query: sqlDollar[2].selectStmt, End: l.pl.priorTokenEnd, Delimiter: l.current.pos}
 		}
 	case 1477:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameOrQuery
+			sqllex.(*lexer).pl.nextName = plNameOrQuery
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1478:
@@ -29444,7 +29444,7 @@ sqldefault:
 	case 1502:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).plExpression = false
+			sqllex.(*lexer).pl.expression = false
 			sqlVAL.plExpression = PLExpression{Expression: sqlDollar[2].selectStmt.Targets[0], Alias: sqlDollar[2].selectStmt.Labels[0]}
 		}
 	case 1503:
@@ -29501,7 +29501,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plForeachSource = sqlDollar[1].tok.pos
+			l.pl.foreachSource = sqlDollar[1].tok.pos
 			l.plBeginExpression(plLoopBoundary)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
@@ -29537,16 +29537,16 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plExpression = true
-			l.plNextName = plNameOrCursorValue
+			l.pl.expression = true
+			l.pl.nextName = plNameOrCursorValue
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1517:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.plExpression = true
-			l.plNextName = plNameOrCursorValue
+			l.pl.expression = true
+			l.pl.nextName = plNameOrCursorValue
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1518:
@@ -29595,7 +29595,7 @@ sqldefault:
 	case 1526:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1527:
@@ -29616,13 +29616,13 @@ sqldefault:
 	case 1530:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1531:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).plNextName = plNameRequired
+			sqllex.(*lexer).pl.nextName = plNameRequired
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1532:
@@ -29698,25 +29698,25 @@ sqldefault:
 	case 1546:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineBodyDepth++
+			sqllex.(*lexer).routine.bodyDepth++
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1547:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineBodyDepth++
+			sqllex.(*lexer).routine.bodyDepth++
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1548:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineBodyDepth--
+			sqllex.(*lexer).routine.bodyDepth--
 			sqlVAL.routineStandardBody = routineStandardBody{Statements: []Statement{&Select{Targets: []Expr{sqlDollar[2].expr}, RoutineReturn: true, Pos: sqlDollar[1].tok.pos}}, Return: true}
 		}
 	case 1549:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineBodyDepth--
+			sqllex.(*lexer).routine.bodyDepth--
 			sqlVAL.routineStandardBody = routineStandardBody{Statements: sqlDollar[2].statements}
 		}
 	case 1550:
@@ -29752,7 +29752,7 @@ sqldefault:
 	case 1556:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineBodyDepth--
+			sqllex.(*lexer).routine.bodyDepth--
 			sqlVAL.stmt = &Select{Targets: []Expr{sqlDollar[2].expr}, RoutineReturn: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1557:
@@ -29764,8 +29764,8 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.routineFormalDepth = l.jsonParenDepth
-			l.routineFormalDefault = false
+			l.routine.formalDepth = l.nesting.jsonParenDepth
+			l.routine.formalDefault = false
 		}
 	case 1559:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -29842,7 +29842,7 @@ sqldefault:
 	case 1573:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqllex.(*lexer).routineResultType = true
+			sqllex.(*lexer).routine.resultType = true
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 1574:
@@ -32144,7 +32144,7 @@ sqldefault:
 				return 1
 			}
 			expression := sqlDollar[8].expr
-			if restriction := sqllex.(*lexer).generationCompletedRestriction; restriction != nil {
+			if restriction := sqllex.(*lexer).generation.completedRestriction; restriction != nil {
 				expression = ForbiddenGenerationExpr{*restriction}
 			}
 			sqlVAL.alterAction = &AlterTableAction{Column: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: SetExpression, Generation: &GenerationDefinition{Expression: expression, Pos: sqlDollar[5].tok.pos}, Pos: sqlDollar[1].tok.pos}
@@ -32659,28 +32659,28 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			sqlVAL.typ = sqlDollar[1].typ
-			sqlVAL.typ.System = sqllex.(*lexer).typeInputMode || sqllex.(*lexer).operatorDDL || sqllex.(*lexer).securityLabelSyntax
+			sqlVAL.typ.System = sqllex.(*lexer).typeInput.mode || sqllex.(*lexer).operatorDDL || sqllex.(*lexer).securityLabelSyntax
 		}
 	case 2078:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			sqlVAL.typ = sqlDollar[1].typ
-			sqlVAL.typ.System = sqllex.(*lexer).typeInputMode || sqllex.(*lexer).operatorDDL || sqllex.(*lexer).securityLabelSyntax
+			sqlVAL.typ.System = sqllex.(*lexer).typeInput.mode || sqllex.(*lexer).operatorDDL || sqllex.(*lexer).securityLabelSyntax
 		}
 	case 2079:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			if sqllex.(*lexer).floatPrecision {
+			if sqllex.(*lexer).modifiers.floatPrecision {
 				sqlVAL.typ = sqlDollar[2].typ
 				sqlVAL.typ.Pos = sqlDollar[1].typ.Pos
-				sqllex.(*lexer).floatPrecision = false
+				sqllex.(*lexer).modifiers.floatPrecision = false
 			} else {
 				sqlVAL.typ = sqlDollar[1].typ
 				sqlVAL.typ.Modifiers = sqlDollar[2].typ.Modifiers
 			}
-			sqllex.(*lexer).characterPrecision = false
-			sqllex.(*lexer).characterGeneric = false
-			sqllex.(*lexer).bitModifier = false
+			sqllex.(*lexer).modifiers.characterPrecision = false
+			sqllex.(*lexer).modifiers.characterGeneric = false
+			sqllex.(*lexer).modifiers.bit = false
 		}
 	case 2080:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -32910,7 +32910,7 @@ sqldefault:
 	case 2107:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			if !sqllex.(*lexer).multipleModifiers {
+			if !sqllex.(*lexer).modifiers.multiple {
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
 			}
@@ -33146,7 +33146,7 @@ sqldefault:
 	case 2143:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if !sqllex.(*lexer).bitModifier {
+			if !sqllex.(*lexer).modifiers.bit {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -33186,7 +33186,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
 			var ok bool
-			if sqllex.(*lexer).floatPrecision {
+			if sqllex.(*lexer).modifiers.floatPrecision {
 				sqlVAL.typ, ok = floatType(sqllex, lexeme{text: "float"}, sqlDollar[1].tok)
 			} else {
 				sqlVAL.typ, ok = temporalPrecision(sqllex, sqlDollar[1].tok, false)
@@ -33198,7 +33198,7 @@ sqldefault:
 	case 2151:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if sqllex.(*lexer).floatPrecision || sqllex.(*lexer).characterPrecision {
+			if sqllex.(*lexer).modifiers.floatPrecision || sqllex.(*lexer).modifiers.characterPrecision {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -33216,7 +33216,7 @@ sqldefault:
 	case 2153:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if sqllex.(*lexer).floatPrecision || sqllex.(*lexer).characterPrecision {
+			if sqllex.(*lexer).modifiers.floatPrecision || sqllex.(*lexer).modifiers.characterPrecision {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -33230,13 +33230,13 @@ sqldefault:
 				return 1
 			}
 			sqlVAL.typ.Modifiers[0].UnaryPlus = true
-			sqlVAL.typ.Modifiers[0].NonSimple = sqllex.(*lexer).bitModifier
+			sqlVAL.typ.Modifiers[0].NonSimple = sqllex.(*lexer).modifiers.bit
 			sqlVAL.typ.Modifiers[0].Pos = sqlDollar[1].tok.pos
 		}
 	case 2155:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if !sqllex.(*lexer).characterGeneric {
+			if !sqllex.(*lexer).modifiers.characterGeneric {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -33245,7 +33245,7 @@ sqldefault:
 	case 2156:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if !sqllex.(*lexer).characterGeneric {
+			if !sqllex.(*lexer).modifiers.characterGeneric {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -33254,7 +33254,7 @@ sqldefault:
 	case 2157:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if !sqllex.(*lexer).bitModifier {
+			if !sqllex.(*lexer).modifiers.bit {
 				sqllex.(*lexer).syntax(sqlDollar[1].tok)
 				return 1
 			}
@@ -34188,13 +34188,13 @@ sqldefault:
 		{
 			restriction := GenerationRestriction{Code: "42P20", Message: "window functions are not allowed in column generation expressions", Pos: sqlDollar[1].expr.SourcePosition()}
 			l := sqllex.(*lexer)
-			if l.generationRestriction == nil {
-				l.generationRestriction = &restriction
+			if l.generation.restriction == nil {
+				l.generation.restriction = &restriction
 			} else {
-				*l.generationRestriction = restriction
+				*l.generation.restriction = restriction
 			}
-			if l.generationDepth == 0 {
-				l.generationCompletedRestriction = l.generationRestriction
+			if l.generation.depth == 0 {
+				l.generation.completedRestriction = l.generation.restriction
 			}
 			sqlVAL.expr = ForbiddenGenerationExpr{restriction}
 		}
@@ -34839,7 +34839,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			if restriction := l.generationRestriction; restriction != nil && restriction.Pos == sqlDollar[3].tok.pos {
+			if restriction := l.generation.restriction; restriction != nil && restriction.Pos == sqlDollar[3].tok.pos {
 				restriction.Pos = sqlDollar[1].tok.pos
 			}
 			sqlVAL.expr = FunctionExpr{Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, {Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}, Args: sqlDollar[4].call.Args, ArgNames: sqlDollar[4].call.ArgNames, Variadic: sqlDollar[4].call.Variadic, ResolutionOnly: sqlDollar[3].tok.resolutionOnly, Pos: sqlDollar[1].tok.pos}
@@ -35134,8 +35134,8 @@ sqldefault:
 		{
 			sqlVAL.typ = TypeName{Name: sqlDollar[3].tok.text, Quoted: columnType(sqlDollar[3].tok).Quoted, Schema: &Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos, Parts: []Identifier{{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, {Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}
 			if sqlDollar[1].tok.text == "pg_catalog" && (sqlDollar[3].tok.text == "timestamptz" || sqlDollar[3].tok.text == "timetz") && sqllex.(*lexer).temporalLiteralAhead() {
-				sqllex.(*lexer).genericModifier = true
-				sqllex.(*lexer).dateLiteralModifier = true
+				sqllex.(*lexer).modifiers.generic = true
+				sqllex.(*lexer).modifiers.dateLiteral = true
 			}
 		}
 	case 2515:
@@ -37584,14 +37584,14 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 2954:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 2955:
@@ -37747,21 +37747,21 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Parse: true})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Parse: true})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 2984:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Serialize: true})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Serialize: true})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 2985:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Exists: true})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Exists: true})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 2986:
@@ -37858,35 +37858,35 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Construct: sqlDollar[1].tok.text})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Construct: sqlDollar[1].tok.text})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3004:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Construct: sqlDollar[1].tok.text})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Construct: sqlDollar[1].tok.text})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3005:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Construct: sqlDollar[1].tok.text})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Construct: sqlDollar[1].tok.text})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3006:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Construct: sqlDollar[1].tok.text})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Construct: sqlDollar[1].tok.text})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3007:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Construct: sqlDollar[1].tok.text})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Construct: sqlDollar[1].tok.text})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3008:
@@ -37990,36 +37990,36 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3028:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
-			l.jsonObjectFirst = true
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonObjectFirst = true
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3029:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3030:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3031:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3032:
@@ -38204,8 +38204,8 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
-			l.jsonFunctionDepths = append(l.jsonFunctionDepths, l.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonFunctionDepths = append(l.nesting.jsonFunctionDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3063:
@@ -38401,7 +38401,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.xmlDepths = append(l.xmlDepths, xmlLexical{Depth: l.jsonParenDepth, Table: true})
+			l.nesting.xmlDepths = append(l.nesting.xmlDepths, xmlLexical{Depth: l.nesting.jsonParenDepth, Table: true})
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3096:
@@ -38508,9 +38508,9 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonTableDepths = append(l.jsonTableDepths, l.jsonParenDepth)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
-			l.jsonFunctionDepths = append(l.jsonFunctionDepths, l.jsonParenDepth)
+			l.nesting.jsonTableDepths = append(l.nesting.jsonTableDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonFunctionDepths = append(l.nesting.jsonFunctionDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3116:
@@ -38536,9 +38536,9 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			l := sqllex.(*lexer)
-			l.jsonTableDepths = append(l.jsonTableDepths, l.jsonParenDepth)
-			l.jsonAggregateDepths = append(l.jsonAggregateDepths, l.jsonParenDepth)
-			l.jsonFunctionDepths = append(l.jsonFunctionDepths, l.jsonParenDepth)
+			l.nesting.jsonTableDepths = append(l.nesting.jsonTableDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonAggregateDepths = append(l.nesting.jsonAggregateDepths, l.nesting.jsonParenDepth)
+			l.nesting.jsonFunctionDepths = append(l.nesting.jsonFunctionDepths, l.nesting.jsonParenDepth)
 			sqlVAL.tok = sqlDollar[1].tok
 		}
 	case 3120:

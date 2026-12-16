@@ -62,12 +62,12 @@ func (l *lexer) jsonKeywordToken(token *rawToken) {
 
 // jsonArgumentToken applies the rules for tokens inside JSON aggregate and JSON function argument lists.
 func (l *lexer) jsonArgumentToken(token *rawToken) {
-	firstObjectInput := l.jsonObjectFirst
-	l.jsonObjectFirst = false
-	if len(l.jsonAggregateDepths) > 0 && l.jsonParenDepth == l.jsonAggregateDepths[len(l.jsonAggregateDepths)-1] && token.lexeme.keyword != nil {
+	firstObjectInput := l.nesting.jsonObjectFirst
+	l.nesting.jsonObjectFirst = false
+	if len(l.nesting.jsonAggregateDepths) > 0 && l.nesting.jsonParenDepth == l.nesting.jsonAggregateDepths[len(l.nesting.jsonAggregateDepths)-1] && token.lexeme.keyword != nil {
 		if token.code == SELECT {
-			if len(l.jsonQueryDepths) == 0 || l.jsonQueryDepths[len(l.jsonQueryDepths)-1] != l.jsonParenDepth {
-				l.jsonQueryDepths = append(l.jsonQueryDepths, l.jsonParenDepth)
+			if len(l.nesting.jsonQueryDepths) == 0 || l.nesting.jsonQueryDepths[len(l.nesting.jsonQueryDepths)-1] != l.nesting.jsonParenDepth {
+				l.nesting.jsonQueryDepths = append(l.nesting.jsonQueryDepths, l.nesting.jsonParenDepth)
 			}
 		}
 		if !firstObjectInput {
@@ -100,8 +100,8 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 			case "absent", "null":
 				next := l.peekRaw()
 				if next.code == ON &&
-					(len(l.jsonQueryDepths) == 0 || l.jsonQueryDepths[len(l.jsonQueryDepths)-1] != l.jsonParenDepth) &&
-					(len(l.jsonFunctionDepths) == 0 || l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] != l.jsonParenDepth) {
+					(len(l.nesting.jsonQueryDepths) == 0 || l.nesting.jsonQueryDepths[len(l.nesting.jsonQueryDepths)-1] != l.nesting.jsonParenDepth) &&
+					(len(l.nesting.jsonFunctionDepths) == 0 || l.nesting.jsonFunctionDepths[len(l.nesting.jsonFunctionDepths)-1] != l.nesting.jsonParenDepth) {
 					if token.lexeme.text == "absent" {
 						token.code = JSON_ABSENT
 					} else {
@@ -111,28 +111,28 @@ func (l *lexer) jsonArgumentToken(token *rawToken) {
 			}
 		}
 	}
-	if len(l.jsonFunctionDepths) > 0 &&
-		l.jsonParenDepth == l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] &&
+	if len(l.nesting.jsonFunctionDepths) > 0 &&
+		l.nesting.jsonParenDepth == l.nesting.jsonFunctionDepths[len(l.nesting.jsonFunctionDepths)-1] &&
 		token.lexeme.keyword != nil &&
 		l.previousToken != int('.') &&
 		l.previousToken != AS {
 		switch token.lexeme.text {
 		case "columns":
-			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
+			if len(l.nesting.jsonTableDepths) > 0 && l.nesting.jsonTableDepths[len(l.nesting.jsonTableDepths)-1] == l.nesting.jsonParenDepth {
 				next := l.peekRaw()
 				if next.code == int('(') {
 					token.code = JSON_COLUMNS
 				}
 			}
 		case "nested":
-			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
+			if len(l.nesting.jsonTableDepths) > 0 && l.nesting.jsonTableDepths[len(l.nesting.jsonTableDepths)-1] == l.nesting.jsonParenDepth {
 				next := l.peekRaw()
 				if next.code == STRING || next.lexeme.keyword != nil && next.lexeme.text == "path" {
 					token.code = JSON_NESTED
 				}
 			}
 		case "path":
-			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
+			if len(l.nesting.jsonTableDepths) > 0 && l.nesting.jsonTableDepths[len(l.nesting.jsonTableDepths)-1] == l.nesting.jsonParenDepth {
 				next := l.peekRaw()
 				if next.code == STRING {
 					token.code = JSON_PATH

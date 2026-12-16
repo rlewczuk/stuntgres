@@ -18,7 +18,7 @@ func ParseTypeName(ctx context.Context, input string, notice func(sqlstate.Error
 	if strings.Trim(input, " \t\n\r\f\v") == "" {
 		return TypeName{}, invalidTypeName(input)
 	}
-	l := &lexer{input: input, options: Options{Context: ctx, StandardConformingStrings: true}, typeInputEntry: true, typeInputMode: true, typeInputNotice: notice}
+	l := &lexer{input: input, options: Options{Context: ctx, StandardConformingStrings: true}, typeInput: typeInputState{entry: true, mode: true, notice: notice}}
 	if parseLexer(l) != 0 || l.err != nil {
 		var diagnostic *sqlstate.Error
 		if errors.As(l.err, &diagnostic) {
@@ -28,10 +28,10 @@ func ParseTypeName(ctx context.Context, input string, notice func(sqlstate.Error
 		}
 		return TypeName{}, l.err
 	}
-	if l.typeInputResult.Setof {
+	if l.typeInput.result.Setof {
 		return TypeName{}, invalidTypeName(input)
 	}
-	return l.typeInputResult, nil
+	return l.typeInput.result, nil
 }
 
 func invalidTypeName(input string) error {
@@ -39,7 +39,7 @@ func invalidTypeName(input string) error {
 }
 
 func inputColumnType(l sqlLexer, tok lexeme) TypeName {
-	if !l.(*lexer).typeInputMode && !l.(*lexer).securityLabelSyntax {
+	if !l.(*lexer).typeInput.mode && !l.(*lexer).securityLabelSyntax {
 		raw := columnType(tok)
 		if l.(*lexer).operatorDDL {
 			// Name extraction needs original components even where declaration

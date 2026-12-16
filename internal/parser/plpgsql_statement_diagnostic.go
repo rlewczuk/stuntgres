@@ -4,7 +4,7 @@ package parser
 // failure-only probe. Assignment operators clear that provenance before their
 // scalar operands are read. Nothing here returns syntax or admits a statement.
 func (l *lexer) plUnknownStatementDiagnostic() bool {
-	head := l.plUnknownHead
+	head := l.pl.unknownHead
 	if head.pos.Character == 0 {
 		return false
 	}

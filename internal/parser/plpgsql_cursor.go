@@ -96,7 +96,7 @@ func (l *lexer) plFixedCursorMotion(count int64, token lexeme) PLCursorMotion {
 }
 
 func (l *lexer) plCursorTargets(raw *PLCursorStatement, into lexeme) *PLCursorStatement {
-	raw.TargetsEnd, raw.TargetsDelimiter = l.plPriorTokenEnd, l.current.pos
+	raw.TargetsEnd, raw.TargetsDelimiter = l.pl.priorTokenEnd, l.current.pos
 	raw.TargetsStart = l.plSourceStart(raw.TargetsEnd, raw.TargetsDelimiter, into)
 	return raw
 }
