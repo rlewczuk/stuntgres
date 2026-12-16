@@ -13,6 +13,8 @@ import (
 
 type PageinspectProvider struct{ control catalog.ExtensionControl }
 
+func (*PageinspectProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPageinspect = &PageinspectProvider{control: catalog.ExtensionControl{Version: "1.13", Superuser: true, Relocatable: true, Comment: new("inspect the contents of database pages at a low level")}}
 
 func (p *PageinspectProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -199,7 +201,7 @@ func ValidatePageinspectCall(v catalog.Read, p *catalog.Procedure, call function
 	return nil
 }
 
-func pageinspectProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PageinspectProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(PageinspectMembers)
 	if in.slot >= id.count {

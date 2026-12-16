@@ -14,6 +14,15 @@ import (
 // not the on-disk GiST representation or the C pointer ABI.
 type btreeGiSTProvider struct{ identity byte }
 
+func (*btreeGiSTProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if btreeGiSTStorageOrigin(in.v, in.t) {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (p *btreeGiSTProvider) usesInstalledTypes(*catalog.Procedure) bool { return p == StockBtreeGiST }
+
 var StockBtreeGiST = &btreeGiSTProvider{}
 
 func (*btreeGiSTProvider) Control() catalog.ExtensionControl {
@@ -376,7 +385,7 @@ func (p *btreeGiSTProvider) SupportsDistanceRoutine(d *catalog.Procedure) bool {
 		btreeGiSTCatalog.declarations[d.Origin.Declaration].scalarDistance
 }
 
-func btreeGiSTProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*btreeGiSTProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	if !btreeGiSTCapturedInstallation(in.v, in.ext) || in.slot >= len(btreeGiSTCatalog.declarations) {
 		return procedureIdentity{}, false
 	}

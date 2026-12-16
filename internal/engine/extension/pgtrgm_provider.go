@@ -17,6 +17,23 @@ const (
 
 type pgTrgmProvider struct{ control catalog.ExtensionControl }
 
+func (*pgTrgmProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	accepted := in.i.Provider == "pg_trgm" && in.i.Version == "1.6" && len(in.i.Members) == PgTrgmMemberCount &&
+		in.slot == PgTrgmGtrgmTypeSlot && in.t.SQLType.IsGtrgm() && in.t.SQLType.Concrete() && in.t.Array != 0
+	if accepted {
+		a, ok := in.v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(in.t.Array)})
+		accepted = ok && a.SQLType != nil && !a.SQLType.Concrete() && a.Origin == nil
+	}
+	if accepted {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (p *pgTrgmProvider) usesInstalledTypes(d *catalog.Procedure) bool {
+	return pgTrgmProcedureUsesKeyType(d)
+}
+
 var StockPgTrgm = &pgTrgmProvider{control: catalog.ExtensionControl{
 	Version: "1.6", Trusted: true, Superuser: true, Relocatable: true,
 	Comment: new("text similarity measurement and index searching based on trigrams"),
@@ -173,7 +190,7 @@ func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	return nil
 }
 
-func pgTrgmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*pgTrgmProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = PgTrgmMemberCount
 	if in.ext.Provider != "pg_trgm" || in.ext.Version != "1.6" || len(in.ext.Members) != PgTrgmMemberCount {

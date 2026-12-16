@@ -13,6 +13,21 @@ import (
 // VectorProvider installs the released vector 0.8.7 scalar types.
 type VectorProvider struct{ control catalog.ExtensionControl }
 
+func (*VectorProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	accepted := false
+	for _, recipe := range vectorRecipes {
+		if in.slot == recipe.slot {
+			accepted = recipe.accept(in.t.SQLType)
+		}
+	}
+	if accepted {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (p *VectorProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 // Control implements catalog.ExtensionImplementation.
 func (p *VectorProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *VectorProvider) Versions() catalog.ExtensionVersions {

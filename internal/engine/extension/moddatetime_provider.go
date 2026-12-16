@@ -66,7 +66,7 @@ func (p *moddatetimeProvider) SupportsDMLTrigger(proc *catalog.Procedure) bool {
 		proc.Foreign == nil
 }
 
-func moddatetimeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*moddatetimeProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.signature, id.result, id.volatility, id.strict = "moddatetime", "", 2279, expr.Volatile, false

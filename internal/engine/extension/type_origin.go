@@ -4,14 +4,45 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqltype"
 )
+
+type typeOriginValidator interface {
+	checkTypeOrigin(typeOriginInput) (typeOriginCheck, error)
+}
+
+type typeOriginInput struct {
+	v         catalog.Read
+	t         *catalog.Type
+	i         *catalog.Installation
+	slot      int
+	canonical *catalog.Type
+}
+
+type typeOriginCheck uint8
+
+const (
+	typeOriginRejected typeOriginCheck = iota
+	typeOriginAccepted
+	typeOriginComplete
+)
+
+func invalidTypeOrigin() error {
+	return fmt.Errorf("stuntgres: invalid installed type declaration")
+}
+
+func installedArrayTypeOrigin(in typeOriginInput) bool {
+	if in.slot == 1 && in.t.SQLType.IsArray() && len(in.i.Members) > 0 {
+		base, ok := in.v.Type(in.i.Members[0])
+		return ok && catalog.SameInstallation(base, in.i) && base.Array == in.t.SQLType.ID() && in.t.SQLType.Element() == base.SQLType
+	}
+	return false
+}
 
 // ValidateTypeOrigin checks this surviving released declaration and its actual
 // companion/base identities. Neither current membership nor a live originating
 // extension is required. Ordinary SQL types do not acquire this capability.
 func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
-	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed type declaration") }
+	invalid := invalidTypeOrigin
 	if t == nil ||
 		t.SQLType == nil ||
 		!t.Origin.Valid(t.Address()) ||
@@ -31,83 +62,19 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	if !ok || t.Array != canonical.Array {
 		return invalid()
 	}
-	accepted := false
-	switch i.Implementation {
-	case StockDblink:
-		if err := validateDblinkTypeOrigin(v, t); err != nil {
-			return err
-		}
-		accepted = true
-	case StockHstore:
-		accepted = slot == HstoreTypeSlot && t.SQLType.IsHstore() || slot == HstoreGistKeyTypeSlot && t.SQLType.IsGhstore()
-	case StockIntarray:
-		accepted = slot == 0 && t.SQLType.IsQueryInt() || slot == 3 && t.SQLType.IsIntbigGkey()
-	case StockBtreeGiST:
-		accepted = btreeGiSTStorageOrigin(v, t)
-	case StockPgTrgm:
-		accepted = i.Provider == "pg_trgm" && i.Version == "1.6" && len(i.Members) == PgTrgmMemberCount &&
-			slot == PgTrgmGtrgmTypeSlot && t.SQLType.IsGtrgm() && t.SQLType.Concrete() && t.Array != 0
-		if accepted {
-			a, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.Array)})
-			accepted = ok && a.SQLType != nil && !a.SQLType.Concrete() && a.Origin == nil
-		}
-	case StockSeg:
-		accepted = slot == 0 && t.SQLType.IsSeg()
-	case StockCube:
-		accepted = slot == 0 && t.SQLType.IsCube()
-	case StockCitext:
-		accepted = slot == 0 && t.SQLType.IsCitext()
-	case StockVector:
-		for _, recipe := range vectorRecipes {
-			if slot == recipe.slot {
-				accepted = recipe.accept(t.SQLType)
-			}
-		}
-	case StockTablefunc:
-		if err := validateTablefuncTypeOrigin(v, t); err != nil {
-			return err
-		}
-		accepted = true
-	case StockLtree:
-		if slot == LtreeGiSTStorageTypeSlot || slot == LtreeGiSTStorageArraySlot {
-			return validateLtreeGiSTStorageOrigin(v, i, invalid)
-		}
-		for _, r := range ltreeRecipes {
-			if slot == r.slot && r.accept(t.SQLType) {
-				accepted = true
-				break
-			}
-		}
-	case StockIsn:
-		for _, r := range isnRecipes {
-			if slot == r.slot && r.accept(t.SQLType) {
-				accepted = true
-				break
-			}
-		}
-	case StockLo, StockEarthdistance:
-		if slot == 0 {
-			accepted = t.SQLType.IsDomain()
-			if accepted && i.Implementation == StockLo {
-				base, ok := v.LookupType(sqltype.Oid)
-				accepted = ok && t.SQLType.DomainBase() == base.Usage() && t.Dimensions == 0
-			}
-			if accepted && i.Implementation == StockEarthdistance {
-				base := t.SQLType.DomainBase().Type
-				current, ok := v.LookupType(base.ID())
-				accepted = ok && current == base && base.IsCube() && base.ID() == canonical.SQLType.DomainBase().Type.ID()
-				if accepted {
-					if err := validateEarthDomainChecks(t, base.Usage()); err != nil {
-						return err
-					}
-				}
-			}
-		} else if slot == 1 && t.SQLType.IsArray() && len(i.Members) > 0 {
-			base, ok := v.Type(i.Members[0])
-			accepted = ok && catalog.SameInstallation(base, i) && base.Array == t.SQLType.ID() && t.SQLType.Element() == base.SQLType
-		}
+	in := typeOriginInput{v: v, t: t, i: i, slot: slot, canonical: canonical}
+	validator, ok := i.Implementation.(typeOriginValidator)
+	if !ok {
+		return invalid()
 	}
-	if !accepted {
+	check, err := validator.checkTypeOrigin(in)
+	if err != nil {
+		return err
+	}
+	if check == typeOriginComplete {
+		return nil
+	}
+	if check != typeOriginAccepted {
 		return invalid()
 	}
 	if t.Array != 0 {

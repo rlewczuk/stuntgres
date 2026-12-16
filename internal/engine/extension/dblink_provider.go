@@ -16,6 +16,19 @@ import (
 // connection, query and notification declarations. Physical transport is a host capability.
 type DblinkProvider struct{ control catalog.ExtensionControl }
 
+func (p *DblinkProvider) ownsFixedOutputs(d *catalog.Procedure) bool {
+	return p.supportsNotifyRoutine(d)
+}
+
+func (*DblinkProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if err := validateDblinkTypeOrigin(in.v, in.t); err != nil {
+		return typeOriginRejected, err
+	}
+	return typeOriginAccepted, nil
+}
+
+func (p *DblinkProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 var StockDblink = &DblinkProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("connect to other PostgreSQL databases from within a database")}}
 
 func (p *DblinkProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -284,7 +297,7 @@ func ValidateDblinkBuildSQLUpdateCall(v catalog.Read, p *catalog.Procedure, call
 	return nil
 }
 
-func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*DblinkProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = dblinkMemberCount
 	declaration := catalog.InstalledRoutineDeclaration{Parallel: 'r'}

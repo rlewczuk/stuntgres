@@ -68,7 +68,7 @@ func (p *FuzzystrmatchProvider) ValidateProcedure(v catalog.Read, proc *catalog.
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func fuzzystrmatchProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*FuzzystrmatchProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(FuzzystrmatchMembers)
 	index := in.slot

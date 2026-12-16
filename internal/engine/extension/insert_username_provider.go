@@ -74,7 +74,7 @@ func (p *InsertUsernameProvider) Stage(stage Stage, ext *catalog.Extension, owne
 	return nil
 }
 
-func insertUsernameProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*InsertUsernameProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.result, id.volatility, id.strict = "insert_username", 2279, expr.Volatile, false

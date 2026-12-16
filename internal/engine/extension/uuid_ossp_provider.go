@@ -42,7 +42,7 @@ func (p *uuidOsspProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func uuidOsspProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*uuidOsspProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(functions.UUIDOsspMembers)
 	if in.slot >= id.count {

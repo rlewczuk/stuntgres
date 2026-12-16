@@ -10,6 +10,8 @@ import (
 
 type pgStatStatementsProvider struct{ control catalog.ExtensionControl }
 
+func (*pgStatStatementsProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgStatStatements = &pgStatStatementsProvider{control: catalog.ExtensionControl{Version: "1.12", Superuser: true, Relocatable: true, Comment: new("track planning and execution statistics of all SQL statements executed")}}
 
 func (p *pgStatStatementsProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -71,7 +73,7 @@ func pgStatStatementsDeclaration(slot int) catalog.InstalledRoutineDeclaration {
 	return catalog.InstalledRoutineDeclaration{Parallel: 's', Outputs: pgStatStatementsInfoOutputs}
 }
 
-func pgStatStatementsProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*pgStatStatementsProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 3
 	if in.ext.Version != "1.12" || in.slot >= id.count {

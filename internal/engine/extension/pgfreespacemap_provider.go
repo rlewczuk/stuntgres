@@ -14,6 +14,8 @@ import (
 
 type PgFreespaceProvider struct{ control catalog.ExtensionControl }
 
+func (*PgFreespaceProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgFreespace = &PgFreespaceProvider{control: catalog.ExtensionControl{Version: "1.3", Superuser: true, Relocatable: true, Comment: new("examine the free space map (FSM)")}}
 
 func (p *PgFreespaceProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -222,7 +224,7 @@ func (p *PgFreespaceProvider) VisitProcedureDependencies(_ catalog.Read, r *cata
 	return yield(r.Origin.Installation.Members[0])
 }
 
-func pgFreespaceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgFreespaceProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 2
 	if in.ext.Provider != "pg_freespacemap" || in.ext.Version != "1.3" || in.slot >= id.count {

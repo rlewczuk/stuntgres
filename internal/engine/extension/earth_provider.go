@@ -14,7 +14,33 @@ import (
 
 type earthdistanceProvider struct{ control catalog.ExtensionControl }
 
+func (*earthdistanceProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 {
+		accepted := in.t.SQLType.IsDomain()
+		if accepted && in.i.Implementation == StockEarthdistance {
+			base := in.t.SQLType.DomainBase().Type
+			current, ok := in.v.LookupType(base.ID())
+			accepted = ok && current == base && base.IsCube() && base.ID() == in.canonical.SQLType.DomainBase().Type.ID()
+			if accepted {
+				if err := validateEarthDomainChecks(in.t, base.Usage()); err != nil {
+					return typeOriginRejected, err
+				}
+			}
+		}
+		if accepted {
+			return typeOriginAccepted, nil
+		}
+		return typeOriginRejected, nil
+	}
+	if installedArrayTypeOrigin(in) {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
 var StockEarthdistance = &earthdistanceProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Requires: []string{"cube"}, Comment: new("calculate great-circle distances on the surface of the Earth")}}
+
+func (p *earthdistanceProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
 
 func (p *earthdistanceProvider) Control() catalog.ExtensionControl {
 	return p.control.Detached()
@@ -226,7 +252,7 @@ func validateEarthDomainChecks(d *catalog.Type, base sqltype.Usage) error {
 	return nil
 }
 
-func earthdistanceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*earthdistanceProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = EarthMemberCount
 	if in.ext.Version != "1.2" || in.slot < 2 || in.slot >= EarthMemberCount || in.slot == EarthPointOperatorSlot {

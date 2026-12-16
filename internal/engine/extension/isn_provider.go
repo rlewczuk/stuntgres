@@ -13,6 +13,24 @@ import (
 
 type IsnProvider struct{ control catalog.ExtensionControl }
 
+func (*IsnProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	for _, r := range isnRecipes {
+		if in.slot == r.slot && r.accept(in.t.SQLType) {
+			return typeOriginAccepted, nil
+		}
+	}
+	return typeOriginRejected, nil
+}
+
+func (*IsnProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	if err := ValidateIsnClassBindings(v, class); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (p *IsnProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 func (p *IsnProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *IsnProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.3"}}

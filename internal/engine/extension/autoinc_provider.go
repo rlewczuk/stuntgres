@@ -62,7 +62,7 @@ func ValidateAutoincIdentity(v catalog.Read, d *catalog.Procedure, ref ids.Objec
 	return StockAutoinc.ValidateProcedure(v, d)
 }
 
-func autoincProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*autoincProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.result, id.volatility, id.strict = "autoinc", 2279, expr.Volatile, false

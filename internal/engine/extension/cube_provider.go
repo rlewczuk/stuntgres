@@ -14,6 +14,35 @@ import (
 
 type cubeProvider struct{ control catalog.ExtensionControl }
 
+func (*cubeProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 && in.t.SQLType.IsCube() {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (*cubeProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	switch class.Origin.Declaration {
+	case 17:
+		if class.Method != 403 {
+			return fmt.Errorf("stuntgres: invalid installed cube class method")
+		}
+		if err := validateCubeClassBindings(v, class, class.Origin.Installation.Members); err != nil {
+			return err
+		}
+	case cubeGiSTClassSlot:
+		family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+		if err := validateCubeGiSTClassBindings(v, class, family); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("stuntgres: invalid installed cube class declaration")
+	}
+	return nil
+}
+
+func (p *cubeProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 func (p *cubeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *cubeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.5"}}
@@ -297,7 +326,7 @@ func (p *cubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func cubeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*cubeProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = CubeMemberCount
 	if in.ext.Version != StockCube.control.Version || in.slot < 1 || in.slot >= cubeGiSTFamilySlot {

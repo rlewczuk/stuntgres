@@ -12,6 +12,8 @@ type DictXsynProvider struct {
 	control catalog.ExtensionControl
 }
 
+func (*DictXsynProvider) templateSlots() (template, helper, members int) { return 2, 0, 4 }
+
 var StockDictXsyn = &DictXsynProvider{control: catalog.ExtensionControl{Version: "1.0", Trusted: false, Superuser: true, Relocatable: true, Comment: new("text search dictionary template for extended synonym processing")}}
 
 func (p *DictXsynProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -61,7 +63,7 @@ func (p *DictXsynProvider) validateRecipe(v catalog.Read, e *catalog.Extension) 
 	return (CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(v, dictionary)
 }
 
-func dictXsynProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*DictXsynProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 4
 	if in.ext.Provider != "dict_xsyn" || in.ext.Version != "1.0" || in.slot > 1 {

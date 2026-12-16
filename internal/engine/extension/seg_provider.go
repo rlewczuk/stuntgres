@@ -12,6 +12,23 @@ import (
 
 type SegProvider struct{ control catalog.ExtensionControl }
 
+func (*SegProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 && in.t.SQLType.IsSeg() {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (*SegProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+	if err := validateSegGiSTClassBindings(v, class, family, false); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (p *SegProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 // Control implements catalog.ExtensionImplementation.
 func (p *SegProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *SegProvider) Versions() catalog.ExtensionVersions {
@@ -83,4 +100,8 @@ func (p *SegProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 
 func (p *SegProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func (*SegProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
+	return segCitextProcedureIdentity(in)
 }

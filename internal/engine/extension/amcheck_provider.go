@@ -57,6 +57,8 @@ func amcheckDeclaration(names ...string) catalog.InstalledRoutineDeclaration {
 
 type AmcheckProvider struct{ control catalog.ExtensionControl }
 
+func (*AmcheckProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockAmcheck = &AmcheckProvider{control: catalog.ExtensionControl{
 	Version: "1.5", Superuser: true, Relocatable: true,
 	Comment: new("functions for verifying relation integrity"),
@@ -225,7 +227,7 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	return nil
 }
 
-func amcheckProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*AmcheckProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1 + len(amcheckMembers)
 	if in.slot >= id.count {

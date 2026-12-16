@@ -10,6 +10,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+type installedTypeUser interface {
+	usesInstalledTypes(*catalog.Procedure) bool
+}
+
+func usesInstalledTypes(d *catalog.Procedure) bool {
+	user, ok := d.Implementation.(installedTypeUser)
+	return ok && user.usesInstalledTypes(d)
+}
+
 // ProcedureRemapper maps the original declaration graph without resolving its
 // addresses through a newer catalog root. The memo is shared by all consumers
 // in one replacement.
@@ -247,18 +256,7 @@ func remapDescriptor(
 		} else {
 			n.Aggregate = remapOwnedAggregate(d.Aggregate, n.Address(), mapping)
 		}
-		if VectorProviderOf(&n) != nil ||
-			HstoreProviderOf(&n) != nil ||
-			LtreeProviderOf(&n) != nil ||
-			IsnProviderOf(&n) != nil ||
-			n.RangeConstructor != nil ||
-			CubeProviderOf(&n) != nil ||
-			SegProviderOf(&n) != nil ||
-			EarthdistanceProviderOf(&n) != nil ||
-			pgTrgmProcedureUsesKeyType(d) ||
-			TablefuncProviderOf(&n) != nil ||
-			DblinkProviderOf(&n) != nil ||
-			n.Implementation == StockBtreeGiST {
+		if usesInstalledTypes(d) || n.RangeConstructor != nil {
 			n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
 			var parts []string
 			i := 0
@@ -279,7 +277,7 @@ func remapDescriptor(
 			}
 		}
 		intarray := IntarrayProviderOf(d) != nil
-		if intarray || CitextProviderOf(&n) != nil {
+		if intarray || CitextProviderOf(d) != nil {
 			// Intarray's big GiST union returns its installed key type from
 			// internal-only formals; its same callback uses the type in formals.
 			citextConversion := CitextProviderOf(d) == StockCitext && (d.Signature == "1042" || d.Signature == "16" || d.Signature == "869")

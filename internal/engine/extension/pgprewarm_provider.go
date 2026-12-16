@@ -256,7 +256,7 @@ func ValidateAutoprewarmCall(v catalog.Read, p *catalog.Procedure, call function
 	return nil
 }
 
-func pgPrewarmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgPrewarmProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	if in.slot < 0 || in.slot >= len(pgPrewarmMembers) || !pgPrewarmInstallationRecipe(in.ext) {
 		return procedureIdentity{}, false
 	}

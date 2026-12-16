@@ -262,7 +262,7 @@ func IsnValidationOperation(v catalog.Read, p *catalog.Procedure) (sqltype.ISNOp
 	}
 }
 
-func isnProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*IsnProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = IsnMemberCount
 	var display catalog.RoutineDisplay

@@ -13,6 +13,8 @@ type UnaccentProvider struct {
 	control catalog.ExtensionControl
 }
 
+func (*UnaccentProvider) templateSlots() (template, helper, members int) { return 4, 2, 6 }
+
 // Control implements catalog.ExtensionImplementation.
 func (p *UnaccentProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *UnaccentProvider) Versions() catalog.ExtensionVersions {
@@ -69,7 +71,7 @@ func (p *UnaccentProvider) validateRecipe(v catalog.Read, d *catalog.Extension) 
 
 const UnaccentTemplateContext = "SQL statement \"CREATE TEXT SEARCH TEMPLATE unaccent (\n\tINIT = unaccent_init,\n\tLEXIZE = unaccent_lexize\n)\"\nextension script file \"unaccent--1.1.sql\", near line 26"
 
-func unaccentProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*UnaccentProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 6
 	if len(in.ext.Members) != id.count || in.slot > 3 {

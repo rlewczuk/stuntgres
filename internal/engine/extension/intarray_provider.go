@@ -12,6 +12,30 @@ import (
 
 type intarrayProvider struct{ control catalog.ExtensionControl }
 
+func (*intarrayProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 && in.t.SQLType.IsQueryInt() || in.slot == 3 && in.t.SQLType.IsIntbigGkey() {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
+func (*intarrayProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	if class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot {
+		// Current installation admission checks the declaration, not
+		// optional surviving family rows. A retired callback invalidates
+		// new class binding without revoking unrelated declarations.
+		if _, ok := intarrayGINClassInstallation(v, class); !ok {
+			return fmt.Errorf("stuntgres: invalid installed intarray GIN class declaration")
+		}
+	} else {
+		family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+		if err := ValidateIntarrayGiSTClassBindings(v, class, family); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Control implements catalog.ExtensionImplementation.
 func (p *intarrayProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *intarrayProvider) Versions() catalog.ExtensionVersions {
@@ -149,7 +173,7 @@ func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*intarrayProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(in.ext.Members)
 	if !ValidIntarrayMemberCount(id.count) ||

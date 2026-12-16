@@ -10,6 +10,15 @@ import (
 
 type TablefuncProvider struct{ control catalog.ExtensionControl }
 
+func (*TablefuncProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if err := validateTablefuncTypeOrigin(in.v, in.t); err != nil {
+		return typeOriginRejected, err
+	}
+	return typeOriginAccepted, nil
+}
+
+func (p *TablefuncProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 var StockTablefunc = &TablefuncProvider{control: catalog.ExtensionControl{Version: "1.0", Superuser: true, Trusted: true, Relocatable: true, Comment: new("functions that manipulate whole tables, including crosstab")}}
 
 type tablefuncMember struct {
@@ -257,7 +266,7 @@ func validateTablefuncTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	return nil
 }
 
-func tablefuncProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*TablefuncProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = tablefuncMemberCount
 	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count {

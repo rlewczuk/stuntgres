@@ -15,6 +15,24 @@ import (
 // trigger body. Numeric coercion neither looks up objects nor attaches triggers.
 type loProvider struct{ control catalog.ExtensionControl }
 
+func (*loProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 {
+		accepted := in.t.SQLType.IsDomain()
+		if accepted && in.i.Implementation == StockLo {
+			base, ok := in.v.LookupType(sqltype.Oid)
+			accepted = ok && in.t.SQLType.DomainBase() == base.Usage() && in.t.Dimensions == 0
+		}
+		if accepted {
+			return typeOriginAccepted, nil
+		}
+		return typeOriginRejected, nil
+	}
+	if installedArrayTypeOrigin(in) {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
 var StockLo = &loProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Trusted: true, Relocatable: true, Comment: new("Large Object maintenance")}}
 
 func (p *loProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -229,7 +247,7 @@ func (p *loProvider) SupportsDMLTrigger(procedure *catalog.Procedure) bool {
 		procedure.Foreign == nil
 }
 
-func loProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*loProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 3
 	id.name, id.signature, id.result, id.volatility, id.strict = "lo_manage", "", 2279, expr.Volatile, false

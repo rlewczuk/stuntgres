@@ -8,10 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool) {
-	if in.p.Implementation == StockHstore {
-		return hstoreProcedureIdentity(in)
-	}
+func segCitextProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 3
 	if in.p.Implementation == StockCitext {

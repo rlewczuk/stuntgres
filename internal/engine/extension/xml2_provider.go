@@ -63,7 +63,7 @@ func ValidateXML2XPathTableIdentity(v catalog.Read, proc *catalog.Procedure, ref
 	return nil
 }
 
-func xml2ProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*XML2Provider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(functions.XML2Members)
 	if in.slot >= id.count || in.ext.Version != "1.2" {

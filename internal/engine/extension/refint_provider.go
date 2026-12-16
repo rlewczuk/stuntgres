@@ -106,7 +106,7 @@ func (p *refintProvider) Stage(s Stage, e *catalog.Extension, owner authorizatio
 	return nil
 }
 
-func refintProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*refintProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(refintSymbols)
 	if in.slot >= id.count {

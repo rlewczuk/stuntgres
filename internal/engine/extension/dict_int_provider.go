@@ -12,6 +12,8 @@ type DictIntProvider struct {
 	control catalog.ExtensionControl
 }
 
+func (*DictIntProvider) templateSlots() (template, helper, members int) { return 2, 0, 4 }
+
 var StockDictInt = &DictIntProvider{control: catalog.ExtensionControl{Version: "1.0", Trusted: true, Superuser: true, Relocatable: true, Comment: new("text search dictionary template for integers")}}
 
 func (p *DictIntProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -61,7 +63,7 @@ func (p *DictIntProvider) validateRecipe(v catalog.Read, e *catalog.Extension) e
 	return (CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(v, dictionary)
 }
 
-func dictIntProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*DictIntProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 4
 	if in.ext.Provider != "dict_int" || in.ext.Version != "1.0" || in.slot > 1 {

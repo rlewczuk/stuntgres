@@ -12,6 +12,15 @@ import (
 
 type hstoreProvider struct{ control catalog.ExtensionControl }
 
+func (*hstoreProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
+func (*hstoreProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == HstoreTypeSlot && in.t.SQLType.IsHstore() || in.slot == HstoreGistKeyTypeSlot && in.t.SQLType.IsGhstore() {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
 const (
 	HstoreTypeSlot = iota
 	hstoreInputSlot
@@ -94,6 +103,8 @@ const (
 	HstoreGinClassSlot
 	HstoreMemberCount
 )
+
+func (p *hstoreProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
 
 var StockHstore = &hstoreProvider{control: catalog.ExtensionControl{Version: "1.8", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for storing sets of (key, value) pairs")}}
 

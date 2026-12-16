@@ -14,6 +14,8 @@ import (
 
 type PgstattupleProvider struct{ control catalog.ExtensionControl }
 
+func (*PgstattupleProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgstattuple = &PgstattupleProvider{control: catalog.ExtensionControl{Version: "1.5", Superuser: true, Relocatable: true, Comment: new("show tuple-level statistics")}}
 
 func (p *PgstattupleProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -222,7 +224,7 @@ func ValidatePgstattupleCall(v catalog.Read, p *catalog.Procedure, call function
 	return nil
 }
 
-func pgstattupleProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgstattupleProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(PgstattupleMembers)
 	if in.slot >= id.count {

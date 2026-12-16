@@ -11,6 +11,13 @@ import (
 
 type citextProvider struct{ control catalog.ExtensionControl }
 
+func (*citextProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == 0 && in.t.SQLType.IsCitext() {
+		return typeOriginAccepted, nil
+	}
+	return typeOriginRejected, nil
+}
+
 // Control implements catalog.ExtensionImplementation.
 func (p *citextProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *citextProvider) Versions() catalog.ExtensionVersions {
@@ -88,4 +95,8 @@ func (p *citextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 
 func (p *citextProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func (*citextProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
+	return segCitextProcedureIdentity(in)
 }

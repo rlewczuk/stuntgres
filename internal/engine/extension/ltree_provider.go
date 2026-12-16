@@ -12,6 +12,35 @@ import (
 
 type ltreeProvider struct{ control catalog.ExtensionControl }
 
+func (*ltreeProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
+	if in.slot == LtreeGiSTStorageTypeSlot || in.slot == LtreeGiSTStorageArraySlot {
+		if err := validateLtreeGiSTStorageOrigin(in.v, in.i, invalidTypeOrigin); err != nil {
+			return typeOriginRejected, err
+		}
+		return typeOriginComplete, nil
+	}
+	for _, r := range ltreeRecipes {
+		if in.slot == r.slot && r.accept(in.t.SQLType) {
+			return typeOriginAccepted, nil
+		}
+	}
+	return typeOriginRejected, nil
+}
+
+func (*ltreeProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	if class.Origin.Declaration == LtreeGiSTClassSlot || class.Origin.Declaration == LtreeArrayGiSTClassSlot {
+		family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+		if err := ValidateLtreeGiSTClassBindings(v, class, family); err != nil {
+			return err
+		}
+	} else if err := ValidateLtreeClassBindings(v, class); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (p *ltreeProvider) usesInstalledTypes(*catalog.Procedure) bool { return p != nil }
+
 func (p *ltreeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *ltreeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.3"}}
@@ -128,7 +157,7 @@ func (p *ltreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedur
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func ltreeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*ltreeProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = LtreeMemberCount
 	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count || ltreeMemberClass(in.slot) != ids.ProcedureClassID {

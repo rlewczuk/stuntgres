@@ -55,6 +55,19 @@ type identityInput struct {
 	slot int
 }
 
+type procedureIdentifier interface {
+	identifyProcedure(identityInput) (procedureIdentity, bool)
+}
+
+type fixedOutputsOwner interface {
+	ownsFixedOutputs(*catalog.Procedure) bool
+}
+
+func ownsFixedOutputs(p *catalog.Procedure) bool {
+	owner, ok := p.Implementation.(fixedOutputsOwner)
+	return ok && owner.ownsFixedOutputs(p)
+}
+
 func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection procedureNameKind) (string, error) {
 	if p != nil && p.Implementation == StockFileFDW {
 		return fileFDWProcedureName(v, p)
@@ -92,19 +105,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	}
 	// These providers own fixed OUT declarations. Their exact slot-owned
 	// capabilities are checked below; output shape alone never grants authority.
-	if p.Installed.Outputs != nil &&
-		p.Implementation != StockPgStatStatements &&
-		p.Implementation != StockPgcrypto &&
-		p.Implementation != StockPgrowlocks &&
-		p.Implementation != StockAmcheck &&
-		p.Implementation != StockPageinspect &&
-		p.Implementation != StockPgstattuple &&
-		p.Implementation != StockPgvisibility &&
-		p.Implementation != StockPgFreespace &&
-		p.Implementation != StockPgBuffercache &&
-		p.Implementation != StockHstore &&
-		!StockDblink.supportsNotifyRoutine(p) &&
-		p.Implementation != StockSSLInfo {
+	if p.Installed.Outputs != nil && !ownsFixedOutputs(p) {
 		return invalid()
 	}
 	if _, ok := v.Namespace(p.Namespace()); !ok {
@@ -145,104 +146,20 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		len(p.DeclarationDependencies) != 0 {
 		return invalid()
 	}
-	name, signature, result := "", catalog.ProcedureSignature(""), ids.OID(0)
-	sqlName := ""
-	kind, volatility, strict := catalog.FunctionRoutine, expr.Immutable, true
-	count := 0
 	in := identityInput{v: v, p: p, ext: ext, slot: slot}
-	var id procedureIdentity
-	switch p.Implementation {
-	case StockSystemRows:
-		id, ok = systemRowsProcedureIdentity(in)
-	case stockSystemTime:
-		id, ok = systemTimeProcedureIdentity(in)
-	case StockPgStatStatements:
-		id, ok = pgStatStatementsProcedureIdentity(in)
-	case StockDblink:
-		id, ok = dblinkProcedureIdentity(in)
-	case StockBtreeGin:
-		id, ok = btreeGinProcedureIdentity(in)
-	case StockBtreeGiST:
-		id, ok = btreeGiSTProcedureIdentity(in)
-	case StockBloom:
-		id, ok = bloomProcedureIdentity(in)
-	case StockPgcrypto:
-		id, ok = pgcryptoProcedureIdentity(in)
-	case StockXML2:
-		id, ok = xml2ProcedureIdentity(in)
-	case StockSSLInfo:
-		id, ok = sslInfoProcedureIdentity(in)
-	case StockUUIDOssp:
-		id, ok = uuidOsspProcedureIdentity(in)
-	case StockPgTrgm:
-		id, ok = pgTrgmProcedureIdentity(in)
-	case StockFuzzystrmatch:
-		id, ok = fuzzystrmatchProcedureIdentity(in)
-	case StockIntagg:
-		id, ok = intaggProcedureIdentity(in)
-	case StockEarthdistance:
-		id, ok = earthdistanceProcedureIdentity(in)
-	case StockCube:
-		id, ok = cubeProcedureIdentity(in)
-	case StockIsn:
-		id, ok = isnProcedureIdentity(in)
-	case StockLtree:
-		id, ok = ltreeProcedureIdentity(in)
-	case StockIntarray:
-		id, ok = intarrayProcedureIdentity(in)
-	case StockHstore, StockSeg, StockCitext:
-		id, ok = hstoreSegCitextProcedureIdentity(in)
-	case StockVector:
-		id, ok = vectorProcedureIdentity(in)
-	case StockPgBuffercache:
-		id, ok = pgBuffercacheProcedureIdentity(in)
-	case StockPgPrewarm:
-		id, ok = pgPrewarmProcedureIdentity(in)
-	case StockPgFreespace:
-		id, ok = pgFreespaceProcedureIdentity(in)
-	case StockPgsurgery:
-		id, ok = pgsurgeryProcedureIdentity(in)
-	case StockPgvisibility:
-		id, ok = pgvisibilityProcedureIdentity(in)
-	case StockPgstattuple:
-		id, ok = pgstattupleProcedureIdentity(in)
-	case StockPageinspect:
-		id, ok = pageinspectProcedureIdentity(in)
-	case StockAmcheck:
-		id, ok = amcheckProcedureIdentity(in)
-	case StockTablefunc:
-		id, ok = tablefuncProcedureIdentity(in)
-	case StockTcn:
-		id, ok = tcnProcedureIdentity(in)
-	case StockRefint:
-		id, ok = refintProcedureIdentity(in)
-	case StockAutoinc:
-		id, ok = autoincProcedureIdentity(in)
-	case StockInsertUsername:
-		id, ok = insertUsernameProcedureIdentity(in)
-	case StockModdatetime:
-		id, ok = moddatetimeProcedureIdentity(in)
-	case StockLo:
-		id, ok = loProcedureIdentity(in)
-	case StockPgrowlocks:
-		id, ok = pgrowlocksProcedureIdentity(in)
-	case StockDictInt:
-		id, ok = dictIntProcedureIdentity(in)
-	case StockDictXsyn:
-		id, ok = dictXsynProcedureIdentity(in)
-	case StockUnaccent:
-		id, ok = unaccentProcedureIdentity(in)
-	default:
+	identifier, ok := p.Implementation.(procedureIdentifier)
+	if !ok {
 		return invalid()
 	}
+	id, ok := identifier.identifyProcedure(in)
 	if !ok {
 		return invalid()
 	}
 	if id.err != nil {
 		return "", id.err
 	}
-	count, name, sqlName, signature = id.count, id.name, id.sqlName, id.signature
-	result, kind, volatility, strict = id.result, id.kind, id.volatility, id.strict
+	count, name, sqlName, signature := id.count, id.name, id.sqlName, id.signature
+	result, kind, volatility, strict := id.result, id.kind, id.volatility, id.strict
 	if len(ext.Members) != count ||
 		p.Signature != signature ||
 		p.Result != result ||

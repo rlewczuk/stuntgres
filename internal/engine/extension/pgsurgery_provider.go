@@ -143,7 +143,7 @@ func (p *PgsurgeryProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 	return nil
 }
 
-func pgsurgeryProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgsurgeryProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(pgsurgeryMembers)
 	if in.slot >= id.count {

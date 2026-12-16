@@ -57,7 +57,7 @@ func (p *intaggProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedu
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func intaggProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*intaggProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(IntaggMembers)
 	if in.slot >= id.count {

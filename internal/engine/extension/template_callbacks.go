@@ -5,6 +5,10 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
+type templateProvider interface {
+	templateSlots() (template, helper, members int)
+}
+
 func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 	if d.Snowball() {
 		return catalog.ValidateSnowballTemplate(v, d)
@@ -55,26 +59,14 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 	if !ok || v.Get(d.Address()) != d || v.CatalogOwner() == nil || v.CatalogOwner().Extensions[installation.Provider] != installation.Implementation {
 		return InvalidProviderDescriptor()
 	}
-	templateSlot, helperSlot, members := 0, 0, 0
-	switch installation.Implementation {
-	case StockUnaccent:
-		templateSlot, helperSlot, members = 4, 2, 6
-		if UnaccentTemplateProviderOf(d) != StockUnaccent || !StockUnaccent.Versions().CanInstall(installation.Version) {
-			return InvalidProviderDescriptor()
-		}
-	case StockDictInt:
-		templateSlot, helperSlot, members = 2, 0, 4
-		if DictIntTemplateProviderOf(d) != StockDictInt || !StockDictInt.Versions().CanInstall(installation.Version) {
-			return InvalidProviderDescriptor()
-		}
-	case StockDictXsyn:
-		templateSlot, helperSlot, members = 2, 0, 4
-		if DictXsynTemplateProviderOf(d) != StockDictXsyn || !StockDictXsyn.Versions().CanInstall(installation.Version) {
-			return InvalidProviderDescriptor()
-		}
-	default:
+	provider, ok := installation.Implementation.(templateProvider)
+	if !ok {
 		return InvalidProviderDescriptor()
 	}
+	if d.Implementation != installation.Implementation || !installation.Implementation.Versions().CanInstall(installation.Version) {
+		return InvalidProviderDescriptor()
+	}
+	templateSlot, helperSlot, members := provider.templateSlots()
 	if d.Origin.Declaration != templateSlot || len(installation.Members) != members {
 		return InvalidProviderDescriptor()
 	}

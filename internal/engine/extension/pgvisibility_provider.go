@@ -15,6 +15,8 @@ import (
 
 type PgvisibilityProvider struct{ control catalog.ExtensionControl }
 
+func (*PgvisibilityProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgvisibility = &PgvisibilityProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("examine the visibility map (VM) and page-level visibility info")}}
 
 func (p *PgvisibilityProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
@@ -180,7 +182,7 @@ func ValidatePgvisibilityCall(v catalog.Read, proc *catalog.Procedure, call func
 	return nil
 }
 
-func pgvisibilityProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgvisibilityProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(PgvisibilityMembers)
 	if in.slot >= id.count {

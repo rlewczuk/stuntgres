@@ -14,6 +14,13 @@ type btreeGinProvider struct{ identity byte }
 
 var StockBtreeGin = &btreeGinProvider{}
 
+func (*btreeGinProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	if _, err := BtreeGinClassBindings(v, class); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (*btreeGinProvider) Control() catalog.ExtensionControl {
 	return catalog.ExtensionControl{
 		Version:     "1.3",
@@ -296,7 +303,7 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 	return btreeGinBindings{Support: routines, Search: spec.operators, SearchType: spec.search}, nil
 }
 
-func btreeGinProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*btreeGinProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = btreeGinMemberCount
 	if in.slot < 0 || in.slot >= len(btreeGinRoutines) || in.ext.Provider != "btree_gin" || in.ext.Version != "1.3" {

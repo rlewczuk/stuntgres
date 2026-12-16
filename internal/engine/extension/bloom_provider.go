@@ -14,6 +14,13 @@ type BloomProvider struct{ identity byte }
 
 var StockBloom = &BloomProvider{}
 
+func (*BloomProvider) validateInstalledClass(v catalog.Read, class *catalog.OperatorClass) error {
+	if err := ValidateBloomClassBindings(v, class); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (*BloomProvider) Control() catalog.ExtensionControl {
 	return catalog.ExtensionControl{
 		Version: "1.0", Superuser: true, Relocatable: true,
@@ -110,7 +117,7 @@ func ValidateBloomClassBindings(v catalog.Read, c *catalog.OperatorClass) error 
 	return nil
 }
 
-func bloomProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*BloomProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 6
 	id.name, id.signature, id.result, id.volatility, id.strict = "blhandler", "2281", 325, expr.Volatile, false

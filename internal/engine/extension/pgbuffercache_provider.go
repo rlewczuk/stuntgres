@@ -14,6 +14,8 @@ import (
 
 type PgBuffercacheProvider struct{ control catalog.ExtensionControl }
 
+func (*PgBuffercacheProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgBuffercache = &PgBuffercacheProvider{control: catalog.ExtensionControl{Version: "1.6", Superuser: true, Relocatable: true, Comment: new("examine the shared buffer cache")}}
 var pgBuffercacheDeclaration = catalog.InstalledRoutineDeclaration{Parallel: 's', ReturnsSet: true, Rows: 1000}
 
@@ -163,7 +165,7 @@ func (*PgBuffercacheProvider) ConsumerViews(version string) ([]consumerView, err
 	}, nil
 }
 
-func pgBuffercacheProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgBuffercacheProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 7
 	if in.ext.Provider != "pg_buffercache" || in.ext.Version != "1.6" || in.slot >= id.count {

@@ -10,6 +10,8 @@ import (
 
 type PgrowlocksProvider struct{ control catalog.ExtensionControl }
 
+func (*PgrowlocksProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 var StockPgrowlocks = &PgrowlocksProvider{control: catalog.ExtensionControl{
 	Version: "1.2", Superuser: true, Relocatable: true,
 	Comment: new("show row-level locking information"),
@@ -55,7 +57,7 @@ func ValidatePgrowlocksIdentity(v catalog.Read, proc *catalog.Procedure, ref ids
 	return StockPgrowlocks.ValidateProcedure(v, proc)
 }
 
-func pgrowlocksProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgrowlocksProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.signature, id.result, id.volatility = "pgrowlocks", "25", 2249, expr.Volatile

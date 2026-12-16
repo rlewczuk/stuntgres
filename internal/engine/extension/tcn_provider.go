@@ -90,7 +90,7 @@ func (p *TcnProvider) Stage(stage Stage, e *catalog.Extension, owner authorizati
 	return nil
 }
 
-func tcnProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*TcnProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.result, id.volatility, id.strict = "triggered_change_notification", 2279, expr.Volatile, false

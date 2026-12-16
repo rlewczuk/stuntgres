@@ -10,6 +10,8 @@ import (
 
 type PgcryptoProvider struct{ control catalog.ExtensionControl }
 
+func (*PgcryptoProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 // Control implements catalog.ExtensionImplementation.
 func (p *PgcryptoProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *PgcryptoProvider) Versions() catalog.ExtensionVersions {
@@ -67,7 +69,7 @@ func ValidatePgpArmorHeadersIdentity(v catalog.Read, proc *catalog.Procedure, re
 	return StockPgcrypto.ValidateProcedure(v, proc)
 }
 
-func pgcryptoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*PgcryptoProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(functions.PgcryptoMembers)
 	if in.slot >= id.count {

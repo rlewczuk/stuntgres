@@ -11,6 +11,8 @@ import (
 
 type SSLInfoProvider struct{ control catalog.ExtensionControl }
 
+func (*SSLInfoProvider) ownsFixedOutputs(*catalog.Procedure) bool { return true }
+
 // Control implements catalog.ExtensionImplementation.
 func (p *SSLInfoProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
 func (p *SSLInfoProvider) Versions() catalog.ExtensionVersions {
@@ -43,7 +45,7 @@ func (p *SSLInfoProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proced
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
-func sslInfoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*SSLInfoProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(functions.SSLInfoMembers)
 	if in.slot >= id.count {

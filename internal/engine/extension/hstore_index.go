@@ -29,7 +29,7 @@ var hstoreIndexRoutines = [...]hstoreRoutine{
 	{hstoreGinConsistentSlot, "gin_consistent_hstore", "gin_consistent_hstore", "2281,21,hstore,23,2281,2281", 16, true},
 }
 
-func hstoreProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*hstoreProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{count: HstoreMemberCount, kind: catalog.FunctionRoutine, volatility: expr.Immutable}
 	if !hstoreRelease(in.v, in.ext) {
 		return id, false

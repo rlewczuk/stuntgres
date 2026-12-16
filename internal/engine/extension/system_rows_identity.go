@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-func systemRowsProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+func (*systemRowsProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.sqlName, id.signature, id.result, id.volatility = "tsm_system_rows_handler", "system_rows", "2281", 3310, expr.Volatile

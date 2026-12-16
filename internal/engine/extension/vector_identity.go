@@ -6,8 +6,8 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// vectorProcedureIdentity authenticates the released type/input/output triples.
-func vectorProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+// identifyProcedure authenticates the released type/input/output triples.
+func (*VectorProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = VectorMemberCount
 	if len(in.ext.Members) != id.count || in.slot < 1 || in.slot >= id.count || in.slot%3 == 0 {

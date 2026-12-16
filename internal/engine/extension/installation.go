@@ -8,6 +8,10 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
+type installedClassValidator interface {
+	validateInstalledClass(catalog.Read, *catalog.OperatorClass) error
+}
+
 // ValidateCurrentInstallation checks released provenance and current reciprocal
 // membership independently. Complete recipe checks run only at install/update
 // admission; removing a declaration does not invalidate its surviving siblings.
@@ -26,68 +30,11 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 		if err := validateInstalledDeclaration(v, d); err != nil {
 			return err
 		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockCube {
-			switch class.Origin.Declaration {
-			case 17:
-				if class.Method != 403 {
-					return fmt.Errorf("stuntgres: invalid installed cube class method")
-				}
-				if err := validateCubeClassBindings(v, class, class.Origin.Installation.Members); err != nil {
+		if class, ok := d.(*catalog.OperatorClass); ok {
+			if validator, ok := class.Origin.Installation.Implementation.(installedClassValidator); ok {
+				if err := validator.validateInstalledClass(v, class); err != nil {
 					return err
 				}
-			case cubeGiSTClassSlot:
-				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
-				if err := validateCubeGiSTClassBindings(v, class, family); err != nil {
-					return err
-				}
-			default:
-				return fmt.Errorf("stuntgres: invalid installed cube class declaration")
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockLtree {
-			if class.Origin.Declaration == LtreeGiSTClassSlot || class.Origin.Declaration == LtreeArrayGiSTClassSlot {
-				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
-				if err := ValidateLtreeGiSTClassBindings(v, class, family); err != nil {
-					return err
-				}
-			} else if err := ValidateLtreeClassBindings(v, class); err != nil {
-				return err
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockSeg {
-			family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
-			if err := validateSegGiSTClassBindings(v, class, family, false); err != nil {
-				return err
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockIntarray {
-			if class.Method == intarrayGINMethod || class.Origin.Declaration == IntarrayGINClassSlot {
-				// Current installation admission checks the declaration, not
-				// optional surviving family rows. A retired callback invalidates
-				// new class binding without revoking unrelated declarations.
-				if _, ok := intarrayGINClassInstallation(v, class); !ok {
-					return fmt.Errorf("stuntgres: invalid installed intarray GIN class declaration")
-				}
-			} else {
-				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
-				if err := ValidateIntarrayGiSTClassBindings(v, class, family); err != nil {
-					return err
-				}
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockIsn {
-			if err := ValidateIsnClassBindings(v, class); err != nil {
-				return err
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockBloom {
-			if err := ValidateBloomClassBindings(v, class); err != nil {
-				return err
-			}
-		}
-		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockBtreeGin {
-			if _, err := BtreeGinClassBindings(v, class); err != nil {
-				return err
 			}
 		}
 	}
