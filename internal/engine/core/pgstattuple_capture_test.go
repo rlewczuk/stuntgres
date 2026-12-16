@@ -69,7 +69,7 @@ func heapUnitScopeCapture(e *core.Engine, scope *core.StatementScope, n plan.Ins
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
-	return core.HostOf(scope).Contrib().Pgstattuple(n, value)
+	return scope.WriteHost().Pgstattuple(n, value)
 }
 
 func TestPgstattupleHeapCapture(t *testing.T) {

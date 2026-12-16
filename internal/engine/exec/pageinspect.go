@@ -6,8 +6,17 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// PageinspectRuntime is the live statement host's pageinspect service; core's
+// statementHost implements it.
+type PageinspectRuntime interface {
+	Pageinspect(n plan.InstalledPageinspectExpr, index uint32) (PageinspectDescriptor, error)
+	PageinspectHeap(n plan.InstalledPageinspectExpr, relation uint32) ([]sqltype.HeapStoredColumn, error)
+	PageinspectNotice(notice sqlstate.Error)
+}
 
 // pageinspectValues retains already evaluated integer formals without a second
 // child evaluation or a heap-backed argument frame.
@@ -111,7 +120,7 @@ func (r installedRuntime) finishPageinspectInput(n plan.InstalledPageinspectExpr
 	if stats != nil {
 		*stats = host.BeginFunctionStats(n.Ref, current, c.ConstantPlanning)
 	}
-	input.descriptor, err = host.Contrib().Pageinspect(n, oid)
+	input.descriptor, err = host.(PageinspectRuntime).Pageinspect(n, oid)
 	if err != nil {
 		return err
 	}

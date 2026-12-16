@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
@@ -91,7 +90,7 @@ func visibilityCheckCatalogMap(t *testing.T) {
 	scope, finish := visibilityScope(t, e, enginetest.StartSession(t, e, nil))
 	defer finish(nil)
 	truncate := visibilityCheckNode(t, e, "pg_truncate_visibility_map")
-	if err := core.HostOf(scope).Contrib().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
+	if err := scope.WriteHost().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
 		t.Fatal(err)
 	}
 	metadata := e.Storage.RelationMetadata[ref.Address]
@@ -99,7 +98,7 @@ func visibilityCheckCatalogMap(t *testing.T) {
 		t.Fatal("catalog map lacks exact descriptor-anchored metadata")
 	}
 	read := visibilityCheckNode(t, e, "pg_visibility_map_summary")
-	result, err := core.HostOf(scope).Contrib().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
+	result, err := scope.WriteHost().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
 	if err != nil || result.AllVisible != 0 || result.AllFrozen != 0 || result.MappedBlocks != 0 {
 		t.Fatal("producer map inquiry", result, err)
 	}

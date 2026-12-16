@@ -70,7 +70,7 @@ func freespaceCapture(ctx context.Context, e *core.Engine, s *session.Session, n
 	}
 	var captured storage.FreespaceLayout
 	if err == nil {
-		captured, err = core.HostOf(scope).Contrib().PgFreespace(n, uint32(ref.Address.ObjectID), 0)
+		captured, err = scope.WriteHost().PgFreespace(n, uint32(ref.Address.ObjectID), 0)
 	}
 	return captured, scope.Finish(err)
 }

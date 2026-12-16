@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
@@ -25,6 +26,66 @@ var (
 	_ contrib.Host[AuthorizationView] = (*statementHost)(nil)
 	_ contrib.Authority               = AuthorizationView{}
 )
+
+// statementHost implements the executor's per-family contrib Runtimes; bodies
+// in core/contrib are entered through contrib.RuntimeOf.
+var _ interface {
+	exec.PgstattupleRuntime
+	exec.AmcheckRuntime
+	exec.PgsurgeryRuntime
+	exec.PgvisibilityRuntime
+	exec.PgFreespaceRuntime
+	exec.PageinspectRuntime
+	exec.PgPrewarmRuntime
+} = (*statementHost)(nil)
+
+func (h *statementHost) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error) {
+	return contrib.RuntimeOf(h).Pgstattuple(n, input)
+}
+
+func (h *statementHost) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) ([8]int64, [2]float64, error) {
+	return contrib.RuntimeOf(h).PgstattupleStats(n, input)
+}
+
+func (h *statementHost) Amcheck(n plan.InstalledAmcheckExpr, oid uint32, options [3]bool) error {
+	return contrib.RuntimeOf(h).Amcheck(n, oid, options)
+}
+
+func (h *statementHost) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, tids sqltype.Value) error {
+	return contrib.RuntimeOf(h).Pgsurgery(n, oid, tids)
+}
+
+func (h *statementHost) Pgvisibility(n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error) {
+	return contrib.RuntimeOf(h).Pgvisibility(n, oid, block)
+}
+
+func (h *statementHost) PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error) {
+	return contrib.RuntimeOf(h).PgvisibilityCheck(n, oid)
+}
+
+func (h *statementHost) PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, oid uint32) error {
+	return contrib.RuntimeOf(h).PgvisibilityTruncate(n, oid)
+}
+
+func (h *statementHost) PgFreespace(n plan.InstalledPgFreespaceExpr, oid uint32, block int64) (storage.FreespaceLayout, error) {
+	return contrib.RuntimeOf(h).PgFreespace(n, oid, block)
+}
+
+func (h *statementHost) PgFreespaceExtent(n plan.InstalledPgFreespaceExpr, oid uint32) (storage.FreespaceLayout, bool, error) {
+	return contrib.RuntimeOf(h).PgFreespaceExtent(n, oid)
+}
+
+func (h *statementHost) Pageinspect(n plan.InstalledPageinspectExpr, index uint32) (exec.PageinspectDescriptor, error) {
+	return contrib.RuntimeOf(h).Pageinspect(n, index)
+}
+
+func (h *statementHost) PageinspectHeap(n plan.InstalledPageinspectExpr, relation uint32) ([]sqltype.HeapStoredColumn, error) {
+	return contrib.RuntimeOf(h).PageinspectHeap(n, relation)
+}
+
+func (h *statementHost) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error) {
+	return contrib.RuntimeOf(h).PgPrewarm(n, oid, request)
+}
 
 func (h *statementHost) RoutineAuthorizationLocked() (AuthorizationView, error) {
 	return h.scope().RoutineAuthorizationLocked()

@@ -62,7 +62,7 @@ func (r installedRuntime) evalHeapTupleSplit(n plan.InstalledPageinspectExpr) (s
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	columns, err := c.LiveHost().Contrib().PageinspectHeap(n, oid)
+	columns, err := c.LiveHost().(PageinspectRuntime).PageinspectHeap(n, oid)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -81,7 +81,7 @@ func (r installedRuntime) splitHeapLayout(
 	value, err := layout.Split(c.Context, raw, detoast, columns, array)
 	var reference *sqltype.HeapToastReference
 	if errors.As(err, &reference) {
-		if _, failure := c.LiveHost().Contrib().PageinspectHeap(n, reference.Relation); failure != nil {
+		if _, failure := c.LiveHost().(PageinspectRuntime).PageinspectHeap(n, reference.Relation); failure != nil {
 			return sqltype.Value{}, failure
 		}
 		// A real descriptor is not the physical chunks named by the supplied
@@ -134,8 +134,8 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 	if input.values[0].IsNull() {
 		return expr.OwnedSource(d, nil), nil
 	}
-	host := body.LiveHost()
-	if host == nil {
+	host, ok := body.LiveHost().(PageinspectRuntime)
+	if !ok {
 		return cursor, fmt.Errorf("stuntgres: missing pageinspect statement runtime")
 	}
 	heapCall, err := body.call(n, body.heap, body.heapInfo, "heap_page_items")
@@ -150,7 +150,7 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 	if err != nil {
 		return cursor, err
 	}
-	if _, err = host.Contrib().Pageinspect(heapCall, 0); err != nil {
+	if _, err = host.Pageinspect(heapCall, 0); err != nil {
 		first.Leave()
 		return cursor, err
 	}
@@ -192,7 +192,7 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 			if err != nil {
 				return cursor, err
 			}
-			if _, err = host.Contrib().Pageinspect(heapCall, 0); err != nil {
+			if _, err = host.Pageinspect(heapCall, 0); err != nil {
 				heapToken.Leave()
 				return cursor, err
 			}
@@ -217,7 +217,7 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 		// tuple_data_split is NONSTRICT: superuser precedes raw_data NULL,
 		// bitmap validation precedes relation_open, and detoast stays inside
 		// this actual selected child's lexical subject.
-		_, failure = host.Contrib().Pageinspect(splitCall, 0)
+		_, failure = host.Pageinspect(splitCall, 0)
 		if failure == nil && item.Tail {
 			var bits *string
 			if item.HasBits {
@@ -226,7 +226,7 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 			layout, decodeErr := sqltype.ReadHeapTupleLayout(item.Infomask, item.Infomask2, bits)
 			var columns []sqltype.HeapStoredColumn
 			if decodeErr == nil {
-				columns, decodeErr = host.Contrib().PageinspectHeap(splitCall, oid)
+				columns, decodeErr = host.PageinspectHeap(splitCall, oid)
 			}
 			if decodeErr == nil {
 				fields[13], decodeErr = installedRuntime{&body.Context}.splitHeapLayout(splitCall, layout, item.Data, detoast, columns, d.CompositeMember(13).Usage.Type)
@@ -246,7 +246,7 @@ func (r installedRuntime) openHeapAttrs(n plan.InstalledPageinspectExpr) (cursor
 	if err != nil {
 		return cursor, err
 	}
-	_, err = host.Contrib().Pageinspect(heapCall, 0)
+	_, err = host.Pageinspect(heapCall, 0)
 	terminal.Leave()
 	if err != nil {
 		return cursor, err

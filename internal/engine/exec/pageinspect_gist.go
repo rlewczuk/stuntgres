@@ -83,7 +83,7 @@ func (r installedRuntime) openGistPageinspect(n plan.InstalledPageinspectExpr) (
 		return expr.SourceCursor{}, err
 	}
 	if page.IsDeleted() {
-		c.LiveHost().Contrib().PageinspectNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: "page is deleted"})
+		c.LiveHost().(PageinspectRuntime).PageinspectNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: "page is deleted"})
 	}
 	items, err := page.Items(c.Context)
 	if err != nil {
@@ -104,7 +104,7 @@ func (r installedRuntime) openGistPageinspect(n plan.InstalledPageinspectExpr) (
 		runtime = gistPageRuntime{
 			catalog:   input.descriptor.Catalog,
 			authority: acl.ACLAuthority(),
-			contrib:   c.LiveHost().Contrib(),
+			contrib:   c.LiveHost().(PageinspectRuntime),
 		}
 		output = c.presentedOutput()
 	}

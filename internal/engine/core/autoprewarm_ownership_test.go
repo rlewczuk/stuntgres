@@ -12,7 +12,6 @@ import (
 	"testing/synctest"
 
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
@@ -21,7 +20,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func autoprewarmWithHost(t *testing.T, ctx context.Context, actor *session.Session, check func(*StatementScope, contribRuntime)) {
+func autoprewarmWithHost(t *testing.T, ctx context.Context, actor *session.Session, check func(*StatementScope, *statementHost)) {
 	t.Helper()
 	op, err := actor.Acquire(ctx)
 	if err != nil {
@@ -40,7 +39,7 @@ func autoprewarmWithHost(t *testing.T, ctx context.Context, actor *session.Sessi
 	if err = scope.Gate(statements[0]); err != nil {
 		t.Fatal(err)
 	}
-	check(scope, contribRuntime{contrib.RuntimeOf((*statementHost)(scope))})
+	check(scope, (*statementHost)(scope))
 }
 
 func autoprewarmDiagnostic(t *testing.T, err error, code, message string) {
@@ -81,7 +80,7 @@ func autoprewarmRejectBeforePublish(t *testing.T, e *Engine, admin *session.Sess
 	}()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	autoprewarmWithHost(t, ctx, actor, func(scope *StatementScope, rt contribRuntime) {
+	autoprewarmWithHost(t, ctx, actor, func(scope *StatementScope, rt *statementHost) {
 		stale := start
 		stale.Ref.Epoch++
 		if _, err := rt.Autoprewarm(stale); !errors.Is(err, ids.ErrCatalogReplaced) {
@@ -111,7 +110,7 @@ func autoprewarmRejectBeforePublish(t *testing.T, e *Engine, admin *session.Sess
 	autoprewarmRun(t, admin, "CREATE ROLE apw_private_actor")
 	autoprewarmRun(t, admin, "REVOKE EXECUTE ON FUNCTION autoprewarm_start_worker(), autoprewarm_dump_now() FROM PUBLIC")
 	autoprewarmRun(t, actor, "SET ROLE apw_private_actor")
-	autoprewarmWithHost(t, t.Context(), actor, func(_ *StatementScope, rt contribRuntime) {
+	autoprewarmWithHost(t, t.Context(), actor, func(_ *StatementScope, rt *statementHost) {
 		_, err := rt.Autoprewarm(start)
 		autoprewarmDiagnostic(t, err, "42501", "permission denied for function autoprewarm_start_worker")
 		_, err = rt.Autoprewarm(dump)

@@ -9,6 +9,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// AmcheckRuntime is the live statement host's amcheck service; core's
+// statementHost implements it.
+type AmcheckRuntime interface {
+	Amcheck(n plan.InstalledAmcheckExpr, oid uint32, options [3]bool) error
+}
+
 func (r installedRuntime) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Value, error) {
 	c := r.c
 	if err := EvaluationContext(c); err != nil {
@@ -59,8 +65,8 @@ func (r installedRuntime) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Valu
 			return sqltype.Value{}, err
 		}
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(AmcheckRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing amcheck statement runtime")
 	}
 	// Only the admitted lifetime can bridge a retained recipe into the current
@@ -74,7 +80,7 @@ func (r installedRuntime) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Valu
 		return sqltype.Value{}, err
 	}
 	n.Procedure, n.RoutineReference = current, current
-	if err := host.Contrib().Amcheck(n, oid, options); err != nil {
+	if err := host.Amcheck(n, oid, options); err != nil {
 		return sqltype.Value{}, err
 	}
 	return sqltype.VoidValue(n.Usage.Type), nil

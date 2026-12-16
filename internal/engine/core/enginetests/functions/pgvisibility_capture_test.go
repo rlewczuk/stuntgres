@@ -115,7 +115,7 @@ func visibilityCapture(ctx context.Context, e *core.Engine, s *session.Session, 
 	}
 	var captured storage.VisibilityMap
 	if err == nil {
-		captured, err = core.HostOf(scope).Contrib().Pgvisibility(n, uint32(ref.Address.ObjectID), 0)
+		captured, err = scope.WriteHost().Pgvisibility(n, uint32(ref.Address.ObjectID), 0)
 	}
 	return captured, scope.Finish(err)
 }
@@ -442,12 +442,12 @@ func TestPgvisibilityCaptureLifecycle(t *testing.T) {
 			switch {
 			case installed.Kind.Check():
 				var findings []ids.VersionID
-				findings, err = core.HostOf(scope).Contrib().PgvisibilityCheck(installed, uint32(index.Address.ObjectID))
+				findings, err = scope.WriteHost().PgvisibilityCheck(installed, uint32(index.Address.ObjectID))
 				if findings != nil {
 					t.Fatal("wrong-kind check published findings", findings)
 				}
 			case installed.Kind == functions.VisibilityTruncateMap:
-				err = core.HostOf(scope).Contrib().PgvisibilityTruncate(installed, uint32(index.Address.ObjectID))
+				err = scope.WriteHost().PgvisibilityTruncate(installed, uint32(index.Address.ObjectID))
 			default:
 				capture, err = contrib.RuntimeOf(visibilityHost(scope)).Pgvisibility(installed, uint32(index.Address.ObjectID), -1)
 			}

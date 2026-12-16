@@ -11,6 +11,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PgPrewarmRuntime is the live statement host's pg_prewarm service; core's
+// statementHost implements it.
+type PgPrewarmRuntime interface {
+	PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error)
+	Autoprewarm(n plan.InstalledAutoprewarmExpr) (int64, error)
+}
+
 func (r installedRuntime) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, error) {
 	c := r.c
 	if err := EvaluationContext(c); err != nil {
@@ -113,11 +120,11 @@ func (r installedRuntime) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.
 		return sqltype.Value{}, err
 	}
 	n.Ref, n.Procedure, n.RoutineReference = auth.Ref(current.Address()), current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgPrewarmRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_prewarm statement runtime")
 	}
-	count, err := host.Contrib().PgPrewarm(n, oid, request)
+	count, err := host.PgPrewarm(n, oid, request)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

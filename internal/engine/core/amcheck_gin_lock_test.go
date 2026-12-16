@@ -32,7 +32,7 @@ func TestAmcheckGINScopedLocks(t *testing.T) {
 			}
 			amcheckUnitGrant(t, e, ticket, heap, lock.RowExclusive)
 			before := e.Locks.Inspect(ticket)
-			if err := core.HostOf(scope).Contrib().Amcheck(n, uint32(d.Address().ObjectID), [3]bool{}); err != nil {
+			if err := scope.WriteHost().Amcheck(n, uint32(d.Address().ObjectID), [3]bool{}); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(before, e.Locks.Inspect(ticket)) {
@@ -69,7 +69,7 @@ func TestAmcheckGINCaptureReadmission(t *testing.T) {
 			defer cancel()
 			scope.Op.Ctx = ctx
 			done := make(chan error, 1)
-			go func() { done <- core.HostOf(scope).Contrib().Amcheck(n, uint32(d.Address().ObjectID), [3]bool{}) }()
+			go func() { done <- scope.WriteHost().Amcheck(n, uint32(d.Address().ObjectID), [3]bool{}) }()
 			joined := false
 			defer func() {
 				cancel()

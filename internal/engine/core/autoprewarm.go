@@ -168,19 +168,18 @@ func (c *DatabaseCluster) retireAutoprewarmImageLocked(domain *ids.Domain, epoch
 
 // Autoprewarm takes live statement/owner authority before the cluster lock
 // and rechecks the exact installed routine and its current ACL before effects.
-func (r contribRuntime) Autoprewarm(n plan.InstalledAutoprewarmExpr) (int64, error) {
-	host := r.Host
-	if err := host.Active(); err != nil {
+func (h *statementHost) Autoprewarm(n plan.InstalledAutoprewarmExpr) (int64, error) {
+	if err := h.Active(); err != nil {
 		return 0, err
 	}
-	op := host.Operation()
+	op := h.Operation()
 	ctx := op.Context()
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	host.LockOwnerEngine()
-	defer host.UnlockOwnerEngine()
-	auth, err := host.RoutineAuthorizationLocked()
+	h.LockOwnerEngine()
+	defer h.UnlockOwnerEngine()
+	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return 0, err
 	}
@@ -201,7 +200,7 @@ func (r contribRuntime) Autoprewarm(n plan.InstalledAutoprewarmExpr) (int64, err
 	if err := auth.Check(access.Requirement{Object: n.Ref, Privileges: authorization.ExecutePrivilege, RoutineACLOnly: true}); err != nil {
 		return 0, err
 	}
-	e := host.scope().Engine()
+	e := h.scope().Engine()
 	if err := e.registeredLogicalBufferOwnerLocked(); err != nil {
 		return 0, ids.ErrCatalogReplaced
 	}

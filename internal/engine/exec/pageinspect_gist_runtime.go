@@ -16,7 +16,7 @@ import (
 type gistPageRuntime struct {
 	catalog    catalog.Read
 	authority  *sqltype.ACLAuthority
-	contrib    ContribRuntime
+	contrib    PageinspectRuntime
 	enums      map[uint32]*sqltype.Descriptor
 	composites map[sqltype.ID]sqltype.NativeCompositeLayout
 }

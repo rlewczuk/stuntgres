@@ -14,11 +14,19 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
+
+// PgFreespaceRuntime is the live statement host's pg_freespacemap service;
+// core's statementHost implements it.
+type PgFreespaceRuntime interface {
+	PgFreespace(n plan.InstalledPgFreespaceExpr, oid uint32, block int64) (storage.FreespaceLayout, error)
+	PgFreespaceExtent(n plan.InstalledPgFreespaceExpr, oid uint32) (storage.FreespaceLayout, bool, error)
+}
 
 func (r installedRuntime) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values [2]sqltype.Value, err error) {
 	c := r.c
@@ -99,11 +107,11 @@ func (r installedRuntime) pgFreespaceBlock(n plan.InstalledPgFreespaceExpr, rela
 	}
 	n.Ref = auth.Ref(current.Address())
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgFreespaceRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_freespace statement runtime")
 	}
-	layout, err := host.Contrib().PgFreespace(n, oid, block)
+	layout, err := host.PgFreespace(n, oid, block)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -185,11 +193,11 @@ func (r installedRuntime) pgFreespaceExtent(n plan.InstalledPgFreespaceExpr, rel
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgFreespaceRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_freespace extent runtime")
 	}
-	layout, present, err := host.Contrib().PgFreespaceExtent(n, oid)
+	layout, present, err := host.PgFreespaceExtent(n, oid)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

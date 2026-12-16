@@ -87,7 +87,7 @@ func TestPgsurgeryFreezePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer view.Release()
-	if err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
+	if err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
@@ -137,7 +137,7 @@ func TestPgsurgeryFreezePrepublication(t *testing.T) {
 	}
 	store := e.Storage.Relations[ref.Address]
 	generation, root := store.Generation, store.Headers
-	err = core.HostOf(scope).Contrib().Pgsurgery(node, 0, input)
+	err = scope.WriteHost().Pgsurgery(node, 0, input)
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "22004" || diagnostic.Message != "array must not contain nulls" {
 		t.Fatal("array admission order", err)

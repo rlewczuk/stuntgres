@@ -8,8 +8,16 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
+
+// PgstattupleRuntime is the live statement host's pgstattuple service; core's
+// statementHost implements it.
+type PgstattupleRuntime interface {
+	Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error)
+	PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) ([8]int64, [2]float64, error)
+}
 
 func (r installedRuntime) EvalPgstattuple(n plan.InstalledPgstattupleExpr) (sqltype.Value, error) {
 	c := r.c
@@ -43,11 +51,11 @@ func (r installedRuntime) EvalPgstattuple(n plan.InstalledPgstattupleExpr) (sqlt
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgstattupleRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pgstattuple statement runtime")
 	}
-	stats, err := host.Contrib().Pgstattuple(n, value)
+	stats, err := host.Pgstattuple(n, value)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

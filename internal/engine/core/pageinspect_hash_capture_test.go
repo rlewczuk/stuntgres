@@ -37,7 +37,7 @@ func TestPageinspectHashLiveCaptureAuthority(t *testing.T) {
 			t.Fatal(err)
 		}
 		call := bound.(plan.InstalledPageinspectExpr)
-		if _, err := scope.WriteHost().Contrib().Pageinspect(call, 0); err != nil {
+		if _, err := scope.WriteHost().Pageinspect(call, 0); err != nil {
 			t.Fatal("hash live capture", err)
 		}
 		evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Catalog: auth.Catalog, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output}}

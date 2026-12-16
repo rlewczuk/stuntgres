@@ -27,7 +27,7 @@ func visibilityCodecFixture(t *testing.T) (*core.Engine, ids.ObjectRef, *catalog
 	scope, finish := visibilityScope(t, e, enginetest.StartSession(t, e, nil))
 	defer finish(nil)
 	read := visibilityCheckNode(t, e, "pg_visibility_map_summary")
-	result, err := core.HostOf(scope).Contrib().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
+	result, err := scope.WriteHost().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
 	if err != nil || result.AllVisible != 1 || result.AllFrozen != 1 {
 		t.Fatal("codec-copy seed", result, err)
 	}
@@ -71,7 +71,7 @@ func visibilityTruncateInSession(t *testing.T, e *core.Engine, s *session.Sessio
 	scope, finish := visibilityScope(t, e, s)
 	defer finish(nil)
 	n := visibilityCheckNode(t, e, "pg_truncate_visibility_map")
-	if err := core.HostOf(scope).Contrib().PgvisibilityTruncate(n, uint32(ref.Address.ObjectID)); err != nil {
+	if err := scope.WriteHost().PgvisibilityTruncate(n, uint32(ref.Address.ObjectID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := finish(nil); err != nil {

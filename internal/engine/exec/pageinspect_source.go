@@ -81,7 +81,7 @@ func (r installedRuntime) AdvancePageinspect(n plan.InstalledPageinspectExpr, ct
 			}
 			if err == nil && state.btree.IsDeleted() {
 				for _, message := range []string{"page is deleted", "page from block is deleted"} {
-					c.LiveHost().Contrib().PageinspectNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message})
+					c.LiveHost().(PageinspectRuntime).PageinspectNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message})
 				}
 			}
 		case "gin_leafpage_items":

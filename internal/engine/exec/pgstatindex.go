@@ -44,11 +44,11 @@ func (r installedRuntime) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsE
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgstattupleRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pgstatindex statement runtime")
 	}
-	integers, floats, err := host.Contrib().PgstattupleStats(n, value)
+	integers, floats, err := host.PgstattupleStats(n, value)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
@@ -90,7 +89,7 @@ func TestPgsurgeryFreezeProviderTargetValidation(t *testing.T) {
 					enginetest.SessionSQL(t, observer, "SET SESSION AUTHORIZATION "+role)
 					for _, input := range []sqltype.Value{empty, populated} {
 						scope, finish := visibilityScope(t, e, observer)
-						err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(target.Address.ObjectID), input)
+						err := scope.WriteHost().Pgsurgery(node, uint32(target.Address.ObjectID), input)
 						err = finish(err)
 						var diagnostic *sqlstate.Error
 						if !errors.As(err, &diagnostic) || !reflect.DeepEqual(*diagnostic, want) {

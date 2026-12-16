@@ -17,6 +17,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PgvisibilityRuntime is the live statement host's pg_visibility service;
+// core's statementHost implements it.
+type PgvisibilityRuntime interface {
+	Pgvisibility(n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error)
+	PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error)
+	PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, oid uint32) error
+}
+
 func (r installedRuntime) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (values [2]sqltype.Value, null bool, err error) {
 	c := r.c
 	if err = EvaluationContext(c); err != nil {
@@ -150,12 +158,12 @@ func (r installedRuntime) evalPgvisibilityValues(n plan.InstalledPgvisibilityExp
 		return sqltype.Value{}, err
 	}
 	if n.Kind == functions.VisibilityTruncateMap {
-		if err := c.LiveHost().Contrib().PgvisibilityTruncate(n, oid); err != nil {
+		if err := c.LiveHost().(PgvisibilityRuntime).PgvisibilityTruncate(n, oid); err != nil {
 			return sqltype.Value{}, err
 		}
 		return sqltype.VoidValue(n.Usage.Type), nil
 	}
-	result, err := c.LiveHost().Contrib().Pgvisibility(n, oid, block)
+	result, err := c.LiveHost().(PgvisibilityRuntime).Pgvisibility(n, oid, block)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -234,9 +242,9 @@ func (r installedRuntime) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, 
 		oid, block, err := r.pgvisibilityInvocation(&n, state.values)
 		if err == nil {
 			if n.Kind.Check() {
-				state.findings, err = c.LiveHost().Contrib().PgvisibilityCheck(n, oid)
+				state.findings, err = c.LiveHost().(PgvisibilityRuntime).PgvisibilityCheck(n, oid)
 			} else {
-				state.result, err = c.LiveHost().Contrib().Pgvisibility(n, oid, block)
+				state.result, err = c.LiveHost().(PgvisibilityRuntime).Pgvisibility(n, oid, block)
 				if err == nil && state.result.Blocks > int64(^uint(0)>>1) {
 					err = sqlstate.New("22003", "bigint out of range")
 				}

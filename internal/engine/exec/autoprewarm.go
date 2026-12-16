@@ -47,11 +47,11 @@ func (r installedRuntime) EvalAutoprewarm(n plan.InstalledAutoprewarmExpr) (sqlt
 		return sqltype.Value{}, err
 	}
 	n.Ref, n.Procedure, n.RoutineReference = auth.Ref(current.Address()), current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgPrewarmRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing autoprewarm statement runtime")
 	}
-	count, err := host.Contrib().Autoprewarm(n)
+	count, err := host.Autoprewarm(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

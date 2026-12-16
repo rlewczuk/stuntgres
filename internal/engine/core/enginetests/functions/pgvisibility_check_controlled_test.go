@@ -144,7 +144,7 @@ func visibilityCheckMark(t *testing.T, e *core.Engine, scope *core.StatementScop
 func visibilityCheckFindings(t *testing.T, e *core.Engine, scope *core.StatementScope, ref ids.ObjectRef, name string, want []ids.VersionID) {
 	t.Helper()
 	n := visibilityCheckNode(t, e, name)
-	actual, err := core.HostOf(scope).Contrib().PgvisibilityCheck(n, uint32(ref.Address.ObjectID))
+	actual, err := scope.WriteHost().PgvisibilityCheck(n, uint32(ref.Address.ObjectID))
 	if err != nil || !reflect.DeepEqual(actual, want) {
 		t.Fatal(name, "installed host findings", actual, want, err)
 	}
@@ -328,7 +328,7 @@ func TestPgvisibilityCheckControlledMap(t *testing.T) {
 			// on our inactive fixture transaction; keep observer's retained roots.
 			mutator, finishMutator := visibilityScope(t, e, writer)
 			truncate := visibilityCheckNode(t, e, "pg_truncate_visibility_map")
-			if err := finishMutator(core.HostOf(mutator).Contrib().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID))); err != nil {
+			if err := finishMutator(mutator.WriteHost().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID))); err != nil {
 				t.Fatal(err)
 			}
 			visibilityCheckFindings(t, e, scope, ref, "pg_check_visible", nil)

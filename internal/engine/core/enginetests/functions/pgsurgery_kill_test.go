@@ -45,7 +45,7 @@ func TestPgsurgeryKillPublication(t *testing.T) {
 	old := *store
 	observer := enginetest.StartSession(t, e, nil)
 	scope, finish := visibilityScope(t, e, observer)
-	if err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
+	if err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
 		t.Fatal(err)
 	}
 	published := store.Headers
@@ -61,7 +61,7 @@ func TestPgsurgeryKillPublication(t *testing.T) {
 	if rows := storage.VisibleHeapVersions(&old, e.Visibility.CommitSeq()); len(rows) != 1 {
 		t.Fatal("old control capture mutated", rows)
 	}
-	if err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil || store.Headers != published || store.Generation != generation+1 {
+	if err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil || store.Headers != published || store.Generation != generation+1 {
 		t.Fatal("repeated dead selection published a new root", err)
 	}
 	if err := finish(context.Canceled); !errors.Is(err, context.Canceled) {
@@ -80,7 +80,7 @@ func TestPgsurgeryKillPrepublication(t *testing.T) {
 	root := store.Headers
 	observer := enginetest.StartSession(t, e, nil)
 	scope, finish := visibilityScope(t, e, observer)
-	err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
+	err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
 	if err == nil || err.Error() != "stuntgres: heap generation exhausted" || store.Generation != math.MaxUint64 || store.Headers != root {
 		t.Fatal("exhaustion changed group", err)
 	}
@@ -113,7 +113,7 @@ func TestPgsurgeryKillCanceledGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	err = core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
+	err = scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
 	if !errors.Is(err, context.Canceled) || store.Generation != generation || store.Headers != root {
 		t.Fatal("canceled group published death", err)
 	}
@@ -176,7 +176,7 @@ func TestPgsurgeryKillOwnerPublication(t *testing.T) {
 					scope, finish := visibilityScope(t, e, observer)
 					finishScope = finish
 					facts, _ := visibilityFactsAt(t, scope, ref)
-					if err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), surgeryKillInput(t, e, target)); err != nil {
+					if err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), surgeryKillInput(t, e, target)); err != nil {
 						t.Fatal(err)
 					}
 					capture := store.Headers
@@ -227,7 +227,7 @@ func TestPgsurgeryKillIncarnation(t *testing.T) {
 	before := *original
 	observer := enginetest.StartSession(t, e, nil)
 	scope, finish := visibilityScope(t, e, observer)
-	if err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
+	if err := scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input); err != nil {
 		t.Fatal(err)
 	}
 	if err := finish(nil); err != nil {
@@ -248,7 +248,7 @@ func TestPgsurgeryKillIncarnation(t *testing.T) {
 	generation := fresh.Generation
 	newObserver := enginetest.StartSession(t, e, nil)
 	scope, finish = visibilityScope(t, e, newObserver)
-	err := core.HostOf(scope).Contrib().Pgsurgery(node, uint32(freshRef.Address.ObjectID), input)
+	err := scope.WriteHost().Pgsurgery(node, uint32(freshRef.Address.ObjectID), input)
 	if !errors.Is(err, ids.ErrCatalogReplaced) || fresh.Headers != nil || fresh.Generation != generation || original.Headers != headers {
 		t.Fatal("old admitted routine affected replacement incarnation", err)
 	}
@@ -306,7 +306,7 @@ func TestPgsurgeryKillCompletedGroupCancellation(t *testing.T) {
 	defer cancel()
 	active := &surgeryPublishedGroupContext{Context: ctx, store: store, version: first.Version, cancel: cancel}
 	scope.Op.Ctx = active
-	err = core.HostOf(scope).Contrib().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
+	err = scope.WriteHost().Pgsurgery(node, uint32(ref.Address.ObjectID), input)
 	if !errors.Is(err, context.Canceled) || !errors.Is(ctx.Err(), context.Canceled) || !active.canceled {
 		t.Fatal("actual completed-group cancellation was not observed", err)
 	}

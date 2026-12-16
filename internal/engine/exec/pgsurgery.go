@@ -11,6 +11,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PgsurgeryRuntime is the live statement host's pg_surgery service; core's
+// statementHost implements it.
+type PgsurgeryRuntime interface {
+	Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, tids sqltype.Value) error
+}
+
 func (r installedRuntime) EvalPgsurgery(n plan.InstalledPgsurgeryExpr) (sqltype.Value, error) {
 	c := r.c
 	if err := EvaluationContext(c); err != nil {
@@ -62,11 +68,11 @@ func (r installedRuntime) EvalPgsurgery(n plan.InstalledPgsurgeryExpr) (sqltype.
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgsurgeryRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_surgery statement runtime")
 	}
-	if err := host.Contrib().Pgsurgery(n, oid, values[1]); err != nil {
+	if err := host.Pgsurgery(n, oid, values[1]); err != nil {
 		return sqltype.Value{}, err
 	}
 	return sqltype.VoidValue(n.Usage.Type), nil

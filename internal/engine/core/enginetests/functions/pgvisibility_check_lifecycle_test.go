@@ -81,7 +81,7 @@ func visibilityCheckCapture(ctx context.Context, e *core.Engine, s *session.Sess
 		op.Ctx = &visibilityCheckBarrier{Context: op.Context(), entered: gate.entered, release: gate.release}
 	}
 	if err == nil {
-		items, err = core.HostOf(scope).Contrib().PgvisibilityCheck(n, uint32(ref.Address.ObjectID))
+		items, err = scope.WriteHost().PgvisibilityCheck(n, uint32(ref.Address.ObjectID))
 	}
 	return items, scope.Finish(err)
 }
@@ -231,7 +231,7 @@ func visibilityCheckVacuumState(t *testing.T) {
 	observer := enginetest.StartSession(t, e, nil)
 	scope, finish := visibilityScope(t, e, observer)
 	read := visibilityCheckNode(t, e, "pg_visibility_map_summary")
-	old, err := core.HostOf(scope).Contrib().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
+	old, err := scope.WriteHost().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
 	if err != nil || old.AllVisible != 1 {
 		t.Fatal(old, err)
 	}
@@ -245,7 +245,7 @@ func visibilityCheckVacuumState(t *testing.T) {
 		t.Fatal("fixture is not an unchanged VACUUM pass")
 	}
 	truncate := visibilityCheckNode(t, e, "pg_truncate_visibility_map")
-	if err := core.HostOf(scope).Contrib().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
+	if err := scope.WriteHost().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
 		t.Fatal(err)
 	}
 	current := captured
@@ -268,7 +268,7 @@ func visibilityCheckVacuumState(t *testing.T) {
 	// Every later ordinary generation/header change preserves explicit empty VM.
 	enginetest.SessionSQL(t, observer, "BEGIN")
 	scope, finish = visibilityScope(t, e, observer)
-	if err := core.HostOf(scope).Contrib().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
+	if err := scope.WriteHost().PgvisibilityTruncate(truncate, uint32(ref.Address.ObjectID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := finish(nil); err != nil {
@@ -338,7 +338,7 @@ func visibilityCheckVacuumState(t *testing.T) {
 		t.Fatal("DML cleared physical invalidation")
 	}
 	scope, finish = visibilityScope(t, e, observer)
-	mapAfter, err := core.HostOf(scope).Contrib().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
+	mapAfter, err := scope.WriteHost().Pgvisibility(read, uint32(ref.Address.ObjectID), 0)
 	if err != nil || mapAfter.AllVisible != 0 || mapAfter.AllFrozen != 0 || mapAfter.MappedBlocks != 0 {
 		t.Fatal("fresh capture rebuilt invalidated map", mapAfter, err)
 	}
