@@ -166,14 +166,16 @@ func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 	buildCtx, buildCancel := context.WithTimeout(context.Background(), ScenarioBudget)
 	defer buildCancel()
 	f.Binary = builtServerCLI(t, buildCtx)
-	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
-	f.Ctx = ctx
+	startCtx, startCancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	f.Ctx = startCtx
+	scenarioCancel := context.CancelFunc(func() {})
 	t.Cleanup(func() {
 		f.closePools()
 		if f.cmd != nil {
 			f.Stop(t)
 		}
-		cancel()
+		startCancel()
+		scenarioCancel()
 	})
 	if *Mode {
 		if err := EnsureStarted(); err != nil {
@@ -186,7 +188,7 @@ func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 			"REVOKE CONNECT ON DATABASE server_second FROM PUBLIC",
 			"GRANT CONNECT ON DATABASE stuntgres_reference TO server_guest",
 		} {
-			if _, err := Admin.ExecContext(ctx, q); err != nil {
+			if _, err := Admin.ExecContext(startCtx, q); err != nil {
 				t.Fatalf("server oracle provision %s: %v", q, err)
 			}
 		}
@@ -219,6 +221,10 @@ func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 	rec := &Recorder{RawBackend: RawPostgres}
 	native := Backend{Name: "server", DB: f.openPool(t, f.DSN, rec), Recorder: rec}
 	f.backends = append([]Backend{native}, f.backends...)
+	startCancel()
+	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	f.Ctx = ctx
+	scenarioCancel = cancel
 	return f
 }
 
