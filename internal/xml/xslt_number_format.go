@@ -22,7 +22,7 @@ func xsltDefaultDecimalFormat() xsltDecimalFormat {
 // zeros are the XML 1.0 ranges, and Roman notation has the range 1..5000.
 // Values are supplied in display order; counting and ancestry belong to callers.
 func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSeparator, groupingSize, letterValue, lang string) (string, error) {
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	p.err = ctx.Err()
 	if p.err != nil {
 		return "", p.err
@@ -34,7 +34,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 	var tokens [1024]xsltNumberToken
 	n, at := 0, 0
 	for at < len(format) && format[at] != 0 {
-		if !xsltNumberPoll(&p) {
+		if !p.poll() {
 			return "", p.err
 		}
 		r, size := utf8.DecodeRuneInString(format[at:])
@@ -46,7 +46,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 	start := format[:at]
 	end := ""
 	for at < len(format) && format[at] != 0 && n < len(tokens) {
-		if !xsltNumberPoll(&p) {
+		if !p.poll() {
 			return "", p.err
 		}
 		t := xsltNumberToken{zero: '0', width: 1}
@@ -59,7 +59,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 			for xsltNumberZero(r) {
 				t.width++
 				at += size
-				if !xsltNumberPoll(&p) {
+				if !p.poll() {
 					return "", p.err
 				}
 				r, size = xsltNumberRune(format, at)
@@ -75,7 +75,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 			at += size
 		}
 		for at < len(format) && format[at] != 0 {
-			if !xsltNumberPoll(&p) {
+			if !p.poll() {
 				return "", p.err
 			}
 			r, size = utf8.DecodeRuneInString(format[at:])
@@ -86,7 +86,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 		}
 		sep := at
 		for at < len(format) && format[at] != 0 {
-			if !xsltNumberPoll(&p) {
+			if !p.poll() {
 				return "", p.err
 			}
 			r, size = utf8.DecodeRuneInString(format[at:])
@@ -109,7 +109,7 @@ func formatXSLTNumber(ctx context.Context, values []float64, format, groupingSep
 	}
 	p.appendValue(&out, start)
 	for i, value := range values {
-		if !xsltNumberPoll(&p) {
+		if !p.poll() {
 			return "", p.err
 		}
 		t := xsltNumberToken{zero: '0', width: 1}
@@ -192,10 +192,10 @@ func xsltNumberZero(r rune) bool {
 // grouping-size is scanf's signed decimal integer, including its accepted
 // leading space/sign and trailing text. The pinned 64-bit libc saturates at
 // signed long limits before narrowing to the instruction's signed int.
-func xsltNumberGroupingSize(p *parser, s string) int {
+func xsltNumberGroupingSize(p *work, s string) int {
 	at := 0
 	for at < len(s) && (s[at] == ' ' || s[at] >= '\t' && s[at] <= '\r') {
-		if !xsltNumberPoll(p) {
+		if !p.poll() {
 			return 0
 		}
 		at++
@@ -210,7 +210,7 @@ func xsltNumberGroupingSize(p *parser, s string) int {
 	}
 	var n uint64
 	for at < len(s) && s[at] >= '0' && s[at] <= '9' {
-		if !xsltNumberPoll(p) {
+		if !p.poll() {
 			return 0
 		}
 		d := uint64(s[at] - '0')
@@ -230,12 +230,12 @@ func xsltNumberGroupingSize(p *parser, s string) int {
 // The released helper builds backwards in a 500-byte local buffer including
 // its NUL. Keep that observable truncation, including separator boundaries;
 // never allocate in proportion to a supplied minimum width.
-func xsltNumberDecimal(p *parser, out *strings.Builder, number float64, zero rune, width, group int, separator rune) {
+func xsltNumberDecimal(p *work, out *strings.Builder, number float64, zero rune, width, group int, separator rune) {
 	var storage [499]byte
 	at := len(storage)
 	var encoded [utf8.UTFMax]byte
 	for i := 0; at > 0; i++ {
-		if !xsltNumberPoll(p) {
+		if !p.poll() {
 			return
 		}
 		if i >= width && math.Abs(number) < 1 {
@@ -277,14 +277,7 @@ func xsltNumberDecimal(p *parser, out *strings.Builder, number float64, zero run
 	p.appendValue(out, string(storage[at:]))
 }
 
-func xsltNumberPoll(p *parser) bool {
-	if p.err == nil {
-		p.err = p.ctx.Err()
-	}
-	return p.err == nil
-}
-
-func xsltNumberRoman(p *parser, out *strings.Builder, number int, lower bool) {
+func xsltNumberRoman(p *work, out *strings.Builder, number int, lower bool) {
 	values := [...]int{1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1}
 	upper := [...]string{"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"}
 	low := [...]string{"m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"}
@@ -355,7 +348,7 @@ type xsltDecimalPicture struct {
 type xsltNumberAffix struct{ start, end, count int }
 
 type xsltPictureScanner struct {
-	p       *parser
+	*work
 	s       string
 	at      int
 	symbols xsltDecimalFormat
@@ -363,7 +356,7 @@ type xsltPictureScanner struct {
 
 func (s *xsltPictureScanner) current() rune { r, _ := xsltNumberRune(s.s, s.at); return r }
 func (s *xsltPictureScanner) next() bool {
-	if !xsltNumberPoll(s.p) {
+	if !s.poll() {
 		return false
 	}
 	_, n := xsltNumberRune(s.s, s.at)
@@ -513,7 +506,7 @@ suffix:
 	// The source searches the first separator even inside an escaped affix.
 	at := 0
 	for at < len(s.s) {
-		if !xsltNumberPoll(s.p) {
+		if !s.poll() {
 			return info, false
 		}
 		r, size := xsltNumberRune(s.s, at)
@@ -572,7 +565,7 @@ func (s *xsltPictureScanner) sameAffix(a, b xsltNumberAffix) bool {
 		return false
 	}
 	for i := range a.count {
-		if i%4096 == 0 && !xsltNumberPoll(s.p) {
+		if i%4096 == 0 && !s.poll() {
 			return false
 		}
 		if s.s[a.start+i] != s.s[b.start+i] {
@@ -583,7 +576,7 @@ func (s *xsltPictureScanner) sameAffix(a, b xsltNumberAffix) bool {
 }
 func (s *xsltPictureScanner) emitAffix(out *strings.Builder, a xsltNumberAffix) {
 	for at := a.start; at < a.end; {
-		if !xsltNumberPoll(s.p) {
+		if !s.poll() {
 			return
 		}
 		if s.s[at] == '\'' {
@@ -593,7 +586,7 @@ func (s *xsltPictureScanner) emitAffix(out *strings.Builder, a xsltNumberAffix) 
 		if n == 0 {
 			return
 		}
-		if !s.p.appendScalar(out, r) {
+		if !s.appendScalar(out, r) {
 			return
 		}
 		at += n
@@ -604,7 +597,7 @@ func (s *xsltPictureScanner) emitAffix(out *strings.Builder, a xsltNumberAffix) 
 // malformed-picture recovery (0.0####), one-scalar quote escaping, and delayed
 // suffix multipliers. NaN/Infinity bypass pictures; negative zero is unsigned.
 func formatXSLTDecimal(ctx context.Context, number float64, mask string, symbols xsltDecimalFormat) (string, error) {
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	if p.err = ctx.Err(); p.err != nil {
 		return "", p.err
 	}
@@ -617,7 +610,7 @@ func formatXSLTDecimal(ctx context.Context, number float64, mask string, symbols
 		}
 		p.appendValue(&out, symbols.Infinity)
 	} else {
-		scanner := xsltPictureScanner{p: &p, s: mask, symbols: symbols}
+		scanner := xsltPictureScanner{work: &p, s: mask, symbols: symbols}
 		info, valid := scanner.picture(number < 0)
 		if p.err != nil {
 			return "", p.err
@@ -656,7 +649,7 @@ func formatXSLTDecimal(ctx context.Context, number float64, mask string, symbols
 				number = math.Floor(scale*number + 0.5)
 				j := info.fracHash
 				for j > 0 {
-					if !xsltNumberPoll(&p) {
+					if !p.poll() {
 						return "", p.err
 					}
 					if math.Mod(number, 10) >= 1 {

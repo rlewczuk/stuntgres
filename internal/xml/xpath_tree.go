@@ -34,7 +34,7 @@ type xpathTree struct {
 	ordinal  int
 }
 type xpathFrame struct {
-	p                     parser
+	work
 	tree                  *xpathTree
 	node                  *xpathNode
 	position, size, depth int
@@ -42,24 +42,18 @@ type xpathFrame struct {
 	environment           *xsltEnvironment
 }
 
-func (f *xpathFrame) poll() bool {
-	if f.p.err == nil {
-		f.p.err = f.p.ctx.Err()
-	}
-	return f.p.err == nil
-}
 func (f *xpathFrame) add(n *xpathNode) *xpathNode {
 	n.order = len(f.tree.ordered)
 	n.owner = f.tree
-	f.tree.ordered = checkedAppend(&f.p, f.tree.ordered, n)
+	f.tree.ordered = checkedAppend(&f.work, f.tree.ordered, n)
 	return n
 }
 func newXPathTree(ctx context.Context, d *document) (*xpathFrame, error) {
-	f := &xpathFrame{p: parser{ctx: ctx}, tree: &xpathTree{ids: make(map[string]*xpathNode), document: d}, position: 1, size: 1}
+	f := &xpathFrame{work: work{ctx: ctx}, tree: &xpathTree{ids: make(map[string]*xpathNode), document: d}, position: 1, size: 1}
 	f.tree.root = f.add(&xpathNode{kind: xpathRoot})
 	f.node = f.tree.root
 	f.project(d.nodes, f.node)
-	return f, f.p.err
+	return f, f.err
 }
 func (f *xpathFrame) project(nodes []*node, parent *xpathNode) {
 	for i := 0; i < len(nodes) && f.poll(); i++ {
@@ -97,7 +91,7 @@ func (f *xpathFrame) project(nodes []*node, parent *xpathNode) {
 					continue
 				}
 				attribute := f.add(&xpathNode{kind: xpathAttribute, parent: x, name: a.name, local: a.local, uri: a.uri, value: a.value})
-				x.attributes = checkedAppend(&f.p, x.attributes, attribute)
+				x.attributes = checkedAppend(&f.work, x.attributes, attribute)
 				if a.id {
 					if _, found := f.tree.ids[a.value]; !found {
 						f.tree.ids[a.value] = x
@@ -112,10 +106,10 @@ func (f *xpathFrame) project(nodes []*node, parent *xpathNode) {
 			value := n.value
 			if i+1 < len(nodes) && nodes[i+1].kind == n.kind {
 				var b strings.Builder
-				f.p.appendValue(&b, value)
+				f.appendValue(&b, value)
 				for i+1 < len(nodes) && nodes[i+1].kind == n.kind && f.poll() {
 					i++
-					f.p.appendValue(&b, nodes[i].value)
+					f.appendValue(&b, nodes[i].value)
 				}
 				value = b.String()
 			}
@@ -129,13 +123,13 @@ func (f *xpathFrame) project(nodes []*node, parent *xpathNode) {
 			x = f.add(&xpathNode{kind: xpathPI, parent: parent, name: n.name, local: n.name, value: n.value})
 		}
 		if x != nil {
-			parent.children = checkedAppend(&f.p, parent.children, x)
+			parent.children = checkedAppend(&f.work, parent.children, x)
 		}
 	}
 }
 func (f *xpathFrame) namespace(owner *xpathNode, prefix, uri string) {
 	n := f.add(&xpathNode{kind: xpathNamespace, parent: owner, name: prefix, local: prefix, value: uri})
-	owner.namespaces = checkedAppend(&f.p, owner.namespaces, n)
+	owner.namespaces = checkedAppend(&f.work, owner.namespaces, n)
 }
 func (f *xpathFrame) stringValue(n *xpathNode) string {
 	if n.kind != xpathRoot && n.kind != xpathElement {
@@ -149,10 +143,10 @@ func (f *xpathFrame) stringValue(n *xpathNode) string {
 			c := stack[last]
 			stack = stack[:last]
 			if c.kind == xpathText {
-				f.p.appendValue(&b, c.value)
+				f.appendValue(&b, c.value)
 			}
 			for i := len(c.children) - 1; i >= 0; i-- {
-				stack = checkedAppend(&f.p, stack, c.children[i])
+				stack = checkedAppend(&f.work, stack, c.children[i])
 			}
 		}
 		return b.String()
@@ -196,7 +190,7 @@ func (f *xpathFrame) appendStringValue(b *strings.Builder, n *xpathNode) {
 	case xpathElement:
 		f.sourceText(b, n.source)
 	default:
-		f.p.appendValue(b, n.value)
+		f.appendValue(b, n.value)
 	}
 }
 func (f *xpathFrame) sourceText(b *strings.Builder, n *node) {
@@ -205,11 +199,11 @@ func (f *xpathFrame) sourceText(b *strings.Builder, n *node) {
 	}
 	switch n.kind {
 	case textNode, cdataNode:
-		f.p.appendValue(b, n.value)
+		f.appendValue(b, n.value)
 	case elementNode, entityReferenceNode:
 		for _, c := range n.children {
 			f.sourceText(b, c)
-			if f.p.err != nil {
+			if f.err != nil {
 				return
 			}
 		}
@@ -262,7 +256,7 @@ func xpathAncestor(ancestor, n *xpathNode) bool {
 }
 func (f *xpathFrame) axis(n *xpathNode, axis string) []*xpathNode {
 	var out []*xpathNode
-	add := func(n *xpathNode) { out = checkedAppend(&f.p, out, n) }
+	add := func(n *xpathNode) { out = checkedAppend(&f.work, out, n) }
 	var descend func(*xpathNode)
 	descend = func(n *xpathNode) {
 		for _, c := range n.children {

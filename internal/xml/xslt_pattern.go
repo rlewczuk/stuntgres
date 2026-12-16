@@ -69,7 +69,7 @@ func (p *xsltPattern) matches(f *xpathFrame, n *xpathNode) bool {
 			var siblings []*xpathNode
 			for _, candidate := range f.axis(s.node.parent, step.test.axis) {
 				if f.matches(candidate, step.test) {
-					siblings = checkedAppend(&f.p, siblings, candidate)
+					siblings = checkedAppend(&f.work, siblings, candidate)
 				}
 			}
 			selected := f.filter(siblings, step.test.predicates)
@@ -90,10 +90,10 @@ func (p *xsltPattern) matches(f *xpathFrame, n *xpathNode) bool {
 		}
 		if step.descendant {
 			for ancestor := parent; ancestor != nil && f.poll(); ancestor = ancestor.parent {
-				stack = checkedAppend(&f.p, stack, state{ancestor, s.step - 1})
+				stack = checkedAppend(&f.work, stack, state{ancestor, s.step - 1})
 			}
 		} else {
-			stack = checkedAppend(&f.p, stack, state{parent, s.step - 1})
+			stack = checkedAppend(&f.work, stack, state{parent, s.step - 1})
 		}
 	}
 	return false

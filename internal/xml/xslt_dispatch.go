@@ -13,7 +13,7 @@ type xsltTemplateBranch struct {
 }
 
 func (p *xsltProgram) indexTemplates(ctx context.Context) error {
-	check := parser{ctx: ctx}
+	check := work{ctx: ctx}
 	p.dispatch = make(map[xsltDispatchKey][]xsltTemplateBranch)
 	for _, t := range p.templates {
 		for at := range t.patterns {

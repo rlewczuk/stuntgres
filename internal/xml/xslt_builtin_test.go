@@ -90,7 +90,7 @@ func TestXSLTBuiltinCancellation(t *testing.T) {
 	r := xsltBuiltinRuntime(t, `<r>A<![CDATA[B]]>C</r>`, xsltTestProgram(t, style))
 	r.focus = xsltFocus{position: 7, size: 11}
 	ctx := &phaseContext{Context: context.Background(), phase: "builtinChild", after: 3, cause: context.DeadlineExceeded}
-	r.frame.p.ctx = ctx
+	r.frame.ctx = ctx
 	_, err := xsltBuiltinRun(r)
 	if !ctx.admitted || !errors.Is(err, context.DeadlineExceeded) || r.runDepth != 0 || r.focus != (xsltFocus{position: 7, size: 11}) {
 		t.Fatalf("canceled focus=%+v depth=%d error=%v", r.focus, r.runDepth, err)
@@ -136,8 +136,8 @@ func TestXSLTBuiltinOwnership(t *testing.T) {
 	}
 	for at, want := range []string{"n:X:1/3;n:Y:1/3;n:Z:3/3;r:B:1/3;r:C:3/3;", "r:Q:1/1;r:R:2/2;"} {
 		r := []*xsltRuntime{left, right}[at]
-		if got := xsltTreeString(&r.frame.p, trees[at]); got != want || r.frame.p.err != nil {
-			t.Fatalf("invocation %d text=%q want=%q error=%v", at, got, want, r.frame.p.err)
+		if got := xsltTreeString(&r.frame.work, trees[at]); got != want || r.frame.err != nil {
+			t.Fatalf("invocation %d text=%q want=%q error=%v", at, got, want, r.frame.err)
 		}
 	}
 }

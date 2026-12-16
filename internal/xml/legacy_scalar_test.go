@@ -163,7 +163,7 @@ func TestXML2LegacyScalar(t *testing.T) {
 				t.Fatal("ordinary failure projected", err)
 			}
 		}
-		p := parser{ctx: ctx, policy: parsePolicy{legacyDiagnostics: true}, line: 1, column: 1, illFormed: true, saxDisabled: true}
+		p := parser{work: work{ctx: ctx}, policy: parsePolicy{legacyDiagnostics: true}, line: 1, column: 1, illFormed: true, saxDisabled: true}
 		p.domainEvent("XML_NS_ERR_UNDEFINED_NAMESPACE", "namespace", Error, namespaceDomain)
 		if !p.illFormed || !p.saxDisabled {
 			t.Fatal("cleared prior fatality")

@@ -44,21 +44,21 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 		set := &xsltAttributeSet{}
 		sets[key] = set
 		for _, declaration := range declarations {
-			if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-				return c.p.err
+			if c.err = c.ctx.Err(); c.err != nil {
+				return c.err
 			}
 			for _, attribute := range declaration.children {
-				if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-					return c.p.err
+				if c.err = c.ctx.Err(); c.err != nil {
+					return c.err
 				}
-				set.attributes = checkedAppend(&c.p, set.attributes, xsltSetAttributeName(attribute))
-				if c.p.err != nil {
-					return c.p.err
+				set.attributes = checkedAppend(&c.work, set.attributes, xsltSetAttributeName(attribute))
+				if c.err != nil {
+					return c.err
 				}
 			}
 			for _, lexical := range strings.Fields(xsltAttribute(declaration, "use-attribute-sets")) {
-				if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-					return c.p.err
+				if c.err = c.ctx.Err(); c.err != nil {
+					return c.err
 				}
 				name, ok := xsltQName(lexical, declaration.namespaces, false)
 				if !ok {
@@ -67,8 +67,8 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 				key := name.key()
 				duplicate := false
 				for _, prior := range set.references {
-					if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-						return c.p.err
+					if c.err = c.ctx.Err(); c.err != nil {
+						return c.err
 					}
 					if prior == key {
 						duplicate = true
@@ -76,15 +76,15 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 					}
 				}
 				if !duplicate {
-					set.references = checkedAppend(&c.p, set.references, key)
-					if c.p.err != nil {
-						return c.p.err
+					set.references = checkedAppend(&c.work, set.references, key)
+					if c.err != nil {
+						return c.err
 					}
 				}
 			}
 		}
-		if c.p.err != nil {
-			return c.p.err
+		if c.err != nil {
+			return c.err
 		}
 	}
 	type visit struct {
@@ -103,8 +103,8 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 		}
 		set.state = 1
 		stack := []visit{{set: set}}
-		for len(stack) != 0 && c.p.err == nil {
-			if c.p.err = c.p.ctx.Err(); c.p.err != nil {
+		for len(stack) != 0 && c.err == nil {
+			if c.err = c.ctx.Err(); c.err != nil {
 				break
 			}
 			last := len(stack) - 1
@@ -116,8 +116,8 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 				for _, inherited := range v.pending.attributes {
 					duplicate := false
 					for _, existing := range v.set.attributes {
-						if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-							return c.p.err
+						if c.err = c.ctx.Err(); c.err != nil {
+							return c.err
 						}
 						if existing.local == inherited.local && existing.uri == inherited.uri {
 							duplicate = true
@@ -125,9 +125,9 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 						}
 					}
 					if !duplicate {
-						v.set.attributes = checkedAppend(&c.p, v.set.attributes, inherited)
-						if c.p.err != nil {
-							return c.p.err
+						v.set.attributes = checkedAppend(&c.work, v.set.attributes, inherited)
+						if c.err != nil {
+							return c.err
 						}
 					}
 				}
@@ -149,25 +149,25 @@ func (c *xsltCompiler) resolveAttributeSets() error {
 				reference.state = 2
 			} else if reference.state == 0 && len(stack) < 100 {
 				reference.state = 1
-				stack = checkedAppend(&c.p, stack, visit{set: reference})
+				stack = checkedAppend(&c.work, stack, visit{set: reference})
 			}
 		}
-		if c.p.err != nil {
-			return c.p.err
+		if c.err != nil {
+			return c.err
 		}
 	}
 	for key, set := range sets {
 		var attributes []*xsltInstruction
 		for _, attribute := range set.attributes {
-			if c.p.err = c.p.ctx.Err(); c.p.err != nil {
-				return c.p.err
+			if c.err = c.ctx.Err(); c.err != nil {
+				return c.err
 			}
-			attributes = checkedAppend(&c.p, attributes, attribute.instruction)
-			if c.p.err != nil {
-				return c.p.err
+			attributes = checkedAppend(&c.work, attributes, attribute.instruction)
+			if c.err != nil {
+				return c.err
 			}
 		}
 		c.program.attributeSets[key] = attributes
 	}
-	return c.p.err
+	return c.err
 }

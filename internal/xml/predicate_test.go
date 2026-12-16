@@ -189,7 +189,7 @@ func TestXMLIDNCNameValidation(t *testing.T) {
 		{"\u0300a", false}, {"a\u0346", false}, {"\u037f", false}, {"𐀀", false},
 		{"々", false}, {"a々", true},
 	} {
-		p := parser{ctx: context.Background()}
+		p := parser{work: work{ctx: context.Background()}}
 		if got := p.validXMLID(tc.value); got != tc.want || p.err != nil {
 			t.Fatal("released NCName lexical boundary", tc, got, p.err)
 		}
@@ -208,12 +208,12 @@ func TestXMLIDNCNameValidation(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	p := parser{ctx: canceled}
+	p := parser{work: work{ctx: canceled}}
 	if p.validXMLID("a") || !errors.Is(p.err, context.Canceled) {
 		t.Fatal("NCName validation lost cancellation", p.err)
 	}
 	prior := errors.New("prior hard parser failure")
-	p = parser{ctx: context.Background(), err: prior}
+	p = parser{work: work{ctx: context.Background(), err: prior}}
 	p.xmlIDValue("a")
 	if p.err != prior || len(p.events) != 0 {
 		t.Fatal("NCName validation replaced an existing hard failure", p.err, p.events)

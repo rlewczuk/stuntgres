@@ -78,7 +78,7 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 	frame.node = nil
 	for _, child := range frame.tree.root.children {
 		if !frame.poll() {
-			return nil, xpathValue{}, false, frame.p.err
+			return nil, xpathValue{}, false, frame.err
 		}
 		if child.kind == xpathElement {
 			frame.node = child
@@ -89,7 +89,7 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 		return nil, xpathValue{}, false, fmt.Errorf("missing legacy XPath document element")
 	}
 	if wrapString {
-		p := parser{ctx: ctx}
+		p := work{ctx: ctx}
 		path = p.joinMessage("string(", path, ")")
 		if p.err != nil {
 			return nil, xpathValue{}, false, p.err
@@ -101,7 +101,7 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 		if !errors.As(err, &xp) || xp.Stage != "compile" {
 			return nil, xpathValue{}, false, err
 		}
-		p := parser{ctx: ctx}
+		p := work{ctx: ctx}
 		if !appendSize(len(events), len(events)) || !appendSize(len(events)*2, 1) {
 			return nil, xpathValue{}, false, appendSizeError(len(events), len(events))
 		}
@@ -120,12 +120,12 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 		return nil, xpathValue{}, false, &LegacyXPathError{Detail: detail}
 	}
 	value := frame.eval(compiled)
-	if frame.p.err != nil {
+	if frame.err != nil {
 		var xp *XPathError
-		if errors.As(frame.p.err, &xp) && xp.Stage == "evaluate" {
+		if errors.As(frame.err, &xp) && xp.Stage == "evaluate" {
 			return nil, xpathValue{}, false, ctx.Err()
 		}
-		return nil, xpathValue{}, false, frame.p.err
+		return nil, xpathValue{}, false, frame.err
 	}
 	return frame, value, true, nil
 }
@@ -158,8 +158,8 @@ func XPathScalar(ctx context.Context, input, path string, kind LegacyScalarKind)
 	case LegacyBoolean:
 		result.Boolean = frame.boolean(value)
 	}
-	if frame.p.err != nil {
-		return legacyScalar{}, frame.p.err
+	if frame.err != nil {
+		return legacyScalar{}, frame.err
 	}
 	if err := ctx.Err(); err != nil {
 		return legacyScalar{}, err

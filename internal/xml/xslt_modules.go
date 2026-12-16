@@ -21,24 +21,24 @@ func (c *xsltCompiler) externalModule(i *xsltInstruction) {
 		return
 	}
 	_, _, events, err := parseConfigured(
-		c.p.ctx,
+		c.ctx,
 		"",
 		Options{Mode: Document, InputKind: Text},
 		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
 	)
 	var parseError *ParseError
 	if errors.As(err, &parseError) {
-		detail, renderError := xsltDiagnosticText(c.p.ctx, events)
+		detail, renderError := xsltDiagnosticText(c.ctx, events)
 		if renderError != nil {
-			c.p.err = renderError
+			c.err = renderError
 		} else {
 			c.fail(detail)
 		}
 		return
 	}
 	if err != nil {
-		c.p.err = err
+		c.err = err
 		return
 	}
-	c.p.err = fmt.Errorf("empty XSLT module input unexpectedly produced an accepted document")
+	c.err = fmt.Errorf("empty XSLT module input unexpectedly produced an accepted document")
 }

@@ -26,8 +26,8 @@ func xpathTestEval(t *testing.T, path, input string) (xpathValue, *xpathFrame) {
 		t.Fatal(err)
 	}
 	v := f.eval(e)
-	if f.p.err != nil {
-		t.Fatal(path, f.p.err)
+	if f.err != nil {
+		t.Fatal(path, f.err)
 	}
 	return v, f
 }
@@ -204,7 +204,7 @@ func TestXPathCancellationAndOwnership(t *testing.T) {
 					return
 				}
 				v := f.eval(compiled)
-				if f.p.err != nil || len(v.nodes) != 1 || f.string(v) != input[6:9] {
+				if f.err != nil || len(v.nodes) != 1 || f.string(v) != input[6:9] {
 					failures <- errors.New("compiled expression retained previous document")
 					return
 				}
@@ -227,7 +227,7 @@ func TestXPathCancellationAndOwnership(t *testing.T) {
 	}
 	// Exercise the actual checked diagnostic-growth branch without allocating a
 	// gigabyte, then verify its hard-error identity is not a recoverable parse error.
-	p := parser{ctx: context.Background(), s: "<r/>", line: 1, column: 1, policy: parsePolicy{strictNamespaces: true}, diagnosticBytes: 0x3ffffffe}
+	p := parser{work: work{ctx: context.Background()}, s: "<r/>", line: 1, column: 1, policy: parsePolicy{strictNamespaces: true}, diagnosticBytes: 0x3ffffffe}
 	p.namespaceError("XML_NS_ERR_UNDEFINED_NAMESPACE", "missing")
 	var size *SizeError
 	if !errors.As(p.err, &size) {

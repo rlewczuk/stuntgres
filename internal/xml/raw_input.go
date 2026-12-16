@@ -237,5 +237,5 @@ func (p *parser) rawEvent(d Diagnostic) {
 	p.diagnosticBytes += needed
 	// Conversion events do not stop grammar continuation over the successfully
 	// decoded buffer; publication remains unconditionally failure-atomic.
-	p.events = checkedAppend(p, p.events, d)
+	p.events = checkedAppend(&p.work, p.events, d)
 }

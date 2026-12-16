@@ -28,8 +28,8 @@ func xpathNum(n float64) xpathValue { return xpathValue{kind: xpathNumber, numbe
 func xpathStr(s string) xpathValue  { return xpathValue{kind: xpathString, text: s} }
 func xpathBool(b bool) xpathValue   { return xpathValue{kind: xpathBoolean, boolean: b} }
 func (f *xpathFrame) runtimeError(detail string) {
-	if f.p.err == nil {
-		f.p.err = &XPathError{Stage: "evaluate", Detail: detail}
+	if f.err == nil {
+		f.err = &XPathError{Stage: "evaluate", Detail: detail}
 	}
 }
 func (f *xpathFrame) boolean(v xpathValue) bool {
@@ -51,7 +51,7 @@ func (f *xpathFrame) string(v xpathValue) string {
 	case xpathString:
 		return v.text
 	case xpathFragment:
-		return xsltTreeString(&f.p, v.fragment)
+		return xsltTreeString(&f.work, v.fragment)
 	case xpathBoolean:
 		if v.boolean {
 			return "true"
@@ -76,9 +76,9 @@ func (f *xpathFrame) number(v xpathValue) float64 {
 		}
 		return 0
 	}
-	number, err := xpathParseNumber(f.p.ctx, f.string(v))
+	number, err := xpathParseNumber(f.ctx, f.string(v))
 	if err != nil {
-		f.p.err = err
+		f.err = err
 	}
 	return number
 }
@@ -133,7 +133,7 @@ func (f *xpathFrame) compare(a, b xpathValue, op string) bool {
 					}
 					sy := f.stringValue(y)
 					if equality {
-						equal := f.p.namespaceEqual(sx, sy)
+						equal := f.namespaceEqual(sx, sy)
 						if !f.poll() {
 							return false
 						}
@@ -165,7 +165,7 @@ func (f *xpathFrame) compare(a, b xpathValue, op string) bool {
 			}
 			s := f.stringValue(x)
 			if lexical {
-				equal := f.p.namespaceEqual(s, textB)
+				equal := f.namespaceEqual(s, textB)
 				if !f.poll() {
 					return false
 				}
@@ -190,7 +190,7 @@ func (f *xpathFrame) compare(a, b xpathValue, op string) bool {
 	if a.kind == xpathNumber || b.kind == xpathNumber {
 		return numberCompare(f.number(a), f.number(b))
 	}
-	equal := f.p.namespaceEqual(f.string(a), f.string(b))
+	equal := f.namespaceEqual(f.string(a), f.string(b))
 	if !f.poll() {
 		return false
 	}
@@ -273,12 +273,12 @@ func (f *xpathFrame) eval(e *xpathExpr) xpathValue {
 						break
 					}
 					if f.matches(candidate, s) {
-						selected = checkedAppend(&f.p, selected, candidate)
+						selected = checkedAppend(&f.work, selected, candidate)
 					}
 				}
 				selected = f.filter(selected, s.predicates)
 				for _, candidate := range selected {
-					next = checkedAppend(&f.p, next, candidate)
+					next = checkedAppend(&f.work, next, candidate)
 				}
 			}
 			nodes = f.normalize(next)
@@ -317,7 +317,7 @@ func (f *xpathFrame) eval(e *xpathExpr) xpathValue {
 				if !f.poll() {
 					return xpathValue{}
 				}
-				nodes = checkedAppend(&f.p, nodes, n)
+				nodes = checkedAppend(&f.work, nodes, n)
 			}
 		}
 		return xpathValue{nodes: f.normalize(nodes)}
@@ -353,7 +353,7 @@ func (f *xpathFrame) filter(nodes []*xpathNode, predicates []*xpathExpr) []*xpat
 				keep = v.number == float64(i+1)
 			}
 			if keep {
-				out = checkedAppend(&f.p, out, n)
+				out = checkedAppend(&f.work, out, n)
 			}
 		}
 		nodes = out

@@ -3,7 +3,6 @@ package xml
 import (
 	"context"
 	"strings"
-	"unicode/utf8"
 )
 
 // This tree is private to one collecting operation, never retained by Result.
@@ -76,9 +75,9 @@ func (p *parser) appendNode(n *node) {
 		return
 	}
 	if p.parent != nil {
-		p.parent.children = checkedAppend(p, p.parent.children, n)
+		p.parent.children = checkedAppend(&p.work, p.parent.children, n)
 	} else {
-		p.tree.nodes = checkedAppend(p, p.tree.nodes, n)
+		p.tree.nodes = checkedAppend(&p.work, p.tree.nodes, n)
 	}
 }
 
@@ -187,7 +186,7 @@ func (p *parser) collectElement(name, local string, attrs []ordinaryAttribute, n
 		}
 		prefix := attributePrefix(a.name, a.local)
 		n.attributes = checkedAppend(
-			p,
+			&p.work,
 			n.attributes,
 			nodeAttribute{name: a.name, local: a.local, prefix: prefix, uri: p.boundURI(prefix, false), value: a.value, defaulted: a.defaulted, id: a.id},
 		)
@@ -219,19 +218,6 @@ func (p *parser) scalarText(r rune) {
 		p.appendText(string(r))
 	}
 }
-func (p *parser) appendValue(b *strings.Builder, s string) bool {
-	if !appendSize(b.Len(), len(s)) {
-		p.err = appendSizeError(b.Len(), len(s))
-		return false
-	}
-	p.namespaceCopy(b, s)
-	return p.err == nil
-}
-func (p *parser) appendScalar(b *strings.Builder, r rune) bool {
-	var data [4]byte
-	n := utf8.EncodeRune(data[:], r)
-	return p.appendValue(b, string(data[:n]))
-}
 func (p *parser) collectMarkup(kind nodeKind, name string, start, end, rawStart int) {
 	if !p.inDTD {
 		p.noteKind(kind)
@@ -246,7 +232,7 @@ func (p *parser) collectMarkup(kind nodeKind, name string, start, end, rawStart 
 			label = "PI"
 		}
 		p.dtdState.doctype.declarations = checkedAppend(
-			p,
+			&p.work,
 			p.dtdState.doctype.declarations,
 			dtdDeclaration{kind: label, name: name, raw: p.s[rawStart:p.i], value: value, dataPresent: kind == piNode && p.s[rawStart+2+len(name)] != '?'},
 		)
@@ -265,13 +251,13 @@ func (p *parser) cloneNode(original *node) *node {
 	copy.children = nil
 	copy.textParts = nil
 	for _, a := range original.attributes {
-		copy.attributes = checkedAppend(p, copy.attributes, a)
+		copy.attributes = checkedAppend(&p.work, copy.attributes, a)
 		if p.err != nil {
 			return nil
 		}
 	}
 	for _, a := range original.namespaces {
-		copy.namespaces = checkedAppend(p, copy.namespaces, a)
+		copy.namespaces = checkedAppend(&p.work, copy.namespaces, a)
 		if p.err != nil {
 			return nil
 		}
@@ -281,7 +267,7 @@ func (p *parser) cloneNode(original *node) *node {
 		if p.err != nil {
 			return nil
 		}
-		copy.children = checkedAppend(p, copy.children, n)
+		copy.children = checkedAppend(&p.work, copy.children, n)
 		if p.err != nil {
 			return nil
 		}
@@ -324,15 +310,15 @@ func (p *parser) appendText(value string) {
 		last := (*nodes)[len(*nodes)-1]
 		if last.kind == textNode {
 			if last.textParts == nil {
-				last.textParts = checkedAppend(p, []string(nil), last.value)
+				last.textParts = checkedAppend(&p.work, []string(nil), last.value)
 			}
 			if p.err == nil {
-				last.textParts = checkedAppend(p, last.textParts, value)
+				last.textParts = checkedAppend(&p.work, last.textParts, value)
 			}
 			return
 		}
 	}
-	*nodes = checkedAppend(p, *nodes, &node{kind: textNode, value: value})
+	*nodes = checkedAppend(&p.work, *nodes, &node{kind: textNode, value: value})
 }
 
 // Flatten once, not on each tiny reference. Published trees retain only owned

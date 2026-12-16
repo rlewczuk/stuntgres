@@ -29,7 +29,7 @@ const (
 // Only the final owned byte builder is published; no intermediate UTF8 document
 // or conversion-sized scratch buffer is necessary.
 type xsltOutputEncoder struct {
-	p            *parser
+	*work
 	b            strings.Builder
 	id           int
 	started      bool
@@ -176,11 +176,11 @@ func xsltOutputEncoding(label string) int {
 }
 
 func (e *xsltOutputEncoder) bytes(s string) {
-	if !e.p.ensureBuilder(&e.b, len(s)) {
+	if !e.ensureBuilder(&e.b, len(s)) {
 		return
 	}
 	for at := 0; at < len(s); {
-		if e.p.err = e.p.ctx.Err(); e.p.err != nil {
+		if e.err = e.ctx.Err(); e.err != nil {
 			return
 		}
 		end := at + min(4096, len(s)-at)
@@ -189,7 +189,7 @@ func (e *xsltOutputEncoder) bytes(s string) {
 	}
 }
 func (e *xsltOutputEncoder) byte(c byte) {
-	if e.p.ensureBuilder(&e.b, 1) {
+	if e.ensureBuilder(&e.b, 1) {
 		e.b.WriteByte(c)
 	}
 }
@@ -213,7 +213,7 @@ func (e *xsltOutputEncoder) start() {
 	}
 }
 func (e *xsltOutputEncoder) write(s string) {
-	if e.p.err != nil || s == "" {
+	if e.err != nil || s == "" {
 		return
 	}
 	e.start()
@@ -222,17 +222,17 @@ func (e *xsltOutputEncoder) write(s string) {
 		return
 	}
 	nextPoll := 0
-	for at := 0; at < len(s) && e.p.err == nil; {
+	for at := 0; at < len(s) && e.err == nil; {
 		if at >= nextPoll {
-			e.p.err = e.p.ctx.Err()
-			if e.p.err != nil {
+			e.err = e.ctx.Err()
+			if e.err != nil {
 				return
 			}
 			nextPoll = at + 1024
 		}
 		r, n := utf8.DecodeRuneInString(s[at:])
 		if r == utf8.RuneError && n == 1 {
-			e.p.err = fmt.Errorf("invalid UTF8 in XSLT result")
+			e.err = fmt.Errorf("invalid UTF8 in XSLT result")
 			return
 		}
 		at += n
@@ -285,7 +285,7 @@ func xsltMappedOutput(id int, r rune) uint32 {
 	return a
 }
 func (e *xsltOutputEncoder) scalar(r rune) {
-	if e.p.err != nil {
+	if e.err != nil {
 		return
 	}
 	switch e.id {

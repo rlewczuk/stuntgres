@@ -368,7 +368,7 @@ func TestXMLDTDEntitySeparators(t *testing.T) {
 		offset    int
 		parameter bool
 	}{{` "x">`, 1, false}, {` % "x">`, 3, true}} {
-		p := parser{ctx: context.Background(), s: tc.input, line: 1, column: 1, effective: Document}
+		p := parser{work: work{ctx: context.Background()}, s: tc.input, line: 1, column: 1, effective: Document}
 		name, value, publicID, systemID, notation, parameter, external, unparsed := p.entityDeclaration()
 		want := Diagnostic{Condition: "XML_ERR_NAME_REQUIRED", Domain: parserDomain, Severity: Fatal, Line: 1, Column: tc.offset + 1, Offset: tc.offset, Message: "xmlParseEntityDecl: no name", SourceContext: tc.input, Caret: strings.Repeat(" ", tc.offset) + "^", Source: originalSource}
 		if p.err != nil || !p.failed() || p.i != tc.offset || name != "" || value != "" || publicID != "" || systemID != "" || notation != "" || parameter != tc.parameter || external || unparsed || !reflect.DeepEqual(p.events, []Diagnostic{want}) {

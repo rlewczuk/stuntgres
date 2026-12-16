@@ -105,10 +105,10 @@ func (p *parser) attributeListDeclaration() string {
 			members:     p.dtdState.currentMembers,
 		}
 		if !found {
-			p.dtdState.attributes[element] = checkedAppend(p, definitions, definition)
+			p.dtdState.attributes[element] = checkedAppend(&p.work, definitions, definition)
 		}
 		if p.tree != nil && !found {
-			p.dtdState.currentAttributes = checkedAppend(p, p.dtdState.currentAttributes, definition)
+			p.dtdState.currentAttributes = checkedAppend(&p.work, p.dtdState.currentAttributes, definition)
 		}
 		if p.byte() == '>' {
 			break
@@ -231,11 +231,11 @@ func (p *parser) collectEnumerationMember(token string) {
 	if state.currentMemberHashes == nil {
 		state.currentMemberHashes = make(map[uint64]int)
 	}
-	state.currentMemberLinks = checkedAppend(p, state.currentMemberLinks, state.currentMemberHashes[hash])
+	state.currentMemberLinks = checkedAppend(&p.work, state.currentMemberLinks, state.currentMemberHashes[hash])
 	if p.err != nil {
 		return
 	}
-	state.currentMembers = checkedAppend(p, state.currentMembers, token)
+	state.currentMembers = checkedAppend(&p.work, state.currentMembers, token)
 	if p.err != nil {
 		return
 	}
@@ -457,13 +457,13 @@ func (p *parser) applyDefaults(
 				if d.name == "xmlns" {
 					prefix = ""
 				}
-				*undo = checkedAppend(p, *undo, namespaceUndo{prefix, p.namespaceBindings[prefix]})
+				*undo = checkedAppend(&p.work, *undo, namespaceUndo{prefix, p.namespaceBindings[prefix]})
 				if p.err != nil {
 					return attributes
 				}
 				p.namespaceBindings[prefix] = id
 				if p.tree != nil {
-					*ns = checkedAppend(p, *ns, nodeAttribute{name: d.name, local: d.local, prefix: attributePrefix(d.name, d.local), value: d.value, defaulted: true})
+					*ns = checkedAppend(&p.work, *ns, nodeAttribute{name: d.name, local: d.local, prefix: attributePrefix(d.name, d.local), value: d.value, defaulted: true})
 				}
 			}
 		} else {
@@ -471,7 +471,7 @@ func (p *parser) applyDefaults(
 			if p.tree != nil {
 				value = d.value
 			}
-			attributes = checkedAppend(p, attributes, ordinaryAttribute{name: d.name, local: d.local, value: value, defaulted: true})
+			attributes = checkedAppend(&p.work, attributes, ordinaryAttribute{name: d.name, local: d.local, value: value, defaulted: true})
 		}
 		if p.err != nil {
 			return attributes

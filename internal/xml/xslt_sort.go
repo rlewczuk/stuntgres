@@ -92,9 +92,9 @@ func (r *xsltRuntime) sortNodes(i *xsltInstruction, nodes []*xpathNode, c xsltCo
 				}
 			} else {
 				var err error
-				cmp, err = xsltcollation.Compare(f.p.ctx, d.lang, d.caseOrder, x.text, y.text)
+				cmp, err = xsltcollation.Compare(f.ctx, d.lang, d.caseOrder, x.text, y.text)
 				if err != nil {
-					f.p.err = err
+					f.err = err
 					return 0
 				}
 			}
@@ -134,7 +134,7 @@ func (r *xsltRuntime) sortNodes(i *xsltInstruction, nodes []*xpathNode, c xsltCo
 		}
 		width *= 2
 	}
-	if f.p.err != nil {
+	if f.err != nil {
 		return nil
 	}
 	out := make([]*xpathNode, len(nodes))

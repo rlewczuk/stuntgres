@@ -8,7 +8,7 @@ import (
 type xsltParamPair struct{ name, value string }
 
 func xsltSplitParams(ctx context.Context, s string) ([]xsltParamPair, error) {
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	var out []xsltParamPair
 	for start := 0; start < len(s); {
 		equal := start
@@ -86,7 +86,7 @@ func (r *xsltRuntime) userParameters(pairs []xsltParamPair) error {
 	defer func() { f.environment = old }()
 	for _, pair := range pairs {
 		if !f.poll() {
-			return f.p.err
+			return f.err
 		}
 		name := xsltName{Local: pair.name}
 		if strings.HasPrefix(pair.name, "{") {
@@ -115,13 +115,13 @@ func (r *xsltRuntime) userParameters(pairs []xsltParamPair) error {
 		if declaration := r.program.globals[key]; declaration != nil && declaration.op == "variable" {
 			continue
 		}
-		expr, err := compileXPath(f.p.ctx, pair.value)
+		expr, err := compileXPath(f.ctx, pair.value)
 		if err != nil {
 			return err
 		}
 		value := f.eval(expr)
-		if f.p.err != nil {
-			return f.p.err
+		if f.err != nil {
+			return f.err
 		}
 		if !duplicate {
 			r.user[key] = value

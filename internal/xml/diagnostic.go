@@ -158,7 +158,7 @@ func (p *parser) eventLevel(code Condition, message string, level severity) {
 	}
 	p.lastEntityError = code
 	p.events = checkedAppend(
-		p,
+		&p.work,
 		p.events,
 		Diagnostic{
 			Condition:        code,
@@ -201,48 +201,4 @@ func (p *parser) parseError() *ParseError {
 		SourceBaseOffset: p.base,
 		Diagnostics:      p.events,
 	}
-}
-
-// joinMessage bounds copies of potentially long written names/version labels.
-// It leaves cancellation/size errors ordinary and publishes no partial event.
-func (p *parser) joinMessage(parts ...string) string {
-	if p.err != nil {
-		return ""
-	}
-	total := 0
-	for at, s := range parts {
-		if at&255 == 0 {
-			p.err = p.ctx.Err()
-			if p.err != nil {
-				return ""
-			}
-		}
-		if !appendSize(total, len(s)) {
-			p.err = appendSizeError(total, len(s))
-			return ""
-		}
-		total += len(s)
-	}
-	p.err = p.ctx.Err()
-	if p.err != nil {
-		return ""
-	}
-	var b strings.Builder
-	b.Grow(total)
-	for _, s := range parts {
-		for len(s) > 0 {
-			if err := p.ctx.Err(); err != nil {
-				p.err = err
-				return ""
-			}
-			n := min(4096, len(s))
-			b.WriteString(s[:n])
-			s = s[n:]
-		}
-	}
-	if err := p.ctx.Err(); err != nil {
-		p.err = err
-		return ""
-	}
-	return b.String()
 }

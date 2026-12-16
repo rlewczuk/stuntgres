@@ -56,7 +56,7 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (xsltRe
 			parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true},
 		)
 		for _, event := range events {
-			p := parser{ctx: ctx}
+			p := work{ctx: ctx}
 			diagnostics = checkedAppend(&p, diagnostics, event)
 			if p.err != nil {
 				return nil, p.err
@@ -116,7 +116,7 @@ func xsltStageError(ctx context.Context, err error, stage xsltStage, events []Di
 	if renderError != nil {
 		return renderError
 	}
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	if prior != "" && detail != "" {
 		detail = p.joinMessage(prior, "\n", detail)
 	} else {
@@ -129,7 +129,7 @@ func xsltStageError(ctx context.Context, err error, stage xsltStage, events []Di
 }
 
 func xsltDiagnosticText(ctx context.Context, events []Diagnostic) (string, error) {
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	var b strings.Builder
 	for _, d := range events {
 		if err := ctx.Err(); err != nil {

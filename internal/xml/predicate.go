@@ -42,8 +42,8 @@ func XMLExists(ctx context.Context, path string, value Result) (bool, []Diagnost
 		return false, events, err
 	}
 	result := frame.eval(expression)
-	if frame.p.err != nil {
-		return false, events, frame.p.err
+	if frame.err != nil {
+		return false, events, frame.err
 	}
 	return result.kind != xpathNodes || len(result.nodes) != 0, events, nil
 }

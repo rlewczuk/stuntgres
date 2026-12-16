@@ -49,7 +49,7 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 			result.Unsupported = 3
 		}
 	case xpathNodes:
-		w := serializer{p: parser{ctx: ctx}, utf8: true}
+		w := serializer{work: work{ctx: ctx}, utf8: true}
 		if kind == LegacyNodeset {
 			legacyTag(&w, root, false)
 		}
@@ -62,8 +62,8 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 					w.put(separator)
 				}
 				f.appendStringValue(&w.b, n)
-				if f.p.err != nil {
-					return legacySetResult{}, f.p.err
+				if f.err != nil {
+					return legacySetResult{}, f.err
 				}
 			} else {
 				legacyTag(&w, item, false)
@@ -74,15 +74,15 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 		if kind == LegacyNodeset {
 			legacyTag(&w, root, true)
 		}
-		if w.p.err != nil {
-			return legacySetResult{}, w.p.err
+		if w.err != nil {
+			return legacySetResult{}, w.err
 		}
 		result.Text = w.b.String()
 	default:
 		return legacySetResult{}, fmt.Errorf("invalid legacy XPath result")
 	}
-	if f.p.err != nil {
-		return legacySetResult{}, f.p.err
+	if f.err != nil {
+		return legacySetResult{}, f.err
 	}
 	if err := ctx.Err(); err != nil {
 		return legacySetResult{}, err

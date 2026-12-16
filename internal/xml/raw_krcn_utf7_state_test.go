@@ -92,7 +92,7 @@ func TestXMLRawKRCNUTF7Replay(t *testing.T) {
 				if e != nil || retry.fault != 0 || retry.consumed != 0 || retry.size != 0 || retryOut.Len() != 0 || retry.utf7 != s.utf7 {
 					t.Fatal("same-handle UTF7 retry", tc, retry, s, e)
 				}
-				p := parser{ctx: context.Background()}
+				p := parser{work: work{ctx: context.Background()}}
 				if !p.retryRawBuffer(tc.Body[s.consumed:], rawUTF7, s) || p.err != nil {
 					t.Fatal("reader UTF7 retry", tc, p.err)
 				}
@@ -134,7 +134,7 @@ func TestXMLRawKRCNUTF7Replay(t *testing.T) {
 		if e != nil || decoded != tc.text || s.consumed != tc.consumed || s.fault != tc.consumed || s.kr != tc.kr || s.cn != tc.cn {
 			t.Fatal("KR/CN retry state", tc, decoded, s, e)
 		}
-		p := parser{ctx: context.Background()}
+		p := parser{work: work{ctx: context.Background()}}
 		if !p.retryRawBuffer(tc.body[s.consumed:], id, s) || p.err != nil {
 			t.Fatal("retained retry state", tc, p.err)
 		}

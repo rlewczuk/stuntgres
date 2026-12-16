@@ -102,10 +102,10 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 		if d.EncodingPresent {
 			id = encodingID(d.Encoding)
 			if id < 0 {
-				messageParser := parser{ctx: ctx}
-				message := messageParser.joinMessage("invalid encoding name \"", d.Encoding, "\"")
-				if messageParser.err != nil {
-					return Result{}, nil, nil, messageParser.err
+				messageWork := work{ctx: ctx}
+				message := messageWork.joinMessage("invalid encoding name \"", d.Encoding, "\"")
+				if messageWork.err != nil {
+					return Result{}, nil, nil, messageWork.err
 				}
 				return Result{}, nil, nil, &EncodingError{
 					Kind:            InvalidEncodingName,
@@ -124,7 +124,7 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 		}
 	}
 	p := parser{
-		ctx:             ctx,
+		work:            work{ctx: ctx},
 		s:               input,
 		requested:       opts.Mode,
 		effective:       opts.Mode,

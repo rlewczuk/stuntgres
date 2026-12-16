@@ -88,20 +88,20 @@ func applyXSLT(ctx context.Context, program *xsltProgram, source *document, pair
 	globalFailure := false
 	for _, key := range program.globalOrder {
 		_, _ = r.globalValue(key)
-		if f.p.err != nil {
+		if f.err != nil {
 			var failure *XPathError
-			if !errors.As(f.p.err, &failure) {
-				return nil, f.p.err
+			if !errors.As(f.err, &failure) {
+				return nil, f.err
 			}
-			f.p.err = nil
+			f.err = nil
 			globalFailure = true
 			if failure.Detail != "" {
 				if diagnostics.Len() != 0 {
-					f.p.builderByte(&diagnostics, '\n')
+					f.builderByte(&diagnostics, '\n')
 				}
-				f.p.appendValue(&diagnostics, failure.Detail)
-				if f.p.err != nil {
-					return nil, f.p.err
+				f.appendValue(&diagnostics, failure.Detail)
+				if f.err != nil {
+					return nil, f.err
 				}
 			}
 		}
@@ -190,15 +190,15 @@ func (e *xsltEnvironment) variable(f *xpathFrame, lexical string) xpathValue {
 			// Nested XPath evaluations have separate error contexts in libxml.
 			// Preserve their callbacks, then report this caller's failed lookup.
 			var failure *XPathError
-			if errors.As(f.p.err, &failure) {
+			if errors.As(f.err, &failure) {
 				detail := failure.Detail
-				f.p.err = nil
+				f.err = nil
 				if detail != "" {
-					detail = f.p.joinMessage(detail, "\n", "Undefined variable")
+					detail = f.joinMessage(detail, "\n", "Undefined variable")
 				} else {
 					detail = "Undefined variable"
 				}
-				if f.p.err == nil {
+				if f.err == nil {
 					f.runtimeError(detail)
 				}
 				return xpathValue{}
@@ -231,7 +231,7 @@ func (r *xsltRuntime) globalValue(key string) (xpathValue, bool) {
 		}
 	}
 	value := r.instructionValue(i, xsltContext{node: r.source.root, position: 1, size: 1, scope: xsltNewScope(nil)})
-	if f.p.err != nil {
+	if f.err != nil {
 		// Failed globals remain uncomputed, so a later eager scan entry can
 		// evaluate its own dependency chain rather than reusing a fake value.
 		r.globalState[key] = 0
@@ -255,9 +255,9 @@ func (r *xsltRuntime) avt(i *xsltInstruction, name string, c xsltContext) string
 	for _, part := range i.avts["\x00"+name] {
 		if part.expression != nil {
 			value := r.evaluate(i, part.expression, c)
-			r.frame.p.appendValue(&b, r.frame.string(value))
+			r.frame.appendValue(&b, r.frame.string(value))
 		} else {
-			r.frame.p.appendValue(&b, part.text)
+			r.frame.appendValue(&b, part.text)
 		}
 	}
 	return b.String()
@@ -273,7 +273,7 @@ func (r *xsltRuntime) instructionValue(i *xsltInstruction, c xsltContext) xpathV
 	c.target = xsltTarget{tree: tree}
 	err := r.run([]xsltTask{{kind: xsltSequenceTask, sequence: i.children, context: c}})
 	if err != nil {
-		r.frame.p.err = err
+		r.frame.err = err
 	}
 	return xpathValue{kind: xpathFragment, fragment: tree}
 }
@@ -333,10 +333,10 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 	}()
 	if r.runDepth > 3000 {
 		r.frame.runtimeError("")
-		return r.frame.p.err
+		return r.frame.err
 	}
 	f := r.frame
-	push := func(t xsltTask) { stack = checkedAppend(&f.p, stack, t) }
+	push := func(t xsltTask) { stack = checkedAppend(&f.work, stack, t) }
 	sequence := func(instructions []*xsltInstruction, c xsltContext) {
 		c.scope = xsltNewScope(c.scope)
 		push(xsltTask{kind: xsltSequenceTask, sequence: instructions, context: c})
@@ -363,7 +363,7 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 			c.scope.define(i.name.key(), xpathValue{kind: xpathFragment, fragment: task.fragment})
 			continue
 		case xsltFinishContentTask:
-			value := xsltTreeString(&f.p, task.fragment)
+			value := xsltTreeString(&f.work, task.fragment)
 			switch i.op {
 			case "attribute":
 				r.attribute(c.target, task.name, value)
@@ -440,7 +440,7 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 				var b strings.Builder
 				for _, n := range i.source.children {
 					if n.kind == textNode || n.kind == cdataNode {
-						f.p.appendValue(&b, n.value)
+						f.appendValue(&b, n.value)
 					}
 				}
 				value = b.String()
@@ -585,9 +585,9 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 					var b strings.Builder
 					for _, part := range i.avts[a.uri+"\x00"+a.local] {
 						if part.expression != nil {
-							f.p.appendValue(&b, f.string(r.evaluate(i, part.expression, c)))
+							f.appendValue(&b, f.string(r.evaluate(i, part.expression, c)))
 						} else {
-							f.p.appendValue(&b, part.text)
+							f.appendValue(&b, part.text)
 						}
 					}
 					name := xsltName{Prefix: a.prefix, Local: a.local, URI: a.uri}
@@ -657,7 +657,7 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 			}
 		}
 	}
-	return f.p.err
+	return f.err
 }
 func (r *xsltRuntime) useAttributeSets(i *xsltInstruction, c xsltContext) {
 	s := xsltAttribute(i, "use-attribute-sets")

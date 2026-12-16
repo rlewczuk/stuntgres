@@ -30,7 +30,7 @@ func dtdAttributeTypeDiagnostics(t *testing.T) {
 		{"(n", "ENUMERATION", true, 2, "XML_ERR_ATTLIST_NOT_FINISHED", "')' required to finish ATTLIST enumeration"},
 	} {
 		t.Run("type "+tc.input, func(t *testing.T) {
-			p := parser{ctx: context.Background(), s: tc.input, line: 1, column: 1, inDTD: true}
+			p := parser{work: work{ctx: context.Background()}, s: tc.input, line: 1, column: 1, inDTD: true}
 			typ, ok := p.attributeType()
 			if p.err != nil || typ != tc.typ || ok != tc.ok || p.i != tc.offset {
 				t.Fatalf("type %q/%t at %d err %v, want %q/%t at %d", typ, ok, p.i, p.err, tc.typ, tc.ok, tc.offset)

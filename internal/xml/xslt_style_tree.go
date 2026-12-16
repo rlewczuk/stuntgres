@@ -7,7 +7,7 @@ import "context"
 // stylesheet-only nodes and splices xsl:text's real children; foreign top-level
 // data is deliberately not preprocessed. No alternate parser/tree is created.
 func (p *xsltProgram) preprocessStyleTree(ctx context.Context) error {
-	check := parser{ctx: ctx}
+	check := work{ctx: ctx}
 	type visit struct {
 		instruction *xsltInstruction
 		finish      bool

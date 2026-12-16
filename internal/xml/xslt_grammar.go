@@ -3,7 +3,7 @@ package xml
 // validateXSLTChildren checks placement, not demand: malformed known language
 // constructs are compile errors even inside a branch the transform won't visit.
 func (c *xsltCompiler) validateXSLTChildren(i *xsltInstruction) {
-	if c.p.err != nil {
+	if c.err != nil {
 		return
 	}
 	if i.op == "stylesheet" || i.op == "transform" {
@@ -55,7 +55,7 @@ func (c *xsltCompiler) validateXSLTChildren(i *xsltInstruction) {
 	}
 	seenBody, seenOtherwise, seenWhen := false, false, false
 	for _, child := range i.children {
-		if c.p.err = c.p.ctx.Err(); c.p.err != nil {
+		if c.err = c.ctx.Err(); c.err != nil {
 			return
 		}
 		if child.op == "ignored" {

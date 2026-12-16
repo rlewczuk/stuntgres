@@ -46,7 +46,7 @@ func Serialize(ctx context.Context, value Result, opts SerializeOptions) (string
 		}
 		return value.original, events, nil
 	}
-	w := serializer{p: parser{ctx: ctx}}
+	w := serializer{work: work{ctx: ctx}}
 	decl, detail, err := readContentDeclaration(ctx, value.original)
 	if err != nil {
 		return "", events, err
@@ -86,15 +86,15 @@ func Serialize(ctx context.Context, value Result, opts SerializeOptions) (string
 			w.put("\n")
 		}
 	}
-	if w.p.err != nil {
-		return "", events, w.p.err
+	if w.err != nil {
+		return "", events, w.err
 	}
 	out := w.b.String()
 	if opts.Mode == Document {
 		end := len(out)
 		for end > 0 && (out[end-1] == '\r' || out[end-1] == '\n') {
 			if end&4095 == 0 && !w.poll() {
-				return "", events, w.p.err
+				return "", events, w.err
 			}
 			end--
 		}
@@ -107,21 +107,15 @@ func Serialize(ctx context.Context, value Result, opts SerializeOptions) (string
 }
 
 type serializer struct {
-	p                   parser
+	work
 	b                   strings.Builder
 	utf8, xhtml         bool
 	namespaceAmpNumeric bool
 }
 
-func (w *serializer) poll() bool {
-	if w.p.err == nil {
-		w.p.err = w.p.ctx.Err()
-	}
-	return w.p.err == nil
-}
 func (w *serializer) put(s string) {
 	if w.poll() {
-		w.p.appendValue(&w.b, s)
+		w.appendValue(&w.b, s)
 	}
 }
 func (w *serializer) indent(depth int) {
@@ -130,7 +124,7 @@ func (w *serializer) indent(depth int) {
 func (w *serializer) escape(s string, attribute bool) {
 	start := 0
 	nextPoll := 0
-	for i := 0; i < len(s) && w.p.err == nil; {
+	for i := 0; i < len(s) && w.err == nil; {
 		if i >= nextPoll {
 			if !w.poll() {
 				return

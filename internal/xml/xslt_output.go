@@ -9,7 +9,7 @@ import (
 )
 
 type xsltSaver struct {
-	p                           *parser
+	*work
 	out                         xsltOutputEncoder
 	props                       xsltOutputProperties
 	html, text, indent, finalLF bool
@@ -40,9 +40,9 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 	if len(tree.Children) == 0 {
 		return xsltResult{}, nil
 	}
-	p := &parser{ctx: ctx}
-	w := xsltSaver{p: p, props: props}
-	w.out = xsltOutputEncoder{p: p, id: xsltOutputEncoding(props.Encoding)}
+	p := &work{ctx: ctx}
+	w := xsltSaver{work: p, props: props}
+	w.out = xsltOutputEncoder{work: p, id: xsltOutputEncoding(props.Encoding)}
 	if w.out.id == -1 {
 		// The memory saver allocates an unencoded buffer when handler lookup is
 		// genuinely absent; declaration spelling is nevertheless preserved.
@@ -349,10 +349,10 @@ func (w *xsltSaver) reference(r rune, hex bool) {
 }
 func (w *xsltSaver) escape(s string, attribute, html, quote bool) {
 	start, nextPoll := 0, 0
-	for at := 0; at < len(s) && w.p.err == nil; {
+	for at := 0; at < len(s) && w.err == nil; {
 		if at >= nextPoll {
-			w.p.err = w.p.ctx.Err()
-			if w.p.err != nil {
+			w.err = w.ctx.Err()
+			if w.err != nil {
 				return
 			}
 			nextPoll = at + 1024
@@ -503,10 +503,10 @@ func (w *xsltSaver) attribute(parent *xsltResultNode, a xsltResultAttribute) {
 func (w *xsltSaver) uriAttribute(value string) {
 	value = strings.TrimLeft(value, " \t\r\n")
 	const hex = "0123456789ABCDEF"
-	for at := 0; at < len(value) && w.p.err == nil; at++ {
+	for at := 0; at < len(value) && w.err == nil; at++ {
 		if at%1024 == 0 {
-			w.p.err = w.p.ctx.Err()
-			if w.p.err != nil {
+			w.err = w.ctx.Err()
+			if w.err != nil {
 				return
 			}
 		}
@@ -702,11 +702,11 @@ func (w *xsltSaver) writeNamespaces(declarations []xsltNamespace) int {
 		if old == ns.URI {
 			continue
 		}
-		w.namespaceUndo = checkedAppend(w.p, w.namespaceUndo, xsltNamespace{Prefix: ns.Prefix, URI: old})
-		if w.p.err != nil {
+		w.namespaceUndo = checkedAppend(w.work, w.namespaceUndo, xsltNamespace{Prefix: ns.Prefix, URI: old})
+		if w.err != nil {
 			break
 		}
-		if _, exists := w.namespaces[ns.Prefix]; !exists && !w.p.collectionSize(len(w.namespaces), 48) {
+		if _, exists := w.namespaces[ns.Prefix]; !exists && !w.collectionSize(len(w.namespaces), 48) {
 			break
 		}
 		if w.namespaces == nil {
@@ -770,13 +770,6 @@ func (w *xsltSaver) literalAttribute(s string, quote bool) {
 		}
 	}
 	w.out.write(s[start:])
-}
-
-func (w *xsltSaver) poll() bool {
-	if w.p.err == nil {
-		w.p.err = w.p.ctx.Err()
-	}
-	return w.p.err == nil
 }
 func (w *xsltSaver) blank(s string) bool {
 	for at := range len(s) {

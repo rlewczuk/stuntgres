@@ -1,7 +1,6 @@
 package xml
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -11,14 +10,13 @@ const maxName = 50000
 const maxText = 10000000
 
 type parser struct {
-	ctx                                   context.Context
+	work
 	policy                                parsePolicy
 	s                                     string
 	i, base, line, column, nextPoll       int
 	requested, effective                  Mode
 	declaration                           Declaration
 	events                                []Diagnostic
-	err                                   error
 	depth                                 int
 	rootSeen                              bool
 	stopped                               bool
@@ -61,6 +59,8 @@ type parser struct {
 	rawFailure                            *rawInputError
 }
 
+// poll is the scanner's position-bounded poll: it checks the context only at
+// the next input-byte boundary instead of on every call.
 func (p *parser) poll() bool {
 	if p.err != nil {
 		return false

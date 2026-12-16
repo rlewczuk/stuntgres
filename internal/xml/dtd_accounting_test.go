@@ -41,7 +41,7 @@ func dtdAccountingLimits(t *testing.T) {
 		{name: "suppressed_after", count: 10001, last: "XML_WAR_UNDECLARED_ENTITY"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := parser{ctx: context.Background(), s: strings.Repeat("x", tc.consumed), i: tc.consumed, line: 1, column: tc.consumed + 1, inDTD: tc.dtd, entityCount: tc.count, lastEntityError: tc.last}
+			p := parser{work: work{ctx: context.Background()}, s: strings.Repeat("x", tc.consumed), i: tc.consumed, line: 1, column: tc.consumed + 1, inDTD: tc.dtd, entityCount: tc.count, lastEntityError: tc.last}
 			var e *entity
 			if tc.checked != 0 {
 				e = &entity{checked: tc.checked}
@@ -54,7 +54,7 @@ func dtdAccountingLimits(t *testing.T) {
 			}
 		})
 	}
-	p := parser{ctx: context.Background(), s: "x", i: 1, line: 1, column: 2, lastEntityError: "XML_ERR_ENTITY_LOOP"}
+	p := parser{work: work{ctx: context.Background()}, s: "x", i: 1, line: 1, column: 2, lastEntityError: "XML_ERR_ENTITY_LOOP"}
 	if p.entityCheck(1, nil, 0) || len(p.events) != 0 {
 		t.Fatal("prior loop did not short circuit")
 	}
@@ -63,11 +63,11 @@ func dtdAccountingLimits(t *testing.T) {
 	if p.entityCheck(1000, nil, 0) || len(p.events) != 1 {
 		t.Fatal("consumed-size overflow")
 	}
-	p = parser{ctx: context.Background(), s: "x", i: 1, line: 1, column: 2, inDTD: true, entityCount: 11264, peFrames: []inputFrame{{i: math.MaxInt}, {i: math.MaxInt}, {i: math.MaxInt}}}
+	p = parser{work: work{ctx: context.Background()}, s: "x", i: 1, line: 1, column: 2, inDTD: true, entityCount: 11264, peFrames: []inputFrame{{i: math.MaxInt}, {i: math.MaxInt}, {i: math.MaxInt}}}
 	if p.entityCheck(0, nil, 0) || len(p.events) != 1 {
 		t.Fatal("active-input overflow")
 	}
-	p = parser{ctx: context.Background(), s: "x", i: 1, line: 1, column: 2, entityCopies: math.MaxUint64 - 5}
+	p = parser{work: work{ctx: context.Background()}, s: "x", i: 1, line: 1, column: 2, entityCopies: math.MaxUint64 - 5}
 	p.countEntityCopy(&entity{value: "x"})
 	if len(p.events) != 1 || p.events[0].Condition != "XML_ERR_ENTITY_LOOP" {
 		t.Fatal("copy-volume overflow")
@@ -88,7 +88,7 @@ func dtdAccountingLimits(t *testing.T) {
 		length, width int
 		ok            bool
 	}{{0, 8, true}, {math.MaxInt, 16, false}, {134217727, 8, false}, {134217726, 8, true}} {
-		p = parser{ctx: context.Background()}
+		p = parser{work: work{ctx: context.Background()}}
 		if p.collectionSize(tc.length, tc.width) != tc.ok || !tc.ok && p.err == nil {
 			t.Fatal("checked collection storage", tc, p.err)
 		}
@@ -102,7 +102,7 @@ func dtdEmptyExpansionAccounting(t *testing.T) {
 	for _, collect := range []bool{false, true} {
 		empty := &entity{name: "empty"}
 		outer := &entity{name: "outer", value: "&empty;&empty;"}
-		p := parser{ctx: context.Background(), s: strings.Repeat(" ", 100), i: 20, line: 1, column: 21, effective: Content, dtdState: &dtdState{general: map[string]*entity{"empty": empty, "outer": outer}}}
+		p := parser{work: work{ctx: context.Background()}, s: strings.Repeat(" ", 100), i: 20, line: 1, column: 21, effective: Content, dtdState: &dtdState{general: map[string]*entity{"empty": empty, "outer": outer}}}
 		if collect {
 			p.tree = &document{}
 		}

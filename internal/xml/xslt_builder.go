@@ -16,7 +16,7 @@ func (t xsltTarget) children() *[]*xsltResultNode {
 	}
 	return &t.tree.Children
 }
-func xsltTreeString(p *parser, tree *xsltResultTree) string {
+func xsltTreeString(p *work, tree *xsltResultTree) string {
 	if tree == nil {
 		return ""
 	}
@@ -48,7 +48,7 @@ func (r *xsltRuntime) appendResult(target xsltTarget, n *xsltResultNode) {
 		return
 	}
 	nodes := target.children()
-	*nodes = checkedAppend(&r.frame.p, *nodes, n)
+	*nodes = checkedAppend(&r.frame.work, *nodes, n)
 }
 func (r *xsltRuntime) namespace(n *xsltResultNode, prefix, uri string) {
 	if prefix == "xml" {
@@ -63,7 +63,7 @@ func (r *xsltRuntime) namespace(n *xsltResultNode, prefix, uri string) {
 			return
 		}
 	}
-	n.Namespaces = checkedAppend(&r.frame.p, n.Namespaces, xsltNamespace{prefix, uri})
+	n.Namespaces = checkedAppend(&r.frame.work, n.Namespaces, xsltNamespace{prefix, uri})
 }
 func (r *xsltRuntime) fixName(n *xsltResultNode, name xsltName, attribute bool) xsltName {
 	if name.URI == "" {
@@ -110,7 +110,7 @@ func (r *xsltRuntime) attribute(target xsltTarget, name xsltName, value string) 
 		}
 	}
 	name = r.fixName(n, name, true)
-	n.Attributes = checkedAppend(&r.frame.p, n.Attributes, xsltResultAttribute{Name: name, Value: value})
+	n.Attributes = checkedAppend(&r.frame.work, n.Attributes, xsltResultAttribute{Name: name, Value: value})
 }
 func (r *xsltRuntime) alias(name xsltName) xsltName {
 	if uri, ok := r.program.aliases[name.URI]; ok {
@@ -166,7 +166,7 @@ func (r *xsltRuntime) copyNodes(target xsltTarget, nodes []*xpathNode) {
 	}
 	var stack []item
 	for j := len(nodes) - 1; j >= 0; j-- {
-		stack = checkedAppend(&r.frame.p, stack, item{target, nodes[j]})
+		stack = checkedAppend(&r.frame.work, stack, item{target, nodes[j]})
 	}
 	for len(stack) > 0 && r.frame.poll() {
 		last := len(stack) - 1
@@ -184,7 +184,7 @@ func (r *xsltRuntime) copyNodes(target xsltTarget, nodes []*xpathNode) {
 			continue
 		}
 		for j := len(n.children) - 1; j >= 0; j-- {
-			stack = checkedAppend(&r.frame.p, stack, item{next, n.children[j]})
+			stack = checkedAppend(&r.frame.work, stack, item{next, n.children[j]})
 		}
 	}
 }
@@ -195,7 +195,7 @@ func (r *xsltRuntime) copyFragment(target xsltTarget, tree *xsltResultTree) {
 	}
 	var stack []item
 	for j := len(tree.Children) - 1; j >= 0; j-- {
-		stack = checkedAppend(&r.frame.p, stack, item{target, tree.Children[j]})
+		stack = checkedAppend(&r.frame.work, stack, item{target, tree.Children[j]})
 	}
 	for len(stack) > 0 && r.frame.poll() {
 		last := len(stack) - 1
@@ -207,7 +207,7 @@ func (r *xsltRuntime) copyFragment(target xsltTarget, tree *xsltResultTree) {
 		copy.Namespaces = append([]xsltNamespace(nil), v.node.Namespaces...)
 		r.appendResult(v.target, &copy)
 		for j := len(v.node.Children) - 1; j >= 0; j-- {
-			stack = checkedAppend(&r.frame.p, stack, item{xsltTarget{parent: &copy}, v.node.Children[j]})
+			stack = checkedAppend(&r.frame.work, stack, item{xsltTarget{parent: &copy}, v.node.Children[j]})
 		}
 	}
 }

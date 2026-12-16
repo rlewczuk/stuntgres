@@ -66,7 +66,7 @@ func (e *xsltEnvironment) call(f *xpathFrame, name string, args []xpathValue) (x
 		var out []*xpathNode
 		add := func(s string) {
 			for _, node := range index[s] {
-				out = checkedAppend(&f.p, out, node)
+				out = checkedAppend(&f.work, out, node)
 			}
 		}
 		if args[1].kind == xpathNodes {
@@ -95,9 +95,9 @@ func (e *xsltEnvironment) call(f *xpathFrame, name string, args []xpathValue) (x
 				return xpathStr(""), true
 			}
 		}
-		text, err := formatXSLTDecimal(f.p.ctx, f.number(first), f.string(args[1]), symbols)
+		text, err := formatXSLTDecimal(f.ctx, f.number(first), f.string(args[1]), symbols)
 		if err != nil {
-			f.p.err = err
+			f.err = err
 		}
 		return xpathStr(text), true
 	case "generate-id":
@@ -199,7 +199,7 @@ func (e *xsltEnvironment) document(f *xpathFrame, args []xpathValue) xpathValue 
 		// external-loader result or the source document. Every external access is
 		// denied before any filesystem/network operation exists.
 		if reference == "" && resolved == "" {
-			out = checkedAppend(&f.p, out, r.program.style.root)
+			out = checkedAppend(&f.work, out, r.program.style.root)
 			return
 		}
 		// A nonempty fragment reference still enters xsltLoadDocument after its
@@ -290,7 +290,7 @@ func (r *xsltRuntime) keyIndex(info *xsltDocumentInfo, key string) map[string][]
 			add := func(s string) {
 				nodes := index[s]
 				if len(nodes) == 0 || nodes[len(nodes)-1] != n {
-					index[s] = checkedAppend(&f.p, nodes, n)
+					index[s] = checkedAppend(&f.work, nodes, n)
 				}
 			}
 			if value.kind == xpathNodes {
@@ -305,7 +305,7 @@ func (r *xsltRuntime) keyIndex(info *xsltDocumentInfo, key string) map[string][]
 	for k, nodes := range index {
 		index[k] = f.normalize(nodes)
 	}
-	if f.p.err == nil {
+	if f.err == nil {
 		info.keys[key] = index
 	}
 	return index

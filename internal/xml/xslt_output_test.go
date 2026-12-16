@@ -318,8 +318,8 @@ func TestXSLTOutput(t *testing.T) {
 				}
 			}
 		}
-		p := &parser{ctx: context.Background()}
-		out := xsltOutputEncoder{p: p, id: 6}
+		p := &work{ctx: context.Background()}
+		out := xsltOutputEncoder{work: p, id: 6}
 		if p.ensureBuilder(&out.b, math.MaxInt) || p.err == nil {
 			t.Fatal("unchecked saver growth")
 		}

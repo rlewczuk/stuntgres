@@ -63,7 +63,7 @@ func (p *parser) mixedModel(id int) {
 			return
 		}
 		if model != nil {
-			model.children = checkedAppend(p, model.children, &contentModel{name: name})
+			model.children = checkedAppend(&p.work, model.children, &contentModel{name: name})
 		}
 		p.dtdSpaces()
 	}
@@ -110,7 +110,7 @@ func (p *parser) childrenModel(depth, id int) bool {
 			return false
 		}
 		if model != nil {
-			model.children = checkedAppend(p, model.children, p.dtdState.currentModel)
+			model.children = checkedAppend(&p.work, model.children, p.dtdState.currentModel)
 		}
 		p.dtdSpaces()
 	}

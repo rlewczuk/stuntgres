@@ -56,7 +56,7 @@ func StartTable(ctx context.Context, value Result) (*Table, []Diagnostic, error)
 }
 func (t *Table) SetNamespace(prefix, uri string) error {
 	if !t.frame.poll() {
-		return t.frame.p.err
+		return t.frame.err
 	}
 	t.frame.bindings[prefix] = uri
 	return nil
@@ -65,7 +65,7 @@ func (t *Table) SetRowFilter(path string) error {
 	if path == "" {
 		return &XPathError{Stage: "row-empty"}
 	}
-	expression, err := compileXPath(t.frame.p.ctx, path)
+	expression, err := compileXPath(t.frame.ctx, path)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (t *Table) SetColumnFilter(path string) error {
 	if path == "" {
 		return &XPathError{Stage: "column-empty"}
 	}
-	expression, err := compileXPath(t.frame.p.ctx, path)
+	expression, err := compileXPath(t.frame.ctx, path)
 	if err != nil {
 		return err
 	}
@@ -85,12 +85,12 @@ func (t *Table) SetColumnFilter(path string) error {
 }
 func (t *Table) Next() (bool, error) {
 	if !t.frame.poll() {
-		return false, t.frame.p.err
+		return false, t.frame.err
 	}
 	if !t.selected {
 		result := t.frame.eval(t.row)
-		if t.frame.p.err != nil {
-			return false, t.frame.p.err
+		if t.frame.err != nil {
+			return false, t.frame.err
 		}
 		if result.kind == xpathNodes {
 			t.rows = result.nodes
@@ -115,8 +115,8 @@ type tableValue struct {
 func (t *Table) Column(index int, xmlOutput bool) (tableValue, error) {
 	f := t.frame
 	value := f.eval(t.columns[index])
-	if f.p.err != nil {
-		return tableValue{}, f.p.err
+	if f.err != nil {
+		return tableValue{}, f.err
 	}
 	out := tableValue{Boolean: value.kind == xpathBoolean}
 	if value.kind == xpathNodes {
@@ -129,9 +129,9 @@ func (t *Table) Column(index int, xmlOutput bool) (tableValue, error) {
 		}
 		if !xmlOutput {
 			out.Text = f.stringValue(value.nodes[0])
-			return out, f.p.err
+			return out, f.err
 		}
-		w := serializer{p: parser{ctx: f.p.ctx}, utf8: true}
+		w := serializer{work: work{ctx: f.ctx}, utf8: true}
 		for _, n := range value.nodes {
 			if !w.poll() {
 				break
@@ -139,16 +139,16 @@ func (t *Table) Column(index int, xmlOutput bool) (tableValue, error) {
 			t.serializeNode(&w, n)
 		}
 		out.Text = w.b.String()
-		return out, w.p.err
+		return out, w.err
 	}
 	out.Text = f.string(value)
 	if xmlOutput {
-		w := serializer{p: parser{ctx: f.p.ctx}, utf8: true}
+		w := serializer{work: work{ctx: f.ctx}, utf8: true}
 		w.escape(out.Text, false)
 		out.Text = w.b.String()
-		return out, w.p.err
+		return out, w.err
 	}
-	return out, f.p.err
+	return out, f.err
 }
 
 type TableCardinalityError struct{}

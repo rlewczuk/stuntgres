@@ -11,7 +11,7 @@ import (
 // bodies are passed to the XPath compiler and retain its real callbacks.
 // Keeping those stages separate also avoids treating arbitrary XPath as a match.
 type xsltPatternParser struct {
-	p           parser
+	work
 	s           string
 	at          int
 	namespaces  map[string]string
@@ -19,14 +19,14 @@ type xsltPatternParser struct {
 }
 
 func parseXSLTPattern(ctx context.Context, s string, ns map[string]string, key, number bool) ([]xsltPattern, error) {
-	p := xsltPatternParser{p: parser{ctx: ctx}, s: s, namespaces: ns, key: key, number: number}
+	p := xsltPatternParser{work: work{ctx: ctx}, s: s, namespaces: ns, key: key, number: number}
 	var out []xsltPattern
-	for p.p.err == nil {
+	for p.err == nil {
 		branch := p.branch()
-		if p.p.err != nil {
+		if p.err != nil {
 			break
 		}
-		out = checkedAppend(&p.p, out, branch)
+		out = checkedAppend(&p.work, out, branch)
 		if !p.take("|") {
 			if p.at != len(s) {
 				p.fail()
@@ -34,28 +34,28 @@ func parseXSLTPattern(ctx context.Context, s string, ns map[string]string, key, 
 			break
 		}
 	}
-	if p.p.err != nil {
-		return nil, p.p.err
+	if p.err != nil {
+		return nil, p.err
 	}
 	return out, nil
 }
 
 func (p *xsltPatternParser) fail() {
-	if p.p.err == nil {
-		p.p.err = xsltFailure(XSLTCompile, "")
+	if p.err == nil {
+		p.err = xsltFailure(XSLTCompile, "")
 	}
 }
 
 func (p *xsltPatternParser) blank() {
-	for p.at < len(p.s) && space(p.s[p.at]) && p.p.err == nil {
-		p.p.err = p.p.ctx.Err()
+	for p.at < len(p.s) && space(p.s[p.at]) && p.err == nil {
+		p.err = p.ctx.Err()
 		p.at++
 	}
 }
 
 func (p *xsltPatternParser) take(s string) bool {
 	p.blank()
-	if p.p.err != nil || !strings.HasPrefix(p.s[p.at:], s) {
+	if p.err != nil || !strings.HasPrefix(p.s[p.at:], s) {
 		return false
 	}
 	p.at += len(s)
@@ -65,8 +65,8 @@ func (p *xsltPatternParser) take(s string) bool {
 func (p *xsltPatternParser) name() string {
 	p.blank()
 	start := p.at
-	for p.at < len(p.s) && p.p.err == nil {
-		p.p.err = p.p.ctx.Err()
+	for p.at < len(p.s) && p.err == nil {
+		p.err = p.ctx.Err()
 		r, width := utf8.DecodeRuneInString(p.s[p.at:])
 		if r == ':' || p.at == start && !nameStart(r) || p.at != start && !nameChar(r) {
 			break
@@ -85,8 +85,8 @@ func (p *xsltPatternParser) literal() string {
 	quote := p.s[p.at]
 	p.at++
 	start := p.at
-	for p.at < len(p.s) && p.s[p.at] != quote && p.p.err == nil {
-		p.p.err = p.p.ctx.Err()
+	for p.at < len(p.s) && p.s[p.at] != quote && p.err == nil {
+		p.err = p.ctx.Err()
 		p.at++
 	}
 	value := p.s[start:p.at]
@@ -99,7 +99,7 @@ func (p *xsltPatternParser) literal() string {
 }
 
 func (p *xsltPatternParser) branch() xsltPattern {
-	p.p.err = p.p.ctx.Err()
+	p.err = p.ctx.Err()
 	pattern := xsltPattern{namespaces: p.namespaces, priority: 0.5}
 	deep := p.take("//")
 	if !deep && p.take("/") {
@@ -117,7 +117,7 @@ func (p *xsltPatternParser) branch() xsltPattern {
 			if p.key || !p.take(",") {
 				p.fail()
 			}
-			pattern.head.args = checkedAppend(&p.p, pattern.head.args, &xpathExpr{op: "string", name: p.literal()})
+			pattern.head.args = checkedAppend(&p.work, pattern.head.args, &xpathExpr{op: "string", name: p.literal()})
 		}
 		if !p.take(")") {
 			p.fail()
@@ -128,9 +128,9 @@ func (p *xsltPatternParser) branch() xsltPattern {
 		}
 		name = p.name()
 	}
-	for p.p.err == nil {
+	for p.err == nil {
 		step := p.step(name)
-		pattern.steps = checkedAppend(&p.p, pattern.steps, xsltPatternStep{test: step, descendant: deep})
+		pattern.steps = checkedAppend(&p.work, pattern.steps, xsltPatternStep{test: step, descendant: deep})
 		deep = p.take("//")
 		if !deep && !p.take("/") {
 			break
@@ -200,10 +200,10 @@ func (p *xsltPatternParser) step(name string) xpathStep {
 			p.fail()
 		}
 	}
-	for p.p.err == nil && p.take("[") {
+	for p.err == nil && p.take("[") {
 		start, depth, quote := p.at, 1, byte(0)
-		for p.at < len(p.s) && p.p.err == nil {
-			p.p.err = p.p.ctx.Err()
+		for p.at < len(p.s) && p.err == nil {
+			p.err = p.ctx.Err()
 			ch := p.s[p.at]
 			if quote != 0 {
 				if ch == quote {
@@ -221,22 +221,22 @@ func (p *xsltPatternParser) step(name string) xpathStep {
 			}
 			p.at++
 		}
-		if p.p.err != nil {
+		if p.err != nil {
 			break
 		}
 		if depth != 0 {
 			p.fail()
 			break
 		}
-		expression, err := compileXPathConfigured(p.p.ctx, p.s[start:p.at], !p.number)
+		expression, err := compileXPathConfigured(p.ctx, p.s[start:p.at], !p.number)
 		if err == nil {
-			err = xsltCheckExpression(p.p.ctx, expression, false, !p.number, p.key)
+			err = xsltCheckExpression(p.ctx, expression, false, !p.number, p.key)
 		}
 		if err != nil {
-			p.p.err = err
+			p.err = err
 			break
 		}
-		step.predicates = checkedAppend(&p.p, step.predicates, expression)
+		step.predicates = checkedAppend(&p.work, step.predicates, expression)
 		p.at++
 	}
 	return step

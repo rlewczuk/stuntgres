@@ -81,7 +81,7 @@ func (m *RowMapping) append(ctx context.Context, parts ...string) {
 	if m.err != nil {
 		return
 	}
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	for _, part := range parts {
 		if !p.ensureBuilder(&m.buffer, len(part)) {
 			m.err = p.err

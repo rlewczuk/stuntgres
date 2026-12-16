@@ -14,9 +14,9 @@ func (c *xsltCompiler) preprocessNamespaces(root *node) {
 	}
 	original := len(root.namespaces)
 	stack := []visit{{node: root}}
-	for len(stack) > 0 && c.p.err == nil {
-		c.p.err = c.p.ctx.Err()
-		if c.p.err != nil {
+	for len(stack) > 0 && c.err == nil {
+		c.err = c.ctx.Err()
+		if c.err != nil {
 			break
 		}
 		last := len(stack) - 1
@@ -57,9 +57,9 @@ func (c *xsltCompiler) preprocessNamespaces(root *node) {
 			out := n.namespaces[:0]
 			for _, ns := range n.namespaces {
 				if ns.name != "xmlns" && excluded[ns.value] {
-					root.namespaces = checkedAppend(&c.p, root.namespaces, ns)
+					root.namespaces = checkedAppend(&c.work, root.namespaces, ns)
 				} else {
-					out = checkedAppend(&c.p, out, ns)
+					out = checkedAppend(&c.work, out, ns)
 				}
 			}
 			n.namespaces = out
@@ -72,22 +72,22 @@ func (c *xsltCompiler) preprocessNamespaces(root *node) {
 			if n == root && n.uri == xsltNamespaceURI && n.children[j].kind == elementNode && n.children[j].uri != xsltNamespaceURI {
 				continue
 			}
-			stack = checkedAppend(&c.p, stack, visit{n.children[j], bindings, excluded})
+			stack = checkedAppend(&c.work, stack, visit{n.children[j], bindings, excluded})
 		}
 	}
-	if c.p.err != nil || len(root.namespaces) == original {
+	if c.err != nil || len(root.namespaces) == original {
 		return
 	}
 	// Relocation prepends each declaration in the release's linked list. Batch
 	// the equivalent slice rotation instead of copying the root for each move.
 	for low, high := 0, len(root.namespaces)-1; low < high; low, high = low+1, high-1 {
-		if c.p.err = c.p.ctx.Err(); c.p.err != nil {
+		if c.err = c.ctx.Err(); c.err != nil {
 			return
 		}
 		root.namespaces[low], root.namespaces[high] = root.namespaces[high], root.namespaces[low]
 	}
 	for low, high := len(root.namespaces)-original, len(root.namespaces)-1; low < high; low, high = low+1, high-1 {
-		if c.p.err = c.p.ctx.Err(); c.p.err != nil {
+		if c.err = c.ctx.Err(); c.err != nil {
 			return
 		}
 		root.namespaces[low], root.namespaces[high] = root.namespaces[high], root.namespaces[low]

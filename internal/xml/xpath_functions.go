@@ -148,7 +148,7 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 					tree = f.node.owner
 				}
 				if n := tree.ids[s[start:i]]; n != nil {
-					out = checkedAppend(&f.p, out, n)
+					out = checkedAppend(&f.work, out, n)
 				}
 			}
 		}
@@ -189,7 +189,7 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 			if !f.poll() {
 				break
 			}
-			f.p.appendValue(&b, f.string(v))
+			f.appendValue(&b, f.string(v))
 		}
 		return xpathStr(b.String())
 	case "string-length":
@@ -215,10 +215,10 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 				continue
 			}
 			if pending {
-				f.p.builderByte(&b, ' ')
+				f.builderByte(&b, ' ')
 				pending = false
 			}
-			f.p.appendScalar(&b, r)
+			f.appendScalar(&b, r)
 		}
 		return xpathStr(b.String())
 	case "translate":
@@ -256,7 +256,7 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 			if replacement, ok := mapping[r]; ok {
 				r = replacement
 			}
-			f.p.appendScalar(&b, r)
+			f.appendScalar(&b, r)
 		}
 		return xpathStr(b.String())
 	case "substring":
@@ -273,7 +273,7 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 				break
 			}
 			if position >= start && position < end {
-				f.p.appendScalar(&b, r)
+				f.appendScalar(&b, r)
 			}
 			position++
 		}
@@ -281,7 +281,7 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 	case "starts-with", "contains", "substring-before", "substring-after":
 		s, needle := f.string(first), f.string(args[1])
 		if e.name == "starts-with" {
-			return xpathBool(len(s) >= len(needle) && f.p.namespaceEqual(s[:len(needle)], needle))
+			return xpathBool(len(s) >= len(needle) && f.namespaceEqual(s[:len(needle)], needle))
 		}
 		index := f.find(s, needle)
 		switch e.name {
@@ -329,7 +329,7 @@ func (f *xpathFrame) find(s, needle string) int {
 					matched++
 				}
 			}
-			prefix = checkedAppend(&f.p, prefix, matched)
+			prefix = checkedAppend(&f.work, prefix, matched)
 		}
 		matched := 0
 		for i := range len(s) {

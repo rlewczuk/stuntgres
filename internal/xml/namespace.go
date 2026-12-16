@@ -113,24 +113,6 @@ func (p *parser) namespaceAppend(v *namespaceValue, scalar rune, start, end int)
 	v.end = end
 }
 
-func (p *parser) namespaceCopy(dst *strings.Builder, s string) {
-	if !p.ensureBuilder(dst, len(s)) {
-		return
-	}
-	for len(s) > 0 {
-		p.err = p.ctx.Err()
-		if p.err != nil {
-			return
-		}
-		n := min(4096, len(s))
-		dst.WriteString(s[:n])
-		s = s[n:]
-	}
-	if p.err == nil {
-		p.err = p.ctx.Err()
-	}
-}
-
 type namespaceURI struct {
 	value string
 	next  int
@@ -190,30 +172,12 @@ func (p *parser) namespaceIntern(v *namespaceValue) int {
 		}
 	}
 	id := len(p.namespaceURIs) + 2
-	p.namespaceURIs = checkedAppend(p, p.namespaceURIs, namespaceURI{value, p.namespaceHashes[v.hash]})
+	p.namespaceURIs = checkedAppend(&p.work, p.namespaceURIs, namespaceURI{value, p.namespaceHashes[v.hash]})
 	if p.err != nil {
 		return 0
 	}
 	p.namespaceHashes[v.hash] = id
 	return id
-}
-
-func (p *parser) namespaceEqual(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for len(a) > 0 {
-		p.err = p.ctx.Err()
-		if p.err != nil {
-			return false
-		}
-		n := min(4096, len(a))
-		if a[:n] != b[:n] {
-			return false
-		}
-		a, b = a[n:], b[n:]
-	}
-	return true
 }
 
 func attributePrefix(name, local string) string {

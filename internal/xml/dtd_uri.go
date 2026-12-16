@@ -4,7 +4,7 @@ package xml
 // libxml2 uri.c's RFC3986 syntax check (including its permissive bracket host
 // and IPv4-first token precedence). DOCTYPE identifiers do not use this check.
 type uriScanner struct {
-	p           *parser
+	*work
 	s           string
 	i, nextPoll int
 }
@@ -17,14 +17,14 @@ func (u *uriScanner) byteAt(at int) byte {
 }
 func (u *uriScanner) current() byte { return u.byteAt(u.i) }
 func (u *uriScanner) poll() bool {
-	if u.p.err != nil {
+	if u.err != nil {
 		return false
 	}
 	if u.i >= u.nextPoll {
-		u.p.err = u.p.ctx.Err()
+		u.err = u.ctx.Err()
 		u.nextPoll = u.i + min(4096, len(u.s)-u.i)
 	}
-	return u.p.err == nil
+	return u.err == nil
 }
 func uriAlpha(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 func uriDigit(c byte) bool { return c >= '0' && c <= '9' }
@@ -77,7 +77,7 @@ func (u *uriScanner) authority() bool {
 	start := u.i
 	for u.token(true, false) {
 	}
-	if u.p.err != nil {
+	if u.err != nil {
 		return false
 	}
 	if u.current() == '@' {
@@ -92,7 +92,7 @@ func (u *uriScanner) authority() bool {
 		for u.current() != ']' && u.current() != 0 && u.poll() {
 			u.i++
 		}
-		if u.current() != ']' || u.p.err != nil {
+		if u.current() != ']' || u.err != nil {
 			return false
 		}
 		u.i++
@@ -124,7 +124,7 @@ func (u *uriScanner) authority() bool {
 			}
 		}
 	}
-	if u.p.err != nil {
+	if u.err != nil {
 		return false
 	}
 	if u.current() == ':' {
@@ -142,10 +142,10 @@ func (u *uriScanner) authority() bool {
 			u.i++
 		}
 	}
-	return u.p.err == nil
+	return u.err == nil
 }
 func (p *parser) entityURI(s string) (valid, fragment bool) {
-	u := uriScanner{p: p, s: s}
+	u := uriScanner{work: &p.work, s: s}
 	absolute := false
 	if uriAlpha(u.current()) {
 		u.i++

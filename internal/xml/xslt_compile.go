@@ -63,7 +63,7 @@ type xsltSpaceRule struct {
 	order    int
 }
 type xsltCompiler struct {
-	p          parser
+	work
 	program    *xsltProgram
 	stylesheet bool
 }
@@ -72,8 +72,8 @@ func xsltFailure(stage xsltStage, detail string) error {
 	return &XSLTError{Stage: stage, Detail: detail}
 }
 func (c *xsltCompiler) fail(detail string) {
-	if c.p.err == nil {
-		c.p.err = xsltFailure(XSLTCompile, detail)
+	if c.err == nil {
+		c.err = xsltFailure(XSLTCompile, detail)
 	}
 }
 func xsltAttr(n *node, name string) (string, bool) {
@@ -142,7 +142,7 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 		decimals:      map[string]xsltDecimalFormat{"\x00": xsltDefaultDecimalFormat()},
 		aliases:       make(map[string]string),
 	}
-	c := xsltCompiler{p: parser{ctx: ctx}, program: p}
+	c := xsltCompiler{work: work{ctx: ctx}, program: p}
 	var root *node
 	for _, n := range d.nodes {
 		if n.kind == elementNode {
@@ -156,8 +156,8 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 	c.preprocessNamespaces(root)
 	c.stylesheet = root.uri == xsltNamespaceURI
 	p.root = c.instruction(root, nil, nil, nil, nil, d.baseURI, false, false, 0)
-	if c.p.err != nil {
-		return nil, c.p.err
+	if c.err != nil {
+		return nil, c.err
 	}
 	if root.uri != xsltNamespaceURI {
 		version := false
@@ -181,7 +181,7 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 			return nil, xsltFailure(XSLTCompile, "")
 		}
 		for order, i := range p.root.children {
-			if c.p.err != nil {
+			if c.err != nil {
 				break
 			}
 			if i.source.kind != elementNode {
@@ -229,19 +229,19 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 					t.priority, t.explicitPriority = v, true
 				}
 				if s, ok := xsltAttr(i.source, "match"); ok {
-					t.patterns, c.p.err = compileXSLTPattern(ctx, s, i.namespaces, false)
+					t.patterns, c.err = compileXSLTPattern(ctx, s, i.namespaces, false)
 				}
 				if t.name == "" && len(t.patterns) == 0 {
 					c.fail("")
 				}
-				p.templates = checkedAppend(&c.p, p.templates, t)
+				p.templates = checkedAppend(&c.work, p.templates, t)
 			case "variable", "param":
 				if _, exists := p.globals[i.name.key()]; exists {
 					c.fail("")
 					break
 				}
 				p.globals[i.name.key()] = i
-				p.globalOrder = checkedAppend(&c.p, p.globalOrder, i.name.key())
+				p.globalOrder = checkedAppend(&c.work, p.globalOrder, i.name.key())
 			case "output":
 				c.output(i)
 			case "key":
@@ -253,11 +253,11 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 				}
 				patterns, err := compileXSLTPattern(ctx, match, i.namespaces, true)
 				if err != nil {
-					c.p.err = err
+					c.err = err
 					break
 				}
 				if err := xsltCheckExpression(ctx, use, true, false, true); err != nil {
-					c.p.err = err
+					c.err = err
 					break
 				}
 				p.keys[i.name.key()] = append(p.keys[i.name.key()], xsltKey{pattern: patterns, use: use, instruction: i})
@@ -272,7 +272,7 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 						c.fail("")
 						break
 					}
-					p.spaces = checkedAppend(&c.p, p.spaces, xsltSpaceRule{name: n, strip: i.op == "strip-space", priority: priority, order: order})
+					p.spaces = checkedAppend(&c.work, p.spaces, xsltSpaceRule{name: n, strip: i.op == "strip-space", priority: priority, order: order})
 				}
 			case "namespace-alias":
 				a, b := xsltAttribute(i, "stylesheet-prefix"), xsltAttribute(i, "result-prefix")
@@ -302,8 +302,8 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 			}
 		}
 	}
-	if c.p.err != nil {
-		return nil, c.p.err
+	if c.err != nil {
+		return nil, c.err
 	}
 	if err := c.resolveAttributeSets(); err != nil {
 		return nil, err
@@ -331,10 +331,10 @@ func (c *xsltCompiler) instruction(
 	forward, preserveSpace bool,
 	depth int,
 ) *xsltInstruction {
-	if c.p.err != nil {
+	if c.err != nil {
 		return nil
 	}
-	if c.p.err = c.p.ctx.Err(); c.p.err != nil {
+	if c.err = c.ctx.Err(); c.err != nil {
 		return nil
 	}
 	if depth > 256 {
@@ -383,7 +383,7 @@ func (c *xsltCompiler) instruction(
 			continue
 		}
 		i.namespaces[prefix] = a.value
-		i.namespaceOrder = checkedAppend(&c.p, i.namespaceOrder, xsltNamespace{prefix, a.value})
+		i.namespaceOrder = checkedAppend(&c.work, i.namespaceOrder, xsltNamespace{prefix, a.value})
 	}
 	for _, ns := range parentOrder {
 		found := false
@@ -394,7 +394,7 @@ func (c *xsltCompiler) instruction(
 			}
 		}
 		if !found {
-			i.namespaceOrder = checkedAppend(&c.p, i.namespaceOrder, ns)
+			i.namespaceOrder = checkedAppend(&c.work, i.namespaceOrder, ns)
 		}
 	}
 	i.namespaces["xml"] = xmlNamespaceURI
@@ -482,9 +482,9 @@ func (c *xsltCompiler) instruction(
 	}
 	for name, required := range exprNames {
 		if value, ok := xsltAttr(n, name); ok {
-			e, err := compileXPath(c.p.ctx, value)
+			e, err := compileXPath(c.ctx, value)
 			if err != nil {
-				c.p.err = err
+				c.err = err
 			} else {
 				i.expressions[name] = e
 			}
@@ -509,9 +509,9 @@ func (c *xsltCompiler) instruction(
 			}
 		}
 		if avt {
-			parts, err := compileXSLTAVT(c.p.ctx, a.value)
+			parts, err := compileXSLTAVT(c.ctx, a.value)
 			if err != nil {
-				c.p.err = err
+				c.err = err
 			} else {
 				i.avts[a.uri+"\x00"+a.local] = parts
 			}
@@ -519,7 +519,7 @@ func (c *xsltCompiler) instruction(
 	}
 	for _, child := range n.children {
 		ci := c.instruction(child, i.namespaces, i.namespaceOrder, i.excluded, i.extensions, base, i.forward, preserveSpace, depth+1)
-		if c.p.err != nil {
+		if c.err != nil {
 			break
 		}
 		if ci.op == "ignored" {
@@ -530,7 +530,7 @@ func (c *xsltCompiler) instruction(
 				continue
 			}
 		}
-		i.children = checkedAppend(&c.p, i.children, ci)
+		i.children = checkedAppend(&c.work, i.children, ci)
 	}
 	if i.op == "text" {
 		for _, child := range n.children {
@@ -545,16 +545,16 @@ func (c *xsltCompiler) instruction(
 	if i.op == "number" {
 		if s, ok := xsltAttr(n, "count"); ok {
 			var err error
-			i.numberCount, err = compileXSLTNumberPattern(c.p.ctx, s, i.namespaces)
+			i.numberCount, err = compileXSLTNumberPattern(c.ctx, s, i.namespaces)
 			if err != nil {
-				c.p.err = err
+				c.err = err
 			}
 		}
 		if s, ok := xsltAttr(n, "from"); ok {
 			var err error
-			i.numberFrom, err = compileXSLTNumberPattern(c.p.ctx, s, i.namespaces)
+			i.numberFrom, err = compileXSLTNumberPattern(c.ctx, s, i.namespaces)
 			if err != nil {
-				c.p.err = err
+				c.err = err
 			}
 		}
 	}
@@ -624,7 +624,7 @@ func compileXSLTAVT(ctx context.Context, s string) (xsltAVT, error) {
 	return out, nil
 }
 func xsltCheckExpression(ctx context.Context, e *xpathExpr, variables, current, key bool) error {
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	stack := []*xpathExpr{e}
 	for len(stack) > 0 && p.err == nil {
 		p.err = ctx.Err()

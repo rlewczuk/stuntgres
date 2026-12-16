@@ -99,7 +99,7 @@ func dtdFirstCopyOwnership(t *testing.T) {
 		for _, depth := range []int{0, 2} {
 			for _, collect := range []bool{false, true} {
 				e := &entity{name: "e", value: tc.value}
-				p := parser{ctx: context.Background(), s: strings.Repeat(" ", 100), i: 100, line: 1, column: 101, effective: Content, entityDepth: depth, dtdState: &dtdState{general: map[string]*entity{"e": e}}}
+				p := parser{work: work{ctx: context.Background()}, s: strings.Repeat(" ", 100), i: 100, line: 1, column: 101, effective: Content, entityDepth: depth, dtdState: &dtdState{general: map[string]*entity{"e": e}}}
 				if collect {
 					p.tree = &document{}
 				}

@@ -119,7 +119,7 @@ func TestXSLTNumberFormatBackwardBuffer(t *testing.T) {
 		{"nonfinite conversion adds zero byte", math.NaN(), '1', 0, strings.Repeat("1", 499)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := parser{ctx: context.Background()}
+			p := work{ctx: context.Background()}
 			var out strings.Builder
 			xsltNumberDecimal(&p, &out, tc.value, tc.zero, tc.width, 0, 0)
 			if p.err != nil || out.String() != tc.want {

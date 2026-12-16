@@ -61,7 +61,7 @@ func TestXMLDTDLimits(t *testing.T) {
  }
  // Exact product comparisons and overflow rejection need no enormous buffers.
  if productLess(math.MaxUint64,3,math.MaxUint64,3)||!productLess(math.MaxUint64-1,3,math.MaxUint64,3)||!productLess(math.MaxUint64,3,math.MaxUint64,10){t.Fatal("checked density comparison")}
- p:=parser{ctx:context.Background(),s:"x",line:1,column:1,entityCount:math.MaxUint64}
+ p:=parser{work:work{ctx:context.Background()},s:"x",line:1,column:1,entityCount:math.MaxUint64}
  if p.addEntityCount(1)||!p.failed()||p.events[0].Condition!="XML_ERR_ENTITY_LOOP"{t.Fatal("entity counter overflow")}
  if appendSize(math.MaxInt,1){t.Fatal("append size overflow")}
 }

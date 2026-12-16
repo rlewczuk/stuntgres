@@ -61,7 +61,7 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 		Options{Mode: Document, InputKind: rawMemory},
 		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
 	)
-	p := parser{ctx: ctx}
+	p := work{ctx: ctx}
 	for _, event := range events {
 		n.diagnostics = checkedAppend(&p, n.diagnostics, event.String())
 		if p.err != nil {
@@ -90,7 +90,7 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 	frame.node = nil
 	for _, child := range frame.tree.root.children {
 		if !frame.poll() {
-			return frame.p.err
+			return frame.err
 		}
 		if child.kind == xpathElement {
 			frame.node = child
@@ -131,13 +131,13 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 				return &LegacyXPathError{Detail: detail}
 			}
 			value := frame.eval(compiled)
-			if frame.p.err != nil {
+			if frame.err != nil {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
 				var xp *XPathError
-				if !errors.As(frame.p.err, &xp) || xp.Stage != "evaluate" {
-					return frame.p.err
+				if !errors.As(frame.err, &xp) || xp.Stage != "evaluate" {
+					return frame.err
 				}
 				if xp.Detail != "" {
 					n.diagnostics = checkedAppend(&p, n.diagnostics, xp.Detail)
@@ -145,7 +145,7 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 						return p.err
 					}
 				}
-				frame.p.err = nil
+				frame.err = nil
 				continue
 			}
 			switch value.kind {
@@ -166,8 +166,8 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 			default:
 				return fmt.Errorf("invalid legacy XPath table result")
 			}
-			if frame.p.err != nil {
-				return frame.p.err
+			if frame.err != nil {
+				return frame.err
 			}
 		}
 		if !driven {

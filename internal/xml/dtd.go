@@ -356,7 +356,7 @@ func (p *parser) dtdDeclaration(kind string) {
 	}
 	if p.inputID == id && p.i > start && p.i <= len(source) && p.tree != nil && p.dtdState.currentAdmitted {
 		p.dtdState.doctype.declarations = checkedAppend(
-			p,
+			&p.work,
 			p.dtdState.doctype.declarations,
 			dtdDeclaration{
 				kind:          kind,

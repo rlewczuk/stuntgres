@@ -127,8 +127,8 @@ func TestXSLTXPathEnvironment(t *testing.T) {
 	}
 	f.eval(expr)
 	var xp *XPathError
-	if !errors.As(f.p.err, &xp) || xp.Detail != "Unregistered function" {
-		t.Fatal(f.p.err)
+	if !errors.As(f.err, &xp) || xp.Detail != "Unregistered function" {
+		t.Fatal(f.err)
 	}
 }
 func TestXSLTParameters(t *testing.T) {

@@ -279,7 +279,7 @@ func TestXSLTNumberFormatPublication(t *testing.T) {
 	// A resource failure from the shared checked builder is sticky; numeric
 	// polling must not erase it merely because the context remains healthy.
 	resource := appendSizeError(0x3ffffffe, 1)
-	p := parser{ctx: context.Background(), err: resource}
+	p := work{ctx: context.Background(), err: resource}
 	var out strings.Builder
 	xsltNumberDecimal(&p, &out, 12, '0', 1, 0, 0)
 	if p.err != resource || out.Len() != 0 {

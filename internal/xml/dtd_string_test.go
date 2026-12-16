@@ -81,7 +81,7 @@ func dtdStringPEBookkeeping(t *testing.T) {
 		{name: "fatal count check before continuation", yes: true, pe: true, count: 10000, conditions: []Condition{"XML_ERR_UNDECLARED_ENTITY", "XML_ERR_ENTITY_LOOP"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := parser{ctx: context.Background(), s: "%missing;", i: 9, line: 1, column: 10, dtdState: &dtdState{external: tc.external, peReferences: tc.pe}, entityCount: tc.count, lastEntityError: tc.prior}
+			p := parser{work: work{ctx: context.Background()}, s: "%missing;", i: 9, line: 1, column: 10, dtdState: &dtdState{external: tc.external, peReferences: tc.pe}, entityCount: tc.count, lastEntityError: tc.prior}
 			if tc.yes {
 				p.declaration.Standalone = yes
 			}
@@ -326,7 +326,7 @@ func TestXMLDTDStringPESyntax(t *testing.T) {
 		{"%p%;", ";", []fault{semiError, nameError}},
 	} {
 		for _, emit := range []bool{false, true} {
-			p := parser{ctx: context.Background(), s: frame, i: 18, line: 1, column: 19, source: entitySource, entityName: "r", inDTD: true, dtdState: &dtdState{}}
+			p := parser{work: work{ctx: context.Background()}, s: frame, i: 18, line: 1, column: 19, source: entitySource, entityName: "r", inDTD: true, dtdState: &dtdState{}}
 			value, size, lt, ok := p.decodeEntityString(tc.input, substituteParameter, 1, emit, nil)
 			want := tc.want
 			if !emit {
@@ -488,7 +488,7 @@ func TestXMLDTDStringNameLimits(t *testing.T) {
 					want += ";"
 					events = append(events, nameError)
 				}
-				p := parser{ctx: context.Background(), s: frame, i: 18, line: 1, column: 19, source: entitySource, entityName: "r", inDTD: true, dtdState: &dtdState{}}
+				p := parser{work: work{ctx: context.Background()}, s: frame, i: 18, line: 1, column: 19, source: entitySource, entityName: "r", inDTD: true, dtdState: &dtdState{}}
 				value, size, lt, ok := p.decodeEntityString(input, what, 1, emit, nil)
 				emitted := want
 				if !emit {
@@ -570,7 +570,7 @@ func TestXMLDTDStringGELookup(t *testing.T) {
 		for _, count := range []uint64{9999, 10000} {
 			for _, emit := range []bool{false, true} {
 				const frame = `<a x="&e;"/>`
-				p := parser{ctx: context.Background(), s: frame, i: 9, line: 1, column: 10, inAttribute: true, dtdState: &dtdState{external: suppressed}, entityCount: count}
+				p := parser{work: work{ctx: context.Background()}, s: frame, i: 9, line: 1, column: 10, inAttribute: true, dtdState: &dtdState{external: suppressed}, entityCount: count}
 				value, size, lt, ok := p.decodeEntityString("&missing;tail&;", substituteGeneral, 1, emit, nil)
 				want := "tail;"
 				wantSize := uint64(5)
@@ -739,7 +739,7 @@ func TestXMLDTDStringCopyGrowth(t *testing.T) {
 		{3100, 3000, 3100, true, true}, {3100, 3001, 3100, true, false},
 		{3100, 3001, 6300, false, true},
 	} {
-		p := parser{ctx: context.Background(), s: `<!ENTITY % q "%p;">`, i: 18, line: 1, column: 19, source: entitySource, entityName: "r"}
+		p := parser{work: work{ctx: context.Background()}, s: `<!ENTITY % q "%p;">`, i: 18, line: 1, column: 19, source: entitySource, entityName: "r"}
 		capacity, ok := p.growEntityString(tc.capacity, 0, tc.size, tc.recursive)
 		if p.err != nil || ok != tc.ok || capacity != tc.want || p.failed() != !tc.ok {
 			t.Fatalf("%+v: capacity %d ok %t err %v events %+v", tc, capacity, ok, p.err, p.events)
@@ -748,11 +748,11 @@ func TestXMLDTDStringCopyGrowth(t *testing.T) {
 			t.Fatal(p.events)
 		}
 	}
-	p := parser{ctx: context.Background(), i: 18}
+	p := parser{work: work{ctx: context.Background()}, i: 18}
 	if p.entityCheck(1000, nil, 0) || len(p.events) != 1 || p.events[0].Condition != "XML_ERR_ENTITY_LOOP" {
 		t.Fatal("changed size predicate", p.events)
 	}
-	p = parser{ctx: context.Background()}
+	p = parser{work: work{ctx: context.Background()}}
 	capacity := uint64((math.MaxUint64-100)/2 + 1)
 	grown, ok := p.growEntityString(capacity, 0, capacity-99, false)
 	if ok || grown != capacity || p.err == nil || len(p.events) != 0 {
@@ -764,7 +764,7 @@ func TestXMLDTDStringCopyGrowth(t *testing.T) {
 	// Retained-spelling reserve equality can leave999bytes in capacity1098.
 	// Empty content must not trigger growth; the next actual copied byte checks
 	//1000, not the already-passed999 threshold (independent1421 contrast).
-	p = parser{ctx: context.Background(), i: 24}
+	p = parser{work: work{ctx: context.Background()}, i: 24}
 	grown, ok = p.growEntityString(1098, 999, 999, true)
 	if !ok || grown != 1098 || p.err != nil || len(p.events) != 0 {
 		t.Fatal("empty recursive contribution changed reserve equality", grown, ok, p.err, p.events)
@@ -933,7 +933,7 @@ func TestXMLDTDStringExternalContent(t *testing.T) {
 	} {
 		for _, emit := range []bool{false, true} {
 			e := tc.e
-			p := parser{ctx: context.Background(), s: rFrame, i: 24, line: 1, column: 25, source: entitySource, entityName: "r", inAttribute: true, dtdState: &dtdState{general: map[string]*entity{"ext": &e}}}
+			p := parser{work: work{ctx: context.Background()}, s: rFrame, i: 24, line: 1, column: 25, source: entitySource, entityName: "r", inAttribute: true, dtdState: &dtdState{general: map[string]*entity{"ext": &e}}}
 			value, size, lt, ok := p.decodeEntityString("&ext;", substituteGeneral, 1, emit, nil)
 			want := tc.want
 			if !emit {
@@ -978,7 +978,7 @@ func TestXMLDTDStringExternalContent(t *testing.T) {
 		{300, 0, 201, 901, 203}, {300, 0, 398, 1098, 400},
 		{1098, 400, 597, 1098, 999}, {1098, 400, 598, 2894, 1000},
 	} {
-		p := parser{ctx: context.Background()}
+		p := parser{work: work{ctx: context.Background()}}
 		capacity, size, ok := p.reserveEntityString(tc.capacity, tc.size, tc.name)
 		if !ok || p.err != nil || capacity != tc.wantCapacity || size != tc.wantSize || len(p.events) != 0 {
 			t.Fatalf("%+v: capacity %d size %d ok %t err %v", tc, capacity, size, ok, p.err)
@@ -988,7 +988,7 @@ func TestXMLDTDStringExternalContent(t *testing.T) {
 		{math.MaxUint64, math.MaxUint64 - 100, 1},
 		{(math.MaxUint64-301)/2 + 1, (math.MaxUint64-301)/2 + 1, 201},
 	} {
-		p := parser{ctx: context.Background()}
+		p := parser{work: work{ctx: context.Background()}}
 		capacity, size, ok := p.reserveEntityString(tc.capacity, tc.size, tc.name)
 		if ok || capacity != tc.capacity || size != tc.size || p.err == nil || len(p.events) != 0 {
 			t.Fatal("unchecked reserve arithmetic", tc, capacity, size, ok, p.err, p.events)
@@ -997,7 +997,7 @@ func TestXMLDTDStringExternalContent(t *testing.T) {
 			t.Fatal("reserve error acquired SQLSTATE")
 		}
 	}
-	p := parser{ctx: context.Background()}
+	p := parser{work: work{ctx: context.Background()}}
 	_, _, ok := p.reserveEntityString(300, math.MaxUint64-1, 1)
 	if ok || p.err != nil || len(p.events) != 1 || p.events[0].Condition != "XML_ERR_ENTITY_LOOP" {
 		t.Fatal("unchecked retained-spelling size", ok, p.err, p.events)

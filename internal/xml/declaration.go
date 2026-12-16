@@ -20,7 +20,7 @@ func readContentDeclaration(ctx context.Context, s string) (Declaration, string,
 		}
 	}
 	d.Present = true
-	p := parser{ctx: ctx, s: s, i: 5, line: 1, column: 6}
+	p := parser{work: work{ctx: ctx}, s: s, i: 5, line: 1, column: 6}
 	fail := func(detail string) (Declaration, string, error) { return d, detail, p.err }
 	if !p.spaces() {
 		return fail("Space required.")

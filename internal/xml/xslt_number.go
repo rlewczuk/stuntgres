@@ -83,7 +83,7 @@ func (r *xsltRuntime) numberInstruction(i *xsltInstruction, c xsltContext) strin
 						}
 					}
 				}
-				values = checkedAppend(&f.p, values, total)
+				values = checkedAppend(&f.work, values, total)
 				if level == "single" {
 					break
 				}
@@ -98,7 +98,7 @@ func (r *xsltRuntime) numberInstruction(i *xsltInstruction, c xsltContext) strin
 		format = "1"
 	}
 	result, err := formatXSLTNumber(
-		f.p.ctx,
+		f.ctx,
 		values,
 		format,
 		r.avt(i, "grouping-separator", c),
@@ -107,7 +107,7 @@ func (r *xsltRuntime) numberInstruction(i *xsltInstruction, c xsltContext) strin
 		r.avt(i, "lang", c),
 	)
 	if err != nil {
-		f.p.err = err
+		f.err = err
 	}
 	return result
 }

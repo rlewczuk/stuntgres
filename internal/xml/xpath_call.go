@@ -53,8 +53,8 @@ func XPath(ctx context.Context, path string, value Result, mappings []XPathMappi
 		return xPathResult{}, events, err
 	}
 	v := f.eval(expression)
-	if f.p.err != nil {
-		return xPathResult{}, events, f.p.err
+	if f.err != nil {
+		return xPathResult{}, events, f.err
 	}
 	out := xPathResult{Exists: v.kind != xpathNodes || len(v.nodes) != 0}
 	if !existsOnly {
@@ -64,7 +64,7 @@ func XPath(ctx context.Context, path string, value Result, mappings []XPathMappi
 			out.Items = make([]string, len(v.nodes))
 			table := Table{frame: f}
 			for i, n := range v.nodes {
-				w := serializer{p: parser{ctx: ctx}, utf8: true, namespaceAmpNumeric: true}
+				w := serializer{work: work{ctx: ctx}, utf8: true, namespaceAmpNumeric: true}
 				switch {
 				case n.kind == xpathRoot:
 					// Document conversion emits its own UTF8 declaration, not the source's.
@@ -78,16 +78,16 @@ func XPath(ctx context.Context, path string, value Result, mappings []XPathMappi
 				default:
 					table.serializeNode(&w, n)
 				}
-				if w.p.err != nil {
-					return xPathResult{}, events, w.p.err
+				if w.err != nil {
+					return xPathResult{}, events, w.err
 				}
 				out.Items[i] = w.b.String()
 			}
 		} else {
-			w := serializer{p: parser{ctx: ctx}, utf8: true}
+			w := serializer{work: work{ctx: ctx}, utf8: true}
 			xpathEscape(&w, f.string(v), false)
-			if w.p.err != nil {
-				return xPathResult{}, events, w.p.err
+			if w.err != nil {
+				return xPathResult{}, events, w.err
 			}
 			out.Items = []string{w.b.String()}
 		}
@@ -104,7 +104,7 @@ func (f *xpathFrame) registerXPathMappings(mappings []XPathMapping) error {
 	}
 	for _, pair := range mappings {
 		if !f.poll() {
-			return f.p.err
+			return f.err
 		}
 		if pair.Null || pair.Alias == "" {
 			return &XPathNamespaceError{Alias: pair.Alias, URI: pair.URI, Null: pair.Null}

@@ -105,8 +105,8 @@ func TestXSLTQNames(t *testing.T) {
 				oldP, hadP := i.namespaces["p"]
 				oldQ, hadQ := i.namespaces["q"]
 				name, ok := r.dynamicName(i, xsltContext{node: r.source.root, position: 1, size: 1, scope: xsltNewScope(nil)})
-				if !ok || r.failed || r.frame.p.err != nil || name != tc.want {
-					t.Fatalf("dynamic name=%+v valid=%v failed=%v error=%v; want %+v", name, ok, r.failed, r.frame.p.err, tc.want)
+				if !ok || r.failed || r.frame.err != nil || name != tc.want {
+					t.Fatalf("dynamic name=%+v valid=%v failed=%v error=%v; want %+v", name, ok, r.failed, r.frame.err, tc.want)
 				}
 				newP, hasP := i.namespaces["p"]
 				newQ, hasQ := i.namespaces["q"]
@@ -119,8 +119,8 @@ func TestXSLTQNames(t *testing.T) {
 			r := xsltQNameTestRuntime(t, xsltTestStylesheet("", `<xsl:`+op+` name="{':out'}"/>`))
 			i := r.program.templates[0].instruction.children[0]
 			name, _ := r.dynamicName(i, xsltContext{node: r.source.root, position: 1, size: 1, scope: xsltNewScope(nil)})
-			if !r.failed || r.frame.p.err != nil || name.Prefix != "" || name.Local != ":out" || name.key() == "\x00out" {
-				t.Fatalf("malformed dynamic %s name=%+v failed=%v error=%v", op, name, r.failed, r.frame.p.err)
+			if !r.failed || r.frame.err != nil || name.Prefix != "" || name.Local != ":out" || name.key() == "\x00out" {
+				t.Fatalf("malformed dynamic %s name=%+v failed=%v error=%v", op, name, r.failed, r.frame.err)
 			}
 		}
 		for _, body := range []string{`<xsl:element name="{':out'}"/>`, `<xsl:element name="{':out'}" namespace="urn:p"/>`, `<e><xsl:attribute name="{':a'}">V</xsl:attribute></e>`} {

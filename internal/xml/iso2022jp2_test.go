@@ -86,7 +86,7 @@ func TestXMLRawJP2ReplayPass(t *testing.T) {
 			if err!=nil || decoded!=prefix+tc.want || status.size!=len(tc.want) || status.consumed!=tc.consumed || status.fault!=tc.fault || status.incomplete!=tc.incomplete || status.jp2!=tc.state { t.Fatalf("decode %x: %q %+v %v",tc.input,decoded,status,err) }
 			if tc.fault>=0 {
 				if status.cause==nil || status.cause.Error()!=fmt.Sprintf("invalid byte sequence for ISO-2022-JP-2 at byte %d",tc.fault) { t.Fatal("fault cause",status.cause) }
-				p:=parser{ctx:context.Background()}
+				p:=parser{work:work{ctx:context.Background()}}
 				if !p.retryRawBuffer(tc.input[tc.fault:],rawISO2022JP2,status) { t.Fatalf("retry lost G0/G2 %+v",status.jp2) }
 			} else if status.cause!=nil { t.Fatal("successful/buffered input has a cause",status.cause) }
 			var out strings.Builder

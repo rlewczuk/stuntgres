@@ -132,7 +132,7 @@ func (p *parser) element() {
 								v = normalized.uri.String()
 							}
 							collectedNamespaces = checkedAppend(
-								p,
+								&p.work,
 								collectedNamespaces,
 								nodeAttribute{name: attr, local: attrLocal, prefix: attributePrefix(attr, attrLocal), value: v},
 							)
@@ -152,7 +152,7 @@ func (p *parser) element() {
 							if attr == "xmlns" {
 								prefix = ""
 							}
-							undo = checkedAppend(p, undo, namespaceUndo{prefix, p.namespaceBindings[prefix]})
+							undo = checkedAppend(&p.work, undo, namespaceUndo{prefix, p.namespaceBindings[prefix]})
 							if p.err != nil {
 								return
 							}
@@ -166,7 +166,7 @@ func (p *parser) element() {
 					v = p.collectedAttribute(&normalized)
 				}
 				attributes = checkedAppend(
-					p,
+					&p.work,
 					attributes,
 					ordinaryAttribute{name: attr, local: attrLocal, value: v, id: xmlID || definition != nil && definition.typ == "ID"},
 				)

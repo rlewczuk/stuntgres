@@ -169,7 +169,7 @@ func (p *parser) expandGeneral(e *entity) {
 		return
 	}
 	child := parser{
-		ctx:               p.ctx,
+		work:              work{ctx: p.ctx},
 		s:                 e.value,
 		line:              1,
 		column:            1,
@@ -227,7 +227,7 @@ func (p *parser) expandGeneral(e *entity) {
 			return
 		}
 		p.diagnosticBytes += len(d.Message) + len(d.SourceContext) + len(d.Caret) + 64
-		p.events = checkedAppend(p, p.events, d)
+		p.events = checkedAppend(&p.work, p.events, d)
 		if p.err != nil {
 			return
 		}
