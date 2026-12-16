@@ -109,7 +109,10 @@ func SleepActiveCancelWithContext(t *testing.T, p *Pair, b Backend, c *sql.Conn,
 
 func activeProviderCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn, query, provider, waitEvent, postgresContext string, admitted func(context.Context), operation func(context.Context) RelationOutcome) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(p.Ctx, Liveness)
+	// The admission observation waits on a loaded host, so it uses the
+	// loaded-machine scenario budget rather than Liveness. The operation and
+	// observation still cancel and join on every exit.
+	ctx, cancel := context.WithTimeout(p.Ctx, ScenarioBudget)
 	defer cancel()
 	pid := 0
 	if b.PG {

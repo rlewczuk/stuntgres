@@ -13,8 +13,18 @@ import (
 
 func backendMemoryCancel(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, full bool) {
 	t.Helper()
+	// This phase gets its own bounded context rooted in t.Context(), so earlier
+	// scenario work cannot consume its admission budget. Borrow the same pools,
+	// recorder and connection; leave the scenario's Pair.Ctx untouched.
+	phaseCtx, cancel := context.WithTimeout(t.Context(), fixture.ScenarioBudget)
+	defer cancel()
+	phase := *p
+	phase.Ctx = phaseCtx
+	p = &phase
 	for _, source := range []string{"pg_catalog.pg_backend_memory_contexts", "pg_catalog.pg_get_backend_memory_contexts()"} {
-		q := "SELECT name,pg_sleep(30) FROM " + source + " LIMIT 1"
+		// The wait must outlive the fixture admission guard so it cannot finish
+		// naturally before admission is observed.
+		q := "SELECT name,pg_sleep(600) FROM " + source + " LIMIT 1"
 		for _, prepared := range []bool{false, true} {
 			var stmt *sql.Stmt
 			if prepared {
