@@ -9,6 +9,8 @@ LIST_DEPS = go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}'
 RUN ?=
 REFERENCE ?= 0
 RACE ?= 0
+# Package concurrency for quickcheck; empty keeps Go's default.
+QUICKCHECK_P ?=
 
 # Regenerate checked-in parser and Unicode tables after generator/input changes.
 generate:
@@ -33,26 +35,29 @@ QUICKCHECK_FIRST = \
 	reference/indexes \
 	reference/type_resolution \
 	reference/extension_types \
-	reference/extension_xml2 \
 	reference/extension_ownership \
+	reference/extension_xml2 \
 	internal/engine/core \
-	reference/alter \
-	reference/operators \
 	reference/catalog_privileges \
+	reference/operators \
+	reference/alter \
 	reference/views \
 	reference/information_schema \
-	reference/tables \
 	reference/object_grants \
-	reference/ddl
+	reference/ddl \
+	reference/tables
 QUICKCHECK_PACKAGES = $(foreach d,$(QUICKCHECK_FIRST),$(if $(wildcard $(d)/*_test.go),./$(d))) ./...
 
 # Full-project verification: uncached units, legacy smoke and quick reference tests.
 # Fixed quick mode; use check for development selections, not this target.
 # -timeout=0 disables Go's implicit deadline; callers own command timeouts.
+# -ldflags=-w omits DWARF from throwaway test binaries (pclntab keeps stack/pprof);
+# measured link on internal/engine/core: 1.96s -> 1.39s, 136 MB -> 110 MB.
+# QUICKCHECK_P caps package concurrency; empty keeps Go's host-aware default.
 quickcheck: fmtcheck
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
-	go test -count=1 -timeout=0 $(QUICKCHECK_PACKAGES)
+	go test -count=1 -timeout=0 -ldflags=-w $(if $(QUICKCHECK_P),-p $(QUICKCHECK_P),) $(QUICKCHECK_PACKAGES)
 
 # Full quick-mode suite with the race detector; no PostgreSQL container.
 racecheck:

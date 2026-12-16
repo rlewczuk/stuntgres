@@ -153,6 +153,9 @@ tests the Python tools.
 `make quickcheck` lists the slowest packages first (`QUICKCHECK_FIRST` in the
 `Makefile`) and then `./...`, so heavy packages late in the alphabet do not start
 last and form the tail; every package still runs once. After packages change,
-refresh the list from `perf_suite_report` (largest CPU first). Slow runs mostly
-come from other full suites on the shared host, not from the code: take the
-verification lock above and check `uptime` before timing.
+refresh the list from `perf_suite_report` (largest CPU first). It links throwaway
+test binaries with `-ldflags=-w` (no DWARF; pclntab keeps stack traces and pprof)
+and keeps Go's default package concurrency (`QUICKCHECK_P` overrides it only after
+a quiet-host A/B win). Slow runs mostly come from other full suites on the shared
+host, not from the code: take the verification lock above and check `uptime`
+before timing; only unloaded-host timings attribute a timing change.

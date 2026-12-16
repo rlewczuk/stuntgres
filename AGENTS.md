@@ -151,7 +151,7 @@ make jdbc-install                 # JDBC jar into the local Maven repository (MA
 make samples-check                # tests of all samples (network); make sample-<name> runs one
 make samples-postgres-check       # sample entry points on PostgreSQL 18.6 (Docker, network)
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
-make quickcheck                   # full Docker-free suite before review/merge
+make quickcheck                   # full Docker-free suite; lock + 48G scope (DEVELOPMENT.md)
 make racecheck                    # full quick suite with -race
 make finalcheck                   # generate, startup benchmark, deps
 make bench                        # BenchmarkOpenDatabase, 5 runs with allocations
@@ -159,8 +159,10 @@ make deps                         # non-standard library and cmd dependencies
 ```
 
 - **Deadlines.** Agents set external deadlines: 900 s for `check`, `racecheck` and
-  `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. Fix slow
-  or hanging tests; do not raise deadlines or drop coverage.
+  `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. Full
+  `quickcheck` runs also take the shared `verification.lock` and 48G memory scope of
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets). Fix slow or hanging
+  tests; do not raise deadlines or drop coverage.
 - **Targets agents must not run.** `make refcheck` is human-only. Run `make race`
   only when explicitly asked.
 - **Reference checks.** Every changed or new reference test must pass both
