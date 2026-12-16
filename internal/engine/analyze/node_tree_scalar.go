@@ -65,7 +65,7 @@ func (b *Binder) selectedOperatorForRoutine(procedure *catalog.Procedure, name s
 	}
 	view := b.BindingCatalog()
 	var selected *catalog.Operator
-	for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{procedure.Namespace(), name}] {
+	for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{Namespace: procedure.Namespace(), Name: name}] {
 		operator := view.MustOperator(address)
 		if operator.Function != procedure.Address().ObjectID {
 			continue

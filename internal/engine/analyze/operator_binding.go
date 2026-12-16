@@ -139,7 +139,7 @@ func (b *Binder) lookupOperatorCandidates(name parser.ObjectName, unary, materia
 	if _, comparison := ComparisonOperator(spelling); !materialize && !unary && comparison {
 		available, custom := false, false
 		for i := 0; i < path.Count() && !custom; i++ {
-			for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{path.At(i), spelling}] {
+			for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{Namespace: path.At(i), Name: spelling}] {
 				d := view.MustOperator(address)
 				if d.Left == 0 {
 					continue
@@ -160,7 +160,7 @@ func (b *Binder) lookupOperatorCandidates(name parser.ObjectName, unary, materia
 	seen := make(map[OperatorSignature]bool)
 	custom := false
 	for i := range path.Count() {
-		for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{path.At(i), spelling}] {
+		for _, address := range view.State().OperatorNames().Buckets[catalog.OperatorNameKey{Namespace: path.At(i), Name: spelling}] {
 			d := view.MustOperator(address)
 			if (d.Left == 0) != unary {
 				continue
