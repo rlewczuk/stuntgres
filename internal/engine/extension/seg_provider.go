@@ -101,6 +101,19 @@ func (p *SegProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 func (p *SegProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*SegProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockSeg.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	t, ok := v.Type(ext.Installation.Members[0])
+	if !ok || !catalog.SameInstallation(t, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed type role")
+	}
+	return []installedTypeRole{{"seg", t}}, nil
+}
+func (*SegProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func (*SegProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	return segCitextProcedureIdentity(in)

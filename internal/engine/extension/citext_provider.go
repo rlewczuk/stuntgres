@@ -96,6 +96,19 @@ func (p *citextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 func (p *citextProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*citextProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockCitext.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	t, ok := v.Type(ext.Installation.Members[0])
+	if !ok || !catalog.SameInstallation(t, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed type role")
+	}
+	return []installedTypeRole{{"citext", t}}, nil
+}
+func (*citextProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func (*citextProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	return segCitextProcedureIdentity(in)

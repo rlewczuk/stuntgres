@@ -43,6 +43,25 @@ func (p *btreeGiSTProvider) ValidateExtension(v catalog.Read, e *catalog.Extensi
 func (p *btreeGiSTProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
+func (*btreeGiSTProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockBtreeGiST.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, 0, len(btreeGiSTKeys))
+	for i, key := range btreeGiSTKeys {
+		typ, ok := v.Type(ext.Installation.Members[btreeGiSTKeySlot(i)])
+		if ok && catalog.SameInstallation(typ, ext.Installation) {
+			roles = append(roles, installedTypeRole{key.name, typ})
+		}
+	}
+	return roles, nil
+}
+func (*btreeGiSTProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	return role.Name + "[]", true, nil
+}
 
 func (p *btreeGiSTProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockBtreeGiST || !currentManifest(v, e) || !btreeGiSTInstallation(e.Installation) || len(e.Members) != len(e.Installation.Members) {

@@ -128,6 +128,12 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 	return nil
 }
 
+// installedProcedureValidator is implemented by stock providers whose
+// installed declarations carry validation beyond the shared provider header.
+type installedProcedureValidator interface {
+	ValidateInstalledProcedure(catalog.Read, *catalog.Procedure) error
+}
+
 // validateInstalledProcedure validates the immutable declaration independently
 // of current SQL membership. Unaccent's dictionary is resolved at execution,
 // not a dependency on the original installation's incidental default dictionary.
@@ -135,29 +141,8 @@ func validateInstalledProcedure(v catalog.Read, d *catalog.Procedure) (ids.Objec
 	if _, err := ProcedureSymbol(v, d); err != nil {
 		return ids.ObjectAddress{}, err
 	}
-	if provider := DblinkProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgstattupleProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgPrewarmProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgFreespaceProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgBuffercacheProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgvisibilityProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PgsurgeryProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
-	}
-	if provider := PageinspectProviderOf(d); provider != nil {
-		return d.Extension, provider.ValidateProcedure(v, d)
+	if validator, ok := d.Implementation.(installedProcedureValidator); ok {
+		return d.Extension, validator.ValidateInstalledProcedure(v, d)
 	}
 	return d.Extension, nil
 }

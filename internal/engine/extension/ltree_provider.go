@@ -156,6 +156,28 @@ func (p *ltreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 func (p *ltreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*ltreeProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockLtree.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, len(ltreeRecipes)+1)
+	for i, recipe := range ltreeRecipes {
+		t, ok := v.Type(ext.Installation.Members[recipe.slot])
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: missing installed type role")
+		}
+		roles[i] = installedTypeRole{recipe.name, t}
+	}
+	storage, ok := v.Type(ext.Installation.Members[LtreeGiSTStorageTypeSlot])
+	if !ok || !storage.SQLType.IsLtreeGiST() || !catalog.SameInstallation(storage, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed ltree GiST storage role")
+	}
+	roles[len(ltreeRecipes)] = installedTypeRole{ltreeGiSTTypeName, storage}
+	return roles, nil
+}
+func (*ltreeProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func (*ltreeProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}

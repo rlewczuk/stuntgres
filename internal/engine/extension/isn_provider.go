@@ -186,6 +186,23 @@ func (p *IsnProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure)
 	}
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*IsnProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockIsn.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, len(isnRecipes))
+	for i, recipe := range isnRecipes {
+		t, ok := v.Type(ext.Installation.Members[recipe.slot])
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: missing installed type role")
+		}
+		roles[i] = installedTypeRole{recipe.name, t}
+	}
+	return roles, nil
+}
+func (*IsnProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 // ValidateISNConversion authenticates the two current mapped released types,
 // independently of their mutable membership and original header's lifetime.

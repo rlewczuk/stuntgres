@@ -172,6 +172,23 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*intarrayProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockIntarray.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, 2)
+	for i, name := range intarrayTypeNames {
+		typ, ok := v.Type(ext.Installation.Members[i*3])
+		if !ok || !catalog.SameInstallation(typ, ext.Installation) {
+			return nil, fmt.Errorf("stuntgres: missing installed intarray type role")
+		}
+		roles[i] = installedTypeRole{name, typ}
+	}
+	return roles, nil
+}
+func (*intarrayProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func (*intarrayProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}

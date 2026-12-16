@@ -46,6 +46,26 @@ func (p *pgTrgmProvider) Versions() catalog.ExtensionVersions {
 func (p *pgTrgmProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
+func (*pgTrgmProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockPgTrgm.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	typ, ok := v.Type(ext.Installation.Members[PgTrgmGtrgmTypeSlot])
+	if !ok || !pgTrgmExactOrigin(typ, ext.Installation, PgTrgmGtrgmTypeSlot) {
+		return nil, fmt.Errorf("stuntgres: missing installed pg_trgm type role")
+	}
+	return []installedTypeRole{{"gtrgm", typ}}, nil
+}
+func (*pgTrgmProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	actual, ok := v.Type(t.Address())
+	if !ok || t.SQLType != actual.SQLType {
+		return "", false, fmt.Errorf("stuntgres: invalid installed type ownership role")
+	}
+	return role.Name + "[]", true, nil
+}
 func (p *pgTrgmProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
 	if ext == nil || ext.Installation == nil || len(ext.Installation.Members) != PgTrgmMemberCount {
 		return InvalidProviderDescriptor()

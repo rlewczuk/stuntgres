@@ -214,6 +214,22 @@ func (p *loProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) erro
 func (p *loProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
+func (*loProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockLo.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	t, ok := v.Type(ext.Installation.Members[0])
+	if !ok || !catalog.SameInstallation(t, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed type role")
+	}
+	return []installedTypeRole{{"lo", t}}, nil
+}
+func (*loProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	return role.Name + "[]", true, nil
+}
 
 // SupportsDMLTrigger checks the immutable installed body, not mutable SQL names
 // or membership. Current catalog and execution authority are checked by callers.

@@ -66,6 +66,9 @@ func (p *PgsurgeryProvider) ValidateExtension(v catalog.Read, ext *catalog.Exten
 func (p *PgsurgeryProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (p *PgsurgeryProvider) ValidateInstalledProcedure(v catalog.Read, proc *catalog.Procedure) error {
+	return p.ValidateProcedure(v, proc)
+}
 func ValidatePgsurgeryIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	if v.CatalogOwner() == nil ||
 		proc == nil ||

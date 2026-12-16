@@ -74,6 +74,29 @@ func (p *DblinkProvider) ValidateExtension(v catalog.Read, ext *catalog.Extensio
 func (p *DblinkProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (p *DblinkProvider) ValidateInstalledProcedure(v catalog.Read, proc *catalog.Procedure) error {
+	return p.ValidateProcedure(v, proc)
+}
+func (*DblinkProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockDblink.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	typ, ok := v.Type(ext.Installation.Members[dblinkPkeyTypeSlot])
+	if !ok || !catalog.SameInstallation(typ, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed dblink type role")
+	}
+	return []installedTypeRole{{dblinkPkeyTypeRole, typ}}, nil
+}
+func (*DblinkProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	actual, ok := v.Type(t.Address())
+	if !ok || t.SQLType != actual.SQLType {
+		return "", false, fmt.Errorf("stuntgres: invalid installed type ownership role")
+	}
+	return role.Name + "[]", true, nil
+}
 
 var dblinkMembers = [...]struct {
 	name      string

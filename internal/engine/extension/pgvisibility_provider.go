@@ -74,6 +74,9 @@ func (p *PgvisibilityProvider) ValidateExtension(v catalog.Read, ext *catalog.Ex
 func (p *PgvisibilityProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (p *PgvisibilityProvider) ValidateInstalledProcedure(v catalog.Read, proc *catalog.Procedure) error {
+	return p.ValidateProcedure(v, proc)
+}
 func ValidatePgvisibilityIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil ||

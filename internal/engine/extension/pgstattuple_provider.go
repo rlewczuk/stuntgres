@@ -80,6 +80,9 @@ func (p *PgstattupleProvider) ValidateExtension(v catalog.Read, ext *catalog.Ext
 func (p *PgstattupleProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (p *PgstattupleProvider) ValidateInstalledProcedure(v catalog.Read, proc *catalog.Procedure) error {
+	return p.ValidateProcedure(v, proc)
+}
 func ValidatePgstattupleIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil ||

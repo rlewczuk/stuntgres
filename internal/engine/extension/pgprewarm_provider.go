@@ -135,6 +135,9 @@ func (p *PgPrewarmProvider) ValidateExtension(v catalog.Read, e *catalog.Extensi
 func (p *PgPrewarmProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, r, p)
 }
+func (p *PgPrewarmProvider) ValidateInstalledProcedure(v catalog.Read, r *catalog.Procedure) error {
+	return p.ValidateProcedure(v, r)
+}
 func ValidatePgPrewarmIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil ||

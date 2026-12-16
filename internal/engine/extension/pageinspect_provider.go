@@ -94,6 +94,9 @@ func (p *PageinspectProvider) ValidateExtension(v catalog.Read, ext *catalog.Ext
 func (p *PageinspectProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (p *PageinspectProvider) ValidateInstalledProcedure(v catalog.Read, proc *catalog.Procedure) error {
+	return p.ValidateProcedure(v, proc)
+}
 func ValidatePageinspectIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil ||

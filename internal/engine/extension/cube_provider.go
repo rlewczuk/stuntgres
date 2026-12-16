@@ -325,6 +325,19 @@ func validateCubeClassBindings(v catalog.Read, class *catalog.OperatorClass, mem
 func (p *cubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*cubeProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockCube.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	t, ok := v.Type(ext.Installation.Members[0])
+	if !ok || !catalog.SameInstallation(t, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed type role")
+	}
+	return []installedTypeRole{{"cube", t}}, nil
+}
+func (*cubeProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func (*cubeProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}

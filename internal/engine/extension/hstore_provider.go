@@ -387,6 +387,26 @@ func (p *hstoreProvider) TypeSubscriptDeclaration(declaration int) (int, bool) {
 func (p *hstoreProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*hstoreProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockHstore.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, 0, 2)
+	for _, role := range [...]struct {
+		slot int
+		name string
+	}{{HstoreTypeSlot, "hstore"}, {HstoreGistKeyTypeSlot, "ghstore"}} {
+		typ, err := hstoreInstalledType(v, ext.Installation, role.slot)
+		if err != nil {
+			return nil, err
+		}
+		roles = append(roles, installedTypeRole{role.name, typ})
+	}
+	return roles, nil
+}
+func (*hstoreProvider) OwnsInstalledArrayRole(catalog.Read, *catalog.Extension, *catalog.Type, installedTypeRole) (string, bool, error) {
+	return "", false, nil
+}
 
 func validateHstoreOperator(v catalog.Read, ext *catalog.Extension, base *catalog.Type, slot int) error {
 	for _, recipe := range hstoreOperators {

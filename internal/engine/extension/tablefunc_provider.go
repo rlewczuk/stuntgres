@@ -163,6 +163,31 @@ func (p *TablefuncProvider) validateRecipe(v catalog.Read, ext *catalog.Extensio
 func (p *TablefuncProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+func (*TablefuncProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockTablefunc.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	roles := make([]installedTypeRole, 0, 3)
+	for n := 2; n <= 4; n++ {
+		slot := tablefuncCrosstabStart + 1 + 2*(n-2)
+		typ, ok := v.Type(ext.Installation.Members[slot])
+		if !ok || !catalog.SameInstallation(typ, ext.Installation) {
+			return nil, fmt.Errorf("stuntgres: missing installed type role")
+		}
+		roles = append(roles, installedTypeRole{tablefuncTypeRole(slot), typ})
+	}
+	return roles, nil
+}
+func (*TablefuncProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	actual, ok := v.Type(t.Address())
+	if !ok || t.SQLType != actual.SQLType {
+		return "", false, fmt.Errorf("stuntgres: invalid installed type ownership role")
+	}
+	return role.Name + "[]", true, nil
+}
 
 func ValidateTablefuncIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)

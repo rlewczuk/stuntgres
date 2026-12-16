@@ -48,6 +48,22 @@ func (p *earthdistanceProvider) Control() catalog.ExtensionControl {
 func (*earthdistanceProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.2"}}
 }
+func (*earthdistanceProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
+	if err := StockEarthdistance.ValidateExtension(v, ext); err != nil {
+		return nil, err
+	}
+	t, ok := v.Type(ext.Installation.Members[0])
+	if !ok || !catalog.SameInstallation(t, ext.Installation) {
+		return nil, fmt.Errorf("stuntgres: missing installed type role")
+	}
+	return []installedTypeRole{{"earth", t}}, nil
+}
+func (*earthdistanceProvider) OwnsInstalledArrayRole(v catalog.Read, _ *catalog.Extension, t *catalog.Type, role installedTypeRole) (string, bool, error) {
+	if t.Address() != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
+		return "", false, nil
+	}
+	return role.Name + "[]", true, nil
+}
 
 func earthCube(v catalog.Read) (*catalog.Type, error) {
 	a := v.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "cube"})

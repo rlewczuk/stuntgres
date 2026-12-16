@@ -71,6 +71,9 @@ func (p *PgFreespaceProvider) ValidateExtension(v catalog.Read, e *catalog.Exten
 func (p *PgFreespaceProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, r, p)
 }
+func (p *PgFreespaceProvider) ValidateInstalledProcedure(v catalog.Read, r *catalog.Procedure) error {
+	return p.ValidateProcedure(v, r)
+}
 func ValidatePgFreespaceIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil ||
