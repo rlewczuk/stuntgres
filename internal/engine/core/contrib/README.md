@@ -25,7 +25,8 @@ SQL uses `exec.NestedSQL` within the caller's admitted operation.
 ## Host and authority
 
 `Host[A]` supplies current operation, I/O environments, private catalog/storage,
-routine/write authority, scoped relation admission, owner cohorts and nested SQL.
+routine/write authority, scoped relation admission, owner cohorts, nested SQL and
+dblink's caller authority, routine-environment entry and external-SQL holder.
 Core implements it on `statementHost`. `Authority` is a value containing the
 captured `access.View` and its `Environment`; the generic seam avoids per-row
 boxing and does not transfer engine ownership.

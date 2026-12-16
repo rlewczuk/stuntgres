@@ -1,4 +1,4 @@
-package core
+package contrib
 
 import (
 	"context"
@@ -229,4 +229,10 @@ func dblinkLostSession(fatal *sqlstate.Error) *sqlstate.Error {
 	return &sqlstate.Error{Code: "08006", Message: message +
 		"\nserver closed the connection unexpectedly\n\tThis probably means the server terminated abnormally" +
 		"\n\tbefore or while processing the request.\ninvalid socket"}
+}
+
+// DblinkQueryResult is the temporary exported entry point for core's
+// dblink_query body; DBLINK-HOME-REST moves it and deletes this wrapper.
+func DblinkQueryResult(ctx context.Context, view catalog.Read, shape *sqltype.Descriptor, input sqltype.InputEnvironment, results []catalog.ExternalSQLResult, terminal *sqlstate.Error, name string, named, fail bool) ([]sqltype.Value, *sqlstate.Error, error) {
+	return dblinkQueryResult(ctx, view, shape, input, results, terminal, name, named, fail)
 }

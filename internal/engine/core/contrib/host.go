@@ -4,12 +4,14 @@ import (
 	"context"
 
 	"stuntgres/internal/engine/access"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
@@ -144,6 +146,19 @@ type Host[A Authority] interface {
 	GenericFileAuthority() (dataDirectory, logDirectory string, privileged bool, err error)
 	// InquiryCatalog is the owner-validated catalog inquiry snapshot.
 	InquiryCatalog() (catalog.Read, error)
+
+	// dblink's caller authority, routine-environment entry and external-SQL holder.
+	ReleaseReplacementRead()
+	// EnterContribRoutineEnvironment installs an admitted installed routine's
+	// definer owner and configuration without the sepgsql subject transition;
+	// nothing held. The caller passes its result through leave.
+	EnterContribRoutineEnvironment(*catalog.Procedure) (leave func(error) error, err error)
+	// ExternalSQLHolderLocked is the session's external-SQL holder, or nil
+	// before its first attach.
+	ExternalSQLHolderLocked() *remote.Holder
+	// AuthorizationAs is auth with its current user replaced by user; nothing
+	// else changes.
+	AuthorizationAs(auth A, user authorization.PrincipalRef) A
 }
 
 // Authority is the operation's authorization, held by value: capturing it

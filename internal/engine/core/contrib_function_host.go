@@ -63,46 +63,12 @@ func (h *functionHost) ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) er
 	return contrib.ValidateVerifyHeapam(h.host(), n)
 }
 
-func (r contribRuntime) DblinkAsync(
-	n plan.InstalledDblinkAsyncExpr,
-	values [2]sqltype.Value,
-	caller authorization.PrincipalRef,
-) (sqltype.Value, error) {
-	return r.Host.scope().dblinkAsync(n, values, caller)
-}
-
 func (r contribRuntime) DblinkConnection(
 	n plan.InstalledDblinkConnectionExpr,
 	values [3]sqltype.Value,
 	caller authorization.PrincipalRef,
 ) (sqltype.Value, error) {
 	return r.Host.scope().dblinkConnection(n, values, caller)
-}
-
-func (r contribRuntime) DblinkCursor(
-	n plan.InstalledDblinkCursorExpr,
-	values [4]sqltype.Value,
-	caller authorization.PrincipalRef,
-) (sqltype.Value, error) {
-	return r.Host.scope().dblinkCursor(n, values, caller)
-}
-
-func (r contribRuntime) DblinkFetch(
-	n plan.InstalledDblinkFetchExpr,
-	values [4]sqltype.Value,
-	caller authorization.PrincipalRef,
-	input sqltype.InputEnvironment,
-) ([]sqltype.Value, error) {
-	return r.Host.scope().dblinkFetch(n, values, caller, input)
-}
-
-func (r contribRuntime) DblinkGetResult(
-	n plan.InstalledDblinkGetResultExpr,
-	values [2]sqltype.Value,
-	caller authorization.PrincipalRef,
-	input sqltype.InputEnvironment,
-) ([]sqltype.Value, error) {
-	return r.Host.scope().dblinkGetResult(n, values, caller, input)
 }
 
 func (r contribRuntime) DblinkQuery(

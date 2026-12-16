@@ -105,7 +105,7 @@ func (s *StatementScope) dblinkQuery(
 	if err := admit(); err != nil {
 		return nil, err
 	}
-	rows, diagnostic, err := dblinkQueryResult(ctx, auth.Catalog, n.ResultUsage().Type, input, results, terminal, name, explicit && pending == nil, fail)
+	rows, diagnostic, err := contrib.DblinkQueryResult(ctx, auth.Catalog, n.ResultUsage().Type, input, results, terminal, name, explicit && pending == nil, fail)
 	if err != nil {
 		return nil, err
 	}
