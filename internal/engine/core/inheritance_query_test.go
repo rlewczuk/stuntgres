@@ -261,7 +261,11 @@ func TestInheritanceQueryScanMode(t *testing.T) {
 		{`SELECT a FROM ONLY "public"."p" AS named(a)`, true},
 	} {
 		query := enginetest.Statement(t, tc.sql).(*parser.Select)
-		tables := parser.FromTables(query.From)
+		var tables []*parser.TableReference
+		_ = parser.VisitQuerySources(&parser.Select{From: query.From}, nil, func(t *parser.TableReference, _ *parser.Select) error {
+			tables = append(tables, t)
+			return nil
+		})
 		if len(tables) != 1 {
 			t.Fatalf("relation syntax lost its source carrier: %T", query.From)
 		}

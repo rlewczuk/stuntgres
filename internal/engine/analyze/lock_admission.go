@@ -87,12 +87,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 		function    bool
 		named       bool
 	}
-	indices := make(map[*parser.TableReference]int)
-	_ = parser.VisitQuerySources(
-		&parser.Select{From: from},
-		nil,
-		func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
-	)
+	indices := parser.FromTableIndices(from)
 	marks := make([]plan.RowMark, len(indices))
 	var targets []target
 	var visit func(parser.FromItem, string)
@@ -270,12 +265,7 @@ func NewLockAdmission(
 		if prior := admissions[query]; prior != nil {
 			return prior
 		}
-		indices := make(map[*parser.TableReference]int)
-		_ = parser.VisitQuerySources(
-			&parser.Select{From: query.From},
-			nil,
-			func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
-		)
+		indices := parser.FromTableIndices(query.From)
 		admission := &LockAdmission{SelectQuery: query, Indices: indices}
 		admissions[query] = admission
 		ordered = append(ordered, admission)

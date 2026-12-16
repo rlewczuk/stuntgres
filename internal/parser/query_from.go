@@ -112,21 +112,3 @@ type StarExpr struct {
 
 func (StarExpr) expression()                {}
 func (s StarExpr) SourcePosition() Position { return s.Pos }
-
-func FromTables(item FromItem) []*TableReference {
-	var result []*TableReference
-	var visit func(FromItem)
-	visit = func(item FromItem) {
-		switch n := item.(type) {
-		case *TableReference:
-			result = append(result, n)
-		case *JoinReference:
-			visit(n.Left)
-			visit(n.Right)
-		case *AliasReference:
-			visit(n.Input)
-		}
-	}
-	visit(item)
-	return result
-}

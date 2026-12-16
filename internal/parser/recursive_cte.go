@@ -50,7 +50,7 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 	}
 	dependencies := make([][]int, len(definitions))
 	for i := range definitions {
-		err := visitQuerySources(definitions[i].Query, nil, nil, nil, func(_ *TableReference, target *CommonTableExpression, _ string) error {
+		err := (&querySourceWalker{resolveCTE: func(_ *TableReference, target *CommonTableExpression, _ string) error {
 			for j := range definitions {
 				if target == &definitions[j] {
 					if i == j {
@@ -68,7 +68,7 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 				}
 			}
 			return nil
-		}, visible, "", false)
+		}, visible: visible}).run(definitions[i].Query)
 		if err != nil {
 			return result, err
 		}
@@ -138,7 +138,7 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 		// decorations and arms. Do not expose this list's names as a namespace:
 		// only nested WITH groups inside each definition body introduce shadows.
 		for _, inner := range body.With {
-			if err := visitQuerySources(inner.Query, nil, nil, nil, check, visible, "subquery", true); err != nil {
+			if err := (&querySourceWalker{resolveCTE: check, visible: visible, context: "subquery", recursiveLegality: true}).run(inner.Query); err != nil {
 				return result, err
 			}
 		}
@@ -156,10 +156,10 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 		if len(body.Locking) > 0 {
 			return result, recursiveCTEError("0A000", "FOR UPDATE/SHARE in a recursive query is not implemented", Position{})
 		}
-		if err := visitQuerySources(body.Set.Left, nil, nil, nil, check, visible, "non-recursive term", true); err != nil {
+		if err := (&querySourceWalker{resolveCTE: check, visible: visible, context: "non-recursive term", recursiveLegality: true}).run(body.Set.Left); err != nil {
 			return result, err
 		}
-		if err := visitQuerySources(body.Set.Right, nil, nil, nil, check, visible, "", true); err != nil {
+		if err := (&querySourceWalker{resolveCTE: check, visible: visible, recursiveLegality: true}).run(body.Set.Right); err != nil {
 			return result, err
 		}
 		// SEARCH checks belong after body analysis and name validation. Keep
@@ -210,7 +210,7 @@ func checkRecursiveCTETopLevel(body *Select, definition *CommonTableExpression, 
 		}
 	}
 	collect(body.Set.Right.From)
-	return visitQuerySources(body.Set.Right, nil, nil, nil, func(table *TableReference, target *CommonTableExpression, _ string) error {
+	return (&querySourceWalker{resolveCTE: func(table *TableReference, target *CommonTableExpression, _ string) error {
 		if target == definition && !top[table] {
 			return recursiveCTEError(
 				"0A000",
@@ -222,7 +222,7 @@ func checkRecursiveCTETopLevel(body *Select, definition *CommonTableExpression, 
 			)
 		}
 		return nil
-	}, visible, "", false)
+	}, visible: visible}).run(body.Set.Right)
 }
 
 func mapContext(context string) string {

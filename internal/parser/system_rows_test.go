@@ -14,7 +14,11 @@ func TestSystemRowsParser(t *testing.T) {
 			t.Fatal(source, statements, err)
 		}
 		query := statements[0].(*Select)
-		tables := FromTables(query.From)
+		var tables []*TableReference
+		_ = VisitQuerySources(&Select{From: query.From}, nil, func(t *TableReference, _ *Select) error {
+			tables = append(tables, t)
+			return nil
+		})
 		if len(tables) != 1 || tables[0].Sample == nil {
 			t.Fatal("sampling source lost", source, query.From)
 		}

@@ -613,15 +613,11 @@ func (r *selectBindRun) finishPlan() error {
 		if err != nil {
 			return err
 		}
-		indices := make(map[*parser.TableReference]int)
+		var indices map[*parser.TableReference]int
 		if admission != nil {
 			indices = admission.Indices
 		} else {
-			_ = parser.VisitQuerySources(
-				&parser.Select{From: r.s.From},
-				nil,
-				func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
-			)
+			indices = parser.FromTableIndices(r.s.From)
 		}
 		marks := make([]plan.RowMark, len(r.b.Query.Sources))
 		for i, source := range r.b.Query.Sources {

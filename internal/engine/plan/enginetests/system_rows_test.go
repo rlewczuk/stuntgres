@@ -99,7 +99,11 @@ func TestSystemRowsPlanIdentity(t *testing.T) {
 			if err != nil || len(statements) != 1 {
 				t.Fatal("sample replay does not parse", text, err)
 			}
-			tables := parser.FromTables(statements[0].(*parser.Select).From)
+			var tables []*parser.TableReference
+			_ = parser.VisitQuerySources(&parser.Select{From: statements[0].(*parser.Select).From}, nil, func(t *parser.TableReference, _ *parser.Select) error {
+				tables = append(tables, t)
+				return nil
+			})
 			if len(tables) != 1 || !tables[0].Only || tables[0].Sample == nil {
 				t.Fatal("sample/ONLY/alias source lost", text)
 			}

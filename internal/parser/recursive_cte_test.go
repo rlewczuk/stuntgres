@@ -165,13 +165,13 @@ func TestCTEParserRecursiveLegalitySubLinkTraversal(t *testing.T) {
 	for _, context := range []string{"", "non-recursive term", "outer join", "intersect", "except"} {
 		t.Run(context, func(t *testing.T) {
 			var got []string
-			err := visitQuerySources(statements[0], nil, nil, nil, func(table *TableReference, target *CommonTableExpression, context string) error {
+			err := (&querySourceWalker{resolveCTE: func(table *TableReference, target *CommonTableExpression, context string) error {
 				if target != visible[0] && target != visible[1] {
 					t.Fatal("lost definition identity", target)
 				}
 				got = append(got, table.Name.Parts[0].Text+":"+context)
 				return nil
-			}, visible, context, true)
+			}, visible: visible, context: context, recursiveLegality: true}).run(statements[0])
 			if err != nil || !reflect.DeepEqual(got, []string{"query_ref:subquery", "test_ref:subquery"}) {
 				t.Fatal(got, err)
 			}
@@ -187,19 +187,19 @@ func TestCTEParserRecursiveLegalitySubLinkTraversal(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(physical, []string{"test_ref", "query_ref"}) {
 		t.Fatal(physical, err)
 	}
-	err = visitQuerySources(statements[0], nil, nil, nil, func(table *TableReference, _ *CommonTableExpression, _ string) error {
+	err = (&querySourceWalker{resolveCTE: func(table *TableReference, _ *CommonTableExpression, _ string) error {
 		dependencies = append(dependencies, table.Name.Parts[0].Text)
 		return nil
-	}, visible, "", false)
+	}, visible: visible}).run(statements[0])
 	if err != nil || !reflect.DeepEqual(dependencies, physical) {
 		t.Fatal(dependencies, err)
 	}
 	primary := errors.New("subselect failure")
 	var visited []string
-	err = visitQuerySources(statements[0], nil, nil, nil, func(table *TableReference, _ *CommonTableExpression, _ string) error {
+	err = (&querySourceWalker{resolveCTE: func(table *TableReference, _ *CommonTableExpression, _ string) error {
 		visited = append(visited, table.Name.Parts[0].Text)
 		return primary
-	}, visible, "non-recursive term", true)
+	}, visible: visible, context: "non-recursive term", recursiveLegality: true}).run(statements[0])
 	if err != primary || !reflect.DeepEqual(visited, []string{"query_ref"}) {
 		t.Fatal("testexpr ran after primary subselect failure", visited, err)
 	}
@@ -217,12 +217,12 @@ func TestCTEParserRecursiveLegalityContextRestoration(t *testing.T) {
 		t.Run(context, func(t *testing.T) {
 			for range 2 {
 				var got []string
-				err := visitQuerySources(statements[0], nil, nil, nil, func(table *TableReference, target *CommonTableExpression, context string) error {
+				err := (&querySourceWalker{resolveCTE: func(table *TableReference, target *CommonTableExpression, context string) error {
 					if target == visible[0] || target == visible[1] {
 						got = append(got, table.Name.Parts[0].Text+":"+context)
 					}
 					return nil
-				}, visible, context, true)
+				}, visible: visible, context: context, recursiveLegality: true}).run(statements[0])
 				if err != nil || !reflect.DeepEqual(got, []string{"query_ref:subquery", "after_ref:" + context}) {
 					t.Fatal("SubLink leaked context or repeat mutated identity", got, err)
 				}

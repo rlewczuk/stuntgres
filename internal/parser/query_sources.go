@@ -17,536 +17,47 @@ func VisitQuerySources(
 	visitTable func(*TableReference, *Select) error,
 	classify ...func(*TableReference, bool, string),
 ) error {
-	return visitQuerySources(statement, visitQuery, visitTable, classify, nil, nil, "", false)
+	walker := &querySourceWalker{visitQuery: visitQuery, visitTable: visitTable}
+	if len(classify) != 0 {
+		walker.classify = classify[0]
+	}
+	return walker.run(statement)
 }
 
 // VisitQueryExpressions visits every raw scalar, including nested query bodies.
 func VisitQueryExpressions(statement Statement, inspect func(Expr) error) error {
-	return visitQuerySources(statement, nil, nil, nil, nil, nil, "", false, inspect)
+	return (&querySourceWalker{inspect: inspect}).run(statement)
 }
 
-// recursiveLegality changes only SubLink context/order, never ordinary source admission.
-func visitQuerySources(
-	statement Statement,
-	visitQuery func(*Select) error,
-	visitTable func(*TableReference, *Select) error,
-	classify []func(*TableReference, bool, string),
-	resolved func(*TableReference, *CommonTableExpression, string) error,
-	visible []*CommonTableExpression,
-	context string,
-	recursiveLegality bool,
-	inspect ...func(Expr) error,
-) error {
+// querySourceWalker holds the callbacks and state of one source traversal.
+type querySourceWalker struct {
+	visitQuery        func(*Select) error
+	visitTable        func(*TableReference, *Select) error
+	classify          func(*TableReference, bool, string)
+	inspect           func(Expr) error
+	resolveCTE        func(*TableReference, *CommonTableExpression, string) error
+	recursiveLegality bool
+	visible           []*CommonTableExpression
+	context           string
+	pending           []string
+	depth             int
+}
+
+// FromTableIndices numbers the table occurrences under from in binding order,
+// including nested queries. A traversal error leaves the occurrences visited
+// before it.
+func FromTableIndices(from FromItem) map[*TableReference]int {
+	indices := make(map[*TableReference]int)
+	_ = VisitQuerySources(&Select{From: from}, nil, func(table *TableReference, _ *Select) error {
+		indices[table] = len(indices)
+		return nil
+	})
+	return indices
+}
+
+func (w *querySourceWalker) run(statement Statement) error {
 	if explanation, ok := statement.(*Explain); ok {
 		statement = explanation.Statement
-	}
-	var pending []string
-	var query func(*Select) error
-	var queryBody func(*Select) error
-	var walk func(Statement) error
-	depth := 0
-	var expression func(Expr) error
-	var from func(FromItem, *Select) error
-	expressions := func(items []Expr) error {
-		for _, item := range items {
-			if err := expression(item); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	sampleExpressions := func(sample *TableSample) error {
-		if sample == nil {
-			return nil
-		}
-		if err := expressions(sample.Arguments); err != nil {
-			return err
-		}
-		return expression(sample.Repeatable)
-	}
-	bounds := func(b *QueryBounds) error {
-		if b == nil {
-			return nil
-		}
-		if err := expression(b.Offset); err != nil {
-			return err
-		}
-		return expression(b.Count)
-	}
-	orderKeys := func(keys []OrderKey) error {
-		for _, key := range keys {
-			if err := expression(key.Expr); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	order := func(o *Order) error {
-		if o == nil {
-			return nil
-		}
-		return orderKeys(o.Keys)
-	}
-	values := func(v *ValuesQuery) error {
-		for _, row := range v.Rows {
-			if err := expressions(row); err != nil {
-				return err
-			}
-		}
-		if err := order(v.Order); err != nil {
-			return err
-		}
-		return bounds(v.Bounds)
-	}
-	window := func(spec *WindowSpec) error {
-		if spec == nil {
-			return nil
-		}
-		if err := expressions(spec.Partition); err != nil {
-			return err
-		}
-		if err := orderKeys(spec.Order); err != nil {
-			return err
-		}
-		for _, offset := range spec.Offsets() {
-			if err := expression(offset); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	expression = func(raw Expr) error {
-		if raw != nil && len(inspect) != 0 {
-			if err := inspect[0](raw); err != nil {
-				return err
-			}
-		}
-		switch e := raw.(type) {
-		case SubqueryExpr:
-			if recursiveLegality {
-				old := context
-				context = "subquery"
-				err := query(e.Query)
-				context = old
-				if err != nil {
-					return err
-				}
-				return expression(e.Left)
-			}
-			if err := expression(e.Left); err != nil {
-				return err
-			}
-			old := context
-			if context == "" {
-				context = "subquery"
-			}
-			defer func() { context = old }()
-			return query(e.Query)
-		case SQLJSONExpr:
-			if err := expressions(e.Args); err != nil {
-				return err
-			}
-			if e.Query != nil {
-				return expression(SubqueryExpr{Query: e.Query, Pos: e.Pos})
-			}
-			return nil
-		}
-		return VisitExprChildren(raw, expression)
-	}
-	from = func(item FromItem, s *Select) error {
-		switch n := item.(type) {
-		case *XMLTable:
-			for _, child := range n.Expressions() {
-				if err := expression(child); err != nil {
-					return err
-				}
-			}
-		case *JSONTable:
-			for _, child := range n.Expressions() {
-				if err := expression(child); err != nil {
-					return err
-				}
-			}
-		case *FunctionTable:
-			for _, call := range n.Calls {
-				if err := expression(call); err != nil {
-					return err
-				}
-			}
-		case *TableReference:
-			if len(n.Name.Parts) == 1 {
-				name := n.Name.Parts[0].Text
-				for i := len(visible) - 1; i >= 0; i-- {
-					if visible[i].Name.Text == name {
-						if len(classify) != 0 {
-							classify[0](n, true, "")
-						}
-						if resolved != nil {
-							if err := resolved(n, visible[i], context); err != nil {
-								return err
-							}
-						}
-						return sampleExpressions(n.Sample)
-					}
-				}
-				pendingName := ""
-				for i := len(pending) - 1; i >= 0; i-- {
-					if pending[i] == name {
-						pendingName = name
-						break
-					}
-				}
-				if len(classify) != 0 {
-					classify[0](n, false, pendingName)
-				}
-			} else if len(classify) != 0 {
-				classify[0](n, false, "")
-			}
-			if visitTable != nil {
-				if err := visitTable(n, s); err != nil {
-					return err
-				}
-			}
-			return sampleExpressions(n.Sample)
-		case *DerivedQuery:
-			return query(n.Query)
-		case *ValuesQuery:
-			return values(n)
-		case *FunctionFrom:
-			for _, call := range n.Calls {
-				if err := expression(call); err != nil {
-					return err
-				}
-			}
-		case *AliasReference:
-			return from(n.Input, s)
-		case *JoinReference:
-			old := context
-			if context == "" && (n.Kind == JoinRight || n.Kind == JoinFull) {
-				context = "outer join"
-			}
-			if err := from(n.Left, s); err != nil {
-				context = old
-				return err
-			}
-			context = old
-			if context == "" && (n.Kind == JoinLeft || n.Kind == JoinFull) {
-				context = "outer join"
-			}
-			if err := from(n.Right, s); err != nil {
-				context = old
-				return err
-			}
-			context = old
-			return expression(n.On)
-		}
-		return nil
-	}
-	query = func(s *Select) error { return walk(s) }
-	queryBody = func(s *Select) error {
-		if visitQuery != nil {
-			if err := visitQuery(s); err != nil {
-				return err
-			}
-		}
-		if s.Set != nil {
-			old := context
-			if context == "" && (s.Set.Operator == "intersect" && s.Set.All || s.Set.Operator == "except" && s.Set.All) {
-				context = s.Set.Operator
-			}
-			if err := query(s.Set.Left); err != nil {
-				context = old
-				return err
-			}
-			context = old
-			if context == "" && (s.Set.Operator == "intersect" && s.Set.All || s.Set.Operator == "except") {
-				context = s.Set.Operator
-			}
-			if err := query(s.Set.Right); err != nil {
-				context = old
-				return err
-			}
-			context = old
-			if err := order(s.Order); err != nil {
-				return err
-			}
-			return bounds(s.Bounds)
-		}
-		if s.Values != nil {
-			return values(s.Values)
-		}
-		if err := from(s.From, s); err != nil {
-			return err
-		}
-		if err := expressions(s.Targets); err != nil {
-			return err
-		}
-		if err := expression(s.Where); err != nil {
-			return err
-		}
-		if err := s.GroupBy.VisitExpressions(expression); err != nil {
-			return err
-		}
-		if err := expression(s.Having); err != nil {
-			return err
-		}
-		if s.Distinct != nil {
-			if err := expressions(s.Distinct.On); err != nil {
-				return err
-			}
-		}
-		for _, definition := range s.Windows {
-			if err := window(&definition.Spec); err != nil {
-				return err
-			}
-		}
-		if err := order(s.Order); err != nil {
-			return err
-		}
-		return bounds(s.Bounds)
-	}
-	returning := func(r *Returning) error {
-		if r == nil {
-			return nil
-		}
-		return expressions(r.Targets)
-	}
-	walk = func(statement Statement) error {
-		oldVisible, oldPending := len(visible), len(pending)
-		defer func() { visible = visible[:oldVisible]; pending = pending[:oldPending]; depth-- }()
-		top := depth == 0
-		depth++
-		definitions := StatementWith(statement)
-		if _, ok := statement.(*Merge); ok && StatementWithRecursive(statement) {
-			return recursiveCTEError("42601", "WITH RECURSIVE is not supported for MERGE statement", Position{})
-		}
-		for i, definition := range definitions {
-			for _, prior := range definitions[:i] {
-				if definition.Name.Text == prior.Name.Text {
-					return &sqlstate.Error{
-						Severity:            "ERROR",
-						SeverityUnlocalized: "ERROR",
-						Code:                "42712",
-						Message:             fmt.Sprintf(`WITH query name "%s" specified more than once`, definition.Name.Text),
-						Position:            strconv.Itoa(definition.Name.Pos.Character),
-					}
-				}
-			}
-			pending = append(pending, definition.Name.Text)
-		}
-		recursive := StatementWithRecursive(statement)
-		if resolved == nil && recursive {
-			if _, err := AnalyzeRecursiveCTEs(statement); err != nil {
-				return err
-			}
-		}
-		if recursive {
-			for i := range definitions {
-				visible = append(visible, &definitions[i])
-			}
-		}
-		for i, definition := range definitions {
-			if !top && ModifyingStatement(definition.Query) {
-				return &sqlstate.Error{
-					Severity:            "ERROR",
-					SeverityUnlocalized: "ERROR",
-					Code:                "0A000",
-					Message:             "WITH clause containing a data-modifying statement must be at the top level",
-					Position:            strconv.Itoa(definition.Name.Pos.Character),
-				}
-			}
-			pending = pending[:oldPending]
-			for _, later := range definitions[i:] {
-				pending = append(pending, later.Name.Text)
-			}
-			if err := walk(definition.Query); err != nil {
-				return err
-			}
-			if !recursive {
-				visible = append(visible, &definitions[i])
-			}
-		}
-		pending = pending[:oldPending]
-		switch s := statement.(type) {
-		case *Call:
-			return expression(s.Function)
-		case *CreateTrigger:
-			if err := expression(s.When); err != nil {
-				return err
-			}
-		case *CreateRule:
-			if err := expression(s.Condition); err != nil {
-				return err
-			}
-			for _, action := range s.Actions {
-				if err := VisitQuerySources(action, visitQuery, visitTable, classify...); err != nil {
-					return err
-				}
-			}
-			return nil
-		case *CreatePolicy:
-			if err := expression(s.Using); err != nil {
-				return err
-			}
-			return expression(s.Check)
-		case *AlterPolicy:
-			if err := expression(s.Using); err != nil {
-				return err
-			}
-			return expression(s.Check)
-		case *PrepareSQL:
-			return VisitQuerySources(s.Body, visitQuery, visitTable, classify...)
-		case *Select:
-			return queryBody(s)
-		case *DeclareCursor:
-			return query(s.Query)
-		case *CreateView:
-			return query(s.Query)
-		case *CreateQueryTable:
-			return query(s.Query)
-		case *Insert:
-			for _, target := range s.Targets {
-				for _, step := range target.Steps {
-					if step.Subscript == nil {
-						continue
-					}
-					bound := step.Subscript
-					if err := expression(bound.Lower); err != nil {
-						return err
-					}
-					if err := expression(bound.Upper); err != nil {
-						return err
-					}
-				}
-			}
-			if s.Source != nil {
-				var err error
-				if s.Source.Select != nil {
-					err = query(s.Source.Select)
-				} else {
-					err = values(s.Source.Values)
-				}
-				if err != nil {
-					return err
-				}
-			} else {
-				for _, row := range s.Rows {
-					if err := expressions(row); err != nil {
-						return err
-					}
-				}
-			}
-			if s.Conflict != nil && s.Conflict.Update {
-				// Match shared assignment binding: every RHS precedes destination
-				// subscript analysis, and action WHERE follows the complete SET list.
-				for _, assignment := range s.Conflict.Assignments {
-					if err := expression(assignment.Value); err != nil {
-						return err
-					}
-				}
-				for _, assignment := range s.Conflict.Assignments {
-					for _, step := range assignment.Steps {
-						if step.Subscript == nil {
-							continue
-						}
-						bound := step.Subscript
-						if err := expression(bound.Lower); err != nil {
-							return err
-						}
-						if err := expression(bound.Upper); err != nil {
-							return err
-						}
-					}
-				}
-				if err := expression(s.Conflict.Where); err != nil {
-					return err
-				}
-			}
-			return returning(s.Returning)
-		case *Merge:
-			if err := from(s.Source, &Select{From: s.Source}); err != nil {
-				return err
-			}
-			if err := expression(s.On); err != nil {
-				return err
-			}
-			if err := returning(s.Returning); err != nil {
-				return err
-			}
-			for _, arm := range s.Arms {
-				if err := expression(arm.Condition); err != nil {
-					return err
-				}
-				if err := expressions(arm.Values); err != nil {
-					return err
-				}
-				for _, assignment := range arm.Assignments {
-					for _, step := range assignment.Steps {
-						if step.Subscript == nil {
-							continue
-						}
-						bound := step.Subscript
-						if err := expression(bound.Lower); err != nil {
-							return err
-						}
-						if err := expression(bound.Upper); err != nil {
-							return err
-						}
-					}
-					if err := expression(assignment.Value); err != nil {
-						return err
-					}
-				}
-			}
-		case *Update:
-			if err := from(s.From, &Select{From: s.From}); err != nil {
-				return err
-			}
-			if err := expression(s.Where); err != nil {
-				return err
-			}
-			if err := returning(s.Returning); err != nil {
-				return err
-			}
-			for _, assignment := range s.Assignments {
-				for _, target := range assignment.Targets {
-					for _, step := range target.Steps {
-						if step.Subscript != nil {
-							if err := expression(step.Subscript.Lower); err != nil {
-								return err
-							}
-							if err := expression(step.Subscript.Upper); err != nil {
-								return err
-							}
-						}
-					}
-				}
-				for _, step := range assignment.Steps {
-					if step.Subscript == nil {
-						continue
-					}
-					bound := step.Subscript
-					if err := expression(bound.Lower); err != nil {
-						return err
-					}
-					if err := expression(bound.Upper); err != nil {
-						return err
-					}
-				}
-				if err := expression(assignment.Value); err != nil {
-					return err
-				}
-			}
-		case *Delete:
-			if err := from(s.Using, &Select{From: s.Using}); err != nil {
-				return err
-			}
-			if err := expression(s.Where); err != nil {
-				return err
-			}
-			return returning(s.Returning)
-		}
-		return nil
 	}
 	switch s := statement.(type) {
 	case *CreateView:
@@ -556,5 +67,238 @@ func visitQuerySources(
 	case *DeclareCursor:
 		statement = s.Query
 	}
-	return walk(statement)
+	return w.walk(statement)
+}
+
+func (w *querySourceWalker) walk(statement Statement) error {
+	oldVisible, oldPending := len(w.visible), len(w.pending)
+	defer func() { w.visible = w.visible[:oldVisible]; w.pending = w.pending[:oldPending]; w.depth-- }()
+	top := w.depth == 0
+	w.depth++
+	definitions := StatementWith(statement)
+	if _, ok := statement.(*Merge); ok && StatementWithRecursive(statement) {
+		return recursiveCTEError("42601", "WITH RECURSIVE is not supported for MERGE statement", Position{})
+	}
+	for i, definition := range definitions {
+		for _, prior := range definitions[:i] {
+			if definition.Name.Text == prior.Name.Text {
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42712",
+					Message:             fmt.Sprintf(`WITH query name "%s" specified more than once`, definition.Name.Text),
+					Position:            strconv.Itoa(definition.Name.Pos.Character),
+				}
+			}
+		}
+		w.pending = append(w.pending, definition.Name.Text)
+	}
+	recursive := StatementWithRecursive(statement)
+	if w.resolveCTE == nil && recursive {
+		if _, err := AnalyzeRecursiveCTEs(statement); err != nil {
+			return err
+		}
+	}
+	if recursive {
+		for i := range definitions {
+			w.visible = append(w.visible, &definitions[i])
+		}
+	}
+	for i, definition := range definitions {
+		if !top && ModifyingStatement(definition.Query) {
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "WITH clause containing a data-modifying statement must be at the top level",
+				Position:            strconv.Itoa(definition.Name.Pos.Character),
+			}
+		}
+		w.pending = w.pending[:oldPending]
+		for _, later := range definitions[i:] {
+			w.pending = append(w.pending, later.Name.Text)
+		}
+		if err := w.walk(definition.Query); err != nil {
+			return err
+		}
+		if !recursive {
+			w.visible = append(w.visible, &definitions[i])
+		}
+	}
+	w.pending = w.pending[:oldPending]
+	return w.statementSources(statement)
+}
+
+func (w *querySourceWalker) statementSources(statement Statement) error {
+	switch s := statement.(type) {
+	case *Call:
+		return w.expression(s.Function)
+	case *CreateTrigger:
+		if err := w.expression(s.When); err != nil {
+			return err
+		}
+	case *CreateRule:
+		if err := w.expression(s.Condition); err != nil {
+			return err
+		}
+		for _, action := range s.Actions {
+			if err := (&querySourceWalker{visitQuery: w.visitQuery, visitTable: w.visitTable, classify: w.classify}).run(action); err != nil {
+				return err
+			}
+		}
+		return nil
+	case *CreatePolicy:
+		if err := w.expression(s.Using); err != nil {
+			return err
+		}
+		return w.expression(s.Check)
+	case *AlterPolicy:
+		if err := w.expression(s.Using); err != nil {
+			return err
+		}
+		return w.expression(s.Check)
+	case *PrepareSQL:
+		return (&querySourceWalker{visitQuery: w.visitQuery, visitTable: w.visitTable, classify: w.classify}).run(s.Body)
+	case *Select:
+		return w.queryBody(s)
+	case *DeclareCursor:
+		return w.walk(s.Query)
+	case *CreateView:
+		return w.walk(s.Query)
+	case *CreateQueryTable:
+		return w.walk(s.Query)
+	case *Insert:
+		return w.insertSources(s)
+	case *Merge:
+		return w.mergeSources(s)
+	case *Update:
+		return w.updateSources(s)
+	case *Delete:
+		return w.deleteSources(s)
+	}
+	return nil
+}
+
+func (w *querySourceWalker) insertSources(s *Insert) error {
+	for _, target := range s.Targets {
+		if err := w.targetSteps(target.Steps); err != nil {
+			return err
+		}
+	}
+	if s.Source != nil {
+		var err error
+		if s.Source.Select != nil {
+			err = w.walk(s.Source.Select)
+		} else {
+			err = w.values(s.Source.Values)
+		}
+		if err != nil {
+			return err
+		}
+	} else {
+		for _, row := range s.Rows {
+			if err := w.expressions(row); err != nil {
+				return err
+			}
+		}
+	}
+	if s.Conflict != nil && s.Conflict.Update {
+		// Match shared assignment binding: every RHS precedes destination
+		// subscript analysis, and action WHERE follows the complete SET list.
+		for _, assignment := range s.Conflict.Assignments {
+			if err := w.expression(assignment.Value); err != nil {
+				return err
+			}
+		}
+		for _, assignment := range s.Conflict.Assignments {
+			if err := w.targetSteps(assignment.Steps); err != nil {
+				return err
+			}
+		}
+		if err := w.expression(s.Conflict.Where); err != nil {
+			return err
+		}
+	}
+	return w.returning(s.Returning)
+}
+
+func (w *querySourceWalker) mergeSources(s *Merge) error {
+	if err := w.from(s.Source, &Select{From: s.Source}); err != nil {
+		return err
+	}
+	if err := w.expression(s.On); err != nil {
+		return err
+	}
+	if err := w.returning(s.Returning); err != nil {
+		return err
+	}
+	for _, arm := range s.Arms {
+		if err := w.expression(arm.Condition); err != nil {
+			return err
+		}
+		if err := w.expressions(arm.Values); err != nil {
+			return err
+		}
+		for _, assignment := range arm.Assignments {
+			if err := w.targetSteps(assignment.Steps); err != nil {
+				return err
+			}
+			if err := w.expression(assignment.Value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (w *querySourceWalker) updateSources(s *Update) error {
+	if err := w.from(s.From, &Select{From: s.From}); err != nil {
+		return err
+	}
+	if err := w.expression(s.Where); err != nil {
+		return err
+	}
+	if err := w.returning(s.Returning); err != nil {
+		return err
+	}
+	for _, assignment := range s.Assignments {
+		for _, target := range assignment.Targets {
+			if err := w.targetSteps(target.Steps); err != nil {
+				return err
+			}
+		}
+		if err := w.targetSteps(assignment.Steps); err != nil {
+			return err
+		}
+		if err := w.expression(assignment.Value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *querySourceWalker) deleteSources(s *Delete) error {
+	if err := w.from(s.Using, &Select{From: s.Using}); err != nil {
+		return err
+	}
+	if err := w.expression(s.Where); err != nil {
+		return err
+	}
+	return w.returning(s.Returning)
+}
+
+func (w *querySourceWalker) targetSteps(steps []TargetStep) error {
+	for _, step := range steps {
+		if step.Subscript == nil {
+			continue
+		}
+		bound := step.Subscript
+		if err := w.expression(bound.Lower); err != nil {
+			return err
+		}
+		if err := w.expression(bound.Upper); err != nil {
+			return err
+		}
+	}
+	return nil
 }

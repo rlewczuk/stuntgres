@@ -20,7 +20,12 @@ func TestQueryFromValuesAST(t *testing.T) {
 	s := statements[0].(*Select)
 	alias := s.From.(*AliasReference)
 	values := alias.Input.(*ValuesQuery)
-	if alias.Name.Text != "v" || len(alias.Columns) != 1 || alias.Columns[0].Text != "n" || len(FromTables(s.From)) != 0 {
+	var tables []*TableReference
+	_ = VisitQuerySources(&Select{From: s.From}, nil, func(t *TableReference, _ *Select) error {
+		tables = append(tables, t)
+		return nil
+	})
+	if alias.Name.Text != "v" || len(alias.Columns) != 1 || alias.Columns[0].Text != "n" || len(tables) != 0 {
 		t.Fatal(alias)
 	}
 	if values.Rows[0][0].(ParameterExpr).Number != 1 || values.Rows[0][1].(DefaultExpr).Pos.Character != 28 {
