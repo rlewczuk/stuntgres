@@ -33,17 +33,17 @@ QUICKCHECK_FIRST = \
 	reference/indexes \
 	reference/type_resolution \
 	reference/extension_types \
-	reference/catalog_privileges \
 	reference/extension_xml2 \
-	internal/engine/core \
-	reference/views \
-	reference/tables \
-	reference/roles \
-	reference/sessions \
 	reference/extension_ownership \
+	internal/engine/core \
 	reference/alter \
+	reference/operators \
+	reference/catalog_privileges \
+	reference/views \
+	reference/information_schema \
+	reference/tables \
 	reference/object_grants \
-	reference/triggers
+	reference/ddl
 QUICKCHECK_PACKAGES = $(foreach d,$(QUICKCHECK_FIRST),$(if $(wildcard $(d)/*_test.go),./$(d))) ./...
 
 # Full-project verification: uncached units, legacy smoke and quick reference tests.
