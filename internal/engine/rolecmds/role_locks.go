@@ -35,6 +35,18 @@ func checkRoleTupleUnchanged(roles authorization.Read, captured authorization.Ro
 	return nil
 }
 
+// roleNameTakenLocked reports whether a role name already exists.
+// Engine.Mu is held on entry and on return.
+func roleNameTakenLocked(s *core.StatementScope, name string) (bool, error) {
+	e := s.Engine()
+	v, err := e.AuthorizationLocked(s.Op)
+	if err != nil {
+		return false, err
+	}
+	_, exists := v.Roles.Lookup(name)
+	return exists, nil
+}
+
 func acquireRoleAttributeLocks(s *core.StatementScope, stmt parser.Statement, target authorization.RoleDescriptor) error {
 	if create, ok := stmt.(*parser.CreateRole); ok {
 		e := s.Engine()
@@ -43,13 +55,11 @@ func acquireRoleAttributeLocks(s *core.StatementScope, stmt parser.Statement, ta
 			return err
 		}
 		e.Mu.Lock()
-		v, err := e.AuthorizationLocked(s.Op)
+		exists, err := roleNameTakenLocked(s, create.Name.Text)
+		e.Mu.Unlock()
 		if err != nil {
-			e.Mu.Unlock()
 			return err
 		}
-		_, exists := v.Roles.Lookup(create.Name.Text)
-		e.Mu.Unlock()
 		if exists {
 			return &sqlstate.Error{
 				Severity:            "ERROR",
@@ -70,6 +80,20 @@ func acquireRoleAttributeLocks(s *core.StatementScope, stmt parser.Statement, ta
 	return roleTupleUnchanged(s, target)
 }
 
+// dropRoleTargetLocked reauthorizes the actor and resolves one DROP ROLE name.
+// Engine.Mu is held on entry and on return.
+func dropRoleTargetLocked(s *core.StatementScope, name string, ifExists bool) (authorization.RoleDescriptor, bool, error) {
+	e := s.Engine()
+	v, err := e.AuthorizationLocked(s.Op)
+	if err != nil {
+		return authorization.RoleDescriptor{}, false, err
+	}
+	if err := role.CheckDropRoleActor(v.View); err != nil {
+		return authorization.RoleDescriptor{}, false, err
+	}
+	return role.DropRoleTarget(v.View, name, ifExists)
+}
+
 // AcquireRoleRetirementLocks locks and rechecks existing operands, returning
 // only their occurrences for this execution. Missing notices run outside Engine.Mu.
 func AcquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRole) ([]string, error) {
@@ -81,17 +105,7 @@ func AcquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRo
 	for i, name := range statement.Names {
 		e := s.Engine()
 		e.Mu.Lock()
-		v, err := e.AuthorizationLocked(s.Op)
-		if err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-		err = role.CheckDropRoleActor(v.View)
-		var d authorization.RoleDescriptor
-		var exists bool
-		if err == nil {
-			d, exists, err = role.DropRoleTarget(v.View, name, statement.IfExists)
-		}
+		d, exists, err := dropRoleTargetLocked(s, name, statement.IfExists)
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err

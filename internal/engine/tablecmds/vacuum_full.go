@@ -15,32 +15,30 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// vacuumFullRelation owns the granted AX contribution. All recipe callbacks and
-// heap copying run detached; one callback-free Engine.mu window swaps the entire
-// incarnation, catalog locator set, index roots and maintenance facts.
-func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (bool, error) {
+// vacuumFullStart is what the unlocked VACUUM FULL body needs from its first window.
+type vacuumFullStart struct {
+	target  vacuumHeapTarget
+	capture table.VacuumCapture
+	entry   *core.ClusterProgress
+	run     bool
+	analyze bool
+	warning table.VacuumWarning
+}
+
+// beginVacuumFullLocked resolves the target, runs the work-phase gates and binds
+// the first capture and cluster progress row. Engine.Mu is held on entry and on return.
+func beginVacuumFullLocked(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (vacuumFullStart, error) {
 	e := s.Engine()
-	e.Mu.Lock()
-	if err := vacuumDatabasePreflightLocked(s); err != nil {
-		e.Mu.Unlock()
-		return false, err
-	}
-	auth, err := e.AuthorizationLocked(s.Op)
+	var start vacuumFullStart
+	auth, d, err := resolveVacuumTargetLocked(s, selected)
 	if err != nil {
-		e.Mu.Unlock()
-		return false, err
+		return start, err
 	}
-	if selected.Ref.Domain() != core.DomainOf(e) || selected.Ref.Epoch != auth.Catalog.Epoch() {
-		e.Mu.Unlock()
-		return false, ids.ErrCatalogReplaced
-	}
-	d, exists := auth.Catalog.Relation(selected.Ref.Address)
-	if !exists {
-		e.Mu.Unlock()
+	if d == nil {
 		if selected.Name != "" {
-			vacuumNotice(s, table.VacuumMissingWarning(selected.Name))
+			start.warning = table.VacuumMissingWarning(selected.Name)
 		}
-		return false, nil
+		return start, nil
 	}
 	work, warning, err := table.VacuumWork(s.Op.Context(), auth.View, auth, auth.Session.SessionToken, d, o.ProcessMain)
 	analyze := err == nil &&
@@ -49,49 +47,148 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 		!table.VacuumForeignTemp(auth.Catalog, auth.Session.SessionToken, d) &&
 		(d.RelationKind != catalog.MaterializedViewRelation || d.Populated)
 	if err != nil || !work || d.RelationKind == catalog.MaterializedViewRelation && !d.Populated {
-		e.Mu.Unlock()
-		if warning != (table.VacuumWarning{}) {
-			vacuumNotice(s, warning)
-		}
-		return analyze, err
+		start.warning = warning
+		start.analyze = analyze
+		return start, err
 	}
 	store := e.Storage.Relations[d.Address()]
 	if store == nil {
-		e.Mu.Unlock()
-		return false, ids.ErrCatalogReplaced
+		return start, ids.ErrCatalogReplaced
 	}
 	if s.Op.Session.SessionToken.ID() > math.MaxInt32 {
-		e.Mu.Unlock()
-		return false, fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
+		return start, fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
 	}
 	target := vacuumHeapTarget{selected.Ref, d, store}
 	capture, allowed, err := captureVacuumLocked(s, target)
 	if err != nil || !allowed {
-		e.Mu.Unlock()
-		return false, err
+		return start, err
 	}
 	if err := capture.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
-		e.Mu.Unlock()
-		return false, err
+		return start, err
 	}
 	entry := s.BeginClusterProgressLocked(d.Address(), "VACUUM FULL")
+	start.target = target
+	start.capture = capture
+	start.entry = entry
+	start.run = true
+	return start, nil
+}
+
+// vacuumFullPredecessor is the predecessor snapshot VACUUM FULL's final window
+// revalidates before installation.
+type vacuumFullPredecessor struct {
+	metadata            *storage.RelationMetadata
+	maintenance         storage.Maintenance
+	origin              ids.OID
+	truncateBoundary    ids.CommitSeq
+	materializedLineage *storage.MaterializedLineage
+	truncateLineage     *storage.TruncateLineage
+}
+
+// vacuumFullCandidate carries the detached rewrite result to the final window.
+type vacuumFullCandidate struct {
+	store    *storage.Relation
+	roots    map[ids.ObjectAddress]*storage.IndexRoot
+	metadata *storage.RelationMetadata
+	catalog  *catalog.State
+}
+
+// publishVacuumFullLocked revalidates and installs the rewritten incarnation,
+// or asks the caller to retry after a recapture. Engine.Mu is held on entry and on return.
+func publishVacuumFullLocked(s *core.StatementScope, target vacuumHeapTarget, capture *table.VacuumCapture, pred vacuumFullPredecessor, next vacuumFullCandidate, entry *core.ClusterProgress) (vacuumPassOutcome, error) {
+	e := s.Engine()
+	current, allowed, err := captureVacuumLocked(s, target)
+	if err != nil {
+		return vacuumPassPublished, err
+	}
+	if !allowed {
+		return vacuumPassDenied, nil
+	}
+	if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, false, nil); err != nil {
+		return vacuumPassPublished, err
+	}
+	if !capture.SameLocked(current, &e.Storage, true) ||
+		e.Storage.RelationMetadata[target.relation.Address()] != pred.metadata ||
+		target.store.Maintenance != pred.maintenance ||
+		target.store.RetainedOrigin != pred.origin ||
+		target.store.TruncateBoundary != pred.truncateBoundary ||
+		target.store.MaterializedLineage != pred.materializedLineage ||
+		target.store.TruncateLineage != pred.truncateLineage {
+		if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
+			return vacuumPassPublished, err
+		}
+		*capture = current
+		return vacuumPassRetry, nil
+	}
+	var expandedRoots map[ids.ObjectAddress]*storage.IndexRoot
+	if current.Attached != current.IndexCount {
+		expandedRoots = maps.Clone(e.Storage.IndexRoots)
+		if expandedRoots == nil {
+			expandedRoots = make(map[ids.ObjectAddress]*storage.IndexRoot, len(next.roots))
+		}
+		for address, root := range next.roots {
+			expandedRoots[address] = root
+		}
+	}
+	if err := s.Op.Context().Err(); err != nil {
+		return vacuumPassPublished, err
+	}
+	if err := s.ValidateAccessMethodFactoriesLocked(); err != nil {
+		return vacuumPassPublished, err
+	}
+	entry.SetPhase("swapping relation files")
+	e.Storage.InstallRelationLocked(target.relation.Address(), next.store)
+	if expandedRoots != nil {
+		e.Storage.ReplaceIndexRootsLocked(expandedRoots)
+	} else {
+		for address, root := range next.roots {
+			e.Storage.InstallIndexRootLocked(address, root)
+		}
+	}
+	if next.metadata != nil {
+		e.Storage.RelationMetadata[target.relation.Address()] = next.metadata
+	}
+	e.Catalog.PublishLocked(next.catalog)
+	entry.SetPhase("performing final cleanup")
+	return vacuumPassPublished, nil
+}
+
+// vacuumFullRelation owns the granted AX contribution. All recipe callbacks and
+// heap copying run detached; one callback-free Engine.mu window swaps the entire
+// incarnation, catalog locator set, index roots and maintenance facts.
+func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o table.VacuumOptions) (bool, error) {
+	e := s.Engine()
+	e.Mu.Lock()
+	start, err := beginVacuumFullLocked(s, selected, o)
 	e.Mu.Unlock()
+	if err != nil || !start.run {
+		if start.warning != (table.VacuumWarning{}) {
+			vacuumNotice(s, start.warning)
+		}
+		return start.analyze, err
+	}
+	target, capture, entry := start.target, start.capture, start.entry
 	defer e.EndClusterProgress(s.TxRef, entry)
 	ctx := s.ActivateRuntime(s.Op.Context())
 	for {
+		var pred vacuumFullPredecessor
 		e.Mu.Lock()
-		maintenance := store.Maintenance
-		metadata := e.Storage.RelationMetadata[d.Address()]
-		origin, truncateBoundary := store.RetainedOrigin, store.TruncateBoundary
-		materializedLineage, truncateLineage := store.MaterializedLineage, store.TruncateLineage
+		pred = vacuumFullPredecessor{
+			metadata:            e.Storage.RelationMetadata[target.relation.Address()],
+			maintenance:         target.store.Maintenance,
+			origin:              target.store.RetainedOrigin,
+			truncateBoundary:    target.store.TruncateBoundary,
+			materializedLineage: target.store.MaterializedLineage,
+			truncateLineage:     target.store.TruncateLineage,
+		}
 		e.Mu.Unlock()
 		nextCatalog, err := prepareFullRewriteCatalog(s, capture)
 		if err != nil {
 			return false, err
 		}
 		var nextMetadata *storage.RelationMetadata
-		if metadata != nil && metadata.Imported != nil {
-			next := *metadata
+		if pred.metadata != nil && pred.metadata.Imported != nil {
+			next := *pred.metadata
 			next.Imported = storage.WithoutImportedRelationStatistics(next.Imported, storage.RelationStatisticsAll)
 			nextMetadata = &next
 		}
@@ -117,13 +214,13 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 		if err != nil {
 			return false, err
 		}
-		nextStore, err := storage.NewRewriteRelation(candidate, capture.Generation, maintenance)
+		nextStore, err := storage.NewRewriteRelation(candidate, capture.Generation, pred.maintenance)
 		if err != nil {
 			return false, err
 		}
-		nextStore.RetainedOrigin = origin
-		nextStore.TruncateBoundary = truncateBoundary
-		nextStore.MaterializedLineage, nextStore.TruncateLineage = materializedLineage, truncateLineage
+		nextStore.RetainedOrigin = pred.origin
+		nextStore.TruncateBoundary = pred.truncateBoundary
+		nextStore.MaterializedLineage, nextStore.TruncateLineage = pred.materializedLineage, pred.truncateLineage
 		if nextStore.RetainedOrigin == 0 {
 			nextStore.RetainedOrigin = capture.Relation.EffectiveStorageLocator(catalog.NewRead(&e.Catalog.Owner, capture.Catalog))
 		}
@@ -143,7 +240,7 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 			// final preflight. Current operation authority owns callback execution.
 			evaluation.Catalog = catalog.NewRead(&e.Catalog.Owner, capture.Catalog)
 			for address, idx := range capture.Catalog.Relations() {
-				if idx.SQLIndex == nil || idx.SQLIndex.Parent != d.Address() {
+				if idx.SQLIndex == nil || idx.SQLIndex.Parent != target.relation.Address() {
 					continue
 				}
 				entry.RewriteProgress("rebuilding index", int64(len(capture.Rows)), int64(len(candidate.Versions)), rebuilt)
@@ -161,7 +258,7 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 				if err != nil {
 					return err
 				}
-				namespace, ok := evaluation.Catalog.Namespace(d.Namespace())
+				namespace, ok := evaluation.Catalog.Namespace(target.relation.Namespace())
 				if !ok {
 					return ids.ErrCatalogReplaced
 				}
@@ -190,66 +287,23 @@ func vacuumFullRelation(s *core.StatementScope, selected table.VacuumTarget, o t
 			return false, err
 		}
 		e.Mu.Lock()
-		current, allowed, err := captureVacuumLocked(s, target)
-		if err != nil || !allowed {
-			e.Mu.Unlock()
-			if err == nil {
-				vacuumNotice(s, table.VacuumPermissionWarning(d.Name()))
-			}
-			return false, err
-		}
-		if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, false, nil); err != nil {
-			e.Mu.Unlock()
-			return false, err
-		}
-		if !capture.SameLocked(current, &e.Storage, true) ||
-			e.Storage.RelationMetadata[d.Address()] != metadata ||
-			store.Maintenance != maintenance ||
-			store.RetainedOrigin != origin ||
-			store.TruncateBoundary != truncateBoundary ||
-			store.MaterializedLineage != materializedLineage ||
-			store.TruncateLineage != truncateLineage {
-			if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
-				e.Mu.Unlock()
-				return false, err
-			}
-			capture = current
-			e.Mu.Unlock()
-			continue
-		}
-		var expandedRoots map[ids.ObjectAddress]*storage.IndexRoot
-		if current.Attached != current.IndexCount {
-			expandedRoots = maps.Clone(e.Storage.IndexRoots)
-			if expandedRoots == nil {
-				expandedRoots = make(map[ids.ObjectAddress]*storage.IndexRoot, len(roots))
-			}
-			for address, root := range roots {
-				expandedRoots[address] = root
-			}
-		}
-		if err := s.Op.Context().Err(); err != nil {
-			e.Mu.Unlock()
-			return false, err
-		}
-		if err := s.ValidateAccessMethodFactoriesLocked(); err != nil {
-			e.Mu.Unlock()
-			return false, err
-		}
-		entry.SetPhase("swapping relation files")
-		e.Storage.InstallRelationLocked(d.Address(), nextStore)
-		if expandedRoots != nil {
-			e.Storage.ReplaceIndexRootsLocked(expandedRoots)
-		} else {
-			for address, root := range roots {
-				e.Storage.InstallIndexRootLocked(address, root)
-			}
-		}
-		if nextMetadata != nil {
-			e.Storage.RelationMetadata[d.Address()] = nextMetadata
-		}
-		e.Catalog.PublishLocked(nextCatalog)
-		entry.SetPhase("performing final cleanup")
+		outcome, err := publishVacuumFullLocked(s, target, &capture, pred, vacuumFullCandidate{
+			store:    nextStore,
+			roots:    roots,
+			metadata: nextMetadata,
+			catalog:  nextCatalog,
+		}, entry)
 		e.Mu.Unlock()
+		if err != nil {
+			return false, err
+		}
+		switch outcome {
+		case vacuumPassRetry:
+			continue
+		case vacuumPassDenied:
+			vacuumNotice(s, table.VacuumPermissionWarning(target.relation.Name()))
+			return false, nil
+		}
 		if o.Verbose {
 			message := table.VacuumFullReport(catalog.NewRead(&e.Catalog.Owner, capture.Catalog), capture.Relation, candidate, rebuilt)
 			s.Op.EmitNotice(session.LevelInfo, sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: message})

@@ -13,6 +13,53 @@ import (
 	"stuntgres/internal/parser"
 )
 
+// alterDomainStage is what ALTER DOMAIN's unlocked validation body needs from
+// its staging window.
+type alterDomainStage struct {
+	auth           core.AuthorizationView
+	stage          *core.CatalogStage
+	edit           typedef.DomainEdit
+	diagnosticPath []ids.ObjectAddress
+}
+
+// stageAlterDomainLocked reauthorizes the domain, begins the catalog stage and
+// stages the requested edit. Engine.Mu is held on entry and on return.
+func stageAlterDomainLocked(scope *core.StatementScope, raw *parser.AlterDomain, ref ids.ObjectRef, original *catalog.Type) (alterDomainStage, error) {
+	e := scope.Engine()
+	op := scope.Op
+	var out alterDomainStage
+	auth, err := e.AuthorizationLocked(op)
+	var old *catalog.Type
+	var current ids.ObjectRef
+	if err == nil {
+		old, current, err = typedef.ResolveAlterDomainLocked(core.DDLHost{E: e, Op: op}, auth, raw.Name)
+	}
+	if err == nil && (ref != current || old != original) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err != nil {
+		return out, err
+	}
+	stage := e.BeginCatalogStage(auth.Catalog)
+	stage.DomainAlterState().Ctx = op.Context()
+	stage.AuthorizeLocked(auth, op.Session)
+	scope.RoutineAuth = auth
+	scope.Domains.InputCatalog = auth.Catalog
+	stage.DomainBases = append(stage.DomainBases, old)
+	edit, err := typedef.StageAlterDomainLocked(NewTypeHost(e, op, stage), auth, old, raw, scope.Input, scope.Output)
+	out = alterDomainStage{auth: auth, stage: stage, edit: edit}
+	if err == nil && edit.Skipped {
+		if raw.Action == parser.DomainDropCheck && raw.IfExists {
+			scope.RecordDDLCommand("ALTER DOMAIN", ref.Address)
+		}
+		return out, nil
+	}
+	if err == nil && edit.Validation != typedef.DomainValidateNone {
+		out.diagnosticPath, err = core.ReferencePath(auth)
+	}
+	return out, err
+}
+
 // ExecuteAlterDomain runs ALTER DOMAIN other than RENAME and SET SCHEMA, which
 // dispatch through the schema statements.
 func ExecuteAlterDomain(scope *core.StatementScope, raw *parser.AlterDomain, count int) (core.Result, error) {
@@ -36,45 +83,24 @@ func ExecuteAlterDomain(scope *core.StatementScope, raw *parser.AlterDomain, cou
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	auth, err = e.AuthorizationLocked(op)
-	var old *catalog.Type
-	var current ids.ObjectRef
-	if err == nil {
-		old, current, err = typedef.ResolveAlterDomainLocked(core.DDLHost{E: e, Op: op}, auth, raw.Name)
-	}
-	if err == nil && (ref != current || old != original) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err != nil {
-		e.Mu.Unlock()
+	result, err := stageAlterDomainLocked(scope, raw, ref, original)
+	e.Mu.Unlock()
+	if result.stage == nil {
 		return core.Result{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.DomainAlterState().Ctx = op.Context()
-	stage.AuthorizeLocked(auth, op.Session)
-	scope.RoutineAuth = auth
-	scope.Domains.InputCatalog = auth.Catalog
-	stage.DomainBases = append(stage.DomainBases, old)
-	edit, err := typedef.StageAlterDomainLocked(NewTypeHost(e, op, stage), auth, old, raw, scope.Input, scope.Output)
-	if err == nil && edit.Skipped {
-		if raw.Action == parser.DomainDropCheck && raw.IfExists {
-			scope.RecordDDLCommand("ALTER DOMAIN", ref.Address)
-		}
-		e.Mu.Unlock()
-		e.DiscardCatalogStage(stage)
+	if err == nil && result.edit.Skipped {
+		e.DiscardCatalogStage(result.stage)
 		return core.Result{}, nil
 	}
-	next, selected, validation := edit.Next, edit.Selected, edit.Validation
-	validating := validation != typedef.DomainValidateNone
-	var diagnosticPath []ids.ObjectAddress
-	if err == nil && validating {
-		diagnosticPath, err = core.ReferencePath(auth)
-	}
-	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
+	defer e.DiscardCatalogStage(result.stage)
 	if err != nil {
 		return core.Result{}, err
 	}
+	stage := result.stage
+	auth = result.auth
+	next, selected, validation := result.edit.Next, result.edit.Selected, result.edit.Validation
+	validating := validation != typedef.DomainValidateNone
+	diagnosticPath := result.diagnosticPath
 	if validating {
 		chosen := next
 		if validation == typedef.DomainValidateValues {
