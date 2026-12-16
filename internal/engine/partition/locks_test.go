@@ -217,6 +217,9 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 					t.Fatalf("%v DELETE rejected for %d: %v", strategy, relation.Address().ObjectID, err)
 				}
 			}
+			if err := DeleteSourceBoundary(read, relation); err != nil {
+				t.Fatalf("%v DELETE source rejected for %d: %v", strategy, relation.Address().ObjectID, err)
+			}
 		}
 	}
 	root.Partition.Strategy = parser.PartitionList
@@ -231,11 +234,14 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	for _, relation := range []*catalog.Relation{root, leaf, branch} {
 		assertBlocked(simple, relation, false)
 		assertBlocked(subquery, relation, false)
+		if diagnostic, ok := DeleteSourceBoundary(read, relation).(*sqlstate.Error); !ok || *diagnostic != want {
+			t.Fatalf("nested DELETE source boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
+		}
 	}
 	branch.RelationKind, branch.Partition = catalog.ForeignRelation, nil
 	for _, relation := range []*catalog.Relation{root, leaf, branch} {
 		assertBlocked(using, relation, false)
-		if diagnostic, ok := ListDeleteSourceBoundary(read, relation).(*sqlstate.Error); !ok || *diagnostic != want {
+		if diagnostic, ok := DeleteSourceBoundary(read, relation).(*sqlstate.Error); !ok || *diagnostic != want {
 			t.Fatalf("DELETE source boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
 		}
 	}

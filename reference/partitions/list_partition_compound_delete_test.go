@@ -210,6 +210,9 @@ func TestReferenceListPartitionCompoundDeleteSourceBoundary(t *testing.T) {
 			for _, q := range []string{
 				"CREATE TABLE src_range(k int) PARTITION BY RANGE(k)",
 				"CREATE TABLE src_range_low PARTITION OF src_range FOR VALUES FROM (0) TO (10)",
+				"CREATE TABLE src_nested(k int) PARTITION BY RANGE(k)",
+				"CREATE TABLE src_nested_low PARTITION OF src_nested FOR VALUES FROM (0) TO (10) PARTITION BY LIST(k)",
+				"CREATE TABLE src_nested_leaf PARTITION OF src_nested_low DEFAULT",
 				"CREATE VIEW src_inner AS SELECT k FROM src_range",
 				"CREATE VIEW src_outer AS SELECT k FROM src_inner",
 				"CREATE TABLE dst(id int) PARTITION BY LIST(id)",
@@ -219,6 +222,7 @@ func TestReferenceListPartitionCompoundDeleteSourceBoundary(t *testing.T) {
 				run(fixture.Exec(q, 0))
 			}
 			run(fixture.Exec("INSERT INTO src_range VALUES (1)", 1))
+			run(fixture.Exec("INSERT INTO src_nested VALUES (1)", 1))
 			run(fixture.Exec("INSERT INTO dst VALUES (1),(2)", 2))
 			run(fixture.Exec("INSERT INTO plain_dst VALUES (1),(2)", 2))
 			original := [][]any{{int64(1)}, {int64(2)}}
@@ -226,26 +230,31 @@ func TestReferenceListPartitionCompoundDeleteSourceBoundary(t *testing.T) {
 			ids := func(table string, rows [][]any) fixture.Step {
 				return fixture.Select("SELECT id FROM "+table+" ORDER BY id", []string{"id"}, []string{"INT4"}, rows)
 			}
-			for _, tc := range []struct{ name, query string }{
-				{"range_root", "DELETE FROM dst d USING src_range s WHERE d.id=s.k"},
-				{"range_leaf", "DELETE FROM dst d USING src_range_low s WHERE d.id=s.k"},
-				{"stored_view_using", "DELETE FROM dst d USING src_outer s WHERE d.id=s.k"},
-				{"stored_view_exists", "DELETE FROM dst d WHERE EXISTS(SELECT 1 FROM src_outer s WHERE s.k=d.id)"},
+			for _, tc := range []struct {
+				name, query string
+				nested      bool
+			}{
+				{"range_root", "DELETE FROM dst d USING src_range s WHERE d.id=s.k", false},
+				{"range_leaf", "DELETE FROM dst d USING src_range_low s WHERE d.id=s.k", false},
+				{"stored_view_using", "DELETE FROM dst d USING src_outer s WHERE d.id=s.k", false},
+				{"stored_view_exists", "DELETE FROM dst d WHERE EXISTS(SELECT 1 FROM src_outer s WHERE s.k=d.id)", false},
+				{"nested", "DELETE FROM dst d USING src_nested s WHERE d.id=s.k", true},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					run := listCompoundDeleteRun(t, p, b, b.DB)
-					if b.PG {
-						listCompoundDeleteRollback(t, p, b, func(run func(fixture.Step)) {
-							run(fixture.Exec(tc.query, 1))
-							run(ids("dst", survivors))
-						})
-					} else {
+					if tc.nested && !b.PG {
+						// A source whose child is itself partitioned stays outside the one-level executor.
 						step := fixture.ImplicitError(tc.query, fixture.Diagnostic{
 							Code:    "0A000",
 							Message: "deleting from partition hierarchies is unsupported",
 						})
 						step.ErrorStage = "execute"
 						run(step)
+					} else {
+						listCompoundDeleteRollback(t, p, b, func(run func(fixture.Step)) {
+							run(fixture.Exec(tc.query, 1))
+							run(ids("dst", survivors))
+						})
 					}
 					run(ids("dst", original))
 				})
@@ -298,13 +307,6 @@ func TestReferenceListPartitionCompoundDeleteSourceAdmission(t *testing.T) {
 						q := fmt.Sprintf(form, source)
 						want := fixture.MaterializedViewUnpopulated(policyData)
 						want.Query, want.SelectRows = q, false
-						if !b.PG && source == "admission_range" {
-							want = fixture.ImplicitError(q, fixture.Diagnostic{
-								Code:    "0A000",
-								Message: "deleting from partition hierarchies is unsupported",
-							})
-							want.ErrorStage = "execute"
-						}
 						as(want)
 					}
 				}

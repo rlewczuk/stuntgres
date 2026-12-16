@@ -32,11 +32,11 @@ func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *ca
 	return nil
 }
 
-// ListDeleteSourceBoundary restricts reads of a compound LIST DELETE to local
-// sources and the same one-level LIST topology admitted for mutation.
-func ListDeleteSourceBoundary(read catalog.Read, source *catalog.Relation) error {
+// DeleteSourceBoundary restricts reads of a compound DELETE to local sources
+// and the same one-level topology admitted for mutation.
+func DeleteSourceBoundary(read catalog.Read, source *catalog.Relation) error {
 	if source.RelationKind == catalog.ForeignRelation ||
-		catalog.HierarchyRelation(source) && !listDeleteTarget(read, source) {
+		catalog.HierarchyRelation(source) && !partitionDeleteTarget(read, source) {
 		return deleteHierarchyUnsupported()
 	}
 	return nil
@@ -46,11 +46,10 @@ func deleteHierarchyUnsupported() error {
 	return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
 }
 
-// oneLevelDeleteTarget checks the one-level table topology and delegates the
-// strategy admission to the caller. DELETE has no FDW or nested-partition
-// executor, so a named leaf is admitted only in the same one-level topology as
-// a named root.
-func oneLevelDeleteTarget(read catalog.Read, target *catalog.Relation, admit func(parser.PartitionStrategy) bool) bool {
+// partitionDeleteTarget admits a one-level LIST, RANGE or HASH table topology.
+// DELETE has no FDW or nested-partition executor, so a named leaf is admitted
+// only in the same one-level topology as a named root.
+func partitionDeleteTarget(read catalog.Read, target *catalog.Relation) bool {
 	root := target
 	if target.Membership != nil {
 		if target.RelationKind != catalog.TableRelation {
@@ -58,8 +57,12 @@ func oneLevelDeleteTarget(read catalog.Read, target *catalog.Relation, admit fun
 		}
 		root, _ = read.Relation(target.Membership.Parent)
 	}
-	if root == nil || root.Membership != nil || root.Partition == nil ||
-		!admit(root.Partition.Strategy) {
+	if root == nil || root.Membership != nil || root.Partition == nil {
+		return false
+	}
+	switch root.Partition.Strategy {
+	case parser.PartitionList, parser.PartitionRange, parser.PartitionHash:
+	default:
 		return false
 	}
 	for _, address := range root.Partition.Children {
@@ -69,25 +72,6 @@ func oneLevelDeleteTarget(read catalog.Read, target *catalog.Relation, admit fun
 		}
 	}
 	return true
-}
-
-// partitionDeleteTarget admits a one-level LIST, RANGE or HASH table topology.
-func partitionDeleteTarget(read catalog.Read, target *catalog.Relation) bool {
-	return oneLevelDeleteTarget(read, target, func(strategy parser.PartitionStrategy) bool {
-		switch strategy {
-		case parser.PartitionList, parser.PartitionRange, parser.PartitionHash:
-			return true
-		default:
-			return false
-		}
-	})
-}
-
-// listDeleteTarget admits only the LIST topology for compound DELETE sources.
-func listDeleteTarget(read catalog.Read, target *catalog.Relation) bool {
-	return oneLevelDeleteTarget(read, target, func(strategy parser.PartitionStrategy) bool {
-		return strategy == parser.PartitionList
-	})
 }
 
 // ConsumerBoundary rejects the statements partition hierarchies do not

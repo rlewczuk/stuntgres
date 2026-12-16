@@ -48,7 +48,7 @@ type policySourcePreparation struct {
 	sources *querySourcePreparation
 }
 
-// Only compound LIST DELETEs restrict source topology. The checked catalog
+// Only compound partition DELETEs restrict source topology. The checked catalog
 // travels to stored bases and physical capture, not to independent policy reads.
 type querySourceTopology struct {
 	read  catalog.Read
@@ -264,7 +264,7 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	}
 	var topology querySourceTopology
 	if deleting && (deletion.Using != nil || binding.SubqueryDemand) && catalog.HierarchyRelation(binding.Relation) {
-		topology.check = partition.ListDeleteSourceBoundary
+		topology.check = partition.DeleteSourceBoundary
 	}
 	command.sources, err = e.prepareQuerySourcesRelock(s, binding.QuerySources, false, auth.State.CurrentUser, plan.RowMark{}, topology)
 	return err

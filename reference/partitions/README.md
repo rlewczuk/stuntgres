@@ -35,6 +35,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - RANGE partitions: `RUN='^TestReferenceRangePartition'`
 - LIST partitions: `RUN='^TestReferenceListPartition'`
 - HASH partitions: `RUN='^TestReferenceHashPartition'`
+- Partition DELETE USING: `RUN='^TestReferencePartitionDeleteUsing'`
 - [Partition definition introspection](../catalogs/README.md#testing) uses
   `RUN='^TestReferenceDeparsePartition'`.
 - [Partition key catalog](../catalogs/README.md#testing) uses
