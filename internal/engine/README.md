@@ -21,28 +21,17 @@ descriptors. The factory supplies template seeds and isolated Restore stages.
 
 `Reset(ctx, e)`, `Dump(ctx, e, dst)` and `Restore(ctx, e, src)` are composition
 functions over `*core.Engine`. Reset and Restore publish through core's catalog
-replacement API, not a separate publish path.
+replacement API, not a separate publish path. Native Restore lives in
+[`restore`](restore/README.md).
 
 ## Hosts
 
 Family hosts live with their executors. Core supplies their common `DDLHost`;
-the root keeps `restoreHost`, which implements `control.Host`.
-
-## Native Dump and Restore
-
-[`control`](control/README.md) owns the drivers and ordered hook table. The root
-owns Dump's `Engine.Mu` capture window, the isolated restore stage and `restoreRun`.
-A hook's table position fixes its order within a phase. Replay repairs operate on
-the private stage and remain subject to ordinary identity, owner, dependency and
-publish fences. Names and metadata comments alone grant no replay authority.
-
-Registered executable prerequisites select authentic destination tokens by logical
-registration identity and version; callbacks and physical session resources are
-not serialized or reconstructed by replay.
+[`restore`](restore/README.md) keeps `restoreHost`, which implements `control.Host`.
 
 ## Testing
 
-Root tests cover constructor composition, controls and Restore-hook integration.
+Root tests cover constructor composition and controls.
 Runtime tests live in core, family tests beside `*cmds` executors, and lower-package
 engine fixtures in their owner's `enginetests`. See
 [docs/TESTING.md](../../docs/TESTING.md) for placement.

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/restore"
 )
 
 // ClusterState owns a committed cut and the immutable captures used to render
@@ -100,5 +101,5 @@ func replayClusterDatabase(ctx context.Context, target *core.Engine, oidFloor id
 		return err
 	}
 	defer src.Close()
-	return restoreCatalogStage(ctx, target, stage, src, trustedClusterControl, nil)
+	return restore.Replay(ctx, target, stage, src, restore.TrustedCluster, nil)
 }

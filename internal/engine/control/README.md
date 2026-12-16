@@ -7,7 +7,7 @@ and [docs/FIXTURES.md](../../../docs/FIXTURES.md) defines the public contract.
 
 ## Imports and state
 
-Only the root engine imports this composition-facing package. It holds no mutex,
+Only the root engine and `restore` import this composition-facing package. It holds no mutex,
 engine pointer or state between calls. Runtime ownership stays in core.
 
 ## Dump
@@ -44,7 +44,7 @@ generated bounded shapes, not arbitrary utility SQL under elevated authority.
 ### Host contract
 
 `Host` owns stage/session startup, per-statement preparation and execution,
-finishing, disposal and final replacement. Root `restoreHost` implements it.
+finishing, disposal and final replacement. `restore`'s `restoreHost` implements it.
 Private replay authority is exact to the authenticated import, target and
 statement/lifecycle; ordinary ownership, dependency, provider and cancellation
 checks remain independent. Failed execution clears transient authority.

@@ -7,40 +7,21 @@ import (
 
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/restore"
 )
-
-type controlOrigin uint8
-
-const (
-	trustedEngineControl controlOrigin = iota + 1
-	detachedPublicControl
-	trustedClusterControl
-)
-
-func (origin controlOrigin) validate(e *core.Engine, authority *core.ControlSepgsqlAuthority) error {
-	switch origin {
-	case trustedEngineControl, trustedClusterControl:
-		if authority == nil {
-			return nil
-		}
-	case detachedPublicControl:
-		return e.ValidateControlSepgsql(authority)
-	}
-	return fmt.Errorf("stuntgres: invalid native control trust origin")
-}
 
 // Reset is the trusted host-internal bootstrap replacement contract.
 func Reset(ctx context.Context, e *core.Engine) error {
-	return resetCatalogContents(ctx, e, trustedEngineControl, nil)
+	return resetCatalogContents(ctx, e, restore.TrustedEngine, nil)
 }
 
 // ResetWithAuthority is the authenticated public adapter's replacement contract.
 // Active simulation requires an actual destination-session admission capture.
 func ResetWithAuthority(ctx context.Context, e *core.Engine, authority *core.ControlSepgsqlAuthority) error {
-	return resetCatalogContents(ctx, e, detachedPublicControl, authority)
+	return resetCatalogContents(ctx, e, restore.DetachedPublic, authority)
 }
-func resetCatalogContents(ctx context.Context, e *core.Engine, origin controlOrigin, authority *core.ControlSepgsqlAuthority) error {
-	if err := origin.validate(e, authority); err != nil {
+func resetCatalogContents(ctx context.Context, e *core.Engine, origin restore.Origin, authority *core.ControlSepgsqlAuthority) error {
+	if err := origin.Validate(e, authority); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -61,7 +42,7 @@ func resetCatalogContents(ctx context.Context, e *core.Engine, origin controlOri
 	fresh.TextSearchFiles = e.TextSearchFiles
 	fresh.IdentFile = e.IdentFile
 	fresh.HBARules = e.HBARules
-	if origin == detachedPublicControl {
+	if origin == restore.DetachedPublic {
 		_, err := e.ReplaceCatalogWithControl(ctx, fresh, fresh.CatalogRead(), nil, authority)
 		return err
 	}
@@ -101,16 +82,16 @@ func Dump(ctx context.Context, e *core.Engine, dst io.Writer) error {
 // objects; failed or canceled replacement leaves the old tree usable.
 // Native replacement is not a PostgreSQL control API.
 func Restore(ctx context.Context, e *core.Engine, src io.Reader) error {
-	return restoreCatalogContents(ctx, e, src, trustedEngineControl, nil)
+	return restoreCatalogContents(ctx, e, src, restore.TrustedEngine, nil)
 }
 
 // RestoreWithAuthority replays using an explicit detached destination identity,
 // never the source replay session or an implicitly trusted nil capture.
 func RestoreWithAuthority(ctx context.Context, e *core.Engine, src io.Reader, authority *core.ControlSepgsqlAuthority) error {
-	return restoreCatalogContents(ctx, e, src, detachedPublicControl, authority)
+	return restoreCatalogContents(ctx, e, src, restore.DetachedPublic, authority)
 }
-func restoreCatalogContents(ctx context.Context, e *core.Engine, src io.Reader, origin controlOrigin, authority *core.ControlSepgsqlAuthority) error {
-	if err := origin.validate(e, authority); err != nil {
+func restoreCatalogContents(ctx context.Context, e *core.Engine, src io.Reader, origin restore.Origin, authority *core.ControlSepgsqlAuthority) error {
+	if err := origin.Validate(e, authority); err != nil {
 		return err
 	}
 	if src == nil {
@@ -123,16 +104,5 @@ func restoreCatalogContents(ctx context.Context, e *core.Engine, src io.Reader, 
 	if err != nil {
 		return err
 	}
-	return restoreCatalogStage(ctx, e, stage, src, origin, authority)
-}
-
-func restoreCatalogStage(ctx context.Context, e, stage *core.Engine, src io.Reader, origin controlOrigin, authority *core.ControlSepgsqlAuthority) error {
-	run := &restoreRun{
-		stage:             stage,
-		tablespaceRepairs: stage.RestoreTablespaceRepairs(),
-		prerequisites:     restorePrerequisites{hostContext: ctx},
-		controlOrigin:     origin,
-		sepgsql:           restoreSepgsql{authority: authority},
-	}
-	return control.Restore(ctx, &restoreHost{target: e, run: run}, restoreHooks(run), src)
+	return restore.Replay(ctx, e, stage, src, origin, authority)
 }
