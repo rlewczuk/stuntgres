@@ -453,8 +453,6 @@ func (f *ServerFixture) tcpReady(t *testing.T) string {
 func (f *ServerFixture) Output() string { f.mu.Lock(); defer f.mu.Unlock(); return f.output.String() }
 func (f *ServerFixture) WaitEvent(t *testing.T, predicate func(map[string]any) bool) map[string]any {
 	t.Helper()
-	timer := time.NewTimer(30 * time.Second)
-	defer timer.Stop()
 	for {
 		f.mu.Lock()
 		for _, e := range f.events {
@@ -470,10 +468,8 @@ func (f *ServerFixture) WaitEvent(t *testing.T, predicate func(map[string]any) b
 		case err := <-f.done:
 			f.done <- err
 			t.Fatalf("server exited before expected event: %v\n%s", err, f.Output())
-		case <-timer.C:
-			t.Fatalf("server event deadline\n%s", f.Output())
 		case <-f.Ctx.Done():
-			t.Fatal(f.Ctx.Err())
+			t.Fatalf("server event deadline: %v\n%s", f.Ctx.Err(), f.Output())
 		}
 	}
 }
@@ -486,14 +482,14 @@ func (f *ServerFixture) Stop(t *testing.T) {
 	if err := f.cmd.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("server terminate: %v", err)
 	}
-	timer := time.NewTimer(30 * time.Second)
-	defer timer.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	defer cancel()
 	select {
 	case err := <-f.done:
 		if err != nil {
 			t.Errorf("server shutdown: %v\n%s", err, f.Output())
 		}
-	case <-timer.C:
+	case <-ctx.Done():
 		f.cmd.Process.Kill()
 		<-f.done
 		t.Errorf("server failed to join before deadline\n%s", f.Output())
