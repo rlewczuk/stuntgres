@@ -19,6 +19,8 @@ func (s definitionStage) Replace(catalog.Descriptor) error           { return ni
 func (s definitionStage) UpdateDescriptor(catalog.Descriptor)        {}
 func (s definitionStage) Get(a ids.ObjectAddress) catalog.Descriptor { return s[a] }
 func (s definitionStage) LookupName(ids.NameKey) ids.ObjectAddress   { return ids.ObjectAddress{} }
+func (s definitionStage) RecordDDLCommand(string, ids.ObjectAddress) {}
+func (s definitionStage) AdmitDDLNoop(string, ids.ObjectAddress)     {}
 
 const definitionEpoch ids.CatalogEpoch = 5
 

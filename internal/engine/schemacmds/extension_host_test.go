@@ -63,13 +63,49 @@ func TestExtensionHostBeginStageHandsBackRootStage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.DiscardCatalogStage(stage)
-	namespaces := schemacmds.ExtensionNamespacesOf(stage)
+	namespaces, err := schemacmds.ExtensionNamespacesOf(stage)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if stage.Base.State() != auth.Catalog.State() || len(namespaces) != 1 || namespaces[0].Address != namespace || namespaces[0].Predecessor != auth.Catalog.Get(namespace) || stage.Authorization.Session != op.Session || stage.Authorization.RoleRevision != auth.RoleRecord.Revision {
 		t.Fatal("begun stage does not carry the statement's catalog, authority and namespace")
 	}
 }
 
 type foreignExtensionStage struct{ *schemacmds.ExtensionHost }
+
+// The extension slot is typed and owned by the host that began the stage.
+// Missing, foreign and mismatched slots fail with an error instead of
+// panicking.
+func TestExtensionHostRejectsMissingOrForeignSlot(t *testing.T) {
+	e := engine.New()
+	before := e.CatalogRead()
+	if _, err := schemacmds.ExtensionNamespacesOf(nil); err == nil {
+		t.Fatal("nil stage returned no error")
+	}
+	missing := e.BeginCatalogStage(before)
+	defer e.DiscardCatalogStage(missing)
+	if _, err := schemacmds.ExtensionNamespacesOf(missing); err == nil {
+		t.Fatal("missing extension slot returned no error")
+	}
+	foreign := e.BeginCatalogStage(before)
+	defer e.DiscardCatalogStage(foreign)
+	foreignHost := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: foreign}}
+	foreign.Slots.Extension = foreignExtensionStage{foreignHost}
+	if _, err := schemacmds.ExtensionNamespacesOf(foreign); err == nil {
+		t.Fatal("foreign extension slot returned no error")
+	}
+	mismatched := e.BeginCatalogStage(before)
+	defer e.DiscardCatalogStage(mismatched)
+	other := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: missing}}
+	mismatched.Slots.Extension = other
+	if _, err := schemacmds.ExtensionNamespacesOf(mismatched); err == nil {
+		t.Fatal("extension slot owned by another stage returned no error")
+	}
+	if _, err := schemacmds.StageOf(other); err == nil {
+		t.Fatal("stageOf accepted a host whose stage has no slot")
+	}
+}
 
 func TestExtensionHostRevisesOnlyOpenStagedIdentity(t *testing.T) {
 	e := engine.New()

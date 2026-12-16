@@ -46,6 +46,7 @@ var (
 	_ ddl.Host                    = DDLHost{}
 	_ schemadef.ConfigurationHost = DDLHost{}
 	_ ddl.Allocator               = DDLHost{}
+	_ ddl.CommandRecorder         = DDLHost{}
 	_ table.TypedResolver         = DDLHost{}
 )
 
@@ -192,6 +193,22 @@ func (h DDLHost) DependencyObject(a ddl.Authority, address ids.ObjectAddress) (s
 func (h DDLHost) Stage() ddl.Stage        { return h.CatalogStage }
 func (h DDLHost) StageBase() catalog.Read { return h.CatalogStage.Base }
 func (h DDLHost) StageRead() catalog.Read { return h.E.StageRead(h.CatalogStage) }
+
+// RecordDDLCommand and AdmitDDLNoop delegate to the optional stage; a host
+// without a stage has no command to annotate.
+func (h DDLHost) RecordDDLCommand(tag string, address ids.ObjectAddress) {
+	if h.CatalogStage == nil {
+		return
+	}
+	h.CatalogStage.RecordDDLCommand(tag, address)
+}
+
+func (h DDLHost) AdmitDDLNoop(tag string, address ids.ObjectAddress) {
+	if h.CatalogStage == nil {
+		return
+	}
+	h.CatalogStage.AdmitDDLNoop(tag, address)
+}
 
 func (h DDLHost) CreationACL(owner authorization.PrincipalRef, schema ids.ObjectAddress, class authorization.DefaultACLClass) authorization.ACLValue {
 	return h.CatalogStage.CreationACL(owner, schema, class)

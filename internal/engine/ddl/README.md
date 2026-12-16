@@ -9,8 +9,9 @@ and never owns an Engine, statement scope, mutex or publication.
 - `Authority` is an opaque per-call value combining `access.Environment` with a
   marker. Host operations return changed authority by value; handlers retain no
   engine-side authorization implementation.
-- `Stage` accepts private Create/Replace/Remove changes. Complete validation and
-  atomic publication belong to its engine owner.
+- `Stage` embeds `CommandRecorder` and accepts private Create/Replace/Remove
+  changes. Complete validation and atomic publication belong to its engine
+  owner.
 - `Allocator` supplies object identity and revision in the accepted operation's
   defined order. `TypeStaging` handles associated types and creation bookkeeping.
 - `Host` supplies captured views, namespace/name/type/routine resolution, stage
@@ -18,8 +19,8 @@ and never owns an Engine, statement scope, mutex or publication.
   family capabilities, not another authority protocol.
 - `capability.go` declares the capabilities: narrow groups of Host methods that more than one decision package needs (`AuthorityAccess`, `StageAccess`, `ObservedDependencies`, `RelationResolver` and eleven more). `Host` embeds five of them; a narrower Host embeds only the ones its package calls.
 - Shared helpers pair checks with the authority's own environment, retain actual
-  object references, and attach command annotations without granting publication
-  authority.
+  object references, and attach command annotations through the stage's
+  `CommandRecorder` without granting publication authority.
 
 ## Lock rule
 

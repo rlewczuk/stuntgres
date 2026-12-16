@@ -15,6 +15,7 @@ import (
 type Stage interface {
 	ddl.Allocator
 	ddl.TypeStaging
+	ddl.CommandRecorder
 	// Context is the borrowed installation operation context. Metadata capture
 	// must finish before publication and must never detach request cancellation.
 	Context() context.Context

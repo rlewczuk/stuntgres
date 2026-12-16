@@ -44,7 +44,8 @@ timer refers to the cluster weakly, not through a connection or catalog root.
 
 - `BindingHost`: `analyze.Host`.
 - `DDLHost`: `ddl.Host`, `schemadef.ConfigurationHost`, `ddl.Allocator`,
-  `table.TypedResolver`, `index.KeyHost`, `extension.DictionaryCompiler`.
+  `ddl.CommandRecorder`, `table.TypedResolver`, `index.KeyHost`,
+  `extension.DictionaryCompiler`.
 - `plHost`: `proc.PLHost`.
 - `sessionHost`: `session.Host`.
 - `statementHost`: `exec.Host`, `exec.NestedSQL`, `dml.Host`, `dml.FinishHost`,
@@ -64,9 +65,10 @@ timer refers to the cluster weakly, not through a connection or catalog root.
 `catalogRuntime` implements `catalogrt.Host` for a `catalogrt.Runtime` capture.
 Implementations use subpackage types directly.
 
-Family-owned stage slots (such as `CatalogStage.Slots.Extension`) are opaque to
-core; each owner recovers its slot with one checked helper, where nil means
-absent and never a typed nil. Statement slots on `StatementScope` are typed.
+Family-owned stage slots are typed (`CatalogStage.Slots.Extension` is
+`extension.Stage`); core does not inspect the extension slot, and its owner
+recovers the concrete host through one checked helper that reports nil, foreign
+or mismatched slots as errors. Statement slots on `StatementScope` are typed.
 
 ## Statement scope layout
 

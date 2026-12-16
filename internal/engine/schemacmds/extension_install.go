@@ -119,7 +119,11 @@ func prepareExtensionStageChangesLocked(scope *core.StatementScope, stage *core.
 			}
 		}
 	}
-	namespaces := extensionNamespacesOf(stage)
+	h, err := extensionHostOf(stage)
+	if err != nil {
+		return nil, err
+	}
+	namespaces := h.namespaces
 	for _, observed := range namespaces {
 		if e.Catalog.State.Get(observed.Address) != observed.Predecessor {
 			return nil, catalog.Conflict{}
@@ -132,27 +136,25 @@ func prepareExtensionStageChangesLocked(scope *core.StatementScope, stage *core.
 		}
 		changes.Originals[observed.Address] = observed.Predecessor
 	}
-	if h, ok := stage.Slots.Extension.(*extensionHost); ok {
-		for _, observed := range h.prerequisites {
-			address := observed.descriptor.Address()
-			if e.Catalog.State.Get(address) != observed.predecessor {
-				return nil, catalog.Conflict{}
-			}
-			if original, exists := changes.Originals[address]; exists && original != observed.predecessor {
-				return nil, catalog.Conflict{}
-			}
-			if err := capture.Observe(address, observed.descriptor); err != nil {
+	for _, observed := range h.prerequisites {
+		address := observed.descriptor.Address()
+		if e.Catalog.State.Get(address) != observed.predecessor {
+			return nil, catalog.Conflict{}
+		}
+		if original, exists := changes.Originals[address]; exists && original != observed.predecessor {
+			return nil, catalog.Conflict{}
+		}
+		if err := capture.Observe(address, observed.descriptor); err != nil {
+			return nil, err
+		}
+		changes.Originals[address] = observed.predecessor
+		for _, member := range observed.descriptor.Members {
+			if err := capture.ObserveBase(member); err != nil {
 				return nil, err
-			}
-			changes.Originals[address] = observed.predecessor
-			for _, member := range observed.descriptor.Members {
-				if err := capture.ObserveBase(member); err != nil {
-					return nil, err
-				}
 			}
 		}
 	}
-	if h, ok := stage.Slots.Extension.(*extensionHost); ok && h.predecessor != nil {
+	if h.predecessor != nil {
 		if err := capture.ObserveBase(h.predecessor.Address()); err != nil {
 			return nil, err
 		}

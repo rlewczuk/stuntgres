@@ -7,12 +7,8 @@ import (
 
 // RecordCommand annotates the actual command owner, not descriptor mutations.
 // Pure catalog staging hosts need not expose a lexical command collector.
-func RecordCommand(stage any, tag string, address ids.ObjectAddress) {
-	if collector, ok := stage.(interface {
-		RecordDDLCommand(string, ids.ObjectAddress)
-	}); ok {
-		collector.RecordDDLCommand(tag, address)
-	}
+func RecordCommand(stage CommandRecorder, tag string, address ids.ObjectAddress) {
+	stage.RecordDDLCommand(tag, address)
 }
 
 // CreateCommand and ReplaceCommand mark only an explicitly selected base
@@ -33,10 +29,6 @@ func ReplaceCommand(stage Stage, tag string, descriptor catalog.Descriptor) erro
 	return nil
 }
 
-func AdmitNoopCommand(stage any, tag string, address ids.ObjectAddress) {
-	if collector, ok := stage.(interface {
-		AdmitDDLNoop(string, ids.ObjectAddress)
-	}); ok {
-		collector.AdmitDDLNoop(tag, address)
-	}
+func AdmitNoopCommand(stage CommandRecorder, tag string, address ids.ObjectAddress) {
+	stage.AdmitDDLNoop(tag, address)
 }

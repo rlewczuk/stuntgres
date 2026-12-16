@@ -86,8 +86,13 @@ func TestExtensionDependencyPublication(t *testing.T) {
 				scope.Finish(err)
 				t.Fatal(err)
 			}
+			namespaces, err := schemacmds.ExtensionNamespacesOf(stage)
+			if err != nil {
+				scope.Finish(err)
+				t.Fatal(err)
+			}
 			observed := make(map[ids.ObjectAddress]bool)
-			for _, namespace := range schemacmds.ExtensionNamespacesOf(stage) {
+			for _, namespace := range namespaces {
 				observed[namespace.Address] = true
 			}
 			if !observed[schemas[schema]] {
@@ -256,7 +261,11 @@ func TestExtensionDependencyPublication(t *testing.T) {
 			scope.Finish(err)
 			t.Fatal(err)
 		}
-		namespaces := schemacmds.ExtensionNamespacesOf(stage)
+		namespaces, err := schemacmds.ExtensionNamespacesOf(stage)
+		if err != nil {
+			scope.Finish(err)
+			t.Fatal(err)
+		}
 		if len(namespaces) != 1 || namespaces[0].Address.ObjectID == 0 || namespaces[0].Predecessor != nil || stage.Base.Get(namespaces[0].Address) == nil {
 			scope.Finish(errors.New("wrong namespace predecessor"))
 			t.Fatal("private admission was confused with committed predecessor")

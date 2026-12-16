@@ -11,12 +11,15 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// StatisticsSearch is the search capability LookupStatistics needs.
+type StatisticsSearch interface {
+	ddl.NamespaceSearch
+	ddl.AuthorityAccess
+}
+
 // LookupStatistics uses the ordinary statistics search policy, including explicit
 // namespace admission and exclusion of implicit temporary namespaces.
-func LookupStatistics(h interface {
-	SearchNamespaces(ddl.Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
-	AccessView(ddl.Authority) access.View
-}, auth ddl.Authority, name parser.ObjectName) (*catalog.Statistics, error) {
+func LookupStatistics(h StatisticsSearch, auth ddl.Authority, name parser.ObjectName) (*catalog.Statistics, error) {
 	// Namespace lookup errors in these utilities are semantic, not parser-positioned.
 	if len(name.Parts) == 2 {
 		parts := [2]parser.Identifier{name.Parts[0], name.Parts[1]}

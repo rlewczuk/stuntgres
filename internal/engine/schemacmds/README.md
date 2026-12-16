@@ -25,8 +25,10 @@ metadata directives or names cannot authorize arbitrary definitions or bodies.
 
 `RoutineHost` and `SchemaHost` embed core's DDLHost with `{E, Op, CatalogStage}`
 and implement focused lower-package contracts. `extensionHost` captures one view
-and wraps the stage; it is not a type alias for CatalogStage. Compile-time
-assertions protect the seams. Pre-stage decisions receive a host without a stage.
+and wraps the stage; it is not a type alias for CatalogStage. `extensionHostOf`
+is the one checked recovery from the typed extension slot: a nil, missing,
+foreign or mismatched slot is an error, never a panic. Compile-time assertions
+protect the seams. Pre-stage decisions receive a host without a stage.
 
 ## Extensions
 

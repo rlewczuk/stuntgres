@@ -1,6 +1,7 @@
 package schemacmds
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
@@ -46,26 +47,42 @@ var (
 	_ ddl.Authority   = core.AuthorizationView{}
 )
 
+var errForeignExtensionStage = errors.New("stuntgres: foreign extension stage")
+
+// extensionHostOf recovers the extension host that began stage. A nil stage,
+// missing or foreign slot, or a host that did not begin this exact stage is an
+// error.
+func extensionHostOf(stage *core.CatalogStage) (*extensionHost, error) {
+	if stage == nil {
+		return nil, errForeignExtensionStage
+	}
+	h, ok := stage.Slots.Extension.(*extensionHost)
+	if !ok || h == nil || h.CatalogStage != stage {
+		return nil, errForeignExtensionStage
+	}
+	return h, nil
+}
+
 // stageOf returns the root stage behind a Stage that BeginStage returned.
 func stageOf(s extension.Stage) (*core.CatalogStage, error) {
 	h, ok := s.(*extensionHost)
-	if !ok || h == nil || h.CatalogStage == nil {
-		return nil, fmt.Errorf("stuntgres: foreign extension stage")
+	if !ok || h == nil {
+		return nil, errForeignExtensionStage
+	}
+	if _, err := extensionHostOf(h.CatalogStage); err != nil {
+		return nil, err
 	}
 	return h.CatalogStage, nil
 }
 
 // extensionNamespacesOf returns the captured schemas, including committed
-// absence for a transaction-private schema. A foreign stage has no host inputs.
-func extensionNamespacesOf(stage *core.CatalogStage) []extensionNamespace {
-	if stage.Slots.Extension == nil {
-		return nil
+// absence for a transaction-private schema.
+func extensionNamespacesOf(stage *core.CatalogStage) ([]extensionNamespace, error) {
+	h, err := extensionHostOf(stage)
+	if err != nil {
+		return nil, err
 	}
-	h, ok := stage.Slots.Extension.(*extensionHost)
-	if !ok {
-		panic(fmt.Sprintf("stuntgres: unexpected extension slot %T", stage.Slots.Extension))
-	}
-	return h.namespaces
+	return h.namespaces, nil
 }
 
 func (h *extensionHost) Notice(n sqlstate.Error) { h.Op.EmitNotice(session.LevelNotice, n) }

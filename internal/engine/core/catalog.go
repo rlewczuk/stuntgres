@@ -190,7 +190,7 @@ type databaseStage struct {
 // stageSlots holds the stage state of the families that keep their own:
 // extension, table, index and materialized view.
 type stageSlots struct {
-	Extension    any // Opaque; owned by the extension host that began the stage.
+	Extension    extension.Stage // Owned by the extension host that began the stage.
 	Table        *table.Stage
 	indexes      *index.Stage
 	Materialized *view.MaterializedStage

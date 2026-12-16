@@ -22,9 +22,18 @@ type Authority interface {
 	DDLAuthority()
 }
 
+// CommandRecorder annotates the actual command owner rather than descriptor
+// mutations. Stages without a lexical command collector still satisfy it
+// explicitly instead of silently dropping annotations.
+type CommandRecorder interface {
+	RecordDDLCommand(tag string, address ids.ObjectAddress)
+	AdmitDDLNoop(tag string, address ids.ObjectAddress)
+}
+
 // Stage is the private catalog change a DDL statement writes. Create and
 // Replace keep the engine stage's lifecycle checks.
 type Stage interface {
+	CommandRecorder
 	Create(catalog.Descriptor) error
 	Replace(catalog.Descriptor) error
 	UpdateDescriptor(catalog.Descriptor)
