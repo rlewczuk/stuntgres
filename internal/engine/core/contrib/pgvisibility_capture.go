@@ -13,9 +13,18 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
 )
+
+// pgvisibilityHost is the statement host of pgvisibility.
+type pgvisibilityHost[A Authority] interface {
+	Host[A]
+	// PgvisibilityHorizonLocked shares the same cohort/Engine capture window.
+	PgvisibilityHorizonLocked(owners []*session.TransactionOwner) storage.VisibilityHorizon
+	PgvisibilityCheckHorizonLocked() storage.VisibilityCheckHorizon
+}
 
 func pgvisibilityAuthority[A Authority](auth A, n plan.InstalledPgvisibilityExpr) error {
 	view := auth.Access()
@@ -101,7 +110,7 @@ func (rt Runtime[A, H]) PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid 
 	return findings, err
 }
 
-func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, []ids.VersionID, error) {
+func capturePgvisibility[A Authority](h pgvisibilityHost[A], n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, []ids.VersionID, error) {
 	if err := h.Active(); err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}

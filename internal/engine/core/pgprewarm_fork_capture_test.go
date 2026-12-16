@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -74,7 +73,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 			before := prewarmAdmissionCache(t, e, observer)
 			for round := int64(1); round <= 2; round++ {
 				scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-				host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}}
+				host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost()}}
 				baseline := prewarmAdmissionLock(host, ref)
 				parentRef := ref
 				parentRef.Address = address
@@ -208,7 +207,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
 				scope, finish := prewarmOwnerScope(t, ctx, e, actor)
-				host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}}
+				host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost()}}
 				baseline := prewarmAdmissionLock(host, ref)
 				host.afterRelease = func() {
 					prewarmUnlocked(t, e, scope)
@@ -278,7 +277,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		scope, finish := prewarmOwnerScope(t, ctx, e, actor)
-		host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView]), cancel: cancel, cancelAfter: 1}}
+		host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost(), cancel: cancel, cancelAfter: 1}}
 		baseline := prewarmAdmissionLock(host, ref)
 		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 2, First: 0, Last: 0})
 		// Terminal cancellation retains completed internal progress, but its

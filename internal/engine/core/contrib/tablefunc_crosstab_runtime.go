@@ -12,6 +12,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// tablefuncHost is the statement host of tablefunc.
+type tablefuncHost[A Authority] interface {
+	Host[A]
+	// TypeDiagnosticName names types as auth's search path displays them.
+	TypeDiagnosticName(auth A) (func(sqltype.ID) string, error)
+}
+
 // ValidateTablefuncCrosstab checks the installed crosstab declaration against
 // current authority.
 func ValidateTablefuncCrosstab[A Authority](h Host[A], n plan.InstalledTablefuncCrosstabExpr) error {
@@ -88,7 +95,7 @@ func runCrosstabSQL[A Authority](h Host[A], command *crosstabCommand[A]) error {
 // crosstabCommand is one command of the crosstab source SQL. Only the last
 // command's rows become the pivot.
 type crosstabCommand[A Authority] struct {
-	host       Host[A]
+	host       tablefuncHost[A]
 	spi        exec.NestedSQL
 	text       string
 	result     *sqltype.Descriptor

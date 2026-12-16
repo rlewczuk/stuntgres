@@ -16,6 +16,14 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// pgprewarmHost is the statement host of pgprewarm.
+type pgprewarmHost[A Authority] interface {
+	Host[A]
+	// PrewarmBlockLocked admits and releases one actual coordinate through the
+	// existing cluster cache. Caller holds owner -> Engine and current authority.
+	PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block int64) error
+}
+
 func pgPrewarmAuthority[A Authority](auth A, n plan.InstalledPgPrewarmExpr) error {
 	view := auth.Access()
 	if n.Procedure == nil ||

@@ -3,7 +3,6 @@ package core_test
 import (
 	"errors"
 	"reflect"
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -28,7 +27,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 		t.Fatal("ordinary sequence source acquired a new cache frontier", got)
 	}
 	scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-	host := core.HostOf(scope).(contrib.Host[core.AuthorizationView])
+	host := scope.WriteHost()
 	host.LockOwnerEngine()
 	generator := host.SequenceGeneratorLocked(ref.Address)
 	if generator == nil {
@@ -220,7 +219,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 		oldNode := bufferUnitNode(t, current, "prewarm_capture_sequence")
 		caller, peer := enginetest.StartSession(t, current, nil), enginetest.StartSession(t, current, nil)
 		scope, finish := prewarmOwnerScope(t, t.Context(), current, caller)
-		counting := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}
+		counting := &prewarmCountingHost{Host: scope.WriteHost()}
 		changed := false
 		captured := &prewarmReleaseHost{prewarmCountingHost: counting, afterCapture: func() {
 			changed = true

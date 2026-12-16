@@ -3,21 +3,56 @@ package core_test
 import (
 	"context"
 	"errors"
+	"iter"
 	"reflect"
 	"testing"
 
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// Host is the contrib runtime host the tests enter directly.
+type Host interface {
+	contrib.Host[core.AuthorizationView]
+	CheckBtreeAsOwner(parent *catalog.Relation, capture index.AmcheckCapture, options index.AmcheckOptions) error
+	CheckGinAsOwner(parent *catalog.Relation, capture index.AmcheckCapture) error
+	ActivateContribRoutineCommand(*catalog.Procedure) func()
+	AuthorizationAs(auth core.AuthorizationView, user authorization.PrincipalRef) core.AuthorizationView
+	CallableAuthorizationLocked() (core.AuthorizationView, error)
+	CapturePageinspectPresentationLocked(auth core.AuthorizationView) (index.Presentation, error)
+	TypeDiagnosticName(auth core.AuthorizationView) (func(sqltype.ID) string, error)
+	OwnerCatalog() *session.Journal
+	JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation
+	TransactionRef() ids.TxRef
+	PgrowlocksReadmitLocked(auth core.AuthorizationView, name parser.ObjectName, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation) error
+	VerifyHeapamReadmitLocked(auth core.AuthorizationView, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation, sequence *storage.SequenceGenerator) error
+	HeapStatisticsPrivateWritesLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion) []storage.RowVersion
+	PgvisibilityHorizonLocked(owners []*session.TransactionOwner) storage.VisibilityHorizon
+	PgvisibilityCheckHorizonLocked() storage.VisibilityCheckHorizon
+	PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block int64) error
+	GenericFileAuthority() (dataDirectory, logDirectory string, privileged bool, err error)
+	InquiryCatalog() (catalog.Read, error)
+	ReleaseReplacementRead()
+	EnterContribRoutineEnvironment(*catalog.Procedure) (leave func(error) error, err error)
+	ExternalSQLHolderLocked() *remote.Holder
+	AttachExternalSQLHolderLocked() (*remote.Holder, error)
+	LookupDblinkConnectionLocked(name string, named bool) catalog.ExternalSQLConnection
+	DblinkProvider() *catalog.ExternalSQLProviderDefinition
+	ForeignProcedureTokens() iter.Seq[*catalog.ForeignProcedure]
+}
 
 func prewarmOwnerEngine(t *testing.T) (*core.Engine, ids.ObjectRef, plan.InstalledPgPrewarmExpr) {
 	t.Helper()
@@ -115,7 +150,7 @@ func prewarmOwnerCoordinates(t *testing.T, e *core.Engine, actor *session.Sessio
 }
 
 type prewarmCountingHost struct {
-	contrib.Host[core.AuthorizationView]
+	Host
 	completed   int
 	cancelAfter int
 	cancel      context.CancelFunc
@@ -150,7 +185,7 @@ func TestPgPrewarmCapture(t *testing.T) {
 	e, ref, n := prewarmOwnerEngine(t)
 	actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 	scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-	host := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}
+	host := &prewarmCountingHost{Host: scope.WriteHost()}
 	store := e.Storage.Relations[ref.Address]
 	rows, ends, generation := store.Versions, store.Ends, store.Generation
 	count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
@@ -209,7 +244,7 @@ func TestPgPrewarmCapture(t *testing.T) {
 	} {
 		enginetest.SessionSQL(t, actor, "SET SESSION AUTHORIZATION "+current.role)
 		scope, finish = prewarmOwnerScope(t, t.Context(), e, actor)
-		count, err = contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(n, uint32(indexRef.Address.ObjectID), request)
+		count, err = contrib.RuntimeOf(scope.WriteHost()).PgPrewarm(n, uint32(indexRef.Address.ObjectID), request)
 		var diagnostic *sqlstate.Error
 		if count != 0 || !errors.As(err, &diagnostic) || !reflect.DeepEqual(*diagnostic, current.want) {
 			t.Fatal("genuine descriptor ACL/kind/fork/range precedence", current.role, diagnostic, err)
@@ -223,7 +258,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 		e, ref, n := prewarmOwnerEngine(t)
 		actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-		counting := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}
+		counting := &prewarmCountingHost{Host: scope.WriteHost()}
 		called := false
 		host := &prewarmReleaseHost{prewarmCountingHost: counting, afterCapture: func() {
 			called = true
@@ -254,7 +289,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		scope, finish := prewarmOwnerScope(t, ctx, e, actor)
-		host := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView]), cancel: cancel, cancelAfter: 2}
+		host := &prewarmCountingHost{Host: scope.WriteHost(), cancel: cancel, cancelAfter: 2}
 		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
 		if !errors.Is(err, context.Canceled) || count != 0 || host.completed != 2 {
 			t.Fatal("canceled prefix fabricated success", count, host.completed, err)
@@ -272,7 +307,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 			enginetest.SessionSQL(t, actor, q)
 		}
 		scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-		host := core.HostOf(scope).(contrib.Host[core.AuthorizationView])
+		host := scope.WriteHost()
 		host.LockOwnerEngine()
 		view := host.PrivateCatalogLocked(scope.PendingCatalog())
 		private := view.CatalogOwner().Domain.Ref(
@@ -306,7 +341,7 @@ func TestPgPrewarmPublication(t *testing.T) {
 	enginetest.Run(t, e, "VACUUM (FREEZE) prewarm_heap")
 	actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 	scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-	count, err := contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(
+	count, err := contrib.RuntimeOf(scope.WriteHost()).PgPrewarm(
 		n,
 		uint32(ref.Address.ObjectID),
 		storage.PrewarmRequest{Fork: 0, First: 1, Last: 2},
@@ -317,7 +352,7 @@ func TestPgPrewarmPublication(t *testing.T) {
 	finish(err)
 	for _, fork := range []int16{1, 2} {
 		scope, finish = prewarmOwnerScope(t, t.Context(), e, actor)
-		count, err = contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(
+		count, err = contrib.RuntimeOf(scope.WriteHost()).PgPrewarm(
 			n,
 			uint32(ref.Address.ObjectID),
 			storage.PrewarmRequest{Fork: fork, First: 0, Last: 0},

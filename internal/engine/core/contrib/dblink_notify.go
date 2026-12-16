@@ -72,7 +72,7 @@ func (rt Runtime[A, H]) DblinkNotify(
 
 // Engine.Mu is held. The caller, not a SECURITY DEFINER body's effective role,
 // owns EXECUTE and namespace admission, including the fence after provider work.
-func dblinkNotifyAuthorityLocked[A Authority](h Host[A], n plan.InstalledDblinkNotifyExpr, caller authorization.PrincipalRef) (*catalog.Procedure, error) {
+func dblinkNotifyAuthorityLocked[A Authority](h dblinkHost[A], n plan.InstalledDblinkNotifyExpr, caller authorization.PrincipalRef) (*catalog.Procedure, error) {
 	auth, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkNotify[A])
 	if err != nil {
 		return nil, err

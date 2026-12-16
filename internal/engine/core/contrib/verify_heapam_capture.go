@@ -8,12 +8,25 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"
 )
+
+// verifyHeapamHost is the statement host of verify_heapam.
+type verifyHeapamHost[A Authority] interface {
+	Host[A]
+	// OwnerCatalog is the transaction owner's catalog journal.
+	OwnerCatalog() *session.Journal
+	// JournalStorageLocked is the relation's storage over changes.
+	JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation
+	// VerifyHeapamReadmitLocked fences a waited target: the lexical name and
+	// the incarnation never rebind.
+	VerifyHeapamReadmitLocked(auth A, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation, sequence *storage.SequenceGenerator) error
+}
 
 // VerifyHeapam pins exact regclass/storage authority, borrows a temporary
 // AccessShare contribution, and scans retained unfiltered roots outside locks.

@@ -30,7 +30,7 @@ func (rt Runtime[A, H]) PageinspectHeap(n plan.InstalledPageinspectExpr, oid uin
 }
 
 func capturePageinspect[A Authority](
-	h Host[A],
+	h pageinspectHost[A],
 	n plan.InstalledPageinspectExpr,
 	oid uint32,
 	heap *[]sqltype.HeapStoredColumn,

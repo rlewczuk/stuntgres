@@ -17,6 +17,15 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// amcheckHost is the statement host of amcheck.
+type amcheckHost[A Authority] interface {
+	Host[A]
+	// CheckBtreeAsOwner runs the B-tree checks in parent's restricted
+	// maintenance-owner environment.
+	CheckBtreeAsOwner(parent *catalog.Relation, capture index.AmcheckCapture, options index.AmcheckOptions) error
+	CheckGinAsOwner(parent *catalog.Relation, capture index.AmcheckCapture) error
+}
+
 // Capture identities only. index_open's kind check and index_checkable's
 // method/TEMP/validity checks belong after their respective relation locks.
 func amcheckTargetIdentity(view catalog.Read, oid uint32) (*catalog.Relation, *catalog.Relation, error) {

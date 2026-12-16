@@ -75,7 +75,7 @@ func ValidateDblinkNotify[A Authority](auth A, n plan.InstalledDblinkNotifyExpr)
 	return extension.ValidateDblinkNotifyCall(view, current, call)
 }
 
-func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routine ids.ObjectRef, text string) (*catalog.Relation, string, bool, func(), error) {
+func dblinkRelation[A Authority](h dblinkHost[A], procedure *catalog.Procedure, routine ids.ObjectRef, text string) (*catalog.Relation, string, bool, func(), error) {
 	if err := h.Active(); err != nil {
 		return nil, "", false, nil, err
 	}

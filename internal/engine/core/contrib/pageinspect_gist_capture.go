@@ -12,7 +12,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func captureGistPageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr, ref ids.ObjectRef, target *catalog.Relation) (exec.PageinspectDescriptor, error) {
+// pageinspectHost is the statement host of pageinspect.
+type pageinspectHost[A Authority] interface {
+	Host[A]
+	// CapturePageinspectPresentationLocked prepares symbolic output for typed
+	// GiST inspection, whose TEXT result doesn't express the nested types.
+	CapturePageinspectPresentationLocked(auth A) (index.Presentation, error)
+}
+
+func captureGistPageinspect[A Authority](h pageinspectHost[A], n plan.InstalledPageinspectExpr, ref ids.ObjectRef, target *catalog.Relation) (exec.PageinspectDescriptor, error) {
 	h.LockOwnerEngine()
 	read, presentation, err := readmitGistPageinspectLocked(h, n, ref, target)
 	h.UnlockOwnerEngine()
@@ -57,7 +65,7 @@ func captureGistPageinspect[A Authority](h Host[A], n plan.InstalledPageinspectE
 	return exec.PageinspectDescriptor{Gist: descriptor, Catalog: read}, nil
 }
 
-func readmitGistPageinspectLocked[A Authority](h Host[A], n plan.InstalledPageinspectExpr, ref ids.ObjectRef, target *catalog.Relation) (catalog.Read, index.Presentation, error) {
+func readmitGistPageinspectLocked[A Authority](h pageinspectHost[A], n plan.InstalledPageinspectExpr, ref ids.ObjectRef, target *catalog.Relation) (catalog.Read, index.Presentation, error) {
 	auth, err := readmitPageinspectLocked(h, n, ref, target)
 	if err != nil {
 		return catalog.Read{}, index.Presentation{}, err

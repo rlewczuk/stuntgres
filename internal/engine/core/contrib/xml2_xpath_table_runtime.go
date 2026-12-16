@@ -14,6 +14,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// xml2Host is the statement host of xml2.
+type xml2Host[A Authority] interface {
+	Host[A]
+	ActivateXML2XPathTableCommand(*catalog.Procedure) (func(), error)
+}
+
 func ValidateXML2XPathTable[A Authority](h Host[A], n plan.InstalledXML2XPathTableExpr) error {
 	if err := h.Active(); err != nil {
 		return err
@@ -31,7 +37,7 @@ func ValidateXML2XPathTable[A Authority](h Host[A], n plan.InstalledXML2XPathTab
 	return stored.ValidateInstalledXML2XPathTable(n, auth.Access().Catalog)
 }
 
-func XML2XPathTable[A Authority](h Host[A], args [5]string, result *sqltype.Descriptor, procedure *catalog.Procedure) ([]sqltype.Value, error) {
+func XML2XPathTable[A Authority](h xml2Host[A], args [5]string, result *sqltype.Descriptor, procedure *catalog.Procedure) ([]sqltype.Value, error) {
 	restore, err := h.ActivateXML2XPathTableCommand(procedure)
 	if err != nil {
 		return nil, err

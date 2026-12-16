@@ -120,7 +120,7 @@ func (rt Runtime[A, H]) DblinkQuery(
 	return rows, nil
 }
 
-func admitDblinkQueryLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkQueryExpr, caller authorization.PrincipalRef, name string, explicit bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
+func admitDblinkQueryLocked[A Authority](h dblinkHost[A], ctx context.Context, n plan.InstalledDblinkQueryExpr, caller authorization.PrincipalRef, name string, explicit bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
 	var noLink remote.DblinkQueryLink
 	auth, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkQuery[A])
 	if err != nil {

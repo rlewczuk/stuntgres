@@ -12,10 +12,25 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// pgstattupleHost is the statement host of pgstattuple.
+type pgstattupleHost[A Authority] interface {
+	Host[A]
+	// HeapStatisticsPrivateWritesLocked captures the cohort's and prepared
+	// transactions' versions of store.
+	HeapStatisticsPrivateWritesLocked(
+		owners []*session.TransactionOwner,
+		store *storage.Relation,
+		address ids.ObjectAddress,
+		writes []storage.RowVersion,
+	) []storage.RowVersion
+	TransactionRef() ids.TxRef
+}
 
 func pgstattupleAuthority[A Authority](auth A, n plan.InstalledPgstattupleExpr) error {
 	view := auth.Access()

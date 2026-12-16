@@ -46,7 +46,7 @@ func dblinkSourceKeys(ctx context.Context, target *catalog.Relation, keys, count
 }
 
 // The source command's volatile policy ends before typed output formatting.
-func dblinkSourceTuple[A Authority](h Host[A], procedure *catalog.Procedure, caller, query string) (dblinkSource, error) {
+func dblinkSourceTuple[A Authority](h dblinkHost[A], procedure *catalog.Procedure, caller, query string) (dblinkSource, error) {
 	consumer := dblinkSource{ctx: h.Operation().Context()}
 	restorePolicy := h.ActivateContribRoutineCommand(procedure)
 	defer restorePolicy()

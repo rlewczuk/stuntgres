@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"reflect"
 	"runtime"
 	"testing"
@@ -11,20 +12,53 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+// Host is the contrib runtime host the tests enter directly.
+type Host interface {
+	contrib.Host[core.AuthorizationView]
+	CheckBtreeAsOwner(parent *catalog.Relation, capture index.AmcheckCapture, options index.AmcheckOptions) error
+	CheckGinAsOwner(parent *catalog.Relation, capture index.AmcheckCapture) error
+	ActivateContribRoutineCommand(*catalog.Procedure) func()
+	AuthorizationAs(auth core.AuthorizationView, user authorization.PrincipalRef) core.AuthorizationView
+	CallableAuthorizationLocked() (core.AuthorizationView, error)
+	CapturePageinspectPresentationLocked(auth core.AuthorizationView) (index.Presentation, error)
+	TypeDiagnosticName(auth core.AuthorizationView) (func(sqltype.ID) string, error)
+	OwnerCatalog() *session.Journal
+	JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation
+	TransactionRef() ids.TxRef
+	PgrowlocksReadmitLocked(auth core.AuthorizationView, name parser.ObjectName, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation) error
+	VerifyHeapamReadmitLocked(auth core.AuthorizationView, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation, sequence *storage.SequenceGenerator) error
+	HeapStatisticsPrivateWritesLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion) []storage.RowVersion
+	PgvisibilityHorizonLocked(owners []*session.TransactionOwner) storage.VisibilityHorizon
+	PgvisibilityCheckHorizonLocked() storage.VisibilityCheckHorizon
+	PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block int64) error
+	GenericFileAuthority() (dataDirectory, logDirectory string, privileged bool, err error)
+	InquiryCatalog() (catalog.Read, error)
+	ReleaseReplacementRead()
+	EnterContribRoutineEnvironment(*catalog.Procedure) (leave func(error) error, err error)
+	ExternalSQLHolderLocked() *remote.Holder
+	AttachExternalSQLHolderLocked() (*remote.Holder, error)
+	LookupDblinkConnectionLocked(name string, named bool) catalog.ExternalSQLConnection
+	DblinkProvider() *catalog.ExternalSQLProviderDefinition
+	ForeignProcedureTokens() iter.Seq[*catalog.ForeignProcedure]
+}
 
 func visibilityCaptureFixture(t *testing.T) (*core.Engine, ids.ObjectRef, plan.InstalledPgvisibilityExpr) {
 	t.Helper()
@@ -74,8 +108,8 @@ func visibilityScope(t *testing.T, e *core.Engine, s *session.Session) (*core.St
 	}
 	return scope, finish
 }
-func visibilityHost(scope *core.StatementScope) contrib.Host[core.AuthorizationView] {
-	return core.HostOf(scope).(contrib.Host[core.AuthorizationView])
+func visibilityHost(scope *core.StatementScope) Host {
+	return scope.WriteHost()
 }
 func visibilityFactsAt(t *testing.T, scope *core.StatementScope, ref ids.ObjectRef) ([]storage.HeapTupleFact, storage.VisibilityHorizon) {
 	t.Helper()

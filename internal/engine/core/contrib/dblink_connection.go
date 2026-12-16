@@ -159,7 +159,7 @@ type dblinkCall struct {
 // admitDblinkCallLocked reauthorizes the call inside its routine environment
 // and reads the session's holder; for dblink_connect it also validates the
 // request and reserves the connection.
-func admitDblinkCallLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value) (dblinkCall, error) {
+func admitDblinkCallLocked[A Authority](h dblinkHost[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value) (dblinkCall, error) {
 	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return dblinkCall{}, err
@@ -222,7 +222,7 @@ type dblinkOpening struct {
 	superuser bool
 }
 
-func dblinkOpeningLocked[A Authority](h Host[A], auth A, conninfo string) (dblinkOpening, error) {
+func dblinkOpeningLocked[A Authority](h dblinkHost[A], auth A, conninfo string) (dblinkOpening, error) {
 	actor, err := auth.Access().Roles.Descriptor(auth.Access().State.CurrentUser)
 	if err != nil {
 		return dblinkOpening{}, err
@@ -272,7 +272,7 @@ func (opening dblinkOpening) open(pending *remote.DblinkOpen) error {
 // Resolution observes effective-body mapping before server USAGE. An alias
 // obtains authority only from its authentic captured handler binding; it never
 // falls back to the direct binding when that authority is absent.
-func dblinkRequestLocked[A Authority](h Host[A], auth A, actor authorization.RoleDescriptor, conninfo string) (
+func dblinkRequestLocked[A Authority](h dblinkHost[A], auth A, actor authorization.RoleDescriptor, conninfo string) (
 	*catalog.ExternalSQLProviderDefinition,
 	catalog.ExternalSQLConnectRequest,
 	error,

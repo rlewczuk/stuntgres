@@ -174,7 +174,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 			{First: 1, Last: -1},
 		} {
 			scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}}
+			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost()}}
 			baseline := prewarmAdmissionLock(host, ref)
 			actor.Mu.Lock()
 			resources := actor.Resources
@@ -219,7 +219,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			scope, finish := prewarmOwnerScope(t, ctx, e, actor)
-			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}}
+			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost()}}
 			baseline := prewarmAdmissionLock(host, ref)
 			host.afterCatalog = func() {
 				prewarmUnlocked(t, e, scope)
@@ -272,7 +272,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			scope, finish := prewarmOwnerScope(t, ctx, e, actor)
-			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}}
+			host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: scope.WriteHost()}}
 			baseline := prewarmAdmissionLock(host, ref)
 			host.afterRelease = func() {
 				prewarmUnlocked(t, e, scope)

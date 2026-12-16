@@ -13,6 +13,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// pgrowlocksHost is the statement host of pgrowlocks.
+type pgrowlocksHost[A Authority] interface {
+	Host[A]
+	// CallableAuthorizationLocked is the routine authority under a restricted
+	// or effective user, else the query authority.
+	CallableAuthorizationLocked() (A, error)
+	// PgrowlocksReadmitLocked fences a waited target: the lexical name and the
+	// incarnation never rebind.
+	PgrowlocksReadmitLocked(auth A, name parser.ObjectName, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation) error
+}
+
 // Pgrowlocks materializes once, with no manager calls under Engine.mu. The
 // relation lock is an exact, temporary contribution rather than SELECT's normal
 // transaction-lifetime AccessShare grant.

@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func dblinkExec[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
+func dblinkExec[A Authority](h dblinkHost[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
 	textCount := n.Count
 	failOnError := true
 	if n.ExecHasFlag {
@@ -86,7 +86,7 @@ func dblinkExec[A Authority](h Host[A], ctx context.Context, n plan.InstalledDbl
 	return dblinkExecResult(h.Operation(), n.Usage.Type, results, remoteErr, selector, named && pending == nil, failOnError)
 }
 
-func admitDblinkExecLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef, selector string, named bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
+func admitDblinkExecLocked[A Authority](h dblinkHost[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef, selector string, named bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
 	var noLink remote.DblinkQueryLink
 	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
