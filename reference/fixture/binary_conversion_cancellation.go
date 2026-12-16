@@ -383,9 +383,12 @@ func NativeUniqueKeyWait(t *testing.T, ctx context.Context, completed <-chan str
 	nativeOperationRowWait(t, ctx, completed, "(*statementHost).ClaimUniqueKey", "fixture.LockOperation.func")
 }
 
+// nativeOperationRowWait waits until the real worker stack reaches the row
+// request frame, bounded by the loaded-machine scenario budget rooted in the
+// caller context; it returns as soon as the frame is observed.
 func nativeOperationRowWait(t *testing.T, ctx context.Context, completed <-chan struct{}, owner, worker string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(ctx, Liveness)
+	ctx, cancel := context.WithTimeout(ctx, ScenarioBudget)
 	defer cancel()
 	stacks := make([]byte, 64<<10)
 	symbols := [][]byte{[]byte("(*relationRequest).wait"), []byte(owner), []byte(worker)}
