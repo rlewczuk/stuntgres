@@ -194,13 +194,7 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		}
 		b.QuerySources = binder.Query.Sources
 	}
-	b.UsedColumns = binder.Target.Uses
-	b.SystemAttributeRead = binder.Target.SystemAttributeRead
-	b.SystemColumns = binder.Target.SystemColumns
-	b.WholeRowRead = binder.Target.WholeRowRead
-	b.SubqueryDemand = binder.Query.subqueryDemand
-	b.VisibilitySnapshot = binder.Consumer.VisibilitySnapshot
-	b.ExportRoots = binder.Consumer.ExportRoots
+	binder.completeBinding(&b)
 	if b.Relation != nil {
 		switch statement.(type) {
 		case *parser.Insert, *parser.Update, *parser.Merge:

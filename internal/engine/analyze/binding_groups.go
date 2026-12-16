@@ -14,6 +14,20 @@ import (
 // them exactly as it copied the flat fields they replace. A zero group is the
 // state of every statement kind that does not write it.
 
+// completeBinding copies the statement header and value groups shared by
+// Describe and auxiliary CTE mutations into out in one fixed order. Kind-
+// specific writes, late overwrites and describe-only completion (Dependencies,
+// Capture and the final Prepared copy) stay local to each caller.
+func (b *Binder) completeBinding(out *Binding) {
+	out.UsedColumns = b.Target.Uses
+	out.SystemAttributeRead = b.Target.SystemAttributeRead
+	out.SystemColumns = b.Target.SystemColumns
+	out.WholeRowRead = b.Target.WholeRowRead
+	out.VisibilitySnapshot = b.Consumer.VisibilitySnapshot
+	out.ExportRoots = b.Consumer.ExportRoots
+	out.SubqueryDemand = b.Query.subqueryDemand
+}
+
 // InsertBinding is the INSERT payload. INSERT binding, MERGE INSERT arms and
 // view-write INSERT translation write it; execution, rule rewriting and
 // ON CONFLICT admission read it.

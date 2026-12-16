@@ -298,13 +298,8 @@ func describe(
 			return b, pgcatalog.VirtualViewWriteError(b.Relation, "delete", nil)
 		}
 	}
-	b.UsedColumns, b.Dependencies = binder.Target.Uses, binder.Dependencies
-	b.SystemAttributeRead = binder.Target.SystemAttributeRead
-	b.SystemColumns = binder.Target.SystemColumns
-	b.WholeRowRead = binder.Target.WholeRowRead
-	b.VisibilitySnapshot = binder.Consumer.VisibilitySnapshot
-	b.ExportRoots = binder.Consumer.ExportRoots
-	b.SubqueryDemand = binder.Query.subqueryDemand
+	binder.completeBinding(&b)
+	b.Dependencies = binder.Dependencies
 	b.Capture = binder.Capture
 	slices.SortFunc(binder.Prepared.Temporals, func(a, b TemporalConstant) int { return a.Offset - b.Offset })
 	b.Prepared = binder.Prepared

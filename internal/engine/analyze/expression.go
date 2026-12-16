@@ -38,6 +38,24 @@ type ExpressionPolicy struct {
 	operand bool
 }
 
+// binderPLState holds the private reached-expression PL binding state. It is
+// embedded by value so existing selectors and zero values remain unchanged.
+type binderPLState struct {
+	PL                *proc.PLFrame // Private reached-expression lexical inputs; never retained.
+	plAssignmentDatum *PLAssignment
+	plDatums          []plCallDatum
+	plCallOutputs     []PLCallOutput
+	callOutputJumble  *statementCallJumble
+	plAssignmentQuery *parser.Select
+}
+
+// binderSyntaxState holds the syntax-normalization recursion guards. It is
+// embedded by value so existing selectors and zero values remain unchanged.
+type binderSyntaxState struct {
+	normalizingSyntax map[storedExpressionSyntaxKey]bool
+	wrappingSyntax    map[storedExpressionSyntaxKey]bool
+}
+
 // Binder binds the expressions of one statement. Host is the engine seam
 // (12c); Ctx, Expected and Input are the statement inputs; Dependencies is
 // the statement's dependency manifest. Everything else lives in the value
@@ -49,15 +67,9 @@ type Binder struct {
 	Input                 sqltype.InputEnvironment
 	Dependencies          []catalog.ExpressionDependency
 	dependencyPurpose     catalog.DependencyPurpose
-	captureDerivedColumns bool          // Checked routine manifests distinguish synthesized column reads.
-	PL                    *proc.PLFrame // Private reached-expression lexical inputs; never retained.
-	plAssignmentDatum     *PLAssignment
-	plDatums              []plCallDatum
-	plCallOutputs         []PLCallOutput
-	callOutputJumble      *statementCallJumble
-	plAssignmentQuery     *parser.Select
-	normalizingSyntax     map[storedExpressionSyntaxKey]bool
-	wrappingSyntax        map[storedExpressionSyntaxKey]bool
+	captureDerivedColumns bool // Checked routine manifests distinguish synthesized column reads.
+	binderPLState
+	binderSyntaxState
 
 	Target         targetContext
 	Params         parameterState
