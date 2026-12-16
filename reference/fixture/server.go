@@ -158,12 +158,16 @@ func builtServerCLI(t *testing.T, ctx context.Context) string {
 
 func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
 	dir := t.TempDir()
-	f := &ServerFixture{Ctx: ctx, t: t, Userfile: filepath.Join(dir, "users"), Dumpdir: filepath.Join(dir, "dumps"), Logdir: filepath.Join(dir, "logs"), PIDFile: filepath.Join(dir, "server.pid"), changed: make(chan struct{})}
+	f := &ServerFixture{t: t, Userfile: filepath.Join(dir, "users"), Dumpdir: filepath.Join(dir, "dumps"), Logdir: filepath.Join(dir, "logs"), PIDFile: filepath.Join(dir, "server.pid"), changed: make(chan struct{})}
 	for _, option := range options {
 		option(f)
 	}
+	buildCtx, buildCancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	defer buildCancel()
+	f.Binary = builtServerCLI(t, buildCtx)
+	ctx, cancel := context.WithTimeout(context.Background(), ScenarioBudget)
+	f.Ctx = ctx
 	t.Cleanup(func() {
 		f.closePools()
 		if f.cmd != nil {
@@ -201,7 +205,6 @@ func NewServerFixture(t *testing.T, options ...ServerOption) *ServerFixture {
 		rec := &Recorder{RawBackend: RawPostgres}
 		f.backends = append(f.backends, Backend{Name: "postgres", DB: f.openPool(t, DSN, rec), Recorder: rec, PG: true})
 	}
-	f.Binary = builtServerCLI(t, ctx)
 	if f.dual {
 		f.startReference(t)
 	}
