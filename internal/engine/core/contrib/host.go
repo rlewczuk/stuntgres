@@ -2,6 +2,7 @@ package contrib
 
 import (
 	"context"
+	"iter"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
@@ -156,6 +157,14 @@ type Host[A Authority] interface {
 	// ExternalSQLHolderLocked is the session's external-SQL holder, or nil
 	// before its first attach.
 	ExternalSQLHolderLocked() *remote.Holder
+	// AttachExternalSQLHolderLocked is the session's external-SQL holder, attaching it on first use. Engine.Mu held.
+	AttachExternalSQLHolderLocked() (*remote.Holder, error)
+	// LookupDblinkConnectionLocked captures an established dblink connection under Session.Mu, then the holder lock; nil if none. Engine.Mu held.
+	LookupDblinkConnectionLocked(name string, named bool) catalog.ExternalSQLConnection
+	// DblinkProvider is the stock dblink external-SQL provider.
+	DblinkProvider() *catalog.ExternalSQLProviderDefinition
+	// ForeignProcedureTokens yields the installation's genuine foreign procedure tokens.
+	ForeignProcedureTokens() iter.Seq[*catalog.ForeignProcedure]
 	// AuthorizationAs is auth with its current user replaced by user; nothing
 	// else changes.
 	AuthorizationAs(auth A, user authorization.PrincipalRef) A

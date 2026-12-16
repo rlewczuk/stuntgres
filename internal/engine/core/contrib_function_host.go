@@ -3,7 +3,6 @@ package core
 import (
 	"errors"
 
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/exec"
@@ -61,29 +60,4 @@ func (h *functionHost) ValidateXML2XPathTable(n plan.InstalledXML2XPathTableExpr
 
 func (h *functionHost) ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) error {
 	return contrib.ValidateVerifyHeapam(h.host(), n)
-}
-
-func (r contribRuntime) DblinkConnection(
-	n plan.InstalledDblinkConnectionExpr,
-	values [3]sqltype.Value,
-	caller authorization.PrincipalRef,
-) (sqltype.Value, error) {
-	return r.Host.scope().dblinkConnection(n, values, caller)
-}
-
-func (r contribRuntime) DblinkQuery(
-	n plan.InstalledDblinkQueryExpr,
-	values [3]sqltype.Value,
-	caller authorization.PrincipalRef,
-	input sqltype.InputEnvironment,
-) ([]sqltype.Value, error) {
-	return r.Host.scope().dblinkQuery(n, values, caller, input)
-}
-
-func (r contribRuntime) DblinkNotify(
-	n plan.InstalledDblinkNotifyExpr,
-	name string,
-	caller authorization.PrincipalRef,
-) ([]catalog.ExternalSQLNotification, error) {
-	return r.Host.scope().dblinkNotify(n, name, caller)
 }

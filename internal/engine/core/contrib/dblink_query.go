@@ -1,38 +1,37 @@
-package core
+package contrib
 
 import (
 	"context"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
 
-func (s *StatementScope) dblinkQuery(
+func (rt Runtime[A, H]) DblinkQuery(
 	n plan.InstalledDblinkQueryExpr,
 	values [3]sqltype.Value,
 	caller authorization.PrincipalRef,
 	input sqltype.InputEnvironment,
 ) (rows []sqltype.Value, err error) {
-	e := s.Engine()
-	s.ReleaseReplacementRead()
+	h := rt.Host
+	h.ReleaseReplacementRead()
 	// The installed call owns this transport, not any enclosing FDW bearer.
-	ctx := catalog.WithoutExternalSQLContext(s.executionContext())
-	e.Mu.Lock()
-	auth, err := s.dblinkQueryAuthorizationLocked(n, caller)
+	ctx := catalog.WithoutExternalSQLContext(h.Context())
+	h.LockEngine()
+	auth, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkQuery[A])
 	if err != nil {
-		e.Mu.Unlock()
+		h.UnlockEngine()
 		return nil, err
 	}
-	n.Procedure, _ = auth.Catalog.Procedure(n.Ref.Address)
+	n.Procedure, _ = auth.Access().Catalog.Procedure(n.Ref.Address)
 	n.RoutineReference = n.Procedure
-	e.Mu.Unlock()
+	h.UnlockEngine()
 
-	leave, err := s.enterRoutineEnvironmentMode(n.Procedure, false)
+	leave, err := h.EnterContribRoutineEnvironment(n.Procedure)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +39,7 @@ func (s *StatementScope) dblinkQuery(
 	if n.Procedure.SecurityDefiner || n.Procedure.Configuration != nil {
 		// Settings and catalog lookup must see the effective routine, while
 		// the evaluator still owns the actual type-I/O and domain boundaries.
-		effective := s.Input
+		effective, _ := h.Environments()
 		effective.TypeIO, effective.Conversion, effective.IndexSupport = input.TypeIO, input.Conversion, input.IndexSupport
 		effective.LockedDomainInput, effective.DomainChecks = input.LockedDomainInput, input.DomainChecks
 		input = effective
@@ -69,9 +68,9 @@ func (s *StatementScope) dblinkQuery(
 		}
 	}
 
-	e.Mu.Lock()
-	link, pending, opening, err := s.admitDblinkQueryLocked(ctx, n, caller, name, explicit)
-	e.Mu.Unlock()
+	h.LockEngine()
+	link, pending, opening, err := admitDblinkQueryLocked(h, ctx, n, caller, name, explicit)
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -92,10 +91,10 @@ func (s *StatementScope) dblinkQuery(
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		e.Mu.Lock()
-		defer e.Mu.Unlock()
+		h.LockEngine()
+		defer h.UnlockEngine()
 		var err error
-		auth, err = s.dblinkQueryAuthorizationLocked(n, caller)
+		auth, err = dblinkAuthorizationLocked(h, n, caller, ValidateDblinkQuery[A])
 		return err
 	}
 	results, terminal, err := link.Execute(ctx, sql, admit)
@@ -105,7 +104,7 @@ func (s *StatementScope) dblinkQuery(
 	if err := admit(); err != nil {
 		return nil, err
 	}
-	rows, diagnostic, err := contrib.DblinkQueryResult(ctx, auth.Catalog, n.ResultUsage().Type, input, results, terminal, name, explicit && pending == nil, fail)
+	rows, diagnostic, err := dblinkQueryResult(ctx, auth.Access().Catalog, n.ResultUsage().Type, input, results, terminal, name, explicit && pending == nil, fail)
 	if err != nil {
 		return nil, err
 	}
@@ -116,31 +115,18 @@ func (s *StatementScope) dblinkQuery(
 		if fail {
 			return nil, diagnostic
 		}
-		s.Op.EmitNotice(session.LevelNotice, *diagnostic)
+		h.Operation().EmitNotice(session.LevelNotice, *diagnostic)
 	}
 	return rows, nil
 }
 
-func (s *StatementScope) dblinkQueryAuthorizationLocked(n plan.InstalledDblinkQueryExpr, caller authorization.PrincipalRef) (AuthorizationView, error) {
-	auth, err := s.RoutineAuthorizationLocked()
-	if err != nil {
-		return AuthorizationView{}, err
-	}
-	callerAuth := auth
-	callerAuth.State.CurrentUser = caller
-	return auth, contrib.ValidateDblinkQuery(callerAuth, n)
-}
-
-func (s *StatementScope) admitDblinkQueryLocked(ctx context.Context, n plan.InstalledDblinkQueryExpr, caller authorization.PrincipalRef, name string, explicit bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
+func admitDblinkQueryLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkQueryExpr, caller authorization.PrincipalRef, name string, explicit bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
 	var noLink remote.DblinkQueryLink
-	auth, err := s.dblinkQueryAuthorizationLocked(n, caller)
+	auth, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkQuery[A])
 	if err != nil {
 		return noLink, nil, dblinkOpening{}, err
 	}
-	physical := s.Op.Session
-	physical.Mu.Lock()
-	owner := PayloadOf(physical).externalSQL
-	physical.Mu.Unlock()
+	owner := h.ExternalSQLHolderLocked()
 	if owner != nil {
 		if link, ok := owner.LookupDblink(name, explicit); ok {
 			return link, nil, dblinkOpening{}, nil
@@ -149,16 +135,16 @@ func (s *StatementScope) admitDblinkQueryLocked(ctx context.Context, n plan.Inst
 	if !explicit {
 		return noLink, nil, dblinkOpening{}, dblinkSQLError("08003", "connection not available")
 	}
-	opening, err := s.dblinkOpeningLocked(auth, name)
+	opening, err := dblinkOpeningLocked(h, auth, name)
 	if err != nil {
 		return noLink, nil, dblinkOpening{}, err
 	}
 	if owner == nil {
-		owner, err = s.externalSQLHolder()
+		owner, err = h.AttachExternalSQLHolderLocked()
 		if err != nil {
 			return noLink, nil, dblinkOpening{}, err
 		}
 	}
-	pending, err := owner.BeginDblinkQuery(ctx, s.Op, opening.provider, opening.request)
+	pending, err := owner.BeginDblinkQuery(ctx, h.Operation(), opening.provider, opening.request)
 	return noLink, pending, opening, err
 }

@@ -1,4 +1,4 @@
-package core
+package contrib
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -20,9 +19,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func dblinkSQLError(code, message string) *sqlstate.Error {
-	return sqlstate.New(code, message)
-}
 func dblinkPasswordError(post bool) error {
 	err := dblinkSQLError("2F003", "password or GSSAPI delegated credentials required")
 	if post {
@@ -58,48 +54,39 @@ func dblinkOpenError(err error) error {
 	return err
 }
 
-func (s *StatementScope) dblinkCallerLocked(n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef) (AuthorizationView, error) {
-	auth, err := s.RoutineAuthorizationLocked()
-	if err == nil {
-		auth.State.CurrentUser = caller
-		err = contrib.ValidateDblinkConnection(auth, n)
-	}
-	return auth, err
-}
-
 // Called after exec's installed admission, argument evaluation and strictness.
 // The shared environment below installs the current body's owner/configuration;
 // native expression body initialization alone does not install that environment.
-func (s *StatementScope) dblinkConnection(
+func (rt Runtime[A, H]) DblinkConnection(
 	n plan.InstalledDblinkConnectionExpr,
 	values [3]sqltype.Value,
 	caller authorization.PrincipalRef,
 ) (result sqltype.Value, err error) {
-	e := s.Engine()
-	s.ReleaseReplacementRead()
+	h := rt.Host
+	h.ReleaseReplacementRead()
 	// Installed admission, not an inherited host callback bearer, owns this path.
 	// Preserve cancellation while removing any enclosing FDW-private context tag.
-	ctx := catalog.WithoutExternalSQLContext(s.executionContext())
-	e.Mu.Lock()
-	auth, err := s.dblinkCallerLocked(n, caller)
+	ctx := catalog.WithoutExternalSQLContext(h.Context())
+	h.LockEngine()
+	auth, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkConnection[A])
 	if err != nil {
-		e.Mu.Unlock()
+		h.UnlockEngine()
 		return sqltype.Value{}, err
 	}
-	n.Procedure, _ = auth.Catalog.Procedure(n.Ref.Address)
+	n.Procedure, _ = auth.Access().Catalog.Procedure(n.Ref.Address)
 	n.RoutineReference = n.Procedure
-	e.Mu.Unlock()
-	leave, err := s.enterRoutineEnvironmentMode(n.Procedure, false)
+	h.UnlockEngine()
+	leave, err := h.EnterContribRoutineEnvironment(n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
 	defer func() { err = leave(err) }()
 	if n.Operation == functions.DblinkExec {
-		return s.dblinkExec(ctx, n, values, caller)
+		return dblinkExec(h, ctx, n, values, caller)
 	}
-	e.Mu.Lock()
-	call, err := s.admitDblinkCallLocked(ctx, n, values)
-	e.Mu.Unlock()
+	h.LockEngine()
+	call, err := admitDblinkCallLocked(h, ctx, n, values)
+	h.UnlockEngine()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -140,13 +127,13 @@ func (s *StatementScope) dblinkConnection(
 	if err := call.opening.open(pending); err != nil {
 		return sqltype.Value{}, err
 	}
-	e.Mu.Lock()
-	_, err = s.dblinkCallerLocked(n, caller)
+	h.LockEngine()
+	_, err = dblinkAuthorizationLocked(h, n, caller, ValidateDblinkConnection[A])
 	var old catalog.ExternalSQLConnection
 	if err == nil {
 		old, err = pending.Publish()
 	}
-	e.Mu.Unlock()
+	h.UnlockEngine()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -169,24 +156,15 @@ type dblinkCall struct {
 	pending *remote.DblinkOpen
 }
 
-// The Engine lock serializes this holder capture with native replacement.
-func (s *StatementScope) dblinkOwnerLocked() *remote.Holder {
-	physical := s.Op.Session
-	physical.Mu.Lock()
-	owner := PayloadOf(physical).externalSQL
-	physical.Mu.Unlock()
-	return owner
-}
-
 // admitDblinkCallLocked reauthorizes the call inside its routine environment
 // and reads the session's holder; for dblink_connect it also validates the
 // request and reserves the connection.
-func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value) (dblinkCall, error) {
-	auth, err := s.RoutineAuthorizationLocked()
+func admitDblinkCallLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value) (dblinkCall, error) {
+	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return dblinkCall{}, err
 	}
-	owner := s.dblinkOwnerLocked()
+	owner := h.ExternalSQLHolderLocked()
 	if n.Operation == functions.DblinkConnections {
 		return dblinkCall{owner: owner}, nil
 	}
@@ -207,13 +185,13 @@ func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.Insta
 	if err != nil {
 		return dblinkCall{}, err
 	}
-	opening, err := s.dblinkOpeningLocked(auth, conninfo)
+	opening, err := dblinkOpeningLocked(h, auth, conninfo)
 	if err != nil {
 		return dblinkCall{}, err
 	}
 	if named {
 		if clipped := remote.DblinkName(name); clipped != name {
-			s.Op.EmitNotice(
+			h.Operation().EmitNotice(
 				session.LevelNotice,
 				sqlstate.Error{
 					Severity:            "NOTICE",
@@ -225,12 +203,12 @@ func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.Insta
 		}
 	}
 	if owner == nil {
-		owner, err = s.externalSQLHolder()
+		owner, err = h.AttachExternalSQLHolderLocked()
 		if err != nil {
 			return dblinkCall{}, err
 		}
 	}
-	pending, err := owner.BeginDblink(ctx, s.Op, opening.provider, opening.request, name, named)
+	pending, err := owner.BeginDblink(ctx, h.Operation(), opening.provider, opening.request, name, named)
 	if err != nil {
 		return dblinkCall{}, err
 	}
@@ -244,12 +222,12 @@ type dblinkOpening struct {
 	superuser bool
 }
 
-func (s *StatementScope) dblinkOpeningLocked(auth AuthorizationView, conninfo string) (dblinkOpening, error) {
-	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
+func dblinkOpeningLocked[A Authority](h Host[A], auth A, conninfo string) (dblinkOpening, error) {
+	actor, err := auth.Access().Roles.Descriptor(auth.Access().State.CurrentUser)
 	if err != nil {
 		return dblinkOpening{}, err
 	}
-	provider, request, err := s.dblinkRequestLocked(auth, actor, conninfo)
+	provider, request, err := dblinkRequestLocked(h, auth, actor, conninfo)
 	if err != nil {
 		return dblinkOpening{}, err
 	}
@@ -294,33 +272,33 @@ func (opening dblinkOpening) open(pending *remote.DblinkOpen) error {
 // Resolution observes effective-body mapping before server USAGE. An alias
 // obtains authority only from its authentic captured handler binding; it never
 // falls back to the direct binding when that authority is absent.
-func (s *StatementScope) dblinkRequestLocked(auth AuthorizationView, actor authorization.RoleDescriptor, conninfo string) (
+func dblinkRequestLocked[A Authority](h Host[A], auth A, actor authorization.RoleDescriptor, conninfo string) (
 	*catalog.ExternalSQLProviderDefinition,
 	catalog.ExternalSQLConnectRequest,
 	error,
 ) {
-	request := catalog.ExternalSQLConnectRequest{ConninfoPresent: true, Conninfo: conninfo, Role: actor.Name, RoleOID: uint32(auth.State.CurrentUser.ID())}
-	server, exists := auth.Catalog.Foreign(auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.ForeignServerClassID, Name: remote.DblinkName(conninfo)}))
+	request := catalog.ExternalSQLConnectRequest{ConninfoPresent: true, Conninfo: conninfo, Role: actor.Name, RoleOID: uint32(auth.Access().State.CurrentUser.ID())}
+	server, exists := auth.Access().Catalog.Foreign(auth.Access().Catalog.NameAddress(ids.NameKey{ClassID: ids.ForeignServerClassID, Name: remote.DblinkName(conninfo)}))
 	if !exists {
-		return s.Engine().Foreign.DblinkProvider(), request, nil
+		return h.DblinkProvider(), request, nil
 	}
-	mapping, err := fdw.MappingFor(auth.View, server)
+	mapping, err := fdw.MappingFor(auth.Access(), server)
 	if err != nil {
 		return nil, request, err
 	}
-	if err := auth.Check(access.Requirement{Object: auth.Ref(server.Address()), Privileges: authorization.UsagePrivilege}); err != nil {
+	if err := auth.Check(access.Requirement{Object: auth.Access().Ref(server.Address()), Privileges: authorization.UsagePrivilege}); err != nil {
 		return nil, request, err
 	}
-	wrapper, exists := auth.Catalog.Foreign(server.Wrapper)
+	wrapper, exists := auth.Access().Catalog.Foreign(server.Wrapper)
 	if !exists {
 		return nil, request, ids.ErrCatalogReplaced
 	}
-	procedure, exists := auth.Catalog.Procedure(wrapper.Handler)
+	procedure, exists := auth.Access().Catalog.Procedure(wrapper.Handler)
 	if !exists || procedure.Foreign == nil || procedure.Foreign.ExternalProvider == nil {
 		return nil, request, &catalog.ExternalSQLUnavailableError{Capability: "dblink foreign server provider binding"}
 	}
 	genuine := false
-	for token := range s.Engine().Foreign.ProcedureTokens() {
+	for token := range h.ForeignProcedureTokens() {
 		if token == procedure.Foreign {
 			genuine = true
 			break

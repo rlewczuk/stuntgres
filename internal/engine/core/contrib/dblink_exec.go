@@ -1,4 +1,4 @@
-package core
+package contrib
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (s *StatementScope) dblinkExec(ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
+func dblinkExec[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
 	textCount := n.Count
 	failOnError := true
 	if n.ExecHasFlag {
@@ -35,10 +35,9 @@ func (s *StatementScope) dblinkExec(ctx context.Context, n plan.InstalledDblinkC
 		}
 	}
 
-	e := s.Engine()
-	e.Mu.Lock()
-	link, pending, opening, err := s.admitDblinkExecLocked(ctx, n, caller, selector, named)
-	e.Mu.Unlock()
+	h.LockEngine()
+	link, pending, opening, err := admitDblinkExecLocked(h, ctx, n, caller, selector, named)
+	h.UnlockEngine()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -61,9 +60,9 @@ func (s *StatementScope) dblinkExec(ctx context.Context, n plan.InstalledDblinkC
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		e.Mu.Lock()
-		defer e.Mu.Unlock()
-		_, err := s.dblinkCallerLocked(n, caller)
+		h.LockEngine()
+		defer h.UnlockEngine()
+		_, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkConnection[A])
 		return err
 	}
 	results, terminal, err := link.Execute(execCtx, command, admit)
@@ -84,19 +83,19 @@ func (s *StatementScope) dblinkExec(ctx context.Context, n plan.InstalledDblinkC
 	if terminal != nil {
 		remoteErr = terminal
 	}
-	return dblinkExecResult(s.Op, n.Usage.Type, results, remoteErr, selector, named && pending == nil, failOnError)
+	return dblinkExecResult(h.Operation(), n.Usage.Type, results, remoteErr, selector, named && pending == nil, failOnError)
 }
 
-func (s *StatementScope) admitDblinkExecLocked(ctx context.Context, n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef, selector string, named bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
+func admitDblinkExecLocked[A Authority](h Host[A], ctx context.Context, n plan.InstalledDblinkConnectionExpr, caller authorization.PrincipalRef, selector string, named bool) (remote.DblinkQueryLink, *remote.DblinkOpen, dblinkOpening, error) {
 	var noLink remote.DblinkQueryLink
-	auth, err := s.RoutineAuthorizationLocked()
+	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return noLink, nil, dblinkOpening{}, err
 	}
-	if _, err := s.dblinkCallerLocked(n, caller); err != nil {
+	if _, err := dblinkAuthorizationLocked(h, n, caller, ValidateDblinkConnection[A]); err != nil {
 		return noLink, nil, dblinkOpening{}, err
 	}
-	owner := s.dblinkOwnerLocked()
+	owner := h.ExternalSQLHolderLocked()
 	if owner != nil {
 		if link, ok := owner.LookupDblink(selector, named); ok {
 			return link, nil, dblinkOpening{}, nil
@@ -107,17 +106,17 @@ func (s *StatementScope) admitDblinkExecLocked(ctx context.Context, n plan.Insta
 	}
 	// Preserve the original selector for alias and direct conninfo resolution.
 	// A one-shot connection does not reserve, truncate or publish a name.
-	opening, err := s.dblinkOpeningLocked(auth, selector)
+	opening, err := dblinkOpeningLocked(h, auth, selector)
 	if err != nil {
 		return noLink, nil, dblinkOpening{}, err
 	}
 	if owner == nil {
-		owner, err = s.externalSQLHolder()
+		owner, err = h.AttachExternalSQLHolderLocked()
 		if err != nil {
 			return noLink, nil, dblinkOpening{}, err
 		}
 	}
-	pending, err := owner.BeginDblinkQuery(ctx, s.Op, opening.provider, opening.request)
+	pending, err := owner.BeginDblinkQuery(ctx, h.Operation(), opening.provider, opening.request)
 	return noLink, pending, opening, err
 }
 
