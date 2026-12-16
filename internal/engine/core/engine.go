@@ -74,46 +74,66 @@ type maintenanceProgress struct {
 	ClusterByTx map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
 }
 
-type Engine struct {
-	Mu            *sync.Mutex
-	Locks         *lock.Manager
-	Analysis      BindingHost                  // Binding host without an operation; immutable after New.
+// engineStores holds the engine's store and host inputs.
+type engineStores struct {
+	Storage   storage.Store
+	Authority AuthorityInputs // Points at settings and storage; shared by engine-built views.
+	Analysis  BindingHost     // Binding host without an operation; immutable after New.
+}
+
+// engineServices holds the providers and registries shared with engine callers.
+type engineServices struct {
+	Locks          *lock.Manager
+	Statistics     statistics.Provider
+	IndexWaits     index.WaitRegistry
+	Exclusions     index.ExclusionRegistry
+	Progress       maintenanceProgress
+	CatalogIndexes *catalogrt.Frontier // Engine.Mu; latest published catalog frontier.
+}
+
+// engineEnvironment holds startup files and immutable destination capabilities.
+type engineEnvironment struct {
+	WALNames          functions.WALNameMetadata // Immutable destination startup input; copied before binding.
+	TextSearchFiles   *tsdict.DictionaryFiles   // Immutable Driver startup capability, never catalog state.
+	IdentFile         *identfile.Source         // Immutable destination startup filesystem authority.
+	Sepgsql           *sepgsql.Runtime          // Immutable Driver simulation, never a SQL bypass.
+	HBARules          *hbarules.Source          // Stable destination holder; immutable snapshots published independently.
+	DatabaseNameError error
+	hiddenClusterSeed bool // Immutable; private cluster factory output only.
+}
+
+// engineRuntime holds the engine's mutable runtime state.
+type engineRuntime struct {
 	notifications session.NotificationRegistry // Engine.mu; committed registrations only.
 	// Implicit row work finishes before replacement; explicit work is epoch-fenced.
-	ReplacementMu     replacementAdmission
-	Catalog           catalog.Store
-	DatabaseName      string
-	DatabaseNameError error
+	ReplacementMu replacementAdmission
 	// Mu owns the exact incarnation's transient DROP exclusion and tombstone.
 	dropAttempt                   *databaseDropAttempt
 	retired                       bool
-	Storage                       storage.Store
 	sess                          sessionRegistry
-	Settings                      settings.Registry         // Immutable, initialized once before publication.
-	WALNames                      functions.WALNameMetadata // Immutable destination startup input; copied before binding.
-	Authority                     AuthorityInputs           // Points at settings and storage; shared by engine-built views.
-	Visibility                    visibility.Registry
-	IndexWaits                    index.WaitRegistry
-	Exclusions                    index.ExclusionRegistry
 	twoPhase                      session.TwoPhaseRegistry
-	RoleStore                     *access.RoleStore
-	Cluster                       *DatabaseCluster
 	Import                        importState
-	Foreign                       fdw.Registry
-	TextSearchFiles               *tsdict.DictionaryFiles // Immutable Driver startup capability, never catalog state.
-	IdentFile                     *identfile.Source       // Immutable destination startup filesystem authority.
-	Sepgsql                       *sepgsql.Runtime        // Immutable Driver simulation, never a SQL bypass.
-	routineInitializationSequence uint64                  // Mu; inert unique runtime frame identity, never a grant.
-	HBARules                      *hbarules.Source        // Stable destination holder; immutable snapshots published independently.
-	DatabaseFrozenXID             uint64
-	Progress                      maintenanceProgress
-	Statistics                    statistics.Provider
-	CatalogIndexes                *catalogrt.Frontier // Engine.Mu; latest published catalog frontier.
-	Statements                    Statements          // Family dispatch; set by the composition, shared by every target.
-	Factory                       EngineFactory       // Composed constructor; set by the composition, shared by every target.
-	hiddenClusterSeed             bool                // Immutable; private cluster factory output only.
+	routineInitializationSequence uint64 // Mu; inert unique runtime frame identity, never a grant.
 	// Committed logical stream records of this database, guarded by Engine.Mu.
 	logicalHistory logical.History
+}
+
+type Engine struct {
+	Mu                *sync.Mutex
+	Catalog           catalog.Store
+	Cluster           *DatabaseCluster
+	DatabaseName      string
+	DatabaseFrozenXID uint64
+	Factory           EngineFactory
+	Foreign           fdw.Registry
+	RoleStore         *access.RoleStore
+	Settings          settings.Registry // Immutable, initialized once before publication.
+	Statements        Statements        // Family dispatch; set by the composition, shared by every target.
+	Visibility        visibility.Registry
+	engineStores
+	engineServices
+	engineEnvironment
+	engineRuntime
 }
 
 // EngineFactory builds a fresh composed engine, as NewWithSettings does: the
