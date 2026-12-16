@@ -13,6 +13,73 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+type createIndexStage struct {
+	stage     *core.CatalogStage
+	host      tablecmds.TableHost
+	auth      core.AuthorizationView
+	parent    *catalog.Relation
+	plan      index.CreatePlan
+	createErr error
+}
+
+func stageCreateIndexLocked(
+	scope *core.StatementScope,
+	s *parser.CreateIndex,
+	concurrent bool,
+	reservedNames []ids.NameKey,
+) (createIndexStage, error) {
+	e := scope.Engine()
+	if err := scope.RefreshRelationGrantsLocked(); err != nil {
+		return createIndexStage{}, err
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return createIndexStage{}, err
+	}
+	if err = scope.CaptureIdentityLocked(auth); err != nil {
+		return createIndexStage{}, err
+	}
+	parent, ok := auth.Catalog.Relation(scope.LockedRef.Address)
+	if !ok {
+		return createIndexStage{}, ids.ErrCatalogReplaced
+	}
+	base := auth.Catalog
+	stage := e.BeginCatalogStage(base)
+	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage.Indexes().Output = scope.Output
+	h := tablecmds.NewTableHost(e, scope.Op, stage)
+	created, err := index.PrepareCreate(h, auth, parent, s, scope.Input, reservedNames)
+	if err != nil {
+		return createIndexStage{stage: stage, host: h, auth: auth, parent: parent}, err
+	}
+	result := createIndexStage{
+		stage:  stage,
+		host:   h,
+		auth:   auth,
+		parent: parent,
+		plan:   created,
+	}
+	if created.Skip {
+		return result, nil
+	}
+	d := created.Relation
+	if !core.OperationReplayOrZero(scope.Op).Run.StagingEffects && !core.OperationReplayOrZero(scope.Op).Ambient.TableDestination {
+		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), d.Address())
+	}
+	if concurrent {
+		scope.IndexProgressCommand("CREATE INDEX CONCURRENTLY", 0)
+		if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
+			return result, err
+		}
+	}
+	createErr := index.StageCreate(h, auth, parent, d, s.Only)
+	if createErr == nil && parent.Partition != nil {
+		stage.Indexes().Progress.PartitionTree(h.StageRead(), h.StageBase(), d.Address())
+	}
+	result.createErr = createErr
+	return result, nil
+}
+
 // ExecuteCreateIndex runs CREATE INDEX in the statement scope: it prepares and
 // publishes the index in one catalog stage, retrying a generated name after a
 // publication conflict, then runs the CONCURRENTLY phases.
@@ -49,59 +116,29 @@ func ExecuteCreateIndex(scope *core.StatementScope, s *parser.CreateIndex, count
 			}
 		}
 		e.Mu.Lock()
-		fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-		if err := scope.RefreshRelationGrantsLocked(); err != nil {
-			return fail(err)
-		}
-		auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+		c, err := stageCreateIndexLocked(scope, s, concurrent, reservedNames)
+		e.Mu.Unlock()
 		if err != nil {
-			return fail(err)
-		}
-		if err = scope.CaptureIdentityLocked(auth); err != nil {
-			return fail(err)
-		}
-		parent, ok := auth.Catalog.Relation(scope.LockedRef.Address)
-		if !ok {
-			return fail(ids.ErrCatalogReplaced)
-		}
-		base := auth.Catalog
-		stage := e.BeginCatalogStage(base)
-		stage.AuthorizeLocked(auth, scope.Op.Session)
-		stage.Indexes().Output = scope.Output
-		failStage := func(err error) (core.Result, error) {
-			e.Mu.Unlock()
-			e.DiscardCatalogStage(stage)
+			if c.stage != nil {
+				e.DiscardCatalogStage(c.stage)
+			}
 			return core.Result{}, err
 		}
-		h := tablecmds.NewTableHost(e, scope.Op, stage)
-		created, err := index.PrepareCreate(h, auth, parent, s, scope.Input, reservedNames)
-		if err != nil {
-			return failStage(err)
-		}
+		stage := c.stage
+		base := c.auth.Catalog
+		auth := c.auth
+		h := c.host
+		parent := c.parent
+		created := c.plan
 		key, ns, name := created.Key, created.Namespace, created.Key.Name
 		if created.Skip {
-			e.Mu.Unlock()
 			e.DiscardCatalogStage(stage)
 			return skipCreateIndex(scope, name, concurrent)
 		}
 		d := created.Relation
-		if !core.OperationReplayOrZero(scope.Op).Run.StagingEffects && !core.OperationReplayOrZero(scope.Op).Ambient.TableDestination {
-			stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), d.Address())
-		}
-		if concurrent {
-			scope.IndexProgressCommand("CREATE INDEX CONCURRENTLY", 0)
-			if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
-				return failStage(err)
-			}
-		}
-		err = index.StageCreate(h, auth, parent, d, s.Only)
-		if err == nil && parent.Partition != nil {
-			stage.Indexes().Progress.PartitionTree(h.StageRead(), h.StageBase(), d.Address())
-		}
-		e.Mu.Unlock()
-		if err != nil {
+		if c.createErr != nil {
 			e.DiscardCatalogStage(stage)
-			return core.Result{}, index.DefaultClassDiagnostic(h, auth, err)
+			return core.Result{}, index.DefaultClassDiagnostic(h, auth, c.createErr)
 		}
 		prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
 		if err != nil {

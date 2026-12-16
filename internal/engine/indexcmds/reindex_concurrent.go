@@ -25,74 +25,108 @@ type concurrentReindexPair struct {
 	origName string
 }
 
-func executeReindexConcurrent(scope *core.StatementScope, s *parser.Reindex, params index.ReindexParams) (core.Result, error) {
-	e := scope.Engine()
-	checkpoint := e.Locks.Checkpoint(scope.LockTicket)
+type concurrentReindexTarget struct {
+	parentRef    ids.ObjectRef
+	singleIdxRef ids.ObjectRef
+	temporary    bool
+}
 
-	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
+type concurrentReindexTargets struct {
+	schemaName   string
+	parentName   string
+	warnings     []reindexWarning
+	oldIndexRefs []ids.ObjectRef
+	totalIndexes int
+}
+
+type reindexWarning struct {
+	code, msg, hint string
+}
+
+func admitConcurrentReindexLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	params index.ReindexParams,
+) (concurrentReindexTarget, error) {
+	e := scope.Engine()
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		return fail(ids.ErrCatalogReplaced)
+		return concurrentReindexTarget{}, ids.ErrCatalogReplaced
 	}
 	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
 	if err != nil {
-		return fail(err)
+		return concurrentReindexTarget{}, err
 	}
 	ref, err := e.ResolveRelationReference(auth, s.Name, true)
 	if err != nil {
-		return fail(err)
+		return concurrentReindexTarget{}, err
 	}
 	d := auth.Catalog.MustRelation(ref.Address)
 	parent := d
 	var singleIdxRef ids.ObjectRef
 	if s.Kind.Text == "index" {
 		if d.RelationKind != catalog.IndexRelation {
-			return fail(sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, d.Name())))
+			return concurrentReindexTarget{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, d.Name()))
 		}
 		parent = auth.Catalog.MustRelation(d.SQLIndex.Parent)
 		singleIdxRef = ref
 	} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.MaterializedViewRelation &&
 		d.RelationKind != catalog.PartitionedRelation && !catalog.IsCatalogIndexParent(d) {
-		return fail(sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name())))
+		return concurrentReindexTarget{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 	}
 	parentRef := auth.Ref(parent.Address())
 	rights, err := auth.Effective(parentRef, false)
 	if err != nil {
-		return fail(err)
+		return concurrentReindexTarget{}, err
 	}
 	if rights&authorization.MaintainPrivilege == 0 {
-		return fail(sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name())))
+		return concurrentReindexTarget{}, sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name()))
 	}
 	if catalog.IsCatalogIndex(d) || catalog.IsCatalogIndexParent(d) {
-		return fail(sqlstate.New("0A000", "cannot reindex system catalogs concurrently"))
+		return concurrentReindexTarget{}, sqlstate.New("0A000", "cannot reindex system catalogs concurrently")
 	}
 	if parent.Partition != nil {
-		return fail(sqlstate.New("0A000", "partitioned indexes are unsupported"))
+		return concurrentReindexTarget{}, sqlstate.New("0A000", "partitioned indexes are unsupported")
 	}
 	if table.VacuumForeignTemp(auth.Catalog, scope.Op.Session.SessionToken, parent) {
-		return fail(sqlstate.New("0A000", "cannot reindex temporary tables of other sessions"))
+		return concurrentReindexTarget{}, sqlstate.New("0A000", "cannot reindex temporary tables of other sessions")
 	}
 	isTemp := parent.Persistence == "temporary"
 	if params.HasTablespace {
 		tsAddr := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
 		if tsAddr.ObjectID == 1664 {
 			if isTemp {
-				return fail(sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace"))
+				return concurrentReindexTarget{}, sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
 			}
-			return fail(sqlstate.New("0A000", `cannot move non-shared relation to tablespace "pg_global"`))
+			return concurrentReindexTarget{}, sqlstate.New("0A000", `cannot move non-shared relation to tablespace "pg_global"`)
 		}
 	}
-	e.Mu.Unlock()
+	return concurrentReindexTarget{
+		parentRef:    parentRef,
+		singleIdxRef: singleIdxRef,
+		temporary:    isTemp,
+	}, nil
+}
 
-	if isTemp {
-		if err := reindexSingleTableOrdinary(scope, parentRef, singleIdxRef, s, params, false, checkpoint); err != nil {
+func executeReindexConcurrent(scope *core.StatementScope, s *parser.Reindex, params index.ReindexParams) (core.Result, error) {
+	e := scope.Engine()
+	checkpoint := e.Locks.Checkpoint(scope.LockTicket)
+
+	e.Mu.Lock()
+	target, err := admitConcurrentReindexLocked(scope, s, params)
+	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
+
+	if target.temporary {
+		if err := reindexSingleTableOrdinary(scope, target.parentRef, target.singleIdxRef, s, params, false, checkpoint); err != nil {
 			return core.Result{}, err
 		}
 		scope.CompleteUtility()
 		return core.Result{}, nil
 	}
 
-	if err := reindexRelationConcurrent(scope, parentRef, singleIdxRef, s, params, false); err != nil {
+	if err := reindexRelationConcurrent(scope, target.parentRef, target.singleIdxRef, s, params, false); err != nil {
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
@@ -124,102 +158,13 @@ func reindexRelationConcurrent(
 
 	// Phase 1a: collect eligible indexes under Engine.Mu after acquiring heap SUE.
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	collected, err := collectConcurrentReindexIndexesLocked(scope, s, parentRef, singleIdxRef, params, global)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	parent, ok := auth.Catalog.Relation(parentRef.Address)
-	if !ok {
-		e.Mu.Unlock()
-		if global {
-			return nil
-		}
-		return ids.ErrCatalogReplaced
-	}
-	scope.LockedDescriptor = parent
-	if !global {
-		rights, effErr := auth.Effective(parentRef, false)
-		if effErr != nil {
-			e.Mu.Unlock()
-			return effErr
-		}
-		if rights&authorization.MaintainPrivilege == 0 {
-			targetName := parent.Name()
-			if singleIdxRef != (ids.ObjectRef{}) {
-				if idx, exists := auth.Catalog.Relation(singleIdxRef.Address); exists {
-					targetName = idx.Name()
-				}
-			}
-			e.Mu.Unlock()
-			return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, targetName))
-		}
-	}
-	if params.HasTablespace {
-		tsAddr := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
-		if tsAddr.ObjectID == 1664 {
-			e.Mu.Unlock()
-			return sqlstate.New("0A000", `cannot move non-shared relation to tablespace "pg_global"`)
-		}
-	}
-
-	schemaName := auth.Catalog.Get(parent.Namespace()).Name()
-	parentName := parent.Name()
-	type warningItem struct {
-		code, msg, hint string
-	}
-	var warnings []warningItem
-	var oldIndexRefs []ids.ObjectRef
-	totalIndexes := 0
-
-	if singleIdxRef != (ids.ObjectRef{}) {
-		idx, exists := auth.Catalog.Relation(singleIdxRef.Address)
-		if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		if idx.SQLIndex.HasExclusion() {
-			e.Mu.Unlock()
-			return sqlstate.New("0A000", "concurrent index creation for exclusion constraints is not supported")
-		}
-		totalIndexes = 1
-		oldIndexRefs = []ids.ObjectRef{singleIdxRef}
-	} else {
-		var all []*catalog.Relation
-		for _, idx := range auth.Catalog.Relations() {
-			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-				continue
-			}
-			all = append(all, idx)
-		}
-		slices.SortFunc(all, func(a, b *catalog.Relation) int {
-			return ids.CompareRefObjectID(auth.Ref(a.Address()), auth.Ref(b.Address()))
-		})
-		totalIndexes = len(all)
-		for _, idx := range all {
-			if !idx.SQLIndex.Valid {
-				warnings = append(warnings, warningItem{
-					code: "55000",
-					msg:  fmt.Sprintf(`skipping reindex of invalid index "%s.%s"`, schemaName, idx.Name()),
-					hint: "Use DROP INDEX or REINDEX INDEX.",
-				})
-				continue
-			}
-			if idx.SQLIndex.HasExclusion() {
-				warnings = append(warnings, warningItem{
-					code: "0A000",
-					msg:  fmt.Sprintf(`cannot reindex exclusion constraint index "%s.%s" concurrently, skipping`, schemaName, idx.Name()),
-				})
-				continue
-			}
-			oldIndexRefs = append(oldIndexRefs, auth.Ref(idx.Address()))
-		}
-	}
-	e.Mu.Unlock()
+	warnings, oldIndexRefs, totalIndexes := collected.warnings, collected.oldIndexRefs, collected.totalIndexes
+	schemaName, parentName := collected.schemaName, collected.parentName
 
 	for _, w := range warnings {
 		emitReindexWarning(scope, w.code, w.msg, w.hint)
@@ -352,6 +297,174 @@ func reindexRelationConcurrent(
 	return nil
 }
 
+func collectConcurrentReindexIndexesLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentRef ids.ObjectRef,
+	singleIdxRef ids.ObjectRef,
+	params index.ReindexParams,
+	global bool,
+) (concurrentReindexTargets, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return concurrentReindexTargets{}, ids.ErrCatalogReplaced
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return concurrentReindexTargets{}, err
+	}
+	parent, ok := auth.Catalog.Relation(parentRef.Address)
+	if !ok {
+		if global {
+			return concurrentReindexTargets{}, nil
+		}
+		return concurrentReindexTargets{}, ids.ErrCatalogReplaced
+	}
+	scope.LockedDescriptor = parent
+	if !global {
+		rights, effErr := auth.Effective(parentRef, false)
+		if effErr != nil {
+			return concurrentReindexTargets{}, effErr
+		}
+		if rights&authorization.MaintainPrivilege == 0 {
+			targetName := parent.Name()
+			if singleIdxRef != (ids.ObjectRef{}) {
+				if idx, exists := auth.Catalog.Relation(singleIdxRef.Address); exists {
+					targetName = idx.Name()
+				}
+			}
+			return concurrentReindexTargets{}, sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, targetName))
+		}
+	}
+	if params.HasTablespace {
+		tsAddr := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
+		if tsAddr.ObjectID == 1664 {
+			return concurrentReindexTargets{}, sqlstate.New("0A000", `cannot move non-shared relation to tablespace "pg_global"`)
+		}
+	}
+	schemaName := auth.Catalog.Get(parent.Namespace()).Name()
+	parentName := parent.Name()
+	var warnings []reindexWarning
+	var oldIndexRefs []ids.ObjectRef
+	totalIndexes := 0
+	if singleIdxRef != (ids.ObjectRef{}) {
+		idx, exists := auth.Catalog.Relation(singleIdxRef.Address)
+		if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+			return concurrentReindexTargets{}, ids.ErrCatalogReplaced
+		}
+		if idx.SQLIndex.HasExclusion() {
+			return concurrentReindexTargets{}, sqlstate.New("0A000", "concurrent index creation for exclusion constraints is not supported")
+		}
+		totalIndexes = 1
+		oldIndexRefs = []ids.ObjectRef{singleIdxRef}
+	} else {
+		var all []*catalog.Relation
+		for _, idx := range auth.Catalog.Relations() {
+			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+				continue
+			}
+			all = append(all, idx)
+		}
+		slices.SortFunc(all, func(a, b *catalog.Relation) int {
+			return ids.CompareRefObjectID(auth.Ref(a.Address()), auth.Ref(b.Address()))
+		})
+		totalIndexes = len(all)
+		for _, idx := range all {
+			if !idx.SQLIndex.Valid {
+				warnings = append(warnings, reindexWarning{
+					code: "55000",
+					msg:  fmt.Sprintf(`skipping reindex of invalid index "%s.%s"`, schemaName, idx.Name()),
+					hint: "Use DROP INDEX or REINDEX INDEX.",
+				})
+				continue
+			}
+			if idx.SQLIndex.HasExclusion() {
+				warnings = append(warnings, reindexWarning{
+					code: "0A000",
+					msg:  fmt.Sprintf(`cannot reindex exclusion constraint index "%s.%s" concurrently, skipping`, schemaName, idx.Name()),
+				})
+				continue
+			}
+			oldIndexRefs = append(oldIndexRefs, auth.Ref(idx.Address()))
+		}
+	}
+	return concurrentReindexTargets{
+		schemaName:   schemaName,
+		parentName:   parentName,
+		warnings:     warnings,
+		oldIndexRefs: oldIndexRefs,
+		totalIndexes: totalIndexes,
+	}, nil
+}
+
+func stageConcurrentReindexCopiesLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentRef ids.ObjectRef,
+	oldIndexRefs []ids.ObjectRef,
+	global bool,
+) (concurrentPhase, []concurrentReindexPair, error) {
+	e := scope.Engine()
+	parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentRef.Address, global)
+	if err != nil {
+		return concurrentPhase{}, nil, err
+	}
+	if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
+		return concurrentPhase{}, nil, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+	stage.Indexes().ParentStorageIdentityOnly = true
+
+	pairs := make([]concurrentReindexPair, 0, len(oldIndexRefs))
+	var stageErr error
+	for _, oldRef := range oldIndexRefs {
+		oldIdx, ok := auth.Catalog.Relation(oldRef.Address)
+		if !ok || oldIdx.SQLIndex == nil || oldIdx.SQLIndex.Parent != parent.Address() {
+			stageErr = ids.ErrCatalogReplaced
+			break
+		}
+		newOID, oidErr := e.Catalog.AllocateOIDLocked()
+		if oidErr != nil {
+			stageErr = oidErr
+			break
+		}
+		rev, revErr := e.Catalog.RevisionLocked()
+		if revErr != nil {
+			stageErr = revErr
+			break
+		}
+		ccnewName := pickConcurrentIndexName(&stage.Candidate, oldIdx.Namespace(), oldIdx.ObjectName, "ccnew")
+		newIdx, newDef := *oldIdx, *oldIdx.SQLIndex
+		newIdx.ObjectAddress = ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: newOID}
+		newIdx.ObjectName = ccnewName
+		newIdx.ObjectRevision = rev
+		newIdx.StorageLocator = 0
+		newIdx.Comment = ""
+		newDef.Ready = false
+		newDef.Valid = false
+		newDef.Live = true
+		newDef.Constraint = nil
+		newDef.ReplicaIdentity = false
+		newDef.Clustered = false
+		newIdx.SQLIndex = &newDef
+		if createErr := stage.Create(&newIdx); createErr != nil {
+			stageErr = createErr
+			break
+		}
+		pairs = append(pairs, concurrentReindexPair{
+			oldRef:   oldRef,
+			newRef:   auth.Ref(newIdx.Address()),
+			origName: oldIdx.ObjectName,
+		})
+	}
+	phase := concurrentPhase{stage: stage, auth: auth}
+	if stageErr != nil {
+		return phase, nil, stageErr
+	}
+	return phase, pairs, nil
+}
+
 func publishConcurrentReindexCopies(
 	scope *core.StatementScope,
 	s *parser.Reindex,
@@ -362,64 +475,13 @@ func publishConcurrentReindexCopies(
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentRef.Address, global)
-		if err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-		if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().ParentStorageIdentityOnly = true
-
-		pairs := make([]concurrentReindexPair, 0, len(oldIndexRefs))
-		var stageErr error
-		for _, oldRef := range oldIndexRefs {
-			oldIdx, ok := auth.Catalog.Relation(oldRef.Address)
-			if !ok || oldIdx.SQLIndex == nil || oldIdx.SQLIndex.Parent != parent.Address() {
-				stageErr = ids.ErrCatalogReplaced
-				break
-			}
-			newOID, oidErr := e.Catalog.AllocateOIDLocked()
-			if oidErr != nil {
-				stageErr = oidErr
-				break
-			}
-			rev, revErr := e.Catalog.RevisionLocked()
-			if revErr != nil {
-				stageErr = revErr
-				break
-			}
-			ccnewName := pickConcurrentIndexName(&stage.Candidate, oldIdx.Namespace(), oldIdx.ObjectName, "ccnew")
-			newIdx, newDef := *oldIdx, *oldIdx.SQLIndex
-			newIdx.ObjectAddress = ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: newOID}
-			newIdx.ObjectName = ccnewName
-			newIdx.ObjectRevision = rev
-			newIdx.StorageLocator = 0
-			newIdx.Comment = ""
-			newDef.Ready = false
-			newDef.Valid = false
-			newDef.Live = true
-			newDef.Constraint = nil
-			newDef.ReplicaIdentity = false
-			newDef.Clustered = false
-			newIdx.SQLIndex = &newDef
-			if createErr := stage.Create(&newIdx); createErr != nil {
-				stageErr = createErr
-				break
-			}
-			pairs = append(pairs, concurrentReindexPair{
-				oldRef:   oldRef,
-				newRef:   auth.Ref(newIdx.Address()),
-				origName: oldIdx.ObjectName,
-			})
-		}
+		phase, pairs, stageErr := stageConcurrentReindexCopiesLocked(scope, s, parentRef, oldIndexRefs, global)
 		e.Mu.Unlock()
 		if stageErr != nil {
-			e.DiscardCatalogStage(stage)
+			if phase.stage == nil {
+				return nil, stageErr
+			}
+			e.DiscardCatalogStage(phase.stage)
 			if _, conflict := stageErr.(catalog.Conflict); conflict {
 				if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 					return nil, ctxErr
@@ -428,11 +490,11 @@ func publishConcurrentReindexCopies(
 			}
 			return nil, stageErr
 		}
-		validated, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
+		validated, err := e.ValidateCatalogStage(scope.Op.Context(), phase.stage)
 		if err == nil {
-			err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+			err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: phase.auth.Catalog.Epoch()})
 		}
-		e.DiscardCatalogStage(stage)
+		e.DiscardCatalogStage(phase.stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return nil, ctxErr
@@ -449,6 +511,32 @@ func publishConcurrentReindexCopies(
 	}
 }
 
+func captureConcurrentReindexBuildLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentAddr, indexAddr ids.ObjectAddress,
+	first, global bool,
+) (concurrentIndexBuildAttempt, uint64, error) {
+	e := scope.Engine()
+	parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	idx, ok := e.Catalog.State.Relation(indexAddr)
+	if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentAddr {
+		return concurrentIndexBuildAttempt{}, 0, ids.ErrCatalogReplaced
+	}
+	if idx.SQLIndex.Valid || !idx.SQLIndex.Live || idx.SQLIndex.Ready == first {
+		return concurrentIndexBuildAttempt{}, 0, fmt.Errorf("stuntgres: invalid concurrent reindex phase")
+	}
+	attempt, xmin, err := prepareConcurrentBuildLocked(scope, auth, parent, idx, indexAddr, first)
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	scope.IndexProgressCommand("REINDEX CONCURRENTLY", indexAddr.ObjectID)
+	return attempt, xmin, nil
+}
+
 func publishConcurrentReindexRoot(
 	scope *core.StatementScope,
 	s *parser.Reindex,
@@ -458,69 +546,12 @@ func publishConcurrentReindexRoot(
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		idx, ok := e.Catalog.State.Relation(indexAddr)
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentAddr {
-			e.Mu.Unlock()
-			return 0, ids.ErrCatalogReplaced
-		}
-		if idx.SQLIndex.Valid || !idx.SQLIndex.Live || idx.SQLIndex.Ready == first {
-			e.Mu.Unlock()
-			return 0, fmt.Errorf("stuntgres: invalid concurrent reindex phase")
-		}
-		if err = e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		e.Visibility.WithdrawSnapshotLocked(scope.TxRef)
-		safe, err := index.SimpleConcurrentIndex(parent, idx.SQLIndex)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		xmin, err := e.VisibilitySnapshotLocked(scope.TxRef, safe)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		store := e.Storage.Relations[parent.Address()]
-		if store == nil {
-			e.Mu.Unlock()
-			return 0, ids.ErrCatalogReplaced
-		}
-		snapshot := *store
-		snapshot.IndexSource = store.IndexIdentity()
-		next, definition := *idx, *idx.SQLIndex
-		definition.Ready = true
-		next.SQLIndex = &definition
-		next.ObjectRevision, err = e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), indexAddr)
-		scope.IndexProgressCommand("REINDEX CONCURRENTLY", indexAddr.ObjectID)
-		namespace := auth.Catalog.Get(parent.Namespace()).Name()
+		attempt, xmin, err := captureConcurrentReindexBuildLocked(scope, s, parentAddr, indexAddr, first, global)
 		e.Mu.Unlock()
-
-		retry, err := runConcurrentIndexBuildAttempt(concurrentIndexBuildAttempt{
-			scope:     scope,
-			stage:     stage,
-			auth:      &auth,
-			parent:    parent,
-			next:      &next,
-			address:   indexAddr,
-			store:     store,
-			snapshot:  &snapshot,
-			namespace: namespace,
-			first:     first,
-		})
+		if err != nil {
+			return 0, err
+		}
+		retry, err := runConcurrentIndexBuildAttempt(attempt)
 		if retry {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return 0, ctxErr
@@ -539,6 +570,77 @@ func publishConcurrentReindexRoot(
 	}
 }
 
+func stageConcurrentReindexSwapLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentAddr ids.ObjectAddress,
+	pair concurrentReindexPair,
+	global bool,
+) (concurrentPhase, error) {
+	e := scope.Engine()
+	parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	oldIdx, okOld := e.Catalog.State.Relation(pair.oldRef.Address)
+	newIdx, okNew := e.Catalog.State.Relation(pair.newRef.Address)
+	if !okOld || !okNew || oldIdx.SQLIndex == nil || newIdx.SQLIndex == nil {
+		return concurrentPhase{}, ids.ErrCatalogReplaced
+	}
+	if !newIdx.SQLIndex.Ready || !newIdx.SQLIndex.Live || newIdx.SQLIndex.Valid || e.Storage.IndexRoots[newIdx.Address()] == nil {
+		return concurrentPhase{}, fmt.Errorf("stuntgres: invalid concurrent reindex swap phase")
+	}
+	if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
+		return concurrentPhase{}, err
+	}
+	revOld, err := e.Catalog.RevisionLocked()
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	revNew, err := e.Catalog.RevisionLocked()
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+	stage.Indexes().ParentStorageIdentityOnly = true
+
+	ccoldName := pickConcurrentIndexName(&stage.Candidate, oldIdx.Namespace(), oldIdx.ObjectName, "ccold")
+	oldNext, oldDef := *oldIdx, *oldIdx.SQLIndex
+	oldNext.ObjectName = ccoldName
+	oldNext.ObjectRevision = revOld
+	oldNext.Comment = ""
+	oldDef.Valid = false
+	oldDef.ReplicaIdentity = false
+	oldDef.Clustered = false
+	oldDef.Constraint = nil
+	oldNext.SQLIndex = &oldDef
+
+	newNext, newDef := *newIdx, *newIdx.SQLIndex
+	newNext.ObjectName = oldIdx.ObjectName
+	newNext.ObjectRevision = revNew
+	newNext.Comment = oldIdx.Comment
+	newDef.Valid = true
+	newDef.ReplicaIdentity = oldIdx.SQLIndex.ReplicaIdentity
+	newDef.Clustered = oldIdx.SQLIndex.Clustered
+	if oldIdx.SQLIndex.Constraint != nil {
+		bc := *oldIdx.SQLIndex.Constraint
+		bc.Index = newNext.Address()
+		newDef.Constraint = &bc
+	}
+	newNext.SQLIndex = &newDef
+
+	// Stage old -> _ccold first so original name is vacated for new -> orig.
+	stageErr := stage.Replace(&oldNext)
+	if stageErr == nil {
+		stageErr = stage.Replace(&newNext)
+	}
+	if stageErr == nil {
+		stageErr = remapSwappedIndexConstraintsLocked(e, auth.Catalog, stage, parent, oldIdx.Address(), newNext.Address())
+	}
+	return concurrentPhase{stage: stage, auth: auth}, stageErr
+}
+
 func publishConcurrentReindexSwap(
 	scope *core.StatementScope,
 	s *parser.Reindex,
@@ -549,75 +651,13 @@ func publishConcurrentReindexSwap(
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		oldIdx, okOld := e.Catalog.State.Relation(pair.oldRef.Address)
-		newIdx, okNew := e.Catalog.State.Relation(pair.newRef.Address)
-		if !okOld || !okNew || oldIdx.SQLIndex == nil || newIdx.SQLIndex == nil {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		if !newIdx.SQLIndex.Ready || !newIdx.SQLIndex.Live || newIdx.SQLIndex.Valid || e.Storage.IndexRoots[newIdx.Address()] == nil {
-			e.Mu.Unlock()
-			return fmt.Errorf("stuntgres: invalid concurrent reindex swap phase")
-		}
-		if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		revOld, err := e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		revNew, err := e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().ParentStorageIdentityOnly = true
-
-		ccoldName := pickConcurrentIndexName(&stage.Candidate, oldIdx.Namespace(), oldIdx.ObjectName, "ccold")
-		oldNext, oldDef := *oldIdx, *oldIdx.SQLIndex
-		oldNext.ObjectName = ccoldName
-		oldNext.ObjectRevision = revOld
-		oldNext.Comment = ""
-		oldDef.Valid = false
-		oldDef.ReplicaIdentity = false
-		oldDef.Clustered = false
-		oldDef.Constraint = nil
-		oldNext.SQLIndex = &oldDef
-
-		newNext, newDef := *newIdx, *newIdx.SQLIndex
-		newNext.ObjectName = oldIdx.ObjectName
-		newNext.ObjectRevision = revNew
-		newNext.Comment = oldIdx.Comment
-		newDef.Valid = true
-		newDef.ReplicaIdentity = oldIdx.SQLIndex.ReplicaIdentity
-		newDef.Clustered = oldIdx.SQLIndex.Clustered
-		if oldIdx.SQLIndex.Constraint != nil {
-			bc := *oldIdx.SQLIndex.Constraint
-			bc.Index = newNext.Address()
-			newDef.Constraint = &bc
-		}
-		newNext.SQLIndex = &newDef
-
-		// Stage old -> _ccold first so original name is vacated for new -> orig.
-		stageErr := stage.Replace(&oldNext)
-		if stageErr == nil {
-			stageErr = stage.Replace(&newNext)
-		}
-		if stageErr == nil {
-			stageErr = remapSwappedIndexConstraintsLocked(e, auth.Catalog, stage, parent, oldIdx.Address(), newNext.Address())
-		}
+		phase, stageErr := stageConcurrentReindexSwapLocked(scope, s, parentAddr, pair, global)
 		e.Mu.Unlock()
 		if stageErr != nil {
-			e.DiscardCatalogStage(stage)
+			if phase.stage == nil {
+				return stageErr
+			}
+			e.DiscardCatalogStage(phase.stage)
 			if _, conflict := stageErr.(catalog.Conflict); conflict {
 				if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 					return ctxErr
@@ -626,11 +666,11 @@ func publishConcurrentReindexSwap(
 			}
 			return stageErr
 		}
-		validated, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
+		validated, err := e.ValidateCatalogStage(scope.Op.Context(), phase.stage)
 		if err == nil {
-			err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+			err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: phase.auth.Catalog.Epoch()})
 		}
-		e.DiscardCatalogStage(stage)
+		e.DiscardCatalogStage(phase.stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return ctxErr
@@ -748,6 +788,38 @@ func remapSwappedIndexConstraintsLocked(
 	return nil
 }
 
+func stageConcurrentReindexDeadLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentAddr, oldAddr ids.ObjectAddress,
+	global bool,
+) (concurrentPhase, error) {
+	e := scope.Engine()
+	parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	oldIdx, ok := e.Catalog.State.Relation(oldAddr)
+	if !ok || oldIdx.SQLIndex == nil {
+		return concurrentPhase{}, ids.ErrCatalogReplaced
+	}
+	if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
+		return concurrentPhase{}, err
+	}
+	rev, err := e.Catalog.RevisionLocked()
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+	stage.Indexes().ParentStorageIdentityOnly = true
+	next, def := *oldIdx, *oldIdx.SQLIndex
+	def.Valid, def.Ready, def.Live = false, false, false
+	next.SQLIndex = &def
+	next.ObjectRevision = rev
+	return concurrentPhase{stage: stage, auth: auth, next: &next}, nil
+}
+
 func publishConcurrentReindexDead(
 	scope *core.StatementScope,
 	s *parser.Reindex,
@@ -757,43 +829,20 @@ func publishConcurrentReindexDead(
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		parent, auth, err := concurrentReindexAuthorityLocked(scope, s, parentAddr, global)
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		oldIdx, ok := e.Catalog.State.Relation(oldAddr)
-		if !ok || oldIdx.SQLIndex == nil {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		rev, err := e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().ParentStorageIdentityOnly = true
-		next, def := *oldIdx, *oldIdx.SQLIndex
-		def.Valid, def.Ready, def.Live = false, false, false
-		next.SQLIndex = &def
-		next.ObjectRevision = rev
+		phase, err := stageConcurrentReindexDeadLocked(scope, s, parentAddr, oldAddr, global)
 		e.Mu.Unlock()
-
-		err = stage.Replace(&next)
+		if err != nil {
+			return err
+		}
+		err = phase.stage.Replace(phase.next)
 		if err == nil {
 			var validated *core.ValidatedCatalogPublish
-			validated, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
+			validated, err = e.ValidateCatalogStage(scope.Op.Context(), phase.stage)
 			if err == nil {
-				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: phase.auth.Catalog.Epoch()})
 			}
 		}
-		e.DiscardCatalogStage(stage)
+		e.DiscardCatalogStage(phase.stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return ctxErr
@@ -810,6 +859,28 @@ func publishConcurrentReindexDead(
 	}
 }
 
+func stageConcurrentReindexDropOldLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	oldRef ids.ObjectRef,
+) (concurrentPhase, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return concurrentPhase{}, ids.ErrCatalogReplaced
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	if _, ok := e.Catalog.State.Relation(oldRef.Address); !ok {
+		return concurrentPhase{}, ids.ErrCatalogReplaced
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.MarkDrop(oldRef.Address, catalog.DropProvenance{Original: true})
+	err = stage.RemoveObjectLocked(oldRef, false)
+	return concurrentPhase{stage: stage, auth: auth}, err
+}
+
 func publishConcurrentReindexDropOld(
 	scope *core.StatementScope,
 	s *parser.Reindex,
@@ -818,31 +889,19 @@ func publishConcurrentReindexDropOld(
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		auth, err := e.StatementAuthorizationLocked(scope.Op, s)
-		if err != nil {
-			e.Mu.Unlock()
+		phase, err := stageConcurrentReindexDropOldLocked(scope, s, oldRef)
+		e.Mu.Unlock()
+		if err != nil && phase.stage == nil {
 			return err
 		}
-		if _, ok := e.Catalog.State.Relation(oldRef.Address); !ok {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.MarkDrop(oldRef.Address, catalog.DropProvenance{Original: true})
-		err = stage.RemoveObjectLocked(oldRef, false)
-		e.Mu.Unlock()
 		if err == nil {
 			var validated *core.ValidatedCatalogPublish
-			validated, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
+			validated, err = e.ValidateCatalogStage(scope.Op.Context(), phase.stage)
 			if err == nil {
-				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: phase.auth.Catalog.Epoch()})
 			}
 		}
-		e.DiscardCatalogStage(stage)
+		e.DiscardCatalogStage(phase.stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
 			if ctxErr := scope.Op.Context().Err(); ctxErr != nil {
 				return ctxErr

@@ -58,21 +58,22 @@ func preflightConcurrentDropIndex(scope *core.StatementScope, g *index.Maintenan
 	return err
 }
 
-func publishConcurrentDropIndexFlags(scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, dead bool) error {
+func stageConcurrentDropIndexFlagsLocked(
+	scope *core.StatementScope,
+	g *index.MaintenanceGrant,
+	drop *parser.DropIndex,
+	dead bool,
+) (concurrentPhase, error) {
 	e := scope.Engine()
-	e.Mu.Lock()
 	auth, err := checkIndexMaintenanceLocked(scope, g, drop)
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return concurrentPhase{}, err
 	}
 	if !dead && e.Visibility.FullXIDLocked(scope.TxRef) != 0 {
-		e.Mu.Unlock()
-		return sqlstate.New("0A000", "DROP INDEX CONCURRENTLY must be first action in transaction")
+		return concurrentPhase{}, sqlstate.New("0A000", "DROP INDEX CONCURRENTLY must be first action in transaction")
 	}
 	if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
-		e.Mu.Unlock()
-		return err
+		return concurrentPhase{}, err
 	}
 	current := g.Descriptors[g.Targets[0].Address]
 	next, definition := *current, *current.SQLIndex
@@ -83,25 +84,35 @@ func publishConcurrentDropIndexFlags(scope *core.StatementScope, g *index.Mainte
 	next.SQLIndex = &definition
 	next.ObjectRevision, err = e.Catalog.RevisionLocked()
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return concurrentPhase{}, err
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-	err = index.StageMaintenance(tablecmds.NewTableHost(e, scope.Op, stage), g, drop)
+	if err := index.StageMaintenance(tablecmds.NewTableHost(e, scope.Op, stage), g, drop); err != nil {
+		return concurrentPhase{stage: stage, auth: auth, next: &next}, err
+	}
+	return concurrentPhase{stage: stage, auth: auth, next: &next}, nil
+}
+
+func publishConcurrentDropIndexFlags(scope *core.StatementScope, g *index.MaintenanceGrant, drop *parser.DropIndex, dead bool) error {
+	e := scope.Engine()
+	e.Mu.Lock()
+	phase, err := stageConcurrentDropIndexFlagsLocked(scope, g, drop, dead)
 	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
+	if phase.stage != nil {
+		defer e.DiscardCatalogStage(phase.stage)
+	}
 	if err != nil {
 		return err
 	}
-	if err := stage.Replace(&next); err != nil {
+	if err := phase.stage.Replace(phase.next); err != nil {
 		return err
 	}
-	if err := e.PublishConcurrentDropIndexPhase(scope, stage, auth.Catalog.Epoch()); err != nil {
+	if err := e.PublishConcurrentDropIndexPhase(scope, phase.stage, phase.auth.Catalog.Epoch()); err != nil {
 		return err
 	}
 	// Publication installed this immutable revision. Never adopt whichever
 	// descriptor happens to occupy the index name after a wait or replacement.
-	g.Descriptors[next.Address()] = &next
+	g.Descriptors[phase.next.Address()] = phase.next
 	return nil
 }
 

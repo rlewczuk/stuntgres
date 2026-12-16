@@ -11,6 +11,12 @@ import (
 	"stuntgres/internal/parser"
 )
 
+type concurrentPhase struct {
+	stage *core.CatalogStage
+	auth  core.AuthorizationView
+	next  *catalog.Relation
+}
+
 func executeConcurrentIndex(scope *core.StatementScope, syntax *parser.CreateIndex, initial *catalog.Relation) (core.Result, error) {
 	scope.IndexProgressPhase("waiting for writers before build")
 	if err := waitIndexWriters(scope, initial.Address()); err != nil {
@@ -68,67 +74,84 @@ func concurrentIndexAuthorityLocked(
 	return index, parent, auth, nil
 }
 
+func prepareConcurrentBuildLocked(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	parent, idx *catalog.Relation,
+	address ids.ObjectAddress,
+	first bool,
+) (concurrentIndexBuildAttempt, uint64, error) {
+	e := scope.Engine()
+	if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	// Every retry captures snapshot ownership with the actual immutable row root.
+	e.Visibility.WithdrawSnapshotLocked(scope.TxRef)
+	safe, err := index.SimpleConcurrentIndex(parent, idx.SQLIndex)
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	xmin, err := e.VisibilitySnapshotLocked(scope.TxRef, safe)
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	store := e.Storage.Relations[parent.Address()]
+	if store == nil {
+		return concurrentIndexBuildAttempt{}, 0, ids.ErrCatalogReplaced
+	}
+	snapshot := *store
+	snapshot.IndexSource = store.IndexIdentity()
+	next, definition := *idx, *idx.SQLIndex
+	definition.Ready = true
+	next.SQLIndex = &definition
+	next.ObjectRevision, err = e.Catalog.RevisionLocked()
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+	stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), address)
+	namespace := auth.Catalog.Get(parent.Namespace()).Name()
+	return concurrentIndexBuildAttempt{
+		scope:     scope,
+		stage:     stage,
+		auth:      &auth,
+		parent:    parent,
+		next:      &next,
+		address:   address,
+		store:     store,
+		snapshot:  &snapshot,
+		namespace: namespace,
+		first:     first,
+	}, xmin, nil
+}
+
+func captureConcurrentIndexBuildLocked(
+	scope *core.StatementScope,
+	syntax *parser.CreateIndex,
+	address ids.ObjectAddress,
+	first bool,
+) (concurrentIndexBuildAttempt, uint64, error) {
+	idx, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
+	if err != nil {
+		return concurrentIndexBuildAttempt{}, 0, err
+	}
+	if idx.SQLIndex.Valid || !idx.SQLIndex.Live || idx.SQLIndex.Ready == first {
+		return concurrentIndexBuildAttempt{}, 0, fmt.Errorf("stuntgres: invalid concurrent index phase")
+	}
+	return prepareConcurrentBuildLocked(scope, auth, parent, idx, address, first)
+}
+
 func publishConcurrentIndexRoot(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress, first bool) (uint64, error) {
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		idx, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		if idx.SQLIndex.Valid || !idx.SQLIndex.Live || idx.SQLIndex.Ready == first {
-			e.Mu.Unlock()
-			return 0, fmt.Errorf("stuntgres: invalid concurrent index phase")
-		}
-		if err = e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		// Every retry captures snapshot ownership with the actual immutable row root.
-		e.Visibility.WithdrawSnapshotLocked(scope.TxRef)
-		safe, err := index.SimpleConcurrentIndex(parent, idx.SQLIndex)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		xmin, err := e.VisibilitySnapshotLocked(scope.TxRef, safe)
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		store := e.Storage.Relations[parent.Address()]
-		if store == nil {
-			e.Mu.Unlock()
-			return 0, ids.ErrCatalogReplaced
-		}
-		snapshot := *store
-		snapshot.IndexSource = store.IndexIdentity()
-		next, definition := *idx, *idx.SQLIndex
-		definition.Ready = true
-		next.SQLIndex = &definition
-		next.ObjectRevision, err = e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return 0, err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), address)
-		namespace := auth.Catalog.Get(parent.Namespace()).Name()
+		attempt, xmin, err := captureConcurrentIndexBuildLocked(scope, syntax, address, first)
 		e.Mu.Unlock()
-		retry, err := runConcurrentIndexBuildAttempt(concurrentIndexBuildAttempt{
-			scope:     scope,
-			stage:     stage,
-			auth:      &auth,
-			parent:    parent,
-			next:      &next,
-			address:   address,
-			store:     store,
-			snapshot:  &snapshot,
-			namespace: namespace,
-			first:     first,
-		})
+		if err != nil {
+			return 0, err
+		}
+		retry, err := runConcurrentIndexBuildAttempt(attempt)
 		if retry {
 			if err := scope.Op.Context().Err(); err != nil {
 				return 0, err
@@ -226,40 +249,45 @@ func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, 
 	return false, err
 }
 
+func stageConcurrentIndexValidLocked(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) (concurrentPhase, error) {
+	e := scope.Engine()
+	index, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	if !index.SQLIndex.Ready || !index.SQLIndex.Live || index.SQLIndex.Valid || e.Storage.IndexRoots[address] == nil {
+		return concurrentPhase{}, fmt.Errorf("stuntgres: invalid concurrent index validity phase")
+	}
+	if err = e.VisibilityWriteLocked(scope.TxRef); err != nil {
+		return concurrentPhase{}, err
+	}
+	next, definition := *index, *index.SQLIndex
+	definition.Valid = true
+	next.SQLIndex = &definition
+	next.ObjectRevision, err = e.Catalog.RevisionLocked()
+	if err != nil {
+		return concurrentPhase{}, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+	stage.Indexes().ParentStorageIdentityOnly = true
+	return concurrentPhase{stage: stage, auth: auth, next: &next}, nil
+}
+
 func publishConcurrentIndexValid(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) error {
 	e := scope.Engine()
 	for {
 		e.Mu.Lock()
-		index, parent, auth, err := concurrentIndexAuthorityLocked(scope, syntax, address)
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		if !index.SQLIndex.Ready || !index.SQLIndex.Live || index.SQLIndex.Valid || e.Storage.IndexRoots[address] == nil {
-			e.Mu.Unlock()
-			return fmt.Errorf("stuntgres: invalid concurrent index validity phase")
-		}
-		if err = e.VisibilityWriteLocked(scope.TxRef); err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		next, definition := *index, *index.SQLIndex
-		definition.Valid = true
-		next.SQLIndex = &definition
-		next.ObjectRevision, err = e.Catalog.RevisionLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
-		stage.Indexes().ParentStorageIdentityOnly = true
+		phase, err := stageConcurrentIndexValidLocked(scope, syntax, address)
 		e.Mu.Unlock()
-		err = stage.Replace(&next)
-		if err == nil {
-			err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
+		if err != nil {
+			return err
 		}
-		e.DiscardCatalogStage(stage)
+		err = phase.stage.Replace(phase.next)
+		if err == nil {
+			err = e.ValidateAndPublishCatalogStage(scope, phase.stage, phase.auth.Catalog.Epoch())
+		}
+		e.DiscardCatalogStage(phase.stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
 			if err := scope.Op.Context().Err(); err != nil {
 				return err

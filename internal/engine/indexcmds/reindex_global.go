@@ -20,6 +20,34 @@ import (
 
 const pgClassOID ids.OID = 1259
 
+type reindexGlobalTargets struct {
+	candidates              []ids.ObjectRef
+	skippedConcurrentSystem bool
+	skippedTablespaceSystem bool
+}
+
+type systemTableIndexes struct {
+	indexRefs  []ids.ObjectRef
+	schemaName string
+	tableName  string
+	vanished   bool
+}
+
+type ordinaryReindexIndexes struct {
+	indexRefs  []ids.ObjectRef
+	parentName string
+	vanished   bool
+}
+
+type ordinaryReindexStage struct {
+	concurrentPhase
+	grant      *index.MaintenanceGrant
+	schemaName string
+	tableName  string
+	vanished   bool
+	empty      bool
+}
+
 func emitReindexInfo(scope *core.StatementScope, message string) {
 	scope.Op.EmitNotice(session.LevelInfo, sqlstate.Error{
 		Severity:            "INFO",
@@ -72,26 +100,27 @@ func reindexSystemCatalog(scope *core.StatementScope, parentOID ids.OID) error {
 	}
 }
 
-func executeReindexGlobal(scope *core.StatementScope, s *parser.Reindex, params index.ReindexParams) (core.Result, error) {
+func admitReindexGlobalLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	params index.ReindexParams,
+) (reindexGlobalTargets, error) {
 	e := scope.Engine()
 	ctx := scope.Op.Context()
-
-	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		return fail(ids.ErrCatalogReplaced)
+		return reindexGlobalTargets{}, ids.ErrCatalogReplaced
 	}
 	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
 	if err != nil {
-		return fail(err)
+		return reindexGlobalTargets{}, err
 	}
 	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
 	if err != nil {
-		return fail(err)
+		return reindexGlobalTargets{}, err
 	}
 	principals, err := auth.Roles.RoleClosure(ctx, auth.State.CurrentUser, true)
 	if err != nil {
-		return fail(err)
+		return reindexGlobalTargets{}, err
 	}
 	hasMaintain := authorization.PredefinedPrivileges(principals)&authorization.MaintainPrivilege != 0
 
@@ -101,57 +130,72 @@ func executeReindexGlobal(scope *core.StatementScope, s *parser.Reindex, params 
 		nsName := s.Name.Parts[0].Text
 		nsAddr = auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: nsName})
 		if nsAddr == (ids.ObjectAddress{}) {
-			return fail(sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, nsName)))
+			return reindexGlobalTargets{}, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, nsName))
 		}
 		ns, ok := auth.Catalog.Namespace(nsAddr)
 		if !ok {
-			return fail(sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, nsName)))
+			return reindexGlobalTargets{}, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, nsName))
 		}
 		if !actor.Superuser && !hasMaintain && !slices.Contains(principals, ns.Owner) {
-			return fail(sqlstate.New("42501", fmt.Sprintf("must be owner of schema %s", nsName)))
+			return reindexGlobalTargets{}, sqlstate.New("42501", fmt.Sprintf("must be owner of schema %s", nsName))
 		}
 	case "database", "system":
 		db, ok := auth.Catalog.Database(auth.Catalog.CatalogOwner().DatabaseAddress())
 		if !ok {
-			return fail(ids.ErrCatalogReplaced)
+			return reindexGlobalTargets{}, ids.ErrCatalogReplaced
 		}
 		dbName := db.Name()
 		if len(s.Name.Parts) > 0 && s.Name.Parts[0].Text != dbName {
-			return fail(sqlstate.New("0A000", "can only reindex the currently open database"))
+			return reindexGlobalTargets{}, sqlstate.New("0A000", "can only reindex the currently open database")
 		}
 		if !actor.Superuser && !hasMaintain && !slices.Contains(principals, db.Owner) {
-			return fail(sqlstate.New("42501", fmt.Sprintf("must be owner of database %s", dbName)))
+			return reindexGlobalTargets{}, sqlstate.New("42501", fmt.Sprintf("must be owner of database %s", dbName))
 		}
 	default:
-		return fail(sqlstate.New("42601", fmt.Sprintf("invalid REINDEX target %q", s.Kind.Text)))
+		return reindexGlobalTargets{}, sqlstate.New("42601", fmt.Sprintf("invalid REINDEX target %q", s.Kind.Text))
 	}
 
 	candidates, skippedConcurrentSystem, skippedTablespaceSystem, err := selectReindexGlobalTargetsLocked(auth, scope.Op.Session.SessionToken, s.Kind.Text, nsAddr, params)
 	if err != nil {
-		return fail(err)
+		return reindexGlobalTargets{}, err
 	}
-	e.Mu.Unlock()
+	return reindexGlobalTargets{
+		candidates:              candidates,
+		skippedConcurrentSystem: skippedConcurrentSystem,
+		skippedTablespaceSystem: skippedTablespaceSystem,
+	}, nil
+}
 
-	if skippedConcurrentSystem {
+func executeReindexGlobal(scope *core.StatementScope, s *parser.Reindex, params index.ReindexParams) (core.Result, error) {
+	e := scope.Engine()
+	ctx := scope.Op.Context()
+
+	e.Mu.Lock()
+	targets, err := admitReindexGlobalLocked(scope, s, params)
+	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
+
+	if targets.skippedConcurrentSystem {
 		emitReindexWarning(scope, "0A000", "cannot reindex system catalogs concurrently, skipping all", "")
 	}
-	if skippedTablespaceSystem {
+	if targets.skippedTablespaceSystem {
 		emitReindexWarning(scope, "42501", "cannot move system relations, skipping all", "")
 	}
 
-	for _, targetRef := range candidates {
+	for _, targetRef := range targets.candidates {
 		if err := ctx.Err(); err != nil {
 			return core.Result{}, err
 		}
 		checkpoint := e.Locks.Checkpoint(scope.LockTicket)
 		e.Mu.Lock()
-		if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-			e.Mu.Unlock()
-			return core.Result{}, ids.ErrCatalogReplaced
-		}
-		d, ok := e.Catalog.State.Relation(targetRef.Address)
+		d, err := reindexGlobalTargetLocked(scope, targetRef)
 		e.Mu.Unlock()
-		if !ok {
+		if err != nil {
+			return core.Result{}, err
+		}
+		if d == nil {
 			continue
 		}
 		var targetErr error
@@ -171,6 +215,18 @@ func executeReindexGlobal(scope *core.StatementScope, s *parser.Reindex, params 
 
 	scope.CompleteUtility()
 	return core.Result{}, nil
+}
+
+func reindexGlobalTargetLocked(scope *core.StatementScope, targetRef ids.ObjectRef) (*catalog.Relation, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return nil, ids.ErrCatalogReplaced
+	}
+	d, ok := e.Catalog.State.Relation(targetRef.Address)
+	if !ok {
+		return nil, nil
+	}
+	return d, nil
 }
 
 func selectReindexGlobalTargetsLocked(
@@ -235,6 +291,37 @@ func selectReindexGlobalTargetsLocked(
 	return targets, skippedConcurrentSystem, skippedTablespaceSystem, nil
 }
 
+func collectSystemTableIndexesLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentRef ids.ObjectRef,
+) (systemTableIndexes, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return systemTableIndexes{}, ids.ErrCatalogReplaced
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return systemTableIndexes{}, err
+	}
+	parent, ok := auth.Catalog.Relation(parentRef.Address)
+	if !ok {
+		return systemTableIndexes{vanished: true}, nil
+	}
+	var indexRefs []ids.ObjectRef
+	for addr, idx := range auth.Catalog.Relations() {
+		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+			continue
+		}
+		indexRefs = append(indexRefs, auth.Ref(addr))
+	}
+	return systemTableIndexes{
+		indexRefs:  indexRefs,
+		schemaName: auth.Catalog.Get(parent.Namespace()).Name(),
+		tableName:  parent.Name(),
+	}, nil
+}
+
 func reindexGlobalSystemTable(
 	scope *core.StatementScope,
 	parentRef ids.ObjectRef,
@@ -247,31 +334,17 @@ func reindexGlobalSystemTable(
 		return err
 	}
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	collected, err := collectSystemTableIndexesLocked(scope, s, parentRef)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	parent, ok := auth.Catalog.Relation(parentRef.Address)
-	if !ok {
-		e.Mu.Unlock()
+	if collected.vanished {
 		e.Locks.Restore(scope.LockTicket, checkpoint)
 		return nil
 	}
-	var indexRefs []ids.ObjectRef
-	for addr, idx := range auth.Catalog.Relations() {
-		if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-			continue
-		}
-		indexRefs = append(indexRefs, auth.Ref(addr))
-	}
-	schemaName := auth.Catalog.Get(parent.Namespace()).Name()
-	tableName := parent.Name()
-	e.Mu.Unlock()
+	indexRefs := collected.indexRefs
+	schemaName, tableName := collected.schemaName, collected.tableName
 
 	slices.SortFunc(indexRefs, ids.CompareRefObjectID)
 	for _, ref := range indexRefs {
@@ -300,6 +373,123 @@ func reindexGlobalSystemTable(
 	return nil
 }
 
+func collectOrdinaryReindexIndexesLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentRef ids.ObjectRef,
+	singleIdxRef ids.ObjectRef,
+	params index.ReindexParams,
+) (ordinaryReindexIndexes, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return ordinaryReindexIndexes{}, ids.ErrCatalogReplaced
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return ordinaryReindexIndexes{}, err
+	}
+	parent, ok := auth.Catalog.Relation(parentRef.Address)
+	if !ok {
+		return ordinaryReindexIndexes{vanished: true}, nil
+	}
+	if params.HasTablespace {
+		tsAddr := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
+		if tsAddr.ObjectID == 1664 {
+			return ordinaryReindexIndexes{}, sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
+		}
+	}
+	var indexRefs []ids.ObjectRef
+	if singleIdxRef != (ids.ObjectRef{}) {
+		if _, exists := auth.Catalog.Relation(singleIdxRef.Address); !exists {
+			return ordinaryReindexIndexes{vanished: true}, nil
+		}
+		indexRefs = []ids.ObjectRef{singleIdxRef}
+	} else {
+		for addr, idx := range auth.Catalog.Relations() {
+			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+				continue
+			}
+			indexRefs = append(indexRefs, auth.Ref(addr))
+		}
+	}
+	return ordinaryReindexIndexes{
+		indexRefs:  indexRefs,
+		parentName: parent.Name(),
+	}, nil
+}
+
+func stageOrdinaryReindexLocked(
+	scope *core.StatementScope,
+	s *parser.Reindex,
+	parentRef ids.ObjectRef,
+	singleIdxRef ids.ObjectRef,
+	indexRefs []ids.ObjectRef,
+) (ordinaryReindexStage, error) {
+	e := scope.Engine()
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return ordinaryReindexStage{}, ids.ErrCatalogReplaced
+	}
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return ordinaryReindexStage{}, err
+	}
+	parent, ok := auth.Catalog.Relation(parentRef.Address)
+	if !ok {
+		return ordinaryReindexStage{vanished: true}, nil
+	}
+	g := &index.MaintenanceGrant{
+		Parents:     []ids.ObjectRef{parentRef},
+		Descriptors: map[ids.ObjectAddress]*catalog.Relation{parentRef.Address: parent},
+	}
+	if singleIdxRef == (ids.ObjectRef{}) {
+		for _, ref := range indexRefs {
+			idx, exists := auth.Catalog.Relation(ref.Address)
+			if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+				continue
+			}
+			g.Indexes = append(g.Indexes, ref)
+			g.Descriptors[ref.Address] = idx
+		}
+		if len(g.Indexes) == 0 {
+			return ordinaryReindexStage{empty: true}, nil
+		}
+	} else {
+		idx, exists := auth.Catalog.Relation(singleIdxRef.Address)
+		if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
+			return ordinaryReindexStage{vanished: true}, nil
+		}
+		g.Indexes = []ids.ObjectRef{singleIdxRef}
+		g.Descriptors[singleIdxRef.Address] = idx
+	}
+	schemaName := auth.Catalog.Get(parent.Namespace()).Name()
+	tableName := parent.Name()
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Indexes().Output = scope.Output
+	if err := index.StageMaintenance(tablecmds.NewTableHost(e, scope.Op, stage), g, s); err != nil {
+		return ordinaryReindexStage{
+			concurrentPhase: concurrentPhase{stage: stage, auth: auth},
+			grant:           g,
+			schemaName:      schemaName,
+			tableName:       tableName,
+		}, err
+	}
+	for _, ref := range g.Indexes {
+		idx := g.Descriptors[ref.Address]
+		if stage.Indexes().Progress.Observer == nil {
+			stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(idx.SQLIndex.Parent, idx.Address())
+			scope.IndexProgressCommand("REINDEX", idx.Address().ObjectID)
+			stage.Indexes().Progress.Targets = make(map[ids.ObjectAddress]ids.ObjectAddress, len(g.Indexes))
+		}
+		stage.Indexes().Progress.Targets[idx.Address()] = idx.SQLIndex.Parent
+	}
+	return ordinaryReindexStage{
+		concurrentPhase: concurrentPhase{stage: stage, auth: auth},
+		grant:           g,
+		schemaName:      schemaName,
+		tableName:       tableName,
+	}, nil
+}
+
 func reindexSingleTableOrdinary(
 	scope *core.StatementScope,
 	parentRef ids.ObjectRef,
@@ -314,52 +504,20 @@ func reindexSingleTableOrdinary(
 		return err
 	}
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	collected, err := collectOrdinaryReindexIndexesLocked(scope, s, parentRef, singleIdxRef, params)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	parent, ok := auth.Catalog.Relation(parentRef.Address)
-	if !ok {
-		e.Mu.Unlock()
+	if collected.vanished {
 		e.Locks.Restore(scope.LockTicket, checkpoint)
 		if global {
 			return nil
 		}
 		return ids.ErrCatalogReplaced
 	}
-	if params.HasTablespace {
-		tsAddr := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: params.Tablespace})
-		if tsAddr.ObjectID == 1664 {
-			e.Mu.Unlock()
-			return sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
-		}
-	}
-	var indexRefs []ids.ObjectRef
-	if singleIdxRef != (ids.ObjectRef{}) {
-		if _, exists := auth.Catalog.Relation(singleIdxRef.Address); !exists {
-			e.Mu.Unlock()
-			e.Locks.Restore(scope.LockTicket, checkpoint)
-			if global {
-				return nil
-			}
-			return ids.ErrCatalogReplaced
-		}
-		indexRefs = []ids.ObjectRef{singleIdxRef}
-	} else {
-		for addr, idx := range auth.Catalog.Relations() {
-			if idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-				continue
-			}
-			indexRefs = append(indexRefs, auth.Ref(addr))
-		}
-	}
-	parentName := parent.Name()
-	e.Mu.Unlock()
+	indexRefs := collected.indexRefs
+	parentName := collected.parentName
 
 	if len(indexRefs) == 0 {
 		e.Locks.Restore(scope.LockTicket, checkpoint)
@@ -382,92 +540,44 @@ func reindexSingleTableOrdinary(
 	}
 
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	auth, err = e.StatementAuthorizationLocked(scope.Op, s)
+	phase, err := stageOrdinaryReindexLocked(scope, s, parentRef, singleIdxRef, indexRefs)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
+		if phase.stage != nil {
+			e.DiscardCatalogStage(phase.stage)
+			return index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: scope.Op, CatalogStage: phase.stage}, phase.auth, err)
+		}
 		return err
 	}
-	parent, ok = auth.Catalog.Relation(parentRef.Address)
-	if !ok {
-		e.Mu.Unlock()
+	if phase.vanished {
 		e.Locks.Restore(scope.LockTicket, checkpoint)
 		if global {
 			return nil
 		}
 		return ids.ErrCatalogReplaced
 	}
-	g := &index.MaintenanceGrant{
-		Parents:     []ids.ObjectRef{parentRef},
-		Descriptors: map[ids.ObjectAddress]*catalog.Relation{parentRef.Address: parent},
+	if phase.empty {
+		e.Locks.Restore(scope.LockTicket, checkpoint)
+		return nil
 	}
-	if singleIdxRef == (ids.ObjectRef{}) {
-		for _, ref := range indexRefs {
-			idx, exists := auth.Catalog.Relation(ref.Address)
-			if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-				continue
-			}
-			g.Indexes = append(g.Indexes, ref)
-			g.Descriptors[ref.Address] = idx
-		}
-		if len(g.Indexes) == 0 {
-			e.Mu.Unlock()
-			e.Locks.Restore(scope.LockTicket, checkpoint)
-			return nil
-		}
-	} else {
-		idx, exists := auth.Catalog.Relation(singleIdxRef.Address)
-		if !exists || idx.SQLIndex == nil || idx.SQLIndex.Parent != parentRef.Address {
-			e.Mu.Unlock()
-			e.Locks.Restore(scope.LockTicket, checkpoint)
-			if global {
-				return nil
-			}
-			return ids.ErrCatalogReplaced
-		}
-		g.Indexes = []ids.ObjectRef{singleIdxRef}
-		g.Descriptors[singleIdxRef.Address] = idx
-	}
-	schemaName := auth.Catalog.Get(parent.Namespace()).Name()
-	tableName := parent.Name()
-	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-	stage.Indexes().Output = scope.Output
-	if err := index.StageMaintenance(tablecmds.NewTableHost(e, scope.Op, stage), g, s); err != nil {
-		e.Mu.Unlock()
-		e.DiscardCatalogStage(stage)
-		return index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}, auth, err)
-	}
-	for _, ref := range g.Indexes {
-		idx := g.Descriptors[ref.Address]
-		if stage.Indexes().Progress.Observer == nil {
-			stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(idx.SQLIndex.Parent, idx.Address())
-			scope.IndexProgressCommand("REINDEX", idx.Address().ObjectID)
-			stage.Indexes().Progress.Targets = make(map[ids.ObjectAddress]ids.ObjectAddress, len(g.Indexes))
-		}
-		stage.Indexes().Progress.Targets[idx.Address()] = idx.SQLIndex.Parent
-	}
-	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
+	defer e.DiscardCatalogStage(phase.stage)
 
-	validated, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
+	validated, err := e.ValidateCatalogStage(scope.Op.Context(), phase.stage)
 	if err == nil {
-		err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+		err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: phase.auth.Catalog.Epoch()})
 	}
 	e.Locks.Restore(scope.LockTicket, checkpoint)
 	if err != nil {
 		return err
 	}
-	for _, ref := range g.Indexes {
+	for _, ref := range phase.grant.Indexes {
 		scope.RecordDDLCommand("REINDEX", ref.Address)
 		if params.Verbose {
-			emitReindexInfo(scope, fmt.Sprintf(`index "%s" was reindexed`, g.Descriptors[ref.Address].Name()))
+			emitReindexInfo(scope, fmt.Sprintf(`index "%s" was reindexed`, phase.grant.Descriptors[ref.Address].Name()))
 		}
 	}
 	if global && params.Verbose {
-		emitReindexInfo(scope, fmt.Sprintf(`table "%s.%s" was reindexed`, schemaName, tableName))
+		emitReindexInfo(scope, fmt.Sprintf(`table "%s.%s" was reindexed`, phase.schemaName, phase.tableName))
 	}
 	return nil
 }
