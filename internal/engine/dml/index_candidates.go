@@ -12,38 +12,56 @@ import (
 // The insertion producer has already materialized every checked index in order.
 // Staging validates exact produced-data authority and never invokes index SQL.
 func validateIndexCandidates(h Host, ref ids.ObjectRef, batch *index.WriteBatch) error {
+	_, err := validateIndexCandidatesWithBinding(h, ref, batch, nil)
+	return err
+}
+
+// validateIndexCandidatesWithBinding validates the batch against the active
+// binding, keeping an explicit same-ref binding (even a stale one) so the
+// stage window can report it stale, and syncing the active binding into the
+// per-address cache.
+func validateIndexCandidatesWithBinding(
+	h Host,
+	ref ids.ObjectRef,
+	batch *index.WriteBatch,
+	binding *index.UniqueWriteBinding,
+) (*index.UniqueWriteBinding, error) {
 	if len(batch.Values) == 0 {
-		return nil
+		storeUniqueBinding(h.Command(), ref, binding)
+		return binding, nil
 	}
-	binding := h.Command().UniqueBinding
+	if binding == nil {
+		binding = h.Command().IndexBindings[ref.Address]
+	}
 	if binding == nil || binding.Ref != ref {
 		var err error
 		binding, err = BindUniqueWrite(h, ref)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
+	storeUniqueBinding(h.Command(), ref, binding)
 	if !binding.Checked {
-		return nil
+		return binding, nil
 	}
 	for i := range batch.Values {
 		outputs := batch.Candidate(i).Indexes
 		for j := range binding.Keys {
 			idx := binding.Keys[j].Index
 			if output, exists := outputs[idx.Address()]; !exists || !index.OutputMatches(output, idx) {
-				return ids.ErrCatalogReplaced
+				return binding, ids.ErrCatalogReplaced
 			}
 		}
 		for j := range binding.Insertion {
 			insertion := &binding.Insertion[j]
 			if insertion.Unique == nil {
 				if output, exists := outputs[insertion.Index.Address()]; !exists || !index.OutputMatches(output, insertion.Index) {
-					return ids.ErrCatalogReplaced
+					return binding, ids.ErrCatalogReplaced
 				}
 			}
 		}
 	}
-	return nil
+	return binding, nil
 }
 
 // ExistingUniqueOutput is an existing row's membership and key on bound's

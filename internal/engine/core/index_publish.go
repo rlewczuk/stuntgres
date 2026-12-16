@@ -185,7 +185,7 @@ func (s *StatementScope) captureIndexExpressionInputLocked(changes *session.Jour
 	view := e.PrivateCatalogLocked(changes)
 	input := s.Input
 	var programmeAuth AuthorizationView
-	if len(s.Domains.PreparedChecks) != 0 || len(s.receipts.routinePrograms) != 0 || len(s.IndexBindings) != 0 || len(s.receipts.sepgsqlObservations) != 0 {
+	if len(s.Domains.PreparedChecks) != 0 || len(s.receipts.routinePrograms) != 0 || s.hasCheckedIndexBindings() || len(s.receipts.sepgsqlObservations) != 0 {
 		var err error
 		programmeAuth, err = s.writeAuthorizationLocked(e)
 		if err != nil {

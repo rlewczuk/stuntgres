@@ -236,7 +236,7 @@ type foreignKeyEffectAdmission struct {
 }
 
 func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalog.Read) bool {
-	if binding := s.UniqueBinding; binding != nil && binding.Ref == ref && binding.Catalog == view.State() {
+	if binding := s.IndexBindings[ref.Address]; binding != nil && binding.Ref == ref && binding.Catalog == view.State() {
 		if parent, ok := view.Relation(ref.Address); ok && binding.Parent == parent {
 			return binding.ConstraintEffectsRelevant
 		}

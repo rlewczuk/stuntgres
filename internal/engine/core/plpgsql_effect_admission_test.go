@@ -44,7 +44,6 @@ func TestPLExceptionRoutedEffectAdmission(t *testing.T) {
 	// the single-target discovery memo, whose path scans catalog descriptors.
 	for range 4 {
 		for i, group := range state.Order {
-			scope.UniqueBinding = group.Unique
 			binding, err := dml.BindUniqueWrite(scope.WriteHost(), group.Ref)
 			if err != nil || binding != original[i] || core.ScopeForeignEffectRelevant(scope, group.Ref, view) || core.ForeignEffectAdmissionCatalog(core.StatementMutationEffectAdmissionRef(&scope.StatementMutation)) != nil {
 				t.Fatal("alternation discarded retained physical admission", err)
@@ -61,7 +60,6 @@ func TestPLExceptionRoutedEffectAdmission(t *testing.T) {
 		t.Fatal("catalog invalidation witness did not publish a new root")
 	}
 	for i, group := range state.Order {
-		scope.UniqueBinding = original[i]
 		core.SetStatementMutationEffectAdmission(&scope.StatementMutation, core.NewForeignEffectAdmission(core.ForeignEffectAdmissionFields{}))
 		if core.ScopeForeignEffectRelevant(scope, group.Ref, current) || core.ForeignEffectAdmissionCatalog(core.StatementMutationEffectAdmissionRef(&scope.StatementMutation)) != current.State() || core.ForeignEffectAdmissionRef(core.StatementMutationEffectAdmissionRef(&scope.StatementMutation)) != group.Ref {
 			t.Fatal("stale catalog binding bypassed current-authority classification")
@@ -79,7 +77,7 @@ func TestPLExceptionRoutedEffectAdmission(t *testing.T) {
 	// A current binding of the other destination is not this destination's
 	// authority, even though both happen to have irrelevant constraints.
 	first, second := state.Order[0], state.Order[1]
-	scope.UniqueBinding = second.Unique
+	scope.IndexBindings[first.Ref.Address] = second.Unique
 	core.SetStatementMutationEffectAdmission(&scope.StatementMutation, core.NewForeignEffectAdmission(core.ForeignEffectAdmissionFields{}))
 	if core.ScopeForeignEffectRelevant(scope, first.Ref, current) || core.ForeignEffectAdmissionRef(core.StatementMutationEffectAdmissionRef(&scope.StatementMutation)) != first.Ref || core.ForeignEffectAdmissionCatalog(core.StatementMutationEffectAdmissionRef(&scope.StatementMutation)) != current.State() {
 		t.Fatal("relevance reused a different physical reference")

@@ -39,9 +39,11 @@ func flushCopyInsertion(state *copyInsertionState, h Host, b analyze.Binding, ro
 		if group == nil {
 			_, err = AdmitInsertProducer(evaluation.Context, h, b, &candidate, rows.Prefix(position), evaluation)
 		} else {
-			command.UniqueBinding = group.Unique
-			err = CheckUniqueRow(evaluation.Context, h, group.Ref, &candidate, nil, group.Rows)
-			group.Unique = command.UniqueBinding
+			var binding *index.UniqueWriteBinding
+			binding, err = checkUniqueRowWithBinding(evaluation.Context, h, group.Ref, &candidate, nil, group.Rows, group.Unique)
+			if binding != nil {
+				group.Unique = binding
+			}
 			if err == nil {
 				group.Rows.Append(candidate)
 			}

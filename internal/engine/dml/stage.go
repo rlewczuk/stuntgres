@@ -12,26 +12,31 @@ import (
 
 // revalidateIndexRows rebinds after a stale unique binding, readmits the
 // statement's programs and reprobes every row of batch.
-func revalidateIndexRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.RowVersion, batch *index.WriteBatch) error {
+func revalidateIndexRows(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	old []storage.RowVersion,
+	batch *index.WriteBatch,
+	binding *index.UniqueWriteBinding,
+) (*index.UniqueWriteBinding, error) {
 	c := h.Command()
-	prior := c.UniqueBinding
-	if prior != nil && prior.Ref != ref {
-		prior = c.IndexBindings[ref.Address]
-	}
-	binding, err := BindUniqueWrite(h, ref)
+	prior := c.IndexBindings[ref.Address]
+	next, err := bindUniqueWrite(h, ref, binding)
 	if err != nil {
-		return err
+		return binding, err
 	}
+	binding = next
 	purpose := index.ProbeRuntime
 	if binding.Checked || prior != nil && prior.Checked {
 		purpose = index.ProbeRevalidation
 		if prior != nil && !index.SameRelationRowShape(prior.Parent, binding.Parent) {
-			return ids.ErrCatalogReplaced
+			return binding, ids.ErrCatalogReplaced
 		}
 	}
 	if prior != nil {
 		if err := h.ReadmitRevalidation(prior, binding); err != nil {
-			return err
+			return binding, err
 		}
 	}
 	for i := range batch.Values {
@@ -40,16 +45,19 @@ func revalidateIndexRows(ctx context.Context, h Host, ref ids.ObjectRef, old []s
 		if old != nil {
 			excluded = old[:i+1]
 		}
-		conflict, err := ProbeUniqueRow(ctx, h, ref, &candidate, excluded, batch.Prefix(i), nil, purpose)
+		conflict, next, err := probeUniqueRowWithBinding(ctx, h, ref, &candidate, excluded, batch.Prefix(i), nil, purpose, binding)
+		if next != nil {
+			binding = next
+		}
 		if err != nil {
-			return err
+			return binding, err
 		}
 		if conflict.Index != nil {
-			return conflict.Diagnostic(h, ref)
+			return binding, conflict.Diagnostic(h, ref)
 		}
 		batch.Set(i, candidate)
 	}
-	return nil
+	return binding, nil
 }
 
 // ApplyValidated stages a validated insert batch: SQL producers validate
@@ -57,36 +65,46 @@ func revalidateIndexRows(ctx context.Context, h Host, ref ids.ObjectRef, old []s
 // transfers the completed immutable batch, through the StageInsert window.
 // After a stale unique binding it revalidates the batch and retries.
 func ApplyValidated(ctx context.Context, h Host, ref ids.ObjectRef, batch index.WriteBatch) error {
-	_, err := applyValidated(ctx, h, ref, batch)
+	_, _, err := applyValidatedWithBinding(ctx, h, ref, batch, nil)
 	return err
 }
 
-// applyValidated is ApplyValidated returning the batch actually staged: a
-// stale DO NOTHING revalidation may drop rows that conflict under the new
-// binding, and callers that count or capture the rows must use this batch.
-func applyValidated(ctx context.Context, h Host, ref ids.ObjectRef, batch index.WriteBatch) (index.WriteBatch, error) {
+// applyValidatedWithBinding is ApplyValidated returning the batch actually
+// staged and the active binding: a stale DO NOTHING revalidation may drop
+// rows that conflict under the new binding, and partition groups must retain
+// the binding they used.
+func applyValidatedWithBinding(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	batch index.WriteBatch,
+	binding *index.UniqueWriteBinding,
+) (index.WriteBatch, *index.UniqueWriteBinding, error) {
 	if err := h.Active(); err != nil {
-		return index.WriteBatch{}, err
+		return index.WriteBatch{}, binding, err
 	}
 	for {
-		if err := validateIndexCandidates(h, ref, &batch); err != nil {
-			return index.WriteBatch{}, err
+		var err error
+		binding, err = validateIndexCandidatesWithBinding(h, ref, &batch, binding)
+		if err != nil {
+			return index.WriteBatch{}, binding, err
 		}
 		stale, err := h.StageInsert(ref, batch)
 		if err != nil {
-			return index.WriteBatch{}, err
+			return index.WriteBatch{}, binding, err
 		}
 		if !stale {
-			return batch, nil
+			return batch, binding, nil
 		}
 		if c := h.Command(); c.InsertConflict != nil && c.InsertConflict.Update == nil {
-			batch, err = revalidateConflictRows(ctx, h, ref, batch)
+			batch, binding, err = revalidateConflictRows(ctx, h, ref, batch, binding)
 			if err != nil {
-				return index.WriteBatch{}, err
+				return index.WriteBatch{}, binding, err
 			}
 		} else {
-			if err := revalidateIndexRows(ctx, h, ref, nil, &batch); err != nil {
-				return index.WriteBatch{}, err
+			binding, err = revalidateIndexRows(ctx, h, ref, nil, &batch, binding)
+			if err != nil {
+				return index.WriteBatch{}, binding, err
 			}
 		}
 	}
@@ -138,8 +156,11 @@ func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.R
 			return -1, err
 		}
 	}
+	var binding *index.UniqueWriteBinding
 	for {
-		if err := validateIndexCandidates(h, ref, &batch); err != nil {
+		var err error
+		binding, err = validateIndexCandidatesWithBinding(h, ref, &batch, binding)
+		if err != nil {
 			return -1, err
 		}
 		result, err := h.StageReplacement(ref, old, batch, modes, lane)
@@ -152,7 +173,8 @@ func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.R
 		if !result.IndexStale {
 			return -1, nil
 		}
-		if err := revalidateIndexRows(ctx, h, ref, old, &batch); err != nil {
+		binding, err = revalidateIndexRows(ctx, h, ref, old, &batch, binding)
+		if err != nil {
 			return -1, err
 		}
 	}

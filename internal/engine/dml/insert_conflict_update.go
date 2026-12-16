@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
@@ -35,6 +36,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 	state := command.PartitionInsert
 	partitioned := state != nil
 	var destination *catalog.Relation
+	var group *partition.InsertGroup
 	var leafLayout []int
 	if partitioned {
 		destination = state.Destination
@@ -44,6 +46,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 		leafRef = partitionLeafRef(namedRef, destination)
 		leafLayout = partitionTargetToLeafLayout(state, destination)
 		physicalCandidate.Values = partitionPhysicalRow(state, destination, namedProposal)
+		group = state.Groups[destination.Address()]
 	}
 	var accepted []storage.RowVersion
 	if command.InsertReturning != nil && returningHasPhysicalHeaders(command.InsertReturning.Binding.Returning) {
@@ -53,16 +56,38 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 		if err := evaluation.Context.Err(); err != nil {
 			return err
 		}
-		hit, err := ProbeUniqueRow(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, c, index.ProbeRuntime)
+		var binding *index.UniqueWriteBinding
+		if group != nil {
+			binding = group.Unique
+		} else {
+			var err error
+			binding, err = BindUniqueWrite(h, leafRef)
+			if err != nil {
+				return err
+			}
+		}
+		hit, next, err := probeUniqueRowWithBinding(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, c, index.ProbeRuntime, binding)
+		if next != nil {
+			binding = next
+		}
+		if group != nil && binding != nil {
+			group.Unique = binding
+		}
 		if err != nil {
 			return err
 		}
 		if hit.Index == nil {
-			other, err := ProbeUniqueRow(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, nil, index.ProbeRuntime)
+			other, next, err := probeUniqueRowWithBinding(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, nil, index.ProbeRuntime, binding)
+			if next != nil {
+				binding = next
+			}
+			if group != nil && binding != nil {
+				group.Unique = binding
+			}
 			if err != nil {
 				return err
 			}
-			if c.Catalog != command.UniqueBinding.Catalog {
+			if c.Catalog != binding.Catalog {
 				journal.RestoreDelta()
 				discardExclusion(h, &physicalCandidate)
 				continue
@@ -127,7 +152,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			if leafLayout != nil {
 				slot = leafLayout[slot]
 			}
-			for _, key := range command.UniqueBinding.KeySlots {
+			for _, key := range binding.KeySlots {
 				if slot == key {
 					mode = lock.ForUpdate
 				}
@@ -146,7 +171,13 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			continue
 		}
 		// Reacquire row -> key, and demand the same physical identity under both.
-		checked, err := ProbeUniqueRow(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, c, index.ProbeRuntime)
+		checked, next, err := probeUniqueRowWithBinding(evaluation.Context, h, leafRef, &physicalCandidate, nil, index.WriteBatch{}, c, index.ProbeRuntime, binding)
+		if next != nil {
+			binding = next
+		}
+		if group != nil && binding != nil {
+			group.Unique = binding
+		}
 		if err != nil {
 			return err
 		}
@@ -293,7 +324,11 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				actionMode = lock.MultiUpdateAction
 			}
 			replacement := index.WriteCandidate{Values: physicalNew}
-			if err := CheckUniqueRow(evaluation.Context, h, leafRef, &replacement, []storage.RowVersion{old}, index.WriteBatch{}); err != nil {
+			binding, err = checkUniqueRowWithBinding(evaluation.Context, h, leafRef, &replacement, []storage.RowVersion{old}, index.WriteBatch{}, binding)
+			if group != nil && binding != nil {
+				group.Unique = binding
+			}
+			if err != nil {
 				return err
 			}
 			namedBinding.ViewWrite = view.ViewWriteSlotOf(command.ViewWrite)

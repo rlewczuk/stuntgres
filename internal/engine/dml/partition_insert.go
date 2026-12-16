@@ -136,14 +136,18 @@ func checkInsertUniqueRow(ctx context.Context, h Host, ref ids.ObjectRef, candid
 		return CheckUniqueRow(ctx, h, ref, candidate, nil, prefix)
 	}
 	group := command.partitionInsertionGroup(ref)
-	command.UniqueBinding = group.Unique
+	binding := group.Unique
 	candidate.Values = command.PartitionStoredRow(candidate.Values)
 	if command.PartitionInsert.Destination.RelationKind != catalog.ForeignRelation {
-		if err := CheckUniqueRow(ctx, h, group.Ref, candidate, nil, group.Rows); err != nil {
+		var err error
+		binding, err = checkUniqueRowWithBinding(ctx, h, group.Ref, candidate, nil, group.Rows, binding)
+		if binding != nil {
+			group.Unique = binding
+		}
+		if err != nil {
 			return err
 		}
 	}
-	group.Unique = command.UniqueBinding
 	group.Rows.Append(*candidate)
 	return nil
 }
@@ -188,8 +192,10 @@ func ApplyInsertValidated(ctx context.Context, h Host, ref ids.ObjectRef, rows i
 			count += int(inserted)
 			continue
 		}
-		command.UniqueBinding = group.Unique
-		staged, err := applyValidated(ctx, h, group.Ref, group.Rows)
+		staged, binding, err := applyValidatedWithBinding(ctx, h, group.Ref, group.Rows, group.Unique)
+		if binding != nil {
+			group.Unique = binding
+		}
 		if err != nil {
 			return 0, err
 		}

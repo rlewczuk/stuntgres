@@ -15,31 +15,43 @@ import (
 )
 
 // BindUniqueWrite returns the active command's unique write binding of ref,
-// reusing a current one or building it against the private catalog and
+// reusing a current cached one or building it against the private catalog and
 // capturing its authority. It locks briefly and never waits; the caller
 // holds nothing.
 func BindUniqueWrite(h Host, ref ids.ObjectRef) (*index.UniqueWriteBinding, error) {
+	return bindUniqueWrite(h, ref, nil)
+}
+
+// bindUniqueWrite resolves ref's active binding: an explicit binding when it
+// still matches the parent and catalog, else the cached binding, else a fresh
+// binding inheriting consumed programs from the replaced one. The resolved
+// binding is stored in the per-address cache.
+func bindUniqueWrite(h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding) (*index.UniqueWriteBinding, error) {
 	c := h.Command()
 retry:
 	parent, view, err := h.UniqueParent(ref)
 	if err != nil {
 		return nil, err
 	}
-	if b := c.UniqueBinding; b != nil && b.Ref == ref && b.Parent == parent && b.Catalog == view.State() {
-		return b, nil
+	if binding != nil && binding.Ref == ref && binding.Parent == parent && binding.Catalog == view.State() {
+		storeUniqueBinding(c, ref, binding)
+		return binding, nil
 	}
 	if b := c.IndexBindings[ref.Address]; b != nil && b.Ref == ref && b.Parent == parent && b.Catalog == view.State() {
-		c.UniqueBinding = b
 		return b, nil
 	}
-	if overlay := c.WriteOverlay(); overlay != nil && c.UniqueBinding != nil && c.UniqueBinding.Ref == ref {
+	old := binding
+	if old == nil || old.Ref != ref {
+		old = c.IndexBindings[ref.Address]
+	}
+	if overlay := c.WriteOverlay(); overlay != nil && old != nil && old.Ref == ref {
 		overlay.Overlays = nil
 	}
 	b, err := index.BuildUniqueWriteBinding(ref, parent, view)
 	if err != nil {
 		return nil, err
 	}
-	if err := b.InheritConsumedPrograms(c.IndexBindings[ref.Address]); err != nil {
+	if err := b.InheritConsumedPrograms(old); err != nil {
 		return nil, err
 	}
 	if b.Checked {
@@ -51,14 +63,20 @@ retry:
 			goto retry
 		}
 	}
-	c.UniqueBinding = b
-	if b.Checked {
-		if c.IndexBindings == nil {
-			c.IndexBindings = make(map[ids.ObjectAddress]*index.UniqueWriteBinding)
-		}
-		c.IndexBindings[ref.Address] = b
-	}
+	storeUniqueBinding(c, ref, b)
 	return b, nil
+}
+
+// storeUniqueBinding keeps the per-address cache synced to the active binding
+// of ref so later probes, index validation and stage windows observe it.
+func storeUniqueBinding(c *Command, ref ids.ObjectRef, binding *index.UniqueWriteBinding) {
+	if binding == nil || binding.Ref != ref {
+		return
+	}
+	if c.IndexBindings == nil {
+		c.IndexBindings = make(map[ids.ObjectAddress]*index.UniqueWriteBinding)
+	}
+	c.IndexBindings[ref.Address] = binding
 }
 
 // bindingEvaluation is the evaluation context of b's key programs: the
@@ -168,19 +186,34 @@ func CheckUniqueRow(
 	excluded []storage.RowVersion,
 	prefix index.WriteBatch,
 ) error {
+	_, err := checkUniqueRowWithBinding(ctx, h, ref, candidate, excluded, prefix, nil)
+	return err
+}
+
+// checkUniqueRowWithBinding is CheckUniqueRow with an explicit active binding,
+// returning the binding used or resolved so its owner can keep it.
+func checkUniqueRowWithBinding(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	prefix index.WriteBatch,
+	binding *index.UniqueWriteBinding,
+) (*index.UniqueWriteBinding, error) {
 	if excluded == nil && h.Command().InsertConflict == nil {
 		if err := h.StageInsertAttempt(ref, candidate); err != nil {
-			return err
+			return binding, err
 		}
 	}
-	conflict, err := ProbeUniqueRow(ctx, h, ref, candidate, excluded, prefix, nil, index.ProbeRuntime)
+	conflict, binding, err := probeUniqueRowWithBinding(ctx, h, ref, candidate, excluded, prefix, nil, index.ProbeRuntime, binding)
 	if err != nil {
-		return err
+		return binding, err
 	}
 	if conflict.Index != nil {
-		return conflict.Diagnostic(h, ref)
+		return binding, conflict.Diagnostic(h, ref)
 	}
-	return nil
+	return binding, nil
 }
 
 // snapshotStable reports whether the statement's isolation keeps one
@@ -205,19 +238,37 @@ func ProbeUniqueRow(
 	action *InsertConflictState,
 	purpose index.ProbePurpose,
 ) (uniqueConflict, error) {
+	conflict, _, err := probeUniqueRowWithBinding(ctx, h, ref, candidate, excluded, prefix, action, purpose, nil)
+	return conflict, err
+}
+
+// probeUniqueRowWithBinding is ProbeUniqueRow with an explicit active binding,
+// returning the binding used or resolved (also on errors after it is known).
+func probeUniqueRowWithBinding(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	prefix index.WriteBatch,
+	action *InsertConflictState,
+	purpose index.ProbePurpose,
+	binding *index.UniqueWriteBinding,
+) (uniqueConflict, *index.UniqueWriteBinding, error) {
 	row := candidate.Values
 	c := h.Command()
 retry:
-	binding, err := BindUniqueWrite(h, ref)
+	next, err := bindUniqueWrite(h, ref, binding)
 	if err != nil {
-		return uniqueConflict{}, err
+		return uniqueConflict{}, binding, err
 	}
+	binding = next
 	if purpose == index.ProbeRuntime && binding.Checked {
 		purpose = index.ProbeTracked
 	}
 	parent := binding.Parent
 	if len(row) != len(parent.Columns) {
-		return uniqueConflict{}, errors.New("stuntgres: invalid staged row width")
+		return uniqueConflict{}, binding, errors.New("stuntgres: invalid staged row width")
 	}
 	if purpose != index.ProbeRevalidation {
 		var matErr error
@@ -227,14 +278,14 @@ retry:
 			matErr = table.MaterializeDatums(ctx, parent, row)
 		}
 		if matErr != nil {
-			return uniqueConflict{}, matErr
+			return uniqueConflict{}, binding, matErr
 		}
 	}
 	evaluation := bindingEvaluation(ctx, h, binding)
 
 	if action != nil && action.Catalog != binding.Catalog {
 		if err := action.ReselectArbiters(&evaluation, evaluation.Catalog); err != nil {
-			return uniqueConflict{}, err
+			return uniqueConflict{}, binding, err
 		}
 	}
 	length := len(binding.Keys)
@@ -248,10 +299,10 @@ retry:
 			if insertion.Unique == nil {
 				if purpose == index.ProbeRevalidation {
 					if output, exists := candidate.Indexes[insertion.Index.Address()]; !exists || !index.OutputMatches(output, insertion.Index) {
-						return uniqueConflict{}, ids.ErrCatalogReplaced
+						return uniqueConflict{}, binding, ids.ErrCatalogReplaced
 					}
 				} else if err := candidate.MaterializeInsertion(insertion, &evaluation); err != nil {
-					return uniqueConflict{}, err
+					return uniqueConflict{}, binding, err
 				}
 				continue
 			}
@@ -263,14 +314,14 @@ retry:
 		_, deferredUnique, _, _ := index.IndexConstraintTiming(binding.Parent, idx)
 		if idx.SQLIndex.HasExclusion() || deferredUnique {
 			if conflict, err := probeExclusionRow(ctx, h, ref, binding, bound, candidate, excluded, action, purpose); err != nil || conflict.Index != nil {
-				return conflict, err
+				return conflict, binding, err
 			}
 			continue
 		}
 		if action != nil {
 			arbiter, arbiterErr := action.Arbitrates(idx, evaluation.Catalog)
 			if arbiterErr != nil {
-				return uniqueConflict{}, arbiterErr
+				return uniqueConflict{}, binding, arbiterErr
 			}
 			if !arbiter {
 				continue
@@ -278,7 +329,7 @@ retry:
 		}
 		member, key, err := candidate.UniqueOutput(bound, &evaluation, action != nil, purpose)
 		if err != nil {
-			return uniqueConflict{}, err
+			return uniqueConflict{}, binding, err
 		}
 		if !member {
 			continue
@@ -289,41 +340,41 @@ retry:
 		indexRef := ref
 		indexRef.Address = idx.Address()
 		if err := h.ClaimUniqueKey(indexRef, bound, key); err != nil {
-			return uniqueConflict{}, err
+			return uniqueConflict{}, binding, err
 		}
 		heads := action != nil && (action.Update != nil || snapshotStable(h) || idx.SQLIndex.HasRuntimeDomainKeyConversion())
 		probe, err := h.CaptureUniqueProbe(ref, binding, idx, heads)
 		if err != nil {
-			return uniqueConflict{}, err
+			return uniqueConflict{}, binding, err
 		}
 		if probe.Stale {
-			c.UniqueBinding = nil
+			delete(c.IndexBindings, ref.Address)
 			goto retry
 		}
 		parent, idx = probe.Parent, probe.Index
 		current, root, versions := probe.Catalog, probe.Root, probe.Versions
 		if check := c.InsertConflict; check != nil {
-			binding, bindingErr := check.TargetBinding(probe.Catalog)
+			targetBinding, bindingErr := check.TargetBinding(probe.Catalog)
 			if bindingErr != nil {
-				return uniqueConflict{}, bindingErr
+				return uniqueConflict{}, binding, bindingErr
 			}
-			if err := h.CheckWriteBinding(probe.Authority, binding); err != nil {
-				return uniqueConflict{}, err
+			if err := h.CheckWriteBinding(probe.Authority, targetBinding); err != nil {
+				return uniqueConflict{}, binding, err
 			}
 		}
 		if root == nil {
-			return uniqueConflict{}, errors.New("stuntgres: ready unique index root is missing")
+			return uniqueConflict{}, binding, errors.New("stuntgres: ready unique index root is missing")
 		}
 		outcome := uniqueConflict{Parent: parent, Index: idx, Key: key, Auth: probe.Authority, Catalog: current, Schema: probe.Schema}
 		lo, err := index.UniqueRootStart(ctx, &bound.Ordering, root.Entries, key)
 		if err != nil {
-			return uniqueConflict{}, err
+			return uniqueConflict{}, binding, err
 		}
 		for at := lo; at < len(root.Entries); at++ {
 			entry := root.Entries[at]
 			cmp, err := bound.Ordering.CompareKeys(ctx, entry, storage.IndexEntry{Keys: key})
 			if err != nil {
-				return uniqueConflict{}, err
+				return uniqueConflict{}, binding, err
 			}
 			if cmp != 0 {
 				break
@@ -360,11 +411,11 @@ retry:
 				if heads {
 					head, err := index.ConflictEntryVersion(versions, entry)
 					if err != nil {
-						return uniqueConflict{}, err
+						return uniqueConflict{}, binding, err
 					}
 					if purpose != index.ProbeRevalidation && idx.SQLIndex.HasRuntimeDomainKeyConversion() {
 						if err := bound.FillKeys(head.Values, bound.Scratch, &evaluation); err != nil {
-							return uniqueConflict{}, err
+							return uniqueConflict{}, binding, err
 						}
 					}
 					outcome.Position = entry.Position
@@ -372,23 +423,23 @@ retry:
 					outcome.Row = head
 					outcome.Committed = head.Born != 0 || head.ForcedFrozen
 				}
-				return outcome, nil
+				return outcome, binding, nil
 			}
 		}
 		if c.WriteOverlay() != nil {
 			own, found, err := probeInsertWriteOverlay(h, ref, bound, &evaluation, key, excluded, purpose, probe.Headers)
 			if err != nil {
-				return uniqueConflict{}, err
+				return uniqueConflict{}, binding, err
 			}
 			if found {
 				if purpose != index.ProbeRevalidation && action != nil && idx.SQLIndex.HasRuntimeDomainKeyConversion() {
 					if err := bound.FillKeys(own.Values, bound.Scratch, &evaluation); err != nil {
-						return uniqueConflict{}, err
+						return uniqueConflict{}, binding, err
 					}
 				}
 				outcome.Row, outcome.Position = probe.Headers.Apply(own), -1
 				outcome.Committed = outcome.Row.ForcedFrozen
-				return outcome, nil
+				return outcome, binding, nil
 			}
 		} else {
 			private := h.PrivateRows(ref.Address)
@@ -413,18 +464,18 @@ retry:
 					}
 					equal, err := matchesExistingUnique(h, bound, own, &evaluation, key, purpose)
 					if err != nil {
-						return uniqueConflict{}, err
+						return uniqueConflict{}, binding, err
 					}
 					if equal {
 						if purpose != index.ProbeRevalidation && action != nil && idx.SQLIndex.HasRuntimeDomainKeyConversion() {
 							if err := bound.FillKeys(own.Values, bound.Scratch, &evaluation); err != nil {
-								return uniqueConflict{}, err
+								return uniqueConflict{}, binding, err
 							}
 						}
 						outcome.Row = own
 						outcome.Committed = own.ForcedFrozen
 						outcome.Position = -1
-						return outcome, nil
+						return outcome, binding, nil
 					}
 				}
 			}
@@ -433,14 +484,14 @@ retry:
 			accepted := prefix.Candidate(i)
 			equal, err := accepted.MatchesUnique(bound, &evaluation, key)
 			if err != nil {
-				return uniqueConflict{}, err
+				return uniqueConflict{}, binding, err
 			}
 			if equal {
-				return outcome, nil
+				return outcome, binding, nil
 			}
 		}
 	}
-	return uniqueConflict{}, nil
+	return uniqueConflict{}, binding, nil
 }
 
 // UniqueKeyChanged reports whether next changes any unique key column of old.

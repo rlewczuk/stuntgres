@@ -238,7 +238,7 @@ func TestInsertReturningFinalAdmission(t *testing.T) {
 		if err != nil || !admitted {
 			t.Fatal(admitted, err)
 		}
-		prior := scope.UniqueBinding
+		prior := scope.IndexBindings[b.Ref.Address]
 		// Publish an actual installed provider generation through the validated
 		// catalog authority, between candidate admission and final staging.
 		base := e.CatalogRead()
@@ -266,7 +266,7 @@ func TestInsertReturningFinalAdmission(t *testing.T) {
 		if _, err := dml.AdmitInsertProducer(evaluation.Context, scope.WriteHost(), b, &index.WriteCandidate{Values: row}, index.WriteBatch{}, &evaluation); err != nil {
 			t.Fatal(err)
 		}
-		if scope.UniqueBinding == prior || calls != 1 || scope.InsertReturning.Rows.Count != 1 || len(scope.Stage.Rows[b.Ref.Address]) != 1 {
+		if scope.IndexBindings[b.Ref.Address] == prior || calls != 1 || scope.InsertReturning.Rows.Count != 1 || len(scope.Stage.Rows[b.Ref.Address]) != 1 {
 			t.Fatal("retry did not freshly admit exactly one output", calls, scope.InsertReturning.Rows.Count)
 		}
 		if err := scope.Finish(nil); err != nil {

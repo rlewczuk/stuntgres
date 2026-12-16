@@ -155,12 +155,12 @@ func TestStatementHostStageReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scope.UniqueBinding = &index.UniqueWriteBinding{}
+	scope.IndexBindings = map[ids.ObjectAddress]*index.UniqueWriteBinding{b.Ref.Address: {}}
 	stale, err := h.StageReplacement(b.Ref, old, batch, nil, dml.ReplaceMerge)
 	if err != nil || !stale.IndexStale || len(scope.Stage.Rows[b.Ref.Address]) != 0 || accepted[0].Version != 0 {
 		t.Fatal("stale binding staged", stale, err)
 	}
-	scope.UniqueBinding = nil
+	delete(scope.IndexBindings, b.Ref.Address)
 
 	core.SetScopeMultiEvents(scope, []lock.MultiEvent{{}})
 	_, err = h.StageReplacement(b.Ref, old, index.WriteBatch{ActionMode: lock.MultiNoKeyAction}, nil, dml.ReplaceMerge)

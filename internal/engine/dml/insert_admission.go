@@ -29,7 +29,8 @@ func AdmitInsertRow(
 	if h.Command().PartitionInsert != nil {
 		return admitPartitionConflictDoNothing(ctx, h, ref, candidate)
 	}
-	return admitInsertConflictRow(ctx, h, ref, candidate, prefix, index.ProbeRuntime)
+	admitted, _, err := admitInsertConflictRow(ctx, h, ref, candidate, prefix, index.ProbeRuntime, nil)
+	return admitted, err
 }
 
 // ApplyInsertBatch stages an unpartitioned INSERT batch and reports the

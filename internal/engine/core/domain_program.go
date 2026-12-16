@@ -39,13 +39,24 @@ type domainCheckPhase struct {
 	Initializations []exec.RoutineInitialization
 }
 
+// hasCheckedIndexBindings reports whether any cached statement binding owns
+// checked insertion programs; unchecked bindings never need readmission.
+func (s *StatementScope) hasCheckedIndexBindings() bool {
+	for _, binding := range s.IndexBindings {
+		if binding != nil && binding.Checked {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *StatementScope) readmitPreparedPrograms(view AuthorizationView) error {
 	if len(s.receipts.sepgsqlObservations) != 0 {
 		if err := s.validateSepgsqlObservations(view.Sepgsql.Predecessor); err != nil {
 			return err
 		}
 	}
-	if len(s.Domains.PreparedChecks) == 0 && len(s.receipts.routinePrograms) == 0 && len(s.IndexBindings) == 0 {
+	if len(s.Domains.PreparedChecks) == 0 && len(s.receipts.routinePrograms) == 0 && !s.hasCheckedIndexBindings() {
 		return nil
 	}
 	auth := RoutineAccessOf(view)
@@ -61,6 +72,9 @@ func (s *StatementScope) readmitPreparedPrograms(view AuthorizationView) error {
 		return err
 	}
 	for _, binding := range s.IndexBindings {
+		if binding == nil || !binding.Checked {
+			continue
+		}
 		if err := binding.ReadmitPrograms(auth); err != nil {
 			return err
 		}

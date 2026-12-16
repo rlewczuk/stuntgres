@@ -51,9 +51,9 @@ func (c *Command) CapturedRow() error {
 	return nil
 }
 
-// Indexes holds the unique and exclusion write bindings (index).
+// Indexes holds the per-address statement cache of unique and exclusion write
+// bindings (index).
 type Indexes struct {
-	UniqueBinding *index.UniqueWriteBinding
 	IndexBindings map[ids.ObjectAddress]*index.UniqueWriteBinding
 }
 

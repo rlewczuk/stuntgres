@@ -99,6 +99,7 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 	}
 	proposal := *candidate
 	var group *partition.InsertGroup
+	var binding *index.UniqueWriteBinding
 	if command.PartitionInsert != nil {
 		state := command.PartitionInsert
 		destination := state.Destination
@@ -106,16 +107,14 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 		proposal.Values = partitionAdmittedRow(state, destination, row)
 		group = state.Groups[destination.Address()]
 		if group != nil {
-			command.UniqueBinding = group.Unique
-		} else {
-			command.UniqueBinding = nil
+			binding = group.Unique
 		}
 		if destination.RelationKind == catalog.ForeignRelation {
 			// Foreign leaves have no arbiter indexes: nothing to probe.
 			modification, err := partitionForeignModification(ctx, h, ref)
 			if err != nil {
-				if group != nil {
-					group.Unique = command.UniqueBinding
+				if group != nil && binding != nil {
+					group.Unique = binding
 				}
 				return false, err
 			}
@@ -140,7 +139,9 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 				if group == nil {
 					group = command.partitionInsertionGroup(named)
 				}
-				group.Unique = command.UniqueBinding
+				if binding != nil {
+					group.Unique = binding
+				}
 			}
 			return count != 0, err
 		}
@@ -150,23 +151,23 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 		var err error
 		if command.PartitionInsert != nil {
 			if command.InsertConflict != nil {
-				admitted, err = admitInsertConflictRow(ctx, h, ref, &proposal, index.WriteBatch{}, index.ProbeRuntime)
+				admitted, binding, err = admitInsertConflictRow(ctx, h, ref, &proposal, index.WriteBatch{}, index.ProbeRuntime, binding)
 			} else {
-				err = CheckUniqueRow(ctx, h, ref, &proposal, nil, index.WriteBatch{})
+				binding, err = checkUniqueRowWithBinding(ctx, h, ref, &proposal, nil, index.WriteBatch{}, binding)
 			}
 		} else {
 			admitted, err = AdmitInsertRow(ctx, h, ref, &proposal, index.WriteBatch{}, evaluation)
 		}
 		if err != nil || !admitted {
-			if group != nil {
-				group.Unique = command.UniqueBinding
+			if group != nil && binding != nil {
+				group.Unique = binding
 			}
 			return false, err
 		}
 		accepted, retry, physical, err := AppendAcceptedInsert(h, ref, &proposal)
 		if err != nil {
-			if group != nil {
-				group.Unique = command.UniqueBinding
+			if group != nil && binding != nil {
+				group.Unique = binding
 			}
 			return false, err
 		}
@@ -174,13 +175,13 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 			continue
 		}
 		if command.PartitionInsert != nil {
-			if accepted {
+			if accepted || group != nil {
 				if group == nil {
 					group = command.partitionInsertionGroup(named)
 				}
-				group.Unique = command.UniqueBinding
-			} else if group != nil {
-				group.Unique = command.UniqueBinding
+				if binding != nil {
+					group.Unique = binding
+				}
 			}
 		}
 		if accepted {

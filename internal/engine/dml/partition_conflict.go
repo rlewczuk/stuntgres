@@ -108,22 +108,26 @@ func admitPartitionConflictDoNothing(ctx context.Context, h Host, named ids.Obje
 	probe.Values = partitionAdmittedRow(state, destination, candidate.Values)
 	group := state.Groups[destination.Address()]
 	prefix := index.WriteBatch{}
+	var binding *index.UniqueWriteBinding
 	if group != nil {
-		command.UniqueBinding = group.Unique
+		binding = group.Unique
 		prefix = group.Rows
-	} else {
-		command.UniqueBinding = nil
 	}
-	admitted, err := admitInsertConflictRow(ctx, h, leaf, &probe, prefix, index.ProbeRuntime)
-	if group != nil {
-		group.Unique = command.UniqueBinding
+	admitted, next, err := admitInsertConflictRow(ctx, h, leaf, &probe, prefix, index.ProbeRuntime, binding)
+	if next != nil {
+		binding = next
+	}
+	if group != nil && binding != nil {
+		group.Unique = binding
 	}
 	if err != nil || !admitted {
 		return false, err
 	}
 	candidate.Values = probe.Values
 	group = command.partitionInsertionGroup(named)
-	group.Unique = command.UniqueBinding
+	if binding != nil {
+		group.Unique = binding
+	}
 	group.Rows.Append(probe)
 	return true, nil
 }

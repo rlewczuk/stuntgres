@@ -50,7 +50,7 @@ func TestCTEDMLBindingOwner(t *testing.T) {
 			t.Fatal("wrong exact target occurrence", i, mutation.LockedRef)
 		}
 		seen[mutation.Statement] = true
-		if mutation.InsertReturning != nil || mutation.UniqueBinding != nil || mutation.PartitionInsert != nil {
+		if mutation.InsertReturning != nil || len(mutation.IndexBindings) != 0 || mutation.PartitionInsert != nil {
 			t.Fatal("Prepare retained executable target state")
 		}
 	}

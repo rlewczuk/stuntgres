@@ -240,7 +240,7 @@ func TestUniquePrivateBaselineRootsAndBindingLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	op.Done()
-	if scope.UniqueBinding != nil {
+	if len(scope.IndexBindings) != 0 {
 		t.Fatal("Finish retained statement binding")
 	}
 	enginetest.SessionSQL(t, a, "ALTER TABLE t DROP extra")

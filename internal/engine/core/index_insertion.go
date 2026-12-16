@@ -5,7 +5,7 @@ package core
 // for this fresh coherent authority capture. All checks after unlock are pure
 // graph admission: no provider, CHECK truth, codec or output replay.
 func (s *StatementScope) readmitProgramsAfterWait() error {
-	if len(s.Domains.PreparedChecks) == 0 && len(s.receipts.routinePrograms) == 0 && len(s.IndexBindings) == 0 && len(s.receipts.sepgsqlObservations) == 0 {
+	if len(s.Domains.PreparedChecks) == 0 && len(s.receipts.routinePrograms) == 0 && !s.hasCheckedIndexBindings() && len(s.receipts.sepgsqlObservations) == 0 {
 		return nil
 	}
 	e := s.Engine()

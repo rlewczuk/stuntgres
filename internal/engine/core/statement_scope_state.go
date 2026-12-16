@@ -85,7 +85,7 @@ func newCommandState(
 ) commandState {
 	m.LockedRef, m.LockedDescriptor, m.LockedStorage = ref, descriptor, relation
 	m.ViewWrite = write
-	m.UniqueBinding, m.InsertConflict, m.InsertReturning, m.PartitionInsert = nil, nil, nil, nil
+	m.InsertConflict, m.InsertReturning, m.PartitionInsert = nil, nil, nil
 	return commandState{StatementMutation: m, QuerySources: sources}
 }
 

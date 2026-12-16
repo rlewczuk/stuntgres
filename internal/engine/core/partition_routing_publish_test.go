@@ -79,7 +79,8 @@ func TestPartitionRoutingPublication(t *testing.T) {
 				if err != nil || out.Count != 1 {
 					t.Fatal(out, err)
 				}
-				if phase == "stale_destination_binding" && (!checkpoint.entered.Load() || scope.UniqueBinding.Catalog != e.Catalog.State) {
+				destinationBinding := scope.IndexBindings[destination.Address()]
+				if phase == "stale_destination_binding" && (!checkpoint.entered.Load() || destinationBinding == nil || destinationBinding.Catalog != e.Catalog.State) {
 					t.Fatal("stale destination binding was not revalidated")
 				}
 				if phase == "same_leaf" {

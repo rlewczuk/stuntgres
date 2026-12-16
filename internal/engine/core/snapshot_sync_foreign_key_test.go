@@ -40,7 +40,7 @@ func TestSnapshotSyncForeignDemand(t *testing.T) {
 			b := analyze.Binding{Ref: ref, Relation: relation}
 			core.ScopeInstallExportDemandFor(s, &b, statement)
 			e.Mu.Unlock()
-			if core.ScopeExportRootDemand(s) != tc.demand || s.UniqueBinding != nil {
+			if core.ScopeExportRootDemand(s) != tc.demand || len(s.IndexBindings) != 0 {
 				t.Fatal("wrong demand or eager unique binding", core.ScopeExportRootDemand(s))
 			}
 			if tc.name == "no-foreign-key" {

@@ -209,7 +209,6 @@ func TestInsertConflictSelectedFirstAndOrdinaryErrors(t *testing.T) {
 	f.e.Mu.Lock()
 	f.e.Storage.InstallIndexRootLocked(second.Address(), root)
 	f.e.Mu.Unlock()
-	scope.UniqueBinding = nil
 	scope.InsertConflict.Catalog = nil
 	admissionContext := scope.ActivateRuntime(scope.Op.Context())
 	admitted, err := dml.AdmitInsertRow(admissionContext, scope.WriteHost(), ref, &index.WriteCandidate{Values: insertConflictUnitRow(t, f, 10)}, index.WriteBatch{}, nil)

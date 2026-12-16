@@ -132,7 +132,7 @@ func (h *statementHost) StageReplacement(
 	}
 	e := s.Engine()
 	admission := e.PrivateCatalogLocked(s.PendingCatalog()).State()
-	if binding := s.UniqueBinding; binding != nil && binding.Catalog != admission {
+	if binding := s.IndexBindings[ref.Address]; binding != nil && binding.Catalog != admission {
 		e.Mu.Unlock()
 		s.Owner.Mu.Unlock()
 		result.IndexStale = true
@@ -333,7 +333,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	e := s.Engine()
 	e.Mu.Lock()
 	admission := e.PrivateCatalogLocked(s.PendingCatalog()).State()
-	if binding := s.UniqueBinding; binding != nil && binding.Catalog != admission {
+	if binding := s.IndexBindings[ref.Address]; binding != nil && binding.Catalog != admission {
 		e.Mu.Unlock()
 		s.Owner.Mu.Unlock()
 		return true, nil
@@ -485,11 +485,12 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 		return false, false, storage.RowVersion{}, ids.ErrCatalogReplaced
 	}
 	catalog := e.PrivateCatalogLocked(s.PendingCatalog())
-	if s.UniqueBinding == nil || s.UniqueBinding.Catalog != catalog.State() {
+	binding := s.IndexBindings[ref.Address]
+	if binding == nil || binding.Catalog != catalog.State() {
 		return false, true, storage.RowVersion{}, nil
 	}
 	parent, ok := catalog.Relation(ref.Address)
-	if !ok || !index.SameRelationRowShape(s.UniqueBinding.Parent, parent) {
+	if !ok || !index.SameRelationRowShape(binding.Parent, parent) {
 		return false, false, storage.RowVersion{}, ids.ErrCatalogReplaced
 	}
 	after = s.needsAfterRow(ref, parent, stored.TriggerInsert)
