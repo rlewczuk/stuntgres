@@ -32,3 +32,19 @@ func TestSettingsMetadataRegistry(t *testing.T) {
 		t.Fatal(d, err)
 	}
 }
+
+func TestBuiltinDefinitionsDeclareCategory(t *testing.T) {
+	for _, startup := range []Startup{
+		{},
+		{TrackCommitTimestamps: true},
+		{LogicalWAL: true},
+		{TrackCommitTimestamps: true, LogicalWAL: true},
+	} {
+		r := NewStartupRegistry(nil, startup)
+		for name, d := range r.Definitions() {
+			if d.Category == "" {
+				t.Fatalf("startup %+v: %s has no Category", startup, name)
+			}
+		}
+	}
+}

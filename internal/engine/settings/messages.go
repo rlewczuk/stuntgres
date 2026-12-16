@@ -10,7 +10,7 @@ import (
 )
 
 // ClientMinMessages is the builtin client_min_messages definition.
-var ClientMinMessages = Definition{Name: "client_min_messages", Type: Enum, BootDefault: "notice", Description: "Sets the message levels that are sent to the client.", EnumValues: []string{"debug5", "debug4", "debug3", "debug2", "debug1", "log", "notice", "warning", "error"}, Normalize: normalizeClientMinMessages}
+var ClientMinMessages = Definition{Name: "client_min_messages", Type: Enum, BootDefault: "notice", Category: "Client Connection Defaults / Statement Behavior", Description: "Sets the message levels that are sent to the client.", ExtraDescription: "Each level includes all the levels that follow it. The later the level, the fewer messages are sent.", EnumValues: []string{"debug5", "debug4", "debug3", "debug2", "debug1", "log", "notice", "warning", "error"}, Normalize: normalizeClientMinMessages}
 
 func normalizeClientMinMessages(value string) (string, *sqlstate.Error, error) {
 	if !utf8.ValidString(value) {

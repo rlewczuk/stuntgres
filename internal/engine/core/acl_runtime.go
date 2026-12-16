@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/regobj"
-	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
@@ -139,7 +139,7 @@ func (h *functionHost) ObjectPrivilege(
 		if r, live := auth.Roles.Find(principal); live && r.Superuser {
 			return true, true, nil
 		}
-		address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.ParameterClassID, Name: role.CanonicalInquiryParameter(object.Name)})
+		address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.ParameterClassID, Name: settings.CanonicalAlias(object.Name)})
 		if address == (ids.ObjectAddress{}) {
 			return false, true, nil
 		}

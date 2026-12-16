@@ -79,6 +79,7 @@ func normalizeLCTime(input string) (string, *sqlstate.Error, error) {
 
 var icuValidationLevel = Definition{
 	Name: "icu_validation_level", Type: Enum, BootDefault: "warning",
+	Category:    "Client Connection Defaults / Locale and Formatting",
 	Description: "Log level for reporting invalid ICU locale strings.",
 	EnumValues:  []string{"disabled", "debug5", "debug4", "debug3", "debug2", "debug1", "log", "notice", "warning", "error"},
 	Normalize:   normalizeICUValidationLevel,

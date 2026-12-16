@@ -149,6 +149,22 @@ func FoldName(s string) string {
 	return s
 }
 
+// CanonicalAlias folds name and maps PostgreSQL's released legacy GUC
+// aliases (sort_mem, vacuum_mem, ssl_ecdh_curve) to their canonical names.
+// It consults no registry: an alias maps even when its target is absent.
+func CanonicalAlias(name string) string {
+	key := FoldName(name)
+	switch key {
+	case "sort_mem":
+		return "work_mem"
+	case "vacuum_mem":
+		return "maintenance_work_mem"
+	case "ssl_ecdh_curve":
+		return "ssl_groups"
+	}
+	return key
+}
+
 // CustomName reports whether name is a valid dotted custom setting name.
 func CustomName(name string) bool {
 	if !utf8.ValidString(name) || !strings.Contains(name, ".") {
