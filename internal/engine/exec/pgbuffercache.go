@@ -12,6 +12,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PgBuffercacheRuntime is the live statement host's pg_buffercache service;
+// core's statementHost implements it.
+type PgBuffercacheRuntime interface {
+	PgBuffercache(result *sqltype.Descriptor, occupiedOnly bool) (expr.SourceCursor, error)
+	PgBuffercacheNUMA(result *sqltype.Descriptor) (expr.SourceCursor, error)
+	PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) ([3]int64, error)
+	PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (functions.PgBuffercacheCounts, error)
+}
+
 var pgBuffercachePageTypes = [...]sqltype.ID{sqltype.Int4, sqltype.Oid, sqltype.Oid, sqltype.Oid, sqltype.Int2, sqltype.Int8, sqltype.Bool, sqltype.Int2, sqltype.Int4}
 var pgBuffercacheNUMATypes = [...]sqltype.ID{sqltype.Int4, sqltype.Int8, sqltype.Int4}
 
@@ -122,15 +131,12 @@ func (r installedRuntime) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (
 			}
 		}
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PgBuffercacheRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: pg_buffercache lacks statement scope")
 	}
 	if n.Kind == functions.PgBuffercacheNUMA {
-		return host.Contrib().PgBuffercacheNUMA(shape)
+		return host.PgBuffercacheNUMA(shape)
 	}
-	if c.pgBuffercacheOccupied {
-		return host.Contrib().PgBuffercacheOccupied(shape)
-	}
-	return host.Contrib().PgBuffercache(shape)
+	return host.PgBuffercache(shape, c.pgBuffercacheOccupied)
 }

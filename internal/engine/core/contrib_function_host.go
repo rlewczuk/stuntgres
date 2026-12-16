@@ -5,24 +5,11 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/contrib"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 )
-
-// contribRuntime implements exec.ContribRuntime: the contrib leaf's runtime
-// over the statement host, plus the contrib bodies that stay in core
-// (pg_buffercache, the stock FDW validator, dblink connections and pageinspect
-// notices). It is one pointer wide, so Contrib returns it without allocating.
-type contribRuntime struct {
-	contrib.Runtime[AuthorizationView, *statementHost]
-}
-
-var _ exec.ContribRuntime = contribRuntime{}
-
-func (h *statementHost) Contrib() exec.ContribRuntime { return contribRuntime{contrib.RuntimeOf(h)} }
 
 func (h *functionHost) Contrib() functions.ContribRuntime { return contrib.RuntimeOf(h.host()) }
 

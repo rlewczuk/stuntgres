@@ -30,7 +30,7 @@ func bufferNUMAUnitCursor(t *testing.T, e *core.Engine, s *session.Session) expr
 	relation := view.MustRelation(enginetest.CatalogRef(t, e, view, "pg_buffercache_numa").Address)
 	shape, ok := view.LookupType(relation.RowType)
 	if !ok { t.Fatal("NUMA ordinary view lost resident rowtype") }
-	cursor, err := scope.WriteHost().Contrib().PgBuffercacheNUMA(shape)
+	cursor, err := scope.WriteHost().PgBuffercacheNUMA(shape)
 	if err != nil { t.Fatal(err) }
 	return cursor
 }

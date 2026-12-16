@@ -52,12 +52,12 @@ timer refers to the cluster weakly, not through a connection or catalog root.
   `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `index.UtilitySnapshotHost`, `analyze.AcceptedDefaultHost`, `inquiry.CatalogHost`,
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `plannerstats.Host[AuthorizationView]`,
-  `tsearch.Host[AuthorizationView]`.
+  `tsearch.Host[AuthorizationView]`, and the executor's per-family contrib
+  Runtimes (`exec.PgstattupleRuntime`, `exec.DblinkRuntime`, …; checked in
+  `contrib_statement_host.go`).
 - `functionHost`: `functions.FunctionHost`, the host-backed function Runtimes
   and the capability accessors that hand out leaf runtimes (`inquiry`,
   `contrib.Runtime`, `tsearch.Runtime`).
-- `contribRuntime`: `exec.ContribRuntime`; it embeds `contrib.Runtime` over the
-  statement host and adds the contrib bodies that stay in core.
 - `statisticsSnapshotHost`: `plannerstats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 

@@ -48,11 +48,11 @@ func (r installedRuntime) EvalDblinkCursor(n plan.InstalledDblinkCursorExpr) (sq
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing dblink statement runtime")
 	}
-	return host.Contrib().DblinkCursor(n, values, auth.State.CurrentUser)
+	return host.DblinkCursor(n, values, auth.State.CurrentUser)
 }
 
 func (r installedRuntime) OpenDblinkFetch(n plan.InstalledDblinkFetchExpr) (expr.SourceCursor, error) {
@@ -100,11 +100,11 @@ func (r installedRuntime) OpenDblinkFetch(n plan.InstalledDblinkFetchExpr) (expr
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing dblink statement runtime")
 	}
-	rows, err := host.Contrib().DblinkFetch(n, values, auth.State.CurrentUser, c.FunctionInput())
+	rows, err := host.DblinkFetch(n, values, auth.State.CurrentUser, c.FunctionInput())
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

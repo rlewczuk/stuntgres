@@ -54,16 +54,8 @@ func (s *logicalBufferSnapshot) allocFields(remaining int64) []sqltype.Value {
 	return fields
 }
 
-func (r contribRuntime) PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	return r.pgBuffercache(result, false)
-}
-
-func (r contribRuntime) PgBuffercacheOccupied(result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	return r.pgBuffercache(result, true)
-}
-
-func (r contribRuntime) pgBuffercache(result *sqltype.Descriptor, occupiedOnly bool) (expr.SourceCursor, error) {
-	host := r.Host
+func (h *statementHost) PgBuffercache(result *sqltype.Descriptor, occupiedOnly bool) (expr.SourceCursor, error) {
+	host := h
 	if err := host.Active(); err != nil {
 		return expr.SourceCursor{}, err
 	}

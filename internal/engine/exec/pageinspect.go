@@ -2,6 +2,7 @@ package exec
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
@@ -16,6 +17,14 @@ type PageinspectRuntime interface {
 	Pageinspect(n plan.InstalledPageinspectExpr, index uint32) (PageinspectDescriptor, error)
 	PageinspectHeap(n plan.InstalledPageinspectExpr, relation uint32) ([]sqltype.HeapStoredColumn, error)
 	PageinspectNotice(notice sqlstate.Error)
+}
+
+// PageinspectDescriptor carries the immutable metadata needed by the chosen
+// page decoder. Raw page inspection does not need relation metadata.
+type PageinspectDescriptor struct {
+	Brin    []sqltype.BrinStoredColumn
+	Gist    sqltype.GistStoredDescriptor
+	Catalog catalog.Read
 }
 
 // pageinspectValues retains already evaluated integer formals without a second

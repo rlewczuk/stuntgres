@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/exec"
@@ -37,6 +38,10 @@ var _ interface {
 	exec.PgFreespaceRuntime
 	exec.PageinspectRuntime
 	exec.PgPrewarmRuntime
+	exec.StockFDWRuntime
+	exec.PostgresFDWRuntime
+	exec.PgBuffercacheRuntime
+	exec.DblinkRuntime
 } = (*statementHost)(nil)
 
 func (h *statementHost) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error) {
@@ -85,6 +90,54 @@ func (h *statementHost) PageinspectHeap(n plan.InstalledPageinspectExpr, relatio
 
 func (h *statementHost) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error) {
 	return contrib.RuntimeOf(h).PgPrewarm(n, oid, request)
+}
+
+func (h *statementHost) ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error {
+	return contrib.RuntimeOf(h).ValidateDblinkGetPkey(n)
+}
+
+func (h *statementHost) DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error) {
+	return contrib.RuntimeOf(h).DblinkGetPkey(n, name)
+}
+
+func (h *statementHost) DblinkAsync(n plan.InstalledDblinkAsyncExpr, values [2]sqltype.Value, caller authorization.PrincipalRef) (sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkAsync(n, values, caller)
+}
+
+func (h *statementHost) DblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteExpr, values [4]sqltype.Value) (string, error) {
+	return contrib.RuntimeOf(h).DblinkBuildSQLDelete(n, values)
+}
+
+func (h *statementHost) DblinkConnection(n plan.InstalledDblinkConnectionExpr, values [3]sqltype.Value, caller authorization.PrincipalRef) (sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkConnection(n, values, caller)
+}
+
+func (h *statementHost) DblinkCursor(n plan.InstalledDblinkCursorExpr, values [4]sqltype.Value, caller authorization.PrincipalRef) (sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkCursor(n, values, caller)
+}
+
+func (h *statementHost) DblinkFetch(n plan.InstalledDblinkFetchExpr, values [4]sqltype.Value, caller authorization.PrincipalRef, input sqltype.InputEnvironment) ([]sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkFetch(n, values, caller, input)
+}
+
+func (h *statementHost) DblinkGetResult(n plan.InstalledDblinkGetResultExpr, values [2]sqltype.Value, caller authorization.PrincipalRef, input sqltype.InputEnvironment) ([]sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkGetResult(n, values, caller, input)
+}
+
+func (h *statementHost) DblinkQuery(n plan.InstalledDblinkQueryExpr, values [3]sqltype.Value, caller authorization.PrincipalRef, input sqltype.InputEnvironment) ([]sqltype.Value, error) {
+	return contrib.RuntimeOf(h).DblinkQuery(n, values, caller, input)
+}
+
+func (h *statementHost) DblinkNotify(n plan.InstalledDblinkNotifyExpr, name string, caller authorization.PrincipalRef) ([]catalog.ExternalSQLNotification, error) {
+	return contrib.RuntimeOf(h).DblinkNotify(n, name, caller)
+}
+
+func (h *statementHost) DblinkBuildSQLInsert(n plan.InstalledDblinkBuildSQLInsertExpr, values [5]sqltype.Value) (string, error) {
+	return contrib.RuntimeOf(h).DblinkBuildSQLInsert(n, values)
+}
+
+func (h *statementHost) DblinkBuildSQLUpdate(n plan.InstalledDblinkBuildSQLUpdateExpr, values [5]sqltype.Value) (string, error) {
+	return contrib.RuntimeOf(h).DblinkBuildSQLUpdate(n, values)
 }
 
 func (h *statementHost) RoutineAuthorizationLocked() (AuthorizationView, error) {

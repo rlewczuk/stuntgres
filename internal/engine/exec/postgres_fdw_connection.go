@@ -11,6 +11,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PostgresFDWRuntime is the live statement host's postgres_fdw connection
+// service; core's statementHost implements it.
+type PostgresFDWRuntime interface {
+	// PostgresFDWConnections transfers a row-major snapshot using the call's
+	// fixed record member descriptors.
+	PostgresFDWConnections(n plan.PostgresFDWConnectionExpr, check bool) ([]sqltype.Value, error)
+	PostgresFDWDisconnect(n plan.PostgresFDWConnectionExpr, name string) (bool, error)
+}
+
 // Argument evaluation is shared by scalar and set calls. A strict NULL leaves
 // the typed invocation intact for admission but never enters a provider body.
 func (r installedRuntime) postgresFDWConnectionArgument(n *plan.PostgresFDWConnectionExpr) (sqltype.Value, error) {
@@ -80,11 +89,11 @@ func (r installedRuntime) EvalPostgresFDWConnection(n plan.PostgresFDWConnection
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PostgresFDWRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing postgres_fdw connection statement runtime")
 	}
-	closed, err := host.Contrib().PostgresFDWDisconnect(n, name)
+	closed, err := host.PostgresFDWDisconnect(n, name)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -113,11 +122,11 @@ func (r installedRuntime) OpenPostgresFDWConnections(n plan.PostgresFDWConnectio
 		return expr.SourceCursor{}, err
 	}
 	defer body.Leave()
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(PostgresFDWRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing postgres_fdw connection statement runtime")
 	}
-	fields, err := host.Contrib().PostgresFDWConnections(n, check)
+	fields, err := host.PostgresFDWConnections(n, check)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

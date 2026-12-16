@@ -57,11 +57,11 @@ func (r installedRuntime) OpenDblinkQuery(n plan.InstalledDblinkQueryExpr) (expr
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing dblink statement runtime")
 	}
-	rows, err := host.Contrib().DblinkQuery(n, values, auth.State.CurrentUser, c.FunctionInput())
+	rows, err := host.DblinkQuery(n, values, auth.State.CurrentUser, c.FunctionInput())
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

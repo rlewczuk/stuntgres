@@ -94,7 +94,7 @@ func (r installedRuntime) evalPgBuffercacheEviction(n plan.InstalledPgBuffercach
 	if c.LiveHost() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pg_buffercache eviction statement runtime")
 	}
-	counts, err := c.LiveHost().Contrib().PgBuffercacheEviction(n, input)
+	counts, err := c.LiveHost().(PgBuffercacheRuntime).PgBuffercacheEviction(n, input)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

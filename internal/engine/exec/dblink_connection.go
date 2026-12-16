@@ -46,9 +46,9 @@ func (r installedRuntime) EvalDblinkConnection(n plan.InstalledDblinkConnectionE
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing dblink statement runtime")
 	}
-	return host.Contrib().DblinkConnection(n, values, auth.State.CurrentUser)
+	return host.DblinkConnection(n, values, auth.State.CurrentUser)
 }

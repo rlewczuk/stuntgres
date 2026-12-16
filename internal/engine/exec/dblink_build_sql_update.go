@@ -47,11 +47,11 @@ func (r installedRuntime) EvalDblinkBuildSQLUpdate(n plan.InstalledDblinkBuildSQ
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing dblink statement runtime")
 	}
-	text, err := host.Contrib().DblinkBuildSQLUpdate(n, values)
+	text, err := host.DblinkBuildSQLUpdate(n, values)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

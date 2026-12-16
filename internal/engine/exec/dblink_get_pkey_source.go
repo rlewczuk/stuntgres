@@ -29,12 +29,12 @@ func (r installedRuntime) AdvanceDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr
 			cursor.Close()
 			return sqltype.Value{}, false, err
 		}
-		host := c.LiveHost()
-		if host == nil {
+		host, ok := c.LiveHost().(DblinkRuntime)
+		if !ok {
 			cursor.Close()
 			return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing dblink source authority")
 		}
-		names, err := host.Contrib().DblinkGetPkey(n, name)
+		names, err := host.DblinkGetPkey(n, name)
 		if err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err

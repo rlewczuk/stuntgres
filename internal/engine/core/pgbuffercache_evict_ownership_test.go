@@ -59,7 +59,7 @@ func evictionUnitAction(t *testing.T, e *core.Engine, observer *session.Session,
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := scope.WriteHost().Contrib().PgBuffercacheEviction(n, input)
+	result, err := scope.WriteHost().PgBuffercacheEviction(n, input)
 	if err != nil {
 		t.Fatal(err)
 	}

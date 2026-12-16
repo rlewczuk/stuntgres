@@ -20,11 +20,11 @@ import (
 
 const postgresFDWConnectionWidth = 6
 
-func (r contribRuntime) PostgresFDWConnections(n plan.PostgresFDWConnectionExpr, check bool) (values []sqltype.Value, err error) {
+func (h *statementHost) PostgresFDWConnections(n plan.PostgresFDWConnectionExpr, check bool) (values []sqltype.Value, err error) {
 	if n.Operation != catalog.PostgresFDWList {
 		return nil, errors.New("stuntgres: invalid postgres_fdw connection list operation")
 	}
-	s := r.Host.scope()
+	s := h.scope()
 	leave, err := s.enterPostgresFDWConnection(n)
 	if err != nil {
 		return nil, err
@@ -48,11 +48,11 @@ func (r contribRuntime) PostgresFDWConnections(n plan.PostgresFDWConnectionExpr,
 	return values, nil
 }
 
-func (r contribRuntime) PostgresFDWDisconnect(n plan.PostgresFDWConnectionExpr, name string) (closed bool, err error) {
+func (h *statementHost) PostgresFDWDisconnect(n plan.PostgresFDWConnectionExpr, name string) (closed bool, err error) {
 	if n.Operation != catalog.PostgresFDWDisconnect && n.Operation != catalog.PostgresFDWDisconnectAll {
 		return false, errors.New("stuntgres: invalid postgres_fdw disconnect operation")
 	}
-	s := r.Host.scope()
+	s := h.scope()
 	leave, err := s.enterPostgresFDWConnection(n)
 	if err != nil {
 		return false, err

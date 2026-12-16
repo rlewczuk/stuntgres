@@ -32,7 +32,7 @@ func TestDblinkGetPkeyAdmission(t *testing.T) {
 			enginetest.SessionSQL(t, reader, "SET ROLE pkey_reader")
 			scope := pgrowlocksUnitScope(t, e, reader)
 			scope.RoutineDependencies = []catalog.ExpressionDependency{{Ref: n.Ref, Revision: n.Procedure.Revision()}}
-			if err := scope.WriteHost().Contrib().ValidateDblinkGetPkey(n); err != nil {
+			if err := scope.WriteHost().ValidateDblinkGetPkey(n); err != nil {
 				t.Fatal(err)
 			}
 			ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "pkey_admit")
@@ -62,7 +62,7 @@ func TestDblinkGetPkeyAdmission(t *testing.T) {
 			var rows []string
 			invoke := func() error {
 				var err error
-				rows, err = scope.WriteHost().Contrib().DblinkGetPkey(n, name)
+				rows, err = scope.WriteHost().DblinkGetPkey(n, name)
 				return err
 			}
 			var err error

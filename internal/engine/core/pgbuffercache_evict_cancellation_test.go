@@ -49,7 +49,7 @@ func (c *evictionCancellationContext) Err() error {
 	installed, phase := false, false
 	for {
 		frame, more := frames.Next()
-		installed = installed || strings.Contains(frame.Function, "contribRuntime.PgBuffercacheEviction")
+		installed = installed || strings.Contains(frame.Function, "(*statementHost).PgBuffercacheEviction")
 		phase = phase || strings.Contains(frame.Function, c.phase)
 		if !more {
 			break
@@ -68,7 +68,7 @@ type evictionCancellationOutcome struct {
 }
 
 func evictionCancellationInvoke(scope *core.StatementScope, n plan.InstalledPgBuffercacheEvictionExpr, input int64, done chan<- evictionCancellationOutcome) {
-	counts, err := scope.WriteHost().Contrib().PgBuffercacheEviction(n, input)
+	counts, err := scope.WriteHost().PgBuffercacheEviction(n, input)
 	done <- evictionCancellationOutcome{counts: counts, err: err}
 }
 
@@ -251,7 +251,7 @@ func TestPgBuffercacheEvictionCancellationReacquire(t *testing.T) {
 				parked := false
 				for _, stack := range bytes.Split(stacks[:count], []byte("\n\n")) {
 					if bytes.Contains(stack, []byte("evictionCancellationInvoke")) &&
-						bytes.Contains(stack, []byte("contribRuntime.PgBuffercacheEviction")) &&
+						bytes.Contains(stack, []byte("(*statementHost).PgBuffercacheEviction")) &&
 						(bytes.Contains(stack, []byte("(*Mutex).Lock")) || bytes.Contains(stack, []byte("(*Mutex).lockSlow"))) {
 						parked = true
 						break

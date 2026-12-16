@@ -54,11 +54,11 @@ func (c *Context) OpenDblinkNotify(n plan.InstalledDblinkNotifyExpr) (expr.Sourc
 	defer body.Leave()
 	n.Ref.Epoch = auth.Catalog.Epoch()
 	n.Procedure, n.RoutineReference = current, current
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing dblink_get_notify statement runtime")
 	}
-	events, err := host.Contrib().DblinkNotify(n, name, auth.State.CurrentUser)
+	events, err := host.DblinkNotify(n, name, auth.State.CurrentUser)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

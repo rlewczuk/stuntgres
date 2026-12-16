@@ -58,11 +58,11 @@ func (r installedRuntime) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(DblinkRuntime)
+	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: dblink_get_pkey lacks statement scope")
 	}
-	if err := host.Contrib().ValidateDblinkGetPkey(n); err != nil {
+	if err := host.ValidateDblinkGetPkey(n); err != nil {
 		return expr.SourceCursor{}, err
 	}
 	value, err := n.Arg.Eval(c)

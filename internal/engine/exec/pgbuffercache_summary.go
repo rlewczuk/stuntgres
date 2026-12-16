@@ -66,7 +66,7 @@ func (r installedRuntime) capturePgBuffercacheAggregate(n plan.InstalledPgBuffer
 	if c.LiveHost() == nil {
 		return functions.PgBuffercacheCounts{}, fmt.Errorf("stuntgres: missing pg_buffercache aggregate statement runtime")
 	}
-	return c.LiveHost().Contrib().PgBuffercacheAggregate(n)
+	return c.LiveHost().(PgBuffercacheRuntime).PgBuffercacheAggregate(n)
 }
 func (r installedRuntime) EvalPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (sqltype.Value, error) {
 	if err := r.admitPgBuffercacheAggregate(n); err != nil {

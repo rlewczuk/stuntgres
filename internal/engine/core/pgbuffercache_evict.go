@@ -54,8 +54,8 @@ func pgBuffercacheEvictionAuthority(auth AuthorizationView, n plan.InstalledPgBu
 
 // Mutation shares the registered cluster cache with real read leases. Catalog
 // and relation authority precede the cache leaf; no authority is acquired there.
-func (r contribRuntime) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) (result [3]int64, err error) {
-	host := r.Host
+func (h *statementHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) (result [3]int64, err error) {
+	host := h
 	if err = host.Active(); err != nil {
 		return
 	}

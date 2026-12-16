@@ -101,7 +101,7 @@ func bufferUnitCursor(t *testing.T, e *core.Engine, s *session.Session) expr.Sou
 	if !ok {
 		t.Fatal("ordinary view lost rowtype")
 	}
-	cursor, err := scope.WriteHost().Contrib().PgBuffercache(shape)
+	cursor, err := scope.WriteHost().PgBuffercache(shape, false)
 	if err != nil {
 		t.Fatal(err)
 	}

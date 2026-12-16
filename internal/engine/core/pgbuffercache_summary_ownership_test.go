@@ -42,7 +42,7 @@ func summaryUnitCounts(t *testing.T, e *core.Engine, observer *session.Session) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts, err := scope.WriteHost().Contrib().PgBuffercacheAggregate(n)
+	counts, err := scope.WriteHost().PgBuffercacheAggregate(n)
 	if err != nil {
 		t.Fatal(err)
 	}

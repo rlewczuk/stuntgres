@@ -37,7 +37,7 @@ func bufferUnitOccupiedCursor(t *testing.T, e *core.Engine, s *session.Session) 
 	if !ok {
 		t.Fatal("ordinary view lost rowtype")
 	}
-	return scope.WriteHost().Contrib().PgBuffercacheOccupied(shape)
+	return scope.WriteHost().PgBuffercache(shape, true)
 }
 
 func TestPgBuffercacheOccupiedCursor(t *testing.T) {

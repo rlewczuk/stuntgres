@@ -13,6 +13,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// StockFDWRuntime is the live statement host's stock FDW service; core's
+// statementHost implements it.
+type StockFDWRuntime interface {
+	StockFDWValidate(plan.StockFDWExpr, [2]sqltype.Value) error
+}
+
 func (r installedRuntime) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
 	c := r.c
 	if err := EvaluationContext(c); err != nil {
@@ -65,12 +71,12 @@ func (r installedRuntime) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, erro
 	if extension.StockFileFDW.SupportsHandler(current) || extension.StockPostgresFDW.SupportsHandler(current) {
 		return sqltype.Value{}, sqlstate.New("0A000", "cannot display a value of type fdw_handler")
 	}
-	host := c.LiveHost()
-	if host == nil {
+	host, ok := c.LiveHost().(StockFDWRuntime)
+	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing stock FDW statement runtime")
 	}
 	n.RoutineReference = current
-	if err := host.Contrib().StockFDWValidate(n, values); err != nil {
+	if err := host.StockFDWValidate(n, values); err != nil {
 		return sqltype.Value{}, err
 	}
 	return sqltype.VoidValue(n.Usage.Type), nil

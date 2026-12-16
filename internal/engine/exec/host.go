@@ -18,14 +18,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// PageinspectDescriptor carries the immutable metadata needed by the chosen
-// page decoder. Raw page inspection does not need relation metadata.
-type PageinspectDescriptor struct {
-	Brin    []sqltype.BrinStoredColumn
-	Gist    sqltype.GistStoredDescriptor
-	Catalog catalog.Read
-}
-
 // FunctionStats is one admitted routine's timing scope. End must run before
 // leaving the body, including when the body fails.
 type FunctionStats interface {
@@ -102,17 +94,15 @@ type Host interface {
 
 	// Host-backed function nodes assert FunctionHost() to their declared Runtime
 	// and report their own detached error. Executor-owned runtimes, including
-	// Sequence, and contrib retain executor entry points. Runtime bodies take
-	// Engine.mu, read session state or have side effects (advisory locks,
-	// XID assignment, sequence calls, notices).
+	// Sequence, retain executor entry points; installed contrib evaluators assert
+	// their family's Runtime, declared beside them, on the live host. Runtime
+	// bodies take Engine.mu, read session state or have side effects (advisory
+	// locks, XID assignment, sequence calls, notices).
 
 	// FunctionHost returns the value host-backed function nodes assert to
 	// their declared Runtime: a pointer conversion, never an allocation or
 	// nil. Detached expr.Context.FunctionHost lookup returns nil instead.
 	FunctionHost() any
-	// Contrib returns the remaining capability group (host_capabilities.go)
-	// by pointer conversion, without allocating; executor forwarding calls it.
-	Contrib() ContribRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// expr.Context: session generators, conversion procedure, regex cache
