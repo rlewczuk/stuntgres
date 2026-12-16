@@ -1,8 +1,6 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -112,20 +110,14 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 			Result:          result,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{"seg_in", "seg_out"}[i]},
+			Display:         cDisplay("seg", [2]string{"seg_in", "seg_out"}[i]),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/seg", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-			if i == 0 {
-				err.Context = segInputContext
-			} else {
-				err.Context = "SQL statement \"CREATE FUNCTION seg_out(seg)\nRETURNS cstring\nAS '$libdir/seg'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"seg--1.1.sql\", near line 16"
-			}
-			return err
+		scriptContext := "SQL statement \"CREATE FUNCTION seg_out(seg)\nRETURNS cstring\nAS '$libdir/seg'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"seg--1.1.sql\", near line 16"
+		if i == 0 {
+			scriptContext = segInputContext
 		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, scriptContext); err != nil {
 			return err
 		}
 	}

@@ -41,12 +41,11 @@ func (p *earthdistanceProvider) stagePoint(stage Stage, ext *catalog.Extension, 
 		Result:          ids.OID(sqltype.Float8),
 		Volatility:      expr.Immutable,
 		Strict:          true,
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "geo_distance"},
+		Display:         cDisplay("earthdistance", "geo_distance"),
 		Implementation:  p,
 	}
-	proc.Display.Binary, proc.Display.HasBinary = "$libdir/earthdistance", true
-	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: `function "geo_distance" already exists with same argument types`, Context: "SQL statement \"CREATE FUNCTION geo_distance (point, point)\nRETURNS float8\nLANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/earthdistance'\"\nextension script file \"earthdistance--1.1.sql\", near line 87"}
+	if err := checkRoutineName(stage, proc, "SQL statement \"CREATE FUNCTION geo_distance (point, point)\nRETURNS float8\nLANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/earthdistance'\"\nextension script file \"earthdistance--1.1.sql\", near line 87"); err != nil {
+		return err
 	}
 	ext.Members[EarthPointProcedureSlot] = proc.Address()
 	if err := stage.Create(proc); err != nil {

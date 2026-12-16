@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -57,14 +56,10 @@ func (p *citextProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 			Result:          ids.OID(sqltype.Bool),
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name},
+			Display:         cDisplay("citext", name),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/citext", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}

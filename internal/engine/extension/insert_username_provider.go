@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 type InsertUsernameProvider struct{ control catalog.ExtensionControl }
@@ -61,13 +60,10 @@ func (p *InsertUsernameProvider) Stage(stage Stage, ext *catalog.Extension, owne
 		ObjectRevision: revision, ObjectName: "insert_username", RoutineKind: catalog.FunctionRoutine,
 		Owner: owner, Result: 2279, Volatility: expr.Volatile,
 		Installed:      catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display:        catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "insert_username", Binary: "$libdir/insert_username", HasBinary: true},
+		Display:        cDisplay("insert_username", "insert_username"),
 		Implementation: p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
-	}
-	if err := stage.Create(d); err != nil {
+	if err := stageRoutine(stage, d, ""); err != nil {
 		return err
 	}
 	ext.Members = []ids.ObjectAddress{address}

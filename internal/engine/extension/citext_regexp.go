@@ -1,13 +1,10 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -83,13 +80,7 @@ func (p *citextProvider) stageRegexp(stage Stage, ext *catalog.Extension, owner 
 		if err != nil {
 			return err
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(routine)) != (ids.ObjectAddress{}) {
-			return sqlstate.New(
-				"42723",
-				fmt.Sprintf(`function "%s" already exists with same argument types`, member.Name))
-
-		}
-		if err := stage.Create(routine); err != nil {
+		if err := stageRoutine(stage, routine, ""); err != nil {
 			return err
 		}
 	}

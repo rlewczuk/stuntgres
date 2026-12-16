@@ -1,13 +1,10 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 func (p *moddatetimeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
@@ -31,13 +28,10 @@ func (p *moddatetimeProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		Result:          2279,
 		Volatility:      expr.Volatile,
 		Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "moddatetime", Binary: "$libdir/moddatetime", HasBinary: true},
+		Display:         cDisplay("moddatetime", "moddatetime"),
 		Implementation:  p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-	}
-	if err := stage.Create(proc); err != nil {
+	if err := stageRoutine(stage, proc, ""); err != nil {
 		return err
 	}
 	ext.Members = []ids.ObjectAddress{address}

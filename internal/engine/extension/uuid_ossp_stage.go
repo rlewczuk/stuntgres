@@ -1,13 +1,10 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // Stage installs the uuid-ossp functions into stage, owned by owner,
@@ -39,14 +36,10 @@ func (p *uuidOsspProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			Volatility:      member.Volatility,
 			Strict:          true,
 			Installed:       declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name},
+			Display:         cDisplay("uuid-ossp", member.Name),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/uuid-ossp", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 		ext.Members = append(ext.Members, address)

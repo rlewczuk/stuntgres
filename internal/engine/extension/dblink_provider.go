@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -105,7 +104,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			ObjectName: name, Signature: signature, Owner: owner,
 			RoutineKind: catalog.FunctionRoutine, Result: result, Volatility: expr.Volatile, Strict: true,
 			Installed: declaration,
-			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
+			Display:   cDisplay("dblink", name), Implementation: p,
 		}
 		switch {
 		case slot == dblinkErrorSlot:
@@ -130,10 +129,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 				}
 			}
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 		if proc.SecurityDefiner {

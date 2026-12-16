@@ -1,14 +1,11 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 var sslInfoOutputs = catalog.NewRoutineOutputs([]ids.OID{25, 25, 16}, "name", "value", "critical")
@@ -49,14 +46,10 @@ func (p *SSLInfoProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 			Volatility:      expr.Volatile,
 			Strict:          true,
 			Installed:       declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name},
+			Display:         cDisplay("sslinfo", member.Name),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/sslinfo", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 		ext.Members = append(ext.Members, address)

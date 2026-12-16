@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
 )
 
 func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
@@ -44,7 +43,7 @@ func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 			Volatility:      expr.Volatile,
 			Strict:          true,
 			Installed:       pgStatStatementsDeclaration(slot),
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/pg_stat_statements", HasBinary: true},
+			Display:         cDisplay("pg_stat_statements", symbol),
 			Implementation:  p,
 		}
 		if slot == 2 {
@@ -56,10 +55,7 @@ func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 		} else {
 			procedure.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", name))
-		}
-		if err := stage.Create(procedure); err != nil {
+		if err := stageRoutine(stage, procedure, ""); err != nil {
 			return err
 		}
 		if slot == 2 {

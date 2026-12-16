@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -108,8 +107,8 @@ func (p *earthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extensio
 		if err != nil {
 			return err
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
+		if err := checkRoutineName(stage, proc, ""); err != nil {
+			return err
 		}
 		slot, _ := EarthOperationSlot(op)
 		ext.Members[slot] = proc.Address()

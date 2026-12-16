@@ -162,12 +162,9 @@ func (p *hstoreProvider) stageHstoreRoutine(stage Stage, ext *catalog.Extension,
 		Result:          result,
 		Volatility:      expr.Immutable,
 		Strict:          recipe.strict,
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/hstore", HasBinary: true},
+		Display:         cDisplay("hstore", recipe.symbol),
 		Implementation:  p,
 		Installed:       hstoreRoutineDeclaration(recipe.slot),
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
-	}
-	return stage.Create(proc)
+	return stageRoutine(stage, proc, "")
 }

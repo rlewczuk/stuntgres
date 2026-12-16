@@ -99,16 +99,11 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [2]string{"textin", "textout"}[i]},
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-			if i == 0 {
-				err.Context = citextInputContext
-			} else {
-				err.Context = "SQL statement \"CREATE FUNCTION citextout(citext)\nRETURNS cstring\nAS 'textout'\nLANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE\"\nextension script file \"citext--1.4.sql\", near line 27"
-			}
-			return err
+		scriptContext := "SQL statement \"CREATE FUNCTION citextout(citext)\nRETURNS cstring\nAS 'textout'\nLANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE\"\nextension script file \"citext--1.4.sql\", near line 27"
+		if i == 0 {
+			scriptContext = citextInputContext
 		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, scriptContext); err != nil {
 			return err
 		}
 	}

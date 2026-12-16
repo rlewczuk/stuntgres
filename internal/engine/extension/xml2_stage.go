@@ -1,12 +1,10 @@
 package extension
 
 import (
-	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 func xml2Display(slot int) catalog.RoutineDisplay {
@@ -90,16 +88,7 @@ func (p *XML2Provider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 				return err
 			}
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", proc.Name()),
-				Context:             xml2CollisionContext(slot),
-			}
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, xml2CollisionContext(slot)); err != nil {
 			return err
 		}
 		ext.Members = append(ext.Members, address)

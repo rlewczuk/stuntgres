@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // systemRowsProvider owns the released internal handler declaration. It is not
@@ -54,19 +53,11 @@ func (p *systemRowsProvider) Stage(stage Stage, e *catalog.Extension, owner auth
 		ObjectNamespace: e.TargetNamespace, Extension: e.Address(), ObjectRevision: revision,
 		ObjectName: "system_rows", Signature: "2281", Result: 3310,
 		RoutineKind: catalog.FunctionRoutine, Owner: owner, Strict: true, Volatility: expr.Volatile,
-		Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display: catalog.RoutineDisplay{
-			Language:  catalog.CRoutineLanguage,
-			Source:    "tsm_system_rows_handler",
-			Binary:    "$libdir/tsm_system_rows",
-			HasBinary: true,
-		},
+		Installed:      catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+		Display:        cDisplay("tsm_system_rows", "tsm_system_rows_handler"),
 		Implementation: p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", `function "system_rows" already exists with same argument types`)
-	}
-	if err := stage.Create(procedure); err != nil {
+	if err := stageRoutine(stage, procedure, ""); err != nil {
 		return err
 	}
 	e.Members = []ids.ObjectAddress{procedure.Address()}

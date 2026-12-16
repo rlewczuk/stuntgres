@@ -43,10 +43,7 @@ func (p *btreeGiSTProvider) Stage(stage Stage, e *catalog.Extension, owner autho
 			Volatility: expr.Immutable, Strict: true, Implementation: p, Display: d.display(),
 			Installed: catalog.InstalledRoutineDeclaration{Parallel: d.parallel},
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, procedure.Name()))
-		}
-		if err := stage.Create(procedure); err != nil {
+		if err := stageRoutine(stage, procedure, ""); err != nil {
 			return err
 		}
 	}

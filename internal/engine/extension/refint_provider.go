@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // refintProvider owns the two immutable stock declarations, not their SQL names.
@@ -82,23 +81,14 @@ func (p *refintProvider) Stage(s Stage, e *catalog.Extension, owner authorizatio
 			Result:          2279,
 			Volatility:      expr.Volatile,
 			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/refint", HasBinary: true},
+			Display:         cDisplay("refint", name),
 			Implementation:  p,
 		}
-		if s.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", name),
-				Context: fmt.Sprintf(
-					"SQL statement \"CREATE FUNCTION %s()\nRETURNS trigger\nAS '$libdir/refint'\nLANGUAGE C\"\nextension script file \"refint--1.0.sql\", near line %d",
-					name,
-					6+5*slot,
-				),
-			}
-		}
-		if err := s.Create(d); err != nil {
+		if err := stageRoutine(s, d, fmt.Sprintf(
+			"SQL statement \"CREATE FUNCTION %s()\nRETURNS trigger\nAS '$libdir/refint'\nLANGUAGE C\"\nextension script file \"refint--1.0.sql\", near line %d",
+			name,
+			6+5*slot,
+		)); err != nil {
 			return err
 		}
 		e.Members = append(e.Members, a)

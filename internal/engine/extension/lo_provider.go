@@ -118,14 +118,11 @@ func (p *loProvider) Stage(stage Stage, ext *catalog.Extension, owner authorizat
 		ObjectName: "lo_manage", RoutineKind: catalog.FunctionRoutine, Owner: owner,
 		Result: 2279, Volatility: expr.Volatile,
 		Installed:      catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display:        catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "lo_manage", Binary: "$libdir/lo", HasBinary: true},
+		Display:        cDisplay("lo", "lo_manage"),
 		Implementation: p,
 		ACL:            stage.CreationRoutineACL(owner, ext.TargetNamespace),
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: `function "lo_manage" already exists with same argument types`, Context: "SQL statement \"CREATE FUNCTION lo_manage()\nRETURNS pg_catalog.trigger\nAS '$libdir/lo'\nLANGUAGE C\"\nextension script file \"lo--1.1.sql\", near line 22"}
-	}
-	if err := stage.Create(procedure); err != nil {
+	if err := stageRoutine(stage, procedure, "SQL statement \"CREATE FUNCTION lo_manage()\nRETURNS pg_catalog.trigger\nAS '$libdir/lo'\nLANGUAGE C\"\nextension script file \"lo--1.1.sql\", near line 22"); err != nil {
 		return err
 	}
 	ext.Members = append(ext.Members, procedure.Address())

@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // Stage installs the fuzzystrmatch 1.1 functions into stage, owned by owner,
@@ -64,14 +63,10 @@ func (p *FuzzystrmatchProvider) stageMembers(stage Stage, ext *catalog.Extension
 			Result:          member.Result,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Source},
+			Display:         cDisplay("fuzzystrmatch", member.Source),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/fuzzystrmatch", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}

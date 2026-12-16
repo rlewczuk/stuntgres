@@ -1,12 +1,10 @@
 package extension
 
 import (
-	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 var pgrowlocksOutputs = catalog.NewRoutineOutputs([]ids.OID{27, 28, 16, 1011, 1009, 1007},
@@ -39,14 +37,10 @@ func (p *PgrowlocksProvider) Stage(stage Stage, ext *catalog.Extension, owner au
 		Volatility:      expr.Volatile,
 		Strict:          true,
 		Installed:       pgrowlocksDeclaration(),
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pgrowlocks"},
+		Display:         cDisplay("pgrowlocks", "pgrowlocks"),
 		Implementation:  p,
 	}
-	proc.Display.Binary, proc.Display.HasBinary = "$libdir/pgrowlocks", true
-	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
-	}
-	if err := stage.Create(proc); err != nil {
+	if err := stageRoutine(stage, proc, ""); err != nil {
 		return err
 	}
 	ext.Members = []ids.ObjectAddress{address}

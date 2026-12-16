@@ -1,8 +1,6 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -99,20 +97,16 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 			Result:          result,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.source},
+			Display:         cDisplay("cube", spec.source),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/cube", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-			if i == 0 {
-				err.Context = cubeInputContext
-			} else if i == 1 {
-				err.Context = "SQL statement \"CREATE FUNCTION cube_out(cube)\nRETURNS cstring\nAS '$libdir/cube'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"cube--1.2.sql\", near line 16"
-			}
-			return err
+		scriptContext := ""
+		if i == 0 {
+			scriptContext = cubeInputContext
+		} else if i == 1 {
+			scriptContext = "SQL statement \"CREATE FUNCTION cube_out(cube)\nRETURNS cstring\nAS '$libdir/cube'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"cube--1.2.sql\", near line 16"
 		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, scriptContext); err != nil {
 			return err
 		}
 	}

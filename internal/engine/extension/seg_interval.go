@@ -82,14 +82,10 @@ func (p *SegProvider) stageInterval(stage Stage, ext *catalog.Extension, owner a
 			Result:          ids.OID(member.operation.ResultID()),
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.operation.Routine()},
+			Display:         cDisplay("seg", member.operation.Routine()),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/seg", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 		revision, err = stage.Revision()

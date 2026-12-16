@@ -1,7 +1,6 @@
 package extension
 
 import (
-	"fmt"
 	"strconv"
 
 	"stuntgres/internal/engine/authorization"
@@ -95,14 +94,11 @@ func (p *SegProvider) stageGiST(stage Stage, ext *catalog.Extension, owner autho
 			Result:          spec.resultOID(seg),
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.name, Binary: "$libdir/seg", HasBinary: true},
+			Display:         cDisplay("seg", spec.name),
 			Installed:       segGiSTSupportDeclaration,
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, spec.name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}

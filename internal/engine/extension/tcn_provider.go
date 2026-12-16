@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // TcnProvider owns the stock trigger declaration; names never grant capability.
@@ -77,13 +76,10 @@ func (p *TcnProvider) Stage(stage Stage, e *catalog.Extension, owner authorizati
 		Result:          2279,
 		Volatility:      expr.Volatile,
 		Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "triggered_change_notification", Binary: "$libdir/tcn", HasBinary: true},
+		Display:         cDisplay("tcn", "triggered_change_notification"),
 		Implementation:  p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
-	}
-	if err := stage.Create(d); err != nil {
+	if err := stageRoutine(stage, d, ""); err != nil {
 		return err
 	}
 	e.Members = []ids.ObjectAddress{d.Address()}

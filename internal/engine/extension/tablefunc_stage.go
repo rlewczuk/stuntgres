@@ -75,14 +75,10 @@ func (p *TablefuncProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 			Volatility:      volatility,
 			Strict:          true,
 			Installed:       declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source},
+			Display:         cDisplay("tablefunc", source),
 			Implementation:  p,
 		}
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/tablefunc", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 		ext.Members[slot] = proc.Address()

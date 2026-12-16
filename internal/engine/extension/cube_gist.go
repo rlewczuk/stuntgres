@@ -1,7 +1,6 @@
 package extension
 
 import (
-	"fmt"
 	"strconv"
 
 	"stuntgres/internal/engine/authorization"
@@ -103,10 +102,7 @@ func (p *cubeProvider) stageGiST(stage Stage, ext *catalog.Extension, owner auth
 			Installed:       cubeGiSTSupportDeclaration,
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, spec.name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}
