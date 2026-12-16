@@ -33,7 +33,10 @@ func binaryConversionActiveCancel(t *testing.T, p *Pair, b Backend, c *sql.Conn,
 		activeProviderCancel(t, p, b, c, query, "", "", postgresContext, nil, operation)
 		return
 	}
-	ctx, cancel := context.WithTimeout(p.Ctx, Liveness)
+	// The admission observation waits on a loaded host, so it uses the
+	// loaded-machine scenario budget rather than Liveness. The context stays
+	// rooted in p.Ctx, and every exit still cancels and joins the worker.
+	ctx, cancel := context.WithTimeout(p.Ctx, ScenarioBudget)
 	defer cancel()
 	entered := make(chan struct{}, 1)
 	ctx = stuntgres.WithWorkAdmission(ctx, func(effective context.Context, actual stuntgres.WorkClass) error {
