@@ -225,8 +225,12 @@ func AssembleInsertRows(ctx context.Context, in AssembleInsertRowsInput) (rows i
 				}
 				continue
 			}
-			if err := checkInsertUniqueRow(ctx, in.Host, b.Ref, &candidate, rows); err != nil {
+			admitted, err := AdmitInsertProducer(ctx, in.Host, b, &candidate, rows, &evaluation)
+			if err != nil {
 				return index.WriteBatch{}, err
+			}
+			if !admitted {
+				continue
 			}
 			rows.Append(candidate)
 			if command.CopyFrom != nil {

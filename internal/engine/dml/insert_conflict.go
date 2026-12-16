@@ -1,6 +1,8 @@
 package dml
 
 import (
+	"slices"
+
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -19,6 +21,8 @@ import (
 type InsertConflictState struct {
 	*analyze.InsertConflict
 	Selected      []ids.ObjectAddress
+	Target        *catalog.Relation
+	TargetRef     ids.ObjectRef
 	Catalog       *catalog.State
 	Checkpoint    lock.Checkpoint
 	StatementKeys lock.Checkpoint
@@ -38,6 +42,15 @@ func NewInsertConflictState(c *analyze.InsertConflict) *InsertConflictState {
 
 func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.Relation, view catalog.Read) error {
 	c.Selected = c.Selected[:0]
+	c.Target = parent
+	c.TargetRef = ids.ObjectRef{}
+	if owner := view.CatalogOwner(); owner != nil && owner.Domain != nil {
+		var epoch ids.CatalogEpoch
+		if state := view.State(); state != nil {
+			epoch = state.Epoch()
+		}
+		c.TargetRef = owner.Domain.Ref(epoch, parent.Address())
+	}
 	if c.Constraint != (ids.ObjectAddress{}) && c.NamedIndex == (ids.ObjectAddress{}) {
 		return sqlstate.New("42809", "constraint in ON CONFLICT clause has no associated index")
 	}
@@ -152,6 +165,76 @@ func BindingForConflict(ref ids.ObjectRef, parent *catalog.Relation, action *Ins
 		QuerySources: action.Sources,
 		Returning:    action.Returning,
 	}
+}
+
+// TargetIn resolves the named arbitration target in view by its captured
+// address. A missing target is a catalog replacement, never a silent fallback
+// to the routed leaf.
+func (c *InsertConflictState) TargetIn(view catalog.Read) (*catalog.Relation, error) {
+	if c.Target == nil {
+		return nil, ids.ErrCatalogReplaced
+	}
+	target, ok := view.Relation(c.Target.Address())
+	if !ok {
+		return nil, ids.ErrCatalogReplaced
+	}
+	return target, nil
+}
+
+// TargetBinding is the authority binding of the named target in view. It
+// keeps the TargetRef captured by arbiter selection: a view of another
+// catalog domain or epoch fails with ids.ErrCatalogReplaced.
+func (c *InsertConflictState) TargetBinding(view catalog.Read) (analyze.Binding, error) {
+	target, err := c.TargetIn(view)
+	if err != nil {
+		return analyze.Binding{}, err
+	}
+	if owner := view.CatalogOwner(); owner != nil && owner.Domain != nil {
+		var epoch ids.CatalogEpoch
+		if state := view.State(); state != nil {
+			epoch = state.Epoch()
+		}
+		if c.TargetRef.Domain() != owner.Domain || c.TargetRef.Epoch != epoch {
+			return analyze.Binding{}, ids.ErrCatalogReplaced
+		}
+	}
+	return BindingForConflict(c.TargetRef, target, c), nil
+}
+
+// ReselectArbiters re-runs arbitration selection against the current named
+// target after a catalog change.
+func (c *InsertConflictState) ReselectArbiters(ctx *exec.Context, view catalog.Read) error {
+	target, err := c.TargetIn(view)
+	if err != nil {
+		return err
+	}
+	return c.SelectArbiters(ctx, target, view)
+}
+
+// Arbitrates reports whether leaf index idx is an arbiter for this clause in
+// view. Targetless DO NOTHING accepts every leaf unique/exclusion index;
+// otherwise idx or one of its PartitionParent ancestors must be selected.
+func (c *InsertConflictState) Arbitrates(idx *catalog.Relation, view catalog.Read) (bool, error) {
+	if len(c.Keys) == 0 && c.Constraint == (ids.ObjectAddress{}) {
+		return true, nil
+	}
+	if slices.Contains(c.Selected, idx.Address()) {
+		return true, nil
+	}
+	if idx.SQLIndex == nil {
+		return false, nil
+	}
+	for parent := idx.SQLIndex.PartitionParent; parent != (ids.ObjectAddress{}); {
+		if slices.Contains(c.Selected, parent) {
+			return true, nil
+		}
+		ancestor, ok := view.Relation(parent)
+		if !ok || ancestor.SQLIndex == nil {
+			return false, ids.ErrCatalogReplaced
+		}
+		parent = ancestor.SQLIndex.PartitionParent
+	}
+	return false, nil
 }
 
 func (c *InsertConflictState) MarkAffected(row storage.RowVersion, slot int) {

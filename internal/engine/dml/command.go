@@ -199,11 +199,3 @@ func (c *Command) partitionInsertionGroup(ref ids.ObjectRef) *partition.InsertGr
 	}
 	return group
 }
-
-// partitionReturningGroup is partitionInsertionGroup with the group's unique
-// binding made active, for a RETURNING row.
-func (c *Command) partitionReturningGroup(ref ids.ObjectRef) *partition.InsertGroup {
-	group := c.partitionInsertionGroup(ref)
-	c.UniqueBinding = group.Unique
-	return group
-}

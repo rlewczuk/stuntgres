@@ -148,8 +148,14 @@ func probeExclusionRow(
 	purpose index.ProbePurpose,
 ) (uniqueConflict, error) {
 	idx := bound.Index
-	if action != nil && !slices.Contains(action.Selected, idx.Address()) {
-		return uniqueConflict{}, nil
+	if action != nil {
+		arbiter, err := action.Arbitrates(idx, h.CatalogRead(binding.Catalog))
+		if err != nil {
+			return uniqueConflict{}, err
+		}
+		if !arbiter {
+			return uniqueConflict{}, nil
+		}
 	}
 	candidate, err := publishExclusionCandidate(ctx, h, ref, binding, bound, proposal, excluded, action != nil, purpose)
 	if err != nil {

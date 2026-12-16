@@ -141,7 +141,11 @@ func (s *StatementScope) latestConflictUpdateRowLocked(r dml.RowRequest) (dml.La
 	}
 	auth.Catalog = catalog
 	auth.Recapture(auth.Catalog)
-	if err := analyze.CheckBinding(auth, dml.BindingForConflict(ref, parent, s.InsertConflict), &parser.Insert{}); err != nil {
+	binding, err := s.InsertConflict.TargetBinding(catalog)
+	if err != nil {
+		return dml.LatestRow{}, err
+	}
+	if err := analyze.CheckBinding(auth, binding, &parser.Insert{}); err != nil {
 		return dml.LatestRow{}, err
 	}
 	namespace, ok := catalog.Namespace(parent.Namespace())

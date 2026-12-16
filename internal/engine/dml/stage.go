@@ -57,25 +57,36 @@ func revalidateIndexRows(ctx context.Context, h Host, ref ids.ObjectRef, old []s
 // transfers the completed immutable batch, through the StageInsert window.
 // After a stale unique binding it revalidates the batch and retries.
 func ApplyValidated(ctx context.Context, h Host, ref ids.ObjectRef, batch index.WriteBatch) error {
+	_, err := applyValidated(ctx, h, ref, batch)
+	return err
+}
+
+// applyValidated is ApplyValidated returning the batch actually staged: a
+// stale DO NOTHING revalidation may drop rows that conflict under the new
+// binding, and callers that count or capture the rows must use this batch.
+func applyValidated(ctx context.Context, h Host, ref ids.ObjectRef, batch index.WriteBatch) (index.WriteBatch, error) {
 	if err := h.Active(); err != nil {
-		return err
+		return index.WriteBatch{}, err
 	}
 	for {
 		if err := validateIndexCandidates(h, ref, &batch); err != nil {
-			return err
+			return index.WriteBatch{}, err
 		}
 		stale, err := h.StageInsert(ref, batch)
-		if err != nil || !stale {
-			return err
+		if err != nil {
+			return index.WriteBatch{}, err
+		}
+		if !stale {
+			return batch, nil
 		}
 		if c := h.Command(); c.InsertConflict != nil && c.InsertConflict.Update == nil {
 			batch, err = revalidateConflictRows(ctx, h, ref, batch)
 			if err != nil {
-				return err
+				return index.WriteBatch{}, err
 			}
 		} else {
 			if err := revalidateIndexRows(ctx, h, ref, nil, &batch); err != nil {
-				return err
+				return index.WriteBatch{}, err
 			}
 		}
 	}

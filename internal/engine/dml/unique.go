@@ -3,7 +3,6 @@ package dml
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
@@ -234,7 +233,7 @@ retry:
 	evaluation := bindingEvaluation(ctx, h, binding)
 
 	if action != nil && action.Catalog != binding.Catalog {
-		if err := action.SelectArbiters(&evaluation, parent, evaluation.Catalog); err != nil {
+		if err := action.ReselectArbiters(&evaluation, evaluation.Catalog); err != nil {
 			return uniqueConflict{}, err
 		}
 	}
@@ -268,8 +267,14 @@ retry:
 			}
 			continue
 		}
-		if action != nil && !slices.Contains(action.Selected, idx.Address()) {
-			continue
+		if action != nil {
+			arbiter, arbiterErr := action.Arbitrates(idx, evaluation.Catalog)
+			if arbiterErr != nil {
+				return uniqueConflict{}, arbiterErr
+			}
+			if !arbiter {
+				continue
+			}
 		}
 		member, key, err := candidate.UniqueOutput(bound, &evaluation, action != nil, purpose)
 		if err != nil {
@@ -298,7 +303,11 @@ retry:
 		parent, idx = probe.Parent, probe.Index
 		current, root, versions := probe.Catalog, probe.Root, probe.Versions
 		if check := c.InsertConflict; check != nil {
-			if err := h.CheckWriteBinding(probe.Authority, BindingForConflict(ref, parent, check)); err != nil {
+			binding, bindingErr := check.TargetBinding(probe.Catalog)
+			if bindingErr != nil {
+				return uniqueConflict{}, bindingErr
+			}
+			if err := h.CheckWriteBinding(probe.Authority, binding); err != nil {
 				return uniqueConflict{}, err
 			}
 		}

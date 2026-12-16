@@ -135,7 +135,13 @@ func ExecuteInsert(h Host, in InsertInput) (outcome Outcome, failure error) {
 // finishInsert finishes RETURNING, or stages the validated batch.
 func finishInsert(ctx context.Context, h Host, ref ids.ObjectRef, rows index.WriteBatch) (Outcome, error) {
 	if h.Command().InsertReturning != nil {
-		return finishInsertReturning(h)
+		outcome, err := finishInsertReturning(h)
+		if err == nil {
+			if action := h.Command().InsertConflict; action != nil && action.Update == nil {
+				action.Affected = int(outcome.Count)
+			}
+		}
+		return outcome, err
 	}
 	count, err := ApplyInsertValidated(ctx, h, ref, rows)
 	if err != nil {

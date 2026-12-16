@@ -35,19 +35,11 @@ func TestReferenceRangePartitionInsertConflictBoundary(t *testing.T) {
 					run(step)
 					query := "INSERT INTO " + target + "(k) VALUES(2) ON CONFLICT DO NOTHING"
 					step = fixture.Exec(query, 1)
-					if !b.PG {
-						step = fixture.RangePartitionError(query, "0A000", "ON CONFLICT on partition hierarchies is unsupported", fixture.Diagnostic{})
-					}
 					step.Prepared = prepared
 					run(step)
-					expected := [][]any{{int64(1), int64(11)}}
-					next := int64(20)
-					if b.PG {
-						expected = append(expected, []any{int64(2), int64(20)})
-						next = 21
-					}
+					expected := [][]any{{int64(1), int64(11)}, {int64(2), int64(20)}}
 					run(fixture.Select("SELECT k,payload FROM rp_ext_root ORDER BY k", []string{"k", "payload"}, []string{"INT4", "INT4"}, expected))
-					run(fixture.Select("SELECT nextval('rp_ext_seq')", []string{"nextval"}, []string{"INT8"}, [][]any{{next}}))
+					run(fixture.Select("SELECT nextval('rp_ext_seq')", []string{"nextval"}, []string{"INT8"}, [][]any{{int64(21)}}))
 					// The rebased ordinary provider still owns skip/revalidation and affected
 					// count semantics; the hierarchy wrapper must not replace them with len(input).
 					run(fixture.Exec("CREATE TABLE rp_ext_plain(k INT UNIQUE)", 0))

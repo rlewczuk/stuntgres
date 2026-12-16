@@ -73,7 +73,12 @@ func InsertConflictVisible(h Host, row storage.RowVersion, committed bool) error
 func revalidateConflictRows(ctx context.Context, h Host, ref ids.ObjectRef, rows index.WriteBatch) (index.WriteBatch, error) {
 	c := h.Command()
 	prior := c.UniqueBinding
-	h.UniqueJournal().Restore(c.InsertConflict.StatementKeys)
+	// Partitioned DO NOTHING admits rows of all leaf groups interleaved, so the
+	// statement checkpoint would also drop other groups' claims; re-admission
+	// reuses the claims still held instead (a dropped row's claim stays held).
+	if c.PartitionInsert == nil {
+		h.UniqueJournal().Restore(c.InsertConflict.StatementKeys)
+	}
 	c.UniqueBinding = nil
 	binding, err := BindUniqueWrite(h, ref)
 	if err != nil {
@@ -87,8 +92,9 @@ func revalidateConflictRows(ctx context.Context, h Host, ref ids.ObjectRef, rows
 		}
 	}
 	input, output := h.Environments()
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output}}
-	if err := c.InsertConflict.SelectArbiters(&evaluation, binding.Parent, h.CatalogRead(binding.Catalog)); err != nil {
+	view := h.CatalogRead(binding.Catalog)
+	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Catalog: view}}
+	if err := c.InsertConflict.ReselectArbiters(&evaluation, view); err != nil {
 		return index.WriteBatch{}, err
 	}
 	accepted := rows.Prefix(0)

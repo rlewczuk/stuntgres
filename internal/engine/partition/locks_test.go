@@ -226,6 +226,25 @@ func TestPublicationDeleteBoundaryOrdering(t *testing.T) {
 	}
 }
 
+func TestWriteExtensionBoundaryConflictAndMerge(t *testing.T) {
+	root := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910401}, ObjectRevision: 1, RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
+	leaf := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910402}, ObjectRevision: 1, RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: root.Address()}}
+	plain := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910403}, ObjectRevision: 1, RelationKind: catalog.TableRelation}
+	read := catalog.Read{}
+	for _, relation := range []*catalog.Relation{root, leaf} {
+		if err := WriteExtensionBoundary(read, &parser.Insert{Conflict: &parser.InsertConflict{}}, relation, false); err != nil {
+			t.Fatalf("INSERT ON CONFLICT refused on %d: %v", relation.Address().ObjectID, err)
+		}
+		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "merging partition hierarchies is unsupported"}
+		if diagnostic, ok := WriteExtensionBoundary(read, &parser.Merge{}, relation, false).(*sqlstate.Error); !ok || *diagnostic != want {
+			t.Fatalf("MERGE boundary for %d returned %v, want %v", relation.Address().ObjectID, diagnostic, &want)
+		}
+	}
+	if err := WriteExtensionBoundary(read, &parser.Insert{Conflict: &parser.InsertConflict{}}, plain, false); err != nil {
+		t.Fatal("ordinary INSERT ON CONFLICT changed", err)
+	}
+}
+
 func TestConsumerBoundaryAlterDefaultList(t *testing.T) {
 	root := &catalog.Relation{RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
 	leaf := &catalog.Relation{RelationKind: catalog.TableRelation, Membership: &catalog.PartitionMembership{Parent: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 910201}}}

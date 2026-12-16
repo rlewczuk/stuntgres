@@ -26,6 +26,9 @@ func AdmitInsertRow(
 	if action.Update != nil {
 		return false, admitInsertConflictUpdate(h, ref, candidate, evaluation)
 	}
+	if h.Command().PartitionInsert != nil {
+		return admitPartitionConflictDoNothing(ctx, h, ref, candidate)
+	}
 	return admitInsertConflictRow(ctx, h, ref, candidate, prefix, index.ProbeRuntime)
 }
 

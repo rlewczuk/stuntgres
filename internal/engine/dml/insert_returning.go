@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -97,19 +98,30 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 		return false, admitInsertConflictUpdate(h, ref, candidate, evaluation)
 	}
 	proposal := *candidate
+	var group *partition.InsertGroup
 	if command.PartitionInsert != nil {
-		group := command.partitionReturningGroup(ref)
-		ref = group.Ref
-		proposal.Values = command.PartitionStoredRow(row)
-		defer func() { group.Unique = command.UniqueBinding }()
-		if command.PartitionInsert.Destination.RelationKind == catalog.ForeignRelation {
+		state := command.PartitionInsert
+		destination := state.Destination
+		ref = partitionLeafRef(named, destination)
+		proposal.Values = partitionAdmittedRow(state, destination, row)
+		group = state.Groups[destination.Address()]
+		if group != nil {
+			command.UniqueBinding = group.Unique
+		} else {
+			command.UniqueBinding = nil
+		}
+		if destination.RelationKind == catalog.ForeignRelation {
+			// Foreign leaves have no arbiter indexes: nothing to probe.
 			modification, err := partitionForeignModification(ctx, h, ref)
 			if err != nil {
+				if group != nil {
+					group.Unique = command.UniqueBinding
+				}
 				return false, err
 			}
 			values := [1][]sqltype.Value{proposal.Values}
 			count, err := modification.InsertRows(ctx, h, values[:], true, func(actual []sqltype.Value) error {
-				if segment := command.PartitionInsert.Layouts[ref.Address]; segment != nil {
+				if segment := state.Layouts[ref.Address]; segment != nil {
 					for physicalSlot, namedSlot := range segment.Layout {
 						row[namedSlot] = actual[physicalSlot]
 					}
@@ -124,6 +136,12 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 				}
 				return nil
 			})
+			if err == nil && count != 0 {
+				if group == nil {
+					group = command.partitionInsertionGroup(named)
+				}
+				group.Unique = command.UniqueBinding
+			}
 			return count != 0, err
 		}
 	}
@@ -131,19 +149,39 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 		admitted := true
 		var err error
 		if command.PartitionInsert != nil {
-			err = CheckUniqueRow(ctx, h, ref, &proposal, nil, index.WriteBatch{})
+			if command.InsertConflict != nil {
+				admitted, err = admitInsertConflictRow(ctx, h, ref, &proposal, index.WriteBatch{}, index.ProbeRuntime)
+			} else {
+				err = CheckUniqueRow(ctx, h, ref, &proposal, nil, index.WriteBatch{})
+			}
 		} else {
 			admitted, err = AdmitInsertRow(ctx, h, ref, &proposal, index.WriteBatch{}, evaluation)
 		}
 		if err != nil || !admitted {
+			if group != nil {
+				group.Unique = command.UniqueBinding
+			}
 			return false, err
 		}
 		accepted, retry, physical, err := AppendAcceptedInsert(h, ref, &proposal)
 		if err != nil {
+			if group != nil {
+				group.Unique = command.UniqueBinding
+			}
 			return false, err
 		}
 		if retry {
 			continue
+		}
+		if command.PartitionInsert != nil {
+			if accepted {
+				if group == nil {
+					group = command.partitionInsertionGroup(named)
+				}
+				group.Unique = command.UniqueBinding
+			} else if group != nil {
+				group.Unique = command.UniqueBinding
+			}
 		}
 		if accepted {
 			evaluation.Physical.Table, evaluation.Physical.Version = ref, physical

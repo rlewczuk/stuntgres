@@ -142,57 +142,27 @@ func TestReferenceInsertConflictUpdateDeferrableWitnesses(t *testing.T) {
 	}
 }
 func TestReferenceInsertConflictUpdateBoundaries(t *testing.T) {
-	// Genuine native capabilities are permanent distinctions, not discovery skips.
 	insertConflictScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
-		parentDDL := "CREATE TABLE parent(k INT,v INT) PARTITION BY RANGE(k)"
-		if b.PG {
-			parentDDL = "CREATE TABLE parent(k INT PRIMARY KEY,v INT) PARTITION BY RANGE(k)"
-		}
-		run(fixture.Exec(parentDDL, 0))
+		run(fixture.Exec("CREATE TABLE parent(k INT PRIMARY KEY,v INT) PARTITION BY RANGE(k)", 0))
 		run(fixture.Exec("CREATE TABLE leaf PARTITION OF parent FOR VALUES FROM(0) TO(10)", 0))
 		for _, table := range []string{"parent", "leaf"} {
-			q := "INSERT INTO " + table + " VALUES(1,2) ON CONFLICT(k) DO UPDATE SET v=excluded.v"
-			if !b.PG {
-				run(fixture.ErrorDiagnostic(q, fixture.ControlsReferenceDiagnostic("0A000", "ON CONFLICT on partition hierarchies is unsupported")))
-			} else {
-				run(fixture.Exec(q, 1))
-			}
+			run(fixture.Exec("INSERT INTO "+table+" VALUES(1,2) ON CONFLICT(k) DO UPDATE SET v=excluded.v", 1))
 		}
-		n := int64(0)
-		if b.PG {
-			n = 1
-		}
-		run(fixture.Select("SELECT count(*) AS n FROM parent", []string{"n"}, []string{"INT8"}, [][]any{{n}}))
+		run(fixture.Select("SELECT count(*) AS n FROM parent", []string{"n"}, []string{"INT8"}, [][]any{{int64(1)}}))
 	})
 	t.Run("hierarchy_before_defaults", func(t *testing.T) {
 		insertConflictScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 			run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s) }
 			run(fixture.Exec("CREATE SEQUENCE seq", 0))
-			parentDDL := "CREATE TABLE parent(k INT,v INT DEFAULT nextval('seq')) PARTITION BY RANGE(k)"
-			if b.PG {
-				parentDDL = "CREATE TABLE parent(k INT PRIMARY KEY,v INT DEFAULT nextval('seq')) PARTITION BY RANGE(k)"
-			}
-			run(fixture.Exec(parentDDL, 0))
+			run(fixture.Exec("CREATE TABLE parent(k INT PRIMARY KEY,v INT DEFAULT nextval('seq')) PARTITION BY RANGE(k)", 0))
 			run(fixture.Exec("CREATE TABLE leaf PARTITION OF parent FOR VALUES FROM(0) TO(10)", 0))
 			for _, table := range []string{"parent", "leaf"} {
 				q := "INSERT INTO " + table + "(k) VALUES(1) ON CONFLICT(k) DO UPDATE SET v=excluded.v"
-				if b.PG {
-					run(fixture.Exec(q, 1))
-				} else {
-					run(fixture.ErrorDiagnostic(q, fixture.ControlsReferenceDiagnostic("0A000", "ON CONFLICT on partition hierarchies is unsupported")))
-				}
+				run(fixture.Exec(q, 1))
 			}
-			n := int64(1)
-			if b.PG {
-				n = 3
-			}
-			run(fixture.Select("SELECT nextval('seq') AS n", []string{"n"}, []string{"INT8"}, [][]any{{n}}))
-			rows := [][]any{}
-			if b.PG {
-				rows = [][]any{{int64(1), int64(2)}}
-			}
-			run(fixture.Select("SELECT k,v FROM parent", []string{"k", "v"}, []string{"INT4", "INT4"}, rows))
+			run(fixture.Select("SELECT nextval('seq') AS n", []string{"n"}, []string{"INT8"}, [][]any{{int64(3)}}))
+			run(fixture.Select("SELECT k,v FROM parent", []string{"k", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(2)}}))
 		})
 	})
 	for _, suffix := range []string{"FROM t", "RETURNING k"} {

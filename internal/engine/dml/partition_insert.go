@@ -156,8 +156,14 @@ func ApplyInsertValidated(ctx context.Context, h Host, ref ids.ObjectRef, rows i
 	if command.PartitionInsert == nil {
 		return ApplyInsertBatch(ctx, h, ref, rows)
 	}
+	if action := command.InsertConflict; action != nil && action.Update != nil {
+		return action.Affected, nil
+	}
 	count := 0
 	for _, group := range command.PartitionInsert.Order {
+		if len(group.Rows.Values) == 0 {
+			continue
+		}
 		if command.PartitionInsert.Catalog.MustRelation(group.Ref.Address).RelationKind == catalog.ForeignRelation {
 			modification, err := partitionForeignModification(ctx, h, group.Ref)
 			if err != nil {
@@ -183,13 +189,18 @@ func ApplyInsertValidated(ctx context.Context, h Host, ref ids.ObjectRef, rows i
 			continue
 		}
 		command.UniqueBinding = group.Unique
-		if err := ApplyValidated(ctx, h, group.Ref, group.Rows); err != nil {
+		staged, err := applyValidated(ctx, h, group.Ref, group.Rows)
+		if err != nil {
 			return 0, err
 		}
+		group.Rows = staged
 		if err := capturePartitionInsert(h, ref, group.Ref, group.Rows.Values); err != nil {
 			return 0, err
 		}
 		count += len(group.Rows.Values)
+	}
+	if action := command.InsertConflict; action != nil {
+		action.Affected = count
 	}
 	return count, nil
 }

@@ -20,10 +20,6 @@ func WriteExtensionBoundary(read catalog.Read, statement parser.Statement, d *ca
 		return nil
 	}
 	switch syntax := statement.(type) {
-	case *parser.Insert:
-		if syntax.Conflict != nil {
-			return sqlstate.New("0A000", "ON CONFLICT on partition hierarchies is unsupported")
-		}
 	case *parser.Merge:
 		return sqlstate.New("0A000", "merging partition hierarchies is unsupported")
 	case *parser.Delete:

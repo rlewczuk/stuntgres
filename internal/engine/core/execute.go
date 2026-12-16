@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/session"
@@ -446,21 +445,6 @@ func (e *Engine) bindDataStatementRelock(
 		}
 		if b.Query != nil && !b.CommandQuery {
 			p.columns = b.Query.Root.Schema()
-		}
-	}
-	if b.Insert.Conflict != nil && b.Insert.Conflict.Update != nil {
-		if boundary := partition.WriteExtensionBoundary(auth.Catalog, stmt, view.PhysicalBinding(b).Relation, false); boundary != nil {
-			// Hierarchies have no conflict-update executor. Complete analysis
-			// and target/source authority before rejecting that capability,
-			// without demanding arbiters, defaults or routed row effects.
-			if err := analyze.CheckBinding(auth, b, stmt); err != nil {
-				return boundDataStatement{}, err
-			}
-			read := partition.CaptureCatalog(auth.Catalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
-			if err := CheckPublicationAdmission(read, view.PhysicalBinding(b).Relation, stmt); err != nil {
-				return boundDataStatement{}, err
-			}
-			return boundDataStatement{}, boundary
 		}
 	}
 	return boundDataStatement{b: b, auth: auth, canonical: canonical, candidate: candidate}, nil

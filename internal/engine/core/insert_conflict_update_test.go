@@ -189,9 +189,10 @@ func TestInsertConflictUpdateBinding(t *testing.T) {
 		admin := enginetest.StartSession(t, e, nil)
 		worker := enginetest.StartSession(t, e, nil)
 		enginetest.SessionSQL(t, admin, "CREATE SEQUENCE hierarchy_seq")
-		enginetest.SessionSQL(t, admin, "CREATE TABLE parent(k INT,v INT DEFAULT nextval('hierarchy_seq')) PARTITION BY RANGE(k)")
+		enginetest.SessionSQL(t, admin, "CREATE TABLE parent(k INT PRIMARY KEY,v INT DEFAULT nextval('hierarchy_seq')) PARTITION BY RANGE(k)")
 		enginetest.SessionSQL(t, admin, "CREATE TABLE leaf PARTITION OF parent FOR VALUES FROM(0) TO(10)")
 		enginetest.SessionSQL(t, admin, "CREATE ROLE hierarchy_actor")
+		enginetest.SessionSQL(t, admin, "GRANT USAGE, SELECT ON SEQUENCE hierarchy_seq TO hierarchy_actor")
 		for _, table := range []string{"parent", "leaf"} {
 			enginetest.SessionSQL(t, admin, "GRANT INSERT, SELECT ON "+table+" TO hierarchy_actor")
 		}
@@ -207,16 +208,31 @@ func TestInsertConflictUpdateBinding(t *testing.T) {
 			conflictUpdateWantError(t, conflictUpdateWorkerResult{result, err}, code, message)
 			enginetest.LockEmpty(t, e)
 		}
+		execute := func(query string, count int64) {
+			t.Helper()
+			op, err := worker.Acquire(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := e.Execute(op, enginetest.Statement(t, query), 0, nil)
+			op.Done()
+			if err != nil || result.Count != count || result.Rows != nil {
+				t.Fatal("hierarchy conflict execution", query, result, err)
+			}
+			enginetest.LockEmpty(t, e)
+		}
 		for _, table := range []string{"parent", "leaf"} {
 			prefix := "INSERT INTO " + table + "(k) VALUES(1) ON CONFLICT(k) DO UPDATE SET "
 			check(prefix+"v=absent", "42703", `column "absent" does not exist`)
 			check(prefix+"v=excluded.v WHERE 1", "42804", "argument of WHERE must be type boolean, not type integer")
 			check(prefix+"v=excluded.v", "42501", "permission denied for table "+table)
 			enginetest.SessionSQL(t, admin, "GRANT UPDATE ON "+table+" TO hierarchy_actor")
-			check(prefix+"v=excluded.v", "0A000", "ON CONFLICT on partition hierarchies is unsupported")
+			execute(prefix+"v=excluded.v", 1)
 		}
-		enginetest.TransactionRows(t, admin, "SELECT nextval('hierarchy_seq')", 1)
-		enginetest.TransactionRows(t, admin, "SELECT count(*) FROM parent", 0)
+		enginetest.TransactionRows(t, admin, "SELECT nextval('hierarchy_seq')", 3)
+		enginetest.TransactionRows(t, admin, "SELECT count(*) FROM parent", 1)
+		enginetest.TransactionRows(t, admin, "SELECT k FROM parent", 1)
+		enginetest.TransactionRows(t, admin, "SELECT v FROM parent", 2)
 		enginetest.LockEmpty(t, e)
 	})
 }
