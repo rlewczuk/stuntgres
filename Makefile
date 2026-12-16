@@ -33,19 +33,19 @@ fmtcheck:
 QUICKCHECK_FIRST = \
 	reference/extensions \
 	reference/indexes \
-	reference/type_resolution \
 	reference/extension_types \
-	reference/extension_ownership \
 	reference/extension_xml2 \
+	reference/extension_ownership \
+	reference/type_resolution \
 	internal/engine/core \
 	reference/catalog_privileges \
-	reference/operators \
 	reference/alter \
-	reference/views \
+	reference/operators \
 	reference/information_schema \
-	reference/object_grants \
 	reference/ddl \
-	reference/tables
+	reference/object_grants \
+	reference/tables \
+	reference/views
 QUICKCHECK_PACKAGES = $(foreach d,$(QUICKCHECK_FIRST),$(if $(wildcard $(d)/*_test.go),./$(d))) ./...
 
 # Full-project verification: uncached units, legacy smoke and quick reference tests.

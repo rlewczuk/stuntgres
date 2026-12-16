@@ -151,7 +151,7 @@ make jdbc-install                 # JDBC jar into the local Maven repository (MA
 make samples-check                # tests of all samples (network); make sample-<name> runs one
 make samples-postgres-check       # sample entry points on PostgreSQL 18.6 (Docker, network)
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
-make quickcheck                   # full Docker-free suite; lock + 48G scope (DEVELOPMENT.md)
+make quickcheck                   # full Docker-free suite (~5 min unloaded); lock + 48G scope (DEVELOPMENT.md)
 make racecheck                    # full quick suite with -race
 make finalcheck                   # generate, startup benchmark, deps
 make bench                        # BenchmarkOpenDatabase, 5 runs with allocations
@@ -161,8 +161,13 @@ make deps                         # non-standard library and cmd dependencies
 - **Deadlines.** Agents set external deadlines: 900 s for `check`, `racecheck` and
   `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. Full
   `quickcheck` runs also take the shared `verification.lock` and 48G memory scope of
-  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets). Fix slow or hanging
-  tests; do not raise deadlines or drop coverage.
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets). The ~5-minute Quickcheck
+  budget applies with that lock and scope on an unloaded host: 1-minute load `<= 4`
+  and no other Go suite running; record `uptime` alongside every timing. A loaded
+  host can make the same suite ~2x slower (455 s vs 211.7 s for the same change), so
+  report a loaded run as loaded-host contention and never answer it by changing
+  tests, coverage or the package set. Fix slow or hanging tests; do not raise
+  deadlines or drop coverage.
 - **Targets agents must not run.** `make refcheck` is human-only. Run `make race`
   only when explicitly asked.
 - **Reference checks.** Every changed or new reference test must pass both

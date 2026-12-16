@@ -158,4 +158,10 @@ test binaries with `-ldflags=-w` (no DWARF; pclntab keeps stack traces and pprof
 and keeps Go's default package concurrency (`QUICKCHECK_P` overrides it only after
 a quiet-host A/B win). Slow runs mostly come from other full suites on the shared
 host, not from the code: take the verification lock above and check `uptime`
-before timing; only unloaded-host timings attribute a timing change.
+before timing. The ~5-minute budget is measured under that lock and 48G scope on
+an unloaded host: 1-minute load `<= 4` and no other Go suite running, recording
+`uptime` before and after the run. A loaded host can make the same suite ~2x
+slower (455 s vs 211.7 s for the same change under load 72–103), so report a
+loaded run as loaded-host contention and never answer it by changing tests,
+coverage or the package set. Only unloaded-host timings attribute a timing
+change to the code.
