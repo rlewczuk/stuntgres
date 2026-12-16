@@ -13,6 +13,9 @@ func (c *dumpCollection) captureGin(ctx context.Context) error {
 		if target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
 			continue
 		}
+		if parent, ok := c.originalCatalog.Relation(target.SQLIndex.Parent); ok && parent.Partition != nil {
+			continue // A partitioned parent's index is metadata only: no root or store to capture.
+		}
 		record, err := index.CaptureGinSplit(
 			ctx,
 			c.originalCatalog,

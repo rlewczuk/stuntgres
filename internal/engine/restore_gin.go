@@ -223,7 +223,7 @@ func (r *restoreRun) finishRestoreGin(ctx context.Context, op *session.Operation
 	}
 	for _, descriptor := range view.Descriptors() {
 		target, ok := descriptor.(*catalog.Relation)
-		if ok && target.SQLIndex != nil && target.SQLIndex.Method == catalog.GinMethod && !seen[target.Address()] {
+		if ok && target.SQLIndex != nil && target.SQLIndex.Method == catalog.GinMethod && !seen[target.Address()] && !ginPartitionedParent(view, target) {
 			return fmt.Errorf("stuntgres: missing native GIN split record")
 		}
 	}
@@ -245,6 +245,13 @@ func (r *restoreRun) finishRestoreGin(ctx context.Context, op *session.Operation
 	}
 	r.stage.Storage.ReplaceIndexRootsLocked(next)
 	return nil
+}
+
+// ginPartitionedParent reports a partitioned parent's GIN index, which is
+// metadata only and so has no split record, root or store.
+func ginPartitionedParent(view catalog.Read, target *catalog.Relation) bool {
+	parent, ok := view.Relation(target.SQLIndex.Parent)
+	return ok && parent.Partition != nil
 }
 
 // Materialized snapshot rows are installed after CREATE INDEX replay. Produce

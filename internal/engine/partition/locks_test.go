@@ -41,6 +41,8 @@ func TestConsumerBoundaryCapturedGiSTIdentity(t *testing.T) {
 		{"spgist_alias", &catalog.AccessMethod{ObjectName: "spgist_alias", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90002}, Native: catalog.SpgistAccessMethod}, true},
 		{"bloom", &catalog.AccessMethod{ObjectName: "bloom", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90003}, Native: catalog.BloomAccessMethod}, true},
 		{"bloom_alias", &catalog.AccessMethod{ObjectName: "bloom_alias", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90004}, Native: catalog.BloomAccessMethod}, true},
+		{"gin", &catalog.AccessMethod{ObjectName: "gin", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 2742}, Native: catalog.GinAccessMethod}, true},
+		{"gin_alias", &catalog.AccessMethod{ObjectName: "gin_alias", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90005}, Native: catalog.GinAccessMethod}, true},
 		{"btree", &catalog.AccessMethod{ObjectName: "btree", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 403}, Native: catalog.BtreeAccessMethod}, true},
 		{"hash", &catalog.AccessMethod{ObjectName: "hash", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 405}, Native: catalog.HashAccessMethod}, true},
 		{"name_and_oid_spoof", &catalog.AccessMethod{ObjectName: "gist", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 783}, Native: catalog.BrinAccessMethod}, false},
@@ -125,6 +127,22 @@ func TestConsumerBoundaryCapturedGiSTIdentity(t *testing.T) {
 				assertBoundary(t, read, &parser.Reindex{}, false)
 			}
 		})
+	}
+}
+
+func TestConsumerBoundaryGinPartitionedIndex(t *testing.T) {
+	state := catalog.NewState(1)
+	catalog.InstallBuiltinAccessMethods(state)
+	read := catalog.NewRead(nil, state)
+	parent := &catalog.Relation{ObjectRevision: 1, RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
+	for _, only := range []bool{false, true} {
+		if err := ConsumerBoundary(read, &parser.CreateIndex{Method: "gin", Only: only}, parent, nil); err != nil {
+			t.Fatalf("GIN index (ONLY=%v) refused: %v", only, err)
+		}
+	}
+	err := ConsumerBoundary(read, &parser.CreateIndex{Method: "gin", Concurrent: parser.Position{Character: 7}}, parent, nil)
+	if diagnostic, ok := err.(*sqlstate.Error); !ok || diagnostic.Code != "0A000" || diagnostic.Message != `cannot create index on partitioned table "" concurrently` {
+		t.Fatalf("concurrent GIN boundary = %#v", err)
 	}
 }
 
