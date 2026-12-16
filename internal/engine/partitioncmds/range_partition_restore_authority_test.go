@@ -65,7 +65,7 @@ func TestRangePartitionPublicationTrustedImporterProvenance(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			a := auth
-			cloned := *op
+			cloned := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 			current := op
 			if test.name == "copied operation" {
 				current = &cloned

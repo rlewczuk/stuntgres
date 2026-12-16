@@ -72,7 +72,7 @@ func TestJSONBPathQueryTZIdentity(t *testing.T) {
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal(captured, err)
 			}
-			identity := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, "3802,4072,3802,16"}
+			identity := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: "3802,4072,3802,16"}
 			d := captured.Builtin
 			if d.Identity != identity || d.Kind != catalog.FunctionRoutine || d.Result != ids.OID(tc.result) || !d.Strict || d.Volatility != expr.Stable || d.Parallel != 's' || d.ReturnsSet != tc.set || d.Defaults != 2 || d.Variadic != 0 || d.Providers != functions.JSONRoutineProvider {
 				t.Fatal("released declaration", d)

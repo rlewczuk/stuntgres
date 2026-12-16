@@ -188,7 +188,7 @@ func RebindPhysicalNotNullType(stage ddl.Stage, parent *catalog.Relation, change
 			// Usage merely because a stale proof still names the same position.
 			keys := make([]catalog.PhysicalPrimaryKeyUsage, len(primary.Attributes))
 			for i, key := range primary.Attributes {
-				keys[i] = catalog.PhysicalPrimaryKeyUsage{key, next.Columns[next.IndexForAttribute(key)].Usage}
+				keys[i] = catalog.PhysicalPrimaryKeyUsage{Attribute: key, Usage: next.Columns[next.IndexForAttribute(key)].Usage}
 			}
 			support = &catalog.PhysicalPrimarySupport{Constraint: primary.OID, Index: primary.Index, Keys: keys}
 		}

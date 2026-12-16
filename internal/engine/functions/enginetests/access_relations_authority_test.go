@@ -49,7 +49,7 @@ func TestAccessRelationsOriginalAuthority(t *testing.T) {
 				if err != nil || captured == nil || captured.Builtin == nil {
 					t.Fatal("selected declaration", err)
 				}
-				identity := catalog.RoutineIdentity{family.first + ids.OID(i), ids.PGCatalogNamespaceOID, family.name, catalog.ProcedureSignature(signature)}
+				identity := catalog.RoutineIdentity{ID: family.first + ids.OID(i), Namespace: ids.PGCatalogNamespaceOID, Name: family.name, Signature: catalog.ProcedureSignature(signature)}
 				d := captured.Builtin
 				if d.Identity != identity || d.Kind != catalog.FunctionRoutine || d.Result != 16 || !d.Strict || d.Volatility != expr.Stable || d.Parallel != 's' || d.ReturnsSet || d.Defaults != 0 || d.Variadic != 0 || d.Providers != functions.CatalogRoutineProvider {
 					t.Fatal("released declaration", d)

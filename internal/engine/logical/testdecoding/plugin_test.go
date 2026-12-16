@@ -42,7 +42,7 @@ func TestTestDecodingOptions(t *testing.T) {
 		}
 	}
 	p := New()
-	opts, err := p.Startup(logical.Startup{Options: []logical.Option{{"force-binary", "1"}, {"force-binary", "0"}, {"stream-changes", "1"}, {"include-rewrites", "1"}}})
+	opts, err := p.Startup(logical.Startup{Options: []logical.Option{{Name: "force-binary", Value: "1"}, {Name: "force-binary", Value: "0"}, {Name: "stream-changes", Value: "1"}, {Name: "include-rewrites", Value: "1"}}})
 	if err != nil || !opts.Binary || !opts.Streaming || !opts.ReceiveRewrites {
 		t.Fatal(opts, err)
 	}
@@ -90,7 +90,7 @@ func TestTestDecodingFormatting(t *testing.T) {
 }
 func TestTestDecodingCallbacks(t *testing.T) {
 	p := New()
-	opts, err := p.Startup(logical.Startup{Options: []logical.Option{{"include-xids", "0"}, {"skip-empty-xacts", "1"}, {"stream-changes", "1"}}})
+	opts, err := p.Startup(logical.Startup{Options: []logical.Option{{Name: "include-xids", Value: "0"}, {Name: "skip-empty-xacts", Value: "1"}, {Name: "stream-changes", Value: "1"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

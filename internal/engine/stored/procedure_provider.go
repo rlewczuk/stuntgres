@@ -56,7 +56,7 @@ func (ProcedureProvider) Validate(v catalog.Read, descriptor catalog.Descriptor)
 		if d.AccessMethod != catalog.NoAccessMethod && (d.AccessMethod != catalog.BloomAccessMethod || d.Implementation != extension.StockBloom) {
 			return extension.InvalidProviderDescriptor()
 		}
-		return extension.CatalogProvider{ids.ProcedureClassID}.Validate(v, d)
+		return extension.CatalogProvider{Class: ids.ProcedureClassID}.Validate(v, d)
 	}
 	invalid := extension.InvalidProviderDescriptor
 	if err := extension.ValidateProviderHeader(v, descriptor, ids.ProcedureClassID); err != nil {

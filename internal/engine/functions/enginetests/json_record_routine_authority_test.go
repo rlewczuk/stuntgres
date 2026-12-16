@@ -101,9 +101,9 @@ func TestJSONRecordRoutineOriginalAuthority(t *testing.T) {
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing genuine selected declaration", captured, err)
 			}
-			address := ids.ObjectAddress{ids.ProcedureClassID, tc.oid, 0}
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid, SubID: 0}
 			declaration := captured.Builtin
-			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ids.NamespaceClassID, 11, 0}) || captured.Name() != call.Plan.Name() || string(captured.Signature) != tc.signature || captured.Result != tc.result || captured.RoutineKind != catalog.FunctionRoutine || captured.Strict != tc.strict || captured.Volatility != expr.Stable || captured.Revision() == 0 || len(captured.Body) != 0 {
+			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11, SubID: 0}) || captured.Name() != call.Plan.Name() || string(captured.Signature) != tc.signature || captured.Result != tc.result || captured.RoutineKind != catalog.FunctionRoutine || captured.Strict != tc.strict || captured.Volatility != expr.Stable || captured.Revision() == 0 || len(captured.Body) != 0 {
 				t.Fatal("independent released identity", captured)
 			}
 			if declaration.Kind != catalog.FunctionRoutine || declaration.Result != tc.result || declaration.Strict != tc.strict || declaration.Volatility != expr.Stable || declaration.Parallel != 's' || declaration.ReturnsSet != tc.set || declaration.Variadic != 0 || int(declaration.Defaults) != tc.defaults || declaration.Providers&functions.JSONRoutineProvider == 0 {
@@ -353,7 +353,7 @@ func TestJSONRecordRoutineFailedConstructor(t *testing.T) {
 		t.Fatal("original constructor error not propagated", err)
 	}
 	for _, dependency := range b.Dependencies {
-		if dependency.Ref.Address == (ids.ObjectAddress{ids.ProcedureClassID, 3960, 0}) {
+		if dependency.Ref.Address == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3960, SubID: 0}) {
 			t.Fatal("failed constructor captured the unselected outer declaration", dependency)
 		}
 	}

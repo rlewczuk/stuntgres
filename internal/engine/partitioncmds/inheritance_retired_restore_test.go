@@ -241,7 +241,7 @@ func TestRestoreConstraintHistoryAuthority(t *testing.T) {
 	other, done := roleOperation(t, foreign, "postgres")
 	defer done()
 	retiredReject(t, e, other, q, a)
-	copied := *op
+	copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	retiredReject(t, e, &copied, q, a)
 	expired, expiredDone := roleOperation(t, e, "postgres")
 	expiredDone()

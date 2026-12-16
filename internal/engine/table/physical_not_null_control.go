@@ -107,7 +107,7 @@ func RemapPhysicalNotNull(view catalog.Read, previous map[ids.ObjectAddress]cata
 				if replacement == nil {
 					keys := make([]catalog.PhysicalPrimaryKeyUsage, len(after.Attributes))
 					for i, key := range after.Attributes {
-						keys[i] = catalog.PhysicalPrimaryKeyUsage{key, tbl.Columns[tbl.IndexForAttribute(key)].Usage}
+						keys[i] = catalog.PhysicalPrimaryKeyUsage{Attribute: key, Usage: tbl.Columns[tbl.IndexForAttribute(key)].Usage}
 					}
 					replacement = &catalog.PhysicalPrimarySupport{Constraint: after.OID, Index: after.Index, Keys: keys}
 					supports[support] = replacement

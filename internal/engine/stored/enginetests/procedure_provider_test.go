@@ -24,7 +24,7 @@ func TestExtensionProviderValidatesOnlyInstalledProcedures(t *testing.T) {
 	if _, ok := view.CatalogOwner().Provider(ids.ProcedureClassID).(stored.ProcedureProvider); !ok {
 		t.Fatalf("registered procedure provider: %T", view.CatalogOwner().Provider(ids.ProcedureClassID))
 	}
-	members := extension.CatalogProvider{ids.ProcedureClassID}
+	members := extension.CatalogProvider{Class: ids.ProcedureClassID}
 	counts := map[string]int{}
 	var member, builtin *catalog.Procedure
 	for _, d := range view.Descriptors() {

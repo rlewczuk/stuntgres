@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/partitioncmds"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -54,7 +55,7 @@ func TestPartitionDetachUsingIndexReplayAuthority(t *testing.T) {
 	if core.PartitionUsingIndexReplayAllowed(op, auth, raw, &lookalike) {
 		t.Fatal("copied target granted")
 	}
-	copied := *op
+	copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	if core.PartitionUsingIndexReplayAllowed(&copied, auth, raw, child) {
 		t.Fatal("copied lease granted")
 	}

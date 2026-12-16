@@ -53,14 +53,14 @@ func TestJSONBPathQueryBinding(t *testing.T) {
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing actual bound declaration", captured, err)
 			}
-			identity := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, "3802,4072,3802,16"}
+			identity := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: "3802,4072,3802,16"}
 			d := captured.Builtin
 			if d.Identity != identity || d.Kind != catalog.FunctionRoutine || uint32(d.Result) != tc.result || !d.Strict || d.Volatility != expr.Immutable || d.Parallel != 's' || d.ReturnsSet != tc.set || d.Defaults != 2 || d.Variadic != 0 || d.Providers != functions.JSONRoutineProvider {
 				t.Fatal("released full-IN declaration", d)
 			}
-			address := ids.ObjectAddress{ids.ProcedureClassID, tc.oid, 0}
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid, SubID: 0}
 			view := e.CatalogRead()
-			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ids.NamespaceClassID, 11, 0}) || captured.Name() != identity.Name || captured.Signature != identity.Signature || uint32(captured.Result) != tc.result || captured.Revision() == 0 || view.Get(address) != captured {
+			if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11, SubID: 0}) || captured.Name() != identity.Name || captured.Signature != identity.Signature || uint32(captured.Result) != tc.result || captured.Revision() == 0 || view.Get(address) != captured {
 				t.Fatal("declaration is not engine-owned", captured)
 			}
 			var args []expr.Expr

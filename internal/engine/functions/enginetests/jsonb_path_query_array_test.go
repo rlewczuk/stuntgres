@@ -41,14 +41,14 @@ func TestJSONBPathQueryArrayDeclaration(t *testing.T) {
 	if err != nil || captured == nil || captured.Builtin == nil {
 		t.Fatal("missing actual bound declaration", captured, err)
 	}
-	address := ids.ObjectAddress{ids.ProcedureClassID, 4007, 0}
-	identity := catalog.RoutineIdentity{4007, ids.PGCatalogNamespaceOID, "jsonb_path_query_array", "3802,4072,3802,16"}
+	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 4007, SubID: 0}
+	identity := catalog.RoutineIdentity{ID: 4007, Namespace: ids.PGCatalogNamespaceOID, Name: "jsonb_path_query_array", Signature: "3802,4072,3802,16"}
 	d := captured.Builtin
 	if d.Identity != identity || d.Kind != catalog.FunctionRoutine || d.Result != 3802 || !d.Strict || d.Volatility != expr.Immutable || d.Parallel != 's' || d.ReturnsSet || d.Defaults != 2 || d.Variadic != 0 || d.Providers != functions.JSONRoutineProvider {
 		t.Fatal("released full-IN declaration", d)
 	}
 	view := e.CatalogRead()
-	if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ids.NamespaceClassID, 11, 0}) || captured.Name() != identity.Name || captured.Signature != identity.Signature || captured.Result != 3802 || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Revision() == 0 || view.Get(address) != captured {
+	if captured.Address() != address || captured.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11, SubID: 0}) || captured.Name() != identity.Name || captured.Signature != identity.Signature || captured.Result != 3802 || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Revision() == 0 || view.Get(address) != captured {
 		t.Fatal("bound descriptor is not the owned released routine", captured)
 	}
 	for i, id := range []sqltype.ID{3802, 4072, 3802, 16} {

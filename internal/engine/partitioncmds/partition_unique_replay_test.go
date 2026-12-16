@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/partitioncmds"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
@@ -82,7 +83,7 @@ func TestPartitionDetachUniqueReplayAuthority(t *testing.T) {
 	if !core.PartitionUniqueReplayAllowed(op, auth, raw, mid) {
 		t.Fatal("exact origin missing")
 	}
-	copied := *op
+	copied := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	if core.PartitionUniqueReplayAllowed(&copied, auth, raw, mid) {
 		t.Fatal("copied lease authorized")
 	}

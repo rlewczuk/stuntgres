@@ -66,7 +66,7 @@ func TestNetworkOperatorRoutineOriginalAuthority(t *testing.T) {
 				t.Fatal("missing selected declaration", outer, err)
 			}
 			declaration := outer.Builtin
-			wantIdentity := catalog.RoutineIdentity{test.id, ids.PGCatalogNamespaceOID, test.name, catalog.ProcedureSignature(test.formals)}
+			wantIdentity := catalog.RoutineIdentity{ID: test.id, Namespace: ids.PGCatalogNamespaceOID, Name: test.name, Signature: catalog.ProcedureSignature(test.formals)}
 			if declaration.Identity != wantIdentity || declaration.Result != test.result || declaration.Kind != catalog.FunctionRoutine || !declaration.Strict || declaration.Volatility != expr.Immutable || declaration.Parallel != 's' || declaration.ReturnsSet || declaration.Variadic != 0 || declaration.Defaults != 0 || declaration.Providers != functions.OperatorRoutineProvider || ids.OID(node.ResultUsage().Type.ID()) != test.result {
 				t.Fatal("released canonical declaration", declaration, node.ResultUsage())
 			}

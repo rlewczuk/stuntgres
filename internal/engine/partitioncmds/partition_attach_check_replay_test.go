@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/partitioncmds"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
@@ -46,7 +47,7 @@ func TestPartitionAttachCheckReplayAuthority(t *testing.T) {
 	if core.PartitionCheckReplayAllowed(op, auth, raw, &copyChild) {
 		t.Fatal("lookalike descriptor granted")
 	}
-	copyOp := *op
+	copyOp := session.Operation{Self: op.Self, Session: op.Session, Ctx: op.Ctx, Lease: op.Lease, ReplaySlot: op.ReplaySlot}
 	if core.PartitionCheckReplayAllowed(&copyOp, auth, raw, child) {
 		t.Fatal("copied operation granted")
 	}

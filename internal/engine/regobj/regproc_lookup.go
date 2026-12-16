@@ -8,7 +8,7 @@ import (
 
 func RoutineIdentityByOID(view catalog.Read, id ids.OID) (catalog.RoutineIdentity, bool) {
 	if p, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}); ok {
-		return catalog.RoutineIdentity{p.Address().ObjectID, p.Namespace().ObjectID, p.Name(), p.Signature}, true
+		return catalog.RoutineIdentity{ID: p.Address().ObjectID, Namespace: p.Namespace().ObjectID, Name: p.Name(), Signature: p.Signature}, true
 	}
 	if p, ok := catalog.BuiltinRoutineIdentityByOID(id); ok {
 		return p, true
@@ -30,7 +30,7 @@ func SelectExactRoutine(view catalog.Read, path analyze.NamespaceSelection, name
 			continue
 		}
 		if p := analyze.ProcedureInNamespaces(view, analyze.NamespaceSelection{Qualified: namespace}, name, signature); p != nil {
-			return catalog.RoutineIdentity{p.Address().ObjectID, p.Namespace().ObjectID, p.Name(), p.Signature}, 1
+			return catalog.RoutineIdentity{ID: p.Address().ObjectID, Namespace: p.Namespace().ObjectID, Name: p.Name(), Signature: p.Signature}, 1
 		}
 		if namespace.ObjectID == ids.PGCatalogNamespaceOID {
 			if p, ok := catalog.BuiltinRoutineIdentityBySignature(name, signature); ok {
@@ -70,7 +70,7 @@ func SelectRoutine(view catalog.Read, path analyze.NamespaceSelection, name stri
 		}
 		for _, p := range catalog.OfKind[*catalog.Procedure](view.Descriptors()) {
 			if p.Namespace() == namespace {
-				if p.Name() == name && accept(catalog.RoutineIdentity{p.Address().ObjectID, p.Namespace().ObjectID, p.Name(), p.Signature}) {
+				if p.Name() == name && accept(catalog.RoutineIdentity{ID: p.Address().ObjectID, Namespace: p.Namespace().ObjectID, Name: p.Name(), Signature: p.Signature}) {
 					return selected, count
 				}
 			}
