@@ -16,12 +16,19 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ExecuteAlterView runs ALTER [MATERIALIZED] VIEW other than OWNER TO,
-// handing RENAME and SET SCHEMA to tablecmds.
+// ExecuteAlterView runs ALTER [MATERIALIZED] VIEW, handing OWNER TO to the
+// shared relation ownership path and RENAME and SET SCHEMA to tablecmds.
 //
 // Utility admission pins the target identity before waiting. Shared rename and
 // namespace operations retain their ordinary descriptor publication path.
 func ExecuteAlterView(scope *core.StatementScope, s *parser.AlterView, count int) (core.Result, error) {
+	if s.Action == parser.AlterViewActionOwner {
+		kind := "view"
+		if s.Materialized {
+			kind = "materialized view"
+		}
+		return core.ExecuteRelationOwnership(scope, s.Name, s.Target.Text, s.OwnerIdentity, kind, s.IfExists, count)
+	}
 	e := scope.Engine()
 	e.Mu.Lock()
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }

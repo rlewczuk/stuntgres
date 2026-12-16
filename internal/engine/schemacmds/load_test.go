@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/schemadef"
@@ -275,7 +276,7 @@ func TestSepgsqlSimulationLoadDispatch(t *testing.T) {
 				if !errors.Is(err, context.Canceled) || physical.OverexplainLoaded() {
 					t.Fatal("canceled LOAD activated a module", filename, err)
 				}
-				result, err := schemacmds.ExecuteLoad(e, op, &parser.Load{Filename: filename}, 0)
+				result, err := schemacmds.ExecuteLoad(&core.StatementScope{Op: op}, &parser.Load{Filename: filename}, 0)
 				if !errors.Is(err, context.Canceled) || result.Rows != nil || result.CommandTag != "" ||
 					physical.OverexplainLoaded() {
 					t.Fatal("canceled real LOAD executor admitted a module", filename, result, err)
@@ -314,7 +315,7 @@ func TestSepgsqlSimulationLoadDispatch(t *testing.T) {
 			subject, labelRoot = op.Session.Sepgsql.Current(), state.SecurityLabelRoot()
 			mark = physical.Savepoint()
 			for _, filename := range filenames {
-				result, err := schemacmds.ExecuteLoad(e, op, &parser.Load{Filename: filename}, 0)
+				result, err := schemacmds.ExecuteLoad(&core.StatementScope{Op: op}, &parser.Load{Filename: filename}, 0)
 				if err == nil || err.Error() != "stuntgres: session has ended" || result.Rows != nil ||
 					result.CommandTag != "" || physical.OverexplainLoaded() || !physical.Ended {
 					t.Fatal("ended physical owner admitted LOAD", filename, result, err)

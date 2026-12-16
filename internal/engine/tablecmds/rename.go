@@ -25,6 +25,29 @@ type RenameRelationAndUnlockInput struct {
 	Count            int
 }
 
+// RenameColumnAndUnlock renames a column through RenameRelationAndUnlock.
+func RenameColumnAndUnlock(scope *core.StatementScope, auth core.AuthorizationView, s *parser.AlterTableRenameColumn, count int) (core.Result, error) {
+	return RenameRelationAndUnlock(scope, auth, RenameRelationAndUnlockInput{
+		Name:         s.Name,
+		Column:       s.Column.Text,
+		Destination:  s.NewName.Text,
+		IfExists:     s.IfExists,
+		ColumnRename: true,
+		Only:         s.Only,
+		Count:        count,
+	})
+}
+
+// RenameTableAndUnlock renames a relation through RenameRelationAndUnlock.
+func RenameTableAndUnlock(scope *core.StatementScope, auth core.AuthorizationView, s *parser.AlterTableRenameTable, count int) (core.Result, error) {
+	return RenameRelationAndUnlock(scope, auth, RenameRelationAndUnlockInput{
+		Name:        s.Name,
+		Destination: s.NewName.Text,
+		IfExists:    s.IfExists,
+		Count:       count,
+	})
+}
+
 // Engine.mu and the owner-authorized AX grant are held on entry. Every
 // return releases Engine.mu; relabeling never copies or scans row storage.
 func RenameRelationAndUnlock(

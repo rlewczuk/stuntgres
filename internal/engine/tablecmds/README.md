@@ -12,6 +12,9 @@ transaction/effect lifecycle.
 
 ## Entry points
 
+tablecmds owns the ALTER TABLE statement entry, including admitted ADD COLUMN FDW
+options, and the ALTER FOREIGN TABLE executor.
+
 Locked table continuations enter with Engine.Mu held and the target admitted,
 and release it on every return. Ordinary utility entries begin with nothing held.
 Capture/metadata binding is dormant under short lock windows; waits, scans,

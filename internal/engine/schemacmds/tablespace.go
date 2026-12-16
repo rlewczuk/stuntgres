@@ -16,7 +16,8 @@ import (
 
 // ExecuteCreateTablespace runs CREATE TABLESPACE; schemadef.CreateTablespace
 // decides under Engine.Mu.
-func ExecuteCreateTablespace(e *core.Engine, op *session.Operation, stmt *parser.CreateTablespace, count int) (core.Result, error) {
+func ExecuteCreateTablespace(scope *core.StatementScope, stmt *parser.CreateTablespace, count int) (core.Result, error) {
+	e, op := scope.Engine(), scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

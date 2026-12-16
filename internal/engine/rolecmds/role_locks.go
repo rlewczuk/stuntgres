@@ -94,9 +94,9 @@ func dropRoleTargetLocked(s *core.StatementScope, name string, ifExists bool) (a
 	return role.DropRoleTarget(v.View, name, ifExists)
 }
 
-// AcquireRoleRetirementLocks locks and rechecks existing operands, returning
+// acquireRoleRetirementLocks locks and rechecks existing operands, returning
 // only their occurrences for this execution. Missing notices run outside Engine.Mu.
-func AcquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRole) ([]string, error) {
+func acquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRole) ([]string, error) {
 	if s.Owner.State == session.TxAborted {
 		return statement.Names, nil
 	}

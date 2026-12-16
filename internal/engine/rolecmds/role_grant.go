@@ -12,12 +12,24 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// ExecuteObjectGrant runs GRANT and REVOKE on objects other than databases
+// ExecuteGrant runs GRANT and REVOKE, routing foreign-data and database targets
+// to their own executors.
+func ExecuteGrant(scope *core.StatementScope, s *parser.ObjectGrant, count int) (core.Result, error) {
+	if session.ForeignGrantKind(s.Kind) {
+		return executeForeignGrant(scope, s, count)
+	}
+	if s.Kind == parser.ObjectGrantKindDatabase {
+		return executeDatabaseGrant(scope, s, count)
+	}
+	return executeObjectGrant(scope, s, count)
+}
+
+// executeObjectGrant runs GRANT and REVOKE on objects other than databases
 // and foreign-data objects.
 //
 // Object grants own only their statement candidate. Finish decides whether to
 // retain it privately or publish it with the transaction's other effects.
-func ExecuteObjectGrant(scope *core.StatementScope, statement *parser.ObjectGrant, count int) (outcome core.Result, failure error) {
+func executeObjectGrant(scope *core.StatementScope, statement *parser.ObjectGrant, count int) (outcome core.Result, failure error) {
 	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

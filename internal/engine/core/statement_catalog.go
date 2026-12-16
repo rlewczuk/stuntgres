@@ -15,6 +15,13 @@ func (s *StatementScope) PendingCatalog() *session.Journal {
 // utility with a private catalog still owes atomic catalog/storage/row publication.
 func (s *StatementScope) CompleteUtility() { s.Completed = s.Catalog == nil }
 
+// CompleteUtilityOnSuccess completes the utility when its entry succeeded.
+func (s *StatementScope) CompleteUtilityOnSuccess(err *error) {
+	if *err == nil {
+		s.CompleteUtility()
+	}
+}
+
 // OperationCatalog returns the current unfinished statement's journal, falling
 // back to its transaction owner after the statement detaches.
 func OperationCatalog(op *session.Operation) *session.Journal {

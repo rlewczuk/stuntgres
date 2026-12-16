@@ -25,7 +25,8 @@ func utilityError(code, message string) error {
 
 // Provider selection precedes target lookup and ownership. The target lock and
 // immutable candidate fences survive private transaction/savepoint publication.
-func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.SecurityLabel, count int) (core.Result, error) {
+func ExecuteSecurityLabel(scope *core.StatementScope, stmt *parser.SecurityLabel, count int) (core.Result, error) {
+	e, op := scope.Engine(), scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -45,8 +46,8 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	if err != nil {
 		return core.Result{}, err
 	}
-	scope := core.ActiveScopeOfLease(op.Lease)
-	if scope == nil {
+	activeScope := core.ActiveScopeOfLease(op.Lease)
+	if activeScope == nil {
 		return core.Result{}, fmt.Errorf("stuntgres: security label without statement owner")
 	}
 	object := target
@@ -57,7 +58,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	} else if object.ClassID == ids.TypeClassID {
 		mode = lock.TypeExclusive
 	}
-	if err = scope.AcquireCatalogResource(lock.Resource{ObjectRef: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), object)}, mode); err != nil {
+	if err = activeScope.AcquireCatalogResource(lock.Resource{ObjectRef: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), object)}, mode); err != nil {
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
@@ -90,7 +91,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, activeScope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return core.Result{}, err
 }
 func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.AuthorizationView, s *parser.SecurityLabel) (ids.ObjectAddress, error) {

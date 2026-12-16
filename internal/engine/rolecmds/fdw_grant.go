@@ -1,4 +1,4 @@
-package schemacmds
+package rolecmds
 
 import (
 	"fmt"
@@ -10,12 +10,12 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// ExecuteForeignGrant runs GRANT and REVOKE on foreign-data wrappers and
+// executeForeignGrant runs GRANT and REVOKE on foreign-data wrappers and
 // foreign servers.
 //
 // The class-specific target adapter uses the same role closure, grant-source,
 // ACL transformation and transactional publication authorities as other GRANTs.
-func ExecuteForeignGrant(scope *core.StatementScope, s *parser.ObjectGrant, count int) (core.Result, error) {
+func executeForeignGrant(scope *core.StatementScope, s *parser.ObjectGrant, count int) (core.Result, error) {
 	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

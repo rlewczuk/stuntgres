@@ -15,7 +15,8 @@ constructors and controls and name core types for everything else. Tests compose
 
 `newEngine` seeds state with `core.NewEngine`, installs `Engine.Statements` with
 `familyStatements`, and sets `Engine.Factory` to a constructor retaining immutable
-`core.Startup`. Feature-owned catalog providers register before builtin namespace
+`core.Startup`. `familyStatements` maps each statement type to one family entry
+and decides nothing itself. Feature-owned catalog providers register before builtin namespace
 descriptors. The factory supplies template seeds and isolated Restore stages.
 
 `Reset(ctx, e)`, `Dump(ctx, e, dst)` and `Restore(ctx, e, src)` are composition

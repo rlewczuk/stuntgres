@@ -7,13 +7,18 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-// ExecuteComment runs COMMENT ON for every object kind except sequences,
-// whose comments are tablecmds.ExecuteSequenceComment's.
-func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (core.Result, error) {
+// ExecuteComment runs COMMENT ON, routing sequence comments to
+// tablecmds.ExecuteSequenceComment.
+func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (outcome core.Result, err error) {
+	if s.Kind == parser.CommentSequence {
+		return tablecmds.ExecuteSequenceComment(scope, s, count)
+	}
+	defer scope.CompleteUtilityOnSuccess(&err)
 	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

@@ -16,7 +16,8 @@ import (
 // ExecuteRoleRename takes the cluster tuple and destination-name writers outside
 // Engine.Mu. Every wait is followed by fresh authority and tuple readmission;
 // a same-name replacement is never adopted as the original source principal.
-func ExecuteRoleRename(scope *core.StatementScope, stmt *parser.RenameRole, count int) (core.Result, error) {
+func ExecuteRoleRename(scope *core.StatementScope, stmt *parser.RenameRole, count int) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
 	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

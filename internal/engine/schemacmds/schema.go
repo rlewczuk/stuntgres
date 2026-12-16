@@ -34,10 +34,11 @@ func ExecuteSchema(
 	scope *core.StatementScope,
 	stmt parser.Statement,
 	count int,
-	input sqltype.InputEnvironment,
-) (core.Result, error) {
+) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
 	e := scope.Engine()
 	op := scope.Op
+	input := scope.Input
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -156,6 +157,15 @@ func ExecuteSchema(
 		return core.Result{}, err
 	}
 	return core.Result{Created: created}, nil
+}
+
+// ExecuteAlterDomain routes ALTER DOMAIN RENAME and SET SCHEMA through the
+// schema statements and the remaining actions to typecmds.
+func ExecuteAlterDomain(scope *core.StatementScope, s *parser.AlterDomain, count int) (core.Result, error) {
+	if s.Action == parser.DomainRename || s.Action == parser.DomainSetSchema {
+		return ExecuteSchema(scope, s, count)
+	}
+	return typecmds.ExecuteAlterDomain(scope, s, count)
 }
 
 // stageSchemaStatement builds the first catalog stage of stmt. Dictionaries

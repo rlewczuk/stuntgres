@@ -11,6 +11,22 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// ExecuteRoleStatement owns DROP ROLE's retirement locks and rewrite and runs
+// all role statements through ExecuteRole.
+func ExecuteRoleStatement(scope *core.StatementScope, stmt parser.Statement, count int) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
+	if drop, ok := stmt.(*parser.DropRole); ok && count == 0 {
+		names, lockErr := acquireRoleRetirementLocks(scope, drop)
+		if lockErr != nil {
+			return core.Result{}, lockErr
+		}
+		execution := *drop
+		execution.Names = names
+		stmt = &execution
+	}
+	return ExecuteRole(scope.Engine(), scope.Op, stmt, count, !scope.Owner.InBlock())
+}
+
 // ExecuteRole runs GRANT and REVOKE of role membership, SET ROLE, SET
 // SESSION AUTHORIZATION and DROP ROLE under Engine.Mu. implicit marks a
 // statement outside a transaction block, where SET LOCAL ROLE warns.

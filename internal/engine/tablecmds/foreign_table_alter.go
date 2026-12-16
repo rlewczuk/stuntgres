@@ -1,26 +1,20 @@
-package schemacmds
+package tablecmds
 
 import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
-	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 )
 
-// AlterTableColumnOptionsAndUnlock preserves ordinary ALTER admission and ADD
+// AlterTableStatementAndUnlock preserves ordinary ALTER admission and ADD
 // semantics, then applies its column FDW options through the existing foreign
 // executor. Both phases belong to one statement journal, so a kind/validator
 // failure cannot publish the ordinary prefix. Called with Engine.Mu held;
 // every path releases it through AlterTableAndUnlock before foreign callbacks.
-func AlterTableColumnOptionsAndUnlock(
-	scope *core.StatementScope,
-	auth core.AuthorizationView,
-	s *parser.AlterTable,
-	count int,
-) (core.Result, error) {
+func AlterTableStatementAndUnlock(scope *core.StatementScope, auth core.AuthorizationView, s *parser.AlterTable, count int) (core.Result, error) {
 	if count != 0 {
-		return tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, nil)
+		return AlterTableAndUnlock(scope, auth, s, count, nil, nil)
 	}
 	hasOptions := false
 	for _, action := range s.Actions {
@@ -30,10 +24,10 @@ func AlterTableColumnOptionsAndUnlock(
 		}
 	}
 	if !hasOptions {
-		return tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, nil)
+		return AlterTableAndUnlock(scope, auth, s, count, nil, nil)
 	}
 	var admittedAdds []int
-	result, err := tablecmds.AlterTableAndUnlock(scope, auth, s, count, nil, &admittedAdds)
+	result, err := AlterTableAndUnlock(scope, auth, s, count, nil, &admittedAdds)
 	if err != nil {
 		return result, err
 	}
@@ -49,7 +43,7 @@ func AlterTableColumnOptionsAndUnlock(
 	if len(options) == 0 {
 		return result, nil
 	}
-	result, err = executeForeignTableAlter(scope, &parser.ForeignDDL{
+	result, err = ExecuteForeignTableAlter(scope, &parser.ForeignDDL{
 		Action: "alter", Kind: "table", Name: s.Name, IfExists: s.IfExists,
 		TableActions: options, Pos: s.Pos,
 	})
@@ -59,7 +53,9 @@ func AlterTableColumnOptionsAndUnlock(
 	return result, err
 }
 
-func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
+// ExecuteForeignTableAlter runs ALTER FOREIGN TABLE, including its renames and
+// owner changes, with Engine.Mu held on entry and released on every path.
+func ExecuteForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
 	e := scope.Engine()
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -67,7 +63,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	h := tablecmds.NewTableHost(e, scope.Op, nil)
+	h := NewTableHost(e, scope.Op, nil)
 	old, ref, err := fdw.AlterTarget(h, auth, s, scope.LockedRef)
 	if err != nil {
 		e.Mu.Unlock()
@@ -86,13 +82,13 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 	if s.Inner != nil {
 		switch inner := s.Inner.(type) {
 		case *parser.AlterTableRenameTable:
-			return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
+			return RenameRelationAndUnlock(scope, auth, RenameRelationAndUnlockInput{
 				Name:        inner.Name,
 				Destination: inner.NewName.Text,
 				IfExists:    inner.IfExists,
 			})
 		case *parser.AlterTableRenameColumn:
-			return tablecmds.RenameRelationAndUnlock(scope, auth, tablecmds.RenameRelationAndUnlockInput{
+			return RenameRelationAndUnlock(scope, auth, RenameRelationAndUnlockInput{
 				Name:         inner.Name,
 				Column:       inner.Column.Text,
 				Destination:  inner.NewName.Text,
@@ -100,7 +96,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 				ColumnRename: true,
 			})
 		case *parser.AlterTableSetSchema:
-			return tablecmds.AlterSchemaAndUnlock(scope, auth, inner, 0)
+			return AlterSchemaAndUnlock(scope, auth, inner, 0)
 		}
 	}
 	var ordinary []parser.AlterTableAction
@@ -118,7 +114,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 		if hasColumnOptions {
 			admittedSink = &admittedAdds
 		}
-		result, err := tablecmds.AlterTableAndUnlock(scope, auth, command, 0, nil, admittedSink)
+		result, err := AlterTableAndUnlock(scope, auth, command, 0, nil, admittedSink)
 		if err != nil {
 			return result, err
 		}
@@ -142,7 +138,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 		}
 		tail := *s
 		tail.TableActions = remaining
-		return executeForeignTableAlter(scope, &tail)
+		return ExecuteForeignTableAlter(scope, &tail)
 	}
 	for i, action := range s.TableActions {
 		if action.Default == nil {
@@ -150,7 +146,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 		}
 		command := *action.Default
 		command.Name = s.Name
-		result, err := tablecmds.AlterDefaultAndUnlock(scope, auth, &command, 0)
+		result, err := AlterDefaultAndUnlock(scope, auth, &command, 0)
 		if err != nil || len(s.TableActions) == 1 {
 			return result, err
 		}
@@ -158,7 +154,7 @@ func executeForeignTableAlter(scope *core.StatementScope, s *parser.ForeignDDL) 
 		tail.TableActions = make([]parser.ForeignTableAction, 0, len(s.TableActions)-1)
 		tail.TableActions = append(tail.TableActions, s.TableActions[:i]...)
 		tail.TableActions = append(tail.TableActions, s.TableActions[i+1:]...)
-		return executeForeignTableAlter(scope, &tail)
+		return ExecuteForeignTableAlter(scope, &tail)
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	h.CatalogStage = stage

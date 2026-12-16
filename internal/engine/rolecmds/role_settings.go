@@ -31,13 +31,15 @@ func (s settingsRequest) plan(view access.View) (role.RoleSettingsTarget, error)
 }
 
 // ExecuteRoleSettings changes persisted defaults, not the issuing session.
-func ExecuteRoleSettings(scope *core.StatementScope, s *parser.AlterRoleSettings, count int) (core.Result, error) {
+func ExecuteRoleSettings(scope *core.StatementScope, s *parser.AlterRoleSettings, count int) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
 	return executeSettings(scope, settingsRequest{role: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
 }
 
 // ExecuteDatabaseSettings uses the same database-only row as ALTER ROLE ALL
 // IN DATABASE. Both spellings share writer admission and publication fences.
-func ExecuteDatabaseSettings(scope *core.StatementScope, s *parser.AlterDatabaseSettings, count int) (core.Result, error) {
+func ExecuteDatabaseSettings(scope *core.StatementScope, s *parser.AlterDatabaseSettings, count int) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
 	return executeSettings(scope, settingsRequest{database: s, set: s.Set, reset: s.Reset, fromCurrent: s.FromCurrent}, count)
 }
 

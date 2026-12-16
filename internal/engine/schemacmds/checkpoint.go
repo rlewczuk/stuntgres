@@ -5,13 +5,13 @@ import (
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/schemadef"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
 // ExecuteCheckpoint captures fresh authority under Engine.Mu; it never completes
 // a utility or publishes a successful physical operation.
-func ExecuteCheckpoint(e *core.Engine, op *session.Operation, stmt *parser.Checkpoint, count int) (core.Result, error) {
+func ExecuteCheckpoint(scope *core.StatementScope, stmt *parser.Checkpoint, count int) (core.Result, error) {
+	e, op := scope.Engine(), scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

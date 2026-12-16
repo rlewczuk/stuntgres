@@ -15,13 +15,14 @@ import (
 // and USER MAPPING statements, CREATE, ALTER and DROP FOREIGN TABLE, and
 // IMPORT FOREIGN SCHEMA. Wrapper validations run with Engine.Mu released,
 // before one publication.
-func ExecuteForeignDDL(scope *core.StatementScope, s *parser.ForeignDDL, count int) (core.Result, error) {
+func ExecuteForeignDDL(scope *core.StatementScope, s *parser.ForeignDDL, count int) (outcome core.Result, err error) {
+	defer scope.CompleteUtilityOnSuccess(&err)
 	e := scope.Engine()
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	if s.Kind == "table" && s.Action == "alter" {
-		return executeForeignTableAlter(scope, s)
+		return tablecmds.ExecuteForeignTableAlter(scope, s)
 	}
 	if s.Action == "import" {
 		return executeForeignImport(scope, s)

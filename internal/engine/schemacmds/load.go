@@ -10,7 +10,8 @@ import (
 )
 
 // ExecuteLoad authorizes before every activation, including repeated aliases.
-func ExecuteLoad(e *core.Engine, op *session.Operation, stmt *parser.Load, count int) (core.Result, error) {
+func ExecuteLoad(scope *core.StatementScope, stmt *parser.Load, count int) (core.Result, error) {
+	e, op := scope.Engine(), scope.Op
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
