@@ -8,7 +8,6 @@ import (
 	"math"
 	"slices"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -207,24 +206,25 @@ func (f *ForeignQuerySource) Plan(ctx context.Context, request catalog.ForeignRe
 	return nil
 }
 
+func exportForeignParameter(ctx context.Context, f *ForeignQuerySource, output sqltype.OutputEnvironment, values []sqltype.Value) ([]driver.Value, error) {
+	out := make([]driver.Value, len(values))
+	for i, value := range values {
+		cell, err := f.ExportValue(ctx, value, output)
+		if err != nil {
+			return nil, err
+		}
+		if bytes, ok := cell.([]byte); ok {
+			cell = slices.Clone(bytes)
+		}
+		out[i] = cell
+	}
+	return out, nil
+}
+
 func ForeignParameters(ctx context.Context, state *State, f *ForeignQuerySource) (catalog.ForeignScanParameters, error) {
 	var parameters catalog.ForeignScanParameters
-	export := func(values []sqltype.Value) ([]driver.Value, error) {
-		out := make([]driver.Value, len(values))
-		for i, value := range values {
-			cell, err := f.ExportValue(ctx, value, state.Output)
-			if err != nil {
-				return nil, err
-			}
-			if bytes, ok := cell.([]byte); ok {
-				cell = slices.Clone(bytes)
-			}
-			out[i] = cell
-		}
-		return out, nil
-	}
 	var err error
-	parameters.Values, err = export(state.Parameters)
+	parameters.Values, err = exportForeignParameter(ctx, f, state.Output, state.Parameters)
 	if err != nil {
 		return parameters, err
 	}
@@ -233,7 +233,7 @@ func ForeignParameters(ctx context.Context, state *State, f *ForeignQuerySource)
 		correlation = state.Outer
 	}
 	if correlation != nil {
-		parameters.Correlation, err = export(correlation.Row)
+		parameters.Correlation, err = exportForeignParameter(ctx, f, state.Output, correlation.Row)
 	}
 	return parameters, err
 }
@@ -305,325 +305,19 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 	if f.Query != nil {
 		out.CacheWidth = f.Query.cache
 	}
-	started := false
-	start := func(ctx context.Context) error {
-		if host := source.LiveHost(); host != nil {
-			host.ReleaseReplacementRead()
-		}
-		if err := f.InitializeHandler(source.LiveHost()); err != nil {
-			return err
-		}
-		var parameters catalog.ForeignScanParameters
-		var err error
-		if f.Query != nil && execution.Scan == nil {
-			// Discovery and explanation already exported this initial frame.
-			// Only Begin reuses it; ReScan must export under current demand.
-			parameters = catalog.ForeignScanParameters{
-				Values:      CopyForeignCells(f.Query.request.Parameters.Values),
-				Correlation: CopyForeignCells(f.Query.request.Parameters.Correlation),
-			}
-		} else {
-			parameters, err = ForeignParameters(ctx, state, f)
-		}
-		if err != nil {
-			return err
-		}
-		request := CopyForeignRequest(f.Request)
-		request.Parameters = parameters
-		if host := source.LiveHost(); host != nil {
-			request.Characteristics, err = host.ForeignCharacteristics()
-			if err != nil {
-				return err
-			}
-		}
-		marked := state.Source != nil && state.Source.Locks.RowMarked()
-		if marked {
-			mark := plan.RowMark{}
-			for _, entry := range state.Source.Locks.Leaves {
-				if entry.Source.Foreign == f {
-					mark = plan.MergeQueryRowMark(mark, entry.Mark)
-				}
-			}
-			execution.rowMark = mark
-			characteristics := request.Characteristics
-			request, err = PlanForeignRowMark(ctx, f.Wrapper, request, mark)
-			if err != nil {
-				return err
-			}
-			request.Characteristics = characteristics
-		}
-		if !execution.planned {
-			planning := CopyForeignRequest(request)
-			planning.Characteristics = nil
-			planning.Transaction = nil
-			planning.ExternalSQL = nil
-			if err = f.Plan(ctx, planning, execution); err != nil {
-				return err
-			}
-		}
-		if err := observeForeignScan(ctx, state.observation, node, f, request, execution); err != nil {
-			return err
-		}
-		if host := source.LiveHost(); host != nil {
-			request.Transaction, err = host.EnlistForeign(ctx, f, &request, false)
-			if err != nil {
-				return err
-			}
-			if execution.async.capable {
-				if err := host.TouchForeignScan(ctx, f); err != nil {
-					return err
-				}
-			}
-		}
-		ctx = catalog.ExternalSQLExecutionContext(ctx, request.ExternalSQL)
-		execution.snapshotRequest(request)
-		if execution.Scan == nil {
-			if provider, ok := f.Wrapper.(catalog.ForeignParallelScanProvider); ok &&
-				f.Query == nil &&
-				request.RowMark == nil &&
-				!execution.async.capable &&
-				state.foreignParallelMaximum >= 2 {
-				safe, err := provider.IsForeignScanParallelSafe(ctx, CopyForeignRequest(request), execution.Plan)
-				if err != nil {
-					return ForeignCallbackError(err)
-				}
-				if safe {
-					// Owner/participant mutations and every partition Begin stay on
-					// this leader before any worker callback can run.
-					if host := source.LiveHost(); host != nil {
-						if err := host.TouchForeignScan(ctx, f); err != nil {
-							return err
-						}
-					}
-					parallel := newForeignParallelExecution(ctx)
-					execution.Scan = parallel
-					err := parallel.start(provider, request, execution.Plan, state.foreignParallelMaximum)
-					recordDatabaseWorkers(source, state.foreignParallelMaximum, parallel.launched)
-					if err != nil {
-						return err
-					}
-					started = true
-					return nil
-				}
-			}
-			var scan catalog.ForeignScan
-			var err error
-			if f.Query != nil {
-				scan, err = f.Wrapper.(catalog.ForeignQueryScanProvider).BeginForeignQueryScan(
-					ctx,
-					f.Query.executionRequest(request),
-					catalog.ForeignQueryPlan{Slots: slices.Clone(f.Query.path.Plan.Slots), Private: f.Query.path.Plan.Private},
-				)
-			} else {
-				scan, err = f.Wrapper.BeginForeignScan(ctx, request, execution.Plan)
-			}
-			execution.Scan = scan
-			if err != nil {
-				return ForeignCallbackError(err)
-			}
-			if scan == nil {
-				return fmt.Errorf("stuntgres: foreign-data wrapper returned a nil scan")
-			}
-			if request.Identity != nil {
-				if _, ok := scan.(catalog.ForeignIdentityScan); !ok {
-					return sqlstate.New("0A000", "foreign row mark scan does not supply row identity")
-				}
-			}
-			if f.Wrapper == extension.StockPostgresFDW && extension.StockPostgresFDW.HandlerToken(f.Handler) {
-				execution.batchScan = scan.(foreignBatchScan)
-			}
-		} else {
-			if err = execution.rescan(ctx, parameters); err != nil {
-				return err
-			}
-		}
-		started = true
-		return nil
-	}
-	var occurrence *Source
+	run := &foreignScanRun{state: state, source: source, f: f, node: node, execution: execution}
 	if node != nil && state.Source != nil {
-		occurrence = QuerySourceAt(state.Source, node.Occurrence)
-	}
-	importRow := func(ctx context.Context, row catalog.ForeignRow) ([]sqltype.Value, error) {
-		if len(row) != len(execution.Plan.Attributes) {
-			return nil, fmt.Errorf("stuntgres: foreign scan row width does not match its plan")
-		}
-		input, output := state.Input, state.Output
-		if host := source.LiveHost(); host != nil {
-			input, output = host.Environments()
-		}
-		if f.Query != nil {
-			dataWidth := len(f.Columns)
-			values, err := f.ImportValues(ctx, row[:dataWidth], execution.Slots[:dataWidth], input, output, nil, nil)
-			if err != nil {
-				return nil, err
-			}
-			for i, value := range values {
-				column := f.Columns[i]
-				if f.Query.path.Plan.Slots[i].Unused && !value.IsNull() {
-					return nil, fmt.Errorf("stuntgres: foreign query returned a value for an unused padding slot")
-				}
-				if value.IsNull() && column.NullabilityKnown && !column.Nullable && !f.Query.path.Plan.Slots[i].Unused {
-					return nil, fmt.Errorf("stuntgres: foreign query returned NULL for a nonnullable output slot")
-				}
-			}
-			presenceStart := len(source.Presence.flat)
-			for range source.Presence.Count {
-				source.Presence.flat = append(source.Presence.flat, false)
-			}
-			for i, slot := range f.Query.path.Plan.Slots {
-				if slot.Presence == 0 {
-					continue
-				}
-				value, ok := row[i].(bool)
-				if !ok {
-					return nil, fmt.Errorf("stuntgres: foreign query presence cell must be a nonnull boolean")
-				}
-				source.Presence.flat[presenceStart+source.Presence.Slots[slot.Presence-1]-1] = value
-			}
-			return values, nil
-		}
-		return f.ImportValues(ctx, row, execution.Slots, input, output, node, occurrence)
+		run.occurrence = QuerySourceAt(state.Source, node.Occurrence)
 	}
 	if execution.async.capable {
-		execution.async.start = start
-		execution.async.importRow = importRow
-		execution.async.inputError = func(err error) error { return f.scanDiagnostic(err, execution, node, occurrence) }
+		execution.async.start = run.start
+		execution.async.importRow = run.importRow
+		execution.async.inputError = run.inputError
 		state.asyncFrontier.executions = append(state.asyncFrontier.executions, execution)
 	}
-	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
-		if host := source.LiveHost(); host != nil {
-			host.ReleaseReplacementRead()
-		}
-		if !started {
-			if err := start(ctx); err != nil {
-				return false, err
-			}
-		}
-		if host := source.LiveHost(); host != nil {
-			if err := host.TouchForeignScan(ctx, f); err != nil {
-				return false, err
-			}
-		}
-		var values []sqltype.Value
-		if execution.async.capable {
-			if err := execution.requestAsync(ctx); err != nil {
-				return false, err
-			}
-			if err := execution.settleAsync(ctx, false); err != nil {
-				return false, err
-			}
-			if execution.async.eof {
-				return false, nil
-			}
-			values = execution.async.values
-			execution.async.values, execution.async.buffered = nil, false
-		} else if execution.batchScan != nil {
-			if err := ctx.Err(); err != nil {
-				execution.batch, execution.batchIndex = nil, 0
-				return false, err
-			}
-			if execution.batchIndex == len(execution.batch) {
-				batch := execution.batch[:0]
-				var importErr error
-				err := execution.batchScan.IterateForeignBatch(ctx, func(row catalog.ForeignRow) error {
-					values, err := importRow(ctx, row)
-					if err != nil {
-						importErr = err
-						return err
-					}
-					batch = append(batch, values)
-					return nil
-				})
-				if err != nil {
-					execution.batch, execution.batchIndex = nil, 0
-					if importErr != nil {
-						return false, importErr
-					}
-					return false, f.scanDiagnostic(err, execution, node, occurrence)
-				}
-				if len(batch) == 0 {
-					// EOF must not discard a short first batch: a rescan can
-					// still replay it without another FETCH or conversion.
-					return false, nil
-				}
-				if len(batch) < len(execution.batch) {
-					clear(execution.batch[len(batch):])
-				}
-				execution.batch, execution.batchIndex = batch, 0
-			}
-			values = execution.batch[execution.batchIndex]
-			execution.batchIndex++
-		} else {
-			var row catalog.ForeignRow
-			var identity catalog.ForeignRowIdentity
-			var present bool
-			var err error
-			if execution.request.Identity != nil {
-				row, identity, present, err = execution.Scan.(catalog.ForeignIdentityScan).IterateForeignIdentity(ctx)
-			} else {
-				row, present, err = execution.Scan.IterateForeignScan(ctx)
-			}
-			if err != nil || !present {
-				return false, f.scanDiagnostic(err, execution, node, occurrence)
-			}
-			if execution.request.Identity != nil {
-				if err := validateForeignIdentity(identity, execution.request.Identity); err != nil {
-					return false, err
-				}
-			}
-			if execution.request.RowMark != nil {
-				f.captured = append(f.captured, foreignCapturedRow{identity: CopyForeignCells(identity), request: execution.markRequest})
-			}
-			values, err = importRow(ctx, row)
-			if err != nil {
-				return false, err
-			}
-		}
-		if f.Query != nil {
-			out.OrderValues = append(out.OrderValues, values[f.Query.width:]...)
-			values = values[:f.Query.width]
-		}
-		index := len(source.Anonymous)
-		source.Anonymous = append(source.Anonymous, values)
-		if f.Query != nil {
-			source.Flat.Count++
-		}
-		out.Selection = append(out.Selection, index)
-		return true, nil
-	}
-	out.Finish = func() error { execution.active = false; return nil }
-	out.Reset = func(ctx context.Context, out *Stage) (bool, error) {
-		if host := source.LiveHost(); host != nil {
-			host.ReleaseReplacementRead()
-		}
-		if started {
-			if host := source.LiveHost(); host != nil {
-				if err := host.TouchForeignScan(ctx, f); err != nil {
-					return false, err
-				}
-			}
-			execution.cancelAsync()
-			if err := execution.closeAsync(ctx); err != nil {
-				return false, err
-			}
-			execution.async.values, execution.async.buffered, execution.async.eof = nil, false, false
-			parameters, err := ForeignParameters(ctx, state, f)
-			if err != nil {
-				return false, err
-			}
-			request := execution.request
-			request.Parameters = parameters
-			execution.snapshotRequest(request)
-			if err = execution.rescan(ctx, parameters); err != nil {
-				return false, err
-			}
-		}
-		out.Selection = out.Selection[:0]
-		out.OrderValues = out.OrderValues[:0]
-		out.Done = false
-		return true, nil
-	}
+	out.Produce = run.produce
+	out.Finish = run.finish
+	out.Reset = run.reset
 	return out, nil
 }
 

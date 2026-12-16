@@ -98,7 +98,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	pairs := updateFromPairs{rows: 1, columns: len(b.Relation.Columns)}
 	var updated map[MutationRowIdentity]bool
 	if b.Update.From != nil {
-		state.IdentityReads = updateReadsIdentity(b)
+		state.IdentityReads = mutationReadsIdentity(&b)
 		stage, err = exec.OpenNode(ctx, &state, b.Update.From)
 		if err != nil {
 			return Outcome{}, err
@@ -181,20 +181,26 @@ func updateTargetCurrent(h Host, b analyze.Binding, source *exec.Source) bool {
 	return virtual || foreignRoot || b.Storage != nil && b.Storage == lockedStorage && b.Storage == source.View.Data().GenerationAt(b.Ref.Address)
 }
 
-// updateReadsIdentity reports whether the FROM query, the predicate, SET or
-// RETURNING read a source row's identity.
-func updateReadsIdentity(b analyze.Binding) bool {
-	if exec.QueryHasIdentityReads(b.Update.From) || exec.BoundHasIdentityReads(b.Update.Predicate) {
+// mutationReadsIdentity reports whether the FROM/USING query, the predicate,
+// SET or RETURNING read a source row's identity.
+func mutationReadsIdentity(b *analyze.Binding) bool {
+	from, predicate := b.Delete.Using, b.Predicate
+	if b.Update != nil {
+		from, predicate = b.Update.From, b.Update.Predicate
+	}
+	if exec.QueryHasIdentityReads(from) || exec.BoundHasIdentityReads(predicate) {
 		return true
 	}
-	for _, expression := range b.Update.Assignments {
-		if exec.BoundHasIdentityReads(expression) {
-			return true
+	if b.Update != nil {
+		for _, expression := range b.Update.Assignments {
+			if exec.BoundHasIdentityReads(expression) {
+				return true
+			}
 		}
-	}
-	for _, target := range b.Update.ArrayTargets {
-		if exec.AssignmentTargetHasIdentityReads(target) {
-			return true
+		for _, target := range b.Update.ArrayTargets {
+			if exec.AssignmentTargetHasIdentityReads(target) {
+				return true
+			}
 		}
 	}
 	if b.Returning != nil {

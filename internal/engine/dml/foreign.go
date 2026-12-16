@@ -113,32 +113,8 @@ func ExecuteForeign(h Host, in ForeignCommand) (outcome Outcome, err error) {
 		defer state.ReleaseMemberships()
 		defer outcome.finishSources(state, &err)
 	}
-	// Selection and its optional EXPLAIN callback must see the same current
-	// imported frame that Begin/Exec will receive. Keep this request private to
-	// the modification; the real scan/source lifetime remains with Inputs.
-	if err := in.Foreign.InitializeHandler(h); err != nil {
-		return Outcome{}, err
-	}
-	target := *in.Foreign
-	if !direct {
-		target.Request.Parameters, err = exec.ForeignParameters(h.Context(), state, in.Foreign)
-		if err != nil {
-			return Outcome{}, err
-		}
-	}
-	var m *fdw.Modification
-	if in.Postgres != nil {
-		m, err = fdw.PlanPostgresModification(h.Context(), &target, &in.Postgres.Spec, in.PostgresOutput)
-	} else {
-		m, err = fdw.PlanModification(h.Context(), &target, op, false)
-	}
+	m, err := beginForeignModification(h, state, in.Foreign, in.Postgres, op, in.PostgresOutput)
 	if err != nil {
-		return Outcome{}, err
-	}
-	// Planning owns the detached request snapshot, not a second scan lifetime.
-	// Identity executions must register on the source that Inputs will close.
-	m.Source = in.Foreign
-	if err = m.Begin(h.Context(), h); err != nil {
 		return Outcome{}, err
 	}
 	if direct {
@@ -400,363 +376,36 @@ func applyParentUpdateToChild(childOld, parentNew []sqltype.Value, targets []int
 	return childNew
 }
 
-func executeForeignRowMutation(h Host, rootMod *fdw.Modification, b analyze.Binding, state *exec.State, evaluation *exec.Context, in ForeignCommand, localSource **exec.Source) (outcome Outcome, err error) {
-	ctx := h.Context()
-	var from plan.Node
-	predicate := b.Predicate
-	sourceWidth := b.Delete.SourceWidth
-	if b.Update != nil {
-		from, predicate, sourceWidth = b.Update.From, b.Update.Predicate, b.Update.SourceWidth
+func beginForeignModification(h Host, state *exec.State, foreign *exec.ForeignQuerySource, postgres *PostgresForeignWrite, op catalog.ForeignModifyOperation, postgresOutput sqltype.OutputEnvironment) (*fdw.Modification, error) {
+	// Selection and its optional EXPLAIN callback must see the same current
+	// imported frame that Begin/Exec will receive. Keep this request private to
+	// the modification; the real scan/source lifetime remains with Inputs.
+	if err := foreign.InitializeHandler(h); err != nil {
+		return nil, err
+	}
+	target := *foreign
+	if state != nil {
+		var err error
+		target.Request.Parameters, err = exec.ForeignParameters(h.Context(), state, foreign)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var m *fdw.Modification
+	var err error
+	if postgres != nil {
+		m, err = fdw.PlanPostgresModification(h.Context(), &target, &postgres.Spec, postgresOutput)
 	} else {
-		from = b.Delete.Using
+		m, err = fdw.PlanModification(h.Context(), &target, op, false)
 	}
-	var stage exec.Stage
-	var frame []sqltype.Value
-	sourceCount := 1
-	if from != nil {
-		state.IdentityReads = exec.QueryHasIdentityReads(from) || exec.BoundHasIdentityReads(predicate)
-		if b.Update != nil {
-			for _, expression := range b.Update.Assignments {
-				state.IdentityReads = state.IdentityReads || exec.BoundHasIdentityReads(expression)
-			}
-			for _, target := range b.Update.ArrayTargets {
-				state.IdentityReads = state.IdentityReads || exec.AssignmentTargetHasIdentityReads(target)
-			}
-		}
-		if b.Returning != nil {
-			for _, expression := range b.Returning.Expressions {
-				state.IdentityReads = state.IdentityReads || exec.BoundHasIdentityReads(expression)
-			}
-		}
-		stage, err = exec.OpenNode(ctx, state, from)
-		if err != nil {
-			return Outcome{}, err
-		}
-		defer outcome.finishQueryStage(&stage, &err)
-		if err := stage.Drain(ctx); err != nil {
-			return Outcome{}, err
-		}
-		sourceCount = stage.Count()
-		if sourceCount != 0 {
-			frame = make([]sqltype.Value, len(b.Relation.Columns)+sourceWidth)
-		}
+	if err != nil {
+		return nil, err
 	}
-	var output *exec.FinalRows
-	keep := false
-	if b.Returning != nil {
-		output = exec.NewFinalRows(b.Returning.Schema, 0)
-		_, output.Output = h.Environments()
-		defer func() {
-			if !keep {
-				output.Close()
-			}
-		}()
+	// Planning owns the detached request snapshot, not a second scan lifetime.
+	// Identity executions must register on the source that Inputs will close.
+	m.Source = foreign
+	if err = m.Begin(h.Context(), h); err != nil {
+		return nil, err
 	}
-	var count int64
-	qualification := exec.NewQualification(predicate)
-	runTarget := func(m *fdw.Modification, targetRef ids.ObjectRef, targetRel *catalog.Relation, layout []int, stock *PostgresForeignWrite) error {
-		event := stored.TriggerDelete
-		if b.Update != nil {
-			event = stored.TriggerUpdate
-		}
-		after := HasRowTriggers(targetRel, event, stored.TriggerAfter)
-		localResult := stock.localResultFrame(targetRel)
-		rows, err := foreignTargetRows(ctx, h, m)
-		if err != nil {
-			return err
-		}
-		execCtx := catalog.ExternalSQLExecutionContext(ctx, m.Request.ExternalSQL)
-		evaluation.Physical.Table = targetRef
-		evaluation.OldPhysical.Table = targetRef
-		var parentOldScratch, parentActualScratch []sqltype.Value
-		if layout != nil {
-			parentOldScratch = make([]sqltype.Value, len(b.Relation.Columns))
-			parentActualScratch = make([]sqltype.Value, len(b.Relation.Columns))
-		}
-		var seen fdw.IdentitySet
-		roles := exec.DMLObservationOf(execCtx)
-		pairActual := roles.Role(exec.DMLCandidateJoin)
-		predicateActual := roles.Role(exec.DMLPredicate)
-		pairActual.BeginLoop()
-		predicateActual.BeginLoop()
-		for _, candidate := range rows {
-			identityChecked := false
-			candidateParentRow := projectChildToParent(candidate.Row, layout, parentOldScratch)
-			var candidateCTID string
-			if stock != nil {
-				candidateCTID, _ = candidate.Identity[0].(string)
-			}
-			for i := range sourceCount {
-				if err := execCtx.Err(); err != nil {
-					return err
-				}
-				pairActual.StartWork()
-				evaluation.Row = candidateParentRow
-				if from != nil {
-					copy(frame, candidateParentRow)
-					copy(frame[len(b.Relation.Columns):], stage.Source.Row(stage.Index(i)))
-					evaluation.Row = frame
-					evaluation.BindQueryIdentity(stage.Source, stage.Index(i))
-				}
-				if stock != nil {
-					if err := setForeignPhysicalTID(execCtx, &evaluation.Physical, candidateCTID); err != nil {
-						return err
-					}
-					if err := setForeignPhysicalTID(execCtx, &evaluation.OldPhysical, candidateCTID); err != nil {
-						return err
-					}
-				}
-				pairActual.Emit()
-				pairActual.EndWork()
-				predicateActual.StartWork()
-				matches, err := qualification.Matches(evaluation)
-				predicateActual.EndWork()
-				if err != nil {
-					return err
-				}
-				if from != nil {
-					exec.KeepResolved(stage.Source.Row(stage.Index(i)), frame[len(b.Relation.Columns):])
-				}
-				if !matches {
-					continue
-				}
-				predicateActual.Emit()
-				if identityChecked {
-					continue
-				}
-				identityChecked = true
-				if stock == nil && !seen.Add(candidate.Identity) {
-					continue
-				}
-				var returned catalog.ForeignRow
-				var present bool
-				var actual []sqltype.Value
-				var returnedCTID string
-				if b.Update != nil {
-					parentNew, failure := EvaluateUpdateAssignments(evaluation, b.Update, b.Targets, candidateParentRow)
-					if failure != nil {
-						return failure
-					}
-					row := applyParentUpdateToChild(candidate.Row, parentNew, b.Targets, layout)
-					if targetRel.HasTriggers() {
-						childTargets := b.Targets
-						if layout != nil {
-							childTargets = make([]int, len(b.Targets))
-							for k, p := range b.Targets {
-								childTargets[k] = layout[p]
-							}
-						}
-						targets := updateTargetAttributes(h, targetRef, targetRel, childTargets, nil)
-						before, failure := before(h, targetRel, BeforeRow{Relation: targetRef, Event: BeforeUpdate, Old: candidate.Row, New: row, Targets: targets})
-						if failure != nil {
-							return failure
-						}
-						if !before.Proceed {
-							continue
-						}
-						row = before.Row
-					}
-					if len(targetRel.ColumnMeta.Generations) != 0 {
-						// Generation recipes own just the physical NEW frame.
-						// Keep the matched FROM suffix and original OLD for RETURNING.
-						generation := *evaluation
-						if stock == nil {
-							err = table.EvaluateGenerations(execCtx, targetRel, row, &generation)
-						} else {
-							err = table.EvaluateSelectedGenerations(execCtx, targetRel, row, &generation, stock.generationSlots)
-						}
-						evaluation.PreparedGenerations = generation.PreparedGenerations
-						evaluation.PreparedDomainChecks = generation.PreparedDomainChecks
-						evaluation.RoutineInitialization = generation.RoutineInitialization
-						evaluation.Catalog = generation.Catalog
-						if err != nil {
-							return err
-						}
-					}
-					if stock != nil {
-						var affected int64
-						affected, actual, returnedCTID, err = m.ApplyPostgres(execCtx, h, catalog.PostgresFDWModifyInput{Identity: candidate.Identity, UpdateRow: row})
-						present = affected != 0
-					} else {
-						input, failure := m.Export(execCtx, row, h)
-						if failure != nil {
-							return failure
-						}
-						returned, present, err = m.Source.Wrapper.(catalog.ForeignUpdater).ExecForeignUpdate(
-							execCtx, m.CallbackRequest(), m.State, exec.CopyForeignCells(candidate.Identity), input,
-						)
-					}
-				} else {
-					before, failure := before(h, targetRel, BeforeRow{Relation: targetRef, Event: BeforeDelete, Old: candidate.Row})
-					if failure != nil {
-						return failure
-					}
-					if !before.Proceed {
-						continue
-					}
-					if stock != nil {
-						var affected int64
-						affected, actual, returnedCTID, err = m.ApplyPostgres(execCtx, h, catalog.PostgresFDWModifyInput{Identity: candidate.Identity})
-						present = affected != 0
-					} else {
-						input, exportErr := m.Export(execCtx, candidate.Row, h)
-						if exportErr != nil {
-							return exportErr
-						}
-						returned, present, err = m.Source.Wrapper.(catalog.ForeignDeleter).ExecForeignDelete(
-							execCtx, m.CallbackRequest(), m.State, exec.CopyForeignCells(candidate.Identity), input,
-						)
-					}
-				}
-				if err != nil {
-					return exec.ForeignCallbackError(err)
-				}
-				if !present {
-					continue
-				}
-				if stock == nil {
-					actual, err = m.Returned(execCtx, returned, h)
-					if err != nil {
-						return err
-					}
-				} else {
-					if actual == nil {
-						actual = localResult
-					}
-					// Always overwrite NEW Physical TID with endpoint-returned ctid
-					// (never substitute the pre-update locator for an updated tuple).
-					if err := setForeignPhysicalTID(execCtx, &evaluation.Physical, returnedCTID); err != nil {
-						return err
-					}
-					if b.Update != nil {
-						// PostgreSQL 18 populates foreign UPDATE oldSlot from the wholerow
-						// junk attribute, whose ItemPointer is InvalidItemPointer (4294967295,0).
-						evaluation.OldPhysical.TIDBlock = 0xffffffff
-						evaluation.OldPhysical.TIDOffset = 0
-						evaluation.OldPhysical.ForeignTID = true
-					} else {
-						if err := setForeignPhysicalTID(execCtx, &evaluation.OldPhysical, returnedCTID); err != nil {
-							return err
-						}
-					}
-				}
-				actualParent := projectChildToParent(actual, layout, parentActualScratch)
-				if b.Update != nil {
-					if err := CheckViewRow(h, &b, actualParent, evaluation); err != nil {
-						return err
-					}
-				}
-				if after {
-					request := BeforeRow{Relation: targetRef, Event: BeforeDelete, Old: actual}
-					if b.Update != nil {
-						childTargets := b.Targets
-						if layout != nil {
-							childTargets = make([]int, len(b.Targets))
-							for k, p := range b.Targets {
-								childTargets[k] = layout[p]
-							}
-						}
-						request.Event, request.Old, request.New = BeforeUpdate, candidate.Row, actual
-						request.Targets = updateTargetAttributes(h, targetRef, targetRel, childTargets, nil)
-					}
-					if err := h.AfterRow(request); err != nil {
-						return err
-					}
-				}
-				oldParent := candidateParentRow
-				if stock != nil && b.Update == nil {
-					oldParent = actualParent
-					if oldParent == nil && len(b.Relation.Columns) == 0 {
-						// An affected zero-column table has a present empty OLD row.
-						oldParent = candidateParentRow
-					}
-				}
-				if err := projectReturning(h, b, output, actualParent, oldParent, evaluation); err != nil {
-					return err
-				}
-				count++
-				exec.ObserveLogicalWrite(execCtx, 1)
-			}
-		}
-		return nil
-	}
-
-	if err := runTarget(rootMod, b.Ref, b.Relation, nil, in.Postgres); err != nil {
-		return Outcome{}, err
-	}
-	for _, child := range in.InheritedForeign {
-		if err := child.Foreign.InitializeHandler(h); err != nil {
-			return Outcome{}, err
-		}
-		target := *child.Foreign
-		target.Request.Parameters, err = exec.ForeignParameters(ctx, state, child.Foreign)
-		if err != nil {
-			return Outcome{}, err
-		}
-		var childMod *fdw.Modification
-		if child.Postgres != nil {
-			childMod, err = fdw.PlanPostgresModification(ctx, &target, &child.Postgres.Spec, in.PostgresOutput)
-		} else {
-			childMod, err = fdw.PlanModification(ctx, &target, in.Op, false)
-		}
-		if err != nil {
-			return Outcome{}, err
-		}
-		childMod.Source = child.Foreign
-		if err = childMod.Begin(ctx, h); err != nil {
-			return Outcome{}, err
-		}
-		if err := runTarget(childMod, child.Ref, child.Relation, child.Layout, child.Postgres); err != nil {
-			return Outcome{}, err
-		}
-	}
-	if localSource != nil && *localSource != nil {
-		src := *localSource
-		var localInputs *exec.Source
-		if from != nil || b.SubqueryDemand {
-			localInputs = state.Source
-		}
-		var localOutcome Outcome
-		if b.Update != nil {
-			*localSource = nil // ExecuteUpdate owns closing src.
-			localOutcome, err = ExecuteUpdate(h, UpdateInput{
-				Context:               ctx,
-				Binding:               b,
-				Source:                src,
-				From:                  localInputs,
-				Parameters:            in.Parameters,
-				Schema:                in.LocalSchema,
-				DefaultOccurrence:     in.DefaultOccurrence,
-				SkipStatementTriggers: true,
-				BorrowInputs:          true,
-			})
-		} else {
-			localOutcome, err = ExecuteDelete(h, DeleteInput{
-				Context:               ctx,
-				Binding:               b,
-				Source:                src,
-				Inputs:                localInputs,
-				Parameters:            in.Parameters,
-				SkipStatementTriggers: true,
-				BorrowInputs:          true,
-			})
-		}
-		if err != nil {
-			if localOutcome.Rows != nil {
-				localOutcome.Rows.Close()
-			}
-			return Outcome{}, err
-		}
-		count += localOutcome.Count
-		if localOutcome.Rows != nil {
-			if output != nil {
-				output.Values = append(output.Values, localOutcome.Rows.Values...)
-				output.Count += localOutcome.Rows.Count
-			}
-			localOutcome.Rows.Close()
-		}
-	}
-	result, err := finishMutationResult(h, b, output, count)
-	keep = err == nil
-	return result, err
+	return m, nil
 }

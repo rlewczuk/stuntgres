@@ -14,12 +14,7 @@ import (
 // occurrence indexes are retained, before any target row arbitration can wait.
 func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluation *exec.Context, positioned MutationRowIdentity) (outcome Outcome, err error) {
 	ctx := evaluation.Context
-	evaluation.Query.IdentityReads = exec.QueryHasIdentityReads(b.Delete.Using) || exec.BoundHasIdentityReads(b.Predicate)
-	if b.Returning != nil {
-		for _, expression := range b.Returning.Expressions {
-			evaluation.Query.IdentityReads = evaluation.Query.IdentityReads || exec.BoundHasIdentityReads(expression)
-		}
-	}
+	evaluation.Query.IdentityReads = mutationReadsIdentity(&b)
 	stage, err := exec.OpenNode(ctx, evaluation.Query, b.Delete.Using)
 	if err != nil {
 		return Outcome{}, err
