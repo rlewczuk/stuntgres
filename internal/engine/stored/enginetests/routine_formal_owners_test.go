@@ -1,6 +1,7 @@
 package enginetests_test
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -143,7 +144,7 @@ func TestRoutineFormalConstructorOwnerRemap(t *testing.T) {
 	owners := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(ref authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(ref)
 	}})
-	remap := stored.NewRoutineRemap(after, mapping, func(t *sqltype.Descriptor) *sqltype.Descriptor {
+	remap := stored.NewRoutineRemap(context.Background(), after, mapping, func(t *sqltype.Descriptor) *sqltype.Descriptor {
 		if next := types[t]; next != nil {
 			return next
 		}

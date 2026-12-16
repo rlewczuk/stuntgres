@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/ids"
@@ -63,7 +64,7 @@ func TestPLpgSQLConditionalRemap(t *testing.T) {
 		}
 		return target.SQLType
 	}
-	remap := NewRoutineRemap(read, mapping, mapType, nil, false)
+	remap := NewRoutineRemap(context.Background(), read, mapping, mapType, nil, false)
 	if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 		t.Fatal(err)
 	}

@@ -151,7 +151,8 @@ func reownInstalledDomainChecks(
 		ref := func(old ids.ObjectRef) ids.ObjectRef {
 			return reownExpressionReference(view, next, mapping, typesOnly, old)
 		}
-		mapper := newRuleRemapper(ctx, view, ref, remap.Type, remap.Collation, 0, objectAddressMapper(mapping), procedure, nil)
+		policy := remapPolicy{ctx: ctx, read: view, mapping: mapping, ref: ref, typ: remap.Type, collation: remap.Collation, procedure: procedure}
+		mapper := policy.ruleMapper(0, objectAddressMapper(mapping))
 		mapScalar := func(node expr.Expr) (expr.Expr, error) {
 			return mapper.scalar(node, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 		}

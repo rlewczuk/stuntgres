@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"slices"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
@@ -58,7 +59,7 @@ func TestPLpgSQLCursorRemap(t *testing.T) {
 			if incompatible {
 				mapping[collations[0].Address()] = ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: 950}
 			}
-			remap := NewRoutineRemap(read, mapping, nil, nil, false)
+			remap := NewRoutineRemap(context.Background(), read, mapping, nil, nil, false)
 			err = routine.RebindRoutineDefinitions(read.State(), remap)
 			if incompatible {
 				if err == nil {

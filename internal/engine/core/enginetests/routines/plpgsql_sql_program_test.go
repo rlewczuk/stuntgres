@@ -1,6 +1,7 @@
 package routines_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strconv"
@@ -89,7 +90,7 @@ func TestPLpgSQLSQLExecutionProgramAdmission(t *testing.T) {
 			if err := d.SQL.PL.ValidateDefinition(d.SQL); err == nil {
 				t.Fatal("validator admitted coordinated grammar-excluded AST")
 			}
-			if _, err := stored.NewRoutineRemap(read, nil, nil, nil, true).Definition(d.SQL); err == nil {
+			if _, err := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, true).Definition(d.SQL); err == nil {
 				t.Fatal("remapper admitted coordinated grammar-excluded AST")
 			}
 		})
@@ -121,7 +122,7 @@ func TestPLpgSQLSQLExecutionProgramAdmission(t *testing.T) {
 			if err := d.SQL.PL.ValidateDefinition(d.SQL); err == nil {
 				t.Fatal("validator admitted coordinated source/category substitution")
 			}
-			if _, err := stored.NewRoutineRemap(read, nil, nil, nil, true).Definition(d.SQL); err == nil {
+			if _, err := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, true).Definition(d.SQL); err == nil {
 				t.Fatal("remapper admitted coordinated source/category substitution")
 			}
 		})
@@ -160,7 +161,7 @@ func TestPLpgSQLStaticReturnQueryProgram(t *testing.T) {
 				d.SQL.ReturnsSet = false
 			}
 			validation := d.SQL.PL.ValidateDefinition(d.SQL)
-			_, remap := stored.NewRoutineRemap(read, nil, nil, nil, true).Definition(d.SQL)
+			_, remap := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, true).Definition(d.SQL)
 			if valid := name == "admitted"; valid != (validation == nil) || valid != (remap == nil) {
 				t.Fatal("unexpected checked program or remap admission", validation, remap)
 			}
@@ -181,7 +182,7 @@ func TestPLpgSQLSQLExecutionRemap(t *testing.T) {
 	original := d.SQL
 	program := original.PL
 	body := program.Root.Statements[0].Block
-	mapper := stored.NewRoutineRemap(read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+	mapper := stored.NewRoutineRemap(context.Background(), read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old != nil && old.ID() == sqltype.Int4 {
 			next, _ := read.LookupType(sqltype.Int8)
 			return next
@@ -212,7 +213,7 @@ func TestPLpgSQLSQLExecutionRemap(t *testing.T) {
 	invalid := *program
 	forged.PL = &invalid
 	invalid.Root = &proc.PLBlock{}
-	if _, err := stored.NewRoutineRemap(read, nil, nil, nil, true).Definition(&forged); err == nil {
+	if _, err := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, true).Definition(&forged); err == nil {
 		t.Fatal("remapper admitted forged checked program")
 	}
 }

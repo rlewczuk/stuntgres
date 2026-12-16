@@ -165,7 +165,7 @@ func TestExtensionDependencyEarthCheckReferences(t *testing.T) {
 			if err := stored.ValidateDomainCheckDefinitions(read, &bad); err == nil {
 				t.Fatal("invalid CHECK helper authority/manifest accepted", reason)
 			}
-			remap := stored.NewRoutineRemap(read, nil, nil, nil, false)
+			remap := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false)
 			if err := stored.ReownInstalledDomainChecks(read, state, nil, false, remap); err == nil {
 				t.Fatal("bootstrap laundered invalid helper or source revision", reason)
 			}

@@ -1,6 +1,7 @@
 package enginetests_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -169,7 +170,7 @@ func TestGroupDependencyRoutineConstraintReplacement(t *testing.T) {
 			if err := (stored.ProcedureProvider{}).Validate(current, d); err == nil {
 				t.Error("provider retained stale key authority")
 			}
-			if _, err := p.Rebind(current, nil, stored.NewRoutineRemap(current, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(current, nil, stored.NewRoutineRemap(context.Background(), current, nil, nil, nil, false)); err == nil {
 				t.Error("rebind substituted a replacement key")
 			}
 			calls := 0
@@ -206,11 +207,11 @@ func TestGroupDependencyRoutineRemap(t *testing.T) {
 	oldProof := oldAggregate.Dependencies[0]
 	oldModifiers := p.Action(1).ModifierPresentations()
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{parent.Address(): destination.Address()}
-	if _, err := p.Rebind(read, mapping, stored.NewRoutineRemap(read, mapping, nil, nil, false)); err == nil {
+	if _, err := p.Rebind(read, mapping, stored.NewRoutineRemap(context.Background(), read, mapping, nil, nil, false)); err == nil {
 		t.Fatal("parent-only mapping accepted old constraint ownership")
 	}
 	mapping[oldConstraint] = newConstraint
-	rebound, err := p.Rebind(read, mapping, stored.NewRoutineRemap(read, mapping, nil, nil, false))
+	rebound, err := p.Rebind(read, mapping, stored.NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 	if err != nil {
 		t.Fatal("paired destination remap", err)
 	}

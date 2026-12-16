@@ -23,89 +23,47 @@ func RemapView(
 	procedure catalog.ProcedureRemapper,
 ) (*View, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapView(context.Background(), view, original, mapping, ref, typ, collation, nil, procedure, nil)
+	p := remapPolicy{ctx: context.Background(), read: view, mapping: mapping, ref: ref, typ: typ, collation: collation, procedure: procedure}
+	return p.frozenView(original)
 }
 
-func remapView(
-	ctx context.Context,
-	view catalog.Read,
-	original *View,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	ref func(ids.ObjectRef) ids.ObjectRef,
-	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
-	collation typedef.CollationRemapper,
-	addressMapper func(ids.ObjectAddress) ids.ObjectAddress,
-	procedure catalog.ProcedureRemapper,
-	refresh dependencyRefresh,
-) (*View, error) {
+func (p remapPolicy) frozenView(original *View) (*View, error) {
 	return remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
-		Context:       ctx,
-		View:          view,
-		Original:      original,
-		Mapping:       mapping,
-		Ref:           ref,
-		Typ:           typ,
-		Collation:     collation,
-		AddressMapper: addressMapper,
-		Procedure:     procedure,
-		Refresh:       refresh,
-		UnreadLayout:  nil,
+		remapPolicy: p,
+		Original:    original,
 	})
 }
 
 // remapViewWithUnreadLayoutInput carries the arguments of remapViewWithUnreadLayout.
 type remapViewWithUnreadLayoutInput struct {
-	Context             context.Context
-	View                catalog.Read
+	remapPolicy
 	Original            *View
-	Mapping             map[ids.ObjectAddress]ids.ObjectAddress
-	Ref                 func(ids.ObjectRef) ids.ObjectRef
-	Typ                 func(*sqltype.Descriptor) *sqltype.Descriptor
-	Collation           typedef.CollationRemapper
 	AddressMapper       func(ids.ObjectAddress) ids.ObjectAddress
-	Procedure           catalog.ProcedureRemapper
-	Refresh             dependencyRefresh
 	UnreadLayout        unreadViewLayout
 	RetiredRoutineReads routineRetiredReads
 	RefreshRoutineRows  bool
 }
 
 func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error) {
-	in.Context = nonNilContext(in.Context)
+	in.ctx = nonNilContext(in.ctx)
 	if in.AddressMapper == nil {
-		in.AddressMapper = objectAddressMapper(in.Mapping)
+		in.AddressMapper = objectAddressMapper(in.mapping)
 	}
-	mapper := newRuleRemapper(
-		in.Context, in.View, in.Ref, in.Typ, in.Collation, len(in.Original.parts.RoutineInputs), in.AddressMapper,
-		originalProcedureMapper(in.Context, in.View, in.Mapping, in.Procedure), in.Refresh,
-	)
+	policy := in.remapPolicy
+	policy.procedure = originalProcedureMapper(in.ctx, in.read, in.mapping, in.procedure)
+	mapper := policy.ruleMapper(len(in.Original.parts.RoutineInputs), in.AddressMapper)
 	mapper.unreadLayout = in.UnreadLayout
 	mapper.retiredRoutineReads = in.RetiredRoutineReads
 	mapper.routineRows = in.RefreshRoutineRows
 	return remapViewInput(in, mapper)
 }
 
-// remapViewMapped remaps one frozen presentation inside its owner's operation.
-func remapViewMapped(
-	ctx context.Context,
-	view catalog.Read,
-	original *View,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	ref func(ids.ObjectRef) ids.ObjectRef,
-	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
-	collation typedef.CollationRemapper,
-	refresh dependencyRefresh,
-	mapper *ViewQueryRemapper,
-) (*View, error) {
+// frozenViewIn remaps one frozen presentation inside its owner's operation.
+func (p remapPolicy) frozenViewIn(original *View, mapper *ViewQueryRemapper) (*View, error) {
+	p.ctx = nonNilContext(p.ctx)
 	return remapViewInput(remapViewWithUnreadLayoutInput{
-		Context:             nonNilContext(ctx),
-		View:                view,
+		remapPolicy:         p,
 		Original:            original,
-		Mapping:             mapping,
-		Ref:                 ref,
-		Typ:                 typ,
-		Collation:           collation,
-		Refresh:             refresh,
 		RetiredRoutineReads: mapper.retiredRoutineReads,
 		RefreshRoutineRows:  mapper.routineRows,
 	}, mapper)
@@ -113,12 +71,12 @@ func remapViewMapped(
 
 // remapViewInput remaps in.Original with the operation-owned mapper.
 func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper) (result *View, failure error) {
-	ctx := nonNilContext(in.Context)
+	in.ctx = nonNilContext(in.ctx)
 	mapper.queryDepth++
 	defer func() {
 		mapper.queryDepth--
 		if failure == nil {
-			failure = ctx.Err()
+			failure = in.ctx.Err()
 		}
 		if failure != nil {
 			result = nil
@@ -127,7 +85,7 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 			}
 		}
 	}()
-	if in.Refresh != nil {
+	if in.refresh != nil {
 		// The frozen query supplies the actual retained executable manifest.
 		// Check its original lanes/stamps before any authorized stamp change;
 		// the operation's Procedure mapper separately checks source ownership.
@@ -138,10 +96,10 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	definition := *in.Original
 	definition.parts.RoutineInputs = slices.Clone(in.Original.parts.RoutineInputs)
 	for i, usage := range definition.parts.RoutineInputs {
-		usage.Type = in.Typ(usage.Type)
-		if in.Collation != nil {
+		usage.Type = in.typ(usage.Type)
+		if in.collation != nil {
 			var err error
-			usage.Collation, err = in.Collation(usage.Collation)
+			usage.Collation, err = in.collation(usage.Collation)
 			if err != nil {
 				return nil, err
 			}
@@ -152,11 +110,11 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 		definition.parts.Capture.Columns = make(map[analyze.ViewLiteralPath]analyze.ViewColumn, len(in.Original.parts.Capture.Columns))
 		for path, column := range in.Original.parts.Capture.Columns {
 			if column.SystemAttribute != 0 {
-				column.Owner = in.Ref(column.Owner)
+				column.Owner = in.ref(column.Owner)
 			}
 			if column.RuleSide != 0 {
-				column.RuleRef = in.Ref(column.RuleRef)
-				if relation, ok := in.View.Relation(ids.ObjectAddress{ClassID: column.RuleRef.Address.ClassID, ObjectID: column.RuleRef.Address.ObjectID}); ok {
+				column.RuleRef = in.ref(column.RuleRef)
+				if relation, ok := in.read.Relation(ids.ObjectAddress{ClassID: column.RuleRef.Address.ClassID, ObjectID: column.RuleRef.Address.ObjectID}); ok {
 					column.Slot = relation.IndexForAttribute(column.RuleRef.Address.SubID)
 				}
 			}
@@ -166,19 +124,19 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	if len(in.Original.parts.Capture.RoutineRefs) != 0 {
 		definition.parts.Capture.RoutineRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.parts.Capture.RoutineRefs))
 		for path, old := range in.Original.parts.Capture.RoutineRefs {
-			definition.parts.Capture.RoutineRefs[path] = in.Ref(old)
+			definition.parts.Capture.RoutineRefs[path] = in.ref(old)
 		}
 	}
 	if len(in.Original.parts.Capture.OperatorRefs) != 0 {
 		definition.parts.Capture.OperatorRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.parts.Capture.OperatorRefs))
 		for path, old := range in.Original.parts.Capture.OperatorRefs {
-			definition.parts.Capture.OperatorRefs[path] = in.Ref(old)
+			definition.parts.Capture.OperatorRefs[path] = in.ref(old)
 		}
 	}
-	if in.Collation != nil && len(in.Original.parts.Capture.Collations) != 0 {
+	if in.collation != nil && len(in.Original.parts.Capture.Collations) != 0 {
 		definition.parts.Capture.Collations = make(map[analyze.ViewLiteralPath]uint32, len(in.Original.parts.Capture.Collations))
 		for path, id := range in.Original.parts.Capture.Collations {
-			if target, ok := in.Mapping[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(id)}]; ok {
+			if target, ok := in.mapping[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(id)}]; ok {
 				id = uint32(target.ObjectID)
 			}
 			definition.parts.Capture.Collations[path] = id
@@ -193,9 +151,9 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 				leaf.Reads = slices.DeleteFunc(slices.Clone(leaf.Reads), retired)
 			}
 		}
-		leaf.Ref = in.Ref(leaf.Ref)
+		leaf.Ref = in.ref(leaf.Ref)
 		if leaf.WholeRowRead && in.RefreshRoutineRows {
-			current, ok := in.View.Relation(leaf.Ref.Address)
+			current, ok := in.read.Relation(leaf.Ref.Address)
 			if !ok {
 				return nil, ids.ErrCatalogReplaced
 			}
@@ -215,7 +173,7 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	if len(in.Original.parts.Capture.Literals) != 0 {
 		definition.parts.Capture.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.parts.Capture.Literals))
 		for path, literal := range in.Original.parts.Capture.Literals {
-			node, err := mapper.scalar(literal, ScalarRemap{RowRef: in.Ref, RoutineFormals: mapper.routineFormals, Address: in.AddressMapper})
+			node, err := mapper.scalar(literal, ScalarRemap{RowRef: in.ref, RoutineFormals: mapper.routineFormals, Address: in.AddressMapper})
 			if err != nil {
 				return nil, err
 			}
@@ -225,10 +183,10 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	if len(in.Original.parts.Capture.CastUsages) != 0 {
 		definition.parts.Capture.CastUsages = make(map[analyze.ViewLiteralPath]sqltype.Usage, len(in.Original.parts.Capture.CastUsages))
 		for path, usage := range in.Original.parts.Capture.CastUsages {
-			usage.Type = in.Typ(usage.Type)
-			if in.Collation != nil {
+			usage.Type = in.typ(usage.Type)
+			if in.collation != nil {
 				var err error
-				usage.Collation, err = in.Collation(usage.Collation)
+				usage.Collation, err = in.collation(usage.Collation)
 				if err != nil {
 					return nil, err
 				}
@@ -239,16 +197,16 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	if len(in.Original.parts.Capture.Composites) != 0 {
 		definition.parts.Capture.Composites = make(map[analyze.ViewLiteralPath]analyze.TypeOccurrence, len(in.Original.parts.Capture.Composites))
 		for path, captured := range in.Original.parts.Capture.Composites {
-			captured.Base.Type = in.Typ(captured.Base.Type)
-			if in.Collation != nil {
+			captured.Base.Type = in.typ(captured.Base.Type)
+			if in.collation != nil {
 				var err error
-				captured.Base.Collation, err = in.Collation(captured.Base.Collation)
+				captured.Base.Collation, err = in.collation(captured.Base.Collation)
 				if err != nil {
 					return nil, err
 				}
 			}
 			if captured.Source.Target != (ids.ObjectRef{}) {
-				captured.Source.Target = in.Ref(captured.Source.Target)
+				captured.Source.Target = in.ref(captured.Source.Target)
 			}
 			definition.parts.Capture.Composites[path] = captured
 		}
@@ -258,16 +216,16 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	}
 	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(in.Original.parts.SequenceRefs))
 	for offset, old := range in.Original.parts.SequenceRefs {
-		definition.parts.SequenceRefs[offset] = in.Ref(old)
+		definition.parts.SequenceRefs[offset] = in.ref(old)
 	}
 	definition.parts.Dependencies = append([]catalog.ExpressionDependency(nil), in.Original.parts.Dependencies...)
 	if len(in.RetiredRoutineReads) != 0 {
 		definition.parts.Dependencies = in.RetiredRoutineReads.prune(definition.parts.Dependencies)
 	}
 	for i := range definition.parts.Dependencies {
-		definition.parts.Dependencies[i].Ref = in.Ref(definition.parts.Dependencies[i].Ref)
+		definition.parts.Dependencies[i].Ref = in.ref(definition.parts.Dependencies[i].Ref)
 	}
-	if err := in.Refresh.apply(definition.parts.Dependencies); err != nil {
+	if err := in.refresh.apply(definition.parts.Dependencies); err != nil {
 		return nil, err
 	}
 	query, err := mapper.remapQueryOwner(in.Original.parts.Query)

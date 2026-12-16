@@ -131,7 +131,7 @@ func TestSQLRoutineParameterRemap(t *testing.T) {
 			current, _ := read.LookupType(sqltype.ID(address.ObjectID))
 			return current
 		}
-		remap := NewRoutineRemap(read, mapping, typ, nil, false)
+		remap := NewRoutineRemap(context.Background(), read, mapping, typ, nil, false)
 		if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +155,7 @@ func TestSQLRoutineParameterRemap(t *testing.T) {
 		corrupt := *payload
 		corrupt.dependencies = append([]catalog.ExpressionDependency(nil), payload.dependencies...)
 		corrupt.dependencies[0].Ref.Epoch++
-		if _, err := corrupt.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); !errors.Is(err, ids.ErrCatalogReplaced) {
+		if _, err := corrupt.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("foreign default manifest admitted", err)
 		}
 	})
@@ -175,7 +175,7 @@ func TestSQLRoutineDefaultAddressRemap(t *testing.T) {
 	read.State().SetDescriptor(first.Address(), &first)
 	read.State().SetDescriptor(second.Address(), &second)
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{relation.Address(): first.Address(), first.Address(): second.Address()}
-	rebound, err := payload.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false))
+	rebound, err := payload.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestSQLRoutineDefaultAddressRemap(t *testing.T) {
 	bad := original
 	bad.RegclassRef.Epoch++
 	corrupt.entries = []expr.Expr{bad}
-	if _, err := corrupt.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false)); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err := corrupt.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false)); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("real stale reference treated as an address projection", err)
 	}
 }

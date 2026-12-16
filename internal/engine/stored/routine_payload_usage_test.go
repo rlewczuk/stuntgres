@@ -116,7 +116,7 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 				}
 				return old
 			}
-			remap := NewRoutineRemap(read, mapping, typ, nil, false)
+			remap := NewRoutineRemap(context.Background(), read, mapping, typ, nil, false)
 			if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 				t.Fatal("mapped payload", err)
 			}
@@ -203,7 +203,7 @@ func TestRoutinePayloadUsageRejectsIncompatibleCollation(t *testing.T) {
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{collations[0].Address(): {ClassID: ids.CollationClassID, ObjectID: 950}}
 	// There is no declaration/PL transform here to reject on our behalf: the
 	// actual default payload must apply the complete operation transformation.
-	remap := NewRoutineRemap(read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, false)
+	remap := NewRoutineRemap(context.Background(), read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, false)
 	if _, err := remap.Defaults(defaults); err == nil {
 		t.Fatal("incompatible default collation capability accepted")
 	}
@@ -269,7 +269,7 @@ func TestRoutinePayloadPLRecordUsageRemap(t *testing.T) {
 		{ClassID: ids.TypeClassID, ObjectID: ids.OID(types[0].ID())}: {ClassID: ids.TypeClassID, ObjectID: ids.OID(types[1].ID())},
 		collations[0].Address(): collations[1].Address(),
 	}
-	remap := NewRoutineRemap(read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+	remap := NewRoutineRemap(context.Background(), read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == types[0] {
 			return types[1]
 		}

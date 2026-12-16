@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/authorization"
@@ -161,7 +162,7 @@ func TestSQLRoutineResultRemap(t *testing.T) {
 		}
 		return old
 	}
-	remap := NewRoutineRemap(read, nil, leaf, nil, true)
+	remap := NewRoutineRemap(context.Background(), read, nil, leaf, nil, true)
 	mapped, err := remap.Procedure(&source)
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +195,7 @@ func TestSQLRoutineResultRemap(t *testing.T) {
 	if source.SQL != definition || definition.Result.Type != shape || shape.CompositeMember(0).Usage.Type != types[0] || definition.Formals[1].Usage.Type != types[0] || call.ResultUsage().Type != shape {
 		t.Fatal("source/cursor occurrence mutated")
 	}
-	same := NewRoutineRemap(read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, true)
+	same := NewRoutineRemap(context.Background(), read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, true)
 	shared, err := same.Definition(definition)
 	if err != nil || shared != definition {
 		t.Fatal("no-change definition lost sharing", err)
@@ -226,7 +227,7 @@ func TestPseudoRoutineResultRemap(t *testing.T) {
 			t.Fatal(id, err)
 		}
 		definition.Result = shape.Usage()
-		remap := NewRoutineRemap(read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+		remap := NewRoutineRemap(context.Background(), read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 			if old != nil && generations[0][old.ID()] == old {
 				return generations[1][old.ID()]
 			}
@@ -257,7 +258,7 @@ func TestPseudoRoutineResultRemap(t *testing.T) {
 			t.Fatal("remapping mutated published declaration", id)
 		}
 		foreign := *generations[1][id]
-		invalid := NewRoutineRemap(read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+		invalid := NewRoutineRemap(context.Background(), read, nil, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 			if old == generations[0][id] {
 				return &foreign
 			}
@@ -303,7 +304,7 @@ func TestSQLRoutineScalarRecordRemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, result := range []sqltype.Usage{sqltype.DeferredRecord().Usage(), shape.Usage()} {
-		remap := NewRoutineRemap(read, nil, leaf, nil, true)
+		remap := NewRoutineRemap(context.Background(), read, nil, leaf, nil, true)
 		// Stabilize declaration projections before remapping any consumer, as
 		// required by the catalog remap lifecycle.
 		procedure, err := remap.Procedure(&source)
@@ -427,7 +428,7 @@ func TestSQLRoutineProcedureResultOwnership(t *testing.T) {
 			t.Fatal("corrupt procedure output admitted", corruption)
 		}
 	}
-	mapper := NewRoutineRemap(read, nil, func(typ *sqltype.Descriptor) *sqltype.Descriptor {
+	mapper := NewRoutineRemap(context.Background(), read, nil, func(typ *sqltype.Descriptor) *sqltype.Descriptor {
 		if typ == leaves[0] {
 			return leaves[1]
 		}
@@ -461,7 +462,7 @@ func TestSQLRoutineProcedureResultOwnership(t *testing.T) {
 	if rebuilt.ResultUsage().Type != mapper.Type(shape) || rebuilt.(plan.SQLRoutineExpr).Procedure != mapped {
 		t.Fatal("call and declaration remapped competing result generations")
 	}
-	rejected := NewRoutineRemap(read, nil, func(typ *sqltype.Descriptor) *sqltype.Descriptor {
+	rejected := NewRoutineRemap(context.Background(), read, nil, func(typ *sqltype.Descriptor) *sqltype.Descriptor {
 		if typ == leaves[0] {
 			return nil
 		}

@@ -20,33 +20,24 @@ func RemapPolicies(
 	procedure catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
-	return remapPolicies(context.Background(), view, d, mapping, ref, typ, collation, procedure, nil)
+	p := remapPolicy{ctx: context.Background(), read: view, mapping: mapping, ref: ref, typ: typ, collation: collation, procedure: procedure}
+	return p.policies(d)
 }
 
-func remapPolicies(
-	ctx context.Context,
-	view catalog.Read,
-	d *catalog.Relation,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	ref func(ids.ObjectRef) ids.ObjectRef,
-	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
-	collation typedef.CollationRemapper,
-	procedure catalog.ProcedureRemapper,
-	refresh dependencyRefresh,
-) (*catalog.Relation, error) {
+func (p remapPolicy) policies(d *catalog.Relation) (*catalog.Relation, error) {
 	if len(d.Security.Policies) == 0 {
 		return d, nil
 	}
 	copy := *d
 	copy.Security.Policies = append([]catalog.PolicyDefinition(nil), d.Security.Policies...)
 	for i := range copy.Security.Policies {
-		p := &copy.Security.Policies[i]
-		for _, slot := range []*catalog.PolicyPayload{&p.Using, &p.Check} {
+		policy := &copy.Security.Policies[i]
+		for _, slot := range []*catalog.PolicyPayload{&policy.Using, &policy.Check} {
 			if *slot == nil {
 				continue
 			}
 			expression := PolicyOf(*slot)
-			frozen, err := remapView(ctx, view, expression.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
+			frozen, err := p.frozenView(expression.Presentation())
 			if err != nil {
 				return nil, err
 			}

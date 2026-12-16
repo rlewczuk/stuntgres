@@ -1,6 +1,7 @@
 package stored_test
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/analyze"
@@ -126,7 +127,7 @@ func TestTriggerCoreWhenProvider(t *testing.T) {
 	t.Run("shared_capture_graph", func(t *testing.T) {
 		state := catalog.CloneState(read.State())
 		destination := catalog.NewRead(read.CatalogOwner(), state)
-		remap := stored.NewRoutineRemap(destination, nil, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, false)
+		remap := stored.NewRoutineRemap(context.Background(), destination, nil, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, false)
 		if err := routine.RebindRoutineDefinitions(state, remap); err != nil {
 			t.Fatal(err)
 		}

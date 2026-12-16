@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -52,7 +53,7 @@ func TestRoutineAddressProjectionRemapBoundary(t *testing.T) {
 			replacement.Columns[0].OriginTable = uint32(replacement.Address().ObjectID)
 			read.State().SetDescriptor(replacement.Address(), &replacement)
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{source.Address(): replacement.Address()}
-			next, err := program.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false))
+			next, err := program.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 			if foreign {
 				if !errors.Is(err, ids.ErrCatalogReplaced) {
 					t.Fatalf("foreign retained source acquired local authority: %v", err)

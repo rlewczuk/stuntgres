@@ -504,8 +504,13 @@ func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
 		}
 		return dependency, nil
 	}
-	mapped, err := remapView(context.Background(), r.target, original, nil, func(ref ids.ObjectRef) ids.ObjectRef { return ref },
-		func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil, procedure, refresh)
+	policy := remapPolicy{
+		ctx: context.Background(), read: r.target,
+		ref:       func(ref ids.ObjectRef) ids.ObjectRef { return ref },
+		typ:       func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
+		procedure: procedure, refresh: refresh,
+	}
+	mapped, err := policy.frozenView(original)
 	if err != nil {
 		return nil, err
 	}

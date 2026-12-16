@@ -153,7 +153,7 @@ func TestRoutineDefaultAttributeAuthority(t *testing.T) {
 			if err == nil || text != "" || provenance && !errors.Is(err, ids.ErrCatalogReplaced) {
 				t.Errorf("DefaultSQL authority: text=%q err=%v", text, err)
 			}
-			mapped, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false))
+			mapped, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false))
 			if err == nil || mapped != nil || provenance && !errors.Is(err, ids.ErrCatalogReplaced) {
 				t.Errorf("Rebind authority: mapped=%v err=%v", mapped, err)
 			}
@@ -195,7 +195,7 @@ func TestRoutineDefaultAttributeStaging(t *testing.T) {
 	if _, err := p.DefaultSQL(context.Background(), published, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Rebind(published, nil, NewRoutineRemap(published, nil, nil, nil, false)); err != nil {
+	if _, err := p.Rebind(published, nil, NewRoutineRemap(context.Background(), published, nil, nil, nil, false)); err != nil {
 		t.Fatal(err)
 	}
 	// A staged replacement and then tombstone must beat the tempting base.
@@ -270,7 +270,7 @@ func TestRoutineDefaultAttributeRebind(t *testing.T) {
 	p := defaultAttributePayload(t, read, node)
 	before := slices.Clone(p.dependencies)
 	dest, br, b, _, mapping, typeMap := defaultAttributeDestination(t, read, relation, typ)
-	mapped, err := p.Rebind(dest, mapping, NewRoutineRemap(dest, mapping, typeMap, nil, false))
+	mapped, err := p.Rebind(dest, mapping, NewRoutineRemap(context.Background(), dest, mapping, typeMap, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +317,7 @@ func TestRoutineDefaultAttributeDefaultOnlyRemap(t *testing.T) {
 			return mapPrincipal(ref)
 		},
 	})
-	remap := NewRoutineRemap(dest, mapping, typeMap, principal, false)
+	remap := NewRoutineRemap(context.Background(), dest, mapping, typeMap, principal, false)
 	if err := routine.RebindRoutineDefinitions(dest.State(), remap); err != nil {
 		t.Fatal(err)
 	}

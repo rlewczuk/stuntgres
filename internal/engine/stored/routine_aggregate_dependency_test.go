@@ -395,7 +395,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 					if _, err := p.StatementSQL(context.Background(), read, 0); (err == nil) != reached {
 						t.Fatal("literal reached rendering", kind, err)
 					}
-					if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); (err == nil) != valid {
+					if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); (err == nil) != valid {
 						t.Fatal("literal replacement source", kind, err)
 					}
 					if valid && !slices.Equal(p.dependencies, original) {
@@ -521,7 +521,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 					t.Fatal("malformed reached capture rendered")
 				}
 			}
-			if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Fatal("malformed source repaired by replacement")
 			}
 		})
@@ -602,7 +602,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 			if _, err := defaults.DefaultSQL(context.Background(), read, 0); err == nil {
 				t.Fatal("malformed default rendered")
 			}
-			if _, err := defaults.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := defaults.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Fatal("malformed default remapped")
 			}
 		}
@@ -635,7 +635,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			target.State().RemoveDescriptor(old)
 			target.State().SetDescriptor(replacement.Address(), &replacement)
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{old: replacement.Address()}
-			rebound, err := source.Rebind(target, mapping, NewRoutineRemap(target, mapping, nil, nil, false))
+			rebound, err := source.Rebind(target, mapping, NewRoutineRemap(context.Background(), target, mapping, nil, nil, false))
 			if err != nil {
 				t.Fatal("literal purpose remap", err)
 			}
@@ -687,7 +687,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 		destination.State().RemoveDescriptor(old)
 		destination.State().SetDescriptor(replacement.Address(), &replacement)
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{old: replacement.Address()}
-		remap := NewRoutineRemap(destination, mapping, nil, nil, false)
+		remap := NewRoutineRemap(context.Background(), destination, mapping, nil, nil, false)
 		rebound, err := source.Rebind(destination, mapping, remap)
 		if err != nil {
 			t.Fatal("complete purpose remap", err)
@@ -743,7 +743,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 		if err := p.Validate(read); err == nil {
 			t.Fatal("full publication accepted dormant corruption")
 		}
-		if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+		if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 			t.Fatal("replacement accepted dormant corruption")
 		}
 	})

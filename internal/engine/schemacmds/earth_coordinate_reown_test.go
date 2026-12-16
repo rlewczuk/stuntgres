@@ -144,7 +144,7 @@ func earthReownOperations(t *testing.T, operations []sqltype.EarthOperation) {
 					}
 					var remap *catalog.RoutineRemap
 					if supplied {
-						remap = stored.NewRoutineRemap(view, nil, nil, nil, typesOnly)
+						remap = stored.NewRoutineRemap(context.Background(), view, nil, nil, nil, typesOnly)
 						if err := stored.ReownInstalledDomainChecks(view, next, nil, typesOnly, remap); err != nil {
 							t.Fatal("provider bootstrap", err)
 						}

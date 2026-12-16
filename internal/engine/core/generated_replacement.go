@@ -157,7 +157,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 			current, _ := view.LookupType(old.ID())
 			return current
 		}
-		remap := stored.NewRoutineRemapContext(ctx, view, nil, typ, procedure, false)
+		remap := stored.NewRoutineRemap(ctx, view, nil, typ, procedure, false)
 		err = stored.ReownInstalledDomainChecks(view, candidate, nil, false, remap)
 		if err == nil {
 			err = routine.RebindRoutineDefinitions(candidate, remap)

@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -134,7 +135,7 @@ func TestPLpgSQLLocalUsageReplacement(t *testing.T) {
 				}
 				return target.SQLType
 			}
-			remap := NewRoutineRemap(read, mapping, typ, nil, false)
+			remap := NewRoutineRemap(context.Background(), read, mapping, typ, nil, false)
 			if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 				t.Fatal(err)
 			}
@@ -157,7 +158,7 @@ func TestPLpgSQLLocalUsageReplacement(t *testing.T) {
 	t.Run("incompatible_collation", func(t *testing.T) {
 		read, source, _, collations := plpgsqlLocalUsageFixture(t)
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{collations[0].Address(): {ClassID: ids.CollationClassID, ObjectID: 950}}
-		remap := NewRoutineRemap(read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, false)
+		remap := NewRoutineRemap(context.Background(), read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, false)
 		if err := routine.RebindRoutineDefinitions(read.State(), remap); err == nil {
 			t.Fatal("incompatible real collation provider accepted")
 		}

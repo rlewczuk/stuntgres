@@ -40,7 +40,7 @@ func rangeTypeUnitRemappedConstructor(t *testing.T) (*core.Engine, *catalog.Proc
 		t.Fatal(err)
 	}
 	view := target.Catalog.Read(next)
-	remap := stored.NewRoutineRemap(view, nil, nil, principal, false)
+	remap := stored.NewRoutineRemap(context.Background(), view, nil, nil, principal, false)
 	if err := routine.RebindRoutineDefinitions(next, remap); err != nil {
 		t.Fatal("constructor declaration stabilization reapplied source principal policy", err)
 	}

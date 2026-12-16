@@ -56,7 +56,7 @@ func TestRoutineHistoricalPayloadRemap(t *testing.T) {
 		}
 		return old
 	}
-	remap := NewRoutineRemap(read, mapping, typ, nil, false)
+	remap := NewRoutineRemap(context.Background(), read, mapping, typ, nil, false)
 	if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestRoutineDefinitionRemapOutputIdentity(t *testing.T) {
 		}
 		return old
 	}
-	remap := NewRoutineRemap(read, nil, mapType, nil, false)
+	remap := NewRoutineRemap(context.Background(), read, nil, mapType, nil, false)
 	if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestSepgsqlRoutinePayloadRemap(t *testing.T) {
 				mapping[declaration.Address()] = mapped
 			}
 		}
-		remap := NewRoutineRemap(read, mapping, nil, nil, false)
+		remap := NewRoutineRemap(context.Background(), read, mapping, nil, nil, false)
 		mappedDeclarations := make([]*catalog.Procedure, len(declarations))
 		aliases := make([]*catalog.Procedure, len(declarations))
 		for i, declaration := range declarations {

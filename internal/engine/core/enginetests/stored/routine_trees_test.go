@@ -86,7 +86,7 @@ func TestRoutineDeclarationTrees(t *testing.T) {
 	if err != nil || !strings.Contains(oldDefault, "Const null") || !strings.Contains(oldDefault, `Const value "x"`) {
 		t.Fatal(oldDefault, err)
 	}
-	remapped, err := d.SQLBody.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false))
+	remapped, err := d.SQLBody.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestRoutineDeclarationTrees(t *testing.T) {
 	if err != nil || !strings.Contains(released, "RoutineDeclarationBody") || !strings.Contains(released, "parser.OperatorExpr") {
 		t.Fatal(released, err)
 	}
-	mappedBuiltin, err := stored.NewRoutineRemap(read, nil, nil, nil, false).Procedure(builtin)
+	mappedBuiltin, err := stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false).Procedure(builtin)
 	if err != nil || mappedBuiltin.DeclarationBody != builtin.DeclarationBody || mappedBuiltin.SQLBody != nil {
 		t.Fatal("readonly syntax remap lost immutable owner or acquired execution authority", err)
 	}

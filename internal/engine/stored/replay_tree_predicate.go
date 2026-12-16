@@ -98,7 +98,8 @@ func ReplayTreeReowner(ctx context.Context, view catalog.Read, mapping map[ids.O
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
 		return reownExpressionReference(view, view.State(), mapping, false, old)
 	}
-	mapper := newRuleRemapper(ctx, view, ref, remap.Type, remap.Collation, 0, address, originalProcedureMapper(ctx, view, mapping, remap.Procedure), nil)
+	policy := remapPolicy{ctx: ctx, read: view, mapping: mapping, ref: ref, typ: remap.Type, collation: remap.Collation, procedure: originalProcedureMapper(ctx, view, mapping, remap.Procedure)}
+	mapper := policy.ruleMapper(0, address)
 	return func(root *sqltype.NodeTreePayload, contextual sqltype.StructuralTree) (*sqltype.NodeTreePayload, sqltype.StructuralTree, error) {
 		next, err := mapper.remapRelease(root)
 		if err != nil || contextual == nil {
@@ -117,7 +118,7 @@ func ReplayTreeReowner(ctx context.Context, view catalog.Read, mapping map[ids.O
 		if _, ok := view.Relation(owner); !ok || frozen == nil {
 			return nil, nil, ids.ErrCatalogReplaced
 		}
-		frozen, err = remapViewMapped(ctx, view, frozen, mapping, ref, remap.Type, remap.Collation, nil, mapper)
+		frozen, err = policy.frozenViewIn(frozen, mapper)
 		if err != nil {
 			return nil, nil, err
 		}

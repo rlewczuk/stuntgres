@@ -54,7 +54,7 @@ func TestStoredSystemAttributeRemap(t *testing.T) {
 			destination.ObjectAddress = newAddress
 			read.State().SetDescriptor(newAddress, &destination)
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{oldAddress: newAddress}
-			next, err := program.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false))
+			next, err := program.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 			if err != nil {
 				t.Fatal(err)
 			}

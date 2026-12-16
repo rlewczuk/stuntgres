@@ -62,7 +62,7 @@ func TestLanguageDeferredDefinitionOwnership(t *testing.T) {
 		twice.ObjectID += 200000
 		mapping[source], mapping[destination] = destination, twice
 	}
-	remap := stored.NewRoutineRemap(read, mapping, nil, nil, false)
+	remap := stored.NewRoutineRemap(context.Background(), read, mapping, nil, nil, false)
 	mapped, err := remap.Procedure(declaration)
 	if err != nil {
 		t.Fatal(err)

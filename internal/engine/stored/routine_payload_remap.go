@@ -18,18 +18,6 @@ import (
 // NewRoutineRemap shares mappings by original immutable payload identity, not
 // routine address. Declarations are stabilized before any body is rebound.
 func NewRoutineRemap(
-	view catalog.Read,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
-	principal catalog.ProcedureRemapper,
-	typesOnly bool,
-) *catalog.RoutineRemap {
-	return newRoutineRemap(context.Background(), view, mapping, typ, principal, typesOnly, nil, nil)
-}
-
-// NewRoutineRemapContext is NewRoutineRemap bound to a caller's request context
-// for cooperative cancellation of catalog/node-tree remapping.
-func NewRoutineRemapContext(
 	ctx context.Context,
 	view catalog.Read,
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,

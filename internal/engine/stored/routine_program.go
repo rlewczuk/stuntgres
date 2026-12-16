@@ -213,6 +213,7 @@ func (p *RoutineProgram) Rebind(
 	}
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
 	refresh := dependencyRefresh(remap.RefreshDependency)
+	policy := remapPolicy{ctx: ctx, read: view, mapping: mapping, ref: ref, typ: typ, collation: collation, procedure: procedure, refresh: refresh}
 	actions := slices.Clone(p.actions)
 	var mapper *ViewQueryRemapper
 	for i := range actions {
@@ -248,20 +249,20 @@ func (p *RoutineProgram) Rebind(
 			}
 		}
 		if mapper == nil {
-			mapper = newRuleRemapper(ctx, view, ref, typ, collation, len(a.presentation.parts.RoutineInputs), addressMapper, procedure, refresh)
+			mapper = policy.ruleMapper(len(a.presentation.parts.RoutineInputs), addressMapper)
 		} else if mapper.routineFormals != len(a.presentation.parts.RoutineInputs) {
 			return nil, fmt.Errorf("stuntgres: mismatched checked routine formal namespace")
 		}
 		mapper.retiredRoutineReads = retired
 		mapper.routineRows = len(mapping) == 0
-		a.binding, err = remapRuleBindingMapped(view, a.binding, ref, typ, collation, mapper)
+		a.binding, err = policy.ruleBinding(a.binding, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
 		}
 		if err != nil {
 			return nil, err
 		}
-		a.presentation, err = remapViewMapped(ctx, view, a.presentation, mapping, ref, typ, collation, refresh, mapper)
+		a.presentation, err = policy.frozenViewIn(a.presentation, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
 		}
@@ -273,7 +274,7 @@ func (p *RoutineProgram) Rebind(
 			if err := validateRoutineScalars(presentation, catalog.Read{}); err != nil {
 				return nil, err
 			}
-			a.modifierPresentations[statement], err = remapViewMapped(ctx, view, presentation, mapping, ref, typ, collation, refresh, mapper)
+			a.modifierPresentations[statement], err = policy.frozenViewIn(presentation, mapper)
 			if err != nil {
 				return nil, err
 			}

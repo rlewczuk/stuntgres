@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/analyze"
@@ -108,7 +109,7 @@ func TestTriggerCorePersistence(t *testing.T) {
 	mappedOwner := reordered
 	mappedOwner.Triggers = relation.Triggers
 	principal := catalog.NewProcedureRemapper(destination.RoleStore.PrincipalRemap(&destination.Catalog, source.Roles(), destination.Roles(), nil, routine.OperatorSeeded))
-	remap := stored.NewRoutineRemap(targetRead, nil, mapType, principal, false)
+	remap := stored.NewRoutineRemap(context.Background(), targetRead, nil, mapType, principal, false)
 	mapped, err := stored.RemapTriggers(targetRead, &mappedOwner, nil, mapRef, remap.Type, remap.Collation, remap.Procedure)
 	if err == nil {
 		err = remap.Finish()

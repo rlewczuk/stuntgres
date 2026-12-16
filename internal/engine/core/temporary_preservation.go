@@ -145,7 +145,7 @@ func (e *Engine) preserveTemporaryRelock(
 		current, _ := candidate.LookupType(sqltype.ID(address.ObjectID))
 		return current
 	}
-	routineRemap := stored.NewRoutineRemapContext(ctx, candidate, mapping, typ, principal, false)
+	routineRemap := stored.NewRoutineRemap(ctx, candidate, mapping, typ, principal, false)
 	if err := catalogreplace.RemapReplacementIdentities(current, next, temporary, mapping, relations, sequences, routineRemap); err != nil {
 		return err
 	}
@@ -285,7 +285,7 @@ func (e *Engine) remapRetainedTemporaryDescriptorsLocked(
 				return fmt.Errorf("stuntgres: catalog replacement with incompatible live temporary statistics dependencies is unsupported")
 			}
 			view := e.Catalog.Read(next)
-			collation := stored.NewRoutineRemapContext(ctx, view, nil, typ, targetProcedure, false).Collation
+			collation := stored.NewRoutineRemap(ctx, view, nil, typ, targetProcedure, false).Collation
 			replacement, err := stored.RemapStatisticsExpressions(view, statistics, remap, typ, targetProcedure, collation)
 			if err != nil {
 				return err

@@ -78,7 +78,8 @@ func reownExpressions(
 	}
 	typ, collation, procedure := routineRemap.Type, routineRemap.Collation, routineRemap.Procedure
 	refresh := dependencyRefresh(routineRemap.RefreshDependency)
-	mapper := newRuleRemapper(ctx, view, ref, typ, collation, 0, objectAddressMapper(mapping), procedure, refresh)
+	policy := remapPolicy{ctx: ctx, read: view, mapping: mapping, ref: ref, typ: typ, collation: collation, procedure: procedure, refresh: refresh}
+	mapper := policy.ruleMapper(0, objectAddressMapper(mapping))
 	mapScalar := func(node expr.Expr) (expr.Expr, error) {
 		return mapper.scalar(node, ScalarRemap{RowRef: ref, Query: mapper.Nested})
 	}
@@ -126,7 +127,7 @@ func reownExpressions(
 		}
 		if publication, ok := descriptor.(*catalog.PublicationRelation); ok {
 			if condition := PolicyOf(publication.Filter); condition != nil {
-				frozen, err := remapView(ctx, view, condition.Presentation(), mapping, ref, typ, collation, nil, procedure, refresh)
+				frozen, err := policy.frozenView(condition.Presentation())
 				if err != nil {
 					return err
 				}
@@ -211,7 +212,7 @@ func reownExpressions(
 		if d.HasTriggers() {
 			previous := d
 			var err error
-			d, err = remapTriggers(ctx, view, d, mapping, ref, typ, collation, procedure, refresh, typeEvolution)
+			d, err = policy.triggers(d, typeEvolution)
 			if err != nil {
 				return err
 			}
@@ -221,7 +222,7 @@ func reownExpressions(
 		}
 		if len(RulesOf(d)) != 0 {
 			var err error
-			d, err = remapRules(ctx, view, d, mapping, ref, typ, collation, procedure, refresh)
+			d, err = policy.rules(d)
 			if err != nil {
 				return err
 			}
@@ -361,7 +362,7 @@ func reownExpressions(
 		}
 		if catalog.HierarchyRelation(d) {
 			var err error
-			d, err = remapPartitionDescriptor(ctx, view, d, ref, typ, mapping, typesOnly, collation, procedure)
+			d, err = policy.partitionDescriptor(d, typesOnly)
 			if err != nil {
 				return err
 			}
@@ -369,7 +370,7 @@ func reownExpressions(
 		}
 		if len(d.Security.Policies) != 0 {
 			var err error
-			d, err = remapPolicies(ctx, view, d, mapping, ref, typ, collation, procedure, refresh)
+			d, err = policy.policies(d)
 			if err != nil {
 				return err
 			}
@@ -379,16 +380,9 @@ func reownExpressions(
 			continue
 		}
 		definition, err := remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
-			Context:       ctx,
-			View:          view,
+			remapPolicy:   policy,
 			Original:      ViewOf(d),
-			Mapping:       mapping,
-			Ref:           ref,
-			Typ:           typ,
-			Collation:     collation,
 			AddressMapper: nil,
-			Procedure:     procedure,
-			Refresh:       refresh,
 			UnreadLayout:  unreadLayout,
 		})
 		if err != nil {

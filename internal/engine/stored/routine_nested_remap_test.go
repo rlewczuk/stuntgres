@@ -83,7 +83,8 @@ func TestRoutineNestedRemapExactlyOnce(t *testing.T) {
 	})
 	t.Run("mutation", func(t *testing.T) {
 		binding := analyze.Binding{Update: &analyze.UpdateBinding{Assignments: []expr.Expr{subquery}}}
-		mapped, err := remapRuleBinding(t.Context(), catalog.Read{}, binding, ref, nonidempotentType, nil, 1, nil, nil, nil)
+		p := remapPolicy{ctx: t.Context(), ref: ref, typ: nonidempotentType}
+		mapped, err := p.ruleBinding(binding, p.ruleMapper(1, nil))
 		if err != nil {
 			t.Fatal(err)
 		}

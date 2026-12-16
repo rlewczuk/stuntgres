@@ -1,6 +1,7 @@
 package stored
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -65,7 +66,7 @@ func TestPLpgSQLDiagnosticsRemapOwnership(t *testing.T) {
 	}
 	program := definition.PL
 	variables := append([]proc.PLVariable(nil), program.Variables...)
-	remap := NewRoutineRemap(read, mapping, mapType, nil, false)
+	remap := NewRoutineRemap(context.Background(), read, mapping, mapType, nil, false)
 	if err := routine.RebindRoutineDefinitions(read.State(), remap); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func TestPLpgSQLDiagnosticsRemapOwnership(t *testing.T) {
 	instruction := &bad.PL.Root.Statements[0].Block.Statements[0]
 	instruction.Diagnostics.Assignments[0].Item = parser.PLContext
 	instruction.Syntax.Diagnostics.Assignments[0].Item = parser.PLContext
-	if _, err := NewRoutineRemap(read, mapping, mapType, nil, false).Definition(&bad); err == nil {
+	if _, err := NewRoutineRemap(context.Background(), read, mapping, mapType, nil, false).Definition(&bad); err == nil {
 		t.Fatal("forged diagnostics remap admitted")
 	}
 	t.Run("separately_admitted", func(t *testing.T) {
@@ -174,7 +175,7 @@ func TestPLpgSQLDiagnosticsRemapOwnership(t *testing.T) {
 		if bad.Source != sourceText || bad.PLSyntax.Statements[0].Diagnostics != replacement || prior.Assignments[1].Item != parser.PLContext || !parser.ValidPLDiagnostics(prior) {
 			t.Fatal("substitution changed source or prior parser backing")
 		}
-		if _, err := NewRoutineRemap(read, mapping, mapType, nil, false).Definition(&bad); err == nil {
+		if _, err := NewRoutineRemap(context.Background(), read, mapping, mapType, nil, false).Definition(&bad); err == nil {
 			t.Fatal("separately admitted foreign-source diagnostics remap accepted")
 		}
 		current, ok := read.Procedure(source.Address())
@@ -182,7 +183,7 @@ func TestPLpgSQLDiagnosticsRemapOwnership(t *testing.T) {
 			t.Fatal("rejected substitution changed previously published definition/backing")
 		}
 	})
-	missingGeneration := NewRoutineRemap(read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+	missingGeneration := NewRoutineRemap(context.Background(), read, mapping, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == types[0] {
 			return nil
 		}

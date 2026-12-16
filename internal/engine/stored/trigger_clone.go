@@ -82,16 +82,17 @@ func CloneTrigger(
 		var err error
 		ctx := context.Background()
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{parent.Address(): child.Address()}
-		mapper := newRuleRemapper(ctx, read, ref, typ, nil, 0, objectAddressMapper(mapping), procedure, nil)
+		policy := remapPolicy{ctx: ctx, read: read, mapping: mapping, ref: ref, typ: typ, procedure: procedure}
+		mapper := policy.ruleMapper(0, objectAddressMapper(mapping))
 		p.When, err = mapper.scalar(p.When, ScalarRemap{RowRef: ref, Slots: slots, Query: mapper.Nested})
 		if err != nil {
 			return Trigger{}, err
 		}
-		p.Presentation, err = remapViewMapped(ctx, read, p.Presentation, mapping, ref, typ, nil, nil, mapper)
+		p.Presentation, err = policy.frozenViewIn(p.Presentation, mapper)
 		if err != nil {
 			return Trigger{}, err
 		}
-		binding, err := remapRuleBindingMapped(read, *p.Binding, ref, typ, nil, mapper)
+		binding, err := policy.ruleBinding(*p.Binding, mapper)
 		if err != nil {
 			return Trigger{}, err
 		}

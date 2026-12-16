@@ -147,7 +147,7 @@ func TestStoredTableOIDRemap(t *testing.T) {
 				project.Expressions[0] = n
 			}
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{a: b, b: c}
-			next, err := p.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false))
+			next, err := p.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 			if bad != "" {
 				if !errors.Is(err, ids.ErrCatalogReplaced) {
 					t.Fatal("source lifetime escaped before mapping", err)

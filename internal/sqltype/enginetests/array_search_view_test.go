@@ -159,7 +159,7 @@ func TestArraySearchViewCoercions(t *testing.T) {
 		}
 		return targetEngine.Catalog.Domain.Ref(targetView.Epoch(), address)
 	}
-	routineRemap := stored.NewRoutineRemap(targetView, mapping, types, replacementProcedurePolicyFixture(sourceEngine, targetEngine), false)
+	routineRemap := stored.NewRoutineRemap(context.Background(), targetView, mapping, types, replacementProcedurePolicyFixture(sourceEngine, targetEngine), false)
 	mapped, err := stored.RemapView(targetView, original, mapping, identity, types, collation, routineRemap.Procedure)
 	if err != nil {
 		t.Fatal(err)

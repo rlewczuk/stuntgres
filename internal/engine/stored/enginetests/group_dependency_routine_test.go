@@ -1,6 +1,7 @@
 package enginetests_test
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"testing"
@@ -266,7 +267,7 @@ func TestGroupDependencyRoutineAuthentication(t *testing.T) {
 			if err := (stored.ProcedureProvider{}).Validate(read, &copy); err == nil {
 				t.Error("provider publication accepted", kind)
 			}
-			if _, err := bad.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := bad.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Error("rebind accepted", kind)
 			}
 			if !slices.Equal(before, original.Dependencies()) || !slices.Equal(attributes, old.Dependencies[0].Attributes) || old.Dependencies[0].Parent != proof.Parent || old.Dependencies[0].Constraint != proof.Constraint {
@@ -431,7 +432,7 @@ func TestGroupDependencyRoutineModifierAuthentication(t *testing.T) {
 			if err := (stored.ProcedureProvider{}).Validate(read, &copy); err == nil {
 				t.Error("modifier publication accepted", kind)
 			}
-			if _, err := bad.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := bad.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Error("modifier rebind accepted", kind)
 			}
 			if !slices.Equal(beforeDependencies, p.Dependencies()) || !slices.Equal(beforeEdges, groupDependencyRoutineEdges(t, read, p)) {

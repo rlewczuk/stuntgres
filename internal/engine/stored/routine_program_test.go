@@ -145,7 +145,7 @@ func TestRoutineWriteTargetRemap(t *testing.T) {
 			state.SetDescriptor(destination.Address(), &destination)
 			target := catalog.NewRead(&catalog.Owner{Domain: new(ids.Domain), Principals: read.CatalogOwner().Principals}, state)
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{original.Address(): destination.Address()}
-			rebound, err := p.Rebind(target, mapping, NewRoutineRemap(target, mapping, nil, nil, false))
+			rebound, err := p.Rebind(target, mapping, NewRoutineRemap(context.Background(), target, mapping, nil, nil, false))
 			if err != nil {
 				t.Fatal("valid remapped write capture rejected", err)
 			}
@@ -495,7 +495,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 			if err := p.Validate(read); err == nil {
 				t.Fatal("corrupt whole-program dependency set admitted")
 			}
-			if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Fatal("corrupt dependency set published by replacement")
 			}
 		})
@@ -611,7 +611,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 			if _, err := p.StatementSQL(context.Background(), read, 0); err == nil {
 				t.Fatal("corrupt mutation scan rendered")
 			}
-			if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Fatal("corrupt mutation scan published by replacement")
 			}
 		})
@@ -786,7 +786,7 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 			if _, err := p.StatementSQL(context.Background(), read, 0); err == nil {
 				t.Fatal("unexecuted-arm corrupt capture rendered")
 			}
-			if _, err := p.Rebind(read, nil, NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(read, nil, NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Fatal("unexecuted-arm corrupt capture published by replacement")
 			}
 		})
@@ -797,7 +797,7 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 		copy.ObjectAddress.ObjectID = 903
 		read.State().SetDescriptor(copy.Address(), &copy)
 		mapping := map[ids.ObjectAddress]ids.ObjectAddress{callee.Address(): copy.Address()}
-		rebound, err := p.Rebind(read, mapping, NewRoutineRemap(read, mapping, nil, nil, false))
+		rebound, err := p.Rebind(read, mapping, NewRoutineRemap(context.Background(), read, mapping, nil, nil, false))
 		if err != nil {
 			t.Fatal(err)
 		}

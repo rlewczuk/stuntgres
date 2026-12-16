@@ -345,7 +345,7 @@ func assertRoutineSourceManifestCorruptions(t *testing.T, read catalog.Read, act
 		if _, err := program.StatementSQL(context.Background(), read, 0); err == nil {
 			t.Fatal("corrupt complete source manifest rendered", kind)
 		}
-		if _, err := program.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+		if _, err := program.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 			t.Fatal("corrupt complete source manifest published", kind)
 		}
 	}

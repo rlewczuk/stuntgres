@@ -25,22 +25,12 @@ func RemapTriggers(
 	collation typedef.CollationRemapper,
 	procedure catalog.ProcedureRemapper,
 ) (*catalog.Relation, error) {
-	return remapTriggers(context.Background(), read, d, mapping, ref, typ, collation, procedure, nil, false)
+	p := remapPolicy{ctx: context.Background(), read: read, mapping: mapping, ref: ref, typ: typ, collation: collation, procedure: procedure}
+	return p.triggers(d, false)
 }
 
-func remapTriggers(
-	ctx context.Context,
-	read catalog.Read,
-	d *catalog.Relation,
-	mapping map[ids.ObjectAddress]ids.ObjectAddress,
-	ref func(ids.ObjectRef) ids.ObjectRef,
-	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
-	collation typedef.CollationRemapper,
-	procedure catalog.ProcedureRemapper,
-	refresh dependencyRefresh,
-	typeEvolution bool,
-) (*catalog.Relation, error) {
-	ctx = nonNilContext(ctx)
+func (p remapPolicy) triggers(d *catalog.Relation, typeEvolution bool) (*catalog.Relation, error) {
+	p.ctx = nonNilContext(p.ctx)
 	if !d.HasTriggers() {
 		return d, nil
 	}
@@ -48,47 +38,47 @@ func remapTriggers(
 	var list []Trigger
 	var slots map[int32]int
 	var addressMapper func(ids.ObjectAddress) ids.ObjectAddress
-	if mapping != nil {
-		addressMapper = objectAddressMapper(mapping)
+	if p.mapping != nil {
+		addressMapper = objectAddressMapper(p.mapping)
 	}
 	for i, t := range original {
-		p := t.Parts()
+		parts := t.Parts()
 		if !typeEvolution {
-			p.Relation, p.Procedure = ref(p.Relation), ref(p.Procedure)
-			if p.Constraint.OID != 0 {
-				if address, ok := mapping[ids.ObjectAddress{ClassID: 2606, ObjectID: p.Constraint.OID}]; ok {
-					p.Constraint.OID = address.ObjectID
+			parts.Relation, parts.Procedure = p.ref(parts.Relation), p.ref(parts.Procedure)
+			if parts.Constraint.OID != 0 {
+				if address, ok := p.mapping[ids.ObjectAddress{ClassID: 2606, ObjectID: parts.Constraint.OID}]; ok {
+					parts.Constraint.OID = address.ObjectID
 				}
-				if p.Constraint.From != (ids.ObjectRef{}) {
-					p.Constraint.From = ref(p.Constraint.From)
+				if parts.Constraint.From != (ids.ObjectRef{}) {
+					parts.Constraint.From = p.ref(parts.Constraint.From)
 				}
 			}
-			if p.Parent.ObjectID != 0 {
-				p.Parent = remapAddress(p.Parent, ref, addressMapper)
+			if parts.Parent.ObjectID != 0 {
+				parts.Parent = remapAddress(parts.Parent, p.ref, addressMapper)
 			}
-			p.References = slices.Clone(p.References)
-			for j, a := range p.References {
-				p.References[j] = remapAddress(a, ref, addressMapper)
+			parts.References = slices.Clone(parts.References)
+			for j, a := range parts.References {
+				parts.References[j] = remapAddress(a, p.ref, addressMapper)
 			}
-			p.AutoExtensions = slices.Clone(p.AutoExtensions)
-			for j, a := range p.AutoExtensions {
-				p.AutoExtensions[j] = remapAddress(a, ref, addressMapper)
+			parts.AutoExtensions = slices.Clone(parts.AutoExtensions)
+			for j, a := range parts.AutoExtensions {
+				parts.AutoExtensions[j] = remapAddress(a, p.ref, addressMapper)
 			}
 		}
-		for _, address := range p.AutoExtensions {
-			ext, ok := read.Extension(address)
+		for _, address := range parts.AutoExtensions {
+			ext, ok := p.read.Extension(address)
 			if !ok {
 				return nil, ids.ErrCatalogReplaced
 			}
-			if err := extension.ValidateProviderHeader(read, ext, ids.ExtensionClassID); err != nil {
+			if err := extension.ValidateProviderHeader(p.read, ext, ids.ExtensionClassID); err != nil {
 				return nil, err
 			}
 		}
 		if typeEvolution {
-			if p.When == nil {
+			if parts.When == nil {
 				continue
 			}
-			changed, err := triggerConditionChanged(read, d, p, typ, procedure)
+			changed, err := triggerConditionChanged(p.read, d, parts, p.typ, p.procedure)
 			if err != nil {
 				return nil, err
 			}
@@ -96,7 +86,7 @@ func remapTriggers(
 				continue
 			}
 		}
-		if p.When != nil {
+		if parts.When != nil {
 			var err error
 			if slots == nil {
 				slots = make(map[int32]int, len(d.Attributes))
@@ -104,30 +94,30 @@ func remapTriggers(
 					slots[attribute] = slot
 				}
 			}
-			mapper := newRuleRemapper(ctx, read, ref, typ, collation, 0, addressMapper, procedure, refresh)
-			p.When, err = mapper.scalar(p.When, ScalarRemap{RowRef: ref, Slots: slots, Query: mapper.Nested})
+			mapper := p.ruleMapper(0, addressMapper)
+			parts.When, err = mapper.scalar(parts.When, ScalarRemap{RowRef: p.ref, Slots: slots, Query: mapper.Nested})
 			if err != nil {
 				return nil, err
 			}
-			p.Presentation, err = remapViewMapped(ctx, read, p.Presentation, mapping, ref, typ, collation, refresh, mapper)
+			parts.Presentation, err = p.frozenViewIn(parts.Presentation, mapper)
 			if err != nil {
 				return nil, err
 			}
-			binding, err := remapRuleBindingMapped(read, *p.Binding, ref, typ, collation, mapper)
+			binding, err := p.ruleBinding(*parts.Binding, mapper)
 			if err != nil {
 				return nil, err
 			}
-			p.Binding = &binding
+			parts.Binding = &binding
 		}
 		var next Trigger
 		if typeEvolution {
-			if err := validateTriggerParts(p); err != nil {
+			if err := validateTriggerParts(parts); err != nil {
 				return nil, err
 			}
-			next = Trigger{parts: p}
+			next = Trigger{parts: parts}
 		} else {
 			var err error
-			next, err = NewTrigger(p)
+			next, err = NewTrigger(parts)
 			if err != nil {
 				return nil, err
 			}
@@ -137,7 +127,7 @@ func remapTriggers(
 		}
 		list[i] = next
 	}
-	if err := ctx.Err(); err != nil {
+	if err := p.ctx.Err(); err != nil {
 		return nil, err
 	}
 	if list == nil {

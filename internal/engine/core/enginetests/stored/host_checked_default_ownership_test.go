@@ -249,7 +249,7 @@ func TestHostCheckedDefaultExpressionOwnership(t *testing.T) {
 		}
 		return nil, errors.New("missing installed destination runtime")
 	}
-	remap := stored.NewRoutineRemap(dest, nil, nil, provider, false)
+	remap := stored.NewRoutineRemap(context.Background(), dest, nil, nil, provider, false)
 	if err := routine.RebindRoutineDefinitions(state, remap); err != nil {
 		t.Fatal(err)
 	}

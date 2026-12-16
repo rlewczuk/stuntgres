@@ -1,6 +1,7 @@
 package enginetests_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -105,7 +106,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 			if err := p.Validate(read); err != nil {
 				t.Error("constructor-normalized program rejected by Validate", err)
 			}
-			rebound, err := p.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false))
+			rebound, err := p.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false))
 			if err != nil {
 				t.Error("constructor-normalized program rejected by Rebind", err)
 			} else if err := rebound.Validate(read); err != nil || !slices.Equal(rebound.Dependencies(), before) {
@@ -165,7 +166,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 			if err := p.Validate(read); err == nil {
 				t.Error("forged original callable capture accepted")
 			}
-			if _, err := p.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false)); err == nil {
+			if _, err := p.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false)); err == nil {
 				t.Error("forged original callable capture remapped")
 			}
 			if err := call.Validate(read); err != nil {
@@ -197,7 +198,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 			if err := p.Validate(read); err != nil {
 				t.Error("independent historical operand rejected", err)
 			}
-			mapped, err := p.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false))
+			mapped, err := p.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false))
 			if err != nil {
 				t.Error("historical operand remap rejected", err)
 			} else if !contains(mapped.Dependencies(), historical) || !contains(mapped.Dependencies(), definition) {
@@ -228,7 +229,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 				if err := p.Validate(read); err != nil {
 					t.Error("valid purpose-local column coverage rejected", err)
 				}
-				mapped, err := p.Rebind(read, nil, stored.NewRoutineRemap(read, nil, nil, nil, false))
+				mapped, err := p.Rebind(read, nil, stored.NewRoutineRemap(context.Background(), read, nil, nil, nil, false))
 				if err != nil {
 					t.Error("column coverage remap rejected", err)
 				} else if !slices.Equal(mapped.Dependencies(), before) {
