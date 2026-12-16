@@ -26,7 +26,7 @@ func TestXMLXPathRoutineAssociation(t *testing.T) {
 		{3050, "xpath_exists", []sqltype.ID{25, 142}, "25,142", 16, true},
 	} {
 		declaration, err := LookupBuiltinRoutineDeclaration(functions.CatalogRoutineProvider, tc.name, tc.inputs)
-		if err != nil || declaration != BuiltinRoutine(tc.oid) || declaration.Identity != (catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, tc.signature}) {
+		if err != nil || declaration != BuiltinRoutine(tc.oid) || declaration.Identity != (catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: tc.signature}) {
 			t.Fatal(tc, declaration, err)
 		}
 		if !declaration.Strict || declaration.Volatility != expr.Immutable || declaration.Parallel != 's' || declaration.Result != tc.result || declaration.ReturnsSet || declaration.Defaults != 0 {

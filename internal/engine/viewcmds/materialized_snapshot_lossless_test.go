@@ -278,7 +278,7 @@ func TestMaterializedViewSnapshotConstructorProviders(t *testing.T) {
 			declaration := enginetest.Statement(t, sample.definition).(*parser.CreateFunction)
 			e.Mu.Lock()
 			stage := e.BeginCatalogStage(auth.Catalog)
-			err = routine.StageCreateFunction(schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, declaration, sqltype.InputEnvironment{})
+			err = routine.StageCreateFunction(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, declaration, sqltype.InputEnvironment{})
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal("private callable declaration", err)

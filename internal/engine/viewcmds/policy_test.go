@@ -42,7 +42,7 @@ func policyUnitBind(t *testing.T, e *core.Engine, op *session.Operation, d *cata
 	if err != nil {
 		t.Fatal(err)
 	}
-	return viewcmds.ViewHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op}}}.BindPolicyExpression(auth, d, raw.Using, sqltype.InputEnvironment{})
+	return viewcmds.ViewHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op}}}.BindPolicyExpression(auth, d, raw.Using, sqltype.InputEnvironment{})
 }
 func TestRLSPolicyFrozenExpression(t *testing.T) {
 	for _, condition := range []string{

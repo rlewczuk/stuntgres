@@ -9,7 +9,7 @@ var seededOperatorNames = func() *catalog.OperatorNameIndex {
 	index := &catalog.OperatorNameIndex{Buckets: make(map[catalog.OperatorNameKey][]ids.ObjectAddress)}
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}
 	for _, row := range builtinOperators {
-		key := catalog.OperatorNameKey{namespace, row.name}
+		key := catalog.OperatorNameKey{Namespace: namespace, Name: row.name}
 		index.Buckets[key] = append(index.Buckets[key], ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: row.oid})
 	}
 	return index

@@ -84,7 +84,7 @@ func attachBuiltinRoutineBodies(procedures []catalog.Procedure) {
 	storage := make([]catalog.RoutineBodyEdge, len(builtinRoutineBodyEdges))
 	for i, edge := range builtinRoutineBodyEdges {
 		outer := &procedures[builtinRoutineBodyLinks[i].outer]
-		storage[i] = catalog.RoutineBodyEdge{&procedures[builtinRoutineBodyLinks[i].inner], edge.demand}
+		storage[i] = catalog.RoutineBodyEdge{Routine: &procedures[builtinRoutineBodyLinks[i].inner], Demand: edge.demand}
 		if len(outer.Body) == 0 {
 			outer.Body = storage[i : i+1 : i+1]
 		} else {

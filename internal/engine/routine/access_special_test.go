@@ -28,7 +28,7 @@ func TestAccessSpecialRoutineDeclarations(t *testing.T) {
 				continue
 			}
 			count++
-			want := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, tc.sig}
+			want := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: tc.sig}
 			if d.Identity != want || d.Kind != catalog.FunctionRoutine || d.Result != 16 || !d.Strict || d.Volatility != expr.Stable || d.Parallel != 's' || d.ReturnsSet || d.Defaults != 0 || d.Variadic != 0 || d.Providers != functions.CatalogRoutineProvider {
 				t.Fatalf("declaration %+v", d)
 			}

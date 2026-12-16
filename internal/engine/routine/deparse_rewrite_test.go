@@ -40,7 +40,7 @@ func TestDeparseRoutineAssociation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, tc.signature}
+			want := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: tc.signature}
 			if declaration.Identity != want || declaration != BuiltinRoutine(tc.oid) {
 				t.Fatalf("association = %+v, want canonical %v", declaration, want)
 			}

@@ -28,7 +28,7 @@ func TestAccessNamespacesRoutineDeclarations(t *testing.T) {
 					continue
 				}
 				count++
-				want := catalog.RoutineIdentity{oid, ids.PGCatalogNamespaceOID, family.name, signature}
+				want := catalog.RoutineIdentity{ID: oid, Namespace: ids.PGCatalogNamespaceOID, Name: family.name, Signature: signature}
 				if d.Identity != want || d.Kind != catalog.FunctionRoutine || d.Result != 16 || !d.Strict || d.Volatility != expr.Stable || d.Parallel != 's' || d.ReturnsSet || d.Defaults != 0 || d.Variadic != 0 || d.Providers != functions.CatalogRoutineProvider {
 					t.Fatalf("OID %d declaration: %+v", oid, d)
 				}

@@ -113,13 +113,13 @@ func materializedConcurrentUnitIndex(t *testing.T, e *core.Engine, parent *catal
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	definition, columns, attributes, lookup, err := index.BindAttributes(tablecmds.TableHost{core.DDLHost{E: e, Op: op}}, auth, input, parent, stmt)
+	definition, columns, attributes, lookup, err := index.BindAttributes(tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op}}, auth, input, parent, stmt)
 	if err != nil {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
 	definition.Unique, definition.NullsNotDistinct = true, stmt.NullsNotDistinct
-	host := tablecmds.TableHost{core.DDLHost{E: e, Op: op}}
+	host := tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op}}
 	transformed, err := host.TransformIndexPredicate(auth, parent, stmt.Predicate, input)
 	if err == nil {
 		definition.Predicate, err = host.CompleteIndexPredicate(auth, parent, transformed)
