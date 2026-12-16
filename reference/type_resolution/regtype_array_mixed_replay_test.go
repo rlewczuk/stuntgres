@@ -12,11 +12,13 @@ import (
 )
 
 // A phase borrows the same pools, recorder and physical connection. Only its
-// request context changes; cumulative matrix work must not consume the next
-// operation's budget. Retained rows must be consumed/closed before fn returns.
+// request context changes; each phase gets its own independent bounded context
+// rooted in t.Context(), so one slow phase cannot consume another's budget. The
+// budget is the fixture's loaded-machine hang guard, not a performance target.
+// Retained rows must be consumed/closed before fn returns.
 func regtypeDisplacementPhase(t *testing.T, p *fixture.Pair, label string, fn func(*fixture.Pair)) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), fixture.ScenarioBudget)
 	defer cancel()
 	start := time.Now()
 	defer func() {
