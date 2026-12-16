@@ -95,23 +95,46 @@ type dropStage struct {
 type CatalogStage struct {
 	Owner *Engine
 	catalog.Candidate
+	catalogStageLifecycle
+	catalogStageStorage
+	catalogStageObjects
+	catalogStageFeatures
+	replication replicationStage
+}
+
+// catalogStageLifecycle holds the lifecycle, admission and statement
+// coordination state of a catalog stage.
+type catalogStageLifecycle struct {
+	Lifecycle catalogLifecycle
+	Invalid   error
+	statement *StatementScope
+	// Selected lifecycle stages retain their original admission only until the
+	// owning statement finishes, never in the completed transaction journal.
+	FinishAuthority *session.CatalogAuthority
+	// A declaration callback has external effects and cannot be replayed by
+	// definition-lock admission if its captured authority becomes stale.
+	RoutineSettingNormalized bool
+	CreationName             parser.ObjectName // Original destination position across namespace waits.
+	namesAdmitted            bool
+	Authorization            stageAuthorization
+	RawDatabaseDML           bool
+}
+
+// catalogStageStorage holds the staged storage rows, reads and sequence and
+// typed stages of a catalog stage.
+type catalogStageStorage struct {
 	RowShapes    map[ids.ObjectAddress]storage.RowShape
 	StorageReads []session.StorageReadFence
 	Sequence     *sequence.Stage
 	Typed        *typedef.TypedStage
-	Lifecycle    catalogLifecycle
-	Invalid      error
-	statement    *StatementScope
-	// Selected lifecycle stages retain their original admission only until the
-	// owning statement finishes, never in the completed transaction journal.
-	FinishAuthority *session.CatalogAuthority
-	Drop            dropStage
-	// A declaration callback has external effects and cannot be replayed by
-	// definition-lock admission if its captured authority becomes stale.
-	RoutineSettingNormalized bool
-	TriggerReplacement       view.TriggerReplacement
-	CreationName             parser.ObjectName // Original destination position across namespace waits.
-	namesAdmitted            bool
+	Initial      initialStorage
+	Alter        phasedAlter
+}
+
+// catalogStageObjects holds the staged drop, domain, role, query source and
+// descriptor changes of a catalog stage.
+type catalogStageObjects struct {
+	Drop dropStage
 	// Optional DROP OWNED membership deletions join this publication, not a
 	// separate role installation. Every other catalog caller leaves it nil.
 	RoleCandidateRecord      *access.RoleRecord
@@ -123,14 +146,15 @@ type CatalogStage struct {
 	definitionSources        []catalog.Descriptor // Checked routine/operator definition inputs.
 	DDLCommands              []sqltype.DDLCommand
 	sepgsqlAuth              access.View // Borrowed only until this stage publishes/discards.
-	Initial                  initialStorage
-	Alter                    phasedAlter
 	Database                 databaseStage
-	RawDatabaseDML           bool
-	Slots                    stageSlots
-	Authorization            stageAuthorization
 	dictionaryInitialization dictionaryInitialization
-	replication              replicationStage
+}
+
+// catalogStageFeatures holds the table, index, materialized view and
+// extension feature state of a catalog stage.
+type catalogStageFeatures struct {
+	TriggerReplacement view.TriggerReplacement
+	Slots              stageSlots
 }
 
 // initialStorage is the private initial storage of the tables a CREATE TABLE
