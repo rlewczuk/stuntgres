@@ -171,19 +171,10 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 				Result:          result,
 				Volatility:      expr.Immutable,
 				Strict:          true,
-				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true},
+				Display:         cDisplay("_int", name),
 				Implementation:  p,
 			}
-			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				return &sqlstate.Error{
-					Severity:            "ERROR",
-					SeverityUnlocalized: "ERROR",
-					Code:                "42723",
-					Message:             fmt.Sprintf(`function "%s" already exists with same argument types`, name),
-					Context:             intarrayIOContexts[index],
-				}
-			}
-			if err := stage.Create(proc); err != nil {
+			if err := stageRoutine(stage, proc, intarrayIOContexts[index]); err != nil {
 				return err
 			}
 		}

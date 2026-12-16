@@ -125,16 +125,12 @@ func (p *intarrayProvider) stageQuery(stage Stage, ext *catalog.Extension, owner
 			Volatility:      volatility,
 			Strict:          true,
 			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 's'},
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true},
+			Display:         cDisplay("_int", name),
 			Comment:         comment,
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723",
-				Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name),
-				Context: collision,
-			}
+		if err := checkRoutineName(stage, proc, collision); err != nil {
+			return err
 		}
 		proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		if err := stage.Create(proc); err != nil {

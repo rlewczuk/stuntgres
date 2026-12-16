@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -47,23 +46,18 @@ func (provider *PgBuffercacheProvider) stageAggregates(stage Stage, ext *catalog
 			Result:          2249,
 			Volatility:      expr.Volatile,
 			Installed:       member.Declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_buffercache", HasBinary: true},
+			Display:         cDisplay("pg_buffercache", member.Name),
 			Implementation:  provider,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-			statement := "CREATE FUNCTION pg_buffercache_summary(\n    OUT buffers_used int4,\n    OUT buffers_unused int4,\n    OUT buffers_dirty int4,\n    OUT buffers_pinned int4,\n    OUT usagecount_avg float8)\nAS '$libdir/pg_buffercache', 'pg_buffercache_summary'\nLANGUAGE C PARALLEL SAFE"
-			line := 6
-			if member.Kind == functions.BuffercacheUsageCounts {
-				statement = "CREATE FUNCTION pg_buffercache_usage_counts(\n    OUT usage_count int4,\n    OUT buffers int4,\n    OUT dirty int4,\n    OUT pinned int4)\nRETURNS SETOF record\nAS '$libdir/pg_buffercache', 'pg_buffercache_usage_counts'\nLANGUAGE C PARALLEL SAFE"
-				line = 15
-			}
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", member.Name),
-				Context:             fmt.Sprintf("SQL statement \"%s\"\nextension script file \"pg_buffercache--1.3--1.4.sql\", near line %d", statement, line),
-			}
+		statement := "CREATE FUNCTION pg_buffercache_summary(\n    OUT buffers_used int4,\n    OUT buffers_unused int4,\n    OUT buffers_dirty int4,\n    OUT buffers_pinned int4,\n    OUT usagecount_avg float8)\nAS '$libdir/pg_buffercache', 'pg_buffercache_summary'\nLANGUAGE C PARALLEL SAFE"
+		line := 6
+		if member.Kind == functions.BuffercacheUsageCounts {
+			statement = "CREATE FUNCTION pg_buffercache_usage_counts(\n    OUT usage_count int4,\n    OUT buffers int4,\n    OUT dirty int4,\n    OUT pinned int4)\nRETURNS SETOF record\nAS '$libdir/pg_buffercache', 'pg_buffercache_usage_counts'\nLANGUAGE C PARALLEL SAFE"
+			line = 15
+		}
+		scriptContext := fmt.Sprintf("SQL statement \"%s\"\nextension script file \"pg_buffercache--1.3--1.4.sql\", near line %d", statement, line)
+		if err := checkRoutineName(stage, p, scriptContext); err != nil {
+			return err
 		}
 		p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

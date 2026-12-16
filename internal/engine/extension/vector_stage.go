@@ -106,15 +106,10 @@ func (p *VectorProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 				Result:          result,
 				Volatility:      expr.Immutable,
 				Strict:          true,
-				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/vector", HasBinary: true},
+				Display:         cDisplay("vector", name),
 				Implementation:  p,
 			}
-			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-				err.Context = context
-				return err
-			}
-			if err := stage.Create(proc); err != nil {
+			if err := stageRoutine(stage, proc, context); err != nil {
 				return err
 			}
 		}

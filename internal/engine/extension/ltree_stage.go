@@ -111,16 +111,10 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 				Result:          result,
 				Volatility:      expr.Immutable,
 				Strict:          true,
-				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{recipe.input, recipe.output}[i]},
+				Display:         cDisplay("ltree", [2]string{recipe.input, recipe.output}[i]),
 				Implementation:  p,
 			}
-			proc.Display.Binary, proc.Display.HasBinary = "$libdir/ltree", true
-			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-				err.Context = ltreeCodecContext(recipe.name, i == 1)
-				return err
-			}
-			if err := stage.Create(proc); err != nil {
+			if err := stageRoutine(stage, proc, ltreeCodecContext(recipe.name, i == 1)); err != nil {
 				return err
 			}
 		}
@@ -160,13 +154,10 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			Result:          result,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/ltree", HasBinary: true},
+			Display:         cDisplay("ltree", recipe.name),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}

@@ -1,8 +1,6 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -368,14 +366,8 @@ func (p *postgresFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 				Display:         decl.display(),
 				LiteralDefaults: decl.defaults,
 			}
-			if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-				return &sqlstate.Error{
-					Severity:            "ERROR",
-					SeverityUnlocalized: "ERROR",
-					Code:                "42723",
-					Message:             fmt.Sprintf("function %q already exists with same argument types", decl.name),
-					Context:             decl.collision,
-				}
+			if err := checkRoutineName(stage, d, decl.collision); err != nil {
+				return err
 			}
 			if decl.operation != 0 {
 				d.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)

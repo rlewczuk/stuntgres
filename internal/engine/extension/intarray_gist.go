@@ -125,7 +125,7 @@ var intarrayGiSTSupportScript = [...]struct {
 }
 
 func intarrayGiSTSupportCollision(name string, i int, big bool) error {
-	err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
+	err := routineExists(name, "")
 	if intarrayGiSTSupports[i].number == 10 {
 		line := 6
 		if big {

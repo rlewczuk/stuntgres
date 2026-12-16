@@ -99,13 +99,10 @@ func (p *ltreeProvider) stageLtxtquery(stage Stage, ext *catalog.Extension, owne
 			Result:          recipe.result,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/ltree", HasBinary: true},
+			Display:         cDisplay("ltree", name),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, ""); err != nil {
 			return err
 		}
 	}

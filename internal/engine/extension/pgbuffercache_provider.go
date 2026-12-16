@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
 )
 
 type PgBuffercacheProvider struct{ control catalog.ExtensionControl }
@@ -91,22 +90,11 @@ func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension
 		Result:          2249,
 		Volatility:      expr.Volatile,
 		Installed:       pgBuffercacheDeclaration,
-		Display: catalog.RoutineDisplay{
-			Language:  catalog.CRoutineLanguage,
-			Source:    "pg_buffercache_pages",
-			Binary:    "$libdir/pg_buffercache",
-			HasBinary: true,
-		},
-		Implementation: provider,
+		Display:         cDisplay("pg_buffercache", "pg_buffercache_pages"),
+		Implementation:  provider,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42723",
-			Message:             "function \"pg_buffercache_pages\" already exists with same argument types",
-			Context:             pgBuffercacheFunctionContext,
-		}
+	if err := checkRoutineName(stage, p, pgBuffercacheFunctionContext); err != nil {
+		return err
 	}
 	p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 	if err != nil {

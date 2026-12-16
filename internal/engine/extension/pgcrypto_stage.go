@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 )
 
 // REL_18_6 pgcrypto--1.3.sql and pgcrypto--1.3--1.4.sql, in member order.
@@ -119,19 +118,12 @@ func (p *PgcryptoProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			Result:          member.Result,
 			Volatility:      member.Volatility,
 			Strict:          member.Strict,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: pgcryptoSources[i]},
+			Display:         cDisplay("pgcrypto", pgcryptoSources[i]),
 			Implementation:  p,
 		}
 		proc.Installed = pgcryptoDeclaration(i)
-		proc.Display.Binary, proc.Display.HasBinary = "$libdir/pgcrypto", true
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", proc.Name()),
-				Context:             pgcryptoCollisionContext(i, proc),
-			}
+		if err := checkRoutineName(stage, proc, pgcryptoCollisionContext(i, proc)); err != nil {
+			return err
 		}
 		if i == 0 {
 			if err := stage.InitializePgcrypto(pgcryptoDigestContext); err != nil {

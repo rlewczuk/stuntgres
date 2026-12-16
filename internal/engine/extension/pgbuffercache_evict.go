@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -48,28 +47,22 @@ func (provider *PgBuffercacheProvider) stageEvictions(stage Stage, ext *catalog.
 			Volatility:      expr.Volatile,
 			Strict:          member.Strict,
 			Installed:       member.Declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_buffercache", HasBinary: true},
+			Display:         cDisplay("pg_buffercache", member.Name),
 			Implementation:  provider,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-			context := ""
-			switch member.Kind {
-			case functions.EvictBuffer:
-				// Installation first encounters the historical declaration,
-				// before 1.6 replaces it with the final two-OUT record.
-				context = "SQL statement \"CREATE FUNCTION pg_buffercache_evict(IN int)\nRETURNS bool\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict'\nLANGUAGE C PARALLEL SAFE VOLATILE STRICT\"\nextension script file \"pg_buffercache--1.4--1.5.sql\", near line 3"
-			case functions.EvictRelation:
-				context = "SQL statement \"CREATE FUNCTION pg_buffercache_evict_relation(\n    IN regclass,\n    OUT buffers_evicted int4,\n    OUT buffers_flushed int4,\n    OUT buffers_skipped int4)\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict_relation'\nLANGUAGE C PARALLEL SAFE VOLATILE STRICT\"\nextension script file \"pg_buffercache--1.5--1.6.sql\", near line 33"
-			case functions.EvictAll:
-				context = "SQL statement \"CREATE FUNCTION pg_buffercache_evict_all(\n    OUT buffers_evicted int4,\n    OUT buffers_flushed int4,\n    OUT buffers_skipped int4)\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict_all'\nLANGUAGE C PARALLEL SAFE VOLATILE\"\nextension script file \"pg_buffercache--1.5--1.6.sql\", near line 41"
-			}
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", member.Name),
-				Context:             context,
-			}
+		scriptContext := ""
+		switch member.Kind {
+		case functions.EvictBuffer:
+			// Installation first encounters the historical declaration,
+			// before 1.6 replaces it with the final two-OUT record.
+			scriptContext = "SQL statement \"CREATE FUNCTION pg_buffercache_evict(IN int)\nRETURNS bool\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict'\nLANGUAGE C PARALLEL SAFE VOLATILE STRICT\"\nextension script file \"pg_buffercache--1.4--1.5.sql\", near line 3"
+		case functions.EvictRelation:
+			scriptContext = "SQL statement \"CREATE FUNCTION pg_buffercache_evict_relation(\n    IN regclass,\n    OUT buffers_evicted int4,\n    OUT buffers_flushed int4,\n    OUT buffers_skipped int4)\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict_relation'\nLANGUAGE C PARALLEL SAFE VOLATILE STRICT\"\nextension script file \"pg_buffercache--1.5--1.6.sql\", near line 33"
+		case functions.EvictAll:
+			scriptContext = "SQL statement \"CREATE FUNCTION pg_buffercache_evict_all(\n    OUT buffers_evicted int4,\n    OUT buffers_flushed int4,\n    OUT buffers_skipped int4)\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict_all'\nLANGUAGE C PARALLEL SAFE VOLATILE\"\nextension script file \"pg_buffercache--1.5--1.6.sql\", near line 41"
+		}
+		if err := checkRoutineName(stage, p, scriptContext); err != nil {
+			return err
 		}
 		p.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		if err := stage.Create(p); err != nil {

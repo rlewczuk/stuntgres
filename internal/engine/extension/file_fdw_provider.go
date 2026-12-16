@@ -2,7 +2,6 @@ package extension
 
 import (
 	"context"
-	"fmt"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -224,22 +223,13 @@ func (p *fileFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 				Implementation:  p,
 				Foreign:         token,
 				Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/file_fdw", HasBinary: true},
+				Display:         cDisplay("file_fdw", name),
 			}
-			if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-				context := "SQL statement \"CREATE FUNCTION file_fdw_handler()\nRETURNS fdw_handler\nAS '$libdir/file_fdw'\nLANGUAGE C STRICT\"\nextension script file \"file_fdw--1.0.sql\", near line 6"
-				if slot == 1 {
-					context = "SQL statement \"CREATE FUNCTION file_fdw_validator(text[], oid)\nRETURNS void\nAS '$libdir/file_fdw'\nLANGUAGE C STRICT\"\nextension script file \"file_fdw--1.0.sql\", near line 11"
-				}
-				return &sqlstate.Error{
-					Severity:            "ERROR",
-					SeverityUnlocalized: "ERROR",
-					Code:                "42723",
-					Message:             fmt.Sprintf("function %q already exists with same argument types", name),
-					Context:             context,
-				}
+			scriptContext := "SQL statement \"CREATE FUNCTION file_fdw_handler()\nRETURNS fdw_handler\nAS '$libdir/file_fdw'\nLANGUAGE C STRICT\"\nextension script file \"file_fdw--1.0.sql\", near line 6"
+			if slot == 1 {
+				scriptContext = "SQL statement \"CREATE FUNCTION file_fdw_validator(text[], oid)\nRETURNS void\nAS '$libdir/file_fdw'\nLANGUAGE C STRICT\"\nextension script file \"file_fdw--1.0.sql\", near line 11"
 			}
-			if err := stage.Create(d); err != nil {
+			if err := stageRoutine(stage, d, scriptContext); err != nil {
 				return err
 			}
 			members[slot] = a

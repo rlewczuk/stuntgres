@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -66,13 +65,10 @@ func (p *intarrayProvider) stageSort(stage Stage, ext *catalog.Extension, owner 
 			Result:          1007,
 			Volatility:      expr.Immutable,
 			Strict:          true,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/_int", HasBinary: true},
+			Display:         cDisplay("_int", recipe.name),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name), Context: fmt.Sprintf("SQL statement \"CREATE FUNCTION %s\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line %d", recipe.statement, recipe.line)}
-		}
-		if err := stage.Create(proc); err != nil {
+		if err := stageRoutine(stage, proc, fmt.Sprintf("SQL statement \"CREATE FUNCTION %s\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line %d", recipe.statement, recipe.line)); err != nil {
 			return err
 		}
 	}

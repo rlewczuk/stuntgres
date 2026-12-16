@@ -99,14 +99,8 @@ func (p *pgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, own
 		Display:        pgTrgmRoutineDisplay(member.Name),
 		Implementation: p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42723",
-			Message:             fmt.Sprintf("function %q already exists with same argument types", member.Name),
-			Context:             pgTrgmProcedureContext(slot),
-		}
+	if err := checkRoutineName(stage, procedure, pgTrgmProcedureContext(slot)); err != nil {
+		return err
 	}
 	if slot == 14 {
 		if err := stage.ActivatePgTrgm(); err != nil {

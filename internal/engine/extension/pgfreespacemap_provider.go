@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -114,7 +113,7 @@ func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			Volatility:      expr.Volatile,
 			Strict:          slot == 0,
 			Installed:       m.Declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_freespace", Binary: "$libdir/pg_freespacemap", HasBinary: true},
+			Display:         cDisplay("pg_freespacemap", "pg_freespace"),
 			Implementation:  p,
 		}
 		if slot == 1 {
@@ -124,14 +123,8 @@ func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 				return err
 			}
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", p.Name()),
-				Context:             m.InstallContext,
-			}
+		if err := checkRoutineName(stage, p, m.InstallContext); err != nil {
+			return err
 		}
 		p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

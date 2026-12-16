@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -118,17 +117,11 @@ func (p *PgsurgeryProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 			Volatility:      expr.Volatile,
 			Strict:          true,
 			Installed:       pgsurgeryDeclaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/pg_surgery", HasBinary: true},
+			Display:         cDisplay("pg_surgery", name),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", proc.Name()),
-				Context:             pgsurgeryScriptContexts[slot],
-			}
+		if err := checkRoutineName(stage, proc, pgsurgeryScriptContexts[slot]); err != nil {
+			return err
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

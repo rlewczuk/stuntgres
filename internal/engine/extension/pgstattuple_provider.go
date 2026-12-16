@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -123,11 +122,11 @@ func (p *PgstattupleProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			Volatility:      expr.Volatile,
 			Strict:          true,
 			Installed:       m.Declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true},
+			Display:         cDisplay("pgstattuple", m.Source),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
+		if err := checkRoutineName(stage, proc, ""); err != nil {
+			return err
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

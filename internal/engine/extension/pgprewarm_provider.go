@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -179,14 +178,8 @@ func (p *PgPrewarmProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 			Display:         m.display(),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(member)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42723",
-				Message:             fmt.Sprintf("function %q already exists with same argument types", m.name),
-				Context:             m.conflict,
-			}
+		if err := checkRoutineName(stage, member, m.conflict); err != nil {
+			return err
 		}
 		member.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		if err := stage.Create(member); err != nil {

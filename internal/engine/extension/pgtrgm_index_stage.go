@@ -141,17 +141,14 @@ func (p *pgTrgmProvider) stageIndexProcedure(stage Stage, ext *catalog.Extension
 		RoutineKind: catalog.FunctionRoutine, Volatility: expr.Immutable, Strict: slot != pgTrgmGistOptions, Implementation: p,
 		Installed: catalog.InstalledRoutineDeclaration{Parallel: 's'}, Display: pgTrgmRoutineDisplay(spec.name),
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		err := sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", spec.name))
-		switch slot {
-		case PgTrgmGtrgmInputSlot:
-			err.Context = "SQL statement \"CREATE FUNCTION gtrgm_in(cstring)\nRETURNS gtrgm\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"pg_trgm--1.3.sql\", near line 112"
-		case PgTrgmGtrgmOutputSlot:
-			err.Context = "SQL statement \"CREATE FUNCTION gtrgm_out(gtrgm)\nRETURNS cstring\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"pg_trgm--1.3.sql\", near line 117"
-		}
-		return err
+	scriptContext := ""
+	switch slot {
+	case PgTrgmGtrgmInputSlot:
+		scriptContext = "SQL statement \"CREATE FUNCTION gtrgm_in(cstring)\nRETURNS gtrgm\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"pg_trgm--1.3.sql\", near line 112"
+	case PgTrgmGtrgmOutputSlot:
+		scriptContext = "SQL statement \"CREATE FUNCTION gtrgm_out(gtrgm)\nRETURNS cstring\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"pg_trgm--1.3.sql\", near line 117"
 	}
-	return stage.Create(d)
+	return stageRoutine(stage, d, scriptContext)
 }
 
 func stagePgTrgmClass(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, spec *pgTrgmClassRecipe) error {

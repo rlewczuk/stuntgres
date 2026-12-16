@@ -1,8 +1,6 @@
 package extension
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -46,15 +44,11 @@ func (p *intarrayProvider) stageGIN(stage Stage, ext *catalog.Extension, owner a
 			Volatility:      expr.Immutable,
 			Strict:          true,
 			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 's'},
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.name, Binary: "$libdir/_int", HasBinary: true},
+			Display:         cDisplay("_int", spec.name),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723",
-				Message: fmt.Sprintf(`function "%s" already exists with same argument types`, spec.name),
-				Context: spec.context,
-			}
+		if err := checkRoutineName(stage, proc, spec.context); err != nil {
+			return err
 		}
 		proc.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		if err := stage.Create(proc); err != nil {

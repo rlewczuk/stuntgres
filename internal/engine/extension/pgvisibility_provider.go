@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -117,11 +116,11 @@ func (p *PgvisibilityProvider) Stage(stage Stage, ext *catalog.Extension, owner 
 			Volatility:      expr.Volatile,
 			Strict:          true,
 			Installed:       member.Declaration,
-			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Source, Binary: "$libdir/pg_visibility", HasBinary: true},
+			Display:         cDisplay("pg_visibility", member.Source),
 			Implementation:  p,
 		}
-		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
+		if err := checkRoutineName(stage, proc, ""); err != nil {
+			return err
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

@@ -1,7 +1,6 @@
 package extension
 
 import (
-	"fmt"
 	"strconv"
 
 	"stuntgres/internal/engine/authorization"
@@ -187,14 +186,11 @@ func (p *ltreeProvider) stageGiSTProcedure(stage Stage, ext *catalog.Extension, 
 		Installed:       ltreeGiSTRoutineDeclaration,
 		Implementation:  p,
 	}
-	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-		err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, spec.name))
-		if slot == LtreeGiSTStorageInputSlot {
-			err.Context = ltreeGiSTInputContext
-		}
-		return err
+	scriptContext := ""
+	if slot == LtreeGiSTStorageInputSlot {
+		scriptContext = ltreeGiSTInputContext
 	}
-	return stage.Create(proc)
+	return stageRoutine(stage, proc, scriptContext)
 }
 
 func (p *ltreeProvider) stageGiST(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, operands [4]ids.OID) error {
@@ -209,9 +205,7 @@ func (p *ltreeProvider) stageGiST(stage Stage, ext *catalog.Extension, owner aut
 		Signature: string(ltreeGiSTCodecs[0].appendSignature(inputSignature[:0], input, storage)),
 	}
 	if stage.LookupName(inputKey) != (ids.ObjectAddress{}) {
-		err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, ltreeGiSTCodecs[0].name))
-		err.Context = ltreeGiSTInputContext
-		return err
+		return routineExists(ltreeGiSTCodecs[0].name, ltreeGiSTInputContext)
 	}
 	if err := stageLtreeGiSTStorage(stage, ext, owner); err != nil {
 		return err

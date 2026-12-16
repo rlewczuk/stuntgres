@@ -160,10 +160,9 @@ func (p *IsnProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 				Result:          result,
 				Volatility:      expr.Immutable,
 				Strict:          true,
-				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source},
+				Display:         cDisplay("isn", source),
 				Implementation:  p,
 			}
-			proc.Display.Binary, proc.Display.HasBinary = "$libdir/isn", true
 			if err := stage.Create(proc); err != nil {
 				return err
 			}
@@ -177,7 +176,7 @@ func isnCodecConflict(recipe isnRecipe, codec int) error {
 	if codec == 1 {
 		name = recipe.output
 	}
-	e := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
+	e := routineExists(name, "")
 	if recipe.name == "isbn" || recipe.name == "ismn" || recipe.name == "issn" || recipe.name == "upc" {
 		argument, result, line := "cstring", recipe.name, 100
 		if recipe.name == "ismn" {
