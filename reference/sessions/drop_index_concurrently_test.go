@@ -132,6 +132,7 @@ func TestReferenceDropIndexConcurrentlyDiagnostics(t *testing.T) {
 				{"attached_child", "cdi_diag_child_ix", "2BP01", "cannot drop index cdi_diag_child_ix because index cdi_diag_parent_ix requires it", "You can drop index cdi_diag_parent_ix instead.", child},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
+					dropConcurrentWireRenew(t, actor, peer)
 					packets := outsideBlockPackets("DROP INDEX CONCURRENTLY " + tc.args)
 					dropConcurrentWirePrepare(t, actor, packets[:3], "12n")
 					frames := serverCycle(t, actor, packets[3])
@@ -143,6 +144,7 @@ func TestReferenceDropIndexConcurrentlyDiagnostics(t *testing.T) {
 			}
 
 			t.Run("missing_schema_notice", func(t *testing.T) {
+				dropConcurrentWireRenew(t, actor, peer)
 				packets := outsideBlockPackets("DROP INDEX CONCURRENTLY IF EXISTS cdi_diag_absent.ix")
 				dropConcurrentWirePrepare(t, actor, packets[:3], "12n")
 				frames := serverCycle(t, actor, packets[3])
@@ -159,6 +161,7 @@ func TestReferenceDropIndexConcurrentlyDiagnostics(t *testing.T) {
 				{"block_before_nested", dropConcurrentBlock, true},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
+					dropConcurrentWireRenew(t, actor, peer)
 					if tc.block {
 						outsideBlockQuery(t, actor, "BEGIN", 'T', "BEGIN")
 					}
@@ -179,6 +182,7 @@ func TestReferenceDropIndexConcurrentlyDiagnostics(t *testing.T) {
 			}
 
 			t.Run("restrict_existing", func(t *testing.T) {
+				dropConcurrentWireRenew(t, actor, peer)
 				frames := serverCycle(t, actor, outsideBlockPackets("DROP INDEX CONCURRENTLY IF EXISTS cdi_diag_ix RESTRICT")...)
 				outsideBlockWantCompletion(t, frames, "DROP INDEX")
 				ix.want(t, peer)
@@ -206,6 +210,7 @@ func TestReferenceDropIndexConcurrentlyAdmissionDisappearingTarget(t *testing.T)
 			} {
 				t.Run(spelling.name, func(t *testing.T) {
 					actor, holder := embeddedRaw(t, b.DSN), embeddedRaw(t, b.DSN)
+					dropConcurrentWireRenew(t, actor, holder, peer)
 					heap := "cdi_disappear_" + spelling.name
 					ix := seedDropConcurrentWire(t, peer, heap, false)
 					shadowHeap := shadowSchema + "." + heap
@@ -381,6 +386,19 @@ $$`, 'I', "CREATE FUNCTION")
 	}
 }
 
+// dropConcurrentWireRenew bounds one scenario phase of a reused raw
+// connection, not the connection's total age, so earlier subtests sharing it
+// cannot consume the next phase's hang guard on a loaded machine.
+func dropConcurrentWireRenew(t *testing.T, wires ...*serverWire) {
+	t.Helper()
+	deadline := time.Now().Add(serverWireBudget)
+	for _, w := range wires {
+		if err := w.SetDeadline(deadline); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 type dropConcurrentWireIndex struct {
 	name, oid, heapOID string
 	dependencies       [][]string
@@ -547,9 +565,7 @@ func waitDropConcurrentWireBlocked(t *testing.T, actor, peer *serverWire, waiter
 		}
 		frames := outsideBlockQuery(t, peer, q, 'I', "SELECT 1")
 		if rows := serverValues(t, frames); len(rows) == 1 && len(rows[0]) == 1 && rows[0][0] == "t" {
-			if err := actor.SetReadDeadline(deadline); err != nil {
-				t.Fatal(err)
-			}
+			dropConcurrentWireRenew(t, actor, peer)
 			return
 		}
 		serverWantValues(t, frames, [][]string{{"f"}})
