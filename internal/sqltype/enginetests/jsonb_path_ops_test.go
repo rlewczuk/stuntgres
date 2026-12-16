@@ -49,7 +49,7 @@ func TestJSONBPathOpsBinding(t *testing.T) {
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing executable authority", captured, err)
 			}
-			identity := catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, "3802,4072"}
+			identity := catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: "3802,4072"}
 			d := captured.Builtin
 			if d.Identity != identity || d.Kind != catalog.FunctionRoutine || d.Result != 16 || !d.Strict || d.Volatility != expr.Immutable || d.Parallel != 's' || d.ReturnsSet || d.Defaults != 0 || d.Variadic != 0 || d.Providers != functions.OperatorRoutineProvider {
 				t.Fatal("released full declaration", d)

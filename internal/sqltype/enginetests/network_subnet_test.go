@@ -90,7 +90,7 @@ func TestINETSubnetRoutineAuthority(t *testing.T) {
 			t.Fatal(d, err)
 		}
 		decl := d.Builtin
-		if decl.Identity != (catalog.RoutineIdentity{tc.oid, ids.PGCatalogNamespaceOID, tc.name, "869,869"}) || decl.Result != 16 || !decl.Strict || decl.Providers != functions.OperatorRoutineProvider || len(d.Body) != 0 {
+		if decl.Identity != (catalog.RoutineIdentity{ID: tc.oid, Namespace: ids.PGCatalogNamespaceOID, Name: tc.name, Signature: "869,869"}) || decl.Result != 16 || !decl.Strict || decl.Providers != functions.OperatorRoutineProvider || len(d.Body) != 0 {
 			t.Fatal(decl)
 		}
 		found := false
