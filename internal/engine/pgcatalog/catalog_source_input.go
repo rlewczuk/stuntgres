@@ -239,9 +239,9 @@ type RewriteCatalogFact struct {
 	Qual, Action sqltype.Value
 }
 
-// EngineFacts are the Runtime methods the engine answers itself: session
-// registries, statistics, progress and parameter validation.
-type EngineFacts interface {
+// SessionCatalogFacts are the session registries the engine answers itself:
+// cursors, prepared statements, settings and two-phase transactions.
+type SessionCatalogFacts interface {
 	CursorCount() int
 	VisitCursors(func(CursorFact) error) error
 	PreparedStatementCount() int
@@ -249,6 +249,10 @@ type EngineFacts interface {
 	SessionSettings(context.Context) ([]SettingsFact, error)
 	TwoPhaseCount() int
 	VisitTwoPhaseTransactions(context.Context, func(TwoPhaseFact) error) error
+}
+
+// StatisticsFacts are the captured statistics snapshots the engine answers itself.
+type StatisticsFacts interface {
 	Maintenance(ids.ObjectAddress) (MaintenanceFact, bool)
 	TableStatistics(ids.ObjectAddress) MaintenanceFact
 	XactRelationStatistics(ids.ObjectAddress) XactRelationFact
@@ -265,33 +269,71 @@ type EngineFacts interface {
 	VisitAttributeStatistics(context.Context, *catalog.Relation, func([]sqltype.Value) error) error
 	VisitExtendedStatisticsView(context.Context, *catalog.Relation, func([]sqltype.Value) error) error
 	DatabaseFrozenXID() uint64
+}
+
+// ProgressFacts are the maintenance progress reports the engine answers itself.
+type ProgressFacts interface {
 	VisitVacuumProgress(context.Context, func(VacuumProgressFact) error) error
 	VisitClusterProgress(context.Context, func(ClusterProgressFact) error) error
 	VisitCopyProgress(context.Context, func(CopyProgressFact) error) error
 	VisitCreateIndexProgress(context.Context, func(CreateIndexProgressFact) error) error
 	VisitAnalyzeProgress(context.Context, func(AnalyzeProgressFact) error) error
+}
+
+// ParameterFacts validates catalog parameters against the engine.
+type ParameterFacts interface {
 	ValidateParameter(catalog.Read, *catalog.Parameter) error
 }
 
-// Capabilities take values, not query bindings or live authority objects.
-// Constructing the adapter does not perform any of these operations.
-type Runtime interface {
-	EngineFacts
+// EngineFacts are the Runtime methods the engine answers itself: session
+// registries, statistics, progress and parameter validation.
+type EngineFacts interface {
+	SessionCatalogFacts
+	StatisticsFacts
+	ProgressFacts
+	ParameterFacts
+}
+
+// RuntimeIdentity are the captured session and database identity facts.
+type RuntimeIdentity interface {
 	TimezoneInput() sqltype.InputEnvironment
 	DatabaseName() string
 	TemporaryOwner() ids.SessionToken
 	CurrentPrincipal() authorization.PrincipalRef
+}
+
+// CaptureAdmission validates the captured source and authority for one capture.
+type CaptureAdmission interface {
 	ValidateCapture(catalog.Read, authorization.Read, ids.ObjectRef, *catalog.Relation, ids.OID) error
+}
+
+// AuthorizationFacts are the captured authorization decisions and ACL facts.
+type AuthorizationFacts interface {
 	Effective(ids.ObjectRef, bool) (authorization.Privileges, error)
 	CanUse(ids.ObjectRef) error
 	SelectColumns(ids.ObjectRef, *catalog.Relation) error
 	ForeignServerVisible(*catalog.ForeignObject, authorization.PrincipalRef) (bool, error)
+	ObjectACL(catalog.Read, ids.ObjectAddress) (authorization.ACLValue, error)
+	ValidateACL(authorization.Read, catalog.Descriptor) error
+}
+
+// ReferenceProjection are the captured reference and dependency projections.
+type ReferenceProjection interface {
 	VisitCheckAttributes(context.Context, *catalog.Relation, expr.Expr, func(int32) error) error
 	ExpressionReferences(context.Context, catalog.Read, expr.Expr) ([]ids.ObjectAddress, error)
 	ViewReferences(context.Context, catalog.Read, *catalog.Relation) ([]ids.ObjectAddress, error)
 	IndexSimpleAttribute(ids.ObjectAddress, catalog.IndexKey) (int32, bool)
 	IndexReferences(context.Context, catalog.Read, *catalog.IndexDefinition) ([]ids.ObjectAddress, error)
 	PartitionReferences(context.Context, catalog.Read, *catalog.Relation) ([]ids.ObjectAddress, error)
+	IndexKey(*catalog.Relation, catalog.IndexKey) (int32, expr.Expr, error)
+	VisitSequenceDefinitions(context.Context, func(catalog.Descriptor) error) error
+	Pinned(catalog.Read, ids.ObjectAddress) bool
+	OperatorSeeded(*catalog.Operator) bool
+	OperatorDependencies(catalog.Read, *catalog.Operator) []ids.ObjectAddress
+}
+
+// DisplayProjection are the captured definition and display projections.
+type DisplayProjection interface {
 	ViewDefinition(context.Context, catalog.Read, *catalog.Relation) (string, error)
 	ColumnExpression(context.Context, catalog.Read, *catalog.Relation, expr.Expr) (string, error)
 	RoutineDefault(context.Context, catalog.Read, *catalog.Procedure, int) (string, error)
@@ -303,21 +345,30 @@ type Runtime interface {
 	IndexDefinition(context.Context, catalog.Read, *catalog.Relation) (string, error)
 	IndexMetadata(context.Context, catalog.Read, *catalog.Relation, [6]*sqltype.Descriptor) (IndexMetadataFact, error)
 	PartitionMetadata(context.Context, catalog.Read, *catalog.Relation, [4]*sqltype.Descriptor) (PartitionMetadataFact, error)
+	ValidateType(catalog.Read, *catalog.Type) error
+	TypeOutput(*catalog.Owner, catalog.Read, authorization.Read) sqltype.OutputEnvironment
+}
+
+// RuleProjection are the captured rule, trigger, policy and publication projections.
+type RuleProjection interface {
 	VisitRuleDefinitions(context.Context, catalog.Read, *catalog.Relation, func(catalog.RuleFact, string) error) error
 	VisitRewriteCatalog(context.Context, catalog.Read, *catalog.Relation, *sqltype.Descriptor, func(RewriteCatalogFact) error) error
 	VisitTriggerDefinitions(context.Context, catalog.Read, *catalog.Relation, bool, func(TriggerFact) error) error
 	VisitTriggerCatalog(context.Context, catalog.Read, *catalog.Relation, *sqltype.Descriptor, func(TriggerCatalogFact) error) error
-	IndexKey(*catalog.Relation, catalog.IndexKey) (int32, expr.Expr, error)
-	VisitSequenceDefinitions(context.Context, func(catalog.Descriptor) error) error
 	PolicyTree(context.Context, catalog.Read, *catalog.Relation, *sqltype.Descriptor, catalog.PolicyPayload) (sqltype.Value, error)
 	PolicyDisplay(context.Context, catalog.Read, *catalog.Relation, catalog.PolicyPayload) (string, error)
 	VisitPublicationTables(context.Context, catalog.Read, *catalog.Publication, func(PublicationTableFact) error) error
 	ForeignKeyComparisons(view catalog.Read, child, parent, index *catalog.Relation, key catalog.ForeignKeyConstraint) ([]ForeignKeyComparison, error)
-	ValidateType(catalog.Read, *catalog.Type) error
-	TypeOutput(*catalog.Owner, catalog.Read, authorization.Read) sqltype.OutputEnvironment
-	ObjectACL(catalog.Read, ids.ObjectAddress) (authorization.ACLValue, error)
-	ValidateACL(authorization.Read, catalog.Descriptor) error
-	Pinned(catalog.Read, ids.ObjectAddress) bool
-	OperatorSeeded(*catalog.Operator) bool
-	OperatorDependencies(catalog.Read, *catalog.Operator) []ids.ObjectAddress
+}
+
+// Capabilities take values, not query bindings or live authority objects.
+// Constructing the adapter does not perform any of these operations.
+type Runtime interface {
+	EngineFacts
+	RuntimeIdentity
+	CaptureAdmission
+	AuthorizationFacts
+	ReferenceProjection
+	DisplayProjection
+	RuleProjection
 }
