@@ -69,20 +69,11 @@ func EffectiveHeapRows(rows []RowVersion, headers *HeapHeaderRoot) []RowVersion 
 // identities for replay. The caller holds the storage owner lock. Exact version
 // deduplication permits repaired siblings sharing a logical RowID.
 func VisibleHeapVersions(store *Relation, frontier ids.CommitSeq) []RowVersion {
-	live := func(row RowVersion) bool {
-		if row.HeapKilled {
-			return false
-		}
-		if row.ForcedFrozen {
-			return row.ForcedEnd == 0 || row.ForcedEnd > frontier
-		}
-		return row.Born != 0 && row.Born <= frontier && !vacuumEnded(row, store.Ends, frontier)
-	}
 	rows := EffectiveHeapRows(store.Versions, store.Headers)
 	result := rows
 	filtered := false
 	for i, row := range rows {
-		if !live(row) {
+		if !RowSnapshotLive(row, frontier, store.Ends) {
 			if !filtered {
 				result = make([]RowVersion, i, len(rows))
 				copy(result, rows[:i])
@@ -105,7 +96,7 @@ func VisibleHeapVersions(store *Relation, frontier ids.CommitSeq) []RowVersion {
 			continue
 		}
 		row = store.Headers.Apply(row)
-		if !live(row) {
+		if !RowSnapshotLive(row, frontier, store.Ends) {
 			continue
 		}
 		if !owned {
@@ -156,7 +147,7 @@ func MaintainHeapHistory(
 		if err := ctx.Err(); err != nil {
 			return VacuumCandidate{}, err
 		}
-		if retire && vacuumEnded(source.Headers.Apply(row), source.Ends, frontier) {
+		if retire && RowVacuumEnded(source.Headers.Apply(row), frontier, source.Ends) {
 			retireSlot(row, 0)
 		}
 	}
@@ -177,7 +168,7 @@ func MaintainHeapHistory(
 		}
 		for _, row := range source.Headers.Additional {
 			row = source.Headers.Apply(row)
-			if !row.HeapKilled && row.ForcedFrozen && (row.ForcedEnd == 0 || row.ForcedEnd > frontier) {
+			if l := ClassifyRowLiveness(row, frontier, nil); l.ForcedFrozen && l.Live {
 				survivors[row.Version] = row
 			}
 		}
@@ -221,8 +212,7 @@ func MaintainHeapHistory(
 				continue
 			}
 			seen[row.Version] = true
-			live := !row.HeapKilled && row.ForcedFrozen && (row.ForcedEnd == 0 || row.ForcedEnd > frontier)
-			if live {
+			if l := ClassifyRowLiveness(row, frontier, nil); l.ForcedFrozen && l.Live {
 				c.Live++
 				continue
 			}
@@ -290,7 +280,7 @@ func MaintainHeapHistory(
 			}
 			seen[original.Version] = true
 			row := source.Headers.Apply(original)
-			if !row.HeapKilled && row.ForcedFrozen && (row.ForcedEnd == 0 || row.ForcedEnd > frontier) {
+			if l := ClassifyRowLiveness(row, frontier, nil); l.ForcedFrozen && l.Live {
 				c.Live++
 			} else if retire {
 				retireSlot(row, 0)

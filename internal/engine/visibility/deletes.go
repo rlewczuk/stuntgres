@@ -41,26 +41,8 @@ func LiveVersion(v storage.RowVersion, frontier ids.CommitSeq, ends *storage.Del
 // LiveVersion applies the ordinary heap's single liveness rule to real versions,
 // committed ends and private deletion/replacement overlays.
 func (HeapOperations) LiveVersion(v storage.RowVersion, frontier ids.CommitSeq, ends *storage.DeletionRoot, own *PrivateDeletes) bool {
-	if v.HeapKilled {
-		return false
-	}
 	if own.Ends(v) {
 		return false
 	}
-	if v.ForcedEnd != 0 && v.ForcedEnd <= frontier {
-		return false
-	}
-	if v.ForcedFrozen {
-		return true
-	}
-	if v.Born == 0 {
-		return true
-	}
-	if v.Born > frontier {
-		return false
-	}
-	if end, deleted := ends.Lookup(v.Row, v.Version); deleted && end.End <= frontier {
-		return false
-	}
-	return true
+	return storage.RowLive(v, frontier, ends)
 }

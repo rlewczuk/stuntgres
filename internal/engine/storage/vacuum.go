@@ -21,20 +21,11 @@ type VacuumCandidate struct {
 }
 
 func vacuumEnded(row RowVersion, ends *DeletionRoot, frontier ids.CommitSeq) bool {
-	if row.HeapKilled {
-		return true
-	}
-	if row.ForcedFrozen {
-		return row.ForcedEnd != 0 && row.ForcedEnd <= frontier
-	}
-	if row.Born == 0 || row.Born > frontier || ends == nil {
-		return false
-	}
-	end, ok := ends.Lookup(row.Row, row.Version)
-	return ok && end.End != 0 && end.End <= frontier
+	return RowVacuumEnded(row, frontier, ends)
 }
 func vacuumFreeze(row RowVersion, frontier ids.CommitSeq, cutoff uint64) bool {
-	return !row.HeapKilled && row.Born != 0 && row.Born <= frontier && !row.Frozen && row.InsertFullXID >= 3 && row.InsertFullXID < cutoff
+	l := ClassifyRowLiveness(row, frontier, nil)
+	return !l.Killed && !l.BornZero && !l.FutureBorn && !row.Frozen && row.InsertFullXID >= 3 && row.InsertFullXID < cutoff
 }
 
 // VacuumProgress separates actual source fetching from batched completed work.
@@ -62,13 +53,13 @@ func InspectVacuum(
 		if progress.Fetched != nil {
 			progress.Fetched()
 		}
-		dead := vacuumEnded(row, ends, frontier)
+		dead := RowVacuumEnded(row, frontier, ends)
 		if dead && retire {
 			c.Removed++
 		} else {
 			if dead {
 				c.Dead++
-			} else if row.ForcedFrozen || row.Born != 0 && row.Born <= frontier {
+			} else if RowSnapshotLive(row, frontier, ends) {
 				c.Live++
 			}
 			if vacuumFreeze(row, frontier, cutoff) {
@@ -115,7 +106,7 @@ func MaterializeVacuum(
 		if err := ctx.Err(); err != nil {
 			return VacuumCandidate{}, err
 		}
-		if c.Removed > 0 && vacuumEnded(row, ends, frontier) {
+		if c.Removed > 0 && RowVacuumEnded(row, frontier, ends) {
 			c.Positions[i] = -1
 			c.Ends.Delete(row.Row, row.Version)
 		} else {
