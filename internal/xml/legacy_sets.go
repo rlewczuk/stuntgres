@@ -5,16 +5,16 @@ import (
 	"fmt"
 )
 
-// legacySetKind distinguishes raw node dumps from XPath string-value lists,
+// LegacySetKind distinguishes raw node dumps from XPath string-value lists,
 // independently of whether the caller supplied an empty separator.
-type legacySetKind uint8
+type LegacySetKind uint8
 
 const (
-	LegacyNodeset legacySetKind = iota
+	LegacyNodeset LegacySetKind = iota
 	LegacyList
 )
 
-type legacySetResult struct {
+type LegacySetResult struct {
 	Null        bool
 	Text        string
 	Unsupported int
@@ -22,9 +22,9 @@ type legacySetResult struct {
 
 // XPathSet consumes its invocation-private frame immediately. Only final text
 // and the actual unsupported XPath result classification cross this boundary.
-func XPathSet(ctx context.Context, input, path, root, item, separator string, kind legacySetKind) (legacySetResult, error) {
+func XPathSet(ctx context.Context, input, path, root, item, separator string, kind LegacySetKind) (LegacySetResult, error) {
 	if kind > LegacyList {
-		return legacySetResult{}, fmt.Errorf("invalid legacy XPath set kind")
+		return LegacySetResult{}, fmt.Errorf("invalid legacy XPath set kind")
 	}
 	var declaration Declaration
 	var header *Declaration
@@ -33,12 +33,12 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 	}
 	f, value, success, err := legacyXPath(ctx, input, path, false, header)
 	if err != nil {
-		return legacySetResult{}, err
+		return LegacySetResult{}, err
 	}
 	if !success {
-		return legacySetResult{Null: true}, nil
+		return LegacySetResult{Null: true}, nil
 	}
-	var result legacySetResult
+	var result LegacySetResult
 	switch value.kind {
 	case xpathString:
 		result.Text = value.text
@@ -63,7 +63,7 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 				}
 				f.appendStringValue(&w.b, n)
 				if f.err != nil {
-					return legacySetResult{}, f.err
+					return LegacySetResult{}, f.err
 				}
 			} else {
 				legacyTag(&w, item, false)
@@ -75,17 +75,17 @@ func XPathSet(ctx context.Context, input, path, root, item, separator string, ki
 			legacyTag(&w, root, true)
 		}
 		if w.err != nil {
-			return legacySetResult{}, w.err
+			return LegacySetResult{}, w.err
 		}
 		result.Text = w.b.String()
 	default:
-		return legacySetResult{}, fmt.Errorf("invalid legacy XPath result")
+		return LegacySetResult{}, fmt.Errorf("invalid legacy XPath result")
 	}
 	if f.err != nil {
-		return legacySetResult{}, f.err
+		return LegacySetResult{}, f.err
 	}
 	if err := ctx.Err(); err != nil {
-		return legacySetResult{}, err
+		return LegacySetResult{}, err
 	}
 	return result, nil
 }
@@ -116,9 +116,9 @@ func legacyDumpNode(w *serializer, f *xpathFrame, n *xpathNode, declaration *Dec
 		w.put(version)
 		w.put("\" encoding=\"UTF-8\"")
 		switch declaration.Standalone {
-		case yes:
+		case StandaloneYes:
 			w.put(" standalone=\"yes\"")
-		case no:
+		case StandaloneNo:
 			w.put(" standalone=\"no\"")
 		}
 		w.put("?>\n")

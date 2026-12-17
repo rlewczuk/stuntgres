@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-type xsltResult struct {
+type XSLTResult struct {
 	Text string
 	Null bool
 }
-type xsltStage uint8
+type XSLTStage uint8
 
 const (
-	XSLTSourceParse xsltStage = iota
+	XSLTSourceParse XSLTStage = iota
 	XSLTStyleParse
 	XSLTCompile
 	XSLTApply
 )
 
 type XSLTError struct {
-	Stage  xsltStage
+	Stage  XSLTStage
 	Detail string
 }
 
@@ -39,16 +39,16 @@ func (e *XSLTError) Error() string {
 
 // ProcessXSLT owns both readers, the compiled stylesheet, transformation state
 // and serialization. Only a complete immutable datum crosses this boundary.
-func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (xsltResult, error) {
+func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (XSLTResult, error) {
 	if err := ctx.Err(); err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	pairs, err := xsltSplitParams(ctx, params)
 	if err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	var diagnostics []Diagnostic
-	read := func(input string, stage xsltStage) (*document, error) {
+	read := func(input string, stage XSLTStage) (*document, error) {
 		_, d, events, err := parseConfigured(
 			ctx,
 			input,
@@ -81,26 +81,26 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (xsltRe
 	}
 	src, err := read(source, XSLTSourceParse)
 	if err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	style, err := read(stylesheet, XSLTStyleParse)
 	if err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	program, err := compileXSLT(ctx, style)
 	if err != nil {
-		return xsltResult{}, xsltStageError(ctx, err, XSLTCompile, diagnostics)
+		return XSLTResult{}, xsltStageError(ctx, err, XSLTCompile, diagnostics)
 	}
 	tree, err := applyXSLT(ctx, program, src, pairs)
 	if err != nil {
-		return xsltResult{}, xsltStageError(ctx, err, XSLTApply, diagnostics)
+		return XSLTResult{}, xsltStageError(ctx, err, XSLTApply, diagnostics)
 	}
 	if err = ctx.Err(); err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	return saveXSLT(ctx, tree, program.output)
 }
-func xsltStageError(ctx context.Context, err error, stage xsltStage, events []Diagnostic) error {
+func xsltStageError(ctx context.Context, err error, stage XSLTStage, events []Diagnostic) error {
 	var xe *XSLTError
 	var xp *XPathError
 	var detail string

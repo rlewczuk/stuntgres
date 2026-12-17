@@ -105,20 +105,20 @@ func (t *Table) Next() (bool, error) {
 	return true, nil
 }
 
-// tableValue distinguishes a missing node-set from a present empty scalar.
-type tableValue struct {
+// TableValue distinguishes a missing node-set from a present empty scalar.
+type TableValue struct {
 	Missing bool
 	Text    string
 	Boolean bool
 }
 
-func (t *Table) Column(index int, xmlOutput bool) (tableValue, error) {
+func (t *Table) Column(index int, xmlOutput bool) (TableValue, error) {
 	f := t.frame
 	value := f.eval(t.columns[index])
 	if f.err != nil {
-		return tableValue{}, f.err
+		return TableValue{}, f.err
 	}
-	out := tableValue{Boolean: value.kind == xpathBoolean}
+	out := TableValue{Boolean: value.kind == xpathBoolean}
 	if value.kind == xpathNodes {
 		if len(value.nodes) == 0 {
 			out.Missing = true

@@ -64,9 +64,9 @@ func TestXMLRawDirectCodecs(t *testing.T) {
 		}
 		seen[tc.codec] = true
 		label := strings.Fields(tc.labels)[0]
-		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(label))
+		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(label))
 	}
-	rawAccept(t, rawDocument("WINDOWS-1252", "\x80"), rawDocument("WINDOWS-1252", "€"), "€", rawInputInfo{Codec: "WIN1252"}, rawDecl("WINDOWS-1252"))
+	rawAccept(t, rawDocument("WINDOWS-1252", "\x80"), rawDocument("WINDOWS-1252", "€"), "€", RawInputInfo{Codec: "WIN1252"}, rawDecl("WINDOWS-1252"))
 	testRawJOHAB(t)
 }
 func TestXMLRawLabels(t *testing.T) {
@@ -75,7 +75,7 @@ func TestXMLRawLabels(t *testing.T) {
 	for _, tc := range witnesses {
 		for _, alias := range strings.Fields(tc.labels) {
 			for _, label := range []string{alias, strings.ToLower(alias)} {
-				rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(label))
+				rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(label))
 			}
 		}
 	}

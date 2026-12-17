@@ -17,7 +17,7 @@ func TestXMLRawKRCNUTF7Lifecycle(t *testing.T) {
 		original     string
 		backing      *byte
 		decl         Declaration
-		info         rawInputInfo
+		info         RawInputInfo
 		failure      *rawInputError
 		events       []Diagnostic
 		bytes        string
@@ -27,7 +27,7 @@ func TestXMLRawKRCNUTF7Lifecycle(t *testing.T) {
 	var saved []retained
 	for _, tc := range rawKRCNUTF7Witnesses() {
 		input := rawDocument(tc.label, tc.body)
-		r := rawAccept(t, input, rawDocument(tc.label, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+		r := rawAccept(t, input, rawDocument(tc.label, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 		original, decl := r.Original(), r.Declaration()
 		if unsafe.StringData(decl.Version) != unsafe.StringData(original[15:]) || unsafe.StringData(decl.Encoding) != unsafe.StringData(original[30:]) {
 			t.Fatal("metadata retained superseded transport")
@@ -171,7 +171,7 @@ func TestXMLRawKRCNUTF7Cancellation(t *testing.T) {
 					if _, ok := err.(interface{ SQLState() string }); ok {
 						t.Fatal("context acquired SQLSTATE")
 					}
-					rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+					rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 				}
 			}
 			c := &phaseContext{Context: context.Background(), phase: "finishDocument", final: true, cause: cause}
@@ -209,13 +209,13 @@ func TestXMLRawKRCNUTF7Limits(t *testing.T) {
 	}
 	for _, tc := range rawKRCNUTF7Witnesses() {
 		body, text := strings.Repeat(tc.body, 10000), strings.Repeat(tc.text, 10000)
-		rawAccept(t, rawDocument(tc.label, body), rawDocument(tc.label, text), text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+		rawAccept(t, rawDocument(tc.label, body), rawDocument(tc.label, text), text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 	}
 	for _, tc := range []rawKRCNUTF7Witness{
 		{"ISO-2022-KR", strings.Repeat("\x1b$)C\x0e\x0f", 10000), ""},
 		{"ISO-2022-CN", strings.Repeat("\x1b$)G\x1b$*H\x0e\x0f", 10000), ""},
 		{"UTF-7", strings.Repeat("+-", 10000), strings.Repeat("+", 10000)},
 	} {
-		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 	}
 }

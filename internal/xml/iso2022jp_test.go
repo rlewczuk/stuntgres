@@ -64,20 +64,20 @@ func TestXMLRawISO2022JP(t *testing.T) {
 		if strings.Contains(tc.bytes, "\r") {
 			decoded = "\r"
 		} // Original precedes XML line normalization
-		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, decoded), tc.text, rawInputInfo{Codec: label}, rawDecl(label))
+		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, decoded), tc.text, RawInputInfo{Codec: label}, rawDecl(label))
 	}
 	for _, tail := range []struct {
 		bytes    string
 		buffered int
 	}{{"\x1b(B", 0}, {"\x1b$B", 0}, {"\x1b", 1}, {"\x1b$", 2}, {"\x1b(", 2}, {"\x1b$B$", 1}} {
-		rawAccept(t, rawHeader(label)+"<r/>"+tail.bytes, rawHeader(label)+"<r/>", "", rawInputInfo{Codec: label, BufferedBytes: tail.buffered}, rawDecl(label))
+		rawAccept(t, rawHeader(label)+"<r/>"+tail.bytes, rawHeader(label)+"<r/>", "", RawInputInfo{Codec: label, BufferedBytes: tail.buffered}, rawDecl(label))
 	}
 	for _, tc := range []struct {
 		cell uint16
 		r    rune
 	}{{0x2121, 0x3000}, {0x2140, 0xff3c}, {0x2141, 0x301c}, {0x2142, 0x2016}, {0x215d, 0x2212}, {0x2171, 0xa2}, {0x2172, 0xa3}, {0x224c, 0xac}, {0x7426, 0x7199}} {
 		body := "\x1b$B" + string([]byte{byte(tc.cell >> 8), byte(tc.cell)}) + "\x1b(B"
-		rawAccept(t, rawDocument(label, body), rawDocument(label, string(tc.r)), string(tc.r), rawInputInfo{Codec: label}, rawDecl(label))
+		rawAccept(t, rawDocument(label, body), rawDocument(label, string(tc.r)), string(tc.r), RawInputInfo{Codec: label}, rawDecl(label))
 	}
 	t.Run("all8836", func(t *testing.T) {
 		values := rawJISSource(t)
@@ -93,7 +93,7 @@ func TestXMLRawISO2022JP(t *testing.T) {
 				input := rawDocument(label, "\x1b$B"+pair+"\x1b(B")
 				if want != 0 {
 					assigned++
-					rawAccept(t, input, rawDocument(label, string(want)), string(want), rawInputInfo{Codec: label}, rawDecl(label))
+					rawAccept(t, input, rawDocument(label, string(want)), string(want), RawInputInfo{Codec: label}, rawDecl(label))
 					continue
 				}
 				holes++
@@ -129,7 +129,7 @@ func TestXMLRawISO2022JP(t *testing.T) {
 		rawAtomicFailure(t, rawHeader(label)+"<r/>"+tail+"\x80")
 	}
 	testRawISOIllegalTail(t)
-	if !reflect.DeepEqual((Result{}).RawInput(), rawInputInfo{}) {
+	if !reflect.DeepEqual((Result{}).RawInput(), RawInputInfo{}) {
 		t.Fatal("zero provenance")
 	}
 }

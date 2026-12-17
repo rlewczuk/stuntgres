@@ -35,7 +35,7 @@ func TestXMLRawKRCNUTF7SourceStyle(t *testing.T) {
 				for _, bom := range []string{"", "\xef\xbb\xbf"} {
 					input := bom + rawHeader(label) + prefix + tc.body + suffix
 					decoded := rawHeader(label) + prefix + tc.text + suffix
-					r := rawAccept(t, input, decoded, tc.text, rawInputInfo{Codec: tc.label, UTF8BOM: bom != ""}, rawDecl(label))
+					r := rawAccept(t, input, decoded, tc.text, RawInputInfo{Codec: tc.label, UTF8BOM: bom != ""}, rawDecl(label))
 					if unsafe.StringData(r.Original()) == unsafe.StringData(input) {
 						t.Fatal("converted spelling retained physical transport")
 					}
@@ -54,7 +54,7 @@ func TestXMLRawKRCNUTF7SourceStyle(t *testing.T) {
 		middle := `"><!ATTLIST r a CDATA "`
 		suffix := `">]><r>&e;</r>`
 		input := rawHeader(tc.label) + prefix + tc.body + middle + tc.body + suffix
-		rawAccept(t, input, strings.ReplaceAll(input, tc.body, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+		rawAccept(t, input, strings.ReplaceAll(input, tc.body, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 		_, d, err := parseExpanded(context.Background(), input, rawOptions)
 		root := rawRoot(d)
 		if err != nil || root == nil || len(root.attributes) != 1 || root.attributes[0].name != "a" || root.attributes[0].value != tc.text || !root.attributes[0].defaulted {
@@ -63,10 +63,10 @@ func TestXMLRawKRCNUTF7SourceStyle(t *testing.T) {
 		for _, uri := range []string{"file:///etc/passwd", "http://127.0.0.1:1/no-io", "relative.dtd"} {
 			for _, external := range []string{`SYSTEM "` + uri + `"`, `PUBLIC "identifier" "` + uri + `"`} {
 				input := rawHeader(tc.label) + `<!DOCTYPE r [<!ENTITY ext ` + external + `>]><r>&ext;` + tc.body + `</r>`
-				rawAccept(t, input, strings.ReplaceAll(input, tc.body, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+				rawAccept(t, input, strings.ReplaceAll(input, tc.body, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 			}
 			input := rawHeader(tc.label) + `<!DOCTYPE r SYSTEM "` + uri + `"><r/>`
-			rawAccept(t, input, input, "", rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+			rawAccept(t, input, input, "", RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 		}
 		broken := rawHeader(tc.label) + `<!DOCTYPE a [<!ENTITY e "<b>` + tc.body + `">]><a>&e;</a>`
 		var pe *ParseError
@@ -78,7 +78,7 @@ func TestXMLRawKRCNUTF7SourceStyle(t *testing.T) {
 			t.Fatal("decoded entity/parent windows", pe.Diagnostics)
 		}
 	}
-	rawAccept(t, "<r>é</r>", "<r>é</r>", "é", rawInputInfo{Codec: "UTF8", Default: true}, Declaration{})
+	rawAccept(t, "<r>é</r>", "<r>é</r>", "é", RawInputInfo{Codec: "UTF8", Default: true}, Declaration{})
 }
 
 func TestXMLRawKRCNUTF7FeatureSmoke(t *testing.T) {
@@ -89,7 +89,7 @@ func TestXMLRawKRCNUTF7FeatureSmoke(t *testing.T) {
 				prefix = `<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><out>`
 				suffix = `</out></xsl:template></xsl:stylesheet>`
 			}
-			rawAccept(t, rawHeader(tc.label)+prefix+tc.body+suffix, rawHeader(tc.label)+prefix+tc.text+suffix, tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+			rawAccept(t, rawHeader(tc.label)+prefix+tc.body+suffix, rawHeader(tc.label)+prefix+tc.text+suffix, tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 		}
 		bad := "\x80"
 		if tc.label == "UTF-7" {
@@ -99,7 +99,7 @@ func TestXMLRawKRCNUTF7FeatureSmoke(t *testing.T) {
 		if err := rawAtomicFailure(t, rawHeader(tc.label)+"<r/>"+bad); !errors.As(err, &re) || re.Kind != rawInvalidSequence {
 			t.Fatal("strict closed-root failure", err)
 		}
-		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, rawInputInfo{Codec: tc.label}, rawDecl(tc.label))
+		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, RawInputInfo{Codec: tc.label}, rawDecl(tc.label))
 	}
 	for _, tc := range []struct {
 		label, tail string
@@ -107,6 +107,6 @@ func TestXMLRawKRCNUTF7FeatureSmoke(t *testing.T) {
 	}{
 		{"ISO-2022-KR", "\x1b$)", 3}, {"ISO-2022-CN", "\x1bN!", 3}, {"UTF-7", "+", 1}, {"UTF-7", "+AA", 0},
 	} {
-		rawAccept(t, rawHeader(tc.label)+"<r/>"+tc.tail, rawHeader(tc.label)+"<r/>", "", rawInputInfo{Codec: tc.label, BufferedBytes: tc.buffered}, rawDecl(tc.label))
+		rawAccept(t, rawHeader(tc.label)+"<r/>"+tc.tail, rawHeader(tc.label)+"<r/>", "", RawInputInfo{Codec: tc.label, BufferedBytes: tc.buffered}, rawDecl(tc.label))
 	}
 }

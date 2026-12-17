@@ -30,15 +30,15 @@ type xsltSaveFrame struct {
 // saveXSLT consumes an already namespace-fixed result tree. It deliberately
 // neither reparses XML nor mutates a result node (including HTML's META update).
 // Ordinary cancellation, allocation-size and invariant failures publish no bytes.
-func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputProperties) (xsltResult, error) {
+func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputProperties) (XSLTResult, error) {
 	if err := ctx.Err(); err != nil {
-		return xsltResult{}, err
+		return XSLTResult{}, err
 	}
 	if tree == nil {
-		return xsltResult{}, fmt.Errorf("nil XSLT result tree")
+		return XSLTResult{}, fmt.Errorf("nil XSLT result tree")
 	}
 	if len(tree.Children) == 0 {
-		return xsltResult{}, nil
+		return XSLTResult{}, nil
 	}
 	p := &work{ctx: ctx}
 	w := xsltSaver{work: p, props: props}
@@ -50,16 +50,16 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 	}
 	method := props.Method.Local
 	if props.Method.URI != "" {
-		return xsltResult{}, fmt.Errorf("unresolved XSLT output method {%s}%s", props.Method.URI, method)
+		return XSLTResult{}, fmt.Errorf("unresolved XSLT output method {%s}%s", props.Method.URI, method)
 	}
 	if !props.MethodSet {
 		method = "xml"
 		for _, n := range tree.Children {
 			if p.err = ctx.Err(); p.err != nil {
-				return xsltResult{}, p.err
+				return XSLTResult{}, p.err
 			}
 			if n == nil {
-				return xsltResult{}, fmt.Errorf("nil XSLT result node")
+				return XSLTResult{}, fmt.Errorf("nil XSLT result node")
 			}
 			if n.Kind == xsltResultText && !w.blank(n.Value) {
 				break
@@ -79,23 +79,23 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 	case "text":
 		w.text = true
 	default:
-		return xsltResult{}, fmt.Errorf("unresolved XSLT output method %s", method)
+		return XSLTResult{}, fmt.Errorf("unresolved XSLT output method %s", method)
 	}
 	if w.text && w.out.id == encodingUTF8 && len(tree.Children) == 1 && tree.Children[0] != nil && tree.Children[0].Kind == xsltResultText {
 		value := tree.Children[0].Value
 		if !appendSize(0, len(value)) {
-			return xsltResult{}, appendSizeError(0, len(value))
+			return XSLTResult{}, appendSizeError(0, len(value))
 		}
 		for at := 0; at < len(value); at += min(4096, len(value)-at) {
 			if err := ctx.Err(); err != nil {
-				return xsltResult{}, err
+				return XSLTResult{}, err
 			}
 		}
 		if err := ctx.Err(); err != nil {
-			return xsltResult{}, err
+			return XSLTResult{}, err
 		}
 		// Strings are immutable even when the invocation-owned node is reassigned.
-		return xsltResult{Text: value}, nil
+		return XSLTResult{Text: value}, nil
 	}
 	w.indent = props.Indent
 	if w.html && !props.IndentSet {
@@ -276,9 +276,9 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 		p.err = ctx.Err()
 	}
 	if p.err != nil {
-		return xsltResult{}, p.err
+		return XSLTResult{}, p.err
 	}
-	return xsltResult{Text: result}, nil
+	return XSLTResult{Text: result}, nil
 }
 func (w *xsltSaver) name(n xsltName) {
 	if n.Prefix != "" {

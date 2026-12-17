@@ -6,11 +6,11 @@ import (
 	"stuntgres/internal/sqltype/pgencoding18"
 )
 
-// rawInputInfo is factual immutable transport provenance. Codec is the effective
+// RawInputInfo is factual immutable transport provenance. Codec is the effective
 // decoder identity, not the written alias. BufferedBytes counts only unconsumed
 // physical EOF bytes, not complete designations which emitted no character.
 // The zero value belongs to non-RawMemory results.
-type rawInputInfo struct {
+type RawInputInfo struct {
 	Codec            string
 	Default, UTF8BOM bool
 	BufferedBytes    int
@@ -57,7 +57,7 @@ func (e *rawInputError) Detail() string { return (&ParseError{Diagnostics: e.Dia
 
 func (p *parser) startRaw() error {
 	p.raw = true
-	p.rawInfo = rawInputInfo{Codec: "UTF8", Default: true}
+	p.rawInfo = RawInputInfo{Codec: "UTF8", Default: true}
 	if len(p.s) == 0 {
 		return &rawInputError{Kind: rawEmptyInput}
 	}

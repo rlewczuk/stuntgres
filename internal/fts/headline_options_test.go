@@ -32,10 +32,10 @@ func TestFTSHeadlineOptionsGrammar(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		text string
-		want headlineOptions
+		want HeadlineOptions
 	}{
-		{"hIgHlIgHtAlL=true", headlineOptions{MaxWords: 35, MinWords: 15, ShortWord: 3, HighlightAll: true, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}},
-		{"mInWoRdS=1", headlineOptions{MaxWords: 35, MinWords: 1, ShortWord: 3, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}},
+		{"hIgHlIgHtAlL=true", HeadlineOptions{MaxWords: 35, MinWords: 15, ShortWord: 3, HighlightAll: true, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}},
+		{"mInWoRdS=1", HeadlineOptions{MaxWords: 35, MinWords: 1, ShortWord: 3, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}},
 	} {
 		options, err := ParseHeadlineOptions(t.Context(), tc.text, headlineUnitInteger)
 		if err != nil || options != tc.want {

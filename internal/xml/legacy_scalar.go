@@ -16,7 +16,7 @@ const (
 	LegacyBoolean
 )
 
-type legacyScalar struct {
+type LegacyScalar struct {
 	Null    bool
 	Text    string
 	Number  float32
@@ -131,21 +131,21 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 }
 
 // XPathScalar keeps its scalar conversion policy over the shared legacy frame.
-func XPathScalar(ctx context.Context, input, path string, kind LegacyScalarKind) (legacyScalar, error) {
+func XPathScalar(ctx context.Context, input, path string, kind LegacyScalarKind) (LegacyScalar, error) {
 	if kind > LegacyBoolean {
 		if err := ctx.Err(); err != nil {
-			return legacyScalar{}, err
+			return LegacyScalar{}, err
 		}
-		return legacyScalar{}, fmt.Errorf("invalid legacy XPath scalar kind")
+		return LegacyScalar{}, fmt.Errorf("invalid legacy XPath scalar kind")
 	}
 	frame, value, success, err := legacyXPath(ctx, input, path, kind == LegacyString, nil)
 	if err != nil {
-		return legacyScalar{}, err
+		return LegacyScalar{}, err
 	}
 	if !success {
-		return legacyScalar{Null: kind != LegacyBoolean}, nil
+		return LegacyScalar{Null: kind != LegacyBoolean}, nil
 	}
-	var result legacyScalar
+	var result LegacyScalar
 	switch kind {
 	case LegacyString:
 		result.Text = frame.string(value)
@@ -159,10 +159,10 @@ func XPathScalar(ctx context.Context, input, path string, kind LegacyScalarKind)
 		result.Boolean = frame.boolean(value)
 	}
 	if frame.err != nil {
-		return legacyScalar{}, frame.err
+		return LegacyScalar{}, frame.err
 	}
 	if err := ctx.Err(); err != nil {
-		return legacyScalar{}, err
+		return LegacyScalar{}, err
 	}
 	return result, nil
 }

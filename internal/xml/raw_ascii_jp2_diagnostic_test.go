@@ -107,7 +107,7 @@ func TestXMLRawASCIIJP2Diagnostics(t *testing.T) {
 		if label == "ISO-2022-JP-2" {
 			body, text, codec = "\x1b$(D+1\x1b(B", "é", label
 		}
-		rawAccept(t, "\xef\xbb\xbf"+rawDocument(label, body), rawDocument(label, text), text, rawInputInfo{Codec: codec, UTF8BOM: true}, rawDecl(label))
+		rawAccept(t, "\xef\xbb\xbf"+rawDocument(label, body), rawDocument(label, text), text, RawInputInfo{Codec: codec, UTF8BOM: true}, rawDecl(label))
 		// A later UTF8 BOM is ordinary raw input, never another preamble.
 		var later *rawInputError
 		if err := rawAtomicFailure(t, rawDocument(label, "\xef\xbb\xbf")); !errors.As(err, &later) || later.Kind != rawInvalidSequence || later.RawOffset != len(rawHeader(label))+3 || later.Bytes != "\xef\xbb\xbf<" {
@@ -126,9 +126,9 @@ func TestXMLRawASCIIJP2Diagnostics(t *testing.T) {
 			t.Fatalf("malformed declaration selected decoder %+v", err)
 		}
 	}
-	for _, kind := range []inputKind{Text, Binary} {
+	for _, kind := range []InputKind{Text, Binary} {
 		r, err := Parse(context.Background(), rawDocument("ASCII", "é"), Options{Mode: Document, InputKind: kind})
-		if kind == Text && (err != nil || r.Original() != rawDocument("ASCII", "é") || r.RawInput() != (rawInputInfo{})) {
+		if kind == Text && (err != nil || r.Original() != rawDocument("ASCII", "é") || r.RawInput() != (RawInputInfo{})) {
 			t.Fatal("Text declaration reinterpreted", r, err)
 		}
 		if kind == Binary && (err == nil || !reflect.DeepEqual(r, Result{})) {

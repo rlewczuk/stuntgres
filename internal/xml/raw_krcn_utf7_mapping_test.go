@@ -14,7 +14,7 @@ func TestXMLRawKRCNMappings(t *testing.T) {
 	rawKRCNSourceCells(t, func(tc rawSourceCase) {
 		input := rawDocument(tc.Label, tc.Body)
 		if tc.Class == "scalar" {
-			rawAccept(t, input, rawDocument(tc.Label, tc.Decoded), tc.Text, rawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
+			rawAccept(t, input, rawDocument(tc.Label, tc.Decoded), tc.Text, RawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
 			return
 		}
 		at, bytes, want := rawKRCNSourceHoleDiagnostics(tc)
@@ -70,7 +70,7 @@ func TestXMLRawUTF7(t *testing.T) {
 		case "scalar", "empty":
 			input := rawHeader(tc.Label) + "<r><![CDATA[" + tc.Body + "]]></r>"
 			decoded := rawHeader(tc.Label) + "<r><![CDATA[" + tc.Decoded + "]]></r>"
-			rawAccept(t, input, decoded, tc.Text, rawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
+			rawAccept(t, input, decoded, tc.Text, RawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
 		case "conversion", "surrogate":
 			input := rawDocument(tc.Label, tc.Body)
 			cursor := 0
@@ -123,7 +123,7 @@ func TestXMLRawUTF7(t *testing.T) {
 			if end == "-" {
 				want = text
 			}
-			rawAccept(t, rawDocument("UTF-7", wire), rawDocument("UTF-7", want), want, rawInputInfo{Codec: "UTF-7"}, rawDecl("UTF-7"))
+			rawAccept(t, rawDocument("UTF-7", wire), rawDocument("UTF-7", want), want, RawInputInfo{Codec: "UTF-7"}, rawDecl("UTF-7"))
 		}
 	}
 	// Grammar-invalid conversion must not acquire a raw conversion category.
@@ -133,7 +133,7 @@ func TestXMLRawUTF7(t *testing.T) {
 			t.Fatal("XML scalar ownership", body, err)
 		}
 	}
-	if r, d, err := parseExpanded(context.Background(), rawDocument("UTF-7", "+2D3eAA-"), rawOptions); err != nil || !reflect.DeepEqual(r.RawInput(), rawInputInfo{Codec: "UTF-7"}) || rawText(rawRoot(d)) != "😀" {
+	if r, d, err := parseExpanded(context.Background(), rawDocument("UTF-7", "+2D3eAA-"), rawOptions); err != nil || !reflect.DeepEqual(r.RawInput(), RawInputInfo{Codec: "UTF-7"}) || rawText(rawRoot(d)) != "😀" {
 		t.Fatal(r, d, err)
 	}
 }

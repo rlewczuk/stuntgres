@@ -18,7 +18,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	for _, label := range []string{"UTF8", "UTF-8", "UTF16", "UTF-16", "utf8", "utf-8", "utf16", "utf-16"} {
 		for _, tail := range []string{`standalone="yes"?>`, ` standalone="yes"?>`, `?>`} {
 			input := `<?xml version="1.0" encoding="` + label + `"` + tail + `<a/>`
-			for _, kind := range []inputKind{Text, Binary} {
+			for _, kind := range []InputKind{Text, Binary} {
 				t.Run(fmt.Sprintf("%s/%s/%d", label, tail, kind), func(t *testing.T) {
 					result, err := Parse(ctx, input, Options{Mode: Document, InputKind: kind})
 					if kind == Binary && (label == "UTF16" || label == "UTF-16" || label == "utf16" || label == "utf-16") {
@@ -40,7 +40,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 					}
 					standalone := Absent
 					if tail != `?>` {
-						standalone = yes
+						standalone = StandaloneYes
 					}
 					declaration := Declaration{Present: true, Version: "1.0", Encoding: label, EncodingPresent: true, Standalone: standalone, End: len(input) - 4}
 					if err != nil || !result.valid || result.Original() != input || result.RequestedMode() != Document || result.EffectiveMode() != Document || result.Declaration() != declaration || len(result.Diagnostics()) != 0 {
@@ -49,7 +49,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 					adjacent := tail == `standalone="yes"?>`
 					warning := OutputWarning{}
 					text := "<a/>"
-					if standalone == yes {
+					if standalone == StandaloneYes {
 						text = `<?xml version="1.0" standalone="yes"?><a/>`
 					}
 					if adjacent {
@@ -63,7 +63,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 						want := text
 						if target == 8 && !adjacent {
 							want = `<?xml version="1.0" encoding="LATIN1"`
-							if standalone == yes {
+							if standalone == StandaloneYes {
 								want += ` standalone="yes"`
 							}
 							want += `?><a/>`
@@ -94,16 +94,16 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	for _, tc := range []struct {
 		name, input, text, binary string
 		version, encoding         string
-		standalone                standalone
+		standalone                Standalone
 		warning, versionWarning   bool
 		condition                 Condition
 		message                   string
 		offset                    int
 	}{
-		{name: "adjacent_no", input: `<?xml version="1.0" encoding="UTF8"standalone="no"?><a/>`, version: "1.0", encoding: "UTF8", standalone: no, warning: true},
-		{name: "adjacent_single", input: `<?xml version='1.0' encoding='UTF8'standalone='yes'?><a/>`, version: "1.0", encoding: "UTF8", standalone: yes, warning: true},
-		{name: "adjacent_eq_spaces", input: "<?xml version=\"1.0\" encoding=\"UTF8\"standalone \t= \t\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: yes, warning: true},
-		{name: "adjacent_multiline", input: "<?xml version=\"1.0\"\nencoding=\"UTF8\"standalone=\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: yes, warning: true},
+		{name: "adjacent_no", input: `<?xml version="1.0" encoding="UTF8"standalone="no"?><a/>`, version: "1.0", encoding: "UTF8", standalone: StandaloneNo, warning: true},
+		{name: "adjacent_single", input: `<?xml version='1.0' encoding='UTF8'standalone='yes'?><a/>`, version: "1.0", encoding: "UTF8", standalone: StandaloneYes, warning: true},
+		{name: "adjacent_eq_spaces", input: "<?xml version=\"1.0\" encoding=\"UTF8\"standalone \t= \t\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: StandaloneYes, warning: true},
+		{name: "adjacent_multiline", input: "<?xml version=\"1.0\"\nencoding=\"UTF8\"standalone=\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: StandaloneYes, warning: true},
 		{name: "bom_immediate", input: "\ufeff<?xml version=\"1.0\" encoding=\"UTF8\"?><a/>", condition: "XML_ERR_DOCUMENT_EMPTY", message: "Start tag expected, '<' not found"},
 		{name: "bom_adjacent", input: "\ufeff<?xml version=\"1.0\" encoding=\"UTF8\"standalone=\"yes\"?><a/>", condition: "XML_ERR_DOCUMENT_EMPTY", message: "Start tag expected, '<' not found"},
 		{name: "bom_separated", input: "\ufeff<?xml version=\"1.0\" encoding=\"UTF8\" standalone=\"yes\"?><a/>", condition: "XML_ERR_DOCUMENT_EMPTY", message: "Start tag expected, '<' not found"},
@@ -111,15 +111,15 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 		{name: "plain", input: "<a/>", text: "<a/>", binary: `<?xml version="1.0" encoding="LATIN1"?><a/>`},
 		{name: "one_lf", input: "\n<a/>", text: "<a/>", binary: "<?xml version=\"1.0\" encoding=\"LATIN1\"?>\n<a/>"},
 		{name: "two_lf", input: "\n\n<a/>", text: "\n<a/>", binary: "<?xml version=\"1.0\" encoding=\"LATIN1\"?>\n\n<a/>"},
-		{name: "legacy_separated", input: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`, version: "1.0", encoding: "LATIN1", standalone: yes, text: `<?xml version="1.0" standalone="yes"?><a/>`, binary: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`},
-		{name: "alias_separated", input: `<?xml version="1.0" encoding="UTF_8" standalone="yes"?><a/>`, version: "1.0", encoding: "UTF_8", standalone: yes, text: `<?xml version="1.0" standalone="yes"?><a/>`, binary: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`},
-		{name: "alias_adjacent", input: `<?xml version="1.0" encoding="UTF_8"standalone="yes"?><a/>`, version: "1.0", encoding: "UTF_8", standalone: yes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 36},
-		{name: "version_adjacent", input: `<?xml version="1.0"standalone="yes"?><a/>`, version: "1.0", standalone: yes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 19},
-		{name: "version_11_adjacent", input: `<?xml version="1.1" encoding="UTF8"standalone="yes"?><a/>`, version: "1.1", encoding: "UTF8", standalone: yes, warning: true, versionWarning: true},
-		{name: "legacy_adjacent", input: `<?xml version="1.0" encoding="LATIN1"standalone="yes"?><a/>`, version: "1.0", encoding: "LATIN1", standalone: yes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 37},
+		{name: "legacy_separated", input: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`, version: "1.0", encoding: "LATIN1", standalone: StandaloneYes, text: `<?xml version="1.0" standalone="yes"?><a/>`, binary: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`},
+		{name: "alias_separated", input: `<?xml version="1.0" encoding="UTF_8" standalone="yes"?><a/>`, version: "1.0", encoding: "UTF_8", standalone: StandaloneYes, text: `<?xml version="1.0" standalone="yes"?><a/>`, binary: `<?xml version="1.0" encoding="LATIN1" standalone="yes"?><a/>`},
+		{name: "alias_adjacent", input: `<?xml version="1.0" encoding="UTF_8"standalone="yes"?><a/>`, version: "1.0", encoding: "UTF_8", standalone: StandaloneYes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 36},
+		{name: "version_adjacent", input: `<?xml version="1.0"standalone="yes"?><a/>`, version: "1.0", standalone: StandaloneYes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 19},
+		{name: "version_11_adjacent", input: `<?xml version="1.1" encoding="UTF8"standalone="yes"?><a/>`, version: "1.1", encoding: "UTF8", standalone: StandaloneYes, warning: true, versionWarning: true},
+		{name: "legacy_adjacent", input: `<?xml version="1.0" encoding="LATIN1"standalone="yes"?><a/>`, version: "1.0", encoding: "LATIN1", standalone: StandaloneYes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 37},
 		{name: "special_junk", input: `<?xml version="1.0" encoding="UTF8"junk?><a/>`, version: "1.0", encoding: "UTF8", condition: "XML_ERR_XMLDECL_NOT_FINISHED", message: "parsing XML declaration: '?>' expected", offset: 35},
 	} {
-		for _, kind := range []inputKind{Text, Binary} {
+		for _, kind := range []InputKind{Text, Binary} {
 			t.Run(fmt.Sprintf("%s/%d", tc.name, kind), func(t *testing.T) {
 				declaration := Declaration{}
 				if tc.version != "" {
@@ -186,10 +186,10 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	const prefix = `<?xml version="1.0" encoding="UTF8"standalone="yes"?>`
 	warning := OutputWarning{Message: "could not parse XML declaration in stored value", Detail: "Space required."}
 	for _, body := range []string{"é", "∑"} {
-		for _, kind := range []inputKind{Text, Binary} {
+		for _, kind := range []InputKind{Text, Binary} {
 			input := prefix + "<a>" + body + "</a>"
 			result, err := Parse(ctx, input, Options{Mode: Document, InputKind: kind})
-			declaration := Declaration{Present: true, Version: "1.0", Encoding: "UTF8", EncodingPresent: true, Standalone: yes, End: len(prefix)}
+			declaration := Declaration{Present: true, Version: "1.0", Encoding: "UTF8", EncodingPresent: true, Standalone: StandaloneYes, End: len(prefix)}
 			if err != nil || !result.valid || result.Original() != input || result.RequestedMode() != Document || result.EffectiveMode() != Document || result.Declaration() != declaration || len(result.Diagnostics()) != 0 {
 				t.Fatalf("body kind%d result%+v error%v", kind, result, err)
 			}
@@ -223,7 +223,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	}
 	// Capture957's CONTENT BOM controls are real accepted/rejected values, not
 	// artificial DOCUMENT Results manufactured to exercise the output seam.
-	for _, kind := range []inputKind{Text, Binary} {
+	for _, kind := range []InputKind{Text, Binary} {
 		input := "\ufeff<a/>"
 		result, err := Parse(ctx, input, Options{InputKind: kind})
 		if err != nil || !result.valid || result.Original() != input || result.RequestedMode() != Content || result.EffectiveMode() != Content || result.Declaration() != (Declaration{}) || len(result.Diagnostics()) != 0 {

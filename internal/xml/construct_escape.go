@@ -7,16 +7,16 @@ import (
 	"unicode/utf8"
 )
 
-// escapeProfile distinguishes the release provider's three output operations.
-type escapeProfile uint8
+// EscapeProfile distinguishes the release provider's three output operations.
+type EscapeProfile uint8
 
 const (
-	textEscape escapeProfile = iota
+	TextEscape EscapeProfile = iota
 	ContentEscape
 	AttributeEscape
 )
 
-func escapeReplacement(r rune, profile escapeProfile) string {
+func escapeReplacement(r rune, profile EscapeProfile) string {
 	switch r {
 	case '<':
 		return "&lt;"
@@ -47,7 +47,7 @@ func escapeReplacement(r rune, profile escapeProfile) string {
 
 // Escape performs checked sizing followed by bounded emission. It does not
 // validate XML input characters: constructors intentionally admit controls.
-func Escape(ctx context.Context, text string, profile escapeProfile) (string, error) {
+func Escape(ctx context.Context, text string, profile EscapeProfile) (string, error) {
 	if profile > AttributeEscape {
 		return "", &ConstructError{Message: "invalid XML escape profile"}
 	}

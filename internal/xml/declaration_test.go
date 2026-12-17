@@ -114,7 +114,7 @@ func TestXMLCoreDeclarations(t *testing.T) {
 		reject(t, `<?xml version="1.1"?><a>&#1;</a>`, m)
 	}
 	r := accept(t, `<?xml version='1.0' encoding='' standalone='no'?><a/>`, Content)
-	if d := r.Declaration(); d.Standalone != no || !d.EncodingPresent || d.Encoding != "" {
+	if d := r.Declaration(); d.Standalone != StandaloneNo || !d.EncodingPresent || d.Encoding != "" {
 		t.Fatal(d)
 	}
 	_, _, err := readContentDeclaration(context.Background(), `<?xml version='1.0'?>`)

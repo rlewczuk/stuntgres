@@ -30,9 +30,9 @@ func checkParserWarningWitness(t *testing.T, tc parserWarningWitness) {
 		if mode == Document {
 			want = tc.document
 		}
-		kinds := []inputKind{Text, Binary}
+		kinds := []InputKind{Text, Binary}
 		if tc.binaryOnly {
-			kinds = []inputKind{Binary}
+			kinds = []InputKind{Binary}
 		}
 		for _, kind := range kinds {
 			t.Run(fmt.Sprintf("%s/%d/%d", tc.name, mode, kind), func(t *testing.T) {

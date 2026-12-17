@@ -6,38 +6,38 @@ import (
 )
 
 type Condition string
-type domain string
-type severity uint8
+type Domain string
+type Severity uint8
 
 const (
-	Warning severity = iota + 1
+	Warning Severity = iota + 1
 	Error
 	Fatal
 )
 const (
-	parserDomain      domain = "parser"
-	namespaceDomain   domain = "namespace"
-	dtdValidityDomain domain = "dtd"
+	parserDomain      Domain = "parser"
+	namespaceDomain   Domain = "namespace"
+	dtdValidityDomain Domain = "dtd"
 )
 const (
-	encodingDomain domain = "encoding"
-	ioDomain       domain = "io"
+	encodingDomain Domain = "encoding"
+	ioDomain       Domain = "io"
 )
 
-type diagnosticSource uint8
+type DiagnosticSource uint8
 
 const (
-	originalSource diagnosticSource = iota
+	originalSource DiagnosticSource = iota
 	entitySource
 )
 
 type Diagnostic struct {
 	Condition                              Condition
-	Domain                                 domain
-	Severity                               severity
+	Domain                                 Domain
+	Severity                               Severity
 	Line, Column, Offset, SourceBaseOffset int
 	Message, SourceContext, Caret          string
-	Source                                 diagnosticSource
+	Source                                 DiagnosticSource
 	EntityName                             string
 }
 
@@ -45,15 +45,15 @@ func (d Diagnostic) String() string {
 	return fmt.Sprintf("line %d: %s\n%s\n%s", d.Line, d.Message, d.SourceContext, d.Caret)
 }
 
-type errorCategory uint8
+type ErrorCategory uint8
 
 const (
-	grammarError errorCategory = iota
+	grammarError ErrorCategory = iota
 	DeclarationError
 )
 
 type ParseError struct {
-	Category                     errorCategory
+	Category                     ErrorCategory
 	RequestedMode, EffectiveMode Mode
 	Declaration                  Declaration
 	SourceBaseOffset             int
@@ -118,7 +118,7 @@ func fileContext(s string, base, at int) (string, string) {
 	return s[q:end], string(caret[:count+1])
 }
 func (p *parser) event(code Condition, message string) { p.eventLevel(code, message, Fatal) }
-func (p *parser) eventLevel(code Condition, message string, level severity) {
+func (p *parser) eventLevel(code Condition, message string, level Severity) {
 	if p.err != nil {
 		return
 	}
@@ -180,7 +180,7 @@ func (p *parser) eventLevel(code Condition, message string, level severity) {
 // Domain diagnostics are recorded at their real parser sites. Only the legacy
 // document entry permits namespace/validity failures to accompany a usable tree;
 // ordinary grammar failures and preexisting fatality remain untouched.
-func (p *parser) domainEvent(code Condition, message string, level severity, domain domain) {
+func (p *parser) domainEvent(code Condition, message string, level Severity, domain Domain) {
 	illFormed, saxDisabled := p.illFormed, p.saxDisabled
 	before := len(p.events)
 	p.eventLevel(code, message, level)

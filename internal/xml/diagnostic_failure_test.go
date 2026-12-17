@@ -320,8 +320,8 @@ func TestXMLCoreFailureRecoveryDiagnostics(t *testing.T) {
 					tc.events = append(tc.events, event{"XML_ERR_INTERNAL_ERROR", "internal error: detected an error in element content", 1, 7, 6, "<a x='\xff", "      ^"})
 				}
 			}
-			for _, kind := range []inputKind{Text, Binary} {
-				t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[m]+map[inputKind]string{Text: "/text", Binary: "/binary"}[kind], func(t *testing.T) {
+			for _, kind := range []InputKind{Text, Binary} {
+				t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[m]+map[InputKind]string{Text: "/text", Binary: "/binary"}[kind], func(t *testing.T) {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: m, InputKind: kind})
 					var e *ParseError
 					if !errors.As(err, &e) || r.valid || r.original != "" || r.requested != 0 || r.effective != 0 || r.declaration != (Declaration{}) || len(r.diagnostics) != 0 {

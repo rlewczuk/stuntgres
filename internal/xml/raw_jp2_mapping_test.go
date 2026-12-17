@@ -186,7 +186,7 @@ func TestXMLRawJP2Mappings(t *testing.T) {
 						continue
 					}
 					assigned++
-					rawAccept(t, input, rawDocument(label, string(want)), string(want), rawInputInfo{Codec: label}, rawDecl(label))
+					rawAccept(t, input, rawDocument(label, string(want)), string(want), RawInputInfo{Codec: label}, rawDecl(label))
 				}
 			}
 			if assigned != tc.assigned || assigned+holes != 8836 {
@@ -199,7 +199,7 @@ func TestXMLRawJP2Mappings(t *testing.T) {
 		{"\x1b$A", "\x21\x24", "・"}, {"\x1b$A", "\x21\x2a", "―"},
 		{"\x1b$(C", "\x22\x66", "€"}, {"\x1b$(C", "\x22\x67", "®"}, {"\x1b$(C", "\x22\x68", "㉾"},
 	} {
-		rawAccept(t, rawDocument(label, tc.designation+tc.bytes+"\x1b(B"), rawDocument(label, tc.text), tc.text, rawInputInfo{Codec: label}, rawDecl(label))
+		rawAccept(t, rawDocument(label, tc.designation+tc.bytes+"\x1b(B"), rawDocument(label, tc.text), tc.text, RawInputInfo{Codec: label}, rawDecl(label))
 	}
 	for _, tc := range []struct{ name, designation string }{{"ascii", "\x1b(B"}, {"roman", "\x1b(J"}, {"kana", "\x1b(I"}} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,7 +264,7 @@ func testRawJP2Scalar(t *testing.T, body string, r rune, mapped bool) {
 	decoded := rawHeader(label) + "<r><![CDATA[" + string(r) + "]]></r>"
 	for _, collect := range []bool{false, true} {
 		result, tree, err := parse(context.Background(), input, rawOptions, collect)
-		if err != nil || !result.Valid() || result.Original() != decoded || result.RawInput() != (rawInputInfo{Codec: label}) || result.Declaration() != rawDecl(label) || collect && rawText(rawRoot(tree)) != text || !collect && tree != nil {
+		if err != nil || !result.Valid() || result.Original() != decoded || result.RawInput() != (RawInputInfo{Codec: label}) || result.Declaration() != rawDecl(label) || collect && rawText(rawRoot(tree)) != text || !collect && tree != nil {
 			t.Fatal(fmt.Sprintf("single scalar %x want %U collect %t", body, r, collect), result, tree, err)
 		}
 	}

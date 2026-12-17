@@ -71,7 +71,7 @@ func TestXMLCoreCancellation(t *testing.T) {
 	// later bounded polls are inside long data, not just API-entry cancellations.
 	for _, tc := range []struct {
 		phase, input string
-		kind         inputKind
+		kind         InputKind
 	}{
 		{"text", "<a>" + strings.Repeat("x", 40000) + "</a>", Text},
 		{"scanName", "<" + strings.Repeat("a", 40000) + "/>", Text},

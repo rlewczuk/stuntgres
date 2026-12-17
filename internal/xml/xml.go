@@ -13,10 +13,10 @@ const (
 	Document
 )
 
-type inputKind uint8
+type InputKind uint8
 
 const (
-	Text inputKind = iota
+	Text InputKind = iota
 	Binary
 	// rawMemory selects a bounded declaration-aware document byte decoder.
 	rawMemory
@@ -24,14 +24,14 @@ const (
 
 type Options struct {
 	Mode      Mode
-	InputKind inputKind
+	InputKind InputKind
 }
-type standalone uint8
+type Standalone uint8
 
 const (
-	Absent standalone = iota
-	no
-	yes
+	Absent Standalone = iota
+	StandaloneNo
+	StandaloneYes
 )
 
 type Declaration struct {
@@ -39,7 +39,7 @@ type Declaration struct {
 	Version         string
 	Encoding        string
 	EncodingPresent bool
-	Standalone      standalone
+	Standalone      Standalone
 	End             int
 }
 
@@ -52,7 +52,7 @@ type Result struct {
 	declaration          Declaration
 	diagnostics          []Diagnostic
 	valid                bool
-	rawInput             rawInputInfo
+	rawInput             RawInputInfo
 }
 
 func (r Result) Original() string          { return r.original }
@@ -60,7 +60,7 @@ func (r Result) RequestedMode() Mode       { return r.requested }
 func (r Result) EffectiveMode() Mode       { return r.effective }
 func (r Result) Declaration() Declaration  { return r.declaration }
 func (r Result) Diagnostics() []Diagnostic { return append([]Diagnostic(nil), r.diagnostics...) }
-func (r Result) RawInput() rawInputInfo    { return r.rawInput }
+func (r Result) RawInput() RawInputInfo    { return r.rawInput }
 
 // Valid reports genuine parser acceptance or checked accepted-value construction,
 // including empty CONTENT. It does not promise a constructed value is reparsable.

@@ -31,7 +31,7 @@ func TestXMLRawISO2022JP2(t *testing.T) {
 				{"\x1b$(D\x1b$(D+1\x1b(B", "é", "é"},
 				{"\x1b$B \t\r\n\x7f\x1b(B", " \t\r\n\x7f", " \t\n\x7f"},
 			} {
-				rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.decoded), tc.text, rawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl(label))
+				rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.decoded), tc.text, RawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl(label))
 			}
 		})
 	}
@@ -71,7 +71,7 @@ func TestXMLRawJP2Replay(t *testing.T) {
 		// KSC checks availability first, including an invalid row at EOF.
 		{"\x1b$(CI", 1}, {"\x1b$(C~", 1},
 	} {
-		rawAccept(t, rawHeader(label)+"<r/>"+tc.tail, rawHeader(label)+"<r/>", "", rawInputInfo{Codec: label, BufferedBytes: tc.buffered}, rawDecl(label))
+		rawAccept(t, rawHeader(label)+"<r/>"+tc.tail, rawHeader(label)+"<r/>", "", RawInputInfo{Codec: label, BufferedBytes: tc.buffered}, rawDecl(label))
 		rawAtomicFailure(t, rawHeader(label)+"<r>"+tc.tail)
 		// Extending the physical input beyond a short ESC must change its
 		// classification; it cannot hide illegal bytes as replay/EOF buffering.
@@ -92,7 +92,7 @@ func TestXMLRawJP2Replay(t *testing.T) {
 		{"\x1b$(D+1\x1b(B\x1b$(", "é", 3},
 	} {
 		input := rawHeader(label) + "<r>" + tc.tail[:len(tc.tail)-tc.buffered] + "</r>" + tc.tail[len(tc.tail)-tc.buffered:]
-		rawAccept(t, input, rawDocument(label, tc.decoded), tc.decoded, rawInputInfo{Codec: label, BufferedBytes: tc.buffered}, rawDecl(label))
+		rawAccept(t, input, rawDocument(label, tc.decoded), tc.decoded, RawInputInfo{Codec: label, BufferedBytes: tc.buffered}, rawDecl(label))
 	}
 	// Unknown complete ESC is a scalar, not a zero-output designation. When
 	// a later conversion fault limits emission it must remain in the prefix.

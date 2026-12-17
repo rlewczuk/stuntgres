@@ -105,7 +105,7 @@ func TestFTSHeadlineCancellation(t *testing.T) {
 			{text: "Cat", in: true, selected: true},
 		}
 		before := append([]headlineWord(nil), words...)
-		options := headlineOptions{StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: "|"}
+		options := HeadlineOptions{StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: "|"}
 		const want = "<b>Cat</b> rat|<b>Cat</b>"
 		baseline := &countingContext{Context: t.Context(), after: int(^uint(0) >> 1)}
 		if got, err := renderHeadlineWords(baseline, words, options); err != nil || got != want {

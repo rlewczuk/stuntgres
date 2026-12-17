@@ -239,7 +239,7 @@ func (p *parser) decodeEntityString(s string, what substitution, depth int, emit
 					e = p.dtdState.parameter[name]
 				}
 				if e == nil {
-					if p.declaration.Standalone == yes || p.dtdState == nil || !p.dtdState.peReferences && !p.dtdState.external {
+					if p.declaration.Standalone == StandaloneYes || p.dtdState == nil || !p.dtdState.peReferences && !p.dtdState.external {
 						p.event("XML_ERR_UNDECLARED_ENTITY", p.joinMessage("PEReference: %", name, "; not found"))
 					} else {
 						p.eventLevel("XML_WAR_UNDECLARED_ENTITY", p.joinMessage("PEReference: %", name, "; not found"), Warning)

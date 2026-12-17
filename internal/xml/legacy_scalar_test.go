@@ -117,8 +117,8 @@ func TestXML2LegacyScalar(t *testing.T) {
 	t.Run("DiagnosticPolicies", func(t *testing.T) {
 		for _, tc := range []struct {
 			doc, message string
-			domain       domain
-			severity     severity
+			domain       Domain
+			severity     Severity
 			strict       bool
 		}{
 			{`<p:r>8</p:r>`, "Namespace prefix p on r is not defined", namespaceDomain, Error, true},
@@ -188,7 +188,7 @@ func TestXML2LegacyCancellation(t *testing.T) {
 		} {
 			c := &phaseContext{Context: context.Background(), phase: tc.phase, after: 1, cause: cause}
 			got, err := XPathScalar(c, tc.doc, tc.path, tc.kind)
-			if !c.admitted || !errors.Is(err, cause) || got != (legacyScalar{}) {
+			if !c.admitted || !errors.Is(err, cause) || got != (LegacyScalar{}) {
 				t.Fatal("failure atomicity", tc.phase, c.admitted, got, err)
 			}
 			if _, ok := err.(interface{ SQLState() string }); ok {
@@ -201,7 +201,7 @@ func TestXML2LegacyCancellation(t *testing.T) {
 		}
 		c := &phaseContext{Context: context.Background(), phase: "eval", final: true, cause: cause}
 		got, err := XPathScalar(c, `<r/>`, "unregistered()", LegacyBoolean)
-		if !c.admitted || !errors.Is(err, cause) || got != (legacyScalar{}) {
+		if !c.admitted || !errors.Is(err, cause) || got != (LegacyScalar{}) {
 			t.Fatal("evaluation failure hid publication cancellation", got, err)
 		}
 	}

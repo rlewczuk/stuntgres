@@ -232,7 +232,7 @@ func (p *parser) attributeDuplicates(attributes []ordinaryAttribute) {
 func (p *parser) namespaceError(code Condition, message string) {
 	p.namespaceEvent(code, message, Error)
 }
-func (p *parser) namespaceEvent(code Condition, message string, severity severity) {
+func (p *parser) namespaceEvent(code Condition, message string, severity Severity) {
 	if !p.policy.strictNamespaces {
 		return
 	}

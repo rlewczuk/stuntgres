@@ -104,7 +104,7 @@ func (d *HeadlineDocument) words(ctx context.Context, q *Query) ([]headlineWord,
 
 // Headline selects against normalized associations but renders original bytes.
 // It intentionally neither escapes HTML nor sanitizes source text or markers.
-func (d *HeadlineDocument) Headline(ctx context.Context, q *Query, options headlineOptions) (string, error) {
+func (d *HeadlineDocument) Headline(ctx context.Context, q *Query, options HeadlineOptions) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -141,7 +141,7 @@ func (d *HeadlineDocument) Headline(ctx context.Context, q *Query, options headl
 
 // renderHeadlineWords emits already selected original-byte tokens. Selection
 // and rendering share invocation-owned words without copying their storage.
-func renderHeadlineWords(ctx context.Context, words []headlineWord, options headlineOptions) (string, error) {
+func renderHeadlineWords(ctx context.Context, words []headlineWord, options HeadlineOptions) (string, error) {
 	var output strings.Builder
 	inside, first := false, true
 	pausePending := true

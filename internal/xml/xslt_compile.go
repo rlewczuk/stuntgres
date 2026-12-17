@@ -68,7 +68,7 @@ type xsltCompiler struct {
 	stylesheet bool
 }
 
-func xsltFailure(stage xsltStage, detail string) error {
+func xsltFailure(stage XSLTStage, detail string) error {
 	return &XSLTError{Stage: stage, Detail: detail}
 }
 func (c *xsltCompiler) fail(detail string) {

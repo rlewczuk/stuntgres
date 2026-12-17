@@ -17,7 +17,7 @@ func rawKRCNUTF7StateCase(t *testing.T, tc rawSourceCase, cdata bool) {
 	}
 	switch tc.Class {
 	case "scalar", "empty":
-		rawAccept(t, input, decoded, tc.Text, rawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
+		rawAccept(t, input, decoded, tc.Text, RawInputInfo{Codec: tc.Label}, rawDecl(tc.Label))
 	case "conversion", "surrogate":
 		var re *rawInputError
 		if err := rawAtomicFailure(t, input); !errors.As(err, &re) || re.Kind != rawInvalidSequence || re.Codec != tc.Label || re.Cause == nil {
@@ -42,7 +42,7 @@ func TestXMLRawKRCNState(t *testing.T) {
 	rawKRCNSourceStarts(t, func(tc rawSourceCase) { rawKRCNUTF7StateCase(t, tc, true) })
 	for _, tc := range rawKRCNSourceEOFTails() {
 		input := rawHeader(tc.Label) + "<r/>" + tc.Tail
-		rawAccept(t, input, rawHeader(tc.Label)+"<r/>", "", rawInputInfo{Codec: tc.Label, BufferedBytes: tc.Buffered}, rawDecl(tc.Label))
+		rawAccept(t, input, rawHeader(tc.Label)+"<r/>", "", RawInputInfo{Codec: tc.Label, BufferedBytes: tc.Buffered}, rawDecl(tc.Label))
 		_, s, err := rawDecode(context.Background(), tc.Tail, 0, rawEncoding(tc.Label))
 		if err != nil || s.consumed != tc.Consumed || s.incomplete != tc.Buffered || s.fault != -1 || s.size != 0 {
 			t.Fatal("physical EOF", tc, s, err)
@@ -152,7 +152,7 @@ func TestXMLRawKRCNUTF7Replay(t *testing.T) {
 		if tail == "+" {
 			buffered = 1
 		}
-		rawAccept(t, rawHeader("UTF-7")+"<r/>"+tail, rawHeader("UTF-7")+"<r/>", "", rawInputInfo{Codec: "UTF-7", BufferedBytes: buffered}, rawDecl("UTF-7"))
+		rawAccept(t, rawHeader("UTF-7")+"<r/>"+tail, rawHeader("UTF-7")+"<r/>", "", RawInputInfo{Codec: "UTF-7", BufferedBytes: buffered}, rawDecl("UTF-7"))
 		if tail != "+" {
 			rawAtomicFailure(t, rawDocument("UTF-7", tail))
 		}

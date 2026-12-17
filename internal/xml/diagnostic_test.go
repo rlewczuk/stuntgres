@@ -593,8 +593,8 @@ func TestXMLCoreDecoderRangeDiagnostics(t *testing.T) {
 					tc.detail += "\nline 1: Char 0xFFFF out of allowed range\n<a x='\uFFFF'/>\n      ^\nline 1: PCDATA invalid Char value 65535\n<a x='\uFFFF'/>\n      ^"
 				}
 			}
-			for _, kind := range []inputKind{Text, Binary} {
-				t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[m]+map[inputKind]string{Text: "/text", Binary: "/binary"}[kind], func(t *testing.T) {
+			for _, kind := range []InputKind{Text, Binary} {
+				t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[m]+map[InputKind]string{Text: "/text", Binary: "/binary"}[kind], func(t *testing.T) {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: m, InputKind: kind})
 					var e *ParseError
 					if !errors.As(err, &e) || r.valid || r.original != "" || r.requested != 0 || r.effective != 0 || r.declaration != (Declaration{}) || len(r.diagnostics) != 0 {

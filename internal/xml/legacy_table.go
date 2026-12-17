@@ -14,19 +14,19 @@ type LegacyCell struct {
 	Null bool
 }
 
-// legacyXPathTable owns one invocation's literal path list and accumulated XML
+// LegacyXPathTable owns one invocation's literal path list and accumulated XML
 // diagnostics. It is never retained by a prepared expression or shared by calls.
-type legacyXPathTable struct {
+type LegacyXPathTable struct {
 	paths       []string
 	columns     int
 	diagnostics []string
 }
 
-func NewLegacyXPathTable(paths string, columns int) (*legacyXPathTable, error) {
+func NewLegacyXPathTable(paths string, columns int) (*LegacyXPathTable, error) {
 	if columns < 0 {
 		return nil, fmt.Errorf("invalid legacy XPath table width")
 	}
-	n := &legacyXPathTable{columns: columns}
+	n := &LegacyXPathTable{columns: columns}
 	for range columns {
 		path, rest, more := strings.Cut(paths, "|")
 		n.paths = append(n.paths, path)
@@ -41,7 +41,7 @@ func NewLegacyXPathTable(paths string, columns int) (*legacyXPathTable, error) {
 // Document parses before compiling, then zips nodesets by index. Scalar strings
 // repeat on nodeset-driven rows; unsupported scalar notices also include the
 // final exhausted iteration. NULL/unusable documents emit one all-NULL row.
-func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit func([]LegacyCell) error, notice func(int)) error {
+func (n *LegacyXPathTable) Document(ctx context.Context, input *string, emit func([]LegacyCell) error, notice func(int)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

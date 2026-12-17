@@ -70,12 +70,12 @@ func TestXMLRawCancellation(t *testing.T) {
 	if r, err := Parse(expired, "<r/>", rawOptions); !errors.Is(err, context.DeadlineExceeded) || !reflect.DeepEqual(r, Result{}) {
 		t.Fatal(r, err)
 	}
-	rawAccept(t, rawDocument("ISO-2022-JP", "A"), rawDocument("ISO-2022-JP", "A"), "A", rawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
+	rawAccept(t, rawDocument("ISO-2022-JP", "A"), rawDocument("ISO-2022-JP", "A"), "A", RawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
 }
 
 func TestXMLRawOwnershipConcurrency(t *testing.T) {
 	input := rawDocument("ISO-2022-JP", "\x1b$B$\"\x1b(J\\~\x1b(B")
-	saved := rawAccept(t, input, rawDocument("ISO-2022-JP", "あ¥‾"), "あ¥‾", rawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
+	saved := rawAccept(t, input, rawDocument("ISO-2022-JP", "あ¥‾"), "あ¥‾", RawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
 	original, decl, info := saved.Original(), saved.Declaration(), saved.RawInput()
 	backing := unsafe.StringData(original)
 	warningInput := strings.Replace(rawDocument("LATIN1", "\xe9"), `version="1.0"`, `version="1.1"`, 1)

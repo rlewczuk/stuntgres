@@ -17,11 +17,11 @@ func testRawJOHAB(t *testing.T) {
 		{"\x88\x61A\x8f\x41\\~", "가A\ub028\\~"},
 		{"\\~A", "\\~A"}, // reuse the existing PG character map's ASCII policy
 	} {
-		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, rawInputInfo{Codec: label}, rawDecl(label))
+		rawAccept(t, rawDocument(label, tc.bytes), rawDocument(label, tc.text), tc.text, RawInputInfo{Codec: label}, rawDecl(label))
 	}
 	for _, tc := range []struct {
 		bytes, causeBytes string
-		kind              encodingErrorKind
+		kind              EncodingErrorKind
 	}{
 		{"\x80A", "0x80", InvalidSequence}, {"\x83A", "0x83", InvalidSequence},
 		{"\xd4A", "0xd4", InvalidSequence}, {"\xd8A", "0xd8", InvalidSequence},
@@ -42,7 +42,7 @@ func testRawJOHAB(t *testing.T) {
 	}
 }
 
-func testRawJOHABFailure(t *testing.T, input, prefix, fault, causeBytes string, kind encodingErrorKind, unclosed bool) {
+func testRawJOHABFailure(t *testing.T, input, prefix, fault, causeBytes string, kind EncodingErrorKind, unclosed bool) {
 	t.Helper()
 	err := rawAtomicFailure(t, input)
 	var re *rawInputError

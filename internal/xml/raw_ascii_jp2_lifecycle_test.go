@@ -14,7 +14,7 @@ import (
 func TestXMLRawASCIIJP2Lifecycle(t *testing.T) {
 	label := "ISO-2022-JP-2"
 	input := rawDocument(label, "\x1b.A\x1bNi\x1b$(CGQ\x1b(B\x1bNq")
-	saved := rawAccept(t, input, rawDocument(label, "é한ñ"), "é한ñ", rawInputInfo{Codec: label}, rawDecl(label))
+	saved := rawAccept(t, input, rawDocument(label, "é한ñ"), "é한ñ", RawInputInfo{Codec: label}, rawDecl(label))
 	original, decl, info := saved.Original(), saved.Declaration(), saved.RawInput()
 	backing := unsafe.StringData(original)
 	if unsafe.StringData(decl.Version) != unsafe.StringData(original[15:]) || unsafe.StringData(decl.Encoding) != unsafe.StringData(original[30:]) {
@@ -140,7 +140,7 @@ func TestXMLRawASCIIJP2Cancellation(t *testing.T) {
 			if _, ok := err.(interface{ SQLState() string }); ok {
 				t.Fatal("publication cancellation acquired SQLSTATE")
 			}
-			rawAccept(t, rawDocument("ASCII", "A"), rawDocument("ASCII", "A"), "A", rawInputInfo{Codec: "ASCII"}, rawDecl("ASCII"))
+			rawAccept(t, rawDocument("ASCII", "A"), rawDocument("ASCII", "A"), "A", RawInputInfo{Codec: "ASCII"}, rawDecl("ASCII"))
 		}
 	}
 }
@@ -165,6 +165,6 @@ func TestXMLRawASCIIJP2Limits(t *testing.T) {
 		{"ISO-2022-JP-2", strings.Repeat("\x1b.A\x1b.F\x1b(B", 10000) + "A", "A", "ISO-2022-JP-2"},
 		{"ISO-2022-JP-2", "\x1b$(C" + strings.Repeat("GQ", 10000) + "\x1b(B", strings.Repeat("한", 10000), "ISO-2022-JP-2"},
 	} {
-		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
+		rawAccept(t, rawDocument(tc.label, tc.body), rawDocument(tc.label, tc.text), tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
 	}
 }

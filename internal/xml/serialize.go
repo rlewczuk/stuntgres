@@ -57,9 +57,9 @@ func Serialize(ctx context.Context, value Result, opts SerializeOptions) (string
 		w.put(parsed.declaration.Version)
 		w.put("\" encoding=\"UTF-8\"")
 		switch parsed.declaration.Standalone {
-		case yes:
+		case StandaloneYes:
 			w.put(" standalone=\"yes\"")
-		case no:
+		case StandaloneNo:
 			w.put(" standalone=\"no\"")
 		}
 		w.put("?>\n")

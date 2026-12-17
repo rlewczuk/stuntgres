@@ -115,7 +115,7 @@ func TestXMLDTDOwnershipConcurrency(t *testing.T) {
 		{"declaration", reflect.TypeFor[Declaration]()},
 		{"diagnostics", reflect.TypeFor[[]Diagnostic]()},
 		{"valid", reflect.TypeFor[bool]()},
-		{"rawInput", reflect.TypeFor[rawInputInfo]()},
+		{"rawInput", reflect.TypeFor[RawInputInfo]()},
 	}
 	if typ.NumField() != len(fields) {
 		t.Fatal("Result ownership shape", typ)
@@ -143,7 +143,7 @@ func TestXMLDTDOwnershipConcurrency(t *testing.T) {
 			immutable(field.Type)
 		}
 	}
-	if retained.RawInput() != (rawInputInfo{}) {
+	if retained.RawInput() != (RawInputInfo{}) {
 		t.Fatal("Text input acquired raw transport metadata")
 	}
 	growthText := strings.Repeat("a", 1000)

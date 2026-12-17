@@ -187,7 +187,7 @@ func TestXSLTQNameCancellation(t *testing.T) {
 			ctx := &phaseContext{Context: context.Background(), phase: tc.phase, after: 2, cause: cause}
 			result, err := ProcessXSLT(ctx, `<r/>`, xsltTestStylesheet(`<xsl:param name="p" select="'D'"/>`, tc.body), tc.params)
 			var failure *XSLTError
-			if !ctx.admitted || !errors.Is(err, cause) || errors.As(err, &failure) || result != (xsltResult{}) {
+			if !ctx.admitted || !errors.Is(err, cause) || errors.As(err, &failure) || result != (XSLTResult{}) {
 				t.Fatalf("phase=%s admitted=%v result=%+v error=%v; want ordinary %v", tc.phase, ctx.admitted, result, err, cause)
 			}
 			xsltExpectText(t, `<r/>`, xsltTestStylesheet(`<xsl:param name="p" select="'D'"/>`, `<xsl:value-of select="$p"/>`), ":p='X'", "D")

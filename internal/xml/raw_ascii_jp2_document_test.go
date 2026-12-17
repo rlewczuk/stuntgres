@@ -29,7 +29,7 @@ func TestXMLRawASCIIJP2SourceStyle(t *testing.T) {
 			}
 			input := rawHeader(tc.label) + prefix + tc.body + suffix
 			decoded := rawHeader(tc.label) + prefix + tc.text + suffix
-			r := rawAccept(t, input, decoded, tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
+			r := rawAccept(t, input, decoded, tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
 			saved = append(saved, r)
 			spellings = append(spellings, decoded)
 			backing = append(backing, unsafe.StringData(r.Original()))
@@ -46,8 +46,8 @@ func TestXMLRawASCIIJP2SourceStyle(t *testing.T) {
 	// Reverse and interleave independent source/style invocations, leaving the
 	// first in Roman/G2 state at physical EOF. Neither state crosses documents.
 	for _, tail := range []string{"\x1b(J", "\x1b.A", "\x1b.F", "\x1b$(D"} {
-		rawAccept(t, rawHeader("ISO-2022-JP-2")+"<r/>"+tail, rawHeader("ISO-2022-JP-2")+"<r/>", "", rawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl("ISO-2022-JP-2"))
-		rawAccept(t, rawDocument("US-ASCII", "\\~"), rawDocument("US-ASCII", "\\~"), "\\~", rawInputInfo{Codec: "ASCII"}, rawDecl("US-ASCII"))
+		rawAccept(t, rawHeader("ISO-2022-JP-2")+"<r/>"+tail, rawHeader("ISO-2022-JP-2")+"<r/>", "", RawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl("ISO-2022-JP-2"))
+		rawAccept(t, rawDocument("US-ASCII", "\\~"), rawDocument("US-ASCII", "\\~"), "\\~", RawInputInfo{Codec: "ASCII"}, rawDecl("US-ASCII"))
 		rawAtomicFailure(t, rawDocument("ISO-2022-JP-2", "\x1bNi"))
 	}
 	for _, label := range []string{"ASCII", "US-ASCII"} {
@@ -81,7 +81,7 @@ func testRawASCIIJP2DTD(t *testing.T) {
 		if tc.label == "ASCII" {
 			spelling = input
 		} // character references are still unexpanded Original
-		rawAccept(t, input, spelling, tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
+		rawAccept(t, input, spelling, tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
 		_, d, err := parseExpanded(context.Background(), input, rawOptions)
 		root := rawRoot(d)
 		if err != nil || root == nil || len(root.attributes) != 1 || root.attributes[0].name != "a" || root.attributes[0].value != tc.text || !root.attributes[0].defaulted {
@@ -94,10 +94,10 @@ func testRawASCIIJP2DTD(t *testing.T) {
 				if tc.label == "ISO-2022-JP-2" {
 					decoded = strings.ReplaceAll(input, tc.body, tc.text)
 				}
-				rawAccept(t, input, decoded, tc.text, rawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
+				rawAccept(t, input, decoded, tc.text, RawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
 			}
 			input := rawHeader(tc.label) + `<!DOCTYPE r SYSTEM "` + uri + `"><r/>`
-			rawAccept(t, input, input, "", rawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
+			rawAccept(t, input, input, "", RawInputInfo{Codec: tc.codec}, rawDecl(tc.label))
 		}
 		// Entity-local coordinates and parent source restoration remain distinct
 		// after decoding. The failed entity tree must never escape collection.
@@ -112,7 +112,7 @@ func testRawASCIIJP2DTD(t *testing.T) {
 			t.Fatalf("decoded entity/parent provenance %+v", pe.Diagnostics)
 		}
 	}
-	if !reflect.DeepEqual((Result{}).RawInput(), rawInputInfo{}) {
+	if !reflect.DeepEqual((Result{}).RawInput(), RawInputInfo{}) {
 		t.Fatal("zero result provenance changed")
 	}
 }

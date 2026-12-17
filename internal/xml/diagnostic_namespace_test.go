@@ -68,7 +68,7 @@ func TestXMLCoreNamespaceAdmission(t *testing.T) {
 	for _, mode := range []Mode{Content, Document} {
 		for _, tc := range cases {
 			t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[mode], func(t *testing.T) {
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: mode, InputKind: kind})
 					if tc.offset == 0 {
 						if err != nil || !r.valid || r.Original() != tc.input || r.RequestedMode() != mode || r.EffectiveMode() != mode || r.Declaration() != (Declaration{}) || len(r.Diagnostics()) != 0 {
@@ -206,7 +206,7 @@ func TestXMLCoreNamespaceCollisions(t *testing.T) {
 	for _, mode := range []Mode{Content, Document} {
 		for _, tc := range cases {
 			t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[mode], func(t *testing.T) {
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: mode, InputKind: kind})
 					if tc.duplicates == "" {
 						if err != nil || !r.valid || r.Original() != tc.input || r.RequestedMode() != mode || r.EffectiveMode() != mode || r.Declaration() != (Declaration{}) || len(r.Diagnostics()) != 0 {
@@ -310,7 +310,7 @@ func TestXMLCoreNamespaceURIGaps(t *testing.T) {
 	for _, mode := range []Mode{Content, Document} {
 		for _, tc := range cases {
 			t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[mode], func(t *testing.T) {
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: mode, InputKind: kind})
 					var e *ParseError
 					if !errors.As(err, &e) || r.valid || r.original != "" || r.requested != 0 || r.effective != 0 || r.declaration != (Declaration{}) || r.diagnostics != nil {

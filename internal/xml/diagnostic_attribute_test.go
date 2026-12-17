@@ -148,7 +148,7 @@ func TestXMLCoreAttributeConstructionLimits(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name+map[Mode]string{Content: "/content", Document: "/document"}[mode], func(t *testing.T) {
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					ctx := context.Background()
 					result, err := Parse(ctx, tc.input, Options{Mode: mode, InputKind: kind})
 					if len(tc.events) == 0 {
@@ -218,11 +218,11 @@ func TestXMLCoreAttributeCRLFRead(t *testing.T) {
 		return Diagnostic{Condition: condition, Domain: parserDomain, Severity: Fatal, Line: line, Column: column, Offset: offset, Message: message, SourceContext: source, Caret: strings.Repeat(" ", caret) + "^"}
 	}
 	for _, mode := range []Mode{Content, Document} {
-		run := func(name, input string, want []Diagnostic, kinds ...inputKind) {
+		run := func(name, input string, want []Diagnostic, kinds ...InputKind) {
 			t.Helper()
 			t.Run(name+map[Mode]string{Content: "/content", Document: "/document"}[mode], func(t *testing.T) {
 				if len(kinds) == 0 {
-					kinds = []inputKind{Text, Binary}
+					kinds = []InputKind{Text, Binary}
 				}
 				for _, kind := range kinds {
 					ctx := context.Background()

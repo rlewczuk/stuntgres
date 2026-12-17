@@ -23,9 +23,9 @@ func (e *XPathNamespaceError) Error() string {
 	return fmt.Sprintf("could not register XML namespace with name \"%s\" and URI \"%s\"", e.Alias, e.URI)
 }
 
-// xPathResult owns only serialized spellings or a raw numeric scalar. No tree,
+// XPathResult owns only serialized spellings or a raw numeric scalar. No tree,
 // resolver, source Result diagnostics or operation context escapes the call.
-type xPathResult struct {
+type XPathResult struct {
 	Items   []string
 	Number  float64
 	Numeric bool
@@ -34,29 +34,29 @@ type xPathResult struct {
 
 // XPath evaluates the same full XPath language as XMLExists and XMLTABLE.
 // existsOnly deliberately bypasses all result serialization.
-func XPath(ctx context.Context, path string, value Result, mappings []XPathMapping, existsOnly bool) (xPathResult, []Diagnostic, error) {
+func XPath(ctx context.Context, path string, value Result, mappings []XPathMapping, existsOnly bool) (XPathResult, []Diagnostic, error) {
 	if err := ctx.Err(); err != nil {
-		return xPathResult{}, nil, err
+		return XPathResult{}, nil, err
 	}
 	if path == "" {
-		return xPathResult{}, nil, &XPathError{Stage: "empty"}
+		return XPathResult{}, nil, &XPathError{Stage: "empty"}
 	}
 	f, events, err := documentFrame(ctx, value)
 	if err != nil {
-		return xPathResult{}, events, err
+		return XPathResult{}, events, err
 	}
 	if err := f.registerXPathMappings(mappings); err != nil {
-		return xPathResult{}, events, err
+		return XPathResult{}, events, err
 	}
 	expression, err := compileXPath(ctx, path)
 	if err != nil {
-		return xPathResult{}, events, err
+		return XPathResult{}, events, err
 	}
 	v := f.eval(expression)
 	if f.err != nil {
-		return xPathResult{}, events, f.err
+		return XPathResult{}, events, f.err
 	}
-	out := xPathResult{Exists: v.kind != xpathNodes || len(v.nodes) != 0}
+	out := XPathResult{Exists: v.kind != xpathNodes || len(v.nodes) != 0}
 	if !existsOnly {
 		if v.kind == xpathNumber {
 			out.Numeric, out.Number = true, v.number
@@ -79,7 +79,7 @@ func XPath(ctx context.Context, path string, value Result, mappings []XPathMappi
 					table.serializeNode(&w, n)
 				}
 				if w.err != nil {
-					return xPathResult{}, events, w.err
+					return XPathResult{}, events, w.err
 				}
 				out.Items[i] = w.b.String()
 			}
@@ -87,13 +87,13 @@ func XPath(ctx context.Context, path string, value Result, mappings []XPathMappi
 			w := serializer{work: work{ctx: ctx}, utf8: true}
 			xpathEscape(&w, f.string(v), false)
 			if w.err != nil {
-				return xPathResult{}, events, w.err
+				return XPathResult{}, events, w.err
 			}
 			out.Items = []string{w.b.String()}
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return xPathResult{}, events, err
+		return XPathResult{}, events, err
 	}
 	return out, events, nil
 }

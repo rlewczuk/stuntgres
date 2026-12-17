@@ -126,7 +126,7 @@ func TestXMLCoreLimitRecoveryDiagnostics(t *testing.T) {
 					}
 					events = append(events, last)
 				}
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: m, InputKind: kind})
 					var e *ParseError
 					if !errors.As(err, &e) || r.valid || r.original != "" || r.requested != 0 || r.effective != 0 || r.declaration != (Declaration{}) || len(r.diagnostics) != 0 {

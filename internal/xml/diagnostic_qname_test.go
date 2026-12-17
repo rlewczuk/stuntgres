@@ -98,7 +98,7 @@ func TestXMLCoreQNameRecoveryDiagnostics(t *testing.T) {
 					details[i] = blocks(v.line, v.source, v.caret, v.message)
 				}
 				wantDetail := strings.Join(details, "\n")
-				for _, kind := range []inputKind{Text, Binary} {
+				for _, kind := range []InputKind{Text, Binary} {
 					r, err := Parse(context.Background(), tc.input, Options{Mode: m, InputKind: kind})
 					var e *ParseError
 					if !errors.As(err, &e) || r.valid || r.original != "" || r.requested != 0 || r.effective != 0 || r.declaration != (Declaration{}) || len(r.diagnostics) != 0 {

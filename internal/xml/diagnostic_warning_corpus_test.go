@@ -11,7 +11,7 @@ type parserWarningPoint struct {
 	code    Condition
 	message string
 	offset  int
-	level   severity
+	level   Severity
 }
 
 func parserWarningASCII(input string, points ...parserWarningPoint) []Diagnostic {

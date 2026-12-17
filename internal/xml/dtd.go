@@ -36,7 +36,7 @@ type dtdState struct {
 type inputFrame struct {
 	s                                        string
 	i, base, line, column, nextPoll, inputID int
-	source                                   diagnosticSource
+	source                                   DiagnosticSource
 	entityName                               string
 }
 
@@ -270,7 +270,7 @@ func (p *parser) parameterReference() {
 	}
 	e := p.dtdState.parameter[name]
 	if e == nil {
-		if !p.dtdState.external && !p.dtdState.peReferences || p.declaration.Standalone == yes {
+		if !p.dtdState.external && !p.dtdState.peReferences || p.declaration.Standalone == StandaloneYes {
 			p.event("XML_ERR_UNDECLARED_ENTITY", p.joinMessage("PEReference: %", name, "; not found"))
 		} else {
 			// Suppression records the identity before accounting, without constructing

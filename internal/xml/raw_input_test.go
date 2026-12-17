@@ -35,7 +35,7 @@ func rawText(n *node) string {
 	}
 	return b.String()
 }
-func rawAccept(t *testing.T, input, decoded, text string, info rawInputInfo, decl Declaration) Result {
+func rawAccept(t *testing.T, input, decoded, text string, info RawInputInfo, decl Declaration) Result {
 	t.Helper()
 	var saved Result
 	for _, collect := range []bool{false, true} {
@@ -85,16 +85,16 @@ func rawAtomicFailure(t *testing.T, input string) error {
 func TestXMLRawFeatureSmoke(t *testing.T) {
 	label := "ISO-2022-JP"
 	mixed := "\x1b$B$\"\x1b$B$$\x1b(J\\~\x1b(BZ"
-	rawAccept(t, rawDocument(label, mixed), rawDocument(label, "あい¥‾Z"), "あい¥‾Z", rawInputInfo{Codec: label}, rawDecl(label))
-	rawAccept(t, "<r>é</r>", "<r>é</r>", "é", rawInputInfo{Codec: "UTF8", Default: true}, Declaration{})
-	rawAccept(t, rawDocument("LATIN1", "\xe9"), rawDocument("LATIN1", "é"), "é", rawInputInfo{Codec: "LATIN1"}, rawDecl("LATIN1"))
+	rawAccept(t, rawDocument(label, mixed), rawDocument(label, "あい¥‾Z"), "あい¥‾Z", RawInputInfo{Codec: label}, rawDecl(label))
+	rawAccept(t, "<r>é</r>", "<r>é</r>", "é", RawInputInfo{Codec: "UTF8", Default: true}, Declaration{})
+	rawAccept(t, rawDocument("LATIN1", "\xe9"), rawDocument("LATIN1", "é"), "é", RawInputInfo{Codec: "LATIN1"}, rawDecl("LATIN1"))
 	assertRawEscape(t, rawDocument(label, "\x1b$X"))
 	for _, tail := range []string{"\x1b", "\x1b$", "\x1b$B$"} {
 		buffered := len(tail)
 		if len(tail) == 4 {
 			buffered = 1
 		}
-		rawAccept(t, rawHeader(label)+"<r/>"+tail, rawHeader(label)+"<r/>", "", rawInputInfo{Codec: label, BufferedBytes: buffered}, rawDecl(label))
+		rawAccept(t, rawHeader(label)+"<r/>"+tail, rawHeader(label)+"<r/>", "", RawInputInfo{Codec: label, BufferedBytes: buffered}, rawDecl(label))
 	}
 	testRawFailureBoundaries(t)
 	testRawJOHAB(t)
@@ -105,15 +105,15 @@ func TestXMLRawFeatureSmoke(t *testing.T) {
 func TestXMLRawInput(t *testing.T) {
 	for _, tc := range []struct {
 		input, decoded, text string
-		info                 rawInputInfo
+		info                 RawInputInfo
 		decl                 Declaration
 	}{
-		{"<r/>", "<r/>", "", rawInputInfo{Codec: "UTF8", Default: true}, Declaration{}},
-		{"\xef\xbb\xbf<r>é</r>", "<r>é</r>", "é", rawInputInfo{Codec: "UTF8", Default: true, UTF8BOM: true}, Declaration{}},
-		{"\xef\xbb\xbf" + rawDocument("UTF-8", "é"), rawDocument("UTF-8", "é"), "é", rawInputInfo{Codec: "UTF8", UTF8BOM: true}, rawDecl("UTF-8")},
-		{"\xef\xbb\xbf" + rawDocument("ISO-8859-1", "é"), rawDocument("ISO-8859-1", "Ã©"), "Ã©", rawInputInfo{Codec: "LATIN1", UTF8BOM: true}, rawDecl("ISO-8859-1")},
-		{"\xef\xbb\xbf" + rawDocument("ISO2022JP", "\x1b$B$\"\x1b(B"), rawDocument("ISO2022JP", "あ"), "あ", rawInputInfo{Codec: "ISO-2022-JP", UTF8BOM: true}, rawDecl("ISO2022JP")},
-		{"<r>\xef\xbb\xbf</r>", "<r>\xef\xbb\xbf</r>", "\ufeff", rawInputInfo{Codec: "UTF8", Default: true}, Declaration{}},
+		{"<r/>", "<r/>", "", RawInputInfo{Codec: "UTF8", Default: true}, Declaration{}},
+		{"\xef\xbb\xbf<r>é</r>", "<r>é</r>", "é", RawInputInfo{Codec: "UTF8", Default: true, UTF8BOM: true}, Declaration{}},
+		{"\xef\xbb\xbf" + rawDocument("UTF-8", "é"), rawDocument("UTF-8", "é"), "é", RawInputInfo{Codec: "UTF8", UTF8BOM: true}, rawDecl("UTF-8")},
+		{"\xef\xbb\xbf" + rawDocument("ISO-8859-1", "é"), rawDocument("ISO-8859-1", "Ã©"), "Ã©", RawInputInfo{Codec: "LATIN1", UTF8BOM: true}, rawDecl("ISO-8859-1")},
+		{"\xef\xbb\xbf" + rawDocument("ISO2022JP", "\x1b$B$\"\x1b(B"), rawDocument("ISO2022JP", "あ"), "あ", RawInputInfo{Codec: "ISO-2022-JP", UTF8BOM: true}, rawDecl("ISO2022JP")},
+		{"<r>\xef\xbb\xbf</r>", "<r>\xef\xbb\xbf</r>", "\ufeff", RawInputInfo{Codec: "UTF8", Default: true}, Declaration{}},
 	} {
 		rawAccept(t, tc.input, tc.decoded, tc.text, tc.info, tc.decl)
 	}
@@ -142,13 +142,13 @@ func TestXMLRawInput(t *testing.T) {
 		}
 	}
 	input := rawDocument("ISO-2022-JP", "\x1b$B$\"\x1b(B")
-	rawAccept(t, input, rawDocument("ISO-2022-JP", "あ"), "あ", rawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
+	rawAccept(t, input, rawDocument("ISO-2022-JP", "あ"), "あ", RawInputInfo{Codec: "ISO-2022-JP"}, rawDecl("ISO-2022-JP"))
 	if r, err := Parse(context.Background(), input, Options{Mode: Document, InputKind: Text}); err == nil || r.Valid() {
 		t.Fatal("Text reinterpreted raw escape bytes", r, err)
 	}
-	for _, kind := range []inputKind{Text, Binary} {
+	for _, kind := range []InputKind{Text, Binary} {
 		r, err := Parse(context.Background(), "<r/>", Options{Mode: Document, InputKind: kind})
-		if err != nil || r.RawInput() != (rawInputInfo{}) {
+		if err != nil || r.RawInput() != (RawInputInfo{}) {
 			t.Fatal(r, err)
 		}
 	}
@@ -159,7 +159,7 @@ func TestXMLRawDTD(t *testing.T) {
 	jp := "\x1b$B$\"\x1b(B"
 	input := rawHeader(label) + `<!DOCTYPE r [<!ENTITY e "` + jp + `"><!ATTLIST r a CDATA "` + jp + `">]><r>&e;</r>`
 	decoded := rawHeader(label) + `<!DOCTYPE r [<!ENTITY e "あ"><!ATTLIST r a CDATA "あ">]><r>&e;</r>`
-	rawAccept(t, input, decoded, "あ", rawInputInfo{Codec: label}, rawDecl(label))
+	rawAccept(t, input, decoded, "あ", RawInputInfo{Codec: label}, rawDecl(label))
 	_, d, err := parseExpanded(context.Background(), input, rawOptions)
 	root := rawRoot(d)
 	if err != nil || root == nil || len(root.attributes) != 1 || root.attributes[0].name != "a" || root.attributes[0].value != "あ" || !root.attributes[0].defaulted {
@@ -170,10 +170,10 @@ func TestXMLRawDTD(t *testing.T) {
 		for _, external := range []string{`SYSTEM "` + uri + `"`, `PUBLIC "identifier" "` + uri + `"`} {
 			s := rawHeader(label) + `<!DOCTYPE r [<!ENTITY ext ` + external + `>]><r>&ext;` + jp + `</r>`
 			want := rawHeader(label) + `<!DOCTYPE r [<!ENTITY ext ` + external + `>]><r>&ext;あ</r>`
-			rawAccept(t, s, want, "あ", rawInputInfo{Codec: label}, rawDecl(label))
+			rawAccept(t, s, want, "あ", RawInputInfo{Codec: label}, rawDecl(label))
 		}
 		s := rawHeader(label) + `<!DOCTYPE r SYSTEM "` + uri + `"><r/>`
-		rawAccept(t, s, s, "", rawInputInfo{Codec: label}, rawDecl(label))
+		rawAccept(t, s, s, "", RawInputInfo{Codec: label}, rawDecl(label))
 	}
 	testRawDTDSourceFrames(t)
 }

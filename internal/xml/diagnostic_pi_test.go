@@ -41,9 +41,9 @@ func checkCurrentReadWitness(t *testing.T, tc currentReadWitness) {
 			if mode == Content && tc.contentExtra != nil {
 				events = append(append([]currentReadEvent(nil), events...), *tc.contentExtra)
 			}
-			kinds := []inputKind{Text, Binary}
+			kinds := []InputKind{Text, Binary}
 			if tc.binaryOnly {
-				kinds = []inputKind{Binary}
+				kinds = []InputKind{Binary}
 			}
 			for _, kind := range kinds {
 				ctx := context.Background()

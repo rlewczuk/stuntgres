@@ -7,17 +7,17 @@ import (
 	"stuntgres/internal/sqltype/pgencoding18"
 )
 
-type encodingErrorKind uint8
+type EncodingErrorKind uint8
 
 const (
-	InvalidEncodingName encodingErrorKind = iota
+	InvalidEncodingName EncodingErrorKind = iota
 	MissingConversion
 	InvalidSequence
 	UntranslatableCharacter
 )
 
 type EncodingError struct {
-	Kind                               encodingErrorKind
+	Kind                               EncodingErrorKind
 	Label                              string
 	SourceID, DestinationID            int
 	SourceName, DestinationName, Bytes string
@@ -26,15 +26,15 @@ type EncodingError struct {
 
 func (e *EncodingError) Error() string { return e.Message }
 
-type sizeErrorKind uint8
+type SizeErrorKind uint8
 
 const (
-	ConversionSize sizeErrorKind = iota
+	ConversionSize SizeErrorKind = iota
 	AppendSize
 )
 
 type SizeError struct {
-	Kind                                          sizeErrorKind
+	Kind                                          SizeErrorKind
 	Message, Detail                               string
 	SourceLength, CurrentLength, AdditionalLength int
 }
@@ -62,7 +62,7 @@ func appendSizeError(current, needed int) error {
 	}
 }
 func encodingID(name string) int { return pgencoding18.ID(name) }
-func encodingFailure(kind encodingErrorKind, src, dst int, raw string) error {
+func encodingFailure(kind EncodingErrorKind, src, dst int, raw string) error {
 	e := &EncodingError{Kind: kind, SourceID: src, DestinationID: dst, SourceName: pgencoding18.Name(src), DestinationName: pgencoding18.Name(dst)}
 	if raw != "" {
 		n := min(pgencoding18.Length(src, raw), len(raw), 8)

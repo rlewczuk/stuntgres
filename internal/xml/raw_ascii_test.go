@@ -17,7 +17,7 @@ func TestXMLRawASCII(t *testing.T) {
 					if value == 13 {
 						text = "\n"
 					}
-					rawAccept(t, input, input, text, rawInputInfo{Codec: "ASCII"}, rawDecl(label))
+					rawAccept(t, input, input, text, RawInputInfo{Codec: "ASCII"}, rawDecl(label))
 				} else {
 					var pe *ParseError
 					if err := rawAtomicFailure(t, input); !errors.As(err, &pe) {
@@ -25,7 +25,7 @@ func TestXMLRawASCII(t *testing.T) {
 					}
 				}
 			}
-			rawAccept(t, rawDocument(label, "&amp;&lt;&gt;&#233;"), rawDocument(label, "&amp;&lt;&gt;&#233;"), "&<>é", rawInputInfo{Codec: "ASCII"}, rawDecl(label))
+			rawAccept(t, rawDocument(label, "&amp;&lt;&gt;&#233;"), rawDocument(label, "&amp;&lt;&gt;&#233;"), "&<>é", RawInputInfo{Codec: "ASCII"}, rawDecl(label))
 			// NUL belongs to XML grammar, but must not stop genuine7bit
 			// validation of later physical bytes.
 			afterNUL := rawDocument(label, "\x00\x80")

@@ -25,7 +25,7 @@ func dtdURILiterals(t *testing.T) {
 	for _, tc := range []struct {
 		id, message string
 		condition   Condition
-		level       severity
+		level       Severity
 	}{
 		{"bad url", "Invalid URI: bad url", "XML_ERR_INVALID_URI", Error},
 		{"bad url#frag", "Invalid URI: bad url#frag", "XML_ERR_INVALID_URI", Error},

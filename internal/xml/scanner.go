@@ -37,7 +37,7 @@ type parser struct {
 	ignoreBlanks                          bool
 	spaceState                            int
 	dtdState                              *dtdState
-	source                                diagnosticSource
+	source                                DiagnosticSource
 	entityName                            string
 	entityDepth                           int
 	entityShape                           uint8
@@ -55,7 +55,7 @@ type parser struct {
 	declarationInput                      int
 	raw                                   bool
 	rawBOMBytes                           int
-	rawInfo                               rawInputInfo
+	rawInfo                               RawInputInfo
 	rawFailure                            *rawInputError
 }
 

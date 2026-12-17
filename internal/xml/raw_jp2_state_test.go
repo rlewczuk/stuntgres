@@ -20,7 +20,7 @@ func testRawJP2StateMatrix(t *testing.T) {
 				t.Run(first.name+"-"+second.name+"-"+g2.name, func(t *testing.T) {
 					body := g2.designation + first.designation + first.payload + "\x1bN" + g2.payload + first.payload + second.designation + second.payload + "\x1bN" + g2.payload + second.payload + "\x1b(B"
 					text := first.text + g2.text + first.text + second.text + g2.text + second.text
-					rawAccept(t, rawDocument("ISO-2022-JP-2", body), rawDocument("ISO-2022-JP-2", text), text, rawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl("ISO-2022-JP-2"))
+					rawAccept(t, rawDocument("ISO-2022-JP-2", body), rawDocument("ISO-2022-JP-2", text), text, RawInputInfo{Codec: "ISO-2022-JP-2"}, rawDecl("ISO-2022-JP-2"))
 				})
 			}
 		}

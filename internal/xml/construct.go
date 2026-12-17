@@ -23,7 +23,7 @@ func constructed(ctx context.Context, parts []string, declaration Declaration) (
 }
 
 func ConstructText(ctx context.Context, text string) (Result, error) {
-	escaped, err := Escape(ctx, text, textEscape)
+	escaped, err := Escape(ctx, text, TextEscape)
 	if err != nil {
 		return Result{}, err
 	}

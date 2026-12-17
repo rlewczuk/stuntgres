@@ -101,7 +101,7 @@ func (p *parser) lookupEntity(name string) *entity {
 		e = p.dtdState.general[name]
 	}
 	if e == nil {
-		suppressed := p.declaration.Standalone != yes && p.dtdState != nil && (p.dtdState.external || p.dtdState.peReferences)
+		suppressed := p.declaration.Standalone != StandaloneYes && p.dtdState != nil && (p.dtdState.external || p.dtdState.peReferences)
 		if suppressed {
 			p.eventLevel("XML_WAR_UNDECLARED_ENTITY", p.joinMessage("Entity '", name, "' not defined"), Error)
 			if !p.inAttribute && !p.inDTD && p.tree != nil {

@@ -83,7 +83,7 @@ func dtdStringPEBookkeeping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := parser{work: work{ctx: context.Background()}, s: "%missing;", i: 9, line: 1, column: 10, dtdState: &dtdState{external: tc.external, peReferences: tc.pe}, entityCount: tc.count, lastEntityError: tc.prior}
 			if tc.yes {
-				p.declaration.Standalone = yes
+				p.declaration.Standalone = StandaloneYes
 			}
 			value, size, lt, ok := p.decodeEntityString("%missing;", substituteParameter, 1, true, nil)
 			if p.err != nil || ok != tc.ok || value != "" || size != 0 || lt || p.entityCount != tc.count+1 || !p.dtdState.peReferences {
@@ -232,7 +232,7 @@ func TestXMLDTDStringPESyntax(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, input, context, entity string
-		source                       diagnosticSource
+		source                       DiagnosticSource
 		offset                       int
 		events                       []fault
 		q                            bool
@@ -367,7 +367,7 @@ func TestXMLDTDStringNameLimits(t *testing.T) {
 	}
 	type example struct {
 		name, input, context, entity string
-		source                       diagnosticSource
+		source                       DiagnosticSource
 		offset                       int
 		events                       []fault
 		q, attribute, raw            string
@@ -784,7 +784,7 @@ func TestXMLDTDStringExternalContent(t *testing.T) {
 		events      []Diagnostic
 	}
 	var cases []example
-	diagnostic := func(code Condition, message, source, entity string, kind diagnosticSource, offset, column int) Diagnostic {
+	diagnostic := func(code Condition, message, source, entity string, kind DiagnosticSource, offset, column int) Diagnostic {
 		return Diagnostic{Condition: code, Domain: parserDomain, Severity: Fatal, Line: 1, Column: column, Offset: offset, Message: message, SourceContext: source, Caret: strings.Repeat(" ", min(offset, 79)) + "^", Source: kind, EntityName: entity}
 	}
 	for _, kind := range []struct {

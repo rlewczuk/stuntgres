@@ -13,10 +13,10 @@ func TestXMLProduceEscapesNames(t *testing.T) {
 	ctx := context.Background()
 	input := "<>&\"'\t\n\r é😀\x01\x08\x0b\x0c\x1f\x7f"
 	for _, tc := range []struct {
-		profile escapeProfile
+		profile EscapeProfile
 		want    string
 	}{
-		{textEscape, "&lt;&gt;&amp;&quot;'\t\n&#13; é😀\x01\x08\x0b\x0c\x1f\x7f"},
+		{TextEscape, "&lt;&gt;&amp;&quot;'\t\n&#13; é😀\x01\x08\x0b\x0c\x1f\x7f"},
 		{ContentEscape, "&lt;&gt;&amp;\"'\t\n&#x0d; é😀\x01\x08\x0b\x0c\x1f\x7f"},
 		{AttributeEscape, "&lt;&gt;&amp;&quot;'&#9;&#10;&#13; &#xE9;&#x1F600;\x01\x08\x0b\x0c\x1f\x7f"},
 	} {

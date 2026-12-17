@@ -93,9 +93,9 @@ func TestXMLRawKRCNUTF7Diagnostics(t *testing.T) {
 			rawExpectedDiagnosticAtBase(input, len(rawHeader(label))-2, "XML_ERR_XMLDECL_NOT_FINISHED", `parsing XML declaration: '?>' expected`, len(rawHeader(label))-2, len(rawHeader(label))-1),
 		}
 		assertRawDiagnostics(t, pe.Diagnostics, want, pe.Detail())
-		for _, kind := range []inputKind{Text, Binary} {
+		for _, kind := range []InputKind{Text, Binary} {
 			r, err := Parse(context.Background(), rawDocument(label, "é"), Options{Mode: Document, InputKind: kind})
-			if kind == Text && (err != nil || r.Original() != rawDocument(label, "é") || r.RawInput() != (rawInputInfo{})) {
+			if kind == Text && (err != nil || r.Original() != rawDocument(label, "é") || r.RawInput() != (RawInputInfo{})) {
 				t.Fatal("Text reinterpreted", r, err)
 			}
 			if kind == Binary && (err == nil || !reflect.DeepEqual(r, Result{})) {
