@@ -89,32 +89,25 @@ type resourceEntry struct {
 	Handle ResourceHandle
 	Owner  SessionResource
 }
-type Session struct {
-	ids.SessionOwnerMarker
-	Mu           sync.Mutex
-	Cond         *sync.Cond
-	Host         Host // Immutable after construction; engineOf recovers the engine.
-	SessionToken ids.SessionToken
-	// Written before registry publication, never changed by identity switches.
-	CountedAuthenticated   authorization.PrincipalRef
-	State                  State
-	Completed              chan struct{}
-	endRequested           chan struct{} // Lazy wake projection of ending, not a lease or completion.
-	Leases                 int
-	Operations             map[*Operation]struct{}
-	detaching              bool
-	Serial                 uint64
-	Resources              [resourceKinds]*resourceEntry
-	Removed                map[ResourceHandle]bool
-	Reason                 EndReason
-	DisconnectCause        DisconnectCause
-	disconnectSelected     bool
-	cleanupErrors          []error
-	result                 error
-	Settings               *SettingsStore
-	Transactions           *TransactionOwner
+
+// sessionLifecycle is a data-only group of Session lifecycle fields.
+type sessionLifecycle struct {
+	Cond               *sync.Cond
+	endRequested       chan struct{} // Lazy wake projection of ending, not a lease or completion.
+	Operations         map[*Operation]struct{}
+	detaching          bool
+	Serial             uint64
+	Resources          [resourceKinds]*resourceEntry
+	Reason             EndReason
+	DisconnectCause    DisconnectCause
+	disconnectSelected bool
+	cleanupErrors      []error
+	result             error
+}
+
+// sessionRuntime is a data-only group of Session runtime fields.
+type sessionRuntime struct {
 	Advisory               sessionAdvisory
-	Authorization          *AuthorizationState
 	Sepgsql                *SepgsqlSubject
 	DiscardPlansGeneration uint64 // serialized by physical-owner statement admission
 	TemporaryNamespace     ids.ObjectAddress
@@ -124,11 +117,29 @@ type Session struct {
 	uuidTime               uuidV1Allocator
 	DatabaseName           string
 	Timeouts               sessionTimeouts
-	Payload                PayloadSlot // Root payload; set before publication, never changed. See payloadOf.
+}
+
+type Session struct {
+	ids.SessionOwnerMarker
+	Mu           sync.Mutex
+	Host         Host // Immutable after construction; engineOf recovers the engine.
+	SessionToken ids.SessionToken
+	// Written before registry publication, never changed by identity switches.
+	CountedAuthenticated authorization.PrincipalRef
+	State                State
+	Completed            chan struct{}
+	Leases               int
+	Removed              map[ResourceHandle]bool
+	Settings             *SettingsStore
+	Transactions         *TransactionOwner
+	Authorization        *AuthorizationState
+	Payload              PayloadSlot // Root payload; set before publication, never changed. See payloadOf.
 
 	// Physical TCP endpoints are immutable after construction; zero means absent.
 	ClientEndpoint netip.AddrPort
 	ServerEndpoint netip.AddrPort
+	sessionLifecycle
+	sessionRuntime
 }
 
 // CommandSettings is the snapshot of settings taken when a command is admitted. It is immutable for the command.
@@ -149,42 +160,57 @@ type CommandSettings struct {
 	PlannerMethods           settings.PlannerMethods // Immutable effective command admission.
 }
 
-// Operation is pointer-owned; copying it is invalid. Done releases its lease once.
-type Operation struct {
-	Self            *Operation
-	Session         *Session
-	Ctx             context.Context
-	CopyInput       protocolCopyInputContext
-	CommandContext  context.Context // Session-cancelable parent of per-statement budgets.
-	Cancel          context.CancelCauseFunc
-	Released        bool
-	private         bool
-	Notices         []sqlstate.Error
-	sepgsqlAudit    []sepgsqlAuditDelivery // Command-owned until the winning Done detaches it under Session.Mu.
-	SepgsqlDebug    bool                   // Captured before authorization takes Session.Mu.
-	NoticeThreshold NoticeLevel
-	TimerCancel     context.CancelFunc
-	CommandSettings
+// operationRun is a data-only group of Operation command runtime fields.
+type operationRun struct {
+	CopyInput         protocolCopyInputContext
+	CommandContext    context.Context // Session-cancelable parent of per-statement budgets.
+	Cancel            context.CancelCauseFunc
+	Released          bool
+	private           bool
+	TimerCancel       context.CancelFunc
 	StatementDeadline time.Time
 	CommandStart      time.Time
 	SourceContext     context.Context
 	// OriginalSQL is command-owned frontend text, shared unchanged by a batch.
 	// Internal operations leave SQLAvailable false; an available empty source is text.
-	OriginalSQL        string
-	SQLAvailable       bool
-	CommandAdmission   bool
-	OriginTransaction  ids.TxRef // Immutable acquisition evidence, never transaction authority.
-	sqlActivity        bool
-	SQLFinished        bool // Session.mu: ERROR/completion fence, not transaction state
-	Lease              *StatementLease
-	Definition         catalog.DefinitionReader // Scoped once-only DDL cooking, restored before evaluation.
-	LockWait           lock.TimeoutSlot         // queued lock request's SQL-deadline projection
+	OriginalSQL  string
+	SQLAvailable bool
+	sqlActivity  bool
+	SQLFinished  bool // Session.mu: ERROR/completion fence, not transaction state
+}
+
+// operationOutput is a data-only group of Operation output fields.
+type operationOutput struct {
+	Notices            []sqlstate.Error
+	sepgsqlAudit       []sepgsqlAuditDelivery // Command-owned until the winning Done detaches it under Session.Mu.
+	SepgsqlDebug       bool                   // Captured before authorization takes Session.Mu.
 	NonstandardStrings bool
-	DiscardRoleReset   authorization.RoleState  // nonzero Authenticated only during DISCARD ALL publication
-	ReplaySlot         ReplaySlot               // Restore and materialized population only; see operationReplay.
-	Analysis           AnalysisSlot             // Immutable after creation; see Host.NewOperation.
-	Restricted         *RestrictedInvocation    // Serial invocation environment, never session identity.
-	EffectiveUser      *EffectiveUserInvocation // Balanced routine-local actor; session_user stays unchanged.
+	DiscardRoleReset   authorization.RoleState // nonzero Authenticated only during DISCARD ALL publication
+}
+
+// operationInvocation is a data-only group of Operation invocation fields.
+type operationInvocation struct {
+	OriginTransaction ids.TxRef                // Immutable acquisition evidence, never transaction authority.
+	Definition        catalog.DefinitionReader // Scoped once-only DDL cooking, restored before evaluation.
+	LockWait          lock.TimeoutSlot         // queued lock request's SQL-deadline projection
+	EffectiveUser     *EffectiveUserInvocation // Balanced routine-local actor; session_user stays unchanged.
+}
+
+// Operation is pointer-owned; copying it is invalid. Done releases its lease once.
+type Operation struct {
+	Self             *Operation
+	Session          *Session
+	Ctx              context.Context
+	Lease            *StatementLease
+	NoticeThreshold  NoticeLevel
+	CommandAdmission bool
+	CommandSettings
+	ReplaySlot ReplaySlot            // Restore and materialized population only; see operationReplay.
+	Analysis   AnalysisSlot          // Immutable after creation; see Host.NewOperation.
+	Restricted *RestrictedInvocation // Serial invocation environment, never session identity.
+	operationRun
+	operationOutput
+	operationInvocation
 }
 
 func (s *Session) Token() ids.SessionToken { return s.SessionToken }
