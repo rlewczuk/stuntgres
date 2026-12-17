@@ -24,13 +24,9 @@ type FunctionStats interface {
 	End(completed bool)
 }
 
-// Host is everything the query runtime reaches above its own layer. Every
-// method is called without Engine.mu held; none returns an engine struct.
-// Runtime records store the host once (never per row); a detached record holds
-// an untyped nil host.
-type Host interface {
-	// Environment: read where the runtime reads them today, because a held
-	// cursor detaches the host between fetches.
+// environmentHost is the Environment capability: read where the runtime reads
+// them today, because a held cursor detaches the host between fetches.
+type environmentHost interface {
 	Context() context.Context
 	Environments() (sqltype.InputEnvironment, sqltype.OutputEnvironment)
 	// CaptureParallelEvaluation captures immutable facts before support can
@@ -41,30 +37,42 @@ type Host interface {
 	CTEInvocation() *CTEInvocation
 	// OpenNamedRelation resolves current invocation data, never retained rows.
 	OpenNamedRelation(name string, schema plan.QuerySchema) (*Source, error)
+}
 
-	// Row locks: lock waits and current row versions at grant time.
+// queryRowLockHost is the Row locks capability: lock waits and current row
+// versions at grant time.
+type queryRowLockHost interface {
 	AcquireQueryRow(leaf Leaf, row storage.RowVersion, mark plan.RowMark) (bool, error)
 	LatestQueryRow(leaf Leaf, candidate storage.RowVersion, hint int, mark plan.RowMark) (storage.RowVersion, bool, error)
 	QueryLocks() *LockContext
 	// CaptureTupleXmax captures detached presentation scalars outside metadata
 	// locks, readmitting the exact canonical header after manager inspection.
 	CaptureTupleXmax(ref ids.ObjectRef, rows []storage.RowVersion) ([]uint32, error)
+}
 
-	// Foreign owner: release the replacement read lock before external I/O;
-	// enlist the statement's foreign transaction participant.
+// foreignHost is the Foreign owner capability: release the replacement read
+// lock before external I/O; enlist the statement's foreign transaction
+// participant.
+type foreignHost interface {
 	ReleaseReplacementRead()
 	TouchForeignScan(ctx context.Context, source *ForeignQuerySource) error
 	EnlistForeign(ctx context.Context, source *ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error)
 	ForeignCharacteristics() (*catalog.ForeignTransactionCharacteristics, error)
 	AsyncAppendEnabled() bool
 	AdmittedPlannerMethods() settings.PlannerMethods
-	// Capture once at a reached search; row events touch only owner-local state.
+}
+
+// statisticsCaptureHost is the Statistics capability: capture once at a reached
+// search; row events touch only owner-local state.
+type statisticsCaptureHost interface {
 	CaptureIndexAccess(ids.ObjectRef) statistics.IndexAccess
 	CaptureRelationAccess(ids.ObjectRef) statistics.RelationAccess
+}
 
-	// Admission: the statement's routine admission authority and its
-	// original dependency manifest. Reads statement-owned fields only; fails
-	// once the statement has finished.
+// routineAdmissionHost is the Admission capability: the statement's routine
+// admission authority and its original dependency manifest. Reads
+// statement-owned fields only; fails once the statement has finished.
+type routineAdmissionHost interface {
 	RoutineAdmission() (RoutineAccess, []catalog.ExpressionDependency, error)
 	RoutineInvocationAuthority() (access.View, error)
 	EnterNativeRoutine(*catalog.Procedure) (sqltype.RoutineBodyToken, error)
@@ -75,6 +83,11 @@ type Host interface {
 	EnterNativeAggregateSupport(*catalog.Procedure, *catalog.Procedure) (sqltype.RoutineBodyToken, error)
 	EnterTypeIOCallback(catalog.TypeIOCallback) (sqltype.RoutineBodyToken, error)
 	EnterEncodingConversionCallback(catalog.EncodingConversionCallback) (sqltype.RoutineBodyToken, error)
+}
+
+// routineInitializationHost creates, validates, initializes and seals routine
+// initialization state for each invocation site.
+type routineInitializationHost interface {
 	EnterDirectRoutine(*catalog.Procedure, ids.ObjectRef) (sqltype.RoutineBodyToken, error)
 	InitializeDirectRoutine(RoutineInitialization, DirectRoutineInitializationSite) error
 	ValidateDirectRoutineInitialization(RoutineInitialization, DirectRoutineInitializationSite) error
@@ -87,18 +100,22 @@ type Host interface {
 	ValidateRoutineInitialization(RoutineInitialization, RoutineInitializationSite) (authorization.PrincipalRef, error)
 	ValidateRoutineInitializationOwner(RoutineInitialization, catalog.Read) error
 	SealRoutineInitialization(RoutineInitialization, catalog.Read) (ClosedRoutineInitialization, error)
+}
 
-	// Sequences: acquires the sequence lock, then reads the generator under
-	// Engine.mu.
+// sequenceHost is the Sequences capability: acquires the sequence lock, then
+// reads the generator under Engine.mu.
+type sequenceHost interface {
 	CompletePGSequence(ctx context.Context, ref ids.ObjectRef, row []sqltype.Value) error
+}
 
-	// Host-backed function nodes assert FunctionHost() to their declared Runtime
-	// and report their own detached error. Executor-owned runtimes, including
-	// Sequence, retain executor entry points; installed contrib evaluators assert
-	// their family's Runtime, declared beside them, on the live host. Runtime
-	// bodies take Engine.mu, read session state or have side effects (advisory
-	// locks, XID assignment, sequence calls, notices).
-
+// functionRuntimeHost is the function runtime capability. Host-backed function
+// nodes assert FunctionHost() to their declared Runtime and report their own
+// detached error. Executor-owned runtimes, including Sequence, retain executor
+// entry points; installed contrib evaluators assert their family's Runtime,
+// declared beside them, on the live host. Runtime bodies take Engine.mu, read
+// session state or have side effects (advisory locks, XID assignment, sequence
+// calls, notices).
+type functionRuntimeHost interface {
 	// FunctionHost returns the value host-backed function nodes assert to
 	// their declared Runtime: a pointer conversion, never an allocation or
 	// nil. Detached expr.Context.FunctionHost lookup returns nil instead.
@@ -113,6 +130,10 @@ type Host interface {
 	FunctionUUIDV1(multicast bool) ([16]byte, error)
 	FunctionBinaryConversion(source, destination int) (*sqltype.EncodingConversionHandler, error)
 	FunctionRegexExecution() *sqltype.PGRegexExecution
+}
+
+// routineInvocationHost invokes SQL routine bodies (plan.Runtime).
+type routineInvocationHost interface {
 	// plan.Runtime
 	InvokeSQLRoutine(
 		d *catalog.Procedure,
@@ -131,10 +152,30 @@ type Host interface {
 		assignmentPlanning, constantPlanning bool,
 		initialized RoutineInitializationCall,
 	) ([]sqltype.Value, error)
+}
 
+// presentationHost is the statement's presentation capability.
+type presentationHost interface {
 	// Presentation is the statement's formatter set: a pointer conversion,
 	// never an allocation or nil.
 	Presentation() PresentationFormatters
+}
+
+// Host is everything the query runtime reaches above its own layer. Every
+// method is called without Engine.mu held; none returns an engine struct.
+// Runtime records store the host once (never per row); a detached record holds
+// an untyped nil host.
+type Host interface {
+	environmentHost
+	queryRowLockHost
+	foreignHost
+	statisticsCaptureHost
+	routineAdmissionHost
+	routineInitializationHost
+	sequenceHost
+	functionRuntimeHost
+	routineInvocationHost
+	presentationHost
 }
 
 // PresentationFormatters are the nine sqltype output formatters. Each call
