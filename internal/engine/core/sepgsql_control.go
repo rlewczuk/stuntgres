@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"slices"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -143,68 +142,9 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 		return nil
 	}
 	oldView, newView := e.Catalog.Current(), e.Catalog.Read(next)
-	oldTargets, newTargets := sepgsqlTargets(oldView, false, false), sepgsqlTargets(newView, false, false)
-	compare := func(a, b ids.ObjectAddress) int {
-		if a.ClassID < b.ClassID {
-			return -1
-		}
-		if a.ClassID > b.ClassID {
-			return 1
-		}
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		if a.SubID < b.SubID {
-			return -1
-		}
-		if a.SubID > b.SubID {
-			return 1
-		}
-		return 0
-	}
-	// A newly labelable tombstone participates only when an actual association
-	// on either side requires transfer. Include its genuine opposite identity
-	// even without a label, so effective UnlabeledContext still needs consent.
-	var retired map[ids.ObjectAddress]struct{}
-	for _, view := range [...]catalog.Read{oldView, newView} {
-		for key := range view.State().SecurityLabels() {
-			if key.Provider != "selinux" || key.Object.SubID <= 0 {
-				continue
-			}
-			object := key.Object
-			object.SubID = 0
-			relation, ok := view.Relation(object)
-			if !ok || relation.IndexForAttribute(key.Object.SubID) >= 0 || catalog.SepgsqlClass(relation, key.Object.SubID) != "db_column" {
-				continue
-			}
-			if retired == nil {
-				retired = make(map[ids.ObjectAddress]struct{})
-			}
-			retired[key.Object] = struct{}{}
-		}
-	}
-	for address := range retired {
-		object := address
-		object.SubID = 0
-		for i, view := range [...]catalog.Read{oldView, newView} {
-			relation, ok := view.Relation(object)
-			if !ok || relation.IndexForAttribute(address.SubID) >= 0 || catalog.SepgsqlClass(relation, address.SubID) != "db_column" {
-				continue
-			}
-			if i == 0 {
-				oldTargets = append(oldTargets, address)
-			} else {
-				newTargets = append(newTargets, address)
-			}
-		}
-	}
-	if len(retired) != 0 {
-		slices.SortFunc(oldTargets, compare)
-		slices.SortFunc(newTargets, compare)
-	}
+	oldExtra, newExtra := sepgsqlRetiredColumnTargets(oldView, newView)
+	oldTargets := sepgsqlTargetList(oldView, false, false, oldExtra)
+	newTargets := sepgsqlTargetList(newView, false, false, newExtra)
 	// Walk the canonical actual target union, not just stored label rows:
 	// absent associations still carry UnlabeledContext and require consent.
 	for i, j := 0, 0; i < len(oldTargets) || j < len(newTargets); {
@@ -214,10 +154,10 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 		var target ids.ObjectAddress
 		oldPresent, newPresent := false, false
 		switch {
-		case j == len(newTargets) || i < len(oldTargets) && compare(oldTargets[i], newTargets[j]) < 0:
+		case j == len(newTargets) || i < len(oldTargets) && compareSepgsqlTarget(oldTargets[i], newTargets[j]) < 0:
 			target, oldPresent = oldTargets[i], true
 			i++
-		case i == len(oldTargets) || compare(oldTargets[i], newTargets[j]) > 0:
+		case i == len(oldTargets) || compareSepgsqlTarget(oldTargets[i], newTargets[j]) > 0:
 			target, newPresent = newTargets[j], true
 			j++
 		default:

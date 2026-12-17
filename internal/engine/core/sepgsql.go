@@ -97,7 +97,94 @@ func (e *Engine) InitializeSepgsqlSeedLabels() {
 		e.Catalog.State = next
 	}
 }
-func sepgsqlTargets(view catalog.Read, includePeerDatabases, restore bool) []ids.ObjectAddress {
+func compareSepgsqlTarget(a, b ids.ObjectAddress) int {
+	if a.ClassID < b.ClassID {
+		return -1
+	}
+	if a.ClassID > b.ClassID {
+		return 1
+	}
+	if a.ObjectID < b.ObjectID {
+		return -1
+	}
+	if a.ObjectID > b.ObjectID {
+		return 1
+	}
+	if a.SubID < b.SubID {
+		return -1
+	}
+	if a.SubID > b.SubID {
+		return 1
+	}
+	return 0
+}
+
+func compareSepgsqlRestoreTarget(a, b ids.ObjectAddress) int {
+	phase := func(address ids.ObjectAddress) int {
+		switch address.ClassID {
+		case ids.DatabaseClassID:
+			return 0
+		case ids.NamespaceClassID:
+			return 1
+		case ids.RelationClassID:
+			if address.SubID == 0 {
+				return 2
+			}
+			return 3
+		default:
+			return 4
+		}
+	}
+	if rankA, rankB := phase(a), phase(b); rankA != rankB {
+		return rankA - rankB
+	}
+	return compareSepgsqlTarget(a, b)
+}
+
+// sepgsqlRetiredColumnTargets collects candidate addresses from stored
+// selinux labels in both catalog reads, then independently keeps each address
+// that names a non-live db_column in the old and new views.
+func sepgsqlRetiredColumnTargets(oldView, newView catalog.Read) (oldExtra, newExtra []ids.ObjectAddress) {
+	// A newly labelable tombstone participates only when an actual association
+	// on either side requires transfer. Include its genuine opposite identity
+	// even without a label, so effective UnlabeledContext still needs consent.
+	var retired map[ids.ObjectAddress]struct{}
+	for _, view := range [...]catalog.Read{oldView, newView} {
+		for key := range view.State().SecurityLabels() {
+			if key.Provider != "selinux" || key.Object.SubID <= 0 {
+				continue
+			}
+			object := key.Object
+			object.SubID = 0
+			relation, ok := view.Relation(object)
+			if !ok || relation.IndexForAttribute(key.Object.SubID) >= 0 || catalog.SepgsqlClass(relation, key.Object.SubID) != "db_column" {
+				continue
+			}
+			if retired == nil {
+				retired = make(map[ids.ObjectAddress]struct{})
+			}
+			retired[key.Object] = struct{}{}
+		}
+	}
+	for address := range retired {
+		object := address
+		object.SubID = 0
+		for i, view := range [...]catalog.Read{oldView, newView} {
+			relation, ok := view.Relation(object)
+			if !ok || relation.IndexForAttribute(address.SubID) >= 0 || catalog.SepgsqlClass(relation, address.SubID) != "db_column" {
+				continue
+			}
+			if i == 0 {
+				oldExtra = append(oldExtra, address)
+			} else {
+				newExtra = append(newExtra, address)
+			}
+		}
+	}
+	return oldExtra, newExtra
+}
+
+func sepgsqlTargetList(view catalog.Read, includePeerDatabases, restore bool, extra []ids.ObjectAddress) []ids.ObjectAddress {
 	var targets []ids.ObjectAddress
 	for address, d := range view.Descriptors() {
 		if catalog.SepgsqlClass(d, 0) == "" {
@@ -127,49 +214,25 @@ func sepgsqlTargets(view catalog.Read, includePeerDatabases, restore bool) []ids
 			}
 		}
 	}
-	slices.SortFunc(targets, func(a, b ids.ObjectAddress) int {
-		if restore {
-			phase := func(address ids.ObjectAddress) int {
-				switch address.ClassID {
-				case ids.DatabaseClassID:
-					return 0
-				case ids.NamespaceClassID:
-					return 1
-				case ids.RelationClassID:
-					if address.SubID == 0 {
-						return 2
-					}
-					return 3
-				default:
-					return 4
-				}
-			}
-			if rankA, rankB := phase(a), phase(b); rankA != rankB {
-				return rankA - rankB
-			}
-		} else {
-			if a.ClassID < b.ClassID {
-				return -1
-			}
-			if a.ClassID > b.ClassID {
-				return 1
-			}
+	for _, address := range extra {
+		object := address
+		object.SubID = 0
+		relation, ok := view.Relation(object)
+		if !ok || relation.IndexForAttribute(address.SubID) >= 0 || catalog.SepgsqlClass(relation, address.SubID) != "db_column" {
+			continue
 		}
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		if a.SubID < b.SubID {
-			return -1
-		}
-		if a.SubID > b.SubID {
-			return 1
-		}
-		return 0
-	})
+		targets = append(targets, address)
+	}
+	compare := compareSepgsqlTarget
+	if restore {
+		compare = compareSepgsqlRestoreTarget
+	}
+	slices.SortFunc(targets, compare)
 	return targets
+}
+
+func sepgsqlTargets(view catalog.Read, includePeerDatabases, restore bool) []ids.ObjectAddress {
+	return sepgsqlTargetList(view, includePeerDatabases, restore, nil)
 }
 func StageSepgsqlRelabel(auth AuthorizationView, stage *CatalogStage, address ids.ObjectAddress, text string, remove bool) error {
 	policy := stage.Owner.Sepgsql
