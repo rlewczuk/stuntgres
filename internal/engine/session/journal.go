@@ -12,6 +12,52 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+type journalCatalog struct {
+	Names             map[ids.NameKey]ids.ObjectAddress
+	DefaultACLs       RecordOverlay[catalog.DefaultACLKey, *catalog.DefaultACLRecord]
+	InitialPrivileges RecordOverlay[ids.ObjectAddress, *catalog.InitialPrivilegeRecord]
+	SecurityLabels    RecordOverlay[catalog.SecurityLabelKey, *catalog.SecurityLabelRecord]
+	Dependencies      []DependencyObservation
+	// Immutable descriptor-edit history: one shared node per RecordDescriptor
+	// write and the number of distinct descriptor addresses it covers.
+	descriptorEdits    *descriptorEdit
+	descriptorEditKeys int
+}
+
+type journalStorage struct {
+	Generators map[ids.ObjectAddress]*storage.SequenceGenerator
+	// Deferred genuine tuple debris retains its exact heap incarnation until
+	// owner disposal, without invalidating this journal's own storage fences.
+	DiscardedHeaps []HeapDiscard
+	Indexes        IndexSlot
+	Statistics     map[ids.ObjectAddress]StatisticsChange
+}
+
+type journalRoles struct {
+	RolesBase    *access.RoleRecord
+	Roles        *access.RoleRecord
+	RetiredRoles map[authorization.PrincipalRef]struct{}
+}
+
+type journalCache struct {
+	// Engine.mu protects direct cache access. cacheMu also serializes cache
+	// updates with detached Clone, without covering any slot Clone callback.
+	CachedBase       *catalog.State
+	Cached           catalog.Read
+	CatalogIndexMemo CatalogIndexMemoSlot // Engine.Mu; core's frontier memo for the journal's private pair.
+	cacheMu          *sync.Mutex
+}
+
+type journalFlags struct {
+	ParameterWritten     bool
+	ParameterIncarnation uint64
+	Fences               []Fence // Feature commit preconditions, in recording order.
+	RawDatabaseDML       bool
+	Enum                 EnumSlot
+	Domain               DomainSlot
+	DomainChanged        bool
+}
+
 // Journal is a transaction's private catalog overlay: transactional
 // descriptors, row shapes and generators. Original descriptors and name
 // bindings are commit preconditions, not undo data.
@@ -20,41 +66,14 @@ import (
 // writes a Clone and installs it, and savepoint marks keep older journals.
 // The root engine validates and publishes it under Engine.mu.
 type Journal struct {
-	ParameterWritten     bool
-	ParameterIncarnation uint64
-	Originals            map[ids.ObjectAddress]catalog.Descriptor
-	Descriptors          map[ids.ObjectAddress]catalog.Descriptor
-	Names                map[ids.NameKey]ids.ObjectAddress
-	DefaultACLs          RecordOverlay[catalog.DefaultACLKey, *catalog.DefaultACLRecord]
-	InitialPrivileges    RecordOverlay[ids.ObjectAddress, *catalog.InitialPrivilegeRecord]
-	SecurityLabels       RecordOverlay[catalog.SecurityLabelKey, *catalog.SecurityLabelRecord]
-	Generators           map[ids.ObjectAddress]*storage.SequenceGenerator
-	Storage              map[ids.ObjectAddress]StorageChange
-	// Deferred genuine tuple debris retains its exact heap incarnation until
-	// owner disposal, without invalidating this journal's own storage fences.
-	DiscardedHeaps []HeapDiscard
-	Dependencies   []DependencyObservation
-	// Engine.mu protects direct cache access. cacheMu also serializes cache
-	// updates with detached Clone, without covering any slot Clone callback.
-	CachedBase       *catalog.State
-	Cached           catalog.Read
-	CatalogIndexMemo any // Engine.Mu; core's frontier memo for the journal's private pair.
-	cacheMu          *sync.Mutex
-	Enum             EnumSlot
-	RolesBase        *access.RoleRecord
-	Roles            *access.RoleRecord
-	RetiredRoles     map[authorization.PrincipalRef]struct{}
-	Fences           []Fence // Feature commit preconditions, in recording order.
-	Domain           DomainSlot
-	DomainChanged    bool
-	RawDatabaseDML   bool
-	Indexes          IndexSlot
-	Statistics       map[ids.ObjectAddress]StatisticsChange
-
-	// Immutable descriptor-edit history: one shared node per RecordDescriptor
-	// write and the number of distinct descriptor addresses it covers.
-	descriptorEdits    *descriptorEdit
-	descriptorEditKeys int
+	Originals   map[ids.ObjectAddress]catalog.Descriptor
+	Descriptors map[ids.ObjectAddress]catalog.Descriptor
+	Storage     map[ids.ObjectAddress]StorageChange
+	journalCatalog
+	journalStorage
+	journalRoles
+	journalCache
+	journalFlags
 }
 
 // StorageChange is a relation's private storage in the journal.
@@ -122,9 +141,13 @@ func NewJournal() *Journal {
 		Journal: Journal{
 			Originals:   map[ids.ObjectAddress]catalog.Descriptor{},
 			Descriptors: map[ids.ObjectAddress]catalog.Descriptor{},
-			Names:       map[ids.NameKey]ids.ObjectAddress{},
-			Generators:  map[ids.ObjectAddress]*storage.SequenceGenerator{},
 			Storage:     map[ids.ObjectAddress]StorageChange{},
+			journalCatalog: journalCatalog{
+				Names: map[ids.NameKey]ids.ObjectAddress{},
+			},
+			journalStorage: journalStorage{
+				Generators: map[ids.ObjectAddress]*storage.SequenceGenerator{},
+			},
 		},
 	}
 	n.Journal.cacheMu = &n.cache
@@ -142,57 +165,96 @@ func (c *Journal) Clone() *Journal {
 	if c == nil {
 		return n
 	}
-	n.ParameterWritten, n.ParameterIncarnation = c.ParameterWritten, c.ParameterIncarnation
-	n.DiscardedHeaps = c.DiscardedHeaps[:len(c.DiscardedHeaps):len(c.DiscardedHeaps)]
-	n.DefaultACLs = c.DefaultACLs.clone()
-	n.InitialPrivileges = c.InitialPrivileges.clone()
-	n.SecurityLabels = c.SecurityLabels.clone()
-	if c.Enum != nil {
-		n.Enum = c.Enum.Clone()
-	}
 	for a, d := range c.Originals {
 		n.Originals[a] = d
 	}
 	for a, d := range c.Descriptors {
 		n.Descriptors[a] = d
 	}
-	for k, a := range c.Names {
-		n.Names[k] = a
-	}
-	for a, g := range c.Generators {
-		n.Generators[a] = g
-	}
 	for a, shape := range c.Storage {
 		n.Storage[a] = shape
 	}
-	for a, change := range c.Statistics {
-		if n.Statistics == nil {
-			n.Statistics = make(map[ids.ObjectAddress]StatisticsChange, len(c.Statistics))
-		}
-		n.Statistics[a] = change
+	n.journalCatalog = cloneJournalCatalog(c)
+	n.journalStorage = cloneJournalStorage(c)
+	n.journalRoles = cloneJournalRoles(c)
+	n.journalCache = cloneJournalCache(c, n.cacheMu)
+	n.journalFlags = cloneJournalFlags(c)
+	return n
+}
+
+func cloneJournalCatalog(c *Journal) journalCatalog {
+	cat := journalCatalog{
+		Names:              make(map[ids.NameKey]ids.ObjectAddress, len(c.Names)),
+		DefaultACLs:        c.DefaultACLs.clone(),
+		InitialPrivileges:  c.InitialPrivileges.clone(),
+		SecurityLabels:     c.SecurityLabels.clone(),
+		Dependencies:       append([]DependencyObservation(nil), c.Dependencies...),
+		descriptorEdits:    c.descriptorEdits,
+		descriptorEditKeys: c.descriptorEditKeys,
+	}
+	for k, a := range c.Names {
+		cat.Names[k] = a
+	}
+	return cat
+}
+
+func cloneJournalStorage(c *Journal) journalStorage {
+	s := journalStorage{
+		Generators:     make(map[ids.ObjectAddress]*storage.SequenceGenerator, len(c.Generators)),
+		DiscardedHeaps: c.DiscardedHeaps[:len(c.DiscardedHeaps):len(c.DiscardedHeaps)],
+	}
+	for a, g := range c.Generators {
+		s.Generators[a] = g
 	}
 	if c.Indexes != nil {
-		n.Indexes = c.Indexes.Clone()
+		s.Indexes = c.Indexes.Clone()
 	}
-	n.Dependencies = append(n.Dependencies, c.Dependencies...)
-	n.RolesBase, n.Roles = c.RolesBase, c.Roles
-	if len(c.RetiredRoles) != 0 {
-		n.RetiredRoles = make(map[authorization.PrincipalRef]struct{}, len(c.RetiredRoles))
-		for ref := range c.RetiredRoles {
-			n.RetiredRoles[ref] = struct{}{}
+	if len(c.Statistics) != 0 {
+		s.Statistics = make(map[ids.ObjectAddress]StatisticsChange, len(c.Statistics))
+		for a, change := range c.Statistics {
+			s.Statistics[a] = change
 		}
 	}
-	n.DomainChanged = c.DomainChanged
-	n.RawDatabaseDML = c.RawDatabaseDML
-	n.Fences = append(n.Fences, c.Fences...)
-	if c.Domain != nil {
-		n.Domain = c.Domain.Clone()
+	return s
+}
+
+func cloneJournalRoles(c *Journal) journalRoles {
+	r := journalRoles{RolesBase: c.RolesBase, Roles: c.Roles}
+	if len(c.RetiredRoles) != 0 {
+		r.RetiredRoles = make(map[authorization.PrincipalRef]struct{}, len(c.RetiredRoles))
+		for ref := range c.RetiredRoles {
+			r.RetiredRoles[ref] = struct{}{}
+		}
 	}
+	return r
+}
+
+func cloneJournalCache(c *Journal, cacheMu *sync.Mutex) journalCache {
 	c.lockPrivateRead()
-	n.CachedBase, n.Cached, n.CatalogIndexMemo = c.CachedBase, c.Cached, c.CatalogIndexMemo
-	c.unlockPrivateRead()
-	n.descriptorEdits, n.descriptorEditKeys = c.descriptorEdits, c.descriptorEditKeys
-	return n
+	defer c.unlockPrivateRead()
+	return journalCache{
+		CachedBase:       c.CachedBase,
+		Cached:           c.Cached,
+		CatalogIndexMemo: c.CatalogIndexMemo,
+		cacheMu:          cacheMu,
+	}
+}
+
+func cloneJournalFlags(c *Journal) journalFlags {
+	f := journalFlags{
+		ParameterWritten:     c.ParameterWritten,
+		ParameterIncarnation: c.ParameterIncarnation,
+		Fences:               append([]Fence(nil), c.Fences...),
+		RawDatabaseDML:       c.RawDatabaseDML,
+		DomainChanged:        c.DomainChanged,
+	}
+	if c.Enum != nil {
+		f.Enum = c.Enum.Clone()
+	}
+	if c.Domain != nil {
+		f.Domain = c.Domain.Clone()
+	}
+	return f
 }
 
 // The cache lock is a leaf: never acquire an owner/engine lock or invoke a
@@ -210,15 +272,15 @@ func (c *Journal) unlockPrivateRead() {
 	}
 }
 
-// LoadCatalogIndexMemo returns the journal's opaque catalog index frontier memo.
-func (c *Journal) LoadCatalogIndexMemo() any {
+// LoadCatalogIndexMemo returns the journal's catalog index frontier memo.
+func (c *Journal) LoadCatalogIndexMemo() CatalogIndexMemoSlot {
 	c.lockPrivateRead()
 	defer c.unlockPrivateRead()
 	return c.CatalogIndexMemo
 }
 
-// StoreCatalogIndexMemo replaces the journal's opaque catalog index frontier memo.
-func (c *Journal) StoreCatalogIndexMemo(memo any) {
+// StoreCatalogIndexMemo replaces the journal's catalog index frontier memo.
+func (c *Journal) StoreCatalogIndexMemo(memo CatalogIndexMemoSlot) {
 	c.lockPrivateRead()
 	defer c.unlockPrivateRead()
 	c.CatalogIndexMemo = memo

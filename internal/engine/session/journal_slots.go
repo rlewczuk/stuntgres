@@ -31,3 +31,9 @@ type IndexSlot interface {
 	Clone() IndexSlot
 	Forget(ids.ObjectAddress)
 }
+
+// CatalogIndexMemoSlot holds the journal's opaque catalog index frontier memo
+// (catalog). Only *catalogrt.Frontier is stored in production.
+type CatalogIndexMemoSlot interface {
+	CatalogIndexMemoSlot()
+}

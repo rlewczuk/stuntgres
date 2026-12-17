@@ -59,6 +59,9 @@ func (f *Frontier) Key() FrontierKey {
 	return f.key
 }
 
+// CatalogIndexMemoSlot marks *Frontier as a session journal catalog index memo.
+func (*Frontier) CatalogIndexMemoSlot() {}
+
 // CellLocked returns the memoized cell for oid when its extra key (peers for
 // pg_shdepend or statistics metadata pointers for pg_statistic_ext_data) still
 // matches; nil otherwise. Caller holds Engine.Mu.
