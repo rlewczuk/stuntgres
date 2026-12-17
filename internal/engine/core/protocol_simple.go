@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -81,27 +80,21 @@ func (s *StatementScope) ExecuteProtocolSimple(
 				return result, nil
 			}
 			env := rows.OutputEnvironment()
-			env.Transport = s.Op.EffectiveSettings().ClientEncoding()
-			env.XMLNotice = func(d sqlstate.Error) { s.Op.EmitNotice(session.LevelWarning, d) }
-			if s.Engine().Sepgsql != nil {
-				if outputCodec == nil {
-					e := s.Engine()
-					e.Mu.Lock()
-					auth, captureErr := e.AuthorizationLocked(s.Op)
-					e.Mu.Unlock()
-					if captureErr != nil {
-						return result, captureErr
-					}
-					outputCodec = &exec.Context{EvalStatement: exec.EvalStatement{Context: s.executionContext(), Host: HostOf(s), Catalog: auth.Catalog}}
+			if s.Engine().Sepgsql != nil && outputCodec == nil {
+				e := s.Engine()
+				e.Mu.Lock()
+				auth, captureErr := e.AuthorizationLocked(s.Op)
+				e.Mu.Unlock()
+				if captureErr != nil {
+					return result, captureErr
 				}
-				env.TypeIO = outputCodec
-				env.Conversion = outputCodec
+				outputCodec = &exec.Context{EvalStatement: exec.EvalStatement{Context: s.executionContext(), Host: HostOf(s), Catalog: auth.Catalog}}
 			}
-			fields, scratch, err = session.EncodeProtocolRow(s.Op.Context(), values, nil, env, fields, scratch)
+			fields, scratch, err = s.encodeProtocolRow(values, env, fields, scratch, protocolRowEncoding{
+				context: s.Op.Context(),
+				codec:   outputCodec,
+			})
 			if err != nil {
-				return result, err
-			}
-			if err = s.validateCodecOutput(); err != nil {
 				return result, err
 			}
 			if err = s.protocolSimpleIO(func() error { return row(fields) }); err != nil {

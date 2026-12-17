@@ -158,26 +158,29 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		return session.ProtocolField{}, sqlstate.New("08P01", fmt.Sprintf("function call message contains %d argument formats but %d arguments", len(formats), count))
 	}
 	var log session.ProtocolContext
-	if err = session.ImportProtocolParameters(
+	decorate := func(e error, log session.ProtocolContext, formal analyze.ParameterInfo, input session.ProtocolInput, env sqltype.InputEnvironment) error {
+		var diagnostic *sqlstate.Error
+		// Only the whole-buffer check names the argument; a receive function's
+		// own 22P03 keeps its PostgreSQL wording.
+		if errors.As(e, &diagnostic) && diagnostic.Code == "22P03" && diagnostic.Message == "incorrect binary data format" {
+			copy := *diagnostic
+			copy.Message = fmt.Sprintf("incorrect binary data format in function argument %d", len(log.Parameters))
+			return &copy
+		}
+		return e
+	}
+	if err = importProtocolParameters(
 		evaluation.Context,
 		s.Output,
 		input,
 		formats,
-		formal.Count,
-		formal.Types,
+		formal,
 		evaluation.Parameters,
 		evaluation.FunctionInput(),
 		&log,
 		session.ProtocolFunctionInput,
+		decorate,
 	); err != nil {
-		var diagnostic *sqlstate.Error
-		// Only the whole-buffer check names the argument; a receive function's
-		// own 22P03 keeps its PostgreSQL wording.
-		if errors.As(err, &diagnostic) && diagnostic.Code == "22P03" && diagnostic.Message == "incorrect binary data format" {
-			copy := *diagnostic
-			copy.Message = fmt.Sprintf("incorrect binary data format in function argument %d", len(log.Parameters))
-			err = &copy
-		}
 		return session.ProtocolField{}, err
 	}
 	format, err := input.Uint16()
@@ -211,16 +214,12 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 	output.Regclass, output.Regtype, output.Regproc, output.Regrole = rows, rows, rows, rows
 	output.Operator, output.Regcollation, output.Regnamespace, output.RegTS = rows, rows, rows, rows
 	output.ACLItem = rows
-	if e.Sepgsql != nil {
-		output.TypeIO, output.Conversion = &evaluation, &evaluation
-	}
-	output.Transport = s.Op.EffectiveSettings().ClientEncoding()
-	output.XMLNotice = func(d sqlstate.Error) { s.Op.EmitNotice(session.LevelWarning, d) }
-	fields, _, err := session.EncodeProtocolRow(s.Op.Context(), rows.Values, []int16{int16(format)}, output, nil, nil)
+	fields, _, err := s.encodeProtocolRow(rows.Values, output, nil, nil, protocolRowEncoding{
+		context: s.Op.Context(),
+		formats: []int16{int16(format)},
+		codec:   &evaluation,
+	})
 	if err != nil {
-		return session.ProtocolField{}, err
-	}
-	if err = s.validateCodecOutput(); err != nil {
 		return session.ProtocolField{}, err
 	}
 	return fields[0], nil

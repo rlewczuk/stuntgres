@@ -186,23 +186,12 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 		if xmlInput, ok := env.XMLInput.(session.XMLInput); ok {
 			env.XMLInput = xmlInput.WithPortal(name)
 		}
-		if e := session.ImportProtocolParameters(
-			s.Op.Context(),
-			s.Output,
-			input,
-			formats,
-			formal.Count,
-			formal.Types,
-			frame,
-			env,
-			&p.context,
-			session.ProtocolBindInput,
-		); e != nil {
+		decorate := func(e error, log session.ProtocolContext, formal analyze.ParameterInfo, input session.ProtocolInput, env sqltype.InputEnvironment) error {
 			var diagnostic *sqlstate.Error
 			if errors.As(e, &diagnostic) {
 				copy := *diagnostic
-				slot := len(p.context.Parameters)
-				if slot == 0 || p.context.Parameters[slot-1].Decoded {
+				slot := len(log.Parameters)
+				if slot == 0 || log.Parameters[slot-1].Decoded {
 					slot++
 				}
 				// Only the whole-buffer check names the parameter; a receive
@@ -215,8 +204,8 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 					label = fmt.Sprintf("portal \"%s\"", name)
 				}
 				context := fmt.Sprintf("%s parameter $%d", label, slot)
-				if slot <= len(p.context.Parameters) {
-					parameter := p.context.Parameters[slot-1]
+				if slot <= len(log.Parameters) {
+					parameter := log.Parameters[slot-1]
 					if parameter.Format == 0 && parameter.TextInput && !parameter.Null && copy.Code != "22021" {
 						if len(parameter.Bytes) == 0 {
 							context += " = ''"
@@ -237,6 +226,20 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 				}
 				return sqlstate.InputDiagnostic(e, &copy)
 			}
+			return e
+		}
+		if e := importProtocolParameters(
+			s.Op.Context(),
+			s.Output,
+			input,
+			formats,
+			formal,
+			frame,
+			env,
+			&p.context,
+			session.ProtocolBindInput,
+			decorate,
+		); e != nil {
 			return e
 		}
 		var e error
@@ -568,21 +571,15 @@ func (s *StatementScope) executeProtocolPortal(
 		if err = s.captureProtocolOutput(p.outputRows, values, catalog); err != nil {
 			return out, err
 		}
-		output := p.outputRows.Output
-		output.Transport = s.Op.EffectiveSettings().ClientEncoding()
-		output.XMLNotice = func(d sqlstate.Error) { s.Op.EmitNotice(session.LevelWarning, d) }
-		if s.Engine().Sepgsql != nil {
-			if outputCodec == nil {
-				outputCodec = &exec.Context{EvalStatement: exec.EvalStatement{Context: pullContext, Host: HostOf(s), Catalog: catalog}}
-			}
-			output.TypeIO = outputCodec
-			output.Conversion = outputCodec
+		if s.Engine().Sepgsql != nil && outputCodec == nil {
+			outputCodec = &exec.Context{EvalStatement: exec.EvalStatement{Context: pullContext, Host: HostOf(s), Catalog: catalog}}
 		}
-		fields, scratch, err = session.EncodeProtocolRow(s.Op.Context(), values, p.formats, output, fields, scratch)
+		fields, scratch, err = s.encodeProtocolRow(values, p.outputRows.Output, fields, scratch, protocolRowEncoding{
+			context: s.Op.Context(),
+			formats: p.formats,
+			codec:   outputCodec,
+		})
 		if err != nil {
-			return out, err
-		}
-		if err = s.validateCodecOutput(); err != nil {
 			return out, err
 		}
 		if err = s.reserveCopy(); err != nil {
