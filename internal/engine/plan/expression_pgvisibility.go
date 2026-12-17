@@ -30,14 +30,14 @@ func (n InstalledPgvisibilityExpr) Eval(ctx expr.Context) (sqltype.Value, error)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pg_visibility runtime")
 	}
-	return runtime.EvalPgvisibility(n)
+	return runtime.Pgvisibility().EvalPgvisibility(n)
 }
 func (n InstalledPgvisibilityExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pg_visibility source runtime")
 	}
-	return runtime.OpenPgvisibility(n)
+	return runtime.Pgvisibility().OpenPgvisibility(n)
 }
 func (n InstalledPgvisibilityExpr) ScalarSourceOutName() string {
 	if !n.Kind.Check() {
@@ -55,7 +55,7 @@ func (n InstalledPgvisibilityExpr) AdvanceSource(ctx context.Context, evaluation
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing visibility source authority")
 	}
-	return runtime.AdvancePgvisibility(n, ctx, cursor)
+	return runtime.Pgvisibility().AdvancePgvisibility(n, ctx, cursor)
 }
 func (n InstalledPgvisibilityExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

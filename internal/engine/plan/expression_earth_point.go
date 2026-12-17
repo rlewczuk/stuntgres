@@ -32,7 +32,7 @@ func (e InstalledEarthPointExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().EvalInstalledEarthPoint(e)
+	return runtime.Installed().Scalar().EvalInstalledEarthPoint(e)
 }
 func (e InstalledEarthPointExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	n, err := e.EarthPoint.Rebuild(info, children)

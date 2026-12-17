@@ -27,8 +27,11 @@ this capability, never a concrete executor context. `BeginEvaluation` checks
 context, wires active domain checks, then checks cancellation in defined order.
 Runtime methods read current frames/parameters and run selected typed operations.
 Hot paths pass scalar arguments rather than copying whole nodes per row.
-`InstalledRuntime`, returned by `Runtime.Installed`, is the per-wrapper evaluation
-contract: the Eval, Open and Advance methods that extension nodes call on it.
+`InstalledRuntime`, returned by `Runtime.Installed`, is the extension-node bridge:
+its `Scalar`, `Dblink`, `Pageinspect`, `PgBuffercache`, `PgFreespace`,
+`PgStatStatements`, `Pgvisibility` and `PostgresFDW` accessors return the
+per-family evaluation contracts: the Eval, Open and Advance methods that
+extension nodes call on them.
 
 ## Invariants
 

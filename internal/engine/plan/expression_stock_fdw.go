@@ -50,7 +50,7 @@ func (n StockFDWExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing stock FDW runtime")
 	}
-	return runtime.EvalStockFDW(n)
+	return runtime.Scalar().EvalStockFDW(n)
 }
 func (n StockFDWExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

@@ -35,7 +35,7 @@ func (n InstalledDblinkConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, er
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime")
 	}
-	return runtime.EvalDblinkConnection(n)
+	return runtime.Dblink().EvalDblinkConnection(n)
 }
 func (n InstalledDblinkConnectionExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

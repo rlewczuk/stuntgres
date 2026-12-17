@@ -237,7 +237,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		}
 	}
 	if crypto, ok := node.(plan.InstalledCryptoExpr); ok {
-		if err := c.Installed().InitializePgcrypto(crypto.Procedure, crypto.Ref); err != nil {
+		if err := c.Installed().Scalar().InitializePgcrypto(crypto.Procedure, crypto.Ref); err != nil {
 			return err
 		}
 	}

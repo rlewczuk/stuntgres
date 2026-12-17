@@ -40,7 +40,7 @@ func (n InstalledXML2Expr) Eval(c expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed xml2 runtime")
 	}
-	return runtime.EvalXML2(n)
+	return runtime.Scalar().EvalXML2(n)
 }
 
 func (n InstalledXML2Expr) PreflightFold() expr.Preflight {

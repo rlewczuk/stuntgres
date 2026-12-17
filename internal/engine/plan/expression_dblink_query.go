@@ -52,7 +52,7 @@ func (n InstalledDblinkQueryExpr) OpenSource(ctx expr.Context) (expr.SourceCurso
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink query runtime")
 	}
-	return runtime.OpenDblinkQuery(n)
+	return runtime.Dblink().OpenDblinkQuery(n)
 }
 
 func (n InstalledDblinkQueryExpr) sameCall(o InstalledDblinkQueryExpr) bool {

@@ -44,14 +44,14 @@ func (n InstalledPgStatStatementsExpr) OpenSource(ctx expr.Context) (expr.Source
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed statement statistics runtime")
 	}
-	return runtime.OpenPgStatStatements(n)
+	return runtime.PgStatStatements().OpenPgStatStatements(n)
 }
 func (n InstalledPgStatStatementsExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed statement statistics runtime")
 	}
-	return runtime.EvalPgStatStatements(n)
+	return runtime.PgStatStatements().EvalPgStatStatements(n)
 }
 func (n InstalledPgStatStatementsExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgStatStatementsExpr)

@@ -44,7 +44,7 @@ func (n InstalledDblinkGetPkeyExpr) OpenSource(ctx expr.Context) (expr.SourceCur
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink_get_pkey runtime")
 	}
-	return runtime.OpenDblinkGetPkey(n)
+	return runtime.Dblink().OpenDblinkGetPkey(n)
 }
 func (n InstalledDblinkGetPkeyExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
@@ -55,7 +55,7 @@ func (n InstalledDblinkGetPkeyExpr) AdvanceSource(ctx context.Context, evaluatio
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing dblink source authority")
 	}
-	return runtime.AdvanceDblinkGetPkey(n, ctx, cursor)
+	return runtime.Dblink().AdvanceDblinkGetPkey(n, ctx, cursor)
 }
 func (n InstalledDblinkGetPkeyExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledDblinkGetPkeyExpr)

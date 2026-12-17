@@ -28,7 +28,7 @@ func (n InstalledPgstattupleStatsExpr) Eval(ctx expr.Context) (sqltype.Value, er
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pgstatindex runtime")
 	}
-	return runtime.EvalPgstattupleStats(n)
+	return runtime.Scalar().EvalPgstattupleStats(n)
 }
 func (n InstalledPgstattupleStatsExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

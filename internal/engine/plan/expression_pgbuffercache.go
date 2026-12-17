@@ -39,7 +39,7 @@ func (n InstalledPgBuffercacheExpr) OpenSource(ctx expr.Context) (expr.SourceCur
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pg_buffercache runtime")
 	}
-	return runtime.OpenPgBuffercache(n)
+	return runtime.PgBuffercache().OpenPgBuffercache(n)
 }
 func (n InstalledPgBuffercacheExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
@@ -50,7 +50,7 @@ func (n InstalledPgBuffercacheExpr) AdvanceSource(ctx context.Context, evaluatio
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pg_buffercache source authority")
 	}
-	return runtime.AdvancePgBuffercache(n, ctx, cursor)
+	return runtime.PgBuffercache().AdvancePgBuffercache(n, ctx, cursor)
 }
 func (n InstalledPgBuffercacheExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgBuffercacheExpr)

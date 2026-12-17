@@ -84,7 +84,7 @@ func (e ExtensionPathsExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, err
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	values, err := runtime.Installed().OpenExtensionPaths(e)
+	values, err := runtime.Installed().Scalar().OpenExtensionPaths(e)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

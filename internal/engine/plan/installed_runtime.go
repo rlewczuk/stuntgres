@@ -9,10 +9,24 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// InstalledRuntime is what extension nodes ask of the executor: per node, the Eval, Open and
-// Advance it cannot do from its kernel alone. One group per node, in node-name order.
-// Runtime.Installed returns it; the engine's evaluation context is its only implementation.
+// InstalledRuntime is what extension nodes ask of the executor, grouped by
+// extension family: each accessor returns the per-node Eval, Open and Advance
+// methods of one family. Runtime.Installed returns it; the engine's evaluation
+// context is its only implementation.
 type InstalledRuntime interface {
+	Scalar() InstalledScalarRuntime
+	Dblink() InstalledDblinkRuntime
+	Pageinspect() InstalledPageinspectRuntime
+	PgBuffercache() InstalledPgBuffercacheRuntime
+	PgFreespace() InstalledPgFreespaceRuntime
+	PgStatStatements() InstalledPgStatStatementsRuntime
+	Pgvisibility() InstalledPgvisibilityRuntime
+	PostgresFDW() InstalledPostgresFDWRuntime
+}
+
+// InstalledScalarRuntime is the per-wrapper contract of the installed scalar
+// and other single-family extension nodes.
+type InstalledScalarRuntime interface {
 	OpenExtensionPaths(ExtensionPathsExpr) ([]sqltype.Value, error)
 
 	EvalInsertUsername(InsertUsernameExpr) (sqltype.Value, error)
@@ -29,6 +43,29 @@ type InstalledRuntime interface {
 
 	EvalInstalledCubeSpatial(InstalledCubeSpatialExpr) (sqltype.Value, error)
 
+	EvalInstalledEarthPoint(InstalledEarthPointExpr) (sqltype.Value, error)
+
+	EvalInstalledSegInterval(InstalledSegIntervalExpr) (sqltype.Value, error)
+
+	EvalInstalledText(InstalledTextExpr) (sqltype.Value, error)
+
+	EvalXML2(InstalledXML2Expr) (sqltype.Value, error)
+
+	EvalStockFDW(StockFDWExpr) (sqltype.Value, error)
+
+	EvalPgPrewarm(InstalledPgPrewarmExpr) (sqltype.Value, error)
+
+	EvalPgStatStatementsReset(InstalledPgStatStatementsResetExpr) (sqltype.Value, error)
+
+	EvalPgstattuple(InstalledPgstattupleExpr) (sqltype.Value, error)
+
+	EvalPgstattupleStats(InstalledPgstattupleStatsExpr) (sqltype.Value, error)
+
+	EvalPgsurgery(InstalledPgsurgeryExpr) (sqltype.Value, error)
+}
+
+// InstalledDblinkRuntime is the per-wrapper contract of dblink nodes.
+type InstalledDblinkRuntime interface {
 	EvalDblinkAsync(InstalledDblinkAsyncExpr) (sqltype.Value, error)
 
 	EvalDblinkBuildSQLDelete(InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error)
@@ -48,13 +85,17 @@ type InstalledRuntime interface {
 	OpenDblinkGetResult(InstalledDblinkGetResultExpr) (expr.SourceCursor, error)
 
 	OpenDblinkQuery(InstalledDblinkQueryExpr) (expr.SourceCursor, error)
+}
 
-	EvalInstalledEarthPoint(InstalledEarthPointExpr) (sqltype.Value, error)
-
+// InstalledPageinspectRuntime is the per-wrapper contract of pageinspect nodes.
+type InstalledPageinspectRuntime interface {
 	EvalPageinspect(InstalledPageinspectExpr) (sqltype.Value, error)
 	OpenPageinspect(InstalledPageinspectExpr) (expr.SourceCursor, error)
 	AdvancePageinspect(InstalledPageinspectExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
+}
 
+// InstalledPgBuffercacheRuntime is the per-wrapper contract of pg_buffercache nodes.
+type InstalledPgBuffercacheRuntime interface {
 	EvalPgBuffercacheAggregate(InstalledPgBuffercacheAggregateExpr) (sqltype.Value, error)
 	OpenPgBuffercacheAggregate(InstalledPgBuffercacheAggregateExpr) (expr.SourceCursor, error)
 	AdvancePgBuffercacheAggregate(InstalledPgBuffercacheAggregateExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
@@ -65,36 +106,30 @@ type InstalledRuntime interface {
 
 	OpenPgBuffercache(InstalledPgBuffercacheExpr) (expr.SourceCursor, error)
 	AdvancePgBuffercache(InstalledPgBuffercacheExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
+}
 
+// InstalledPgFreespaceRuntime is the per-wrapper contract of pg_freespacemap nodes.
+type InstalledPgFreespaceRuntime interface {
 	EvalPgFreespace(InstalledPgFreespaceExpr) (sqltype.Value, error)
 	OpenPgFreespace(InstalledPgFreespaceExpr) (expr.SourceCursor, error)
 	AdvancePgFreespace(InstalledPgFreespaceExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
+}
 
-	EvalPgPrewarm(InstalledPgPrewarmExpr) (sqltype.Value, error)
-
+// InstalledPgStatStatementsRuntime is the per-wrapper contract of pg_stat_statements nodes.
+type InstalledPgStatStatementsRuntime interface {
 	OpenPgStatStatements(InstalledPgStatStatementsExpr) (expr.SourceCursor, error)
 	EvalPgStatStatements(InstalledPgStatStatementsExpr) (sqltype.Value, error)
+}
 
-	EvalPgStatStatementsReset(InstalledPgStatStatementsResetExpr) (sqltype.Value, error)
-
-	EvalPgstattuple(InstalledPgstattupleExpr) (sqltype.Value, error)
-
-	EvalPgstattupleStats(InstalledPgstattupleStatsExpr) (sqltype.Value, error)
-
-	EvalPgsurgery(InstalledPgsurgeryExpr) (sqltype.Value, error)
-
+// InstalledPgvisibilityRuntime is the per-wrapper contract of pg_visibility nodes.
+type InstalledPgvisibilityRuntime interface {
 	EvalPgvisibility(InstalledPgvisibilityExpr) (sqltype.Value, error)
 	OpenPgvisibility(InstalledPgvisibilityExpr) (expr.SourceCursor, error)
 	AdvancePgvisibility(InstalledPgvisibilityExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
+}
 
-	EvalInstalledSegInterval(InstalledSegIntervalExpr) (sqltype.Value, error)
-
-	EvalInstalledText(InstalledTextExpr) (sqltype.Value, error)
-
-	EvalXML2(InstalledXML2Expr) (sqltype.Value, error)
-
+// InstalledPostgresFDWRuntime is the per-wrapper contract of postgres_fdw nodes.
+type InstalledPostgresFDWRuntime interface {
 	EvalPostgresFDWConnection(PostgresFDWConnectionExpr) (sqltype.Value, error)
 	OpenPostgresFDWConnections(PostgresFDWConnectionExpr) (expr.SourceCursor, error)
-
-	EvalStockFDW(StockFDWExpr) (sqltype.Value, error)
 }

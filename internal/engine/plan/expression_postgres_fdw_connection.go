@@ -84,7 +84,7 @@ func (n PostgresFDWConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, error)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing postgres_fdw connection runtime")
 	}
-	return runtime.EvalPostgresFDWConnection(n)
+	return runtime.PostgresFDW().EvalPostgresFDWConnection(n)
 }
 func (n PostgresFDWConnectionExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if n.Operation != catalog.PostgresFDWList {
@@ -94,7 +94,7 @@ func (n PostgresFDWConnectionExpr) OpenSource(ctx expr.Context) (expr.SourceCurs
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing postgres_fdw connection source runtime")
 	}
-	return runtime.OpenPostgresFDWConnections(n)
+	return runtime.PostgresFDW().OpenPostgresFDWConnections(n)
 }
 func (PostgresFDWConnectionExpr) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PostgresFDWConnectionExpr) PlanningFold() expr.Fold              { return expr.FoldNever }

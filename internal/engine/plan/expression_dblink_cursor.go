@@ -40,7 +40,7 @@ func (n InstalledDblinkCursorExpr) Eval(ctx expr.Context) (sqltype.Value, error)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink cursor runtime")
 	}
-	return runtime.EvalDblinkCursor(n)
+	return runtime.Dblink().EvalDblinkCursor(n)
 }
 
 func (n InstalledDblinkCursorExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
@@ -114,7 +114,7 @@ func (n InstalledDblinkFetchExpr) OpenSource(ctx expr.Context) (expr.SourceCurso
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink_fetch runtime")
 	}
-	return runtime.OpenDblinkFetch(n)
+	return runtime.Dblink().OpenDblinkFetch(n)
 }
 
 func (n InstalledDblinkFetchExpr) sameCall(o InstalledDblinkFetchExpr) bool {

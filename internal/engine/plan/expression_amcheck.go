@@ -31,7 +31,7 @@ func (n InstalledAmcheckExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed amcheck runtime")
 	}
-	return runtime.EvalAmcheck(n)
+	return runtime.Scalar().EvalAmcheck(n)
 }
 
 func (InstalledAmcheckExpr) SourceAllowed() (bool, bool) { return true, false }

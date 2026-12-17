@@ -36,7 +36,7 @@ func (n InstalledDblinkAsyncExpr) Eval(ctx expr.Context) (sqltype.Value, error) 
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink async runtime")
 	}
-	return runtime.EvalDblinkAsync(n)
+	return runtime.Dblink().EvalDblinkAsync(n)
 }
 
 func (n InstalledDblinkAsyncExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
@@ -110,7 +110,7 @@ func (n InstalledDblinkGetResultExpr) OpenSource(ctx expr.Context) (expr.SourceC
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink_get_result runtime")
 	}
-	return runtime.OpenDblinkGetResult(n)
+	return runtime.Dblink().OpenDblinkGetResult(n)
 }
 
 func (n InstalledDblinkGetResultExpr) sameCall(o InstalledDblinkGetResultExpr) bool {

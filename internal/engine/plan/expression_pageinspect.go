@@ -29,14 +29,14 @@ func (n InstalledPageinspectExpr) Eval(ctx expr.Context) (sqltype.Value, error) 
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pageinspect runtime")
 	}
-	return runtime.EvalPageinspect(n)
+	return runtime.Pageinspect().EvalPageinspect(n)
 }
 func (n InstalledPageinspectExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := installedRuntimeOf(ctx)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pageinspect source runtime")
 	}
-	return runtime.OpenPageinspect(n)
+	return runtime.Pageinspect().OpenPageinspect(n)
 }
 func (n InstalledPageinspectExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
@@ -47,7 +47,7 @@ func (n InstalledPageinspectExpr) AdvanceSource(ctx context.Context, evaluation 
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pageinspect source authority")
 	}
-	return runtime.AdvancePageinspect(n, ctx, cursor)
+	return runtime.Pageinspect().AdvancePageinspect(n, ctx, cursor)
 }
 func (n InstalledPageinspectExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

@@ -51,7 +51,7 @@ func (n InsertUsernameExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().EvalInsertUsername(n)
+	return runtime.Installed().Scalar().EvalInsertUsername(n)
 }
 func (n InsertUsernameExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

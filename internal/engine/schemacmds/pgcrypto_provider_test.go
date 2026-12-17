@@ -50,7 +50,18 @@ func (c *pgcryptoProviderEvaluation) Installed() plan.InstalledRuntime {
 	return pgcryptoProviderRuntime{c.Context.Installed(), c.view}
 }
 
-func (c pgcryptoProviderRuntime) InitializePgcrypto(captured *catalog.Procedure, ref ids.ObjectRef) error {
+func (c pgcryptoProviderRuntime) Scalar() plan.InstalledScalarRuntime {
+	return pgcryptoProviderScalarRuntime{c.InstalledRuntime.Scalar(), c.view}
+}
+
+// pgcryptoProviderScalarRuntime overrides initialization while leaving every
+// other scalar installed method to the evaluation context.
+type pgcryptoProviderScalarRuntime struct {
+	plan.InstalledScalarRuntime
+	view catalog.Read
+}
+
+func (c pgcryptoProviderScalarRuntime) InitializePgcrypto(captured *catalog.Procedure, ref ids.ObjectRef) error {
 	if captured == nil || c.view.CatalogOwner() == nil || ref.Address != captured.Address() || ref.Domain() != c.view.CatalogOwner().Domain || ref.Epoch != c.view.Epoch() || captured.Implementation != extension.StockPgcrypto {
 		return extension.InvalidProviderDescriptor()
 	}

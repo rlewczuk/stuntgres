@@ -32,7 +32,7 @@ func (e InstalledCubeSpatialExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().EvalInstalledCubeSpatial(e)
+	return runtime.Installed().Scalar().EvalInstalledCubeSpatial(e)
 }
 func (e InstalledCubeSpatialExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	n, err := e.CubeSpatial.Rebuild(info, children)
