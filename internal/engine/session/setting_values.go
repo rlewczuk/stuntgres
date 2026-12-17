@@ -23,8 +23,9 @@ func (s *SettingsStore) EffectiveDefinitionLocked(registry settings.Registry, na
 		return IsnDefinition(), true
 	}
 	if key == settings.PgcryptoBuiltinCrypto {
-		if physical := s.moduleAuthority(modulePgcrypto); physical.modules[modulePgcrypto].loaded.Load() {
-			return physical.pgcryptoReplay.definition, true
+		physical := s.moduleAuthority(modulePgcrypto)
+		if d, ok := physical.pgcrypto.definition(physical.modules[modulePgcrypto].loaded.Load()); ok {
+			return d, true
 		}
 	}
 	if d, ok := registry.Definitions()[key]; ok {

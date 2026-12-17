@@ -29,6 +29,128 @@ type pgcryptoReplay struct {
 	assignment       uint64
 }
 
+// pgcryptoModuleState owns one store's pgcrypto state: the local original
+// setter/assignment and its (possibly shared) replay authority.
+type pgcryptoModuleState struct {
+	replay     pgcryptoReplay
+	setter     authorization.PrincipalRef
+	assignment uint64
+}
+
+func (m *pgcryptoModuleState) cloneInto(target *pgcryptoModuleState) {
+	target.setter, target.assignment = m.setter, m.assignment
+}
+
+func (m *pgcryptoModuleState) headroom(physical *pgcryptoModuleState, loaded bool, name string, present bool) error {
+	if name != settings.PgcryptoBuiltinCrypto || !present {
+		return nil
+	}
+	if loaded {
+		return nil
+	}
+	replay := &physical.replay
+	replay.mu.Lock()
+	defer replay.mu.Unlock()
+	if replay.assignment == ^uint64(0) {
+		return fmt.Errorf("stuntgres: pgcrypto setting assignment identity exhausted")
+	}
+	return nil
+}
+
+func (m *pgcryptoModuleState) captureSetter(physical *pgcryptoModuleState, loaded bool, name string, setter authorization.PrincipalRef, present bool) {
+	if name != settings.PgcryptoBuiltinCrypto {
+		return
+	}
+	if !present {
+		m.setter, m.assignment = authorization.PrincipalRef{}, 0
+		return
+	}
+	if loaded {
+		m.setter, m.assignment = authorization.PrincipalRef{}, 0
+		return
+	}
+	replay := &physical.replay
+	replay.mu.Lock()
+	replay.assignment++
+	m.assignment = replay.assignment
+	if replay.setters == nil {
+		replay.setters = make(map[authorization.PrincipalRef]struct{})
+	}
+	replay.setters[setter] = struct{}{}
+	replay.mu.Unlock()
+	m.setter = setter
+}
+
+func (m *pgcryptoModuleState) override(name string, v *settingOverride) {
+	if name == settings.PgcryptoBuiltinCrypto {
+		v.Setter, v.Assignment = m.setter, m.assignment
+	}
+}
+
+func (m *pgcryptoModuleState) afterRestore(name string, v settingOverride) {
+	if name == settings.PgcryptoBuiltinCrypto {
+		m.setter, m.assignment = v.Setter, v.Assignment
+		if !v.Present {
+			m.setter, m.assignment = authorization.PrincipalRef{}, 0
+		}
+	}
+}
+
+func (m *pgcryptoModuleState) reset(s *SettingsStore) {
+	m.setter = authorization.PrincipalRef{}
+	m.assignment = 0
+	m.replay.mu.Lock()
+	m.replay.setters, m.replay.permissions = nil, nil
+	m.replay.registeredPrefix = nil
+	m.replay.definition = settings.Definition{}
+	m.replay.assignment = 0
+	s.modules[modulePgcrypto].loaded.Store(false)
+	m.replay.mu.Unlock()
+}
+
+func (m *pgcryptoModuleState) definition(loaded bool) (settings.Definition, bool) {
+	if !loaded {
+		return settings.Definition{}, false
+	}
+	return m.replay.definition, true
+}
+
+func pgcryptoOverride(s *SettingsStore, name string, v *settingOverride) {
+	s.pgcrypto.override(name, v)
+}
+
+func pgcryptoAfterRestore(s *SettingsStore, name string, v settingOverride) {
+	s.pgcrypto.afterRestore(name, v)
+}
+
+func pgcryptoReset(s *SettingsStore) {
+	s.pgcrypto.reset(s)
+}
+
+// modulePgcryptoMark is a savepoint's pgcrypto original setter/assignment; the
+// module's base mark lives in SettingsMark.modules[modulePgcrypto].
+type modulePgcryptoMark struct {
+	setter     authorization.PrincipalRef
+	assignment uint64
+}
+
+func (m *modulePgcryptoMark) capture(s *SettingsStore) {
+	m.setter, m.assignment = s.pgcrypto.setter, s.pgcrypto.assignment
+}
+
+func (m modulePgcryptoMark) restore(s *SettingsStore, promoted bool) {
+	s.modules[modulePgcrypto].promoted = promoted
+	s.pgcrypto.setter, s.pgcrypto.assignment = m.setter, m.assignment
+}
+
+func pgcryptoCaptureMark(s *SettingsStore, m *SettingsMark) {
+	m.pgcrypto.capture(s)
+}
+
+func pgcryptoRestoreMark(s *SettingsStore, m SettingsMark) {
+	m.pgcrypto.restore(s, m.modules[modulePgcrypto].promoted)
+}
+
 // PgcryptoInitialized is the runtime's cheap idempotence check. It exposes no
 // descriptor, values, replay principals or live authority.
 func (s *SettingsStore) PgcryptoInitialized() bool {
@@ -38,48 +160,16 @@ func (s *SettingsStore) PgcryptoInitialized() bool {
 // PgcryptoAssignmentHeadroomLocked precedes successful setting publication.
 // The physical Session lock serializes every effective invocation image.
 func (s *SettingsStore) PgcryptoAssignmentHeadroomLocked(name string, present bool) error {
-	if name != settings.PgcryptoBuiltinCrypto || !present {
-		return nil
-	}
 	physical := s.moduleAuthority(modulePgcrypto)
-	if physical.modules[modulePgcrypto].loaded.Load() {
-		return nil
-	}
-	m := &physical.pgcryptoReplay
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.assignment == ^uint64(0) {
-		return fmt.Errorf("stuntgres: pgcrypto setting assignment identity exhausted")
-	}
-	return nil
+	return s.pgcrypto.headroom(&physical.pgcrypto, physical.modules[modulePgcrypto].loaded.Load(), name, present)
 }
 
 // CapturePgcryptoSetterLocked captures the actual successful original setter,
 // not CREATE EXTENSION's later bootstrap member owner. Caller holds the setting
 // and Session publication locks. This is inert for ordinary registry settings.
 func (s *SettingsStore) CapturePgcryptoSetterLocked(name string, setter authorization.PrincipalRef, present bool) {
-	if name != settings.PgcryptoBuiltinCrypto {
-		return
-	}
-	if !present {
-		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
-		return
-	}
 	physical := s.moduleAuthority(modulePgcrypto)
-	if physical.modules[modulePgcrypto].loaded.Load() {
-		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
-		return
-	}
-	m := &physical.pgcryptoReplay
-	m.mu.Lock()
-	m.assignment++
-	s.pgcryptoAssignment = m.assignment
-	if m.setters == nil {
-		m.setters = make(map[authorization.PrincipalRef]struct{})
-	}
-	m.setters[setter] = struct{}{}
-	m.mu.Unlock()
-	s.pgcryptoSetter = setter
+	s.pgcrypto.captureSetter(&physical.pgcrypto, physical.modules[modulePgcrypto].loaded.Load(), name, setter, present)
 }
 
 // InitializePgcrypto owns the one physical transition. The caller holds the
@@ -95,7 +185,7 @@ func (s *SettingsStore) InitializePgcrypto(
 ) ([]sqlstate.Error, error) {
 	effective := op.EffectiveSettings()
 	physical := s.moduleAuthority(modulePgcrypto)
-	m := &physical.pgcryptoReplay
+	m := &physical.pgcrypto.replay
 	var marks []SavepointMark
 	if !physical.modules[modulePgcrypto].loaded.Load() && len(op.Session.Transactions.Savepoints) != 0 {
 		// Actual active savepoints retain distinct assignments even where the
@@ -214,18 +304,18 @@ type pgcryptoReplayKey struct {
 // Initialization supplies the raw reset entry so its diagnostic precedes every
 // historical/current replay; ordinary later Clone needs only overrides/actions.
 func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKey), reset *SettingsStore) SettingsMark {
-	if m.pgcrypto.owner == nil || m.pgcrypto.promoted || !m.pgcrypto.owner.moduleLoaded(modulePgcrypto) {
+	module := m.modules[modulePgcrypto]
+	if module.owner == nil || module.promoted || !module.owner.moduleLoaded(modulePgcrypto) {
 		return m
 	}
 	image := &SettingsStore{
 		Values:             m.Values,
 		Typed:              m.Typed,
 		Actions:            m.Actions,
-		pgcryptoSetter:     m.pgcryptoSetter,
-		pgcryptoAssignment: m.pgcryptoAssignment,
+		pgcrypto:           pgcryptoModuleState{setter: m.pgcrypto.setter, assignment: m.pgcrypto.assignment},
 		clientPlaceholders: m.clientPlaceholders,
 	}
-	image.modules[modulePgcrypto].owner = m.pgcrypto.owner
+	image.modules[modulePgcrypto].owner = module.owner
 	if reset != nil {
 		name := settings.PgcryptoBuiltinCrypto
 		if text, present := reset.Defaults[name]; present {
@@ -235,8 +325,8 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 	}
 	image.syncPgcryptoLocked(emit)
 	m.Values, m.Typed, m.Actions = image.Values, image.Typed, image.Actions
-	m.pgcryptoSetter, m.pgcryptoAssignment = image.pgcryptoSetter, image.pgcryptoAssignment
-	m.pgcrypto.promoted = true
+	m.pgcrypto.setter, m.pgcrypto.assignment = image.pgcrypto.setter, image.pgcrypto.assignment
+	m.modules[modulePgcrypto].promoted = true
 	return m
 }
 
@@ -248,8 +338,12 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	if s.modules[modulePgcrypto].promoted || !physical.modules[modulePgcrypto].loaded.Load() || s.Ended {
 		return
 	}
-	m := &physical.pgcryptoReplay
-	d := m.definition
+	s.pgcrypto.sync(s, &physical.pgcrypto, emit)
+}
+
+func (m *pgcryptoModuleState) sync(s *SettingsStore, physical *pgcryptoModuleState, emit func(sqlstate.Error, pgcryptoReplayKey)) {
+	frozen := &physical.replay
+	d := frozen.definition
 	if s.defaultsShared {
 		s.Defaults, s.DefaultTyped = maps.Clone(s.Defaults), maps.Clone(s.DefaultTyped)
 		s.defaultsShared = false
@@ -271,7 +365,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 			return v, true
 		}
 		var failure error
-		if v.Setter != (authorization.PrincipalRef{}) && !m.permissions[v.Setter] {
+		if v.Setter != (authorization.PrincipalRef{}) && !frozen.permissions[v.Setter] {
 			failure = sqlstate.New("42501", `permission denied to set parameter "pgcrypto.builtin_crypto_enabled"`)
 		} else {
 			v.Typed, failure = d.Parse(v.Text)
@@ -291,7 +385,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		return v, true
 	}
 	reset := settingOverride{Present: true, Text: d.BootDefault, Typed: d.DefaultValue()}
-	if value, source, client := s.clientPlaceholders.promote(d, m.permissions[s.clientPlaceholders.setterOf(d.Name)], emit); client {
+	if value, source, client := s.clientPlaceholders.promote(d, frozen.permissions[s.clientPlaceholders.setterOf(d.Name)], emit); client {
 		reset.Text, reset.Typed = d.Format(value), value
 		s.setPromotedClientDefaultSource(d.Name, source)
 	} else if text, ok := s.Defaults[d.Name]; ok {
@@ -311,7 +405,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	delete(s.Actions, d.Name)
 	delete(s.Values, d.Name)
 	delete(s.Typed, d.Name)
-	s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
+	m.setter, m.assignment = authorization.PrincipalRef{}, 0
 	s.modules[modulePgcrypto].promoted = true // Touch may read the already initialized default.
 	nestLevel := s.NestLevel
 	apply := func(raw settingOverride, level int, action SettingAction, journal bool) {
@@ -360,7 +454,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	delete(s.Placeholders, d.Name)
 	var removed []string
 	for name := range s.Placeholders {
-		if strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+		if strings.HasPrefix(name, "pgcrypto.") && !frozen.registeredPrefix[name] {
 			removed = append(removed, name)
 		}
 	}
@@ -388,14 +482,14 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	// A retained mark can contain a removed value even though recognition is
 	// sticky and was already removed on the live image.
 	for name := range s.Values {
-		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !frozen.registeredPrefix[name] {
 			delete(s.Values, name)
 			delete(s.Typed, name)
 			delete(s.Actions, name)
 		}
 	}
 	for name := range s.Actions {
-		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !frozen.registeredPrefix[name] {
 			delete(s.Actions, name)
 			delete(s.Values, name)
 			delete(s.Typed, name)

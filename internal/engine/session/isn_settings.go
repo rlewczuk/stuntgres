@@ -20,6 +20,17 @@ func IsnDefinition() settings.Definition {
 
 func (s *SettingsStore) IsnLoaded() bool { return s.moduleLoaded(moduleIsn) }
 
+func isnBeforeRestore(s *SettingsStore, name string, v *settingOverride) {
+	if name == "isn.weak" && s.IsnLoaded() && v.Present {
+		parsed, err := IsnDefinition().Parse(v.Text)
+		if err != nil {
+			*v = settingOverride{}
+		} else {
+			v.Typed, v.Text = parsed, IsnDefinition().Format(parsed)
+		}
+	}
+}
+
 // LoadIsnLocked promotes this effective image using the ordinary setting journal;
 // it neither pushes an assignment nor changes the session reset default. Caller
 // holds the effective store mutex. The returned warning is delivered unlocked.

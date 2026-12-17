@@ -29,44 +29,66 @@ type autoExplainReplay struct {
 	permissions map[autoExplainSetterKey]bool
 }
 
-func (s *SettingsStore) AutoExplainAssignmentHeadroomLocked(name string, present bool) error {
-	if !present || s.AutoExplainLoaded() {
+// autoExplainModuleState owns one store's auto_explain state: the local
+// original-setter map and its (possibly shared) replay authority.
+type autoExplainModuleState struct {
+	replay  autoExplainReplay
+	setters map[string]autoExplainSetter
+}
+
+func (m *autoExplainModuleState) cloneInto(target *autoExplainModuleState) {
+	target.setters = maps.Clone(m.setters)
+}
+
+func (m *autoExplainModuleState) headroom(physical *autoExplainModuleState, loaded bool, name string, present bool) error {
+	if !present || loaded {
 		return nil
 	}
 	if _, selected := autoExplainDefinition(name); !selected {
 		return nil
 	}
-	m := &s.moduleAuthority(moduleAutoExplain).autoExplainReplay
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.assignment == ^uint64(0) {
+	replay := &physical.replay
+	replay.mu.Lock()
+	defer replay.mu.Unlock()
+	if replay.assignment == ^uint64(0) {
 		return errors.New("stuntgres: auto_explain setting assignment identity exhausted")
 	}
 	return nil
 }
-func (s *SettingsStore) CaptureAutoExplainSetterLocked(name string, principal authorization.PrincipalRef, superuser, present bool) {
+
+func (m *autoExplainModuleState) captureSetter(physical *autoExplainModuleState, loaded bool, name string, principal authorization.PrincipalRef, superuser, present bool) {
 	if _, selected := autoExplainDefinition(name); !selected {
 		return
 	}
-	if !present || s.AutoExplainLoaded() {
-		delete(s.autoExplainSetters, name)
+	if !present || loaded {
+		delete(m.setters, name)
 		return
 	}
-	m := &s.moduleAuthority(moduleAutoExplain).autoExplainReplay
-	m.mu.Lock()
-	m.assignment++
-	assignment := m.assignment
+	replay := &physical.replay
+	replay.mu.Lock()
+	replay.assignment++
+	assignment := replay.assignment
 	if !superuser {
-		if m.setters == nil {
-			m.setters = make(map[autoExplainSetterKey]struct{})
+		if replay.setters == nil {
+			replay.setters = make(map[autoExplainSetterKey]struct{})
 		}
-		m.setters[autoExplainSetterKey{name, principal}] = struct{}{}
+		replay.setters[autoExplainSetterKey{name, principal}] = struct{}{}
 	}
-	m.mu.Unlock()
-	if s.autoExplainSetters == nil {
-		s.autoExplainSetters = make(map[string]autoExplainSetter)
+	replay.mu.Unlock()
+	if m.setters == nil {
+		m.setters = make(map[string]autoExplainSetter)
 	}
-	s.autoExplainSetters[name] = autoExplainSetter{principal, assignment, superuser}
+	m.setters[name] = autoExplainSetter{principal, assignment, superuser}
+}
+
+func (s *SettingsStore) AutoExplainAssignmentHeadroomLocked(name string, present bool) error {
+	physical := s.moduleAuthority(moduleAutoExplain)
+	return s.autoExplain.headroom(&physical.autoExplain, s.AutoExplainLoaded(), name, present)
+}
+
+func (s *SettingsStore) CaptureAutoExplainSetterLocked(name string, principal authorization.PrincipalRef, superuser, present bool) {
+	physical := s.moduleAuthority(moduleAutoExplain)
+	s.autoExplain.captureSetter(&physical.autoExplain, s.AutoExplainLoaded(), name, principal, superuser, present)
 }
 
 type autoExplainWarning func(sqlstate.Error, pgcryptoReplayKey)
@@ -79,10 +101,11 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		Defaults: maps.Clone(source.Defaults), DefaultTyped: maps.Clone(source.DefaultTyped),
 		DefaultSources: maps.Clone(source.DefaultSources), ProviderDefaults: maps.Clone(source.ProviderDefaults),
 		Values: maps.Clone(source.Values), Typed: maps.Clone(source.Typed), Actions: maps.Clone(source.Actions),
-		Placeholders: maps.Clone(source.Placeholders), autoExplainSetters: maps.Clone(source.autoExplainSetters),
+		Placeholders:       maps.Clone(source.Placeholders),
 		clientPlaceholders: source.clientPlaceholders,
 		NestLevel:          source.NestLevel,
 	}
+	source.autoExplain.cloneInto(&out.autoExplain)
 	out.modules[moduleAutoExplain].promoted = true
 	if out.Defaults == nil {
 		out.Defaults = make(map[string]string)
@@ -96,7 +119,7 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 	if out.Typed == nil {
 		out.Typed = make(map[string]settings.Value)
 	}
-	permissions := source.moduleAuthority(moduleAutoExplain).autoExplainReplay.permissions
+	permissions := source.moduleAuthority(moduleAutoExplain).autoExplain.replay.permissions
 	for _, d := range settings.AutoExplainDefinitions() {
 		convert := func(v settingOverride, level int, action SettingAction) (settingOverride, bool) {
 			if !v.Present {
@@ -137,7 +160,7 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		delete(out.Values, d.Name)
 		delete(out.Typed, d.Name)
 		delete(out.Actions, d.Name)
-		delete(out.autoExplainSetters, d.Name)
+		delete(out.autoExplain.setters, d.Name)
 		apply := func(raw settingOverride, level int, action SettingAction, journal bool) {
 			v, valid := convert(raw, level, action)
 			if !valid {

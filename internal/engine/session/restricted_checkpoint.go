@@ -32,15 +32,14 @@ func cloneInvocationSettingsLocked(source *SettingsStore) *SettingsStore {
 	image := &SettingsStore{
 		Session: source.Session, Invocation: true,
 		physical:           source.physicalStore(),
-		autoExplainSetters: maps.Clone(source.autoExplainSetters),
-		pgcryptoSetter:     source.pgcryptoSetter,
-		pgcryptoAssignment: source.pgcryptoAssignment,
 		clientPlaceholders: source.clientPlaceholders,
 		startup:            source.startup,
-		TempTablespaces:    cloneTempTablespaceAssignment(source.TempTablespaces, source.Value("temp_tablespaces")),
 		RoleAction:         source.RoleAction, NestLevel: source.NestLevel,
 		TransactionModeProjection: source.TransactionModeProjection,
 	}
+	source.autoExplain.cloneInto(&image.autoExplain)
+	source.pgcrypto.cloneInto(&image.pgcrypto)
+	image.TempTablespaces = cloneTempTablespaceAssignment(source.TempTablespaces, source.Value("temp_tablespaces"))
 	for id := contribModule(0); id < contribModuleCount; id++ {
 		image.modules[id].owner = source.moduleAuthority(id)
 		image.modules[id].promoted = source.modules[id].promoted

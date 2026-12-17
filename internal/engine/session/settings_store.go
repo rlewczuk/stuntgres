@@ -63,13 +63,10 @@ type SettingsStore struct {
 	clientEncoding   clientEncodingState
 	// Physical recognition is sticky until terminal cleanup; logical images
 	// reconcile their values under their own mutex before use.
-	modules            [contribModuleCount]moduleState
-	autoExplainReplay  autoExplainReplay
-	autoExplainSetters map[string]autoExplainSetter
-	pgcryptoReplay     pgcryptoReplay
-	pgcryptoSetter     authorization.PrincipalRef
-	pgcryptoAssignment uint64
-	TempTablespaces    *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
+	modules         [contribModuleCount]moduleState
+	autoExplain     autoExplainModuleState
+	pgcrypto        pgcryptoModuleState
+	TempTablespaces *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
 	TransactionModeProjection
 }
 

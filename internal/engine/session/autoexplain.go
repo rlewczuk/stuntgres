@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -10,6 +11,32 @@ import (
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqlstate"
 )
+
+// moduleAutoExplainMark is a savepoint's auto_explain original-setter map; the
+// module's base mark lives in SettingsMark.modules[moduleAutoExplain].
+type moduleAutoExplainMark struct {
+	setters map[string]autoExplainSetter
+}
+
+func (m *moduleAutoExplainMark) capture(s *SettingsStore) {
+	m.setters = s.autoExplain.setters
+}
+
+func (m moduleAutoExplainMark) restore(s *SettingsStore) {
+	s.autoExplain.setters = m.setters
+}
+
+func (m moduleAutoExplainMark) clone() moduleAutoExplainMark {
+	return moduleAutoExplainMark{setters: maps.Clone(m.setters)}
+}
+
+func autoExplainCaptureMark(s *SettingsStore, m *SettingsMark) {
+	m.autoExplain.capture(s)
+}
+
+func autoExplainRestoreMark(s *SettingsStore, m SettingsMark) {
+	m.autoExplain.restore(s)
+}
 
 func (s *SettingsStore) AutoExplainLoaded() bool {
 	return !s.Ended && s.moduleLoaded(moduleAutoExplain)
@@ -25,18 +52,57 @@ func autoExplainDefinition(name string) (settings.Definition, bool) {
 	}
 	return settings.Definition{}, false
 }
-func (s *SettingsStore) installAutoExplain(candidate *SettingsStore) {
+func (m *autoExplainModuleState) install(s *SettingsStore, candidate *SettingsStore) {
 	s.Defaults, s.DefaultTyped = candidate.Defaults, candidate.DefaultTyped
 	s.DefaultSources, s.ProviderDefaults = candidate.DefaultSources, candidate.ProviderDefaults
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
-	s.Placeholders, s.autoExplainSetters = candidate.Placeholders, candidate.autoExplainSetters
+	s.Placeholders, m.setters = candidate.Placeholders, candidate.autoExplain.setters
 	s.defaultsShared, s.modules[moduleAutoExplain].promoted = false, true
 }
+
+func (m *autoExplainModuleState) override(name string, v *settingOverride) {
+	if setter, ok := m.setters[name]; ok {
+		v.Setter, v.Assignment, v.SuperuserContext = setter.principal, setter.assignment, setter.superuser
+	}
+}
+
+func (m *autoExplainModuleState) afterRestore(promoted bool, name string, v settingOverride) {
+	if _, selected := autoExplainDefinition(name); selected {
+		if !v.Present || promoted {
+			delete(m.setters, name)
+		} else {
+			if m.setters == nil {
+				m.setters = make(map[string]autoExplainSetter)
+			}
+			m.setters[name] = autoExplainSetter{v.Setter, v.Assignment, v.SuperuserContext}
+		}
+	}
+}
+
+func (m *autoExplainModuleState) reset() {
+	m.setters = nil
+	m.replay.mu.Lock()
+	m.replay.setters, m.replay.permissions = nil, nil
+	m.replay.mu.Unlock()
+}
+
+func autoExplainOverride(s *SettingsStore, name string, v *settingOverride) {
+	s.autoExplain.override(name, v)
+}
+
+func autoExplainAfterRestore(s *SettingsStore, name string, v settingOverride) {
+	s.autoExplain.afterRestore(s.modules[moduleAutoExplain].promoted, name, v)
+}
+
+func autoExplainReset(s *SettingsStore) {
+	s.autoExplain.reset()
+}
+
 func (s *SettingsStore) reconcileAutoExplainLocked() {
 	if s.modules[moduleAutoExplain].promoted || !s.AutoExplainLoaded() {
 		return
 	}
-	s.installAutoExplain(prepareAutoExplain(s, nil))
+	s.autoExplain.install(s, prepareAutoExplain(s, nil))
 }
 
 // ActivateAutoExplainLocked requires Transaction -> Engine -> physical settings
@@ -61,7 +127,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 			return nil, sqlstate.New("XX000", fmt.Sprintf(`attempt to redefine parameter "%s"`, d.Name))
 		}
 	}
-	m := &owner.autoExplainReplay
+	m := &owner.autoExplain.replay
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	permissions := make(map[autoExplainSetterKey]bool, len(m.setters))
@@ -116,7 +182,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 				// Clone's lazy promotion is silent; replay original once with
 				// shared assignment identities to preserve warning multiplicity.
 				if !original.image.modules[moduleAutoExplain].promoted {
-					next.image.installAutoExplain(prepareAutoExplain(original.image, emit))
+					next.image.autoExplain.install(next.image, prepareAutoExplain(original.image, emit))
 				}
 				marks[i].Invocation = &next
 			}
@@ -125,13 +191,13 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 	}
 	for parent := s.modules[moduleAutoExplain].parent; parent != nil && parent != owner; parent = parent.modules[moduleAutoExplain].parent {
 		if !parent.modules[moduleAutoExplain].promoted {
-			parent.installAutoExplain(prepareAutoExplain(parent, emit))
+			parent.autoExplain.install(parent, prepareAutoExplain(parent, emit))
 		}
 	}
 	if owner != s && !owner.modules[moduleAutoExplain].promoted {
-		owner.installAutoExplain(prepareAutoExplain(owner, emit))
+		owner.autoExplain.install(owner, prepareAutoExplain(owner, emit))
 	}
-	s.installAutoExplain(prepareAutoExplain(s, emit))
+	s.autoExplain.install(s, prepareAutoExplain(s, emit))
 	// Definitions are installed in release order, before prefix reservation.
 	// Active image traversal must not reorder their original-assignment warnings.
 	slices.SortStableFunc(pending, func(a, b loadWarning) int {
@@ -155,24 +221,31 @@ func (s *SettingsStore) ActivateAutoExplainLocked(
 }
 
 func (m SettingsMark) promoteAutoExplain(emit autoExplainWarning) SettingsMark {
-	if m.autoExplain.owner == nil || m.autoExplain.promoted || !m.autoExplain.owner.modules[moduleAutoExplain].loaded.Load() {
+	module := m.modules[moduleAutoExplain]
+	if module.owner == nil || module.promoted || !module.owner.modules[moduleAutoExplain].loaded.Load() {
 		return m
 	}
 	source := &SettingsStore{
-		Defaults:           m.autoExplain.defaults,
+		Defaults:           module.defaults,
 		Values:             m.Values,
 		Typed:              m.Typed,
 		Actions:            m.Actions,
-		Placeholders:       m.autoExplain.placeholders,
-		autoExplainSetters: m.autoExplainSetters,
+		Placeholders:       module.placeholders,
+		autoExplain:        autoExplainModuleState{setters: m.autoExplain.setters},
 		clientPlaceholders: m.clientPlaceholders,
 		NestLevel:          m.NestLevel,
 	}
-	source.modules[moduleAutoExplain].owner = m.autoExplain.owner
+	source.modules[moduleAutoExplain].owner = module.owner
 	candidate := prepareAutoExplain(source, emit)
 	m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
-	m.autoExplainSetters = nil
-	m.autoExplain.promoted = true
+	m.autoExplain.setters = nil
+	m.modules[moduleAutoExplain].promoted = true
+	return m
+}
+
+func (m SettingsMark) cloneAutoExplainMark() SettingsMark {
+	m = m.promoteAutoExplain(nil)
+	m.autoExplain = m.autoExplain.clone()
 	return m
 }
 

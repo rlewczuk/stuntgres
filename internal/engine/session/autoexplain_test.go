@@ -72,7 +72,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 		if err := s.EndSession(ids.SessionToken{}, CleanClose); err != nil {
 			t.Fatal(err)
 		}
-		if s.AutoExplainLoaded() || child.AutoExplainLoaded() || s.Defaults != nil || s.Actions != nil || s.autoExplainSetters != nil {
+		if s.AutoExplainLoaded() || child.AutoExplainLoaded() || s.Defaults != nil || s.Actions != nil || s.autoExplain.setters != nil {
 			t.Fatal("terminal physical module retained")
 		}
 		if _, err := s.ActivateAutoExplainLocked(nil, registry, nil); err == nil {
@@ -82,7 +82,7 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 	t.Run("original_context_and_warning_identity", func(t *testing.T) {
 		s := fresh()
 		assign(s, "auto_explain.log_analyze", "true", SettingSet, true)
-		captured := s.autoExplainSetters["auto_explain.log_analyze"]
+		captured := s.autoExplain.setters["auto_explain.log_analyze"]
 		if captured.principal != setter || captured.assignment == 0 || !captured.superuser {
 			t.Fatal("original privileged context was not captured as an owned assignment", captured)
 		}
@@ -90,21 +90,21 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 		before := s.Savepoint()
 		retained := maps.Clone(before.Values)
 		child := cloneInvocationSettings(s)
-		if before.autoExplainSetters["auto_explain.log_analyze"] != captured || child.autoExplainSetters["auto_explain.log_analyze"] != captured {
+		if before.autoExplain.setters["auto_explain.log_analyze"] != captured || child.autoExplain.setters["auto_explain.log_analyze"] != captured {
 			t.Fatal("savepoint/invocation lost original context or assignment identity")
 		}
 		warnings := load(child, false)
 		if len(warnings) != 1 || warnings[0].Code != "42602" || child.Value("auto_explain.log_analyze") != "on" || s.Value("auto_explain.log_analyze") != "on" {
 			t.Fatal("original superuser context lost or duplicate image warning", warnings)
 		}
-		if !reflect.DeepEqual(before.Values, retained) || before.autoExplain.promoted {
+		if !reflect.DeepEqual(before.Values, retained) || before.modules[moduleAutoExplain].promoted {
 			t.Fatal("load mutated retained mark")
 		}
 		promoted := before.Clone()
 		if promoted.Typed["auto_explain.log_analyze"].Boolean != true || promoted.Values["auto_explain.typo"] != "" || !reflect.DeepEqual(before.Values, retained) {
 			t.Fatal("retained image promotion/reservation", promoted)
 		}
-		if before.autoExplainSetters["auto_explain.log_analyze"] != captured {
+		if before.autoExplain.setters["auto_explain.log_analyze"] != captured {
 			t.Fatal("historical reconciliation rewrote the retained original context")
 		}
 		if warnings := load(s, false); len(warnings) != 0 {
@@ -116,10 +116,10 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 		const name = "auto_explain.log_analyze"
 		s.NestLevel = 1
 		assign(s, name, "bogus", SettingLocal, false)
-		first := s.autoExplainSetters[name]
+		first := s.autoExplain.setters[name]
 		s.NestLevel = 2
 		assign(s, name, "bogus", SettingLocal, false)
-		second := s.autoExplainSetters[name]
+		second := s.autoExplain.setters[name]
 		action := s.Actions[name]
 		original := action.original
 		if first.principal != setter || second.principal != setter || first.superuser || second.superuser ||
@@ -134,10 +134,10 @@ func TestAutoExplainModuleSettings(t *testing.T) {
 			t.Fatal("distinct assignments collapsed or candidate parsed before authority", warnings)
 		}
 		promoted := mark.Clone()
-		if promoted.Values[name] != "" || !promoted.autoExplain.promoted || mark.Values[name] != "bogus" {
+		if promoted.Values[name] != "" || !promoted.modules[moduleAutoExplain].promoted || mark.Values[name] != "bogus" {
 			t.Fatal("late mark reconciliation changed frozen replay permission or retained backing")
 		}
-		if mark.autoExplainSetters[name] != second || mark.Actions[name].previous != action.previous ||
+		if mark.autoExplain.setters[name] != second || mark.Actions[name].previous != action.previous ||
 			!reflect.DeepEqual(mark.Actions[name], action) {
 			t.Fatal("promotion mutated retained original context, action or journal backing")
 		}

@@ -132,6 +132,23 @@ func (s *SettingsStore) installPgTrgm(candidate *SettingsStore) {
 	s.defaultsShared, s.modules[modulePgTrgm].promoted = false, true
 }
 
+func (m SettingsMark) promotePgTrgm() SettingsMark {
+	module := m.modules[modulePgTrgm]
+	if module.owner != nil && !module.promoted && module.owner.modules[modulePgTrgm].loaded.Load() {
+		candidate, _ := preparePgTrgmSettings(&SettingsStore{
+			clientPlaceholders: m.clientPlaceholders,
+			Defaults:           module.defaults,
+			Values:             m.Values, Typed: m.Typed, Actions: m.Actions,
+			Placeholders: module.placeholders,
+		}, false)
+		m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
+		m.modules[modulePgTrgm].promoted = true
+	} else {
+		m = m.cloneRaw()
+	}
+	return m
+}
+
 // preparePgTrgmSettings is a pure image transformer. Every mutable map is
 // independent, and replay constructs fresh immutable journal tails. It is also
 // used for retained marks/images without emitting a second load warning.
