@@ -75,7 +75,7 @@ func (h normalizerLookupHost) SearchNamespaces(auth ddl.Authority, name parser.O
 // CaptureThesaurusInput runs under the catalog mutex, without resource I/O or
 // callbacks. Resolution errors are delivered after resource validation.
 func CaptureThesaurusInput(h DictionaryHost, auth ddl.Authority, template *catalog.TSTemplate, options []catalog.DictionaryOption) (*thesaurusInput, error) {
-	if dictionaryCapability(h.AccessView(auth).Catalog, template) != 5 {
+	if dictionaryFamilyOf(h.AccessView(auth).Catalog, template) != dictionaryFamilyThesaurus {
 		return nil, nil
 	}
 	resource, logical, readResource, optionError := thesaurusOptionInputs(options)
@@ -101,7 +101,7 @@ func CaptureThesaurusInput(h DictionaryHost, auth ddl.Authority, template *catal
 	input.Template, _ = view.TSTemplate(input.Normalizer.Template)
 	if input.Template == nil {
 		input.SourceError = InvalidProviderDescriptor()
-	} else if dictionaryCapability(view, input.Template) == 5 {
+	} else if dictionaryFamilyOf(view, input.Template) == dictionaryFamilyThesaurus {
 		input.SourceError = dictionaryError("XX000", "forbidden call of thesaurus or nested call")
 	} else {
 		input.SourceError = validateDictionary(view, input.Normalizer)
@@ -139,10 +139,10 @@ func (input *thesaurusInput) Current(view catalog.Read) bool {
 	if view.Get(input.Normalizer.Address()) != input.Normalizer || view.Get(input.Template.Address()) != input.Template {
 		return false
 	}
-	return dictionaryCapability(view, input.Template) != 0
+	return dictionaryFamilyOf(view, input.Template) != dictionaryFamilyUnavailable
 }
 
 func IsThesaurus(view catalog.Read, dictionary *catalog.TSDictionary) bool {
 	template, ok := view.TSTemplate(dictionary.Template)
-	return ok && dictionaryCapability(view, template) == 5
+	return ok && dictionaryFamilyOf(view, template) == dictionaryFamilyThesaurus
 }

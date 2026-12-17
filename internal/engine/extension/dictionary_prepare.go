@@ -162,7 +162,7 @@ func (p *DictionaryPreparation) Current(view catalog.Read) bool {
 				return false
 			}
 		}
-		if dictionaryCapability(view, p.Template) != dictionaryCapability(p.Catalog, p.Template) {
+		if dictionaryFamilyOf(view, p.Template) != dictionaryFamilyOf(p.Catalog, p.Template) {
 			return false
 		}
 	}
