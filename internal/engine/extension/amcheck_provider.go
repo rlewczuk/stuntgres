@@ -212,7 +212,11 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 		if err := checkRoutineName(stage, proc, ""); err != nil {
 			return err
 		}
-		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+		routineACL, err := requireRoutineACLStager(stage)
+		if err != nil {
+			return err
+		}
+		proc.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {
 			return err
 		}

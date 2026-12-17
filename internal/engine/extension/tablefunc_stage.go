@@ -96,7 +96,11 @@ func (p *TablefuncProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 		for i := range columns {
 			columns[i] = catalog.Column{Name: tablefuncColumnNames[i], Usage: text.Usage(), Nullable: true, NullabilityKnown: true}
 		}
-		typ, array, err := stage.Composite(ext.TargetNamespace, name, owner, columns, ext.Address())
+		composite, err := requireCompositeStager(stage)
+		if err != nil {
+			return err
+		}
+		typ, array, err := composite.Composite(ext.TargetNamespace, name, owner, columns, ext.Address())
 		if err != nil {
 			if e, ok := err.(*sqlstate.Error); ok {
 				copy := *e

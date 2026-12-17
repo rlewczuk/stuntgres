@@ -94,7 +94,11 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	}
 	// The script resolves its helpers as the member owner, against the staged
 	// catalog, with the target and actual prerequisite schemas as its path.
-	found, err := stage.ScriptFunctions(owner, ext, unaccentScriptFunctions[:])
+	resolver, err := requireScriptFunctionResolver(stage)
+	if err != nil {
+		return err
+	}
+	found, err := resolver.ScriptFunctions(owner, ext, unaccentScriptFunctions[:])
 	if err != nil {
 		return err
 	}

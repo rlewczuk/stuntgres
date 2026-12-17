@@ -42,9 +42,15 @@ type extensionPrerequisite struct {
 }
 
 var (
-	_ extension.Host  = (*extensionHost)(nil)
-	_ extension.Stage = (*extensionHost)(nil)
-	_ ddl.Authority   = core.AuthorizationView{}
+	_ extension.Host                   = (*extensionHost)(nil)
+	_ extension.Stage                  = (*extensionHost)(nil)
+	_ extension.PgcryptoStager         = (*extensionHost)(nil)
+	_ extension.PgTrgmActivation       = (*extensionHost)(nil)
+	_ extension.RoutineACLStager       = (*extensionHost)(nil)
+	_ extension.ScriptFunctionResolver = (*extensionHost)(nil)
+	_ extension.EarthCheckStager       = (*extensionHost)(nil)
+	_ extension.CompositeStager        = (*extensionHost)(nil)
+	_ ddl.Authority                    = core.AuthorizationView{}
 )
 
 var errForeignExtensionStage = errors.New("stuntgres: foreign extension stage")

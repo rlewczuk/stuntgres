@@ -146,7 +146,11 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			member := dblinkConnections[slot-dblinkConnectionFirstSlot]
 			proc.Strict, proc.SecurityDefiner, proc.Display.Source = member.strict, member.definer, member.symbol
 			if member.definer {
-				proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+				routineACL, err := requireRoutineACLStager(stage)
+				if err != nil {
+					return err
+				}
+				proc.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 				if err != nil {
 					return err
 				}
@@ -172,7 +176,11 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		{Name: "position", Usage: int4.Usage(), Nullable: true, NullabilityKnown: true},
 		{Name: "colname", Usage: text.Usage(), Nullable: true, NullabilityKnown: true},
 	}
-	typ, array, err := stage.Composite(ext.TargetNamespace, dblinkPkeyTypeRole, owner, columns, ext.Address())
+	composite, err := requireCompositeStager(stage)
+	if err != nil {
+		return err
+	}
+	typ, array, err := composite.Composite(ext.TargetNamespace, dblinkPkeyTypeRole, owner, columns, ext.Address())
 	if err != nil {
 		return err
 	}

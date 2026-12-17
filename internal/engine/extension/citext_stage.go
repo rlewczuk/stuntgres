@@ -110,7 +110,11 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	// CREATE TYPE resolves its I/O names through the registry's staged script
 	// lookup, which excludes the installer's own temporary namespace.
 	helpers := [2]ScriptFunction{{Name: "citextin", Signature: "2275"}, {Name: "citextout", Signature: CitextSignature(typ.ID())}}
-	found, err := stage.ScriptFunctions(owner, ext, helpers[:])
+	resolver, err := requireScriptFunctionResolver(stage)
+	if err != nil {
+		return err
+	}
+	found, err := resolver.ScriptFunctions(owner, ext, helpers[:])
 	if err != nil {
 		return err
 	}

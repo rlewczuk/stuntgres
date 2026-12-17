@@ -48,7 +48,11 @@ func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 		}
 		if slot == 2 {
 			procedure.LiteralDefaults = pgStatStatementsResetDefaults
-			procedure.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+			routineACL, err := requireRoutineACLStager(stage)
+			if err != nil {
+				return err
+			}
+			procedure.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 			if err != nil {
 				return err
 			}

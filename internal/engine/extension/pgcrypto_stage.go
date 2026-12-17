@@ -126,7 +126,11 @@ func (p *PgcryptoProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			return err
 		}
 		if i == 0 {
-			if err := stage.InitializePgcrypto(pgcryptoDigestContext); err != nil {
+			pgcryptoStage, err := requirePgcryptoStage(stage)
+			if err != nil {
+				return err
+			}
+			if err := pgcryptoStage.InitializePgcrypto(pgcryptoDigestContext); err != nil {
 				return err
 			}
 		}

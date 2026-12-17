@@ -185,7 +185,11 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 	// Install all genuine identities in the private stage before freezing the
 	// released CHECK payloads, which reference the actual radius routine.
 	next := *domain
-	if err := stage.EarthChecks(&next); err != nil {
+	earthStage, err := requireEarthCheckStager(stage)
+	if err != nil {
+		return err
+	}
+	if err := earthStage.EarthChecks(&next); err != nil {
 		return err
 	}
 	return stage.Replace(&next)

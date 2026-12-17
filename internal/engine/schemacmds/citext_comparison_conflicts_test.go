@@ -17,6 +17,7 @@ import (
 
 type citextConflictStage struct {
 	extension.Stage
+	extension.ScriptFunctionResolver
 	name  string
 	owner authorization.PrincipalRef
 }
@@ -71,7 +72,7 @@ func TestCitextComparisonProviderConflicts(t *testing.T) {
 					return err
 				}
 				host := &schemacmds.ExtensionHost{DDLHost: core.DDLHost{E: e, CatalogStage: stage}, Auth: auth}
-				return extension.StockCitext.Stage(citextConflictStage{Stage: host, name: name, owner: auth.State.CurrentUser}, ext, ext.Owner)
+				return extension.StockCitext.Stage(citextConflictStage{Stage: host, ScriptFunctionResolver: host, name: name, owner: auth.State.CurrentUser}, ext, ext.Owner)
 			}()
 			e.Mu.Unlock()
 			var diagnostic *sqlstate.Error

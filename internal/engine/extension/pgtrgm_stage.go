@@ -103,7 +103,11 @@ func (p *pgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, own
 		return err
 	}
 	if slot == 14 {
-		if err := stage.ActivatePgTrgm(); err != nil {
+		activation, err := requirePgTrgmActivation(stage)
+		if err != nil {
+			return err
+		}
+		if err := activation.ActivatePgTrgm(); err != nil {
 			return err
 		}
 	}

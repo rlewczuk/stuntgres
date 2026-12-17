@@ -126,7 +126,11 @@ func (p *PgsurgeryProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 		if err := checkRoutineName(stage, proc, pgsurgeryScriptContexts[slot]); err != nil {
 			return err
 		}
-		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+		routineACL, err := requireRoutineACLStager(stage)
+		if err != nil {
+			return err
+		}
+		proc.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {
 			return err
 		}

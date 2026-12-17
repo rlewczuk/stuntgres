@@ -129,7 +129,11 @@ func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		if err := checkRoutineName(stage, p, m.InstallContext); err != nil {
 			return err
 		}
-		p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+		routineACL, err := requireRoutineACLStager(stage)
+		if err != nil {
+			return err
+		}
+		p.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {
 			return err
 		}

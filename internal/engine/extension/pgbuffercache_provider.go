@@ -99,7 +99,11 @@ func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension
 	if err := checkRoutineName(stage, p, pgBuffercacheFunctionContext); err != nil {
 		return err
 	}
-	p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
+	routineACL, err := requireRoutineACLStager(stage)
+	if err != nil {
+		return err
+	}
+	p.ACL, err = routineACL.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 	if err != nil {
 		return err
 	}

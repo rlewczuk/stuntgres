@@ -58,7 +58,11 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			return err
 		}
 	}
-	found, err := stage.ScriptFunctions(owner, ext, dictXsynScriptFunctions[:])
+	resolver, err := requireScriptFunctionResolver(stage)
+	if err != nil {
+		return err
+	}
+	found, err := resolver.ScriptFunctions(owner, ext, dictXsynScriptFunctions[:])
 	if err != nil {
 		return err
 	}
