@@ -266,14 +266,10 @@ func (e *Engine) beginDatabaseDropLocked(ctx context.Context, scope *StatementSc
 	var owners []*session.Session
 	var abandoned []*DatabaseAdmission
 	e.Cluster.Admission.Mu.Lock()
-	for a := e.Cluster.Admission.head; a != nil; a = a.next {
-		if a.target != target {
-			continue
-		}
+	err = e.Cluster.Admission.visitTarget(target, func(a *DatabaseAdmission) error {
 		if force {
-			err = sessionSignalPermission(auth.Roles, auth.State.CurrentUser, a.principal, functions.SignalTerminate)
-			if err != nil {
-				break
+			if err := sessionSignalPermission(auth.Roles, auth.State.CurrentUser, a.principal, functions.SignalTerminate); err != nil {
+				return err
 			}
 		}
 		if a.owner != nil {
@@ -281,7 +277,8 @@ func (e *Engine) beginDatabaseDropLocked(ctx context.Context, scope *StatementSc
 		} else {
 			abandoned = append(abandoned, a)
 		}
-	}
+		return nil
+	})
 	// All authenticated victims have passed before changing any reservation.
 	if err == nil {
 		err = ctx.Err()
@@ -291,21 +288,9 @@ func (e *Engine) beginDatabaseDropLocked(ctx context.Context, scope *StatementSc
 	if err == nil {
 		target.dropAttempt = attempt
 		for _, a := range abandoned {
-			a.state = 2
-			a.revoked = true
-			a.unlinkLocked()
-			e.Cluster.Admission.entries[target]--
-			e.Cluster.Admission.principals[a.principal]--
-			if e.Cluster.Admission.principals[a.principal] == 0 {
-				delete(e.Cluster.Admission.principals, a.principal)
+			if ticket := e.Cluster.Admission.revoke(a); ticket != nil {
+				tickets = append(tickets, ticket)
 			}
-			if a.ticket != nil {
-				tickets = append(tickets, a.ticket)
-				a.ticket = nil
-			}
-		}
-		if e.Cluster.Admission.entries[target] == 0 {
-			delete(e.Cluster.Admission.entries, target)
 		}
 	}
 	e.Cluster.Admission.Mu.Unlock()

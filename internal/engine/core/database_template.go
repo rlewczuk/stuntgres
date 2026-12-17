@@ -33,7 +33,7 @@ func (e *Engine) AcquireDatabaseTemplateLocked(executor *session.Session) (*Data
 	}
 	cluster.Admission.Mu.Lock()
 	defer cluster.Admission.Mu.Unlock()
-	users := cluster.Admission.entries[e]
+	users := cluster.Admission.count(e)
 	if executor != nil {
 		if payload := PayloadOf(executor); payload != nil {
 			a := payload.admission

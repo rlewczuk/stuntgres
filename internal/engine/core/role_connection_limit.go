@@ -10,5 +10,5 @@ import (
 func (cluster *DatabaseCluster) roleSessionCountLocked(ref authorization.PrincipalRef) int {
 	cluster.Admission.Mu.Lock()
 	defer cluster.Admission.Mu.Unlock()
-	return cluster.Admission.principals[ref]
+	return cluster.Admission.principalCount(ref)
 }

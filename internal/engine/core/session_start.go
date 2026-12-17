@@ -285,16 +285,8 @@ func (e *Engine) claimSessionStartLocked(s *session.Session, admission *Database
 	}
 	if admission != nil {
 		admission.cluster.Admission.Mu.Lock()
-		if admission.state != 1 || admission.owner != nil {
-			lifecycleErr = errDatabaseRetired
-		}
-		if admission.revoked {
-			lifecycleErr = databaseAdmissionError("3D000", fmt.Sprintf(`database "%s" does not exist`, admission.name))
-		}
-		if lifecycleErr == nil {
-			admission.owner = s
-			s.Advisory.Ticket, s.Advisory.Locks = admission.ticket, e.Locks
-			admission.ticket = nil
+		if err := admission.cluster.Admission.claim(admission, s, e.Locks); err != nil {
+			lifecycleErr = err
 		}
 		admission.cluster.Admission.Mu.Unlock()
 	}

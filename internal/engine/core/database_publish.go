@@ -86,7 +86,7 @@ func (cluster *DatabaseCluster) DatabaseTargetLocked(address ids.ObjectAddress) 
 // The caller holds cluster metadata; Admission.Mu never nests a Session mutex.
 func (e *Engine) DatabaseBusyLocked(issuer *session.Session, source bool) error {
 	e.Cluster.Admission.Mu.Lock()
-	count := e.Cluster.Admission.entries[e]
+	count := e.Cluster.Admission.count(e)
 	if issuer != nil {
 		if payload := PayloadOf(issuer); payload != nil {
 			a := payload.admission

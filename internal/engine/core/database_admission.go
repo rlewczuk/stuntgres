@@ -46,22 +46,6 @@ func (a *DatabaseAdmission) Target() *Engine {
 	return a.target
 }
 
-// unlinkLocked transfers no authority: the same owning token is removed once
-// under Admission.Mu, either by ownerless FORCE revocation or terminal release.
-func (a *DatabaseAdmission) unlinkLocked() {
-	if a.previous != nil {
-		a.previous.next = a.next
-	} else {
-		a.cluster.Admission.head = a.next
-	}
-	if a.next != nil {
-		a.next.previous = a.previous
-	} else {
-		a.cluster.Admission.tail = a.previous
-	}
-	a.previous, a.next = nil, nil
-}
-
 func databaseAdmissionError(code, message string) error {
 	return &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: code, Message: message}
 }
@@ -231,10 +215,10 @@ func (e *Engine) admitDatabase(
 	if readers := cluster.templateCopies[target]; readers != nil {
 		return nil, readers.done, nil
 	}
-	if hasDatabase && !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.Admission.entries[target] >= int(database.ConnectionLimit) {
+	if hasDatabase && !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.Admission.count(target) >= int(database.ConnectionLimit) {
 		return nil, nil, databaseAdmissionError("53300", fmt.Sprintf(`too many connections for database "%s"`, database.Name()))
 	}
-	if !descriptor.Superuser && descriptor.ConnectionLimit >= 0 && cluster.Admission.principals[principal] >= int(descriptor.ConnectionLimit) {
+	if !descriptor.Superuser && descriptor.ConnectionLimit >= 0 && cluster.Admission.principalCount(principal) >= int(descriptor.ConnectionLimit) {
 		return nil, nil, role.ConnectionLimitError(descriptor.Name)
 	}
 	if err := ctx.Err(); err != nil {
@@ -256,21 +240,7 @@ func (e *Engine) admitDatabase(
 		ticket:    ticket,
 	}
 	a.self = a
-	if cluster.Admission.entries == nil {
-		cluster.Admission.entries = make(map[*Engine]int)
-	}
-	cluster.Admission.entries[target]++
-	if cluster.Admission.principals == nil {
-		cluster.Admission.principals = make(map[authorization.PrincipalRef]int)
-	}
-	cluster.Admission.principals[principal]++
-	a.previous = cluster.Admission.tail
-	if cluster.Admission.tail != nil {
-		cluster.Admission.tail.next = a
-	} else {
-		cluster.Admission.head = a
-	}
-	cluster.Admission.tail = a
+	cluster.Admission.reserve(a)
 	return a, nil, nil
 }
 
@@ -286,14 +256,7 @@ func (a *DatabaseAdmission) claim(e *Engine, id ids.SessionID) error {
 	}
 	a.cluster.Admission.Mu.Lock()
 	defer a.cluster.Admission.Mu.Unlock()
-	if a.revoked {
-		return databaseAdmissionError("3D000", fmt.Sprintf(`database "%s" does not exist`, a.name))
-	}
-	if a.state != 0 {
-		return errors.New("stuntgres: database admission already submitted or released")
-	}
-	a.state = 1
-	return nil
+	return a.cluster.Admission.submit(a)
 }
 
 // Release abandons only an unsubmitted owning reservation. A submitted token is
@@ -309,19 +272,7 @@ func (a *DatabaseAdmission) release(consumed bool) {
 		a.cluster.Admission.Mu.Unlock()
 		return
 	}
-	a.state = 2
-	a.owner = nil
-	a.unlinkLocked()
-	a.cluster.Admission.entries[a.target]--
-	if a.cluster.Admission.entries[a.target] == 0 {
-		delete(a.cluster.Admission.entries, a.target)
-	}
-	a.cluster.Admission.principals[a.principal]--
-	if a.cluster.Admission.principals[a.principal] == 0 {
-		delete(a.cluster.Admission.principals, a.principal)
-	}
-	ticket := a.ticket
-	a.ticket = nil
+	ticket := a.cluster.Admission.release(a)
 	a.cluster.Admission.Mu.Unlock()
 	if ticket != nil {
 		a.target.Locks.End(ticket)
