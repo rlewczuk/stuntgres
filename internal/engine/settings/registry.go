@@ -17,7 +17,6 @@ type Registry struct {
 	definitions    map[string]Definition
 	order          []string
 	placeholders   map[string]startupPlaceholder
-	live           *clusterSettings
 	defaults       *sessionDefaults
 	loadTime       time.Time
 	dateStyleInput string // Raw file assignment for existing backends' check hook.

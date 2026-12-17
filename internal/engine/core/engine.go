@@ -127,8 +127,9 @@ type Engine struct {
 	Factory           EngineFactory
 	Foreign           fdw.Registry
 	RoleStore         *access.RoleStore
-	Settings          settings.Registry // Immutable, initialized once before publication.
-	Statements        Statements        // Family dispatch; set by the composition, shared by every target.
+	Settings          settings.Registry      // Immutable startup image, initialized once before publication.
+	settingsLive      *settings.LiveRegistry // Separate live reload holder; nil when not reloadable.
+	Statements        Statements             // Family dispatch; set by the composition, shared by every target.
 	Visibility        visibility.Registry
 	engineStores
 	engineServices
@@ -159,13 +160,15 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 		TrackCommitTimestamps: startup.TrackCommitTimestamp,
 		LogicalWAL:            startup.LogicalWAL,
 	})
-	return newEngine(providers, database, registry, authorization.BootstrapRole{}, startup.TrackCommitTimestamp, startup.LogicalWAL, startup.OutputPlugins)
+	return newEngine(providers, database, registry, nil, authorization.BootstrapRole{}, startup.TrackCommitTimestamp, startup.LogicalWAL, startup.OutputPlugins)
 }
 
 // ConfiguredStartup owns startup inputs after validation, without raw options
-// or plaintext credentials. Its registry is shared by the root and seeds.
+// or plaintext credentials. Its registry image and live holder are shared by
+// the root and seeds.
 type ConfiguredStartup struct {
 	registry  settings.Registry
+	live      *settings.LiveRegistry
 	bootstrap authorization.BootstrapRole
 	plugins   map[string]logical.Factory
 	seed      bool
@@ -176,7 +179,7 @@ func (startup Startup) ConfigureCluster(ctx context.Context) (ConfiguredStartup,
 		TrackCommitTimestamps: startup.TrackCommitTimestamp,
 		LogicalWAL:            startup.LogicalWAL,
 	})
-	registry, err := registry.WithClusterOptions(startup.Settings, startup.SettingOptions)
+	registry, live, err := registry.WithClusterOptions(startup.Settings, startup.SettingOptions)
 	if err != nil {
 		return ConfiguredStartup{}, err
 	}
@@ -196,7 +199,7 @@ func (startup Startup) ConfigureCluster(ctx context.Context) (ConfiguredStartup,
 	if err != nil {
 		return ConfiguredStartup{}, err
 	}
-	return ConfiguredStartup{registry: registry, bootstrap: bootstrap, plugins: maps.Clone(startup.OutputPlugins)}, nil
+	return ConfiguredStartup{registry: registry, live: live, bootstrap: bootstrap, plugins: maps.Clone(startup.OutputPlugins)}, nil
 }
 
 // ForStage retains immutable startup state needed for private seeding but
@@ -210,7 +213,7 @@ func (s ConfiguredStartup) ForStage() ConfiguredStartup {
 func (s ConfiguredStartup) NewEngine(database string) (*Engine, error) {
 	track, _ := s.registry.Lookup("track_commit_timestamp")
 	wal, _ := s.registry.Lookup("wal_level")
-	e, err := newEngine(nil, database, s.registry, s.bootstrap, track.DefaultValue().Boolean, wal.DefaultValue().Text == "logical", s.plugins)
+	e, err := newEngine(nil, database, s.registry, s.live, s.bootstrap, track.DefaultValue().Boolean, wal.DefaultValue().Text == "logical", s.plugins)
 	if err == nil {
 		e.hiddenClusterSeed = s.seed
 	}
@@ -221,6 +224,7 @@ func newEngine(
 	providers []catalog.Provider,
 	database string,
 	registry settings.Registry,
+	live *settings.LiveRegistry,
 	bootstrapRole authorization.BootstrapRole,
 	trackCommitTimestamp, logicalWAL bool,
 	plugins map[string]logical.Factory,
@@ -262,6 +266,7 @@ func newEngine(
 	e.Mu.Unlock()
 	e.RoleStore.InitializeWithBootstrap(bootstrapRole)
 	e.Settings = registry
+	e.settingsLive = live
 	walSize, err := e.Settings.Lookup("wal_segment_size")
 	if err != nil {
 		return nil, err
@@ -357,6 +362,20 @@ func newEngine(
 	e.Statistics.ResetShared(statistics.SharedWAL, cluster.Resets.WALResetAt)
 	cluster.DefaultTarget, cluster.Targets, cluster.NextOID = e, map[string]*Engine{e.DatabaseName: e}, 16384
 	return e, nil
+}
+
+// SettingsImage returns the current immutable settings image, including a
+// reloaded configuration file image when the cluster owns a live holder.
+func (e *Engine) SettingsImage() settings.Registry {
+	if e.settingsLive != nil {
+		return e.settingsLive.Current()
+	}
+	return e.Settings
+}
+
+// ReloadSettings replaces the configuration file layer of a reloadable cluster.
+func (e *Engine) ReloadSettings(ctx context.Context, file []settings.FileSetting) error {
+	return e.settingsLive.Reload(ctx, file)
 }
 
 // registerCatalogProviders registers the feature-owned kind providers first,

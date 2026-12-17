@@ -327,8 +327,8 @@ func (e *Engine) attachSessionSettings(
 		return owner, err
 	}
 	s.Settings = owner
-	registry := e.Settings.Current()
-	owner.BindStartupSettings(e.Settings, registry)
+	registry := e.SettingsImage()
+	owner.BindStartupSettings(e.settingsLive, registry)
 	if defaults == nil {
 		// Provider-less sessions share their registry's defaults.
 		if err = op.Context().Err(); err == nil {

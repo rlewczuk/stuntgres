@@ -11,8 +11,9 @@ import (
 // server image used by this session's default maps. An invocation may borrow
 // it; a physical refresh replaces it rather than changing the borrowed image.
 type startupSettings struct {
-	live, initial, applied settings.Registry
-	retainedOrigins        map[string]startupOrigin
+	live             *settings.LiveRegistry
+	initial, applied settings.Registry
+	retainedOrigins  map[string]startupOrigin
 }
 
 type startupOrigin struct {
@@ -21,8 +22,8 @@ type startupOrigin struct {
 }
 
 // BindStartupSettings records the exact registry used during session startup.
-func (s *SettingsStore) BindStartupSettings(live, initial settings.Registry) {
-	if live.Reloadable() {
+func (s *SettingsStore) BindStartupSettings(live *settings.LiveRegistry, initial settings.Registry) {
+	if live != nil {
 		s.startup = &startupSettings{live: live, initial: initial, applied: initial}
 	}
 }

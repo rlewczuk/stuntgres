@@ -243,7 +243,7 @@ func (e *Engine) joinClusterImage(root *Engine) error {
 	}
 	e.Mu, e.Cluster, e.Locks, e.RoleStore = root.Mu, root.Cluster, root.Locks, root.RoleStore
 	e.Catalog.Principals, e.Catalog.ACLAuthority = &root.RoleStore.Domain, &root.RoleStore.ACLAuthority
-	e.Settings, e.Factory, e.hiddenClusterSeed = root.Settings, root.Factory, false
+	e.Settings, e.settingsLive, e.Factory, e.hiddenClusterSeed = root.Settings, root.settingsLive, root.Factory, false
 	return nil
 }
 

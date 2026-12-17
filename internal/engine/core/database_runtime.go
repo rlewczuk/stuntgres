@@ -25,6 +25,7 @@ func NewDatabaseRuntime(
 		Mu:                e.Mu,
 		RoleStore:         e.RoleStore,
 		Settings:          e.Settings,
+		settingsLive:      e.settingsLive,
 		Foreign:           seed.Foreign,
 		DatabaseName:      name,
 		DatabaseFrozenXID: 3,

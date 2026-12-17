@@ -173,10 +173,14 @@ resources at their own terminal boundary.
 
 ## Immutable settings registry
 
-`Engine.Settings` is built before provider registration and never mutated.
-[`session`](../session/README.md) owns typed session values and journal actions;
-[`settings`](../settings/README.md) owns pure definitions/parsing. Effective
-routine environments are balanced on success, failure and cancellation.
+`Engine.Settings` is built before provider registration and its image is never
+mutated. A reloadable cluster keeps the separate live publication in
+`Engine.settingsLive`: `Engine.SettingsImage` returns the current immutable image
+and `Engine.ReloadSettings` replaces its file layer, while reloadable session
+stores borrow the holder. [`session`](../session/README.md) owns typed session
+values and journal actions; [`settings`](../settings/README.md) owns pure
+definitions/parsing. Effective routine environments are balanced on success,
+failure and cancellation.
 
 ## System catalog producer contract
 

@@ -66,29 +66,31 @@ type startupPlaceholder struct {
 	origin StartupDefault
 }
 
-// clusterSettings owns the file-independent baseline and the parsed higher
+// LiveRegistry owns the file-independent baseline and the parsed higher
 // priority argv/path layer. All configured engines and their templates share
-// this holder; each reader borrows one immutable image from it at a time.
-type clusterSettings struct {
+// this holder; each reader borrows one immutable Registry image from it at a
+// time.
+type LiveRegistry struct {
 	baseline Registry
 	fixed    map[string]bool
 	current  atomic.Pointer[Registry]
 }
 
 // WithClusterOptions validates and combines startup settings before publication.
-func (r Registry) WithClusterOptions(argv []string, options ClusterOptions) (Registry, error) {
+func (r Registry) WithClusterOptions(argv []string, options ClusterOptions) (Registry, *LiveRegistry, error) {
 	if len(options.File) == 0 && len(options.Fallback) == 0 && len(options.Overrides) == 0 && !options.Reload {
-		return r.WithStartupOptions(argv)
+		registry, err := r.WithStartupOptions(argv)
+		return registry, nil, err
 	}
 	image := newStartupImage(r)
 	for _, v := range options.Fallback {
 		if err := image.apply(v.Name, v.Value, StartupDefault{Source: v.Source}); err != nil {
-			return Registry{}, err
+			return Registry{}, nil, err
 		}
 	}
 	base, err := image.registry.WithStartupOptions(argv)
 	if err != nil {
-		return Registry{}, err
+		return Registry{}, nil, err
 	}
 	image = newStartupImage(base)
 	fixed := make(map[string]bool, len(argv)+len(options.Overrides))
@@ -98,35 +100,27 @@ func (r Registry) WithClusterOptions(argv []string, options ClusterOptions) (Reg
 	}
 	for _, v := range options.Overrides {
 		if err := image.apply(v.Name, v.Value, StartupDefault{Source: v.Source}); err != nil {
-			return Registry{}, err
+			return Registry{}, nil, err
 		}
 		fixed[FoldName(v.Name)] = true
 	}
-	live := &clusterSettings{baseline: image.registry, fixed: fixed}
+	live := &LiveRegistry{baseline: image.registry, fixed: fixed}
 	current, err, _ := live.fileImage(nil, options.File)
 	if err != nil {
-		return Registry{}, err
+		return Registry{}, nil, err
 	}
 	if options.Reload {
 		current.loadTime = time.Now()
 		live.current.Store(&current)
-		registry := current
-		registry.live = live
-		return registry, nil
+		return current, live, nil
 	}
-	return current, nil
+	return current, nil, nil
 }
 
 // Current returns one immutable image for an entire session settings operation.
-func (r Registry) Current() Registry {
-	if r.live != nil {
-		return *r.live.current.Load()
-	}
-	return r
+func (l *LiveRegistry) Current() Registry {
+	return *l.current.Load()
 }
-
-// Reloadable reports whether a registry owns a live cluster publication.
-func (r Registry) Reloadable() bool { return r.live != nil }
 
 // SameImage compares the identity of the definitions and reset defaults.
 func (r Registry) SameImage(other Registry) bool { return r.defaults == other.defaults }
@@ -139,13 +133,13 @@ func (r Registry) DateStyleInput() string { return r.dateStyleInput }
 
 // Reload replaces the file layer, preserving argv and the previous values of
 // independently rejected entries. A CAS keeps concurrent calls linearizable.
-func (r Registry) Reload(ctx context.Context, file []FileSetting) error {
+func (l *LiveRegistry) Reload(ctx context.Context, file []FileSetting) error {
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		old := r.live.current.Load()
-		next, diagnostic, publish := r.live.fileImage(old, file)
+		old := l.current.Load()
+		next, diagnostic, publish := l.fileImage(old, file)
 		if !publish {
 			return diagnostic
 		}
@@ -153,19 +147,19 @@ func (r Registry) Reload(ctx context.Context, file []FileSetting) error {
 			return err
 		}
 		next.loadTime = time.Now()
-		if r.live.current.CompareAndSwap(old, &next) {
+		if l.current.CompareAndSwap(old, &next) {
 			return diagnostic
 		}
 	}
 }
 
-func (c *clusterSettings) fileImage(old *Registry, file []FileSetting) (Registry, error, bool) {
+func (l *LiveRegistry) fileImage(old *Registry, file []FileSetting) (Registry, error, bool) {
 	last := make(map[string]int, len(file))
 	var diagnostics []error
 	for i, f := range file {
 		key := FoldName(f.Name)
-		if _, ok := c.baseline.definitions[key]; !ok && !CustomName(f.Name) {
-			_, err := c.baseline.Lookup(f.Name)
+		if _, ok := l.baseline.definitions[key]; !ok && !CustomName(f.Name) {
+			_, err := l.baseline.Lookup(f.Name)
 			diagnostics = append(diagnostics, f.diagnostic(err))
 			continue
 		}
@@ -175,7 +169,7 @@ func (c *clusterSettings) fileImage(old *Registry, file []FileSetting) (Registry
 		return Registry{}, errors.Join(diagnostics...), false
 	}
 
-	image := newStartupImage(c.baseline)
+	image := newStartupImage(l.baseline)
 	if old != nil {
 		// Deletions fall back before assignments are processed. Entries still
 		// present take part in ordered checks with their previous values until
@@ -191,7 +185,7 @@ func (c *clusterSettings) fileImage(old *Registry, file []FileSetting) (Registry
 		if last[key] != i {
 			continue
 		}
-		d, known := c.baseline.definitions[key]
+		d, known := l.baseline.definitions[key]
 		if key == "config_file" {
 			diagnostics = append(diagnostics, f.diagnostic(sqlstate.New("55P02", `parameter "config_file" cannot be set in the configuration file`)))
 			continue
@@ -230,7 +224,7 @@ func (c *clusterSettings) fileImage(old *Registry, file []FileSetting) (Registry
 			}
 			continue
 		}
-		if !c.fixed[key] {
+		if !l.fixed[key] {
 			image.install(key, d, known, v, origin)
 			if key == "datestyle" {
 				image.registry.dateStyleInput = f.Value

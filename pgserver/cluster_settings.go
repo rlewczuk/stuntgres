@@ -114,7 +114,7 @@ func (s *Server) Reload(ctx context.Context, file []FileSetting) error {
 		s.mu.Unlock()
 		return errors.New("server Reload requires a running cluster")
 	}
-	registry := s.cluster.engine.Settings
+	engine := s.cluster.engine
 	s.mu.Unlock()
-	return registry.Reload(ctx, clusterFileSettings(file))
+	return engine.ReloadSettings(ctx, clusterFileSettings(file))
 }

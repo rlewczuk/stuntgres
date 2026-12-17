@@ -114,7 +114,7 @@ func (c *client) authenticateCluster(ctx context.Context) (authorization.Princip
 			clear(wire.body[:cap(wire.body)])
 			clear(c.wire.readScratch[:])
 		}()
-		defs := cluster.engine.Settings.Current().Definitions()
+		defs := cluster.engine.SettingsImage().Definitions()
 		return serverauth.AuthenticateRole(ctx, &wire, serverauth.RoleAuth{
 			Method: method, User: c.user, PasswordEncryption: defs["password_encryption"].DefaultValue().Text,
 			SCRAMIterations: int(defs["scram_iterations"].DefaultValue().Number), MockKey: &cluster.mockKey, Lookup: lookup,

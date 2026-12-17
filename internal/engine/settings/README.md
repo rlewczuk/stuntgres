@@ -7,9 +7,12 @@ execution belong to session/core, never this package.
 ## What it owns
 
 `Definition` describes type, access/context, units, category, boot/reset metadata
-and normalization. `Registry` validates names/definitions and preserves canonical
-order. `Value` retains typed input and presentation facts; shared numeric/unit,
-identifier-list and search-path helpers avoid parallel grammars in consumers.
+and normalization. `Registry` is the immutable image: it validates
+names/definitions and preserves canonical order. `LiveRegistry` is the separate
+mutable holder that owns the atomic current publication and CAS reload of those
+immutable images. `Value` retains typed input and presentation facts; shared
+numeric/unit, identifier-list and search-path helpers avoid parallel grammars in
+consumers.
 
 Parsed settings and operative capabilities are distinct. Some definitions model
 fixed native configuration or validated setting-only simulations; a stored value
@@ -30,9 +33,12 @@ command admission; `plan` and `exec` read them and never consult live settings.
 
 - Build a Registry once, then treat it as immutable. Core stores it by value and
   providers borrow its address. Definitions, order, enum lists and Value path
-  backing are read-only borrows; reads require no mutex.
-- No locks, mutable runtime state, filesystem/network access or callbacks here.
-  Definition lookup cannot initialize a module or grant execution permission.
+  backing are read-only borrows; reads require no mutex. Registry values never
+  contain the live reload holder.
+- `LiveRegistry` owns only the atomic publication and CAS reload of immutable
+  Registry images; all other settings state stays pure. No locks, mutable
+  runtime state, filesystem/network access or callbacks here. Definition lookup
+  cannot initialize a module or grant execution permission.
 - Builtin order, metadata, normalization/error precedence, SQLSTATEs, hints and
   unit conversions are compatibility contracts.
 - Typed values and original accepted presentation remain distinct where required;
