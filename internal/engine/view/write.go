@@ -186,70 +186,40 @@ func BindViewWrite(
 			return sqlstate.New("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", d.Name()))
 		}
 		seen[ref] = true
-		project, sourceNode, predicates, reason := stored.ViewWriteShape(d)
-		if reason != "" {
-			return viewWriteError(d, operation, reason)
-		}
-		if sourceNode.Occurrence < 0 || sourceNode.Occurrence >= len(stored.ViewOf(d).Sources()) {
-			return ids.ErrCatalogReplaced
-		}
-		leaf := stored.ViewOf(d).Sources()[sourceNode.Occurrence]
-		source, ok := view.Relation(leaf.Ref.Address)
-		if !ok {
-			return ids.ErrCatalogReplaced
-		}
-		use, err := stored.ViewUseReference(view, d, leaf.Ref)
+		layer, reason, err := resolveUpdatableLayer(view, d, func(sourceLeaf stored.ViewLeaf) error {
+			source, ok := view.Relation(sourceLeaf.Ref.Address)
+			if !ok {
+				return ids.ErrCatalogReplaced
+			}
+			isPGDatabase := source.RelationKind == catalog.CatalogRelation &&
+				source.Address() == (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID})
+			if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ViewRelation && source.RelationKind != catalog.ForeignRelation && !isPGDatabase {
+				return viewWriteError(d, operation, "Views that do not select from a single table or view are not automatically updatable.")
+			}
+			return nil
+		}, true)
 		if err != nil {
 			return err
 		}
-		isPGDatabase := source.RelationKind == catalog.CatalogRelation &&
-			source.Address() == (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.DatabaseClassID})
-		if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ViewRelation && source.RelationKind != catalog.ForeignRelation && !isPGDatabase {
-			return viewWriteError(d, operation, "Views that do not select from a single table or view are not automatically updatable.")
+		if reason != "" {
+			return viewWriteError(d, operation, reason)
 		}
-		direct := make([]int, len(project.Expressions))
 		writable := false
-		for i, expr := range project.Expressions {
-			direct[i] = -1
-			if c, ok := stored.ViewDirectColumn(expr); ok && stored.SameViewRelation(c.Origin, leaf.Ref) {
-				slot, err := StableViewSlot(source, leaf, c.Slot)
-				if err != nil {
-					return err
-				}
-				direct[i] = slot
+		for _, slot := range layer.Direct {
+			if slot >= 0 {
 				writable = true
+				break
 			}
 		}
 		if operation != "delete" && !writable {
 			return viewWriteError(d, operation, "Views that have no updatable columns are not automatically updatable.")
 		}
-		for slot := range direct {
-			if direct[slot] < 0 {
-				for _, target := range targets {
-					if target == slot {
-						return viewComputedWriteError(d, operation, slot)
-					}
-				}
-			}
+		mapped, err := layer.mapTargets(b, targets, operation)
+		if err != nil {
+			return err
 		}
-		mapped := make([]int, len(targets))
-		for i, t := range targets {
-			mapped[i] = direct[t]
-			for j, prior := range mapped[:i] {
-				if prior == mapped[i] {
-					partial := false
-					if b.Update != nil {
-						partial = len(b.Update.ArrayTargets) != 0 && b.Update.ArrayTargets[i] != nil && b.Update.ArrayTargets[j] != nil
-					} else {
-						partial = len(b.ArrayTargets) != 0 && b.ArrayTargets[i] != nil && b.ArrayTargets[j] != nil
-					}
-					if !partial {
-						return sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", source.Columns[prior].Name))
-					}
-				}
-			}
-		}
-		w.Layers = append(w.Layers, WriteLayer{Relation: d, Ref: ref, Targets: mapped, Source: source, SourceRef: use, MainOccurrence: sourceNode.Occurrence})
+		w.Layers = append(w.Layers, WriteLayer{Relation: d, Ref: ref, Targets: mapped, Source: layer.Source, SourceRef: layer.SourceRef, MainOccurrence: layer.Occurrence})
+		project, source, leaf, use, predicates := layer.Project, layer.Source, layer.Leaf, layer.SourceRef, layer.Predicate
 		var lowerStored func(expr.Expr, bool) (expr.Expr, bool, error)
 		lowerStored = func(bound expr.Expr, frozenLayout bool) (expr.Expr, bool, error) {
 			return stored.RewriteViewExpression(view, bound, d, func(n expr.Expr) (expr.Expr, bool, error) {
@@ -403,35 +373,11 @@ func bindVirtualDatabaseConflictsWrite(
 	}
 	pgDatabaseRef := owner.Domain.Ref(view.Epoch(), pgDatabaseAddr)
 	direct := [...]int{0, 1, -1, -1, -1, -1, -1, -1}
+	layer := updatableLayer{Relation: d, Source: pgDatabase, Direct: direct[:]}
 	targets := append([]int(nil), b.Targets...)
-	for slot := range direct {
-		if direct[slot] < 0 {
-			for _, target := range targets {
-				if target == slot {
-					return viewComputedWriteError(d, operation, slot)
-				}
-			}
-		}
-	}
-	mapped := make([]int, len(targets))
-	for i, t := range targets {
-		if t < 0 || t >= len(direct) {
-			return ids.ErrCatalogReplaced
-		}
-		mapped[i] = direct[t]
-		for j, prior := range mapped[:i] {
-			if prior == mapped[i] {
-				partial := false
-				if b.Update != nil {
-					partial = len(b.Update.ArrayTargets) != 0 && b.Update.ArrayTargets[i] != nil && b.Update.ArrayTargets[j] != nil
-				} else {
-					partial = len(b.ArrayTargets) != 0 && b.ArrayTargets[i] != nil && b.ArrayTargets[j] != nil
-				}
-				if !partial {
-					return sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", pgDatabase.Columns[prior].Name))
-				}
-			}
-		}
+	mapped, err := layer.mapTargets(b, targets, operation)
+	if err != nil {
+		return err
 	}
 	outputs := make([]expr.Expr, len(d.Columns))
 	for i := range 2 {

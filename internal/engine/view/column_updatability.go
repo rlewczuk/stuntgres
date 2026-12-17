@@ -90,37 +90,24 @@ func columnUpdatableEvent(
 		}
 		return false, nil
 	}
-	project, sourceNode, reason := stored.ViewUpdatabilityShape(relation)
+	layer, reason, err := resolveUpdatableLayer(view, relation, nil, false)
+	if err != nil {
+		return false, err
+	}
 	if reason != "" {
 		return false, nil
-	}
-	if sourceNode.Occurrence < 0 || sourceNode.Occurrence >= len(definition.Sources()) {
-		return false, ids.ErrCatalogReplaced
-	}
-	leaf := definition.Sources()[sourceNode.Occurrence]
-	source, ok := view.Relation(leaf.Ref.Address)
-	if !ok {
-		return false, ids.ErrCatalogReplaced
-	}
-	if _, err := stored.ViewUseReference(view, relation, leaf.Ref); err != nil {
-		return false, err
 	}
 	mapped := int32(0)
 	if event == "UPDATE" {
 		slot := relation.IndexForAttribute(attribute)
-		if slot < 0 || slot >= len(project.Expressions) {
+		if slot < 0 || slot >= len(layer.Direct) {
 			return false, ids.ErrCatalogReplaced
 		}
-		column, direct := stored.ViewDirectColumn(project.Expressions[slot])
-		if !direct || !stored.SameViewRelation(column.Origin, leaf.Ref) {
+		if layer.Direct[slot] < 0 {
 			return false, nil
 		}
-		live, err := StableViewSlot(source, leaf, column.Slot)
-		if err != nil {
-			return false, err
-		}
-		mapped = source.Attributes[live]
+		mapped = layer.Source.Attributes[layer.Direct[slot]]
 	}
 	frame := columnUpdatabilityFrame{relation: relation.Address(), parent: parent}
-	return columnUpdatableEvent(ctx, view, source, mapped, event, foreign, &frame)
+	return columnUpdatableEvent(ctx, view, layer.Source, mapped, event, foreign, &frame)
 }

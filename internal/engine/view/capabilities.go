@@ -69,24 +69,18 @@ func relationCapabilities(
 	if relation.View == nil {
 		return 0, ids.ErrCatalogReplaced
 	}
-	project, sourceNode, reason := stored.ViewUpdatabilityShape(relation)
+	layer, reason, err := resolveUpdatableLayer(read, relation, nil, false)
+	if err != nil {
+		return 0, err
+	}
 	if reason != "" {
 		return rules, nil
 	}
-	definition := stored.ViewOf(relation)
-	if sourceNode.Occurrence < 0 || sourceNode.Occurrence >= len(definition.Sources()) {
+	if len(layer.Project.Expressions) != len(relation.Attributes) {
 		return 0, ids.ErrCatalogReplaced
 	}
-	sourceLeaf := definition.Sources()[sourceNode.Occurrence]
-	if _, err := stored.ViewUseReference(read, relation, sourceLeaf.Ref); err != nil {
-		return 0, err
-	}
-	source, ok := read.Relation(sourceLeaf.Ref.Address)
-	if !ok || len(project.Expressions) != len(relation.Attributes) {
-		return 0, ids.ErrCatalogReplaced
-	}
-	mapped := make([]int32, 0, len(project.Expressions))
-	for i, expression := range project.Expressions {
+	mapped := make([]int32, 0, len(layer.Project.Expressions))
+	for i := range layer.Project.Expressions {
 		selected := subset == nil
 		for _, attribute := range subset {
 			if attribute == relation.Attributes[i] {
@@ -94,27 +88,16 @@ func relationCapabilities(
 				break
 			}
 		}
-		if !selected {
+		if !selected || layer.Direct[i] < 0 {
 			continue
 		}
-		column, direct := stored.ViewDirectColumn(expression)
-		if !direct || !stored.SameViewRelation(column.Origin, sourceLeaf.Ref) {
-			continue
-		}
-		slot, err := StableViewSlot(source, sourceLeaf, column.Slot)
-		if err != nil {
-			return 0, err
-		}
-		if slot >= len(source.Attributes) || source.Attributes[slot] <= 0 {
-			return 0, ids.ErrCatalogReplaced
-		}
-		mapped = append(mapped, source.Attributes[slot])
+		mapped = append(mapped, layer.Source.Attributes[layer.Direct[i]])
 	}
 	automatic := uint32(16)
 	if len(mapped) != 0 {
 		automatic = 28
 	}
-	base, err := relationCapabilities(ctx, read, source, mapped, leaf, append(ancestry, relation.Address()))
+	base, err := relationCapabilities(ctx, read, layer.Source, mapped, leaf, append(ancestry, relation.Address()))
 	if err != nil {
 		return 0, err
 	}
