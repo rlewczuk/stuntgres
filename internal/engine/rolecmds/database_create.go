@@ -138,7 +138,7 @@ func createDatabaseTarget(
 		source = seed.Engine
 	}
 	e.Mu.Lock()
-	target := newDatabaseRuntime(e, source, name, owner, options)
+	target := core.NewDatabaseRuntime(e, source, name, owner, options)
 	e.Mu.Unlock()
 	if err := e.Locks.AdmitDomain(target.Catalog.Domain); err != nil {
 		return core.Result{}, err
