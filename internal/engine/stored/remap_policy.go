@@ -28,9 +28,28 @@ type remapPolicy struct {
 	refresh   dependencyRefresh
 }
 
+// newViewQueryRemapper builds one operation mapper from a policy and explicit
+// operation state. Mutation stays caller-set.
+func newViewQueryRemapper(policy remapPolicy, state remapOperationState) *ViewQueryRemapper {
+	return &ViewQueryRemapper{
+		Context:   nonNilContext(policy.ctx),
+		Ref:       policy.ref,
+		Type:      policy.typ,
+		Collation: policy.collation,
+		Catalog:   policy.read,
+		Procedure: policy.procedure,
+		state:     state,
+	}
+}
+
 func (p remapPolicy) ruleMapper(routineFormals int, addressMapper func(ids.ObjectAddress) ids.ObjectAddress) *ViewQueryRemapper {
 	p.ctx = nonNilContext(p.ctx)
-	mapper := &ViewQueryRemapper{Context: p.ctx, Catalog: p.read, Ref: p.ref, Type: p.typ, Collation: p.collation, Procedure: originalProcedureMapper(p.ctx, p.read, nil, p.procedure), routineFormals: routineFormals, addressMapper: addressMapper, refreshDependency: p.refresh}
+	p.procedure = originalProcedureMapper(p.ctx, p.read, nil, p.procedure)
+	mapper := newViewQueryRemapper(p, remapOperationState{
+		routineFormals:    routineFormals,
+		addressMapper:     addressMapper,
+		refreshDependency: p.refresh,
+	})
 	mapper.Mutation = func(definition *plan.CTEDefinition) (analyze.Binding, error) {
 		mutation, ok := analyze.MutationBinding(definition)
 		if !ok {

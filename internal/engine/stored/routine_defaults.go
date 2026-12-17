@@ -168,7 +168,7 @@ func (p *RoutineDefaults) Rebind(
 	}
 	ctx := nonNilContext(remap.Context)
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
-	mapper := &ViewQueryRemapper{Context: ctx, Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure, addressMapper: addressMapper}
+	mapper := newViewQueryRemapper(remapPolicy{ctx: ctx, read: view, ref: ref, typ: typ, collation: collation, procedure: procedure}, remapOperationState{addressMapper: addressMapper})
 	entries := make([]expr.Expr, len(p.entries))
 	for i, old := range p.entries {
 		if old == nil {

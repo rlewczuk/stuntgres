@@ -29,27 +29,27 @@ func (m *ViewQueryRemapper) ctx() context.Context {
 // Its original payload handle is also how an enclosing released expression or
 // Query reuses the same physical Const without remapping the destination again.
 func (m *ViewQueryRemapper) rememberConst(payload *sqltype.NodeTreePayload, source, value sqltype.Value) {
-	if m.pendingConsts == nil {
-		m.pendingConsts = make(map[*sqltype.NodeTreePayload]logicalConst)
+	if m.state.pendingConsts == nil {
+		m.state.pendingConsts = make(map[*sqltype.NodeTreePayload]logicalConst)
 	}
-	m.pendingConsts[payload] = logicalConst{source, value}
+	m.state.pendingConsts[payload] = logicalConst{source, value}
 }
 
 func (m *ViewQueryRemapper) constPending(payload *sqltype.NodeTreePayload) bool {
-	constant, pending := m.pendingConsts[payload]
+	constant, pending := m.state.pendingConsts[payload]
 	return pending && !sqltype.SameDatum(constant.source, constant.value)
 }
 
 func (m *ViewQueryRemapper) scalar(node expr.Expr, opts ScalarRemap) (result expr.Expr, err error) {
-	m.queryDepth++
+	m.state.queryDepth++
 	defer func() {
-		m.queryDepth--
+		m.state.queryDepth--
 		if err == nil {
 			err = m.ctx().Err()
 		}
 		if err != nil {
 			result = nil
-			if m.queryDepth == 0 {
+			if m.state.queryDepth == 0 {
 				m.discard()
 			}
 		}
@@ -58,10 +58,10 @@ func (m *ViewQueryRemapper) scalar(node expr.Expr, opts ScalarRemap) (result exp
 		opts.RowRef = m.Ref
 	}
 	if opts.Address == nil {
-		opts.Address = m.addressMapper
+		opts.Address = m.state.addressMapper
 	}
 	result, err = remapScalar(m, node, &opts)
-	if err != nil || m.referencesOnly {
+	if err != nil || m.state.referencesOnly {
 		return result, err
 	}
 	result, _, err = m.retag(result, m.Type)

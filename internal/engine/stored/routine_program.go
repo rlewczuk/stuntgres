@@ -250,11 +250,11 @@ func (p *RoutineProgram) Rebind(
 		}
 		if mapper == nil {
 			mapper = policy.ruleMapper(len(a.presentation.parts.RoutineInputs), addressMapper)
-		} else if mapper.routineFormals != len(a.presentation.parts.RoutineInputs) {
+		} else if mapper.state.routineFormals != len(a.presentation.parts.RoutineInputs) {
 			return nil, fmt.Errorf("stuntgres: mismatched checked routine formal namespace")
 		}
-		mapper.retiredRoutineReads = retired
-		mapper.routineRows = len(mapping) == 0
+		mapper.state.retiredRoutineReads = retired
+		mapper.state.routineRows = len(mapping) == 0
 		a.binding, err = policy.ruleBinding(a.binding, mapper)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced

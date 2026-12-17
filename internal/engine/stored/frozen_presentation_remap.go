@@ -52,9 +52,9 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 	policy := in.remapPolicy
 	policy.procedure = originalProcedureMapper(in.ctx, in.read, in.mapping, in.procedure)
 	mapper := policy.ruleMapper(len(in.Original.parts.RoutineInputs), in.AddressMapper)
-	mapper.unreadLayout = in.UnreadLayout
-	mapper.retiredRoutineReads = in.RetiredRoutineReads
-	mapper.routineRows = in.RefreshRoutineRows
+	mapper.state.unreadLayout = in.UnreadLayout
+	mapper.state.retiredRoutineReads = in.RetiredRoutineReads
+	mapper.state.routineRows = in.RefreshRoutineRows
 	return remapViewInput(in, mapper)
 }
 
@@ -64,23 +64,23 @@ func (p remapPolicy) frozenViewIn(original *View, mapper *ViewQueryRemapper) (*V
 	return remapViewInput(remapViewWithUnreadLayoutInput{
 		remapPolicy:         p,
 		Original:            original,
-		RetiredRoutineReads: mapper.retiredRoutineReads,
-		RefreshRoutineRows:  mapper.routineRows,
+		RetiredRoutineReads: mapper.state.retiredRoutineReads,
+		RefreshRoutineRows:  mapper.state.routineRows,
 	}, mapper)
 }
 
 // remapViewInput remaps in.Original with the operation-owned mapper.
 func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper) (result *View, failure error) {
 	in.ctx = nonNilContext(in.ctx)
-	mapper.queryDepth++
+	mapper.state.queryDepth++
 	defer func() {
-		mapper.queryDepth--
+		mapper.state.queryDepth--
 		if failure == nil {
 			failure = in.ctx.Err()
 		}
 		if failure != nil {
 			result = nil
-			if mapper.queryDepth == 0 {
+			if mapper.state.queryDepth == 0 {
 				mapper.discard()
 			}
 		}
@@ -173,7 +173,7 @@ func remapViewInput(in remapViewWithUnreadLayoutInput, mapper *ViewQueryRemapper
 	if len(in.Original.parts.Capture.Literals) != 0 {
 		definition.parts.Capture.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.parts.Capture.Literals))
 		for path, literal := range in.Original.parts.Capture.Literals {
-			node, err := mapper.scalar(literal, ScalarRemap{RowRef: in.ref, RoutineFormals: mapper.routineFormals, Address: in.AddressMapper})
+			node, err := mapper.scalar(literal, ScalarRemap{RowRef: in.ref, RoutineFormals: mapper.state.routineFormals, Address: in.AddressMapper})
 			if err != nil {
 				return nil, err
 			}

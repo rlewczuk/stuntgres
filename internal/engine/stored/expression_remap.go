@@ -35,7 +35,7 @@ type ScalarRemap struct {
 // Replacement copies the closed bound tree; source and expression identities
 // are reminted together. Syntax and frozen layouts are immutable and shared.
 func RemapExpression(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, slots map[int32]int) (expr.Expr, error) {
-	mapper := &ViewQueryRemapper{Context: context.Background(), Ref: ref, Type: keepType, referencesOnly: true}
+	mapper := newViewQueryRemapper(remapPolicy{ctx: context.Background(), ref: ref, typ: keepType}, remapOperationState{referencesOnly: true})
 	return mapper.scalar(node, ScalarRemap{Slots: slots, Query: func(root plan.Node) (plan.Node, error) {
 		if _, project := root.(*plan.ProjectNode); project {
 			return mapper.Nested(root)
@@ -47,7 +47,7 @@ func RemapExpression(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, slot
 // RemapScalar copies node with ref applied to its object references (nil keeps them) and the
 // maps of m applied.
 func RemapScalar(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, m ScalarRemap) (expr.Expr, error) {
-	mapper := &ViewQueryRemapper{Context: nonNilContext(m.Context), Ref: ref, addressMapper: m.Address, referencesOnly: true}
+	mapper := newViewQueryRemapper(remapPolicy{ctx: m.Context, ref: ref}, remapOperationState{addressMapper: m.Address, referencesOnly: true})
 	return mapper.scalar(node, m)
 }
 
@@ -77,7 +77,7 @@ func remapScalar(m *ViewQueryRemapper, node expr.Expr, opts *ScalarRemap) (resul
 		return nil, nil
 	}
 	result, failure = remapScalarNode(m, node, opts)
-	if failure == nil && m.referencesOnly {
+	if failure == nil && m.state.referencesOnly {
 		result, failure = m.setRemappedRelease(result)
 	}
 	if failure == nil {
@@ -346,7 +346,7 @@ func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.Subquery
 	}
 	if len(n.Membership) != 0 {
 		groups := make([]plan.Grouping, len(n.Membership))
-		mapper := ViewQueryRemapper{Context: w.m.ctx(), Ref: w.ref, Type: keepType, referencesOnly: true}
+		mapper := newViewQueryRemapper(remapPolicy{ctx: w.m.ctx(), ref: w.ref, typ: keepType}, remapOperationState{referencesOnly: true})
 		for i, group := range n.Membership {
 			groups[i], w.err = mapper.remapRecipeGrouping(group, n.Comparisons[i].Left.ResultUsage())
 			if w.err != nil {
@@ -380,10 +380,10 @@ func (w *scalarRemapWalker) literalExpr(ch scalarRemapChildren, n plan.LiteralEx
 	}
 	addressMapper := ch.m.Address
 	if addressMapper == nil {
-		addressMapper = w.m.addressMapper
+		addressMapper = w.m.state.addressMapper
 	}
 	if w.ref != nil || addressMapper != nil {
-		if logical, ok := w.m.pendingConsts[n.ReleaseTree]; ok && sqltype.SameDatum(n.Value, logical.source) {
+		if logical, ok := w.m.state.pendingConsts[n.ReleaseTree]; ok && sqltype.SameDatum(n.Value, logical.source) {
 			n.Value = logical.value
 		} else {
 			mapped, alias, err := remapLiteralAddresses(n.Value, n.ReleaseTree, w.ref, addressMapper)

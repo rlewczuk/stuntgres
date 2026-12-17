@@ -133,7 +133,7 @@ func TestAggregateMovingFrameRemap(t *testing.T) {
 			return newBase.Collation, nil
 		}
 		return old, nil
-	}, routineFormals: 64}
+	}, state: remapOperationState{routineFormals: 64}}
 	for _, kind := range []string{"valid", "wrong_inverse", "wrong_mode", "foreign_inverse_usage", "missing_inverse", "missing_final"} {
 		t.Run(kind, func(t *testing.T) {
 			provider := *p

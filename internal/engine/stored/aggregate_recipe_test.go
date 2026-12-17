@@ -138,7 +138,7 @@ func TestCreateAggregateTransitionFrameRemap(t *testing.T) {
 			node := parameter
 			source := []sqltype.Usage{integer.Usage()}
 			destination := []sqltype.Usage{current.Usage()}
-			mapper := &ViewQueryRemapper{Catalog: read, routineFormals: 64, Type: func(old *sqltype.Descriptor) *sqltype.Descriptor {
+			mapper := &ViewQueryRemapper{Catalog: read, state: remapOperationState{routineFormals: 64}, Type: func(old *sqltype.Descriptor) *sqltype.Descriptor {
 				if old == integer {
 					return current
 				}
@@ -147,7 +147,7 @@ func TestCreateAggregateTransitionFrameRemap(t *testing.T) {
 			want := current
 			switch kind {
 			case "references-only":
-				mapper.referencesOnly = true
+				mapper.state.referencesOnly = true
 				destination[0], want = integer.Usage(), integer
 			case "source-type":
 				source[0] = boolean.Usage()
@@ -170,7 +170,7 @@ func TestCreateAggregateTransitionFrameRemap(t *testing.T) {
 			case "untyped-destination-vector":
 				destination[0] = sqltype.Usage{}
 			case "references-only-destination":
-				mapper.referencesOnly = true
+				mapper.state.referencesOnly = true
 			}
 			next, err := mapper.transitionExpression(node, source, destination)
 			valid := kind == "valid" || kind == "references-only"
@@ -241,12 +241,12 @@ func TestCreateAggregatePolymorphicTransitionRemap(t *testing.T) {
 	mapper := &ViewQueryRemapper{Context: t.Context(), Catalog: next, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil), Type: func(source *sqltype.Descriptor) *sqltype.Descriptor {
 		target, _ := next.LookupType(source.ID())
 		return target
-	}, addressMapper: func(source ids.ObjectAddress) ids.ObjectAddress {
+	}, state: remapOperationState{addressMapper: func(source ids.ObjectAddress) ids.ObjectAddress {
 		if source == aggregate.Address() {
 			return destination.Address()
 		}
 		return source
-	}}
+	}}}
 	var slot functions.AggregateProvider = provider
 	if err := mapper.provider(&slot, provider, nil); err != nil {
 		t.Fatal("actual historical polymorphic provider remap", err)
@@ -399,9 +399,9 @@ func TestAggregateFinalFrameRemap(t *testing.T) {
 				}
 				return source
 			}
-			mapper := &ViewQueryRemapper{Context: t.Context(), Catalog: next, routineFormals: 64, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil), Type: mapType}
+			mapper := &ViewQueryRemapper{Context: t.Context(), Catalog: next, state: remapOperationState{routineFormals: 64}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(t.Context(), mapping), nil, nil), Type: mapType}
 			if kind == "references-only" || kind == "references-only-stale-final" {
-				mapper.referencesOnly = true
+				mapper.state.referencesOnly = true
 				mapper.Type = func(source *sqltype.Descriptor) *sqltype.Descriptor { return source }
 			}
 			var slot functions.AggregateProvider = &provider
@@ -535,7 +535,7 @@ func TestAggregateFinalExtraFrameRemap(t *testing.T) {
 			return sqltype.RegisteredCollation(951, 950)
 		}
 		return old, nil
-	}, routineFormals: 64}
+	}, state: remapOperationState{routineFormals: 64}}
 	var slot functions.AggregateProvider = p
 	if err := mapper.provider(&slot, p, nil); err != nil {
 		t.Fatal(err)

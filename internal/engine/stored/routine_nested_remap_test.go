@@ -70,7 +70,7 @@ func TestRoutineNestedRemapExactlyOnce(t *testing.T) {
 		}
 	}
 	t.Run("query", func(t *testing.T) {
-		mapper := &ViewQueryRemapper{Ref: ref, Type: nonidempotentType, routineFormals: 1}
+		mapper := &ViewQueryRemapper{Ref: ref, Type: nonidempotentType, state: remapOperationState{routineFormals: 1}}
 		root, err := mapper.Nested(&plan.ProjectNode{Child: &plan.SingletonNode{}, Expressions: []expr.Expr{subquery, subquery}})
 		if err != nil {
 			t.Fatal(err)

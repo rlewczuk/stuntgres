@@ -15,7 +15,7 @@ import (
 
 func (m *ViewQueryRemapper) retag(node expr.Expr, typ func(*sqltype.Descriptor) *sqltype.Descriptor) (result expr.Expr, changed bool, err error) {
 	defer func() {
-		if err != nil && m.queryDepth == 0 {
+		if err != nil && m.state.queryDepth == 0 {
 			m.discard()
 		}
 	}()
@@ -71,7 +71,7 @@ func (m *ViewQueryRemapper) provider(slot *functions.AggregateProvider, provider
 		return err
 	}
 	if transition, ok := next.(*exec.TransitionAggregate); ok {
-		if !m.referencesOnly {
+		if !m.state.referencesOnly {
 			if err := validateTransitionFrame(m.Catalog, transition); err != nil {
 				return err
 			}
@@ -119,7 +119,7 @@ func (m *ViewQueryRemapper) transitionExpression(old expr.Expr, source, destinat
 	if err := validateRoutineScalar(old, source, catalog.Read{}); err != nil {
 		return nil, err
 	}
-	next, err := m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: len(source), Address: m.addressMapper})
+	next, err := m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: len(source), Address: m.state.addressMapper})
 	if err != nil {
 		return nil, err
 	}
@@ -364,15 +364,15 @@ func ExpressionDescriptorsChanged(view catalog.Read, d *catalog.Relation, typ fu
 	return changed
 }
 func (m *ViewQueryRemapper) CTE(old *plan.CTEDefinition) (result *plan.CTEDefinition, err error) {
-	m.queryDepth++
+	m.state.queryDepth++
 	defer func() {
-		m.queryDepth--
+		m.state.queryDepth--
 		if err == nil {
 			err = m.ctx().Err()
 		}
 		if err != nil {
 			result = nil
-			if m.queryDepth == 0 {
+			if m.state.queryDepth == 0 {
 				m.discard()
 			}
 		}
@@ -380,14 +380,14 @@ func (m *ViewQueryRemapper) CTE(old *plan.CTEDefinition) (result *plan.CTEDefini
 	if err := m.ctx().Err(); err != nil {
 		return nil, err
 	}
-	if mapped := m.ctes[old]; mapped != nil {
+	if mapped := m.state.ctes[old]; mapped != nil {
 		return mapped, nil
 	}
-	if m.ctes == nil {
-		m.ctes = make(map[*plan.CTEDefinition]*plan.CTEDefinition)
+	if m.state.ctes == nil {
+		m.state.ctes = make(map[*plan.CTEDefinition]*plan.CTEDefinition)
 	}
 	copy := *old
-	m.ctes[old] = &copy
+	m.state.ctes[old] = &copy
 	copy.Schema = append(plan.QuerySchema(nil), old.Schema...)
 	for i := range copy.Schema {
 		copy.Schema[i].Usage.Type = m.Type(copy.Schema[i].Usage.Type)
@@ -436,7 +436,7 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 		return nil, ids.ErrCatalogReplaced
 	}
 	expression := func(old expr.Expr) (expr.Expr, error) {
-		return m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: m.routineFormals, Address: m.addressMapper})
+		return m.scalar(old, ScalarRemap{RowRef: m.Ref, Query: m.Nested, RoutineFormals: m.state.routineFormals, Address: m.state.addressMapper})
 	}
 	var err error
 	copy.Mark, err = expression(old.Mark)
@@ -454,7 +454,7 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 			return nil, err
 		}
 	}
-	if m.referencesOnly {
+	if m.state.referencesOnly {
 		return &copy, nil
 	}
 	for i, usage := range old.TypedConstants {

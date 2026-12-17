@@ -13,8 +13,8 @@ import (
 )
 
 func (m *ViewQueryRemapper) discard() {
-	m.queries, m.ctes, m.unreadLayout = nil, nil, nil
-	m.pendingConsts, m.releaseMemo, m.varAttributes = nil, nil, nil
+	m.state.queries, m.state.ctes, m.state.unreadLayout = nil, nil, nil
+	m.state.pendingConsts, m.state.releaseMemo, m.state.varAttributes = nil, nil, nil
 }
 
 func objectAddressMapper(mapping map[ids.ObjectAddress]ids.ObjectAddress) func(ids.ObjectAddress) ids.ObjectAddress {
@@ -61,38 +61,38 @@ func (m *ViewQueryRemapper) remapRelease(root *sqltype.NodeTreePayload) (*sqltyp
 	if root == nil {
 		return root, nil
 	}
-	if len(m.unreadLayout) != 0 {
+	if len(m.state.unreadLayout) != 0 {
 		var err error
 		root, err = sqltype.RetagNodeTreeJoinOutputs(ctx, root, m.unreadJoinOutputUsage)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if m.referencesOnly && m.addressMapper == nil && len(m.varAttributes) == 0 && len(m.pendingConsts) == 0 {
+	if m.state.referencesOnly && m.state.addressMapper == nil && len(m.state.varAttributes) == 0 && len(m.state.pendingConsts) == 0 {
 		return root, nil
 	}
-	if m.releaseMemo == nil {
-		m.releaseMemo = make(map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload)
+	if m.state.releaseMemo == nil {
+		m.state.releaseMemo = make(map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload)
 	}
-	mapper := sqltype.NodeTreeRemapper{Memo: m.releaseMemo, Const: m.remapReleaseConst}
-	if m.addressMapper != nil {
+	mapper := sqltype.NodeTreeRemapper{Memo: m.state.releaseMemo, Const: m.remapReleaseConst}
+	if m.state.addressMapper != nil {
 		mapper.Identity = func(_ context.Context, kind sqltype.NodeTreeIdentityKind, old uint32) (uint32, error) {
 			class := releaseIdentityClass(kind)
-			address := m.addressMapper(ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(old)})
+			address := m.state.addressMapper(ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(old)})
 			if class == 0 || address.ClassID != class || address.SubID != 0 {
 				return 0, fmt.Errorf("stuntgres: foreign remapped node-tree identity")
 			}
 			return uint32(address.ObjectID), nil
 		}
 	}
-	if m.Type != nil && !m.referencesOnly {
+	if m.Type != nil && !m.state.referencesOnly {
 		mapper.Type = func(_ context.Context, old *sqltype.Descriptor) (*sqltype.Descriptor, error) {
 			return m.Type(old), nil
 		}
 	}
-	if len(m.varAttributes) != 0 {
+	if len(m.state.varAttributes) != 0 {
 		mapper.Var = func(_ context.Context, original *sqltype.NodeTreePayload, v sqltype.NodeTreeVarCoordinates) (sqltype.NodeTreeVarCoordinates, error) {
-			attributes, ok := m.varAttributes[original]
+			attributes, ok := m.state.varAttributes[original]
 			if !ok || v.AttNo != attributes[0] {
 				return v, nil
 			}
@@ -110,23 +110,23 @@ func (m *ViewQueryRemapper) projectVar(root *sqltype.NodeTreePayload, old, next 
 	if root == nil || old <= 0 || old == next {
 		return
 	}
-	if m.varAttributes == nil {
-		m.varAttributes = make(map[*sqltype.NodeTreePayload][2]int32)
+	if m.state.varAttributes == nil {
+		m.state.varAttributes = make(map[*sqltype.NodeTreePayload][2]int32)
 	}
-	m.varAttributes[root] = [2]int32{old, next}
+	m.state.varAttributes[root] = [2]int32{old, next}
 }
 
 func (m *ViewQueryRemapper) remapReleaseConst(ctx context.Context, root *sqltype.NodeTreePayload, usage sqltype.Usage, value sqltype.Value) (*sqltype.NodeTreePayload, error) {
-	if logical, found := m.pendingConsts[root]; found && sqltype.SameDatum(value, logical.source) {
+	if logical, found := m.state.pendingConsts[root]; found && sqltype.SameDatum(value, logical.source) {
 		value = logical.value
-	} else if m.addressMapper != nil {
+	} else if m.state.addressMapper != nil {
 		var err error
-		value, _, err = remapLiteralAddresses(value, root, nil, m.addressMapper)
+		value, _, err = remapLiteralAddresses(value, root, nil, m.state.addressMapper)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if !m.referencesOnly {
+	if !m.state.referencesOnly {
 		var err error
 		usage, err = m.usage(usage)
 		if err != nil {
@@ -175,15 +175,15 @@ func remapLiteralAddresses(
 }
 
 func (m *ViewQueryRemapper) remapQueryOwner(old *plan.Query) (result *plan.Query, err error) {
-	m.queryDepth++
+	m.state.queryDepth++
 	defer func() {
-		m.queryDepth--
+		m.state.queryDepth--
 		if err == nil {
 			err = m.ctx().Err()
 		}
 		if err != nil {
 			result = nil
-			if m.queryDepth == 0 {
+			if m.state.queryDepth == 0 {
 				m.discard()
 			}
 		}

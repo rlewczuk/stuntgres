@@ -102,15 +102,15 @@ func TestNodeTreeExactRepresentationQueryReleaseRemap(t *testing.T) {
 		}
 		return old
 	}
-	mapper := ViewQueryRemapper{Context: ctx, Catalog: read, Ref: native, Type: identity, addressMapper: func(old ids.ObjectAddress) ids.ObjectAddress {
+	mapper := ViewQueryRemapper{Context: ctx, Catalog: read, Ref: native, Type: identity, state: remapOperationState{addressMapper: func(old ids.ObjectAddress) ids.ObjectAddress {
 		cancel()
 		return mappedAddress(old)
-	}}
-	if next, err := mapper.remapQueryOwner(q); next != nil || !errors.Is(err, context.Canceled) || mapper.releaseMemo != nil {
+	}}}
+	if next, err := mapper.remapQueryOwner(q); next != nil || !errors.Is(err, context.Canceled) || mapper.state.releaseMemo != nil {
 		t.Fatal("failed operation retained a query or partial payload", next, err)
 	}
 	fresh := mapper.Fresh()
-	fresh.Context, fresh.addressMapper = t.Context(), mappedAddress
+	fresh.Context, fresh.state.addressMapper = t.Context(), mappedAddress
 	calls = 0
 	next, err := fresh.remapQueryOwner(q)
 	if err != nil {

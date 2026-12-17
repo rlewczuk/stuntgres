@@ -52,7 +52,7 @@ func remapViewQueryMapped(
 	if len(collations) != 0 {
 		collation = collations[0]
 	}
-	mapper := &ViewQueryRemapper{Context: nonNilContext(ctx), Catalog: view, Ref: ref, Type: typ, Collation: collation}
+	mapper := newViewQueryRemapper(remapPolicy{ctx: ctx, read: view, ref: ref, typ: typ, collation: collation}, remapOperationState{})
 	if _, ok := node.(*plan.ProjectNode); ok {
 		return mapper.Nested(node)
 	}
@@ -63,26 +63,14 @@ func remapViewQueryMapped(
 // several query and mutation roots. Keep its policy and source graph fixed for
 // that operation; use Fresh before changing any policy or catalog snapshot.
 type ViewQueryRemapper struct {
-	Context             context.Context
-	Ref                 func(ids.ObjectRef) ids.ObjectRef
-	Type                func(*sqltype.Descriptor) *sqltype.Descriptor
-	queries             map[*plan.ProjectNode]plan.Node
-	queryDepth          int // Only the outermost failure discards the operation memo.
-	Collation           typedef.CollationRemapper
-	Catalog             catalog.Read
-	Procedure           catalog.ProcedureRemapper
-	referencesOnly      bool
-	ctes                map[*plan.CTEDefinition]*plan.CTEDefinition
-	Mutation            func(*plan.CTEDefinition) (analyze.Binding, error)
-	routineFormals      int // Private provenance from a frozen routine presentation.
-	addressMapper       func(ids.ObjectAddress) ids.ObjectAddress
-	refreshDependency   dependencyRefresh   // Exact stamps only for explicit transform refresh.
-	unreadLayout        unreadViewLayout    // Private pre-retag authority for original copied slots.
-	retiredRoutineReads routineRetiredReads // Retired whole-row reads during checked action remapping.
-	routineRows         bool                // Live synthesized members of a checked action.
-	pendingConsts       map[*sqltype.NodeTreePayload]logicalConst
-	releaseMemo         map[*sqltype.NodeTreePayload]*sqltype.NodeTreePayload
-	varAttributes       map[*sqltype.NodeTreePayload][2]int32
+	Context   context.Context
+	Ref       func(ids.ObjectRef) ids.ObjectRef
+	Type      func(*sqltype.Descriptor) *sqltype.Descriptor
+	Collation typedef.CollationRemapper
+	Catalog   catalog.Read
+	Procedure catalog.ProcedureRemapper
+	Mutation  func(*plan.CTEDefinition) (analyze.Binding, error)
+	state     remapOperationState
 }
 
 // Fresh copies the mapping policy into a new operation without accepted roots.
@@ -91,21 +79,21 @@ type ViewQueryRemapper struct {
 func (m *ViewQueryRemapper) Fresh() ViewQueryRemapper {
 	next := *m
 	next.discard()
-	next.queryDepth = 0
+	next.state.queryDepth = 0
 	return next
 }
 
 func (m *ViewQueryRemapper) Nested(node plan.Node) (result plan.Node, err error) {
-	m.queryDepth++
+	m.state.queryDepth++
 	defer func() {
-		m.queryDepth--
+		m.state.queryDepth--
 		if err == nil {
 			err = m.ctx().Err()
 		}
 		if err != nil {
 			result = nil
 		}
-		if m.queryDepth == 0 && err != nil {
+		if m.state.queryDepth == 0 && err != nil {
 			m.discard()
 		}
 	}()
@@ -116,19 +104,19 @@ func (m *ViewQueryRemapper) Nested(node plan.Node) (result plan.Node, err error)
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing remapped query frame")
 	}
-	if root := m.queries[project]; root != nil {
+	if root := m.state.queries[project]; root != nil {
 		return root, nil
 	}
-	if m.queries == nil {
-		m.queries = make(map[*plan.ProjectNode]plan.Node)
+	if m.state.queries == nil {
+		m.state.queries = make(map[*plan.ProjectNode]plan.Node)
 	}
 	// Register the query identity before recursive-definition remapping can
 	// encounter its canonical project again. Self scans remain opaque leaves.
 	copy := *project
-	m.queries[project] = &copy
+	m.state.queries[project] = &copy
 	root, err := m.Query(node)
 	if err != nil {
-		delete(m.queries, project)
+		delete(m.state.queries, project)
 		return nil, err
 	}
 	copy = *root.(*plan.ProjectNode)
@@ -145,20 +133,20 @@ type queryRemapWalker struct {
 }
 
 func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) {
-	m.queryDepth++
+	m.state.queryDepth++
 	// walkerErr points at the walker's sticky err once the walker exists: a
 	// panic after a child failure leaves the named err unset, and the cleanup
 	// must still drop the memoized caches.
 	var walkerErr *error
 	defer func() {
-		m.queryDepth--
+		m.state.queryDepth--
 		if err == nil {
 			err = m.ctx().Err()
 		}
 		if err != nil {
 			result = nil
 		}
-		if m.queryDepth == 0 && (err != nil || walkerErr != nil && *walkerErr != nil) {
+		if m.state.queryDepth == 0 && (err != nil || walkerErr != nil && *walkerErr != nil) {
 			m.discard()
 		}
 	}()
@@ -167,7 +155,7 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 	}
 	ref, typ := m.Ref, m.Type
 	schema := append(plan.QuerySchema(nil), node.Schema()...)
-	unread := m.unreadLayout[node]
+	unread := m.state.unreadLayout[node]
 	for i := range schema {
 		if usage, ok := unread[i]; ok {
 			schema[i].Usage = usage
@@ -181,7 +169,7 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			schema[i].Usage.Collation = capability
 		}
 		if schema[i].OriginTable != 0 {
-			origin := remapAddress(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(schema[i].OriginTable)}, ref, m.addressMapper)
+			origin := remapAddress(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(schema[i].OriginTable)}, ref, m.state.addressMapper)
 			schema[i].OriginTable = uint32(origin.ObjectID)
 		}
 	}
@@ -550,7 +538,7 @@ func (w *queryRemapWalker) aggregateNode(n *plan.AggregateNode, schema plan.Quer
 	for i, proof := range n.Dependencies {
 		next := proof
 		next.Parent = w.ref(proof.Parent)
-		next.Constraint = remapAddress(proof.Constraint, w.ref, w.m.addressMapper)
+		next.Constraint = remapAddress(proof.Constraint, w.ref, w.m.state.addressMapper)
 		if w.err == nil && (next.Parent.Epoch != w.m.Catalog.Epoch() || next.Parent.Domain() != w.m.Catalog.Domain()) {
 			w.err = fmt.Errorf("stuntgres: foreign remapped grouping parent")
 		}
@@ -645,7 +633,7 @@ func (w *queryRemapWalker) expression(old expr.Expr) expr.Expr {
 	if w.err != nil {
 		return old
 	}
-	next, failure := w.m.scalar(old, ScalarRemap{RowRef: w.ref, Query: w.m.Nested, RoutineFormals: w.m.routineFormals, Address: w.m.addressMapper})
+	next, failure := w.m.scalar(old, ScalarRemap{RowRef: w.ref, Query: w.m.Nested, RoutineFormals: w.m.state.routineFormals, Address: w.m.state.addressMapper})
 	if failure != nil {
 		w.err = failure
 		return old

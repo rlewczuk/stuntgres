@@ -13,7 +13,7 @@ func (m *ViewQueryRemapper) remapGroupingKernel(old sqltype.Grouping, usage sqlt
 	if err != nil {
 		return sqltype.Grouping{}, err
 	}
-	if m.referencesOnly {
+	if m.state.referencesOnly {
 		next = old
 	}
 	return m.remapSelectedGroupingKernel(next, old)
@@ -35,7 +35,7 @@ func (m *ViewQueryRemapper) remapSelectedGroupingKernel(next, old sqltype.Groupi
 		if err != nil {
 			return nil, err
 		}
-		if m.referencesOnly {
+		if m.state.referencesOnly {
 			if m.Ref != nil {
 				callback.Class = m.Ref(original.Class)
 			}

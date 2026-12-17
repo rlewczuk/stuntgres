@@ -29,7 +29,8 @@ func RemapPartitionDescriptor(
 
 func (p remapPolicy) partitionDescriptor(d *catalog.Relation, typesOnly bool) (*catalog.Relation, error) {
 	p.ctx = nonNilContext(p.ctx)
-	mapper := remapPolicy{ctx: p.ctx, read: p.read, mapping: p.mapping, ref: p.ref, typ: p.typ, collation: p.collation, procedure: originalProcedureMapper(p.ctx, p.read, p.mapping, p.procedure)}.ruleMapper(0, objectAddressMapper(p.mapping))
+	p.procedure = originalProcedureMapper(p.ctx, p.read, p.mapping, p.procedure)
+	mapper := p.ruleMapper(0, objectAddressMapper(p.mapping))
 	next := *d
 	if d.Partition != nil {
 		definition := *d.Partition

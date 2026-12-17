@@ -29,15 +29,15 @@ func RemapRuleBinding(
 }
 
 func (p remapPolicy) ruleBinding(b analyze.Binding, mapper *ViewQueryRemapper) (result analyze.Binding, failure error) {
-	mapper.queryDepth++
+	mapper.state.queryDepth++
 	defer func() {
-		mapper.queryDepth--
+		mapper.state.queryDepth--
 		if failure == nil {
 			failure = mapper.ctx().Err()
 		}
 		if failure != nil {
 			result = analyze.Binding{}
-			if mapper.queryDepth == 0 {
+			if mapper.state.queryDepth == 0 {
 				mapper.discard()
 			}
 		}
@@ -48,7 +48,7 @@ func (p remapPolicy) ruleBinding(b analyze.Binding, mapper *ViewQueryRemapper) (
 		if expr == nil {
 			return nil, nil
 		}
-		return mapper.scalar(expr, ScalarRemap{RowRef: p.ref, Query: mapper.Nested, RoutineFormals: mapper.routineFormals})
+		return mapper.scalar(expr, ScalarRemap{RowRef: p.ref, Query: mapper.Nested, RoutineFormals: mapper.state.routineFormals})
 	}
 	mapTargetExpr := func(expr expr.Expr) (expr.Expr, bool, error) {
 		if expr == nil {
@@ -97,14 +97,14 @@ func (p remapPolicy) ruleBinding(b analyze.Binding, mapper *ViewQueryRemapper) (
 					attribute := old.Attributes[slot]
 					live := next[i].Relation.IndexForAttribute(attribute)
 					if live < 0 {
-						if next[i].WholeRowRead && mapper.retiredRoutineReads.contains(originalRef, attribute) {
+						if next[i].WholeRowRead && mapper.state.retiredRoutineReads.contains(originalRef, attribute) {
 							continue
 						}
 						return nil, ids.ErrCatalogReplaced
 					}
 					uses = append(uses, live)
 				}
-				if mapper.routineRows && next[i].WholeRowRead {
+				if mapper.state.routineRows && next[i].WholeRowRead {
 					uses = appendNewWholeRowUses(uses, old, next[i].Relation)
 				}
 				next[i].Uses = uses
@@ -249,13 +249,13 @@ func (p remapPolicy) ruleBinding(b analyze.Binding, mapper *ViewQueryRemapper) (
 		return b, err
 	}
 	b.Dependencies = slices.Clone(b.Dependencies)
-	if len(mapper.retiredRoutineReads) != 0 {
-		b.Dependencies = mapper.retiredRoutineReads.prune(b.Dependencies)
+	if len(mapper.state.retiredRoutineReads) != 0 {
+		b.Dependencies = mapper.state.retiredRoutineReads.prune(b.Dependencies)
 	}
 	for i := range b.Dependencies {
 		b.Dependencies[i].Ref = p.ref(b.Dependencies[i].Ref)
 	}
-	if err := mapper.refreshDependency.apply(b.Dependencies); err != nil {
+	if err := mapper.state.refreshDependency.apply(b.Dependencies); err != nil {
 		return b, err
 	}
 	b.Prepared.SequenceConstants = slices.Clone(b.Prepared.SequenceConstants)
@@ -320,7 +320,7 @@ func (p remapPolicy) ruleBinding(b analyze.Binding, mapper *ViewQueryRemapper) (
 	}
 	b.Rule.CTEs = nil
 	if current != nil {
-		b, err = refreshRuleBinding(p.read, b, current, mapper.retiredRoutineReads, mapper.routineRows)
+		b, err = refreshRuleBinding(p.read, b, current, mapper.state.retiredRoutineReads, mapper.state.routineRows)
 		if err != nil {
 			return b, err
 		}
@@ -424,7 +424,7 @@ func (p remapPolicy) rules(d *catalog.Relation) (*catalog.Relation, error) {
 		}
 		r.references = slices.Clone(r.references)
 		for j, a := range r.references {
-			r.references[j] = mapper.addressMapper(a)
+			r.references[j] = mapper.state.addressMapper(a)
 		}
 	}
 	if err := p.ctx.Err(); err != nil {
@@ -455,12 +455,12 @@ func RemapRuleConstraintIdentities(view catalog.Read, d *catalog.Relation, mappi
 		}
 		if replacement == nil {
 			addressMapper := objectAddressMapper(mapping)
-			shared = &ViewQueryRemapper{Context: ctx, referencesOnly: true, addressMapper: func(old ids.ObjectAddress) ids.ObjectAddress {
+			shared = newViewQueryRemapper(remapPolicy{ctx: ctx}, remapOperationState{referencesOnly: true, addressMapper: func(old ids.ObjectAddress) ids.ObjectAddress {
 				if old.ClassID != 2606 {
 					return old
 				}
 				return addressMapper(old)
-			}}
+			}})
 			copy := *d
 			copy.Rules = RulesPayload(slices.Clone(RulesOf(d)))
 			replacement = &copy

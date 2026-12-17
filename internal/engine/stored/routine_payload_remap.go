@@ -58,7 +58,7 @@ func newRoutineRemap(
 	r := &catalog.RoutineRemap{Context: ctx, Type: analyze.RecordTypeMapper(typ, collation), Collation: collation, Descriptor: extension.DescriptorRemapper(ctx, mapping)}
 	definitions := make(map[*proc.Definition]*proc.Definition)
 	var programs map[*proc.PLProgram]*proc.PLProgram
-	usages := &ViewQueryRemapper{Context: ctx, Type: r.Type, Collation: r.Collation}
+	usages := newViewQueryRemapper(remapPolicy{ctx: ctx, typ: r.Type, collation: r.Collation}, remapOperationState{})
 	bodies := make(map[*RoutineProgram]catalog.RoutineProgram)
 	defaults := make(map[*RoutineDefaults]catalog.RoutineDefaults)
 	var constructors map[*catalog.RangeConstructor]*catalog.RangeConstructor

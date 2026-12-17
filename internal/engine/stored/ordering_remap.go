@@ -35,7 +35,7 @@ func (m *ViewQueryRemapper) ordering(old plan.SortKey, target sqltype.Usage) (sq
 	if err := old.Ordering.Validate(source, old.Comparison); err != nil {
 		return sqltype.Comparison{}, nil, err
 	}
-	if m.referencesOnly {
+	if m.state.referencesOnly {
 		return old.Comparison, old.Ordering, nil
 	}
 	if m.Catalog.CatalogOwner() == nil {
@@ -46,8 +46,8 @@ func (m *ViewQueryRemapper) ordering(old plan.SortKey, target sqltype.Usage) (sq
 		if m.Ref != nil {
 			ref = m.Ref(ref)
 		}
-		if m.addressMapper != nil {
-			ref.Address = m.addressMapper(mapped[i].Address)
+		if m.state.addressMapper != nil {
+			ref.Address = m.state.addressMapper(mapped[i].Address)
 		}
 		if ref.Domain() != m.Catalog.CatalogOwner().Domain ||
 			ref.Epoch != m.Catalog.Epoch() ||

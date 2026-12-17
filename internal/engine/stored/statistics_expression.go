@@ -21,10 +21,11 @@ func RemapStatisticsExpressions(
 	collations ...typedef.CollationRemapper,
 ) (*catalog.Statistics, error) {
 	ctx := context.Background()
-	mapper := &ViewQueryRemapper{Context: ctx, Catalog: view, Ref: ref, Type: typ, Procedure: procedure}
+	var collation typedef.CollationRemapper
 	if len(collations) != 0 {
-		mapper.Collation = collations[0]
+		collation = collations[0]
 	}
+	mapper := newViewQueryRemapper(remapPolicy{ctx: ctx, read: view, ref: ref, typ: typ, collation: collation, procedure: procedure}, remapOperationState{})
 	return reownStatisticsExpressions(ctx, d, ref, mapper, func(node expr.Expr) (expr.Expr, bool, error) {
 		return mapper.retag(node, typ)
 	})

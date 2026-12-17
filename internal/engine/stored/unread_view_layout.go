@@ -20,7 +20,7 @@ type unreadViewLayout map[plan.Node]map[int]sqltype.Usage
 // Join aliases are copied presentation columns, even when no expression
 // reads them. Match their exact predecessor descriptor before changing them.
 func (m *ViewQueryRemapper) unreadJoinOutputUsage(relation uint32, attribute int32, old *sqltype.Descriptor, typmod int32) (sqltype.Usage, bool) {
-	for node, slots := range m.unreadLayout {
+	for node, slots := range m.state.unreadLayout {
 		source, ok := node.(*plan.SourceNode)
 		if !ok || uint32(source.Ref.Address.ObjectID) != relation {
 			continue
