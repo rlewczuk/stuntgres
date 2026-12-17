@@ -42,7 +42,7 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | `make samples-postgres-check` | Run the production entry point of every sample against PostgreSQL 18.6 in Docker. Not part of `samples-check`. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
-| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. The target does not acquire the verification lock; run it through the locked+scoped invocation below. Timed as the full `make` execution (generation, compile/start overhead and tests) under the lock and 48G scope on an unloaded host (Performance tools). |
+| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. The target does not acquire the verification lock; run it through the locked+scoped invocation below. Timed as the full `make` execution (generation, compile/start overhead and tests) under the lock and harness memory scope (32G when the harness caps processes at 32G, otherwise 48G) on an unloaded host (Performance tools). |
 | `make racecheck` | Full Docker-free suite with `-race`. |
 | `make bench` | `BenchmarkOpenDatabase`: fresh engine, connector, pool, Ping and Close; five runs with allocations. Target: under 1 ms/op. |
 | `make finalcheck` | Generation, the startup benchmark and the dependency list. |
@@ -68,9 +68,17 @@ flock "$common/verification.lock" \
   -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
 ```
 
-The Makefile does not acquire this lock; bare `make quickcheck` runs without it. A
-run started without the held lock or overlapping another Go suite is invalid timing
-evidence: discard it and rerun under the lock rather than capturing it as over-budget.
+The Makefile does not acquire this lock; bare `make quickcheck` runs without it. The
+memory scope follows the enforced process/harness cap: use `-p MemoryMax=32G` when
+the harness caps processes at 32G and `-p MemoryMax=48G` otherwise, keeping the
+exact locked invocation. A run started without the held lock or overlapping another
+Go suite is invalid timing evidence: discard it and rerun under the lock rather than
+capturing it as over-budget. A `quickcheck:slow` Issue is only captured from a
+recorded run whose pre-run 1-minute load was `<= 4` (measured idle before the suite
+starts, since the suite's own tests raise load) with no overlapping Go suite; a run
+at higher load (for example the 377 s Recheck at load 69→54) is loaded-host
+contention, reported as such and never answered by changing tests, coverage or the
+package set.
 
 Use the same lock for other full Go verification runs, with their required
 deadlines. Release it when the command returns; never remove the lock file, which
@@ -166,11 +174,14 @@ host, not from the code: take the verification lock above first. A run started
 without the held lock or overlapping another Go suite is invalid timing evidence:
 discard it and rerun under the lock rather than capturing it as over-budget. The
 ~5-minute budget measures the full `make` execution (generation, compile/start
-overhead and tests) under that lock and 48G scope on an unloaded host: 1-minute
-load `<= 4` and no other Go suite running; acquire the lock before timing, record
-lock wait separately from the `make` run, and record `uptime` before and after. A
-loaded host can make the same suite ~2x slower (455 s vs 211.7 s for the same
-change under load 72–103), so a loaded-host run over 300 s is reported as
-loaded-host contention, not an over-budget failure, and must never be answered by
-changing tests, coverage or the package set. Only unloaded-host timings attribute
-a timing change to the code.
+overhead and tests) under that lock and harness memory scope on an unloaded host:
+pre-run 1-minute load `<= 4` and no other Go suite running; acquire the lock before
+timing, record lock wait separately from the `make` run, and record `uptime` before
+and after. A `quickcheck:slow` Issue is only captured from a recorded run whose
+pre-run 1-minute load was `<= 4` (measured idle before the suite starts, since the
+suite's own tests raise load) with no overlapping Go suite. A loaded host can make
+the same suite ~2x slower (455 s vs 211.7 s for the same change under load
+72–103), so a run at higher load (for example the 377 s Recheck at load 69→54) is
+loaded-host contention, reported as such, not an over-budget failure, and must never be
+answered by changing tests, coverage or the package set. Only unloaded-host
+timings attribute a timing change to the code.
