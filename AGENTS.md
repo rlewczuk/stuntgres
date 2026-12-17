@@ -151,25 +151,38 @@ make jdbc-install                 # JDBC jar into the local Maven repository (MA
 make samples-check                # tests of all samples (network); make sample-<name> runs one
 make samples-postgres-check       # sample entry points on PostgreSQL 18.6 (Docker, network)
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
-make quickcheck                   # full Docker-free suite (~5 min unloaded); lock + 48G scope (DEVELOPMENT.md)
+make quickcheck                   # full Docker-free suite (~5 min unloaded); use the locked+scoped invocation below
 make racecheck                    # full quick suite with -race
 make finalcheck                   # generate, startup benchmark, deps
 make bench                        # BenchmarkOpenDatabase, 5 runs with allocations
 make deps                         # non-standard library and cmd dependencies
 ```
 
+The full Quickcheck invocation for each worktree holds the shared verification
+lock and 48G memory scope of [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets).
+Bare `make quickcheck` does not hold the lock and is not the timed full-suite
+command:
+
+```sh
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+flock "$common/verification.lock" \
+  timeout -k 10s 1800s systemd-run --user --scope \
+  -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+```
+
 - **Deadlines.** Agents set external deadlines: 900 s for `check`, `racecheck` and
-  `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. Full
-  `quickcheck` runs also take the shared `verification.lock` and 48G memory scope of
-  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets). The ~5-minute Quickcheck
-  budget measures the full `make` execution (generation, build/start overhead and
-  tests) under that lock and scope on an unloaded host: 1-minute load `<= 4` and no
-  other Go suite running; acquire the lock before timing, record lock wait separately
-  from the `make` run, and record `uptime` before and after. A loaded host can make
-  the same suite ~2x slower (455 s vs 211.7 s for the same change), so a loaded-host
-  run over 300 s is reported as loaded-host contention, not an over-budget failure,
-  and must never be answered by changing tests, coverage or the package set. Fix slow
-  or hanging tests; do not raise deadlines or drop coverage.
+  `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. The
+  ~5-minute Quickcheck budget measures the full `make` execution (generation,
+  build/start overhead and tests) under that lock and 48G scope on an unloaded host:
+  1-minute load `<= 4` and no other Go suite running; acquire the lock before timing,
+  record lock wait separately from the `make` run, and record `uptime` before and
+  after. A run started without the held lock or overlapping another Go suite is
+  invalid timing evidence: discard it and rerun under the lock rather than capturing
+  it as over-budget. A loaded host can make the same suite ~2x slower (455 s vs
+  211.7 s for the same change), so a loaded-host run over 300 s is reported as
+  loaded-host contention, not an over-budget failure, and must never be answered by
+  changing tests, coverage or the package set. Fix slow or hanging tests; do not
+  raise deadlines or drop coverage.
 - **Targets agents must not run.** `make refcheck` is human-only. Run `make race`
   only when explicitly asked.
 - **Reference checks.** Every changed or new reference test must pass both
