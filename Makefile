@@ -34,9 +34,9 @@ QUICKCHECK_FIRST = \
 	reference/extensions \
 	reference/indexes \
 	reference/extension_types \
+	reference/type_resolution \
 	reference/extension_xml2 \
 	reference/extension_ownership \
-	reference/type_resolution \
 	internal/engine/core \
 	reference/catalog_privileges \
 	reference/alter \

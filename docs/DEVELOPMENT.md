@@ -42,7 +42,7 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | `make samples-postgres-check` | Run the production entry point of every sample against PostgreSQL 18.6 in Docker. Not part of `samples-check`. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
-| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. |
+| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. Timed as the full `make` execution (generation, compile/start overhead and tests) under the lock and 48G scope on an unloaded host (Performance tools). |
 | `make racecheck` | Full Docker-free suite with `-race`. |
 | `make bench` | `BenchmarkOpenDatabase`: fresh engine, connector, pool, Ping and Close; five runs with allocations. Target: under 1 ms/op. |
 | `make finalcheck` | Generation, the startup benchmark and the dependency list. |
@@ -56,8 +56,9 @@ The standalone `libspq` targets need Linux, cgo and a C11 compiler;
 git-ignored `build/libspq/` directory.
 
 Full Go suites on one shared host need a single verification admission slot across
-worktrees. Acquire it before starting the external deadline; waiting for another
-suite is not test execution. The lock belongs to the shared Git directory, not a
+worktrees. Acquire it before starting the external deadline and before timing;
+waiting for another suite is not test execution, so record lock wait separately
+from the timed `make` run. The lock belongs to the shared Git directory, not a
 worktree or the integration lifecycle lock:
 
 ```sh
@@ -157,11 +158,13 @@ refresh the list from `perf_suite_report` (largest CPU first). It links throwawa
 test binaries with `-ldflags=-w` (no DWARF; pclntab keeps stack traces and pprof)
 and keeps Go's default package concurrency (`QUICKCHECK_P` overrides it only after
 a quiet-host A/B win). Slow runs mostly come from other full suites on the shared
-host, not from the code: take the verification lock above and check `uptime`
-before timing. The ~5-minute budget is measured under that lock and 48G scope on
-an unloaded host: 1-minute load `<= 4` and no other Go suite running, recording
-`uptime` before and after the run. A loaded host can make the same suite ~2x
-slower (455 s vs 211.7 s for the same change under load 72–103), so report a
-loaded run as loaded-host contention and never answer it by changing tests,
-coverage or the package set. Only unloaded-host timings attribute a timing
+host, not from the code: take the verification lock above first. The ~5-minute
+budget measures the full `make` execution (generation, compile/start overhead and
+tests) under that lock and 48G scope on an unloaded host: 1-minute load `<= 4` and
+no other Go suite running; acquire the lock before timing, record lock wait
+separately from the `make` run, and record `uptime` before and after. A loaded
+host can make the same suite ~2x slower (455 s vs 211.7 s for the same change
+under load 72–103), so a loaded-host run over 300 s is reported as loaded-host
+contention, not an over-budget failure, and must never be answered by changing
+tests, coverage or the package set. Only unloaded-host timings attribute a timing
 change to the code.

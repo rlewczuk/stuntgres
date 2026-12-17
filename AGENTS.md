@@ -162,12 +162,14 @@ make deps                         # non-standard library and cmd dependencies
   `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. Full
   `quickcheck` runs also take the shared `verification.lock` and 48G memory scope of
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets). The ~5-minute Quickcheck
-  budget applies with that lock and scope on an unloaded host: 1-minute load `<= 4`
-  and no other Go suite running; record `uptime` alongside every timing. A loaded
-  host can make the same suite ~2x slower (455 s vs 211.7 s for the same change), so
-  report a loaded run as loaded-host contention and never answer it by changing
-  tests, coverage or the package set. Fix slow or hanging tests; do not raise
-  deadlines or drop coverage.
+  budget measures the full `make` execution (generation, build/start overhead and
+  tests) under that lock and scope on an unloaded host: 1-minute load `<= 4` and no
+  other Go suite running; acquire the lock before timing, record lock wait separately
+  from the `make` run, and record `uptime` before and after. A loaded host can make
+  the same suite ~2x slower (455 s vs 211.7 s for the same change), so a loaded-host
+  run over 300 s is reported as loaded-host contention, not an over-budget failure,
+  and must never be answered by changing tests, coverage or the package set. Fix slow
+  or hanging tests; do not raise deadlines or drop coverage.
 - **Targets agents must not run.** `make refcheck` is human-only. Run `make race`
   only when explicitly asked.
 - **Reference checks.** Every changed or new reference test must pass both
