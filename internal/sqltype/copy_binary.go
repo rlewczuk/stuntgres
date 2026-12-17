@@ -87,39 +87,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 	if d.id == Polygon {
 		return d.binaryPolygon(ctx, p)
 	}
-	size := 0
-	switch d.id {
-	case Bool, Char:
-		size = 1
-	case Int2:
-		size = 2
-	case Int4,
-		Oid,
-		Xid,
-		Cid,
-		Regclass,
-		Regtype,
-		Regrole,
-		Regoper,
-		Regoperator,
-		Regproc,
-		Regprocedure,
-		Regcollation,
-		Regnamespace,
-		Regconfig,
-		Regdictionary,
-		Float4,
-		Date:
-		size = 4
-	case Int8, Xid8, PgLSN, Float8, Money, Time, Timetz, Timestamp, Timestamptz:
-		size = 8
-	case UUID, Interval, Point:
-		size = 16
-	case Circle, Line:
-		size = 24
-	case Lseg, Box:
-		size = 32
-	}
+	size := scalarLayoutFor(d.id).fixedWire
 	if size > len(p) {
 		if size == 1 {
 			return v, 0, binaryByteShort()
@@ -373,6 +341,19 @@ func (d *Descriptor) binaryPolygon(ctx context.Context, p []byte) (Value, int, e
 func binary16(dst []byte, n uint16) []byte { return binary.BigEndian.AppendUint16(dst, n) }
 func binary32(dst []byte, n uint32) []byte { return binary.BigEndian.AppendUint32(dst, n) }
 func binary64(dst []byte, n uint64) []byte { return binary.BigEndian.AppendUint64(dst, n) }
+
+// appendBinaryFixedWidth appends the wire word selected by a scalar layout row.
+func appendBinaryFixedWidth(dst []byte, width int, n uint64) ([]byte, error) {
+	switch width {
+	case 2:
+		return binary16(dst, uint16(n)), nil
+	case 4:
+		return binary32(dst, uint32(n)), nil
+	case 8:
+		return binary64(dst, n), nil
+	}
+	return dst, fmt.Errorf("stuntgres: invalid fixed binary width %d", width)
+}
 func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte, v Value, env OutputEnvironment) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return dst, err
@@ -432,12 +413,8 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 			b = v.text[0]
 		}
 		return append(dst, b), nil
-	case Int2:
-		return binary16(dst, uint16(v.integer)), nil
-	case Int4:
-		return binary32(dst, uint32(v.integer)), nil
-	case Int8, Xid8, PgLSN, Money, Time, Timestamp, Timestamptz:
-		return binary64(dst, uint64(v.integer)), nil
+	case Int2, Int4, Int8, Xid8, PgLSN, Money, Time, Timestamp, Timestamptz:
+		return appendBinaryFixedWidth(dst, scalarLayoutFor(d.id).fixedWire, uint64(v.integer))
 	case Date:
 		n := v.integer
 		if n == TimestampPositiveInfinity {
@@ -445,13 +422,13 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		} else if n == TimestampNegativeInfinity {
 			n = math.MinInt32
 		}
-		return binary32(dst, uint32(n)), nil
+		return appendBinaryFixedWidth(dst, scalarLayoutFor(d.id).fixedWire, uint64(n))
 	case Timetz:
 		return binary32(binary64(dst, uint64(v.integer)), uint32(v.west)), nil
 	case Interval:
 		return binary32(binary32(binary64(dst, uint64(v.integer)), uint32(v.days)), uint32(v.months)), nil
 	case Oid, Xid, Cid, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary:
-		return binary32(dst, v.oid), nil
+		return appendBinaryFixedWidth(dst, scalarLayoutFor(d.id).fixedWire, uint64(v.oid))
 	case Regclass:
 		if v.integer == 1 {
 			return binary32(dst, v.oid), nil
@@ -459,9 +436,9 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		n, err := strconv.ParseUint(v.text, 10, 32)
 		return binary32(dst, uint32(n)), err
 	case Float4:
-		return binary32(dst, v.float4Bits()), nil
+		return appendBinaryFixedWidth(dst, scalarLayoutFor(d.id).fixedWire, uint64(v.float4Bits()))
 	case Float8:
-		return binary64(dst, math.Float64bits(v.floating)), nil
+		return appendBinaryFixedWidth(dst, scalarLayoutFor(d.id).fixedWire, math.Float64bits(v.floating))
 	case Circle:
 		dst = binary64(dst, math.Float64bits(v.circlePayload().x))
 		dst = binary64(dst, math.Float64bits(v.circlePayload().y))

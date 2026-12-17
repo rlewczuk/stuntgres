@@ -379,44 +379,9 @@ func (d *Descriptor) PostgreSQLTypeLength() int16 {
 	if d.IsArray() || d.IsComposite() || d.rangeSubtype != nil || d.multirangeRange != nil {
 		return -1
 	}
-	// Fixed lengths, including lookup-only identities, from PostgreSQL REL_18_0
-	// src/include/catalog/pg_type.dat. Unlisted identities are variable-width.
-	switch d.id {
-	case Bool, Char:
-		return 1
-	case Int2:
-		return 2
-	case Int4, Oid, Xid, Cid, Regclass, Regtype, Regproc, Regprocedure, Regrole, Date, Float4, Void,
-		TableAMHandler, IndexAMHandler,
-		Regoper, Regoperator,
-		Any, Trigger, LanguageHandler, AnyElement,
-		AnyNonArray, FDWHandler, TSMHandler, AnyEnum,
-		Regconfig, Regdictionary, EventTrigger,
-		Regnamespace, Regcollation,
-		AnyCompatible, AnyCompatibleNonArray:
-		return 4
-	case Tid, Macaddr:
-		return 6
-	case Int8, Float8, Money, Time, Timestamp, Timestamptz, Xid8,
-		Macaddr8, PgLSN:
-		return 8
-	case PgDDLCommand, Internal: // pg_ddl_command, internal: SIZEOF_POINTER
-		return int16(strconv.IntSize / 8)
-	case Timetz:
-		return 12
-	case Interval, UUID, Point, ACLItem:
-		return 16
-	case Line, Circle:
-		return 24
-	case Lseg, Box:
-		return 32
-	case Name:
-		return 64
-	case Unknown, CString:
-		return -2
-	default:
-		return -1
-	}
+	// Fixed lengths, including lookup-only identities, come from the scalar
+	// layout table; unlisted identities default to variable width.
+	return scalarLayoutFor(d.id).typlen
 }
 
 func (d *Descriptor) DiagnosticName() string {

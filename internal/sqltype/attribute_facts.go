@@ -62,78 +62,8 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 		f.ByValue, f.Alignment = true, "d"
 		return f
 	}
-	switch d.id {
-	case Bool, Char:
-		f.ByValue, f.Alignment = true, "c"
-	case Name, UUID, Unknown, CString:
-		f.Alignment = "c"
-	case Int2:
-		f.ByValue, f.Alignment = true, "s"
-	case Tid:
-		f.Alignment = "s"
-	case Int4,
-		Oid,
-		Xid,
-		Cid,
-		Date,
-		Float4,
-		Regproc,
-		Regclass,
-		Regtype,
-		Regrole,
-		Regoper,
-		Regoperator,
-		Void,
-		TableAMHandler,
-		IndexAMHandler,
-		Regprocedure,
-		Any,
-		Trigger,
-		LanguageHandler,
-		AnyElement,
-		AnyNonArray,
-		FDWHandler,
-		TSMHandler,
-		AnyEnum,
-		Regconfig,
-		Regdictionary,
-		EventTrigger,
-		Regnamespace,
-		Regcollation,
-		AnyCompatible,
-		AnyCompatibleNonArray:
-		f.ByValue = true
-	case Int8, Float8, Money, Time, Timestamp, Timestamptz, Xid8, PgLSN, PgDDLCommand, Internal:
-		f.ByValue, f.Alignment = true, "d"
-	case Interval, Timetz, ACLItem, Point, Lseg, Box, Line, Circle:
-		f.Alignment = "d"
-	case Numeric, Inet, Cidr:
-		f.Storage = "m"
-	case Bytea,
-		Text,
-		BPChar,
-		VarChar,
-		Bit,
-		VarBit,
-		JSON,
-		JSONB,
-		JSONPath,
-		PgNodeTree,
-		XML,
-		Refcursor,
-		PgNDistinct,
-		PgDependencies,
-		PgMCVList,
-		TSVector,
-		PgBrinBloomSummary,
-		PgBrinMinmaxMultiSummary:
-		f.Storage = "x"
-	case DateMultirange:
-		f.Storage = "x"
-	case TimestampMultirange, TimestamptzMultirange, Path, Polygon, TxidSnapshot, PgSnapshot,
-		PgType, PgAttribute, PgProc, PgClass, Record, AnyArray, AnyRange, AnyCompatibleArray, AnyCompatibleRange, AnyMultirange, AnyCompatibleMultirange:
-		f.Alignment, f.Storage = "d", "x"
-	}
+	layout := scalarLayoutFor(d.id)
+	f.Alignment, f.Storage, f.ByValue = layout.alignment, layout.storage, layout.byValue
 	return f
 }
 
