@@ -174,12 +174,16 @@ func TestPartitionRoutingLatestRow(t *testing.T) {
 	e, _, _, leaf, _ := partitionRoutingUnitEngine(t)
 	store := e.Storage.Relations[leaf.Address()]
 	row := store.Versions[0]
-	request := dml.RowRequest{Row: row.Row, Physical: row.Version, Storage: store, Hint: 0}
+	updateRequest := dml.UpdateRowRequest{RowLookup: dml.RowLookup{Row: row.Row, Physical: row.Version, Hint: 0}}
+	deleteRequest := dml.DeleteRowRequest{RowLookup: dml.RowLookup{Row: row.Row, Physical: row.Version, Hint: 0}, Storage: store}
 	for _, moved := range []bool{false, true} {
 		store.Ends = &storage.DeletionRoot{Rows: map[ids.RowID]storage.RowEnd{row.Row: {Version: row.Version, End: 2, Moved: moved}}}
 		source := dml.LatestRowSource{Store: store, CommitSeq: 2}
-		for _, read := range []func(dml.LatestRowSource, dml.RowRequest) (dml.LatestRow, error){dml.LatestUpdateRow, dml.LatestDeleteRow} {
-			latest, err := read(source, request)
+		for _, read := range []func(dml.LatestRowSource) (dml.LatestRow, error){
+			func(src dml.LatestRowSource) (dml.LatestRow, error) { return dml.LatestUpdateRow(src, updateRequest) },
+			func(src dml.LatestRowSource) (dml.LatestRow, error) { return dml.LatestDeleteRow(src, deleteRequest) },
+		} {
+			latest, err := read(source)
 			if !moved {
 				if err != nil || latest.Live {
 					t.Fatal("ordinary deletion not skipped", latest, err)

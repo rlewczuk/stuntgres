@@ -161,7 +161,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 		if err := h.AcquireUpdateRow(leafRef, hit.Row, mode, TupleWait{Operation: TupleLock}); err != nil {
 			return err
 		}
-		latest, err := h.LatestRow(conflictRowRequest(leafRef, hit, mode, TupleLock))
+		latest, err := h.LatestConflictUpdateRow(conflictRowRequest(leafRef, hit, mode, TupleLock))
 		old, parent, schema, live := latest.Version, latest.Parent, latest.Schema, latest.Live
 		hint := latest.Hint
 		if err != nil {
@@ -193,7 +193,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 	retryConflictUpdate:
 		for {
 			if prologueDone {
-				latest, err := h.LatestRow(conflictRowRequest(leafRef, checked, mode, TupleUpdate))
+				latest, err := h.LatestConflictUpdateRow(conflictRowRequest(leafRef, checked, mode, TupleUpdate))
 				if err != nil {
 					return err
 				}
@@ -302,7 +302,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				}
 				request := conflictRowRequest(leafRef, checked, lock.ForUpdate, TupleUpdate)
 				request.WaitVersion = old.Version
-				latest, err := h.LatestRow(request)
+				latest, err := h.LatestConflictUpdateRow(request)
 				current, live := latest.Version, latest.Live
 				if err != nil {
 					return err
@@ -369,18 +369,19 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 	}
 }
 
-// conflictRowRequest is the RowConflictUpdate request of a unique conflict.
-func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode, operation TupleOperation) RowRequest {
-	return RowRequest{
-		Kind:      RowConflictUpdate,
-		Ref:       ref,
-		Row:       c.Row.Row,
-		Physical:  c.Row.Version,
-		Own:       !c.Committed,
-		Hint:      c.Position,
-		Parent:    c.Parent,
-		GrantMode: mode,
-		WaitOp:    operation,
+// conflictRowRequest is the conflict update request of a unique conflict.
+func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode, operation TupleOperation) ConflictUpdateRowRequest {
+	return ConflictUpdateRowRequest{
+		RowLookup: RowLookup{
+			Ref:       ref,
+			Row:       c.Row.Row,
+			Physical:  c.Row.Version,
+			Own:       !c.Committed,
+			Hint:      c.Position,
+			GrantMode: mode,
+			WaitOp:    operation,
+		},
+		Parent: c.Parent,
 	}
 }
 

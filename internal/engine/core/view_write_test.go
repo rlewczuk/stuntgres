@@ -364,7 +364,7 @@ func TestViewWriteQueuedRecheck(t *testing.T) {
 	if err := request.Wait(); err != nil {
 		t.Fatal(err)
 	}
-	latest, err := waiter.WriteHost().LatestRow(dml.UpdateRowRequest(f.baseRef, dml.UpdateCandidate{RowVersion: old, Slot: 0}))
+	latest, err := waiter.WriteHost().LatestUpdateRow(dml.NewUpdateRowRequest(f.baseRef, dml.UpdateCandidate{RowVersion: old, Slot: 0}))
 	current, live := latest.Version, latest.Live
 	if err != nil || !live || current.Version == old.Version {
 		t.Fatal(current, live, err)

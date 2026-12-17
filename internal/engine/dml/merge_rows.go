@@ -444,7 +444,7 @@ func mergeUpdateRowLock(h Host, ref ids.ObjectRef, old storage.RowVersion, mode 
 	if err := h.AcquireUpdateRow(ref, old, mode, wait); err != nil {
 		return storage.RowVersion{}, err
 	}
-	current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode, WaitOp: operation})
+	current, err := h.LatestMergeRow(MergeRowRequest{RowLookup: RowLookup{Ref: ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode, WaitOp: operation}})
 	if err != nil {
 		return storage.RowVersion{}, err
 	}

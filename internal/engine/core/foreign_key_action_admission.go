@@ -141,16 +141,12 @@ func (s *StatementScope) foreignKeyActionRow(ref ids.ObjectRef, candidate storag
 	e := s.Engine()
 	e.Mu.Lock()
 	err := s.validateForeignKeyActionLocked(ref)
-	var stored *storage.Relation
-	if err == nil {
-		stored = s.foreignKeyActionsOrZero().Admissions[ref.Address].Storage
-	}
 	e.Mu.Unlock()
 	if err != nil {
 		return storage.RowVersion{}, false, err
 	}
-	latest, err := s.WriteHost().LatestRow(
-		dml.RowRequest{Kind: dml.RowUpdate, Ref: ref, Row: candidate.Row, Physical: candidate.Version, Storage: stored, Hint: -1, GrantMode: mode},
+	latest, err := s.WriteHost().LatestUpdateRow(
+		dml.UpdateRowRequest{RowLookup: dml.RowLookup{Ref: ref, Row: candidate.Row, Physical: candidate.Version, Hint: -1, GrantMode: mode}},
 	)
 	if err != nil {
 		return storage.RowVersion{}, false, err

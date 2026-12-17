@@ -224,7 +224,7 @@ func TestPgsurgeryMergeSuccessorReadmissionTimeout(t *testing.T) {
 				t.Fatal(err)
 			}
 			h := scope.WriteHost()
-			request := dml.MergeRowRequest(ref, dml.UpdateCandidate{RowVersion: original, Slot: 0})
+			request := dml.NewMergeRowRequest(ref, dml.UpdateCandidate{RowVersion: original, Slot: 0})
 			request.GrantMode = lock.ForUpdate
 			request.WaitVersion = successor.Version
 			request.WaitDiagnosticVersion = original.Version
@@ -267,7 +267,7 @@ func TestPgsurgeryMergeSuccessorReadmissionTimeout(t *testing.T) {
 			})
 			go func() {
 				defer close(finished)
-				_, err := h.LatestRow(request)
+				_, err := h.LatestMergeRow(request)
 				done <- err
 			}()
 			pending := freezeTupleWait(t, e, scope.LockTicket, repairedKey, done)

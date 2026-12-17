@@ -73,7 +73,7 @@ func (h *statementHost) LatestQueryRow(leaf exec.Leaf, candidate storage.RowVers
 		if err == nil {
 			src := s.latestRowSourceLocked(leaf.Ref.Address)
 			src.Stable = false
-			latest, err = dml.LatestUpdateRow(src, dml.RowRequest{Ref: leaf.Ref, Row: candidate.Row, Physical: candidate.Version, Hint: hint})
+			latest, err = dml.LatestUpdateRow(src, dml.UpdateRowRequest{RowLookup: dml.RowLookup{Ref: leaf.Ref, Row: candidate.Row, Physical: candidate.Version, Hint: hint}})
 		}
 		current := latest.Version
 		result := current

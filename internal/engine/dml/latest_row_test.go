@@ -25,11 +25,17 @@ func TestLatestRowPhysicalHints(t *testing.T) {
 	capture := storage.Relation{Versions: []storage.RowVersion{original, sibling}}
 	readers := []struct {
 		name string
-		read func(dml.LatestRowSource, dml.RowRequest) (dml.LatestRow, error)
+		read func(dml.LatestRowSource, ids.VersionID, int, *storage.Relation) (dml.LatestRow, error)
 	}{
-		{"update", dml.LatestUpdateRow},
-		{"delete", dml.LatestDeleteRow},
-		{"merge", dml.LatestMergeRow},
+		{"update", func(src dml.LatestRowSource, version ids.VersionID, hint int, _ *storage.Relation) (dml.LatestRow, error) {
+			return dml.LatestUpdateRow(src, dml.UpdateRowRequest{RowLookup: dml.RowLookup{Row: 7, Physical: version, Hint: hint}})
+		}},
+		{"delete", func(src dml.LatestRowSource, version ids.VersionID, hint int, store *storage.Relation) (dml.LatestRow, error) {
+			return dml.LatestDeleteRow(src, dml.DeleteRowRequest{RowLookup: dml.RowLookup{Row: 7, Physical: version, Hint: hint}, Storage: store})
+		}},
+		{"merge", func(src dml.LatestRowSource, version ids.VersionID, hint int, _ *storage.Relation) (dml.LatestRow, error) {
+			return dml.LatestMergeRow(src, dml.MergeRowRequest{RowLookup: dml.RowLookup{Row: 7, Physical: version, Hint: hint}})
+		}},
 	}
 	for _, reader := range readers {
 		t.Run(reader.name, func(t *testing.T) {
@@ -47,14 +53,13 @@ func TestLatestRowPhysicalHints(t *testing.T) {
 				{"exact_sibling", sibling.Version, 2, sibling, 1},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
-					request := dml.RowRequest{Row: 7, Physical: tc.version, Hint: tc.hint, Storage: store}
-					latest, err := reader.read(source, request)
+					latest, err := reader.read(source, tc.version, tc.hint, store)
 					if err != nil || !latest.Live || latest.Version.Version != tc.want.Version || latest.Version.Row != tc.want.Row || latest.Hint != tc.slot || &latest.Version.Values[0] != &payload[0] {
 						t.Fatal("latest lookup lost exact identity, current ordinal or payload backing", latest, err)
 					}
 				})
 			}
-			old, err := reader.read(dml.LatestRowSource{Store: &capture, CommitSeq: 1}, dml.RowRequest{Row: 7, Physical: original.Version, Hint: 0, Storage: &capture})
+			old, err := reader.read(dml.LatestRowSource{Store: &capture, CommitSeq: 1}, original.Version, 0, &capture)
 			if err != nil || !old.Live || old.Version.Version != original.Version || old.Hint != 0 || old.Version.HeapXmax() != 0 || capture.Headers != nil || capture.Versions[0].DeleteFullXID != 0 {
 				t.Fatal("current lookup changed old capture authority", old, err)
 			}
@@ -63,13 +68,12 @@ func TestLatestRowPhysicalHints(t *testing.T) {
 				t.Fatal(err)
 			}
 			additional := storage.Relation{Versions: []storage.RowVersion{sibling}, Headers: additionalHeaders}
-			latest, err := reader.read(dml.LatestRowSource{Store: &additional, CommitSeq: 2}, dml.RowRequest{Row: 7, Physical: original.Version, Hint: 0, Storage: &additional})
+			latest, err := reader.read(dml.LatestRowSource{Store: &additional, CommitSeq: 2}, original.Version, 0, &additional)
 			if err != nil || !latest.Live || latest.Version.Version != original.Version || latest.Version.HeapXmin() != 2 || latest.Hint != -1 {
 				t.Fatal("additional physical version acquired a fabricated head ordinal", latest, err)
 			}
-			request := dml.RowRequest{Row: 7, Physical: successor.Version, Hint: 2, Storage: store}
 			allocations := testing.AllocsPerRun(100, func() {
-				latest, err := reader.read(source, request)
+				latest, err := reader.read(source, successor.Version, 2, store)
 				if err != nil || !latest.Live || latest.Version.Version != successor.Version || latest.Hint != 2 {
 					t.Fatal("known latest lookup failed", latest, err)
 				}

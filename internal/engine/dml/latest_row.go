@@ -46,7 +46,7 @@ func (src LatestRowSource) privateVersion(row ids.RowID, version ids.VersionID, 
 	return storage.RowVersion{}, -1, false
 }
 
-func (src LatestRowSource) requested(rows []storage.RowVersion, r RowRequest) (storage.RowVersion, int, bool) {
+func (src LatestRowSource) requested(rows []storage.RowVersion, r RowLookup) (storage.RowVersion, int, bool) {
 	if r.Physical == 0 {
 		return storage.RowVersion{}, -1, false
 	}
@@ -95,44 +95,26 @@ func (src LatestRowSource) movementConflict(row storage.RowVersion) error {
 	return nil
 }
 
-// LatestUpdateRow reads an UPDATE predecessor; it conflicts under a retained
-// snapshot.
-func LatestUpdateRow(src LatestRowSource, r RowRequest) (LatestRow, error) {
-	store := src.Store
-	if store == nil {
-		return LatestRow{}, ids.ErrCatalogReplaced
-	}
-	current := store.Versions
-	if r.Own {
-		current = src.OwnWrites
-	}
-	row, hint, found := src.requested(current, r)
-	if !found {
-		return LatestRow{}, errors.New("stuntgres: invalid update predecessor")
-	}
-	if err := visibility.RepeatableConflict(src.Stable, src.Frontier, row, store.Ends); err != nil {
-		return LatestRow{}, err
-	}
-	if err := src.movementConflict(row); err != nil {
-		return LatestRow{}, err
-	}
-	return LatestRow{Version: row, Hint: hint, Live: src.live(row)}, nil
+// latestRowPolicy is the per-operation policy of the shared latest-row read.
+type latestRowPolicy struct {
+	own           bool // honor RowLookup.Own over the transaction's own writes
+	expectedStore *storage.Relation
+	requireStore  bool
+	invalid       string
 }
 
-// LatestDeleteRow reads a DELETE predecessor. Row arbitration freezes
-// identity, not a stale ordinal or pre-wait predicate.
-func LatestDeleteRow(src LatestRowSource, r RowRequest) (LatestRow, error) {
+func (src LatestRowSource) latestRow(r RowLookup, p latestRowPolicy) (LatestRow, error) {
 	store := src.Store
-	if store == nil || store != r.Storage {
+	if store == nil || p.requireStore && store != p.expectedStore {
 		return LatestRow{}, ids.ErrCatalogReplaced
 	}
 	rows := store.Versions
-	if r.Own {
+	if p.own && r.Own {
 		rows = src.OwnWrites
 	}
 	row, hint, found := src.requested(rows, r)
 	if !found {
-		return LatestRow{}, errors.New("stuntgres: invalid deletion predecessor")
+		return LatestRow{}, errors.New(p.invalid)
 	}
 	if err := visibility.RepeatableConflict(src.Stable, src.Frontier, row, store.Ends); err != nil {
 		return LatestRow{}, err
@@ -143,22 +125,20 @@ func LatestDeleteRow(src LatestRowSource, r RowRequest) (LatestRow, error) {
 	return LatestRow{Version: row, Hint: hint, Live: src.live(row)}, nil
 }
 
+// LatestUpdateRow reads an UPDATE predecessor; it conflicts under a retained
+// snapshot.
+func LatestUpdateRow(src LatestRowSource, r UpdateRowRequest) (LatestRow, error) {
+	return src.latestRow(r.RowLookup, latestRowPolicy{own: true, invalid: "stuntgres: invalid update predecessor"})
+}
+
+// LatestDeleteRow reads a DELETE predecessor. Row arbitration freezes
+// identity, not a stale ordinal or pre-wait predicate.
+func LatestDeleteRow(src LatestRowSource, r DeleteRowRequest) (LatestRow, error) {
+	return src.latestRow(r.RowLookup, latestRowPolicy{own: true, expectedStore: r.Storage, requireStore: true, invalid: "stuntgres: invalid deletion predecessor"})
+}
+
 // LatestMergeRow prefers the transaction's own target version. Committed
 // predecessors outside a retained snapshot conflict before action evaluation.
-func LatestMergeRow(src LatestRowSource, r RowRequest) (LatestRow, error) {
-	store := src.Store
-	if store == nil {
-		return LatestRow{}, ids.ErrCatalogReplaced
-	}
-	row, hint, found := src.requested(store.Versions, r)
-	if !found {
-		return LatestRow{}, errors.New("stuntgres: invalid MERGE predecessor")
-	}
-	if err := visibility.RepeatableConflict(src.Stable, src.Frontier, row, store.Ends); err != nil {
-		return LatestRow{}, err
-	}
-	if err := src.movementConflict(row); err != nil {
-		return LatestRow{}, err
-	}
-	return LatestRow{Version: row, Hint: hint, Live: src.live(row)}, nil
+func LatestMergeRow(src LatestRowSource, r MergeRowRequest) (LatestRow, error) {
+	return src.latestRow(r.RowLookup, latestRowPolicy{invalid: "stuntgres: invalid MERGE predecessor"})
 }

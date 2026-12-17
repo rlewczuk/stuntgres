@@ -105,17 +105,15 @@ func moveUpdateRow(
 			if err := h.AcquireUpdateRow(physical.Leaf.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleLock}); err != nil {
 				return false, err
 			}
-			current, err := h.LatestRow(
-				RowRequest{
-					Kind:      RowUpdate,
+			current, err := h.LatestUpdateRow(
+				UpdateRowRequest{RowLookup: RowLookup{
 					Ref:       physical.Leaf.Ref,
 					Row:       old.Row,
 					Physical:  old.Version,
 					Hint:      physical.Hint,
-					Storage:   physical.Leaf.Storage,
 					GrantMode: lock.ForUpdate,
 					WaitOp:    TupleLock,
-				},
+				}},
 			)
 			if err != nil {
 				return false, err

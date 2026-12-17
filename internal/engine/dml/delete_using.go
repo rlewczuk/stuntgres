@@ -136,12 +136,12 @@ usingCandidate:
 		if err := h.AcquireRow(candidate, operation); err != nil {
 			return Outcome{}, err
 		}
-		request := DeleteRowRequest(candidate)
+		request := NewDeleteRowRequest(candidate)
 		request.WaitOp = operation
 		beforeDone, late := false, false
 	retryUsing:
 		for {
-			latest, err := h.LatestRow(request)
+			latest, err := h.LatestDeleteRow(request)
 			current, live := latest.Version, latest.Live
 			if err != nil {
 				return Outcome{}, err

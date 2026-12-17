@@ -391,7 +391,7 @@ type updateAttempt struct {
 	prelock          bool
 	mode             lock.Mode
 	operation        TupleOperation
-	request          RowRequest
+	request          UpdateRowRequest
 	initialRow       []sqltype.Value
 	initialReady     bool
 	beforeDone       bool
@@ -501,7 +501,7 @@ func (u *updateRows) prepareAttempt(candidate *UpdateCandidate) (updateAttempt, 
 			return a, err
 		}
 	}
-	a.request = UpdateRowRequest(ref, *candidate)
+	a.request = NewUpdateRowRequest(ref, *candidate)
 	a.request.GrantMode, a.request.WaitOp = a.mode, a.operation
 	return a, nil
 }
@@ -513,7 +513,7 @@ func (u *updateRows) prepareAttempt(candidate *UpdateCandidate) (updateAttempt, 
 // matches or was vetoed.
 func (u *updateRows) recheckLatest(a *updateAttempt) (updateRow, bool, error) {
 	c := a.candidate
-	latest, err := u.h.LatestRow(a.request)
+	latest, err := u.h.LatestUpdateRow(a.request)
 	old, live := latest.Version, latest.Live
 	if err != nil {
 		return updateRow{}, false, err
@@ -601,7 +601,7 @@ func (u *updateRows) stage(a *updateAttempt, r *updateRow) (updateStep, error) {
 		strongRequest := a.request
 		strongRequest.GrantMode, strongRequest.WaitOp = lock.ForUpdate, operation
 		strongRequest.WaitVersion = r.old.Version
-		latest, err := u.h.LatestRow(strongRequest)
+		latest, err := u.h.LatestUpdateRow(strongRequest)
 		if err != nil {
 			return updateSkipped, err
 		}

@@ -26,7 +26,7 @@ func wantErrorText(t *testing.T, err error, want string) {
 	}
 }
 
-// Each LatestRow kind keeps its own gate: UPDATE and MERGE need the
+// Each latest-row read keeps its own gate: UPDATE and MERGE need the
 // reference's epoch, DELETE only the candidate's storage identity, and a
 // conflict update the probed parent's row shape. Missing rows report the
 // kind's own predecessor error.
@@ -43,26 +43,39 @@ func TestStatementHostLatestRowGates(t *testing.T) {
 	stale := b.Ref
 	stale.Epoch++
 
-	for _, r := range []dml.RowRequest{dml.UpdateRowRequest(b.Ref, update), dml.MergeRowRequest(b.Ref, update), dml.DeleteRowRequest(deletion)} {
-		latest, err := h.LatestRow(r)
+	for _, tc := range []struct {
+		name string
+		read func() (dml.LatestRow, error)
+	}{
+		{"update", func() (dml.LatestRow, error) { return h.LatestUpdateRow(dml.NewUpdateRowRequest(b.Ref, update)) }},
+		{"merge", func() (dml.LatestRow, error) { return h.LatestMergeRow(dml.NewMergeRowRequest(b.Ref, update)) }},
+		{"delete", func() (dml.LatestRow, error) { return h.LatestDeleteRow(dml.NewDeleteRowRequest(deletion)) }},
+	} {
+		latest, err := tc.read()
 		if err != nil || !latest.Live || latest.Version.Row != version.Row || latest.Version.Version != version.Version {
-			t.Fatal(r.Kind, latest, err)
+			t.Fatal(tc.name, latest, err)
 		}
 	}
-	for _, r := range []dml.RowRequest{dml.UpdateRowRequest(stale, update), dml.MergeRowRequest(stale, update)} {
-		if _, err := h.LatestRow(r); !errors.Is(err, ids.ErrCatalogReplaced) {
-			t.Fatal(r.Kind, "stale epoch admitted", err)
+	for _, tc := range []struct {
+		name string
+		read func() (dml.LatestRow, error)
+	}{
+		{"update", func() (dml.LatestRow, error) { return h.LatestUpdateRow(dml.NewUpdateRowRequest(stale, update)) }},
+		{"merge", func() (dml.LatestRow, error) { return h.LatestMergeRow(dml.NewMergeRowRequest(stale, update)) }},
+	} {
+		if _, err := tc.read(); !errors.Is(err, ids.ErrCatalogReplaced) {
+			t.Fatal(tc.name, "stale epoch admitted", err)
 		}
 	}
 	staleDeletion := deletion
 	staleDeletion.Ref = stale
-	if latest, err := h.LatestRow(dml.DeleteRowRequest(staleDeletion)); err != nil || latest.Version.Row != version.Row {
+	if latest, err := h.LatestDeleteRow(dml.NewDeleteRowRequest(staleDeletion)); err != nil || latest.Version.Row != version.Row {
 		t.Fatal("deletion gates on storage identity, not the epoch", latest, err)
 	}
 	copied := *b.Storage
 	moved := deletion
 	moved.Storage = &copied
-	if _, err := h.LatestRow(dml.DeleteRowRequest(moved)); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err := h.LatestDeleteRow(dml.NewDeleteRowRequest(moved)); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("copied storage admitted", err)
 	}
 
@@ -70,22 +83,20 @@ func TestStatementHostLatestRowGates(t *testing.T) {
 	missing.Row = version.Row + 1000
 	missingDeletion := deletion
 	missingDeletion.Row = missing.Row
-	_, err := h.LatestRow(dml.UpdateRowRequest(b.Ref, missing))
+	_, err := h.LatestUpdateRow(dml.NewUpdateRowRequest(b.Ref, missing))
 	wantErrorText(t, err, "stuntgres: invalid update predecessor")
-	_, err = h.LatestRow(dml.MergeRowRequest(b.Ref, missing))
+	_, err = h.LatestMergeRow(dml.NewMergeRowRequest(b.Ref, missing))
 	wantErrorText(t, err, "stuntgres: invalid MERGE predecessor")
-	_, err = h.LatestRow(dml.DeleteRowRequest(missingDeletion))
+	_, err = h.LatestDeleteRow(dml.NewDeleteRowRequest(missingDeletion))
 	wantErrorText(t, err, "stuntgres: invalid deletion predecessor")
 
 	reshaped := *b.Relation
 	reshaped.Columns = append(slices.Clone(reshaped.Columns), catalog.Column{Name: "extra"})
 	reshaped.Attributes = append(slices.Clone(reshaped.Attributes), int32(len(reshaped.Columns)))
-	conflict := dml.RowRequest{Kind: dml.RowConflictUpdate, Ref: b.Ref, Row: version.Row, Parent: &reshaped}
-	if _, err := h.LatestRow(conflict); !errors.Is(err, ids.ErrCatalogReplaced) {
+	conflict := dml.ConflictUpdateRowRequest{RowLookup: dml.RowLookup{Ref: b.Ref, Row: version.Row}, Parent: &reshaped}
+	if _, err := h.LatestConflictUpdateRow(conflict); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("changed parent shape admitted", err)
 	}
-	_, err = h.LatestRow(dml.RowRequest{Kind: dml.RowConflictUpdate + 1, Ref: b.Ref, Row: version.Row})
-	wantErrorText(t, err, "stuntgres: invalid latest row kind")
 	if err := scope.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -117,15 +128,15 @@ func TestStatementHostLatestRowIsolation(t *testing.T) {
 			deleted.RowVersion = version
 		}
 	}
-	_, err := h.LatestRow(dml.UpdateRowRequest(b.Ref, updated))
+	_, err := h.LatestUpdateRow(dml.NewUpdateRowRequest(b.Ref, updated))
 	wantSerialization(t, err, "could not serialize access due to concurrent update")
-	_, err = h.LatestRow(dml.UpdateRowRequest(b.Ref, deleted))
+	_, err = h.LatestUpdateRow(dml.NewUpdateRowRequest(b.Ref, deleted))
 	wantSerialization(t, err, "could not serialize access due to concurrent delete")
-	_, err = h.LatestRow(dml.DeleteRowRequest(visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: deleted.Row, Version: deleted.Version}))
+	_, err = h.LatestDeleteRow(dml.NewDeleteRowRequest(visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: deleted.Row, Version: deleted.Version}))
 	wantSerialization(t, err, "could not serialize access due to concurrent delete")
-	_, err = h.LatestRow(dml.MergeRowRequest(b.Ref, updated))
+	_, err = h.LatestMergeRow(dml.NewMergeRowRequest(b.Ref, updated))
 	wantSerialization(t, err, "could not serialize access due to concurrent update")
-	_, err = h.LatestRow(dml.MergeRowRequest(b.Ref, deleted))
+	_, err = h.LatestMergeRow(dml.NewMergeRowRequest(b.Ref, deleted))
 	wantSerialization(t, err, "could not serialize access due to concurrent delete")
 	_ = scope.Finish(err)
 }

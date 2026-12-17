@@ -253,7 +253,7 @@ func (s *StatementScope) tupleStageAndLock(ref ids.ObjectRef, expected *storage.
 func (s *StatementScope) checkTupleProposalLocked(ref ids.ObjectRef, expected storage.RowVersion, hint int) error {
 	latest, err := dml.LatestUpdateRow(
 		s.latestRowSourceLocked(ref.Address),
-		dml.RowRequest{Ref: ref, Row: expected.Row, Physical: expected.Version, Own: expected.Born == 0 && !expected.ForcedFrozen, Hint: hint},
+		dml.UpdateRowRequest{RowLookup: dml.RowLookup{Ref: ref, Row: expected.Row, Physical: expected.Version, Own: expected.Born == 0 && !expected.ForcedFrozen, Hint: hint}},
 	)
 	if err != nil {
 		return err
@@ -284,7 +284,7 @@ func (s *StatementScope) deletionStageAndLock(candidate visibility.DeleteCandida
 			return storage.RowVersion{}, -1, errors.New("stuntgres: duplicate staged deletion")
 		}
 	}
-	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(candidate.Ref.Address), dml.DeleteRowRequest(candidate))
+	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(candidate.Ref.Address), dml.NewDeleteRowRequest(candidate))
 	if err == nil && (!latest.Live || latest.Version.Version != expected.Version) {
 		err = dml.ErrTupleRecheck
 	}

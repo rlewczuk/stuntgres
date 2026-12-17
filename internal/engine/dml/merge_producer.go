@@ -99,14 +99,14 @@ retryPair:
 			if err != nil {
 				return err
 			}
-			request := MergeRowRequest(b.Ref, candidate.UpdateCandidate)
+			request := NewMergeRowRequest(b.Ref, candidate.UpdateCandidate)
 			if strong {
 				request.GrantMode = lock.ForUpdate
 				if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleLock}); err != nil {
 					return err
 				}
 			}
-			current, err := h.LatestRow(request)
+			current, err := h.LatestMergeRow(request)
 			if err != nil {
 				return err
 			}
@@ -159,9 +159,9 @@ retryPair:
 			if err := h.AcquireUpdateRow(b.Ref, old, mode, TupleWait{Operation: operation}); err != nil {
 				return err
 			}
-			request := MergeRowRequest(b.Ref, candidate.UpdateCandidate)
+			request := NewMergeRowRequest(b.Ref, candidate.UpdateCandidate)
 			request.GrantMode, request.WaitOp = mode, operation
-			current, err := h.LatestRow(request)
+			current, err := h.LatestMergeRow(request)
 			if err != nil {
 				return err
 			}
@@ -180,7 +180,7 @@ retryPair:
 					mode, request.GrantMode = lock.ForUpdate, lock.ForUpdate
 					request.WaitVersion = current.Version.Version
 					request.WaitOp, request.WaitDiagnosticVersion = wait.Operation, wait.DiagnosticVersion
-					current, err = h.LatestRow(request)
+					current, err = h.LatestMergeRow(request)
 					if err != nil {
 						return err
 					}

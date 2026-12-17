@@ -311,39 +311,31 @@ type rowLocks interface {
 	// AcquirePartitionLock takes a partition's relation lock in mode. Waits;
 	// then locks once to record the partition.
 	AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode) error
-	// LatestRow reads the current version of a row for r.Kind, with that
-	// kind's gate, isolation policy and errors. Capture and readmission may
-	// repeat; manager admission always runs outside owner/Engine mutexes.
-	LatestRow(r RowRequest) (LatestRow, error)
+	// LatestUpdateRow reads the current version of an UPDATE predecessor,
+	// checking both catalog epochs, the repeatable-read conflict and movement.
+	// Capture and readmission may repeat; manager admission always runs outside
+	// owner/Engine mutexes.
+	LatestUpdateRow(UpdateRowRequest) (LatestRow, error)
+	// LatestDeleteRow reads a DELETE predecessor, checking the candidate's
+	// storage identity, the repeatable-read conflict and movement.
+	LatestDeleteRow(DeleteRowRequest) (LatestRow, error)
+	// LatestMergeRow reads a MERGE target predecessor, checking both catalog
+	// epochs, preferring the transaction's own version and rejecting committed
+	// successors outside a retained snapshot.
+	LatestMergeRow(MergeRowRequest) (LatestRow, error)
+	// LatestConflictUpdateRow reads an ON CONFLICT DO UPDATE predecessor,
+	// checking the ref epoch, Parent's row shape, the write authority and the
+	// ON CONFLICT binding, and reports Parent and Schema.
+	LatestConflictUpdateRow(ConflictUpdateRowRequest) (ConflictLatestRow, error)
 	// PhysicalRowLock records an actual lock-only effect on the already
 	// admitted resource. Engine.mu only assigns the transaction ID; manager
 	// publication is unlocked and never waits. Updating events belong to Stage.
 	PhysicalRowLock(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode) error
 }
 
-// rowKind selects a LatestRow read.
-type rowKind uint8
-
-const (
-	// RowUpdate checks both catalog epochs and the repeatable-read conflict;
-	// Own reads the transaction's own writes.
-	RowUpdate rowKind = iota
-	// RowDelete checks that the relation storage is still Storage and the
-	// repeatable-read conflict; Own reads the transaction's own writes.
-	RowDelete
-	// RowMerge checks both epochs, prefers the transaction's own version,
-	// and rejects committed successors outside a retained snapshot.
-	RowMerge
-	// RowConflictUpdate checks the ref epoch, Parent's row shape, the write
-	// authority and the ON CONFLICT binding; Own reads this command's and the
-	// transaction's private rows. It also reports Parent and Schema.
-	RowConflictUpdate
-)
-
-// RowRequest names one row for LatestRow. Hint is the expected position of
-// the row in its source.
-type RowRequest struct {
-	Kind                  rowKind
+// RowLookup names one row for a latest-row read. Hint is the expected
+// position of the row in its source.
+type RowLookup struct {
 	Ref                   ids.ObjectRef
 	Row                   ids.RowID
 	Physical              ids.VersionID // Exact captured tuple; successor links arbitrate waits.
@@ -353,41 +345,64 @@ type RowRequest struct {
 	WaitDiagnosticVersion ids.VersionID // Overrides the CTID only on exact WaitVersion readmission.
 	Own                   bool
 	Hint                  int
-	Storage               *storage.Relation // RowDelete: the candidate's storage
-	Parent                *catalog.Relation // RowConflictUpdate: the probed parent
+}
+
+// UpdateRowRequest is an UPDATE candidate's latest-row read.
+type UpdateRowRequest struct{ RowLookup }
+
+// DeleteRowRequest is a deletion candidate's latest-row read. Storage is the
+// candidate's storage.
+type DeleteRowRequest struct {
+	RowLookup
+	Storage *storage.Relation
+}
+
+// MergeRowRequest is a MERGE target candidate's latest-row read.
+type MergeRowRequest struct{ RowLookup }
+
+// ConflictUpdateRowRequest is an ON CONFLICT DO UPDATE latest-row read.
+// Parent is the probed parent relation.
+type ConflictUpdateRowRequest struct {
+	RowLookup
+	Parent *catalog.Relation
 }
 
 // LatestRow is the current version of a requested row and whether it is
 // live. Hint is its validated vector ordinal, or -1 for a historical/additional
 // tuple; every later lookup must validate its exact VersionID again.
-// Parent and Schema are set for RowConflictUpdate.
 type LatestRow struct {
 	Version storage.RowVersion
 	Hint    int
 	Live    bool
-	Parent  *catalog.Relation
-	Schema  string
 }
 
-// UpdateRowRequest is the RowUpdate request of an UPDATE candidate.
-func UpdateRowRequest(ref ids.ObjectRef, c UpdateCandidate) RowRequest {
-	request := RowRequest{Kind: RowUpdate, Ref: ref, Row: c.Row, Own: c.Born == 0 && !c.ForcedFrozen, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleUpdate}
-	request.Physical = c.Version
-	return request
+// ConflictLatestRow is a conflict update's latest row with its resolved parent
+// and parent schema name.
+type ConflictLatestRow struct {
+	LatestRow
+	Parent *catalog.Relation
+	Schema string
 }
 
-// MergeRowRequest is the RowMerge request of a MERGE target candidate.
-func MergeRowRequest(ref ids.ObjectRef, c UpdateCandidate) RowRequest {
-	request := RowRequest{Kind: RowMerge, Ref: ref, Row: c.Row, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleLock}
-	request.Physical = c.Version
-	return request
+// NewUpdateRowRequest is the update request of an UPDATE candidate.
+func NewUpdateRowRequest(ref ids.ObjectRef, c UpdateCandidate) UpdateRowRequest {
+	lookup := RowLookup{Ref: ref, Row: c.Row, Own: c.Born == 0 && !c.ForcedFrozen, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleUpdate}
+	lookup.Physical = c.Version
+	return UpdateRowRequest{RowLookup: lookup}
 }
 
-// DeleteRowRequest is the RowDelete request of a deletion candidate.
-func DeleteRowRequest(c visibility.DeleteCandidate) RowRequest {
-	request := RowRequest{Kind: RowDelete, Ref: c.Ref, Row: c.Row, Own: c.Own, Hint: c.Ordinal, Storage: c.Storage, GrantMode: lock.ForUpdate, WaitOp: TupleDelete}
-	request.Physical = c.Version
-	return request
+// NewMergeRowRequest is the merge request of a MERGE target candidate.
+func NewMergeRowRequest(ref ids.ObjectRef, c UpdateCandidate) MergeRowRequest {
+	lookup := RowLookup{Ref: ref, Row: c.Row, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleLock}
+	lookup.Physical = c.Version
+	return MergeRowRequest{RowLookup: lookup}
+}
+
+// NewDeleteRowRequest is the delete request of a deletion candidate.
+func NewDeleteRowRequest(c visibility.DeleteCandidate) DeleteRowRequest {
+	lookup := RowLookup{Ref: c.Ref, Row: c.Row, Own: c.Own, Hint: c.Ordinal, GrantMode: lock.ForUpdate, WaitOp: TupleDelete}
+	lookup.Physical = c.Version
+	return DeleteRowRequest{RowLookup: lookup, Storage: c.Storage}
 }
 
 // presentation is diagnostic and output presentation. Each method locks
