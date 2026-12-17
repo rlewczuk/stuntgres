@@ -60,7 +60,7 @@ func BindNetworkSubnet(op NetworkSubnetOperator, result, left, right Usage) (Net
 		left != left.Type.Usage() ||
 		right != left ||
 		result.Type == nil ||
-		result.Type != left.Type.network.boolean ||
+		result.Type != left.Type.networkPeers().boolean ||
 		result != result.Type.Usage() {
 		return NetworkSubnetPlan{}, fmt.Errorf("invalid network subnet signature")
 	}

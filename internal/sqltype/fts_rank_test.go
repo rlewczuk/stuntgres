@@ -108,8 +108,8 @@ func TestFTSRankTypedPlan(t *testing.T) {
 					}
 					copyVector, copyArray := *types[TSVector], *types[1021]
 					copyArray.element = foreign[Float4]
-					copyArray.fts.vector = &copyVector
-					copyVector.fts.realArray = &copyArray
+					forgePeers(&copyArray, func(peers *builtinPeers) { peers.ftsVector = &copyVector })
+					forgePeers(&copyVector, func(peers *builtinPeers) { peers.ftsRealArray = &copyArray })
 					badUsage := usages
 					badUsage[0] = copyArray.Usage()
 					badUsage[1] = copyVector.Usage()

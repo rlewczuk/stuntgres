@@ -227,9 +227,9 @@ func TestGeometryConversionCAuthority(t *testing.T) {
 	for _, missing := range []bool{true, false} {
 		copy := *types[Polygon]
 		if missing {
-			copy.geometry.polygonInt = nil
+			forgePeers(&copy, func(peers *builtinPeers) { peers.geometryPolygonInt = nil })
 		} else {
-			copy.geometry.polygonInt = foreign[Int4]
+			forgePeers(&copy, func(peers *builtinPeers) { peers.geometryPolygonInt = foreign[Int4] })
 		}
 		if _, err := BindGeometryConversion(polygonCirclePoints, copy.Usage(), [2]Usage{types[Int4].Usage(), types[Circle].Usage()}); err == nil {
 			t.Fatal("INT4 authority missing/foreign")

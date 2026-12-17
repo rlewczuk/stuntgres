@@ -95,15 +95,15 @@ func vectorCompanion(source *Descriptor, id ID) *Descriptor {
 	case TSVector:
 		return source
 	case Int4:
-		return source.fts.distance
+		return source.ftsPeers().distance
 	case Char:
-		return source.fts.char
+		return source.ftsPeers().char
 	case Text:
-		return source.fts.text
+		return source.ftsPeers().text
 	case TextArray:
-		return source.fts.textArray
+		return source.ftsPeers().textArray
 	case CharArray:
-		return source.fts.charArray
+		return source.ftsPeers().charArray
 	}
 	return nil
 }
@@ -113,19 +113,19 @@ func BindFTSVector(op FTSVectorFunction, result Usage, args [3]Usage) (FTSVector
 	}
 	source := args[0].Type
 	if op == FTSArrayToVector {
-		source = source.fts.vector
+		source = source.ftsPeers().vector
 	}
 	if source == nil || source.id != TSVector {
 		return FTSVectorPlan{}, fmt.Errorf("invalid vector function authority")
 	}
-	if op == FTSArrayToVector && args[0].Type.fts.text != source.fts.text {
+	if op == FTSArrayToVector && args[0].Type.ftsPeers().text != source.ftsPeers().text {
 		return FTSVectorPlan{}, fmt.Errorf("foreign constructor text authority")
 	}
 	p := FTSVectorPlan{operation: op, result: result.Type}
 	if result.Type == nil || result.Type != vectorCompanion(source, op.ResultID()) || result != result.Type.Usage() {
 		return FTSVectorPlan{}, fmt.Errorf("foreign vector result authority")
 	}
-	if op == FTSVectorToArray && (!result.Type.Concrete() || result.Type.element != source.fts.text) {
+	if op == FTSVectorToArray && (!result.Type.Concrete() || result.Type.element != source.ftsPeers().text) {
 		return FTSVectorPlan{}, fmt.Errorf("foreign vector result element authority")
 	}
 	for i, arg := range args {
@@ -142,9 +142,9 @@ func BindFTSVector(op FTSVectorFunction, result Usage, args [3]Usage) (FTSVector
 			return FTSVectorPlan{}, fmt.Errorf("foreign vector operand authority")
 		}
 		if expected.IsArray() {
-			element := source.fts.text
+			element := source.ftsPeers().text
 			if op.Formal(i) == CharArray {
-				element = source.fts.char
+				element = source.ftsPeers().char
 			}
 			if expected.element != element {
 				return FTSVectorPlan{}, fmt.Errorf("foreign vector array element authority")

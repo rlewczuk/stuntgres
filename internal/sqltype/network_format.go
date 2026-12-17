@@ -126,7 +126,7 @@ func BindNetworkFormat(kind NetworkFormatKind, result, left, right *Descriptor) 
 		case NetworkSameFamily, NetworkMerge:
 			valid = right == left
 		case NetworkSetMasklen:
-			valid = right != nil && right == left.network.masklen && right.id == Int4
+			valid = right != nil && right == left.networkPeers().masklen && right.id == Int4
 		default:
 			valid = right == nil
 		}
@@ -134,7 +134,7 @@ func BindNetworkFormat(kind NetworkFormatKind, result, left, right *Descriptor) 
 		case NetworkBroadcast, NetworkHostmask, NetworkNetmask, NetworkSetMasklen:
 			valid = valid && result == left
 		case NetworkNetwork, NetworkMerge:
-			valid = valid && result == left.network.cidr
+			valid = valid && result == left.networkPeers().cidr
 		}
 	}
 	if !valid {

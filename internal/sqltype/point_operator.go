@@ -71,7 +71,7 @@ func BindPoint(op PointOperator, result, left, right Usage) (PointPlan, error) {
 		result != result.Type.Usage() {
 		return PointPlan{}, fmt.Errorf("invalid point signature")
 	}
-	if result.Type != left.Type.geometry.pointBoolean {
+	if result.Type != left.Type.geometryPeers().pointBoolean {
 		return PointPlan{}, fmt.Errorf("foreign point result authority")
 	}
 	return PointPlan{op, left.Type, result.Type}, nil

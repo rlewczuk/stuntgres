@@ -35,14 +35,26 @@ func descriptorTargets(v reflect.Value, out []uintptr) []uintptr {
 	return out
 }
 
+// forgePeers points d at an independent copy of its peers table after alter
+// changes one role, mirroring a descriptor from another generation.
+func forgePeers(d *Descriptor, alter func(*builtinPeers)) {
+	peers := *d.peers
+	alter(&peers)
+	d.peers = &peers
+}
+
 // Builtins copies its template: each call is a new generation equal to one
 // built from the compiled tables, whose descriptor pointers stay inside it.
 func TestBuiltinsCopyTemplate(t *testing.T) {
-	if n := descriptorFieldCount(reflect.TypeFor[Descriptor]()); n != len((&Descriptor{}).descriptorPointers()) {
-		t.Fatalf("Descriptor has %d descriptor pointer fields; descriptorPointers lists %d", n, len((&Descriptor{}).descriptorPointers()))
+	if n := descriptorFieldCount(reflect.TypeFor[Descriptor]()); n != 10 || n != len((&Descriptor{}).descriptorPointers()) {
+		t.Fatalf("Descriptor has %d descriptor pointer fields; expected 10 and descriptorPointers lists %d", n, len((&Descriptor{}).descriptorPointers()))
+	}
+	if n := descriptorFieldCount(reflect.TypeFor[builtinPeers]()); n != 23 || n != len((&builtinPeers{}).descriptorPointers()) {
+		t.Fatalf("builtinPeers has %d descriptor pointer fields; expected 23 and descriptorPointers lists %d", n, len((&builtinPeers{}).descriptorPointers()))
 	}
 	first, second := Builtins(), Builtins()
-	if !reflect.DeepEqual(first, buildBuiltins()) {
+	built, builtPeers := buildBuiltins()
+	if builtPeers == nil || !reflect.DeepEqual(first, built) {
 		t.Fatal("a copied generation differs from a built one")
 	}
 	own := make(map[uintptr]bool, len(first))
@@ -52,10 +64,42 @@ func TestBuiltinsCopyTemplate(t *testing.T) {
 		}
 		own[reflect.ValueOf(d).Pointer()] = true
 	}
-	for _, d := range first {
-		for _, target := range descriptorTargets(reflect.ValueOf(*d), nil) {
-			if !own[target] {
-				t.Fatalf("%s points outside its generation", d.Name())
+	nextOwn := make(map[uintptr]bool, len(second))
+	for _, d := range second {
+		nextOwn[reflect.ValueOf(d).Pointer()] = true
+	}
+	if first[0].peers == second[0].peers {
+		t.Fatal("generations share a peers table")
+	}
+	for _, generation := range []struct {
+		name       string
+		types      []*Descriptor
+		own, other map[uintptr]bool
+	}{
+		{"first", first, own, nextOwn},
+		{"second", second, nextOwn, own},
+	} {
+		peers := generation.types[0].peers
+		if peers == nil || peers == builtins().peers || peers == builtPeers {
+			t.Fatalf("%s generation peers table is missing or shared", generation.name)
+		}
+		for _, p := range peers.descriptorPointers() {
+			if *p == nil {
+				t.Fatalf("%s generation peers table has an empty role", generation.name)
+			}
+			target := reflect.ValueOf(*p).Pointer()
+			if !generation.own[target] || generation.other[target] {
+				t.Fatalf("%s generation peer %s escaped its generation", generation.name, (*p).Name())
+			}
+		}
+		for _, d := range generation.types {
+			if d.peers != peers {
+				t.Fatalf("%s does not share its generation peers table", d.Name())
+			}
+			for _, target := range descriptorTargets(reflect.ValueOf(*d), nil) {
+				if !generation.own[target] || generation.other[target] {
+					t.Fatalf("%s points outside its generation", d.Name())
+				}
 			}
 		}
 	}
@@ -81,7 +125,7 @@ func TestBuiltinsCopyTemplate(t *testing.T) {
 		}
 	}
 	vector := byID[TSVector]
-	if vector.fts.real != byID[Float4] || vector.fts.realArray != byID[1021] || vector.fts.config != byID[Regconfig] || vector.fts.realArray.element != byID[Float4] || byID[Regconfig].fts.vector != vector || byID[1021].fts.vector != vector {
+	if vector.ftsPeers().real != byID[Float4] || vector.ftsPeers().realArray != byID[1021] || vector.ftsPeers().config != byID[Regconfig] || vector.ftsPeers().realArray.element != byID[Float4] || byID[Regconfig].ftsPeers().vector != vector || byID[1021].ftsPeers().vector != vector {
 		t.Fatal("ranking/headline companions escaped the cloned generation")
 	}
 }
@@ -97,8 +141,8 @@ func TestBuiltinGenerationPeers(t *testing.T) {
 		return false
 	}
 	for _, d := range builtins().types {
-		for _, p := range d.descriptorPointers() {
-			if target := *p; target != nil && target != d && (!linked(d.id, target.id) || !linked(target.id, d.id)) {
+		for _, target := range d.generationTargets() {
+			if !linked(d.id, target.id) || !linked(target.id, d.id) {
 				t.Fatalf("%s and %s are not generation peers", d.Name(), target.Name())
 			}
 		}
@@ -119,6 +163,68 @@ func TestBuiltinGenerationPeers(t *testing.T) {
 	for _, pair := range [][2]ID{{1006, OidVector}, {1013, Int2Vector}, {Int2Vector, Oid}, {OidVector, Int2}, {1006, Int2}, {1013, Oid}} {
 		if linked(pair[0], pair[1]) || linked(pair[1], pair[0]) {
 			t.Fatal("unlinked vector family descriptors became peers", pair)
+		}
+	}
+}
+
+// Builtin peer roles stay masked to the descriptor identities that owned them.
+func TestBuiltinPeerRoleMasks(t *testing.T) {
+	types := Builtins()
+	byID := make(map[ID]*Descriptor, len(types))
+	for _, d := range types {
+		byID[d.id] = d
+	}
+	vector, query, text := byID[TSVector], byID[TSQuery], byID[Text]
+	network := networkCompanions{cidr: byID[Cidr], masklen: byID[Int4], boolean: byID[Bool]}
+	fullFTS := ftsCompanions{
+		boolean: byID[Bool], distance: byID[Int4], text: text, char: byID[Char],
+		textArray: byID[TextArray], charArray: byID[CharArray], vector: vector,
+		query: query, real: byID[Float4], realArray: byID[Float4Array], config: byID[Regconfig],
+	}
+	for _, d := range types {
+		var wantNetwork networkCompanions
+		if d.id == Inet || d.id == Cidr {
+			wantNetwork = network
+		}
+		if got := d.networkPeers(); got != wantNetwork {
+			t.Fatalf("%s network peer mask = %+v, want %+v", d.Name(), got, wantNetwork)
+		}
+		var wantGeometry geometryCompanions
+		switch d.id {
+		case Box, Lseg, Line:
+			wantGeometry.point = byID[Point]
+		case Path:
+			wantGeometry.point, wantGeometry.pathInt = byID[Point], byID[Int4]
+		case Circle:
+			wantGeometry.circleBoolean, wantGeometry.circleFloat = byID[Bool], byID[Float8]
+		case Point:
+			wantGeometry.pointBoolean, wantGeometry.pointFloat = byID[Bool], byID[Float8]
+		case Polygon:
+			wantGeometry.polygonBoolean, wantGeometry.polygonPoint, wantGeometry.polygonInt = byID[Bool], byID[Point], byID[Int4]
+		}
+		if got := d.geometryPeers(); got != wantGeometry {
+			t.Fatalf("%s geometry peer mask = %+v, want %+v", d.Name(), got, wantGeometry)
+		}
+		var wantFTS ftsCompanions
+		switch d.id {
+		case TSVector:
+			wantFTS = fullFTS
+		case TSQuery:
+			wantFTS = ftsCompanions{boolean: byID[Bool], distance: byID[Int4], text: text, vector: vector, query: query}
+		case TextArray:
+			wantFTS = ftsCompanions{text: text, vector: vector}
+		case Float4Array, Regconfig:
+			wantFTS = ftsCompanions{vector: vector}
+		case Text:
+			wantFTS = ftsCompanions{boolean: byID[Bool], text: text, vector: vector, query: query}
+		}
+		if got := d.ftsPeers(); got != wantFTS {
+			t.Fatalf("%s fts peer mask = %+v, want %+v", d.Name(), got, wantFTS)
+		}
+	}
+	for _, custom := range []*Descriptor{nil, {id: 99999, name: "custom"}, {id: Inet, name: "lookalike_inet"}, {id: Point, name: "lookalike_point"}, {id: TSVector, name: "lookalike_vector"}} {
+		if custom.networkPeers() != (networkCompanions{}) || custom.geometryPeers() != (geometryCompanions{}) || custom.ftsPeers() != (ftsCompanions{}) {
+			t.Fatal("custom or peerless descriptor exposed builtin peers")
 		}
 	}
 }

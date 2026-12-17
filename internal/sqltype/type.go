@@ -218,9 +218,7 @@ type Descriptor struct {
 	rangeBoolean                    *Descriptor
 	multirangeRange                 *Descriptor
 	multirangeCompanion             *Descriptor
-	network                         networkCompanions
-	geometry                        geometryCompanions
-	fts                             ftsCompanions
+	peers                           *builtinPeers
 	lookupOnly                      bool
 	catalogNullOwner                *Descriptor // Self on authentic restricted catalog result descriptors.
 	queryNullOwner                  *Descriptor // Self only on canonical query-only pseudo NULL identities.
@@ -230,16 +228,43 @@ type Descriptor struct {
 	namespace                       string
 }
 
-// networkCompanions are the builtin descriptors of the same generation that
-// network operators return.
+// builtinPeers holds the fixed companion roles of one builtin generation.
+// Every builtin descriptor shares its generation's immutable table; custom
+// descriptors keep peers nil. Accessors mask roles by descriptor identity.
+type builtinPeers struct {
+	networkCidr            *Descriptor
+	networkMasklen         *Descriptor
+	networkBoolean         *Descriptor
+	geometryPoint          *Descriptor
+	geometryCircleBoolean  *Descriptor
+	geometryCircleFloat    *Descriptor
+	geometryPointBoolean   *Descriptor
+	geometryPointFloat     *Descriptor
+	geometryPolygonBoolean *Descriptor
+	geometryPolygonPoint   *Descriptor
+	geometryPolygonInt     *Descriptor
+	geometryPathInt        *Descriptor
+	ftsBoolean             *Descriptor
+	ftsDistance            *Descriptor
+	ftsText                *Descriptor
+	ftsChar                *Descriptor
+	ftsTextArray           *Descriptor
+	ftsCharArray           *Descriptor
+	ftsVector              *Descriptor
+	ftsQuery               *Descriptor
+	ftsReal                *Descriptor
+	ftsRealArray           *Descriptor
+	ftsConfig              *Descriptor
+}
+
+// networkCompanions is the masked network view of a generation's peer table.
 type networkCompanions struct {
 	cidr    *Descriptor
 	masklen *Descriptor
 	boolean *Descriptor
 }
 
-// geometryCompanions are the builtin descriptors of the same generation that
-// geometric operators take or return.
+// geometryCompanions is the masked geometry view of a generation's peer table.
 type geometryCompanions struct {
 	point          *Descriptor
 	circleBoolean  *Descriptor
@@ -252,8 +277,7 @@ type geometryCompanions struct {
 	pathInt        *Descriptor
 }
 
-// ftsCompanions are the builtin descriptors of the same generation that text
-// search functions take or return.
+// ftsCompanions is the masked text search view of a generation's peer table.
 type ftsCompanions struct {
 	boolean   *Descriptor
 	distance  *Descriptor
@@ -266,6 +290,68 @@ type ftsCompanions struct {
 	real      *Descriptor
 	realArray *Descriptor
 	config    *Descriptor
+}
+
+// networkPeers returns network companions for the builtin types that carry
+// them; other and custom descriptors see a zero value.
+func (d *Descriptor) networkPeers() networkCompanions {
+	if d == nil || d.peers == nil || (d.id != Inet && d.id != Cidr) {
+		return networkCompanions{}
+	}
+	return networkCompanions{cidr: d.peers.networkCidr, masklen: d.peers.networkMasklen, boolean: d.peers.networkBoolean}
+}
+
+// geometryPeers returns geometry companions for the builtin types that carry
+// them; other and custom descriptors see a zero value.
+func (d *Descriptor) geometryPeers() geometryCompanions {
+	if d == nil || d.peers == nil {
+		return geometryCompanions{}
+	}
+	peers := d.peers
+	var view geometryCompanions
+	switch d.id {
+	case Box, Lseg, Line, Path:
+		view.point = peers.geometryPoint
+	}
+	if d.id == Path {
+		view.pathInt = peers.geometryPathInt
+	}
+	switch d.id {
+	case Circle:
+		view.circleBoolean, view.circleFloat = peers.geometryCircleBoolean, peers.geometryCircleFloat
+	case Point:
+		view.pointBoolean, view.pointFloat = peers.geometryPointBoolean, peers.geometryPointFloat
+	case Polygon:
+		view.polygonBoolean, view.polygonPoint, view.polygonInt = peers.geometryPolygonBoolean, peers.geometryPolygonPoint, peers.geometryPolygonInt
+	}
+	return view
+}
+
+// ftsPeers returns text search companions for the builtin types that carry
+// them; other and custom descriptors see a zero value.
+func (d *Descriptor) ftsPeers() ftsCompanions {
+	if d == nil || d.peers == nil {
+		return ftsCompanions{}
+	}
+	peers := d.peers
+	switch d.id {
+	case TSVector:
+		return ftsCompanions{
+			boolean: peers.ftsBoolean, distance: peers.ftsDistance, text: peers.ftsText,
+			char: peers.ftsChar, textArray: peers.ftsTextArray, charArray: peers.ftsCharArray,
+			vector: peers.ftsVector, query: peers.ftsQuery, real: peers.ftsReal,
+			realArray: peers.ftsRealArray, config: peers.ftsConfig,
+		}
+	case TSQuery:
+		return ftsCompanions{boolean: peers.ftsBoolean, distance: peers.ftsDistance, text: peers.ftsText, vector: peers.ftsVector, query: peers.ftsQuery}
+	case TextArray:
+		return ftsCompanions{text: peers.ftsText, vector: peers.ftsVector}
+	case Float4Array, Regconfig:
+		return ftsCompanions{vector: peers.ftsVector}
+	case Text:
+		return ftsCompanions{boolean: peers.ftsBoolean, text: peers.ftsText, vector: peers.ftsVector, query: peers.ftsQuery}
+	}
+	return ftsCompanions{}
 }
 
 func (d *Descriptor) ID() ID          { return d.id }
@@ -397,7 +483,7 @@ func (d *Descriptor) Usage() Usage {
 func Builtins() []*Descriptor { return cloneBuiltins() }
 
 // buildBuiltins constructs a builtin generation from the compiled tables.
-func buildBuiltins() []*Descriptor {
+func buildBuiltins() ([]*Descriptor, *builtinPeers) {
 	types := []*Descriptor{
 		{id: Bool, name: "bool", sql: "BOOLEAN", database: "BOOL", associatedArray: 1000},
 		{id: Bytea, name: "bytea", sql: "BYTEA", database: "BYTEA", associatedArray: 1001},
@@ -469,23 +555,6 @@ func buildBuiltins() []*Descriptor {
 		{id: Void, name: "void", sql: "VOID", database: "VOID"},
 		{id: Unknown, name: "unknown"},
 	}
-	var networkCIDR, integer, networkBoolean, geometryPoint, circleFloat, ftsText *Descriptor
-	for _, d := range types {
-		switch d.id {
-		case Point:
-			geometryPoint = d
-		case Cidr:
-			networkCIDR = d
-		case Int4:
-			integer = d
-		case Text:
-			ftsText = d
-		case Bool:
-			networkBoolean = d
-		case Float8:
-			circleFloat = d
-		}
-	}
 	for _, d := range types {
 		if d.id == Int2Vector || d.id == OidVector {
 			element := Int2
@@ -498,31 +567,6 @@ func buildBuiltins() []*Descriptor {
 					break
 				}
 			}
-		}
-	}
-	for _, d := range types {
-		if d.id == Box || d.id == Lseg || d.id == Line || d.id == Path {
-			d.geometry.point = geometryPoint
-		}
-		if d.id == Path {
-			d.geometry.pathInt = integer
-		}
-		if IsNetwork(d.id) {
-			d.network.cidr, d.network.masklen = networkCIDR, integer
-			d.network.boolean = networkBoolean
-		}
-		if d.id == Circle {
-			d.geometry.circleBoolean, d.geometry.circleFloat = networkBoolean, circleFloat
-		}
-		if d.id == Point {
-			d.geometry.pointBoolean, d.geometry.pointFloat = networkBoolean, circleFloat
-		}
-		if d.id == Polygon {
-			d.geometry.polygonBoolean, d.geometry.polygonPoint = networkBoolean, geometryPoint
-			d.geometry.polygonInt = integer
-		}
-		if d.id == TSQuery {
-			d.fts.boolean, d.fts.distance, d.fts.text = networkBoolean, integer, ftsText
 		}
 	}
 	for _, family := range []struct {
@@ -556,56 +600,43 @@ func buildBuiltins() []*Descriptor {
 		}
 	}
 	types = completeBuiltinIdentities(types)
-	var vector *Descriptor
+	byID := make(map[ID]*Descriptor, len(types))
 	for _, d := range types {
-		if d.id == TSVector {
-			vector = d
-			break
-		}
+		byID[d.id] = d
+	}
+	peers := &builtinPeers{
+		networkCidr:            byID[Cidr],
+		networkMasklen:         byID[Int4],
+		networkBoolean:         byID[Bool],
+		geometryPoint:          byID[Point],
+		geometryCircleBoolean:  byID[Bool],
+		geometryCircleFloat:    byID[Float8],
+		geometryPointBoolean:   byID[Bool],
+		geometryPointFloat:     byID[Float8],
+		geometryPolygonBoolean: byID[Bool],
+		geometryPolygonPoint:   byID[Point],
+		geometryPolygonInt:     byID[Int4],
+		geometryPathInt:        byID[Int4],
+		ftsBoolean:             byID[Bool],
+		ftsDistance:            byID[Int4],
+		ftsText:                byID[Text],
+		ftsChar:                byID[Char],
+		ftsTextArray:           byID[TextArray],
+		ftsCharArray:           byID[CharArray],
+		ftsVector:              byID[TSVector],
+		ftsQuery:               byID[TSQuery],
+		ftsReal:                byID[Float4],
+		ftsRealArray:           byID[Float4Array],
+		ftsConfig:              byID[Regconfig],
 	}
 	for _, d := range types {
-		switch d.id {
-		case PgMCVList, PgNodeTree:
+		if d.id == PgMCVList || d.id == PgNodeTree {
 			d.statisticsProducerOwner = d
-		case Int4:
-			vector.fts.distance = d
-		case Char:
-			vector.fts.char = d
-		case Text:
-			vector.fts.text = d
-		case TextArray:
-			vector.fts.textArray = d
-			d.fts.vector, d.fts.text = vector, ftsText
-		case CharArray:
-			vector.fts.charArray = d
 		}
-	}
-	var query *Descriptor
-	for _, d := range types {
-		if d.id == TSQuery {
-			query = d
-		}
-	}
-	for _, d := range types {
-		switch d.id {
-		case Float4:
-			vector.fts.real = d
-		case Float4Array:
-			vector.fts.realArray = d
-			d.fts.vector = vector
-		case Regconfig:
-			vector.fts.config = d
-			d.fts.vector = vector
-		}
-	}
-	for _, d := range []*Descriptor{vector, query, ftsText} {
-		d.fts.vector, d.fts.query = vector, query
-		d.fts.boolean, d.fts.text = networkBoolean, ftsText
-	}
-	for _, d := range types {
+		d.peers = peers
 		d.captureTimeStampDefault()
 	}
-	return types
+	return types, peers
 }
 
 // Zero Value is invalid, not NULL. Scalars stay inline; only structural tree

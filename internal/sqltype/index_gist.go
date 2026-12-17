@@ -155,18 +155,18 @@ func bindGiSTExclusion(u Usage, class IndexClass, name string) (ExclusionOperato
 	switch t.id {
 	case Point:
 		if name == "~=" {
-			p.pointPlan, err = BindPoint(PointSame, t.geometry.pointBoolean.Usage(), base, base)
+			p.pointPlan, err = BindPoint(PointSame, t.geometryPeers().pointBoolean.Usage(), base, base)
 			return p, err
 		}
 	case Polygon:
 		if name == "~=" {
-			p.polygonPlan, err = BindPolygon(PolygonSame, t.geometry.polygonBoolean.Usage(), base, base)
+			p.polygonPlan, err = BindPolygon(PolygonSame, t.geometryPeers().polygonBoolean.Usage(), base, base)
 			return p, err
 		}
 	case Circle:
 		if name == "~=" || name == "&&" {
 			op, _ := CircleKind(name)
-			p.circlePlan, err = BindCircle(op, t.geometry.circleBoolean.Usage(), base, base)
+			p.circlePlan, err = BindCircle(op, t.geometryPeers().circleBoolean.Usage(), base, base)
 			return p, err
 		}
 	case Box:

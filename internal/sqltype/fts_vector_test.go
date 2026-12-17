@@ -93,10 +93,10 @@ func TestFTSVectorFunctionsTypedAuthority(t *testing.T) {
 		if op == FTSFilter {
 			array = *types[1002]
 			array.element = foreign[Char]
-			source.fts.charArray = &array
+			forgePeers(&source, func(peers *builtinPeers) { peers.ftsCharArray = &array })
 		} else {
 			array.element = foreign[Text]
-			source.fts.textArray = &array
+			forgePeers(&source, func(peers *builtinPeers) { peers.ftsTextArray = &array })
 		}
 		var args [3]Usage
 		args[0] = source.Usage()

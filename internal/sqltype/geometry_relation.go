@@ -203,14 +203,14 @@ func relationBooleanOwner(d *Descriptor) *Descriptor {
 	}
 	switch d.id {
 	case Point:
-		return d.geometry.pointBoolean
+		return d.geometryPeers().pointBoolean
 	case Circle:
-		return d.geometry.circleBoolean
+		return d.geometryPeers().circleBoolean
 	case Polygon:
-		return d.geometry.polygonBoolean
+		return d.geometryPeers().polygonBoolean
 	case Box, Line, Lseg, Path:
-		if d.geometry.point != nil {
-			return d.geometry.point.geometry.pointBoolean
+		if d.geometryPeers().point != nil {
+			return d.geometryPeers().point.geometryPeers().pointBoolean
 		}
 	}
 	return nil
