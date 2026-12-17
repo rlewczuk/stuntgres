@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/extension"
@@ -700,68 +699,13 @@ const (
 	retagPropagateProcErr
 )
 
-type installedRetagSpec struct {
-	stock   func(*catalog.Procedure) bool
-	missing string
-	flags   uint8
-}
-
 func stockProvider[T comparable](of func(*catalog.Procedure) T, stock T) func(*catalog.Procedure) bool {
 	return func(p *catalog.Procedure) bool { return of(p) == stock }
 }
 
-var installedRetagSpecs = map[reflect.Type]installedRetagSpec{
-	reflect.TypeFor[plan.InstalledPgPrewarmExpr]():              {stock: stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm), missing: "stuntgres: missing remapped pg_prewarm function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledAutoprewarmExpr]():            {stock: stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm), missing: "stuntgres: missing remapped autoprewarm function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgFreespaceExpr]():            {stock: stockProvider(extension.PgFreespaceProviderOf, extension.StockPgFreespace), missing: "stuntgres: missing remapped pg_freespace function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr]():  {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache eviction function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {stock: stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache), missing: "stuntgres: missing remapped pg_buffercache aggregate function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgvisibilityExpr]():           {stock: stockProvider(extension.PgvisibilityProviderOf, extension.StockPgvisibility), missing: "stuntgres: missing remapped pg_visibility function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgsurgeryExpr]():              {stock: stockProvider(extension.PgsurgeryProviderOf, extension.StockPgsurgery), missing: "stuntgres: missing remapped pg_surgery function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkGetResultExpr]():        {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink_get_result function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkFetchExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink_fetch function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkCursorExpr]():           {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkAsyncExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkQueryExpr]():            {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink query function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkConnectionExpr]():       {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr]():   {stock: stockProvider(extension.DblinkProviderOf, extension.StockDblink), missing: "stuntgres: missing remapped dblink function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgstattupleExpr]():            {stock: stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple), missing: "stuntgres: missing remapped pgstattuple function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr]():       {stock: stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple), missing: "stuntgres: missing remapped pgstatindex function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledPageinspectExpr]():            {stock: stockProvider(extension.PageinspectProviderOf, extension.StockPageinspect), missing: "stuntgres: missing remapped pageinspect function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledAmcheckExpr]():                {stock: stockProvider(extension.AmcheckProviderOf, extension.StockAmcheck), missing: "stuntgres: missing remapped amcheck function", flags: retagSyncRef},
-	reflect.TypeFor[plan.InstalledCubeExpr]():                   {stock: stockProvider(extension.CubeProviderOf, extension.StockCube), missing: "stuntgres: missing remapped cube function", flags: retagPropagateProcErr},
-	reflect.TypeFor[plan.InstalledEarthPointExpr]():             {stock: stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance), missing: "stuntgres: missing remapped earth point function", flags: retagPropagateProcErr},
-	reflect.TypeFor[plan.InstalledCubeSpatialExpr]():            {stock: stockProvider(extension.CubeProviderOf, extension.StockCube), missing: "stuntgres: missing remapped cube spatial function", flags: retagPropagateProcErr},
-	reflect.TypeFor[plan.InstalledSegIntervalExpr]():            {stock: stockProvider(extension.SegProviderOf, extension.StockSeg), missing: "stuntgres: missing remapped seg interval function", flags: retagPropagateProcErr},
-	reflect.TypeFor[plan.InstalledEarthExpr]():                  {stock: stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance), missing: "missing remapped earth function"},
-	reflect.TypeFor[plan.InstalledSoundexExpr]():                {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Soundex function"},
-	reflect.TypeFor[plan.InstalledMetaphoneExpr]():              {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Metaphone function"},
-	reflect.TypeFor[plan.InstalledLevenshteinExpr]():            {stock: stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch), missing: "stuntgres: missing remapped Levenshtein function"},
-	reflect.TypeFor[plan.InstalledXML2Expr]():                   {stock: stockProvider(extension.XML2ProviderOf, extension.StockXML2), missing: "stuntgres: missing remapped xml2 function"},
-	reflect.TypeFor[plan.InstalledSSLInfoExpr]():                {stock: stockProvider(extension.SSLInfoProviderOf, extension.StockSSLInfo), missing: "stuntgres: missing remapped sslinfo function"},
-	reflect.TypeFor[plan.InstalledUUIDOsspExpr]():               {stock: stockProvider(extension.UUIDOsspProviderOf, extension.StockUUIDOssp), missing: "stuntgres: missing remapped uuid-ossp function"},
-	reflect.TypeFor[plan.InstalledCryptoExpr]():                 {stock: stockProvider(extension.PgcryptoProviderOf, extension.StockPgcrypto), missing: "stuntgres: missing remapped crypto function"},
-	reflect.TypeFor[plan.InstalledAutoincExpr]():                {missing: "stuntgres: missing remapped autoinc declaration", flags: retagFromInfoRef},
-	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr]():  {missing: "stuntgres: missing remapped statement statistics reset function", flags: retagFromInfoRef},
-	reflect.TypeFor[plan.InstalledDblinkNotifyExpr]():           {missing: "stuntgres: missing remapped dblink_get_notify function", flags: retagFromInfoRef},
-	reflect.TypeFor[plan.InstalledTextExpr]():                   {missing: "stuntgres: missing remapped installed function"},
-	reflect.TypeFor[plan.InstalledConnectbyExpr]():              {missing: "stuntgres: missing remapped connectby function"},
-	reflect.TypeFor[plan.InstalledTablefuncNormalExpr]():        {missing: "stuntgres: missing remapped normal_rand function"},
-	reflect.TypeFor[plan.InstalledPgrowlocksExpr]():             {missing: "stuntgres: missing remapped pgrowlocks function"},
-	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr]():          {missing: "stuntgres: missing remapped dblink_get_pkey function"},
-	reflect.TypeFor[plan.InstalledPgStatStatementsExpr]():       {missing: "stuntgres: missing remapped statement statistics function"},
-	reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr]():        {missing: "stuntgres: missing remapped pgp_armor_headers function"},
-	reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr]():      {missing: "stuntgres: missing remapped crosstab function"},
-	reflect.TypeFor[plan.InstalledXML2XPathTableExpr]():         {missing: "missing remapped xpath_table function"},
-	reflect.TypeFor[plan.InstalledPgBuffercacheExpr]():          {missing: "stuntgres: missing remapped pg_buffercache function"},
-	reflect.TypeFor[plan.InstalledVerifyHeapamExpr]():           {missing: "stuntgres: missing remapped verify_heapam function"},
-}
-
 func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.Expr, bool, error) {
-	spec, ok := installedRetagSpecs[reflect.TypeOf(node)]
-	if !ok {
+	spec := installedSpecOf(node)
+	if spec == nil || !spec.hasRetag {
 		return nil, false, errors.New("stuntgres: unsupported installed expression")
 	}
 	switch n := node.(type) {
@@ -789,6 +733,7 @@ func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.E
 	}
 	capture, _ := plan.InstalledCapture(node)
 	var proc *catalog.Procedure
+	var ok bool
 	if spec.flags&retagFromInfoRef != 0 {
 		proc, ok = w.info.RoutineReference.(*catalog.Procedure)
 		ok = ok && proc != nil

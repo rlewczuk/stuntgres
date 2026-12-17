@@ -3,11 +3,11 @@ package stored
 import (
 	"context"
 	"errors"
-	"reflect"
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
 )
@@ -32,353 +32,677 @@ func installedProcedureResolver[T expr.Expr](fn func(T, catalog.Read) (*catalog.
 	return func(node expr.Expr, view catalog.Read) (*catalog.Procedure, error) { return fn(node.(T), view) }
 }
 
-// installedForms has one row per installed wrapper type that the renderers
-// route through installedSQL. installedFormOf finds the row by the dynamic
-// type of the node, so a row cannot be attached to the wrong wrapper.
-var installedForms map[reflect.Type]*installedForm
+// installedSpec is one installed wrapper's combined rendering and retag
+// row. hasForm and hasRetag record which old registry listed the wrapper,
+// because the two wrapper sets are not identical.
+type installedSpec struct {
+	installedForm
+	stock    func(*catalog.Procedure) bool
+	missing  string
+	flags    uint8
+	hasForm  bool
+	hasRetag bool
+}
+
+// installedSpecs has one row per installed wrapper kind known to either the
+// renderers or the retag walker, keyed by the wrapper's plan.InstalledKind.
+// installedSpecOf finds the row by the node's kind, so a row cannot be
+// attached to the wrong wrapper.
+var installedSpecs map[plan.InstalledKind]*installedSpec
 
 func init() {
-	installedForms = map[reflect.Type]*installedForm{
-		reflect.TypeFor[plan.InstalledAmcheckExpr](): {
-			invalidReference: "stuntgres: invalid stored amcheck reference",
-			deparseNamespace: "stuntgres: missing amcheck namespace",
-			storedNamespace:  "stuntgres: missing amcheck namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledAmcheck),
+	installedSpecs = map[plan.InstalledKind]*installedSpec{
+		plan.InstalledKindAmcheck: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored amcheck reference",
+				deparseNamespace: "stuntgres: missing amcheck namespace",
+				storedNamespace:  "stuntgres: missing amcheck namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledAmcheck),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.AmcheckProviderOf, extension.StockAmcheck),
+			missing:  "stuntgres: missing remapped amcheck function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledAutoincExpr](): {
-			invalidReference: "stuntgres: invalid stored autoinc reference",
-			deparseNamespace: "stuntgres: missing autoinc namespace",
-			storedNamespace:  "stuntgres: missing autoinc namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledAutoinc),
+		plan.InstalledKindAutoinc: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored autoinc reference",
+				deparseNamespace: "stuntgres: missing autoinc namespace",
+				storedNamespace:  "stuntgres: missing autoinc namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledAutoinc),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped autoinc declaration",
+			flags:    retagFromInfoRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledAutoprewarmExpr](): {
-			invalidReference: "stuntgres: invalid stored autoprewarm reference",
-			deparseNamespace: "stuntgres: missing autoprewarm namespace",
-			storedNamespace:  "stuntgres: missing autoprewarm namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledAutoprewarm),
-			procedure:        installedProcedureResolver(currentAutoprewarmProcedure),
+		plan.InstalledKindAutoprewarm: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored autoprewarm reference",
+				deparseNamespace: "stuntgres: missing autoprewarm namespace",
+				storedNamespace:  "stuntgres: missing autoprewarm namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledAutoprewarm),
+				procedure:        installedProcedureResolver(currentAutoprewarmProcedure),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm),
+			missing:  "stuntgres: missing remapped autoprewarm function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledBtreeGiSTExpr](): {
-			invalidReference: "stuntgres: invalid stored btree_gist scalar reference",
-			deparseNamespace: "stuntgres: missing btree_gist scalar function namespace",
-			storedNamespace:  "stuntgres: missing stored btree_gist scalar namespace",
-			customCall:       false,
+		plan.InstalledKindBtreeGiST: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored btree_gist scalar reference",
+				deparseNamespace: "stuntgres: missing btree_gist scalar function namespace",
+				storedNamespace:  "stuntgres: missing stored btree_gist scalar namespace",
+				customCall:       false,
+			},
+			hasForm:  true,
+			hasRetag: false,
 		},
-		reflect.TypeFor[plan.InstalledConnectbyExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing connectby namespace",
-			storedNamespace:  "stuntgres: missing stored connectby namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledConnectby),
+		plan.InstalledKindConnectby: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing connectby namespace",
+				storedNamespace:  "stuntgres: missing stored connectby namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledConnectby),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped connectby function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledCryptoExpr](): {
-			invalidReference: "stuntgres: invalid stored crypto reference",
-			deparseNamespace: "stuntgres: missing crypto function namespace",
-			storedNamespace:  "stuntgres: missing stored crypto namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledCrypto),
+		plan.InstalledKindCrypto: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored crypto reference",
+				deparseNamespace: "stuntgres: missing crypto function namespace",
+				storedNamespace:  "stuntgres: missing stored crypto namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledCrypto),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgcryptoProviderOf, extension.StockPgcrypto),
+			missing:  "stuntgres: missing remapped crypto function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledCubeExpr](): {
-			invalidReference: "stuntgres: invalid stored cube reference",
-			deparseNamespace: "stuntgres: missing cube function namespace",
-			storedNamespace:  "stuntgres: missing stored cube namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledCube),
+		plan.InstalledKindCube: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored cube reference",
+				deparseNamespace: "stuntgres: missing cube function namespace",
+				storedNamespace:  "stuntgres: missing stored cube namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledCube),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.CubeProviderOf, extension.StockCube),
+			missing:  "stuntgres: missing remapped cube function",
+			flags:    retagPropagateProcErr,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledCubeSpatialExpr](): {
-			invalidReference: "stuntgres: invalid stored cube spatial reference",
-			deparseNamespace: "stuntgres: missing cube spatial function namespace",
-			storedNamespace:  "stuntgres: missing stored cube spatial namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledCubeSpatial),
-			procedure:        installedProcedureResolver(currentCubeSpatialProcedure),
+		plan.InstalledKindCubeSpatial: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored cube spatial reference",
+				deparseNamespace: "stuntgres: missing cube spatial function namespace",
+				storedNamespace:  "stuntgres: missing stored cube spatial namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledCubeSpatial),
+				procedure:        installedProcedureResolver(currentCubeSpatialProcedure),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.CubeProviderOf, extension.StockCube),
+			missing:  "stuntgres: missing remapped cube spatial function",
+			flags:    retagPropagateProcErr,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkAsyncExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkAsync),
+		plan.InstalledKindDblinkAsync: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkAsync),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkBuildSQLDelete),
+		plan.InstalledKindDblinkBuildSQLDelete: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkBuildSQLDelete),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkBuildSQLInsert),
+		plan.InstalledKindDblinkBuildSQLInsert: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkBuildSQLInsert),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkBuildSQLUpdate),
+		plan.InstalledKindDblinkBuildSQLUpdate: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkBuildSQLUpdate),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkConnectionExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkConnection),
+		plan.InstalledKindDblinkConnection: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkConnection),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkCursorExpr](): {
-			invalidReference: "stuntgres: invalid stored dblink reference",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledDblinkCursor),
+		plan.InstalledKindDblinkCursor: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored dblink reference",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledDblinkCursor),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkFetchExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledDblinkFetch),
+		plan.InstalledKindDblinkFetch: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledDblinkFetch),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink_fetch function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing dblink_get_pkey namespace",
-			storedNamespace:  "stuntgres: missing dblink_get_pkey namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledDblinkGetPkey),
+		plan.InstalledKindDblinkGetPkey: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing dblink_get_pkey namespace",
+				storedNamespace:  "stuntgres: missing dblink_get_pkey namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledDblinkGetPkey),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped dblink_get_pkey function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkGetResultExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledDblinkGetResult),
+		plan.InstalledKindDblinkGetResult: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledDblinkGetResult),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink_get_result function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkNotifyExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing dblink_get_notify namespace",
-			storedNamespace:  "stuntgres: missing dblink_get_notify namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledDblinkNotify),
+		plan.InstalledKindDblinkNotify: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing dblink_get_notify namespace",
+				storedNamespace:  "stuntgres: missing dblink_get_notify namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledDblinkNotify),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped dblink_get_notify function",
+			flags:    retagFromInfoRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing dblink namespace",
-			storedNamespace:  "stuntgres: missing dblink namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledDblinkQuery),
+		plan.InstalledKindDblinkQuery: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing dblink namespace",
+				storedNamespace:  "stuntgres: missing dblink namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledDblinkQuery),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.DblinkProviderOf, extension.StockDblink),
+			missing:  "stuntgres: missing remapped dblink query function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledEarthExpr](): {
-			invalidReference: "invalid stored earth reference",
-			deparseNamespace: "missing earth function namespace",
-			storedNamespace:  "missing earth function namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledEarth),
+		plan.InstalledKindEarth: {
+			installedForm: installedForm{
+				invalidReference: "invalid stored earth reference",
+				deparseNamespace: "missing earth function namespace",
+				storedNamespace:  "missing earth function namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledEarth),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance),
+			missing:  "missing remapped earth function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledEarthPointExpr](): {
-			invalidReference: "stuntgres: invalid stored earth point reference",
-			deparseNamespace: "stuntgres: missing earth point function namespace",
-			storedNamespace:  "stuntgres: missing stored earth point namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledEarthPoint),
-			procedure:        installedProcedureResolver(currentEarthPointProcedure),
+		plan.InstalledKindEarthPoint: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored earth point reference",
+				deparseNamespace: "stuntgres: missing earth point function namespace",
+				storedNamespace:  "stuntgres: missing stored earth point namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledEarthPoint),
+				procedure:        installedProcedureResolver(currentEarthPointProcedure),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.EarthdistanceProviderOf, extension.StockEarthdistance),
+			missing:  "stuntgres: missing remapped earth point function",
+			flags:    retagPropagateProcErr,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledLevenshteinExpr](): {
-			invalidReference: "stuntgres: invalid stored Levenshtein reference",
-			deparseNamespace: "stuntgres: missing Levenshtein function namespace",
-			storedNamespace:  "stuntgres: missing stored Levenshtein namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledLevenshtein),
+		plan.InstalledKindLevenshtein: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored Levenshtein reference",
+				deparseNamespace: "stuntgres: missing Levenshtein function namespace",
+				storedNamespace:  "stuntgres: missing stored Levenshtein namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledLevenshtein),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch),
+			missing:  "stuntgres: missing remapped Levenshtein function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledMetaphoneExpr](): {
-			invalidReference: "stuntgres: invalid stored Metaphone reference",
-			deparseNamespace: "stuntgres: missing Metaphone function namespace",
-			storedNamespace:  "stuntgres: missing stored Metaphone namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledMetaphone),
+		plan.InstalledKindMetaphone: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored Metaphone reference",
+				deparseNamespace: "stuntgres: missing Metaphone function namespace",
+				storedNamespace:  "stuntgres: missing stored Metaphone namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledMetaphone),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch),
+			missing:  "stuntgres: missing remapped Metaphone function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPageinspectExpr](): {
-			invalidReference: "stuntgres: invalid stored pageinspect reference",
-			deparseNamespace: "stuntgres: missing pageinspect namespace",
-			storedNamespace:  "stuntgres: missing pageinspect namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPageinspect),
+		plan.InstalledKindPageinspect: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pageinspect reference",
+				deparseNamespace: "stuntgres: missing pageinspect namespace",
+				storedNamespace:  "stuntgres: missing pageinspect namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPageinspect),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PageinspectProviderOf, extension.StockPageinspect),
+			missing:  "stuntgres: missing remapped pageinspect function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_buffercache aggregate reference",
-			deparseNamespace: "stuntgres: missing pg_buffercache aggregate namespace",
-			storedNamespace:  "stuntgres: missing stored pg_buffercache aggregate namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgBuffercacheAggregate),
+		plan.InstalledKindPgBuffercache: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing pg_buffercache namespace",
+				storedNamespace:  "stuntgres: missing stored pg_buffercache namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgBuffercache),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped pg_buffercache function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_buffercache eviction reference",
-			deparseNamespace: "stuntgres: missing pg_buffercache eviction namespace",
-			storedNamespace:  "stuntgres: missing stored pg_buffercache eviction namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgBuffercacheEviction),
+		plan.InstalledKindPgBuffercacheAggregate: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_buffercache aggregate reference",
+				deparseNamespace: "stuntgres: missing pg_buffercache aggregate namespace",
+				storedNamespace:  "stuntgres: missing stored pg_buffercache aggregate namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgBuffercacheAggregate),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache),
+			missing:  "stuntgres: missing remapped pg_buffercache aggregate function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgBuffercacheExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing pg_buffercache namespace",
-			storedNamespace:  "stuntgres: missing stored pg_buffercache namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgBuffercache),
+		plan.InstalledKindPgBuffercacheEviction: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_buffercache eviction reference",
+				deparseNamespace: "stuntgres: missing pg_buffercache eviction namespace",
+				storedNamespace:  "stuntgres: missing stored pg_buffercache eviction namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgBuffercacheEviction),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgBuffercacheProviderOf, extension.StockPgBuffercache),
+			missing:  "stuntgres: missing remapped pg_buffercache eviction function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgFreespaceExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_freespace reference",
-			deparseNamespace: "stuntgres: missing pg_freespace namespace",
-			storedNamespace:  "stuntgres: missing pg_freespace namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgFreespace),
+		plan.InstalledKindPgFreespace: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_freespace reference",
+				deparseNamespace: "stuntgres: missing pg_freespace namespace",
+				storedNamespace:  "stuntgres: missing pg_freespace namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgFreespace),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgFreespaceProviderOf, extension.StockPgFreespace),
+			missing:  "stuntgres: missing remapped pg_freespace function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgPrewarmExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_prewarm reference",
-			deparseNamespace: "stuntgres: missing pg_prewarm namespace",
-			storedNamespace:  "stuntgres: missing pg_prewarm namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgPrewarm),
+		plan.InstalledKindPgPrewarm: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_prewarm reference",
+				deparseNamespace: "stuntgres: missing pg_prewarm namespace",
+				storedNamespace:  "stuntgres: missing pg_prewarm namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgPrewarm),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgPrewarmProviderOf, extension.StockPgPrewarm),
+			missing:  "stuntgres: missing remapped pg_prewarm function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgStatStatementsExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing statement statistics namespace",
-			storedNamespace:  "stuntgres: missing stored statement statistics namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgStatStatements),
+		plan.InstalledKindPgStatStatements: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing statement statistics namespace",
+				storedNamespace:  "stuntgres: missing stored statement statistics namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgStatStatements),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped statement statistics function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing statement statistics reset namespace",
-			storedNamespace:  "stuntgres: missing stored statement statistics reset namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgStatStatementsReset),
+		plan.InstalledKindPgStatStatementsReset: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing statement statistics reset namespace",
+				storedNamespace:  "stuntgres: missing stored statement statistics reset namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgStatStatementsReset),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped statement statistics reset function",
+			flags:    retagFromInfoRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing pgp_armor_headers namespace",
-			storedNamespace:  "stuntgres: missing stored pgp_armor_headers namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgpArmorHeaders),
+		plan.InstalledKindPgpArmorHeaders: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing pgp_armor_headers namespace",
+				storedNamespace:  "stuntgres: missing stored pgp_armor_headers namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgpArmorHeaders),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped pgp_armor_headers function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgrowlocksExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing pgrowlocks namespace",
-			storedNamespace:  "stuntgres: missing stored pgrowlocks namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledPgrowlocks),
+		plan.InstalledKindPgrowlocks: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing pgrowlocks namespace",
+				storedNamespace:  "stuntgres: missing stored pgrowlocks namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledPgrowlocks),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped pgrowlocks function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgstattupleExpr](): {
-			invalidReference: "stuntgres: invalid stored pgstattuple reference",
-			deparseNamespace: "stuntgres: missing pgstattuple namespace",
-			storedNamespace:  "stuntgres: missing pgstattuple namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgstattuple),
+		plan.InstalledKindPgstattuple: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pgstattuple reference",
+				deparseNamespace: "stuntgres: missing pgstattuple namespace",
+				storedNamespace:  "stuntgres: missing pgstattuple namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgstattuple),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple),
+			missing:  "stuntgres: missing remapped pgstattuple function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgstattupleStatsExpr](): {
-			invalidReference: "stuntgres: invalid stored pgstatindex reference",
-			deparseNamespace: "stuntgres: missing pgstatindex namespace",
-			storedNamespace:  "stuntgres: missing pgstatindex namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgstattupleStats),
+		plan.InstalledKindPgstattupleStats: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pgstatindex reference",
+				deparseNamespace: "stuntgres: missing pgstatindex namespace",
+				storedNamespace:  "stuntgres: missing pgstatindex namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgstattupleStats),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgstattupleProviderOf, extension.StockPgstattuple),
+			missing:  "stuntgres: missing remapped pgstatindex function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgsurgeryExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_surgery reference",
-			deparseNamespace: "stuntgres: missing pg_surgery namespace",
-			storedNamespace:  "stuntgres: missing pg_surgery namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgsurgery),
+		plan.InstalledKindPgsurgery: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_surgery reference",
+				deparseNamespace: "stuntgres: missing pg_surgery namespace",
+				storedNamespace:  "stuntgres: missing pg_surgery namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgsurgery),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgsurgeryProviderOf, extension.StockPgsurgery),
+			missing:  "stuntgres: missing remapped pg_surgery function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledPgvisibilityExpr](): {
-			invalidReference: "stuntgres: invalid stored pg_visibility reference",
-			deparseNamespace: "stuntgres: missing pg_visibility namespace",
-			storedNamespace:  "stuntgres: missing pg_visibility namespace",
-			customCall:       true,
-			validate:         installedValidator(ValidateInstalledPgvisibility),
+		plan.InstalledKindPgvisibility: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored pg_visibility reference",
+				deparseNamespace: "stuntgres: missing pg_visibility namespace",
+				storedNamespace:  "stuntgres: missing pg_visibility namespace",
+				customCall:       true,
+				validate:         installedValidator(ValidateInstalledPgvisibility),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.PgvisibilityProviderOf, extension.StockPgvisibility),
+			missing:  "stuntgres: missing remapped pg_visibility function",
+			flags:    retagSyncRef,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.PostgresFDWConnectionExpr](): {
-			invalidReference: "stuntgres: invalid stored postgres_fdw connection reference",
-			deparseNamespace: "stuntgres: missing postgres_fdw connection namespace",
-			storedNamespace:  "stuntgres: missing postgres_fdw connection namespace",
+		plan.InstalledKindPostgresFDWConnection: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored postgres_fdw connection reference",
+				deparseNamespace: "stuntgres: missing postgres_fdw connection namespace",
+				storedNamespace:  "stuntgres: missing postgres_fdw connection namespace",
+			},
+			hasForm:  true,
+			hasRetag: false,
 		},
-		reflect.TypeFor[plan.InstalledSSLInfoExpr](): {
-			invalidReference: "stuntgres: invalid stored sslinfo reference",
-			deparseNamespace: "stuntgres: missing sslinfo function namespace",
-			storedNamespace:  "stuntgres: missing stored sslinfo namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledSSLInfo),
+		plan.InstalledKindSSLInfo: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored sslinfo reference",
+				deparseNamespace: "stuntgres: missing sslinfo function namespace",
+				storedNamespace:  "stuntgres: missing stored sslinfo namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledSSLInfo),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.SSLInfoProviderOf, extension.StockSSLInfo),
+			missing:  "stuntgres: missing remapped sslinfo function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledSegIntervalExpr](): {
-			invalidReference: "stuntgres: invalid stored seg interval reference",
-			deparseNamespace: "stuntgres: missing seg interval function namespace",
-			storedNamespace:  "stuntgres: missing stored seg interval namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledSegInterval),
-			procedure:        installedProcedureResolver(currentSegIntervalProcedure),
+		plan.InstalledKindSegInterval: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored seg interval reference",
+				deparseNamespace: "stuntgres: missing seg interval function namespace",
+				storedNamespace:  "stuntgres: missing stored seg interval namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledSegInterval),
+				procedure:        installedProcedureResolver(currentSegIntervalProcedure),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.SegProviderOf, extension.StockSeg),
+			missing:  "stuntgres: missing remapped seg interval function",
+			flags:    retagPropagateProcErr,
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledSoundexExpr](): {
-			invalidReference: "stuntgres: invalid stored Soundex reference",
-			deparseNamespace: "stuntgres: missing Soundex function namespace",
-			storedNamespace:  "stuntgres: missing stored Soundex namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledSoundex),
+		plan.InstalledKindSoundex: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored Soundex reference",
+				deparseNamespace: "stuntgres: missing Soundex function namespace",
+				storedNamespace:  "stuntgres: missing stored Soundex namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledSoundex),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.FuzzystrmatchProviderOf, extension.StockFuzzystrmatch),
+			missing:  "stuntgres: missing remapped Soundex function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing crosstab namespace",
-			storedNamespace:  "stuntgres: missing stored crosstab namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledTablefuncCrosstab),
+		plan.InstalledKindTablefuncCrosstab: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing crosstab namespace",
+				storedNamespace:  "stuntgres: missing stored crosstab namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledTablefuncCrosstab),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped crosstab function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledTablefuncNormalExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing normal_rand namespace",
-			storedNamespace:  "stuntgres: missing stored normal_rand namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledTablefuncNormal),
+		plan.InstalledKindTablefuncNormal: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing normal_rand namespace",
+				storedNamespace:  "stuntgres: missing stored normal_rand namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledTablefuncNormal),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped normal_rand function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledUUIDOsspExpr](): {
-			invalidReference: "stuntgres: invalid stored uuid-ossp reference",
-			deparseNamespace: "stuntgres: missing uuid-ossp function namespace",
-			storedNamespace:  "stuntgres: missing stored uuid-ossp namespace",
-			customCall:       false,
-			rejectsSubID:     true,
-			validate:         installedValidator(ValidateInstalledUUIDOssp),
+		plan.InstalledKindText: {
+			hasForm:  false,
+			missing:  "stuntgres: missing remapped installed function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledVerifyHeapamExpr](): {
-			invalidReference: "",
-			deparseNamespace: "stuntgres: missing verify_heapam namespace",
-			storedNamespace:  "stuntgres: missing stored verify_heapam namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledVerifyHeapam),
+		plan.InstalledKindUUIDOssp: {
+			installedForm: installedForm{
+				invalidReference: "stuntgres: invalid stored uuid-ossp reference",
+				deparseNamespace: "stuntgres: missing uuid-ossp function namespace",
+				storedNamespace:  "stuntgres: missing stored uuid-ossp namespace",
+				customCall:       false,
+				rejectsSubID:     true,
+				validate:         installedValidator(ValidateInstalledUUIDOssp),
+			},
+			hasForm:  true,
+			stock:    stockProvider(extension.UUIDOsspProviderOf, extension.StockUUIDOssp),
+			missing:  "stuntgres: missing remapped uuid-ossp function",
+			hasRetag: true,
 		},
-		reflect.TypeFor[plan.InstalledXML2XPathTableExpr](): {
-			invalidReference: "",
-			deparseNamespace: "missing xpath_table namespace",
-			storedNamespace:  "missing stored xpath_table namespace",
-			customCall:       false,
-			validate:         installedValidator(ValidateInstalledXML2XPathTable),
+		plan.InstalledKindVerifyHeapam: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "stuntgres: missing verify_heapam namespace",
+				storedNamespace:  "stuntgres: missing stored verify_heapam namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledVerifyHeapam),
+			},
+			hasForm:  true,
+			missing:  "stuntgres: missing remapped verify_heapam function",
+			hasRetag: true,
+		},
+		plan.InstalledKindXML2: {
+			hasForm:  false,
+			stock:    stockProvider(extension.XML2ProviderOf, extension.StockXML2),
+			missing:  "stuntgres: missing remapped xml2 function",
+			hasRetag: true,
+		},
+		plan.InstalledKindXML2XPathTable: {
+			installedForm: installedForm{
+				invalidReference: "",
+				deparseNamespace: "missing xpath_table namespace",
+				storedNamespace:  "missing stored xpath_table namespace",
+				customCall:       false,
+				validate:         installedValidator(ValidateInstalledXML2XPathTable),
+			},
+			hasForm:  true,
+			missing:  "missing remapped xpath_table function",
+			hasRetag: true,
 		},
 	}
 }
 
+// installedSpecOf returns the row for node's installed kind, or nil when the
+// node has no kind or no row.
+func installedSpecOf(node expr.Expr) *installedSpec {
+	kind, ok := plan.InstalledKindOf(node)
+	if !ok {
+		return nil
+	}
+	return installedSpecs[kind]
+}
+
 // installedFormOf returns immutable diagnostics, never captured catalog authority.
 func installedFormOf(node expr.Expr) *installedForm {
-	return installedForms[reflect.TypeOf(node)]
+	spec := installedSpecOf(node)
+	if spec == nil || !spec.hasForm {
+		return nil
+	}
+	return &spec.installedForm
 }
 
 // installedSQL renders an installed wrapper for display. BtreeGiST and postgres_fdw keep their own
