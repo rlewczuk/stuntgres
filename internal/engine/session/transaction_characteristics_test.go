@@ -13,8 +13,10 @@ func TestAssignModesValidation(t *testing.T) {
 	readOnly := parser.TransactionMode{AccessSet: true, ReadOnly: true}
 	readWrite := parser.TransactionMode{AccessSet: true}
 	deferrable := parser.TransactionMode{DeferrableSet: true, Deferrable: true}
-	queried := func() *TransactionOwner { return &TransactionOwner{SnapshotSet: true} }
-	nested := func() *TransactionOwner { return &TransactionOwner{Savepoints: make([]SavepointMark, 1)} }
+	queried := func() *TransactionOwner { return &TransactionOwner{ownerSnapshot: ownerSnapshot{SnapshotSet: true}} }
+	nested := func() *TransactionOwner {
+		return &TransactionOwner{ownerSavepoints: ownerSavepoints{Savepoints: make([]SavepointMark, 1)}}
+	}
 	for _, tc := range []struct {
 		name    string
 		owner   func() *TransactionOwner
@@ -44,7 +46,7 @@ func TestAssignModesValidation(t *testing.T) {
 
 	// The current isolation may be repeated after the first query; every
 	// valid mode applies in order.
-	owner := &TransactionOwner{SnapshotSet: true, TransactionModes: TransactionModes{Isolation: Isolation(parser.IsolationSerializable)}}
+	owner := &TransactionOwner{ownerSnapshot: ownerSnapshot{SnapshotSet: true}, TransactionModes: TransactionModes{Isolation: Isolation(parser.IsolationSerializable)}}
 	if err := owner.AssignModes([]parser.TransactionMode{serializable, readOnly}); err != nil || !owner.ReadOnly {
 		t.Fatal("repeated isolation rejected or later mode lost", err)
 	}

@@ -48,23 +48,23 @@ type TxOptions struct {
 	DeferrableSet bool
 }
 
-type TransactionOwner struct {
-	ids.TxOwnerMarker
-	Admission sync.Mutex
+type ownerCopy struct {
 	CopyLease *StatementLease // the statement holding the COPY reservation
 	CopyDone  chan struct{}
-	Ticket    *lock.Ticket
-	Mu        sync.Mutex
-	Session   *Session
-	State     TxState
-	Ref       ids.TxRef
-	Next      ids.TxID
-	Command   ids.CommandID
-	TransactionEffects
+}
+
+type ownerIdentity struct {
+	Ticket      *lock.Ticket
+	State       TxState
+	Ref         ids.TxRef
+	Next        ids.TxID
+	Command     ids.CommandID
 	GinRevision uint64 // Physical placement fence; SQL savepoints never rewind it.
 	Start       time.Time
-	TransactionModes
-	Entry           TransactionModes
+	Entry       TransactionModes
+}
+
+type ownerSnapshot struct {
 	SnapshotSet     bool
 	CurrentSnapshot *sqltype.Snapshot
 	Frontier        ids.CommitSeq
@@ -72,17 +72,37 @@ type TransactionOwner struct {
 	// Retained with the existing snapshot: sequence metadata and pending-edge
 	// eligibility only, never general name-resolution or permission authority.
 	SequenceCatalog   *catalog.State
-	Savepoints        []SavepointMark
 	AccessedTemporary bool
 	ExportedSnapshots bool // Sticky for the whole top-level incarnation, not savepoint state.
-	TempTablespaces   TempTablespaceSelector
-	RetainedMessage   bool           // Admission spans a direct multi-command message.
-	ProtocolCycle     *ProtocolCycle // Retention only; never owns admission.
-	IdentityEntry     authorization.RoleState
-	IdentityCaptured  bool
-	MessageBorn       bool
-	Extension         OwnerSlot // Root extension; see ownerExtensionOf.
-	SavepointSerial   uint64    // Advanced by every SAVEPOINT, never reset; names foreign savepoints.
+}
+
+type ownerSession struct {
+	TempTablespaces  TempTablespaceSelector
+	RetainedMessage  bool           // Admission spans a direct multi-command message.
+	ProtocolCycle    *ProtocolCycle // Retention only; never owns admission.
+	IdentityEntry    authorization.RoleState
+	IdentityCaptured bool
+	MessageBorn      bool
+}
+
+type ownerSavepoints struct {
+	Savepoints      []SavepointMark
+	SavepointSerial uint64 // Advanced by every SAVEPOINT, never reset; names foreign savepoints.
+}
+
+type TransactionOwner struct {
+	ids.TxOwnerMarker
+	Admission sync.Mutex
+	Mu        sync.Mutex
+	Session   *Session
+	Extension OwnerSlot // Root extension; see ownerExtensionOf.
+	TransactionEffects
+	TransactionModes
+	ownerCopy
+	ownerIdentity
+	ownerSnapshot
+	ownerSession
+	ownerSavepoints
 }
 
 // TransactionEffects are a transaction owner's private effects: its row

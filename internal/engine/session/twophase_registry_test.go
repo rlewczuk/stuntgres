@@ -72,7 +72,7 @@ func TestPreparedRegistryPublicationPreflight(t *testing.T) {
 	if err := r.PublishPreflightLocked(finishing); err != nil {
 		t.Fatal("claimed finishing entry", err)
 	}
-	origin := &TransactionOwner{State: TxActive}
+	origin := &TransactionOwner{ownerIdentity: ownerIdentity{State: TxActive}}
 	preparing := &TwoPhasePublish{Entry: &TwoPhaseTransaction{GID: "g", Ref: origin.Ref}, Preparing: true, Origin: origin}
 	if err := r.PublishPreflightLocked(preparing); preparedRegistryCode(err) != "42710" {
 		t.Fatal("GID in use", err)

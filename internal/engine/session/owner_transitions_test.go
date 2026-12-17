@@ -9,9 +9,9 @@ import (
 
 func TestOwnerChainModes(t *testing.T) {
 	owner := &TransactionOwner{
-		State:            TxActive,
 		TransactionModes: TransactionModes{Isolation: Serializable, ReadOnly: true, Deferrable: true},
-		Savepoints:       []SavepointMark{{TransactionModes: TransactionModes{ReadOnly: false}}, {TransactionModes: TransactionModes{ReadOnly: true}}},
+		ownerIdentity:    ownerIdentity{State: TxActive},
+		ownerSavepoints:  ownerSavepoints{Savepoints: []SavepointMark{{TransactionModes: TransactionModes{ReadOnly: false}}, {TransactionModes: TransactionModes{ReadOnly: true}}}},
 	}
 	if modes := owner.ChainModes(true); modes != (TxOptions{Isolation: Serializable, ReadOnly: true, Deferrable: true}) {
 		t.Fatal("healthy commit carries the current child mode", modes)
@@ -31,7 +31,7 @@ func TestOwnerChainModes(t *testing.T) {
 
 func TestOwnerPrepareRefusalOrder(t *testing.T) {
 	long := strings.Repeat("x", 200)
-	owner := &TransactionOwner{AccessedTemporary: true, TransactionEffects: TransactionEffects{CommitEffects: CommitEffects{NotificationEvents: []Notification{{}}}}}
+	owner := &TransactionOwner{ownerSnapshot: ownerSnapshot{AccessedTemporary: true}, TransactionEffects: TransactionEffects{CommitEffects: CommitEffects{NotificationEvents: []Notification{{}}}}}
 	for _, tc := range []struct {
 		gid             string
 		hold            bool
